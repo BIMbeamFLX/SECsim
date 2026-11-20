@@ -18,6 +18,7 @@ lesson tells you to. The island is the star, the tone is a sitcom, the soundtrac
 | Pillar | Rule | Test |
 | --- | --- | --- |
 | Funny | Every session ends on a punchline (Daily Digest). Failure is the best scene of the week. | Every playtester laughs at least once. |
+| Principle over protocol | Players grasp what each technology does and how they fit together; detail is optional. | A newcomer can explain the week's idea in one everyday sentence. |
 | Learn by doing | No quiz screens. Knowledge is proven by using it, spotting a fake, or explaining it. | 70 % pass the teach-back without a hint. |
 | Life sim | Clock, flat, flatmates, cowork, routines, relationships. Planning is light, never a spreadsheet. | At most 2 visible need meters. |
 | Not linear | Few fixed anchors per week, everything else is threads, encounters and choices. | Routes differ for 3 of 5 testers. |
@@ -113,8 +114,8 @@ weekend free (Section 5). Each week: one theme, one demo recipe, one barbecue mi
 track, one unlock. Demo result is never a grade: smooth, wobbly, or glorious failure. It sets
 zaps and who follows you.
 
-**Cohort (6 weeks).** Unlocks through experiences, never money: scooter day 0, boat W3, pirate
-ship W5 (Captain). Flat swap Old Town → harbour once, in a window after Demo Day W2 to W4; an event
+**Cohort (6 weeks).** Unlocks through experiences, never money: scooter day 0, pirate ship W1,
+boat W3, submarine W6. Flat swap Old Town → harbour once, in a window after Demo Day W2 to W4; an event
 triggers it (water damage, Gigi's spreadsheet), the player picks the Sunday (assumption).
 Relationships: stranger → follows you → teammate → friend. Mesh nodes collected from W4 for the
 FIPS endgame. W6 is a placeholder.
@@ -155,7 +156,7 @@ are assumptions.
 | Thu | Build 09-18 in three blocks (assumption) | evening | Each block can be traded for a thread. Evening: Pong vs "Latency" at the demo table. |
 | Fri | Demo Day 14-17 in the annex; barbecue in the covered courtyard after | morning | Live demo, Q&A with trade-off questions, zaps. Party with rap cypher. |
 | Sat | none | all | Island: cable car, toboggan, beach, water fight at the Lido. |
-| Sun | none | all | Brunch, side threads, card-game night. Evening teaser in the feed ("Rumour: someone saw the Captain buying rope."). |
+| Sun | none | all | Brunch, side threads, card-game night. Evening teaser in the feed ("Rumour: someone saw this week's captain buying rope."). |
 
 Weekends are skippable (fast-forward to Sunday evening) to keep 6 weeks near 9 h.
 
@@ -174,18 +175,47 @@ Weekends are skippable (fast-forward to Sunday evening) to keep 6 weeks near 9 h
 
 | Week | Theme | Core content | Friday demo | Barbecue minigame | Unlock |
 | --- | --- | --- | --- | --- | --- |
-| W1 | Maps | Bitcoin basics: keys, signatures, UTXO and change, timechain, Lightning channels | Pay the cohort's coffee via Lightning | Mountain-bike downhill from Monte | — |
-| W2 | Maps | Nostr basics: events, signatures, relays, relay lists (NIP-65), zaps | Your client posts a signed event that all friends see | Cliff jump and water fight at the Lido | — |
-| W3 | Napplets | Content to be written only after reading the live NIP-5D and NAP text | Tool runs for the whole cohort (from `KONZEPT.md`) | TBD | Boat; flat-swap window open |
-| W4 | Mesh | Line of sight from the real elevation model, hops, range, solar | First regions connected | Drone scouting (device, player stays on the ground) (assumption) | Antennas from the trailer reappear |
-| W5 | FIPS | Key as address instead of IP, routing; mechanics only from the live FIPS text | "Unplug the internet": a message travels the island (assumption) | Water cannons on the pirate ship deck | Pirate ship |
-| W6 | Secret finale | Placeholder. Nothing invented. | Secret | Secret | — |
+| W1 | Maps | Bitcoin basics: keys, signatures, spending and change, timechain, Lightning channels | Pay the cohort's coffee via Lightning | Mountain-bike downhill from Monte | Pirate ship (in play from week 1) |
+| W2 | Maps | Nostr basics: your key is your identity, signed notes, relays, zaps | Your client posts a signed note that all friends see | Cliff jump and water fight at the Lido | — |
+| W3 | Napplets | Small apps that run inside a host and use your identity; content written only after reading the live NIP-5D and NAP text | Tool runs for the whole cohort (from `KONZEPT.md`) | TBD | Boat; flat-swap window open |
+| W4 | Mesh | Radios that pass messages on without internet; line of sight from the real elevation model, hops, range, solar (concrete radio system, e.g. Meshtastic: assumption) | Network reaches district, city, then the Walk peaks | Drone scouting (device, player stays on the ground) (assumption) | Antennas from the trailer reappear |
+| W5 | FIPS | Reach a peer by its key, whatever path carries it; mechanics only from the live FIPS text | "Unplug the internet": a message travels the island; first test balloon | Water cannons on the pirate ship deck | — |
+| W6 | Secret finale | Player is captain. Old submarine, balloon launch station, orange mesh balloons take the network global. Keep secret from players. | Secret | Secret | Submarine |
+
+Network scale grows with the weeks and is visible on the map: cowork (W1 to W2), district (W3),
+city and the Walk peaks (W4), island and a test balloon (W5), global (W6).
 
 "Maps" is never explained. Running gag: everyone answers "Why is it called Maps?" differently and
 changes the subject (Pablo-placeholder: "Good question.", relay operator: "Because it is mapped.",
 the cat yawns).
 
 ## 7 Learning design
+
+**Principle over protocol (Felix, 2026-11-20).** The player should understand the principle of
+each technology and how they work together, not the technical detail. Dialogue, puzzles and
+checks use everyday pictures (a signed note, a water channel between terraces, a noticeboard, a
+balcony relay). Field names, event kinds, NIP and BOLT numbers, raw transactions and hex stay out
+of the main path; they live only in the optional Builder notebook for players who want them.
+Every simplification is marked in the writer's notes and still has to be true at its own level.
+
+**The big picture the player should leave with** (one sentence per week, building on the last):
+1. W1: a key lets you prove something is yours without asking anyone; Bitcoin is money that
+   works this way, and Lightning lets that money move fast between people who have opened a
+   channel.
+2. W2: the same kind of key is also your identity on Nostr; your notes are signed, and many
+   independent noticeboards (relays) carry them, so no single one can silence you.
+3. W3: small apps (napplets) run inside a host and borrow your identity instead of owning it
+   (wording to be checked against the live NIP-5D and NAP text).
+4. W4: radios can pass messages hop by hop without any internet provider; height and line of
+   sight decide who can hear whom.
+5. W5: FIPS lets you reach a person by their key over whatever path exists, so when the
+   internet is unplugged the message still gets through the island mesh (wording to be checked
+   against the live FIPS text).
+6. W6: the same pieces scale from one building to the world.
+
+The knowledge cards with sources live in `docs/KNOWLEDGE-BASE-AND-PROJECT-REVIEW.md` (B1 to B3,
+N1 and N2, A1 and A2, M1 and M2, F1). Mapping: learning moment 1 is card N1 (signatures appear in
+W1 and return in W2 for Nostr), moment 2 is card B3, moment 3 is card N2.
 
 Every idea is a card with three stages: **Heard** (someone told you), **Tried** (you used it),
 **Got it** (you applied it in a new situation or explained it). Plus "Heard (garbled)" from a
@@ -198,14 +228,14 @@ Every technical statement is checked against the spec text before it is written 
 
 ### Learning moment 1 (W1, keys and signatures): "Mandatory Ping-Pong at 06:00"
 
-- **Setup.** Tuesday morning a note hangs in the cowork, allegedly from the Captain:
+- **Setup.** Tuesday morning a note hangs in the cowork, allegedly from this week's captain:
   "Mandatory table tennis at 06:00. Attendance will be checked." Below it: an npub and a
   signature. Kai forged it.
 - **What you learn.** A signature proves that the holder of the private key signed exactly this
   text. Name and profile picture prove nothing. The npub is public; anyone can copy it.
-- **Play.** Three tools: look at the name, compare the profile picture, verify the signature
-  against the Captain's known npub. Only the third exposes the fake. Builder mode shows the event
-  fields (`id`, `pubkey`, `sig`).
+- **Play.** Three tools: look at the name, compare the profile picture, check the signature
+  against the captain's known key. Only the third exposes the fake. (Builder notebook only: the
+  event fields behind it.)
 - **How the game knows.** Pick a wrong tool: you stand alone at 06:00 with the cat (gag, no
   penalty). Next day a second variant appears: changed text, the old valid signature copied
   under it. The card reaches "Got it" only when you also reject that one: you have tied the
@@ -226,12 +256,18 @@ Every technical statement is checked against the spec text before it is written 
   channel with, via Gigi who has channels to both. One route fails because the middle channel's
   water sits entirely on the wrong side. If a poncha tab is used as a second analogy, it is a
   prepaid deposit, never credit.
-- **How the game knows.** Demo Day: the coffee payment fails on purpose because the café's
-  channels have no inbound liquidity. Diagnose the cause by inspecting the channel map (not a
-  pick-list): balances are visible, you tap the hop that blocks. Fix by opening a channel from
-  you to the café (your balance becomes the café's inbound) or by routing via a teammate with
-  balance toward the café. Wrong fixes ("pay a higher fee", "wait for the next block") make Kai
-  try them: the coffee machine beeps faster each time. Teach-back next morning, Kai: "So the café
+- **How the game knows.** Demo Day: the coffee payment fails on purpose. The map shows the
+  water levels in each channel; you tap the channel that blocks. Two set-ups, two different
+  endings:
+  - **Reroute:** your usual route ends in a channel whose water all sits on the café's side, but
+    one other channel into the café still has water flowing toward it (via a teammate). Find that
+    route and the coffee is paid.
+  - **No way in:** every channel into the café has its water on the café's side, so every route
+    fails at the last step. Rerouting cannot help; the team has to change the water levels, for
+    example by opening a new channel from you to the café (your side becomes the café's way in).
+  Wrong fixes ("pay a higher fee", "wait for the next block") make Kai try them: the coffee
+  machine beeps faster each time. (Correction taken from the knowledge base review: an all-zero
+  café cannot be solved by rerouting.) Teach-back next morning, Kai: "So the café
   sees every coffee I bought on the timechain?" Q&A: "Why does it fail with 0 on your side when
   the channel holds 5?"
 
@@ -239,13 +275,13 @@ Every technical statement is checked against the spec text before it is written 
 
 - **Setup.** Wednesday you beat the relay operator at table tennis. Offended, he bans you from his
   relay. Your barbecue invitation for Monday reaches nobody.
-- **What you learn.** Your identity is your key, not the relay. Events are signed; relays only
-  store and serve them. Per NIP-65, you advertise write and read relays in a `kind:10002` event;
-  readers fetch your posts from your write relays; when you tag someone, clients send the event
-  to that person's read relays.
-- **Play.** The phone shows three relays, your relay list and both flatmates' lists. You tag
-  Kai and Mira, publish to relays that cover their read relays, remove the banned relay from your
-  write list and republish your relay list.
+- **What you learn.** Your identity is your key, not the relay. Your notes are signed; relays
+  are just noticeboards that store and hand them out. You tell everyone which noticeboards you
+  post to and read from; your friends' apps look there. One board banning you changes nothing
+  about who you are. (Builder notebook only: NIP-65 relay lists.)
+- **Play.** The phone shows three noticeboards and where you and both flatmates post and read.
+  You pin the invitation where Kai and Mira read, drop the board that banned you from your list
+  and tell everyone your new list.
 - **How the game knows.** It checks the result, not the click order: both flatmates see the
   invitation. Counter-test: an NPC suggests "just make a new account on another relay". Agreeing
   loses your follows in the simulation and gets a friendly correction; refusing gives "Got it".
@@ -333,7 +369,7 @@ plausibly in the centre.
 | Harbour flat | Second flat after the swap | By the sea, roof terrace: seagull steals sandwiches, orange dispute, W4 node site with line of sight. Separately loaded scene. |
 | Cowork | Hub | Old building, 4 storeys, double-height 1-storey annex for talks and Demo Day, covered Latin-American-style courtyard with the Friday barbecue. Old charm plus cyberpunk tech (routers, cables, screens). Thread board, ping-pong table, the cat. |
 | Barreirinha Bar Café | Key location (location 5) | Largo do Socorro next to Igreja do Socorro; bar, church, viewpoint and beach complex below at the highest detail. Evenings, poncha, billiards, cypher parties, sunsets. |
-| Harbour and marina | Boat, pirate ship (from W3/W5) | Ship visible from afar earlier (curiosity). Fortress as landmark. |
+| Harbour and marina | Boat (from W3), pirate ship (from W1) | Ship visible from afar earlier (curiosity). Fortress as landmark. |
 | Mercado (market hall) | UTXO shopping, Senhor Miner | Lunch, free banana for a joke. |
 | Cathedral and centre | Landmark, Mira's model thread | |
 | Cable car and Monte | Walk start, toboggan, MTB downhill, gardens | Cable car valley station is a landmark. |
@@ -385,7 +421,7 @@ Build order: Pong first.
 | MTB downhill | W1 barbecue, Monte | Hold the line; no crash possible, off-track ends in a banana field. Reuses vehicle dynamics. | M |
 | Cliff jump and water fight | W2 barbecue, Lido | Timing jump; water pistols at cardboard targets and friends who laugh back. | S/M |
 | Drone scouting | W4 barbecue | Remote-controlled device, player stays on the ground (assumption, Felix decides vs "no flying"). Camera mode plus line-of-sight raycast on the heightfield; found ridges become node candidates. | M |
-| Water cannons | W5 barbecue, pirate ship deck | Shoot water at buoys and the Captain's boat. | M |
+| Water cannons | W5 barbecue, pirate ship deck | Shoot water at buoys and the weekly captain's boat. | M |
 | Levada sluices | W1 Walk | Learning moment 2. | S |
 | Proof of Purr | Cowork | Pet the cat off the router; rhythm and patience. | S |
 | Poncha mixing | Barreirinha | Pestle rhythm; alcohol-free version selectable. | S |
@@ -438,7 +474,7 @@ Proves the loop, not the intro. Runs entirely in the existing bay with Monte.
   (cat on router, Racoodni, fog at Monte, cruise ship); Daily Digest; 5 gags from Section 8; local
   save; debug API for day, slot, flags.
 - **Out.** Flight, second flat, table-tennis physics, billiards, card game, mesh, Nostr saves,
-  real voices for Pablo and the Captain.
+  real voices for Pablo and the weekly captains.
 - **Pass criteria.** (1) Activity order in the debug log differs for at least 3 of 5 testers.
   (2) At least 70 % answer the channel teach-back correctly without a hint. (3) A game day takes
   10 to 15 min real. (4) Every tester laughs at least once (observed). (5) Nobody gets stuck,
