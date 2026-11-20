@@ -460,6 +460,14 @@ Proves the loop, not the intro. Runs entirely in the existing bay with Monte.
    arrives with an invented eccentric antivirus tycoon (fictional, no real name or likeness): hacker,
    cypherpunk, anti-state, showman, paranoid about surveillance. From week 1 on the player keeps
    receiving cryptic messages from him that point toward week 6 (breadcrumb thread).
+   Each message practises the week's skill, so following the trail means using what you just
+   learned:
+   - W1: two signed notes arrive; one is forged. Verify the signature against his key to find the
+     real one.
+   - W2: the next hint is a Nostr event on a relay that is only reachable at night; add the relay
+     and fetch it.
+   - W3 to W5: coordinates of mountain peaks (where the mesh transmitters go), a radio frequency
+     hint, and a photo of a submarine tower in a bay.
 2. Pablo: does he agree to appear? Who releases lines written for Gigi, Pablo and Jin?
 3. Do the organisers each lead a block of weeks, or do they share every week?
 4. Flats: which one first, is the swap date fixed or player-chosen, and do Kai and Mira move along?
