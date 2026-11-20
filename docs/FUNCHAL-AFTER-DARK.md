@@ -1,8 +1,8 @@
-# The Golaço Wedding Guestbook
+# The Rinaldo Wedding Guestbook
 
 An optional Friday night in Funchal · Side-quest pitch · 20 November 2026
 
-At Barreirinha Bar Café, the first thing somebody asks is, “Bride’s side or groom’s side?” The woman asking needs to know which end of the table ordered the poncha. By the time you get back from the wine cellar, twelve people have signed a guestbook for Cristóvão Golaço’s wedding. There is no wedding. There is, however, a very good party. (Cristóvão Golaço is an invented Funchal football star, the island's most famous number 21. No real person is named or depicted.)
+At Barreirinha Bar Café, the first thing somebody asks is, “Bride’s side or groom’s side?” The woman asking needs to know which end of the table ordered the poncha. By the time you get back from the wine cellar, twelve people have signed a guestbook for Olando Rinaldo’s wedding. There is no wedding. There is, however, a very good party. (Olando Rinaldo is an invented Funchal football star, the island's most famous number 21. No real person is named or depicted.)
 
 The wine lodge, wedding gossip and rave are fictional. The square is Largo do Socorro, beside Igreja do Socorro and the café, the game’s designated evening gathering place. Offer the night after a Friday barbecue, with each encounter open on its own. A player who arrives for the last track still gets to dance. [Game location and art direction](../CLAUDE.md) · [Daytime side quests](SIDE-QUESTS-AND-CHARACTERS.md)
 
@@ -22,11 +22,11 @@ Whichever way it goes, she lets you name one batch on the chalkboard for the eve
 
 *Small version:* two table spots, two tray labels, one choice and one chalkboard caption. Guests swapping seats can be a cut between two seating arrangements. About 90 seconds.
 
-## 2. Who invited Golaço?
+## 2. Who invited Rinaldo?
 
-On the square, Celeste has accidentally formed a receiving line. Her evidence is surprisingly good: a shirt with **GOLAÇO 21** draped over a chair, a case marked **WEDDING**, and six white chairs facing the church. Each new guest saw one more thing than the last. Nobody can name either person getting married.
+On the square, Celeste has accidentally formed a receiving line. Her evidence is surprisingly good: a shirt with **RINALDO 21** draped over a chair, a case marked **WEDDING**, and six white chairs facing the church. Each new guest saw one more thing than the last. Nobody can name either person getting married.
 
-Pick up any two clues. Turn over the shirt and there is a laundry ticket pinned to its collar. Open the case and you find Inés’s second-hand records. Flip the seating plan and the white chairs are labelled *bar staff break*. The fun is realising how convincing the scene looked before you touched anything. Golaço never appears; the entire story takes place among people on this terrace.
+Pick up any two clues. Turn over the shirt and there is a laundry ticket pinned to its collar. Open the case and you find Inés’s second-hand records. Flip the seating plan and the white chairs are labelled *bar staff break*. The fun is realising how convincing the scene looked before you touched anything. Rinaldo never appears; the entire story takes place among people on this terrace.
 
 Celeste asks what to do with the already-signed guestbook. Write **Barreirinha guestbook, page one** and she gives the first six guests a front-row dedication. Write **Wedding cancelled due to lack of wedding** and she starts a receiving line for condolences. Either title goes on the DJ table. Someone has already ticked *fish*.
 

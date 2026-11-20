@@ -76,7 +76,7 @@ Delivered as a napplet (Nappelin). In dictation Felix called it "Sack Simulator"
 
 ## Caution
 
-- Real people as game characters only by opt-in (registration on Street of SEC). Celebrities and public figures (footballers, tech tycoons) never appear by name or likeness; use invented characters with pun names instead (decided by Felix 2026-11-20 for the submarine tycoon and for the footballer, now "Cristóvão Golaço").
+- Real people as game characters only by opt-in (registration on Street of SEC). Celebrities and public figures (footballers, tech tycoons) never appear by name or likeness; use invented characters with pun names instead (decided by Felix 2026-11-20 for the submarine tycoon and for the footballer, now "Olando Rinaldo").
 - Name and content use the Sovereign Engineering brand: allowed according to Felix, clarification with Gigi open. Nothing public until then.
 - Felix's own concepts (BauBlock, Pilot Gemeinwert, own workflows) do not belong in public material.
 - Licences of the data sources are in `docs/RESEARCH.md`. GlobalBuildingAtlas is non-commercial.
