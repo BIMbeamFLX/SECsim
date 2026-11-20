@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Design Guide City</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+body{margin:0}
+a{color:#b24a12}a:hover{color:#7a300a}
+</style>
+</helmet>
+<div style="width: 1680px; height: 1644px; box-sizing: border-box; padding: 60px; display: flex; flex-direction: column; gap: 32px; background: #f2f0eb; color: #1d1c1b; font-family: Inter, sans-serif">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 14px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #b24a12">Funchal · six zones</div>
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 52px; line-height: 1.05">Design Guide City</h1>
+<p style="margin: 0; font-size: 18px; line-height: 1.45; color: #5a5754; max-width: 1100px">How Funchal is broken down into the kit. Each zone has fixed rules for height, street, roof and facade.</p>
+</div>
+<div style="display: grid; grid-template-columns: 2fr 1fr; gap: 24px; align-items: start"><div style="background: #ffffff; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 16px; border: 1px solid rgba(0,0,0,0.08)"><div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 22px">Kit palette city</div><div style="display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px">
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="height: 56px; border-radius: 6px; background: #f4f1ea; border: 1px solid rgba(0,0,0,0.12)"></div><div style="font-size: 12px; line-height: 1.25; color: #5a5754"><span style="font-weight: 600; color: #1d1c1b">White render</span><br>#f4f1ea</div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="height: 56px; border-radius: 6px; background: #e2b85a; border: 1px solid rgba(0,0,0,0.12)"></div><div style="font-size: 12px; line-height: 1.25; color: #5a5754"><span style="font-weight: 600; color: #1d1c1b">Ochre render</span><br>#e2b85a</div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="height: 56px; border-radius: 6px; background: #d98a7a; border: 1px solid rgba(0,0,0,0.12)"></div><div style="font-size: 12px; line-height: 1.25; color: #5a5754"><span style="font-weight: 600; color: #1d1c1b">Pink render</span><br>#d98a7a</div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="height: 56px; border-radius: 6px; background: #3a3a3c; border: 1px solid rgba(0,0,0,0.12)"></div><div style="font-size: 12px; line-height: 1.25; color: #5a5754"><span style="font-weight: 600; color: #1d1c1b">Basalt</span><br>#3a3a3c</div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="height: 56px; border-radius: 6px; background: #2f5d3a; border: 1px solid rgba(0,0,0,0.12)"></div><div style="font-size: 12px; line-height: 1.25; color: #5a5754"><span style="font-weight: 600; color: #1d1c1b">Green shutters</span><br>#2f5d3a</div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="height: 56px; border-radius: 6px; background: #7a2a24; border: 1px solid rgba(0,0,0,0.12)"></div><div style="font-size: 12px; line-height: 1.25; color: #5a5754"><span style="font-weight: 600; color: #1d1c1b">Red shutters</span><br>#7a2a24</div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="height: 56px; border-radius: 6px; background: #b5512e; border: 1px solid rgba(0,0,0,0.12)"></div><div style="font-size: 12px; line-height: 1.25; color: #5a5754"><span style="font-weight: 600; color: #1d1c1b">New tiles</span><br>#b5512e</div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="height: 56px; border-radius: 6px; background: #8a4a34; border: 1px solid rgba(0,0,0,0.12)"></div><div style="font-size: 12px; line-height: 1.25; color: #5a5754"><span style="font-weight: 600; color: #1d1c1b">Old tiles</span><br>#8a4a34</div></div>
+</div>
+</div>
+<div style="background: #ffffff; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 12px; border: 1px solid rgba(0,0,0,0.08)"><div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 22px">Zoning for the generator</div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Zone A</div><div>Distance to the harbour under 300 m and altitude under 40 m</div></div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Zone B</div><div>Distance to the centre under 700 m, slope under 15 %</div></div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Zone C</div><div>Strip of 60 m from the waterline</div></div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Zone D</div><div>Coastal strip west of the centre, altitude 20–80 m</div></div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Zone E</div><div>Everything built up between 80 and 600 m altitude</div></div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Zone F</div><div>Random 1 in 40 plots in zone E, plot of 2000 m² or more</div></div>
+</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; align-items: start">
+<div style="background: #ffffff; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 14px; border: 1px solid rgba(0,0,0,0.08)">
+<div style="display: flex; align-items: baseline; gap: 12px"><div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 26px; color: #b24a12">A</div><div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 24px; line-height: 1.15">Old Town</div></div>
+<div style="font-size: 14px; font-weight: 500; color: #5a5754">Zona Velha, up to 300 m from the harbour</div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Storeys</div><div>2–3, eaves at 7–10 m</div></div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Street</div><div>Lanes 3–5 m, basalt cobble paving, no pavements</div></div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Roof</div><div>Hipped roof, old tiles, almost no overhang</div></div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Facade</div><div>White or ochre render, basalt surrounds, tall narrow windows</div></div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Details</div><div>Painted doors, wooden shutters, wall lanterns, bar tables</div></div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Greenery</div><div>Potted plants, bougainvillea over the lane</div></div>
+</div>
+<div style="background: #ffffff; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 14px; border: 1px solid rgba(0,0,0,0.08)">
+<div style="display: flex; align-items: baseline; gap: 12px"><div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 26px; color: #b24a12">B</div><div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 24px; line-height: 1.15">Centre</div></div>
+<div style="font-size: 14px; font-weight: 500; color: #5a5754">Around the cathedral and the main street</div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Storeys</div><div>3–4, eaves at 11–15 m</div></div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Street</div><div>10–16 m, black and white mosaic paving, squares</div></div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Roof</div><div>Hipped tile roof, cornice</div></div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Facade</div><div>White render, basalt plinth and corners, wrought-iron balconies</div></div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Details</div><div>White churches with basalt edges, kiosks, fountains</div></div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Greenery</div><div>Jacaranda avenues, palms on squares</div></div>
+</div>
+<div style="background: #ffffff; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 14px; border: 1px solid rgba(0,0,0,0.08)">
+<div style="display: flex; align-items: baseline; gap: 12px"><div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 26px; color: #b24a12">C</div><div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 24px; line-height: 1.15">Harbour and Promenade</div></div>
+<div style="font-size: 14px; font-weight: 500; color: #5a5754">Waterfront, marina, pier</div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Storeys</div><div>1–2, pavilions and halls</div></div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Street</div><div>Promenade 15–25 m, concrete slabs, sea wall</div></div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Roof</div><div>Flat</div></div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Facade</div><div>Glass, concrete, white</div></div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Details</div><div>Bollards, boats, cranes, berth of the pirate ship</div></div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Greenery</div><div>Row of palms, lawns</div></div>
+</div>
+<div style="background: #ffffff; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 14px; border: 1px solid rgba(0,0,0,0.08)">
+<div style="display: flex; align-items: baseline; gap: 12px"><div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 26px; color: #b24a12">D</div><div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 24px; line-height: 1.15">Hotel Zone</div></div>
+<div style="font-size: 14px; font-weight: 500; color: #5a5754">Lido, cliff edge in the west</div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Storeys</div><div>6–12, slab blocks across the slope</div></div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Street</div><div>12 m with pavements, cliff promenade</div></div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Roof</div><div>Flat with plant rooms</div></div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Facade</div><div>White, balcony grid, glass balustrades</div></div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Details</div><div>Pools, parasols, underground car park entrances</div></div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Greenery</div><div>Palms, hibiscus hedges, lawn</div></div>
+</div>
+<div style="background: #ffffff; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 14px; border: 1px solid rgba(0,0,0,0.08)">
+<div style="display: flex; align-items: baseline; gap: 12px"><div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 26px; color: #b24a12">E</div><div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 24px; line-height: 1.15">Hillside Quarter</div></div>
+<div style="font-size: 14px; font-weight: 500; color: #5a5754">300–600 m, above the centre</div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Storeys</div><div>1–2, detached</div></div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Street</div><div>5–7 m, very steep, retaining walls, stepped paths</div></div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Roof</div><div>Hipped roof, new tiles, overhang</div></div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Facade</div><div>White or cream render, the odd pink one; coloured plinth band</div></div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Details</div><div>Garages in the base, water tanks, washing lines</div></div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Greenery</div><div>Gardens with banana, vine pergola, citrus</div></div>
+</div>
+<div style="background: #ffffff; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 14px; border: 1px solid rgba(0,0,0,0.08)">
+<div style="display: flex; align-items: baseline; gap: 12px"><div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 26px; color: #b24a12">F</div><div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 24px; line-height: 1.15">Quintas</div></div>
+<div style="font-size: 14px; font-weight: 500; color: #5a5754">Monte and single hillside plots</div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Storeys</div><div>2, manor house with outbuildings</div></div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Street</div><div>Drive behind a wall and gate</div></div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Roof</div><div>Hipped roof, turrets</div></div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Facade</div><div>Pink or ochre, white window surrounds, green shutters</div></div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Details</div><div>Garden walls, azulejo panels, pavilion</div></div>
+<div style="display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 14px; line-height: 1.45"><div style="font-weight: 600; color: #5a5754">Greenery</div><div>Old park: camellias, tree ferns, dragon tree</div></div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1680,"height":1644}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

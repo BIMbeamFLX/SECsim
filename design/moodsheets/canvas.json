@@ -15,59 +15,59 @@
    "y": 0,
    "w": 1680,
    "h": 1720,
-   "title": "Übersicht"
+   "title": "Overview"
   },
-  "Stadt.dc.html": {
+  "City.dc.html": {
    "x": 1760,
    "y": 0,
    "w": 1680,
    "h": 1644,
-   "title": "Design Guide Stadt"
+   "title": "Design Guide City"
   },
-  "Dorf.dc.html": {
+  "Village.dc.html": {
    "x": 3520,
    "y": 0,
    "w": 1680,
    "h": 1564,
-   "title": "Design Guide Dorf"
+   "title": "Design Guide Village"
   },
-  "ZonenSued.dc.html": {
+  "ZonesSouth.dc.html": {
    "x": 0,
    "y": 1840,
    "w": 1680,
    "h": 1470,
-   "title": "Küste und Süden"
+   "title": "Coast and South"
   },
-  "ZonenWald.dc.html": {
+  "ZonesForest.dc.html": {
    "x": 1760,
    "y": 1840,
    "w": 1680,
    "h": 1470,
-   "title": "Wald und Nebel"
+   "title": "Forest and Fog"
   },
-  "ZonenHochland.dc.html": {
+  "ZonesHighlands.dc.html": {
    "x": 3520,
    "y": 1840,
    "w": 1680,
    "h": 1470,
-   "title": "Hochland"
+   "title": "Highlands"
   },
-  "ZonenNordOstWest.dc.html": {
+  "ZonesNorthEastWest.dc.html": {
    "x": 5280,
    "y": 1840,
    "w": 1680,
    "h": 2054,
-   "title": "Norden, Osten, Westen"
+   "title": "North, East, West"
   }
  },
  "order": [
   "Main.dc.html",
-  "Stadt.dc.html",
-  "Dorf.dc.html",
-  "ZonenSued.dc.html",
-  "ZonenWald.dc.html",
-  "ZonenHochland.dc.html",
-  "ZonenNordOstWest.dc.html"
+  "City.dc.html",
+  "Village.dc.html",
+  "ZonesSouth.dc.html",
+  "ZonesForest.dc.html",
+  "ZonesHighlands.dc.html",
+  "ZonesNorthEastWest.dc.html"
  ],
  "notes": {},
  "designSystems": []
