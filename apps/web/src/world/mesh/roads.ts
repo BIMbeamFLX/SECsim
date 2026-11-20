@@ -10,6 +10,8 @@ export interface RoadMeshOptions {
   stripWidthM: number;
   /** Lift above the ground, metres. */
   liftM: number;
+  /** Colour (linear RGB) per road; defaults to a colour by highway class. */
+  colourOf?: (road: Road) => readonly [number, number, number];
 }
 
 type Rgb = readonly [number, number, number];
@@ -58,7 +60,11 @@ export function resampleLine(points: readonly Vec2[], spacing: number): Vec2[] {
   return out;
 }
 
-/** Build one merged ribbon mesh for all roads, draped onto the ground. Tunnels are skipped. */
+/**
+ * Build one merged ribbon mesh for all roads, sampled onto the ground. Tunnels are skipped.
+ * The ribbons only touch the terrain at their vertices; the roads layer uses this for the
+ * distant level of detail and cuts the close-up surfaces exactly (layers/roads/surface.ts).
+ */
 export function buildRoadArrays(
   roads: readonly Road[],
   groundAt: GroundSampler,
@@ -74,6 +80,7 @@ export function buildRoadArrays(
     const line = resampleLine(road.points, options.sampleSpacingM);
     if (line.length < 2) continue;
     const style = ROAD_STYLE[road.kind] ?? DEFAULT_STYLE;
+    const colour = options.colourOf?.(road) ?? style.colour;
     const lift = options.liftM + style.rank * 0.012;
     const half = road.width_m / 2;
     const strips = Math.max(1, Math.ceil(road.width_m / options.stripWidthM));
@@ -99,7 +106,7 @@ export function buildRoadArrays(
         const z = line[i][1] + tx * offset;
         positions.push(x, groundAt(x, z) + lift, z);
         normals.push(nx / nLength, 1 / nLength, nz / nLength);
-        colors.push(style.colour[0], style.colour[1], style.colour[2]);
+        colors.push(colour[0], colour[1], colour[2]);
       }
     }
     for (let i = 0; i < line.length - 1; i += 1) {

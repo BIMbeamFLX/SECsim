@@ -1,0 +1,178 @@
+/**
+ * Bridges and viaducts: a deck slab with parapets between the abutments and piers down to the
+ * ground. The same triangles serve as render mesh and as collider. Pure functions.
+ */
+import type { Road } from '../../format';
+import { MeshBuilder, type Rgb, type Vec3 } from './builder';
+import { deckHeight, planRoads, type GroundAt, type PlanOptions, type RoadPlan } from './network';
+import { createOccupancy, type OccupancyTest } from './occupancy';
+import { mitreNormals, pointAt } from './path';
+import { DECK_MARGIN_M } from './surface';
+
+/** Cross-section of a bridge deck, metres. */
+export interface DeckProfile {
+  /** Half width between the inner faces of the parapets. */
+  half: number;
+  /** Thickness of a parapet. */
+  wall: number;
+  /** Height of the parapets above the deck. */
+  parapet: number;
+  /** Thickness of the deck slab. */
+  depth: number;
+  /** Distance between piers along the deck. */
+  span: number;
+}
+
+/** Triangle mesh of one bridge for the physics world. */
+export interface BridgeCollider {
+  id: string | number;
+  vertices: Float32Array;
+  indices: Uint32Array;
+}
+
+const UP: Vec3 = [0, 1, 0];
+const DOWN: Vec3 = [0, -1, 0];
+const CONCRETE: Rgb = [0.9, 0.89, 0.86];
+const CONCRETE_SHADE: Rgb = [0.6, 0.6, 0.6];
+const SOFFIT: Rgb = [0.4, 0.4, 0.41];
+const ROADWAY: Rgb = [0.16, 0.16, 0.17];
+const PIER_MIN_HEIGHT_M = 2.5;
+const PIER_FOOTING_M = 2;
+
+/** Deck dimensions for a road: wide slabs for cars, light ones for footbridges. */
+export function deckProfile(plan: RoadPlan): DeckProfile {
+  const half = plan.style.widthM / 2 + DECK_MARGIN_M;
+  if (!plan.style.vehicle) return { half, wall: 0.14, parapet: 1.1, depth: 0.4, span: 14 };
+  const wide = plan.style.widthM >= 6;
+  return { half, wall: 0.28, parapet: 0.95, depth: wide ? 1.5 : 0.9, span: wide ? 32 : 20 };
+}
+
+function addPiers(
+  plan: RoadPlan,
+  profile: DeckProfile,
+  groundAt: GroundAt,
+  builder: MeshBuilder,
+  blocked?: OccupancyTest,
+): void {
+  const count = Math.floor(plan.length / profile.span);
+  if (count < 1 && plan.length < profile.span * 0.75) return;
+  const piers = Math.max(count, 1);
+  const pitch = plan.length / (piers + 1);
+  const wide = plan.style.vehicle;
+  for (let k = 1; k <= piers; k += 1) {
+    const s = k * pitch;
+    const p = pointAt(plan.line, plan.cum, s);
+    const top = deckHeight(plan, s, p.x, p.z, groundAt) - profile.depth;
+    const ground = groundAt(p.x, p.z);
+    if (top - ground < PIER_MIN_HEIGHT_M) continue;
+    if (blocked?.(p.x, p.z, wide ? 1.5 : 0.5)) continue;
+    const capM = wide ? 0.9 : 0;
+    const across = wide ? Math.min(profile.half * 0.42, 2.4) : 0.22;
+    const along = wide ? 0.7 : 0.22;
+    builder.pillar(p.x, p.z, p.tx, p.tz, along, across, ground - PIER_FOOTING_M, top - capM,
+      CONCRETE_SHADE);
+    if (capM > 0) {
+      builder.pillar(p.x, p.z, p.tx, p.tz, along + 0.25, profile.half * 0.8, top - capM, top,
+        CONCRETE_SHADE);
+    }
+  }
+}
+
+/** Add deck, parapets and piers of one bridge plan to the builder. */
+export function buildBridge(
+  plan: RoadPlan,
+  groundAt: GroundAt,
+  builder: MeshBuilder,
+  blocked?: OccupancyTest,
+): void {
+  if (plan.mode !== 'bridge' || plan.line.length < 2) return;
+  const profile = deckProfile(plan);
+  const normals = mitreNormals(plan.line);
+  const outer = profile.half + profile.wall;
+  const count = plan.line.length;
+  const top = new Float64Array(count);
+  for (let i = 0; i < count; i += 1) {
+    top[i] = deckHeight(plan, plan.cum[i], plan.line[i][0], plan.line[i][1], groundAt);
+  }
+  const at = (i: number, lateral: number, dy: number): Vec3 => {
+    const reach = lateral * normals[i * 3 + 2];
+    return [
+      plan.line[i][0] + normals[i * 3] * reach,
+      top[i] + dy,
+      plan.line[i][1] + normals[i * 3 + 1] * reach,
+    ];
+  };
+  for (let i = 0; i < count - 1; i += 1) {
+    const j = i + 1;
+    const left: Vec3 = [normals[i * 3], 0, normals[i * 3 + 1]];
+    const right: Vec3 = [-left[0], 0, -left[2]];
+    const h = profile.parapet;
+    const d = -profile.depth;
+    builder.quadFacing(
+      at(i, profile.half, 0), at(i, -profile.half, 0), at(j, -profile.half, 0),
+      at(j, profile.half, 0), UP, ROADWAY,
+    );
+    builder.quadFacing(at(i, outer, d), at(i, -outer, d), at(j, -outer, d), at(j, outer, d),
+      DOWN, SOFFIT);
+    for (const side of [1, -1]) {
+      const inward = side === 1 ? right : left;
+      const outward = side === 1 ? left : right;
+      const a = side * profile.half;
+      const b = side * outer;
+      builder.quadFacing(at(i, a, 0), at(j, a, 0), at(j, a, h), at(i, a, h), inward,
+        CONCRETE_SHADE, CONCRETE);
+      builder.quadFacing(at(i, a, h), at(j, a, h), at(j, b, h), at(i, b, h), UP, CONCRETE);
+      builder.quadFacing(at(i, b, d), at(j, b, d), at(j, b, h), at(i, b, h), outward,
+        CONCRETE_SHADE, CONCRETE);
+    }
+  }
+  const ends: [number, number][] = [[0, -1], [count - 1, 1]];
+  for (const [i, direction] of ends) {
+    const seg = Math.min(i, count - 2);
+    const length = plan.cum[seg + 1] - plan.cum[seg] || 1;
+    const facing: Vec3 = [
+      (direction * (plan.line[seg + 1][0] - plan.line[seg][0])) / length,
+      0,
+      (direction * (plan.line[seg + 1][1] - plan.line[seg][1])) / length,
+    ];
+    const d = -profile.depth;
+    builder.quadFacing(at(i, outer, d), at(i, -outer, d), at(i, -outer, 0), at(i, outer, 0),
+      facing, CONCRETE_SHADE);
+    for (const side of [1, -1]) {
+      builder.quadFacing(
+        at(i, side * profile.half, 0), at(i, side * outer, 0),
+        at(i, side * outer, profile.parapet), at(i, side * profile.half, profile.parapet),
+        facing, CONCRETE,
+      );
+    }
+  }
+  addPiers(plan, profile, groundAt, builder, blocked);
+}
+
+/** Test for ground-level carriageways, used to keep piers off the roads below a bridge. */
+export function createPierBlocker(plans: readonly RoadPlan[]): OccupancyTest {
+  return createOccupancy(plans, (plan) => plan.mode === 'surface' && plan.style.vehicle);
+}
+
+/**
+ * Collider meshes of all bridges, identical to what the roads layer renders: deck, parapets
+ * and piers. Pass the same roads and ground function the layer uses.
+ */
+export function buildBridgeColliders(
+  roads: readonly Road[],
+  groundAt: GroundAt,
+  options: PlanOptions = {},
+): BridgeCollider[] {
+  const plans = planRoads(roads, groundAt, options);
+  const blocked = createPierBlocker(plans);
+  const out: BridgeCollider[] = [];
+  for (const plan of plans) {
+    if (plan.mode !== 'bridge') continue;
+    const builder = new MeshBuilder();
+    buildBridge(plan, groundAt, builder, blocked);
+    const arrays = builder.toArrays();
+    if (arrays.indices.length === 0) continue;
+    out.push({ id: plan.road.id, vertices: arrays.positions, indices: arrays.indices });
+  }
+  return out;
+}

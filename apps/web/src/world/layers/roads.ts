@@ -1,41 +1,321 @@
-import { Mesh, MeshStandardMaterial } from 'three';
-import { CONFIG } from '../../config';
+import {
+  Box3,
+  BufferAttribute,
+  BufferGeometry,
+  Frustum,
+  Group,
+  Matrix4,
+  Mesh,
+  Sphere,
+  Vector3,
+} from 'three';
+import { CONFIG, type Quality } from '../../config';
+import { ChunkGroup, type Chunk } from '../chunks';
 import type { Layer, WorldContext } from '../context';
 import { geometryFromArrays } from '../mesh/geometry';
-import { buildRoadArrays } from '../mesh/roads';
+import { MeshBuilder } from './roads/builder';
+import { createDrapeGrid, type DrapeGrid } from './roads/drape';
+import {
+  buildFarRibbons,
+  buildLandmarks,
+  type FarOptions,
+  type FarTile,
+} from './roads/far';
+import { createRoadMaterials, type RoadMaterials } from './roads/materials';
+import { planRoads, type RoadPlan } from './roads/network';
+import { buildSteps } from './roads/steps';
+import { SURFACES, type SurfaceId, type Zone } from './roads/style';
+import { buildTileSurfaces, type SurfaceArrays, type TileSurfaces } from './roads/surface';
+import { indexTiles, type RoadTile } from './roads/tiles';
 
-/** Roads: ribbons draped onto the terrain, merged into one mesh. */
+/** Locations whose surroundings count as old town: Altstadt, Markthalle, Kathedrale. */
+const OLD_TOWN_LOCATIONS = [5, 6, 7];
+const OLD_TOWN_RADIUS_M = 420;
+
+/** Tuning of the roads layer per quality tier. */
+const TIERS: Record<Quality, { buildMs: number; maxTiles: number; minorFarM: number }> = {
+  low: { buildMs: 5, maxTiles: 70, minorFarM: 900 },
+  medium: { buildMs: 7, maxTiles: 180, minorFarM: 1800 },
+  high: { buildMs: 9, maxTiles: 600, minorFarM: 3200 },
+};
+
+/** Sampling of the distant ribbons; they float liftM above the ground. */
+const FAR_RIBBONS: Record<Quality, FarOptions> = {
+  low: { sampleSpacingM: 16, stripWidthM: 8, liftM: 0.6 },
+  medium: { sampleSpacingM: 10, stripWidthM: 6.5, liftM: 0.5 },
+  high: { sampleSpacingM: 6, stripWidthM: 4, liftM: 0.45 },
+};
+
+interface TileState {
+  tile: RoadTile;
+  chunk: Chunk;
+  near: Group;
+  mid: Group;
+  built: boolean;
+  lastSeen: number;
+}
+
+interface TileGeometries {
+  near: Partial<Record<SurfaceId, BufferGeometry>>;
+  /** Base roads of all surfaces in one index buffer, or null if the tile has none. */
+  mid: BufferGeometry | null;
+}
+
+/**
+ * Geometries of one tile. All surfaces share one set of vertex buffers; each surface has its
+ * own index buffer for the textured close range, and one more holds the base roads of all
+ * surfaces for the single mid-range draw call.
+ */
+function tileGeometries(surfaces: TileSurfaces): TileGeometries {
+  const present = SURFACES.filter((surface) => surfaces[surface]);
+  let vertexCount = 0;
+  let baseCount = 0;
+  for (const surface of present) {
+    vertexCount += (surfaces[surface] as SurfaceArrays).positions.length / 3;
+    baseCount += (surfaces[surface] as SurfaceArrays).baseIndexCount;
+  }
+  const positions = new Float32Array(vertexCount * 3);
+  const normals = new Int16Array(vertexCount * 3);
+  const road = new Int16Array(vertexCount * 4);
+  const midIndices = new Uint32Array(baseCount);
+  const indexOf: Partial<Record<SurfaceId, Uint32Array>> = {};
+  let vertex = 0;
+  let midCursor = 0;
+  for (const surface of present) {
+    const arrays = surfaces[surface] as SurfaceArrays;
+    positions.set(arrays.positions, vertex * 3);
+    normals.set(arrays.normals, vertex * 3);
+    road.set(arrays.road, vertex * 4);
+    const indices = new Uint32Array(arrays.indices.length);
+    for (let i = 0; i < indices.length; i += 1) indices[i] = arrays.indices[i] + vertex;
+    indexOf[surface] = indices;
+    midIndices.set(indices.subarray(0, arrays.baseIndexCount), midCursor);
+    midCursor += arrays.baseIndexCount;
+    vertex += arrays.positions.length / 3;
+  }
+  const attributes = {
+    position: new BufferAttribute(positions, 3),
+    normal: new BufferAttribute(normals, 3, true),
+    aRoad: new BufferAttribute(road, 4),
+  };
+  const sphere = new Sphere();
+  const make = (indices: Uint32Array): BufferGeometry => {
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', attributes.position);
+    geometry.setAttribute('normal', attributes.normal);
+    geometry.setAttribute('aRoad', attributes.aRoad);
+    geometry.setIndex(new BufferAttribute(indices, 1));
+    geometry.boundingSphere = sphere;
+    return geometry;
+  };
+  const near: Partial<Record<SurfaceId, BufferGeometry>> = {};
+  for (const surface of present) near[surface] = make(indexOf[surface] as Uint32Array);
+  const mid = baseCount > 0 ? make(midIndices) : null;
+  new Box3().setFromBufferAttribute(attributes.position).getBoundingSphere(sphere);
+  return { near, mid };
+}
+
+function disposeGroup(group: Group): void {
+  const seen = new Set<BufferGeometry>();
+  group.traverse((node) => {
+    const geometry = (node as Mesh).geometry as BufferGeometry | undefined;
+    if (geometry) seen.add(geometry);
+  });
+  for (const geometry of seen) geometry.dispose();
+  group.clear();
+}
+
+/**
+ * Roads, paths, stairs, bridges and tunnel portals.
+ * Close to the camera every surface is cut along the terrain triangles and textured; tiles are
+ * built on demand. In the distance simple ribbons of the larger roads remain.
+ */
 export function createRoadsLayer(): Layer {
-  let mesh: Mesh | null = null;
-  let scene: WorldContext['scene'] | null = null;
+  let root: Group | null = null;
+  let chunks: ChunkGroup | null = null;
+  let materials: RoadMaterials | null = null;
+  let drape: DrapeGrid | null = null;
+  let plans: RoadPlan[] = [];
+  let states: TileState[] = [];
+  let minorFar: { mesh: Mesh; box: Box3 }[] = [];
+  let builtCount = 0;
+  let frames = 0;
+  const frustum = new Frustum();
+  const matrix = new Matrix4();
+  const closest = new Vector3();
+
+  function buildTile(state: TileState, ctx: WorldContext): void {
+    if (!drape || !materials) return;
+    const { tile } = state;
+    const surfaces = buildTileSurfaces(plans, tile.members, drape, tile.range, ctx.heightAt);
+    const geometries = tileGeometries(surfaces);
+    for (const surface of SURFACES) {
+      const geometry = geometries.near[surface];
+      if (!geometry) continue;
+      const near = new Mesh(geometry, materials.surfaces[surface]);
+      near.name = `roads-${surface}-${tile.key}`;
+      near.receiveShadow = true;
+      state.near.add(near);
+    }
+    if (geometries.mid) {
+      const mid = new Mesh(geometries.mid, materials.mid);
+      mid.name = `roads-mid-${tile.key}`;
+      mid.receiveShadow = true;
+      state.mid.add(mid);
+    }
+    const builder = new MeshBuilder();
+    const { xs, zs } = drape;
+    const { range } = tile;
+    const inside = (x: number, z: number): boolean =>
+      x >= xs[range.c0] && x < xs[range.c1] && z >= zs[range.r0] && z < zs[range.r1];
+    for (const index of tile.members) {
+      const plan = plans[index];
+      if (plan.mode === 'steps') buildSteps(plan, ctx.heightAt, builder, inside);
+    }
+    if (builder.triangleCount > 0) {
+      const steps = new Mesh(geometryFromArrays(builder.toArrays()), materials.steps);
+      steps.name = `roads-steps-${tile.key}`;
+      steps.receiveShadow = true;
+      steps.castShadow = true;
+      state.near.add(steps);
+    }
+    state.built = true;
+    builtCount += 1;
+  }
+
+  function releaseTiles(limit: number): void {
+    if (builtCount <= limit) return;
+    const idle = states
+      .filter((s) => s.built && s.chunk.active < 0)
+      .sort((a, b) => a.lastSeen - b.lastSeen);
+    for (const state of idle) {
+      if (builtCount <= limit) break;
+      disposeGroup(state.near);
+      disposeGroup(state.mid);
+      state.built = false;
+      builtCount -= 1;
+    }
+  }
+
+  function addFarTiles(tiles: FarTile[], name: string, shadows: boolean): Mesh[] {
+    if (!root || !materials) return [];
+    const group = new Group();
+    group.name = name;
+    root.add(group);
+    return tiles.map((tile) => {
+      const material = shadows ? materials?.structure : materials?.far;
+      const mesh = new Mesh(geometryFromArrays(tile.arrays), material);
+      mesh.name = `${name}-${tile.key}`;
+      mesh.receiveShadow = true;
+      mesh.castShadow = shadows;
+      group.add(mesh);
+      return mesh;
+    });
+  }
+
   return {
     name: 'roads',
     async init(ctx: WorldContext): Promise<void> {
-      const arrays = buildRoadArrays(ctx.data.roads, ctx.heightAt, {
-        sampleSpacingM: CONFIG.roads.sampleSpacingM,
-        stripWidthM: CONFIG.roads.stripWidthM,
-        liftM: CONFIG.roads.liftM,
+      const { settings } = ctx;
+      const grid = createDrapeGrid(ctx.grid, settings.terrainStride);
+      drape = grid;
+      const oldTown: Zone[] = ctx.data.locations
+        .filter((location) => OLD_TOWN_LOCATIONS.includes(location.nr))
+        .map((location) => ({ x: location.x, z: location.z, radius: OLD_TOWN_RADIUS_M }));
+      plans = planRoads(ctx.data.roads, ctx.heightAt, { oldTown });
+      materials = createRoadMaterials(ctx.textures, ctx.quality);
+      materials.farStart.value = settings.lod.midM;
+
+      root = new Group();
+      root.name = 'roads';
+      const tiles = new ChunkGroup({ name: 'roads-tiles', cullMarginM: 4 });
+      chunks = tiles;
+      root.add(tiles.object);
+      const tileCells = Math.max(1, Math.round(CONFIG.world.chunkSizeM / grid.stepX));
+      states = indexTiles(plans, grid, tileCells).map((tile) => {
+        const near = new Group();
+        const mid = new Group();
+        const { range } = tile;
+        const bounds = new Box3(
+          new Vector3(grid.xs[range.c0], tile.minY - 3, grid.zs[range.r0]),
+          new Vector3(grid.xs[range.c1], tile.maxY + 3, grid.zs[range.r1]),
+        );
+        const chunk = tiles.add(
+          tile.key,
+          [
+            { object: near, maxDistance: settings.lod.nearM },
+            { object: mid, maxDistance: settings.lod.midM },
+          ],
+          { bounds },
+        );
+        return { tile, chunk, near, mid, built: false, lastSeen: 0 };
       });
-      const material = new MeshStandardMaterial({
-        vertexColors: true,
-        roughness: 0.92,
-        metalness: 0,
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
-        polygonOffsetUnits: -2,
+
+      const far = FAR_RIBBONS[ctx.quality];
+      addFarTiles(
+        buildFarRibbons(plans, 'major', ctx.heightAt, materials.colours, far),
+        'roads-far-major',
+        false,
+      );
+      const minor = addFarTiles(
+        buildFarRibbons(plans, 'minor', ctx.heightAt, materials.colours, far),
+        'roads-far-minor',
+        false,
+      );
+      minorFar = minor.map((mesh) => {
+        mesh.geometry.computeBoundingBox();
+        return { mesh, box: mesh.geometry.boundingBox ?? new Box3() };
       });
-      mesh = new Mesh(geometryFromArrays(arrays), material);
-      mesh.name = 'roads';
-      mesh.receiveShadow = true;
-      scene = ctx.scene;
-      scene.add(mesh);
+      addFarTiles(buildLandmarks(plans, ctx.heightAt), 'roads-structures', true);
+      ctx.scene.add(root);
+    },
+    update(_dt: number, ctx: WorldContext): void {
+      if (!chunks) return;
+      const tier = TIERS[ctx.quality];
+      const camera = ctx.camera;
+      camera.updateMatrixWorld();
+      matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      frustum.setFromProjectionMatrix(matrix);
+      chunks.update(camera.position, frustum);
+      for (const { mesh, box } of minorFar) {
+        box.clampPoint(camera.position, closest);
+        mesh.visible = closest.distanceTo(camera.position) < tier.minorFarM;
+      }
+
+      const waiting: TileState[] = [];
+      for (const state of states) {
+        if (state.chunk.active < 0) continue;
+        state.lastSeen = ctx.time.elapsed;
+        if (!state.built) waiting.push(state);
+      }
+      if (waiting.length > 0) {
+        waiting.sort((a, b) => a.chunk.distance - b.chunk.distance);
+        frames += 1;
+        const budget = frames < 4 ? 250 : tier.buildMs;
+        const start = performance.now();
+        for (const state of waiting) {
+          buildTile(state, ctx);
+          if (performance.now() - start > budget) break;
+        }
+        releaseTiles(tier.maxTiles);
+      }
     },
     dispose(): void {
-      if (!mesh) return;
-      scene?.remove(mesh);
-      mesh.geometry.dispose();
-      (mesh.material as MeshStandardMaterial).dispose();
-      mesh = null;
+      chunks?.dispose();
+      if (root) {
+        root.traverse((node) => (node as Mesh).geometry?.dispose());
+        root.removeFromParent();
+      }
+      materials?.dispose();
+      root = null;
+      chunks = null;
+      materials = null;
+      drape = null;
+      plans = [];
+      states = [];
+      minorFar = [];
+      builtCount = 0;
+      frames = 0;
     },
   };
 }

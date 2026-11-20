@@ -1,0 +1,424 @@
+/** Materials of the roads layer: textured ground surfaces, structures and the distant ribbons. */
+import { Color, MeshStandardMaterial, Vector3, type IUniform, type Texture } from 'three';
+import type { Quality } from '../../../config';
+import { NOISE_GLSL, TRIPLANAR_GLSL } from '../../../render/noise.glsl';
+import { addWorldVaryings, extendMaterial, insertAfter } from '../../../render/shader';
+import type { TextureRegistry, TextureSet } from '../../../render/textures';
+import { SURFACES, type SurfaceId } from './style';
+import { ALONG_UNITS_PER_M, ROAD_UNITS_PER_M } from './surface';
+
+/** Texture set per ground surface. */
+export const SURFACE_TEXTURES: Record<SurfaceId, string> = {
+  soil: 'soil',
+  concrete: 'concrete',
+  calcada: 'calcada',
+  cobble: 'cobble_basalt',
+  asphalt: 'asphalt',
+};
+
+/** Look of a ground surface on top of its texture. */
+interface SurfaceLook {
+  /** Linear RGB factor on the texture; may exceed 1 to brighten a dark texture. */
+  tint: readonly [number, number, number];
+  /** 1 keeps the texture as it is, lower values pull it towards its mean colour. */
+  contrast: number;
+}
+
+const SURFACE_LOOK: Record<SurfaceId, SurfaceLook> = {
+  soil: { tint: [1, 1, 1], contrast: 1 },
+  concrete: { tint: [0.86, 0.84, 0.8], contrast: 1 },
+  calcada: { tint: [1, 0.99, 0.96], contrast: 0.55 },
+  cobble: { tint: [1.35, 1.33, 1.3], contrast: 0.7 },
+  asphalt: { tint: [1, 1, 1], contrast: 1 },
+};
+
+/** Mean colours (linear RGB) used when a texture cannot be read back, e.g. file textures. */
+const FALLBACK_COLOUR: Record<SurfaceId, readonly [number, number, number]> = {
+  soil: [0.2, 0.14, 0.09],
+  concrete: [0.36, 0.35, 0.33],
+  calcada: [0.42, 0.41, 0.38],
+  cobble: [0.09, 0.09, 0.1],
+  asphalt: [0.05, 0.05, 0.055],
+};
+
+/**
+ * Depth bias as a fraction of the camera distance. The base covers the error of the coarser
+ * terrain levels in the distance, the step keeps the surfaces in draw order.
+ */
+const DEPTH_SCALE_BASE: Record<Quality, number> = { low: 0.0024, medium: 0.0007, high: 0.0005 };
+const DEPTH_SCALE_STEP = 0.0004;
+/** Depth bias of the distant ribbons as a fraction of the camera distance. */
+const FAR_DEPTH_SCALE = 0.002;
+
+/** All materials of the roads layer. */
+export interface RoadMaterials {
+  /** Textured surfaces for close range, one per ground surface. */
+  surfaces: Record<SurfaceId, MeshStandardMaterial>;
+  /** Untextured stand-in for all surfaces at mid range, one draw call per tile. */
+  mid: MeshStandardMaterial;
+  steps: MeshStandardMaterial;
+  structure: MeshStandardMaterial;
+  far: MeshStandardMaterial;
+  /** Mean colour of every surface, linear RGB, for the distant ribbons. */
+  colours: Record<SurfaceId, readonly [number, number, number]>;
+  /** Distance below which the distant ribbons are cut away, metres. */
+  farStart: IUniform<number>;
+  dispose(): void;
+}
+
+const SURFACE_VERTEX_PARS = /* glsl */ `
+attribute vec4 aRoad;
+uniform float secUvScale;
+uniform float secDepthScale;
+varying vec4 vSecRoad;
+varying vec3 vSecPos;
+varying float vSecOrder;
+`;
+
+const SURFACE_VERTEX_UV = /* glsl */ `
+vec2 secUv = position.xz * secUvScale;
+#ifdef USE_MAP
+  vMapUv = secUv;
+#endif
+#ifdef USE_NORMALMAP
+  vNormalMapUv = secUv;
+#endif
+#ifdef USE_ROUGHNESSMAP
+  vRoughnessMapUv = secUv;
+#endif
+#ifdef USE_AOMAP
+  vAoMapUv = secUv;
+#endif
+float secOrder = floor(aRoad.w / 64.0 + 0.01);
+float secRest = aRoad.w - secOrder * 64.0;
+float secPrio = floor(secRest / 8.0 + 0.01);
+vSecRoad = vec4(aRoad.xyz * SEC_ROAD_SCALE, secRest - secPrio * 8.0);
+vSecPos = position;
+vSecOrder = secOrder;
+`;
+
+/** Moves the depth towards the camera by a fraction of the distance; x and y stay put. */
+const DEPTH_SCALE_GLSL = /* glsl */ `
+vec4 secBiased = projectionMatrix * vec4(mvPosition.xyz * (1.0 - secDepthBias), 1.0);
+gl_Position.z = secBiased.z / secBiased.w * gl_Position.w;
+`;
+
+const SURFACE_VERTEX_DEPTH = /* glsl */ `
+float secDepthBias = secDepthScale + secOrder * ${DEPTH_SCALE_STEP.toFixed(6)};
+${DEPTH_SCALE_GLSL}
+gl_Position.z -= secPrio * 1.5e-7 * gl_Position.w;
+`;
+
+const SURFACE_FRAGMENT_PARS = /* glsl */ `
+varying vec4 vSecRoad;
+varying vec3 vSecPos;
+varying float vSecOrder;
+uniform vec3 secMean[${SURFACES.length}];
+uniform float secContrast;
+${NOISE_GLSL}
+float secLine(float d, float halfWidth, float aa) {
+  float cover = 1.0 - smoothstep(halfWidth - aa, halfWidth + aa, abs(d));
+  return cover * clamp(halfWidth / max(aa, 1e-4), 0.0, 1.0);
+}
+`;
+
+const SURFACE_FRAGMENT_COLOUR = /* glsl */ `
+float secPaint = 0.0;
+float secFlat = 0.0;
+{
+  vec2 secP = vSecPos.xz;
+  int secSurface = int(vSecOrder + 0.5);
+  #ifdef USE_MAP
+    #ifdef SEC_DETILE
+      float secMask = smoothstep(0.3, 0.7, secNoise2(secP * 0.13));
+      vec4 secAlt = texture2D(map, vMapUv * 0.619 + vec2(0.37, 0.61));
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * secAlt.rgb, secMask);
+    #endif
+    diffuseColor.rgb = mix(secMean[secSurface], diffuseColor.rgb, secContrast);
+  #else
+    diffuseColor.rgb = secMean[secSurface];
+  #endif
+  float secMacro = secFbm2(secP * 0.031);
+  float secMid = secNoise2(secP * 0.42);
+  diffuseColor.rgb *= mix(0.76, 1.18, secMacro) * mix(0.93, 1.06, secMid);
+  float secLat = vSecRoad.x;
+  float secAlong = vSecRoad.y;
+  float secHalf = vSecRoad.z;
+  float secFeature = floor(vSecRoad.w + 0.5);
+  float secAa = max(fwidth(secLat), 1e-4);
+  float secAaAlong = max(fwidth(secAlong), 1e-4);
+  if (secSurface == ${SURFACES.indexOf('asphalt')} && secFeature > 0.5) {
+    bool painted = secFeature < 5.5;
+    bool zebra = secFeature > 5.5 && secFeature < 6.5;
+    float lanes = painted ? secFeature : max(1.0, floor(secHalf / 1.6 + 0.5));
+    float laneW = 2.0 * secHalf / lanes;
+    float k = (secLat + secHalf) / laneW;
+    float inLane = (fract(k) - 0.5) * laneW;
+    float wheel = exp(-pow((abs(inLane) - 0.85) / 0.34, 2.0));
+    diffuseColor.rgb *= 1.0 - 0.13 * wheel * secNoise2(vec2(secAlong * 0.06, k));
+    float dust = smoothstep(secHalf - 0.9, secHalf, abs(secLat));
+    dust *= 0.25 + 0.75 * secNoise2(secP * 0.7);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.18, 0.155), dust * 0.5);
+    vec2 cell = floor(vec2(secAlong / 11.0, k));
+    vec2 inCell = fract(vec2(secAlong / 11.0, k));
+    float size = 0.2 + 0.6 * secHash12(cell + 9.1);
+    float patchMask = step(0.955, secHash12(cell + 3.7))
+      * step(0.1, inCell.x) * step(inCell.x, 0.1 + size)
+      * step(0.1, inCell.y) * step(inCell.y, 0.9);
+    diffuseColor.rgb *= 1.0 - 0.2 * patchMask;
+    float paint = 0.0;
+    if (zebra) {
+      float bar = abs(fract(secLat) - 0.5);
+      float bars = 1.0 - smoothstep(0.25 - secAa, 0.25 + secAa, bar);
+      float inside = 1.0 - smoothstep(secHalf - 0.4 - secAa, secHalf - 0.4 + secAa, abs(secLat));
+      paint = bars * inside;
+    } else if (painted) {
+      float edge = secHalf > 2.9 ? secLine(abs(secLat) - (secHalf - 0.32), 0.06, secAa) : 0.0;
+      float nearest = floor(k + 0.5);
+      float divider = 0.0;
+      if (nearest > 0.5 && nearest < lanes - 0.5) {
+        float phase = fract(secAlong / 9.0) * 9.0;
+        if (phase > 6.0) phase -= 9.0;
+        float dash = clamp(min(phase, 3.0 - phase) / secAaAlong + 0.5, 0.0, 1.0);
+        divider = secLine((k - nearest) * laneW, 0.06, secAa) * dash;
+      }
+      paint = max(edge, divider);
+    }
+    float worn = mix(0.5, 1.0, secNoise2(secP * 1.7)) * mix(0.75, 1.0, secNoise2(secP * 9.0));
+    secPaint = paint * worn;
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.72, 0.72, 0.68), secPaint);
+    secFlat = secPaint * 0.7;
+  }
+  if (secSurface == ${SURFACES.indexOf('calcada')} && secFeature > 0.5) {
+    float d = abs(secLat) - secHalf;
+    float kerb = smoothstep(-secAa, secAa, d) * (1.0 - smoothstep(0.17 - secAa, 0.17 + secAa, d));
+    float joint = secLine(fract(secAlong) - 0.5, 0.012, secAaAlong);
+    float tone = mix(0.82, 1.08, secHash12(vec2(floor(secAlong + 0.5), 5.0)));
+    vec3 stone = vec3(0.34, 0.335, 0.32) * tone * (1.0 - 0.45 * joint);
+    diffuseColor.rgb = mix(diffuseColor.rgb, stone, kerb);
+    diffuseColor.rgb *= 1.0 - 0.55 * secLine(d - 0.185, 0.014, secAa);
+    diffuseColor.rgb *= 1.0 - 0.22 * (1.0 - smoothstep(0.17, 0.6, d)) * step(0.17, d);
+    secFlat = kerb;
+  }
+}
+`;
+
+const SURFACE_FRAGMENT_NORMAL = /* glsl */ `
+#ifdef USE_NORMALMAP
+  normal = normalize(mix(normal, nonPerturbedNormal, secFlat));
+#endif
+`;
+
+const SURFACE_FRAGMENT_ROUGHNESS = /* glsl */ `
+roughnessFactor = mix(roughnessFactor, 0.55, secPaint);
+`;
+
+interface SurfaceOptions {
+  /** Texture set, or null for the untextured mid-range material. */
+  set: TextureSet | null;
+  tint: readonly [number, number, number];
+  contrast: number;
+  detile: boolean;
+  means: Vector3[];
+  depthScale: number;
+  polygonOffsetUnits: number;
+}
+
+function surfaceMaterial(options: SurfaceOptions): MeshStandardMaterial {
+  const { set } = options;
+  const material = new MeshStandardMaterial({
+    map: set?.map ?? null,
+    normalMap: set?.normalMap ?? null,
+    roughnessMap: set?.roughnessMap ?? null,
+    aoMap: set?.aoMap ?? null,
+    color: new Color().setRGB(options.tint[0], options.tint[1], options.tint[2]),
+    roughness: set ? 1 : 0.93,
+    metalness: 0,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: options.polygonOffsetUnits,
+  });
+  const lateral = (1 / ROAD_UNITS_PER_M).toFixed(6);
+  const along = (1 / ALONG_UNITS_PER_M).toFixed(6);
+  material.defines = {
+    ...material.defines,
+    SEC_ROAD_SCALE: `vec3(${lateral}, ${along}, ${lateral})`,
+  };
+  if (options.detile) material.defines.SEC_DETILE = '';
+  return extendMaterial(material, {
+    key: `roads-surface-${set ? 'textured' : 'flat'}-${options.detile}`,
+    uniforms: {
+      secUvScale: { value: set ? 1 / set.repeatMeters : 1 },
+      secDepthScale: { value: options.depthScale },
+      secMean: { value: options.means },
+      secContrast: { value: options.contrast },
+    },
+    edit(shader) {
+      shader.vertexShader = insertAfter(shader.vertexShader, 'common', SURFACE_VERTEX_PARS);
+      shader.vertexShader = insertAfter(shader.vertexShader, 'uv_vertex', SURFACE_VERTEX_UV);
+      shader.vertexShader = insertAfter(shader.vertexShader, 'project_vertex',
+        SURFACE_VERTEX_DEPTH);
+      shader.fragmentShader = insertAfter(shader.fragmentShader, 'common', SURFACE_FRAGMENT_PARS);
+      shader.fragmentShader = insertAfter(shader.fragmentShader, 'map_fragment',
+        SURFACE_FRAGMENT_COLOUR);
+      shader.fragmentShader = insertAfter(shader.fragmentShader, 'normal_fragment_maps',
+        SURFACE_FRAGMENT_NORMAL);
+      shader.fragmentShader = insertAfter(shader.fragmentShader, 'roughnessmap_fragment',
+        SURFACE_FRAGMENT_ROUGHNESS);
+    },
+  });
+}
+
+function structureMaterial(set: TextureSet, key: string, tint: number): MeshStandardMaterial {
+  const material = new MeshStandardMaterial({
+    map: set.map,
+    normalMap: set.normalMap,
+    color: tint,
+    vertexColors: true,
+    roughness: 0.9,
+    metalness: 0,
+  });
+  return extendMaterial(material, {
+    key: `roads-structure-${key}`,
+    uniforms: { secScale: { value: 1 / set.repeatMeters } },
+    edit(shader) {
+      addWorldVaryings(shader);
+      shader.fragmentShader = insertAfter(
+        shader.fragmentShader,
+        'common',
+        `uniform float secScale;\n${NOISE_GLSL}\n${TRIPLANAR_GLSL}`,
+      );
+      shader.fragmentShader = insertAfter(
+        shader.fragmentShader,
+        'map_fragment',
+        `vec3 secN = normalize(vSecWorldNormal);
+        vec3 secW = secTriplanarWeights(secN, 6.0);
+        diffuseColor.rgb = diffuse * secTriplanar(map, vSecWorldPos, secW, secScale).rgb;
+        diffuseColor.rgb *= 0.82 + 0.36 * secFbm3(vSecWorldPos * 0.35);
+        float secStain = secFbm2(vSecWorldPos.xz * 1.3 + vSecWorldPos.y * 0.15);
+        diffuseColor.rgb *= mix(1.0, 0.78, (1.0 - abs(secN.y)) * smoothstep(0.45, 0.8, secStain));`,
+      );
+      shader.fragmentShader = insertAfter(
+        shader.fragmentShader,
+        'normal_fragment_maps',
+        `vec3 secBumped = secTriplanarNormal(normalMap, vSecWorldPos, secN, secW, secScale, 1.0);
+        normal = normalize((viewMatrix * vec4(secBumped, 0.0)).xyz);`,
+      );
+    },
+  });
+}
+
+function farMaterial(farStart: IUniform<number>): MeshStandardMaterial {
+  const material = new MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.93,
+    metalness: 0,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -4,
+  });
+  return extendMaterial(material, {
+    key: 'roads-far',
+    uniforms: { secFarStart: farStart, secDepthBias: { value: FAR_DEPTH_SCALE } },
+    edit(shader) {
+      addWorldVaryings(shader);
+      shader.vertexShader = insertAfter(shader.vertexShader, 'common',
+        'uniform float secDepthBias;');
+      shader.vertexShader = insertAfter(shader.vertexShader, 'project_vertex', DEPTH_SCALE_GLSL);
+      shader.fragmentShader = insertAfter(
+        shader.fragmentShader,
+        'common',
+        `uniform float secFarStart;\n${NOISE_GLSL}`,
+      );
+      shader.fragmentShader = insertAfter(
+        shader.fragmentShader,
+        'color_fragment',
+        `if (distance(cameraPosition, vSecWorldPos) < secFarStart) discard;
+        diffuseColor.rgb *= mix(0.76, 1.18, secFbm2(vSecWorldPos.xz * 0.031));`,
+      );
+    },
+  });
+}
+
+function srgbToLinear(c: number): number {
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+}
+
+/** Mean colour of a data texture in linear RGB, times a tint; null if it has no pixel data. */
+export function meanColour(texture: Texture, tint: Color): [number, number, number] | null {
+  const image = texture.image as { data?: ArrayLike<number>; width?: number; height?: number };
+  const data = image?.data;
+  if (!data || !image.width || !image.height || data.length < image.width * image.height * 4) {
+    return null;
+  }
+  const count = image.width * image.height;
+  const stride = Math.max(1, Math.floor(count / 4096));
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  let n = 0;
+  for (let i = 0; i < count; i += stride) {
+    r += srgbToLinear(data[i * 4] / 255);
+    g += srgbToLinear(data[i * 4 + 1] / 255);
+    b += srgbToLinear(data[i * 4 + 2] / 255);
+    n += 1;
+  }
+  return [(r / n) * tint.r, (g / n) * tint.g, (b / n) * tint.b];
+}
+
+/** Create all materials of the roads layer. Textures stay owned by the registry. */
+export function createRoadMaterials(textures: TextureRegistry, quality: Quality): RoadMaterials {
+  const sets = SURFACES.map((surface) => textures.get(SURFACE_TEXTURES[surface]));
+  const colours = {} as Record<SurfaceId, readonly [number, number, number]>;
+  const means = SURFACES.map((surface, order) => {
+    const [r, g, b] = SURFACE_LOOK[surface].tint;
+    const mean = meanColour(sets[order].map, new Color().setRGB(r, g, b));
+    colours[surface] = mean ?? FALLBACK_COLOUR[surface];
+    return new Vector3(...colours[surface]);
+  });
+  const surfaces = {} as Record<SurfaceId, MeshStandardMaterial>;
+  SURFACES.forEach((surface, order) => {
+    const look = SURFACE_LOOK[surface];
+    const patterned = surface === 'calcada' || surface === 'cobble';
+    surfaces[surface] = surfaceMaterial({
+      set: sets[order],
+      tint: look.tint,
+      contrast: look.contrast,
+      detile: quality !== 'low' && !patterned,
+      means,
+      depthScale: DEPTH_SCALE_BASE[quality],
+      polygonOffsetUnits: -2 - 2 * order,
+    });
+    surfaces[surface].name = `road-${surface}`;
+  });
+  const mid = surfaceMaterial({
+    set: null,
+    tint: [1, 1, 1],
+    contrast: 1,
+    detile: false,
+    means,
+    depthScale: DEPTH_SCALE_BASE[quality],
+    polygonOffsetUnits: -2,
+  });
+  mid.name = 'road-mid';
+  const farStart: IUniform<number> = { value: 0 };
+  const steps = structureMaterial(textures.get('concrete'), 'steps', 0xa9a49b);
+  const structure = structureMaterial(textures.get('concrete'), 'concrete', 0xffffff);
+  const far = farMaterial(farStart);
+  return {
+    surfaces,
+    mid,
+    steps,
+    structure,
+    far,
+    colours,
+    farStart,
+    dispose(): void {
+      for (const surface of SURFACES) surfaces[surface].dispose();
+      mid.dispose();
+      steps.dispose();
+      structure.dispose();
+      far.dispose();
+    },
+  };
+}
