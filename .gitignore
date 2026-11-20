@@ -6,3 +6,8 @@ __pycache__/
 .venv/
 node_modules/
 dist/
+
+# generated world data and download cache
+apps/web/public/world/
+.cache/
+.pytest_cache/
