@@ -2,8 +2,9 @@
 
 Source: Felix's own HTML slide deck "History of Maps — GZZ Talks" (18 slides, August 2026), given
 during the cohort. Local copy: `C:\Users\FLX\Downloads\maps.html` (identical to
-`presentation_3.html`; an earlier variant is titled "A Geotag Is Not a Map"). Not copied into the
-repo: it embeds third-party photos and satellite imagery whose reuse terms need checking first.
+`presentation_3.html`; an earlier variant is titled "A Geotag Is Not a Map"). Copied into the repo
+as `docs/talks/history-of-maps.html` on Felix's request; image sources and open licence questions
+are listed in `docs/talks/CREDITS.md`.
 
 ## The talk in one paragraph
 
