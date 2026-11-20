@@ -272,7 +272,16 @@ Every technical statement is checked against the spec text before it is written 
 
 Humour is a system, not a list. Running gags have stages and pay off in any order; the event deck
 has cooldowns; the Daily Digest closes every session on a joke. A humour bible (examples, banned
-jokes, tone) is reviewed by Felix weekly, because AI jokes go flat fast. **[F]** = needs Felix's
+jokes, tone) is reviewed by Felix weekly, because AI jokes go flat fast.
+
+Satire track (Felix): shitcoins, NFTs, banks and similar are mission material. Only invented
+projects, tokens and banks, so the joke hits the pattern, never a real company or person. Mission
+seeds (assumption, need Felix's review): a token promoter on the promenade sells "PonchaCoin" with
+a roadmap drawn on a napkin and the player traces where the money goes; an NFT gallery at the
+harbour sells a link to a picture of a boat while the real boat is right there; the island bank's
+app is down for "scheduled maintenance" every time you need it, while a Lightning payment to the
+café settles before the espresso is poured; a "Web3 consultant" pitches a blockchain for the
+levada water rota and the cohort shows a shared spreadsheet does the job. **[F]** = needs Felix's
 review before use (real people, insiders, alcohol, rude language).
 
 ### Running gags (staged)
