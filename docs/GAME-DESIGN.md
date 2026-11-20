@@ -406,6 +406,20 @@ Not usable: generic humans in PalaceOfCulture (licence unconfirmed, contain comb
 Preflight Live (test figure; at most a cameo). Full lore of the newer figures is only on live sec1;
 their 2D art only on Blossom. No npubs or pubkeys are copied into game data.
 
+## 10b Collectibles: the tech stack
+
+The player collects real-world tech hidden or earned around the island and shows it on a shelf in
+the flat (Felix). Each item has a one-line, everyday explanation of what it does and a link to the
+real product or project, so players can find and build it after playing. Open-source hardware and
+projects first, official project pages only, no affiliate links, no paid placement.
+
+Starter list (assumption, to be checked with Felix): a Bitaxe (small open-source Bitcoin miner,
+hums and warms the shelf), a Meshtastic radio (week 4), a router, a Bitcoin node, a hardware
+signing device, a solar panel, a LoRa antenna, a Raspberry Pi. Funny touches: the Bitaxe heats the
+flat's coffee; the router is always found under the cowork cat; the node shows "syncing" for a
+whole week. Collectibles also feed the network: the radios and antennas you found are the ones
+you later place on the peaks.
+
 ## 11 Minigames
 
 Shared minigame frame first (enter, play, result, time cost, reward, retry without penalty).
