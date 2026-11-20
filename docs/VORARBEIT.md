@@ -66,6 +66,35 @@ Nicht bei null anfangen. Naheliegende Aufteilung:
 Erste Aufgabe für Claude Code: `apps/web` und `apps/player` tatsächlich starten und prüfen,
 welcher der beiden schneller zu einem begehbaren Funchal führt.
 
+## Starttest 2026-11-20
+
+Beide Repos als unabhängige Klone unter `G:\Github\_secsim-starttest\`, Node 24.15.0.
+Originale unverändert.
+
+| | PalaceOfCulture `apps/web` | terrDVM `apps/player` |
+| --- | --- | --- |
+| Commit | `c79d7ec` (`feature/palace-arrival-redesign`) | `66cbb7a` (`feat/corpus-napplet`) |
+| Install | ok, pnpm 9.12.0 | ok, pnpm 10.8.0, nur Warnung wegen Node <25 |
+| Start | erst `shared`, `multiplayer`, `napplet-zap...` bauen, dann `corepack pnpm dev:web` | `corepack pnpm --filter @terrcvm/napplet-player dev` |
+| Im Browser gesehen | 3D-Straße rendert, Figur in dritter Person, NPCs, HUD | Intro, Globus, Vektorkarte. "SOURCE UNAVAILABLE", kein Gelände |
+| Fehler | `/avatar/imported/builder.glb` fehlt im Klon, Ersatzfigur wird gezeigt | keine Geodaten ohne Napplet-Shell; der im README genannte Dev-Shim existiert nicht |
+| Nicht geprüft | Laufen per Tastatur (Dialog war offen), Backend, Multiplayer | 3D-Vorschau und Walk-Modus, weil kein Gelände lädt |
+
+Befund aus dem Code (Agenten, im Klon mit Datei:Zeile belegt, von mir nicht einzeln nachgelesen):
+
+- Palace: Boden ist ein flacher Quader 144 x 184 m (`StreetWorld.tsx:40-43`). Kein Heightfield,
+  kein Level-Format, kein Streaming. Welten sind fest in `PalaceScene.tsx` verzweigt.
+- terrDVM: `buildTerrainMesh` und `extrudeFootprints` geben reine Typed Arrays aus
+  (`terrain/mesh.ts:16-22`, `buildings/extrude.ts:28-35`), direkt in `THREE.BufferGeometry` nutzbar.
+  Der Datenabruf hängt an der Shell (`resource-client.ts:42-46`) und muss in SECsim neu gelöst werden.
+- terrDVM Walk-Modus: 12/36 m/s, 1,5-fache Überhöhung fest, keine Gebäudekollision
+  (`preview3d.ts:498-500`, `663-735`). Platzierte Avatare sind 21 m hoch (`app.ts:63`),
+  die Lauffigur 1,75 m (`preview3d.ts:519`).
+
+**Ergebnis:** Keiner der beiden führt direkt zu einem begehbaren Funchal. Die Hypothese aus dem
+Interview hält: eigener Three.js-Client in SECsim, Controller/Kamera/Physik nach Palace-Vorbild,
+Gelände- und Gebäude-Geometrie aus den reinen Funktionen der `terrain-engine`, eigener Datenabruf.
+
 ## Weitere möglicherweise relevante Repos (nicht geöffnet)
 
 In `G:\Github` liegen außerdem `street-of-sec-assets`, `joinAvatarPipeline`,
