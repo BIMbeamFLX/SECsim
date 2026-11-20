@@ -38,6 +38,7 @@ Auslieferung als Napplet (Nappelin). Felix nannte es im Diktat "Sack Simulator",
 - **Napplet:** erst normale Web-App, Napplet-Hülle sobald die Bucht begehbar ist.
 - **Datenquellen:** so viele Daten wie erlaubt, auch Overture mit Google-Anteil. Grenze ist die Lizenz, nicht die Herkunft. Google 3D Tiles bleiben laut `docs/RECHERCHE.md` unzulässig.
 - **Name und Marke:** Felix sagt, der Name darf verwendet werden. Klärung mit Gigi offen (Auslegung Claude: Felix klärt das selbst).
+- **Fahrzeug (2026-11-20):** das Motorrad ist ein orangefarbener Bitcoin-Roller im Vespa-Stil. Fertige Modelle vor Neugenerierung suchen. Essentielle Items und Assets entstehen mit Meshy.
 - **Avatare:** sind von Felix, Quelle `G:\Github\street-of-sec-assets`.
 
 ## Annahmen von Claude, noch nicht bestätigt

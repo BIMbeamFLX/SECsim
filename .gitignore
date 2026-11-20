@@ -11,3 +11,7 @@ dist/
 apps/web/public/world/
 .cache/
 .pytest_cache/
+
+# downloaded CC0 assets (uv run python -m tools.assets)
+apps/web/public/assets/
+assets-incoming/
