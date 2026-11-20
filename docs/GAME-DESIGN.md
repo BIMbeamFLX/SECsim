@@ -443,7 +443,9 @@ Proves the loop, not the intro. Runs entirely in the existing bay with Monte.
 
 1. Answered 2026-11-20: organisers are Gigi, Pablo and Jin; each week a different participant is
    captain (6 of 21). The player is captain in week 6 (Felix). The pirate ship is in play from
-   week 1. The week 6 finale: the FIPS network goes global (details from Felix; keep secret from players).
+   week 1. The week 6 finale (keep secret from players): the cohort finds an old submarine that still
+   runs, builds a balloon launch station into it and launches orange weather balloons with mesh
+   transmitters, taking the FIPS network global. Further details come from Felix.
 2. Pablo: does he agree to appear? Who releases lines written for Gigi, Pablo and Jin?
 3. Do the organisers each lead a block of weeks, or do they share every week?
 4. Flats: which one first, is the swap date fixed or player-chosen, and do Kai and Mira move along?
