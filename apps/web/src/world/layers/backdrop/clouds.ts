@@ -1,0 +1,221 @@
+/**
+ * Cloud bank as instanced upright sprites: one draw call, lit per pixel from the fake normals
+ * of the puff atlas, sorted back to front whenever the camera has moved far enough.
+ */
+import {
+  Color,
+  DataTexture,
+  DoubleSide,
+  InstancedBufferGeometry,
+  InstancedInterleavedBuffer,
+  InterleavedBufferAttribute,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  Mesh,
+  PlaneGeometry,
+  RGBAFormat,
+  ShaderMaterial,
+  UniformsLib,
+  UniformsUtils,
+  Vector2,
+  Vector3,
+  type IUniform,
+} from 'three';
+import { PUFF, PUFF_STRIDE, PUFF_VARIANTS } from './cloudfield';
+import { ATLAS_GRID, generatePuffAtlas } from './cloudgen';
+import { farFogFragment } from './haze';
+import { FAR_CLAMP_GLSL } from './material';
+
+/** Camera travel after which the puffs are sorted again, metres. */
+const RESORT_DISTANCE_M = 150;
+/** Puffs fade out between these camera distances, metres: sprites look flat up close. */
+const NEAR_FADE_M = { start: 500, end: 2200 } as const;
+const NEAR_FADE = { start: NEAR_FADE_M.start.toFixed(1), end: NEAR_FADE_M.end.toFixed(1) };
+/** Amplitude of the slow drift along the wind, metres. */
+const DRIFT_M = 140;
+
+/** Uniforms of the cloud material. */
+export interface CloudUniforms {
+  [name: string]: IUniform;
+  uAtlas: IUniform<DataTexture>;
+  /** Unit vector towards the sun. */
+  uSunDir: IUniform<Vector3>;
+  /** Direct sun light on the clouds, linear. */
+  uSunLight: IUniform<Color>;
+  /** Sky light on the clouds, linear. */
+  uSkyLight: IUniform<Color>;
+  /** Unit vector the wind blows towards (x, z). */
+  uWind: IUniform<Vector2>;
+  uTime: IUniform<number>;
+  uOpacity: IUniform<number>;
+}
+
+const VERTEX = /* glsl */ `
+attribute vec3 aCentre;
+attribute vec4 aShape;
+attribute float aAlpha;
+uniform vec2 uWind;
+uniform float uTime;
+varying vec2 vUv;
+varying vec3 vRight;
+varying vec3 vToCamera;
+varying vec3 vView;
+varying float vAlpha;
+varying float vMirror;
+#include <fog_pars_vertex>
+
+void main() {
+  float drift = sin(uTime * 0.013 + aShape.w) * ${DRIFT_M.toFixed(1)};
+  vec3 centre = aCentre + vec3(uWind.x, 0.0, uWind.y) * drift;
+  vec3 toCamera = cameraPosition - centre;
+  float range = length(toCamera);
+  vec3 level = normalize(vec3(toCamera.x, 0.0, toCamera.z) + vec3(0.0, 0.0, 1e-4));
+  vec3 right = vec3(level.z, 0.0, -level.x);
+  vec3 world = centre + right * position.x * aShape.x + vec3(0.0, position.y * aShape.y, 0.0);
+
+  float variant = floor(aShape.z);
+  vMirror = fract(aShape.z) > 0.25 ? -1.0 : 1.0;
+  vec2 tile = vec2(mod(variant, ${ATLAS_GRID}.0), floor(variant / ${ATLAS_GRID}.0));
+  vec2 local = vec2(vMirror < 0.0 ? 1.0 - uv.x : uv.x, uv.y);
+  vUv = (tile + local) / ${ATLAS_GRID}.0;
+
+  vRight = right;
+  vToCamera = level;
+  vView = toCamera / range;
+  vAlpha = aAlpha * smoothstep(${NEAR_FADE.start}, ${NEAR_FADE.end}, range);
+  vec4 mvPosition = viewMatrix * vec4(world, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+  ${FAR_CLAMP_GLSL}
+  #include <fog_vertex>
+}
+`;
+
+const fragmentShader = (fog: string): string => /* glsl */ `
+uniform sampler2D uAtlas;
+uniform vec3 uSunDir;
+uniform vec3 uSunLight;
+uniform vec3 uSkyLight;
+uniform float uOpacity;
+varying vec2 vUv;
+varying vec3 vRight;
+varying vec3 vToCamera;
+varying vec3 vView;
+varying float vAlpha;
+varying float vMirror;
+#include <fog_pars_fragment>
+
+void main() {
+  vec4 puff = texture2D(uAtlas, vUv);
+  float alpha = puff.a * vAlpha * uOpacity;
+  if (alpha < 0.004) discard;
+  vec2 tilt = (puff.rg * 2.0 - 1.0) * vec2(vMirror, 1.0);
+  float facing = sqrt(max(1.0 - dot(tilt, tilt), 0.0));
+  vec3 n = normalize(vRight * tilt.x + vec3(0.0, tilt.y, 0.0) + vToCamera * facing);
+  float thickness = puff.b;
+  float sun = clamp(dot(n, uSunDir) * 0.6 + 0.4, 0.0, 1.0);
+  float sky = 0.7 + 0.3 * n.y;
+  vec3 colour = uSkyLight * sky * mix(1.0, 0.82, thickness) +
+    uSunLight * sun * mix(1.0, 0.7, thickness * (1.0 - sun));
+  float towardsSun = pow(max(dot(-vView, uSunDir), 0.0), 8.0);
+  colour += uSunLight * towardsSun * (1.0 - thickness) * 0.6;
+  gl_FragColor = vec4(colour, alpha);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  ${fog}
+}
+`;
+
+/** Build the atlas texture of the puffs. */
+export function createPuffAtlas(size: number, seed: string): DataTexture {
+  const texture = new DataTexture(generatePuffAtlas(size, seed), size, size, RGBAFormat);
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** Order of the puffs from far to near for a camera position (x, z). */
+export function sortPuffsBackToFront(puffs: Float32Array, x: number, z: number): Uint32Array {
+  const count = puffs.length / PUFF_STRIDE;
+  const distance = new Float32Array(count);
+  for (let i = 0; i < count; i += 1) {
+    const o = i * PUFF_STRIDE;
+    distance[i] = (puffs[o + PUFF.x] - x) ** 2 + (puffs[o + PUFF.z] - z) ** 2;
+  }
+  return new Uint32Array(count).map((_, i) => i).sort((a, b) => distance[b] - distance[a]);
+}
+
+/** The cloud bank mesh with its sort state. */
+export interface CloudBank {
+  mesh: Mesh<InstancedBufferGeometry, ShaderMaterial>;
+  uniforms: CloudUniforms;
+  /** Sort the puffs again if the camera has moved far enough since the last sort. */
+  sort(camera: Vector3): void;
+  dispose(): void;
+}
+
+/**
+ * Create the cloud bank from placePuffs output. Create it after the sky layer has set up the
+ * scene fog: the fog code is chosen once, see farFogFragment.
+ */
+export function createCloudBank(puffs: Float32Array, atlas: DataTexture): CloudBank {
+  if (ATLAS_GRID * ATLAS_GRID !== PUFF_VARIANTS) throw new Error('puff atlas / variant mismatch');
+  const count = puffs.length / PUFF_STRIDE;
+  const quad = new PlaneGeometry(1, 1);
+  const geometry = new InstancedBufferGeometry();
+  geometry.setIndex(quad.index);
+  geometry.setAttribute('position', quad.attributes.position);
+  geometry.setAttribute('uv', quad.attributes.uv);
+  const buffer = new InstancedInterleavedBuffer(new Float32Array(puffs.length), PUFF_STRIDE);
+  geometry.setAttribute('aCentre', new InterleavedBufferAttribute(buffer, 3, PUFF.x));
+  geometry.setAttribute('aShape', new InterleavedBufferAttribute(buffer, 4, PUFF.width));
+  geometry.setAttribute('aAlpha', new InterleavedBufferAttribute(buffer, 1, PUFF.alpha));
+  geometry.instanceCount = count;
+
+  const uniforms: CloudUniforms = {
+    ...UniformsUtils.clone(UniformsLib.fog),
+    uAtlas: { value: atlas },
+    uSunDir: { value: new Vector3(0, 1, 0) },
+    uSunLight: { value: new Color(1, 1, 1) },
+    uSkyLight: { value: new Color(0.3, 0.35, 0.4) },
+    uWind: { value: new Vector2(0, 0) },
+    uTime: { value: 0 },
+    uOpacity: { value: 1 },
+  };
+  const material = new ShaderMaterial({
+    uniforms,
+    vertexShader: VERTEX,
+    fragmentShader: fragmentShader(farFogFragment()),
+    fog: true,
+    transparent: true,
+    depthWrite: false,
+    side: DoubleSide,
+  });
+  const mesh = new Mesh(geometry, material);
+  mesh.name = 'backdrop-clouds';
+  mesh.frustumCulled = false;
+
+  const sortedAt = new Vector3(Infinity, 0, Infinity);
+  return {
+    mesh,
+    uniforms,
+    sort(camera: Vector3): void {
+      const moved = Math.hypot(camera.x - sortedAt.x, camera.z - sortedAt.z);
+      if (moved < RESORT_DISTANCE_M) return;
+      sortedAt.copy(camera);
+      const order = sortPuffsBackToFront(puffs, camera.x, camera.z);
+      const target = buffer.array as Float32Array;
+      for (let i = 0; i < count; i += 1) {
+        const source = order[i] * PUFF_STRIDE;
+        target.set(puffs.subarray(source, source + PUFF_STRIDE), i * PUFF_STRIDE);
+      }
+      buffer.needsUpdate = true;
+    },
+    dispose(): void {
+      quad.dispose();
+      geometry.dispose();
+      material.dispose();
+    },
+  };
+}

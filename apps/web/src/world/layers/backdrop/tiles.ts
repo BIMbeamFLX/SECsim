@@ -1,0 +1,248 @@
+/**
+ * Backdrop mesh in square tiles with a static level of detail: the player never leaves the
+ * bay, so the node stride of a tile only depends on its distance to the bay.
+ * Open sea is skipped, cells inside the bay are cut out. Cells are split along the north-east
+ * to south-west diagonal like the detailed terrain.
+ */
+import type { BackdropGrid } from './format';
+import type { BackdropSurface, Bay } from './surface';
+
+/** Edge length of one tile in cells; every stride divides it. */
+export const TILE_CELLS = 64;
+/** Strides the planner may assign, finest first. */
+export const STRIDES = [1, 2, 4, 8, 16] as const;
+
+/** Distances from the bay up to which a tile keeps stride 1 and stride 2, metres. */
+export const LOD_RANGE = { fullM: 6000, halfM: 14000 } as const;
+const RANGE_SCALES = [2, 1.5, 1.25, 1, 0.8, 0.6, 0.45, 0.3, 0.15] as const;
+
+/** Stride per tile and the triangle count that results. */
+export interface TilePlan {
+  tilesX: number;
+  tilesZ: number;
+  /** Node stride per tile, row-major. */
+  strides: Uint8Array;
+  triangles: number;
+}
+
+/** Plain arrays of one tile; positions are in the local frame. */
+export interface TileMesh {
+  tx: number;
+  tz: number;
+  stride: number;
+  positions: Float32Array;
+  indices: Uint16Array;
+}
+
+/** Node indices along one axis of a tile: multiples of stride plus the tile end. */
+export function tileAxis(tile: number, stride: number, nodes: number): number[] {
+  const start = tile * TILE_CELLS;
+  const end = Math.min(start + TILE_CELLS, nodes - 1);
+  const axis: number[] = [];
+  for (let i = start; i < end; i += stride) axis.push(i);
+  axis.push(end);
+  return axis;
+}
+
+function keepCell(surface: BackdropSurface, a: number, b: number, c: number, d: number): boolean {
+  const { land, inside } = surface;
+  if (inside[a] && inside[b] && inside[c] && inside[d]) return false;
+  return land[a] + land[b] + land[c] + land[d] > 0;
+}
+
+/** Number of cells a tile renders at a stride. */
+export function countTileCells(
+  grid: BackdropGrid,
+  surface: BackdropSurface,
+  tx: number,
+  tz: number,
+  stride: number,
+): number {
+  const cols = tileAxis(tx, stride, grid.cols);
+  const rows = tileAxis(tz, stride, grid.rows);
+  let cells = 0;
+  for (let j = 0; j < rows.length - 1; j += 1) {
+    const north = rows[j] * grid.cols;
+    const south = rows[j + 1] * grid.cols;
+    for (let i = 0; i < cols.length - 1; i += 1) {
+      const west = cols[i];
+      const east = cols[i + 1];
+      if (keepCell(surface, north + west, north + east, south + west, south + east)) cells += 1;
+    }
+  }
+  return cells;
+}
+
+function tileDistance(grid: BackdropGrid, bay: Bay | null, tx: number, tz: number): number {
+  const span = TILE_CELLS * grid.cellM;
+  const minX = grid.x0 + tx * span;
+  const minZ = grid.z0 + tz * span;
+  const halfX = bay?.halfX ?? 0;
+  const halfZ = bay?.halfZ ?? 0;
+  const dx = Math.max(minX - halfX, -halfX - (minX + span), 0);
+  const dz = Math.max(minZ - halfZ, -halfZ - (minZ + span), 0);
+  return Math.hypot(dx, dz);
+}
+
+/**
+ * Choose a stride per tile: the widest detail ranges whose triangle count fits the budget,
+ * first with full detail near the bay, then with half. Falls back to one coarse stride
+ * everywhere if even the narrowest ranges do not fit.
+ */
+export function planTiles(
+  grid: BackdropGrid,
+  surface: BackdropSurface,
+  bay: Bay | null,
+  budget: number,
+): TilePlan {
+  const tilesX = Math.ceil((grid.cols - 1) / TILE_CELLS);
+  const tilesZ = Math.ceil((grid.rows - 1) / TILE_CELLS);
+  const count = tilesX * tilesZ;
+  const distances = new Float32Array(count);
+  const cells = new Map<number, Int32Array>();
+  for (let t = 0; t < count; t += 1) {
+    distances[t] = tileDistance(grid, bay, t % tilesX, Math.floor(t / tilesX));
+  }
+  const cellsAt = (stride: number, t: number): number => {
+    let perTile = cells.get(stride);
+    if (!perTile) {
+      perTile = new Int32Array(count).fill(-1);
+      cells.set(stride, perTile);
+    }
+    if (perTile[t] < 0) {
+      perTile[t] = countTileCells(grid, surface, t % tilesX, Math.floor(t / tilesX), stride);
+    }
+    return perTile[t];
+  };
+  const evaluate = (strideOf: (distance: number) => number): TilePlan => {
+    const strides = new Uint8Array(count);
+    let triangles = 0;
+    for (let t = 0; t < count; t += 1) {
+      strides[t] = strideOf(distances[t]);
+      triangles += cellsAt(strides[t], t) * 2;
+    }
+    return { tilesX, tilesZ, strides, triangles };
+  };
+  for (const scale of RANGE_SCALES) {
+    const plan = evaluate((distance) =>
+      distance < LOD_RANGE.fullM * scale ? 1 : distance < LOD_RANGE.halfM * scale ? 2 : 4,
+    );
+    if (plan.triangles <= budget) return plan;
+  }
+  for (const scale of RANGE_SCALES) {
+    const plan = evaluate((distance) => (distance < LOD_RANGE.fullM * scale ? 2 : 4));
+    if (plan.triangles <= budget) return plan;
+  }
+  let plan = evaluate(() => 4);
+  for (const stride of [8, 16]) {
+    if (plan.triangles <= budget) break;
+    plan = evaluate(() => stride);
+  }
+  return plan;
+}
+
+function strideOfTile(plan: TilePlan, tx: number, tz: number): number {
+  if (tx < 0 || tz < 0 || tx >= plan.tilesX || tz >= plan.tilesZ) return 0;
+  return plan.strides[tz * plan.tilesX + tx];
+}
+
+/** Position of node index along a coarser neighbour's edge: [lower, upper] node of its span. */
+function coarseSpan(index: number, start: number, end: number, stride: number): [number, number] {
+  const lower = start + Math.floor((index - start) / stride) * stride;
+  return [lower, Math.min(lower + stride, end)];
+}
+
+/**
+ * Build one tile, or null if it renders nothing. Border nodes next to a coarser tile are put
+ * on that tile's edge so the two meshes stay closed against each other.
+ */
+export function buildTile(
+  grid: BackdropGrid,
+  surface: BackdropSurface,
+  plan: TilePlan,
+  tx: number,
+  tz: number,
+): TileMesh | null {
+  const stride = strideOfTile(plan, tx, tz);
+  const cols = tileAxis(tx, stride, grid.cols);
+  const rows = tileAxis(tz, stride, grid.rows);
+  const colStart = cols[0];
+  const colEnd = cols[cols.length - 1];
+  const rowStart = rows[0];
+  const rowEnd = rows[rows.length - 1];
+  const west = strideOfTile(plan, tx - 1, tz);
+  const east = strideOfTile(plan, tx + 1, tz);
+  const north = strideOfTile(plan, tx, tz - 1);
+  const south = strideOfTile(plan, tx, tz + 1);
+  const y = surface.y;
+
+  const heightOf = (col: number, row: number): number => {
+    const alongRow = col === colStart ? west : col === colEnd ? east : 0;
+    if (alongRow > stride) {
+      const [r0, r1] = coarseSpan(row, rowStart, rowEnd, alongRow);
+      if (row !== r0 && row !== r1) {
+        const t = (row - r0) / (r1 - r0);
+        return y[r0 * grid.cols + col] * (1 - t) + y[r1 * grid.cols + col] * t;
+      }
+    }
+    const alongCol = row === rowStart ? north : row === rowEnd ? south : 0;
+    if (alongCol > stride) {
+      const [c0, c1] = coarseSpan(col, colStart, colEnd, alongCol);
+      if (col !== c0 && col !== c1) {
+        const t = (col - c0) / (c1 - c0);
+        return y[row * grid.cols + c0] * (1 - t) + y[row * grid.cols + c1] * t;
+      }
+    }
+    return y[row * grid.cols + col];
+  };
+
+  const slot = new Int32Array(cols.length * rows.length).fill(-1);
+  const positions: number[] = [];
+  const indices: number[] = [];
+  const vertex = (i: number, j: number): number => {
+    const key = j * cols.length + i;
+    if (slot[key] < 0) {
+      slot[key] = positions.length / 3;
+      const col = cols[i];
+      const row = rows[j];
+      positions.push(grid.x0 + col * grid.cellM, heightOf(col, row), grid.z0 + row * grid.cellM);
+    }
+    return slot[key];
+  };
+  for (let j = 0; j < rows.length - 1; j += 1) {
+    const n = rows[j] * grid.cols;
+    const s = rows[j + 1] * grid.cols;
+    for (let i = 0; i < cols.length - 1; i += 1) {
+      if (!keepCell(surface, n + cols[i], n + cols[i + 1], s + cols[i], s + cols[i + 1])) continue;
+      const a = vertex(i, j);
+      const b = vertex(i + 1, j);
+      const c = vertex(i, j + 1);
+      const d = vertex(i + 1, j + 1);
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+  if (indices.length === 0) return null;
+  return {
+    tx,
+    tz,
+    stride,
+    positions: new Float32Array(positions),
+    indices: new Uint16Array(indices),
+  };
+}
+
+/** Build every tile of a plan that renders something. */
+export function buildTiles(
+  grid: BackdropGrid,
+  surface: BackdropSurface,
+  plan: TilePlan,
+): TileMesh[] {
+  const tiles: TileMesh[] = [];
+  for (let tz = 0; tz < plan.tilesZ; tz += 1) {
+    for (let tx = 0; tx < plan.tilesX; tx += 1) {
+      const tile = buildTile(grid, surface, plan, tx, tz);
+      if (tile) tiles.push(tile);
+    }
+  }
+  return tiles;
+}

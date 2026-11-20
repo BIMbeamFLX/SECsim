@@ -126,3 +126,14 @@ Koordinaten sind ungeprüft.
 - OpenStreetMap, ODbL 1.0, "© OpenStreetMap contributors".
 - Terrain Tiles (Mapzen/Tilezen auf AWS). Quellenmix und Attribution:
   https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+
+## Fernkulisse (zweiter Bake-Schritt)
+
+`uv run python -m tools.bake.backdrop --out apps/web/public/world` (Optionen `--bbox W S E N`,
+`--cell 80`, `--zoom 11`, `--cache .cache`). Läuft nach dem Haupt-Bake, liest `origin` aus `meta.json`.
+
+- `backdrop.json`: `{version: 1, bbox, origin: {lon, lat}, grid: {cols, rows, cell_m, x0_m, z0_m},
+  height: {file: "backdrop.u16", scale_m: 0.1, offset_m: -100}, sea_level_m, tile_zoom, generated_at,
+  sources, assumptions, stats}`.
+- `backdrop.u16`: uint16 little-endian, zeilenweise, Zeile 0 = Nord. Knoten `(col, row)` liegt bei
+  `x = x0_m + col * cell_m`, `z = z0_m + row * cell_m`. Meer ist exakt 0 m.
