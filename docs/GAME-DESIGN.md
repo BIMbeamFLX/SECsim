@@ -84,8 +84,9 @@ Target 12 min, every beat skippable. Beats 0 to 2 are greyscale, colour returns 
    - First threads: Kai needs help with his relay, Mira needs a model for her render.
 7. **Cohort kickoff** (Sunday evening, 3 min) (assumption: kickoff on arrival day, Walk Monday).
    Cowork double-height annex. Order fixed by Felix: Gigi opens (why we are here), then Pablo
-   (how the weeks work; placeholder host without likeness until opt-in), then the Captain (name
-   TBD; logistics plus "Some of you will sail. Not this week."). Then the first free evening:
+   (how the weeks work; placeholder host without likeness until opt-in), then Jin (logistics),
+   and finally this week's captain is drawn from the 21 participants ("Some of you will sail. Not
+   this week."). Then the first free evening:
    ping-pong, Barreirinha, or home. Sleep, first Daily Digest, save.
 
 ## 4 Core loops
@@ -343,7 +344,8 @@ with opt-in; every line for a real person is fiction and needs that person's rel
 | --- | --- | --- | --- | --- | --- |
 | Gigi | Host 1, pickup, scooter | yes | Registered on Street of SEC; Felix approved use in the green suit | In game (`apps/web/public/models/gigi.glb`, rigged) | yes |
 | Pablo | Host 2 | yes | Missing; Felix asks him | none | placeholder host, no likeness |
-| The Captain | Host 3, pirate ship | unknown | Name TBD from Felix | none | placeholder "The Captain" |
+| Jin | Organiser (with Gigi and Pablo) | yes | On the Street of SEC roster; roster use approved by Felix | rigged GLB in naped_snow | yes |
+| Weekly captain | One of the 21 participants per week, 6 over the cohort; leads the week, owns the pirate ship for that week (assumption) | mixed | Roster characters approved; others fictional | roster models | yes |
 | Kai, Mira | Flatmates | no (fictional) | not needed | none; new models needed | yes, once modelled |
 | Player | You | — | own Street of SEC avatar via opt-in, else `builder.glb` | `builder.glb` rigged, in game | yes |
 | FLX600 | Cameo (owner's nym) | yes (Felix) | Registered | rigged GLB in naped_snow (not published) | yes |
@@ -439,10 +441,10 @@ Proves the loop, not the intro. Runs entirely in the existing bay with Monte.
 
 ## 14 Open questions for Felix
 
-1. Who is the Captain (name, role, opt-in)? Does the pirate ship belong to them?
-2. Pablo: does he agree to appear? Who releases lines written for Gigi and Pablo?
-3. Do Gigi, Pablo and the Captain only speak at the kickoff in that order, or does each lead a
-   block of weeks (e.g. Gigi W1-2, Pablo W3-4, Captain W5)?
+1. Answered 2026-11-20: organisers are Gigi, Pablo and Jin; each week a different participant is
+   captain (6 of 21). Open: is the player ever captain? Does the weekly captain command the ship?
+2. Pablo: does he agree to appear? Who releases lines written for Gigi, Pablo and Jin?
+3. Do the organisers each lead a block of weeks, or do they share every week?
 4. Flats: which one first, is the swap date fixed or player-chosen, and do Kai and Mira move along?
 5. Tue to Thu: workshop, workshop, build? Kickoff on arrival Sunday evening, Walk Monday?
 6. The card game: what is it, rules, repo? May its cards be trade-offs?
