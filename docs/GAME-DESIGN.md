@@ -458,7 +458,8 @@ Proves the loop, not the intro. Runs entirely in the existing bay with Monte.
    Network scale grows week by week: cowork, district, city, the Walk locations with
    transmitters on mountain peaks, a test balloon in week 5, global in week 6. The submarine
    arrives with an invented eccentric antivirus tycoon (fictional, no real name or likeness): hacker,
-   cypherpunk, anti-state, showman, paranoid about surveillance.
+   cypherpunk, anti-state, showman, paranoid about surveillance. From week 1 on the player keeps
+   receiving cryptic messages from him that point toward week 6 (breadcrumb thread).
 2. Pablo: does he agree to appear? Who releases lines written for Gigi, Pablo and Jin?
 3. Do the organisers each lead a block of weeks, or do they share every week?
 4. Flats: which one first, is the swap date fixed or player-chosen, and do Kai and Mira move along?
