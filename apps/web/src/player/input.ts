@@ -10,6 +10,8 @@ export interface InputState {
   lookY: number;
   /** Zoom steps since the last consume(): positive = zoom out. */
   zoom: number;
+  /** True if the interact key (E or F) went down since the last consume(). */
+  interact: boolean;
 }
 
 /** Keyboard and pointer input bound to one canvas. */
@@ -30,13 +32,16 @@ const MOVE_KEYS: Record<string, [number, number]> = {
   ArrowRight: [1, 0],
 };
 
-/** Attach input handling: WASD/arrows, Shift, drag or pointer lock (L), wheel. */
+const INTERACT_KEYS = new Set(['KeyE', 'KeyF']);
+
+/** Attach input handling: WASD/arrows, Shift, E/F, drag or pointer lock (L), wheel. */
 export function createInput(canvas: HTMLCanvasElement): Input {
   const pressed = new Set<string>();
   let lookX = 0;
   let lookY = 0;
   let zoom = 0;
   let dragging = false;
+  let interact = false;
 
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -45,6 +50,7 @@ export function createInput(canvas: HTMLCanvasElement): Input {
       if (document.pointerLockElement === canvas) document.exitPointerLock();
       else void canvas.requestPointerLock();
     }
+    if (INTERACT_KEYS.has(event.code) && !event.repeat) interact = true;
     pressed.add(event.code);
   };
   const onKeyUp = (event: KeyboardEvent): void => {
@@ -102,7 +108,9 @@ export function createInput(canvas: HTMLCanvasElement): Input {
         lookX,
         lookY,
         zoom,
+        interact,
       };
+      interact = false;
       lookX = 0;
       lookY = 0;
       zoom = 0;

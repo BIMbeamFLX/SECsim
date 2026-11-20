@@ -1,0 +1,38 @@
+import { CONFIG } from '../../config';
+
+/** Tunables of animated characters; speeds and body height come from CONFIG.player. */
+export const AVATAR = {
+  heightM: CONFIG.player.heightM,
+  walkSpeedMps: CONFIG.player.walkSpeedMps,
+  sprintSpeedMps: CONFIG.player.sprintSpeedMps,
+  /** Below this speed the figure stands, m/s. */
+  idleSpeedMps: 0.15,
+  /**
+   * What picks the clip for a speed. 'natural': the measured ground speed of the clips, so a
+   * 4 m/s "walk" is shown as the jog it is. 'config': walk clip at walkSpeedMps, run clip at
+   * sprintSpeedMps, whatever playback rate that takes.
+   */
+  blendBy: 'natural' as 'natural' | 'config',
+  /** 'config' only: share of the walk speed at which the walk clip has replaced idle. */
+  walkFullFraction: 0.4,
+  /** Rate at which clip weights follow their targets, 1/s. */
+  blendRate: 10,
+  /** Limits of the playback rate relative to the natural speed of the clips. */
+  rateMin: 0.4,
+  rateMax: 3.5,
+  /** Poses sampled per clip to measure its natural ground speed. */
+  gaitSamples: 48,
+  /** Natural clip speeds assumed when the feet cannot be found, m/s. */
+  fallbackWalkMps: 1.5,
+  fallbackRunMps: 4,
+  /** Seated pose: rotations about the left-right axis, degrees; negative lifts forwards. */
+  ride: {
+    thighDeg: -86,
+    shinDeg: -22,
+    /** Counters the forward lean a vehicle gives the seated figure, so the soles lie flat. */
+    footDeg: -10,
+    spineDeg: 6,
+    upperArmDeg: -48,
+    foreArmDeg: -78,
+  },
+} as const;

@@ -1,0 +1,237 @@
+import type RAPIER from '@dimforge/rapier3d-compat';
+import { Group, type Scene } from 'three';
+import { CONFIG } from '../config';
+import type { PhysicsWorld } from '../physics/world';
+import { type CharacterAvatar, createCharacterAvatar } from '../player/avatar';
+import { turnTowards } from '../player/avatar/locomotion';
+import { NPC, NPCS } from './data';
+import { createTextSprite, type TextSprite } from './label';
+import {
+  createDialog,
+  type Dialog,
+  type GroundPoint,
+  headYawFor,
+  lookTarget,
+  nameOpacity,
+  type NpcDef,
+  resolveNpcPosition,
+} from './logic';
+
+/** Position of an NPC for the debug API. */
+export interface NpcInfo {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+  /** Horizontal distance to the player, metres. */
+  distance: number;
+  /** True once the model is shown. */
+  loaded: boolean;
+  /** Line currently in the speech bubble, or null. */
+  line: string | null;
+}
+
+/** What the NPC system needs from the game. */
+export interface NpcSystemOptions {
+  scene: Scene;
+  physics: PhysicsWorld;
+  /** Element the talk hint is added to. */
+  hudContainer: HTMLElement;
+  heightAt(x: number, z: number): number;
+  /** Arrival point of a location number, as used by teleport; null if unknown. */
+  arrivalOf(placeNr: number): GroundPoint | null;
+  /** Nearest free ground outside buildings; null if none. */
+  nearestFree(x: number, z: number): GroundPoint | null;
+  /** App base URL; models are read from `${baseUrl}models/`. */
+  baseUrl?: string;
+  /** NPC list; default NPCS. */
+  defs?: readonly NpcDef[];
+  /** Called once per NPC whose model cannot be loaded. */
+  onError?: (message: string) => void;
+}
+
+/** All NPCs of the world: figures, colliders, name tags and dialogs. */
+export interface NpcSystem {
+  /** Advance animation, looking and the talk hint for the player position. */
+  update(dt: number, player: GroundPoint): void;
+  /** Talk to the nearest NPC in range, as the talk key does; returns the line shown. */
+  talk(): string | null;
+  list(): NpcInfo[];
+  dispose(): void;
+}
+
+interface Npc {
+  def: NpcDef;
+  x: number;
+  y: number;
+  z: number;
+  root: Group;
+  figure: CharacterAvatar;
+  collider: RAPIER.Collider;
+  nameTag: TextSprite;
+  bubble: TextSprite;
+  dialog: Dialog;
+  yaw: number;
+  headYaw: number;
+  distance: number;
+}
+
+const NAME_STYLE = {
+  lineHeightM: 0.085,
+  color: '#ffffff',
+  background: 'rgb(8 14 24 / 70%)',
+  maxChars: 24,
+};
+const BUBBLE_STYLE = {
+  lineHeightM: 0.1,
+  color: '#101820',
+  background: 'rgb(255 255 255 / 94%)',
+  maxChars: 26,
+};
+
+/** Create every NPC that can be placed; models load in the background. */
+export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
+  const { scene, physics, hudContainer } = options;
+  const baseUrl = options.baseUrl ?? './';
+  const height = CONFIG.player.heightM;
+  const npcs: Npc[] = [];
+  const player: GroundPoint = { x: Number.NaN, z: Number.NaN };
+
+  const hint = document.createElement('div');
+  hint.className = 'hud-panel';
+  hint.style.cssText = 'left:50%;bottom:72px;transform:translateX(-50%);display:none';
+  hudContainer.append(hint);
+  let hintText = '';
+
+  for (const def of options.defs ?? NPCS) {
+    const point = resolveNpcPosition(def, options.arrivalOf, options.nearestFree);
+    if (!point) continue;
+    const y = options.heightAt(point.x, point.z);
+    const root = new Group();
+    root.name = `npc:${def.id}`;
+    root.position.set(point.x, y, point.z);
+    const figure = createCharacterAvatar({
+      name: def.id,
+      url: `${baseUrl}models/${def.model}`,
+      heightM: height,
+      onError: options.onError,
+    });
+    // "avatar" stays unique to the player figure, also while it hangs on a vehicle seat.
+    figure.object.name = `npc-figure:${def.id}`;
+    figure.object.rotation.y = def.facing;
+    root.add(figure.object);
+    const nameTag = createTextSprite(def.name, NAME_STYLE);
+    nameTag.sprite.position.y = height + NPC.nameGapM;
+    const bubble = createTextSprite('', BUBBLE_STYLE);
+    bubble.sprite.position.y = nameTag.sprite.position.y + nameTag.sprite.scale.y + 0.06;
+    bubble.sprite.visible = false;
+    root.add(nameTag.sprite, bubble.sprite);
+    scene.add(root);
+    const half = Math.max(height / 2 - NPC.colliderRadiusM, 0.01);
+    const collider = physics.world.createCollider(
+      physics.rapier.ColliderDesc.capsule(half, NPC.colliderRadiusM).setTranslation(
+        point.x,
+        y + height / 2,
+        point.z,
+      ),
+    );
+    npcs.push({
+      def,
+      x: point.x,
+      y,
+      z: point.z,
+      root,
+      figure,
+      collider,
+      nameTag,
+      bubble,
+      dialog: createDialog(def.lines),
+      yaw: def.facing,
+      headYaw: 0,
+      distance: Infinity,
+    });
+  }
+
+  function showLine(npc: Npc, line: string | null): void {
+    npc.bubble.sprite.visible = line !== null;
+    if (line !== null) npc.bubble.setText(line);
+  }
+
+  function nearestInRange(): Npc | null {
+    let best: Npc | null = null;
+    for (const npc of npcs) {
+      if (npc.distance < NPC.ranges.talkM && (!best || npc.distance < best.distance)) best = npc;
+    }
+    return best;
+  }
+
+  function talk(): string | null {
+    const npc = nearestInRange();
+    if (!npc) return null;
+    const line = npc.dialog.next();
+    showLine(npc, line);
+    return line;
+  }
+
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (event.code !== NPC.talkKey || event.repeat) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    talk();
+  };
+  window.addEventListener('keydown', onKeyDown);
+
+  return {
+    update(dt: number, at: GroundPoint): void {
+      player.x = at.x;
+      player.z = at.z;
+      for (const npc of npcs) {
+        npc.distance = Math.hypot(at.x - npc.x, at.z - npc.z);
+        const target = lookTarget(npc.def.facing, npc, at, NPC.ranges.noticeM);
+        npc.yaw = turnTowards(npc.yaw, target, NPC.bodyTurnRate, dt);
+        const wantedHead = headYawFor(npc.yaw, target, NPC.headYawMaxRad);
+        npc.headYaw += (wantedHead - npc.headYaw) * (1 - Math.exp(-NPC.headTurnRate * dt));
+        npc.figure.object.rotation.y = npc.yaw;
+        npc.figure.setHeadYaw(npc.headYaw);
+        npc.figure.tick(dt);
+        const opacity = nameOpacity(npc.distance, NPC.ranges.nameNearM, NPC.ranges.nameFarM);
+        npc.nameTag.sprite.visible = opacity > 0;
+        npc.nameTag.sprite.material.opacity = opacity;
+        if (npc.distance >= NPC.ranges.talkM && npc.dialog.current !== null) {
+          npc.dialog.reset();
+          showLine(npc, null);
+        }
+      }
+      const near = nearestInRange();
+      const text = near ? `${NPC.talkKeyLabel}: talk to ${near.def.name}` : '';
+      if (text !== hintText) {
+        hintText = text;
+        hint.textContent = text;
+        hint.style.display = text === '' ? 'none' : '';
+      }
+    },
+    talk,
+    list(): NpcInfo[] {
+      return npcs.map((npc) => ({
+        id: npc.def.id,
+        x: npc.x,
+        y: npc.y,
+        z: npc.z,
+        distance: Math.hypot(player.x - npc.x, player.z - npc.z),
+        loaded: npc.figure.info().loaded,
+        line: npc.dialog.current,
+      }));
+    },
+    dispose(): void {
+      window.removeEventListener('keydown', onKeyDown);
+      hint.remove();
+      for (const npc of npcs) {
+        physics.world.removeCollider(npc.collider, false);
+        npc.nameTag.dispose();
+        npc.bubble.dispose();
+        npc.figure.dispose();
+        npc.root.removeFromParent();
+      }
+      npcs.length = 0;
+    },
+  };
+}

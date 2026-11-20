@@ -7,6 +7,10 @@ import {
   type Object3D,
 } from 'three';
 import { CONFIG } from '../config';
+import { type Animator, createAnimator, type Stance } from './avatar/animator';
+import { turnTowards } from './avatar/locomotion';
+import { type CharacterModel, type DepthFix, loadCharacterModel } from './avatar/model';
+import { describeLoadError } from './avatar/warning';
 
 /** What an avatar needs to know each frame. */
 export interface AvatarPose {
@@ -78,4 +82,181 @@ export function createPlaceholderAvatar(): Avatar {
       headMaterial.dispose();
     },
   };
+}
+
+/** Body stance of a character avatar: on foot, or seated on a vehicle. */
+export type AvatarStance = Stance;
+
+/** State of a character avatar for the debug API. */
+export interface AvatarInfo {
+  /** Model name, or "placeholder" while it is not shown. */
+  model: string;
+  /** Dominant clip: idle, walk, run or ride; "none" for the placeholder. */
+  clip: string;
+  loaded: boolean;
+  /** True once loading has failed; the placeholder then stays. */
+  failed: boolean;
+  stance: AvatarStance;
+  /** Actual speed over the natural speed of the clip blend; 1 means no stretching. */
+  rate: number;
+  /** Natural ground speed of the walk and run clips, m/s; 0 until loaded. */
+  walkMps: number;
+  runMps: number;
+  /** Height of the hip joint above the origin in the seated pose, metres; 0 until loaded. */
+  rideHipHeightM: number;
+}
+
+/** Options of createCharacterAvatar. */
+export interface CharacterAvatarOptions {
+  /** Short model name for the debug API. */
+  name: string;
+  /** URL of the rigged glTF file with idle, walk and run clips. */
+  url: string;
+  /** Body height the model is scaled to, metres; default CONFIG.player.heightM. */
+  heightM?: number;
+  /** Called once if the model cannot be loaded. */
+  onError?: (message: string) => void;
+  /** Corrections for meshes of the file that stick out of the body. */
+  depthFixes?: readonly DepthFix[];
+  /** Replaces the glTF loader, for tests. */
+  load?: typeof loadCharacterModel;
+}
+
+/** A rigged, animated avatar that shows the placeholder until its model has loaded. */
+export interface CharacterAvatar extends Avatar {
+  /** Resolves to true once the model is shown, false if loading failed. */
+  readonly ready: Promise<boolean>;
+  /**
+   * 'ride' stops the locomotion clips and blends into a seated pose (soles on y = 0 of the
+   * object, hands forward); 'stand' returns to idle, walk and run. Harmless before loading.
+   */
+  setPose(stance: AvatarStance, immediate?: boolean): void;
+  /** Advance the animation only, for callers that place `object` themselves. */
+  tick(dt: number, speed?: number): void;
+  /** Extra head turn about the vertical axis, radians; positive turns towards +x. */
+  setHeadYaw(yaw: number): void;
+  info(): AvatarInfo;
+}
+
+/** Create an avatar from a rigged glTF model; loading runs in the background. */
+export function createCharacterAvatar(options: CharacterAvatarOptions): CharacterAvatar {
+  const root = new Group();
+  root.name = 'avatar';
+  root.rotation.y = Math.PI;
+  let placeholder: Avatar | null = createPlaceholderAvatar();
+  placeholder.object.rotation.y = 0;
+  root.add(placeholder.object);
+  let model: CharacterModel | null = null;
+  let animator: Animator | null = null;
+  let stance: AvatarStance = 'stand';
+  let headYaw = 0;
+  let failed = false;
+  let disposed = false;
+
+  const ready = (options.load ?? loadCharacterModel)(
+    options.url,
+    options.heightM ?? CONFIG.player.heightM,
+    options.depthFixes,
+  ).then(
+    (loaded) => {
+      if (disposed) {
+        loaded.dispose();
+        return false;
+      }
+      model = loaded;
+      animator = createAnimator(loaded);
+      animator.setStance(stance, true);
+      animator.setHeadYaw(headYaw);
+      placeholder?.dispose();
+      placeholder = null;
+      root.add(loaded.object);
+      return true;
+    },
+    (error: unknown) => {
+      failed = true;
+      const reason = describeLoadError(error);
+      if (!disposed) options.onError?.(`Avatar "${options.name}" could not be loaded: ${reason}`);
+      return false;
+    },
+  );
+
+  /** True while another system has taken the figure out of the scene root, e.g. onto a seat. */
+  const isAttached = (): boolean => !!root.parent && root.parent.type !== 'Scene';
+
+  const avatar: CharacterAvatar = {
+    object: root,
+    ready,
+    update(dt: number, pose: AvatarPose): void {
+      const riding = stance === 'ride';
+      if (!(riding && isAttached())) {
+        root.position.set(pose.x, pose.y, pose.z);
+        if (riding) root.rotation.y = pose.heading;
+        else if (pose.speed > 0.2) {
+          root.rotation.y = turnTowards(
+            root.rotation.y,
+            pose.heading,
+            CONFIG.player.turnRate,
+            dt,
+          );
+        }
+      }
+      placeholder?.update(dt, { ...pose, x: 0, y: 0, z: 0, heading: 0 });
+      animator?.update(dt, pose.onGround ? pose.speed : 0);
+    },
+    tick(dt: number, speed = 0): void {
+      animator?.update(dt, speed);
+    },
+    setHeadYaw(yaw: number): void {
+      headYaw = yaw;
+      animator?.setHeadYaw(yaw);
+    },
+    setPose(next: AvatarStance, immediate = false): void {
+      stance = next === 'ride' ? 'ride' : 'stand';
+      animator?.setStance(stance, immediate);
+    },
+    info(): AvatarInfo {
+      const state = animator?.info();
+      return {
+        model: model ? options.name : 'placeholder',
+        clip: state?.clip ?? 'none',
+        loaded: model !== null,
+        failed,
+        stance,
+        rate: state?.rate ?? 1,
+        walkMps: state?.walkMps ?? 0,
+        runMps: state?.runMps ?? 0,
+        rideHipHeightM: state?.rideHipHeightM ?? 0,
+      };
+    },
+    dispose(): void {
+      disposed = true;
+      root.removeFromParent();
+      placeholder?.dispose();
+      placeholder = null;
+      animator?.dispose();
+      animator = null;
+      model?.dispose();
+      model = null;
+    },
+  };
+  return avatar;
+}
+
+/** The face disc of the Builder file stands in front of the hood rim: set it and the eyes back. */
+const BUILDER_DEPTH_FIXES: readonly DepthFix[] = [
+  { mesh: 'Builder_FaceVoid', shiftM: -0.011, flatten: 0.3 },
+  { mesh: 'Builder_Eye', shiftM: -0.024 },
+];
+
+/** The player figure "Builder"; baseUrl is the app base URL. */
+export function createBuilderAvatar(
+  baseUrl = './',
+  onError?: (message: string) => void,
+): CharacterAvatar {
+  return createCharacterAvatar({
+    name: 'builder',
+    url: `${baseUrl}models/builder.glb`,
+    onError,
+    depthFixes: BUILDER_DEPTH_FIXES,
+  });
 }

@@ -1,0 +1,492 @@
+/** The scooters of the world: where they stand, who rides, camera and HUD hints. */
+import {
+  CapsuleGeometry,
+  Group,
+  Mesh,
+  MeshStandardMaterial,
+  Quaternion,
+  Vector3,
+  type Scene,
+} from 'three';
+import type { PhysicsWorld } from '../physics/world';
+import type { Avatar } from '../player/avatar';
+import type { PlayerController, PlayerState } from '../player/controller';
+import { nearestRoadPoint, nearestWalkable, type BlockedTest } from '../player/shore';
+import type { Rng } from '../util/random';
+import type { Road, WorldLocation } from '../world/format';
+import { heightAt, isWalkable, type HeightGrid } from '../world/heightfield';
+import { SCOOTER } from './config';
+import type { ScooterEnv, ScooterInput } from './dynamics';
+import { loadScooterModel } from './model';
+import { createRoadIndex, type RoadIndex } from './roadIndex';
+import { createScooter, type Scooter } from './scooter';
+
+/** Camera adjustments the vehicles ask for; all zero on foot. */
+export interface CameraBias {
+  /** Added to the orbit distance, metres. */
+  distanceM: number;
+  /** Added to the height of the look-at point, metres. */
+  targetHeightM: number;
+  /** Added to the camera elevation, radians. */
+  pitchRad: number;
+  /** Added to the field of view, degrees. */
+  fovDeg: number;
+}
+
+/** The part of the camera rig the vehicles steer. */
+export interface CameraHandle {
+  yaw: number;
+  bias: CameraBias;
+}
+
+/** Scooter state reported by the debug API. */
+export interface ScooterDebugState {
+  x: number;
+  y: number;
+  z: number;
+  /** Signed speed along the heading, m/s. */
+  speed: number;
+  /** Radians; 0 looks towards +z, PI / 2 towards +x. */
+  heading: number;
+  mounted: boolean;
+  onGround: boolean;
+  steer: number;
+  lean: number;
+  pitch: number;
+  /** Whether the spot under the scooter counts as road. */
+  onRoad: boolean;
+  /** "gltf", or "fallback" if the model file could not be loaded. */
+  model: 'gltf' | 'fallback';
+  /** Number of decals on the model (three logos and the plate). */
+  decals: number;
+  /** Positions of all scooters. */
+  fleet: { x: number; z: number; heading: number }[];
+}
+
+/** window.__secsim.scooter */
+export interface ScooterDebugApi {
+  /** Get on the nearest scooter, whatever the distance. */
+  mount(): boolean;
+  dismount(): boolean;
+  /** The ridden scooter, otherwise the one nearest to the figure. */
+  getState(): ScooterDebugState;
+  /** Move that scooter to the free point nearest to (x, z). */
+  teleportTo(x: number, z: number): boolean;
+  /** Hold these controls instead of the keyboard while riding; null releases them. */
+  drive(input: Partial<ScooterInput> | null): void;
+}
+
+/** The figure that rides: any avatar; a rigged one also offers a seated pose. */
+export interface RiderAvatar extends Avatar {
+  /** Switch between the standing and the seated pose (soles on y = 0 of the object). */
+  setPose?(stance: 'stand' | 'ride', immediate?: boolean): void;
+  info?(): { loaded: boolean; rideHipHeightM: number };
+}
+
+/** What the HUD shows for the vehicles. */
+export interface VehicleHud {
+  /** Hint such as "E: ride scooter", or null. */
+  prompt: string | null;
+  /** Speed while riding, km/h, otherwise null. */
+  kmh: number | null;
+}
+
+/** All scooters plus mounting, driving and camera behaviour. */
+export interface Vehicles {
+  readonly riding: boolean;
+  readonly debug: ScooterDebugApi;
+  /** Pose of the rider for camera, HUD and shadows; null on foot. */
+  riderState(): PlayerState | null;
+  /** Get on the scooter in reach, or off the ridden one. False if nothing happened. */
+  toggle(): boolean;
+  /** Drive the ridden scooter. Call before physics.step(). */
+  drive(dt: number, input: ScooterInput): void;
+  /** Animate the scooters and steer the camera. */
+  update(dt: number, camera: CameraHandle, lookActive: boolean): void;
+  hud(): VehicleHud;
+  dispose(): void;
+}
+
+/** What createVehicles needs from the game. */
+export interface VehiclesOptions {
+  scene: Scene;
+  physics: PhysicsWorld;
+  grid: HeightGrid;
+  roads: readonly Road[];
+  locations: readonly WorldLocation[];
+  player: PlayerController;
+  avatar: RiderAvatar;
+  /** Building interiors and similar spots nobody may stand on. */
+  isBlocked: BlockedTest;
+  /** URL of the scooter model. */
+  modelUrl: string;
+  /** Where the figure starts. */
+  spawn: { x: number; z: number };
+  rng: Rng;
+}
+
+interface Spot {
+  x: number;
+  z: number;
+  heading: number;
+}
+
+const UP = new Vector3(0, 1, 0);
+
+/** Capsule between two points, for the limbs of the seated placeholder figure. */
+function limb(from: Vector3, to: Vector3, radius: number, material: MeshStandardMaterial): Mesh {
+  const length = from.distanceTo(to);
+  const mesh = new Mesh(new CapsuleGeometry(radius, length, 4, 10), material);
+  mesh.position.copy(from).lerp(to, 0.5);
+  mesh.quaternion.copy(
+    new Quaternion().setFromUnitVectors(UP, to.clone().sub(from).normalize()),
+  );
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/** Legs and arms of the seated figure in the vehicle frame, around the seat point. */
+function createRiderLimbs(): { group: Group; dispose(): void } {
+  const group = new Group();
+  group.name = 'rider-limbs';
+  const legs = new MeshStandardMaterial({ color: 0x27364f, roughness: 0.85 });
+  const arms = new MeshStandardMaterial({ color: 0xf7931a, roughness: 0.7 });
+  for (const side of [-1, 1]) {
+    const hip = new Vector3(side * 0.13, 0.1, 0.02);
+    const knee = new Vector3(side * 0.19, 0.08, 0.4);
+    const foot = new Vector3(side * 0.16, -0.36, 0.42);
+    const toe = new Vector3(side * 0.17, -0.38, 0.6);
+    const shoulder = new Vector3(side * 0.21, 0.56, 0.03);
+    const elbow = new Vector3(side * 0.3, 0.34, 0.22);
+    const hand = new Vector3(side * 0.3, 0.27, 0.5);
+    group.add(
+      limb(hip, knee, 0.085, legs),
+      limb(knee, foot, 0.07, legs),
+      limb(foot, toe, 0.055, legs),
+      limb(shoulder, elbow, 0.055, arms),
+      limb(elbow, hand, 0.05, arms),
+    );
+  }
+  return {
+    group,
+    dispose(): void {
+      group.removeFromParent();
+      for (const child of group.children) (child as Mesh).geometry.dispose();
+      legs.dispose();
+      arms.dispose();
+    },
+  };
+}
+
+function wrapAngle(angle: number): number {
+  const turn = Math.PI * 2;
+  return angle - turn * Math.floor((angle + Math.PI) / turn);
+}
+
+/** Load the model, park the scooters and return the system. */
+export async function createVehicles(options: VehiclesOptions): Promise<Vehicles> {
+  const { scene, physics, grid, player, avatar, isBlocked } = options;
+  const roads: RoadIndex = createRoadIndex(options.roads);
+  const env: ScooterEnv = {
+    heightAt: (x, z) => heightAt(grid, x, z),
+    isWalkable: (x, z) => isWalkable(grid, x, z),
+    isRoad: (x, z) => roads.isRoad(x, z, SCOOTER.roadMarginM),
+  };
+  const model = await loadScooterModel(options.modelUrl);
+  let notice: string | null = null;
+  let noticeS = 0;
+  if (model.fallback) {
+    notice = `Scooter model not loaded (${model.error ?? 'unknown error'}): using a box`;
+    noticeS = 12;
+    console.warn(notice);
+  }
+
+  /** Whether a scooter fits at (x, z): free ground under both wheels and beside it. */
+  function isFree(x: number, z: number): boolean {
+    const reach = SCOOTER.wheelbaseM / 2;
+    for (const [dx, dz] of [
+      [0, 0],
+      [reach, 0],
+      [-reach, 0],
+      [0, reach],
+      [0, -reach],
+    ]) {
+      if (!isWalkable(grid, x + dx, z + dz) || isBlocked(x + dx, z + dz)) return false;
+    }
+    return true;
+  }
+
+  function roadHeading(x: number, z: number): number {
+    return roads.nearest(x, z, 30)?.heading ?? options.rng.range(-Math.PI, Math.PI);
+  }
+
+  /** Parking spot on a ring around the spawn point, on a road if there is one. */
+  function spawnSpot(): Spot {
+    const { spawnMinM, spawnMaxM } = SCOOTER.park;
+    let best: { x: number; z: number; score: number } | null = null;
+    for (const radius of [(spawnMinM + spawnMaxM) / 2, spawnMinM, spawnMaxM]) {
+      for (let i = 0; i < 16; i += 1) {
+        const angle = (i / 16) * Math.PI * 2;
+        const x = options.spawn.x + Math.cos(angle) * radius;
+        const z = options.spawn.z + Math.sin(angle) * radius;
+        if (!isFree(x, z)) continue;
+        const score = roads.isRoad(x, z) ? 0 : 1;
+        if (!best || score < best.score) best = { x, z, score };
+      }
+    }
+    const point = best ??
+      nearestWalkable(grid, options.spawn.x + spawnMinM, options.spawn.z, undefined, isBlocked) ?? {
+        x: options.spawn.x + spawnMinM,
+        z: options.spawn.z,
+      };
+    return { x: point.x, z: point.z, heading: roadHeading(point.x, point.z) };
+  }
+
+  /** Parking spot at the edge of the road nearest to a location. */
+  function locationSpot(location: WorldLocation): Spot {
+    const road = roads.nearest(location.x, location.z, SCOOTER.park.roadRadiusM);
+    if (road) {
+      const inset = Math.max(road.halfWidth - 0.7, 0);
+      const sideX = Math.cos(road.heading);
+      const sideZ = -Math.sin(road.heading);
+      const alongX = Math.sin(road.heading);
+      const alongZ = Math.cos(road.heading);
+      for (const along of [0, 3, -3, 6, -6, 9, -9]) {
+        for (const offset of [inset, -inset, 0]) {
+          const x = road.x + alongX * along + sideX * offset;
+          const z = road.z + alongZ * along + sideZ * offset;
+          const clear = Math.hypot(x - location.x, z - location.z) >= SCOOTER.park.markerClearM;
+          if (clear && isFree(x, z)) return { x, z, heading: road.heading };
+        }
+      }
+    }
+    const point = nearestRoadPoint(
+      grid,
+      options.roads,
+      location.x,
+      location.z,
+      SCOOTER.park.roadRadiusM,
+      (x, z) => !isFree(x, z),
+    ) ??
+      nearestWalkable(grid, location.x, location.z, undefined, isBlocked) ?? {
+        x: location.x,
+        z: location.z,
+      };
+    return { x: point.x, z: point.z, heading: roadHeading(point.x, point.z) };
+  }
+
+  const spots: Spot[] = [spawnSpot()];
+  for (const nr of SCOOTER.park.locationNrs) {
+    const location = options.locations.find((candidate) => candidate.nr === nr);
+    if (location) spots.push(locationSpot(location));
+  }
+  const context = { physics, grid, env, model, ignore: [player.collider] };
+  const fleet: Scooter[] = spots.map((spot) => {
+    const scooter = createScooter(context, spot.x, spot.z, spot.heading);
+    scene.add(scooter.object);
+    return scooter;
+  });
+  const limbs = createRiderLimbs();
+
+  let ridden: Scooter | null = null;
+  let override: Partial<ScooterInput> | null = null;
+  let cameraWeight = 0;
+  let cameraSpeed = 0;
+  let lookPauseS = 0;
+
+  function nearestScooter(maxDistance = Infinity): Scooter | null {
+    let best: Scooter | null = null;
+    let bestDistance = maxDistance;
+    for (const scooter of fleet) {
+      const distance = Math.hypot(
+        scooter.state.x - player.state.x,
+        scooter.state.z - player.state.z,
+      );
+      if (distance <= bestDistance) {
+        best = scooter;
+        bestDistance = distance;
+      }
+    }
+    return best;
+  }
+
+  /** Keep the figure on the seat: a rigged model by its hip, the placeholder squashed. */
+  function seatRider(scooter: Scooter): void {
+    const info = avatar.info?.();
+    const rigged = !!avatar.setPose && !!info?.loaded && info.rideHipHeightM > 0;
+    if (avatar.object.parent !== scooter.seat) scooter.seat.add(avatar.object);
+    avatar.object.rotation.set(0, 0, 0);
+    if (rigged && info) {
+      const { hipAboveSeatM, seatBackM, seatLeanRad } = SCOOTER.rider;
+      avatar.object.position.set(0, hipAboveSeatM - info.rideHipHeightM, -seatBackM);
+      avatar.object.rotation.x = seatLeanRad;
+      avatar.object.scale.set(1, 1, 1);
+      limbs.group.removeFromParent();
+    } else {
+      avatar.object.position.set(0, -0.04, -0.02);
+      avatar.object.scale.set(1, SCOOTER.rider.seatedScaleY, 1);
+      if (limbs.group.parent !== scooter.seat) scooter.seat.add(limbs.group);
+    }
+  }
+
+  function mount(scooter: Scooter | null): boolean {
+    if (ridden || !scooter) return false;
+    ridden = scooter;
+    scooter.mounted = true;
+    avatar.setPose?.('ride');
+    seatRider(scooter);
+    return true;
+  }
+
+  function dismount(): boolean {
+    const scooter = ridden;
+    if (!scooter) return false;
+    const { x, y, z, heading } = scooter.state;
+    const side = SCOOTER.rider.dismountSideM;
+    const sin = Math.sin(heading);
+    const cos = Math.cos(heading);
+    const offsets: [number, number][] = [
+      [side, 0],
+      [-side, 0],
+      [side, -side],
+      [-side, -side],
+      [0, -side * 1.5],
+      [side, side],
+      [-side, side],
+      [side * 2, 0],
+      [-side * 2, 0],
+    ];
+    let placed = false;
+    for (const [lx, lz] of offsets) {
+      const px = x + lx * cos + lz * sin;
+      const pz = z - lx * sin + lz * cos;
+      if (!isWalkable(grid, px, pz) || isBlocked(px, pz)) continue;
+      if (Math.abs(heightAt(grid, px, pz) - y) > SCOOTER.rider.dismountStepM) continue;
+      if (!scooter.hasClearLine(px, pz)) continue;
+      placed = player.teleport(px, pz);
+      if (placed) break;
+    }
+    if (!placed && !player.teleport(x, z)) return false;
+    ridden = null;
+    override = null;
+    scooter.mounted = false;
+    scooter.state = { ...scooter.state, speed: 0, steer: 0, lean: 0 };
+    limbs.group.removeFromParent();
+    avatar.setPose?.('stand');
+    scene.add(avatar.object);
+    avatar.object.scale.set(1, 1, 1);
+    avatar.object.rotation.set(0, heading, 0);
+    avatar.object.position.set(player.state.x, player.state.y, player.state.z);
+    return true;
+  }
+
+  const debug: ScooterDebugApi = {
+    mount: () => mount(nearestScooter()),
+    dismount,
+    getState(): ScooterDebugState {
+      const scooter = ridden ?? nearestScooter() ?? fleet[0];
+      const { x, y, z, speed, heading, steer, lean, pitch } = scooter.state;
+      return {
+        x,
+        y,
+        z,
+        speed,
+        heading,
+        mounted: scooter.mounted,
+        onGround: true,
+        steer,
+        lean,
+        pitch,
+        onRoad: roads.isRoad(x, z, SCOOTER.roadMarginM),
+        model: model.fallback ? 'fallback' : 'gltf',
+        decals: model.decalCount,
+        fleet: fleet.map((item) => ({
+          x: item.state.x,
+          z: item.state.z,
+          heading: item.state.heading,
+        })),
+      };
+    },
+    teleportTo(x: number, z: number): boolean {
+      const scooter = ridden ?? nearestScooter();
+      if (!scooter || !Number.isFinite(x) || !Number.isFinite(z)) return false;
+      const target = nearestWalkable(grid, x, z, undefined, (px, pz) => !isFree(px, pz));
+      if (!target) return false;
+      scooter.place(target.x, target.z);
+      return true;
+    },
+    drive(input: Partial<ScooterInput> | null): void {
+      override = input
+        ? {
+            throttle: input.throttle === undefined ? undefined : Number(input.throttle),
+            steer: input.steer === undefined ? undefined : Number(input.steer),
+            boost: input.boost === undefined ? undefined : Boolean(input.boost),
+          }
+        : null;
+    },
+  };
+
+  return {
+    get riding(): boolean {
+      return ridden !== null;
+    },
+    debug,
+    riderState(): PlayerState | null {
+      if (!ridden) return null;
+      const { x, y, z, speed, heading } = ridden.state;
+      return { x, y, z, speed: Math.abs(speed), heading, onGround: true };
+    },
+    toggle(): boolean {
+      if (ridden) return dismount();
+      return mount(nearestScooter(SCOOTER.rider.mountRadiusM));
+    },
+    drive(dt: number, input: ScooterInput): void {
+      if (!ridden) return;
+      ridden.drive(dt, {
+        throttle: override?.throttle ?? input.throttle,
+        steer: override?.steer ?? input.steer,
+        boost: override?.boost ?? input.boost,
+      });
+    },
+    update(dt: number, camera: CameraHandle, lookActive: boolean): void {
+      for (const scooter of fleet) scooter.animate(dt);
+      if (ridden) seatRider(ridden);
+      noticeS = Math.max(noticeS - dt, 0);
+
+      const cfg = SCOOTER.camera;
+      const blend = 1 - Math.exp(-cfg.blendRate * Math.max(dt, 0));
+      const speed = ridden ? Math.abs(ridden.state.speed) : 0;
+      cameraWeight += ((ridden ? 1 : 0) - cameraWeight) * blend;
+      cameraSpeed += (speed - cameraSpeed) * blend;
+      camera.bias.distanceM = cameraWeight * (cfg.distanceM + cameraSpeed * cfg.distancePerMps);
+      camera.bias.targetHeightM = cameraWeight * cfg.targetHeightM;
+      camera.bias.pitchRad = cameraWeight * cfg.pitchRad;
+      camera.bias.fovDeg = cameraWeight * Math.min(cameraSpeed * cfg.fovPerMps, cfg.fovMaxDeg);
+
+      lookPauseS = lookActive ? cfg.lookPauseS : Math.max(lookPauseS - dt, 0);
+      if (ridden && lookPauseS <= 0 && ridden.state.speed > 0.5) {
+        const pull = cfg.followRate * Math.min(ridden.state.speed / 5, 1);
+        const delta = wrapAngle(ridden.state.heading + Math.PI - camera.yaw);
+        camera.yaw += delta * (1 - Math.exp(-pull * dt));
+      }
+    },
+    hud(): VehicleHud {
+      if (ridden) return { prompt: null, kmh: Math.abs(ridden.state.speed) * 3.6 };
+      if (noticeS > 0) return { prompt: notice, kmh: null };
+      const inReach = nearestScooter(SCOOTER.rider.mountRadiusM) !== null;
+      return { prompt: inReach ? 'E: ride scooter' : null, kmh: null };
+    },
+    dispose(): void {
+      if (ridden) {
+        avatar.setPose?.('stand');
+        scene.add(avatar.object);
+        avatar.object.scale.set(1, 1, 1);
+        ridden = null;
+      }
+      limbs.dispose();
+      for (const scooter of fleet) scooter.dispose();
+      model.dispose();
+    },
+  };
+}

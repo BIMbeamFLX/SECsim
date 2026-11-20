@@ -8,6 +8,10 @@ export interface HudState {
   speed: number;
   fps: number;
   seaLevel: number;
+  /** Speed of the ridden vehicle, km/h; null or absent on foot. */
+  vehicleKmh?: number | null;
+  /** Hint shown at the bottom centre, e.g. "E: ride scooter". */
+  prompt?: string | null;
 }
 
 /** Heads-up display: nearest location, altitude, FPS and data credits. */
@@ -51,15 +55,32 @@ export function createHud(container: HTMLElement, data: WorldData): Hud {
   status.className = 'hud-panel hud-status';
   const help = document.createElement('div');
   help.className = 'hud-panel hud-help';
-  help.textContent = 'WASD / arrows: walk · Shift: sprint\nDrag or L: look · Wheel: zoom';
+  help.textContent =
+    'WASD / arrows: walk · Shift: sprint\nDrag or L: look · Wheel: zoom\nE: ride / leave scooter';
+  const prompt = document.createElement('div');
+  prompt.className = 'hud-panel';
+  Object.assign(prompt.style, {
+    left: '50%',
+    bottom: '14%',
+    transform: 'translateX(-50%)',
+    fontSize: '15px',
+    display: 'none',
+  });
   const credits = document.createElement('div');
   credits.className = 'hud-panel hud-credits';
   credits.textContent = creditLine(data);
-  container.replaceChildren(status, help, credits);
+  container.replaceChildren(status, help, credits, prompt);
   let lastUpdate = -Infinity;
+  let shownPrompt = '';
 
   return {
     update(state: HudState): void {
+      const text = state.prompt ?? '';
+      if (text !== shownPrompt) {
+        shownPrompt = text;
+        prompt.textContent = text;
+        prompt.style.display = text === '' ? 'none' : '';
+      }
       const now = performance.now();
       if (now - lastUpdate < UPDATE_INTERVAL_MS) return;
       lastUpdate = now;
@@ -70,7 +91,9 @@ export function createHud(container: HTMLElement, data: WorldData): Hud {
       status.textContent = [
         `Nearest: ${place}`,
         `Altitude: ${(state.y - state.seaLevel).toFixed(1)} m`,
-        `Speed: ${state.speed.toFixed(1)} m/s`,
+        typeof state.vehicleKmh === 'number'
+          ? `Scooter: ${Math.round(state.vehicleKmh)} km/h`
+          : `Speed: ${state.speed.toFixed(1)} m/s`,
         `FPS: ${Math.round(state.fps)}`,
       ].join('\n');
     },

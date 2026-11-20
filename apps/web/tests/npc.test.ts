@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest';
+import { NPC, NPCS } from '../src/npc/data';
+import { wrapText } from '../src/npc/label';
+import {
+  createDialog,
+  headYawFor,
+  lookTarget,
+  nameOpacity,
+  type NpcDef,
+  resolveNpcPosition,
+  yawTowards,
+} from '../src/npc/logic';
+
+const BASE: NpcDef = { id: 'a', name: 'A', model: 'a.glb', facing: 0, lines: ['one', 'two'] };
+
+describe('resolveNpcPosition', () => {
+  const arrivals = (nr: number) => (nr === 2 ? { x: 100, z: 200 } : null);
+  const free = (x: number, z: number) => ({ x, z });
+
+  it('uses the arrival point of the location plus the offset', () => {
+    const def = { ...BASE, placeNr: 2, offsetX: 2.5, offsetZ: -1.5 };
+    expect(resolveNpcPosition(def, arrivals, free)).toEqual({ x: 102.5, z: 198.5 });
+  });
+
+  it('uses own coordinates and moves to free ground', () => {
+    const shifted = (x: number, z: number) => ({ x: x + 1, z });
+    expect(resolveNpcPosition({ ...BASE, x: 5, z: 6 }, arrivals, shifted)).toEqual({ x: 6, z: 6 });
+  });
+
+  it('gives up without a place, for an unknown location or without free ground', () => {
+    expect(resolveNpcPosition(BASE, arrivals, free)).toBeNull();
+    expect(resolveNpcPosition({ ...BASE, placeNr: 99 }, arrivals, free)).toBeNull();
+    expect(resolveNpcPosition({ ...BASE, x: 1, z: 2 }, arrivals, () => null)).toBeNull();
+    expect(resolveNpcPosition({ ...BASE, x: Number.NaN, z: 2 }, arrivals, free)).toBeNull();
+  });
+});
+
+describe('looking at the player', () => {
+  const npc = { x: 10, z: 10 };
+
+  it('measures yaw like the player heading: 0 is +z, PI / 2 is +x', () => {
+    expect(yawTowards(npc, { x: 10, z: 15 })).toBeCloseTo(0, 9);
+    expect(yawTowards(npc, { x: 15, z: 10 })).toBeCloseTo(Math.PI / 2, 9);
+    expect(yawTowards(npc, { x: 5, z: 10 })).toBeCloseTo(-Math.PI / 2, 9);
+    expect(Math.abs(yawTowards(npc, { x: 10, z: 5 }))).toBeCloseTo(Math.PI, 9);
+  });
+
+  it('looks at the player only inside the notice radius', () => {
+    expect(lookTarget(1.2, npc, { x: 15, z: 10 }, 6)).toBeCloseTo(Math.PI / 2, 9);
+    expect(lookTarget(1.2, npc, { x: 16.1, z: 10 }, 6)).toBe(1.2);
+    expect(lookTarget(1.2, npc, { x: 10, z: 10 }, 6)).toBe(1.2);
+  });
+
+  it('limits the head turn and takes the shorter way round', () => {
+    expect(headYawFor(0, 0.3, 0.7)).toBeCloseTo(0.3, 9);
+    expect(headYawFor(0, 2, 0.7)).toBe(0.7);
+    expect(headYawFor(0, -2, 0.7)).toBe(-0.7);
+    expect(headYawFor(3, -3, 0.7)).toBeCloseTo(Math.PI * 2 - 6, 9);
+  });
+
+  it('fades the name tag with distance', () => {
+    expect(nameOpacity(2, 9, 13)).toBe(1);
+    expect(nameOpacity(11, 9, 13)).toBeCloseTo(0.5, 9);
+    expect(nameOpacity(13, 9, 13)).toBe(0);
+    expect(nameOpacity(50, 9, 13)).toBe(0);
+  });
+});
+
+describe('createDialog', () => {
+  it('shows the lines in order, closes, then starts over', () => {
+    const dialog = createDialog(['a', 'b', 'c']);
+    expect(dialog.current).toBeNull();
+    expect([dialog.next(), dialog.next(), dialog.next()]).toEqual(['a', 'b', 'c']);
+    expect(dialog.current).toBe('c');
+    expect(dialog.next()).toBeNull();
+    expect(dialog.current).toBeNull();
+    expect(dialog.next()).toBe('a');
+  });
+
+  it('resets and copes with no lines', () => {
+    const dialog = createDialog(['a', 'b']);
+    dialog.next();
+    dialog.reset();
+    expect(dialog.current).toBeNull();
+    expect(dialog.next()).toBe('a');
+    expect(createDialog([]).next()).toBeNull();
+  });
+});
+
+describe('NPC data', () => {
+  it('places Gigi at location 2 with marked placeholder lines', () => {
+    const gigi = NPCS.find((npc) => npc.id === 'gigi');
+    expect(gigi?.placeNr).toBe(2);
+    expect(gigi?.name).toBe('Gigi');
+    expect(gigi?.lines.length).toBeGreaterThanOrEqual(2);
+    for (const line of gigi?.lines ?? []) expect(line.startsWith('[placeholder] ')).toBe(true);
+    const offset = Math.hypot(gigi?.offsetX ?? 0, gigi?.offsetZ ?? 0);
+    expect(offset).toBeGreaterThan(NPC.colliderRadiusM * 4);
+    expect(offset).toBeLessThan(NPC.ranges.talkM);
+  });
+
+  it('has unique ids and sane ranges', () => {
+    expect(new Set(NPCS.map((npc) => npc.id)).size).toBe(NPCS.length);
+    expect(NPC.ranges.talkM).toBeLessThan(NPC.ranges.noticeM);
+    expect(NPC.ranges.nameNearM).toBeLessThan(NPC.ranges.nameFarM);
+  });
+});
+
+describe('wrapText', () => {
+  it('wraps at word boundaries', () => {
+    expect(wrapText('Demo day is Friday. Ship something.', 20)).toEqual([
+      'Demo day is Friday.',
+      'Ship something.',
+    ]);
+    expect(wrapText('gm.', 20)).toEqual(['gm.']);
+    expect(wrapText('  ', 20)).toEqual([]);
+  });
+});

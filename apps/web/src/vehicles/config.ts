@@ -1,0 +1,125 @@
+/** All tunables of the scooter in one place. */
+export const SCOOTER = {
+  /** File below the app base URL. */
+  modelPath: 'models/scooter.glb',
+  /** Real length of the scooter, metres; the model is scaled to it. */
+  lengthM: 1.8,
+  /** Distance between the wheel contact points, metres. */
+  wheelbaseM: 1.25,
+  drive: {
+    maxSpeedMps: 16,
+    boostSpeedMps: 22,
+    reverseSpeedMps: 3,
+    accelMps2: 5.5,
+    /** Factor on the acceleration while boosting. */
+    boostAccelFactor: 1.35,
+    reverseAccelMps2: 4.5,
+    brakeMps2: 11,
+    /** Rolling resistance while coasting, m/s2. */
+    rollMps2: 1.1,
+    /** Engine braking while coasting, 1/s. */
+    engineBrakeRate: 0.18,
+    /** Share of the top speed over which the acceleration fades out. */
+    taper: 0.35,
+    /** Below this speed a coasting scooter stops and holds, m/s. */
+    holdSpeedMps: 0.35,
+    gravityMps2: 9.81,
+    /** Exaggeration of the slope force along the heading. */
+    slopeGain: 1.5,
+    /** Top speed factor away from roads. */
+    offRoadSpeedFactor: 0.55,
+    /** Factor on the rolling resistance away from roads. */
+    offRoadRollFactor: 3,
+    /** Largest steering angle at walking pace, radians. */
+    steerMaxRad: 0.6,
+    /** Lateral acceleration the steering may ask for, m/s2. */
+    lateralAccelMps2: 9,
+    /** Response rate of the steering angle, 1/s. */
+    steerRate: 7,
+    leanGain: 0.7,
+    leanMaxRad: 0.55,
+    leanRate: 6,
+    pitchMaxRad: 0.7,
+    pitchRate: 8,
+    /** Look this far ahead for water, metres plus seconds of travel. */
+    shoreLookM: 1.1,
+    shoreLookS: 0.5,
+    shoreBrakeMps2: 18,
+    /** Longest time step integrated at once, seconds. */
+    maxDtS: 0.1,
+  },
+  collision: {
+    /** Radius of the collision ball, metres. */
+    radiusM: 0.42,
+    /** Gap the character controller keeps to obstacles, metres. */
+    skinM: 0.05,
+    /** Distance from the centre to the nose and to the tail, metres. */
+    noseM: 0.95,
+    /** Height of the nose probes above the ground, metres. */
+    probeHeightM: 0.5,
+    /** Sideways offset of the outer nose probes, metres. */
+    probeSideM: 0.25,
+    /** Share of the wanted travel below which a step counts as an impact. */
+    impactRatio: 0.75,
+  },
+  rider: {
+    /** Largest distance between figure and scooter for mounting, metres. */
+    mountRadiusM: 2.5,
+    /** Distance of the dismount spots from the scooter centre, metres. */
+    dismountSideM: 1.05,
+    /** Height of the hip joint of a rigged figure above the seat surface, metres. */
+    hipAboveSeatM: 0.2,
+    /** Offset of a rigged figure behind the seat point, metres, and its forward lean, radians. */
+    seatBackM: 0.2,
+    seatLeanRad: 0.2,
+    /** Vertical scale of the placeholder figure while seated. */
+    seatedScaleY: 0.5,
+    /** Free height difference a dismount spot may have to the scooter, metres. */
+    dismountStepM: 1.5,
+  },
+  park: {
+    /** Lean on the stand, radians; positive leans to the right of the rider. */
+    leanRad: -0.13,
+    /** Steering angle on the stand, radians. */
+    steerRad: -0.35,
+    /** Ring around the spawn point searched for a parking spot, metres. */
+    spawnMinM: 2,
+    spawnMaxM: 2.4,
+    /** Numbers of the locations that get a parked scooter. */
+    locationNrs: [4, 7],
+    /** Distance kept to the light pillar of a location, metres. */
+    markerClearM: 4,
+    /** Search radius for a road near a location, metres. */
+    roadRadiusM: 150,
+  },
+  camera: {
+    /** Extra orbit distance while riding, metres, plus metres per m/s. */
+    distanceM: 2.2,
+    distancePerMps: 0.09,
+    /** Change of the look-at height while riding, metres. */
+    targetHeightM: -0.35,
+    /** Change of the camera elevation while riding, radians. */
+    pitchRad: -0.07,
+    /** Widening of the field of view per m/s, degrees, and its limit. */
+    fovPerMps: 0.4,
+    fovMaxDeg: 8,
+    /** Rate at which the camera swings behind the scooter, 1/s. */
+    followRate: 2.6,
+    /** Pause of the swing after a manual look, seconds. */
+    lookPauseS: 1.5,
+    /** Rate at which the camera settings blend, 1/s. */
+    blendRate: 3,
+  },
+  decal: {
+    textureSize: 512,
+    /** Diameter of the logo on the side panels and on the leg shield, metres. */
+    sideLogoM: 0.19,
+    frontLogoM: 0.17,
+    plateWidthM: 0.2,
+    plateHeightM: 0.13,
+    /** Depth of the projection box, metres. */
+    depthM: 0.16,
+  },
+  /** Margin added to the road half width when testing for road, metres. */
+  roadMarginM: 1.2,
+} as const;
