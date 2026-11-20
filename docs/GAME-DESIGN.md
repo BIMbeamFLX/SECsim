@@ -446,6 +446,10 @@ Proves the loop, not the intro. Runs entirely in the existing bay with Monte.
    week 1. The week 6 finale (keep secret from players): the cohort finds an old submarine that still
    runs, builds a balloon launch station into it and launches orange weather balloons with mesh
    transmitters, taking the FIPS network global. Further details come from Felix.
+   Network scale grows week by week: cowork, district, city, the Walk locations with
+   transmitters on mountain peaks, a test balloon in week 5, global in week 6. The submarine
+   arrives with an eccentric tech tycoon (Felix: John McAfee; open: real-person rule, default is
+   a fictional parody without name or likeness).
 2. Pablo: does he agree to appear? Who releases lines written for Gigi, Pablo and Jin?
 3. Do the organisers each lead a block of weeks, or do they share every week?
 4. Flats: which one first, is the swap date fixed or player-chosen, and do Kai and Mira move along?
