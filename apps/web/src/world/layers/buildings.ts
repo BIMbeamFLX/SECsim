@@ -1,39 +1,282 @@
-import { Mesh, MeshStandardMaterial } from 'three';
+import {
+  Box3,
+  BufferAttribute,
+  BufferGeometry,
+  Frustum,
+  Group,
+  MathUtils,
+  Matrix4,
+  Mesh,
+  type MeshStandardMaterial,
+  Vector3,
+} from 'three';
 import { CONFIG } from '../../config';
+import { ChunkGroup, groupByChunk, type Chunk } from '../chunks';
 import type { Layer, WorldContext } from '../context';
-import { buildBuildingArrays } from '../mesh/buildings';
-import { geometryFromArrays } from '../mesh/geometry';
+import type { Vec2, WorldLocation } from '../format';
+import { createBuildingMaterial, type BuildingUniforms } from './buildings/material';
+import {
+  buildBuildingMesh,
+  planBuilding,
+  type BuildingArrays,
+  type BuildingPlan,
+} from './buildings/mesher';
+import type { Zoning } from './buildings/style';
 
-/** Buildings: extruded footprints standing on the terrain, merged into one mesh. */
+/** Location numbers of data/locations.json used as zone anchors. */
+const HARBOUR_NR = 4;
+const OLD_TOWN_NR = 5;
+const CENTRE_NR = 7;
+/** Time budget per frame for building detail meshes on demand, milliseconds. */
+const BUILD_BUDGET_MS = 6;
+/** A detail mesh is freed once its chunk is this many times its range away. */
+const RELEASE_FACTOR = 2.5;
+/** Chunks per side that share one far mesh: distant town costs one draw call per block. */
+const BLOCK_CHUNKS = 4;
+/** A block takes over once it is this many times lod.midM away, and hands back below. */
+const BLOCK_ENTER = 1.25;
+const BLOCK_LEAVE = 1.12;
+
+/** Far massing of several chunks in one mesh. */
+interface Block {
+  mesh: Mesh;
+  box: Box3;
+  members: Chunk[];
+  active: boolean;
+}
+
+interface ChunkState {
+  chunk: Chunk;
+  plans: BuildingPlan[];
+  /** Holders of detail level 0 and 1; they show the far mesh until their own mesh exists. */
+  holders: [Group, Group];
+  built: [boolean, boolean];
+  far: Mesh;
+}
+
+function anchor(locations: readonly WorldLocation[], nr: number): Vec2 | null {
+  const location = locations.find((item) => item.nr === nr);
+  return location ? [location.x, location.z] : null;
+}
+
+/** Wrap mesher output into a BufferGeometry with the attributes the building shader reads. */
+export function buildingGeometry(arrays: BuildingArrays): BufferGeometry {
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(arrays.positions, 3));
+  geometry.setAttribute('normal', new BufferAttribute(arrays.normals, 3, true));
+  geometry.setAttribute('uv', new BufferAttribute(arrays.uvs, 2));
+  geometry.setAttribute('aParams', new BufferAttribute(arrays.params, 4));
+  geometry.setAttribute('aStyle', new BufferAttribute(arrays.styles, 4));
+  geometry.setAttribute('aTint', new BufferAttribute(arrays.tints, 4, true));
+  geometry.setAttribute('aAccent', new BufferAttribute(arrays.accents, 4, true));
+  geometry.setIndex(new BufferAttribute(arrays.indices, 1));
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+  return geometry;
+}
+
+/** Share of windows that are lit for a time of day and daylight level. */
+export function litWindowShare(hours: number, daylight: number): number {
+  const dark = 1 - MathUtils.smoothstep(daylight, 0.15, 0.75);
+  let share = 0.42;
+  if (hours < 12) {
+    share = hours < 1 ? MathUtils.lerp(0.34, 0.14, hours) : 0.1;
+    if (hours > 5.5) share = MathUtils.lerp(0.1, 0.28, Math.min(1, (hours - 5.5) / 1.5));
+  } else if (hours > 22.5) {
+    share = MathUtils.lerp(0.42, 0.34, (hours - 22.5) / 1.5);
+  }
+  return dark * share;
+}
+
+/**
+ * Buildings: chunks of 256 m with three detail levels and one draw call each. Detail meshes
+ * are built on demand, nearest first; until then a chunk shows its massing. Far away, blocks
+ * of 4 x 4 chunks draw their massing in one call.
+ */
 export function createBuildingsLayer(): Layer {
-  let mesh: Mesh | null = null;
-  let scene: WorldContext['scene'] | null = null;
+  let group: ChunkGroup | null = null;
+  let material: MeshStandardMaterial | null = null;
+  let uniforms: BuildingUniforms | null = null;
+  let states: ChunkState[] = [];
+  let blocks: Block[] = [];
+  const closest = new Vector3();
+  let groundAt: ((x: number, z: number) => number) | null = null;
+  const frustum = new Frustum();
+  const projection = new Matrix4();
+
+  function buildDetail(state: ChunkState, detail: 0 | 1): void {
+    if (!material || !groundAt) return;
+    const mesh = new Mesh(
+      buildingGeometry(buildBuildingMesh(state.plans, detail, groundAt)),
+      material,
+    );
+    mesh.name = `buildings-${state.chunk.key}-lod${detail}`;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    const holder = state.holders[detail];
+    holder.clear();
+    holder.add(mesh);
+    state.built[detail] = true;
+  }
+
+  /** Free a detail mesh that is far out of range; its holder shows the massing again. */
+  function releaseDetail(state: ChunkState, detail: 0 | 1): void {
+    const holder = state.holders[detail];
+    for (const child of holder.children) (child as Mesh).geometry.dispose();
+    holder.clear();
+    const proxy = new Mesh(state.far.geometry, state.far.material);
+    proxy.receiveShadow = true;
+    holder.add(proxy);
+    state.built[detail] = false;
+  }
+
   return {
     name: 'buildings',
     async init(ctx: WorldContext): Promise<void> {
-      const arrays = buildBuildingArrays(
-        ctx.data.buildings,
-        ctx.heightAt,
-        CONFIG.physics.foundationM,
+      const locations = ctx.data.locations;
+      const zoning: Zoning = {
+        harbour: anchor(locations, HARBOUR_NR),
+        centre: anchor(locations, CENTRE_NR),
+        oldTown: anchor(locations, OLD_TOWN_NR),
+        groundAt: ctx.heightAt,
+        seaLevel: ctx.data.meta.sea_level_m,
+      };
+      const worldSeed = ctx.rng('buildings').int(0x7fffffff);
+      const plans: BuildingPlan[] = [];
+      for (const building of ctx.data.buildings) {
+        const plan = planBuilding(
+          building,
+          ctx.heightAt,
+          CONFIG.physics.foundationM,
+          zoning,
+          worldSeed,
+        );
+        if (plan) plans.push(plan);
+      }
+
+      const created = createBuildingMaterial(
+        ctx.textures.get('plaster'),
+        ctx.textures.get('roof_tile'),
       );
-      const material = new MeshStandardMaterial({
-        vertexColors: true,
-        roughness: 0.88,
-        metalness: 0,
-      });
-      mesh = new Mesh(geometryFromArrays(arrays), material);
-      mesh.name = 'buildings';
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      scene = ctx.scene;
-      scene.add(mesh);
+      material = created.material;
+      uniforms = created.uniforms;
+      groundAt = ctx.heightAt;
+
+      group = new ChunkGroup({ name: 'buildings', cullMarginM: 120 });
+      const lod = ctx.settings.lod;
+      const farLimit = ctx.quality === 'low' ? lod.farM * 2.5 : Infinity;
+      states = [];
+      const buckets = groupByChunk(plans, (plan) => plan, CONFIG.world.chunkSizeM);
+      for (const bucket of buckets) {
+        const far = new Mesh(
+          buildingGeometry(buildBuildingMesh(bucket.items, 2, ctx.heightAt)),
+          material,
+        );
+        far.name = `buildings-${bucket.key}-lod2`;
+        far.receiveShadow = true;
+        const holders: [Group, Group] = [new Group(), new Group()];
+        for (const holder of holders) {
+          const proxy = new Mesh(far.geometry, material);
+          proxy.receiveShadow = true;
+          holder.add(proxy);
+        }
+        const chunk = group.add(
+          bucket.key,
+          [
+            { object: holders[0], maxDistance: lod.nearM },
+            { object: holders[1], maxDistance: lod.midM },
+            { object: far, maxDistance: farLimit },
+          ],
+          { bounds: far.geometry.boundingBox ?? undefined },
+        );
+        states.push({ chunk, plans: bucket.items, holders, built: [false, false], far });
+      }
+      blocks = [];
+      if (ctx.quality !== 'low') {
+        const byBlock = new Map<string, { plans: BuildingPlan[]; members: Chunk[] }>();
+        buckets.forEach((bucket, i) => {
+          const bx = Math.floor(bucket.cx / BLOCK_CHUNKS);
+          const key = `${bx}:${Math.floor(bucket.cz / BLOCK_CHUNKS)}`;
+          let entry = byBlock.get(key);
+          if (!entry) {
+            entry = { plans: [], members: [] };
+            byBlock.set(key, entry);
+          }
+          entry.plans.push(...bucket.items);
+          entry.members.push(states[i].chunk);
+        });
+        for (const [key, entry] of byBlock) {
+          if (entry.members.length < 2) continue;
+          const mesh = new Mesh(
+            buildingGeometry(buildBuildingMesh(entry.plans, 2, ctx.heightAt)),
+            material,
+          );
+          mesh.name = `buildings-block-${key}`;
+          mesh.receiveShadow = true;
+          mesh.visible = false;
+          group.object.add(mesh);
+          const box = mesh.geometry.boundingBox?.clone() ?? new Box3();
+          blocks.push({ mesh, box, members: entry.members, active: false });
+        }
+      }
+      ctx.scene.add(group.object);
+    },
+    update(_dt: number, ctx: WorldContext): void {
+      if (!group || !uniforms) return;
+      ctx.camera.updateMatrixWorld();
+      projection.multiplyMatrices(ctx.camera.projectionMatrix, ctx.camera.matrixWorldInverse);
+      frustum.setFromProjectionMatrix(projection);
+      group.update(ctx.camera.position, frustum);
+
+      const pending = states
+        .filter((state) => {
+          const level = state.chunk.active;
+          return (level === 0 || level === 1) && !state.built[level];
+        })
+        .sort((a, b) => a.chunk.distance - b.chunk.distance);
+      const start = performance.now();
+      for (const state of pending) {
+        buildDetail(state, state.chunk.active as 0 | 1);
+        if (performance.now() - start > BUILD_BUDGET_MS) break;
+      }
+
+      const lod = ctx.settings.lod;
+      for (const state of states) {
+        const { active, distance } = state.chunk;
+        if (state.built[0] && active !== 0 && distance > lod.nearM * RELEASE_FACTOR) {
+          releaseDetail(state, 0);
+        }
+        if (state.built[1] && active !== 1 && distance > lod.midM * RELEASE_FACTOR) {
+          releaseDetail(state, 1);
+        }
+      }
+
+      for (const block of blocks) {
+        block.box.clampPoint(ctx.camera.position, closest);
+        const reach = closest.distanceTo(ctx.camera.position) / lod.midM;
+        block.active = reach > (block.active ? BLOCK_LEAVE : BLOCK_ENTER);
+        block.mesh.visible = block.active;
+        if (!block.active) continue;
+        for (const chunk of block.members) {
+          if (chunk.active < 0) continue;
+          chunk.levels[chunk.active].object.visible = false;
+          chunk.active = -1;
+        }
+      }
+
+      uniforms.uLit.value = litWindowShare(ctx.time.hours, ctx.env.daylight);
+      uniforms.uSky.value
+        .copy(ctx.env.horizonColor)
+        .multiplyScalar(0.15 + 1.25 * ctx.env.daylight);
     },
     dispose(): void {
-      if (!mesh) return;
-      scene?.remove(mesh);
-      mesh.geometry.dispose();
-      (mesh.material as MeshStandardMaterial).dispose();
-      mesh = null;
+      group?.dispose();
+      group = null;
+      material = null;
+      uniforms = null;
+      states = [];
+      blocks = [];
+      groundAt = null;
     },
   };
 }
