@@ -76,7 +76,7 @@ function sampleCell(grid: HeightGrid, x: number, z: number): CellSample {
 
 /**
  * Ground height in metres at (x, z), clamped to the grid edge.
- * Linear on the two triangles of each cell, see CELL_DIAGONAL in mesh/terrain.ts.
+ * Linear on the two triangles of each cell, see buildTerrainTileArrays in mesh/terrain.ts.
  * This matches the rendered terrain mesh and the Rapier heightfield collider exactly.
  */
 export function heightAt(grid: HeightGrid, x: number, z: number): number {
