@@ -1,0 +1,323 @@
+/**
+ * Deterministic placement of street furniture: lamps along roads, bollards and benches on the
+ * promenade, benches at viewpoints and in parks, parasols at cafes. Pure, no three.
+ */
+import { hash2i, hashInt } from '../../../util/random';
+import { pointInRing } from '../../footprints';
+import type { FeatureArea, FeaturePoi, Road, WorldLocation } from '../../format';
+import { heightAt, isInside, isSea, normalAt, type HeightGrid } from '../../heightfield';
+import { Occ, Zone, type Occupancy } from '../vegetation/occupancy';
+import type { ScatterItems } from '../vegetation/scatter';
+import { LAMP_HEAD, Prop } from './models';
+
+/** Light source of one street lamp. */
+export interface LampHead {
+  x: number;
+  y: number;
+  z: number;
+  historic: boolean;
+}
+
+/** Result of placeProps. */
+export interface PropPlacement {
+  items: ScatterItems;
+  lamps: LampHead[];
+  /** Number of props per model slot. */
+  counts: number[];
+}
+
+/** Input of placeProps. */
+export interface PropInput {
+  grid: HeightGrid;
+  roads: readonly Road[];
+  pois: readonly FeaturePoi[];
+  areas: readonly FeatureArea[];
+  locations: readonly WorldLocation[];
+  occupancy: Occupancy;
+  /** Lamps on residential streets too, not only on main roads. */
+  residentialLamps: boolean;
+  /** Factor on lamp spacing (1 = medium). */
+  spacingScale: number;
+  seed: number;
+}
+
+/** Radius around the city centre in which lamps are of the historic type, metres. */
+export const HISTORIC_RADIUS_M = 700;
+
+/** Location number of the cathedral, the centre of the old town. */
+const CENTRE_LOCATION_NR = 7;
+
+const MAIN_ROADS = new Set(['trunk', 'primary', 'secondary', 'tertiary']);
+const SIDE_ROADS = new Set(['residential', 'living_street', 'unclassified']);
+const CAFE_KINDS = new Set(['cafe', 'restaurant', 'bar', 'pub', 'ice_cream', 'fast_food']);
+
+interface Draft {
+  x: number;
+  z: number;
+  model: number;
+  rot: number;
+  scale: number;
+}
+
+/** Visit points every spacing metres along a polyline, with the unit tangent there. */
+export function walkLine(
+  points: readonly (readonly [number, number])[],
+  spacing: number,
+  offset: number,
+  visit: (x: number, z: number, tx: number, tz: number, k: number) => void,
+): void {
+  let next = offset;
+  let travelled = 0;
+  let k = 0;
+  for (let i = 0; i + 1 < points.length; i += 1) {
+    const [x0, z0] = points[i];
+    const [x1, z1] = points[i + 1];
+    const length = Math.hypot(x1 - x0, z1 - z0);
+    if (length < 1e-6) continue;
+    while (next <= travelled + length) {
+      const t = (next - travelled) / length;
+      visit(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, (x1 - x0) / length, (z1 - z0) / length, k);
+      k += 1;
+      next += spacing;
+    }
+    travelled += length;
+  }
+}
+
+/** Up to count lamps within range of (x, z), nearest first. */
+export function nearestLamps(
+  lamps: readonly LampHead[],
+  x: number,
+  z: number,
+  count: number,
+  range: number,
+): LampHead[] {
+  const found: { lamp: LampHead; d: number }[] = [];
+  for (const lamp of lamps) {
+    const d = (lamp.x - x) ** 2 + (lamp.z - z) ** 2;
+    if (d < range * range) found.push({ lamp, d });
+  }
+  found.sort((a, b) => a.d - b.d);
+  return found.slice(0, count).map((entry) => entry.lamp);
+}
+
+/** Place all props of a world. Same input, same output. */
+export function placeProps(input: PropInput): PropPlacement {
+  const { grid, occupancy: occ, seed } = input;
+  const drafts: Draft[] = [];
+  const lamps: LampHead[] = [];
+  const centre = input.locations.find((l) => l.nr === CENTRE_LOCATION_NR) ?? null;
+  const taken = new Map<number, number>();
+  const cellKey = (x: number, z: number, cell: number): number =>
+    Math.floor(x / cell + 4096) * 8192 + Math.floor(z / cell + 4096);
+
+  /** True if a prop of this group already stands within about one cell. */
+  function crowded(x: number, z: number, cell: number, group: number): boolean {
+    for (let dx = -1; dx <= 1; dx += 1) {
+      for (let dz = -1; dz <= 1; dz += 1) {
+        if (taken.get(cellKey(x + dx * cell, z + dz * cell, cell) * 8 + group)) return true;
+      }
+    }
+    return false;
+  }
+  const claim = (x: number, z: number, cell: number, group: number): void => {
+    taken.set(cellKey(x, z, cell) * 8 + group, 1);
+  };
+  const free = (x: number, z: number, mask: number, radius: number): boolean =>
+    isInside(grid, x, z, 3) && !isSea(grid, x, z) && !occ.blocked(x, z, mask, radius);
+  const unit = (n: number): number => hashInt(n ^ seed) / 4294967296;
+
+  /** True if open water lies within range of (x, z). */
+  function seaWithin(x: number, z: number, range: number): boolean {
+    for (let i = 0; i < 12; i += 1) {
+      const a = (i / 12) * Math.PI * 2;
+      for (const d of [range * 0.35, range * 0.7, range]) {
+        if (isSea(grid, x + Math.cos(a) * d, z + Math.sin(a) * d)) return true;
+      }
+    }
+    return false;
+  }
+
+  /** Side of a path that faces the sea or the lower ground: 1 = left, -1 = right, 0 = none. */
+  function seaSide(x: number, z: number, tx: number, tz: number): number {
+    for (const d of [6, 15, 30, 60]) {
+      const left = isSea(grid, x - tz * d, z + tx * d);
+      const right = isSea(grid, x + tz * d, z - tx * d);
+      if (left !== right) return left ? 1 : -1;
+    }
+    const left = heightAt(grid, x - tz * 7, z + tx * 7);
+    const right = heightAt(grid, x + tz * 7, z - tx * 7);
+    if (Math.abs(left - right) < 0.3) return 0;
+    return left < right ? 1 : -1;
+  }
+
+  input.roads.forEach((road, index) => {
+    if (road.tunnel || road.bridge) return;
+    const main = MAIN_ROADS.has(road.kind);
+    const side = SIDE_ROADS.has(road.kind);
+    const pedestrian = road.kind === 'pedestrian';
+    if (!main && !pedestrian && !(side && input.residentialLamps)) return;
+    const spacing = (main ? 34 : pedestrian ? 24 : 48) * input.spacingScale;
+    const flip = unit(index * 7 + 1) < 0.5 ? 1 : -1;
+    walkLine(road.points, spacing, unit(index * 7 + 2) * spacing, (x, z, tx, tz, k) => {
+      const first = main ? (k % 2 === 0 ? 1 : -1) : flip;
+      for (const sign of [first, -first]) {
+        const nx = -tz * sign;
+        const nz = tx * sign;
+        const reach = Math.max(road.width_m, 2) / 2 + 1.1;
+        const px = x + nx * reach;
+        const pz = z + nz * reach;
+        if (!free(px, pz, Occ.Building, 0.4)) continue;
+        if (occ.at(px + nx * 3, pz + nz * 3) & Occ.Road) continue;
+        if (crowded(px, pz, 9, 0)) return;
+        const historic =
+          pedestrian ||
+          (centre !== null && Math.hypot(px - centre.x, pz - centre.z) < HISTORIC_RADIUS_M);
+        const head = historic ? LAMP_HEAD.historic : LAMP_HEAD.modern;
+        const scale = historic || main ? 1 : 0.82;
+        drafts.push({
+          x: px,
+          z: pz,
+          model: historic ? Prop.LampHistoric : Prop.LampModern,
+          rot: Math.atan2(-nx, -nz),
+          scale,
+        });
+        lamps.push({
+          x: px - nx * head.out * scale,
+          y: heightAt(grid, px, pz) + head.up * scale,
+          z: pz - nz * head.out * scale,
+          historic,
+        });
+        claim(px, pz, 9, 0);
+        return;
+      }
+    });
+  });
+
+  input.roads.forEach((road, index) => {
+    if (road.tunnel || road.bridge) return;
+    if (road.kind === 'pedestrian') {
+      const [mx, mz] = road.points[Math.floor(road.points.length / 2)];
+      if (!seaWithin(mx, mz, 90)) return;
+      const flip = unit(index * 11 + 1) < 0.5 ? 1 : -1;
+      walkLine(road.points, 4.5, 1, (x, z, tx, tz, k) => {
+        const reach = Math.max(road.width_m, 2) / 2 + 0.25;
+        const sign = seaSide(x, z, tx, tz);
+        const bx = x - tz * sign * reach;
+        const bz = z + tx * sign * reach;
+        if (sign !== 0 && free(bx, bz, Occ.Building | Occ.Road, 0.3) && !crowded(bx, bz, 2.5, 1)) {
+          drafts.push({ x: bx, z: bz, model: Prop.Bollard, rot: 0, scale: 1 });
+          claim(bx, bz, 2.5, 1);
+        }
+        if (k % 8 !== 3) return;
+        const land = sign === 0 ? flip : -sign;
+        const sx = x - tz * land * (reach + 0.5);
+        const sz = z + tx * land * (reach + 0.5);
+        if (!free(sx, sz, Occ.Building | Occ.Road, 1) || crowded(sx, sz, 6, 2)) return;
+        const facing = Math.atan2(tz * land, -tx * land);
+        drafts.push({ x: sx, z: sz, model: Prop.Bench, rot: facing, scale: 1 });
+        claim(sx, sz, 6, 2);
+      });
+      return;
+    }
+    if (road.kind !== 'footway' && road.kind !== 'path') return;
+    const flip = unit(index * 11 + 3) < 0.5 ? 1 : -1;
+    walkLine(road.points, 20, unit(index * 11 + 4) * 20, (x, z, tx, tz) => {
+      if (occ.zoneAt(x, z) !== Zone.Park) return;
+      const reach = Math.max(road.width_m, 1.5) / 2 + 0.7;
+      const bx = x - tz * flip * reach;
+      const bz = z + tx * flip * reach;
+      if (!free(bx, bz, Occ.Building | Occ.Road | Occ.Path, 0.6) || crowded(bx, bz, 6, 2)) return;
+      const facing = Math.atan2(tz * flip, -tx * flip);
+      drafts.push({ x: bx, z: bz, model: Prop.Bench, rot: facing, scale: 1 });
+      claim(bx, bz, 6, 2);
+    });
+  });
+
+  input.pois.forEach((poi, index) => {
+    if (poi.kind === 'viewpoint') {
+      const normal = normalAt(grid, poi.x, poi.z);
+      const flat = Math.hypot(normal.x, normal.z);
+      const dx = flat > 0.03 ? normal.x / flat : 0;
+      const dz = flat > 0.03 ? normal.z / flat : 1;
+      for (const sign of [-1, 1]) {
+        const bx = poi.x - dz * sign * 1.5 - dx * 1.2;
+        const bz = poi.z + dx * sign * 1.5 - dz * 1.2;
+        if (!free(bx, bz, Occ.Building | Occ.Road, 1) || crowded(bx, bz, 2, 2)) continue;
+        drafts.push({ x: bx, z: bz, model: Prop.Bench, rot: Math.atan2(dx, dz), scale: 1 });
+        claim(bx, bz, 2, 2);
+      }
+      return;
+    }
+    if (!CAFE_KINDS.has(poi.kind) || unit(index * 13 + 5) > 0.8) return;
+    const start = unit(index * 13 + 6) * Math.PI * 2;
+    const model = Prop.ParasolCream + Math.floor(unit(index * 13 + 7) * 3);
+    for (let radius = 2; radius <= 16; radius += 2) {
+      for (let i = 0; i < 12; i += 1) {
+        const a = start + (i / 12) * Math.PI * 2;
+        const px = poi.x + Math.cos(a) * radius;
+        const pz = poi.z + Math.sin(a) * radius;
+        if (!free(px, pz, Occ.Building | Occ.Road, 1.7)) continue;
+        if (normalAt(grid, px, pz).y < 0.94) continue;
+        const count = 1 + Math.floor(unit(index * 13 + 8) * 3);
+        for (let n = 0; n < count; n += 1) {
+          const qx = px - Math.sin(a) * 3.3 * n;
+          const qz = pz + Math.cos(a) * 3.3 * n;
+          if (!free(qx, qz, Occ.Building | Occ.Road, 1.7) || crowded(qx, qz, 3, 3)) continue;
+          drafts.push({ x: qx, z: qz, model, rot: unit(index * 13 + 9 + n) * 6.28, scale: 1 });
+          claim(qx, qz, 3, 3);
+        }
+        return;
+      }
+    }
+  });
+
+  input.areas.forEach((area, index) => {
+    if (area.kind !== 'outdoor_seating' || area.ring.length < 3) return;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    for (const [x, z] of area.ring) {
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+      minZ = Math.min(minZ, z);
+      maxZ = Math.max(maxZ, z);
+    }
+    const model = Prop.ParasolCream + Math.floor(unit(index * 17 + 10) * 3);
+    for (let x = minX + 1.8; x < maxX; x += 3.6) {
+      for (let z = minZ + 1.8; z < maxZ; z += 3.6) {
+        if (!pointInRing(area.ring, x, z)) continue;
+        if (!free(x, z, Occ.Building | Occ.Road, 1.2) || crowded(x, z, 3, 3)) continue;
+        const rot = (hash2i(Math.round(x), Math.round(z), seed) / 4294967296) * 6.28;
+        drafts.push({ x, z, model, rot, scale: 1 });
+        claim(x, z, 3, 3);
+      }
+    }
+  });
+
+  const count = drafts.length;
+  const items: ScatterItems = {
+    count,
+    x: new Float32Array(count),
+    y: new Float32Array(count),
+    z: new Float32Array(count),
+    model: new Uint16Array(count),
+    scale: new Float32Array(count),
+    scaleY: new Float32Array(count),
+    rot: new Float32Array(count),
+    tint: new Float32Array(count * 3).fill(1),
+  };
+  const counts: number[] = [];
+  drafts.forEach((d, n) => {
+    items.x[n] = d.x;
+    items.y[n] = heightAt(grid, d.x, d.z);
+    items.z[n] = d.z;
+    items.model[n] = d.model;
+    items.scale[n] = d.scale;
+    items.scaleY[n] = d.scale;
+    items.rot[n] = d.rot;
+    counts[d.model] = (counts[d.model] ?? 0) + 1;
+  });
+  return { items, lamps, counts };
+}

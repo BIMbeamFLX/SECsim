@@ -1,101 +1,171 @@
-import {
-  Color,
-  CylinderGeometry,
-  IcosahedronGeometry,
-  InstancedMesh,
-  Matrix4,
-  MeshStandardMaterial,
-  Quaternion,
-  Vector3,
-} from 'three';
+import { Frustum, Group, Matrix4, type Material, type Texture } from 'three';
+import { CONFIG } from '../../config';
+import { toSeed } from '../../util/random';
 import type { Layer, WorldContext } from '../context';
-import { isSea } from '../heightfield';
+import { createAtlasTexture } from './vegetation/atlas';
+import { createTuftField, type TuftField } from './vegetation/grass';
+import {
+  IMPOSTOR_GRID,
+  bakeImpostors,
+  createImpostorField,
+  type ImpostorAtlas,
+  type ImpostorField,
+} from './vegetation/impostor';
+import { createFoliageMaterial, createFoliageUniforms } from './vegetation/material';
+import { occupancyOf } from './vegetation/occupancy';
+import { countBySpecies, placePlants } from './vegetation/placement';
+import { buildPlantModels, type PlantModel } from './vegetation/plants';
+import { Scatter } from './vegetation/scatter';
+import { VEGETATION_SETTINGS } from './vegetation/settings';
 
-/** Deterministic pseudo random number in 0..1 for a tree index and channel. */
-function hash(index: number, channel: number): number {
-  let h = Math.imul(index + 1, 374761393) ^ Math.imul(channel + 1, 668265263);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
-}
+/** Largest plant radius, used as view test margin, metres. */
+const PLANT_MARGIN_M = 14;
 
-/** Trees from features.trees: two instanced meshes (trunks and crowns). */
+/** Billboard chunks span this many world chunks per edge, to save draw calls. */
+const IMPOSTOR_CHUNKS = 2;
+
+/** Lowest factor the triangle budget may shrink the detail distances to. */
+const LOD_SCALE_MIN = 0.35;
+
+/**
+ * Plants of the bay: mapped trees plus scatter by land cover and elevation. Near plants are
+ * instanced meshes with per plant level of detail, far ones crossed billboards per chunk, and
+ * ground tufts follow the player.
+ */
 export function createVegetationLayer(): Layer {
-  let trunks: InstancedMesh | null = null;
-  let crowns: InstancedMesh | null = null;
-  let scene: WorldContext['scene'] | null = null;
+  let root: Group | null = null;
+  let scatter: Scatter | null = null;
+  let field: ImpostorField | null = null;
+  let tufts: TuftField | null = null;
+  let impostors: ImpostorAtlas | null = null;
+  let atlas: Texture | null = null;
+  let models: PlantModel[] = [];
+  let materials: Material[] = [];
+  const uniforms = createFoliageUniforms();
+  const frustum = new Frustum();
+  const projection = new Matrix4();
+  let lodScale = 1;
+
   return {
     name: 'vegetation',
     async init(ctx: WorldContext): Promise<void> {
-      const all = ctx.data.features.trees;
-      const stride = Math.max(1, Math.ceil(all.length / ctx.settings.maxTrees));
-      const picked: number[] = [];
-      for (let i = 0; i < all.length; i += stride) {
-        if (!isSea(ctx.grid, all[i][0], all[i][1])) picked.push(i);
-      }
-
-      const trunkGeometry = new CylinderGeometry(0.5, 0.7, 1, 6, 1, true);
-      trunkGeometry.translate(0, 0.5, 0);
-      const crownGeometry = new IcosahedronGeometry(1, 1);
-      const trunkMaterial = new MeshStandardMaterial({ color: 0x5a4632, roughness: 1 });
-      const crownMaterial = new MeshStandardMaterial({
-        color: 0xffffff,
-        roughness: 0.95,
-        flatShading: true,
+      const settings = VEGETATION_SETTINGS[ctx.quality];
+      const seed = toSeed(`${CONFIG.world.seed}:vegetation`);
+      const occupancy = occupancyOf(ctx.data);
+      const plants = placePlants({
+        grid: ctx.grid,
+        trees: ctx.data.features.trees,
+        occupancy,
+        density: settings.density,
+        maxPlants: settings.maxPlants,
+        seed,
       });
-      trunks = new InstancedMesh(trunkGeometry, trunkMaterial, picked.length);
-      crowns = new InstancedMesh(crownGeometry, crownMaterial, picked.length);
-      trunks.name = 'tree-trunks';
-      crowns.name = 'tree-crowns';
 
-      const matrix = new Matrix4();
-      const position = new Vector3();
-      const scale = new Vector3();
-      const rotation = new Quaternion();
-      const up = new Vector3(0, 1, 0);
-      const colour = new Color();
-      picked.forEach((treeIndex, slot) => {
-        const [x, z] = all[treeIndex];
-        const ground = ctx.heightAt(x, z) - 0.15;
-        const height = 4.5 + 5 * hash(treeIndex, 0);
-        const crownRadius = height * (0.28 + 0.12 * hash(treeIndex, 1));
-        const trunkHeight = height - crownRadius * 1.2;
-        rotation.setFromAxisAngle(up, hash(treeIndex, 2) * Math.PI * 2);
+      atlas = createAtlasTexture(settings.atlasTilePx, Math.min(ctx.settings.anisotropy, 8));
+      models = buildPlantModels();
+      impostors = bakeImpostors(ctx.renderer, models, atlas, settings.impostorCellPx);
+      const plantMaterial = createFoliageMaterial(atlas, uniforms, 'plant');
+      const tuftMaterial = createFoliageMaterial(atlas, uniforms, 'tuft');
+      const farMaterial = createFoliageMaterial(
+        impostors.texture,
+        uniforms,
+        'impostor',
+        IMPOSTOR_GRID,
+      );
+      materials = [plantMaterial, tuftMaterial, farMaterial];
 
-        position.set(x, ground, z);
-        scale.set(0.22 + height * 0.02, trunkHeight, 0.22 + height * 0.02);
-        trunks?.setMatrixAt(slot, matrix.compose(position, rotation, scale));
+      root = new Group();
+      root.name = 'vegetation';
+      scatter = new Scatter(
+        plants,
+        models.map((model) => ({
+          lods: model.lods,
+          nearM: Math.min(settings.nearM, Math.max(22, model.height * 14)),
+          farM: settings.midM,
+        })),
+        plantMaterial,
+        {
+          name: 'vegetation-plants',
+          cellSize: 64,
+          capacity: settings.capacity,
+          castShadow: ctx.quality !== 'low',
+          marginM: PLANT_MARGIN_M,
+        },
+      );
+      field = createImpostorField(
+        plants,
+        impostors.frames,
+        farMaterial,
+        settings.impostorCellPx,
+        CONFIG.world.chunkSizeM * IMPOSTOR_CHUNKS,
+        ctx.settings.lod.farM,
+      );
+      tufts = createTuftField(
+        ctx.grid,
+        occupancy,
+        tuftMaterial,
+        settings.tuftRadiusM,
+        settings.tuftSpacingM,
+        seed,
+      );
+      uniforms.uSecFade.value.set(settings.tuftRadiusM * 0.6, settings.tuftRadiusM, 0);
+      uniforms.uSecImpostor.value.set(settings.midM, settings.farPerMetre, ctx.settings.lod.farM);
+      root.add(scatter.object, field.group.object, tufts.mesh);
+      root.userData.plants = plants.count;
+      root.userData.species = countBySpecies(plants);
+      lodScale = 1;
+      ctx.scene.add(root);
+    },
+    update(_dt: number, ctx: WorldContext): void {
+      if (!scatter || !field || !tufts || !root) return;
+      const settings = VEGETATION_SETTINGS[ctx.quality];
+      uniforms.uSecTime.value = ctx.time.elapsed;
+      uniforms.uSecWind.value.set(
+        ctx.weather.windDirection.x,
+        ctx.weather.windDirection.z,
+        0,
+        ctx.weather.windSpeedMps / 5,
+      );
+      uniforms.uSecFocus.value.copy(ctx.focus);
+      uniforms.uSecImpostor.value.x = settings.midM * lodScale;
 
-        position.set(x, ground + trunkHeight + crownRadius * 0.55, z);
-        scale.set(crownRadius, crownRadius * (0.9 + 0.4 * hash(treeIndex, 3)), crownRadius);
-        crowns?.setMatrixAt(slot, matrix.compose(position, rotation, scale));
-        colour.setHSL(
-          0.27 + 0.08 * hash(treeIndex, 4),
-          0.42 + 0.2 * hash(treeIndex, 5),
-          0.2 + 0.1 * hash(treeIndex, 6),
-        );
-        crowns?.setColorAt(slot, colour);
+      ctx.camera.updateMatrixWorld();
+      projection.multiplyMatrices(ctx.camera.projectionMatrix, ctx.camera.matrixWorldInverse);
+      frustum.setFromProjectionMatrix(projection);
+      const near = scatter.update({
+        camera: ctx.camera.position,
+        frustum,
+        focus: ctx.focus,
+        shadowRadiusM: Math.min(ctx.settings.shadowRangeM, settings.nearM),
+        lodScale,
       });
-      for (const mesh of [trunks, crowns]) {
-        mesh.instanceMatrix.needsUpdate = true;
-        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-        mesh.castShadow = ctx.quality !== 'low';
-        mesh.receiveShadow = true;
-        mesh.computeBoundingSphere();
-        mesh.computeBoundingBox();
-      }
-      scene = ctx.scene;
-      scene.add(trunks, crowns);
+      const far = field.update(ctx.camera.position, settings.midM * lodScale, settings.farPerMetre);
+      tufts.update(ctx.focus.x, ctx.focus.z);
+
+      const total = near + far + tufts.mesh.count * 6;
+      if (total > settings.triangleBudget) lodScale = Math.max(LOD_SCALE_MIN, lodScale * 0.94);
+      else if (total < settings.triangleBudget * 0.8) lodScale = Math.min(1, lodScale * 1.02);
+      root.userData.triangles = total;
+      root.userData.lodScale = lodScale;
+      root.userData.instances = scatter.instances;
     },
     dispose(): void {
-      for (const mesh of [trunks, crowns]) {
-        if (!mesh) continue;
-        scene?.remove(mesh);
-        mesh.geometry.dispose();
-        (mesh.material as MeshStandardMaterial).dispose();
-        mesh.dispose();
-      }
-      trunks = null;
-      crowns = null;
+      scatter?.dispose();
+      field?.dispose();
+      tufts?.dispose();
+      for (const model of models) for (const geometry of model.lods) geometry.dispose();
+      for (const material of materials) material.dispose();
+      impostors?.dispose();
+      atlas?.dispose();
+      root?.removeFromParent();
+      root = null;
+      scatter = null;
+      field = null;
+      tufts = null;
+      impostors = null;
+      atlas = null;
+      models = [];
+      materials = [];
     },
   };
 }

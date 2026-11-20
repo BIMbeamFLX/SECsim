@@ -1,0 +1,346 @@
+/**
+ * Instanced scatter renderer: many items of a few models, each model with one or two detail
+ * levels. Every frame the instance buffers are refilled with what is near and in view, so the
+ * detail level is chosen per item, not per chunk, and draw calls stay constant.
+ */
+import {
+  DynamicDrawUsage,
+  Group,
+  InstancedBufferAttribute,
+  InstancedMesh,
+  Sphere,
+  type BufferGeometry,
+  type Frustum,
+  type Material,
+  type Vector3,
+} from 'three';
+
+/** Items to scatter, as parallel arrays. */
+export interface ScatterItems {
+  count: number;
+  x: Float32Array;
+  y: Float32Array;
+  z: Float32Array;
+  model: Uint16Array;
+  scale: Float32Array;
+  scaleY: Float32Array;
+  rot: Float32Array;
+  /** Colour multiplier, 3 floats per item. */
+  tint: Float32Array;
+}
+
+/** One model of a Scatter. */
+export interface ScatterModel {
+  /** Detail levels, most detailed first; one or two. */
+  lods: BufferGeometry[];
+  /** Items closer than this use level 0, metres. */
+  nearM: number;
+  /** Items beyond this are not drawn, metres. */
+  farM: number;
+}
+
+/** Items sorted into square cells for fast range queries. */
+export interface CellIndex {
+  cellSize: number;
+  minX: number;
+  minZ: number;
+  cols: number;
+  rows: number;
+  /** First item of each cell, plus one closing entry. */
+  start: Uint32Array;
+  /** Lowest and highest item y per cell. */
+  minY: Float32Array;
+  maxY: Float32Array;
+}
+
+/** Sort items by cell (stable) and return the reordered copy with its index. */
+export function sortIntoCells(
+  items: ScatterItems,
+  cellSize: number,
+): { items: ScatterItems; index: CellIndex } {
+  let minX = Infinity;
+  let minZ = Infinity;
+  let maxX = -Infinity;
+  let maxZ = -Infinity;
+  for (let i = 0; i < items.count; i += 1) {
+    minX = Math.min(minX, items.x[i]);
+    maxX = Math.max(maxX, items.x[i]);
+    minZ = Math.min(minZ, items.z[i]);
+    maxZ = Math.max(maxZ, items.z[i]);
+  }
+  if (items.count === 0) {
+    minX = 0;
+    minZ = 0;
+    maxX = 0;
+    maxZ = 0;
+  }
+  const cols = Math.floor((maxX - minX) / cellSize) + 1;
+  const rows = Math.floor((maxZ - minZ) / cellSize) + 1;
+  const cellOf = new Uint32Array(items.count);
+  const start = new Uint32Array(cols * rows + 1);
+  for (let i = 0; i < items.count; i += 1) {
+    const col = Math.floor((items.x[i] - minX) / cellSize);
+    const row = Math.floor((items.z[i] - minZ) / cellSize);
+    cellOf[i] = row * cols + col;
+    start[cellOf[i] + 1] += 1;
+  }
+  for (let c = 0; c < cols * rows; c += 1) start[c + 1] += start[c];
+  const cursor = start.slice(0, cols * rows);
+  const order = new Uint32Array(items.count);
+  for (let i = 0; i < items.count; i += 1) {
+    order[cursor[cellOf[i]]] = i;
+    cursor[cellOf[i]] += 1;
+  }
+  const sorted: ScatterItems = {
+    count: items.count,
+    x: new Float32Array(items.count),
+    y: new Float32Array(items.count),
+    z: new Float32Array(items.count),
+    model: new Uint16Array(items.count),
+    scale: new Float32Array(items.count),
+    scaleY: new Float32Array(items.count),
+    rot: new Float32Array(items.count),
+    tint: new Float32Array(items.count * 3),
+  };
+  const minY = new Float32Array(cols * rows).fill(Infinity);
+  const maxY = new Float32Array(cols * rows).fill(-Infinity);
+  for (let n = 0; n < items.count; n += 1) {
+    const i = order[n];
+    sorted.x[n] = items.x[i];
+    sorted.y[n] = items.y[i];
+    sorted.z[n] = items.z[i];
+    sorted.model[n] = items.model[i];
+    sorted.scale[n] = items.scale[i];
+    sorted.scaleY[n] = items.scaleY[i];
+    sorted.rot[n] = items.rot[i];
+    sorted.tint.set(items.tint.subarray(i * 3, i * 3 + 3), n * 3);
+    const cell = cellOf[i];
+    minY[cell] = Math.min(minY[cell], items.y[i]);
+    maxY[cell] = Math.max(maxY[cell], items.y[i]);
+  }
+  return { items: sorted, index: { cellSize, minX, minZ, cols, rows, start, minY, maxY } };
+}
+
+/** Detail level for a squared distance: 0, 1 or -1 (not drawn). */
+export function pickLod(distanceSq: number, nearM: number, farM: number, levels: number): number {
+  if (distanceSq >= farM * farM) return -1;
+  if (levels < 2) return 0;
+  return distanceSq < nearM * nearM ? 0 : 1;
+}
+
+/** Options of Scatter. */
+export interface ScatterOptions {
+  name: string;
+  /** Edge length of the lookup cells, metres. */
+  cellSize: number;
+  /** Largest number of instances per model and detail level. */
+  capacity: [number, number];
+  /** Whether level 0 casts shadows. */
+  castShadow: boolean;
+  /** Extra radius around a cell for the view test: the size of the largest item, metres. */
+  marginM: number;
+}
+
+/** Per frame parameters of Scatter.update. */
+export interface ScatterView {
+  camera: Vector3;
+  frustum: Frustum;
+  /** Centre of the shadow area; items around it are kept even when out of view. */
+  focus: Vector3;
+  shadowRadiusM: number;
+  /** Factor on all model distances, lowered to stay inside a triangle budget. */
+  lodScale: number;
+}
+
+interface Pool {
+  mesh: InstancedMesh;
+  matrices: Float32Array;
+  colours: Float32Array;
+  capacity: number;
+  triangles: number;
+  used: number;
+}
+
+/** Scene node that draws scattered items with per item level of detail. */
+export class Scatter {
+  /** Add this to the scene. */
+  readonly object = new Group();
+  private readonly items: ScatterItems;
+  private readonly index: CellIndex;
+  private readonly pools: (Pool | null)[] = [];
+  private readonly cos: Float32Array;
+  private readonly sin: Float32Array;
+  private readonly sphere = new Sphere();
+  /** Triangles submitted by the last update. */
+  triangles = 0;
+  /** Instances submitted by the last update, per detail level. */
+  readonly instances: [number, number] = [0, 0];
+
+  constructor(
+    items: ScatterItems,
+    private readonly models: readonly ScatterModel[],
+    material: Material,
+    private readonly options: ScatterOptions,
+  ) {
+    const sorted = sortIntoCells(items, options.cellSize);
+    this.items = sorted.items;
+    this.index = sorted.index;
+    this.object.name = options.name;
+    this.cos = new Float32Array(items.count);
+    this.sin = new Float32Array(items.count);
+    const perModel = new Uint32Array(models.length);
+    for (let i = 0; i < items.count; i += 1) {
+      this.cos[i] = Math.cos(this.items.rot[i]);
+      this.sin[i] = Math.sin(this.items.rot[i]);
+      perModel[this.items.model[i]] += 1;
+    }
+    models.forEach((model, m) => {
+      for (let lod = 0; lod < 2; lod += 1) {
+        const geometry = model.lods[lod];
+        const capacity = Math.min(perModel[m], options.capacity[lod]);
+        if (!geometry || capacity === 0) {
+          this.pools.push(null);
+          continue;
+        }
+        const mesh = new InstancedMesh(geometry, material, capacity);
+        mesh.name = `${options.name}-${m}-lod${lod}`;
+        mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+        const colours = new Float32Array(capacity * 3);
+        mesh.instanceColor = new InstancedBufferAttribute(colours, 3);
+        mesh.instanceColor.setUsage(DynamicDrawUsage);
+        mesh.frustumCulled = false;
+        mesh.castShadow = options.castShadow && lod === 0;
+        mesh.receiveShadow = true;
+        mesh.count = 0;
+        mesh.visible = false;
+        this.object.add(mesh);
+        this.pools.push({
+          mesh,
+          matrices: mesh.instanceMatrix.array as Float32Array,
+          colours,
+          capacity,
+          triangles: (geometry.index?.count ?? geometry.attributes.position.count) / 3,
+          used: 0,
+        });
+      }
+    });
+  }
+
+  /** Refill the instance buffers for a view. Returns the triangles submitted. */
+  update(view: ScatterView): number {
+    const { items, index, models, pools } = this;
+    for (const pool of pools) if (pool) pool.used = 0;
+    let farMax = 0;
+    for (const model of models) farMax = Math.max(farMax, model.farM);
+    farMax *= view.lodScale;
+    const cx = view.camera.x;
+    const cy = view.camera.y;
+    const cz = view.camera.z;
+    const fx = view.focus.x;
+    const fz = view.focus.z;
+    const size = index.cellSize;
+    const half = size * Math.SQRT1_2;
+    const c0 = Math.max(0, Math.floor((cx - farMax - index.minX) / size));
+    const c1 = Math.min(index.cols - 1, Math.floor((cx + farMax - index.minX) / size));
+    const r0 = Math.max(0, Math.floor((cz - farMax - index.minZ) / size));
+    const r1 = Math.min(index.rows - 1, Math.floor((cz + farMax - index.minZ) / size));
+    const shadowSq = view.shadowRadiusM * view.shadowRadiusM;
+    for (let row = r0; row <= r1; row += 1) {
+      for (let col = c0; col <= c1; col += 1) {
+        const cell = row * index.cols + col;
+        const from = index.start[cell];
+        const to = index.start[cell + 1];
+        if (from === to) continue;
+        const midX = index.minX + (col + 0.5) * size;
+        const midZ = index.minZ + (row + 0.5) * size;
+        const midY = (index.minY[cell] + index.maxY[cell]) / 2;
+        const radius =
+          Math.hypot(half, (index.maxY[cell] - index.minY[cell]) / 2) + this.options.marginM;
+        const reach = farMax + radius;
+        const dx = midX - cx;
+        const dy = midY - cy;
+        const dz = midZ - cz;
+        if (dx * dx + dy * dy + dz * dz > reach * reach) continue;
+        this.sphere.center.set(midX, midY + this.options.marginM * 0.5, midZ);
+        this.sphere.radius = radius;
+        const inView = view.frustum.intersectsSphere(this.sphere);
+        const nearFocus = Math.hypot(midX - fx, midZ - fz) < view.shadowRadiusM + half;
+        if (!inView && !nearFocus) continue;
+        for (let i = from; i < to; i += 1) {
+          const ix = items.x[i] - cx;
+          const iy = items.y[i] - cy;
+          const iz = items.z[i] - cz;
+          const distanceSq = ix * ix + iy * iy + iz * iz;
+          const model = models[items.model[i]];
+          const lod = pickLod(
+            distanceSq,
+            model.nearM * view.lodScale,
+            model.farM * view.lodScale,
+            model.lods.length,
+          );
+          if (lod < 0) continue;
+          if (!inView) {
+            const sx = items.x[i] - fx;
+            const sz = items.z[i] - fz;
+            if (lod !== 0 || sx * sx + sz * sz > shadowSq) continue;
+          }
+          const pool = pools[items.model[i] * 2 + lod];
+          if (!pool || pool.used >= pool.capacity) continue;
+          const o = pool.used * 16;
+          const m = pool.matrices;
+          const s = items.scale[i];
+          m[o] = s * this.cos[i];
+          m[o + 1] = 0;
+          m[o + 2] = -s * this.sin[i];
+          m[o + 3] = 0;
+          m[o + 4] = 0;
+          m[o + 5] = items.scaleY[i];
+          m[o + 6] = 0;
+          m[o + 7] = 0;
+          m[o + 8] = s * this.sin[i];
+          m[o + 9] = 0;
+          m[o + 10] = s * this.cos[i];
+          m[o + 11] = 0;
+          m[o + 12] = items.x[i];
+          m[o + 13] = items.y[i];
+          m[o + 14] = items.z[i];
+          m[o + 15] = 1;
+          const c = pool.used * 3;
+          pool.colours[c] = items.tint[i * 3];
+          pool.colours[c + 1] = items.tint[i * 3 + 1];
+          pool.colours[c + 2] = items.tint[i * 3 + 2];
+          pool.used += 1;
+        }
+      }
+    }
+    this.triangles = 0;
+    this.instances[0] = 0;
+    this.instances[1] = 0;
+    pools.forEach((pool, slot) => {
+      if (!pool) return;
+      const mesh = pool.mesh;
+      mesh.count = pool.used;
+      mesh.visible = pool.used > 0;
+      if (pool.used === 0) return;
+      mesh.instanceMatrix.clearUpdateRanges();
+      mesh.instanceMatrix.addUpdateRange(0, pool.used * 16);
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) {
+        mesh.instanceColor.clearUpdateRanges();
+        mesh.instanceColor.addUpdateRange(0, pool.used * 3);
+        mesh.instanceColor.needsUpdate = true;
+      }
+      this.triangles += pool.used * pool.triangles;
+      this.instances[slot % 2] += pool.used;
+    });
+    return this.triangles;
+  }
+
+  /** Remove from the scene and free the instance buffers; geometries stay with their owner. */
+  dispose(): void {
+    for (const pool of this.pools) pool?.mesh.dispose();
+    this.object.removeFromParent();
+    this.object.clear();
+    this.pools.length = 0;
+  }
+}
