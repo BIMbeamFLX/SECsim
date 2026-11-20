@@ -14,6 +14,7 @@ Voraussetzungen: Python >= 3.12 mit `uv`, Node >= 24 mit `corepack`. Alle Befehl
 ```bash
 uv sync                                               # Python-Abhängigkeiten
 uv run python -m tools.bake --out apps/web/public/world   # Welt backen (Netz nötig, ca. 2 min)
+uv run python -m tools.bake.backdrop --out apps/web/public/world   # Fernkulisse: ganze Insel, 80 m
 corepack pnpm install                                 # JS-Abhängigkeiten
 corepack pnpm dev                                     # Dev-Server, http://localhost:5183
 ```
@@ -23,6 +24,16 @@ corepack pnpm dev                                     # Dev-Server, http://local
 - Ohne Bake: `http://localhost:5183/?world=fixture` lädt eine kleine Testwelt aus dem Repo.
 - Steuerung: WASD gehen, Shift sprinten, Maus ziehen dreht die Kamera, Mausrad zoomt, L sperrt den Mauszeiger.
 - Prüfen: `uv run ruff check . && uv run pytest` und `corepack pnpm typecheck && corepack pnpm test`.
+- Der Backdrop-Bake läuft nach dem Haupt-Bake (liest den Ursprung aus `meta.json`), lädt 42 Höhenkacheln
+  Zoom 11 und schreibt `backdrop.json` und `backdrop.u16`. Ohne diese Dateien bleibt die Fernkulisse leer.
+- URL-Parameter: `?quality=low|medium|high`, `?time=14.4` (Sonnenzeit in Stunden), `?layers=sky,terrain,sea`
+  (nur diese Ebenen), `?photo=x,y,z,lookX,lookY,lookZ[,fov]` (freie Kamera), `?hud=0`, `?post=0`
+  (ohne Nachbearbeitung), `?world=fixture`.
+- Debug-API in der Browser-Konsole, `window.__secsim`: `getState()` (Position, fps, Dreiecke und Draw Calls
+  gesamt und je Ebene), `teleport(nr)`, `teleportTo(x, z)`, `setTime(h)`, `setQuality(stufe)`,
+  `setView({ yaw, pitch, distance })`, `photo({ x, y, z, lookX, lookY, lookZ, fov })`, `photo(null)`,
+  `hideHud(true)`. Beispiel Totale: `__secsim.photo({x:300,y:700,z:2600,lookX:0,lookY:60,lookZ:-600})`.
+- Aufbau des Clients: `apps/web/ARCHITECTURE.md`.
 - Format der Weltdaten: `docs/WELT-FORMAT.md`.
 
 ## Was hier liegt
@@ -40,7 +51,7 @@ corepack pnpm dev                                     # Dev-Server, http://local
 | `design/moodsheets/` | Quellen des Design-Canvas (7 Artboards, `.dc.html`) | Veröffentlicht, nie gerendert geprüft |
 | `tools/dem.py` | Erzeugt das Höhenraster aus SRTM | Lief in der Cloud-Sandbox, Pfade anpassen |
 | `tools/bake/` | Backt die Welt der Bucht aus Höhenkacheln und OSM (Datenvertrag V1) | Läuft, 42 Tests |
-| `apps/web/` | Three.js-Client: Gelände, Gebäude, Straßen, Physik, Figur zu Fuß | Läuft am Desktop, kein Handy-Test |
+| `apps/web/` | Three.js-Client: Gelände, Fernkulisse, Meer, Hafen, Gebäude, Straßen, Vegetation, Himmel, Physik | Läuft am Desktop, kein Handy-Test |
 | `tools/mood.py` | Erzeugt Moodsheet-Artboards und ist die Quelle der JSON-Daten | Lief in der Cloud-Sandbox |
 
 ## Artefakte außerhalb des Repos
