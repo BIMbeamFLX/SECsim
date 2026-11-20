@@ -1,38 +1,38 @@
 # CLAUDE.md — SEC Simulator
 
-Lies zuerst `README.md`, dann `docs/KONZEPT.md` und `docs/VORARBEIT.md`.
+Read `README.md` first, then `docs/CONCEPT.md` and `docs/PRIOR-WORK.md`.
 
-## Was das ist
+## What this is
 
-Browser-Spiel, Lebenssimulator über die Sovereign Engineering Cohort (SEC) auf Madeira.
-Auslieferung als Napplet (Nappelin). Felix nannte es im Diktat "Sack Simulator", gemeint ist SEC.
+Browser game, a life simulator about the Sovereign Engineering Cohort (SEC) on Madeira.
+Delivered as a napplet (Nappelin). In dictation Felix called it "Sack Simulator"; he means SEC.
 
-## Feste Entscheidungen von Felix
+## Fixed decisions by Felix
 
-- Browser-Game, kein Download. Soundtrack ist Rap.
-- **Keine Gewalt.** Nur Lustiges: Wasserschlacht, Tischtennis (Pflicht), Minispiele.
-- Wissensvermittlung ist der Kern.
-- Welt: **echtes Gelände, Stadt ähnlich und schön, nicht identisch.** Keine Scans, keine Drohne. Daten von überall, wo die Lizenz es erlaubt (siehe Interview).
-- **21 Missionsorte** werden einzeln in Blender gebaut, der Rest ist offene Welt.
-- Mobilität: **zu Fuß, Motorrad, Boot, Piratenschiff.** Kein Fliegen. Das Piratenschiff ersetzt die Yacht.
-- Wochenprogramm: W1 und W2 heißen "Maps" (Insider, wird im Spiel nicht erklärt), Inhalt sind Bitcoin- und Nostr-Basics. W3 Napplets, W4 Mesh, W5 FIPS, W6 geheimes Finale.
-- Endmission: FIPS-Mesh über die ganze Insel. FIPS = "Free Internetworking Peering System", in der Kohorte "Fuck IPs".
-- Reihenfolge: **zuerst die offene Welt spielbar**, das ist der kritische Pfad. Geschichte wird später geskriptet.
-- Felix will **3D-Assets**, nicht nur Moodsheets.
+- Browser game, no download. The soundtrack is rap.
+- **No violence.** Only fun: water fights, table tennis (mandatory), minigames.
+- Teaching knowledge is the core.
+- World: **real terrain, the city similar and beautiful, not identical.** No scans, no drone. Data from anywhere the licence allows (see interview).
+- **21 mission places** are built one by one in Blender; the rest is open world.
+- Mobility: **on foot, motorbike, boat, pirate ship.** No flying. The pirate ship replaces the yacht.
+- Week programme: W1 and W2 are called "Maps" (insider joke, never explained in the game); content is Bitcoin and Nostr basics. W3 Napplets, W4 Mesh, W5 FIPS, W6 secret finale.
+- Final mission: a FIPS mesh across the whole island. FIPS = "Free Internetworking Peering System", in the cohort "Fuck IPs".
+- Order: **make the open world playable first**; that is the critical path. The story is scripted later.
+- Felix wants **3D assets**, not only moodsheets.
 
-## Entscheidungen aus dem Interview 2026-11-20
+## Decisions from the interview 2026-11-20
 
-- **Maßstab:** 1:1, Höhe echt, für den ersten Ausschnitt. Inselmaßstab bleibt offen.
-- **Erster Ausschnitt:** Bucht von Funchal mit Monte. 8 der 21 Orte. Rest der Insel als Fernkulisse.
-- **"Spielbar" heißt:** Laufen und Sprinten mit Kollision, Ufer gesperrt, Missionsorte als Marker. Fahrzeuge später.
-- **Zielgerät:** Desktop, Budgets mobiltauglich. Touch später.
-- **Technikbasis (Hypothese bis zum Starttest):** eigener Three.js-Client in SECsim nach Vorbild PalaceOfCulture, terrDVM `terrain-engine` liefert Gelände- und Gebäude-Meshes.
-- **Starttest:** `apps/web` und `apps/player` nur in Kopien oder Worktrees starten, Originale nicht anfassen. Erst mit Node 24 probieren. Node 25 installieren braucht ein eigenes Ja.
-- **Code-Übernahme:** Snapshot kopieren, Herkunfts-Commit notieren.
-- **Repo:** privates GitHub-Remote. Push erst nach Ja von Felix.
-- **Asset-Stil:** stilisiert, einfache Texturen. "Welt möglichst echt" aus `docs/KONZEPT.md` gilt nicht mehr.
-- **Asset-Bau:** alle Wege erlaubt: Claude in Blender, KI-Generierung, CC0-Kits als Platzhalter, Felix modelliert selbst.
-- **Missionsorte:** nur die 8 im Ausschnitt werden jetzt festgelegt, Koordinaten gegen OSM prüfen. Festung und Seilbahn-Talstation sind Landmarken in Hafen und Altstadt.
+- **Scale:** 1:1, real height, for the first section. Island scale stays open.
+- **First section:** Funchal bay with Monte. 8 of the 21 places. The rest of the island as a distant backdrop.
+- **"Playable" means:** walking and sprinting with collision, shore blocked, mission places as markers. Vehicles later.
+- **Target device:** desktop, budgets fit for mobile. Touch later.
+- **Tech base (hypothesis until the start test):** own Three.js client in SECsim modelled on PalaceOfCulture; terrDVM `terrain-engine` supplies terrain and building meshes.
+- **Start test:** start `apps/web` and `apps/player` only in copies or worktrees, never touch the originals. Try Node 24 first. Installing Node 25 needs its own yes.
+- **Taking over code:** copy a snapshot, record the source commit.
+- **Repo:** private GitHub remote. Push only after a yes from Felix.
+- **Asset style:** stylised, simple textures. "World as real as possible" from `docs/CONCEPT.md` no longer applies.
+- **Asset building:** every route is allowed: Claude in Blender, AI generation, CC0 kits as placeholders, Felix models himself.
+- **Mission places:** only the 8 in the section are fixed now; check coordinates against OSM. The fortress and the cable car valley station are landmarks in the harbour and the Old Town.
 - **Game opening (Felix, 2026-11-20):** sign up on a website, receive an invitation email to Madeira, fly in with a visible approach and landing at the airport, Gigi picks you up with a scooter (with a trailer) and lets you ride it, you drive to your flat, move in, meet two flatmates (to be anonymised), then the cohort starts. Hosts in order: Gigi, then Pablo, then a Captain (name still to come from Felix).
 - **Flats:** two, swapped once during the cohort. Old Town flat with an inner courtyard; harbour-area flat by the sea with a roof terrace. Plus the cowork.
 - **Week rhythm correction:** Monday is the Walk, always followed by a barbecue outdoors with minigames (e.g. drone flying, mountain-bike downhill). Replaces the earlier assumption of a Tuesday walk.
@@ -49,34 +49,34 @@ Auslieferung als Napplet (Nappelin). Felix nannte es im Diktat "Sack Simulator",
 - **Street of SEC roster (Felix, 2026-11-20):** the characters on https://sec1.citadel-resources.com/lore.html may be used 1:1 as game characters (registration counts as opt-in): SECrab, Gigi, FLX600, Franchovy, BrainOrb, Honeybadger, Shadrach, Salt Monster, Farmer, handpacker, BitBlitBoi, Jin, Megatron. Rigged game versions (24 joints, idle/walk/run, about 0.7 to 1.5 MB, meshopt) of 11 of them exist under `G:\Github\naped_snow\local-models\blossom`; the id-to-file map is `G:\Github\naped_snow\local-models\game-models.json`. BrainOrb and SECrab are unrigged bodies (orb, crab). The Blossom originals (about 10 to 14 MB, unrigged) are only reference.
 - **Barbecues are run by the SEC chef** (Felix, 2026-11-20). Who that is: open (assumption until confirmed: Franchovy, whose roster tagline is a chef).
 - **Characters:** reuse the Street of SEC characters; locate their files before modelling anything new.
-- **Compact collage island (Felix, 2026-11-20):** the whole island is playable but as small as possible while keeping Madeira's character. Do not scale geometry; cut and splice ("zusammenstutzen"): Funchal bay stays 1:1, each landmark keeps its real 1:1 terrain patch, and the land between them is cut out so distances shrink. Include the airport (playable, not only in the intro), all mission places 10 to 21, and the highest mountains right behind Funchal (Pico Ruivo, the highest, and Pico do Arieiro). Seams are hidden by tunnels, ridges and valleys, as Madeira's real roads do.
+- **Compact collage island (Felix, 2026-11-20):** the whole island is playable but as small as possible while keeping Madeira's character. Do not scale geometry; cut and splice (Felix: "zusammenstutzen", "trim it down"): Funchal bay stays 1:1, each landmark keeps its real 1:1 terrain patch, and the land between them is cut out so distances shrink. Include the airport (playable, not only in the intro), all mission places 10 to 21, and the highest mountains right behind Funchal (Pico Ruivo, the highest, and Pico do Arieiro). Seams are hidden by tunnels, ridges and valleys, as Madeira's real roads do.
 - **Landmarks (2026-11-20):** no scans, not even for landmarks. Build each from OSM footprint and parts, details in Blender after freely licensed reference photos (photos are reference only, never textures).
 - **Location 5 is the Barreirinha Bar Café** (OSM way 202171703) next to Igreja do Socorro (way 167240961), Largo do Socorro. Key location: model bar, church, viewpoint and the beach complex below at the highest detail of all places.
-- **Coworking und Unterkunft:** fiktiv, an plausibler Stelle im Zentrum.
-- **Termin:** Selbstziel, begehbare Bucht bis ca. 2026-12-04.
-- **Napplet:** erst normale Web-App, Napplet-Hülle sobald die Bucht begehbar ist.
-- **Datenquellen:** so viele Daten wie erlaubt, auch Overture mit Google-Anteil. Grenze ist die Lizenz, nicht die Herkunft. Google 3D Tiles bleiben laut `docs/RECHERCHE.md` unzulässig.
-- **Name und Marke:** Felix sagt, der Name darf verwendet werden. Klärung mit Gigi offen (Auslegung Claude: Felix klärt das selbst).
-- **Fahrzeug (2026-11-20):** das Motorrad ist ein orangefarbener Bitcoin-Roller im Vespa-Stil. Fertige Modelle vor Neugenerierung suchen. Essentielle Items und Assets entstehen mit Meshy.
-- **Avatare:** sind von Felix, Quelle `G:\Github\street-of-sec-assets`.
+- **Cowork and flat:** fictional, at a plausible spot in the centre.
+- **Deadline:** own goal, walkable bay by about 2026-12-04.
+- **Napplet:** a normal web app first, the napplet shell once the bay is walkable.
+- **Data sources:** as much data as allowed, including Overture with its Google share. The limit is the licence, not the origin. Google 3D Tiles stay disallowed per `docs/RESEARCH.md`.
+- **Name and brand:** Felix says the name may be used. Clarification with Gigi is open (Claude's reading: Felix clarifies it himself).
+- **Vehicle (2026-11-20):** the motorbike is an orange Bitcoin scooter in Vespa style. Search for finished models before generating new ones. Essential items and assets are made with Meshy.
+- **Avatars:** are by Felix, source `G:\Github\street-of-sec-assets`.
 
-## Annahmen von Claude, noch nicht bestätigt
+## Assumptions by Claude, not yet confirmed
 
-- Aufteilung W1 = Bitcoin, W2 = Nostr.
-- Tagesplan Mo Kick-off, Di Walk, Mi Workshops, Do Bauen, Fr Demo Day.
-- Die 13 Missionsorte außerhalb des ersten Ausschnitts und alle Koordinaten.
-- Ringschluss mit "Internet ausstecken" am Demo Day von W5.
+- Split W1 = Bitcoin, W2 = Nostr.
+- Day plan Mon kick-off, Tue Walk, Wed workshops, Thu building, Fri Demo Day.
+- The 13 mission places outside the first section, and all coordinates.
+- Closing the ring with "pull the internet plug" on Demo Day of W5.
 
-## Sprache und Begriffe
+## Language and terms
 
-- Mit Felix Deutsch, kurz und direkt. Technische Begriffe aus Bitcoin/Nostr auf Englisch.
-- **Alles im Repo und im Spiel ist Englisch** (Entscheidung 2026-11-20): Docs, README, Code, Kommentare, Commit-Messages, UI-Texte, Ortsnamen, Dialoge. Kein Deutsch. Nur das Gespräch mit Felix bleibt Deutsch.
-- "Timechain" statt "Blockchain". Bitcoin nie "Krypto" nennen.
-- SI-Einheiten, Annahmen kennzeichnen.
+- Talk to Felix in German, short and direct. Technical terms from Bitcoin/Nostr in English.
+- **Everything in the repo and in the game is English** (decision 2026-11-20): docs, README, code, comments, commit messages, UI texts, place names, dialogue. No German. Only the conversation with Felix stays German.
+- "Timechain" instead of "blockchain". Never call Bitcoin "crypto".
+- SI units, mark assumptions.
 
-## Vorsicht
+## Caution
 
-- Echte Personen als Spielfiguren nur per Opt-in (Registrierung auf Street of SEC).
-- Name und Inhalte nutzen die Marke Sovereign Engineering: laut Felix erlaubt, Klärung mit Gigi offen. Bis dahin nichts öffentlich.
-- Eigene Konzepte von Felix (BauBlock, Pilot Gemeinwert, eigene Workflows) gehören nicht in öffentliches Material.
-- Lizenzen der Datenquellen stehen in `docs/RECHERCHE.md`. GlobalBuildingAtlas ist nicht-kommerziell.
+- Real people as game characters only by opt-in (registration on Street of SEC).
+- Name and content use the Sovereign Engineering brand: allowed according to Felix, clarification with Gigi open. Nothing public until then.
+- Felix's own concepts (BauBlock, Pilot Gemeinwert, own workflows) do not belong in public material.
+- Licences of the data sources are in `docs/RESEARCH.md`. GlobalBuildingAtlas is non-commercial.

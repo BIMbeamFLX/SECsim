@@ -1,0 +1,172 @@
+# World format, version 1 (revision 2)
+
+Data contract between the bake tool (`tools/bake`) and the web client.
+Output goes to `apps/web/public/world/`, generated, not in the repo.
+
+## Generating
+
+```bash
+uv sync
+uv run python -m tools.bake --out apps/web/public/world
+```
+
+Options: `--bbox WEST SOUTH EAST NORTH`, `--cell 8`, `--zoom 14`, `--smooth 0`,
+`--cache .cache`, `--locations data/locations.json`, `--no-grade` (keep the original terrain),
+`--no-pads` (no building pads).
+A run from the cache needs no network and takes about 45 s at 8 m cells, about 60 s at 4 m.
+Downloads (height tiles, Overpass responses) live in `.cache/` and are reused.
+Fresh OSM data: delete `.cache/overpass/`.
+
+## Section and coordinates
+
+- Default bbox "Funchal bay with Monte": west -16.940, south 32.630, east -16.890,
+  north 32.684. About 4.69 x 5.97 km.
+- Scale 1:1, real height, no vertical exaggeration.
+- Local system in metres: x = east, y = up, z = south (north is -z).
+  Origin = bbox centre at sea level y = 0.
+- Projection, local equirectangular:
+  `x = (lon - lon0) * cos(lat0) * 111320`, `z = -(lat - lat0) * 110574`.
+
+## Files
+
+### meta.json
+
+```
+{version: 1, revision: 2, bbox: {west, south, east, north}, origin: {lon, lat}, size_m: {x, z},
+ grid: {cols, rows, cell_x_m, cell_z_m},
+ height: {file: "height.u16", scale_m: 0.1, offset_m: -100},
+ landcover: {file: "landcover.u8", classes: {"0": "unknown", "1": "sea", "2": "urban",
+   "3": "forest", "4": "farmland", "5": "grass", "6": "sand", "7": "rock", "8": "scrub"}},
+ roadmask: {file: "roadmask.u8", scale: 1/255},
+ sea_level_m: 0, generated_at, sources: [{name, license, attribution, url}]}
+```
+
+Additional, not part of the contract: `terrain` (zoom, smoothing, coast method, `grading` with
+counts and cross slope before/after, `null` with `--no-grade`), `assumptions`
+(list of assumptions), `stats` (counts of the run).
+
+`version` stays 1: revision 2 changes no existing field. New are `revision`, `roadmask`
+and the graded heights. A client for revision 1 loads the world unchanged.
+
+### height.u16
+
+- uint16 little-endian, row by row. Row 0 = north edge, column 0 = west edge.
+- Node-registered: `cols x rows` samples over the full extent.
+  `x = -size_x/2 + col * cell_x_m`, `z = -size_z/2 + row * cell_z_m`.
+- Height in m = `value * scale_m + offset_m`.
+- Cell size about 8 m (default). Sea lies below 0, land at least +0.5 m.
+- From revision 2 the terrain is graded along the roads and under buildings,
+  see "Rules in the bake". Sea nodes and the coastline stay untouched.
+- `--cell 4` is possible (1173 x 1494 nodes, height.u16 3.5 MB instead of 0.9 MB). The client loads
+  it, but on 2026-11-20 it exceeds the budget of 400 draw calls (terrain tiles count
+  64 cells, so four times as many tiles). That is why 8 m stays the default.
+
+### landcover.u8
+
+Same grid, one class ID per node. `0` does not occur in the output.
+
+### roadmask.u8 (extra, from revision 2)
+
+Same grid, one byte per node: weight of the road grading, `value / 255`.
+255 = carriageway or shoulder (terrain lies on the road profile), 0 = original terrain, in between
+embankment. Footpaths and steps reach at most 128. With `--no-grade` 0 everywhere.
+Meant for the client: no grass and no scatter objects on roads, paved ground.
+The landcover classes stay unchanged; there is no "paved" class.
+
+### buildings.json
+
+```
+{buildings: [{id, ring: [[x, z], ...], holes?: [[[x, z], ...]], height_m, levels?,
+  roof_shape?, colour?, roof_colour?, kind, name?, height_source}]}
+```
+
+- `ring`: counter-clockwise seen from above, first point not repeated.
+  From above means map view. In (x, z) the shoelace area is therefore negative.
+- `holes`: clockwise.
+- `kind`: value of the OSM tag `building`, `"yes"` if untyped.
+- `height_source` (extra field): `tag`, `levels` or `default`. `default` is an assumption.
+- `id`: `w<OSM way>` or `r<OSM relation>`, with `_<n>` for several parts.
+
+### roads.json
+
+```
+{roads: [{id, kind, name?, width_m, surface?, bridge, tunnel, points: [[x, z], ...],
+  layer?}]}
+```
+
+`kind` = OSM `highway` value. Lines are clipped to the bbox. `layer` is an extra field.
+
+### features.json
+
+```
+{trees: [[x, z], ...],
+ areas: [{kind, key, ring, holes?, name?}],
+ piers: [{kind, ring?, holes?, line?, width_m?}],
+ water: [{kind, ring, holes?}],
+ pois: [{name, kind, key, x, z}],
+ waterways: [{kind, width_m, points, tunnel, name?}]}
+```
+
+- `areas`: OSM areas from `landuse`, `natural`, `leisure`, plus pedestrian areas
+  (`key: "highway"`). `kind` = tag value, `key` = tag key.
+- `piers`: `man_made` = pier, breakwater, groyne. Area as `ring`, otherwise `line` with `width_m`.
+- `water`: water areas, also swimming pools (`kind: "swimming_pool"`).
+- `pois`: named objects with `tourism`, `historic` or `amenity`.
+- `waterways` (extra): streams and ribeiras as lines.
+- `key`, `holes`, `kind` on piers and water are extra fields.
+
+### locations.json
+
+```
+{locations: [{nr, name, purpose, lat, lon, x, z, verified: false, ground_m}]}
+```
+
+Places from `data/locations.json` that lie inside the bbox. `ground_m` (extra) = terrain height.
+Coordinates are unverified.
+
+## Rules in the bake
+
+- **Heights:** AWS Terrain Tiles, Terrarium, zoom 14. `h = R*256 + G + B/256 - 32768`.
+  Bilinear onto the grid. Smoothing off by default (`--smooth` = sigma in cells).
+  Real resolution of the source about 30 m; zoom 14 is interpolated.
+- **Grading (`tools/bake/grade.py`):** all roads except bridges and tunnels are joined into a
+  graph with samples every 2 m. The long profile is smoothed along the graph (sigma per class:
+  motorway 28 m, main road 20 m, residential street 14 m, service road 9 m, footpath 4 m);
+  junctions stay at one height. Joining roads keep the height of the through road over its
+  width. Across the axis the terrain is level over carriageway plus shoulder (0 to 2 m per class)
+  plus 0.75 cells, then follows an embankment of 1.2 m width per metre of height difference
+  (at least 1 cell, at most 12 m). Order: footpaths, service roads, residential streets, main
+  roads, motorways; the later class wins. Footpaths and steps act with half weight only. Cut or
+  fill of more than 14 m is not applied.
+- **Building pads:** under every footprint the terrain is pulled to the mean height,
+  at most 2.5 m, in the ring around the footprint at 60 %, edges smoothed once. Roads take
+  precedence. Cut and fill are invented, not surveyed.
+- **Coast:** from `natural=coastline`, land lies to the left of the direction of travel.
+  Fallback: height threshold 0.5 m, then recorded in `meta.terrain.coast_method`.
+- **Seabed:** invented. Depth = 0.5 m + 0.10 * distance to land, at most 60 m.
+- **Landcover:** OSM areas, order urban, farmland, scrub, forest, grass, rock, sand
+  (later ones win). The rest is an assumption: slope > 40 degrees = rock, up to 20 m around a
+  building = urban, below 300 m = scrub, above = forest. The slope rule uses the original
+  terrain, so that grading embankments do not turn into rock.
+- **Building height:** `height` tag, else `levels * 3.0 m + 1 m`, else a table by `kind`,
+  else by footprint area. Tables in `tools/bake/rules.py`.
+- **Road width:** `width` tag, else `lanes * 3.2 m`, else a table per `highway` class.
+- **Discarded:** buildings under 4 m2 or with an invalid ring, buildings outside the bbox,
+  `highway` = proposed, construction and similar. Counts in `meta.stats`.
+
+## Sources
+
+- OpenStreetMap, ODbL 1.0, "© OpenStreetMap contributors".
+- Terrain Tiles (Mapzen/Tilezen on AWS). Source mix and attribution:
+  https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+
+## Backdrop (second bake step)
+
+`uv run python -m tools.bake.backdrop --out apps/web/public/world` (options `--bbox W S E N`,
+`--cell 80`, `--zoom 11`, `--cache .cache`). Runs after the main bake, reads `origin` from `meta.json`.
+
+- `backdrop.json`: `{version: 1, bbox, origin: {lon, lat}, grid: {cols, rows, cell_m, x0_m, z0_m},
+  height: {file: "backdrop.u16", scale_m: 0.1, offset_m: -100}, sea_level_m, tile_zoom, generated_at,
+  sources, assumptions, stats}`.
+- `backdrop.u16`: uint16 little-endian, row by row, row 0 = north. Node `(col, row)` lies at
+  `x = x0_m + col * cell_m`, `z = z0_m + row * cell_m`. Sea is exactly 0 m.

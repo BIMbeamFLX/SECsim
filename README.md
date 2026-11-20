@@ -1,71 +1,71 @@
 # SEC Simulator
 
-Browser-Lebenssimulator: sechs Wochen Sovereign Engineering auf einem offenen 3D-Madeira.
-Wissensvermittlung statt Gewalt. Endmission: ein FIPS-Mesh über die ganze Insel.
+Browser life simulator: six weeks of Sovereign Engineering on an open 3D Madeira.
+Teaching instead of violence. Final mission: a FIPS mesh across the whole island.
 
-**Stand 2026-11-20: Erster spielbarer Ausschnitt. Die Bucht von Funchal (4,7 x 6,0 km, mit Monte)
-ist zu Fuß begehbar.** Noch keine Missionen, keine Fahrzeuge, keine Blender-Assets.
-Dieses Repo ist die Übergabe aus einer Claude-Chat-Session an Claude Code.
+**State 2026-11-20: first playable section. Funchal bay (4.7 x 6.0 km, with Monte) is walkable
+on foot.** No missions, no vehicles, no Blender assets yet.
+This repo is the handover from a Claude chat session to Claude Code.
 
-## Starten
+## Running
 
-Voraussetzungen: Python >= 3.12 mit `uv`, Node >= 24 mit `corepack`. Alle Befehle im Repo-Wurzelverzeichnis.
+Requirements: Python >= 3.12 with `uv`, Node >= 24 with `corepack`. Run all commands from the repo root.
 
 ```bash
-uv sync                                               # Python-Abhängigkeiten
-uv run python -m tools.bake --out apps/web/public/world   # Welt backen (Netz nötig, ca. 2 min)
-uv run python -m tools.bake.backdrop --out apps/web/public/world   # Fernkulisse: ganze Insel, 80 m
-corepack pnpm install                                 # JS-Abhängigkeiten
-corepack pnpm dev                                     # Dev-Server, http://localhost:5183
+uv sync                                               # Python dependencies
+uv run python -m tools.bake --out apps/web/public/world   # bake the world (needs network, about 2 min)
+uv run python -m tools.bake.backdrop --out apps/web/public/world   # backdrop: whole island, 80 m
+corepack pnpm install                                 # JS dependencies
+corepack pnpm dev                                     # dev server, http://localhost:5183
 ```
 
-- Der Bake lädt Höhenkacheln (Terrarium, AWS) und OSM-Daten (Overpass) und legt sie in `.cache/` ab.
-  Der zweite Lauf braucht kein Netz. Die Welt ist generiert und wird nicht committet.
-- Ohne Bake: `http://localhost:5183/?world=fixture` lädt eine kleine Testwelt aus dem Repo.
-- Steuerung: WASD gehen, Shift sprinten, Maus ziehen dreht die Kamera, Mausrad zoomt, L sperrt den Mauszeiger.
-- Prüfen: `uv run ruff check . && uv run pytest` und `corepack pnpm typecheck && corepack pnpm test`.
-- Der Backdrop-Bake läuft nach dem Haupt-Bake (liest den Ursprung aus `meta.json`), lädt 42 Höhenkacheln
-  Zoom 11 und schreibt `backdrop.json` und `backdrop.u16`. Ohne diese Dateien bleibt die Fernkulisse leer.
-- URL-Parameter: `?quality=low|medium|high`, `?time=14.4` (Sonnenzeit in Stunden), `?layers=sky,terrain,sea`
-  (nur diese Ebenen), `?photo=x,y,z,lookX,lookY,lookZ[,fov]` (freie Kamera), `?hud=0`, `?post=0`
-  (ohne Nachbearbeitung), `?world=fixture`.
-- Debug-API in der Browser-Konsole, `window.__secsim`: `getState()` (Position, fps, Dreiecke und Draw Calls
-  gesamt und je Ebene), `teleport(nr)`, `teleportTo(x, z)`, `setTime(h)`, `setQuality(stufe)`,
+- The bake downloads height tiles (Terrarium, AWS) and OSM data (Overpass) and stores them in `.cache/`.
+  The second run needs no network. The world is generated and not committed.
+- Without a bake: `http://localhost:5183/?world=fixture` loads a small test world from the repo.
+- Controls: WASD walk, Shift sprint, mouse drag turns the camera, mouse wheel zooms, L locks the pointer.
+- Checks: `uv run ruff check . && uv run pytest` and `corepack pnpm typecheck && corepack pnpm test`.
+- The backdrop bake runs after the main bake (reads the origin from `meta.json`), downloads 42 height tiles
+  at zoom 11 and writes `backdrop.json` and `backdrop.u16`. Without these files the backdrop stays empty.
+- URL parameters: `?quality=low|medium|high`, `?time=14.4` (solar time in hours), `?layers=sky,terrain,sea`
+  (only these layers), `?photo=x,y,z,lookX,lookY,lookZ[,fov]` (free camera), `?hud=0`, `?post=0`
+  (no post-processing), `?world=fixture`.
+- Debug API in the browser console, `window.__secsim`: `getState()` (position, fps, triangles and draw calls,
+  total and per layer), `teleport(nr)`, `teleportTo(x, z)`, `setTime(h)`, `setQuality(tier)`,
   `setView({ yaw, pitch, distance })`, `photo({ x, y, z, lookX, lookY, lookZ, fov })`, `photo(null)`,
-  `hideHud(true)`. Beispiel Totale: `__secsim.photo({x:300,y:700,z:2600,lookX:0,lookY:60,lookZ:-600})`.
-- Aufbau des Clients: `apps/web/ARCHITECTURE.md`.
-- Format der Weltdaten: `docs/WELT-FORMAT.md`.
+  `hideHud(true)`. Example wide shot: `__secsim.photo({x:300,y:700,z:2600,lookX:0,lookY:60,lookZ:-600})`.
+- Client structure: `apps/web/ARCHITECTURE.md`.
+- World data format: `docs/WORLD-FORMAT.md`.
 
-## Was hier liegt
+## What is here
 
-| Pfad | Inhalt | Zustand |
+| Path | Content | State |
 | --- | --- | --- |
-| `docs/KONZEPT.md` | Spielkonzept (Vision, Wochenprogramm, Missionen, Mobilität, Technik, Roadmap) | Entwurf, mit Felix iteriert |
-| `docs/VORARBEIT.md` | Was in `G:\Github\terrDVM` und `G:\Github\PalaceOfCulture` schon existiert | Nur Überblick, nicht tief gelesen |
-| `docs/WELT-PIPELINE.md` | Plan für Gelände, Stadt, Hafen, Assets; offene Entscheidungen | Vorschlag |
-| `docs/RECHERCHE.md` | Quellen und Lizenzlage (Google, Overture, Höhendaten, Vegetation) | Recherchiert am 2026-11-20 |
-| `data/madeira_height.png` + `.meta.json` | Höhenraster der Insel, 1024×536, 16 bit in RG | Fertig, Meeresboden erfunden |
-| `data/zones.json` | 21 Klimazonen: Palette, Geländematerial, Vegetation, Streuung | Startwerte, nicht an Fotos gemessen |
-| `data/city-guide.json` | Design Guide Stadt (6 Zonen) und Dorf (5 Typen), Zonierungsregeln | Vorschlag |
-| `data/locations.json` | 21 Missionsorte mit Koordinaten | Koordinaten geschätzt, nicht verifiziert |
-| `design/moodsheets/` | Quellen des Design-Canvas (7 Artboards, `.dc.html`) | Veröffentlicht, nie gerendert geprüft |
-| `tools/dem.py` | Erzeugt das Höhenraster aus SRTM | Lief in der Cloud-Sandbox, Pfade anpassen |
-| `tools/bake/` | Backt die Welt der Bucht aus Höhenkacheln und OSM (Datenvertrag V1) | Läuft, 42 Tests |
-| `apps/web/` | Three.js-Client: Gelände, Fernkulisse, Meer, Hafen, Gebäude, Straßen, Vegetation, Himmel, Physik | Läuft am Desktop, kein Handy-Test |
-| `tools/mood.py` | Erzeugt Moodsheet-Artboards und ist die Quelle der JSON-Daten | Lief in der Cloud-Sandbox |
+| `docs/CONCEPT.md` | Game concept (vision, week programme, missions, mobility, tech, roadmap) | Draft, iterated with Felix |
+| `docs/PRIOR-WORK.md` | What already exists in `G:\Github\terrDVM` and `G:\Github\PalaceOfCulture` | Overview only, not read in depth |
+| `docs/WORLD-PIPELINE.md` | Plan for terrain, city, harbour, assets; open decisions | Proposal |
+| `docs/RESEARCH.md` | Sources and licences (Google, Overture, elevation data, vegetation) | Researched on 2026-11-20 |
+| `data/madeira_height.png` + `.meta.json` | Island height raster, 1024×536, 16 bit in RG | Done, seabed invented |
+| `data/zones.json` | 21 climate zones: palette, terrain material, vegetation, scatter | Starting values, not measured from photos |
+| `data/city-guide.json` | Design guide for the city (6 zones) and villages (5 types), zoning rules | Proposal |
+| `data/locations.json` | 21 mission places with coordinates | Coordinates estimated, not verified |
+| `design/moodsheets/` | Design canvas sources (7 artboards, `.dc.html`) | Published, never checked rendered |
+| `tools/dem.py` | Builds the height raster from SRTM | Ran in the cloud sandbox, adjust paths |
+| `tools/bake/` | Bakes the bay world from height tiles and OSM (data contract V1) | Runs, 42 tests |
+| `apps/web/` | Three.js client: terrain, backdrop, sea, harbour, buildings, roads, vegetation, sky, physics | Runs on desktop, no phone test |
+| `tools/mood.py` | Builds the moodsheet artboards and is the source of the JSON data | Ran in the cloud sandbox |
 
-## Artefakte außerhalb des Repos
+## Artifacts outside the repo
 
-- Konzept-Dokument: https://claude.ai/artifact/X3gtdfQU9NX2foD3WYVvLf
-- Moodsheets (Design-Canvas): https://claude.ai/artifact/Rok39PGHkrMXVNg6rTYNuW
+- Concept document: https://claude.ai/artifact/X3gtdfQU9NX2foD3WYVvLf
+- Moodsheets (design canvas): https://claude.ai/artifact/Rok39PGHkrMXVNg6rTYNuW
 
-## Was als Nächstes ansteht
+## What comes next
 
-1. **Vorarbeit ernsthaft lesen.** terrDVM hat bereits Terrain-Engine, OSM-Gebäude und -Straßen, einen begehbaren Player und eine Spezifikation für einen Mesh-Rechner. PalaceOfCulture hat Three.js-Client, Avatare, Physik, Multiplayer und eine Blender→glTF-Pipeline. Erst entscheiden, was übernommen wird, dann bauen. Siehe `docs/VORARBEIT.md`.
-2. **3D-Assets.** Felix will echte 3D-Assets, nicht nur Farbpaletten. Blender ist per MCP angebunden. Vorschlag für den ersten Satz steht in `docs/WELT-PIPELINE.md`. Stil (Low-Poly oder detailliert) ist noch nicht entschieden.
-3. **Open World spielbar machen.** Das ist der kritische Pfad ("Fake it till you make it"). Erster Ausschnitt: Bucht von Funchal mit Hafen.
-4. **Geschichte skripten.** Felix hat den Ablauf im Kopf und will ihn später gemeinsam durchgehen.
+1. **Read the prior work properly.** terrDVM already has a terrain engine, OSM buildings and roads, a walkable player and a spec for a mesh calculator. PalaceOfCulture has a Three.js client, avatars, physics, multiplayer and a Blender→glTF pipeline. Decide what to take over first, then build. See `docs/PRIOR-WORK.md`.
+2. **3D assets.** Felix wants real 3D assets, not only colour palettes. Blender is connected via MCP. A proposal for the first set is in `docs/WORLD-PIPELINE.md`. Style (low-poly or detailed) is not decided yet.
+3. **Make the open world playable.** This is the critical path ("Fake it till you make it"). First section: Funchal bay with the harbour.
+4. **Script the story.** Felix has the flow in his head and wants to go through it together later.
 
-## Nicht erledigt, obwohl angefangen
+## Not done, although started
 
-- Begehbare Bucht: Piere, Brücken und Viadukte liegen noch nicht als eigene Bauteile vor, Dächer sind flach, Gelände hat ca. 30 m echte Auflösung.
+- Walkable bay: piers, bridges and viaducts are not yet separate parts, roofs are flat, terrain has about 30 m real resolution.
