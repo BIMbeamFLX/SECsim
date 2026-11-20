@@ -3,8 +3,27 @@
 Browser-Lebenssimulator: sechs Wochen Sovereign Engineering auf einem offenen 3D-Madeira.
 Wissensvermittlung statt Gewalt. Endmission: ein FIPS-Mesh über die ganze Insel.
 
-**Stand 2026-11-20: Konzept- und Datenphase. Es gibt noch keinen spielbaren Code.**
+**Stand 2026-11-20: Erster spielbarer Ausschnitt. Die Bucht von Funchal (4,7 x 6,0 km, mit Monte)
+ist zu Fuß begehbar.** Noch keine Missionen, keine Fahrzeuge, keine Blender-Assets.
 Dieses Repo ist die Übergabe aus einer Claude-Chat-Session an Claude Code.
+
+## Starten
+
+Voraussetzungen: Python >= 3.12 mit `uv`, Node >= 24 mit `corepack`. Alle Befehle im Repo-Wurzelverzeichnis.
+
+```bash
+uv sync                                               # Python-Abhängigkeiten
+uv run python -m tools.bake --out apps/web/public/world   # Welt backen (Netz nötig, ca. 2 min)
+corepack pnpm install                                 # JS-Abhängigkeiten
+corepack pnpm dev                                     # Dev-Server, http://localhost:5183
+```
+
+- Der Bake lädt Höhenkacheln (Terrarium, AWS) und OSM-Daten (Overpass) und legt sie in `.cache/` ab.
+  Der zweite Lauf braucht kein Netz. Die Welt ist generiert und wird nicht committet.
+- Ohne Bake: `http://localhost:5183/?world=fixture` lädt eine kleine Testwelt aus dem Repo.
+- Steuerung: WASD gehen, Shift sprinten, Maus ziehen dreht die Kamera, Mausrad zoomt, L sperrt den Mauszeiger.
+- Prüfen: `uv run ruff check . && uv run pytest` und `corepack pnpm typecheck && corepack pnpm test`.
+- Format der Weltdaten: `docs/WELT-FORMAT.md`.
 
 ## Was hier liegt
 
@@ -20,6 +39,8 @@ Dieses Repo ist die Übergabe aus einer Claude-Chat-Session an Claude Code.
 | `data/locations.json` | 21 Missionsorte mit Koordinaten | Koordinaten geschätzt, nicht verifiziert |
 | `design/moodsheets/` | Quellen des Design-Canvas (7 Artboards, `.dc.html`) | Veröffentlicht, nie gerendert geprüft |
 | `tools/dem.py` | Erzeugt das Höhenraster aus SRTM | Lief in der Cloud-Sandbox, Pfade anpassen |
+| `tools/bake/` | Backt die Welt der Bucht aus Höhenkacheln und OSM (Datenvertrag V1) | Läuft, 42 Tests |
+| `apps/web/` | Three.js-Client: Gelände, Gebäude, Straßen, Physik, Figur zu Fuß | Läuft am Desktop, kein Handy-Test |
 | `tools/mood.py` | Erzeugt Moodsheet-Artboards und ist die Quelle der JSON-Daten | Lief in der Cloud-Sandbox |
 
 ## Artefakte außerhalb des Repos
@@ -36,6 +57,4 @@ Dieses Repo ist die Übergabe aus einer Claude-Chat-Session an Claude Code.
 
 ## Nicht erledigt, obwohl angefangen
 
-- Der Browser-Prototyp wurde geplant, aber nicht geschrieben (zweimal unterbrochen).
-- OSM-Abfrage für den Hafen scheiterte in der Cloud-Sandbox (Overpass nicht erreichbar). Von Felix' Rechner aus neu versuchen.
-- `git init` wurde nicht ausgeführt.
+- Begehbare Bucht: Piere, Brücken und Viadukte liegen noch nicht als eigene Bauteile vor, Dächer sind flach, Gelände hat ca. 30 m echte Auflösung.
