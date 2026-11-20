@@ -18,6 +18,7 @@ import { heightAt, isWalkable, type HeightGrid } from '../world/heightfield';
 import { SCOOTER } from './config';
 import type { ScooterEnv, ScooterInput } from './dynamics';
 import { loadScooterModel } from './model';
+import { createRiderRig } from './rider';
 import { createRoadIndex, type RoadIndex } from './roadIndex';
 import { createScooter, type Scooter } from './scooter';
 
@@ -97,8 +98,15 @@ export interface Vehicles {
   readonly debug: ScooterDebugApi;
   /** Pose of the rider for camera, HUD and shadows; null on foot. */
   riderState(): PlayerState | null;
-  /** Get on the scooter in reach, or off the ridden one. False if nothing happened. */
+  /**
+   * Get on the scooter in reach, or off the ridden one; a fast scooter brakes first and the
+   * rider gets off once it is slow. False if nothing happened.
+   */
   toggle(): boolean;
+  /** Move the ridden scooter and its rider near (x, z); false on foot or without a free spot. */
+  teleportRider(x: number, z: number): boolean;
+  /** Offset the camera adds to its subject while the view moves over after getting on or off. */
+  viewOffset(): { x: number; y: number; z: number };
   /** Drive the ridden scooter. Call before physics.step(). */
   drive(dt: number, input: ScooterInput): void;
   /** Animate the scooters and steer the camera. */
@@ -288,6 +296,9 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
     return scooter;
   });
   const limbs = createRiderLimbs();
+  const rig = createRiderRig(avatar.object);
+  const handover = new Vector3();
+  let braking = false;
 
   let ridden: Scooter | null = null;
   let override: Partial<ScooterInput> | null = null;
@@ -323,6 +334,7 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
       avatar.object.rotation.x = seatLeanRad;
       avatar.object.scale.set(1, 1, 1);
       limbs.group.removeFromParent();
+      rig.apply(scooter.object);
     } else {
       avatar.object.position.set(0, -0.04, -0.02);
       avatar.object.scale.set(1, SCOOTER.rider.seatedScaleY, 1);
@@ -332,6 +344,11 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
 
   function mount(scooter: Scooter | null): boolean {
     if (ridden || !scooter) return false;
+    handover.set(
+      handover.x + player.state.x - scooter.state.x,
+      handover.y + player.state.y - scooter.state.y,
+      handover.z + player.state.z - scooter.state.z,
+    );
     ridden = scooter;
     scooter.mounted = true;
     avatar.setPose?.('ride');
@@ -368,7 +385,14 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
       if (placed) break;
     }
     if (!placed && !player.teleport(x, z)) return false;
+    handover.set(
+      handover.x + x - player.state.x,
+      handover.y + y - player.state.y,
+      handover.z + z - player.state.z,
+    );
+    rig.restore();
     ridden = null;
+    braking = false;
     override = null;
     scooter.mounted = false;
     scooter.state = { ...scooter.state, speed: 0, steer: 0, lean: 0 };
@@ -414,6 +438,7 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
       const target = nearestWalkable(grid, x, z, undefined, (px, pz) => !isFree(px, pz));
       if (!target) return false;
       scooter.place(target.x, target.z);
+      handover.set(0, 0, 0);
       return true;
     },
     drive(input: Partial<ScooterInput> | null): void {
@@ -438,21 +463,34 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
       return { x, y, z, speed: Math.abs(speed), heading, onGround: true };
     },
     toggle(): boolean {
-      if (ridden) return dismount();
-      return mount(nearestScooter(SCOOTER.rider.mountRadiusM));
+      if (!ridden) return mount(nearestScooter(SCOOTER.rider.mountRadiusM));
+      if (Math.abs(ridden.state.speed) <= SCOOTER.rider.dismountMaxSpeedMps) return dismount();
+      braking = true;
+      return true;
+    },
+    teleportRider(x: number, z: number): boolean {
+      return ridden !== null && debug.teleportTo(x, z);
+    },
+    viewOffset(): { x: number; y: number; z: number } {
+      return { x: handover.x, y: handover.y, z: handover.z };
     },
     drive(dt: number, input: ScooterInput): void {
       if (!ridden) return;
+      rig.restore();
+      const speed = ridden.state.speed;
+      if (braking && Math.abs(speed) <= SCOOTER.rider.dismountMaxSpeedMps && dismount()) return;
       ridden.drive(dt, {
-        throttle: override?.throttle ?? input.throttle,
+        throttle: braking ? -Math.sign(speed) : (override?.throttle ?? input.throttle),
         steer: override?.steer ?? input.steer,
-        boost: override?.boost ?? input.boost,
+        boost: braking ? false : (override?.boost ?? input.boost),
       });
     },
     update(dt: number, camera: CameraHandle, lookActive: boolean): void {
       for (const scooter of fleet) scooter.animate(dt);
       if (ridden) seatRider(ridden);
       noticeS = Math.max(noticeS - dt, 0);
+      handover.multiplyScalar(Math.exp(-SCOOTER.camera.handoverRate * Math.max(dt, 0)));
+      if (handover.lengthSq() < 1e-6) handover.set(0, 0, 0);
 
       const cfg = SCOOTER.camera;
       const blend = 1 - Math.exp(-cfg.blendRate * Math.max(dt, 0));
@@ -479,6 +517,7 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
     },
     dispose(): void {
       if (ridden) {
+        rig.restore();
         avatar.setPose?.('stand');
         scene.add(avatar.object);
         avatar.object.scale.set(1, 1, 1);

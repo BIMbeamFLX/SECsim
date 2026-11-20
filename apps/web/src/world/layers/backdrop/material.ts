@@ -9,13 +9,14 @@ import {
   LinearFilter,
   LinearMipmapLinearFilter,
   MeshLambertMaterial,
+  RedFormat,
   RGBAFormat,
   Vector4,
   type IUniform,
 } from 'three';
 import { NOISE_GLSL } from '../../../render/noise.glsl';
 import { extendMaterial, insertAfter, insertBefore, replaceChunk } from '../../../render/shader';
-import type { BackdropGrid } from './format';
+import type { BackdropGrid, TownGrid } from './format';
 import { farFogFragment } from './haze';
 
 type Rgb = readonly [number, number, number];
@@ -26,6 +27,8 @@ type Rgb = readonly [number, number, number];
  */
 export const BACKDROP_PALETTE = {
   scrub: [0.45, 0.46, 0.28],
+  /** Lower slopes next to the bay, matched to the detailed terrain. */
+  lush: [0.27, 0.36, 0.17],
   forest: [0.18, 0.31, 0.16],
   grass: [0.37, 0.49, 0.23],
   laurel: [0.12, 0.24, 0.13],
@@ -35,9 +38,11 @@ export const BACKDROP_PALETTE = {
   rockRed: [0.44, 0.29, 0.22],
   basalt: [0.17, 0.16, 0.16],
   seabed: [0.1, 0.2, 0.26],
-  urban: [0.54, 0.53, 0.49],
-  wall: [0.93, 0.91, 0.86],
-  roof: [0.7, 0.4, 0.27],
+  urban: [0.5, 0.49, 0.45],
+  wall: [0.94, 0.93, 0.89],
+  roof: [0.64, 0.36, 0.25],
+  roofDark: [0.5, 0.3, 0.23],
+  roofGrey: [0.66, 0.64, 0.6],
 } as const satisfies Record<string, Rgb>;
 
 /** Uniforms of the backdrop material. */
@@ -52,7 +57,18 @@ export interface BackdropUniforms {
   uBdCloud: IUniform<Vector4>;
   /** Lit colour of the cloud bank, linear. */
   uBdCloudColor: IUniform<Color>;
+  /** Buildings per cell around the bay (red channel, count / 255), or a dummy. */
+  uBdTownMap: IUniform<DataTexture>;
+  /** xy = world position of the map's corner, zw = 1 / world size; 0 without one. */
+  uBdTown: IUniform<Vector4>;
+  /** Share of windows that are lit, 0..1 (see litWindowShare of the buildings). */
+  uBdLit: IUniform<number>;
 }
+
+/** Buildings per raster cell that count as fully built-up. */
+export const TOWN_FULL_COUNT = 3;
+/** Distance from the bay over which the ground keeps the lusher tone of the bay. */
+export const LUSH_REACH_M = { full: 500, end: 3500 } as const;
 
 function toLinear(c: number): number {
   return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
@@ -95,6 +111,9 @@ uniform vec4 uBdRelief;
 uniform vec4 uBdCloud;
 uniform vec4 uBdBay;
 uniform vec3 uBdCloudColor;
+uniform sampler2D uBdTownMap;
+uniform vec4 uBdTown;
+uniform float uBdLit;
 ${NOISE_GLSL}
 #define HOUSE_CELL_M 17.0
 
@@ -102,6 +121,7 @@ struct BdSurface {
   vec3 albedo;
   vec3 normal;
   float mist;
+  vec3 glow;
 };
 
 BdSurface bdSurface(vec3 p) {
@@ -123,7 +143,12 @@ BdSurface bdSurface(vec3 p) {
 
   float band = h + (nMid - 0.5) * 260.0 + (nLow - 0.5) * 240.0;
   float wet = clamp(smoothstep(-4500.0, -12500.0, p.z) + max(-n.z, 0.0) * 0.45, 0.0, 1.0);
-  vec3 c = mix(${glslColour(P.scrub)}, ${glslColour(P.forest)}, smoothstep(180.0, 480.0, band));
+  float fromBay = length(max(abs(p.xz) - uBdBay.xy, 0.0));
+  float nearBay = 1.0 - smoothstep(${LUSH_REACH_M.full.toFixed(1)},
+    ${LUSH_REACH_M.end.toFixed(1)}, fromBay);
+  vec3 low = mix(${glslColour(P.scrub)}, ${glslColour(P.lush)},
+    nearBay * (0.7 + 0.3 * nMid));
+  vec3 c = mix(low, ${glslColour(P.forest)}, smoothstep(180.0, 480.0, band));
   float meadow = (1.0 - smoothstep(350.0, 720.0, band)) * smoothstep(0.5, 0.64, nMid);
   c = mix(c, ${glslColour(P.grass)}, meadow * 0.6);
   c = mix(c, ${glslColour(P.laurel)}, wet * smoothstep(60.0, 320.0, band) * 0.8);
@@ -146,7 +171,12 @@ BdSurface bdSurface(vec3 p) {
   float quarter = 0.35 + 0.65 * smoothstep(0.3, 0.7, secFbm2(p.xz / 420.0 + 57.0));
   float density = max(town, village * 0.5) * quarter * smoothstep(0.82, 0.94, n.y) *
     smoothstep(2.0, 20.0, h);
-  c = mix(c, ${glslColour(P.urban)} * (0.8 + 0.4 * nFine), min(density * 0.6, 0.3));
+  vec2 tuv = (p.xz - uBdTown.xy) * uBdTown.zw;
+  vec2 tin = min(tuv, 1.0 - tuv);
+  float mapped = smoothstep(0.0, 0.04, min(tin.x, tin.y)) * step(1e-9, uBdTown.z);
+  float counted = texture2D(uBdTownMap, tuv).r * ${(255 / TOWN_FULL_COUNT).toFixed(2)};
+  density = mix(density, clamp(counted, 0.0, 1.0) * smoothstep(1.0, 6.0, h), mapped);
+  c = mix(c, ${glslColour(P.urban)} * (0.8 + 0.4 * nFine), min(density * 0.6, 0.32));
   vec2 cell = p.xz / HOUSE_CELL_M;
   vec2 id = floor(cell);
   vec2 rnd = secHash22(id);
@@ -155,11 +185,17 @@ BdSurface bdSurface(vec3 p) {
   float px = footprint / HOUSE_CELL_M;
   float house = step(rnd.x, density) * (1.0 - smoothstep(-px, px, max(q.x, q.y)));
   float blur = smoothstep(0.2, 0.8, px);
-  float fromBay = length(max(abs(p.xz) - uBdBay.xy, 0.0));
   float cover = mix(house, density * 0.36, blur) * smoothstep(uBdBay.z, uBdBay.w, fromBay);
-  vec3 houseColour = mix(${glslColour(P.wall)}, ${glslColour(P.roof)},
-    mix(step(0.4, rnd.y), 0.6, blur));
-  c = mix(c, houseColour * (0.8 + 0.3 * shape.x), cover);
+  vec3 tiles = mix(${glslColour(P.roof)}, ${glslColour(P.roofDark)}, shape.y);
+  tiles = mix(tiles, ${glslColour(P.roofGrey)}, step(0.86, rnd.y));
+  float lit = step(0.0, q.y + 0.07) * (1.0 - blur);
+  vec3 houseColour = mix(tiles * (0.85 + 0.3 * shape.x), ${glslColour(P.wall)},
+    mix(lit, 0.3, blur));
+  c = mix(c, houseColour, cover);
+  float pane = 1.0 - smoothstep(-px, px, max(q.x, q.y) + 0.06);
+  float window = step(shape.y, uBdLit * 1.6) * pane * step(rnd.x, density);
+  vec3 glow = vec3(1.0, 0.62, 0.3) * mix(window, density * uBdLit * 0.3, blur) *
+    smoothstep(uBdBay.z, uBdBay.w, fromBay) * 0.55;
 
   c *= mix(0.42, 1.0, relief.a);
 
@@ -167,7 +203,7 @@ BdSurface bdSurface(vec3 p) {
     (1.0 - smoothstep(uBdCloud.y, uBdCloud.y + 160.0, band));
   float wisps = smoothstep(0.35, 0.75, secFbm2(p.xz / 900.0 + 13.0));
   float mist = inBand * relief.g * relief.g * mix(0.45, 1.0, wisps) * uBdCloud.z;
-  return BdSurface(c, n, mist);
+  return BdSurface(c, n, mist, glow * (1.0 - mist));
 }
 `;
 
@@ -181,10 +217,39 @@ export function createReliefTexture(pixels: Uint8Array, grid: BackdropGrid): Dat
   return texture;
 }
 
-/** Create the uniforms of the backdrop material. */
-export function createBackdropUniforms(relief: DataTexture, grid: BackdropGrid): BackdropUniforms {
+/** Texture of the settlement raster; a single empty texel without one. */
+export function createTownTexture(town: TownGrid | null): DataTexture {
+  const texture = town
+    ? new DataTexture(town.counts, town.cols, town.rows, RedFormat)
+    : new DataTexture(new Uint8Array(1), 1, 1, RedFormat);
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.unpackAlignment = 1;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** Create the uniforms of the backdrop material; townMap is createTownTexture's. */
+export function createBackdropUniforms(
+  relief: DataTexture,
+  grid: BackdropGrid,
+  townMap: DataTexture,
+  town: TownGrid | null = null,
+): BackdropUniforms {
   const half = grid.cellM / 2;
+  const townBox = town
+    ? new Vector4(
+        town.x0,
+        town.z0,
+        1 / (town.cols * town.cellM),
+        1 / (town.rows * town.cellM),
+      )
+    : new Vector4(0, 0, 0, 0);
   return {
+    uBdTownMap: { value: townMap },
+    uBdLit: { value: 0 },
+    uBdTown: { value: townBox },
     uBdReliefMap: { value: relief },
     uBdRelief: {
       value: new Vector4(
@@ -226,6 +291,11 @@ export function createBackdropMaterial(uniforms: BackdropUniforms): MeshLambertM
         fragment,
         'normal_fragment_begin',
         'normal = normalize((viewMatrix * vec4(bdS.normal, 0.0)).xyz);',
+      );
+      fragment = insertAfter(
+        fragment,
+        'emissivemap_fragment',
+        'totalEmissiveRadiance += bdS.glow;',
       );
       fragment = insertBefore(
         fragment,

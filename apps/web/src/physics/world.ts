@@ -2,7 +2,10 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { CONFIG } from '../config';
 import type { Building, Road } from '../world/format';
 import { heightAt, type HeightGrid } from '../world/heightfield';
+import { createFootprintIndex } from '../world/footprints';
 import { buildBridgeColliders } from '../world/layers/roads/bridges';
+import { buildStairRamps } from '../world/layers/roads/steps';
+import { buildWallColliders, WALL_BUILDING_MARGIN_M } from '../world/layers/roads/walls';
 import { buildWallTiles } from '../world/mesh/buildings';
 import type { PierCollider } from '../world/mesh/piers';
 
@@ -22,6 +25,10 @@ export interface PhysicsWorld {
   pierColliders: RAPIER.Collider[];
   /** Bridge decks, parapets and piers; identical to the meshes of the roads layer. */
   bridgeColliders: RAPIER.Collider[];
+  /** One ramp per staircase through the tread centres of the drawn steps. */
+  stairColliders: RAPIER.Collider[];
+  /** Retaining walls and parapets along graded roads; identical to the roads layer. */
+  wallColliders: RAPIER.Collider[];
   /** Advance the simulation by dt seconds. */
   step(dt: number): void;
   /** Cast a ray; direction must be normalised. */
@@ -90,8 +97,13 @@ export function createPhysicsWorld(
   const trimesh = (mesh: { vertices: Float32Array; indices: Uint32Array }): RAPIER.Collider =>
     world.createCollider(RAPIER.ColliderDesc.trimesh(mesh.vertices, mesh.indices));
   const pierColliders = piers.map(trimesh);
-  const bridges = buildBridgeColliders(roads, (x, z) => heightAt(grid, x, z));
-  const bridgeColliders = bridges.map(trimesh);
+  const groundAt = (x: number, z: number): number => heightAt(grid, x, z);
+  const bridgeColliders = buildBridgeColliders(roads, groundAt).map(trimesh);
+  const stairColliders = buildStairRamps(roads, groundAt).map(trimesh);
+  const footprints = createFootprintIndex(buildings);
+  const inBuilding = (x: number, z: number): boolean =>
+    footprints.blocks(x, z, WALL_BUILDING_MARGIN_M);
+  const wallColliders = buildWallColliders(roads, groundAt, inBuilding).map(trimesh);
   world.step();
 
   const physics: PhysicsWorld = {
@@ -101,6 +113,8 @@ export function createPhysicsWorld(
     buildingColliders,
     pierColliders,
     bridgeColliders,
+    stairColliders,
+    wallColliders,
     step(dt: number): void {
       world.timestep = dt;
       world.step();

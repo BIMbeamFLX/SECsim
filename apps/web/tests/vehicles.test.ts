@@ -93,7 +93,8 @@ describe('stepScooter speed', () => {
     const up = run(createScooterState(slope(0.15), 0, 0), GAS, 20, slope(0.15));
     const down = run(createScooterState(slope(-0.15), 0, 0), GAS, 20, slope(-0.15));
     expect(up.speed).toBeLessThan(level - 0.5);
-    expect(down.speed).toBeGreaterThan(level + 0.5);
+    expect(down.speed).toBeGreaterThan(level + 0.2);
+    expect(down.speed).toBeLessThan(level * 1.1);
     expect(up.pitch).toBeGreaterThan(0.1);
     expect(down.pitch).toBeLessThan(-0.1);
     expect(up.y).toBeCloseTo(up.z * 0.15, 6);
@@ -103,6 +104,37 @@ describe('stepScooter speed', () => {
     const wall = run(createScooterState(slope(3), 0, 0), GAS, 5, slope(3));
     expect(wall.speed).toBe(0);
     expect(wall.z).toBe(0);
+  });
+
+  it('keeps to the limits on a steep descent: forwards, boosted and in reverse', () => {
+    const steep = slope(-0.23);
+    const normal = run(createScooterState(steep, 0, 0), GAS, 20, steep);
+    const boosted = run(createScooterState(steep, 0, 0), { ...GAS, boost: true }, 20, steep);
+    expect(normal.speed).toBeLessThan(SCOOTER.drive.maxSpeedMps * 1.1);
+    expect(boosted.speed).toBeLessThan(SCOOTER.drive.boostSpeedMps * 1.1);
+    const rising = slope(0.23);
+    const back = run(createScooterState(rising, 0, 0), { ...IDLE, throttle: -1 }, 10, rising);
+    expect(back.speed).toBeLessThan(-SCOOTER.drive.reverseSpeedMps * 0.9);
+    expect(back.speed).toBeGreaterThan(-SCOOTER.drive.reverseSpeedMps * 1.35);
+    const dropping = run(boosted, GAS, 6, steep);
+    expect(dropping.speed).toBeLessThan(SCOOTER.drive.maxSpeedMps * 1.1);
+    expect(dropping.speed).toBeLessThan(boosted.speed);
+  });
+
+  it('coasts to a halt on a steep descent as well and then holds', () => {
+    const steep = slope(-0.23);
+    const fast = run(createScooterState(steep, 0, 0), GAS, 10, steep);
+    expect(fast.speed).toBeGreaterThan(12);
+    let state = fast;
+    let previous = fast.speed;
+    for (let i = 0; i < 60 * 40 && state.speed > 0; i += 1) {
+      state = stepScooter(state, IDLE, DT, steep);
+      expect(state.speed).toBeLessThan(previous);
+      previous = state.speed;
+    }
+    expect(state.speed).toBe(0);
+    const later = run(state, IDLE, 5, steep);
+    expect(later.z).toBe(state.z);
   });
 
   it('is slower away from roads', () => {
@@ -171,6 +203,35 @@ describe('stepScooter limits', () => {
     expect(state.z).toBeLessThan(50);
     const back = run(state, { ...IDLE, throttle: -1 }, 2, coast);
     expect(back.z).toBeLessThan(state.z - 1);
+  });
+
+  it('turns away from the sea under throttle and drives off again', () => {
+    let state = run(createScooterState(coast, 0, 0), { ...GAS, boost: true }, 30, coast);
+    expect(state.speed).toBe(0);
+    const held = { x: state.x, z: state.z };
+    const idle = run(state, { ...IDLE, steer: 1 }, 2, coast);
+    expect(idle.heading).toBe(state.heading);
+    let steps = 0;
+    while (Math.abs(state.heading) < Math.PI * 0.75 && steps < 60 * 8) {
+      state = stepScooter(state, { ...GAS, steer: 1 }, DT, coast);
+      expect(coast.isWalkable(state.x, state.z)).toBe(true);
+      steps += 1;
+    }
+    expect(steps).toBeLessThan(60 * 6);
+    state = run(state, GAS, 3, coast);
+    expect(state.z).toBeLessThan(held.z - 5);
+    expect(state.speed).toBeGreaterThan(SCOOTER.drive.shoreCreepMps);
+  });
+
+  it('turns on the spot in front of a slope it cannot climb', () => {
+    const wall = slope(3);
+    const held = run(createScooterState(wall, 0, 0), { ...GAS, steer: 1 }, 1, wall);
+    expect(Math.abs(held.z)).toBeLessThan(0.05);
+    expect(held.heading).toBeLessThan(-0.3);
+    const free = run(held, { ...GAS, steer: 1 }, 4, wall);
+    expect(Math.hypot(free.x, free.z)).toBeGreaterThan(1);
+    const idle = run(createScooterState(wall, 0, 0), { ...IDLE, steer: 1 }, 2, wall);
+    expect(idle.heading).toBe(0);
   });
 
   it('never enters water even when pushed in at speed', () => {

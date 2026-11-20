@@ -114,6 +114,8 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
       name: def.id,
       url: `${baseUrl}models/${def.model}`,
       heightM: height,
+      tint: def.tint,
+      depthFixes: def.depthFixes,
       onError: options.onError,
     });
     // "avatar" stays unique to the player figure, also while it hangs on a vehicle seat.

@@ -12,6 +12,7 @@ import {
 import { CONFIG, type Quality } from '../../config';
 import { ChunkGroup, type Chunk } from '../chunks';
 import type { Layer, WorldContext } from '../context';
+import { createFootprintIndex } from '../footprints';
 import { geometryFromArrays } from '../mesh/geometry';
 import { MeshBuilder } from './roads/builder';
 import { createDrapeGrid, type DrapeGrid } from './roads/drape';
@@ -27,6 +28,13 @@ import { buildSteps } from './roads/steps';
 import { SURFACES, type SurfaceId, type Zone } from './roads/style';
 import { buildTileSurfaces, type SurfaceArrays, type TileSurfaces } from './roads/surface';
 import { indexTiles, type RoadTile } from './roads/tiles';
+import {
+  buildWalls,
+  createWallBlocker,
+  hasWalls,
+  WALL_BUILDING_MARGIN_M,
+  type WallBlockers,
+} from './roads/walls';
 
 /** Locations whose surroundings count as old town: Altstadt, Markthalle, Kathedrale. */
 const OLD_TOWN_LOCATIONS = [5, 6, 7];
@@ -136,6 +144,7 @@ export function createRoadsLayer(): Layer {
   let materials: RoadMaterials | null = null;
   let drape: DrapeGrid | null = null;
   let plans: RoadPlan[] = [];
+  let blockers: WallBlockers = {};
   let states: TileState[] = [];
   let minorFar: { mesh: Mesh; box: Box3 }[] = [];
   let builtCount = 0;
@@ -178,6 +187,18 @@ export function createRoadsLayer(): Layer {
       steps.receiveShadow = true;
       steps.castShadow = true;
       state.near.add(steps);
+    }
+    const wallBuilder = new MeshBuilder();
+    for (const index of tile.members) {
+      const plan = plans[index];
+      if (hasWalls(plan)) buildWalls(plan, ctx.heightAt, wallBuilder, blockers, inside);
+    }
+    if (wallBuilder.triangleCount > 0) {
+      const walls = new Mesh(geometryFromArrays(wallBuilder.toArrays()), materials.walls);
+      walls.name = `roads-walls-${tile.key}`;
+      walls.receiveShadow = true;
+      walls.castShadow = true;
+      state.near.add(walls);
     }
     state.built = true;
     builtCount += 1;
@@ -224,6 +245,11 @@ export function createRoadsLayer(): Layer {
         .map((location) => ({ x: location.x, z: location.z, radius: OLD_TOWN_RADIUS_M }));
       plans = planRoads(ctx.data.roads, ctx.heightAt, { oldTown });
       materials = createRoadMaterials(ctx.textures, ctx.quality);
+      const footprints = createFootprintIndex(ctx.data.buildings);
+      blockers = {
+        onRoad: createWallBlocker(plans),
+        inBuilding: (x, z) => footprints.blocks(x, z, WALL_BUILDING_MARGIN_M),
+      };
       materials.farStart.value = settings.lod.midM;
 
       root = new Group();
@@ -312,6 +338,7 @@ export function createRoadsLayer(): Layer {
       materials = null;
       drape = null;
       plans = [];
+      blockers = {};
       states = [];
       minorFar = [];
       builtCount = 0;

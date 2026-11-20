@@ -17,6 +17,16 @@ export const Surface = {
   RoofFlat: 2,
   Plain: 3,
   Ridge: 4,
+  /** Iron railing or pergola slats; the shader cuts the gaps out. */
+  Rail: 5,
+  /** Glass balustrade. */
+  GlassRail: 6,
+  Solar: 7,
+  Awning: 8,
+  /** Glazed tiles of a church spire. */
+  Spire: 9,
+  /** Dressed basalt: balcony slabs, cornices, merlons. */
+  Stone: 10,
 } as const;
 
 /** Facade layout of a wall. */
@@ -38,7 +48,21 @@ export const Flag = {
   Shops: 32,
   Tower: 64,
   SolidRoof: 128,
+  /** Second, older tile texture. */
+  RoofB: 256,
+  /** Facade covered in glazed tiles. */
+  Azulejo: 512,
+  /** Fortress wall: string course and embrasures instead of windows. */
+  Fort: 1024,
+  /** Socle of basalt rubble instead of dressed blocks. */
+  Rubble: 2048,
 } as const;
+
+/** Named buildings that get their own treatment. */
+export type Landmark = 'none' | 'cathedral' | 'market' | 'fort';
+
+/** What a flat roof is used for. */
+export type RoofUse = 'plain' | 'terrace' | 'solar' | 'tanks';
 
 /** Roof construction chosen for a building. */
 export type RoofKind = 'hip' | 'gable' | 'skillion' | 'perimeter' | 'flat';
@@ -73,6 +97,18 @@ export interface BuildingStyle {
   chimney: boolean;
   /** Number of bell towers: 0, 1 or 2. */
   towers: number;
+  landmark: Landmark;
+  roofUse: RoofUse;
+  /** Balcony slabs run along every floor (hotels and apartment blocks). */
+  bands: boolean;
+  /** Balustrades of glass instead of masonry. */
+  glassRail: boolean;
+  /** Awnings over the shop windows. */
+  awnings: boolean;
+  /** Moulded cornice under a flat or perimeter roof. */
+  cornice: boolean;
+  /** Solar collector on a pitched roof. */
+  collector: boolean;
 }
 
 /** Reference points and ground lookup for zoning. */
@@ -98,17 +134,21 @@ export interface ShapeFacts {
 const WHITE: Rgb = [244, 241, 234];
 const WARM_WHITE: Rgb = [239, 233, 218];
 const CREAM: Rgb = [236, 223, 192];
-const OCHRE: Rgb = [226, 190, 110];
-const PINK: Rgb = [222, 160, 142];
-const BLUE: Rgb = [190, 208, 222];
-const YELLOW: Rgb = [241, 226, 166];
+const OCHRE: Rgb = [224, 180, 98];
+const PINK: Rgb = [220, 150, 134];
+const BLUE: Rgb = [172, 198, 220];
+const YELLOW: Rgb = [241, 222, 150];
+const BASALT_GREY: Rgb = [150, 150, 148];
+const FORT_YELLOW: Rgb = [233, 184, 62];
+const MARKET_CREAM: Rgb = [238, 222, 176];
 const GREY: Rgb = [217, 216, 210];
 const SAND: Rgb = [220, 205, 176];
 const BASALT: Rgb = [84, 82, 80];
 
-const TILE_NEW: Rgb = [160, 86, 60];
-const TILE_OLD: Rgb = [120, 76, 60];
-const TILE_BRIGHT: Rgb = [178, 102, 72];
+const TILE_NEW: Rgb = [168, 88, 58];
+const TILE_OLD: Rgb = [124, 80, 62];
+const TILE_BRIGHT: Rgb = [190, 106, 70];
+const TILE_DARK: Rgb = [104, 62, 50];
 const ROOF_CONCRETE: Rgb = [176, 172, 163];
 const ROOF_LIGHT: Rgb = [206, 202, 192];
 const ROOF_TERRACE: Rgb = [170, 104, 76];
@@ -125,11 +165,20 @@ const TRIM_WOOD: Rgb = [96, 70, 50];
 type Weighted = readonly (readonly [Rgb, number])[];
 
 const WALLS: Record<Zone, Weighted> = {
-  A: [[WHITE, 50], [WARM_WHITE, 10], [OCHRE, 18], [CREAM, 9], [PINK, 8], [BLUE, 5]],
-  B: [[WHITE, 62], [WARM_WHITE, 12], [CREAM, 12], [OCHRE, 7], [PINK, 4], [BLUE, 3]],
-  C: [[WHITE, 70], [GREY, 20], [WARM_WHITE, 10]],
-  D: [[WHITE, 78], [WARM_WHITE, 10], [CREAM, 7], [SAND, 5]],
-  E: [[WHITE, 52], [WARM_WHITE, 14], [CREAM, 14], [OCHRE, 6], [PINK, 6], [BLUE, 3], [YELLOW, 5]],
+  A: [
+    [WHITE, 40], [WARM_WHITE, 8], [OCHRE, 19], [CREAM, 8], [PINK, 12], [BLUE, 8], [YELLOW, 3],
+    [BASALT_GREY, 2],
+  ],
+  B: [
+    [WHITE, 50], [WARM_WHITE, 12], [CREAM, 11], [OCHRE, 10], [PINK, 8], [BLUE, 6],
+    [BASALT_GREY, 3],
+  ],
+  C: [[WHITE, 66], [GREY, 20], [WARM_WHITE, 10], [BLUE, 4]],
+  D: [[WHITE, 72], [WARM_WHITE, 10], [CREAM, 8], [SAND, 5], [PINK, 3], [BLUE, 2]],
+  E: [
+    [WHITE, 50], [WARM_WHITE, 13], [CREAM, 13], [OCHRE, 7], [PINK, 7], [BLUE, 4], [YELLOW, 5],
+    [BASALT_GREY, 1],
+  ],
   F: [[PINK, 45], [OCHRE, 38], [WHITE, 17]],
 };
 
@@ -242,12 +291,30 @@ export function buildingSeed(id: string | number, worldSeed: number): number {
   return hashInt(hashString(String(id)) ^ worldSeed);
 }
 
-function chooseFacade(kind: string, levels: number, zone: Zone, r: number): number {
+/** Landmark a building is, by its tags. */
+export function landmarkOf(building: Building): Landmark {
+  const name = building.name ?? '';
+  if (building.kind === 'cathedral') return 'cathedral';
+  if (/^Mercado dos Lavradores/i.test(name)) return 'market';
+  if (/^(Forte|Fortaleza|Fortim)\b/i.test(name)) return 'fort';
+  return 'none';
+}
+
+function chooseFacade(
+  kind: string,
+  levels: number,
+  zone: Zone,
+  landmark: Landmark,
+  r: number,
+): number {
+  if (landmark === 'cathedral') return Facade.Church;
+  if (landmark === 'fort') return Facade.Blank;
+  if (landmark === 'market') return Facade.Traditional;
   if (CHURCH_KINDS.has(kind)) return Facade.Church;
   if (BLANK_KINDS.has(kind)) return Facade.Blank;
   if (kind === 'hotel') return levels >= 3 ? Facade.Hotel : Facade.Traditional;
   if (kind === 'apartments') {
-    if (levels >= 5) return r < 0.5 ? Facade.Hotel : Facade.Modern;
+    if (levels >= 5) return r < 0.6 ? Facade.Hotel : Facade.Modern;
     if (levels >= 4) return r < 0.6 ? Facade.Modern : Facade.Traditional;
     return Facade.Traditional;
   }
@@ -264,20 +331,25 @@ function chooseRoof(
   zone: Zone,
   levels: number,
   shape: ShapeFacts,
+  landmark: Landmark,
   r: number,
 ): RoofKind {
   const tag = building.roof_shape;
   const kind = building.kind;
+  if (landmark === 'fort') return 'flat';
+  if (landmark === 'market') return 'perimeter';
   if (kind === 'roof' || kind === 'ruins' || kind === 'construction') return 'flat';
   if (tag === 'flat') return 'flat';
-  if (shape.hasHoles) return 'flat';
+  const old = zone === 'A' || zone === 'B' || zone === 'F';
+  if (shape.hasHoles) {
+    return old && facade === Facade.Traditional && levels <= 4 ? 'perimeter' : 'flat';
+  }
   if (tag === 'gabled' || tag === 'gabled_height_moved') return 'gable';
   if (tag === 'skillion') return 'skillion';
   if (tag && PITCHED_TAGS.has(tag)) return 'hip';
   if (facade === Facade.Church) return 'gable';
   if (facade === Facade.Hotel || facade === Facade.Modern) return 'flat';
   if (facade === Facade.Blank) return shape.areaM2 < 60 && r < 0.5 ? 'skillion' : 'flat';
-  const old = zone === 'A' || zone === 'B' || zone === 'F';
   if (levels >= 6 || building.height_m >= 19) return 'flat';
   if (shape.areaM2 > 900) return old && levels <= 4 ? 'perimeter' : 'flat';
   if (shape.areaM2 < 14) return 'flat';
@@ -298,50 +370,72 @@ export function styleBuilding(
   const random = mulberry32(seed32);
   const r = (): number => random();
   const kind = building.kind;
+  const landmark = landmarkOf(building);
 
   let levels = building.levels && building.levels > 0 ? Math.round(building.levels) : 0;
   if (levels === 0 || building.height_m / levels < 2.4 || building.height_m / levels > 5) {
     levels = Math.max(1, Math.round(building.height_m / 3.1));
   }
+  if (landmark === 'market') levels = 2;
   levels = Math.min(levels, 60);
   const floorHeightM = building.height_m / levels;
 
   let zone = classifyZone(shape.x, shape.z, shape.groundY, zoning);
-  const facade = chooseFacade(kind, levels, zone, r());
+  const facade = chooseFacade(kind, levels, zone, landmark, r());
   const quinta =
     zone === 'E' && facade === Facade.Traditional && shape.areaM2 > 200 && levels <= 3;
   if (quinta && r() < 0.06) zone = 'F';
 
+  const tall = facade === Facade.Hotel || facade === Facade.Modern;
   let wall = pick(WALLS[zone], r());
-  wall = mix(wall, WHITE, wall === WHITE ? 0 : r() * 0.45);
+  const coloured = wall !== WHITE;
+  wall = mix(wall, WHITE, coloured ? r() * 0.3 : 0);
   wall = scale(wall, 0.94 + 0.06 * r());
-  if (facade === Facade.Hotel || facade === Facade.Modern) wall = mix(wall, WHITE, 0.6);
+  if (tall) wall = mix(wall, WHITE, 0.6);
   if (facade === Facade.Church) wall = WHITE;
   if (kind === 'ruins') wall = mix(BASALT, SAND, 0.25);
   if (kind === 'construction' || kind === 'grandstand' || kind === 'parking') wall = ROOF_LIGHT;
+  if (landmark === 'market') wall = MARKET_CREAM;
+  if (landmark === 'fort') wall = /Tiago/i.test(building.name ?? '') ? FORT_YELLOW : SAND;
   const wallTag = parseColourTag(building.colour);
-  if (wallTag) wall = wallTag;
+  if (wallTag && landmark === 'none') wall = wallTag;
 
-  const roofKind = chooseRoof(building, facade, zone, levels, shape, r());
+  const roofKind = chooseRoof(building, facade, zone, levels, shape, landmark, r());
   const tiled = roofKind !== 'flat';
   const ageBase = { A: 0.55, B: 0.35, C: 0.25, D: 0.1, E: 0.2, F: 0.4 }[zone];
   const age = kind === 'ruins' ? 1 : Math.min(1, ageBase + r() * 0.45);
 
   let flags = 0;
   let roof: Rgb;
+  let roofUse: RoofUse = 'plain';
   if (tiled) {
     const oldness = Math.min(1, Math.max(0, age * 0.9 + (r() - 0.5) * 0.5));
     roof = mix(TILE_NEW, TILE_OLD, oldness);
-    if (r() < 0.18) roof = mix(roof, TILE_BRIGHT, 0.6);
-    roof = scale(roof, 0.72 + 0.3 * r());
+    const variant = r();
+    if (variant < 0.2) roof = mix(roof, TILE_BRIGHT, 0.65);
+    else if (variant > 0.88) roof = mix(roof, TILE_DARK, 0.6);
+    roof = scale(roof, 0.74 + 0.3 * r());
+    if (r() < (zone === 'A' || zone === 'F' ? 0.45 : 0.16) * (0.4 + age)) flags |= Flag.RoofB;
   } else {
     roof = pick(FLAT_ROOFS, r());
-    if (facade === Facade.Hotel || facade === Facade.Modern) roof = mix(roof, ROOF_LIGHT, 0.5);
+    if (tall) roof = mix(roof, ROOF_LIGHT, 0.5);
     if (kind === 'ruins') roof = scale(BASALT, 0.8);
     roof = scale(roof, 0.9 + 0.2 * r());
+    const use = r();
+    const plainKind = kind === 'roof' || kind === 'ruins' || facade === Facade.Blank;
+    if (!plainKind && shape.areaM2 > 40) {
+      if (use < 0.22) roofUse = 'solar';
+      else if (use < 0.4) roofUse = 'tanks';
+      else if (use < 0.62 && !tall) roofUse = 'terrace';
+    }
+    if (roofUse === 'terrace') roof = scale(ROOF_TERRACE, 0.9 + 0.2 * r());
+    if (landmark === 'fort') {
+      roof = mix(ROOF_TERRACE, SAND, 0.5);
+      roofUse = 'plain';
+    }
   }
   const roofTag = parseColourTag(building.roof_colour);
-  if (roofTag) {
+  if (roofTag && landmark === 'none') {
     if (!tiled) roof = roofTag;
     else if (!isReddish(roofTag)) {
       roof = roofTag;
@@ -350,8 +444,8 @@ export function styleBuilding(
   }
 
   const chance = {
-    A: { frames: 0.8, shutters: 0.5, balconies: 0.35, quoins: 0.35, socle: 0.7, shops: 0.6 },
-    B: { frames: 0.85, shutters: 0.3, balconies: 0.55, quoins: 0.6, socle: 0.85, shops: 0.6 },
+    A: { frames: 0.8, shutters: 0.55, balconies: 0.4, quoins: 0.35, socle: 0.7, shops: 0.6 },
+    B: { frames: 0.85, shutters: 0.35, balconies: 0.6, quoins: 0.6, socle: 0.85, shops: 0.7 },
     C: { frames: 0.2, shutters: 0.1, balconies: 0.1, quoins: 0, socle: 0.2, shops: 0.2 },
     D: { frames: 0.15, shutters: 0.2, balconies: 0.4, quoins: 0, socle: 0.15, shops: 0 },
     E: { frames: 0.35, shutters: 0.45, balconies: 0.2, quoins: 0.08, socle: 0.3, shops: 0 },
@@ -372,8 +466,23 @@ export function styleBuilding(
   if (facade === Facade.Church && shape.areaM2 > 45) {
     towers = /monte/i.test(building.name ?? '') && shape.areaM2 > 250 ? 2 : 1;
   }
-  const tall = facade === Facade.Hotel || facade === Facade.Modern;
-  return {
+  const pitchTan = facade === Facade.Church ? 0.62 : 0.4 + 0.16 * r();
+  const overhangM = zone === 'A' ? 0.12 + 0.1 * r() : 0.25 + 0.3 * r();
+  const parapetM = tall ? 1 : kind === 'roof' ? 0.25 : 0.3 + 0.6 * r();
+  const chimney = tiled && facade === Facade.Traditional && r() < 0.4;
+
+  const extra = mulberry32(seed32 ^ 0x2f6e2b1);
+  const x = (): number => extra();
+  const traditional = facade === Facade.Traditional;
+  if (traditional && (zone === 'A' || zone === 'B') && x() < 0.035) flags |= Flag.Azulejo;
+  if (traditional && (zone === 'E' || zone === 'F') && x() < 0.3) flags |= Flag.Rubble;
+  const bands = tall && levels >= 3 && (facade === Facade.Hotel || x() < 0.45);
+  const glassRail = x() < (zone === 'D' ? 0.55 : 0.3);
+  const awnings = (flags & Flag.Shops) !== 0 && x() < 0.55;
+  const cornice = traditional && (zone === 'A' || zone === 'B' || zone === 'F') && x() < 0.8;
+  const collector = tiled && traditional && zone !== 'A' && zone !== 'B' && x() < 0.1;
+
+  const style: BuildingStyle = {
     zone,
     seed: seed32 & 0xffff,
     wall,
@@ -386,10 +495,38 @@ export function styleBuilding(
     floorHeightM,
     age,
     roofKind,
-    pitchTan: facade === Facade.Church ? 0.62 : 0.4 + 0.16 * r(),
-    overhangM: zone === 'A' ? 0.12 + 0.1 * r() : 0.25 + 0.3 * r(),
-    parapetM: tall ? 1 : kind === 'roof' ? 0.25 : 0.3 + 0.6 * r(),
-    chimney: tiled && facade === Facade.Traditional && r() < 0.4,
+    pitchTan,
+    overhangM,
+    parapetM,
+    chimney,
     towers,
+    landmark,
+    roofUse,
+    bands,
+    glassRail,
+    awnings,
+    cornice,
+    collector,
   };
+  if (landmark === 'market') {
+    style.flags = Flag.BasaltFrames | Flag.BasaltSocle | Flag.Quoins;
+    style.accent = SHUTTER_GREEN;
+    style.trim = TRIM_WHITE;
+    style.roof = TILE_NEW;
+    style.age = 0.3;
+    style.cornice = true;
+    style.awnings = false;
+    style.chimney = false;
+  } else if (landmark === 'fort') {
+    style.flags = Flag.Fort;
+    style.parapetM = 1.3;
+    style.age = 0.55;
+    style.cornice = false;
+  } else if (landmark === 'cathedral') {
+    style.towers = 1;
+    style.age = 0.35;
+    style.roof = TILE_NEW;
+    style.flags &= ~Flag.RoofB;
+  }
+  return style;
 }

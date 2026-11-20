@@ -7,16 +7,25 @@ import {
   MathUtils,
   Matrix4,
   Mesh,
+  type MeshDepthMaterial,
   type MeshStandardMaterial,
   Vector3,
 } from 'three';
-import { CONFIG } from '../../config';
+import { CONFIG, type Quality } from '../../config';
+import { getTextureSet, type TextureSet } from '../../render/textures';
 import { ChunkGroup, groupByChunk, type Chunk } from '../chunks';
 import type { Layer, WorldContext } from '../context';
-import type { Vec2, WorldLocation } from '../format';
-import { createBuildingMaterial, type BuildingUniforms } from './buildings/material';
+import type { Building, Vec2, WorldLocation } from '../format';
+import {
+  applyBuildingTextures,
+  createBuildingDepthMaterial,
+  createBuildingMaterial,
+  type BuildingTextures,
+  type BuildingUniforms,
+} from './buildings/material';
 import {
   buildBuildingMesh,
+  linkNeighbours,
   planBuilding,
   type BuildingArrays,
   type BuildingPlan,
@@ -36,6 +45,39 @@ const BLOCK_CHUNKS = 4;
 /** A block takes over once it is this many times lod.midM away, and hands back below. */
 const BLOCK_ENTER = 1.25;
 const BLOCK_LEAVE = 1.12;
+/** The texture sets are looked up again this often: files replace generated pixels, seconds. */
+const TEXTURE_REFRESH_S = 1;
+/** Below this sun height the painted window shadows are off. */
+const MIN_SUN_HEIGHT = 0.03;
+
+function textureSet(names: readonly string[], quality: Quality): TextureSet {
+  for (const name of names) {
+    try {
+      return getTextureSet(name, quality);
+    } catch {
+      continue;
+    }
+  }
+  return getTextureSet('plaster', quality);
+}
+
+/** Texture sets of the building material; names the registry does not know fall back. */
+export function buildingTextures(quality: Quality): BuildingTextures {
+  return {
+    wall: textureSet(['plaster'], quality),
+    stone: textureSet(['stone_wall', 'basalt_rock', 'cobble_basalt'], quality),
+    roof: textureSet(['roof_tile'], quality),
+    roofB: textureSet(['roof_tile_b', 'roof_tile'], quality),
+  };
+}
+
+/** Key that is equal for two buildings drawn on the same outline (duplicates in the data). */
+export function outlineKey(building: Building): string {
+  const first = building.ring[0] ?? [0, 0];
+  const mid = building.ring[building.ring.length >> 1] ?? first;
+  return `${building.ring.length}:${first[0]},${first[1]}:${mid[0]},${mid[1]}`;
+}
+
 
 /** Far massing of several chunks in one mesh. */
 interface Block {
@@ -69,6 +111,7 @@ export function buildingGeometry(arrays: BuildingArrays): BufferGeometry {
   geometry.setAttribute('aStyle', new BufferAttribute(arrays.styles, 4));
   geometry.setAttribute('aTint', new BufferAttribute(arrays.tints, 4, true));
   geometry.setAttribute('aAccent', new BufferAttribute(arrays.accents, 4, true));
+  geometry.setAttribute('aBay', new BufferAttribute(arrays.bays, 4));
   geometry.setIndex(new BufferAttribute(arrays.indices, 1));
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
@@ -96,7 +139,10 @@ export function litWindowShare(hours: number, daylight: number): number {
 export function createBuildingsLayer(): Layer {
   let group: ChunkGroup | null = null;
   let material: MeshStandardMaterial | null = null;
+  let depthMaterial: MeshDepthMaterial | null = null;
   let uniforms: BuildingUniforms | null = null;
+  let sets: BuildingTextures | null = null;
+  let sinceRefresh = 0;
   let states: ChunkState[] = [];
   let blocks: Block[] = [];
   const closest = new Vector3();
@@ -113,6 +159,7 @@ export function createBuildingsLayer(): Layer {
     mesh.name = `buildings-${state.chunk.key}-lod${detail}`;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
+    if (depthMaterial) mesh.customDepthMaterial = depthMaterial;
     const holder = state.holders[detail];
     holder.clear();
     holder.add(mesh);
@@ -143,7 +190,11 @@ export function createBuildingsLayer(): Layer {
       };
       const worldSeed = ctx.rng('buildings').int(0x7fffffff);
       const plans: BuildingPlan[] = [];
+      const seen = new Set<string>();
       for (const building of ctx.data.buildings) {
+        const key = outlineKey(building);
+        if (seen.has(key)) continue;
+        seen.add(key);
         const plan = planBuilding(
           building,
           ctx.heightAt,
@@ -153,12 +204,12 @@ export function createBuildingsLayer(): Layer {
         );
         if (plan) plans.push(plan);
       }
+      linkNeighbours(plans);
 
-      const created = createBuildingMaterial(
-        ctx.textures.get('plaster'),
-        ctx.textures.get('roof_tile'),
-      );
+      sets = buildingTextures(ctx.quality);
+      const created = createBuildingMaterial(sets);
       material = created.material;
+      depthMaterial = createBuildingDepthMaterial();
       uniforms = created.uniforms;
       groundAt = ctx.heightAt;
 
@@ -221,8 +272,14 @@ export function createBuildingsLayer(): Layer {
       }
       ctx.scene.add(group.object);
     },
-    update(_dt: number, ctx: WorldContext): void {
-      if (!group || !uniforms) return;
+    update(dt: number, ctx: WorldContext): void {
+      if (!group || !uniforms || !material) return;
+      sinceRefresh += dt;
+      if (sets && sinceRefresh > TEXTURE_REFRESH_S) {
+        sinceRefresh = 0;
+        sets = buildingTextures(ctx.quality);
+        applyBuildingTextures(material, uniforms, sets);
+      }
       ctx.camera.updateMatrixWorld();
       projection.multiplyMatrices(ctx.camera.projectionMatrix, ctx.camera.matrixWorldInverse);
       frustum.setFromProjectionMatrix(projection);
@@ -268,12 +325,19 @@ export function createBuildingsLayer(): Layer {
       uniforms.uSky.value
         .copy(ctx.env.horizonColor)
         .multiplyScalar(0.15 + 1.25 * ctx.env.daylight);
+      const sun = ctx.env.sunDirection;
+      if (sun.y > MIN_SUN_HEIGHT) uniforms.uSunDir.value.copy(sun).normalize();
+      else uniforms.uSunDir.value.set(0, 1, 0);
     },
     dispose(): void {
       group?.dispose();
       group = null;
+      material?.dispose();
+      depthMaterial?.dispose();
       material = null;
+      depthMaterial = null;
       uniforms = null;
+      sets = null;
       states = [];
       blocks = [];
       groundAt = null;

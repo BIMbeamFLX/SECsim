@@ -19,9 +19,30 @@ import {
 import { CONFIG, type Quality } from '../../config';
 import { extendMaterial, insertAfter, replaceChunk } from '../../render/shader';
 import { toSeed } from '../../util/random';
+import type { PhysicsWorld } from '../../physics/world';
 import type { Layer, WorldContext } from '../context';
-import { buildPropModels, type PropModel } from './props/models';
-import { nearestLamps, placeProps, type LampHead } from './props/placement';
+import { loadPropAssets, type PropAsset, type PropName } from './props/library';
+import {
+  buildPropModels,
+  hiddenGeometry,
+  lampProxy,
+  TABLE_TENNIS,
+  type PropModel,
+} from './props/models';
+import {
+  nearestLamps,
+  placeProps,
+  type LampHead,
+  type LampHeads,
+  type PropPlacement,
+} from './props/placement';
+import {
+  addLampGlow,
+  lampHeadsOf,
+  REAL_DISTANCE_SCALE,
+  REAL_PROPS,
+  selectItems,
+} from './props/real';
 import { occupancyOf } from './vegetation/occupancy';
 import { Scatter } from './vegetation/scatter';
 
@@ -35,8 +56,10 @@ const PROP_SETTINGS: Record<
   high: { residentialLamps: true, spacingScale: 0.85, lights: 6, capacity: [800, 6000] },
 };
 
+type World = PhysicsWorld['world'];
+
 /** Luminous intensity of one real lamp light at night, candela. */
-const LAMP_INTENSITY_CD = 320;
+const LAMP_INTENSITY_CD = 200;
 
 /** Emissive strength of lamp glass at night. */
 const GLOW_STRENGTH = 4;
@@ -104,17 +127,24 @@ function createPropMaterial(glow: IUniform<number>): MeshStandardMaterial {
 
 /**
  * Street furniture: lamps along roads (historic type in the centre), bollards and benches on
- * the promenade, benches at viewpoints and in parks, parasols at cafes. Lamps glow at night;
- * a few real lights follow the player.
+ * the promenade, benches at viewpoints and in parks, tables with parasol and chairs at cafes,
+ * the table tennis table at the coworking space. Lamps, chairs and the table are drawn from
+ * real models up close when their prop sets are present. Lamps glow at night; a few real
+ * lights follow the player.
  */
 export function createPropsLayer(): Layer {
   let root: Group | null = null;
   let scatter: Scatter | null = null;
+  let realScatters: Scatter[] = [];
+  let assets = new Map<PropName, PropAsset>();
   let models: PropModel[] = [];
   let material: MeshStandardMaterial | null = null;
   let glowPoints: Points | null = null;
   let glowTexture: DataTexture | null = null;
   let lights: PointLight[] = [];
+  /** Solid box of the table tennis table, so the figure walks around it. */
+  let tableCollider: { world: World; collider: ReturnType<World['createCollider']> } | null =
+    null;
   let lamps: LampHead[] = [];
   const glow: IUniform<number> = { value: 0 };
   const frustum = new Frustum();
@@ -124,7 +154,16 @@ export function createPropsLayer(): Layer {
     name: 'props',
     async init(ctx: WorldContext): Promise<void> {
       const settings = PROP_SETTINGS[ctx.quality];
-      const placement = placeProps({
+      assets = await loadPropAssets(
+        REAL_PROPS.map((real) => real.prop),
+        {
+          baseUrl: ctx.assetBaseUrl,
+          quality: ctx.quality,
+          anisotropy: ctx.settings.anisotropy,
+        },
+      );
+      const heads: LampHeads = lampHeadsOf(assets);
+      const placement: PropPlacement = placeProps({
         grid: ctx.grid,
         roads: ctx.data.roads,
         pois: ctx.data.features.pois,
@@ -134,12 +173,53 @@ export function createPropsLayer(): Layer {
         residentialLamps: settings.residentialLamps,
         spacingScale: settings.spacingScale,
         seed: toSeed(`${CONFIG.world.seed}:props`),
+        lampHeads: heads,
       });
       lamps = placement.lamps;
       models = buildPropModels();
       material = createPropMaterial(glow);
       root = new Group();
       root.name = 'props';
+      const reach = REAL_DISTANCE_SCALE[ctx.quality];
+      for (const real of REAL_PROPS) {
+        const asset = assets.get(real.prop);
+        if (!asset) continue;
+        const own = models[real.slot];
+        const farM = real.farM * reach;
+        if (real.beyond === 'lamp') {
+          const head = real.slot === 0 ? heads.modern : heads.historic;
+          for (const geometry of own.lods) geometry.dispose();
+          own.lods = [hiddenGeometry(), lampProxy(asset.manifest.sizeM.y, head)];
+          own.nearM = farM;
+          addLampGlow(asset.lods[0][0].material, glow);
+        } else if (real.beyond === 'simple') {
+          own.lods[0].dispose();
+          own.lods[0] = hiddenGeometry();
+          own.nearM = farM;
+        } else {
+          own.farM = 0;
+        }
+        const drawn = new Scatter(
+          selectItems(placement.items, real.slot),
+          [
+            {
+              lods: [asset.lods[0][0].geometry, asset.lods[1][0].geometry],
+              nearM: real.nearM * reach,
+              farM,
+            },
+          ],
+          asset.lods[0][0].material,
+          {
+            name: `props-${real.prop}`,
+            cellSize: 64,
+            capacity: [96, settings.capacity[0]],
+            castShadow: ctx.quality !== 'low',
+            marginM: 9,
+          },
+        );
+        realScatters.push(drawn);
+        root.add(drawn.object);
+      }
       scatter = new Scatter(placement.items, models, material, {
         name: 'props-items',
         cellSize: 64,
@@ -187,8 +267,23 @@ export function createPropsLayer(): Layer {
         lights.push(light);
         root.add(light);
       }
+      const table = placement.tableTennis;
+      if (table) {
+        const { rapier, world } = ctx.physics;
+        const halfY = TABLE_TENNIS.heightM / 2;
+        const desc = rapier.ColliderDesc.cuboid(
+          TABLE_TENNIS.lengthM / 2,
+          halfY,
+          TABLE_TENNIS.widthM / 2,
+        )
+          .setTranslation(table.x, table.y + halfY, table.z)
+          .setRotation({ x: 0, y: Math.sin(table.rot / 2), z: 0, w: Math.cos(table.rot / 2) });
+        tableCollider = { world, collider: world.createCollider(desc) };
+      }
       root.userData.counts = placement.counts;
       root.userData.lamps = lamps.length;
+      root.userData.tableTennis = placement.tableTennis;
+      root.userData.realProps = [...assets.keys()];
       ctx.scene.add(root);
     },
     update(_dt: number, ctx: WorldContext): void {
@@ -196,13 +291,15 @@ export function createPropsLayer(): Layer {
       ctx.camera.updateMatrixWorld();
       projection.multiplyMatrices(ctx.camera.projectionMatrix, ctx.camera.matrixWorldInverse);
       frustum.setFromProjectionMatrix(projection);
-      scatter.update({
+      const view = {
         camera: ctx.camera.position,
         frustum,
         focus: ctx.focus,
         shadowRadiusM: Math.min(ctx.settings.shadowRangeM, 60),
         lodScale: 1,
-      });
+      };
+      scatter.update(view);
+      for (const real of realScatters) real.update(view);
 
       const night = 1 - Math.min(1, Math.max(0, (ctx.env.daylight - 0.08) / 0.5));
       glow.value = night * GLOW_STRENGTH;
@@ -221,11 +318,17 @@ export function createPropsLayer(): Layer {
         }
         light.position.set(lamp.x, lamp.y - 0.25, lamp.z);
         light.color.setHex(lamp.historic ? 0xffc98a : 0xfff0d8);
-        light.intensity = night * LAMP_INTENSITY_CD * (lamp.historic ? 0.45 : 1);
+        light.intensity = night * LAMP_INTENSITY_CD * (lamp.historic ? 0.3 : 1);
       });
     },
     dispose(): void {
+      tableCollider?.world.removeCollider(tableCollider.collider, false);
+      tableCollider = null;
       scatter?.dispose();
+      for (const real of realScatters) real.dispose();
+      realScatters = [];
+      for (const asset of assets.values()) asset.dispose();
+      assets = new Map();
       for (const model of models) for (const geometry of model.lods) geometry.dispose();
       material?.dispose();
       if (glowPoints) {

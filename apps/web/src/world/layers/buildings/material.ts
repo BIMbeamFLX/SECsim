@@ -1,10 +1,18 @@
 /**
  * One material for all building surfaces. The fragment shader draws facades procedurally
- * (floors, window bays, doors, shutters, basalt surrounds, balconies, weathering, lit windows)
- * from per-vertex parameters, so a chunk needs a single draw call. Features are box-filtered
- * with the pixel footprint and fade to their mean at distance.
+ * (facade.glsl.ts) and textures roofs, railings, awnings and roof clutter from per-vertex
+ * parameters, so a chunk needs a single draw call. Features are box-filtered with the pixel
+ * footprint and fade to their mean at distance.
  */
-import { Color, MeshStandardMaterial, Vector3, type IUniform, type Texture } from 'three';
+import {
+  Color,
+  MeshDepthMaterial,
+  MeshStandardMaterial,
+  RGBADepthPacking,
+  Vector3,
+  Vector4,
+  type IUniform,
+} from 'three';
 import { NOISE_GLSL } from '../../../render/noise.glsl';
 import {
   addWorldVaryings,
@@ -13,14 +21,30 @@ import {
   replaceChunk,
 } from '../../../render/shader';
 import type { TextureSet } from '../../../render/textures';
+import { FACADE_GLSL } from './facade.glsl';
+import { Surface } from './style';
 
 /** Uniforms the layer updates every frame. */
 export interface BuildingUniforms {
   /** Share of windows that are lit, 0..1. */
   uLit: IUniform<number>;
-  /** Sky colour mirrored in window glass, linear. */
+  /** Sky colour mirrored in window glass when there is no environment map, linear. */
   uSky: IUniform<Color>;
+  /** Direction to the sun in world space; a zero y disables painted shadows. */
+  uSunDir: IUniform<Vector3>;
+  /** 1 / repeatMeters of the wall, stone, roof and second roof texture. */
+  uScale: IUniform<Vector4>;
   [name: string]: IUniform;
+}
+
+/** Texture sets the building material samples. */
+export interface BuildingTextures {
+  wall: TextureSet;
+  /** Rubble masonry. */
+  stone: TextureSet;
+  roof: TextureSet;
+  /** Second, older roof tile. */
+  roofB: TextureSet;
 }
 
 const VERTEX_PARS = /* glsl */ `
@@ -28,10 +52,12 @@ attribute vec4 aParams;
 attribute vec4 aStyle;
 attribute vec4 aTint;
 attribute vec4 aAccent;
+attribute vec4 aBay;
 varying vec4 vSecParams;
 varying vec4 vSecStyle;
 varying vec4 vSecTint;
-varying vec3 vSecAccent;
+varying vec4 vSecAccent;
+varying vec4 vSecBay;
 varying vec2 vSecUv;
 `;
 
@@ -39,36 +65,46 @@ const VERTEX_MAIN = /* glsl */ `
 vSecParams = aParams;
 vSecStyle = aStyle;
 vSecTint = aTint;
-vSecAccent = aAccent.rgb;
+vSecAccent = aAccent;
+vSecBay = aBay;
 vSecUv = uv;
 `;
 
 const FRAGMENT_PARS = /* glsl */ `
 uniform sampler2D uWallMap;
 uniform sampler2D uWallOrm;
+uniform sampler2D uStoneMap;
 uniform sampler2D uRoofMap;
 uniform sampler2D uRoofNormal;
 uniform sampler2D uRoofOrm;
-uniform float uWallScale;
-uniform float uRoofScale;
-uniform vec3 uRoofMean;
+uniform sampler2D uRoofBMap;
+uniform sampler2D uRoofBNormal;
+uniform vec4 uScale;
 uniform float uLit;
 uniform vec3 uSky;
+uniform vec3 uSunDir;
 varying vec4 vSecParams;
 varying vec4 vSecStyle;
 varying vec4 vSecTint;
-varying vec3 vSecAccent;
+varying vec4 vSecAccent;
+varying vec4 vSecBay;
 varying vec2 vSecUv;
 
 vec3 secAlbedo;
 float secRough;
+float secMetal;
 vec3 secEmissive;
 vec3 secMapN;
 float secGlass;
+float secSunOcc;
+float secAo;
+/** View and sun direction in the frame of a wall: along, up, outwards. */
+vec3 secVt;
+vec3 secSt;
 
 ${NOISE_GLSL}
 
-const vec3 SEC_BASALT = vec3(0.085, 0.083, 0.082);
+const vec3 SEC_BASALT = vec3(0.075, 0.074, 0.074);
 const vec3 SEC_GLASS = vec3(0.02, 0.028, 0.036);
 
 vec3 secLin(vec3 c) { return pow(c, vec3(2.2)); }
@@ -96,296 +132,12 @@ float secSlot(vec2 p, float halfHeight, float radius) {
   p.y = abs(p.y) - max(halfHeight - radius, 0.0);
   return length(vec2(p.x, max(p.y, 0.0))) - radius;
 }
-vec3 secBasalt(vec2 p, float detail) {
-  vec2 cell = vec2(p.x * 2.4 + step(1.0, mod(p.y * 3.2, 2.0)) * 0.5, p.y * 3.2);
-  float shade = secHash12(floor(cell));
-  vec2 f = fract(cell);
-  float joint = smoothstep(0.0, 0.08, min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)));
-  return SEC_BASALT * mix(1.0, (0.65 + 0.8 * shade) * (0.55 + 0.45 * joint), detail);
+/** Stable screen-space dither value 0..1. */
+float secDither() {
+  return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
 }
 
-void secPlaster(float along, float y, float seed, float age, vec3 tint) {
-  float eaveY = vSecParams.x;
-  float ground = vSecParams.w;
-  vec2 puv = vec2(along + fract(seed * 0.137) * 9.0, y) * uWallScale;
-  vec3 tex = texture2D(uWallMap, puv).rgb;
-  vec3 orm = texture2D(uWallOrm, puv).rgb;
-  vec3 col = tint * tex * 1.05 * mix(1.0, orm.r, 0.5);
-  float blotch = secFbm2(vec2(along * 0.31 + seed, y * 0.31));
-  col *= 1.0 - age * 0.2 * smoothstep(0.42, 0.8, blotch);
-  float run = secNoise2(vec2(along * 4.3 + seed, y * 0.22));
-  float below = max(eaveY - y, 0.0);
-  col *= 1.0 - age * 0.3 * exp(-below * 0.6) * smoothstep(0.35, 0.9, run);
-  float above = max(y - ground, 0.0);
-  float splash = (0.15 + 0.4 * age) * exp(-above * 1.7) * step(0.5, vSecParams.z);
-  col = mix(col, vec3(0.17, 0.15, 0.125), splash);
-  secAlbedo = col;
-  secRough = orm.g;
-  secMapN = texture2D(normalMap, puv).xyz * 2.0 - 1.0;
-}
-
-void secWall(float along, float y, vec2 fw) {
-  float eaveY = vSecParams.x;
-  float fh = max(vSecParams.y, 2.0);
-  float len = vSecParams.z;
-  float ground = vSecParams.w;
-  int facade = int(vSecStyle.x + 0.5) / 16;
-  float levels = floor(vSecStyle.y + 0.5);
-  int flags = int(vSecStyle.z + 0.5);
-  float seed = secSeed();
-  float age = vSecTint.a;
-  vec3 wall = secLin(vSecTint.rgb);
-  vec3 accent = secLin(vSecAccent);
-  bool basaltFrames = (flags & 1) != 0;
-  bool shutters = (flags & 2) != 0;
-  bool balconies = (flags & 4) != 0;
-  bool quoins = (flags & 8) != 0;
-  bool basaltSocle = (flags & 16) != 0;
-  bool shops = (flags & 32) != 0;
-  bool tower = (flags & 64) != 0;
-
-  float r1 = secHash12(vec2(seed, 1.7));
-  float r2 = secHash12(vec2(seed, 9.2));
-  float r3 = secHash12(vec2(seed, 23.1));
-  float r4 = secHash12(vec2(seed, 57.9));
-  float edgeId = floor(len * 16.0 + 0.5) * 0.37 + seed;
-  float detail = 1.0 - smoothstep(0.04, 0.22, max(fw.x, fw.y));
-  float below = eaveY - y;
-  float floorY = eaveY - levels * fh;
-  vec3 col = secAlbedo;
-  vec3 stone = secBasalt(vec2(along, y), detail);
-  vec3 trimCol = basaltFrames ? stone : mix(wall, vec3(0.8), 0.5) * 1.02;
-  float glass = 0.0;
-  float smooth_ = 0.0;
-  vec3 emissive = vec3(0.0);
-
-  if (!tower) {
-    vec3 paint = r3 < 0.4 ? mix(accent, wall, 0.45) : mix(wall * 0.5, vec3(0.2), 0.35);
-    vec3 socle = basaltSocle ? stone : paint;
-    col = mix(col, socle, secSpan(y, ground - 50.0, ground + 0.75, fw.y));
-  }
-  if (quoins && len > 4.5) {
-    float q = max(secSpan(along, 0.0, 0.36, fw.x), secSpan(along, len - 0.36, len, fw.x));
-    col = mix(col, stone, q);
-  }
-  if (facade != 3) {
-    float band = secSpan(below, 0.0, 0.24, fw.y);
-    col = mix(col, trimCol, band * 0.9);
-    col *= 1.0 - 0.25 * secSpan(below, 0.24, 0.5, fw.y) * exp(-max(below - 0.24, 0.0) * 6.0);
-  }
-
-  float fi = floor(below / fh);
-  float cy = (fi + 1.0) * fh - below;
-  bool inFloors = below > 0.0 && fi < levels - 0.5;
-  bool groundFloor = fi > levels - 1.5;
-
-  if (facade == 0 && inFloors) {
-    float margin = 0.5 + 0.25 * r2;
-    float usable = len - 2.0 * margin;
-    float n = floor(usable / mix(2.2, 3.0, r1) + 0.4);
-    if (n >= 1.0) {
-      float bw = usable / n;
-      float bi = clamp(floor((along - margin) / bw), 0.0, n - 1.0);
-      float cx = along - margin - (bi + 0.5) * bw;
-      vec2 p = vec2(cx, cy);
-      vec2 period = vec2(bw, fh);
-      vec2 wid = vec2(bi + edgeId * 3.1, fi + seed * 0.77);
-      float wr = secHash12(wid);
-      float wr2 = secHash12(wid + 41.3);
-      float ww = min(mix(0.95, 1.25, r3), bw - 0.9);
-      float wh = min(mix(1.45, 1.75, r2), fh - 1.35);
-      float sill = 0.95;
-      bool balcony = balconies && !groundFloor && (r4 < 0.5 || mod(bi, 2.0) < 0.5);
-      if (balcony) {
-        sill = 0.14;
-        wh = min(2.2, fh - 0.75);
-      }
-      bool doorOk = abs(ground - floorY) < 0.9;
-      float doorBay = floor(secHash12(vec2(edgeId, 3.3)) * n);
-      bool door = groundFloor && doorOk && len > 3.0 &&
-        ((abs(bi - doorBay) < 0.5 && secHash12(vec2(edgeId, 7.7)) < 0.75) || (shops && wr < 0.5));
-      if (door) {
-        sill = 0.03;
-        wh = min(2.2, fh - 0.5);
-        ww = min(shops ? 1.35 : 1.05, bw - 0.6);
-      }
-      vec2 lo = vec2(-0.5 * ww, sill);
-      vec2 hi = vec2(0.5 * ww, sill + wh);
-      float open = secRectP(p, lo, hi, fw, period);
-      float frame = secRectP(p, lo - 0.13, hi + vec2(0.13, 0.15), fw, period);
-      col = mix(col, trimCol, frame);
-      float under = secSpan(cx, lo.x, hi.x, fw.x) * step(cy, lo.y);
-      under *= exp(-max(lo.y - cy, 0.0) * 1.6);
-      col *= 1.0 - age * 0.4 * under * secNoise2(vec2(along * 9.0, seed)) * detail;
-
-      vec2 q = clamp((p - lo) / (hi - lo), 0.0, 1.0);
-      vec3 inner = SEC_GLASS;
-      float isGlass = 1.0;
-      float lit = step(wr, uLit * (0.35 + 1.3 * r4 * r4));
-      if (door) {
-        vec2 panel = abs(fract(q * vec2(2.0, 3.0)) - 0.5);
-        float inset = step(max(panel.x, panel.y), 0.36);
-        inner = accent * (0.75 + 0.3 * r2) * mix(1.0, 0.72 + 0.28 * inset, detail);
-        isGlass = 0.0;
-        lit = 0.0;
-        if (shops && wr2 < 0.6) {
-          float pane = step(0.3, q.y) * step(abs(q.x - 0.5), 0.4) * step(q.y, 0.92);
-          inner = mix(inner, SEC_GLASS, pane);
-          isGlass = pane;
-          lit = pane * step(wr, uLit * 1.6);
-        }
-      } else if (shutters && wr2 < 0.2) {
-        float louvre = 0.7 + 0.3 * step(0.5, fract(cy * 13.0));
-        inner = accent * mix(0.85, louvre, detail);
-        isGlass = 0.0;
-        lit = 0.0;
-      } else {
-        float drawn = step(wr2, 0.75) * step(1.0 - 0.9 * secHash12(wid + 7.7), q.y);
-        inner = mix(inner, vec3(0.5, 0.48, 0.43), drawn * 0.8);
-        float bar = max(
-          secSpan(cx, -0.03, 0.03, fw.x),
-          secSpan(cy, sill + wh * 0.62 - 0.03, sill + wh * 0.62 + 0.03, fw.y)
-        );
-        float rim = 1.0 - secRect(p, lo + 0.06, hi - 0.06, fw);
-        float sash = max(bar, rim) * detail;
-        vec3 sashCol = r4 < 0.7 ? vec3(0.8, 0.79, 0.76) : accent;
-        inner = mix(inner, sashCol, sash);
-        isGlass = (1.0 - sash) * (1.0 - drawn * 0.6);
-        vec3 warm = mix(vec3(1.0, 0.56, 0.22), vec3(1.0, 0.8, 0.5), wr2);
-        if (wr2 > 0.94) warm = vec3(0.5, 0.68, 1.0);
-        emissive += warm * lit * (1.0 - sash * 0.85) * mix(0.55 + 0.6 * q.y, 0.8, drawn);
-      }
-      inner *= 1.0 - 0.5 * secSpan(cy, hi.y - 0.14, hi.y, fw.y) * detail;
-      col = mix(col, inner, open);
-      glass = open * isGlass;
-      smooth_ = open;
-      emissive *= open;
-
-      if (shutters && !door && bw > ww + 1.5) {
-        float sx = abs(cx) - (0.5 * ww + 0.13);
-        float leaf = secSpanP(sx, 0.0, 0.46, fw.x, bw) * secSpanP(cy, lo.y, hi.y, fw.y, fh);
-        float louvre = 0.72 + 0.28 * step(0.5, fract(cy * 13.0));
-        col = mix(col, accent * mix(0.86, louvre, detail), leaf);
-      }
-      if (balcony) {
-        float reach = 0.5 * ww + 0.42;
-        float sx = secSpanP(cx, -reach, reach, fw.x, bw);
-        float bars = mix(step(fract(cx * 8.0), 0.2), 0.2, 1.0 - detail);
-        float rail = max(bars * secSpan(cy, 0.12, 1.0, fw.y), secSpan(cy, 0.96, 1.03, fw.y));
-        col = mix(col, vec3(0.012), sx * rail * 0.92);
-        glass *= 1.0 - sx * rail;
-        col = mix(col, SEC_BASALT * 1.6, sx * secSpanP(cy, 0.0, 0.12, fw.y, fh));
-      }
-      if (balconies && fi > 0.5 && (r4 < 0.5 || mod(bi, 2.0) < 0.5)) {
-        float reach = 0.5 * ww + 0.42;
-        float shade = secSpan(cx, -reach, reach, fw.x) * smoothstep(0.45, 0.0, fh - cy);
-        col *= 1.0 - 0.35 * shade * detail;
-      }
-    }
-  } else if ((facade == 1 || facade == 2) && inFloors) {
-    float margin = 0.25;
-    float usable = len - 2.0 * margin;
-    float n = floor(usable / (facade == 2 ? mix(3.2, 3.9, r1) : mix(2.7, 3.5, r1)) + 0.5);
-    if (n >= 1.0) {
-      float bw = usable / n;
-      float bi = clamp(floor((along - margin) / bw), 0.0, n - 1.0);
-      float cx = along - margin - (bi + 0.5) * bw;
-      vec2 p = vec2(cx, cy);
-      vec2 period = vec2(bw, fh);
-      vec2 wid = vec2(bi + edgeId * 3.1, fi + seed * 0.77);
-      float wr = secHash12(wid);
-      float wr2 = secHash12(wid + 41.3);
-      float lit = step(wr, uLit * (0.35 + 1.3 * r4 * r4));
-      vec3 warm = mix(vec3(1.0, 0.6, 0.26), vec3(1.0, 0.82, 0.55), wr2);
-      bool loggia = facade == 2 || secHash12(vec2(bi + edgeId, 5.0)) < 0.35;
-      if (groundFloor) {
-        vec2 lo = vec2(-0.5 * bw + 0.3, 0.12);
-        vec2 hi = vec2(0.5 * bw - 0.3, min(2.7, fh - 0.45));
-        float open = secRectP(p, lo, hi, fw, period);
-        float mullion = secSpan(abs(fract(cx / 1.3) - 0.5) * 1.3, 0.0, 0.035, fw.x) * detail;
-        col = mix(col, mix(SEC_GLASS, vec3(0.05), mullion), open);
-        glass = open * (1.0 - mullion);
-        smooth_ = open;
-        emissive += warm * step(wr, uLit * 1.4) * open * 0.7;
-      } else if (loggia) {
-        vec2 lo = vec2(-0.5 * bw + 0.13, 0.0);
-        vec2 hi = vec2(0.5 * bw - 0.13, fh - 0.3);
-        float open = secRectP(p, lo, hi, fw, period);
-        vec2 q = clamp((p - lo) / (hi - lo), 0.0, 1.0);
-        vec3 back = wall * 0.3 * (0.75 + 0.25 * q.y);
-        float pane = step(0.14, q.x) * step(q.x, 0.86) * step(cy, hi.y - 0.25);
-        back = mix(back, SEC_GLASS, pane * 0.9);
-        back = mix(back, vec3(0.3, 0.29, 0.27), pane * step(wr2, 0.4) * step(0.5, q.x) * 0.7);
-        vec3 glow = warm * lit * pane * 0.75;
-        float guard = secSpan(cy, 0.0, 1.05, fw.y);
-        float railTop = secSpan(cy, 1.0, 1.06, fw.y) * detail;
-        vec3 guardCol = facade == 2 ? vec3(0.32, 0.42, 0.46) : wall * 0.8;
-        back = mix(back, guardCol, guard * (facade == 2 ? 0.62 : 1.0));
-        back = mix(back, vec3(0.55), railTop);
-        glow *= 1.0 - guard * 0.5;
-        col = mix(col, back, open);
-        glass = open * max(pane * (1.0 - guard), facade == 2 ? guard * 0.8 : 0.0);
-        smooth_ = glass;
-        emissive += glow * open;
-      } else {
-        vec2 lo = vec2(-0.5 * bw + 0.1, 0.95);
-        vec2 hi = vec2(0.5 * bw - 0.1, fh - 0.7);
-        float open = secRectP(p, lo, hi, fw, period);
-        float mullion = max(
-          secSpan(abs(cx), 0.0, 0.03, fw.x),
-          1.0 - secRect(p, lo + 0.05, hi - 0.05, fw)
-        ) * detail;
-        float drawn = step(wr2, 0.5) * step(1.0 - 0.8 * wr, (cy - lo.y) / (hi.y - lo.y));
-        vec3 inner = mix(SEC_GLASS, vec3(0.5, 0.49, 0.46), drawn * 0.75);
-        inner = mix(inner, vec3(0.1), mullion);
-        col = mix(col, inner, open);
-        glass = open * (1.0 - mullion) * (1.0 - drawn * 0.6);
-        smooth_ = open;
-        emissive += warm * lit * open * (1.0 - mullion) * 0.8;
-      }
-    }
-  } else if (facade == 4) {
-    if (tower) {
-      float radius = min(0.6, len * 0.17);
-      vec2 p = vec2(along - 0.5 * len, y - (eaveY - 1.2 - 2.2 * radius));
-      float sd = secSlot(p, 2.2 * radius, radius);
-      float px = max(fw.x, fw.y);
-      col = mix(col, stone, clamp(0.5 - (sd - 0.16) / px, 0.0, 1.0));
-      col = mix(col, vec3(0.008), clamp(0.5 - sd / px, 0.0, 1.0));
-      col = mix(col, stone, secSpan(below, 0.0, 0.3, fw.y));
-    } else if (below > 0.0) {
-      float height = levels * fh;
-      float usable = len - 3.0;
-      float n = floor(usable / 4.6 + 0.5);
-      if (n >= 1.0 && height > 5.0) {
-        float bw = usable / n;
-        float bi = clamp(floor((along - 1.5) / bw), 0.0, n - 1.0);
-        float cx = along - 1.5 - (bi + 0.5) * bw;
-        float halfH = clamp(height * 0.19, 0.9, 2.4);
-        vec2 p = vec2(cx, y - (floorY + height * 0.58));
-        float sd = secSlot(p, halfH, 0.5);
-        float px = max(fw.x, fw.y);
-        float far = smoothstep(0.5, 1.5, px);
-        float open = mix(clamp(0.5 - sd / px, 0.0, 1.0), 0.03, far);
-        col = mix(col, stone, mix(clamp(0.5 - (sd - 0.16) / px, 0.0, 1.0), 0.05, far));
-        float pick = secHash12(floor(p * 5.0));
-        vec3 stained = mix(vec3(0.02, 0.03, 0.07), vec3(0.09, 0.03, 0.02), pick);
-        col = mix(col, stained, open);
-        glass = open * 0.6;
-        smooth_ = open;
-        emissive += vec3(1.0, 0.7, 0.35) * open * uLit * 0.5;
-      }
-    }
-  }
-
-  secAlbedo = col;
-  secRough = mix(secRough, 0.07, glass);
-  secRough = mix(secRough, 0.55, max(smooth_ - glass, 0.0));
-  secMapN = normalize(mix(secMapN, vec3(0.0, 0.0, 1.0), smooth_));
-  float farLit = smoothstep(0.35, 1.2, max(fw.x, fw.y));
-  secEmissive = emissive * mix(1.7, 2.4, farLit);
-  secGlass = glass;
-}
+${FACADE_GLSL}
 
 void secRoof(int surface) {
   float seed = secSeed();
@@ -393,18 +145,26 @@ void secRoof(int surface) {
   int flags = int(vSecStyle.z + 0.5);
   vec3 target = secLin(vSecTint.rgb);
   vec2 world = vSecWorldPos.xz;
-  if (surface == 2) {
-    vec2 uv = world * uWallScale * 0.8;
+  if (surface == ${Surface.RoofFlat}) {
+    vec2 uv = world * uScale.x * 0.8;
     vec3 tex = texture2D(uWallMap, uv).rgb;
-    vec3 col = target * tex;
+    vec3 mean = max(textureLod(uWallMap, vec2(0.5), 12.0).rgb, vec3(0.05));
+    vec3 col = target * clamp(tex / mean, 0.0, 1.6);
     col *= 0.82 + 0.3 * secFbm2(world * 0.6 + seed);
     col *= 1.0 - 0.3 * smoothstep(0.55, 0.85, secFbm2(world * 0.17 + seed * 3.0));
+    float tiled = step(target.g * 1.35, target.r);
+    vec2 slab = abs(fract(vSecUv / 0.3) - 0.5);
+    float px = max(fwidth(vSecUv.x), fwidth(vSecUv.y)) / 0.3;
+    float joint = smoothstep(0.5 - px - 0.03, 0.5, max(slab.x, slab.y));
+    col *= 1.0 - 0.35 * tiled * joint * (1.0 - smoothstep(0.3, 1.0, px));
+    col *= 1.0 + 0.16 * tiled * (secHash12(floor(vSecUv / 0.3)) - 0.5);
     secAlbedo = col;
-    secRough = 0.95;
+    secRough = 0.92;
     secMapN = texture2D(normalMap, uv).xyz * 2.0 - 1.0;
     return;
   }
-  if (surface == 4) {
+  bool roofB = (flags & 256) != 0;
+  if (surface == ${Surface.Ridge}) {
     float across = vSecUv.x;
     float segment = fract(vSecUv.y / 0.42);
     vec3 col = target * 0.92 * (0.72 + 0.34 * (1.0 - across * across));
@@ -415,10 +175,32 @@ void secRoof(int surface) {
     secMapN = normalize(vec3(across * 0.9, 0.0, 1.0));
     return;
   }
-  vec2 uv = (vSecUv + vec2(fract(seed * 0.173), fract(seed * 0.291)) * 2.0) * uRoofScale;
-  vec3 tex = texture2D(uRoofMap, uv).rgb;
-  vec3 orm = texture2D(uRoofOrm, uv).rgb;
-  vec3 rel = clamp(tex / max(uRoofMean, vec3(0.02)), 0.0, 2.4);
+  vec2 base = vSecUv + vec2(fract(seed * 0.173), fract(seed * 0.291)) * 2.0;
+  vec3 tex;
+  vec3 mean;
+  float ao = 1.0;
+  if (roofB) {
+    vec2 uv = base * uScale.w;
+    vec2 wrapped = vec2(uv.x, 0.045 + fract(uv.y) * 0.925);
+    vec2 dx = dFdx(uv);
+    vec2 dy = dFdy(uv);
+    tex = textureGrad(uRoofBMap, wrapped, dx, dy).rgb;
+    mean = textureLod(uRoofBMap, vec2(0.5), 12.0).rgb;
+    float moss = clamp((tex.g - max(tex.r, tex.b)) * 6.0, 0.0, 1.0);
+    tex = mix(tex, vec3(dot(tex, vec3(0.3333))) * vec3(1.0, 0.95, 0.78), moss * 0.75);
+    mean = mix(mean, vec3(dot(mean, vec3(0.3333))) * vec3(1.1, 0.9, 0.75), 0.6);
+    secMapN = textureGrad(uRoofBNormal, wrapped, dx, dy).xyz * 2.0 - 1.0;
+    secRough = 0.88;
+  } else {
+    vec2 uv = base * uScale.z;
+    tex = texture2D(uRoofMap, uv).rgb;
+    mean = textureLod(uRoofMap, vec2(0.5), 12.0).rgb;
+    vec3 orm = texture2D(uRoofOrm, uv).rgb;
+    ao = orm.r;
+    secRough = orm.g;
+    secMapN = texture2D(uRoofNormal, uv).xyz * 2.0 - 1.0;
+  }
+  vec3 rel = clamp(tex / max(mean, vec3(0.02)), 0.0, 2.4);
   vec3 col = (flags & 128) != 0 ? target * dot(rel, vec3(0.3333)) : target * rel;
   float macro = secFbm2(world * 0.23 + seed);
   col *= 1.0 - 0.4 * age * smoothstep(0.35, 0.8, macro);
@@ -426,20 +208,119 @@ void secRoof(int surface) {
   col *= 1.0 - 0.25 * age * smoothstep(0.5, 0.95, streak);
   float lichen = smoothstep(0.6, 0.8, secFbm2(world * 0.9 + 31.0 + seed));
   col = mix(col, vec3(0.3, 0.29, 0.2), lichen * age * 0.4);
-  secAlbedo = col * mix(1.0, orm.r, 0.6);
-  secRough = orm.g;
-  secMapN = texture2D(uRoofNormal, uv).xyz * 2.0 - 1.0;
+  col *= 0.8 + 0.2 * smoothstep(0.0, 0.35, vSecUv.y);
+  secAlbedo = col * mix(1.0, ao, 0.6);
+}
+
+/** Railings, glass balustrades, collectors, awnings, spire tiles and dressed stone. */
+void secFitting(int surface) {
+  vec3 tint = secLin(vSecTint.rgb);
+  float seed = secSeed();
+  vec2 uv = vec2(vSecUv.x, vSecUv.y - vSecParams.w);
+  vec2 fw = fwidth(vSecUv);
+  float px = max(fw.x, fw.y);
+  secMapN = vec3(0.0, 0.0, 1.0);
+  if (surface == ${Surface.Rail}) {
+    float cover;
+    if (vSecAccent.a * 255.0 > 0.5 && vSecAccent.a * 255.0 < 1.5) {
+      cover = secSpanP(fract(vSecUv.x / 0.24) * 0.24, 0.0, 0.075, fw.x, 0.24);
+      cover = max(cover, secSpanP(fract(vSecUv.y / 1.2) * 1.2, 0.0, 0.09, fw.y, 1.2));
+      secRough = 0.8;
+    } else {
+      float bar = secSpanP(fract(uv.x / 0.115) * 0.115, 0.0, 0.02, fw.x, 0.115);
+      float top = secSpan(uv.y, 0.875, 0.93, fw.y);
+      float mid = secSpan(uv.y, 0.74, 0.765, fw.y);
+      float foot = secSpan(uv.y, 0.0, 0.035, fw.y);
+      vec2 loop = vec2((fract(uv.x / 0.115 + 0.5) - 0.5) * 0.115, uv.y - 0.82);
+      float curl = 1.0 - smoothstep(0.006, 0.006 + px, abs(length(loop) - 0.04));
+      cover = max(max(bar * step(uv.y, 0.75), max(top, mid)), max(foot, curl));
+      secRough = 0.45;
+      secMetal = 0.6;
+    }
+    float far = smoothstep(0.02, 0.08, px);
+    if (cover < mix(0.5, secDither(), far)) discard;
+    secAlbedo = tint;
+    return;
+  }
+  if (surface == ${Surface.GlassRail}) {
+    float rail = secSpan(uv.y, 0.99, 1.06, fw.y);
+    float post = secSpanP(fract(vSecUv.x / 1.6) * 1.6, 0.0, 0.05, fw.x, 1.6);
+    float metal = max(rail, post);
+    secAlbedo = mix(tint * 0.16, vec3(0.5, 0.51, 0.52), metal);
+    secRough = mix(0.05, 0.4, metal);
+    secMetal = metal * 0.7;
+    secGlass = 0.55 * (1.0 - metal);
+    return;
+  }
+  if (surface == ${Surface.Solar}) {
+    vec2 panel = vec2(1.04, 1.63);
+    vec2 m = abs(fract(vSecUv / panel) - 0.5) * panel;
+    float frame = max(
+      secSpan(m.x, 0.5 * panel.x - 0.03, panel.x, fw.x),
+      secSpan(m.y, 0.5 * panel.y - 0.03, panel.y, fw.y)
+    );
+    vec2 c = abs(fract(vSecUv / 0.157) - 0.5);
+    float lines = (1.0 - smoothstep(0.02, 0.2, px)) * step(0.46, max(c.x, c.y));
+    vec3 cell = mix(vec3(0.008, 0.014, 0.04), vec3(0.03, 0.04, 0.07), lines);
+    secAlbedo = mix(cell, vec3(0.6, 0.61, 0.62), frame);
+    secRough = mix(0.08, 0.4, frame);
+    secMetal = frame * 0.8;
+    secGlass = (1.0 - frame) * 0.8;
+    return;
+  }
+  if (surface == ${Surface.Awning}) {
+    float striped = step(0.5, vSecAccent.a * 255.0) * step(vSecAccent.a * 255.0, 1.5);
+    float stripe = secSpanP(fract(vSecUv.x / 0.3) * 0.3, 0.0, 0.15, fw.x, 0.3);
+    vec3 col = mix(tint, vec3(0.82, 0.79, 0.7), striped * stripe);
+    col *= 0.9 + 0.1 * sin(vSecUv.x * 9.0 + seed) * sin(vSecUv.y * 5.0);
+    col *= 0.85 + 0.15 * secNoise2(vSecUv * 1.7 + seed);
+    secAlbedo = col;
+    secRough = 0.92;
+    return;
+  }
+  if (surface == ${Surface.Spire}) {
+    float s = 0.32;
+    vec2 d = vec2(vSecUv.x + vSecUv.y, vSecUv.x - vSecUv.y) / s;
+    vec2 id = floor(d);
+    float pick = mod(id.x + 2.0 * id.y, 3.0);
+    vec3 col = pick < 0.5 ? vec3(0.78, 0.77, 0.72)
+      : (pick < 1.5 ? vec3(0.05, 0.12, 0.3) : vec3(0.62, 0.42, 0.1));
+    vec2 f = abs(fract(d) - 0.5);
+    float joint = smoothstep(0.5 - px / s - 0.04, 0.5, max(f.x, f.y));
+    col = mix(col, vec3(0.3, 0.29, 0.27), joint * (1.0 - smoothstep(0.1, 0.5, px / s)));
+    col = mix(col, vec3(0.4, 0.41, 0.44), smoothstep(0.15, 0.6, px / s) * 0.7);
+    secAlbedo = col * (0.85 + 0.3 * secHash12(id + seed));
+    secRough = 0.3;
+    return;
+  }
+  vec3 block = secBasalt(vec2(vSecUv.x, vSecUv.y * 0.6), 1.0 - smoothstep(0.04, 0.22, px));
+  secAlbedo = block * (tint / SEC_BASALT) * 0.85;
+  secRough = 0.78;
+  secMapN = texture2D(normalMap, vSecUv * uScale.x).xyz * 2.0 - 1.0;
 }
 
 void secSurface() {
   int surface = int(mod(vSecStyle.x + 0.5, 16.0));
   secEmissive = vec3(0.0);
   secGlass = 0.0;
-  if (surface == 0 || surface == 3) {
+  secSunOcc = 1.0;
+  secAo = 1.0;
+  secMetal = 0.0;
+  if (surface == ${Surface.Wall} || surface == ${Surface.Plain}) {
     secPlaster(vSecUv.x, vSecUv.y, secSeed(), vSecTint.a, secLin(vSecTint.rgb));
-    if (surface == 0) secWall(vSecUv.x, vSecUv.y, fwidth(vSecUv));
-  } else {
+    if (surface == ${Surface.Wall}) {
+      vec3 n = normalize(vSecWorldNormal);
+      vec3 t = normalize(vec3(n.z, 0.0, -n.x) + vec3(1e-5, 0.0, 0.0));
+      vec3 v = normalize(cameraPosition - vSecWorldPos);
+      secVt = vec3(dot(v, t), v.y, dot(v, n));
+      secSt = vec3(dot(uSunDir, t), uSunDir.y, dot(uSunDir, n));
+      secWall(vSecUv.x, vSecUv.y, fwidth(vSecUv));
+    }
+  } else if (surface == ${Surface.RoofTile} || surface == ${Surface.RoofFlat} ||
+    surface == ${Surface.Ridge}) {
     secRoof(surface);
+  } else {
+    secFitting(surface);
   }
 }
 `;
@@ -447,56 +328,75 @@ void secSurface() {
 const FRAGMENT_EMISSIVE = /* glsl */ `
 {
   vec3 secView = normalize(cameraPosition - vSecWorldPos);
-  vec3 secN = normalize(vSecWorldNormal);
+  vec3 secN = inverseTransformDirection(normal, viewMatrix);
   vec3 secR = reflect(-secView, secN);
   float secFresnel = 0.04 + 0.96 * pow(1.0 - max(dot(secView, secN), 0.0), 5.0);
   vec3 secMirror = mix(uSky * 0.3, uSky, smoothstep(-0.1, 0.3, secR.y));
-  totalEmissiveRadiance += secEmissive + secGlass * secMirror * (0.03 + 0.5 * secFresnel);
+  #ifdef ENVMAP_TYPE_CUBE_UV
+    secMirror = textureCubeUV(envMap, envMapRotation * secR, 0.06).rgb * envMapIntensity;
+  #endif
+  secMirror *= mix(0.3, 1.0, smoothstep(-0.05, 0.3, secR.y));
+  totalEmissiveRadiance += secEmissive + secGlass * secMirror * (0.05 + 0.6 * secFresnel);
 }
 `;
 
-/** Mean colour of a texture in linear space; fallback if the pixels are not readable. */
-export function meanLinearColour(texture: Texture, fallback: Vector3): Vector3 {
-  const image = texture.image as { data?: ArrayLike<number> } | null;
-  const data = image?.data;
-  if (!data || data.length < 4) return fallback.clone();
-  const sum = new Vector3();
-  const step = Math.max(1, Math.floor(data.length / 4 / 4096)) * 4;
-  let count = 0;
-  for (let i = 0; i + 2 < data.length; i += step) {
-    sum.x += (data[i] / 255) ** 2.2;
-    sum.y += (data[i + 1] / 255) ** 2.2;
-    sum.z += (data[i + 2] / 255) ** 2.2;
-    count += 1;
-  }
-  return count > 0 ? sum.divideScalar(count) : fallback.clone();
+const FRAGMENT_LIGHT = /* glsl */ `
+reflectedLight.directDiffuse *= secSunOcc;
+reflectedLight.directSpecular *= secSunOcc;
+reflectedLight.indirectDiffuse *= secAo;
+`;
+
+/** Point the texture uniforms of the building material at the given sets. */
+export function applyBuildingTextures(
+  material: MeshStandardMaterial,
+  uniforms: BuildingUniforms,
+  sets: BuildingTextures,
+): void {
+  material.normalMap = sets.wall.normalMap;
+  uniforms.uWallMap.value = sets.wall.map;
+  uniforms.uWallOrm.value = sets.wall.roughnessMap;
+  uniforms.uStoneMap.value = sets.stone.map;
+  uniforms.uRoofMap.value = sets.roof.map;
+  uniforms.uRoofNormal.value = sets.roof.normalMap;
+  uniforms.uRoofOrm.value = sets.roof.roughnessMap;
+  uniforms.uRoofBMap.value = sets.roofB.map;
+  uniforms.uRoofBNormal.value = sets.roofB.normalMap;
+  uniforms.uScale.value.set(
+    1 / sets.wall.repeatMeters,
+    1 / sets.stone.repeatMeters,
+    1 / sets.roof.repeatMeters,
+    1 / sets.roofB.repeatMeters,
+  );
 }
 
 /** Create the shared building material and the uniforms to animate it. */
-export function createBuildingMaterial(
-  plaster: TextureSet,
-  roofTile: TextureSet,
-): { material: MeshStandardMaterial; uniforms: BuildingUniforms } {
+export function createBuildingMaterial(sets: BuildingTextures): {
+  material: MeshStandardMaterial;
+  uniforms: BuildingUniforms;
+} {
   const uniforms: BuildingUniforms = {
     uLit: { value: 0 },
     uSky: { value: new Color(0.5, 0.65, 0.8) },
-    uWallMap: { value: plaster.map },
-    uWallOrm: { value: plaster.roughnessMap },
-    uRoofMap: { value: roofTile.map },
-    uRoofNormal: { value: roofTile.normalMap },
-    uRoofOrm: { value: roofTile.roughnessMap },
-    uWallScale: { value: 1 / plaster.repeatMeters },
-    uRoofScale: { value: 1 / roofTile.repeatMeters },
-    uRoofMean: { value: meanLinearColour(roofTile.map, new Vector3(0.3, 0.11, 0.06)) },
+    uSunDir: { value: new Vector3(0, 1, 0) },
+    uScale: { value: new Vector4(1, 1, 1, 1) },
+    uWallMap: { value: null },
+    uWallOrm: { value: null },
+    uStoneMap: { value: null },
+    uRoofMap: { value: null },
+    uRoofNormal: { value: null },
+    uRoofOrm: { value: null },
+    uRoofBMap: { value: null },
+    uRoofBNormal: { value: null },
   };
   const material = new MeshStandardMaterial({
-    normalMap: plaster.normalMap,
+    normalMap: sets.wall.normalMap,
     roughness: 1,
     metalness: 0,
   });
   material.name = 'buildings';
+  applyBuildingTextures(material, uniforms, sets);
   extendMaterial(material, {
-    key: 'sec-buildings-1',
+    key: 'sec-buildings-2',
     uniforms,
     edit(shader) {
       addWorldVaryings(shader);
@@ -517,6 +417,11 @@ export function createBuildingMaterial(
         'roughnessmap_fragment',
         'roughnessFactor = secRough;',
       );
+      shader.fragmentShader = insertAfter(
+        shader.fragmentShader,
+        'metalnessmap_fragment',
+        'metalnessFactor = secMetal;',
+      );
       shader.fragmentShader = replaceChunk(
         shader.fragmentShader,
         'normal_fragment_maps',
@@ -527,7 +432,37 @@ export function createBuildingMaterial(
         'emissivemap_fragment',
         FRAGMENT_EMISSIVE,
       );
+      shader.fragmentShader = insertAfter(
+        shader.fragmentShader,
+        'lights_fragment_end',
+        FRAGMENT_LIGHT,
+      );
     },
   });
   return { material, uniforms };
+}
+
+/**
+ * Depth material for the shadow pass: railings and glass balustrades cast no shadow, they
+ * would otherwise shade like solid panels.
+ */
+export function createBuildingDepthMaterial(): MeshDepthMaterial {
+  const material = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
+  material.name = 'buildings-depth';
+  return extendMaterial(material, {
+    key: 'sec-buildings-depth-1',
+    edit(shader) {
+      shader.vertexShader = insertAfter(shader.vertexShader, 'common', 'attribute vec4 aStyle;');
+      shader.vertexShader = insertAfter(
+        shader.vertexShader,
+        'project_vertex',
+        /* glsl */ `
+float secSurface = mod(aStyle.x + 0.5, 16.0);
+if (secSurface > ${Surface.Rail - 0.5} && secSurface < ${Surface.GlassRail + 0.5}) {
+  gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+}
+`,
+      );
+    },
+  });
 }

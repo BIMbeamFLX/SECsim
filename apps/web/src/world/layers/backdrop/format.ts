@@ -18,6 +18,22 @@ export interface BackdropMeta {
   grid: { cols: number; rows: number; cell_m: number; x0_m: number; z0_m: number };
   height: { file: string; scale_m: number; offset_m: number };
   sea_level_m: number;
+  /** Settlement raster around the bay, if it was baked. */
+  town?: { file: string; cols: number; rows: number; cell_m: number; x0_m: number; z0_m: number };
+}
+
+/**
+ * Buildings per cell around the bay. Cell (col, row) covers x0 + col * cellM up to the next
+ * cell and likewise in z; row 0 is the north edge.
+ */
+export interface TownGrid {
+  cols: number;
+  rows: number;
+  cellM: number;
+  x0: number;
+  z0: number;
+  /** Number of buildings per cell, row-major, capped at 255. */
+  counts: Uint8Array;
 }
 
 /**
@@ -72,6 +88,19 @@ export function validateBackdropMeta(value: unknown): BackdropMeta {
   const grid = asObject(o.grid, 'backdrop.grid');
   const height = asObject(o.height, 'backdrop.height');
   if (typeof height.file !== 'string') fail('backdrop.height.file', 'string');
+  let town: BackdropMeta['town'];
+  if (o.town !== undefined && o.town !== null) {
+    const t = asObject(o.town, 'backdrop.town');
+    if (typeof t.file !== 'string') fail('backdrop.town.file', 'string');
+    town = {
+      file: t.file,
+      cols: asCount(t.cols, 'backdrop.town.cols'),
+      rows: asCount(t.rows, 'backdrop.town.rows'),
+      cell_m: asPositive(t.cell_m, 'backdrop.town.cell_m'),
+      x0_m: asNumber(t.x0_m, 'backdrop.town.x0_m'),
+      z0_m: asNumber(t.z0_m, 'backdrop.town.z0_m'),
+    };
+  }
   return {
     version: 1,
     origin: {
@@ -91,6 +120,21 @@ export function validateBackdropMeta(value: unknown): BackdropMeta {
       offset_m: asNumber(height.offset_m, 'backdrop.height.offset_m'),
     },
     sea_level_m: asNumber(o.sea_level_m, 'backdrop.sea_level_m'),
+    ...(town ? { town } : {}),
+  };
+}
+
+/** Wrap the bytes of the settlement raster; null if the size does not fit the meta. */
+export function decodeTown(buffer: ArrayBuffer, meta: BackdropMeta): TownGrid | null {
+  const town = meta.town;
+  if (!town || buffer.byteLength !== town.cols * town.rows) return null;
+  return {
+    cols: town.cols,
+    rows: town.rows,
+    cellM: town.cell_m,
+    x0: town.x0_m,
+    z0: town.z0_m,
+    counts: new Uint8Array(buffer),
   };
 }
 
@@ -127,11 +171,12 @@ export function sharesOrigin(meta: BackdropMeta, origin: { lon: number; lat: num
 /**
  * Load the backdrop from baseUrl (must end with a slash).
  * Returns null if the world has none (no file, or a dev server answering with index.html).
+ * The settlement raster is optional: town is null if it is missing or broken.
  */
 export async function loadBackdrop(
   baseUrl: string,
   fetchImpl: BackdropFetch = (url) => fetch(url),
-): Promise<{ meta: BackdropMeta; grid: BackdropGrid } | null> {
+): Promise<{ meta: BackdropMeta; grid: BackdropGrid; town: TownGrid | null } | null> {
   const response = await fetchImpl(`${baseUrl}backdrop.json`);
   if (!response.ok) return null;
   let json: unknown;
@@ -143,5 +188,15 @@ export async function loadBackdrop(
   const meta = validateBackdropMeta(json);
   const binary = await fetchImpl(`${baseUrl}${meta.height.file}`);
   if (!binary.ok) throw new BackdropFormatError(`${meta.height.file}: HTTP ${binary.status}`);
-  return { meta, grid: decodeBackdrop(await binary.arrayBuffer(), meta) };
+  const grid = decodeBackdrop(await binary.arrayBuffer(), meta);
+  let town: TownGrid | null = null;
+  if (meta.town) {
+    try {
+      const raster = await fetchImpl(`${baseUrl}${meta.town.file}`);
+      if (raster.ok) town = decodeTown(await raster.arrayBuffer(), meta);
+    } catch {
+      town = null;
+    }
+  }
+  return { meta, grid, town };
 }

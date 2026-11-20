@@ -1,5 +1,5 @@
 import { isQuality, type Quality } from './config';
-import type { Game, GameState } from './game';
+import type { Game, GameState, LayerInfo } from './game';
 import type { NpcInfo } from './npc/system';
 import type { AvatarInfo } from './player/avatar';
 import type { OrbitView, PhotoPose } from './player/camera';
@@ -25,6 +25,8 @@ export interface DebugApi {
   hideHud(hidden?: boolean): void;
   /** Scooter: mount(), dismount(), getState(), teleportTo(x, z), drive(input | null). */
   scooter: ScooterDebugApi;
+  /** What a layer reports about itself, e.g. layerInfo('props')[0].data.tableTennis. */
+  layerInfo(name: string): LayerInfo[];
   /** All NPCs with position and horizontal distance to the player, metres. */
   npcs(): NpcInfo[];
   /** Player figure: model name, dominant clip, loading state and gait figures. */
@@ -132,6 +134,7 @@ export function installDebugApi(game: Game): DebugApi {
       teleportTo: (x, z) => game.scooter.teleportTo(Number(x), Number(z)),
       drive: (input) => game.scooter.drive(input ?? null),
     },
+    layerInfo: (name) => game.layerInfo(String(name)),
     npcs: () => game.npcs(),
     avatar: () => game.avatar(),
   };

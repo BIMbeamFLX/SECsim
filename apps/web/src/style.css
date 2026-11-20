@@ -51,6 +51,71 @@ body {
   opacity: 0.85;
 }
 
+.hud-credits-button,
+.credits-view button {
+  pointer-events: auto;
+  padding: 1px 8px;
+  border: 1px solid rgb(242 244 247 / 45%);
+  border-radius: 4px;
+  background: rgb(8 14 24 / 70%);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.credits-view {
+  position: absolute;
+  top: 6vh;
+  left: 50%;
+  box-sizing: border-box;
+  width: min(760px, 92vw);
+  max-height: 88vh;
+  padding: 16px 22px;
+  overflow-y: auto;
+  transform: translateX(-50%);
+  border-radius: 8px;
+  background: rgb(8 14 24 / 92%);
+  pointer-events: auto;
+  user-select: text;
+}
+
+.credits-view[hidden] {
+  display: none;
+}
+
+.credits-view > button {
+  float: right;
+}
+
+.credits-view h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+
+.credits-view h3 {
+  margin: 14px 0 4px;
+  font-size: 13px;
+  color: #f7931a;
+}
+
+.credits-view ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.credits-view li {
+  margin-bottom: 5px;
+}
+
+.credits-view a {
+  color: #9fc5ff;
+}
+
+.credits-note {
+  opacity: 0.75;
+  font-size: 12px;
+}
+
 #overlay {
   position: fixed;
   inset: 0;

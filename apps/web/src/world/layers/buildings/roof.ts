@@ -274,3 +274,81 @@ export function insetRing(ring: readonly Vec2[], distanceM: number): Vec2[] | nu
   }
   return out;
 }
+
+/** Cross-section of a hip or gable roof on a rectangle. */
+export interface PitchProfile {
+  /** Half width across including the overhang, metres. */
+  f: number;
+  /** Half length of the eave along the long axis, metres. */
+  e: number;
+  /** Half length of the ridge, 0 for a pyramid. */
+  r: number;
+  /** Rise over run. */
+  t: number;
+  /** Height of the eave edge and of the ridge. */
+  ye: number;
+  yr: number;
+}
+
+/** Largest rise of a pitched roof above its eave, metres. */
+export const MAX_RISE_M = 4.5;
+
+/** Profile of the pitched roof the mesher builds on a rectangle whose walls end at y0. */
+export function pitchProfile(
+  rect: RoofRect,
+  pitchTan: number,
+  overhangM: number,
+  gable: boolean,
+  y0: number,
+): PitchProfile {
+  const f = rect.halfW + overhangM;
+  const t = Math.min(pitchTan, MAX_RISE_M / f);
+  const e = gable ? rect.halfL : rect.halfL + overhangM;
+  const ye = y0 - overhangM * t;
+  let r = gable ? e : e - f;
+  if (r < 0.25) r = 0;
+  return { f, e, r, t, ye, yr: ye + f * t };
+}
+
+/**
+ * Drop the vertices that lie on a straight wall: a run of edges becomes one edge while every
+ * skipped vertex stays within toleranceM of it. The result starts at a real corner.
+ */
+export function simplifyRing(ring: readonly Vec2[], toleranceM = 0.04): Vec2[] {
+  const n = ring.length;
+  if (n <= 3) return ring.map((p): Vec2 => [p[0], p[1]]);
+  const offLine = (a: Vec2, b: Vec2, p: Vec2): number => {
+    const dx = b[0] - a[0];
+    const dz = b[1] - a[1];
+    const length = Math.hypot(dx, dz);
+    if (length < 1e-9) return Math.hypot(p[0] - a[0], p[1] - a[1]);
+    const t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / (length * length);
+    if (t < 0 || t > 1) return Infinity;
+    return Math.abs((p[0] - a[0]) * dz - (p[1] - a[1]) * dx) / length;
+  };
+  let start = 0;
+  for (let i = 0; i < n; i += 1) {
+    if (offLine(ring[(i + n - 1) % n], ring[(i + 1) % n], ring[i]) > toleranceM) {
+      start = i;
+      break;
+    }
+  }
+  const out: Vec2[] = [];
+  let from = 0;
+  while (from < n) {
+    const a = ring[(start + from) % n];
+    out.push([a[0], a[1]]);
+    let to = from + 1;
+    while (to < n) {
+      const b = ring[(start + to + 1) % n];
+      let straight = true;
+      for (let k = from + 1; k <= to && straight; k += 1) {
+        straight = offLine(a, b, ring[(start + k) % n]) <= toleranceM;
+      }
+      if (!straight) break;
+      to += 1;
+    }
+    from = to;
+  }
+  return out.length >= 3 ? out : ring.map((p): Vec2 => [p[0], p[1]]);
+}

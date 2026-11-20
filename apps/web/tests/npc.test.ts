@@ -1,3 +1,4 @@
+import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Texture } from 'three';
 import { describe, expect, it } from 'vitest';
 import { NPC, NPCS } from '../src/npc/data';
 import { wrapText } from '../src/npc/label';
@@ -10,6 +11,7 @@ import {
   resolveNpcPosition,
   yawTowards,
 } from '../src/npc/logic';
+import { tintCharacter } from '../src/player/avatar/model';
 
 const BASE: NpcDef = { id: 'a', name: 'A', model: 'a.glb', facing: 0, lines: ['one', 'two'] };
 
@@ -97,6 +99,35 @@ describe('NPC data', () => {
     const offset = Math.hypot(gigi?.offsetX ?? 0, gigi?.offsetZ ?? 0);
     expect(offset).toBeGreaterThan(NPC.colliderRadiusM * 4);
     expect(offset).toBeLessThan(NPC.ranges.talkM);
+  });
+
+  it('places Pablo at location 2 as a recoloured stand-in, apart from Gigi', () => {
+    const pablo = NPCS.find((npc) => npc.id === 'pablo');
+    const gigi = NPCS.find((npc) => npc.id === 'gigi');
+    expect(pablo?.name).toBe('Pablo');
+    expect(pablo?.placeNr).toBe(2);
+    expect(pablo?.model).not.toBe(gigi?.model);
+    expect(pablo?.tint).toBeDefined();
+    expect(pablo?.lines.length).toBeGreaterThanOrEqual(2);
+    for (const line of pablo?.lines ?? []) expect(line.startsWith('[placeholder] ')).toBe(true);
+    const apart = Math.hypot(
+      (pablo?.offsetX ?? 0) - (gigi?.offsetX ?? 0),
+      (pablo?.offsetZ ?? 0) - (gigi?.offsetZ ?? 0),
+    );
+    expect(apart).toBeGreaterThan(NPC.ranges.talkM);
+    expect(apart).toBeLessThan(NPC.ranges.noticeM);
+  });
+
+  it('tints textured and self-lit parts, not the dark face', () => {
+    const body = new MeshStandardMaterial({ map: new Texture() });
+    const eyes = new MeshStandardMaterial({ color: 0xff0000, emissive: 0xff0000 });
+    const face = new MeshStandardMaterial({ color: 0x010101 });
+    const root = new Group();
+    for (const material of [body, eyes, face]) root.add(new Mesh(new BoxGeometry(), material));
+    tintCharacter(root, { body: [2, 1, 0.5], glow: 0x00ff00 });
+    expect(body.color.toArray()).toEqual([2, 1, 0.5]);
+    expect(eyes.emissive.getHex()).toBe(0x00ff00);
+    expect(face.color.getHex()).toBe(0x010101);
   });
 
   it('has unique ids and sane ranges', () => {

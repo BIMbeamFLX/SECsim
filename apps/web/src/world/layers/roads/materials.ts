@@ -58,6 +58,8 @@ export interface RoadMaterials {
   mid: MeshStandardMaterial;
   steps: MeshStandardMaterial;
   structure: MeshStandardMaterial;
+  /** Retaining walls: stone_wall if the registry has it, else the generated basalt. */
+  walls: MeshStandardMaterial;
   far: MeshStandardMaterial;
   /** Mean colour of every surface, linear RGB, for the distant ribbons. */
   colours: Record<SurfaceId, readonly [number, number, number]>;
@@ -115,6 +117,7 @@ varying vec3 vSecPos;
 varying float vSecOrder;
 uniform vec3 secMean[${SURFACES.length}];
 uniform float secContrast;
+uniform float secFarStart;
 ${NOISE_GLSL}
 float secLine(float d, float halfWidth, float aa) {
   float cover = 1.0 - smoothstep(halfWidth - aa, halfWidth + aa, abs(d));
@@ -125,6 +128,7 @@ float secLine(float d, float halfWidth, float aa) {
 const SURFACE_FRAGMENT_COLOUR = /* glsl */ `
 float secPaint = 0.0;
 float secFlat = 0.0;
+if (distance(cameraPosition, vSecPos) >= secFarStart) discard;
 {
   vec2 secP = vSecPos.xz;
   int secSurface = int(vSecOrder + 0.5);
@@ -222,6 +226,8 @@ interface SurfaceOptions {
   means: Vector3[];
   depthScale: number;
   polygonOffsetUnits: number;
+  /** Distance from which the distant ribbons take over; shared with their material. */
+  farStart: IUniform<number>;
 }
 
 function surfaceMaterial(options: SurfaceOptions): MeshStandardMaterial {
@@ -252,6 +258,7 @@ function surfaceMaterial(options: SurfaceOptions): MeshStandardMaterial {
       secDepthScale: { value: options.depthScale },
       secMean: { value: options.means },
       secContrast: { value: options.contrast },
+      secFarStart: options.farStart,
     },
     edit(shader) {
       shader.vertexShader = insertAfter(shader.vertexShader, 'common', SURFACE_VERTEX_PARS);
@@ -372,10 +379,14 @@ export function createRoadMaterials(textures: TextureRegistry, quality: Quality)
   const colours = {} as Record<SurfaceId, readonly [number, number, number]>;
   const means = SURFACES.map((surface, order) => {
     const [r, g, b] = SURFACE_LOOK[surface].tint;
-    const mean = meanColour(sets[order].map, new Color().setRGB(r, g, b));
+    const file = sets[order].meanColor;
+    const mean = file
+      ? ([file[0] * r, file[1] * g, file[2] * b] as const)
+      : meanColour(sets[order].map, new Color().setRGB(r, g, b));
     colours[surface] = mean ?? FALLBACK_COLOUR[surface];
     return new Vector3(...colours[surface]);
   });
+  const farStart: IUniform<number> = { value: 1e9 };
   const surfaces = {} as Record<SurfaceId, MeshStandardMaterial>;
   SURFACES.forEach((surface, order) => {
     const look = SURFACE_LOOK[surface];
@@ -388,6 +399,7 @@ export function createRoadMaterials(textures: TextureRegistry, quality: Quality)
       means,
       depthScale: DEPTH_SCALE_BASE[quality],
       polygonOffsetUnits: -2 - 2 * order,
+      farStart,
     });
     surfaces[surface].name = `road-${surface}`;
   });
@@ -399,17 +411,20 @@ export function createRoadMaterials(textures: TextureRegistry, quality: Quality)
     means,
     depthScale: DEPTH_SCALE_BASE[quality],
     polygonOffsetUnits: -2,
+    farStart,
   });
   mid.name = 'road-mid';
-  const farStart: IUniform<number> = { value: 0 };
   const steps = structureMaterial(textures.get('concrete'), 'steps', 0xa9a49b);
   const structure = structureMaterial(textures.get('concrete'), 'concrete', 0xffffff);
+  const wallSet = textures.get(textures.has('stone_wall') ? 'stone_wall' : 'basalt_rock');
+  const walls = structureMaterial(wallSet, 'walls', 0xd8d2c8);
   const far = farMaterial(farStart);
   return {
     surfaces,
     mid,
     steps,
     structure,
+    walls,
     far,
     colours,
     farStart,
@@ -418,6 +433,7 @@ export function createRoadMaterials(textures: TextureRegistry, quality: Quality)
       mid.dispose();
       steps.dispose();
       structure.dispose();
+      walls.dispose();
       far.dispose();
     },
   };

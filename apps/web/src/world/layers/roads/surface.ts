@@ -2,6 +2,7 @@
  * Road surfaces of one terrain tile: ribbons cut along the terrain triangles so that they lie
  * exactly in the ground, plus the tops of bridge decks. Pure functions, no three dependency.
  */
+import { CutIndex, emitUncovered, makeCutShape, type CutShape } from './cut';
 import {
   clipToTerrain,
   drapeHeight,
@@ -66,8 +67,11 @@ export function segmentFeature(plan: RoadPlan, segment: number): number {
   return plan.style.lanes > 0 ? Math.min(plan.style.lanes, 5) : FEATURE_WORN;
 }
 
-/** Lift of the lowest surface above the terrain, metres. */
-export const SURFACE_LIFT_M = 0.004;
+/**
+ * Lift of the lowest surface above the terrain, metres. Overlapping surfaces are cut apart
+ * (cut.ts), so the lifts below only order the hairline overlap that hides the cut.
+ */
+export const SURFACE_LIFT_M = 0.015;
 /** Extra lift per surface in draw order, metres. */
 export const SURFACE_STEP_M = 0.012;
 /** Extra lift per priority step within a surface, metres. */
@@ -96,7 +100,6 @@ interface Frame {
 }
 
 const quad = new Float64Array(8);
-const tri = new Float64Array(6);
 const normal = [0, 1, 0];
 
 function isConvex(points: Float64Array, count: number): boolean {
@@ -210,33 +213,51 @@ export function buildTileSurfaces(
     return !(hiX < minX || loX > maxX || hiZ < minZ || loZ > maxZ);
   }
 
-  function drapeRibbon(
+  interface Item {
+    plan: RoadPlan;
+    surface: SurfaceId;
+    segment: number;
+    feature: number;
+    detail: boolean;
+    shape: CutShape;
+  }
+  const items: Item[] = [];
+
+  /**
+   * Rank of a piece of ribbon: base roads over detail paths, then by surface, class priority
+   * and plan; within a plan the carriageway beats the pavement and earlier segments win.
+   */
+  function rankOf(plan: RoadPlan, surface: SurfaceId, detail: boolean, top: number, at: number) {
+    const group = ((detail ? 0 : 1) * SURFACES.length + SURFACES.indexOf(surface)) * 8 + plan.prio;
+    return ((group * 16384 + (plan.index % 16384)) * 2 + top) * 4096 + (4095 - (at % 4096));
+  }
+
+  function collectRibbon(
     plan: RoadPlan,
     shape: RibbonShape,
     surface: SurfaceId,
     feature: (segment: number) => number,
     detail: boolean,
+    top: number,
   ): void {
-    acc = target(surface);
-    frame.half = plan.style.widthM / 2;
-    frame.detail = detail;
-    frame.lift =
-      SURFACE_LIFT_M + SURFACES.indexOf(surface) * SURFACE_STEP_M + plan.prio * PRIORITY_STEP_M;
     const packed = 8 * plan.prio + 64 * SURFACES.indexOf(surface);
+    const add = (points: Float64Array, segment: number, value: number, at: number): void => {
+      const rank = rankOf(plan, surface, detail, top, at);
+      const item = { plan, surface, segment, feature: value, detail };
+      items.push({ ...item, shape: makeCutShape(points, rank) });
+    };
     for (let i = 0; i < plan.line.length - 1; i += 1) {
       if (plan.hidden[i] || !loadQuad(shape, i)) continue;
-      setFrame(plan, i);
-      frame.feature = feature(i) + packed;
+      const value = feature(i) + packed;
       if (isConvex(quad, 4)) {
-        clipToTerrain(drape, quad, 4, range, sink);
+        add(quad.slice(), i, value, i);
       } else {
-        tri.set(quad.subarray(0, 6));
-        clipToTerrain(drape, tri, 3, range, sink);
-        tri.set(quad.subarray(4, 8), 2);
-        clipToTerrain(drape, tri, 3, range, sink);
+        add(quad.slice(0, 6), i, value, i);
+        const second = quad.slice(0, 6);
+        second.set(quad.subarray(4, 8), 2);
+        add(second, i, value, i);
       }
     }
-    frame.feature = packed;
     for (let f = 0; f < shape.fans.length; f += 1) {
       const fan = shape.fans[f];
       const segment = shape.fanSegments[f];
@@ -244,8 +265,26 @@ export function buildTileSurfaces(
       if (fan[0] < minX - 20 || fan[0] > maxX + 20 || fan[1] < minZ - 20 || fan[1] > maxZ + 20) {
         continue;
       }
-      setFrame(plan, segment);
-      clipToTerrain(drape, fan, fan.length / 2, range, sink);
+      add(fan, segment, packed, 4095);
+    }
+  }
+
+  function drapeItems(): void {
+    const index = new CutIndex(items.map((item) => item.shape));
+    const piece = new Float64Array(32);
+    for (const item of items) {
+      const { plan, surface } = item;
+      acc = target(surface);
+      frame.half = plan.style.widthM / 2;
+      frame.detail = item.detail;
+      frame.lift =
+        SURFACE_LIFT_M + SURFACES.indexOf(surface) * SURFACE_STEP_M + plan.prio * PRIORITY_STEP_M;
+      frame.feature = item.feature;
+      setFrame(plan, item.segment);
+      emitUncovered(item.shape, index, (points, count) => {
+        for (let k = 0; k < count * 2; k += 1) piece[k] = points[k];
+        clipToTerrain(drape, piece, count, range, sink);
+      });
     }
   }
 
@@ -290,20 +329,22 @@ export function buildTileSurfaces(
       continue;
     }
     if (plan.mode === 'steps') {
-      drapeRibbon(plan, planRibbon(plan, -0.05), 'cobble', () => 0, plan.style.widthM < 3);
+      collectRibbon(plan, planRibbon(plan, -0.05), 'cobble', () => 0, plan.style.widthM < 3, 1);
       continue;
     }
     if (plan.style.sidewalkM > 0) {
-      drapeRibbon(plan, planRibbon(plan, plan.style.sidewalkM), 'calcada', () => 1, false);
+      collectRibbon(plan, planRibbon(plan, plan.style.sidewalkM), 'calcada', () => 1, false, 0);
     }
-    drapeRibbon(
+    collectRibbon(
       plan,
       planRibbon(plan),
       plan.style.surface,
       (segment) => segmentFeature(plan, segment),
       plan.style.detail,
+      1,
     );
   }
+  drapeItems();
 
   const out: TileSurfaces = {};
   for (const surface of SURFACES) {

@@ -151,6 +151,14 @@ export function validateMeta(value: unknown): WorldMeta {
         ]),
       ),
     },
+    revision: optional(o.revision, 'meta.revision', asNumber),
+    roadmask: optional(o.roadmask, 'meta.roadmask', (value, path) => {
+      const mask = asObject(value, path);
+      return {
+        file: asString(mask.file, `${path}.file`),
+        scale: asPositive(mask.scale, `${path}.scale`),
+      };
+    }),
     sea_level_m: asNumber(o.sea_level_m, 'meta.sea_level_m'),
     generated_at: asString(o.generated_at, 'meta.generated_at'),
     sources: asArray(o.sources, 'meta.sources').map((s, i) =>
@@ -310,6 +318,13 @@ export function decodeLandcover(buffer: ArrayBuffer, meta: WorldMeta): Uint8Arra
   return new Uint8Array(buffer);
 }
 
+/** Wrap roadmask.u8; a missing or mis-sized file yields zeros (natural ground everywhere). */
+export function decodeRoadmask(buffer: ArrayBuffer | null, meta: WorldMeta): Uint8Array {
+  const count = meta.grid.cols * meta.grid.rows;
+  if (!buffer || buffer.byteLength !== count) return new Uint8Array(count);
+  return new Uint8Array(buffer);
+}
+
 async function fetchChecked(fetchImpl: FetchLike, url: string): Promise<Response> {
   const response = await fetchImpl(url);
   if (!response.ok) throw new WorldFormatError(`${url}: HTTP ${response.status}`);
@@ -341,10 +356,14 @@ export async function loadWorld(
   fetchImpl: FetchLike = (url) => fetch(url),
 ): Promise<WorldData> {
   const meta = validateMeta(await fetchJson(fetchImpl, `${baseUrl}meta.json`));
-  const [heightBuffer, landcoverBuffer, buildings, roads, features, locations] =
+  const roadmask = meta.roadmask
+    ? fetchBinary(fetchImpl, `${baseUrl}${meta.roadmask.file}`).catch(() => null)
+    : Promise.resolve(null);
+  const [heightBuffer, landcoverBuffer, roadmaskBuffer, buildings, roads, features, locations] =
     await Promise.all([
       fetchBinary(fetchImpl, `${baseUrl}${meta.height.file}`),
       fetchBinary(fetchImpl, `${baseUrl}${meta.landcover.file}`),
+      roadmask,
       fetchJson(fetchImpl, `${baseUrl}buildings.json`),
       fetchJson(fetchImpl, `${baseUrl}roads.json`),
       fetchJson(fetchImpl, `${baseUrl}features.json`),
@@ -354,6 +373,7 @@ export async function loadWorld(
     meta,
     heights: decodeHeights(heightBuffer, meta),
     landcover: decodeLandcover(landcoverBuffer, meta),
+    roadmask: decodeRoadmask(roadmaskBuffer, meta),
     buildings: validateBuildings(buildings),
     roads: validateRoads(roads),
     features: validateFeatures(features),

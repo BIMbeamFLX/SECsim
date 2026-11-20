@@ -1,5 +1,15 @@
-import { AmbientLight, Color, Fog, Group, MathUtils, Matrix4, Vector3 } from 'three';
-import { CONFIG } from '../../config';
+import {
+  AmbientLight,
+  Color,
+  Fog,
+  Group,
+  MathUtils,
+  Matrix4,
+  type ToneMapping,
+  Vector3,
+} from 'three';
+import { CONFIG, type Quality } from '../../config';
+import { installSceneToneMapping, uninstallSceneToneMapping } from '../../render/post';
 import { createSunShadows, type SunShadows } from '../../render/shadows';
 import type { Layer, WorldContext } from '../context';
 import {
@@ -20,29 +30,51 @@ import {
 import { createSkyDome, type SkyDome } from './sky/dome';
 import { createSkyEnvironment, type SkyEnvironment } from './sky/environment';
 import { installAerialPerspective, uninstallAerialPerspective, visibilityM } from './sky/fog';
+import { loadSkyHdri, type SkyHdri } from './sky/hdri';
+import {
+  adaptExposure,
+  blueHour,
+  BOUNCE_ALBEDO,
+  exposureFactor,
+  groundLight,
+  hdriWeights,
+  lampsOn,
+  luminance,
+  meteredIlluminance,
+  SKY_FILL,
+  SKY_FILL_WHITEN,
+  SKY_GAIN,
+  SUN_IRRADIANCE,
+  twilightGain,
+} from './sky/lighting';
 
-/** Sun irradiance above the atmosphere in scene units (a white wall in the sun is about 1). */
-const SUN_IRRADIANCE = 5.2;
-/** Artistic gain on the sky radiance; single scattering alone is too dark. */
-const SKY_GAIN = 2.8;
 /** Radiance of the sun disc relative to its irradiance; far below the real value. */
 const SUN_DISC_GAIN = 30;
 /** Irradiance of the full moon in scene units; far above the real 1e-6 of the sun. */
-const MOON_IRRADIANCE = 0.7;
+const MOON_IRRADIANCE = 0.34;
 /** Radiance of the lit moon disc at night. */
-const MOON_DISC_RADIANCE = 2.2;
-const MOON_TINT: Rgb = [0.62, 0.76, 1.0];
-/** Sky glow without sun and moon: airglow plus the lights of the town. */
-const NIGHT_ZENITH: Rgb = [0.018, 0.03, 0.066];
-const NIGHT_HORIZON: Rgb = [0.042, 0.054, 0.09];
-/** Factor on CONFIG.render.toneMappingExposure by day: sunlit white walls end up near white. */
-const DAY_EXPOSURE = 1.4;
-/** Factor on the exposure in full night. */
-const NIGHT_EXPOSURE = 2.6;
-/** Average ground colour seen by the environment map. */
-const GROUND_ALBEDO: Rgb = [0.16, 0.17, 0.13];
+const MOON_DISC_RADIANCE = 1.1;
+const MOON_TINT: Rgb = [0.66, 0.78, 1.0];
+/** Sky without sun and moon: airglow and the town's light scattered overhead. */
+const NIGHT_ZENITH: Rgb = [0.0055, 0.009, 0.019];
+const NIGHT_HORIZON: Rgb = [0.014, 0.018, 0.03];
+/** Sky radiance of the blue hour at its peak, added to the model. */
+const BLUE_HOUR_ZENITH: Rgb = [0.02, 0.042, 0.115];
+const BLUE_HOUR_HORIZON: Rgb = [0.05, 0.068, 0.125];
+/** Brightness of the stars; the night exposure is high, so they stay small points. */
+const STAR_INTENSITY = 0.5;
+/** Radiance of the warm glow the town's lamps leave low in the night sky. */
+const CITY_GLOW: Rgb = [0.05, 0.034, 0.019];
+/** Irradiance the town's lamps add everywhere at night; keeps the ground readable. */
+const TOWN_LIGHT: Rgb = [0.21, 0.19, 0.16];
+/** Factor on CONFIG.render.toneMappingExposure at noon: sunlit white walls stay below white. */
+const DAY_EXPOSURE = 2.3;
+/** Photographed skies used for the fill light, relative to the app base. */
+const HDRI_DIR = 'assets/hdri/';
+/** Width of the sky tables built from the photographed skies, texels. */
+const HDRI_WIDTH: Record<Quality, number> = { low: 256, medium: 512, high: 1024 };
 /** Rebuild the atmosphere table when the sun moved by this much, radians. */
-const LUT_STEP_RAD = 0.004;
+const LUT_STEP_RAD = 0.002;
 /** Recapture the environment map at most this often, seconds. */
 const ENV_MIN_INTERVAL_S = 0.3;
 /** Recapture the environment map at least this often for the drifting clouds, seconds. */
@@ -53,8 +85,6 @@ const CLOUD_TILE_M = 2600;
 const LEGACY_SUN_DISTANCE_M = 1500;
 /** The haze over a few kilometres is bluer than the horizon; half of it is sampled here. */
 const HAZE_SAMPLE_ELEVATION_RAD = 0.22;
-/** Share of the light arriving on the ground that comes back as diffuse fill from all sides. */
-const BOUNCE_FRACTION = 0.1;
 
 /** Distance along the view direction to terrain or sea, metres; capped. */
 function viewDistanceToGround(ctx: WorldContext, forward: Vector3): number {
@@ -71,7 +101,9 @@ function viewDistanceToGround(ctx: WorldContext, forward: Vector3): number {
 
 /**
  * Sky, light and atmosphere driven by ctx.env.sunDirection: scattering sky with sun, moon,
- * stars and clouds, cascaded sun or moon shadows, image based ambient light, haze and exposure.
+ * stars and clouds, cascaded sun or moon shadows, image based fill light (the model's sky
+ * blended with photographed skies when present), bounce light, haze, tone curve and an
+ * exposure that follows the light level.
  */
 export function createSkyLayer(date: Partial<SkyDate> = {}): Layer {
   let root: Group | null = null;
@@ -84,6 +116,11 @@ export function createSkyLayer(date: Partial<SkyDate> = {}): Layer {
   let lut: SkyLut | null = null;
   let legacySunVisible = true;
   let baseExposure = 1;
+  let exposure = 0;
+  let toneMappingBefore: ToneMapping | null = null;
+  let hdriDay: SkyHdri | null = null;
+  let hdriGolden: SkyHdri | null = null;
+  let generation = 0;
   let envAge = Infinity;
   let envDirty = true;
 
@@ -91,6 +128,8 @@ export function createSkyLayer(date: Partial<SkyDate> = {}): Layer {
   const sunLight = new Color();
   let sunLightIntensity = 0;
   const skyLight = new Color();
+  const nightZenith: Rgb = [0, 0, 0];
+  const nightHorizon: Rgb = [0, 0, 0];
   const horizon = new Color();
   const hazeColor = new Color();
   const keyDirection = new Vector3(0, 1, 0);
@@ -114,27 +153,32 @@ export function createSkyLayer(date: Partial<SkyDate> = {}): Layer {
     if (strongest > 1e-5) {
       sunLight.setRGB(through[0] / strongest, through[1] / strongest, through[2] / strongest);
     } else sunLight.setRGB(1, 0.5, 0.25);
-    const gain = SUN_IRRADIANCE * SKY_GAIN;
+    const gain = SUN_IRRADIANCE * SKY_GAIN * twilightGain(sunElevation);
+    const blue = blueHour(sunElevation);
+    for (const c of [0, 1, 2] as const) {
+      nightZenith[c] = NIGHT_ZENITH[c] + BLUE_HOUR_ZENITH[c] * blue;
+      nightHorizon[c] = NIGHT_HORIZON[c] + BLUE_HOUR_HORIZON[c] * blue;
+    }
     const side = sampleSky(lut, 0.035, Math.PI / 2);
     const front = sampleSky(lut, 0.035, Math.PI / 5);
     horizon.setRGB(
-      gain * (0.7 * side[0] + 0.3 * front[0]) + NIGHT_HORIZON[0],
-      gain * (0.7 * side[1] + 0.3 * front[1]) + NIGHT_HORIZON[1],
-      gain * (0.7 * side[2] + 0.3 * front[2]) + NIGHT_HORIZON[2],
+      gain * (0.7 * side[0] + 0.3 * front[0]) + nightHorizon[0],
+      gain * (0.7 * side[1] + 0.3 * front[1]) + nightHorizon[1],
+      gain * (0.7 * side[2] + 0.3 * front[2]) + nightHorizon[2],
     );
     const above = sampleSky(lut, HAZE_SAMPLE_ELEVATION_RAD, Math.PI / 2);
     hazeColor
       .setRGB(
-        gain * above[0] + NIGHT_HORIZON[0],
-        gain * above[1] + NIGHT_HORIZON[1],
-        gain * above[2] + NIGHT_HORIZON[2],
+        gain * above[0] + nightHorizon[0],
+        gain * above[1] + nightHorizon[1],
+        gain * above[2] + nightHorizon[2],
       )
       .lerp(horizon, 0.5);
     const irradiance = skyIrradiance(lut);
     skyLight.setRGB(
-      gain * irradiance[0] + Math.PI * NIGHT_ZENITH[0],
-      gain * irradiance[1] + Math.PI * NIGHT_ZENITH[1],
-      gain * irradiance[2] + Math.PI * NIGHT_ZENITH[2],
+      gain * irradiance[0] + Math.PI * nightZenith[0],
+      gain * irradiance[1] + Math.PI * nightZenith[1],
+      gain * irradiance[2] + Math.PI * nightZenith[2],
     );
     dome.uniforms.sunE.setRGB(gain, gain, gain);
     dome.uniforms.sunDisc.setRGB(
@@ -177,9 +221,10 @@ export function createSkyLayer(date: Partial<SkyDate> = {}): Layer {
     uniforms.moonDir.copy(moonDirection);
     const moonDisc = MOON_DISC_RADIANCE * moonUp * (0.3 + 0.7 * night);
     uniforms.moonColor.copy(moonColor).multiplyScalar(moonDisc);
-    uniforms.nightZenith.setRGB(...NIGHT_ZENITH);
-    uniforms.nightHorizon.setRGB(...NIGHT_HORIZON);
-    uniforms.starIntensity.value = deepNight * (1 - 0.45 * moonUp * moon.illumination);
+    uniforms.nightZenith.setRGB(...nightZenith);
+    uniforms.nightHorizon.setRGB(...nightHorizon);
+    uniforms.starIntensity.value =
+      STAR_INTENSITY * deepNight * (1 - 0.45 * moonUp * moon.illumination);
     uniforms.time.value = ctx.time.elapsed;
     const drift = (ctx.weather.windSpeedMps * CLOUD_WIND_FACTOR * dt) / CLOUD_TILE_M;
     uniforms.cloudOffset.x -= ctx.weather.windDirection.x * drift;
@@ -188,18 +233,41 @@ export function createSkyLayer(date: Partial<SkyDate> = {}): Layer {
     uniforms.keyDir.copy(keyDirection);
     uniforms.cloudLight.copy(keyColor).multiplyScalar(keyIntensity / Math.PI);
     uniforms.cloudAmbient.copy(skyLight).multiplyScalar(0.8 / Math.PI);
-    const keyOnGround = keyIntensity * Math.max(keyDirection.y, 0);
-    uniforms.ground.setRGB(
-      (GROUND_ALBEDO[0] * (keyColor.r * keyOnGround + skyLight.r)) / Math.PI,
-      (GROUND_ALBEDO[1] * (keyColor.g * keyOnGround + skyLight.g)) / Math.PI,
-      (GROUND_ALBEDO[2] * (keyColor.b * keyOnGround + skyLight.b)) / Math.PI,
+    const lamps = lampsOn(ctx.env.daylight);
+    const keyElevation = Math.asin(MathUtils.clamp(keyDirection.y, -1, 1));
+    const light = groundLight(
+      [keyColor.r * keyIntensity, keyColor.g * keyIntensity, keyColor.b * keyIntensity],
+      keyElevation,
+      [skyLight.r, skyLight.g, skyLight.b],
     );
+    uniforms.ground.setRGB(
+      (BOUNCE_ALBEDO[0] * (light.key[0] + light.sky[0] + TOWN_LIGHT[0] * lamps)) / Math.PI,
+      (BOUNCE_ALBEDO[1] * (light.key[1] + light.sky[1] + TOWN_LIGHT[1] * lamps)) / Math.PI,
+      (BOUNCE_ALBEDO[2] * (light.key[2] + light.sky[2] + TOWN_LIGHT[2] * lamps)) / Math.PI,
+    );
+    uniforms.cityGlow.setRGB(CITY_GLOW[0] * lamps, CITY_GLOW[1] * lamps, CITY_GLOW[2] * lamps);
+    uniforms.fillGain.value = SKY_FILL;
+    uniforms.fillWhiten.value = SKY_FILL_WHITEN;
     if (bounce) {
       bounce.color.setRGB(
-        BOUNCE_FRACTION * (keyColor.r * keyOnGround + skyLight.r),
-        BOUNCE_FRACTION * (keyColor.g * keyOnGround + skyLight.g),
-        BOUNCE_FRACTION * (keyColor.b * keyOnGround + skyLight.b),
+        light.bounce[0] + TOWN_LIGHT[0] * lamps,
+        light.bounce[1] + TOWN_LIGHT[1] * lamps,
+        light.bounce[2] + TOWN_LIGHT[2] * lamps,
       );
+    }
+    const weights = hdriWeights(sunElevation);
+    const fillTarget = luminance(light.sky);
+    const sunAzimuth = Math.atan2(sun.z, sun.x);
+    uniforms.hdriDayMap.value = hdriDay?.texture ?? null;
+    uniforms.hdriGoldenMap.value = hdriGolden?.texture ?? null;
+    for (const [hdri, weight, out] of [
+      [hdriDay, weights.day, uniforms.hdriDay],
+      [hdriGolden, weights.golden, uniforms.hdriGolden],
+    ] as const) {
+      const measured = hdri ? luminance(hdri.irradiance) : 0;
+      if (hdri && measured > 0 && weight > 0) {
+        out.set((weight * fillTarget) / measured, hdri.sunAzimuth - sunAzimuth, weight);
+      } else out.set(0, 0, 0);
     }
     const p = celestialPole(skyDate.latitudeDeg);
     pole.set(p.x, p.y, p.z);
@@ -229,7 +297,13 @@ export function createSkyLayer(date: Partial<SkyDate> = {}): Layer {
     ctx.env.horizonColor.copy(horizon);
     fog.color.copy(hazeColor);
     fog.far = visibilityM(ctx.weather.haze);
-    const exposure = MathUtils.lerp(DAY_EXPOSURE, NIGHT_EXPOSURE, night);
+    const fill = luminance(light.sky) + luminance(light.bounce) + luminance(TOWN_LIGHT) * lamps;
+    const metered = meteredIlluminance(
+      keyIntensity * luminance([keyColor.r, keyColor.g, keyColor.b]),
+      keyElevation,
+      fill,
+    );
+    exposure = adaptExposure(exposure, DAY_EXPOSURE * exposureFactor(metered), dt);
     ctx.renderer.toneMappingExposure = baseExposure * exposure;
 
     envAge += dt;
@@ -253,6 +327,26 @@ export function createSkyLayer(date: Partial<SkyDate> = {}): Layer {
       skyDate.longitudeDeg = date.longitudeDeg ?? ctx.data.meta.origin.lon;
       installAerialPerspective();
       baseExposure = CONFIG.render.toneMappingExposure;
+      toneMappingBefore = ctx.renderer.toneMapping;
+      ctx.renderer.toneMapping = installSceneToneMapping();
+      exposure = 0;
+      generation += 1;
+      const current = generation;
+      const base = `${ctx.assetBaseUrl}${HDRI_DIR}`;
+      const width = HDRI_WIDTH[ctx.quality];
+      void Promise.all([
+        loadSkyHdri(`${base}day.hdr`, width),
+        loadSkyHdri(`${base}golden.hdr`, width),
+      ]).then(([day, golden]) => {
+        if (current !== generation) {
+          day?.texture.dispose();
+          golden?.texture.dispose();
+          return;
+        }
+        hdriDay = day;
+        hdriGolden = golden;
+        envDirty = true;
+      });
 
       dome = createSkyDome(ctx.quality);
       dome.mesh.scale.setScalar(CONFIG.render.skyDomeScaleM);
@@ -296,7 +390,15 @@ export function createSkyLayer(date: Partial<SkyDate> = {}): Layer {
         ctx.env.envMap = null;
         ctx.sun.visible = legacySunVisible;
         ctx.renderer.toneMappingExposure = baseExposure;
+        if (toneMappingBefore !== null) ctx.renderer.toneMapping = toneMappingBefore;
       }
+      generation += 1;
+      hdriDay?.texture.dispose();
+      hdriGolden?.texture.dispose();
+      hdriDay = null;
+      hdriGolden = null;
+      toneMappingBefore = null;
+      uninstallSceneToneMapping();
       uninstallAerialPerspective();
       environment = null;
       shadows = null;

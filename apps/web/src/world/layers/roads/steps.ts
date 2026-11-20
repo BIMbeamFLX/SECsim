@@ -145,3 +145,109 @@ export function buildStairColliders(
   }
   return out;
 }
+
+/** Largest height the ramp may deviate from the tread centres it replaces, metres. */
+export const RAMP_TOLERANCE_M = 0.05;
+/** Longest stretch of ramp without a cross-section, metres. */
+const RAMP_MAX_SPAN_M = 12;
+
+/** One cross-section of a stair ramp: arc length along the way and surface height. */
+export interface RampStation {
+  at: number;
+  y: number;
+}
+
+function keepRampPoints(points: readonly RampStation[], tolerance: number): RampStation[] {
+  const keep = new Uint8Array(points.length);
+  keep[0] = 1;
+  keep[points.length - 1] = 1;
+  const stack: [number, number][] = [[0, points.length - 1]];
+  while (stack.length > 0) {
+    const [from, to] = stack.pop() as [number, number];
+    const a = points[from];
+    const b = points[to];
+    const span = Math.max(b.at - a.at, 1e-6);
+    let worst = tolerance;
+    let index = -1;
+    for (let k = from + 1; k < to; k += 1) {
+      const y = a.y + ((b.y - a.y) * (points[k].at - a.at)) / span;
+      const error = Math.abs(points[k].y - y);
+      if (error > worst) {
+        worst = error;
+        index = k;
+      }
+    }
+    if (index < 0 && b.at - a.at > RAMP_MAX_SPAN_M && to - from > 1) index = (from + to) >> 1;
+    if (index < 0) continue;
+    keep[index] = 1;
+    stack.push([from, index], [index, to]);
+  }
+  return points.filter((_, k) => keep[k] === 1);
+}
+
+/**
+ * Height profile of the ramp that stands in for a staircase: it passes through the centre of
+ * every tread within RAMP_TOLERANCE_M, so a walker is at most half a riser off the drawn steps.
+ */
+export function rampProfile(plan: RoadPlan, groundAt: GroundAt): RampStation[] {
+  const steps = layoutSteps(plan, groundAt);
+  if (steps.length === 0) return [];
+  const centres: RampStation[] = [{ at: 0, y: steps[0].level }];
+  for (const step of steps) centres.push({ at: step.at + step.run / 2, y: step.level });
+  centres.push({ at: plan.length, y: steps[steps.length - 1].level });
+  const kept = keepRampPoints(centres, RAMP_TOLERANCE_M);
+  const out: RampStation[] = [];
+  let corner = 1;
+  for (let k = 0; k < kept.length; k += 1) {
+    const next = kept[k];
+    while (k > 0 && corner < plan.cum.length - 1 && plan.cum[corner] < next.at - 0.05) {
+      const previous = out[out.length - 1];
+      const at = plan.cum[corner];
+      if (at > previous.at + 0.05) {
+        const t = (at - previous.at) / (next.at - previous.at);
+        out.push({ at, y: previous.y + (next.y - previous.y) * t });
+      }
+      corner += 1;
+    }
+    out.push(next);
+  }
+  return out;
+}
+
+/**
+ * One ramp per staircase for the physics world instead of single steps: a strip through the
+ * tread centres with skirts down into the ground, so nobody walks in under a raised flight.
+ */
+export function buildStairRamps(
+  roads: readonly Road[],
+  groundAt: GroundAt,
+  options: PlanOptions = {},
+): StairCollider[] {
+  const out: StairCollider[] = [];
+  for (const plan of planRoads(roads, groundAt, options)) {
+    if (plan.mode !== 'steps') continue;
+    const profile = rampProfile(plan, groundAt);
+    if (profile.length < 2) continue;
+    const half = plan.style.widthM / 2;
+    const vertices = new Float32Array(profile.length * 12);
+    const indices: number[] = [];
+    profile.forEach((station, k) => {
+      const p = pointAt(plan.line, plan.cum, station.at);
+      const lx = p.x + p.tz * half;
+      const lz = p.z - p.tx * half;
+      const rx = p.x - p.tz * half;
+      const rz = p.z + p.tx * half;
+      const lowL = Math.min(groundAt(lx, lz), station.y) - SKIRT_DEPTH_M;
+      const lowR = Math.min(groundAt(rx, rz), station.y) - SKIRT_DEPTH_M;
+      vertices.set([lx, station.y, lz, rx, station.y, rz, lx, lowL, lz, rx, lowR, rz], k * 12);
+      if (k === 0) return;
+      const a = (k - 1) * 4;
+      const b = k * 4;
+      indices.push(a, a + 1, b, a + 1, b + 1, b);
+      indices.push(a + 2, a, b + 2, a, b, b + 2);
+      indices.push(a + 1, a + 3, b + 1, a + 3, b + 3, b + 1);
+    });
+    out.push({ id: plan.road.id, vertices, indices: new Uint32Array(indices) });
+  }
+  return out;
+}

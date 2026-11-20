@@ -9,7 +9,13 @@ import {
 import { CONFIG } from '../config';
 import { type Animator, createAnimator, type Stance } from './avatar/animator';
 import { turnTowards } from './avatar/locomotion';
-import { type CharacterModel, type DepthFix, loadCharacterModel } from './avatar/model';
+import {
+  type CharacterModel,
+  type CharacterTint,
+  type DepthFix,
+  loadCharacterModel,
+  tintCharacter,
+} from './avatar/model';
 import { describeLoadError } from './avatar/warning';
 
 /** What an avatar needs to know each frame. */
@@ -118,6 +124,8 @@ export interface CharacterAvatarOptions {
   onError?: (message: string) => void;
   /** Corrections for meshes of the file that stick out of the body. */
   depthFixes?: readonly DepthFix[];
+  /** Recolours the loaded figure; the file's colours stay if omitted. */
+  tint?: CharacterTint;
   /** Replaces the glTF loader, for tests. */
   load?: typeof loadCharacterModel;
 }
@@ -164,6 +172,7 @@ export function createCharacterAvatar(options: CharacterAvatarOptions): Characte
         return false;
       }
       model = loaded;
+      if (options.tint) tintCharacter(loaded.object, options.tint);
       animator = createAnimator(loaded);
       animator.setStance(stance, true);
       animator.setHeadYaw(headYaw);
@@ -243,7 +252,7 @@ export function createCharacterAvatar(options: CharacterAvatarOptions): Characte
 }
 
 /** The face disc of the Builder file stands in front of the hood rim: set it and the eyes back. */
-const BUILDER_DEPTH_FIXES: readonly DepthFix[] = [
+export const BUILDER_DEPTH_FIXES: readonly DepthFix[] = [
   { mesh: 'Builder_FaceVoid', shiftM: -0.011, flatten: 0.3 },
   { mesh: 'Builder_Eye', shiftM: -0.024 },
 ];

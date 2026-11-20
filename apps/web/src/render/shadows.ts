@@ -1,8 +1,16 @@
 /**
  * Sun shadows: two cascades fitted to the view frustum (three's SunLight addon), snapped to
  * the texel grid so they do not shimmer while walking. Works with every built-in lit material.
+ * Elevated cameras stretch the same two cascades, so overview shots keep coarse shadows.
  */
-import { type Color, type PerspectiveCamera, type Scene, Vector3, type WebGLRenderer } from 'three';
+import {
+  type Color,
+  Matrix4,
+  type PerspectiveCamera,
+  type Scene,
+  Vector3,
+  type WebGLRenderer,
+} from 'three';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import type { Quality } from '../config';
 
@@ -58,10 +66,26 @@ const SCALE_START_HEIGHT_M = 25;
 const SCALE_STEP = 1.25;
 const SCALE_MAX = 16;
 /**
- * From this scale on a shadow texel covers more than anything that still casts, so the shadow
- * pass is skipped: overview shots save every caster's draw call.
+ * Largest blur radius in texels. Overview shots stretch the two cascades over kilometres; a
+ * wider blur there would smear the coarse texels into grey bands.
  */
-const SCALE_SHADOWS_OFF = 8;
+const FAR_RADIUS = 1.2;
+/**
+ * From this scale on the shadow map is only redrawn when the camera or the light moved: an
+ * overview that stands still then costs no caster draw calls at all.
+ */
+const STATIC_FROM_SCALE = 4;
+/** Light movement that triggers a redraw of a standing overview, squared radians. */
+const STATIC_LIGHT_STEP_SQ = 0.002 ** 2;
+
+/** True if the shadow map of a standing overview has to be drawn again. */
+export function overviewShadowsStale(
+  cameraMoved: boolean,
+  lightMovedSq: number,
+  scaleChanged: boolean,
+): boolean {
+  return cameraMoved || scaleChanged || lightMovedSq > STATIC_LIGHT_STEP_SQ;
+}
 
 /**
  * Factor on the shadow distance for a camera high above the ground (photo and overview
@@ -133,6 +157,9 @@ export function createSunShadows(
   light.shadow.camera.far = tier.distanceM;
   scene.add(light);
   const direction = new Vector3();
+  const drawnDirection = new Vector3();
+  const drawnView = new Matrix4();
+  const drawnProjection = new Matrix4();
   let scale = 1;
   return {
     light,
@@ -144,20 +171,32 @@ export function createSunShadows(
       light.color.copy(color);
       light.intensity = intensity;
       const next = shadowDistanceScale(heightAboveGroundM, viewDistanceToGroundM, tier.distanceM);
-      if (next !== scale) {
+      const scaleChanged = next !== scale;
+      if (scaleChanged) {
         scale = next;
         light.shadow.camera.far = Math.min(tier.distanceM * scale, camera.far);
         light.shadow.normalBias = tier.normalBias * Math.sqrt(scale);
-        const off = scale >= SCALE_SHADOWS_OFF;
-        light.shadow.intensity = off ? 0 : 1;
-        renderer.shadowMap.autoUpdate = !off;
-        renderer.shadowMap.needsUpdate = !off;
+        light.shadow.radius = scale > 4 ? Math.min(tier.radius, FAR_RADIUS) : tier.radius;
+      }
+      if (scale < STATIC_FROM_SCALE) {
+        light.shadow.autoUpdate = true;
+        return;
+      }
+      const cameraMoved =
+        !drawnView.equals(camera.matrixWorld) || !drawnProjection.equals(camera.projectionMatrix);
+      const lightMovedSq = drawnDirection.distanceToSquared(direction);
+      const first = light.shadow.autoUpdate;
+      light.shadow.autoUpdate = false;
+      if (first || overviewShadowsStale(cameraMoved, lightMovedSq, scaleChanged)) {
+        light.shadow.needsUpdate = true;
+        drawnView.copy(camera.matrixWorld);
+        drawnProjection.copy(camera.projectionMatrix);
+        drawnDirection.copy(direction);
       }
     },
     dispose(): void {
       scene.remove(light);
       light.dispose();
-      renderer.shadowMap.autoUpdate = true;
     },
   };
 }

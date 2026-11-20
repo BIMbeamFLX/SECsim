@@ -1,8 +1,8 @@
 /**
  * Building geometry in three detail levels. Pure: plain arrays in, plain arrays out.
  * Walls stand exactly on the outline and reach from footprint.baseY to footprint.roofY, the
- * same solid the physics uses (mesh/buildings.ts buildWallTiles). Everything above the eave
- * (roofs, parapets, towers) is decoration without collision.
+ * same solid the physics uses (mesh/buildings.ts buildWallTiles). Everything else (roofs,
+ * parapets, towers, balconies, awnings, roof clutter) is decoration without collision.
  */
 import { ShapeUtils, Vector2 } from 'three';
 import { mulberry32 } from '../../../util/random';
@@ -10,12 +10,28 @@ import { pointInRing } from '../../footprints';
 import type { Building, Vec2 } from '../../format';
 import { prepareFootprint, type Footprint, type GroundSampler } from '../../mesh/buildings';
 import {
+  emitAwnings,
+  emitBalconies,
+  emitBands,
+  emitCollector,
+  emitCornice,
+  emitGuardTowers,
+  emitPediment,
+  emitRoofUse,
+  emitSpireTower,
+  hasBalconyGeometry,
+} from './extras';
+import { findSharedWalls, planWall, type WallLayout } from './layout';
+import {
   coverByRects,
   insetRing,
+  MAX_RISE_M,
   orientedBox,
+  pitchProfile,
   rectPoint,
   ringArea,
   ringCentre,
+  simplifyRing,
   type RoofRect,
 } from './roof';
 import {
@@ -29,6 +45,18 @@ import {
   type RoofKind,
   type Zoning,
 } from './style';
+import {
+  at,
+  axis,
+  DOWN,
+  groundExtra,
+  UP,
+  Writer,
+  type BuildingArrays,
+  type Vec3,
+} from './writer';
+
+export type { BuildingArrays } from './writer';
 
 /** Detail level: 0 full, 1 simplified roofs, 2 massing only. */
 export type Detail = 0 | 1 | 2;
@@ -50,35 +78,65 @@ export interface BuildingPlan {
   x: number;
   z: number;
   seed32: number;
+  /** Outer ring without the vertices on straight walls: one edge per wall. */
+  outline: Vec2[];
   /** Cached triangulation of the roof cap, indices into [outer, ...holes]. */
   cap: number[] | null;
-}
-
-/** Vertex and index data of one chunk at one detail level. */
-export interface BuildingArrays {
-  positions: Float32Array;
-  /** Unit normals scaled to -127..127. */
-  normals: Int8Array;
-  /** Metres: (along the wall, world height) on walls, (along the eave, up the slope) on roofs. */
-  uvs: Float32Array;
-  /** eave height, floor height, wall edge length (in 1/16 m), ground height at the wall. */
-  params: Float32Array;
-  /** surface + 16 * facade, levels, flags, seed. */
-  styles: Uint16Array;
-  /** sRGB colour and weathering. */
-  tints: Uint8Array;
-  /** sRGB colour of shutters and doors, alpha unused. */
-  accents: Uint8Array;
-  indices: Uint32Array;
+  /** Opening layout per edge of the outline. */
+  layouts: WallLayout[];
+  /** Edge of the outline with the main front, -1 for none. */
+  front: number;
 }
 
 const FASCIA_M = 0.1;
 const RIDGE_HALF_WIDTH_M = 0.15;
 const RIDGE_LIFT_M = 0.04;
-const MAX_RISE_M = 4.5;
 const PARAPET_THICKNESS_M = 0.22;
+const CHIMNEY_TOP: Rgb = [70, 62, 56];
 
-type Vec3 = [number, number, number];
+function edgeLength(ring: readonly Vec2[], i: number): number {
+  const a = ring[i];
+  const b = ring[(i + 1) % ring.length];
+  return Math.hypot(b[0] - a[0], b[1] - a[1]);
+}
+
+/**
+ * Front of a church: the long wall across the main axis at the end without an apse, that is
+ * where the single straight end wall is longer. Returns the edge index or -1.
+ */
+export function findFrontEdge(outer: readonly Vec2[], box: RoofRect): number {
+  let best = -1;
+  let bestLength = Math.max(2.5, box.halfW * 0.7);
+  for (let i = 0; i < outer.length; i += 1) {
+    const a = outer[i];
+    const b = outer[(i + 1) % outer.length];
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (length <= bestLength) continue;
+    const along = Math.abs(((b[0] - a[0]) * box.ux + (b[1] - a[1]) * box.uz) / length);
+    if (along > 0.35) continue;
+    const mx = (a[0] + b[0]) / 2 - box.cx;
+    const mz = (a[1] + b[1]) / 2 - box.cz;
+    if (Math.abs(mx * box.ux + mz * box.uz) < box.halfL * 0.6) continue;
+    best = i;
+    bestLength = length;
+  }
+  return best;
+}
+
+function planLayouts(plan: BuildingPlan, shared: readonly boolean[] | null): WallLayout[] {
+  const outline = plan.outline;
+  return outline.map((_, i) => {
+    const layout = planWall(
+      plan.style,
+      plan.seed32,
+      i,
+      edgeLength(outline, i),
+      shared ? shared[i] : false,
+    );
+    if (i === plan.front && !layout.shared) layout.front = true;
+    return layout;
+  });
+}
 
 /** Decide style, roof type and roof layout of one building; null if the outline is unusable. */
 export function planBuilding(
@@ -112,7 +170,10 @@ export function planBuilding(
     else if (fill >= 0.8) rects = [box];
     else {
       rects = coverByRects(outer, box);
-      if (rects.length === 0) roofKind = 'perimeter';
+      if (rects.length === 0 && style.facade === Facade.Church) {
+        rects = [{ ...box, halfL: box.halfL * 0.97, halfW: box.halfW * 0.6 }];
+        roofKind = 'gable';
+      } else if (rects.length === 0) roofKind = 'perimeter';
       else if (rects.length > 1 || roofKind === 'skillion') roofKind = 'hip';
     }
   }
@@ -123,13 +184,21 @@ export function planBuilding(
       insetM /= 2;
       inset = insetRing(outer, insetM);
     }
-    if (!inset) roofKind = 'flat';
+    const ring = inset;
+    const clear =
+      ring !== null &&
+      footprint.holes.every((hole) => hole.every(([hx, hz]) => pointInRing(ring, hx, hz)));
+    if (!clear) {
+      inset = null;
+      roofKind = 'flat';
+    }
   }
   if (roofKind === 'flat') {
     insetM = PARAPET_THICKNESS_M;
     inset = footprint.holes.length === 0 ? insetRing(outer, insetM) : null;
   }
-  return {
+  const outline = simplifyRing(outer);
+  const plan: BuildingPlan = {
     building,
     footprint,
     style,
@@ -141,131 +210,42 @@ export function planBuilding(
     x,
     z,
     seed32: buildingSeed(building.id, worldSeed),
+    outline,
     cap: null,
+    layouts: [],
+    front: style.facade === Facade.Church ? findFrontEdge(outline, box) : -1,
   };
+  plan.layouts = planLayouts(plan, null);
+  return plan;
 }
 
-class Writer {
-  readonly positions: number[] = [];
-  readonly normals: number[] = [];
-  readonly uvs: number[] = [];
-  readonly params: number[] = [];
-  readonly styles: number[] = [];
-  readonly tints: number[] = [];
-  readonly accents: number[] = [];
-  readonly indices: number[] = [];
-  private count = 0;
-  eaveY = 0;
-  floorH = 3;
-  levels = 1;
-  facade = 0;
-  flags = 0;
-  seed = 0;
-  age = 0;
-  accent: Rgb = [0, 0, 0];
-
-  begin(plan: BuildingPlan): void {
-    const style = plan.style;
-    this.eaveY = plan.footprint.roofY;
-    this.floorH = style.floorHeightM;
-    this.levels = style.levels;
-    this.facade = style.facade;
-    this.flags = style.flags;
-    this.seed = style.seed;
-    this.age = Math.round(style.age * 255);
-    this.accent = style.accent;
-  }
-
-  vertex(
-    p: Vec3,
-    n: Vec3,
-    u: number,
-    v: number,
-    surface: number,
-    tint: Rgb,
-    edgeLen = 0,
-    edgeGround = 0,
-  ): number {
-    this.positions.push(p[0], p[1], p[2]);
-    this.normals.push(Math.round(n[0] * 127), Math.round(n[1] * 127), Math.round(n[2] * 127));
-    this.uvs.push(u, v);
-    this.params.push(this.eaveY, this.floorH, Math.round(edgeLen * 16) / 16, edgeGround);
-    this.styles.push(surface + 16 * this.facade, this.levels, this.flags, this.seed);
-    this.tints.push(tint[0], tint[1], tint[2], this.age);
-    this.accents.push(this.accent[0], this.accent[1], this.accent[2], 0);
-    this.count += 1;
-    return this.count - 1;
-  }
-
-  /**
-   * Flat convex face as a fan. The winding is turned so that the normal points along hint.
-   * uv holds two values per point. Degenerate faces are dropped.
-   */
-  face(
-    points: readonly Vec3[],
-    uv: readonly number[],
-    surface: number,
-    tint: Rgb,
-    hint: Vec3,
-    edgeLen = 0,
-    edgeGround = 0,
-  ): void {
-    let nx = 0;
-    let ny = 0;
-    let nz = 0;
-    for (let i = 0; i < points.length; i += 1) {
-      const a = points[i];
-      const b = points[(i + 1) % points.length];
-      nx += (a[1] - b[1]) * (a[2] + b[2]);
-      ny += (a[2] - b[2]) * (a[0] + b[0]);
-      nz += (a[0] - b[0]) * (a[1] + b[1]);
-    }
-    const length = Math.hypot(nx, ny, nz);
-    if (length < 1e-6) return;
-    const flip = nx * hint[0] + ny * hint[1] + nz * hint[2] < 0;
-    const sign = flip ? -1 : 1;
-    const normal: Vec3 = [(nx / length) * sign, (ny / length) * sign, (nz / length) * sign];
-    const first = this.count;
-    for (let i = 0; i < points.length; i += 1) {
-      const k = flip ? points.length - 1 - i : i;
-      this.vertex(points[k], normal, uv[k * 2], uv[k * 2 + 1], surface, tint, edgeLen, edgeGround);
-    }
-    for (let i = 1; i < points.length - 1; i += 1) {
-      this.indices.push(first, first + i, first + i + 1);
-    }
-  }
-
-  finish(): BuildingArrays {
-    return {
-      positions: new Float32Array(this.positions),
-      normals: new Int8Array(this.normals),
-      uvs: new Float32Array(this.uvs),
-      params: new Float32Array(this.params),
-      styles: new Uint16Array(this.styles),
-      tints: new Uint8Array(this.tints),
-      accents: new Uint8Array(this.accents),
-      indices: new Uint32Array(this.indices),
-    };
-  }
+/**
+ * Find the walls that touch a neighbour among all plans and blank them: no windows and no
+ * balconies on party walls. Call once after planning the whole world.
+ */
+export function linkNeighbours(plans: readonly BuildingPlan[]): void {
+  const shared = findSharedWalls(plans);
+  plans.forEach((plan, index) => {
+    if (shared[index].some((value) => value)) plan.layouts = planLayouts(plan, shared[index]);
+  });
 }
 
-const UP: Vec3 = [0, 1, 0];
-const DOWN: Vec3 = [0, -1, 0];
-
-function at(rect: RoofRect, a: number, b: number, y: number): Vec3 {
-  const [x, z] = rectPoint(rect, a, b);
-  return [x, y, z];
+/** Whether the outline turns by more than about 25 degrees at vertex i. */
+function isCorner(ring: readonly Vec2[], i: number): boolean {
+  const n = ring.length;
+  const p = ring[(i + n - 1) % n];
+  const a = ring[i];
+  const b = ring[(i + 1) % n];
+  const l0 = Math.hypot(a[0] - p[0], a[1] - p[1]);
+  const l1 = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  if (l0 < 1e-6 || l1 < 1e-6) return false;
+  return ((a[0] - p[0]) * (b[0] - a[0]) + (a[1] - p[1]) * (b[1] - a[1])) / (l0 * l1) < 0.9;
 }
 
-/** Horizontal direction of a rectangle axis: sa along the long axis, sb across. */
-function axis(rect: RoofRect, sa: number, sb: number): Vec3 {
-  return [rect.ux * sa - rect.uz * sb, 0, rect.uz * sa + rect.ux * sb];
-}
-
-function emitWalls(w: Writer, plan: BuildingPlan, groundAt: GroundSampler, topY: number): void {
-  const { outer, holes, baseY } = plan.footprint;
+function emitWalls(w: Writer, plan: BuildingPlan, detail: Detail, topY: number): void {
+  const { holes, baseY } = plan.footprint;
   const tint = plan.style.wall;
-  for (const ring of [outer, ...holes]) {
+  [plan.outline, ...holes].forEach((ring, ringIndex) => {
     for (let i = 0; i < ring.length; i += 1) {
       const a = ring[i];
       const b = ring[(i + 1) % ring.length];
@@ -273,7 +253,19 @@ function emitWalls(w: Writer, plan: BuildingPlan, groundAt: GroundSampler, topY:
       const dz = b[1] - a[1];
       const length = Math.hypot(dx, dz);
       if (length < 1e-6) continue;
-      const ground = (groundAt(a[0], a[1]) + groundAt(b[0], b[1])) / 2;
+      w.corners = (isCorner(ring, i) ? 1 : 0) + (isCorner(ring, (i + 1) % ring.length) ? 2 : 0);
+      if (ringIndex === 0) {
+        w.layout(plan.layouts[i] ?? null, hasBalconyGeometry(plan, i, detail));
+      } else {
+        const layout = planWall(plan.style, plan.seed32, ringIndex * 1000 + i, length, false);
+        layout.balcony = 0;
+        w.layout(layout);
+      }
+      const groundA = w.groundAt(a[0], a[1]);
+      const groundB = w.groundAt(b[0], b[1]);
+      const ground = (groundA + groundB) / 2;
+      const ea = groundExtra(groundA - ground);
+      const eb = groundExtra(groundB - ground);
       w.face(
         [
           [a[0], baseY, a[1]],
@@ -287,9 +279,12 @@ function emitWalls(w: Writer, plan: BuildingPlan, groundAt: GroundSampler, topY:
         [-dz, 0, dx],
         length,
         ground,
+        [ea, eb, eb, ea],
       );
     }
-  }
+  });
+  w.layout(null);
+  w.corners = 0;
 }
 
 function capTriangles(plan: BuildingPlan): number[] {
@@ -360,41 +355,6 @@ function emitStrip(w: Writer, p: Vec3, q: Vec3, tint: Rgb): void {
   );
 }
 
-function emitBox(
-  w: Writer,
-  rect: RoofRect,
-  y0: number,
-  y1: number,
-  surface: number,
-  tint: Rgb,
-  topSurface: number,
-  topTint: Rgb,
-): void {
-  const { halfL: l, halfW: h } = rect;
-  const corners: [number, number][] = [[-l, -h], [l, -h], [l, h], [-l, h]];
-  for (let i = 0; i < 4; i += 1) {
-    const [a0, b0] = corners[i];
-    const [a1, b1] = corners[(i + 1) % 4];
-    const length = Math.hypot(a1 - a0, b1 - b0);
-    w.face(
-      [at(rect, a0, b0, y0), at(rect, a1, b1, y0), at(rect, a1, b1, y1), at(rect, a0, b0, y1)],
-      [0, y0, length, y0, length, y1, 0, y1],
-      surface,
-      tint,
-      axis(rect, a0 + a1, b0 + b1),
-      length,
-      y0,
-    );
-  }
-  w.face(
-    corners.map(([a, b]) => at(rect, a, b, y1)),
-    [-l, -h, l, -h, l, h, -l, h],
-    topSurface,
-    topTint,
-    UP,
-  );
-}
-
 /** Hip or gable roof on a rectangle; the eave line sits at y0 on the rectangle edge. */
 function emitPitched(
   w: Writer,
@@ -404,15 +364,9 @@ function emitPitched(
   detail: Detail,
   style: BuildingStyle,
 ): void {
-  const { pitchTan, overhangM, roof, wall, trim } = style;
-  const f = rect.halfW + overhangM;
-  const t = Math.min(pitchTan, MAX_RISE_M / f);
-  const e = gable ? rect.halfL : rect.halfL + overhangM;
-  const ye = y0 - overhangM * t;
-  const yr = ye + f * t;
+  const { roof, wall, trim } = style;
+  const { f, e, r, t, ye, yr } = pitchProfile(rect, style.pitchTan, style.overhangM, gable, y0);
   const slope = Math.hypot(1, t);
-  let r = gable ? e : e - f;
-  if (r < 0.25) r = 0;
   const run = e - r;
 
   for (const s of [1, -1]) {
@@ -523,9 +477,9 @@ function emitChimney(w: Writer, plan: BuildingPlan): void {
   const y0 = plan.footprint.roofY;
   const top = y0 + rect.halfW * Math.min(plan.style.pitchTan, MAX_RISE_M / rect.halfW) + 0.55;
   const stack: RoofRect = { cx, cz, ux: rect.ux, uz: rect.uz, halfL: 0.38, halfW: 0.26 };
-  emitBox(w, stack, y0, top, Surface.Plain, plan.style.wall, Surface.Plain, [70, 62, 56]);
+  w.box(stack, y0, top, Surface.Plain, plan.style.wall, Surface.Plain, CHIMNEY_TOP);
   const capRect: RoofRect = { ...stack, halfL: 0.46, halfW: 0.34 };
-  emitBox(w, capRect, top, top + 0.09, Surface.Plain, plan.style.trim, Surface.Plain, [70, 62, 56]);
+  w.box(capRect, top, top + 0.09, Surface.Plain, plan.style.trim, Surface.Plain, CHIMNEY_TOP);
 }
 
 function emitParapet(w: Writer, plan: BuildingPlan): void {
@@ -582,12 +536,12 @@ function emitRoofClutter(w: Writer, plan: BuildingPlan): void {
     });
     if (!inside) continue;
     const tint: Rgb = i === 0 ? plan.style.wall : [150, 152, 150];
-    emitBox(w, item, y0, y0 + height, Surface.Plain, tint, Surface.RoofFlat, plan.style.roof);
+    w.box(item, y0, y0 + height, Surface.Plain, tint, Surface.RoofFlat, plan.style.roof);
   }
 }
 
 function emitPerimeter(w: Writer, plan: BuildingPlan): void {
-  const outer = plan.footprint.outer;
+  const { outer, holes } = plan.footprint;
   const inner = plan.inset;
   if (!inner) return;
   const y0 = plan.footprint.roofY;
@@ -616,25 +570,42 @@ function emitPerimeter(w: Writer, plan: BuildingPlan): void {
     );
   }
   const contour = inner.map(([x, z]) => new Vector2(x, z));
-  const triangles = ShapeUtils.triangulateShape(contour, []).flat();
-  emitTriangulated(w, inner, triangles, y1, plan.box, Surface.RoofTile, tint);
+  const holeContours = holes.map((hole) => hole.map(([x, z]) => new Vector2(x, z)));
+  const triangles = ShapeUtils.triangulateShape(contour, holeContours).flat();
+  emitTriangulated(w, [inner, ...holes].flat(), triangles, y1, plan.box, Surface.RoofTile, tint);
+  for (const hole of holes) {
+    for (let i = 0; i < hole.length; i += 1) {
+      const a = hole[i];
+      const b = hole[(i + 1) % hole.length];
+      w.wall(a, b, y0, y1, Surface.Plain, plan.style.wall, [-(b[1] - a[1]), 0, b[0] - a[0]]);
+    }
+  }
 }
 
-function emitTowers(w: Writer, plan: BuildingPlan, groundAt: GroundSampler): void {
+function emitTowers(w: Writer, plan: BuildingPlan): void {
+  if (plan.style.landmark === 'cathedral') {
+    emitSpireTower(w, plan);
+    return;
+  }
   const box = plan.box;
   const style = plan.style;
   const outer = plan.footprint.outer;
   const size = Math.min(3.2, Math.max(1.1, box.halfW * 0.42));
   if (box.halfL < size * 1.5) return;
-  const front = rectPoint(box, box.halfL, 0);
-  const back = rectPoint(box, -box.halfL, 0);
-  const end = groundAt(front[0], front[1]) <= groundAt(back[0], back[1]) ? 1 : -1;
+  let end = 0;
+  if (plan.front >= 0) {
+    const a = plan.outline[plan.front];
+    end = (a[0] - box.cx) * box.ux + (a[1] - box.cz) * box.uz >= 0 ? 1 : -1;
+  } else {
+    const front = rectPoint(box, box.halfL, 0);
+    const back = rectPoint(box, -box.halfL, 0);
+    end = w.groundAt(front[0], front[1]) <= w.groundAt(back[0], back[1]) ? 1 : -1;
+  }
   const a = end * (box.halfL - size);
   const side = plan.seed32 & 1 ? 1 : -1;
   const candidates = style.towers >= 2 ? [side, -side] : [side, -side, 0];
   const y0 = plan.footprint.roofY;
   const body = box.halfW * Math.min(style.pitchTan, MAX_RISE_M / box.halfW);
-  const cathedral = plan.building.kind === 'cathedral';
   const top = y0 + Math.max(body + 2.6, Math.min(12, plan.building.height_m * 0.6));
   let built = 0;
   const saved = { eaveY: w.eaveY, floorH: w.floorH, levels: w.levels, flags: w.flags };
@@ -647,9 +618,11 @@ function emitTowers(w: Writer, plan: BuildingPlan, groundAt: GroundSampler): voi
     w.floorH = top - y0;
     w.levels = 1;
     w.flags = style.flags | Flag.Tower | Flag.Quoins;
-    emitBox(w, tower, y0, top, Surface.Wall, style.wall, Surface.RoofFlat, style.roof);
+    w.corners = 3;
+    w.box(tower, y0, top, Surface.Wall, style.wall, Surface.RoofFlat, style.roof);
+    w.corners = 0;
     const cap: RoofRect = { ...tower, halfL: size + 0.12, halfW: size + 0.12 };
-    const steep = cathedral ? 2.6 : 1.15;
+    const steep = 1.15;
     const eave = top + 0.12 * steep;
     w.face(
       [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sa, sb]) =>
@@ -685,18 +658,13 @@ function emitTowers(w: Writer, plan: BuildingPlan, groundAt: GroundSampler): voi
   w.flags = saved.flags;
 }
 
-function emitBuilding(
-  w: Writer,
-  plan: BuildingPlan,
-  detail: Detail,
-  groundAt: GroundSampler,
-): void {
+function emitBuilding(w: Writer, plan: BuildingPlan, detail: Detail): void {
   const style = plan.style;
   const y0 = plan.footprint.roofY;
   const flat = plan.roofKind === 'flat';
   const tiledFlat = flat && style.roofKind !== 'flat';
   w.begin(plan);
-  emitWalls(w, plan, groundAt, flat && detail === 0 ? y0 + style.parapetM : y0);
+  emitWalls(w, plan, detail, flat && detail === 0 ? y0 + style.parapetM : y0);
 
   if (flat) {
     emitCap(w, plan, y0, Surface.RoofFlat, style.roof);
@@ -704,6 +672,7 @@ function emitBuilding(
       emitParapet(w, plan);
       const clutter = style.facade === Facade.Modern || style.facade === Facade.Hotel;
       if (clutter || (!tiledFlat && ringArea(plan.footprint.outer) > 160)) emitRoofClutter(w, plan);
+      emitRoofUse(w, plan);
     }
   } else if (plan.roofKind === 'perimeter') {
     if (detail === 2) emitCap(w, plan, y0, Surface.RoofTile, style.roof);
@@ -720,9 +689,21 @@ function emitBuilding(
       const gable = plan.roofKind === 'gable';
       emitPitched(w, rect, gable, y0, detail, style);
     }
-    if (detail === 0 && style.chimney && plan.roofKind !== 'skillion') emitChimney(w, plan);
+    if (detail === 0 && plan.roofKind !== 'skillion') {
+      if (style.chimney) emitChimney(w, plan);
+      if (style.collector) emitCollector(w, plan);
+    }
   }
-  if (style.towers > 0) emitTowers(w, plan, groundAt);
+  if (style.towers > 0) emitTowers(w, plan);
+  const gabled = plan.rects.length === 1 && plan.rects[0] === plan.box;
+  if (style.facade === Facade.Church && detail !== 2 && !gabled) emitPediment(w, plan);
+  if (style.landmark === 'fort' && detail !== 2) emitGuardTowers(w, plan);
+  if (detail !== 2) emitBands(w, plan, detail === 0);
+  if (detail === 0) {
+    emitBalconies(w, plan);
+    emitAwnings(w, plan);
+    emitCornice(w, plan);
+  }
 }
 
 /** Mesh a list of planned buildings at one detail level. */
@@ -731,7 +712,7 @@ export function buildBuildingMesh(
   detail: Detail,
   groundAt: GroundSampler,
 ): BuildingArrays {
-  const writer = new Writer();
-  for (const plan of plans) emitBuilding(writer, plan, detail, groundAt);
+  const writer = new Writer(groundAt);
+  for (const plan of plans) emitBuilding(writer, plan, detail);
   return writer.finish();
 }

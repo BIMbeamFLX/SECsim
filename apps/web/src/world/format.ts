@@ -41,6 +41,10 @@ export interface WorldMeta {
   grid: { cols: number; rows: number; cell_x_m: number; cell_z_m: number };
   height: { file: string; scale_m: number; offset_m: number };
   landcover: { file: string; classes: Record<string, string> };
+  /** Format revision inside version 1; 2 adds graded heights and the road mask. */
+  revision?: number;
+  /** Weight of the road grading per node, value * scale = 0..1; absent before revision 2. */
+  roadmask?: { file: string; scale: number };
   sea_level_m: number;
   generated_at: string;
   sources: WorldSource[];
@@ -157,6 +161,8 @@ export interface WorldData {
   heights: Float32Array;
   /** Land cover class id per node, same layout as heights. */
   landcover: Uint8Array;
+  /** Road grading weight per node, 0 (natural ground) .. 255 (carriageway); zeros if absent. */
+  roadmask: Uint8Array;
   buildings: Building[];
   roads: Road[];
   features: FeaturesFile;

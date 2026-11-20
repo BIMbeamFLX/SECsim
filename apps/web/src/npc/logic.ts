@@ -1,4 +1,5 @@
 import { wrapAngle } from '../player/avatar/locomotion';
+import type { CharacterTint, DepthFix } from '../player/avatar/model';
 
 /** One non-player character, as data. Angles in radians; 0 looks towards +z, PI / 2 to +x. */
 export interface NpcDef {
@@ -7,6 +8,10 @@ export interface NpcDef {
   name: string;
   /** Model file below the app's models folder. */
   model: string;
+  /** Recolouring of the model, e.g. for a stand-in that reuses another figure's file. */
+  tint?: CharacterTint;
+  /** Mesh corrections the model file needs, as for the player figure. */
+  depthFixes?: readonly DepthFix[];
   /** Stand at the arrival point of this location number ... */
   placeNr?: number;
   /** ... or at local coordinates, metres. */

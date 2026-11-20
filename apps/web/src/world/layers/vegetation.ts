@@ -1,9 +1,29 @@
-import { Frustum, Group, Matrix4, type Material, type Texture } from 'three';
+import {
+  Frustum,
+  Group,
+  Matrix4,
+  type BufferGeometry,
+  type DataTexture,
+  type Material,
+  type Texture,
+} from 'three';
 import { CONFIG } from '../../config';
 import { toSeed } from '../../util/random';
 import type { Layer, WorldContext } from '../context';
+import {
+  VEG_DIR,
+  loadRealPlants,
+  swapRealModels,
+  type RealPlant,
+} from './vegetation/assets';
 import { createAtlasTexture } from './vegetation/atlas';
-import { createTuftField, type TuftField } from './vegetation/grass';
+import { BARK_URL, applyRealBark } from './vegetation/bark';
+import {
+  buildFlowerGeometry,
+  buildTuftGeometry,
+  createTuftField,
+  type TuftField,
+} from './vegetation/grass';
 import {
   IMPOSTOR_GRID,
   bakeImpostors,
@@ -12,10 +32,11 @@ import {
   type ImpostorField,
 } from './vegetation/impostor';
 import { createFoliageMaterial, createFoliageUniforms } from './vegetation/material';
+import { createBuiltUpSampler } from './terrain/maps';
 import { occupancyOf } from './vegetation/occupancy';
 import { countBySpecies, placePlants } from './vegetation/placement';
-import { buildPlantModels, type PlantModel } from './vegetation/plants';
-import { Scatter } from './vegetation/scatter';
+import { buildPlantModels, modelIndex, type PlantModel } from './vegetation/plants';
+import { Scatter, type ScatterModel } from './vegetation/scatter';
 import { VEGETATION_SETTINGS } from './vegetation/settings';
 
 /** Largest plant radius, used as view test margin, metres. */
@@ -27,10 +48,14 @@ const IMPOSTOR_CHUNKS = 2;
 /** Lowest factor the triangle budget may shrink the detail distances to. */
 const LOD_SCALE_MIN = 0.35;
 
+/** Real sets drawn as ground cover, large first. */
+const FERN_SETS = ['fern_large', 'fern_small'] as const;
+
 /**
  * Plants of the bay: mapped trees plus scatter by land cover and elevation. Near plants are
  * instanced meshes with per plant level of detail, far ones crossed billboards per chunk, and
- * ground tufts follow the player.
+ * ground cover follows the player. Palms, bananas and ferns come from real models when the
+ * built sets are present (tools/blender/veg_build.py), otherwise from the procedural meshes.
  */
 export function createVegetationLayer(): Layer {
   let root: Group | null = null;
@@ -38,9 +63,11 @@ export function createVegetationLayer(): Layer {
   let field: ImpostorField | null = null;
   let tufts: TuftField | null = null;
   let impostors: ImpostorAtlas | null = null;
-  let atlas: Texture | null = null;
+  let atlas: DataTexture | null = null;
   let models: PlantModel[] = [];
+  let real: RealPlant[] = [];
   let materials: Material[] = [];
+  let geometries: BufferGeometry[] = [];
   const uniforms = createFoliageUniforms();
   const frustum = new Frustum();
   const projection = new Matrix4();
@@ -51,6 +78,7 @@ export function createVegetationLayer(): Layer {
     async init(ctx: WorldContext): Promise<void> {
       const settings = VEGETATION_SETTINGS[ctx.quality];
       const seed = toSeed(`${CONFIG.world.seed}:vegetation`);
+      const anisotropy = Math.min(ctx.settings.anisotropy, 8);
       const occupancy = occupancyOf(ctx.data);
       const plants = placePlants({
         grid: ctx.grid,
@@ -61,8 +89,23 @@ export function createVegetationLayer(): Layer {
         seed,
       });
 
-      atlas = createAtlasTexture(settings.atlasTilePx, Math.min(ctx.settings.anisotropy, 8));
+      const base = ctx.assetBaseUrl;
+      const leafAtlas = createAtlasTexture(settings.atlasTilePx, anisotropy);
+      atlas = leafAtlas;
       models = buildPlantModels();
+      const [loaded, realBark] = await Promise.all([
+        loadRealPlants(`${base}${VEG_DIR}`, ctx.quality, anisotropy),
+        applyRealBark(leafAtlas, settings.atlasTilePx, `${base}${BARK_URL}`),
+      ]);
+      real = loaded;
+      const swap = swapRealModels(models, real, modelIndex);
+      for (let i = 0; i < plants.count; i += 1) {
+        const from = plants.model[i];
+        plants.scale[i] *= swap.scale[from];
+        plants.scaleY[i] *= swap.scale[from];
+        plants.model[i] = swap.canonical[from];
+      }
+
       impostors = bakeImpostors(ctx.renderer, models, atlas, settings.impostorCellPx);
       const plantMaterial = createFoliageMaterial(atlas, uniforms, 'plant');
       const tuftMaterial = createFoliageMaterial(atlas, uniforms, 'tuft');
@@ -73,16 +116,35 @@ export function createVegetationLayer(): Layer {
         IMPOSTOR_GRID,
       );
       materials = [plantMaterial, tuftMaterial, farMaterial];
+      const realMaterials = new Map<RealPlant, Material>();
+      const materialOf = (plant: RealPlant, kind: 'plant' | 'tuft'): Material => {
+        let material = realMaterials.get(plant);
+        if (!material) {
+          material = createFoliageMaterial(plant.map, uniforms, kind, 1, plant.info.alphaTest);
+          material.name = `vegetation-${plant.info.name}`;
+          realMaterials.set(plant, material);
+          materials.push(material);
+        }
+        return material;
+      };
 
       root = new Group();
       root.name = 'vegetation';
       scatter = new Scatter(
         plants,
-        models.map((model) => ({
-          lods: model.lods,
-          nearM: Math.min(settings.nearM, Math.max(22, model.height * 14)),
-          farM: settings.midM,
-        })),
+        models.map((model): ScatterModel => {
+          const nearM = Math.min(settings.nearM, Math.max(22, model.height * 14));
+          if (!model.real) return { lods: model.lods, nearM, farM: settings.midM };
+          const dense = model.species === 'banana' ? 0.7 : 1;
+          return {
+            lods: model.lods,
+            nearM: settings.realNearM * dense,
+            midM: nearM * dense,
+            farM: settings.midM,
+            material: materialOf(model.real, 'plant'),
+            shadowLods: 2,
+          };
+        }),
         plantMaterial,
         {
           name: 'vegetation-plants',
@@ -100,19 +162,32 @@ export function createVegetationLayer(): Layer {
         CONFIG.world.chunkSizeM * IMPOSTOR_CHUNKS,
         ctx.settings.lod.farM,
       );
+      geometries = [buildTuftGeometry(18), buildTuftGeometry(7), buildFlowerGeometry()];
+      const ferns = FERN_SETS.map((name) => real.find((plant) => plant.info.name === name))
+        .filter((plant): plant is RealPlant => plant !== undefined)
+        .map((plant) => ({ lods: plant.lods, material: materialOf(plant, 'tuft') }));
       tufts = createTuftField(
         ctx.grid,
         occupancy,
-        tuftMaterial,
+        {
+          grass: [geometries[0], geometries[1]],
+          grassMaterial: tuftMaterial,
+          flower: geometries[2],
+          flowerMaterial: tuftMaterial,
+          ferns,
+        },
         settings.tuftRadiusM,
         settings.tuftSpacingM,
         seed,
+        createBuiltUpSampler(ctx.grid, ctx.data.buildings),
       );
       uniforms.uSecFade.value.set(settings.tuftRadiusM * 0.6, settings.tuftRadiusM, 0);
       uniforms.uSecImpostor.value.set(settings.midM, settings.farPerMetre, ctx.settings.lod.farM);
-      root.add(scatter.object, field.group.object, tufts.mesh);
+      root.add(scatter.object, field.group.object, tufts.object);
       root.userData.plants = plants.count;
       root.userData.species = countBySpecies(plants);
+      root.userData.realPlants = real.map((plant) => plant.info.name);
+      root.userData.realBark = realBark;
       lodScale = 1;
       ctx.scene.add(root);
     },
@@ -142,7 +217,7 @@ export function createVegetationLayer(): Layer {
       const far = field.update(ctx.camera.position, settings.midM * lodScale, settings.farPerMetre);
       tufts.update(ctx.focus.x, ctx.focus.z);
 
-      const total = near + far + tufts.mesh.count * 6;
+      const total = near + far + tufts.triangles;
       if (total > settings.triangleBudget) lodScale = Math.max(LOD_SCALE_MIN, lodScale * 0.94);
       else if (total < settings.triangleBudget * 0.8) lodScale = Math.min(1, lodScale * 1.02);
       root.userData.triangles = total;
@@ -153,7 +228,16 @@ export function createVegetationLayer(): Layer {
       scatter?.dispose();
       field?.dispose();
       tufts?.dispose();
-      for (const model of models) for (const geometry of model.lods) geometry.dispose();
+      const maps = new Set<Texture>();
+      for (const plant of real) {
+        for (const geometry of plant.lods) geometry.dispose();
+        maps.add(plant.map);
+      }
+      for (const map of maps) map.dispose();
+      for (const model of models) {
+        if (!model.real) for (const geometry of model.lods) geometry.dispose();
+      }
+      for (const geometry of geometries) geometry.dispose();
       for (const material of materials) material.dispose();
       impostors?.dispose();
       atlas?.dispose();
@@ -165,7 +249,9 @@ export function createVegetationLayer(): Layer {
       impostors = null;
       atlas = null;
       models = [];
+      real = [];
       materials = [];
+      geometries = [];
     },
   };
 }

@@ -1,4 +1,5 @@
 import type { WorldData, WorldLocation } from '../world/format';
+import { createCreditsView } from './credits';
 
 /** Values shown in the HUD each frame. */
 export interface HudState {
@@ -17,6 +18,8 @@ export interface HudState {
 /** Heads-up display: nearest location, altitude, FPS and data credits. */
 export interface Hud {
   update(state: HudState): void;
+  /** Open or close the credits view; without an argument it toggles. */
+  toggleCredits(open?: boolean): void;
   dispose(): void;
 }
 
@@ -49,14 +52,19 @@ function formatDistance(metres: number): string {
   return metres >= 1000 ? `${(metres / 1000).toFixed(2)} km` : `${Math.round(metres)} m`;
 }
 
-/** Create the HUD inside the given container element. */
-export function createHud(container: HTMLElement, data: WorldData): Hud {
+/** Create the HUD inside the given container element; creditsUrl points at credits.json. */
+export function createHud(
+  container: HTMLElement,
+  data: WorldData,
+  creditsUrl = './credits.json',
+): Hud {
   const status = document.createElement('div');
   status.className = 'hud-panel hud-status';
   const help = document.createElement('div');
   help.className = 'hud-panel hud-help';
   help.textContent =
-    'WASD / arrows: walk · Shift: sprint\nDrag or L: look · Wheel: zoom\nE: ride / leave scooter';
+    'WASD / arrows: walk · Shift: sprint\nDrag or L: look · Wheel: zoom\n' +
+    'E: ride / leave scooter · C: credits';
   const prompt = document.createElement('div');
   prompt.className = 'hud-panel';
   Object.assign(prompt.style, {
@@ -68,8 +76,14 @@ export function createHud(container: HTMLElement, data: WorldData): Hud {
   });
   const credits = document.createElement('div');
   credits.className = 'hud-panel hud-credits';
-  credits.textContent = creditLine(data);
+  const creditsButton = document.createElement('button');
+  creditsButton.type = 'button';
+  creditsButton.className = 'hud-credits-button';
+  creditsButton.textContent = 'Credits (C)';
+  credits.append(creditLine(data), ' · ', creditsButton);
   container.replaceChildren(status, help, credits, prompt);
+  const creditsView = createCreditsView(container, creditsUrl, creditLine(data));
+  creditsButton.addEventListener('click', () => creditsView.toggle());
   let lastUpdate = -Infinity;
   let shownPrompt = '';
 
@@ -97,7 +111,11 @@ export function createHud(container: HTMLElement, data: WorldData): Hud {
         `FPS: ${Math.round(state.fps)}`,
       ].join('\n');
     },
+    toggleCredits(open?: boolean): void {
+      creditsView.toggle(open);
+    },
     dispose(): void {
+      creditsView.dispose();
       container.replaceChildren();
     },
   };

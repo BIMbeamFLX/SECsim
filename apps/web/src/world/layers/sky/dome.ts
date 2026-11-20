@@ -13,6 +13,7 @@ import {
   Mesh,
   RGBAFormat,
   ShaderMaterial,
+  type Texture,
   Vector2,
   Vector3,
   type IUniform,
@@ -62,6 +63,15 @@ uniform vec3 uCloudAmbient;
 uniform vec3 uKeyDir;
 uniform float uEnv;
 uniform vec3 uGround;
+uniform vec3 uCityGlow;
+#ifdef SEC_ENV
+uniform float uFillGain;
+uniform float uFillWhiten;
+uniform sampler2D uHdriDayMap;
+uniform sampler2D uHdriGoldenMap;
+uniform vec3 uHdriDay;
+uniform vec3 uHdriGolden;
+#endif
 varying vec3 vDir;
 ${NOISE_GLSL}
 
@@ -79,8 +89,19 @@ vec3 secSky(vec3 dir) {
   float pm = 0.1193662 * ((1.0 - g * g) * (1.0 + c * c))
     / ((2.0 + g * g) * pow(1.0 + g * g - 2.0 * g * c, 1.5)) + ${MULTI_SCATTER.toFixed(4)};
   vec3 night = mix(uNightHorizon, uNightZenith, pow(clamp(dir.y, 0.0, 1.0), 0.45));
+  float inland = 0.65 + 0.35 * clamp(-flat_.y, 0.0, 1.0);
+  night += uCityGlow * inland * exp(-max(dir.y, 0.0) * 7.0);
   return uSunE * (rayleigh * pr + mie * min(pm, 6.0)) + night;
 }
+
+#ifdef SEC_ENV
+// Photographed sky: x = gain times share, y = turn towards the sun, z = share.
+vec3 secHdri(sampler2D map, vec3 dir, vec3 params) {
+  float u = (atan(dir.z, dir.x) + params.y) / (2.0 * SEC_PI) + 0.5;
+  float v = asin(clamp(dir.y, 0.0, 1.0)) / (0.5 * SEC_PI);
+  return texture2D(map, vec2(u, v)).rgb * params.x;
+}
+#endif
 
 float secAngle(vec3 a, vec3 b) {
   return dot(a, b) > 0.0 ? asin(min(length(cross(a, b)), 1.0)) : SEC_PI;
@@ -206,6 +227,13 @@ void main() {
   #else
   colour += sun;
   #endif
+  #ifdef SEC_ENV
+  float grey = dot(colour, vec3(0.2126, 0.7152, 0.0722));
+  colour = mix(colour, vec3(grey), uFillWhiten) * uFillGain;
+  colour *= 1.0 - uHdriDay.z - uHdriGolden.z;
+  if (uHdriDay.z > 0.0) colour += secHdri(uHdriDayMap, dir, uHdriDay);
+  if (uHdriGolden.z > 0.0) colour += secHdri(uHdriGoldenMap, dir, uHdriGolden);
+  #endif
   if (dir.y < 0.0) {
     float below = smoothstep(0.0, -0.12, dir.y);
     colour = mix(colour, uGround, below * mix(0.35, 1.0, uEnv));
@@ -262,6 +290,18 @@ export interface SkyUniforms {
   keyDir: Vector3;
   /** Colour below the horizon; the environment pass shows it in full. */
   ground: Color;
+  /** Warm glow of the town's lights low in the night sky. */
+  cityGlow: Color;
+  /** Factor on the sky in the environment pass only. */
+  fillGain: { value: number };
+  /** Pull of the environment sky towards grey, 0..1. */
+  fillWhiten: { value: number };
+  /** Photographed skies for the environment pass; null keeps the model alone. */
+  hdriDayMap: { value: Texture | null };
+  hdriGoldenMap: { value: Texture | null };
+  /** Per photographed sky: gain times share, turn towards the sun in radians, share. */
+  hdriDay: Vector3;
+  hdriGolden: Vector3;
 }
 
 /** The dome mesh, its twin for the environment capture and the shared uniform values. */
@@ -296,6 +336,13 @@ export function createSkyDome(quality: Quality): SkyDome {
     cloudAmbient: new Color(0, 0, 0),
     keyDir: new Vector3(0, 1, 0),
     ground: new Color(0, 0, 0),
+    cityGlow: new Color(0, 0, 0),
+    fillGain: { value: 1 },
+    fillWhiten: { value: 0 },
+    hdriDayMap: { value: null },
+    hdriGoldenMap: { value: null },
+    hdriDay: new Vector3(),
+    hdriGolden: new Vector3(),
   };
   const noSunDisc = new Color(0, 0, 0);
   function uniforms(env: boolean): Record<string, IUniform> {
@@ -319,11 +366,19 @@ export function createSkyDome(quality: Quality): SkyDome {
       uKeyDir: { value: values.keyDir },
       uEnv: { value: env ? 1 : 0 },
       uGround: { value: values.ground },
+      uCityGlow: { value: values.cityGlow },
+      uFillGain: values.fillGain,
+      uFillWhiten: values.fillWhiten,
+      uHdriDayMap: values.hdriDayMap,
+      uHdriGoldenMap: values.hdriGoldenMap,
+      uHdriDay: { value: values.hdriDay },
+      uHdriGolden: { value: values.hdriGolden },
     };
   }
   function material(env: boolean): ShaderMaterial {
     const defines: Record<string, string> = { SEC_CLOUDS: '' };
     if (quality !== 'low' && !env) defines.SEC_CLOUD_SHADING = '';
+    if (env) defines.SEC_ENV = '';
     return new ShaderMaterial({
       name: env ? 'sky-env' : 'sky',
       vertexShader: VERTEX,

@@ -57,7 +57,23 @@ import {
   createBoatInstances,
   createBoatMaterial,
 } from './harbour/boats';
-import { createShip, disposeShip, findAnchorage, SHIP } from './harbour/ship';
+import { BOAT_PROPS, BoatFleet, extendBoatMaterial } from './harbour/fleet';
+import { createFlag, disposeFlag } from './harbour/flag';
+import {
+  BERTH_SEARCHES,
+  berthDiscs,
+  createRealShip,
+  createShip,
+  disposeShip,
+  findAnchorage,
+  findQuayBerth,
+  PROCEDURAL_SHIP_SHAPE,
+  realShipShape,
+  SHIP,
+  type ShipBerth,
+  shipFlagAnchor,
+} from './harbour/ship';
+import { loadPropAssets, type PropAsset, type PropName } from './props/library';
 import { loadFeatureExtras } from './sea/extras';
 import {
   FLOAT_WAVE_COUNT,
@@ -77,6 +93,20 @@ const DETAIL: Record<Quality, { boats: number; rocks: number; tetrapods: number;
 
 /** Location number of "Hafen und Marina Funchal", where the ship lies. */
 const HARBOUR_LOCATION_NR = 4;
+
+/** Distances of the real models: detailed boats and the detailed ship, metres. */
+const REAL_DETAIL: Record<Quality, { boatNearM: number; fineBoats: number; shipNearM: number }> =
+  {
+    low: { boatNearM: 16, fineBoats: 3, shipNearM: 35 },
+    medium: { boatNearM: 26, fineBoats: 4, shipNearM: 110 },
+    high: { boatNearM: 50, fineBoats: 16, shipNearM: 240 },
+  };
+
+/** Share of the swell that moves the ship: less alongside a quay than at anchor. */
+const SHIP_SWELL_GAIN = { berthed: 0.22, anchored: 0.45 } as const;
+
+/** Prop sets the harbour draws when they are present. */
+const HARBOUR_PROPS: readonly PropName[] = ['ship', ...Object.values(BOAT_PROPS)];
 
 function geometryFromPier(arrays: PierArrays): BufferGeometry {
   const geometry = new BufferGeometry();
@@ -227,6 +257,11 @@ export function createHarbourLayer(): Layer {
   let ship: Group | null = null;
   let shipSwell = 1;
   let shipYaw = 0;
+  let shipGain: number = SHIP_SWELL_GAIN.anchored;
+  let flag: Mesh | null = null;
+  let fleets: BoatFleet[] = [];
+  let assets = new Map<PropName, PropAsset>();
+  const flagSpeed: IUniform<number> = { value: 6 };
   const time: IUniform<number> = { value: 0 };
   const foamLight: IUniform<number> = { value: 1 };
   const frustum = new Frustum();
@@ -484,6 +519,30 @@ export function createHarbourLayer(): Layer {
     for (const type of BOAT_TYPES) {
       const ofType = boats.filter((boat) => boat.type === type);
       if (ofType.length === 0) continue;
+      const asset = assets.get(BOAT_PROPS[type]);
+      if (asset && root) {
+        const offsets = ofType.map(() => phases.next());
+        const shared = extendBoatMaterial(
+          asset.lods[0][0].material,
+          time,
+          asset.manifest.paintLuminance ?? 1,
+        );
+        const levels = asset.lods.map((parts, lod) => ({
+          geometry: parts[0].geometry,
+          material: shared,
+          triangles: asset.manifest.triangles[lod],
+        }));
+        const fleet = new BoatFleet(ofType, [levels[0], levels[1]], seaY, (i) => offsets[i], {
+          name: `boats-${type}`,
+          nearM: REAL_DETAIL[ctx.quality].boatNearM,
+          farM: ctx.settings.lod.farM,
+          radiusM: asset.manifest.sizeM.y,
+          maxFine: REAL_DETAIL[ctx.quality].fineBoats,
+        });
+        fleets.push(fleet);
+        root.add(fleet.object);
+        continue;
+      }
       const fine = buildBoatModel(type, true).geometry();
       const coarse = buildBoatModel(type, false).geometry();
       for (const bucket of groupByChunk(ofType, (boat) => ({ x: boat.x, z: boat.z }))) {
@@ -568,20 +627,42 @@ export function createHarbourLayer(): Layer {
         chunks.add('pier-foam', foam, { maxDistance: ctx.settings.lod.midM * 1.5 });
       }
 
+      assets = await loadPropAssets(HARBOUR_PROPS, {
+        baseUrl: ctx.assetBaseUrl,
+        quality: ctx.quality,
+        anisotropy: ctx.settings.anisotropy,
+      });
       const keepClear: { x: number; z: number; radius: number }[] = [];
       const harbour = ctx.data.locations.find((location) => location.nr === HARBOUR_LOCATION_NR);
-      const anchorage = harbour ? findAnchorage(ctx.grid, index, harbour.x, harbour.z) : null;
-      if (anchorage) {
-        ship = createShip();
-        const wind = ctx.weather.windDirection;
-        shipYaw = Math.atan2(-wind.x, -wind.z);
-        ship.position.set(anchorage.x, ctx.data.meta.sea_level_m, anchorage.z);
+      const shipAsset = assets.get('ship');
+      const shape = shipAsset ? realShipShape(shipAsset) : PROCEDURAL_SHIP_SHAPE;
+      const wind = ctx.weather.windDirection;
+      let berth: ShipBerth | null = null;
+      for (const search of BERTH_SEARCHES) {
+        if (!harbour || berth) break;
+        berth = findQuayBerth(ctx.grid, index, harbour.x, harbour.z, shape, search);
+      }
+      const anchorage =
+        harbour && !berth ? findAnchorage(ctx.grid, index, harbour.x, harbour.z) : null;
+      const place = berth ?? (anchorage && { ...anchorage, yaw: Math.atan2(-wind.x, -wind.z) });
+      if (place) {
+        ship = shipAsset ? createRealShip(shipAsset) : createShip();
+        shipYaw = place.yaw;
+        shipGain = berth ? SHIP_SWELL_GAIN.berthed : SHIP_SWELL_GAIN.anchored;
+        ship.position.set(place.x, sea, place.z);
         ship.rotation.set(0, shipYaw, 0, 'YXZ');
-        shipSwell = swellAtDepth(
-          ctx.data.meta.sea_level_m - ctx.heightAt(anchorage.x, anchorage.z),
-        );
+        shipSwell = swellAtDepth(sea - ctx.heightAt(place.x, place.z));
+        flag = createFlag(time, flagSpeed);
+        const top = shipAsset ? shipAsset.manifest.apex : shipFlagAnchor();
+        flag.position.set(top[0], top[1] - 0.15, top[2]);
+        flag.rotation.y = Math.atan2(-wind.z, wind.x) - shipYaw;
+        flagSpeed.value = 3 + ctx.weather.windSpeedMps * 0.6;
+        ship.add(flag);
+        ship.userData.berthed = berth !== null;
+        root.userData.ship = { x: place.x, z: place.z, yaw: shipYaw, berthed: berth !== null };
         root.add(ship);
-        keepClear.push({ x: anchorage.x, z: anchorage.z, radius: SHIP.swingRadiusM });
+        if (berth) keepClear.push(...berthDiscs(berth, shape));
+        else keepClear.push({ x: place.x, z: place.z, radius: SHIP.swingRadiusM });
       }
 
       const boats = placeBoats({
@@ -604,10 +685,22 @@ export function createHarbourLayer(): Layer {
       projection.multiplyMatrices(ctx.camera.projectionMatrix, ctx.camera.matrixWorldInverse);
       frustum.setFromProjectionMatrix(projection);
       chunks.update(ctx.camera.position, frustum);
+      const shadowRadius = Math.min(ctx.settings.shadowRangeM, 60);
+      for (const fleet of fleets) {
+        fleet.update(ctx.camera.position, frustum, ctx.focus, shadowRadius);
+      }
       if (ship) {
         const { x, z } = ship.position;
         const t = ctx.time.elapsed;
-        const gain = shipSwell * 0.45;
+        const gain = shipSwell * shipGain;
+        const fine = ship.getObjectByName('fine');
+        const coarse = ship.getObjectByName('coarse');
+        if (fine && coarse) {
+          const near =
+            ctx.camera.position.distanceTo(ship.position) < REAL_DETAIL[ctx.quality].shipNearM;
+          fine.visible = near;
+          coarse.visible = !near;
+        }
         const slope = waveSlopeAt(x, z, t, FLOAT_WAVE_COUNT);
         const cos = Math.cos(shipYaw);
         const sin = Math.sin(shipYaw);
@@ -622,8 +715,14 @@ export function createHarbourLayer(): Layer {
       }
     },
     dispose(): void {
+      if (flag) disposeFlag(flag);
+      flag = null;
+      for (const fleet of fleets) fleet.dispose();
+      fleets = [];
       if (ship) disposeShip(ship);
       ship = null;
+      for (const asset of assets.values()) asset.dispose();
+      assets = new Map();
       chunks?.dispose();
       chunks = null;
       root?.removeFromParent();

@@ -1,6 +1,7 @@
 /**
  * Deterministic placement of street furniture: lamps along roads, bollards and benches on the
- * promenade, benches at viewpoints and in parks, parasols at cafes. Pure, no three.
+ * promenade, benches at viewpoints and in parks, tables with parasol and chairs at cafes and
+ * the table tennis table at the coworking space. Pure, no three.
  */
 import { hash2i, hashInt } from '../../../util/random';
 import { pointInRing } from '../../footprints';
@@ -8,7 +9,7 @@ import type { FeatureArea, FeaturePoi, Road, WorldLocation } from '../../format'
 import { heightAt, isInside, isSea, normalAt, type HeightGrid } from '../../heightfield';
 import { Occ, Zone, type Occupancy } from '../vegetation/occupancy';
 import type { ScatterItems } from '../vegetation/scatter';
-import { LAMP_HEAD, Prop } from './models';
+import { LAMP_HEAD, Prop, TABLE_TENNIS } from './models';
 
 /** Light source of one street lamp. */
 export interface LampHead {
@@ -18,13 +19,27 @@ export interface LampHead {
   historic: boolean;
 }
 
+/** Where the table tennis table stands; its long side runs along the local x axis. */
+export interface TablePlace {
+  x: number;
+  y: number;
+  z: number;
+  /** Turn about the vertical axis, radians. */
+  rot: number;
+}
+
 /** Result of placeProps. */
 export interface PropPlacement {
   items: ScatterItems;
   lamps: LampHead[];
   /** Number of props per model slot. */
   counts: number[];
+  /** The table tennis table, or null if no free ground was found. */
+  tableTennis: TablePlace | null;
 }
+
+/** Light source of a lamp type relative to its foot: height and reach towards the road. */
+export type LampHeads = Record<'modern' | 'historic', { up: number; out: number }>;
 
 /** Input of placeProps. */
 export interface PropInput {
@@ -39,6 +54,8 @@ export interface PropInput {
   /** Factor on lamp spacing (1 = medium). */
   spacingScale: number;
   seed: number;
+  /** Lamp heads of the models in use; defaults to the procedural lamps. */
+  lampHeads?: LampHeads;
 }
 
 /** Radius around the city centre in which lamps are of the historic type, metres. */
@@ -46,6 +63,21 @@ export const HISTORIC_RADIUS_M = 700;
 
 /** Location number of the cathedral, the centre of the old town. */
 const CENTRE_LOCATION_NR = 7;
+
+/** Location number of the coworking space, where the table tennis table stands. */
+export const TABLE_TENNIS_LOCATION_NR = 2;
+
+/** Distance of a cafe chair from the centre of its table, metres. */
+const CHAIR_RADIUS_M = 0.84;
+
+/** Colours of the plastic chairs, one per cafe: mostly white, some green or wine red. */
+const CHAIR_TINTS: readonly (readonly [number, number, number])[] = [
+  [1, 1, 1],
+  [1, 1, 1],
+  [1, 1, 1],
+  [0.22, 0.42, 0.28],
+  [0.5, 0.13, 0.12],
+];
 
 const MAIN_ROADS = new Set(['trunk', 'primary', 'secondary', 'tertiary']);
 const SIDE_ROADS = new Set(['residential', 'living_street', 'unclassified']);
@@ -57,6 +89,7 @@ interface Draft {
   model: number;
   rot: number;
   scale: number;
+  tint?: readonly [number, number, number];
 }
 
 /** Visit points every spacing metres along a polyline, with the unit tangent there. */
@@ -106,6 +139,8 @@ export function placeProps(input: PropInput): PropPlacement {
   const { grid, occupancy: occ, seed } = input;
   const drafts: Draft[] = [];
   const lamps: LampHead[] = [];
+  const heads = input.lampHeads ?? LAMP_HEAD;
+  let tableTennis: TablePlace | null = null;
   const centre = input.locations.find((l) => l.nr === CENTRE_LOCATION_NR) ?? null;
   const taken = new Map<number, number>();
   const cellKey = (x: number, z: number, cell: number): number =>
@@ -173,7 +208,7 @@ export function placeProps(input: PropInput): PropPlacement {
         const historic =
           pedestrian ||
           (centre !== null && Math.hypot(px - centre.x, pz - centre.z) < HISTORIC_RADIUS_M);
-        const head = historic ? LAMP_HEAD.historic : LAMP_HEAD.modern;
+        const head = historic ? heads.historic : heads.modern;
         const scale = historic || main ? 1 : 0.82;
         drafts.push({
           x: px,
@@ -234,6 +269,65 @@ export function placeProps(input: PropInput): PropPlacement {
     });
   });
 
+  /** Two to four chairs around a table, all in the colour of the cafe. */
+  function seat(x: number, z: number, key: number, tintKey: number): void {
+    const count = 2 + Math.floor(unit(key) * 3);
+    const start = unit(key + 1) * Math.PI * 2;
+    const tint = CHAIR_TINTS[Math.floor(unit(tintKey) * CHAIR_TINTS.length)];
+    for (let i = 0; i < count; i += 1) {
+      const a = start + (i / count) * Math.PI * 2 + (unit(key + 2 + i) - 0.5) * 0.5;
+      const radius = CHAIR_RADIUS_M + unit(key + 7 + i) * 0.22;
+      const cx = x + Math.cos(a) * radius;
+      const cz = z + Math.sin(a) * radius;
+      const turn = (unit(key + 12 + i) - 0.5) * 0.5;
+      drafts.push({
+        x: cx,
+        z: cz,
+        model: Prop.Chair,
+        rot: Math.atan2(-Math.cos(a), -Math.sin(a)) + turn,
+        scale: 1,
+        tint,
+      });
+    }
+  }
+
+  const coworking = input.locations.find((l) => l.nr === TABLE_TENNIS_LOCATION_NR);
+  if (coworking) {
+    const half = TABLE_TENNIS.lengthM / 2 + 0.6;
+    // Level ground close by is preferred over a gentle slope further out.
+    search: for (const [minUp, maxRadius] of [
+      [0.996, 45],
+      [0.985, 90],
+    ]) {
+      for (let radius = 3; radius <= maxRadius; radius += 1.5) {
+      const steps = Math.max(8, Math.round(radius * 2));
+      for (let i = 0; i < steps; i += 1) {
+        const a = (i / steps) * Math.PI * 2 + unit(Math.round(radius * 31) + 3) * 6.28;
+        const px = coworking.x + Math.cos(a) * radius;
+        const pz = coworking.z + Math.sin(a) * radius;
+        if (!free(px, pz, Occ.Building | Occ.Road | Occ.Path, half + 0.4)) continue;
+        const normal = normalAt(grid, px, pz);
+        if (normal.y < minUp) continue;
+        const flat = Math.hypot(normal.x, normal.z);
+        // The long side follows the contour line, so the table top stays close to the ground.
+        const rot = flat > 1e-4 ? Math.atan2(normal.x, normal.z) : 0;
+        const ax = Math.cos(rot);
+        const az = -Math.sin(rot);
+        const ground = heightAt(grid, px, pz);
+        const drop = Math.max(
+          Math.abs(heightAt(grid, px + ax * half, pz + az * half) - ground),
+          Math.abs(heightAt(grid, px - ax * half, pz - az * half) - ground),
+        );
+        if (drop > 0.12) continue;
+        tableTennis = { x: px, y: ground, z: pz, rot };
+        drafts.push({ x: px, z: pz, model: Prop.TableTennis, rot, scale: 1 });
+        claim(px, pz, 3, 3);
+        break search;
+      }
+      }
+    }
+  }
+
   input.pois.forEach((poi, index) => {
     if (poi.kind === 'viewpoint') {
       const normal = normalAt(grid, poi.x, poi.z);
@@ -265,6 +359,7 @@ export function placeProps(input: PropInput): PropPlacement {
           const qz = pz + Math.cos(a) * 3.3 * n;
           if (!free(qx, qz, Occ.Building | Occ.Road, 1.7) || crowded(qx, qz, 3, 3)) continue;
           drafts.push({ x: qx, z: qz, model, rot: unit(index * 13 + 9 + n) * 6.28, scale: 1 });
+          seat(qx, qz, index * 131 + n * 17 + 40, index * 13 + 12);
           claim(qx, qz, 3, 3);
         }
         return;
@@ -291,6 +386,7 @@ export function placeProps(input: PropInput): PropPlacement {
         if (!free(x, z, Occ.Building | Occ.Road, 1.2) || crowded(x, z, 3, 3)) continue;
         const rot = (hash2i(Math.round(x), Math.round(z), seed) / 4294967296) * 6.28;
         drafts.push({ x, z, model, rot, scale: 1 });
+        seat(x, z, hash2i(Math.round(x), Math.round(z), seed + 5) % 100000, index * 17 + 11);
         claim(x, z, 3, 3);
       }
     }
@@ -317,7 +413,8 @@ export function placeProps(input: PropInput): PropPlacement {
     items.scale[n] = d.scale;
     items.scaleY[n] = d.scale;
     items.rot[n] = d.rot;
+    if (d.tint) items.tint.set(d.tint, n * 3);
     counts[d.model] = (counts[d.model] ?? 0) + 1;
   });
-  return { items, lamps, counts };
+  return { items, lamps, counts, tableTennis };
 }

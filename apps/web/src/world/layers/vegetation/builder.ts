@@ -139,8 +139,9 @@ export class MeshBuilder {
 
   /**
    * Tube along a polyline with one radius per point. u wraps once around the rectangle,
-   * v runs from the first to the last point. The ends stay open unless cap is set;
-   * flutter is the wind (or glow) weight of all its vertices.
+   * v runs from the first to the last point, or with mirrorV back and forth once per segment
+   * so that a bark tile is not stretched over a whole trunk. The ends stay open unless cap is
+   * set; flutter is the wind (or glow) weight of all its vertices.
    */
   tube(
     points: V3[],
@@ -150,6 +151,7 @@ export class MeshBuilder {
     colour: Rgb | ((t: number) => Rgb),
     cap = false,
     flutter = 0,
+    mirrorV = false,
   ): void {
     const rings: number[][] = [];
     const axis = unit(sub(points[points.length - 1], points[0]));
@@ -171,7 +173,7 @@ export class MeshBuilder {
             add(points[i], mul(normal, radii[i])),
             normal,
             rect[0] + (rect[2] - rect[0]) * (s / sides),
-            rect[1] + (rect[3] - rect[1]) * t,
+            rect[1] + (rect[3] - rect[1]) * (mirrorV ? i % 2 : t),
             tint,
             flutter,
           ),

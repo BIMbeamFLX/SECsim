@@ -1,9 +1,20 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { BufferGeometry, Float32BufferAttribute, type Texture } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { toSeed } from '../src/util/random';
 import type { WorldData } from '../src/world/format';
 import { gridFromWorld, heightAt, isSea, type HeightGrid } from '../src/world/heightfield';
+import {
+  REAL_LODS,
+  parsePlantGlb,
+  parseVegManifest,
+  pickAtlas,
+  prepareFoliageGeometry,
+  swapRealModels,
+  type RealPlant,
+  type RealPlantInfo,
+} from '../src/world/layers/vegetation/assets';
 import {
   ATLAS_GRID,
   Tile,
@@ -11,7 +22,11 @@ import {
   tileRect,
 } from '../src/world/layers/vegetation/atlas';
 import { MeshBuilder, rgb } from '../src/world/layers/vegetation/builder';
-import { tuftsAround } from '../src/world/layers/vegetation/grass';
+import {
+  buildFlowerGeometry,
+  buildTuftGeometry,
+  tuftsAround,
+} from '../src/world/layers/vegetation/grass';
 import {
   countTallerThan,
   createImpostorGeometry,
@@ -330,6 +345,14 @@ describe('scatter helpers', () => {
     expect(pickLod(100 * 100, 50, 200, 1)).toBe(0);
   });
 
+  it('picks among three detail levels with a middle distance', () => {
+    expect(pickLod(10 * 10, 24, 270, 3, 70)).toBe(0);
+    expect(pickLod(50 * 50, 24, 270, 3, 70)).toBe(1);
+    expect(pickLod(100 * 100, 24, 270, 3, 70)).toBe(2);
+    expect(pickLod(300 * 300, 24, 270, 3, 70)).toBe(-1);
+    expect(pickLod(100 * 100, 24, 270, 2, 70)).toBe(1);
+  });
+
   it('cuts billboards by height', () => {
     const heights = new Float32Array([20, 12, 8, 3, 1]);
     expect(countTallerThan(heights, 0)).toBe(5);
@@ -421,6 +444,20 @@ describe('placement on a synthetic slope', () => {
     expect(b).toEqual(a);
     for (const tuft of a) expect(occupancy.at(tuft.x, tuft.z) & Occ.Road).toBe(0);
   });
+
+  it('mixes grass with blossoms and replaces ferns by grass on request', () => {
+    const all = tuftsAround(grid, occupancy, 0, 20, 60, 0.6, 3, 50000);
+    const kinds = new Set(all.map((tuft) => tuft.kind));
+    expect(kinds.has('grass')).toBe(true);
+    expect(kinds.has('flower')).toBe(true);
+    const plain = tuftsAround(grid, occupancy, 0, 20, 60, 0.6, 3, 50000, false);
+    expect(plain.length).toBe(all.length);
+    expect(plain.some((tuft) => tuft.kind === 'fern')).toBe(false);
+    for (const tuft of all) {
+      expect(tuft.scale).toBeGreaterThan(0.5);
+      expect(tuft.colour.every((c) => c >= 0 && c < 1.6)).toBe(true);
+    }
+  });
 });
 
 const hasWorld = existsSync(join(REAL_WORLD_DIR, 'meta.json'));
@@ -461,5 +498,187 @@ describe.skipIf(!hasWorld)('placement in the baked world', () => {
       }
     }
     expect(bananaTooHigh).toBe(0);
+  });
+});
+
+describe('ground cover meshes', () => {
+  it('builds blade tufts in two densities and a blossom mesh', () => {
+    const near = buildTuftGeometry(18);
+    const far = buildTuftGeometry(7);
+    expect(triangles(near)).toBe(18 * 3);
+    expect(triangles(far)).toBe(7 * 3);
+    expect(triangles(buildFlowerGeometry())).toBe(8);
+    const position = near.getAttribute('position');
+    const wind = near.getAttribute('aWind');
+    const colour = near.getAttribute('color');
+    for (let i = 0; i < position.count; i += 1) {
+      expect(position.getY(i)).toBeGreaterThanOrEqual(0);
+      expect(position.getY(i)).toBeLessThan(0.7);
+      if (position.getY(i) === 0) expect(wind.getY(i)).toBe(0);
+      expect(colour.getY(i)).toBeGreaterThan(0.2);
+    }
+    expect(Array.from(buildTuftGeometry(18).getAttribute('position').array)).toEqual(
+      Array.from(position.array),
+    );
+  });
+});
+
+function plantInfo(patch: Partial<RealPlantInfo> = {}): RealPlantInfo {
+  return {
+    name: 'canary_palm',
+    species: 'palm',
+    height: 10,
+    radius: 4,
+    crown: 7,
+    lods: [0, 1, 2].map((lod) => ({ file: `canary_palm/lod${lod}.glb`, triangles: 10 })),
+    atlas: { '1024': 'canary_palm/atlas_1024.png', '512': 'canary_palm/atlas_512.png' },
+    alphaTest: 0,
+    colour: [0.3, 0.4, 0.2],
+    wind: { sway: 0.2, flutter: 0.1 },
+    source: 'https://example.org',
+    license: 'CC-BY-4.0',
+    author: 'someone',
+    ...patch,
+  };
+}
+
+describe('real plant sets', () => {
+  it('parses a manifest and drops broken or unsafe entries', () => {
+    const good = plantInfo();
+    const parsed = parseVegManifest({
+      version: 1,
+      plants: [
+        good,
+        { ...good, name: 'two_lods', lods: good.lods.slice(0, 2) },
+        { ...good, name: 'escape', lods: good.lods.map((l) => ({ ...l, file: '../x.glb' })) },
+        { ...good, name: 'no_atlas', atlas: {} },
+        { ...good, name: 'flat', height: 0 },
+        'nonsense',
+      ],
+    });
+    expect(parsed.map((plant) => plant.name)).toEqual(['canary_palm']);
+    expect(parsed[0].lods.length).toBe(REAL_LODS);
+    expect(parseVegManifest(null)).toEqual([]);
+    expect(parseVegManifest({ plants: 'x' })).toEqual([]);
+    expect(parseVegManifest('<!doctype html>')).toEqual([]);
+  });
+
+  it('picks the atlas size by quality', () => {
+    const atlas = { '1024': 'a/atlas_1024.png', '512': 'a/atlas_512.png' };
+    expect(pickAtlas(atlas, 'low')).toBe('a/atlas_512.png');
+    expect(pickAtlas(atlas, 'medium')).toBe('a/atlas_1024.png');
+    expect(pickAtlas(atlas, 'high')).toBe('a/atlas_1024.png');
+    expect(pickAtlas({ '2048': 'a/big.png' }, 'low')).toBe('a/big.png');
+  });
+
+  it('prepares wind, shading and unit normals for the foliage shader', () => {
+    const source = new BufferGeometry();
+    const points = [0.1, 0, 0, 0.1, 5, 0, 4, 8, 0, 0, 9, -3];
+    const normals = [1, 0, 0, 1, 0, 0, 0, -1, 0, 0, 1, 0];
+    source.setAttribute('position', new Float32BufferAttribute(points, 3));
+    source.setAttribute('normal', new Float32BufferAttribute(normals, 3));
+    source.setAttribute('uv', new Float32BufferAttribute([0, 0, 0, 1, 1, 1, 1, 0], 2));
+    source.setIndex([0, 1, 2, 1, 2, 3]);
+    const geometry = prepareFoliageGeometry(source, plantInfo());
+    const wind = geometry.getAttribute('aWind');
+    const normal = geometry.getAttribute('normal');
+    const colour = geometry.getAttribute('color');
+    expect(geometry.index?.count).toBe(6);
+    expect(wind.getX(0)).toBe(0);
+    expect(wind.getY(0)).toBe(0);
+    expect(wind.getY(1)).toBe(0);
+    expect(wind.getX(1)).toBeGreaterThan(0);
+    expect(wind.getY(2)).toBeCloseTo(0.1, 5);
+    expect(wind.getX(2)).toBeLessThanOrEqual(0.2 * 1.3 ** 1.6);
+    expect(normal.getX(0)).toBeCloseTo(1, 5);
+    expect(normal.getY(2)).toBeGreaterThan(0);
+    for (let i = 0; i < normal.count; i += 1) {
+      expect(Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i))).toBeCloseTo(1, 5);
+      expect(colour.getX(i)).toBeGreaterThan(0.6);
+      expect(colour.getX(i)).toBeLessThanOrEqual(1);
+    }
+    expect(geometry.getAttribute('uv').getX(2)).toBe(1);
+    expect(geometry.boundingBox?.max.y).toBe(9);
+  });
+
+  it('swaps real sets in and lets variants share one pool', () => {
+    const models = buildPlantModels();
+    const lods = [new BufferGeometry(), new BufferGeometry(), new BufferGeometry()];
+    const real: RealPlant[] = [{ info: plantInfo(), lods, map: {} as Texture }];
+    const swap = swapRealModels(models, real, modelIndex);
+    const tall = modelIndex('palm', 0);
+    const second = modelIndex('palm', 1);
+    const young = modelIndex('palm', 2);
+    expect(swap.replaced).toBe(2);
+    expect(models[tall].lods).toBe(lods);
+    expect(models[tall].real).toBe(real[0]);
+    expect(models[second].lods).toEqual([]);
+    expect(swap.canonical[second]).toBe(tall);
+    expect(swap.scale[second]).toBeLessThan(1);
+    expect(models[second].height).toBeCloseTo(10 * swap.scale[second], 5);
+    expect(swap.canonical[young]).toBe(young);
+    expect(models[young].real).toBeUndefined();
+    expect(models[young].lods.length).toBe(2);
+    const banana = modelIndex('banana', 1);
+    expect(swap.canonical[banana]).toBe(banana);
+    expect(swapRealModels(buildPlantModels(), [], modelIndex).replaced).toBe(0);
+  });
+});
+
+const VEG_DIR = join(REAL_WORLD_DIR, '..', 'assets', 'models', 'veg');
+const hasVeg = existsSync(join(VEG_DIR, 'manifest.json'));
+
+describe.skipIf(!hasVeg)('built plant sets on disk', () => {
+  const infos = hasVeg
+    ? parseVegManifest(JSON.parse(readFileSync(join(VEG_DIR, 'manifest.json'), 'utf8')))
+    : [];
+
+  it('lists palms, bananas and ferns with credits', () => {
+    const names = infos.map((info) => info.name);
+    for (const name of ['canary_palm', 'canary_palm_young', 'banana', 'fern_large']) {
+      expect(names).toContain(name);
+    }
+    for (const info of infos) {
+      expect(info.license, info.name).toMatch(/^CC/);
+      expect(info.author.length, info.name).toBeGreaterThan(0);
+      expect(info.source, info.name).toMatch(/^https:/);
+      for (const file of Object.values(info.atlas)) {
+        expect(existsSync(join(VEG_DIR, file)), file).toBe(true);
+      }
+    }
+  });
+
+  it('loads every detail level with the size the manifest states', async () => {
+    for (const info of infos) {
+      let previous = Infinity;
+      for (const lod of info.lods) {
+        const bytes = readFileSync(join(VEG_DIR, lod.file));
+        const data = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+        const geometry = await parsePlantGlb(data as ArrayBuffer, info);
+        const count = triangles(geometry);
+        expect(count, lod.file).toBeGreaterThan(20);
+        expect(count, lod.file).toBeLessThanOrEqual(lod.triangles);
+        expect(count, lod.file).toBeLessThan(previous);
+        previous = count;
+        const box = geometry.boundingBox;
+        expect(box?.max.y ?? 0, lod.file).toBeGreaterThan(info.height * 0.8);
+        expect(box?.max.y ?? 0, lod.file).toBeLessThan(info.height * 1.05);
+        expect(box?.min.y ?? 0, lod.file).toBeGreaterThan(-0.8);
+        expect(geometry.getAttribute('aWind').count).toBe(geometry.getAttribute('position').count);
+      }
+    }
+  });
+
+  it('keeps real sets inside the triangle targets', () => {
+    const limits: Record<string, number[]> = {
+      palm: [8500, 2900, 900],
+      banana: [3200, 1100, 320],
+      fern: [720, 260, 90],
+    };
+    for (const info of infos) {
+      const limit = limits[info.species];
+      expect(limit, info.name).toBeDefined();
+      info.lods.forEach((lod, n) => expect(lod.triangles, lod.file).toBeLessThanOrEqual(limit[n]));
+    }
   });
 });

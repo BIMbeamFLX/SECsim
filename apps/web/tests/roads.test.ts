@@ -34,11 +34,15 @@ import {
 } from '../src/world/layers/roads/path';
 import {
   buildStairColliders,
+  buildStairRamps,
   buildSteps,
   layoutSteps,
+  RAMP_TOLERANCE_M,
+  rampProfile,
   TREAD_MAX_M,
   TREAD_MIN_M,
 } from '../src/world/layers/roads/steps';
+import { makeCutShape, subtractConvex } from '../src/world/layers/roads/cut';
 import { roadStyle, SURFACES } from '../src/world/layers/roads/style';
 import {
   ALONG_UNITS_PER_M,
@@ -382,7 +386,9 @@ describe('road surfaces', () => {
     if (!asphalt || !pavement) return;
     const length = Math.hypot(190, 130);
     expect(groundArea(asphalt.positions, asphalt.indices)).toBeCloseTo(6 * length, 1);
-    expect(groundArea(pavement.positions, pavement.indices)).toBeCloseTo(9 * length, 1);
+    const pavementArea = groundArea(pavement.positions, pavement.indices);
+    expect(pavementArea).toBeGreaterThan(3 * length);
+    expect(pavementArea).toBeLessThan(3.03 * length);
     for (let i = 0; i < asphalt.positions.length / 3; i += 1) {
       const x = asphalt.positions[i * 3];
       const z = asphalt.positions[i * 3 + 2];
@@ -490,6 +496,47 @@ describe('stairs', () => {
     const colliders = buildStairColliders([stairs, road('path', [[0, 5], [20, 5]])], slope);
     expect(colliders).toHaveLength(1);
     expect(colliders[0].vertices).toEqual(mesh.positions);
+  });
+
+  it('replaces a flight by a ramp through the tread centres', () => {
+    const hill = (x: number): number => (x < 10 ? 10 + 0.5 * x : 15 + 0.1 * (x - 10));
+    const stairs = road('steps', [[0, 0], [20, 0], [20, 12]], { width_m: 2 });
+    const [plan] = planRoads([stairs], hill);
+    const steps = layoutSteps(plan, hill);
+    const profile = rampProfile(plan, hill);
+    expect(profile.length).toBeLessThan(steps.length / 3);
+    expect(profile[0].at).toBe(0);
+    expect(profile[profile.length - 1].at).toBeCloseTo(plan.length, 6);
+    expect(profile.some((station) => Math.abs(station.at - 20) < 1e-6)).toBe(true);
+    for (const step of steps) {
+      const at = step.at + step.run / 2;
+      const k = profile.findIndex((station) => station.at >= at);
+      const a = profile[Math.max(k - 1, 0)];
+      const b = profile[k];
+      const t = b.at > a.at ? (at - a.at) / (b.at - a.at) : 0;
+      expect(Math.abs(a.y + (b.y - a.y) * t - step.level)).toBeLessThanOrEqual(
+        RAMP_TOLERANCE_M + 1e-9,
+      );
+    }
+    const ramps = buildStairRamps([stairs, road('path', [[0, 5], [20, 5]])], hill);
+    expect(ramps).toHaveLength(1);
+    const [ramp] = ramps;
+    expect(ramp.id).toBe(stairs.id);
+    expect(ramp.vertices).toHaveLength(profile.length * 12);
+    expect(ramp.indices).toHaveLength((profile.length - 1) * 18);
+    expect(Math.max(...ramp.indices)).toBe(profile.length * 4 - 1);
+    const full = buildStairColliders([stairs], hill)[0];
+    expect(ramp.indices.length).toBeLessThan(full.indices.length / 4);
+    for (let k = 0; k < profile.length; k += 1) {
+      const top = ramp.vertices[k * 12 + 1];
+      expect(ramp.vertices[k * 12 + 4]).toBe(top);
+      expect(ramp.vertices[k * 12 + 7]).toBeLessThan(top);
+      expect(ramp.vertices[k * 12 + 10]).toBeLessThan(top);
+      expect(Math.hypot(
+        ramp.vertices[k * 12] - ramp.vertices[k * 12 + 3],
+        ramp.vertices[k * 12 + 2] - ramp.vertices[k * 12 + 5],
+      )).toBeCloseTo(2, 5);
+    }
   });
 
   it('turns flat stretches into long landings', () => {
@@ -624,5 +671,60 @@ describe.skipIf(!hasWorld)('roads of the baked real world', () => {
     const once = buildTileSurfaces(plans, busy.members, drape, busy.range, ground);
     const twice = buildTileSurfaces(plans, busy.members, drape, busy.range, ground);
     for (const surface of SURFACES) expect(once[surface]?.indices).toEqual(twice[surface]?.indices);
+  });
+});
+
+describe('overlap removal', () => {
+  const area = (p: number[]): number => {
+    let sum = 0;
+    for (let i = 0; i < p.length; i += 2) {
+      const j = (i + 2) % p.length;
+      sum += p[i] * p[j + 1] - p[j] * p[i + 1];
+    }
+    return Math.abs(sum) / 2;
+  };
+
+  it('cuts a crossing ribbon out of another and keeps the rest', () => {
+    const lower = [0, -2, 20, -2, 20, 2, 0, 2];
+    const cutter = makeCutShape(new Float64Array([8, -10, 12, -10, 12, 10, 8, 10]), 1);
+    const pieces = subtractConvex(lower, cutter, 0);
+    expect(pieces.reduce((sum, piece) => sum + area(piece), 0)).toBeCloseTo(80 - 16, 9);
+    for (const piece of pieces) {
+      for (let i = 0; i < piece.length; i += 2) {
+        expect(piece[i] <= 8 + 1e-9 || piece[i] >= 12 - 1e-9).toBe(true);
+      }
+    }
+  });
+
+  it('leaves shapes alone that only touch and reaches a hair under the cutter', () => {
+    const lower = [0, 0, 4, 0, 4, 4, 0, 4];
+    const beside = makeCutShape(new Float64Array([4, 0, 8, 0, 8, 4, 4, 4]), 1);
+    expect(subtractConvex(lower, beside)).toEqual([lower]);
+    const over = makeCutShape(new Float64Array([2, -1, 9, -1, 9, 5, 2, 5]), 1);
+    const [piece] = subtractConvex(lower, over, 0.01);
+    expect(area(piece)).toBeCloseTo(2.01 * 4, 9);
+  });
+
+  it('draws every spot of a junction exactly once', () => {
+    const roads = [
+      road('residential', [[-60, 0], [60, 0]], { width_m: 6 }),
+      road('residential', [[0, -60], [0, 60]], { width_m: 6 }),
+    ];
+    const flat = makeGrid(64, 64, 4, 4, () => 10);
+    const drape = createDrapeGrid(flat, 1);
+    const ground = (): number => 10;
+    const plans = planRoads(roads, ground);
+    const range = { c0: 0, c1: drape.nx - 1, r0: 0, r1: drape.nz - 1 };
+    const surfaces = buildTileSurfaces(plans, [0, 1], drape, range, ground);
+    const asphalt = surfaces.asphalt;
+    const pavement = surfaces.calcada;
+    expect(asphalt && pavement).toBeTruthy();
+    if (!asphalt || !pavement) return;
+    const cross = 2 * 120 * 6 - 36;
+    expect(groundArea(asphalt.positions, asphalt.indices)).toBeGreaterThan(cross);
+    expect(groundArea(asphalt.positions, asphalt.indices)).toBeLessThan(cross * 1.002);
+    const band = 2 * 120 * 9 - 81 - cross;
+    expect(groundArea(pavement.positions, pavement.indices)).toBeGreaterThan(band * 0.98);
+    expect(groundArea(pavement.positions, pavement.indices)).toBeLessThan(band * 1.02);
   });
 });

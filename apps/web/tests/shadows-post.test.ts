@@ -1,14 +1,19 @@
-import { Vector3 } from 'three';
+import { CustomToneMapping, ShaderChunk, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import {
   bloomThresholdForExposure,
+  installSceneToneMapping,
+  isSceneToneMappingInstalled,
   POST_TIERS,
   resolvePostSettings,
+  TONE_LOOK_POWER,
+  uninstallSceneToneMapping,
   warmthGains,
 } from '../src/render/post';
 import {
   clampLightDirection,
   MIN_LIGHT_ELEVATION_RAD,
+  overviewShadowsStale,
   SHADOW_TIERS,
   shadowDistanceScale,
 } from '../src/render/shadows';
@@ -65,8 +70,49 @@ describe('post settings', () => {
     expect(POST_TIERS.low.enabled).toBe(false);
     expect(POST_TIERS.medium.enabled).toBe(true);
     expect(POST_TIERS.medium.bloom).not.toBeNull();
-    expect(POST_TIERS.medium.ambientOcclusion).toBeNull();
-    expect(POST_TIERS.high.ambientOcclusion).toBeNull();
+  });
+
+  it('limits ambient occlusion to near geometry and spends more on high', () => {
+    const medium = POST_TIERS.medium.ambientOcclusion;
+    const high = POST_TIERS.high.ambientOcclusion;
+    expect(POST_TIERS.low.ambientOcclusion).toBeNull();
+    expect(medium).not.toBeNull();
+    expect(high).not.toBeNull();
+    if (!medium || !high) return;
+    for (const tier of [medium, high]) {
+      expect(tier.rangeM).toBeLessThanOrEqual(100);
+      expect(tier.radiusM).toBeLessThanOrEqual(2);
+      expect(tier.intensity).toBeLessThanOrEqual(1);
+    }
+    expect(medium.samples).toBeLessThan(high.samples);
+  });
+
+  it('installs the scene tone curve into three and removes it again', () => {
+    const before = ShaderChunk.tonemapping_pars_fragment;
+    expect(isSceneToneMappingInstalled()).toBe(false);
+    expect(installSceneToneMapping()).toBe(CustomToneMapping);
+    expect(installSceneToneMapping()).toBe(CustomToneMapping);
+    expect(isSceneToneMappingInstalled()).toBe(true);
+    const patched = ShaderChunk.tonemapping_pars_fragment;
+    expect(patched.match(/vec3 CustomToneMapping\(/g)?.length).toBe(1);
+    expect(patched).toContain('agxDefaultContrastApprox( color )');
+    expect(patched).toContain(TONE_LOOK_POWER.toFixed(3));
+    uninstallSceneToneMapping();
+    expect(ShaderChunk.tonemapping_pars_fragment).toBe(before);
+    expect(before).toContain('LINEAR_SRGB_TO_LINEAR_REC2020');
+    expect(before).toContain('vec3 agxDefaultContrastApprox( vec3 x )');
+  });
+
+  it('keeps shadows on for overview shots', () => {
+    expect(shadowDistanceScale(650, 3300, SHADOW_TIERS.medium.distanceM)).toBe(16);
+  });
+
+  it('redraws a standing overview only when something moved', () => {
+    expect(overviewShadowsStale(false, 0, false)).toBe(false);
+    expect(overviewShadowsStale(false, 1e-7, false)).toBe(false);
+    expect(overviewShadowsStale(true, 0, false)).toBe(true);
+    expect(overviewShadowsStale(false, 0, true)).toBe(true);
+    expect(overviewShadowsStale(false, 1e-4, false)).toBe(true);
   });
 
   it('resolves tier names and passes explicit settings through', () => {

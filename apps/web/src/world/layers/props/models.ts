@@ -1,8 +1,10 @@
 /**
- * Procedural street furniture: lamps, bench, cafe parasols and bollard, each with a detailed
- * and a simplified mesh. Glowing parts carry a glow weight in the second wind channel.
+ * Procedural street furniture: lamps, bench, cafe parasols with their table, chair, bollard
+ * and table tennis table, each with a detailed and a simplified mesh. Glowing parts carry a
+ * glow weight in the second wind channel. Slots backed by a real model (props/real.ts) keep
+ * only a far stand-in here.
  */
-import type { BufferGeometry } from 'three';
+import { BufferGeometry, Float32BufferAttribute } from 'three';
 import { MeshBuilder, rgb, shade, type Rgb, type UvRect, type V3 } from '../vegetation/builder';
 
 /** Model slots of the props layer. */
@@ -14,10 +16,15 @@ export const Prop = {
   ParasolTerracotta: 4,
   ParasolGreen: 5,
   Bollard: 6,
+  Chair: 7,
+  TableTennis: 8,
 } as const;
 
 /** Number of prop models. */
-export const PROP_COUNT = 7;
+export const PROP_COUNT = 9;
+
+/** Regulation table tennis table, metres. */
+export const TABLE_TENNIS = { lengthM: 2.74, widthM: 1.525, heightM: 0.76, netM: 0.1525 } as const;
 
 /** One prop, ready for instancing. Origin at the foot, y up, +z is the front. */
 export interface PropModel {
@@ -281,18 +288,16 @@ function parasol(canopy: Rgb, lod: 0 | 1): BufferGeometry {
   );
   if (lod === 0) {
     box(b, [0, 0.03, 0], [0.26, 0.03, 0.26], 0.4, rgb(0x3c3c3c));
-    const chair = rgb(0x4a3a2c);
-    for (let i = 0; i < 3; i += 1) {
-      const a = (i / 3) * Math.PI * 2 + 0.5;
-      const cx = Math.cos(a) * 0.82;
-      const cz = Math.sin(a) * 0.82;
-      const yaw = Math.atan2(cx, cz);
-      box(b, [cx, 0.44, cz], [0.21, 0.02, 0.21], yaw, chair);
-      box(b, [cx, 0.22, cz], [0.18, 0.2, 0.02], yaw, shade(chair, 0.8));
-      const bx = Math.cos(a) * 1.02;
-      const bz = Math.sin(a) * 1.02;
-      box(b, [bx, 0.68, bz], [0.21, 0.22, 0.02], yaw, chair);
-    }
+    b.tube(
+      [
+        [0, 0.06, 0],
+        [0, 0.7, 0],
+      ],
+      [0.05, 0.05],
+      5,
+      RECT,
+      rgb(0x8c8a84),
+    );
   }
   return b.build();
 }
@@ -331,6 +336,90 @@ function bollard(lod: 0 | 1): BufferGeometry {
   return b.build();
 }
 
+/** Plain cafe chair; the seat faces +z. */
+function chair(lod: 0 | 1): BufferGeometry {
+  const b = new MeshBuilder();
+  const plastic = rgb(0xe9e7e0);
+  if (lod === 1) {
+    box(b, [0, 0.22, 0], [0.2, 0.22, 0.2], 0, shade(plastic, 0.85));
+    box(b, [0, 0.64, -0.2], [0.2, 0.22, 0.025], 0, plastic);
+    return b.build();
+  }
+  box(b, [0, 0.43, 0], [0.22, 0.02, 0.22], 0, plastic);
+  box(b, [0, 0.66, -0.21], [0.21, 0.21, 0.02], 0, plastic);
+  for (const x of [-0.19, 0.19]) {
+    for (const z of [-0.19, 0.19]) {
+      box(b, [x, 0.21, z], [0.02, 0.21, 0.02], 0, shade(plastic, 0.85));
+    }
+  }
+  return b.build();
+}
+
+/** Table tennis table; the long side runs along x. */
+function tableTennis(lod: 0 | 1): BufferGeometry {
+  const b = new MeshBuilder();
+  const { lengthM, widthM, heightM, netM } = TABLE_TENNIS;
+  const top = rgb(0x1f5f3a);
+  const line = rgb(0xe8e8e2);
+  const steel = rgb(0x2a2c2e);
+  const half: V3 = [lengthM / 2, 0.012, widthM / 2];
+  box(b, [0, heightM - 0.012, 0], half, 0, top);
+  box(b, [0, heightM + netM / 2, 0], [0.006, netM / 2, widthM / 2 + 0.12], 0, line);
+  if (lod === 1) {
+    for (const x of [-0.85, 0.85]) {
+      box(b, [x, (heightM - 0.03) / 2, 0], [0.03, (heightM - 0.03) / 2, 0.5], 0, steel);
+    }
+    return b.build();
+  }
+  box(b, [0, heightM + 0.001, 0], [lengthM / 2, 0.001, 0.008], 0, line);
+  for (const z of [-widthM / 2 + 0.01, widthM / 2 - 0.01]) {
+    box(b, [0, heightM + 0.001, z], [lengthM / 2, 0.001, 0.01], 0, line);
+  }
+  for (const x of [-lengthM / 2 + 0.01, lengthM / 2 - 0.01]) {
+    box(b, [x, heightM + 0.001, 0], [0.01, 0.001, widthM / 2], 0, line);
+  }
+  for (const x of [-0.85, 0.85]) {
+    for (const z of [-0.5, 0.5]) {
+      box(b, [x, (heightM - 0.03) / 2, z], [0.022, (heightM - 0.03) / 2, 0.022], 0, steel);
+    }
+    box(b, [x, 0.3, 0], [0.018, 0.018, 0.5], 0, steel);
+  }
+  return b.build();
+}
+
+/** Far stand-in for a real lamp: a dark post of its height with the lit head in place. */
+export function lampProxy(heightM: number, head: { up: number; out: number }): BufferGeometry {
+  const b = new MeshBuilder();
+  const iron = rgb(0x1c2220);
+  b.tube(
+    [
+      [0, -0.2, 0],
+      [0, heightM, 0],
+    ],
+    [0.11, 0.05],
+    3,
+    RECT,
+    iron,
+  );
+  if (head.out > 0.2) {
+    box(b, [0, head.up + 0.45, head.out / 2], [0.03, 0.03, head.out / 2], 0, iron);
+  }
+  box(b, [0, head.up, head.out], [0.15, 0.17, 0.15], 0, rgb(0xffefc8), 1);
+  return b.build();
+}
+
+/** Geometry without visible area, for a detail level that another renderer draws. */
+export function hiddenGeometry(): BufferGeometry {
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(new Float32Array(9), 3));
+  geometry.setAttribute('normal', new Float32BufferAttribute(new Float32Array(9), 3));
+  geometry.setAttribute('uv', new Float32BufferAttribute(new Float32Array(6), 2));
+  geometry.setAttribute('color', new Float32BufferAttribute(new Float32Array(9), 3));
+  geometry.setAttribute('aWind', new Float32BufferAttribute(new Float32Array(6), 2));
+  geometry.setIndex([0, 1, 2]);
+  return geometry;
+}
+
 /** All prop models in Prop order. */
 export function buildPropModels(): PropModel[] {
   const pair = (make: (lod: 0 | 1) => BufferGeometry): [BufferGeometry, BufferGeometry] => [
@@ -348,5 +437,7 @@ export function buildPropModels(): PropModel[] {
     { lods: pair((lod) => parasol(terracotta, lod)), nearM: 45, farM: 420 },
     { lods: pair((lod) => parasol(green, lod)), nearM: 45, farM: 420 },
     { lods: pair(bollard), nearM: 30, farM: 150 },
+    { lods: pair(chair), nearM: 28, farM: 150 },
+    { lods: pair(tableTennis), nearM: 45, farM: 420 },
   ];
 }

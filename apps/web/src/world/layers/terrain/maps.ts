@@ -11,7 +11,7 @@ export interface TerrainMaps {
   rows: number;
   /** RGBA8: weights of urban, forest, farmland, grass. */
   splatA: Uint8Array;
-  /** RGBA8: weights of sand, rock, scrub; A = share of ground covered by buildings. */
+  /** RGBA8: weights of sand, rock, scrub; A = built-up share (buildings, graded road verges). */
   splatB: Uint8Array;
   /** RGBA float: normal x, normal z, cavity (-1 ridge .. 1 hollow), land share. */
   relief: Float32Array;
@@ -31,6 +31,15 @@ const CLASS_CHANNEL: Record<number, number> = {
 const CLASS_CHANNELS = 7;
 /** Building cover at which the ground counts as fully built up. */
 const DENSITY_FULL = 0.45;
+/** Road grading weights between which the verge of a graded road counts as built up. */
+const VERGE_WEIGHT = [0.55, 0.9] as const;
+
+/** Share of a graded road verge that is paved, from the road grading weight 0..1. */
+export function vergeCover(weight: number): number {
+  const span = VERGE_WEIGHT[1] - VERGE_WEIGHT[0];
+  const t = Math.min(Math.max((weight - VERGE_WEIGHT[0]) / span, 0), 1);
+  return t * t * (3 - 2 * t);
+}
 /** Window radii of the cavity estimate, cells. */
 const CAVITY_RADII = [2, 6] as const;
 const CAVITY_GAIN = 2.2;
@@ -130,6 +139,47 @@ function buildingDensity(
   return mean;
 }
 
+type Footprints = readonly { ring: readonly (readonly [number, number])[] }[];
+const BUILT_UP = new WeakMap<HeightGrid, { buildings: Footprints; share: Float32Array }>();
+
+/**
+ * Built-up share per node, 0..1: building cover around it, and the verges of graded roads,
+ * which are kerb, pavement and wall foot. The terrain shader paves urban ground by it.
+ */
+export function builtUpShare(grid: HeightGrid, buildings: Footprints = []): Float32Array {
+  const cached = BUILT_UP.get(grid);
+  if (cached && cached.buildings === buildings) return cached.share;
+  const share = buildingDensity(grid, buildings);
+  const verge = grid.roadmask;
+  if (verge) {
+    for (let i = 0; i < share.length; i += 1) {
+      share[i] = Math.max(share[i], vergeCover(verge[i] / 255));
+    }
+  }
+  BUILT_UP.set(grid, { buildings, share });
+  return share;
+}
+
+/** Bilinear sampler of builtUpShare at local (x, z). */
+export function createBuiltUpSampler(
+  grid: HeightGrid,
+  buildings: Footprints = [],
+): (x: number, z: number) => number {
+  const share = builtUpShare(grid, buildings);
+  return (x, z) => {
+    const u = Math.min(Math.max((x + grid.sizeX / 2) / grid.cellX, 0), grid.cols - 1);
+    const v = Math.min(Math.max((z + grid.sizeZ / 2) / grid.cellZ, 0), grid.rows - 1);
+    const col = Math.min(Math.floor(u), grid.cols - 2);
+    const row = Math.min(Math.floor(v), grid.rows - 2);
+    const fx = u - col;
+    const base = row * grid.cols + col;
+    const north = share[base] + (share[base + 1] - share[base]) * fx;
+    const south =
+      share[base + grid.cols] + (share[base + grid.cols + 1] - share[base + grid.cols]) * fx;
+    return north + (south - north) * (v - row);
+  };
+}
+
 /** Build all shader maps of a grid; buildings only feed the density channel. */
 export function buildTerrainMaps(
   grid: HeightGrid,
@@ -152,8 +202,8 @@ export function buildTerrainMaps(
     const offset = channel % 4;
     for (let i = 0; i < count; i += 1) target[i * 4 + offset] = Math.round(plane[i] * 255);
   }
-  const density = buildingDensity(grid, buildings);
-  for (let i = 0; i < count; i += 1) splatB[i * 4 + 3] = Math.round(density[i] * 255);
+  const builtUp = builtUpShare(grid, buildings);
+  for (let i = 0; i < count; i += 1) splatB[i * 4 + 3] = Math.round(builtUp[i] * 255);
 
   for (let i = 0; i < count; i += 1) plane[i] = grid.landcover[i] === Landcover.Sea ? 0 : 1;
   blurBinomial(plane, cols, rows);

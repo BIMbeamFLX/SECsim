@@ -1,5 +1,5 @@
 /**
- * Instanced scatter renderer: many items of a few models, each model with one or two detail
+ * Instanced scatter renderer: many items of a few models, each model with up to three detail
  * levels. Every frame the instance buffers are refilled with what is near and in view, so the
  * detail level is chosen per item, not per chunk, and draw calls stay constant.
  */
@@ -31,10 +31,16 @@ export interface ScatterItems {
 
 /** One model of a Scatter. */
 export interface ScatterModel {
-  /** Detail levels, most detailed first; one or two. */
+  /** Detail levels, most detailed first; one to three, none if no item uses the model. */
   lods: BufferGeometry[];
   /** Items closer than this use level 0, metres. */
   nearM: number;
+  /** With three levels: items closer than this use level 1, metres. */
+  midM?: number;
+  /** Material of this model instead of the shared one. */
+  material?: Material;
+  /** Number of levels that cast shadows, from the nearest; default 1. */
+  shadowLods?: number;
   /** Items beyond this are not drawn, metres. */
   farM: number;
 }
@@ -121,11 +127,21 @@ export function sortIntoCells(
   return { items: sorted, index: { cellSize, minX, minZ, cols, rows, start, minY, maxY } };
 }
 
-/** Detail level for a squared distance: 0, 1 or -1 (not drawn). */
-export function pickLod(distanceSq: number, nearM: number, farM: number, levels: number): number {
+/** Levels of detail a model may have. */
+export const MAX_LODS = 3;
+
+/** Detail level for a squared distance: 0, 1, 2 or -1 (not drawn). */
+export function pickLod(
+  distanceSq: number,
+  nearM: number,
+  farM: number,
+  levels: number,
+  midM = (nearM + farM) / 2,
+): number {
   if (distanceSq >= farM * farM) return -1;
-  if (levels < 2) return 0;
-  return distanceSq < nearM * nearM ? 0 : 1;
+  if (levels < 2 || distanceSq < nearM * nearM) return 0;
+  if (levels < 3 || distanceSq < midM * midM) return 1;
+  return 2;
 }
 
 /** Options of Scatter. */
@@ -133,8 +149,8 @@ export interface ScatterOptions {
   name: string;
   /** Edge length of the lookup cells, metres. */
   cellSize: number;
-  /** Largest number of instances per model and detail level. */
-  capacity: [number, number];
+  /** Largest number of instances per model and detail level; the last entry repeats. */
+  capacity: readonly number[];
   /** Whether level 0 casts shadows. */
   castShadow: boolean;
   /** Extra radius around a cell for the view test: the size of the largest item, metres. */
@@ -173,7 +189,7 @@ export class Scatter {
   private readonly sphere = new Sphere();
   /** Triangles submitted by the last update. */
   triangles = 0;
-  /** Instances submitted by the last update, per detail level. */
+  /** Instances submitted by the last update: nearest level, all simplified levels. */
   readonly instances: [number, number] = [0, 0];
 
   constructor(
@@ -195,21 +211,22 @@ export class Scatter {
       perModel[this.items.model[i]] += 1;
     }
     models.forEach((model, m) => {
-      for (let lod = 0; lod < 2; lod += 1) {
+      for (let lod = 0; lod < MAX_LODS; lod += 1) {
         const geometry = model.lods[lod];
-        const capacity = Math.min(perModel[m], options.capacity[lod]);
+        const limit = options.capacity[Math.min(lod, options.capacity.length - 1)];
+        const capacity = Math.min(perModel[m], limit);
         if (!geometry || capacity === 0) {
           this.pools.push(null);
           continue;
         }
-        const mesh = new InstancedMesh(geometry, material, capacity);
+        const mesh = new InstancedMesh(geometry, model.material ?? material, capacity);
         mesh.name = `${options.name}-${m}-lod${lod}`;
         mesh.instanceMatrix.setUsage(DynamicDrawUsage);
         const colours = new Float32Array(capacity * 3);
         mesh.instanceColor = new InstancedBufferAttribute(colours, 3);
         mesh.instanceColor.setUsage(DynamicDrawUsage);
         mesh.frustumCulled = false;
-        mesh.castShadow = options.castShadow && lod === 0;
+        mesh.castShadow = options.castShadow && lod < (model.shadowLods ?? 1);
         mesh.receiveShadow = true;
         mesh.count = 0;
         mesh.visible = false;
@@ -277,14 +294,15 @@ export class Scatter {
             model.nearM * view.lodScale,
             model.farM * view.lodScale,
             model.lods.length,
+            model.midM === undefined ? undefined : model.midM * view.lodScale,
           );
           if (lod < 0) continue;
           if (!inView) {
             const sx = items.x[i] - fx;
             const sz = items.z[i] - fz;
-            if (lod !== 0 || sx * sx + sz * sz > shadowSq) continue;
+            if (lod >= (model.shadowLods ?? 1) || sx * sx + sz * sz > shadowSq) continue;
           }
-          const pool = pools[items.model[i] * 2 + lod];
+          const pool = pools[items.model[i] * MAX_LODS + lod];
           if (!pool || pool.used >= pool.capacity) continue;
           const o = pool.used * 16;
           const m = pool.matrices;
@@ -331,7 +349,7 @@ export class Scatter {
         mesh.instanceColor.needsUpdate = true;
       }
       this.triangles += pool.used * pool.triangles;
-      this.instances[slot % 2] += pool.used;
+      this.instances[slot % MAX_LODS === 0 ? 0 : 1] += pool.used;
     });
     return this.triangles;
   }

@@ -8,6 +8,7 @@ import { SCOOTER } from './config';
 import {
   createScooterState,
   maxSteerAngle,
+  pivotYawRate,
   stepScooter,
   wheelHeights,
   type ScooterEnv,
@@ -58,6 +59,7 @@ export function createScooter(
   const { physics, grid, env, model } = context;
   const { rapier, world } = physics;
   const cfg = SCOOTER.collision;
+  const drive = SCOOTER.drive;
   const centreOffset = cfg.radiusM + cfg.skinM;
 
   const object = model.instantiate();
@@ -66,6 +68,7 @@ export function createScooter(
   const steerNode = object.getObjectByName(SCOOTER_NODES.steer);
   const frontWheel = object.getObjectByName(SCOOTER_NODES.frontWheel);
   const rearWheel = object.getObjectByName(SCOOTER_NODES.rearWheel);
+  const stand = object.getObjectByName(SCOOTER_NODES.stand);
   const steerRotation = new Quaternion();
 
   const body = world.createRigidBody(rapier.RigidBodyDesc.kinematicPositionBased());
@@ -147,6 +150,9 @@ export function createScooter(
         next.z = from.z + allowed.dz;
         if (progress < wanted * cfg.impactRatio) {
           next.speed = Math.sign(next.speed) * Math.min(Math.abs(next.speed), progress / dt);
+          if (input.throttle > 0 && next.speed >= 0) {
+            next.heading = from.heading - pivotYawRate(next.steer) * Math.min(dt, drive.maxDtS);
+          }
         }
         const heights = wheelHeights(env, next.x, next.z, next.heading);
         next.y = (heights.front + heights.rear) / 2;
@@ -182,11 +188,12 @@ export function createScooter(
       frontSpin = (frontSpin + (state.speed * dt) / model.frontRadiusM) % (Math.PI * 2);
       rearSpin = (rearSpin + (state.speed * dt) / model.rearRadiusM) % (Math.PI * 2);
 
-      object.position.set(state.x, state.y, state.z);
+      object.position.set(state.x, state.y + SCOOTER.groundClearanceM, state.z);
       object.rotation.set(-state.pitch, state.heading, shownLean);
       steerNode?.quaternion.copy(steerRotation.setFromAxisAngle(model.steerAxis, -shownSteer));
       if (frontWheel) frontWheel.rotation.x = frontSpin;
       if (rearWheel) rearWheel.rotation.x = rearSpin;
+      if (stand) stand.visible = !scooter.mounted;
     },
     dispose(): void {
       object.removeFromParent();

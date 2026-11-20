@@ -131,21 +131,25 @@ const TRANSLUCENCY = /* glsl */ `
 #endif
 `;
 
-/** Material for plants, tufts or far billboards. The caller disposes it; never the map. */
+/**
+ * Material for plants, tufts or far billboards. The caller disposes it; never the map.
+ * alphaTest overrides the cut of the kind; 0 draws the map opaque.
+ */
 export function createFoliageMaterial(
   map: Texture,
   uniforms: FoliageUniforms,
   kind: FoliageKind,
   impostorGrid = 1,
+  alphaTest = kind === 'impostor' ? 0.42 : 0.38,
 ): MeshLambertMaterial {
   const material = new MeshLambertMaterial({
     map,
     vertexColors: kind !== 'impostor',
     side: DoubleSide,
-    alphaTest: kind === 'impostor' ? 0.42 : 0.38,
+    alphaTest,
   });
   material.name = `vegetation-${kind}`;
-  material.alphaToCoverage = true;
+  material.alphaToCoverage = alphaTest > 0;
   if (kind === 'impostor') material.defines = { SEC_IMPOSTOR: '' };
   const all: Record<string, IUniform> = { ...uniforms, uSecGrid: { value: impostorGrid } };
   return extendMaterial(material, {

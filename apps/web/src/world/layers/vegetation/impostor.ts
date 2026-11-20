@@ -19,6 +19,7 @@ import {
   OrthographicCamera,
   Scene,
   Sphere,
+  SRGBColorSpace,
   Vector3,
   Vector4,
   WebGLRenderTarget,
@@ -75,9 +76,25 @@ export function bakeImpostors(
     alphaTest: 0.35,
     side: DoubleSide,
   });
+  const realMaterials = new Map<Texture, MeshBasicMaterial>();
+  const materialOf = (model: PlantModel): MeshBasicMaterial => {
+    if (!model.real) return material;
+    let own = realMaterials.get(model.real.map);
+    if (!own) {
+      own = new MeshBasicMaterial({
+        map: model.real.map,
+        vertexColors: true,
+        alphaTest: Math.min(model.real.info.alphaTest, 0.35),
+        side: DoubleSide,
+      });
+      realMaterials.set(model.real.map, own);
+    }
+    return own;
+  };
   const scene = new Scene();
   const camera = new OrthographicCamera(-1, 1, 1, 0, 0.1, 200);
-  const mesh = new Mesh(models[0].lods[0], material);
+  const mesh = new Mesh(new BufferGeometry(), material);
+  const placeholder = mesh.geometry;
   scene.add(mesh);
 
   const previousTarget = renderer.getRenderTarget();
@@ -96,13 +113,18 @@ export function bakeImpostors(
   renderer.clear();
   renderer.setScissorTest(true);
   models.forEach((model, index) => {
-    const frame = impostorFrame(model.lods[0]);
+    const near = model.lods[0];
+    if (!near) {
+      frames.push({ width: 0.1, height: 0.1 });
+      return;
+    }
+    const frame = impostorFrame(near);
     frames.push(frame);
     const col = index % IMPOSTOR_GRID;
     const row = Math.floor(index / IMPOSTOR_GRID);
     renderer.setViewport(col * cellPx + 1, row * cellPx + 1, cellPx - 2, cellPx - 2);
     renderer.setScissor(col * cellPx, row * cellPx, cellPx, cellPx);
-    renderer.setClearColor(meanColour(model.lods[0]), 0);
+    renderer.setClearColor(meanColour(model), 0);
     renderer.clear();
     camera.left = -frame.width / 2;
     camera.right = frame.width / 2;
@@ -111,7 +133,8 @@ export function bakeImpostors(
     camera.position.set(0, 0, 100);
     camera.lookAt(0, 0, 0);
     camera.updateProjectionMatrix();
-    mesh.geometry = model.lods[0];
+    mesh.geometry = near;
+    mesh.material = materialOf(model);
     renderer.render(scene, camera);
   });
   renderer.setRenderTarget(previousTarget);
@@ -121,12 +144,18 @@ export function bakeImpostors(
   renderer.setClearColor(previousClear, previousAlpha);
   renderer.autoClear = previousAutoClear;
   material.dispose();
+  placeholder.dispose();
+  for (const own of realMaterials.values()) own.dispose();
 
   return { texture: target.texture, frames, dispose: () => target.dispose() };
 }
 
-function meanColour(geometry: BufferGeometry): Color {
-  const colours = geometry.getAttribute('color');
+function meanColour(model: PlantModel): Color {
+  if (model.real) {
+    const [r, g, b] = model.real.info.colour;
+    return new Color().setRGB(r, g, b, SRGBColorSpace).multiplyScalar(0.8);
+  }
+  const colours = model.lods[0].getAttribute('color');
   let r = 0;
   let g = 0;
   let b = 0;

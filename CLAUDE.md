@@ -33,6 +33,15 @@ Auslieferung als Napplet (Nappelin). Felix nannte es im Diktat "Sack Simulator",
 - **Asset-Stil:** stilisiert, einfache Texturen. "Welt möglichst echt" aus `docs/KONZEPT.md` gilt nicht mehr.
 - **Asset-Bau:** alle Wege erlaubt: Claude in Blender, KI-Generierung, CC0-Kits als Platzhalter, Felix modelliert selbst.
 - **Missionsorte:** nur die 8 im Ausschnitt werden jetzt festgelegt, Koordinaten gegen OSM prüfen. Festung und Seilbahn-Talstation sind Landmarken in Hafen und Altstadt.
+- **Game opening (Felix, 2026-11-20):** sign up on a website, receive an invitation email to Madeira, fly in with a visible approach and landing at the airport, Gigi picks you up with a scooter (with a trailer) and lets you ride it, you drive to your flat, move in, meet two flatmates (to be anonymised), then the cohort starts. Hosts in order: Gigi, then Pablo, then a Captain (name still to come from Felix).
+- **Flats:** two, swapped once during the cohort. Old Town flat with an inner courtyard; harbour-area flat by the sea with a roof terrace. Plus the cowork.
+- **Week rhythm correction:** Monday is the Walk, always followed by a barbecue outdoors with minigames (e.g. drone flying, mountain-bike downhill). Replaces the earlier assumption of a Tuesday walk.
+- **Tone and goal:** funny first, nerd and artist jokes, a life simulator that teaches Bitcoin, Nostr and what the cohort does. Not linear. Minigames wanted: a card game (in the pipeline), billiards, table tennis (fallback: a Pong-style game).
+- **Cowork building (Felix, 2026-11-20):** a beautiful old building, 4 storeys, plus a 1-storey annex of double height where presentations, talks and Demo Day happen. A covered inner courtyard in Latin American style; every Friday a barbecue there after Demo Day (in addition to the Monday barbecue after the Walk). Interiors: old-building charm with cyberpunk tech (routers, laptops, cables, screens).
+- **Gigi and Pablo (Felix, 2026-11-20):** Gigi is fine to use, in his green suit (registered on Street of SEC; Felix expects him to promote the game if it is good). Pablo has no avatar yet and his opt-in is still open: Felix checks with him. Until then Pablo is a placeholder host without likeness.
+- **Characters:** reuse the Street of SEC characters; locate their files before modelling anything new.
+- **Landmarks (2026-11-20):** no scans, not even for landmarks. Build each from OSM footprint and parts, details in Blender after freely licensed reference photos (photos are reference only, never textures).
+- **Location 5 is the Barreirinha Bar Café** (OSM way 202171703) next to Igreja do Socorro (way 167240961), Largo do Socorro. Key location: model bar, church, viewpoint and the beach complex below at the highest detail of all places.
 - **Coworking und Unterkunft:** fiktiv, an plausibler Stelle im Zentrum.
 - **Termin:** Selbstziel, begehbare Bucht bis ca. 2026-12-04.
 - **Napplet:** erst normale Web-App, Napplet-Hülle sobald die Bucht begehbar ist.
@@ -51,6 +60,7 @@ Auslieferung als Napplet (Nappelin). Felix nannte es im Diktat "Sack Simulator",
 ## Sprache und Begriffe
 
 - Mit Felix Deutsch, kurz und direkt. Technische Begriffe aus Bitcoin/Nostr auf Englisch.
+- **Alles im Repo und im Spiel ist Englisch** (Entscheidung 2026-11-20): Docs, README, Code, Kommentare, Commit-Messages, UI-Texte, Ortsnamen, Dialoge. Kein Deutsch. Nur das Gespräch mit Felix bleibt Deutsch.
 - "Timechain" statt "Blockchain". Bitcoin nie "Krypto" nennen.
 - SI-Einheiten, Annahmen kennzeichnen.
 

@@ -75,6 +75,8 @@ export interface WorldContext {
   rng(seedName: string): Rng;
   env: WorldEnv;
   weather: Weather;
+  /** App base URL with a trailing slash; optional assets live below it (assets/...). */
+  assetBaseUrl: string;
 }
 
 /**

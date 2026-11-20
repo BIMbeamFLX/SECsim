@@ -20,26 +20,34 @@ import {
   HOUSE_STRIDE,
   HOUSE_TRIANGLES,
   placeHouses,
+  placeTownHouses,
 } from './backdrop/houses';
-import { loadBackdrop, sharesOrigin, type BackdropGrid } from './backdrop/format';
+import {
+  loadBackdrop,
+  sharesOrigin,
+  type BackdropGrid,
+  type TownGrid,
+} from './backdrop/format';
 import {
   createBackdropMaterial,
   createBackdropUniforms,
   createReliefTexture,
+  createTownTexture,
   type BackdropUniforms,
 } from './backdrop/material';
 import { buildReliefPixels } from './backdrop/relief';
 import { prepareSurface, type Bay } from './backdrop/surface';
 import { buildTiles, planTiles } from './backdrop/tiles';
+import { litWindowShare } from './buildings';
 
 /** Per-tier budget of the backdrop: triangles of island, apron and houses together. */
 export const BACKDROP_BUDGET: Record<
   Quality,
   { triangles: number; houses: number; puffs: number; atlas: number }
 > = {
-  low: { triangles: 40000, houses: 500, puffs: 220, atlas: 256 },
-  medium: { triangles: 120000, houses: 3600, puffs: 520, atlas: 512 },
-  high: { triangles: 300000, houses: 6000, puffs: 900, atlas: 512 },
+  low: { triangles: 40000, houses: 1100, puffs: 220, atlas: 256 },
+  medium: { triangles: 120000, houses: 5200, puffs: 520, atlas: 512 },
+  high: { triangles: 300000, houses: 11000, puffs: 900, atlas: 512 },
 };
 
 /** Height band of the cloud bank above sea level, metres. */
@@ -81,6 +89,7 @@ export function createBackdropLayer(): Layer {
   let material: MeshLambertMaterial | null = null;
   let uniforms: BackdropUniforms | null = null;
   let relief: DataTexture | null = null;
+  let townMap: DataTexture | null = null;
   let atlas: DataTexture | null = null;
   let clouds: CloudBank | null = null;
   let suburb: InstancedMesh[] = [];
@@ -88,8 +97,14 @@ export function createBackdropLayer(): Layer {
   const skyLight = new Color();
   const mistLight = new Color();
 
-  function addIsland(ctx: WorldContext, grid: BackdropGrid, bay: Bay, group: Group): void {
-    if (!material) return;
+  function addIsland(
+    ctx: WorldContext,
+    grid: BackdropGrid,
+    town: TownGrid | null,
+    bay: Bay,
+    group: Group,
+  ): void {
+    if (!material || !uniforms) return;
     const budget = BACKDROP_BUDGET[ctx.quality];
     const stride = ctx.settings.terrainStride;
     const apron = buildApron(
@@ -99,7 +114,16 @@ export function createBackdropLayer(): Layer {
       terrainEdge(ctx.grid.rows, ctx.grid.cellZ, ctx.grid.sizeZ, stride),
     );
     const surface = prepareSurface(grid, bay);
-    const houses = placeHouses(grid, bay, ctx.rng('backdrop:houses'), budget.houses);
+    const rng = ctx.rng('backdrop:houses');
+    let houses: Float32Array;
+    if (town) {
+      const placed = placeTownHouses(town, grid, bay, rng.int(0x7fffffff), budget.houses);
+      houses = placed.houses;
+      const reach = Math.max(placed.reachM, HOUSE_RING_M.full);
+      uniforms.uBdBay.value.set(bay.halfX, bay.halfZ, reach * 0.8, reach);
+    } else {
+      houses = placeHouses(grid, bay, rng, budget.houses);
+    }
     const spent = apron.indices.length / 3 + (houses.length / HOUSE_STRIDE) * HOUSE_TRIANGLES;
     const plan = planTiles(grid, surface, bay, budget.triangles - spent);
     const parts = [
@@ -116,7 +140,7 @@ export function createBackdropLayer(): Layer {
       mesh.matrixAutoUpdate = false;
       group.add(mesh);
     }
-    suburb = createHouses(houses);
+    suburb = createHouses(houses, uniforms.uBdLit);
     for (const mesh of suburb) {
       mesh.renderOrder = RENDER_ORDER.island;
       mesh.matrixAutoUpdate = false;
@@ -126,6 +150,7 @@ export function createBackdropLayer(): Layer {
 
   function applyLight(ctx: WorldContext): void {
     if (!uniforms) return;
+    uniforms.uBdLit.value = litWindowShare(ctx.time.hours, ctx.env.daylight);
     const haze = ctx.scene.fog ? ctx.scene.fog.color : ctx.env.horizonColor;
     sunLight.copy(ctx.sun.color).multiplyScalar(ctx.sun.intensity * CLOUD_ALBEDO.sun);
     skyLight.copy(haze).multiplyScalar(CLOUD_ALBEDO.sky).add(NIGHT_GLOW);
@@ -142,13 +167,13 @@ export function createBackdropLayer(): Layer {
   return {
     name: 'backdrop',
     async init(ctx: WorldContext): Promise<void> {
-      const base = worldBaseUrl(window.location.search, import.meta.env.BASE_URL);
+      const base = worldBaseUrl(window.location.search, ctx.assetBaseUrl);
       const loaded = await loadBackdrop(base);
       if (!loaded || !sharesOrigin(loaded.meta, ctx.data.meta.origin)) {
         console.warn('backdrop: no backdrop.json for this world, distant scenery is off');
         return;
       }
-      const { grid } = loaded;
+      const { grid, town } = loaded;
       const budget = BACKDROP_BUDGET[ctx.quality];
       const bay: Bay = {
         halfX: ctx.grid.sizeX / 2,
@@ -167,14 +192,15 @@ export function createBackdropLayer(): Layer {
         buildReliefPixels(grid, (x, z) => cloudCover(grid, x, z, cloudParams)),
         grid,
       );
-      uniforms = createBackdropUniforms(relief, grid);
+      townMap = createTownTexture(town);
+      uniforms = createBackdropUniforms(relief, grid, townMap, town);
       uniforms.uBdBay.value.set(bay.halfX, bay.halfZ, HOUSE_RING_M.full, HOUSE_RING_M.end);
       uniforms.uBdCloud.value.set(cloudParams.baseM, cloudParams.topM, MIST_STRENGTH, 0);
       material = createBackdropMaterial(uniforms);
 
       root = new Group();
       root.name = 'backdrop';
-      addIsland(ctx, grid, bay, root);
+      addIsland(ctx, grid, town, bay, root);
 
       const puffs = placePuffs(grid, bay, cloudParams, ctx.rng('backdrop:puffs'), budget.puffs);
       if (puffs.length > 0) {
@@ -209,12 +235,14 @@ export function createBackdropLayer(): Layer {
       clouds?.dispose();
       material?.dispose();
       relief?.dispose();
+      townMap?.dispose();
       atlas?.dispose();
       root = null;
       clouds = null;
       material = null;
       uniforms = null;
       relief = null;
+      townMap = null;
       atlas = null;
     },
   };

@@ -1,6 +1,7 @@
 /**
- * The three-master at anchor off the marina: placeholder for the pirate ship, built from code.
- * Hull, decks, masts, yards with furled sails and standing rigging as lines.
+ * The three-master, the pirate ship: drawn from the real model when its prop set is present,
+ * else built from code (hull, decks, masts, yards with furled sails, rigging as lines).
+ * It lies alongside a quay of the harbour, or at anchor if no quay has room.
  */
 import {
   BufferAttribute,
@@ -13,13 +14,13 @@ import {
   MeshStandardMaterial,
 } from 'three';
 import { heightAt, isInside, type HeightGrid } from '../../heightfield';
-import type { PierIndex } from '../../mesh/piers';
+import { PIER, type PierIndex, type PierKind } from '../../mesh/piers';
+import type { PropAsset } from '../props/library';
 import {
   type HullSpec,
   hullHalfBreadth,
   hullSheer,
   ModelBuilder,
-  type Rgb,
   rgb,
   type V3,
 } from './model';
@@ -43,7 +44,6 @@ const DECK = rgb('#7d6040');
 const SPAR = rgb('#7a5a36');
 const CANVAS = rgb('#d9cfb4');
 const PORT_LID = rgb('#7a1f1a');
-const FLAG = rgb('#121212');
 const WINDOW = rgb('#e2c36a');
 
 const SHIP_HULL: HullSpec = {
@@ -93,6 +93,9 @@ const MASTS: readonly Mast[] = [
   { t: 0.73, heightM: 23.5, yards: [7, 5.4, 3.8] },
 ];
 
+/** Length of the flag staff on top of the main mast, metres. */
+const FLAG_STAFF_M = 3.4;
+
 function stationZ(t: number): number {
   return (t - 0.5) * SHIP.lengthM;
 }
@@ -101,6 +104,12 @@ function stationZ(t: number): number {
 export function shipDeckHeight(t: number): number {
   const sheer = hullSheer(SHIP_HULL, t);
   return t < 0.3 || t > 0.8 ? sheer - 0.9 : sheer - 1.5;
+}
+
+/** Top of the flag staff of the procedural ship in its local frame. */
+export function shipFlagAnchor(): V3 {
+  const mast = MASTS[1];
+  return [0, shipDeckHeight(mast.t) + mast.heightM + FLAG_STAFF_M - 0.1, stationZ(mast.t)];
 }
 
 /** Hull, decks, spars and fittings as one mesh builder, plus the rigging as line points. */
@@ -218,16 +227,7 @@ export function buildShipModel(): { solid: ModelBuilder; rigging: number[] } {
   line(spritTip, [0, 1.2, stationZ(1) + spec.bowRake * 0.3]);
 
   const mainTop = tops[1];
-  m.tube(mainTop, [0, mainTop[1] + 2.4, mainTop[2]], 0.05, 0.03, 4, SPAR);
-  const flagColour: Rgb = FLAG;
-  m.quad(
-    [0, mainTop[1] + 2.3, mainTop[2]],
-    [0, mainTop[1] + 2.3, mainTop[2] - 2.4],
-    [0.25, mainTop[1] + 1.1, mainTop[2] - 2.3],
-    [0, mainTop[1] + 1.1, mainTop[2]],
-    [1, 0, 0],
-    flagColour,
-  );
+  m.tube(mainTop, [0, mainTop[1] + FLAG_STAFF_M, mainTop[2]], 0.05, 0.03, 4, SPAR);
   return { solid: m, rigging };
 }
 
@@ -247,6 +247,160 @@ export function createShip(): Group {
   lines.setAttribute('position', new BufferAttribute(Float32Array.from(rigging), 3));
   group.add(new LineSegments(lines, new LineBasicMaterial({ color: 0x1c1a17 })));
   return group;
+}
+
+/** Footprint of a ship on the water, relative to its origin; the bow points along +z. */
+export interface ShipShape {
+  /** Hull ahead of and behind the origin, metres. */
+  foreM: number;
+  aftM: number;
+  beamM: number;
+}
+
+/** Footprint of the procedural ship. */
+export const PROCEDURAL_SHIP_SHAPE: ShipShape = {
+  foreM: SHIP.lengthM / 2 + 0.5,
+  aftM: SHIP.lengthM / 2,
+  beamM: SHIP.beamM,
+};
+
+/** Footprint of the real ship: the hull without bowsprit and yards. */
+export function realShipShape(asset: PropAsset): ShipShape {
+  const { bounds, sizeM } = asset.manifest;
+  return { foreM: bounds.max[2] * 0.86, aftM: -bounds.min[2], beamM: sizeM.x * 0.76 };
+}
+
+/**
+ * The real ship: a group with the children "fine" and "coarse", one of them visible.
+ * Geometries and materials stay with the asset.
+ */
+export function createRealShip(asset: PropAsset): Group {
+  const group = new Group();
+  group.name = 'three-master';
+  asset.lods.forEach((parts, lod) => {
+    const level = new Group();
+    level.name = lod === 0 ? 'fine' : 'coarse';
+    level.visible = lod === 1;
+    for (const part of parts) {
+      const mesh = new Mesh(part.geometry, part.material);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      level.add(mesh);
+    }
+    group.add(level);
+  });
+  return group;
+}
+
+/** Where a ship lies: origin and heading (bow towards sin(yaw), cos(yaw)). */
+export interface ShipBerth {
+  x: number;
+  z: number;
+  yaw: number;
+}
+
+/** Water needed under a berth, metres; the keel may sit deeper than the charted ground. */
+const BERTH_MIN_DEPTH_M = 1.2;
+/** Gap between hull and quay wall, metres. */
+const BERTH_GAP_M = 1.3;
+
+/** Which structures a berth search accepts and how far it looks. */
+export interface BerthSearch {
+  kinds: readonly PierKind[];
+  /** Water between hull and the outline of the structure, metres. */
+  gapM: number;
+  maxRadiusM: number;
+}
+
+/** Searches in order of preference: a quay close by, the mole close by, any quay. */
+export const BERTH_SEARCHES: readonly BerthSearch[] = [
+  { kinds: ['deck', 'jetty'], gapM: BERTH_GAP_M, maxRadiusM: 170 },
+  { kinds: ['breakwater'], gapM: PIER.rubbleSlopeM + 1, maxRadiusM: 170 },
+  { kinds: ['deck', 'jetty'], gapM: BERTH_GAP_M, maxRadiusM: 700 },
+];
+
+/**
+ * Berth alongside a structure nearest to (x, z): the whole hull over water and off all
+ * structures, the structure beside most of its length. Null if none in the search has room.
+ */
+export function findQuayBerth(
+  grid: HeightGrid,
+  piers: PierIndex,
+  x: number,
+  z: number,
+  shape: ShipShape,
+  search: BerthSearch = BERTH_SEARCHES[2],
+): ShipBerth | null {
+  const { maxRadiusM } = search;
+  const length = shape.foreM + shape.aftM;
+  const reach = shape.beamM / 2 + search.gapM;
+  let best: ShipBerth | null = null;
+  let bestDistance = maxRadiusM;
+  const afloat = (cx: number, cz: number, fx: number, fz: number): boolean => {
+    for (let i = 0; i <= 8; i += 1) {
+      const along = (i / 8 - 0.5) * length;
+      for (const across of [-0.5, 0, 0.5]) {
+        const px = cx + fx * along - fz * across * shape.beamM;
+        const pz = cz + fz * along + fx * across * shape.beamM;
+        if (!isInside(grid, px, pz, 6) || piers.contains(px, pz)) return false;
+        if (grid.seaLevel - heightAt(grid, px, pz) < BERTH_MIN_DEPTH_M) return false;
+      }
+    }
+    return true;
+  };
+  for (const plan of piers.plans) {
+    if (!search.kinds.includes(plan.kind)) continue;
+    if (x < plan.minX - maxRadiusM || x > plan.maxX + maxRadiusM) continue;
+    if (z < plan.minZ - maxRadiusM || z > plan.maxZ + maxRadiusM) continue;
+    for (let i = 0; i < plan.ring.length; i += 1) {
+      const [ax, az] = plan.ring[i];
+      const [bx, bz] = plan.ring[(i + 1) % plan.ring.length];
+      const edge = Math.hypot(bx - ax, bz - az);
+      if (edge < 1e-3) continue;
+      const tx = (bx - ax) / edge;
+      const tz = (bz - az) / edge;
+      for (let s = 0; s < edge; s += 5) {
+        for (const side of [1, -1]) {
+          const nx = -tz * side;
+          const nz = tx * side;
+          const cx = ax + tx * s + nx * reach;
+          const cz = az + tz * s + nz * reach;
+          const distance = Math.hypot(cx - x, cz - z);
+          if (distance >= bestDistance) continue;
+          let quay = 0;
+          for (const along of [-0.3, 0, 0.3]) {
+            const qx = cx + tx * along * length - nx * (reach + 1);
+            const qz = cz + tz * along * length - nz * (reach + 1);
+            if (piers.contains(qx, qz)) quay += 1;
+          }
+          if (quay < 3 || !afloat(cx, cz, tx, tz)) continue;
+          const sign = tz >= 0 ? 1 : -1;
+          const fx = tx * sign;
+          const fz = tz * sign;
+          const shift = (shape.foreM - shape.aftM) / 2;
+          best = { x: cx - fx * shift, z: cz - fz * shift, yaw: Math.atan2(fx, fz) };
+          bestDistance = distance;
+        }
+      }
+    }
+  }
+  return best;
+}
+
+/** Circles covering the hull of a berthed ship, for keeping other boats away. */
+export function berthDiscs(
+  berth: ShipBerth,
+  shape: ShipShape,
+  marginM = 2,
+): { x: number; z: number; radius: number }[] {
+  const fx = Math.sin(berth.yaw);
+  const fz = Math.cos(berth.yaw);
+  const discs: { x: number; z: number; radius: number }[] = [];
+  const radius = shape.beamM / 2 + marginM;
+  for (let along = -shape.aftM; along <= shape.foreM + 1e-6; along += shape.beamM / 2) {
+    discs.push({ x: berth.x + fx * along, z: berth.z + fz * along, radius });
+  }
+  return discs;
 }
 
 /** Free the geometries and materials of a ship group. */

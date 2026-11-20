@@ -72,6 +72,13 @@ export function maxSteerAngle(speed: number): number {
   return Math.min(steerMaxRad, Math.atan((lateralAccelMps2 * SCOOTER.wheelbaseM) / v2));
 }
 
+/** Yaw rate of a held scooter that pivots under throttle, rad/s; positive turns right. */
+export function pivotYawRate(steer: number): number {
+  const { shoreCreepMps, steerMaxRad } = SCOOTER.drive;
+  const angle = Math.min(Math.abs(steer), steerMaxRad);
+  return (shoreCreepMps * Math.tan(angle) * Math.sign(steer)) / SCOOTER.wheelbaseM;
+}
+
 /** Top speed on level ground, m/s. */
 export function topSpeed(boost: boolean, onRoad = true): number {
   const { maxSpeedMps, boostSpeedMps, offRoadSpeedFactor } = SCOOTER.drive;
@@ -114,7 +121,8 @@ export function stepScooter(
   const limit = topSpeed(input.boost, onRoad);
 
   let speed = state.speed;
-  let accel = -cfg.gravityMps2 * slopeSin * cfg.slopeGain;
+  const slopeAccel = -cfg.gravityMps2 * slopeSin * cfg.slopeGain;
+  let accel = slopeAccel;
   if (throttle > 0) {
     if (speed < -0.05) accel += cfg.brakeMps2 * throttle;
     else {
@@ -129,8 +137,12 @@ export function stepScooter(
     }
   } else {
     const roll = cfg.rollMps2 * (onRoad ? 1 : cfg.offRoadRollFactor);
-    accel -= Math.sign(speed) * (roll + cfg.engineBrakeRate * Math.abs(speed));
+    const drag = roll + cfg.engineBrakeRate * Math.abs(speed);
+    const push = Math.max(slopeAccel * Math.sign(speed), 0);
+    accel -= Math.sign(speed) * (drag + Math.max(push + cfg.coastMinDecelMps2 - drag, 0));
   }
+  if (speed > limit) accel -= (speed - limit) * cfg.overspeedRate;
+  if (speed < -cfg.reverseSpeedMps) accel -= (speed + cfg.reverseSpeedMps) * cfg.overspeedRate;
   let next = speed + accel * h;
   if (speed > 0 && next < 0) next = 0;
   if (speed < 0 && next > 0) next = 0;
@@ -140,12 +152,30 @@ export function stepScooter(
   speed = clamp(next, -hardLimit, hardLimit);
 
   const direction = Math.sign(speed);
+  let nearShore = false;
   if (direction !== 0) {
     const look = (cfg.shoreLookM + Math.abs(speed) * cfg.shoreLookS) * direction;
     if (!env.isWalkable(state.x + fx * look, state.z + fz * look)) {
-      speed = direction * Math.max(Math.abs(speed) - cfg.shoreBrakeMps2 * h, 0);
+      nearShore = true;
+      const slowed = Math.max(Math.abs(speed) - cfg.shoreBrakeMps2 * h, 0);
+      speed = direction * Math.max(slowed, Math.min(Math.abs(speed), cfg.shoreCreepMps));
     }
   }
+
+  let x = state.x + fx * speed * h;
+  let z = state.z + fz * speed * h;
+  if (!env.isWalkable(x, z)) {
+    x = state.x;
+    z = state.z;
+    speed = 0;
+    nearShore = true;
+  }
+  /**
+   * Speed the steering turns with: a scooter held by the shore or by a slope too steep to
+   * climb still pivots under throttle, so it can turn away without reversing.
+   */
+  const pivoting = throttle > 0 && speed >= 0 && (nearShore || speed === 0);
+  const turnSpeed = pivoting ? Math.max(speed, cfg.shoreCreepMps) : speed;
 
   const steerLimit = maxSteerAngle(speed);
   const steerBlend = 1 - Math.exp(-cfg.steerRate * h);
@@ -154,17 +184,9 @@ export function stepScooter(
     -cfg.steerMaxRad,
     cfg.steerMaxRad,
   );
-  const yawRate = (speed * Math.tan(Math.min(Math.abs(steer), steerLimit))) / length;
+  const yawRate = (turnSpeed * Math.tan(Math.min(Math.abs(steer), steerLimit))) / length;
   const signedYawRate = yawRate * Math.sign(steer);
   const heading = wrapAngle(state.heading - signedYawRate * h);
-
-  let x = state.x + fx * speed * h;
-  let z = state.z + fz * speed * h;
-  if (!env.isWalkable(x, z)) {
-    x = state.x;
-    z = state.z;
-    speed = 0;
-  }
 
   const after = wheelHeights(env, x, z, heading);
   const pitchTarget = clamp(

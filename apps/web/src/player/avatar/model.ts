@@ -43,6 +43,30 @@ export interface DepthFix {
   flatten?: number;
 }
 
+/** Recolouring of a figure, e.g. to tell a stand-in apart from the file it reuses. */
+export interface CharacterTint {
+  /** Linear RGB factors on textured materials; above 1 lifts a dark texture. */
+  body: readonly [number, number, number];
+  /** sRGB colour of untextured self-lit parts such as eyes; unchanged if omitted. */
+  glow?: number;
+}
+
+/** Apply a tint to every material below object; textured and self-lit parts only. */
+export function tintCharacter(object: Object3D, tint: CharacterTint): void {
+  object.traverse((child) => {
+    if (!isMesh(child)) return;
+    for (const material of materialsOf(child)) {
+      const standard = material as MeshStandardMaterial;
+      if (standard.isMeshStandardMaterial !== true) continue;
+      if (standard.map) standard.color.setRGB(...tint.body);
+      else if (tint.glow !== undefined && standard.emissive.getHex() !== 0) {
+        standard.emissive.setHex(tint.glow);
+        standard.color.setHex(tint.glow);
+      }
+    }
+  });
+}
+
 /** Limits applied to file materials so figures sit in the scene's daylight. */
 const MATERIAL_LIMITS = {
   /** Emissive maps of a lit surface are capped to this intensity. */

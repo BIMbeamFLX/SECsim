@@ -223,7 +223,7 @@ export function buildBoatModel(type: BoatType, detail = true): ModelBuilder {
 }
 
 /** GLSL: rock a floating instance on the long swell; needs uSecTime and aMotion. */
-const FLOAT_VERTEX = /* glsl */ `
+export const FLOAT_VERTEX = /* glsl */ `
 #ifdef USE_INSTANCING
 {
   vec3 secOrigin = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;

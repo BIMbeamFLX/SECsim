@@ -70,6 +70,13 @@ export interface GameState {
   };
 }
 
+/** What a layer reports about one of its root objects. */
+export interface LayerInfo {
+  name: string;
+  /** Free-form facts the layer left in Object3D.userData. */
+  data: Record<string, unknown>;
+}
+
 /** Optional start-up settings of createGame. */
 export interface GameOptions {
   /** Load only these layers; default all. */
@@ -102,6 +109,8 @@ export interface Game {
   hideHud(hidden: boolean): void;
   /** Switch the quality tier; rebuilds all layers. */
   setQuality(quality: Quality): Promise<void>;
+  /** Name and userData of the root objects a layer added, e.g. placement figures. */
+  layerInfo(name: string): LayerInfo[];
   /** Positions of all NPCs and their distance to the player. */
   npcs(): NpcInfo[];
   /** Model, clip and loading state of the player figure. */
@@ -168,9 +177,10 @@ export async function createGame(
   sun.castShadow = true;
   scene.add(sun, sun.target);
 
+  const assetBase = options.assetBaseUrl ?? './';
   textures.setMaxAnisotropy(renderer.capabilities.getMaxAnisotropy());
   textures.setDefaultQuality(initialQuality);
-  await textures.loadOverrides(`${options.assetBaseUrl ?? './'}${CONFIG.world.textureDir}`);
+  await textures.loadOverrides(`${assetBase}${CONFIG.world.textureDir}`);
   const windTo = MathUtils.degToRad(CONFIG.weather.windFromDeg + 180);
   const startHours = options.hours ?? CONFIG.time.startHours;
 
@@ -202,6 +212,7 @@ export async function createGame(
       cloudCover: CONFIG.weather.cloudCover,
       haze: CONFIG.weather.haze,
     },
+    assetBaseUrl: assetBase,
   };
 
   /** Sun direction and daylight for the current time; colours are left to the sky layer. */
@@ -244,13 +255,12 @@ export async function createGame(
   const spawn = spawnLocation ? arrivalAt(spawnLocation) : { x: 0, z: 0 };
   const piers = createPierIndex(planWorldPiers(data, grid), (x, z) => heightAt(grid, x, z));
   const player = createPlayerController(physics, grid, spawn.x, spawn.z, isBlocked, piers);
-  const assetBase = options.assetBaseUrl ?? './';
   const warn = (message: string): void => showHudWarning(hudContainer, message);
   const avatar = createBuilderAvatar(assetBase, warn);
   scene.add(avatar.object);
   const rig = createCameraRig(camera, physics, grid, player.collider);
   const input = createInput(canvas);
-  const hud = createHud(hudContainer, data);
+  const hud = createHud(hudContainer, data, `${assetBase}credits.json`);
   const npcs = createNpcSystem({
     scene,
     physics,
@@ -366,7 +376,9 @@ export async function createGame(
     avatar.update(dt, { ...subject() });
     vehicles.update(dt, rig, state.lookX !== 0 || state.lookY !== 0);
     npcs.update(dt, subject());
-    rig.update(dt, subject());
+    const followed = subject();
+    const shift = vehicles.viewOffset();
+    rig.update(dt, { x: followed.x + shift.x, y: followed.y + shift.y, z: followed.z + shift.z });
     updateFocus();
     for (const layer of layers) layer.update?.(dt, ctx);
 
@@ -419,9 +431,11 @@ export async function createGame(
       const location = findLocation(data.locations, nameOrNr);
       if (!location) return false;
       const target = arrivalAt(location);
+      if (vehicles.riding) return vehicles.teleportRider(target.x, target.z);
       return player.teleport(target.x, target.z);
     },
     teleportTo(x: number, z: number): boolean {
+      if (vehicles.riding) return vehicles.teleportRider(x, z);
       return player.teleport(x, z);
     },
     setTime(hours: number): void {
@@ -454,6 +468,10 @@ export async function createGame(
         post = createPostPipeline(renderer, scene, camera, postTier(quality));
       });
       return rebuilding;
+    },
+    layerInfo(name: string): LayerInfo[] {
+      const roots = layerRoots.get(name) ?? [];
+      return roots.map((root) => ({ name: root.name, data: { ...root.userData } }));
     },
     npcs: () => npcs.list(),
     avatar: () => avatar.info(),

@@ -45,6 +45,12 @@ export const SCOOTER = {
     shoreLookM: 1.1,
     shoreLookS: 0.5,
     shoreBrakeMps2: 18,
+    /** Speed left near water and at the world edge, so the scooter can still turn away, m/s. */
+    shoreCreepMps: 1.5,
+    /** Rate that pulls the speed back to the limit when a slope pushes beyond it, 1/s. */
+    overspeedRate: 4,
+    /** Deceleration a coasting scooter keeps at least, whatever the slope, m/s2. */
+    coastMinDecelMps2: 0.8,
     /** Longest time step integrated at once, seconds. */
     maxDtS: 0.1,
   },
@@ -76,6 +82,13 @@ export const SCOOTER = {
     seatedScaleY: 0.5,
     /** Free height difference a dismount spot may have to the scooter, metres. */
     dismountStepM: 1.5,
+    /** Fastest speed at which the rider gets off; above it the scooter brakes first, m/s. */
+    dismountMaxSpeedMps: 2,
+    /** Height of the ankle joint above the footboard, metres. */
+    ankleHeightM: 0.1,
+    /** Offset of the wrist joint from the middle of a grip: up and towards the rider, metres. */
+    wristAboveGripM: 0.05,
+    wristBehindGripM: 0.06,
   },
   park: {
     /** Lean on the stand, radians; positive leans to the right of the rider. */
@@ -109,17 +122,28 @@ export const SCOOTER = {
     lookPauseS: 1.5,
     /** Rate at which the camera settings blend, 1/s. */
     blendRate: 3,
+    /** Rate at which the view moves over when getting on or off, 1/s. */
+    handoverRate: 9,
   },
   decal: {
     textureSize: 512,
     /** Diameter of the logo on the side panels and on the leg shield, metres. */
     sideLogoM: 0.19,
-    frontLogoM: 0.17,
+    frontLogoM: 0.14,
+    /** Height of the middle of the front and of the rear logo above the ground, metres. */
+    frontLogoHeightM: 0.805,
+    rearLogoHeightM: 0.66,
+    /** Diameter of the logo on the tail, metres. */
+    rearLogoM: 0.105,
     plateWidthM: 0.2,
     plateHeightM: 0.13,
     /** Depth of the projection box, metres. */
-    depthM: 0.16,
+    depthM: 0.08,
+    /** Smallest cosine between a decal triangle and the viewing side; drops back faces. */
+    minFacing: 0.15,
   },
+  /** Height the model is drawn above the computed ground, so tyres do not sink in, metres. */
+  groundClearanceM: 0.02,
   /** Margin added to the road half width when testing for road, metres. */
   roadMarginM: 1.2,
 } as const;

@@ -4,6 +4,7 @@
  */
 import type { BufferGeometry } from 'three';
 import { createRng, type Rng } from '../../../util/random';
+import type { RealPlant } from './assets';
 import { Tile, tileRect, type TileId } from './atlas';
 import {
   MeshBuilder,
@@ -50,12 +51,14 @@ export type PlantLod = 0 | 1;
 export interface PlantModel {
   species: Species;
   variant: number;
-  /** Detail levels, near first. */
-  lods: [BufferGeometry, BufferGeometry];
+  /** Detail levels, near first; empty when another variant draws the same real set. */
+  lods: BufferGeometry[];
   /** Height above the foot at instance scale 1, metres. */
   height: number;
   /** Largest horizontal distance from the stem, metres. */
   radius: number;
+  /** Set when a real plant set replaced the procedural mesh. */
+  real?: RealPlant;
 }
 
 /** Index of a species variant in the list returned by buildPlantModels. */
@@ -254,8 +257,15 @@ function palm(variant: number, lod: PlantLod): Built {
   const top = path[path.length - 1];
   const radii = [0.52, 0.4, 0.36, 0.36, 0.5, 0.44];
   const bark = rgb(0x84705a);
-  b.tube(path, radii, lod === 0 ? 8 : 5, tileRect(Tile.PalmTrunk), (t) =>
-    mixRgb(bark, rgb(0x9a6a3c), Math.max(0, t - 0.75) * 3),
+  b.tube(
+    path,
+    radii,
+    lod === 0 ? 8 : 5,
+    tileRect(Tile.PalmTrunk),
+    (t) => mixRgb(bark, rgb(0x9a6a3c), Math.max(0, t - 0.75) * 3),
+    false,
+    0,
+    true,
   );
   const count = lod === 0 ? [56, 50, 42][variant] : 16;
   const green = rgb(0x5c9038);
@@ -358,7 +368,8 @@ function tree(spec: TreeSpec, lod: PlantLod): Built {
   const fork = path[path.length - 1];
   const r = spec.trunkRadius;
   const rect = tileRect(spec.barkTile ?? Tile.Bark);
-  b.tube(path, [r * 1.45, r * 1.05, r * 0.95, r * 0.85], lod === 0 ? 7 : 4, rect, spec.bark);
+  const girth = [r * 1.45, r * 1.05, r * 0.95, r * 0.85];
+  b.tube(path, girth, lod === 0 ? 7 : 4, rect, spec.bark, false, 0, true);
   const centre: V3 = [fork[0], spec.crownCentreY, fork[2]];
   for (let i = 0; i < spec.limbs; i += 1) {
     const a = (i / spec.limbs) * Math.PI * 2 + rng.range(-0.4, 0.4);
@@ -509,6 +520,9 @@ function eucalyptus(variant: number, lod: PlantLod): Built {
     lod === 0 ? 7 : 4,
     tileRect(Tile.Bark),
     (t) => mixRgb(rgb(0x8a7862), bark, Math.min(1, t * 3)),
+    false,
+    0,
+    true,
   );
   const leaf = [rgb(0x6f927a), rgb(0x66896e), rgb(0x7c9c7c)][variant];
   const clumps = 9;
