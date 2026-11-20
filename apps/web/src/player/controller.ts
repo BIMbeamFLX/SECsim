@@ -1,0 +1,159 @@
+/**
+ * Kinematic character controller on Rapier.
+ * Capsule proportions and the walk/sprint ratio follow the Ecctrl setup in PalaceOfCulture,
+ * apps/web/src/scene/PalaceScene.tsx, commit c79d7ec (values only, no code taken over).
+ */
+import type RAPIER from '@dimforge/rapier3d-compat';
+import { CONFIG } from '../config';
+import type { PhysicsWorld } from '../physics/world';
+import { heightAt, type HeightGrid } from '../world/heightfield';
+import { nearestWalkable, restrictToLand, type BlockedTest } from './shore';
+
+/** Desired movement for one frame, in world space. */
+export interface MoveIntent {
+  /** Direction on the ground plane; length 0 (stand) to 1. */
+  x: number;
+  z: number;
+  sprint: boolean;
+}
+
+/** Observable state of the player. Position is the point under the feet. */
+export interface PlayerState {
+  x: number;
+  y: number;
+  z: number;
+  /** Horizontal speed actually achieved, m/s. */
+  speed: number;
+  /** Heading of the last movement, radians; 0 looks towards +z, PI / 2 towards +x. */
+  heading: number;
+  onGround: boolean;
+}
+
+/** The walking player: owns its rigid body, collider and character controller. */
+export interface PlayerController {
+  readonly state: PlayerState;
+  readonly collider: RAPIER.Collider;
+  /** Move for dt seconds. Call before physics.step(). */
+  update(dt: number, intent: MoveIntent): void;
+  /** Place the player on the ground at the walkable point nearest to (x, z). */
+  teleport(x: number, z: number): boolean;
+  dispose(): void;
+}
+
+const DEG = Math.PI / 180;
+
+/** Create the player on the ground near (x, z); isBlocked excludes spots such as interiors. */
+export function createPlayerController(
+  physics: PhysicsWorld,
+  grid: HeightGrid,
+  x: number,
+  z: number,
+  isBlocked?: BlockedTest,
+): PlayerController {
+  const { rapier, world } = physics;
+  const cfg = CONFIG.player;
+  const halfHeight = cfg.heightM / 2 - cfg.radiusM;
+  const centreOffset = cfg.heightM / 2 + cfg.skinM;
+
+  const body = world.createRigidBody(rapier.RigidBodyDesc.kinematicPositionBased());
+  const collider = world.createCollider(
+    rapier.ColliderDesc.capsule(halfHeight, cfg.radiusM),
+    body,
+  );
+  const character = world.createCharacterController(cfg.skinM);
+  character.setUp({ x: 0, y: 1, z: 0 });
+  character.setMaxSlopeClimbAngle(cfg.maxSlopeClimbDeg * DEG);
+  character.setMinSlopeSlideAngle(cfg.minSlopeSlideDeg * DEG);
+  character.enableAutostep(cfg.stepHeightM, cfg.stepMinWidthM, false);
+  character.enableSnapToGround(cfg.snapToGroundM);
+  character.setApplyImpulsesToDynamicBodies(false);
+
+  const state: PlayerState = { x, y: 0, z, speed: 0, heading: 0, onGround: true };
+  let velocityX = 0;
+  let velocityZ = 0;
+  let velocityY = 0;
+
+  function place(px: number, pz: number): void {
+    const ground = heightAt(grid, px, pz);
+    body.setTranslation({ x: px, y: ground + centreOffset, z: pz }, true);
+    body.setNextKinematicTranslation({ x: px, y: ground + centreOffset, z: pz });
+    state.x = px;
+    state.y = ground;
+    state.z = pz;
+    state.speed = 0;
+    state.onGround = true;
+    velocityX = 0;
+    velocityZ = 0;
+    velocityY = 0;
+  }
+
+  const controller: PlayerController = {
+    state,
+    collider,
+    update(dt: number, intent: MoveIntent): void {
+      if (dt <= 0) return;
+      const length = Math.hypot(intent.x, intent.z);
+      const targetSpeed = intent.sprint ? cfg.sprintSpeedMps : cfg.walkSpeedMps;
+      const scale = length > 1e-6 ? (Math.min(length, 1) * targetSpeed) / length : 0;
+      const blend = 1 - Math.exp(-cfg.accelerationRate * dt);
+      velocityX += (intent.x * scale - velocityX) * blend;
+      velocityZ += (intent.z * scale - velocityZ) * blend;
+      velocityY = state.onGround
+        ? -cfg.gravityMps2 * dt
+        : Math.max(velocityY - cfg.gravityMps2 * dt, -cfg.terminalVelocityMps);
+
+      const from = body.translation();
+      const wanted = restrictToLand(grid, from.x, from.z, velocityX * dt, velocityZ * dt);
+      character.computeColliderMovement(
+        collider,
+        { x: wanted.dx, y: velocityY * dt, z: wanted.dz },
+        rapier.QueryFilterFlags.EXCLUDE_SENSORS,
+      );
+      const moved = character.computedMovement();
+      const idle = state.onGround && Math.hypot(wanted.dx, wanted.dz) < 1e-5;
+      const allowed = idle
+        ? { dx: 0, dz: 0 }
+        : restrictToLand(grid, from.x, from.z, moved.x, moved.z);
+      let nextX = from.x + allowed.dx;
+      let nextZ = from.z + allowed.dz;
+      let nextY = from.y + moved.y;
+      let grounded = character.computedGrounded();
+
+      if (!Number.isFinite(nextX + nextY + nextZ)) {
+        nextX = from.x;
+        nextY = from.y;
+        nextZ = from.z;
+      }
+      const floor = heightAt(grid, nextX, nextZ) + centreOffset;
+      if (nextY < floor) {
+        nextY = floor;
+        grounded = true;
+      }
+      if (grounded) velocityY = 0;
+      body.setNextKinematicTranslation({ x: nextX, y: nextY, z: nextZ });
+
+      const travelled = Math.hypot(nextX - from.x, nextZ - from.z);
+      state.speed = travelled / dt;
+      if (travelled > 1e-4) state.heading = Math.atan2(nextX - from.x, nextZ - from.z);
+      state.x = nextX;
+      state.y = nextY - centreOffset;
+      state.z = nextZ;
+      state.onGround = grounded;
+    },
+    teleport(tx: number, tz: number): boolean {
+      if (!Number.isFinite(tx) || !Number.isFinite(tz)) return false;
+      const target = nearestWalkable(grid, tx, tz, undefined, isBlocked);
+      if (!target) return false;
+      place(target.x, target.z);
+      return true;
+    },
+    dispose(): void {
+      world.removeCharacterController(character);
+      world.removeRigidBody(body);
+    },
+  };
+
+  const start = nearestWalkable(grid, x, z, undefined, isBlocked) ?? { x, z };
+  place(start.x, start.z);
+  return controller;
+}
