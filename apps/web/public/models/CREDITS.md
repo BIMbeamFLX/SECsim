@@ -33,3 +33,12 @@ registered there (opt-in). The lines the NPC speaks in the game are placeholders
 
 Pablo, host of the cohort, has no opt-in yet. His figure is the faceless Builder file with a
 sand jacket and pale blue eyes, with no likeness of the person. Replace it once he opts in.
+
+## Intro
+
+| File | Source | License | Changes |
+| --- | --- | --- | --- |
+| `cinematic/office-chair.glb` | Meshy community model "Office Chair" by "brute83302" (meshy.ai/de/posts/0197dc7a-02cf-75c8-bff7-76e784fe5561) | CC0 1.0 (shown on the page, Meshy terms of use section 3.3 (a)) | scaled to 1.0 m, decimated to 1781 triangles, 512 px JPEG texture (Blender 5.1) |
+
+The licence was read from the download manifest (`assets-incoming/meshy-community/manifest.json`),
+not checked again on the page.

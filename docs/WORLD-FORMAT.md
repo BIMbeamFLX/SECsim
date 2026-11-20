@@ -170,3 +170,22 @@ Coordinates are unverified.
   sources, assumptions, stats}`.
 - `backdrop.u16`: uint16 little-endian, row by row, row 0 = north. Node `(col, row)` lies at
   `x = x0_m + col * cell_m`, `z = z0_m + row * cell_m`. Sea is exactly 0 m.
+
+## Airport patch (intro only)
+
+`uv run python -m tools.bake.airport --out apps/web/public/world-airport --bay
+apps/web/public/world/meta.json` bakes a detailed patch around Madeira airport for the opening
+cinematic. It runs after the main bake and is git-ignored like the world. Same contract as the
+bay (`meta.json`, `height.u16`, `landcover.u8`, `roadmask.u8`, `buildings.json`, `roads.json`,
+`features.json`, `locations.json`) with its own origin (-16.775, 32.696). The terrain under the
+runway, taxiways and apron is levelled; under the deck it is lowered (the deck itself is not in
+the height grid).
+
+- Extra fields in `meta.json`: `airport` and `placement {frame, bay_origin, offset_m {x, z},
+  scale_x}`, the map from patch metres to bay metres (`x_bay = scale_x * x + offset_m.x`,
+  `z_bay = z + offset_m.z`).
+- `airport.json` (version 1): `runway {ref, width_m, length_m, heading_deg, start, end,
+  thresholds [{ref, x, z, station_m}], profile {step_m, heights_m}}`, `deck {ring, from_m, to_m,
+  thickness_m, area_m2}`, `pillars {diameter_m, items [[x, z, bottom, top]]}`, `taxiways`,
+  `aprons`, `terminals`, `assumptions`, `stats`. Pillar positions are a 50 x 20 m grid, not
+  surveyed; deck heights come from smoothed SRTM with at most 1.2 % grade.

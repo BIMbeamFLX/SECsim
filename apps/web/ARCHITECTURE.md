@@ -77,6 +77,9 @@ Shader helpers: `render/noise.glsl.ts` (hash, noise, fbm, triplanar, detiling), 
 - `setView({ yaw, pitch, distance })`: follow camera; radians, yaw 0 looks north, positive west.
 - `photo({ x, y, z, lookX, lookY, lookZ, fov? })`: free camera, shadows centre on the view
   target (at most 3 x shadow range away). `photo(null)` returns to the player.
+- `intro.play()`, `intro.skip()`, `intro.seek(seconds)`, `intro.state()`: the opening cinematic
+  (phase, shot, subtitle, saturation, studio draw calls). Present only if the intro ran, and
+  only once the game has loaded.
 
 ## URL parameters
 
@@ -84,3 +87,33 @@ Shader helpers: `render/noise.glsl.ts` (hash, noise, fbm, triplanar, detiling), 
   all texture sets at (0, 900, 0): `?layers=sky,texlab&hud=0&photo=0,926,24,0,900,-2`.
 - `?time=15.5`, `?quality=low|medium|high`, `?world=fixture`, `?hud=0`, `?post=0`,
   `?photo=x,y,z,lookX,lookY,lookZ[,fov]` (start with the free camera).
+- `?intro=1` forces the intro, `?intro=0` never plays it, `?introgate=0` skips its start screen,
+  `?audio=0` starts it muted. `photo`, `layers`, `hud`, `world`, `time` and WebDriver skip it.
+
+## Cinematic (`src/cinematic`)
+
+The opening cinematic (`docs/INTRO.md`, 2:45, 27 shots) runs before and during the game load.
+`main.ts` calls `startIntro()` before `loadWorld()` and `intro.attachWorld(game.cinematicHost())`
+once the game runs; the intro is the loading screen.
+
+- `shots.ts`: the shot list as data (duration, set, stage, camera track, saturation, fades,
+  subtitles, the one story button, handover). Change the story here, not in the engine.
+- `engine/`: playhead (`core.ts`, pure, tested), timeline maths, camera tracks, overlay (bars,
+  subtitles, phone, skip), grade, procedural ambience, storage (`secsim.intro.v1`) and the
+  director. Shot 1 waits until the world and every set are built and five world views
+  (`INTRO_WARM_VIEWS`) have been rendered behind the black hold, so the load and a cold shader
+  cache stall there and not in the middle of the film.
+- Two stages. **Studio**: a set with its own `Scene` (office, packing, cabin), drawn by the
+  intro's own renderer with a saturation grade; the game does not render. **World**: the game
+  renders its scene with the camera the director copies in (`Game.cinematicHost()`,
+  `setCinematic`); input and HUD are off, saturation runs through the post grade
+  (`PostPipeline.setSaturation`) or a CSS filter on the direct tier.
+- Sets in `scenes/<id>.ts` export `createScene(): CinematicScene` and are found by file name.
+  `approach` loads the airport patch (`public/world-airport/`, `tools/bake/airport.py`) into the
+  world and keeps it until the intro ends; `arrival` places the forecourt and the coast road on
+  the backdrop and films the bay reveal.
+- Handover (shot 27, or a skip): `scenes/arrival/plan.ts` snaps the spawn to Avenida Santiago
+  Menor and faces the goal; `scenes/arrival/target.ts` (owned by the game) seats the player on
+  a scooter (`Vehicles.placeRider`), hitches the trailer with Gigi (the Gigi NPC is hidden
+  meanwhile), sets the goal beacon and hides the location labels until the player rides off.
+

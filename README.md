@@ -15,6 +15,7 @@ Requirements: Python >= 3.12 with `uv`, Node >= 24 with `corepack`. Run all comm
 uv sync                                               # Python dependencies
 uv run python -m tools.bake --out apps/web/public/world   # bake the world (needs network, about 2 min)
 uv run python -m tools.bake.backdrop --out apps/web/public/world   # backdrop: whole island, 80 m
+uv run python -m tools.bake.airport --out apps/web/public/world-airport   # airport patch for the intro (after the bake)
 corepack pnpm install                                 # JS dependencies
 corepack pnpm dev                                     # dev server, http://localhost:5183
 ```
@@ -22,6 +23,12 @@ corepack pnpm dev                                     # dev server, http://local
 - The bake downloads height tiles (Terrarium, AWS) and OSM data (Overpass) and stores them in `.cache/`.
   The second run needs no network. The world is generated and not committed.
 - Without a bake: `http://localhost:5183/?world=fixture` loads a small test world from the repo.
+- Intro: the opening cinematic (2:45, `docs/INTRO.md`) plays on the first visit, then never
+  again (`localStorage['secsim.intro.v1'] = 'seen'`). `?intro=1` forces it, `?intro=0` never
+  plays it, `?introgate=0` starts without the "Press any key" screen, `?audio=0` starts muted.
+  `Esc`, holding `Space` or "Skip intro" skips to the handover. The dev parameters `photo`,
+  `layers`, `hud`, `world` and `time`, and browsers driven by WebDriver, skip it by default.
+  Without `apps/web/public/world-airport/` the airport shots play as placeholders.
 - Controls: WASD walk, Shift sprint, mouse drag turns the camera, mouse wheel zooms, L locks the pointer.
 - Checks: `uv run ruff check . && uv run pytest` and `corepack pnpm typecheck && corepack pnpm test`.
 - The backdrop bake runs after the main bake (reads the origin from `meta.json`), downloads 42 height tiles
