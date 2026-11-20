@@ -41,6 +41,7 @@ import type {
   ShotSpec,
   Stage,
   TimedShot,
+  WarmView,
   WorldHost,
 } from './types';
 
@@ -54,6 +55,8 @@ const STUDIO_FAR_M = 400;
 /** World camera range when a track gives none, metres. */
 const WORLD_NEAR_M = 0.3;
 const WORLD_FAR_M = 40000;
+/** Frames each warm-up view is rendered. */
+const WARM_FRAMES = 3;
 
 /** Settings of createIntro. */
 export interface IntroOptions {
@@ -63,6 +66,11 @@ export interface IntroOptions {
   handover: HandoverSpec;
   /** Richer handover (trailer, goal); HandoverSpec is the fallback. */
   hooks?: HandoverHooks;
+  /**
+   * World views rendered behind the black hold of a waitAll shot, so a cold shader cache
+   * stalls there and not in the middle of the film.
+   */
+  warmViews?: readonly WarmView[];
   /** Registered sets by scene id; missing ids get a placeholder. */
   scenes: Readonly<Record<string, SceneFactory>>;
   assetBaseUrl: string;
@@ -127,6 +135,8 @@ export function createIntro(options: IntroOptions): Intro {
   let lastFilter = '';
   let saturationNow = 1;
   const studioStats = { calls: 0, triangles: 0 };
+  const warmViews = options.warmViews ?? [];
+  let warmFrame = 0;
   let resolveFinished: (value: { skipped: boolean }) => void = () => {};
   const finished = new Promise<{ skipped: boolean }>((resolve) => {
     resolveFinished = resolve;
@@ -135,7 +145,7 @@ export function createIntro(options: IntroOptions): Intro {
   const core = createCore(timeline, {
     isReady(shot: TimedShot): boolean {
       if (shot.stage === 'world' && !host) return false;
-      if (shot.waitAll && (!host || [...sets.values()].some((set) => set.status !== 'ready'))) {
+      if (shot.waitAll && (!setsReady() || warmFrame < warmViews.length * WARM_FRAMES)) {
         return false;
       }
       return sets.get(shot.scene)?.status === 'ready';
@@ -151,6 +161,28 @@ export function createIntro(options: IntroOptions): Intro {
       resolveFinished({ skipped });
     },
   });
+
+  function setsReady(): boolean {
+    return host !== null && [...sets.values()].every((set) => set.status === 'ready');
+  }
+
+  /** Render the next warm-up view in the world, hidden under the black hold. */
+  function warmWorld(): boolean {
+    if (!host || core.phase !== 'holding' || !setsReady()) return false;
+    const total = warmViews.length * WARM_FRAMES;
+    if (warmFrame >= total) return false;
+    const view = warmViews[Math.floor(warmFrame / WARM_FRAMES)];
+    pose.position.set(...view.position);
+    pose.look.set(...view.look);
+    pose.fov = view.fov;
+    pose.roll = 0;
+    applyPose(engineCamera, pose, WORLD_NEAR_M, WORLD_FAR_M);
+    for (const item of sets.values()) item.root.visible = false;
+    control.camera = engineCamera;
+    control.render = true;
+    warmFrame += 1;
+    return true;
+  }
 
   function contextFor(entry: SetEntry): CinematicContext | null {
     const world = entry.stage === 'world' ? host : null;
@@ -383,6 +415,7 @@ export function createIntro(options: IntroOptions): Intro {
         setWorldSaturation(saturationNow);
       }
     }
+    if (warmWorld()) overlay.setStudioVisible(false);
     const fade = holding ? { color: 'black' as const, alpha: 1 } : fadeAt(timeline, timeS);
     overlay.setFade(fade.color, fade.alpha);
     overlay.setLetterbox(letterboxAt(timeline, timeS));
@@ -494,6 +527,7 @@ export function createIntro(options: IntroOptions): Intro {
     ambience = createAmbience(muted);
     riderStaged = false;
     lastFilter = '';
+    warmFrame = 0;
     buildSets();
     if (host) host.setCinematic(control);
     window.addEventListener('keydown', onKeyDown, true);

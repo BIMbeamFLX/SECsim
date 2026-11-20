@@ -347,13 +347,16 @@ export async function createGame(
       npcs.setHidden(id, hidden);
     },
     setLabelsHidden: (hidden) => {
-      ctx.labelsHidden = hidden;
+      markersHidden = hidden;
+      showMarkers();
     },
     onError: warn,
   });
   if (options.photo) rig.setPhoto(options.photo);
   const viewDirection = new Vector3();
   let cinematic: CinematicControl | null = null;
+  /** Location markers stay off after the intro until the player rides off. */
+  let markersHidden = false;
   let hudHidden = false;
   const cinematicScale = new Vector3();
 
@@ -391,6 +394,11 @@ export async function createGame(
 
   let layers: Layer[] = [];
   const layerRoots = new Map<string, Object3D[]>();
+  /** Markers show unless a cinematic plays or the intro handover hides them. */
+  function showMarkers(): void {
+    const visible = cinematic === null && !markersHidden;
+    for (const root of layerRoots.get('markers') ?? []) root.visible = visible;
+  }
   let rebuilding: Promise<void> = Promise.resolve();
   async function buildLayers(): Promise<void> {
     const next = await createLayers(options.layers);
@@ -491,7 +499,7 @@ export async function createGame(
     setCinematic(control: CinematicControl | null): void {
       cinematic = control;
       hudContainer.style.visibility = control || hudHidden ? 'hidden' : '';
-      for (const root of layerRoots.get('markers') ?? []) root.visible = control === null;
+      showMarkers();
       if (control) return;
       camera.near = CONFIG.camera.nearM;
       camera.far = CONFIG.camera.farM;

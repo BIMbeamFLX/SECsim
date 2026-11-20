@@ -6,7 +6,7 @@
  * default tracks assume). World shots use the local world frame: x east, z south. A set can
  * replace any track with CinematicScene.track(); the tracks here are the fallback.
  */
-import type { HandoverSpec, ShotSpec } from './engine/types';
+import type { HandoverSpec, ShotSpec, WarmView } from './engine/types';
 
 /** First playable second (INTRO.md section 5), also the target of a skip. */
 export const INTRO_HANDOVER: HandoverSpec = {
@@ -16,6 +16,19 @@ export const INTRO_HANDOVER: HandoverSpec = {
   hours: 17.5,
   view: { yaw: Math.PI / 2, pitch: 0.3, distance: 7 },
 };
+
+/**
+ * World views rendered behind the first hold: Funchal from the sea (shot 15), the airport
+ * (17 to 24), the coast road (25) and the bay from its east edge (26, 27). On a cold shader
+ * cache the first look at each costs seconds of main thread time.
+ */
+export const INTRO_WARM_VIEWS: readonly WarmView[] = [
+  { position: [1400, 4, 3600], look: [700, 250, 1400], fov: 30 },
+  { position: [2240, 120, 960], look: [1300, 40, 900], fov: 50 },
+  { position: [13600, 60, -3500], look: [12900, 40, -4200], fov: 55 },
+  { position: [6500, 110, 1990], look: [6400, 70, 1890], fov: 50 },
+  { position: [2209, 89, 940], look: [2100, 80, 930], fov: 50 },
+];
 
 /** The note on the phone in shot 8. */
 const NOTE = {

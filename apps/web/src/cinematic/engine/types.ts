@@ -145,6 +145,13 @@ export interface ShotSpec {
   waitAll?: boolean;
 }
 
+/** A world view rendered once, hidden, before the first shot (links programs, uploads). */
+export interface WarmView {
+  position: Vec3;
+  look: Vec3;
+  fov: number;
+}
+
 /** Where the player takes over; also the target of a skip. */
 export interface HandoverSpec {
   x: number;

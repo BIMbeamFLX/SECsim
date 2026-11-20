@@ -19,7 +19,7 @@ import { createIntro, type Intro } from './engine/director';
 import { safeStorage, shouldPlayIntro } from './engine/storage';
 import type { SceneFactory } from './engine/types';
 import { arrivalHooks } from './scenes/arrival/plan';
-import { INTRO_HANDOVER, INTRO_SHOTS } from './shots';
+import { INTRO_HANDOVER, INTRO_SHOTS, INTRO_WARM_VIEWS } from './shots';
 
 export { createIntro, type Intro, type IntroOptions } from './engine/director';
 export {
@@ -106,6 +106,7 @@ export async function startIntro(options: StartIntroOptions): Promise<Intro | nu
     shots: INTRO_SHOTS,
     handover: INTRO_HANDOVER,
     hooks: arrivalHooks(),
+    warmViews: INTRO_WARM_VIEWS,
     scenes: await discoverScenes(),
     assetBaseUrl: options.assetBaseUrl,
     quality: options.quality,
