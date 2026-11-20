@@ -1,0 +1,240 @@
+/**
+ * Cabin set, pure data: seat map, the hero window, the view frame for the approach scene and
+ * what every animated prop does at a shot time. Plane frame: x starboard (right wing), y up,
+ * z aft; the nose points to -z; the cabin floor is y = 0. No DOM, no GPU.
+ */
+import { createRng, simplex2 } from '../../../util/random';
+import type { CameraKey, CameraMove } from '../office/layout';
+import { smooth } from '../office/layout';
+
+/** Fuselage cross-section: circle of this radius around (0, centreY). */
+export const FUSELAGE = { radiusM: 1.9, centreY: 0.85, frontZ: -4.6, backZ: 4.6 } as const;
+/** Seat columns A to F, x in metres; the aisle runs along x = 0. */
+export const SEAT_X = [-1.39, -0.93, -0.47, 0.47, 0.93, 1.39] as const;
+/** Row centre lines (z of the seat pan centre), front to back. */
+export const ROW_Z = Array.from({ length: 9 }, (_, i) => -3.4 + i * 0.81);
+/** Row of the player (window seat A) and the neighbour (B). */
+export const PLAYER_ROW = 4;
+/** Seat pan and tray heights, metres. */
+export const SEAT = { panY: 0.45, trayY: 0.71, trayAheadM: 0.38, backZ: 0.24 } as const;
+/** Window size and height of its centre, metres; one window per row on each side. */
+export const WINDOW = { widthM: 0.25, heightM: 0.35, centreY: 1.12, aheadM: 0.16 } as const;
+
+/** x of the cabin wall at height y (inner surface of the fuselage circle). */
+export function wallX(y: number): number {
+  const dy = y - FUSELAGE.centreY;
+  return Math.sqrt(Math.max(FUSELAGE.radiusM ** 2 - dy * dy, 0));
+}
+
+/** Centre of the window of a row on a side (-1 port, +1 starboard), set slightly inside. */
+export function windowCentre(row: number, side: -1 | 1): [number, number, number] {
+  return [side * (wallX(WINDOW.centreY) - 0.08), WINDOW.centreY, ROW_Z[row] - WINDOW.aheadM];
+}
+
+const heroWindow = windowCentre(PLAYER_ROW, -1);
+
+/**
+ * What the hero window shows, for the approach scene: eye and viewing direction in plane space,
+ * vertical field of view and aspect of the render target. Render the outside from there.
+ */
+export const WINDOW_VIEW = {
+  eye: [-1.36, 1.19, ROW_Z[PLAYER_ROW] + 0.06] as const,
+  /** Unit vector from the eye through the window centre. */
+  forward: (() => {
+    const e = [-1.36, 1.19, ROW_Z[PLAYER_ROW] + 0.06];
+    const d = [heroWindow[0] - e[0], heroWindow[1] - e[1], heroWindow[2] - e[2]];
+    const l = Math.hypot(d[0], d[1], d[2]);
+    return [d[0] / l, d[1] / l, d[2] / l] as const;
+  })(),
+  fovDeg: 40,
+  aspect: 0.75,
+  /** Suggested render target size in pixels. */
+  width: 576,
+  height: 768,
+} as const;
+
+/** A seated passenger. */
+export interface Passenger {
+  row: number;
+  /** Column index into SEAT_X. */
+  col: number;
+  tone: number;
+  size: number;
+  phase: number;
+  /** Has a cup on a lowered tray. */
+  cup: boolean;
+}
+
+/** Seats kept empty: player (A) and neighbour (B) are figures; C to E keep the view clear. */
+function reserved(row: number, col: number): boolean {
+  return row === PLAYER_ROW && col <= 4;
+}
+
+/** Deterministic passenger list. */
+export function passengers(): Passenger[] {
+  const rng = createRng('intro:cabin:passengers');
+  const list: Passenger[] = [];
+  ROW_Z.forEach((_, row) => {
+    SEAT_X.forEach((__, col) => {
+      if (reserved(row, col) || !rng.chance(0.82)) return;
+      list.push({
+        row,
+        col,
+        tone: rng.range(0.15, 0.8),
+        size: rng.range(0.92, 1.08),
+        phase: rng.range(0, Math.PI * 2),
+        cup: row >= 1 && row <= 6 && rng.chance(0.4),
+      });
+    });
+  });
+  return list;
+}
+
+/** Shots of `docs/INTRO.md` filmed in the cabin. */
+export const CABIN_SHOTS = [11, 13, 14, 16, 19] as const;
+/** Planned shot lengths, seconds. */
+export const CABIN_SHOT_SECONDS: Record<number, number> = { 11: 6, 13: 5, 14: 8, 16: 5, 19: 6 };
+
+const rz = ROW_Z[PLAYER_ROW];
+const pov: CameraKey = {
+  pos: [WINDOW_VIEW.eye[0], WINDOW_VIEW.eye[1], WINDOW_VIEW.eye[2]],
+  target: [
+    WINDOW_VIEW.eye[0] + WINDOW_VIEW.forward[0],
+    WINDOW_VIEW.eye[1] + WINDOW_VIEW.forward[1],
+    WINDOW_VIEW.eye[2] + WINDOW_VIEW.forward[2],
+  ],
+  fov: 60,
+};
+
+/** Camera moves of the cabin shots. */
+export const CABIN_CAMERA: Record<number, CameraMove> = {
+  11: {
+    from: { pos: [-0.12, 1.3, rz - 0.33], target: [-1.85, 1.1, rz - 0.14], fov: 42 },
+    to: { pos: [-0.22, 1.29, rz - 0.32], target: [-1.85, 1.1, rz - 0.14], fov: 40 },
+    start: 0,
+    end: 6,
+    ease: 'linear',
+  },
+  13: {
+    from: { pos: [0.5, 1.42, rz - 0.27], target: [-1.4, 0.98, rz - 0.18], fov: 50 },
+    to: { pos: [0.46, 1.4, rz - 0.27], target: [-1.4, 0.96, rz - 0.18], fov: 46 },
+    start: 0,
+    end: 5,
+    ease: 'linear',
+  },
+  14: {
+    from: pov,
+    to: { ...pov, fov: 56, target: [pov.target[0], pov.target[1] + 0.02, pov.target[2] + 0.05] },
+    start: 0,
+    end: 8,
+    ease: 'inOut',
+  },
+  16: {
+    from: { pos: [0.28, 1.62, rz - 0.1], target: [-1.15, 0.74, rz - 0.42], fov: 48 },
+    to: { pos: [0.26, 1.6, rz - 0.12], target: [-1.15, 0.74, rz - 0.42], fov: 48 },
+    start: 0,
+    end: 5,
+    ease: 'linear',
+  },
+  19: {
+    from: { pos: [0.1, 1.74, -4.3], target: [-0.1, 0.95, 4.0], fov: 54 },
+    to: { pos: [0.1, 1.72, -3.95], target: [-0.1, 0.95, 4.0], fov: 54 },
+    start: 0,
+    end: 6,
+    ease: 'inOut',
+  },
+};
+
+/** Hero window shade: 1 open, 0 closed. Shot 14 slides it up. */
+export function shadeOpen(shot: number, t: number): number {
+  if (shot === 13) return 0.35;
+  if (shot === 14) return smooth(0.4, 2.2, t);
+  return 1;
+}
+
+/** Fallback window picture when the approach scene supplies none. */
+export type Plate = 'apron' | 'clouds' | 'atlantic' | 'runway';
+
+/** Plate and its uv transform (scale x, scale y, offset x, offset y) for a shot time. */
+export function plateAt(
+  shot: number,
+  t: number,
+): { plate: Plate; xform: [number, number, number, number] } {
+  if (shot === 11) return { plate: 'apron', xform: [0.5, 1, 0.1 + 0.12 * smooth(1.5, 6, t), 0] };
+  if (shot === 14) return { plate: 'atlantic', xform: [0.28, 1, 0.7 * smooth(1.5, 7.5, t), 0] };
+  if (shot === 19) return { plate: 'runway', xform: [0.5, 1, 0.25 + 0.02 * t, 0] };
+  return { plate: 'clouds', xform: [0.5, 1, 0.1 + 0.015 * t, 0] };
+}
+
+/** Rain on the windows (shot 11, still on the ground). */
+export function rainAt(shot: number): number {
+  return shot === 11 ? 1 : 0;
+}
+
+/** Cabin light per shot: sun through the windows, ambient and warmth (0 cold, 1 warm). */
+export function moodAt(shot: number): { sun: number; ambient: number; warm: number } {
+  if (shot === 11) return { sun: 0.15, ambient: 0.75, warm: 0 };
+  if (shot === 19) return { sun: 2.2, ambient: 1.0, warm: 0.8 };
+  return { sun: 1.8, ambient: 0.95, warm: 0.5 };
+}
+
+/** Biscuits in the neighbour's tower. */
+export function biscuitCount(shot: number, t: number): number {
+  if (shot < 13) return 0;
+  if (shot === 13) return 3 + Math.floor(7 * smooth(0, 4.6, t));
+  return 10;
+}
+
+/** Crosswind bank in shot 16: lean of cups and tower (radians) and camera shake (metres). */
+export function crosswind(shot: number, t: number, reducedMotion = false): {
+  lean: number;
+  shakeX: number;
+  shakeY: number;
+} {
+  if (shot !== 16) return { lean: 0, shakeX: 0, shakeY: 0 };
+  const gust = smooth(0.6, 1.1, t) * (1 - smooth(3.4, 4.6, t));
+  const lean = 0.32 * gust + 0.05 * gust * Math.sin(t * 7);
+  if (reducedMotion) return { lean, shakeX: 0, shakeY: 0 };
+  const amp = 0.02 * gust;
+  return { lean, shakeX: amp * simplex2(t * 6, 1.3), shakeY: amp * simplex2(t * 6, 7.9) };
+}
+
+/** Clapping in shot 19: 0 hands apart, 1 hands together; zero outside the applause. */
+export function clapAt(shot: number, t: number, phase: number): number {
+  if (shot !== 19) return 0;
+  const on = smooth(0.4, 0.8, t) * (1 - smooth(4.2, 4.8, t));
+  return on * (0.5 + 0.5 * Math.sin(t * 22 + phase));
+}
+
+/** Hands raised for the applause, 0 resting to 1 at the chest. */
+export function handsUp(shot: number, t: number): number {
+  if (shot !== 19) return 0;
+  return smooth(0.2, 0.6, t) * (1 - smooth(4.4, 5.0, t));
+}
+
+/** Player head pose: roll towards the window while asleep (13), radians. */
+export function playerHead(shot: number): { yaw: number; roll: number; pitch: number } {
+  if (shot === 13) return { yaw: 0.2, roll: -0.3, pitch: 0.08 };
+  if (shot === 16) return { yaw: 0.35, roll: 0, pitch: 0.1 };
+  return { yaw: 0, roll: 0, pitch: 0 };
+}
+
+/** Neighbour head pose: down at the biscuits, then turning to the player in 19. */
+export function neighbourHead(
+  shot: number,
+  t: number,
+): { yaw: number; roll: number; pitch: number } {
+  if (shot === 13 || shot === 16) return { yaw: 0, roll: 0, pitch: 0.28 };
+  if (shot === 19) return { yaw: 1.0 * smooth(3.0, 3.6, t), roll: 0, pitch: 0 };
+  return { yaw: 0, roll: 0, pitch: 0 };
+}
+
+/** Whether the neighbour sits in seat B (still boarding in shot 11). */
+export function neighbourVisible(shot: number): boolean {
+  return shot !== 11;
+}
+
+/** Whether the player figure is shown (hidden in the point-of-view shot 14). */
+export function playerVisible(shot: number): boolean {
+  return shot !== 14;
+}

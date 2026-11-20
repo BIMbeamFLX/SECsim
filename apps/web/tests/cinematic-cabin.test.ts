@@ -1,0 +1,115 @@
+import { InstancedMesh, Matrix4, type Mesh, PerspectiveCamera, Texture, Vector3 } from 'three';
+import { describe, expect, it } from 'vitest';
+import { placeWindowCamera } from '../src/cinematic/scenes/cabin';
+import { buildCabin, heroViewPlane } from '../src/cinematic/scenes/cabin/build';
+import {
+  biscuitCount,
+  CABIN_CAMERA,
+  CABIN_SHOT_SECONDS,
+  CABIN_SHOTS,
+  clapAt,
+  crosswind,
+  FUSELAGE,
+  passengers,
+  PLAYER_ROW,
+  ROW_Z,
+  shadeOpen,
+  WINDOW_VIEW,
+  wallX,
+  windowCentre,
+} from '../src/cinematic/scenes/cabin/layout';
+import { disposeTree } from '../src/cinematic/scenes/office/build';
+
+describe('cabin layout', () => {
+  it('keeps the player row clear for the figures and the camera', () => {
+    const list = passengers();
+    expect(list).toEqual(passengers());
+    expect(list.some((p) => p.row === PLAYER_ROW && p.col <= 4)).toBe(false);
+    expect(list.length).toBeGreaterThan(30);
+  });
+
+  it('puts every window inside the fuselage wall', () => {
+    for (let row = 0; row < ROW_Z.length; row += 1) {
+      for (const side of [-1, 1] as const) {
+        const [x, y] = windowCentre(row, side);
+        expect(Math.abs(x)).toBeLessThan(wallX(y + 0.2));
+      }
+    }
+  });
+
+  it('keeps every camera inside the cabin', () => {
+    for (const shot of CABIN_SHOTS) {
+      const move = CABIN_CAMERA[shot];
+      for (const key of [move.from, move.to]) {
+        const [x, y, z] = key.pos;
+        expect(Math.abs(x)).toBeLessThan(wallX(y));
+        expect(y).toBeGreaterThan(0.5);
+        expect(y).toBeLessThan(2.2);
+        expect(z).toBeGreaterThan(FUSELAGE.frontZ);
+        expect(z).toBeLessThan(FUSELAGE.backZ);
+      }
+    }
+  });
+
+  it('opens the shade in shot 14 and grows the biscuit tower in shot 13', () => {
+    expect(shadeOpen(14, 0)).toBe(0);
+    expect(shadeOpen(14, CABIN_SHOT_SECONDS[14])).toBe(1);
+    expect(biscuitCount(13, 0)).toBeLessThan(biscuitCount(13, 5));
+    expect(biscuitCount(19, 0)).toBe(biscuitCount(16, 2));
+  });
+
+  it('shakes only in shot 16 and never with reduced motion; claps only in 19', () => {
+    expect(crosswind(16, 2).shakeX).not.toBe(0);
+    const calm = crosswind(16, 2, true);
+    expect(calm.shakeX).toBe(0);
+    expect(calm.shakeY).toBe(0);
+    expect(calm.lean).toBeGreaterThan(0);
+    expect(crosswind(13, 2).lean).toBe(0);
+    expect(clapAt(16, 2, 0)).toBe(0);
+    expect(clapAt(19, 2, 0)).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('window view contract', () => {
+  it('maps the eye ray through the window centre to the middle of the view plane', () => {
+    const plane = heroViewPlane();
+    const eye = new Vector3(...WINDOW_VIEW.eye);
+    const forward = new Vector3(...WINDOW_VIEW.forward);
+    expect(forward.length()).toBeCloseTo(1, 6);
+    const normal = new Vector3().crossVectors(plane.right, plane.up).normalize();
+    const s = plane.origin.clone().sub(eye).dot(normal) / forward.dot(normal);
+    const hit = eye.addScaledVector(forward, s).sub(plane.origin);
+    expect(hit.dot(plane.right) / plane.right.lengthSq()).toBeCloseTo(0.5, 5);
+    expect(hit.dot(plane.up) / plane.up.lengthSq()).toBeCloseTo(0.5, 5);
+    expect(plane.right.length() / plane.up.length()).toBeCloseTo(WINDOW_VIEW.aspect, 5);
+  });
+
+  it('places the approach camera at the eye, moved with the plane', () => {
+    const camera = new PerspectiveCamera();
+    const plane = new Matrix4().makeRotationY(0.4).setPosition(100, 50, -20);
+    placeWindowCamera(camera, plane);
+    const eye = new Vector3(...WINDOW_VIEW.eye).applyMatrix4(plane);
+    expect(camera.position.distanceTo(eye)).toBeLessThan(1e-9);
+    const look = camera.getWorldDirection(new Vector3());
+    const forward = new Vector3(...WINDOW_VIEW.forward).transformDirection(plane);
+    expect(look.dot(forward)).toBeCloseTo(1, 6);
+    expect(camera.fov).toBe(WINDOW_VIEW.fovDeg);
+    expect(camera.aspect).toBe(WINDOW_VIEW.aspect);
+  });
+});
+
+describe('cabin geometry', () => {
+  it('builds with few draw calls and frees everything', () => {
+    const parts = buildCabin(new Texture());
+    let meshes = 0;
+    let seats = 0;
+    parts.root.traverse((o) => {
+      if ((o as Mesh).isMesh) meshes += 1;
+      if (o.name === 'cabin-seats') seats = (o as InstancedMesh).count;
+    });
+    expect(seats).toBe(ROW_Z.length * 6);
+    expect(meshes).toBeLessThan(30);
+    disposeTree(parts.root, []);
+    expect(parts.root.parent).toBeNull();
+  });
+});

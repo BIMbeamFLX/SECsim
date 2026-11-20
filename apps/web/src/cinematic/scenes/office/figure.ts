@@ -1,0 +1,124 @@
+/** Builder figures for intro sets: seated or standing, with an optional extra head pose. */
+import { AnimationMixer, type Bone, type Object3D, Quaternion, Vector3 } from 'three';
+import { BUILDER_DEPTH_FIXES } from '../../../player/avatar';
+import { buildRidePose } from '../../../player/avatar/pose';
+import {
+  type CharacterModel,
+  type CharacterTint,
+  loadCharacterModel,
+  tintCharacter,
+} from '../../../player/avatar/model';
+
+/** Body height of intro figures, metres. */
+export const FIGURE_HEIGHT_M = 1.75;
+
+/** A posed figure; call update every frame, then apply head turns. */
+export interface Figure {
+  readonly model: CharacterModel;
+  readonly object: Object3D;
+  /** Hip joint height above the object origin, metres (seated pose only, else 0). */
+  readonly hipHeightM: number;
+  /** Advance the animation; extra head and spine turns are applied after the clip. */
+  update(dt: number): void;
+  /** Extra rotation of the head about world axes after the clip, radians. */
+  setHeadTurn(yaw: number, roll: number, pitch?: number): void;
+  dispose(): void;
+}
+
+const UP = new Vector3(0, 1, 0);
+
+/** Rotate a bone by a world-space rotation, keeping its parent. */
+function rotateBoneWorld(bone: Bone, delta: Quaternion): void {
+  const parent = bone.parent;
+  if (!parent) return;
+  const parentWorld = parent.getWorldQuaternion(new Quaternion());
+  const world = bone.getWorldQuaternion(new Quaternion());
+  bone.quaternion.copy(parentWorld.invert().multiply(delta.multiply(world))).normalize();
+}
+
+/** Remembers a bone's clip pose and the turned pose written on top of it. */
+function boneMemo(bone: Bone): { save(): void; mark(): void; restore(): void } {
+  const base = bone.quaternion.clone();
+  const turned = new Quaternion(Number.NaN, 0, 0, 0);
+  return {
+    save: () => void base.copy(bone.quaternion),
+    mark: () => void turned.copy(bone.quaternion),
+    restore: () => {
+      if (bone.quaternion.equals(turned)) bone.quaternion.copy(base);
+    },
+  };
+}
+
+/** Load the Builder figure; seated adds the seated pose, otherwise the idle clip plays. */
+export async function loadBuilder(
+  baseUrl: string,
+  seated: boolean,
+  tint?: CharacterTint,
+  phase = 0,
+): Promise<Figure> {
+  const model = await loadCharacterModel(
+    `${baseUrl}models/builder.glb`,
+    FIGURE_HEIGHT_M,
+    BUILDER_DEPTH_FIXES,
+  );
+  if (tint) tintCharacter(model.object, tint);
+  const mixer = new AnimationMixer(model.object);
+  const idleClip = model.clips.find((c) => c.name === 'idle') ?? model.clips[0];
+  let hipHeightM = 0;
+  if (idleClip) {
+    const idle = mixer.clipAction(idleClip);
+    idle.play();
+    mixer.setTime(phase);
+    if (seated) {
+      const ride = buildRidePose(model);
+      idle.stop();
+      mixer.clipAction(ride.clip).play();
+      hipHeightM = ride.hipHeightM;
+      mixer.update(0);
+    }
+  }
+  let yaw = 0;
+  let roll = 0;
+  let pitch = 0;
+  const head = model.joints.head;
+  const spine = model.joints.spine;
+  const memos = [head, spine].filter((b): b is Bone => !!b).map(boneMemo);
+  const right = new Vector3();
+  return {
+    model,
+    object: model.object,
+    hipHeightM,
+    update(dt: number): void {
+      mixer.update(dt);
+      // The mixer skips writes of unchanged values: undo last frame's turn before a new one.
+      for (const memo of memos) memo.restore();
+      if (!head || (yaw === 0 && roll === 0 && pitch === 0)) return;
+      for (const memo of memos) memo.save();
+      model.object.updateMatrixWorld(true);
+      const forward = new Vector3(0, 0, 1).applyQuaternion(
+        model.object.getWorldQuaternion(new Quaternion()),
+      );
+      right.crossVectors(UP, forward).normalize();
+      // Spread the turn over spine and head so the neck does not snap.
+      if (spine) {
+        rotateBoneWorld(spine, new Quaternion().setFromAxisAngle(forward, roll * 0.35));
+        spine.updateMatrixWorld(true);
+      }
+      const q = new Quaternion().setFromAxisAngle(UP, yaw);
+      q.multiply(new Quaternion().setFromAxisAngle(forward, roll * 0.65));
+      q.multiply(new Quaternion().setFromAxisAngle(right, pitch));
+      rotateBoneWorld(head, q);
+      for (const memo of memos) memo.mark();
+    },
+    setHeadTurn(nextYaw: number, nextRoll: number, nextPitch = 0): void {
+      yaw = nextYaw;
+      roll = nextRoll;
+      pitch = nextPitch;
+    },
+    dispose(): void {
+      mixer.stopAllAction();
+      mixer.uncacheRoot(model.object);
+      model.dispose();
+    },
+  };
+}

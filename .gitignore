@@ -9,6 +9,7 @@ dist/
 
 # generated world data and download cache
 apps/web/public/world/
+apps/web/public/world-airport/
 .cache/
 .pytest_cache/
 
