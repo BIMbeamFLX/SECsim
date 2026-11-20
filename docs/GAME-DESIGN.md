@@ -31,7 +31,7 @@ only NIP-07/NIP-46 or a throwaway game key. Real people only with opt-in.
 ## 3 Opening sequence
 
 Target 12 min, every beat skippable. Beats 0 to 2 are greyscale, colour returns at touchdown
-(from `KONZEPT.md`).
+(from `CONCEPT.md`).
 
 0. **Signup site** (2D overlay, 2 min). Fictional cohort page. Signup is character creation.
    - Avatar: your Street of SEC character via opt-in, or a neutral figure (`builder.glb`).
@@ -139,7 +139,7 @@ Follows (relationships, a hands-on Web of Trust: help Kai and Mira hears about i
    are reproducible.
 6. Real choices: project from 2 to 3 pitches, team (who you helped helps you on Thursday), swap
    Sunday, who you spend evenings with.
-7. Two difficulties (from `KONZEPT.md`): "Curious" (analogies) and "Builder" (real fields, hex).
+7. Two difficulties (from `CONCEPT.md`): "Curious" (analogies) and "Builder" (real fields, hex).
 Combinatorics stay small: threads use only local conditions (flag, day, place, relationship
 level, card stage); weekly anchors reset the frame.
 
@@ -177,7 +177,7 @@ Weekends are skippable (fast-forward to Sunday evening) to keep 6 weeks near 9 h
 | --- | --- | --- | --- | --- | --- |
 | W1 | Maps | Bitcoin basics: keys, signatures, spending and change, timechain, Lightning channels | Pay the cohort's coffee via Lightning | Mountain-bike downhill from Monte | Pirate ship (in play from week 1) |
 | W2 | Maps | Nostr basics: your key is your identity, signed notes, relays, zaps | Your client posts a signed note that all friends see | Cliff jump and water fight at the Lido | — |
-| W3 | Napplets | Small apps that run inside a host and use your identity; content written only after reading the live NIP-5D and NAP text | Tool runs for the whole cohort (from `KONZEPT.md`) | TBD | Boat; flat-swap window open |
+| W3 | Napplets | Small apps that run inside a host and use your identity; content written only after reading the live NIP-5D and NAP text | Tool runs for the whole cohort (from `CONCEPT.md`) | TBD | Boat; flat-swap window open |
 | W4 | Mesh | Radios that pass messages on without internet; line of sight from the real elevation model, hops, range, solar (concrete radio system, e.g. Meshtastic: assumption) | Network reaches district, city, then the Walk peaks | Drone scouting (device, player stays on the ground) (assumption) | Antennas from the trailer reappear |
 | W5 | FIPS | Reach a peer by its key, whatever path carries it; mechanics only from the live FIPS text | "Unplug the internet": a message travels the island; first test balloon | Water cannons on the pirate ship deck | — |
 | W6 | Secret finale | Player is captain. Old submarine, balloon launch station, orange mesh balloons take the network global. Keep secret from players. | Secret | Secret | Submarine |
