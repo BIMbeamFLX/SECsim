@@ -442,7 +442,8 @@ Proves the loop, not the intro. Runs entirely in the existing bay with Monte.
 ## 14 Open questions for Felix
 
 1. Answered 2026-11-20: organisers are Gigi, Pablo and Jin; each week a different participant is
-   captain (6 of 21). Open: is the player ever captain? Does the weekly captain command the ship?
+   captain (6 of 21). The player is captain in week 6 (Felix). Open: does the weekly captain
+   command the pirate ship?
 2. Pablo: does he agree to appear? Who releases lines written for Gigi, Pablo and Jin?
 3. Do the organisers each lead a block of weeks, or do they share every week?
 4. Flats: which one first, is the swap date fixed or player-chosen, and do Kai and Mira move along?
