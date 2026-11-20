@@ -2,7 +2,7 @@
 
 An optional Friday night in Funchal · Side-quest pitch · 20 November 2026
 
-At Barreirinha Bar Café, the first thing somebody asks is, “Bride’s side or groom’s side?” The woman asking needs to know which end of the table ordered the poncha. By the time you get back from the wine cellar, twelve people have signed a guestbook for Olando Rinaldo’s wedding. There is no wedding. There is, however, a very good party. (Olando Rinaldo is an invented Funchal football star, the island's most famous number 21. No real person is named or depicted.)
+At Barreirinha Bar Café, the first thing somebody asks is, “Bride’s side or groom’s side?” The woman asking needs to know which end of the table ordered the poncha. By the time you get back from the wine cellar, twelve people have signed a guestbook for Olando Rinaldo’s wedding. There is no wedding. There is, however, a very good party. (Olando Rinaldo is an invented Funchal football star, the island's most famous number 21. No real person is named or depicted.) The premise is based on something Felix saw during a real cohort: a wedding rumour spread and a crowd gathered at the church.
 
 The wine lodge, wedding gossip and rave are fictional. The square is Largo do Socorro, beside Igreja do Socorro and the café, the game’s designated evening gathering place. Offer the night after a Friday barbecue, with each encounter open on its own. A player who arrives for the last track still gets to dance. [Game location and art direction](../CLAUDE.md) · [Daytime side quests](SIDE-QUESTS-AND-CHARACTERS.md)
 
