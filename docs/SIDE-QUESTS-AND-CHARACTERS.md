@@ -2,7 +2,7 @@
 
 Side-quest pitches · 20 November 2026 · Proposed fictional cast
 
-For the Friday-night cast, poncha rounds, wine cellar and church-square rave, see [The Ronaldo Wedding Guestbook](FUNCHAL-AFTER-DARK.md).
+For the Friday-night cast, poncha rounds, wine cellar and church-square rave, see [The Golaço Wedding Guestbook](FUNCHAL-AFTER-DARK.md).
 
 **Start with Vasco at the marina and Celeste at the market.** Vasco can make someone voluntarily ride the same thirty metres twice. Celeste can make someone care where three strangers stand. Both premises work on the first visit to Funchal, even for someone who skips every lesson.
 
