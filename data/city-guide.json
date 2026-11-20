@@ -1,0 +1,202 @@
+{
+ "hinweis": "Vorschlag aus Allgemeinwissen, an Referenzfotos zu prüfen.",
+ "palette_architektur": [
+  {
+   "hex": "#f4f1ea",
+   "label": "Putz weiß"
+  },
+  {
+   "hex": "#e2b85a",
+   "label": "Putz ocker"
+  },
+  {
+   "hex": "#d98a7a",
+   "label": "Putz rosa"
+  },
+  {
+   "hex": "#3a3a3c",
+   "label": "Basalt"
+  },
+  {
+   "hex": "#2f5d3a",
+   "label": "Läden grün"
+  },
+  {
+   "hex": "#7a2a24",
+   "label": "Läden rot"
+  },
+  {
+   "hex": "#b5512e",
+   "label": "Ziegel neu"
+  },
+  {
+   "hex": "#8a4a34",
+   "label": "Ziegel alt"
+  }
+ ],
+ "stadt_zonen": [
+  {
+   "code": "A",
+   "name": "Altstadt",
+   "wo": "Zona Velha, bis 300 m vom Hafen",
+   "regeln": {
+    "Geschosse": "2–3, Traufe 7–10 m",
+    "Straße": "Gassen 3–5 m, Basaltkiesel-Pflaster, keine Gehwege",
+    "Dach": "Walmdach, alte Ziegel, kaum Überstand",
+    "Fassade": "Putz weiß oder ocker, Basalt-Gewände, schmale hohe Fenster",
+    "Details": "Bemalte Türen, Holzläden, Laternen an der Wand, Bartische",
+    "Grün": "Topfpflanzen, Bougainvillea über der Gasse"
+   }
+  },
+  {
+   "code": "B",
+   "name": "Zentrum",
+   "wo": "Rund um Kathedrale und Hauptstraße",
+   "regeln": {
+    "Geschosse": "3–4, Traufe 11–15 m",
+    "Straße": "10–16 m, Mosaikpflaster schwarz-weiß, Plätze",
+    "Dach": "Walmdach Ziegel, Gesims",
+    "Fassade": "Putz weiß, Basalt-Sockel und Ecken, Balkone aus Schmiedeeisen",
+    "Details": "Kirchen weiß mit Basaltkanten, Kioske, Brunnen",
+    "Grün": "Jacaranda-Alleen, Palmen auf Plätzen"
+   }
+  },
+  {
+   "code": "C",
+   "name": "Hafen und Promenade",
+   "wo": "Uferlinie, Marina, Pier",
+   "regeln": {
+    "Geschosse": "1–2, Pavillons und Hallen",
+    "Straße": "Promenade 15–25 m, Betonplatten, Ufermauer",
+    "Dach": "Flach",
+    "Fassade": "Glas, Beton, weiß",
+    "Details": "Poller, Boote, Kräne, Liegeplatz des Piratenschiffs",
+    "Grün": "Palmenreihe, Rasenflächen"
+   }
+  },
+  {
+   "code": "D",
+   "name": "Hotelzone",
+   "wo": "Lido, Klippenkante im Westen",
+   "regeln": {
+    "Geschosse": "6–12, Riegel quer zum Hang",
+    "Straße": "12 m mit Gehwegen, Klippenpromenade",
+    "Dach": "Flach mit Technik",
+    "Fassade": "Weiß, Balkonraster, Glasbrüstung",
+    "Details": "Pools, Sonnenschirme, Tiefgarageneinfahrten",
+    "Grün": "Palmen, Hibiskus-Hecken, Rasen"
+   }
+  },
+  {
+   "code": "E",
+   "name": "Hangviertel",
+   "wo": "300–600 m, oberhalb des Zentrums",
+   "regeln": {
+    "Geschosse": "1–2, freistehend",
+    "Straße": "5–7 m, sehr steil, Stützmauern, Treppenwege",
+    "Dach": "Walmdach Ziegel neu, Überstand",
+    "Fassade": "Putz weiß, cremefarben, vereinzelt rosa; Sockelband farbig",
+    "Details": "Garagen im Sockel, Wassertanks, Wäscheleinen",
+    "Grün": "Gärten mit Banane, Reben-Pergola, Zitrus"
+   }
+  },
+  {
+   "code": "F",
+   "name": "Quintas",
+   "wo": "Monte und einzelne Hanglagen",
+   "regeln": {
+    "Geschosse": "2, Herrenhaus mit Nebengebäuden",
+    "Straße": "Zufahrt hinter Mauer und Tor",
+    "Dach": "Walmdach, Türmchen",
+    "Fassade": "Rosa oder ocker, weiße Faschen, grüne Läden",
+    "Details": "Gartenmauern, Azulejo-Tafeln, Pavillon",
+    "Grün": "Alter Park: Kamelien, Baumfarne, Drachenbaum"
+   }
+  }
+ ],
+ "stadt_zonierung": {
+  "Zone A": "Distanz zum Hafen unter 300 m und Höhe unter 40 m",
+  "Zone B": "Distanz zum Zentrum unter 700 m, Hang unter 15 %",
+  "Zone C": "Streifen 60 m ab Uferlinie",
+  "Zone D": "Küstenstreifen westlich des Zentrums, Höhe 20–80 m",
+  "Zone E": "Alles Bebaute zwischen 80 und 600 m Höhe",
+  "Zone F": "Zufällig 1 pro 40 Parzellen in Zone E, Grundstück ab 2000 m²"
+ },
+ "dorf_typen": [
+  {
+   "code": "1",
+   "name": "Fischerdorf",
+   "wo": "Câmara de Lobos, Paul do Mar",
+   "regeln": {
+    "Lage": "Bucht oder Fajã, direkt am Wasser",
+    "Struktur": "Dichte Reihen, Gassen 2–4 m, Hafenrampe",
+    "Häuser": "1–2 Geschosse, schmal, bunt gestrichene Sockel",
+    "Details": "Bunte Holzboote auf dem Kies, Netze, Trockengestelle",
+    "Grün": "Kaum; Topfpflanzen, einzelne Palme"
+   }
+  },
+  {
+   "code": "2",
+   "name": "Hangdorf Süd",
+   "wo": "Ponta do Sol, Ribeira Brava, Calheta",
+   "regeln": {
+    "Lage": "Talmündung und Hänge darüber, 0–400 m",
+    "Struktur": "Kern an der Kirche, dann Streusiedlung entlang der Straße",
+    "Häuser": "1–2 Geschosse, weiß, Ziegel-Walmdach",
+    "Details": "Stützmauern, Treppenwege, Wassertanks",
+    "Grün": "Bananen- und Rebterrassen zwischen den Häusern"
+   }
+  },
+  {
+   "code": "3",
+   "name": "Norddorf",
+   "wo": "Santana, São Vicente, Porto da Cruz",
+   "regeln": {
+    "Lage": "Hangschultern und Talböden, 0–400 m",
+    "Struktur": "Locker, Parzellen mit Hecken",
+    "Häuser": "Weiß mit Basaltkanten; in Santana strohgedeckte Dreieckshäuser in Rot, Weiß, Blau",
+    "Details": "Schober, Brunnen, Korbweiden-Bündel",
+    "Grün": "Hortensien-Säume, Obstgärten"
+   }
+  },
+  {
+   "code": "4",
+   "name": "Fajã-Dorf",
+   "wo": "Jardim do Mar",
+   "regeln": {
+    "Lage": "Schuttfächer unter der Klippe",
+    "Struktur": "Autofrei, Gassen 1,5–3 m, Ufermauer als Promenade",
+    "Häuser": "1–2 Geschosse, eng, Innenhöfe",
+    "Details": "Kapelle, kleine Bar, Surfbretter",
+    "Grün": "Gärten hinter Mauern, Banane"
+   }
+  },
+  {
+   "code": "5",
+   "name": "Bergsiedlung",
+   "wo": "Curral das Freiras, Hochlagen",
+   "regeln": {
+    "Lage": "Talkessel, 600–1000 m",
+    "Struktur": "Reihe entlang einer Straße, Terrassen darunter",
+    "Häuser": "1–2 Geschosse, schlicht, Wellblech-Anbauten",
+    "Details": "Kastanienstände, Forsthäuser, Viehzäune",
+    "Grün": "Kastanien, Kirschen, Gemüse"
+   }
+  }
+ ],
+ "dorf_bausteine": {
+  "Kirche": "Weiß, Basalt-Ecken, ein Glockenturm, Vorplatz mit Mosaikpflaster",
+  "Dorfplatz": "Bänke, ein großer Baum, Bar mit Tischen",
+  "Stützmauer": "Basalt trocken geschichtet, 1–4 m, überall",
+  "Levada": "Betonrinne 40–60 cm mit Pfad, quert das Dorf",
+  "Aussichtspunkt": "Geländer, Tafel, Parkbucht",
+  "Schober": "Kleine Steinhütte mit Strohdach am Feldrand"
+ },
+ "dorf_zonierung": {
+  "Kern": "Kirche auf den flachsten Punkt, Platz davor",
+  "Dichte": "Fällt mit Distanz zum Kern und mit der Hangneigung",
+  "Über 35 %": "Nur noch Terrassen und Einzelhäuser",
+  "Über 700 m": "Im Süden keine Dörfer mehr, nur Einzelgebäude",
+  "Typ": "Folgt der Klimazone: Zonen 1, 20 → Typ 1 oder 4; Zone 16 → Typ 3"
+ }
+}

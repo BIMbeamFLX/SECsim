@@ -1,0 +1,74 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-11-20T13:45:00Z"
+ },
+ "title": "SEC Simulator – Moodsheets Madeira",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1680,
+   "h": 1720,
+   "title": "Übersicht"
+  },
+  "Stadt.dc.html": {
+   "x": 1760,
+   "y": 0,
+   "w": 1680,
+   "h": 1644,
+   "title": "Design Guide Stadt"
+  },
+  "Dorf.dc.html": {
+   "x": 3520,
+   "y": 0,
+   "w": 1680,
+   "h": 1564,
+   "title": "Design Guide Dorf"
+  },
+  "ZonenSued.dc.html": {
+   "x": 0,
+   "y": 1840,
+   "w": 1680,
+   "h": 1470,
+   "title": "Küste und Süden"
+  },
+  "ZonenWald.dc.html": {
+   "x": 1760,
+   "y": 1840,
+   "w": 1680,
+   "h": 1470,
+   "title": "Wald und Nebel"
+  },
+  "ZonenHochland.dc.html": {
+   "x": 3520,
+   "y": 1840,
+   "w": 1680,
+   "h": 1470,
+   "title": "Hochland"
+  },
+  "ZonenNordOstWest.dc.html": {
+   "x": 5280,
+   "y": 1840,
+   "w": 1680,
+   "h": 2054,
+   "title": "Norden, Osten, Westen"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Stadt.dc.html",
+  "Dorf.dc.html",
+  "ZonenSued.dc.html",
+  "ZonenWald.dc.html",
+  "ZonenHochland.dc.html",
+  "ZonenNordOstWest.dc.html"
+ ],
+ "notes": {},
+ "designSystems": []
+}

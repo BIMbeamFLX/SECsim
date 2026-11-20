@@ -1,0 +1,152 @@
+{
+ "hinweis": "Koordinaten aus dem Gedächtnis geschätzt, NICHT verifiziert. Vor Gebrauch gegen OSM prüfen. Liste ist ein Vorschlag, vom Nutzer noch nicht bestätigt.",
+ "orte": [
+  {
+   "nr": 1,
+   "name": "Flughafen",
+   "lat": 32.6979,
+   "lon": -16.7745,
+   "zweck": "Intro, Landung"
+  },
+  {
+   "nr": 2,
+   "name": "Coworking",
+   "lat": 32.6505,
+   "lon": -16.913,
+   "zweck": "Basis, Workshops, Demo Day, Tischtennis"
+  },
+  {
+   "nr": 3,
+   "name": "Unterkunft",
+   "lat": 32.649,
+   "lon": -16.915,
+   "zweck": "Tagesstart"
+  },
+  {
+   "nr": 4,
+   "name": "Hafen und Marina Funchal",
+   "lat": 32.6455,
+   "lon": -16.9115,
+   "zweck": "Atlantiksprung, Liegeplatz Piratenschiff"
+  },
+  {
+   "nr": 5,
+   "name": "Altstadt",
+   "lat": 32.648,
+   "lon": -16.9015,
+   "zweck": "Bar, Poncha, Afterparty mit Cypher"
+  },
+  {
+   "nr": 6,
+   "name": "Markthalle",
+   "lat": 32.6487,
+   "lon": -16.904,
+   "zweck": "Einkaufen und Kochen für 21"
+  },
+  {
+   "nr": 7,
+   "name": "Kathedrale und Zentrum",
+   "lat": 32.6483,
+   "lon": -16.9085,
+   "zweck": "Schnitzeljagd nach dem Seed"
+  },
+  {
+   "nr": 8,
+   "name": "Seilbahn und Monte",
+   "lat": 32.6755,
+   "lon": -16.903,
+   "zweck": "Korbschlitten-Rennen"
+  },
+  {
+   "nr": 9,
+   "name": "Lido",
+   "lat": 32.6365,
+   "lon": -16.936,
+   "zweck": "Wasserschlacht"
+  },
+  {
+   "nr": 10,
+   "name": "Câmara de Lobos",
+   "lat": 32.648,
+   "lon": -16.977,
+   "zweck": "Fischerdorf, Knoten am Hafen"
+  },
+  {
+   "nr": 11,
+   "name": "Cabo Girão",
+   "lat": 32.656,
+   "lon": -17.005,
+   "zweck": "Knoten auf der Klippe"
+  },
+  {
+   "nr": 12,
+   "name": "Levada (Rabaçal / 25 Fontes)",
+   "lat": 32.762,
+   "lon": -17.134,
+   "zweck": "Walk"
+  },
+  {
+   "nr": 13,
+   "name": "Pico do Arieiro",
+   "lat": 32.7355,
+   "lon": -16.9285,
+   "zweck": "Rückgrat-Knoten, Sternenhimmel"
+  },
+  {
+   "nr": 14,
+   "name": "Pico Ruivo",
+   "lat": 32.759,
+   "lon": -16.943,
+   "zweck": "Höchster Knoten"
+  },
+  {
+   "nr": 15,
+   "name": "Machico",
+   "lat": 32.718,
+   "lon": -16.766,
+   "zweck": "Knoten Ostküste"
+  },
+  {
+   "nr": 16,
+   "name": "Ponta de São Lourenço",
+   "lat": 32.743,
+   "lon": -16.7,
+   "zweck": "Östlichster Knoten"
+  },
+  {
+   "nr": 17,
+   "name": "Santana",
+   "lat": 32.805,
+   "lon": -16.883,
+   "zweck": "Nordküste"
+  },
+  {
+   "nr": 18,
+   "name": "São Vicente",
+   "lat": 32.803,
+   "lon": -17.044,
+   "zweck": "Nordküste, Solar-Knoten"
+  },
+  {
+   "nr": 19,
+   "name": "Paul da Serra",
+   "lat": 32.735,
+   "lon": -17.1,
+   "zweck": "Hochebene"
+  },
+  {
+   "nr": 20,
+   "name": "Porto Moniz",
+   "lat": 32.867,
+   "lon": -17.17,
+   "zweck": "Naturpools"
+  },
+  {
+   "nr": 21,
+   "name": "Leuchtturm Ponta do Pargo",
+   "lat": 32.814,
+   "lon": -17.263,
+   "zweck": "Letzter Knoten, Ringschluss"
+  }
+ ]
+}

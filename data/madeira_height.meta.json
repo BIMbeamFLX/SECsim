@@ -1,0 +1,25 @@
+{
+ "datei": "madeira_height.png",
+ "quelle": "SRTM 1 arcsec via AWS Open Data Terrain Tiles (skadi): https://s3.amazonaws.com/elevation-tiles-prod/skadi/N32/N32W017.hgt.gz und N32W018.hgt.gz",
+ "bbox": {
+  "lonMin": -17.3,
+  "lonMax": -16.62,
+  "latMin": 32.6,
+  "latMax": 32.9
+ },
+ "raster": {
+  "breite": 1024,
+  "hoehe": 536,
+  "zeile0": "Nord",
+  "pixel_m": 62.2
+ },
+ "ausdehnung_km": {
+  "ost_west": 63.66,
+  "nord_sued": 33.27
+ },
+ "kodierung": "hoehe_m = (R*256 + G)/20 - 200",
+ "meer": "Alle Pixel mit Höhe <= 0.5 m sind Meer; Meeresboden ist ERFUNDEN (Küstendistanz * 0.06, max -140 m). Land minimal 0.6 m.",
+ "glaettung": "Gauss sigma 0.6 px auf Land",
+ "max_hoehe_m": 1818.9,
+ "erzeugt_mit": "tools/dem.py (Pfade im Skript zeigen auf die Cloud-Sandbox, anpassen)"
+}

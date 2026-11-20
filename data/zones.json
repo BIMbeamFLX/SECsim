@@ -1,0 +1,716 @@
+{
+ "hinweis": "Farbwerte und Beschreibungen sind Startwerte (nicht aus Fotos gemessen). Höhengrenzen der Vegetationsstufen sind recherchiert, siehe docs/RECHERCHE.md.",
+ "hoehenstufen": {
+  "sued": [
+   {
+    "von": 0,
+    "bis": 300,
+    "zonen": "1–5 Küste, Terrassen, Trockengebüsch"
+   },
+   {
+    "von": 300,
+    "bis": 800,
+    "zonen": "6–7 Forst, Barbusano"
+   },
+   {
+    "von": 800,
+    "bis": 1450,
+    "zonen": "8, 10 Til-Nebelwald"
+   },
+   {
+    "von": 1450,
+    "bis": 1650,
+    "zonen": "11 Baumheide"
+   },
+   {
+    "von": 1650,
+    "bis": 1862,
+    "zonen": "13 Gipfel"
+   }
+  ],
+  "nord": [
+   {
+    "von": 0,
+    "bis": 100,
+    "zonen": "15–17 Klippen, Kulturland, Lava"
+   },
+   {
+    "von": 100,
+    "bis": 400,
+    "zonen": "7 Barbusano"
+   },
+   {
+    "von": 400,
+    "bis": 1400,
+    "zonen": "8–10 Til-Nebelwald, Fanal"
+   },
+   {
+    "von": 1400,
+    "bis": 1650,
+    "zonen": "11–12 Baumheide, Plateau"
+   },
+   {
+    "von": 1650,
+    "bis": 1862,
+    "zonen": "13 Gipfel"
+   }
+  ],
+  "wolkenguertel_m": [
+   800,
+   1600
+  ]
+ },
+ "zonen": [
+  {
+   "id": 1,
+   "name": "Südküste, Strand",
+   "lage": "0–20 m · Süd",
+   "palette": [
+    {
+     "hex": "#2b2a2c",
+     "label": "Basaltkies nass"
+    },
+    {
+     "hex": "#5a5552",
+     "label": "Geröll trocken"
+    },
+    {
+     "hex": "#8a7f73",
+     "label": "Kies hell"
+    },
+    {
+     "hex": "#1f6f8b",
+     "label": "Flachwasser"
+    },
+    {
+     "hex": "#e9e4d8",
+     "label": "Gischt"
+    }
+   ],
+   "gelaende": "Gerundeter Basaltkies 5–30 cm, nasser Saum dunkler, Blockwurf am Hangfuß.",
+   "vegetation": "Fast kahl. Meerfenchel, Wolfsmilch am Hangfuß, einzelne Tamarisken.",
+   "streuung": "0–5 % Deckung",
+   "stimmung": "Hartes Licht, hohe Sonne, Brandung."
+  },
+  {
+   "id": 2,
+   "name": "Bananengürtel",
+   "lage": "0–200 m · Süd",
+   "palette": [
+    {
+     "hex": "#6b3f2a",
+     "label": "Rote Erde"
+    },
+    {
+     "hex": "#3b3a3a",
+     "label": "Basaltmauer"
+    },
+    {
+     "hex": "#6fae3a",
+     "label": "Bananenblatt"
+    },
+    {
+     "hex": "#2f6b2c",
+     "label": "Schattengrün"
+    },
+    {
+     "hex": "#d9c24a",
+     "label": "Fruchtstand"
+    }
+   ],
+   "gelaende": "Terrassen 2–4 m hoch mit Trockenmauern, Bewässerungsrinnen aus Beton.",
+   "vegetation": "Banane im 2-m-Raster, Zuckerrohr, Papaya, Avocado, Passionsfrucht an Pergolen.",
+   "streuung": "80–95 %, 3–5 m hoch",
+   "stimmung": "Warm, saftig, dicht."
+  },
+  {
+   "id": 3,
+   "name": "Stadtgrün Funchal",
+   "lage": "0–300 m · Süd",
+   "palette": [
+    {
+     "hex": "#e8e2d4",
+     "label": "Kalkpflaster"
+    },
+    {
+     "hex": "#2a2a2a",
+     "label": "Basaltpflaster"
+    },
+    {
+     "hex": "#7a58b5",
+     "label": "Jacaranda"
+    },
+    {
+     "hex": "#d83a7a",
+     "label": "Bougainvillea"
+    },
+    {
+     "hex": "#3f7a3a",
+     "label": "Palme"
+    }
+   ],
+   "gelaende": "Schwarz-weißes Mosaikpflaster, Putzmauern, Asphalt.",
+   "vegetation": "Jacaranda-Alleen, Kanarische Dattelpalme, Bougainvillea, Strelitzie, Tulpenbaum, Drachenbaum.",
+   "streuung": "Straßenbäume im 8–10-m-Raster",
+   "stimmung": "Gepflegt, farbig, Schatten unter Kronen."
+  },
+  {
+   "id": 4,
+   "name": "Weinterrassen",
+   "lage": "200–600 m · Süd",
+   "palette": [
+    {
+     "hex": "#7a5a3c",
+     "label": "Erde hell"
+    },
+    {
+     "hex": "#4a4744",
+     "label": "Mauer"
+    },
+    {
+     "hex": "#8fb04a",
+     "label": "Reblaub"
+    },
+    {
+     "hex": "#5f7a3a",
+     "label": "Gemüsegrün"
+    },
+    {
+     "hex": "#c9b78a",
+     "label": "Trockengras"
+    }
+   ],
+   "gelaende": "Schmale Terrassen, Pergolen 1,8 m hoch, Feldwege aus Beton.",
+   "vegetation": "Rebe, Kartoffel, Kohl, Süßkartoffel, Bohnen; Mispel und Feige als Einzelbäume.",
+   "streuung": "70 %, kleinteilig",
+   "stimmung": "Fleckig, Mosaik aus Parzellen."
+  },
+  {
+   "id": 5,
+   "name": "Trockengebüsch",
+   "lage": "0–300 m · Süd, steil",
+   "palette": [
+    {
+     "hex": "#b08a5a",
+     "label": "Tuff ocker"
+    },
+    {
+     "hex": "#5b4a40",
+     "label": "Basalt verwittert"
+    },
+    {
+     "hex": "#8c9a5a",
+     "label": "Wolfsmilch"
+    },
+    {
+     "hex": "#4f6b3f",
+     "label": "Ölbaum"
+    },
+    {
+     "hex": "#c8b27a",
+     "label": "Trockengras"
+    }
+   ],
+   "gelaende": "Fels, Schutt, dünner Boden auf Steilhängen und Klippen.",
+   "vegetation": "Madeira-Ölbaum, Fischfang-Wolfsmilch, Kugelblume, Natternkopf, Feigenkaktus, Agave.",
+   "streuung": "30–50 %, Büsche 1–3 m",
+   "stimmung": "Trocken, staubig, graugrün."
+  },
+  {
+   "id": 6,
+   "name": "Forst",
+   "lage": "400–1000 m · Süd",
+   "palette": [
+    {
+     "hex": "#7a4a30",
+     "label": "Erde rotbraun"
+    },
+    {
+     "hex": "#b9a98a",
+     "label": "Rinde, Laubstreu"
+    },
+    {
+     "hex": "#6f8f7a",
+     "label": "Eukalyptus"
+    },
+    {
+     "hex": "#2f4f2f",
+     "label": "Kiefer"
+    },
+    {
+     "hex": "#d8c23a",
+     "label": "Akazienblüte"
+    }
+   ],
+   "gelaende": "Laubstreu, Rindenstreifen, Forstwege aus Erde.",
+   "vegetation": "Blauer Eukalyptus bis 30 m, Schwarzholz-Akazie, Strandkiefer, Besenginster.",
+   "streuung": "85 %, hohe schlanke Stämme",
+   "stimmung": "Licht gefiltert, Duft, lichte Kronen."
+  },
+  {
+   "id": 7,
+   "name": "Barbusano-Lorbeerwald",
+   "lage": "300–800 m Süd · 100–400 m Nord",
+   "palette": [
+    {
+     "hex": "#3a2c22",
+     "label": "Walderde"
+    },
+    {
+     "hex": "#4a4a45",
+     "label": "Fels bemoost"
+    },
+    {
+     "hex": "#3f6a3a",
+     "label": "Laub"
+    },
+    {
+     "hex": "#1f3d28",
+     "label": "Schatten"
+    },
+    {
+     "hex": "#8a2f2a",
+     "label": "Junger Austrieb"
+    }
+   ],
+   "gelaende": "Laubschicht, Wurzeln, steile Hänge.",
+   "vegetation": "Barbusano, Kanaren-Lorbeer, Kanaren-Stechpalme, Gagelbaum, Efeu.",
+   "streuung": "90 %, Kronen 10–15 m",
+   "stimmung": "Dunkelgrün, ledrig glänzende Blätter."
+  },
+  {
+   "id": 8,
+   "name": "Til-Nebelwald",
+   "lage": "800–1450 m Süd · 400–1400 m Nord",
+   "palette": [
+    {
+     "hex": "#1f1a16",
+     "label": "Nasse Erde"
+    },
+    {
+     "hex": "#5f7a3a",
+     "label": "Moos"
+    },
+    {
+     "hex": "#2a5a34",
+     "label": "Laub"
+    },
+    {
+     "hex": "#16301f",
+     "label": "Tiefe"
+    },
+    {
+     "hex": "#b8c4c0",
+     "label": "Nebel"
+    }
+   ],
+   "gelaende": "Durchnässt, Moospolster, Totholz, Rinnsale.",
+   "vegetation": "Stinklorbeer (Til), Indische Persea, Maiblumenbaum, Riesenfarne, Bartflechten.",
+   "streuung": "95 %, 20–30 m hoch",
+   "stimmung": "Nebel an über 200 Tagen, tropfend, still."
+  },
+  {
+   "id": 9,
+   "name": "Fanal",
+   "lage": "um 1150 m · Nordwest",
+   "palette": [
+    {
+     "hex": "#6a8a3a",
+     "label": "Weidegras"
+    },
+    {
+     "hex": "#3a3a34",
+     "label": "Stamm"
+    },
+    {
+     "hex": "#2f4a2a",
+     "label": "Krone"
+    },
+    {
+     "hex": "#7a6a3a",
+     "label": "Farn braun"
+    },
+    {
+     "hex": "#cfd6d4",
+     "label": "Nebel"
+    }
+   ],
+   "gelaende": "Kurzes Gras, Kuhpfade, flacher Kratersee.",
+   "vegetation": "Uralte knorrige Stinklorbeer-Solitäre, Adlerfarn, Baumheide am Rand.",
+   "streuung": "Einzelbäume mit 20–40 m Abstand",
+   "stimmung": "Dichter Nebel, Silhouetten."
+  },
+  {
+   "id": 10,
+   "name": "Levada-Schlucht",
+   "lage": "900–1300 m",
+   "palette": [
+    {
+     "hex": "#2a2a2a",
+     "label": "Nasser Basalt"
+    },
+    {
+     "hex": "#6f6f66",
+     "label": "Betonrinne"
+    },
+    {
+     "hex": "#4f8a3a",
+     "label": "Moos hell"
+    },
+    {
+     "hex": "#1f4a2a",
+     "label": "Farn"
+    },
+    {
+     "hex": "#dfeeee",
+     "label": "Wasserfall"
+    }
+   ],
+   "gelaende": "Felswand, Wasserrinne 0,5 m breit mit Pfad 0,6–1 m, Tunnel.",
+   "vegetation": "Farne, Moos, Lorbeer, Baumheide, Madeira-Storchschnabel.",
+   "streuung": "Wände zu 100 % bewachsen",
+   "stimmung": "Feucht, eng, Wasser überall."
+  },
+  {
+   "id": 11,
+   "name": "Baumheide",
+   "lage": "1300–1650 m",
+   "palette": [
+    {
+     "hex": "#2a211c",
+     "label": "Torf"
+    },
+    {
+     "hex": "#6a6258",
+     "label": "Fels"
+    },
+    {
+     "hex": "#4a5a34",
+     "label": "Heide oliv"
+    },
+    {
+     "hex": "#2f3a26",
+     "label": "Heide dunkel"
+    },
+    {
+     "hex": "#8a5a6a",
+     "label": "Heidelbeerlaub"
+    }
+   ],
+   "gelaende": "Torfiger Boden, Felsrippen, ausgewaschene Pfade.",
+   "vegetation": "Baumheide, Besenheide, Madeira-Heidelbeere, Flechten.",
+   "streuung": "80 %, 2–5 m, knorrig",
+   "stimmung": "Wolkenfetzen, Wind, gedämpfte Farben."
+  },
+  {
+   "id": 12,
+   "name": "Paul da Serra",
+   "lage": "1400–1500 m · Plateau",
+   "palette": [
+    {
+     "hex": "#6a5a3a",
+     "label": "Boden braun"
+    },
+    {
+     "hex": "#9a9a52",
+     "label": "Gras gelbgrün"
+    },
+    {
+     "hex": "#7a6a3a",
+     "label": "Farn trocken"
+    },
+    {
+     "hex": "#d8c22a",
+     "label": "Ginster"
+    },
+    {
+     "hex": "#c9d2d6",
+     "label": "Wolken"
+    }
+   ],
+   "gelaende": "Flach, Schotterstraße, Windräder, Viehgitter.",
+   "vegetation": "Gras, Adlerfarn, Stechginster, Besenginster, einzelne Heide.",
+   "streuung": "90 %, unter 1 m",
+   "stimmung": "Weit, windig, Horizont."
+  },
+  {
+   "id": 13,
+   "name": "Gipfel",
+   "lage": "1600–1862 m",
+   "palette": [
+    {
+     "hex": "#9a4a32",
+     "label": "Roter Tuff"
+    },
+    {
+     "hex": "#c9a24a",
+     "label": "Ocker Tuff"
+    },
+    {
+     "hex": "#4a4644",
+     "label": "Basaltgang"
+    },
+    {
+     "hex": "#6a7a4a",
+     "label": "Polster"
+    },
+    {
+     "hex": "#6a5aa8",
+     "label": "Natternkopf"
+    }
+   ],
+   "gelaende": "Zinnen, Grate, Steintreppen, Tunnel, Seilgeländer.",
+   "vegetation": "Polsterheide, Madeira-Grasnelke, Stolz von Madeira, Madeira-Veilchen.",
+   "streuung": "15–30 %",
+   "stimmung": "Über den Wolken, klare harte Sonne."
+  },
+  {
+   "id": 14,
+   "name": "Curral das Freiras",
+   "lage": "600–1000 m · Talkessel",
+   "palette": [
+    {
+     "hex": "#5a4a40",
+     "label": "Felswand"
+    },
+    {
+     "hex": "#7a5a3c",
+     "label": "Erde"
+    },
+    {
+     "hex": "#5f8a3a",
+     "label": "Kastanienlaub"
+    },
+    {
+     "hex": "#3a5a2f",
+     "label": "Schatten"
+    },
+    {
+     "hex": "#c98a3a",
+     "label": "Herbstlaub"
+    }
+   ],
+   "gelaende": "Senkrechte Wände über 500 m, Terrassen am Grund, Serpentinen.",
+   "vegetation": "Edelkastanie, Kirsche, Gemüsegärten, Eukalyptus an den Hängen.",
+   "streuung": "70 % im Kessel",
+   "stimmung": "Eingeschlossen, lange Schatten."
+  },
+  {
+   "id": 15,
+   "name": "Nordküsten-Klippen",
+   "lage": "0–300 m · Nord",
+   "palette": [
+    {
+     "hex": "#3a3a38",
+     "label": "Fels nass"
+    },
+    {
+     "hex": "#4f8a3f",
+     "label": "Hängebewuchs"
+    },
+    {
+     "hex": "#2f5a34",
+     "label": "Dunkelgrün"
+    },
+    {
+     "hex": "#8ab04a",
+     "label": "Schilfrohr"
+    },
+    {
+     "hex": "#e6f0f0",
+     "label": "Wasserfall"
+    }
+   ],
+   "gelaende": "Senkrecht, Wasserfälle bis auf die Straße, alte Küstenstraße im Fels, Tunnel.",
+   "vegetation": "Aeonium-Rosetten, Farne, Pfahlrohr, Gänsedistel, Lorbeer in Rinnen.",
+   "streuung": "85 %",
+   "stimmung": "Dramatisch, feucht, Brandung."
+  },
+  {
+   "id": 16,
+   "name": "Kulturland Nord",
+   "lage": "0–400 m · Nord",
+   "palette": [
+    {
+     "hex": "#3f2e22",
+     "label": "Dunkle Erde"
+    },
+    {
+     "hex": "#5fa03a",
+     "label": "Sattes Grün"
+    },
+    {
+     "hex": "#3a6a34",
+     "label": "Heckengrün"
+    },
+    {
+     "hex": "#5a7ad8",
+     "label": "Hortensie"
+    },
+    {
+     "hex": "#7a5ac0",
+     "label": "Agapanthus"
+    }
+   ],
+   "gelaende": "Kleine Parzellen, Hecken, strohgedeckte Schober.",
+   "vegetation": "Wein, Kartoffel, Mais, Korbweide, Apfel; Hortensien- und Agapanthus-Säume an Straßen.",
+   "streuung": "90 %",
+   "stimmung": "Üppig, blau gesäumte Wege."
+  },
+  {
+   "id": 17,
+   "name": "Lavaküste",
+   "lage": "0–20 m · Nordwest",
+   "palette": [
+    {
+     "hex": "#141416",
+     "label": "Lava nass"
+    },
+    {
+     "hex": "#3a3a3e",
+     "label": "Lava trocken"
+    },
+    {
+     "hex": "#1f7a8a",
+     "label": "Becken türkis"
+    },
+    {
+     "hex": "#f0f4f4",
+     "label": "Gischt"
+    },
+    {
+     "hex": "#6a8a5a",
+     "label": "Meerfenchel"
+    }
+   ],
+   "gelaende": "Scharfkantige Lava, Naturbecken, Betonstege.",
+   "vegetation": "Fast kahl. Meerfenchel, orange Flechten.",
+   "streuung": "0–5 %",
+   "stimmung": "Schwarz gegen Türkis, Gischt."
+  },
+  {
+   "id": 18,
+   "name": "Ponta de São Lourenço",
+   "lage": "0–160 m · Ost",
+   "palette": [
+    {
+     "hex": "#a8482e",
+     "label": "Rot"
+    },
+    {
+     "hex": "#c99a4a",
+     "label": "Ocker"
+    },
+    {
+     "hex": "#d9c88a",
+     "label": "Hell"
+    },
+    {
+     "hex": "#3f3a38",
+     "label": "Basaltgang"
+    },
+    {
+     "hex": "#9a9a5a",
+     "label": "Trockengras"
+    }
+   ],
+   "gelaende": "Baumlos, gebändertes Gestein, Erdpfad mit Holzstufen.",
+   "vegetation": "Trockengras, Disteln, Eiskraut, Levkoje; im Frühjahr kurz grün.",
+   "streuung": "40 %, unter 0,5 m",
+   "stimmung": "Karg, windig, weite Sicht."
+  },
+  {
+   "id": 19,
+   "name": "Hochfläche Ponta do Pargo",
+   "lage": "300–600 m · West",
+   "palette": [
+    {
+     "hex": "#6a4a34",
+     "label": "Erde"
+    },
+    {
+     "hex": "#7aa04a",
+     "label": "Weide"
+    },
+    {
+     "hex": "#4a6a3a",
+     "label": "Farn"
+    },
+    {
+     "hex": "#2f4a34",
+     "label": "Kiefer"
+    },
+    {
+     "hex": "#c9b88a",
+     "label": "Trockengras"
+    }
+   ],
+   "gelaende": "Sanfte Rücken, Feldwege, abrupte Klippe zum Meer.",
+   "vegetation": "Weidegras, Adlerfarn, Brombeere, Gruppen aus Kiefer und Eukalyptus.",
+   "streuung": "85 %",
+   "stimmung": "Ruhig, Abendlicht, Leuchtturm."
+  },
+  {
+   "id": 20,
+   "name": "Fajãs im Südwesten",
+   "lage": "0–50 m",
+   "palette": [
+    {
+     "hex": "#6a6058",
+     "label": "Hangschutt"
+    },
+    {
+     "hex": "#2f2c2c",
+     "label": "Kies"
+    },
+    {
+     "hex": "#6fae3a",
+     "label": "Banane"
+    },
+    {
+     "hex": "#e0d8c8",
+     "label": "Putz"
+    },
+    {
+     "hex": "#1f6f8b",
+     "label": "Meer"
+    }
+   ],
+   "gelaende": "Schuttfächer unter Klippen, Ufermauer aus Beton, Blockwurf.",
+   "vegetation": "Banane in Parzellen, Wein an Pergolen, Feigenkaktus am Hang.",
+   "streuung": "60 %",
+   "stimmung": "Abgeschieden, Klippe im Rücken."
+  },
+  {
+   "id": 21,
+   "name": "Ribeiras",
+   "lage": "alle Höhen",
+   "palette": [
+    {
+     "hex": "#5a5856",
+     "label": "Blöcke grau"
+    },
+    {
+     "hex": "#8a8580",
+     "label": "Kies hell"
+    },
+    {
+     "hex": "#9ab04a",
+     "label": "Pfahlrohr"
+    },
+    {
+     "hex": "#4a7a3a",
+     "label": "Weide"
+    },
+    {
+     "hex": "#5fa0a8",
+     "label": "Wasser"
+    }
+   ],
+   "gelaende": "Bett 10–40 m breit, Blöcke 0,3–2 m; in Städten Betonkanal.",
+   "vegetation": "Pfahlrohr, Weiden, Yams, Kapuzinerkresse.",
+   "streuung": "Ufer 70 %",
+   "stimmung": "Meist wenig Wasser, nach Regen reißend."
+  }
+ ]
+}
