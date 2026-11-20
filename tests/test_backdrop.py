@@ -126,3 +126,132 @@ def test_remove_sea_artefacts_keeps_coast_drops_streaks():
     assert out[0, 8] == 0.0
     below = backdrop.remove_sea_artefacts(np.full((3, 3), -7.0, dtype=np.float32))
     assert (below == -7.0).all()
+
+
+BAY = BBox(*DEFAULT_BBOX)
+
+
+def test_town_grid_surrounds_the_bay():
+    grid = backdrop.make_town_grid(BAY, PROJ, reach_m=1000.0, cell_m=32.0)
+    west, north = PROJ.to_local(BAY.west, BAY.north)
+    east, south = PROJ.to_local(BAY.east, BAY.south)
+    assert grid.x0_m % 32.0 == 0.0 and grid.z0_m % 32.0 == 0.0
+    assert grid.x0_m <= west - 1000.0 < grid.x0_m + 32.0
+    assert grid.z0_m <= north - 1000.0 < grid.z0_m + 32.0
+    assert grid.x0_m + grid.cols * 32.0 >= east + 1000.0
+    assert grid.z0_m + grid.rows * 32.0 >= south + 1000.0
+    box = backdrop.town_bbox(grid, PROJ)
+    assert box.west < BAY.west and box.north > BAY.north
+    assert 'way["building"]' in backdrop.town_query(box)
+    assert "out ids center" in backdrop.town_query(box)
+
+
+def test_rasterize_counts_centroids_per_cell():
+    grid = backdrop.TownGrid(cols=4, rows=3, cell_m=32.0, x0_m=-64.0, z0_m=-32.0)
+
+    def at(x: float, z: float) -> dict:
+        lon, lat = PROJ.to_lonlat(x, z)
+        return {"type": "way", "id": 1, "center": {"lon": lon, "lat": lat}}
+
+    elements = [at(-60.0, -30.0), at(-50.0, -20.0), at(40.0, 50.0), at(500.0, 0.0), {"id": 2}]
+    counts = backdrop.rasterize_centres(elements, PROJ, grid)
+    assert counts.shape == (3, 4) and counts.dtype == np.uint8
+    assert counts[0, 0] == 2 and counts[2, 3] == 1
+    assert counts.sum() == 3
+    many = backdrop.rasterize_centres([at(1.0, 1.0)] * 300, PROJ, grid)
+    assert many.max() == 255
+
+
+def test_run_with_town_writes_the_raster(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr("tools.bake.osm.time.sleep", lambda _seconds: None)
+    out = tmp_path / "world"
+    out.mkdir()
+    meta_in = {"origin": {"lon": ORIGIN[0], "lat": ORIGIN[1]}, "bbox": BAY.as_dict()}
+    (out / "meta.json").write_text(json.dumps(meta_in))
+    centre = {"lon": BAY.west - 0.01, "lat": ORIGIN[1]}
+    queries: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.headers["user-agent"] == "secsim-bake/0.1"
+        if request.method == "POST":
+            queries.append(request.content.decode())
+            elements = [{"id": k, "center": centre} for k in range(5)]
+            return httpx.Response(200, json={"elements": elements})
+        return httpx.Response(200, content=tile_png(120.0))
+
+    client = httpx.Client(
+        transport=httpx.MockTransport(handler), headers={"User-Agent": backdrop.USER_AGENT}
+    )
+    with client:
+        meta = backdrop.run(out, tmp_path / "cache", SMALL_BBOX, 200.0, 11, client, town=True)
+    assert len(queries) == 8 * backdrop.TOWN_QUERY_SPLIT**2
+    town = meta["town"]
+    assert town["file"] == "backdrop-town.u8" and town["buildings"] == 5
+    raw = np.frombuffer((out / "backdrop-town.u8").read_bytes(), dtype=np.uint8)
+    assert raw.size == town["cols"] * town["rows"]
+    assert raw.max() == 5 and raw.sum() == 5
+    assert any("OpenStreetMap" in source["name"] for source in meta["sources"])
+
+
+def test_town_is_skipped_without_a_baked_bay(tmp_path: Path):
+    with mock_client({}, default_m=50.0) as client:
+        meta = backdrop.run(tmp_path, tmp_path / "cache", SMALL_BBOX, 200.0, 11, client, town=True)
+    assert "town" not in meta
+    assert not (tmp_path / "backdrop-town.u8").exists()
+
+
+def test_ring_boxes_tile_the_surroundings_without_the_bay():
+    outer = BBox(-17.1, 32.5, -16.7, 32.8)
+    boxes = backdrop.ring_boxes(outer, BAY, 2)
+    assert len(boxes) == 32
+    assert min(b.west for b in boxes) == outer.west
+    assert max(b.north for b in boxes) == pytest.approx(outer.north)
+    area = sum((b.east - b.west) * (b.north - b.south) for b in boxes)
+    whole = (outer.east - outer.west) * (outer.north - outer.south)
+    bay = (BAY.east - BAY.west) * (BAY.north - BAY.south)
+    assert area == pytest.approx(whole - bay)
+    lon, lat = BAY.origin
+    assert not any(b.west < lon < b.east and b.south < lat < b.north for b in boxes)
+
+
+def town_world(tmp_path: Path) -> Path:
+    """Create a world folder whose meta.json carries the bay bbox."""
+    out = tmp_path / "world"
+    out.mkdir()
+    meta_in = {"origin": {"lon": ORIGIN[0], "lat": ORIGIN[1]}, "bbox": BAY.as_dict()}
+    (out / "meta.json").write_text(json.dumps(meta_in))
+    return out
+
+
+def test_town_retries_busy_boxes_and_gives_up(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    sleeps: list[float] = []
+    monkeypatch.setattr("tools.bake.backdrop.time.sleep", sleeps.append)
+
+    def backoffs() -> list[float]:
+        """Return the pauses between attempts, without the pauses between requests."""
+        return [s for s in sleeps if s >= backdrop.TOWN_BACKOFF_S]
+
+    out = town_world(tmp_path)
+    busy = {"left": 20}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if busy["left"] > 0:
+            busy["left"] -= 1
+            return httpx.Response(502, text="at capacity")
+        return httpx.Response(200, json={"elements": []})
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        town = backdrop.bake_town(out, tmp_path / "cache", PROJ, client)
+    assert town is not None and town["buildings"] == 0
+    assert backoffs() == [backdrop.TOWN_BACKOFF_S]
+
+    def refuse(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(502, text="at capacity")
+
+    sleeps.clear()
+    (out / backdrop.TOWN_FILE).unlink()
+    with httpx.Client(transport=httpx.MockTransport(refuse)) as client:
+        assert backdrop.bake_town(out, tmp_path / "empty-cache", PROJ, client) is None
+    assert len(backoffs()) == backdrop.TOWN_ATTEMPTS - 1
+    assert backoffs()[-1] == backdrop.TOWN_BACKOFF_S * 2 ** (backdrop.TOWN_ATTEMPTS - 2)
+    assert not (out / backdrop.TOWN_FILE).exists()

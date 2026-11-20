@@ -30,6 +30,8 @@ def parse_args(argv: list[str] | None = None) -> BakeConfig:
     parser.add_argument("--cell", type=float, default=8.0, help="target cell size in metres")
     parser.add_argument("--zoom", type=int, default=14, help="terrain tile zoom level")
     parser.add_argument("--smooth", type=float, default=0.0, help="Gaussian sigma in cells")
+    parser.add_argument("--no-grade", action="store_true", help="keep the natural ground")
+    parser.add_argument("--no-pads", action="store_true", help="no pads under buildings")
     args = parser.parse_args(argv)
     return BakeConfig(
         bbox=BBox(*args.bbox),
@@ -39,6 +41,8 @@ def parse_args(argv: list[str] | None = None) -> BakeConfig:
         cell_m=args.cell,
         zoom=args.zoom,
         smooth_sigma_cells=args.smooth,
+        grade_roads=not args.no_grade,
+        grade_pads=not args.no_pads,
     )
 
 

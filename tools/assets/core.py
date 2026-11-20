@@ -5,7 +5,15 @@ from pathlib import PurePosixPath
 from typing import Any
 from urllib.parse import urlsplit
 
-ALLOWED_HOSTS = frozenset({"api.polyhaven.com", "dl.polyhaven.org", "ambientcg.com"})
+ALLOWED_HOSTS = frozenset(
+    {
+        "api.polyhaven.com",
+        "dl.polyhaven.org",
+        "ambientcg.com",
+        # ambientcg.com/get redirects here; approved by the owner as its download host.
+        "acg-download.struffelproductions.com",
+    }
+)
 KEEP_EXT = frozenset({"jpg", "png", "hdr", "exr", "gltf", "bin", "glb"})
 MAX_FILE_BYTES = 60 * 1024 * 1024
 MAX_TOTAL_BYTES = 700 * 1024 * 1024

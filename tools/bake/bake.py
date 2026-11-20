@@ -14,7 +14,7 @@ import httpx
 import numpy as np
 from shapely.geometry import Polygon, box
 
-from . import coast, landcover, osm, terrain, vector
+from . import coast, grade, landcover, osm, terrain, vector
 from .geo import BBox, Grid, Projection, make_grid
 from .rules import LANDCOVER_CLASSES, landcover_class
 
@@ -22,6 +22,8 @@ log = logging.getLogger(__name__)
 
 USER_AGENT = "secsim-bake/0.1"
 FORMAT_VERSION = 1
+FORMAT_REVISION = 2
+ROADMASK_FILE = "roadmask.u8"
 FALLBACK_LAND_THRESHOLD_M = 0.5
 SOURCES: list[dict[str, str]] = [
     {
@@ -54,6 +56,8 @@ class BakeConfig:
     cell_m: float = 8.0
     zoom: int = 14
     smooth_sigma_cells: float = 0.0
+    grade_roads: bool = True
+    grade_pads: bool = True
 
 
 def filter_locations(source: dict[str, Any], bbox: BBox, proj: Projection) -> list[dict[str, Any]]:
@@ -102,7 +106,7 @@ def build_land_mask(
 
 
 def _write_json(path: Path, payload: dict[str, Any]) -> None:
-    text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     path.write_text(text, encoding="utf-8", newline="\n")
     log.info("wrote %s (%d bytes)", path, path.stat().st_size)
 
@@ -138,8 +142,8 @@ def run(config: BakeConfig, client: httpx.Client | None = None) -> dict[str, Any
     raw = terrain.resample_to_grid(mosaic, tile_x0, tile_y0, config.zoom, grid, proj)
     land, coast_method = build_land_mask(elements["features"], proj, grid, raw)
     smooth = terrain.gaussian_smooth(raw, config.smooth_sigma_cells)
-    height = coast.apply_sea(smooth, land, grid.cell_x, grid.cell_z)
-    slope = terrain.slope_degrees(np.where(land, height, coast.LAND_MIN_HEIGHT_M), *_cells(grid))
+    natural = coast.apply_sea(smooth, land, grid.cell_x, grid.cell_z)
+    slope = terrain.slope_degrees(np.where(land, natural, coast.LAND_MIN_HEIGHT_M), *_cells(grid))
 
     buildings, building_stats = vector.build_buildings(elements["buildings"], proj, frame)
     roads, road_areas, road_stats = vector.build_roads(elements["roads"], proj, frame)
@@ -149,13 +153,24 @@ def run(config: BakeConfig, client: httpx.Client | None = None) -> dict[str, Any
     features["areas"].extend(road_areas)
     feature_stats["areas"] = len(features["areas"])
 
+    height, road_weight, grading = natural, np.zeros(natural.shape, dtype=np.float32), None
+    if config.grade_roads:
+        grade_config = grade.GradeConfig(pads=config.grade_pads)
+        height, road_weight, grading = grade.grade_terrain(
+            grid, natural, land, roads, buildings, grade_config
+        )
+        grading["crossfall_before"] = grade.crossfall(grid, natural, roads)
+        grading["crossfall_after"] = grade.crossfall(grid, height, roads)
+        log.info("crossfall before %s", grading["crossfall_before"])
+        log.info("crossfall after %s", grading["crossfall_after"])
+
     by_class: dict[int, list[Polygon]] = defaultdict(list)
     for element in elements["features"]:
         class_id = landcover_class(element.get("tags") or {})
         if class_id is not None:
             by_class[class_id].extend(osm.element_polygons(element, proj))
     footprints = [Polygon(b["ring"], b.get("holes")) for b in buildings]
-    cover, cover_stats = landcover.build_landcover(grid, by_class, footprints, land, height, slope)
+    cover, cover_stats = landcover.build_landcover(grid, by_class, footprints, land, natural, slope)
 
     source = json.loads(config.locations_file.read_text(encoding="utf-8"))
     locations = filter_locations(source, bbox, proj)
@@ -166,6 +181,7 @@ def run(config: BakeConfig, client: httpx.Client | None = None) -> dict[str, Any
     out.mkdir(parents=True, exist_ok=True)
     terrain.encode_height(height).tofile(out / "height.u16")
     cover.tofile(out / "landcover.u8")
+    np.round(road_weight * 255.0).astype(np.uint8).tofile(out / ROADMASK_FILE)
     _write_json(out / "buildings.json", {"buildings": buildings})
     _write_json(out / "roads.json", {"roads": roads})
     _write_json(out / "features.json", features)
@@ -177,6 +193,7 @@ def run(config: BakeConfig, client: httpx.Client | None = None) -> dict[str, Any
     lon0, lat0 = bbox.origin
     meta: dict[str, Any] = {
         "version": FORMAT_VERSION,
+        "revision": FORMAT_REVISION,
         "bbox": bbox.as_dict(),
         "origin": {"lon": lon0, "lat": lat0},
         "size_m": {"x": round(grid.size_x, 3), "z": round(grid.size_z, 3)},
@@ -195,6 +212,7 @@ def run(config: BakeConfig, client: httpx.Client | None = None) -> dict[str, Any
             "file": "landcover.u8",
             "classes": {str(k): v for k, v in LANDCOVER_CLASSES.items()},
         },
+        "roadmask": {"file": ROADMASK_FILE, "scale": 1.0 / 255.0},
         "sea_level_m": 0,
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "sources": SOURCES,
@@ -203,6 +221,7 @@ def run(config: BakeConfig, client: httpx.Client | None = None) -> dict[str, Any
             "smooth_sigma_cells": config.smooth_sigma_cells,
             "coast_method": coast_method,
             "seabed": "invented: depth = 0.5 m + 0.10 * distance to land, capped at 60 m",
+            "grading": grading,
         },
         "assumptions": [
             "Seabed is invented, not bathymetry.",
@@ -212,6 +231,8 @@ def run(config: BakeConfig, client: httpx.Client | None = None) -> dict[str, Any
             "Landcover outside OSM areas is assumed: slope > 40 deg rock, within 20 m of a "
             "building urban, below 300 m scrub, above forest.",
             "Trees from natural=tree_row are placed every 8 m along the row.",
+            "Ground is graded along roads (level cross-section, smoothed profile, batter) and "
+            "moderately under buildings; cuts and fills are invented, not surveyed.",
         ],
         "stats": {
             "height_min_m": round(float(height.min()), 1),

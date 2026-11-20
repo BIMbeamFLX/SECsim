@@ -14,16 +14,50 @@ POLYHAVEN_TEXTURES: dict[str, str] = {
     "roof_tiles": "roof_tile",
     "ceramic_roof_01": "roof_tile_b",
     "palm_bark": "palm_bark",
+    "leafy_grass": "grass",
+    "sparse_grass": "grass_sparse",
+    "withered_grass": "grass_dry",
+    "brown_mud_leaves_01": "soil_leaves",
 }
 
-# ambientCG textures, 1K JPG zip: asset id -> registry name.
+# ambientCG textures, 2K JPG zip: asset id -> registry name.
 AMBIENTCG_TEXTURES: dict[str, str] = {
-    "Grass004": "grass",
+    "Grass004": "grass_lawn",
+    "Ground037": "moss",
     "Gravel041": "pebbles",
     "Ground095A": "sand_dark",
     "PavingStones151": "calcada",
     "Foam003": "foam",
 }
+
+# World size of one texture tile in metres by registry name. Poly Haven values are the
+# "dimensions" of the API (mm); ambientCG gives centimetres or nothing (then estimated).
+TEXTURE_TILE_M: dict[str, float] = {
+    "basalt_rock": 2.0,
+    "coast_rock": 1.5,
+    "soil": 2.0,
+    "forest_floor": 3.0,
+    "asphalt": 3.0,
+    "cobble_basalt": 2.0,
+    "concrete": 2.7,
+    "stone_wall": 2.0,
+    "plaster": 2.0,
+    # The API says 2 m, but the image shows 22 tiles across: 4.4 m gives 20 cm canal tiles.
+    "roof_tile": 4.4,
+    "roof_tile_b": 3.5,
+    "palm_bark": 1.9,
+    "grass": 2.0,
+    "grass_sparse": 2.0,
+    "grass_dry": 2.0,
+    "soil_leaves": 1.3,
+    "grass_lawn": 1.4,
+    "moss": 2.1,
+    "pebbles": 1.5,
+    "sand_dark": 2.0,
+    "calcada": 5.4,
+    "foam": 2.0,
+}
+DEFAULT_TILE_M = 2.0
 
 # Sky HDRIs, 2K: asset id -> target name.
 POLYHAVEN_HDRIS: dict[str, str] = {

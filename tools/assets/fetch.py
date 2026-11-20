@@ -118,7 +118,7 @@ def extract_member(zip_path: Path, member: str, dest: Path) -> None:
 
 def plan_ambientcg(client: httpx.Client, asset: str, name: str, kind: str) -> list[Entry]:
     """Plan an ambientCG asset by reading the member list of its zip."""
-    url = core.ambientcg_url(asset, "1K-JPG.zip" if kind == "texture" else "2K-HDR.zip")
+    url = core.ambientcg_url(asset, "2K-JPG.zip" if kind == "texture" else "2K-HDR.zip")
     with zipfile.ZipFile(ensure_zip(client, url)) as archive:
         sizes = {info.filename: info.file_size for info in archive.infolist()}
     if kind == "texture":

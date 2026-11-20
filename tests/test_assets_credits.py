@@ -1,0 +1,95 @@
+"""Offline tests for the credits document: used assets only, licences, stable output."""
+
+import json
+
+import pytest
+
+from tools.assets import credits, fetch
+
+
+def sketchfab_record(
+    name: str, license_url: str = "http://creativecommons.org/licenses/by/4.0/"
+) -> dict:
+    """Build a Sketchfab credit record as the download step stores it."""
+    return {
+        "name": name,
+        "title": f"Title {name}",
+        "author": f"Author {name}",
+        "author_url": f"https://sketchfab.com/{name}",
+        "license": "CC Attribution",
+        "license_url": license_url,
+        "source": f"https://sketchfab.com/3d-models/{name}",
+    }
+
+
+def texture_entry(asset: str, name: str, source: str = "polyhaven") -> dict:
+    """Build a fetch manifest entry for one texture file."""
+    return {
+        "asset": asset,
+        "kind": "texture",
+        "source": source,
+        "page_url": f"https://example.invalid/{asset}",
+        "license": "CC0-1.0",
+        "path": f"apps/web/public/assets/textures/{name}/diff.jpg",
+    }
+
+
+USED = [sketchfab_record(name) for name in credits.USED_SKETCHFAB]
+
+
+def test_asset_title_reads_both_naming_schemes() -> None:
+    """Poly Haven ids use underscores, ambientCG ids glue the number to the name."""
+    assert credits.asset_title("dark_rock_02") == "Dark Rock 02"
+    assert credits.asset_title("Grass004") == "Grass 004"
+    assert credits.asset_title("Ground095A") == "Ground 095A"
+
+
+def test_only_used_models_are_credited() -> None:
+    """A downloaded but unused model does not appear; every used one does, as CC BY 4.0."""
+    entries = credits.sketchfab_entries([*USED, sketchfab_record("banana_a")])
+    assert len(entries) == len(credits.USED_SKETCHFAB)
+    assert all(entry["license"] == "CC BY 4.0" for entry in entries)
+    assert all(entry["license_url"] == credits.CC_BY_URL for entry in entries)
+    assert "Title banana_a" not in {entry["title"] for entry in entries}
+    assert all(entry["changes"] and entry["author"] and entry["source"] for entry in entries)
+
+
+def test_missing_or_wrongly_licensed_model_is_an_error() -> None:
+    """A used model without a record, or under another licence, must not pass silently."""
+    with pytest.raises(KeyError):
+        credits.sketchfab_entries(USED[1:])
+    other = sketchfab_record("sailboat", "http://creativecommons.org/licenses/by-nc/4.0/")
+    with pytest.raises(ValueError, match="sailboat"):
+        credits.sketchfab_entries([*[r for r in USED if r["name"] != "sailboat"], other])
+
+
+def test_cc0_entries_group_files_and_skip_unused_sets() -> None:
+    """Three files of one asset are one credit; the unused foam set is left out."""
+    manifest = [
+        texture_entry("dark_rock_02", "basalt_rock"),
+        texture_entry("dark_rock_02", "basalt_rock"),
+        texture_entry("Foam003", "foam", "ambientcg"),
+        texture_entry("Grass004", "grass_lawn", "ambientcg"),
+    ]
+    entries = credits.cc0_entries(manifest)
+    assert [entry["title"] for entry in entries] == ["Dark Rock 02", "Grass 004"]
+    assert entries[1]["author"] == "ambientCG"
+    assert entries[1]["changes"].startswith(credits.PACKED_CHANGES)
+
+
+def test_document_lists_map_data_first() -> None:
+    """OpenStreetMap and the height source are part of the credits."""
+    document = credits.build_credits([texture_entry("dark_rock_02", "basalt_rock")], USED)
+    assert document["data"][0]["attribution"] == "© OpenStreetMap contributors"
+    assert "Terrain" in document["data"][1]["title"]
+    assert json.loads(credits.render(document)) == document
+
+
+def test_committed_credits_cover_the_fetch_manifest() -> None:
+    """The committed file credits every used CC0 asset of the fetch manifest."""
+    committed = json.loads(credits.OUTPUT.read_text(encoding="utf-8"))
+    titles = {entry["title"] for entry in committed["assets"]}
+    for entry in credits.cc0_entries(fetch.load_manifest()):
+        assert entry["title"] in titles
+    by_cc = [entry for entry in committed["assets"] if entry["license"] == "CC BY 4.0"]
+    assert len(by_cc) == len(credits.USED_SKETCHFAB)
