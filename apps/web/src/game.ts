@@ -1,6 +1,9 @@
 import {
   ACESFilmicToneMapping,
+  Color,
   DirectionalLight,
+  MathUtils,
+  type Object3D,
   PCFShadowMap,
   PerspectiveCamera,
   Scene,
@@ -9,18 +12,33 @@ import {
   WebGLRenderer,
 } from 'three';
 import { CONFIG, type Quality } from './config';
+import { createNpcSystem, type NpcInfo } from './npc/system';
 import { createPhysicsWorld, initRapier } from './physics/world';
-import { createPlaceholderAvatar } from './player/avatar';
-import { createCameraRig } from './player/camera';
-import { createPlayerController } from './player/controller';
+import { type AvatarInfo, createBuilderAvatar } from './player/avatar';
+import { showHudWarning } from './player/avatar/warning';
+import {
+  createCameraRig,
+  isValidPhotoPose,
+  type OrbitView,
+  type PhotoPose,
+} from './player/camera';
+import { createPlayerController, type PlayerState } from './player/controller';
 import { createInput } from './player/input';
-import { resolveArrival } from './player/shore';
+import { nearestWalkable, resolveArrival } from './player/shore';
+import { createPostPipeline, POST_TIERS, type PostSettings } from './render/post';
+import { measureObjects, type RenderStats } from './render/stats';
+import { textures } from './render/textures';
 import { createHud } from './ui/hud';
+import { createRng } from './util/random';
+import { createVehicles, type ScooterDebugApi } from './vehicles';
+import { SCOOTER } from './vehicles/config';
 import type { Layer, WorldContext } from './world/context';
 import { createFootprintIndex } from './world/footprints';
 import type { WorldData, WorldLocation } from './world/format';
 import { gridFromWorld, heightAt } from './world/heightfield';
 import { createLayers } from './world/layers';
+import { buildPierColliders, createPierIndex, planWorldPiers } from './world/mesh/piers';
+import { sunDirection } from './world/sun';
 
 /** Snapshot of the running game for tests and the HUD. */
 export interface GameState {
@@ -32,20 +50,67 @@ export interface GameState {
   drawCalls: number;
   triangles: number;
   onGround: boolean;
+  /** Time of day, hours. */
+  hours: number;
+  quality: Quality;
+  /** Names of the layers that are loaded, in update order. */
+  activeLayers: string[];
+  /** Main pass share per layer, plus "other" for objects no layer claimed during init. */
+  layers: Record<string, RenderStats>;
+  camera: {
+    x: number;
+    y: number;
+    z: number;
+    yaw: number;
+    pitch: number;
+    distance: number;
+    fov: number;
+    /** True while the camera is detached by photo(). */
+    photo: boolean;
+  };
+}
+
+/** Optional start-up settings of createGame. */
+export interface GameOptions {
+  /** Load only these layers; default all. */
+  layers?: readonly string[];
+  /** Time of day at start, hours. */
+  hours?: number;
+  /** Start with a detached camera. */
+  photo?: PhotoPose;
+  /** False renders directly, without bloom, grading and ambient occlusion; default true. */
+  post?: boolean;
+  /** App base URL for optional assets (texture overrides); default "./". */
+  assetBaseUrl?: string;
 }
 
 /** The running game. */
 export interface Game {
   readonly data: WorldData;
+  /** Debug access to the scooters. */
+  readonly scooter: ScooterDebugApi;
   getState(): GameState;
   /** Teleport to a location by number or (part of its) name. */
   teleport(nameOrNr: string | number): boolean;
   teleportTo(x: number, z: number): boolean;
   setTime(hours: number): void;
+  /** Set yaw, pitch and distance of the follow camera. */
+  setView(view: OrbitView): void;
+  /** Detach the camera to a fixed pose; null follows the player again. False if invalid. */
+  photo(pose: PhotoPose | null): boolean;
+  /** Hide or show the HUD. */
+  hideHud(hidden: boolean): void;
   /** Switch the quality tier; rebuilds all layers. */
   setQuality(quality: Quality): Promise<void>;
+  /** Positions of all NPCs and their distance to the player. */
+  npcs(): NpcInfo[];
+  /** Model, clip and loading state of the player figure. */
+  avatar(): AvatarInfo;
   dispose(): void;
 }
+
+/** Post settings of the tier that renders directly. */
+const POST_OFF = POST_TIERS.low;
 
 /** Find a location by number, exact name or name fragment (case-insensitive). */
 export function findLocation(
@@ -69,10 +134,16 @@ export async function createGame(
   hudContainer: HTMLElement,
   data: WorldData,
   initialQuality: Quality = CONFIG.defaultQuality,
+  options: GameOptions = {},
 ): Promise<Game> {
   await initRapier();
   const grid = gridFromWorld(data);
-  const physics = createPhysicsWorld(grid, data.buildings);
+  const physics = createPhysicsWorld(
+    grid,
+    data.buildings,
+    buildPierColliders(data, grid),
+    data.roads,
+  );
 
   const renderer = new WebGLRenderer({
     canvas,
@@ -97,6 +168,12 @@ export async function createGame(
   sun.castShadow = true;
   scene.add(sun, sun.target);
 
+  textures.setMaxAnisotropy(renderer.capabilities.getMaxAnisotropy());
+  textures.setDefaultQuality(initialQuality);
+  await textures.loadOverrides(`${options.assetBaseUrl ?? './'}${CONFIG.world.textureDir}`);
+  const windTo = MathUtils.degToRad(CONFIG.weather.windFromDeg + 180);
+  const startHours = options.hours ?? CONFIG.time.startHours;
+
   const ctx: WorldContext = {
     scene,
     camera,
@@ -108,9 +185,32 @@ export async function createGame(
     quality: initialQuality,
     settings: CONFIG.quality[initialQuality],
     sun,
-    time: { hours: CONFIG.time.startHours, elapsed: 0 },
+    time: { hours: Number.isFinite(startHours) ? ((startHours % 24) + 24) % 24 : 0, elapsed: 0 },
     focus: new Vector3(),
+    textures,
+    rng: (seedName) => createRng(`${CONFIG.world.seed}:${seedName}`),
+    env: {
+      sunDirection: new Vector3(0, 1, 0),
+      daylight: 1,
+      sunColor: new Color(0xffffff),
+      horizonColor: new Color(0xb9cfe3),
+      envMap: null,
+    },
+    weather: {
+      windDirection: { x: Math.sin(windTo), z: -Math.cos(windTo) },
+      windSpeedMps: CONFIG.weather.windSpeedMps,
+      cloudCover: CONFIG.weather.cloudCover,
+      haze: CONFIG.weather.haze,
+    },
   };
+
+  /** Sun direction and daylight for the current time; colours are left to the sky layer. */
+  function updateEnv(): void {
+    const dir = sunDirection(ctx.time.hours, data.meta.origin.lat, CONFIG.time.declinationDeg);
+    ctx.env.sunDirection.set(dir.x, dir.y, dir.z).normalize();
+    ctx.env.daylight = MathUtils.smoothstep(ctx.env.sunDirection.y, -0.08, 0.18);
+  }
+  updateEnv();
 
   function resize(): void {
     const width = canvas.clientWidth || window.innerWidth;
@@ -142,22 +242,95 @@ export async function createGame(
   }
   const spawnLocation = findLocation(data.locations, CONFIG.player.spawnLocationNr);
   const spawn = spawnLocation ? arrivalAt(spawnLocation) : { x: 0, z: 0 };
-  const player = createPlayerController(physics, grid, spawn.x, spawn.z, isBlocked);
-  const avatar = createPlaceholderAvatar();
+  const piers = createPierIndex(planWorldPiers(data, grid), (x, z) => heightAt(grid, x, z));
+  const player = createPlayerController(physics, grid, spawn.x, spawn.z, isBlocked, piers);
+  const assetBase = options.assetBaseUrl ?? './';
+  const warn = (message: string): void => showHudWarning(hudContainer, message);
+  const avatar = createBuilderAvatar(assetBase, warn);
   scene.add(avatar.object);
   const rig = createCameraRig(camera, physics, grid, player.collider);
   const input = createInput(canvas);
   const hud = createHud(hudContainer, data);
-  ctx.focus.set(player.state.x, player.state.y, player.state.z);
+  const npcs = createNpcSystem({
+    scene,
+    physics,
+    hudContainer,
+    baseUrl: assetBase,
+    heightAt: ctx.heightAt,
+    arrivalOf: (nr) => {
+      const location = findLocation(data.locations, nr);
+      return location ? arrivalAt(location) : null;
+    },
+    nearestFree: (x, z) => nearestWalkable(grid, x, z, undefined, isBlocked),
+    onError: warn,
+  });
+  const vehicles = await createVehicles({
+    scene,
+    physics,
+    grid,
+    roads: data.roads,
+    locations: data.locations,
+    player,
+    avatar,
+    isBlocked,
+    modelUrl: `${assetBase}${SCOOTER.modelPath}`,
+    spawn,
+    rng: ctx.rng('vehicles'),
+  });
+  /** Who the camera, the HUD and the shadows follow: the rider or the walking figure. */
+  const subject = (): PlayerState => vehicles.riderState() ?? player.state;
+  if (options.photo) rig.setPhoto(options.photo);
+  const viewDirection = new Vector3();
+
+  /** Centre of the shadow area: the player, or what a detached camera looks at. */
+  function updateFocus(): void {
+    const pose = rig.getPhoto();
+    if (!pose) {
+      const { x, y, z } = subject();
+      ctx.focus.set(x, y, z);
+      return;
+    }
+    viewDirection.set(pose.lookX - pose.x, pose.lookY - pose.y, pose.lookZ - pose.z);
+    const reach = Math.min(viewDirection.length(), ctx.settings.shadowRangeM * 3);
+    ctx.focus.set(pose.x, pose.y, pose.z).addScaledVector(viewDirection.normalize(), reach);
+  }
+  updateFocus();
+  rig.update(0, player.state);
 
   let layers: Layer[] = [];
+  const layerRoots = new Map<string, Object3D[]>();
   let rebuilding: Promise<void> = Promise.resolve();
   async function buildLayers(): Promise<void> {
-    const next = createLayers();
-    for (const layer of next) await layer.init(ctx);
+    const next = await createLayers(options.layers);
+    layerRoots.clear();
+    for (const layer of next) {
+      const before = new Set(scene.children);
+      await layer.init(ctx);
+      layerRoots.set(
+        layer.name,
+        scene.children.filter((child) => !before.has(child)),
+      );
+    }
     layers = next;
   }
   await buildLayers();
+  const postTier = (quality: Quality): Quality | PostSettings =>
+    options.post === false ? POST_OFF : quality;
+  let post = createPostPipeline(renderer, scene, camera, postTier(ctx.quality));
+
+  /** Main pass statistics per layer; objects added to the scene after init count as "other". */
+  function layerStats(): Record<string, RenderStats> {
+    const stats: Record<string, RenderStats> = {};
+    const claimed = new Set<Object3D>([sun, sun.target, avatar.object]);
+    for (const [name, roots] of layerRoots) {
+      const alive = roots.filter((root) => root.parent === scene);
+      for (const root of alive) claimed.add(root);
+      stats[name] = measureObjects(alive, camera);
+    }
+    const rest = scene.children.filter((child) => !claimed.has(child));
+    stats.other = measureObjects([avatar.object, ...rest], camera);
+    return stats;
+  }
 
   let fps = 60;
   let drawCalls = 0;
@@ -174,34 +347,73 @@ export async function createGame(
 
     const state = input.consume();
     rig.applyInput(state.lookX, state.lookY, state.zoom);
+    if (state.interact) vehicles.toggle();
     const forward = rig.forward();
     const moveX = forward.x * state.moveY - forward.z * state.moveX;
     const moveZ = forward.z * state.moveY + forward.x * state.moveX;
     const length = Math.hypot(moveX, moveZ) || 1;
     if (dt > 0) {
-      player.update(dt, { x: moveX / length, z: moveZ / length, sprint: state.sprint });
+      if (vehicles.riding) {
+        vehicles.drive(dt, { throttle: state.moveY, steer: state.moveX, boost: state.sprint });
+      } else {
+        player.update(dt, { x: moveX / length, z: moveZ / length, sprint: state.sprint });
+      }
       physics.step(dt);
     }
 
     ctx.time.elapsed += dt;
-    ctx.focus.set(player.state.x, player.state.y, player.state.z);
-    avatar.update(dt, { ...player.state });
-    rig.update(dt, player.state);
+    updateEnv();
+    avatar.update(dt, { ...subject() });
+    vehicles.update(dt, rig, state.lookX !== 0 || state.lookY !== 0);
+    npcs.update(dt, subject());
+    rig.update(dt, subject());
+    updateFocus();
     for (const layer of layers) layer.update?.(dt, ctx);
 
-    renderer.render(scene, camera);
+    post.render(dt);
     drawCalls = renderer.info.render.calls;
     triangles = renderer.info.render.triangles;
-    hud.update({ ...player.state, fps, seaLevel: data.meta.sea_level_m });
+    const vehicleHud = vehicles.hud();
+    hud.update({
+      ...subject(),
+      fps,
+      seaLevel: data.meta.sea_level_m,
+      vehicleKmh: vehicleHud.kmh,
+      prompt: vehicleHud.prompt,
+    });
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
 
   const game: Game = {
     data,
+    scooter: vehicles.debug,
     getState(): GameState {
-      const { x, y, z, speed, onGround } = player.state;
-      return { x, y, z, speed, fps, drawCalls, triangles, onGround };
+      const { x, y, z, speed, onGround } = subject();
+      return {
+        x,
+        y,
+        z,
+        speed,
+        fps,
+        drawCalls,
+        triangles,
+        onGround,
+        hours: ctx.time.hours,
+        quality: ctx.quality,
+        activeLayers: layers.map((layer) => layer.name),
+        layers: layerStats(),
+        camera: {
+          x: camera.position.x,
+          y: camera.position.y,
+          z: camera.position.z,
+          yaw: rig.yaw,
+          pitch: rig.pitch,
+          distance: rig.distance,
+          fov: camera.fov,
+          photo: rig.getPhoto() !== null,
+        },
+      };
     },
     teleport(nameOrNr: string | number): boolean {
       const location = findLocation(data.locations, nameOrNr);
@@ -215,6 +427,17 @@ export async function createGame(
     setTime(hours: number): void {
       if (Number.isFinite(hours)) ctx.time.hours = ((hours % 24) + 24) % 24;
     },
+    setView(view: OrbitView): void {
+      rig.setView(view);
+    },
+    photo(pose: PhotoPose | null): boolean {
+      if (pose && !isValidPhotoPose(pose)) return false;
+      rig.setPhoto(pose);
+      return true;
+    },
+    hideHud(hidden: boolean): void {
+      hudContainer.style.visibility = hidden ? 'hidden' : '';
+    },
     setQuality(quality: Quality): Promise<void> {
       rebuilding = rebuilding.then(async () => {
         if (quality === ctx.quality) return;
@@ -223,21 +446,31 @@ export async function createGame(
         const old = layers;
         layers = [];
         for (const layer of old) layer.dispose();
+        textures.setDefaultQuality(quality);
+        textures.releaseExcept(quality);
         resize();
         await buildLayers();
+        post.dispose();
+        post = createPostPipeline(renderer, scene, camera, postTier(quality));
       });
       return rebuilding;
     },
+    npcs: () => npcs.list(),
+    avatar: () => avatar.info(),
     dispose(): void {
       running = false;
       window.removeEventListener('resize', resize);
       for (const layer of layers) layer.dispose();
       layers = [];
+      post.dispose();
       input.dispose();
+      npcs.dispose();
       hud.dispose();
+      vehicles.dispose();
       avatar.dispose();
       player.dispose();
       physics.dispose();
+      textures.dispose();
       renderer.dispose();
     },
   };

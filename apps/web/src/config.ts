@@ -1,22 +1,55 @@
 /** Rendering quality tier. */
 export type Quality = 'low' | 'medium' | 'high';
 
+/** Names of all world layers in their fixed init and update order. */
+export const LAYER_NAMES = [
+  'sky',
+  'terrain',
+  'backdrop',
+  'sea',
+  'harbour',
+  'buildings',
+  'roads',
+  'vegetation',
+  'props',
+  'markers',
+] as const;
+
+/** Name of a world layer. */
+export type LayerName = (typeof LAYER_NAMES)[number];
+
+/** Camera distances at which chunked content steps down in detail, metres. */
+export interface LodDistances {
+  /** Full detail inside this radius. */
+  nearM: number;
+  /** Simplified geometry up to this radius. */
+  midM: number;
+  /** Coarsest stand-ins up to this radius; small objects are dropped beyond it. */
+  farM: number;
+}
+
 /** Per-tier render budget. */
 export interface QualitySettings {
   /** Upper bound for the device pixel ratio. */
   pixelRatioMax: number;
-  /** Edge length of the sun shadow map in texels. */
-  shadowMapSize: number;
-  /** Half extent of the sun shadow frustum around the player, metres. */
+  /** Radius around the focus in which small things cast shadows, metres. */
   shadowRangeM: number;
-  /** Render every n-th height node (1 = full resolution). */
+  /** Finest node stride of the terrain LOD (1 = full resolution). */
   terrainStride: number;
   /** Whether the terrain itself casts shadows. */
   terrainCastsShadow: boolean;
-  /** Maximum number of tree instances. */
-  maxTrees: number;
-  /** Distance at which fog is fully opaque, metres. */
-  viewDistanceM: number;
+  /** Edge length of generated textures, texels (power of two). */
+  textureSize: number;
+  /** Anisotropic filtering, capped by the GPU. */
+  anisotropy: number;
+  /** Detail steps for chunked content. */
+  lod: LodDistances;
+  /** Triangles in view for the whole frame, main pass. */
+  maxTriangles: number;
+  /** Draw calls for the whole frame, main pass. */
+  maxDrawCalls: number;
+  /** Share of maxTriangles each layer may put in view at once. */
+  layerTriangles: Record<LayerName, number>;
 }
 
 /** All tunables of the client in one place. */
@@ -77,23 +110,39 @@ export const CONFIG = {
     seaSizeM: 80000,
   },
   time: {
-    startHours: 10.5,
-    /** Solar declination used for the sun path, degrees (late spring). */
-    declinationDeg: 15,
+    /** Solar time at start, hours: 16:30 on the clock in Funchal in summer time. */
+    startHours: 14.4,
+    /** Solar declination used for the sun path, degrees (28 May). */
+    declinationDeg: 21.4,
+  },
+  world: {
+    /** Seed all procedural content derives from; change it to get a different world. */
+    seed: 'funchal-1',
+    /** Edge length of one render chunk, metres. */
+    chunkSizeM: 256,
+    /** Folder with optional PBR texture files, relative to the app base. */
+    textureDir: 'assets/textures/',
+  },
+  weather: {
+    /** Direction the wind blows from, degrees clockwise from north (north-east trade wind). */
+    windFromDeg: 40,
+    windSpeedMps: 5,
+    /** Sky fraction covered by clouds, 0..1. */
+    cloudCover: 0.25,
+    /** Atmospheric haze, 0 (crisp) .. 1 (milky). */
+    haze: 0.3,
+  },
+  photo: {
+    /** Largest orbit distance __secsim.setView accepts, metres. */
+    viewDistanceMaxM: 4000,
+    fovMinDeg: 5,
+    fovMaxDeg: 120,
   },
   physics: {
     /** Edge length of one building collider tile, metres. */
     buildingTileM: 256,
     /** How far building walls reach below the lowest ground point, metres. */
     foundationM: 1.5,
-  },
-  roads: {
-    /** Maximum spacing between ribbon cross-sections, metres. */
-    sampleSpacingM: 3,
-    /** Maximum width of one strip across the ribbon, metres. */
-    stripWidthM: 3,
-    /** Lift above the terrain to avoid z-fighting, metres. */
-    liftM: 0.15,
   },
   markers: {
     pillarHeightM: 160,
@@ -104,33 +153,80 @@ export const CONFIG = {
   quality: {
     low: {
       pixelRatioMax: 1,
-      shadowMapSize: 1024,
       shadowRangeM: 70,
       terrainStride: 2,
       terrainCastsShadow: false,
-      maxTrees: 4000,
-      viewDistanceM: 5000,
+      textureSize: 256,
+      anisotropy: 2,
+      lod: { nearM: 120, midM: 400, farM: 1500 },
+      maxTriangles: 793000,
+      maxDrawCalls: 300,
+      layerTriangles: {
+        sky: 1000,
+        terrain: 230000,
+        backdrop: 40000,
+        sea: 10000,
+        harbour: 45000,
+        buildings: 220000,
+        roads: 100000,
+        vegetation: 130000,
+        props: 15000,
+        markers: 2000,
+      },
     },
     medium: {
       pixelRatioMax: 1.5,
-      shadowMapSize: 2048,
       shadowRangeM: 100,
       terrainStride: 1,
       terrainCastsShadow: false,
-      maxTrees: 20000,
-      viewDistanceM: 9000,
+      textureSize: 512,
+      anisotropy: 8,
+      lod: { nearM: 200, midM: 700, farM: 3000 },
+      maxTriangles: 1965000,
+      maxDrawCalls: 600,
+      layerTriangles: {
+        sky: 2000,
+        terrain: 450000,
+        backdrop: 120000,
+        sea: 40000,
+        harbour: 80000,
+        buildings: 400000,
+        roads: 350000,
+        vegetation: 470000,
+        props: 50000,
+        markers: 3000,
+      },
     },
     high: {
       pixelRatioMax: 2,
-      shadowMapSize: 4096,
       shadowRangeM: 140,
       terrainStride: 1,
       terrainCastsShadow: true,
-      maxTrees: 60000,
-      viewDistanceM: 14000,
+      textureSize: 1024,
+      anisotropy: 16,
+      lod: { nearM: 350, midM: 1200, farM: 6000 },
+      maxTriangles: 3998000,
+      maxDrawCalls: 1200,
+      layerTriangles: {
+        sky: 4000,
+        terrain: 880000,
+        backdrop: 300000,
+        sea: 60000,
+        harbour: 150000,
+        buildings: 1000000,
+        roads: 350000,
+        vegetation: 1100000,
+        props: 150000,
+        markers: 4000,
+      },
     },
   } satisfies Record<Quality, QualitySettings>,
 } as const;
+
+/** Type guard for layer names. */
+export function isLayerName(value: unknown): value is LayerName {
+  return typeof value === 'string' && (LAYER_NAMES as readonly string[]).includes(value);
+}
 
 /** Type guard for quality tier names. */
 export function isQuality(value: unknown): value is Quality {

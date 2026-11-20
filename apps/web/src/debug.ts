@@ -1,8 +1,13 @@
 import { isQuality, type Quality } from './config';
 import type { Game, GameState } from './game';
+import type { NpcInfo } from './npc/system';
+import type { AvatarInfo } from './player/avatar';
+import type { OrbitView, PhotoPose } from './player/camera';
+import type { ScooterDebugApi } from './vehicles';
 
 /** Stable automation interface exposed as window.__secsim. */
 export interface DebugApi {
+  /** Player, frame statistics, camera and per-layer triangles and draw calls. */
   getState(): GameState;
   /** Teleport to a location by number or name; false if unknown. */
   teleport(nameOrNr: string | number): boolean;
@@ -12,12 +17,80 @@ export interface DebugApi {
   setTime(hours: number): void;
   /** Switch quality; resolves to false for an unknown tier. */
   setQuality(quality: Quality): Promise<boolean>;
+  /** Set the follow camera: yaw and pitch in radians (yaw 0 looks north), distance in metres. */
+  setView(view: OrbitView): void;
+  /** Detach the camera to a pose in local metres; photo(null) follows the player again. */
+  photo(pose: PhotoPose | null): boolean;
+  /** Hide or show the HUD. */
+  hideHud(hidden?: boolean): void;
+  /** Scooter: mount(), dismount(), getState(), teleportTo(x, z), drive(input | null). */
+  scooter: ScooterDebugApi;
+  /** All NPCs with position and horizontal distance to the player, metres. */
+  npcs(): NpcInfo[];
+  /** Player figure: model name, dominant clip, loading state and gait figures. */
+  avatar(): AvatarInfo;
+}
+
+/** Start-up options read from the page URL. */
+export interface UrlOptions {
+  quality: Quality | null;
+  /** Layer names from ?layers=a,b,c; null loads all. */
+  layers: string[] | null;
+  /** Time of day from ?time=15.5, hours; null keeps the default. */
+  hours: number | null;
+  /** Detached camera from ?photo=x,y,z,lookX,lookY,lookZ[,fov]; null follows the player. */
+  photo: PhotoPose | null;
+  /** True for ?hud=0. */
+  hideHud: boolean;
+  /** False for ?post=0: render directly, without post-processing. */
+  post: boolean;
 }
 
 declare global {
   interface Window {
     __secsim?: DebugApi;
   }
+}
+
+function optionalNumber(value: unknown): number | undefined {
+  return value === undefined || value === null ? undefined : Number(value);
+}
+
+/** Parse "x,y,z,lookX,lookY,lookZ[,fov]" into a photo pose; null if malformed. */
+export function parsePhoto(text: string): PhotoPose | null {
+  const parts = text.split(',').map((part) => part.trim());
+  if (parts.length < 6 || parts.length > 7 || parts.some((part) => part === '')) return null;
+  const numbers = parts.map(Number);
+  if (!numbers.every((value) => Number.isFinite(value))) return null;
+  const [x, y, z, lookX, lookY, lookZ, fov] = numbers;
+  if (Math.hypot(lookX - x, lookY - y, lookZ - z) <= 1e-6) return null;
+  const pose: PhotoPose = { x, y, z, lookX, lookY, lookZ };
+  if (fov !== undefined) pose.fov = fov;
+  return pose;
+}
+
+/** Read quality, layers, time, photo and hud from a URL query string. */
+export function parseUrlOptions(search: string): UrlOptions {
+  const params = new URLSearchParams(search);
+  const quality = params.get('quality');
+  const layers = params.get('layers');
+  const time = params.get('time');
+  const photo = params.get('photo');
+  const hours = time === null || time.trim() === '' ? NaN : Number(time);
+  return {
+    quality: isQuality(quality) ? quality : null,
+    layers:
+      layers === null
+        ? null
+        : layers
+            .split(',')
+            .map((name) => name.trim().toLowerCase())
+            .filter((name) => name !== ''),
+    hours: Number.isFinite(hours) ? ((hours % 24) + 24) % 24 : null,
+    photo: photo === null ? null : parsePhoto(photo),
+    hideHud: params.get('hud') === '0',
+    post: params.get('post') !== '0',
+  };
 }
 
 /** Install window.__secsim for the given game. */
@@ -32,6 +105,35 @@ export function installDebugApi(game: Game): DebugApi {
       await game.setQuality(quality);
       return true;
     },
+    setView: (view) => {
+      game.setView({
+        yaw: optionalNumber(view?.yaw),
+        pitch: optionalNumber(view?.pitch),
+        distance: optionalNumber(view?.distance),
+      });
+    },
+    photo: (pose) => {
+      if (pose === null || pose === undefined) return game.photo(null);
+      return game.photo({
+        x: Number(pose.x),
+        y: Number(pose.y),
+        z: Number(pose.z),
+        lookX: Number(pose.lookX),
+        lookY: Number(pose.lookY),
+        lookZ: Number(pose.lookZ),
+        fov: optionalNumber(pose.fov),
+      });
+    },
+    hideHud: (hidden = true) => game.hideHud(Boolean(hidden)),
+    scooter: {
+      mount: () => game.scooter.mount(),
+      dismount: () => game.scooter.dismount(),
+      getState: () => game.scooter.getState(),
+      teleportTo: (x, z) => game.scooter.teleportTo(Number(x), Number(z)),
+      drive: (input) => game.scooter.drive(input ?? null),
+    },
+    npcs: () => game.npcs(),
+    avatar: () => game.avatar(),
   };
   window.__secsim = api;
   return api;

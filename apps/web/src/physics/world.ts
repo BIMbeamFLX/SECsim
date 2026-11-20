@@ -1,8 +1,10 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { CONFIG } from '../config';
-import type { Building } from '../world/format';
+import type { Building, Road } from '../world/format';
 import { heightAt, type HeightGrid } from '../world/heightfield';
+import { buildBridgeColliders } from '../world/layers/roads/bridges';
 import { buildWallTiles } from '../world/mesh/buildings';
+import type { PierCollider } from '../world/mesh/piers';
 
 /** Result of a ray query against the static world. */
 export interface RayHit {
@@ -16,6 +18,10 @@ export interface PhysicsWorld {
   world: RAPIER.World;
   terrainCollider: RAPIER.Collider;
   buildingColliders: RAPIER.Collider[];
+  /** Decks, pontoons and rubble mounds; identical to the meshes of the harbour layer. */
+  pierColliders: RAPIER.Collider[];
+  /** Bridge decks, parapets and piers; identical to the meshes of the roads layer. */
+  bridgeColliders: RAPIER.Collider[];
   /** Advance the simulation by dt seconds. */
   step(dt: number): void;
   /** Cast a ray; direction must be normalised. */
@@ -63,7 +69,12 @@ export function terrainColliderDesc(grid: HeightGrid): RAPIER.ColliderDesc {
 }
 
 /** Create the physics world. initRapier() must have resolved before. */
-export function createPhysicsWorld(grid: HeightGrid, buildings: readonly Building[]): PhysicsWorld {
+export function createPhysicsWorld(
+  grid: HeightGrid,
+  buildings: readonly Building[],
+  piers: readonly PierCollider[] = [],
+  roads: readonly Road[] = [],
+): PhysicsWorld {
   const world = new RAPIER.World({ x: 0, y: -CONFIG.player.gravityMps2, z: 0 });
   const terrainCollider = world.createCollider(terrainColliderDesc(grid));
 
@@ -76,6 +87,11 @@ export function createPhysicsWorld(grid: HeightGrid, buildings: readonly Buildin
   const buildingColliders = tiles.map((tile) =>
     world.createCollider(RAPIER.ColliderDesc.trimesh(tile.vertices, tile.indices)),
   );
+  const trimesh = (mesh: { vertices: Float32Array; indices: Uint32Array }): RAPIER.Collider =>
+    world.createCollider(RAPIER.ColliderDesc.trimesh(mesh.vertices, mesh.indices));
+  const pierColliders = piers.map(trimesh);
+  const bridges = buildBridgeColliders(roads, (x, z) => heightAt(grid, x, z));
+  const bridgeColliders = bridges.map(trimesh);
   world.step();
 
   const physics: PhysicsWorld = {
@@ -83,6 +99,8 @@ export function createPhysicsWorld(grid: HeightGrid, buildings: readonly Buildin
     world,
     terrainCollider,
     buildingColliders,
+    pierColliders,
+    bridgeColliders,
     step(dt: number): void {
       world.timestep = dt;
       world.step();

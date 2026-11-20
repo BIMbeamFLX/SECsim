@@ -1,6 +1,6 @@
 import './style.css';
-import { CONFIG, isQuality } from './config';
-import { installDebugApi } from './debug';
+import { CONFIG } from './config';
+import { installDebugApi, parseUrlOptions } from './debug';
 import { createGame } from './game';
 import { loadWorld, worldBaseUrl } from './world/load';
 
@@ -13,16 +13,23 @@ function requireElement<T extends HTMLElement>(id: string): T {
 async function start(): Promise<void> {
   const overlay = requireElement<HTMLDivElement>('overlay');
   const params = new URLSearchParams(window.location.search);
-  const requested = params.get('quality');
-  const quality = isQuality(requested) ? requested : CONFIG.defaultQuality;
+  const options = parseUrlOptions(window.location.search);
   try {
     const data = await loadWorld(worldBaseUrl(window.location.search, import.meta.env.BASE_URL));
     const game = await createGame(
       requireElement<HTMLCanvasElement>('scene'),
       requireElement<HTMLDivElement>('hud'),
       data,
-      quality,
+      options.quality ?? CONFIG.defaultQuality,
+      {
+        layers: options.layers ?? undefined,
+        hours: options.hours ?? undefined,
+        photo: options.photo ?? undefined,
+        post: options.post,
+        assetBaseUrl: import.meta.env.BASE_URL,
+      },
     );
+    if (options.hideHud) game.hideHud(true);
     installDebugApi(game);
     overlay.classList.add('hidden');
   } catch (error) {

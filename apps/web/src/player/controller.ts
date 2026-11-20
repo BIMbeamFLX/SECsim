@@ -9,6 +9,12 @@ import type { PhysicsWorld } from '../physics/world';
 import { heightAt, type HeightGrid } from '../world/heightfield';
 import { nearestWalkable, restrictToLand, type BlockedTest } from './shore';
 
+/** Walkable structures over water: where they are and how high their surface lies. */
+export interface WalkableStructures {
+  contains(x: number, z: number): boolean;
+  surfaceAt(x: number, z: number): number | null;
+}
+
 /** Desired movement for one frame, in world space. */
 export interface MoveIntent {
   /** Direction on the ground plane; length 0 (stand) to 1. */
@@ -49,6 +55,7 @@ export function createPlayerController(
   x: number,
   z: number,
   isBlocked?: BlockedTest,
+  piers?: WalkableStructures,
 ): PlayerController {
   const { rapier, world } = physics;
   const cfg = CONFIG.player;
@@ -68,13 +75,14 @@ export function createPlayerController(
   character.enableSnapToGround(cfg.snapToGroundM);
   character.setApplyImpulsesToDynamicBodies(false);
 
+  const onPier = piers ? (px: number, pz: number): boolean => piers.contains(px, pz) : undefined;
   const state: PlayerState = { x, y: 0, z, speed: 0, heading: 0, onGround: true };
   let velocityX = 0;
   let velocityZ = 0;
   let velocityY = 0;
 
   function place(px: number, pz: number): void {
-    const ground = heightAt(grid, px, pz);
+    const ground = Math.max(heightAt(grid, px, pz), piers?.surfaceAt(px, pz) ?? -Infinity);
     body.setTranslation({ x: px, y: ground + centreOffset, z: pz }, true);
     body.setNextKinematicTranslation({ x: px, y: ground + centreOffset, z: pz });
     state.x = px;
@@ -103,7 +111,7 @@ export function createPlayerController(
         : Math.max(velocityY - cfg.gravityMps2 * dt, -cfg.terminalVelocityMps);
 
       const from = body.translation();
-      const wanted = restrictToLand(grid, from.x, from.z, velocityX * dt, velocityZ * dt);
+      const wanted = restrictToLand(grid, from.x, from.z, velocityX * dt, velocityZ * dt, onPier);
       character.computeColliderMovement(
         collider,
         { x: wanted.dx, y: velocityY * dt, z: wanted.dz },
@@ -113,7 +121,7 @@ export function createPlayerController(
       const idle = state.onGround && Math.hypot(wanted.dx, wanted.dz) < 1e-5;
       const allowed = idle
         ? { dx: 0, dz: 0 }
-        : restrictToLand(grid, from.x, from.z, moved.x, moved.z);
+        : restrictToLand(grid, from.x, from.z, moved.x, moved.z, onPier);
       let nextX = from.x + allowed.dx;
       let nextZ = from.z + allowed.dz;
       let nextY = from.y + moved.y;
@@ -142,7 +150,7 @@ export function createPlayerController(
     },
     teleport(tx: number, tz: number): boolean {
       if (!Number.isFinite(tx) || !Number.isFinite(tz)) return false;
-      const target = nearestWalkable(grid, tx, tz, undefined, isBlocked);
+      const target = nearestWalkable(grid, tx, tz, undefined, isBlocked, onPier);
       if (!target) return false;
       place(target.x, target.z);
       return true;
@@ -153,7 +161,7 @@ export function createPlayerController(
     },
   };
 
-  const start = nearestWalkable(grid, x, z, undefined, isBlocked) ?? { x, z };
+  const start = nearestWalkable(grid, x, z, undefined, isBlocked, onPier) ?? { x, z };
   place(start.x, start.z);
   return controller;
 }
