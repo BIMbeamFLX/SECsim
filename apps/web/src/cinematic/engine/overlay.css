@@ -1,0 +1,270 @@
+.cin {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  overflow: hidden;
+  pointer-events: none;
+  color: #f2f4f7;
+  font: 15px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --cin-bar: max(0px, calc((100vh - 100vw / 2.39) / 2));
+  --cin-lb: 1;
+}
+
+.cin-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  background: #000;
+}
+
+.cin-canvas[hidden],
+.cin [hidden] {
+  display: none;
+}
+
+.cin-fade {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: #000;
+}
+
+.cin-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: max(var(--cin-bar), 9vh);
+  background: #000;
+  transform: scaleY(var(--cin-lb));
+}
+
+.cin-bar-top {
+  top: 0;
+  transform-origin: top;
+}
+
+.cin-bar-bottom {
+  bottom: 0;
+  transform-origin: bottom;
+}
+
+.cin-subtitle {
+  position: absolute;
+  left: 50%;
+  bottom: calc(max(var(--cin-bar), 9vh) * var(--cin-lb) + 4vh + (1 - var(--cin-lb)) * 7vh);
+  max-width: min(880px, 90vw);
+  padding: 6px 14px;
+  transform: translateX(-50%);
+  border-radius: 6px;
+  background: rgb(0 0 0 / 62%);
+  font-size: clamp(17px, 2.3vw, 26px);
+  line-height: 1.35;
+  text-align: center;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 80%);
+}
+
+.cin-speaker {
+  margin-right: 0.45em;
+  color: #f7931a;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.cin-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 24vh;
+  padding: 5px 12px;
+  transform: translateX(-50%);
+  border-radius: 6px;
+  background: rgb(8 14 24 / 70%);
+  font-size: 16px;
+}
+
+.cin-slate {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 55%);
+  font: 12px/1.3 ui-monospace, Consolas, monospace;
+  opacity: 0.8;
+}
+
+.cin-hold {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(320px, 70vw);
+  transform: translate(-50%, -50%);
+  text-align: center;
+  opacity: 0.85;
+}
+
+.cin-hold-line {
+  height: 2px;
+  margin-top: 10px;
+  overflow: hidden;
+  background: rgb(255 255 255 / 15%);
+}
+
+.cin-hold-line::after {
+  content: '';
+  display: block;
+  width: 30%;
+  height: 100%;
+  background: #f7931a;
+  animation: cin-sweep 1.4s ease-in-out infinite;
+}
+
+@keyframes cin-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+
+.cin-progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: 100%;
+  transform-origin: left;
+  transform: scaleX(0);
+  background: rgb(247 147 26 / 70%);
+}
+
+.cin-controls {
+  position: absolute;
+  right: 16px;
+  bottom: 14px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  pointer-events: auto;
+}
+
+.cin-button {
+  position: relative;
+  overflow: hidden;
+  padding: 5px 12px;
+  border: 1px solid rgb(242 244 247 / 45%);
+  border-radius: 4px;
+  background: rgb(8 14 24 / 70%);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.cin-button:hover,
+.cin-button:focus-visible {
+  border-color: #f7931a;
+}
+
+.cin-skip-fill {
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  transform: scaleX(0);
+  background: rgb(247 147 26 / 45%);
+  pointer-events: none;
+}
+
+.cin-skip-label {
+  position: relative;
+}
+
+.cin-keys {
+  font-size: 12px;
+  opacity: 0.65;
+}
+
+.cin-gate {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: #000;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.cin-gate-title {
+  font-size: clamp(22px, 3.4vw, 38px);
+  letter-spacing: 0.08em;
+}
+
+.cin-gate-press {
+  opacity: 0.75;
+  animation: cin-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes cin-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.cin-phone {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  box-sizing: border-box;
+  width: min(360px, 86vw);
+  padding: 22px 22px 18px;
+  transform: translate(-50%, -50%);
+  border: 10px solid #15181d;
+  border-radius: 34px;
+  background: linear-gradient(160deg, #ffb347 0%, #f7931a 55%, #e2640f 100%);
+  box-shadow: 0 0 60px rgb(247 147 26 / 55%);
+  color: #1b1104;
+  pointer-events: auto;
+}
+
+.cin-phone-from {
+  font: 12px/1.3 ui-monospace, Consolas, monospace;
+  opacity: 0.75;
+  word-break: break-all;
+}
+
+.cin-phone-text {
+  margin: 12px 0 18px;
+  font-size: 19px;
+  line-height: 1.35;
+  font-weight: 600;
+}
+
+.cin-phone-button {
+  width: 100%;
+  padding: 10px;
+  border: 0;
+  border-radius: 12px;
+  background: #1b1104;
+  color: #ffd29a;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cin-phone-button[disabled] {
+  opacity: 0.6;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cin-gate-press,
+  .cin-hold-line::after {
+    animation: none;
+  }
+}
