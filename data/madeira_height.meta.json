@@ -1,6 +1,6 @@
 {
- "datei": "madeira_height.png",
- "quelle": "SRTM 1 arcsec via AWS Open Data Terrain Tiles (skadi): https://s3.amazonaws.com/elevation-tiles-prod/skadi/N32/N32W017.hgt.gz und N32W018.hgt.gz",
+ "file": "madeira_height.png",
+ "source": "SRTM 1 arcsec via AWS Open Data Terrain Tiles (skadi): https://s3.amazonaws.com/elevation-tiles-prod/skadi/N32/N32W017.hgt.gz and N32W018.hgt.gz",
  "bbox": {
   "lonMin": -17.3,
   "lonMax": -16.62,
@@ -8,18 +8,18 @@
   "latMax": 32.9
  },
  "raster": {
-  "breite": 1024,
-  "hoehe": 536,
-  "zeile0": "Nord",
+  "width": 1024,
+  "height": 536,
+  "row0": "north",
   "pixel_m": 62.2
  },
- "ausdehnung_km": {
-  "ost_west": 63.66,
-  "nord_sued": 33.27
+ "extent_km": {
+  "east_west": 63.66,
+  "north_south": 33.27
  },
- "kodierung": "hoehe_m = (R*256 + G)/20 - 200",
- "meer": "Alle Pixel mit Höhe <= 0.5 m sind Meer; Meeresboden ist ERFUNDEN (Küstendistanz * 0.06, max -140 m). Land minimal 0.6 m.",
- "glaettung": "Gauss sigma 0.6 px auf Land",
- "max_hoehe_m": 1818.9,
- "erzeugt_mit": "tools/dem.py (Pfade im Skript zeigen auf die Cloud-Sandbox, anpassen)"
+ "encoding": "height_m = (R*256 + G)/20 - 200",
+ "sea": "All pixels with height <= 0.5 m are sea; the seabed is INVENTED (coast distance * 0.06, max -140 m). Land at least 0.6 m.",
+ "smoothing": "Gaussian sigma 0.6 px on land",
+ "max_height_m": 1818.9,
+ "generated_with": "tools/dem.py (paths in the script point to the cloud sandbox; adjust them)"
 }

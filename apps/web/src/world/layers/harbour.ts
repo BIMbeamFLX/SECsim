@@ -91,7 +91,7 @@ const DETAIL: Record<Quality, { boats: number; rocks: number; tetrapods: number;
     high: { boats: 320, rocks: 1800, tetrapods: 700, posts: true },
   };
 
-/** Location number of "Hafen und Marina Funchal", where the ship lies. */
+/** Location number of "Funchal Harbour and Marina", where the ship lies. */
 const HARBOUR_LOCATION_NR = 4;
 
 /** Distances of the real models: detailed boats and the detailed ship, metres. */

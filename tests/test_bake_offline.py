@@ -124,8 +124,8 @@ def test_run_writes_all_contract_files(tmp_path: Path):
         return httpx.Response(200, json={"elements": fixture_elements()})
 
     locations = tmp_path / "locations.json"
-    place = {"nr": 2, "name": "Coworking", "lat": 32.657, "lon": -16.915, "zweck": "Basis"}
-    locations.write_text(json.dumps({"orte": [place]}), encoding="utf-8")
+    place = {"nr": 2, "name": "Coworking", "lat": 32.657, "lon": -16.915, "purpose": "Base"}
+    locations.write_text(json.dumps({"places": [place]}), encoding="utf-8")
     out = tmp_path / "world"
     config = BakeConfig(BBOX, out, tmp_path / "cache", locations, cell_m=10.0, zoom=12)
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
@@ -162,7 +162,7 @@ def test_run_falls_back_to_height_threshold_without_coastline(tmp_path: Path):
         return httpx.Response(200, json={"elements": []})
 
     locations = tmp_path / "locations.json"
-    locations.write_text('{"orte": []}', encoding="utf-8")
+    locations.write_text('{"places": []}', encoding="utf-8")
     config = BakeConfig(
         BBOX, tmp_path / "world", tmp_path / "cache", locations, cell_m=20.0, zoom=12
     )

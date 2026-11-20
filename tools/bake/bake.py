@@ -63,7 +63,7 @@ class BakeConfig:
 def filter_locations(source: dict[str, Any], bbox: BBox, proj: Projection) -> list[dict[str, Any]]:
     """Return the mission locations inside the bbox in the locations.json contract layout."""
     result: list[dict[str, Any]] = []
-    for place in source.get("orte", []):
+    for place in source.get("places", []):
         if not bbox.contains(place["lon"], place["lat"]):
             continue
         x, z = proj.to_local(place["lon"], place["lat"])
@@ -71,7 +71,7 @@ def filter_locations(source: dict[str, Any], bbox: BBox, proj: Projection) -> li
             {
                 "nr": place["nr"],
                 "name": place["name"],
-                "purpose": place.get("zweck", ""),
+                "purpose": place.get("purpose", ""),
                 "lat": place["lat"],
                 "lon": place["lon"],
                 "x": round(x, 2),

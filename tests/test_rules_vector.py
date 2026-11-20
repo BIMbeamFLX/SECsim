@@ -207,13 +207,13 @@ def test_build_features_sorts_elements():
 def test_filter_locations_keeps_only_bbox_and_marks_unverified():
     bbox = BBox(-16.94, 32.63, -16.89, 32.684)
     source = {
-        "orte": [
-            {"nr": 1, "name": "Flughafen", "lat": 32.6979, "lon": -16.7745, "zweck": "Intro"},
-            {"nr": 2, "name": "Coworking", "lat": 32.657, "lon": -16.915, "zweck": "Basis"},
+        "places": [
+            {"nr": 1, "name": "Airport", "lat": 32.6979, "lon": -16.7745, "purpose": "Intro"},
+            {"nr": 2, "name": "Coworking", "lat": 32.657, "lon": -16.915, "purpose": "Base"},
         ]
     }
     result = filter_locations(source, bbox, Projection(*bbox.origin))
     assert len(result) == 1
     place = result[0]
-    assert (place["nr"], place["purpose"], place["verified"]) == (2, "Basis", False)
+    assert (place["nr"], place["purpose"], place["verified"]) == (2, "Base", False)
     assert (place["x"], place["z"]) == (0.0, 0.0)

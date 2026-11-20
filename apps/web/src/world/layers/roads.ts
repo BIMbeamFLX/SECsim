@@ -36,7 +36,7 @@ import {
   type WallBlockers,
 } from './roads/walls';
 
-/** Locations whose surroundings count as old town: Altstadt, Markthalle, Kathedrale. */
+/** Locations whose surroundings count as old town: Barreirinha Bar Café, Market Hall, Cathedral. */
 const OLD_TOWN_LOCATIONS = [5, 6, 7];
 const OLD_TOWN_RADIUS_M = 420;
 

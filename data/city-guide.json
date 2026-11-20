@@ -1,17 +1,17 @@
 {
- "hinweis": "Vorschlag aus Allgemeinwissen, an Referenzfotos zu prüfen.",
- "palette_architektur": [
+ "note": "Proposal from general knowledge, to be checked against reference photos.",
+ "architecture_palette": [
   {
    "hex": "#f4f1ea",
-   "label": "Putz weiß"
+   "label": "White render"
   },
   {
    "hex": "#e2b85a",
-   "label": "Putz ocker"
+   "label": "Ochre render"
   },
   {
    "hex": "#d98a7a",
-   "label": "Putz rosa"
+   "label": "Pink render"
   },
   {
    "hex": "#3a3a3c",
@@ -19,184 +19,184 @@
   },
   {
    "hex": "#2f5d3a",
-   "label": "Läden grün"
+   "label": "Green shutters"
   },
   {
    "hex": "#7a2a24",
-   "label": "Läden rot"
+   "label": "Red shutters"
   },
   {
    "hex": "#b5512e",
-   "label": "Ziegel neu"
+   "label": "New tiles"
   },
   {
    "hex": "#8a4a34",
-   "label": "Ziegel alt"
+   "label": "Old tiles"
   }
  ],
- "stadt_zonen": [
+ "city_zones": [
   {
    "code": "A",
-   "name": "Altstadt",
-   "wo": "Zona Velha, bis 300 m vom Hafen",
-   "regeln": {
-    "Geschosse": "2–3, Traufe 7–10 m",
-    "Straße": "Gassen 3–5 m, Basaltkiesel-Pflaster, keine Gehwege",
-    "Dach": "Walmdach, alte Ziegel, kaum Überstand",
-    "Fassade": "Putz weiß oder ocker, Basalt-Gewände, schmale hohe Fenster",
-    "Details": "Bemalte Türen, Holzläden, Laternen an der Wand, Bartische",
-    "Grün": "Topfpflanzen, Bougainvillea über der Gasse"
+   "name": "Old Town",
+   "where": "Zona Velha, up to 300 m from the harbour",
+   "rules": {
+    "Storeys": "2–3, eaves at 7–10 m",
+    "Street": "Lanes 3–5 m, basalt cobble paving, no pavements",
+    "Roof": "Hipped roof, old tiles, almost no overhang",
+    "Facade": "White or ochre render, basalt surrounds, tall narrow windows",
+    "Details": "Painted doors, wooden shutters, wall lanterns, bar tables",
+    "Greenery": "Potted plants, bougainvillea over the lane"
    }
   },
   {
    "code": "B",
-   "name": "Zentrum",
-   "wo": "Rund um Kathedrale und Hauptstraße",
-   "regeln": {
-    "Geschosse": "3–4, Traufe 11–15 m",
-    "Straße": "10–16 m, Mosaikpflaster schwarz-weiß, Plätze",
-    "Dach": "Walmdach Ziegel, Gesims",
-    "Fassade": "Putz weiß, Basalt-Sockel und Ecken, Balkone aus Schmiedeeisen",
-    "Details": "Kirchen weiß mit Basaltkanten, Kioske, Brunnen",
-    "Grün": "Jacaranda-Alleen, Palmen auf Plätzen"
+   "name": "Centre",
+   "where": "Around the cathedral and the main street",
+   "rules": {
+    "Storeys": "3–4, eaves at 11–15 m",
+    "Street": "10–16 m, black and white mosaic paving, squares",
+    "Roof": "Hipped tile roof, cornice",
+    "Facade": "White render, basalt plinth and corners, wrought-iron balconies",
+    "Details": "White churches with basalt edges, kiosks, fountains",
+    "Greenery": "Jacaranda avenues, palms on squares"
    }
   },
   {
    "code": "C",
-   "name": "Hafen und Promenade",
-   "wo": "Uferlinie, Marina, Pier",
-   "regeln": {
-    "Geschosse": "1–2, Pavillons und Hallen",
-    "Straße": "Promenade 15–25 m, Betonplatten, Ufermauer",
-    "Dach": "Flach",
-    "Fassade": "Glas, Beton, weiß",
-    "Details": "Poller, Boote, Kräne, Liegeplatz des Piratenschiffs",
-    "Grün": "Palmenreihe, Rasenflächen"
+   "name": "Harbour and Promenade",
+   "where": "Waterfront, marina, pier",
+   "rules": {
+    "Storeys": "1–2, pavilions and halls",
+    "Street": "Promenade 15–25 m, concrete slabs, sea wall",
+    "Roof": "Flat",
+    "Facade": "Glass, concrete, white",
+    "Details": "Bollards, boats, cranes, berth of the pirate ship",
+    "Greenery": "Row of palms, lawns"
    }
   },
   {
    "code": "D",
-   "name": "Hotelzone",
-   "wo": "Lido, Klippenkante im Westen",
-   "regeln": {
-    "Geschosse": "6–12, Riegel quer zum Hang",
-    "Straße": "12 m mit Gehwegen, Klippenpromenade",
-    "Dach": "Flach mit Technik",
-    "Fassade": "Weiß, Balkonraster, Glasbrüstung",
-    "Details": "Pools, Sonnenschirme, Tiefgarageneinfahrten",
-    "Grün": "Palmen, Hibiskus-Hecken, Rasen"
+   "name": "Hotel Zone",
+   "where": "Lido, cliff edge in the west",
+   "rules": {
+    "Storeys": "6–12, slab blocks across the slope",
+    "Street": "12 m with pavements, cliff promenade",
+    "Roof": "Flat with plant rooms",
+    "Facade": "White, balcony grid, glass balustrades",
+    "Details": "Pools, parasols, underground car park entrances",
+    "Greenery": "Palms, hibiscus hedges, lawn"
    }
   },
   {
    "code": "E",
-   "name": "Hangviertel",
-   "wo": "300–600 m, oberhalb des Zentrums",
-   "regeln": {
-    "Geschosse": "1–2, freistehend",
-    "Straße": "5–7 m, sehr steil, Stützmauern, Treppenwege",
-    "Dach": "Walmdach Ziegel neu, Überstand",
-    "Fassade": "Putz weiß, cremefarben, vereinzelt rosa; Sockelband farbig",
-    "Details": "Garagen im Sockel, Wassertanks, Wäscheleinen",
-    "Grün": "Gärten mit Banane, Reben-Pergola, Zitrus"
+   "name": "Hillside Quarter",
+   "where": "300–600 m, above the centre",
+   "rules": {
+    "Storeys": "1–2, detached",
+    "Street": "5–7 m, very steep, retaining walls, stepped paths",
+    "Roof": "Hipped roof, new tiles, overhang",
+    "Facade": "White or cream render, the odd pink one; coloured plinth band",
+    "Details": "Garages in the base, water tanks, washing lines",
+    "Greenery": "Gardens with banana, vine pergola, citrus"
    }
   },
   {
    "code": "F",
    "name": "Quintas",
-   "wo": "Monte und einzelne Hanglagen",
-   "regeln": {
-    "Geschosse": "2, Herrenhaus mit Nebengebäuden",
-    "Straße": "Zufahrt hinter Mauer und Tor",
-    "Dach": "Walmdach, Türmchen",
-    "Fassade": "Rosa oder ocker, weiße Faschen, grüne Läden",
-    "Details": "Gartenmauern, Azulejo-Tafeln, Pavillon",
-    "Grün": "Alter Park: Kamelien, Baumfarne, Drachenbaum"
+   "where": "Monte and single hillside plots",
+   "rules": {
+    "Storeys": "2, manor house with outbuildings",
+    "Street": "Drive behind a wall and gate",
+    "Roof": "Hipped roof, turrets",
+    "Facade": "Pink or ochre, white window surrounds, green shutters",
+    "Details": "Garden walls, azulejo panels, pavilion",
+    "Greenery": "Old park: camellias, tree ferns, dragon tree"
    }
   }
  ],
- "stadt_zonierung": {
-  "Zone A": "Distanz zum Hafen unter 300 m und Höhe unter 40 m",
-  "Zone B": "Distanz zum Zentrum unter 700 m, Hang unter 15 %",
-  "Zone C": "Streifen 60 m ab Uferlinie",
-  "Zone D": "Küstenstreifen westlich des Zentrums, Höhe 20–80 m",
-  "Zone E": "Alles Bebaute zwischen 80 und 600 m Höhe",
-  "Zone F": "Zufällig 1 pro 40 Parzellen in Zone E, Grundstück ab 2000 m²"
+ "city_zoning": {
+  "Zone A": "Distance to the harbour under 300 m and altitude under 40 m",
+  "Zone B": "Distance to the centre under 700 m, slope under 15 %",
+  "Zone C": "Strip of 60 m from the waterline",
+  "Zone D": "Coastal strip west of the centre, altitude 20–80 m",
+  "Zone E": "Everything built up between 80 and 600 m altitude",
+  "Zone F": "Random 1 in 40 plots in zone E, plot of 2000 m² or more"
  },
- "dorf_typen": [
+ "village_types": [
   {
    "code": "1",
-   "name": "Fischerdorf",
-   "wo": "Câmara de Lobos, Paul do Mar",
-   "regeln": {
-    "Lage": "Bucht oder Fajã, direkt am Wasser",
-    "Struktur": "Dichte Reihen, Gassen 2–4 m, Hafenrampe",
-    "Häuser": "1–2 Geschosse, schmal, bunt gestrichene Sockel",
-    "Details": "Bunte Holzboote auf dem Kies, Netze, Trockengestelle",
-    "Grün": "Kaum; Topfpflanzen, einzelne Palme"
+   "name": "Fishing village",
+   "where": "Câmara de Lobos, Paul do Mar",
+   "rules": {
+    "Setting": "Bay or fajã, right on the water",
+    "Layout": "Dense rows, lanes 2–4 m, harbour ramp",
+    "Houses": "1–2 storeys, narrow, brightly painted plinths",
+    "Details": "Colourful wooden boats on the shingle, nets, drying racks",
+    "Greenery": "Hardly any; potted plants, a single palm"
    }
   },
   {
    "code": "2",
-   "name": "Hangdorf Süd",
-   "wo": "Ponta do Sol, Ribeira Brava, Calheta",
-   "regeln": {
-    "Lage": "Talmündung und Hänge darüber, 0–400 m",
-    "Struktur": "Kern an der Kirche, dann Streusiedlung entlang der Straße",
-    "Häuser": "1–2 Geschosse, weiß, Ziegel-Walmdach",
-    "Details": "Stützmauern, Treppenwege, Wassertanks",
-    "Grün": "Bananen- und Rebterrassen zwischen den Häusern"
+   "name": "South hillside village",
+   "where": "Ponta do Sol, Ribeira Brava, Calheta",
+   "rules": {
+    "Setting": "Valley mouth and the slopes above, 0–400 m",
+    "Layout": "Core at the church, then scattered houses along the road",
+    "Houses": "1–2 storeys, white, hipped tile roof",
+    "Details": "Retaining walls, stepped paths, water tanks",
+    "Greenery": "Banana and vine terraces between the houses"
    }
   },
   {
    "code": "3",
-   "name": "Norddorf",
-   "wo": "Santana, São Vicente, Porto da Cruz",
-   "regeln": {
-    "Lage": "Hangschultern und Talböden, 0–400 m",
-    "Struktur": "Locker, Parzellen mit Hecken",
-    "Häuser": "Weiß mit Basaltkanten; in Santana strohgedeckte Dreieckshäuser in Rot, Weiß, Blau",
-    "Details": "Schober, Brunnen, Korbweiden-Bündel",
-    "Grün": "Hortensien-Säume, Obstgärten"
+   "name": "North village",
+   "where": "Santana, São Vicente, Porto da Cruz",
+   "rules": {
+    "Setting": "Slope shoulders and valley floors, 0–400 m",
+    "Layout": "Loose, plots with hedges",
+    "Houses": "White with basalt edges; in Santana thatched A-frame houses in red, white, blue",
+    "Details": "Field sheds, wells, bundles of osier",
+    "Greenery": "Hydrangea verges, orchards"
    }
   },
   {
    "code": "4",
-   "name": "Fajã-Dorf",
-   "wo": "Jardim do Mar",
-   "regeln": {
-    "Lage": "Schuttfächer unter der Klippe",
-    "Struktur": "Autofrei, Gassen 1,5–3 m, Ufermauer als Promenade",
-    "Häuser": "1–2 Geschosse, eng, Innenhöfe",
-    "Details": "Kapelle, kleine Bar, Surfbretter",
-    "Grün": "Gärten hinter Mauern, Banane"
+   "name": "Fajã village",
+   "where": "Jardim do Mar",
+   "rules": {
+    "Setting": "Debris fan below the cliff",
+    "Layout": "Car-free, lanes 1.5–3 m, sea wall as promenade",
+    "Houses": "1–2 storeys, tight, inner courtyards",
+    "Details": "Chapel, small bar, surfboards",
+    "Greenery": "Gardens behind walls, banana"
    }
   },
   {
    "code": "5",
-   "name": "Bergsiedlung",
-   "wo": "Curral das Freiras, Hochlagen",
-   "regeln": {
-    "Lage": "Talkessel, 600–1000 m",
-    "Struktur": "Reihe entlang einer Straße, Terrassen darunter",
-    "Häuser": "1–2 Geschosse, schlicht, Wellblech-Anbauten",
-    "Details": "Kastanienstände, Forsthäuser, Viehzäune",
-    "Grün": "Kastanien, Kirschen, Gemüse"
+   "name": "Mountain settlement",
+   "where": "Curral das Freiras, high ground",
+   "rules": {
+    "Setting": "Valley basin, 600–1000 m",
+    "Layout": "Row along one road, terraces below",
+    "Houses": "1–2 storeys, plain, corrugated-iron extensions",
+    "Details": "Chestnut stalls, forester houses, cattle fences",
+    "Greenery": "Chestnuts, cherries, vegetables"
    }
   }
  ],
- "dorf_bausteine": {
-  "Kirche": "Weiß, Basalt-Ecken, ein Glockenturm, Vorplatz mit Mosaikpflaster",
-  "Dorfplatz": "Bänke, ein großer Baum, Bar mit Tischen",
-  "Stützmauer": "Basalt trocken geschichtet, 1–4 m, überall",
-  "Levada": "Betonrinne 40–60 cm mit Pfad, quert das Dorf",
-  "Aussichtspunkt": "Geländer, Tafel, Parkbucht",
-  "Schober": "Kleine Steinhütte mit Strohdach am Feldrand"
+ "village_elements": {
+  "Church": "White, basalt corners, one bell tower, forecourt with mosaic paving",
+  "Village square": "Benches, one large tree, bar with tables",
+  "Retaining wall": "Dry-laid basalt, 1–4 m, everywhere",
+  "Levada": "Concrete channel 40–60 cm with a path, crosses the village",
+  "Viewpoint": "Railing, sign board, lay-by",
+  "Field shed": "Small stone hut with a thatched roof at the edge of a field"
  },
- "dorf_zonierung": {
-  "Kern": "Kirche auf den flachsten Punkt, Platz davor",
-  "Dichte": "Fällt mit Distanz zum Kern und mit der Hangneigung",
-  "Über 35 %": "Nur noch Terrassen und Einzelhäuser",
-  "Über 700 m": "Im Süden keine Dörfer mehr, nur Einzelgebäude",
-  "Typ": "Folgt der Klimazone: Zonen 1, 20 → Typ 1 oder 4; Zone 16 → Typ 3"
+ "village_zoning": {
+  "Core": "Church on the flattest point, square in front",
+  "Density": "Falls with distance to the core and with the slope",
+  "Over 35 %": "Only terraces and single houses",
+  "Over 700 m": "No more villages in the south, only single buildings",
+  "Type": "Follows the climate zone: zones 1, 20 → type 1 or 4; zone 16 → type 3"
  }
 }

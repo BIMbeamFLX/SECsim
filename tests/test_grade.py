@@ -184,7 +184,7 @@ def test_run_writes_graded_height_and_roadmask(tmp_path: Path, monkeypatch: pyte
         return httpx.Response(200, json={"elements": fixture_elements()})
 
     locations = tmp_path / "locations.json"
-    locations.write_text('{"orte": []}', encoding="utf-8")
+    locations.write_text('{"places": []}', encoding="utf-8")
     out = tmp_path / "world"
     config = BakeConfig(BBOX, out, tmp_path / "cache", locations, cell_m=10.0, zoom=12)
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:

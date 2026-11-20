@@ -1,140 +1,140 @@
 {
- "hinweis": "Farbwerte und Beschreibungen sind Startwerte (nicht aus Fotos gemessen). Höhengrenzen der Vegetationsstufen sind recherchiert, siehe docs/RECHERCHE.md.",
- "hoehenstufen": {
-  "sued": [
+ "note": "Colour values and descriptions are starting values (not measured from photos). Altitude limits of the vegetation bands are researched, see docs/RESEARCH.md.",
+ "altitude_bands": {
+  "south": [
    {
-    "von": 0,
-    "bis": 300,
-    "zonen": "1–5 Küste, Terrassen, Trockengebüsch"
+    "from_m": 0,
+    "to_m": 300,
+    "zones": "1–5 coast, terraces, dry scrub"
    },
    {
-    "von": 300,
-    "bis": 800,
-    "zonen": "6–7 Forst, Barbusano"
+    "from_m": 300,
+    "to_m": 800,
+    "zones": "6–7 plantation forest, barbusano"
    },
    {
-    "von": 800,
-    "bis": 1450,
-    "zonen": "8, 10 Til-Nebelwald"
+    "from_m": 800,
+    "to_m": 1450,
+    "zones": "8, 10 til cloud forest"
    },
    {
-    "von": 1450,
-    "bis": 1650,
-    "zonen": "11 Baumheide"
+    "from_m": 1450,
+    "to_m": 1650,
+    "zones": "11 tree heath"
    },
    {
-    "von": 1650,
-    "bis": 1862,
-    "zonen": "13 Gipfel"
+    "from_m": 1650,
+    "to_m": 1862,
+    "zones": "13 summits"
    }
   ],
-  "nord": [
+  "north": [
    {
-    "von": 0,
-    "bis": 100,
-    "zonen": "15–17 Klippen, Kulturland, Lava"
+    "from_m": 0,
+    "to_m": 100,
+    "zones": "15–17 cliffs, farmland, lava"
    },
    {
-    "von": 100,
-    "bis": 400,
-    "zonen": "7 Barbusano"
+    "from_m": 100,
+    "to_m": 400,
+    "zones": "7 barbusano"
    },
    {
-    "von": 400,
-    "bis": 1400,
-    "zonen": "8–10 Til-Nebelwald, Fanal"
+    "from_m": 400,
+    "to_m": 1400,
+    "zones": "8–10 til cloud forest, Fanal"
    },
    {
-    "von": 1400,
-    "bis": 1650,
-    "zonen": "11–12 Baumheide, Plateau"
+    "from_m": 1400,
+    "to_m": 1650,
+    "zones": "11–12 tree heath, plateau"
    },
    {
-    "von": 1650,
-    "bis": 1862,
-    "zonen": "13 Gipfel"
+    "from_m": 1650,
+    "to_m": 1862,
+    "zones": "13 summits"
    }
   ],
-  "wolkenguertel_m": [
+  "cloud_belt_m": [
    800,
    1600
   ]
  },
- "zonen": [
+ "zones": [
   {
    "id": 1,
-   "name": "Südküste, Strand",
-   "lage": "0–20 m · Süd",
+   "name": "South coast, beach",
+   "position": "0–20 m · south",
    "palette": [
     {
      "hex": "#2b2a2c",
-     "label": "Basaltkies nass"
+     "label": "Wet basalt shingle"
     },
     {
      "hex": "#5a5552",
-     "label": "Geröll trocken"
+     "label": "Dry scree"
     },
     {
      "hex": "#8a7f73",
-     "label": "Kies hell"
+     "label": "Pale gravel"
     },
     {
      "hex": "#1f6f8b",
-     "label": "Flachwasser"
+     "label": "Shallow water"
     },
     {
      "hex": "#e9e4d8",
-     "label": "Gischt"
+     "label": "Spray"
     }
    ],
-   "gelaende": "Gerundeter Basaltkies 5–30 cm, nasser Saum dunkler, Blockwurf am Hangfuß.",
-   "vegetation": "Fast kahl. Meerfenchel, Wolfsmilch am Hangfuß, einzelne Tamarisken.",
-   "streuung": "0–5 % Deckung",
-   "stimmung": "Hartes Licht, hohe Sonne, Brandung."
+   "terrain": "Rounded basalt shingle 5–30 cm, darker wet fringe, riprap at the foot of the slope.",
+   "vegetation": "Almost bare. Rock samphire, spurge at the foot of the slope, single tamarisks.",
+   "scatter": "0–5 % cover",
+   "mood": "Hard light, high sun, surf."
   },
   {
    "id": 2,
-   "name": "Bananengürtel",
-   "lage": "0–200 m · Süd",
+   "name": "Banana belt",
+   "position": "0–200 m · south",
    "palette": [
     {
      "hex": "#6b3f2a",
-     "label": "Rote Erde"
+     "label": "Red earth"
     },
     {
      "hex": "#3b3a3a",
-     "label": "Basaltmauer"
+     "label": "Basalt wall"
     },
     {
      "hex": "#6fae3a",
-     "label": "Bananenblatt"
+     "label": "Banana leaf"
     },
     {
      "hex": "#2f6b2c",
-     "label": "Schattengrün"
+     "label": "Shade green"
     },
     {
      "hex": "#d9c24a",
-     "label": "Fruchtstand"
+     "label": "Fruit bunch"
     }
    ],
-   "gelaende": "Terrassen 2–4 m hoch mit Trockenmauern, Bewässerungsrinnen aus Beton.",
-   "vegetation": "Banane im 2-m-Raster, Zuckerrohr, Papaya, Avocado, Passionsfrucht an Pergolen.",
-   "streuung": "80–95 %, 3–5 m hoch",
-   "stimmung": "Warm, saftig, dicht."
+   "terrain": "Terraces 2–4 m high with dry-stone walls, concrete irrigation channels.",
+   "vegetation": "Banana on a 2 m grid, sugar cane, papaya, avocado, passion fruit on pergolas.",
+   "scatter": "80–95 %, 3–5 m high",
+   "mood": "Warm, lush, dense."
   },
   {
    "id": 3,
-   "name": "Stadtgrün Funchal",
-   "lage": "0–300 m · Süd",
+   "name": "Funchal city green",
+   "position": "0–300 m · south",
    "palette": [
     {
      "hex": "#e8e2d4",
-     "label": "Kalkpflaster"
+     "label": "Limestone paving"
     },
     {
      "hex": "#2a2a2a",
-     "label": "Basaltpflaster"
+     "label": "Basalt paving"
     },
     {
      "hex": "#7a58b5",
@@ -146,571 +146,571 @@
     },
     {
      "hex": "#3f7a3a",
-     "label": "Palme"
+     "label": "Palm"
     }
    ],
-   "gelaende": "Schwarz-weißes Mosaikpflaster, Putzmauern, Asphalt.",
-   "vegetation": "Jacaranda-Alleen, Kanarische Dattelpalme, Bougainvillea, Strelitzie, Tulpenbaum, Drachenbaum.",
-   "streuung": "Straßenbäume im 8–10-m-Raster",
-   "stimmung": "Gepflegt, farbig, Schatten unter Kronen."
+   "terrain": "Black and white mosaic paving, rendered walls, asphalt.",
+   "vegetation": "Jacaranda avenues, Canary Island date palm, bougainvillea, bird of paradise, African tulip tree, dragon tree.",
+   "scatter": "Street trees on an 8–10 m grid",
+   "mood": "Tidy, colourful, shade under the crowns."
   },
   {
    "id": 4,
-   "name": "Weinterrassen",
-   "lage": "200–600 m · Süd",
+   "name": "Vine terraces",
+   "position": "200–600 m · south",
    "palette": [
     {
      "hex": "#7a5a3c",
-     "label": "Erde hell"
+     "label": "Pale earth"
     },
     {
      "hex": "#4a4744",
-     "label": "Mauer"
+     "label": "Wall"
     },
     {
      "hex": "#8fb04a",
-     "label": "Reblaub"
+     "label": "Vine leaves"
     },
     {
      "hex": "#5f7a3a",
-     "label": "Gemüsegrün"
+     "label": "Vegetable green"
     },
     {
      "hex": "#c9b78a",
-     "label": "Trockengras"
+     "label": "Dry grass"
     }
    ],
-   "gelaende": "Schmale Terrassen, Pergolen 1,8 m hoch, Feldwege aus Beton.",
-   "vegetation": "Rebe, Kartoffel, Kohl, Süßkartoffel, Bohnen; Mispel und Feige als Einzelbäume.",
-   "streuung": "70 %, kleinteilig",
-   "stimmung": "Fleckig, Mosaik aus Parzellen."
+   "terrain": "Narrow terraces, pergolas 1.8 m high, concrete farm tracks.",
+   "vegetation": "Vine, potato, cabbage, sweet potato, beans; loquat and fig as single trees.",
+   "scatter": "70 %, small plots",
+   "mood": "Patchy, a mosaic of plots."
   },
   {
    "id": 5,
-   "name": "Trockengebüsch",
-   "lage": "0–300 m · Süd, steil",
+   "name": "Dry scrub",
+   "position": "0–300 m · south, steep",
    "palette": [
     {
      "hex": "#b08a5a",
-     "label": "Tuff ocker"
+     "label": "Ochre tuff"
     },
     {
      "hex": "#5b4a40",
-     "label": "Basalt verwittert"
+     "label": "Weathered basalt"
     },
     {
      "hex": "#8c9a5a",
-     "label": "Wolfsmilch"
+     "label": "Spurge"
     },
     {
      "hex": "#4f6b3f",
-     "label": "Ölbaum"
+     "label": "Olive tree"
     },
     {
      "hex": "#c8b27a",
-     "label": "Trockengras"
+     "label": "Dry grass"
     }
    ],
-   "gelaende": "Fels, Schutt, dünner Boden auf Steilhängen und Klippen.",
-   "vegetation": "Madeira-Ölbaum, Fischfang-Wolfsmilch, Kugelblume, Natternkopf, Feigenkaktus, Agave.",
-   "streuung": "30–50 %, Büsche 1–3 m",
-   "stimmung": "Trocken, staubig, graugrün."
+   "terrain": "Rock, debris, thin soil on steep slopes and cliffs.",
+   "vegetation": "Madeira wild olive, fish-poison spurge, globe daisy, viper's bugloss, prickly pear, agave.",
+   "scatter": "30–50 %, shrubs 1–3 m",
+   "mood": "Dry, dusty, grey-green."
   },
   {
    "id": 6,
-   "name": "Forst",
-   "lage": "400–1000 m · Süd",
+   "name": "Plantation forest",
+   "position": "400–1000 m · south",
    "palette": [
     {
      "hex": "#7a4a30",
-     "label": "Erde rotbraun"
+     "label": "Red-brown earth"
     },
     {
      "hex": "#b9a98a",
-     "label": "Rinde, Laubstreu"
+     "label": "Bark, leaf litter"
     },
     {
      "hex": "#6f8f7a",
-     "label": "Eukalyptus"
+     "label": "Eucalyptus"
     },
     {
      "hex": "#2f4f2f",
-     "label": "Kiefer"
+     "label": "Pine"
     },
     {
      "hex": "#d8c23a",
-     "label": "Akazienblüte"
+     "label": "Acacia blossom"
     }
    ],
-   "gelaende": "Laubstreu, Rindenstreifen, Forstwege aus Erde.",
-   "vegetation": "Blauer Eukalyptus bis 30 m, Schwarzholz-Akazie, Strandkiefer, Besenginster.",
-   "streuung": "85 %, hohe schlanke Stämme",
-   "stimmung": "Licht gefiltert, Duft, lichte Kronen."
+   "terrain": "Leaf litter, strips of bark, dirt forest tracks.",
+   "vegetation": "Blue gum up to 30 m, blackwood acacia, maritime pine, common broom.",
+   "scatter": "85 %, tall slender trunks",
+   "mood": "Filtered light, scent, open crowns."
   },
   {
    "id": 7,
-   "name": "Barbusano-Lorbeerwald",
-   "lage": "300–800 m Süd · 100–400 m Nord",
+   "name": "Barbusano laurel forest",
+   "position": "300–800 m south · 100–400 m north",
    "palette": [
     {
      "hex": "#3a2c22",
-     "label": "Walderde"
+     "label": "Forest soil"
     },
     {
      "hex": "#4a4a45",
-     "label": "Fels bemoost"
+     "label": "Mossy rock"
     },
     {
      "hex": "#3f6a3a",
-     "label": "Laub"
+     "label": "Foliage"
     },
     {
      "hex": "#1f3d28",
-     "label": "Schatten"
+     "label": "Shade"
     },
     {
      "hex": "#8a2f2a",
-     "label": "Junger Austrieb"
+     "label": "Young shoots"
     }
    ],
-   "gelaende": "Laubschicht, Wurzeln, steile Hänge.",
-   "vegetation": "Barbusano, Kanaren-Lorbeer, Kanaren-Stechpalme, Gagelbaum, Efeu.",
-   "streuung": "90 %, Kronen 10–15 m",
-   "stimmung": "Dunkelgrün, ledrig glänzende Blätter."
+   "terrain": "Leaf layer, roots, steep slopes.",
+   "vegetation": "Barbusano, Canary laurel, Canary holly, firetree, ivy.",
+   "scatter": "90 %, crowns 10–15 m",
+   "mood": "Dark green, glossy leathery leaves."
   },
   {
    "id": 8,
-   "name": "Til-Nebelwald",
-   "lage": "800–1450 m Süd · 400–1400 m Nord",
+   "name": "Til cloud forest",
+   "position": "800–1450 m south · 400–1400 m north",
    "palette": [
     {
      "hex": "#1f1a16",
-     "label": "Nasse Erde"
+     "label": "Wet earth"
     },
     {
      "hex": "#5f7a3a",
-     "label": "Moos"
+     "label": "Moss"
     },
     {
      "hex": "#2a5a34",
-     "label": "Laub"
+     "label": "Foliage"
     },
     {
      "hex": "#16301f",
-     "label": "Tiefe"
+     "label": "Depth"
     },
     {
      "hex": "#b8c4c0",
-     "label": "Nebel"
+     "label": "Fog"
     }
    ],
-   "gelaende": "Durchnässt, Moospolster, Totholz, Rinnsale.",
-   "vegetation": "Stinklorbeer (Til), Indische Persea, Maiblumenbaum, Riesenfarne, Bartflechten.",
-   "streuung": "95 %, 20–30 m hoch",
-   "stimmung": "Nebel an über 200 Tagen, tropfend, still."
+   "terrain": "Soaked, moss cushions, deadwood, rivulets.",
+   "vegetation": "Stinkwood (til), Madeira mahogany (Persea indica), lily-of-the-valley tree, giant ferns, beard lichens.",
+   "scatter": "95 %, 20–30 m high",
+   "mood": "Fog on over 200 days, dripping, quiet."
   },
   {
    "id": 9,
    "name": "Fanal",
-   "lage": "um 1150 m · Nordwest",
+   "position": "about 1150 m · north-west",
    "palette": [
     {
      "hex": "#6a8a3a",
-     "label": "Weidegras"
+     "label": "Pasture grass"
     },
     {
      "hex": "#3a3a34",
-     "label": "Stamm"
+     "label": "Trunk"
     },
     {
      "hex": "#2f4a2a",
-     "label": "Krone"
+     "label": "Crown"
     },
     {
      "hex": "#7a6a3a",
-     "label": "Farn braun"
+     "label": "Brown fern"
     },
     {
      "hex": "#cfd6d4",
-     "label": "Nebel"
+     "label": "Fog"
     }
    ],
-   "gelaende": "Kurzes Gras, Kuhpfade, flacher Kratersee.",
-   "vegetation": "Uralte knorrige Stinklorbeer-Solitäre, Adlerfarn, Baumheide am Rand.",
-   "streuung": "Einzelbäume mit 20–40 m Abstand",
-   "stimmung": "Dichter Nebel, Silhouetten."
+   "terrain": "Short grass, cow paths, shallow crater lake.",
+   "vegetation": "Ancient gnarled solitary stinkwoods, bracken, tree heath at the edge.",
+   "scatter": "Single trees 20–40 m apart",
+   "mood": "Dense fog, silhouettes."
   },
   {
    "id": 10,
-   "name": "Levada-Schlucht",
-   "lage": "900–1300 m",
+   "name": "Levada gorge",
+   "position": "900–1300 m",
    "palette": [
     {
      "hex": "#2a2a2a",
-     "label": "Nasser Basalt"
+     "label": "Wet basalt"
     },
     {
      "hex": "#6f6f66",
-     "label": "Betonrinne"
+     "label": "Concrete channel"
     },
     {
      "hex": "#4f8a3a",
-     "label": "Moos hell"
+     "label": "Light moss"
     },
     {
      "hex": "#1f4a2a",
-     "label": "Farn"
+     "label": "Fern"
     },
     {
      "hex": "#dfeeee",
-     "label": "Wasserfall"
+     "label": "Waterfall"
     }
    ],
-   "gelaende": "Felswand, Wasserrinne 0,5 m breit mit Pfad 0,6–1 m, Tunnel.",
-   "vegetation": "Farne, Moos, Lorbeer, Baumheide, Madeira-Storchschnabel.",
-   "streuung": "Wände zu 100 % bewachsen",
-   "stimmung": "Feucht, eng, Wasser überall."
+   "terrain": "Rock face, water channel 0.5 m wide with a 0.6–1 m path, tunnels.",
+   "vegetation": "Ferns, moss, laurel, tree heath, Madeira cranesbill.",
+   "scatter": "Walls 100 % overgrown",
+   "mood": "Damp, narrow, water everywhere."
   },
   {
    "id": 11,
-   "name": "Baumheide",
-   "lage": "1300–1650 m",
+   "name": "Tree heath",
+   "position": "1300–1650 m",
    "palette": [
     {
      "hex": "#2a211c",
-     "label": "Torf"
+     "label": "Peat"
     },
     {
      "hex": "#6a6258",
-     "label": "Fels"
+     "label": "Rock"
     },
     {
      "hex": "#4a5a34",
-     "label": "Heide oliv"
+     "label": "Olive heath"
     },
     {
      "hex": "#2f3a26",
-     "label": "Heide dunkel"
+     "label": "Dark heath"
     },
     {
      "hex": "#8a5a6a",
-     "label": "Heidelbeerlaub"
+     "label": "Blueberry leaves"
     }
    ],
-   "gelaende": "Torfiger Boden, Felsrippen, ausgewaschene Pfade.",
-   "vegetation": "Baumheide, Besenheide, Madeira-Heidelbeere, Flechten.",
-   "streuung": "80 %, 2–5 m, knorrig",
-   "stimmung": "Wolkenfetzen, Wind, gedämpfte Farben."
+   "terrain": "Peaty soil, rock ribs, washed-out paths.",
+   "vegetation": "Tree heath, besom heath, Madeira blueberry, lichens.",
+   "scatter": "80 %, 2–5 m, gnarled",
+   "mood": "Wisps of cloud, wind, muted colours."
   },
   {
    "id": 12,
    "name": "Paul da Serra",
-   "lage": "1400–1500 m · Plateau",
+   "position": "1400–1500 m · plateau",
    "palette": [
     {
      "hex": "#6a5a3a",
-     "label": "Boden braun"
+     "label": "Brown soil"
     },
     {
      "hex": "#9a9a52",
-     "label": "Gras gelbgrün"
+     "label": "Yellow-green grass"
     },
     {
      "hex": "#7a6a3a",
-     "label": "Farn trocken"
+     "label": "Dry fern"
     },
     {
      "hex": "#d8c22a",
-     "label": "Ginster"
+     "label": "Gorse"
     },
     {
      "hex": "#c9d2d6",
-     "label": "Wolken"
+     "label": "Clouds"
     }
    ],
-   "gelaende": "Flach, Schotterstraße, Windräder, Viehgitter.",
-   "vegetation": "Gras, Adlerfarn, Stechginster, Besenginster, einzelne Heide.",
-   "streuung": "90 %, unter 1 m",
-   "stimmung": "Weit, windig, Horizont."
+   "terrain": "Flat, gravel road, wind turbines, cattle grids.",
+   "vegetation": "Grass, bracken, gorse, common broom, scattered heath.",
+   "scatter": "90 %, under 1 m",
+   "mood": "Wide, windy, horizon."
   },
   {
    "id": 13,
-   "name": "Gipfel",
-   "lage": "1600–1862 m",
+   "name": "Summits",
+   "position": "1600–1862 m",
    "palette": [
     {
      "hex": "#9a4a32",
-     "label": "Roter Tuff"
+     "label": "Red tuff"
     },
     {
      "hex": "#c9a24a",
-     "label": "Ocker Tuff"
+     "label": "Ochre tuff"
     },
     {
      "hex": "#4a4644",
-     "label": "Basaltgang"
+     "label": "Basalt dyke"
     },
     {
      "hex": "#6a7a4a",
-     "label": "Polster"
+     "label": "Cushion plants"
     },
     {
      "hex": "#6a5aa8",
-     "label": "Natternkopf"
+     "label": "Viper's bugloss"
     }
    ],
-   "gelaende": "Zinnen, Grate, Steintreppen, Tunnel, Seilgeländer.",
-   "vegetation": "Polsterheide, Madeira-Grasnelke, Stolz von Madeira, Madeira-Veilchen.",
-   "streuung": "15–30 %",
-   "stimmung": "Über den Wolken, klare harte Sonne."
+   "terrain": "Pinnacles, ridges, stone stairs, tunnels, rope railings.",
+   "vegetation": "Cushion heath, Madeira thrift, pride of Madeira, Madeira violet.",
+   "scatter": "15–30 %",
+   "mood": "Above the clouds, clear hard sun."
   },
   {
    "id": 14,
    "name": "Curral das Freiras",
-   "lage": "600–1000 m · Talkessel",
+   "position": "600–1000 m · valley basin",
    "palette": [
     {
      "hex": "#5a4a40",
-     "label": "Felswand"
+     "label": "Rock face"
     },
     {
      "hex": "#7a5a3c",
-     "label": "Erde"
+     "label": "Earth"
     },
     {
      "hex": "#5f8a3a",
-     "label": "Kastanienlaub"
+     "label": "Chestnut leaves"
     },
     {
      "hex": "#3a5a2f",
-     "label": "Schatten"
+     "label": "Shade"
     },
     {
      "hex": "#c98a3a",
-     "label": "Herbstlaub"
+     "label": "Autumn leaves"
     }
    ],
-   "gelaende": "Senkrechte Wände über 500 m, Terrassen am Grund, Serpentinen.",
-   "vegetation": "Edelkastanie, Kirsche, Gemüsegärten, Eukalyptus an den Hängen.",
-   "streuung": "70 % im Kessel",
-   "stimmung": "Eingeschlossen, lange Schatten."
+   "terrain": "Sheer walls over 500 m, terraces on the floor, hairpin bends.",
+   "vegetation": "Sweet chestnut, cherry, vegetable gardens, eucalyptus on the slopes.",
+   "scatter": "70 % in the basin",
+   "mood": "Enclosed, long shadows."
   },
   {
    "id": 15,
-   "name": "Nordküsten-Klippen",
-   "lage": "0–300 m · Nord",
+   "name": "North coast cliffs",
+   "position": "0–300 m · north",
    "palette": [
     {
      "hex": "#3a3a38",
-     "label": "Fels nass"
+     "label": "Wet rock"
     },
     {
      "hex": "#4f8a3f",
-     "label": "Hängebewuchs"
+     "label": "Hanging plants"
     },
     {
      "hex": "#2f5a34",
-     "label": "Dunkelgrün"
+     "label": "Dark green"
     },
     {
      "hex": "#8ab04a",
-     "label": "Schilfrohr"
+     "label": "Reed"
     },
     {
      "hex": "#e6f0f0",
-     "label": "Wasserfall"
+     "label": "Waterfall"
     }
    ],
-   "gelaende": "Senkrecht, Wasserfälle bis auf die Straße, alte Küstenstraße im Fels, Tunnel.",
-   "vegetation": "Aeonium-Rosetten, Farne, Pfahlrohr, Gänsedistel, Lorbeer in Rinnen.",
-   "streuung": "85 %",
-   "stimmung": "Dramatisch, feucht, Brandung."
+   "terrain": "Sheer, waterfalls onto the road, old coast road cut into the rock, tunnels.",
+   "vegetation": "Aeonium rosettes, ferns, giant cane, sow thistle, laurel in gullies.",
+   "scatter": "85 %",
+   "mood": "Dramatic, damp, surf."
   },
   {
    "id": 16,
-   "name": "Kulturland Nord",
-   "lage": "0–400 m · Nord",
+   "name": "North farmland",
+   "position": "0–400 m · north",
    "palette": [
     {
      "hex": "#3f2e22",
-     "label": "Dunkle Erde"
+     "label": "Dark earth"
     },
     {
      "hex": "#5fa03a",
-     "label": "Sattes Grün"
+     "label": "Rich green"
     },
     {
      "hex": "#3a6a34",
-     "label": "Heckengrün"
+     "label": "Hedge green"
     },
     {
      "hex": "#5a7ad8",
-     "label": "Hortensie"
+     "label": "Hydrangea"
     },
     {
      "hex": "#7a5ac0",
      "label": "Agapanthus"
     }
    ],
-   "gelaende": "Kleine Parzellen, Hecken, strohgedeckte Schober.",
-   "vegetation": "Wein, Kartoffel, Mais, Korbweide, Apfel; Hortensien- und Agapanthus-Säume an Straßen.",
-   "streuung": "90 %",
-   "stimmung": "Üppig, blau gesäumte Wege."
+   "terrain": "Small plots, hedges, thatched sheds.",
+   "vegetation": "Vine, potato, maize, osier, apple; hydrangea and agapanthus verges along roads.",
+   "scatter": "90 %",
+   "mood": "Lush, paths lined with blue."
   },
   {
    "id": 17,
-   "name": "Lavaküste",
-   "lage": "0–20 m · Nordwest",
+   "name": "Lava coast",
+   "position": "0–20 m · north-west",
    "palette": [
     {
      "hex": "#141416",
-     "label": "Lava nass"
+     "label": "Wet lava"
     },
     {
      "hex": "#3a3a3e",
-     "label": "Lava trocken"
+     "label": "Dry lava"
     },
     {
      "hex": "#1f7a8a",
-     "label": "Becken türkis"
+     "label": "Turquoise pool"
     },
     {
      "hex": "#f0f4f4",
-     "label": "Gischt"
+     "label": "Spray"
     },
     {
      "hex": "#6a8a5a",
-     "label": "Meerfenchel"
+     "label": "Rock samphire"
     }
    ],
-   "gelaende": "Scharfkantige Lava, Naturbecken, Betonstege.",
-   "vegetation": "Fast kahl. Meerfenchel, orange Flechten.",
-   "streuung": "0–5 %",
-   "stimmung": "Schwarz gegen Türkis, Gischt."
+   "terrain": "Sharp-edged lava, natural pools, concrete walkways.",
+   "vegetation": "Almost bare. Rock samphire, orange lichens.",
+   "scatter": "0–5 %",
+   "mood": "Black against turquoise, spray."
   },
   {
    "id": 18,
    "name": "Ponta de São Lourenço",
-   "lage": "0–160 m · Ost",
+   "position": "0–160 m · east",
    "palette": [
     {
      "hex": "#a8482e",
-     "label": "Rot"
+     "label": "Red"
     },
     {
      "hex": "#c99a4a",
-     "label": "Ocker"
+     "label": "Ochre"
     },
     {
      "hex": "#d9c88a",
-     "label": "Hell"
+     "label": "Pale"
     },
     {
      "hex": "#3f3a38",
-     "label": "Basaltgang"
+     "label": "Basalt dyke"
     },
     {
      "hex": "#9a9a5a",
-     "label": "Trockengras"
+     "label": "Dry grass"
     }
    ],
-   "gelaende": "Baumlos, gebändertes Gestein, Erdpfad mit Holzstufen.",
-   "vegetation": "Trockengras, Disteln, Eiskraut, Levkoje; im Frühjahr kurz grün.",
-   "streuung": "40 %, unter 0,5 m",
-   "stimmung": "Karg, windig, weite Sicht."
+   "terrain": "Treeless, banded rock, dirt path with timber steps.",
+   "vegetation": "Dry grass, thistles, ice plant, stock; briefly green in spring.",
+   "scatter": "40 %, under 0.5 m",
+   "mood": "Barren, windy, wide views."
   },
   {
    "id": 19,
-   "name": "Hochfläche Ponta do Pargo",
-   "lage": "300–600 m · West",
+   "name": "Ponta do Pargo upland",
+   "position": "300–600 m · west",
    "palette": [
     {
      "hex": "#6a4a34",
-     "label": "Erde"
+     "label": "Earth"
     },
     {
      "hex": "#7aa04a",
-     "label": "Weide"
+     "label": "Pasture"
     },
     {
      "hex": "#4a6a3a",
-     "label": "Farn"
+     "label": "Fern"
     },
     {
      "hex": "#2f4a34",
-     "label": "Kiefer"
+     "label": "Pine"
     },
     {
      "hex": "#c9b88a",
-     "label": "Trockengras"
+     "label": "Dry grass"
     }
    ],
-   "gelaende": "Sanfte Rücken, Feldwege, abrupte Klippe zum Meer.",
-   "vegetation": "Weidegras, Adlerfarn, Brombeere, Gruppen aus Kiefer und Eukalyptus.",
-   "streuung": "85 %",
-   "stimmung": "Ruhig, Abendlicht, Leuchtturm."
+   "terrain": "Gentle ridges, farm tracks, abrupt cliff to the sea.",
+   "vegetation": "Pasture grass, bracken, bramble, clumps of pine and eucalyptus.",
+   "scatter": "85 %",
+   "mood": "Calm, evening light, lighthouse."
   },
   {
    "id": 20,
-   "name": "Fajãs im Südwesten",
-   "lage": "0–50 m",
+   "name": "Fajãs in the south-west",
+   "position": "0–50 m",
    "palette": [
     {
      "hex": "#6a6058",
-     "label": "Hangschutt"
+     "label": "Slope debris"
     },
     {
      "hex": "#2f2c2c",
-     "label": "Kies"
+     "label": "Shingle"
     },
     {
      "hex": "#6fae3a",
-     "label": "Banane"
+     "label": "Banana"
     },
     {
      "hex": "#e0d8c8",
-     "label": "Putz"
+     "label": "Render"
     },
     {
      "hex": "#1f6f8b",
-     "label": "Meer"
+     "label": "Sea"
     }
    ],
-   "gelaende": "Schuttfächer unter Klippen, Ufermauer aus Beton, Blockwurf.",
-   "vegetation": "Banane in Parzellen, Wein an Pergolen, Feigenkaktus am Hang.",
-   "streuung": "60 %",
-   "stimmung": "Abgeschieden, Klippe im Rücken."
+   "terrain": "Debris fans below cliffs, concrete sea wall, riprap.",
+   "vegetation": "Banana in plots, vines on pergolas, prickly pear on the slope.",
+   "scatter": "60 %",
+   "mood": "Remote, cliff at your back."
   },
   {
    "id": 21,
    "name": "Ribeiras",
-   "lage": "alle Höhen",
+   "position": "all altitudes",
    "palette": [
     {
      "hex": "#5a5856",
-     "label": "Blöcke grau"
+     "label": "Grey boulders"
     },
     {
      "hex": "#8a8580",
-     "label": "Kies hell"
+     "label": "Pale gravel"
     },
     {
      "hex": "#9ab04a",
-     "label": "Pfahlrohr"
+     "label": "Giant cane"
     },
     {
      "hex": "#4a7a3a",
-     "label": "Weide"
+     "label": "Willow"
     },
     {
      "hex": "#5fa0a8",
-     "label": "Wasser"
+     "label": "Water"
     }
    ],
-   "gelaende": "Bett 10–40 m breit, Blöcke 0,3–2 m; in Städten Betonkanal.",
-   "vegetation": "Pfahlrohr, Weiden, Yams, Kapuzinerkresse.",
-   "streuung": "Ufer 70 %",
-   "stimmung": "Meist wenig Wasser, nach Regen reißend."
+   "terrain": "Bed 10–40 m wide, boulders 0.3–2 m; concrete channel in towns.",
+   "vegetation": "Giant cane, willows, yams, nasturtium.",
+   "scatter": "Banks 70 %",
+   "mood": "Usually little water, torrential after rain."
   }
  ]
 }

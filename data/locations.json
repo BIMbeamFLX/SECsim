@@ -1,152 +1,152 @@
 {
- "hinweis": "Koordinaten aus dem Gedächtnis geschätzt, NICHT verifiziert. Vor Gebrauch gegen OSM prüfen. Liste ist ein Vorschlag, vom Nutzer noch nicht bestätigt.",
- "orte": [
+ "note": "Coordinates estimated from memory, NOT verified. Check against OSM before use. The list is a proposal, not yet confirmed by the user.",
+ "places": [
   {
    "nr": 1,
-   "name": "Flughafen",
+   "name": "Airport",
    "lat": 32.6979,
    "lon": -16.7745,
-   "zweck": "Intro, Landung"
+   "purpose": "Intro, landing"
   },
   {
    "nr": 2,
    "name": "Coworking",
    "lat": 32.6505,
    "lon": -16.913,
-   "zweck": "Basis, Workshops, Demo Day, Tischtennis"
+   "purpose": "Base, workshops, Demo Day, table tennis"
   },
   {
    "nr": 3,
-   "name": "Unterkunft",
+   "name": "Flat",
    "lat": 32.649,
    "lon": -16.915,
-   "zweck": "Tagesstart"
+   "purpose": "Start of the day"
   },
   {
    "nr": 4,
-   "name": "Hafen und Marina Funchal",
+   "name": "Funchal Harbour and Marina",
    "lat": 32.6455,
    "lon": -16.9115,
-   "zweck": "Atlantiksprung, Liegeplatz Piratenschiff"
+   "purpose": "Atlantic jump, berth of the pirate ship"
   },
   {
    "nr": 5,
    "name": "Barreirinha Bar Café",
    "lat": 32.64707,
    "lon": -16.89733,
-   "zweck": "Bar, poncha, afterparty with cypher. Next to Igreja do Socorro (Santa Maria Maior). Confirmed by Felix 2026-11-20 (OSM way 202171703); model at high detail."
+   "purpose": "Bar, poncha, afterparty with cypher. Next to Igreja do Socorro (Santa Maria Maior). Confirmed by Felix 2026-11-20 (OSM way 202171703); model at high detail."
   },
   {
    "nr": 6,
-   "name": "Markthalle",
+   "name": "Market Hall",
    "lat": 32.6487,
    "lon": -16.904,
-   "zweck": "Einkaufen und Kochen für 21"
+   "purpose": "Shopping and cooking for 21"
   },
   {
    "nr": 7,
-   "name": "Kathedrale und Zentrum",
+   "name": "Cathedral and Centre",
    "lat": 32.6483,
    "lon": -16.9085,
-   "zweck": "Schnitzeljagd nach dem Seed"
+   "purpose": "Scavenger hunt for the seed"
   },
   {
    "nr": 8,
-   "name": "Seilbahn und Monte",
+   "name": "Cable Car and Monte",
    "lat": 32.6755,
    "lon": -16.903,
-   "zweck": "Korbschlitten-Rennen"
+   "purpose": "Wicker toboggan race"
   },
   {
    "nr": 9,
    "name": "Lido",
    "lat": 32.6365,
    "lon": -16.936,
-   "zweck": "Wasserschlacht"
+   "purpose": "Water fight"
   },
   {
    "nr": 10,
    "name": "Câmara de Lobos",
    "lat": 32.648,
    "lon": -16.977,
-   "zweck": "Fischerdorf, Knoten am Hafen"
+   "purpose": "Fishing village, node at the harbour"
   },
   {
    "nr": 11,
    "name": "Cabo Girão",
    "lat": 32.656,
    "lon": -17.005,
-   "zweck": "Knoten auf der Klippe"
+   "purpose": "Node on the cliff"
   },
   {
    "nr": 12,
    "name": "Levada (Rabaçal / 25 Fontes)",
    "lat": 32.762,
    "lon": -17.134,
-   "zweck": "Walk"
+   "purpose": "Walk"
   },
   {
    "nr": 13,
    "name": "Pico do Arieiro",
    "lat": 32.7355,
    "lon": -16.9285,
-   "zweck": "Rückgrat-Knoten, Sternenhimmel"
+   "purpose": "Backbone node, starry sky"
   },
   {
    "nr": 14,
    "name": "Pico Ruivo",
    "lat": 32.759,
    "lon": -16.943,
-   "zweck": "Höchster Knoten"
+   "purpose": "Highest node"
   },
   {
    "nr": 15,
    "name": "Machico",
    "lat": 32.718,
    "lon": -16.766,
-   "zweck": "Knoten Ostküste"
+   "purpose": "East coast node"
   },
   {
    "nr": 16,
    "name": "Ponta de São Lourenço",
    "lat": 32.743,
    "lon": -16.7,
-   "zweck": "Östlichster Knoten"
+   "purpose": "Easternmost node"
   },
   {
    "nr": 17,
    "name": "Santana",
    "lat": 32.805,
    "lon": -16.883,
-   "zweck": "Nordküste"
+   "purpose": "North coast"
   },
   {
    "nr": 18,
    "name": "São Vicente",
    "lat": 32.803,
    "lon": -17.044,
-   "zweck": "Nordküste, Solar-Knoten"
+   "purpose": "North coast, solar node"
   },
   {
    "nr": 19,
    "name": "Paul da Serra",
    "lat": 32.735,
    "lon": -17.1,
-   "zweck": "Hochebene"
+   "purpose": "Plateau"
   },
   {
    "nr": 20,
    "name": "Porto Moniz",
    "lat": 32.867,
    "lon": -17.17,
-   "zweck": "Naturpools"
+   "purpose": "Natural pools"
   },
   {
    "nr": 21,
-   "name": "Leuchtturm Ponta do Pargo",
+   "name": "Ponta do Pargo Lighthouse",
    "lat": 32.814,
    "lon": -17.263,
-   "zweck": "Letzter Knoten, Ringschluss"
+   "purpose": "Last node, closing the ring"
   }
  ]
 }
