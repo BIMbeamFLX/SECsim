@@ -95,6 +95,23 @@ export interface FeaturePier {
   ring?: Vec2[];
   line?: Vec2[];
   width_m?: number;
+  /** OSM man_made value: pier, breakwater or groyne. */
+  kind?: string;
+}
+
+/** Water area of features.json, e.g. a pool or a river mouth. */
+export interface FeatureWater {
+  ring: Vec2[];
+  kind?: string;
+}
+
+/** Stream, levada or ditch of features.json as a centre line. */
+export interface FeatureWaterway {
+  kind: string;
+  width_m: number;
+  points: Vec2[];
+  tunnel: boolean;
+  name?: string;
 }
 
 /** Point of interest of features.json */
@@ -110,8 +127,10 @@ export interface FeaturesFile {
   trees: Vec2[];
   areas: FeatureArea[];
   piers: FeaturePier[];
-  water: { ring: Vec2[] }[];
+  water: FeatureWater[];
   pois: FeaturePoi[];
+  /** Missing in worlds baked before waterways were written. */
+  waterways?: FeatureWaterway[];
 }
 
 /** One entry of locations.json */

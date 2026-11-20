@@ -4,6 +4,8 @@ import type {
   FeaturePier,
   FeaturePoi,
   FeaturesFile,
+  FeatureWater,
+  FeatureWaterway,
   Road,
   Vec2,
   WorldData,
@@ -227,13 +229,32 @@ export function validateFeatures(value: unknown): FeaturesFile {
       ring: optional(p.ring, `${path}.ring`, asRing),
       line: optional(p.line, `${path}.line`, asLine),
       width_m: optional(p.width_m, `${path}.width_m`, asPositive),
+      kind: optional(p.kind, `${path}.kind`, asString),
     };
     if (!pier.ring && !pier.line) fail(path, 'ring or line');
     return pier;
   });
-  const water = asArray(o.water, 'features.water').map((entry, i) => ({
-    ring: asRing(asObject(entry, `features.water[${i}]`).ring, `features.water[${i}].ring`),
-  }));
+  const water = asArray(o.water, 'features.water').map((entry, i): FeatureWater => {
+    const path = `features.water[${i}]`;
+    const w = asObject(entry, path);
+    return {
+      ring: asRing(w.ring, `${path}.ring`),
+      kind: optional(w.kind, `${path}.kind`, asString),
+    };
+  });
+  const waterways = optional(o.waterways, 'features.waterways', (value, base) =>
+    asArray(value, base).map((entry, i): FeatureWaterway => {
+      const path = `${base}[${i}]`;
+      const w = asObject(entry, path);
+      return {
+        kind: asString(w.kind, `${path}.kind`),
+        width_m: asPositive(w.width_m, `${path}.width_m`),
+        points: asLine(w.points, `${path}.points`),
+        tunnel: optional(w.tunnel, `${path}.tunnel`, asBoolean) ?? false,
+        name: optional(w.name, `${path}.name`, asString),
+      };
+    }),
+  );
   const pois = asArray(o.pois, 'features.pois').map((entry, i): FeaturePoi => {
     const path = `features.pois[${i}]`;
     const p = asObject(entry, path);
@@ -244,7 +265,7 @@ export function validateFeatures(value: unknown): FeaturesFile {
       z: asNumber(p.z, `${path}.z`),
     };
   });
-  return { trees: asPoints(o.trees, 'features.trees', 0), areas, piers, water, pois };
+  return { trees: asPoints(o.trees, 'features.trees', 0), areas, piers, water, pois, waterways };
 }
 
 /** Validate locations.json against the contract. */

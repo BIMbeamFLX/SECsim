@@ -136,6 +136,28 @@ describe('json validation', () => {
     expect(() => validateFeatures({ ...features, trees: undefined })).toThrow('features.trees');
   });
 
+  it('passes the optional kinds and waterways on', () => {
+    const ring = [[0, 0], [4, 0], [4, 4]];
+    const base = { trees: [], areas: [], pois: [] };
+    const plain = validateFeatures({ ...base, piers: [{ ring }], water: [{ ring }] });
+    expect(plain.piers[0].kind).toBeUndefined();
+    expect(plain.waterways).toBeUndefined();
+    const full = validateFeatures({
+      ...base,
+      piers: [{ ring, kind: 'breakwater' }],
+      water: [{ ring, kind: 'swimming_pool' }],
+      waterways: [{ kind: 'stream', width_m: 2, points: [[0, 0], [5, 5]], tunnel: true }],
+    });
+    expect(full.piers[0].kind).toBe('breakwater');
+    expect(full.water[0].kind).toBe('swimming_pool');
+    expect(full.waterways).toEqual([
+      { kind: 'stream', width_m: 2, points: [[0, 0], [5, 5]], tunnel: true, name: undefined },
+    ]);
+    expect(() =>
+      validateFeatures({ ...base, piers: [], water: [], waterways: [{ kind: 'stream' }] }),
+    ).toThrow('features.waterways[0].width_m');
+  });
+
   it('validates locations', () => {
     const location = {
       nr: 2, name: 'Coworking', purpose: 'Base', lat: 32.65, lon: -16.91, x: 1, z: 2,

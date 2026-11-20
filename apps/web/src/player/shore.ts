@@ -1,6 +1,25 @@
 import type { Road } from '../world/format';
-import { isWalkable, type HeightGrid } from '../world/heightfield';
+import { CONFIG } from '../config';
+import { isInside, isWalkable, type HeightGrid } from '../world/heightfield';
 import { resampleLine } from '../world/mesh/roads';
+
+/** Extra walkable places over water, e.g. pier decks: true if (x, z) can be stood on. */
+export type WalkableTest = (x: number, z: number) => boolean;
+
+/**
+ * Whether a character may stand at (x, z): inside the world and on land, or on a structure
+ * that alsoWalkable reports (piers and pontoons reach out over the sea).
+ */
+export function isStandable(
+  grid: HeightGrid,
+  x: number,
+  z: number,
+  alsoWalkable?: WalkableTest,
+): boolean {
+  if (isWalkable(grid, x, z)) return true;
+  if (!alsoWalkable || !isInside(grid, x, z, CONFIG.shore.worldEdgeMarginM)) return false;
+  return alsoWalkable(x, z);
+}
 
 /** Horizontal movement in metres. */
 export interface Step {
@@ -10,7 +29,8 @@ export interface Step {
 
 /**
  * Restrict a horizontal step so that it never ends in the sea or outside the world.
- * Slides along the shore by keeping the axis component that stays on land.
+ * Slides along the shore by keeping the axis component that stays on land. Points for which
+ * alsoWalkable is true (pier decks) count as land.
  */
 export function restrictToLand(
   grid: HeightGrid,
@@ -18,10 +38,11 @@ export function restrictToLand(
   z: number,
   dx: number,
   dz: number,
+  alsoWalkable?: WalkableTest,
 ): Step {
-  if (isWalkable(grid, x + dx, z + dz)) return { dx, dz };
-  if (dx !== 0 && isWalkable(grid, x + dx, z)) return { dx, dz: 0 };
-  if (dz !== 0 && isWalkable(grid, x, z + dz)) return { dx: 0, dz };
+  if (isStandable(grid, x + dx, z + dz, alsoWalkable)) return { dx, dz };
+  if (dx !== 0 && isStandable(grid, x + dx, z, alsoWalkable)) return { dx, dz: 0 };
+  if (dz !== 0 && isStandable(grid, x, z + dz, alsoWalkable)) return { dx: 0, dz };
   return { dx: 0, dz: 0 };
 }
 
@@ -35,9 +56,10 @@ export function nearestWalkable(
   z: number,
   maxRadiusM = 2000,
   isBlocked: BlockedTest = () => false,
+  alsoWalkable?: WalkableTest,
 ): { x: number; z: number } | null {
   const free = (px: number, pz: number): boolean =>
-    isWalkable(grid, px, pz) && !isBlocked(px, pz);
+    isStandable(grid, px, pz, alsoWalkable) && !isBlocked(px, pz);
   if (free(x, z)) return { x, z };
   const stepM = Math.min(grid.cellX, grid.cellZ, 4) / 2;
   for (let radius = stepM; radius <= maxRadiusM; radius += stepM) {

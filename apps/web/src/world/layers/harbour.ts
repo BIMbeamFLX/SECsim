@@ -1,0 +1,633 @@
+import {
+  Box3,
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  CylinderGeometry,
+  Frustum,
+  Group,
+  IcosahedronGeometry,
+  InstancedMesh,
+  type IUniform,
+  type Material,
+  Matrix4,
+  Mesh,
+  MeshStandardMaterial,
+  Quaternion,
+  ShaderMaterial,
+  UniformsLib,
+  UniformsUtils,
+  Vector3,
+} from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { Quality } from '../../config';
+import { NOISE_GLSL } from '../../render/noise.glsl';
+import type { TextureSet } from '../../render/textures';
+import type { Rng } from '../../util/random';
+import { ChunkGroup, groupByChunk } from '../chunks';
+import type { Layer, WorldContext } from '../context';
+import { pointInRing } from '../footprints';
+import { Landcover, type Vec2 } from '../format';
+import { isInside, landcoverAt } from '../heightfield';
+import {
+  buildFoamSkirt,
+  buildPierMeshes,
+  buildPierSolid,
+  buildSeaWall,
+  createPierIndex,
+  distanceToRing,
+  lineLength,
+  PIER,
+  type PierArrays,
+  type PierIndex,
+  type PierInput,
+  type PierMaterial,
+  type PierPlan,
+  type PierSolid,
+  pierSurfaceHeight,
+  planPiers,
+  type ShoreSegment,
+  traceShoreline,
+} from '../mesh/piers';
+import { placeBoats } from './harbour/berths';
+import {
+  BOAT_TYPES,
+  type BoatPlacement,
+  buildBoatModel,
+  createBoatInstances,
+  createBoatMaterial,
+} from './harbour/boats';
+import { createShip, disposeShip, findAnchorage, SHIP } from './harbour/ship';
+import { loadFeatureExtras } from './sea/extras';
+import {
+  FLOAT_WAVE_COUNT,
+  swellAtDepth,
+  waveHeightAt,
+  waveSlopeAt,
+  wavesGlsl,
+} from './sea/waves';
+
+/** Amount of harbour furniture per quality tier. */
+const DETAIL: Record<Quality, { boats: number; rocks: number; tetrapods: number; posts: boolean }> =
+  {
+    low: { boats: 70, rocks: 250, tetrapods: 0, posts: false },
+    medium: { boats: 190, rocks: 700, tetrapods: 240, posts: true },
+    high: { boats: 320, rocks: 1800, tetrapods: 700, posts: true },
+  };
+
+/** Location number of "Hafen und Marina Funchal", where the ship lies. */
+const HARBOUR_LOCATION_NR = 4;
+
+function geometryFromPier(arrays: PierArrays): BufferGeometry {
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(arrays.positions, 3));
+  geometry.setAttribute('normal', new BufferAttribute(arrays.normals, 3));
+  geometry.setAttribute('uv', new BufferAttribute(arrays.uvs, 2));
+  geometry.setAttribute('color', new BufferAttribute(arrays.colors, 3));
+  geometry.setIndex(new BufferAttribute(arrays.indices, 1));
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+  return geometry;
+}
+
+function surfaceMaterial(set: TextureSet, colour: number, flat = false): MeshStandardMaterial {
+  return new MeshStandardMaterial({
+    map: set.map,
+    normalMap: set.normalMap,
+    roughnessMap: set.roughnessMap,
+    aoMap: set.aoMap,
+    color: colour,
+    vertexColors: true,
+    roughness: 1,
+    metalness: 0,
+    flatShading: flat,
+  });
+}
+
+function ringCentre(ring: readonly Vec2[]): { x: number; z: number } {
+  let x = 0;
+  let z = 0;
+  for (const point of ring) {
+    x += point[0];
+    z += point[1];
+  }
+  return { x: x / ring.length, z: z / ring.length };
+}
+
+function ringArea(ring: readonly Vec2[]): number {
+  let sum = 0;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
+    sum += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
+  }
+  return Math.abs(sum) / 2;
+}
+
+/** Foam lapping at walls and pontoons: a strip that rides the swell and fades outwards. */
+function foamMaterial(time: IUniform<number>, light: IUniform<number>): ShaderMaterial {
+  const uniforms = UniformsUtils.merge([UniformsLib.fog]);
+  uniforms.uSecTime = time;
+  uniforms.uLight = light;
+  return new ShaderMaterial({
+    name: 'pier-foam',
+    uniforms,
+    fog: true,
+    transparent: true,
+    depthWrite: false,
+    vertexShader: /* glsl */ `
+#include <common>
+#include <fog_pars_vertex>
+uniform float uSecTime;
+attribute float fade;
+attribute float swell;
+varying float vFade;
+varying vec2 vPlace;
+${wavesGlsl()}
+void main() {
+  vec4 world = modelMatrix * vec4(position, 1.0);
+  world.xyz += secWaveDisplace(world.xz, uSecTime, 0.0) * swell;
+  vFade = fade;
+  vPlace = world.xz;
+  vec4 mvPosition = viewMatrix * world;
+  gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}`,
+    fragmentShader: /* glsl */ `
+#include <common>
+#include <fog_pars_fragment>
+uniform float uSecTime;
+uniform float uLight;
+varying float vFade;
+varying vec2 vPlace;
+${NOISE_GLSL}
+void main() {
+  float near = 1.0 - vFade;
+  float breath = 0.5 + 0.5 * sin(uSecTime * 0.9 + secNoise2(vPlace * 0.1) * 6.2832);
+  float cells = secNoise2(vPlace * 1.5 + uSecTime * 0.25) * 0.6
+    + secNoise2(vPlace * 4.3 - uSecTime * 0.4) * 0.4;
+  float reach = near * (0.55 + 0.45 * breath);
+  float foam = smoothstep(0.8 - reach * 0.75, 1.0 - reach * 0.6, cells + reach * 0.3);
+  gl_FragColor = vec4(vec3(0.9, 0.94, 0.95) * uLight, foam * near * 0.85);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}`,
+  });
+}
+
+/** Four-legged concrete armour unit, about 2.4 m across. */
+function tetrapodGeometry(): BufferGeometry {
+  const legs: BufferGeometry[] = [];
+  const directions = [
+    new Vector3(0, 1, 0),
+    new Vector3(0.9428, -0.3333, 0),
+    new Vector3(-0.4714, -0.3333, 0.8165),
+    new Vector3(-0.4714, -0.3333, -0.8165),
+  ];
+  const up = new Vector3(0, 1, 0);
+  for (const direction of directions) {
+    const leg = new CylinderGeometry(0.24, 0.44, 1.3, 5, 1, true);
+    leg.translate(0, 0.6, 0);
+    leg.applyQuaternion(new Quaternion().setFromUnitVectors(up, direction));
+    legs.push(leg);
+  }
+  const merged = mergeGeometries(legs);
+  for (const leg of legs) leg.dispose();
+  return merged;
+}
+
+/** Angular boulder with unit radius. */
+function boulderGeometry(rng: Rng): BufferGeometry {
+  const geometry = new IcosahedronGeometry(1, 0);
+  const position = geometry.getAttribute('position');
+  const moved = new Map<string, number>();
+  for (let i = 0; i < position.count; i += 1) {
+    const key = `${position.getX(i).toFixed(3)}:${position.getY(i).toFixed(3)}:${position
+      .getZ(i)
+      .toFixed(3)}`;
+    let factor = moved.get(key);
+    if (factor === undefined) {
+      factor = rng.range(0.72, 1.18);
+      moved.set(key, factor);
+    }
+    position.setXYZ(
+      i,
+      position.getX(i) * factor,
+      position.getY(i) * factor * 0.8,
+      position.getZ(i) * factor,
+    );
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/** Harbour: quays, jetties, pontoons, breakwaters, moored boats and the three-master. */
+export function createHarbourLayer(): Layer {
+  let root: Group | null = null;
+  let chunks: ChunkGroup | null = null;
+  let ship: Group | null = null;
+  let shipSwell = 1;
+  let shipYaw = 0;
+  const time: IUniform<number> = { value: 0 };
+  const foamLight: IUniform<number> = { value: 1 };
+  const frustum = new Frustum();
+  const projection = new Matrix4();
+
+  function addStructures(
+    ctx: WorldContext,
+    group: ChunkGroup,
+    solids: readonly PierSolid[],
+    materials: Record<PierMaterial, Material>,
+  ): void {
+    const tiles = {
+      concrete: ctx.textures.get('concrete').repeatMeters,
+      wall: ctx.textures.get('concrete').repeatMeters,
+      wood: ctx.textures.get('wood').repeatMeters,
+      rock: ctx.textures.get('basalt_rock').repeatMeters * 2,
+    };
+    const buckets = groupByChunk(solids, (solid) => ringCentre(solid.plan.ring));
+    for (const bucket of buckets) {
+      const meshes = buildPierMeshes(bucket.items, ctx.heightAt, tiles);
+      const holder = new Group();
+      for (const name of Object.keys(meshes) as PierMaterial[]) {
+        const arrays = meshes[name];
+        if (!arrays) continue;
+        const mesh = new Mesh(geometryFromPier(arrays), materials[name]);
+        mesh.name = `piers-${name}`;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        holder.add(mesh);
+      }
+      group.add(`piers:${bucket.key}`, holder);
+    }
+  }
+
+  /** Sea wall where the town meets the water and no pier or breakwater covers the shore. */
+  function addSeaWall(
+    ctx: WorldContext,
+    group: ChunkGroup,
+    index: PierIndex,
+    material: Material,
+  ): void {
+    const sea = ctx.data.meta.sea_level_m;
+    const town = (s: ShoreSegment): boolean => {
+      const x = (s.ax + s.bx) / 2;
+      const z = (s.az + s.bz) / 2;
+      if (!isInside(ctx.grid, x, z, 12) || index.contains(x, z)) return false;
+      if (index.contains(x - s.landX * 2, z - s.landZ * 2)) return false;
+      let urban = 0;
+      for (const reach of [12, 30, 55, 85]) {
+        const kind = landcoverAt(ctx.grid, x + s.landX * reach, z + s.landZ * reach);
+        if (kind === Landcover.Urban) urban += 1;
+      }
+      if (urban >= 2) return true;
+      return index.plans.some(
+        (plan) =>
+          plan.kind !== 'breakwater' &&
+          plan.kind !== 'groyne' &&
+          x > plan.minX - 160 &&
+          x < plan.maxX + 160 &&
+          z > plan.minZ - 160 &&
+          z < plan.maxZ + 160,
+      );
+    };
+    const segments = traceShoreline(ctx.grid, sea + 0.02).filter(town);
+    const tile = ctx.textures.get('concrete').repeatMeters;
+    const buckets = groupByChunk(segments, (s) => ({ x: s.ax, z: s.az }));
+    for (const bucket of buckets) {
+      const arrays = buildSeaWall(bucket.items, ctx.heightAt, sea, tile);
+      if (arrays.indices.length === 0) continue;
+      const mesh = new Mesh(geometryFromPier(arrays), material);
+      mesh.name = 'sea-wall';
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(`sea-wall:${bucket.key}`, mesh, { maxDistance: ctx.settings.lod.farM });
+    }
+  }
+
+  function addArmour(
+    ctx: WorldContext,
+    group: ChunkGroup,
+    plans: readonly PierPlan[],
+    rockMaterial: Material,
+    concreteMaterial: Material,
+  ): void {
+    const detail = DETAIL[ctx.quality];
+    const rubble = plans.filter((plan) => plan.kind === 'breakwater' || plan.kind === 'groyne');
+    const total = rubble.reduce((sum, plan) => sum + ringArea(plan.ring), 0);
+    if (total <= 0) return;
+    const rng = ctx.rng('harbour:armour');
+    const boulder = boulderGeometry(rng.fork('boulder'));
+    const tetrapod = tetrapodGeometry();
+    const matrix = new Matrix4();
+    const position = new Vector3();
+    const rotation = new Quaternion();
+    const scale = new Vector3();
+    const axis = new Vector3();
+    const tint = new Color();
+    const far = ctx.settings.lod.midM * 1.4;
+    const used = new Set<BufferGeometry>();
+
+    for (const plan of rubble) {
+      const area = ringArea(plan.ring);
+      const local = rng.fork(plan.id);
+      const centre = ringCentre(plan.ring);
+      const afloat = ctx.heightAt(centre.x, centre.z) < plan.seaY + 1;
+      const rocks = Math.round((detail.rocks * area) / total);
+      const units =
+        plan.kind === 'breakwater' && afloat && area > 600
+          ? Math.round((detail.tetrapods * area) / total)
+          : 0;
+      const sets: [BufferGeometry, Material, number, boolean][] = [
+        [boulder, rockMaterial, rocks, false],
+        [tetrapod, concreteMaterial, units, true],
+      ];
+      for (const [geometry, material, count, isUnit] of sets) {
+        if (count < 1) continue;
+        const mesh = new InstancedMesh(geometry, material, count);
+        let placed = 0;
+        for (let attempt = 0; attempt < count * 8 && placed < count; attempt += 1) {
+          const x = local.range(plan.minX, plan.maxX);
+          const z = local.range(plan.minZ, plan.maxZ);
+          if (!pointInRing(plan.ring, x, z)) continue;
+          const edge = distanceToRing(plan.ring, x, z);
+          if (edge < 1 || (isUnit && edge > PIER.rubbleSlopeM * 1.3)) continue;
+          const size = isUnit ? local.range(0.9, 1.25) : local.range(0.55, 1.5);
+          const y = pierSurfaceHeight(plan, ctx.heightAt, x, z);
+          position.set(x, y + (isUnit ? 0.25 : -0.15) * size, z);
+          axis.set(local.range(-1, 1), local.range(-1, 1), local.range(-1, 1)).normalize();
+          rotation.setFromAxisAngle(axis, local.range(0, Math.PI * 2));
+          scale.set(size * local.range(0.8, 1.25), size * local.range(0.7, 1.1), size);
+          mesh.setMatrixAt(placed, matrix.compose(position, rotation, scale));
+          const shade = local.range(0.72, 1.05);
+          mesh.setColorAt(placed, tint.setScalar(shade));
+          placed += 1;
+        }
+        mesh.count = placed;
+        if (placed === 0) continue;
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        mesh.computeBoundingSphere();
+        mesh.computeBoundingBox();
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        used.add(geometry);
+        group.add(`armour:${plan.id}:${isUnit ? 'unit' : 'rock'}`, mesh, { maxDistance: far });
+      }
+    }
+    for (const geometry of [boulder, tetrapod]) if (!used.has(geometry)) geometry.dispose();
+  }
+
+  function addPosts(
+    ctx: WorldContext,
+    group: ChunkGroup,
+    plans: readonly PierPlan[],
+    index: PierIndex,
+  ): void {
+    if (!DETAIL[ctx.quality].posts) return;
+    const bollards: Vector3[] = [];
+    const piles: Vector3[] = [];
+    for (const plan of plans) {
+      if (plan.kind === 'deck' || plan.kind === 'jetty') {
+        let carried = 9;
+        for (let i = 0; i < plan.ring.length; i += 1) {
+          const [ax, az] = plan.ring[i];
+          const [bx, bz] = plan.ring[(i + 1) % plan.ring.length];
+          const length = Math.hypot(bx - ax, bz - az);
+          if (length < 1e-3) continue;
+          const dx = (bx - ax) / length;
+          const dz = (bz - az) / length;
+          for (let s = 18 - carried; s < length; s += 18) {
+            const px = ax + dx * s;
+            const pz = az + dz * s;
+            for (const side of [-1, 1]) {
+              const qx = px - dz * side * 0.85;
+              const qz = pz + dx * side * 0.85;
+              if (index.planAt(qx, qz) !== plan) continue;
+              const top = pierSurfaceHeight(plan, ctx.heightAt, qx, qz);
+              if (ctx.heightAt(px + dz * side * 0.5, pz - dx * side * 0.5) > top - 0.8) continue;
+              bollards.push(new Vector3(qx, top, qz));
+              break;
+            }
+          }
+          carried = (carried + length) % 18;
+        }
+      } else if (plan.kind === 'pontoon' && plan.line && plan.widthM) {
+        if (lineLength(plan.line) < PIER.fingerMaxLengthM) continue;
+        let side = 1;
+        for (let i = 1; i < plan.line.length; i += 1) {
+          const [ax, az] = plan.line[i - 1];
+          const [bx, bz] = plan.line[i];
+          const length = Math.hypot(bx - ax, bz - az);
+          if (length < 1) continue;
+          const dx = (bx - ax) / length;
+          const dz = (bz - az) / length;
+          for (let s = 3; s < length; s += 13) {
+            const off = (plan.widthM / 2 + 0.2) * side;
+            piles.push(new Vector3(ax + dx * s - dz * off, plan.seaY, az + dz * s + dx * off));
+            side = -side;
+          }
+        }
+      }
+    }
+    const matrix = new Matrix4();
+    const far = ctx.settings.lod.midM;
+    const sets: [Vector3[], BufferGeometry, Material, string][] = [];
+    if (bollards.length > 0) {
+      const body = new CylinderGeometry(0.2, 0.26, 0.5, 7);
+      body.translate(0, 0.25, 0);
+      const cap = new CylinderGeometry(0.32, 0.22, 0.14, 7);
+      cap.translate(0, 0.57, 0);
+      const geometry = mergeGeometries([body, cap]);
+      body.dispose();
+      cap.dispose();
+      sets.push([
+        bollards,
+        geometry,
+        new MeshStandardMaterial({ color: 0x23252a, roughness: 0.7, metalness: 0.2 }),
+        'bollards',
+      ]);
+    }
+    if (piles.length > 0) {
+      const geometry = new CylinderGeometry(0.2, 0.2, 4.4, 7);
+      geometry.translate(0, 0.6, 0);
+      sets.push([
+        piles,
+        geometry,
+        new MeshStandardMaterial({ color: 0x4b4640, roughness: 0.85 }),
+        'piles',
+      ]);
+    }
+    for (const [points, geometry, material, name] of sets) {
+      const buckets = groupByChunk(points, (point) => ({ x: point.x, z: point.z }));
+      buckets.forEach((bucket, b) => {
+        const mesh = new InstancedMesh(
+          b === 0 ? geometry : geometry.clone(),
+          material,
+          bucket.items.length,
+        );
+        bucket.items.forEach((point, i) => {
+          mesh.setMatrixAt(i, matrix.makeTranslation(point.x, point.y, point.z));
+        });
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.computeBoundingSphere();
+        mesh.computeBoundingBox();
+        mesh.castShadow = true;
+        group.add(`${name}:${bucket.key}`, mesh, { maxDistance: far });
+      });
+    }
+  }
+
+  function addBoats(ctx: WorldContext, group: ChunkGroup, boats: readonly BoatPlacement[]): void {
+    const material = createBoatMaterial(time);
+    const seaY = ctx.data.meta.sea_level_m;
+    const phases = ctx.rng('harbour:boat-motion');
+    for (const type of BOAT_TYPES) {
+      const ofType = boats.filter((boat) => boat.type === type);
+      if (ofType.length === 0) continue;
+      const fine = buildBoatModel(type, true).geometry();
+      const coarse = buildBoatModel(type, false).geometry();
+      for (const bucket of groupByChunk(ofType, (boat) => ({ x: boat.x, z: boat.z }))) {
+        const offsets = bucket.items.map(() => phases.next());
+        const levels = [fine, coarse].map((geometry) =>
+          createBoatInstances(geometry.clone(), material, bucket.items, seaY, (i) => offsets[i]),
+        );
+        const bounds = new Box3();
+        for (const boat of bucket.items) {
+          bounds.expandByPoint(new Vector3(boat.x - 8, seaY - 2, boat.z - 8));
+          bounds.expandByPoint(new Vector3(boat.x + 8, seaY + 16, boat.z + 8));
+        }
+        group.add(
+          `boats:${type}:${bucket.key}`,
+          [
+            { object: levels[0], maxDistance: ctx.settings.lod.nearM },
+            { object: levels[1], maxDistance: ctx.settings.lod.farM },
+          ],
+          { bounds },
+        );
+      }
+      fine.dispose();
+      coarse.dispose();
+    }
+  }
+
+  return {
+    name: 'harbour',
+    async init(ctx: WorldContext): Promise<void> {
+      const extras = await loadFeatureExtras(ctx.data);
+      const piers: PierInput[] = ctx.data.features.piers.map((pier, i) => ({
+        ...pier,
+        kind: (pier as PierInput).kind ?? extras.pierKinds[i],
+      }));
+      const plans = planPiers(piers, ctx.grid);
+      const solids = plans.map((plan) => buildPierSolid(plan, ctx.heightAt));
+      const index = createPierIndex(plans, ctx.heightAt);
+
+      root = new Group();
+      root.name = 'harbour';
+      chunks = new ChunkGroup({ name: 'harbour-chunks', cullMarginM: 60 });
+      root.add(chunks.object);
+
+      const concrete = ctx.textures.get('concrete');
+      const materials: Record<PierMaterial, Material> = {
+        concrete: surfaceMaterial(concrete, 0xd2cec4),
+        wall: surfaceMaterial(concrete, 0xa39f96),
+        wood: surfaceMaterial(ctx.textures.get('wood'), 0xc9b596),
+        rock: surfaceMaterial(ctx.textures.get('basalt_rock'), 0x9a9690, true),
+      };
+      addStructures(ctx, chunks, solids, materials);
+      const boulderMaterial = surfaceMaterial(ctx.textures.get('basalt_rock'), 0x8d8882, true);
+      boulderMaterial.vertexColors = false;
+      const unitMaterial = new MeshStandardMaterial({
+        map: concrete.map,
+        normalMap: concrete.normalMap,
+        color: 0x8f8c84,
+        roughness: 0.95,
+      });
+      addArmour(ctx, chunks, plans, boulderMaterial, unitMaterial);
+      addPosts(ctx, chunks, plans, index);
+      addSeaWall(ctx, chunks, index, materials.wall);
+
+      const sea = ctx.data.meta.sea_level_m;
+      const skirt = buildFoamSkirt(
+        solids,
+        ctx.heightAt,
+        (x, z) => swellAtDepth(sea - ctx.heightAt(x, z)),
+        ctx.quality === 'low' ? 0 : 1.5,
+      );
+      if (skirt.indices.length > 0 && ctx.quality !== 'low') {
+        const geometry = new BufferGeometry();
+        geometry.setAttribute('position', new BufferAttribute(skirt.positions, 3));
+        geometry.setAttribute('fade', new BufferAttribute(skirt.fade, 1));
+        geometry.setAttribute('swell', new BufferAttribute(skirt.swell, 1));
+        geometry.setIndex(new BufferAttribute(skirt.indices, 1));
+        geometry.computeBoundingBox();
+        geometry.computeBoundingSphere();
+        const foam = new Mesh(geometry, foamMaterial(time, foamLight));
+        foam.name = 'pier-foam';
+        foam.renderOrder = 3;
+        chunks.add('pier-foam', foam, { maxDistance: ctx.settings.lod.midM * 1.5 });
+      }
+
+      const keepClear: { x: number; z: number; radius: number }[] = [];
+      const harbour = ctx.data.locations.find((location) => location.nr === HARBOUR_LOCATION_NR);
+      const anchorage = harbour ? findAnchorage(ctx.grid, index, harbour.x, harbour.z) : null;
+      if (anchorage) {
+        ship = createShip();
+        const wind = ctx.weather.windDirection;
+        shipYaw = Math.atan2(-wind.x, -wind.z);
+        ship.position.set(anchorage.x, ctx.data.meta.sea_level_m, anchorage.z);
+        ship.rotation.set(0, shipYaw, 0, 'YXZ');
+        shipSwell = swellAtDepth(
+          ctx.data.meta.sea_level_m - ctx.heightAt(anchorage.x, anchorage.z),
+        );
+        root.add(ship);
+        keepClear.push({ x: anchorage.x, z: anchorage.z, radius: SHIP.swingRadiusM });
+      }
+
+      const boats = placeBoats({
+        grid: ctx.grid,
+        piers: index,
+        areas: ctx.data.features.areas,
+        rng: ctx.rng('harbour:boats'),
+        maxBoats: DETAIL[ctx.quality].boats,
+        windDirection: ctx.weather.windDirection,
+        keepClear,
+      });
+      addBoats(ctx, chunks, boats);
+
+      ctx.scene.add(root);
+    },
+    update(_dt: number, ctx: WorldContext): void {
+      if (!chunks) return;
+      time.value = ctx.time.elapsed;
+      foamLight.value = 0.02 + 0.78 * ctx.env.daylight;
+      projection.multiplyMatrices(ctx.camera.projectionMatrix, ctx.camera.matrixWorldInverse);
+      frustum.setFromProjectionMatrix(projection);
+      chunks.update(ctx.camera.position, frustum);
+      if (ship) {
+        const { x, z } = ship.position;
+        const t = ctx.time.elapsed;
+        const gain = shipSwell * 0.45;
+        const slope = waveSlopeAt(x, z, t, FLOAT_WAVE_COUNT);
+        const cos = Math.cos(shipYaw);
+        const sin = Math.sin(shipYaw);
+        ship.position.y =
+          ctx.data.meta.sea_level_m + waveHeightAt(x, z, t, FLOAT_WAVE_COUNT) * gain;
+        ship.rotation.set(
+          -(slope.x * sin + slope.z * cos) * gain,
+          shipYaw,
+          (slope.x * cos - slope.z * sin) * gain + Math.sin(t * 0.5) * 0.012,
+          'YXZ',
+        );
+      }
+    },
+    dispose(): void {
+      if (ship) disposeShip(ship);
+      ship = null;
+      chunks?.dispose();
+      chunks = null;
+      root?.removeFromParent();
+      root = null;
+    },
+  };
+}

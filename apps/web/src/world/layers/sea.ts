@@ -1,105 +1,101 @@
-import {
-  DataTexture,
-  LinearFilter,
-  LinearMipmapLinearFilter,
-  Mesh,
-  MeshStandardMaterial,
-  PlaneGeometry,
-  RepeatWrapping,
-  RGBAFormat,
-  Vector2,
-} from 'three';
-import { CONFIG } from '../../config';
+import { Color, Group, Mesh, type ShaderMaterial, type Texture, Vector4 } from 'three';
+import type { Quality } from '../../config';
 import type { Layer, WorldContext } from '../context';
+import { createDepthTexture } from './sea/depth';
+import { createInlandWater, type InlandWater } from './sea/inland';
+import {
+  createOceanGeometry,
+  createWaterMaterial,
+  type OceanGridOptions,
+  type WaterLightState,
+  type WaterMaterial,
+} from './sea/ocean';
 
-const NORMAL_MAP_SIZE = 128;
-/** World size of one normal map tile, metres. */
-const WAVE_TILE_M = 48;
+/** Polar grid of the ocean per quality tier. */
+export const OCEAN_GRID: Record<Quality, OceanGridOptions> = {
+  low: { segments: 64, innerRings: 26, innerSpacingM: 4, outerRings: 20, horizonM: 38000 },
+  medium: { segments: 112, innerRings: 60, innerSpacingM: 2.5, outerRings: 28, horizonM: 38000 },
+  high: { segments: 176, innerRings: 110, innerSpacingM: 2, outerRings: 40, horizonM: 38000 },
+};
 
-/** Tileable wave normal map from a sum of sines; generated, no external asset. */
-function createWaveNormalMap(): DataTexture {
-  const size = NORMAL_MAP_SIZE;
-  const waves: [number, number, number, number][] = [
-    [1, 2, 0.5, 0.0],
-    [3, -1, 0.3, 1.3],
-    [-2, 5, 0.18, 2.1],
-    [6, 4, 0.1, 0.7],
-    [-7, 9, 0.06, 4.2],
-    [11, -6, 0.05, 3.3],
-  ];
-  const data = new Uint8Array(size * size * 4);
-  for (let y = 0; y < size; y += 1) {
-    for (let x = 0; x < size; x += 1) {
-      const u = (x / size) * Math.PI * 2;
-      const v = (y / size) * Math.PI * 2;
-      let dx = 0;
-      let dy = 0;
-      for (const [fx, fy, amplitude, phase] of waves) {
-        const slope = Math.cos(fx * u + fy * v + phase) * amplitude;
-        dx += slope * fx;
-        dy += slope * fy;
-      }
-      const scale = 0.35;
-      const length = Math.hypot(dx * scale, dy * scale, 1);
-      const o = (y * size + x) * 4;
-      data[o] = Math.round(((-dx * scale) / length) * 127.5 + 127.5);
-      data[o + 1] = Math.round(((-dy * scale) / length) * 127.5 + 127.5);
-      data[o + 2] = Math.round((1 / length) * 127.5 + 127.5);
-      data[o + 3] = 255;
-    }
-  }
-  const texture = new DataTexture(data, size, size, RGBAFormat);
-  texture.wrapS = RepeatWrapping;
-  texture.wrapT = RepeatWrapping;
-  texture.magFilter = LinearFilter;
-  texture.minFilter = LinearMipmapLinearFilter;
-  texture.generateMipmaps = true;
-  texture.needsUpdate = true;
-  return texture;
+const HORIZON_FALLBACK = new Color(0xb9cfe3);
+
+/** Light state for the water shaders from the shared context. */
+export function waterLightState(ctx: WorldContext, out: WaterLightState): WaterLightState {
+  out.elapsed = ctx.time.elapsed;
+  out.sunDirection.copy(ctx.env.sunDirection);
+  out.daylight = ctx.env.daylight;
+  out.sunColor.copy(ctx.sun.color);
+  const fog = ctx.scene.fog;
+  out.horizonColor.copy(fog ? fog.color : (ctx.env.horizonColor ?? HORIZON_FALLBACK));
+  out.envMap = ctx.env.envMap;
+  return out;
 }
 
-/** Sea surface: one large plane at sea level with drifting procedural ripples. */
+/** Sea, pools, ponds and streams: everything that is water. */
 export function createSeaLayer(): Layer {
-  let mesh: Mesh<PlaneGeometry, MeshStandardMaterial> | null = null;
-  let normalMap: DataTexture | null = null;
-  let scene: WorldContext['scene'] | null = null;
+  let root: Group | null = null;
+  let ocean: Mesh | null = null;
+  let oceanMaterial: WaterMaterial | null = null;
+  let depthMap: Texture | null = null;
+  let inland: InlandWater | null = null;
+  let light: WaterLightState | null = null;
+
   return {
     name: 'sea',
     async init(ctx: WorldContext): Promise<void> {
-      normalMap = createWaveNormalMap();
-      const repeat = CONFIG.render.seaSizeM / WAVE_TILE_M;
-      normalMap.repeat.set(repeat, repeat);
-      const material = new MeshStandardMaterial({
-        color: 0x14506e,
-        roughness: 0.22,
-        metalness: 0.05,
-        normalMap,
-        normalScale: new Vector2(0.6, 0.6),
-        transparent: true,
-        opacity: 0.93,
+      root = new Group();
+      root.name = 'sea';
+      const ripples = ctx.textures.get('water_normal').normalMap;
+      depthMap = createDepthTexture(ctx.grid);
+      const grid = OCEAN_GRID[ctx.quality];
+      oceanMaterial = createWaterMaterial({
+        mode: 'ocean',
+        normalMap: ripples,
+        depthMap,
+        depthGrid: new Vector4(ctx.grid.sizeX, ctx.grid.sizeZ, ctx.grid.cols, ctx.grid.rows),
+        grid,
       });
-      const geometry = new PlaneGeometry(CONFIG.render.seaSizeM, CONFIG.render.seaSizeM);
-      geometry.rotateX(-Math.PI / 2);
-      mesh = new Mesh(geometry, material);
-      mesh.name = 'sea';
-      mesh.position.y = ctx.data.meta.sea_level_m;
-      mesh.receiveShadow = true;
-      mesh.renderOrder = 1;
-      scene = ctx.scene;
-      scene.add(mesh);
+      ocean = new Mesh(createOceanGeometry(grid), oceanMaterial.material);
+      ocean.name = 'ocean';
+      ocean.frustumCulled = false;
+      ocean.renderOrder = 1;
+      ocean.position.y = ctx.data.meta.sea_level_m;
+      root.add(ocean);
+
+      inland = await createInlandWater(ctx, ripples);
+      root.add(inland.object);
+
+      light = waterLightState(ctx, {
+        elapsed: 0,
+        sunDirection: ctx.env.sunDirection.clone(),
+        sunColor: new Color(),
+        daylight: 1,
+        horizonColor: new Color(),
+        envMap: null,
+      });
+      ctx.scene.add(root);
     },
     update(_dt: number, ctx: WorldContext): void {
-      if (!normalMap) return;
-      normalMap.offset.set(ctx.time.elapsed * 0.012, ctx.time.elapsed * 0.02);
+      if (!ocean || !oceanMaterial || !light) return;
+      waterLightState(ctx, light);
+      ocean.position.x = ctx.camera.position.x;
+      ocean.position.z = ctx.camera.position.z;
+      oceanMaterial.update(light);
+      inland?.update(light, ctx.camera);
     },
     dispose(): void {
-      if (!mesh) return;
-      scene?.remove(mesh);
-      mesh.geometry.dispose();
-      mesh.material.dispose();
-      normalMap?.dispose();
-      mesh = null;
-      normalMap = null;
+      root?.removeFromParent();
+      ocean?.geometry.dispose();
+      (ocean?.material as ShaderMaterial | undefined)?.dispose();
+      depthMap?.dispose();
+      inland?.dispose();
+      root = null;
+      ocean = null;
+      oceanMaterial = null;
+      depthMap = null;
+      inland = null;
+      light = null;
     },
   };
 }
