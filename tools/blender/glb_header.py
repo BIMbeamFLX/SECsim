@@ -76,8 +76,8 @@ def summarize(path: Path) -> dict:
                 triangles += accessors[prim["attributes"]["POSITION"]]["count"] // 3
             pos = accessors[prim["attributes"]["POSITION"]]
             if "min" in pos and "max" in pos:
-                lo = [min(a, b) for a, b in zip(lo, pos["min"])]
-                hi = [max(a, b) for a, b in zip(hi, pos["max"])]
+                lo = [min(a, b) for a, b in zip(lo, pos["min"], strict=True)]
+                hi = [max(a, b) for a, b in zip(hi, pos["max"], strict=True)]
     textures = []
     views = gltf.get("bufferViews", [])
     for img in gltf.get("images", []):
@@ -87,7 +87,7 @@ def summarize(path: Path) -> dict:
             start = view.get("byteOffset", 0)
             size = image_size(binary[start : start + 64 * 1024])
         textures.append(list(size) if size else None)
-    extent = [round(h - l, 4) for l, h in zip(lo, hi)] if triangles else None
+    extent = [round(high - low, 4) for low, high in zip(lo, hi, strict=True)] if triangles else None
     return {
         "file": str(path),
         "bytes": path.stat().st_size,
