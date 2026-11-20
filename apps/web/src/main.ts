@@ -1,4 +1,5 @@
 import './style.css';
+import { startIntro } from './cinematic';
 import { CONFIG } from './config';
 import { installDebugApi, parseUrlOptions } from './debug';
 import { createGame } from './game';
@@ -14,13 +15,20 @@ async function start(): Promise<void> {
   const overlay = requireElement<HTMLDivElement>('overlay');
   const params = new URLSearchParams(window.location.search);
   const options = parseUrlOptions(window.location.search);
+  const quality = options.quality ?? CONFIG.defaultQuality;
+  const intro = await startIntro({
+    search: window.location.search,
+    assetBaseUrl: import.meta.env.BASE_URL,
+    quality,
+  }).catch(() => null);
+  if (intro) overlay.classList.add('hidden');
   try {
     const data = await loadWorld(worldBaseUrl(window.location.search, import.meta.env.BASE_URL));
     const game = await createGame(
       requireElement<HTMLCanvasElement>('scene'),
       requireElement<HTMLDivElement>('hud'),
       data,
-      options.quality ?? CONFIG.defaultQuality,
+      quality,
       {
         layers: options.layers ?? undefined,
         hours: options.hours ?? undefined,
@@ -30,9 +38,12 @@ async function start(): Promise<void> {
       },
     );
     if (options.hideHud) game.hideHud(true);
-    installDebugApi(game);
+    installDebugApi(game, intro?.api);
+    intro?.attachWorld(game.cinematicHost());
     overlay.classList.add('hidden');
   } catch (error) {
+    intro?.dispose();
+    overlay.classList.remove('hidden');
     const message = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
     overlay.replaceChildren(
       document.createTextNode(`World could not be loaded.\n${message}\n\n`),

@@ -57,6 +57,8 @@ export interface NpcSystem {
   /** Talk to the nearest NPC in range, as the talk key does; returns the line shown. */
   talk(): string | null;
   list(): NpcInfo[];
+  /** Hide an NPC (figure, collider, talk) or show it again; false if the id is unknown. */
+  setHidden(id: string, hidden: boolean): boolean;
   dispose(): void;
 }
 
@@ -74,6 +76,7 @@ interface Npc {
   yaw: number;
   headYaw: number;
   distance: number;
+  hidden: boolean;
 }
 
 const NAME_STYLE = {
@@ -151,6 +154,7 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
       yaw: def.facing,
       headYaw: 0,
       distance: Infinity,
+      hidden: false,
     });
   }
 
@@ -187,7 +191,8 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
       player.x = at.x;
       player.z = at.z;
       for (const npc of npcs) {
-        npc.distance = Math.hypot(at.x - npc.x, at.z - npc.z);
+        npc.distance = npc.hidden ? Infinity : Math.hypot(at.x - npc.x, at.z - npc.z);
+        if (npc.hidden) continue;
         const target = lookTarget(npc.def.facing, npc, at, NPC.ranges.noticeM);
         npc.yaw = turnTowards(npc.yaw, target, NPC.bodyTurnRate, dt);
         const wantedHead = headYawFor(npc.yaw, target, NPC.headYawMaxRad);
@@ -212,6 +217,15 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
       }
     },
     talk,
+    setHidden(id: string, hidden: boolean): boolean {
+      const npc = npcs.find((item) => item.def.id === id);
+      if (!npc) return false;
+      npc.hidden = hidden;
+      npc.root.visible = !hidden;
+      npc.collider.setEnabled(!hidden);
+      if (hidden) showLine(npc, null);
+      return true;
+    },
     list(): NpcInfo[] {
       return npcs.map((npc) => ({
         id: npc.def.id,

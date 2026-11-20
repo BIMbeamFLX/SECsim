@@ -532,9 +532,11 @@ class FinalPass extends Pass {
   private readonly quad: FullScreenQuad;
   private toneMapping: ToneMapping | null = null;
   private colorSpace: string | null = null;
+  private readonly base: number;
 
   constructor(grade: GradeSettings) {
     super();
+    this.base = grade.saturation;
     this.material = new RawShaderMaterial({
       name: 'post-final',
       uniforms: {
@@ -556,6 +558,11 @@ class FinalPass extends Pass {
 
   override setSize(width: number, height: number): void {
     this.material.uniforms.uAspect.value = width / Math.max(height, 1);
+  }
+
+  /** Scale the grade saturation: 0 grey, 1 the tier's own. */
+  setSaturation(value: number): void {
+    this.material.uniforms.uSaturation.value = Math.min(Math.max(value, 0), 1) * this.base;
   }
 
   override render(
@@ -598,6 +605,8 @@ export interface PostPipeline {
   readonly settings: PostSettings;
   /** Render one frame; replaces renderer.render(scene, camera). Follows renderer resizes. */
   render(deltaTime?: number): void;
+  /** Grade saturation, 0 grey .. 1 unchanged; false on the direct tier. */
+  setSaturation(value: number): boolean;
   dispose(): void;
 }
 
@@ -619,6 +628,7 @@ export function createPostPipeline(
       render(): void {
         renderer.render(scene, camera);
       },
+      setSaturation: () => false,
       dispose(): void {},
     };
   }
@@ -650,7 +660,8 @@ export function createPostPipeline(
     );
     composer.addPass(bloom);
   }
-  composer.addPass(new FinalPass(resolved.grade));
+  const final = new FinalPass(resolved.grade);
+  composer.addPass(final);
 
   const current = new Vector2();
   return {
@@ -676,6 +687,10 @@ export function createPostPipeline(
       } finally {
         renderer.info.autoReset = autoReset;
       }
+    },
+    setSaturation(value: number): boolean {
+      final.setSaturation(value);
+      return true;
     },
     dispose(): void {
       for (const pass of composer.passes) pass.dispose();

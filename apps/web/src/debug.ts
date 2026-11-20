@@ -1,3 +1,4 @@
+import type { IntroDebugApi } from './cinematic';
 import { isQuality, type Quality } from './config';
 import type { Game, GameState, LayerInfo } from './game';
 import type { NpcInfo } from './npc/system';
@@ -31,6 +32,8 @@ export interface DebugApi {
   npcs(): NpcInfo[];
   /** Player figure: model name, dominant clip, loading state and gait figures. */
   avatar(): AvatarInfo;
+  /** Opening cinematic: play(), skip(), seek(seconds), state(); absent if it did not run. */
+  intro?: IntroDebugApi;
 }
 
 /** Start-up options read from the page URL. */
@@ -95,8 +98,8 @@ export function parseUrlOptions(search: string): UrlOptions {
   };
 }
 
-/** Install window.__secsim for the given game. */
-export function installDebugApi(game: Game): DebugApi {
+/** Install window.__secsim for the given game, plus the intro controls if it runs. */
+export function installDebugApi(game: Game, intro?: IntroDebugApi): DebugApi {
   const api: DebugApi = {
     getState: () => game.getState(),
     teleport: (nameOrNr) => game.teleport(nameOrNr),
@@ -138,6 +141,7 @@ export function installDebugApi(game: Game): DebugApi {
     npcs: () => game.npcs(),
     avatar: () => game.avatar(),
   };
+  if (intro) api.intro = intro;
   window.__secsim = api;
   return api;
 }

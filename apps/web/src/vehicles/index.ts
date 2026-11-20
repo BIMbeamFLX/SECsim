@@ -71,8 +71,8 @@ export interface ScooterDebugApi {
   dismount(): boolean;
   /** The ridden scooter, otherwise the one nearest to the figure. */
   getState(): ScooterDebugState;
-  /** Move that scooter to the free point nearest to (x, z). */
-  teleportTo(x: number, z: number): boolean;
+  /** Move that scooter to the free point nearest to (x, z), facing heading if given. */
+  teleportTo(x: number, z: number, heading?: number): boolean;
   /** Hold these controls instead of the keyboard while riding; null releases them. */
   drive(input: Partial<ScooterInput> | null): void;
 }
@@ -105,6 +105,10 @@ export interface Vehicles {
   toggle(): boolean;
   /** Move the ridden scooter and its rider near (x, z); false on foot or without a free spot. */
   teleportRider(x: number, z: number): boolean;
+  /** Seat the player on a scooter at (x, z) facing heading; mounts the nearest one first. */
+  placeRider(x: number, z: number, heading: number): boolean;
+  /** Pose of the scooter a trailer hangs on (the last placed one), or null. */
+  towPose(): { x: number; y: number; z: number; heading: number; speed: number } | null;
   /** Offset the camera adds to its subject while the view moves over after getting on or off. */
   viewOffset(): { x: number; y: number; z: number };
   /** Drive the ridden scooter. Call before physics.step(). */
@@ -301,6 +305,8 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
   let braking = false;
 
   let ridden: Scooter | null = null;
+  /** The scooter the intro trailer hangs on; set by placeRider. */
+  let towed: Scooter | null = null;
   let override: Partial<ScooterInput> | null = null;
   let cameraWeight = 0;
   let cameraSpeed = 0;
@@ -432,12 +438,12 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
         })),
       };
     },
-    teleportTo(x: number, z: number): boolean {
+    teleportTo(x: number, z: number, heading?: number): boolean {
       const scooter = ridden ?? nearestScooter();
       if (!scooter || !Number.isFinite(x) || !Number.isFinite(z)) return false;
       const target = nearestWalkable(grid, x, z, undefined, (px, pz) => !isFree(px, pz));
       if (!target) return false;
-      scooter.place(target.x, target.z);
+      scooter.place(target.x, target.z, heading);
       handover.set(0, 0, 0);
       return true;
     },
@@ -470,6 +476,17 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
     },
     teleportRider(x: number, z: number): boolean {
       return ridden !== null && debug.teleportTo(x, z);
+    },
+    placeRider(x: number, z: number, heading: number): boolean {
+      if (!ridden) mount(nearestScooter());
+      if (!ridden || !debug.teleportTo(x, z, heading)) return false;
+      towed = ridden;
+      return true;
+    },
+    towPose() {
+      if (!towed) return null;
+      const { x, y, z, heading, speed } = towed.state;
+      return { x, y, z, heading, speed };
     },
     viewOffset(): { x: number; y: number; z: number } {
       return { x: handover.x, y: handover.y, z: handover.z };

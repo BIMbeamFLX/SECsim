@@ -11,6 +11,8 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
+import type { HandoverTarget } from './cinematic/scenes/arrival/handover';
+import { createArrivalTarget } from './cinematic/scenes/arrival/target';
 import { CONFIG, type Quality } from './config';
 import { createNpcSystem, type NpcInfo } from './npc/system';
 import { createPhysicsWorld, initRapier } from './physics/world';
@@ -23,7 +25,7 @@ import {
   type PhotoPose,
 } from './player/camera';
 import { createPlayerController, type PlayerState } from './player/controller';
-import { createInput } from './player/input';
+import { createInput, type InputState } from './player/input';
 import { nearestWalkable, resolveArrival } from './player/shore';
 import { createPostPipeline, POST_TIERS, type PostSettings } from './render/post';
 import { measureObjects, type RenderStats } from './render/stats';
@@ -34,7 +36,7 @@ import { createVehicles, type ScooterDebugApi } from './vehicles';
 import { SCOOTER } from './vehicles/config';
 import type { Layer, WorldContext } from './world/context';
 import { createFootprintIndex } from './world/footprints';
-import type { WorldData, WorldLocation } from './world/format';
+import type { Road, WorldData, WorldLocation } from './world/format';
 import { gridFromWorld, heightAt } from './world/heightfield';
 import { createLayers } from './world/layers';
 import { buildPierColliders, createPierIndex, planWorldPiers } from './world/mesh/piers';
@@ -91,8 +93,39 @@ export interface GameOptions {
   assetBaseUrl?: string;
 }
 
+/** The game's view while a cinematic plays in the world (src/cinematic). */
+export interface CinematicControl {
+  /** Camera whose world pose, fov, near and far the view copies; null keeps the game's. */
+  camera: PerspectiveCamera | null;
+  /** False skips the main render (while the intro draws its own studio canvas). */
+  render: boolean;
+}
+
+/** What the intro borrows from the running game. */
+export interface CinematicHost {
+  readonly scene: Scene;
+  readonly camera: PerspectiveCamera;
+  readonly renderer: WebGLRenderer;
+  readonly canvas: HTMLCanvasElement;
+  heightAt(x: number, z: number): number;
+  /** While set: input ignored, HUD hidden, the view follows control; null hands back. */
+  setCinematic(control: CinematicControl | null): void;
+  /** Put the figure on the nearest scooter, moved to (x, z), facing heading if given. */
+  placeRider(x: number, z: number, heading?: number): boolean;
+  setTime(hours: number): void;
+  setView(view: OrbitView): void;
+  /** Grade saturation of the main pass; false on the direct tier (no grade). */
+  setSaturation(value: number): boolean;
+  /** Roads and locations, for the handover spot and the goal. */
+  readonly data: { readonly roads: readonly Road[]; readonly locations: readonly WorldLocation[] };
+  /** Trailer, goal beacon and HUD line of the arrival handover. */
+  readonly handoverTarget: HandoverTarget;
+}
+
 /** The running game. */
 export interface Game {
+  /** Scene, renderer and controls for the opening cinematic. */
+  cinematicHost(): CinematicHost;
   readonly data: WorldData;
   /** Debug access to the scooters. */
   readonly scooter: ScooterDebugApi;
@@ -120,6 +153,17 @@ export interface Game {
 
 /** Post settings of the tier that renders directly. */
 const POST_OFF = POST_TIERS.low;
+
+/** Input while a cinematic plays: nothing pressed. */
+const IDLE_INPUT: InputState = {
+  moveX: 0,
+  moveY: 0,
+  sprint: false,
+  lookX: 0,
+  lookY: 0,
+  zoom: 0,
+  interact: false,
+};
 
 /** Find a location by number, exact name or name fragment (case-insensitive). */
 export function findLocation(
@@ -289,11 +333,49 @@ export async function createGame(
   });
   /** Who the camera, the HUD and the shadows follow: the rider or the walking figure. */
   const subject = (): PlayerState => vehicles.riderState() ?? player.state;
+  const arrival = createArrivalTarget({
+    scene,
+    hudContainer,
+    baseUrl: assetBase,
+    heightAt: ctx.heightAt,
+    setTime: (hours) => game.setTime(hours),
+    setView: (view) => rig.setView(view),
+    photo: (pose) => rig.setPhoto(pose),
+    placeRider: (x, z, heading) => vehicles.placeRider(x, z, heading),
+    towPose: () => vehicles.towPose(),
+    setNpcHidden: (id, hidden) => {
+      npcs.setHidden(id, hidden);
+    },
+    setLabelsHidden: (hidden) => {
+      ctx.labelsHidden = hidden;
+    },
+    onError: warn,
+  });
   if (options.photo) rig.setPhoto(options.photo);
   const viewDirection = new Vector3();
+  let cinematic: CinematicControl | null = null;
+  let hudHidden = false;
+  const cinematicScale = new Vector3();
+
+  /** Copy the cinematic camera into the main camera. */
+  function followCinematic(view: PerspectiveCamera): void {
+    view.updateMatrixWorld();
+    view.matrixWorld.decompose(camera.position, camera.quaternion, cinematicScale);
+    if (camera.fov !== view.fov || camera.near !== view.near || camera.far !== view.far) {
+      camera.fov = view.fov;
+      camera.near = view.near;
+      camera.far = view.far;
+      camera.updateProjectionMatrix();
+    }
+  }
 
   /** Centre of the shadow area: the player, or what a detached camera looks at. */
   function updateFocus(): void {
+    if (cinematic?.camera) {
+      camera.getWorldDirection(viewDirection);
+      ctx.focus.copy(camera.position).addScaledVector(viewDirection, ctx.settings.shadowRangeM);
+      return;
+    }
     const pose = rig.getPhoto();
     if (!pose) {
       const { x, y, z } = subject();
@@ -355,7 +437,8 @@ export async function createGame(
     const dt = Math.min(Math.max(rawDt, 0), CONFIG.render.maxFrameDtS);
     if (rawDt > 0) fps += (1 / rawDt - fps) * 0.05;
 
-    const state = input.consume();
+    const raw = input.consume();
+    const state = cinematic ? IDLE_INPUT : raw;
     rig.applyInput(state.lookX, state.lookY, state.zoom);
     if (state.interact) vehicles.toggle();
     const forward = rig.forward();
@@ -376,13 +459,15 @@ export async function createGame(
     avatar.update(dt, { ...subject() });
     vehicles.update(dt, rig, state.lookX !== 0 || state.lookY !== 0);
     npcs.update(dt, subject());
+    arrival.update(dt, subject());
     const followed = subject();
     const shift = vehicles.viewOffset();
     rig.update(dt, { x: followed.x + shift.x, y: followed.y + shift.y, z: followed.z + shift.z });
+    if (cinematic?.camera) followCinematic(cinematic.camera);
     updateFocus();
     for (const layer of layers) layer.update?.(dt, ctx);
 
-    post.render(dt);
+    if (!cinematic || cinematic.render) post.render(dt);
     drawCalls = renderer.info.render.calls;
     triangles = renderer.info.render.triangles;
     const vehicleHud = vehicles.hud();
@@ -397,9 +482,38 @@ export async function createGame(
   }
   requestAnimationFrame(frame);
 
+  const cinematicHost: CinematicHost = {
+    scene,
+    camera,
+    renderer,
+    canvas,
+    heightAt: ctx.heightAt,
+    setCinematic(control: CinematicControl | null): void {
+      cinematic = control;
+      hudContainer.style.visibility = control || hudHidden ? 'hidden' : '';
+      for (const root of layerRoots.get('markers') ?? []) root.visible = control === null;
+      if (control) return;
+      camera.near = CONFIG.camera.nearM;
+      camera.far = CONFIG.camera.farM;
+      camera.updateProjectionMatrix();
+    },
+    placeRider(x: number, z: number, heading?: number): boolean {
+      if (heading !== undefined) return vehicles.placeRider(x, z, heading);
+      if (vehicles.riding) return vehicles.teleportRider(x, z);
+      if (!player.teleport(x, z) || !vehicles.debug.teleportTo(x, z)) return false;
+      return vehicles.debug.mount();
+    },
+    setTime: (hours) => game.setTime(hours),
+    setView: (view) => rig.setView(view),
+    setSaturation: (value) => post.setSaturation(value),
+    data,
+    handoverTarget: arrival.target,
+  };
+
   const game: Game = {
     data,
     scooter: vehicles.debug,
+    cinematicHost: () => cinematicHost,
     getState(): GameState {
       const { x, y, z, speed, onGround } = subject();
       return {
@@ -450,7 +564,8 @@ export async function createGame(
       return true;
     },
     hideHud(hidden: boolean): void {
-      hudContainer.style.visibility = hidden ? 'hidden' : '';
+      hudHidden = hidden;
+      hudContainer.style.visibility = hidden || cinematic ? 'hidden' : '';
     },
     setQuality(quality: Quality): Promise<void> {
       rebuilding = rebuilding.then(async () => {
@@ -482,6 +597,7 @@ export async function createGame(
       layers = [];
       post.dispose();
       input.dispose();
+      arrival.dispose();
       npcs.dispose();
       hud.dispose();
       vehicles.dispose();
