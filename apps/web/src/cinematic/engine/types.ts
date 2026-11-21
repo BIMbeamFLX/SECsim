@@ -139,8 +139,9 @@ export interface ShotSpec {
   /** Text while the shot waits for its set or the world, e.g. "Long tunnel." */
   hold?: string;
   /**
-   * Hold this shot until the world and every set are built. Loading blocks the main thread in
-   * long steps, so the shots after it run smoothly instead of stuttering through the load.
+   * Hold this shot until every studio set is built, so the studio shots after it run without
+   * a set loading in the middle. The world loads behind them; the first world shot waits for
+   * the world, its sets and the warm-up views (engine/readiness.ts).
    */
   waitAll?: boolean;
 }
@@ -179,6 +180,8 @@ export interface WorldHost {
   setView(view: { yaw?: number; pitch?: number; distance?: number }): void;
   /** Grade saturation of the main pass; false if the tier has no grade (CSS is used then). */
   setSaturation?(value: number): boolean;
+  /** Link the programs under object for the game's own frame (post target, scene lights). */
+  compile?(object: Object3D): Promise<void>;
 }
 
 /**

@@ -2,7 +2,9 @@ import {
   ACESFilmicToneMapping,
   Color,
   DirectionalLight,
+  type Material,
   MathUtils,
+  type Mesh,
   type Object3D,
   PCFShadowMap,
   PerspectiveCamera,
@@ -30,7 +32,15 @@ import { nearestWalkable, resolveArrival } from './player/shore';
 import { createPostPipeline, POST_TIERS, type PostSettings } from './render/post';
 import { measureObjects, type RenderStats } from './render/stats';
 import { textures } from './render/textures';
-import { precompileScene } from './render/warmup';
+import {
+  compileObjectAsync,
+  compileScene,
+  type HiddenUntilLinked,
+  hideUntilLinked,
+  type LightCounts,
+  precompileScene,
+  retainPrograms,
+} from './render/warmup';
 import { createHud } from './ui/hud';
 import { type LoadProgress, stepShare, yieldToPaint } from './ui/progress';
 import { createRng } from './util/random';
@@ -41,7 +51,10 @@ import { createFootprintIndex } from './world/footprints';
 import type { Road, WorldData, WorldLocation } from './world/format';
 import { gridFromWorld, heightAt } from './world/heightfield';
 import { createLayers } from './world/layers';
+import { landmarkPointLights } from './world/layers/landmarks';
 import { applyLandmarkSites } from './world/layers/landmarks/sites';
+import { propLampLights } from './world/layers/props';
+import { SKY_POINT_LIGHTS } from './world/layers/sky';
 import { buildPierColliders, createPierIndex, planWorldPiers } from './world/mesh/piers';
 import { sunDirection } from './world/sun';
 
@@ -125,6 +138,8 @@ export interface CinematicHost {
   readonly data: { readonly roads: readonly Road[]; readonly locations: readonly WorldLocation[] };
   /** Trailer, goal beacon and HUD line of the arrival handover. */
   readonly handoverTarget: HandoverTarget;
+  /** Link the programs under object for the game's frame: post target, scene lights. */
+  compile(object: Object3D): Promise<void>;
 }
 
 /** The running game. */
@@ -161,6 +176,14 @@ const POST_OFF: PostSettings = { ...POST_TIERS.low, enabled: false };
 
 /** Shares of the loading work: physics and textures, then layers, then shader programs. */
 const LOAD_SHARE = { layers: 0.15, shaders: 0.7 } as const;
+/**
+ * Once only slow programs outside ESSENTIAL_LAYERS are left, warm-up waits this long; then the
+ * frame starts and their materials stay hidden until linked (buildings: about 10 s on
+ * ANGLE/D3D11). Ground, sea and sky are always awaited.
+ */
+const LATE_PROGRAM_BUDGET_MS = 1000;
+/** Layers whose materials are always linked before the first frame. */
+const ESSENTIAL_LAYERS: ReadonlySet<string> = new Set(['sky', 'terrain', 'sea']);
 
 /** Input while a cinematic plays: nothing pressed. */
 const IDLE_INPUT: InputState = {
@@ -414,8 +437,30 @@ export async function createGame(
     for (const root of layerRoots.get('markers') ?? []) root.visible = visible;
   }
   let rebuilding: Promise<void> = Promise.resolve();
+  /** True when the frame draws the scene into a post target (programs without tone mapping). */
+  const offscreen = (quality: Quality): boolean =>
+    options.post !== false && POST_TIERS[quality].enabled;
+  /**
+   * Start linking the programs of a layer right after it is built, with dark stand-ins for the
+   * lights later layers add (street lamps, the landmark light), so the slow programs (terrain,
+   * buildings) link while the next layers build. warmUp() then waits only for what is left.
+   */
+  function compileEarly(layer: Layer, expected: LightCounts): void {
+    layer.update?.(0, ctx);
+    camera.updateMatrixWorld();
+    compileScene(renderer, scene, camera, offscreen(ctx.quality), { expected });
+  }
+  /** Spot and point lights of the finished scene with these layers. */
+  function finalLights(names: ReadonlySet<string>): LightCounts {
+    const landmarkLights = names.has('landmarks') ? landmarkPointLights(data.locations) : 0;
+    return {
+      spot: names.has('props') ? propLampLights(ctx.quality) : 0,
+      point: (names.has('sky') ? SKY_POINT_LIGHTS : 0) + landmarkLights,
+    };
+  }
   async function buildLayers(): Promise<void> {
     const next = await createLayers(options.layers);
+    const expected = finalLights(new Set(next.map((layer) => layer.name)));
     layerRoots.clear();
     for (const [index, layer] of next.entries()) {
       const done = index / Math.max(next.length, 1);
@@ -427,6 +472,7 @@ export async function createGame(
         layer.name,
         scene.children.filter((child) => !before.has(child)),
       );
+      compileEarly(layer, expected);
     }
     layers = next;
   }
@@ -435,16 +481,48 @@ export async function createGame(
     options.post === false ? POST_OFF : quality;
   let post = createPostPipeline(renderer, scene, camera, postTier(ctx.quality));
 
-  /** Link all shader programs of the scene; no frame renders meanwhile. */
+  /** Materials under the roots of the named layers, or of all other layers (except true). */
+  function layerMaterials(names: ReadonlySet<string>, except: boolean): Set<Material> {
+    const found = new Set<Material>();
+    for (const [name, roots] of layerRoots) {
+      if (names.has(name) === except) continue;
+      for (const root of roots) {
+        root.traverse((object) => {
+          const material = (object as Mesh).material as Material | Material[] | undefined;
+          if (Array.isArray(material)) for (const item of material) found.add(item);
+          else if (material) found.add(material);
+        });
+      }
+    }
+    return found;
+  }
+
+  /** Materials hidden until their programs link (see LATE_PROGRAM_BUDGET_MS). */
+  let lateMaterials: HiddenUntilLinked | null = null;
+
+  /** Link the shader programs of the scene; no frame renders meanwhile. */
   async function warmUp(): Promise<void> {
     progress('shaders', LOAD_SHARE.shaders);
     await yieldToPaint();
     updateFocus();
     for (const layer of layers) layer.update?.(0, ctx);
     camera.updateMatrixWorld();
-    await precompileScene(renderer, scene, camera, post.enabled, (step, done, total) =>
-      progress(`${step} ${done}/${total}`, stepShare(LOAD_SHARE.shaders, 1, done / total)),
+    lateMaterials?.dispose();
+    const essential = layerMaterials(ESSENTIAL_LAYERS, false);
+    const optional = layerMaterials(ESSENTIAL_LAYERS, true);
+    const { linking } = await precompileScene(
+      renderer,
+      scene,
+      camera,
+      post.enabled,
+      (step, done, total) =>
+        progress(`${step} ${done}/${total}`, stepShare(LOAD_SHARE.shaders, 1, done / total)),
+      {
+        budgetMs: LATE_PROGRAM_BUDGET_MS,
+        canDefer: (material) => optional.has(material) && !essential.has(material),
+      },
     );
+    lateMaterials = linking.length > 0 ? hideUntilLinked(renderer, linking) : null;
   }
   await warmUp();
 
@@ -467,8 +545,10 @@ export async function createGame(
   let triangles = 0;
   let last = performance.now();
   let running = true;
-  /** True while setQuality rebuilds the layers: frames skip rendering until shaders are linked. */
+  /** True while setQuality rebuilds the layers: frames skip all work until shaders are linked. */
   let paused = false;
+  /** Programs kept across setQuality, so a tier visited before links nothing again. */
+  const keptPrograms = new WeakSet<object>();
 
   function frame(now: number): void {
     if (!running) return;
@@ -476,6 +556,12 @@ export async function createGame(
     last = now;
     const dt = Math.min(Math.max(rawDt, 0), CONFIG.render.maxFrameDtS);
     if (rawDt > 0) fps += (1 / rawDt - fps) * 0.05;
+    if (paused) {
+      // The rebuild owns the main thread; nothing is drawn, so nothing moves either.
+      input.consume();
+      requestAnimationFrame(frame);
+      return;
+    }
 
     const raw = input.consume();
     const state = cinematic ? IDLE_INPUT : raw;
@@ -507,6 +593,7 @@ export async function createGame(
     updateFocus();
     for (const layer of layers) layer.update?.(dt, ctx);
 
+    if (lateMaterials?.update()) lateMaterials = null;
     if (!paused && (!cinematic || cinematic.render)) post.render(dt);
     drawCalls = renderer.info.render.calls;
     triangles = renderer.info.render.triangles;
@@ -548,6 +635,7 @@ export async function createGame(
     setSaturation: (value) => post.setSaturation(value),
     data,
     handoverTarget: arrival.target,
+    compile: (object) => compileObjectAsync(renderer, object, camera, post.enabled, scene),
   };
 
   const game: Game = {
@@ -617,6 +705,7 @@ export async function createGame(
           ctx.settings = CONFIG.quality[quality];
           const old = layers;
           layers = [];
+          retainPrograms(renderer, keptPrograms);
           for (const layer of old) layer.dispose();
           textures.setDefaultQuality(quality);
           textures.releaseExcept(quality);

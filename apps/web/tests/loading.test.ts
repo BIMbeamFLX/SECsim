@@ -1,0 +1,167 @@
+import {
+  Group,
+  type Material,
+  MeshBasicMaterial,
+  PointLight,
+  SpotLight,
+  type WebGLRenderer,
+} from 'three';
+import { describe, expect, it } from 'vitest';
+import { canRunShot, type LoadReadiness, nextSetToLoad } from '../src/cinematic/engine/readiness';
+import { buildTimeline } from '../src/cinematic/engine/timeline';
+import { INTRO_SHOTS } from '../src/cinematic/shots';
+import {
+  hideUntilLinked,
+  lightCounts,
+  missingLights,
+  onlyDeferrable,
+  retainPrograms,
+  standInLights,
+  waitForPrograms,
+} from '../src/render/warmup';
+import { loadingText, stepShare } from '../src/ui/progress';
+
+/** A renderer that only answers whether a material's program is linked. */
+function fakeRenderer(
+  ready: Set<Material>,
+  programs: { usedTimes: number }[] = [],
+): WebGLRenderer {
+  return {
+    properties: {
+      get: (material: Material) => ({ currentProgram: { isReady: () => ready.has(material) } }),
+    },
+    info: { programs },
+  } as unknown as WebGLRenderer;
+}
+
+const ALL_READY: LoadReadiness = { host: true, studio: true, world: true, own: true };
+
+describe('intro load order', () => {
+  it('starts the first shot once the studio sets are built, without the world', () => {
+    const first = INTRO_SHOTS[0];
+    expect(first.waitAll).toBe(true);
+    expect(canRunShot(first, { host: false, studio: true, world: false, own: true })).toBe(true);
+    expect(canRunShot(first, { host: true, studio: false, world: true, own: true })).toBe(false);
+  });
+
+  it('plays every studio shot before the first world shot while the world loads', () => {
+    const timeline = buildTimeline(INTRO_SHOTS);
+    const firstWorld = timeline.shots.findIndex((shot) => shot.stage === 'world');
+    expect(timeline.shots[firstWorld].id).toBe('s12');
+    expect(timeline.shots[firstWorld].startS).toBeGreaterThan(60);
+    const loading: LoadReadiness = { host: false, studio: true, world: false, own: true };
+    for (const shot of timeline.shots.slice(0, firstWorld)) {
+      expect(canRunShot(shot, loading)).toBe(true);
+    }
+  });
+
+  it('holds a world shot until the world, its sets and the warm-up views are ready', () => {
+    const world = INTRO_SHOTS.find((shot) => shot.stage === 'world');
+    if (!world) throw new Error('no world shot');
+    expect(canRunShot(world, { ...ALL_READY, host: false })).toBe(false);
+    expect(canRunShot(world, { ...ALL_READY, world: false })).toBe(false);
+    expect(canRunShot(world, { ...ALL_READY, own: false })).toBe(false);
+    expect(canRunShot(world, ALL_READY)).toBe(true);
+  });
+
+  it('builds one set at a time in the order of first appearance', () => {
+    const sets = [
+      { id: 'office', stage: 'studio' as const, status: 'new' as const },
+      { id: 'approach', stage: 'world' as const, status: 'new' as const },
+      { id: 'cabin', stage: 'studio' as const, status: 'new' as const },
+    ];
+    expect(nextSetToLoad(sets, false)).toBe('office');
+    expect(nextSetToLoad([{ ...sets[0], status: 'loading' }, ...sets.slice(1)], true)).toBeNull();
+    const officeDone = [{ ...sets[0], status: 'ready' as const }, ...sets.slice(1)];
+    expect(nextSetToLoad(officeDone, false)).toBe('cabin');
+    expect(nextSetToLoad(officeDone, true)).toBe('approach');
+  });
+});
+
+describe('early shader compile', () => {
+  it('counts visible spot and point lights only', () => {
+    const scene = new Group();
+    const hidden = new SpotLight();
+    hidden.visible = false;
+    scene.add(new SpotLight(), new SpotLight(), new PointLight(), hidden);
+    expect(lightCounts(scene)).toEqual({ spot: 2, point: 1 });
+  });
+
+  it('adds dark stand-ins for the lights still to come', () => {
+    const missing = missingLights({ spot: 4, point: 0 }, { spot: 1, point: 2 });
+    expect(missing).toEqual({ spot: 3, point: 0 });
+    const rig = standInLights(missing);
+    expect(lightCounts(rig)).toEqual(missing);
+    rig.traverse((object) => {
+      if (object instanceof SpotLight) {
+        expect(object.intensity).toBe(0);
+        expect(object.castShadow).toBe(false);
+      }
+    });
+  });
+
+  it('keeps each program alive once across rebuilds', () => {
+    const programs = [{ usedTimes: 1 }, { usedTimes: 3 }];
+    const kept = new WeakSet<object>();
+    const renderer = fakeRenderer(new Set(), programs);
+    expect(retainPrograms(renderer, kept)).toBe(2);
+    expect(retainPrograms(renderer, kept)).toBe(0);
+    expect(programs.map((program) => program.usedTimes)).toEqual([2, 4]);
+  });
+});
+
+describe('loading line', () => {
+  it('shows 100 % only when the last program is linked', () => {
+    expect(loadingText('shaders 75/76', stepShare(0.7, 1, 75 / 76))).toContain('(99 %)');
+    expect(loadingText('shaders 76/76', stepShare(0.7, 1, 1))).toContain('(100 %)');
+    expect(loadingText('sea', 0.29)).toContain('(29 %)');
+  });
+});
+
+describe('slow programs after the first frame', () => {
+  it('defers only when every pending program may be deferred', () => {
+    const ground = new MeshBasicMaterial();
+    const houses = new MeshBasicMaterial();
+    const optional = (material: Material): boolean => material === houses;
+    expect(onlyDeferrable([houses], optional)).toBe(true);
+    expect(onlyDeferrable([houses, ground], optional)).toBe(false);
+    expect(onlyDeferrable([], optional)).toBe(false);
+  });
+
+  it('waits for the ground, then hands the slow houses over after the budget', async () => {
+    const ground = new MeshBasicMaterial();
+    const houses = new MeshBasicMaterial();
+    const ready = new Set<Material>();
+    setTimeout(() => ready.add(ground), 40);
+    const start = performance.now();
+    const late = await waitForPrograms(fakeRenderer(ready), [ground, houses], undefined, {
+      budgetMs: 30,
+      canDefer: (material) => material === houses,
+    });
+    expect(late).toEqual([houses]);
+    expect(ready.has(ground)).toBe(true);
+    expect(performance.now() - start).toBeGreaterThanOrEqual(60);
+  });
+
+  it('waits for everything without a defer policy', async () => {
+    const houses = new MeshBasicMaterial();
+    const ready = new Set<Material>();
+    setTimeout(() => ready.add(houses), 30);
+    expect(await waitForPrograms(fakeRenderer(ready), [houses])).toEqual([]);
+  });
+
+  it('hides deferred materials until their program links', () => {
+    const houses = new MeshBasicMaterial();
+    const glass = new MeshBasicMaterial({ visible: false });
+    const ready = new Set<Material>();
+    const hidden = hideUntilLinked(fakeRenderer(ready), [houses, glass]);
+    expect(houses.visible).toBe(false);
+    expect(hidden.update()).toBe(false);
+    ready.add(houses);
+    ready.add(glass);
+    expect(hidden.update()).toBe(true);
+    expect(houses.visible).toBe(true);
+    expect(glass.visible).toBe(false);
+    expect(hidden.pending).toBe(0);
+  });
+});

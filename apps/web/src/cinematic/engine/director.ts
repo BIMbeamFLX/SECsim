@@ -18,6 +18,7 @@ import { createCore } from './core';
 import { createStudioGrade, type StudioGrade } from './grade';
 import { createOverlay, type Overlay } from './overlay';
 import { createPlaceholderScene } from './placeholder';
+import { canRunShot, nextSetToLoad } from './readiness';
 import { markIntroSeen, type StorageLike } from './storage';
 import {
   buildTimeline,
@@ -57,6 +58,8 @@ const WORLD_NEAR_M = 0.3;
 const WORLD_FAR_M = 40000;
 /** Frames each warm-up view is rendered. */
 const WARM_FRAMES = 3;
+/** Seconds between two warm-up frames drawn behind a playing studio shot. */
+const WARM_INTERVAL_S = 0.25;
 
 /** Settings of createIntro. */
 export interface IntroOptions {
@@ -67,8 +70,9 @@ export interface IntroOptions {
   /** Richer handover (trailer, goal); HandoverSpec is the fallback. */
   hooks?: HandoverHooks;
   /**
-   * World views rendered behind the black hold of a waitAll shot, so a cold shader cache
-   * stalls there and not in the middle of the film.
+   * World views rendered once the world is loaded: behind the studio shots, a few frames a
+   * second, or behind the black hold of the first world shot. A cold shader cache then stalls
+   * there and not in the middle of the film.
    */
   warmViews?: readonly WarmView[];
   /** Registered sets by scene id; missing ids get a placeholder. */
@@ -111,6 +115,7 @@ export function createIntro(options: IntroOptions): Intro {
   const reducedMotion = options.reducedMotion ?? false;
   const stageRiderS = timeline.shots.find((shot) => shot.stageRider)?.startS ?? null;
   const engineCamera = new PerspectiveCamera(45, 16 / 9, STUDIO_NEAR_M, WORLD_FAR_M);
+  const warmCamera = new PerspectiveCamera(45, 16 / 9, WORLD_NEAR_M, WORLD_FAR_M);
   const control: CinematicControl = { camera: null, render: false };
   const placeholders = new Set<string>();
   const pose: CameraPose = {
@@ -137,6 +142,7 @@ export function createIntro(options: IntroOptions): Intro {
   const studioStats = { calls: 0, triangles: 0 };
   const warmViews = options.warmViews ?? [];
   let warmFrame = 0;
+  let warmWaitS = 0;
   let resolveFinished: (value: { skipped: boolean }) => void = () => {};
   const finished = new Promise<{ skipped: boolean }>((resolve) => {
     resolveFinished = resolve;
@@ -144,11 +150,12 @@ export function createIntro(options: IntroOptions): Intro {
 
   const core = createCore(timeline, {
     isReady(shot: TimedShot): boolean {
-      if (shot.stage === 'world' && !host) return false;
-      if (shot.waitAll && (!setsReady() || warmFrame < warmViews.length * WARM_FRAMES)) {
-        return false;
-      }
-      return sets.get(shot.scene)?.status === 'ready';
+      return canRunShot(shot, {
+        host: host !== null,
+        studio: setsReady('studio'),
+        world: setsReady('world') && warmFrame >= warmViews.length * WARM_FRAMES,
+        own: sets.get(shot.scene)?.status === 'ready',
+      });
     },
     worldReady: () => host !== null,
     onShot(shot: TimedShot): void {
@@ -162,23 +169,45 @@ export function createIntro(options: IntroOptions): Intro {
     },
   });
 
-  function setsReady(): boolean {
-    return host !== null && [...sets.values()].every((set) => set.status === 'ready');
+  /** True when every set of the stage is built; world sets also need the host. */
+  function setsReady(stage: Stage): boolean {
+    if (stage === 'world' && host === null) return false;
+    return [...sets.values()].every((set) => set.stage !== stage || set.status === 'ready');
   }
 
-  /** Render the next warm-up view in the world, hidden under the black hold. */
-  function warmWorld(): boolean {
-    if (!host || core.phase !== 'holding' || !setsReady()) return false;
+  /** Build the next set in order; one at a time, so the first shot's set is ready first. */
+  function loadNextSets(): void {
+    for (;;) {
+      const id = nextSetToLoad([...sets.values()], host !== null);
+      const entry = id === null ? undefined : sets.get(id);
+      if (!entry) return;
+      initSet(entry);
+      if (entry.status === 'new') return;
+    }
+  }
+
+  /**
+   * Render the next warm-up view in the world: every frame under the black hold, or every
+   * WARM_INTERVAL_S behind a studio shot on screen (the studio canvas covers the world).
+   */
+  function warmWorld(dt: number, behindStudio: boolean): boolean {
+    if (!host || core.handedOver || !setsReady('world')) return false;
     const total = warmViews.length * WARM_FRAMES;
     if (warmFrame >= total) return false;
+    if (core.phase !== 'holding') {
+      if (!behindStudio || core.phase !== 'playing') return false;
+      warmWaitS -= dt;
+      if (warmWaitS > 0) return false;
+      warmWaitS = WARM_INTERVAL_S;
+    }
     const view = warmViews[Math.floor(warmFrame / WARM_FRAMES)];
     pose.position.set(...view.position);
     pose.look.set(...view.look);
     pose.fov = view.fov;
     pose.roll = 0;
-    applyPose(engineCamera, pose, WORLD_NEAR_M, WORLD_FAR_M);
-    for (const item of sets.values()) item.root.visible = false;
-    control.camera = engineCamera;
+    applyPose(warmCamera, pose, WORLD_NEAR_M, WORLD_FAR_M);
+    for (const item of sets.values()) if (item.stage === 'world') item.root.visible = false;
+    control.camera = warmCamera;
     control.render = true;
     warmFrame += 1;
     return true;
@@ -235,6 +264,7 @@ export function createIntro(options: IntroOptions): Intro {
       usePlaceholder(entry);
       void entry.scene.init(ctx).finally(() => {
         entry.status = 'ready';
+        loadNextSets();
       });
     };
     entry.scene
@@ -243,21 +273,33 @@ export function createIntro(options: IntroOptions): Intro {
       .then(() => {
         entry.status = 'ready';
       })
-      .catch(fallback);
+      .catch(fallback)
+      .finally(loadNextSets);
   }
 
   /**
-   * Link the set's shader programs before its first frame (parallel where the browser can):
-   * a synchronous link on first render blocks the main thread for up to seconds on ANGLE.
+   * Link the set's shader programs before its first frame, for the target its frames are drawn
+   * into (parallel where the browser can): a synchronous link on first render blocks the main
+   * thread for up to seconds on ANGLE. World sets compile only their own root, through the
+   * host, with the world's lights.
    */
   async function warmUp(entry: SetEntry, target: WebGLRenderer): Promise<void> {
-    const drawn = entry.scene.scene ?? entry.stageScene;
-    if (!drawn) return;
     const camera = entry.scene.camera ?? engineCamera;
+    const world = entry.stage === 'world' ? host : null;
+    const drawn = entry.scene.scene ?? entry.stageScene;
+    if (!world && !drawn) return;
     entry.root.visible = true;
     let pending: Promise<unknown>;
     try {
-      pending = target.compileAsync(drawn, camera);
+      if (world) {
+        pending = world.compile
+          ? world.compile(entry.root)
+          : target.compileAsync(entry.root, camera, world.scene);
+      } else if (grade && drawn) {
+        pending = grade.compile(drawn, camera);
+      } else {
+        pending = target.compileAsync(drawn as Scene, camera);
+      }
     } finally {
       entry.root.visible = false;
     }
@@ -291,7 +333,7 @@ export function createIntro(options: IntroOptions): Intro {
       if (entry.placeholder) placeholders.add(id);
       sets.set(id, entry);
     }
-    for (const entry of sets.values()) if (entry.stage === 'studio' || host) initSet(entry);
+    loadNextSets();
   }
 
   function disposeSets(): void {
@@ -385,10 +427,12 @@ export function createIntro(options: IntroOptions): Intro {
       seeked = false;
     }
     saturationNow = saturationAt(timeline, timeS);
+    let studioOnScreen = false;
     if (entry && ready && !core.handedOver) {
       const camera = cameraFor(entry, shot, localS);
       if (entry.stage === 'studio' || !host) {
         overlay.setStudioVisible(true);
+        studioOnScreen = true;
         control.render = false;
         control.camera = null;
         if (renderer && grade && entry.stageScene && !holding && !gate) {
@@ -415,7 +459,9 @@ export function createIntro(options: IntroOptions): Intro {
         setWorldSaturation(saturationNow);
       }
     }
-    if (warmWorld()) overlay.setStudioVisible(false);
+    if (warmWorld(dt, studioOnScreen && !holding && !gate) && holding) {
+      overlay.setStudioVisible(false);
+    }
     const fade = holding ? { color: 'black' as const, alpha: 1 } : fadeAt(timeline, timeS);
     overlay.setFade(fade.color, fade.alpha);
     overlay.setLetterbox(letterboxAt(timeline, timeS));
@@ -528,6 +574,7 @@ export function createIntro(options: IntroOptions): Intro {
     riderStaged = false;
     lastFilter = '';
     warmFrame = 0;
+    warmWaitS = 0;
     buildSets();
     if (host) host.setCinematic(control);
     window.addEventListener('keydown', onKeyDown, true);
@@ -633,11 +680,10 @@ export function createIntro(options: IntroOptions): Intro {
       host = world;
       if (core.phase === 'done') return;
       world.setTime(options.handover.hours);
-      // Link the world's programs early; the bay is first seen at shot 26.
-      void world.renderer.compileAsync(world.scene, world.camera).catch(() => undefined);
+      // The game linked its own programs before it attached; the world sets link theirs.
       if (running) {
         world.setCinematic(control);
-        for (const entry of sets.values()) initSet(entry);
+        loadNextSets();
       }
     },
     dispose(): void {

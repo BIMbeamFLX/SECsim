@@ -90,6 +90,8 @@ void main() {
 /** Render pass of the studio stage with a saturation control. */
 export interface StudioGrade {
   render(scene: Scene, camera: PerspectiveCamera, saturation: number, keepOrange: boolean): void;
+  /** Link the programs of a scene for this pass's target, so its first frame does not stall. */
+  compile(scene: Scene, camera: PerspectiveCamera): Promise<void>;
   dispose(): void;
 }
 
@@ -127,6 +129,17 @@ export function createStudioGrade(renderer: WebGLRenderer, msaa: number): Studio
       material.uniforms.uSaturation.value = saturation;
       material.uniforms.uKeep.value = keepOrange ? 1 : 0;
       quad.render(renderer);
+    },
+    async compile(scene, camera): Promise<void> {
+      const previous = renderer.getRenderTarget();
+      let pending: Promise<unknown>;
+      try {
+        renderer.setRenderTarget(target);
+        pending = renderer.compileAsync(scene, camera);
+      } finally {
+        renderer.setRenderTarget(previous);
+      }
+      await pending;
     },
     dispose(): void {
       target.dispose();

@@ -61,6 +61,11 @@ const PROP_SETTINGS: Record<
   high: { residentialLamps: true, spacingScale: 0.85, lights: 6, capacity: [800, 6000] },
 };
 
+/** Street lamp spot lights per tier; the warm-up compiles early programs for this count. */
+export function propLampLights(quality: Quality): number {
+  return PROP_SETTINGS[quality].lights;
+}
+
 /** True inside the footprint of a landmark building: it brings its own cafe furniture. */
 function landmarkTest(buildings: readonly Building[]): (x: number, z: number) => boolean {
   const rings = buildings.filter((b) => b.kind === LANDMARK_KIND).map((b) => b.ring);

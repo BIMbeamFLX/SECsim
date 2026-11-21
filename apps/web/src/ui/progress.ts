@@ -3,9 +3,9 @@
 /** Callback for a loading step: its label and the share of all loading work done, 0..1. */
 export type LoadProgress = (label: string, share: number) => void;
 
-/** Status line of the overlay for a step. */
+/** Status line of the overlay for a step; 100 % only once all work is done, never rounded up. */
 export function loadingText(label: string, share: number): string {
-  const percent = Math.round(Math.min(Math.max(share, 0), 1) * 100);
+  const percent = Math.floor(Math.min(Math.max(share, 0), 1) * 100 + 1e-9);
   return `Loading world ... ${label} (${percent} %)`;
 }
 

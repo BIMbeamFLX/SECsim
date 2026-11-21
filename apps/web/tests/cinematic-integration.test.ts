@@ -71,7 +71,7 @@ describe('intro integration', () => {
     }
   });
 
-  it('holds the first shot until the world and all sets are built', () => {
+  it('holds the first shot until the studio sets are built', () => {
     expect(INTRO_SHOTS[0].waitAll).toBe(true);
     expect(INTRO_SHOTS.filter((shot) => shot.waitAll)).toHaveLength(1);
   });

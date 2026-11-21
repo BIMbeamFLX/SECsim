@@ -18,7 +18,8 @@ export const INTRO_HANDOVER: HandoverSpec = {
 };
 
 /**
- * World views rendered behind the first hold: Funchal from the sea (shot 15), the airport
+ * World views rendered once the world is loaded, behind the studio shots or the hold before
+ * shot 12: Funchal from the sea (shot 15), the airport
  * (17 to 24), the coast road (25) and the bay from its east edge (26, 27). On a cold shader
  * cache the first look at each costs seconds of main thread time.
  */
