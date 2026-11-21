@@ -100,6 +100,8 @@ export const PIER = {
   /** Grid the decks and the rubble are cut on. */
   deckCellM: 6,
   rubbleCellM: 2.6,
+  /** Coarser rubble grid of the distant level of detail; render only, never collided. */
+  rubbleFarCellM: 6.5,
 } as const;
 
 /** Length of an open polyline, metres. */
@@ -758,14 +760,19 @@ export interface PierSolid {
   edgeBottom: Float32Array;
 }
 
-/** Build the solid of one plan; with the grid, decks and jetties drape exactly on the ground. */
+/**
+ * Build the solid of one plan; with the grid, decks and jetties drape exactly on the ground.
+ * far cuts rubble on a coarser grid for the distant level of detail (render only).
+ */
 export function buildPierSolid(
   plan: PierPlan,
   groundAt: GroundSampler,
   grid?: HeightGrid,
+  far = false,
 ): PierSolid {
   const draped = plan.kind === 'deck' || plan.kind === 'jetty';
-  const cell = isRubble(plan) ? PIER.rubbleCellM : PIER.deckCellM;
+  const rubbleCell = far ? PIER.rubbleFarCellM : PIER.rubbleCellM;
+  const cell = isRubble(plan) ? rubbleCell : PIER.deckCellM;
   const mesh =
     draped && grid
       ? tessellateOnTerrain(plan.ring, grid, plan.topY - PIER.drapeLiftM)
@@ -1144,11 +1151,12 @@ function addKerb(builder: Builder, solid: PierSolid, groundAt: GroundSampler, ti
   }
 }
 
-/** Render meshes of a set of solids, one per material; empty groups are left out. */
+/** Render meshes of a set of solids, one per material; kerbs only close up; no empty groups. */
 export function buildPierMeshes(
   solids: readonly PierSolid[],
   groundAt: GroundSampler,
   tiles: PierTileSizes,
+  kerbs = true,
 ): Partial<Record<PierMaterial, PierArrays>> {
   const builders: Record<PierMaterial, Builder> = {
     concrete: new Builder(),
@@ -1166,7 +1174,7 @@ export function buildPierMeshes(
     } else {
       addTop(builders.concrete, solid, tiles.concrete, false);
       addSides(builders.wall, solid, groundAt, tiles.wall, PIER.kerbHeightM);
-      addKerb(builders.concrete, solid, groundAt, tiles.concrete);
+      if (kerbs) addKerb(builders.concrete, solid, groundAt, tiles.concrete);
     }
   }
   const out: Partial<Record<PierMaterial, PierArrays>> = {};

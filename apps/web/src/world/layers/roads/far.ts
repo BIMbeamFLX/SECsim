@@ -48,6 +48,12 @@ function groupByTile(plans: readonly RoadPlan[]): Map<string, RoadPlan[]> {
   return tiles;
 }
 
+/** Distance class of a plan's far ribbon; stairs stay as a minor band so no slope opens up. */
+export function farClassOf(plan: RoadPlan): 'major' | 'minor' | null {
+  if (plan.mode === 'steps') return 'minor';
+  return plan.mode === 'surface' || plan.mode === 'tunnel' ? plan.style.far : null;
+}
+
 /** Simple ribbons of all ground-level roads of one distance class, one mesh per far tile. */
 export function buildFarRibbons(
   plans: readonly RoadPlan[],
@@ -56,9 +62,7 @@ export function buildFarRibbons(
   colours: Record<SurfaceId, readonly [number, number, number]>,
   options: FarOptions,
 ): FarTile[] {
-  const wanted = plans.filter(
-    (p) => (p.mode === 'surface' || p.mode === 'tunnel') && p.style.far === distanceClass,
-  );
+  const wanted = plans.filter((p) => farClassOf(p) === distanceClass);
   const out: FarTile[] = [];
   for (const [key, members] of groupByTile(wanted)) {
     const surfaceOf = new Map<Road, SurfaceId>();

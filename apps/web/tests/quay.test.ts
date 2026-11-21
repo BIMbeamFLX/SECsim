@@ -89,7 +89,12 @@ describe('quay solid', () => {
     for (const face of sea) {
       expect(face.nz).toBeGreaterThan(0.99);
       expect(heightAt(grid, face.ax, face.az)).toBeCloseTo(QUAY.waterlineM, 3);
-      expect([QUAY.harbourTopM, QUAY.townTopM]).toContain(face.topY);
+      expect(face.topY).toBeLessThanOrEqual(QUAY.harbourTopM + 1e-6);
+      expect(Math.min(face.topA, face.topB)).toBeGreaterThanOrEqual(QUAY.townTopM - 1e-6);
+      const x = Math.abs((face.ax + face.bx) / 2);
+      if (x < QUAY.harbourReachM - 15 || x > QUAY.harbourReachM + 30) {
+        expect([QUAY.harbourTopM, QUAY.townTopM]).toContain(face.topY);
+      }
       expect(face.lowA).toBeLessThan(-1);
     }
   });
@@ -119,5 +124,49 @@ describe('quay solid', () => {
       expect(hit?.distance ?? 0).toBeCloseTo(10 - shore, 1);
       physics.dispose();
     });
+  });
+});
+
+/** Largest step of a land-side face above the ground, at its ends and its middle. */
+function landStep(solid: ReturnType<typeof buildQuays>, at: typeof grid): number {
+  let worst = 0;
+  for (const f of solid.faces) {
+    if (f.sea) continue;
+    const mid = (f.topA + f.topB) / 2 - heightAt(at, (f.ax + f.bx) / 2, (f.az + f.bz) / 2);
+    const a = f.topA - heightAt(at, f.ax, f.az);
+    const b = f.topB - heightAt(at, f.bx, f.bz);
+    worst = Math.max(worst, a, b, mid);
+  }
+  return worst;
+}
+
+describe('quay ends over lower land', () => {
+  /** Low land at 0.5 m north of z = -8: the marina cap cannot reach the ground level. */
+  const low = makeGrid(81, 41, 8, 8, (_x, z) => (z <= -8 ? 0.5 : -1.5 - z * 0.02));
+  const lowSite = quaySiteOf(planPiers([PONTOON], low), low);
+  const planned = planQuayCaps(lowSite);
+  const solid = buildQuays(lowSite, planned);
+
+  it('ramps the cap down to a kerb instead of standing a block on the land', () => {
+    expect(solid.faces.some((f) => !f.sea)).toBe(true);
+    expect(landStep(solid, low)).toBeLessThanOrEqual(QUAY.kerbM + 1e-4);
+  });
+
+  it('keeps the cap at the quay level on the waterline and above the ground everywhere', () => {
+    expect(planned.capAt(20, -7)).toBeCloseTo(QUAY.harbourTopM, 5);
+    for (let i = 0; i < solid.vertices.length; i += 3) {
+      const [x, y, z] = [solid.vertices[i], solid.vertices[i + 1], solid.vertices[i + 2]];
+      expect(y).toBeGreaterThanOrEqual(heightAt(low, x, z) - 1e-4);
+      expect(y).toBeLessThanOrEqual(QUAY.harbourTopM + 1e-4);
+    }
+  });
+
+  it('tapers the sea wall to a kerb where the quay meets a natural shore', () => {
+    const sea = solid.faces.filter((f) => f.sea);
+    const end = sea.filter((f) => Math.abs((f.ax + f.bx) / 2) > 200);
+    expect(end.length).toBe(0);
+    const lowest = Math.min(...sea.map((f) => Math.min(f.topA, f.topB)));
+    expect(lowest).toBeGreaterThanOrEqual(QUAY.waterlineM + QUAY.kerbM - 1e-4);
+    expect(lowest).toBeLessThan(QUAY.townTopM);
   });
 });

@@ -21,7 +21,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type RAPIER from '@dimforge/rapier3d-compat';
-import type { Quality } from '../../config';
+import { CONFIG, type Quality } from '../../config';
 import type { PhysicsWorld } from '../../physics/world';
 import { NOISE_GLSL } from '../../render/noise.glsl';
 import type { TextureSet } from '../../render/textures';
@@ -48,7 +48,7 @@ import {
   planPiers,
   quaySiteOf,
 } from '../mesh/piers';
-import { buildQuayMeshes, buildQuays } from '../mesh/quay';
+import { buildQuayMeshes, buildQuays, splitQuaySolid } from '../mesh/quay';
 import { placeBoats } from './harbour/berths';
 import {
   BOAT_TYPES,
@@ -88,21 +88,26 @@ import {
 /** Amount of harbour furniture per quality tier. */
 const DETAIL: Record<Quality, { boats: number; rocks: number; tetrapods: number; posts: boolean }> =
   {
-    low: { boats: 70, rocks: 250, tetrapods: 0, posts: false },
+    low: { boats: 60, rocks: 250, tetrapods: 0, posts: false },
     medium: { boats: 190, rocks: 700, tetrapods: 240, posts: true },
     high: { boats: 320, rocks: 1800, tetrapods: 700, posts: true },
   };
+
+/** Single boulders and armour units hide beyond this; the rubble mound stays, metres. */
+const ARMOUR_FAR_M = 500;
 
 /** Location number of "Funchal Harbour and Marina", where the ship lies. */
 const HARBOUR_LOCATION_NR = 4;
 
 /** Distances of the real models: detailed boats and the detailed ship, metres. */
-const REAL_DETAIL: Record<Quality, { boatNearM: number; fineBoats: number; shipNearM: number }> =
-  {
-    low: { boatNearM: 16, fineBoats: 3, shipNearM: 35 },
-    medium: { boatNearM: 26, fineBoats: 4, shipNearM: 110 },
-    high: { boatNearM: 50, fineBoats: 16, shipNearM: 240 },
-  };
+export const REAL_DETAIL: Record<
+  Quality,
+  { boatNearM: number; fineBoats: number; shipNearM: number }
+> = {
+  low: { boatNearM: 16, fineBoats: 3, shipNearM: 15 },
+  medium: { boatNearM: 26, fineBoats: 4, shipNearM: 110 },
+  high: { boatNearM: 50, fineBoats: 16, shipNearM: 240 },
+};
 
 /** Share of the swell that moves the ship: less alongside a quay than at anchor. */
 const SHIP_SWELL_GAIN = { berthed: 0.22, anchored: 0.45 } as const;
@@ -275,6 +280,10 @@ export function createHarbourLayer(): Layer {
   const frustum = new Frustum();
   const projection = new Matrix4();
 
+  /**
+   * Jetties, decks, pontoons and rubble, one piece per chunk. Beyond the near range a piece
+   * draws its rubble on a coarser grid and leaves out the kerbs.
+   */
   function addStructures(
     ctx: WorldContext,
     group: ChunkGroup,
@@ -289,24 +298,38 @@ export function createHarbourLayer(): Layer {
     };
     const buckets = groupByChunk(solids, (solid) => ringCentre(solid.plan.ring));
     for (const bucket of buckets) {
-      const meshes = buildPierMeshes(bucket.items, ctx.heightAt, tiles);
-      const holder = new Group();
-      for (const name of Object.keys(meshes) as PierMaterial[]) {
-        const arrays = meshes[name];
-        if (!arrays) continue;
-        const mesh = new Mesh(geometryFromPier(arrays), materials[name]);
-        mesh.name = `piers-${name}`;
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-        holder.add(mesh);
-      }
-      group.add(`piers:${bucket.key}`, holder);
+      const far = bucket.items.map((solid) =>
+        solid.plan.kind === 'breakwater' || solid.plan.kind === 'groyne'
+          ? buildPierSolid(solid.plan, ctx.heightAt, ctx.grid, true)
+          : solid,
+      );
+      const levels = [
+        buildPierMeshes(bucket.items, ctx.heightAt, tiles),
+        buildPierMeshes(far, ctx.heightAt, tiles, false),
+      ].map((meshes, level) => {
+        const holder = new Group();
+        for (const name of Object.keys(meshes) as PierMaterial[]) {
+          const arrays = meshes[name];
+          if (!arrays) continue;
+          const mesh = new Mesh(geometryFromPier(arrays), materials[name]);
+          mesh.name = level === 0 ? `piers-${name}` : `piers-${name}-far`;
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          holder.add(mesh);
+        }
+        return holder;
+      });
+      group.add(`piers:${bucket.key}`, [
+        { object: levels[0], maxDistance: ctx.settings.lod.nearM },
+        { object: levels[1], maxDistance: Infinity },
+      ]);
     }
   }
 
   /**
    * Quay walls where the town meets the water: a masonry face on the waterline and a paved
-   * cap over the slope behind it, the same surfaces the physics world collides with.
+   * cap over the slope behind it, the same surfaces the physics world collides with. One piece
+   * per chunk, culled on its own; beyond the near range the faces lose coping and wet band.
    */
   function addQuays(
     ctx: WorldContext,
@@ -316,20 +339,32 @@ export function createHarbourLayer(): Layer {
     wallMaterial: Material,
   ): void {
     const solid = buildQuays(quaySiteOf(plans, ctx.grid));
-    const meshes = buildQuayMeshes(solid, ctx.data.meta.sea_level_m, {
+    const tiles = {
       cap: ctx.textures.get('concrete').repeatMeters,
       wall: ctx.textures.get('basalt_rock').repeatMeters,
-    });
-    for (const [name, arrays, material] of [
-      ['quay-cap', meshes.cap, capMaterial],
-      ['quay-wall', meshes.wall, wallMaterial],
-    ] as const) {
-      if (arrays.indices.length === 0) continue;
-      const mesh = new Mesh(geometryFromPier(arrays), material);
-      mesh.name = name;
-      mesh.castShadow = name === 'quay-wall';
-      mesh.receiveShadow = true;
-      group.add(name, mesh, { maxDistance: ctx.settings.lod.farM });
+    };
+    const seaY = ctx.data.meta.sea_level_m;
+    for (const piece of splitQuaySolid(solid, CONFIG.world.chunkSizeM)) {
+      const levels = [false, true].map((simple) => {
+        const meshes = buildQuayMeshes(piece.solid, seaY, tiles, simple);
+        const holder = new Group();
+        for (const [name, arrays, material] of [
+          ['quay-cap', meshes.cap, capMaterial],
+          ['quay-wall', meshes.wall, wallMaterial],
+        ] as const) {
+          if (arrays.indices.length === 0) continue;
+          const mesh = new Mesh(geometryFromPier(arrays), material);
+          mesh.name = simple ? `${name}-far` : name;
+          mesh.castShadow = name === 'quay-wall';
+          mesh.receiveShadow = true;
+          holder.add(mesh);
+        }
+        return holder;
+      });
+      group.add(`quay:${piece.key}`, [
+        { object: levels[0], maxDistance: ctx.settings.lod.nearM },
+        { object: levels[1], maxDistance: ctx.settings.lod.farM },
+      ]);
     }
   }
 
@@ -353,7 +388,7 @@ export function createHarbourLayer(): Layer {
     const scale = new Vector3();
     const axis = new Vector3();
     const tint = new Color();
-    const far = ctx.settings.lod.midM * 1.4;
+    const far = Math.min(ctx.settings.lod.midM * 1.4, ARMOUR_FAR_M);
     const used = new Set<BufferGeometry>();
 
     for (const plan of rubble) {
@@ -541,9 +576,17 @@ export function createHarbourLayer(): Layer {
       const coarse = buildBoatModel(type, false).geometry();
       for (const bucket of groupByChunk(ofType, (boat) => ({ x: boat.x, z: boat.z }))) {
         const offsets = bucket.items.map(() => phases.next());
-        const levels = [fine, coarse].map((geometry) =>
-          createBoatInstances(geometry.clone(), material, bucket.items, seaY, (i) => offsets[i]),
-        );
+        const levels = [fine, coarse].map((geometry, lod) => {
+          const mesh = createBoatInstances(
+            geometry.clone(),
+            material,
+            bucket.items,
+            seaY,
+            (i) => offsets[i],
+          );
+          mesh.name = `boats-${type}-${lod === 0 ? 'fine' : 'coarse'}`;
+          return mesh;
+        });
         const bounds = new Box3();
         for (const boat of bucket.items) {
           bounds.expandByPoint(new Vector3(boat.x - 8, seaY - 2, boat.z - 8));

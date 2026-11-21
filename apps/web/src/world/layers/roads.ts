@@ -26,7 +26,7 @@ import {
 import { createRoadMaterials, type RoadMaterials } from './roads/materials';
 import { planRoads, type RoadPlan } from './roads/network';
 import type { OccupancyTest } from './roads/occupancy';
-import { buildSteps, createStairBlocker } from './roads/steps';
+import { buildStairRamp, buildSteps, createStairBlocker } from './roads/steps';
 import { SURFACES, type SurfaceId } from './roads/style';
 import { buildTileSurfaces, type SurfaceArrays, type TileSurfaces } from './roads/surface';
 import { indexTiles, type RoadTile } from './roads/tiles';
@@ -186,6 +186,18 @@ export function createRoadsLayer(): Layer {
       steps.receiveShadow = true;
       steps.castShadow = true;
       state.near.add(steps);
+    }
+    // Mid range: one shaded ramp per flight, so the stairs do not open up as gaps in the slope.
+    const ramps = new MeshBuilder();
+    for (const index of tile.members) {
+      const plan = plans[index];
+      if (plan.mode === 'steps') buildStairRamp(plan, ctx.heightAt, ramps, inside, stairBlocker);
+    }
+    if (ramps.triangleCount > 0) {
+      const steps = new Mesh(geometryFromArrays(ramps.toArrays()), materials.steps);
+      steps.name = `roads-steps-mid-${tile.key}`;
+      steps.receiveShadow = true;
+      state.mid.add(steps);
     }
     const wallBuilder = new MeshBuilder();
     for (const index of tile.members) {

@@ -4,7 +4,9 @@ import { heightAt } from '../src/world/heightfield';
 import { MeshBuilder } from '../src/world/layers/roads/builder';
 import { createDrapeGrid } from '../src/world/layers/roads/drape';
 import { planRoads, type GroundAt } from '../src/world/layers/roads/network';
+import { buildFarRibbons, farClassOf } from '../src/world/layers/roads/far';
 import {
+  buildStairRamp,
   buildStairRamps,
   buildSteps,
   createStairBlocker,
@@ -112,5 +114,55 @@ describe('stair treads over falling ground', () => {
     const end = profile[profile.length - 1];
     expect(end.y).toBeCloseTo(ledge(12, 0) + TREAD_LIFT_M, 6);
     expect(profile[0].y).toBeCloseTo(steps[0].level, 6);
+  });
+});
+
+describe('stairs at mid and far range', () => {
+  const plans = planRoads([street, stairs], ground);
+  const plan = plans[1];
+  const onWay = createStairBlocker(plans);
+  const steps = layoutSteps(plan, ground, stairSpan(plan, onWay));
+
+  it('stands in a shaded ramp with fewer triangles for the flight at mid range', () => {
+    const full = new MeshBuilder();
+    buildSteps(plan, ground, full, undefined, onWay);
+    const ramp = new MeshBuilder();
+    expect(buildStairRamp(plan, ground, ramp, undefined, onWay)).toBe(steps.length);
+    expect(ramp.triangleCount).toBeLessThan(full.triangleCount * 0.5);
+    const { positions, normals, colors } = ramp.toArrays();
+    const low = steps[0].level - TREAD_LIFT_M - 0.3;
+    const high = steps[steps.length - 1].level + 0.01;
+    const shades = new Set<number>();
+    for (let v = 0; v < positions.length / 3; v += 1) {
+      if (normals[v * 3 + 1] < 0.5) continue;
+      expect(positions[v * 3 + 1]).toBeGreaterThanOrEqual(low);
+      expect(positions[v * 3 + 1]).toBeLessThanOrEqual(high);
+      expect(positions[v * 3 + 2]).toBeLessThan(-STREET_HALF_M + 0.11);
+      shades.add(Math.round(colors[v * 3] * 20));
+    }
+    expect(shades.size).toBeGreaterThan(2);
+  });
+
+  it('builds each tread once when a flight crosses tiles', () => {
+    const north = new MeshBuilder();
+    const south = new MeshBuilder();
+    const a = buildStairRamp(plan, ground, north, (_x, z) => z < -12, onWay);
+    const b = buildStairRamp(plan, ground, south, (_x, z) => z >= -12, onWay);
+    expect(a + b).toBe(steps.length);
+    expect(a).toBeGreaterThan(0);
+    expect(b).toBeGreaterThan(0);
+  });
+
+  it('keeps a band of every flight in the far ribbons', () => {
+    expect(farClassOf(plan)).toBe('minor');
+    const colours = { asphalt: [0, 0, 0], cobble: [1, 1, 1] } as unknown as Parameters<
+      typeof buildFarRibbons
+    >[3];
+    const options = { sampleSpacingM: 10, stripWidthM: 6.5, liftM: 0.5 };
+    const only = planRoads([stairs], ground);
+    const tiles = buildFarRibbons(only, 'minor', ground, colours, options);
+    expect(tiles.length).toBe(1);
+    expect(tiles[0].arrays.indices.length).toBeGreaterThan(0);
+    expect(buildFarRibbons(only, 'major', ground, colours, options)).toEqual([]);
   });
 });

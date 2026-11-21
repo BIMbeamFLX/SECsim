@@ -203,6 +203,91 @@ export function buildSteps(
   return built;
 }
 
+/** Longest run of treads one side skirt of the mid-range ramp spans, metres. */
+const RAMP_SKIRT_SPAN_M = 4;
+
+/**
+ * Mid-range stand-in for a staircase: one sloped quad per tread through the tread centres,
+ * light at the nose and dark towards the next riser, so the flight still reads as steps, and
+ * side skirts into the ground every few metres. Same span and inside test as buildSteps; about
+ * a third of its triangles. Returns the number of treads built.
+ */
+export function buildStairRamp(
+  plan: RoadPlan,
+  groundAt: GroundAt,
+  builder: MeshBuilder,
+  inside?: (x: number, z: number) => boolean,
+  onWay?: OccupancyTest,
+): number {
+  const span = stairSpan(plan, onWay);
+  const steps = layoutSteps(plan, groundAt, span);
+  if (steps.length === 0) return 0;
+  const half = plan.style.widthM / 2;
+  const rising = steps[steps.length - 1].level >= steps[0].level;
+  const foot = (at: number, level: number): number => {
+    const p = pointAt(plan.line, plan.cum, at);
+    return Math.min(level, groundAt(p.x, p.z) + TREAD_LIFT_M);
+  };
+  /** Ramp height at the edge between tread k - 1 and tread k (k = 0 and n are the ends). */
+  const edgeY = (k: number): number => {
+    if (k === 0) return rising ? foot(span.from, steps[0].level) : steps[0].level;
+    if (k === steps.length) {
+      const last = steps[k - 1];
+      return rising ? last.level : foot(last.at + last.run, last.level);
+    }
+    return (steps[k - 1].level + steps[k].level) / 2;
+  };
+  const corners = (k: number): [Vec3, Vec3] => {
+    const at = k < steps.length ? steps[k].at : steps[k - 1].at + steps[k - 1].run;
+    const p = pointAt(plan.line, plan.cum, at);
+    const y = edgeY(k);
+    return [
+      [p.x + p.tz * half, y, p.z - p.tx * half],
+      [p.x - p.tz * half, y, p.z + p.tx * half],
+    ];
+  };
+  let built = 0;
+  let skirtFrom = -1;
+  const skirt = (from: number, to: number): void => {
+    const [l0, r0] = corners(from);
+    const [l1, r1] = corners(to);
+    const p = pointAt(plan.line, plan.cum, steps[from].at);
+    const low = shade(0.36);
+    const side = shade(0.58);
+    for (const [a, b, out] of [
+      [l0, l1, [p.tz, 0, -p.tx]],
+      [r0, r1, [-p.tz, 0, p.tx]],
+    ] as [Vec3, Vec3, Vec3][]) {
+      const ya = Math.min(groundAt(a[0], a[2]), a[1]) - SKIRT_DEPTH_M;
+      const yb = Math.min(groundAt(b[0], b[2]), b[1]) - SKIRT_DEPTH_M;
+      builder.quadFacing([a[0], ya, a[2]], [b[0], yb, b[2]], b, a, out, low, side);
+    }
+  };
+  for (let k = 0; k < steps.length; k += 1) {
+    const step = steps[k];
+    const centre = pointAt(plan.line, plan.cum, step.at + step.run / 2);
+    if (inside && !inside(centre.x, centre.z)) {
+      if (skirtFrom >= 0) skirt(skirtFrom, k);
+      skirtFrom = -1;
+      continue;
+    }
+    built += 1;
+    const [l0, r0] = corners(k);
+    const [l1, r1] = corners(k + 1);
+    const tone = 0.86 + 0.2 * hash2(plan.index, k, 77);
+    const nose = shade(tone * 1.05);
+    const inner = shade(tone * 0.7);
+    builder.quadFacing(l0, r0, r1, l1, UP, rising ? nose : inner, rising ? inner : nose);
+    if (skirtFrom < 0) skirtFrom = k;
+    if (step.at + step.run - steps[skirtFrom].at >= RAMP_SKIRT_SPAN_M) {
+      skirt(skirtFrom, k + 1);
+      skirtFrom = -1;
+    }
+  }
+  if (skirtFrom >= 0) skirt(skirtFrom, steps.length);
+  return built;
+}
+
 /** Triangle mesh of one staircase for the physics world. */
 export interface StairCollider {
   id: string | number;
