@@ -46,7 +46,7 @@ import {
   precompileScene,
   retainPrograms,
 } from './render/warmup';
-import { createHud } from './ui/hud';
+import { createHud, joinHints } from './ui/hud';
 import { type LoadProgress, stepShare, yieldToPaint } from './ui/progress';
 import { createRng } from './util/random';
 import { createVehicles, type ScooterDebugApi } from './vehicles';
@@ -367,6 +367,7 @@ export async function createGame(
     nearestFree: (x, z) => nearestWalkable(grid, x, z, undefined, isBlocked),
     onError: warn,
     labelsHidden: () => ctx.labelsHidden === true,
+    ownHint: false,
   });
   const vehicles = await createVehicles({
     scene,
@@ -655,7 +656,8 @@ export async function createGame(
       fps,
       seaLevel: data.meta.sea_level_m,
       vehicleKmh: vehicleHud.kmh,
-      prompt: minigames.prompt() ?? vehicleHud.prompt ?? story.prompt(),
+      // One prompt line: what E does here, then whom T talks to.
+      prompt: joinHints(minigames.prompt() ?? vehicleHud.prompt ?? story.prompt(), npcs.hint()),
       objective: story.objective(),
     });
     requestAnimationFrame(frame);

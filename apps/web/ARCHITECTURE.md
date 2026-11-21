@@ -117,7 +117,8 @@ when the camera or the light moved.
   depth-tested, so walls and buildings hide them (Felix 2026-11-21), lifted clear of the roofs
   at their axis (`labelLiftM`), sized by distance (`labelScale`) and decluttered in screen
   space. While a goal beacon names a place (`setSuppressedMarkerLabels`), its label and pillar
-  are hidden. Goal beacon labels are depth-tested too.
+  are hidden. The label of a spot beacon (table tennis) is depth-tested too; a town waypoint
+  (flat, cowork, `WAYPOINT_HEIGHT_M`) stays readable through walls.
 
 ## Chunks
 

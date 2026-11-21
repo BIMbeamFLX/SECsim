@@ -16,7 +16,7 @@ import {
   stepsBetween,
   viewYawAwayFrom,
 } from '../src/objectives/logic';
-import { helpText, statusLines } from '../src/ui/hud';
+import { helpText, joinHints, statusLines } from '../src/ui/hud';
 import { setSuppressedMarkerLabels, suppressedMarkerLabels } from '../src/world/layers/markers';
 
 const A: ObjectiveDef = {
@@ -480,5 +480,15 @@ describe('marker label suppression', () => {
     expect(suppressedMarkerLabels(scene)).toEqual([3]);
     setSuppressedMarkerLabels(scene, []);
     expect(suppressedMarkerLabels(scene)).toEqual([]);
+  });
+});
+
+describe('hud prompt line', () => {
+  it('puts the E hint and the talk hint on one line', () => {
+    expect(joinHints('E: play table tennis with Pablo', 'T: talk to Gigi')).toBe(
+      'E: play table tennis with Pablo   T: talk to Gigi',
+    );
+    expect(joinHints(null, 'T: talk to Gigi')).toBe('T: talk to Gigi');
+    expect(joinHints('', null)).toBeNull();
   });
 });

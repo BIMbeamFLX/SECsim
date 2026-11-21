@@ -160,6 +160,9 @@ export function beaconFade(distanceM: number, ringM: number): number {
   return t * t * (3 - 2 * t);
 }
 
+/** Beacons at least this tall are town waypoints whose label shows through walls, metres. */
+export const WAYPOINT_HEIGHT_M = 50;
+
 /** Build the goal beacon for a label; heightM is the column height, ringM the ring radius. */
 export function createBeacon(kit: Kit, label: string, heightM = 220, ringM = 6): Beacon {
   const object = new Group();
@@ -216,8 +219,9 @@ export function createBeacon(kit: Kit, label: string, heightM = 220, ringM = 6):
           map: texture,
           transparent: true,
           depthWrite: false,
-          // Walls and buildings hide goal labels like place labels (Felix, 2026-11-21).
-          depthTest: true,
+          // A spot beacon's label hides behind walls like place labels (Felix, 2026-11-21);
+          // a town waypoint (flat, cowork) stays readable over the roofs.
+          depthTest: heightM < WAYPOINT_HEIGHT_M,
           sizeAttenuation: false,
           fog: false,
         }),

@@ -52,6 +52,8 @@ export interface NpcSystemOptions {
   onError?: (message: string) => void;
   /** True while world-space name tags should be hidden, e.g. with the HUD off. */
   labelsHidden?: () => boolean;
+  /** False: draw no talk hint; the game shows hint() in its own prompt line. Default true. */
+  ownHint?: boolean;
 }
 
 /** All NPCs of the world: figures, colliders, name tags and dialogs. */
@@ -60,6 +62,8 @@ export interface NpcSystem {
   update(dt: number, player: GroundPoint): void;
   /** Talk to the nearest NPC in range, as the talk key does; returns the line shown. */
   talk(): string | null;
+  /** Talk hint for the NPC in range, e.g. "T: talk to Gigi"; null if none. */
+  hint(): string | null;
   list(): NpcInfo[];
   /** Hide an NPC (figure, collider, talk) or show it again; false if the id is unknown. */
   setHidden(id: string, hidden: boolean): boolean;
@@ -118,7 +122,7 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
   const hint = document.createElement('div');
   hint.className = 'hud-panel';
   hint.style.cssText = 'left:50%;bottom:72px;transform:translateX(-50%);display:none';
-  hudContainer.append(hint);
+  if (options.ownHint !== false) hudContainer.append(hint);
   let hintText = '';
 
   for (const def of options.defs ?? NPCS) {
@@ -254,6 +258,7 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
       }
     },
     talk,
+    hint: () => (hintText === '' ? null : hintText),
     setHidden(id: string, hidden: boolean): boolean {
       const npc = npcs.find((item) => item.def.id === id);
       if (!npc) return false;

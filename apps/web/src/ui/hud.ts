@@ -69,6 +69,12 @@ function formatDistance(metres: number): string {
   return metres >= 1000 ? `${(metres / 1000).toFixed(2)} km` : `${Math.round(metres)} m`;
 }
 
+/** Two HUD hints on one line; null when both are missing. */
+export function joinHints(first: string | null, second: string | null): string | null {
+  const parts = [first, second].filter((part): part is string => part !== null && part !== '');
+  return parts.length > 0 ? parts.join('   ') : null;
+}
+
 /** Controls for the current way of moving: riding a scooter or on foot. */
 export function helpText(riding: boolean): string {
   const move = riding
