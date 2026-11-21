@@ -14,12 +14,19 @@ import {
   blueHour,
   exposureFactor,
   groundLight,
+  GUIDE_FADE_END_M,
+  GUIDE_FADE_START_M,
+  GUIDE_SCREEN,
+  guideLight,
   HDRI_SHARE,
   hdriWeights,
   lampsOn,
   luminance,
   MAX_EXPOSURE_FACTOR,
   MOON_IRRADIANCE,
+  MOON_STEADY_SINE,
+  moonKeyIntensity,
+  nightBrightness,
   NIGHT_ZENITH,
   REFERENCE_FILL,
   sceneLight,
@@ -58,7 +65,6 @@ function lightAt(hours: number): SceneLight {
   for (const c of [0, 1, 2] as const) {
     sky[c] = gain * irradiance[c] + Math.PI * (NIGHT_ZENITH[c] + BLUE_HOUR_ZENITH[c] * blue);
   }
-  const daylight = smooth(-0.08, 0.18, sun.y);
   const sunKey = SUN_IRRADIANCE * strongest;
   const keyIsMoon = sunKey <= 0.02;
   let key: Rgb = [
@@ -71,15 +77,23 @@ function lightAt(hours: number): SceneLight {
     const moon = moonState(hours, DEFAULT_SKY_DATE);
     const up = smooth(-0.02, 0.12, moon.direction.y);
     const strength = MOON_IRRADIANCE * moon.illumination * up * smooth(0.02, 0.14, -elevation);
-    key = [strength, strength, strength];
     keyElevation = Math.asin(moon.direction.y);
+    const intensity = moonKeyIntensity(strength, keyElevation);
+    key = [intensity, intensity, intensity];
   }
-  return sceneLight({ key, keyElevation, keyIsMoon, sky, lamps: lampsOn(daylight) });
+  return sceneLight({ key, keyElevation, keyIsMoon, sky });
 }
 
 /** Brightness on screen of open and of shaded level ground, relative units. */
 function brightness(light: SceneLight): { open: number; shade: number } {
   return { open: light.exposure * light.open, shade: light.exposure * light.fill };
+}
+
+/** Same, next to the player: the guide light adds to both, follow camera 6 m away. */
+function brightnessNearPlayer(light: SceneLight): { open: number; shade: number } {
+  const guide = light.exposure * guideLight(light, 6);
+  const plain = brightness(light);
+  return { open: plain.open + guide, shade: plain.shade + guide };
 }
 
 /** Key and model sky for a sun elevation, as the sky layer derives them. */
@@ -173,7 +187,7 @@ describe('exposure', () => {
     const sunset = brightness(lightAt(19));
     const night = brightness(lightAt(22));
     expect(sunset.shade).toBeLessThan(noon.shade);
-    expect(sunset.shade).toBeGreaterThan(night.shade * 1.3);
+    expect(sunset.shade).toBeGreaterThan(night.shade * 1.2);
     expect(sunset.open).toBeGreaterThan(night.open);
   });
 
@@ -181,50 +195,69 @@ describe('exposure', () => {
     const noon = brightness(lightAt(13));
     const night = brightness(lightAt(22));
     expect(night.open / noon.open).toBeLessThan(0.1);
-    expect(night.shade / noon.shade).toBeLessThan(0.4);
+    expect(night.shade / noon.shade).toBeLessThan(0.6);
     expect(night.shade).toBeGreaterThan(0);
+  });
+
+  it('keeps the night playable: ground away from lamps stays readable (Felix 2026-11-21)', () => {
+    const noon = brightness(lightAt(13));
+    for (const hours of [21, 22, 23, 0, 2, 4]) {
+      const night = brightness(lightAt(hours));
+      expect(night.open / noon.open, `open at ${hours} h`).toBeGreaterThan(0.08);
+      expect(night.shade / noon.shade, `shade at ${hours} h`).toBeGreaterThan(0.5);
+    }
+  });
+
+  it('never brightens from 20:00 to 22:00, with or without the guide light', () => {
+    let last = brightness(lightAt(20));
+    let lastNear = brightnessNearPlayer(lightAt(20));
+    for (let minutes = 20 * 60 + 5; minutes <= 22 * 60; minutes += 5) {
+      const light = lightAt(minutes / 60);
+      const now = brightness(light);
+      const near = brightnessNearPlayer(light);
+      const pairs: [number, number, string][] = [
+        [now.open, last.open, 'open'],
+        [now.shade, last.shade, 'shade'],
+        [near.open, lastNear.open, 'open near the player'],
+        [near.shade, lastNear.shade, 'shade near the player'],
+      ];
+      for (const [value, before, what] of pairs) {
+        expect(value, `${what} at ${minutes} min`).toBeLessThanOrEqual(before * (1 + 1e-9));
+      }
+      last = now;
+      lastNear = near;
+    }
   });
 
   it('lets the moon light the ground without making the picture brighter', () => {
     const sky: Rgb = [0.02, 0.025, 0.04];
-    const dark = sceneLight({ key: [0, 0, 0], keyElevation: 0.8, keyIsMoon: true, sky, lamps: 1 });
-    const lit = sceneLight({
-      key: [0.06, 0.06, 0.06],
-      keyElevation: 0.8,
-      keyIsMoon: true,
-      sky,
-      lamps: 1,
-    });
+    const dark = sceneLight({ key: [0, 0, 0], keyElevation: 0.8, keyIsMoon: true, sky });
+    const lit = sceneLight({ key: [0.06, 0.06, 0.06], keyElevation: 0.8, keyIsMoon: true, sky });
     expect(lit.open).toBeGreaterThan(dark.open);
     expect(lit.exposure * lit.open).toBeCloseTo(dark.exposure * dark.open, 9);
     expect(lit.exposure * lit.fill).toBeLessThan(dark.exposure * dark.fill);
   });
 
-  it('only tops the sky fill up with town light, never past the lamps', () => {
+  it('only tops the sky fill up to the town floor, never past it', () => {
+    const dark = (sky: Rgb): SceneLight =>
+      sceneLight({ key: [0, 0, 0], keyElevation: 0, keyIsMoon: true, sky });
     const bright = sceneLight({
       key: [0, 0, 0],
       keyElevation: 0,
       keyIsMoon: false,
       sky: [1, 1, 1],
-      lamps: 1,
     });
     expect(luminance(bright.town)).toBe(0);
-    const dark = sceneLight({
-      key: [0, 0, 0],
-      keyElevation: 0,
-      keyIsMoon: true,
-      sky: [0, 0, 0],
-      lamps: 1,
-    });
-    expect(luminance(dark.town)).toBeCloseTo(luminance(TOWN_LIGHT), 9);
-    const off = sceneLight({
-      key: [0, 0, 0],
-      keyElevation: 0,
-      keyIsMoon: true,
-      sky: [0, 0, 0],
-      lamps: 0,
-    });
-    expect(luminance(off.town)).toBe(0);
+    expect(luminance(dark([0, 0, 0]).town)).toBeCloseTo(luminance(TOWN_LIGHT), 9);
+    expect(dark([0, 0, 0]).fill).toBeCloseTo(luminance(TOWN_LIGHT), 9);
+    expect(dark([0.05, 0.05, 0.05]).fill).toBeCloseTo(luminance(TOWN_LIGHT), 9);
+  });
+
+  it('keeps the night light near neutral, so red roofs do not glow', () => {
+    const [r, g, b] = TOWN_LIGHT;
+    expect(r / g).toBeLessThan(1);
+    expect(b / g).toBeGreaterThan(1);
+    expect(b / r).toBeLessThan(1.4);
   });
 
   it('adapts gradually and snaps after a jump in time', () => {
@@ -237,6 +270,68 @@ describe('exposure', () => {
     expect(adaptExposure(0, 2.5, 0.016)).toBe(2.5);
     expect(adaptExposure(1, 2.5, 5)).toBe(2.5);
     expect(adaptExposure(1, 2.5, 0)).toBe(2.5);
+  });
+});
+
+describe('moon', () => {
+  it('lights level ground steadily once it is high', () => {
+    const level = (elevation: number): number =>
+      moonKeyIntensity(1, elevation) * Math.sin(elevation);
+    const steady = Math.asin(MOON_STEADY_SINE);
+    expect(level(steady + 0.2)).toBeCloseTo(MOON_STEADY_SINE, 9);
+    expect(level(Math.PI / 2)).toBeCloseTo(MOON_STEADY_SINE, 9);
+    expect(level(steady - 0.2)).toBeLessThan(MOON_STEADY_SINE);
+    expect(moonKeyIntensity(1, steady - 0.2)).toBe(1);
+  });
+});
+
+describe('guide light', () => {
+  it('is off by day and at full strength at night', () => {
+    expect(guideLight(lightAt(13), 6)).toBe(0);
+    expect(guideLight(lightAt(17), 6)).toBe(0);
+    const night = lightAt(22);
+    expect(night.exposure * guideLight(night, 6)).toBeCloseTo(GUIDE_SCREEN, 9);
+  });
+
+  it('fades out when the camera is far from the figure', () => {
+    const night = lightAt(22);
+    const full = guideLight(night, GUIDE_FADE_START_M);
+    expect(full).toBeGreaterThan(0);
+    expect(guideLight(night, (GUIDE_FADE_START_M + GUIDE_FADE_END_M) / 2)).toBeLessThan(full);
+    expect(guideLight(night, GUIDE_FADE_END_M)).toBe(0);
+  });
+
+  it('never makes open ground next to the player brighter through the dusk', () => {
+    const tolerance = 1.005;
+    let last = brightnessNearPlayer(lightAt(16.5));
+    for (let minutes = 16.5 * 60 + 5; minutes <= 22 * 60; minutes += 5) {
+      const now = brightnessNearPlayer(lightAt(minutes / 60));
+      expect(now.open, `open at ${minutes} min`).toBeLessThanOrEqual(last.open * tolerance);
+      last = now;
+    }
+  });
+
+  it('grows slowly through the golden hour, not at once after sunset', () => {
+    expect(guideLight(lightAt(16.5), 6)).toBe(0);
+    const screen = (hours: number): number => {
+      const light = lightAt(hours);
+      return light.exposure * guideLight(light, 6);
+    };
+    expect(screen(18)).toBeGreaterThan(0.3 * GUIDE_SCREEN);
+    for (let minutes = 16.5 * 60; minutes < 20 * 60; minutes += 5) {
+      const step = screen((minutes + 5) / 60) - screen(minutes / 60);
+      expect(step, `growth at ${minutes} min`).toBeLessThan(0.06 * GUIDE_SCREEN);
+    }
+  });
+
+  it('measures the moonless night like the light balance does', () => {
+    const moonless = sceneLight({
+      key: [0, 0, 0],
+      keyElevation: 0,
+      keyIsMoon: true,
+      sky: [0, 0, 0],
+    });
+    expect(moonless.exposure * moonless.open).toBeCloseTo(nightBrightness(), 9);
   });
 });
 

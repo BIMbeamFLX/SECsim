@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/config';
-import { buildRingGeometry, declutterLabels, pillarFade } from '../src/world/layers/markers';
+import {
+  buildRingGeometry,
+  createLabelMaterial,
+  declutterLabels,
+  labelLiftM,
+  labelScale,
+  pillarFade,
+} from '../src/world/layers/markers';
 
 describe('pillarFade', () => {
   const { pillarHideM, pillarShowM, spawnOffsetM } = { ...CONFIG.markers, ...CONFIG.player };
@@ -68,5 +75,58 @@ describe('buildRingGeometry', () => {
       expect(colours.getX(i)).toBe(Math.abs(radius - 2.5) < 0.01 ? 1 : 0);
     }
     expect(geometry.index?.count).toBe(48 * 2 * 6);
+  });
+});
+
+describe('name plates', () => {
+  it('are hidden by walls and buildings (Felix 2026-11-21)', () => {
+    const material = createLabelMaterial(null);
+    expect(material.depthTest).toBe(true);
+    expect(material.depthWrite).toBe(false);
+    expect(material.sizeAttenuation).toBe(false);
+    material.dispose();
+  });
+
+  it('are larger near and smaller far, never growing with distance', () => {
+    expect(labelScale(20)).toBeCloseTo(labelScale(150), 9);
+    expect(labelScale(5000)).toBeCloseTo(labelScale(2500), 9);
+    expect(labelScale(20)).toBeGreaterThan(1);
+    expect(labelScale(5000)).toBeLessThan(0.8);
+    expect(labelScale(5000)).toBeGreaterThan(0.6);
+    let last = labelScale(1);
+    for (let d = 10; d <= 4000; d += 10) {
+      const scale = labelScale(d);
+      expect(scale).toBeLessThanOrEqual(last + 1e-12);
+      last = scale;
+    }
+  });
+
+  it('rise clear of the roof at their own axis, not of buildings further away', () => {
+    const flat = (): number => 20;
+    const square = (cx: number, cz: number, half: number): [number, number][] => [
+      [cx - half, cz - half],
+      [cx + half, cz - half],
+      [cx + half, cz + half],
+      [cx - half, cz + half],
+    ];
+    const axis = { x: 0, z: 0 };
+    expect(labelLiftM(axis, [], flat, 16)).toBe(16);
+    const tower = { ring: square(5, 0, 4), height_m: 30 };
+    expect(labelLiftM(axis, [tower], flat, 16, 14, 4)).toBe(34);
+    const far = { ring: square(60, 0, 4), height_m: 50 };
+    expect(labelLiftM(axis, [far], flat, 16, 14, 4)).toBe(16);
+    const low = { ring: square(0, 0, 4), height_m: 8 };
+    expect(labelLiftM(axis, [low], flat, 16, 14, 4)).toBe(16);
+  });
+
+  it('measure roofs from the lowest ground under the building', () => {
+    const slope = (x: number): number => 100 + x;
+    const ring: [number, number][] = [
+      [-5, -5],
+      [5, -5],
+      [5, 5],
+      [-5, 5],
+    ];
+    expect(labelLiftM({ x: 0, z: 0 }, [{ ring, height_m: 25 }], slope, 10, 14, 4)).toBe(24);
   });
 });

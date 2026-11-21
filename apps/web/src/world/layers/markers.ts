@@ -16,6 +16,8 @@ import {
   SpriteMaterial,
   SRGBColorSpace,
   Vector3,
+  type Object3D,
+  type Texture,
   type PerspectiveCamera,
 } from 'three';
 import { CONFIG } from '../../config';
@@ -27,6 +29,32 @@ const LABEL_SCREEN_HEIGHT = 0.045;
 const RING_SEGMENTS = 48;
 /** Gap kept between two name plates on screen, in NDC units. */
 const LABEL_GAP = 0.01;
+/** Plates grow to this factor up close... */
+const LABEL_SCALE_NEAR = 1.15;
+/** ...and shrink to this one far away, so near places read first. */
+const LABEL_SCALE_FAR = 0.7;
+/** Camera distance up to which a plate has its near size, metres. */
+const LABEL_NEAR_M = 150;
+/** Camera distance from which a plate has its far size, metres. */
+const LABEL_FAR_M = 2500;
+/** Buildings closer than this to a location's axis can lift its plate, metres. */
+const LABEL_CLEAR_RADIUS_M = 14;
+/** Clearance kept between a plate and the roof under it, metres. */
+const LABEL_CLEARANCE_M = 4;
+
+/** Key in scene.userData under which the location numbers with hidden labels are kept. */
+const SUPPRESSED_KEY = 'suppressedMarkerLabels';
+
+/** Hide the name plates of these location numbers, e.g. while a goal beacon names the place. */
+export function setSuppressedMarkerLabels(scene: Object3D, nrs: readonly number[]): void {
+  scene.userData[SUPPRESSED_KEY] = [...nrs];
+}
+
+/** Location numbers whose name plates are hidden; empty by default. */
+export function suppressedMarkerLabels(scene: Object3D): readonly number[] {
+  const value: unknown = scene.userData[SUPPRESSED_KEY];
+  return Array.isArray(value) ? value.filter((nr): nr is number => typeof nr === 'number') : [];
+}
 
 /** Strength of a pillar, 0..1, for the camera's horizontal distance to its axis. */
 export function pillarFade(distance: number, hideM: number, showM: number): number {
@@ -34,6 +62,51 @@ export function pillarFade(distance: number, hideM: number, showM: number): numb
   if (distance >= showM) return 1;
   const t = (distance - hideM) / (showM - hideM);
   return t * t * (3 - 2 * t);
+}
+
+/** Size factor of a name plate for its camera distance: larger near, smaller far. */
+export function labelScale(distance: number): number {
+  const lo = Math.log(LABEL_NEAR_M);
+  const hi = Math.log(LABEL_FAR_M);
+  const t = Math.min(Math.max((Math.log(Math.max(distance, 1)) - lo) / (hi - lo), 0), 1);
+  const s = t * t * (3 - 2 * t);
+  return LABEL_SCALE_NEAR + (LABEL_SCALE_FAR - LABEL_SCALE_NEAR) * s;
+}
+
+/**
+ * Height of a name plate above the ground at the axis: at least minM, and clear of the roofs
+ * of buildings whose footprint comes within radiusM of the axis, so a depth-tested plate is
+ * not swallowed by the very building it names.
+ */
+export function labelLiftM(
+  axis: { x: number; z: number },
+  buildings: readonly { ring: readonly (readonly [number, number])[]; height_m: number }[],
+  heightAt: (x: number, z: number) => number,
+  minM: number,
+  radiusM = LABEL_CLEAR_RADIUS_M,
+  clearanceM = LABEL_CLEARANCE_M,
+): number {
+  const ground = heightAt(axis.x, axis.z);
+  let lift = minM;
+  for (const building of buildings) {
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    for (const [x, z] of building.ring) {
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+      minZ = Math.min(minZ, z);
+      maxZ = Math.max(maxZ, z);
+    }
+    const dx = Math.max(minX - axis.x, 0, axis.x - maxX);
+    const dz = Math.max(minZ - axis.z, 0, axis.z - maxZ);
+    if (Math.hypot(dx, dz) > radiusM) continue;
+    let base = Infinity;
+    for (const [x, z] of building.ring) base = Math.min(base, heightAt(x, z));
+    lift = Math.max(lift, base + building.height_m + clearanceM - ground);
+  }
+  return lift;
 }
 
 /** Screen rectangle of a name plate in NDC: centre, half extents and camera distance. */
@@ -133,6 +206,18 @@ function createLabelTexture(text: string): { texture: CanvasTexture; aspect: num
   return { texture, aspect: canvas.width / canvas.height };
 }
 
+/** Material of a name plate: constant size on screen, hidden by walls and buildings. */
+export function createLabelMaterial(map: Texture | null): SpriteMaterial {
+  return new SpriteMaterial({
+    map,
+    transparent: true,
+    depthTest: true,
+    depthWrite: false,
+    sizeAttenuation: false,
+    fog: false,
+  });
+}
+
 /** NDC rectangle of a constant-size sprite, or null when it lies behind the camera. */
 function labelRect(sprite: Sprite, camera: PerspectiveCamera, view: Vector3): LabelRect | null {
   view.copy(sprite.position).applyMatrix4(camera.matrixWorldInverse);
@@ -151,7 +236,8 @@ function labelRect(sprite: Sprite, camera: PerspectiveCamera, view: Vector3): La
 
 /**
  * Mission locations per entry of locations.json: a light pillar that fades out while the camera
- * is near, a ring on the ground for close range, and a name plate drawn over the scene.
+ * is near, a ring on the ground for close range, and a name plate that walls and buildings hide
+ * (depth-tested, Felix 2026-11-21), lifted clear of the roofs at its axis and sized by distance.
  */
 export function createMarkersLayer(): Layer {
   let group: Group | null = null;
@@ -159,6 +245,8 @@ export function createMarkersLayer(): Layer {
   let ring: Mesh | null = null;
   const labelGroup = new Group();
   const labels: Sprite[] = [];
+  const aspects: number[] = [];
+  const labelNrs: number[] = [];
   const axes: { x: number; z: number }[] = [];
   const fades: number[] = [];
   const shade = new Color();
@@ -202,21 +290,15 @@ export function createMarkersLayer(): Layer {
         fades.push(1);
 
         const { texture, aspect } = createLabelTexture(`${location.nr}  ${location.name}`);
-        const sprite = new Sprite(
-          new SpriteMaterial({
-            map: texture,
-            transparent: true,
-            depthTest: false,
-            depthWrite: false,
-            sizeAttenuation: false,
-            fog: false,
-          }),
-        );
+        const sprite = new Sprite(createLabelMaterial(texture));
         sprite.name = `marker-label-${location.nr}`;
         sprite.scale.set(LABEL_SCREEN_HEIGHT * aspect, LABEL_SCREEN_HEIGHT, 1);
-        sprite.position.set(location.x, ground + cfg.labelHeightM, location.z);
+        const lift = labelLiftM(location, ctx.data.buildings, ctx.heightAt, cfg.labelHeightM);
+        sprite.position.set(location.x, ground + lift, location.z);
         sprite.renderOrder = 10;
         labels.push(sprite);
+        aspects.push(aspect);
+        labelNrs.push(location.nr);
         labelGroup.add(sprite);
       });
       pillars.instanceMatrix.needsUpdate = true;
@@ -247,10 +329,13 @@ export function createMarkersLayer(): Layer {
       if (!pillars) return;
       const { pillarHideM, pillarShowM } = CONFIG.markers;
       const camera = ctx.camera;
+      // A goal beacon stands where a suppressed place is: its pillar goes with its label.
+      const suppressed = suppressedMarkerLabels(ctx.scene);
       let changed = false;
       axes.forEach((axis, i) => {
         const distance = Math.hypot(camera.position.x - axis.x, camera.position.z - axis.z);
-        const fade = pillarFade(distance, pillarHideM, pillarShowM);
+        const hidden = suppressed.includes(labelNrs[i]);
+        const fade = hidden ? 0 : pillarFade(distance, pillarHideM, pillarShowM);
         if (fade === fades[i]) return;
         fades[i] = fade;
         pillars?.setColorAt(i, shade.setScalar(fade));
@@ -261,8 +346,14 @@ export function createMarkersLayer(): Layer {
       labelGroup.visible = !ctx.labelsHidden;
       if (!labelGroup.visible) return;
       camera.updateMatrixWorld();
+      labels.forEach((sprite, i) => {
+        const size = LABEL_SCREEN_HEIGHT * labelScale(camera.position.distanceTo(sprite.position));
+        sprite.scale.set(size * aspects[i], size, 1);
+      });
       const shown = declutterLabels(
-        labels.map((sprite) => labelRect(sprite, camera, view)),
+        labels.map((sprite, i) =>
+          suppressed.includes(labelNrs[i]) ? null : labelRect(sprite, camera, view),
+        ),
         LABEL_GAP,
       );
       labels.forEach((sprite, i) => {
@@ -277,6 +368,8 @@ export function createMarkersLayer(): Layer {
         labelGroup.remove(label);
       }
       labels.length = 0;
+      aspects.length = 0;
+      labelNrs.length = 0;
       axes.length = 0;
       fades.length = 0;
       if (pillars) {

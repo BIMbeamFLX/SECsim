@@ -6,6 +6,7 @@ import {
   HemisphereLight,
   MathUtils,
   Matrix4,
+  PointLight,
   type ToneMapping,
   Vector3,
 } from 'three';
@@ -38,9 +39,11 @@ import {
   BLUE_HOUR_ZENITH,
   blueHour,
   BOUNCE_ALBEDO,
+  guideLight,
   hdriWeights,
   lampsOn,
   luminance,
+  moonKeyIntensity,
   MOON_IRRADIANCE,
   NIGHT_HORIZON,
   NIGHT_ZENITH,
@@ -61,6 +64,23 @@ const MOON_TINT: Rgb = [0.66, 0.78, 1.0];
 const STAR_INTENSITY = 0.5;
 /** Radiance of the warm glow the town's lamps leave low in the night sky. */
 const CITY_GLOW: Rgb = [0.05, 0.034, 0.019];
+/** Share of the town light that pavements throw back up: lights the figure from the sides. */
+const TOWN_BOUNCE = 0.35;
+/**
+ * Point lights the sky layer keeps in the scene: the guide light. It stays visible at
+ * intensity 0 by day, so the light count and every shader program stay the same.
+ */
+export const SKY_POINT_LIGHTS = 1;
+/** Cool white of the guide light, like moonlight. */
+const GUIDE_COLOUR = new Color(0.78, 0.85, 1.0);
+/** Height of the guide light over the figure, metres; it sits on the camera side. */
+const GUIDE_HEIGHT_M = 2.6;
+/** How far the guide light sits towards the camera, metres. */
+const GUIDE_BACK_M = 1.5;
+/** Distance at which the guide light ends, metres; the pool is a few metres wide. */
+const GUIDE_RANGE_M = 16;
+/** Distance of the guide light to the figure the irradiance GUIDE_LIGHT refers to, m. */
+const GUIDE_REFERENCE_M = 3.5;
 /** Factor on CONFIG.render.toneMappingExposure at noon: sunlit white walls stay below white. */
 const DAY_EXPOSURE = 2.3;
 /** Photographed skies used for the fill light, relative to the app base. */
@@ -106,8 +126,10 @@ export function createSkyLayer(date: Partial<SkyDate> = {}): Layer {
   let environment: SkyEnvironment | null = null;
   let fog: Fog | null = null;
   let bounce: AmbientLight | null = null;
-  /** Town light from above: walls get half of what the ground gets. */
+  /** Town light from above, a little from below: walls get about two thirds. */
   let townGlow: HemisphereLight | null = null;
+  /** Soft light over the player at night that keeps figure and ground readable. */
+  let guide: PointLight | null = null;
   let context: WorldContext | null = null;
   let lut: SkyLut | null = null;
   let legacySunVisible = true;
@@ -134,6 +156,7 @@ export function createSkyLayer(date: Partial<SkyDate> = {}): Layer {
   const moonDirection = new Vector3();
   const lastEnvKey = new Vector3();
   const forward = new Vector3();
+  const toCamera = new Vector3();
   const pole = new Vector3();
   const rotation = new Matrix4();
 
@@ -208,7 +231,10 @@ export function createSkyLayer(date: Partial<SkyDate> = {}): Layer {
     if (keyIsMoon) {
       keyDirection.copy(moonDirection);
       keyColor.copy(moonColor);
-      keyIntensity = moonStrength * night;
+      keyIntensity = moonKeyIntensity(
+        moonStrength * night,
+        Math.asin(MathUtils.clamp(moonDirection.y, -1, 1)),
+      );
     } else {
       keyDirection.copy(sun);
       keyColor.copy(sunLight);
@@ -237,7 +263,6 @@ export function createSkyLayer(date: Partial<SkyDate> = {}): Layer {
       keyElevation,
       keyIsMoon,
       sky: [skyLight.r, skyLight.g, skyLight.b],
-      lamps,
     });
     const town = light.town;
     uniforms.ground.setRGB(
@@ -250,6 +275,21 @@ export function createSkyLayer(date: Partial<SkyDate> = {}): Layer {
     uniforms.fillWhiten.value = SKY_FILL_WHITEN;
     bounce?.color.setRGB(...light.bounce);
     townGlow?.color.setRGB(...town);
+    townGlow?.groundColor.setRGB(
+      town[0] * TOWN_BOUNCE,
+      town[1] * TOWN_BOUNCE,
+      town[2] * TOWN_BOUNCE,
+    );
+    if (guide) {
+      toCamera.subVectors(ctx.camera.position, ctx.focus);
+      const distance = toCamera.length();
+      toCamera.y = 0;
+      if (toCamera.lengthSq() > 1e-6) toCamera.setLength(GUIDE_BACK_M);
+      guide.position.copy(ctx.focus).add(toCamera);
+      guide.position.y += GUIDE_HEIGHT_M;
+      const irradiance = guideLight(light, distance);
+      guide.intensity = irradiance * GUIDE_REFERENCE_M ** guide.decay;
+    }
     const weights = hdriWeights(sunElevation);
     const fillTarget = luminance(light.sky);
     const sunAzimuth = Math.atan2(sun.z, sun.x);
@@ -352,6 +392,9 @@ export function createSkyLayer(date: Partial<SkyDate> = {}): Layer {
       bounce.name = 'sky-bounce';
       townGlow = new HemisphereLight(0x000000, 0x000000, 1);
       townGlow.name = 'sky-town';
+      guide = new PointLight(GUIDE_COLOUR, 0, GUIDE_RANGE_M, 1.2);
+      guide.name = 'sky-guide';
+      ctx.scene.add(guide);
       root.add(bounce, townGlow);
 
       fog = new Fog(0xffffff, 0, visibilityM(ctx.weather.haze));
@@ -376,6 +419,7 @@ export function createSkyLayer(date: Partial<SkyDate> = {}): Layer {
       dome?.dispose();
       if (ctx) {
         if (root) ctx.scene.remove(root);
+        if (guide) ctx.scene.remove(guide);
         if (ctx.scene.fog === fog) ctx.scene.fog = null;
         ctx.scene.environment = null;
         ctx.env.envMap = null;
@@ -396,6 +440,8 @@ export function createSkyLayer(date: Partial<SkyDate> = {}): Layer {
       dome = null;
       bounce = null;
       townGlow = null;
+      guide?.dispose();
+      guide = null;
       root = null;
       fog = null;
       lut = null;

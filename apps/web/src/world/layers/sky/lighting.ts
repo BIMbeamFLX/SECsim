@@ -24,10 +24,30 @@ export const EXPOSURE_RESPONSE = 0.75;
 export const MAX_EXPOSURE_FACTOR = 3;
 /** Time the exposure needs to follow a change of light, seconds. */
 export const EXPOSURE_ADAPT_S = 1.2;
-/** Least fill the town's lamps keep at night (sky glow, lit windows); tops up the sky. */
-export const TOWN_LIGHT: Rgb = [0.085, 0.08, 0.07];
+/**
+ * Least fill at night: town glow, lit windows and an eye adapted to the dark. Playable over
+ * realistic (Felix): figure and paths stay readable away from street lamps. Near neutral and a
+ * touch cool, so red roofs do not glow and the night still reads as night.
+ */
+export const TOWN_LIGHT: Rgb = [0.15, 0.158, 0.19];
+/**
+ * Brightness on screen the guide light adds at night, in the units of exposure times light
+ * (open level ground at night is about 0.46, at a clear noon about 5).
+ */
+export const GUIDE_SCREEN = 0.45;
+/**
+ * Brightness on screen of open ground at which the guide light starts to grow (about 17:00 in
+ * late May): it grows through the golden hour, slowly, instead of at once after sunset.
+ */
+const GUIDE_START = 2.5;
+/** Camera distance to the figure from which the guide light fades out, metres. */
+export const GUIDE_FADE_START_M = 25;
+/** Camera distance to the figure at which the guide light is gone, metres. */
+export const GUIDE_FADE_END_M = 40;
 /** Irradiance of the full moon in scene units; far above the real 1e-6 of the sun. */
-export const MOON_IRRADIANCE = 0.06;
+export const MOON_IRRADIANCE = 0.08;
+/** Sine of the moon's height from which its light on level ground stays steady. */
+export const MOON_STEADY_SINE = 0.5;
 /** Sky without sun and moon: airglow and the town's light scattered overhead. */
 export const NIGHT_ZENITH: Rgb = [0.0055, 0.009, 0.019];
 export const NIGHT_HORIZON: Rgb = [0.014, 0.018, 0.03];
@@ -111,8 +131,6 @@ export interface SceneLightInput {
   keyIsMoon: boolean;
   /** The sky's irradiance on level ground. */
   sky: Rgb;
-  /** Share 0..1 of the town's lamps that burn. */
-  lamps: number;
 }
 
 /** Light on level ground and the exposure factor that goes with it. */
@@ -128,18 +146,17 @@ export interface SceneLight extends GroundLight {
 }
 
 /**
- * Light balance and exposure. The town light only tops the sky fill up to the level of the
- * burning lamps, so the fill never rises while the sky goes dark. The exposure follows the
- * scene without the moon; the moon only shifts light from the shade to what it lights, as an
- * eye fully adapted to the night sees it.
+ * Light balance and exposure. The town light only tops the sky fill up to a fixed floor, so
+ * the fill never rises while the sky goes dark (a floor that followed the lamps would brighten
+ * the dusk). The exposure follows the scene without the moon; the moon only shifts light from
+ * the shade to what it lights, as an eye fully adapted to the night sees it.
  */
 export function sceneLight(input: SceneLightInput): SceneLight {
   const light = groundLight(input.key, input.keyElevation, input.sky);
   const base = input.keyIsMoon ? groundLight([0, 0, 0], 0, input.sky) : light;
-  const lamps = Math.min(Math.max(input.lamps, 0), 1);
   const skyFill = luminance(base.sky) + luminance(base.bounce);
   const townLevel = luminance(TOWN_LIGHT);
-  const share = Math.min(Math.max(lamps - skyFill / townLevel, 0), 1);
+  const share = Math.min(Math.max(1 - skyFill / townLevel, 0), 1);
   const town: Rgb = [TOWN_LIGHT[0] * share, TOWN_LIGHT[1] * share, TOWN_LIGHT[2] * share];
   const fill = luminance(light.sky) + luminance(light.bounce) + townLevel * share;
   const open = luminance(light.key) + fill;
@@ -147,6 +164,38 @@ export function sceneLight(input: SceneLightInput): SceneLight {
   const baseOpen = luminance(base.key) + baseFill;
   const exposure = (exposureFactor(baseFill) * baseOpen) / Math.max(open, 1e-6);
   return { ...light, town, fill, open, exposure };
+}
+
+/** Brightness on screen of open level ground on a moonless night, exposure times light. */
+export function nightBrightness(): number {
+  const floor = luminance(TOWN_LIGHT);
+  return exposureFactor(floor) * floor;
+}
+
+/**
+ * Irradiance of the soft light that follows the player at night so the figure and the ground
+ * around it stay readable (playable over realistic). It grows only while open ground on screen
+ * gets darker, through the golden hour, and gives back far less than open ground loses; at
+ * night it adds GUIDE_SCREEN on screen and stays steady. Shaded ground next to the player gets
+ * slowly brighter while it grows. It fades out when the camera is far from the figure
+ * (photos, cinematics), where it would light a stray pool on the ground.
+ */
+export function guideLight(light: SceneLight, cameraDistanceM: number): number {
+  const night = nightBrightness();
+  const screen = light.exposure * light.open;
+  const grown = Math.min(Math.max((GUIDE_START - screen) / (GUIDE_START - night), 0), 1);
+  const near = 1 - smooth(GUIDE_FADE_START_M, GUIDE_FADE_END_M, cameraDistanceM);
+  return (GUIDE_SCREEN * grown * near) / Math.max(light.exposure, 1e-6);
+}
+
+/**
+ * Intensity of the moon as key light, facing it, for its strength and height in radians.
+ * Once the moon is high its light on level ground stays steady, so the night neither
+ * brightens nor darkens while it crosses the sky (playable over realistic).
+ */
+export function moonKeyIntensity(strength: number, elevation: number): number {
+  const sine = Math.sin(elevation);
+  return sine > MOON_STEADY_SINE ? (strength * MOON_STEADY_SINE) / sine : strength;
 }
 
 /** Move the exposure towards its target like an eye adapting; jumps of time snap. */

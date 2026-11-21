@@ -152,7 +152,8 @@ vec3 CustomToneMapping( vec3 color ) {
   color = agxDefaultContrastApprox( color );
   color = pow( color, vec3( ${TONE_LOOK_POWER.toFixed(3)} ) );
   float secLuma = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) );
-  color = secLuma + ${TONE_LOOK_SATURATION.toFixed(3)} * ( color - secLuma );
+  float secLook = mix( 1.0, ${TONE_LOOK_SATURATION.toFixed(3)}, smoothstep( 0.1, 0.45, secLuma ) );
+  color = secLuma + secLook * ( color - secLuma );
   color = secOutset * color;
   color = pow( max( vec3( 0.0 ), color ), vec3( 2.2 ) );
   color = LINEAR_REC2020_TO_LINEAR_SRGB * color;
