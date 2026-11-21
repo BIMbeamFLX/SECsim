@@ -463,7 +463,7 @@ Build order: Pong first.
 | 13 | Demo Day: recipe with few slots and several valid cards each, failure scenes, Q&A, zaps | M |
 | 14 | In-game phone: map, feed, calendar, messages, wallet sim, mail (intro) | M |
 | 15 | Intro 2D overlays (signup, inbox) | S |
-| 16 | Scooter trailer (rigidly coupled, visual only) and Gigi pillion pose; lost luggage scripted | S |
+| 16 | Scooter trailer (collision-aware, max 60° bend, G unhitches) and Gigi pillion pose; lost luggage scripted | S |
 | 17 | Flight camera ride over the far backdrop, tunnel cut; runway patch later | M |
 | 18 | Interiors: Old Town flat, harbour flat, cowork as separate scenes (Blender/Meshy) | L (assets) |
 | 19 | Mesh planner with line of sight (simplified from terrDVM MESH-CALCULATOR), W4 | L |

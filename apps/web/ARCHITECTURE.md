@@ -5,7 +5,7 @@ Local frame: x east, y up, z south, metres. Origin and extent come from `meta.js
 ## Layers
 
 `world/layers/index.ts`, fixed init and update order: sky, terrain, backdrop, sea, harbour,
-buildings, roads, vegetation, props, markers.
+buildings, landmarks, roads, vegetation, props, markers.
 A layer is `{ name, init(ctx), update?(dt, ctx), dispose() }` and keeps no state outside what it
 creates. `init` adds objects to `ctx.scene`; `dispose` removes them and frees geometries and
 materials. Put everything under one root object per layer: top-level scene children added during
@@ -27,14 +27,19 @@ Zones come from `world/zones.ts` (`worldZones(origin)`: `oldTown`, `centre`, `ha
 ## Light and post-processing
 
 The sky layer owns all light: a cascaded `SunLight` (`render/shadows.ts`; the moon at night),
-ambient light from `scene.environment` (PMREM of the sky), town light as a HemisphereLight from
-above that only lifts the sky fill to a floor at night, a fill from two
+ambient light from `scene.environment` (PMREM of the sky), town light as a HemisphereLight
+(from above, 35 % from below for the figure) that tops the sky fill up to a fixed, near-neutral
+floor at night (`TOWN_LIGHT`), a guide light (PointLight over the player, only near the follow
+camera, grows through the golden hour and adds a steady `GUIDE_SCREEN` at night; `guideLight`
+in `layers/sky/lighting.ts`; it stays visible at intensity 0 by day, so the light count and the
+shader programs never change), a fill from two
 photographed skies (`layers/sky/hdri.ts`: sun cut out, turned towards the model sun, scaled to
 its light level), haze through globally patched fog chunks (`layers/sky/fog.ts`, must be
 installed before other layers compile materials, hence sky first) and an exposure that adapts
 to the light level (`layers/sky/lighting.ts`, written to `renderer.toneMappingExposure`). The
 exposure meters the shade (`REFERENCE_FILL`, `EXPOSURE_RESPONSE` 0.75, capped at 3); the moon
-shifts light but does not brighten the frame. Street lamps are 2 to 6 SpotLights of 30 cd
+shifts light but does not brighten the frame; once high its light on level ground stays steady
+(`moonKeyIntensity`), so the night never brightens from 20:00 to 22:00. Street lamps are 2 to 6 SpotLights of 30 cd
 (historic lamps half), cone 1.15 rad, range 18 m.
 `ctx.sun` is kept in sync but invisible. Own ShaderMaterials with `fog: true` must include
 `fog_pars_vertex` and `fog_vertex`.
@@ -45,7 +50,13 @@ MSAA HDR scene pass, ambient occlusion, bloom and a final pass (tone curve, colo
 vignette, dithering); low runs the grade pass without bloom and occlusion; `?post=0` renders
 directly.
 Before the first frame, and after `setQuality`, `render/warmup.ts` links all shader programs
-and uploads the textures while the loading screen shows progress (`ui/progress.ts`). Figures
+and uploads the textures while the loading screen shows progress (`ui/progress.ts`). Programs
+start linking in the background (KHR_parallel_shader_compile) right after each layer is built,
+with dark stand-ins for the lights later layers add: street lamps (props) and the landmark
+light (`compileScene`). Ground,
+sea and sky are always awaited; a slower program of another layer (the building facades, about
+10 s on ANGLE/D3D11) gets `LATE_PROGRAM_BUDGET_MS`, then its materials stay hidden until it is
+linked (`hideUntilLinked`). Linked programs are kept across `setQuality`. Figures
 and scooters hide beyond `AVATAR.cullDistanceM` / `SCOOTER.cullDistanceM`
 (`render/distanceCull.ts`).
 From a shadow distance scale of 4 (overview shots) the shadow map is static: it is redrawn only
@@ -62,19 +73,28 @@ when the camera or the light moved.
 - backdrop: whole island at 80 m from `backdrop.json` (second bake step), apron on the bay edge.
 - buildings: `layers/buildings/`; chunk LOD near/mid/far, detail meshes built on demand; blocks
   of 4 x 4 chunks draw the far massing in one call. Walls match the collider (`mesh/buildings`).
+- landmarks: hand-built places (cowork, Barreirinha) in `layers/landmarks/`;
+  `applyLandmarkSites` (called in createGame before physics) swaps their OSM buildings for
+  footprints of kind `landmark` (collide, skipped by buildings) and adds paved clearings
+  (`pedestrian` areas, no plants). Near/far mesh per site, one pooled PointLight at night (kept
+  in the scene at intensity 0 by day). Props place no cafe set at a POI inside a landmark.
 - roads: `layers/roads/`; ribbons cut to the terrain triangles, three LOD steps, bridges, stairs,
   tunnel portals, retaining walls. `buildBridgeColliders` feeds the physics world. Free deck
   ends reach along the continuing way to the top of a blurred bank (`landingPoints`); parapets
   give way where another deck joins at the same level (`RoadPlan.joined`). Stairs end at the
   edge of the way they join (`stairSpan`), with no paved ribbon below; valley-side parapets
-  stand at kerb height.
+  stand at kerb height. Stairs: full flights near, a shaded ramp per flight at mid range
+  (`buildStairRamp`), a minor far ribbon beyond (`farClassOf`).
 - sea and harbour: `layers/sea/waves.ts` (`waveHeightAt`, `wavesGlsl`) is for everything that
   floats. Piers are planned in `world/mesh/piers.ts`; the same solids are rendered, collide
   (`physics.pierColliders`) and are walkable over water (`createPierIndex` in the controller).
   Quays (`world/mesh/quay.ts`): a vertical face on the waterline and a flat cap over the
   terrain slope behind it, 2.2 m next to marinas (equal to `quay_top_m` in
-  `tools/bake/harbour.py`) and 1.25 m along the town; one collider `quay` in
-  `physics.pierColliders`. Gangways are planned with the pontoons (`PierKind` `gangway`).
+  `tools/bake/harbour.py`) and 1.25 m along the town; where the cap would end above lower land,
+  beside a natural shore or a lower quay it ramps down over its last terrain triangle to a
+  0.15 m kerb (`QUAY.kerbM`). Rendered per chunk with a near level (coping, wet band) and a far
+  level (one quad per face); one collider `quay` in `physics.pierColliders`. Piers have a far
+  level beyond `lod.nearM`: rubble on a 6.5 m grid, no kerbs. Gangways are planned with the pontoons (`PierKind` `gangway`).
   `layers/sea/shelter.ts` marks calm marina water in the alpha channel of the depth texture.
   The pirate ship has a convex hull collider.
 - vegetation and props: per-plant LOD with pooled instances and impostors; triangle budgets
@@ -93,8 +113,11 @@ when the camera or the light moved.
 - camera (`player/camera.ts`): colliders pull the camera in; foliage, the ship and props
   (`CONFIG.camera.softOccluderRoots`) are cut away through the near plane
   (`player/occlusion.ts`).
-- markers: the light pillar fades out near its axis, a ground ring marks the spot; labels have
-  no depth test and are decluttered in screen space.
+- markers: the light pillar fades out near its axis, a ground ring marks the spot; labels are
+  depth-tested, so walls and buildings hide them (Felix 2026-11-21), lifted clear of the roofs
+  at their axis (`labelLiftM`), sized by distance (`labelScale`) and decluttered in screen
+  space. While a goal beacon names a place (`setSuppressedMarkerLabels`), its label and pillar
+  are hidden. Goal beacon labels are depth-tested too.
 
 ## Chunks
 
@@ -167,8 +190,12 @@ Shader helpers: `render/noise.glsl.ts` (hash, noise, fbm, triplanar), `render/sh
   (HUD, place labels and NPC name tags).
 - `layerInfo(name)`: objects of a layer with triangles and draw calls; `npcs()`, `avatar()`:
   state of the NPCs and of the player figure.
-- `scooter.mount()`, `scooter.dismount()`, `scooter.getState()`, `scooter.teleportTo(x, z)`,
-  `scooter.drive(input | null)`: drive the scooter from a script.
+- `scooter.mount()`, `scooter.dismount()`, `scooter.getState()`,
+  `scooter.teleportTo(x, z, heading?)`, `scooter.drive(input | null)`: drive the scooter from a
+  script; `scooter.trailer()`, `scooter.toggleTrailer()`: trailer pose, hitch and unhitch.
+- `story.state()`, `story.complete(id)`: objectives, e.g. `complete('play-match')`.
+- `pingpong.state()`, `open()`, `start(difficulty?)`, `autoplay(on?)`, `finish(winner)`,
+  `close()`: table tennis at the cowork.
 - `setView({ yaw, pitch, distance })`: follow camera; radians, yaw 0 looks north, positive west.
 - `photo({ x, y, z, lookX, lookY, lookZ, fov? })`: free camera, shadows centre on the view
   target (at most 3 x shadow range away). `photo(null)` returns to the player.
@@ -195,9 +222,12 @@ once the game runs; the intro is the loading screen.
   subtitles, the one story button, handover). Change the story here, not in the engine.
 - `engine/`: playhead (`core.ts`, pure, tested), timeline maths, camera tracks, overlay (bars,
   subtitles, phone, skip), grade, procedural ambience, storage (`secsim.intro.v1`) and the
-  director. Shot 1 waits until the world and every set are built and five world views
-  (`INTRO_WARM_VIEWS`) have been rendered behind the black hold, so the load and a cold shader
-  cache stall there and not in the middle of the film.
+  director. Sets build one at a time in the order they first appear. Shot 1 waits for the
+  studio sets only; the world loads behind the studio shots. The first world shot (s12) waits
+  for the world, its sets and five world views (`INTRO_WARM_VIEWS`), drawn a few frames a
+  second behind the studio canvas or behind a black hold, so a cold shader cache stalls there
+  and not in the film (`engine/readiness.ts`). Sets link their programs for the target they
+  are drawn into: the studio grade's target, or the game's frame through `WorldHost.compile`.
 - Two stages. **Studio**: a set with its own `Scene` (office, packing, cabin), drawn by the
   intro's own renderer with a saturation grade; the game does not render. **World**: the game
   renders its scene with the camera the director copies in (`Game.cinematicHost()`,
@@ -210,5 +240,34 @@ once the game runs; the intro is the loading screen.
 - Handover (shot 27, or a skip): `scenes/arrival/plan.ts` snaps the spawn to Avenida Santiago
   Menor and faces the goal; `scenes/arrival/target.ts` (owned by the game) seats the player on
   a scooter (`Vehicles.placeRider`), hitches the trailer with Gigi (the Gigi NPC is hidden
-  meanwhile), sets the goal beacon and hides the location labels until the player rides off.
+  meanwhile; the story drops him off at the flat), sets the goal beacon and hides the location
+  labels until the player rides off.
 
+## Vehicles (`src/vehicles`)
+
+The trailer belongs to `Vehicles`: a collision box against buildings, walls and posts, a bend
+limit of 60 degrees, alignment when pushed back, and a reverse limit that gives way after 1 s,
+so it never locks anybody in. G unhitches it below 2 m/s (also on foot at the hitch) and
+hitches it again when the scooter's hitch is within 2.5 m of the tongue; the key is off while a
+cinematic or a minigame runs (`setKeysEnabled`). The scooter slides along walls it grazes,
+slips round posts and turns on the spot under reverse when its nose is held. A scooter nearer
+than the table edge gets E before the table tennis table does.
+
+## Objectives (`src/objectives`)
+
+Data in `data.ts` (objectives, beats, ride lines, items); pure chain, beat and door maths in
+`logic.ts`; `director.ts` runs the flow through ports (NPCs, HUD, beacon, door, labels,
+storage) and is tested in node; `index.ts` wires it into the game (`game.story`). Progress is
+kept in `localStorage` `secsim.story.v1`; a start without the intro resumes at
+`go-to-cowork` or `play-match`. The intro handover calls `story.arrival` (beginRide,
+beginPlay, hint, say, standGigi). Another system ends an objective with
+`game.story.complete(id)`; the end of a table tennis match ends "Play a match".
+
+## Minigames and collectibles (`src/minigames`, `src/collectibles`)
+
+Table tennis is a stylised canvas overlay over the dimmed world (`minigames/pingpong/view.ts`);
+rules, ball and Pablo's play are pure and deterministic in `pingpong/logic.ts`. E within
+`TABLE_REACH_M` of the table opens the lobby; while it is open the world input idles. Sounds are
+procedural WebAudio (`minigames/audio.ts`). A first win adds the Meshtastic radio to the HUD
+shelf (`collectibles/shelf.ts`). Storage: `secsim.collectibles.v1`, `secsim.pingpong.v1`,
+`secsim.sfx.muted.v1`, every access guarded.
