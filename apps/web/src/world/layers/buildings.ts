@@ -17,6 +17,7 @@ import { ChunkGroup, groupByChunk, type Chunk } from '../chunks';
 import type { Layer, WorldContext } from '../context';
 import type { Building, Vec2 } from '../format';
 import { worldZones } from '../zones';
+import { LANDMARK_KIND } from './landmarks/sites';
 import {
   applyBuildingTextures,
   createBuildingDepthMaterial,
@@ -197,6 +198,8 @@ export function createBuildingsLayer(): Layer {
       const plans: BuildingPlan[] = [];
       const seen = new Set<string>();
       for (const building of ctx.data.buildings) {
+        // Landmarks draw their own buildings; their footprints only collide.
+        if (building.kind === LANDMARK_KIND) continue;
         const key = outlineKey(building);
         if (seen.has(key)) continue;
         seen.add(key);

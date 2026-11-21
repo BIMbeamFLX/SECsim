@@ -41,6 +41,7 @@ import { createFootprintIndex } from './world/footprints';
 import type { Road, WorldData, WorldLocation } from './world/format';
 import { gridFromWorld, heightAt } from './world/heightfield';
 import { createLayers } from './world/layers';
+import { applyLandmarkSites } from './world/layers/landmarks/sites';
 import { buildPierColliders, createPierIndex, planWorldPiers } from './world/mesh/piers';
 import { sunDirection } from './world/sun';
 
@@ -199,6 +200,8 @@ export async function createGame(
   const progress = options.onProgress ?? ((): void => {});
   progress('physics', 0);
   await initRapier();
+  // Landmark footprints replace their OSM buildings before anything reads the outlines.
+  applyLandmarkSites(data);
   const grid = gridFromWorld(data);
   const physics = createPhysicsWorld(
     grid,

@@ -21,6 +21,9 @@ import { extendMaterial, insertAfter, replaceChunk } from '../../render/shader';
 import { toSeed } from '../../util/random';
 import type { PhysicsWorld } from '../../physics/world';
 import type { Layer, WorldContext } from '../context';
+import { pointInRing } from '../footprints';
+import type { Building } from '../format';
+import { LANDMARK_KIND } from './landmarks/sites';
 import { loadPropAssets, type PropAsset, type PropName } from './props/library';
 import {
   buildPropModels,
@@ -57,6 +60,12 @@ const PROP_SETTINGS: Record<
   medium: { residentialLamps: true, spacingScale: 1, lights: 4, capacity: [400, 3000] },
   high: { residentialLamps: true, spacingScale: 0.85, lights: 6, capacity: [800, 6000] },
 };
+
+/** True inside the footprint of a landmark building: it brings its own cafe furniture. */
+function landmarkTest(buildings: readonly Building[]): (x: number, z: number) => boolean {
+  const rings = buildings.filter((b) => b.kind === LANDMARK_KIND).map((b) => b.ring);
+  return (x, z) => rings.some((ring) => pointInRing(ring, x, z));
+}
 
 type World = PhysicsWorld['world'];
 
@@ -222,6 +231,7 @@ export function createPropsLayer(): Layer {
         spacingScale: settings.spacingScale,
         seed: toSeed(`${CONFIG.world.seed}:props`),
         lampHeads: heads,
+        ownFurniture: landmarkTest(ctx.data.buildings),
       });
       lamps = placement.lamps;
       models = buildPropModels();

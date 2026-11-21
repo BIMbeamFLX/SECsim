@@ -3,6 +3,7 @@ import type { Layer } from '../context';
 import { createBackdropLayer } from './backdrop';
 import { createBuildingsLayer } from './buildings';
 import { createHarbourLayer } from './harbour';
+import { createLandmarksLayer } from './landmarks';
 import { createMarkersLayer } from './markers';
 import { createPropsLayer } from './props';
 import { createRoadsLayer } from './roads';
@@ -20,6 +21,7 @@ const FACTORIES: Record<LayerName, () => Layer> = {
   sea: createSeaLayer,
   harbour: createHarbourLayer,
   buildings: createBuildingsLayer,
+  landmarks: createLandmarksLayer,
   roads: createRoadsLayer,
   vegetation: createVegetationLayer,
   props: createPropsLayer,

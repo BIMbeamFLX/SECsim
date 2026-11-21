@@ -56,6 +56,8 @@ export interface PropInput {
   seed: number;
   /** Lamp heads of the models in use; defaults to the procedural lamps. */
   lampHeads?: LampHeads;
+  /** True where a cafe brings its own furniture (landmark sites): no table set there. */
+  ownFurniture?: (x: number, z: number) => boolean;
 }
 
 /** Radius around the city centre in which lamps are of the historic type, metres. */
@@ -344,6 +346,7 @@ export function placeProps(input: PropInput): PropPlacement {
       return;
     }
     if (!CAFE_KINDS.has(poi.kind) || unit(index * 13 + 5) > 0.8) return;
+    if (input.ownFurniture?.(poi.x, poi.z)) return;
     const start = unit(index * 13 + 6) * Math.PI * 2;
     const model = Prop.ParasolCream + Math.floor(unit(index * 13 + 7) * 3);
     for (let radius = 2; radius <= 16; radius += 2) {
