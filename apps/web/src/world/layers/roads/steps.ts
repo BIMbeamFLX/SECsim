@@ -3,6 +3,7 @@ import { hash2 } from '../../../util/random';
 import type { Road } from '../../format';
 import { MeshBuilder, type Rgb, type Vec3 } from './builder';
 import { planRoads, type GroundAt, type PlanOptions, type RoadPlan } from './network';
+import { createOccupancy, type OccupancyTest } from './occupancy';
 import { pointAt } from './path';
 
 /** Target height of one riser, metres. */
@@ -12,9 +13,13 @@ export const TREAD_MIN_M = 0.34;
 export const TREAD_MAX_M = 2.4;
 /** Height of a tread above the highest ground point below it, metres. */
 export const TREAD_LIFT_M = 0.03;
+/** Largest fall of the ground under one tread, metres; longer treads are split. */
+export const MAX_TREAD_DROP_M = 1.5 * RISER_M;
 
 const UP: Vec3 = [0, 1, 0];
 const SKIRT_DEPTH_M = 0.25;
+/** Resolution of the search for the end of a flight at the edge of another way, metres. */
+const TRIM_STEP_M = 0.1;
 
 function shade(value: number): Rgb {
   return [value, value, value * 1.01];
@@ -29,28 +34,95 @@ export interface StepInfo {
   level: number;
 }
 
-/** Tread layout of a staircase: where every step starts, how long it is and how high. */
-export function layoutSteps(plan: RoadPlan, groundAt: GroundAt): StepInfo[] {
-  const steps: StepInfo[] = [];
+/** Arc-length range of a steps way that carries the flight, metres. */
+export interface StairSpan {
+  from: number;
+  to: number;
+}
+
+/** Surfaces of all other ways above ground, where a flight must not continue. */
+export function createStairBlocker(plans: readonly RoadPlan[]): OccupancyTest {
+  return createOccupancy(plans, (plan) => plan.mode !== 'tunnel' && plan.mode !== 'steps');
+}
+
+/**
+ * Part of a steps way outside the surfaces of other ways. OSM steps end on the centre line of
+ * the street or path they join; the flight stops where its whole width has left that surface,
+ * else where its centre line has. A way that lies on other ways throughout is kept whole.
+ */
+export function stairSpan(plan: RoadPlan, onWay?: OccupancyTest): StairSpan {
+  const full: StairSpan = { from: 0, to: plan.length };
+  if (!onWay) return full;
+  const half = (plan.style.widthM / 2) * 0.9;
+  for (const reach of [half, 0]) {
+    const covered = (s: number): boolean => {
+      const p = pointAt(plan.line, plan.cum, s);
+      return (
+        onWay(p.x, p.z) ||
+        onWay(p.x + p.tz * reach, p.z - p.tx * reach) ||
+        onWay(p.x - p.tz * reach, p.z + p.tx * reach)
+      );
+    };
+    let from = 0;
+    while (from < plan.length && covered(from)) from += TRIM_STEP_M;
+    let to = plan.length;
+    while (to > from && covered(to)) to -= TRIM_STEP_M;
+    if (to - from >= TREAD_MIN_M) return { from, to };
+  }
+  return full;
+}
+
+/** Height of a tread between two arc lengths: above the highest ground at its corners. */
+function treadLevel(plan: RoadPlan, groundAt: GroundAt, from: number, to: number): number {
   const half = plan.style.widthM / 2;
-  let s = 0;
-  while (s < plan.length - 0.05) {
+  const p0 = pointAt(plan.line, plan.cum, from);
+  const p1 = pointAt(plan.line, plan.cum, to);
+  return (
+    Math.max(
+      groundAt(p0.x, p0.z),
+      groundAt(p1.x, p1.z),
+      groundAt(p0.x + p0.tz * half, p0.z - p0.tx * half),
+      groundAt(p0.x - p0.tz * half, p0.z + p0.tx * half),
+      groundAt(p1.x + p1.tz * half, p1.z - p1.tx * half),
+      groundAt(p1.x - p1.tz * half, p1.z + p1.tx * half),
+    ) + TREAD_LIFT_M
+  );
+}
+
+/** Lowest ground on the centre line at either end of a tread, metres. */
+function treadLow(plan: RoadPlan, groundAt: GroundAt, from: number, to: number): number {
+  const p0 = pointAt(plan.line, plan.cum, from);
+  const p1 = pointAt(plan.line, plan.cum, to);
+  return Math.min(groundAt(p0.x, p0.z), groundAt(p1.x, p1.z));
+}
+
+/**
+ * Tread layout of a staircase: where every step starts, how long it is and how high. A tread
+ * over ground that falls by more than MAX_TREAD_DROP_M is shortened, so no riser, not even the
+ * first one at the foot of the flight, is much taller than RISER_M.
+ */
+export function layoutSteps(
+  plan: RoadPlan,
+  groundAt: GroundAt,
+  span: StairSpan = { from: 0, to: plan.length },
+): StepInfo[] {
+  const steps: StepInfo[] = [];
+  let s = span.from;
+  while (s < span.to - 0.05) {
     const p0 = pointAt(plan.line, plan.cum, s);
-    const probe = pointAt(plan.line, plan.cum, Math.min(s + 1, plan.length));
+    const probe = pointAt(plan.line, plan.cum, Math.min(s + 1, span.to));
     const reach = Math.max(Math.hypot(probe.x - p0.x, probe.z - p0.z), 0.2);
     const slope = Math.abs(groundAt(probe.x, probe.z) - groundAt(p0.x, p0.z)) / reach;
     let run = Math.min(Math.max(RISER_M / Math.max(slope, 1e-4), TREAD_MIN_M), TREAD_MAX_M);
-    if (plan.length - (s + run) < TREAD_MIN_M) run = plan.length - s;
-    const p1 = pointAt(plan.line, plan.cum, s + run);
-    const level =
-      Math.max(
-        groundAt(p0.x, p0.z),
-        groundAt(p1.x, p1.z),
-        groundAt(p0.x + p0.tz * half, p0.z - p0.tx * half),
-        groundAt(p0.x - p0.tz * half, p0.z + p0.tx * half),
-        groundAt(p1.x + p1.tz * half, p1.z - p1.tx * half),
-        groundAt(p1.x - p1.tz * half, p1.z + p1.tx * half),
-      ) + TREAD_LIFT_M;
+    if (span.to - (s + run) < TREAD_MIN_M) run = span.to - s;
+    let level = treadLevel(plan, groundAt, s, s + run);
+    while (level - TREAD_LIFT_M - treadLow(plan, groundAt, s, s + run) > MAX_TREAD_DROP_M) {
+      let shorter = run / 2;
+      if (span.to - (s + shorter) < TREAD_MIN_M) shorter = span.to - s - TREAD_MIN_M;
+      if (shorter < TREAD_MIN_M) break;
+      run = shorter;
+      level = treadLevel(plan, groundAt, s, s + run);
+    }
     steps.push({ at: s, run, level });
     s += run;
   }
@@ -59,16 +131,27 @@ export function layoutSteps(plan: RoadPlan, groundAt: GroundAt): StepInfo[] {
 
 /**
  * Add the stairs of one steps way to the builder. With inside, only steps whose centre passes
- * the test are built, so a way can be shared between tiles without duplicates.
+ * the test are built, so a way can be shared between tiles without duplicates. With onWay
+ * (see createStairBlocker), the flight stops at the edge of the ways it joins. The outer edge
+ * of the top tread follows the ground there, so it is flush with the street it meets.
  */
 export function buildSteps(
   plan: RoadPlan,
   groundAt: GroundAt,
   builder: MeshBuilder,
   inside?: (x: number, z: number) => boolean,
+  onWay?: OccupancyTest,
 ): number {
-  const steps = layoutSteps(plan, groundAt);
+  const steps = layoutSteps(plan, groundAt, stairSpan(plan, onWay));
   const half = plan.style.widthM / 2;
+  const last = steps.length - 1;
+  const topAtEnd = last > 0 && steps[last].level >= steps[0].level;
+  const topAtStart = last > 0 && !topAtEnd;
+  const corner = (x: number, y: number, z: number, joint: boolean): Vec3 => [
+    x,
+    joint ? Math.min(y, groundAt(x, z) + TREAD_LIFT_M) : y,
+    z,
+  ];
   let built = 0;
   for (let k = 0; k < steps.length; k += 1) {
     const step = steps[k];
@@ -77,10 +160,12 @@ export function buildSteps(
     if (inside && !inside((p0.x + p1.x) / 2, (p0.z + p1.z) / 2)) continue;
     built += 1;
     const y = step.level;
-    const l0: Vec3 = [p0.x + p0.tz * half, y, p0.z - p0.tx * half];
-    const r0: Vec3 = [p0.x - p0.tz * half, y, p0.z + p0.tx * half];
-    const l1: Vec3 = [p1.x + p1.tz * half, y, p1.z - p1.tx * half];
-    const r1: Vec3 = [p1.x - p1.tz * half, y, p1.z + p1.tx * half];
+    const near = k === 0 && topAtStart;
+    const far = k === last && topAtEnd;
+    const l0 = corner(p0.x + p0.tz * half, y, p0.z - p0.tx * half, near);
+    const r0 = corner(p0.x - p0.tz * half, y, p0.z + p0.tx * half, near);
+    const l1 = corner(p1.x + p1.tz * half, y, p1.z - p1.tx * half, far);
+    const r1 = corner(p1.x - p1.tz * half, y, p1.z + p1.tx * half, far);
     const tone = 0.86 + 0.2 * hash2(plan.index, k, 77);
     const before = k > 0 ? steps[k - 1].level : Math.min(groundAt(l0[0], l0[2]), y) - 0.1;
     const after =
@@ -167,6 +252,7 @@ function keepRampPoints(points: readonly RampStation[], tolerance: number): Ramp
     const a = points[from];
     const b = points[to];
     const span = Math.max(b.at - a.at, 1e-6);
+ * At the foot of the flight it runs down to the ground, so there is no ledge to climb.
     let worst = tolerance;
     let index = -1;
     for (let k = from + 1; k < to; k += 1) {
@@ -189,12 +275,24 @@ function keepRampPoints(points: readonly RampStation[], tolerance: number): Ramp
  * Height profile of the ramp that stands in for a staircase: it passes through the centre of
  * every tread within RAMP_TOLERANCE_M, so a walker is at most half a riser off the drawn steps.
  */
-export function rampProfile(plan: RoadPlan, groundAt: GroundAt): RampStation[] {
-  const steps = layoutSteps(plan, groundAt);
+export function rampProfile(
+  plan: RoadPlan,
+  groundAt: GroundAt,
+  span: StairSpan = { from: 0, to: plan.length },
+): RampStation[] {
+  const steps = layoutSteps(plan, groundAt, span);
   if (steps.length === 0) return [];
-  const centres: RampStation[] = [{ at: 0, y: steps[0].level }];
+  const first = steps[0].level;
+  const last = steps[steps.length - 1].level;
+  const foot = (at: number, level: number): number => {
+    const p = pointAt(plan.line, plan.cum, at);
+    return Math.min(level, groundAt(p.x, p.z) + TREAD_LIFT_M);
+  };
+  const startY = first < last ? foot(span.from, first) : first;
+  const endY = last < first ? foot(span.to, last) : last;
+  const centres: RampStation[] = [{ at: span.from, y: startY }];
   for (const step of steps) centres.push({ at: step.at + step.run / 2, y: step.level });
-  centres.push({ at: plan.length, y: steps[steps.length - 1].level });
+  centres.push({ at: span.to, y: endY });
   const kept = keepRampPoints(centres, RAMP_TOLERANCE_M);
   const out: RampStation[] = [];
   let corner = 1;
@@ -224,9 +322,11 @@ export function buildStairRamps(
   options: PlanOptions = {},
 ): StairCollider[] {
   const out: StairCollider[] = [];
-  for (const plan of planRoads(roads, groundAt, options)) {
+  const plans = planRoads(roads, groundAt, options);
+  const onWay = createStairBlocker(plans);
+  for (const plan of plans) {
     if (plan.mode !== 'steps') continue;
-    const profile = rampProfile(plan, groundAt);
+    const profile = rampProfile(plan, groundAt, stairSpan(plan, onWay));
     if (profile.length < 2) continue;
     const half = plan.style.widthM / 2;
     const vertices = new Float32Array(profile.length * 12);

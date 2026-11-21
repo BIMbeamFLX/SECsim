@@ -32,10 +32,22 @@ const PARAPET_M = 0.85;
 const PARAPET_THICK_M = 0.3;
 /** How far the wall reaches into the ground, metres. */
 const WALL_FOOT_M = 0.4;
+/**
+ * On the valley side the level strip reaches back towards the centre line until the ground lies
+ * this far below the kerb; walkers step up at most this much onto it, metres.
+ */
+export const KERB_STEP_M = 0.25;
+/** The level strip covers at most this share of the half carriageway next to the wall. */
+const KERB_REACH = 0.5;
+const KERB_SEARCH_M = 0.25;
+/** Height of the valley-side strip above the kerb, metres. */
+const STRIP_LIFT_M = 0.02;
 
 const STONE: Rgb = [0.92, 0.9, 0.86];
 const STONE_FOOT: Rgb = [0.6, 0.6, 0.58];
 const COPING: Rgb = [1.05, 1.03, 0.98];
+/** Tint of the paved part of the valley-side strip that covers the sagging road edge. */
+const PAVING: Rgb = [0.7, 0.68, 0.64];
 /** Tint of the planted strip behind the coping; multiplies the stone texture. */
 const EARTH: Rgb = [0.42, 0.72, 0.24];
 const UP: Vec3 = [0, 1, 0];
@@ -48,12 +60,17 @@ export interface WallStation {
   /** Unit vector pointing away from the road. */
   nx: number;
   nz: number;
-  /** Ground height at the foot of the wall, metres. */
+  /**
+   * Ground height at the foot of the wall (rise > 0), or the kerb height of the road on the
+   * valley side (rise < 0), where the level strip and the parapet stand, metres.
+   */
   base: number;
   /** Height of the wall top above base; negative for a wall that drops to the valley. */
   rise: number;
   /** Width of the level strip behind (rise > 0) or in front of (rise < 0) the face, metres. */
   strip: number;
+  /** Rise < 0: how far the level strip reaches from the foot back towards the road, metres. */
+  back: number;
 }
 
 /** Tests the wall builder needs to keep clear of other things. */
@@ -126,12 +143,15 @@ export function wallRuns(
     let station: WallStation;
     if (change > 0) {
       const rise = Math.min(change, WALL_MAX_M);
-      station = { x, z, nx, nz, base, rise, strip: (WALL_PROBE_M * rise) / change };
+      station = { x, z, nx, nz, base, rise, strip: (WALL_PROBE_M * rise) / change, back: 0 };
     } else {
+      const kerb = Math.max(base, Math.min(groundAt(p.x, p.z), base + WALL_MAX_M));
+      const back = kerbReach(p.x, p.z, nx, nz, foot, kerb, plan.style.widthM / 2, groundAt);
       const fx = x + nx * FILL_STRIP_M;
       const fz = z + nz * FILL_STRIP_M;
-      const drop = Math.min(base - groundAt(fx, fz), WALL_MAX_M);
-      station = { x, z, nx, nz, base, rise: -Math.max(drop, 0.2), strip: FILL_STRIP_M };
+      const drop = Math.min(kerb - groundAt(fx, fz), WALL_MAX_M + kerb - base);
+      const rise = -Math.max(drop, 0.2);
+      station = { x, z, nx, nz, base: kerb, rise, strip: FILL_STRIP_M, back };
     }
     const previous = run[run.length - 1];
     if (previous && Math.sign(previous.rise) !== Math.sign(station.rise)) close();
@@ -160,6 +180,32 @@ function batterStart(x: number, z: number, nx: number, nz: number, groundAt: Gro
   return 0;
 }
 
+/**
+ * How far the level strip of a valley-side wall reaches from the foot back towards the centre
+ * line (cx, cz): over the part of the road edge that sags below the kerb on the coarse terrain,
+ * but no further than KERB_REACH of the half carriageway.
+ */
+function kerbReach(
+  cx: number,
+  cz: number,
+  nx: number,
+  nz: number,
+  foot: number,
+  kerb: number,
+  half: number,
+  groundAt: GroundAt,
+): number {
+  const nearest = half * (1 - KERB_REACH);
+  let d = foot;
+  while (
+    d - KERB_SEARCH_M >= nearest &&
+    groundAt(cx + nx * d, cz + nz * d) < kerb - KERB_STEP_M
+  ) {
+    d -= KERB_SEARCH_M;
+  }
+  return Math.max(foot - d, WALL_SETBACK_M);
+}
+
 function at(station: WallStation, out: number, y: number): Vec3 {
   return [station.x + station.nx * out, y, station.z + station.nz * out];
 }
@@ -182,11 +228,30 @@ function cutSegment(a: WallStation, b: WallStation, builder: MeshBuilder): void 
   );
 }
 
-function fillSegment(a: WallStation, b: WallStation, builder: MeshBuilder): void {
+function fillSegment(
+  a: WallStation,
+  b: WallStation,
+  builder: MeshBuilder,
+  groundAt: GroundAt,
+): void {
   const toRoad: Vec3 = [-a.nx, 0, -a.nz];
   const away: Vec3 = [a.nx, 0, a.nz];
   const inner = a.strip - PARAPET_THICK_M;
-  const lift = 0.02;
+  const lift = STRIP_LIFT_M;
+  if (a.back > WALL_SETBACK_M || b.back > WALL_SETBACK_M) {
+    builder.quadFacing(
+      at(a, -a.back, a.base + lift), at(b, -b.back, b.base + lift),
+      at(b, -WALL_SETBACK_M, b.base + lift), at(a, -WALL_SETBACK_M, a.base + lift), UP, PAVING,
+    );
+  }
+  const [lowA, lowB] = [a, b].map((s) => {
+    const [x, , z] = at(s, -s.back, 0);
+    return Math.min(groundAt(x, z), s.base) - WALL_FOOT_M;
+  });
+  builder.quadFacing(
+    at(a, -a.back, lowA), at(b, -b.back, lowB), at(b, -b.back, b.base + lift),
+    at(a, -a.back, a.base + lift), toRoad, STONE_FOOT, STONE,
+  );
   builder.quadFacing(
     at(a, -WALL_SETBACK_M, a.base + lift), at(b, -WALL_SETBACK_M, b.base + lift),
     at(b, inner, b.base + lift), at(a, inner, a.base + lift), UP, EARTH,
@@ -222,6 +287,11 @@ function endCap(station: WallStation, towards: Vec3, builder: MeshBuilder): void
     at(station, inner, foot), at(station, station.strip, foot), at(station, station.strip, top),
     at(station, inner, top), towards, STONE_FOOT, STONE,
   );
+  const level = station.base + STRIP_LIFT_M;
+  builder.quadFacing(
+    at(station, -station.back, foot), at(station, inner, foot), at(station, inner, level),
+    at(station, -station.back, level), towards, STONE_FOOT, STONE,
+  );
 }
 
 /**
@@ -243,7 +313,7 @@ export function buildWalls(
         const b = run[k + 1];
         if (inside && !inside((a.x + b.x) / 2, (a.z + b.z) / 2)) continue;
         if (a.rise > 0) cutSegment(a, b, builder);
-        else fillSegment(a, b, builder);
+        else fillSegment(a, b, builder, groundAt);
         const dx = b.x - a.x;
         const dz = b.z - a.z;
         const length = Math.hypot(dx, dz) || 1;

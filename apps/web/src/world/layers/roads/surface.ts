@@ -328,10 +328,8 @@ export function buildTileSurfaces(
       deckTop(plan);
       continue;
     }
-    if (plan.mode === 'steps') {
-      collectRibbon(plan, planRibbon(plan, -0.05), 'cobble', () => 0, plan.style.widthM < 3, 1);
-      continue;
-    }
+    // Stairs are solid flights (steps.ts); a paved ribbon below them would read as a ramp.
+    if (plan.mode === 'steps') continue;
     if (plan.style.sidewalkM > 0) {
       collectRibbon(plan, planRibbon(plan, plan.style.sidewalkM), 'calcada', () => 1, false, 0);
     }

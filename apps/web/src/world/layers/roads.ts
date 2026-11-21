@@ -25,7 +25,8 @@ import {
 } from './roads/far';
 import { createRoadMaterials, type RoadMaterials } from './roads/materials';
 import { planRoads, type RoadPlan } from './roads/network';
-import { buildSteps } from './roads/steps';
+import type { OccupancyTest } from './roads/occupancy';
+import { buildSteps, createStairBlocker } from './roads/steps';
 import { SURFACES, type SurfaceId } from './roads/style';
 import { buildTileSurfaces, type SurfaceArrays, type TileSurfaces } from './roads/surface';
 import { indexTiles, type RoadTile } from './roads/tiles';
@@ -142,6 +143,7 @@ export function createRoadsLayer(): Layer {
   let drape: DrapeGrid | null = null;
   let plans: RoadPlan[] = [];
   let blockers: WallBlockers = {};
+  let stairBlocker: OccupancyTest | undefined;
   let states: TileState[] = [];
   let minorFar: { mesh: Mesh; box: Box3 }[] = [];
   let builtCount = 0;
@@ -176,7 +178,7 @@ export function createRoadsLayer(): Layer {
       x >= xs[range.c0] && x < xs[range.c1] && z >= zs[range.r0] && z < zs[range.r1];
     for (const index of tile.members) {
       const plan = plans[index];
-      if (plan.mode === 'steps') buildSteps(plan, ctx.heightAt, builder, inside);
+      if (plan.mode === 'steps') buildSteps(plan, ctx.heightAt, builder, inside, stairBlocker);
     }
     if (builder.triangleCount > 0) {
       const steps = new Mesh(geometryFromArrays(builder.toArrays()), materials.steps);
@@ -245,6 +247,7 @@ export function createRoadsLayer(): Layer {
         onRoad: createWallBlocker(plans),
         inBuilding: (x, z) => footprints.blocks(x, z, WALL_BUILDING_MARGIN_M),
       };
+      stairBlocker = createStairBlocker(plans);
       materials.farStart.value = settings.lod.midM;
 
       root = new Group();
@@ -334,6 +337,7 @@ export function createRoadsLayer(): Layer {
       drape = null;
       plans = [];
       blockers = {};
+      stairBlocker = undefined;
       states = [];
       minorFar = [];
       builtCount = 0;

@@ -49,6 +49,9 @@ const DEPTH_SCALE_BASE: Record<Quality, number> = { low: 0.0024, medium: 0.0007,
 const DEPTH_SCALE_STEP = 0.0004;
 /** Depth bias of the distant ribbons as a fraction of the camera distance. */
 const FAR_DEPTH_SCALE = 0.002;
+/** Stair treads are dressed grey basalt; the dark brown rock texture is lifted to that grey. */
+const STEPS_TEXTURE = 'basalt_rock';
+const STEPS_TINT: readonly [number, number, number] = [2.2, 2.4, 2.75];
 
 /** All materials of the roads layer. */
 export interface RoadMaterials {
@@ -56,6 +59,7 @@ export interface RoadMaterials {
   surfaces: Record<SurfaceId, MeshStandardMaterial>;
   /** Untextured stand-in for all surfaces at mid range, one draw call per tile. */
   mid: MeshStandardMaterial;
+  /** Stairs: basalt stone from the texture registry. */
   steps: MeshStandardMaterial;
   structure: MeshStandardMaterial;
   /** Retaining walls: stone_wall if the registry has it, else the generated basalt. */
@@ -414,7 +418,8 @@ export function createRoadMaterials(textures: TextureRegistry, quality: Quality)
     farStart,
   });
   mid.name = 'road-mid';
-  const steps = structureMaterial(textures.get('concrete'), 'steps', 0xa9a49b);
+  const steps = structureMaterial(textures.get(STEPS_TEXTURE), 'steps', 0xffffff);
+  steps.color.setRGB(...STEPS_TINT);
   const structure = structureMaterial(textures.get('concrete'), 'concrete', 0xffffff);
   const wallSet = textures.get(textures.has('stone_wall') ? 'stone_wall' : 'basalt_rock');
   const walls = structureMaterial(wallSet, 'walls', 0xd8d2c8);
