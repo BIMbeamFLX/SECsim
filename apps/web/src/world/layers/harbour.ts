@@ -28,14 +28,12 @@ import type { TextureSet } from '../../render/textures';
 import type { Rng } from '../../util/random';
 import { ChunkGroup, groupByChunk } from '../chunks';
 import type { Layer, WorldContext } from '../context';
-import { pointInRing } from '../footprints';
 import type { Vec2 } from '../format';
 import {
   buildFoamSkirt,
   buildPierMeshes,
   buildPierSolid,
   createPierIndex,
-  distanceToRing,
   lineLength,
   PIER,
   type PierArrays,
@@ -49,6 +47,7 @@ import {
   quaySiteOf,
 } from '../mesh/piers';
 import { buildQuayMeshes, buildQuays, splitQuaySolid } from '../mesh/quay';
+import { planArmour } from './harbour/armour';
 import { placeBoats } from './harbour/berths';
 import {
   BOAT_TYPES,
@@ -149,14 +148,6 @@ function ringCentre(ring: readonly Vec2[]): { x: number; z: number } {
     z += point[1];
   }
   return { x: x / ring.length, z: z / ring.length };
-}
-
-function ringArea(ring: readonly Vec2[]): number {
-  let sum = 0;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
-    sum += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
-  }
-  return Math.abs(sum) / 2;
 }
 
 /** Foam lapping at walls and pontoons: a strip that rides the swell and fades outwards. */
@@ -376,12 +367,10 @@ export function createHarbourLayer(): Layer {
     concreteMaterial: Material,
   ): void {
     const detail = DETAIL[ctx.quality];
-    const rubble = plans.filter((plan) => plan.kind === 'breakwater' || plan.kind === 'groyne');
-    const total = rubble.reduce((sum, plan) => sum + ringArea(plan.ring), 0);
-    if (total <= 0) return;
     const rng = ctx.rng('harbour:armour');
     const boulder = boulderGeometry(rng.fork('boulder'));
     const tetrapod = tetrapodGeometry();
+    const sets = planArmour(plans, ctx.grid, ctx.heightAt, detail, rng);
     const matrix = new Matrix4();
     const position = new Vector3();
     const rotation = new Quaternion();
@@ -390,53 +379,28 @@ export function createHarbourLayer(): Layer {
     const tint = new Color();
     const far = Math.min(ctx.settings.lod.midM * 1.4, ARMOUR_FAR_M);
     const used = new Set<BufferGeometry>();
-
-    for (const plan of rubble) {
-      const area = ringArea(plan.ring);
-      const local = rng.fork(plan.id);
-      const centre = ringCentre(plan.ring);
-      const afloat = ctx.heightAt(centre.x, centre.z) < plan.seaY + 1;
-      const rocks = Math.round((detail.rocks * area) / total);
-      const units =
-        plan.kind === 'breakwater' && afloat && area > 600
-          ? Math.round((detail.tetrapods * area) / total)
-          : 0;
-      const sets: [BufferGeometry, Material, number, boolean][] = [
-        [boulder, rockMaterial, rocks, false],
-        [tetrapod, concreteMaterial, units, true],
-      ];
-      for (const [geometry, material, count, isUnit] of sets) {
-        if (count < 1) continue;
-        const mesh = new InstancedMesh(geometry, material, count);
-        let placed = 0;
-        for (let attempt = 0; attempt < count * 8 && placed < count; attempt += 1) {
-          const x = local.range(plan.minX, plan.maxX);
-          const z = local.range(plan.minZ, plan.maxZ);
-          if (!pointInRing(plan.ring, x, z)) continue;
-          const edge = distanceToRing(plan.ring, x, z);
-          if (edge < 1 || (isUnit && edge > PIER.rubbleSlopeM * 1.3)) continue;
-          const size = isUnit ? local.range(0.9, 1.25) : local.range(0.55, 1.5);
-          const y = pierSurfaceHeight(plan, ctx.heightAt, x, z);
-          position.set(x, y + (isUnit ? 0.25 : -0.15) * size, z);
-          axis.set(local.range(-1, 1), local.range(-1, 1), local.range(-1, 1)).normalize();
-          rotation.setFromAxisAngle(axis, local.range(0, Math.PI * 2));
-          scale.set(size * local.range(0.8, 1.25), size * local.range(0.7, 1.1), size);
-          mesh.setMatrixAt(placed, matrix.compose(position, rotation, scale));
-          const shade = local.range(0.72, 1.05);
-          mesh.setColorAt(placed, tint.setScalar(shade));
-          placed += 1;
-        }
-        mesh.count = placed;
-        if (placed === 0) continue;
-        mesh.instanceMatrix.needsUpdate = true;
-        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-        mesh.computeBoundingSphere();
-        mesh.computeBoundingBox();
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-        used.add(geometry);
-        group.add(`armour:${plan.id}:${isUnit ? 'unit' : 'rock'}`, mesh, { maxDistance: far });
-      }
+    for (const set of sets) {
+      const geometry = set.unit ? tetrapod : boulder;
+      const mesh = new InstancedMesh(
+        geometry,
+        set.unit ? concreteMaterial : rockMaterial,
+        set.pieces.length,
+      );
+      set.pieces.forEach((piece, i) => {
+        position.set(piece.x, piece.y, piece.z);
+        rotation.setFromAxisAngle(axis.set(...piece.axis).normalize(), piece.angle);
+        scale.set(...piece.scale);
+        mesh.setMatrixAt(i, matrix.compose(position, rotation, scale));
+        mesh.setColorAt(i, tint.setScalar(piece.shade));
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      mesh.computeBoundingSphere();
+      mesh.computeBoundingBox();
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      used.add(geometry);
+      group.add(`armour:${set.planId}:${set.unit ? 'unit' : 'rock'}`, mesh, { maxDistance: far });
     }
     for (const geometry of [boulder, tetrapod]) if (!used.has(geometry)) geometry.dispose();
   }

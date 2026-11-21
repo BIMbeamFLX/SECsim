@@ -115,6 +115,8 @@ when the camera or the light moved.
   level (one quad per face); one collider `quay` in `physics.pierColliders`. Piers have a far
   level beyond `lod.nearM`: rubble on a 6.5 m grid, no kerbs. Gangways are planned with the pontoons (`PierKind` `gangway`).
   `layers/sea/shelter.ts` marks calm marina water in the alpha channel of the depth texture.
+  Loose armour (`harbour/armour.ts`) lies only on rubble over water, off land, decks, jetties,
+  pontoons and gangways.
   The pirate ship has a convex hull collider.
 - vegetation and props: per-plant LOD with pooled instances and impostors; triangle budgets
   only in `CONFIG.quality[tier].layerTriangles`. Street lamps have solid posts
@@ -138,6 +140,11 @@ when the camera or the light moved.
   space. While a goal beacon names a place (`setSuppressedMarkerLabels`), its label and pillar
   are hidden. The label of a spot beacon (table tennis) is depth-tested too; a town waypoint
   (flat, cowork, `WAYPOINT_HEIGHT_M`) stays readable through walls.
+  The axis stands at `placeMarker` (`layers/landmarks/places.ts`): hand-picked spots per place
+  as offsets from the OSM point (`PLACE_ANCHORS`), else the OSM point when the ring is off
+  every wall, else the nearest point 3.5 m clear of building boxes and mapped trees. `teleport`
+  and `arrivalOf` use `placeArrival` (`player/shore.ts`) next to the marker; `teleport` faces
+  the place. The HUD measures to the marker.
 
 ## Chunks
 

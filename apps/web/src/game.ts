@@ -33,7 +33,7 @@ import {
 } from './player/camera';
 import { createPlayerController, type PlayerState } from './player/controller';
 import { createInput, type InputState } from './player/input';
-import { nearestWalkable, resolveArrival } from './player/shore';
+import { markerGround, nearestWalkable, placeArrival } from './player/shore';
 import { createPostPipeline, POST_TIERS, type PostSettings } from './render/post';
 import { measureObjects, type RenderStats } from './render/stats';
 import { textures } from './render/textures';
@@ -57,6 +57,7 @@ import type { Road, WorldData, WorldLocation } from './world/format';
 import { gridFromWorld, heightAt } from './world/heightfield';
 import { createLayers } from './world/layers';
 import { landmarkPointLights } from './world/layers/landmarks';
+import { placeMarker } from './world/layers/landmarks/places';
 import { applyLandmarkSites } from './world/layers/landmarks/sites';
 import { propLampLights } from './world/layers/props';
 import { SKY_POINT_LIGHTS } from './world/layers/sky';
@@ -326,19 +327,10 @@ export async function createGame(
   const footprints = createFootprintIndex(data.buildings);
   const isBlocked = (x: number, z: number): boolean =>
     footprints.blocks(x, z, CONFIG.player.radiusM * 2);
-  /** Arrival point just south of a location; moved onto a road if that spot is not free. */
+  const placeGround = markerGround(grid, data.buildings, data.features.trees);
+  /** Arrival point of a place, next to its marker on free ground (see placeArrival). */
   function arrivalAt(location: WorldLocation): { x: number; z: number } {
-    const x = location.x;
-    const z = location.z + CONFIG.player.spawnOffsetM;
-    const point = resolveArrival(
-      grid,
-      data.roads,
-      x,
-      z,
-      CONFIG.player.arrivalRoadRadiusM,
-      isBlocked,
-    );
-    return point ?? { x, z };
+    return placeArrival(grid, data.roads, placeGround, location, isBlocked);
   }
   const spawnLocation = findLocation(data.locations, CONFIG.player.spawnLocationNr);
   const spawn = spawnLocation ? arrivalAt(spawnLocation) : { x: 0, z: 0 };
@@ -349,7 +341,10 @@ export async function createGame(
   scene.add(avatar.object);
   const rig = createCameraRig(camera, physics, grid, player.collider, scene);
   const input = createInput(canvas);
-  const hud = createHud(hudContainer, data, `${assetBase}credits.json`, {
+  // The HUD names the nearest place by the distance to its marker, not to its OSM point.
+  const markedPlaces = data.locations.map((l) => ({ ...l, ...placeMarker(l, placeGround) }));
+  const hudData = { ...data, locations: markedPlaces };
+  const hud = createHud(hudContainer, hudData, `${assetBase}credits.json`, {
     onSkipHour: () => {
       if (!cinematic) game.setTime(ctx.time.hours + 1);
     },
@@ -729,7 +724,9 @@ export async function createGame(
     teleport(nameOrNr: string | number): boolean {
       const location = findLocation(data.locations, nameOrNr);
       if (!location) return false;
-      const target = arrivalAt(location);
+      const target = placeArrival(grid, data.roads, placeGround, location, isBlocked);
+      // Face the place: its marker, or the view its anchor picks (the ship at the marina).
+      rig.setView({ yaw: viewYawAwayFrom(target.look, target) });
       if (vehicles.riding) return vehicles.teleportRider(target.x, target.z);
       return player.teleport(target.x, target.z);
     },

@@ -21,7 +21,9 @@ import {
   type PerspectiveCamera,
 } from 'three';
 import { CONFIG } from '../../config';
+import { markerGround } from '../../player/shore';
 import type { Layer, WorldContext } from '../context';
+import { placeMarker } from './landmarks/places';
 
 const MARKER_COLOUR = 0xf7931a;
 const LABEL_FONT = '600 44px system-ui, -apple-system, "Segoe UI", sans-serif';
@@ -238,6 +240,8 @@ function labelRect(sprite: Sprite, camera: PerspectiveCamera, view: Vector3): La
  * Mission locations per entry of locations.json: a light pillar that fades out while the camera
  * is near, a ring on the ground for close range, and a name plate that walls and buildings hide
  * (depth-tested, Felix 2026-11-21), lifted clear of the roofs at its axis and sized by distance.
+ * The axis stands on open ground in front of the place (placeMarker), never in a building or
+ * in the water.
  */
 export function createMarkersLayer(): Layer {
   let group: Group | null = null;
@@ -282,19 +286,22 @@ export function createMarkersLayer(): Layer {
       pillars = new InstancedMesh(geometry, material, locations.length);
       pillars.name = 'marker-pillars';
       const matrix = new Matrix4();
+      const placeGround = markerGround(ctx.grid, ctx.data.buildings, ctx.data.features.trees);
       locations.forEach((location, i) => {
-        const ground = ctx.heightAt(location.x, location.z);
-        pillars?.setMatrixAt(i, matrix.makeTranslation(location.x, ground, location.z));
+        // The OSM point may lie inside the building it names or in the water: stand in front.
+        const axis = placeMarker(location, placeGround);
+        const ground = ctx.heightAt(axis.x, axis.z);
+        pillars?.setMatrixAt(i, matrix.makeTranslation(axis.x, ground, axis.z));
         pillars?.setColorAt(i, shade.setScalar(1));
-        axes.push({ x: location.x, z: location.z });
+        axes.push(axis);
         fades.push(1);
 
         const { texture, aspect } = createLabelTexture(`${location.nr}  ${location.name}`);
         const sprite = new Sprite(createLabelMaterial(texture));
         sprite.name = `marker-label-${location.nr}`;
         sprite.scale.set(LABEL_SCREEN_HEIGHT * aspect, LABEL_SCREEN_HEIGHT, 1);
-        const lift = labelLiftM(location, ctx.data.buildings, ctx.heightAt, cfg.labelHeightM);
-        sprite.position.set(location.x, ground + lift, location.z);
+        const lift = labelLiftM(axis, ctx.data.buildings, ctx.heightAt, cfg.labelHeightM);
+        sprite.position.set(axis.x, ground + lift, axis.z);
         sprite.renderOrder = 10;
         labels.push(sprite);
         aspects.push(aspect);

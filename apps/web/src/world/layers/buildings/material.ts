@@ -9,6 +9,7 @@ import {
   MeshDepthMaterial,
   MeshStandardMaterial,
   RGBADepthPacking,
+  ShaderChunk,
   Vector3,
   Vector4,
   type IUniform,
@@ -436,6 +437,17 @@ export function createBuildingMaterial(sets: BuildingTextures): {
         shader.fragmentShader,
         'lights_fragment_end',
         FRAGMENT_LIGHT,
+      );
+      // Point lights (the guide light over the figure, lamps) leave no hard glint on glass;
+      // the sky and the room behind the pane still show in it.
+      shader.fragmentShader = replaceChunk(
+        shader.fragmentShader,
+        'lights_fragment_begin',
+        ShaderChunk.lights_fragment_begin.replace(
+          'getPointLightInfo( pointLight, geometryPosition, directLight );',
+          'getPointLightInfo( pointLight, geometryPosition, directLight );\n' +
+            '\t\tdirectLight.color *= 1.0 - secGlass;',
+        ),
       );
     },
   });

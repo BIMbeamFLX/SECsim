@@ -12,9 +12,8 @@ import { Landcover } from '../src/world/format';
 import { gridFromWorld, heightAt, isWalkable, type HeightGrid } from '../src/world/heightfield';
 import { loadWorld } from '../src/world/load';
 import { ringAreaFromAbove } from '../src/world/mesh/buildings';
-import { resampleLine } from '../src/world/mesh/roads';
 import { lonLatToLocal } from '../src/world/projection';
-import { nearestWalkable, resolveArrival } from '../src/player/shore';
+import { markerGround, nearestWalkable, placeArrival } from '../src/player/shore';
 import { dirFetch, REAL_WORLD_DIR } from './helpers';
 
 const BASE = 'real:/';
@@ -121,34 +120,16 @@ describe.skipIf(!hasWorld)('baked real world', () => {
     const footprints = createFootprintIndex(world.buildings);
     const clearance = CONFIG.player.radiusM * 2;
     const blocked = (x: number, z: number): boolean => footprints.blocks(x, z, clearance);
-    const roadPoints = world.roads
-      .filter((road) => !road.tunnel)
-      .flatMap((road) => resampleLine(road.points, 2));
+    const ground = markerGround(grid, world.buildings, world.features.trees);
     for (const location of world.locations) {
-      const x = location.x;
-      const z = location.z + CONFIG.player.spawnOffsetM;
-      const wasFree = isWalkable(grid, x, z) && !blocked(x, z);
-      const target = resolveArrival(
-        grid,
-        world.roads,
-        x,
-        z,
-        CONFIG.player.arrivalRoadRadiusM,
-        blocked,
-      );
-      expect(target, location.name).not.toBeNull();
-      if (!target) continue;
-      expect(isWalkable(grid, target.x, target.z)).toBe(true);
-      expect(footprints.contains(target.x, target.z)).toBe(false);
+      // The arrival of teleport(n): next to the place marker (see tests/place-anchors.test.ts).
+      const target = placeArrival(grid, world.roads, ground, location, blocked);
+      expect(isWalkable(grid, target.x, target.z), location.name).toBe(true);
+      expect(footprints.contains(target.x, target.z), location.name).toBe(false);
+      expect(blocked(target.x, target.z), location.name).toBe(false);
       expect(Math.hypot(target.x - location.x, target.z - location.z)).toBeLessThan(
         SHORE_REACH_M,
       );
-      if (wasFree) continue;
-      const toRoad = roadPoints.reduce(
-        (best, [px, pz]) => Math.min(best, Math.hypot(px - target.x, pz - target.z)),
-        Infinity,
-      );
-      expect(toRoad, `${location.name} arrives on a road`).toBeLessThan(0.01);
     }
   });
 });

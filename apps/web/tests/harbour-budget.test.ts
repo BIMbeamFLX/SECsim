@@ -22,7 +22,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { CONFIG, type Quality } from '../src/config';
 import { createPhysicsWorld, initRapier, type PhysicsWorld } from '../src/physics/world';
 import { measureObjects } from '../src/render/stats';
-import { resolveArrival } from '../src/player/shore';
+import { markerGround, placeArrival } from '../src/player/shore';
 import { createRng } from '../src/util/random';
 import { createFootprintIndex } from '../src/world/footprints';
 import type { WorldContext } from '../src/world/context';
@@ -80,16 +80,15 @@ async function measure(
 ): Promise<{ total: number; fixed: number; boats: number; ship: number }> {
   const marina = world.locations.find((location) => location.nr === MARINA_NR);
   if (!marina) throw new Error('no marina');
-  // The arrival point of teleport(4): the location itself, or the road next to it.
+  // The arrival point of teleport(4): the walkway on the mole by the ship (PLACE_ANCHORS).
   const footprints = createFootprintIndex(world.buildings);
-  const arrival = resolveArrival(
+  const arrival = placeArrival(
     grid,
     world.roads,
-    marina.x,
-    marina.z + CONFIG.player.spawnOffsetM,
-    CONFIG.player.arrivalRoadRadiusM,
+    markerGround(grid, world.buildings, world.features.trees),
+    marina,
     (x, z) => footprints.blocks(x, z, CONFIG.player.radiusM * 2),
-  ) ?? { x: marina.x, z: marina.z + CONFIG.player.spawnOffsetM };
+  );
   const feetY = Math.max(heightAt(grid, arrival.x, arrival.z), 0) + FEET_OVER_GROUND_M;
   const target = new Vector3(arrival.x, feetY + CONFIG.camera.targetHeightM, arrival.z);
   const camera = new PerspectiveCamera(CONFIG.camera.fovDeg, VIEW.aspect, 0.3, 40000);
