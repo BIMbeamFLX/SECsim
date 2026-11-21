@@ -431,6 +431,25 @@ describe('placement on a synthetic slope', () => {
     expect(onRoad).toBeLessThanOrEqual(1);
   });
 
+  it('keeps clearings free of scattered plants but keeps mapped trees there', () => {
+    const all = Array.from(plants.x, (x, i) => [x, plants.z[i]] as const);
+    const centre = all[Math.floor(all.length / 2)];
+    const clearing = { x: centre[0], z: centre[1], radiusM: 15 };
+    const cleared = placePlants({ ...input, clearings: [clearing] });
+    const inside = (set: typeof plants): number => {
+      let n = 0;
+      for (let i = 0; i < set.count; i += 1) {
+        if (Math.hypot(set.x[i] - clearing.x, set.z[i] - clearing.z) < clearing.radiusM) n += 1;
+      }
+      return n;
+    };
+    const mappedInside = input.trees.filter(
+      ([x, z]) => Math.hypot(x - clearing.x, z - clearing.z) < clearing.radiusM,
+    ).length;
+    expect(inside(plants)).toBeGreaterThan(mappedInside);
+    expect(inside(cleared)).toBeLessThanOrEqual(mappedInside);
+  });
+
   it('thins scattered plants to the cap but keeps mapped trees', () => {
     const capped = placePlants({ ...input, maxPlants: 20 });
     expect(capped.count).toBeLessThanOrEqual(40);

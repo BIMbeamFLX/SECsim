@@ -119,7 +119,8 @@ when the camera or the light moved.
   pontoons and gangways.
   The pirate ship has a convex hull collider.
 - vegetation and props: per-plant LOD with pooled instances and impostors; triangle budgets
-  only in `CONFIG.quality[tier].layerTriangles`. Street lamps have solid posts
+  only in `CONFIG.quality[tier].layerTriangles`. Scattered and wall plants keep 14 m clear of
+  every place point (`PLACE_CLEARING_M`, mapped trees stay), so story shots stay free. Street lamps have solid posts
   (`layers/props/posts.ts`, collision group bit `POST_GROUP_BIT`). Real models come from `public/assets/models/{veg,props}`
   (`tools/blender`); procedural stand-ins are drawn while they load or if they are missing.
 - physics (`physics/world.ts`): Rapier world with the terrain heightfield and colliders that

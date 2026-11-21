@@ -44,7 +44,22 @@ export interface PlacementInput {
   /** Upper bound for the number of plants; scattered plants are thinned to fit. */
   maxPlants: number;
   seed: number;
+  /**
+   * Circles kept free of scattered and wall plants (mapped trees stay), e.g. the places where
+   * the story frames figures in front of a door.
+   */
+  clearings?: readonly PlantClearing[];
 }
+
+/** A circle on the ground without scattered plants, metres. */
+export interface PlantClearing {
+  x: number;
+  z: number;
+  radiusM: number;
+}
+
+/** Channel of mapped trees in placePlants; they ignore clearings. */
+const MAPPED_CHANNEL = 10;
 
 type Weights = Partial<Record<Species, number>>;
 
@@ -270,6 +285,10 @@ export function placePlants(input: PlacementInput): PlantSet {
   const takenKey = (x: number, z: number): number =>
     (Math.floor((x + halfX) / 4) + 1) * 8192 + Math.floor((z + halfZ) / 4) + 1;
 
+  const clearings = input.clearings ?? [];
+  const inClearing = (x: number, z: number): boolean =>
+    clearings.some((c) => Math.hypot(x - c.x, z - c.z) < c.radiusM);
+
   /** Uniform float in [0, 1) for a lattice point and a channel. */
   const rand = (i: number, j: number, channel: number): number =>
     hashInt(hash2i(i, j, seed) ^ Math.imul(channel + 1, 0x9e3779b1)) / 4294967296;
@@ -284,6 +303,7 @@ export function placePlants(input: PlacementInput): PlantSet {
     keep: boolean,
     rot?: number,
   ): void {
+    if (channel !== MAPPED_CHANNEL && inClearing(x, z)) return;
     const big = LARGE.has(species);
     const spread = big ? 0.22 : 0.3;
     const size = 1 + (rand(i, j, channel + 1) + rand(i, j, channel + 2) - 1) * spread;
@@ -317,7 +337,7 @@ export function placePlants(input: PlacementInput): PlantSet {
       weights = { ...treeWeights('urban', elevation), banana: 0 };
     }
     const species = pickSpecies(weights, roll) ?? 'laurel';
-    push(x, z, species, index, 7, 10, true);
+    push(x, z, species, index, 7, MAPPED_CHANNEL, true);
     taken.add(takenKey(x, z));
   });
 

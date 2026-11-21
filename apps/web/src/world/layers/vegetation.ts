@@ -51,6 +51,13 @@ const LOD_SCALE_MIN = 0.35;
 /** Real sets drawn as ground cover, large first. */
 const FERN_SETS = ['fern_large', 'fern_small'] as const;
 
+/**
+ * Scattered and wall plants keep this far from every place point, metres. The flat door the
+ * story uses lies up to about 10 m from the flat's point; a wall bougainvillea 9 m from it hid
+ * both flatmates in the move-in shot (round 4).
+ */
+const PLACE_CLEARING_M = 14;
+
 /** Placements per world and tier, so a tier visited before places nothing again. */
 const PLACEMENTS = new WeakMap<object, Map<string, PlantSet>>();
 
@@ -76,6 +83,7 @@ function placedPlants(
       density,
       maxPlants,
       seed,
+      clearings: ctx.data.locations.map((l) => ({ x: l.x, z: l.z, radiusM: PLACE_CLEARING_M })),
     });
     byTier.set(key, plants);
   }
