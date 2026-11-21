@@ -15,7 +15,8 @@ export const SCOOTER = {
     accelMps2: 5.5,
     /** Factor on the acceleration while boosting. */
     boostAccelFactor: 1.35,
-    reverseAccelMps2: 4.5,
+    /** Enough to back up the slopes the scooter climbs forwards (about 24 degrees). */
+    reverseAccelMps2: 6,
     brakeMps2: 11,
     /** Rolling resistance while coasting, m/s2. */
     rollMps2: 1.1,
@@ -70,6 +71,19 @@ export const SCOOTER = {
     /** Share of the wanted travel below which a step counts as an impact. */
     impactRatio: 0.75,
     /**
+     * Below this cosine between travel and wall normal a contact counts as glancing: the
+     * scooter slides along the wall instead of stopping (0.85 = more than 32 deg off square).
+     */
+    glanceCos: 0.85,
+    /** Rate at which a glancing scooter turns parallel to the wall, rad/s. */
+    glanceTurnRate: 2.5,
+    /**
+     * A contact counts as a post or a corner when one side probe sees this much further than
+     * the other, metres; the scooter then slips round it at slipAngleRad off its course.
+     */
+    slipMinM: 0.3,
+    slipAngleRad: 0.6,
+    /**
      * Highest a surface may lie above the wheels and still carry them, metres: above a kerb
      * and the climb of one long time step, below the parapet of a bridge.
      */
@@ -93,6 +107,8 @@ export const SCOOTER = {
     dismountStepM: 1.5,
     /** Fastest speed at which the rider gets off; above it the scooter brakes first, m/s. */
     dismountMaxSpeedMps: 2,
+    /** Seconds a scooter pushes against an obstacle before the HUD suggests backing out. */
+    stuckHintS: 1.5,
     /** Height of the ankle joint above the footboard, metres. */
     ankleHeightM: 0.1,
     /** Offset of the wrist joint from the middle of a grip: up and towards the rider, metres. */
@@ -156,3 +172,8 @@ export const SCOOTER = {
   /** Margin added to the road half width when testing for road, metres. */
   roadMarginM: 1.2,
 } as const;
+
+/** Key that unhitches or hitches the trailer (H belongs to the HUD help). */
+export const TRAILER_KEY = 'KeyG';
+/** How hints name TRAILER_KEY. */
+export const TRAILER_KEY_LABEL = 'G';

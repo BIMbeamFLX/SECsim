@@ -24,7 +24,10 @@ export interface DebugApi {
   photo(pose: PhotoPose | null): boolean;
   /** Hide or show the HUD. */
   hideHud(hidden?: boolean): void;
-  /** Scooter: mount(), dismount(), getState(), teleportTo(x, z), drive(input | null). */
+  /**
+   * Scooter: mount(), dismount(), getState(), teleportTo(x, z, heading?), drive(input | null),
+   * trailer(), toggleTrailer().
+   */
   scooter: ScooterDebugApi;
   /** What a layer reports about itself, e.g. layerInfo('props')[0].data.tableTennis. */
   layerInfo(name: string): LayerInfo[];
@@ -134,8 +137,11 @@ export function installDebugApi(game: Game, intro?: IntroDebugApi): DebugApi {
       mount: () => game.scooter.mount(),
       dismount: () => game.scooter.dismount(),
       getState: () => game.scooter.getState(),
-      teleportTo: (x, z) => game.scooter.teleportTo(Number(x), Number(z)),
+      teleportTo: (x, z, heading) =>
+        game.scooter.teleportTo(Number(x), Number(z), optionalNumber(heading)),
       drive: (input) => game.scooter.drive(input ?? null),
+      trailer: () => game.scooter.trailer?.() ?? null,
+      toggleTrailer: () => game.scooter.toggleTrailer?.() ?? false,
     },
     layerInfo: (name) => game.layerInfo(String(name)),
     npcs: () => game.npcs(),

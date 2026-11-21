@@ -5,6 +5,7 @@ import type { PhysicsWorld } from '../physics/world';
 import { restrictToLand } from '../player/shore';
 import type { HeightGrid } from '../world/heightfield';
 import { SCOOTER } from './config';
+import { wrapAngle } from './trailer';
 import {
   createScooterState,
   maxSteerAngle,
@@ -28,16 +29,38 @@ export interface Scooter {
   state: ScooterState;
   /** True while somebody rides it; a scooter without rider rests on its stand. */
   mounted: boolean;
+  /** Seconds the scooter has been held by an obstacle while driven; 0 when it moves freely. */
+  readonly blockedS: number;
+  /** Seconds the throttle has been open without the scooter moving (a slope too steep). */
+  readonly stalledS: number;
   /** Drive for dt seconds. Call before physics.step(). */
   drive(dt: number, input: ScooterInput): void;
   /** Put the scooter at rest at (x, z). */
   place(x: number, z: number, heading?: number): void;
+  /** Take over a state reached in this or the previous step, e.g. when a trailer cannot follow. */
+  restore(state: ScooterState): void;
   /** Whether the straight line to (x, z) is free of obstacles at seat height. */
   hasClearLine(x: number, z: number): boolean;
   /** Update the object from the state. */
   animate(dt: number): void;
   dispose(): void;
 }
+
+/** Free travel along a direction and the ground-plane normal of what stops it (0, 0 if none). */
+interface Contact {
+  free: number;
+  nx: number;
+  nz: number;
+  /** Free distance ahead of the left and the right probe, up to CONTACT_LOOK_M. */
+  left: number;
+  right: number;
+}
+
+/** One probe ray: free distance and the ground-plane wall normal. */
+type ProbeHit = Pick<Contact, 'free' | 'nx' | 'nz'>;
+
+/** How far the side probes look ahead to tell a thin obstacle from a wall, metres. */
+const CONTACT_LOOK_M = 1;
 
 /** What createScooter needs from the game. */
 export interface ScooterContext {
@@ -83,13 +106,13 @@ export function createScooter(
   ]);
   const isObstacle = (other: RAPIER.Collider): boolean => !ignored.has(other.handle);
 
-  /** Free distance from (ox, oz) along the unit direction (ux, uz), at most reach. */
-  function freeDistance(ox: number, oz: number, ux: number, uz: number, reach: number): number {
+  /** Free distance from (ox, oz) along (ux, uz), at most reach, plus the wall normal. */
+  function probe(ox: number, oz: number, ux: number, uz: number, reach: number): ProbeHit {
     const ray = new rapier.Ray(
       { x: ox, y: scooter.state.y + cfg.probeHeightM, z: oz },
       { x: ux, y: 0, z: uz },
     );
-    const hit = world.castRay(
+    const hit = world.castRayAndGetNormal(
       ray,
       reach,
       true,
@@ -99,7 +122,47 @@ export function createScooter(
       undefined,
       isObstacle,
     );
-    return hit ? hit.timeOfImpact : reach;
+    if (!hit) return { free: reach, nx: 0, nz: 0 };
+    let nx = hit.normal.x;
+    let nz = hit.normal.z;
+    const length = Math.hypot(nx, nz);
+    if (length < 1e-6) return { free: hit.timeOfImpact, nx: 0, nz: 0 };
+    nx /= length;
+    nz /= length;
+    if (nx * ux + nz * uz > 0) {
+      nx = -nx;
+      nz = -nz;
+    }
+    return { free: hit.timeOfImpact, nx, nz };
+  }
+
+  /**
+   * Free travel of the nose (or the tail) from `from` along (ux, uz), at most wanted: the
+   * nearest of three parallel probes, with the normal of the wall it meets.
+   */
+  function sweep(from: ScooterState, ux: number, uz: number, wanted: number): Contact {
+    const best: Contact = { free: wanted, nx: 0, nz: 0, left: 0, right: 0 };
+    const reach = cfg.noseM + Math.max(wanted, CONTACT_LOOK_M);
+    for (const side of [-cfg.probeSideM, 0, cfg.probeSideM]) {
+      const hit = probe(from.x + uz * side, from.z - ux * side, ux, uz, reach);
+      const ahead = Math.max(hit.free - cfg.noseM, 0);
+      if (side > 0) best.left = Math.min(ahead, CONTACT_LOOK_M);
+      if (side < 0) best.right = Math.min(ahead, CONTACT_LOOK_M);
+      if (Math.min(ahead, wanted) < best.free) {
+        best.free = Math.min(ahead, wanted);
+        best.nx = hit.nx;
+        best.nz = hit.nz;
+      }
+    }
+    return best;
+  }
+
+  /** Turn the heading (the tail when reversing) towards the direction (dx, dz), rate-limited. */
+  function turnTowards(state: ScooterState, dx: number, dz: number, h: number): void {
+    const sign = state.speed < 0 ? -1 : 1;
+    const turn = wrapAngle(Math.atan2(sign * dx, sign * dz) - state.heading);
+    const limit = cfg.glanceTurnRate * h;
+    state.heading = wrapAngle(state.heading + Math.min(Math.max(turn, -limit), limit));
   }
 
   function syncBody(teleport: boolean): void {
@@ -109,6 +172,8 @@ export function createScooter(
     body.setNextKinematicTranslation(translation);
   }
 
+  let blockedS = 0;
+  let stalledS = 0;
   let frontSpin = 0;
   let rearSpin = 0;
   let shownLean: number = SCOOTER.park.leanRad;
@@ -120,25 +185,69 @@ export function createScooter(
     collider,
     state: createScooterState(env, x, z, heading),
     mounted: false,
+    get blockedS(): number {
+      return blockedS;
+    },
+    get stalledS(): number {
+      return stalledS;
+    },
     drive(dt: number, input: ScooterInput): void {
       if (!(dt > 0)) return;
       const from = scooter.state;
       const next = stepScooter(from, input, dt, env);
+      const h = Math.min(dt, drive.maxDtS);
       const dx = next.x - from.x;
       const dz = next.z - from.z;
       const wanted = Math.hypot(dx, dz);
+      let held = false;
       if (wanted > 1e-6) {
         const ux = dx / wanted;
         const uz = dz / wanted;
-        let free = wanted;
-        for (const side of [-cfg.probeSideM, 0, cfg.probeSideM]) {
-          const reach = cfg.noseM + wanted;
-          const distance = freeDistance(from.x + uz * side, from.z - ux * side, ux, uz, reach);
-          free = Math.min(free, Math.max(distance - cfg.noseM, 0));
+        const contact = sweep(from, ux, uz, wanted);
+        let mx = ux;
+        let mz = uz;
+        let travel = contact.free;
+        let glancing = false;
+        const into = -(ux * contact.nx + uz * contact.nz);
+        if (contact.free < wanted * cfg.impactRatio && into > 0 && into < cfg.glanceCos) {
+          // Glancing blow: slide along the wall and turn parallel to it instead of sticking.
+          const tx = ux + into * contact.nx;
+          const tz = uz + into * contact.nz;
+          const length = Math.hypot(tx, tz);
+          const along = sweep(from, tx / length, tz / length, wanted * length);
+          if (along.free > contact.free) {
+            mx = tx / length;
+            mz = tz / length;
+            travel = along.free;
+            glancing = true;
+          }
+          turnTowards(next, tx, tz, h);
+        } else if (contact.free < wanted * cfg.impactRatio) {
+          // A post or a corner on one side: slip round it, to the side the rider steers to if
+          // that side is open, otherwise to the freer side.
+          const bias = contact.left - contact.right;
+          const steered = input.steer < -0.1 ? 1 : input.steer > 0.1 ? -1 : 0;
+          const open = steered > 0 ? contact.left : contact.right;
+          const useSteer = steered !== 0 && open > contact.free + cfg.slipMinM;
+          const side = useSteer ? steered : Math.sign(bias);
+          if (side !== 0 && (steered === side || Math.abs(bias) > cfg.slipMinM)) {
+            const sin = Math.sin(cfg.slipAngleRad) * side;
+            const cos = Math.cos(cfg.slipAngleRad);
+            const sx = ux * cos + uz * sin;
+            const sz = uz * cos - ux * sin;
+            const around = sweep(from, sx, sz, wanted);
+            if (around.free > contact.free) {
+              mx = sx;
+              mz = sz;
+              travel = around.free;
+              glancing = true;
+            }
+            turnTowards(next, sx, sz, h);
+          }
         }
         character.computeColliderMovement(
           collider,
-          { x: ux * free, y: 0, z: uz * free },
+          { x: mx * travel, y: 0, z: mz * travel },
           rapier.QueryFilterFlags.EXCLUDE_SENSORS,
           undefined,
           isObstacle,
@@ -147,27 +256,42 @@ export function createScooter(
         const onDeck = (px: number, pz: number): boolean => env.isWalkable(px, pz, from.y);
         const allowed = restrictToLand(grid, from.x, from.z, moved.x, moved.z, onDeck);
         const progress = Math.max(allowed.dx * ux + allowed.dz * uz, 0);
+        const slid = Math.max(allowed.dx * mx + allowed.dz * mz, 0);
         next.x = from.x + allowed.dx;
         next.z = from.z + allowed.dz;
-        if (progress < wanted * cfg.impactRatio) {
+        if (glancing && slid >= travel * cfg.impactRatio && slid > 1e-4) {
+          next.speed = Math.sign(next.speed) * Math.min(Math.abs(next.speed), slid / dt);
+        } else if (progress < wanted * cfg.impactRatio) {
+          held = true;
           next.speed = Math.sign(next.speed) * Math.min(Math.abs(next.speed), progress / dt);
-          if (input.throttle > 0 && next.speed >= 0) {
-            next.heading = from.heading - pivotYawRate(next.steer) * Math.min(dt, drive.maxDtS);
-          }
+          // A held scooter pivots on the spot under throttle, forwards or backwards, so
+          // steering always turns it out of a corner.
+          const pivot = pivotYawRate(next.steer) * h;
+          if (input.throttle > 0 && next.speed >= 0) next.heading = from.heading - pivot;
+          else if (input.throttle < 0 && next.speed <= 0) next.heading = from.heading + pivot;
         }
         const heights = wheelHeights(env, next.x, next.z, next.heading, from.y);
         next.y = (heights.front + heights.rear) / 2;
       }
       if ([next.x, next.y, next.z].every((value) => Number.isFinite(value))) scooter.state = next;
       else scooter.state = { ...from, speed: 0 };
+      blockedS = held ? blockedS + dt : 0;
+      const stalled = !held && input.throttle !== 0 && Math.abs(scooter.state.speed) < 0.05;
+      stalledS = stalled ? stalledS + dt : 0;
       syncBody(false);
     },
     place(px: number, pz: number, newHeading?: number): void {
+      blockedS = 0;
+      stalledS = 0;
       scooter.state = createScooterState(env, px, pz, newHeading ?? scooter.state.heading);
       const heights = wheelHeights(env, px, pz, scooter.state.heading);
       scooter.state.y = (heights.front + heights.rear) / 2;
       scooter.state.pitch = Math.atan((heights.front - heights.rear) / SCOOTER.wheelbaseM);
       syncBody(true);
+    },
+    restore(state: ScooterState): void {
+      scooter.state = { ...state };
+      syncBody(false);
     },
     hasClearLine(tx: number, tz: number): boolean {
       const dx = tx - scooter.state.x;
@@ -176,7 +300,7 @@ export function createScooter(
       if (distance < 1e-6) return true;
       const ux = dx / distance;
       const uz = dz / distance;
-      return freeDistance(scooter.state.x, scooter.state.z, ux, uz, distance + 0.3) >= distance;
+      return probe(scooter.state.x, scooter.state.z, ux, uz, distance + 0.3).free >= distance;
     },
     animate(dt: number): void {
       const state = scooter.state;
