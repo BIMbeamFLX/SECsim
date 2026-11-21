@@ -144,7 +144,8 @@ export function createScooter(
           isObstacle,
         );
         const moved = character.computedMovement();
-        const allowed = restrictToLand(grid, from.x, from.z, moved.x, moved.z);
+        const onDeck = (px: number, pz: number): boolean => env.isWalkable(px, pz, from.y);
+        const allowed = restrictToLand(grid, from.x, from.z, moved.x, moved.z, onDeck);
         const progress = Math.max(allowed.dx * ux + allowed.dz * uz, 0);
         next.x = from.x + allowed.dx;
         next.z = from.z + allowed.dz;
@@ -154,7 +155,7 @@ export function createScooter(
             next.heading = from.heading - pivotYawRate(next.steer) * Math.min(dt, drive.maxDtS);
           }
         }
-        const heights = wheelHeights(env, next.x, next.z, next.heading);
+        const heights = wheelHeights(env, next.x, next.z, next.heading, from.y);
         next.y = (heights.front + heights.rear) / 2;
       }
       if ([next.x, next.y, next.z].every((value) => Number.isFinite(value))) scooter.state = next;

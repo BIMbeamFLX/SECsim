@@ -253,13 +253,8 @@ describe('pier colliders in Rapier', () => {
   });
 
   it('carries a body at the height of the rendered deck', () => {
-    const physics = createPhysicsWorld(grid, []);
-    for (const plan of plans) {
-      const collider = pierColliderFromSolid(buildPierSolid(plan, groundAt));
-      physics.world.createCollider(
-        physics.rapier.ColliderDesc.trimesh(collider.vertices, collider.indices),
-      );
-    }
+    const colliders = plans.map((plan) => pierColliderFromSolid(buildPierSolid(plan, groundAt)));
+    const physics = createPhysicsWorld(grid, [], colliders);
     physics.step(1 / 60);
     expect(physics.groundBelow(0, 40)).toBeCloseTo(PIER.deckTopM, 2);
     expect(physics.groundBelow(40, 50)).toBeCloseTo(PIER.pontoonTopM, 2);

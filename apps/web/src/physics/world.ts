@@ -15,6 +15,21 @@ export interface RayHit {
   distance: number;
 }
 
+/** How far above the height hint a surface may lie and still count as ground, metres. */
+export const GROUND_REACH_M = 1.5;
+/** A surface this far above the terrain is a structure, not the ground itself, metres. */
+const STRUCTURE_LIFT_M = 0.05;
+/** Ray start above the terrain when groundBelow gets no height hint, metres. */
+const GROUND_CEILING_M = 1000;
+
+/** Options of PhysicsWorld.groundBelow. */
+export interface GroundQuery {
+  /** Highest a surface may lie above the hint, metres; default GROUND_REACH_M. */
+  reachM?: number;
+  /** Whether staircase ramps count as ground; default true. */
+  stairs?: boolean;
+}
+
 /** Rapier world with the static terrain and building colliders. */
 export interface PhysicsWorld {
   rapier: typeof RAPIER;
@@ -38,8 +53,17 @@ export interface PhysicsWorld {
     maxDistance: number,
     exclude?: RAPIER.Collider,
   ): RayHit | null;
-  /** Height of the first collider surface below (x, z), or null. */
-  groundBelow(x: number, z: number, fromY?: number): number | null;
+  /**
+   * Height of the walkable ground at (x, z): the terrain, or a bridge deck, pier, pontoon or
+   * staircase above it. With yHint only surfaces up to yHint + reachM count, so a figure
+   * under a bridge stays on the road below; without it the highest surface wins.
+   */
+  groundBelow(x: number, z: number, yHint?: number, query?: GroundQuery): number;
+  /**
+   * Whether groundBelow finds a deck, pier or staircase above the terrain at (x, z): such
+   * spots can be stood on although the ground below is water.
+   */
+  onStructure(x: number, z: number, yHint?: number, query?: GroundQuery): boolean;
   /** Release all WASM resources. */
   dispose(): void;
 }
@@ -106,6 +130,15 @@ export function createPhysicsWorld(
   const wallColliders = buildWallColliders(roads, groundAt, inBuilding).map(trimesh);
   world.step();
 
+  const decks = new Set<number>([...pierColliders, ...bridgeColliders].map((c) => c.handle));
+  const steps = new Set<number>(stairColliders.map((c) => c.handle));
+  const groundFlags =
+    RAPIER.QueryFilterFlags.EXCLUDE_SENSORS |
+    RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC |
+    RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC;
+  const anyGround = (c: RAPIER.Collider): boolean => decks.has(c.handle) || steps.has(c.handle);
+  const deckGround = (c: RAPIER.Collider): boolean => decks.has(c.handle);
+
   const physics: PhysicsWorld = {
     rapier: RAPIER,
     world,
@@ -124,9 +157,27 @@ export function createPhysicsWorld(
       const hit = world.castRay(ray, maxDistance, true, undefined, undefined, exclude);
       return hit ? { distance: hit.timeOfImpact } : null;
     },
-    groundBelow(x: number, z: number, fromY = 5000): number | null {
-      const hit = physics.castRay({ x, y: fromY, z }, { x: 0, y: -1, z: 0 }, fromY + 1000);
-      return hit ? fromY - hit.distance : null;
+    groundBelow(x: number, z: number, yHint?: number, query: GroundQuery = {}): number {
+      const terrain = heightAt(grid, x, z);
+      const top =
+        yHint === undefined || !Number.isFinite(yHint)
+          ? terrain + GROUND_CEILING_M
+          : yHint + (query.reachM ?? GROUND_REACH_M);
+      if (!(top > terrain)) return terrain;
+      const hit = world.castRay(
+        new RAPIER.Ray({ x, y: top, z }, { x: 0, y: -1, z: 0 }),
+        top - terrain,
+        true,
+        groundFlags,
+        undefined,
+        undefined,
+        undefined,
+        query.stairs === false ? deckGround : anyGround,
+      );
+      return hit ? Math.max(terrain, top - hit.timeOfImpact) : terrain;
+    },
+    onStructure(x: number, z: number, yHint?: number, query?: GroundQuery): boolean {
+      return physics.groundBelow(x, z, yHint, query) > heightAt(grid, x, z) + STRUCTURE_LIFT_M;
     },
     dispose(): void {
       world.free();

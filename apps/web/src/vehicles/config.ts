@@ -69,6 +69,13 @@ export const SCOOTER = {
     impactRatio: 0.75,
   },
   rider: {
+    /**
+     * Highest a surface may lie above the wheels and still carry them, metres: above a kerb
+     * and the climb of one long time step, below the parapet of a bridge.
+     */
+    stepUpM: 0.85,
+    /** Largest gap between the scooter and the ground below it that counts as contact, metres. */
+    groundContactM: 0.1,
     /** Largest distance between figure and scooter for mounting, metres. */
     mountRadiusM: 2.5,
     /** Distance of the dismount spots from the scooter centre, metres. */

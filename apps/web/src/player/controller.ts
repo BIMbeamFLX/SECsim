@@ -41,8 +41,11 @@ export interface PlayerController {
   readonly collider: RAPIER.Collider;
   /** Move for dt seconds. Call before physics.step(). */
   update(dt: number, intent: MoveIntent): void;
-  /** Place the player on the ground at the walkable point nearest to (x, z). */
-  teleport(x: number, z: number): boolean;
+  /**
+   * Place the player on the ground at the walkable point nearest to (x, z): on the highest
+   * deck there, or with yHint on the surface nearest below that height (physics.groundBelow).
+   */
+  teleport(x: number, z: number, yHint?: number): boolean;
   dispose(): void;
 }
 
@@ -75,14 +78,24 @@ export function createPlayerController(
   character.enableSnapToGround(cfg.snapToGroundM);
   character.setApplyImpulsesToDynamicBodies(false);
 
-  const onPier = piers ? (px: number, pz: number): boolean => piers.contains(px, pz) : undefined;
   const state: PlayerState = { x, y: 0, z, speed: 0, heading: 0, onGround: true };
+  /** Piers, pontoons and bridge decks that carry the figure over water, seen from its feet. */
+  const onPier = (px: number, pz: number): boolean =>
+    (piers?.contains(px, pz) ?? false) || physics.onStructure(px, pz, state.y);
+  /** The same for a teleport: the highest structure, or the one nearest below yHint. */
+  const onPierAt =
+    (yHint?: number) =>
+    (px: number, pz: number): boolean =>
+      (piers?.contains(px, pz) ?? false) || physics.onStructure(px, pz, yHint);
   let velocityX = 0;
   let velocityZ = 0;
   let velocityY = 0;
 
-  function place(px: number, pz: number): void {
-    const ground = Math.max(heightAt(grid, px, pz), piers?.surfaceAt(px, pz) ?? -Infinity);
+  function place(px: number, pz: number, yHint?: number): void {
+    const ground = Math.max(
+      physics.groundBelow(px, pz, yHint),
+      piers?.surfaceAt(px, pz) ?? -Infinity,
+    );
     body.setTranslation({ x: px, y: ground + centreOffset, z: pz }, true);
     body.setNextKinematicTranslation({ x: px, y: ground + centreOffset, z: pz });
     state.x = px;
@@ -148,11 +161,11 @@ export function createPlayerController(
       state.z = nextZ;
       state.onGround = grounded;
     },
-    teleport(tx: number, tz: number): boolean {
+    teleport(tx: number, tz: number, yHint?: number): boolean {
       if (!Number.isFinite(tx) || !Number.isFinite(tz)) return false;
-      const target = nearestWalkable(grid, tx, tz, undefined, isBlocked, onPier);
+      const target = nearestWalkable(grid, tx, tz, undefined, isBlocked, onPierAt(yHint));
       if (!target) return false;
-      place(target.x, target.z);
+      place(target.x, target.z, yHint);
       return true;
     },
     dispose(): void {
@@ -161,7 +174,7 @@ export function createPlayerController(
     },
   };
 
-  const start = nearestWalkable(grid, x, z, undefined, isBlocked, onPier) ?? { x, z };
+  const start = nearestWalkable(grid, x, z, undefined, isBlocked, onPierAt()) ?? { x, z };
   place(start.x, start.z);
   return controller;
 }

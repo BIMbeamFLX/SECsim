@@ -42,6 +42,11 @@ export interface RoadPlan {
   hidden: Uint8Array;
   /** Tunnel mouths on this road. */
   portals: Portal[];
+  /**
+   * Bridges only, per segment: bit 1 drops the left parapet, bit 2 the right one, where
+   * another deck joins at about the same level (slip roads merging). Absent if none does.
+   */
+  joined?: Uint8Array;
   /** Draw priority 0..7 among roads of the same surface. */
   prio: number;
   /** Deck or tunnel floor height at both ends, metres (bridges and tunnels only). */
@@ -91,6 +96,19 @@ const ZEBRA_MIN_GAP_M = 30;
 export const DECK_SPACING_M = 6;
 /** Away from its ends a deck stays this far above the ground below its centre line, metres. */
 export const DECK_MIN_CLEAR_M = 0.12;
+
+/** A parapet gives way where another deck lies this close outside the carriageway, metres. */
+const JOIN_REACH_M = 0.6;
+/** Largest height difference of two decks that still join without a parapet, metres. */
+const JOIN_STEP_M = 0.6;
+
+/** Longest stretch a deck reaches past the end of its way to land on the ground, metres. */
+export const LANDING_MAX_M = 12;
+/** Ground beyond a deck end that rises faster than this per metre is a blurred gorge bank. */
+export const LANDING_GRADE = 0.3;
+/** Smallest rise of such a bank for which the deck is extended, metres. */
+export const LANDING_MIN_RISE_M = 1;
+const LANDING_STEP_M = 1;
 
 const NODE_SCALE = 20;
 
@@ -207,6 +225,103 @@ function maxByComponent(results: readonly ChainResult[], value: (r: ChainResult)
     best.set(result.component, Math.max(best.get(result.component) ?? -Infinity, value(result)));
   }
   return best;
+}
+
+/**
+ * Where a deck end lands: the top of a bank that rises steeply beyond it along path, which
+ * starts at the end. The terrain grid blurs gorge edges, so the end of a bridge way often sits
+ * metres below the road that continues it. Returns the points to append, or null if the ground
+ * there is level, falls, or keeps climbing for LANDING_MAX_M.
+ */
+export function landingPoints(path: readonly Vec2[], groundAt: GroundAt): Vec2[] | null {
+  if (path.length < 2) return null;
+  const cum = cumulativeLength(path);
+  const reach = Math.min(cum[cum.length - 1], LANDING_MAX_M);
+  const base = groundAt(path[0][0], path[0][1]);
+  let previous = base;
+  let top = -1;
+  for (let s = LANDING_STEP_M; s <= reach + 1e-9; s += LANDING_STEP_M) {
+    const p = pointAt(path, cum, s);
+    const y = groundAt(p.x, p.z);
+    if (y - previous < LANDING_GRADE * LANDING_STEP_M) {
+      top = s - LANDING_STEP_M;
+      break;
+    }
+    previous = y;
+  }
+  if (top <= 0 || previous - base < LANDING_MIN_RISE_M) return null;
+  const out: Vec2[] = [];
+  for (let i = 1; i < path.length && cum[i] < top - 1e-6; i += 1) {
+    out.push([path[i][0], path[i][1]]);
+  }
+  const p = pointAt(path, cum, top);
+  out.push([p.x, p.z]);
+  return out;
+}
+
+/** Path beyond a way end: the one way that continues it, else the straight extension. */
+function outwardPath(end: Vec2, inner: Vec2, onward: readonly Vec2[] | null): Vec2[] {
+  const path: Vec2[] = onward && onward.length > 1 ? [...onward] : [end];
+  const length = cumulativeLength(path)[path.length - 1];
+  if (length >= LANDING_MAX_M) return path;
+  const [ax, az] = path.length > 1 ? path[path.length - 2] : inner;
+  const [bx, bz] = path[path.length - 1];
+  const step = Math.hypot(bx - ax, bz - az);
+  if (step < 1e-6) return path;
+  const rest = (LANDING_MAX_M - length) / step;
+  path.push([bx + (bx - ax) * rest, bz + (bz - az) * rest]);
+  return path;
+}
+
+/**
+ * Bridge lines extended at their free ends to where the ground meets the deck (landingPoints).
+ * An end continued by steps keeps its place: the stairs climb the bank themselves.
+ */
+function extendToLandings(
+  members: readonly RoadPlan[],
+  plans: readonly RoadPlan[],
+  raws: readonly Vec2[][],
+  groundAt: GroundAt,
+): Vec2[][] {
+  const memberSet = new Set(members.map((plan) => plan.index));
+  const degree = new Map<string, number>();
+  for (const plan of members) {
+    const raw = raws[plan.index];
+    for (const point of [raw[0], raw[raw.length - 1]]) {
+      const key = nodeKey(point);
+      degree.set(key, (degree.get(key) ?? 0) + 1);
+    }
+  }
+  const others = new Map<string, { plan: number; k: number }[]>();
+  for (const plan of plans) {
+    if (memberSet.has(plan.index)) continue;
+    raws[plan.index].forEach((point, k) => {
+      const key = nodeKey(point);
+      const list = others.get(key) ?? [];
+      list.push({ plan: plan.index, k });
+      others.set(key, list);
+    });
+  }
+  function landing(end: Vec2, inner: Vec2): Vec2[] {
+    const key = nodeKey(end);
+    if ((degree.get(key) ?? 0) >= 2) return [];
+    const touching = others.get(key) ?? [];
+    let onward: Vec2[] | null = null;
+    if (touching.length === 1) {
+      const { plan, k } = touching[0];
+      const raw = raws[plan];
+      if (plans[plan].mode === 'steps') return [];
+      if (k === 0) onward = raw;
+      else if (k === raw.length - 1) onward = [...raw].reverse();
+    }
+    return landingPoints(outwardPath(end, inner, onward), groundAt) ?? [];
+  }
+  return members.map((plan) => {
+    const raw = raws[plan.index];
+    const before = landing(raw[0], raw[1]).reverse();
+    const after = landing(raw[raw.length - 1], raw[raw.length - 2]);
+    return before.length === 0 && after.length === 0 ? raw : [...before, ...raw, ...after];
+  });
 }
 
 interface Touch {
@@ -373,15 +488,20 @@ export function planRoads(
     [true, 'bridge', (r) => r.clearance, minClear],
     [false, 'tunnel', (r) => r.cover, minCover],
   ];
+  const decks = new Map<number, Vec2[]>();
   for (const [isBridge, mode, measure, threshold] of chained) {
     const members = plans.filter(
       (p) => p.mode === 'surface' && (isBridge ? p.road.bridge : p.road.tunnel && !p.road.bridge),
     );
-    const results = solveChains(members.map((p) => raws[p.index]), groundAt);
+    const lines = isBridge
+      ? extendToLandings(members, plans, raws, groundAt)
+      : members.map((p) => raws[p.index]);
+    const results = solveChains(lines, groundAt);
     const best = maxByComponent(results, measure);
     members.forEach((plan, i) => {
       const result = results[i];
       if ((best.get(result.component) ?? -Infinity) < threshold) return;
+      if (isBridge) decks.set(plan.index, lines[i]);
       plan.mode = mode;
       plan.startY = result.startY;
       plan.endY = result.endY;
@@ -413,7 +533,7 @@ export function planRoads(
       setBounds(plan);
       continue;
     }
-    let line = filletLine(raw, plan.style.filletM);
+    let line = filletLine(decks.get(plan.index) ?? raw, plan.style.filletM);
     if (plan.mode === 'bridge') line = resampleLine(line, DECK_SPACING_M);
     setLine(plan, line);
     const cuts: number[] = [];
@@ -445,7 +565,55 @@ export function planRoads(
     }
     setBounds(plan);
   }
+  markJoins(plans, groundAt);
   return plans;
+}
+
+/** Whether the carriageway of another deck covers (x, z) within JOIN_STEP_M of height y. */
+function otherDeckAt(
+  decks: readonly RoadPlan[],
+  self: RoadPlan,
+  x: number,
+  z: number,
+  y: number,
+  groundAt: GroundAt,
+): boolean {
+  for (const other of decks) {
+    if (other === self || x < other.minX || x > other.maxX || z < other.minZ || z > other.maxZ) {
+      continue;
+    }
+    const at = locateOnLine(other.line, other.cum, x, z);
+    const p = pointAt(other.line, other.cum, at);
+    if (Math.hypot(p.x - x, p.z - z) > other.style.widthM / 2) continue;
+    if (Math.abs(deckHeight(other, at, p.x, p.z, groundAt) - y) <= JOIN_STEP_M) return true;
+  }
+  return false;
+}
+
+/** Fill RoadPlan.joined: parapets that would stand across a neighbouring deck. */
+function markJoins(plans: readonly RoadPlan[], groundAt: GroundAt): void {
+  const decks = plans.filter((plan) => plan.mode === 'bridge');
+  for (const plan of decks) {
+    const flags = new Uint8Array(Math.max(plan.line.length - 1, 0));
+    const reach = plan.style.widthM / 2 + JOIN_REACH_M;
+    for (let i = 0; i < flags.length; i += 1) {
+      const [ax, az] = plan.line[i];
+      const [bx, bz] = plan.line[i + 1];
+      const length = Math.hypot(bx - ax, bz - az);
+      if (length < 1e-6) continue;
+      const mx = (ax + bx) / 2;
+      const mz = (az + bz) / 2;
+      const nx = (bz - az) / length;
+      const nz = -(bx - ax) / length;
+      const y = deckHeight(plan, (plan.cum[i] + plan.cum[i + 1]) / 2, mx, mz, groundAt);
+      for (const [side, bit] of [[1, 1], [-1, 2]] as const) {
+        const x = mx + nx * side * reach;
+        const z = mz + nz * side * reach;
+        if (otherDeckAt(decks, plan, x, z, y, groundAt)) flags[i] |= bit;
+      }
+    }
+    if (flags.some((flag) => flag !== 0)) plan.joined = flags;
+  }
 }
 
 /** Top of a bridge deck at arc length s over the point (x, z) of its centre line. */

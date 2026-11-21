@@ -8,13 +8,14 @@ import {
   Vector3,
   type Scene,
 } from 'three';
+import { CONFIG } from '../config';
 import type { PhysicsWorld } from '../physics/world';
 import type { Avatar } from '../player/avatar';
 import type { PlayerController, PlayerState } from '../player/controller';
 import { nearestRoadPoint, nearestWalkable, type BlockedTest } from '../player/shore';
 import type { Rng } from '../util/random';
 import type { Road, WorldLocation } from '../world/format';
-import { heightAt, isWalkable, type HeightGrid } from '../world/heightfield';
+import { isInside, isWalkable, type HeightGrid } from '../world/heightfield';
 import { SCOOTER } from './config';
 import type { ScooterEnv, ScooterInput } from './dynamics';
 import { loadScooterModel } from './model';
@@ -200,9 +201,17 @@ function wrapAngle(angle: number): number {
 export async function createVehicles(options: VehiclesOptions): Promise<Vehicles> {
   const { scene, physics, grid, player, avatar, isBlocked } = options;
   const roads: RoadIndex = createRoadIndex(options.roads);
+  /** Ground for the wheels: terrain, decks and piers, no stairs, at most a kerb above yHint. */
+  const groundAt = (x: number, z: number, yHint?: number): number =>
+    physics.groundBelow(x, z, yHint, { reachM: SCOOTER.collision.stepUpM, stairs: false });
+  /** Land, or a deck or pier over the water: the highest one, or the one below yHint. */
+  const canStand = (x: number, z: number, yHint?: number): boolean =>
+    isWalkable(grid, x, z) ||
+    (isInside(grid, x, z, CONFIG.shore.worldEdgeMarginM) &&
+      physics.onStructure(x, z, yHint, { reachM: SCOOTER.collision.stepUpM, stairs: false }));
   const env: ScooterEnv = {
-    heightAt: (x, z) => heightAt(grid, x, z),
-    isWalkable: (x, z) => isWalkable(grid, x, z),
+    heightAt: groundAt,
+    isWalkable: canStand,
     isRoad: (x, z) => roads.isRoad(x, z, SCOOTER.roadMarginM),
   };
   const model = await loadScooterModel(options.modelUrl);
@@ -224,7 +233,7 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
       [0, reach],
       [0, -reach],
     ]) {
-      if (!isWalkable(grid, x + dx, z + dz) || isBlocked(x + dx, z + dz)) return false;
+      if (!canStand(x + dx, z + dz) || isBlocked(x + dx, z + dz)) return false;
     }
     return true;
   }
@@ -312,6 +321,12 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
   let cameraSpeed = 0;
   let lookPauseS = 0;
 
+  /** Whether the scooter stands on what is below it, measured at its centre. */
+  function onGround(scooter: Scooter): boolean {
+    const { x, y, z } = scooter.state;
+    return Math.abs(groundAt(x, z, y) - y) < SCOOTER.collision.groundContactM;
+  }
+
   function nearestScooter(maxDistance = Infinity): Scooter | null {
     let best: Scooter | null = null;
     let bestDistance = maxDistance;
@@ -384,13 +399,14 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
     for (const [lx, lz] of offsets) {
       const px = x + lx * cos + lz * sin;
       const pz = z - lx * sin + lz * cos;
-      if (!isWalkable(grid, px, pz) || isBlocked(px, pz)) continue;
-      if (Math.abs(heightAt(grid, px, pz) - y) > SCOOTER.rider.dismountStepM) continue;
+      if (!canStand(px, pz, y) || isBlocked(px, pz)) continue;
+      const ground = physics.groundBelow(px, pz, y, { reachM: SCOOTER.rider.dismountStepM });
+      if (Math.abs(ground - y) > SCOOTER.rider.dismountStepM) continue;
       if (!scooter.hasClearLine(px, pz)) continue;
-      placed = player.teleport(px, pz);
+      placed = player.teleport(px, pz, y);
       if (placed) break;
     }
-    if (!placed && !player.teleport(x, z)) return false;
+    if (!placed && !player.teleport(x, z, y)) return false;
     handover.set(
       handover.x + x - player.state.x,
       handover.y + y - player.state.y,
@@ -424,7 +440,7 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
         speed,
         heading,
         mounted: scooter.mounted,
-        onGround: true,
+        onGround: onGround(scooter),
         steer,
         lean,
         pitch,
@@ -441,7 +457,14 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
     teleportTo(x: number, z: number, heading?: number): boolean {
       const scooter = ridden ?? nearestScooter();
       if (!scooter || !Number.isFinite(x) || !Number.isFinite(z)) return false;
-      const target = nearestWalkable(grid, x, z, undefined, (px, pz) => !isFree(px, pz));
+      const target = nearestWalkable(
+        grid,
+        x,
+        z,
+        undefined,
+        (px, pz) => !isFree(px, pz),
+        (px, pz) => canStand(px, pz),
+      );
       if (!target) return false;
       scooter.place(target.x, target.z, heading);
       handover.set(0, 0, 0);
@@ -466,7 +489,7 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
     riderState(): PlayerState | null {
       if (!ridden) return null;
       const { x, y, z, speed, heading } = ridden.state;
-      return { x, y, z, speed: Math.abs(speed), heading, onGround: true };
+      return { x, y, z, speed: Math.abs(speed), heading, onGround: onGround(ridden) };
     },
     toggle(): boolean {
       if (!ridden) return mount(nearestScooter(SCOOTER.rider.mountRadiusM));

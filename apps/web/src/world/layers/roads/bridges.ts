@@ -78,6 +78,11 @@ function addPiers(
   }
 }
 
+/** Whether the parapet on a side (1 left, -1 right) of segment i gives way to another deck. */
+function isJoined(plan: RoadPlan, i: number, side: number): boolean {
+  return ((plan.joined?.[i] ?? 0) & (side === 1 ? 1 : 2)) !== 0;
+}
+
 /** Add deck, parapets and piers of one bridge plan to the builder. */
 export function buildBridge(
   plan: RoadPlan,
@@ -119,6 +124,12 @@ export function buildBridge(
       const outward = side === 1 ? left : right;
       const a = side * profile.half;
       const b = side * outer;
+      if (isJoined(plan, i, side)) {
+        builder.quadFacing(at(i, a, 0), at(j, a, 0), at(j, b, 0), at(i, b, 0), UP, ROADWAY);
+        builder.quadFacing(at(i, b, d), at(j, b, d), at(j, b, 0), at(i, b, 0), outward,
+          CONCRETE_SHADE);
+        continue;
+      }
       builder.quadFacing(at(i, a, 0), at(j, a, 0), at(j, a, h), at(i, a, h), inward,
         CONCRETE_SHADE, CONCRETE);
       builder.quadFacing(at(i, a, h), at(j, a, h), at(j, b, h), at(i, b, h), UP, CONCRETE);
@@ -139,6 +150,7 @@ export function buildBridge(
     builder.quadFacing(at(i, outer, d), at(i, -outer, d), at(i, -outer, 0), at(i, outer, 0),
       facing, CONCRETE_SHADE);
     for (const side of [1, -1]) {
+      if (isJoined(plan, seg, side)) continue;
       builder.quadFacing(
         at(i, side * profile.half, 0), at(i, side * outer, 0),
         at(i, side * outer, profile.parapet), at(i, side * profile.half, profile.parapet),

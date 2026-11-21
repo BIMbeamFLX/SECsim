@@ -33,10 +33,16 @@ export interface ScooterInput {
 
 /** What the model needs to know about the world. */
 export interface ScooterEnv {
-  /** Ground height, metres. */
-  heightAt(x: number, z: number): number;
-  /** Whether a vehicle may be at (x, z): inside the world and not in the sea. */
-  isWalkable(x: number, z: number): boolean;
+  /**
+   * Ground height, metres. With yHint, the surface nearest below a little above that height,
+   * so a scooter on a bridge stays on the deck and one under it on the road below.
+   */
+  heightAt(x: number, z: number, yHint?: number): number;
+  /**
+   * Whether a vehicle may be at (x, z): inside the world and not in the sea, or on a deck
+   * over the water (yHint as in heightAt).
+   */
+  isWalkable(x: number, z: number, yHint?: number): boolean;
   /** Whether (x, z) is on a road; without it everything counts as road. */
   isRoad?(x: number, z: number): boolean;
 }
@@ -85,17 +91,21 @@ export function topSpeed(boost: boolean, onRoad = true): number {
   return (boost ? boostSpeedMps : maxSpeedMps) * (onRoad ? 1 : offRoadSpeedFactor);
 }
 
-/** Ground heights under the front and the rear wheel. */
+/** Ground heights under the front and the rear wheel; yHint as in ScooterEnv.heightAt. */
 export function wheelHeights(
   env: ScooterEnv,
   x: number,
   z: number,
   heading: number,
+  yHint?: number,
 ): { front: number; rear: number } {
   const half = SCOOTER.wheelbaseM / 2;
   const fx = Math.sin(heading) * half;
   const fz = Math.cos(heading) * half;
-  return { front: env.heightAt(x + fx, z + fz), rear: env.heightAt(x - fx, z - fz) };
+  return {
+    front: env.heightAt(x + fx, z + fz, yHint),
+    rear: env.heightAt(x - fx, z - fz, yHint),
+  };
 }
 
 /** Advance the scooter by dt seconds; returns a new state and never mutates its arguments. */
@@ -114,7 +124,7 @@ export function stepScooter(
   const fx = Math.sin(state.heading);
   const fz = Math.cos(state.heading);
 
-  const before = wheelHeights(env, state.x, state.z, state.heading);
+  const before = wheelHeights(env, state.x, state.z, state.heading, state.y);
   const grade = (before.front - before.rear) / length;
   const slopeSin = grade / Math.hypot(1, grade);
   const onRoad = env.isRoad ? env.isRoad(state.x, state.z) : true;
@@ -155,7 +165,7 @@ export function stepScooter(
   let nearShore = false;
   if (direction !== 0) {
     const look = (cfg.shoreLookM + Math.abs(speed) * cfg.shoreLookS) * direction;
-    if (!env.isWalkable(state.x + fx * look, state.z + fz * look)) {
+    if (!env.isWalkable(state.x + fx * look, state.z + fz * look, state.y)) {
       nearShore = true;
       const slowed = Math.max(Math.abs(speed) - cfg.shoreBrakeMps2 * h, 0);
       speed = direction * Math.max(slowed, Math.min(Math.abs(speed), cfg.shoreCreepMps));
@@ -164,7 +174,7 @@ export function stepScooter(
 
   let x = state.x + fx * speed * h;
   let z = state.z + fz * speed * h;
-  if (!env.isWalkable(x, z)) {
+  if (!env.isWalkable(x, z, state.y)) {
     x = state.x;
     z = state.z;
     speed = 0;
@@ -188,7 +198,7 @@ export function stepScooter(
   const signedYawRate = yawRate * Math.sign(steer);
   const heading = wrapAngle(state.heading - signedYawRate * h);
 
-  const after = wheelHeights(env, x, z, heading);
+  const after = wheelHeights(env, x, z, heading, state.y);
   const pitchTarget = clamp(
     Math.atan((after.front - after.rear) / length),
     -cfg.pitchMaxRad,
