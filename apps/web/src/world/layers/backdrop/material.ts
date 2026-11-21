@@ -28,12 +28,15 @@ type Rgb = readonly [number, number, number];
 export const BACKDROP_PALETTE = {
   scrub: [0.45, 0.46, 0.28],
   /** Lower slopes next to the bay, matched to the detailed terrain. */
-  lush: [0.27, 0.36, 0.17],
+  lush: [0.3, 0.35, 0.2],
   forest: [0.18, 0.31, 0.16],
-  grass: [0.37, 0.49, 0.23],
+  grass: [0.36, 0.44, 0.25],
   laurel: [0.12, 0.24, 0.13],
   heath: [0.31, 0.34, 0.2],
   barren: [0.5, 0.42, 0.29],
+  /** Dry grass and bare soil of terraced plots near the bay. */
+  dry: [0.46, 0.43, 0.29],
+  soil: [0.4, 0.31, 0.22],
   rock: [0.38, 0.35, 0.33],
   rockRed: [0.44, 0.29, 0.22],
   basalt: [0.17, 0.16, 0.16],
@@ -69,6 +72,8 @@ export interface BackdropUniforms {
 export const TOWN_FULL_COUNT = 3;
 /** Distance from the bay over which the ground keeps the lusher tone of the bay. */
 export const LUSH_REACH_M = { full: 500, end: 3500 } as const;
+/** Distance from the bay over which the grey of the settlement fades in, metres. */
+export const TOWN_TINT_FADE_M = { start: 60, full: 420 } as const;
 
 function toLinear(c: number): number {
   return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
@@ -104,32 +109,24 @@ vBdWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
 ${FAR_CLAMP_GLSL}
 `;
 
-const FRAGMENT_PARS = /* glsl */ `
-varying vec3 vBdWorld;
-uniform sampler2D uBdReliefMap;
-uniform vec4 uBdRelief;
-uniform vec4 uBdCloud;
-uniform vec4 uBdBay;
-uniform vec3 uBdCloudColor;
-uniform sampler2D uBdTownMap;
-uniform vec4 uBdTown;
-uniform float uBdLit;
-${NOISE_GLSL}
-#define HOUSE_CELL_M 17.0
 
-struct BdSurface {
-  vec3 albedo;
+/**
+ * GLSL: ground colour of the distant island without settlement, cloud and relief shade, and the
+ * noise values the backdrop reuses. Needs NOISE_GLSL. The terrain blends into it at the edge of
+ * the bay, so both meet in the same colour.
+ */
+export const BACKDROP_GROUND_GLSL = /* glsl */ `
+struct BdGround {
+  vec3 colour;
   vec3 normal;
-  float mist;
-  vec3 glow;
+  float nLow;
+  float nMid;
+  float nFine;
+  float band;
 };
 
-BdSurface bdSurface(vec3 p) {
-  vec4 relief = texture2D(uBdReliefMap, (p.xz - uBdRelief.xy) * uBdRelief.zw);
-  vec2 nxz = relief.rb * 2.0 - 1.0;
-  vec3 n = vec3(nxz.x, sqrt(max(1.0 - dot(nxz, nxz), 0.01)), nxz.y);
+BdGround bdGround(vec3 p, vec3 n, float footprint, float fromBay) {
   float h = p.y;
-  float footprint = sqrt(length(dFdx(p.xz)) * length(dFdy(p.xz)));
   float fine = 1.0 - smoothstep(5.0, 26.0, footprint);
   float mid = 1.0 - smoothstep(40.0, 200.0, footprint);
 
@@ -143,11 +140,14 @@ BdSurface bdSurface(vec3 p) {
 
   float band = h + (nMid - 0.5) * 260.0 + (nLow - 0.5) * 240.0;
   float wet = clamp(smoothstep(-4500.0, -12500.0, p.z) + max(-n.z, 0.0) * 0.45, 0.0, 1.0);
-  float fromBay = length(max(abs(p.xz) - uBdBay.xy, 0.0));
   float nearBay = 1.0 - smoothstep(${LUSH_REACH_M.full.toFixed(1)},
     ${LUSH_REACH_M.end.toFixed(1)}, fromBay);
   vec3 low = mix(${glslColour(P.scrub)}, ${glslColour(P.lush)},
     nearBay * (0.7 + 0.3 * nMid));
+  // Terraced plots on the lower slopes: dry grass, bare soil and crops in patches.
+  float plots = smoothstep(0.48, 0.62, secFbm2(p.xz / 140.0 + 77.0))
+    * (1.0 - smoothstep(350.0, 700.0, h));
+  low = mix(low, mix(${glslColour(P.dry)}, ${glslColour(P.soil)}, nFine), plots * 0.6);
   vec3 c = mix(low, ${glslColour(P.forest)}, smoothstep(180.0, 480.0, band));
   float meadow = (1.0 - smoothstep(350.0, 720.0, band)) * smoothstep(0.5, 0.64, nMid);
   c = mix(c, ${glslColour(P.grass)}, meadow * 0.6);
@@ -163,6 +163,43 @@ BdSurface bdSurface(vec3 p) {
   c = mix(c, rock, steep);
   c = mix(${glslColour(P.basalt)}, c, smoothstep(1.0, 14.0, h + (nMid - 0.5) * 10.0));
   c = mix(${glslColour(P.seabed)}, c, smoothstep(-6.0, 0.5, h));
+  return BdGround(c, n, nLow, nMid, nFine, band);
+}
+`;
+
+const FRAGMENT_PARS = /* glsl */ `
+varying vec3 vBdWorld;
+uniform sampler2D uBdReliefMap;
+uniform vec4 uBdRelief;
+uniform vec4 uBdCloud;
+uniform vec4 uBdBay;
+uniform vec3 uBdCloudColor;
+uniform sampler2D uBdTownMap;
+uniform vec4 uBdTown;
+uniform float uBdLit;
+${NOISE_GLSL}
+${BACKDROP_GROUND_GLSL}
+#define HOUSE_CELL_M 17.0
+
+struct BdSurface {
+  vec3 albedo;
+  vec3 normal;
+  float mist;
+  vec3 glow;
+};
+
+BdSurface bdSurface(vec3 p) {
+  vec4 relief = texture2D(uBdReliefMap, (p.xz - uBdRelief.xy) * uBdRelief.zw);
+  vec2 nxz = relief.rb * 2.0 - 1.0;
+  vec3 n = vec3(nxz.x, sqrt(max(1.0 - dot(nxz, nxz), 0.01)), nxz.y);
+  float h = p.y;
+  float footprint = sqrt(length(dFdx(p.xz)) * length(dFdy(p.xz)));
+  float fromBay = length(max(abs(p.xz) - uBdBay.xy, 0.0));
+  BdGround g = bdGround(p, n, footprint, fromBay);
+  vec3 c = g.colour;
+  n = g.normal;
+  float nFine = g.nFine;
+  float band = g.band;
 
   float town = (1.0 - smoothstep(3500.0, 12000.0, length(p.xz))) *
     (1.0 - smoothstep(380.0, 780.0, h));
@@ -176,7 +213,10 @@ BdSurface bdSurface(vec3 p) {
   float mapped = smoothstep(0.0, 0.04, min(tin.x, tin.y)) * step(1e-9, uBdTown.z);
   float counted = texture2D(uBdTownMap, tuv).r * ${(255 / TOWN_FULL_COUNT).toFixed(2)};
   density = mix(density, clamp(counted, 0.0, 1.0) * smoothstep(1.0, 6.0, h), mapped);
-  c = mix(c, ${glslColour(P.urban)} * (0.8 + 0.4 * nFine), min(density * 0.6, 0.32));
+  // Next to the bay the ground matches the detailed terrain; the built-up grey comes later.
+  float townTint = smoothstep(${TOWN_TINT_FADE_M.start.toFixed(1)},
+    ${TOWN_TINT_FADE_M.full.toFixed(1)}, fromBay);
+  c = mix(c, ${glslColour(P.urban)} * (0.8 + 0.4 * nFine), min(density * 0.6, 0.32) * townTint);
   vec2 cell = p.xz / HOUSE_CELL_M;
   vec2 id = floor(cell);
   vec2 rnd = secHash22(id);

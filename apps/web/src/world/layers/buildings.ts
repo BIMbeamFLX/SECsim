@@ -15,7 +15,8 @@ import { CONFIG, type Quality } from '../../config';
 import { getTextureSet, type TextureSet } from '../../render/textures';
 import { ChunkGroup, groupByChunk, type Chunk } from '../chunks';
 import type { Layer, WorldContext } from '../context';
-import type { Building, Vec2, WorldLocation } from '../format';
+import type { Building, Vec2 } from '../format';
+import { worldZones } from '../zones';
 import {
   applyBuildingTextures,
   createBuildingDepthMaterial,
@@ -32,10 +33,6 @@ import {
 } from './buildings/mesher';
 import type { Zoning } from './buildings/style';
 
-/** Location numbers of data/locations.json used as zone anchors. */
-const HARBOUR_NR = 4;
-const OLD_TOWN_NR = 5;
-const CENTRE_NR = 7;
 /** Time budget per frame for building detail meshes on demand, milliseconds. */
 const BUILD_BUDGET_MS = 6;
 /** A detail mesh is freed once its chunk is this many times its range away. */
@@ -94,11 +91,6 @@ interface ChunkState {
   holders: [Group, Group];
   built: [boolean, boolean];
   far: Mesh;
-}
-
-function anchor(locations: readonly WorldLocation[], nr: number): Vec2 | null {
-  const location = locations.find((item) => item.nr === nr);
-  return location ? [location.x, location.z] : null;
 }
 
 /** Wrap mesher output into a BufferGeometry with the attributes the building shader reads. */
@@ -180,11 +172,9 @@ export function createBuildingsLayer(): Layer {
   return {
     name: 'buildings',
     async init(ctx: WorldContext): Promise<void> {
-      const locations = ctx.data.locations;
       const zoning: Zoning = {
-        harbour: anchor(locations, HARBOUR_NR),
-        centre: anchor(locations, CENTRE_NR),
-        oldTown: anchor(locations, OLD_TOWN_NR),
+        zones: worldZones(ctx.data.meta.origin),
+        places: ctx.data.locations.map((location): Vec2 => [location.x, location.z]),
         groundAt: ctx.heightAt,
         seaLevel: ctx.data.meta.sea_level_m,
       };

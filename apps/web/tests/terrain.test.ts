@@ -8,7 +8,13 @@ import {
   skirtDepth,
   SKIRT_MAX_M,
 } from '../src/world/layers/terrain/lod';
-import { blurBinomial, blurBox, buildTerrainMaps } from '../src/world/layers/terrain/maps';
+import {
+  blurBinomial,
+  blurBox,
+  buildTerrainMaps,
+  noLawnShare,
+} from '../src/world/layers/terrain/maps';
+import type { WorldZones } from '../src/world/zones';
 import {
   buildTerrainTileArrays,
   strideNodes,
@@ -188,6 +194,60 @@ describe('terrain maps', () => {
     const far = 2 * 24 + 13;
     expect(maps.splatB[near * 4 + 3]).toBeGreaterThan(0);
     expect(maps.splatB[far * 4 + 3]).toBe(0);
+  });
+
+  it('turns road verges into lawn-free urban ground', () => {
+    const grid = makeGrid(24, 20, 8, 8, () => 10);
+    const roadmask = new Uint8Array(24 * 20);
+    for (let row = 0; row < 20; row += 1) {
+      for (let col = 9; col <= 14; col += 1) roadmask[row * 24 + col] = 255;
+    }
+    const maps = buildTerrainMaps({ ...grid, roadmask });
+    const verge = 10 * 24 + 11;
+    const field = 10 * 24 + 2;
+    expect(maps.splatA[verge * 4 + 3]).toBe(0);
+    expect(maps.splatA[verge * 4]).toBe(255);
+    expect(maps.splatC[verge * 4 + 1]).toBe(255);
+    expect(maps.splatA[field * 4 + 3]).toBe(255);
+    expect(maps.splatA[field * 4]).toBe(0);
+    expect(maps.splatC[field * 4 + 1]).toBe(0);
+  });
+
+  it('takes the lawn from urban ground among buildings only', () => {
+    const grid = makeGrid(24, 20, 8, 8, () => 10);
+    grid.landcover.fill(2);
+    const ring: [number, number][] = [
+      [40, -8],
+      [56, -8],
+      [56, 8],
+      [40, 8],
+    ];
+    const maps = buildTerrainMaps(grid, [{ ring }]);
+    const yard = 10 * 24 + 18;
+    const outskirts = 1 * 24 + 1;
+    expect(maps.splatC[yard * 4 + 1]).toBe(255);
+    expect(maps.splatC[outskirts * 4 + 1]).toBe(0);
+    expect(noLawnShare(1, 0.5, 0)).toBe(1);
+    expect(noLawnShare(0, 0.5, 0)).toBe(0);
+    expect(noLawnShare(0, 0, 1)).toBe(1);
+    expect(noLawnShare(1, 0, 0)).toBe(0);
+  });
+
+  it('marks the old town for calçada, and nothing without zones', () => {
+    const grid = makeGrid(24, 20, 8, 8, () => 10);
+    const zones: WorldZones = {
+      oldTown: [{ x: 0, z: 0, radius: 90 }],
+      centre: { x: 0, z: 0, radius: 100 },
+      harbour: { x: 500, z: 0, radius: 50 },
+    };
+    const centre = 10 * 24 + 12;
+    const outside = 10 * 24;
+    const maps = buildTerrainMaps(grid, [], zones);
+    expect(maps.splatC[centre * 4]).toBe(255);
+    expect(maps.splatC[outside * 4]).toBe(0);
+    expect(buildTerrainMaps(grid).splatC[centre * 4]).toBe(0);
+    const high = makeGrid(24, 20, 8, 8, () => 80);
+    expect(buildTerrainMaps(high, [], zones).splatC[centre * 4]).toBe(0);
   });
 
   it('marks hollows as positive and ridges as negative cavity', () => {

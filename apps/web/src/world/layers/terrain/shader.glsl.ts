@@ -3,6 +3,7 @@
  * after <map_fragment>; it leaves secRough, secNt, secSpec, secAo and secCav for later chunks.
  */
 import { NOISE_GLSL } from '../../../render/noise.glsl';
+import { BACKDROP_GROUND_GLSL } from '../backdrop/material';
 import { terrainLayerGlsl } from './layers';
 
 /** Declarations and helpers. */
@@ -10,6 +11,7 @@ export const FRAGMENT_PARS = /* glsl */ `
 precision highp sampler2DArray;
 uniform sampler2D secSplatA;
 uniform sampler2D secSplatB;
+uniform sampler2D secSplatC;
 uniform sampler2D secRelief;
 uniform sampler2DArray secAlbedoArr;
 #if SEC_TERRAIN_Q > 0
@@ -23,7 +25,10 @@ uniform vec3 secMean[SEC_N];
 uniform vec3 secTint[SEC_N];
 uniform float secSeaLevel;
 uniform vec2 secDetailRange;
+// x, y = half extent of the bay, z = width of the blend into the backdrop at its edge (0 = off).
+uniform vec3 secBay;
 ${NOISE_GLSL}
+${BACKDROP_GROUND_GLSL}
 const float SEC_FAR_SCALE = 0.217;
 // Second and third sampling frame of the flat layers: turned and scaled against the first, so
 // the tile grids never line up. Metres; the tile offsets are added per sample.
@@ -154,7 +159,10 @@ vec2 secWarp = vec2(secNoise2(secXZ * 0.055 + 5.1), secNoise2(secXZ * 0.055 + 41
 vec2 secUvW = secUv + (secWarp * 14.0 + (secFine - 0.5) * 2.0) * secMapXform.xy;
 vec4 secA = texture2D(secSplatA, secUvW);
 vec4 secB = texture2D(secSplatB, secUvW);
+vec4 secZone = texture2D(secSplatC, secUvW);
 float secDens = secB.a;
+float secOldTown = secZone.r;
+float secNoLawn = secZone.g;
 
 // Class weights, sharpened; what is left over is sea bed.
 float secSea = clamp(1.0 - dot(secA, vec4(1.0)) - dot(secB.rgb, vec3(1.0)), 0.0, 1.0);
@@ -176,6 +184,9 @@ float secTan = length(secN.xz) / max(secN.y, 0.05);
 // Slope of the triangle itself: the relief map smooths away banks narrower than its 8 m grid.
 vec3 secFace = normalize(cross(secDPy, secDPx));
 float secTanF = max(secTan, 0.9 * length(secFace.xz) / max(abs(secFace.y), 0.05));
+// Paving follows the smooth relief, so a graded crease shifts the ground over metres instead of
+// along a triangle edge; only faces too steep to walk on count by themselves.
+float secTanS = max(secTan, secTanF * smoothstep(0.65, 0.95, secTanF));
 float secPatch = smoothstep(0.40, 0.60, secMid);
 float secBlob = secBlobField(secXZ + secWarp * 20.0);
 float secPatch2 = smoothstep(0.40, 0.60, secBlob);
@@ -190,8 +201,11 @@ float secPaved = secWU * mix(
   smoothstep(0.15, 0.85, secPavedT),
   smoothstep(250.0, 1100.0, secDist)
 );
+// Among buildings and on road verges there is no lawn: dense, level ground is paved, the
+// rest are beds of soil, leaves and moss.
+secPaved = mix(secPaved, secWU, secNoLawn * smoothstep(0.25, 0.6, secDens));
 // Nobody paves a bank: sloping ground in town is planted, or rock where it meets the sea.
-secPaved *= smoothstep(0.50, 0.26, secTanF);
+secPaved *= smoothstep(0.50, 0.26, secTanS + (secSmall - 0.5) * 0.3);
 float secGarden = secWU - secPaved;
 // Unmapped flat ground at the waterfront is quay and promenade, not scrub.
 float secQuay = secWC * smoothstep(14.0, 8.0, secH) * smoothstep(0.30, 0.14, secTanF);
@@ -221,7 +235,8 @@ for (int i = 0; i < SEC_N; i++) {
   secLT[i] = secTint[i];
 }
 float secLawnPark = secWG * (0.60 + 0.38 * secPatch2);
-float secGardenG = secGarden * (0.66 + 0.30 * secPatch2);
+// Banks among buildings are beds of soil and leaves, the outskirts keep their lawns.
+float secGardenG = secGarden * (0.66 + 0.30 * secPatch2) * (1.0 - secNoLawn);
 float secLawnGarden = secGardenG * mix(0.45, 0.95, secPatch3);
 float secGardenBare = secGarden - secGardenG;
 float secForestMoss = secWF * (0.22 + 0.33 * secPatch);
@@ -239,22 +254,34 @@ float secScrubLush = secScrubG * mix(0.15, 0.75, secPatch3);
 secM[SEC_L_GRASS] = (secWG - secLawnPark) + (secGardenG - secLawnGarden) + secForestG
   + secScrubLush;
 secM[SEC_L_SPARSE] = (secScrubG - secScrubLush) + secScrubBare * 0.35;
-secM[SEC_L_DRY] = secScrubBare * 0.35 + secGardenBare * 0.2;
-secM[SEC_L_MOSS] = secForestMoss;
+secM[SEC_L_DRY] = secScrubBare * 0.35 + secGardenBare * 0.2 * (1.0 - secNoLawn);
+secM[SEC_L_MOSS] = secForestMoss + secGardenBare * 0.25 * secNoLawn;
 secM[SEC_L_FOREST] = secWF - secForestMoss - secForestG;
-secM[SEC_L_SOIL] = (secWA - secFarmG) + secScrubBare * 0.30 + secGardenBare * 0.35;
+secM[SEC_L_SOIL] = (secWA - secFarmG) + secScrubBare * 0.30
+  + secGardenBare * 0.35 * (1.0 - 0.5 * secNoLawn);
 float secSoilFarm = secFarmG - secLawnFarm;
-secM[SEC_L_SOILL] = secSoilFarm + secGardenBare * 0.45;
-secLT[SEC_L_SOILL] *= (secGardenBare * 0.45 + secSoilFarm * mix(vec3(1.0), secCropTint, 0.6))
+float secBed = secGardenBare * (0.45 + 0.125 * secNoLawn);
+secM[SEC_L_SOILL] = secSoilFarm + secBed;
+secLT[SEC_L_SOILL] *= (secBed + secSoilFarm * mix(vec3(1.0), secCropTint, 0.6))
   / max(secM[SEC_L_SOILL], 1e-3);
 secM[SEC_L_SAND] = secSandS + secSea * 0.6;
 secM[SEC_L_PEBBLE] = (secWS - secSandS) + secSea * 0.4;
-secM[SEC_L_PAVED] = secPaved;
+// Calçada belongs to the old town. Elsewhere quays are concrete, yards and lanes concrete or
+// basalt setts in patches of a few dozen metres.
+float secSetts = smoothstep(0.42, 0.58, secBlobField(secXZ * 0.45 + 140.0))
+  * smoothstep(5.0, 10.0, secH);
+float secPlain = secPaved * (1.0 - secOldTown);
+secM[SEC_L_PAVED] = secPlain * (1.0 - secSetts);
+secM[SEC_L_SETTS] = secPlain * secSetts;
+secM[SEC_L_CALCADA] = secPaved * secOldTown;
 float secRock = secWR + secScrubR + max(1.0 - secSea - secLand * secNorm, 0.0);
 // Grass is never one green: drier, yellower patches against lush ones.
 vec3 secLush = mix(vec3(1.14, 1.03, 0.84), vec3(0.88, 0.97, 1.05),
   smoothstep(0.25, 0.75, 0.6 * secBlob + 0.4 * secMid));
 secLT[SEC_L_LAWN] *= secLush;
+// Concrete is poured in slabs of different age: lighter and darker, some with a warmer stain.
+secLT[SEC_L_PAVED] *= mix(vec3(0.86, 0.85, 0.83), vec3(1.06, 1.05, 1.02), secPatch3)
+  * mix(1.0, 0.9, secPatch2 * (1.0 - secPatch));
 secLT[SEC_L_GRASS] *= secLush;
 secLT[SEC_L_SPARSE] *= secLush;
 secLT[SEC_L_MOSS] *= secLush;
@@ -265,13 +292,14 @@ float secSteep = smoothstep(secSteepAt, secSteepAt - 0.17,
   secN.y + (secFine - 0.5) * 0.10 + (secMid - 0.5) * 0.12) * (1.0 - secSea);
 float secRiserW = secRiser * secTerr;
 // Banks above the water are bare rock well before they count as steep.
-float secBank = smoothstep(0.26, 0.52, secTanF + (secFine - 0.5) * 0.15 + (secMid - 0.5) * 0.2)
+float secBank = smoothstep(0.26, 0.52, secTanS + (secSmall - 0.5) * 0.3 + (secMid - 0.5) * 0.2)
   * smoothstep(24.0, 12.0, secH) * (1.0 - secSea);
 float secKeep = (1.0 - secSteep) * (1.0 - secRiserW) * (1.0 - secBank);
 for (int i = 0; i < SEC_N; i++) secM[i] *= secKeep;
 secRock = secRock * secKeep + 1.0 - secKeep;
+float secPavedAll = secM[SEC_L_PAVED] + secM[SEC_L_SETTS] + secM[SEC_L_CALCADA];
 float secShore = smoothstep(2.6, 0.9, secH + (secMid - 0.5) * 1.2) * (1.0 - secSea)
-  * (1.0 - secM[SEC_L_PAVED]);
+  * (1.0 - secPavedAll);
 float secShoreTake = secShore * (1.0 - secRock - secM[SEC_L_PEBBLE]);
 for (int i = 0; i < SEC_N; i++) {
   if (i != SEC_L_PEBBLE) secM[i] *= 1.0 - secShore;
@@ -282,7 +310,7 @@ float secCoastal = smoothstep(30.0, 8.0, secH + (secMid - 0.5) * 14.0);
 secM[SEC_L_COAST] = secRock * secCoastal;
 secM[SEC_L_BASALT] = secRock - secM[SEC_L_COAST];
 float secRockW = secRock;
-float secPavedW = secM[SEC_L_PAVED];
+float secPavedW = secM[SEC_L_PAVED] + secM[SEC_L_SETTS] + secM[SEC_L_CALCADA];
 
 vec3 secAlb = vec3(0.0);
 vec2 secDn = vec2(0.0);
@@ -462,5 +490,15 @@ secAlb *= mix(1.0, 0.55, secWet * (1.0 - secPavedW));
 secRough = mix(secRough, 0.35, secWet * step(0.0, secH));
 secSpec = mix(secSpec, 1.0, secWet * step(0.0, secH));
 secAlb = mix(secAlb, vec3(0.010, 0.040, 0.050), smoothstep(0.0, -16.0, secH) * 0.9);
+if (secBay.z > 0.0) {
+  // Towards the edge of the bay the ground takes on the colours of the distant island, along a
+  // ragged line, so the detailed world does not end on a straight seam.
+  float secEdge = min(secBay.x - abs(secXZ.x), secBay.y - abs(secXZ.y));
+  float secToBd = smoothstep(secBay.z, 0.0, secEdge + (secMid - 0.5) * secBay.z * 0.6);
+  if (secToBd > 0.002) {
+    BdGround secBd = bdGround(secP, secN, secFoot, 0.0);
+    secAlb = mix(secAlb, secBd.colour, secToBd * 0.92);
+  }
+}
 diffuseColor.rgb = secAlb;
 `;

@@ -6,6 +6,7 @@ import { gridFromWorld, heightAt } from '../src/world/heightfield';
 import { litWindowShare } from '../src/world/layers/buildings';
 import {
   buildBuildingMesh,
+  linkNeighbours,
   planBuilding,
   type BuildingArrays,
   type BuildingPlan,
@@ -22,6 +23,7 @@ import {
   Facade,
   Flag,
   parseColourTag,
+  PLACE_FACADE_RADIUS_M,
   Surface,
   type Zoning,
 } from '../src/world/layers/buildings/style';
@@ -31,13 +33,17 @@ import {
   prepareFootprint,
   type GroundSampler,
 } from '../src/world/mesh/buildings';
+import { worldZones } from '../src/world/zones';
 import { dirFetch, FIXTURE_BASE, fixtureFetch, REAL_WORLD_DIR } from './helpers';
 
 const flat = (): number => 20;
 const zoning: Zoning = {
-  harbour: [0, 0],
-  centre: [2000, 0],
-  oldTown: [4000, 0],
+  zones: {
+    oldTown: [{ x: 4000, z: 0, radius: 380 }],
+    centre: { x: 2000, z: 0, radius: 700 },
+    harbour: { x: 0, z: 0, radius: 350 },
+  },
+  places: [],
   groundAt: flat,
   seaLevel: 0,
 };
@@ -163,6 +169,16 @@ describe('building style', () => {
     expect(classifyZone(2100, 0, 300, local)).toBe('E');
   });
 
+  it('gives sheds windows next to a mission place, not elsewhere', () => {
+    const shed = house(rectangle(500, 0, 9, 6), { kind: 'shed', height_m: 3.5 });
+    const far = plan(shed);
+    expect(far.style.facade).toBe(Facade.Blank);
+    const local: Zoning = { ...zoning, places: [[505, -3 + PLACE_FACADE_RADIUS_M - 5]] };
+    const near = planBuilding(shed, flat, 1.5, local, SEED);
+    expect(near?.style.facade).toBe(Facade.Traditional);
+    expect(near?.layouts.some((layout) => layout.bays > 0)).toBe(true);
+  });
+
   it('is deterministic and honours tags', () => {
     const ring = rectangle(0, 0, 12, 8);
     const a = plan(house(ring, { colour: '#102030', roof_shape: 'flat', levels: 2 }));
@@ -270,14 +286,9 @@ describe.skipIf(!hasWorld)('buildings of the baked world', () => {
     const world = await loadWorld('real:/', dirFetch(REAL_WORLD_DIR, 'real:/'));
     const grid = gridFromWorld(world);
     const ground = (x: number, z: number): number => heightAt(grid, x, z);
-    const find = (nr: number): Vec2 | null => {
-      const location = world.locations.find((item) => item.nr === nr);
-      return location ? [location.x, location.z] : null;
-    };
     const local: Zoning = {
-      harbour: find(4),
-      centre: find(7),
-      oldTown: find(5),
+      zones: worldZones(world.meta.origin),
+      places: world.locations.map((location): Vec2 => [location.x, location.z]),
       groundAt: ground,
       seaLevel: 0,
     };
@@ -291,5 +302,33 @@ describe.skipIf(!hasWorld)('buildings of the baked world', () => {
     expect([...zones].sort()).toEqual(['A', 'B', 'C', 'D', 'E', 'F']);
     const pitched = plans.filter((p) => p.roofKind !== 'flat').length;
     expect(pitched / plans.length).toBeGreaterThan(0.6);
+  }, 60000);
+
+  it('shows windows on every building next to a mission place', async () => {
+    const world = await loadWorld('real:/', dirFetch(REAL_WORLD_DIR, 'real:/'));
+    const grid = gridFromWorld(world);
+    const ground = (x: number, z: number): number => heightAt(grid, x, z);
+    const places = world.locations.map((location): Vec2 => [location.x, location.z]);
+    const local: Zoning = {
+      zones: worldZones(world.meta.origin),
+      places,
+      groundAt: ground,
+      seaLevel: 0,
+    };
+    const near = (x: number, z: number): boolean =>
+      places.some(([px, pz]) => Math.hypot(px - x, pz - z) < PLACE_FACADE_RADIUS_M + 40);
+    const plans = world.buildings
+      .filter((building) => building.ring.some(([x, z]) => near(x, z)))
+      .map((building) => planBuilding(building, ground, 1.5, local, SEED))
+      .filter((p): p is BuildingPlan => p !== null);
+    linkNeighbours(plans);
+    const blind = plans.filter((p) => {
+      const close = places.some(([px, pz]) => Math.hypot(px - p.x, pz - p.z) < 80);
+      if (!close || p.style.landmark === 'fort') return false;
+      const free = p.layouts.filter((layout) => !layout.shared);
+      return free.length > 0 && free.every((layout) => layout.bays === 0);
+    });
+    expect(plans.length).toBeGreaterThan(20);
+    expect(blind.map((p) => `${p.building.id} ${p.building.kind}`)).toEqual([]);
   }, 60000);
 });

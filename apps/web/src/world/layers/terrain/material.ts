@@ -156,7 +156,10 @@ function nextTask(): Promise<void> {
   });
 }
 
-/** Build the terrain material for a grid and its maps. */
+/**
+ * Build the terrain material for a grid and its maps. bayBlendM > 0 blends the ground into the
+ * backdrop colours over that distance inside the edge of the grid.
+ */
 export function createTerrainMaterial(
   grid: HeightGrid,
   maps: TerrainMaps,
@@ -179,6 +182,7 @@ export function createTerrainMaterial(
 
   const owned = new Set<Texture>();
   const own = <T extends Texture>(texture: T): T => {
+  bayBlendM = 0,
     owned.add(texture);
     return texture;
   };
@@ -203,6 +207,7 @@ export function createTerrainMaterial(
     secTint: { value: tints },
     secSeaLevel: { value: grid.seaLevel },
     secDetailRange: { value: new Vector2(...DETAIL_RANGE[quality]) },
+    secSplatC: { value: own(mapTexture(maps.splatC, maps.cols, maps.rows)) },
   };
   if (level > 0) uniforms.secNraArr = { value: null };
 
@@ -219,6 +224,7 @@ export function createTerrainMaterial(
       // The pixels are only needed for the one upload; keeping them would cost tens of MB.
       texture.onUpdate = () => {
         (texture.image as { data: Uint8Array | null }).data = null;
+    secBay: { value: new Vector3(grid.sizeX / 2, grid.sizeZ / 2, bayBlendM) },
         texture.onUpdate = null;
       };
       own(texture);

@@ -25,12 +25,29 @@ import { blendedHeight, distanceToBay, smoothstep, type Bay } from './surface';
 
 /** Distance from the bay up to which houses stand at full density, and where they end. */
 export const HOUSE_RING_M = { full: 350, end: 1100 } as const;
+/**
+ * Buffer along the bay edge: no house closer than start, thinned up to full. The detailed town
+ * ends there and the ground blends over, so a row of boxes on the seam would stand out.
+ */
+export const HOUSE_BUFFER_M = { start: 45, full: 260 } as const;
 /** Farthest distance from the bay at which houses of the settlement raster are built. */
 export const TOWN_REACH_M = 3200;
 /** Floats per house in the array returned by placeHouses. */
-export const HOUSE_STRIDE = 8;
+export const HOUSE_STRIDE = 9;
 /** Offsets inside one house record; tint is wall index + TINT_BASE * roof index. */
-export const HOUSE = { x: 0, y: 1, z: 2, width: 3, depth: 4, height: 5, yaw: 6, tint: 7 };
+export const HOUSE = {
+  x: 0,
+  y: 1,
+  z: 2,
+  width: 3,
+  depth: 4,
+  height: 5,
+  yaw: 6,
+  tint: 7,
+  shape: 8,
+};
+/** Roof shapes of a house record. */
+export const HouseShape = { Hip: 0, Gable: 1, Flat: 2 } as const;
 /** Triangles of one house. */
 export const HOUSE_TRIANGLES = 14;
 /** Radix of the tint field. */
@@ -38,27 +55,38 @@ export const TINT_BASE = 8;
 
 type Rgb = readonly [number, number, number];
 
-/** Wall colours, sRGB: mostly white as in the detailed town, some ochre, pink and blue. */
+/** Wall colours, sRGB: mostly white and cream as in the detailed town, a few pastel ones. */
 export const HOUSE_WALLS: readonly Rgb[] = [
-  [0.95, 0.94, 0.9],
-  [0.95, 0.94, 0.9],
-  [0.93, 0.91, 0.85],
-  [0.92, 0.87, 0.75],
-  [0.88, 0.71, 0.4],
-  [0.86, 0.6, 0.53],
-  [0.68, 0.78, 0.86],
-  [0.85, 0.85, 0.83],
+  [0.93, 0.92, 0.88],
+  [0.9, 0.89, 0.85],
+  [0.92, 0.89, 0.81],
+  [0.88, 0.84, 0.74],
+  [0.84, 0.72, 0.5],
+  [0.84, 0.66, 0.6],
+  [0.74, 0.8, 0.84],
+  [0.8, 0.8, 0.78],
 ];
-/** Roof colours, sRGB: the terracotta range of the detailed town and a few flat grey roofs. */
+/** Tiled roof colours, sRGB: weathered terracotta of the detailed town. */
 export const HOUSE_ROOFS: readonly Rgb[] = [
-  [0.66, 0.35, 0.23],
-  [0.6, 0.33, 0.24],
-  [0.72, 0.41, 0.27],
-  [0.52, 0.31, 0.24],
-  [0.63, 0.37, 0.26],
-  [0.45, 0.27, 0.21],
-  [0.66, 0.64, 0.6],
-  [0.69, 0.4, 0.3],
+  [0.6, 0.34, 0.24],
+  [0.55, 0.33, 0.25],
+  [0.64, 0.39, 0.28],
+  [0.49, 0.31, 0.25],
+  [0.58, 0.36, 0.27],
+  [0.44, 0.28, 0.22],
+  [0.53, 0.38, 0.3],
+  [0.62, 0.4, 0.31],
+];
+/** Flat roof colours, sRGB: weathered concrete, bitumen and tiled roof terraces. */
+export const FLAT_ROOFS: readonly Rgb[] = [
+  [0.55, 0.54, 0.51],
+  [0.6, 0.58, 0.54],
+  [0.47, 0.46, 0.44],
+  [0.38, 0.37, 0.36],
+  [0.56, 0.4, 0.32],
+  [0.52, 0.5, 0.47],
+  [0.5, 0.37, 0.3],
+  [0.44, 0.43, 0.41],
 ];
 
 const LATTICE_M = 16;
@@ -67,19 +95,44 @@ const WALL_BELOW = 0.6;
 const ROOF_RISE = 0.42;
 const ROOF_OVERHANG = 0.56;
 const SLOPE_PROBE_M = 12;
+/** Rise over half the depth of pitched roofs, and the overhang of the eaves, metres. */
+const ROOF_PITCH = 0.48;
+const EAVE_M = 0.45;
+
+/** Share of houses kept at a distance from the bay: none on the seam, all beyond the buffer. */
+export function bufferShare(distanceM: number): number {
+  return smoothstep(HOUSE_BUFFER_M.start, HOUSE_BUFFER_M.full, distanceM);
+}
 
 /** Chance of a house per lattice cell for a distance to the bay, ground height and flatness. */
 export function houseChance(distanceM: number, groundM: number, normalY: number): number {
   if (distanceM <= 0 || groundM < 2) return 0;
   const ring = 1 - smoothstep(HOUSE_RING_M.full, HOUSE_RING_M.end, distanceM);
   const low = 1 - smoothstep(380, 780, groundM);
-  return MAX_CHANCE * ring * low * smoothstep(0.84, 0.94, normalY);
+  return MAX_CHANCE * ring * bufferShare(distanceM) * low * smoothstep(0.84, 0.94, normalY);
 }
 
 function pickTint(r1: number, r2: number): number {
-  const wall = Math.min(HOUSE_WALLS.length - 1, Math.floor(r1 * HOUSE_WALLS.length));
+  // Squared: the first, white walls are the most common.
+  const wall = Math.min(HOUSE_WALLS.length - 1, Math.floor(r1 * r1 * HOUSE_WALLS.length));
   const roof = Math.min(HOUSE_ROOFS.length - 1, Math.floor(r2 * HOUSE_ROOFS.length));
   return wall + TINT_BASE * roof;
+}
+
+function pickShape(r: number): number {
+  if (r < 0.58) return HouseShape.Hip;
+  return r < 0.76 ? HouseShape.Gable : HouseShape.Flat;
+}
+
+/**
+ * Size of a house: width along the ridge, depth and height in metres. Mostly one to three
+ * storeys; big is 0..1 for cells with many buildings, which get larger, taller blocks.
+ */
+export function houseSize(random: () => number, big: number): [number, number, number] {
+  const storeys = 1 + Math.floor(random() * random() * 3) + Math.round(big * 2 * random());
+  const width = 6.5 + 6 * random() + 6 * big * random();
+  const depth = 5.5 + 4 * random() + 3 * big * random();
+  return [width, Math.min(depth, width), storeys * 3 + 0.4 + 0.6 * random()];
 }
 
 /** Downhill direction as a yaw and the up component of the ground normal at (x, z). */
@@ -119,18 +172,17 @@ export function placeHouses(
       const x = lx + rng.range(2, LATTICE_M - 2);
       const z = lz + rng.range(2, LATTICE_M - 2);
       const keep = rng.next();
-      const width = rng.range(8, 13);
-      const depth = rng.range(6.5, 9);
-      const height = rng.range(3.2, 7.5);
+      const [width, depth, height] = houseSize(() => rng.next(), 0);
       const turn = rng.range(-0.25, 0.25) + (rng.chance(0.25) ? Math.PI / 2 : 0);
       const tint = pickTint(rng.next(), rng.next());
+      const shape = pickShape(rng.next());
       const distance = distanceToBay(bay, x, z);
       if (distance <= 0 || distance >= HOUSE_RING_M.end) continue;
       const ground = blendedHeight(grid, bay, x, z);
       if (ground < 2) continue;
       const [downhill, normalY] = slopeAt(grid, bay, x, z);
       if (keep >= houseChance(distance, ground, normalY)) continue;
-      houses.push(x, ground, z, width, depth, height, downhill + turn, tint);
+      houses.push(x, ground, z, width, depth, height, downhill + turn, tint, shape);
     }
   }
   return thin(houses, maxHouses);
@@ -145,8 +197,9 @@ export interface TownHouses {
 
 /**
  * Place houses in the cells of the settlement raster that hold buildings, nearest to the bay
- * first, until maxHouses are placed or TOWN_REACH_M is reached. A cell with three or more
- * buildings gets two houses. Deterministic for a seed.
+ * first, until maxHouses are placed or TOWN_REACH_M is reached. A cell gets one to three houses
+ * by its count, scattered over the whole cell; none inside HOUSE_BUFFER_M.start, thinned up to
+ * HOUSE_BUFFER_M.full. Deterministic for a seed.
  */
 export function placeTownHouses(
   town: TownGrid,
@@ -174,22 +227,25 @@ export function placeTownHouses(
     const row = Math.floor(cell.index / town.cols);
     const count = town.counts[cell.index];
     const random = mulberry32(hash2i(col, row, seed));
-    const copies = count >= 3 ? 2 : 1;
+    if (random() >= bufferShare(cell.distance)) continue;
+    const copies = count >= 4 ? 3 : count >= 2 ? 2 : 1;
+    const alongX = random() < 0.5;
     for (let k = 0; k < copies; k += 1) {
-      const span = town.cellM / copies;
-      const x = town.x0 + col * town.cellM + (k + 0.2 + 0.6 * random()) * span;
-      const z = town.z0 + (row + 0.2 + 0.6 * random()) * town.cellM;
-      const big = Math.min(1, (count - 1) / 5);
-      const width = 8 + 4 * random() + 3 * big;
-      const depth = 6.5 + 2.5 * random() + 2 * big;
-      const height = 3.2 + 4 * random() + 5 * big * random();
-      const turn = (random() - 0.5) * 0.5 + (random() < 0.25 ? Math.PI / 2 : 0);
+      // One strip of the cell per house, placed anywhere inside its strip.
+      const a = (k + 0.15 + 0.7 * random()) / copies;
+      const b = 0.12 + 0.76 * random();
+      const x = town.x0 + (col + (alongX ? a : b)) * town.cellM;
+      const z = town.z0 + (row + (alongX ? b : a)) * town.cellM;
+      const big = Math.min(1, (count - 1) / 6);
+      const [width, depth, height] = houseSize(random, big);
+      const turn = (random() - 0.5) * 0.6 + (random() < 0.25 ? Math.PI / 2 : 0);
       const tint = pickTint(random(), random());
-      if (distanceToBay(bay, x, z) <= 0) continue;
+      const shape = pickShape(random());
+      if (distanceToBay(bay, x, z) < HOUSE_BUFFER_M.start) continue;
       const ground = blendedHeight(grid, bay, x, z);
       if (ground < 2) continue;
       const [downhill] = slopeAt(grid, bay, x, z);
-      houses.push(x, ground, z, width, depth, height, downhill + turn, tint);
+      houses.push(x, ground, z, width, depth, height, downhill + turn, tint, shape);
       reachM = Math.max(reachM, cell.distance);
     }
   }
@@ -201,7 +257,8 @@ type Point = readonly [number, number, number];
 /**
  * Unit house: walls from -0.5 to 0.5 in x and z and up to y = 1, reaching WALL_BELOW under
  * the ground line, with a hip roof whose ridge runs along x. Flat shaded; the attribute aPart
- * is 1 on the roof and 0 on the walls.
+ * is 1 on the roof and 0 on the walls. The material moves ridge and eaves per instance (see
+ * houseRoof), which turns the same mesh into a hip, gable or flat roof.
  */
 export function createHouseGeometry(): BufferGeometry {
   const positions: number[] = [];
@@ -245,6 +302,24 @@ export function createHouseGeometry(): BufferGeometry {
   return geometry;
 }
 
+/**
+ * Roof of one house in unit space: half length of the ridge, rise of the ridge above the wall
+ * top, and the half extent of the eaves. Rise and eaves follow the real size, so a tall narrow
+ * house does not get a tall roof.
+ */
+export function houseRoof(
+  shape: number,
+  width: number,
+  depth: number,
+  height: number,
+): [number, number, number] {
+  if (shape === HouseShape.Flat) return [0.5, 0.025, 0.5];
+  const rise = Math.min((ROOF_PITCH * depth) / 2 / height, ROOF_RISE);
+  const eave = 0.5 + EAVE_M / Math.max(depth, 1);
+  const ridge = shape === HouseShape.Gable ? eave : Math.max(0.5 - depth / 2 / width, 0.06);
+  return [ridge, rise, eave];
+}
+
 /** Split placeHouses output into the four quadrants around the origin, empty ones left out. */
 export function splitHousesByQuadrant(houses: Float32Array): Float32Array[] {
   const groups: number[][] = [[], [], [], []];
@@ -260,17 +335,30 @@ export function splitHousesByQuadrant(houses: Float32Array): Float32Array[] {
  * lit is the share of houses with lit windows, shared with the island material.
  */
 export function createHouseMaterial(lit: IUniform<number>): MeshLambertMaterial {
-  const material = new MeshLambertMaterial();
+  // Flat shading takes the normals from the moved faces, not from the unit mesh.
+  const material = new MeshLambertMaterial({ flatShading: true });
   const fog = farFogFragment();
   return extendMaterial(material, {
-    key: 'backdrop-houses-2',
+    key: 'backdrop-houses-3',
     uniforms: { uBdLit: lit },
     edit(shader) {
       shader.vertexShader = insertAfter(
         shader.vertexShader,
         'common',
-        'attribute float aPart;\nattribute vec3 aRoof;\nuniform float uBdLit;\n' +
-          'varying vec3 vBdHouse;\nvarying vec4 vBdGlow;',
+        'attribute float aPart;\nattribute vec3 aRoof;\nattribute vec3 aShape;\n' +
+          'uniform float uBdLit;\nvarying vec3 vBdHouse;\nvarying vec4 vBdGlow;',
+      );
+      shader.vertexShader = insertAfter(
+        shader.vertexShader,
+        'begin_vertex',
+        /* glsl */ `
+if (position.y > 1.1) {
+  transformed.x = sign(position.x) * aShape.x;
+  transformed.y = 1.0 + aShape.y;
+} else if (aPart > 0.5) {
+  transformed.xz = sign(position.xz) * aShape.z;
+}
+`,
       );
       shader.vertexShader = insertAfter(
         shader.vertexShader,
@@ -326,6 +414,7 @@ export function createHouses(houses: Float32Array, lit: IUniform<number>): Insta
     const count = group.length / HOUSE_STRIDE;
     const own = geometry.clone();
     const roofs = new Float32Array(count * 3);
+    const shapes = new Float32Array(count * 3);
     const mesh = new InstancedMesh(own, material, count);
     mesh.name = `backdrop-houses-${index}`;
     for (let i = 0; i < count; i += 1) {
@@ -335,13 +424,20 @@ export function createHouses(houses: Float32Array, lit: IUniform<number>): Insta
       scale.set(group[o + HOUSE.width], group[o + HOUSE.height], group[o + HOUSE.depth]);
       mesh.setMatrixAt(i, matrix.compose(position, rotation, scale));
       const packed = Math.round(group[o + HOUSE.tint]);
+      const shape = Math.round(group[o + HOUSE.shape]);
       const wall = HOUSE_WALLS[packed % TINT_BASE] ?? HOUSE_WALLS[0];
-      const roof = HOUSE_ROOFS[Math.floor(packed / TINT_BASE)] ?? HOUSE_ROOFS[0];
+      const palette = shape === HouseShape.Flat ? FLAT_ROOFS : HOUSE_ROOFS;
+      const roof = palette[Math.floor(packed / TINT_BASE)] ?? palette[0];
+      shapes.set(
+        houseRoof(shape, group[o + HOUSE.width], group[o + HOUSE.depth], group[o + HOUSE.height]),
+        i * 3,
+      );
       mesh.setColorAt(i, tint.setRGB(wall[0], wall[1], wall[2], SRGBColorSpace));
       tint.setRGB(roof[0], roof[1], roof[2], SRGBColorSpace);
       roofs.set([tint.r, tint.g, tint.b], i * 3);
     }
     own.setAttribute('aRoof', new InstancedBufferAttribute(roofs, 3));
+    own.setAttribute('aShape', new InstancedBufferAttribute(shapes, 3));
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.computeBoundingSphere();

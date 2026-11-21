@@ -10,10 +10,13 @@ import {
 import {
   createHouseGeometry,
   HOUSE,
+  HOUSE_BUFFER_M,
   HOUSE_ROOFS,
   HOUSE_STRIDE,
   HOUSE_TRIANGLES,
   HOUSE_WALLS,
+  houseRoof,
+  HouseShape,
   placeTownHouses,
   TINT_BASE,
   TOWN_REACH_M,
@@ -22,7 +25,9 @@ import {
   createBackdropUniforms,
   createReliefTexture,
   createTownTexture,
+  BACKDROP_GROUND_GLSL,
 } from '../src/world/layers/backdrop/material';
+import { FRAGMENT_PARS, FRAGMENT_SPLAT } from '../src/world/layers/terrain/shader.glsl';
 import { blendedHeight, distanceToBay, type Bay } from '../src/world/layers/backdrop/surface';
 
 const META = {
@@ -130,6 +135,60 @@ describe('houses of the settlement raster', () => {
     expect(capped.houses.length).toBe(400 * HOUSE_STRIDE);
     expect(capped.reachM).toBeLessThan(placed.reachM);
     expect(capped.reachM).toBeGreaterThan(0);
+  });
+
+  it('keeps a buffer along the bay edge and thins the houses towards it', () => {
+    const placed = placeTownHouses(town, grid, bay, 77, 1e6).houses;
+    let inner = 0;
+    let outer = 0;
+    for (let o = 0; o < placed.length; o += HOUSE_STRIDE) {
+      const distance = distanceToBay(bay, placed[o + HOUSE.x], placed[o + HOUSE.z]);
+      expect(distance).toBeGreaterThanOrEqual(HOUSE_BUFFER_M.start);
+      if (distance < HOUSE_BUFFER_M.full) inner += 1;
+      else if (distance < 2 * HOUSE_BUFFER_M.full - HOUSE_BUFFER_M.start) outer += 1;
+    }
+    expect(inner).toBeGreaterThan(0);
+    expect(inner).toBeLessThan(outer * 0.75);
+  });
+
+  it('varies size, height, roof and colour of the houses', () => {
+    const placed = placeTownHouses(town, grid, bay, 77, 1e6).houses;
+    const widths: number[] = [];
+    const heights = new Set<number>();
+    const shapes = new Set<number>();
+    const walls = new Set<number>();
+    for (let o = 0; o < placed.length; o += HOUSE_STRIDE) {
+      widths.push(placed[o + HOUSE.width]);
+      heights.add(Math.round(placed[o + HOUSE.height] / 3));
+      shapes.add(placed[o + HOUSE.shape]);
+      walls.add(placed[o + HOUSE.tint] % TINT_BASE);
+      expect(placed[o + HOUSE.depth]).toBeLessThanOrEqual(placed[o + HOUSE.width]);
+    }
+    const mean = widths.reduce((a, b) => a + b, 0) / widths.length;
+    const spread = Math.sqrt(widths.reduce((a, b) => a + (b - mean) ** 2, 0) / widths.length);
+    expect(spread).toBeGreaterThan(1.5);
+    expect(heights.size).toBeGreaterThanOrEqual(3);
+    expect([...shapes].sort()).toEqual([HouseShape.Hip, HouseShape.Gable, HouseShape.Flat]);
+    expect(walls.size).toBeGreaterThanOrEqual(5);
+  });
+
+  it('shapes the roof from the real size of the house', () => {
+    const [flatRidge, flatRise, flatEave] = houseRoof(HouseShape.Flat, 10, 8, 6);
+    expect([flatRidge, flatEave]).toEqual([0.5, 0.5]);
+    expect(flatRise).toBeLessThan(0.05);
+    const [gableRidge, , gableEave] = houseRoof(HouseShape.Gable, 10, 8, 6);
+    expect(gableRidge).toBe(gableEave);
+    const [hipRidge, hipRise, hipEave] = houseRoof(HouseShape.Hip, 10, 8, 6);
+    expect(hipRidge).toBeLessThan(hipEave);
+    expect(hipRise * 6).toBeCloseTo(0.48 * 4, 5);
+    const [, tallRise] = houseRoof(HouseShape.Hip, 10, 8, 15);
+    expect(tallRise * 15).toBeCloseTo(hipRise * 6, 5);
+  });
+
+  it('shares the ground colour of the island with the terrain edge', () => {
+    expect(BACKDROP_GROUND_GLSL).toContain('BdGround bdGround(');
+    expect(FRAGMENT_PARS).toContain(BACKDROP_GROUND_GLSL);
+    expect(FRAGMENT_SPLAT).toContain('bdGround(secP, secN, secFoot, 0.0)');
   });
 
   it('builds nothing from an empty raster or on the sea', () => {

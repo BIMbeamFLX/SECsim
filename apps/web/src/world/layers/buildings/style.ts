@@ -6,6 +6,7 @@
 import { Color } from 'three';
 import { hashInt, hashString, mulberry32 } from '../../../util/random';
 import type { Building, Vec2 } from '../../format';
+import { isCentre, isOldTown, type WorldZones } from '../../zones';
 
 /** City zone of data/city-guide.json. */
 export type Zone = 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
@@ -111,14 +112,17 @@ export interface BuildingStyle {
   collector: boolean;
 }
 
-/** Reference points and ground lookup for zoning. */
+/** City zones, mission places and ground lookup for zoning. */
 export interface Zoning {
-  harbour: Vec2 | null;
-  centre: Vec2 | null;
-  oldTown: Vec2 | null;
+  zones: WorldZones;
+  /** Mission places: buildings close to them always show windows. */
+  places: readonly Vec2[];
   groundAt(x: number, z: number): number;
   seaLevel: number;
 }
+
+/** Buildings closer than this to a mission place never get a blank facade, metres. */
+export const PLACE_FACADE_RADIUS_M = 80;
 
 /** Shape facts the roof choice depends on. */
 export interface ShapeFacts {
@@ -264,19 +268,22 @@ function nearSea(zoning: Zoning, x: number, z: number, radiusM: number): boolean
   return false;
 }
 
-function distance(point: Vec2 | null, x: number, z: number): number {
-  return point ? Math.hypot(point[0] - x, point[1] - z) : Infinity;
+/** Whether a point is closer than PLACE_FACADE_RADIUS_M to a mission place. */
+export function nearPlace(zoning: Zoning, x: number, z: number): boolean {
+  return zoning.places.some(
+    ([px, pz]) => Math.hypot(px - x, pz - z) < PLACE_FACADE_RADIUS_M,
+  );
 }
 
 /** City zone A-E of a point (F is assigned per building in styleBuilding). */
 export function classifyZone(x: number, z: number, groundY: number, zoning: Zoning): Zone {
   const height = groundY - zoning.seaLevel;
+  const { zones } = zoning;
   if (height < 12 && nearSea(zoning, x, z, 60)) return 'C';
-  if (distance(zoning.oldTown, x, z) < 380 && height < 45) return 'A';
-  if (distance(zoning.centre, x, z) < 700 && height < 90) return 'B';
+  if (isOldTown(zones, x, z, height)) return 'A';
+  if (isCentre(zones, x, z, height)) return 'B';
   if (
-    zoning.centre &&
-    x < zoning.centre[0] - 700 &&
+    x < zones.centre.x - zones.centre.radius &&
     height > 6 &&
     height < 110 &&
     (nearSea(zoning, x, z, 220) || nearSea(zoning, x, z, 450))
@@ -381,7 +388,11 @@ export function styleBuilding(
   const floorHeightM = building.height_m / levels;
 
   let zone = classifyZone(shape.x, shape.z, shape.groundY, zoning);
-  const facade = chooseFacade(kind, levels, zone, landmark, r());
+  let facade = chooseFacade(kind, levels, zone, landmark, r());
+  // Sheds and service blocks read as placeholders where the player stands: give them windows.
+  if (facade === Facade.Blank && landmark === 'none' && nearPlace(zoning, shape.x, shape.z)) {
+    facade = Facade.Traditional;
+  }
   const quinta =
     zone === 'E' && facade === Facade.Traditional && shape.areaM2 > 200 && levels <= 3;
   if (quinta && r() < 0.06) zone = 'F';

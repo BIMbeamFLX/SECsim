@@ -40,14 +40,14 @@ import { prepareSurface, type Bay } from './backdrop/surface';
 import { buildTiles, planTiles } from './backdrop/tiles';
 import { litWindowShare } from './buildings';
 
-/** Per-tier budget of the backdrop: triangles of island, apron and houses together. */
-export const BACKDROP_BUDGET: Record<
-  Quality,
-  { triangles: number; houses: number; puffs: number; atlas: number }
-> = {
-  low: { triangles: 40000, houses: 1100, puffs: 220, atlas: 256 },
-  medium: { triangles: 120000, houses: 5200, puffs: 520, atlas: 512 },
-  high: { triangles: 300000, houses: 11000, puffs: 900, atlas: 512 },
+/**
+ * Per-tier counts of the backdrop: houses, cloud puffs and the puff atlas size. Its triangle
+ * budget (island, apron and houses together) is CONFIG.quality[tier].layerTriangles.backdrop.
+ */
+export const BACKDROP_TIERS: Record<Quality, { houses: number; puffs: number; atlas: number }> = {
+  low: { houses: 1100, puffs: 220, atlas: 256 },
+  medium: { houses: 5200, puffs: 520, atlas: 512 },
+  high: { houses: 11000, puffs: 900, atlas: 512 },
 };
 
 /** Height band of the cloud bank above sea level, metres. */
@@ -105,7 +105,8 @@ export function createBackdropLayer(): Layer {
     group: Group,
   ): void {
     if (!material || !uniforms) return;
-    const budget = BACKDROP_BUDGET[ctx.quality];
+    const budget = BACKDROP_TIERS[ctx.quality];
+    const triangles = ctx.settings.layerTriangles.backdrop;
     const stride = ctx.settings.terrainStride;
     const apron = buildApron(
       grid,
@@ -125,7 +126,7 @@ export function createBackdropLayer(): Layer {
       houses = placeHouses(grid, bay, rng, budget.houses);
     }
     const spent = apron.indices.length / 3 + (houses.length / HOUSE_STRIDE) * HOUSE_TRIANGLES;
-    const plan = planTiles(grid, surface, bay, budget.triangles - spent);
+    const plan = planTiles(grid, surface, bay, triangles - spent);
     const parts = [
       ...buildTiles(grid, surface, plan).map((tile) => ({
         name: `backdrop-tile-${tile.tx}-${tile.tz}`,
@@ -174,7 +175,7 @@ export function createBackdropLayer(): Layer {
         return;
       }
       const { grid, town } = loaded;
-      const budget = BACKDROP_BUDGET[ctx.quality];
+      const budget = BACKDROP_TIERS[ctx.quality];
       const bay: Bay = {
         halfX: ctx.grid.sizeX / 2,
         halfZ: ctx.grid.sizeZ / 2,

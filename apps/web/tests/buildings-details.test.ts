@@ -29,9 +29,12 @@ import {
 
 const flat = (): number => 20;
 const zoning: Zoning = {
-  harbour: [0, 0],
-  centre: [2000, 0],
-  oldTown: [4000, 0],
+  zones: {
+    oldTown: [{ x: 4000, z: 0, radius: 380 }],
+    centre: { x: 2000, z: 0, radius: 700 },
+    harbour: { x: 0, z: 0, radius: 350 },
+  },
+  places: [],
   groundAt: flat,
   seaLevel: 0,
 };

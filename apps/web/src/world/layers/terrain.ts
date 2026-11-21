@@ -17,6 +17,7 @@ import {
   terrainTileRects,
   type TileRect,
 } from '../mesh/terrain';
+import { worldZones } from '../zones';
 import {
   LOD_TOLERANCE,
   TERRAIN_TRIANGLES,
@@ -49,6 +50,9 @@ function tileGeometry(
   geometry.boundingSphere = geometry.boundingBox.getBoundingSphere(new Sphere());
   return geometry;
 }
+/** Width of the band inside the edge of the bay where the ground turns into the backdrop, m. */
+const BAY_BLEND_M = 260;
+
 
 /**
  * Terrain surface: tiles with distance LOD and skirts, textured by land cover splatting.
@@ -77,7 +81,8 @@ export function createTerrainLayer(): Layer {
     name: 'terrain',
     async init(ctx: WorldContext): Promise<void> {
       const { grid, settings, quality } = ctx;
-      const maps = buildTerrainMaps(grid, ctx.data.buildings);
+      const zones = worldZones(ctx.data.meta.origin);
+      const maps = buildTerrainMaps(grid, ctx.data.buildings, zones);
       const anisotropy = Math.min(
         settings.anisotropy,
         ctx.renderer.capabilities.getMaxAnisotropy(),
@@ -88,6 +93,7 @@ export function createTerrainLayer(): Layer {
         ctx.textures,
         quality,
         settings.textureSize,
+        BAY_BLEND_M,
         anisotropy,
       );
       budget = Math.min(TERRAIN_TRIANGLES[quality], settings.layerTriangles.terrain);

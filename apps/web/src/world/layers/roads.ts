@@ -13,6 +13,7 @@ import { CONFIG, type Quality } from '../../config';
 import { ChunkGroup, type Chunk } from '../chunks';
 import type { Layer, WorldContext } from '../context';
 import { createFootprintIndex } from '../footprints';
+import { worldZones } from '../zones';
 import { geometryFromArrays } from '../mesh/geometry';
 import { MeshBuilder } from './roads/builder';
 import { createDrapeGrid, type DrapeGrid } from './roads/drape';
@@ -25,7 +26,7 @@ import {
 import { createRoadMaterials, type RoadMaterials } from './roads/materials';
 import { planRoads, type RoadPlan } from './roads/network';
 import { buildSteps } from './roads/steps';
-import { SURFACES, type SurfaceId, type Zone } from './roads/style';
+import { SURFACES, type SurfaceId } from './roads/style';
 import { buildTileSurfaces, type SurfaceArrays, type TileSurfaces } from './roads/surface';
 import { indexTiles, type RoadTile } from './roads/tiles';
 import {
@@ -35,10 +36,6 @@ import {
   WALL_BUILDING_MARGIN_M,
   type WallBlockers,
 } from './roads/walls';
-
-/** Locations whose surroundings count as old town: Barreirinha Bar Café, Market Hall, Cathedral. */
-const OLD_TOWN_LOCATIONS = [5, 6, 7];
-const OLD_TOWN_RADIUS_M = 420;
 
 /** Tuning of the roads layer per quality tier. */
 const TIERS: Record<Quality, { buildMs: number; maxTiles: number; minorFarM: number }> = {
@@ -240,9 +237,7 @@ export function createRoadsLayer(): Layer {
       const { settings } = ctx;
       const grid = createDrapeGrid(ctx.grid, settings.terrainStride);
       drape = grid;
-      const oldTown: Zone[] = ctx.data.locations
-        .filter((location) => OLD_TOWN_LOCATIONS.includes(location.nr))
-        .map((location) => ({ x: location.x, z: location.z, radius: OLD_TOWN_RADIUS_M }));
+      const { oldTown } = worldZones(ctx.data.meta.origin);
       plans = planRoads(ctx.data.roads, ctx.heightAt, { oldTown });
       materials = createRoadMaterials(ctx.textures, ctx.quality);
       const footprints = createFootprintIndex(ctx.data.buildings);

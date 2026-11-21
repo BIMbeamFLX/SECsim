@@ -2,8 +2,9 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { ShaderChunk } from 'three';
 import { describe, expect, it } from 'vitest';
+import { CONFIG } from '../src/config';
 import { createRng } from '../src/util/random';
-import { BACKDROP_BUDGET, terrainEdge } from '../src/world/layers/backdrop';
+import { terrainEdge } from '../src/world/layers/backdrop';
 import { APRON_RINGS, buildApron } from '../src/world/layers/backdrop/apron';
 import {
   cloudBand,
@@ -545,7 +546,7 @@ describe.skipIf(!hasBackdrop)('baked backdrop', () => {
     const bay: Bay = { halfX: 2343, halfZ: 2985, heightAt: () => 100 };
     const surface = prepareSurface(grid, bay);
     for (const tier of ['low', 'medium', 'high'] as const) {
-      const budget = BACKDROP_BUDGET[tier].triangles;
+      const budget = CONFIG.quality[tier].layerTriangles.backdrop;
       const plan = planTiles(grid, surface, bay, budget);
       expect(plan.triangles).toBeLessThanOrEqual(budget);
       expect(plan.triangles).toBeGreaterThan(budget * 0.2);

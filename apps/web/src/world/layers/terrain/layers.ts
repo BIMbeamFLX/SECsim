@@ -40,7 +40,9 @@ export const TERRAIN_LAYERS: readonly TerrainLayerSpec[] = [
   layer('COAST', 'coast_rock', 'basalt_rock', [47, 46, 47], 0.9, 1.0, 0.8, 0.55, 1.0),
   layer('SAND', 'sand_dark', 'sand_dark', [74, 70, 66], 0.9, 1.0, 0.4, 0.8, 0.8),
   layer('PEBBLE', 'pebbles', 'pebbles', [90, 88, 86], 0.9, 1.0, 0.6, 0.65, 1.0),
-  layer('PAVED', 'calcada', 'calcada', [132, 127, 118], 0.8, 1.0, 0.5, 0.75, 1.0),
+  layer('PAVED', 'concrete', 'concrete', [126, 124, 118], 0.85, 1.0, 0.45, 0.78, 0.9),
+  layer('SETTS', 'cobble_basalt', 'cobble_basalt', [104, 101, 96], 0.8, 1.0, 0.45, 0.75, 1.0),
+  layer('CALCADA', 'calcada', 'calcada', [132, 127, 118], 0.8, 1.0, 0.5, 0.75, 1.0),
 ];
 
 function layer(

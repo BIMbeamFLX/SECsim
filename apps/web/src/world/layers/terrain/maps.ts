@@ -4,6 +4,7 @@
  */
 import { Landcover } from '../../format';
 import type { HeightGrid } from '../../heightfield';
+import { oldTownWeight, type WorldZones } from '../../zones';
 
 /** Maps with one texel per height node, row 0 = north edge. */
 export interface TerrainMaps {
@@ -13,6 +14,8 @@ export interface TerrainMaps {
   splatA: Uint8Array;
   /** RGBA8: weights of sand, rock, scrub; A = built-up share (buildings, graded road verges). */
   splatB: Uint8Array;
+  /** RGBA8: R = old town share (calçada), G = no-lawn share (built-up town, road verges). */
+  splatC: Uint8Array;
   /** RGBA float: normal x, normal z, cavity (-1 ridge .. 1 hollow), land share. */
   relief: Float32Array;
 }
@@ -29,6 +32,12 @@ const CLASS_CHANNEL: Record<number, number> = {
   [Landcover.Unknown]: 6,
 };
 const CLASS_CHANNELS = 7;
+/** Channels a road verge takes over from: grass, farmland and scrub become urban ground. */
+const VERGE_TAKES = [Landcover.Grass, Landcover.Farmland, Landcover.Scrub].map(
+  (cover) => CLASS_CHANNEL[cover],
+);
+/** Built-up share between which urban ground loses its lawn. */
+const NO_LAWN_BUILT_UP = [0.03, 0.12] as const;
 /** Building cover at which the ground counts as fully built up. */
 const DENSITY_FULL = 0.45;
 /** Road grading weights between which the verge of a graded road counts as built up. */
@@ -180,30 +189,77 @@ export function createBuiltUpSampler(
   };
 }
 
-/** Build all shader maps of a grid; buildings only feed the density channel. */
+function smoothstep(edge0: number, edge1: number, value: number): number {
+  const t = Math.min(Math.max((value - edge0) / (edge1 - edge0), 0), 1);
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Share of a node that carries no lawn: road verges (kerb, pavement, wall foot) and urban
+ * ground among buildings. Gardens of the outskirts, far from any building, keep theirs.
+ */
+export function noLawnShare(urban: number, builtUp: number, verge: number): number {
+  const town = urban * smoothstep(NO_LAWN_BUILT_UP[0], NO_LAWN_BUILT_UP[1], builtUp);
+  return Math.min(Math.max(verge, town), 1);
+}
+
+/**
+ * Build all shader maps of a grid; buildings only feed the density channel, zones only the
+ * old town channel (without zones there is no calçada).
+ */
 export function buildTerrainMaps(
   grid: HeightGrid,
   buildings: readonly { ring: readonly (readonly [number, number])[] }[] = [],
+  zones: WorldZones | null = null,
 ): TerrainMaps {
   const { cols, rows, heights: h } = grid;
   const count = cols * rows;
   const splatA = new Uint8Array(count * 4);
   const splatB = new Uint8Array(count * 4);
+  const splatC = new Uint8Array(count * 4);
   const relief = new Float32Array(count * 4);
 
-  const plane = new Float32Array(count);
+  const planes: Float32Array[] = [];
   for (let channel = 0; channel < CLASS_CHANNELS; channel += 1) {
+    const plane = new Float32Array(count);
     for (let i = 0; i < count; i += 1) {
       plane[i] = CLASS_CHANNEL[grid.landcover[i]] === channel ? 1 : 0;
     }
     blurBinomial(plane, cols, rows);
     blurBinomial(plane, cols, rows);
+    planes.push(plane);
+  }
+  const builtUp = builtUpShare(grid, buildings);
+  const urban = planes[CLASS_CHANNEL[Landcover.Urban]];
+  for (let i = 0; i < count; i += 1) {
+    const verge = grid.roadmask ? vergeCover(grid.roadmask[i] / 255) : 0;
+    if (verge > 0) {
+      for (const channel of VERGE_TAKES) {
+        const taken = planes[channel][i] * verge;
+        planes[channel][i] -= taken;
+        urban[i] += taken;
+      }
+    }
+    splatC[i * 4 + 1] = Math.round(noLawnShare(urban[i], builtUp[i], verge) * 255);
+  }
+  planes.forEach((plane, channel) => {
     const target = channel < 4 ? splatA : splatB;
     const offset = channel % 4;
     for (let i = 0; i < count; i += 1) target[i * 4 + offset] = Math.round(plane[i] * 255);
-  }
-  const builtUp = builtUpShare(grid, buildings);
+  });
   for (let i = 0; i < count; i += 1) splatB[i * 4 + 3] = Math.round(builtUp[i] * 255);
+  if (zones) {
+    for (let row = 0; row < rows; row += 1) {
+      const z = -grid.sizeZ / 2 + row * grid.cellZ;
+      for (let col = 0; col < cols; col += 1) {
+        const i = row * cols + col;
+        const x = -grid.sizeX / 2 + col * grid.cellX;
+        splatC[i * 4] = Math.round(oldTownWeight(zones, x, z, h[i] - grid.seaLevel) * 255);
+      }
+    }
+  }
+
+  const plane = new Float32Array(count);
 
   for (let i = 0; i < count; i += 1) plane[i] = grid.landcover[i] === Landcover.Sea ? 0 : 1;
   blurBinomial(plane, cols, rows);
@@ -229,5 +285,5 @@ export function buildTerrainMaps(
       relief[o + 3] = plane[node];
     }
   }
-  return { cols, rows, splatA, splatB, relief };
+  return { cols, rows, splatA, splatB, splatC, relief };
 }
