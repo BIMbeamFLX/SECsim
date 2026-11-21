@@ -34,7 +34,8 @@ def test_catalog_names_are_unique_and_sized():
     assert len(names) == len(set(names))
     assert set(names) == set(catalog.TEXTURE_TILE_M)
     assert all(0.2 <= size <= 30 for size in catalog.TEXTURE_TILE_M.values())
-    for wanted in ("grass", "grass_lawn", "pebbles", "sand_dark", "calcada", "foam", "moss"):
+    assert "foam" not in names, "no layer uses foam: it is neither fetched nor shipped"
+    for wanted in ("grass", "grass_lawn", "pebbles", "sand_dark", "calcada", "moss"):
         assert wanted in names
 
 

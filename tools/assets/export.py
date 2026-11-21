@@ -7,7 +7,7 @@ from pathlib import Path, PurePosixPath
 
 from PIL import Image
 
-from . import catalog, core
+from . import catalog, core, hdri
 from .core import Entry
 
 log = logging.getLogger("assets")
@@ -138,4 +138,23 @@ def export_textures(root: Path, entries: list[Entry]) -> int:
     manifest = {"version": 1, "textures": textures}
     (base / MANIFEST_NAME).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     log.info("texture manifest: %d sets in %s/%s", len(textures), TEXTURE_DIR, MANIFEST_NAME)
+    return problems
+
+
+def export_hdris(root: Path, entries: list[Entry]) -> int:
+    """Write the per-tier copies of every downloaded .hdr sky. Returns the problem count."""
+    problems = 0
+    for entry in entries:
+        path = root / entry["path"]
+        if entry["kind"] != "hdri" or path.suffix != ".hdr":
+            continue
+        if not path.is_file():
+            problems += 1
+            log.warning("SKIPPED hdri %s: file missing", entry["path"])
+            continue
+        try:
+            hdri.derive_hdri(path)
+        except (OSError, ValueError, IndexError) as exc:
+            problems += 1
+            log.warning("SKIPPED hdri %s: %s: %s", entry["path"], type(exc).__name__, exc)
     return problems

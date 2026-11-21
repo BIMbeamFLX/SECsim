@@ -2,14 +2,15 @@
 
 | File | Source | License | Changes |
 | --- | --- | --- | --- |
-| `scooter.glb` | Meshy (meshy.ai) community model, see note | **unconfirmed**, see note | see note |
+| `scooter.glb` | Meshy (meshy.ai) community model by "Alex" | CC0 1.0 (Meshy terms of use, section 3.3 (a)) | see note |
 
 Note on `scooter.glb`, state 2026-11-20:
 
-- Provenance is **not verifiable from this repository**: model URL or ID, author and the licence
-  text were not recorded when the file was fetched. The licence was noted as CC0 1.0, without
-  proof. The project owner has to add the link, the author and the licence shown on the model
-  page before this file is published; until then it must not be listed as CC0.
+- Source: a 3D model from the Meshy community, creator "Alex". Section 3.3 (a) of the Meshy
+  terms of use licenses customer output posted to the community, 3D models included, under
+  CC0 1.0 (checked on meshy.ai/terms-of-use, 2026-11-20).
+- Open: the model page URL is to be added by Felix. The generation prompt named a known scooter
+  design: regenerate the model without the brand reference before any public release.
 - Local trail (not committed, `assets-incoming/meshy/`, all dated 2026-11-20):
   `scooter-community-mint.glb` (download), `scooter-orange.glb` (recoloured),
   `scooter-orange-remesh.glb` (remeshed), `scooter-roller.glb` (Blender glTF export, byte

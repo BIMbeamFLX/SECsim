@@ -175,3 +175,20 @@ export async function loadSkyHdri(url: string, targetWidth: number): Promise<Sky
     return null;
   }
 }
+
+/** Files to try for a sky at a width: the copy tools/assets derived, then the original. */
+export function skyHdriUrls(base: string, name: string, width: number): string[] {
+  return [`${base}${name}_${width}.hdr`, `${base}${name}.hdr`];
+}
+
+/** Load the first of urls that is a usable sky; null if none is. */
+export async function loadFirstSkyHdri(
+  urls: readonly string[],
+  targetWidth: number,
+): Promise<SkyHdri | null> {
+  for (const url of urls) {
+    const sky = await loadSkyHdri(url, targetWidth);
+    if (sky) return sky;
+  }
+  return null;
+}

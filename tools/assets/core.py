@@ -18,8 +18,14 @@ KEEP_EXT = frozenset({"jpg", "png", "hdr", "exr", "gltf", "bin", "glb"})
 MAX_FILE_BYTES = 60 * 1024 * 1024
 MAX_TOTAL_BYTES = 700 * 1024 * 1024
 ASSET_ROOT = "apps/web/public/assets"
+# Raw model downloads are build inputs for tools/blender, never shipped: kept outside public/.
+SOURCE_ROOT = "assets-incoming/polyhaven"
 LICENSE = "CC0-1.0"
-KIND_DIRS = {"texture": "textures", "hdri": "hdri", "model": "models"}
+KIND_ROOTS = {
+    "texture": f"{ASSET_ROOT}/textures",
+    "hdri": f"{ASSET_ROOT}/hdri",
+    "model": f"{SOURCE_ROOT}/models",
+}
 SOURCES = frozenset({"polyhaven", "ambientcg"})
 MANIFEST_KEYS = frozenset(
     {"asset", "kind", "source", "page_url", "url", "license", "path", "bytes", "sha256"}
@@ -64,11 +70,11 @@ def has_kept_ext(name: str) -> bool:
 
 def build_target_path(kind: str, name: str, rel: str | None = None) -> str:
     """Build the repo-relative target path for a file of an asset."""
-    if kind not in KIND_DIRS:
+    if kind not in KIND_ROOTS:
         raise ValueError(f"unknown kind: {kind}")
     if not _NAME_RE.match(name):
         raise ValueError(f"bad registry name: {name}")
-    base = PurePosixPath(ASSET_ROOT) / KIND_DIRS[kind]
+    base = PurePosixPath(KIND_ROOTS[kind])
     if kind == "hdri":
         if rel not in ("hdr", "exr"):
             raise ValueError(f"bad hdri extension: {rel}")
@@ -93,8 +99,8 @@ def validate_manifest(entries: object) -> list[str]:
             errors.append(f"[{i}] missing keys: {sorted(missing)}")
             continue
         path = str(entry["path"])
-        prefix = f"{ASSET_ROOT}/{KIND_DIRS.get(entry['kind'], '?')}/"
-        if entry["kind"] not in KIND_DIRS:
+        prefix = f"{KIND_ROOTS.get(entry['kind'], '?')}/"
+        if entry["kind"] not in KIND_ROOTS:
             errors.append(f"[{i}] bad kind: {entry['kind']}")
         elif not path.startswith(prefix) or not is_safe_member(path) or not has_kept_ext(path):
             errors.append(f"[{i}] bad path: {path}")

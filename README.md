@@ -3,45 +3,95 @@
 Browser life simulator: six weeks of Sovereign Engineering on an open 3D Madeira.
 Teaching instead of violence. Final mission: a FIPS mesh across the whole island.
 
-**State 2026-11-20: first playable section. Funchal bay (4.7 x 6.0 km, with Monte) is walkable
-on foot.** No missions, no vehicles, no Blender assets yet.
+**State 2026-11-20: first playable section.** Funchal bay (4.7 x 6.0 km, with Monte) is walkable
+on foot and by scooter. Built and shipped: real terrain, buildings, roads, harbour with boats and
+a pirate ship, plants, street props, two NPCs, day and night. No missions yet.
 This repo is the handover from a Claude chat session to Claude Code.
 
-## Running
+## Getting started
 
-Requirements: Python >= 3.12 with `uv`, Node >= 24 with `corepack`. Run all commands from the repo root.
+Requirements: Python >= 3.12 with `uv`, Node >= 24 with `corepack`, Blender 5.1 (for the
+models), network for the first run. Run all commands from the repo root.
+
+The world, the textures and the models are generated or downloaded, not committed
+(`apps/web/public/world/`, `apps/web/public/assets/` and `assets-incoming/` are in `.gitignore`).
+A fresh clone reproduces them in this order:
 
 ```bash
-uv sync                                               # Python dependencies
-uv run python -m tools.bake --out apps/web/public/world   # bake the world (needs network, about 2 min)
-uv run python -m tools.bake.backdrop --out apps/web/public/world   # backdrop: whole island, 80 m
-uv run python -m tools.bake.airport --out apps/web/public/world-airport   # airport patch for the intro (after the bake)
-corepack pnpm install                                 # JS dependencies
-corepack pnpm dev                                     # dev server, http://localhost:5183
+uv sync                                                    # Python dependencies
+corepack pnpm install                                      # JS dependencies
+
+# 1. World: terrain, OSM buildings and roads, places (about 2 min, cached in .cache/)
+uv run python -m tools.bake --out apps/web/public/world
+uv run python -m tools.bake.backdrop --out apps/web/public/world --town
+#    Airport patch for the intro (runway on columns, apron, terminal; after the main bake)
+uv run python -m tools.bake.airport --out apps/web/public/world-airport \
+  --bay apps/web/public/world/meta.json
+
+# 2. CC0 assets (Poly Haven, ambientCG) by tools/assets/manifest.json, about 290 MB
+uv run python -m tools.assets --verify
+
+# 3. Sketchfab models (CC BY 4.0), by hand: see below, then check them
+uv run python -m tools.assets.sketchfab
+
+# 4. Blender builds: props and plants (BLENDER = path to blender.exe, see below)
+"$BLENDER" --background --factory-startup --python tools/blender/prop_build.py --
+"$BLENDER" --background --factory-startup --python tools/blender/veg_build.py --
+
+# 5. Post-process the built models (licence note, lighter copies) and check the credits
+uv run python -m tools.assets --export-only
+uv run python -m tools.assets.credits --check
+
+corepack pnpm dev                                          # http://localhost:5183
 ```
 
-- The bake downloads height tiles (Terrarium, AWS) and OSM data (Overpass) and stores them in `.cache/`.
-  The second run needs no network. The world is generated and not committed.
+- **Sketchfab step.** Sketchfab downloads need a free account, so they are not scripted. For
+  each model in `tools/assets/sketchfab.json` open its `source` page, download the format
+  "glb" and save it as `assets-incoming/sketchfab/<name>/model.glb` (seven models).
+  `tools.assets.sketchfab` checks size and sha256 against the record, warns if Sketchfab
+  converted the file differently, and writes `assets-incoming/sketchfab/credits.json`, which
+  the Blender builds read.
+- **Blender.** `blender` is usually not on `PATH`. On Windows set
+  `BLENDER="C:/Program Files/Blender Foundation/Blender 5.1/blender.exe"`. The builds read
+  the Poly Haven sources from `assets-incoming/polyhaven/models/` and the Sketchfab files,
+  and write `apps/web/public/assets/models/{props,veg}/`. `prop_build.py --only name,name` builds a subset;
+  `veg_build.py --only name` builds one plant group.
+- **Step 5** writes the licence into every built GLB (`asset.copyright`), a copy of each prop
+  with 512 px textures for the low tier, and the per-tier copies of the sky HDRIs.
+  Run it again after every Blender build.
+- The bake downloads height tiles (Terrarium, AWS) and OSM data (Overpass) into `.cache/`.
+  The second run needs no network. The backdrop bake runs after the main bake (it reads the
+  origin from `meta.json`); `--town` adds the settlement raster `backdrop-town.u8`.
 - Without a bake: `http://localhost:5183/?world=fixture` loads a small test world from the repo.
+  Without assets the game falls back to generated textures and procedural models.
+- Production build: `corepack pnpm build` writes `apps/web/dist/`. Rapier's WebAssembly ships
+  as its own `.wasm` file (`apps/web/scripts/rapier-wasm.ts`).
+
+## Playing and checking
+
+- Controls: WASD or arrows walk, Shift sprints, mouse drag or L looks, wheel zooms, E rides or
+  leaves the scooter, T talks to an NPC, C opens the credits.
+- Checks: `uv run ruff check . && uv run pytest` and
+  `corepack pnpm typecheck && corepack pnpm test`.
+- URL parameters: `?quality=low|medium|high`, `?time=14.4` (solar time in hours),
+  `?layers=sky,terrain,sea` (only these layers), `?photo=x,y,z,lookX,lookY,lookZ[,fov]`
+  (free camera), `?hud=0`, `?post=0` (no post-processing), `?world=fixture`,
+  `?intro=0|1` (skip or force the intro).
 - Intro: the opening cinematic (2:45, `docs/INTRO.md`) plays on the first visit, then never
   again (`localStorage['secsim.intro.v1'] = 'seen'`). `?intro=1` forces it, `?intro=0` never
   plays it, `?introgate=0` starts without the "Press any key" screen, `?audio=0` starts muted.
   `Esc`, holding `Space` or "Skip intro" skips to the handover. The dev parameters `photo`,
   `layers`, `hud`, `world` and `time`, and browsers driven by WebDriver, skip it by default.
   Without `apps/web/public/world-airport/` the airport shots play as placeholders.
-- Controls: WASD walk, Shift sprint, mouse drag turns the camera, mouse wheel zooms, L locks the pointer.
-- Checks: `uv run ruff check . && uv run pytest` and `corepack pnpm typecheck && corepack pnpm test`.
-- The backdrop bake runs after the main bake (reads the origin from `meta.json`), downloads 42 height tiles
-  at zoom 11 and writes `backdrop.json` and `backdrop.u16`. Without these files the backdrop stays empty.
-- URL parameters: `?quality=low|medium|high`, `?time=14.4` (solar time in hours), `?layers=sky,terrain,sea`
-  (only these layers), `?photo=x,y,z,lookX,lookY,lookZ[,fov]` (free camera), `?hud=0`, `?post=0`
-  (no post-processing), `?world=fixture`.
-- Debug API in the browser console, `window.__secsim`: `getState()` (position, fps, triangles and draw calls,
-  total and per layer), `teleport(nr)`, `teleportTo(x, z)`, `setTime(h)`, `setQuality(tier)`,
-  `setView({ yaw, pitch, distance })`, `photo({ x, y, z, lookX, lookY, lookZ, fov })`, `photo(null)`,
-  `hideHud(true)`. Example wide shot: `__secsim.photo({x:300,y:700,z:2600,lookX:0,lookY:60,lookZ:-600})`.
-- Client structure: `apps/web/ARCHITECTURE.md`.
-- World data format: `docs/WORLD-FORMAT.md`.
+- Debug API in the browser console, `window.__secsim`: `getState()` (position, fps, triangles and
+  draw calls, total and per layer), `teleport(nr)`, `teleportTo(x, z)`, `setTime(h)`,
+  `setQuality(tier)`, `setView({ yaw, pitch, distance })`,
+  `photo({ x, y, z, lookX, lookY, lookZ, fov })`, `photo(null)`, `hideHud(true)`,
+  `layerInfo(name)`, `npcs()`, `avatar()` and `scooter.{mount, dismount, getState, teleportTo,
+  drive}`. Example wide shot: `__secsim.photo({x:300,y:700,z:2600,lookX:0,lookY:60,lookZ:-600})`.
+- Client structure: `apps/web/ARCHITECTURE.md`. World data format: `docs/WORLD-FORMAT.md`.
+  Assets and licences: `docs/ASSETS.md`; the credits in the game (key C) come from
+  `apps/web/public/credits.json`.
 
 ## What is here
 
@@ -51,14 +101,18 @@ corepack pnpm dev                                     # dev server, http://local
 | `docs/PRIOR-WORK.md` | What already exists in `G:\Github\terrDVM` and `G:\Github\PalaceOfCulture` | Overview only, not read in depth |
 | `docs/WORLD-PIPELINE.md` | Plan for terrain, city, harbour, assets; open decisions | Proposal |
 | `docs/RESEARCH.md` | Sources and licences (Google, Overture, elevation data, vegetation) | Researched on 2026-11-20 |
+| `docs/ASSETS.md` | Asset candidates, what was downloaded, source comparison | Kept up to date with `tools/assets` |
 | `data/madeira_height.png` + `.meta.json` | Island height raster, 1024×536, 16 bit in RG | Done, seabed invented |
 | `data/zones.json` | 21 climate zones: palette, terrain material, vegetation, scatter | Starting values, not measured from photos |
 | `data/city-guide.json` | Design guide for the city (6 zones) and villages (5 types), zoning rules | Proposal |
 | `data/locations.json` | 21 mission places with coordinates | Coordinates estimated, not verified |
 | `design/moodsheets/` | Design canvas sources (7 artboards, `.dc.html`) | Published, never checked rendered |
 | `tools/dem.py` | Builds the height raster from SRTM | Ran in the cloud sandbox, adjust paths |
-| `tools/bake/` | Bakes the bay world from height tiles and OSM (data contract V1) | Runs, 42 tests |
-| `apps/web/` | Three.js client: terrain, backdrop, sea, harbour, buildings, roads, vegetation, sky, physics | Runs on desktop, no phone test |
+| `tools/bake/` | Bakes the bay world from height tiles and OSM (data contract V1) | Runs, tested |
+| `tools/assets/` | Fetches CC0 assets, derives tier sizes, post-processes GLBs, writes the credits | Runs, tested |
+| `tools/blender/` | Builds props and plants from the downloaded sources (Blender 5.1) | Runs |
+| `apps/web/` | Three.js client: terrain, backdrop, sea, harbour, buildings, roads, vegetation, props, sky, physics, scooter, NPCs | Runs on desktop, no phone test |
+| `apps/web/public/models/` | Scooter and character files (committed), see `CREDITS.md` there | Scooter licence: page URL still missing |
 | `tools/mood.py` | Builds the moodsheet artboards and is the source of the JSON data | Ran in the cloud sandbox |
 
 ## Artifacts outside the repo
@@ -69,10 +123,13 @@ corepack pnpm dev                                     # dev server, http://local
 ## What comes next
 
 1. **Read the prior work properly.** terrDVM already has a terrain engine, OSM buildings and roads, a walkable player and a spec for a mesh calculator. PalaceOfCulture has a Three.js client, avatars, physics, multiplayer and a Blender→glTF pipeline. Decide what to take over first, then build. See `docs/PRIOR-WORK.md`.
-2. **3D assets.** Felix wants real 3D assets, not only colour palettes. Blender is connected via MCP. A proposal for the first set is in `docs/WORLD-PIPELINE.md`. Style (low-poly or detailed) is not decided yet.
-3. **Make the open world playable.** This is the critical path ("Fake it till you make it"). First section: Funchal bay with the harbour.
+2. **More 3D assets.** The 21 mission places are still to be built one by one in Blender.
+3. **Make the open world playable.** This is the critical path ("Fake it till you make it").
 4. **Script the story.** Felix has the flow in his head and wants to go through it together later.
 
-## Not done, although started
+## Open before a public release
 
-- Walkable bay: piers, bridges and viaducts are not yet separate parts, roofs are flat, terrain has about 30 m real resolution.
+- Scooter (`apps/web/public/models/scooter.glb`): Meshy community model, CC0 per the Meshy
+  terms of use (section 3.3). The page URL is to be added by Felix; regenerate it without the
+  brand reference in its prompt.
+- Name and content use the Sovereign Engineering brand: consent pending.

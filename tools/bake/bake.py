@@ -61,9 +61,13 @@ class BakeConfig:
 
 
 def filter_locations(source: dict[str, Any], bbox: BBox, proj: Projection) -> list[dict[str, Any]]:
-    """Return the mission locations inside the bbox in the locations.json contract layout."""
+    """Return the mission locations inside the bbox in the locations.json contract layout.
+
+    Reads the English keys ("places", "purpose"); the former German keys ("orte", "zweck")
+    still work as a fallback for old copies of data/locations.json.
+    """
     result: list[dict[str, Any]] = []
-    for place in source.get("places", []):
+    for place in source.get("places", source.get("orte", [])):
         if not bbox.contains(place["lon"], place["lat"]):
             continue
         x, z = proj.to_local(place["lon"], place["lat"])
@@ -71,7 +75,7 @@ def filter_locations(source: dict[str, Any], bbox: BBox, proj: Projection) -> li
             {
                 "nr": place["nr"],
                 "name": place["name"],
-                "purpose": place.get("purpose", ""),
+                "purpose": place.get("purpose", place.get("zweck", "")),
                 "lat": place["lat"],
                 "lon": place["lon"],
                 "x": round(x, 2),
@@ -141,11 +145,11 @@ def run(config: BakeConfig, client: httpx.Client | None = None) -> dict[str, Any
 
     raw = terrain.resample_to_grid(mosaic, tile_x0, tile_y0, config.zoom, grid, proj)
     land, coast_method = build_land_mask(elements["features"], proj, grid, raw)
+    land = harbour.fill_sea_specks(land, harbour.HarbourConfig().min_sea_nodes)
     smooth = terrain.gaussian_smooth(raw, config.smooth_sigma_cells)
     natural = coast.apply_sea(smooth, land, grid.cell_x, grid.cell_z)
     slope = terrain.slope_degrees(np.where(land, natural, coast.LAND_MIN_HEIGHT_M), *_cells(grid))
 
-    land = harbour.fill_sea_specks(land, harbour.HarbourConfig().min_sea_nodes)
     buildings, building_stats = vector.build_buildings(elements["buildings"], proj, frame)
     roads, road_areas, road_stats = vector.build_roads(elements["roads"], proj, frame)
     features, feature_stats = vector.build_features(
@@ -164,12 +168,12 @@ def run(config: BakeConfig, client: httpx.Client | None = None) -> dict[str, Any
         grading["crossfall_after"] = grade.crossfall(grid, height, roads)
         log.info("crossfall before %s", grading["crossfall_before"])
         log.info("crossfall after %s", grading["crossfall_after"])
+        height, grading["harbour"] = harbour.grade_harbour(grid, height, land, features["piers"])
+        log.info("harbour %s", grading["harbour"])
 
     by_class: dict[int, list[Polygon]] = defaultdict(list)
     for element in elements["features"]:
         class_id = landcover_class(element.get("tags") or {})
-        height, grading["harbour"] = harbour.grade_harbour(grid, height, land, features["piers"])
-        log.info("harbour %s", grading["harbour"])
         if class_id is not None:
             by_class[class_id].extend(osm.element_polygons(element, proj))
     footprints = [Polygon(b["ring"], b.get("holes")) for b in buildings]

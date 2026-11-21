@@ -599,6 +599,22 @@ function addDecals(root: Group): { count: number; disposables: { dispose(): void
   return { count: decals.children.length, disposables };
 }
 
+const scooterFiles = new Map<string, Promise<ArrayBuffer>>();
+
+/** The bytes of a scooter file; the intro and the game share one download per URL. */
+export function fetchScooterFile(url: string): Promise<ArrayBuffer> {
+  let file = scooterFiles.get(url);
+  if (!file) {
+    file = fetch(url).then((response) => {
+      if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`);
+      return response.arrayBuffer();
+    });
+    file.catch(() => scooterFiles.delete(url));
+    scooterFiles.set(url, file);
+  }
+  return file;
+}
+
 /** Load the scooter model from url; falls back to a box and reports why if that fails. */
 export async function loadScooterModel(url: string): Promise<ScooterModel> {
   const disposables: { dispose(): void }[] = [];
@@ -606,7 +622,10 @@ export async function loadScooterModel(url: string): Promise<ScooterModel> {
   let layout: Layout;
   let error: string | null = null;
   try {
-    const gltf = await new GLTFLoader().loadAsync(url);
+    const gltf = await new GLTFLoader().parseAsync(
+      await fetchScooterFile(url),
+      url.slice(0, url.lastIndexOf('/') + 1),
+    );
     const meshes: Mesh[] = [];
     gltf.scene.updateMatrixWorld(true);
     gltf.scene.traverse((object) => {

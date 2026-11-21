@@ -1,0 +1,86 @@
+[
+ {
+  "name": "banana_b",
+  "uid": "85695b82c7ba4b3497a663616cc3bf25",
+  "title": "Banana Plant",
+  "author": "evolveduk",
+  "author_url": "https://sketchfab.com/evolveduk",
+  "license": "CC Attribution",
+  "license_url": "http://creativecommons.org/licenses/by/4.0/",
+  "source": "https://sketchfab.com/3d-models/banana-plant-85695b82c7ba4b3497a663616cc3bf25",
+  "bytes": 7737552,
+  "sha256_download": "ccce648a517f678cd1f6e8c825a270f3a738c3873231e01fc9b5701b113ba759"
+ },
+ {
+  "name": "canary_palm",
+  "uid": "622ffb9dc2904166a1b6f58de6cee854",
+  "title": "Realistic HD Canary Island date palm (31/40)",
+  "author": "PlantCatalog",
+  "author_url": "https://sketchfab.com/PlantCatalog",
+  "license": "CC Attribution",
+  "license_url": "http://creativecommons.org/licenses/by/4.0/",
+  "source": "https://sketchfab.com/3d-models/realistic-hd-canary-island-date-palm-3140-622ffb9dc2904166a1b6f58de6cee854",
+  "bytes": 6383192,
+  "sha256_download": "18254ed1247237107c9d093be820a2fdbc570ba80aaff2d7a71d0aac7fe60626"
+ },
+ {
+  "name": "fisher_boat",
+  "uid": "385b039e95754dca8d8c045ed0c515cf",
+  "title": "Fisher boat",
+  "author": "Batuhan13",
+  "author_url": "https://sketchfab.com/Batuhan13",
+  "license": "CC Attribution",
+  "license_url": "http://creativecommons.org/licenses/by/4.0/",
+  "source": "https://sketchfab.com/3d-models/fisher-boat-385b039e95754dca8d8c045ed0c515cf",
+  "bytes": 7389600,
+  "sha256_download": "2d6a29637424b6aa4b105c6aa609d51a66c6549857353001f6e7afe520e4ff31"
+ },
+ {
+  "name": "fishing_boat",
+  "uid": "f4b38ccf5ffb46018aa7931c0e106654",
+  "title": "Fishing boat",
+  "author": "Pabooklas",
+  "author_url": "https://sketchfab.com/Pabooklas",
+  "license": "CC Attribution",
+  "license_url": "http://creativecommons.org/licenses/by/4.0/",
+  "source": "https://sketchfab.com/3d-models/fishing-boat-f4b38ccf5ffb46018aa7931c0e106654",
+  "bytes": 2853860,
+  "sha256_download": "a14c3c45b286a3983de6d6703bc1c5e77e39d025077ced37a02d546d94b734ab"
+ },
+ {
+  "name": "sailboat",
+  "uid": "76d0b1e24be14d2f9a524bfce3001aeb",
+  "title": "Sailboat",
+  "author": "Sergei",
+  "author_url": "https://sketchfab.com/sergeif",
+  "license": "CC Attribution",
+  "license_url": "http://creativecommons.org/licenses/by/4.0/",
+  "source": "https://sketchfab.com/3d-models/sailboat-76d0b1e24be14d2f9a524bfce3001aeb",
+  "bytes": 2065844,
+  "sha256_download": "9c72e0a785dd4b63cdbabd7ee216b1927d7cfbc25f6f43e1a9e5de3029fe9dc9"
+ },
+ {
+  "name": "ping_pong_table",
+  "uid": "541b94352ae443be8e2bfb9de0e80865",
+  "title": "Low Poly Ping Pong Table",
+  "author": "Cyber Sun Studio",
+  "author_url": "https://sketchfab.com/cybersunstudio",
+  "license": "CC Attribution",
+  "license_url": "http://creativecommons.org/licenses/by/4.0/",
+  "source": "https://sketchfab.com/3d-models/low-poly-ping-pong-table-541b94352ae443be8e2bfb9de0e80865",
+  "bytes": 87840,
+  "sha256_download": "1cd8a5a6a38dfc985272d6b4adec68ab8e04dff0538b474d98243d0916a0bb3f"
+ },
+ {
+  "name": "street_lamp_b",
+  "uid": "6881aa1e84b047d79860fa9297e05e22",
+  "title": "Street Lamp",
+  "author": "bez_glaza",
+  "author_url": "https://sketchfab.com/bez_glaza",
+  "license": "CC Attribution",
+  "license_url": "http://creativecommons.org/licenses/by/4.0/",
+  "source": "https://sketchfab.com/3d-models/street-lamp-6881aa1e84b047d79860fa9297e05e22",
+  "bytes": 799564,
+  "sha256_download": "fa1be3ce44b1cc7003cbc20de582bb12b9fc8e6118e6fc10e2a8e885c3fe36ee"
+ }
+]

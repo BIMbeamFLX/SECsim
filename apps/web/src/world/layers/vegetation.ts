@@ -17,7 +17,7 @@ import {
   type RealPlant,
 } from './vegetation/assets';
 import { createAtlasTexture } from './vegetation/atlas';
-import { BARK_URL, applyRealBark } from './vegetation/bark';
+import { applyRealBark } from './vegetation/bark';
 import {
   buildFlowerGeometry,
   buildTuftGeometry,
@@ -95,7 +95,7 @@ export function createVegetationLayer(): Layer {
       models = buildPlantModels();
       const [loaded, realBark] = await Promise.all([
         loadRealPlants(`${base}${VEG_DIR}`, ctx.quality, anisotropy),
-        applyRealBark(leafAtlas, settings.atlasTilePx, `${base}${BARK_URL}`),
+        applyRealBark(leafAtlas, settings.atlasTilePx, base),
       ]);
       real = loaded;
       const swap = swapRealModels(models, real, modelIndex);

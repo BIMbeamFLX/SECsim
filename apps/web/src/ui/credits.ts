@@ -18,6 +18,8 @@ export interface CreditData {
   title: string;
   attribution: string;
   license: string;
+  /** Licence text, e.g. the ODbL for OpenStreetMap. */
+  license_url?: string;
   source: string;
   used_as: string;
 }
@@ -88,7 +90,7 @@ export function creditSections(file: CreditsFile): CreditSection[] {
       author: text(entry.attribution),
       authorUrl: null,
       license: text(entry.license),
-      licenseUrl: null,
+      licenseUrl: httpUrl(entry.license_url),
       note: text(entry.used_as),
     }),
   );

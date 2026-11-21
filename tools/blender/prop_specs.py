@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 SKETCHFAB_DIR = Path("assets-incoming/sketchfab")
-POLYHAVEN_DIR = Path("apps/web/public/assets/models")
+POLYHAVEN_DIR = Path("assets-incoming/polyhaven/models")
 OUTPUT_DIR = Path("apps/web/public/assets/models/props")
 CC0 = "CC0-1.0"
 CC_BY = "CC-BY-4.0"

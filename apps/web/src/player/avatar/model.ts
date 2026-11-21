@@ -166,6 +166,23 @@ export function applyDepthFix(mesh: Mesh, fix: DepthFix): void {
   position.needsUpdate = true;
 }
 
+/** Bytes of each character file, fetched once: player, NPCs and intro share builder.glb. */
+const fileCache = new Map<string, Promise<ArrayBuffer>>();
+
+/** The bytes of a character file; every figure built from the same URL shares one download. */
+export function fetchCharacterFile(url: string): Promise<ArrayBuffer> {
+  let file = fileCache.get(url);
+  if (!file) {
+    file = fetch(url).then((response) => {
+      if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`);
+      return response.arrayBuffer();
+    });
+    file.catch(() => fileCache.delete(url));
+    fileCache.set(url, file);
+  }
+  return file;
+}
+
 /**
  * Load a rigged glTF figure and normalise it to heightM: feet on y = 0, hips over the origin,
  * looking towards +z. Axes and scale are measured on the skinned rest pose, not assumed.
@@ -177,7 +194,10 @@ export async function loadCharacterModel(
 ): Promise<CharacterModel> {
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
-  const gltf = await loader.loadAsync(url);
+  const gltf = await loader.parseAsync(
+    await fetchCharacterFile(url),
+    url.slice(0, url.lastIndexOf('/') + 1),
+  );
   const scene = gltf.scene;
   const meshes: Mesh[] = [];
   scene.traverse((child) => {

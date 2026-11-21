@@ -31,7 +31,7 @@ import {
 import { createSkyDome, type SkyDome } from './sky/dome';
 import { createSkyEnvironment, type SkyEnvironment } from './sky/environment';
 import { installAerialPerspective, uninstallAerialPerspective, visibilityM } from './sky/fog';
-import { loadSkyHdri, type SkyHdri } from './sky/hdri';
+import { loadFirstSkyHdri, skyHdriUrls, type SkyHdri } from './sky/hdri';
 import {
   adaptExposure,
   BLUE_HOUR_HORIZON,
@@ -65,7 +65,7 @@ const CITY_GLOW: Rgb = [0.05, 0.034, 0.019];
 const DAY_EXPOSURE = 2.3;
 /** Photographed skies used for the fill light, relative to the app base. */
 const HDRI_DIR = 'assets/hdri/';
-/** Width of the sky tables built from the photographed skies, texels. */
+/** Width of the sky tables, texels; tools/assets ships a .hdr copy of exactly this width. */
 const HDRI_WIDTH: Record<Quality, number> = { low: 256, medium: 512, high: 1024 };
 /** Rebuild the atmosphere table when the sun moved by this much, radians. */
 const LUT_STEP_RAD = 0.002;
@@ -324,8 +324,8 @@ export function createSkyLayer(date: Partial<SkyDate> = {}): Layer {
       const base = `${ctx.assetBaseUrl}${HDRI_DIR}`;
       const width = HDRI_WIDTH[ctx.quality];
       void Promise.all([
-        loadSkyHdri(`${base}day.hdr`, width),
-        loadSkyHdri(`${base}golden.hdr`, width),
+        loadFirstSkyHdri(skyHdriUrls(base, 'day', width), width),
+        loadFirstSkyHdri(skyHdriUrls(base, 'golden', width), width),
       ]).then(([day, golden]) => {
         if (current !== generation) {
           day?.texture.dispose();

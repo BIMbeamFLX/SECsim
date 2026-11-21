@@ -61,6 +61,21 @@ const DETAIL_RANGE: Record<Quality, [number, number]> = {
 const QUALITY_LEVEL: Record<Quality, number> = { low: 0, medium: 1, high: 2 };
 /** Tier whose files are read: the arrays never exceed 1024, so high needs no 2048 files. */
 const SOURCE_TIER: Record<Quality, Quality> = { low: 'low', medium: 'medium', high: 'medium' };
+/** Sets that roads, harbour and buildings draw at the current tier; at high they load 2048. */
+export const SHARED_TERRAIN_SETS: ReadonlySet<string> = new Set([
+  'asphalt',
+  'basalt_rock',
+  'calcada',
+  'cobble_basalt',
+  'concrete',
+  'soil',
+  'stone_wall',
+]);
+
+/** Tier whose files the terrain reads for a set, so that no set is loaded at two sizes. */
+export function terrainSourceTier(name: string, quality: Quality): Quality {
+  return quality === 'high' && SHARED_TERRAIN_SETS.has(name) ? 'high' : SOURCE_TIER[quality];
+}
 
 /** The material with everything it owns. */
 export interface TerrainMaterial {
@@ -167,12 +182,14 @@ export function createTerrainMaterial(
   quality: Quality,
   textureSize: number,
   anisotropy: number,
+  bayBlendM = 0,
 ): TerrainMaterial {
   const level = QUALITY_LEVEL[quality];
   const count = TERRAIN_LAYERS.length;
-  const sets = TERRAIN_LAYERS.map((spec) =>
-    textures.get(textures.has(spec.name) ? spec.name : spec.fallback, SOURCE_TIER[quality]),
-  );
+  const sets = TERRAIN_LAYERS.map((spec) => {
+    const name = textures.has(spec.name) ? spec.name : spec.fallback;
+    return textures.get(name, terrainSourceTier(name, quality));
+  });
   const fromFiles = sets.some((set) => !(set.map.image as { data?: unknown } | null)?.data);
   const generated = Math.min(textureSize, GENERATED_SIZE_MAX);
   const finalSize = fromFiles ? FILE_ARRAY_SIZE[quality][0] : generated;
@@ -182,7 +199,6 @@ export function createTerrainMaterial(
 
   const owned = new Set<Texture>();
   const own = <T extends Texture>(texture: T): T => {
-  bayBlendM = 0,
     owned.add(texture);
     return texture;
   };
@@ -191,6 +207,7 @@ export function createTerrainMaterial(
   const uniforms: Record<string, IUniform> = {
     secSplatA: { value: own(mapTexture(maps.splatA, maps.cols, maps.rows)) },
     secSplatB: { value: own(mapTexture(maps.splatB, maps.cols, maps.rows)) },
+    secSplatC: { value: own(mapTexture(maps.splatC, maps.cols, maps.rows)) },
     secRelief: { value: own(mapTexture(half, maps.cols, maps.rows)) },
     secAlbedoArr: { value: null },
     secMapXform: {
@@ -207,7 +224,7 @@ export function createTerrainMaterial(
     secTint: { value: tints },
     secSeaLevel: { value: grid.seaLevel },
     secDetailRange: { value: new Vector2(...DETAIL_RANGE[quality]) },
-    secSplatC: { value: own(mapTexture(maps.splatC, maps.cols, maps.rows)) },
+    secBay: { value: new Vector3(grid.sizeX / 2, grid.sizeZ / 2, bayBlendM) },
   };
   if (level > 0) uniforms.secNraArr = { value: null };
 
@@ -224,7 +241,6 @@ export function createTerrainMaterial(
       // The pixels are only needed for the one upload; keeping them would cost tens of MB.
       texture.onUpdate = () => {
         (texture.image as { data: Uint8Array | null }).data = null;
-    secBay: { value: new Vector3(grid.sizeX / 2, grid.sizeZ / 2, bayBlendM) },
         texture.onUpdate = null;
       };
       own(texture);

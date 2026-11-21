@@ -16,7 +16,7 @@ export const HANDOVER = {
   /** Road kinds the scooter may start on. */
   roadKinds: ['trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential'],
   searchRadiusM: 40,
-  /** Number of the goal location (flat, "Unterkunft" in locations.json). */
+  /** Number of the goal location ("Flat" in locations.json). */
   goalNr: 3,
   goalLabel: 'Your flat',
   /** Solar hours (the game clock): golden light at the arrival. */

@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from tools.assets import credits, fetch
+from tools.assets import catalog, credits, fetch, sketchfab
 
 
 def sketchfab_record(
@@ -93,3 +93,36 @@ def test_committed_credits_cover_the_fetch_manifest() -> None:
         assert entry["title"] in titles
     by_cc = [entry for entry in committed["assets"] if entry["license"] == "CC BY 4.0"]
     assert len(by_cc) == len(credits.USED_SKETCHFAB)
+
+
+def test_cc0_authors_and_uses_are_named() -> None:
+    """Poly Haven credits name the people; texture credits say what the set is used for."""
+    entries = credits.cc0_entries([texture_entry("dark_rock_02", "basalt_rock")])
+    assert entries[0]["author"] == "Amal Kumar (Poly Haven)"
+    assert entries[0]["used_as"] == credits.TEXTURE_USES["basalt_rock"]
+    assert all(asset in catalog.POLYHAVEN_AUTHORS for asset in catalog.POLYHAVEN_TEXTURES)
+    assert all(asset in catalog.POLYHAVEN_AUTHORS for asset in catalog.POLYHAVEN_MODELS)
+    assert set(catalog.POLYHAVEN_TEXTURES.values()) <= set(credits.TEXTURE_USES)
+
+
+def test_data_sources_link_their_licence() -> None:
+    """The map data credits carry a clickable licence link, ODbL for OpenStreetMap."""
+    document = credits.build_credits([], USED)
+    assert document["data"][0]["license_url"] == "https://opendatacommons.org/licenses/odbl/1-0/"
+    assert all(entry["license_url"].startswith("https://") for entry in document["data"])
+
+
+def test_bundled_models_name_scooter_source_and_pablo() -> None:
+    """Scooter: Meshy community, CC0, open points named; Pablo appears as a recoloured stand-in."""
+    scooter, figures = credits.BUNDLED
+    assert scooter["license"] == "CC0 1.0" and "Alex" in scooter["author"]
+    assert "to be added by Felix" in scooter["changes"]
+    assert "without the brand reference" in scooter["changes"]
+    assert "Pablo" in figures["used_as"] and "recoloured" in figures["changes"]
+
+
+def test_committed_sketchfab_records_cover_used_models() -> None:
+    """The committed record list has an entry with a CC BY 4.0 link for every used model."""
+    records = sketchfab.load_records()
+    assert {record["name"] for record in records} == set(credits.USED_SKETCHFAB)
+    assert credits.sketchfab_entries(records)

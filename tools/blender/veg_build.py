@@ -188,7 +188,7 @@ GROUPS: list[Group] = [
     ),
     Group(
         name="fern",
-        file=ROOT / "apps/web/public/assets/models/fern/fern_02_1k.gltf",
+        file=ROOT / "assets-incoming/polyhaven/models/fern/fern_02_1k.gltf",
         kind="generic",
         source="https://polyhaven.com/a/fern_02",
         license="CC0-1.0",

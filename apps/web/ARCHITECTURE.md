@@ -12,37 +12,89 @@ materials. Put everything under one root object per layer: top-level scene child
 `init` are what the debug statistics attribute to the layer.
 
 `WorldContext` (`world/context.ts`) is the only way to reach shared state: `heightAt`, `grid`,
-`data`, `physics`; `quality`, `settings` (tier budget from `CONFIG.quality`: `lod`,
-`layerTriangles`, `maxTriangles`, `maxDrawCalls`, `textureSize`); `time`;
+`data`, `physics`; `quality`, `settings` (tier settings from `CONFIG.quality`: `lod`,
+`layerTriangles`, `maxTriangles`, `maxDrawCalls`, `textureSize`; triangle budgets live only in
+`CONFIG.quality[tier].layerTriangles`); `time`;
 `env` (`sunDirection`, `daylight` written by the app each frame; `sunColor`, `horizonColor`,
 `envMap` owned by the sky layer); `weather`; `rng(seedName)` (deterministic, never use
-`Math.random`); `textures`; `focus` (centre of the shadow area).
+`Math.random`); `textures`; `focus` (centre of the shadow area); `assetBaseUrl` (base URL of
+`public/`, ends with a slash: prefix every asset path with it); `labelsHidden` (set by
+`hideHud`: world-space labels such as place names stay hidden).
+
+Zones come from `world/zones.ts` (`worldZones(origin)`: `oldTown`, `centre`, `harbour`;
+`isOldTown`, `oldTownWeight`), the one definition roads, buildings and terrain share.
 
 ## Light and post-processing
 
 The sky layer owns all light: a cascaded `SunLight` (`render/shadows.ts`; the moon at night),
-ambient light from `scene.environment` (PMREM of the sky, no HemisphereLight), haze through
-globally patched fog chunks (`layers/sky/fog.ts`, must be installed before other layers compile
-materials, hence sky first) and `renderer.toneMappingExposure`. `ctx.sun` is kept in sync but
-invisible. Own ShaderMaterials with `fog: true` must include `fog_pars_vertex` and `fog_vertex`.
+ambient light from `scene.environment` (PMREM of the sky), town light as a HemisphereLight from
+above that only lifts the sky fill to a floor at night, a fill from two
+photographed skies (`layers/sky/hdri.ts`: sun cut out, turned towards the model sun, scaled to
+its light level), haze through globally patched fog chunks (`layers/sky/fog.ts`, must be
+installed before other layers compile materials, hence sky first) and an exposure that adapts
+to the light level (`layers/sky/lighting.ts`, written to `renderer.toneMappingExposure`). The
+exposure meters the shade (`REFERENCE_FILL`, `EXPOSURE_RESPONSE` 0.75, capped at 3); the moon
+shifts light but does not brighten the frame. Street lamps are 2 to 6 SpotLights of 30 cd
+(historic lamps half), cone 1.15 rad, range 18 m.
+`ctx.sun` is kept in sync but invisible. Own ShaderMaterials with `fog: true` must include
+`fog_pars_vertex` and `fog_vertex`.
+Tone mapping is AgX with a mild look, installed once by the sky layer
+(`installSceneToneMapping` in `render/post.ts`); nothing maps twice.
 The frame loop renders through `render/post.ts` (`createPostPipeline`): medium and high use an
-MSAA HDR scene pass, bloom and a grading pass; low renders directly; `?post=0` forces that.
-From a shadow distance scale of 8 (overview shots) the shadow pass is skipped.
+MSAA HDR scene pass, ambient occlusion, bloom and a final pass (tone curve, colour grade,
+vignette, dithering); low runs the grade pass without bloom and occlusion; `?post=0` renders
+directly.
+Before the first frame, and after `setQuality`, `render/warmup.ts` links all shader programs
+and uploads the textures while the loading screen shows progress (`ui/progress.ts`). Figures
+and scooters hide beyond `AVATAR.cullDistanceM` / `SCOOTER.cullDistanceM`
+(`render/distanceCull.ts`).
+From a shadow distance scale of 4 (overview shots) the shadow map is static: it is redrawn only
+when the camera or the light moved.
 
 ## Layer notes
 
 - terrain: tiles of 64 cells, node stride 1/2/4/8 by measured height error, skirts; splat maps
   from `layers/terrain/maps.ts`; lighting normals from a relief texture, equal on all LODs.
+  A third splat map `splatC` holds the old town (R, calçada) and lawn-free urban ground (G).
+  Paved layers: `PAVED` = concrete, `SETTS` = cobble_basalt, `CALCADA` only in the old town.
+  In the last 260 m before the bay edge the terrain blends into the backdrop ground colour
+  (`bdGround`, `BACKDROP_GROUND_GLSL` in `layers/backdrop/material.ts`).
 - backdrop: whole island at 80 m from `backdrop.json` (second bake step), apron on the bay edge.
 - buildings: `layers/buildings/`; chunk LOD near/mid/far, detail meshes built on demand; blocks
   of 4 x 4 chunks draw the far massing in one call. Walls match the collider (`mesh/buildings`).
 - roads: `layers/roads/`; ribbons cut to the terrain triangles, three LOD steps, bridges, stairs,
-  tunnel portals. `buildBridgeColliders` feeds the physics world.
+  tunnel portals, retaining walls. `buildBridgeColliders` feeds the physics world. Free deck
+  ends reach along the continuing way to the top of a blurred bank (`landingPoints`); parapets
+  give way where another deck joins at the same level (`RoadPlan.joined`). Stairs end at the
+  edge of the way they join (`stairSpan`), with no paved ribbon below; valley-side parapets
+  stand at kerb height.
 - sea and harbour: `layers/sea/waves.ts` (`waveHeightAt`, `wavesGlsl`) is for everything that
   floats. Piers are planned in `world/mesh/piers.ts`; the same solids are rendered, collide
   (`physics.pierColliders`) and are walkable over water (`createPierIndex` in the controller).
-- vegetation and props: per-plant LOD with pooled instances and impostors; budgets in
-  `layers/vegetation/settings.ts`.
+  Quays (`world/mesh/quay.ts`): a vertical face on the waterline and a flat cap over the
+  terrain slope behind it, 2.2 m next to marinas (equal to `quay_top_m` in
+  `tools/bake/harbour.py`) and 1.25 m along the town; one collider `quay` in
+  `physics.pierColliders`. Gangways are planned with the pontoons (`PierKind` `gangway`).
+  `layers/sea/shelter.ts` marks calm marina water in the alpha channel of the depth texture.
+  The pirate ship has a convex hull collider.
+- vegetation and props: per-plant LOD with pooled instances and impostors; triangle budgets
+  only in `CONFIG.quality[tier].layerTriangles`. Street lamps have solid posts
+  (`layers/props/posts.ts`, collision group bit `POST_GROUP_BIT`). Real models come from `public/assets/models/{veg,props}`
+  (`tools/blender`); procedural stand-ins are drawn while they load or if they are missing.
+- physics (`physics/world.ts`): Rapier world with the terrain heightfield and colliders that
+  match what is drawn: buildings, piers (`physics.pierColliders`), bridge decks
+  (`buildBridgeColliders`), one ramp per staircase (`buildStairRamps`), retaining walls and
+  parapets (`buildWallColliders`). The props layer adds the table tennis table and lamp posts.
+  `physics.groundBelow(x, z, yHint?, { reachM, stairs })` is the one ground height for scooter,
+  placement, teleport and dismount: terrain plus bridge decks, piers and stairs, up to
+  yHint + reachM (default 1.5 m) or the highest surface without a hint; `physics.onStructure`
+  marks decks over water as standable. `physics.castRay` is the camera ray and ignores lamp
+  posts.
+- camera (`player/camera.ts`): colliders pull the camera in; foliage, the ship and props
+  (`CONFIG.camera.softOccluderRoots`) are cut away through the near plane
+  (`player/occlusion.ts`).
+- markers: the light pillar fades out near its axis, a ground ring marks the spot; labels have
+  no depth test and are decluttered in screen space.
 
 ## Chunks
 
@@ -55,25 +107,68 @@ and can hide chunks outside the frustum (plus `cullMarginM`, for shadows). `disp
 ## Textures
 
 `render/textures.ts`: `ctx.textures.get(name)` or `getTextureSet(name, quality)` returns a shared
-`{ map, normalMap, roughnessMap, aoMap, repeatMeters }`. Sets are generated on first use
-(`render/texgen.ts`, seamless, size per tier), cached, and owned by the registry: do not dispose.
-UVs are in tiles: metres / `repeatMeters`. For another repeat use `texture.clone()`.
-Names: asphalt, cobble_basalt, calcada, concrete, plaster, roof_tile, basalt_rock, soil, grass,
-forest_floor, sand_dark, pebbles, wood, water_normal. `plaster` is near white, tint it with
-`material.color`. `roughnessMap` packs AO in R and roughness in G.
+`{ map, normalMap, roughnessMap, aoMap, metalnessMap, repeatMeters, meanColor }`. Owned by the
+registry: do not dispose. UVs are in tiles: metres / `repeatMeters`. For another repeat use
+`texture.clone()`. `roughnessMap`, `aoMap` and `metalnessMap` are one packed image: AO in R,
+roughness in G, metalness in B.
 
-Downloaded PBR files replace a name without code changes via `public/assets/textures/manifest.json`:
-`{ "textures": { "grass": { "map": "grass/color.jpg", "normalMap": "grass/normal.jpg",
-"roughnessMap": "grass/roughness.jpg", "repeatMeters": 2 } } }` (`aoMap` optional).
+Generated names (`render/texgen.ts`, seamless, size per tier): asphalt, cobble_basalt, calcada,
+concrete, plaster, roof_tile, basalt_rock, soil, grass, forest_floor, sand_dark, pebbles, wood,
+water_normal. `plaster` is near white, tint it with `material.color`.
 
-Shader helpers: `render/noise.glsl.ts` (hash, noise, fbm, triplanar, detiling), `render/shader.ts`
+Downloaded sets (`tools/assets`) replace or add names through
+`public/assets/textures/manifest.json`; until their files are loaded a generated stand-in shows.
+They add coast_rock, stone_wall, roof_tile_b, palm_bark, grass_sparse, grass_dry, soil_leaves,
+grass_lawn and moss. One entry (shortened):
+
+```json
+{ "version": 1, "textures": { "calcada": {
+  "asset": "PavingStones151", "source": "ambientcg", "license": "CC0-1.0",
+  "repeatMeters": 5.4, "mean": [119, 110, 99],
+  "sizes": {
+    "2048": { "map": "calcada/diff.jpg", "normalMap": "calcada/nor.jpg", "arm": "calcada/arm.jpg" },
+    "512": { "map": "calcada/diff_512.jpg", "normalMap": "calcada/nor_512.jpg",
+             "arm": "calcada/arm_512.jpg" } } } } }
+```
+
+`render/texfiles.ts` validates it and picks the size per tier (`FILE_TEXTURE_SIZE`: low 512,
+medium 1024, high 2048). The terrain reads at most 1024 px, except for sets other layers draw
+at the same tier (`SHARED_TERRAIN_SETS` in `layers/terrain/material.ts`), so no set is loaded
+at two sizes.
+
+## Files per quality tier
+
+Every large file has a copy per tier; only the tier's copy is loaded.
+
+- Texture sets: `sizes` above.
+- Bark photo of the plants: `diff_512.jpg` or `diff_1024.jpg` by atlas tile size
+  (`layers/vegetation/bark.ts`).
+- Sky HDRIs: `assets/hdri/<name>_<width>.hdr` with width 256, 512, 1024 for low, medium, high
+  (`layers/sky/hdri.ts`), the 2048 px original as fallback.
+- Props: `lod0_512.glb` (and `lod0_1024.glb` where the source is larger) next to `lod0.glb`,
+  listed under `files` in the prop's `manifest.json`; `pickDetailFile` in
+  `layers/props/library.ts`. The prop index `props/manifest.json` is fetched once.
+- Character files (`public/models/*.glb`) are downloaded once and shared by the player, the NPCs
+  and the intro (`fetchCharacterFile` in `player/avatar/model.ts`).
+- Rapier's WebAssembly is a separate `.wasm` file in production builds
+  (`scripts/rapier-wasm.ts`); dev and tests keep the inlined copy.
+
+Raw downloads (Poly Haven model sources) live in `assets-incoming/`, outside `public/`, and are
+never shipped.
+
+Shader helpers: `render/noise.glsl.ts` (hash, noise, fbm, triplanar), `render/shader.ts`
 (`extendMaterial`, `addWorldVaryings`, `insertAfter`); `render/texlab.ts` is a worked example.
 
 ## Debug API (`window.__secsim`)
 
 - `getState()`: player, fps, renderer totals, `hours`, `quality`, `activeLayers`, `camera`, and
   `layers[name] = { triangles, drawCalls, objects }` (main pass, visible and inside the frustum).
-- `teleport(nrOrName)`, `teleportTo(x, z)`, `setTime(hours)`, `setQuality(tier)`, `hideHud(bool)`.
+- `teleport(nrOrName)`, `teleportTo(x, z)`, `setTime(hours)`, `setQuality(tier)`, `hideHud(bool)`
+  (HUD, place labels and NPC name tags).
+- `layerInfo(name)`: objects of a layer with triangles and draw calls; `npcs()`, `avatar()`:
+  state of the NPCs and of the player figure.
+- `scooter.mount()`, `scooter.dismount()`, `scooter.getState()`, `scooter.teleportTo(x, z)`,
+  `scooter.drive(input | null)`: drive the scooter from a script.
 - `setView({ yaw, pitch, distance })`: follow camera; radians, yaw 0 looks north, positive west.
 - `photo({ x, y, z, lookX, lookY, lookZ, fov? })`: free camera, shadows centre on the view
   target (at most 3 x shadow range away). `photo(null)` returns to the player.
@@ -86,7 +181,7 @@ Shader helpers: `render/noise.glsl.ts` (hash, noise, fbm, triplanar, detiling), 
 - `?layers=sky,terrain`: load only these layers; no `sky` means no light. Opt-in: `texlab`,
   all texture sets at (0, 900, 0): `?layers=sky,texlab&hud=0&photo=0,926,24,0,900,-2`.
 - `?time=15.5`, `?quality=low|medium|high`, `?world=fixture`, `?hud=0`, `?post=0`,
-  `?photo=x,y,z,lookX,lookY,lookZ[,fov]` (start with the free camera).
+  `?photo=x,y,z,lookX,lookY,lookZ[,fov]` (start with the free camera), `?intro=0|1`.
 - `?intro=1` forces the intro, `?intro=0` never plays it, `?introgate=0` skips its start screen,
   `?audio=0` starts it muted. `photo`, `layers`, `hud`, `world`, `time` and WebDriver skip it.
 

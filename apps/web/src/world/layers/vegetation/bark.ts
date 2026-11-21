@@ -5,8 +5,17 @@
 import type { DataTexture } from 'three';
 import { ATLAS_GRID, Tile, type TileId } from './atlas';
 
-/** Bark photo below the asset base URL (CC0, fetched by tools/assets). */
-export const BARK_URL = 'assets/textures/palm_bark/diff.jpg';
+/** Folder of the bark photo below the asset base URL (CC0, fetched by tools/assets). */
+const BARK_DIR = 'assets/textures/palm_bark/';
+
+/** Edges of the smaller copies tools/assets derives next to diff.jpg (2048 px), ascending. */
+const BARK_COPY_PX = [512, 1024] as const;
+
+/** Bark files to try for an atlas tile of tilePx texels: the smallest large enough copy first. */
+export function barkUrls(tilePx: number): string[] {
+  const size = BARK_COPY_PX.find((px) => px >= tilePx);
+  return size ? [`${BARK_DIR}diff_${size}.jpg`, `${BARK_DIR}diff.jpg`] : [`${BARK_DIR}diff.jpg`];
+}
 
 /** Mean brightness of a bark tile, sRGB 0..1; vertex colours multiply it. */
 const BARK_TONE = 0.74;
@@ -64,13 +73,20 @@ async function loadPhoto(url: string, tilePx: number): Promise<Uint8ClampedArray
   }
 }
 
-/** Put the bark photo into the bark tiles of the atlas. False (atlas untouched) if it fails. */
+/**
+ * Put the bark photo into the bark tiles of the atlas, loading only the copy the tile size
+ * needs (baseUrl ends with a slash). False (atlas untouched) if no file loads.
+ */
 export async function applyRealBark(
   atlas: DataTexture,
   tilePx: number,
-  url: string,
+  baseUrl: string,
 ): Promise<boolean> {
-  const photo = await loadPhoto(url, tilePx);
+  let photo: Uint8ClampedArray | null = null;
+  for (const url of barkUrls(tilePx)) {
+    photo = await loadPhoto(`${baseUrl}${url}`, tilePx);
+    if (photo) break;
+  }
   const pixels = atlas.image.data;
   if (!photo || !(pixels instanceof Uint8Array)) return false;
   writeBarkTile(pixels, tilePx, Tile.Bark, photo);

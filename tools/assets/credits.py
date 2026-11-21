@@ -12,22 +12,33 @@ from typing import Any
 
 from tools.bake.bake import SOURCES
 
-from . import fetch
+from . import catalog, fetch, sketchfab
 
 log = logging.getLogger("assets.credits")
 
 OUTPUT = fetch.ROOT / "apps/web/public/credits.json"
-SKETCHFAB_CREDITS = fetch.ROOT / "assets-incoming/sketchfab/credits.json"
 CC_BY_URL = "https://creativecommons.org/licenses/by/4.0/"
 CC0_URL = "https://creativecommons.org/publicdomain/zero/1.0/"
 SOURCE_NAMES = {"polyhaven": "Poly Haven", "ambientcg": "ambientCG"}
 
+# Licence text of each map data source, by the source name in tools.bake.bake.SOURCES.
+DATA_LICENSE_URLS: dict[str, str] = {
+    "OpenStreetMap": "https://opendatacommons.org/licenses/odbl/1-0/",
+    "Terrain Tiles (Mapzen/Tilezen on AWS Open Data, Terrarium)": (
+        "https://github.com/tilezen/joerd/blob/master/docs/attribution.md"
+    ),
+}
+
+# Note on the props that also ship a copy with smaller textures (tools/assets/glb.py).
+TIER_NOTE = " Textures also shipped scaled down to 512 px for the low quality tier."
+
 # Sketchfab models (CC BY 4.0) the game uses: where, and what was changed.
 USED_SKETCHFAB: dict[str, tuple[str, str]] = {
     "canary_palm": (
-        "Canary Island date palms",
+        "Canary Island date palms, grown and young",
         "Crown scaled, a second frond ring and a trunk added, leaflets rebuilt as single "
-        "triangles, three LODs, textures merged into one atlas.",
+        "triangles, three LODs, textures merged into one atlas. A young palm with a short "
+        "trunk is built from the same crown.",
     ),
     "banana_b": (
         "Banana plants",
@@ -36,38 +47,62 @@ USED_SKETCHFAB: dict[str, tuple[str, str]] = {
     "fisher_boat": (
         "Motor boats in the marina",
         "Scaled to 7 m, decimated to two LODs, seven materials merged into one atlas, "
-        "hull repainted per boat.",
+        "hull repainted per boat." + TIER_NOTE,
     ),
     "fishing_boat": (
         "Rowing boats in the marina",
-        "Scaled to 5.4 m, decimated to two LODs, hull repainted per boat.",
+        "Scaled to 5.4 m long and narrowed to 2.0 m, decimated to two LODs, hull repainted "
+        "per boat." + TIER_NOTE,
     ),
     "sailboat": (
         "Sailing boats in the marina",
-        "Sails removed, scaled to 10.6 m, decimated to two LODs, hull repainted per boat.",
+        "Sails removed, scaled to 10.6 m, decimated to two LODs, hull repainted per boat."
+        + TIER_NOTE,
     ),
     "ping_pong_table": (
         "Table tennis table at the coworking space",
-        "Scaled to 2.74 x 1.525 m, second LOD.",
+        "Scaled to 2.74 x 1.525 m, material colours baked into vertex colours, second LOD.",
     ),
     "street_lamp_b": (
         "Street lamps outside the old town",
-        "Scaled to 6 m, decimated to two LODs, glass glows at night.",
+        "Scaled to 6 m, decimated to two LODs, glass glows at night." + TIER_NOTE,
     ),
 }
 
-# Texture sets of the registry that no layer uses yet.
-UNUSED_TEXTURES = frozenset({"foam"})
+# What the game draws with each texture set of the registry; sets not listed are not credited.
+TEXTURE_USES: dict[str, str] = {
+    "asphalt": "Asphalt of streets",
+    "basalt_rock": "Basalt rock on terrain, harbour boulders and stone plinths",
+    "calcada": "Calçada pavement and paved ground",
+    "coast_rock": "Coastal rock on terrain",
+    "cobble_basalt": "Basalt cobbles of lanes and building plinths",
+    "concrete": "Concrete of quays, piers, steps and road structures",
+    "forest_floor": "Forest floor on terrain",
+    "grass": "Grass on terrain",
+    "grass_dry": "Dry grass on terrain",
+    "grass_lawn": "Lawns on terrain",
+    "grass_sparse": "Sparse grass on terrain",
+    "moss": "Moss on terrain",
+    "palm_bark": "Bark of palm and tree trunks",
+    "pebbles": "Pebble beaches on terrain",
+    "plaster": "Plastered facades",
+    "roof_tile": "Roof tiles",
+    "roof_tile_b": "Roof tiles, second type",
+    "sand_dark": "Dark volcanic sand on terrain",
+    "soil": "Soil on terrain and unpaved paths",
+    "soil_leaves": "Soil with leaves on terrain",
+    "stone_wall": "Stone walls of buildings and retaining walls",
+}
 
 # What the game does with each downloaded Poly Haven model.
 MODEL_NOTES: dict[str, tuple[str, str]] = {
     "dutch_ship_medium": (
         "Pirate ship at the quay",
-        "Decimated to 30 000 and 6 000 triangles, scaled to 40 m, flag replaced.",
+        "Decimated to 30 000 and 6 000 triangles, scaled to 40 m, flag replaced." + TIER_NOTE,
     ),
     "street_lamp_01": (
         "Street lamps in the old town",
-        "Scaled to 4.3 m, decimated to two LODs, glass glows at night.",
+        "Scaled to 4.3 m, decimated to two LODs, glass glows at night." + TIER_NOTE,
     ),
     "plastic_monobloc_chair_01": (
         "Cafe chairs",
@@ -81,9 +116,13 @@ MODEL_NOTES: dict[str, tuple[str, str]] = {
 
 HDRI_NOTE = (
     "Lighting and reflections",
-    "Sun cut out, reduced to a small table of the upper hemisphere; the visible sky is procedural.",
+    "Copies at 1024, 512 and 256 px width derived; sun cut out, reduced to a small table of the "
+    "upper hemisphere; the visible sky is procedural.",
 )
-TEXTURE_CHANGES = "Resized to 1024 and 512 px; colour steered towards the Madeira palette."
+TEXTURE_CHANGES = (
+    "Copies at 1024 and 512 px derived, the 2048 px original is used at high quality; "
+    "colour steered towards the Madeira palette."
+)
 PACKED_CHANGES = "Roughness and ambient occlusion packed into one image. "
 
 # Files shipped in apps/web/public/models, see CREDITS.md there.
@@ -91,11 +130,15 @@ BUNDLED: list[dict[str, str]] = [
     {
         "kind": "model",
         "title": "Scooter",
-        "author": "Meshy community model, author not recorded",
-        "license": "unconfirmed",
+        "author": "Alex (Meshy community)",
+        "license": "CC0 1.0",
+        "license_url": CC0_URL,
         "source": "https://www.meshy.ai/",
         "used_as": "Scooter",
-        "changes": "Recoloured and remeshed; wheels, stand and decals are drawn at runtime.",
+        "changes": "Recoloured and remeshed; wheels, stand and decals are drawn at runtime. "
+        "Licence per the Meshy terms of service, section 3.3, for community models. "
+        "Page URL to be added by Felix; the generation prompt named a known scooter design, "
+        "so regenerate without the brand reference before public release.",
     },
     {
         "kind": "model",
@@ -103,8 +146,9 @@ BUNDLED: list[dict[str, str]] = [
         "author": "Street of SEC avatar pipeline",
         "license": "own assets of the project owner",
         "source": "",
-        "used_as": "Player figure and NPC",
-        "changes": "None.",
+        "used_as": "Player figure, NPC Gigi, and NPC Pablo as a stand-in",
+        "changes": "Pablo is the Builder file recoloured at runtime, a placeholder with no "
+        "likeness until he opts in; otherwise none.",
     },
 ]
 
@@ -119,6 +163,13 @@ def asset_title(asset: str) -> str:
     return " ".join(word[:1].upper() + word[1:] for word in words)
 
 
+def author_of(asset: str, source: str) -> str:
+    """Authors of a CC0 asset as its source lists them, with the source: 'A, B (Poly Haven)'."""
+    site = SOURCE_NAMES.get(source, source)
+    names = catalog.POLYHAVEN_AUTHORS.get(asset, ()) if source == "polyhaven" else ()
+    return f"{', '.join(names)} ({site})" if names else site
+
+
 def cc0_entries(manifest: list[dict[str, Any]]) -> list[dict[str, str]]:
     """One credit per downloaded CC0 asset that the game uses."""
     out: dict[str, dict[str, str]] = {}
@@ -128,10 +179,10 @@ def cc0_entries(manifest: list[dict[str, Any]]) -> list[dict[str, str]]:
             continue
         registry_name = Path(str(item["path"])).parent.name
         if kind == "texture":
-            if registry_name in UNUSED_TEXTURES:
+            if registry_name not in TEXTURE_USES:
                 continue
             packed = PACKED_CHANGES if item["source"] == "ambientcg" else ""
-            used_as, changes = f"Texture set '{registry_name}'", packed + TEXTURE_CHANGES
+            used_as, changes = TEXTURE_USES[registry_name], packed + TEXTURE_CHANGES
         elif kind == "hdri":
             used_as, changes = HDRI_NOTE
         elif asset in MODEL_NOTES:
@@ -141,7 +192,7 @@ def cc0_entries(manifest: list[dict[str, Any]]) -> list[dict[str, str]]:
         out[asset] = {
             "kind": kind,
             "title": asset_title(asset),
-            "author": SOURCE_NAMES.get(str(item["source"]), str(item["source"])),
+            "author": author_of(asset, str(item["source"])),
             "license": "CC0 1.0",
             "license_url": CC0_URL,
             "source": str(item["page_url"]),
@@ -177,15 +228,14 @@ def sketchfab_entries(credits: list[dict[str, Any]]) -> list[dict[str, str]]:
     return sorted(out, key=lambda entry: entry["title"] + entry["author"])
 
 
-def build_credits(
-    manifest: list[dict[str, Any]], sketchfab: list[dict[str, Any]]
-) -> dict[str, Any]:
+def build_credits(manifest: list[dict[str, Any]], records: list[dict[str, Any]]) -> dict[str, Any]:
     """Assemble the credits document: map data, attribution-required assets, CC0 assets."""
     data = [
         {
             "title": source["name"],
             "attribution": source["attribution"],
             "license": source["license"],
+            "license_url": DATA_LICENSE_URLS[source["name"]],
             "source": source["url"],
             "used_as": used_as,
         }
@@ -199,7 +249,7 @@ def build_credits(
         "version": 1,
         "note": "Generated by tools.assets.credits; do not edit by hand.",
         "data": data,
-        "assets": [*sketchfab_entries(sketchfab), *BUNDLED, *cc0_entries(manifest)],
+        "assets": [*sketchfab_entries(records), *BUNDLED, *cc0_entries(manifest)],
     }
 
 
@@ -214,11 +264,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check", action="store_true", help="fail if the file is out of date")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
-    if not SKETCHFAB_CREDITS.exists():
-        log.error("missing %s: credits.json left unchanged", SKETCHFAB_CREDITS)
-        return 1
-    sketchfab = json.loads(SKETCHFAB_CREDITS.read_text(encoding="utf-8"))
-    text = render(build_credits(fetch.load_manifest(), sketchfab))
+    text = render(build_credits(fetch.load_manifest(), sketchfab.load_records()))
     if args.check:
         current = OUTPUT.read_text(encoding="utf-8") if OUTPUT.exists() else ""
         if current != text:

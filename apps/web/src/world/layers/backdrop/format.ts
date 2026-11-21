@@ -168,15 +168,38 @@ export function sharesOrigin(meta: BackdropMeta, origin: { lon: number; lat: num
   );
 }
 
+/** A loaded backdrop: metadata, height grid and the optional town raster. */
+export interface LoadedBackdrop {
+  meta: BackdropMeta;
+  grid: BackdropGrid;
+  town: TownGrid | null;
+}
+
+const backdropCache = new Map<string, Promise<LoadedBackdrop | null>>();
+
 /**
  * Load the backdrop from baseUrl (must end with a slash).
  * Returns null if the world has none (no file, or a dev server answering with index.html).
  * The settlement raster is optional: town is null if it is missing or broken.
  */
-export async function loadBackdrop(
+export function loadBackdrop(
   baseUrl: string,
-  fetchImpl: BackdropFetch = (url) => fetch(url),
-): Promise<{ meta: BackdropMeta; grid: BackdropGrid; town: TownGrid | null } | null> {
+  fetchImpl?: BackdropFetch,
+): Promise<LoadedBackdrop | null> {
+  if (fetchImpl) return readBackdrop(baseUrl, fetchImpl);
+  let loaded = backdropCache.get(baseUrl);
+  if (!loaded) {
+    loaded = readBackdrop(baseUrl, (url) => fetch(url));
+    loaded.catch(() => backdropCache.delete(baseUrl));
+    backdropCache.set(baseUrl, loaded);
+  }
+  return loaded;
+}
+
+async function readBackdrop(
+  baseUrl: string,
+  fetchImpl: BackdropFetch,
+): Promise<LoadedBackdrop | null> {
   const response = await fetchImpl(`${baseUrl}backdrop.json`);
   if (!response.ok) return null;
   let json: unknown;

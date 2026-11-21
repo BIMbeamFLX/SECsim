@@ -27,7 +27,6 @@ AMBIENTCG_TEXTURES: dict[str, str] = {
     "Gravel041": "pebbles",
     "Ground095A": "sand_dark",
     "PavingStones151": "calcada",
-    "Foam003": "foam",
 }
 
 # World size of one texture tile in metres by registry name. Poly Haven values are the
@@ -55,7 +54,6 @@ TEXTURE_TILE_M: dict[str, float] = {
     "pebbles": 1.5,
     "sand_dark": 2.0,
     "calcada": 5.4,
-    "foam": 2.0,
 }
 DEFAULT_TILE_M = 2.0
 
@@ -75,4 +73,31 @@ POLYHAVEN_MODELS: dict[str, str] = {
     "street_lamp_01": "street_lamp",
     "fern_02": "fern",
     "plastic_monobloc_chair_01": "chair",
+}
+
+# Authors of the Poly Haven assets as the API lists them (api.polyhaven.com/info/<id>, read
+# 2026-11-20). CC0 needs no credit; the credits page names them anyway.
+POLYHAVEN_AUTHORS: dict[str, tuple[str, ...]] = {
+    "dark_rock_02": ("Amal Kumar",),
+    "rock_3": ("Rob Tuytel",),
+    "red_laterite_soil_stones": ("Amal Kumar",),
+    "forest_leaves_02": ("Rob Tuytel",),
+    "asphalt_02": ("Rob Tuytel",),
+    "cobblestone_04": ("Charlotte Baglioni",),
+    "concrete_wall_008": ("Dario Barresi", "Charlotte Baglioni"),
+    "stacked_stone_wall": ("Dimitrios Savva",),
+    "white_stucco": ("Amal Kumar",),
+    "roof_tiles": ("Stephan Seeliger",),
+    "ceramic_roof_01": ("Rob Tuytel",),
+    "palm_bark": ("Charlotte Baglioni",),
+    "leafy_grass": ("Charlotte Baglioni",),
+    "sparse_grass": ("Amal Kumar",),
+    "withered_grass": ("Charlotte Baglioni",),
+    "brown_mud_leaves_01": ("Rob Tuytel",),
+    "kloofendal_48d_partly_cloudy_puresky": ("Greg Zaal", "Jarod Guest"),
+    "belfast_sunset_puresky": ("Greg Zaal", "Dimitrios Savva", "Jarod Guest"),
+    "dutch_ship_medium": ("James Ray Cock", "Rico Cilliers", "Nicolò Zubbini"),
+    "street_lamp_01": ("Josh Dean",),
+    "fern_02": ("Rob Tuytel", "Rico Cilliers"),
+    "plastic_monobloc_chair_01": ("Kuutti Siitonen",),
 }

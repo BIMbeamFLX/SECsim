@@ -10,7 +10,7 @@ import pytest
 from PIL import Image
 
 from tools.bake import osm, terrain
-from tools.bake.bake import BakeConfig, run
+from tools.bake.bake import BakeConfig, filter_locations, run
 from tools.bake.geo import BBox, Projection
 
 BBOX = BBox(-16.92, 32.65, -16.91, 32.66)
@@ -170,3 +170,14 @@ def test_run_falls_back_to_height_threshold_without_coastline(tmp_path: Path):
         meta = run(config, client)
     assert meta["terrain"]["coast_method"] == "height_threshold_fallback"
     assert meta["stats"]["sea_share"] == 0.0
+
+
+def test_filter_locations_reads_the_old_german_keys() -> None:
+    """Copies of data/locations.json with "orte" and "zweck" still bake."""
+    bbox = BBox(west=-16.94, south=32.63, east=-16.89, north=32.684)
+    place = {"nr": 2, "name": "Coworking", "lat": 32.657, "lon": -16.915}
+    proj = Projection(-16.915, 32.657)
+    old = filter_locations({"orte": [place | {"zweck": "Base"}]}, bbox, proj)
+    new = filter_locations({"places": [place | {"purpose": "Base"}]}, bbox, proj)
+    assert old == new
+    assert new[0]["purpose"] == "Base"

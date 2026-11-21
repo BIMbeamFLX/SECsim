@@ -206,32 +206,48 @@ Gaps:
 
 ## Downloaded
 
-State 2026-11-20. Tool: `tools/assets`. The target `apps/web/public/assets/` is in `.gitignore`.
-Every file with URL, bytes and sha256 is in `tools/assets/manifest.json`.
+State 2026-11-20. Tool: `tools/assets`. Every file with URL, bytes and sha256 is in
+`tools/assets/manifest.json`; this table is generated from it. Textures and HDRIs go to
+`apps/web/public/assets/`; the Poly Haven models are build sources for `tools/blender` and go
+to `assets-incoming/polyhaven/models/`, outside `public/`, so they are never shipped. Both
+targets are in `.gitignore`.
 
-| Asset | Target path | Source | Licence | Files | Bytes |
-|---|---|---|---|---|---|
-| dark_rock_02 | `apps/web/public/assets/textures/basalt_rock/` | https://polyhaven.com/a/dark_rock_02 | CC0-1.0 | 3 | 8886750 |
-| rock_3 | `apps/web/public/assets/textures/coast_rock/` | https://polyhaven.com/a/rock_3 | CC0-1.0 | 3 | 8335587 |
-| red_laterite_soil_stones | `apps/web/public/assets/textures/soil/` | https://polyhaven.com/a/red_laterite_soil_stones | CC0-1.0 | 3 | 13568219 |
-| forest_leaves_02 | `apps/web/public/assets/textures/forest_floor/` | https://polyhaven.com/a/forest_leaves_02 | CC0-1.0 | 3 | 5058757 |
-| asphalt_02 | `apps/web/public/assets/textures/asphalt/` | https://polyhaven.com/a/asphalt_02 | CC0-1.0 | 3 | 9318812 |
-| cobblestone_04 | `apps/web/public/assets/textures/cobble_basalt/` | https://polyhaven.com/a/cobblestone_04 | CC0-1.0 | 3 | 10291477 |
-| concrete_wall_008 | `apps/web/public/assets/textures/concrete/` | https://polyhaven.com/a/concrete_wall_008 | CC0-1.0 | 3 | 7594470 |
-| stacked_stone_wall | `apps/web/public/assets/textures/stone_wall/` | https://polyhaven.com/a/stacked_stone_wall | CC0-1.0 | 3 | 9869008 |
-| white_stucco | `apps/web/public/assets/textures/plaster/` | https://polyhaven.com/a/white_stucco | CC0-1.0 | 3 | 7742799 |
-| roof_tiles | `apps/web/public/assets/textures/roof_tile/` | https://polyhaven.com/a/roof_tiles | CC0-1.0 | 3 | 12527166 |
-| ceramic_roof_01 | `apps/web/public/assets/textures/roof_tile_b/` | https://polyhaven.com/a/ceramic_roof_01 | CC0-1.0 | 3 | 4661001 |
-| palm_bark | `apps/web/public/assets/textures/palm_bark/` | https://polyhaven.com/a/palm_bark | CC0-1.0 | 3 | 11134857 |
-| kloofendal_48d_partly_cloudy_puresky | `apps/web/public/assets/hdri/day.hdr` | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky | CC0-1.0 | 1 | 5451493 |
-| belfast_sunset_puresky | `apps/web/public/assets/hdri/golden.hdr` | https://polyhaven.com/a/belfast_sunset_puresky | CC0-1.0 | 1 | 4563204 |
-| dutch_ship_medium | `apps/web/public/assets/models/ship/` | https://polyhaven.com/a/dutch_ship_medium | CC0-1.0 | 11 | 8735539 |
-| street_lamp_01 | `apps/web/public/assets/models/street_lamp/` | https://polyhaven.com/a/street_lamp_01 | CC0-1.0 | 5 | 2166163 |
-| fern_02 | `apps/web/public/assets/models/fern/` | https://polyhaven.com/a/fern_02 | CC0-1.0 | 5 | 1146361 |
-| plastic_monobloc_chair_01 | `apps/web/public/assets/models/chair/` | https://polyhaven.com/a/plastic_monobloc_chair_01 | CC0-1.0 | 5 | 1952867 |
-| Total | | | | 64 | 133004530 |
+| Asset | Kind | Target | Source | Licence | Files | Bytes |
+|---|---|---|---|---|---|---|
+| dark_rock_02 | texture | `apps/web/public/assets/textures/basalt_rock/` | https://polyhaven.com/a/dark_rock_02 | CC0-1.0 | 3 | 8886750 |
+| rock_3 | texture | `apps/web/public/assets/textures/coast_rock/` | https://polyhaven.com/a/rock_3 | CC0-1.0 | 3 | 8335587 |
+| red_laterite_soil_stones | texture | `apps/web/public/assets/textures/soil/` | https://polyhaven.com/a/red_laterite_soil_stones | CC0-1.0 | 3 | 13568219 |
+| forest_leaves_02 | texture | `apps/web/public/assets/textures/forest_floor/` | https://polyhaven.com/a/forest_leaves_02 | CC0-1.0 | 3 | 5058757 |
+| asphalt_02 | texture | `apps/web/public/assets/textures/asphalt/` | https://polyhaven.com/a/asphalt_02 | CC0-1.0 | 3 | 9318812 |
+| cobblestone_04 | texture | `apps/web/public/assets/textures/cobble_basalt/` | https://polyhaven.com/a/cobblestone_04 | CC0-1.0 | 3 | 10291477 |
+| concrete_wall_008 | texture | `apps/web/public/assets/textures/concrete/` | https://polyhaven.com/a/concrete_wall_008 | CC0-1.0 | 3 | 7594470 |
+| stacked_stone_wall | texture | `apps/web/public/assets/textures/stone_wall/` | https://polyhaven.com/a/stacked_stone_wall | CC0-1.0 | 3 | 9869008 |
+| white_stucco | texture | `apps/web/public/assets/textures/plaster/` | https://polyhaven.com/a/white_stucco | CC0-1.0 | 3 | 7742799 |
+| roof_tiles | texture | `apps/web/public/assets/textures/roof_tile/` | https://polyhaven.com/a/roof_tiles | CC0-1.0 | 3 | 12527166 |
+| ceramic_roof_01 | texture | `apps/web/public/assets/textures/roof_tile_b/` | https://polyhaven.com/a/ceramic_roof_01 | CC0-1.0 | 3 | 4661001 |
+| palm_bark | texture | `apps/web/public/assets/textures/palm_bark/` | https://polyhaven.com/a/palm_bark | CC0-1.0 | 3 | 11134857 |
+| leafy_grass | texture | `apps/web/public/assets/textures/grass/` | https://polyhaven.com/a/leafy_grass | CC0-1.0 | 3 | 14930066 |
+| sparse_grass | texture | `apps/web/public/assets/textures/grass_sparse/` | https://polyhaven.com/a/sparse_grass | CC0-1.0 | 3 | 13461807 |
+| withered_grass | texture | `apps/web/public/assets/textures/grass_dry/` | https://polyhaven.com/a/withered_grass | CC0-1.0 | 3 | 15630631 |
+| brown_mud_leaves_01 | texture | `apps/web/public/assets/textures/soil_leaves/` | https://polyhaven.com/a/brown_mud_leaves_01 | CC0-1.0 | 3 | 13925891 |
+| Grass004 | texture | `apps/web/public/assets/textures/grass_lawn/` | https://ambientcg.com/view?id=Grass004 | CC0-1.0 | 4 | 24733112 |
+| Ground037 | texture | `apps/web/public/assets/textures/moss/` | https://ambientcg.com/view?id=Ground037 | CC0-1.0 | 4 | 24177024 |
+| Gravel041 | texture | `apps/web/public/assets/textures/pebbles/` | https://ambientcg.com/view?id=Gravel041 | CC0-1.0 | 4 | 19892181 |
+| Ground095A | texture | `apps/web/public/assets/textures/sand_dark/` | https://ambientcg.com/view?id=Ground095A | CC0-1.0 | 4 | 10802972 |
+| PavingStones151 | texture | `apps/web/public/assets/textures/calcada/` | https://ambientcg.com/view?id=PavingStones151 | CC0-1.0 | 4 | 18359209 |
+| kloofendal_48d_partly_cloudy_puresky | hdri | `apps/web/public/assets/hdri/day.hdr` | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky | CC0-1.0 | 1 | 5451493 |
+| belfast_sunset_puresky | hdri | `apps/web/public/assets/hdri/golden.hdr` | https://polyhaven.com/a/belfast_sunset_puresky | CC0-1.0 | 1 | 4563204 |
+| dutch_ship_medium | model | `assets-incoming/polyhaven/models/ship/` | https://polyhaven.com/a/dutch_ship_medium | CC0-1.0 | 11 | 8735539 |
+| street_lamp_01 | model | `assets-incoming/polyhaven/models/street_lamp/` | https://polyhaven.com/a/street_lamp_01 | CC0-1.0 | 5 | 2166163 |
+| fern_02 | model | `assets-incoming/polyhaven/models/fern/` | https://polyhaven.com/a/fern_02 | CC0-1.0 | 5 | 1146361 |
+| plastic_monobloc_chair_01 | model | `assets-incoming/polyhaven/models/chair/` | https://polyhaven.com/a/plastic_monobloc_chair_01 | CC0-1.0 | 5 | 1952867 |
+| Total | | | | | 96 | 288917423 |
 
-Reload (from the manifest, checks sha256, skips what exists):
+Derived next to the downloads by `tools.assets` (not in the manifest): texture copies at 1024
+and 512 px (`diff_1024.jpg`, ...), a packed `arm.jpg` for the ambientCG sets, sky copies at
+1024, 512 and 256 px width (`day_512.hdr`, ...) and the texture manifest the client reads.
+
+Fetch, derive and check (skips files whose sha256 already matches):
 
 ```bash
 uv run python -m tools.assets --verify
@@ -245,8 +261,37 @@ uv run python -m tools.assets --resolve --verify
 
 Not loaded:
 
-- ambientCG Grass004, Gravel041, Ground095A, PavingStones151, Foam003 (1K JPG): `ambientcg.com/get` redirects to `acg-download.struffelproductions.com`. Host not allowed, so skipped.
-- ambientCG EveningSkyHDRI011B, NightSkyHDRI008 (2K): `HTTP 404` for `_2K-HDR.zip`. File name of the HDRI variant unclear.
+- ambientCG EveningSkyHDRI011B, NightSkyHDRI008 (2K): `HTTP 404` for `_2K-HDR.zip`. File name of
+  the HDRI variant unclear. The night sky is procedural.
+- ambientCG Foam003: dropped from the catalog on 2026-11-20 because no layer uses it (sea and
+  pier foam are procedural); 18 MB less to fetch and to ship.
+
+### Sketchfab models
+
+Committed record list: `tools/assets/sketchfab.json` (UID, title, author, licence, page, bytes,
+sha256 of the download). Downloaded by hand (account needed) to
+`assets-incoming/sketchfab/<name>/model.glb`, checked by `uv run python -m tools.assets.sketchfab`.
+
+| Name | Model | Author | Licence | Bytes |
+|---|---|---|---|---|
+| banana_b | [Banana Plant](https://sketchfab.com/3d-models/banana-plant-85695b82c7ba4b3497a663616cc3bf25) | evolveduk | CC BY 4.0 | 7737552 |
+| canary_palm | [Realistic HD Canary Island date palm (31/40)](https://sketchfab.com/3d-models/realistic-hd-canary-island-date-palm-3140-622ffb9dc2904166a1b6f58de6cee854) | PlantCatalog | CC BY 4.0 | 6383192 |
+| fisher_boat | [Fisher boat](https://sketchfab.com/3d-models/fisher-boat-385b039e95754dca8d8c045ed0c515cf) | Batuhan13 | CC BY 4.0 | 7389600 |
+| fishing_boat | [Fishing boat](https://sketchfab.com/3d-models/fishing-boat-f4b38ccf5ffb46018aa7931c0e106654) | Pabooklas | CC BY 4.0 | 2853860 |
+| sailboat | [Sailboat](https://sketchfab.com/3d-models/sailboat-76d0b1e24be14d2f9a524bfce3001aeb) | Sergei | CC BY 4.0 | 2065844 |
+| ping_pong_table | [Low Poly Ping Pong Table](https://sketchfab.com/3d-models/low-poly-ping-pong-table-541b94352ae443be8e2bfb9de0e80865) | Cyber Sun Studio | CC BY 4.0 | 87840 |
+| street_lamp_b | [Street Lamp](https://sketchfab.com/3d-models/street-lamp-6881aa1e84b047d79860fa9297e05e22) | bez_glaza | CC BY 4.0 | 799564 |
+
+### Built models and credits
+
+- `tools/blender/prop_build.py` and `veg_build.py` build `apps/web/public/assets/models/props/`
+  and `.../veg/` from these sources.
+- `uv run python -m tools.assets --export-only` then writes the licence note into each built GLB
+  (`asset.copyright`) and a copy of each textured prop with 512 px textures (`lod0_512.glb`) for
+  the low quality tier.
+- `uv run python -m tools.assets.credits` writes `apps/web/public/credits.json`, shown in the game
+  (key C): every used asset with author, licence link, source and changes. `--check` fails if
+  the file is out of date.
 
 ## Source comparison (2026-11-20)
 

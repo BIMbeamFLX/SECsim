@@ -11,9 +11,10 @@
   {
    "nr": 2,
    "name": "Coworking",
-   "lat": 32.6505,
-   "lon": -16.913,
-   "purpose": "Base, workshops, Demo Day, table tennis"
+   "lat": 32.650416,
+   "lon": -16.913143,
+   "purpose": "Base, workshops, Demo Day, table tennis",
+   "note": "Fictional old building with a courtyard. Placed in the open yard west of OSM r4852953, next to the table tennis table, not on its roof; position to be confirmed by Felix."
   },
   {
    "nr": 3,

@@ -63,7 +63,7 @@ def test_build_target_path():
     )
     assert core.build_target_path("hdri", "day", "hdr") == f"{base}/hdri/day.hdr"
     path = core.build_target_path("model", "ship", "textures/hull_1k.jpg")
-    assert path == f"{base}/models/ship/textures/hull_1k.jpg"
+    assert path == "assets-incoming/polyhaven/models/ship/textures/hull_1k.jpg"
 
 
 @pytest.mark.parametrize(
@@ -156,7 +156,7 @@ def test_plan_polyhaven_model_keeps_structure():
     include = {"textures/m_diff_1k.jpg": node("t.jpg"), "m.bin": node("m.bin")}
     files = {"gltf": {"1k": {"gltf": node("Models/gltf/1k/m/m_1k.gltf") | {"include": include}}}}
     paths = [e["path"] for e in core.plan_polyhaven_model("m", "ship", files)]
-    base = "apps/web/public/assets/models/ship"
+    base = "assets-incoming/polyhaven/models/ship"
     assert paths == [f"{base}/m_1k.gltf", f"{base}/m.bin", f"{base}/textures/m_diff_1k.jpg"]
     include["../../escape.bin"] = node("e.bin")
     with pytest.raises(ValueError):

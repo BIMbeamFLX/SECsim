@@ -768,42 +768,6 @@
     "member": "PavingStones151_2K-JPG_Roughness.jpg"
   },
   {
-    "asset": "Foam003",
-    "kind": "texture",
-    "source": "ambientcg",
-    "page_url": "https://ambientcg.com/view?id=Foam003",
-    "url": "https://ambientcg.com/get?file=Foam003_2K-JPG.zip",
-    "license": "CC0-1.0",
-    "path": "apps/web/public/assets/textures/foam/diff.jpg",
-    "bytes": 4438098,
-    "sha256": "7406a100c6f363665568591c82424410aea59408b78b30dfc0c07321142a7b3a",
-    "member": "Foam003_2K-JPG_Color.jpg"
-  },
-  {
-    "asset": "Foam003",
-    "kind": "texture",
-    "source": "ambientcg",
-    "page_url": "https://ambientcg.com/view?id=Foam003",
-    "url": "https://ambientcg.com/get?file=Foam003_2K-JPG.zip",
-    "license": "CC0-1.0",
-    "path": "apps/web/public/assets/textures/foam/nor.jpg",
-    "bytes": 9041555,
-    "sha256": "9d6dd37c1d5926ffb58d869a24e51b0912c55bfd708ed6344cf829256c44e636",
-    "member": "Foam003_2K-JPG_NormalGL.jpg"
-  },
-  {
-    "asset": "Foam003",
-    "kind": "texture",
-    "source": "ambientcg",
-    "page_url": "https://ambientcg.com/view?id=Foam003",
-    "url": "https://ambientcg.com/get?file=Foam003_2K-JPG.zip",
-    "license": "CC0-1.0",
-    "path": "apps/web/public/assets/textures/foam/rough.jpg",
-    "bytes": 2457385,
-    "sha256": "f4588bb24772dacbdcb28c8df5d4a1445521f1b7c970d959c16caaf867e10929",
-    "member": "Foam003_2K-JPG_Roughness.jpg"
-  },
-  {
     "asset": "kloofendal_48d_partly_cloudy_puresky",
     "kind": "hdri",
     "source": "polyhaven",
@@ -832,7 +796,7 @@
     "page_url": "https://polyhaven.com/a/dutch_ship_medium",
     "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/dutch_ship_medium/dutch_ship_medium_1k.gltf",
     "license": "CC0-1.0",
-    "path": "apps/web/public/assets/models/ship/dutch_ship_medium_1k.gltf",
+    "path": "assets-incoming/polyhaven/models/ship/dutch_ship_medium_1k.gltf",
     "bytes": 7494,
     "sha256": "208112252d4f83a9c404563371053820a90963a53b465fd6c745b16868f4bade"
   },
@@ -843,7 +807,7 @@
     "page_url": "https://polyhaven.com/a/dutch_ship_medium",
     "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/dutch_ship_medium/dutch_ship_medium.bin",
     "license": "CC0-1.0",
-    "path": "apps/web/public/assets/models/ship/dutch_ship_medium.bin",
+    "path": "assets-incoming/polyhaven/models/ship/dutch_ship_medium.bin",
     "bytes": 2480380,
     "sha256": "7ff5d886d3baea1f60afdc17c50b99029d7abca159db10212c89c95e39c5437e"
   },
@@ -854,7 +818,7 @@
     "page_url": "https://polyhaven.com/a/dutch_ship_medium",
     "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/dutch_ship_medium/dutch_ship_medium_hull_arm_1k.jpg",
     "license": "CC0-1.0",
-    "path": "apps/web/public/assets/models/ship/textures/dutch_ship_medium_hull_arm_1k.jpg",
+    "path": "assets-incoming/polyhaven/models/ship/textures/dutch_ship_medium_hull_arm_1k.jpg",
     "bytes": 992318,
     "sha256": "10274d6f3815b73f559a920d01a7e9df8feba2ee2e3f574fdc106cedd769106b"
   },
@@ -865,7 +829,7 @@
     "page_url": "https://polyhaven.com/a/dutch_ship_medium",
     "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/dutch_ship_medium/dutch_ship_medium_hull_diff_1k.jpg",
     "license": "CC0-1.0",
-    "path": "apps/web/public/assets/models/ship/textures/dutch_ship_medium_hull_diff_1k.jpg",
+    "path": "assets-incoming/polyhaven/models/ship/textures/dutch_ship_medium_hull_diff_1k.jpg",
     "bytes": 745169,
     "sha256": "8bb56d0a31b08c5ca133041cf703daa33d6742d6df0d267c7fe5eced45c9d605"
   },
@@ -876,7 +840,7 @@
     "page_url": "https://polyhaven.com/a/dutch_ship_medium",
     "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/dutch_ship_medium/dutch_ship_medium_hull_nor_gl_1k.jpg",
     "license": "CC0-1.0",
-    "path": "apps/web/public/assets/models/ship/textures/dutch_ship_medium_hull_nor_gl_1k.jpg",
+    "path": "assets-incoming/polyhaven/models/ship/textures/dutch_ship_medium_hull_nor_gl_1k.jpg",
     "bytes": 967533,
     "sha256": "9f2c281b1b34182a8487cb2358d5e926bd1b2a5b898e8a22d17e0c4a5de9fb23"
   },
@@ -887,7 +851,7 @@
     "page_url": "https://polyhaven.com/a/dutch_ship_medium",
     "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/dutch_ship_medium/dutch_ship_medium_rigging_arm_1k.jpg",
     "license": "CC0-1.0",
-    "path": "apps/web/public/assets/models/ship/textures/dutch_ship_medium_rigging_arm_1k.jpg",
+    "path": "assets-incoming/polyhaven/models/ship/textures/dutch_ship_medium_rigging_arm_1k.jpg",
     "bytes": 556896,
     "sha256": "7429a00828ab899e00460c128e06dcd8fb291ab906f4af9a5bd49568e6d3062e"
   },
@@ -898,7 +862,7 @@
     "page_url": "https://polyhaven.com/a/dutch_ship_medium",
     "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/dutch_ship_medium/dutch_ship_medium_rigging_diff_1k.jpg",
     "license": "CC0-1.0",
-    "path": "apps/web/public/assets/models/ship/textures/dutch_ship_medium_rigging_diff_1k.jpg",
+    "path": "assets-incoming/polyhaven/models/ship/textures/dutch_ship_medium_rigging_diff_1k.jpg",
     "bytes": 567644,
     "sha256": "e88492e5cceef5b17e31d727b7d67ddce07ca58418e86581d845b949df2cb2d7"
   },
@@ -909,7 +873,7 @@
     "page_url": "https://polyhaven.com/a/dutch_ship_medium",
     "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/dutch_ship_medium/dutch_ship_medium_rigging_nor_gl_1k.jpg",
     "license": "CC0-1.0",
-    "path": "apps/web/public/assets/models/ship/textures/dutch_ship_medium_rigging_nor_gl_1k.jpg",
+    "path": "assets-incoming/polyhaven/models/ship/textures/dutch_ship_medium_rigging_nor_gl_1k.jpg",
     "bytes": 535119,
     "sha256": "1a6c2fd46ba46239c6fe8d19b7462d86252f161d2dc21954780c12addbb6622c"
   },
@@ -920,7 +884,7 @@
     "page_url": "https://polyhaven.com/a/dutch_ship_medium",
     "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/dutch_ship_medium/dutch_ship_medium_sails_arm_1k.jpg",
     "license": "CC0-1.0",
-    "path": "apps/web/public/assets/models/ship/textures/dutch_ship_medium_sails_arm_1k.jpg",
+    "path": "assets-incoming/polyhaven/models/ship/textures/dutch_ship_medium_sails_arm_1k.jpg",
     "bytes": 532281,
     "sha256": "ecc0c3b7903ae642cd74214d6a20e6804386cab98759c2f0738a6b0268f825c5"
   },
@@ -931,7 +895,7 @@
     "page_url": "https://polyhaven.com/a/dutch_ship_medium",
     "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/dutch_ship_medium/dutch_ship_medium_sails_diff_1k.jpg",
     "license": "CC0-1.0",
-    "path": "apps/web/public/assets/models/ship/textures/dutch_ship_medium_sails_diff_1k.jpg",
+    "path": "assets-incoming/polyhaven/models/ship/textures/dutch_ship_medium_sails_diff_1k.jpg",
     "bytes": 579788,
     "sha256": "0a877ee5b446ee5fe624618b3bc7224bd4555a077804c4f1afe61d8ae4600147"
   },
@@ -942,7 +906,7 @@
     "page_url": "https://polyhaven.com/a/dutch_ship_medium",
     "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/dutch_ship_medium/dutch_ship_medium_sails_nor_gl_1k.jpg",
     "license": "CC0-1.0",
-    "path": "apps/web/public/assets/models/ship/textures/dutch_ship_medium_sails_nor_gl_1k.jpg",
+    "path": "assets-incoming/polyhaven/models/ship/textures/dutch_ship_medium_sails_nor_gl_1k.jpg",
     "bytes": 770917,
     "sha256": "3ba665979b047c91386e89a855d1b9038f1c2e5cda116ecea1a54f976cf12fa4"
   },
@@ -953,7 +917,7 @@
     "page_url": "https://polyhaven.com/a/street_lamp_01",
     "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/street_lamp_01/street_lamp_01_1k.gltf",
     "license": "CC0-1.0",
-    "path": "apps/web/public/assets/models/street_lamp/street_lamp_01_1k.gltf",
+    "path": "assets-incoming/polyhaven/models/street_lamp/street_lamp_01_1k.gltf",
     "bytes": 6419,
     "sha256": "5d0358ede168b5e04547780b99d8e6d651cbe644e468e67cb505019047cbd5c8"
   },
@@ -964,7 +928,7 @@
     "page_url": "https://polyhaven.com/a/street_lamp_01",
     "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/street_lamp_01/street_lamp_01.bin",
     "license": "CC0-1.0",
-    "path": "apps/web/public/assets/models/street_lamp/street_lamp_01.bin",
+    "path": "assets-incoming/polyhaven/models/street_lamp/street_lamp_01.bin",
     "bytes": 748908,
     "sha256": "c283db9b6d95835d9e8fc1692829acadcb21a0623b2daaa7231cec1440488401"
   },
@@ -975,7 +939,7 @@
     "page_url": "https://polyhaven.com/a/street_lamp_01",
     "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/street_lamp_01/street_lamp_01_arm_1k.jpg",
     "license": "CC0-1.0",
-    "path": "apps/web/public/assets/models/street_lamp/textures/street_lamp_01_arm_1k.jpg",
+    "path": "assets-incoming/polyhaven/models/street_lamp/textures/street_lamp_01_arm_1k.jpg",
     "bytes": 664324,
     "sha256": "4b5487a6c7ee300c3cf5449629e01c35409e5c7ac1695edb9fe69d4821853c7c"
   },
@@ -986,7 +950,7 @@
     "page_url": "https://polyhaven.com/a/street_lamp_01",
     "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/street_lamp_01/street_lamp_01_diff_1k.jpg",
     "license": "CC0-1.0",
-    "path": "apps/web/public/assets/models/street_lamp/textures/street_lamp_01_diff_1k.jpg",
+    "path": "assets-incoming/polyhaven/models/street_lamp/textures/street_lamp_01_diff_1k.jpg",
     "bytes": 307889,
     "sha256": "3e9d3471b33eb1f8075ed741c2b1932103598626d057ca12ef38005ea5fcb165"
   },
@@ -997,7 +961,7 @@
     "page_url": "https://polyhaven.com/a/street_lamp_01",
     "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/street_lamp_01/street_lamp_01_nor_gl_1k.jpg",
     "license": "CC0-1.0",
-    "path": "apps/web/public/assets/models/street_lamp/textures/street_lamp_01_nor_gl_1k.jpg",
+    "path": "assets-incoming/polyhaven/models/street_lamp/textures/street_lamp_01_nor_gl_1k.jpg",
     "bytes": 438623,
     "sha256": "172af0fd7ed4999e9f520b9f56e1f357a6dba87adbd7b8aa87e0a0b95840c63d"
   },
@@ -1008,7 +972,7 @@
     "page_url": "https://polyhaven.com/a/fern_02",
     "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/fern_02/fern_02_1k.gltf",
     "license": "CC0-1.0",
-    "path": "apps/web/public/assets/models/fern/fern_02_1k.gltf",
+    "path": "assets-incoming/polyhaven/models/fern/fern_02_1k.gltf",
     "bytes": 6899,
     "sha256": "33974295ee19670af4877705fc7d91f33f42d6302f0d44a625e072271223031f"
   },
@@ -1019,7 +983,7 @@
     "page_url": "https://polyhaven.com/a/fern_02",
     "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/fern_02/fern_02.bin",
     "license": "CC0-1.0",
-    "path": "apps/web/public/assets/models/fern/fern_02.bin",
+    "path": "assets-incoming/polyhaven/models/fern/fern_02.bin",
     "bytes": 176176,
     "sha256": "fe1abb762bcbbc7ad9e86925c8080437a62add257d9280e9142fdc85c226e64c"
   },
@@ -1030,7 +994,7 @@
     "page_url": "https://polyhaven.com/a/fern_02",
     "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fern_02/fern_02_arm_1k.jpg",
     "license": "CC0-1.0",
-    "path": "apps/web/public/assets/models/fern/textures/fern_02_arm_1k.jpg",
+    "path": "assets-incoming/polyhaven/models/fern/textures/fern_02_arm_1k.jpg",
     "bytes": 280359,
     "sha256": "ebfb5d76ce9cbdaec20bcd22dce9b755f0b1b8650ef29ca13555e3e6961025d7"
   },
@@ -1041,7 +1005,7 @@
     "page_url": "https://polyhaven.com/a/fern_02",
     "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fern_02/fern_02_diff_1k.jpg",
     "license": "CC0-1.0",
-    "path": "apps/web/public/assets/models/fern/textures/fern_02_diff_1k.jpg",
+    "path": "assets-incoming/polyhaven/models/fern/textures/fern_02_diff_1k.jpg",
     "bytes": 315705,
     "sha256": "a828a6e7b4c01c826911e2eac4b3afc7457dab7b3b392a31c681ed88b7d50029"
   },
@@ -1052,7 +1016,7 @@
     "page_url": "https://polyhaven.com/a/fern_02",
     "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fern_02/fern_02_nor_gl_1k.jpg",
     "license": "CC0-1.0",
-    "path": "apps/web/public/assets/models/fern/textures/fern_02_nor_gl_1k.jpg",
+    "path": "assets-incoming/polyhaven/models/fern/textures/fern_02_nor_gl_1k.jpg",
     "bytes": 367222,
     "sha256": "45bce132c6e96a0864bc89ab5da51361ab3f4afa83a6669ae499ab5ca811f621"
   },
@@ -1063,7 +1027,7 @@
     "page_url": "https://polyhaven.com/a/plastic_monobloc_chair_01",
     "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/plastic_monobloc_chair_01/plastic_monobloc_chair_01_1k.gltf",
     "license": "CC0-1.0",
-    "path": "apps/web/public/assets/models/chair/plastic_monobloc_chair_01_1k.gltf",
+    "path": "assets-incoming/polyhaven/models/chair/plastic_monobloc_chair_01_1k.gltf",
     "bytes": 2892,
     "sha256": "899bf148139ab8d1718c25ec06112a652631f9476b5aaeeacb9eb1da9b7f1d3a"
   },
@@ -1074,7 +1038,7 @@
     "page_url": "https://polyhaven.com/a/plastic_monobloc_chair_01",
     "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/plastic_monobloc_chair_01/plastic_monobloc_chair_01.bin",
     "license": "CC0-1.0",
-    "path": "apps/web/public/assets/models/chair/plastic_monobloc_chair_01.bin",
+    "path": "assets-incoming/polyhaven/models/chair/plastic_monobloc_chair_01.bin",
     "bytes": 124808,
     "sha256": "db5c778488d01d7e7d3409e2cda53ee8f6dd523a327c080000d549dd0f83b375"
   },
@@ -1085,7 +1049,7 @@
     "page_url": "https://polyhaven.com/a/plastic_monobloc_chair_01",
     "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/plastic_monobloc_chair_01/plastic_monobloc_chair_01_arm_1k.jpg",
     "license": "CC0-1.0",
-    "path": "apps/web/public/assets/models/chair/textures/plastic_monobloc_chair_01_arm_1k.jpg",
+    "path": "assets-incoming/polyhaven/models/chair/textures/plastic_monobloc_chair_01_arm_1k.jpg",
     "bytes": 634320,
     "sha256": "78a67659a19a9df9efc0ef71789de0c949a727db62ade4c4c8887cd2c803c1a2"
   },
@@ -1096,7 +1060,7 @@
     "page_url": "https://polyhaven.com/a/plastic_monobloc_chair_01",
     "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/plastic_monobloc_chair_01/plastic_monobloc_chair_01_diff_1k.jpg",
     "license": "CC0-1.0",
-    "path": "apps/web/public/assets/models/chair/textures/plastic_monobloc_chair_01_diff_1k.jpg",
+    "path": "assets-incoming/polyhaven/models/chair/textures/plastic_monobloc_chair_01_diff_1k.jpg",
     "bytes": 560823,
     "sha256": "fdd1255a02bf684cfcff2eae75c0e3eea0db1fb5ecbfbd8c4f9beab8fd83ff6c"
   },
@@ -1107,7 +1071,7 @@
     "page_url": "https://polyhaven.com/a/plastic_monobloc_chair_01",
     "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/plastic_monobloc_chair_01/plastic_monobloc_chair_01_nor_gl_1k.jpg",
     "license": "CC0-1.0",
-    "path": "apps/web/public/assets/models/chair/textures/plastic_monobloc_chair_01_nor_gl_1k.jpg",
+    "path": "assets-incoming/polyhaven/models/chair/textures/plastic_monobloc_chair_01_nor_gl_1k.jpg",
     "bytes": 630024,
     "sha256": "9ffa876b37d72ae1c0aed84d4dc1f62c956c844b3efec1f786f9080c10f63c9e"
   }

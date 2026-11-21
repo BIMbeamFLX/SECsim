@@ -55,6 +55,8 @@ export interface PropManifest {
   apex: V3;
   /** Mean albedo luminance of the paintable band, or null if the prop takes no paint. */
   paintLuminance: number | null;
+  /** Files of the set as listed by the build, e.g. lod0_512.glb (smaller textures). */
+  files: string[];
 }
 
 /** One draw call of a prop: a primitive of the glTF mesh. */
@@ -124,7 +126,14 @@ export function parsePropManifest(raw: unknown): PropManifest | null {
     light: vector(raw.light),
     apex,
     paintLuminance: paint,
+    files: isRecord(raw.files) ? Object.keys(raw.files) : [],
   };
+}
+
+/** Detailed level to load: the copy with textures at the tier limit if the build made one. */
+export function pickDetailFile(manifest: PropManifest, quality: Quality): string {
+  const tier = `lod0_${PROP_TEXTURE_LIMIT[quality]}.glb`;
+  return manifest.files.includes(tier) ? tier : 'lod0.glb';
 }
 
 /** Width and height that fit inside limit while keeping the aspect ratio. */
@@ -256,7 +265,10 @@ export async function loadPropAsset(
   if (!manifest) return null;
   let levels: PropPart[][];
   try {
-    levels = await Promise.all([loadParts(`${folder}lod0.glb`), loadParts(`${folder}lod1.glb`)]);
+    levels = await Promise.all([
+      loadParts(`${folder}${pickDetailFile(manifest, options.quality)}`),
+      loadParts(`${folder}lod1.glb`),
+    ]);
   } catch {
     return null;
   }
@@ -283,15 +295,26 @@ export async function loadPropAsset(
   };
 }
 
+/** props/manifest.json per base URL, fetched once and shared by all layers. */
+const indexCache = new Map<string, Promise<PropName[]>>();
+
+/** Names in the prop index below baseUrl; the file is requested only once per base URL. */
+export function fetchPropIndex(baseUrl: string): Promise<PropName[]> {
+  let index = indexCache.get(baseUrl);
+  if (!index) {
+    index = fetchJson(`${baseUrl}${PROP_ASSET_DIR}manifest.json`).then(parsePropIndex);
+    indexCache.set(baseUrl, index);
+  }
+  return index;
+}
+
 /** Load the prop sets that exist among names; absent ones are simply not in the result. */
 export async function loadPropAssets(
   names: readonly PropName[],
   options: PropLoadOptions,
 ): Promise<Map<PropName, PropAsset>> {
   const found = new Map<PropName, PropAsset>();
-  const index = parsePropIndex(
-    await fetchJson(`${options.baseUrl}${PROP_ASSET_DIR}manifest.json`),
-  );
+  const index = await fetchPropIndex(options.baseUrl);
   const wanted = names.filter((name) => index.includes(name));
   const loaded = await Promise.all(wanted.map((name) => loadPropAsset(name, options)));
   wanted.forEach((name, i) => {
