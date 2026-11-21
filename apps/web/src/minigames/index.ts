@@ -41,6 +41,11 @@ export interface MinigamesOptions {
   onMatchEnd?(won: boolean): void;
   /** Start muted (?audio=0); default: the remembered switch. */
   muted?: boolean;
+  /**
+   * Show a line in the story's subtitle panel, e.g. Pablo's farewell after Esc. Without it the
+   * farewell takes the prompt line for a moment.
+   */
+  say?(speaker: string, text: string): void;
 }
 
 /** Collectible a first win gives. */
@@ -252,8 +257,12 @@ export function createMinigames(options: MinigamesOptions): Minigames {
   function close(): void {
     if (phase === 'closed') return;
     if (isLive(phase)) {
-      farewell = `Pablo: ${LINES.quit[matches % LINES.quit.length].text}`;
-      farewellS = SUBTITLE_S;
+      const text = LINES.quit[matches % LINES.quit.length].text;
+      if (options.say) options.say('PABLO', text);
+      else {
+        farewell = `Pablo: ${text}`;
+        farewellS = SUBTITLE_S;
+      }
     }
     phase = 'closed';
     match = null;

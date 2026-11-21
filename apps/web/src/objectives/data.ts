@@ -5,7 +5,7 @@
  * Gigi's lines are fiction, not quotes; each one is marked and needs Gigi's release. Pablo is a
  * placeholder host without likeness. Kai and Mira are invented flatmates, anonymous.
  */
-import type { BeatDef, ObjectiveDef, RideLine } from './logic';
+import type { BeatDef, ObjectiveDef, RideLine, ShotFraming } from './logic';
 
 /** Tunables of the story system. */
 export const STORY = {
@@ -35,6 +35,17 @@ export const STORY = {
   /** Seconds an item toast stays. */
   toastS: 3.6,
 } as const;
+
+/** Framing of the guided shots in the beats: three-quarter views at eye level. */
+export const SHOT: ShotFraming = {
+  figureM: 3.4,
+  doorM: 5.4,
+  headM: 1.45,
+  doorLookM: 1.35,
+  liftM: 0.2,
+  sideRad: 0.42,
+  talkSideRad: 0.8,
+};
 
 /** The objective chain. */
 export const OBJECTIVES: readonly ObjectiveDef[] = [
@@ -75,51 +86,63 @@ export const OBJECTIVES: readonly ObjectiveDef[] = [
 /** Story beats, played between objectives. */
 export const BEATS: readonly BeatDef[] = [
   {
+    // The camera frames each speaker (look) and hands the view back after the last line. A
+    // look comes a moment before a figure's first line, so the camera is there when it speaks.
     id: 'move-in',
-    endS: 20.5,
+    endS: 22.4,
     steps: [
+      { atS: 0, action: 'gigi-off', look: 'gigi' },
       // needs Gigi's release
-      { atS: 0, action: 'gigi-off', speaker: 'GIGI', text: 'Last stop. Everybody out. Mostly me.' },
+      { atS: 0.6, speaker: 'GIGI', text: 'Last stop. Everybody out. Mostly me.' },
       {
-        atS: 3.6,
+        atS: 4.1,
         action: 'key',
         speaker: 'GIGI',
         // needs Gigi's release
         text: 'Your key. Never hand your keys to anyone. Except now.',
       },
-      { atS: 7.8, action: 'door-open' },
+      { atS: 8.4, action: 'door-open', look: 'door' },
       {
-        atS: 8.3,
+        atS: 9.2,
+        look: 'kai',
         speaker: 'KAI',
         text: 'New flatmate! I run 14 AI agents. They all agree the bug is your fault.',
       },
       {
-        atS: 12.6,
+        atS: 13.5,
+        look: 'mira',
         speaker: 'MIRA',
         text: "I'm Mira. Three frames, eleven hours. It's not slow, it's a statement.",
       },
-      // needs Gigi's release
-      { atS: 16.9, speaker: 'GIGI', text: 'Drop your bag. The cowork is close. Meet me there.' },
-      { atS: 20.4, action: 'details-on' },
+      {
+        atS: 17.8,
+        look: 'gigi',
+        speaker: 'GIGI',
+        // needs Gigi's release
+        text: 'Drop your bag. The cowork is close. Meet me there.',
+      },
+      { atS: 22.3, action: 'details-on', look: 'free' },
     ],
   },
   {
     id: 'pablo',
-    endS: 14.5,
+    endS: 16.2,
     steps: [
+      { atS: 0, look: 'gigi', ifFlag: 'gigi-dropped' },
       // needs Gigi's release
-      { atS: 0, speaker: 'GIGI', text: 'Shortcut. Do not ask.', ifFlag: 'gigi-dropped' },
+      { atS: 0.5, speaker: 'GIGI', text: 'Shortcut. Do not ask.', ifFlag: 'gigi-dropped' },
+      { atS: 3.2, look: 'pablo' },
       {
-        atS: 2.4,
+        atS: 3.8,
         speaker: 'PABLO',
         text: 'Hola! I run the weeks here. Most people find the bakery first.',
       },
       {
-        atS: 6.4,
+        atS: 7.8,
         speaker: 'PABLO',
         text: 'House rules: ship on Friday, walk on Monday, table tennis is mandatory.',
       },
-      { atS: 10.8, speaker: 'PABLO', text: 'The table is free. Show me your backhand.' },
+      { atS: 12.2, speaker: 'PABLO', text: 'The table is free. Show me your backhand.' },
     ],
   },
 ];

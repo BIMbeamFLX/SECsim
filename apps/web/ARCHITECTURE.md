@@ -133,7 +133,15 @@ when the camera or the light moved.
   posts.
 - camera (`player/camera.ts`): colliders pull the camera in; foliage, the ship and props
   (`CONFIG.camera.softOccluderRoots`) are cut away through the near plane
-  (`player/occlusion.ts`).
+  (`player/occlusion.ts`). Wall colliders end at the wall top, so roof volumes from the
+  footprints (eaves, highest possible ridge, flat roofs only a parapet, courtyards open) pull
+  it in too. A camera pushed against a wall slides further in while it would hang at awning
+  height within 1.2 m of a facade, and its near plane moves to 1 m.
+- guided shots: `rig.setGuide({ eye, look })` blends the view into a story shot (0.9 s),
+  pans between close poses and cuts between far ones; `setGuide(null)` gives it back. Look,
+  zoom or walking 1.2 m ends a shot at once until the next null. A shot whose subject hides
+  behind foliage the near plane cannot cut, or that a wall would pull in, turns about the
+  subject to the nearest clear view (`GUIDE.turnsRad`, up to 1.05 rad).
 - markers: the light pillar fades out near its axis, a ground ring marks the spot; labels are
   depth-tested, so walls and buildings hide them (Felix 2026-11-21), lifted clear of the roofs
   at their axis (`labelLiftM`), sized by distance (`labelScale`) and decluttered in screen
@@ -313,6 +321,11 @@ kept in `localStorage` `secsim.story.v1`; a start without the intro resumes at
 `go-to-cowork` or `play-match`. The intro handover calls `story.arrival` (beginRide,
 beginPlay, hint, say, standGigi). Another system ends an objective with
 `game.story.complete(id)`; the end of a table tennis match ends "Play a match".
+Beat steps carry `look` (gigi, kai, mira, pablo, door, or free): the director keeps the
+subject, `storyShot` in `logic.ts` turns it into a pose (figures in a three-quarter view from
+the player's side, the flatmates and the door from the street) and the camera rig shows it. A
+look comes before a figure's first line and holds until its last line is over;
+`tests/story-camera.test.ts` checks that every speaking figure is in frame.
 
 ## Minigames and collectibles (`src/minigames`, `src/collectibles`)
 

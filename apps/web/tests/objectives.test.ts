@@ -365,7 +365,9 @@ describe('story director', () => {
     expect(world.seated).toBe(false);
     expect(world.where.get('gigi')).toEqual({ x: 3, z: 892 });
     expect(world.beacon).toBeNull();
-    run(story, 21, { x: 5, z: 892, speed: 0, riding: false });
+    expect(story.shot()).toBe('gigi');
+    run(story, 23, { x: 5, z: 892, speed: 0, riding: false });
+    expect(story.shot()).toBeNull();
     expect(world.log).toContain('toast New item: flat key');
     expect(world.doorOpen).toBe(true);
     expect(world.hidden.get('kai')).toBe(false);
@@ -386,7 +388,7 @@ describe('story director', () => {
     // At the cowork Pablo takes over and points at the table.
     run(story, 0.2, { x: 174, z: 736, speed: 3, riding: false });
     expect(story.state().beat).toBe('pablo');
-    run(story, 15, { x: 174, z: 736, speed: 0, riding: false });
+    run(story, 17, { x: 174, z: 736, speed: 0, riding: false });
     expect(world.said.some((line) => line === 'GIGI: Shortcut. Do not ask.')).toBe(true);
     expect(world.said.some((line) => line.startsWith('PABLO: '))).toBe(true);
     expect(story.state().objective).toBe('play-match');

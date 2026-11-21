@@ -339,7 +339,7 @@ export async function createGame(
   const warn = (message: string): void => showHudWarning(hudContainer, message);
   const avatar = createBuilderAvatar(assetBase, warn);
   scene.add(avatar.object);
-  const rig = createCameraRig(camera, physics, grid, player.collider, scene);
+  const rig = createCameraRig(camera, physics, grid, player.collider, scene, data.buildings);
   const input = createInput(canvas);
   // The HUD names the nearest place by the distance to its marker, not to its OSM point.
   const markedPlaces = data.locations.map((l) => ({ ...l, ...placeMarker(l, placeGround) }));
@@ -396,6 +396,8 @@ export async function createGame(
       return typeof at?.x === 'number' && typeof at.z === 'number' ? { x: at.x, z: at.z } : null;
     },
     dropPassenger: () => arrival.dropPassenger(),
+    // Beats frame the speaker; look or move input hands the view straight back.
+    guide: (pose) => rig.setGuide(pose),
   });
   const arrival = createArrivalTarget({
     scene,
@@ -427,6 +429,8 @@ export async function createGame(
     award: (id) => shelf.award(id),
     // Any finished match counts for "Play a match", won or lost.
     onMatchEnd: () => story.complete('play-match'),
+    // Pablo's farewell after Esc goes to the subtitles, the prompt line keeps the E hint.
+    say: (speaker, text) => story.arrival.say(speaker, text),
   });
   if (options.photo) rig.setPhoto(options.photo);
   const viewDirection = new Vector3();

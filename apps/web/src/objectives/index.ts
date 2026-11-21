@@ -9,13 +9,21 @@ import { type Beacon, createBeacon } from '../cinematic/scenes/arrival/props';
 import type { NpcSystem } from '../npc/system';
 import type { WorldData } from '../world/format';
 import { setSuppressedMarkerLabels } from '../world/layers/markers';
-import { STORY } from './data';
+import { SHOT, STORY } from './data';
 import { createStoryDirector, type StoryDirector, type StoryState } from './director';
 import { createFlatDoor } from './door';
-import { type GroundPoint, nearestWallSpot } from './logic';
+import {
+  type GroundPoint,
+  nearestWallSpot,
+  type Point3,
+  type ShotPose,
+  type ShotStage,
+  storyShot,
+} from './logic';
 import { type CompactHud, createStoryView } from './view';
 
 export type { StoryState } from './director';
+export type { ShotPose } from './logic';
 
 /** What the story needs from the game. */
 export interface StoryOptions {
@@ -34,6 +42,8 @@ export interface StoryOptions {
   dropPassenger(): GroundPoint | null;
   /** Default window.localStorage; null keeps no progress. */
   storage?: Storage | null;
+  /** Hand a story shot to the camera, or null to give the view back to the player. */
+  guide?(pose: ShotPose | null): void;
 }
 
 /** Player state the game passes each frame. */
@@ -86,6 +96,28 @@ export function createStory(options: StoryOptions): Story {
     door.object.position.set(x, ground - 0.04, z);
     door.object.rotation.y = doorSpot.yaw;
     scene.add(door.object);
+  }
+
+  const doorAt = doorSpot ? { ...doorSpot, y: door.object.position.y } : null;
+  const stage: ShotStage = {
+    figure(id: string): Point3 | null {
+      const npc = options.npcs.list().find((item) => item.id === id);
+      return npc?.visible ? { x: npc.x, y: npc.y, z: npc.z } : null;
+    },
+    door: doorAt,
+    player: { x: 0, z: 0 },
+  };
+  let guiding = false;
+  /** Pass the director's shot to the camera; nothing is guided while a cinematic runs. */
+  function guide(frame: StoryFrame): void {
+    if (!options.guide) return;
+    const subject = frame.cinematic ? null : director.shot();
+    stage.player.x = frame.x;
+    stage.player.z = frame.z;
+    const pose = subject ? storyShot(subject, stage, SHOT) : null;
+    if (!pose && !guiding) return;
+    options.guide(pose);
+    guiding = pose !== null;
   }
 
   let beacon: Beacon | null = null;
@@ -145,6 +177,7 @@ export function createStory(options: StoryOptions): Story {
     update(dt: number, frame: StoryFrame): void {
       elapsed += dt;
       director.update(dt, frame, frame.cinematic);
+      guide(frame);
       view.update(dt);
       door.update(dt);
       if (beacon) {
@@ -157,6 +190,7 @@ export function createStory(options: StoryOptions): Story {
     complete: (id) => director.complete(id),
     state: () => director.state(),
     dispose(): void {
+      if (guiding) options.guide?.(null);
       hideBeacon();
       setSuppressedMarkerLabels(scene, []);
       door.dispose();

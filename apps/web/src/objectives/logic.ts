@@ -45,6 +45,8 @@ export interface BeatStep {
   action?: string;
   /** Only played if this story flag is set, e.g. "gigi-dropped". */
   ifFlag?: string;
+  /** From here on the camera frames this subject; "free" hands the camera back. */
+  look?: ShotSubject | 'free';
 }
 
 /** A short scripted moment, e.g. moving into the flat. */
@@ -271,4 +273,98 @@ export function parseStoredObjective(text: string | null, ids: readonly string[]
   if (text === null) return null;
   const id = text.trim();
   return ids.includes(id) ? id : null;
+}
+
+/** What a guided story shot frames: a figure, or the flat's door with both flatmates. */
+export type ShotSubject = 'gigi' | 'kai' | 'mira' | 'pablo' | 'door';
+
+/** A point in the local frame, metres; y up. */
+export interface Point3 extends GroundPoint {
+  y: number;
+}
+
+/** A camera pose of a story shot: where the eye is and what it looks at. */
+export interface ShotPose {
+  eye: Point3;
+  look: Point3;
+}
+
+/** Framing of the story shots. */
+export interface ShotFraming {
+  /** Eye distance from the framed figure's head, metres. */
+  figureM: number;
+  /** Eye distance from the door group, metres. */
+  doorM: number;
+  /** Height of the look-at point above a figure's feet, metres. */
+  headM: number;
+  /** Height of the look-at point in front of the door, metres. */
+  doorLookM: number;
+  /** Eye height above the look-at point, metres. */
+  liftM: number;
+  /** The eye swings this far off the door's normal, radians, for a three-quarter view. */
+  sideRad: number;
+  /** The same for a figure talking to the player: wide enough to keep the player's head clear. */
+  talkSideRad: number;
+}
+
+/** Where the figures and the door of a story moment stand. */
+export interface ShotStage {
+  /** Feet of a visible figure, or null if it is hidden or unknown. */
+  figure(id: string): Point3 | null;
+  /** The flat's door on its wall, with the ground height in front of it; null without one. */
+  door: (WallSpot & { y: number }) | null;
+  /** The player, whom figures turn to; the camera sits on the player's side of them. */
+  player: GroundPoint;
+}
+
+function towards(from: GroundPoint, to: GroundPoint, fallbackYaw: number): number {
+  const dx = to.x - from.x;
+  const dz = to.z - from.z;
+  return Math.hypot(dx, dz) > 0.2 ? Math.atan2(dx, dz) : fallbackYaw;
+}
+
+/** The eye at distance m from look along yaw (0 is +z), lifted by liftM. */
+function eyeFrom(look: Point3, yaw: number, m: number, liftM: number): Point3 {
+  return { x: look.x + Math.sin(yaw) * m, y: look.y + liftM, z: look.z + Math.cos(yaw) * m };
+}
+
+/** Out of the door: the side of the door normal the player is on gets the eye. */
+function sideTowards(door: WallSpot, player: GroundPoint): number {
+  const dx = player.x - door.x;
+  const dz = player.z - door.z;
+  return Math.cos(door.yaw) * dx - Math.sin(door.yaw) * dz < 0 ? -1 : 1;
+}
+
+/**
+ * Pose of a story shot: a figure from the player's side in a three-quarter view, or the door
+ * with the flatmates from the street. Null if the subject cannot be seen right now.
+ */
+export function storyShot(
+  subject: ShotSubject,
+  stage: ShotStage,
+  framing: ShotFraming,
+): ShotPose | null {
+  const door = stage.door;
+  if (subject === 'door') {
+    if (!door) return null;
+    const front = 0.9;
+    const look = {
+      x: door.x + Math.sin(door.yaw) * front,
+      y: door.y + framing.doorLookM,
+      z: door.z + Math.cos(door.yaw) * front,
+    };
+    const yaw = door.yaw + sideTowards(door, stage.player) * framing.sideRad;
+    return { eye: eyeFrom(look, yaw, framing.doorM, framing.liftM), look };
+  }
+  const feet = stage.figure(subject);
+  if (!feet) return null;
+  const look = { x: feet.x, y: feet.y + framing.headM, z: feet.z };
+  let yaw: number;
+  if ((subject === 'kai' || subject === 'mira') && door) {
+    // Flatmates stand in front of the door and face the street: film them from there.
+    yaw = door.yaw + sideTowards(door, stage.player) * framing.sideRad;
+  } else {
+    yaw = towards(feet, stage.player, 0) + framing.talkSideRad;
+  }
+  return { eye: eyeFrom(look, yaw, framing.figureM, framing.liftM), look };
 }

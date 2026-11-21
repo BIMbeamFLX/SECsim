@@ -15,6 +15,7 @@ import {
   type ObjectiveTarget,
   parseStoredObjective,
   type RideLine,
+  type ShotSubject,
   stepsBetween,
   type WallSpot,
 } from './logic';
@@ -71,6 +72,8 @@ export interface StoryState {
   /** Metres travelled during the active objective. */
   travelledM: number;
   gigiInTrailer: boolean;
+  /** Subject the camera frames during a beat, or null while the player owns the view. */
+  shot: ShotSubject | null;
 }
 
 /** The running story. */
@@ -89,6 +92,8 @@ export interface StoryDirector {
   objective(): { text: string; distanceM: number } | null;
   /** Hint line for the HUD prompt slot, or null. */
   prompt(): string | null;
+  /** Subject the camera should frame now, or null: the player owns the view. */
+  shot(): ShotSubject | null;
   /** End an objective from outside, e.g. after a match; false if it is not active. */
   complete(id: string): boolean;
   state(): StoryState;
@@ -133,6 +138,7 @@ export function createStoryDirector(
   let gigiInTrailer = false;
   let beaconAt: GroundPoint | null = null;
   let beaconFor: string | null = null;
+  let shot: ShotSubject | null = null;
 
   placeFlatmates();
 
@@ -160,6 +166,8 @@ export function createStoryDirector(
   }
 
   function handle(events: readonly ChainEvent[]): void {
+    // Every change of objective or beat hands the camera back first.
+    if (events.length > 0) shot = null;
     for (const event of events) {
       if (event.type === 'start') {
         const def = chain.active;
@@ -219,6 +227,7 @@ export function createStoryDirector(
     const from = beatT;
     beatT += dt;
     for (const step of stepsBetween(beat, from, beatT, flags)) {
+      if (step.look !== undefined) shot = step.look === 'free' ? null : step.look;
       if (step.action !== undefined) runAction(step.action);
       if (step.speaker !== undefined && step.text !== undefined) say(step.speaker, step.text);
     }
@@ -312,6 +321,7 @@ export function createStoryDirector(
       return { text: def.text, distanceM };
     },
     prompt: () => hintText,
+    shot: () => shot,
     complete(id: string): boolean {
       const events = chain.complete(id);
       handle(events);
@@ -325,6 +335,7 @@ export function createStoryDirector(
         flags: [...flags],
         travelledM,
         gigiInTrailer,
+        shot,
       };
     },
   };

@@ -221,3 +221,244 @@ export function createSoftOccluderProbe(
     },
   };
 }
+
+/** Space above a building's walls that its roof may fill: eaves, slopes, ridge. */
+export interface RoofVolume {
+  ring: readonly (readonly [number, number])[];
+  /** Courtyards: open to the sky, roofed only along their edge. */
+  holes: readonly (readonly (readonly [number, number])[])[];
+  /** Lowest point of the eaves, metres. */
+  bottomY: number;
+  /** Highest point the roof can reach, metres. */
+  topY: number;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+/** A building as the roof estimate needs it: outline, wall top and tags. */
+export interface RoofFootprint {
+  ring: readonly (readonly [number, number])[];
+  holes?: readonly (readonly (readonly [number, number])[])[];
+  /** Height of the wall top (the eave line), metres. */
+  wallTopY: number;
+  heightM: number;
+  levels?: number;
+  roofShape?: string;
+}
+
+/** Roof shape limits of the buildings layer (buildings/style.ts and roof.ts). */
+export const ROOF_LIMITS = {
+  /** Largest eave overhang beyond the wall, metres. */
+  overhangM: 0.55,
+  /** Steepest pitch, rise over run (churches). */
+  pitchTan: 0.62,
+  /** Largest rise of a pitched roof above its eave, metres. */
+  maxRiseM: 4.5,
+  /** Drop of the eave edge below the wall top, metres. */
+  eaveDropM: 0.4,
+  /** Parapets and roof structures on a flat roof, metres. */
+  flatTopM: 1.2,
+  /** Buildings this tall, or with this many levels, always get a flat roof. */
+  flatHeightM: 19,
+  flatLevels: 6,
+  /** Footprints smaller than this always get a flat roof, square metres. */
+  flatAreaM2: 14,
+} as const;
+
+/** Area and half the smaller side of the smallest edge-aligned box around a ring, metres. */
+export function ringBox(ring: readonly (readonly [number, number])[]): {
+  area: number;
+  halfW: number;
+} {
+  let area = Infinity;
+  let halfW = 0;
+  for (let i = 0; i < ring.length; i += 1) {
+    const [ax, az] = ring[i];
+    const [bx, bz] = ring[(i + 1) % ring.length];
+    const length = Math.hypot(bx - ax, bz - az);
+    if (length < 1e-6) continue;
+    const ux = (bx - ax) / length;
+    const uz = (bz - az) / length;
+    let minU = Infinity;
+    let maxU = -Infinity;
+    let minV = Infinity;
+    let maxV = -Infinity;
+    for (const [x, z] of ring) {
+      const u = (x - ax) * ux + (z - az) * uz;
+      const v = (z - az) * ux - (x - ax) * uz;
+      minU = Math.min(minU, u);
+      maxU = Math.max(maxU, u);
+      minV = Math.min(minV, v);
+      maxV = Math.max(maxV, v);
+    }
+    const boxArea = (maxU - minU) * (maxV - minV);
+    if (boxArea < area) {
+      area = boxArea;
+      halfW = Math.min(maxU - minU, maxV - minV) / 2;
+    }
+  }
+  return { area: Number.isFinite(area) ? area : 0, halfW };
+}
+
+/**
+ * The space a building's roof may fill above its walls. Colliders end at the wall top, so the
+ * camera uses this to stay out of eaves and pitched roofs. Flat roofs get only a parapet.
+ */
+export function roofVolume(building: RoofFootprint): RoofVolume | null {
+  const { ring } = building;
+  if (ring.length < 3 || !Number.isFinite(building.wallTopY)) return null;
+  const L = ROOF_LIMITS;
+  const box = ringBox(ring);
+  const flat =
+    building.roofShape === 'flat' ||
+    building.heightM >= L.flatHeightM ||
+    (building.levels ?? 0) >= L.flatLevels ||
+    box.area < L.flatAreaM2;
+  const rise = flat
+    ? L.flatTopM
+    : Math.min(L.maxRiseM, (box.halfW + L.overhangM) * L.pitchTan) + 0.3;
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  for (const [x, z] of ring) {
+    minX = Math.min(minX, x);
+    maxX = Math.max(maxX, x);
+    minZ = Math.min(minZ, z);
+    maxZ = Math.max(maxZ, z);
+  }
+  const o = L.overhangM;
+  return {
+    ring,
+    holes: building.holes ?? [],
+    bottomY: building.wallTopY - L.eaveDropM,
+    topY: building.wallTopY + rise,
+    minX: minX - o,
+    maxX: maxX + o,
+    minZ: minZ - o,
+    maxZ: maxZ + o,
+  };
+}
+
+function inRing(ring: readonly (readonly [number, number])[], x: number, z: number): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
+    const [xi, zi] = ring[i];
+    const [xj, zj] = ring[j];
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** Horizontal distance from (x, z) to the nearest edge of a ring, metres. */
+function ringGap(ring: readonly (readonly [number, number])[], x: number, z: number): number {
+  let best = Infinity;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
+    const [ax, az] = ring[j];
+    const [bx, bz] = ring[i];
+    const dx = bx - ax;
+    const dz = bz - az;
+    const lengthSq = dx * dx + dz * dz;
+    const along = lengthSq > 0 ? ((x - ax) * dx + (z - az) * dz) / lengthSq : 0;
+    const t = Math.min(Math.max(along, 0), 1);
+    best = Math.min(best, Math.hypot(ax + dx * t - x, az + dz * t - z));
+  }
+  return best;
+}
+
+function nearRing(
+  ring: readonly (readonly [number, number])[],
+  x: number,
+  z: number,
+  reach: number,
+): boolean {
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
+    const [ax, az] = ring[j];
+    const [bx, bz] = ring[i];
+    const dx = bx - ax;
+    const dz = bz - az;
+    const lengthSq = dx * dx + dz * dz;
+    const along = lengthSq > 0 ? ((x - ax) * dx + (z - az) * dz) / lengthSq : 0;
+    const t = Math.min(Math.max(along, 0), 1);
+    const ex = ax + dx * t - x;
+    const ez = az + dz * t - z;
+    if (ex * ex + ez * ez <= reach * reach) return true;
+  }
+  return false;
+}
+
+/** Whether (x, z) lies under the roof: inside the outline but not in a courtyard, or by an eave. */
+export function underRoof(volume: RoofVolume, x: number, z: number, reach: number): boolean {
+  if (nearRing(volume.ring, x, z, reach)) return true;
+  if (!inRing(volume.ring, x, z)) return false;
+  for (const hole of volume.holes) {
+    if (inRing(hole, x, z)) return nearRing(hole, x, z, reach);
+  }
+  return true;
+}
+
+/** Finds where a ray first enters a roof volume. */
+export interface RoofProbe {
+  /** Distance along the unit direction at which the ray enters a roof, or null. */
+  firstHit(
+    origin: { x: number; y: number; z: number },
+    dir: { x: number; y: number; z: number },
+    length: number,
+  ): number | null;
+  /** Horizontal distance from (x, z) to the nearest facade; exact up to FACADE_SEARCH_M. */
+  facadeGap(x: number, z: number): number;
+}
+
+/** Walls within this distance of a point are always found by facadeGap, metres. */
+export const FACADE_SEARCH_M = 1.5;
+
+/** Index roof volumes on a grid; the probe marches rays in stepM steps. */
+export function createRoofProbe(volumes: readonly RoofVolume[], cellM = 16, stepM = 0.2):
+  RoofProbe {
+  const cells = new Map<number, RoofVolume[]>();
+  const key = (cx: number, cz: number): number => (cx + 32768) * 65536 + (cz + 32768);
+  // Cells get each building with a margin, so facadeGap sees walls just across a cell edge.
+  const m = FACADE_SEARCH_M;
+  const cell = (value: number): number => Math.floor(value / cellM);
+  for (const volume of volumes) {
+    for (let cx = cell(volume.minX - m); cx <= cell(volume.maxX + m); cx++) {
+      for (let cz = cell(volume.minZ - m); cz <= cell(volume.maxZ + m); cz++) {
+        const list = cells.get(key(cx, cz));
+        if (list) list.push(volume);
+        else cells.set(key(cx, cz), [volume]);
+      }
+    }
+  }
+  const reach = ROOF_LIMITS.overhangM;
+  return {
+    firstHit(origin, dir, length): number | null {
+      for (let s = 0; s <= length; s += stepM) {
+        const x = origin.x + dir.x * s;
+        const y = origin.y + dir.y * s;
+        const z = origin.z + dir.z * s;
+        const list = cells.get(key(Math.floor(x / cellM), Math.floor(z / cellM)));
+        if (!list) continue;
+        for (const v of list) {
+          if (y < v.bottomY || y > v.topY) continue;
+          if (x < v.minX || x > v.maxX || z < v.minZ || z > v.maxZ) continue;
+          if (underRoof(v, x, z, reach)) return s;
+        }
+      }
+      return null;
+    },
+    facadeGap(x: number, z: number): number {
+      let best = Infinity;
+      for (const v of cells.get(key(Math.floor(x / cellM), Math.floor(z / cellM))) ?? []) {
+        const reach = Math.min(best, cellM);
+        if (x < v.minX - reach || x > v.maxX + reach || z < v.minZ - reach || z > v.maxZ + reach) {
+          continue;
+        }
+        best = Math.min(best, ringGap(v.ring, x, z));
+        for (const hole of v.holes) best = Math.min(best, ringGap(hole, x, z));
+      }
+      return best;
+    },
+  };
+}
