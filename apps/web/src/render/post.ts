@@ -87,7 +87,7 @@ const GRADE: GradeSettings = { warmth: 0.02, contrast: 0.06, saturation: 1.0, vi
  * which ignores the vertex shaders of sea, sky and clouds and blackened the sea.
  */
 export const POST_TIERS: Record<Quality, PostSettings> = {
-  low: { enabled: false, msaaSamples: 0, bloom: null, ambientOcclusion: null, grade: GRADE },
+  low: { enabled: true, msaaSamples: 2, bloom: null, ambientOcclusion: null, grade: GRADE },
   medium: {
     enabled: true,
     msaaSamples: 4,

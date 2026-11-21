@@ -26,6 +26,7 @@ import {
 import { DecalGeometry } from 'three/examples/jsm/geometries/DecalGeometry.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { addDistanceCull } from '../render/distanceCull';
 import { SCOOTER } from './config';
 import { BITCOIN_ORANGE, drawBitcoinLogo, drawPlate } from './logo';
 import { connectedComponents, partitionTriangles } from './split';
@@ -640,7 +641,9 @@ export async function loadScooterModel(url: string): Promise<ScooterModel> {
     rearRadiusM: layout.rearRadius,
     decalCount: decals.count,
     instantiate(): Group {
-      return root.clone(true);
+      const object = root.clone(true);
+      addDistanceCull(object, SCOOTER.cullDistanceM);
+      return object;
     },
     dispose(): void {
       for (const item of disposables) item.dispose();

@@ -33,7 +33,6 @@ import {
   splitLineAt,
 } from '../src/world/layers/roads/path';
 import {
-  buildStairColliders,
   buildStairRamps,
   buildSteps,
   layoutSteps,
@@ -492,10 +491,6 @@ describe('stairs', () => {
     expect(treads).toBe(steps.length);
     const half = new MeshBuilder();
     expect(buildSteps(plan, slope, half, (x) => x < 10)).toBeLessThan(steps.length);
-    const stairs = road('steps', [[0, 0], [20, 0]], { width_m: 2 });
-    const colliders = buildStairColliders([stairs, road('path', [[0, 5], [20, 5]])], slope);
-    expect(colliders).toHaveLength(1);
-    expect(colliders[0].vertices).toEqual(mesh.positions);
   });
 
   it('replaces a flight by a ramp through the tread centres', () => {
@@ -525,8 +520,9 @@ describe('stairs', () => {
     expect(ramp.vertices).toHaveLength(profile.length * 12);
     expect(ramp.indices).toHaveLength((profile.length - 1) * 18);
     expect(Math.max(...ramp.indices)).toBe(profile.length * 4 - 1);
-    const full = buildStairColliders([stairs], hill)[0];
-    expect(ramp.indices.length).toBeLessThan(full.indices.length / 4);
+    const treads = new MeshBuilder();
+    buildSteps(plan, hill, treads);
+    expect(ramp.indices.length).toBeLessThan(treads.toArrays().indices.length / 4);
     for (let k = 0; k < profile.length; k += 1) {
       const top = ramp.vertices[k * 12 + 1];
       expect(ramp.vertices[k * 12 + 4]).toBe(top);

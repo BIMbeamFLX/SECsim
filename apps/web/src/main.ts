@@ -3,6 +3,7 @@ import { startIntro } from './cinematic';
 import { CONFIG } from './config';
 import { installDebugApi, parseUrlOptions } from './debug';
 import { createGame } from './game';
+import { createLoadingProgress } from './ui/progress';
 import { loadWorld, worldBaseUrl } from './world/load';
 
 function requireElement<T extends HTMLElement>(id: string): T {
@@ -35,6 +36,7 @@ async function start(): Promise<void> {
         photo: options.photo ?? undefined,
         post: options.post,
         assetBaseUrl: import.meta.env.BASE_URL,
+        onProgress: createLoadingProgress(overlay),
       },
     );
     if (options.hideHud) game.hideHud(true);

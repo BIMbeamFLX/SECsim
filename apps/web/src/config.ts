@@ -48,7 +48,10 @@ export interface QualitySettings {
   maxTriangles: number;
   /** Draw calls for the whole frame, main pass. */
   maxDrawCalls: number;
-  /** Share of maxTriangles each layer may put in view at once. */
+  /**
+   * Share of maxTriangles each layer may put in view at once; the only budget source. Terrain,
+   * vegetation and backdrop scale their detail to it, the other layers are sized to stay below.
+   */
   layerTriangles: Record<LayerName, number>;
 }
 
@@ -102,9 +105,6 @@ export const CONFIG = {
     clearanceM: 0.35,
     /** Rate at which the camera eases back out after an obstruction, 1/s. */
     easeOutRate: 4,
-  },
-  render: {
-    toneMappingExposure: 0.55,
     /** Scene roots without colliders the camera clips away instead of pulling in for. */
     softOccluderRoots: ['vegetation', 'harbour', 'props'],
     /** Spread of the occlusion probe rays around the camera position, metres. */
@@ -119,6 +119,9 @@ export const CONFIG = {
     softKeepM: 1.4,
     /** Extra depth clipped beyond the point where an occluder starts, metres. */
     softMarginM: 0.5,
+  },
+  render: {
+    toneMappingExposure: 0.55,
     maxFrameDtS: 0.05,
     skyDomeScaleM: 20000,
     seaSizeM: 80000,
@@ -162,9 +165,6 @@ export const CONFIG = {
     pillarHeightM: 160,
     pillarRadiusM: 1.2,
     labelHeightM: 16,
-  },
-  defaultQuality: 'medium' as Quality,
-  quality: {
     /** Pillar is gone while the camera is closer to its axis than this, metres. */
     pillarHideM: 18,
     /** Pillar is at full strength from this camera distance on, metres. */
@@ -175,6 +175,9 @@ export const CONFIG = {
     ringWidthM: 0.7,
     /** Height of the ring above the ground, metres. */
     ringLiftM: 0.08,
+  },
+  defaultQuality: 'medium' as Quality,
+  quality: {
     low: {
       pixelRatioMax: 1,
       shadowRangeM: 70,
@@ -183,15 +186,15 @@ export const CONFIG = {
       textureSize: 256,
       anisotropy: 2,
       lod: { nearM: 120, midM: 400, farM: 1500 },
-      maxTriangles: 793000,
+      maxTriangles: 857000,
       maxDrawCalls: 300,
       layerTriangles: {
         sky: 1000,
         terrain: 230000,
         backdrop: 40000,
-        sea: 10000,
+        sea: 14000,
         harbour: 45000,
-        buildings: 220000,
+        buildings: 280000,
         roads: 100000,
         vegetation: 130000,
         props: 15000,
@@ -206,16 +209,16 @@ export const CONFIG = {
       textureSize: 512,
       anisotropy: 8,
       lod: { nearM: 200, midM: 700, farM: 3000 },
-      maxTriangles: 1965000,
+      maxTriangles: 1885000,
       maxDrawCalls: 600,
       layerTriangles: {
         sky: 2000,
         terrain: 450000,
         backdrop: 120000,
         sea: 40000,
-        harbour: 80000,
+        harbour: 100000,
         buildings: 400000,
-        roads: 350000,
+        roads: 250000,
         vegetation: 470000,
         props: 50000,
         markers: 3000,
@@ -229,16 +232,16 @@ export const CONFIG = {
       textureSize: 1024,
       anisotropy: 16,
       lod: { nearM: 350, midM: 1200, farM: 6000 },
-      maxTriangles: 3998000,
+      maxTriangles: 4128000,
       maxDrawCalls: 1200,
       layerTriangles: {
         sky: 4000,
         terrain: 880000,
         backdrop: 300000,
-        sea: 60000,
+        sea: 90000,
         harbour: 150000,
         buildings: 1000000,
-        roads: 350000,
+        roads: 450000,
         vegetation: 1100000,
         props: 150000,
         markers: 4000,

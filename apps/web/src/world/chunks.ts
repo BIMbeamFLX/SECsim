@@ -9,6 +9,7 @@ import {
   Vector3,
   type BufferGeometry,
   type Frustum,
+  type InstancedMesh,
   type Material,
   type Object3D,
 } from 'three';
@@ -242,12 +243,13 @@ export class ChunkGroup {
   }
 
   /**
-   * Remove the group from its parent and free geometries and materials of all levels.
-   * Textures are not touched: they belong to the texture registry.
+   * Remove the group from its parent and free geometries, materials and instance buffers of
+   * all levels. Textures are not touched: they belong to the texture registry.
    */
   dispose(): void {
     const geometries = new Set<BufferGeometry>();
     const materials = new Set<Material>();
+    const instanced: InstancedMesh[] = [];
     this.object.traverse((node) => {
       const mesh = node as Object3D & {
         geometry?: BufferGeometry;
@@ -256,9 +258,11 @@ export class ChunkGroup {
       if (mesh.geometry) geometries.add(mesh.geometry);
       if (Array.isArray(mesh.material)) for (const m of mesh.material) materials.add(m);
       else if (mesh.material) materials.add(mesh.material);
+      if ((node as InstancedMesh).isInstancedMesh) instanced.push(node as InstancedMesh);
     });
     for (const geometry of geometries) geometry.dispose();
     for (const material of materials) material.dispose();
+    for (const mesh of instanced) mesh.dispose();
     this.object.removeFromParent();
     this.object.clear();
     this.chunks.length = 0;

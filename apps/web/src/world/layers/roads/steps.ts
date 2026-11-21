@@ -210,27 +210,6 @@ export interface StairCollider {
   indices: Uint32Array;
 }
 
-/**
- * Collider meshes of all stairs, identical to what the roads layer renders. Without them the
- * player walks on the terrain below the treads, up to one riser lower.
- */
-export function buildStairColliders(
-  roads: readonly Road[],
-  groundAt: GroundAt,
-  options: PlanOptions = {},
-): StairCollider[] {
-  const out: StairCollider[] = [];
-  for (const plan of planRoads(roads, groundAt, options)) {
-    if (plan.mode !== 'steps') continue;
-    const builder = new MeshBuilder();
-    buildSteps(plan, groundAt, builder);
-    const arrays = builder.toArrays();
-    if (arrays.indices.length === 0) continue;
-    out.push({ id: plan.road.id, vertices: arrays.positions, indices: arrays.indices });
-  }
-  return out;
-}
-
 /** Largest height the ramp may deviate from the tread centres it replaces, metres. */
 export const RAMP_TOLERANCE_M = 0.05;
 /** Longest stretch of ramp without a cross-section, metres. */
@@ -252,7 +231,6 @@ function keepRampPoints(points: readonly RampStation[], tolerance: number): Ramp
     const a = points[from];
     const b = points[to];
     const span = Math.max(b.at - a.at, 1e-6);
- * At the foot of the flight it runs down to the ground, so there is no ledge to climb.
     let worst = tolerance;
     let index = -1;
     for (let k = from + 1; k < to; k += 1) {
@@ -274,6 +252,7 @@ function keepRampPoints(points: readonly RampStation[], tolerance: number): Ramp
 /**
  * Height profile of the ramp that stands in for a staircase: it passes through the centre of
  * every tread within RAMP_TOLERANCE_M, so a walker is at most half a riser off the drawn steps.
+ * At the foot of the flight it runs down to the ground, so there is no ledge to climb.
  */
 export function rampProfile(
   plan: RoadPlan,

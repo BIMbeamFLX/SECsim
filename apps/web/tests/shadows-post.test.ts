@@ -66,8 +66,9 @@ describe('clampLightDirection', () => {
 });
 
 describe('post settings', () => {
-  it('renders directly on low and adds stages with the tier', () => {
-    expect(POST_TIERS.low.enabled).toBe(false);
+  it('grades every tier and adds stages with the tier', () => {
+    expect(POST_TIERS.low.enabled).toBe(true);
+    expect(POST_TIERS.low.bloom).toBeNull();
     expect(POST_TIERS.medium.enabled).toBe(true);
     expect(POST_TIERS.medium.bloom).not.toBeNull();
   });

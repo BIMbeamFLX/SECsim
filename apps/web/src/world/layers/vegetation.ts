@@ -218,8 +218,9 @@ export function createVegetationLayer(): Layer {
       tufts.update(ctx.focus.x, ctx.focus.z);
 
       const total = near + far + tufts.triangles;
-      if (total > settings.triangleBudget) lodScale = Math.max(LOD_SCALE_MIN, lodScale * 0.94);
-      else if (total < settings.triangleBudget * 0.8) lodScale = Math.min(1, lodScale * 1.02);
+      const budget = ctx.settings.layerTriangles.vegetation;
+      if (total > budget) lodScale = Math.max(LOD_SCALE_MIN, lodScale * 0.94);
+      else if (total < budget * 0.8) lodScale = Math.min(1, lodScale * 1.02);
       root.userData.triangles = total;
       root.userData.lodScale = lodScale;
       root.userData.instances = scatter.instances;

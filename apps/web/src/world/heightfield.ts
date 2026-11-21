@@ -122,23 +122,6 @@ export function landcoverAt(grid: HeightGrid, x: number, z: number): number {
   return grid.landcover[r * grid.cols + c];
 }
 
-/** Bilinear road grading weight at (x, z), 0 (natural ground) .. 1 (carriageway). */
-export function roadWeightAt(grid: HeightGrid, x: number, z: number): number {
-  const mask = grid.roadmask;
-  if (!mask) return 0;
-  const u = Math.min(Math.max((x + grid.sizeX / 2) / grid.cellX, 0), grid.cols - 1);
-  const v = Math.min(Math.max((z + grid.sizeZ / 2) / grid.cellZ, 0), grid.rows - 1);
-  const col = Math.min(Math.floor(u), grid.cols - 2);
-  const row = Math.min(Math.floor(v), grid.rows - 2);
-  const fx = u - col;
-  const fz = v - row;
-  const base = row * grid.cols + col;
-  const north = mask[base] + (mask[base + 1] - mask[base]) * fx;
-  const below = base + grid.cols;
-  const south = mask[below] + (mask[below + 1] - mask[below]) * fx;
-  return (north + (south - north) * fz) / 255;
-}
-
 /** Whether (x, z) is open water: nearest node is sea, or the ground is at the waterline. */
 export function isSea(grid: HeightGrid, x: number, z: number): boolean {
   if (landcoverAt(grid, x, z) === Landcover.Sea) return true;

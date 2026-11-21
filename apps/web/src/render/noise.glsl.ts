@@ -103,19 +103,6 @@ vec3 secTriplanarNormal(
 }
 `;
 
-/**
- * Breaks up visible texture tiling: blends two samples at different scales by a noise mask.
- * Needs NOISE_GLSL.
- */
-export const DETILE_GLSL = /* glsl */ `
-vec4 secDetile(sampler2D tex, vec2 uv) {
-  float mask = smoothstep(0.35, 0.65, secNoise2(uv * 0.37));
-  vec4 a = texture2D(tex, uv);
-  vec4 b = texture2D(tex, uv * 0.731 + vec2(0.37, 0.61));
-  return mix(a, b, mask);
-}
-`;
-
 /** Vertex stage: declares and writes vSecWorldPos and vSecWorldNormal. */
 export const WORLD_VARYINGS_VERTEX_PARS = /* glsl */ `
 varying vec3 vSecWorldPos;

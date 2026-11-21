@@ -6,6 +6,8 @@ export const SCOOTER = {
   lengthM: 1.8,
   /** Distance between the wheel contact points, metres. */
   wheelbaseM: 1.25,
+  /** Beyond this camera distance a scooter (and its rider) is not drawn, metres. */
+  cullDistanceM: 300,
   drive: {
     maxSpeedMps: 16,
     boostSpeedMps: 22,
@@ -67,8 +69,6 @@ export const SCOOTER = {
     probeSideM: 0.25,
     /** Share of the wanted travel below which a step counts as an impact. */
     impactRatio: 0.75,
-  },
-  rider: {
     /**
      * Highest a surface may lie above the wheels and still carry them, metres: above a kerb
      * and the climb of one long time step, below the parapet of a bridge.
@@ -76,6 +76,8 @@ export const SCOOTER = {
     stepUpM: 0.85,
     /** Largest gap between the scooter and the ground below it that counts as contact, metres. */
     groundContactM: 0.1,
+  },
+  rider: {
     /** Largest distance between figure and scooter for mounting, metres. */
     mountRadiusM: 2.5,
     /** Distance of the dismount spots from the scooter centre, metres. */

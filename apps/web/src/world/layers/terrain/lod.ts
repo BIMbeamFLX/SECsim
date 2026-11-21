@@ -18,13 +18,6 @@ export const LOD_TOLERANCE: Record<Quality, number> = {
   high: 0.0003,
 };
 
-/** Triangles of terrain allowed in view; the tier budget from the config caps it further. */
-export const TERRAIN_TRIANGLES: Record<Quality, number> = {
-  low: 230000,
-  medium: 450000,
-  high: 880000,
-};
-
 /** Strides offered when the finest allowed stride is minStride. */
 export function lodStrides(minStride: number): number[] {
   const strides = LOD_STRIDES.filter((stride) => stride >= minStride);

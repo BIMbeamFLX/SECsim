@@ -75,6 +75,19 @@ export function outlineKey(building: Building): string {
   return `${building.ring.length}:${first[0]},${first[1]}:${mid[0]},${mid[1]}`;
 }
 
+/**
+ * Whether a block of far massing shows at a camera distance: beyond the hand-over from its
+ * chunks (with hysteresis) and inside farM, where the chunks themselves end.
+ */
+export function isBlockShown(
+  distance: number,
+  midM: number,
+  farM: number,
+  active: boolean,
+): boolean {
+  return distance / midM > (active ? BLOCK_LEAVE : BLOCK_ENTER) && distance < farM;
+}
+
 
 /** Far massing of several chunks in one mesh. */
 interface Block {
@@ -137,6 +150,8 @@ export function createBuildingsLayer(): Layer {
   let sinceRefresh = 0;
   let states: ChunkState[] = [];
   let blocks: Block[] = [];
+  /** Farthest distance at which chunks and blocks draw, metres. */
+  let farLimit = Infinity;
   const closest = new Vector3();
   let groundAt: ((x: number, z: number) => number) | null = null;
   const frustum = new Frustum();
@@ -205,7 +220,7 @@ export function createBuildingsLayer(): Layer {
 
       group = new ChunkGroup({ name: 'buildings', cullMarginM: 120 });
       const lod = ctx.settings.lod;
-      const farLimit = ctx.quality === 'low' ? lod.farM * 2.5 : Infinity;
+      farLimit = ctx.quality === 'low' ? lod.farM * 2.5 : Infinity;
       states = [];
       const buckets = groupByChunk(plans, (plan) => plan, CONFIG.world.chunkSizeM);
       for (const bucket of buckets) {
@@ -233,32 +248,30 @@ export function createBuildingsLayer(): Layer {
         states.push({ chunk, plans: bucket.items, holders, built: [false, false], far });
       }
       blocks = [];
-      if (ctx.quality !== 'low') {
-        const byBlock = new Map<string, { plans: BuildingPlan[]; members: Chunk[] }>();
-        buckets.forEach((bucket, i) => {
-          const bx = Math.floor(bucket.cx / BLOCK_CHUNKS);
-          const key = `${bx}:${Math.floor(bucket.cz / BLOCK_CHUNKS)}`;
-          let entry = byBlock.get(key);
-          if (!entry) {
-            entry = { plans: [], members: [] };
-            byBlock.set(key, entry);
-          }
-          entry.plans.push(...bucket.items);
-          entry.members.push(states[i].chunk);
-        });
-        for (const [key, entry] of byBlock) {
-          if (entry.members.length < 2) continue;
-          const mesh = new Mesh(
-            buildingGeometry(buildBuildingMesh(entry.plans, 2, ctx.heightAt)),
-            material,
-          );
-          mesh.name = `buildings-block-${key}`;
-          mesh.receiveShadow = true;
-          mesh.visible = false;
-          group.object.add(mesh);
-          const box = mesh.geometry.boundingBox?.clone() ?? new Box3();
-          blocks.push({ mesh, box, members: entry.members, active: false });
+      const byBlock = new Map<string, { plans: BuildingPlan[]; members: Chunk[] }>();
+      buckets.forEach((bucket, i) => {
+        const bx = Math.floor(bucket.cx / BLOCK_CHUNKS);
+        const key = `${bx}:${Math.floor(bucket.cz / BLOCK_CHUNKS)}`;
+        let entry = byBlock.get(key);
+        if (!entry) {
+          entry = { plans: [], members: [] };
+          byBlock.set(key, entry);
         }
+        entry.plans.push(...bucket.items);
+        entry.members.push(states[i].chunk);
+      });
+      for (const [key, entry] of byBlock) {
+        if (entry.members.length < 2) continue;
+        const mesh = new Mesh(
+          buildingGeometry(buildBuildingMesh(entry.plans, 2, ctx.heightAt)),
+          material,
+        );
+        mesh.name = `buildings-block-${key}`;
+        mesh.receiveShadow = true;
+        mesh.visible = false;
+        group.object.add(mesh);
+        const box = mesh.geometry.boundingBox?.clone() ?? new Box3();
+        blocks.push({ mesh, box, members: entry.members, active: false });
       }
       ctx.scene.add(group.object);
     },
@@ -300,8 +313,8 @@ export function createBuildingsLayer(): Layer {
 
       for (const block of blocks) {
         block.box.clampPoint(ctx.camera.position, closest);
-        const reach = closest.distanceTo(ctx.camera.position) / lod.midM;
-        block.active = reach > (block.active ? BLOCK_LEAVE : BLOCK_ENTER);
+        const distance = closest.distanceTo(ctx.camera.position);
+        block.active = isBlockShown(distance, lod.midM, farLimit, block.active);
         block.mesh.visible = block.active;
         if (!block.active) continue;
         for (const chunk of block.members) {

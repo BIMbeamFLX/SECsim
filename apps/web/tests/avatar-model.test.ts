@@ -1,6 +1,7 @@
 import { Bone, BoxGeometry, Group, Mesh, MeshBasicMaterial, Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { createCharacterAvatar } from '../src/player/avatar';
+import { culledContent } from '../src/render/distanceCull';
 import { findJoints, type JointKey } from '../src/player/avatar/joints';
 import { type FootSample, groundSpeed } from '../src/player/avatar/locomotion';
 import { applyDepthFix, type CharacterModel } from '../src/player/avatar/model';
@@ -61,13 +62,13 @@ describe('createCharacterAvatar', () => {
     const avatar = createCharacterAvatar({ name: 'stub', url: 'stub.glb', heightM: 1.7, load });
     expect(load).toHaveBeenCalledWith('stub.glb', 1.7, undefined);
     expect(avatar.info()).toMatchObject({ model: 'placeholder', loaded: false, clip: 'none' });
-    expect(avatar.object.children).toHaveLength(1);
+    expect(culledContent(avatar.object)?.children).toHaveLength(1);
     avatar.setPose('ride');
     avatar.update(0.016, { x: 1, y: 2, z: 3, speed: 0, heading: 0, onGround: true });
     expect(avatar.object.position.toArray()).toEqual([1, 2, 3]);
 
     expect(await avatar.ready).toBe(true);
-    expect(avatar.object.children).toEqual([model.object]);
+    expect(culledContent(avatar.object)?.children).toEqual([model.object]);
     const info = avatar.info();
     expect(info).toMatchObject({ model: 'stub', loaded: true, failed: false, stance: 'ride' });
     expect(info.clip).toBe('ride');
@@ -100,7 +101,7 @@ describe('createCharacterAvatar', () => {
       'Avatar "gone" could not be loaded: file is missing or not a glTF',
     );
     expect(avatar.info()).toMatchObject({ model: 'placeholder', loaded: false, failed: true });
-    expect(avatar.object.children).toHaveLength(1);
+    expect(culledContent(avatar.object)?.children).toHaveLength(1);
     expect(() => {
       avatar.setPose('ride');
       avatar.setHeadYaw(0.3);

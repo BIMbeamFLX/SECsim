@@ -30,7 +30,9 @@ import { nearestWalkable, resolveArrival } from './player/shore';
 import { createPostPipeline, POST_TIERS, type PostSettings } from './render/post';
 import { measureObjects, type RenderStats } from './render/stats';
 import { textures } from './render/textures';
+import { precompileScene } from './render/warmup';
 import { createHud } from './ui/hud';
+import { type LoadProgress, stepShare, yieldToPaint } from './ui/progress';
 import { createRng } from './util/random';
 import { createVehicles, type ScooterDebugApi } from './vehicles';
 import { SCOOTER } from './vehicles/config';
@@ -91,6 +93,8 @@ export interface GameOptions {
   post?: boolean;
   /** App base URL for optional assets (texture overrides); default "./". */
   assetBaseUrl?: string;
+  /** Reports loading steps until the first frame can render without stalls. */
+  onProgress?: LoadProgress;
 }
 
 /** The game's view while a cinematic plays in the world (src/cinematic). */
@@ -151,8 +155,11 @@ export interface Game {
   dispose(): void;
 }
 
-/** Post settings of the tier that renders directly. */
-const POST_OFF = POST_TIERS.low;
+/** Post settings for ?post=0: the low tier, rendered directly without any pass. */
+const POST_OFF: PostSettings = { ...POST_TIERS.low, enabled: false };
+
+/** Shares of the loading work: physics and textures, then layers, then shader programs. */
+const LOAD_SHARE = { layers: 0.15, shaders: 0.7 } as const;
 
 /** Input while a cinematic plays: nothing pressed. */
 const IDLE_INPUT: InputState = {
@@ -189,6 +196,8 @@ export async function createGame(
   initialQuality: Quality = CONFIG.defaultQuality,
   options: GameOptions = {},
 ): Promise<Game> {
+  const progress = options.onProgress ?? ((): void => {});
+  progress('physics', 0);
   await initRapier();
   const grid = gridFromWorld(data);
   const physics = createPhysicsWorld(
@@ -224,6 +233,7 @@ export async function createGame(
   const assetBase = options.assetBaseUrl ?? './';
   textures.setMaxAnisotropy(renderer.capabilities.getMaxAnisotropy());
   textures.setDefaultQuality(initialQuality);
+  progress('textures', 0.1);
   await textures.loadOverrides(`${assetBase}${CONFIG.world.textureDir}`);
   const windTo = MathUtils.degToRad(CONFIG.weather.windFromDeg + 180);
   const startHours = options.hours ?? CONFIG.time.startHours;
@@ -317,6 +327,7 @@ export async function createGame(
     },
     nearestFree: (x, z) => nearestWalkable(grid, x, z, undefined, isBlocked),
     onError: warn,
+    labelsHidden: () => ctx.labelsHidden === true,
   });
   const vehicles = await createVehicles({
     scene,
@@ -327,7 +338,6 @@ export async function createGame(
     player,
     avatar,
     isBlocked,
-    labelsHidden: () => ctx.labelsHidden === true,
     modelUrl: `${assetBase}${SCOOTER.modelPath}`,
     spawn,
     rng: ctx.rng('vehicles'),
@@ -404,7 +414,10 @@ export async function createGame(
   async function buildLayers(): Promise<void> {
     const next = await createLayers(options.layers);
     layerRoots.clear();
-    for (const layer of next) {
+    for (const [index, layer] of next.entries()) {
+      const done = index / Math.max(next.length, 1);
+      progress(layer.name, stepShare(LOAD_SHARE.layers, LOAD_SHARE.shaders, done));
+      await yieldToPaint();
       const before = new Set(scene.children);
       await layer.init(ctx);
       layerRoots.set(
@@ -418,6 +431,19 @@ export async function createGame(
   const postTier = (quality: Quality): Quality | PostSettings =>
     options.post === false ? POST_OFF : quality;
   let post = createPostPipeline(renderer, scene, camera, postTier(ctx.quality));
+
+  /** Link all shader programs of the scene; no frame renders meanwhile. */
+  async function warmUp(): Promise<void> {
+    progress('shaders', LOAD_SHARE.shaders);
+    await yieldToPaint();
+    updateFocus();
+    for (const layer of layers) layer.update?.(0, ctx);
+    camera.updateMatrixWorld();
+    await precompileScene(renderer, scene, camera, post.enabled, (step, done, total) =>
+      progress(`${step} ${done}/${total}`, stepShare(LOAD_SHARE.shaders, 1, done / total)),
+    );
+  }
+  await warmUp();
 
   /** Main pass statistics per layer; objects added to the scene after init count as "other". */
   function layerStats(): Record<string, RenderStats> {
@@ -438,6 +464,8 @@ export async function createGame(
   let triangles = 0;
   let last = performance.now();
   let running = true;
+  /** True while setQuality rebuilds the layers: frames skip rendering until shaders are linked. */
+  let paused = false;
 
   function frame(now: number): void {
     if (!running) return;
@@ -476,7 +504,7 @@ export async function createGame(
     updateFocus();
     for (const layer of layers) layer.update?.(dt, ctx);
 
-    if (!cinematic || cinematic.render) post.render(dt);
+    if (!paused && (!cinematic || cinematic.render)) post.render(dt);
     drawCalls = renderer.info.render.calls;
     triangles = renderer.info.render.triangles;
     const vehicleHud = vehicles.hud();
@@ -574,22 +602,29 @@ export async function createGame(
     },
     hideHud(hidden: boolean): void {
       hudHidden = hidden;
+      ctx.labelsHidden = hidden;
       hudContainer.style.visibility = hidden || cinematic ? 'hidden' : '';
     },
     setQuality(quality: Quality): Promise<void> {
       rebuilding = rebuilding.then(async () => {
         if (quality === ctx.quality) return;
-        ctx.quality = quality;
-        ctx.settings = CONFIG.quality[quality];
-        const old = layers;
-        layers = [];
-        for (const layer of old) layer.dispose();
-        textures.setDefaultQuality(quality);
-        textures.releaseExcept(quality);
-        resize();
-        await buildLayers();
-        post.dispose();
-        post = createPostPipeline(renderer, scene, camera, postTier(quality));
+        paused = true;
+        try {
+          ctx.quality = quality;
+          ctx.settings = CONFIG.quality[quality];
+          const old = layers;
+          layers = [];
+          for (const layer of old) layer.dispose();
+          textures.setDefaultQuality(quality);
+          textures.releaseExcept(quality);
+          resize();
+          await buildLayers();
+          post.dispose();
+          post = createPostPipeline(renderer, scene, camera, postTier(quality));
+          await warmUp();
+        } finally {
+          paused = false;
+        }
       });
       return rebuilding;
     },
@@ -602,7 +637,6 @@ export async function createGame(
     dispose(): void {
       running = false;
       window.removeEventListener('resize', resize);
-      ctx.labelsHidden = hidden;
       for (const layer of layers) layer.dispose();
       layers = [];
       post.dispose();

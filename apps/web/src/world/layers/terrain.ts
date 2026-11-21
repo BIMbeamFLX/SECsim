@@ -20,7 +20,6 @@ import {
 import { worldZones } from '../zones';
 import {
   LOD_TOLERANCE,
-  TERRAIN_TRIANGLES,
   TILE_CELLS,
   adjustLodScale,
   lodMaxDistances,
@@ -50,9 +49,9 @@ function tileGeometry(
   geometry.boundingSphere = geometry.boundingBox.getBoundingSphere(new Sphere());
   return geometry;
 }
+
 /** Width of the band inside the edge of the bay where the ground turns into the backdrop, m. */
 const BAY_BLEND_M = 260;
-
 
 /**
  * Terrain surface: tiles with distance LOD and skirts, textured by land cover splatting.
@@ -93,10 +92,10 @@ export function createTerrainLayer(): Layer {
         ctx.textures,
         quality,
         settings.textureSize,
-        BAY_BLEND_M,
         anisotropy,
+        BAY_BLEND_M,
       );
-      budget = Math.min(TERRAIN_TRIANGLES[quality], settings.layerTriangles.terrain);
+      budget = settings.layerTriangles.terrain;
       lodScale = 1;
 
       const material = surface.material;

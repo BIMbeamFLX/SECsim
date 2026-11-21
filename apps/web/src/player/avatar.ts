@@ -7,6 +7,7 @@ import {
   type Object3D,
 } from 'three';
 import { CONFIG } from '../config';
+import { addDistanceCull } from '../render/distanceCull';
 import { type Animator, createAnimator, type Stance } from './avatar/animator';
 import { turnTowards } from './avatar/locomotion';
 import {
@@ -16,6 +17,7 @@ import {
   loadCharacterModel,
   tintCharacter,
 } from './avatar/model';
+import { AVATAR } from './avatar/settings';
 import { describeLoadError } from './avatar/warning';
 
 /** What an avatar needs to know each frame. */
@@ -151,9 +153,10 @@ export function createCharacterAvatar(options: CharacterAvatarOptions): Characte
   const root = new Group();
   root.name = 'avatar';
   root.rotation.y = Math.PI;
+  const body = addDistanceCull(root, AVATAR.cullDistanceM);
   let placeholder: Avatar | null = createPlaceholderAvatar();
   placeholder.object.rotation.y = 0;
-  root.add(placeholder.object);
+  body.add(placeholder.object);
   let model: CharacterModel | null = null;
   let animator: Animator | null = null;
   let stance: AvatarStance = 'stand';
@@ -178,7 +181,7 @@ export function createCharacterAvatar(options: CharacterAvatarOptions): Characte
       animator.setHeadYaw(headYaw);
       placeholder?.dispose();
       placeholder = null;
-      root.add(loaded.object);
+      body.add(loaded.object);
       return true;
     },
     (error: unknown) => {

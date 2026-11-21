@@ -7,6 +7,8 @@ export const AVATAR = {
   sprintSpeedMps: CONFIG.player.sprintSpeedMps,
   /** Below this speed the figure stands, m/s. */
   idleSpeedMps: 0.15,
+  /** Beyond this camera distance the figure is not drawn (about 6 px tall), metres. */
+  cullDistanceM: 250,
   /**
    * What picks the clip for a speed. 'natural': the measured ground speed of the clips, so a
    * 4 m/s "walk" is shown as the jog it is. 'config': walk clip at walkSpeedMps, run clip at

@@ -22,13 +22,11 @@ export interface VegetationSettings {
   atlasTilePx: number;
   /** Edge of one billboard atlas cell, texels. */
   impostorCellPx: number;
-  /** Triangles the layer may submit per frame. */
-  triangleBudget: number;
   /** Instances per model for the near and the simplified levels. */
   capacity: [number, number];
 }
 
-/** Budgets per tier. Medium is tuned for at most 500 k triangles in view. */
+/** Density and detail per tier; the triangle budget is CONFIG.quality[tier].layerTriangles. */
 export const VEGETATION_SETTINGS: Record<Quality, VegetationSettings> = {
   low: {
     density: 0.5,
@@ -41,7 +39,6 @@ export const VEGETATION_SETTINGS: Record<Quality, VegetationSettings> = {
     tuftSpacingM: 1,
     atlasTilePx: 128,
     impostorCellPx: 64,
-    triangleBudget: 130000,
     capacity: [400, 2500],
   },
   medium: {
@@ -55,7 +52,6 @@ export const VEGETATION_SETTINGS: Record<Quality, VegetationSettings> = {
     tuftSpacingM: 0.6,
     atlasTilePx: 256,
     impostorCellPx: 128,
-    triangleBudget: 470000,
     capacity: [900, 6000],
   },
   high: {
@@ -69,7 +65,6 @@ export const VEGETATION_SETTINGS: Record<Quality, VegetationSettings> = {
     tuftSpacingM: 0.5,
     atlasTilePx: 256,
     impostorCellPx: 256,
-    triangleBudget: 1100000,
     capacity: [2000, 14000],
   },
 };

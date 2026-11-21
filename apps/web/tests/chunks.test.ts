@@ -1,4 +1,15 @@
-import { Box3, BoxGeometry, Frustum, Matrix4, Mesh, PerspectiveCamera, Vector3 } from 'three';
+import {
+  Box3,
+  BoxGeometry,
+  Frustum,
+  Group,
+  InstancedMesh,
+  Matrix4,
+  Mesh,
+  MeshBasicMaterial,
+  PerspectiveCamera,
+  Vector3,
+} from 'three';
 import { describe, expect, it } from 'vitest';
 import {
   ChunkGroup,
@@ -144,5 +155,25 @@ describe('ChunkGroup', () => {
     expect(disposed).toBe(1);
     expect(group.chunks.length).toBe(0);
     expect(group.object.children.length).toBe(0);
+  });
+
+  it('dispose frees the instance buffers of instanced meshes', () => {
+    const group = new ChunkGroup();
+    const geometry = new BoxGeometry(1, 1, 1);
+    const instanced = new InstancedMesh(geometry, new MeshBasicMaterial(), 4);
+    const holder = new Group();
+    holder.add(instanced);
+    group.add('a', holder);
+    let instancesFreed = 0;
+    let geometryFreed = 0;
+    instanced.addEventListener('dispose', () => {
+      instancesFreed += 1;
+    });
+    geometry.addEventListener('dispose', () => {
+      geometryFreed += 1;
+    });
+    group.dispose();
+    expect(instancesFreed).toBe(1);
+    expect(geometryFreed).toBe(1);
   });
 });
