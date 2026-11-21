@@ -47,10 +47,18 @@ def parse_args(argv: list[str] | None = None) -> BakeConfig:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run the bake and print the statistics. Returns the process exit code."""
+    """Run the bake and print the statistics. Returns the process exit code.
+
+    The first argument "collage" runs the collage island bake instead (tools/bake/collage).
+    """
+    args = sys.argv[1:] if argv is None else argv
+    if args and args[0] == "collage":
+        from .collage.bake import main as collage_main
+
+        return collage_main(args[1:])
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
-    config = parse_args(argv)
+    config = parse_args(args)
     try:
         meta = run(config)
     except (httpx.HTTPError, RuntimeError) as exc:

@@ -1,6 +1,8 @@
 # World collage: compact Madeira from 1:1 patches
 
-Status: layout v5 with a measured prototype (2026-11-21). Nothing in the bake or client is built yet.
+Status: layout v5 accepted by Felix (2026-11-21) and baked from the repo: `tools/bake/collage`
+writes `apps/web/public/world-collage/` (format in `docs/WORLD-FORMAT.md`, Collage island).
+The client does not load it yet.
 
 ![Collage preview](img/world-collage-preview.png)
 
@@ -402,6 +404,52 @@ the slopes between the cores are steeper than on the real island; the north coas
 1 km north around the summit massif; from the bay the summits look closer than on the real island
 (see View from the bay).
 
+## Bake (tools/bake/collage)
+
+`uv run python -m tools.bake collage` ports the v5 prototype into the repo (package
+`tools/bake/collage`: `layout.py` frozen layout and road links, `real.py` raster and summit fix,
+`compose.py` mask and guided Poisson, `gap.py` Funchal gap donor, `roads.py` expressway, tunnels,
+galleries and stations, `cover.py` landcover and settlement, `stats.py` measurements,
+`preview.py`, `bake.py` files). Inputs come from `.cache/terrarium` (z13) and `.cache/overpass`;
+the run is deterministic (two runs give byte-identical files apart from the time stamps in
+`meta.json`) and takes about 60 s from the cache (compose about 50 s).
+
+Checked against the prototype (2026-11-21): the real raster and the composed 25 m height field
+equal `synth.npz` exactly (max difference 0.0 m, same land mask). Figures of the bake:
+
+![Collage island v5 as baked by tools/bake/collage](img/world-collage-bake.png)
+
+| | Bake | Criterion |
+|---|---|---|
+| Land, axis ratio | 174.2 km², 2.11 | 174 ± 3 km², at least 2.1 |
+| Core land against the source | max 0.0 m, 0 differing uint16 codes; 14 cores bit-identical to Terrarium, summit with the fix; 1556 coast nodes raised to the 0.1 m land floor | 0.0 m |
+| Funchal gap, steepest 0.5 x 1.5 km window | 41.7° (x -0.4 / z -4.8 km) | at most 42° |
+| Longest tunnel / enclosed run | 2924 m / 2922 m | at most 3 km |
+| Coast ring | 61.5 km, 24.2 km tunnel, 17.9 km viaduct, 64 min at 16 m/s | as prototype |
+| Fast-travel stations | 21 | 21 |
+| Files | 6.1 MB (height 3.4, landcover 1.7, town 0.4, roads 0.55) | under 8 MB |
+
+The output raster is 1697 x 1009 nodes at 25 m (x -20 to +22.4 km, z -16.4 to +8.8 km): the sea
+reaches at least 6 km beyond the land. **Funchal against the detail world** (`public/world`, z14
+at 8 m, graded): on 34 711 shared land nodes the world lies 0.05 m higher on average, absolute
+difference median 0.46 m, p90 1.6 m, p99 4.1 m, max 35 m; 0.6 % of the nodes differ by more than
+5 m, all at the shore where the world follows the OSM coastline. 777 collage land nodes are sea in
+the world, 42 the other way. The client shows the detail world inside the bay anyway.
+
+**Landcover** (25 m, coarse): OSM landuse/natural inside each core, grown up to 400 m outward for
+the natural classes with a ragged noise fade, so the cover does not end at the core rectangle;
+urban only from OSM and the building density inside the cores. Rules elsewhere: rock above 52°
+or about 1650 m, grass or heath above 1400 m and on plateaus above 1300 m, laurel forest where
+the height band 600 to 1400 m (from 400 m on north-facing slopes) and the aspect agree (more in
+the north, patchy on the south slopes), exotic forest from 200 to 300 m up, terraces and grass
+below. Shares of the land: forest 32 %, grass 26 %, laurel 22 %, urban 10 %, rock 9 %, sand 1 %;
+laurel heights p10 / p50 / p90 573 / 842 / 1184 m; 28 788 buildings in the settlement
+raster. Known limit: towns end at the core edges (no buildings in the filler).
+
+Not ported (cross-checks of the prototype that the criteria do not need): crease and wall
+statistics, the straight-coast test, travel-time routing, the view from the bay. Not built yet:
+8 m patch worlds, the client loader, hairpins and grading of the mountain roads.
+
 ## Technology
 
 **Data format** (world format version 1, revision 5, proposal):
@@ -494,7 +542,7 @@ distance; fast travel as a teleport between station pairs.
 8. Real cable cars as extra stations: Garajau (inside), Rocha do Navio, Rancho or Fajã dos Padres?
 9. Summit heights: Copernicus GLO-30 for the summit patch (licence to check) or the OSM-ele fix?
 
-Prototype scripts live in the session scratch, not in the repo: `collage-v5/layout5.py` (patches,
+The prototype scripts (now ported, see Bake) lived in the session scratch: `collage-v5/layout5.py` (patches,
 fill donors, coastline, gorges), `gapdonor.py` (Funchal - summit gap donor), `compose5.py` (mask,
 coast roughness, stiff-ramp Poisson, gap donor, gorge floor lines, cap), `terrain4.py` (size, shape,
 slopes, edges, creases, coast), `gapwin5.py` and `winstat.py` (window test), `xv4_moved.py`

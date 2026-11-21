@@ -192,3 +192,56 @@ the height grid).
   thickness_m, area_m2}`, `pillars {diameter_m, items [[x, z, bottom, top]]}`, `taxiways`,
   `aprons`, `terminals`, `assumptions`, `stats`. Pillar positions are a 50 x 20 m grid, not
   surveyed; deck heights come from smoothed SRTM with at most 1.2 % grade.
+
+## Collage island (third bake step)
+
+`uv run python -m tools.bake collage --out apps/web/public/world-collage` (options `--cache .cache`,
+`--locations data/locations.json`, `--world apps/web/public/world` for the Funchal comparison,
+`--preview PATH` for a PNG). Bakes the compact island v5 of `docs/WORLD-COLLAGE.md`: 15 real 1:1
+patches moved together, designed filler between them, sea around. Git-ignored like the world.
+From the cache (Terrarium z13, Overpass) about 60 s; the first run fetches building centroids and
+landuse areas of the patches once (about 80 s more).
+
+Frame: the bay frame of `world/meta.json` (x east, z south, origin lon -16.915 / lat 32.657).
+The Funchal patch has offset 0/0, so bay coordinates are valid there unchanged. Elsewhere
+`lon/lat` is valid only inside a core: `real = game - offset`.
+
+- `meta.json`: `{version: 1, kind: "collage", layout: "v5", origin, grid: {cols, rows, cell_m: 25,
+  x0_m, z0_m}, height: {file: "height.u16", scale_m: 0.1, offset_m: -100}, landcover: {file,
+  classes}, town: {file, cols, rows, cell_m: 32, x0_m, z0_m}, files: {patches, roads, locations},
+  sea_level_m: 0, generated_at, sources, assumptions, stats, timings_s}`. `stats` holds the
+  shape (land km², axis ratio), core fidelity per patch, the Funchal gap window test, the match
+  against the detail world, road figures, landcover shares and the compose report.
+- `height.u16`: uint16 little-endian, row 0 = north. Node `(col, row)` lies at
+  `x = x0_m + col * cell_m`, `z = z0_m + row * cell_m` (like `backdrop.u16`). Land is at least
+  0.1 m (coast nodes just above 0 are raised one u16 step, `coast_floor_nodes` in meta); the
+  sea follows the seabed rule (0.5 m + 10 % of the distance to land, at most 60 m) and reaches
+  at least 6 km beyond the land on every side. Core land equals the real raster (Terrarium z13
+  at 25 m; summit core with the summit fix), apart from that coast floor.
+- `landcover.u8`: one class per height node: `1` sea, `2` urban, `3` forest, `5` grass or
+  plateau, `6` sand, `7` rock, `9` laurel forest (Laurisilva). Codes match `landcover.u8` of the
+  world where they overlap; `9` is new.
+- `town.u8`: OSM building centroids of each core, moved with the patch, counted per 32 m cell,
+  capped at 255 (same meaning as `backdrop-town.u8`). Cell `(col, row)` covers
+  `x0_m + col * cell_m` to the next cell. The filler has no buildings.
+- `patches.json`: `{version, frame, layout, patches: [{name, kind, places: [{nr, name}],
+  bbox {west, south, east, north} (real), real_rect_m, offset_m {dx, dz}, core_rect_m,
+  rim_rect_m}], fill_donors}`. Rects are `[x0, z0, x1, z1]`.
+- `roads.json`: `{version, frame, section_types {"0": road, "1": tunnel, "2": viaduct, "3":
+  gallery}, links, tunnels, stations, junctions, local_roads, trails, cable_car}`.
+  - `links[]`: `{id, label, kind (ring | spur | real | mountain), a, b, station, length_m,
+    drive_m, tunnel_m, viaduct_m, gallery_m, max_grade, longest_enclosed_m, seams, points
+    [[x, z, road_y], ...] every 25 m, section [type per vertex], sections [{type, from, to}]
+    (vertex runs, `to` inclusive), galleries [{kind, at, from, to, open_side, side_margin_m,
+    notch_cut_m?}]}`. The first 20 links form the coast ring, clockwise from Funchal. Mountain
+    roads follow the terrain; hairpins are left to a later grade step (`drive_m` counts them at
+    12 %).
+  - `tunnels[]`: `{link, label, kind, length_m, portal_a [x, z], portal_b, seam}`.
+  - `stations[]` (21): `{name, kind (cable car | airport | tunnel portal), x, z, tunnel_m?, end?,
+    pair?}`. Tunnel portals come in pairs (`pair`), the fast-travel jump between them.
+  - `junctions`: `{name: [x, z, road_y]}`. `local_roads[]`: OSM main roads inside the cores,
+    moved: `{patch, rank (0 motorway/trunk to 3 tertiary), ref, tunnel, bridge, points}`.
+    `trails[]`: the PR1 ways (whole, 1:1 in the summit core). `cable_car`: the Funchal gondola.
+- `locations.json`: `{version, places: [{nr, name, patch, x, z, ground_m, inside_core,
+  edge_dist_m, real {lon, lat}, verified}]}`. Places 1 to 21 plus Penha de Águia as `nr` 0.
+  Places 2 to 9 keep their bay coordinates.
