@@ -61,8 +61,9 @@ and the graded heights. A client for revision 1 loads the world unchanged.
 - From revision 2 the terrain is graded along the roads and under buildings,
   see "Rules in the bake". Sea nodes and the coastline stay untouched.
 - `--cell 4` is possible (1173 x 1494 nodes, height.u16 3.5 MB instead of 0.9 MB). The client loads
-  it, but on 2026-11-20 it exceeds the budget of 400 draw calls (terrain tiles count
-  64 cells, so four times as many tiles). That is why 8 m stays the default.
+  it, but on 2026-11-20 it exceeded the draw-call budget of that time (terrain tiles count
+  64 cells, so four times as many tiles). That is why 8 m stays the default. The frame limits
+  are in `apps/web/src/config.ts` (`maxDrawCalls` low 300, medium 600, high 1200).
 
 ### landcover.u8
 

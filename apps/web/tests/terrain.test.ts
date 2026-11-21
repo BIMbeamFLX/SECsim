@@ -148,7 +148,8 @@ describe('terrain lod policy', () => {
   });
 
   it('shrinks the scale over budget and recovers with headroom', () => {
-    expect(adjustLodScale(1, 500, 400)).toBeCloseTo(0.9);
+    expect(adjustLodScale(1, 440, 400)).toBeCloseTo(0.9);
+    expect(adjustLodScale(1, 1600, 400)).toBeCloseTo(0.5);
     expect(adjustLodScale(0.5, 350, 400)).toBe(0.5);
     expect(adjustLodScale(0.5, 100, 400)).toBeCloseTo(0.51);
     expect(adjustLodScale(1, 100, 400)).toBe(1);

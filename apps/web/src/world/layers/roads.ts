@@ -10,6 +10,7 @@ import {
   Vector3,
 } from 'three';
 import { CONFIG, type Quality } from '../../config';
+import { batchMeshes, type MeshBatches } from '../../render/batch';
 import { ChunkGroup, type Chunk } from '../chunks';
 import type { Layer, WorldContext } from '../context';
 import { createFootprintIndex } from '../footprints';
@@ -131,6 +132,36 @@ function disposeGroup(group: Group): void {
   group.clear();
 }
 
+/** Road plans and what is derived from them: world data only, so it survives setQuality. */
+interface PlannedNetwork {
+  plans: RoadPlan[];
+  blockers: WallBlockers;
+  stairBlocker: OccupancyTest;
+  landmarks: FarTile[];
+}
+
+const NETWORKS = new WeakMap<object, PlannedNetwork>();
+
+/** Plan the road network once per world; later calls reuse it. */
+function plannedNetwork(ctx: WorldContext): PlannedNetwork {
+  const cached = NETWORKS.get(ctx.data);
+  if (cached) return cached;
+  const { oldTown } = worldZones(ctx.data.meta.origin);
+  const plans = planRoads(ctx.data.roads, ctx.heightAt, { oldTown });
+  const footprints = createFootprintIndex(ctx.data.buildings);
+  const network: PlannedNetwork = {
+    plans,
+    blockers: {
+      onRoad: createWallBlocker(plans),
+      inBuilding: (x, z) => footprints.blocks(x, z, WALL_BUILDING_MARGIN_M),
+    },
+    stairBlocker: createStairBlocker(plans),
+    landmarks: buildLandmarks(plans, ctx.heightAt),
+  };
+  NETWORKS.set(ctx.data, network);
+  return network;
+}
+
 /**
  * Roads, paths, stairs, bridges and tunnel portals.
  * Close to the camera every surface is cut along the terrain triangles and textured; tiles are
@@ -145,7 +176,9 @@ export function createRoadsLayer(): Layer {
   let blockers: WallBlockers = {};
   let stairBlocker: OccupancyTest | undefined;
   let states: TileState[] = [];
-  let minorFar: { mesh: Mesh; box: Box3 }[] = [];
+  let minorFar: { mesh: Mesh; box: Box3; shown: boolean }[] = [];
+  /** The far ribbons and structures, one batch per group: one draw call each. */
+  let farBatches: MeshBatches[] = [];
   let builtCount = 0;
   let frames = 0;
   const frustum = new Frustum();
@@ -229,20 +262,40 @@ export function createRoadsLayer(): Layer {
     }
   }
 
-  function addFarTiles(tiles: FarTile[], name: string, shadows: boolean): Mesh[] {
+  /** Static far tiles of one kind, merged into one batch after the boxes are taken. */
+  function addFarTiles(
+    tiles: FarTile[],
+    name: string,
+    shadows: boolean,
+  ): { mesh: Mesh; box: Box3 }[] {
     if (!root || !materials) return [];
     const group = new Group();
     group.name = name;
     root.add(group);
-    return tiles.map((tile) => {
+    const meshes = tiles.map((tile) => {
       const material = shadows ? materials?.structure : materials?.far;
       const mesh = new Mesh(geometryFromArrays(tile.arrays), material);
       mesh.name = `${name}-${tile.key}`;
       mesh.receiveShadow = true;
       mesh.castShadow = shadows;
       group.add(mesh);
-      return mesh;
+      mesh.geometry.computeBoundingBox();
+      return { mesh, box: mesh.geometry.boundingBox?.clone() ?? new Box3() };
     });
+    const batches = batchMeshes(
+      meshes.map(({ mesh }) => mesh),
+      group,
+      name,
+    );
+    for (const mesh of batches.batched) mesh.geometry.dispose();
+    farBatches.push(batches);
+    return meshes;
+  }
+
+  /** Show or hide a far tile, batched or not. */
+  function showFar(mesh: Mesh, visible: boolean): void {
+    for (const batches of farBatches) if (batches.setVisible(mesh, visible)) return;
+    mesh.visible = visible;
   }
 
   return {
@@ -251,15 +304,11 @@ export function createRoadsLayer(): Layer {
       const { settings } = ctx;
       const grid = createDrapeGrid(ctx.grid, settings.terrainStride);
       drape = grid;
-      const { oldTown } = worldZones(ctx.data.meta.origin);
-      plans = planRoads(ctx.data.roads, ctx.heightAt, { oldTown });
+      const network = plannedNetwork(ctx);
+      plans = network.plans;
       materials = createRoadMaterials(ctx.textures, ctx.quality);
-      const footprints = createFootprintIndex(ctx.data.buildings);
-      blockers = {
-        onRoad: createWallBlocker(plans),
-        inBuilding: (x, z) => footprints.blocks(x, z, WALL_BUILDING_MARGIN_M),
-      };
-      stairBlocker = createStairBlocker(plans);
+      blockers = network.blockers;
+      stairBlocker = network.stairBlocker;
       materials.farStart.value = settings.lod.midM;
 
       root = new Group();
@@ -293,16 +342,12 @@ export function createRoadsLayer(): Layer {
         'roads-far-major',
         false,
       );
-      const minor = addFarTiles(
+      minorFar = addFarTiles(
         buildFarRibbons(plans, 'minor', ctx.heightAt, materials.colours, far),
         'roads-far-minor',
         false,
-      );
-      minorFar = minor.map((mesh) => {
-        mesh.geometry.computeBoundingBox();
-        return { mesh, box: mesh.geometry.boundingBox ?? new Box3() };
-      });
-      addFarTiles(buildLandmarks(plans, ctx.heightAt), 'roads-structures', true);
+      ).map((entry) => ({ ...entry, shown: true }));
+      addFarTiles(network.landmarks, 'roads-structures', true);
       ctx.scene.add(root);
     },
     update(_dt: number, ctx: WorldContext): void {
@@ -313,9 +358,11 @@ export function createRoadsLayer(): Layer {
       matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       frustum.setFromProjectionMatrix(matrix);
       chunks.update(camera.position, frustum);
-      for (const { mesh, box } of minorFar) {
-        box.clampPoint(camera.position, closest);
-        mesh.visible = closest.distanceTo(camera.position) < tier.minorFarM;
+      for (const entry of minorFar) {
+        entry.box.clampPoint(camera.position, closest);
+        const shown = closest.distanceTo(camera.position) < tier.minorFarM;
+        if (shown !== entry.shown) showFar(entry.mesh, shown);
+        entry.shown = shown;
       }
 
       const waiting: TileState[] = [];
@@ -338,6 +385,8 @@ export function createRoadsLayer(): Layer {
     },
     dispose(): void {
       chunks?.dispose();
+      for (const batches of farBatches) batches.dispose();
+      farBatches = [];
       if (root) {
         root.traverse((node) => (node as Mesh).geometry?.dispose());
         root.removeFromParent();

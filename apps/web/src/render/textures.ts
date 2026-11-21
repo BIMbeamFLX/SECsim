@@ -26,12 +26,20 @@ import { CONFIG, type Quality } from '../config';
 import {
   FILE_TEXTURE_SIZE,
   fetchTextureManifest,
-  loadTextureImage,
+  isFlippedBitmap,
+  loadTextureBitmap,
   pickTextureFiles,
   type TextureFileEntry,
   type TextureManifest,
 } from './texfiles';
-import { generateTexturePixels, isTextureName, TEXTURE_NAMES, type TextureName } from './texgen';
+import {
+  generateTexturePixels,
+  isTextureName,
+  TEXTURE_NAMES,
+  type TextureName,
+  type TexturePixels,
+} from './texgen';
+import { canGenerateOffThread, generateTexturePixelsAsync } from './texgenPool';
 
 export { TEXTURE_NAMES, type TextureName } from './texgen';
 export { FILE_TEXTURE_SIZE, type TextureFileEntry, type TextureManifest } from './texfiles';
@@ -111,6 +119,14 @@ function dataTexture(
   return texture;
 }
 
+/**
+ * 2D context of a stand-in canvas, kept in main memory: the terrain reads these canvases
+ * back, and reading a GPU canvas stalls for tens of milliseconds each time.
+ */
+function context2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D | null {
+  return canvas.getContext('2d', { willReadFrequently: true });
+}
+
 /** Draw RGBA rows (first row = v 0) into a canvas, which keeps its first row at the top. */
 function drawPixels(canvas: HTMLCanvasElement, pixels: Uint8Array, size: number): void {
   canvas.width = size;
@@ -120,22 +136,29 @@ function drawPixels(canvas: HTMLCanvasElement, pixels: Uint8Array, size: number)
   for (let y = 0; y < size; y += 1) {
     flipped.set(pixels.subarray(y * row, (y + 1) * row), (size - 1 - y) * row);
   }
-  canvas.getContext('2d')?.putImageData(new ImageData(flipped, size, size), 0, 0);
+  context2d(canvas)?.putImageData(new ImageData(flipped, size, size), 0, 0);
 }
 
 function fillCanvas(canvas: HTMLCanvasElement, rgb: readonly number[]): void {
   canvas.width = 4;
   canvas.height = 4;
-  const g = canvas.getContext('2d');
+  const g = context2d(canvas);
   if (!g) return;
   g.fillStyle = `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
   g.fillRect(0, 0, 4, 4);
 }
 
-/** Give a texture a new image of another size: the old GPU storage cannot be resized. */
-function replaceImage(texture: Texture, image: HTMLImageElement | HTMLCanvasElement): void {
+/**
+ * Give a texture a new image of another size: the old GPU storage cannot be resized. An
+ * ImageBitmap arrives with its rows flipped already, so the texture does not flip it again.
+ */
+function replaceImage(
+  texture: Texture,
+  image: HTMLImageElement | HTMLCanvasElement | ImageBitmap,
+): void {
   texture.dispose();
   texture.image = image;
+  texture.flipY = !isFlippedBitmap(image);
   texture.needsUpdate = true;
 }
 
@@ -169,7 +192,9 @@ export function createTextureRegistry(): TextureRegistry {
 
   function generate(name: TextureName, quality: Quality): TextureSet {
     const anisotropy = anisotropyOf(quality);
-    const pixels = generateTexturePixels(name, CONFIG.quality[quality].textureSize);
+    const size = CONFIG.quality[quality].textureSize;
+    if (size > STAND_IN_SIZE && canGenerateOffThread()) return generateLater(name, quality);
+    const pixels = generateTexturePixels(name, size);
     const orm = dataTexture(pixels.orm, pixels.size, false, anisotropy);
     return {
       name,
@@ -185,6 +210,54 @@ export function createTextureRegistry(): TextureRegistry {
     };
   }
 
+  /**
+   * A built-in set whose full pixels a worker generates while get() returns with a stand-in,
+   * like a file set: canvases that are drawn again once the pixels arrive.
+   */
+  function generateLater(name: TextureName, quality: Quality): TextureSet {
+    const anisotropy = anisotropyOf(quality);
+    const small = generateTexturePixels(name, STAND_IN_SIZE);
+    const canvases = [small.albedo, small.normal, small.orm].map((data) => {
+      const canvas = document.createElement('canvas');
+      drawPixels(canvas, data, small.size);
+      return canvas;
+    });
+    const [map, normalMap, orm] = canvases.map((canvas, index) => {
+      const texture = new Texture(canvas);
+      configure(texture, index === 0, anisotropy);
+      return texture;
+    });
+    const set: TextureSet = {
+      name,
+      map,
+      normalMap,
+      roughnessMap: orm,
+      aoMap: orm,
+      metalnessMap: orm,
+      repeatMeters: small.repeatMeters,
+      source: 'procedural',
+      meanColor: null,
+      ready: DONE,
+    };
+    const size = CONFIG.quality[quality].textureSize;
+    const draw = (pixels: TexturePixels): void => {
+      if (released.has(set)) return;
+      [pixels.albedo, pixels.normal, pixels.orm].forEach((data, index) => {
+        drawPixels(canvases[index], data, pixels.size);
+      });
+      replaceImage(map, canvases[0]);
+      replaceImage(normalMap, canvases[1]);
+      replaceImage(orm, canvases[2]);
+    };
+    const pending = generateTexturePixelsAsync(name, size)
+      .catch(() => generateTexturePixels(name, size))
+      .then(draw)
+      .finally(() => loading.delete(pending));
+    loading.add(pending);
+    set.ready = pending;
+    return set;
+  }
+
   /** Load the files of a set and swap them in; on failure generate the set instead. */
   async function fill(
     set: TextureSet,
@@ -196,7 +269,7 @@ export function createTextureRegistry(): TextureRegistry {
     try {
       const images = await Promise.all(
         [files.map, files.normalMap, files.arm].map((path) =>
-          loadTextureImage(`${manifestRoot}${path}`),
+          loadTextureBitmap(`${manifestRoot}${path}`),
         ),
       );
       if (released.has(set)) return;

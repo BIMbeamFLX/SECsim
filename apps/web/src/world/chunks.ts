@@ -5,14 +5,16 @@
 import {
   Box3,
   Group,
+  Object3D,
   Sphere,
   Vector3,
   type BufferGeometry,
   type Frustum,
   type InstancedMesh,
   type Material,
-  type Object3D,
+  type Mesh,
 } from 'three';
+import { batchMeshes, type MeshBatches } from '../render/batch';
 
 /** Default edge length of a chunk, metres. */
 export const CHUNK_SIZE_M = 256;
@@ -147,6 +149,14 @@ export function selectLevel(
   return wanted;
 }
 
+/** True if node and its parents up to (excluding) root are visible. */
+function shownWithin(node: Object3D, root: Object3D): boolean {
+  for (let current: Object3D | null = node; current && current !== root; current = current.parent) {
+    if (!current.visible) return false;
+  }
+  return true;
+}
+
 /** Scene graph node that owns chunks and switches their detail levels by camera distance. */
 export class ChunkGroup {
   /** Add this to the scene. */
@@ -158,6 +168,9 @@ export class ChunkGroup {
   private distanceScale = 1;
   private readonly closest = new Vector3();
   private readonly cullSphere = new Sphere();
+  /** Batches made by batch(), and the batched meshes of each level object. */
+  private readonly batchSets: MeshBatches[] = [];
+  private readonly levelMeshes = new Map<Object3D, { set: MeshBatches; meshes: Mesh[] }>();
 
   constructor(options: ChunkGroupOptions = {}) {
     this.object.name = options.name ?? 'chunks';
@@ -229,10 +242,77 @@ export class ChunkGroup {
         if (!frustum.intersectsSphere(this.cullSphere)) level = -1;
       }
       if (level === chunk.active) continue;
-      if (chunk.active >= 0) chunk.levels[chunk.active].object.visible = false;
-      if (level >= 0) chunk.levels[level].object.visible = true;
+      if (chunk.active >= 0) this.showLevel(chunk.levels[chunk.active], false);
+      if (level >= 0) this.showLevel(chunk.levels[level], true);
       chunk.active = level;
     }
+  }
+
+  /** Hide a chunk until the next update picks a level for it again. */
+  hideChunk(chunk: Chunk): void {
+    if (chunk.active >= 0) this.showLevel(chunk.levels[chunk.active], false);
+    chunk.active = -1;
+  }
+
+  /**
+   * Merge the static meshes of the levels into BatchedMeshes, one per material and shadow
+   * setup: the whole group then costs one draw call per pass and material. accept picks the
+   * meshes (level index from most detailed); meshes added to a level later stay ordinary
+   * children. A level that was a mesh itself is replaced by an empty placeholder. Source
+   * geometries no other mesh of the group uses are disposed.
+   */
+  batch(accept: (mesh: Mesh, level: number) => boolean = () => true): MeshBatches {
+    const owner = new Map<Mesh, Object3D>();
+    for (const chunk of this.chunks) {
+      chunk.levels.forEach((level, index) => {
+        level.object.traverse((node) => {
+          const mesh = node as Mesh;
+          if (!mesh.isMesh || !shownWithin(mesh, level.object)) return;
+          if (accept(mesh, index)) owner.set(mesh, level.object);
+        });
+      });
+    }
+    const set = batchMeshes(owner.keys(), this.object, this.object.name);
+    this.batchSets.push(set);
+    for (const mesh of set.batched) {
+      const levelObject = owner.get(mesh);
+      if (!levelObject) continue;
+      let entry = this.levelMeshes.get(levelObject);
+      if (!entry) {
+        entry = { set, meshes: [] };
+        this.levelMeshes.set(levelObject, entry);
+      }
+      entry.meshes.push(mesh);
+    }
+    for (const chunk of this.chunks) {
+      chunk.levels.forEach((level, index) => {
+        const mesh = level.object as Mesh;
+        if (set.batched.has(mesh)) {
+          const placeholder = new Object3D();
+          placeholder.name = mesh.name;
+          placeholder.visible = mesh.visible;
+          const entry = this.levelMeshes.get(mesh);
+          this.levelMeshes.delete(mesh);
+          if (entry) this.levelMeshes.set(placeholder, entry);
+          level.object = placeholder;
+        }
+        this.showLevel(level, chunk.active === index);
+      });
+    }
+    const kept = new Set<BufferGeometry>();
+    this.object.traverse((node) => {
+      const mesh = node as Mesh & { isBatchedMesh?: boolean };
+      if (mesh.isMesh && !mesh.isBatchedMesh) kept.add(mesh.geometry);
+    });
+    for (const mesh of set.batched) if (!kept.has(mesh.geometry)) mesh.geometry.dispose();
+    return set;
+  }
+
+  /** Show or hide one level: its object and the instances that replaced its meshes. */
+  private showLevel(level: ChunkLevel, visible: boolean): void {
+    level.object.visible = visible;
+    const entry = this.levelMeshes.get(level.object);
+    if (entry) for (const mesh of entry.meshes) entry.set.setVisible(mesh, visible);
   }
 
   /** Number of chunks that currently show a level. */
@@ -247,6 +327,9 @@ export class ChunkGroup {
    * all levels. Textures are not touched: they belong to the texture registry.
    */
   dispose(): void {
+    for (const set of this.batchSets) set.dispose();
+    this.batchSets.length = 0;
+    this.levelMeshes.clear();
     const geometries = new Set<BufferGeometry>();
     const materials = new Set<Material>();
     const instanced: InstancedMesh[] = [];

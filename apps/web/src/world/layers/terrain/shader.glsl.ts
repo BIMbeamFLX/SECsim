@@ -20,6 +20,8 @@ uniform sampler2DArray secNraArr;
 ${terrainLayerGlsl()}
 uniform vec4 secMapXform;
 uniform vec2 secMapSize;
+// Always 0; added to loop bounds so they are not compile-time constants (see the layer loop).
+uniform int secNoUnroll;
 uniform float secScale[SEC_N];
 uniform vec3 secMean[SEC_N];
 uniform vec3 secTint[SEC_N];
@@ -333,7 +335,9 @@ float secMottle = 0.84 + 0.32 * mix(
   0.55 * secFine + 0.45 * secNoise2(vec2(secXZ.y - secXZ.x, secXZ.x + secXZ.y) * 0.9),
   0.5, smoothstep(1.0, 4.0, secFoot)
 );
-for (int i = 0; i < SEC_N; i++) {
+// secNoUnroll is 0, but a uniform: with a constant bound the D3D compiler unrolls this body
+// once per layer, and the program took twice as long to link (4.0 s instead of 1.8 s).
+for (int i = 0; i < SEC_N + secNoUnroll; i++) {
   float w = secM[i];
   if (i == SEC_L_BASALT || i == SEC_L_COAST || w < 0.004) continue;
   float s = secScale[i];
@@ -379,7 +383,7 @@ for (int i = 0; i < SEC_N; i++) {
   secRough += we * 0.93;
   #endif
 }
-for (int i = SEC_L_BASALT; i <= SEC_L_COAST; i++) {
+for (int i = SEC_L_BASALT; i <= SEC_L_COAST + secNoUnroll; i++) {
   float w = secM[i];
   if (w < 0.004) continue;
   float layer = float(i);

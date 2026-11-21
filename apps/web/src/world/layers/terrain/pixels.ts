@@ -51,7 +51,8 @@ export function readTexturePixels(texture: Texture, size: number): Uint8Array {
   g.imageSmoothingQuality = 'high';
   g.drawImage(image, 0, 0, size, size);
   const pixels = new Uint8Array(g.getImageData(0, 0, size, size).data.buffer);
-  flipRows(pixels, size);
+  // Image elements and canvases keep their top row first; texture bitmaps come flipped.
+  if (texture.flipY) flipRows(pixels, size);
   return pixels;
 }
 

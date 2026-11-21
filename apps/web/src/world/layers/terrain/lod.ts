@@ -49,8 +49,9 @@ export function skirtDepth(coarsestErrorM: number): number {
 }
 
 /**
- * Next LOD distance scale for a triangle count in view: shrinks while over budget, recovers
- * slowly once there is clear headroom, stays within [minScale, 1].
+ * Next LOD distance scale for a triangle count in view: shrinks while over budget, by at least
+ * a tenth and by the square root of the overshoot (triangles grow with the square of the
+ * distances), recovers slowly once there is clear headroom, stays within [minScale, 1].
  */
 export function adjustLodScale(
   scale: number,
@@ -58,7 +59,9 @@ export function adjustLodScale(
   budget: number,
   minScale = 0.1,
 ): number {
-  if (triangles > budget) return Math.max(scale * 0.9, minScale);
+  if (triangles > budget) {
+    return Math.max(scale * Math.min(0.9, Math.sqrt(budget / triangles)), minScale);
+  }
   if (triangles < budget * 0.7 && scale < 1) return Math.min(scale * 1.02, 1);
   return scale;
 }

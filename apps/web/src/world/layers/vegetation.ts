@@ -34,7 +34,7 @@ import {
 import { createFoliageMaterial, createFoliageUniforms } from './vegetation/material';
 import { createBuiltUpSampler } from './terrain/maps';
 import { occupancyOf } from './vegetation/occupancy';
-import { countBySpecies, placePlants } from './vegetation/placement';
+import { countBySpecies, placePlants, type PlantSet } from './vegetation/placement';
 import { buildPlantModels, modelIndex, type PlantModel } from './vegetation/plants';
 import { Scatter, type ScatterModel } from './vegetation/scatter';
 import { VEGETATION_SETTINGS } from './vegetation/settings';
@@ -50,6 +50,47 @@ const LOD_SCALE_MIN = 0.35;
 
 /** Real sets drawn as ground cover, large first. */
 const FERN_SETS = ['fern_large', 'fern_small'] as const;
+
+/** Placements per world and tier, so a tier visited before places nothing again. */
+const PLACEMENTS = new WeakMap<object, Map<string, PlantSet>>();
+
+/** A copy of the plants for a world and tier; the layer scales and remaps its copy. */
+function placedPlants(
+  ctx: WorldContext,
+  density: number,
+  maxPlants: number,
+  seed: number,
+): PlantSet {
+  let byTier = PLACEMENTS.get(ctx.data);
+  if (!byTier) {
+    byTier = new Map();
+    PLACEMENTS.set(ctx.data, byTier);
+  }
+  const key = `${density}:${maxPlants}:${seed}`;
+  let plants = byTier.get(key);
+  if (!plants) {
+    plants = placePlants({
+      grid: ctx.grid,
+      trees: ctx.data.features.trees,
+      occupancy: occupancyOf(ctx.data),
+      density,
+      maxPlants,
+      seed,
+    });
+    byTier.set(key, plants);
+  }
+  return {
+    count: plants.count,
+    x: plants.x.slice(),
+    y: plants.y.slice(),
+    z: plants.z.slice(),
+    model: plants.model.slice(),
+    scale: plants.scale.slice(),
+    scaleY: plants.scaleY.slice(),
+    rot: plants.rot.slice(),
+    tint: plants.tint.slice(),
+  };
+}
 
 /**
  * Plants of the bay: mapped trees plus scatter by land cover and elevation. Near plants are
@@ -79,15 +120,7 @@ export function createVegetationLayer(): Layer {
       const settings = VEGETATION_SETTINGS[ctx.quality];
       const seed = toSeed(`${CONFIG.world.seed}:vegetation`);
       const anisotropy = Math.min(ctx.settings.anisotropy, 8);
-      const occupancy = occupancyOf(ctx.data);
-      const plants = placePlants({
-        grid: ctx.grid,
-        trees: ctx.data.features.trees,
-        occupancy,
-        density: settings.density,
-        maxPlants: settings.maxPlants,
-        seed,
-      });
+      const plants = placedPlants(ctx, settings.density, settings.maxPlants, seed);
 
       const base = ctx.assetBaseUrl;
       const leafAtlas = createAtlasTexture(settings.atlasTilePx, anisotropy);
@@ -168,7 +201,7 @@ export function createVegetationLayer(): Layer {
         .map((plant) => ({ lods: plant.lods, material: materialOf(plant, 'tuft') }));
       tufts = createTuftField(
         ctx.grid,
-        occupancy,
+        occupancyOf(ctx.data),
         {
           grass: [geometries[0], geometries[1]],
           grassMaterial: tuftMaterial,

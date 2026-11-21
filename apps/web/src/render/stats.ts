@@ -2,12 +2,14 @@
 import {
   Frustum,
   Matrix4,
+  type BatchedMesh,
   type BufferGeometry,
   type Camera,
   type InstancedMesh,
   type Material,
   type Object3D,
 } from 'three';
+import { batchedTriangles } from './batch';
 
 /** What a set of objects contributes to the main render pass. */
 export interface RenderStats {
@@ -27,6 +29,7 @@ type Renderable = Object3D & {
   isPoints?: boolean;
   isSprite?: boolean;
   isInstancedMesh?: boolean;
+  isBatchedMesh?: boolean;
 };
 
 /** Triangles one mesh submits per draw, honouring index, draw range and instancing. */
@@ -57,7 +60,14 @@ export function measureObjects(roots: readonly Object3D[], camera?: Camera): Ren
     if (!node.visible) return;
     if (camera && !node.layers.test(camera.layers)) return;
     const drawable = node.isMesh || node.isLine || node.isPoints || node.isSprite;
-    if (drawable) {
+    if (node.isBatchedMesh) {
+      const triangles = batchedTriangles(node as unknown as BatchedMesh, frustum);
+      if (triangles > 0) {
+        stats.objects += 1;
+        stats.drawCalls += 1;
+        stats.triangles += triangles;
+      }
+    } else if (drawable) {
       const inView =
         !frustum ||
         !node.frustumCulled ||

@@ -8,6 +8,7 @@ import {
   Sphere,
   Vector3,
 } from 'three';
+import { batchedTriangles, type MeshBatches } from '../../render/batch';
 import { ChunkGroup, chunkKey, type ChunkLevel } from '../chunks';
 import type { Layer, WorldContext } from '../context';
 import type { HeightGrid } from '../heightfield';
@@ -26,7 +27,7 @@ import {
   lodStrides,
   skirtDepth,
 } from './terrain/lod';
-import { buildTerrainMaps } from './terrain/maps';
+import { buildTerrainMaps, type TerrainMaps } from './terrain/maps';
 import { createTerrainMaterial, type TerrainMaterial } from './terrain/material';
 
 function tileGeometry(
@@ -50,29 +51,46 @@ function tileGeometry(
   return geometry;
 }
 
+/**
+ * Share of the terrain budget the LOD scale aims at: tiles that turn into view overshoot for a
+ * few frames before the scale catches up, and the margin keeps that inside the budget.
+ */
+const BUDGET_TARGET = 0.93;
+
+/** Splat and relief maps per world: they depend on the data only and survive setQuality. */
+const MAPS = new WeakMap<object, TerrainMaps>();
+
+function terrainMaps(ctx: WorldContext): TerrainMaps {
+  let maps = MAPS.get(ctx.data);
+  if (!maps) {
+    maps = buildTerrainMaps(ctx.grid, ctx.data.buildings, worldZones(ctx.data.meta.origin));
+    MAPS.set(ctx.data, maps);
+  }
+  return maps;
+}
+
 /** Width of the band inside the edge of the bay where the ground turns into the backdrop, m. */
 const BAY_BLEND_M = 260;
 
 /**
  * Terrain surface: tiles with distance LOD and skirts, textured by land cover splatting.
  * Stride 1 tiles are exactly heightAt() and the collider; coarser tiles deviate by at most
- * LOD_TOLERANCE times their distance while the triangle budget holds.
+ * LOD_TOLERANCE times their distance while the triangle budget holds. All tiles and levels sit
+ * in one BatchedMesh: the whole terrain is one draw call per pass.
  */
 export function createTerrainLayer(): Layer {
   let tiles: ChunkGroup | null = null;
+  let batches: MeshBatches | null = null;
   let surface: TerrainMaterial | null = null;
   let budget = 0;
   let lodScale = 1;
   const frustum = new Frustum();
   const viewProjection = new Matrix4();
 
-  function trianglesInView(group: ChunkGroup): number {
+  /** Triangles in view, counted exactly as the batch culls and the debug statistics count. */
+  function trianglesInView(): number {
     let triangles = 0;
-    for (const chunk of group.chunks) {
-      if (chunk.active < 0 || !frustum.intersectsBox(chunk.box)) continue;
-      const mesh = chunk.levels[chunk.active].object as Mesh;
-      triangles += (mesh.geometry.index?.count ?? 0) / 3;
-    }
+    for (const batch of batches?.batches ?? []) triangles += batchedTriangles(batch, frustum);
     return triangles;
   }
 
@@ -80,8 +98,7 @@ export function createTerrainLayer(): Layer {
     name: 'terrain',
     async init(ctx: WorldContext): Promise<void> {
       const { grid, settings, quality } = ctx;
-      const zones = worldZones(ctx.data.meta.origin);
-      const maps = buildTerrainMaps(grid, ctx.data.buildings, zones);
+      const maps = terrainMaps(ctx);
       const anisotropy = Math.min(
         settings.anisotropy,
         ctx.renderer.capabilities.getMaxAnisotropy(),
@@ -95,7 +112,7 @@ export function createTerrainLayer(): Layer {
         anisotropy,
         BAY_BLEND_M,
       );
-      budget = settings.layerTriangles.terrain;
+      budget = settings.layerTriangles.terrain * BUDGET_TARGET;
       lodScale = 1;
 
       const material = surface.material;
@@ -117,6 +134,7 @@ export function createTerrainLayer(): Layer {
         tiles.add(chunkKey(rect.col0 / TILE_CELLS, rect.row0 / TILE_CELLS), levels, { bounds });
       }
       tiles.update(ctx.camera.position);
+      batches = tiles.batch();
       ctx.scene.add(tiles.object);
     },
     update(_dt: number, ctx: WorldContext): void {
@@ -127,7 +145,7 @@ export function createTerrainLayer(): Layer {
         ctx.camera.matrixWorldInverse,
       );
       frustum.setFromProjectionMatrix(viewProjection);
-      const next = adjustLodScale(lodScale, trianglesInView(tiles), budget);
+      const next = adjustLodScale(lodScale, trianglesInView(), budget);
       if (next !== lodScale) {
         lodScale = next;
         tiles.setLodScale(lodScale);
@@ -137,6 +155,7 @@ export function createTerrainLayer(): Layer {
       tiles?.dispose();
       surface?.dispose();
       tiles = null;
+      batches = null;
       surface = null;
     },
   };

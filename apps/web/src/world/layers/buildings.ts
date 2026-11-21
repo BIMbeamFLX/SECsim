@@ -90,12 +90,58 @@ export function isBlockShown(
 }
 
 
+/** Share of the layer budget the far blocks may fill; a shown block keeps the full budget. */
+const BLOCK_BUDGET_SHARE = 0.95;
+
+/** A far block that wants to show: its triangles in view and its distance, metres. */
+export interface BlockDemand {
+  triangles: number;
+  distance: number;
+  /** Drawn in the last frame; such a block may use the full budget (hysteresis). */
+  drawn: boolean;
+}
+
+/**
+ * Which far blocks to draw so that the layer stays within its triangle budget: nearest first,
+ * a block is dropped once it would not fit beside what is already in view (`used`). Blocks out
+ * of view (0 triangles) are always drawn. Returns one flag per block, in input order.
+ */
+export function fitBlocksToBudget(
+  demands: readonly BlockDemand[],
+  used: number,
+  budget: number,
+): boolean[] {
+  const order = demands.map((_, index) => index);
+  order.sort((a, b) => demands[a].distance - demands[b].distance);
+  const drawn = demands.map(() => false);
+  let total = used;
+  for (const index of order) {
+    const demand = demands[index];
+    const limit = demand.drawn ? budget : budget * BLOCK_BUDGET_SHARE;
+    if (demand.triangles > 0 && total + demand.triangles > limit) continue;
+    total += demand.triangles;
+    drawn[index] = true;
+  }
+  return drawn;
+}
+
 /** Far massing of several chunks in one mesh. */
 interface Block {
   mesh: Mesh;
   box: Box3;
   members: Chunk[];
+  /** Beyond the hand-over distance: its chunks are hidden. */
   active: boolean;
+  /** Drawn in the last frame (active and within the budget). */
+  drawn: boolean;
+  distance: number;
+}
+
+/** Triangles of a mesh with world-space vertices if its bounding sphere is in the frustum. */
+function trianglesInView(mesh: Mesh, frustum: Frustum): number {
+  const sphere = mesh.geometry.boundingSphere;
+  if (sphere && !frustum.intersectsSphere(sphere)) return 0;
+  return Math.floor((mesh.geometry.index?.count ?? 0) / 3);
 }
 
 interface ChunkState {
@@ -135,6 +181,78 @@ export function litWindowShare(hours: number, daylight: number): number {
     share = MathUtils.lerp(0.42, 0.34, (hours - 22.5) / 1.5);
   }
   return dark * share;
+}
+
+/** Massing of one chunk: its plans and the far mesh (detail 2). */
+interface PlannedChunk {
+  key: string;
+  plans: BuildingPlan[];
+  far: BuildingArrays;
+}
+
+/** The planned town: depends on the world data only, so it survives setQuality. */
+interface PlannedTown {
+  buckets: PlannedChunk[];
+  /** Far massing of blocks of chunks; members index into buckets. */
+  blocks: { key: string; members: number[]; arrays: BuildingArrays }[];
+}
+
+const TOWNS = new WeakMap<object, PlannedTown>();
+
+/** Plan all buildings and their far massing once per world; later calls reuse it. */
+function plannedTown(ctx: WorldContext): PlannedTown {
+  const cached = TOWNS.get(ctx.data);
+  if (cached) return cached;
+  const zoning: Zoning = {
+    zones: worldZones(ctx.data.meta.origin),
+    places: ctx.data.locations.map((location): Vec2 => [location.x, location.z]),
+    groundAt: ctx.heightAt,
+    seaLevel: ctx.data.meta.sea_level_m,
+  };
+  const worldSeed = ctx.rng('buildings').int(0x7fffffff);
+  const plans: BuildingPlan[] = [];
+  const seen = new Set<string>();
+  for (const building of ctx.data.buildings) {
+    // Landmarks draw their own buildings; their footprints only collide.
+    if (building.kind === LANDMARK_KIND) continue;
+    const key = outlineKey(building);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const foundationM = CONFIG.physics.foundationM;
+    const plan = planBuilding(building, ctx.heightAt, foundationM, zoning, worldSeed);
+    if (plan) plans.push(plan);
+  }
+  linkNeighbours(plans);
+  const chunks = groupByChunk(plans, (plan) => plan, CONFIG.world.chunkSizeM);
+  const buckets = chunks.map((bucket) => ({
+    key: bucket.key,
+    plans: bucket.items,
+    far: buildBuildingMesh(bucket.items, 2, ctx.heightAt),
+  }));
+  const byBlock = new Map<string, { plans: BuildingPlan[]; members: number[] }>();
+  chunks.forEach((bucket, index) => {
+    const bx = Math.floor(bucket.cx / BLOCK_CHUNKS);
+    const key = `${bx}:${Math.floor(bucket.cz / BLOCK_CHUNKS)}`;
+    let entry = byBlock.get(key);
+    if (!entry) {
+      entry = { plans: [], members: [] };
+      byBlock.set(key, entry);
+    }
+    entry.plans.push(...bucket.items);
+    entry.members.push(index);
+  });
+  const blocks: PlannedTown['blocks'] = [];
+  for (const [key, entry] of byBlock) {
+    if (entry.members.length < 2) continue;
+    blocks.push({
+      key,
+      members: entry.members,
+      arrays: buildBuildingMesh(entry.plans, 2, ctx.heightAt),
+    });
+  }
+  const town = { buckets, blocks };
+  TOWNS.set(ctx.data, town);
+  return town;
 }
 
 /**
@@ -188,31 +306,7 @@ export function createBuildingsLayer(): Layer {
   return {
     name: 'buildings',
     async init(ctx: WorldContext): Promise<void> {
-      const zoning: Zoning = {
-        zones: worldZones(ctx.data.meta.origin),
-        places: ctx.data.locations.map((location): Vec2 => [location.x, location.z]),
-        groundAt: ctx.heightAt,
-        seaLevel: ctx.data.meta.sea_level_m,
-      };
-      const worldSeed = ctx.rng('buildings').int(0x7fffffff);
-      const plans: BuildingPlan[] = [];
-      const seen = new Set<string>();
-      for (const building of ctx.data.buildings) {
-        // Landmarks draw their own buildings; their footprints only collide.
-        if (building.kind === LANDMARK_KIND) continue;
-        const key = outlineKey(building);
-        if (seen.has(key)) continue;
-        seen.add(key);
-        const plan = planBuilding(
-          building,
-          ctx.heightAt,
-          CONFIG.physics.foundationM,
-          zoning,
-          worldSeed,
-        );
-        if (plan) plans.push(plan);
-      }
-      linkNeighbours(plans);
+      const town = plannedTown(ctx);
 
       sets = buildingTextures(ctx.quality);
       const created = createBuildingMaterial(sets);
@@ -225,12 +319,8 @@ export function createBuildingsLayer(): Layer {
       const lod = ctx.settings.lod;
       farLimit = ctx.quality === 'low' ? lod.farM * 2.5 : Infinity;
       states = [];
-      const buckets = groupByChunk(plans, (plan) => plan, CONFIG.world.chunkSizeM);
-      for (const bucket of buckets) {
-        const far = new Mesh(
-          buildingGeometry(buildBuildingMesh(bucket.items, 2, ctx.heightAt)),
-          material,
-        );
+      for (const bucket of town.buckets) {
+        const far = new Mesh(buildingGeometry(bucket.far), material);
         far.name = `buildings-${bucket.key}-lod2`;
         far.receiveShadow = true;
         const holders: [Group, Group] = [new Group(), new Group()];
@@ -248,33 +338,24 @@ export function createBuildingsLayer(): Layer {
           ],
           { bounds: far.geometry.boundingBox ?? undefined },
         );
-        states.push({ chunk, plans: bucket.items, holders, built: [false, false], far });
+        states.push({ chunk, plans: bucket.plans, holders, built: [false, false], far });
       }
       blocks = [];
-      const byBlock = new Map<string, { plans: BuildingPlan[]; members: Chunk[] }>();
-      buckets.forEach((bucket, i) => {
-        const bx = Math.floor(bucket.cx / BLOCK_CHUNKS);
-        const key = `${bx}:${Math.floor(bucket.cz / BLOCK_CHUNKS)}`;
-        let entry = byBlock.get(key);
-        if (!entry) {
-          entry = { plans: [], members: [] };
-          byBlock.set(key, entry);
-        }
-        entry.plans.push(...bucket.items);
-        entry.members.push(states[i].chunk);
-      });
-      for (const [key, entry] of byBlock) {
-        if (entry.members.length < 2) continue;
-        const mesh = new Mesh(
-          buildingGeometry(buildBuildingMesh(entry.plans, 2, ctx.heightAt)),
-          material,
-        );
-        mesh.name = `buildings-block-${key}`;
+      for (const planned of town.blocks) {
+        const mesh = new Mesh(buildingGeometry(planned.arrays), material);
+        mesh.name = `buildings-block-${planned.key}`;
         mesh.receiveShadow = true;
         mesh.visible = false;
         group.object.add(mesh);
         const box = mesh.geometry.boundingBox?.clone() ?? new Box3();
-        blocks.push({ mesh, box, members: entry.members, active: false });
+        blocks.push({
+          mesh,
+          box,
+          members: planned.members.map((index) => states[index].chunk),
+          active: false,
+          drawn: false,
+          distance: Infinity,
+        });
       }
       ctx.scene.add(group.object);
     },
@@ -314,18 +395,38 @@ export function createBuildingsLayer(): Layer {
         }
       }
 
+      const wanting: Block[] = [];
       for (const block of blocks) {
         block.box.clampPoint(ctx.camera.position, closest);
-        const distance = closest.distanceTo(ctx.camera.position);
-        block.active = isBlockShown(distance, lod.midM, farLimit, block.active);
-        block.mesh.visible = block.active;
-        if (!block.active) continue;
-        for (const chunk of block.members) {
-          if (chunk.active < 0) continue;
-          chunk.levels[chunk.active].object.visible = false;
-          chunk.active = -1;
+        block.distance = closest.distanceTo(ctx.camera.position);
+        block.active = isBlockShown(block.distance, lod.midM, farLimit, block.active);
+        if (!block.active) {
+          block.mesh.visible = false;
+          block.drawn = false;
+          continue;
         }
+        for (const chunk of block.members) group.hideChunk(chunk);
+        wanting.push(block);
       }
+      // The far blocks fill what the chunks leave of the budget, nearest first.
+      let used = 0;
+      for (const state of states) {
+        const { active } = state.chunk;
+        if (active < 0) continue;
+        state.chunk.levels[active].object.traverse((node) => {
+          if ((node as Mesh).isMesh && node.visible) used += trianglesInView(node as Mesh, frustum);
+        });
+      }
+      const demands = wanting.map((block) => ({
+        triangles: trianglesInView(block.mesh, frustum),
+        distance: block.distance,
+        drawn: block.drawn,
+      }));
+      const fits = fitBlocksToBudget(demands, used, ctx.settings.layerTriangles.buildings);
+      wanting.forEach((block, index) => {
+        block.drawn = fits[index];
+        block.mesh.visible = block.drawn;
+      });
 
       uniforms.uLit.value = litWindowShare(ctx.time.hours, ctx.env.daylight);
       uniforms.uSky.value

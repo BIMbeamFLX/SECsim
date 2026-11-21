@@ -219,6 +219,7 @@ export function createTerrainMaterial(
       ),
     },
     secMapSize: { value: new Vector2(maps.cols, maps.rows) },
+    secNoUnroll: { value: 0 },
     secScale: { value: sets.map((set) => 1 / set.repeatMeters) },
     secMean: { value: means },
     secTint: { value: tints },
