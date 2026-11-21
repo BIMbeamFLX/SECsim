@@ -1,7 +1,8 @@
 /**
  * Single-axle trailer towed by a scooter: hitch geometry, follow-the-leader kinematics, a
- * collision-aware settle step and an object follower. The trailer never blocks the scooter;
- * it swings around the hitch to a free pose instead (see settleTrailer).
+ * collision-aware settle step, the soft pull onto the hitch and an object follower. The
+ * trailer swings around the hitch to a free pose (see settleTrailer); where none is free it
+ * takes the pose that overlaps least (see settleLeastBlocked).
  */
 import type { Object3D } from 'three';
 
@@ -26,10 +27,22 @@ export const TRAILER = {
   reverseAlign: 1.5,
   /** Yaw step of the settle search, radians. */
   settleStepRad: Math.PI / 36,
-  /** Seconds a jammed trailer holds a reversing scooter before it gives way. */
-  yieldAfterS: 1,
-  /** Seconds the HUD shows that the trailer jammed a reversing scooter. */
-  jamHintS: 2,
+  /** Seconds a jammed trailer must hold a reversing scooter before the HUD says so. */
+  jamHintAfterS: 2,
+  /** Seconds the jam hint stays up after the scooter got free again. */
+  jamHintS: 1.5,
+  /**
+   * Shrink factors of the collision box for the fallback search: where no pose of the full box
+   * is free, the trailer takes the first pose whose smaller box is (the least overlap).
+   */
+  shrinkSteps: [0.85, 0.7, 0.5],
+  /** Fastest the trailer closes the gap to the hitch when hitched up, m/s. */
+  pullMaxMps: 2,
+  /** Easing of that pull near the hitch, 1/s, and the speed it keeps at the end, m/s. */
+  pullRate: 5,
+  pullMinMps: 0.25,
+  /** Largest angle between scooter heading and trailer for hitching up: back up to it. */
+  hitchAlignRad: 1.4,
   /** Largest distance between scooter hitch and trailer tongue for hitching up, metres. */
   hitchReachM: 2.5,
 } as const;
@@ -169,8 +182,73 @@ export function settleTrailer(
   return wanted;
 }
 
-/** Centre, yaw and half extents of the trailer collision box on the ground plane. */
-export function trailerBox(state: TrailerState): {
+/**
+ * settleTrailer with the full box first; where no pose is free, again with the box shrunk by
+ * each of TRAILER.shrinkSteps, so the trailer overlaps a wall as little as it can. blocked
+ * takes the shrink factor (1 = full box). Returns the wanted pose when nothing is free.
+ */
+export function settleLeastBlocked(
+  wanted: TrailerState,
+  tow: TowPose,
+  blocked: (state: TrailerState, scale: number) => boolean,
+  scales: readonly number[] = [1, ...TRAILER.shrinkSteps],
+): TrailerState {
+  for (const scale of scales) {
+    const test = (state: TrailerState): boolean => blocked(state, scale);
+    const settled = settleTrailer(wanted, tow, test);
+    if (!test(settled)) return settled;
+  }
+  return wanted;
+}
+
+/**
+ * How deep a trailer pose sits in a wall: 0 when the full box is free, i when only the box
+ * shrunk by scales[i] is free, scales.length when even the smallest box overlaps.
+ */
+export function blockDepth(
+  state: TrailerState,
+  blocked: (state: TrailerState, scale: number) => boolean,
+  scales: readonly number[] = [1, ...TRAILER.shrinkSteps],
+): number {
+  const free = scales.findIndex((scale) => !blocked(state, scale));
+  return free < 0 ? scales.length : free;
+}
+
+/** Gap between two trailer poses: axle distance plus the yaw difference as arc at the tongue. */
+export function poseGap(a: TrailerState, b: TrailerState): number {
+  return Math.hypot(a.x - b.x, a.z - b.z) + Math.abs(wrapAngle(a.yaw - b.yaw)) * TRAILER.drawbarM;
+}
+
+/**
+ * One step of the soft pull onto the hitch: the gap between the trailer and its rigid pose
+ * at the hitch shrinks at most at TRAILER.pullMaxMps, eased near the end. done is true once
+ * the trailer sits on the rigid pose.
+ */
+export function pullToHitch(
+  current: TrailerState,
+  rigid: TrailerState,
+  dt: number,
+): { state: TrailerState; done: boolean } {
+  const gap = poseGap(current, rigid);
+  const speed = Math.min(TRAILER.pullMaxMps, TRAILER.pullRate * gap + TRAILER.pullMinMps);
+  const left = gap - Math.max(dt, 0) * speed;
+  if (!(left > 1e-3) || !(gap > 0)) return { state: { ...rigid }, done: true };
+  const keep = left / gap;
+  return {
+    state: {
+      x: rigid.x + (current.x - rigid.x) * keep,
+      z: rigid.z + (current.z - rigid.z) * keep,
+      yaw: wrapAngle(rigid.yaw + wrapAngle(current.yaw - rigid.yaw) * keep),
+    },
+    done: false,
+  };
+}
+
+/** Centre, yaw and half extents of the trailer collision box (shrunk by scale). */
+export function trailerBox(
+  state: TrailerState,
+  scale = 1,
+): {
   x: number;
   z: number;
   yaw: number;
@@ -183,14 +261,14 @@ export function trailerBox(state: TrailerState): {
     x: state.x + Math.sin(state.yaw) * mid,
     z: state.z + Math.cos(state.yaw) * mid,
     yaw: state.yaw,
-    halfWidthM,
-    halfLengthM: (frontZ - rearZ) / 2,
+    halfWidthM: halfWidthM * scale,
+    halfLengthM: ((frontZ - rearZ) / 2) * scale,
   };
 }
 
-/** Corners of the trailer collision box on the ground plane, counter-clockwise. */
-export function trailerCorners(state: TrailerState): { x: number; z: number }[] {
-  const box = trailerBox(state);
+/** Corners of the trailer collision box (shrunk by scale) on the ground, counter-clockwise. */
+export function trailerCorners(state: TrailerState, scale = 1): { x: number; z: number }[] {
+  const box = trailerBox(state, scale);
   const ax = Math.sin(box.yaw);
   const az = Math.cos(box.yaw);
   const corners: { x: number; z: number }[] = [];

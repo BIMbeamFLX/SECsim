@@ -285,9 +285,14 @@ once the game runs; the intro is the loading screen.
 ## Vehicles (`src/vehicles`)
 
 The trailer belongs to `Vehicles`: a collision box against buildings, walls and posts, a bend
-limit of 60 degrees, alignment when pushed back, and a reverse limit that gives way after 1 s,
-so it never locks anybody in. G unhitches it below 2 m/s (also on foot at the hitch) and
-hitches it again when the scooter's hitch is within 2.5 m of the tongue; the key is off while a
+limit of 60 degrees, alignment when pushed back, and a reverse limit that never lets a
+reversing scooter push it deeper into a wall (where no pose is free, the pose of least overlap
+wins; the jam hint only after a net 2 s hold). Driving forwards is never held, and G unhitches
+it below 2 m/s (also on foot at the hitch). Unhitched it stands as a solid body (lamp-post
+group, the camera ignores it). G hitches it again when the scooter faces away from it within
+80 degrees and its hitch is within 2.5 m of the tongue; the trailer is then pulled onto the
+hitch at up to 2 m/s instead of jumping, and a scooter nosing up to it is told to back up; the
+key is off while a
 cinematic or a minigame runs (`setKeysEnabled`). The scooter slides along walls it grazes,
 slips round posts and turns on the spot under reverse when its nose is held. A scooter nearer
 than the table edge gets E before the table tennis table does.

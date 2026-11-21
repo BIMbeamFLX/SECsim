@@ -16,6 +16,7 @@ import { nearestRoadPoint, nearestWalkable, type BlockedTest } from '../player/s
 import type { Rng } from '../util/random';
 import type { Road, WorldLocation } from '../world/format';
 import { isInside, isWalkable, type HeightGrid } from '../world/heightfield';
+import { POST_GROUP_BIT } from '../world/layers/props/posts';
 import { SCOOTER, TRAILER_KEY, TRAILER_KEY_LABEL } from './config';
 import type { ScooterEnv, ScooterInput, ScooterState } from './dynamics';
 import { loadScooterModel } from './model';
@@ -23,10 +24,12 @@ import { createRiderRig } from './rider';
 import { createRoadIndex, type RoadIndex } from './roadIndex';
 import { createScooter, type Scooter } from './scooter';
 import {
+  blockDepth,
   followHitch,
   hitchPoint,
+  pullToHitch,
   restingTow,
-  settleTrailer,
+  settleLeastBlocked,
   straightBehind,
   TRAILER,
   tonguePoint,
@@ -103,6 +106,12 @@ export interface TrailerDebugState extends TrailerState {
   bendRad: number;
   /** Whether the collision box overlaps a wall or building right now. */
   blocked: boolean;
+  /** 0 when free; how many shrink steps the box needs to be free (see blockDepth). */
+  depth: number;
+  /** True while the trailer is pulled softly onto the hitch after hitching up. */
+  pulling: boolean;
+  /** Whether the unhitched trailer stands as a solid body in the world. */
+  solid: boolean;
 }
 
 /** Tow pose of the vehicles: the scooter, or the resting tongue of an unhitched trailer. */
@@ -192,6 +201,8 @@ interface Spot {
 }
 
 const UP = new Vector3(0, 1, 0);
+/** Hint next to a loose trailer when the scooter faces it instead of backing up to it. */
+const BACK_UP_HINT = 'Back up to the trailer to hitch it';
 
 /** Capsule between two points, for the limbs of the seated placeholder figure. */
 function limb(from: Vector3, to: Vector3, radius: number, material: MeshStandardMaterial): Mesh {
@@ -366,20 +377,49 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
   let cameraSpeed = 0;
   let lookPauseS = 0;
 
-  /** The arrival trailer: axle pose and the scooter it hangs on (null while unhitched). */
-  let trailer: { state: TrailerState; scooter: Scooter | null; y: number } | null = null;
+  /**
+   * The arrival trailer: axle pose, the scooter it hangs on (null while unhitched) and whether
+   * it is still being pulled onto the hitch after hitching up.
+   */
+  let trailer: {
+    state: TrailerState;
+    scooter: Scooter | null;
+    y: number;
+    pulling: boolean;
+  } | null = null;
   /** Pose of the towing scooter at the last trailer update; null forces an update. */
   let lastTow: { x: number; z: number; heading: number } | null = null;
   let trailerKeyPressed = false;
   /** Seconds left of the hint that the trailer jammed a reversing scooter. */
   let jammedS = 0;
-  /** Seconds the jammed trailer has held the scooter during this reversing manoeuvre. */
+  /** Net seconds the trailer has held the reversing scooter (free steps count down). */
   let jamHoldS = 0;
-  const trailerShape = new physics.rapier.Cuboid(
-    TRAILER.box.halfWidthM,
-    (TRAILER.box.topM - TRAILER.box.bottomM) / 2,
-    (TRAILER.box.frontZ - TRAILER.box.rearZ) / 2,
+  type Cuboid = InstanceType<typeof physics.rapier.Cuboid>;
+  const boxHalfHeight = (TRAILER.box.topM - TRAILER.box.bottomM) / 2;
+  const boxShapes = new Map<number, Cuboid>();
+  /** Collision box of the trailer, shrunk by scale. */
+  function boxShape(scale: number): Cuboid {
+    let shape = boxShapes.get(scale);
+    if (!shape) {
+      const box = trailerBox({ x: 0, z: 0, yaw: 0 }, scale);
+      shape = new physics.rapier.Cuboid(box.halfWidthM, boxHalfHeight * scale, box.halfLengthM);
+      boxShapes.set(scale, shape);
+    }
+    return shape;
+  }
+  /**
+   * The unhitched trailer as a solid body: scooters and the figure stop at it. In the lamp-post
+   * group, so the camera does not pull in for it; disabled while hitched, so it never holds the
+   * scooter that tows it.
+   */
+  const restCollider = physics.world.createCollider(
+    physics.rapier.ColliderDesc.cuboid(
+      TRAILER.box.halfWidthM,
+      boxHalfHeight,
+      (TRAILER.box.frontZ - TRAILER.box.rearZ) / 2,
+    ).setCollisionGroups((POST_GROUP_BIT << 16) | 0xffff),
   );
+  restCollider.setEnabled(false);
   /** Surfaces the trailer rolls on, never against: terrain, decks, bridges and stairs. */
   const rollable = new Set<number>(
     [
@@ -395,26 +435,44 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
     physics.rapier.QueryFilterFlags.EXCLUDE_DYNAMIC;
 
   /**
-   * Whether the trailer at state overlaps a wall, a building or a post (its box against the
-   * colliders, its centre against the footprints) or stands over the sea (its corners).
+   * Whether the trailer at state overlaps a wall, a building or a post (its box, shrunk by
+   * scale, against the colliders, its centre against the footprints) or stands over the sea
+   * (its corners).
    */
-  function trailerBlocked(state: TrailerState): boolean {
+  function trailerBlocked(state: TrailerState, scale = 1): boolean {
     const hint = trailer?.y;
-    const box = trailerBox(state);
+    const box = trailerBox(state, scale);
     const { bottomM, topM } = TRAILER.box;
     const ground = groundAt(box.x, box.z, hint);
     const hit = physics.world.intersectionWithShape(
       { x: box.x, y: ground + (bottomM + topM) / 2, z: box.z },
       { x: 0, y: Math.sin(box.yaw / 2), z: 0, w: Math.cos(box.yaw / 2) },
-      trailerShape,
+      boxShape(scale),
       trailerFlags,
       undefined,
       undefined,
       undefined,
-      (collider) => !rollable.has(collider.handle),
+      (collider) => !rollable.has(collider.handle) && collider.handle !== restCollider.handle,
     );
     if (hit || isBlocked(box.x, box.z)) return true;
-    return trailerCorners(state).some((corner) => !canStand(corner.x, corner.z, hint));
+    return trailerCorners(state, scale).some((corner) => !canStand(corner.x, corner.z, hint));
+  }
+
+  /** Where the trailer goes for a tow pose: followHitch, then clear of walls if it can be. */
+  function settledFor(state: TrailerState, tow: TowPose): TrailerState {
+    return settleLeastBlocked(followHitch(state, tow), tow, trailerBlocked);
+  }
+
+  /** Put the solid body on the trailer while it stands unhitched; off while it is towed. */
+  function syncRestBody(): void {
+    const loose = trailer !== null && trailer.scooter === null;
+    restCollider.setEnabled(loose);
+    if (!trailer || !loose) return;
+    const box = trailerBox(trailer.state);
+    const ground = groundAt(box.x, box.z, trailer.y);
+    const { bottomM, topM } = TRAILER.box;
+    restCollider.setTranslation({ x: box.x, y: ground + (bottomM + topM) / 2, z: box.z });
+    restCollider.setRotation({ x: 0, y: Math.sin(box.yaw / 2), z: 0, w: Math.cos(box.yaw / 2) });
   }
 
   function towOf(scooter: Scooter): TowPose {
@@ -422,36 +480,60 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
     return { x, y, z, heading };
   }
 
-  /** Pull the trailer after its scooter, swinging it clear of walls; only when it moved. */
-  function updateTrailer(force = false): void {
+  /**
+   * Pull the trailer after its scooter, swinging it clear of walls; only when it moved. Just
+   * after hitching up, the trailer closes the gap to the hitch softly over dt instead.
+   */
+  function updateTrailer(dt: number, force = false): void {
     const towing = trailer?.scooter;
     if (!trailer || !towing) return;
     const { x, z, heading } = towing.state;
     const same = lastTow && lastTow.x === x && lastTow.z === z && lastTow.heading === heading;
-    if (same && !force) return;
+    if (same && !force && !trailer.pulling) return;
     const tow = towOf(towing);
     trailer.y = tow.y;
-    trailer.state = settleTrailer(followHitch(trailer.state, tow), tow, trailerBlocked);
+    const rigid = settledFor(trailer.state, tow);
+    if (trailer.pulling) {
+      const pulled = pullToHitch(trailer.state, rigid, dt);
+      trailer.state = pulled.state;
+      trailer.pulling = !pulled.done;
+    } else {
+      trailer.state = rigid;
+    }
     lastTow = { x, z, heading };
   }
 
-  /** Scooter whose hitch reaches the resting tongue: the ridden one, or on foot any nearby. */
-  function hitchCandidate(): Scooter | null {
-    if (!trailer || trailer.scooter) return null;
+  /**
+   * Scooter whose hitch reaches the resting tongue while it faces away from the trailer: the
+   * ridden one, or on foot any nearby. misaligned: none qualifies, but one is in reach facing
+   * the wrong way.
+   */
+  function hitchSearch(): { scooter: Scooter | null; misaligned: boolean } {
+    if (!trailer || trailer.scooter) return { scooter: null, misaligned: false };
     const tongue = tonguePoint(trailer.state);
     const walker = Math.hypot(player.state.x - tongue.x, player.state.z - tongue.z);
-    if (!ridden && walker > SCOOTER.rider.mountRadiusM) return null;
+    if (!ridden && walker > SCOOTER.rider.mountRadiusM) return { scooter: null, misaligned: false };
     let best: Scooter | null = null;
     let bestDistance: number = TRAILER.hitchReachM;
+    let wrongWay = false;
     for (const scooter of ridden ? [ridden] : fleet) {
-      const hitch = hitchPoint(towOf(scooter));
+      const tow = towOf(scooter);
+      const hitch = hitchPoint(tow);
       const distance = Math.hypot(hitch.x - tongue.x, hitch.z - tongue.z);
-      if (distance <= bestDistance) {
+      const turn = Math.abs(wrapTrailerAngle(tow.heading - trailer.state.yaw));
+      if (turn > TRAILER.hitchAlignRad) {
+        const centre = Math.hypot(tow.x - tongue.x, tow.z - tongue.z);
+        wrongWay ||= Math.min(distance, centre) <= TRAILER.hitchReachM;
+      } else if (distance <= bestDistance) {
         best = scooter;
         bestDistance = distance;
       }
     }
-    return best;
+    return { scooter: best, misaligned: best === null && wrongWay };
+  }
+
+  function hitchCandidate(): Scooter | null {
+    return hitchSearch().scooter;
   }
 
   /** Whether the trailer may be unhitched now: slow, and the figure at the hitch if on foot. */
@@ -467,11 +549,11 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
   }
 
   /**
-   * The trailer limits a reversing scooter: where backing up with the wheel turned would push
-   * the trailer into a wall, the scooter backs out straight instead, and where even that is
-   * blocked it does not back up (a jammed trailer). Who keeps reversing for
-   * TRAILER.yieldAfterS gets through anyway, so the trailer never traps anybody; driving
-   * forwards and turning on the spot are never held.
+   * The trailer limits a reversing scooter like a real one: where backing up (or pivoting
+   * under reverse throttle) would push the trailer deeper into a wall, the scooter backs out
+   * straight instead, and where even that is blocked it does not back up (a jammed trailer).
+   * Only a net hold of TRAILER.jamHintAfterS brings up the jam hint. Driving forwards is never
+   * held and the key unhitches a standing trailer, so the trailer never traps anybody.
    */
   function limitByTrailer(
     towing: Scooter,
@@ -480,27 +562,30 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
     dt: number,
   ): void {
     if (!(throttle < 0)) jamHoldS = 0;
-    if (!trailer || trailer.scooter !== towing || jamHoldS > TRAILER.yieldAfterS) return;
+    if (!trailer || trailer.scooter !== towing || trailer.pulling || !(throttle < 0)) return;
     const after = towing.state;
-    const back =
-      (after.x - before.x) * Math.sin(before.heading) +
-      (after.z - before.z) * Math.cos(before.heading);
-    if (!(back < 0)) return;
-    if (after.heading === before.heading || trailerBlocked(trailer.state)) return;
+    const moved = after.x !== before.x || after.z !== before.z || after.heading !== before.heading;
+    if (!moved) return;
+    const current = trailer.state;
+    const now = blockDepth(current, trailerBlocked);
     const fits = (state: ScooterState): boolean => {
-      if (!trailer) return false;
       const tow = { x: state.x, y: state.y, z: state.z, heading: state.heading };
-      return !trailerBlocked(settleTrailer(followHitch(trailer.state, tow), tow, trailerBlocked));
+      const depth = blockDepth(settledFor(current, tow), trailerBlocked);
+      return depth <= now;
     };
-    if (fits(after)) return;
+    if (fits(after)) {
+      jamHoldS = Math.max(jamHoldS - dt, 0);
+      return;
+    }
     const straight = { ...after, heading: before.heading };
-    if (fits(straight)) {
+    if (after.heading !== before.heading && fits(straight)) {
       towing.restore(straight);
+      jamHoldS = Math.max(jamHoldS - dt, 0);
       return;
     }
     towing.restore({ ...before, speed: 0 });
     jamHoldS += dt;
-    jammedS = TRAILER.jamHintS;
+    if (jamHoldS >= TRAILER.jamHintAfterS) jammedS = TRAILER.jamHintS;
   }
 
   /** Unhitch the trailer where it stands, or hitch it to the scooter in reach. */
@@ -508,14 +593,20 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
     if (!trailer) return false;
     if (trailer.scooter) {
       if (!canUnhitch()) return false;
-      updateTrailer(true);
+      if (!trailer.pulling) updateTrailer(0, true);
       trailer.scooter = null;
+      trailer.pulling = false;
+      jammedS = 0;
+      jamHoldS = 0;
+      syncRestBody();
       return true;
     }
     const candidate = hitchCandidate();
     if (!candidate) return false;
     trailer.scooter = candidate;
-    updateTrailer(true);
+    trailer.pulling = true;
+    lastTow = null;
+    syncRestBody();
     return true;
   }
 
@@ -676,6 +767,14 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
       if (!target) return false;
       scooter.place(target.x, target.z, heading);
       handover.set(0, 0, 0);
+      if (trailer && trailer.scooter === scooter) {
+        // The rig moves as a whole: the trailer lands straight behind, then clear of walls.
+        trailer.state = straightBehind(towOf(scooter));
+        trailer.pulling = false;
+        jammedS = 0;
+        jamHoldS = 0;
+        updateTrailer(0, true);
+      }
       return true;
     },
     drive(input: Partial<ScooterInput> | null): void {
@@ -695,6 +794,9 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
         hitched: towing !== null,
         bendRad: towing ? wrapTrailerAngle(trailer.state.yaw - towing.state.heading) : 0,
         blocked: trailerBlocked(trailer.state),
+        depth: blockDepth(trailer.state, trailerBlocked),
+        pulling: trailer.pulling,
+        solid: restCollider.isEnabled(),
       };
     },
     toggleTrailer,
@@ -723,9 +825,12 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
       if (!ridden) mount(nearestScooter());
       if (!ridden || !debug.teleportTo(x, z, heading)) return false;
       const tow = towOf(ridden);
-      trailer = { state: straightBehind(tow), scooter: ridden, y: tow.y };
+      trailer = { state: straightBehind(tow), scooter: ridden, y: tow.y, pulling: false };
       lastTow = null;
-      updateTrailer(true);
+      jammedS = 0;
+      jamHoldS = 0;
+      updateTrailer(0, true);
+      syncRestBody();
       return true;
     },
     towPose(): VehicleTowPose | null {
@@ -771,8 +876,8 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
         trailerKeyPressed = false;
         toggleTrailer();
       }
-      updateTrailer();
-      jammedS = Math.max(jammedS - dt, 0);
+      updateTrailer(dt);
+      if (jamHoldS < TRAILER.jamHintAfterS) jammedS = Math.max(jammedS - dt, 0);
       for (const scooter of fleet) scooter.animate(dt);
       if (ridden) seatRider(ridden);
       noticeS = Math.max(noticeS - dt, 0);
@@ -798,9 +903,16 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
     },
     hud(): VehicleHud {
       const unhitch = `${TRAILER_KEY_LABEL}: unhitch trailer`;
-      const hitchHint = hitchCandidate() ? `${TRAILER_KEY_LABEL}: hitch trailer` : null;
+      const search = hitchSearch();
+      const hitchHint = search.scooter
+        ? `${TRAILER_KEY_LABEL}: hitch trailer`
+        : search.misaligned
+          ? BACK_UP_HINT
+          : null;
       if (ridden) {
         const kmh = Math.abs(ridden.state.speed) * 3.6;
+        // Next to the loose trailer, hitching up is the hint that matters, even when stuck.
+        if (hitchHint) return { prompt: hitchHint, kmh };
         if (ridden.blockedS > SCOOTER.rider.stuckHintS) {
           const towing = trailer?.scooter === ridden;
           const prompt = `Stuck? S + steer: back out${towing ? ` · ${unhitch}` : ''}`;
@@ -812,7 +924,7 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
         if (ridden.stalledS > SCOOTER.rider.stuckHintS) {
           return { prompt: 'Too steep? Shift: boost · S: roll back', kmh };
         }
-        return { prompt: hitchHint, kmh };
+        return { prompt: null, kmh };
       }
       if (noticeS > 0) return { prompt: notice, kmh: null };
       const inReach = nearestScooter(SCOOTER.rider.mountRadiusM) !== null;
@@ -833,6 +945,7 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
       }
       limbs.dispose();
       for (const scooter of fleet) scooter.dispose();
+      physics.world.removeCollider(restCollider, false);
       model.dispose();
     },
   };

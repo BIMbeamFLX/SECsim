@@ -7,10 +7,14 @@ import { createRng } from '../src/util/random';
 import { createVehicles, type Vehicles } from '../src/vehicles';
 import {
   atBend,
+  blockDepth,
   createTrailerFollower,
   followHitch,
   hitchPoint,
+  poseGap,
+  pullToHitch,
   restingTow,
+  settleLeastBlocked,
   settleTrailer,
   tonguePoint,
   TRAILER,
@@ -187,6 +191,37 @@ describe('trailer settle step', () => {
     );
   });
 
+  it('falls back to the pose that overlaps least when no full box is free', () => {
+    const wanted = atBend(tow, 0.3);
+    // Every full box is blocked; the 0.7 box is free from a bend of -0.2 on.
+    const blocked = (state: TrailerState, scale: number): boolean =>
+      scale > 0.75 || wrapAngle(state.yaw - tow.heading) > -0.2;
+    const free = settleLeastBlocked(wanted, tow, blocked);
+    expect(wrapAngle(free.yaw - tow.heading)).toBeLessThanOrEqual(-0.2);
+    expect(blockDepth(free, blocked)).toBe(2);
+    expect(blockDepth(wanted, blocked)).toBe(TRAILER.shrinkSteps.length + 1);
+    expect(blockDepth(wanted, () => false)).toBe(0);
+    expect(settleLeastBlocked(wanted, tow, () => true)).toEqual(wanted);
+  });
+
+  it('pulls a trailer onto the hitch softly instead of jumping', () => {
+    const rigid = atBend(tow, 0.2);
+    let state: TrailerState = { x: rigid.x + 0.9, z: rigid.z - 0.6, yaw: rigid.yaw + 0.5 };
+    const start = poseGap(state, rigid);
+    expect(start).toBeGreaterThan(1.1);
+    let worst = 0;
+    let frames = 0;
+    for (let done = false; !done && frames < 600; frames += 1) {
+      const step = pullToHitch(state, rigid, DT);
+      worst = Math.max(worst, poseGap(step.state, state));
+      state = step.state;
+      done = step.done;
+    }
+    expect(worst).toBeLessThanOrEqual(TRAILER.pullMaxMps * DT + 1e-9);
+    expect(frames * DT).toBeLessThan(1.5);
+    expect(state).toEqual(rigid);
+  });
+
   it('lets the follower adopt a trailer pose from the tow pose', () => {
     const object = new Object3D();
     const follower = createTrailerFollower(object, () => 0);
@@ -219,14 +254,17 @@ describe('trailer in narrow streets', () => {
     expect(world.vehicles.placeRider(0, -20, 0)).toBe(true);
     let hits = 0;
     let worstBend = 0;
+    let worstDepth = 0;
     world.follow(route, 14, () => {
       const tow = world.vehicles.towPose();
       if (!tow) throw new Error('no tow pose');
       if (inHouse(blocks, tow.trailer)) hits += 1;
       worstBend = Math.max(worstBend, Math.abs(wrapAngle(tow.trailer.yaw - tow.heading)));
+      worstDepth = Math.max(worstDepth, world.vehicles.debug.trailer?.()?.depth ?? 0);
     });
     expect(world.vehicles.debug.getState().x).toBeGreaterThan(12);
     expect(hits).toBe(0);
+    expect(worstDepth).toBe(0);
     expect(worstBend).toBeLessThanOrEqual(TRAILER.maxAngleRad + 1e-6);
     world.dispose();
   });
@@ -241,28 +279,54 @@ describe('trailer in narrow streets', () => {
       world.step(1.5, 0, 0);
       const start = world.vehicles.debug.getState();
       let hits = 0;
-      let jammed = false;
-      for (let i = 0; i < 90; i += 1) {
+      let early = false;
+      for (let i = 0; i < Math.round(4 / DT); i += 1) {
         world.step(DT, -1, steer);
         const tow = world.vehicles.towPose();
         if (tow && inHouse(alley, tow.trailer)) hits += 1;
-        jammed ||= /Trailer jammed/.test(world.vehicles.hud().prompt ?? '');
+        if (i * DT < TRAILER.jamHintAfterS) {
+          early ||= /Trailer jammed/.test(world.vehicles.hud().prompt ?? '');
+        }
       }
       const last = world.vehicles.debug.getState();
       expect(hits).toBe(0);
+      expect(early).toBe(false);
       expect(start.z - last.z).toBeGreaterThan(1);
-      expect(jammed).toBe(true);
-      // Never trapped: who keeps reversing is no longer held after yieldAfterS (the jam hint
-      // runs out), and driving on straightens the rig.
-      world.step(TRAILER.yieldAfterS + TRAILER.jamHintS + 0.2, -1, steer);
-      expect(world.vehicles.hud().prompt ?? '').not.toMatch(/Trailer jammed/);
-      const pushed = world.vehicles.debug.getState();
+      // Never trapped: driving on straightens the rig.
       world.step(2, 1, 0);
       const away = world.vehicles.debug.getState();
-      expect(Math.hypot(away.x - pushed.x, away.z - pushed.z)).toBeGreaterThan(3);
+      expect(Math.hypot(away.x - last.x, away.z - last.z)).toBeGreaterThan(3);
       world.dispose();
     });
   }
+
+  it('holds a scooter that backs its trailer into a wall and only then says jammed', async () => {
+    // A dead end 3 m behind the trailer in a 4.4 m alley: backing up would push it in.
+    const blocks = [box(1, -14, -60, -2.2, 60), box(2, 2.2, -60, 30, 60), box(3, -3, -40, 3, -30)];
+    const world = await createWorld(blocks, 0, -20);
+    world.vehicles.placeRider(0, -24, 0);
+    world.step(0.5, 0, 0);
+    let hits = 0;
+    let hintAtS = Infinity;
+    for (let i = 1; i <= Math.round(5 / DT); i += 1) {
+      world.step(DT, -1, 0.4);
+      const tow = world.vehicles.towPose();
+      if (tow && inHouse(blocks, tow.trailer)) hits += 1;
+      const jammed = /Trailer jammed/.test(world.vehicles.hud().prompt ?? '');
+      if (jammed && hintAtS === Infinity) hintAtS = i * DT;
+    }
+    expect(hits).toBe(0);
+    expect(world.vehicles.debug.trailer?.()?.depth).toBe(0);
+    expect(hintAtS).toBeGreaterThan(TRAILER.jamHintAfterS + 0.3);
+    expect(hintAtS).toBeLessThan(5);
+    const held = world.vehicles.debug.getState();
+    world.step(2, 1, 0);
+    const away = world.vehicles.debug.getState();
+    expect(Math.hypot(away.x - held.x, away.z - held.z)).toBeGreaterThan(3);
+    world.step(TRAILER.jamHintS + 0.1, 0, 0);
+    expect(world.vehicles.hud().prompt ?? '').not.toMatch(/Trailer jammed/);
+    world.dispose();
+  });
 
   it('backs out of a facade with the trailer hitched', async () => {
     const world = await createWorld(blocks, 0, -20);
@@ -272,14 +336,17 @@ describe('trailer in narrow streets', () => {
     expect(pinned.z).toBeGreaterThan(8);
     expect(world.vehicles.hud().prompt).toMatch(/Stuck\? S \+ steer: back out · G: unhitch/);
     let seconds = Infinity;
+    let worstDepth = 0;
     for (let i = 1; i <= 180; i += 1) {
       world.step(DT, -1, 1);
+      worstDepth = Math.max(worstDepth, world.vehicles.debug.trailer?.()?.depth ?? 0);
       if (world.vehicles.debug.getState().z < 9.8 - 1.35) {
         seconds = i * DT;
         break;
       }
     }
     expect(seconds).toBeLessThan(3);
+    expect(worstDepth).toBe(0);
     const tow = world.vehicles.towPose();
     expect(tow && inHouse(blocks, tow.trailer)).toBe(false);
     world.dispose();
@@ -331,13 +398,111 @@ describe('hitching and unhitching', () => {
     expect(vehicles.debug.teleportTo(x, z, heading)).toBe(true);
     world.step(0.2, 0, 0);
     expect(vehicles.hud().prompt).toBe('G: hitch trailer');
+    const resting = vehicles.towPose()?.trailer;
     expect(vehicles.toggleTrailer()).toBe(true);
+    // No jump on the key: the trailer is pulled onto the hitch over the next frames.
+    expect(vehicles.towPose()?.trailer).toEqual(resting);
+    expect(vehicles.debug.trailer?.()?.pulling).toBe(true);
+    let previous = vehicles.towPose()?.trailer;
+    let worst = 0;
+    for (let i = 0; i < Math.round(1.5 / DT); i += 1) {
+      world.step(DT, 0, 0);
+      const now = vehicles.towPose()?.trailer;
+      if (now && previous) worst = Math.max(worst, poseGap(now, previous));
+      previous = now;
+    }
+    expect(worst).toBeLessThanOrEqual(TRAILER.pullMaxMps * DT + 1e-6);
+    expect(vehicles.debug.trailer?.()?.pulling).toBe(false);
     const tow = vehicles.towPose();
     expect(tow?.hitched).toBe(true);
     if (!tow) throw new Error('no tow pose');
     const hitch = hitchPoint(tow);
     const tongue = tonguePoint(tow.trailer);
-    expect(Math.hypot(hitch.x - tongue.x, hitch.z - tongue.z)).toBeLessThan(1e-6);
+    expect(Math.hypot(hitch.x - tongue.x, hitch.z - tongue.z)).toBeLessThan(1e-3);
+    world.dispose();
+  });
+
+  it('stands as a solid body once unhitched: a scooter stops at it', async () => {
+    const world = await createWorld([], 0, 0);
+    const vehicles = world.vehicles;
+    vehicles.placeRider(0, 0, 0);
+    world.step(0.5, 0, 0);
+    expect(vehicles.debug.trailer?.()?.solid).toBe(false);
+    expect(vehicles.toggleTrailer()).toBe(true);
+    expect(vehicles.debug.trailer?.()?.solid).toBe(true);
+    const loose = vehicles.towPose();
+    if (!loose) throw new Error('no tow pose');
+    const box = trailerBox(loose.trailer);
+    // Ride at the trailer from the side, 6 m away, aimed at the middle of the bed.
+    const side = loose.trailer.yaw + Math.PI / 2;
+    const x = box.x + Math.sin(side) * 6;
+    const z = box.z + Math.cos(side) * 6;
+    expect(vehicles.debug.teleportTo(x, z, side + Math.PI)).toBe(true);
+    world.step(3, 0.5, 0);
+    const scooter = vehicles.debug.getState();
+    const across = (scooter.x - box.x) * Math.sin(side) + (scooter.z - box.z) * Math.cos(side);
+    expect(across).toBeGreaterThan(box.halfWidthM + 0.3);
+    expect(vehicles.towPose()?.trailer).toEqual(loose.trailer);
+    world.dispose();
+  });
+
+  it('asks to back up when the scooter noses up to the loose trailer', async () => {
+    const world = await createWorld([], 0, 0);
+    const vehicles = world.vehicles;
+    vehicles.placeRider(0, 0, 0);
+    world.step(0.5, 0, 0);
+    expect(vehicles.toggleTrailer()).toBe(true);
+    const loose = vehicles.towPose();
+    if (!loose) throw new Error('no tow pose');
+    // Ride round and come back nose first along the drawbar.
+    const tongue = tonguePoint(loose.trailer);
+    const heading = loose.trailer.yaw + Math.PI;
+    const x = tongue.x - Math.sin(heading) * 6;
+    const z = tongue.z - Math.cos(heading) * 6;
+    expect(vehicles.debug.teleportTo(x, z, heading)).toBe(true);
+    world.step(0.2, 0, 0);
+    expect(vehicles.hud().prompt).toBeNull();
+    let asked = false;
+    for (let i = 0; i < Math.round(4 / DT); i += 1) {
+      world.step(DT, 0.4, 0);
+      asked ||= vehicles.hud().prompt === 'Back up to the trailer to hitch it';
+    }
+    expect(asked).toBe(true);
+    expect(vehicles.toggleTrailer()).toBe(false);
+    const state = vehicles.debug.getState();
+    const box = trailerBox(loose.trailer);
+    expect(Math.hypot(state.x - box.x, state.z - box.z)).toBeGreaterThan(box.halfLengthM + 0.4);
+    world.dispose();
+  });
+
+  it('shows the hitch hint while backing up into the loose trailer', async () => {
+    const world = await createWorld([], 0, 0);
+    const vehicles = world.vehicles;
+    vehicles.placeRider(0, 0, 0);
+    world.step(0.5, 0, 0);
+    expect(vehicles.toggleTrailer()).toBe(true);
+    world.step(2.5, 0.5, 0);
+    world.step(1.5, 0, 0);
+    expect(vehicles.hud().prompt).toBeNull();
+    let firstHintM = -1;
+    let missed = 0;
+    for (let i = 0; i < Math.round(8 / DT); i += 1) {
+      world.step(DT, -0.6, 0);
+      const tow = vehicles.towPose();
+      const scooter = vehicles.debug.getState();
+      if (!tow) throw new Error('no tow pose');
+      const tongue = tonguePoint(tow.trailer);
+      const hitch = hitchPoint({ ...scooter, y: 0 });
+      const gap = Math.hypot(hitch.x - tongue.x, hitch.z - tongue.z);
+      const hint = vehicles.hud().prompt === 'G: hitch trailer';
+      if (hint && firstHintM < 0) firstHintM = gap;
+      if (gap < TRAILER.hitchReachM - 0.05 && !hint) missed += 1;
+    }
+    expect(firstHintM).toBeGreaterThan(TRAILER.hitchReachM - 0.2);
+    expect(missed).toBe(0);
+    // Pinned against the bed the hint stays, the stuck hint does not take its place.
+    expect(vehicles.hud().prompt).toBe('G: hitch trailer');
+    expect(vehicles.toggleTrailer()).toBe(true);
     world.dispose();
   });
 
