@@ -1,12 +1,13 @@
 {
- "note": "Coordinates estimated from memory, NOT verified. Check against OSM before use. The list is a proposal, not yet confirmed by the user.",
+ "note": "Places 1, 4 and 6 to 21 checked against OSM on 2026-11-21 (field 'verified': OSM element and date). Place 5 is OSM way 202171703 (confirmed by Felix). Places 2 and 3 are fictional. Penha de Águia (extra collage patch, no place number) is OSM node/3414867404, 32.7794691 / -16.8412636. The list is a proposal, not yet confirmed by the user.",
  "places": [
   {
    "nr": 1,
    "name": "Airport",
-   "lat": 32.6979,
-   "lon": -16.7745,
-   "purpose": "Intro, landing"
+   "lat": 32.6988402,
+   "lon": -16.7736775,
+   "purpose": "Intro, landing",
+   "verified": "OSM way/133790788, 2026-11-21"
   },
   {
    "nr": 2,
@@ -26,9 +27,10 @@
   {
    "nr": 4,
    "name": "Funchal Harbour and Marina",
-   "lat": 32.6455,
-   "lon": -16.9115,
-   "purpose": "Atlantic jump, berth of the pirate ship"
+   "lat": 32.6455337,
+   "lon": -16.9103018,
+   "purpose": "Atlantic jump, berth of the pirate ship",
+   "verified": "OSM way/317661530, 2026-11-21"
   },
   {
    "nr": 5,
@@ -40,114 +42,130 @@
   {
    "nr": 6,
    "name": "Market Hall",
-   "lat": 32.6487,
-   "lon": -16.904,
-   "purpose": "Shopping and cooking for 21"
+   "lat": 32.6486988,
+   "lon": -16.9037873,
+   "purpose": "Shopping and cooking for 21",
+   "verified": "OSM relation/1756819, 2026-11-21"
   },
   {
    "nr": 7,
    "name": "Cathedral and Centre",
-   "lat": 32.6483,
-   "lon": -16.9085,
-   "purpose": "Scavenger hunt for the seed"
+   "lat": 32.6482165,
+   "lon": -16.9082298,
+   "purpose": "Scavenger hunt for the seed",
+   "verified": "OSM way/110317488, 2026-11-21"
   },
   {
    "nr": 8,
    "name": "Cable Car and Monte",
-   "lat": 32.6755,
-   "lon": -16.903,
-   "purpose": "Wicker toboggan race"
+   "lat": 32.6760596,
+   "lon": -16.9024717,
+   "purpose": "Wicker toboggan race",
+   "verified": "OSM way/110395735, 2026-11-21"
   },
   {
    "nr": 9,
    "name": "Lido",
-   "lat": 32.6365,
-   "lon": -16.936,
-   "purpose": "Water fight"
+   "lat": 32.635576,
+   "lon": -16.9326013,
+   "purpose": "Water fight",
+   "verified": "OSM way/1470235860, 2026-11-21"
   },
   {
    "nr": 10,
    "name": "Câmara de Lobos",
-   "lat": 32.648,
-   "lon": -16.977,
-   "purpose": "Fishing village, node at the harbour"
+   "lat": 32.6485492,
+   "lon": -16.9752409,
+   "purpose": "Fishing village, node at the harbour",
+   "verified": "OSM node/1832777805, 2026-11-21"
   },
   {
    "nr": 11,
    "name": "Cabo Girão",
-   "lat": 32.656,
-   "lon": -17.005,
-   "purpose": "Node on the cliff"
+   "lat": 32.656481,
+   "lon": -17.0044527,
+   "purpose": "Node on the cliff",
+   "verified": "OSM way/985980180, 2026-11-21"
   },
   {
    "nr": 12,
    "name": "Levada (Rabaçal / 25 Fontes)",
-   "lat": 32.762,
-   "lon": -17.134,
-   "purpose": "Walk"
+   "lat": 32.765644,
+   "lon": -17.1251314,
+   "purpose": "Walk",
+   "verified": "OSM node/333732579, 2026-11-21"
   },
   {
    "nr": 13,
    "name": "Pico do Arieiro",
-   "lat": 32.7355,
-   "lon": -16.9285,
-   "purpose": "Backbone node, starry sky"
+   "lat": 32.7355733,
+   "lon": -16.9286501,
+   "purpose": "Backbone node, starry sky",
+   "verified": "OSM node/1832777816, 2026-11-21"
   },
   {
    "nr": 14,
    "name": "Pico Ruivo",
-   "lat": 32.759,
-   "lon": -16.943,
-   "purpose": "Highest node"
+   "lat": 32.7588842,
+   "lon": -16.9427598,
+   "purpose": "Highest node",
+   "verified": "OSM node/1832777814, 2026-11-21"
   },
   {
    "nr": 15,
    "name": "Machico",
-   "lat": 32.718,
-   "lon": -16.766,
-   "purpose": "East coast node"
+   "lat": 32.722875,
+   "lon": -16.7659069,
+   "purpose": "East coast node",
+   "verified": "OSM node/25269573, 2026-11-21"
   },
   {
    "nr": 16,
    "name": "Ponta de São Lourenço",
-   "lat": 32.743,
-   "lon": -16.7,
-   "purpose": "Easternmost node"
+   "lat": 32.7448853,
+   "lon": -16.6833348,
+   "purpose": "Easternmost node",
+   "verified": "OSM node/3536891763, 2026-11-21"
   },
   {
    "nr": 17,
    "name": "Santana",
-   "lat": 32.805,
-   "lon": -16.883,
-   "purpose": "North coast"
+   "lat": 32.804907,
+   "lon": -16.8813015,
+   "purpose": "North coast",
+   "verified": "OSM node/975761089, 2026-11-21"
   },
   {
    "nr": 18,
    "name": "São Vicente",
-   "lat": 32.803,
-   "lon": -17.044,
-   "purpose": "North coast, solar node"
+   "lat": 32.8022756,
+   "lon": -17.0472397,
+   "purpose": "North coast, solar node",
+   "verified": "OSM node/25269575, 2026-11-21"
   },
   {
    "nr": 19,
    "name": "Paul da Serra",
-   "lat": 32.735,
-   "lon": -17.1,
-   "purpose": "Plateau"
+   "lat": 32.7577213,
+   "lon": -17.0973191,
+   "purpose": "Plateau",
+   "verified": "OSM node/988586494, 2026-11-21"
   },
   {
    "nr": 20,
    "name": "Porto Moniz",
-   "lat": 32.867,
-   "lon": -17.17,
-   "purpose": "Natural pools"
+   "lat": 32.8686508,
+   "lon": -17.1706528,
+   "purpose": "Natural pools",
+   "verified": "OSM relation/15951991, 2026-11-21"
   },
   {
    "nr": 21,
    "name": "Ponta do Pargo Lighthouse",
-   "lat": 32.814,
-   "lon": -17.263,
-   "purpose": "Last node, closing the ring"
+   "lat": 32.8139265,
+   "lon": -17.2630691,
+   "purpose": "Last node, closing the ring",
+   "verified": "OSM node/1413091427, 2026-11-21"
   }
  ]
 }
