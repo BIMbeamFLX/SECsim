@@ -170,7 +170,8 @@ export function createAmbience(startMuted = false): Ambience {
     },
     unlock(): void {
       if (context) {
-        void context.resume();
+        // A skip in the same key press closes the context; the pending resume then rejects.
+        void context.resume().catch(() => undefined);
         return;
       }
       const Ctor = window.AudioContext;
@@ -209,7 +210,7 @@ export function createAmbience(startMuted = false): Ambience {
     dispose(): void {
       for (const bed of beds.values()) bed.stop();
       beds.clear();
-      if (context) void context.close();
+      if (context) void context.close().catch(() => undefined);
       context = null;
       master = null;
     },
