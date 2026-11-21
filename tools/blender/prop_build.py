@@ -23,6 +23,7 @@ from mathutils import Matrix
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from prop_core import lost_slices, widen_posts  # noqa: E402
 from prop_specs import (  # noqa: E402
     OUTPUT_DIR,
     SKETCHFAB_DIR,
@@ -429,7 +430,64 @@ def triangle_count(mesh: bpy.types.Mesh) -> int:
     return len(mesh.loop_triangles)
 
 
-def make_lod(obj: bpy.types.Object, target: int, name: str) -> bpy.types.Object:
+def mesh_arrays(mesh: bpy.types.Mesh) -> tuple[np.ndarray, np.ndarray]:
+    """Vertex positions and triangles (vertex indices) of a mesh."""
+    mesh.calc_loop_triangles()
+    triangles = np.empty(len(mesh.loop_triangles) * 3, dtype=np.int64)
+    mesh.loop_triangles.foreach_get("vertices", triangles)
+    return positions_of(mesh), triangles.reshape(-1, 3)
+
+
+def make_lod(
+    obj: bpy.types.Object,
+    target: int,
+    name: str,
+    reference: tuple[np.ndarray, np.ndarray] | None = None,
+    post_radius: float | None = None,
+) -> bpy.types.Object:
+    """Copy decimated to about target triangles, with more if the outline would break up.
+
+    Collapsing edges turns thin long parts such as a lamp mast into a flat sliver or nothing
+    first. Every height the reference (the source, or the next finer level) cuts must keep
+    its cut, so the head never floats. With post_radius the post near the vertical axis is
+    widened to that radius before decimating: it stays visible far away, and a thicker post
+    costs the decimation more to remove.
+    """
+    reference = reference or mesh_arrays(obj.data)
+    source = obj
+    if post_radius:
+        source = obj.copy()
+        source.data = obj.data.copy()
+        bpy.context.scene.collection.objects.link(source)
+        moved = widen_lod_posts(source, post_radius)
+        LOG.info("%s: %d post vertices widened to %.3f m", name, moved, post_radius)
+    current = triangle_count(source.data)
+    wanted = target
+    while True:
+        lod = decimated(source, wanted, name)
+        lost = lost_slices(reference, mesh_arrays(lod.data))
+        if not lost or wanted >= current:
+            if lost:
+                LOG.warning("%s: cut lost at %s m even undecimated", name, lost)
+            break
+        LOG.info("%s: %d triangles lose the cut at %s m, adding more", name, wanted, lost)
+        bpy.data.objects.remove(lod)
+        wanted = min(current, int(wanted * 1.25) + 1)
+    if source is not obj:
+        bpy.data.objects.remove(source)
+    return lod
+
+
+def widen_lod_posts(lod: bpy.types.Object, radius: float) -> int:
+    """Widen parts of a mesh closer to the vertical axis than radius."""
+    mesh = lod.data
+    points, moved = widen_posts(positions_of(mesh), radius)
+    mesh.vertices.foreach_set("co", points.astype(np.float32).ravel())
+    mesh.update()
+    return moved
+
+
+def decimated(obj: bpy.types.Object, target: int, name: str) -> bpy.types.Object:
     """Copy of the object, decimated to about target triangles."""
     current = triangle_count(obj.data)
     copy = obj.copy()
@@ -518,8 +576,13 @@ def build(spec: PropSpec, root: Path, out_dir: Path, credits: list[dict[str, obj
         apex = points[int(np.argmax(points[:, 2]))]
         triangles: dict[str, int] = {}
         files: dict[str, dict[str, object]] = {}
+        finer: tuple[np.ndarray, np.ndarray] | None = None
         for level, wanted in enumerate(spec.triangles):
-            lod = make_lod(obj, wanted, f"{spec.name}_lod{level}")
+            post = spec.post_radius_m if level > 0 else None
+            lod = make_lod(obj, wanted, f"{spec.name}_lod{level}", finer, post)
+            finer = mesh_arrays(lod.data)
+            if post:
+                widen_lod_posts(lod, post)
             name = f"lod{level}.glb"
             export(lod, target / name, spec, with_images=level == 0)
             triangles[f"lod{level}"] = triangle_count(lod.data)

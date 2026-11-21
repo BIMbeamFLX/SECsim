@@ -3,6 +3,7 @@ import {
   Color,
   Fog,
   Group,
+  HemisphereLight,
   MathUtils,
   Matrix4,
   type ToneMapping,
@@ -33,14 +34,17 @@ import { installAerialPerspective, uninstallAerialPerspective, visibilityM } fro
 import { loadSkyHdri, type SkyHdri } from './sky/hdri';
 import {
   adaptExposure,
+  BLUE_HOUR_HORIZON,
+  BLUE_HOUR_ZENITH,
   blueHour,
   BOUNCE_ALBEDO,
-  exposureFactor,
-  groundLight,
   hdriWeights,
   lampsOn,
   luminance,
-  meteredIlluminance,
+  MOON_IRRADIANCE,
+  NIGHT_HORIZON,
+  NIGHT_ZENITH,
+  sceneLight,
   SKY_FILL,
   SKY_FILL_WHITEN,
   SKY_GAIN,
@@ -50,23 +54,13 @@ import {
 
 /** Radiance of the sun disc relative to its irradiance; far below the real value. */
 const SUN_DISC_GAIN = 30;
-/** Irradiance of the full moon in scene units; far above the real 1e-6 of the sun. */
-const MOON_IRRADIANCE = 0.34;
 /** Radiance of the lit moon disc at night. */
 const MOON_DISC_RADIANCE = 1.1;
 const MOON_TINT: Rgb = [0.66, 0.78, 1.0];
-/** Sky without sun and moon: airglow and the town's light scattered overhead. */
-const NIGHT_ZENITH: Rgb = [0.0055, 0.009, 0.019];
-const NIGHT_HORIZON: Rgb = [0.014, 0.018, 0.03];
-/** Sky radiance of the blue hour at its peak, added to the model. */
-const BLUE_HOUR_ZENITH: Rgb = [0.02, 0.042, 0.115];
-const BLUE_HOUR_HORIZON: Rgb = [0.05, 0.068, 0.125];
 /** Brightness of the stars; the night exposure is high, so they stay small points. */
 const STAR_INTENSITY = 0.5;
 /** Radiance of the warm glow the town's lamps leave low in the night sky. */
 const CITY_GLOW: Rgb = [0.05, 0.034, 0.019];
-/** Irradiance the town's lamps add everywhere at night; keeps the ground readable. */
-const TOWN_LIGHT: Rgb = [0.21, 0.19, 0.16];
 /** Factor on CONFIG.render.toneMappingExposure at noon: sunlit white walls stay below white. */
 const DAY_EXPOSURE = 2.3;
 /** Photographed skies used for the fill light, relative to the app base. */
@@ -112,6 +106,8 @@ export function createSkyLayer(date: Partial<SkyDate> = {}): Layer {
   let environment: SkyEnvironment | null = null;
   let fog: Fog | null = null;
   let bounce: AmbientLight | null = null;
+  /** Town light from above: walls get half of what the ground gets. */
+  let townGlow: HemisphereLight | null = null;
   let context: WorldContext | null = null;
   let lut: SkyLut | null = null;
   let legacySunVisible = true;
@@ -208,7 +204,8 @@ export function createSkyLayer(date: Partial<SkyDate> = {}): Layer {
     moonColor.setRGB(MOON_TINT[0] + 0.3 * moonLow, MOON_TINT[1], MOON_TINT[2] - 0.3 * moonLow);
 
     let keyIntensity = sunLightIntensity;
-    if (sunLightIntensity <= 0.02) {
+    const keyIsMoon = sunLightIntensity <= 0.02;
+    if (keyIsMoon) {
       keyDirection.copy(moonDirection);
       keyColor.copy(moonColor);
       keyIntensity = moonStrength * night;
@@ -235,26 +232,24 @@ export function createSkyLayer(date: Partial<SkyDate> = {}): Layer {
     uniforms.cloudAmbient.copy(skyLight).multiplyScalar(0.8 / Math.PI);
     const lamps = lampsOn(ctx.env.daylight);
     const keyElevation = Math.asin(MathUtils.clamp(keyDirection.y, -1, 1));
-    const light = groundLight(
-      [keyColor.r * keyIntensity, keyColor.g * keyIntensity, keyColor.b * keyIntensity],
+    const light = sceneLight({
+      key: [keyColor.r * keyIntensity, keyColor.g * keyIntensity, keyColor.b * keyIntensity],
       keyElevation,
-      [skyLight.r, skyLight.g, skyLight.b],
-    );
+      keyIsMoon,
+      sky: [skyLight.r, skyLight.g, skyLight.b],
+      lamps,
+    });
+    const town = light.town;
     uniforms.ground.setRGB(
-      (BOUNCE_ALBEDO[0] * (light.key[0] + light.sky[0] + TOWN_LIGHT[0] * lamps)) / Math.PI,
-      (BOUNCE_ALBEDO[1] * (light.key[1] + light.sky[1] + TOWN_LIGHT[1] * lamps)) / Math.PI,
-      (BOUNCE_ALBEDO[2] * (light.key[2] + light.sky[2] + TOWN_LIGHT[2] * lamps)) / Math.PI,
+      (BOUNCE_ALBEDO[0] * (light.key[0] + light.sky[0] + town[0])) / Math.PI,
+      (BOUNCE_ALBEDO[1] * (light.key[1] + light.sky[1] + town[1])) / Math.PI,
+      (BOUNCE_ALBEDO[2] * (light.key[2] + light.sky[2] + town[2])) / Math.PI,
     );
     uniforms.cityGlow.setRGB(CITY_GLOW[0] * lamps, CITY_GLOW[1] * lamps, CITY_GLOW[2] * lamps);
     uniforms.fillGain.value = SKY_FILL;
     uniforms.fillWhiten.value = SKY_FILL_WHITEN;
-    if (bounce) {
-      bounce.color.setRGB(
-        light.bounce[0] + TOWN_LIGHT[0] * lamps,
-        light.bounce[1] + TOWN_LIGHT[1] * lamps,
-        light.bounce[2] + TOWN_LIGHT[2] * lamps,
-      );
-    }
+    bounce?.color.setRGB(...light.bounce);
+    townGlow?.color.setRGB(...town);
     const weights = hdriWeights(sunElevation);
     const fillTarget = luminance(light.sky);
     const sunAzimuth = Math.atan2(sun.z, sun.x);
@@ -297,13 +292,7 @@ export function createSkyLayer(date: Partial<SkyDate> = {}): Layer {
     ctx.env.horizonColor.copy(horizon);
     fog.color.copy(hazeColor);
     fog.far = visibilityM(ctx.weather.haze);
-    const fill = luminance(light.sky) + luminance(light.bounce) + luminance(TOWN_LIGHT) * lamps;
-    const metered = meteredIlluminance(
-      keyIntensity * luminance([keyColor.r, keyColor.g, keyColor.b]),
-      keyElevation,
-      fill,
-    );
-    exposure = adaptExposure(exposure, DAY_EXPOSURE * exposureFactor(metered), dt);
+    exposure = adaptExposure(exposure, DAY_EXPOSURE * light.exposure, dt);
     ctx.renderer.toneMappingExposure = baseExposure * exposure;
 
     envAge += dt;
@@ -361,7 +350,9 @@ export function createSkyLayer(date: Partial<SkyDate> = {}): Layer {
 
       bounce = new AmbientLight(0x000000, 1);
       bounce.name = 'sky-bounce';
-      root.add(bounce);
+      townGlow = new HemisphereLight(0x000000, 0x000000, 1);
+      townGlow.name = 'sky-town';
+      root.add(bounce, townGlow);
 
       fog = new Fog(0xffffff, 0, visibilityM(ctx.weather.haze));
       ctx.scene.fog = fog;
@@ -404,6 +395,7 @@ export function createSkyLayer(date: Partial<SkyDate> = {}): Layer {
       shadows = null;
       dome = null;
       bounce = null;
+      townGlow = null;
       root = null;
       fog = null;
       lut = null;

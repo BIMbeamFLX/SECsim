@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { CONFIG } from '../src/config';
+import { DEFAULT_SKY_DATE, moonState } from '../src/world/layers/sky/astro';
 import {
   buildSkyLut,
   type Rgb,
@@ -8,6 +10,7 @@ import {
 import { isRadianceFile, prepareSkyHdri } from '../src/world/layers/sky/hdri';
 import {
   adaptExposure,
+  BLUE_HOUR_ZENITH,
   blueHour,
   exposureFactor,
   groundLight,
@@ -16,17 +19,68 @@ import {
   lampsOn,
   luminance,
   MAX_EXPOSURE_FACTOR,
-  meteredIlluminance,
-  REFERENCE_ILLUMINANCE,
+  MOON_IRRADIANCE,
+  NIGHT_ZENITH,
+  REFERENCE_FILL,
+  sceneLight,
+  type SceneLight,
   shadowStops,
   SKY_GAIN,
   SUN_IRRADIANCE,
+  TOWN_LIGHT,
   twilightGain,
   whiten,
 } from '../src/world/layers/sky/lighting';
+import { sunDirection } from '../src/world/sun';
 
 const DEG = Math.PI / 180;
 const PARAMS = { haze: 0.35, viewerHeightKm: 0.05 };
+
+function smooth(edge0: number, edge1: number, x: number): number {
+  const t = Math.min(Math.max((x - edge0) / (edge1 - edge0), 0), 1);
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Light balance at a solar time, derived like the app (daylight in game.ts) and the sky
+ * layer (sky irradiance, moon as key at night) do it, for the default date in Funchal.
+ */
+function lightAt(hours: number): SceneLight {
+  const sun = sunDirection(hours, DEFAULT_SKY_DATE.latitudeDeg, CONFIG.time.declinationDeg);
+  const elevation = Math.asin(sun.y);
+  const params = { haze: CONFIG.weather.haze, viewerHeightKm: 0.05 };
+  const through = sunTransmittance(elevation, params);
+  const strongest = Math.max(...through);
+  const gain = SUN_IRRADIANCE * SKY_GAIN * twilightGain(elevation);
+  const irradiance = skyIrradiance(buildSkyLut(elevation, params));
+  const blue = blueHour(elevation);
+  const sky: Rgb = [0, 0, 0];
+  for (const c of [0, 1, 2] as const) {
+    sky[c] = gain * irradiance[c] + Math.PI * (NIGHT_ZENITH[c] + BLUE_HOUR_ZENITH[c] * blue);
+  }
+  const daylight = smooth(-0.08, 0.18, sun.y);
+  const sunKey = SUN_IRRADIANCE * strongest;
+  const keyIsMoon = sunKey <= 0.02;
+  let key: Rgb = [
+    through[0] * SUN_IRRADIANCE,
+    through[1] * SUN_IRRADIANCE,
+    through[2] * SUN_IRRADIANCE,
+  ];
+  let keyElevation = elevation;
+  if (keyIsMoon) {
+    const moon = moonState(hours, DEFAULT_SKY_DATE);
+    const up = smooth(-0.02, 0.12, moon.direction.y);
+    const strength = MOON_IRRADIANCE * moon.illumination * up * smooth(0.02, 0.14, -elevation);
+    key = [strength, strength, strength];
+    keyElevation = Math.asin(moon.direction.y);
+  }
+  return sceneLight({ key, keyElevation, keyIsMoon, sky, lamps: lampsOn(daylight) });
+}
+
+/** Brightness on screen of open and of shaded level ground, relative units. */
+function brightness(light: SceneLight): { open: number; shade: number } {
+  return { open: light.exposure * light.open, shade: light.exposure * light.fill };
+}
 
 /** Key and model sky for a sun elevation, as the sky layer derives them. */
 function dayLight(elevationDeg: number): { sun: Rgb; sky: Rgb } {
@@ -78,34 +132,99 @@ describe('fill light', () => {
 
 describe('exposure', () => {
   it('is neutral at noon, opens as the light falls and stops at the night level', () => {
-    expect(exposureFactor(REFERENCE_ILLUMINANCE)).toBe(1);
-    expect(exposureFactor(REFERENCE_ILLUMINANCE * 2)).toBe(1);
+    expect(exposureFactor(REFERENCE_FILL)).toBe(1);
+    expect(exposureFactor(REFERENCE_FILL * 2)).toBe(1);
     let last = 1;
-    for (const illuminance of [4, 2, 1, 0.5, 0.2, 0.05]) {
-      const factor = exposureFactor(illuminance);
+    for (const fill of [0.6, 0.4, 0.2, 0.1, 0.05, 0.01]) {
+      const factor = exposureFactor(fill);
       expect(factor).toBeGreaterThanOrEqual(last);
       last = factor;
     }
     expect(exposureFactor(0)).toBe(MAX_EXPOSURE_FACTOR);
   });
 
-  it('does not cancel the dusk: the picture still gets darker', () => {
-    const dusk = 0.5;
-    expect(dusk * exposureFactor(dusk)).toBeLessThan(REFERENCE_ILLUMINANCE);
+  it('is neutral on a clear noon in Funchal', () => {
+    expect(lightAt(12).exposure).toBeCloseTo(1, 2);
+  });
+
+  it('does not cancel the dusk: the shade still gets darker', () => {
+    expect(0.2 * exposureFactor(0.2)).toBeLessThan(0.4 * exposureFactor(0.4));
   });
 
   it('opens up through sunset instead of waiting for the night', () => {
-    const { sun, sky } = dayLight(1);
-    const light = groundLight(sun, 1 * DEG, sky);
-    const fill = luminance(light.sky) + luminance(light.bounce);
-    const metered = meteredIlluminance(luminance(sun), 1 * DEG, fill);
-    expect(exposureFactor(metered)).toBeGreaterThan(1.8);
+    expect(lightAt(19).exposure).toBeGreaterThan(1.5);
   });
 
-  it('meters a low sun by the walls it lights, not by the ground alone', () => {
-    expect(meteredIlluminance(4, 5 * DEG, 0.5)).toBeGreaterThan(2.5);
-    expect(meteredIlluminance(4, 70 * DEG, 0.5)).toBeCloseTo(4 * Math.sin(70 * DEG) + 0.5, 9);
-    expect(meteredIlluminance(4, -0.1, 0.5)).toBe(0.5);
+  it('lets the ground get darker from 16:30 to 22:00, in the sun and in the shade', () => {
+    const tolerance = 1.005;
+    let last = brightness(lightAt(16.5));
+    for (let minutes = 16.5 * 60 + 5; minutes <= 22 * 60; minutes += 5) {
+      const now = brightness(lightAt(minutes / 60));
+      expect(now.open, `open ground at ${minutes} min`).toBeLessThanOrEqual(last.open * tolerance);
+      expect(now.shade, `shaded ground at ${minutes} min`).toBeLessThanOrEqual(
+        last.shade * tolerance,
+      );
+      last = now;
+    }
+  });
+
+  it('keeps sunset between day and night', () => {
+    const noon = brightness(lightAt(13));
+    const sunset = brightness(lightAt(19));
+    const night = brightness(lightAt(22));
+    expect(sunset.shade).toBeLessThan(noon.shade);
+    expect(sunset.shade).toBeGreaterThan(night.shade * 1.3);
+    expect(sunset.open).toBeGreaterThan(night.open);
+  });
+
+  it('makes the night clearly darker than the day', () => {
+    const noon = brightness(lightAt(13));
+    const night = brightness(lightAt(22));
+    expect(night.open / noon.open).toBeLessThan(0.1);
+    expect(night.shade / noon.shade).toBeLessThan(0.4);
+    expect(night.shade).toBeGreaterThan(0);
+  });
+
+  it('lets the moon light the ground without making the picture brighter', () => {
+    const sky: Rgb = [0.02, 0.025, 0.04];
+    const dark = sceneLight({ key: [0, 0, 0], keyElevation: 0.8, keyIsMoon: true, sky, lamps: 1 });
+    const lit = sceneLight({
+      key: [0.06, 0.06, 0.06],
+      keyElevation: 0.8,
+      keyIsMoon: true,
+      sky,
+      lamps: 1,
+    });
+    expect(lit.open).toBeGreaterThan(dark.open);
+    expect(lit.exposure * lit.open).toBeCloseTo(dark.exposure * dark.open, 9);
+    expect(lit.exposure * lit.fill).toBeLessThan(dark.exposure * dark.fill);
+  });
+
+  it('only tops the sky fill up with town light, never past the lamps', () => {
+    const bright = sceneLight({
+      key: [0, 0, 0],
+      keyElevation: 0,
+      keyIsMoon: false,
+      sky: [1, 1, 1],
+      lamps: 1,
+    });
+    expect(luminance(bright.town)).toBe(0);
+    const dark = sceneLight({
+      key: [0, 0, 0],
+      keyElevation: 0,
+      keyIsMoon: true,
+      sky: [0, 0, 0],
+      lamps: 1,
+    });
+    expect(luminance(dark.town)).toBeCloseTo(luminance(TOWN_LIGHT), 9);
+    const off = sceneLight({
+      key: [0, 0, 0],
+      keyElevation: 0,
+      keyIsMoon: true,
+      sky: [0, 0, 0],
+      lamps: 0,
+    });
+    expect(luminance(off.town)).toBe(0);
   });
 
   it('adapts gradually and snaps after a jump in time', () => {

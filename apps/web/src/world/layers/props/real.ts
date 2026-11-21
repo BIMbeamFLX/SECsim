@@ -24,8 +24,8 @@ export interface RealProp {
 
 /** Real models of the props layer. */
 export const REAL_PROPS: readonly RealProp[] = [
-  { prop: 'street_lamp_b', slot: Prop.LampModern, nearM: 20, farM: 85, beyond: 'lamp' },
-  { prop: 'street_lamp', slot: Prop.LampHistoric, nearM: 20, farM: 85, beyond: 'lamp' },
+  { prop: 'street_lamp_b', slot: Prop.LampModern, nearM: 30, farM: 85, beyond: 'lamp' },
+  { prop: 'street_lamp', slot: Prop.LampHistoric, nearM: 30, farM: 85, beyond: 'lamp' },
   { prop: 'chair', slot: Prop.Chair, nearM: 9, farM: 45, beyond: 'simple' },
   { prop: 'ping_pong_table', slot: Prop.TableTennis, nearM: 30, farM: 420, beyond: 'nothing' },
 ];

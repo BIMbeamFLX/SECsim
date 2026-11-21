@@ -10,10 +10,10 @@ import {
   LinearFilter,
   Matrix4,
   MeshStandardMaterial,
-  PointLight,
   Points,
   PointsMaterial,
   RGBAFormat,
+  SpotLight,
   type IUniform,
 } from 'three';
 import { CONFIG, type Quality } from '../../config';
@@ -43,6 +43,8 @@ import {
   REAL_PROPS,
   selectItems,
 } from './props/real';
+import { createPostColliders, lampPosts } from './props/posts';
+import { lampsOn } from './sky/lighting';
 import { occupancyOf } from './vegetation/occupancy';
 import { Scatter } from './vegetation/scatter';
 
@@ -58,11 +60,24 @@ const PROP_SETTINGS: Record<
 
 type World = PhysicsWorld['world'];
 
-/** Luminous intensity of one real lamp light at night, candela. */
-const LAMP_INTENSITY_CD = 200;
+/** Luminous intensity of one modern lamp at night along its axis, candela. */
+export const LAMP_INTENSITY_CD = 30;
+/** Historic lanterns give less light than the modern lamps. */
+export const HISTORIC_LAMP_SHARE = 0.5;
+/** Reach of a lamp light, metres; it fades out smoothly before. */
+export const LAMP_RANGE_M = 18;
+/** Half angle of the light cone below a lamp head, radians; the facades above stay dark. */
+export const LAMP_CONE_RAD = 1.15;
+/** Soft edge of the cone, share of its angle. */
+const LAMP_PENUMBRA = 0.5;
+/** Height of the light below the lamp head, metres. */
+const LAMP_LIGHT_DROP_M = 0.25;
 
 /** Emissive strength of lamp glass at night. */
 const GLOW_STRENGTH = 4;
+
+/** The far halo fades in between these distances from the camera, metres. */
+const GLOW_FADE_M: readonly [number, number] = [10, 30];
 
 /** Real lights are only assigned to lamps this close to the player, metres. */
 const LIGHT_RANGE_M = 70;
@@ -85,6 +100,37 @@ function createGlowTexture(): DataTexture {
   texture.minFilter = LinearFilter;
   texture.needsUpdate = true;
   return texture;
+}
+
+/** Halo of the far lamps; it fades out close by, where the lamp glass itself glows. */
+function createGlowMaterial(map: DataTexture): PointsMaterial {
+  const material = new PointsMaterial({
+    size: 3.2,
+    sizeAttenuation: true,
+    map,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0,
+    blending: AdditiveBlending,
+    depthWrite: false,
+    fog: false,
+  });
+  return extendMaterial(material, {
+    key: 'sec-lamp-glow',
+    edit(shader) {
+      shader.vertexShader = insertAfter(
+        insertAfter(shader.vertexShader, 'common', 'varying float vSecNear;'),
+        'project_vertex',
+        `vSecNear = smoothstep(${GLOW_FADE_M[0].toFixed(1)}, ${GLOW_FADE_M[1].toFixed(1)}, ` +
+          '-mvPosition.z);',
+      );
+      shader.fragmentShader = insertAfter(
+        insertAfter(shader.fragmentShader, 'common', 'varying float vSecNear;'),
+        'alphatest_fragment',
+        'diffuseColor.a *= vSecNear;',
+      );
+    },
+  });
 }
 
 /** Lit material for props: vertex colours, authored normals, glow weight in aWind.y. */
@@ -141,10 +187,12 @@ export function createPropsLayer(): Layer {
   let material: MeshStandardMaterial | null = null;
   let glowPoints: Points | null = null;
   let glowTexture: DataTexture | null = null;
-  let lights: PointLight[] = [];
+  let lights: SpotLight[] = [];
   /** Solid box of the table tennis table, so the figure walks around it. */
   let tableCollider: { world: World; collider: ReturnType<World['createCollider']> } | null =
     null;
+  /** Solid lamp posts. */
+  let posts: { world: World; colliders: ReturnType<World['createCollider']>[] } | null = null;
   let lamps: LampHead[] = [];
   const glow: IUniform<number> = { value: 0 };
   const frustum = new Frustum();
@@ -241,20 +289,7 @@ export function createPropsLayer(): Layer {
       geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
       geometry.setAttribute('color', new Float32BufferAttribute(colours, 3));
       glowTexture = createGlowTexture();
-      glowPoints = new Points(
-        geometry,
-        new PointsMaterial({
-          size: 3.2,
-          sizeAttenuation: true,
-          map: glowTexture,
-          vertexColors: true,
-          transparent: true,
-          opacity: 0,
-          blending: AdditiveBlending,
-          depthWrite: false,
-          fog: false,
-        }),
-      );
+      glowPoints = new Points(geometry, createGlowMaterial(glowTexture));
       glowPoints.name = 'props-lamp-glow';
       glowPoints.frustumCulled = false;
       glowPoints.visible = false;
@@ -262,14 +297,22 @@ export function createPropsLayer(): Layer {
 
       lights = [];
       for (let i = 0; i < settings.lights; i += 1) {
-        const light = new PointLight(0xffd6a0, 0, 32, 2);
+        const light = new SpotLight(
+          0xffd6a0,
+          0,
+          LAMP_RANGE_M,
+          LAMP_CONE_RAD,
+          LAMP_PENUMBRA,
+          2,
+        );
         light.name = `props-lamp-light-${i}`;
         lights.push(light);
-        root.add(light);
+        root.add(light, light.target);
       }
+      const { rapier, world } = ctx.physics;
+      posts = { world, colliders: createPostColliders(rapier, world, lampPosts(placement.items)) };
       const table = placement.tableTennis;
       if (table) {
-        const { rapier, world } = ctx.physics;
         const halfY = TABLE_TENNIS.heightM / 2;
         const desc = rapier.ColliderDesc.cuboid(
           TABLE_TENNIS.lengthM / 2,
@@ -282,6 +325,7 @@ export function createPropsLayer(): Layer {
       }
       root.userData.counts = placement.counts;
       root.userData.lamps = lamps.length;
+      root.userData.lampPosts = posts.colliders.length;
       root.userData.tableTennis = placement.tableTennis;
       root.userData.realProps = [...assets.keys()];
       ctx.scene.add(root);
@@ -301,7 +345,7 @@ export function createPropsLayer(): Layer {
       scatter.update(view);
       for (const real of realScatters) real.update(view);
 
-      const night = 1 - Math.min(1, Math.max(0, (ctx.env.daylight - 0.08) / 0.5));
+      const night = lampsOn(ctx.env.daylight);
       glow.value = night * GLOW_STRENGTH;
       const points = glowPoints.material as PointsMaterial;
       points.opacity = night * 0.9;
@@ -316,14 +360,18 @@ export function createPropsLayer(): Layer {
           light.intensity = 0;
           return;
         }
-        light.position.set(lamp.x, lamp.y - 0.25, lamp.z);
+        light.position.set(lamp.x, lamp.y - LAMP_LIGHT_DROP_M, lamp.z);
+        light.target.position.set(lamp.x, lamp.y - LAMP_LIGHT_DROP_M - 1, lamp.z);
+        light.target.updateMatrixWorld();
         light.color.setHex(lamp.historic ? 0xffc98a : 0xfff0d8);
-        light.intensity = night * LAMP_INTENSITY_CD * (lamp.historic ? 0.3 : 1);
+        light.intensity = night * LAMP_INTENSITY_CD * (lamp.historic ? HISTORIC_LAMP_SHARE : 1);
       });
     },
     dispose(): void {
       tableCollider?.world.removeCollider(tableCollider.collider, false);
       tableCollider = null;
+      for (const collider of posts?.colliders ?? []) posts?.world.removeCollider(collider, false);
+      posts = null;
       scatter?.dispose();
       for (const real of realScatters) real.dispose();
       realScatters = [];

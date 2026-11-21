@@ -3,6 +3,7 @@ import { CONFIG } from '../config';
 import type { Building, Road } from '../world/format';
 import { heightAt, type HeightGrid } from '../world/heightfield';
 import { createFootprintIndex } from '../world/footprints';
+import { POST_GROUP_BIT } from '../world/layers/props/posts';
 import { buildBridgeColliders } from '../world/layers/roads/bridges';
 import { buildStairRamps } from '../world/layers/roads/steps';
 import { buildWallColliders, WALL_BUILDING_MARGIN_M } from '../world/layers/roads/walls';
@@ -19,6 +20,8 @@ export interface RayHit {
 export const GROUND_REACH_M = 1.5;
 /** A surface this far above the terrain is a structure, not the ground itself, metres. */
 const STRUCTURE_LIFT_M = 0.05;
+/** Groups of the camera ray: it hits everything but thin lamp posts. */
+const CAMERA_RAY_GROUPS = (0xffff << 16) | (0xffff & ~POST_GROUP_BIT);
 /** Ray start above the terrain when groundBelow gets no height hint, metres. */
 const GROUND_CEILING_M = 1000;
 
@@ -46,7 +49,7 @@ export interface PhysicsWorld {
   wallColliders: RAPIER.Collider[];
   /** Advance the simulation by dt seconds. */
   step(dt: number): void;
-  /** Cast a ray; direction must be normalised. */
+  /** Cast a camera ray (lamp posts left out); direction must be normalised. */
   castRay(
     origin: { x: number; y: number; z: number },
     direction: { x: number; y: number; z: number },
@@ -154,7 +157,7 @@ export function createPhysicsWorld(
     },
     castRay(origin, direction, maxDistance, exclude): RayHit | null {
       const ray = new RAPIER.Ray(origin, direction);
-      const hit = world.castRay(ray, maxDistance, true, undefined, undefined, exclude);
+      const hit = world.castRay(ray, maxDistance, true, undefined, CAMERA_RAY_GROUPS, exclude);
       return hit ? { distance: hit.timeOfImpact } : null;
     },
     groundBelow(x: number, z: number, yHint?: number, query: GroundQuery = {}): number {

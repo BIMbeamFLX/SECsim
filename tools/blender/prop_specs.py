@@ -56,6 +56,8 @@ class PropSpec:
     alpha_materials: tuple[str, ...] = ()
     # Re-encode textures as JPEG (sources without alpha that ship PNG).
     jpeg: bool = False
+    # Simplified levels widen parts closer to the vertical axis than this (a mast), metres.
+    post_radius_m: float | None = None
     # Fixed credits for sources without an entry in credits.json.
     title: str = ""
     author: str = ""
@@ -118,6 +120,7 @@ SPECS: tuple[PropSpec, ...] = (
         triangles=(3000, 500),
         glow_materials=("street_lamp_01_glass", "street_lamp_01_bulb"),
         merge_materials=True,
+        post_radius_m=0.05,
         title="Street Lamp 01",
         author="Poly Haven",
         page_url="https://polyhaven.com/a/street_lamp_01",
@@ -132,6 +135,7 @@ SPECS: tuple[PropSpec, ...] = (
         glow_materials=("light",),
         jpeg=True,
         merge_materials=True,
+        post_radius_m=0.05,
     ),
     PropSpec(
         name="chair",

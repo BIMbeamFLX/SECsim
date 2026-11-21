@@ -16,16 +16,24 @@ export const SKY_FILL_WHITEN = 0.38;
 export const BOUNCE_ALBEDO: Rgb = [0.34, 0.3, 0.24];
 /** Share of the light on the ground that returns as fill from all sides. */
 export const BOUNCE_FRACTION = 0.13;
-/** Illuminance of a clear noon in scene units; the exposure factor is 1 there. */
-export const REFERENCE_ILLUMINANCE = 5.4;
+/** Fill (sky and bounce) on level ground at a clear noon; the exposure factor is 1 there. */
+export const REFERENCE_FILL = 0.66;
 /** Exponent of the exposure response: 1 would cancel every change of light, 0 none. */
-export const EXPOSURE_RESPONSE = 0.5;
+export const EXPOSURE_RESPONSE = 0.75;
 /** Largest exposure factor, reached at the end of dusk and kept through the night. */
-export const MAX_EXPOSURE_FACTOR = 2;
+export const MAX_EXPOSURE_FACTOR = 3;
 /** Time the exposure needs to follow a change of light, seconds. */
 export const EXPOSURE_ADAPT_S = 1.2;
-/** A sunlit wall counts at least this much of the sun for metering, however low the sun. */
-const METER_MIN_COSINE = 0.7;
+/** Least fill the town's lamps keep at night (sky glow, lit windows); tops up the sky. */
+export const TOWN_LIGHT: Rgb = [0.085, 0.08, 0.07];
+/** Irradiance of the full moon in scene units; far above the real 1e-6 of the sun. */
+export const MOON_IRRADIANCE = 0.06;
+/** Sky without sun and moon: airglow and the town's light scattered overhead. */
+export const NIGHT_ZENITH: Rgb = [0.0055, 0.009, 0.019];
+export const NIGHT_HORIZON: Rgb = [0.014, 0.018, 0.03];
+/** Sky radiance of the blue hour at its peak, added to the model. */
+export const BLUE_HOUR_ZENITH: Rgb = [0.02, 0.042, 0.115];
+export const BLUE_HOUR_HORIZON: Rgb = [0.05, 0.068, 0.125];
 
 /** Relative luminance of a linear RGB triple. */
 export function luminance(rgb: Readonly<Rgb>): number {
@@ -84,22 +92,61 @@ export function shadowStops(light: GroundLight): number {
 }
 
 /**
- * Light level the exposure reacts to: level ground, but a low sun still counts because it
- * lights the walls. All arguments are luminances in scene units.
+ * Factor on the daylight exposure for the fill luminance on level ground (the light in the
+ * shade); 1 at noon, capped at night. Metering the shade keeps both shade and sunlit ground
+ * getting darker through the evening: the factor never rises faster than the fill falls.
  */
-export function meteredIlluminance(
-  keyIrradiance: number,
-  keyElevation: number,
-  fillIrradiance: number,
-): number {
-  const cosine = Math.max(Math.sin(keyElevation), keyElevation > 0 ? METER_MIN_COSINE : 0);
-  return Math.max(keyIrradiance, 0) * cosine + Math.max(fillIrradiance, 0);
+export function exposureFactor(fill: number): number {
+  const ratio = REFERENCE_FILL / Math.max(fill, 1e-4);
+  return Math.min(Math.max(ratio ** EXPOSURE_RESPONSE, 1), MAX_EXPOSURE_FACTOR);
 }
 
-/** Factor on the daylight exposure for a metered illuminance; 1 at noon, capped at night. */
-export function exposureFactor(illuminance: number): number {
-  const ratio = REFERENCE_ILLUMINANCE / Math.max(illuminance, 1e-4);
-  return Math.min(Math.max(ratio ** EXPOSURE_RESPONSE, 1), MAX_EXPOSURE_FACTOR);
+/** What the light balance needs at one moment; colours are linear irradiances. */
+export interface SceneLightInput {
+  /** Key light facing the light: the sun, or the moon at night. */
+  key: Rgb;
+  /** Height of the key light, radians. */
+  keyElevation: number;
+  /** True when the key is the moon. */
+  keyIsMoon: boolean;
+  /** The sky's irradiance on level ground. */
+  sky: Rgb;
+  /** Share 0..1 of the town's lamps that burn. */
+  lamps: number;
+}
+
+/** Light on level ground and the exposure factor that goes with it. */
+export interface SceneLight extends GroundLight {
+  /** Town light on level ground. */
+  town: Rgb;
+  /** Luminance in the shade: sky, bounce and town. */
+  fill: number;
+  /** Luminance on open level ground: fill plus key. */
+  open: number;
+  /** Factor on the daylight exposure. */
+  exposure: number;
+}
+
+/**
+ * Light balance and exposure. The town light only tops the sky fill up to the level of the
+ * burning lamps, so the fill never rises while the sky goes dark. The exposure follows the
+ * scene without the moon; the moon only shifts light from the shade to what it lights, as an
+ * eye fully adapted to the night sees it.
+ */
+export function sceneLight(input: SceneLightInput): SceneLight {
+  const light = groundLight(input.key, input.keyElevation, input.sky);
+  const base = input.keyIsMoon ? groundLight([0, 0, 0], 0, input.sky) : light;
+  const lamps = Math.min(Math.max(input.lamps, 0), 1);
+  const skyFill = luminance(base.sky) + luminance(base.bounce);
+  const townLevel = luminance(TOWN_LIGHT);
+  const share = Math.min(Math.max(lamps - skyFill / townLevel, 0), 1);
+  const town: Rgb = [TOWN_LIGHT[0] * share, TOWN_LIGHT[1] * share, TOWN_LIGHT[2] * share];
+  const fill = luminance(light.sky) + luminance(light.bounce) + townLevel * share;
+  const open = luminance(light.key) + fill;
+  const baseFill = luminance(base.sky) + luminance(base.bounce) + townLevel * share;
+  const baseOpen = luminance(base.key) + baseFill;
+  const exposure = (exposureFactor(baseFill) * baseOpen) / Math.max(open, 1e-6);
+  return { ...light, town, fill, open, exposure };
 }
 
 /** Move the exposure towards its target like an eye adapting; jumps of time snap. */
