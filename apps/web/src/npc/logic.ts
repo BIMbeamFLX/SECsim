@@ -12,6 +12,8 @@ export interface NpcDef {
   tint?: CharacterTint;
   /** Mesh corrections the model file needs, as for the player figure. */
   depthFixes?: readonly DepthFix[];
+  /** Body height, metres; default CONFIG.player.heightM. */
+  heightM?: number;
   /** Stand at the arrival point of this location number ... */
   placeNr?: number;
   /** ... or at local coordinates, metres. */

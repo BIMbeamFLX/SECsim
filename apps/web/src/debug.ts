@@ -2,6 +2,7 @@ import type { IntroDebugApi } from './cinematic';
 import { isQuality, type Quality } from './config';
 import type { Game, GameState, LayerInfo } from './game';
 import type { NpcInfo } from './npc/system';
+import type { StoryState } from './objectives';
 import type { AvatarInfo } from './player/avatar';
 import type { OrbitView, PhotoPose } from './player/camera';
 import type { ScooterDebugApi } from './vehicles';
@@ -29,6 +30,8 @@ export interface DebugApi {
    * trailer(), toggleTrailer().
    */
   scooter: ScooterDebugApi;
+  /** Objectives: state() and complete(id), e.g. complete('play-match'). */
+  story: { state(): StoryState; complete(id: string): boolean };
   /** What a layer reports about itself, e.g. layerInfo('props')[0].data.tableTennis. */
   layerInfo(name: string): LayerInfo[];
   /** All NPCs with position and horizontal distance to the player, metres. */
@@ -142,6 +145,10 @@ export function installDebugApi(game: Game, intro?: IntroDebugApi): DebugApi {
       drive: (input) => game.scooter.drive(input ?? null),
       trailer: () => game.scooter.trailer?.() ?? null,
       toggleTrailer: () => game.scooter.toggleTrailer?.() ?? false,
+    },
+    story: {
+      state: () => game.story.state(),
+      complete: (id) => game.story.complete(String(id)),
     },
     layerInfo: (name) => game.layerInfo(String(name)),
     npcs: () => game.npcs(),

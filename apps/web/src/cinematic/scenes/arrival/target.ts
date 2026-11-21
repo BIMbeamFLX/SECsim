@@ -1,20 +1,30 @@
 /**
- * The game side of the arrival handover: trailer with Gigi behind the ridden scooter, the goal
- * beacon, a short HUD line and the soft blocker behind the start. The game builds it once and
- * calls update() every frame; the intro applies the handover to `target`.
+ * The game side of the arrival handover: trailer with Gigi behind the ridden scooter and the
+ * soft blocker behind the start. Goal beacon, hint and lines go to the story
+ * (src/objectives), which runs the ride to the flat and what follows. The game builds it once
+ * and calls update() every frame; the intro applies the handover to `target`.
  */
 import type { Scene } from 'three';
 import type { OrbitView, PhotoPose } from '../../../player/camera';
 import type { TowPose } from '../../../vehicles/trailer';
 import type { ArrivalHandover, HandoverTarget } from './handover';
 import { createGameTrailer, type GameTrailer } from './ingame';
-import { createKit } from './kit';
-import { type Beacon, createBeacon } from './props';
+
+/** The story hooks the handover drives. */
+export interface ArrivalStory {
+  /** The first goal is set: start the ride to the flat with Gigi in the trailer. */
+  beginRide(): void;
+  /** Control is handed over. */
+  beginPlay(): void;
+  hint(text: string, seconds?: number): void;
+  say(speaker: string, text: string): void;
+  /** Gigi stands beside the scooter instead (no trailer). */
+  standGigi(spot: { x: number; z: number; facing: number }): void;
+}
 
 /** What the arrival target needs from the game. */
 export interface ArrivalTargetOptions {
   scene: Scene;
-  hudContainer: HTMLElement;
   baseUrl: string;
   heightAt(x: number, z: number): number;
   setTime(hours: number): void;
@@ -28,46 +38,35 @@ export interface ArrivalTargetOptions {
   setNpcHidden(id: string, hidden: boolean): void;
   /** Hide or show the location labels, so the first frame shows only the goal. */
   setLabelsHidden(hidden: boolean): void;
+  story: ArrivalStory;
   onError?: (message: string) => void;
 }
 
 /** The arrival handover inside the game. */
 export interface ArrivalTarget {
   readonly target: HandoverTarget;
-  /** Trailer, beacon, HUD line and blocker; player is where the camera follows. */
+  /** Trailer, labels and blocker; player is where the camera follows. */
   update(dt: number, player: { x: number; z: number }): void;
+  /** Gigi gets off the trailer; returns where he stands, or null without a seated Gigi. */
+  dropPassenger(): { x: number; z: number } | null;
   dispose(): void;
 }
 
-/** Seconds a HUD line from the handover stays on screen. */
-const LINE_S = 5;
-/** The beacon goes once the player is this close to the goal, metres. */
+/** Gigi stops pointing once the player is this close to the goal, metres. */
 const GOAL_REACHED_M = 30;
 /** Location labels come back once the player is this far from the start, metres. */
 const LABELS_BACK_M = 60;
+/** Gigi steps off this far to the side of the trailer, metres. */
+const STEP_OFF_M = 1.1;
 
 /** Build the game side of the handover; nothing shows until the intro applies it. */
 export function createArrivalTarget(options: ArrivalTargetOptions): ArrivalTarget {
-  const kit = createKit();
+  const { story } = options;
   let trailer: GameTrailer | null = null;
-  let beacon: Beacon | null = null;
   let goal: ArrivalHandover['goal'] | null = null;
   let blocker: ArrivalHandover['blocker'] | null = null;
   let insideBlocker = false;
-  let elapsed = 0;
-  let lineS = 0;
   let start: { x: number; z: number } | null = null;
-
-  const panel = document.createElement('div');
-  panel.className = 'hud-panel';
-  panel.style.cssText = 'left:50%;bottom:120px;transform:translateX(-50%);display:none';
-  options.hudContainer.append(panel);
-
-  function show(text: string): void {
-    panel.textContent = text;
-    panel.style.display = '';
-    lineS = LINE_S;
-  }
 
   const target: HandoverTarget = {
     setTime: (hours) => options.setTime(hours),
@@ -86,39 +85,33 @@ export function createArrivalTarget(options: ArrivalTargetOptions): ArrivalTarge
           onError: options.onError,
         });
       }
+      trailer.setPassenger(true);
       options.setNpcHidden('gigi', true);
       return true;
     },
-    placeGigi: () => options.setNpcHidden('gigi', false),
+    placeGigi: (spot) => story.standGigi(spot),
     setGoal(next): void {
       goal = next;
-      if (!beacon) {
-        beacon = createBeacon(kit, next.label);
-        options.scene.add(beacon.object);
-      }
-      beacon.object.position.set(next.x, next.y, next.z);
       trailer?.setPointAt(next);
+      story.beginRide();
     },
     setView: (view) => options.setView(view),
     photo: (pose) => options.photo(pose),
-    showHint: (text) => show(text),
-    say: (speaker, text) => show(`${speaker.toUpperCase()}: ${text}`),
+    showHint: (text) => story.hint(text),
+    say: (speaker, text) => story.say(speaker, text),
     addSoftBlocker(next): void {
       blocker = next;
     },
+    beginPlay: () => story.beginPlay(),
   };
 
   return {
     target,
     update(dt: number, player: { x: number; z: number }): void {
-      elapsed += dt;
       const tow = options.towPose();
       if (trailer && tow) trailer.update(dt, tow, tow.speed);
-      beacon?.update(elapsed);
-      if (beacon && goal && Math.hypot(player.x - goal.x, player.z - goal.z) < GOAL_REACHED_M) {
-        beacon.object.removeFromParent();
-        beacon = null;
-        trailer?.setPointAt(null);
+      if (trailer && goal && Math.hypot(player.x - goal.x, player.z - goal.z) < GOAL_REACHED_M) {
+        trailer.setPointAt(null);
       }
       if (start && Math.hypot(player.x - start.x, player.z - start.z) > LABELS_BACK_M) {
         start = null;
@@ -126,21 +119,25 @@ export function createArrivalTarget(options: ArrivalTargetOptions): ArrivalTarge
       }
       if (blocker) {
         const inside = Math.hypot(player.x - blocker.x, player.z - blocker.z) < blocker.radiusM;
-        if (inside && !insideBlocker) show(`GIGI: ${blocker.line}`);
+        if (inside && !insideBlocker) story.say('GIGI', blocker.line);
         insideBlocker = inside;
       }
-      if (lineS > 0) {
-        lineS -= dt;
-        if (lineS <= 0) panel.style.display = 'none';
-      }
+    },
+    dropPassenger(): { x: number; z: number } | null {
+      if (!trailer?.seated) return null;
+      trailer.setPassenger(false);
+      trailer.setPointAt(null);
+      const body = trailer.model.object;
+      const heading = body.rotation.y;
+      // Step off on the kerb side (right of the direction of travel).
+      return {
+        x: body.position.x - Math.cos(heading) * STEP_OFF_M,
+        z: body.position.z + Math.sin(heading) * STEP_OFF_M,
+      };
     },
     dispose(): void {
       trailer?.dispose();
       trailer = null;
-      beacon?.object.removeFromParent();
-      beacon = null;
-      panel.remove();
-      kit.dispose();
     },
   };
 }

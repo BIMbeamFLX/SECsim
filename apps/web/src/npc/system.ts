@@ -27,6 +27,8 @@ export interface NpcInfo {
   distance: number;
   /** True once the model is shown. */
   loaded: boolean;
+  /** False while the story hides the figure (e.g. Gigi in the trailer). */
+  visible: boolean;
   /** Line currently in the speech bubble, or null. */
   line: string | null;
 }
@@ -61,6 +63,13 @@ export interface NpcSystem {
   list(): NpcInfo[];
   /** Hide an NPC (figure, collider, talk) or show it again; false if the id is unknown. */
   setHidden(id: string, hidden: boolean): boolean;
+  /**
+   * Move an NPC to the nearest free ground at (x, z), resting towards facing (radians, 0 looks
+   * +z) if given; false if the id is unknown or no free ground exists.
+   */
+  moveTo(id: string, x: number, z: number, facing?: number): boolean;
+  /** Move an NPC back to the place of its definition; false if the id is unknown. */
+  home(id: string): boolean;
   dispose(): void;
 }
 
@@ -75,6 +84,11 @@ interface Npc {
   nameTag: TextSprite;
   bubble: TextSprite;
   dialog: Dialog;
+  /** Body height, metres. */
+  height: number;
+  /** Rest facing, radians; starts as def.facing, moveTo can change it. */
+  facing: number;
+  home: GroundPoint;
   yaw: number;
   headYaw: number;
   distance: number;
@@ -98,7 +112,6 @@ const BUBBLE_STYLE = {
 export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
   const { scene, physics, hudContainer } = options;
   const baseUrl = options.baseUrl ?? './';
-  const height = CONFIG.player.heightM;
   const npcs: Npc[] = [];
   const player: GroundPoint = { x: Number.NaN, z: Number.NaN };
 
@@ -111,6 +124,7 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
   for (const def of options.defs ?? NPCS) {
     const point = resolveNpcPosition(def, options.arrivalOf, options.nearestFree);
     if (!point) continue;
+    const height = def.heightM ?? CONFIG.player.heightM;
     const y = options.heightAt(point.x, point.z);
     const root = new Group();
     root.name = `npc:${def.id}`;
@@ -153,11 +167,32 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
       nameTag,
       bubble,
       dialog: createDialog(def.lines),
+      height,
+      facing: def.facing,
+      home: { x: point.x, z: point.z },
       yaw: def.facing,
       headYaw: 0,
       distance: Infinity,
       hidden: false,
     });
+  }
+
+  function place(npc: Npc, x: number, z: number, facing?: number): boolean {
+    const point = options.nearestFree(x, z);
+    if (!point) return false;
+    npc.x = point.x;
+    npc.z = point.z;
+    npc.y = options.heightAt(point.x, point.z);
+    npc.root.position.set(npc.x, npc.y, npc.z);
+    npc.collider.setTranslation({ x: npc.x, y: npc.y + npc.height / 2, z: npc.z });
+    if (facing !== undefined && Number.isFinite(facing)) {
+      npc.facing = facing;
+      npc.yaw = facing;
+      npc.figure.object.rotation.y = facing;
+    }
+    npc.dialog.reset();
+    showLine(npc, null);
+    return true;
   }
 
   function showLine(npc: Npc, line: string | null): void {
@@ -195,7 +230,7 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
       for (const npc of npcs) {
         npc.distance = npc.hidden ? Infinity : Math.hypot(at.x - npc.x, at.z - npc.z);
         if (npc.hidden) continue;
-        const target = lookTarget(npc.def.facing, npc, at, NPC.ranges.noticeM);
+        const target = lookTarget(npc.facing, npc, at, NPC.ranges.noticeM);
         npc.yaw = turnTowards(npc.yaw, target, NPC.bodyTurnRate, dt);
         const wantedHead = headYawFor(npc.yaw, target, NPC.headYawMaxRad);
         npc.headYaw += (wantedHead - npc.headYaw) * (1 - Math.exp(-NPC.headTurnRate * dt));
@@ -228,6 +263,14 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
       if (hidden) showLine(npc, null);
       return true;
     },
+    moveTo(id: string, x: number, z: number, facing?: number): boolean {
+      const npc = npcs.find((item) => item.def.id === id);
+      return npc ? place(npc, x, z, facing) : false;
+    },
+    home(id: string): boolean {
+      const npc = npcs.find((item) => item.def.id === id);
+      return npc ? place(npc, npc.home.x, npc.home.z, npc.def.facing) : false;
+    },
     list(): NpcInfo[] {
       return npcs.map((npc) => ({
         id: npc.def.id,
@@ -236,6 +279,7 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
         z: npc.z,
         distance: Math.hypot(player.x - npc.x, player.z - npc.z),
         loaded: npc.figure.info().loaded,
+        visible: !npc.hidden,
         line: npc.dialog.current,
       }));
     },

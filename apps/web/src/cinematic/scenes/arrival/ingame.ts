@@ -27,6 +27,9 @@ export interface GameTrailer {
   /** Follow the tow pose; speed (m/s) lowers the pointing arm while riding. */
   update(dt: number, tow: TowPose, speed: number): void;
   setPointAt(point: { x: number; z: number } | null): void;
+  /** False takes Gigi off the seat (he gets off); true seats him again. */
+  setPassenger(seated: boolean): void;
+  readonly seated: boolean;
   dispose(): void;
 }
 
@@ -58,6 +61,7 @@ export function createGameTrailer(options: GameTrailerOptions): GameTrailer {
   let pointAt = options.pointAt ?? null;
   let placed = false;
   let weight = 0;
+  let seated = true;
 
   return {
     model,
@@ -66,6 +70,7 @@ export function createGameTrailer(options: GameTrailerOptions): GameTrailer {
       if (placed) follower.update(tow);
       else follower.place(tow);
       placed = true;
+      if (!seated) return;
       arms.restore();
       seatPassenger(model, gigi);
       gigi.tick(dt, 0);
@@ -80,6 +85,14 @@ export function createGameTrailer(options: GameTrailerOptions): GameTrailer {
     },
     setPointAt(point): void {
       pointAt = point;
+    },
+    setPassenger(next: boolean): void {
+      seated = next;
+      gigi.object.visible = next;
+      if (!next) arms.restore();
+    },
+    get seated(): boolean {
+      return seated;
     },
     dispose(): void {
       arms.restore();

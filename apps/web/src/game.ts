@@ -17,6 +17,8 @@ import type { HandoverTarget } from './cinematic/scenes/arrival/handover';
 import { createArrivalTarget } from './cinematic/scenes/arrival/target';
 import { CONFIG, type Quality } from './config';
 import { createNpcSystem, type NpcInfo } from './npc/system';
+import { createStory, type Story } from './objectives';
+import { viewYawAwayFrom } from './objectives/logic';
 import { createPhysicsWorld, initRapier } from './physics/world';
 import { type AvatarInfo, createBuilderAvatar } from './player/avatar';
 import { showHudWarning } from './player/avatar/warning';
@@ -149,6 +151,8 @@ export interface Game {
   readonly data: WorldData;
   /** Debug access to the scooters. */
   readonly scooter: ScooterDebugApi;
+  /** Objectives after the intro (src/objectives): state(), complete(id). */
+  readonly story: Story;
   getState(): GameState;
   /** Teleport to a location by number or (part of its) name. */
   teleport(nameOrNr: string | number): boolean;
@@ -340,7 +344,11 @@ export async function createGame(
   scene.add(avatar.object);
   const rig = createCameraRig(camera, physics, grid, player.collider, scene);
   const input = createInput(canvas);
-  const hud = createHud(hudContainer, data, `${assetBase}credits.json`);
+  const hud = createHud(hudContainer, data, `${assetBase}credits.json`, {
+    onSkipHour: () => {
+      if (!cinematic) game.setTime(ctx.time.hours + 1);
+    },
+  });
   const npcs = createNpcSystem({
     scene,
     physics,
@@ -370,9 +378,27 @@ export async function createGame(
   });
   /** Who the camera, the HUD and the shadows follow: the rider or the walking figure. */
   const subject = (): PlayerState => vehicles.riderState() ?? player.state;
+  const story = createStory({
+    scene,
+    camera,
+    hudContainer,
+    data,
+    heightAt: ctx.heightAt,
+    arrivalOf: (nr) => {
+      const location = findLocation(data.locations, nr);
+      return location ? arrivalAt(location) : null;
+    },
+    npcs,
+    hud,
+    spot: (name) => {
+      const at = layerRoots.get('props')?.find((child) => child.userData[name])?.userData[name];
+      return typeof at?.x === 'number' && typeof at.z === 'number' ? { x: at.x, z: at.z } : null;
+    },
+    dropPassenger: () => arrival.dropPassenger(),
+  });
   const arrival = createArrivalTarget({
     scene,
-    hudContainer,
+    story: story.arrival,
     baseUrl: assetBase,
     heightAt: ctx.heightAt,
     setTime: (hours) => game.setTime(hours),
@@ -477,6 +503,10 @@ export async function createGame(
     layers = next;
   }
   await buildLayers();
+  // A start without the intro faces away from the table tennis table next to the spawn.
+  const table = layerRoots.get('props')?.find((child) => child.userData.tableTennis)?.userData
+    .tableTennis as { x: number; z: number } | undefined;
+  if (table) rig.setView({ yaw: viewYawAwayFrom(spawn, table) });
   const postTier = (quality: Quality): Quality | PostSettings =>
     options.post === false ? POST_OFF : quality;
   let post = createPostPipeline(renderer, scene, camera, postTier(ctx.quality));
@@ -565,6 +595,7 @@ export async function createGame(
 
     const raw = input.consume();
     const state = cinematic ? IDLE_INPUT : raw;
+    vehicles.setKeysEnabled(!cinematic);
     rig.applyInput(state.lookX, state.lookY, state.zoom);
     if (state.interact) vehicles.toggle();
     const forward = rig.forward();
@@ -586,6 +617,7 @@ export async function createGame(
     vehicles.update(dt, rig, state.lookX !== 0 || state.lookY !== 0);
     npcs.update(dt, subject());
     arrival.update(dt, subject());
+    story.update(dt, { ...subject(), riding: vehicles.riding, cinematic: cinematic !== null });
     const followed = subject();
     const shift = vehicles.viewOffset();
     rig.update(dt, { x: followed.x + shift.x, y: followed.y + shift.y, z: followed.z + shift.z });
@@ -603,7 +635,8 @@ export async function createGame(
       fps,
       seaLevel: data.meta.sea_level_m,
       vehicleKmh: vehicleHud.kmh,
-      prompt: vehicleHud.prompt,
+      prompt: vehicleHud.prompt ?? story.prompt(),
+      objective: story.objective(),
     });
     requestAnimationFrame(frame);
   }
@@ -641,6 +674,7 @@ export async function createGame(
   const game: Game = {
     data,
     scooter: vehicles.debug,
+    story,
     cinematicHost: () => cinematicHost,
     getState(): GameState {
       const { x, y, z, speed, onGround } = subject();
@@ -734,6 +768,7 @@ export async function createGame(
       post.dispose();
       input.dispose();
       arrival.dispose();
+      story.dispose();
       npcs.dispose();
       hud.dispose();
       vehicles.dispose();

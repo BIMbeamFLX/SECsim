@@ -1,0 +1,166 @@
+/**
+ * The objective system in the game: the director with its ports wired to the NPCs, the HUD,
+ * the beacon, the flat's door and the place labels. The game builds it once before the shader
+ * warm-up (so the door's materials are linked) and calls update() every frame.
+ */
+import type { PerspectiveCamera, Scene } from 'three';
+import { createKit, type Kit } from '../cinematic/scenes/arrival/kit';
+import { type Beacon, createBeacon } from '../cinematic/scenes/arrival/props';
+import type { NpcSystem } from '../npc/system';
+import type { WorldData } from '../world/format';
+import { setSuppressedMarkerLabels } from '../world/layers/markers';
+import { STORY } from './data';
+import { createStoryDirector, type StoryDirector, type StoryState } from './director';
+import { createFlatDoor } from './door';
+import { type GroundPoint, nearestWallSpot } from './logic';
+import { type CompactHud, createStoryView } from './view';
+
+export type { StoryState } from './director';
+
+/** What the story needs from the game. */
+export interface StoryOptions {
+  scene: Scene;
+  camera: PerspectiveCamera;
+  hudContainer: HTMLElement;
+  data: WorldData;
+  heightAt(x: number, z: number): number;
+  /** Arrival point of a location number, as teleport uses; null if unknown. */
+  arrivalOf(nr: number): GroundPoint | null;
+  npcs: NpcSystem;
+  hud: CompactHud;
+  /** Named spot of a layer, e.g. the table tennis table; null until loaded. */
+  spot(name: string): GroundPoint | null;
+  /** Take Gigi out of the trailer; where he can stand, or null without a trailer. */
+  dropPassenger(): GroundPoint | null;
+  /** Default window.localStorage; null keeps no progress. */
+  storage?: Storage | null;
+}
+
+/** Player state the game passes each frame. */
+export interface StoryFrame extends GroundPoint {
+  speed: number;
+  riding: boolean;
+  /** True while a cinematic owns the view. */
+  cinematic: boolean;
+}
+
+/** The story as the game and the intro handover see it. */
+export interface Story {
+  /** Hooks of the arrival handover (src/cinematic/scenes/arrival/target.ts). */
+  readonly arrival: Pick<StoryDirector, 'beginRide' | 'beginPlay' | 'hint' | 'say' | 'standGigi'>;
+  update(dt: number, frame: StoryFrame): void;
+  /** Active objective for the HUD, or null. */
+  objective(): { text: string; distanceM: number } | null;
+  /** Hint line for the HUD prompt slot, or null. */
+  prompt(): string | null;
+  /** End an objective from outside, e.g. "play-match" after the match; false if not active. */
+  complete(id: string): boolean;
+  state(): StoryState;
+  dispose(): void;
+}
+
+function defaultStorage(): Storage | null {
+  try {
+    return typeof window === 'undefined' ? null : window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** Build the story; nothing starts until the handover or a calm moment without the intro. */
+export function createStory(options: StoryOptions): Story {
+  const { scene, camera } = options;
+  const storage = options.storage === undefined ? defaultStorage() : options.storage;
+  const view = createStoryView(options.hudContainer, options.hud);
+
+  const flat = options.arrivalOf(3);
+  const rings = options.data.buildings.map((building) => building.ring);
+  const doorSpot = flat ? nearestWallSpot(rings, flat.x, flat.z, STORY.doorSearchM) : null;
+  const door = createFlatDoor(STORY.doorOpenS);
+  if (doorSpot) {
+    const out = 0.03;
+    const x = doorSpot.x + Math.sin(doorSpot.yaw) * out;
+    const z = doorSpot.z + Math.cos(doorSpot.yaw) * out;
+    const ground = options.heightAt(x + Math.sin(doorSpot.yaw) * 0.5,
+      z + Math.cos(doorSpot.yaw) * 0.5);
+    door.object.position.set(x, ground - 0.04, z);
+    door.object.rotation.y = doorSpot.yaw;
+    scene.add(door.object);
+  }
+
+  let beacon: Beacon | null = null;
+  let beaconKit: Kit | null = null;
+  let elapsed = 0;
+  function hideBeacon(): void {
+    beacon?.object.removeFromParent();
+    beaconKit?.dispose();
+    beacon = null;
+    beaconKit = null;
+  }
+
+  const director = createStoryDirector({
+    npcs: {
+      setHidden: (id, hidden) => options.npcs.setHidden(id, hidden),
+      moveTo: (id, x, z, facing) => options.npcs.moveTo(id, x, z, facing),
+      home: (id) => options.npcs.home(id),
+      position: (id) => {
+        const npc = options.npcs.list().find((item) => item.id === id);
+        return npc ? { x: npc.x, z: npc.z } : null;
+      },
+    },
+    ui: view,
+    arrivalOf: options.arrivalOf,
+    spot: options.spot,
+    dropPassenger: options.dropPassenger,
+    door: { spot: doorSpot, open: () => door.open() },
+    beacon: {
+      show(def, at): void {
+        hideBeacon();
+        beaconKit = createKit();
+        beacon = createBeacon(beaconKit, def.label, def.beaconM, def.ringM);
+        beacon.object.position.set(at.x, options.heightAt(at.x, at.z), at.z);
+        scene.add(beacon.object);
+      },
+      hide: hideBeacon,
+    },
+    suppressLabels: (nrs) => setSuppressedMarkerLabels(scene, nrs),
+    load(): string | null {
+      try {
+        return storage?.getItem(STORY.storageKey) ?? null;
+      } catch {
+        return null;
+      }
+    },
+    save(id: string): void {
+      try {
+        storage?.setItem(STORY.storageKey, id);
+      } catch {
+        // Private windows may refuse storage; progress then lasts for this visit only.
+      }
+    },
+  });
+
+  return {
+    arrival: director,
+    update(dt: number, frame: StoryFrame): void {
+      elapsed += dt;
+      director.update(dt, frame, frame.cinematic);
+      view.update(dt);
+      door.update(dt);
+      if (beacon) {
+        const { x, z } = beacon.object.position;
+        beacon.update(elapsed, Math.hypot(camera.position.x - x, camera.position.z - z));
+      }
+    },
+    objective: () => director.objective(),
+    prompt: () => director.prompt(),
+    complete: (id) => director.complete(id),
+    state: () => director.state(),
+    dispose(): void {
+      hideBeacon();
+      setSuppressedMarkerLabels(scene, []);
+      door.dispose();
+      view.dispose();
+    },
+  };
+}

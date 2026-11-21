@@ -222,6 +222,8 @@ export interface HandoverTarget {
   showHint(text: string): void;
   say(speaker: string, text: string): void;
   addSoftBlocker(blocker: ArrivalHandover['blocker']): void;
+  /** Control passes to the player: the story starts (compact HUD); optional. */
+  beginPlay?(): void;
 }
 
 /** Apply the world state of the handover (shot 26 start, or skip); the camera stays as it is. */
@@ -238,6 +240,7 @@ export function applyHandoverWorld(target: HandoverTarget, handover: ArrivalHand
 export function startPlay(target: HandoverTarget, handover: ArrivalHandover): void {
   target.photo(null);
   target.setView(handover.view);
+  target.beginPlay?.();
   target.showHint(handover.hint);
   target.say(handover.line.speaker, handover.line.text);
 }

@@ -150,11 +150,18 @@ export function createPalm(kit: Kit, rng: Rng, heightM: number): Group {
 /** Goal beacon: a bright column, a ground ring and a name plate that stays readable. */
 export interface Beacon {
   readonly object: Group;
-  update(elapsedS: number): void;
+  /** Pulse; with the camera's horizontal distance the column fades out when close. */
+  update(elapsedS: number, cameraDistanceM?: number): void;
 }
 
-/** Build the goal beacon for a label; heightM is the column height. */
-export function createBeacon(kit: Kit, label: string, heightM = 220): Beacon {
+/** Column strength for a camera distance: gone inside 4 ring radii, full beyond 10. */
+export function beaconFade(distanceM: number, ringM: number): number {
+  const t = Math.min(Math.max((distanceM - ringM * 4) / (ringM * 6), 0), 1);
+  return t * t * (3 - 2 * t);
+}
+
+/** Build the goal beacon for a label; heightM is the column height, ringM the ring radius. */
+export function createBeacon(kit: Kit, label: string, heightM = 220, ringM = 6): Beacon {
   const object = new Group();
   object.name = 'goal-beacon';
   const column = kit.track(
@@ -168,8 +175,8 @@ export function createBeacon(kit: Kit, label: string, heightM = 220): Beacon {
       fog: false,
     }),
   );
-  const core = kit.mesh(object, new CylinderGeometry(1.6, 3.2, heightM, 16, 1, true), column, 0,
-    heightM / 2, 0);
+  const core = kit.mesh(object, new CylinderGeometry(ringM * 0.27, ringM * 0.53, heightM, 16, 1,
+    true), column, 0, heightM / 2, 0);
   core.castShadow = false;
   core.receiveShadow = false;
   const ringMaterial = kit.track(
@@ -182,8 +189,9 @@ export function createBeacon(kit: Kit, label: string, heightM = 220): Beacon {
       fog: false,
     }),
   );
-  const ring = kit.mesh(object, new RingGeometry(5, 7, 40).rotateX(-Math.PI / 2), ringMaterial,
-    0, 0.6, 0);
+  const ringWidth = Math.min(1, ringM * 0.12);
+  const ring = kit.mesh(object, new RingGeometry(ringM - ringWidth, ringM + ringWidth, 40)
+    .rotateX(-Math.PI / 2), ringMaterial, 0, Math.min(0.6, ringM * 0.1), 0);
   ring.castShadow = false;
   ring.receiveShadow = false;
   const texture = kit.canvas(512, 112, (ctx) => {
@@ -208,7 +216,8 @@ export function createBeacon(kit: Kit, label: string, heightM = 220): Beacon {
           map: texture,
           transparent: true,
           depthWrite: false,
-          depthTest: false,
+          // Walls and buildings hide goal labels like place labels (Felix, 2026-11-21).
+          depthTest: true,
           sizeAttenuation: false,
           fog: false,
         }),
@@ -221,8 +230,10 @@ export function createBeacon(kit: Kit, label: string, heightM = 220): Beacon {
   }
   return {
     object,
-    update(elapsedS: number): void {
-      column.opacity = 0.42 + 0.16 * Math.sin(elapsedS * 2.4);
+    update(elapsedS: number, cameraDistanceM = Infinity): void {
+      const fade = beaconFade(cameraDistanceM, ringM);
+      column.opacity = (0.42 + 0.16 * Math.sin(elapsedS * 2.4)) * fade;
+      core.visible = fade > 0.01;
       ring.scale.setScalar(1 + 0.08 * Math.sin(elapsedS * 2.4));
     },
   };

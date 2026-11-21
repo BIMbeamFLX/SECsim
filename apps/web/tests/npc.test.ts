@@ -90,12 +90,11 @@ describe('createDialog', () => {
 });
 
 describe('NPC data', () => {
-  it('places Gigi at location 2 with marked placeholder lines', () => {
+  it('places Gigi at location 2 with real lines', () => {
     const gigi = NPCS.find((npc) => npc.id === 'gigi');
     expect(gigi?.placeNr).toBe(2);
     expect(gigi?.name).toBe('Gigi');
-    expect(gigi?.lines.length).toBeGreaterThanOrEqual(2);
-    for (const line of gigi?.lines ?? []) expect(line.startsWith('[placeholder] ')).toBe(true);
+    expect(gigi?.lines.length).toBeGreaterThanOrEqual(4);
     const offset = Math.hypot(gigi?.offsetX ?? 0, gigi?.offsetZ ?? 0);
     expect(offset).toBeGreaterThan(NPC.colliderRadiusM * 4);
     expect(offset).toBeLessThan(NPC.ranges.talkM);
@@ -108,8 +107,7 @@ describe('NPC data', () => {
     expect(pablo?.placeNr).toBe(2);
     expect(pablo?.model).not.toBe(gigi?.model);
     expect(pablo?.tint).toBeDefined();
-    expect(pablo?.lines.length).toBeGreaterThanOrEqual(2);
-    for (const line of pablo?.lines ?? []) expect(line.startsWith('[placeholder] ')).toBe(true);
+    expect(pablo?.lines.length).toBeGreaterThanOrEqual(4);
     const apart = Math.hypot(
       (pablo?.offsetX ?? 0) - (gigi?.offsetX ?? 0),
       (pablo?.offsetZ ?? 0) - (gigi?.offsetZ ?? 0),
@@ -128,6 +126,33 @@ describe('NPC data', () => {
     expect(body.color.toArray()).toEqual([2, 1, 0.5]);
     expect(eyes.emissive.getHex()).toBe(0x00ff00);
     expect(face.color.getHex()).toBe(0x010101);
+  });
+
+  it('has no empty, bracketed or off-tone line', () => {
+    const banned = /\[|placeholder|blockchain|crypto|NIP-?\d|BOLT ?\d/i;
+    for (const npc of NPCS) {
+      expect(npc.lines.length, npc.id).toBeGreaterThan(0);
+      expect(npc.lines.length, npc.id).toBeLessThanOrEqual(6);
+      for (const line of npc.lines) {
+        expect(line.trim(), npc.id).not.toBe('');
+        expect(line.startsWith('['), line).toBe(false);
+        expect(banned.test(line), line).toBe(false);
+      }
+    }
+  });
+
+  it('adds two invented flatmates at the flat, tinted apart from everyone else', () => {
+    const kai = NPCS.find((npc) => npc.id === 'kai');
+    const mira = NPCS.find((npc) => npc.id === 'mira');
+    const pablo = NPCS.find((npc) => npc.id === 'pablo');
+    for (const mate of [kai, mira]) {
+      expect(mate?.placeNr).toBe(3);
+      expect(mate?.model).toBe('builder.glb');
+      expect(mate?.tint).toBeDefined();
+      expect(mate?.tint?.body).not.toEqual(pablo?.tint?.body);
+    }
+    expect(kai?.tint?.body).not.toEqual(mira?.tint?.body);
+    expect(Math.abs((kai?.heightM ?? 0) - (mira?.heightM ?? 0))).toBeGreaterThan(0.15);
   });
 
   it('has unique ids and sane ranges', () => {

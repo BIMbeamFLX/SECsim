@@ -1,4 +1,5 @@
 import type { WorldData, WorldLocation } from '../world/format';
+import { TRAILER_KEY_LABEL } from '../vehicles/config';
 import { createCreditsView } from './credits';
 
 /** Values shown in the HUD each frame. */
@@ -13,15 +14,31 @@ export interface HudState {
   vehicleKmh?: number | null;
   /** Hint shown at the bottom centre, e.g. "E: ride scooter". */
   prompt?: string | null;
+  /** Active objective; replaces the nearest place in the first line. */
+  objective?: { text: string; distanceM: number } | null;
 }
 
-/** Heads-up display: nearest location, altitude, FPS and data credits. */
+/** Heads-up display: goal or nearest location, altitude, FPS, controls and data credits. */
 export interface Hud {
   update(state: HudState): void;
   /** Open or close the credits view; without an argument it toggles. */
   toggleCredits(open?: boolean): void;
+  /**
+   * Compact: only the goal line (after quietS seconds of nothing); the details key brings the
+   * rest back. Not compact: everything shows.
+   */
+  setCompact(compact: boolean, quietS?: number): void;
   dispose(): void;
 }
+
+/** Optional behaviour of the HUD. */
+export interface HudOptions {
+  /** Called on the clock key (N): move the time of day on by one hour. */
+  onSkipHour?: () => void;
+}
+
+/** Keys the HUD listens to. */
+export const HUD_KEYS = { details: 'KeyH', detailsLabel: 'H', skipHour: 'KeyN' } as const;
 
 const OSM_CREDIT = '© OpenStreetMap contributors';
 const UPDATE_INTERVAL_MS = 200;
@@ -52,19 +69,63 @@ function formatDistance(metres: number): string {
   return metres >= 1000 ? `${(metres / 1000).toFixed(2)} km` : `${Math.round(metres)} m`;
 }
 
+/** Controls for the current way of moving: riding a scooter or on foot. */
+export function helpText(riding: boolean): string {
+  const move = riding
+    ? 'W / S: throttle, brake · A / D: steer · Shift: boost'
+    : 'WASD / arrows: walk · Shift: sprint';
+  const leave = riding ? 'E: get off' : 'E: ride scooter';
+  return [
+    move,
+    'Drag or L: look · Wheel: zoom',
+    `${leave} · ${TRAILER_KEY_LABEL}: trailer · T: talk · N: +1 hour`,
+    `C: credits · ${HUD_KEYS.detailsLabel}: hide this`,
+  ].join('\n');
+}
+
+/** Lines of the status panel: the goal (or the nearest place) first, the rest unless compact. */
+export function statusLines(
+  state: HudState,
+  nearest: { location: WorldLocation; distance: number } | null,
+  compact: boolean,
+): string[] {
+  const objective = state.objective;
+  let first: string;
+  if (objective) {
+    const distance = Number.isFinite(objective.distanceM)
+      ? ` · ${formatDistance(objective.distanceM)}`
+      : '';
+    first = `Goal: ${objective.text}${distance}`;
+  } else {
+    first = nearest
+      ? `Nearest: ${nearest.location.nr} ${nearest.location.name} · ` +
+        formatDistance(nearest.distance)
+      : 'Nearest: no locations';
+  }
+  if (compact) return [`${first}   ${HUD_KEYS.detailsLabel}: help`];
+  return [
+    first,
+    `Altitude: ${(state.y - state.seaLevel).toFixed(1)} m`,
+    typeof state.vehicleKmh === 'number'
+      ? `Scooter: ${Math.round(state.vehicleKmh)} km/h`
+      : `Speed: ${state.speed.toFixed(1)} m/s`,
+    `FPS: ${Math.round(state.fps)}`,
+  ];
+}
+
 /** Create the HUD inside the given container element; creditsUrl points at credits.json. */
 export function createHud(
   container: HTMLElement,
   data: WorldData,
   creditsUrl = './credits.json',
+  options: HudOptions = {},
 ): Hud {
   const status = document.createElement('div');
   status.className = 'hud-panel hud-status';
   const help = document.createElement('div');
   help.className = 'hud-panel hud-help';
-  help.textContent =
-    'WASD / arrows: walk · Shift: sprint\nDrag or L: look · Wheel: zoom\n' +
-    'E: ride / leave scooter · C: credits';
+  let shownHelp = helpText(false);
+  help.textContent = shownHelp;
   const prompt = document.createElement('div');
   prompt.className = 'hud-panel';
   Object.assign(prompt.style, {
@@ -86,6 +147,24 @@ export function createHud(
   creditsButton.addEventListener('click', () => creditsView.toggle());
   let lastUpdate = -Infinity;
   let shownPrompt = '';
+  let compact = false;
+  let quietUntil = 0;
+
+  function applyCompact(): void {
+    help.style.display = compact ? 'none' : '';
+    status.style.display = compact && performance.now() < quietUntil ? 'none' : '';
+    lastUpdate = -Infinity;
+  }
+
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.code === HUD_KEYS.details) {
+      compact = !compact;
+      quietUntil = 0;
+      applyCompact();
+    } else if (event.code === HUD_KEYS.skipHour) options.onSkipHour?.();
+  };
+  window.addEventListener('keydown', onKeyDown);
 
   return {
     update(state: HudState): void {
@@ -98,23 +177,25 @@ export function createHud(
       const now = performance.now();
       if (now - lastUpdate < UPDATE_INTERVAL_MS) return;
       lastUpdate = now;
-      const nearest = nearestLocation(data.locations, state.x, state.z);
-      const place = nearest
-        ? `${nearest.location.nr} ${nearest.location.name} · ${formatDistance(nearest.distance)}`
-        : 'no locations';
-      status.textContent = [
-        `Nearest: ${place}`,
-        `Altitude: ${(state.y - state.seaLevel).toFixed(1)} m`,
-        typeof state.vehicleKmh === 'number'
-          ? `Scooter: ${Math.round(state.vehicleKmh)} km/h`
-          : `Speed: ${state.speed.toFixed(1)} m/s`,
-        `FPS: ${Math.round(state.fps)}`,
-      ].join('\n');
+      if (status.style.display === 'none' && now >= quietUntil) status.style.display = '';
+      const nextHelp = helpText(typeof state.vehicleKmh === 'number');
+      if (nextHelp !== shownHelp) {
+        shownHelp = nextHelp;
+        help.textContent = nextHelp;
+      }
+      const nearest = state.objective ? null : nearestLocation(data.locations, state.x, state.z);
+      status.textContent = statusLines(state, nearest, compact).join('\n');
     },
     toggleCredits(open?: boolean): void {
       creditsView.toggle(open);
     },
+    setCompact(next: boolean, quietS = 0): void {
+      compact = next;
+      quietUntil = next ? performance.now() + quietS * 1000 : 0;
+      applyCompact();
+    },
     dispose(): void {
+      window.removeEventListener('keydown', onKeyDown);
       creditsView.dispose();
       container.replaceChildren();
     },
