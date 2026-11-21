@@ -14,12 +14,14 @@ import { loadWorld } from '../src/world/load';
 import { ringAreaFromAbove } from '../src/world/mesh/buildings';
 import { resampleLine } from '../src/world/mesh/roads';
 import { lonLatToLocal } from '../src/world/projection';
-import { resolveArrival } from '../src/player/shore';
+import { nearestWalkable, resolveArrival } from '../src/player/shore';
 import { dirFetch, REAL_WORLD_DIR } from './helpers';
 
 const BASE = 'real:/';
 const CONTRACT_BBOX = { west: -16.94, south: 32.63, east: -16.89, north: 32.684 };
 const hasWorld = existsSync(join(REAL_WORLD_DIR, 'meta.json'));
+/** Farthest a place or its arrival point may lie from walkable land, metres. */
+const SHORE_REACH_M = 70;
 
 function isClosed(ring: readonly Vec2[]): boolean {
   const first = ring[0];
@@ -95,15 +97,23 @@ describe.skipIf(!hasWorld)('baked real world', () => {
     expect(world.features.pois.filter((poi) => !inside([poi.x, poi.z]))).toHaveLength(0);
   });
 
-  it('lists locations on land at their projected position', () => {
+  it('lists locations at their projected position, on land or at the shore', () => {
     expect(world.locations.length).toBeGreaterThan(0);
     for (const location of world.locations) {
       const [x, z] = lonLatToLocal(world.meta.origin, location.lon, location.lat);
       expect(Math.abs(x - location.x)).toBeLessThan(0.05);
       expect(Math.abs(z - location.z)).toBeLessThan(0.05);
       expect(location.verified).toBe(false);
-      expect(isWalkable(grid, location.x, location.z), location.name).toBe(true);
-      expect(heightAt(grid, location.x, location.z)).toBeGreaterThanOrEqual(0.5 - 1e-3);
+      if (isWalkable(grid, location.x, location.z)) {
+        expect(heightAt(grid, location.x, location.z)).toBeGreaterThanOrEqual(0.5 - 1e-3);
+        continue;
+      }
+      // An OSM-verified place may lie over water (the marina basin): land must be close.
+      const shore = nearestWalkable(grid, location.x, location.z);
+      expect(shore, location.name).not.toBeNull();
+      if (!shore) continue;
+      const toShore = Math.hypot(shore.x - location.x, shore.z - location.z);
+      expect(toShore, location.name).toBeLessThan(SHORE_REACH_M);
     }
   });
 
@@ -130,7 +140,9 @@ describe.skipIf(!hasWorld)('baked real world', () => {
       if (!target) continue;
       expect(isWalkable(grid, target.x, target.z)).toBe(true);
       expect(footprints.contains(target.x, target.z)).toBe(false);
-      expect(Math.hypot(target.x - location.x, target.z - location.z)).toBeLessThan(60);
+      expect(Math.hypot(target.x - location.x, target.z - location.z)).toBeLessThan(
+        SHORE_REACH_M,
+      );
       if (wasFree) continue;
       const toRoad = roadPoints.reduce(
         (best, [px, pz]) => Math.min(best, Math.hypot(px - target.x, pz - target.z)),

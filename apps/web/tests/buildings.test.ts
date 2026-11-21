@@ -304,6 +304,17 @@ describe.skipIf(!hasWorld)('buildings of the baked world', () => {
     expect(pitched / plans.length).toBeGreaterThan(0.6);
   }, 60000);
 
+  /** Footprints below this area count as sheds, square metres. */
+  const SHED_AREA_M2 = 8;
+  /** Area of a ring seen from above (shoelace), square metres. */
+  const footprintArea = (ring: readonly Vec2[]): number =>
+    Math.abs(
+      ring.reduce((sum, [x, z], i) => {
+        const [nx, nz] = ring[(i + 1) % ring.length];
+        return sum + x * nz - nx * z;
+      }, 0),
+    ) / 2;
+
   it('shows windows on every building next to a mission place', async () => {
     const world = await loadWorld('real:/', dirFetch(REAL_WORLD_DIR, 'real:/'));
     const grid = gridFromWorld(world);
@@ -325,6 +336,8 @@ describe.skipIf(!hasWorld)('buildings of the baked world', () => {
     const blind = plans.filter((p) => {
       const close = places.some(([px, pz]) => Math.hypot(px - p.x, pz - p.z) < 80);
       if (!close || p.style.landmark === 'fort') return false;
+      // A shed smaller than a parking space has no room for a window bay.
+      if (footprintArea(p.building.ring) < SHED_AREA_M2) return false;
       const free = p.layouts.filter((layout) => !layout.shared);
       return free.length > 0 && free.every((layout) => layout.bays === 0);
     });
