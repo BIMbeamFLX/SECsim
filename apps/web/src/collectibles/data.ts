@@ -1,0 +1,38 @@
+/**
+ * The tech stack the player collects. Each item links to the official page of the real,
+ * preferably open project, so players can find and build it themselves. No affiliate links,
+ * no shops, no paid placement.
+ */
+
+/** One collectible. */
+export interface CollectibleDef {
+  id: string;
+  name: string;
+  /** One everyday sentence on what it does; principle, not protocol. */
+  blurb: string;
+  /** Official project page, https, no tracking or affiliate parameters. */
+  url: string;
+  /** How the link reads. */
+  linkLabel: string;
+  /** Where it was found, shown on the card. */
+  foundAt: string;
+}
+
+/** All collectibles, in the order they appear on the shelf. */
+export const COLLECTIBLES: readonly CollectibleDef[] = [
+  {
+    id: 'meshtastic',
+    name: 'Meshtastic radio',
+    blurb:
+      'Like passing a note along a row of friends: each little radio hands your message to ' +
+      'the next, so it crosses hills without internet or a SIM card.',
+    url: 'https://meshtastic.org',
+    linkLabel: 'meshtastic.org, the official open source project',
+    foundAt: 'Won at table tennis against Pablo.',
+  },
+];
+
+/** A collectible by id, or null. */
+export function collectible(id: string): CollectibleDef | null {
+  return COLLECTIBLES.find((item) => item.id === id) ?? null;
+}

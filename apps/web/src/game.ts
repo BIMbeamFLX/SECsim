@@ -15,7 +15,10 @@ import {
 } from 'three';
 import type { HandoverTarget } from './cinematic/scenes/arrival/handover';
 import { createArrivalTarget } from './cinematic/scenes/arrival/target';
+import { createCollectibleShelf } from './collectibles/shelf';
 import { CONFIG, type Quality } from './config';
+import { createMinigames, type PingPongDebugApi } from './minigames';
+import { asTablePose } from './minigames/table';
 import { createNpcSystem, type NpcInfo } from './npc/system';
 import { createStory, type Story } from './objectives';
 import { viewYawAwayFrom } from './objectives/logic';
@@ -153,6 +156,8 @@ export interface Game {
   readonly scooter: ScooterDebugApi;
   /** Objectives after the intro (src/objectives): state(), complete(id). */
   readonly story: Story;
+  /** Debug access to table tennis at the cowork. */
+  readonly pingpong: PingPongDebugApi;
   getState(): GameState;
   /** Teleport to a location by number or (part of its) name. */
   teleport(nameOrNr: string | number): boolean;
@@ -415,6 +420,18 @@ export async function createGame(
     },
     onError: warn,
   });
+  // Table tennis at the cowork table; a first win fills the HUD shelf (src/minigames).
+  const shelf = createCollectibleShelf(hudContainer);
+  const minigames = createMinigames({
+    container: hudContainer,
+    tablePose: () => {
+      const root = layerRoots.get('props')?.find((child) => child.userData.tableTennis);
+      return asTablePose(root?.userData.tableTennis);
+    },
+    award: (id) => shelf.award(id),
+    // Any finished match counts for "Play a match", won or lost.
+    onMatchEnd: () => story.complete('play-match'),
+  });
   if (options.photo) rig.setPhoto(options.photo);
   const viewDirection = new Vector3();
   let cinematic: CinematicControl | null = null;
@@ -594,8 +611,11 @@ export async function createGame(
     }
 
     const raw = input.consume();
-    const state = cinematic ? IDLE_INPUT : raw;
-    vehicles.setKeysEnabled(!cinematic);
+    const busy =
+      !cinematic &&
+      minigames.update(dt, subject(), raw.interact, vehicles.riding, vehicles.nearestScooterM());
+    const state = cinematic || busy ? IDLE_INPUT : raw;
+    vehicles.setKeysEnabled(!cinematic && !busy);
     rig.applyInput(state.lookX, state.lookY, state.zoom);
     if (state.interact) vehicles.toggle();
     const forward = rig.forward();
@@ -635,7 +655,7 @@ export async function createGame(
       fps,
       seaLevel: data.meta.sea_level_m,
       vehicleKmh: vehicleHud.kmh,
-      prompt: vehicleHud.prompt ?? story.prompt(),
+      prompt: minigames.prompt() ?? vehicleHud.prompt ?? story.prompt(),
       objective: story.objective(),
     });
     requestAnimationFrame(frame);
@@ -675,6 +695,7 @@ export async function createGame(
     data,
     scooter: vehicles.debug,
     story,
+    pingpong: minigames.debug,
     cinematicHost: () => cinematicHost,
     getState(): GameState {
       const { x, y, z, speed, onGround } = subject();
@@ -770,6 +791,8 @@ export async function createGame(
       arrival.dispose();
       story.dispose();
       npcs.dispose();
+      minigames.dispose();
+      shelf.dispose();
       hud.dispose();
       vehicles.dispose();
       avatar.dispose();

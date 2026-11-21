@@ -1,0 +1,121 @@
+/**
+ * HUD shelf of the collected tech stack: a small row bottom left, a card per item with its
+ * everyday explanation and the official link, and a card that pops up when something new
+ * is found.
+ */
+import './collectibles.css';
+import { type CollectibleDef, collectible } from './data';
+import { type CollectionStore, createCollectionStore } from './store';
+
+/** The shelf in the HUD. */
+export interface CollectibleShelf {
+  /** Give an item; true if it is new (then the card pops up). */
+  award(id: string): boolean;
+  owned(): string[];
+  /** Open the card of an owned item; null closes it. */
+  showCard(id: string | null, fresh?: boolean): void;
+  dispose(): void;
+}
+
+/** Seconds the card of a new item stays open by itself. */
+const FRESH_CARD_S = 12;
+
+/** Inline radio icon, drawn in the current text colour. */
+const RADIO_ICON =
+  '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">' +
+  '<path d="M15 2v6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' +
+  '<rect x="7" y="8" width="10" height="14" rx="2.2" fill="none" stroke="currentColor" ' +
+  'stroke-width="1.8"/><rect x="9.2" y="10.4" width="5.6" height="4" rx="0.8" ' +
+  'fill="currentColor" opacity="0.55"/><circle cx="12" cy="18.2" r="1.5" fill="currentColor"/>' +
+  '</svg>';
+
+function element<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className: string,
+  parent?: HTMLElement,
+): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  node.className = className;
+  parent?.append(node);
+  return node;
+}
+
+/** Create the shelf inside the HUD container. */
+export function createCollectibleShelf(
+  container: HTMLElement,
+  store: CollectionStore = createCollectionStore(),
+): CollectibleShelf {
+  const shelf = element('div', 'cl-shelf', container);
+  shelf.setAttribute('aria-label', 'Your tech stack');
+  const card = element('div', 'cl-card', container);
+  card.setAttribute('role', 'dialog');
+  card.hidden = true;
+  let closeTimer = 0;
+
+  function fillCard(item: CollectibleDef, fresh: boolean): void {
+    card.replaceChildren();
+    if (fresh) element('div', 'cl-card-new', card).textContent = 'New in your tech stack!';
+    const head = element('div', 'cl-card-head', card);
+    const icon = element('span', 'cl-icon', head);
+    icon.innerHTML = RADIO_ICON;
+    element('strong', 'cl-card-name', head).textContent = item.name;
+    element('p', 'cl-card-blurb', card).textContent = item.blurb;
+    const link = element('a', 'cl-card-link', card);
+    link.href = item.url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = item.linkLabel;
+    element('p', 'cl-card-found', card).textContent = item.foundAt;
+    const close = element('button', 'cl-card-close', card);
+    close.type = 'button';
+    close.textContent = 'Close';
+    close.addEventListener('click', () => showCard(null));
+  }
+
+  function showCard(id: string | null, fresh = false): void {
+    window.clearTimeout(closeTimer);
+    const item = id ? collectible(id) : null;
+    if (!item) {
+      card.hidden = true;
+      return;
+    }
+    fillCard(item, fresh);
+    card.hidden = false;
+    if (fresh) closeTimer = window.setTimeout(() => showCard(null), FRESH_CARD_S * 1000);
+  }
+
+  function render(): void {
+    const owned = store.list();
+    shelf.hidden = owned.length === 0;
+    shelf.replaceChildren();
+    element('span', 'cl-shelf-title', shelf).textContent = 'Tech stack';
+    for (const id of owned) {
+      const item = collectible(id);
+      if (!item) continue;
+      const button = element('button', 'cl-chip', shelf);
+      button.type = 'button';
+      button.title = item.name;
+      button.setAttribute('aria-label', item.name);
+      button.innerHTML = RADIO_ICON;
+      button.addEventListener('click', () => showCard(card.hidden ? id : null));
+    }
+  }
+  render();
+
+  return {
+    award(id: string): boolean {
+      const fresh = store.add(id);
+      if (!fresh) return false;
+      render();
+      showCard(id, true);
+      return true;
+    },
+    owned: () => store.list(),
+    showCard,
+    dispose(): void {
+      window.clearTimeout(closeTimer);
+      shelf.remove();
+      card.remove();
+    },
+  };
+}

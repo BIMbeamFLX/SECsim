@@ -1,0 +1,451 @@
+/**
+ * Minigames in the world. For now one: table tennis against Pablo at the cowork table.
+ * E at the table opens the lobby, the match runs in an overlay over the dimmed world, and a
+ * first win gives the first collectible. The game asks update() each frame whether the
+ * minigame takes the input.
+ */
+import { readStored, writeStored } from '../collectibles/store';
+import { createRng } from '../util/random';
+import { createSfx, type SfxPlayer } from './audio';
+import {
+  commentKeyFor,
+  type CommentKey,
+  createCommentator,
+  type Line,
+  LINES,
+  startKey,
+} from './pingpong/commentary';
+import {
+  botInput,
+  createMatch,
+  type Difficulty,
+  DIFFICULTIES,
+  type Match,
+  type MatchEvent,
+  type MatchInput,
+  type Phase,
+  type Side,
+} from './pingpong/logic';
+import { createPingPongView, type PingPongView } from './pingpong/view';
+import { canReachTable, distanceToTable, type TablePose } from './table';
+
+/** What the minigames need from the game. */
+export interface MinigamesOptions {
+  /** HUD element the overlay is added to. */
+  container: HTMLElement;
+  /** Pose of the table tennis table, or null while the props layer has none. */
+  tablePose(): TablePose | null;
+  /** Give a collectible; true if it is new. */
+  award(id: string): boolean;
+  /** Called when a match ends; won is true for a player win. */
+  onMatchEnd?(won: boolean): void;
+  /** Start muted (?audio=0); default: the remembered switch. */
+  muted?: boolean;
+}
+
+/** Collectible a first win gives. */
+export const PINGPONG_REWARD = 'meshtastic';
+
+/** Storage key of the chosen difficulty and the record. */
+export const PINGPONG_KEY = 'secsim.pingpong.v1';
+
+/** Prompt at the table. */
+export const PINGPONG_PROMPT = 'E: play table tennis with Pablo';
+
+/** Seconds a subtitle stays up. */
+const SUBTITLE_S = 3.4;
+/** Longest physics step of the rally, seconds. */
+const MAX_STEP_S = 1 / 120;
+
+/** Where the table tennis session stands. */
+export type SessionPhase = 'closed' | 'lobby' | Phase;
+
+/** Snapshot for the debug API. */
+export interface PingPongDebugState {
+  phase: SessionPhase;
+  difficulty: Difficulty;
+  score: Record<Side, number> | null;
+  server: Side | null;
+  rally: number;
+  winner: Side | null;
+  ball: { x: number; y: number; vx: number; vy: number } | null;
+  paddles: { player: number; pablo: number } | null;
+  subtitle: string | null;
+  muted: boolean;
+  record: { wins: number; losses: number };
+  autoplay: boolean;
+}
+
+/** Debug and test access, window.__secsim.pingpong. */
+export interface PingPongDebugApi {
+  state(): PingPongDebugState;
+  /** Open the lobby wherever the player is. */
+  open(): boolean;
+  /** Start a match at once; default the remembered difficulty. */
+  start(difficulty?: Difficulty): boolean;
+  /** Let a bot play the player's side. */
+  autoplay(on?: boolean): void;
+  /** End the running match with this winner. */
+  finish(winner: Side): boolean;
+  /** Leave the table. */
+  close(): void;
+}
+
+/** The minigames of the running game. */
+export interface Minigames {
+  /**
+   * One frame. True while a minigame takes the input, so the world input must idle. scooterM is
+   * the distance to the nearest scooter: a scooter nearer than the table edge gets E instead.
+   */
+  update(
+    dt: number,
+    player: { x: number; z: number },
+    interact: boolean,
+    riding: boolean,
+    scooterM?: number,
+  ): boolean;
+  /** HUD hint while nothing is open, e.g. at the table; null if none. */
+  prompt(): string | null;
+  readonly active: boolean;
+  readonly debug: PingPongDebugApi;
+  dispose(): void;
+}
+
+/** True while a match is being played (not in the lobby, not over). */
+function isLive(phase: SessionPhase): boolean {
+  return phase === 'serve' || phase === 'rally' || phase === 'point';
+}
+
+interface Saved {
+  difficulty: Difficulty;
+  wins: number;
+  losses: number;
+}
+
+/** Saved difficulty and record from storage text; defaults for anything unreadable. */
+export function parseSaved(text: string | null): Saved {
+  const fallback: Saved = { difficulty: 'chill', wins: 0, losses: 0 };
+  if (!text) return fallback;
+  try {
+    const value = JSON.parse(text) as Partial<Record<keyof Saved, unknown>>;
+    const count = (n: unknown): number =>
+      typeof n === 'number' && Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+    const difficulty = DIFFICULTIES.find((d) => d === value?.difficulty) ?? fallback.difficulty;
+    return { difficulty, wins: count(value?.wins), losses: count(value?.losses) };
+  } catch {
+    return fallback;
+  }
+}
+
+const MOVE_LEFT = new Set(['KeyA', 'ArrowLeft']);
+const MOVE_RIGHT = new Set(['KeyD', 'ArrowRight']);
+const HANDLED = new Set([
+  ...MOVE_LEFT,
+  ...MOVE_RIGHT,
+  'Space',
+  'Escape',
+  'KeyM',
+  'Digit1',
+  'Digit2',
+  'Digit3',
+  'KeyW',
+  'KeyS',
+  'ArrowUp',
+  'ArrowDown',
+]);
+
+/** Create the minigames; nothing shows until the player asks at the table. */
+export function createMinigames(options: MinigamesOptions): Minigames {
+  const saved = parseSaved(readStored(PINGPONG_KEY));
+  const sfx: SfxPlayer = createSfx(options.muted === true ? true : undefined);
+  const commentator = createCommentator(createRng('pingpong:lines'));
+  let phase: SessionPhase = 'closed';
+  let view: PingPongView | null = null;
+  let match: Match | null = null;
+  let matches = 0;
+  let autoplay = false;
+  let subtitle: Line | null = null;
+  let subtitleS = 0;
+  let farewell: string | null = null;
+  let farewellS = 0;
+  let flash = 0;
+  let pointerX: number | null = null;
+  let serveQueued = false;
+  let startQueued = false;
+  let leaveQueued = false;
+  let nearTable = false;
+  const held = new Set<string>();
+
+  function save(): void {
+    writeStored(PINGPONG_KEY, JSON.stringify(saved));
+  }
+
+  function say(key: CommentKey, rally = 0): void {
+    subtitle = commentator.say(key, rally);
+    subtitleS = SUBTITLE_S;
+    view?.setSubtitle(subtitle);
+  }
+
+  function pick(difficulty: Difficulty): void {
+    saved.difficulty = difficulty;
+    save();
+    sfx.play('click');
+    start(difficulty);
+  }
+
+  function ensureView(): PingPongView {
+    if (view) return view;
+    view = createPingPongView(options.container, {
+      onPick: pick,
+      onLeave: () => {
+        leaveQueued = true;
+      },
+      onRematch: () => {
+        startQueued = true;
+      },
+      onToggleSound: toggleSound,
+      onPointer: (screenX) => {
+        pointerX = screenX;
+      },
+      onServe: () => {
+        serveQueued = true;
+      },
+    });
+    view.setSoundLabel(sfx.muted);
+    return view;
+  }
+
+  function toggleSound(): void {
+    sfx.setMuted(!sfx.muted);
+    view?.setSoundLabel(sfx.muted);
+    sfx.play('click');
+  }
+
+  function open(): boolean {
+    if (phase !== 'closed') return false;
+    const v = ensureView();
+    match = createMatch({ difficulty: saved.difficulty, seed: 'pingpong:preview' });
+    phase = 'lobby';
+    v.showLobby(saved.difficulty, saved);
+    v.setSubtitle(null);
+    v.draw(match.state, 0);
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keyup', onKeyUp, true);
+    window.addEventListener('blur', onBlur);
+    return true;
+  }
+
+  function start(difficulty: Difficulty = saved.difficulty): boolean {
+    if (phase === 'closed' && !open()) return false;
+    matches += 1;
+    match = createMatch({
+      difficulty,
+      seed: `pingpong:${matches}`,
+      firstServer: matches % 2 === 1 ? 'player' : 'pablo',
+    });
+    phase = 'serve';
+    view?.hideCards();
+    say(startKey(difficulty));
+    return true;
+  }
+
+  function close(): void {
+    if (phase === 'closed') return;
+    if (isLive(phase)) {
+      farewell = `Pablo: ${LINES.quit[matches % LINES.quit.length].text}`;
+      farewellS = SUBTITLE_S;
+    }
+    phase = 'closed';
+    match = null;
+    held.clear();
+    pointerX = null;
+    window.removeEventListener('keydown', onKeyDown, true);
+    window.removeEventListener('keyup', onKeyUp, true);
+    window.removeEventListener('blur', onBlur);
+    view?.dispose();
+    view = null;
+  }
+
+  function onKeyDown(event: KeyboardEvent): void {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!HANDLED.has(event.code)) return;
+    // The world input must not see a key that belongs to the match.
+    event.preventDefault();
+    event.stopPropagation();
+    held.add(event.code);
+    if (event.repeat) return;
+    if (event.code === 'Escape') leaveQueued = true;
+    else if (event.code === 'KeyM') toggleSound();
+    else if (event.code === 'Space') {
+      if (phase === 'lobby' || phase === 'over') startQueued = true;
+      else serveQueued = true;
+    } else if (phase === 'lobby' && event.code.startsWith('Digit')) {
+      const difficulty = DIFFICULTIES[Number(event.code.slice(5)) - 1];
+      if (difficulty) pick(difficulty);
+    }
+  }
+  function onKeyUp(event: KeyboardEvent): void {
+    held.delete(event.code);
+  }
+  function onBlur(): void {
+    held.clear();
+  }
+
+  function input(): MatchInput {
+    if (autoplay && match) return botInput(match.state);
+    let move = 0;
+    for (const code of held) {
+      if (MOVE_LEFT.has(code)) move -= 1;
+      if (MOVE_RIGHT.has(code)) move += 1;
+    }
+    const targetX = pointerX !== null && view ? view.paddleX(pointerX) : null;
+    const serve = serveQueued;
+    serveQueued = false;
+    return { move: Math.sign(move), targetX, serve };
+  }
+
+  function handle(events: readonly MatchEvent[]): void {
+    let comment: CommentKey | null = null;
+    let rally = 0;
+    for (const event of events) {
+      if (!match) return;
+      if (event.type === 'hit') {
+        flash = 1;
+        sfx.play('paddle', 0.9 + event.speedMps / 30);
+      } else if (event.type === 'bounce') {
+        sfx.play('table');
+      } else if (event.type === 'point') {
+        sfx.play(event.winner === 'player' ? 'point' : 'lost');
+        rally = event.rally;
+      } else if (event.type === 'over') {
+        finishMatch(event.winner);
+        return;
+      }
+      comment = commentKeyFor(event, match.state) ?? comment;
+    }
+    if (comment) say(comment, rally);
+  }
+
+  function finishMatch(winner: Side): void {
+    if (!match) return;
+    phase = 'over';
+    const won = winner === 'player';
+    if (won) saved.wins += 1;
+    else saved.losses += 1;
+    save();
+    const fresh = won && options.award(PINGPONG_REWARD);
+    options.onMatchEnd?.(won);
+    sfx.play(won ? 'win' : 'lose');
+    say(won ? (fresh ? 'youWin' : 'rewardAgain') : 'youLose');
+    const { score, longestRally } = match.state;
+    view?.showResult({
+      won,
+      score: `${score.player} : ${score.pablo}`,
+      longestRally,
+      reward: fresh ? 'Meshtastic radio' : null,
+    });
+  }
+
+  function update(
+    dt: number,
+    player: { x: number; z: number },
+    interact: boolean,
+    riding: boolean,
+    scooterM = Infinity,
+  ): boolean {
+    farewellS = Math.max(farewellS - dt, 0);
+    if (farewellS === 0) farewell = null;
+    if (phase === 'closed') {
+      const table = options.tablePose();
+      nearTable =
+        !riding &&
+        canReachTable(table, player.x, player.z) &&
+        table !== null &&
+        distanceToTable(table, player.x, player.z) < scooterM;
+      if (interact && nearTable) {
+        open();
+        sfx.play('click');
+        return true;
+      }
+      return false;
+    }
+    if (leaveQueued || (interact && phase === 'over')) {
+      leaveQueued = false;
+      close();
+      return true;
+    }
+    if (startQueued || (interact && phase === 'lobby')) {
+      startQueued = false;
+      if (phase === 'lobby' || phase === 'over') start(match?.state.difficulty ?? saved.difficulty);
+    }
+    subtitleS = Math.max(subtitleS - dt, 0);
+    if (subtitleS === 0 && subtitle) {
+      subtitle = null;
+      view?.setSubtitle(null);
+    }
+    flash = Math.max(flash - dt / 0.18, 0);
+    let left = Math.max(dt, 0);
+    while (left > 1e-6 && match && isLive(phase)) {
+      const step = Math.min(left, MAX_STEP_S);
+      left -= step;
+      handle(match.step(step, input()));
+      if (match && isLive(phase)) phase = match.state.phase;
+    }
+    if (match) view?.draw(match.state, flash);
+    return true;
+  }
+
+  const debug: PingPongDebugApi = {
+    state(): PingPongDebugState {
+      const s = match?.state ?? null;
+      const live = phase !== 'closed' && phase !== 'lobby';
+      return {
+        phase,
+        difficulty: s?.difficulty ?? saved.difficulty,
+        score: s && live ? { ...s.score } : null,
+        server: s && live ? s.server : null,
+        rally: s && live ? s.rally : 0,
+        winner: s?.winner ?? null,
+        ball: s && live ? { x: s.ball.x, y: s.ball.y, vx: s.ball.vx, vy: s.ball.vy } : null,
+        paddles: s && live ? { player: s.player.x, pablo: s.pablo.x } : null,
+        subtitle: subtitle ? [subtitle.speaker, subtitle.text].filter(Boolean).join(': ') : null,
+        muted: sfx.muted,
+        record: { wins: saved.wins, losses: saved.losses },
+        autoplay,
+      };
+    },
+    open,
+    start: (difficulty) => {
+      const known = DIFFICULTIES.find((d) => d === difficulty);
+      if (difficulty !== undefined && !known) return false;
+      return start(known ?? saved.difficulty);
+    },
+    autoplay(on = true): void {
+      autoplay = Boolean(on);
+    },
+    finish(winner: Side): boolean {
+      if (!match || !isLive(phase)) return false;
+      if (winner !== 'player' && winner !== 'pablo') return false;
+      handle(match.finish(winner));
+      if (match) view?.draw(match.state, 0);
+      return true;
+    },
+    close,
+  };
+
+  return {
+    update,
+    prompt(): string | null {
+      if (phase !== 'closed') return null;
+      return farewell ?? (nearTable ? PINGPONG_PROMPT : null);
+    },
+    get active(): boolean {
+      return phase !== 'closed';
+    },
+    debug,
+    dispose(): void {
+      close();
+      sfx.dispose();
+    },
+  };
+}

@@ -1,6 +1,7 @@
 import type { IntroDebugApi } from './cinematic';
 import { isQuality, type Quality } from './config';
 import type { Game, GameState, LayerInfo } from './game';
+import type { PingPongDebugApi } from './minigames';
 import type { NpcInfo } from './npc/system';
 import type { StoryState } from './objectives';
 import type { AvatarInfo } from './player/avatar';
@@ -30,6 +31,8 @@ export interface DebugApi {
    * trailer(), toggleTrailer().
    */
   scooter: ScooterDebugApi;
+  /** Table tennis: state(), open(), start(difficulty?), autoplay(on?), finish(winner), close(). */
+  pingpong: PingPongDebugApi;
   /** Objectives: state() and complete(id), e.g. complete('play-match'). */
   story: { state(): StoryState; complete(id: string): boolean };
   /** What a layer reports about itself, e.g. layerInfo('props')[0].data.tableTennis. */
@@ -146,6 +149,7 @@ export function installDebugApi(game: Game, intro?: IntroDebugApi): DebugApi {
       trailer: () => game.scooter.trailer?.() ?? null,
       toggleTrailer: () => game.scooter.toggleTrailer?.() ?? false,
     },
+    pingpong: game.pingpong,
     story: {
       state: () => game.story.state(),
       complete: (id) => game.story.complete(String(id)),
