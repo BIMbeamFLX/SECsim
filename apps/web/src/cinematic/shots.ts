@@ -21,13 +21,14 @@ export const INTRO_HANDOVER: HandoverSpec = {
  * World views rendered once the world is loaded, behind the studio shots or the hold before
  * shot 12: Funchal from the sea (shot 15), the airport
  * (17 to 24), the coast road (25) and the bay from its east edge (26, 27). On a cold shader
- * cache the first look at each costs seconds of main thread time.
+ * cache the first look at each costs seconds of main thread time. The airport and the coast
+ * road lie on the collage island (offsets of the patches 'airport' and 'garajau').
  */
 export const INTRO_WARM_VIEWS: readonly WarmView[] = [
   { position: [1400, 4, 3600], look: [700, 250, 1400], fov: 30 },
   { position: [2240, 120, 960], look: [1300, 40, 900], fov: 50 },
-  { position: [13600, 60, -3500], look: [12900, 40, -4200], fov: 55 },
-  { position: [6500, 110, 1990], look: [6400, 70, 1890], fov: 50 },
+  { position: [7725, 60, -275], look: [7025, 40, -975], fov: 55 },
+  { position: [4350, 110, 1790], look: [4250, 70, 1690], fov: 50 },
   { position: [2209, 89, 940], look: [2100, 80, 930], fov: 50 },
 ];
 

@@ -37,6 +37,7 @@ import { createTrailerFollower, type TowPose, type TrailerFollower } from '../..
 import { createTrailerModel, TRAILER_NODES, type TrailerModel } from '../assets/trailer';
 import type { CinematicContext, CinematicScene } from '../engine/types';
 import { whenApproachSettled } from './approach';
+import { arrivalIsland } from './approach/island';
 import { COAST, createCoastRoad } from './arrival/coastroad';
 import { createForecourt, FORECOURT, type ForecourtSet } from './arrival/forecourt';
 import { type ArmGestures, createArmGestures } from './arrival/gesture';
@@ -65,6 +66,11 @@ export interface ArrivalHost {
   scene: Scene;
   /** Ground height outside the bay, e.g. loadBackdropGround(worldBaseUrl). */
   groundAt: GroundAt;
+  /**
+   * Offsets of the forecourt and the coast road from ARRIVAL_PLACES (real island) to the
+   * island the world shows: the collage patches of the airport and of Garajau.
+   */
+  offsets?: { forecourt: [number, number]; coast: [number, number] };
 }
 
 /** Options of createArrivalScene. */
@@ -292,10 +298,12 @@ export function createArrivalScene(options: ArrivalSceneOptions = {}): ArrivalSc
   } = { lights: [], sun: null, environment: null };
   if (host) {
     const place = ARRIVAL_PLACES.forecourt;
+    const [fx, fz] = host.offsets?.forecourt ?? [0, 0];
+    const [cx, cz] = host.offsets?.coast ?? [0, 0];
     const slab = FORECOURT.slab;
     let top = -Infinity;
     forecourtAnchor.rotation.y = place.yaw;
-    forecourtAnchor.position.set(place.x, 0, place.z);
+    forecourtAnchor.position.set(place.x + fx, 0, place.z + fz);
     forecourtAnchor.updateMatrixWorld(true);
     const probe = new Vector3();
     for (let x = slab.minX; x <= slab.maxX; x += 10) {
@@ -306,12 +314,12 @@ export function createArrivalScene(options: ArrivalSceneOptions = {}): ArrivalSc
     }
     forecourtAnchor.position.y = top + 0.1;
     const spot = ARRIVAL_PLACES.coast;
-    let roadZ: number = spot.zFrom;
-    for (let z = spot.zFrom; z >= spot.zTo; z -= 2) {
-      if (!coastFits(host.groundAt, spot.x, z)) break;
+    let roadZ: number = spot.zFrom + cz;
+    for (let z = spot.zFrom + cz; z >= spot.zTo + cz; z -= 2) {
+      if (!coastFits(host.groundAt, spot.x + cx, z)) break;
       roadZ = z;
     }
-    coastAnchor.position.set(spot.x, COAST.deckAboveSeaM, roadZ);
+    coastAnchor.position.set(spot.x + cx, COAST.deckAboveSeaM, roadZ);
   } else {
     forecourtAnchor.position.set(0, 20, 0);
     coastAnchor.position.set(0, COAST.deckAboveSeaM, 3000);
@@ -762,9 +770,14 @@ export function createArrivalScene(options: ArrivalSceneOptions = {}): ArrivalSc
 /** Longest wait for the airport patch before the forecourt stands on the backdrop alone. */
 const PATCH_WAIT_MS = 20000;
 
-/** Ground for the sets: the airport patch where it reaches, the 80 m backdrop elsewhere. */
+/**
+ * Ground for the sets: the airport patch where it reaches, else the island the world shows
+ * (the collage, or the 80 m real backdrop without one).
+ */
 async function arrivalGround(ctx: CinematicContext): Promise<GroundAt> {
-  const backdrop = await loadBackdropGround(`${ctx.assetBaseUrl}world/`).catch(() => null);
+  const backdrop =
+    arrivalIsland(ctx.stageScene).groundAt ??
+    (await loadBackdropGround(`${ctx.assetBaseUrl}world/`).catch(() => null));
   const timeout = new Promise<null>((resolve) => {
     setTimeout(() => resolve(null), PATCH_WAIT_MS);
   });
@@ -791,9 +804,14 @@ export function createScene(): CinematicScene {
     async init(ctx: CinematicContext): Promise<void> {
       if (!ctx.world) throw new Error('arrival: needs the world stage');
       const groundAt = await arrivalGround(ctx);
+      const island = arrivalIsland(ctx.stageScene);
       act = createArrivalScene({
         baseUrl: ctx.assetBaseUrl,
-        host: { scene: ctx.stageScene, groundAt },
+        host: {
+          scene: ctx.stageScene,
+          groundAt,
+          offsets: { forecourt: island.forecourt, coast: island.coast },
+        },
         handover: arrivalPlan(ctx.world) ?? undefined,
         rng: ctx.rng('act'),
       });

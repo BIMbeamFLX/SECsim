@@ -70,7 +70,20 @@ when the camera or the light moved.
   Paved layers: `PAVED` = concrete, `SETTS` = cobble_basalt, `CALCADA` only in the old town.
   In the last 260 m before the bay edge the terrain blends into the backdrop ground colour
   (`bdGround`, `BACKDROP_GROUND_GLSL` in `layers/backdrop/material.ts`).
-- backdrop: whole island at 80 m from `backdrop.json` (second bake step), apron on the bay edge.
+- backdrop: the compact collage island (`public/world-collage/`, `docs/WORLD-COLLAGE.md`),
+  25 m, cropped to the land plus 800 m of sea (`layers/backdrop/collage.ts`); falls back to the
+  real island at 80 m (`backdrop.json`) if the collage was not baked, `?island=real` forces it.
+  One island per root (`layers/backdrop/island.ts`): terrain tiles merged into blocks of 3 x 3
+  tiles (one draw call each), apron on the bay edge, suburb houses (town raster in the cores,
+  lattice houses in the filler next to the bay), far roads (`backdrop/expressway.ts`: deck,
+  viaduct piers, galleries, tunnel portals, core main roads by tier), night lights as points
+  (`backdrop/lights.ts`: town raster and road lamps, one draw call) and the cloud belt at 800 to
+  1600 m (Felix 2026-11-21; puffs breathe over about 20 min, thin at night, lit from below by
+  the town). The material colours the collage by its landcover (`backdrop/cover.ts`, class 9 is
+  the dark laurel canopy) from 120 to 650 m beyond the bay edge, so the seam keeps the terrain's
+  edge colour. Everything counts against `layerTriangles.backdrop`.
+  `islandControl(scene)` (`backdrop/switch.ts`) shows, builds and frees the islands; the intro
+  uses it to fly over the real island first (Cinematic below).
 - buildings: `layers/buildings/`; chunk LOD near/mid/far, detail meshes built on demand; blocks
   of 4 x 4 chunks draw the far massing in one call. Walls match the collider (`mesh/buildings`).
 - landmarks: hand-built places (cowork, Barreirinha) in `layers/landmarks/`;
@@ -208,6 +221,7 @@ Shader helpers: `render/noise.glsl.ts` (hash, noise, fbm, triplanar), `render/sh
 
 - `?layers=sky,terrain`: load only these layers; no `sky` means no light. Opt-in: `texlab`,
   all texture sets at (0, 900, 0): `?layers=sky,texlab&hud=0&photo=0,926,24,0,900,-2`.
+- `?island=real` shows the real island instead of the collage (comparison shots).
 - `?time=15.5`, `?quality=low|medium|high`, `?world=fixture`, `?hud=0`, `?post=0`,
   `?photo=x,y,z,lookX,lookY,lookZ[,fov]` (start with the free camera), `?intro=0|1`.
 - `?intro=1` forces the intro, `?intro=0` never plays it, `?introgate=0` skips its start screen,
@@ -238,6 +252,11 @@ once the game runs; the intro is the loading screen.
   `approach` loads the airport patch (`public/world-airport/`, `tools/bake/airport.py`) into the
   world and keeps it until the intro ends; `arrival` places the forecourt and the coast road on
   the backdrop and films the bay reveal.
+- Island switch (`scenes/approach/island.ts`, Felix 2026-11-20): up to shot 15 the backdrop shows
+  the real island; from shot 16 (a cabin shot in the base turn, studio stage, the world is not
+  drawn) it shows the collage, and patch, plane and cameras move by the airport's collage offset
+  (-5875 / +3225 m). The flight stays computed in the real frame. The forecourt and the coast
+  road stand in the airport and Garajau patches (`arrivalIsland`).
 - Handover (shot 27, or a skip): `scenes/arrival/plan.ts` snaps the spawn to Avenida Santiago
   Menor and faces the goal; `scenes/arrival/target.ts` (owned by the game) seats the player on
   a scooter (`Vehicles.placeRider`), hitches the trailer with Gigi (the Gigi NPC is hidden

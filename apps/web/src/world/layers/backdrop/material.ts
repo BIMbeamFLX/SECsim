@@ -11,6 +11,7 @@ import {
   MeshLambertMaterial,
   RedFormat,
   RGBAFormat,
+  RGFormat,
   Vector4,
   type IUniform,
 } from 'three';
@@ -34,6 +35,14 @@ export const BACKDROP_PALETTE = {
   laurel: [0.12, 0.24, 0.13],
   heath: [0.31, 0.34, 0.2],
   barren: [0.5, 0.42, 0.29],
+  /** Laurisilva canopy: sunlit crowns, the dense body and the gaps between crowns. */
+  laurelLit: [0.14, 0.24, 0.11],
+  laurelBody: [0.075, 0.15, 0.075],
+  laurelGap: [0.035, 0.065, 0.04],
+  /** Planted forest (eucalyptus, pine): greyer and lighter than the laurel. */
+  plantation: [0.15, 0.21, 0.115],
+  /** Upland grass, broom and heather of the plateaus and the summit massif. */
+  upland: [0.47, 0.43, 0.27],
   /** Dry grass and bare soil of terraced plots near the bay. */
   dry: [0.46, 0.43, 0.29],
   soil: [0.4, 0.31, 0.22],
@@ -66,6 +75,15 @@ export interface BackdropUniforms {
   uBdTown: IUniform<Vector4>;
   /** Share of windows that are lit, 0..1 (see litWindowShare of the buildings). */
   uBdLit: IUniform<number>;
+  /** Landcover weights (cover.ts): R laurel, G forest, B rock, A grass; or a dummy. */
+  uBdCoverMap: IUniform<DataTexture>;
+  /** xy = world position of the map's corner, zw = 1 / world size; zw 0 without a map. */
+  uBdCover: IUniform<Vector4>;
+  /**
+   * 1 if the town map's green channel marks where its raster is complete (the collage cores);
+   * outside them the material paints its own scattered settlement. 0 trusts the red channel.
+   */
+  uBdCoreMask: IUniform<number>;
 }
 
 /** Buildings per raster cell that count as fully built-up. */
@@ -74,6 +92,11 @@ export const TOWN_FULL_COUNT = 3;
 export const LUSH_REACH_M = { full: 500, end: 3500 } as const;
 /** Distance from the bay over which the grey of the settlement fades in, metres. */
 export const TOWN_TINT_FADE_M = { start: 60, full: 420 } as const;
+/**
+ * Distance from the bay over which the landcover map takes over from the plain ground colour:
+ * at the bay edge the island must match the terrain's edge colour (BACKDROP_GROUND_GLSL).
+ */
+export const COVER_FADE_M = { start: 120, full: 650 } as const;
 
 function toLinear(c: number): number {
   return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
@@ -177,9 +200,60 @@ uniform vec3 uBdCloudColor;
 uniform sampler2D uBdTownMap;
 uniform vec4 uBdTown;
 uniform float uBdLit;
+uniform sampler2D uBdCoverMap;
+uniform vec4 uBdCover;
+uniform float uBdCoreMask;
 ${NOISE_GLSL}
 ${BACKDROP_GROUND_GLSL}
 #define HOUSE_CELL_M 17.0
+
+// Landcover of the collage over the ground colour: dense laurel canopy, planted forest,
+// upland grass and rock. The map position is jittered so its 25 m cells never show.
+vec3 bdCoverColour(vec3 c, vec3 p, inout vec3 n, float footprint, float fromBay, BdGround g) {
+  if (uBdCover.z <= 0.0) return c;
+  float on = smoothstep(${COVER_FADE_M.start.toFixed(1)}, ${COVER_FADE_M.full.toFixed(1)},
+    fromBay);
+  if (on <= 0.0) return c;
+  vec2 jitter = vec2(secNoise2(p.xz / 70.0 + 5.1), secNoise2(p.xz / 70.0 + 41.3)) - 0.5;
+  vec4 w = texture2D(uBdCoverMap, (p.xz + jitter * 80.0 - uBdCover.xy) * uBdCover.zw);
+  // Ragged edges: the share decides against noise instead of fading linearly.
+  float edge = g.nMid * 0.5 + g.nFine * 0.3 + 0.1;
+  w = smoothstep(edge - 0.28, edge + 0.28, w);
+  // Crowns only where a pixel is small enough to show them; clumps of trees everywhere.
+  float crownFade = 1.0 - smoothstep(2.0, 9.0, footprint);
+  float crowns = 0.5;
+  if (crownFade > 0.0) {
+    crowns = mix(0.5, secNoise2(p.xz / 9.0 + 3.3) * 0.6 + secNoise2(p.xz / 4.0) * 0.4,
+      crownFade);
+  }
+  float clumps = secNoise2(p.xz / 55.0 + 17.0);
+  vec3 laurel = mix(${glslColour(P.laurelGap)}, ${glslColour(P.laurelBody)},
+    smoothstep(0.2, 0.55, crowns + (clumps - 0.5) * 0.5));
+  laurel = mix(laurel, ${glslColour(P.laurelLit)}, smoothstep(0.55, 0.85, crowns) * 0.8);
+  laurel *= 0.85 + 0.3 * g.nMid;
+  vec3 forest = ${glslColour(P.plantation)} * (0.72 + 0.5 * crowns) * (0.85 + 0.3 * clumps);
+  // Grass: terraces and pasture low down, heath and broom on the plateaus and summits.
+  vec3 pasture = mix(${glslColour(P.lush)}, ${glslColour(P.dry)}, g.nFine * 0.6);
+  vec3 heath = mix(${glslColour(P.upland)}, ${glslColour(P.heath)}, g.nMid);
+  vec3 upland = mix(pasture, heath, smoothstep(650.0, 1150.0, g.band)) * (0.8 + 0.4 * g.nFine);
+  vec3 rock = mix(${glslColour(P.rock)}, ${glslColour(P.rockRed)}, smoothstep(0.4, 0.7, g.nLow)) *
+    (0.75 + 0.45 * g.nFine);
+  // The forest classes cover steep slopes too; only cliffs stay bare.
+  float cliff = smoothstep(0.62, 0.5, n.y + (g.nMid - 0.5) * 0.2);
+  vec3 cover = c;
+  cover = mix(cover, upland, w.a);
+  cover = mix(cover, forest, w.g);
+  cover = mix(cover, laurel, w.r);
+  float bare = max(w.b * smoothstep(0.97, 0.8, n.y + (g.nMid - 0.5) * 0.3), cliff);
+  cover = mix(cover, rock, bare);
+  // Canopy relief: crowns tilt the normal a little where the forest is dense.
+  float canopy = max(w.r, w.g) * crownFade;
+  if (canopy > 0.0) {
+    vec2 tilt = vec2(secNoise2(p.xz / 6.0 + 1.3), secNoise2(p.xz / 6.0 + 8.8)) - 0.5;
+    n = normalize(n + vec3(tilt.x, 0.0, tilt.y) * 0.5 * canopy);
+  }
+  return mix(c, cover, on);
+}
 
 struct BdSurface {
   vec3 albedo;
@@ -196,8 +270,8 @@ BdSurface bdSurface(vec3 p) {
   float footprint = sqrt(length(dFdx(p.xz)) * length(dFdy(p.xz)));
   float fromBay = length(max(abs(p.xz) - uBdBay.xy, 0.0));
   BdGround g = bdGround(p, n, footprint, fromBay);
-  vec3 c = g.colour;
   n = g.normal;
+  vec3 c = bdCoverColour(g.colour, p, n, footprint, fromBay, g);
   float nFine = g.nFine;
   float band = g.band;
 
@@ -211,7 +285,9 @@ BdSurface bdSurface(vec3 p) {
   vec2 tuv = (p.xz - uBdTown.xy) * uBdTown.zw;
   vec2 tin = min(tuv, 1.0 - tuv);
   float mapped = smoothstep(0.0, 0.04, min(tin.x, tin.y)) * step(1e-9, uBdTown.z);
-  float counted = texture2D(uBdTownMap, tuv).r * ${(255 / TOWN_FULL_COUNT).toFixed(2)};
+  vec2 townTex = texture2D(uBdTownMap, tuv).rg;
+  mapped *= uBdCoreMask > 0.5 ? step(0.5, townTex.g) : 1.0;
+  float counted = townTex.r * ${(255 / TOWN_FULL_COUNT).toFixed(2)};
   density = mix(density, clamp(counted, 0.0, 1.0) * smoothstep(1.0, 6.0, h), mapped);
   // Next to the bay the ground matches the detailed terrain; the built-up grey comes later.
   float townTint = smoothstep(${TOWN_TINT_FADE_M.start.toFixed(1)},
@@ -257,8 +333,38 @@ export function createReliefTexture(pixels: Uint8Array, grid: BackdropGrid): Dat
   return texture;
 }
 
-/** Texture of the settlement raster; a single empty texel without one. */
-export function createTownTexture(town: TownGrid | null): DataTexture {
+/**
+ * Texture of the settlement raster (red: buildings per cell); a single empty texel without
+ * one. With core rectangles the green channel is 255 in cells whose centre lies in a core.
+ */
+export function createTownTexture(
+  town: TownGrid | null,
+  cores: readonly (readonly [number, number, number, number])[] = [],
+): DataTexture {
+  if (town && cores.length > 0) {
+    const pixels = new Uint8Array(town.cols * town.rows * 2);
+    for (let i = 0; i < town.counts.length; i += 1) pixels[i * 2] = town.counts[i];
+    // Cells whose centre lies in a core: from the first centre at or after the rectangle's
+    // start to the last one at or before its end.
+    const first = (edge: number, origin: number): number =>
+      Math.max(Math.ceil((edge - origin) / town.cellM - 0.5), 0);
+    const last = (edge: number, origin: number, count: number): number =>
+      Math.min(Math.floor((edge - origin) / town.cellM - 0.5), count - 1);
+    for (const [x0, z0, x1, z1] of cores) {
+      for (let row = first(z0, town.z0); row <= last(z1, town.z0, town.rows); row += 1) {
+        for (let col = first(x0, town.x0); col <= last(x1, town.x0, town.cols); col += 1) {
+          pixels[(row * town.cols + col) * 2 + 1] = 255;
+        }
+      }
+    }
+    const texture = new DataTexture(pixels, town.cols, town.rows, RGFormat);
+    texture.magFilter = LinearFilter;
+    texture.minFilter = LinearMipmapLinearFilter;
+    texture.generateMipmaps = true;
+    texture.unpackAlignment = 1;
+    texture.needsUpdate = true;
+    return texture;
+  }
   const texture = town
     ? new DataTexture(town.counts, town.cols, town.rows, RedFormat)
     : new DataTexture(new Uint8Array(1), 1, 1, RedFormat);
@@ -270,14 +376,37 @@ export function createTownTexture(town: TownGrid | null): DataTexture {
   return texture;
 }
 
+/** Texture of the landcover weights (cover.ts); a single empty texel without one. */
+export function createCoverTexture(pixels: Uint8Array | null, cols = 1, rows = 1): DataTexture {
+  const texture = new DataTexture(pixels ?? new Uint8Array(4), cols, rows, RGBAFormat);
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** Map box of a raster whose texel centres are the nodes of grid (corner, 1 / size). */
+export function nodeMapBox(
+  grid: Pick<BackdropGrid, 'cols' | 'rows' | 'cellM' | 'x0' | 'z0'>,
+): Vector4 {
+  const half = grid.cellM / 2;
+  return new Vector4(
+    grid.x0 - half,
+    grid.z0 - half,
+    1 / (grid.cols * grid.cellM),
+    1 / (grid.rows * grid.cellM),
+  );
+}
+
 /** Create the uniforms of the backdrop material; townMap is createTownTexture's. */
 export function createBackdropUniforms(
   relief: DataTexture,
   grid: BackdropGrid,
   townMap: DataTexture,
   town: TownGrid | null = null,
+  coverMap: DataTexture | null = null,
 ): BackdropUniforms {
-  const half = grid.cellM / 2;
   const townBox = town
     ? new Vector4(
         town.x0,
@@ -291,14 +420,10 @@ export function createBackdropUniforms(
     uBdLit: { value: 0 },
     uBdTown: { value: townBox },
     uBdReliefMap: { value: relief },
-    uBdRelief: {
-      value: new Vector4(
-        grid.x0 - half,
-        grid.z0 - half,
-        1 / (grid.cols * grid.cellM),
-        1 / (grid.rows * grid.cellM),
-      ),
-    },
+    uBdRelief: { value: nodeMapBox(grid) },
+    uBdCoverMap: { value: coverMap ?? createCoverTexture(null) },
+    uBdCover: { value: coverMap ? nodeMapBox(grid) : new Vector4(0, 0, 0, 0) },
+    uBdCoreMask: { value: 0 },
     uBdBay: { value: new Vector4(0, 0, 0, 1) },
     uBdCloud: { value: new Vector4(900, 1350, 0.6, 0) },
     uBdCloudColor: { value: new Color(1, 1, 1) },

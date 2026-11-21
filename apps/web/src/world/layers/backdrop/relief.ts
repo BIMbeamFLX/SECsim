@@ -39,7 +39,7 @@ export function nodeNormal(grid: BackdropGrid, col: number, row: number): [numbe
     (h[row * grid.cols + east] - h[row * grid.cols + west]) / ((east - west) * grid.cellM);
   const dhdz =
     (h[south * grid.cols + col] - h[north * grid.cols + col]) / ((south - north) * grid.cellM);
-  const length = Math.hypot(dhdx, 1, dhdz);
+  const length = Math.sqrt(dhdx * dhdx + 1 + dhdz * dhdz);
   return [-dhdx / length, 1 / length, -dhdz / length];
 }
 
@@ -94,7 +94,18 @@ export function buildReliefPixels(
         const depth = boxMean(table, grid, col, row, scale.radius) - height;
         shade *= 1 - 0.75 * Math.min(Math.max(depth / scale.depthM, 0), 1);
       }
-      const [nx, , nz] = nodeNormal(grid, col, row);
+      const h = grid.heights;
+      const west = row * grid.cols + Math.max(col - 1, 0);
+      const east = row * grid.cols + Math.min(col + 1, grid.cols - 1);
+      const north = Math.max(row - 1, 0) * grid.cols + col;
+      const south = Math.min(row + 1, grid.rows - 1) * grid.cols + col;
+      const spanX = (Math.min(col + 1, grid.cols - 1) - Math.max(col - 1, 0)) * grid.cellM;
+      const spanZ = (Math.min(row + 1, grid.rows - 1) - Math.max(row - 1, 0)) * grid.cellM;
+      const dhdx = (h[east] - h[west]) / spanX;
+      const dhdz = (h[south] - h[north]) / spanZ;
+      const length = Math.sqrt(dhdx * dhdx + 1 + dhdz * dhdz);
+      const nx = -dhdx / length;
+      const nz = -dhdz / length;
       const i = Math.min(Math.floor(col / COVER_STEP), coverCols - 2);
       const j = Math.min(Math.floor(row / COVER_STEP), coverRows - 2);
       const fx = col / COVER_STEP - i;

@@ -166,8 +166,11 @@ describe('backdrop surface', () => {
     const surface = prepareSurface(grid, BAY);
     const node = (x: number, z: number): number =>
       Math.round((z - grid.z0) / 80) * grid.cols + Math.round((x - grid.x0) / 80);
+    // Next to the edge the node sits under the bay's ground; deep inside nothing reads it.
+    expect(surface.inside[node(960, 0)]).toBe(1);
+    expect(surface.y[node(960, 0)]).toBeCloseTo(200 - SEAM.innerSinkM);
     expect(surface.inside[node(0, 0)]).toBe(1);
-    expect(surface.y[node(0, 0)]).toBeCloseTo(200 - SEAM.innerSinkM);
+    expect(surface.y[node(0, 0)]).toBeLessThan(0);
     expect(surface.inside[node(1040, 0)]).toBe(0);
     expect(surface.y[node(1040, 0)]).toBeLessThan(blendedHeight(grid, BAY, 1040, 0) - 20);
     expect(surface.y[node(3040, 0)]).toBeCloseTo(cone(3040, 0), 3);

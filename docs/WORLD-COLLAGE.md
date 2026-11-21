@@ -2,7 +2,8 @@
 
 Status: layout v5 accepted by Felix (2026-11-21) and baked from the repo: `tools/bake/collage`
 writes `apps/web/public/world-collage/` (format in `docs/WORLD-FORMAT.md`, Collage island).
-The client does not load it yet.
+The client shows it as the island around the bay (`apps/web/src/world/layers/backdrop`); the
+intro flies over the real island and switches in the base turn (`ARCHITECTURE.md`, Cinematic).
 
 ![Collage preview](img/world-collage-preview.png)
 
@@ -448,7 +449,8 @@ raster. Known limit: towns end at the core edges (no buildings in the filler).
 
 Not ported (cross-checks of the prototype that the criteria do not need): crease and wall
 statistics, the straight-coast test, travel-time routing, the view from the bay. Not built yet:
-8 m patch worlds, the client loader, hairpins and grading of the mountain roads.
+8 m patch worlds, hairpins and grading of the mountain roads. The client loads the 25 m raster
+as distant scenery only (no collision outside the bay).
 
 ## Technology
 

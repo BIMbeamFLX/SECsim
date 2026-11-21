@@ -178,10 +178,63 @@ export function placeHouses(
       const shape = pickShape(rng.next());
       const distance = distanceToBay(bay, x, z);
       if (distance <= 0 || distance >= HOUSE_RING_M.end) continue;
+      // houseChance never exceeds this bound: skip the height lookups where keep is above it.
+      const bound =
+        MAX_CHANCE * (1 - smoothstep(HOUSE_RING_M.full, HOUSE_RING_M.end, distance)) *
+        bufferShare(distance);
+      if (keep >= bound) continue;
       const ground = blendedHeight(grid, bay, x, z);
       if (ground < 2) continue;
       const [downhill, normalY] = slopeAt(grid, bay, x, z);
       if (keep >= houseChance(distance, ground, normalY)) continue;
+      houses.push(x, ground, z, width, depth, height, downhill + turn, tint, shape);
+    }
+  }
+  return thin(houses, maxHouses);
+}
+
+/** Axis-aligned rectangle [x0, z0, x1, z1] in metres. */
+export type HouseRect = readonly [number, number, number, number];
+
+/**
+ * Houses on the lattice of placeHouses, but only outside the given rectangles (the collage
+ * cores, whose raster houses come from placeTownHouses): the filler between the bay and the
+ * next town. Each lattice cell has its own hashed random stream, so the cheap tests run first
+ * and only the kept cells look up heights. At most maxHouses, deterministic for a seed.
+ */
+export function placeFillerHouses(
+  grid: BackdropGrid,
+  bay: Bay,
+  outside: readonly HouseRect[],
+  seed: number,
+  maxHouses: number,
+): Float32Array {
+  const houses: number[] = [];
+  const reachX = bay.halfX + HOUSE_RING_M.end;
+  const reachZ = bay.halfZ + HOUSE_RING_M.end;
+  const cols = Math.ceil((2 * reachX) / LATTICE_M);
+  const rows = Math.ceil((2 * reachZ) / LATTICE_M);
+  for (let j = 0; j < rows; j += 1) {
+    for (let i = 0; i < cols; i += 1) {
+      const random = mulberry32(hash2i(i, j, seed));
+      const x = -reachX + i * LATTICE_M + 2 + random() * (LATTICE_M - 4);
+      const z = -reachZ + j * LATTICE_M + 2 + random() * (LATTICE_M - 4);
+      const keep = random();
+      const distance = distanceToBay(bay, x, z);
+      if (distance <= 0 || distance >= HOUSE_RING_M.end) continue;
+      const bound =
+        MAX_CHANCE * (1 - smoothstep(HOUSE_RING_M.full, HOUSE_RING_M.end, distance)) *
+        bufferShare(distance);
+      if (keep >= bound) continue;
+      if (outside.some((r) => x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3])) continue;
+      const ground = blendedHeight(grid, bay, x, z);
+      if (ground < 2) continue;
+      const [downhill, normalY] = slopeAt(grid, bay, x, z);
+      if (keep >= houseChance(distance, ground, normalY)) continue;
+      const [width, depth, height] = houseSize(random, 0);
+      const turn = (random() - 0.5) * 0.5 + (random() < 0.25 ? Math.PI / 2 : 0);
+      const tint = pickTint(random(), random());
+      const shape = pickShape(random());
       houses.push(x, ground, z, width, depth, height, downhill + turn, tint, shape);
     }
   }

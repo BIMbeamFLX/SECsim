@@ -127,7 +127,8 @@ export const ROUTE_SHOTS: Readonly<Record<string, RouteShot>> = {
   s13: { mark: 'seaTurnStartS', offsetS: -40, rate: 1 },
   s14: { mark: 'seaTurnEndS', offsetS: -12, rate: 1.6 },
   s15: { mark: 'coastPassS', offsetS: -5, rate: 1 },
-  s16: { mark: 'finalStartS', offsetS: 12, rate: 1 },
+  // Cabin shot in the middle of the base turn: the island switch hides in it (island.ts).
+  s16: { mark: 'finalStartS', offsetS: -22, rate: 1 },
   s17: { mark: 'deckEndS', offsetS: -6.5, rate: 1 },
   s18: { mark: 'touchdownS', offsetS: -1.3, rate: 1 },
   s19: { mark: 'touchdownS', offsetS: 0.6, rate: 1 },

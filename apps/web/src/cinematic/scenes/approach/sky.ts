@@ -92,24 +92,35 @@ export function createCloudDeck(centre: Vector3, rng: Rng): CloudDeck {
 export interface BackdropCut {
   /** Number of materials that got the clipping planes. */
   readonly materials: number;
+  /** Move the hole to another rectangle (the island switch); no recompile. */
+  move(rect: [number, number, number, number]): void;
   restore(): void;
 }
 
 // Stop-gap until the backdrop layer offers holes itself (integration request).
-/** Clip the backdrop (not its clouds) inside a bay-frame rectangle; the handle restores it. */
+/**
+ * Clip the backdrop (not its clouds) inside a bay-frame rectangle; the handle moves the hole
+ * and restores the materials. Covers every island built when it is called.
+ */
 export function cutBackdrop(
   scene: Scene,
   renderer: WebGLRenderer,
   rect: [number, number, number, number],
   insetM = 2,
 ): BackdropCut {
-  const [west, north, east, south] = rect;
   const planes = [
-    new Plane(new Vector3(-1, 0, 0), west + insetM),
-    new Plane(new Vector3(1, 0, 0), -(east - insetM)),
-    new Plane(new Vector3(0, 0, -1), north + insetM),
-    new Plane(new Vector3(0, 0, 1), -(south - insetM)),
+    new Plane(new Vector3(-1, 0, 0), 0),
+    new Plane(new Vector3(1, 0, 0), 0),
+    new Plane(new Vector3(0, 0, -1), 0),
+    new Plane(new Vector3(0, 0, 1), 0),
   ];
+  const place = ([west, north, east, south]: [number, number, number, number]): void => {
+    planes[0].constant = west + insetM;
+    planes[1].constant = -(east - insetM);
+    planes[2].constant = north + insetM;
+    planes[3].constant = -(south - insetM);
+  };
+  place(rect);
   const root = scene.getObjectByName('backdrop');
   const saved = new Map<Material, { planes: Plane[] | null; intersection: boolean }>();
   root?.traverse((child: Object3D) => {
@@ -130,6 +141,7 @@ export function cutBackdrop(
   renderer.localClippingEnabled = true;
   return {
     materials: saved.size,
+    move: place,
     restore(): void {
       for (const [material, before] of saved) {
         material.clippingPlanes = before.planes;

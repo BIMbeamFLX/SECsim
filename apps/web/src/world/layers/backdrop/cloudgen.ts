@@ -33,6 +33,8 @@ function thickness(blobs: readonly Blob[], x: number, y: number, seed: number): 
     const d2 = ((x - blob.x) ** 2 + ((y - blob.y) * 1.1) ** 2) / (blob.r * blob.r);
     if (d2 < 1) sum += blob.r * (1 - d2) ** 1.5;
   }
+  // Outside every blob the puff is empty whatever the erosion: skip the noise there.
+  if (sum <= 0) return 0;
   const erosion = fbm2(x * 3.1 + 11, y * 3.1 + 5, { octaves: 4, seed });
   const flatBase = Math.min(Math.max((y + 0.8) / 0.3, 0), 1);
   const edge = Math.min(Math.max((1 - Math.max(Math.abs(x), Math.abs(y))) / 0.12, 0), 1);

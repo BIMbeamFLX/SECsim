@@ -246,3 +246,47 @@ export function buildTiles(
   }
   return tiles;
 }
+
+/** Tiles merged into one mesh: index of the block and plain arrays with 32-bit indices. */
+export interface TileBlock {
+  bx: number;
+  bz: number;
+  positions: Float32Array;
+  indices: Uint32Array;
+}
+
+/**
+ * Merge tiles into blocks of span x span tiles, so a fine raster needs few draw calls while
+ * the blocks behind the camera are still culled.
+ */
+export function mergeTiles(tiles: readonly TileMesh[], span: number): TileBlock[] {
+  const groups = new Map<string, TileMesh[]>();
+  for (const tile of tiles) {
+    const key = `${Math.floor(tile.tx / span)},${Math.floor(tile.tz / span)}`;
+    const group = groups.get(key);
+    if (group) group.push(tile);
+    else groups.set(key, [tile]);
+  }
+  const blocks: TileBlock[] = [];
+  for (const [key, group] of groups) {
+    const [bx, bz] = key.split(',').map(Number);
+    let vertices = 0;
+    let indexCount = 0;
+    for (const tile of group) {
+      vertices += tile.positions.length / 3;
+      indexCount += tile.indices.length;
+    }
+    const positions = new Float32Array(vertices * 3);
+    const indices = new Uint32Array(indexCount);
+    let v = 0;
+    let k = 0;
+    for (const tile of group) {
+      positions.set(tile.positions, v * 3);
+      for (let i = 0; i < tile.indices.length; i += 1) indices[k + i] = tile.indices[i] + v;
+      v += tile.positions.length / 3;
+      k += tile.indices.length;
+    }
+    blocks.push({ bx, bz, positions, indices });
+  }
+  return blocks.sort((a, b) => a.bz - b.bz || a.bx - b.bx);
+}

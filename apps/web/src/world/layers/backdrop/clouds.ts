@@ -33,6 +33,11 @@ const NEAR_FADE_M = { start: 500, end: 2200 } as const;
 const NEAR_FADE = { start: NEAR_FADE_M.start.toFixed(1), end: NEAR_FADE_M.end.toFixed(1) };
 /** Amplitude of the slow drift along the wind, metres. */
 const DRIFT_M = 140;
+/**
+ * Slow breathing of each puff: its opacity swings over about 20 minutes with its own phase,
+ * so gaps open and close in the bank and a summit shows now and then.
+ */
+const BREATH = { rate: 0.0052, depth: 0.55 } as const;
 
 /** Uniforms of the cloud material. */
 export interface CloudUniforms {
@@ -46,6 +51,8 @@ export interface CloudUniforms {
   uSkyLight: IUniform<Color>;
   /** Unit vector the wind blows towards (x, z). */
   uWind: IUniform<Vector2>;
+  /** Town light on the underside at night, linear; strongest near the bay. */
+  uGlow: IUniform<Color>;
   uTime: IUniform<number>;
   uOpacity: IUniform<number>;
 }
@@ -62,6 +69,7 @@ varying vec3 vToCamera;
 varying vec3 vView;
 varying float vAlpha;
 varying float vMirror;
+varying float vGlow;
 #include <fog_pars_vertex>
 
 void main() {
@@ -82,7 +90,11 @@ void main() {
   vRight = right;
   vToCamera = level;
   vView = toCamera / range;
-  vAlpha = aAlpha * smoothstep(${NEAR_FADE.start}, ${NEAR_FADE.end}, range);
+  float breath = smoothstep(-0.35, 0.65, sin(uTime * ${BREATH.rate} + aShape.w * 2.7));
+  vAlpha = aAlpha * smoothstep(${NEAR_FADE.start}, ${NEAR_FADE.end}, range) *
+    (1.0 - ${BREATH.depth.toFixed(2)} * (1.0 - breath));
+  // Lit from below by the town: near the bay, mostly on the lower half of the sprite.
+  vGlow = (1.0 - smoothstep(2500.0, 9000.0, length(centre.xz))) * (1.0 - uv.y * 0.7);
   vec4 mvPosition = viewMatrix * vec4(world, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   ${FAR_CLAMP_GLSL}
@@ -96,6 +108,8 @@ uniform vec3 uSunDir;
 uniform vec3 uSunLight;
 uniform vec3 uSkyLight;
 uniform float uOpacity;
+uniform vec3 uGlow;
+varying float vGlow;
 varying vec2 vUv;
 varying vec3 vRight;
 varying vec3 vToCamera;
@@ -118,6 +132,7 @@ void main() {
     uSunLight * sun * mix(1.0, 0.7, thickness * (1.0 - sun));
   float towardsSun = pow(max(dot(-vView, uSunDir), 0.0), 8.0);
   colour += uSunLight * towardsSun * (1.0 - thickness) * 0.6;
+  colour += uGlow * vGlow;
   gl_FragColor = vec4(colour, alpha);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -180,6 +195,7 @@ export function createCloudBank(puffs: Float32Array, atlas: DataTexture): CloudB
     uSunLight: { value: new Color(1, 1, 1) },
     uSkyLight: { value: new Color(0.3, 0.35, 0.4) },
     uWind: { value: new Vector2(0, 0) },
+    uGlow: { value: new Color(0, 0, 0) },
     uTime: { value: 0 },
     uOpacity: { value: 1 },
   };

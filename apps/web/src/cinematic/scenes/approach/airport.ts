@@ -125,6 +125,11 @@ export interface AirportPatch {
   pavementAt(x: number, z: number): number | null;
   /** Columns of the deck in the bay frame: x, z, bottom, top. */
   pillars(): { x: number; z: number; bottom: number; top: number }[];
+  /**
+   * Draw the patch moved by (dx, dz) from its placement (the island switch), terrain maps
+   * included; groundAt, pavementAt, bounds and pillars stay in the placement's frame.
+   */
+  place(dx: number, dz: number): void;
   /** Triangles in all meshes at their finest level. */
   triangles(): number;
   dispose(): void;
@@ -149,19 +154,36 @@ export function runwayFrameOf(data: AirportData): RunwayFrame {
   };
 }
 
-/** Shift the terrain material's map transform from the grid's own centre to the bay frame. */
-function shiftTerrainMaps(material: Material, grid: HeightGrid, data: AirportData): void {
+/**
+ * Shift the terrain material's map transform from the grid's own centre to the bay frame.
+ * Returns a setter for an extra shift of the drawn patch (the island switch).
+ */
+function shiftTerrainMaps(
+  material: Material,
+  grid: HeightGrid,
+  data: AirportData,
+): (dx: number, dz: number) => void {
   const { offsetX, offsetZ, scaleX } = data.placement;
+  const sx = (grid.cols - 1) / grid.cols / grid.sizeX / scaleX;
+  const sz = (grid.rows - 1) / grid.rows / grid.sizeZ;
+  let shiftX = 0;
+  let shiftZ = 0;
+  let target: { value: Vector4 } | null = null;
+  const apply = (): void => {
+    target?.value.set(sx, sz, 0.5 - (offsetX + shiftX) * sx, 0.5 - (offsetZ + shiftZ) * sz);
+  };
   extendMaterial(material, {
     key: 'airport-patch',
     edit(shader) {
-      const uniform = shader.uniforms.secMapXform as { value: Vector4 } | undefined;
-      if (!uniform) return;
-      const sx = (grid.cols - 1) / grid.cols / grid.sizeX / scaleX;
-      const sz = (grid.rows - 1) / grid.rows / grid.sizeZ;
-      uniform.value.set(sx, sz, 0.5 - offsetX * sx, 0.5 - offsetZ * sz);
+      target = (shader.uniforms.secMapXform as { value: Vector4 } | undefined) ?? null;
+      apply();
     },
   });
+  return (dx, dz) => {
+    shiftX = dx;
+    shiftZ = dz;
+    apply();
+  };
 }
 
 function textureMaterial(
@@ -277,7 +299,7 @@ export function buildAirportPatch(
     Math.min(settings.anisotropy, options.renderer.capabilities.getMaxAnisotropy()),
   );
   owned.push(terrain);
-  shiftTerrainMaps(terrain.material, grid, data);
+  const shiftMaps = shiftTerrainMaps(terrain.material, grid, data);
   const strides = lodStrides(settings.terrainStride);
   for (const rect of terrainTileRects(grid, TILE_CELLS)) {
     const fine = buildTerrainTileArrays(grid, rect, 1, 0);
@@ -616,6 +638,11 @@ export function buildAirportPatch(
       const [s, d] = runwayStation(runway, lx, lz);
       if (s < 0 || s > runway.lengthM || Math.abs(d) > halfWidth) return null;
       return surfaceLocal(lx, lz) + 0.06;
+    },
+    place(dx: number, dz: number): void {
+      root.position.set(dx, 0, dz);
+      root.updateMatrixWorld(true);
+      shiftMaps(dx, dz);
     },
     pillars() {
       return data.pillars.map((p) => {

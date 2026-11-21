@@ -6,6 +6,11 @@
  * while the cabin set films (shots 14, 16, 19 look out of the window at the airport) and the
  * arrival set uses the terminal. The plane is under ctx.root and shows only in this set's shots.
  * The cabin set reads the flight through whenApproachReady() or createFlight().
+ *
+ * Island switch (approach/island.ts): up to shot 15 the backdrop shows the real island and
+ * everything lies at the real airport; from shot 16 on the backdrop shows the collage island
+ * and patch, plane and cameras move by the airport's collage offset. The flight itself is
+ * computed in the real frame. whenApproachReady() hands out the patch in the collage frame.
  */
 import {
   CanvasTexture,
@@ -18,6 +23,7 @@ import {
   Vector3,
 } from 'three';
 import { textures } from '../../render/textures';
+import { islandControl, type IslandControl } from '../../world/layers/backdrop/switch';
 import { type Airliner, createAirliner } from '../assets/airliner';
 import type { CinematicContext, CinematicScene } from '../engine/types';
 import { type AirportPatch, loadAirportPatch } from './approach/airport';
@@ -28,6 +34,7 @@ import {
   type FlightPose,
   runwayAxes,
 } from './approach/flight';
+import { AIRPORT_PATCH, afterIslandSwitch, shiftedPatch } from './approach/island';
 import { type BackdropCut, type CloudDeck, createCloudDeck, cutBackdrop } from './approach/sky';
 
 /** Time of day of act 3, hours (solar, as World.setTime): low warm sun from the west. */
@@ -102,6 +109,14 @@ export function createScene(): CinematicScene {
   let trackAtTouchdown = 0;
   let windX = 0;
   let windZ = 0;
+  let control: IslandControl | null = null;
+  /** Set by dispose: a build still awaiting its loads must undo itself (early skip). */
+  let disposed = false;
+  /** Airport offset from the real into the collage frame; (0, 0) without a collage. */
+  let offsetX = 0;
+  let offsetZ = 0;
+  /** Frame the set is in: null before the first update. */
+  let collageFrame: boolean | null = null;
   const smokeJitter: { x: number; y: number; z: number; w: number }[] = [];
   let current: FlightPose | null = null;
   const shot: Shot = { position: new Vector3(), look: new Vector3(), fov: 50 };
@@ -183,6 +198,18 @@ export function createScene(): CinematicScene {
     }
   }
 
+  /** Show the island of a shot and put the patch into its frame; idempotent. */
+  function useFrame(collage: boolean): void {
+    if (collage === collageFrame || !patch) return;
+    collageFrame = collage;
+    control?.select(collage ? 'collage' : 'real');
+    const dx = collage ? offsetX : 0;
+    const dz = collage ? offsetZ : 0;
+    patch.place(dx, dz);
+    const [west, north, east, south] = patch.bounds;
+    cut?.move([west + dx, north + dz, east + dx, south + dz]);
+  }
+
   /** Tyre smoke at touchdown, a pure function of the path time (seekable). */
   function updateSmoke(id: string, localS: number): void {
     const pathTime = flight?.pathTimeForShot(id, localS) ?? null;
@@ -227,7 +254,24 @@ export function createScene(): CinematicScene {
       quality: context.quality,
       rng: context.rng('airport'),
     });
+    if (disposed) {
+      patch.dispose();
+      patch = null;
+      for (const resolve of settling.splice(0)) resolve(null);
+      return;
+    }
     context.stageScene.add(patch.object);
+    // Fly over the real island first; the collage takes over at the switch (approach/island.ts).
+    const island = islandControl(context.stageScene);
+    control = island;
+    const real = island?.kinds.includes('collage') ? await island.show('real') : false;
+    if (disposed) {
+      // Skipped while the real island was building: the game plays on the collage.
+      if (island && (await island.show('collage'))) island.release('real');
+      for (const resolve of settling.splice(0)) resolve(null);
+      return;
+    }
+    if (island && real) [offsetX, offsetZ] = island.patchOffset(AIRPORT_PATCH);
     cut = cutBackdrop(context.stageScene, context.renderer, patch.bounds);
     flight = createFlight(patch.runway);
     trackAtTouchdown = flight.poseAt(flight.marks.touchdownS).trackRad;
@@ -261,7 +305,7 @@ export function createScene(): CinematicScene {
       context.root.add(sprite);
       smoke.push(sprite);
     }
-    shared = { flight, patch };
+    shared = { flight, patch: shiftedPatch(patch, offsetX, offsetZ) };
     for (const resolve of waiting.splice(0)) resolve(shared);
     for (const resolve of settling.splice(0)) resolve(shared);
   }
@@ -271,6 +315,7 @@ export function createScene(): CinematicScene {
     camera,
     async init(context: CinematicContext): Promise<void> {
       failed = false;
+      disposed = false;
       try {
         await build(context);
       } catch (error) {
@@ -286,6 +331,8 @@ export function createScene(): CinematicScene {
         lastShot = timed.id;
         ctx.world?.setTime(APPROACH_HOURS);
       }
+      const collage = afterIslandSwitch(timed.id);
+      useFrame(collage);
       current = flight.poseForShot(timed.id, localS, current ?? undefined);
       if (!current) current = flight.poseAt(flight.marks.coastPassS, current ?? undefined);
       plane.object.position.copy(current.position);
@@ -300,9 +347,25 @@ export function createScene(): CinematicScene {
       }
       frame(timed.id, localS, current);
       updateSmoke(timed.id, localS);
+      if (collage) {
+        // Everything above is computed in the real frame; move it onto the collage airport.
+        plane.object.position.x += offsetX;
+        plane.object.position.z += offsetZ;
+        camera.position.x += offsetX;
+        camera.position.z += offsetZ;
+        for (const sprite of smoke) {
+          sprite.position.x += offsetX;
+          sprite.position.z += offsetZ;
+        }
+      }
       plane.object.updateMatrixWorld(true);
     },
     dispose(): void {
+      disposed = true;
+      // The game plays on the collage: show it and free the real island.
+      if (control?.select('collage')) control.release('real');
+      control = null;
+      collageFrame = null;
       cut?.restore();
       patch?.dispose();
       plane?.dispose();

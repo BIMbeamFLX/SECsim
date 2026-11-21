@@ -19,6 +19,10 @@ export interface CloudParams {
   wind: { x: number; z: number };
   /** Seed of the cover noise. */
   seed: number;
+  /** Spacing of the puff lattice, metres; default LATTICE_M. */
+  latticeM?: number;
+  /** Scale of the puff width, default 1; the compact island takes smaller puffs. */
+  sizeScale?: number;
 }
 
 /** Floats per puff in the array returned by placePuffs. */
@@ -81,14 +85,15 @@ export function placePuffs(
   maxPuffs: number,
 ): Float32Array {
   const puffs: number[] = [];
+  const lattice = params.latticeM ?? LATTICE_M;
   const maxX = grid.x0 + (grid.cols - 1) * grid.cellM;
   const maxZ = grid.z0 + (grid.rows - 1) * grid.cellM;
-  for (let lz = grid.z0; lz < maxZ; lz += LATTICE_M) {
-    for (let lx = grid.x0; lx < maxX; lx += LATTICE_M) {
-      const x = lx + rng.range(0, LATTICE_M);
-      const z = lz + rng.range(0, LATTICE_M);
+  for (let lz = grid.z0; lz < maxZ; lz += lattice) {
+    for (let lx = grid.x0; lx < maxX; lx += lattice) {
+      const x = lx + rng.range(0, lattice);
+      const z = lz + rng.range(0, lattice);
       const keep = rng.next();
-      const width = rng.range(1100, 2400);
+      const width = rng.range(1100, 2400) * (params.sizeScale ?? 1);
       const aspect = rng.range(0.38, 0.56);
       const variant = rng.int(PUFF_VARIANTS) + (rng.chance(0.5) ? 0.5 : 0);
       const phase = rng.range(0, Math.PI * 2);
@@ -102,7 +107,8 @@ export function placePuffs(
       if (keep > cover * band) continue;
       const w = width * (0.75 + 0.5 * cover);
       const h = w * aspect;
-      const y = Math.min(Math.max(ground + h * 0.2, params.baseM + h * 0.35), params.topM + 120);
+      // The rounded top of a puff reaches about 0.35 h above its centre: keep it near the top.
+      const y = Math.min(Math.max(ground + h * 0.2, params.baseM + h * 0.3), params.topM - h * 0.3);
       puffs.push(x, y, z, w, h, variant, phase, alpha * (0.6 + 0.4 * band));
     }
   }

@@ -95,6 +95,13 @@ export function prepareSurface(grid: BackdropGrid, bay: Bay | null): BackdropSur
       const i = row * grid.cols + col;
       const distance = bay ? distanceToBay(bay, x, z) : Infinity;
       if (bay && distance === 0) {
+        // Deep inside the bay no rendered cell touches the node: skip the terrain lookup.
+        const depth = Math.min(bay.halfX - Math.abs(x), bay.halfZ - Math.abs(z));
+        if (depth > grid.cellM * 1.5) {
+          inside[i] = 1;
+          y[i] = grid.seaLevel - SEAM.innerSinkM;
+          continue;
+        }
         const ground = bay.heightAt(x, z);
         inside[i] = 1;
         land[i] = ground > grid.seaLevel ? 1 : 0;
