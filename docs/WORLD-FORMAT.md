@@ -44,6 +44,9 @@ Fresh OSM data: delete `.cache/overpass/`.
 Additional, not part of the contract: `terrain` (zoom, smoothing, coast method, `grading` with
 counts and cross slope before/after, `null` with `--no-grade`), `assumptions`
 (list of assumptions), `stats` (counts of the run).
+`terrain.grading.harbour` is `{harbour_nodes, nodes_changed, change_max_m}`: land next to
+marina water is levelled to the quay top (2.2 m) with a bank of at most 35 % behind it
+(`tools/bake/harbour.py`). Small, cut-off sea specks under 24 nodes become land.
 
 `version` stays 1: revision 2 changes no existing field. New are `revision`, `roadmask`
 and the graded heights. A client for revision 1 loads the world unchanged.

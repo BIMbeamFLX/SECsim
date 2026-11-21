@@ -1,20 +1,31 @@
 /**
- * Harbour structures from features.piers: quay decks, jetties, floating pontoons and rubble
- * breakwaters. Pure geometry: plans, solids (shared by render mesh and collider) and a lookup
- * that tells the shore lock which points over water can be walked on.
+ * Harbour structures from features.piers: quay decks, jetties, floating pontoons with their
+ * gangways and rubble breakwaters. Pure geometry: plans, solids (shared by render mesh and
+ * collider) and a lookup that tells the shore lock which points over water can be walked on.
  */
 import { ShapeUtils, Vector2 } from 'three';
 import { valueNoise2 } from '../../util/random';
 import { pointInRing } from '../footprints';
 import type { FeaturePier, Vec2, WorldData } from '../format';
-import { gridFromWorld, heightAt, type HeightGrid } from '../heightfield';
+import { gridFromWorld, heightAt, isWalkable, type HeightGrid } from '../heightfield';
 import { cleanRing, type GroundSampler } from './buildings';
+import {
+  buildQuays,
+  planQuayCaps,
+  QUAY,
+  quayCollider,
+  type QuayBerth,
+  type QuaySite,
+  triangleCorners,
+} from './quay';
+
+export { traceShoreline, type ShoreSegment } from './quay';
 
 /** A pier entry; kind is the OSM man_made value when the loader passes it through. */
 export type PierInput = FeaturePier & { kind?: string };
 
-/** What a structure is built as. */
-export type PierKind = 'deck' | 'jetty' | 'pontoon' | 'breakwater' | 'groyne';
+/** What a structure is built as; gangways lead from a quay down to a pontoon. */
+export type PierKind = 'deck' | 'jetty' | 'pontoon' | 'gangway' | 'breakwater' | 'groyne';
 
 /** Surface material group of pier geometry. */
 export type PierMaterial = 'concrete' | 'wall' | 'wood' | 'rock';
@@ -30,6 +41,8 @@ export interface PierPlan {
   line?: Vec2[];
   /** Built width of line structures, metres. */
   widthM?: number;
+  /** Gangways: height of the walkable surface at every vertex of line, metres. */
+  lineHeights?: number[];
   /** Height of the flat deck or of the rubble crest, metres above the origin. */
   topY: number;
   /** Lowest point the sides reach down to, metres. */
@@ -44,9 +57,13 @@ export interface PierPlan {
 
 /** Dimensions of the structures, metres. */
 export const PIER = {
-  deckTopM: 2.4,
-  deckTopMaxM: 4.5,
-  jettyTopM: 1.8,
+  deckTopM: QUAY.harbourTopM,
+  /** Lowest flat level of a deck, and the most it may stand above walkable ground beside it. */
+  deckTopMinM: 0.6,
+  deckStepM: 0.3,
+  /** Spacing of the ground samples around a deck that set its level. */
+  deckSampleM: 3,
+  jettyTopM: QUAY.harbourTopM,
   pontoonTopM: 0.55,
   pontoonBottomM: -0.3,
   pontoonWidthM: 3,
@@ -62,7 +79,21 @@ export const PIER = {
   /** Random relief of the rubble surface. */
   rubbleReliefM: 0.9,
   /** Decks keep this much above ground that is higher than their flat level. */
-  drapeLiftM: 0.35,
+  drapeLiftM: 0.08,
+  /** Lines shorter than this with both ends on land span a channel: fixed jetties, not pontoons. */
+  bridgeMaxLengthM: 25,
+  /** Jetties overlap the land by this much at each end; shorter spans over water are dropped. */
+  jettyLandOverlapM: 2,
+  jettyMinWaterM: 2,
+  gangwayWidthM: 1.4,
+  /** Steepest gangway, rise over run. */
+  gangwayGrade: 0.3,
+  /** Plate thickness above the quay and the pontoon. */
+  gangwayPlateM: 0.04,
+  /** Gangways reach this far onto walkable land behind the waterline, metres. */
+  gangwayLandingM: 1,
+  /** Farthest a gangway may reach inland to find walkable land, metres. */
+  gangwayMaxLandingM: 14,
   wallBottomM: -2.6,
   kerbHeightM: 0.28,
   kerbWidthM: 0.4,
@@ -145,19 +176,33 @@ function withBounds(plan: Omit<PierPlan, 'minX' | 'maxX' | 'minZ' | 'maxZ'>): Pi
   return { ...plan, minX, maxX, minZ, maxZ };
 }
 
-/** Flat level of a deck: above the water, raised towards the land it sits on. */
-function deckLevel(grid: HeightGrid, ring: readonly Vec2[]): number {
-  const land: number[] = [];
-  for (const [x, z] of ring) {
-    const h = heightAt(grid, x, z);
-    if (h > grid.seaLevel) land.push(h);
+/** Walkable ground at (x, z): the terrain, or the quay cap that covers it. */
+export type WalkableGround = (x: number, z: number) => number;
+
+/**
+ * Flat level of a deck: deckTopM above the water, but never more than one step above the
+ * walkable ground beside it, so that walkers step onto it from every side they can reach.
+ */
+function deckLevel(grid: HeightGrid, ring: readonly Vec2[], groundAt: WalkableGround): number {
+  let lowest = Infinity;
+  for (let i = 0; i < ring.length; i += 1) {
+    const [ax, az] = ring[i];
+    const [bx, bz] = ring[(i + 1) % ring.length];
+    const length = Math.hypot(bx - ax, bz - az);
+    if (length < 1e-6) continue;
+    const steps = Math.max(Math.ceil(length / PIER.deckSampleM), 1);
+    for (let s = 0; s < steps; s += 1) {
+      const t = (s + 0.5) / steps;
+      for (const side of [-1, 1]) {
+        const x = ax + (bx - ax) * t + ((bz - az) / length) * side;
+        const z = az + (bz - az) * t - ((bx - ax) / length) * side;
+        if (pointInRing(ring, x, z) || !isWalkable(grid, x, z)) continue;
+        lowest = Math.min(lowest, groundAt(x, z));
+      }
+    }
   }
-  if (land.length < ring.length * 0.3) return grid.seaLevel + PIER.deckTopM;
-  land.sort((a, b) => a - b);
-  const typical = land[Math.floor(land.length * 0.6)];
-  return (
-    grid.seaLevel + Math.min(Math.max(typical - grid.seaLevel, PIER.deckTopM), PIER.deckTopMaxM)
-  );
+  const step = lowest - grid.seaLevel + PIER.deckStepM;
+  return grid.seaLevel + Math.max(Math.min(step, PIER.deckTopM), PIER.deckTopMinM);
 }
 
 /**
@@ -192,7 +237,7 @@ export function planPiers(piers: readonly PierInput[], grid: HeightGrid): PierPl
           id,
           kind: 'deck',
           ring,
-          topY: deckLevel(grid, ring),
+          topY: grid.seaLevel + PIER.deckTopM,
           bottomY: sea + PIER.wallBottomM,
           seaY: sea,
         }),
@@ -202,7 +247,13 @@ export function planPiers(piers: readonly PierInput[], grid: HeightGrid): PierPl
     if (!pier.line) return;
     const length = lineLength(pier.line);
     const given = pier.width_m ?? 4;
-    const floating = !rubble && given <= 5 && seaShare(grid, pier.line) >= 0.5;
+    const first = pier.line[0];
+    const last = pier.line[pier.line.length - 1];
+    const bridging =
+      length < PIER.bridgeMaxLengthM &&
+      heightAt(grid, first[0], first[1]) > sea + QUAY.waterlineM &&
+      heightAt(grid, last[0], last[1]) > sea + QUAY.waterlineM;
+    const floating = !rubble && !bridging && given <= 5 && seaShare(grid, pier.line) >= 0.5;
     let kind: PierKind = 'jetty';
     let width = given;
     let topY = sea + PIER.jettyTopM;
@@ -221,13 +272,200 @@ export function planPiers(piers: readonly PierInput[], grid: HeightGrid): PierPl
       topY = sea + PIER.pontoonTopM;
       bottomY = sea + PIER.pontoonBottomM;
     }
-    const ring = bufferLine(pier.line, width);
+    const line = kind === 'jetty' ? trimToWater(grid, pier.line) : pier.line;
+    if (!line) return;
+    const ring = bufferLine(line, width);
     if (!ring) return;
-    plans.push(
-      withBounds({ id, kind, ring, line: pier.line, widthM: width, topY, bottomY, seaY: sea }),
-    );
+    plans.push(withBounds({ id, kind, ring, line, widthM: width, topY, bottomY, seaY: sea }));
   });
-  return plans;
+  const caps = planQuayCaps(quaySiteOf(plans, grid));
+  const walkableAt: WalkableGround = (x, z) =>
+    Math.max(heightAt(grid, x, z), caps.capAt(x, z) ?? -Infinity);
+  const levelled = plans.map((plan) =>
+    plan.kind === 'deck' || plan.kind === 'jetty'
+      ? { ...plan, topY: deckLevel(grid, plan.ring, walkableAt) }
+      : plan,
+  );
+  return [...levelled, ...planGangways(levelled, grid, walkableAt)];
+}
+
+/** Point at arc length s along a polyline. */
+function pointAlong(line: readonly Vec2[], s: number): Vec2 {
+  let rest = Math.max(s, 0);
+  for (let i = 1; i < line.length; i += 1) {
+    const [ax, az] = line[i - 1];
+    const [bx, bz] = line[i];
+    const length = Math.hypot(bx - ax, bz - az);
+    if (length < 1e-9) continue;
+    if (rest <= length || i === line.length - 1) {
+      const t = Math.min(rest / length, 1);
+      return [ax + (bx - ax) * t, az + (bz - az) * t];
+    }
+    rest -= length;
+  }
+  return [line[line.length - 1][0], line[line.length - 1][1]];
+}
+
+/** Part of a polyline between the arc lengths s0 < s1, with its inner vertices. */
+export function sliceLine(line: readonly Vec2[], s0: number, s1: number): Vec2[] {
+  const out: Vec2[] = [pointAlong(line, s0)];
+  let travelled = 0;
+  for (let i = 1; i < line.length - 1; i += 1) {
+    travelled += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]);
+    if (travelled > s0 + 1e-6 && travelled < s1 - 1e-6) out.push([line[i][0], line[i][1]]);
+  }
+  out.push(pointAlong(line, s1));
+  return out;
+}
+
+/** Arc lengths along a line every stepM metres, with the ground height there. */
+function groundProfile(grid: HeightGrid, line: readonly Vec2[], stepM: number): Vec2[] {
+  const length = lineLength(line);
+  const out: Vec2[] = [];
+  for (let s = 0; s < length + stepM; s += stepM) {
+    const along = Math.min(s, length);
+    const [x, z] = pointAlong(line, along);
+    out.push([along, heightAt(grid, x, z)]);
+  }
+  return out;
+}
+
+/** Cut a jetty to its span over water plus a short overlap onto land; null if it stays dry. */
+export function trimToWater(grid: HeightGrid, line: readonly Vec2[]): Vec2[] | null {
+  const wet = groundProfile(grid, line, 0.5).filter(([, h]) => h < grid.seaLevel);
+  if (wet.length === 0) return null;
+  const first = wet[0][0];
+  const last = wet[wet.length - 1][0];
+  if (last - first < PIER.jettyMinWaterM) return null;
+  return sliceLine(
+    line,
+    Math.max(first - PIER.jettyLandOverlapM, 0),
+    Math.min(last + PIER.jettyLandOverlapM, lineLength(line)),
+  );
+}
+
+/** Arc length of the point on a polyline nearest to (x, z). */
+function projectOnLine(line: readonly Vec2[], x: number, z: number): number {
+  let best = Infinity;
+  let bestS = 0;
+  let travelled = 0;
+  for (let i = 1; i < line.length; i += 1) {
+    const [ax, az] = line[i - 1];
+    const dx = line[i][0] - ax;
+    const dz = line[i][1] - az;
+    const length = Math.hypot(dx, dz);
+    const along = length > 0 ? ((x - ax) * dx + (z - az) * dz) / (length * length) : 0;
+    const t = Math.min(Math.max(along, 0), 1);
+    const d = Math.hypot(x - ax - dx * t, z - az - dz * t);
+    if (d < best) {
+      best = d;
+      bestS = travelled + t * length;
+    }
+    travelled += length;
+  }
+  return bestS;
+}
+
+/**
+ * Gangways from the quay down to every pontoon whose end lies against the land: a level
+ * landing from walkable ground to the waterline, then a ramp no steeper than gangwayGrade
+ * onto the pontoon.
+ */
+function planGangways(
+  plans: readonly PierPlan[],
+  grid: HeightGrid,
+  walkableAt: WalkableGround,
+): PierPlan[] {
+  const sea = grid.seaLevel;
+  const waterline = sea + QUAY.waterlineM;
+  const groundAt: GroundSampler = (x, z) => heightAt(grid, x, z);
+  const solid = plans.filter((plan) => plan.kind === 'deck' || plan.kind === 'jetty');
+  const landAt = (x: number, z: number): number => {
+    for (const plan of solid) {
+      if (x < plan.minX || x > plan.maxX || z < plan.minZ || z > plan.maxZ) continue;
+      if (pointInRing(plan.ring, x, z)) return pierSurfaceHeight(plan, groundAt, x, z);
+    }
+    return walkableAt(x, z);
+  };
+  const out: PierPlan[] = [];
+  for (const pontoon of plans) {
+    if (pontoon.kind !== 'pontoon' || !pontoon.line) continue;
+    for (const forward of [pontoon.line, [...pontoon.line].reverse()]) {
+      /** The line runs on behind its root end, so a pontoon just off the quay is reached. */
+      const reach = PIER.gangwayMaxLandingM;
+      const [rx, rz] = forward[0];
+      const toward = Math.hypot(forward[1][0] - rx, forward[1][1] - rz) || 1;
+      const back: Vec2 = [
+        rx - ((forward[1][0] - rx) / toward) * reach,
+        rz - ((forward[1][1] - rz) / toward) * reach,
+      ];
+      const line: Vec2[] = [back, ...forward];
+      const steps = groundProfile(grid, line, 0.5);
+      if (steps[0][1] < waterline) continue;
+      const wet = steps.findIndex(([, h]) => h < waterline);
+      if (wet < 1) continue;
+      const atWater = steps[wet - 1][0];
+      let landing = atWater;
+      while (landing > 0 && atWater - landing < PIER.gangwayMaxLandingM) {
+        const [x, z] = pointAlong(line, landing);
+        if (isWalkable(grid, x, z)) break;
+        landing -= 0.5;
+      }
+      landing = Math.max(landing - PIER.gangwayLandingM, 0);
+      const [ux, uz] = pointAlong(line, landing);
+      const top = landAt(ux, uz) + PIER.gangwayPlateM;
+      const low = pontoon.topY + PIER.gangwayPlateM;
+      if (top - low < 0.3) continue;
+      const run = (top - low) / PIER.gangwayGrade;
+      const end = atWater + run;
+      const finish = Math.max(end, reach + 1);
+      if (finish + 1 > lineLength(line)) continue;
+      const gangwayLine = [
+        ...sliceLine(line, landing, atWater),
+        ...sliceLine(line, atWater, end).slice(1),
+        ...(finish > end + 0.05 ? sliceLine(line, end, finish).slice(1) : []),
+      ];
+      const lineHeights = gangwayLine.map(([x, z]) => {
+        const along = projectOnLine(line, x, z);
+        if (along <= atWater) return top;
+        return along >= end ? low : top + ((low - top) * (along - atWater)) / run;
+      });
+      const ring = bufferLine(gangwayLine, PIER.gangwayWidthM);
+      if (!ring) continue;
+      out.push(
+        withBounds({
+          id: pontoon.id,
+          kind: 'gangway',
+          ring,
+          line: gangwayLine,
+          lineHeights,
+          widthM: PIER.gangwayWidthM,
+          topY: top,
+          bottomY: low - 0.3,
+          seaY: sea,
+        }),
+      );
+    }
+  }
+  return out;
+}
+
+/** Surface height of a gangway at (x, z), from the heights at its line vertices. */
+function gangwayHeight(plan: PierPlan, x: number, z: number): number {
+  const line = plan.line;
+  const heights = plan.lineHeights;
+  if (!line || !heights || heights.length !== line.length) return plan.topY;
+  const s = projectOnLine(line, x, z);
+  let travelled = 0;
+  for (let i = 1; i < line.length; i += 1) {
+    const length = Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]);
+    if (s <= travelled + length || i === line.length - 1) {
+      const t = length > 0 ? Math.min(Math.max((s - travelled) / length, 0), 1) : 0;
+      return heights[i - 1] + (heights[i] - heights[i - 1]) * t;
+    }
+    travelled += length;
+  }
+  return heights[heights.length - 1];
 }
 
 /** Distance from (x, z) to the outline of a ring, metres. */
@@ -252,7 +490,8 @@ function isRubble(plan: PierPlan): boolean {
 
 /**
  * Height of the walkable surface of a structure at a point inside its outline. Decks are flat
- * and climb with ground that is higher; rubble slopes up from its foot and is rough.
+ * and follow ground that is higher just above it; gangways slope along their line; rubble
+ * slopes up from its foot and is rough.
  */
 export function pierSurfaceHeight(
   plan: PierPlan,
@@ -261,18 +500,8 @@ export function pierSurfaceHeight(
   z: number,
 ): number {
   if (plan.kind === 'pontoon') return plan.topY;
-  if (!isRubble(plan)) {
-    let ground = groundAt(x, z);
-    const reach = 4;
-    ground = Math.max(
-      ground,
-      groundAt(x - reach, z),
-      groundAt(x + reach, z),
-      groundAt(x, z - reach),
-      groundAt(x, z + reach),
-    );
-    return Math.max(plan.topY, ground + PIER.drapeLiftM);
-  }
+  if (plan.kind === 'gangway') return gangwayHeight(plan, x, z);
+  if (!isRubble(plan)) return Math.max(plan.topY, groundAt(x, z) + PIER.drapeLiftM);
   const edge = distanceToRing(plan.ring, x, z);
   const t = Math.min(edge / PIER.rubbleSlopeM, 1);
   const rise = t * t * (3 - 2 * t);
@@ -375,7 +604,116 @@ export function tessellateRing(ring: readonly Vec2[], cellM: number): Tessellati
       }
     }
   }
+  return finishTessellation(points, triangles);
+}
 
+/** Keep the part of a polygon where f >= 0; f must be linear in (x, z). */
+function clipPolygon(polygon: readonly Vec2[], f: (point: Vec2) => number): Vec2[] {
+  const out: Vec2[] = [];
+  for (let i = 0; i < polygon.length; i += 1) {
+    const current = polygon[i];
+    const previous = polygon[(i + polygon.length - 1) % polygon.length];
+    const fc = f(current);
+    const fp = f(previous);
+    if (fc >= 0 !== fp >= 0) {
+      const t = fp / (fp - fc);
+      out.push([
+        previous[0] + (current[0] - previous[0]) * t,
+        previous[1] + (current[1] - previous[1]) * t,
+      ]);
+    }
+    if (fc >= 0) out.push(current);
+  }
+  return out;
+}
+
+/** Ground of one terrain triangle as a linear function of (x, z). */
+function trianglePlane(corners: readonly (readonly number[])[]): ((p: Vec2) => number) | null {
+  const [[ax, az, ah], [bx, bz, bh], [cx, cz, ch]] = corners;
+  const det = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
+  if (Math.abs(det) < 1e-9) return null;
+  return ([x, z]) => {
+    const u = ((x - ax) * (cz - az) - (cx - ax) * (z - az)) / det;
+    const v = ((bx - ax) * (z - az) - (x - ax) * (bz - az)) / det;
+    return ah + (bh - ah) * u + (ch - ah) * v;
+  };
+}
+
+/** Cut a ring along the terrain triangles and the contour at splitY (exact deck draping). */
+export function tessellateOnTerrain(
+  ring: readonly Vec2[],
+  grid: HeightGrid,
+  splitY: number,
+): Tessellation {
+  const points: Vec2[] = [];
+  const lookup = new Map<string, number>();
+  const indexOf = (point: Vec2): number => {
+    const key = `${Math.round(point[0] * 1000)}:${Math.round(point[1] * 1000)}`;
+    let index = lookup.get(key);
+    if (index === undefined) {
+      index = points.length;
+      points.push([point[0], point[1]]);
+      lookup.set(key, index);
+    }
+    return index;
+  };
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  for (const [x, z] of ring) {
+    minX = Math.min(minX, x);
+    maxX = Math.max(maxX, x);
+    minZ = Math.min(minZ, z);
+    maxZ = Math.max(maxZ, z);
+  }
+  const x0 = -grid.sizeX / 2;
+  const z0 = -grid.sizeZ / 2;
+  const col = (x: number): number =>
+    Math.min(Math.max(Math.floor((x - x0) / grid.cellX), 0), grid.cols - 2);
+  const row = (z: number): number =>
+    Math.min(Math.max(Math.floor((z - z0) / grid.cellZ), 0), grid.rows - 2);
+  const subject: Vec2[] = ring.map(([x, z]) => [x, z]);
+  const triangles: number[] = [];
+  const addPiece = (piece: readonly Vec2[]): void => {
+    const ids: number[] = [];
+    for (const point of piece) {
+      const id = indexOf(point);
+      if (ids[ids.length - 1] !== id) ids.push(id);
+    }
+    if (ids.length > 1 && ids[0] === ids[ids.length - 1]) ids.pop();
+    if (ids.length < 3) return;
+    const contour = ids.map((id) => new Vector2(points[id][0], points[id][1]));
+    for (const [a, b, c] of ShapeUtils.triangulateShape(contour, [])) {
+      triangles.push(ids[a], ids[b], ids[c]);
+    }
+  };
+  for (let r = row(minZ); r <= row(maxZ); r += 1) {
+    for (let c = col(minX); c <= col(maxX); c += 1) {
+      for (let k = 0; k < 2; k += 1) {
+        const corners = triangleCorners(grid, (r * (grid.cols - 1) + c) * 2 + k);
+        let piece: Vec2[] = subject;
+        for (let e = 0; e < 3 && piece.length >= 3; e += 1) {
+          const [ax, az] = corners[e];
+          const [bx, bz] = corners[(e + 1) % 3];
+          const [cx, cz] = corners[(e + 2) % 3];
+          const side = Math.sign((bx - ax) * (cz - az) - (bz - az) * (cx - ax));
+          const inside = ([x, z]: Vec2): number =>
+            side * ((bx - ax) * (z - az) - (bz - az) * (x - ax));
+          piece = clipPolygon(piece, inside);
+        }
+        const ground = trianglePlane(corners);
+        if (piece.length < 3 || !ground) continue;
+        addPiece(clipPolygon(piece, (point) => splitY - ground(point)));
+        addPiece(clipPolygon(piece, (point) => ground(point) - splitY));
+      }
+    }
+  }
+  return finishTessellation(points, triangles);
+}
+
+/** Turn triangles to face up, drop slivers and find the outline edges. */
+function finishTessellation(points: Vec2[], triangles: readonly number[]): Tessellation {
   const up: number[] = [];
   for (let t = 0; t < triangles.length; t += 3) {
     const [ax, az] = points[triangles[t]];
@@ -420,10 +758,18 @@ export interface PierSolid {
   edgeBottom: Float32Array;
 }
 
-/** Build the solid of one plan on the given ground. */
-export function buildPierSolid(plan: PierPlan, groundAt: GroundSampler): PierSolid {
+/** Build the solid of one plan; with the grid, decks and jetties drape exactly on the ground. */
+export function buildPierSolid(
+  plan: PierPlan,
+  groundAt: GroundSampler,
+  grid?: HeightGrid,
+): PierSolid {
+  const draped = plan.kind === 'deck' || plan.kind === 'jetty';
   const cell = isRubble(plan) ? PIER.rubbleCellM : PIER.deckCellM;
-  const mesh = tessellateRing(plan.ring, cell);
+  const mesh =
+    draped && grid
+      ? tessellateOnTerrain(plan.ring, grid, plan.topY - PIER.drapeLiftM)
+      : tessellateRing(plan.ring, cell);
   const vertices = new Float32Array(mesh.points.length * 3);
   mesh.points.forEach(([x, z], i) => {
     vertices[i * 3] = x;
@@ -435,6 +781,12 @@ export function buildPierSolid(plan: PierPlan, groundAt: GroundSampler): PierSol
   for (let e = 0; e < edges; e += 1) {
     const [ax, az] = mesh.points[mesh.boundary[e * 2]];
     const [bx, bz] = mesh.points[mesh.boundary[e * 2 + 1]];
+    if (plan.kind === 'gangway') {
+      const a = vertices[mesh.boundary[e * 2] * 3 + 1];
+      const b = vertices[mesh.boundary[e * 2 + 1] * 3 + 1];
+      edgeBottom[e] = Math.min(a, b) - 0.22;
+      continue;
+    }
     const ground = Math.min(groundAt(ax, az), groundAt(bx, bz));
     const floating = plan.kind === 'pontoon';
     edgeBottom[e] = floating ? plan.bottomY : Math.min(plan.bottomY, ground - 0.5);
@@ -450,7 +802,7 @@ export function buildPierSolid(plan: PierPlan, groundAt: GroundSampler): PierSol
 
 /** Triangle mesh for physics. */
 export interface PierCollider {
-  /** "pier-" plus the index into features.piers. */
+  /** "pier-i" or "gangway-i" (i indexes features.piers), or "quay" for all quay walls. */
   key: string;
   vertices: Float32Array;
   indices: Uint32Array;
@@ -481,7 +833,8 @@ export function pierColliderFromSolid(solid: PierSolid): PierCollider {
     indices.set([a, lowA, b, b, lowA, lowB], cursor);
     cursor += 6;
   }
-  return { key: `pier-${solid.plan.id}`, vertices, indices };
+  const prefix = solid.plan.kind === 'gangway' ? 'gangway' : 'pier';
+  return { key: `${prefix}-${solid.plan.id}`, vertices, indices };
 }
 
 /** Plans of a loaded world. */
@@ -492,15 +845,43 @@ export function planWorldPiers(
   return planPiers(data.features.piers, grid);
 }
 
-/** Colliders of all piers of a world, one triangle mesh per structure. */
+/** Where quays stand: on the waterline, away from decks, jetties and rubble mounds. */
+export function quaySiteOf(plans: readonly PierPlan[], grid: HeightGrid): QuaySite {
+  const solid = plans.filter((plan) => plan.kind !== 'pontoon' && plan.kind !== 'gangway');
+  const berths: QuayBerth[] = plans
+    .filter((plan) => !isRubble(plan) && plan.kind !== 'gangway')
+    .map((plan) => ({
+      minX: plan.minX,
+      maxX: plan.maxX,
+      minZ: plan.minZ,
+      maxZ: plan.maxZ,
+      marina: plan.line !== undefined,
+    }));
+  const covered = (x: number, z: number): boolean =>
+    solid.some(
+      (plan) =>
+        x >= plan.minX &&
+        x <= plan.maxX &&
+        z >= plan.minZ &&
+        z <= plan.maxZ &&
+        pointInRing(plan.ring, x, z),
+    );
+  return { grid, berths, covered };
+}
+
+/** Colliders of all piers of a world, one per structure, plus one ("quay") for all quays. */
 export function buildPierColliders(
   data: WorldData,
   grid: HeightGrid = gridFromWorld(data),
 ): PierCollider[] {
   const groundAt: GroundSampler = (x, z) => heightAt(grid, x, z);
-  return planWorldPiers(data, grid).map((plan) =>
-    pierColliderFromSolid(buildPierSolid(plan, groundAt)),
+  const plans = planWorldPiers(data, grid);
+  const colliders = plans.map((plan) =>
+    pierColliderFromSolid(buildPierSolid(plan, groundAt, grid)),
   );
+  const quay = quayCollider(buildQuays(quaySiteOf(plans, grid)));
+  if (quay.indices.length > 0) colliders.push({ key: 'quay', ...quay });
+  return colliders;
 }
 
 /** Lookup of the structures over a point. */
@@ -536,10 +917,15 @@ export function createPierIndex(
     const bucket = buckets.get(`${Math.floor(x / cellM)}:${Math.floor(z / cellM)}`);
     if (!bucket) return null;
     let best: PierPlan | null = null;
+    let bestY = -Infinity;
     for (const plan of bucket) {
       if (x < plan.minX || x > plan.maxX || z < plan.minZ || z > plan.maxZ) continue;
       if (!pointInRing(plan.ring, x, z)) continue;
-      if (!best || plan.topY > best.topY) best = plan;
+      const y = pierSurfaceHeight(plan, groundAt, x, z);
+      if (y > bestY) {
+        best = plan;
+        bestY = y;
+      }
     }
     return best;
   }
@@ -681,7 +1067,7 @@ function addSides(
   kerb: number,
 ): void {
   const v = solid.vertices;
-  const floating = solid.plan.kind === 'pontoon';
+  const floating = solid.plan.kind === 'pontoon' || solid.plan.kind === 'gangway';
   const tide = solid.plan.seaY + TIDE_BAND_M;
   for (let e = 0; e < solid.boundary.length / 2; e += 1) {
     const a = solid.boundary[e * 2] * 3;
@@ -772,7 +1158,7 @@ export function buildPierMeshes(
   };
   for (const solid of solids) {
     const kind = solid.plan.kind;
-    if (kind === 'pontoon') {
+    if (kind === 'pontoon' || kind === 'gangway') {
       addTop(builders.wood, solid, tiles.wood, false);
       addSides(builders.wood, solid, groundAt, tiles.wood, 0);
     } else if (kind === 'breakwater' || kind === 'groyne') {
@@ -788,142 +1174,6 @@ export function buildPierMeshes(
     if (builders[material].indices.length > 0) out[material] = builders[material].arrays();
   }
   return out;
-}
-
-/** One piece of the waterline: from a to b with the land on the side of (landX, landZ). */
-export interface ShoreSegment {
-  ax: number;
-  az: number;
-  bx: number;
-  bz: number;
-  /** Unit vector pointing from the water to the land. */
-  landX: number;
-  landZ: number;
-}
-
-/**
- * Waterline of the terrain as line pieces, exactly where the terrain mesh crosses the given
- * level: every grid cell is cut along its two triangles (north-east to south-west diagonal).
- */
-export function traceShoreline(grid: HeightGrid, level: number): ShoreSegment[] {
-  const segments: ShoreSegment[] = [];
-  const x0 = -grid.sizeX / 2;
-  const z0 = -grid.sizeZ / 2;
-  const cut = (corners: readonly (readonly [number, number, number])[]): void => {
-    const crossings: [number, number][] = [];
-    let landX = 0;
-    let landZ = 0;
-    let land = 0;
-    for (let i = 0; i < 3; i += 1) {
-      const [ax, az, ah] = corners[i];
-      const [bx, bz, bh] = corners[(i + 1) % 3];
-      if (ah > level) {
-        landX += ax;
-        landZ += az;
-        land += 1;
-      }
-      if (ah > level === bh > level) continue;
-      const t = (level - ah) / (bh - ah);
-      crossings.push([ax + (bx - ax) * t, az + (bz - az) * t]);
-    }
-    if (crossings.length !== 2 || land === 0) return;
-    const [[ax, az], [bx, bz]] = crossings;
-    const length = Math.hypot(bx - ax, bz - az);
-    if (length < 0.05) return;
-    let nx = -(bz - az) / length;
-    let nz = (bx - ax) / length;
-    if ((landX / land - ax) * nx + (landZ / land - az) * nz < 0) {
-      nx = -nx;
-      nz = -nz;
-    }
-    segments.push({ ax, az, bx, bz, landX: nx, landZ: nz });
-  };
-  for (let row = 0; row < grid.rows - 1; row += 1) {
-    for (let col = 0; col < grid.cols - 1; col += 1) {
-      const base = row * grid.cols + col;
-      const h00 = grid.heights[base];
-      const h10 = grid.heights[base + 1];
-      const h01 = grid.heights[base + grid.cols];
-      const h11 = grid.heights[base + grid.cols + 1];
-      const low = Math.min(h00, h10, h01, h11);
-      const high = Math.max(h00, h10, h01, h11);
-      if (low > level || high <= level) continue;
-      const x = x0 + col * grid.cellX;
-      const z = z0 + row * grid.cellZ;
-      const p00 = [x, z, h00] as const;
-      const p10 = [x + grid.cellX, z, h10] as const;
-      const p01 = [x, z + grid.cellZ, h01] as const;
-      const p11 = [x + grid.cellX, z + grid.cellZ, h11] as const;
-      cut([p00, p10, p01]);
-      cut([p11, p01, p10]);
-    }
-  }
-  return segments;
-}
-
-/** Shape of the sea wall along a town waterfront, metres. */
-export const SEA_WALL = { topM: 1.25, footM: -1.3, thicknessM: 0.8, setbackM: 0.15 } as const;
-
-/**
- * Sea wall along shoreline pieces: a masonry face rising out of the water with a flat coping,
- * standing on the waterline of the terrain. The shore lock ends at the same line, so the wall
- * needs no collider.
- */
-export function buildSeaWall(
-  segments: readonly ShoreSegment[],
-  groundAt: GroundSampler,
-  seaY: number,
-  tile: number,
-): PierArrays {
-  const builder = new Builder();
-  const top = seaY + SEA_WALL.topM;
-  const foot = seaY + SEA_WALL.footM;
-  const tide = seaY + TIDE_BAND_M;
-  for (const s of segments) {
-    const dx = s.bx - s.ax;
-    const dz = s.bz - s.az;
-    const length = Math.hypot(dx, dz);
-    const u0 = (s.ax * dx + s.az * dz) / length / tile;
-    const u1 = u0 + length / tile;
-    const fx = -s.landX;
-    const fz = -s.landZ;
-    /** Front face a little seaward of the waterline, back face on the land. */
-    const frontA: [number, number] = [s.ax + fx * SEA_WALL.setbackM, s.az + fz * SEA_WALL.setbackM];
-    const frontB: [number, number] = [s.bx + fx * SEA_WALL.setbackM, s.bz + fz * SEA_WALL.setbackM];
-    const back = SEA_WALL.thicknessM - SEA_WALL.setbackM;
-    const backA: [number, number] = [s.ax - fx * back, s.az - fz * back];
-    const backB: [number, number] = [s.bx - fx * back, s.bz - fz * back];
-    /** Winding: seen from the sea, a is on the right when (b - a) x up points to the land. */
-    const flip = dx * s.landZ - dz * s.landX > 0;
-    const quad = (i0: number, i1: number, i2: number, i3: number): void => {
-      if (flip) builder.indices.push(i0, i1, i2, i1, i3, i2);
-      else builder.indices.push(i0, i2, i1, i1, i2, i3);
-    };
-    for (const [hi, lo, hiShade, loShade, wet] of [
-      [top, tide, 0.9, 0.8, false],
-      [tide, foot, 0.6, 0.45, true],
-    ] as const) {
-      const tint = wet ? WET : DRY;
-      const i0 = builder.vertex(frontA[0], hi, frontA[1], fx, 0, fz, u0, hi / tile, hiShade, tint);
-      const i1 = builder.vertex(frontB[0], hi, frontB[1], fx, 0, fz, u1, hi / tile, hiShade, tint);
-      const i2 = builder.vertex(frontA[0], lo, frontA[1], fx, 0, fz, u0, lo / tile, loShade, tint);
-      const i3 = builder.vertex(frontB[0], lo, frontB[1], fx, 0, fz, u1, lo / tile, loShade, tint);
-      quad(i0, i1, i2, i3);
-    }
-    const t0 = builder.vertex(frontA[0], top, frontA[1], 0, 1, 0, u0, 0, 1.05);
-    const t1 = builder.vertex(frontB[0], top, frontB[1], 0, 1, 0, u1, 0, 1.05);
-    const t2 = builder.vertex(backA[0], top, backA[1], 0, 1, 0, u0, 0.3, 1.05);
-    const t3 = builder.vertex(backB[0], top, backB[1], 0, 1, 0, u1, 0.3, 1.05);
-    quad(t1, t0, t3, t2);
-    const lowA = Math.min(groundAt(backA[0], backA[1]), top) - 0.3;
-    const lowB = Math.min(groundAt(backB[0], backB[1]), top) - 0.3;
-    const b0 = builder.vertex(backA[0], top, backA[1], -fx, 0, -fz, u0, top / tile, 0.85);
-    const b1 = builder.vertex(backB[0], top, backB[1], -fx, 0, -fz, u1, top / tile, 0.85);
-    const b2 = builder.vertex(backA[0], lowA, backA[1], -fx, 0, -fz, u0, lowA / tile, 0.75);
-    const b3 = builder.vertex(backB[0], lowB, backB[1], -fx, 0, -fz, u1, lowB / tile, 0.75);
-    quad(b1, b0, b3, b2);
-  }
-  return builder.arrays();
 }
 
 /** Strip of water around the standing edges of structures, for the foam that laps at them. */
@@ -948,7 +1198,7 @@ export function buildFoamSkirt(
   const swell: number[] = [];
   const indices: number[] = [];
   for (const solid of solids) {
-    if (isRubble(solid.plan)) continue;
+    if (isRubble(solid.plan) || solid.plan.kind === 'gangway') continue;
     const v = solid.vertices;
     const y = solid.plan.seaY + 0.05;
     for (let e = 0; e < solid.boundary.length / 2; e += 1) {

@@ -20,20 +20,20 @@ import {
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type RAPIER from '@dimforge/rapier3d-compat';
 import type { Quality } from '../../config';
+import type { PhysicsWorld } from '../../physics/world';
 import { NOISE_GLSL } from '../../render/noise.glsl';
 import type { TextureSet } from '../../render/textures';
 import type { Rng } from '../../util/random';
 import { ChunkGroup, groupByChunk } from '../chunks';
 import type { Layer, WorldContext } from '../context';
 import { pointInRing } from '../footprints';
-import { Landcover, type Vec2 } from '../format';
-import { isInside, landcoverAt } from '../heightfield';
+import type { Vec2 } from '../format';
 import {
   buildFoamSkirt,
   buildPierMeshes,
   buildPierSolid,
-  buildSeaWall,
   createPierIndex,
   distanceToRing,
   lineLength,
@@ -46,9 +46,9 @@ import {
   type PierSolid,
   pierSurfaceHeight,
   planPiers,
-  type ShoreSegment,
-  traceShoreline,
+  quaySiteOf,
 } from '../mesh/piers';
+import { buildQuayMeshes, buildQuays } from '../mesh/quay';
 import { placeBoats } from './harbour/berths';
 import {
   BOAT_TYPES,
@@ -72,9 +72,11 @@ import {
   SHIP,
   type ShipBerth,
   shipFlagAnchor,
+  shipHullPoints,
 } from './harbour/ship';
 import { loadPropAssets, type PropAsset, type PropName } from './props/library';
 import { loadFeatureExtras } from './sea/extras';
+import { buildShelter, SHELTER, shelterAt } from './sea/shelter';
 import {
   FLOAT_WAVE_COUNT,
   swellAtDepth,
@@ -170,12 +172,14 @@ uniform float uSecTime;
 attribute float fade;
 attribute float swell;
 varying float vFade;
+varying float vSwell;
 varying vec2 vPlace;
 ${wavesGlsl()}
 void main() {
   vec4 world = modelMatrix * vec4(position, 1.0);
   world.xyz += secWaveDisplace(world.xz, uSecTime, 0.0) * swell;
   vFade = fade;
+  vSwell = swell;
   vPlace = world.xz;
   vec4 mvPosition = viewMatrix * world;
   gl_Position = projectionMatrix * mvPosition;
@@ -187,6 +191,7 @@ void main() {
 uniform float uSecTime;
 uniform float uLight;
 varying float vFade;
+varying float vSwell;
 varying vec2 vPlace;
 ${NOISE_GLSL}
 void main() {
@@ -196,7 +201,8 @@ void main() {
     + secNoise2(vPlace * 4.3 - uSecTime * 0.4) * 0.4;
   float reach = near * (0.55 + 0.45 * breath);
   float foam = smoothstep(0.8 - reach * 0.75, 1.0 - reach * 0.6, cells + reach * 0.3);
-  gl_FragColor = vec4(vec3(0.9, 0.94, 0.95) * uLight, foam * near * 0.85);
+  float calm = smoothstep(0.02, 0.35, vSwell);
+  gl_FragColor = vec4(vec3(0.9, 0.94, 0.95) * uLight, foam * near * 0.85 * calm);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -255,6 +261,8 @@ export function createHarbourLayer(): Layer {
   let root: Group | null = null;
   let chunks: ChunkGroup | null = null;
   let ship: Group | null = null;
+  /** Hull collider of the ship and the physics world it lives in. */
+  let hull: { collider: RAPIER.Collider; physics: PhysicsWorld } | null = null;
   let shipSwell = 1;
   let shipYaw = 0;
   let shipGain: number = SHIP_SWELL_GAIN.anchored;
@@ -296,46 +304,32 @@ export function createHarbourLayer(): Layer {
     }
   }
 
-  /** Sea wall where the town meets the water and no pier or breakwater covers the shore. */
-  function addSeaWall(
+  /**
+   * Quay walls where the town meets the water: a masonry face on the waterline and a paved
+   * cap over the slope behind it, the same surfaces the physics world collides with.
+   */
+  function addQuays(
     ctx: WorldContext,
     group: ChunkGroup,
-    index: PierIndex,
-    material: Material,
+    plans: readonly PierPlan[],
+    capMaterial: Material,
+    wallMaterial: Material,
   ): void {
-    const sea = ctx.data.meta.sea_level_m;
-    const town = (s: ShoreSegment): boolean => {
-      const x = (s.ax + s.bx) / 2;
-      const z = (s.az + s.bz) / 2;
-      if (!isInside(ctx.grid, x, z, 12) || index.contains(x, z)) return false;
-      if (index.contains(x - s.landX * 2, z - s.landZ * 2)) return false;
-      let urban = 0;
-      for (const reach of [12, 30, 55, 85]) {
-        const kind = landcoverAt(ctx.grid, x + s.landX * reach, z + s.landZ * reach);
-        if (kind === Landcover.Urban) urban += 1;
-      }
-      if (urban >= 2) return true;
-      return index.plans.some(
-        (plan) =>
-          plan.kind !== 'breakwater' &&
-          plan.kind !== 'groyne' &&
-          x > plan.minX - 160 &&
-          x < plan.maxX + 160 &&
-          z > plan.minZ - 160 &&
-          z < plan.maxZ + 160,
-      );
-    };
-    const segments = traceShoreline(ctx.grid, sea + 0.02).filter(town);
-    const tile = ctx.textures.get('concrete').repeatMeters;
-    const buckets = groupByChunk(segments, (s) => ({ x: s.ax, z: s.az }));
-    for (const bucket of buckets) {
-      const arrays = buildSeaWall(bucket.items, ctx.heightAt, sea, tile);
+    const solid = buildQuays(quaySiteOf(plans, ctx.grid));
+    const meshes = buildQuayMeshes(solid, ctx.data.meta.sea_level_m, {
+      cap: ctx.textures.get('concrete').repeatMeters,
+      wall: ctx.textures.get('basalt_rock').repeatMeters,
+    });
+    for (const [name, arrays, material] of [
+      ['quay-cap', meshes.cap, capMaterial],
+      ['quay-wall', meshes.wall, wallMaterial],
+    ] as const) {
       if (arrays.indices.length === 0) continue;
       const mesh = new Mesh(geometryFromPier(arrays), material);
-      mesh.name = 'sea-wall';
-      mesh.castShadow = true;
+      mesh.name = name;
+      mesh.castShadow = name === 'quay-wall';
       mesh.receiveShadow = true;
-      group.add(`sea-wall:${bucket.key}`, mesh, { maxDistance: ctx.settings.lod.farM });
+      group.add(name, mesh, { maxDistance: ctx.settings.lod.farM });
     }
   }
 
@@ -578,7 +572,7 @@ export function createHarbourLayer(): Layer {
         kind: (pier as PierInput).kind ?? extras.pierKinds[i],
       }));
       const plans = planPiers(piers, ctx.grid);
-      const solids = plans.map((plan) => buildPierSolid(plan, ctx.heightAt));
+      const solids = plans.map((plan) => buildPierSolid(plan, ctx.heightAt, ctx.grid));
       const index = createPierIndex(plans, ctx.heightAt);
 
       root = new Group();
@@ -604,13 +598,17 @@ export function createHarbourLayer(): Layer {
       });
       addArmour(ctx, chunks, plans, boulderMaterial, unitMaterial);
       addPosts(ctx, chunks, plans, index);
-      addSeaWall(ctx, chunks, index, materials.wall);
+      const quayWall = surfaceMaterial(ctx.textures.get('basalt_rock'), 0xd6d0c6);
+      addQuays(ctx, chunks, plans, materials.concrete, quayWall);
 
       const sea = ctx.data.meta.sea_level_m;
+      const shelter = buildShelter(ctx.grid, plans);
       const skirt = buildFoamSkirt(
         solids,
         ctx.heightAt,
-        (x, z) => swellAtDepth(sea - ctx.heightAt(x, z)),
+        (x, z) =>
+          swellAtDepth(sea - ctx.heightAt(x, z)) *
+          (1 - SHELTER.swellCut * shelterAt(ctx.grid, shelter, x, z)),
         ctx.quality === 'low' ? 0 : 1.5,
       );
       if (skirt.indices.length > 0 && ctx.quality !== 'low') {
@@ -663,6 +661,13 @@ export function createHarbourLayer(): Layer {
         root.add(ship);
         if (berth) keepClear.push(...berthDiscs(berth, shape));
         else keepClear.push({ x: place.x, z: place.z, radius: SHIP.swingRadiusM });
+        const { rapier, world } = ctx.physics;
+        const desc = rapier.ColliderDesc.convexHull(shipHullPoints(shape));
+        if (desc) {
+          desc.setTranslation(place.x, sea, place.z);
+          desc.setRotation({ x: 0, y: Math.sin(shipYaw / 2), z: 0, w: Math.cos(shipYaw / 2) });
+          hull = { collider: world.createCollider(desc), physics: ctx.physics };
+        }
       }
 
       const boats = placeBoats({
@@ -721,6 +726,8 @@ export function createHarbourLayer(): Layer {
       fleets = [];
       if (ship) disposeShip(ship);
       ship = null;
+      if (hull) hull.physics.world.removeCollider(hull.collider, false);
+      hull = null;
       for (const asset of assets.values()) asset.dispose();
       assets = new Map();
       chunks?.dispose();

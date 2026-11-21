@@ -71,16 +71,22 @@ function ringArea(ring: readonly Vec2[]): number {
 
 describe('pier plans', () => {
   it('classifies decks, pontoons, fingers and rubble and drops unusable entries', () => {
-    expect(plans.map((plan) => plan.kind)).toEqual(['deck', 'pontoon', 'pontoon', 'breakwater']);
-    expect(plans.map((plan) => plan.id)).toEqual([0, 1, 2, 3]);
-    expect(plans[0].topY).toBeCloseTo(PIER.deckTopM, 5);
+    expect(plans.map((plan) => plan.kind)).toEqual([
+      'deck',
+      'pontoon',
+      'pontoon',
+      'breakwater',
+      'gangway',
+    ]);
+    expect(plans.map((plan) => plan.id)).toEqual([0, 1, 2, 3, 1]);
+    expect(plans[0].topY).toBeLessThanOrEqual(PIER.deckTopM);
     expect(plans[1].topY).toBeCloseTo(PIER.pontoonTopM, 5);
     expect(plans[1].widthM).toBe(PIER.pontoonWidthM);
     expect(plans[2].widthM).toBe(PIER.fingerWidthM);
     expect(plans[3].topY).toBeCloseTo(PIER.breakwaterCrestM, 5);
   });
 
-  it('treats rings without kind as decks and lines on land as jetties', () => {
+  it('treats rings without kind as decks, drops jetties on land, trims them to the water', () => {
     const loose = planPiers(
       [
         { ring: DECK_RING },
@@ -91,10 +97,22 @@ describe('pier plans', () => {
           ],
           width_m: 4,
         },
+        {
+          line: [
+            [60, -40],
+            [60, 30],
+          ],
+          width_m: 6,
+        },
       ],
       grid,
     );
     expect(loose.map((plan) => plan.kind)).toEqual(['deck', 'jetty']);
+    const jetty = loose[1].line ?? [];
+    let shore = -40;
+    while (groundAt(60, shore) >= 0) shore += 0.5;
+    expect(Math.abs(jetty[0][1] - (shore - PIER.jettyLandOverlapM))).toBeLessThan(0.6);
+    expect(jetty[jetty.length - 1][1]).toBeCloseTo(30, 5);
   });
 
   it('widens a line to a ring of the requested width', () => {
@@ -152,7 +170,7 @@ describe('pier solids', () => {
   const solids = plans.map((plan) => buildPierSolid(plan, groundAt));
 
   it('keeps decks flat over water and above ground that is higher', () => {
-    expect(pierSurfaceHeight(plans[0], groundAt, 0, 40)).toBeCloseTo(PIER.deckTopM, 5);
+    expect(pierSurfaceHeight(plans[0], groundAt, 0, 40)).toBeCloseTo(plans[0].topY, 5);
     const onLand = pierSurfaceHeight(plans[0], groundAt, 0, -19);
     expect(onLand).toBeGreaterThanOrEqual(groundAt(0, -19));
     const high = makeGrid(41, 41, 8, 8, () => 9);
@@ -169,7 +187,8 @@ describe('pier solids', () => {
   it('builds colliders from the very vertices that are rendered', () => {
     for (const solid of solids) {
       const collider = pierColliderFromSolid(solid);
-      expect(collider.key).toBe(`pier-${solid.plan.id}`);
+      const prefix = solid.plan.kind === 'gangway' ? 'gangway' : 'pier';
+      expect(collider.key).toBe(`${prefix}-${solid.plan.id}`);
       expect(collider.vertices.every((value) => Number.isFinite(value))).toBe(true);
       expect(Array.from(collider.vertices.subarray(0, solid.vertices.length))).toEqual(
         Array.from(solid.vertices),
@@ -207,7 +226,9 @@ describe('pier solids', () => {
   it('builds colliders for a loaded world', async () => {
     const data = await loadWorld(FIXTURE_BASE, fixtureFetch);
     const colliders = buildPierColliders(data);
-    expect(colliders.length).toBeLessThanOrEqual(data.features.piers.length);
+    const piers = colliders.filter((collider) => collider.key.startsWith('pier-'));
+    expect(piers.length).toBeLessThanOrEqual(data.features.piers.length);
+    expect(colliders.filter((collider) => collider.key === 'quay').length).toBeLessThanOrEqual(1);
     for (const collider of colliders) {
       expect(collider.vertices.every((value) => Number.isFinite(value))).toBe(true);
       expect(collider.indices.length % 3).toBe(0);
@@ -238,7 +259,7 @@ describe('piers and the shore lock', () => {
   });
 
   it('reports the surface height and the nearest standable point', () => {
-    expect(index.surfaceAt(0, 40)).toBeCloseTo(PIER.deckTopM, 5);
+    expect(index.surfaceAt(0, 40)).toBeCloseTo(plans[0].topY, 5);
     expect(index.surfaceAt(40, 50)).toBeCloseTo(PIER.pontoonTopM, 5);
     expect(index.surfaceAt(20, 40)).toBeNull();
     const found = nearestWalkable(grid, 14, 40, 2000, () => false, index.contains);
@@ -256,7 +277,7 @@ describe('pier colliders in Rapier', () => {
     const colliders = plans.map((plan) => pierColliderFromSolid(buildPierSolid(plan, groundAt)));
     const physics = createPhysicsWorld(grid, [], colliders);
     physics.step(1 / 60);
-    expect(physics.groundBelow(0, 40)).toBeCloseTo(PIER.deckTopM, 2);
+    expect(physics.groundBelow(0, 40)).toBeCloseTo(plans[0].topY, 2);
     expect(physics.groundBelow(40, 50)).toBeCloseTo(PIER.pontoonTopM, 2);
     expect(physics.groundBelow(46, 30)).toBeCloseTo(PIER.pontoonTopM, 2);
     expect(physics.groundBelow(20, 40)).toBeCloseTo(heightAt(grid, 20, 40), 2);

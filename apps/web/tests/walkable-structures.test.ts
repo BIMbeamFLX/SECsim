@@ -37,7 +37,7 @@ describe.skipIf(!hasWorld)('walkable structures of the baked world', () => {
   }, 60000);
 
   it('has one collider per pier and colliders for the bridges', () => {
-    expect(physics.pierColliders).toHaveLength(piers.plans.length);
+    expect(physics.pierColliders).toHaveLength(piers.plans.length + 1);
     expect(physics.pierColliders.length).toBeGreaterThan(0);
     expect(physics.bridgeColliders.length).toBeGreaterThan(0);
   });

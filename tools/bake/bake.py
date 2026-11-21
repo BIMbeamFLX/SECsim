@@ -14,7 +14,7 @@ import httpx
 import numpy as np
 from shapely.geometry import Polygon, box
 
-from . import coast, grade, landcover, osm, terrain, vector
+from . import coast, grade, harbour, landcover, osm, terrain, vector
 from .geo import BBox, Grid, Projection, make_grid
 from .rules import LANDCOVER_CLASSES, landcover_class
 
@@ -145,6 +145,7 @@ def run(config: BakeConfig, client: httpx.Client | None = None) -> dict[str, Any
     natural = coast.apply_sea(smooth, land, grid.cell_x, grid.cell_z)
     slope = terrain.slope_degrees(np.where(land, natural, coast.LAND_MIN_HEIGHT_M), *_cells(grid))
 
+    land = harbour.fill_sea_specks(land, harbour.HarbourConfig().min_sea_nodes)
     buildings, building_stats = vector.build_buildings(elements["buildings"], proj, frame)
     roads, road_areas, road_stats = vector.build_roads(elements["roads"], proj, frame)
     features, feature_stats = vector.build_features(
@@ -167,6 +168,8 @@ def run(config: BakeConfig, client: httpx.Client | None = None) -> dict[str, Any
     by_class: dict[int, list[Polygon]] = defaultdict(list)
     for element in elements["features"]:
         class_id = landcover_class(element.get("tags") or {})
+        height, grading["harbour"] = harbour.grade_harbour(grid, height, land, features["piers"])
+        log.info("harbour %s", grading["harbour"])
         if class_id is not None:
             by_class[class_id].extend(osm.element_polygons(element, proj))
     footprints = [Polygon(b["ring"], b.get("holes")) for b in buildings]

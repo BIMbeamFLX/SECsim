@@ -1,8 +1,10 @@
 import { Color, Group, Mesh, type ShaderMaterial, type Texture, Vector4 } from 'three';
 import type { Quality } from '../../config';
 import type { Layer, WorldContext } from '../context';
+import { planWorldPiers } from '../mesh/piers';
 import { createDepthTexture } from './sea/depth';
 import { createInlandWater, type InlandWater } from './sea/inland';
+import { buildShelter } from './sea/shelter';
 import {
   createOceanGeometry,
   createWaterMaterial,
@@ -47,7 +49,8 @@ export function createSeaLayer(): Layer {
       root = new Group();
       root.name = 'sea';
       const ripples = ctx.textures.get('water_normal').normalMap;
-      depthMap = createDepthTexture(ctx.grid);
+      const shelter = buildShelter(ctx.grid, planWorldPiers(ctx.data, ctx.grid));
+      depthMap = createDepthTexture(ctx.grid, shelter);
       const grid = OCEAN_GRID[ctx.quality];
       oceanMaterial = createWaterMaterial({
         mode: 'ocean',

@@ -1,0 +1,158 @@
+/**
+ * The harbour of the baked world: every pontoon can be walked to from the quay, decks and
+ * jetties do not stand as blocks over the land, and nobody ends up inside a quay wall.
+ * Skipped when the generated world is missing; the gangway checks need a world baked with the
+ * harbour grading (tools/bake/harbour.py), whose quays are low enough for a gangway.
+ */
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { createPhysicsWorld, initRapier, type PhysicsWorld } from '../src/physics/world';
+import { createPlayerController } from '../src/player/controller';
+import { pointInRing } from '../src/world/footprints';
+import type { WorldData } from '../src/world/format';
+import { gridFromWorld, heightAt, isWalkable, type HeightGrid } from '../src/world/heightfield';
+import { loadWorld } from '../src/world/load';
+import {
+  buildPierColliders,
+  buildPierSolid,
+  createPierIndex,
+  distanceToRing,
+  type PierIndex,
+  type PierPlan,
+  planWorldPiers,
+  quaySiteOf,
+} from '../src/world/mesh/piers';
+import { planQuayCaps } from '../src/world/mesh/quay';
+import { dirFetch, REAL_WORLD_DIR } from './helpers';
+
+const BASE = 'real:/';
+const META = join(REAL_WORLD_DIR, 'meta.json');
+const hasWorld = existsSync(META);
+const graded = hasWorld && /"harbour"\s*:/.test(readFileSync(META, 'utf8'));
+
+describe.skipIf(!hasWorld)('harbour of the baked world', () => {
+  let world: WorldData;
+  let grid: HeightGrid;
+  let plans: PierPlan[];
+  let physics: PhysicsWorld;
+  let index: PierIndex;
+  const groundAt = (x: number, z: number): number => heightAt(grid, x, z);
+
+  beforeAll(async () => {
+    await initRapier();
+    world = await loadWorld(BASE, dirFetch(REAL_WORLD_DIR, BASE));
+    grid = gridFromWorld(world);
+    plans = planWorldPiers(world, grid);
+    physics = createPhysicsWorld(grid, [], buildPierColliders(world, grid));
+    physics.step(1 / 60);
+    index = createPierIndex(plans, groundAt);
+  }, 60000);
+
+  it('keeps every deck and jetty within a step of the walkable ground beside it', () => {
+    for (const plan of plans) {
+      if (plan.kind !== 'deck' && plan.kind !== 'jetty') continue;
+      const solid = buildPierSolid(plan, groundAt, grid);
+      const v = solid.vertices;
+      for (let e = 0; e < solid.boundary.length / 2; e += 1) {
+        const a = solid.boundary[e * 2] * 3;
+        const b = solid.boundary[e * 2 + 1] * 3;
+        const length = Math.hypot(v[b] - v[a], v[b + 2] - v[a + 2]);
+        if (length < 1e-3) continue;
+        const mx = (v[a] + v[b]) / 2;
+        const mz = (v[a + 2] + v[b + 2]) / 2;
+        const top = (v[a + 1] + v[b + 1]) / 2;
+        const ox = mx - ((v[b + 2] - v[a + 2]) / length) * 0.5;
+        const oz = mz + ((v[b] - v[a]) / length) * 0.5;
+        if (pointInRing(plan.ring, ox, oz) || !isWalkable(grid, ox, oz)) continue;
+        const beside = Math.max(physics.groundBelow(ox, oz), groundAt(mx, mz));
+        expect(top - beside, `${plan.kind} ${plan.id} at ${ox},${oz}`).toBeLessThanOrEqual(0.4);
+      }
+    }
+  });
+
+  it('builds jetties only where they span water', () => {
+    for (const plan of plans) {
+      if (plan.kind !== 'jetty' || !plan.line) continue;
+      let wet = 0;
+      const [a, b] = [plan.line[0], plan.line[plan.line.length - 1]];
+      for (let t = 0; t <= 1; t += 0.02) {
+        if (groundAt(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) < grid.seaLevel) wet += 1;
+      }
+      expect(wet, `jetty ${plan.id}`).toBeGreaterThan(5);
+    }
+  });
+
+  it.skipIf(!graded)('connects every pontoon to the quay by a gangway or another pontoon', () => {
+    const pontoons = plans.filter((plan) => plan.kind === 'pontoon');
+    const reached = new Set(plans.filter((p) => p.kind === 'gangway').map((p) => p.id));
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (const pontoon of pontoons) {
+        if (reached.has(pontoon.id)) continue;
+        const touches = pontoons.some(
+          (other) =>
+            reached.has(other.id) &&
+            (pontoon.line ?? []).some(
+              ([x, z]) => pointInRing(other.ring, x, z) || distanceToRing(other.ring, x, z) < 0.5,
+            ),
+        );
+        if (touches) {
+          reached.add(pontoon.id);
+          grew = true;
+        }
+      }
+    }
+    expect(pontoons.length).toBeGreaterThan(0);
+    expect(pontoons.filter((p) => !reached.has(p.id)).map((p) => p.id)).toEqual([]);
+  });
+
+  it.skipIf(!graded)('lets a walker go down every gangway onto its pontoon', () => {
+    const gangways = plans.filter((plan) => plan.kind === 'gangway');
+    expect(gangways.length).toBeGreaterThan(0);
+    for (const gangway of gangways) {
+      const line = gangway.line ?? [];
+      const [ux, uz] = line[0];
+      const [nx, nz] = line[1];
+      const back = Math.hypot(ux - nx, uz - nz) || 1;
+      const start = { x: ux + ((ux - nx) / back) * 3, z: uz + ((uz - nz) / back) * 3 };
+      const [tx, tz] = line[line.length - 1];
+      const player = createPlayerController(physics, grid, start.x, start.z, undefined, index);
+      for (let i = 0; i < 60 * 25; i += 1) {
+        const dx = tx - player.state.x;
+        const dz = tz - player.state.z;
+        const length = Math.hypot(dx, dz);
+        if (length < 0.4) break;
+        player.update(1 / 60, { x: dx / length, z: dz / length, sprint: false });
+        physics.step(1 / 60);
+      }
+      const reach = Math.hypot(tx - player.state.x, tz - player.state.z);
+      expect(reach, `gangway of pontoon ${gangway.id}`).toBeLessThan(1);
+      expect(player.state.y).toBeLessThan(1.2);
+      player.dispose();
+    }
+  }, 60000);
+
+  it('places a figure on the quay cap, never inside the wall', () => {
+    const caps = planQuayCaps(quaySiteOf(plans, grid));
+    let checked = 0;
+    for (const [x, z] of [
+      [650, 1218],
+      [650, 1216],
+      [430, 1214],
+      [600, 1222],
+    ]) {
+      const cap = caps.capAt(x, z);
+      if (cap === null) continue;
+      const player = createPlayerController(physics, grid, x, z, undefined, index);
+      const covered = caps.capAt(player.state.x, player.state.z);
+      if (covered !== null) {
+        expect(player.state.y).toBeGreaterThanOrEqual(covered - 0.05);
+        checked += 1;
+      }
+      player.dispose();
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+});

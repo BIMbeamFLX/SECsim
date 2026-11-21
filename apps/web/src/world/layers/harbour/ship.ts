@@ -403,6 +403,29 @@ export function berthDiscs(
   return discs;
 }
 
+/** Height of the bulwark above the waterline used for the hull collider, metres. */
+const HULL_TOP_M = 4.6;
+
+/** Hull corner points in ship space (x across, y up, z to the bow) for a convex collider. */
+export function shipHullPoints(shape: ShipShape, draftM: number = SHIP.draftM): Float32Array {
+  const half = shape.beamM / 2;
+  const stations: [number, number][] = [
+    [-shape.aftM, 0.78],
+    [-shape.aftM * 0.5, 1],
+    [shape.foreM * 0.35, 1],
+    [shape.foreM * 0.75, 0.62],
+    [shape.foreM, 0.08],
+  ];
+  const points: number[] = [];
+  for (const [z, width] of stations) {
+    for (const side of [-1, 1]) {
+      points.push(side * half * width, HULL_TOP_M, z);
+      points.push(side * half * width * 0.55, -draftM, z * 0.94);
+    }
+  }
+  return Float32Array.from(points);
+}
+
 /** Free the geometries and materials of a ship group. */
 export function disposeShip(group: Group): void {
   group.traverse((node) => {

@@ -15,6 +15,7 @@ import {
 } from 'three';
 import { NOISE_GLSL } from '../../../render/noise.glsl';
 import { DEPTH_GLSL } from './depth';
+import { SHELTER } from './shelter';
 import { FULL_SWELL_DEPTH_M, SHORE_SWELL, wavesGlsl } from './waves';
 
 /** Shape of the polar grid. */
@@ -128,6 +129,7 @@ export interface WaterLightState {
 }
 
 const SWELL_FULL = FULL_SWELL_DEPTH_M.toFixed(1);
+const CALM_SWELL_CUT = SHELTER.swellCut.toFixed(2);
 const SWELL_GLSL = `mix(${SHORE_SWELL.toFixed(2)}, 1.0, smoothstep(0.0, ${SWELL_FULL}, depth))`;
 
 const VERTEX = /* glsl */ `
@@ -152,7 +154,7 @@ void main() {
       ? max(uGridShape.y, r * 6.2832 / uGridShape.z)
       : r * max(0.1, 6.2832 / uGridShape.z);
     float depth = secSeaDepth(world.xz);
-    float swell = ${SWELL_GLSL};
+    float swell = ${SWELL_GLSL} * (1.0 - ${CALM_SWELL_CUT} * secSeaShelter(world.xz));
     world.xyz += secWaveDisplace(world.xz, uTime, spacing) * swell;
   #else
     vTint = color;
@@ -178,6 +180,7 @@ uniform float uDaylight;
 uniform vec3 uHorizon;
 uniform vec3 uZenith;
 uniform vec3 uShallow;
+uniform vec3 uHarbour;
 uniform vec3 uDeep;
 uniform float uLight;
 uniform sampler2D uRipples;
@@ -208,10 +211,12 @@ void main() {
 
   #ifdef SEC_OCEAN
     float depth = secSeaDepth(vWorld.xz);
-    float swell = ${SWELL_GLSL};
+    float shelter = secSeaShelter(vWorld.xz);
+    float swell = ${SWELL_GLSL} * (1.0 - ${CALM_SWELL_CUT} * shelter);
     vec2 slope = secWaveSlope(vWorld.xz, uTime, dist) * swell;
-    float rippleGain = mix(0.45, 1.0, swell);
+    float rippleGain = mix(0.45, 1.0, swell) * (1.0 - 0.35 * shelter);
   #else
+    float shelter = 0.0;
     float depth = 1.4;
     vec2 slope = vec2(0.0);
     float rippleGain = 0.3;
@@ -237,10 +242,11 @@ void main() {
   skyDir.y = abs(skyDir.y) + mix(0.04, 0.22, far);
   vec3 sky = secSky(normalize(skyDir));
 
-  float through = 1.0 - exp(-max(depth, 0.0) * 0.3);
-  vec3 body = mix(uShallow, uDeep, through) * uLight;
+  float through = 1.0 - exp(-max(depth, 0.0) * mix(0.3, 0.6, shelter));
+  vec3 shallow = mix(uShallow, uHarbour, shelter);
+  vec3 body = mix(shallow, uDeep, through) * uLight;
   float facing = max(N.x * uSunDir.x + N.z * uSunDir.z, 0.0);
-  body += uShallow * uLight * 0.25 * (1.0 - through * 0.7) * facing;
+  body += shallow * uLight * 0.25 * (1.0 - through * 0.7) * facing;
   #ifndef SEC_OCEAN
     body = vTint * uLight * (0.9 + 0.2 * secNoise2(vWorld.xz * 1.7 + drift * 6.0));
     fresnel *= mix(0.4, 1.0, smoothstep(0.15, 0.4, max(vTint.g, vTint.b)));
@@ -269,6 +275,7 @@ void main() {
       float foam = smoothstep(0.75 - band * 0.7, 0.95 - band * 0.5, cells + band * 0.3) * band;
       float edge = 1.0 - smoothstep(0.0, 0.07, depth);
       foam = clamp(max(foam * 0.85, edge * 0.7) * smoothstep(-0.12, 0.02, depth), 0.0, 1.0);
+      foam *= 1.0 - 0.85 * shelter;
       vec3 foamColour = vec3(0.9, 0.94, 0.95) * (uLight * 0.6 + 0.02);
       colour = mix(colour, foamColour, foam);
       alpha = max(alpha, foam);
@@ -288,6 +295,8 @@ void main() {
 const ZENITH_DAY = new Color(0.07, 0.2, 0.52);
 const ZENITH_NIGHT = new Color(0.006, 0.01, 0.026);
 const SHALLOW = new Color(0.05, 0.5, 0.47);
+/** Shallow colour inside a marina: darker and greener than the open bay. */
+const HARBOUR = new Color(0.03, 0.22, 0.2);
 const DEEP = new Color(0.004, 0.036, 0.11);
 
 /** Create the water material for the ocean or for still water on land. */
@@ -306,6 +315,7 @@ export function createWaterMaterial(options: WaterMaterialOptions): WaterMateria
       uHorizon: { value: new Color(0.5, 0.65, 0.8) },
       uZenith: { value: ZENITH_DAY.clone() },
       uShallow: { value: SHALLOW.clone() },
+      uHarbour: { value: HARBOUR.clone() },
       uDeep: { value: DEEP.clone() },
       uLight: { value: 1 },
       uGridShape: {
