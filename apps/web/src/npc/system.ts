@@ -48,6 +48,8 @@ export interface NpcSystemOptions {
   defs?: readonly NpcDef[];
   /** Called once per NPC whose model cannot be loaded. */
   onError?: (message: string) => void;
+  /** True while world-space name tags should be hidden, e.g. with the HUD off. */
+  labelsHidden?: () => boolean;
 }
 
 /** All NPCs of the world: figures, colliders, name tags and dialogs. */
@@ -201,7 +203,7 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
         npc.figure.setHeadYaw(npc.headYaw);
         npc.figure.tick(dt);
         const opacity = nameOpacity(npc.distance, NPC.ranges.nameNearM, NPC.ranges.nameFarM);
-        npc.nameTag.sprite.visible = opacity > 0;
+        npc.nameTag.sprite.visible = opacity > 0 && !options.labelsHidden?.();
         npc.nameTag.sprite.material.opacity = opacity;
         if (npc.distance >= NPC.ranges.talkM && npc.dialog.current !== null) {
           npc.dialog.reset();

@@ -77,6 +77,8 @@ export interface WorldContext {
   weather: Weather;
   /** App base URL with a trailing slash; optional assets live below it (assets/...). */
   assetBaseUrl: string;
+  /** True while the HUD is hidden; layers then hide their name plates too. Set by the app. */
+  labelsHidden?: boolean;
 }
 
 /**

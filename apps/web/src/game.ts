@@ -302,7 +302,7 @@ export async function createGame(
   const warn = (message: string): void => showHudWarning(hudContainer, message);
   const avatar = createBuilderAvatar(assetBase, warn);
   scene.add(avatar.object);
-  const rig = createCameraRig(camera, physics, grid, player.collider);
+  const rig = createCameraRig(camera, physics, grid, player.collider, scene);
   const input = createInput(canvas);
   const hud = createHud(hudContainer, data, `${assetBase}credits.json`);
   const npcs = createNpcSystem({
@@ -327,6 +327,7 @@ export async function createGame(
     player,
     avatar,
     isBlocked,
+    labelsHidden: () => ctx.labelsHidden === true,
     modelUrl: `${assetBase}${SCOOTER.modelPath}`,
     spawn,
     rng: ctx.rng('vehicles'),
@@ -601,6 +602,7 @@ export async function createGame(
     dispose(): void {
       running = false;
       window.removeEventListener('resize', resize);
+      ctx.labelsHidden = hidden;
       for (const layer of layers) layer.dispose();
       layers = [];
       post.dispose();

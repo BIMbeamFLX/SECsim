@@ -105,6 +105,20 @@ export const CONFIG = {
   },
   render: {
     toneMappingExposure: 0.55,
+    /** Scene roots without colliders the camera clips away instead of pulling in for. */
+    softOccluderRoots: ['vegetation', 'harbour', 'props'],
+    /** Spread of the occlusion probe rays around the camera position, metres. */
+    softProbeRadiusM: 0.6,
+    /** Seconds between two occlusion probes. */
+    softProbeIntervalS: 0.1,
+    /** Meshes with more triangles are tested by their bounding box only. */
+    softMaxTriangles: 20000,
+    /** Occluders wider than this are ignored (merged batches, impostors), metres. */
+    softMaxSizeM: 80,
+    /** Depth in front of the look-at point the near-plane clip never cuts into, metres. */
+    softKeepM: 1.4,
+    /** Extra depth clipped beyond the point where an occluder starts, metres. */
+    softMarginM: 0.5,
     maxFrameDtS: 0.05,
     skyDomeScaleM: 20000,
     seaSizeM: 80000,
@@ -151,6 +165,16 @@ export const CONFIG = {
   },
   defaultQuality: 'medium' as Quality,
   quality: {
+    /** Pillar is gone while the camera is closer to its axis than this, metres. */
+    pillarHideM: 18,
+    /** Pillar is at full strength from this camera distance on, metres. */
+    pillarShowM: 45,
+    /** Radius of the glowing ring on the ground that marks a location up close, metres. */
+    ringRadiusM: 2.5,
+    /** Width of that ring, metres. */
+    ringWidthM: 0.7,
+    /** Height of the ring above the ground, metres. */
+    ringLiftM: 0.08,
     low: {
       pixelRatioMax: 1,
       shadowRangeM: 70,

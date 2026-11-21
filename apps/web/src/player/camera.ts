@@ -2,12 +2,15 @@
  * Third-person orbit camera.
  * Distance range and the idea of pulling in on obstructions follow the Ecctrl camera setup in
  * PalaceOfCulture, apps/web/src/scene/PalaceScene.tsx, commit c79d7ec (values only).
+ * Colliders pull the camera in; foliage, hulls and props without colliders are clipped away by
+ * moving the near plane forward (see occlusion.ts).
  */
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { MathUtils, Vector3, type PerspectiveCamera } from 'three';
+import { MathUtils, Vector3, type Object3D, type PerspectiveCamera } from 'three';
 import { CONFIG } from '../config';
 import type { PhysicsWorld } from '../physics/world';
 import { heightAt, type HeightGrid } from '../world/heightfield';
+import { createSoftOccluderProbe, nearPlaneFor, type SoftOccluderProbe } from './occlusion';
 
 /** Free camera pose for screenshots: position and look-at point in the local frame, metres. */
 export interface PhotoPose {
@@ -75,24 +78,68 @@ export interface CameraRig {
   getPhoto(): PhotoPose | null;
 }
 
-/** Create the camera rig; exclude is the player's own collider. */
+/** Top-level children of scene named in CONFIG.camera.softOccluderRoots. */
+export function softOccluderRoots(scene: Object3D): Object3D[] {
+  const names: readonly string[] = CONFIG.camera.softOccluderRoots;
+  return scene.children.filter((child) => names.includes(child.name));
+}
+
+/**
+ * Create the camera rig; exclude is the player's own collider. With a scene, the layers named
+ * in CONFIG.camera.softOccluderRoots are clipped away when they come between camera and player.
+ */
 export function createCameraRig(
   camera: PerspectiveCamera,
   physics: PhysicsWorld,
   grid: HeightGrid,
   exclude: RAPIER.Collider,
+  scene?: Object3D,
 ): CameraRig {
   const cfg = CONFIG.camera;
   const target = new Vector3();
   const offset = new Vector3();
   let currentDistance: number = cfg.distanceInitialM;
   let photo: PhotoPose | null = null;
+  const probe: SoftOccluderProbe | null = scene
+    ? createSoftOccluderProbe(() => softOccluderRoots(scene), {
+        radiusM: cfg.softProbeRadiusM,
+        maxTriangles: cfg.softMaxTriangles,
+        maxSizeM: cfg.softMaxSizeM,
+      })
+    : null;
+  const clip = { nearM: cfg.nearM, keepM: cfg.softKeepM, marginM: cfg.softMarginM };
+  let softHit: number | null = null;
+  let sinceProbe = Number.POSITIVE_INFINITY;
+  let near: number = cfg.nearM;
 
   function setFov(degrees: number): void {
     const fov = MathUtils.clamp(degrees, CONFIG.photo.fovMinDeg, CONFIG.photo.fovMaxDeg);
     if (camera.fov === fov) return;
     camera.fov = fov;
     camera.updateProjectionMatrix();
+  }
+
+  function setNear(value: number): void {
+    if (camera.near === value) return;
+    camera.near = value;
+    camera.updateProjectionMatrix();
+  }
+
+  /** Move the near plane in front of soft occluders; it jumps forward and eases back. */
+  function clipSoftOccluders(dt: number): void {
+    if (!probe) return;
+    sinceProbe += dt;
+    if (sinceProbe >= cfg.softProbeIntervalS) {
+      sinceProbe = 0;
+      softHit = probe.nearestHit(target, camera.position);
+    }
+    const distance = camera.position.distanceTo(target);
+    const wanted = nearPlaneFor(distance, softHit, clip);
+    if (wanted >= near) near = wanted;
+    else near += (wanted - near) * (1 - Math.exp(-cfg.easeOutRate * dt));
+    near = Math.min(near, nearPlaneFor(distance, 0, clip));
+    if (near - cfg.nearM < 0.01) near = cfg.nearM;
+    setNear(near);
   }
 
   const rig: CameraRig = {
@@ -117,6 +164,8 @@ export function createCameraRig(
     },
     update(dt: number, feet: { x: number; y: number; z: number }): void {
       if (photo) {
+        near = cfg.nearM;
+        if (probe) setNear(near);
         setFov(photo.fov ?? cfg.fovDeg);
         camera.position.set(photo.x, photo.y, photo.z);
         camera.lookAt(photo.lookX, photo.lookY, photo.lookZ);
@@ -148,6 +197,7 @@ export function createCameraRig(
       );
       if (camera.position.y < floor + cfg.clearanceM) camera.position.y = floor + cfg.clearanceM;
       camera.lookAt(target);
+      clipSoftOccluders(dt);
     },
     forward(): { x: number; z: number } {
       return { x: -Math.sin(rig.yaw), z: -Math.cos(rig.yaw) };
