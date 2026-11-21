@@ -1,6 +1,6 @@
 # World collage: compact Madeira from 1:1 patches
 
-Status: layout v4 with a measured prototype (2026-11-21). Nothing in the bake or client is built yet.
+Status: layout v5 with a measured prototype (2026-11-21). Nothing in the bake or client is built yet.
 
 ![Collage preview](img/world-collage-preview.png)
 
@@ -32,43 +32,72 @@ Third round (2026-11-21):
 - Everything else from v3 stays: Funchal bit-identical, places 1 and 10 to 21 plus Penha in cores,
   the whole PR1, 25 Fontes and Risco inside the Rabaçal core, bores at most 3 km and geographically
   plausible, expressway, fast travel.
-- v4 also fixes the findings of the v3 cross-check: slope breaks at straight core edges, the
-  invented spit east of Porto Moniz, the straight coast at Câmara de Lobos, the Ribeira Brava gorge
-  cut into the Paul da Serra plateau edge, and three at-grade core-edge crossings.
+
+## v5 goals (cross-check of v4, 2026-11-21)
+
+The cross-check of v4 found one south wall above Funchal between the bay and the summit patch:
+about 1.9 x 0.55 km, 50° mean (55 to 60° in the middle), about 850 m high, visible from the whole
+bay. It breaks the most important view of the game. v5 targets:
+- **Funchal - summit gap:** the view from the bay to the north looks like Madeira: a stepped climb
+  with ridges and valleys (Ribeiras running from the summits down to the bay). No 0.5 x 1.5 km
+  window over 46° mean. The gap may widen (1.5 to 2.0 km) and the land may grow (tolerance up to
+  180 km²).
+- **Creases 0 to 600 m outside every core edge** (inland): no run over 100 m.
+- **Tunnels:** no continuously enclosed chain over 3 km; a daylight window or a gallery with an
+  open side splits the bores.
+- **Straight coast, any orientation:** no piece over 600 m, at most 3 pieces per 100 km of shore.
+- Everything else from v4 stays (Funchal bit-identical, places, PR1, expressway, fast travel, axis
+  ratio at least 2.1).
 
 ## Result in short
 
-| | v3 | v4 (this layout) |
+| | v4 | v5 (this layout) |
 |---|---|---|
-| Land | 209.4 km², 34.1 x 12.7 km | **169.2 km²**, 30.0 x 11.9 km (23 % of Madeira) |
-| Axis ratio (principal axes) | 2.30 | **2.22** (real Madeira 2.49, same metric) |
+| Land | 169.2 km², 30.0 x 11.9 km | **174.2 km²**, 30.0 x 12.9 km (23 % of Madeira) |
+| Axis ratio (principal axes) | 2.22 | **2.11** (real Madeira 2.49, same metric) |
 | 1:1 patches | 15, 78.7 km² cores, 57.7 km² land | same 15 cores, unchanged |
 | Patch interiors | 0.0 m on land, 14 of 15 bit-identical | 0.0 m on land, 14 of 15 bit-identical (summit: intended fix) |
-| Slope breaks at core edges (crease rule) | 4700 m, longest run 550 m, 7 cores | **25 m, longest run 25 m** (São Vicente S, real does almost the same) |
-| Seam walls (step over 45° beyond the natural step) | longest 50 m | longest 50 m (Funchal E, at the shore) |
-| Straight coast outside cores | longest 475 m | longest 475 m (the same real one-cell sliver east of the airport) |
-| Filler slope p50 (beyond 600 m) | 21.9° | **29.4°** (accepted: steeper fill) |
-| Coast ring | 63.3 km, 66 min at 16 m/s | **60.1 km, 63 min** |
-| Longest bore | 2.9 km | **2.8 km** |
-| Open seam crossings (expressway) | 0, but 3 at grade within 200 m of a portal | **0, every crossing covered within 50 m** |
+| Funchal - summit gap | 1.1 km, 40.4° mean, one 50 to 60° wall | **1.8 km, 27.5° mean**, stepped, with Ribeiras |
+| Steepest 0.5 x 1.5 km window in that gap | 55.2° | **41.7°** (real Madeira anywhere: 49.4°) |
+| Gap slopes p50 / p90 / p99, share over 45° | 34.0 / 54.4 / 59.9°, 29.8 % | **27.8 / 39.6 / 47.9°, 2.2 %** |
+| Slope breaks at core edges (crease rule) | 25 m, longest run 25 m | 25 m, longest run 25 m (São Vicente S) |
+| Creases 0 to 600 m outside the edges (inland) | 4 runs over 100 m, longest 400 m | **none over 100 m** (longest 100 m) |
+| Straight coast, any orientation | 9 pieces, 6.0 per 100 km, longest about 1.07 km | **none** (real Madeira 2.1 per 100 km, longest 0.6 km) |
+| Filler slope p50 (beyond 600 m), share over 45° | 29.4°, 16.4 % | 29.9°, 17.6 % |
+| Coast ring | 60.1 km, 63 min at 16 m/s | **61.5 km, 64 min** |
+| Longest bore / longest enclosed run | 2.8 km / 3.25 km | **2.9 km / 2.9 km** |
+| Open seam crossings (expressway) | 0 | 0 |
 | PR1 | 5.32 km, whole and 1:1 | unchanged |
 
-**Size against the target.** 169 km² is inside the tolerance and 4 km² above the target. The rest
-would cost the axis ratio or the road rules:
-- The middle stays fixed: Funchal's 5.5 km of land north to south, now a 1.1 km gap to the summit
-  patch (40° mean, v3 32°), the 3.25 km summit patch and 1.75 to 1.9 km of north slope from 1600 m
-  to the coast. That is 11.9 km of thickness.
-- The airport group cannot move closer to Garajau: the VR1 climbs 230 m from the airport (27 m) to
-  Garajau (257 m) and needs 3.8 km of road at 6 %. It now runs inland over a 4.4 km line.
-- Pulling the west tip (Pargo) and the east finger (São Lourenço) further in costs axis ratio
-  (each 0.4 km about 1.5 km² and 0.02 to 0.03 of ratio).
+**What moved against v4:** the summit patch 0.7 km north (gap 1.1 to 1.8 km); the designed north
+coast between x -4 and +0.6 km 0.35 to 1.2 km north, with the north-coast fill donor; the designed
+coast 0.25 to 0.3 km further out west of Cabo Girão, 0.2 to 0.45 km south of Ponta do Pargo and
+0.1 to 0.25 km west of São Vicente; the Ribeira Brava gorge mouth 0.25 km west, its lower floor point
+0.1 km north. All other patches keep their v4 offsets.
 
-Where the 40 km² came from (moves against v3): the north coast patches came south (São Vicente
-0.65 km, Porto Moniz 0.85 km and 0.5 km west, Santana 1.2 km, Penha 1.5 km and 1.15 km west), the
-summit 0.4 km south (gap 1.5 to 1.1 km), Paul and Rabaçal 0.5 km south and 0.2 km west, Cabo Girão
-0.9 km east and 0.65 km north toward Câmara, Garajau 0.2 km north, the airport group 0.5 km and São
-Lourenço 1.1 km west, Ponta do Pargo 3.0 km east.
-The designed coast was drawn tighter around all of them, so both arms got thinner.
+**Size.** 174 km² is inside the v5 tolerance (180 km²). The 5 km² over v4 come from the north coast
+that had to follow the summit (with the coast left in place the north face of the massif became a
+1000 m sea cliff in a test run) and from the coast moved out at Cabo Girão and Pargo. The axis ratio
+fell from 2.22 to 2.11, just above the 2.1 floor; a further 0.2 km on the gap would cost about
+1 km² and push the ratio below 2.1 (estimate).
+
+## View from the bay
+
+![View from the bay to the north: real Madeira, v4, v5](img/world-collage-view-from-bay.png)
+
+Perspective ray cast of the 25 m height field from x 0, z 2500 m, 50 m above the sea, looking
+north (72° field of view, no vertical exaggeration; `render_view.py`). Top: the real island from the
+same spot (Funchal is 1:1 at offset 0). Middle: v4, a smooth rock face over the whole width of the
+gap. Bottom: v5, the Funchal ribs run on up the lower half of the slope, the climb has two
+steeper flights and a bench, and no face in the gap is steeper than the steepest faces of the real
+island. The upper half of the climb (about 1250 to 1550 m) is smooth with fine N-S streaks from
+the z smoothing; the ribs fade out there (see Seams, step 4).
+
+Honest limit: the summit massif still looms larger than on the real island. Pico do Arieiro stands
+12.9° above the horizon (v4 14.1°, real 8.9°): it is 7.7 km from the camera instead of 11.3 km,
+and from the bay no intermediate ridge hides it as the Poiso ridge does on the real island. A gap
+wide enough for that is out of the size budget; the planned cloud and laurel belt at 800 to
+1600 m is the cheap fix.
 
 ## Coordinates (OSM-checked, 2026-11-21)
 
@@ -103,7 +132,7 @@ Way and relation points are Overpass `out center` (bbox centre). Cached in `.cac
 
 Offsets are pure translations in the bay frame (x east, z south, origin lon -16.915 / lat 32.657),
 snapped to 25 m. Game rect = real local rect + (dx, dz). Size is the 1:1 core; a 150 m rim around
-it is transition (see Seams). Real rects are the same as in v3; only the offsets changed.
+it is transition (see Seams). Real rects are the same as in v3; in v5 only the summit offset changed.
 
 | Patch | Places | Real bbox W, S, E, N | Size km | Land km² | dx, dz m | Game core x / z m | Slope p50 ° |
 |---|---|---|---|---|---|---|---|
@@ -116,7 +145,7 @@ it is transition (see Seams). Real rects are the same as in v3; only the offsets
 | sao_lourenco | 16 | -16.6984, 32.7257, -16.6536, 32.7529 | 4.20 x 3.00 | 2.09 | -8200, +3225 | 12100..16300 / -7375..-4375 | 12.3 |
 | penha_de_aguia | - | -16.8483, 32.7732, -16.8323, 32.7868 | 1.50 x 1.50 | 2.23 | -2850, +8800 | 3400..4900 / -5550..-4050 | 21.5 |
 | santana | 17 | -16.8894, 32.8017, -16.8734, 32.8153 | 1.50 x 1.50 | 2.32 | -1650, +9350 | 750..2250 / -8150..-6650 | 8.2 |
-| summit | 13, 14 | -16.9491, 32.7330, -16.9257, 32.7624 | 2.20 x 3.25 | 7.29 | 0, +4300 | -3200..-1000 / -7350..-4100 | 38.0 |
+| summit | 13, 14 | -16.9491, 32.7330, -16.9257, 32.7624 | 2.20 x 3.25 | 7.29 | 0, **+3600** | -3200..-1000 / **-8050..-4800** | 38.0 |
 | sao_vicente | 18 | -17.0553, 32.7990, -17.0393, 32.8126 | 1.50 x 1.50 | 1.96 | +6850, +8000 | -6300..-4800 / -9200..-7700 | 26.7 |
 | paul_da_serra | 19 | -17.1055, 32.7511, -17.0895, 32.7646 | 1.50 x 1.50 | 2.33 | +9900, +6050 | -7950..-6450 / -5850..-4350 | 2.0 |
 | rabacal | 12 | -17.1375, 32.7533, -17.1215, 32.7669 | 1.50 x 1.50 | 2.33 | +10600, +6100 | -10250..-8750 / -6050..-4550 | 27.4 |
@@ -130,186 +159,198 @@ Notes:
 - **Rabaçal** holds the Rabaçal house, the trailhead, 25 Fontes (137 m inside the north edge) and
   the Risco waterfall (139 m inside the east edge).
 - **Airport and Machico** share one offset, so the 750 m between them is real terrain.
-- **Porto Moniz** sits 1.7 km north-west of Rabaçal, corner to corner (v3 1.8 km); its real coast now continues
+- **Porto Moniz** sits 1.7 km north-west of Rabaçal, corner to corner; its real coast continues
   south-east along the core corner, as on the real island.
 - **Ponta do Pargo** is the western point, 1.2 km south of Porto Moniz and 2.2 km west of Rabaçal.
 
 Place positions in game metres: airport 7370/-1401, Câmara de Lobos -3746/734, Cabo Girão
--6084/-1143, Arieiro -1279/-4388, Ruivo -2602/-6966, Machico 8098/-4059, São Lourenço 13512/-6493,
+-6084/-1143, Arieiro -1279/-5088, Ruivo -2602/-7666, Machico 8098/-4059, São Lourenço 13512/-6493,
 Penha de Águia 4061/-4742, Santana 1508/-7005, São Vicente -5544/-8064, Paul da Serra -7187/-5087,
 25 Fontes -9094/-5913, Porto Moniz -12260/-8053, Pargo lighthouse -13522/-5102. All inside their
 core (closest: 25 Fontes 137 m from the edge).
 
 ## Seams
 
-Method (prototype `compose4.py`, about 100 s for the island at 25 m):
+Method (prototype `compose5.py`, about 100 s for the island at 25 m):
 
 1. **Core and rim.** Each patch is a 1:1 core (Dirichlet, unchanged) and a 150 m rim around it.
 2. **Land/sea mask first.** Near a patch the real coastline of that patch continues: signed
    distance to the real coast, blended over 150 to 900 m from the core into the signed distance to
    the designed coastline (polygon with noise, ±260 m at 900 m, ±110 m at 320 m, ±45 m at 130 m).
-   New in v4: where the real coasts of two nearby patches disagree (weighted spread of their signed
-   distances over 40 to 190 m), the designed coast decides from 75 m outside the cores. This
-   removes the straight coast on the partition line between two cores (Câmara - Funchal,
-   Funchal - Garajau). Islets near cores stay, other islets go, enclosed sea becomes land.
-3. **Guided Poisson with stiff ramps** (new in v4, red-black SOR, cascade 400 to 25 m) on land;
-   cores fixed, sea pinned to 0, gorge floors fixed (step 5). Every edge of the solve carries a
-   weight w = 1 + 14 (1 - d / W)² within W of a core, with W = 0.3 x (distance to the next core or
-   the sea), clipped to 100..450 m. The height correction then starts with almost no slope at the
-   core edge and grows over W, so the real slope runs on across the edge instead of breaking.
-   Donor weights: softmax over noise-warped distance to each core (tau 300 m). Fill donors (Seixal
-   coast, São Jorge cliffs, the latter trimmed to 4 km so it no longer overlaps the São Vicente core)
-   guide the north coast gaps.
-4. **Coast cap** at 50° on every non-core land cell, relaxed near cores: core edge cells and (new)
-   rim cells are sources of the relaxation, so a real cliff top next to a core is never cut into a
-   cone; beyond, the excess fades at 35°. The cap uses a smoothed shore distance and a noisy slope
-   (±15 %), so capped cliffs are no longer planar chamfer facets. New land below 1 m + 8 % of the
-   shore distance is raised to that floor (932 cells, 0.6 km²).
-5. **Two designed gorges as floor lines** (new in v4): Ribeira Brava from the south coast west of
-   Cabo Girão (4 m) north-east to the Encumeada tunnel south portal (260 m), Ribeira de São Vicente
-   from the real valley floor at the São Vicente core (57 m) to the north portal (170 m). The floor
-   polylines (meander ±90 m) are Dirichlet cells of the solve, so the walls come from the guided
-   solve with donor texture and meet every core through its stiff ramp. The v3 post-solve V carve
-   is off; it cut planar walls and broke the Paul da Serra plateau edge. The Ribeira Brava axis
-   keeps about 1.3 km from the Paul core and 1.2 km from the Cabo Girão core.
-6. Seabed by the bake rule (0.5 m + 10 % of the distance to land, at most 60 m), inside cores too.
+   Where the real coasts of two nearby patches disagree, the designed coast decides from 75 m
+   outside the cores (v4). New in v5: the distance that fades the real coast carries noise (220 m at
+   300 m, 90 m at 120 m, from 150 m outside the core), and the signed distance gets a finer noise
+   term (90 m at 260 m, 40 m at 110 m, from 175 m outside the core). Where a real signed distance is
+   clipped (far from the real coast), the v4 coast followed a line parallel to the core edge; that
+   was the source of most straight coast pieces. Islets near cores stay, other islets go, enclosed
+   sea becomes land.
+3. **Guided Poisson with stiff ramps** (red-black SOR, cascade 400 to 25 m) on land; cores fixed,
+   sea pinned to 0, gorge floors fixed. Every edge of the solve carries a weight w within W of a
+   core. New in v5: the correction gradient 1/w grows as a smoothstep of d / W from 1/15 at the core
+   edge to 1 at W, with W = 0.5 x (distance to the next core or the sea), clipped to 100..800 m
+   (v4: w = 1 + 14 (1 - d / W)², W = 0.3 x gap, 100..450 m, whose correction grew fastest at the end
+   of W and left creases 150 to 400 m outside some edges). Donor weights: softmax over noise-warped
+   distance to each core (tau 300 m). Fill donors (Seixal coast, São Jorge cliffs) guide the north
+   coast gaps.
+4. **Funchal - summit gap donor** (new in v5, `gapdonor.py`): one more donor guides the gap between
+   the Funchal north edge (z -3000) and the summit south edge (z -4800), x -3200 to -600 m. Its
+   heights are a stepped trend plus real relief:
+   - Trend per column between the two smoothed edge profiles (Gauss 600 m across the slope). The
+     slope factor is gentle at both edges (0.45 of the mean, ramped over 22 % of the gap) and
+     follows 1 - 0.3 cos(4 pi t): two steeper flights at a quarter and three quarters of the gap,
+     a bench in the middle.
+   - Relief from the whole real strip between the two edges (real z -3000 to -8400, 5.4 km),
+     compressed along z into the 1.8 km of the gap (compression 1 at both edges, about 4 in the
+     middle). It is split across the slope: the Ribeira band (between Gauss 60 m and 600 m across
+     the slope) is smoothed along z over 200 m, so the real valleys that leave Funchal run on north
+     while compressed E-W steps are dropped; fine texture below 60 m comes uncompressed from the
+     real terrain just north of Funchal. The relief share is 1 at both edges and 0.8 in the
+     middle.
+   - Cross-check: the valleys fade out in the upper half. Cross-slope relief (E-W std after a
+     600 m trend, x -2.3 to -1.0 km) is 38 m at the Funchal edge, 17 to 23 m at z -3.5 to -3.9 km
+     and 8 to 13 m at z -4.1 to -4.5 km (1270 to 1550 m), with no valley deeper than 20 m there.
+     Real terrain at the same heights north of Funchal: 17 to 34 m, two valleys.
+   - At both edges the donor equals the real terrain, so the solve needs almost no correction and
+     the stiff ramps have nothing to pile into a wall. Outside the gap the donor is the real
+     terrain continued 1:1.
+5. **Coast cap** at 50° on every non-core land cell, relaxed near cores (core edge and rim cells
+   are sources; beyond, the excess fades at 35°), with a smoothed shore distance and a noisy slope
+   (±15 %). New land below 1 m + 8 % of the shore distance is raised to that floor (0.6 km²).
+6. **Two designed gorges as floor lines** (v4): Ribeira Brava from the south coast west of Cabo
+   Girão (4 m, mouth at x -7.9 / z -2.2 km in v5) north-east to the Encumeada tunnel south portal
+   (260 m), Ribeira de São Vicente from the real valley floor at the São Vicente core (57 m) to the
+   north portal (170 m). The floor polylines (meander ±90 m) are Dirichlet cells of the solve.
+7. Seabed by the bake rule (0.5 m + 10 % of the distance to land, at most 60 m), inside cores too.
 
 **Slopes** (degrees, 25 m raster):
 
 | Zone | p50 | p90 | p99 | > 45° | > 60° |
 |---|---|---|---|---|---|
-| 1:1 cores | 14.5 | 39.7 | 54.5 | 5.9 % | 0.52 % |
-| rims 0-150 m | 16.5 | 41.6 | 59.0 | 7.7 % | 0.87 % |
-| seam band 150-600 m | 24.3 | 48.8 | 58.4 | 15.4 % | 0.53 % |
-| filler beyond 600 m | 29.4 | 48.2 | 58.1 | 16.4 % | 0.57 % |
-| all land | 21.0 | 46.5 | 57.6 | 11.9 % | 0.57 % |
+| 1:1 cores | 14.5 | 39.7 | 54.6 | 5.9 % | 0.52 % |
+| rims 0-150 m | 16.6 | 40.8 | 56.8 | 6.9 % | 0.56 % |
+| seam band 150-600 m | 23.1 | 44.5 | 55.3 | 9.4 % | 0.44 % |
+| filler beyond 600 m | 29.9 | 48.7 | 58.2 | 17.6 % | 0.61 % |
+| all land | 21.4 | 45.8 | 56.7 | 11.0 % | 0.53 % |
 | real Madeira | 20.5 | 41.0 | 54.8 | 6.0 % | 0.42 % |
 
-The filler is clearly steeper than v3 (p50 21.9°) and than the real island: that is the price of
-169 km². Rims are gentler than in v3 (p50 16.5° against 20.4°) because of the stiff ramps.
+The seam band is gentler than in v4 (p50 23.1° against 24.3°, 9.4 % over 45° against 15.4 %),
+because the wider ramps spread the correction. The price is a slightly steeper filler beyond
+600 m (29.9° against 29.4°, 17.6 % over 45° against 16.4 %).
 
 **Patch interiors**: every land cell of every core equals its source, max deviation 0.0 m. All
 cores except the summit are bit-identical to the Terrarium raster on land; the summit differs by the
 intended summit fix (Ruivo 1861.3 m, Arieiro 1815.9 m). Rims deviate from the real terrain by a
-median of 0.6 to 5.8 m (p90 3.6 to 24.2 m).
+median of 0.5 to 6.3 m (p90 4.0 to 21.7 m; summit rim p90 38.7 m, where the gap donor and the
+north face meet it).
+
+**Funchal - summit gap** (`gapwin5.py`): 1.8 km, mean edge heights 664 m (Funchal) and 1602 m
+(summit), mean grade 27.5° (v4 40.4°). Slopes p50 27.8°, p90 39.6°, p99 47.9°, 2.2 % over 45°
+(v4 34.0 / 54.4 / 59.9°, 29.8 %). Window test: mean of the cell slopes over every 0.5 x 1.5 km
+window, both orientations, at least 90 % land, window mostly inside the gap. Steepest window
+41.7° (at x -0.4 / z -4.8 km, east of the summit south-east corner); v4 55.2° (x -1.6 / z -3.5 km, the
+wall). Real Madeira with the same metric: 49.4° anywhere (Curral das Freiras walls), 0.55 x 1.9 km
+windows 46.6°; v5 gap 41.0°, v4 53.3°. Everything north of Funchal that the bay sees (x -4.5 to
++3.5 km, outside cores): steepest window 48.7° at the head of the Ribeira Brava gorge below
+Encumeada (x -4.5 / z -4.85 km), not in the gap. The test region spans x -3.2 to +2.35 km, so the
+41.7° window lies east of the summit core, not between Funchal and the summit. Cross-check
+(`gp5_gap.py`, `gp5_view.py`: Horn slope, windows rotated in 15° steps): strictly between the two
+cores (x -3.2 to -1.0 km) 38.7°; on filler the bay camera actually sees, 48.3° at the same
+gorge head (31° left of north, inside the 72° view); real Madeira 50.0° anywhere, 49.4° north of
+Funchal.
 
 **Slope breaks at core edges (crease rule, `gp_crease.py`)**: mean slope 0-75 m inside against
 0-75 m outside along the edge normal; a cell counts when outside > 40° and outside - inside > 20°
-while the real terrain outside does not do the same. Goal: no run over 100 m.
+while the real terrain outside does not do the same. v5: 25 m in total, longest run 25 m (São
+Vicente S, real 40° there), as in v4 (v3: 4700 m, longest 550 m).
 
-| Patch | v3: total / longest run | v4: total / longest run |
-|---|---|---|
-| funchal_bay | W 125 / 125 m, N 450 / 150 m | 0 |
-| penha_de_aguia | E 200 / 150 m, S 25 / 25 m | 0 |
-| summit | W 350 / 350, E 325 / 225, N 400 / 400, S 275 / 250 m | 0 |
-| sao_vicente | E 125 / 125 m, S 825 / 550 m | S 25 / 25 m (real: 40° there) |
-| paul_da_serra | E 125 / 75, N 75 / 75, S 25 / 25 m | 0 |
-| rabacal | W 275 / 150, N 775 / 400, S 200 / 200 m | 0 |
-| ponta_pargo | E 50 / 50, S 75 / 25 m | 0 |
-| all other cores | 0 | 0 |
-| **island** | **4700 m, longest 550 m** | **25 m, longest 25 m** |
-
-Each core edge was also checked by eye in zoom images (core plus 1 km, game against real, see
-`gp_zoom/`): the real valleys and ridges run on across the edges.
-
-**Cross-check beyond the edge** (`xv4_moved.py`: the same rule at every offset 0 to 600 m outside
-each edge, inland only, real terrain through the patch offset as reference): the stiff ramps move
-part of the break outward to the end of the ramp. Inland runs over 100 m: summit S 400 m (275 m
-out, the Funchal-summit gap), Cabo Girão N 225 m (375 m out, top of the Ribeira Brava gorge wall),
-Ponta do Pargo S 175 m, Penha S 175 m. v3 had 13 such runs, longest 550 m.
+**Creases beyond the edge** (`xv4_moved.py`: the same rule at every offset 0 to 600 m outside each
+edge, inland only, real terrain through the patch offset as reference): no run over 100 m. Longest
+100 m (Santana E, 325 m out), then 75 m (summit E, Santana W). v4: summit S 400 m, Cabo Girão N
+225 m, Ponta do Pargo S 175 m, Penha S 175 m. With coastal cells included (`xv5_check.py`) the
+longest runs are sea cliffs: Santana N 375 m at 350 m out (v4 550 m), Câmara de Lobos W 325 m.
 
 **Core edges** (step across the edge beyond the larger natural step, over 25 m per 25 m cell =
-wall; coast run = coastline along the edge line): no wall longer than 50 m. Remaining single or
-double cells: Funchal E 50 m (55 m excess, z 1.2 km, where core sea meets 50 m high filler land at the shore), São Vicente E 25 m,
-Pargo N 25 m. Longest coast run on an edge line 125 m (Penha N, real coast). On the rim line
-(150 m out): Cabo Girão E 100 m (90 m excess) at the shore.
+wall): no wall longer than 50 m. Remaining: Funchal E 50 m (60 m excess, at the shore), São
+Vicente E 25 m, Pargo N 25 m. On the rim line (150 m out): Funchal E and Cabo Girão E 50 m each, at
+the shore.
 
-**Straight coast**: axis-parallel shore runs over 200 m outside cores: longest 475 m (the real
-one-cell shore sliver 50 m east of the airport core, as in v3), then 425 m (north coast east of
-Penha, 775 m from a core) and 375 m (north of Santana); 25.5 runs per 100 km of shore. Real Madeira
-on the same raster: 19.5 per 100 km, longest 550 m. This rule misses diagonal lines and lines with
-one-cell steps. Orientation-free cross-check (`xv4_check.py`: shore cells within 300 m lie on a line,
-std under 8 m): about 1.0 km on the south-west coast east of Pargo (x -12.4, z -4.1 km), about
-0.75 km north of Santana and on the south shore of the Pargo - Porto Moniz bay, about 0.65 km on
-the Caniçal neck; 6.0 straight pieces per 100 km of shore against 2.1 on real Madeira (real longest
-about 0.6 km).
+**Straight coast**: orientation-free test (`straight5.py`, same rule as the v4 cross-check: shore
+cells within 300 m on a line, std under 8 m; pieces = hits within 200 m, length = span + 600 m):
+**no piece** (v4: 9 pieces, 6.0 per 100 km, longest about 1.07 km east of Pargo; real Madeira 2.1
+per 100 km, longest 0.6 km). Axis-parallel runs over 200 m outside cores: longest 475 m (the real
+one-cell shore sliver 50 m east of the airport core, as in v4), then 325 m; 20.9 runs per 100 km
+(v4 25.5, real 19.5).
 
-**v3 findings, fixed:**
-- Porto Moniz east: the invented spit with 1 km of straight coast is gone. Porto Moniz moved
-  0.85 km south; its real coast continues south-east along the core corner into a small bay, and
-  the designed north coast follows the real coast line (z -7.25 to -7.55 km) before it turns east.
-- Câmara de Lobos: no coast on the extended east edge line; the coast between Câmara and Funchal is
-  now a curved headland (longest straight piece 225 m, about 200 m off the edge line).
-- Paul da Serra south-east: no gorge cut at the plateau edge (Paul crease 0 m on all sides).
-- At-grade core-edge crossings Machico west, airport west and São Lourenço spur: each now has a
-  seam gallery (see Expressway).
-
-**Gaps between facing cores** (mean edge heights): Funchal-summit 1100 m, **40.4°** (v3 1500 m,
-32°); Santana-summit 1750 m, 27.2°; Cabo Girão-Paul 2450 m, 20.5°; Rabaçal-Pargo 2200 m, 18.8°;
+**Gaps between facing cores** (mean edge heights): Funchal-summit 1800 m, **27.5°** (v4 1100 m,
+40.4°); Santana-summit 1750 m, 27.7°; Cabo Girão-Paul 2450 m, 20.5°; Rabaçal-Pargo 2200 m, 18.8°;
 Funchal-Câmara 600 m, 16.1°; Porto Moniz-Pargo 1200 m, 14.5°; Funchal-Garajau 700 m, 11.2°;
-Paul-Rabaçal 800 m, 9.8°; airport-Machico 750 m, real.
+Paul-Rabaçal 800 m, 9.8°; airport-Machico 750 m, real. New neighbour pair: summit-São Vicente,
+1600 m apart west-east with 350 m of overlap in z (the Ribeira de São Vicente gorge between).
 
-The Funchal-summit gap is not an even 40° slope. The stiff ramps leave flatter strips (7 to 27°) next
-to both cores and put the drop into one south-facing wall above Funchal: about 1.9 x 0.55 km, 50°
-mean (55 to 60° in the middle), about 850 m high (v3 gap: p50 36°, p90 45°). No 0.55 x 1.9 km window on real
-Madeira is steeper than 46° mean. Walls (`gp_walls.py`, inland runs of > 45° steps over 80 m) in the
-filler: 15.1 per km² (v3 9.1, real 7.6), highest 892 m (real 663 m).
+**Walls** (`gp_walls.py`, inland runs of > 45° steps over 80 m): filler 18.1 per km² (v4 15.1,
+real 7.6), highest 911 m at the Encumeada flank above the São Vicente gorge (v4 892 m there). No
+wall in the Funchal gap reaches the top list (v4: 862 m there). Highest sea cliff 641 m (real
+644 m).
 
 ## Expressway
 
-Design rules (prototype `measure4.py`):
+Design rules (prototype `measure5.py`):
 - Alignment: A* on 50 m cells (contour lines preferred, real main roads inside patches at half
   cost, new surface road through 1:1 terrain at 2.5x, shore at 1.5x), via points where a link must
   run along a coast or up a valley, Chaikin-smoothed, 25 m samples. Real links inside a patch
   follow the OSM road and take its tunnels and bridges.
 - Profile: at most 6 % between real road heights, a 28 m dive at every seam. Measured: at most
-  6.4 % over any 100 m on every expressway (single 25 m samples up to 8 % are resampling noise).
-  Tunnel where the road is more than 10 m under the terrain, viaduct where more than 8 m above or
-  over sea.
-- **Tunnels at most 3 km per bore**: a longer bore is split at the point of least cover into a
-  chain with 100 m galleries.
-- **Seam cover** (stricter in v4): a seam crossing counts as covered only when a tunnel, viaduct or
-  gallery spans it within 50 m (v3: anything within 200 m). Otherwise it gets a 120 m
-  cut-and-cover gallery.
+  6.3 % over any 100 m on every expressway. Tunnel where the road is more than 10 m under the
+  terrain, viaduct where more than 8 m above or over sea.
+- **Tunnels at most 3 km per bore.** A longer bore is split into a chain at the point with the
+  most daylight (new in v5; v4: least cover).
+- **Enclosed runs at most 3 km** (new in v5): bores plus closed galleries count as one enclosed
+  run. A gallery is open when the terrain on one side (highest point 30 to 60 m off the axis) is at
+  most 3 m above the road. A longer run gets a daylight gallery (100 m) at the spot with the lowest
+  side terrain; where even that side is higher, a side notch is cut into the slope so the gallery
+  opens.
+- **Seam cover**: a seam crossing counts as covered only when a tunnel, viaduct or gallery spans
+  it within 50 m. Otherwise it gets a 120 m cut-and-cover gallery; where the road runs more than
+  8 m above the ground all along that gallery, it is a viaduct instead (new in v5).
 - The VE4 runs **east of Paul da Serra**: up the Ribeira Brava gorge, under the Encumeada pass
   between Paul and the summit massif, down the Ribeira de São Vicente gorge.
 
-Network: **coast ring 60.1 km** (22.6 km tunnel = 38 %, 18.7 km viaduct = 31 %, 0.7 km gallery,
-17.5 km real road inside patches), 12.6 km of spurs, 23.2 km of mountain roads (line length). 26
-designed bores, the longest 2.77 km; none above 3 km. Chain galleries: 2 (cover 23 m on VR1
-Santa Cruz - Caniço, 18 m on VE4). They stay under rock and do not daylight, so the enclosed
-length is 3.25 km on VR1 Santa Cruz - Caniço (seam gallery, 2.77 km bore, chain gallery, 0.33 km
-bore) and 3.05 km on VE4. Two bores have short open spots where the road runs above the terrain:
-Achadas da Cruz 25 m at up to 38 m, Seixal 50 m at up to 18 m. Viaducts: 8.9 km stand more than
-100 m above the ground, the highest on VE1 Faial (up to 300 m, 2.8 km over 100 m); 1 km of the
-south-west expressway runs up to 200 m above the sea. Seam crossings on expressways: 8 in a tunnel, 4 on a viaduct,
-13 under a gallery, 2 on real terrain (airport - Machico), **none open**. The 13 seam galleries
-have -1 to 11 m cover, so they are roofed at-grade sections, not bores; among them Machico west
-(VE1 Porto da Cruz - Machico), airport west (VR1 Santa Cruz - Caniço) and the São Lourenço spur
-(ER214), the three v3 at-grade crossings. Mountain roads cross 8 seams in the open, by design.
+Network: **coast ring 61.5 km** (24.2 km tunnel = 39 %, 17.9 km viaduct = 29 %, 0.75 km gallery,
+17.5 km real road inside patches), 12.5 km of spurs, 23.0 km of mountain roads (line length). 29
+designed bores, the longest 2.92 km (VE4 Encumeada); none above 3 km. **Longest enclosed run
+2.92 km** (VE4, one bore), then 2.85 km (VR1 Santa Cruz - Caniço) and 2.47 km (VE1 Caniçal); v4 had
+3.25 and 3.05 km. One daylight gallery: on VR1 Santa Cruz - Caniço (x 4.81 / z -0.59 km) the chain
+gallery between the 2.77 km bore and the short bore has no natural daylight (the lower side stands
+16 m above the road), so it gets a side notch about 13 m deep over 100 m. Without the notch this
+run is 3.25 km, as in v4: the 3 km rule holds here only through the designed cut.
+Seam galleries: 14, 13 of them open on one side; the closed one (airport west, 5 m side margin) is
+part of the 2.85 km enclosed run. Two bores have short open spots where the road runs
+above the terrain (Achadas da Cruz, Seixal), as in v4. Viaducts: 8.3 km stand more than 100 m above
+the ground, the highest on VE1 Faial (up to 300 m). Seam crossings on expressways: 8 in a tunnel, 3
+on a viaduct, 14 under a gallery, 2 on real terrain (airport - Machico), **none open**. Mountain
+roads cross 8 seams in the open, by design.
 
 Ring, clockwise from Funchal: VR1 Funchal (real) - Socorridos - Estreito (inland S-curve) - Cabo
 Girão (real) - Quinta Grande - Ribeira Brava (junction on the west flank of the gorge mouth, 320 m)
-- Ponta do Sol / Calheta (along the south-west cliffs) - Ponta do Pargo junction (130 m) - Achadas
-da Cruz (bore east of Pargo, then the bay between Pargo and Porto Moniz) - Porto Moniz - Seixal
-(along the north cliffs) - São Vicente (real VE2/VE1) - São Jorge (along the north cliffs) -
-Santana (real VE1) - Faial - Porto da Cruz - Machico (real VR1) - airport (real VR1) - Santa Cruz /
-Caniço (inland over the hillside) - Garajau (real VR1) - Funchal. Spurs: VE1 Caniçal and ER214 to
-Ponta de São Lourenço (the tip is a walk), VE1 Penha de Águia (real), VE4 Encumeada (cross-island).
+- Ponta do Sol / Calheta (along the south-west cliffs) - Ponta do Pargo junction - Achadas da Cruz
+(bore east of Pargo, then the bay between Pargo and Porto Moniz) - Porto Moniz - Seixal (along the
+north cliffs) - São Vicente (real VE2/VE1) - São Jorge (along the north cliffs, now around the
+summit's north coast) - Santana (real VE1) - Faial - Porto da Cruz - Machico (real VR1) - airport
+(real VR1) - Santa Cruz / Caniço (inland over the hillside) - Garajau (real VR1) - Funchal. Spurs:
+VE1 Caniçal and ER214 to Ponta de São Lourenço (the tip is a walk), VE1 Penha de Águia (real), VE4
+Encumeada (cross-island).
 
 **Mountain roads** (scooter): ER103 Funchal - Monte (real), ER103/ER202 Monte - Poiso - Arieiro
-(5.4 km); ER104 up the Ribeira Brava gorge to the Encumeada pass (6.2 km; pass point 686 m in the
-collage, real 1007 m) and ER110 on to Paul da Serra (3.2 km); ER105 Paul - Rabaçal (2.1 km);
-Prazeres - Rabaçal from the Pargo junction (6.2 km). Driven length is at least rise / 12 %
-(hairpins in the bake).
+(5.1 km, now up the stepped gap); ER104 up the Ribeira Brava gorge to the Encumeada pass (5.4 km)
+and ER110 on to Paul da Serra (3.4 km); ER105 Paul - Rabaçal (2.1 km); Prazeres - Rabaçal from the
+Pargo junction (6.9 km). Driven length is at least rise / 12 % (hairpins in the bake).
 
 ## Fast travel
 
-21 stations: Funchal cable car (lower and Monte station, real); airport terminal; both portals of
-the longest bore (over 500 m) on each named link: Estreito, Calheta, Achadas da Cruz, Seixal, São
-Jorge, Porto da Cruz, Caniço, Caniçal, Encumeada. Against v3: Quinta Grande dropped (its bore is now
-under 500 m), Caniçal added. Candidates: Garajau cable car (inside a patch), Rocha do Navio (top
-station inside Santana), Rancho and Fajã dos Padres.
+21 stations, as in v4: Funchal cable car (lower and Monte station, real); airport terminal; both
+portals of the longest bore (over 500 m) on each named link: Estreito, Calheta, Achadas da Cruz,
+Seixal, São Jorge, Porto da Cruz, Caniço, Caniçal, Encumeada. Candidates: Garajau cable car (inside
+a patch), Rocha do Navio (top station inside Santana), Rancho and Fajã dos Padres.
 
 ## Travel times
 
@@ -322,19 +363,19 @@ so the times are lower bounds.
 | Câmara de Lobos | 4.0 | 6.0 | 4.6 / - / - / 1.4 | 6.2 min |
 | Cabo Girão | 6.1 | 8.9 | 8.3 / - / - / 0.6 | 9.2 min |
 | Airport | 7.4 | 12.6 | 12.3 / - / - / 0.3 | 13.1 min |
-| Pico do Arieiro | 4.0 | 14.5 | - / 9.4 / 4.5 / 0.6 | 15.1 min |
+| Pico do Arieiro | 4.6 | 13.8 | - / 8.7 / 4.5 / 0.6 | 14.3 min |
 | Machico | 8.8 | 16.0 | 15.0 / - / - / 1.1 | 16.7 min |
-| Ponta do Pargo | 14.2 | 19.9 | 17.0 / 1.7 / - / 1.2 | 20.7 min |
+| Ponta do Pargo | 14.2 | 18.9 | 17.0 / 0.8 / - / 1.2 | 19.7 min |
 | Penha de Águia | 5.8 | 21.2 | 19.9 / - / - / 1.2 | 22.0 min |
-| São Vicente | 9.2 | 21.5 | 19.2 / - / 1.9 / 0.5 | 22.4 min |
-| Porto Moniz | 14.3 | 21.7 | 20.4 / - / - / 1.3 | 22.6 min |
+| São Vicente | 9.2 | 21.6 | 19.2 / - / 1.9 / 0.5 | 22.5 min |
+| Porto Moniz | 14.3 | 21.9 | 20.6 / - / - / 1.3 | 22.8 min |
 | Ponta de São Lourenço | 14.8 | 23.9 | 20.6 / - / 1.4 / 1.9 | 24.9 min |
-| Santana | 6.5 | 25.1 | 24.4 / - / - / 0.8 | 26.2 min |
+| Santana | 6.5 | 25.2 | 24.4 / - / - / 0.8 | 26.2 min |
+| Rabaçal / 25 Fontes | 10.5 | 26.2 | 17.0 / 7.5 / - / 1.8 | 27.3 min (now via Pargo and Prazeres) |
 | Paul da Serra | 8.4 | 26.8 | 10.7 / 14.9 / - / 1.2 | 27.9 min |
-| Rabaçal / 25 Fontes | 10.5 | 31.5 | 10.7 / 15.7 / 2.5 / 2.5 | 32.8 min |
-| Pico Ruivo | 6.8 | - | Arieiro by road, then PR1 on foot | 15.1 + 22 min |
+| Pico Ruivo | 7.5 | - | Arieiro by road, then PR1 on foot | 14.3 + 22 min |
 
-**Coast ring**: 60.1 km, 60.2 km driven, **62.7 min at 16 m/s**, 45.6 min at 22 m/s.
+**Coast ring**: 61.5 km, 61.6 km driven, **64.2 min at 16 m/s**, 46.7 min at 22 m/s.
 
 **PR1 on foot**: unchanged, the whole real trail, 5.32 km, 1:1 in one patch, summits 2.90 km
 apart (real). 22 min at 4 m/s game walking speed, 74 min at a real hiking pace of 1.2 m/s;
@@ -342,43 +383,48 @@ terrain-optimal walk (Tobler) 3.9 km, 31 min.
 
 ## Madeira character
 
-Elongated west-east island, axis ratio 2.22 (real 2.49), major axis tilted 8.5° toward
-west-north-west (real 13°). Funchal amphitheatre with Arieiro 1.4 km behind its upper edge and the
-whole PR1 ridge to Ruivo behind that; Garajau cape and Cristo Rei east of Funchal; airport terrace
-and Machico bay in the south-east; the thin São Lourenço peninsula as an eastern finger (8 km from
-Machico to the tip); Penha de Águia on the north-east coast; high north coast with Santana, São
-Vicente and Porto Moniz; Paul da Serra plateau with Rabaçal at its western rim; the Encumeada pass
-between plateau and massif with the Ribeira Brava and São Vicente gorges; Câmara de Lobos and Cabo
-Girão on the south coast; Ponta do Pargo as the western point. North up, nothing rotated; the
-clockwise order of places matches reality.
+Elongated west-east island, axis ratio 2.11 (real 2.49), major axis tilted 9° toward
+west-north-west (real 13°). Funchal amphitheatre with its Ribeiras running on north into a stepped
+1.8 km climb to Arieiro, 2.1 km behind Funchal's upper edge, and the whole PR1 ridge to Ruivo
+behind that; Garajau cape and Cristo Rei east of Funchal; airport terrace and Machico bay in the
+south-east; the thin São Lourenço peninsula as an eastern finger (8 km from Machico to the tip);
+Penha de Águia on the north-east coast; high north coast with Santana, São Vicente and Porto Moniz;
+Paul da Serra plateau with Rabaçal at its western rim; the Encumeada pass between plateau and
+massif with the Ribeira Brava and São Vicente gorges; Câmara de Lobos and Cabo Girão on the south
+coast; Ponta do Pargo as the western point. North up, nothing rotated; the clockwise order of
+places matches reality.
 
-Distortions: Santana 4.1 km from Ruivo (real 7.7 km); Pargo - Porto Moniz 3.2 km (real 10.6 km);
-Paul sits 3.9 km north and 1.1 km west of Cabo Girão (real 8.7 km west and 11.2 km north); the south-west coast
-between Ribeira Brava and Pargo, Curral das Freiras and Santo da Serra are filler; the two gorges
-are designed, not real; the Encumeada pass point lies 320 m lower than real (686 m against
-1007 m); the slopes between the cores are steeper than on the real island.
+Distortions: Santana 4.2 km from Ruivo (real 7.7 km); Pargo - Porto Moniz 3.2 km (real 10.6 km);
+Paul sits 3.9 km north and 1.1 km west of Cabo Girão (real 8.7 km west and 11.2 km north); the
+south-west coast between Ribeira Brava and Pargo, Curral das Freiras and Santo da Serra are filler;
+the two gorges are designed, not real; the Encumeada pass point lies about 320 m lower than real;
+the slopes between the cores are steeper than on the real island; the north coast bulges about
+1 km north around the summit massif; from the bay the summits look closer than on the real island
+(see View from the bay).
 
 ## Technology
 
-**Data format** (world format version 1, revision 4, proposal):
+**Data format** (world format version 1, revision 5, proposal):
 - Each patch is a normal world bake (8 m, graded, OSM 1:1) with its own origin in the core centre
   and `placement: {frame: "bay", offset_m, scale_x}`, like `public/world-airport/` today. The bay
   world stays bit-identical. The rim (150 m) is part of the filler.
 - `collage.json`: patches `{name, bbox, origin, offset_m, rect_m, rim_m, places, kind}`, fill
-  donors, coastline polygon and noise, gorge floor lines, seam parameters (stiff ramp K, fraction,
-  clip; conflict thresholds; cap noise). `collage.u16`: filler at 16 m, encoded like
-  `backdrop.u16`. Objects carry `patch` (null in filler); designed roads `generated: true` with
-  per-vertex `tunnel` / `viaduct` / `gallery` flags and road height. `locations.json` gets collage
-  x/z plus `real: {lon, lat}`; lon/lat is valid only inside a patch.
+  donors, the gap donor (edge lines, real strip, compression and trend parameters, relief bands),
+  coastline polygon and noise (including the v5 coast roughness), gorge floor lines, seam
+  parameters (stiff ramp profile, fraction, clip; conflict thresholds; cap noise). `collage.u16`:
+  filler at 16 m, encoded like `backdrop.u16`. Objects carry `patch` (null in filler); designed
+  roads `generated: true` with per-vertex `tunnel` / `viaduct` / `gallery` / `open_side` flags and
+  road height; daylight notches as terrain edits. `locations.json` gets collage x/z plus
+  `real: {lon, lat}`; lon/lat is valid only inside a patch.
 - `fast_travel.json`: stations `{name, kind, x, z, pair}`.
 
 **Bake steps** (new `tools/bake/collage.py`): read the layout; bake every patch at 8 m (re-bake the
 airport world to its rect); fix summit heights; mask (real coast continued in rims, designed coast,
-designed coast where real coasts conflict); guided Poisson with stiff ramps and gorge floor lines
-at 16 m against the graded patch edges; coast cap with core and rim relaxation; seabed rule;
-expressway and mountain roads as edited polylines with the prototype profile, tunnel chains and
-seam galleries, then `grade.py` (hairpins for mountain roads); landcover in the filler by the
-existing rules; write the files.
+designed coast where real coasts conflict, coast roughness); guided Poisson with stiff ramps, the
+gap donor and gorge floor lines at 16 m against the graded patch edges; coast cap with core and rim
+relaxation; seabed rule; expressway and mountain roads as edited polylines with the prototype
+profile, tunnel chains, daylight and seam galleries, then `grade.py` (hairpins for mountain roads);
+landcover in the filler by the existing rules; write the files.
 
 **Client changes:** one terrain interface (`heightAt`, `isWalkable`, shore) that dispatches over the
 15 cores, else to the filler grid; piecewise `projection.ts`; one Rapier heightfield per patch plus
@@ -386,39 +432,45 @@ one for the filler; tunnels, galleries and viaducts as trimesh colliders; patch 
 distance; fast travel as a teleport between station pairs.
 
 **Budgets:** cores 78.7 km² at 8 m = 1.23 M nodes, 2.5 MB height raw. Filler at 16 m over about
-32 x 14 km = 1.75 M nodes, 3.5 MB raw, about 2 MB gzip (assumption: v2 ratio).
+32 x 15 km = 1.9 M nodes, 3.8 MB raw, about 2 MB gzip (assumption: v2 ratio).
 
 ## Implementation plan
 
 1. Felix answers the open questions; freeze the layout as `data/collage-layout.json` (patches, rims,
-   fill donors, coastline, gorge floor lines, junctions, via points).
-2. Port `compose4.py`, `terrain4.py` and `measure4.py` into `tools/bake/collage.py` with tests:
-   land in cores unchanged, bay hash unchanged, no rim overlap, no wall over 50 m at a core edge,
-   no crease run over 100 m at a core edge, seabed rule, every place inside its core, no bore over
-   3 km, every expressway seam crossing covered within 50 m, expressway grade at most 6.5 % over
-   100 m.
+   fill donors, gap donor, coastline, gorge floor lines, junctions, via points).
+2. Port `compose5.py`, `gapdonor.py`, `terrain4.py` and `measure5.py` into `tools/bake/collage.py`
+   with tests: land in cores unchanged, bay hash unchanged, no rim overlap, no wall over 50 m at a
+   core edge, no crease run over 100 m at a core edge or 0 to 600 m outside it (inland), no 0.5 x
+   1.5 km window over 46° in the Funchal gap, no straight coast piece over 600 m and at most 3 per
+   100 km, seabed rule, every place inside its core, no bore over 3 km, no enclosed run over 3 km,
+   every expressway seam crossing covered within 50 m, expressway grade at most 6.5 % over 100 m.
 3. Bake the patch worlds at 8 m (airport re-bake, summit fix), compose the filler at 16 m, measure
    again.
 4. Client: terrain interface and piecewise projection; bay plus airport first, then all patches.
-5. Expressway, mountain roads, tunnels, galleries and viaducts as edited polylines; grade;
-   colliders, portals, fast travel stations.
-6. Blender: texture for the smooth filler flanks (Encumeada, Caniçal neck), gorge detail, the two
-   chain gallery spots, remaining single-cell steps (Funchal E, São Vicente E, Pargo N), cloud and
-   laurel belt at 800 to 1600 m; playtest ring, intro drive, PR1 walk.
+5. Expressway, mountain roads, tunnels, galleries (open side, daylight notch) and viaducts as
+   edited polylines; grade; colliders, portals, fast travel stations.
+6. Blender: texture for the smooth filler flanks (Encumeada, Caniçal neck), gorge detail, the
+   Caniço daylight notch, remaining single-cell steps (Funchal E, São Vicente E, Pargo N), cloud and
+   laurel belt at 800 to 1600 m (also hides part of the summit massif from the bay); playtest ring,
+   intro drive, PR1 walk, view from the bay.
 
 ## Risks
 
-- Steep filler: p50 29° beyond 600 m from a core (real 20.5°), 16 % above 45° (real 6 %), twice
-  the wall density of real Madeira. The Funchal-summit gap is 40° on average but one 50 to 60°
-  wall above Funchal. Creases now sit 150 to 400 m outside some edges (summit S, Cabo Girão N).
-  Walkable with sprint and gecko mode, but less room for free walking than v3.
-- Structures beyond the 3 km rule: the two chain galleries stay under rock (enclosed 3.25 and
-  3.05 km); 8.9 km of viaduct stand over 100 m high (VE1 Faial up to 300 m).
-- Ring time: 63 min at 16 m/s against the 45 min of the first round.
-- Structures: 38 % of the ring is tunnel (22.6 km in 26 bores), 31 % viaduct (mostly cliff roads
-  along the north and south-west coasts). Each bore needs portals, interior and lighting.
+- Steep filler: p50 30° beyond 600 m from a core (real 20.5°), 18 % above 45° (real 6 %), wall
+  density 18 per km² (real 7.6). The crease fix (wider ramps) made the filler slightly steeper than
+  in v4. Walkable with sprint and gecko mode.
+- View from the bay: the wall is gone, but the summit massif stands 12.9° above the horizon
+  (real 8.9°) and nothing hides it; cloud is the planned remedy.
+- Axis ratio 2.11, just above the 2.1 floor; any further growth of the middle costs elongation.
+- Structures: one designed side notch (Caniço, about 13 m); 8.3 km of viaduct stand over 100 m high
+  (VE1 Faial up to 300 m); 39 % of the ring is tunnel (24.2 km in 29 bores), 29 % viaduct. Each bore
+  needs portals, interior and lighting.
 - Smooth filler: where no donor gives texture (Encumeada flanks east of Paul, Caniçal neck) the
   solve is smooth; the gorge floor lines leave a few single steep cells at their ends.
+- Gap donor: the real relief is compressed up to about 3.9 times along the slope; the z smoothing
+  keeps the valleys straight-ish N-S, and in the upper half of the gap the cross-slope relief is
+  only 8 to 13 m (real 17 to 34 m at the same height), so that part reads as a smooth, combed face
+  from the bay. Needs a look at eye level in the client.
 - Heights: Terrarium flattens the summits; the fix is a smooth bump to OSM `ele`.
 - Airport: the runway extension on pillars is a structure (`airport.py`), not terrain.
 - Seabed is invented (no bathymetry) for boat and pirate ship.
@@ -426,29 +478,29 @@ distance; fast travel as a teleport between station pairs.
 
 ## Open questions for Felix
 
-1. Size: accept 169 km² (inside the tolerance, 4 km² above the target), or trim on toward 165 km²
-   by pulling Pargo and São Lourenço in (axis ratio about 2.17)?
-2. Steep middle: the 1.1 km gap between Funchal and the summit patch averages 40° but is one
-   50 to 60° wall about 850 m high above Funchal (see Gaps). Accept, or give 0.2 km back (+about
-   1.5 km²)?
-3. Ring: 63 min at 16 m/s (46 min at 22 m/s). Accept, or more fast travel stations?
-4. Are the two designed gorges (Ribeira Brava, Ribeira de São Vicente) and an Encumeada pass at
-   686 m (real 1007 m) acceptable?
+1. Size and shape: accept 174 km² (v5 tolerance 180 km²) with axis ratio 2.11?
+2. Funchal gap: accept the 1.8 km stepped climb (27.5° mean, steepest window 41.7°)? The summits
+   still look closer from the bay than on the real island (12.9° against 8.9° above the horizon):
+   accept with cloud, or widen the gap to 2.0 km (about +1 km², axis ratio below 2.1)?
+3. Ring: 64 min at 16 m/s (47 min at 22 m/s). Accept, or more fast travel stations?
+4. Are the two designed gorges (Ribeira Brava, Ribeira de São Vicente) and an Encumeada pass about
+   320 m below the real one acceptable?
 5. Pico Ruivo by road: extend the summit patch about 0.7 km north-east to include the Achada do
    Teixeira car park (+1.5 km² of core), or Ruivo stays walk-only from Arieiro?
 6. Place points: 12 at 25 Fontes (or the Rabaçal house), 8 at the Monte church (or the cable-car
    top station), 1 at the aerodrome centre (or the terminal)?
-7. Mountain access: Paul 28 min, Rabaçal 33 min. Fast travel at the Arieiro car park and on Paul
+7. Mountain access: Paul 28 min, Rabaçal 27 min. Fast travel at the Arieiro car park and on Paul
    da Serra?
 8. Real cable cars as extra stations: Garajau (inside), Rocha do Navio, Rancho or Fajã dos Padres?
 9. Summit heights: Copernicus GLO-30 for the summit patch (licence to check) or the OSM-ele fix?
 
-Prototype scripts live in the session scratch, not in the repo: `collage-v4/layout4.py` (patches,
-fill donors, coastline, gorges), `compose4.py` (mask, stiff-ramp Poisson, gorge floor lines, cap),
-`terrain4.py` (size, shape, slopes, edges, creases, coast), `crease4.py` (crease rule per core
-edge), `measure4.py` (expressway, tunnels, galleries, travel, PR1, stations), `render4.py` (this
-preview), `gp_zoom.py` (zoom images per core), `run_all.sh` (whole pipeline). Cross-check:
-`xv4_check.py` (shape, cores, places, PR1, creases, straight coast, bores, grade, seams),
-`xv4_moved.py` (creases 0 to 600 m outside the edges), `xv4_zoom.py` (slope zooms, `xv_zoom/`). They import
+Prototype scripts live in the session scratch, not in the repo: `collage-v5/layout5.py` (patches,
+fill donors, coastline, gorges), `gapdonor.py` (Funchal - summit gap donor), `compose5.py` (mask,
+coast roughness, stiff-ramp Poisson, gap donor, gorge floor lines, cap), `terrain4.py` (size, shape,
+slopes, edges, creases, coast), `gapwin5.py` and `winstat.py` (window test), `xv4_moved.py`
+(creases 0 to 600 m outside the edges), `straight5.py` (orientation-free straight coast),
+`measure5.py` (expressway, tunnels, enclosed runs, galleries, travel, PR1, stations), `xv5_check.py`
+(cross-check), `render5.py` (this preview), `render_view.py` (view from the bay), `gp_zoom.py`
+(zoom images per core), `run_all.sh` (whole pipeline, about 2.5 min). They import
 `collage-v3/compose.py` helpers (copied), `collage-technik/collage.py` and `collage-geo/route.py`.
 OSM data is cached in `.cache/overpass`.
