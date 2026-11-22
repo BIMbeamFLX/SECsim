@@ -107,3 +107,59 @@ def test_settle_decks_bridges_deep_gaps_and_covers_buried_designed_roads():
     assert (s[20:23] == roads.GALLERY).all() and net.links[1]["galleries"][0]["kind"] == "cover"
     assert (real["cls"] == roads.ROAD).all()
     assert rep["bridges"] == 1 and rep["gallery_vertices"] == 3
+
+
+def test_node_levels_cut_only_the_uphill_nodes_of_a_cross_slope():
+    h = np.array([10.0, 10.0, 30.0, 30.0])
+    w = np.full(4, 0.25)
+    cut = bake_node_levels(h, w, 15.0, -1.0)
+    assert np.allclose(cut, [10.0, 10.0, 20.0, 20.0], atol=1e-6)  # bilinear 15, downhill kept
+    fill = bake_node_levels(h, w, 25.0, 1.0)
+    assert np.allclose(fill, [20.0, 20.0, 30.0, 30.0], atol=1e-6)  # uphill kept
+
+
+def bake_node_levels(h: np.ndarray, w: np.ndarray, level: float, sign: float) -> np.ndarray:
+    """node_levels on four nodes 0..3 of a flat height array."""
+    from tools.bake.collage.bake import node_levels
+
+    return node_levels(h, np.arange(4), w, level, sign)
+
+
+def test_a_road_on_a_cross_slope_is_cut_to_a_bench_not_a_trench():
+    zs = np.arange(40) * C
+    h = np.tile((200.0 + 0.7 * zs)[:, None], (1, 40))  # a 0.7 slope rising towards +z
+    comp = comp_of(h)
+    x = np.linspace(100.0, 900.0, 33)
+    upper = np.column_stack([x, np.full(len(x), 512.5)])  # between two node rows
+    lower = np.column_stack([x, np.full(len(x), 437.5)])  # 75 m downhill: a stacked leg
+    ground = 200.0 + 0.7 * np.array([512.5, 437.5])
+    net = SimpleNamespace(
+        links=[link(upper, np.full(len(x), ground[0]), "mountain"),
+               link(lower, np.full(len(x), ground[1] - 3.0), "mountain")]
+    )  # fmt: skip
+    before = comp.h.copy()
+    earthworks(comp, net)
+    for lk in net.links:
+        g = sample_bilinear(comp.h, lk["pts"][:, 1] / C, lk["pts"][:, 0] / C)
+        # the lower road sits in a shallow cut (0.3 m under the deck), not a trench; the
+        # upper one keeps its ground
+        assert np.abs(g - lk["road_h"]).max() <= 0.31
+    # only the uphill node row of the lower road is cut, the downhill one keeps its height
+    on = slice(5, 35)  # the columns along the roads
+    assert (comp.h[17, on] == before[17, on]).all() and (comp.h[18, on] < before[18, on] - 5).all()
+
+
+def test_bench_offsets_move_a_road_off_its_viaduct_onto_the_slope_beside_it():
+    zs = np.arange(60) * C
+    h = np.tile((200.0 + 0.6 * zs)[:, None], (1, 60)).astype(np.float32)
+    ter = roads.Terrain(h, np.arange(60) * C, zs, [])
+    x = np.linspace(200.0, 1200.0, 41)
+    p = np.column_stack([x, np.full(len(x), 700.0)])
+    r = np.full(len(x), 200.0 + 0.6 * 700.0 + 15.0)  # 15 m over the slope: 25 m uphill
+    off = roads.bench_offsets(p, r, ter)
+    mid = off[15:26]
+    assert np.allclose(mid[:, 0], 0.0, atol=1e-6)
+    assert np.allclose(mid[:, 1], 25.0, atol=0.5)  # onto the slope at road height
+    assert off[0].tolist() == [0.0, 0.0] and off[-1].tolist() == [0.0, 0.0]
+    step = np.hypot(*np.diff(off, axis=0).T)
+    assert step.max() <= layout.BENCH_SHEAR * 25.0 + 1e-6

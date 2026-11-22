@@ -319,6 +319,43 @@ def vertex_nodes(comp: Composition, pts: np.ndarray) -> np.ndarray:
     return np.stack(out, 1)
 
 
+def vertex_weights(comp: Composition, pts: np.ndarray) -> np.ndarray:
+    """Bilinear weights of the four nodes of vertex_nodes, shape (n, 4)."""
+    cell = float(comp.xs[1] - comp.xs[0])
+    fc = (pts[:, 0] - comp.xs[0]) / cell
+    fr = (pts[:, 1] - comp.zs[0]) / cell
+    tc, tr = fc - np.floor(fc), fr - np.floor(fr)
+    return np.stack([(1 - tc) * (1 - tr), (1 - tc) * tr, tc * (1 - tr), tc * tr], 1)
+
+
+def node_levels(
+    h: np.ndarray, nodes: np.ndarray, w: np.ndarray, level: float, sign: float
+) -> np.ndarray:
+    """Node heights that put the bilinear ground of one vertex on level with the least change.
+
+    A fill (sign +1) raises the nodes under level by one common amount, none above level; a cut
+    (sign -1) lowers the nodes over level alike, none under it. On a steep cross slope only the
+    downhill (fill) or uphill (cut) nodes move, so the road sits on a bench in the slope: lifting
+    or cutting all four nodes to the level would leave the vertex in a trench or on a dam of its
+    own (a 25 m cell across a 1:1 slope spans 25 m of height).
+    """
+    hk = np.where(nodes >= 0, h[np.maximum(nodes, 0)], level).astype(np.float64)
+    lo, hi = 0.0, float(np.max(np.abs(hk - level))) + 1e-6
+
+    def moved(t: float) -> np.ndarray:
+        if sign > 0:
+            return np.minimum(hk + t, np.maximum(hk, level))
+        return np.maximum(hk - t, np.minimum(hk, level))
+
+    for _ in range(40):
+        t = 0.5 * (lo + hi)
+        if sign * (float(w @ moved(t)) - level) < 0.0:
+            lo = t
+        else:
+            hi = t
+    return moved(hi)
+
+
 def leg_targets(
     comp: Composition,
     net: roads.Network,
@@ -353,11 +390,17 @@ def leg_targets(
         g = sample_bilinear(comp.h, (p[:, 1] - comp.zs[0]) / cell, (p[:, 0] - comp.xs[0]) / cell)
         gap = sign * (r - g)
         nodes = vertex_nodes(comp, p)
+        weights = vertex_weights(comp, p)
         for i in np.flatnonzero(m):
-            for n in set(nodes[i].tolist()) - {-1}:
+            tops = None
+            if below < gap[i] <= limit:
+                tops = node_levels(comp.h.ravel(), nodes[i], weights[i], float(r[i]) - below, sign)
+            for k, n in enumerate(nodes[i].tolist()):
+                if n < 0:
+                    continue
                 ent.setdefault(n, []).append((li, float(s[i]), float(r[i]) - bound_below))
-                if below < gap[i] <= limit:
-                    src.setdefault(n, []).append((li, float(s[i]), float(r[i]) - below))
+                if tops is not None:
+                    src.setdefault(n, []).append((li, float(s[i]), float(tops[k])))
     target = np.full(comp.h.size, worst, np.float64)
     bound = np.full(comp.h.size, -worst, np.float64)
     for n, vs in ent.items():
@@ -393,14 +436,16 @@ def earthworks(comp: Composition, net: roads.Network) -> dict[str, Any]:
     e, cap = leg_targets(
         comp, net, 1.0, layout.EMBANK_BELOW_M, layout.EMBANK_MAX_M, layout.CUT_BELOW_M
     )
-    e = np.minimum(shift_max(e, 4, layout.EMBANK_SLOPE, cell), cap)
+    # a node a road wants keeps its own level: the slope of another fill does not bury it
+    e = np.where(e > -1e8, e, np.minimum(shift_max(e, 4, layout.EMBANK_SLOPE, cell), cap))
     fill = free & (e > comp.h) & (e - comp.h <= layout.EMBANK_MAX_M)
     lift = np.where(fill, e - comp.h, 0.0)
     comp.h = np.where(fill, e, comp.h).astype(np.float32)
     # a cut never drops the ground more than CUT_HOLD_M under an open vertex of another leg
     # (stacked hairpin legs share grid nodes): the conflict is split, the cut stays shallower
     c, hold = leg_targets(comp, net, -1.0, layout.CUT_BELOW_M, 1e9, layout.CUT_HOLD_M)
-    c = -shift_max(-c, 4, layout.CUT_SLOPE, cell)
+    # nor does the face of another cut undercut it (a stacked leg above a cut)
+    c = np.where(c < 1e8, c, -shift_max(-c, 4, layout.CUT_SLOPE, cell))
     c = np.maximum(c, comp.h - layout.CUT_MAX_M)
     # nor does it thin the rock over a bore below MIN_TUNNEL_COVER_M (at the portals)
     bore = road_nodes(

@@ -30,6 +30,11 @@ from ..terrain import sample_bilinear
 from .fields import Rect
 from .layout import (
     AIRPORT_TERMINAL_REAL,
+    BENCH_FROM_M,
+    BENCH_LEG_M,
+    BENCH_MAX_M,
+    BENCH_PASSES,
+    BENCH_SHEAR,
     CABLE_CAR_STATIONS,
     CELL_M,
     COVER_M,
@@ -49,6 +54,7 @@ from .layout import (
     REAL_GRADE,
     ROAD_SAMPLE_M,
     ROAD_STEP_M,
+    SAME_LEG_M,
     SEAM_DIVE_M,
     SEAM_GALLERY_M,
     STATION_MIN_TUNNEL_M,
@@ -162,6 +168,20 @@ class Terrain:
         x = np.atleast_1d(np.asarray(x, float))
         z = np.atleast_1d(np.asarray(z, float))
         return sample_bilinear(self.h, (z - self.zs[0]) / CELL_M, (x - self.xs[0]) / CELL_M)
+
+    def core_share(self, x: float, z: float) -> float:
+        """Share of the bilinear ground at (x, z) that comes from grid nodes inside a core."""
+        fc = (x - float(self.xs[0])) / CELL_M
+        fr = (z - float(self.zs[0])) / CELL_M
+        c0, r0 = math.floor(fc), math.floor(fr)
+        share = 0.0
+        for dc, wc in ((0, 1.0 - (fc - c0)), (1, fc - c0)):
+            for dr, wr in ((0, 1.0 - (fr - r0)), (1, fr - r0)):
+                nx = float(self.xs[0]) + (c0 + dc) * CELL_M
+                nz = float(self.zs[0]) + (r0 + dr) * CELL_M
+                if wc * wr > 0.0 and self.patch_of(nx, nz):
+                    share += wc * wr
+        return share
 
     def patch_of(self, x: float, z: float) -> str | None:
         """Name of the core containing the point, else None."""
@@ -295,6 +315,72 @@ def smooth_line(p: np.ndarray, it: int = 3) -> np.ndarray:
         r = 0.25 * p[:-1] + 0.75 * p[1:]
         p = np.vstack([p[:1], np.column_stack([q, r]).reshape(-1, 2), p[-1:]])
     return p
+
+
+def bench_offsets(p: np.ndarray, r: np.ndarray, ter: Terrain) -> np.ndarray:
+    """Sideways offset per vertex that puts a mountain road onto the slope beside it.
+
+    A vertex more than BENCH_FROM_M over (or under) the ground looks along its normal, up to
+    BENCH_MAX_M to either side, for the nearest point where the ground reaches its road height:
+    a road along a cross slope then runs on a bench cut into the slope instead of on a viaduct
+    beside it (or in a deep cut). Vertices that touch a core, and gaps with no slope beside them
+    (a valley crossing), keep 0. The offsets change by at most BENCH_SHEAR per metre and never
+    bring a vertex within BENCH_LEG_M of another leg of the same road.
+    """
+    n = len(p)
+    t = np.gradient(p, axis=0)
+    t /= np.maximum(np.linalg.norm(t, axis=1), 1e-9)[:, None]
+    nrm = np.column_stack([-t[:, 1], t[:, 0]])
+    g = ter.at(p[:, 0], p[:, 1])
+    near = [(dx, dz) for dx in (-CELL_M, CELL_M) for dz in (-CELL_M, CELL_M)]
+    core = np.array([any(ter.patch_of(x + dx, z + dz) for dx, dz in near) for x, z in p])
+    steps = np.arange(2.5, BENCH_MAX_M + 1e-6, 2.5)
+    off = np.zeros(n)
+    for i in np.flatnonzero((np.abs(r - g) > BENCH_FROM_M) & ~core):
+        sign = 1.0 if r[i] > g[i] else -1.0  # over the ground: look for higher ground
+        best = 0.0
+        for side in (1.0, -1.0):
+            q = p[i] + side * steps[:, None] * nrm[i]
+            d = sign * (ter.at(q[:, 0], q[:, 1]) - r[i])  # >= 0 once the ground is reached
+            k = np.flatnonzero(d >= 0.0)
+            if not len(k):
+                continue
+            k0 = int(k[0])
+            prev = sign * (g[i] - r[i]) if k0 == 0 else d[k0 - 1]
+            o = steps[k0] - 2.5 * d[k0] / max(d[k0] - prev, 1e-9)
+            if best == 0.0 or o < abs(best):
+                best = side * o
+        off[i] = best
+    # a gap with no slope beside it stays a bridge: no shift there, the neighbours taper to it
+    lim = BENCH_SHEAR * np.concatenate([[0.0], np.hypot(*np.diff(p, axis=0).T)])
+    fixed = core.copy()
+    fixed[0] = fixed[-1] = True
+    off[fixed] = 0.0
+
+    def taper() -> None:
+        for _ in range(2):
+            for i in range(1, n):
+                if not fixed[i]:
+                    off[i] = np.clip(off[i], off[i - 1] - lim[i], off[i - 1] + lim[i])
+            for i in range(n - 2, -1, -1):
+                if not fixed[i]:
+                    off[i] = np.clip(off[i], off[i + 1] - lim[i + 1], off[i + 1] + lim[i + 1])
+
+    taper()
+    s = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
+    for i in np.flatnonzero(off):
+        other = np.abs(s - s[i]) > SAME_LEG_M
+        if not other.any():
+            continue
+        for _ in range(8):  # back off towards the line until the other legs are clear
+            if np.min(np.hypot(*(p[other] - (p[i] + off[i] * nrm[i])).T)) >= BENCH_LEG_M:
+                break
+            off[i] *= 0.6
+            fixed[i] = True
+        else:
+            off[i] = 0.0
+    taper()  # the neighbours of a vertex held back by another leg taper to it
+    return off[:, None] * nrm
 
 
 def resample_line(p: np.ndarray, step: float = ROAD_SAMPLE_M) -> np.ndarray:
@@ -483,9 +569,9 @@ class Profiler:
         """
         ground = np.maximum(s, 2.0)
         base = np.convolve(np.pad(ground, 2, mode="edge"), np.ones(5) / 5, "valid")
-        # on the terrain wherever a grid node around the vertex lies in a core (no earthworks)
-        near = [(dx, dz) for dx in (-CELL_M, CELL_M) for dz in (-CELL_M, CELL_M)]
-        core = np.array([any(self.ter.patch_of(x + dx, z + dz) for dx, dz in near) for x, z in p])
+        # on the terrain wherever the ground of the vertex comes mostly from core nodes (no
+        # earthworks there); a vertex that only grazes a core corner is graded like the rest
+        core = np.array([self.ter.core_share(x, z) >= 0.5 for x, z in p])
         base[core] = ground[core]
         seg = np.hypot(*np.diff(p, axis=0).T)
         r0, r1 = float(ground[0]), float(ground[-1])
@@ -752,6 +838,11 @@ def build_link(
     mode = "mountain" if spec.kind == "mountain" else "real" if spec.kind == "real" else "express"
     if mode == "mountain":
         p = resample_line(smooth_line(router.graded(pts), SWITCHBACK_SMOOTH))
+        for _ in range(BENCH_PASSES):  # onto the slope: benches instead of viaducts beside it
+            shift = bench_offsets(p, profiler.profile(p, MOUNTAIN_GRADE, spec.kind).road_h, ter)
+            if np.abs(shift).max() < 1.0:
+                break
+            p = resample_line(smooth_line(p + shift, 1))
     else:
         parts = [router.astar(pts[i], pts[i + 1], mode)[:-1] for i in range(len(pts) - 1)]
         p = np.vstack([*parts, np.array([jpts[spec.b]])])

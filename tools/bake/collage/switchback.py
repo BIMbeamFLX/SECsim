@@ -1,14 +1,16 @@
 """Graded alignment of the mountain roads: switchbacks instead of hairpin hints.
 
-A* on the 25 m height grid with the heading as part of the state (16 directions, knight moves
-included, so a leg can run within 13 deg of any contour). A move costs its length, more the
-steeper the terrain along it (soft limit SWITCHBACK_GRADE, steep above SWITCHBACK_STEEP), and a
-move against the climb of the segment costs its height again (a dip needs a bridge or a fill),
-a heading change costs extra (more on steep ground: SWITCHBACK_TURN_SLOPE), at most
-SWITCHBACK_MAX_TURN steps per move. The road therefore
-climbs a steep face in legs across the slope and turns where a turn is cheap: on shoulders and
-benches, as real mountain roads do. Inside a core the real road is preferred, the rest is dear
-(no earthworks allowed there). The vertical profile is graded afterwards (roads.Profiler).
+A* on the 25 m height grid with the heading as part of the state (32 directions: every step of
+up to 3 cells, so a leg can run within 9.3 deg of any contour and climb a face up to about 0.75
+at 12 %). A move costs its length, more the steeper the terrain along it (soft limit
+SWITCHBACK_GRADE, steep above SWITCHBACK_STEEP; the grade is the steeper of the smoothed field
+and the raw nodes, so a cliff the smoothing hides still counts), and a move against the climb
+of the segment costs its height again (a dip needs a bridge or a fill). A heading change costs
+extra (more on steep ground: SWITCHBACK_TURN_SLOPE), at most SWITCHBACK_MAX_TURN x 22.5 deg per
+move. The road therefore climbs a steep face in legs across the slope and turns where a turn is
+cheap: on shoulders and benches, as real mountain roads do. Inside a core the real road is
+preferred, the rest is dear (no earthworks allowed there). The vertical profile is graded
+afterwards (roads.Profiler).
 """
 
 from __future__ import annotations
@@ -31,12 +33,32 @@ from .layout import (
     SWITCHBACK_VIA_M,
 )
 
-# 16 headings as (d row, d col), counter-clockwise from +x (knight moves included).
-DIRS: tuple[tuple[int, int], ...] = (
-    (0, 1), (1, 2), (1, 1), (2, 1), (1, 0), (2, -1), (1, -1), (1, -2),
-    (0, -1), (-1, -2), (-1, -1), (-2, -1), (-1, 0), (-2, 1), (-1, 1), (-1, 2),
-)  # fmt: skip
+# Headings as (d row, d col): every primitive step up to 3 cells, counter-clockwise from +x.
+# 32 directions, no two more than 18.5 deg apart, so a leg can run within 9.3 deg of any contour
+# (a 12 % climb on a face up to 0.75 steep).
+DIRS: tuple[tuple[int, int], ...] = tuple(
+    sorted(
+        {
+            (dr, dc)
+            for dr in range(-3, 4)
+            for dc in range(-3, 4)
+            if (dr or dc) and math.gcd(dr, dc) == 1
+        },
+        key=lambda d: math.atan2(d[0], d[1]) % (2 * math.pi),
+    )
+)
 ND = len(DIRS)
+
+
+def _bend(a: int, b: int) -> float:
+    """Heading change from DIRS[a] to DIRS[b] in steps of 22.5 deg."""
+    d = math.atan2(*DIRS[b]) - math.atan2(*DIRS[a])
+    return abs((d + math.pi) % (2 * math.pi) - math.pi) / (math.pi / 8)
+
+
+BEND: tuple[tuple[float, ...], ...] = tuple(
+    tuple(_bend(a, b) for b in range(ND)) for a in range(ND)
+)
 
 
 def blur(h: np.ndarray) -> np.ndarray:
@@ -74,7 +96,8 @@ def route(
     c1 = min(len(xs), int((hi[0] - xs[0]) / CELL_M) + 1)
     r0 = max(0, int((lo[1] - zs[0]) / CELL_M))
     r1 = min(len(zs), int((hi[1] - zs[0]) / CELL_M) + 1)
-    hs = blur(h[r0:r1, c0:c1].astype(np.float64))
+    raw = h[r0:r1, c0:c1].astype(np.float64)
+    hs = blur(raw)
     land = h[r0:r1, c0:c1] > 1.0
     gz, gx = np.gradient(hs, CELL_M)
     bend = 1.0 + SWITCHBACK_TURN_SLOPE * np.hypot(gx, gz)  # turns are dear on steep ground
@@ -89,7 +112,7 @@ def route(
     for i, b in enumerate(pts[1:]):
         last = i == len(pts) - 2
         reach = 0.0 if last else SWITCHBACK_VIA_M
-        cells, head = _segment(hs, land, dear, bend, a, b, xs[c0], zs[r0], head, reach)
+        cells, head = _segment(hs, raw, land, dear, bend, a, b, xs[c0], zs[r0], head, reach)
         seg = np.array([[xs[c0] + c * CELL_M, zs[r0] + r * CELL_M] for r, c in cells], float)
         if not out:
             seg[0] = pts[0]
@@ -102,6 +125,7 @@ def route(
 
 def _segment(
     hs: np.ndarray,
+    raw: np.ndarray,
     land: np.ndarray,
     dear: np.ndarray,
     bend: np.ndarray,
@@ -119,7 +143,6 @@ def _segment(
     hb = float(hs[sb])
     climb = 1.0 if hb >= float(hs[sa]) else -1.0
     lens = [CELL_M * math.hypot(dr, dc) for dr, dc in DIRS]
-    turn = [SWITCHBACK_TURN_M * k * k for k in range(SWITCHBACK_MAX_TURN + 1)]
 
     def est(r: int, c: int) -> float:
         dist = CELL_M * math.hypot(r - sb[0], c - sb[1])
@@ -144,22 +167,27 @@ def _segment(
             goal = u
             break
         hu = float(hs[u[0], u[1]])
-        for k in range(-SWITCHBACK_MAX_TURN, SWITCHBACK_MAX_TURN + 1):
-            d = (u[2] + k) % ND
+        for d in range(ND):
+            q = BEND[u[2]][d]
+            if q > SWITCHBACK_MAX_TURN + 1e-6:
+                continue
             dr, dc = DIRS[d]
             r, c = u[0] + dr, u[1] + dc
             if not (0 <= r < rows and 0 <= c < cols) or not land[r, c]:
                 continue
             length = lens[d]
             rise = float(hs[r, c]) - hu
-            grade = abs(rise) / length
+            # the grade is the steeper of the smoothed field and the raw nodes: a cliff the
+            # smoothing hides still costs its real climb
+            steep = max(abs(rise), abs(float(raw[r, c]) - float(raw[u[0], u[1]])))
+            grade = steep / length
             cost = length * move_factor(grade) * float(dear[r, c])
             if rise * climb < 0.0:  # lost height must be climbed again (dips need bridges)
                 cost += SWITCHBACK_COUNTER * abs(rise)
-            if abs(k) > 1:  # a gentle bend is free of the slope factor
-                cost += turn[abs(k)] * float(bend[u[0], u[1]])
+            if q > 1.0 + 1e-6:  # a gentle bend is free of the slope factor
+                cost += SWITCHBACK_TURN_M * q * q * float(bend[u[0], u[1]])
             else:
-                cost += turn[abs(k)]
+                cost += SWITCHBACK_TURN_M * q * q
             v = (r, c, d)
             nv = gu + cost
             if nv < g.get(v, 1e18):
