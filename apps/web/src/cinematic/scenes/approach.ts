@@ -24,7 +24,7 @@ import {
 } from 'three';
 import { textures } from '../../render/textures';
 import { islandControl, type IslandControl } from '../../world/layers/backdrop/switch';
-import { createLens } from '../art/insets';
+import { createLens, createWindowSpeakers, WINDOW_ART, WINDOW_HEADS } from '../art/insets';
 import { AIRLINER, type Airliner, createAirliner } from '../assets/airliner';
 import type { Anchor, CinematicContext, CinematicScene } from '../engine/types';
 import { type AirportPatch, loadAirportPatch } from './approach/airport';
@@ -132,6 +132,8 @@ export function createScene(): CinematicScene {
   const smokeJitter: { x: number; y: number; z: number; w: number }[] = [];
   let current: FlightPose | null = null;
   let lens: HTMLElement | null = null;
+  /** The window inset with the two speakers (s12, s15). */
+  let speakers: HTMLElement | null = null;
   const shot: Shot = { position: new Vector3(), look: new Vector3(), fov: 50 };
   const tmp = new Vector3();
   const tmp2 = new Vector3();
@@ -381,12 +383,33 @@ export function createScene(): CinematicScene {
     },
     page(shotId: string, panelId: string): HTMLElement | null {
       if (shotId === 's15' && panelId === 'lens') return (lens ??= createLens());
+      if (panelId === 'window') return (speakers ??= createWindowSpeakers());
       return null;
     },
+    pageAnchor(_shotId: string, panelId: string, id: string) {
+      const head = WINDOW_HEADS[id];
+      if (panelId !== 'window' || !speakers || !head) return null;
+      const box = speakers.getBoundingClientRect();
+      if (box.width <= 0 || box.height <= 0) return null;
+      // The drawing covers the inset (slice): map its box onto the panel.
+      const scale = Math.max(box.width / WINDOW_ART.width, box.height / WINDOW_ART.height);
+      const offX = (box.width - WINDOW_ART.width * scale) / 2;
+      const offY = (box.height - WINDOW_ART.height * scale) / 2;
+      return {
+        x: offX + head[0] * WINDOW_ART.width * scale,
+        y: offY + head[1] * WINDOW_ART.height * scale,
+        r: head[2] * WINDOW_ART.width * scale,
+      };
+    },
+    // The two faces at the window stay free of the balloons they speak.
+    faces: (_shotId: string, panelId: string): readonly string[] =>
+      panelId === 'window' ? Object.keys(WINDOW_HEADS) : [],
     dispose(): void {
       disposed = true;
       lens?.remove();
       lens = null;
+      speakers?.remove();
+      speakers = null;
       // The game plays on the collage: show it and free the real island.
       if (control?.select('collage')) control.release('real');
       control = null;

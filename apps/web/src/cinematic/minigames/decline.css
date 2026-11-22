@@ -41,7 +41,7 @@
 }
 
 .dc-title {
-  font: 700 calc(var(--dc-u) * 0.85) / 1 system-ui, 'Segoe UI', sans-serif;
+  font: 700 calc(var(--dc-u) * 0.85) / 1 system-ui, sans-serif;
 }
 
 .dc-from {
@@ -66,7 +66,7 @@
 .dc-time {
   width: 11%;
   flex: none;
-  font: 400 calc(var(--dc-u) * 0.85) / 1 ui-monospace, Consolas, monospace;
+  font: 400 calc(var(--dc-u) * 0.85) / 1 ui-monospace, monospace;
   color: #4a4844;
 }
 

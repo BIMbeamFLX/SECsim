@@ -2,13 +2,34 @@
  * The riddle card (c00): a splash page of black paper with grain, no 3D. It is ready the
  * moment it is asked, so the first picture stands as soon as the key is pressed; the captions
  * and the TICK are lettered by the engine from lines.ts. Under a later hold the page stays on
- * screen, frozen, not black.
+ * screen, frozen, not black. A small clock ticks in its corner by a CSS animation of a
+ * transform, which the compositor runs while the world load blocks the main thread: the card
+ * stays alive instead of looking stuck (jury 2026-11-22: 20 s on a frozen card).
  */
 import type { Rng } from '../../util/random';
 import type { CinematicContext, CinematicScene, SceneFactory } from '../engine/types';
 
 /** Size of the grain tile in pixels. */
 const GRAIN_PX = 160;
+
+/** The ticking clock of the card: a face whose second hand steps once a second (CSS). */
+function clock(): HTMLDivElement {
+  const node = document.createElement('div');
+  node.className = 'cin-card-clock';
+  const ticks = Array.from({ length: 12 }, (_, i) => {
+    const a = (i / 12) * Math.PI * 2;
+    const p = (r: number): string =>
+      `${(50 + Math.sin(a) * r).toFixed(1)} ${(50 - Math.cos(a) * r).toFixed(1)}`;
+    return `<path d="M${p(37)}L${p(44)}" stroke="#efebe3" stroke-width="3"/>`;
+  }).join('');
+  node.innerHTML =
+    '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" ' +
+    `fill="none" stroke="#efebe3" stroke-width="4"/>${ticks}` +
+    '<path d="M50 50L50 30" stroke="#efebe3" stroke-width="5" stroke-linecap="round"/>' +
+    '<path d="M50 50L66 56" stroke="#efebe3" stroke-width="4" stroke-linecap="round"/></svg>' +
+    '<div class="cin-card-hand"></div>';
+  return node;
+}
 
 /** A grain tile as a data URL: static noise, so it never moves (reduced motion included). */
 function grainTile(rng: Rng): string {
@@ -41,6 +62,7 @@ export const createScene: SceneFactory = (): CinematicScene => {
       const tile = grainTile(ctx.rng('grain'));
       page.style.background = `#141414 url(${tile}) repeat`;
       page.style.backgroundSize = `${GRAIN_PX}px ${GRAIN_PX}px`;
+      page.append(clock());
     },
     update(): void {},
     page(): HTMLElement | null {

@@ -799,8 +799,11 @@ export function createIntro(options: IntroOptions): Intro {
         : null;
       const faces: Circle[] = [];
       for (const face of entry.scene.faces?.(shot.id, box.id) ?? []) {
+        // Faces drawn in a DOM panel (the window inset) come from the set's page anchors.
         const spot =
-          box.content === 'dom' ? null : project(entry, shot, face, projectIn(box), localS);
+          box.content === 'dom'
+            ? pageAnchorOf(entry, shot, box, face)
+            : project(entry, shot, face, projectIn(box), localS);
         if (spot) faces.push({ x: spot.x, y: spot.y, r: spot.r });
       }
       // A quote's source goes under its words: quote slots and lines whose slot is filled.
@@ -953,7 +956,10 @@ export function createIntro(options: IntroOptions): Intro {
     const splash = shot.panels?.find((item) => item.id === main?.id)?.rect === 'splash';
     worldComic.set(amount, palette, splash ? null : (main?.rect ?? pageArea(width, height)));
     if (boxes.length === 0) {
-      hidePage();
+      // No panels (CATCH!): no page frames, but the shot's own lettering stays as it is. A
+      // full hidePage() cleared and rebuilt every balloon each frame (jury T-M1).
+      page.hide();
+      pageOf = '';
       return [];
     }
     const away = 1 - amount;

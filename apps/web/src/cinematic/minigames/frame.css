@@ -141,7 +141,7 @@
   border: 2px solid #141414;
   background: #efebe3;
   color: #141414;
-  font: 700 calc(var(--cin-u, 16px) * 0.8) / 1.15 system-ui, 'Segoe UI', sans-serif;
+  font: 700 calc(var(--cin-u, 16px) * 0.8) / 1.15 system-ui, sans-serif;
   white-space: nowrap;
   pointer-events: none;
 }

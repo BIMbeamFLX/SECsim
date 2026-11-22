@@ -24,6 +24,10 @@
   background: radial-gradient(circle at 30% 26%, rgb(255 255 255 / 55%) 0 9%, transparent 26%);
 }
 
+.ai-window {
+  background: #dcdad3;
+}
+
 .ai-brochure,
 .ai-safety {
   background: #efebe3;

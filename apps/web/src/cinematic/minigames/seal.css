@@ -271,10 +271,10 @@
   font-size: calc(var(--cin-u, 16px) * 0.62);
 }
 
-/* Master Hora's name tag at the cockpit door of the route that delivers. */
+/* Master Hora's name tag at the cockpit door of the route that delivers, above the note. */
 .sl-name {
   right: 14%;
-  top: 46%;
+  top: 22%;
   font-size: calc(var(--cin-u, 16px) * 0.7);
 }
 

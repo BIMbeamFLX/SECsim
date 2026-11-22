@@ -260,7 +260,7 @@ const SLOTS: Readonly<Record<string, Slot>> = {
   'zine.z4.margin': [236, 16, 150],
   'zine.z5.text': [16, -30, 320],
   'zine.z5.rule': [16, 226, 300],
-  'zine.z5.colours': [316, 206, 92],
+  'zine.z5.colours': [330, 217, 84],
   'zine.z5.small': [210, 262, 186],
   'zine.z6.text': [176, 146, 216],
   'zine.z6.stamp': [212, 4, 170],

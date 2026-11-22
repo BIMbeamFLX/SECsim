@@ -104,8 +104,11 @@ export interface CabinSet extends CinematicSet {
   anchor(id: string): Anchor | null;
 }
 
-/** Neighbour v2's tint: the orange hoodie of a returning alumnus (no likeness of anyone). */
-const NEIGHBOUR_TINT = { body: [2.6, 1.7, 1.0] as [number, number, number] };
+/**
+ * Neighbour v2's tint: a light orange hoodie and purple eyes, so he never reads as a second
+ * player, even in the grey gate (jury 2026-11-22: two identical dark hoods). No likeness.
+ */
+const NEIGHBOUR_TINT = { body: [9, 3.6, 0.55] as [number, number, number], glow: 0xa77bff };
 
 /** The paper pirate hat folded from an old zine: a flat bicorne, points left and right. */
 function paperHat(): Mesh {

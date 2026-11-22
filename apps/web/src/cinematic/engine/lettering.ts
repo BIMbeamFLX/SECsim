@@ -115,6 +115,111 @@ export interface Placement {
 
 /** Cost of a balloon box read before one of the balloons said before it (above or left). */
 export const ORDER_PENALTY = 50;
+/** Cost of a candidate whose tail would cut through a balloon of another speaker. */
+export const TAIL_CROSS_PENALTY = 4000;
+/** Weight of the speaker's body (chin, chest) under a face a balloon covers. */
+export const BODY_WEIGHT = 0.6;
+/** Padding of a balloon's words inside its box, CSS pixels: a tail may touch the box, not this. */
+export const TEXT_INSET_PX = 6;
+
+/** The body under a face: chin and chest, which a balloon should not cover (jury: s23). */
+export function bodyBox(face: Circle): Box {
+  return {
+    x: face.x - face.r * 1.4,
+    y: face.y + face.r * 0.6,
+    width: face.r * 2.8,
+    height: face.r * 6,
+  };
+}
+
+/** A thought cloud's bumps reach this far past its words: other balloons keep off them. */
+export const CLOUD_PX = 16;
+
+/** A box grown by `by` on every side. */
+export function inflate(box: Box, by: number): Box {
+  return { x: box.x - by, y: box.y - by, width: box.width + 2 * by, height: box.height + 2 * by };
+}
+
+/** A tail as a straight segment from its root on the balloon to its tip. */
+export interface Segment {
+  a: { x: number; y: number };
+  b: { x: number; y: number };
+}
+
+/**
+ * The straight line a balloon's tail runs along: to its anchor, or to the earlier balloon of
+ * the same speaker it chains to. Null without an anchor.
+ */
+export function tailSegment(
+  box: Box,
+  anchor: { x: number; y: number } | null,
+  link: Box | null,
+): Segment | null {
+  if (link) {
+    const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const linkCentre = { x: link.x + link.width / 2, y: link.y + link.height / 2 };
+    return { a: edgePoint(box, linkCentre), b: edgePoint(link, centre) };
+  }
+  return anchor ? { a: edgePoint(box, anchor), b: anchor } : null;
+}
+
+/** True if the segment from a to b passes through a box shrunk by `inset` on every side. */
+export function segmentHitsBox(
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+  box: Box,
+  inset = 0,
+): boolean {
+  const x0 = box.x + inset;
+  const y0 = box.y + inset;
+  const x1 = box.x + box.width - inset;
+  const y1 = box.y + box.height - inset;
+  if (x1 <= x0 || y1 <= y0) return false;
+  // Liang-Barsky clipping of the segment against the box.
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  let lo = 0;
+  let hi = 1;
+  const edges: [number, number][] = [
+    [-dx, a.x - x0],
+    [dx, x1 - a.x],
+    [-dy, a.y - y0],
+    [dy, y1 - a.y],
+  ];
+  for (const [p, q] of edges) {
+    if (p === 0) {
+      if (q < 0) return false;
+      continue;
+    }
+    const r = q / p;
+    if (p < 0) lo = Math.max(lo, r);
+    else hi = Math.min(hi, r);
+    if (lo > hi) return false;
+  }
+  return true;
+}
+
+/**
+ * The earlier balloon of the same speaker a balloon chains to: the last one its straight tail
+ * would cut through or that it is stacked against. Its tail then runs into that balloon (a
+ * short connector) instead of through its words, as comics join one speaker's balloons.
+ */
+export function chainTo(
+  box: Box,
+  anchor: { x: number; y: number } | null,
+  sameSpeaker: readonly Box[],
+): Box | null {
+  if (!anchor) return null;
+  const root = edgePoint(box, anchor);
+  for (let i = sameSpeaker.length - 1; i >= 0; i -= 1) {
+    const earlier = sameSpeaker[i];
+    const gapX = Math.max(earlier.x - (box.x + box.width), box.x - (earlier.x + earlier.width), 0);
+    const gapY = Math.max(earlier.y - (box.y + box.height), box.y - (earlier.y + earlier.height), 0);
+    const stacked = Math.hypot(gapX, gapY) <= 24;
+    if (stacked || segmentHitsBox(root, anchor, earlier, TEXT_INSET_PX)) return earlier;
+  }
+  return null;
+}
 
 /**
  * Reading-order cost of a box against the balloons of its panel said before it: a balloon
@@ -148,6 +253,8 @@ export function placeBalloon(
   margin = 8,
   order: readonly Slot[] = SLOT_ORDER,
   before: readonly Box[] = [],
+  sameSpeaker: readonly Box[] = [],
+  tails: readonly Segment[] = [],
 ): Placement {
   if (!anchor) {
     // No speaker in reach: top left, below anything already there.
@@ -158,20 +265,41 @@ export function placeBalloon(
     slot,
     box: clampInside(slotBox(slot, size, anchor, radius, gap), panel, margin),
   }));
-  // A crowded speaker stacks its balloons: under or beside the ones said before.
+  // A crowded speaker stacks its balloons: under or beside the ones said before, also shifted
+  // away from the speaker, so a later line can step aside from an earlier tail.
   for (const earlier of before) {
-    const under = { x: earlier.x, y: earlier.y + earlier.height + 8, ...size };
-    const beside = { x: earlier.x + earlier.width + 10, y: earlier.y, ...size };
-    candidates.push({ slot: 'fallback', box: clampInside(under, panel, margin) });
-    candidates.push({ slot: 'fallback', box: clampInside(beside, panel, margin) });
+    const below = earlier.y + earlier.height + 8;
+    const spots = [
+      { x: earlier.x, y: below },
+      { x: earlier.x + earlier.width - size.width, y: below },
+      { x: earlier.x - size.width * 0.5, y: below },
+      { x: earlier.x + earlier.width + 10, y: earlier.y },
+      { x: earlier.x - size.width - 10, y: earlier.y + earlier.height * 0.5 },
+    ];
+    for (const spot of spots) {
+      candidates.push({ slot: 'fallback', box: clampInside({ ...spot, ...size }, panel, margin) });
+    }
   }
   let best: Placement | null = null;
   for (const { slot, box } of candidates) {
     let cost = orderCost(box, before);
     for (const face of faces) {
       if (circleHitsBox(face, box)) cost += Math.PI * face.r * face.r;
+      cost += overlapArea(box, bodyBox(face)) * BODY_WEIGHT;
     }
     for (const other of taken) cost += overlapArea(box, other);
+    // A tail never cuts through another speaker's words; one's own earlier balloon is chained to.
+    const chained = chainTo(box, anchor, sameSpeaker);
+    if (!chained) {
+      const root = edgePoint(box, anchor);
+      for (const other of before) {
+        if (segmentHitsBox(root, anchor, other, TEXT_INSET_PX)) cost += TAIL_CROSS_PENALTY;
+      }
+    }
+    // Nor does a balloon sit on a tail said before it.
+    for (const tail of tails) {
+      if (segmentHitsBox(tail.a, tail.b, box, 0)) cost += TAIL_CROSS_PENALTY;
+    }
     if (cost === 0) return { box, slot, cost };
     if (!best || cost < best.cost) best = { box, slot, cost };
   }
@@ -354,6 +482,19 @@ function thoughtShapes(box: Box, target: { x: number; y: number } | null): strin
   return circles.join('');
 }
 
+/** Stacking level of the first balloon's shape; later ones lie below, every text above. */
+const SHAPE_Z = 400;
+
+/** Tip of a connector: a little inside the earlier balloon, towards the later one. */
+function connectorTarget(box: Box, earlier: Box): { x: number; y: number } {
+  const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const edge = edgePoint(earlier, centre);
+  const ex = earlier.x + earlier.width / 2;
+  const ey = earlier.y + earlier.height / 2;
+  const len = Math.hypot(ex - edge.x, ey - edge.y) || 1;
+  return { x: edge.x + ((ex - edge.x) / len) * 8, y: edge.y + ((ey - edge.y) / len) * 8 };
+}
+
 /** Pull the tail tip back from a face so it points at it without touching it. */
 function tailTarget(
   anchor: { x: number; y: number },
@@ -428,7 +569,13 @@ export function createLettering(parent: HTMLElement): Lettering {
     };
   }
 
-  function drawShape(item: Item, input: LetterInput, box: Box): void {
+  function drawShape(
+    item: Item,
+    input: LetterInput,
+    box: Box,
+    link: Box | null,
+    order: number,
+  ): void {
     if (!item.svg) return;
     const { panel } = input;
     const svg = item.svg;
@@ -436,14 +583,19 @@ export function createLettering(parent: HTMLElement): Lettering {
     svg.setAttribute('height', `${panel.height}`);
     svg.style.left = `${panel.x}px`;
     svg.style.top = `${panel.y}px`;
+    // Earlier balloons lie over later tails, so a connector ends under its balloon's body.
+    svg.style.zIndex = String(SHAPE_Z - order);
     const local: Box = { ...box, x: box.x - panel.x, y: box.y - panel.y };
-    const anchor = input.anchor
-      ? tailTarget(
-          { x: input.anchor.x - panel.x, y: input.anchor.y - panel.y },
-          input.anchorR,
-          local,
-        )
-      : null;
+    const linkLocal = link ? { ...link, x: link.x - panel.x, y: link.y - panel.y } : null;
+    const anchor = linkLocal
+      ? connectorTarget(local, linkLocal)
+      : input.anchor
+        ? tailTarget(
+            { x: input.anchor.x - panel.x, y: input.anchor.y - panel.y },
+            input.anchorR,
+            local,
+          )
+        : null;
     let body: string;
     const pointer = input.type === 'label' || input.type === 'caption' || input.type === 'quote';
     if (input.type === 'thought') body = thoughtShapes(local, anchor);
@@ -467,8 +619,11 @@ export function createLettering(parent: HTMLElement): Lettering {
     update(inputs, reduced): string[] {
       const seen = new Set<string>();
       const taken: Box[] = [];
-      /** Balloons placed so far per panel, in reading order. */
-      const said = new Map<string, Box[]>();
+      /** Balloons placed so far per panel, in reading order, with their speaker. */
+      const said = new Map<string, { box: Box; speaker: string | null }[]>();
+      /** Their tails per panel, which later balloons keep off. */
+      const tailsOf = new Map<string, Segment[]>();
+      let order = 0;
       for (const input of inputs) {
         if (!LETTERED_TYPES.has(input.type)) continue;
         seen.add(input.key);
@@ -492,17 +647,29 @@ export function createLettering(parent: HTMLElement): Lettering {
             Math.hypot(input.anchor.x - item.placedAt.x, input.anchor.y - item.placedAt.y) > 24);
         let box = item.box;
         const before = said.get(panelKey) ?? [];
+        const balloon = BALLOONS.has(input.type);
+        const own = before
+          .filter((entry) => entry.speaker !== null && entry.speaker === input.speaker)
+          .map((entry) => entry.box);
         if (moved || !box) {
-          box = layoutItem(input, item.size, taken, BALLOONS.has(input.type) ? before : []);
+          const earlier = balloon ? before.map((entry) => entry.box) : [];
+          const tails = balloon ? (tailsOf.get(panelKey) ?? []) : [];
+          box = layoutItem(input, item.size, taken, earlier, balloon ? own : [], tails);
           item.box = box;
           item.placedAt = input.anchor ? { ...input.anchor } : null;
           item.panelKey = panelKey;
           item.text.style.left = `${box.x.toFixed(1)}px`;
           item.text.style.top = `${box.y.toFixed(1)}px`;
         }
-        taken.push(box);
-        if (BALLOONS.has(input.type)) said.set(panelKey, [...before, box]);
-        drawShape(item, input, box);
+        // A thought is a cloud: its bumps reach past its words.
+        const solid = input.type === 'thought' ? inflate(box, CLOUD_PX) : box;
+        taken.push(solid);
+        if (balloon) said.set(panelKey, [...before, { box: solid, speaker: input.speaker }]);
+        const link = balloon && input.type !== 'napkin' ? chainTo(box, input.anchor, own) : null;
+        const tail = balloon ? tailSegment(box, input.anchor, link) : null;
+        if (tail) tailsOf.set(panelKey, [...(tailsOf.get(panelKey) ?? []), tail]);
+        drawShape(item, input, box, link, order);
+        order += 1;
       }
       for (const [key, item] of items) {
         if (seen.has(key)) continue;
@@ -535,15 +702,43 @@ function layoutItem(
   size: { width: number; height: number },
   placed: readonly Box[],
   before: readonly Box[],
+  sameSpeaker: readonly Box[] = [],
+  tails: readonly Segment[] = [],
 ): Box {
   const { panel } = input;
   const taken = input.avoid && input.avoid.length > 0 ? [...placed, ...input.avoid] : placed;
+  if (BALLOONS.has(input.type) && input.pos) {
+    // An author's spot in a tight inset (the window of s15): the tail still finds the speaker.
+    return clampInside(
+      {
+        x: panel.x + input.pos[0] * panel.width - size.width / 2,
+        y: panel.y + input.pos[1] * panel.height - size.height / 2,
+        ...size,
+      },
+      panel,
+      8,
+    );
+  }
   if (BALLOONS.has(input.type) || input.type === 'label') {
     const label = input.type === 'label';
     const order = label ? LABEL_SLOTS : SLOT_ORDER;
     const { anchor, anchorR, faces } = input;
     const gap = label ? 26 : 18;
-    return placeBalloon(size, anchor, anchorR, panel, faces, taken, gap, 8, order, before).box;
+    const placed2 = placeBalloon(
+      size,
+      anchor,
+      anchorR,
+      panel,
+      faces,
+      taken,
+      gap,
+      8,
+      order,
+      before,
+      sameSpeaker,
+      tails,
+    );
+    return placed2.box;
   }
   if (CAPTIONS.has(input.type)) {
     const place = input.place ?? (input.type === 'verb' ? 'top-left' : 'top-left');

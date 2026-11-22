@@ -13,7 +13,8 @@ import { createRng, fbm2 } from '../../../util/random';
 import { lineCredit, lineText, lineYields } from '../../script/text';
 import { CALENDAR_TIMES } from './layout';
 
-const FONT = 'system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+// Generic families only: no brand font is named (fonts README, INTRO.md section 6.5).
+const FONT = 'system-ui, sans-serif';
 
 /** A 2D canvas with its context. */
 export interface Paint {

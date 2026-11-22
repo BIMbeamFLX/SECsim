@@ -1,7 +1,21 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildTimeline, cuesAt, shotById } from '../src/cinematic/engine/timeline';
 import type { ShotSpec, TimedShot } from '../src/cinematic/engine/types';
-import { LETTERED_TYPES } from '../src/cinematic/engine/lettering';
+import {
+  type Box,
+  bodyBox,
+  chainTo,
+  edgePoint,
+  inflate,
+  LETTERED_TYPES,
+  overlapArea,
+  placeBalloon,
+  SLOT_ORDER,
+  type Segment,
+  segmentHitsBox,
+  TEXT_INSET_PX,
+  tailSegment,
+} from '../src/cinematic/engine/lettering';
 import { line } from '../src/cinematic/script/lines';
 import { QUOTES, type QuoteSlot, type QuoteSlotId } from '../src/cinematic/script/quotes';
 import { readS } from '../src/cinematic/script/reading';
@@ -144,5 +158,56 @@ describe('reading time where the jury ran out of it', () => {
     expect(line('mg4.route.relay').text).toBe('RELAY');
     expect(line('zine.z5.colours').text).toMatch(/orange.*purple/);
     expect(line('zine.z4.margin').text).toMatch(/sats/);
+  });
+});
+
+describe('balloon tails (jury: tails through the words in s23 and s11b)', () => {
+  const centre = (box: Box) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
+
+  it('chains stacked balloons of one speaker and never runs a tail through other words', () => {
+    // s23: Gigi's head near the top of the panel, the player's head to his right, three lines.
+    const panel = { x: 0, y: 0, width: 1230, height: 670 };
+    const head = { x: 700, y: 110 };
+    const faces = [
+      { x: 700, y: 110, r: 30 },
+      { x: 930, y: 80, r: 40 },
+    ];
+    const sizes = [
+      { width: 300, height: 56 },
+      { width: 310, height: 56 },
+      { width: 280, height: 56 },
+    ];
+    const placed: Box[] = [];
+    const tails: Segment[] = [];
+    for (const size of sizes) {
+      const box = placeBalloon(size, head, 30, panel, faces, placed, 18, 8, SLOT_ORDER, placed,
+        placed, tails).box;
+      const tail = tailSegment(box, head, chainTo(box, head, placed));
+      placed.push(box);
+      if (tail) tails.push(tail);
+    }
+    placed.forEach((box, i) => {
+      const link = chainTo(box, head, placed.slice(0, i));
+      const from = edgePoint(box, link ? centre(link) : head);
+      const to = link ? edgePoint(link, centre(box)) : head;
+      placed.forEach((other, j) => {
+        if (j === i) return;
+        expect(segmentHitsBox(from, to, other, TEXT_INSET_PX), `${i} through ${j}`).toBe(false);
+      });
+      // Nothing on Gigi's face, chin or chest.
+      expect(overlapArea(box, bodyBox(faces[0])), `body ${i}`).toBe(0);
+    });
+    // The later lines chain to the first one instead of running a long tail past it.
+    expect(chainTo(placed[1], head, placed.slice(0, 1))).not.toBeNull();
+  });
+
+  it('keeps an answer off a thought cloud: its bumps count as taken', () => {
+    const panel = { x: 0, y: 0, width: 610, height: 670 };
+    const thought = { x: 300, y: 120, width: 150, height: 40 };
+    const cloud = inflate(thought, 16);
+    const head = { x: 240, y: 200 };
+    const box = placeBalloon({ width: 230, height: 40 }, head, 26, panel, [{ ...head, r: 26 }],
+      [cloud], 18, 8, SLOT_ORDER, [cloud], []).box;
+    expect(overlapArea(box, cloud)).toBe(0);
   });
 });

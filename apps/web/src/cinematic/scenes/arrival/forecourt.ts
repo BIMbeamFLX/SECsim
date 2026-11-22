@@ -189,7 +189,7 @@ export function createForecourt(kit: Kit, rng: Rng): ForecourtSet {
     ctx.fillStyle = '#23272d';
     ctx.fillRect(0, 0, 1024, 192);
     ctx.fillStyle = '#ffffff';
-    ctx.font = '600 104px system-ui, "Segoe UI", sans-serif';
+    ctx.font = '600 104px system-ui, sans-serif';
     ctx.textBaseline = 'middle';
     ctx.fillText(lineText('arrival.s20.sign.arrivals'), 250, 100);
     ctx.save();

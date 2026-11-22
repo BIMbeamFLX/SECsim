@@ -692,6 +692,8 @@ const CHAPTER_3: readonly ShotSpec[] = [
     place: 'Seat 4B: gm',
     camera: CABIN_TRACK,
     saturation: 0.2,
+    // The alumnus' orange hoodie is the only colour at the gate, like the phone on Floor 4.
+    keepOrange: true,
     palette: 'gate',
     // The ellipsis: the left panel is the empty seat, captured before he is there.
     panels: [
@@ -701,7 +703,8 @@ const CHAPTER_3: readonly ShotSpec[] = [
     textAt: 1,
     text: [
       { key: 'cabin.s11b.gm', panel: 'right' },
-      { key: 'cabin.s11b.think', panel: 'right' },
+      // The thought goes when the answer comes, so the answer has its place.
+      { key: 'cabin.s11b.think', panel: 'right', until: 2.75 },
       { key: 'cabin.s11b.state', panel: 'right' },
       { key: 'cabin.s11b.shirt', at: 1, panel: 'right', anchor: 'NEIGHBOUR_CHEST' },
     ],
@@ -716,6 +719,7 @@ const CHAPTER_3: readonly ShotSpec[] = [
     place: 'Permission',
     camera: CABIN_TRACK,
     saturation: 0.2,
+    keepOrange: true,
     palette: 'gate',
     panels: FULL,
     text: ['cabin.s11b.metoo', { key: 'cabin.s11c.delay', anchor: 'GRILLE' }, 'cabin.s11c.story'],
@@ -788,12 +792,16 @@ const CHAPTER_4: readonly ShotSpec[] = [
     palette: 'flight',
     comic: 1,
     letterbox: false,
-    panels: FULL,
+    panels: [
+      { id: 'main', rect: 'full' },
+      // Who says "Cute.": the neighbour at a window (jury: a balloon over the plane had no face).
+      { id: 'window', rect: [0.76, 0.4, 0.22, 0.58], content: 'dom', appear: 2.4 },
+    ],
     textAt: 0.7,
     text: [
       { key: 'sky.s12.sfx', at: 0.4, pos: [0.5, 0.2] },
-      { key: 'sky.s12.permission', anchor: 'PILOT' },
-      { key: 'sky.s12.cute', anchor: 'NEIGHBOUR' },
+      { key: 'sky.s12.permission', panel: 'main', anchor: 'PILOT' },
+      { key: 'sky.s12.cute', panel: 'window', anchor: 'NEIGHBOUR' },
     ],
     sfx: [{ at: 0.3, name: 'engine' }],
   },
@@ -1027,13 +1035,16 @@ const CHAPTER_5: readonly ShotSpec[] = [
     ambience: 'island',
     panels: [
       { id: 'main', rect: 'wide' },
+      // The two speakers at their window, top left; the ship in the magnifier, bottom right.
+      { id: 'window', rect: [0.02, 0.02, 0.36, 0.74], content: 'dom', appear: 1.2 },
       { id: 'lens', rect: [0.75, 0.48, 0.23, 0.5], shape: 'round', content: 'dom', appear: 1.6 },
     ],
     textAt: 1.8,
     text: [
-      { key: 'sky.s15.ask', anchor: 'PASSENGER' },
-      { key: 'sky.s15.normal', anchor: 'NEIGHBOUR' },
-      { key: 'sky.s15.ours', anchor: 'NEIGHBOUR' },
+      // Placed by hand in the narrow inset: question high, answer under it, the whisper aside.
+      { key: 'sky.s15.ask', panel: 'window', anchor: 'PASSENGER', pos: [0.3, 0.36] },
+      { key: 'sky.s15.normal', panel: 'window', anchor: 'NEIGHBOUR', pos: [0.68, 0.53] },
+      { key: 'sky.s15.ours', panel: 'window', anchor: 'NEIGHBOUR', pos: [0.88, 0.67] },
     ],
     out: 'turn',
   },
