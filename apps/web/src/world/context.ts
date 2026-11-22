@@ -1,6 +1,7 @@
 import type {
   Color,
   DirectionalLight,
+  Object3D,
   PerspectiveCamera,
   Scene,
   Texture,
@@ -88,6 +89,14 @@ export interface WorldContext {
  */
 export interface Layer {
   name: string;
+  /**
+   * Optional: work init will need for ctx.quality that touches neither the scene nor the
+   * renderer (plans, placements), done ahead while another tier is shown. Runs in slices
+   * between frames; results go to module caches keyed by ctx.data, which init then reuses.
+   * May return stand-ins (meshes carrying materials only that tier has) whose programs the
+   * app links ahead; the app disposes their materials after the switch.
+   */
+  prepare?(ctx: WorldContext): Promise<Object3D[] | void>;
   init(ctx: WorldContext): Promise<void>;
   update?(dt: number, ctx: WorldContext): void;
   dispose(): void;

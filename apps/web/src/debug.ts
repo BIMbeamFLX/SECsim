@@ -20,6 +20,8 @@ export interface DebugApi {
   setTime(hours: number): void;
   /** Switch quality; resolves to false for an unknown tier. */
   setQuality(quality: Quality): Promise<boolean>;
+  /** Get a tier ready ahead (what a settings menu does when it opens); false if unknown. */
+  prepareQuality(quality: Quality): Promise<boolean>;
   /** Set the follow camera: yaw and pitch in radians (yaw 0 looks north), distance in metres. */
   setView(view: OrbitView): void;
   /** Detach the camera to a pose in local metres; photo(null) follows the player again. */
@@ -117,6 +119,11 @@ export function installDebugApi(game: Game, intro?: IntroDebugApi): DebugApi {
     setQuality: async (quality) => {
       if (!isQuality(quality)) return false;
       await game.setQuality(quality);
+      return true;
+    },
+    prepareQuality: async (quality) => {
+      if (!isQuality(quality)) return false;
+      await game.prepareQuality(quality);
       return true;
     },
     setView: (view) => {

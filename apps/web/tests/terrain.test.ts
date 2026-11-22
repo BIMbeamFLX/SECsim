@@ -2,11 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { heightAt } from '../src/world/heightfield';
 import {
   LOD_STRIDES,
-  adjustLodScale,
+  levelAt,
   lodMaxDistances,
   lodStrides,
+  lodTriangles,
+  nextLodScale,
   skirtDepth,
   SKIRT_MAX_M,
+  solveLodScale,
+  type LodTile,
 } from '../src/world/layers/terrain/lod';
 import {
   blurBinomial,
@@ -147,13 +151,68 @@ describe('terrain lod policy', () => {
     expect(skirtDepth(1000)).toBe(SKIRT_MAX_M);
   });
 
-  it('shrinks the scale over budget and recovers with headroom', () => {
-    expect(adjustLodScale(1, 440, 400)).toBeCloseTo(0.9);
-    expect(adjustLodScale(1, 1600, 400)).toBeCloseTo(0.5);
-    expect(adjustLodScale(0.5, 350, 400)).toBe(0.5);
-    expect(adjustLodScale(0.5, 100, 400)).toBeCloseTo(0.51);
-    expect(adjustLodScale(1, 100, 400)).toBe(1);
-    expect(adjustLodScale(0.1, 500, 400)).toBe(0.1);
+  /** A ring of tiles: level 0 within 100 m, 1 within 400 m, then 2; 4^level fewer triangles. */
+  const ring = (distances: readonly number[]): LodTile[] =>
+    distances.map((distance) => ({
+      distance,
+      maxDistances: [100, 400, Infinity],
+      triangles: [1600, 400, 100],
+      active: -1,
+    }));
+
+  it('picks levels as the chunks switch them, hysteresis included', () => {
+    const tile = ring([105])[0];
+    expect(levelAt(tile, 1)).toBe(1);
+    expect(levelAt({ ...tile, active: 0 }, 1)).toBe(0);
+    expect(levelAt(tile, 1.1)).toBe(0);
+    expect(levelAt({ ...tile, distance: 5000 }, 1)).toBe(2);
+  });
+
+  it('solves the largest scale that fits the budget', () => {
+    const tiles = ring([50, 150, 250, 600, 900]);
+    expect(lodTriangles(tiles, 1)).toBe(1600 + 400 + 400 + 100 + 100);
+    expect(solveLodScale(tiles, 10000)).toBe(1);
+    const scale = solveLodScale(tiles, 1200);
+    expect(lodTriangles(tiles, scale)).toBeLessThanOrEqual(1200);
+    expect(lodTriangles(tiles, scale * 1.01)).toBeGreaterThan(1200);
+    expect(solveLodScale(tiles, 10, 0.2)).toBe(0.2);
+  });
+
+  it('drops at once over budget and rises only past the band', () => {
+    // A turn towards more tiles: straight down to the scale the view ahead allows.
+    expect(nextLodScale(1, 0.6, 0.5)).toBe(0.5);
+    // Within the band the scale holds, so turning back does not switch tiles again.
+    expect(nextLodScale(0.5, 0.9, 0.55)).toBe(0.5);
+    expect(nextLodScale(0.5, 0.9, 0.7)).toBe(0.7);
+    // The view ahead never lifts the scale past what the view allows now.
+    expect(nextLodScale(0.5, 0.6, 0.9)).toBe(0.6);
+  });
+
+  it('never overshoots while the camera turns through a ring of tiles', () => {
+    // 72 directions; the tiles in view change with the heading, the view ahead is wider.
+    const tiles = Array.from({ length: 360 }, (_, i): LodTile & { heading: number } => ({
+      heading: (i * 7) % 360,
+      distance: 20 + ((i * 37) % 900),
+      maxDistances: [100, 400, Infinity],
+      triangles: [1600, 400, 100],
+      active: -1,
+    }));
+    const within = (heading: number, half: number) =>
+      tiles.filter((t) => Math.abs(((t.heading - heading + 540) % 360) - 180) <= half);
+    const budget = 20000;
+    let scale = 1;
+    let switches = 0;
+    for (let step = 0; step < 144; step += 1) {
+      const heading = (step % 2 === 0 ? 0 : 135) + step * 5;
+      const now = solveLodScale(within(heading, 35), budget);
+      const ahead = solveLodScale(within(heading, 75), budget);
+      const next = nextLodScale(scale, now, ahead);
+      if (next !== scale) switches += 1;
+      scale = next;
+      for (const tile of tiles) tile.active = levelAt(tile, scale);
+      expect(lodTriangles(within(heading, 35), scale)).toBeLessThanOrEqual(budget);
+    }
+    expect(switches).toBeLessThan(144 / 4);
   });
 });
 

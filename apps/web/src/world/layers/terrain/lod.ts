@@ -1,5 +1,6 @@
 /** Level-of-detail policy of the terrain tiles. Pure functions, no three. */
 import type { Quality } from '../../../config';
+import { selectLevel } from '../../chunks';
 
 /** Edge length of one terrain tile in height cells. */
 export const TILE_CELLS = 64;
@@ -48,20 +49,84 @@ export function skirtDepth(coarsestErrorM: number): number {
   return Math.min(0.5 + coarsestErrorM, SKIRT_MAX_M);
 }
 
-/**
- * Next LOD distance scale for a triangle count in view: shrinks while over budget, by at least
- * a tenth and by the square root of the overshoot (triangles grow with the square of the
- * distances), recovers slowly once there is clear headroom, stays within [minScale, 1].
- */
-export function adjustLodScale(
+/** Relative band around a level distance in which a tile keeps its level (ChunkGroup). */
+export const LOD_HYSTERESIS = 0.06;
+
+/** One terrain tile as the LOD solver sees it. */
+export interface LodTile {
+  /** Camera distance to the tile box, metres. */
+  distance: number;
+  /** Unscaled distance up to which each level shows, finest first; the last is Infinity. */
+  maxDistances: readonly number[];
+  /** Triangles of each level. */
+  triangles: readonly number[];
+  /** Level shown now, -1 if none. */
+  active: number;
+}
+
+const scaled: number[] = [];
+
+/** Level a tile shows at a distance scale, exactly as ChunkGroup picks it next. */
+export function levelAt(tile: LodTile, scale: number, hysteresis = LOD_HYSTERESIS): number {
+  scaled.length = 0;
+  for (const distance of tile.maxDistances) scaled.push(distance * scale);
+  const level = selectLevel(tile.distance, scaled, tile.active, hysteresis);
+  return level < 0 ? tile.maxDistances.length - 1 : level;
+}
+
+/** Triangles the tiles draw at a distance scale. */
+export function lodTriangles(
+  tiles: readonly LodTile[],
   scale: number,
-  triangles: number,
+  hysteresis = LOD_HYSTERESIS,
+): number {
+  let triangles = 0;
+  for (const tile of tiles) triangles += tile.triangles[levelAt(tile, scale, hysteresis)];
+  return triangles;
+}
+
+/**
+ * Largest distance scale in [minScale, 1] at which the tiles stay within the budget, minScale
+ * if none does. Triangles never shrink as the scale grows, so bisection finds it.
+ */
+export function solveLodScale(
+  tiles: readonly LodTile[],
   budget: number,
   minScale = 0.1,
+  hysteresis = LOD_HYSTERESIS,
+  steps = 14,
 ): number {
-  if (triangles > budget) {
-    return Math.max(scale * Math.min(0.9, Math.sqrt(budget / triangles)), minScale);
+  const fits = (scale: number): boolean => lodTriangles(tiles, scale, hysteresis) <= budget;
+  if (fits(1)) return 1;
+  if (!fits(minScale)) return minScale;
+  let low = minScale;
+  let high = 1;
+  for (let step = 0; step < steps; step += 1) {
+    const mid = (low + high) / 2;
+    if (fits(mid)) low = mid;
+    else high = mid;
   }
-  if (triangles < budget * 0.7 && scale < 1) return Math.min(scale * 1.02, 1);
-  return scale;
+  return low;
+}
+
+/** A scale rises only once the view ahead allows this much more, relative. */
+export const LOD_RAISE_BAND = 0.15;
+
+/**
+ * Next distance scale from the current one, the scale the view allows now and the one a wider
+ * view allows (the camera turning). Over the budget it drops at once to the wider view's
+ * scale, so no frame overshoots and the next turn needs no second step; it rises only to the
+ * wider view's scale and only by more than the band, so turning back and forth does not
+ * switch the tiles each time.
+ */
+export function nextLodScale(
+  current: number,
+  now: number,
+  ahead: number,
+  band = LOD_RAISE_BAND,
+): number {
+  const target = Math.min(ahead, now);
+  if (current > now) return target;
+  if (target > current * (1 + band)) return target;
+  return current;
 }

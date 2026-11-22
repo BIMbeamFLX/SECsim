@@ -12,9 +12,11 @@ import {
   HalfFloatType,
   type Light,
   type Material,
+  type Mesh,
   type Object3D,
   PointLight,
   type Scene,
+  type ShaderMaterial,
   SpotLight,
   type Texture,
   WebGLRenderTarget,
@@ -317,4 +319,149 @@ export async function precompileScene(
 
   const linking = await waitForPrograms(renderer, materials, onProgress, defer);
   return { compiled: materials.size, linking };
+}
+
+/** Shader sources whose stage numbers a twin keeps, per renderer. */
+const keptSources = new WeakMap<WebGLRenderer, Set<string>>();
+
+/** Key of the shader sources of a material: what three numbers its stages by. */
+export function shaderSourceKey(material: ShaderMaterial): string {
+  return `${material.vertexShader}\u0000${material.fragmentShader}`;
+}
+
+/**
+ * Meshes under root whose ShaderMaterial has sources not kept yet, one per source pair, with
+ * the key of those sources. Other materials have built-in stages and need no keeping.
+ */
+export function unkeptShaderMeshes(
+  root: Object3D,
+  kept: ReadonlySet<string>,
+): { mesh: Mesh; key: string }[] {
+  const found = new Map<string, Mesh>();
+  root.traverse((object) => {
+    const mesh = object as Mesh;
+    const material = mesh.material as ShaderMaterial | undefined;
+    if (!material || Array.isArray(material) || material.isShaderMaterial !== true) return;
+    const key = shaderSourceKey(material);
+    if (!kept.has(key) && !found.has(key)) found.set(key, mesh);
+  });
+  return [...found].map(([key, mesh]) => ({ mesh, key }));
+}
+
+/**
+ * Keep the shader stages of the ShaderMaterials under root alive when their layers dispose
+ * them. three numbers each shader source while a material uses it and forgets the number
+ * when the last one is disposed; the rebuilt material then gets a new number, so its program
+ * key changes and the program retainPrograms kept is linked again (the sky about 4 s on
+ * ANGLE/D3D11, the sea 3.5 s, at every setQuality). A twin of each material, compiled once
+ * against the same object, lights and target and never disposed, holds the number; it shares
+ * the material's program, so nothing links. Call before the layers dispose. Returns how many
+ * sources were kept now.
+ */
+export function keepShaderStages(
+  renderer: WebGLRenderer,
+  root: Object3D,
+  camera: Camera,
+  offscreen: boolean,
+  lightsFrom: Scene,
+): number {
+  let kept = keptSources.get(renderer);
+  if (!kept) {
+    kept = new Set();
+    keptSources.set(renderer, kept);
+  }
+  const meshes = unkeptShaderMeshes(root, kept);
+  if (meshes.length === 0) return 0;
+  withSceneTarget(renderer, offscreen, () => {
+    for (const { mesh, key } of meshes) {
+      const material = mesh.material as ShaderMaterial;
+      // A shallow copy has every setting, so its program key is the same; its uniforms are
+      // empty and it has no listeners or user data, so it holds on to no texture.
+      const empty = Object.keys(material.uniforms).map((name) => [name, { value: null }]);
+      const prototype = Object.getPrototypeOf(material) as object;
+      const twin = Object.assign(Object.create(prototype) as object, material, {
+        uniforms: Object.fromEntries(empty),
+        userData: {},
+        _listeners: undefined,
+      }) as ShaderMaterial;
+      // A stand-in for the mesh that only swaps the material; it is never added to a parent.
+      const proxy = Object.create(mesh) as Mesh;
+      proxy.material = twin;
+      proxy.children = [];
+      proxy.parent = null;
+      renderer.compile(proxy, camera, lightsFrom);
+      kept.add(key);
+    }
+  });
+  return meshes.length;
+}
+
+/** True if node or anything below it is a light. */
+function holdsLight(node: Object3D): boolean {
+  let found = false;
+  node.traverse((object) => {
+    if ((object as Light).isLight === true) found = true;
+  });
+  return found;
+}
+
+/**
+ * The parts of root to compile one by one against the scene's lights: the largest subtrees
+ * without a light, and a childless stand-in for a node that both draws and holds lights. A
+ * compiled object's own lights would be counted a second time on top of the scene's, which
+ * gives programs nothing ever draws with.
+ */
+export function lightFreeParts(root: Object3D, into: Object3D[] = []): Object3D[] {
+  if ((root as Light).isLight === true) return into;
+  if (!holdsLight(root)) {
+    into.push(root);
+    return into;
+  }
+  if ((root as Mesh).material) {
+    const self = Object.create(root) as Object3D;
+    self.children = [];
+    self.parent = null;
+    into.push(self);
+  }
+  for (const child of root.children) lightFreeParts(child, into);
+  return into;
+}
+
+/**
+ * Start linking, ahead, the programs another quality tier needs, while the current tier keeps
+ * rendering: compile the scene under that tier's lights (dark stand-ins for the lamps it
+ * adds), then again under the scene's own lights, so the next frames find their linked
+ * programs current. One top-level part per slice; stops early once signal aborts. Materials
+ * the other tier shares (most of them; programs differ by the light count) then link nothing
+ * when it is built, as retainPrograms keeps these programs across the rebuild. standIns carry
+ * materials only the other tier has; they are compiled under its lights alone.
+ */
+export async function precompileForLights(
+  renderer: WebGLRenderer,
+  scene: Scene,
+  camera: Camera,
+  offscreen: boolean,
+  expected: LightCounts,
+  standIns: readonly Object3D[] = [],
+  signal?: AbortSignal,
+  pause: () => Promise<void> = () => wait(0),
+): Promise<number> {
+  let compiled = 0;
+  for (const standIn of standIns) {
+    if (signal?.aborted) break;
+    compileScene(renderer, standIn, camera, offscreen, { lightsFrom: scene, expected });
+    compiled += 1;
+    await pause();
+  }
+  for (const root of [...scene.children]) {
+    if (signal?.aborted) break;
+    if (root.parent !== scene) continue;
+    for (const part of lightFreeParts(root)) {
+      compileScene(renderer, part, camera, offscreen, { lightsFrom: scene, expected });
+      compileScene(renderer, part, camera, offscreen, { lightsFrom: scene });
+      compiled += 1;
+    }
+    await pause();
+  }
+  return compiled;
 }

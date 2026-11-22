@@ -8,6 +8,7 @@ import {
   type Texture,
 } from 'three';
 import { CONFIG } from '../../config';
+import { runInSlices } from '../../render/slices';
 import { toSeed } from '../../util/random';
 import type { Layer, WorldContext } from '../context';
 import {
@@ -34,7 +35,13 @@ import {
 import { createFoliageMaterial, createFoliageUniforms } from './vegetation/material';
 import { createBuiltUpSampler } from './terrain/maps';
 import { occupancyOf } from './vegetation/occupancy';
-import { countBySpecies, placePlants, type PlantSet } from './vegetation/placement';
+import {
+  countBySpecies,
+  placePlants,
+  placePlantsInSteps,
+  type PlacementInput,
+  type PlantSet,
+} from './vegetation/placement';
 import { buildPlantModels, modelIndex, type PlantModel } from './vegetation/plants';
 import { Scatter, type ScatterModel } from './vegetation/scatter';
 import { VEGETATION_SETTINGS } from './vegetation/settings';
@@ -58,35 +65,61 @@ const FERN_SETS = ['fern_large', 'fern_small'] as const;
  */
 const PLACE_CLEARING_M = 14;
 
-/** Placements per world and tier, so a tier visited before places nothing again. */
-const PLACEMENTS = new WeakMap<object, Map<string, PlantSet>>();
+/**
+ * Placements per world and tier, so a tier visited or prepared before places nothing again.
+ * A placement still running in slices (prepare) is there as its promise.
+ */
+const PLACEMENTS = new WeakMap<object, Map<string, Promise<PlantSet>>>();
 
-/** A copy of the plants for a world and tier; the layer scales and remaps its copy. */
-function placedPlants(
-  ctx: WorldContext,
-  density: number,
-  maxPlants: number,
-  seed: number,
-): PlantSet {
+/** Placement input and cache key of a tier. */
+function placementOf(ctx: WorldContext): { key: string; input: PlacementInput } {
+  const settings = VEGETATION_SETTINGS[ctx.quality];
+  const seed = toSeed(`${CONFIG.world.seed}:vegetation`);
+  return {
+    key: `${settings.density}:${settings.maxPlants}:${seed}`,
+    input: {
+      grid: ctx.grid,
+      trees: ctx.data.features.trees,
+      occupancy: occupancyOf(ctx.data),
+      density: settings.density,
+      maxPlants: settings.maxPlants,
+      seed,
+      clearings: ctx.data.locations.map((l) => ({ x: l.x, z: l.z, radiusM: PLACE_CLEARING_M })),
+    },
+  };
+}
+
+function placementsOf(ctx: WorldContext): Map<string, Promise<PlantSet>> {
   let byTier = PLACEMENTS.get(ctx.data);
   if (!byTier) {
     byTier = new Map();
     PLACEMENTS.set(ctx.data, byTier);
   }
-  const key = `${density}:${maxPlants}:${seed}`;
+  return byTier;
+}
+
+/** Place the plants of ctx's tier in slices between frames, unless already placed. */
+function preparePlants(ctx: WorldContext): Promise<PlantSet> {
+  const byTier = placementsOf(ctx);
+  const { key, input } = placementOf(ctx);
   let plants = byTier.get(key);
   if (!plants) {
-    plants = placePlants({
-      grid: ctx.grid,
-      trees: ctx.data.features.trees,
-      occupancy: occupancyOf(ctx.data),
-      density,
-      maxPlants,
-      seed,
-      clearings: ctx.data.locations.map((l) => ({ x: l.x, z: l.z, radiusM: PLACE_CLEARING_M })),
-    });
+    plants = runInSlices(placePlantsInSteps(input));
     byTier.set(key, plants);
   }
+  return plants;
+}
+
+/** A copy of the plants for a world and tier; the layer scales and remaps its copy. */
+async function placedPlants(ctx: WorldContext): Promise<PlantSet> {
+  const byTier = placementsOf(ctx);
+  const { key, input } = placementOf(ctx);
+  let pending = byTier.get(key);
+  if (!pending) {
+    pending = Promise.resolve(placePlants(input));
+    byTier.set(key, pending);
+  }
+  const plants = await pending;
   return {
     count: plants.count,
     x: plants.x.slice(),
@@ -124,11 +157,14 @@ export function createVegetationLayer(): Layer {
 
   return {
     name: 'vegetation',
+    async prepare(ctx: WorldContext): Promise<void> {
+      await preparePlants(ctx);
+    },
     async init(ctx: WorldContext): Promise<void> {
       const settings = VEGETATION_SETTINGS[ctx.quality];
       const seed = toSeed(`${CONFIG.world.seed}:vegetation`);
       const anisotropy = Math.min(ctx.settings.anisotropy, 8);
-      const plants = placedPlants(ctx, settings.density, settings.maxPlants, seed);
+      const plants = await placedPlants(ctx);
 
       const base = ctx.assetBaseUrl;
       const leafAtlas = createAtlasTexture(settings.atlasTilePx, anisotropy);

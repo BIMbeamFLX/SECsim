@@ -12,6 +12,7 @@ import {
   slopeAt,
   type HeightGrid,
 } from '../../heightfield';
+import { runToEnd } from '../../../render/slices';
 import { Occ, Zone, type Occupancy } from './occupancy';
 import { SPECIES, VARIANTS, modelIndex, type Species } from './plants';
 
@@ -276,6 +277,14 @@ interface Draft {
 
 /** Place all plants of a world. Same input, same output. */
 export function placePlants(input: PlacementInput): PlantSet {
+  return runToEnd(placePlantsInSteps(input));
+}
+
+/**
+ * placePlants as steps: yields after every lattice row, so a caller can spread the work over
+ * frames (runInSlices) while another quality tier is shown. Same input, same output.
+ */
+export function* placePlantsInSteps(input: PlacementInput): Generator<void, PlantSet> {
   const { grid, occupancy: occ, seed } = input;
   const drafts: Draft[] = [];
   const spacingScale = 1 / Math.sqrt(Math.max(input.density, 0.05));
@@ -341,14 +350,14 @@ export function placePlants(input: PlacementInput): PlantSet {
     taken.add(takenKey(x, z));
   });
 
-  /** Visit a jittered lattice over the whole world. */
-  function scatter(
+  /** Visit a jittered lattice over the whole world; yields after every row. */
+  function* scatter(
     spacing: number,
     jitter: number,
     channel: number,
     wanted: (ground: Ground) => boolean,
     visit: (x: number, z: number, i: number, j: number, ground: Ground, elevation: number) => void,
-  ): void {
+  ): Generator<void> {
     const cols = Math.ceil(grid.sizeX / spacing);
     const rows = Math.ceil(grid.sizeZ / spacing);
     for (let j = 0; j < rows; j += 1) {
@@ -364,41 +373,57 @@ export function placePlants(input: PlacementInput): PlantSet {
         if (elevation < grid.seaLevel + 0.6) continue;
         visit(x, z, i, j, ground, elevation);
       }
+      yield;
     }
   }
 
   const grows = (chances: Record<Ground, number>) => (ground: Ground) => chances[ground] > 0;
 
-  scatter(7.5 * spacingScale, 0.9, 20, grows(TREE_CHANCE), (x, z, i, j, ground, elevation) => {
-    let chance = TREE_CHANCE[ground];
-    if (ground === 'forest') {
-      const clearing = fbm2(x / 70, z / 70, { octaves: 3, seed: seed + 5 });
-      chance *= Math.min(1, Math.max(0.15, (clearing - 0.22) * 5));
-    }
-    if (rand(i, j, 22) >= chance) return;
-    if (taken.has(takenKey(x, z))) return;
-    if (slopeAt(grid, x, z) > 1.05) return;
-    const clearance = ground === 'urban' ? 2.6 : 1.6;
-    if (occ.blocked(x, z, Occ.Road | Occ.Building, clearance)) return;
-    if (occ.at(x, z) & Occ.Path) return;
-    const patch = fbm2(x / 190, z / 190, { octaves: 2, seed: seed + 9 });
-    const roll = (patch * 2.6 + rand(i, j, 23) * 0.45) % 1;
-    const pick = ground === 'forest' ? roll : rand(i, j, 23);
-    const species = pickSpecies(treeWeights(ground, elevation), pick);
-    if (species) push(x, z, species, i, j, 30, false);
-  });
+  yield* scatter(
+    7.5 * spacingScale,
+    0.9,
+    20,
+    grows(TREE_CHANCE),
+    (x, z, i, j, ground, elevation) => {
+      let chance = TREE_CHANCE[ground];
+      // The clearing noise only ever lowers the chance: skip it where the roll fails anyway.
+      if (rand(i, j, 22) >= chance) return;
+      if (ground === 'forest') {
+        const clearing = fbm2(x / 70, z / 70, { octaves: 3, seed: seed + 5 });
+        chance *= Math.min(1, Math.max(0.15, (clearing - 0.22) * 5));
+      }
+      if (rand(i, j, 22) >= chance) return;
+      if (taken.has(takenKey(x, z))) return;
+      if (slopeAt(grid, x, z) > 1.05) return;
+      const clearance = ground === 'urban' ? 2.6 : 1.6;
+      if (occ.blocked(x, z, Occ.Road | Occ.Building, clearance)) return;
+      if (occ.at(x, z) & Occ.Path) return;
+      const patch = fbm2(x / 190, z / 190, { octaves: 2, seed: seed + 9 });
+      const roll = (patch * 2.6 + rand(i, j, 23) * 0.45) % 1;
+      const pick = ground === 'forest' ? roll : rand(i, j, 23);
+      const species = pickSpecies(treeWeights(ground, elevation), pick);
+      if (species) push(x, z, species, i, j, 30, false);
+    },
+  );
 
-  scatter(4.5 * spacingScale, 0.95, 40, grows(SHRUB_CHANCE), (x, z, i, j, ground, elevation) => {
-    if (rand(i, j, 42) >= SHRUB_CHANCE[ground]) return;
-    if (slopeAt(grid, x, z) > 1.2) return;
-    if (occ.blocked(x, z, Occ.Road | Occ.Path | Occ.Building, 1.2)) return;
-    const species = pickSpecies(shrubWeights(ground, elevation), rand(i, j, 43));
-    if (species) push(x, z, species, i, j, 50, false);
-  });
+  yield* scatter(
+    4.5 * spacingScale,
+    0.95,
+    40,
+    grows(SHRUB_CHANCE),
+    (x, z, i, j, ground, elevation) => {
+      if (rand(i, j, 42) >= SHRUB_CHANCE[ground]) return;
+      if (slopeAt(grid, x, z) > 1.2) return;
+      if (occ.blocked(x, z, Occ.Road | Occ.Path | Occ.Building, 1.2)) return;
+      const species = pickSpecies(shrubWeights(ground, elevation), rand(i, j, 43));
+      if (species) push(x, z, species, i, j, 50, false);
+    },
+  );
 
   const beds = 2.2 * Math.sqrt(spacingScale);
   const zones = occ.zones;
   for (let row = 0; row < zones.rows; row += 1) {
+    if (row % 64 === 0) yield;
     for (let col = 0; col < zones.cols; col += 1) {
       if (zones.data[row * zones.cols + col] !== Zone.Flowerbed) continue;
       const i0 = Math.ceil((col * zones.cell) / beds - 0.5);
@@ -420,18 +445,24 @@ export function placePlants(input: PlacementInput): PlantSet {
     }
   }
 
-  scatter(3.4 * spacingScale, 0.35, 80, (g) => g === 'farm', (x, z, i, j, _ground, elevation) => {
-    if (elevation >= BANANA_LINE_M) return;
-    if (rand(i, j, 82) >= 0.82) return;
-    const field = fbm2(x / 45, z / 45, { octaves: 2, seed: seed + 13 });
-    if (field < 0.3) return;
-    if (slopeAt(grid, x, z) > 0.9) return;
-    if (occ.blocked(x, z, Occ.Road | Occ.Path | Occ.Building, 1.6)) return;
-    push(x, z, 'banana', i, j, 90, false);
-  });
+  yield* scatter(
+    3.4 * spacingScale,
+    0.35,
+    80,
+    (g) => g === 'farm',
+    (x, z, i, j, _ground, elevation) => {
+      if (elevation >= BANANA_LINE_M) return;
+      if (rand(i, j, 82) >= 0.82) return;
+      const field = fbm2(x / 45, z / 45, { octaves: 2, seed: seed + 13 });
+      if (field < 0.3) return;
+      if (slopeAt(grid, x, z) > 0.9) return;
+      if (occ.blocked(x, z, Occ.Road | Occ.Path | Occ.Building, 1.6)) return;
+      push(x, z, 'banana', i, j, 90, false);
+    },
+  );
 
   const trellis = (g: Ground): boolean => g === 'vineyard' || g === 'farm';
-  scatter(4.7 * spacingScale, 0.15, 100, trellis, (x, z, i, j, ground, elevation) => {
+  yield* scatter(4.7 * spacingScale, 0.15, 100, trellis, (x, z, i, j, ground, elevation) => {
     const vines = ground === 'vineyard' || (ground === 'farm' && elevation >= BANANA_LINE_M);
     if (!vines || rand(i, j, 102) >= 0.85) return;
     if (slopeAt(grid, x, z) > 0.8) return;
@@ -440,18 +471,25 @@ export function placePlants(input: PlacementInput): PlantSet {
     push(x, z, 'vine', i, j, 110, false, turn);
   });
 
-  scatter(6 * spacingScale, 0.9, 120, (g) => g === 'urban', (x, z, i, j, _ground, elevation) => {
-    if (elevation > 500 || rand(i, j, 122) >= 0.16) return;
-    if (occ.at(x, z) & (Occ.Building | Occ.Road)) return;
-    const wall = occ.wallNormal(x, z, 4);
-    if (!wall) return;
-    const px = x - wall.x * (wall.distance - 1.2);
-    const pz = z - wall.z * (wall.distance - 1.2);
-    if (occ.blocked(px, pz, Occ.Road | Occ.Path, 1)) return;
-    if (occ.at(px, pz) & Occ.Building) return;
-    push(px, pz, 'bougainvillea', i, j, 130, true, Math.atan2(wall.x, wall.z));
-  });
+  yield* scatter(
+    6 * spacingScale,
+    0.9,
+    120,
+    (g) => g === 'urban',
+    (x, z, i, j, _ground, elevation) => {
+      if (elevation > 500 || rand(i, j, 122) >= 0.16) return;
+      if (occ.at(x, z) & (Occ.Building | Occ.Road)) return;
+      const wall = occ.wallNormal(x, z, 4);
+      if (!wall) return;
+      const px = x - wall.x * (wall.distance - 1.2);
+      const pz = z - wall.z * (wall.distance - 1.2);
+      if (occ.blocked(px, pz, Occ.Road | Occ.Path, 1)) return;
+      if (occ.at(px, pz) & Occ.Building) return;
+      push(px, pz, 'bougainvillea', i, j, 130, true, Math.atan2(wall.x, wall.z));
+    },
+  );
 
+  yield;
   let kept = drafts;
   if (drafts.length > input.maxPlants) {
     const fixed = drafts.filter((d) => d.keep);

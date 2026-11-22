@@ -171,6 +171,62 @@ function nextTask(): Promise<void> {
   });
 }
 
+/** The terrain's MeshStandardMaterial with the splat shader of a quality level. */
+function splatMaterial(level: number, uniforms: Record<string, IUniform>): MeshStandardMaterial {
+  const material = new MeshStandardMaterial({ roughness: 1, metalness: 0 });
+  material.name = 'terrain';
+  material.defines = { ...material.defines, SEC_TERRAIN_Q: level };
+  extendMaterial(material, {
+    key: `terrain-splat-${level}`,
+    uniforms,
+    edit(shader) {
+      addWorldVaryings(shader);
+      let fragment = insertAfter(shader.fragmentShader, 'common', FRAGMENT_PARS);
+      fragment = insertAfter(fragment, 'map_fragment', FRAGMENT_SPLAT);
+      fragment = insertAfter(
+        fragment,
+        'roughnessmap_fragment',
+        'roughnessFactor = clamp(secRough, 0.05, 1.0);',
+      );
+      fragment = insertAfter(
+        fragment,
+        'normal_fragment_maps',
+        'normal = normalize((viewMatrix * vec4(secNt, 0.0)).xyz);',
+      );
+      fragment = insertAfter(
+        fragment,
+        'lights_physical_fragment',
+        [
+          'material.specularColor *= secSpec;',
+          'material.specularColorBlended *= secSpec;',
+          'material.specularF90 *= secSpec;',
+        ].join('\n'),
+      );
+      fragment = insertAfter(
+        fragment,
+        'aomap_fragment',
+        [
+          'reflectedLight.indirectDiffuse *= secAo * (1.0 - 0.35 * max(secCav, 0.0));',
+          'reflectedLight.indirectSpecular *= secAo;',
+        ].join('\n'),
+      );
+      shader.fragmentShader = fragment;
+    },
+  });
+  return material;
+}
+
+/**
+ * A material with exactly the program of the terrain at a tier, without textures or maps: for
+ * linking that program ahead while another tier is shown. Dispose it after the switch.
+ */
+export function terrainProgramTwin(quality: Quality): MeshStandardMaterial {
+  const level = QUALITY_LEVEL[quality];
+  const uniforms: Record<string, IUniform> = { secAlbedoArr: { value: null } };
+  if (level > 0) uniforms.secNraArr = { value: null };
+  return splatMaterial(level, uniforms);
+}
+
 /**
  * Build the terrain material for a grid and its maps. bayBlendM > 0 blends the ground into the
  * backdrop colours over that distance inside the edge of the grid.
@@ -280,46 +336,7 @@ export function createTerrainMaterial(
     });
   }
 
-  const material = new MeshStandardMaterial({ roughness: 1, metalness: 0 });
-  material.name = 'terrain';
-  material.defines = { ...material.defines, SEC_TERRAIN_Q: level };
-  extendMaterial(material, {
-    key: `terrain-splat-${level}`,
-    uniforms,
-    edit(shader) {
-      addWorldVaryings(shader);
-      let fragment = insertAfter(shader.fragmentShader, 'common', FRAGMENT_PARS);
-      fragment = insertAfter(fragment, 'map_fragment', FRAGMENT_SPLAT);
-      fragment = insertAfter(
-        fragment,
-        'roughnessmap_fragment',
-        'roughnessFactor = clamp(secRough, 0.05, 1.0);',
-      );
-      fragment = insertAfter(
-        fragment,
-        'normal_fragment_maps',
-        'normal = normalize((viewMatrix * vec4(secNt, 0.0)).xyz);',
-      );
-      fragment = insertAfter(
-        fragment,
-        'lights_physical_fragment',
-        [
-          'material.specularColor *= secSpec;',
-          'material.specularColorBlended *= secSpec;',
-          'material.specularF90 *= secSpec;',
-        ].join('\n'),
-      );
-      fragment = insertAfter(
-        fragment,
-        'aomap_fragment',
-        [
-          'reflectedLight.indirectDiffuse *= secAo * (1.0 - 0.35 * max(secCav, 0.0));',
-          'reflectedLight.indirectSpecular *= secAo;',
-        ].join('\n'),
-      );
-      shader.fragmentShader = fragment;
-    },
-  });
+  const material = splatMaterial(level, uniforms);
   return {
     material,
     ready,

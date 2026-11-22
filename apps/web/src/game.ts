@@ -42,7 +42,9 @@ import {
   compileScene,
   type HiddenUntilLinked,
   hideUntilLinked,
+  keepShaderStages,
   type LightCounts,
+  precompileForLights,
   precompileScene,
   retainPrograms,
 } from './render/warmup';
@@ -172,6 +174,8 @@ export interface Game {
   hideHud(hidden: boolean): void;
   /** Switch the quality tier; rebuilds all layers. */
   setQuality(quality: Quality): Promise<void>;
+  /** Get a tier ready ahead while the current one renders, so setQuality to it is faster. */
+  prepareQuality(quality: Quality): Promise<void>;
   /** Name and userData of the root objects a layer added, e.g. placement figures. */
   layerInfo(name: string): LayerInfo[];
   /** Positions of all NPCs and their distance to the player. */
@@ -205,6 +209,18 @@ const IDLE_INPUT: InputState = {
   zoom: 0,
   interact: false,
 };
+
+/** Free the materials and geometries of a stand-in from a layer's prepare hook. */
+function disposeStandIn(root: Object3D): void {
+  root.traverse((object) => {
+    const mesh = object as Mesh & { dispose?: () => void };
+    if (mesh.dispose) mesh.dispose();
+    else mesh.geometry?.dispose();
+    const material = mesh.material as Material | Material[] | undefined;
+    if (Array.isArray(material)) for (const item of material) item.dispose();
+    else material?.dispose();
+  });
+}
 
 /** Find a location by number, exact name or name fragment (case-insensitive). */
 export function findLocation(
@@ -494,10 +510,10 @@ export async function createGame(
     compileScene(renderer, scene, camera, offscreen(ctx.quality), { expected });
   }
   /** Spot and point lights of the finished scene with these layers. */
-  function finalLights(names: ReadonlySet<string>): LightCounts {
+  function finalLights(names: ReadonlySet<string>, quality = ctx.quality): LightCounts {
     const landmarkLights = names.has('landmarks') ? landmarkPointLights(data.locations) : 0;
     return {
-      spot: names.has('props') ? propLampLights(ctx.quality) : 0,
+      spot: names.has('props') ? propLampLights(quality) : 0,
       point: (names.has('sky') ? SKY_POINT_LIGHTS : 0) + landmarkLights,
     };
   }
@@ -596,6 +612,49 @@ export async function createGame(
   let paused = false;
   /** Programs kept across setQuality, so a tier visited before links nothing again. */
   const keptPrograms = new WeakSet<object>();
+  /** A tier prepared since the last rebuild: progress, how to stop it, its stand-ins. */
+  interface Prepared {
+    done: Promise<void>;
+    stop: AbortController;
+    standIns: Object3D[];
+  }
+  const prepared = new Map<Quality, Prepared>();
+  /** Stop every preparation and free its stand-ins (their programs stay retained). */
+  function dropPrepared(): void {
+    for (const { stop, standIns } of prepared.values()) {
+      stop.abort();
+      for (const standIn of standIns) disposeStandIn(standIn);
+    }
+    prepared.clear();
+  }
+
+  /**
+   * Get a tier ready while the current one keeps rendering: the layers' prepare hooks (plans,
+   * placements, stand-ins) and the programs of the current materials and the stand-ins under
+   * that tier's lights, in slices between frames. setQuality then mostly builds. Nothing calls
+   * it on its own: preparing costs single frames of 200 to 350 ms on an iGPU, so a settings
+   * menu calls it when it opens (and the debug API on request).
+   */
+  function prepareQuality(quality: Quality): Promise<void> {
+    if (quality === ctx.quality || !running) return Promise.resolve();
+    const known = prepared.get(quality);
+    if (known) return known.done;
+    const entry: Prepared = { done: Promise.resolve(), stop: new AbortController(), standIns: [] };
+    const { signal } = entry.stop;
+    entry.done = (async (): Promise<void> => {
+      const view: WorldContext = { ...ctx, quality, settings: CONFIG.quality[quality] };
+      const next = await createLayers(options.layers);
+      for (const layer of next) {
+        if (signal.aborted) return;
+        entry.standIns.push(...((await layer.prepare?.(view)) ?? []));
+      }
+      const expected = finalLights(new Set(next.map((layer) => layer.name)), quality);
+      const target = offscreen(quality);
+      await precompileForLights(renderer, scene, camera, target, expected, entry.standIns, signal);
+    })();
+    prepared.set(quality, entry);
+    return entry.done;
+  }
 
   function frame(now: number): void {
     if (!running) return;
@@ -757,13 +816,19 @@ export async function createGame(
     setQuality(quality: Quality): Promise<void> {
       rebuilding = rebuilding.then(async () => {
         if (quality === ctx.quality) return;
+        // A preparation under way finishes first, while the current tier keeps rendering.
+        // Without one the build does the same work at once: slices would only add time.
+        await prepared.get(quality)?.done;
+        for (const { stop } of prepared.values()) stop.abort();
         paused = true;
         try {
+          keepShaderStages(renderer, scene, camera, offscreen(ctx.quality), scene);
           ctx.quality = quality;
           ctx.settings = CONFIG.quality[quality];
           const old = layers;
           layers = [];
           retainPrograms(renderer, keptPrograms);
+          dropPrepared();
           for (const layer of old) layer.dispose();
           textures.setDefaultQuality(quality);
           textures.releaseExcept(quality);
@@ -778,6 +843,7 @@ export async function createGame(
       });
       return rebuilding;
     },
+    prepareQuality,
     layerInfo(name: string): LayerInfo[] {
       const roots = layerRoots.get(name) ?? [];
       return roots.map((root) => ({ name: root.name, data: { ...root.userData } }));
@@ -786,6 +852,7 @@ export async function createGame(
     avatar: () => avatar.info(),
     dispose(): void {
       running = false;
+      dropPrepared();
       window.removeEventListener('resize', resize);
       for (const layer of layers) layer.dispose();
       layers = [];

@@ -217,6 +217,24 @@ export interface OccupancyInput {
   areas: readonly FeatureArea[];
 }
 
+/** Unit directions of a probe circle with n samples (cos, sin interleaved), cached. */
+const CIRCLES = new Map<number, Float64Array>();
+
+/** Directions at angles i / n of a full turn, i = 0 .. n - 1: x at 2i, z at 2i + 1. */
+export function circleDirections(n: number): Float64Array {
+  let directions = CIRCLES.get(n);
+  if (!directions) {
+    directions = new Float64Array(n * 2);
+    for (let i = 0; i < n; i += 1) {
+      const a = (i / n) * Math.PI * 2;
+      directions[i * 2] = Math.cos(a);
+      directions[i * 2 + 1] = Math.sin(a);
+    }
+    CIRCLES.set(n, directions);
+  }
+  return directions;
+}
+
 /** Rasterise roads, buildings and mapped areas of a world rectangle centred on the origin. */
 export function buildOccupancy(input: OccupancyInput): Occupancy {
   const minX = -input.sizeX / 2;
@@ -282,9 +300,11 @@ export function buildOccupancy(input: OccupancyInput): Occupancy {
     for (let ring = 1; ring <= rings; ring += 1) {
       const r = (radius * ring) / rings;
       const samples = 6 + ring * 2;
+      const directions = circleDirections(samples);
       for (let i = 0; i < samples; i += 1) {
-        const a = (i / samples) * Math.PI * 2;
-        if (ground.at(x + Math.cos(a) * r, z + Math.sin(a) * r) & mask) return true;
+        if (ground.at(x + directions[i * 2] * r, z + directions[i * 2 + 1] * r) & mask) {
+          return true;
+        }
       }
     }
     return false;
@@ -304,10 +324,10 @@ export function buildOccupancy(input: OccupancyInput): Occupancy {
     },
     wallNormal(x, z, reach) {
       let best: WallHit | null = null;
+      const directions = circleDirections(12);
       for (let i = 0; i < 12; i += 1) {
-        const a = (i / 12) * Math.PI * 2;
-        const dx = Math.cos(a);
-        const dz = Math.sin(a);
+        const dx = directions[i * 2];
+        const dz = directions[i * 2 + 1];
         for (let d = 1; d <= reach; d += 1) {
           if (!(ground.at(x + dx * d, z + dz * d) & Occ.Building)) continue;
           if (!best || d < best.distance) best = { x: -dx, z: -dz, distance: d };
