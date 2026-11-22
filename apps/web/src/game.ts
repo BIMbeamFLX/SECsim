@@ -17,6 +17,7 @@ import type { HandoverTarget } from './cinematic/scenes/arrival/handover';
 import { createArrivalTarget } from './cinematic/scenes/arrival/target';
 import { createCollectibleShelf } from './collectibles/shelf';
 import { CONFIG, type Quality } from './config';
+import { createLockin, type LockinDebugApi } from './lockin';
 import { createMinigames, type PingPongDebugApi } from './minigames';
 import { asTablePose } from './minigames/table';
 import { createNpcSystem, type NpcInfo } from './npc/system';
@@ -161,6 +162,8 @@ export interface Game {
   readonly story: Story;
   /** Debug access to table tennis at the cowork. */
   readonly pingpong: PingPongDebugApi;
+  /** Debug access to the W1 lock-in room in the annex (src/lockin). */
+  readonly lockin: LockinDebugApi;
   getState(): GameState;
   /** Teleport to a location by number or (part of its) name. */
   teleport(nameOrNr: string | number): boolean;
@@ -450,6 +453,12 @@ export async function createGame(
     // Pablo's farewell after Esc goes to the subtitles, the prompt line keeps the E hint.
     say: (speaker, text) => story.arrival.say(speaker, text),
   });
+  // The Demo Day lock-in in the annex; the brew rolls the sky to Friday (src/lockin).
+  const lockin = createLockin({
+    container: hudContainer,
+    award: (id) => shelf.award(id),
+    setTime: (hours) => game.setTime(hours),
+  });
   if (options.photo) rig.setPhoto(options.photo);
   const viewDirection = new Vector3();
   let cinematic: CinematicControl | null = null;
@@ -674,7 +683,8 @@ export async function createGame(
     const raw = input.consume();
     const busy =
       !cinematic &&
-      minigames.update(dt, subject(), raw.interact, vehicles.riding, vehicles.nearestScooterM());
+      (minigames.update(dt, subject(), raw.interact, vehicles.riding, vehicles.nearestScooterM()) ||
+        lockin.update(dt, subject(), raw.interact, vehicles.riding));
     const state = cinematic || busy ? IDLE_INPUT : raw;
     vehicles.setKeysEnabled(!cinematic && !busy);
     rig.applyInput(state.lookX, state.lookY, state.zoom);
@@ -718,7 +728,7 @@ export async function createGame(
       vehicleKmh: vehicleHud.kmh,
       // One prompt line: what E does here, then whom T talks to (nobody while a beat plays).
       prompt: joinHints(
-        minigames.prompt() ?? vehicleHud.prompt ?? story.prompt(),
+        minigames.prompt() ?? lockin.prompt() ?? vehicleHud.prompt ?? story.prompt(),
         story.talkHint(npcs.hint()),
       ),
       objective: story.objective(),
@@ -761,6 +771,7 @@ export async function createGame(
     scooter: vehicles.debug,
     story,
     pingpong: minigames.debug,
+    lockin: lockin.debug,
     cinematicHost: () => cinematicHost,
     getState(): GameState {
       const { x, y, z, speed, onGround } = subject();
@@ -867,6 +878,7 @@ export async function createGame(
       story.dispose();
       npcs.dispose();
       minigames.dispose();
+      lockin.dispose();
       shelf.dispose();
       hud.dispose();
       vehicles.dispose();
