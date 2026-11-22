@@ -1,0 +1,186 @@
+/* Drawn insets: they fill their panel; words are crisp DOM text. */
+.ai {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: #141414;
+  font-family: var(--cin-font-balloon, cursive);
+  pointer-events: none;
+}
+
+.ai-art,
+.ai-art svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.ai-lens .ai-glare {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 26%, rgb(255 255 255 / 55%) 0 9%, transparent 26%);
+}
+
+.ai-brochure,
+.ai-safety {
+  background: #efebe3;
+}
+
+.ai-brochure .ai-art {
+  top: 34%;
+  height: 66%;
+}
+
+.ai-headline {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  top: 6%;
+  font: 400 calc(var(--cin-u, 16px) * 1.45) / 1.05 var(--cin-font-sfx, fantasy);
+  letter-spacing: 0.03em;
+}
+
+.ai-fine {
+  position: absolute;
+  right: 5%;
+  bottom: 5%;
+  font: 400 calc(var(--cin-u, 16px) * 0.78) / 1.1 var(--cin-font-zine, monospace);
+}
+
+.ai-safety .ai-art {
+  left: 0;
+  width: 34%;
+}
+
+.ai-rule {
+  position: absolute;
+  left: 36%;
+  right: 12%;
+  top: 8%;
+  font: 700 calc(var(--cin-u, 16px) * 0.92) / 1.2 var(--cin-font-balloon, cursive);
+}
+
+.ai-seed {
+  position: absolute;
+  left: 36%;
+  right: 12%;
+  bottom: 10%;
+  padding: 0.3em 0.5em;
+  border: 2px dashed #141414;
+  font: 400 calc(var(--cin-u, 16px) * 0.76) / 1.25 var(--cin-font-zine, monospace);
+}
+
+.ai-socks .ai-step {
+  animation: ai-step 0.9s steps(2) infinite;
+}
+
+.ai-socks .ai-step-b {
+  animation-delay: -0.45s;
+}
+
+.ai-socks.ai-still .ai-step {
+  animation: none;
+}
+
+@keyframes ai-step {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.ai-sign {
+  background: #c9a777;
+  box-shadow: inset 0 0 0 6px rgb(90 60 30 / 35%);
+}
+
+.ai-seal {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 70%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+}
+
+.ai-seal svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.ai-seal-ring {
+  top: 44%;
+  width: 52%;
+}
+
+.ai-phone {
+  background: #2b2d31;
+}
+
+/* A dark screen, so the orange seal of the sender reads on it. */
+.ai-screen {
+  position: absolute;
+  inset: 8% 12%;
+  border: 4px solid #141414;
+  border-radius: 12px;
+  background: #1b1d22;
+  box-shadow: inset 0 0 0 3px #f7931a;
+}
+
+.ai-seal-sender {
+  top: 36%;
+  width: 46%;
+}
+
+.ai-note {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 10%;
+  color: #fff;
+  font: 400 calc(var(--cin-u, 16px) * 2.4) / 1 var(--cin-font-sfx, fantasy);
+  text-align: center;
+}
+
+.ai-break {
+  overflow: hidden;
+}
+
+.ai-tear {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 17%;
+  background: var(--cin-paper, #fff6e5);
+  box-shadow: 0 0 0 2px #141414;
+}
+
+.ai-tear-top {
+  top: 0;
+  clip-path: polygon(0 0, 100% 0, 100% 86%, 92% 100%, 84% 84%, 75% 98%, 66% 85%, 55% 100%,
+    46% 86%, 37% 99%, 28% 84%, 18% 98%, 9% 86%, 0 100%);
+}
+
+.ai-tear-bottom {
+  bottom: 0;
+  clip-path: polygon(0 0, 8% 14%, 17% 1%, 27% 16%, 36% 2%, 45% 15%, 54% 0, 64% 16%, 73% 2%,
+    83% 15%, 92% 1%, 100% 14%, 100% 100%, 0 100%);
+}
+
+.ai-burst {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(ellipse at 50% 55%, rgb(255 226 160 / 95%) 0%,
+    rgb(255 200 110 / 45%) 30%, transparent 62%);
+  mix-blend-mode: screen;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-socks .ai-step {
+    animation: none;
+  }
+}

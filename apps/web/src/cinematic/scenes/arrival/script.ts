@@ -1,11 +1,14 @@
 /**
- * Act 4 of the intro as data (docs/INTRO.md shots 20 to 27): shot times, subtitles and cut
- * fades. Times are seconds from the start of the act; the set takes the act's start from the
- * timeline (its first shot, s20), so a longer chapter 1 moves it. Texts come from lines.ts.
+ * Act 4 of the intro as data (docs/INTRO.md chapter 7). The choreography of the arrival sets
+ * runs on act seconds (the v1 storyboard shots 20 to 27 below); every timeline shot of the
+ * chapter maps its own local time onto act time through knots (ARRIVAL_ACT), so the act timing
+ * lives in this one table: a longer shot slows or holds the act, a shot that ends early (the
+ * key toss) lands on the next shot's first knot, and beats fire at shot-local times derived
+ * from it (the doors in s21, the antenna in s25b). Words of the act are lettered from lines.ts
+ * by the shots themselves.
  */
-import { lineText } from '../../script/text';
 
-/** One shot of act 4. */
+/** One storyboard shot of the act's choreography. */
 export interface ArrivalShot {
   nr: number;
   startS: number;
@@ -15,15 +18,7 @@ export interface ArrivalShot {
   world: boolean;
 }
 
-/** One subtitle line. */
-export interface Subtitle {
-  speaker: string;
-  text: string;
-  startS: number;
-  endS: number;
-}
-
-/** Shots 20 to 27 in order, without gaps. */
+/** The act's choreography in storyboard shots 20 to 27, without gaps. */
 export const ARRIVAL_SHOTS: readonly ArrivalShot[] = [
   { nr: 20, startS: 0, durationS: 5, place: 'Baggage hall', world: false },
   { nr: 21, startS: 5, durationS: 4, place: 'Terminal exit', world: false },
@@ -41,25 +36,45 @@ export const ARRIVAL_WORLD_S = 37;
 export const ARRIVAL_PLAYABLE_S = 43;
 /** End of the act and of the intro. */
 export const ARRIVAL_END_S = 47;
+/** Act time at which the terminal doors start to open, and how long they take. */
+export const DOORS_OPEN = { atS: 6.3, forS: 0.8 } as const;
 
-/** Subtitle lines of the act; Gigi's lines are fiction and need his release. */
-export const ARRIVAL_SUBTITLES: readonly Subtitle[] = [
-  { speaker: 'GIGI', text: lineText('arrival.s22.welcome'), startS: 10.6, endS: 14.6 },
-  { speaker: 'GIGI', text: lineText('arrival.s23.essentials'), startS: 16.6, endS: 20.6 },
-  { speaker: 'GIGI', text: lineText('mg5.pre'), startS: 21.3, endS: 23.7 },
-  { speaker: 'GIGI', text: lineText('arrival.s24.navigator'), startS: 24.3, endS: 26.8 },
-  { speaker: 'GIGI', text: lineText('arrival.s25a.left'), startS: 27.6, endS: 30.3 },
-  { speaker: 'GIGI', text: lineText('arrival.s25c.later'), startS: 34.0, endS: 36.3 },
-  { speaker: 'GIGI', text: lineText('arrival.s27.flat'), startS: 43.2, endS: 46.8 },
-];
+/** Knots [shot seconds, act seconds] of one timeline shot. */
+type Knots = readonly (readonly [number, number])[];
 
 /**
- * Act time of the key toss as knots [shot seconds, act seconds]: CATCH! (mg5) runs Gigi's line
- * (act 21 to 22), then the slow-motion throw (act 22 to 24, the key in the hand at the end of
- * the hit window), then holds while a miss line is read; its result (mg5r) runs to the coast
- * road (act 27). Play shots may end early: the jump lands on the result's first knot.
+ * Act time of every timeline shot of chapter 7, as knots [shot seconds, act seconds]:
+ *
+ * - s20 belt, s21 doors, s22 the sign while the player walks out (a little slower than v1);
+ * - s23: Gigi lifts the case during the first line, pats the espresso machine during the
+ *   second, then holds with the key in his hand for "Ship something.";
+ * - mg5 (CATCH!): Gigi's line (act 21 to 22), the slow throw ending in the hand at the end of
+ *   the hit window, a hold while a miss line is read; mg5r runs to the coast road;
+ * - s25a to s25c: the three cuts of the coast road, each inside its camera's act range;
+ * - s26, s26b: the crane down to the follow camera, slow over the quote and the insets, so
+ *   the dissolve ends on the follow camera pose; s27 plays.
  */
-export const CATCH_ACT: Readonly<Record<string, readonly (readonly [number, number])[]>> = {
+export const ARRIVAL_ACT: Readonly<Record<string, Knots>> = {
+  s20: [
+    [0, 0],
+    [5, 5],
+  ],
+  s21: [
+    [0, 5],
+    [4.5, 9],
+  ],
+  s22: [
+    [0, 9],
+    [8.5, 16],
+  ],
+  s23: [
+    [0, 16],
+    [1, 16.6],
+    [3.4, 18.7],
+    [4.4, 19.2],
+    [6.6, 20.9],
+    [10, 21],
+  ],
   mg5: [
     [0, 21],
     [2.2, 22],
@@ -70,10 +85,40 @@ export const CATCH_ACT: Readonly<Record<string, readonly (readonly [number, numb
     [0, 24.3],
     [5, 27],
   ],
+  s25a: [
+    [0, 27],
+    [5.5, 30.45],
+  ],
+  s25b: [
+    [0, 30.5],
+    [4, 33.95],
+  ],
+  s25c: [
+    [0, 34],
+    [5, 36.95],
+  ],
+  s26: [
+    [0, 37],
+    [8, 41.2],
+  ],
+  s26b: [
+    [0, 41.2],
+    [8.5, 43],
+  ],
+  s27: [
+    [0, 43],
+    [4, 47],
+  ],
+};
+
+/** The key toss shots of ARRIVAL_ACT, as section B named them. */
+export const CATCH_ACT: Readonly<Record<'mg5' | 'mg5r', Knots>> = {
+  mg5: ARRIVAL_ACT.mg5,
+  mg5r: ARRIVAL_ACT.mg5r,
 };
 
 /** Piecewise linear value at x through knots, clamped at the ends. */
-function knotsAt(knots: readonly (readonly [number, number])[], x: number): number {
+function knotsAt(knots: Knots, x: number): number {
   if (x <= knots[0][0]) return knots[0][1];
   for (let i = 1; i < knots.length; i += 1) {
     const [x1, y1] = knots[i];
@@ -83,33 +128,51 @@ function knotsAt(knots: readonly (readonly [number, number])[], x: number): numb
   return knots[knots.length - 1][1];
 }
 
-/**
- * Act time of a timeline shot of the arrival set: v1 shots run from their storyboard shot's
- * start (sinceNrS: seconds since the first shot with that number began); the key toss shots
- * follow CATCH_ACT by their own local time.
- */
-export function arrivalActTime(
-  shotId: string,
-  nr: number,
-  localS: number,
-  sinceNrS: number,
-): number {
-  const knots = CATCH_ACT[shotId];
-  if (knots) return knotsAt(knots, localS);
-  const start = ARRIVAL_SHOTS.find((shot) => shot.nr === nr)?.startS ?? 0;
-  return start + sinceNrS;
+/** Slope of knots at x (act seconds per shot second); 0 outside them. */
+function knotsRate(knots: Knots, x: number): number {
+  for (let i = 1; i < knots.length; i += 1) {
+    const [x1, y1] = knots[i];
+    const [x0, y0] = knots[i - 1];
+    if (x >= x0 && x <= x1) return (y1 - y0) / Math.max(x1 - x0, 1e-9);
+  }
+  return 0;
 }
 
-/** The shot at time t, clamped to the act. */
+/** Act time of a timeline shot of chapter 7 at its local time (a shot not in the table: 0). */
+export function arrivalActTime(shotId: string, localS: number): number {
+  const knots = ARRIVAL_ACT[shotId];
+  return knots ? knotsAt(knots, localS) : 0;
+}
+
+/** How fast the act runs in a shot at its local time: act seconds per shot second. */
+export function arrivalActRate(shotId: string, localS: number): number {
+  const knots = ARRIVAL_ACT[shotId];
+  return knots ? knotsRate(knots, localS) : 1;
+}
+
+/** Shot-local time of a shot at which the act reaches actS, or null if the shot never does. */
+export function shotTimeOfAct(shotId: string, actS: number): number | null {
+  const knots = ARRIVAL_ACT[shotId];
+  if (!knots) return null;
+  for (let i = 1; i < knots.length; i += 1) {
+    const [x0, y0] = knots[i - 1];
+    const [x1, y1] = knots[i];
+    if (actS >= y0 && actS <= y1 && y1 > y0) return x0 + ((actS - y0) * (x1 - x0)) / (y1 - y0);
+  }
+  return null;
+}
+
+/** How far the terminal doors are open at an act time, 0 shut to 1 open (smooth). */
+export function doorsOpenAt(actS: number): number {
+  const k = Math.min(Math.max((actS - DOORS_OPEN.atS) / DOORS_OPEN.forS, 0), 1);
+  return k * k * (3 - 2 * k);
+}
+
+/** The storyboard shot at act time t, clamped to the act. */
 export function shotAt(t: number): ArrivalShot {
   let current = ARRIVAL_SHOTS[0];
   for (const shot of ARRIVAL_SHOTS) if (t >= shot.startS) current = shot;
   return current;
-}
-
-/** The subtitle on screen at time t, or null. */
-export function subtitleAt(t: number): Subtitle | null {
-  return ARRIVAL_SUBTITLES.find((line) => t >= line.startS && t < line.endS) ?? null;
 }
 
 /** Full-screen fades for the cuts: black into the tunnel, a white flash out of it. 0 to 1. */

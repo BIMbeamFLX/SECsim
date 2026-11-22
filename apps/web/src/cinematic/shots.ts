@@ -1,15 +1,16 @@
 /**
- * Shot list of the opening cinematic as data (docs/INTRO.md section 4). Chapter 1 (FLOOR 4)
- * is the comic of intro v2: pages of panels, lettering, the riddle card and the zine pages.
- * Chapters 2 to 7 are still the v1 shots with their subtitles, until sections B and C of the
- * build plan rebuild them. Change the story here, not in the engine; change words in
- * script/lines.ts, never here: every text is a line key.
+ * Shot list of the opening cinematic as data (docs/INTRO.md section 4): seven chapters of a
+ * motion comic, from the riddle card through the grey office, packing, the gate and its zine,
+ * seat 4A, the approach and the touchdown to the pickup and the handover. Studio shots are
+ * pages of panels with lettering; world shots are comic-lite pages over the game picture. Change
+ * the story here, not in the engine; change words in script/lines.ts, never here: every text is
+ * a line key.
  *
  * Studio sets use their own frame, metres, y up (see index.ts for the office layout). World
  * shots use the local world frame: x east, z south. A set can replace any track with
  * CinematicScene.track() or pose its own cameras per panel; the tracks here are the fallback.
  */
-import type { HandoverSpec, PanelSpec, ShotSpec, WarmView } from './engine/types';
+import type { HandoverSpec, PanelSpec, ShotSpec, TextCue, WarmView } from './engine/types';
 
 /** First playable second (INTRO.md section 7), also the target of a skip. */
 export const INTRO_HANDOVER: HandoverSpec = {
@@ -207,7 +208,8 @@ const CHAPTER_1: readonly ShotSpec[] = [
     saturation: 0,
     palette: 'noir',
     panels: [
-      { id: 'main', rect: 'full' },
+      // The pizza is kept for the thought balloon in the plane (s13).
+      { id: 'main', rect: 'full', keep: 'pizza', keepAt: 2.6 },
       { id: 'insert', rect: [0.64, 0.05, 0.32, 0.44], appear: 2.8 },
     ],
     text: [
@@ -566,36 +568,149 @@ const KEY_TOSS = {
   fov: 38,
 } as const;
 
-/** Chapters 3 to 7: the v1 shots, with v1 subtitles from lines.ts, until B and C land. */
-const CHAPTERS_3_TO_7: readonly ShotSpec[] = [
+/** Seconds of a zine page before its words count: the turn of the page before. */
+export const ZINE_TURN_S = 0.2;
+
+/** A zine page over the soft cabin: the cabin as a blurred still, the page as DOM. */
+const ZINE_PAGE: readonly PanelSpec[] = [
+  { id: 'bg', rect: 'splash', content: 'still', borderless: true, look: 'soft' },
+  { id: 'sheet', rect: [0.09, 0, 0.82, 1], content: 'dom' },
+];
+
+/**
+ * One page of the zine: it turns by itself after its reading time plus a page turn
+ * (ZINE_TURN_S), or earlier on a click, the right arrow or Enter; the left arrow goes back.
+ */
+function zinePage(id: string, text: readonly TextCue[], out: ShotSpec['out']): ShotSpec {
+  return {
+    id,
+    nr: 11,
+    chapter: 3,
+    durationS: 2,
+    scene: 'cabin',
+    stage: 'studio',
+    place: `Zine page ${id}`,
+    kind: 'page',
+    camera: CABIN_TRACK,
+    saturation: 0.2,
+    palette: 'zine',
+    panels: ZINE_PAGE,
+    advance: 'click',
+    // The page turns over the first moment; its words count from here (INTRO.md: zine).
+    textAt: ZINE_TURN_S,
+    text,
+    sfx: [{ at: 0.02, name: 'flip' }],
+    out,
+  };
+}
+
+/** Chapter 3 · THE GATE: the grey passenger, the alumnus, permission, the zine (act 2). */
+const CHAPTER_3: readonly ShotSpec[] = [
   {
     id: 's11',
     nr: 11,
     chapter: 3,
-    durationS: 9.8,
+    durationS: 7.5,
     scene: 'cabin',
     stage: 'studio',
-    place: 'Cabin, push-back',
-    camera: { kind: 'spline', path: [[-9000, 400, 9000]], look: [-7000, 300, 7000], fov: 50 },
-    saturation: 0.3,
+    place: 'Cabin at the gate',
+    camera: CABIN_TRACK,
+    saturation: 0.2,
     palette: 'gate',
-    fadeIn: { color: 'black', seconds: 0.6 },
     ambience: 'cabin',
+    panels: [
+      { id: 'main', rect: [0, 0, 1, 0.64] },
+      { id: 'brochure', rect: [0, 0.67, 0.49, 0.33], content: 'dom', appear: 0.4 },
+      { id: 'safety', rect: [0.51, 0.67, 0.49, 0.33], content: 'dom', appear: 0.4 },
+    ],
     text: [
-      { key: 'v1.s11.hello', at: 0.8, for: 1.6 },
-      { key: 'cabin.s11.pilot.1', at: 2.5, for: 3 },
-      // Moved here from v1 shot 13, which became the comic page s13 (until C2 rebuilds s11).
-      { key: 'cabin.s11.attendant', at: 5.8, for: 3.7 },
+      { key: 'cabin.s11.pilot.1', panel: 'main', anchor: 'GRILLE' },
+      { key: 'cabin.s11.attendant', panel: 'main', anchor: 'GRILLE' },
+      // The cover of the grey passenger's brochure; its product page is in the seat pocket.
+      { key: 'cabin.s11.brochure.1', panel: 'main', anchor: 'BROCHURE' },
+      // Drawn by the cabin set (art/insets.ts): brochure page and safety card.
+      { key: 'cabin.s11.brochure.2', prop: true },
+      { key: 'cabin.s11.brochure.fine', prop: true },
+      { key: 'cabin.s11.safety', prop: true },
+      { key: 'cabin.s11.seed', prop: true },
     ],
   },
+  {
+    id: 's11b',
+    nr: 11,
+    chapter: 3,
+    durationS: 6.5,
+    scene: 'cabin',
+    stage: 'studio',
+    place: 'Seat 4B: gm',
+    camera: CABIN_TRACK,
+    saturation: 0.2,
+    palette: 'gate',
+    // The ellipsis: the left panel is the empty seat, captured before he is there.
+    panels: [
+      { id: 'left', rect: [0, 0, 0.494, 1], content: 'still', stillAt: 0 },
+      { id: 'right', rect: [0.506, 0, 0.494, 1], appear: 0.9 },
+    ],
+    textAt: 1,
+    text: [
+      { key: 'cabin.s11b.gm', panel: 'right' },
+      { key: 'cabin.s11b.think', panel: 'right' },
+      { key: 'cabin.s11b.state', panel: 'right' },
+      { key: 'cabin.s11b.metoo', panel: 'right' },
+      { key: 'cabin.s11b.shirt', at: 1, panel: 'right', anchor: 'NEIGHBOUR_CHEST' },
+    ],
+  },
+  {
+    id: 's11c',
+    nr: 11,
+    chapter: 3,
+    durationS: 7,
+    scene: 'cabin',
+    stage: 'studio',
+    place: 'Permission',
+    camera: CABIN_TRACK,
+    saturation: 0.2,
+    palette: 'gate',
+    panels: FULL,
+    text: [{ key: 'cabin.s11c.delay', anchor: 'GRILLE' }, 'cabin.s11c.story'],
+    out: 'grow',
+  },
+  zinePage('z0', ['zine.z0.title', { key: 'zine.z0.sub', prop: true }], 'turn'),
+  zinePage(
+    'z1',
+    ['zine.z1.text', 'zine.z1.stamp', { key: 'zine.z1.margin', prop: true }],
+    'turn',
+  ),
+  zinePage('z2', ['zine.z2.text', 'zine.z2.door'], 'turn'),
+  zinePage(
+    'z3',
+    ['zine.z3.text', 'zine.z3.boats', { key: 'zine.z3.doors', prop: true }],
+    'turn',
+  ),
+  zinePage(
+    'z4',
+    [
+      'zine.z4.text',
+      { key: 'zine.z4.pumpkin', panel: 'sheet', anchor: 'PUMPKIN' },
+      'zine.z4.answer',
+    ],
+    'turn',
+  ),
+  zinePage('z5', ['zine.z5.text', 'zine.z5.rule', { key: 'zine.z5.small', prop: true }], 'turn'),
+  // The grey of the last photocopy carries over into the cloud deck.
+  zinePage('z6', ['zine.z6.text', 'zine.z6.stamp', { key: 'zine.z6.margin', prop: true }], 'match'),
+];
+
+/** Chapter 4 · SEAT 4A: above the grey, thinner slices, STACK!, SEAL! (act 2). */
+const CHAPTER_4: readonly ShotSpec[] = [
   {
     id: 's12',
     nr: 12,
     chapter: 4,
-    durationS: 7,
+    durationS: 6,
     scene: 'approach',
     stage: 'world',
-    place: 'Sky, above the clouds',
+    place: 'Above the grey',
     camera: {
       kind: 'spline',
       path: [
@@ -609,6 +724,17 @@ const CHAPTERS_3_TO_7: readonly ShotSpec[] = [
       fov: 50,
     },
     saturation: [0.3, 0.6],
+    palette: 'flight',
+    comic: 1,
+    letterbox: false,
+    panels: FULL,
+    textAt: 0.7,
+    text: [
+      { key: 'sky.s12.sfx', at: 0.4, pos: [0.5, 0.2] },
+      { key: 'sky.s12.permission', anchor: 'PILOT' },
+      { key: 'sky.s12.cute', anchor: 'NEIGHBOUR' },
+    ],
+    sfx: [{ at: 0.3, name: 'engine' }],
   },
   {
     id: 's13',
@@ -621,7 +747,19 @@ const CHAPTERS_3_TO_7: readonly ShotSpec[] = [
     camera: CABIN_TRACK,
     saturation: 0.7,
     palette: 'flight',
-    panels: FULL,
+    panels: [
+      { id: 'main', rect: 'full' },
+      // The grey office pizza of s05c in the player's thought balloon (a drawing after a jump).
+      {
+        id: 'thought',
+        rect: [0.55, 0.01, 0.2, 0.34],
+        shape: 'round',
+        content: 'still',
+        from: 'pizza',
+        look: 'thought',
+        appear: 0.3,
+      },
+    ],
     text: [
       { key: 'cabin.s13.tin', prop: true },
       'cabin.s13.pizza',
@@ -767,36 +905,43 @@ const CHAPTERS_3_TO_7: readonly ShotSpec[] = [
     ],
     out: 'iris',
   },
+];
+
+/** Chapter 5 · APPROACH: the window opens, local time is yours, a pirate ship (act 2). */
+const CHAPTER_5: readonly ShotSpec[] = [
   {
     id: 's14',
     nr: 14,
     chapter: 5,
-    durationS: 8,
+    durationS: 10,
     scene: 'cabin',
     stage: 'studio',
-    place: 'Cabin window, first look',
-    camera: {
-      kind: 'spline',
-      path: [
-        [-9000, 1100, 7000],
-        [-8200, 1050, 6400],
-      ],
-      look: [500, 700, -3000],
-      fov: 42,
-      ease: 'linear',
-    },
+    place: 'Cabin window, local time',
+    camera: CABIN_TRACK,
     saturation: [0.7, 1],
     palette: 'madeira',
     music: 'INTRO_ISLAND',
+    // The window is a round panel: the clock of s03 and the bay of s26 rhyme with it.
+    panels: [{ id: 'window', rect: 'full', shape: 'round' }],
+    text: [
+      // Over the closed shade; both announcements are gone for the last two seconds.
+      { key: 'cabin.s14.upright', anchor: 'GRILLE', until: 4.35 },
+      { key: 'cabin.s14.sfx.shade', at: 4.45, panel: 'page', pos: [0.5, 0.1] },
+      { pause: 0.4 },
+      { key: 'cabin.s14.pa', anchor: 'GRILLE', until: 8.05 },
+      { key: 'cabin.s14.sfx.beat', at: 8.2, panel: 'page', pos: [0.84, 0.86] },
+    ],
+    sfx: [{ at: 4.45, name: 'whoosh' }],
+    out: 'grow',
   },
   {
     id: 's15',
     nr: 15,
     chapter: 5,
-    durationS: 10,
+    durationS: 8.5,
     scene: 'approach',
     stage: 'world',
-    place: 'South coast, long lens',
+    place: 'A pirate ship?',
     camera: {
       kind: 'spline',
       path: [
@@ -811,12 +956,26 @@ const CHAPTERS_3_TO_7: readonly ShotSpec[] = [
       ease: 'linear',
     },
     saturation: 1,
+    palette: 'madeira',
+    comic: 1,
+    letterbox: false,
     ambience: 'island',
-    text: [
-      { key: 'sky.s15.ask', at: 3, for: 2.6 },
-      { key: 'sky.s15.normal', at: 6, for: 3 },
+    panels: [
+      { id: 'main', rect: 'wide' },
+      { id: 'lens', rect: [0.75, 0.48, 0.23, 0.5], shape: 'round', content: 'dom', appear: 1.6 },
     ],
+    textAt: 1.8,
+    text: [
+      { key: 'sky.s15.ask', anchor: 'PASSENGER' },
+      { key: 'sky.s15.normal', anchor: 'NEIGHBOUR' },
+      { key: 'sky.s15.ours', anchor: 'NEIGHBOUR' },
+    ],
+    out: 'turn',
   },
+];
+
+/** Chapter 6 · TOUCHDOWN: crosswind, short final, touchdown, the clap, see you on deck. */
+const CHAPTER_6: readonly ShotSpec[] = [
   {
     id: 's16',
     nr: 16,
@@ -825,23 +984,28 @@ const CHAPTERS_3_TO_7: readonly ShotSpec[] = [
     scene: 'cabin',
     stage: 'studio',
     place: 'Cabin, crosswind',
-    camera: {
-      kind: 'spline',
-      path: [[9000, 300, -1000]],
-      look: [12800, 80, -4100],
-      fov: 50,
-      shake: 0.04,
-    },
+    camera: CABIN_TRACK,
     saturation: 1,
     palette: 'madeira',
     ambience: 'cabin',
-    text: [{ key: 'cabin.s16.pa', at: 0.8, for: 3.6 }],
+    panels: [
+      { id: 'cups', rect: [0, 0, 0.494, 1] },
+      { id: 'tower', rect: [0.506, 0, 0.494, 1] },
+    ],
+    text: [
+      { key: 'cabin.s16.sfx', at: 0.6, panel: 'page', pos: [0.5, 0.12] },
+      { key: 'cabin.s16.pa', panel: 'cups', anchor: 'GRILLE' },
+    ],
+    sfx: [{ at: 0.6, name: 'whoosh' }],
+    // Behind the studio canvas the world draws the view of s17: no stall at the cut.
+    prewarm: 's17',
+    out: 'match',
   },
   {
     id: 's17',
     nr: 17,
     chapter: 6,
-    durationS: 7,
+    durationS: 5,
     scene: 'approach',
     stage: 'world',
     place: 'Under the runway',
@@ -855,7 +1019,14 @@ const CHAPTERS_3_TO_7: readonly ShotSpec[] = [
       fov: 60,
     },
     saturation: 1,
+    palette: 'madeira',
+    comic: 1,
+    letterbox: false,
     ambience: 'island',
+    panels: [{ id: 'main', rect: [0.16, 0, 0.68, 1] }],
+    textAt: 0,
+    text: [{ key: 'sky.s17.sfx', at: 1.3, panel: 'page', pos: [0.5, 0.26] }],
+    sfx: [{ at: 1.1, name: 'engine' }],
   },
   {
     id: 's18',
@@ -867,46 +1038,108 @@ const CHAPTERS_3_TO_7: readonly ShotSpec[] = [
     place: 'Runway, touchdown',
     camera: { kind: 'spline', path: [[12990, 64, -4150]], look: [13040, 61, -4190], fov: 35 },
     saturation: 1,
+    palette: 'madeira',
+    comic: 1,
+    letterbox: false,
+    panels: [{ id: 'main', rect: [0, 0.16, 1, 0.68] }],
+    textAt: 0,
+    text: [{ key: 'sky.s18.sfx', at: 1.3, panel: 'page', pos: [0.62, 0.84] }],
+    sfx: [{ at: 1.3, name: 'screech' }],
   },
   {
     id: 's19',
     nr: 19,
     chapter: 6,
-    durationS: 6,
+    durationS: 7,
     scene: 'cabin',
     stage: 'studio',
-    place: 'Cabin, applause',
-    camera: { kind: 'spline', path: [[13200, 70, -4300]], look: [13600, 65, -4600], fov: 50 },
+    place: 'Cabin, the clap',
+    camera: CABIN_TRACK,
     saturation: 1,
     palette: 'madeira',
     ambience: 'cabin',
-    text: [
-      { key: 'cabin.s19.ask', at: 1, for: 2 },
-      { key: 'cabin.s19.pilot', at: 3.4, for: 2.5 },
+    panels: [
+      { id: 'main', rect: 'full' },
+      { id: 'seat', rect: [0.69, 0.55, 0.28, 0.42], appear: 2.2 },
     ],
-    fadeOut: { color: 'black', seconds: 0.5 },
+    text: [
+      { key: 'cabin.s19.sfx', at: 0.4, panel: 'page', pos: [0.5, 0.1] },
+      'cabin.s19.ask',
+      'cabin.s19.sats',
+      { key: 'cabin.s19.pilot', anchor: 'GRILLE' },
+    ],
+    sfx: [
+      { at: 0.4, name: 'applause' },
+      { at: 2, name: 'applause' },
+      { at: 3.5, name: 'applause' },
+    ],
   },
   {
+    id: 's19b',
+    nr: 19,
+    chapter: 6,
+    durationS: 8.5,
+    scene: 'cabin',
+    stage: 'studio',
+    place: 'See you on deck',
+    camera: CABIN_TRACK,
+    saturation: 1,
+    palette: 'madeira',
+    panels: [
+      { id: 'top', rect: [0, 0, 1, 0.62] },
+      { id: 'socks', rect: [0, 0.65, 1, 0.35], content: 'dom', appear: 4.9 },
+    ],
+    text: [
+      { key: 'cabin.s19b.agents', panel: 'top' },
+      { key: 'cabin.s19b.where', panel: 'top' },
+      { key: 'cabin.s19b.deck', panel: 'top' },
+      { key: 'cabin.s19b.think', panel: 'socks' },
+    ],
+    out: 'turn',
+  },
+];
+
+/** A world shot of chapter 7 in comic-lite: the live picture in the page, insets as DOM. */
+function pickup(spec: Omit<ShotSpec, 'chapter' | 'scene' | 'stage' | 'saturation'>): ShotSpec {
+  return {
+    chapter: 7,
+    scene: 'arrival',
+    stage: 'world',
+    saturation: 1,
+    palette: 'madeira',
+    comic: 1,
+    // The comic-lite page replaces the cinema bars, and none slide in at the handover.
+    letterbox: false,
+    ...spec,
+  };
+}
+
+/** Chapter 7 · PICKUP: unclaimed, the doors, the sign, CATCH!, the coast, the bay (act 3). */
+const CHAPTER_7: readonly ShotSpec[] = [
+  pickup({
     id: 's20',
     nr: 20,
-    chapter: 7,
     durationS: 5,
-    scene: 'arrival',
-    stage: 'world',
-    place: 'Baggage hall',
+    place: 'Baggage hall: unclaimed',
     camera: { kind: 'spline', path: [[12450, 62, -4500]], look: [12500, 58, -4520], fov: 45 },
-    saturation: 1,
-    fadeIn: { color: 'black', seconds: 0.5 },
     ambience: 'none',
-  },
-  {
+    panels: FULL,
+    textAt: 0.5,
+    text: [
+      { key: 'arrival.s20.sfx', at: 0.2, pos: [0.3, 0.72] },
+      { key: 'arrival.s20.last', place: 'top-left' },
+      { key: 'arrival.s20.hat', place: 'bottom-right', anchor: 'BOWLER' },
+    ],
+    sfx: [
+      { at: 0.2, name: 'klonk' },
+      { at: 1.5, name: 'klonk' },
+    ],
+  }),
+  pickup({
     id: 's21',
     nr: 21,
-    chapter: 7,
-    durationS: 4,
-    scene: 'arrival',
-    stage: 'world',
-    place: 'Terminal exit',
+    durationS: 4.5,
+    place: 'Terminal doors',
     camera: {
       kind: 'spline',
       path: [
@@ -916,17 +1149,24 @@ const CHAPTERS_3_TO_7: readonly ShotSpec[] = [
       look: [12470, 59, -4420],
       fov: 50,
     },
-    saturation: 1,
     ambience: 'island',
-  },
-  {
+    // The doors tear the page open: the paper above and below parts with them.
+    panels: [
+      { id: 'main', rect: 'full' },
+      { id: 'break', rect: 'splash', content: 'dom', borderless: true },
+    ],
+    textAt: 0.9,
+    text: [
+      { key: 'arrival.s21.sfx', at: 1.45, panel: 'page', pos: [0.5, 0.4] },
+      { key: 'arrival.s21.cap', place: 'bottom-left' },
+    ],
+    sfx: [{ at: 1.45, name: 'doors' }],
+  }),
+  pickup({
     id: 's22',
     nr: 22,
-    chapter: 7,
-    durationS: 7,
-    scene: 'arrival',
-    stage: 'world',
-    place: 'Forecourt, Gigi',
+    durationS: 8.5,
+    place: 'Forecourt: the sign',
     camera: {
       kind: 'spline',
       path: [
@@ -936,35 +1176,42 @@ const CHAPTERS_3_TO_7: readonly ShotSpec[] = [
       look: [12476, 59, -4440],
       fov: 45,
     },
-    saturation: 1,
-    text: [{ key: 'arrival.s22.welcome', at: 1.6, for: 4 }],
-  },
-  {
+    panels: [
+      { id: 'main', rect: 'full' },
+      { id: 'sign', rect: [0.02, 0.6, 0.2, 0.37], content: 'dom', appear: 5.4 },
+      { id: 'ring', rect: [0.235, 0.6, 0.2, 0.37], content: 'dom', appear: 5.7 },
+    ],
+    textAt: 0.6,
+    text: [
+      // On the trailer (assets/trailer.ts, arrival/extras.ts).
+      { key: 'arrival.s22.crate', prop: true },
+      { key: 'arrival.s22.espresso', prop: true },
+      { key: 'arrival.s22.node', prop: true },
+      'arrival.s22.welcome',
+      'arrival.s22.seal',
+      { key: 'arrival.s22.sfx', at: 5.4, panel: 'sign', pos: [0.5, 0.12] },
+    ],
+    sfx: [{ at: 5.4, name: 'kling' }],
+  }),
+  pickup({
     id: 's23',
     nr: 23,
-    chapter: 7,
-    durationS: 5,
-    scene: 'arrival',
-    stage: 'world',
-    place: 'Forecourt, loading',
+    durationS: 10,
+    place: 'Forecourt: essentials',
     camera: { kind: 'spline', path: [[12468, 60, -4448]], look: [12478, 59, -4440], fov: 40 },
-    saturation: 1,
-    text: [{ key: 'arrival.s23.essentials', at: 0.6, for: 4 }],
-  },
-  {
+    panels: FULL,
+    text: ['arrival.s23.cables', 'arrival.s23.essentials', 'arrival.s23.ship'],
+  }),
+  pickup({
     id: 'mg5',
     nr: 24,
-    chapter: 7,
     durationS: 8,
-    scene: 'arrival',
-    stage: 'world',
     place: 'CATCH!',
     kind: 'play',
     minigame: { id: 'catch', role: 'play' },
     camera: KEY_TOSS,
-    saturation: 1,
     letterbox: false,
-    // Comic lettering over the world (balloons at Gigi): the first world shot with it.
+    // Comic lettering over the world (balloons at Gigi).
     textStyle: 'comic',
     textAt: 0.33,
     text: [
@@ -976,31 +1223,24 @@ const CHAPTERS_3_TO_7: readonly ShotSpec[] = [
       { key: 'mg5.sfx.hit', prop: true },
       { key: 'mg5.sfx.miss', prop: true },
     ],
-  },
-  {
+  }),
+  pickup({
     id: 'mg5r',
     nr: 24,
-    chapter: 7,
     durationS: 5,
-    scene: 'arrival',
-    stage: 'world',
     place: 'CATCH! result: island time',
     kind: 'result',
     minigame: { id: 'catch', role: 'result' },
     camera: KEY_TOSS,
-    saturation: 1,
     letterbox: false,
     textStyle: 'comic',
     text: [{ key: 'mg5.result.fob', place: 'bottom-left' }, 'arrival.s24.navigator'],
-  },
-  {
+  }),
+  pickup({
     id: 's25a',
     nr: 25,
-    chapter: 7,
-    durationS: 3.5,
-    scene: 'arrival',
-    stage: 'world',
-    place: 'Coast road, high crane',
+    durationS: 5.5,
+    place: 'Coast road, the other left',
     camera: {
       kind: 'spline',
       path: [
@@ -1010,17 +1250,19 @@ const CHAPTERS_3_TO_7: readonly ShotSpec[] = [
       look: [5900, 160, 1700],
       fov: 45,
     },
-    saturation: 1,
-    text: [{ key: 'arrival.s25a.left', at: 0.6, for: 2.7 }],
-  },
-  {
+    panels: [{ id: 'main', rect: 'wide' }],
+    text: [
+      { key: 'arrival.s25a.sfx', at: 0.3, pos: [0.18, 0.78] },
+      'arrival.s25a.left',
+      'arrival.s25a.maps',
+    ],
+    sfx: [{ at: 0.3, name: 'engine' }],
+  }),
+  pickup({
     id: 's25b',
     nr: 25,
-    chapter: 7,
-    durationS: 3.5,
-    scene: 'arrival',
-    stage: 'world',
-    place: 'Coast road, side track',
+    durationS: 4,
+    place: 'Coast road, arguing',
     camera: {
       kind: 'spline',
       path: [
@@ -1034,16 +1276,19 @@ const CHAPTERS_3_TO_7: readonly ShotSpec[] = [
       fov: 40,
       ease: 'linear',
     },
-    saturation: 1,
-  },
-  {
+    panels: [{ id: 'main', rect: 'wide' }],
+    text: [
+      'arrival.s25b.arguing',
+      // The bump: an antenna jumps out of the crate (arrival/script.ts, act 31.86).
+      { key: 'arrival.s25c.sfx', at: 1.57, pos: [0.36, 0.74] },
+    ],
+    sfx: [{ at: 1.57, name: 'clatter' }],
+  }),
+  pickup({
     id: 's25c',
     nr: 25,
-    chapter: 7,
-    durationS: 3,
-    scene: 'arrival',
-    stage: 'world',
-    place: 'Coast road, tunnel mouth',
+    durationS: 5,
+    place: 'Coast road, much later',
     camera: {
       kind: 'spline',
       path: [
@@ -1054,32 +1299,68 @@ const CHAPTERS_3_TO_7: readonly ShotSpec[] = [
       fov: 50,
       ease: 'linear',
     },
-    saturation: 1,
-    text: [{ key: 'arrival.s25c.later', at: 0, for: 2.2 }],
+    panels: [
+      { id: 'main', rect: 'wide' },
+      { id: 'antenna', rect: [0.03, 0.6, 0.3, 0.37], content: 'dom', appear: 0.2 },
+    ],
+    text: ['arrival.s25c.later', 'arrival.s25c.priorities'],
     fadeOut: { color: 'black', seconds: 0.6 },
-  },
-  {
+  }),
+  pickup({
     id: 's26',
     nr: 26,
-    chapter: 7,
-    durationS: 6,
-    scene: 'arrival',
-    stage: 'world',
-    place: 'Funchal east edge',
+    durationS: 8,
+    place: 'Funchal bay: time is life',
     camera: {
       kind: 'keys',
       heights: 'ground',
       keys: [
         { at: 0, position: [2300, 28, 960], look: [2180, 6, 935], fov: 55 },
-        { at: 4, position: [2214, 5, 940], look: [2198, 1.2, 938], fov: 50, ease: 'outCubic' },
-        { at: 6, position: [2209, 3.25, 938], look: [2200, 1.15, 938], fov: 50 },
+        { at: 8, position: [2214, 5, 940], look: [2198, 1.2, 938], fov: 50, ease: 'outCubic' },
       ],
     },
-    saturation: 1,
     fadeIn: { color: 'white', seconds: 0.7 },
     stageRider: true,
     hold: 'hold.tunnel',
-  },
+    panels: [{ id: 'main', rect: 'splash', borderless: true }],
+    textAt: 0.9,
+    text: [
+      { key: 'arrival.s26.sfx', at: 0.15, pos: [0.5, 0.18] },
+      // The riddle of c00, answered: Momo's quote with its source (script/quotes.ts).
+      { key: 'quote.momo.q1', place: 'top' },
+    ],
+    sfx: [{ at: 0.1, name: 'whoosh' }],
+  }),
+  pickup({
+    id: 's26b',
+    nr: 26,
+    durationS: 8.5,
+    place: 'Funchal bay: same seal',
+    camera: {
+      kind: 'keys',
+      heights: 'ground',
+      keys: [
+        { at: 0, position: [2214, 5, 940], look: [2198, 1.2, 938], fov: 50 },
+        { at: 8.5, position: [2209, 3.25, 938], look: [2200, 1.15, 938], fov: 50 },
+      ],
+    },
+    // The comic dissolves into the game look over the last 2 s: frames slide off, the screen
+    // and the grain fade; s27 starts in the normal game look without a cut.
+    dissolveS: 2,
+    panels: [
+      { id: 'main', rect: 'splash', borderless: true },
+      { id: 'phone', rect: [0.03, 0.4, 0.19, 0.55], content: 'dom', appear: 0.2 },
+      { id: 'lens', rect: [0.77, 0.46, 0.21, 0.5], shape: 'round', content: 'dom', appear: 0.7 },
+    ],
+    text: [
+      { key: 'arrival.s26b.sfx', at: 0.25, panel: 'phone', pos: [0.5, 0.06] },
+      { key: 'arrival.s26b.note', prop: true },
+      { key: 'arrival.s26b.same', place: 'top-left' },
+      { key: 'arrival.s26b.cohort', place: 'top-left' },
+    ],
+    sfx: [{ at: 0.25, name: 'phone' }],
+    out: 'open',
+  }),
   {
     id: 's27',
     nr: 27,
@@ -1098,4 +1379,12 @@ const CHAPTERS_3_TO_7: readonly ShotSpec[] = [
 ];
 
 /** All shots in order. */
-export const INTRO_SHOTS: readonly ShotSpec[] = [...CHAPTER_1, ...CHAPTER_2, ...CHAPTERS_3_TO_7];
+export const INTRO_SHOTS: readonly ShotSpec[] = [
+  ...CHAPTER_1,
+  ...CHAPTER_2,
+  ...CHAPTER_3,
+  ...CHAPTER_4,
+  ...CHAPTER_5,
+  ...CHAPTER_6,
+  ...CHAPTER_7,
+];

@@ -123,7 +123,7 @@ describe('timeline', () => {
         saturation: [0.2, 1],
         fadeIn: { color: 'white', seconds: 1 },
         fadeOut: { color: 'black', seconds: 1 },
-        text: [{ key: 'v1.s11.hello', at: 1, for: 1.5 }],
+        text: [{ key: 'cabin.s19.pilot', at: 1, for: 1.5 }],
       }),
     ]);
     expect(saturationAt(timeline, 1)).toBe(0);
@@ -135,8 +135,11 @@ describe('timeline', () => {
     expect(fadeAt(timeline, 4).alpha).toBe(0);
     expect(fadeAt(timeline, 5.5)).toEqual({ color: 'black', alpha: 0.5 });
     expect(subtitleAt(timeline, 2.9)).toBeNull();
-    expect(subtitleAt(timeline, 3.2)).toEqual({ speaker: 'PILOT', text: 'Good afternoon.' });
-    expect(subtitleAt(timeline, 4.5)).toBeNull();
+    expect(subtitleAt(timeline, 3.2)).toEqual({
+      speaker: 'PILOT',
+      text: "Thank you. I'm here all week.",
+    });
+    expect(subtitleAt(timeline, 5.4)).toBeNull();
   });
 
   it('slides the cinema bars only where the setting changes', () => {

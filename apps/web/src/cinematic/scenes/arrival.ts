@@ -1,8 +1,10 @@
 /**
- * Act 4 of the intro (docs/INTRO.md shots 20 to 27): baggage hall, terminal exit, Gigi with
- * the orange scooter and the trailer, key toss, coast road montage, then the bay world and the
- * handover to play. The sets stand in a host scene (the game world, for real backdrop and
- * light) or in an own scene with own lights. update(t) poses everything for act time t.
+ * Act 4 of the intro (docs/INTRO.md chapter 7): baggage hall, terminal exit, Gigi with the
+ * orange scooter, the trailer and a sign with the player's seal, key toss, coast road montage,
+ * then the bay world and the handover to play. The sets stand in a host scene (the game world,
+ * for real backdrop and light) or in an own scene with own lights. update(t) poses everything
+ * for act time t; the engine entry maps each timeline shot onto act time (arrival/script.ts)
+ * and draws the comic insets of the chapter (art/insets.ts).
  */
 import {
   Color,
@@ -34,11 +36,27 @@ import { SCOOTER } from '../../vehicles/config';
 import { loadScooterModel, SCOOTER_NODES, type ScooterModel } from '../../vehicles/model';
 import { createRiderRig, type RiderRig } from '../../vehicles/rider';
 import { createTrailerFollower, type TowPose, type TrailerFollower } from '../../vehicles/trailer';
+import {
+  createAntenna,
+  createDoorBreak,
+  createLens,
+  createPhoneNote,
+  createRing,
+  createSign,
+} from '../art/insets';
 import { createTrailerModel, TRAILER_NODES, type TrailerModel } from '../assets/trailer';
 import type { Anchor, CinematicContext, CinematicScene } from '../engine/types';
 import { whenApproachSettled } from './approach';
 import { arrivalIsland } from './approach/island';
 import { COAST, createCoastRoad } from './arrival/coastroad';
+import {
+  createBeltBowler,
+  createNodeBox,
+  createSealSign,
+  type DressedSuitcase,
+  dressSuitcase,
+  type SealSign,
+} from './arrival/extras';
 import { createForecourt, FORECOURT, type ForecourtSet } from './arrival/forecourt';
 import { type ArmGestures, createArmGestures } from './arrival/gesture';
 import { type GroundAt, loadBackdropGround } from './arrival/ground';
@@ -52,11 +70,11 @@ import {
   ARRIVAL_PLAYABLE_S,
   ARRIVAL_SHOTS,
   ARRIVAL_WORLD_S,
+  arrivalActRate,
   arrivalActTime,
+  doorsOpenAt,
   fadeAt,
   shotAt,
-  type Subtitle,
-  subtitleAt,
 } from './arrival/script';
 
 export { ARRIVAL_END_S, ARRIVAL_PLAYABLE_S, ARRIVAL_SHOTS, ARRIVAL_WORLD_S };
@@ -95,7 +113,6 @@ export interface ArrivalFrame {
   playable: boolean;
   /** Camera pose in the frame of the scene; null in shot 27 (follow camera). */
   camera: PhotoPose | null;
-  subtitle: Subtitle | null;
   fade: { black: number; white: number };
 }
 
@@ -109,8 +126,10 @@ export interface ArrivalScene {
   readonly durationS: number;
   /** Pose the sets for act time t (seconds); dt advances the animation clips. */
   update(t: number, dt: number): ArrivalFrame;
-  /** World position of a head or hand for lettering and CATCH!: GIGI, PLAYER, HAND. */
+  /** World position for lettering and CATCH!: GIGI, PLAYER, HAND, BOWLER, SIGN. */
   anchor(id: string): Vector3 | null;
+  /** Put a seal on Gigi's sign (the player's, from SEAL!, or the default). */
+  setSeal(seed: string): void;
   dispose(): void;
 }
 
@@ -363,9 +382,16 @@ export function createArrivalScene(options: ArrivalSceneOptions = {}): ArrivalSc
   scooterHolder.name = 'arrival-scooter';
   const trailer: TrailerModel = createTrailerModel();
   const suitcase: Suitcase = createSuitcase(kit);
+  const dressed: DressedSuitcase = dressSuitcase(kit, suitcase);
   const key = createKey(kit);
   key.scale.setScalar(1.6);
-  forecourtAnchor.add(scooterHolder, trailer.object, suitcase.object, key);
+  const bowler = createBeltBowler(kit);
+  const sign: SealSign = createSealSign(kit);
+  forecourtAnchor.add(scooterHolder, trailer.object, suitcase.object, key, bowler, sign.mesh);
+  const nodeBox = createNodeBox(kit);
+  nodeBox.position.set(-0.06, 0.365, 0.02);
+  nodeBox.rotation.y = 0.25;
+  trailer.node(TRAILER_NODES.crate).add(nodeBox);
   const gigi: CharacterAvatar = createCharacterAvatar({
     name: 'gigi',
     url: `${baseUrl}models/gigi.glb`,
@@ -481,7 +507,7 @@ export function createArrivalScene(options: ArrivalSceneOptions = {}): ArrivalSc
 
     // Doors open when the builder comes near.
     const walk = samplePath(BUILDER_PATH, t);
-    forecourt.setDoors(smooth((t - 6.3) / 0.8));
+    forecourt.setDoors(doorsOpenAt(t));
 
     // Builder: walks out, waits, catches the key, walks to the scooter.
     gigiArms.restore();
@@ -536,16 +562,38 @@ export function createArrivalScene(options: ArrivalSceneOptions = {}): ArrivalSc
       gigi.tick(animDt, 0);
     }
 
+    // Gigi's sign with the player's seal, held up from the doors until he loads the case.
+    const signUp = t >= 5 && t < 16.3;
+    sign.mesh.visible = signUp;
+    if (signUp) {
+      const fx = Math.sin(gigiYaw);
+      const fz = Math.cos(gigiYaw);
+      sign.mesh.position.set(gigi.object.position.x + fx * 0.36, 1.22,
+        gigi.object.position.z + fz * 0.36);
+      sign.mesh.rotation.set(-0.12, gigiYaw, 0);
+      for (const side of [-1, 1] as const) {
+        toWorld(sign.mesh, side * 0.22, -0.06, 0, temp);
+        gigiArms.reach(side > 0 ? 'left' : 'right', temp, 1);
+      }
+    }
+
     // Suitcase: on the belt, rolled out, parked, lifted into the trailer.
     suitcase.object.visible = true;
     const slot = trailer.node(TRAILER_NODES.suitcaseSlot).getWorldPosition(world);
     forecourtAnchor.worldToLocal(local.copy(slot));
+    dressed.wag(t, t < 5 || t > 17.2 ? 1 : 0.3);
+    bowler.visible = t < 5;
     if (t < 5) {
       const total = 2 * 6.4 + 2 * Math.PI * 1.15;
-      const point = forecourt.beltPoint((6.4 + 1.15 * Math.PI + 1.5 + t * 0.55) / total);
+      const u = (6.4 + 1.15 * Math.PI + 1.5 + t * 0.55) / total;
+      const point = forecourt.beltPoint(u);
       suitcase.object.position.set(point.x, point.y, point.z);
       suitcase.object.rotation.set(0, point.heading + Math.PI / 2, 0);
       suitcase.setHandle(0);
+      // A lone bowler circles on the belt ahead of it (nearer the camera), unclaimed.
+      const hat = forecourt.beltPoint(u + 1.3 / total);
+      bowler.position.set(hat.x, hat.y + 0.005, hat.z);
+      bowler.rotation.set(0, hat.heading + 0.6, 0);
     } else if (t < 12.6) {
       const right = { x: -Math.cos(builderYaw), z: Math.sin(builderYaw) };
       const back = { x: -Math.sin(builderYaw), z: -Math.cos(builderYaw) };
@@ -729,7 +777,6 @@ export function createArrivalScene(options: ArrivalSceneOptions = {}): ArrivalSc
     update(t: number, dt: number): ArrivalFrame {
       const shot = shotAt(t);
       const fade = fadeAt(t);
-      const subtitle = subtitleAt(t);
       let camera: PhotoPose | null = null;
       if (!shot.world) {
         root.visible = true;
@@ -750,11 +797,18 @@ export function createArrivalScene(options: ArrivalSceneOptions = {}): ArrivalSc
       }
       lastT = t;
       return { shot: shot.nr, world: shot.world, playable: t >= ARRIVAL_PLAYABLE_S, camera,
-        subtitle, fade };
+        fade };
+    },
+    setSeal(seed: string): void {
+      sign.setSeal(seed);
     },
     anchor(id: string): Vector3 | null {
       if (!root.visible) return null;
       if (id === 'HAND') return builderArms.hand('right', new Vector3());
+      if (id === 'BOWLER') return bowler.visible ? bowler.getWorldPosition(new Vector3()) : null;
+      if (id === 'SIGN') {
+        return sign.mesh.visible ? sign.mesh.getWorldPosition(new Vector3()) : null;
+      }
       const figure = id === 'GIGI' ? gigi : id === 'PLAYER' ? builder : null;
       if (!figure) return null;
       const head = figure.object.getWorldPosition(new Vector3());
@@ -810,6 +864,18 @@ export function createScene(): CinematicScene {
   let context: CinematicContext | null = null;
   /** Act time of the last frame, for the animation step of the next. */
   let lastActS = -1;
+  /** Drawn insets of the chapter by 'shot.panel', built once (the seal ones per seed). */
+  const insets = new Map<string, HTMLElement>();
+  const doors = { view: null as ReturnType<typeof createDoorBreak> | null };
+  let insetSeed = '';
+  const inset = (key: string, build: () => HTMLElement): HTMLElement => {
+    let node = insets.get(key);
+    if (!node) {
+      node = build();
+      insets.set(key, node);
+    }
+    return node;
+  };
   return {
     id: 'arrival',
     get camera(): PerspectiveCamera | null {
@@ -835,12 +901,14 @@ export function createScene(): CinematicScene {
     },
     update(timeS: number, dt: number): void {
       if (!act || !context) return;
-      // Act time from the shot on the timeline (key toss shots map their own; see script.ts).
+      // Act time from the shot on the timeline (one table, arrival/script.ts). The clips run on
+      // the frame time, slowed with the act, so a held act still breathes.
       const { shot, localS } = context.locate(timeS);
-      const first = context.shots.find((item) => item.nr === shot.nr) ?? shot;
-      const actS = arrivalActTime(shot.id, shot.nr, localS, timeS - first.startS);
-      const step = dt > 0 && lastActS >= 0 ? Math.min(Math.max(actS - lastActS, 0), 0.1) : 0;
+      const actS = arrivalActTime(shot.id, localS);
+      const rate = Math.min(Math.max(arrivalActRate(shot.id, localS), 0.35), 1);
+      const step = dt > 0 && lastActS >= 0 && actS >= lastActS ? Math.min(dt, 0.1) * rate : 0;
       lastActS = actS;
+      act.setSeal(context.results().glyphSeed);
       const frame = act.update(actS, step);
       filming = frame.camera !== null && !frame.playable;
       const pose = frame.camera;
@@ -858,15 +926,50 @@ export function createScene(): CinematicScene {
     anchor(id: string): Anchor | null {
       const position = act?.anchor(id) ?? null;
       if (!position) return null;
-      return id === 'HAND'
-        ? { position, radiusM: 0.06 }
-        : { position, radiusM: 0.16, face: true };
+      if (id === 'HAND') return { position, radiusM: 0.06 };
+      if (id === 'BOWLER' || id === 'SIGN') return { position, radiusM: 0.12 };
+      return { position, radiusM: 0.16, face: true };
     },
     faces: (): readonly string[] => ['GIGI', 'PLAYER'],
+    page(shotId: string, panelId: string, localS: number): HTMLElement | null {
+      const key = `${shotId}.${panelId}`;
+      const seed = context?.results().glyphSeed ?? '';
+      if (seed !== insetSeed) {
+        // The player's seal changed (SEAL! ended): draw the sign and the ring anew.
+        insetSeed = seed;
+        for (const id of ['s22.sign', 's22.ring']) {
+          insets.get(id)?.remove();
+          insets.delete(id);
+        }
+      }
+      switch (key) {
+        case 's21.break': {
+          doors.view ??= createDoorBreak();
+          doors.view.update(doorsOpenAt(arrivalActTime('s21', localS)));
+          return doors.view.element;
+        }
+        case 's22.sign':
+          return inset(key, () => createSign(seed));
+        case 's22.ring':
+          return inset(key, () => createRing(seed));
+        case 's25c.antenna':
+          return inset(key, createAntenna);
+        case 's26b.phone':
+          return inset(key, createPhoneNote);
+        case 's26b.lens':
+          return inset(key, createLens);
+        default:
+          return null;
+      }
+    },
     dispose(): void {
       act?.dispose();
       act = null;
       context = null;
+      for (const node of insets.values()) node.remove();
+      insets.clear();
+      doors.view?.element.remove();
+      doors.view = null;
     },
   };
 }

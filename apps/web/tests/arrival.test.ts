@@ -12,16 +12,19 @@ import {
 } from '../src/cinematic/scenes/arrival/handover';
 import { COAST } from '../src/cinematic/scenes/arrival/coastroad';
 import {
+  ARRIVAL_ACT,
   ARRIVAL_END_S,
   ARRIVAL_PLAYABLE_S,
   ARRIVAL_SHOTS,
-  ARRIVAL_SUBTITLES,
   ARRIVAL_WORLD_S,
+  arrivalActRate,
   arrivalActTime,
   CATCH_ACT,
+  DOORS_OPEN,
+  doorsOpenAt,
   fadeAt,
   shotAt,
-  subtitleAt,
+  shotTimeOfAct,
 } from '../src/cinematic/scenes/arrival/script';
 import { coastScooterX, samplePath } from '../src/cinematic/scenes/arrival';
 import { buildTimeline, locate } from '../src/cinematic/engine/timeline';
@@ -47,13 +50,18 @@ describe('arrival script', () => {
     expect(shotAt(ARRIVAL_PLAYABLE_S).nr).toBe(27);
   });
 
-  it('takes the act time from the shots: continuous, never backwards, ending the intro', () => {
+  it('takes the act time from one table: continuous, never backwards, ending the intro', () => {
     const timeline = buildTimeline(INTRO_SHOTS);
     const arrival = timeline.shots.filter((shot) => shot.scene === 'arrival');
+    // Every timeline shot of the chapter has its knots, and the knots span its whole length.
+    expect(arrival.map((shot) => shot.id).sort()).toEqual(Object.keys(ARRIVAL_ACT).sort());
+    for (const shot of arrival) {
+      const knots = ARRIVAL_ACT[shot.id];
+      expect(knots[knots.length - 1][0], shot.id).toBeCloseTo(shot.durationS, 6);
+    }
     const actAt = (timeS: number): number => {
       const { shot, localS } = locate(timeline, timeS);
-      const first = arrival.find((item) => item.nr === shot.nr) ?? shot;
-      return arrivalActTime(shot.id, shot.nr, localS, timeS - first.startS);
+      return arrivalActTime(shot.id, localS);
     };
     expect(actAt(arrival[0].startS)).toBe(0);
     expect(actAt(timeline.durationS)).toBeCloseTo(ARRIVAL_END_S, 6);
@@ -64,25 +72,30 @@ describe('arrival script', () => {
       if (last >= 0) expect(act - last, `t ${t.toFixed(2)}`).toBeLessThan(0.11);
       last = act;
     }
+    // The dissolve ends on the first playable act second; the handover shot plays it.
+    const before = arrival[arrival.length - 2];
+    expect(arrivalActTime(before.id, before.durationS)).toBe(ARRIVAL_PLAYABLE_S);
     // The key toss: Gigi's line, the slow throw ending in the hand, the result to the road.
-    expect(arrivalActTime('mg5', 24, 0, 0)).toBe(21);
-    expect(arrivalActTime('mg5', 24, 5.4, 0)).toBe(24);
-    expect(arrivalActTime('mg5r', 24, 5, 0)).toBe(27);
+    expect(arrivalActTime('mg5', 0)).toBe(21);
+    expect(arrivalActTime('mg5', 5.4)).toBe(24);
+    expect(arrivalActTime('mg5r', 5)).toBe(27);
     expect(CATCH_ACT.mg5r[0][1]).toBe(CATCH_ACT.mg5[CATCH_ACT.mg5.length - 1][1]);
+    expect(arrivalActRate('s23', 8)).toBeLessThan(0.1);
+    expect(arrivalActRate('s20', 2)).toBeCloseTo(1, 9);
   });
 
-  it('keeps subtitles short, readable, apart and free of banned words', () => {
-    let end = 0;
-    for (const line of ARRIVAL_SUBTITLES) {
-      expect(line.text.length).toBeLessThanOrEqual(42);
-      expect(line.endS - line.startS).toBeGreaterThanOrEqual(1.5);
-      expect(line.startS).toBeGreaterThanOrEqual(end);
-      expect(line.text).toMatch(/^[\x20-\x7e]+$/);
-      expect(line.text.toLowerCase()).not.toMatch(/blockchain|crypto|vespa/);
-      end = line.endS;
-    }
-    expect(subtitleAt(12)?.text).toBe('There you are. Welcome to Madeira.');
-    expect(subtitleAt(8)).toBeNull();
+  it('fires the beats of the act at their cues: doors in s21, the antenna in s25b', () => {
+    const shot = (id: string) => INTRO_SHOTS.find((item) => item.id === id);
+    const doors = shotTimeOfAct('s21', DOORS_OPEN.atS) ?? -1;
+    const fsssh = shot('s21')?.sfx?.find((cue) => cue.name === 'doors')?.at;
+    expect(Math.abs((fsssh as number) - doors)).toBeLessThanOrEqual(0.1);
+    expect(doorsOpenAt(DOORS_OPEN.atS)).toBe(0);
+    expect(doorsOpenAt(DOORS_OPEN.atS + DOORS_OPEN.forS)).toBe(1);
+    const bumpAct = 27 + (coastScooterX(27) - COAST.bumpX) / 14;
+    const bump = shotTimeOfAct('s25b', bumpAct) ?? -1;
+    const clatter = shot('s25b')?.sfx?.find((cue) => cue.name === 'clatter')?.at;
+    expect(bump).toBeGreaterThan(0);
+    expect(Math.abs((clatter as number) - bump)).toBeLessThanOrEqual(0.1);
   });
 
   it('fades to black into the tunnel and flashes white out of it', () => {

@@ -24,8 +24,9 @@ import {
 } from 'three';
 import { textures } from '../../render/textures';
 import { islandControl, type IslandControl } from '../../world/layers/backdrop/switch';
-import { type Airliner, createAirliner } from '../assets/airliner';
-import type { CinematicContext, CinematicScene } from '../engine/types';
+import { createLens } from '../art/insets';
+import { AIRLINER, type Airliner, createAirliner } from '../assets/airliner';
+import type { Anchor, CinematicContext, CinematicScene } from '../engine/types';
 import { type AirportPatch, loadAirportPatch } from './approach/airport';
 import {
   CLIMB,
@@ -81,6 +82,17 @@ function smokeTexture(): Texture | null {
   return texture;
 }
 
+/**
+ * Points on the airliner the balloons of the world shots point at, plane frame (nose -z): the
+ * pilot speaks from the cockpit, the passengers from a window ahead of the wing.
+ */
+export const PLANE_ANCHORS: Readonly<Record<string, readonly [number, number, number]>> = {
+  PILOT: [0, 1.1, -AIRLINER.lengthM / 2 + 2.6],
+  NEIGHBOUR: [AIRLINER.fuselageRadiusM, 0.45, -6.5],
+  PASSENGER: [AIRLINER.fuselageRadiusM, 0.45, -3.5],
+  PLANE: [0, 0, -2],
+};
+
 /** Tyre smoke sprites at touchdown, two trails. */
 const SMOKE_PUFFS = 24;
 
@@ -119,6 +131,7 @@ export function createScene(): CinematicScene {
   let collageFrame: boolean | null = null;
   const smokeJitter: { x: number; y: number; z: number; w: number }[] = [];
   let current: FlightPose | null = null;
+  let lens: HTMLElement | null = null;
   const shot: Shot = { position: new Vector3(), look: new Vector3(), fov: 50 };
   const tmp = new Vector3();
   const tmp2 = new Vector3();
@@ -360,8 +373,20 @@ export function createScene(): CinematicScene {
       }
       plane.object.updateMatrixWorld(true);
     },
+    anchor(id: string): Anchor | null {
+      const local = PLANE_ANCHORS[id] ?? PLANE_ANCHORS.PLANE;
+      if (!plane || !plane.object.visible) return null;
+      const position = new Vector3(...local).applyMatrix4(plane.object.matrixWorld);
+      return { position, radiusM: id === 'PLANE' ? AIRLINER.lengthM * 0.2 : 2.2 };
+    },
+    page(shotId: string, panelId: string): HTMLElement | null {
+      if (shotId === 's15' && panelId === 'lens') return (lens ??= createLens());
+      return null;
+    },
     dispose(): void {
       disposed = true;
+      lens?.remove();
+      lens = null;
       // The game plays on the collage: show it and free the real island.
       if (control?.select('collage')) control.release('real');
       control = null;

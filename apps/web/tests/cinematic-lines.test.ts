@@ -7,6 +7,7 @@ import { fitsLimit, WRAP_LIMITS, wrapWords } from '../src/cinematic/script/layou
 import { fillTemplate, LINE_BY_KEY, LINES, line } from '../src/cinematic/script/lines';
 import {
   isFilled,
+  isQuoteSlot,
   QUOTES,
   quoteCredit,
   quoteText,
@@ -222,7 +223,9 @@ describe('the intro script against the shot list', () => {
 
   it('names only existing lines in shots, prompts, holds and hints', () => {
     for (const item of INTRO_SHOTS) {
-      for (const key of cueKeys(item.text)) expect(LINE_BY_KEY.has(key), key).toBe(true);
+      for (const key of cueKeys(item.text)) {
+        expect(LINE_BY_KEY.has(key) || isQuoteSlot(key), key).toBe(true);
+      }
       const prompt = item.prompt;
       if (prompt) {
         const chips = prompt.chips ?? [];

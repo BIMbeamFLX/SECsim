@@ -151,6 +151,23 @@ export function seatedGeometry(): BufferGeometry {
   return merge(parts);
 }
 
+/**
+ * What a Grey Gentleman leaves on a seat when he has dissolved (s19): his bowler, brim down on
+ * y = 0, and the unlit cigar beside it. One geometry with vertex colours.
+ */
+export function leftBehindGeometry(): BufferGeometry {
+  const cigar = new CylinderGeometry(0.011, 0.012, 0.12, 8);
+  cigar.rotateZ(Math.PI / 2);
+  cigar.rotateY(0.5);
+  cigar.translate(0.19, 0.012, 0.06);
+  return merge([...bowler(-0.005), tint(cigar, TONES.cigar)]);
+}
+
+/** A bowler alone, brim down on y = 0 (the one that circles the baggage belt, s20). */
+export function hatGeometry(): BufferGeometry {
+  return merge(bowler(-0.005));
+}
+
 /** The Grey Gentlemen of the set: standing ones (instanced) and the seated one. */
 export interface GreyGentlemen {
   readonly standing: InstancedMesh;

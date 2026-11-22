@@ -2,6 +2,8 @@ import { BoxGeometry, Group, Mesh, MeshStandardMaterial, PerspectiveCamera, Scen
 import { describe, expect, it } from 'vitest';
 import {
   buildTimeline,
+  comicAt,
+  cuesAt,
   isComicText,
   locate,
   subtitleAt,
@@ -10,7 +12,7 @@ import type { WorldHost } from '../src/cinematic/engine/types';
 import type { HandoverTarget } from '../src/cinematic/scenes/arrival/handover';
 import { mergeStaticMeshes } from '../src/cinematic/scenes/arrival/merge';
 import { arrivalHooks, arrivalPlan, isArrivalHost } from '../src/cinematic/scenes/arrival/plan';
-import { ARRIVAL_SUBTITLES, arrivalActTime } from '../src/cinematic/scenes/arrival/script';
+import { arrivalActTime } from '../src/cinematic/scenes/arrival/script';
 import { packingCut } from '../src/cinematic/scenes/packing';
 import { INTRO_SHOTS } from '../src/cinematic/shots';
 import type { Road, WorldLocation } from '../src/world/format';
@@ -68,27 +70,31 @@ function arrivalHost(calls: string[]): WorldHost {
 }
 
 describe('intro integration', () => {
-  it('shows the arrival subtitles at the times of the arrival script', () => {
+  it('letters every line of the pickup in the comic and keeps the game subtitle for s27', () => {
     const timeline = buildTimeline(INTRO_SHOTS);
-    // Each arrival shot runs on its own act time; find the timeline second of an act second.
     const arrival = timeline.shots.filter((shot) => shot.scene === 'arrival');
-    const actAt = (timeS: number): number => {
-      const { shot, localS } = locate(timeline, timeS);
-      const first = arrival.find((item) => item.nr === shot.nr) ?? shot;
-      return arrivalActTime(shot.id, shot.nr, localS, timeS - first.startS);
-    };
-    let checked = 0;
-    for (const line of ARRIVAL_SUBTITLES) {
-      const middle = (line.startS + line.endS) / 2;
-      let timeS = arrival[0].startS;
-      while (timeS < timeline.durationS && actAt(timeS) < middle) timeS += 0.01;
-      const shot = locate(timeline, timeS).shot;
-      // CATCH! and its result letter Gigi's lines as balloons over the world.
-      if (isComicText(shot)) continue;
-      expect(subtitleAt(timeline, timeS)?.text, line.text).toBe(line.text);
-      checked += 1;
+    for (const shot of arrival) {
+      if (shot.handover) {
+        expect(isComicText(shot), shot.id).toBe(false);
+        expect(subtitleAt(timeline, shot.startS + 1)?.text).toBe(
+          'Your flat is down there. Mind the trailer.',
+        );
+        continue;
+      }
+      expect(isComicText(shot), shot.id).toBe(true);
+      // Over the world the comic-lite page is on until the dissolve.
+      expect(comicAt(timeline, shot.startS + 0.1), shot.id).toBe(1);
+      for (let t = 0; t < shot.durationS; t += 0.5) {
+        expect(subtitleAt(timeline, shot.startS + t), shot.id).toBeNull();
+      }
+      for (const cue of shot.cues.filter((item) => !item.glance && !item.prop && !item.byGame)) {
+        const on = cuesAt(shot, cue.atS + 0.01, null).some((item) => item.key === cue.key);
+        expect(on, `${shot.id} ${cue.key}`).toBe(true);
+      }
     }
-    expect(checked).toBeGreaterThanOrEqual(ARRIVAL_SUBTITLES.length - 2);
+    // The act runs on: the first arrival shot starts it, every shot maps onto it.
+    expect(arrivalActTime(arrival[0].id, 0)).toBe(0);
+    expect(locate(timeline, arrival[0].startS).shot.id).toBe('s20');
   });
 
   it('opens on the card without 3D and holds the first office shot for the studio sets', () => {

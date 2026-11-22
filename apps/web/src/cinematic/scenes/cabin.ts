@@ -1,47 +1,76 @@
 /**
- * Cabin set: window seat in a passenger plane (shots 11, 13, 14, 16 and 19 of `docs/INTRO.md`).
- * Own scene and light. The view outside comes from the approach set, registered with
- * provideWindowView() (cabin/window.ts) or set directly with setWindowView(); without it painted
- * plates stand in. Every pose is a function of (shot, t), so the director can seek and skip.
+ * Cabin set: window seat in a passenger plane (chapters 3 to 6 of `docs/INTRO.md`). Own scene
+ * and light. The view outside comes from the approach set, registered with provideWindowView()
+ * (cabin/window.ts) or set directly with setWindowView(); without it painted plates stand in.
+ * v1 storyboard numbers pose the light, plates and crowd; the v2 shots (gate, zine, flight,
+ * crosswind, clap) pose cameras, figures and props by shot id. Every pose is a function of
+ * (shot, t), so the director can seek and skip.
  */
 import {
+  BoxGeometry,
+  CanvasTexture,
   Color,
+  CylinderGeometry,
   DirectionalLight,
+  ExtrudeGeometry,
   HalfFloatType,
   HemisphereLight,
   Matrix4,
+  Mesh,
+  MeshStandardMaterial,
   PerspectiveCamera,
   PMREMGenerator,
   Scene,
+  Shape,
+  SRGBColorSpace,
   type Texture,
   Vector3,
   WebGLRenderTarget,
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import {
+  createBrochure,
+  createPizzaThought,
+  createSafetyCard,
+  createSocks,
+} from '../art/insets';
 import { adaptSeekSet } from '../engine/adapters';
+import { cuesAt } from '../engine/timeline';
 import type { Anchor, CinematicContext as EngineContext, SceneFactory } from '../engine/types';
+import { lineText } from '../script/text';
+import { createZinePage, ZINE_PAGES, type ZinePage, type ZinePageId } from '../zine/pages';
 import { BISCUIT_MAX, buildCabin, type CabinParts } from './cabin/build';
 import {
   biscuitCount,
+  bowlerOnSeat,
   CABIN_CAMERA,
   CABIN_PANEL_CAMERA,
   CABIN_SHOTS,
   clapAt,
   crosswind,
+  GREY_SEAT,
+  greyPassenger,
   handsUp,
   moodAt,
   neighbourHead,
+  neighbourSeated,
   neighbourVisible,
   type Plate,
+  panelRoll,
   plateAt,
   playerHead,
   POV_SHOTS,
   playerVisible,
+  ROW_Z,
   rainAt,
+  SEAT,
+  SEAT_X,
   SPEAKER_GRILLE,
   shadeOpen,
   storyBiscuits,
+  storyShade,
   WINDOW_VIEW,
+  zineOnLap,
 } from './cabin/layout';
 import { paintPlate } from './cabin/plates';
 import { windowViewProvider } from './cabin/window';
@@ -49,6 +78,7 @@ import { disposeTree } from './office/build';
 import type { CinematicContext, CinematicSet } from './office/contract';
 import { type Figure, loadBuilder } from './office/figure';
 import { rainUniforms } from './office/glass';
+import { createGreyGentlemen, type GreyGentlemen, leftBehindGeometry } from './office/grey';
 import { placeMatrix } from './office/kit';
 import type { CameraMove } from './office/layout';
 import { toTexture } from './office/screens';
@@ -63,12 +93,62 @@ export const CABIN_EXPOSURE = 0.85;
 export interface CabinSet extends CinematicSet {
   /** Fixed view outside the window (wins over a registered provider); null to release it. */
   setWindowView(texture: Texture | null): void;
-  /** The intro v2 shot being filmed (its id and local time) and the rebuilt tower's height. */
-  setStory(shotId: string, t: number, towerHeight: number): void;
+  /**
+   * The intro v2 shot being filmed (its id and local time), the rebuilt tower's height and the
+   * invitations declined in the office (the paler the Grey Gentleman in 2C).
+   */
+  setStory(shotId: string, t: number, towerHeight: number, declined?: number): void;
   /** Camera of a v2 panel ('shot.panel'), posed, or null for the v1 camera. */
   panelCamera(shotId: string, panelId: string, aspect: number): PerspectiveCamera | null;
-  /** Head or prop for lettering: NEIGHBOUR, PLAYER, GRILLE. */
+  /** Head or prop for lettering: NEIGHBOUR, NEIGHBOUR_CHEST, PLAYER, GRILLE, BROCHURE. */
   anchor(id: string): Anchor | null;
+}
+
+/** Neighbour v2's tint: the orange hoodie of a returning alumnus (no likeness of anyone). */
+const NEIGHBOUR_TINT = { body: [2.6, 1.7, 1.0] as [number, number, number] };
+
+/** The paper pirate hat folded from an old zine: a flat bicorne, points left and right. */
+function paperHat(): Mesh {
+  const shape = new Shape();
+  shape.moveTo(-0.17, 0);
+  shape.quadraticCurveTo(0, 0.04, 0.17, 0);
+  shape.lineTo(0.02, 0.13);
+  shape.lineTo(-0.02, 0.13);
+  shape.closePath();
+  const geometry = new ExtrudeGeometry(shape, { depth: 0.05, bevelEnabled: false });
+  geometry.translate(0, 0, -0.025);
+  const mesh = new Mesh(geometry, new MeshStandardMaterial({ color: 0xe9e4d8, roughness: 0.9 }));
+  mesh.name = 'cabin-paper-hat';
+  mesh.castShadow = true;
+  return mesh;
+}
+
+/** The neighbour's orange biscuit tin with its label (lines.ts). */
+function biscuitTin(): Mesh {
+  const canvas = typeof document === 'undefined' ? null : document.createElement('canvas');
+  let map: Texture | null = null;
+  if (canvas) {
+    canvas.width = 512;
+    canvas.height = 96;
+    const g = canvas.getContext('2d');
+    if (g) {
+      g.fillStyle = '#f7931a';
+      g.fillRect(0, 0, 512, 96);
+      g.fillStyle = '#141414';
+      g.font = '700 40px system-ui, sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(lineText('cabin.s13.tin'), 256, 50, 480);
+      map = new CanvasTexture(canvas);
+      map.colorSpace = SRGBColorSpace;
+    }
+  }
+  const mesh = new Mesh(
+    new CylinderGeometry(0.06, 0.06, 0.075, 28),
+    new MeshStandardMaterial({ color: map ? 0xffffff : 0xf7931a, map, roughness: 0.4 }),
+  );
+  mesh.name = 'cabin-biscuit-tin';
+  return mesh;
 }
 
 /**
@@ -120,7 +200,15 @@ export function createCabinSet(): CabinSet {
   let target: WebGLRenderTarget | null = null;
   const plates = new Map<Plate, Texture>();
   const cursor = { shot: 11, t: 0 };
-  const story = { shot: '', t: 0, tower: 10 };
+  const story = { shot: '', t: 0, tower: 10, declined: 0 };
+  let grey: GreyGentlemen | null = null;
+  let leftBehind: Mesh | null = null;
+  let lapZine: Mesh | null = null;
+  let tin: Mesh | null = null;
+  let hat: Mesh | null = null;
+  let standing: Figure | null = null;
+  /** Extra yaw of the seated neighbour's head this frame (the hat turns with it). */
+  let neighbourYaw = 0;
   const panelCameras = new Map<string, PerspectiveCamera>();
   let clock = 0;
   const hemi = new HemisphereLight(0xeef2f8, 0xb3aa9a, 0.9);
@@ -202,6 +290,38 @@ export function createCabinSet(): CabinSet {
     hands.instanceMatrix.needsUpdate = true;
   }
 
+  /** Grey passenger, what he leaves behind, the zine on the lap, the tin (v2 shots). */
+  function poseStory(): void {
+    const id = story.shot;
+    const fade = id ? greyPassenger(id, story.declined) : null;
+    if (grey) {
+      grey.seat(fade === null ? null : { x: SEAT_X[GREY_SEAT.col], z: ROW_Z[GREY_SEAT.row] + 0.04,
+        yaw: Math.PI });
+      if (fade !== null) grey.setFade(fade);
+    }
+    if (leftBehind) leftBehind.visible = bowlerOnSeat(id);
+    if (lapZine) lapZine.visible = zineOnLap(id);
+    if (tin) tin.visible = id.length > 0 && !zineOnLap(id);
+  }
+
+  /** The paper hat sits on the neighbour who is on screen, seated or standing. */
+  function placeHat(): void {
+    if (!hat) return;
+    const seated = neighbour?.object.visible ? neighbour : null;
+    const figure = standing?.object.visible ? standing : seated;
+    const head = figure?.model.joints.head;
+    hat.visible = !!head && story.shot.length > 0;
+    if (!head || !figure || !hat.visible) return;
+    head.getWorldPosition(hat.position);
+    parts?.root.worldToLocal(hat.position);
+    const yaw = figure.object.rotation.y + (figure === neighbour ? neighbourYaw : 0);
+    // On top of the hood, a little towards the face (the head joint sits at the neck).
+    hat.position.x += Math.sin(yaw) * 0.04;
+    hat.position.z += Math.cos(yaw) * 0.04;
+    hat.position.y += 0.2;
+    hat.rotation.set(0, yaw, 0.05);
+  }
+
   function poseProps(shot: number, t: number, lean: number): void {
     if (!parts) return;
     const { cups, coffee, biscuits, biscuitBase: base } = parts;
@@ -236,6 +356,33 @@ export function createCabinSet(): CabinSet {
       ctx = context;
       parts = buildCabin(plateTexture('apron'));
       scene.add(parts.root);
+      grey = createGreyGentlemen(1);
+      parts.root.add(grey.seated);
+      leftBehind = new Mesh(
+        leftBehindGeometry(),
+        new MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.85 }),
+      );
+      leftBehind.name = 'cabin-left-behind';
+      leftBehind.position.set(SEAT_X[GREY_SEAT.col] - 0.04, SEAT.panY + 0.06,
+        ROW_Z[GREY_SEAT.row] + 0.02);
+      leftBehind.rotation.y = 0.4;
+      leftBehind.visible = false;
+      parts.root.add(leftBehind);
+      lapZine = new Mesh(
+        new BoxGeometry(0.15, 0.008, 0.21),
+        new MeshStandardMaterial({ color: 0xf7931a, roughness: 0.7 }),
+      );
+      lapZine.name = 'cabin-lap-zine';
+      lapZine.position.set(parts.playerSeat.x + 0.06, 0.66, parts.playerSeat.z - 0.3);
+      lapZine.rotation.set(-0.5, 0.25, 0);
+      parts.root.add(lapZine);
+      tin = biscuitTin();
+      tin.position.set(parts.biscuitBase.x + 0.13, SEAT.trayY + 0.048, parts.biscuitBase.z - 0.02);
+      tin.visible = false;
+      parts.root.add(tin);
+      hat = paperHat();
+      hat.visible = false;
+      parts.root.add(hat);
       const pmrem = new PMREMGenerator(context.renderer);
       const room = new RoomEnvironment();
       env = pmrem.fromScene(room, 0.04);
@@ -245,9 +392,10 @@ export function createCabinSet(): CabinSet {
       sun.position.set(-8, 3.5, -3);
       sun.target.position.set(0, 1, 0);
       scene.add(hemi, sun, sun.target);
-      const [p, n] = await Promise.allSettled([
+      const [p, n, up] = await Promise.allSettled([
         loadBuilder(context.baseUrl, true),
-        loadBuilder(context.baseUrl, true, { body: [2.6, 1.7, 1.0] }, 0.4),
+        loadBuilder(context.baseUrl, true, NEIGHBOUR_TINT, 0.4),
+        loadBuilder(context.baseUrl, false, NEIGHBOUR_TINT, 0.8),
       ]);
       const seatFigure = (f: Figure, seat: { x: number; y: number; z: number }): void => {
         f.object.position.set(seat.x, seat.y - f.hipHeightM + 0.07, seat.z);
@@ -261,6 +409,14 @@ export function createCabinSet(): CabinSet {
       if (n.status === 'fulfilled') {
         neighbour = n.value;
         seatFigure(neighbour, parts.neighbourSeat);
+      }
+      if (up.status === 'fulfilled') {
+        // s19b: he stands in the aisle beside row 4, facing the player at the window.
+        standing = up.value;
+        standing.object.position.set(-0.14, 0, ROW_Z[4] - 0.04);
+        standing.object.rotation.y = -Math.PI / 2;
+        standing.object.visible = false;
+        parts.root.add(standing.object);
       }
       set.seek(cursor.shot, cursor.t);
     },
@@ -280,9 +436,11 @@ export function createCabinSet(): CabinSet {
       scene.environmentIntensity = 0.35 * mood.ambient;
       parts.strips.color.setRGB(1, 0.95, 0.86).multiplyScalar(shot === 11 ? 0.7 : 1.1);
       applyView(shot, t);
-      parts.heroShade.scale.y = Math.max(0.03, 1 - shadeOpen(shot, t));
+      const shade = storyShade(story.shot, story.t) ?? shadeOpen(shot, t);
+      parts.heroShade.scale.y = Math.max(0.03, 1 - shade);
       posePassengers(shot, t);
       poseProps(shot, t, wind.lean);
+      poseStory();
       if (player) {
         player.object.visible = playerVisible(shot) && !POV_SHOTS.has(story.shot);
         // In the v2 shots of chapter 4 the player is awake and talks to the neighbour.
@@ -291,10 +449,16 @@ export function createCabinSet(): CabinSet {
         player.setHeadTurn(h.yaw, h.roll, h.pitch);
       }
       if (neighbour) {
-        neighbour.object.visible = neighbourVisible(shot);
-        const h = neighbourHead(shot, t);
+        const v2 = story.shot.length > 0;
+        neighbour.object.visible = v2
+          ? neighbourSeated(story.shot, story.t)
+          : neighbourVisible(shot);
+        const h = v2 && story.shot.startsWith('s11') ? { yaw: 0.3, roll: 0, pitch: 0.05 }
+          : neighbourHead(shot, t);
         neighbour.setHeadTurn(h.yaw, h.roll, h.pitch);
+        neighbourYaw = h.yaw;
       }
+      if (standing) standing.object.visible = story.shot === 's19b';
     },
 
     update(dt: number): void {
@@ -304,6 +468,8 @@ export function createCabinSet(): CabinSet {
       rainUniforms(parts.sideGlass).uTime.value = clock;
       player?.update(dt);
       neighbour?.update(dt);
+      if (standing?.object.visible) standing.update(dt);
+      placeHat();
       drawOutside();
     },
 
@@ -317,11 +483,12 @@ export function createCabinSet(): CabinSet {
       applyView(cursor.shot, cursor.t);
     },
 
-    setStory(shotId: string, t: number, towerHeight: number): void {
+    setStory(shotId: string, t: number, towerHeight: number, declined = 0): void {
       const v2 = Object.keys(CABIN_PANEL_CAMERA).some((key) => key.startsWith(`${shotId}.`));
       story.shot = v2 ? shotId : '';
       story.t = t;
       story.tower = towerHeight;
+      story.declined = declined;
     },
 
     panelCamera(shotId: string, panelId: string, aspect: number): PerspectiveCamera | null {
@@ -336,6 +503,8 @@ export function createCabinSet(): CabinSet {
       cam.position.set(...pose.pos);
       cam.up.set(0, 1, 0);
       cam.lookAt(...pose.target);
+      const roll = panelRoll(shotId, panelId, ctx?.reducedMotion ?? false);
+      if (roll !== 0) cam.rotateZ(roll);
       if (cam.fov !== pose.fov || Math.abs(cam.aspect - aspect) > 1e-4) {
         cam.fov = pose.fov;
         cam.aspect = aspect;
@@ -353,17 +522,42 @@ export function createCabinSet(): CabinSet {
         p.y += 0.06;
         return { position: p, radiusM: 0.13, face: true };
       };
-      if (id === 'NEIGHBOUR') return head(neighbour);
-      if (id === 'PLAYER') return head(player);
+      if (id === 'NEIGHBOUR') return head(standing?.object.visible ? standing : neighbour);
+      if (id === 'PLAYER') {
+        // Seen through the player's eyes (s19b): the voice comes from below the panel.
+        if (story.shot === 's19b') {
+          return { position: new Vector3(-1.06, 0.74, ROW_Z[4] - 0.22), radiusM: 0.02 };
+        }
+        return head(player);
+      }
       if (id === 'GRILLE') return { position: new Vector3(...SPEAKER_GRILLE), radiusM: 0.05 };
+      if (id === 'NEIGHBOUR_CHEST') {
+        const at = head(neighbour);
+        if (!at) return null;
+        const chest = at.position.clone().add(new Vector3(0.02, -0.42, -0.12));
+        return { position: chest, radiusM: 0.05 };
+      }
+      if (id === 'BROCHURE') {
+        const x = SEAT_X[GREY_SEAT.col];
+        const z = ROW_Z[GREY_SEAT.row] - 0.32;
+        return { position: new Vector3(x, SEAT.panY + 0.2, z), radiusM: 0.06 };
+      }
       return null;
     },
 
     dispose(): void {
       player?.dispose();
       neighbour?.dispose();
+      standing?.dispose();
+      grey?.dispose();
       player = null;
       neighbour = null;
+      standing = null;
+      grey = null;
+      leftBehind = null;
+      lapZine = null;
+      tin = null;
+      hat = null;
       // Uniform textures are not freed by disposeTree: a fixed view stays with its owner.
       if (parts) disposeTree(parts.root, [...plates.values()]);
       plates.clear();
@@ -384,9 +578,20 @@ export function createCabinSet(): CabinSet {
 
 /** Faces each v2 panel keeps free of balloons. */
 const CABIN_FACES: Readonly<Record<string, readonly string[]>> = {
+  's11.main': ['PLAYER'],
+  's11b.left': ['PLAYER'],
+  's11b.right': ['PLAYER', 'NEIGHBOUR'],
+  's11c.main': ['PLAYER', 'NEIGHBOUR'],
   's13.main': ['PLAYER', 'NEIGHBOUR'],
   'mg4r.cabin': ['PLAYER', 'NEIGHBOUR'],
+  's19.main': ['PLAYER', 'NEIGHBOUR'],
+  's19b.top': ['NEIGHBOUR'],
 };
+
+/** True for a zine page id. */
+function isZinePage(id: string): id is ZinePageId {
+  return (ZINE_PAGES as readonly string[]).includes(id);
+}
 
 /**
  * Engine entry: the cabin as a studio CinematicScene. The v1 shots (11, 14, 16, 19) pose by
@@ -396,6 +601,17 @@ export const createScene: SceneFactory = () => {
   const set = createCabinSet();
   const base = adaptSeekSet('cabin', () => set)();
   let ctx: EngineContext | null = null;
+  const zines = new Map<ZinePageId, ZinePage>();
+  const drawn = new Map<string, HTMLElement>();
+  /** A drawn DOM panel, built once. */
+  const once = (key: string, build: () => HTMLElement): HTMLElement => {
+    let node = drawn.get(key);
+    if (!node) {
+      node = build();
+      drawn.set(key, node);
+    }
+    return node;
+  };
   return {
     ...base,
     id: 'cabin',
@@ -406,12 +622,42 @@ export const createScene: SceneFactory = () => {
     update(timeS: number, dt: number): void {
       if (ctx) {
         const { shot, localS } = ctx.locate(timeS);
-        set.setStory(shot.id, localS, ctx.results().towerHeight);
+        const results = ctx.results();
+        set.setStory(shot.id, localS, results.towerHeight, results.declined);
       }
       base.update(timeS, dt);
     },
     panelCamera: (shotId, panelId, _localS, aspect) => set.panelCamera(shotId, panelId, aspect),
     anchor: (id) => set.anchor(id),
     faces: (shotId, panelId) => CABIN_FACES[`${shotId}.${panelId}`] ?? [],
+    page(shotId, panelId, localS): HTMLElement | null {
+      if (isZinePage(shotId) && panelId === 'sheet') {
+        let page = zines.get(shotId);
+        if (!page) {
+          page = createZinePage(shotId, { thumb: true });
+          zines.set(shotId, page);
+        }
+        const timed = ctx?.shots.find((item) => item.id === shotId);
+        page.update(new Set(timed ? cuesAt(timed, localS, null).map((cue) => cue.key) : []));
+        return page.element;
+      }
+      const key = `${shotId}.${panelId}`;
+      if (key === 's11.brochure') return once(key, createBrochure);
+      if (key === 's11.safety') return once(key, createSafetyCard);
+      if (key === 's13.thought') return once(key, createPizzaThought);
+      if (key === 's19b.socks') return once(key, () => createSocks(ctx?.reducedMotion ?? false));
+      return null;
+    },
+    pageAnchor(shotId, panelId, id): { x: number; y: number; r: number } | null {
+      if (!isZinePage(shotId) || panelId !== 'sheet') return null;
+      return zines.get(shotId)?.anchor(id) ?? null;
+    },
+    dispose(): void {
+      for (const page of zines.values()) page.element.remove();
+      for (const node of drawn.values()) node.remove();
+      zines.clear();
+      drawn.clear();
+      base.dispose();
+    },
   };
 };

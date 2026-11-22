@@ -65,8 +65,16 @@ export interface Passenger {
   cup: boolean;
 }
 
-/** Seats kept empty: player (A) and neighbour (B) are figures; C to E keep the view clear. */
+/** Seat of the grey passenger at the gate (2C), and the two seats in front of the player. */
+export const GREY_SEAT = { row: 2, col: 2 } as const;
+
+/**
+ * Seats kept empty: player (A) and neighbour (B) are figures; C to E keep the view clear; 2C
+ * is the Grey Gentleman's; 2A, 2B, 3A and 3B keep the view from the front to the player.
+ */
 function reserved(row: number, col: number): boolean {
+  if (row === GREY_SEAT.row && col <= GREY_SEAT.col) return true;
+  if (row === PLAYER_ROW - 1 && col <= 1) return true;
   return row === PLAYER_ROW && col <= 4;
 }
 
@@ -154,12 +162,26 @@ const TRAY_CLOSE: CameraKey = {
 };
 
 /** v2 shots filmed from the player's eyes: the player figure is not drawn. */
-export const POV_SHOTS: ReadonlySet<string> = new Set(['mg3', 'mg3r', 's14a', 'mg4']);
+export const POV_SHOTS: ReadonlySet<string> = new Set([
+  'mg3',
+  'mg3r',
+  's14a',
+  'mg4',
+  's14',
+  's16',
+  's19b',
+]);
 /** Two-shot over the aisle at the player and the neighbour, closer than v1's shot 13. */
 const TWO_SHOT: CameraKey = {
   pos: [0.28, 1.38, rz - 0.6],
   target: [-1.18, 1.0, rz - 0.04],
   fov: 44,
+};
+/** Both panels of the ellipsis in s11b: seat 4B empty, then taken. */
+const GATE_TWO_SHOT: CameraKey = {
+  pos: [0.3, 1.36, rz - 0.62],
+  target: [-1.16, 1.0, rz - 0.02],
+  fov: 46,
 };
 
 /**
@@ -167,13 +189,75 @@ const TWO_SHOT: CameraKey = {
  * shots keep CABIN_CAMERA by storyboard number.
  */
 export const CABIN_PANEL_CAMERA: Readonly<Record<string, CameraKey>> = {
+  // Chapter 3 at the gate: high over row 1, down past 2C to the player at the window.
+  's11.main': { pos: [-0.75, 1.78, -2.42], target: [-0.95, 0.98, -0.62], fov: 58 },
+  's11b.left': GATE_TWO_SHOT,
+  's11b.right': GATE_TWO_SHOT,
+  's11c.main': { pos: [0.12, 1.3, rz - 0.5], target: [-1.15, 1.02, rz - 0.02], fov: 40 },
+  ...Object.fromEntries(
+    ['z0', 'z1', 'z2', 'z3', 'z4', 'z5', 'z6'].map((id) => [`${id}.bg`, TWO_SHOT]),
+  ),
   's13.main': TWO_SHOT,
   'mg3.main': TRAY_CLOSE,
   'mg3r.main': TRAY_CLOSE,
   's14a.main': TRAY_CLOSE,
   'mg4.main': TRAY_CLOSE,
   'mg4r.cabin': TWO_SHOT,
+  // Chapter 5: the window as a round panel.
+  's14.window': { ...pov, fov: 46 },
+  // Chapter 6 from the player's eyes: the own cup; the tower with 2C beyond; the clap; 2C empty.
+  's16.cups': { pos: [-1.3, 1.2, rz + 0.06], target: [-1.3, 0.72, -0.5], fov: 56 },
+  's16.tower': { pos: [-1.3, 1.2, rz + 0.06], target: [-0.78, 0.98, -1.05], fov: 64 },
+  's19.main': { pos: [0.1, 1.72, -3.95], target: [-0.1, 0.95, 4.0], fov: 54 },
+  's19.seat': { pos: [-0.18, 1.15, -2.22], target: [-0.5, 0.5, -1.74], fov: 34 },
+  's19b.top': { pos: [-1.3, 1.18, rz + 0.04], target: [-0.15, 1.5, rz - 0.05], fov: 50 },
 };
+
+/** Roll of a panel camera, radians: the crosswind tilts both panels of s16 (none if reduced). */
+export function panelRoll(shotId: string, panelId: string, reducedMotion: boolean): number {
+  if (reducedMotion || shotId !== 's16') return 0;
+  if (panelId === 'cups') return -0.105;
+  if (panelId === 'tower') return 0.105;
+  return 0;
+}
+
+/**
+ * Fade of the Grey Gentleman in 2C (0 solid to 0.95 almost gone), or null where his seat is
+ * empty: already paler than in the office at the gate, paler with every declined card, only an
+ * outline in the crosswind, gone after the landing (his bowler stays on the seat).
+ */
+export function greyPassenger(shotId: string, declined: number): number | null {
+  if (shotId === 's19' || shotId === 's19b') return null;
+  const gate = Math.min(0.25 + declined * 0.07, 0.85);
+  if (shotId === 's16') return Math.min(Math.max(gate + 0.1, 0.72), 0.92);
+  return gate;
+}
+
+/** The bowler and the unlit cigar left on the empty seat 2C. */
+export function bowlerOnSeat(shotId: string): boolean {
+  return shotId === 's19' || shotId === 's19b';
+}
+
+/**
+ * Whether the neighbour sits in 4B in a v2 shot: still boarding in s11 and at the start of
+ * s11b (the left panel of the ellipsis is captured then), standing in the aisle in s19b.
+ */
+export function neighbourSeated(shotId: string, t: number): boolean {
+  if (shotId === 's11') return false;
+  if (shotId === 's11b') return t >= 0.6;
+  return shotId !== 's19b';
+}
+
+/** The zine from the office printer on the player's lap, at the gate. */
+export function zineOnLap(shotId: string): boolean {
+  return shotId === 's11' || shotId === 's11b' || shotId === 's11c' || /^z\d$/.test(shotId);
+}
+
+/** Hero shade in a v2 shot: s14 keeps it shut over the first announcement, then opens it. */
+export function storyShade(shotId: string, t: number): number | null {
+  if (shotId === 's14') return smooth(4.3, 5.5, t);
+  return null;
+}
 
 /** Where the ceiling speaker of row 4 sits: tails of the pilot's announcements point there. */
 export const SPEAKER_GRILLE: readonly [number, number, number] = [-0.72, 2.02, rz - 0.42];

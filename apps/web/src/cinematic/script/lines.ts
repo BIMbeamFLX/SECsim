@@ -879,7 +879,8 @@ export const LINES = [
   // s25c · Much later
   { key: 'arrival.s25c.sfx', type: 'sfx', speaker: null, mode: 'glance',
     text: 'BONK — CLATTER',
-    note: 's25c Much later: sound word drawn in the picture.' },
+    note: 's25b/s25c Much later: sound word at the bump, where the antenna jumps out of the '
+          + 'crate (the side panel s25b); s25c shows it lying on the road in an insert.' },
   { key: 'arrival.s25c.later', type: 'balloon', speaker: 'GIGI',
     text: 'That one was for much later.',
     note: 's25c Much later: speech balloon.' },
@@ -913,11 +914,7 @@ export const LINES = [
   { key: 'arrival.s27.hint', type: 'hint', speaker: null, mode: 'glance',
     text: 'W A S D to ride',
     note: 's27 Handover: gameplay hint.' },
-
-  // ===== Lines of v1 shots that stay until their chapter is rebuilt =========================
-  { key: 'v1.s11.hello', type: 'pa', speaker: 'PILOT',
-    text: 'Good afternoon.',
-    note: 'v1 shot 11 at the gate, shown as a subtitle until step C2 rebuilds the gate.' },
+  // ===== Holds of the world shots ============================================================
   { key: 'hold.tunnel', type: 'hold', speaker: null, mode: 'glance',
     text: 'Long tunnel.',
     note: 's26 Time is life: hold line while the bay world is not ready behind the tunnel.' },

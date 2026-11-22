@@ -25,6 +25,9 @@ describe('cabin layout', () => {
     const list = passengers();
     expect(list).toEqual(passengers());
     expect(list.some((p) => p.row === PLAYER_ROW && p.col <= 4)).toBe(false);
+    // 2C is the grey passenger's; 2A, 2B, 3A, 3B keep the view from the front to the player.
+    expect(list.some((p) => p.row === 2 && p.col <= 2)).toBe(false);
+    expect(list.some((p) => p.row === 3 && p.col <= 1)).toBe(false);
     expect(list.length).toBeGreaterThan(30);
   });
 
