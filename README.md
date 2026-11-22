@@ -126,8 +126,8 @@ Branch `feat/walkable-bay`. The playable snapshot runs on http://localhost:5231
 
 Round 6 (2026-11-22) brought:
 
-- **Tone:** cypherpunk pirate lines for NPCs, objectives, HUD, table tennis and the shelf
-  (`docs/TONE.md`). BrainOrb and Franchovy take over the flatmate lines.
+- **Tone:** cypherpunk pirate lines for NPCs, objectives, HUD, table tennis and the shelf.
+  BrainOrb and Franchovy take over the flatmate lines.
 - **Assets:** asset round 1 in the bay (street, harbour, crowd, traffic, Monte, cowork tech),
   cast figures for passers-by and the intro office, BitBlitBoi and Shadrach on the harbour
   quay. Figures are no longer in git: `VITE_ASSET_BASE` points the client at an asset host,
