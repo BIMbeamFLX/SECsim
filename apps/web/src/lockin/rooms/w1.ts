@@ -328,7 +328,7 @@ export const SHOW = {
     ledger: room('Someone edits an old page. The next one stops matching.'),
     coins: room('The bank prints 1,000 coins. Every node says no.'),
   },
-  withBit: bit('(waves) · with BitBlitBoi'),
+  withBit: bit('(waves) Tested it twice.'),
   bankBeat: bank("Verified by the Time-Savings Bank. Please don't check."),
   clankerBeat: lgtm('Fixed the book. Looks perfect.'),
   showIt: 'Show it',

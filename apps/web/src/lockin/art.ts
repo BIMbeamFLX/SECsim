@@ -209,14 +209,9 @@ function shadrachFigure(x: number, y: number): string {
   );
 }
 
-/** Franchovy, the SEC chef, at the grill in the courtyard: fox, tricorn with emerald trim. */
+/** Franchovy, the SEC chef, behind the grill in the courtyard: fox, tricorn with emerald trim. */
 function franchovyFigure(x: number, y: number): string {
   return (
-    // The grill and its smoke.
-    `<rect x="${x - 50}" y="${y + 70}" width="100" height="22" fill="#2b2f36" ${STROKE}/>` +
-    `<path d="M${x - 40} ${y + 92}l-10 40M${x + 40} ${y + 92}l10 40" ${STROKE}/>` +
-    `<path d="M${x - 20} ${y + 64}q-10-16 0-30M${x + 16} ${y + 64}q10-16 0-30" fill="none" ` +
-    `stroke="#9c9c9c" stroke-width="4"/>` +
     // White T-shirt, fox head with white chin, green eyes, a smirk.
     `<path d="M${x - 44} ${y + 70}q0-50 44-56q44 6 44 56z" fill="#fbf6e9" ${STROKE}/>` +
     `<path d="M${x - 40} ${y - 70}l-6-44 34 26zM${x + 40} ${y - 70}l6-44-34 26z" ` +
@@ -228,7 +223,14 @@ function franchovyFigure(x: number, y: number): string {
     `<circle cx="${x}" cy="${y + 6}" r="5" fill="${INK}"/>` +
     `<path d="M${x - 4} ${y + 14}q10 4 14-4" fill="none" stroke="${INK}" stroke-width="3"/>` +
     `<path d="M${x - 54} ${y - 92}q54-44 108 0q-18-6-30 4q-24-28-48 0q-12-10-30-4z" ` +
-    `fill="${INK}" stroke="#1f9e6a" stroke-width="5" stroke-linejoin="round"/>`
+    `fill="${INK}" stroke="#1f9e6a" stroke-width="5" stroke-linejoin="round"/>` +
+    // The grill in front of him, drawn last so he stands behind it: grate, coals, legs, smoke.
+    `<rect x="${x - 70}" y="${y + 40}" width="140" height="26" fill="#2b2f36" ${STROKE}/>` +
+    `<path d="M${x - 56} ${y + 46}h112M${x - 56} ${y + 58}h112" ` +
+    `stroke="#e2542a" stroke-width="4"/>` +
+    `<path d="M${x - 60} ${y + 66}l-12 56M${x + 60} ${y + 66}l12 56" ${STROKE}/>` +
+    `<path d="M${x - 30} ${y + 38}q-14-20 0-40M${x + 26} ${y + 38}q14-20 0-40" fill="none" ` +
+    `stroke="#6f6f6f" stroke-width="5"/>`
   );
 }
 
@@ -371,6 +373,8 @@ function east(m: WallModel): string {
       `<path d="M1360 180l-70 40v520l70-40z" fill="#7a4a2a" ${STROKE}/>` +
       `${txt(1460, 260, 'li-svg-tiny', 'PIZZA AT 9')}` +
       `<path d="M1400 520q60-90 120 0" fill="#3fae5a" ${STROKE}/>` +
+      // Franchovy is part of the door hotspot on purpose: he stands in the courtyard seen
+      // through the door and has no examine target of his own, so a click reads the door.
       franchovyFigure(1470, 520),
   );
   return shell() + board + checker + drawer + brainorb + door;
