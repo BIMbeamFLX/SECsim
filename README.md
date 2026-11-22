@@ -124,22 +124,25 @@ corepack pnpm dev                                          # http://localhost:51
 Branch `feat/walkable-bay`. The playable snapshot runs on http://localhost:5231
 (`G:\Github\_secsim-snapshot`, `vite preview`).
 
-Round 6 (2026-11-22) brought:
+Round 7 (2026-11-22) brought:
 
-- **Tone:** cypherpunk pirate lines for NPCs, objectives, HUD, table tennis and the shelf.
-  BrainOrb and Franchovy take over the flatmate lines.
-- **Assets:** asset round 1 in the bay (street, harbour, crowd, traffic, Monte, cowork tech),
-  cast figures for passers-by and the intro office, BitBlitBoi and Shadrach on the harbour
-  quay. Figures are no longer in git: `VITE_ASSET_BASE` points the client at an asset host,
-  `tools/assets/own.py` installs the 18 own GLBs. See `docs/ASSETS.md`.
-- **Image:** contrast adaptive sharpening, 8x MSAA on high, anisotropic filtering on every
-  tier; a quality switch is about 0.6 s faster (pier plans cached, programs linked early).
-- **World:** a front ridge between Funchal and the summit with the Poiso pass, road cuts and
-  embankments in the collage bake (`docs/WORLD-COLLAGE.md`, round 6).
+- **Clouds:** an orographic belt from 800 to 1600 m. Crests and passes thin out, hollows and
+  lee slopes fill, so the summit massif is hidden from the bay. Ground and road mist share one
+  shader, so roads no longer show as dark or chalk lines through the cloud.
+- **Roads:** mountain roads climb in switchbacks at about 12 % on benches cut into the slope,
+  with retaining walls, bridges and galleries (`tools/bake/collage/switchback.py`). Far roads
+  sit on the terrain as it is rendered. Monte to Arieiro is now 16.1 km. The scooter still
+  stays inside the detailed bay; the mountain roads are not drivable yet.
+- **Markers:** soft, depth-tested place beams that fade out between 800 and 1800 m.
+- **Rock:** basalt greys and browns on the backdrop instead of pink faces.
 
-Checks at the merge: 87 vitest files (1159 tests), 287 pytest tests, typecheck and production
-build clean; headless Chrome at medium: bay 523, Old Town 297, Monte 516 draw calls, 6.9 ms
-median frame (144 Hz cap, RTX 4080 laptop).
+Round 6 brought the cypherpunk pirate tone, asset round 1 in the bay (figures via
+`VITE_ASSET_BASE`, see `docs/ASSETS.md`), sharpening and MSAA, and the front ridge with the
+Poiso pass (`docs/WORLD-COLLAGE.md`).
+
+Checks at the merge: 87 vitest files (1172 tests), 297 pytest tests, typecheck, ruff and
+production build clean; headless Chrome at medium: bay 447, Old Town 287, Monte 445 draw
+calls, 7.8 ms median frame (frame cap, RTX 4080 laptop).
 
 ## Artifacts outside the repo
 
