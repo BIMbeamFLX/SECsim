@@ -4,10 +4,6 @@ import type { NpcDef, NpcRanges } from './logic';
 
 /** Sand jacket and pale blue eyes, so the stand-in never reads as the player figure. */
 const PABLO_TINT: CharacterTint = { body: [9, 6.6, 3.4], glow: 0x6fd8ff };
-/** Kai, the invented nerd flatmate: teal hoodie, green eyes. */
-const KAI_TINT: CharacterTint = { body: [1.2, 8, 6.8], glow: 0x7dff9a };
-/** Mira, the invented artist flatmate: magenta jacket, warm yellow eyes. */
-const MIRA_TINT: CharacterTint = { body: [9, 1.6, 6.4], glow: 0xffd35a };
 
 /** Tunables shared by all NPCs. */
 export const NPC = {
@@ -20,13 +16,17 @@ export const NPC = {
   colliderRadiusM: 0.3,
   /** Height of the name tag above the head, metres. */
   nameGapM: 0.1,
+  /** Bob of a floating body (hoverM), metres, and its period, seconds. */
+  bobM: 0.06,
+  bobPeriodS: 2.8,
   talkKey: 'KeyT',
   talkKeyLabel: 'T',
 } as const;
 
 /**
  * All NPCs of the world. Gigi's lines are fiction, not quotes, and need his release. Pablo is a
- * placeholder host without likeness (opt-in open). Kai and Mira are invented and anonymous.
+ * placeholder host without likeness (opt-in open). BrainOrb and Franchovy are Street of SEC
+ * roster characters (opt-in by registration); their lines are fiction in their canon voice.
  */
 export const NPCS: readonly NpcDef[] = [
   {
@@ -67,13 +67,15 @@ export const NPCS: readonly NpcDef[] = [
     ],
   },
   {
-    // Invented flatmate, anonymous; the story moves him to the flat's door.
-    id: 'kai',
-    name: 'Kai',
-    model: 'builder.glb',
-    tint: KAI_TINT,
-    depthFixes: BUILDER_DEPTH_FIXES,
-    heightM: 1.88,
+    // Roster flatmate, Old Town flat; owns the clanker LGTM. No skeleton: the
+    // orb floats and bobs. The story moves them to the flat's door.
+    id: 'brainorb',
+    name: 'BrainOrb',
+    model: 'brainorb.glb',
+    heightM: 0.8,
+    hoverM: 0.7,
+    // The orb file faces backwards; without feet the loader cannot find its front.
+    modelYawRad: Math.PI,
     placeNr: 3,
     offsetX: -1.2,
     offsetZ: -2,
@@ -81,25 +83,24 @@ export const NPCS: readonly NpcDef[] = [
     lines: [
       'My agents held a meeting about the relay. Fourteen opinions, zero relays.',
       'I automated the dishes. Now a script blames the cat.',
-      'Flat rule: whoever breaks the Wi-Fi fixes the Wi-Fi.',
+      'One eye, one patch. Half the screen time, twice the trouble.',
     ],
   },
   {
-    // Invented flatmate, anonymous; the story moves her to the flat's door.
-    id: 'mira',
-    name: 'Mira',
-    model: 'builder.glb',
-    tint: MIRA_TINT,
-    depthFixes: BUILDER_DEPTH_FIXES,
-    heightM: 1.62,
+    // Roster flatmate, Old Town flat; LLM doubter, barbecue chef (assumption). The story moves
+    // him to the flat's door.
+    id: 'franchovy',
+    name: 'Franchovy',
+    model: 'franchovy.glb',
+    heightM: 1.8,
     placeNr: 3,
     offsetX: 1.2,
     offsetZ: -2,
     facing: 0,
     lines: [
-      'I painted the Timechain once. Every block leans on the one before. Like me on coffee.',
-      "Render time is meditation time. I'm extremely enlightened.",
-      "Don't touch the note on the fridge. It's art. Probably.",
+      'Your agent says the steak is done. Your agent has never eaten.',
+      'I take notes by hand. My notebook has never hallucinated.',
+      'Monday is barbecue day. I grill, you verify.',
     ],
   },
 ];

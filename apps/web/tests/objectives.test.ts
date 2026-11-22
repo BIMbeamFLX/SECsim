@@ -252,8 +252,8 @@ function fakeWorld() {
   const where = new Map<string, GroundPoint>([
     ['gigi', { x: 174, z: 728 }],
     ['pablo', { x: 175, z: 725 }],
-    ['kai', { x: 0, z: 880 }],
-    ['mira', { x: 2, z: 880 }],
+    ['brainorb', { x: 0, z: 880 }],
+    ['franchovy', { x: 2, z: 880 }],
   ]);
   const homes = new Map(where);
   const log: string[] = [];
@@ -352,10 +352,10 @@ describe('story director', () => {
   it('places the flatmates in front of the door at once', () => {
     const world = fakeWorld();
     createStoryDirector(world.ports);
-    const kai = world.where.get('kai');
-    const mira = world.where.get('mira');
-    expect(kai?.z).toBeCloseTo(885 - STORY.flatmateFrontM);
-    expect(Math.hypot((kai?.x ?? 0) - (mira?.x ?? 0), (kai?.z ?? 0) - (mira?.z ?? 0)))
+    const orb = world.where.get('brainorb');
+    const fox = world.where.get('franchovy');
+    expect(orb?.z).toBeCloseTo(885 - STORY.flatmateFrontM);
+    expect(Math.hypot((orb?.x ?? 0) - (fox?.x ?? 0), (orb?.z ?? 0) - (fox?.z ?? 0)))
       .toBeCloseTo(STORY.flatmateApartM);
   });
 
@@ -367,8 +367,8 @@ describe('story director', () => {
     story.beginRide();
     story.beginPlay();
     expect(story.state()).toMatchObject({ objective: 'ride-to-flat', gigiInTrailer: true });
-    expect(world.hidden.get('kai')).toBe(true);
-    expect(world.hidden.get('mira')).toBe(true);
+    expect(world.hidden.get('brainorb')).toBe(true);
+    expect(world.hidden.get('franchovy')).toBe(true);
     expect(world.log).toContain('compact true');
     expect(world.suppressed).toEqual([3]);
     run(story, 3, { x: 2200, z: 938, speed: 0, riding: true }, true);
@@ -388,7 +388,7 @@ describe('story director', () => {
     expect(story.state().beat).toBeNull();
     run(story, 0.3, { x: 5, z: 892, speed: 0.3, riding: true });
     expect(story.state().beat).toBe('move-in');
-    // The cast speaks: no "T: talk to Gigi" next to Kai's and Mira's lines.
+    // The cast speaks: no "T: talk to Gigi" next to BrainOrb's and Franchovy's lines.
     expect(story.scripted()).toBe(true);
     expect(world.hidden.get('gigi')).toBe(false);
     expect(world.seated).toBe(false);
@@ -399,10 +399,10 @@ describe('story director', () => {
     expect(story.shot()).toBeNull();
     expect(world.log).toContain('toast New item: flat key');
     expect(world.doorOpen).toBe(true);
-    expect(world.hidden.get('kai')).toBe(false);
-    expect(world.hidden.get('mira')).toBe(false);
-    expect(world.said.some((line) => line.startsWith('KAI: '))).toBe(true);
-    expect(world.said.some((line) => line.startsWith('MIRA: '))).toBe(true);
+    expect(world.hidden.get('brainorb')).toBe(false);
+    expect(world.hidden.get('franchovy')).toBe(false);
+    expect(world.said.some((line) => line.startsWith('BRAINORB: '))).toBe(true);
+    expect(world.said.some((line) => line.startsWith('FRANCHOVY: '))).toBe(true);
     expect(world.log).toContain('compact false');
     expect(story.state().objective).toBe('go-to-cowork');
     expect(story.scripted()).toBe(false);
@@ -442,7 +442,7 @@ describe('story director', () => {
     run(story, 1, { x: 174, z: 733, speed: 0, riding: false });
     expect(story.state().beat).toBe('pablo');
     expect(fresh.said.some((line) => line.startsWith('GIGI'))).toBe(false);
-    expect(fresh.hidden.get('kai')).toBeUndefined();
+    expect(fresh.hidden.get('brainorb')).toBeUndefined();
 
     const back = fakeWorld();
     back.stored.value = 'play-match';

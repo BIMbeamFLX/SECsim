@@ -14,6 +14,10 @@ export interface NpcDef {
   depthFixes?: readonly DepthFix[];
   /** Body height, metres; default CONFIG.player.heightM. */
   heightM?: number;
+  /** A body without legs floats this high above the ground and bobs by NPC.bobM, metres. */
+  hoverM?: number;
+  /** Turn of the model about its own up axis, for a file whose front is not found by its feet. */
+  modelYawRad?: number;
   /** Stand at the arrival point of this location number ... */
   placeNr?: number;
   /** ... or at local coordinates, metres. */

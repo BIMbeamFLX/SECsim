@@ -372,7 +372,7 @@ kept in `localStorage` `secsim.story.v1`; a start without the intro resumes at
 `go-to-cowork` or `play-match`. The intro handover calls `story.arrival` (beginRide,
 beginPlay, hint, say, standGigi). Another system ends an objective with
 `game.story.complete(id)`; the end of a table tennis match ends "Play a match".
-Beat steps carry `look` (gigi, kai, mira, pablo, door, or free): the director keeps the
+Beat steps carry `look` (gigi, brainorb, franchovy, pablo, door, or free): the director keeps the
 subject, `storyShot` in `logic.ts` turns it into a pose (figures in a three-quarter view from
 the player's side, the flatmates and the door from the street) and the camera rig shows it.
 A figure talking to the player within 7 m gets a two-shot: the look between them, the eye

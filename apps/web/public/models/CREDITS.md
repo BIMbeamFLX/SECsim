@@ -28,9 +28,13 @@ The decals on the scooter (Bitcoin sign, number plate "21M") are drawn at runtim
 | `builder.glb` | Player figure "Builder" | Street-of-SEC avatar pipeline | own asset of the project owner | none |
 | `gigi.glb` | NPC "Gigi" | Street-of-SEC avatar pipeline | own asset of the project owner | none |
 | `builder.glb` | NPC "Pablo" (stand-in) | same file as the player figure | own asset of the project owner | recoloured at runtime (`src/npc/data.ts`) |
+| `brainorb.glb` | Flatmate "BrainOrb" | Street-of-SEC roster, game build (`naped_snow/local-models/blossom`, sha256 `9bf562a6…`) | own asset of the project owner | none; unrigged body, floats and bobs at runtime |
+| `franchovy.glb` | Flatmate "Franchovy" | Street-of-SEC roster, game build (`naped_snow/local-models/blossom`, sha256 `93db9863…`) | own asset of the project owner | none |
 
-Both figures are the project owner's own assets from the Street-of-SEC avatar pipeline. Gigi is
-registered there (opt-in). The lines the NPC speaks in the game are placeholders, not quotes.
+All figures are the project owner's own assets from the Street-of-SEC avatar pipeline. Gigi,
+BrainOrb and Franchovy are registered there (opt-in). The two flatmate files are copied byte for
+byte from the roster game builds listed in `naped_snow/local-models/game-models.json`. The lines the
+NPC speaks in the game are placeholders, not quotes.
 
 Pablo, host of the cohort, has no opt-in yet. His figure is the faceless Builder file with a
 sand jacket and pale blue eyes, with no likeness of the person. Replace it once he opts in.

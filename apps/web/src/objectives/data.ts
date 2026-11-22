@@ -3,7 +3,8 @@
  * Pablo takes over, play a match. Change the story here, not in the system.
  *
  * Gigi's lines are fiction, not quotes; each one is marked and needs Gigi's release. Pablo is a
- * placeholder host without likeness. Kai and Mira are invented flatmates, anonymous.
+ * placeholder host without likeness. The flatmates BrainOrb and Franchovy are Street of SEC
+ * roster characters (opt-in by registration); their lines are fiction in their canon voice.
  */
 import type { BeatDef, ObjectiveDef, RideLine, ShotFraming } from './logic';
 
@@ -109,15 +110,15 @@ export const BEATS: readonly BeatDef[] = [
       { atS: 8.4, action: 'door-open', look: 'door' },
       {
         atS: 9.2,
-        look: 'kai',
-        speaker: 'KAI',
+        look: 'brainorb',
+        speaker: 'BRAINORB',
         text: 'New flatmate! I run 14 AI agents. They all agree the bug is your fault.',
       },
       {
         atS: 13.5,
-        look: 'mira',
-        speaker: 'MIRA',
-        text: "I'm Mira. Three frames, eleven hours. It's not slow, it's a statement.",
+        look: 'franchovy',
+        speaker: 'FRANCHOVY',
+        text: "I'm Franchovy. I cook. If your agent says dinner's ready, ask me first.",
       },
       {
         atS: 17.8,

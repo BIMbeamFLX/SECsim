@@ -90,8 +90,10 @@ interface Npc {
   nameTag: TextSprite;
   bubble: TextSprite;
   dialog: Dialog;
-  /** Body height, metres. */
+  /** Top of the figure above the ground, metres: body height plus hover. */
   height: number;
+  /** Float height of a body without legs, metres; 0 stands on the ground. */
+  hover: number;
   /** Rest facing, radians; starts as def.facing, moveTo can change it. */
   facing: number;
   home: GroundPoint;
@@ -120,6 +122,7 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
   const baseUrl = options.baseUrl ?? './';
   const npcs: Npc[] = [];
   const player: GroundPoint = { x: Number.NaN, z: Number.NaN };
+  let clockS = 0;
 
   const hint = document.createElement('div');
   hint.className = 'hud-panel';
@@ -130,7 +133,9 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
   for (const def of options.defs ?? NPCS) {
     const point = resolveNpcPosition(def, options.arrivalOf, options.nearestFree);
     if (!point) continue;
-    const height = def.heightM ?? CONFIG.player.heightM;
+    const hover = def.hoverM ?? 0;
+    const body = def.heightM ?? CONFIG.player.heightM;
+    const height = body + hover;
     const y = options.heightAt(point.x, point.z);
     const root = new Group();
     root.name = `npc:${def.id}`;
@@ -138,14 +143,15 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
     const figure = createCharacterAvatar({
       name: def.id,
       url: `${baseUrl}models/${def.model}`,
-      heightM: height,
+      heightM: body,
       tint: def.tint,
       depthFixes: def.depthFixes,
       onError: options.onError,
     });
     // "avatar" stays unique to the player figure, also while it hangs on a vehicle seat.
     figure.object.name = `npc-figure:${def.id}`;
-    figure.object.rotation.y = def.facing;
+    figure.object.rotation.y = def.facing + (def.modelYawRad ?? 0);
+    figure.object.position.y = hover;
     root.add(figure.object);
     const nameTag = createTextSprite(def.name, NAME_STYLE);
     nameTag.sprite.position.y = height + NPC.nameGapM;
@@ -174,6 +180,7 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
       bubble,
       dialog: createDialog(def.lines),
       height,
+      hover,
       facing: def.facing,
       home: { x: point.x, z: point.z },
       yaw: def.facing,
@@ -194,7 +201,7 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
     if (facing !== undefined && Number.isFinite(facing)) {
       npc.facing = facing;
       npc.yaw = facing;
-      npc.figure.object.rotation.y = facing;
+      npc.figure.object.rotation.y = facing + (npc.def.modelYawRad ?? 0);
     }
     npc.dialog.reset();
     showLine(npc, null);
@@ -234,6 +241,8 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
     update(dt: number, at: GroundPoint): void {
       player.x = at.x;
       player.z = at.z;
+      clockS += dt;
+      const bob = Math.sin((clockS * 2 * Math.PI) / NPC.bobPeriodS) * NPC.bobM;
       for (const npc of npcs) {
         npc.distance = npc.hidden ? Infinity : Math.hypot(at.x - npc.x, at.z - npc.z);
         if (npc.hidden) continue;
@@ -241,9 +250,10 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
         npc.yaw = turnTowards(npc.yaw, target, NPC.bodyTurnRate, dt);
         const wantedHead = headYawFor(npc.yaw, target, NPC.headYawMaxRad);
         npc.headYaw += (wantedHead - npc.headYaw) * (1 - Math.exp(-NPC.headTurnRate * dt));
-        npc.figure.object.rotation.y = npc.yaw;
+        npc.figure.object.rotation.y = npc.yaw + (npc.def.modelYawRad ?? 0);
         npc.figure.setHeadYaw(npc.headYaw);
         npc.figure.tick(dt);
+        if (npc.hover > 0) npc.figure.object.position.y = npc.hover + bob;
         const opacity = nameOpacity(npc.distance, NPC.ranges.nameNearM, NPC.ranges.nameFarM);
         npc.nameTag.sprite.visible = opacity > 0 && !options.labelsHidden?.();
         npc.nameTag.sprite.material.opacity = opacity;

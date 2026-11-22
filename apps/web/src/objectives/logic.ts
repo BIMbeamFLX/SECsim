@@ -276,7 +276,7 @@ export function parseStoredObjective(text: string | null, ids: readonly string[]
 }
 
 /** What a guided story shot frames: a figure, or the flat's door with both flatmates. */
-export type ShotSubject = 'gigi' | 'kai' | 'mira' | 'pablo' | 'door';
+export type ShotSubject = 'gigi' | 'brainorb' | 'franchovy' | 'pablo' | 'door';
 
 /** A point in the local frame, metres; y up. */
 export interface Point3 extends GroundPoint {
@@ -370,7 +370,7 @@ export function storyShot(
   if (!feet) return null;
   const look = { x: feet.x, y: feet.y + framing.headM, z: feet.z };
   let yaw: number;
-  if ((subject === 'kai' || subject === 'mira') && door) {
+  if ((subject === 'brainorb' || subject === 'franchovy') && door) {
     // Flatmates stand in front of the door and face the street: film them from there.
     yaw = door.yaw + sideTowards(door, stage.player) * framing.sideRad;
   } else {

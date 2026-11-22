@@ -109,13 +109,13 @@ playable frame) and it costs less (no physics outside the bay). The key toss sti
 - Behind the player the bay edge needs a soft blocker; Gigi: "Funchal is the other way."
 - Check the frame with `__secsim.photo()` and the HUD hidden: a stranger must be able to point
   at the host, the scooter and the goal (review test).
-- After the handover the story runs (`src/objectives`): Gigi talks three times from the
-  trailer (after 300 m, 1.3 km and 330 m before the flat). Stopping at the flat plays
-  "move-in": Gigi gets off and stays visible, hands over the key (item toast), the green door
-  opens, the invented flatmates Kai and Mira step out with one line each. Then "Go to the
-  cowork" with a beacon; the place label and pillar of a goal location are hidden while its
-  beacon names it. At the cowork Pablo takes over (Gigi got there first: "Shortcut. Do not
-  ask.") and points at the table: "Play a match", which ends with the first finished match.
+- After the handover the story runs (`src/objectives`): Gigi talks three times from the trailer
+  (after 300 m, 1.3 km and 330 m before the flat). Stopping at the flat plays "move-in": Gigi gets
+  off and stays visible, hands over the key (item toast), the green door opens, the flatmates
+  BrainOrb (floating) and Franchovy step out with one line each. Then "Go to the cowork" with a
+  beacon; the place label and pillar of a goal location are hidden while its beacon names it. At the
+  cowork Pablo takes over (Gigi got there first: "Shortcut. Do not ask.") and points at the table:
+  "Play a match", which ends with the first finished match.
 - HUD after the handover: one hint line, the goal line after 6 s, the rest after moving in or
   with H. N moves the clock on by one hour, G hitches or unhitches the trailer.
 

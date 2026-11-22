@@ -74,15 +74,22 @@ Target 12 min, every beat skippable. Beats 0 to 2 are greyscale, colour returns 
    in the invitation. Unpack 3 of 6 items, each a small permanent perk: hammock (energy), coffee
    grinder (focus), speaker (mood, rap), laptop stand (building), goggles (sea), card deck
    (evenings). On the fridge: 24 words held by magnets.
-6. **Two flatmates** (2 min). Kai and Mira, fictional placeholders, anonymised, no likeness to
-   real cohort members.
-   - Kai, the nerd: runs 14 AI agents. "None of them knows where the relay is, but they all agree
-     it is someone else's fault."
-   - Mira, the artist: renders all night. "Three frames. Eleven hours. It is not slow, it is a
-     statement."
+6. **Flatmates** (2 min). Four Street of SEC roster characters (opt-in by registration; Felix
+   2026-11-22), two per flat: BrainOrb and Franchovy in the Old Town flat, BitBlitBoi and Shadrach
+   in the harbour flat. The move-in meets the Old Town pair; the harbour pair turns up at the first
+   barbecue.
+   - BrainOrb, the troublemaker orb: runs 14 AI agents, the over-eager clanker LGTM among them.
+     "None of them knows where the relay is, but they all agree it is someone else's fault."
+   - BitBlitBoi, the debugger: tests every spell twice. "Magic is code before you find the
+     circuit underneath."
+   - Franchovy, the chef: runs the grill, takes notes, doubts every LLM. "Your agent says the
+     steak is done. Your agent has never eaten."
+   - Shadrach, the early-net veteran: redraws one tattoo map a night and keeps old copies of
+     everything.
    - Fridge seed: "Who wrote the seed on the fridge?" "It is fine, it is a testnet fridge." You get
      the seed card only by taking the note down and storing it, never by typing it.
-   - First threads: Kai needs help with his relay, Mira needs a model for her render.
+   - First threads: BrainOrb needs help with the relay its agents cannot find, Shadrach needs the
+     cathedral for tonight's tattoo map.
 7. **Cohort kickoff** (Sunday evening, 3 min) (assumption: kickoff on arrival day, Walk Monday).
    Cowork double-height annex. Order fixed by Felix: Gigi opens (why we are here), then Pablo
    (how the weeks work; placeholder host without likeness until opt-in), then Jin (logistics),
@@ -120,9 +127,9 @@ triggers it (water damage, Gigi's spreadsheet), the player picks the Sunday (ass
 Relationships: stranger → follows you → teammate → friend. Mesh nodes collected from W4 for the
 FIPS endgame. W6 is a placeholder.
 
-**Currencies.** Time (the real decision). In-game sats in a simulated wallet, never real, never
-lost (earned by zaps, spent on coffee, poncha, boat rent, cosmetics). Idea cards (knowledge).
-Follows (relationships, a hands-on Web of Trust: help Kai and Mira hears about it in the Digest).
+**Currencies.** Time (the real decision). In-game sats in a simulated wallet, never real, never lost
+(earned by zaps, spent on coffee, poncha, boat rent, cosmetics). Idea cards (knowledge). Follows
+(relationships, a hands-on Web of Trust: help BrainOrb and Shadrach hears about it in the Digest).
 
 **Why it is not linear.**
 1. Threads, not a quest chain: 6 to 8 offers per day on the cowork board and in the phone feed,
@@ -161,8 +168,9 @@ are assumptions.
 Weekends are skippable (fast-forward to Sunday evening) to keep 6 weeks near 9 h.
 
 **Example Monday, W2 (one route of many).**
-- 07:00 Wake in the Old Town flat. Mira has been rendering since 03:00.
-- 07:30 Coffee in the courtyard (focus buff). Kai asks about last week's channel: spaced recall.
+- 07:00 Wake in the Old Town flat. Franchovy has been playing Minecraft since 03:00.
+- 07:30 Coffee in the courtyard (focus buff). BrainOrb asks about last week's channel: spaced
+  recall.
 - 08:30 Scooter to Monte. 09:00-13:00 Walk: Pablo-placeholder hints at events, a cohort member
   calls relays "dumb mailboxes" (card Relay: Heard). A goat blocks the path (source of the
   garbled retelling for anyone who skipped).
@@ -230,7 +238,7 @@ Every technical statement is checked against the spec text before it is written 
 
 - **Setup.** Tuesday morning a note hangs in the cowork, allegedly from this week's captain:
   "Mandatory table tennis at 06:00. Attendance will be checked." Below it: an npub and a
-  signature. Kai forged it.
+  signature. BrainOrb forged it.
 - **What you learn.** A signature proves that the holder of the private key signed exactly this
   text. Name and profile picture prove nothing. The npub is public; anyone can copy it.
 - **Play.** Three tools: look at the name, compare the profile picture, check the signature
@@ -265,11 +273,11 @@ Every technical statement is checked against the spec text before it is written 
   - **No way in:** every channel into the café has its water on the café's side, so every route
     fails at the last step. Rerouting cannot help; the team has to change the water levels, for
     example by opening a new channel from you to the café (your side becomes the café's way in).
-  Wrong fixes ("pay a higher fee", "wait for the next block") make Kai try them: the coffee
-  machine beeps faster each time. (Correction taken from the knowledge base review: an all-zero
-  café cannot be solved by rerouting.) Teach-back next morning, Kai: "So the café
-  sees every coffee I bought on the timechain?" Q&A: "Why does it fail with 0 on your side when
-  the channel holds 5?"
+  Wrong fixes ("pay a higher fee", "wait for the next block") make BrainOrb try them: the coffee
+  machine beeps faster each time. (Correction taken from the knowledge base review: an all-zero café
+  cannot be solved by rerouting.) Teach-back next morning, Franchovy, notebook out: "So the café
+  sees every coffee I bought on the timechain?" Q&A: "Why does it fail with 0 on your side when the
+  channel holds 5?"
 
 ### Learning moment 3 (W2, Nostr relays): "Banned from the Lido Relay"
 
@@ -279,9 +287,9 @@ Every technical statement is checked against the spec text before it is written 
   are just noticeboards that store and hand them out. You tell everyone which noticeboards you
   post to and read from; your friends' apps look there. One board banning you changes nothing
   about who you are. (Builder notebook only: NIP-65 relay lists.)
-- **Play.** The phone shows three noticeboards and where you and both flatmates post and read.
-  You pin the invitation where Kai and Mira read, drop the board that banned you from your list
-  and tell everyone your new list.
+- **Play.** The phone shows three noticeboards and where you and both flatmates post and read. You
+  pin the invitation where BrainOrb and Franchovy read, drop the board that banned you from your
+  list and tell everyone your new list.
 - **How the game knows.** It checks the result, not the click order: both flatmates see the
   invitation. Counter-test: an NPC suggests "just make a new account on another relay". Agreeing
   loses your follows in the simulation and gets a friendly correction; refusing gives "Got it".
@@ -332,8 +340,8 @@ review before use (real people, insiders, alcohol, rude language).
 | "Why is it called Maps?" | A different non-answer per character, six weeks, never resolved. **[F]** |
 | The relay operator never sleeps | 04:00 at the café, status "uptime 412 days". Coffee: "Thanks, I will cache it." "Sleep is a centralized service." When does he sleep? "I have a cron job for that." Catch him asleep at one exact hour: secret zap. |
 | 21 ping-pong balls | Only 21 on the island, the ladder shows the count; one lost at sea per league night. W5: Racoodni returns all of them from his nest. Never a permanent loss. |
-| Fridge signatures | Kai and Mira sign fridge notes after yogurt theft. "Not your keys, not your yogurt." Mira's signature is a watercolour and never verifies. Kai writes notes as commit messages: "fix: yogurt ownership race condition". |
-| The orange dispute | Mira paints the roof terrace orange; Kai holds up a colour meter: "That is not #F7931A, that is tangerine." A cohort-wide poll in the Digest. End: the wall in 21 shades of orange. |
+| Fridge signatures | BrainOrb and Franchovy sign fridge notes after yogurt theft. "Not your keys, not your yogurt." BrainOrb's signature is a doodle of an eyepatch and never verifies. Franchovy writes notes as commit messages: "fix: yogurt ownership race condition". |
+| The orange dispute | Shadrach paints the roof terrace orange; BitBlitBoi holds up a colour meter: "That is not #F7931A, that is tangerine." A cohort-wide poll in the Digest. End: the wall in 21 shades of orange. |
 | Senhor Miner | Gold chain grows one link per forgotten change output. |
 | Coffee stain | From the landing until Monday; NPCs keep commenting. |
 
@@ -342,9 +350,9 @@ review before use (real people, insiders, alcohol, rude language).
 - Safety card on the plane: "In case of loss of cabin pressure, secure your own seed phrase before
   assisting others." Pictogram: oxygen mask and 24 words on metal.
 - npub sign so wide two passers-by carry it. **[F]** (Gigi)
-- Kai's demo: "It works on my machine." Gigi: "Then we ship your machine." Kai pushes his laptop to
-  the demo in the trailer. **[F]** (Gigi)
-- Mira's render: a cube on screen. "The cube is about sovereignty."
+- BrainOrb's demo: "It works on my machine." Gigi: "Then we ship your machine." BrainOrb floats
+  its laptop to the demo in the trailer. **[F]** (Gigi)
+- Shadrach's map: one square on screen. "The square is the internet before the corporations."
 - Artist show at the Barreirinha: "Proof of Work", a single blinking LED, price 1 BTC, "the energy
   is the art".
 - DJ David Clanker's mixer is a Lightning node; every track costs 21 sats value-for-value.
@@ -365,13 +373,13 @@ plausibly in the centre.
 
 | Place | Role | Notes |
 | --- | --- | --- |
-| Old Town flat | Start flat (assumption) | Inner courtyard: dinners, fridge gags, Kai's relay. No line of sight, so it gets a relay thread in W4 instead. First slice: courtyard as outdoor space, rooms as a cut. |
+| Old Town flat | Start flat (assumption) | Inner courtyard: dinners, fridge gags, BrainOrb's relay. No line of sight, so it gets a relay thread in W4 instead. First slice: courtyard as outdoor space, rooms as a cut. |
 | Harbour flat | Second flat after the swap | By the sea, roof terrace: seagull steals sandwiches, orange dispute, W4 node site with line of sight. Separately loaded scene. |
 | Cowork | Hub | Old building, 4 storeys, double-height 1-storey annex for talks and Demo Day, covered Latin-American-style courtyard with the Friday barbecue. Old charm plus cyberpunk tech (routers, cables, screens). Thread board, ping-pong table, the cat. |
 | Barreirinha Bar Café | Key location (location 5) | Largo do Socorro next to Igreja do Socorro; bar, church, viewpoint and beach complex below at the highest detail. Evenings, poncha, billiards, cypher parties, sunsets. |
 | Harbour and marina | Boat (from W3), pirate ship (from W1) | Ship visible from afar earlier (curiosity). Fortress as landmark. |
 | Mercado (market hall) | UTXO shopping, Senhor Miner | Lunch, free banana for a joke. |
-| Cathedral and centre | Landmark, Mira's model thread | |
+| Cathedral and centre | Landmark, Shadrach's map thread | |
 | Cable car and Monte | Walk start, toboggan, MTB downhill, gardens | Cable car valley station is a landmark. |
 | Lido | Swimming, cliff jump, water fight, barbecue | |
 | Airport | Intro only, via camera ride and tunnel cut | Outside the first slice. |
@@ -391,13 +399,14 @@ with opt-in; every line for a real person is fiction and needs that person's rel
 | Pablo | Host 2 | yes | Missing; Felix asks him | none | placeholder host, no likeness |
 | Jin | Organiser (with Gigi and Pablo) | yes | On the Street of SEC roster; roster use approved by Felix | rigged GLB in naped_snow | yes |
 | Weekly captain | One of the 21 participants per week, 6 over the cohort; leads the week, owns the pirate ship for that week (assumption) | mixed | Roster characters approved; others fictional | roster models | yes |
-| Kai, Mira | Flatmates | no (fictional) | not needed | none; new models needed | yes, once modelled |
+| BrainOrb | Flatmate, Old Town flat; owns the clanker LGTM, troublemaker, skills library; takes the puzzle props (box, key, coins) | unclear (nym) | Registered on Street of SEC; flatmate role set by Felix 2026-11-22 | In game (`apps/web/public/models/brainorb.glb`), static body without skeleton, floats and bobs | yes |
+| BitBlitBoi | Flatmate, harbour flat; debugger, the "why" hint tier and "Bit, do it" | unclear (nym) | as BrainOrb | rigged GLB in naped_snow | yes |
+| Shadrach | Flatmate, harbour flat; early-net veteran, the "where" hint tier, keeps old copies | unclear (nym) | as BrainOrb | rigged GLB in naped_snow | yes |
+| Franchovy | Flatmate, Old Town flat; SEC chef at the barbecues (assumption), note taker, LLM doubter | unclear (nym) | as BrainOrb | In game (`apps/web/public/models/franchovy.glb`, rigged) | yes |
 | Player | You | — | own Street of SEC avatar via opt-in, else `builder.glb` | `builder.glb` rigged, in game | yes |
 | FLX600 | Cameo (owner's nym) | yes (Felix) | Registered | rigged GLB in naped_snow (not published) | yes |
 | SECrab | Avatar builder in a harbour shed, cameo | no (house character) | not needed | static GLB with one idle clip; no skeleton | yes (static/idle) |
-| BrainOrb | Cohort member, skills library | unclear (nym) | Registered; game use not separately confirmed | static "body", no skeleton | yes (static) |
-| Franchovy | Cohort member, cook | unclear (nym) | Registered; game use not separately confirmed | rigged GLB | yes |
-| Honeybadger, Shadrach, Salt Monster, Farmer, handpacker, BitBlitBoi, Jin | Cohort members (walk, barbecue, Q&A) | unclear (nyms) | Listed 3d-live with registration event in `sec.json`; no local registration file; game use not separately confirmed | rigged GLBs | yes (assumption: listing = opt-in) |
+| Honeybadger, Salt Monster, Farmer, handpacker, Jin | Cohort members (walk, barbecue, Q&A) | unclear (nyms) | Listed 3d-live with registration event in `sec.json`; no local registration file; game use not separately confirmed | rigged GLBs | yes (assumption: listing = opt-in) |
 | Megatron | Cohort member | unclear | Only indirect (generated roster); verify against live roster | rigged GLB | no, until verified |
 | Invented NPCs | Relay operator, poncha host, DJ David Clanker, fishmonger, grandmother, trade-off philosopher, Racoodni, the cat | no | not needed | none | yes, once modelled |
 
@@ -481,12 +490,12 @@ Proves the loop, not the intro. Runs entirely in the existing bay with Monte.
   waits at the edge of the bay with scooter and trailer (no flight). Monday: Walk at Monte,
   barbecue at the Lido. Tuesday: workshop and a mini demo in the evening at the Barreirinha
   (instead of Friday).
-- **In.** Clock with 5 slots; energy and mood; 5 NPCs (Gigi, Kai, Mira, poncha host, DJ; Pablo
-  and Captain as neutral placeholders); Old Town courtyard as outdoor space; cowork and Barreirinha
-  as existing markers; learning moment 2 (Levada channel) with 3 sources and a teach-back;
-  learning moment 1 part one (forged note); Pong "Latency" and grill; event deck with 4 cards
-  (cat on router, Racoodni, fog at Monte, cruise ship); Daily Digest; 5 gags from Section 8; local
-  save; debug API for day, slot, flags.
+- **In.** Clock with 5 slots; energy and mood; 5 NPCs (Gigi, BrainOrb, Franchovy, poncha host, DJ;
+  Pablo and Captain as neutral placeholders); Old Town courtyard as outdoor space; cowork and
+  Barreirinha as existing markers; learning moment 2 (Levada channel) with 3 sources and a
+  teach-back; learning moment 1 part one (forged note); Pong "Latency" and grill; event deck with 4
+  cards (cat on router, Racoodni, fog at Monte, cruise ship); Daily Digest; 5 gags from Section 8;
+  local save; debug API for day, slot, flags.
 - **Out.** Flight, second flat, table-tennis physics, billiards, card game, mesh, Nostr saves,
   real voices for Pablo and the weekly captains.
 - **Pass criteria.** (1) Activity order in the debug log differs for at least 3 of 5 testers.
@@ -520,7 +529,8 @@ Proves the loop, not the intro. Runs entirely in the existing bay with Monte.
      hint, and a photo of a submarine tower in a bay.
 2. Pablo: does he agree to appear? Who releases lines written for Gigi, Pablo and Jin?
 3. Do the organisers each lead a block of weeks, or do they share every week?
-4. Flats: which one first, is the swap date fixed or player-chosen, and do Kai and Mira move along?
+4. Flats: which one first, is the swap date fixed or player-chosen? (Who lives where is decided,
+   `CLAUDE.md` "Flatmates".)
 5. Tue to Thu: workshop, workshop, build? Kickoff on arrival Sunday evening, Walk Monday?
 6. The card game: what is it, rules, repo? May its cards be trade-offs?
 7. Drone at the barbecue as a remote device: compatible with "no flying"?

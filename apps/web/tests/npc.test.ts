@@ -141,18 +141,18 @@ describe('NPC data', () => {
     }
   });
 
-  it('adds two invented flatmates at the flat, tinted apart from everyone else', () => {
-    const kai = NPCS.find((npc) => npc.id === 'kai');
-    const mira = NPCS.find((npc) => npc.id === 'mira');
-    const pablo = NPCS.find((npc) => npc.id === 'pablo');
-    for (const mate of [kai, mira]) {
+  it('puts the roster flatmates BrainOrb and Franchovy at the flat in their own models', () => {
+    const orb = NPCS.find((npc) => npc.id === 'brainorb');
+    const fox = NPCS.find((npc) => npc.id === 'franchovy');
+    for (const mate of [orb, fox]) {
       expect(mate?.placeNr).toBe(3);
-      expect(mate?.model).toBe('builder.glb');
-      expect(mate?.tint).toBeDefined();
-      expect(mate?.tint?.body).not.toEqual(pablo?.tint?.body);
+      expect(mate?.model).toBe(`${mate?.id}.glb`);
+      expect(mate?.tint).toBeUndefined();
     }
-    expect(kai?.tint?.body).not.toEqual(mira?.tint?.body);
-    expect(Math.abs((kai?.heightM ?? 0) - (mira?.heightM ?? 0))).toBeGreaterThan(0.15);
+    // BrainOrb has no legs: the orb floats with its top near head height.
+    expect(orb?.hoverM).toBeGreaterThan(0.3);
+    expect((orb?.hoverM ?? 0) + (orb?.heightM ?? 0)).toBeGreaterThan(1.3);
+    expect(fox?.hoverM).toBeUndefined();
   });
 
   it('has unique ids and sane ranges', () => {

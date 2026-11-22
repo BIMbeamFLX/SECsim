@@ -30,8 +30,8 @@ import { makeGrid } from './helpers';
 
 const SPEAKERS: Readonly<Record<string, ShotSubject>> = {
   GIGI: 'gigi',
-  KAI: 'kai',
-  MIRA: 'mira',
+  BRAINORB: 'brainorb',
+  FRANCHOVY: 'franchovy',
   PABLO: 'pablo',
 };
 const HEAD_M = 1.6;
@@ -60,8 +60,8 @@ function storyWorld(arrival: GroundPoint) {
   const where = new Map<string, GroundPoint>([
     ['gigi', { x: 174, z: 728 }],
     ['pablo', { x: 175, z: 725 }],
-    ['kai', { x: 0, z: 0 }],
-    ['mira', { x: 0, z: 0 }],
+    ['brainorb', { x: 0, z: 0 }],
+    ['franchovy', { x: 0, z: 0 }],
   ]);
   const homes = new Map(where);
   const hidden = new Map<string, boolean>();
@@ -161,7 +161,7 @@ describe('story shots', () => {
     if (!pose) return;
     const camera = shotCamera(pose.eye, pose.look);
     expect(inFrame(camera, new Vector3(0, 41.1, 884))).toBe(true);
-    for (const id of ['kai', 'mira']) {
+    for (const id of ['brainorb', 'franchovy']) {
       const at = world.where.get(id);
       expect(inFrame(camera, new Vector3(at?.x, 40 + HEAD_M, at?.z)), id).toBe(true);
       expect(inFrame(camera, new Vector3(at?.x, 40.1, at?.z)), `${id} feet`).toBe(true);
@@ -223,7 +223,7 @@ describe('story shots', () => {
 
   it('has no shot for hidden figures and none without a door', () => {
     const world = storyWorld({ x: 6, z: 888 });
-    expect(storyShot('kai', { ...world.stage, figure: () => null }, SHOT)).toBeNull();
+    expect(storyShot('brainorb', { ...world.stage, figure: () => null }, SHOT)).toBeNull();
     expect(storyShot('door', { ...world.stage, door: null }, SHOT)).toBeNull();
   });
 });

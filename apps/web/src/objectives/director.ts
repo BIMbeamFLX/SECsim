@@ -113,7 +113,7 @@ const DEFAULT_CONTENT: StoryContent = {
   beats: BEATS,
   rideLines: RIDE_LINES,
 };
-const FLATMATES = ['kai', 'mira'] as const;
+const FLATMATES = ['brainorb', 'franchovy'] as const;
 /** Steps longer than this between frames are teleports, not travel, metres. */
 const TELEPORT_M = 60;
 const DONE = 'done';
