@@ -165,13 +165,21 @@ export const CONFIG = {
     foundationM: 1.5,
   },
   markers: {
-    pillarHeightM: 160,
-    pillarRadiusM: 1.2,
+    /** Height of the light pillar; it thins out towards the top, metres. */
+    pillarHeightM: 120,
+    /** Half width of the pillar's bright core up close, metres. */
+    pillarRadiusM: 1.6,
+    /** The pillar never gets thinner on screen than this; it gets fainter instead, pixels. */
+    pillarMinPx: 4,
     labelHeightM: 16,
     /** Pillar is gone while the camera is closer to its axis than this, metres. */
     pillarHideM: 18,
     /** Pillar is at full strength from this camera distance on, metres. */
     pillarShowM: 45,
+    /** Pillar starts to fade out beyond this camera distance, metres. */
+    pillarFarM: 800,
+    /** Pillar is gone from this camera distance on, metres. */
+    pillarGoneM: 1800,
     /** Radius of the glowing ring on the ground that marks a location up close, metres. */
     ringRadiusM: 2.5,
     /** Width of that ring, metres. */

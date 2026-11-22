@@ -4,14 +4,12 @@ import {
   BufferGeometry,
   CanvasTexture,
   Color,
-  CylinderGeometry,
   DoubleSide,
   Group,
-  InstancedMesh,
   LinearFilter,
-  Matrix4,
   Mesh,
   MeshBasicMaterial,
+  ShaderMaterial,
   Sprite,
   SpriteMaterial,
   SRGBColorSpace,
@@ -64,6 +62,99 @@ export function pillarFade(distance: number, hideM: number, showM: number): numb
   if (distance >= showM) return 1;
   const t = (distance - hideM) / (showM - hideM);
   return t * t * (3 - 2 * t);
+}
+
+/**
+ * Strength of a pillar, 0..1, for the camera's horizontal distance to its axis: gone up close
+ * (pillarFade), full in the middle range, faded out far away so a distant place does not draw
+ * a line across the view (a far place is still named by its plate).
+ */
+export function pillarStrength(
+  distance: number,
+  cfg: { pillarHideM: number; pillarShowM: number; pillarFarM: number; pillarGoneM: number },
+): number {
+  const near = pillarFade(distance, cfg.pillarHideM, cfg.pillarShowM);
+  return near * (1 - pillarFade(distance, cfg.pillarFarM, cfg.pillarGoneM));
+}
+
+/**
+ * Half width of a pillar at a camera distance, metres, and the factor on its opacity: the core
+ * keeps its width in metres until it would drop below minPx on screen; from there it keeps
+ * minPx and fades by the same ratio, so a far pillar thins to a soft trace, never a hard line.
+ */
+export function pillarWidth(
+  distance: number,
+  radiusM: number,
+  metresPerPx: number,
+  minPx: number,
+): { halfWidth: number; alpha: number } {
+  const halfWidth = Math.max(radiusM, (minPx / 2) * metresPerPx * Math.max(distance, 1));
+  return { halfWidth, alpha: radiusM / halfWidth };
+}
+
+/** Pillar: vertical ribbons that turn to the camera, soft across and fading with height. */
+const PILLAR_VERTEX = /* glsl */ `
+#include <common>
+attribute vec2 aCorner;
+attribute float aStrength;
+uniform float uHeight;
+uniform float uRadius;
+uniform float uMetresPerPx;
+uniform float uMinPx;
+varying vec2 vCorner;
+varying float vAlpha;
+void main() {
+  vec3 axis = position + vec3(0.0, aCorner.y * uHeight, 0.0);
+  vec2 toCamera = cameraPosition.xz - axis.xz;
+  float distance = max(length(toCamera), 1.0);
+  vec2 dir = toCamera / distance;
+  float halfWidth = max(uRadius, 0.5 * uMinPx * uMetresPerPx * distance);
+  vec3 world = axis + vec3(dir.y, 0.0, -dir.x) * aCorner.x * halfWidth;
+  vCorner = aCorner;
+  vAlpha = aStrength * uRadius / halfWidth;
+  gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
+}
+`;
+
+const PILLAR_FRAGMENT = /* glsl */ `
+uniform vec3 uColour;
+uniform float uOpacity;
+varying vec2 vCorner;
+varying float vAlpha;
+void main() {
+  float across = exp(-vCorner.x * vCorner.x * 3.5);
+  float up = 1.0 - vCorner.y;
+  float height = up * sqrt(up);
+  float foot = smoothstep(0.0, 0.015, vCorner.y);
+  float alpha = uOpacity * vAlpha * across * height * foot;
+  if (alpha < 0.002) discard;
+  gl_FragColor = vec4(uColour, alpha);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}
+`;
+
+/** Ribbon geometry: one quad per axis base; strength per vertex, updated per frame. */
+export function buildPillarGeometry(
+  bases: readonly { x: number; y: number; z: number }[],
+): BufferGeometry {
+  const corners = [-1, 0, 1, 0, 1, 1, -1, 1];
+  const positions = new Float32Array(bases.length * 12);
+  const cornerData = new Float32Array(bases.length * 8);
+  const strength = new Float32Array(bases.length * 4).fill(1);
+  const indices: number[] = [];
+  bases.forEach((base, i) => {
+    for (let k = 0; k < 4; k += 1) positions.set([base.x, base.y, base.z], (i * 4 + k) * 3);
+    cornerData.set(corners, i * 8);
+    const o = i * 4;
+    indices.push(o, o + 1, o + 2, o, o + 2, o + 3);
+  });
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(positions, 3));
+  geometry.setAttribute('aCorner', new BufferAttribute(cornerData, 2));
+  geometry.setAttribute('aStrength', new BufferAttribute(strength, 1));
+  geometry.setIndex(indices);
+  return geometry;
 }
 
 /** Size factor of a name plate for its camera distance: larger near, smaller far. */
@@ -237,15 +328,15 @@ function labelRect(sprite: Sprite, camera: PerspectiveCamera, view: Vector3): La
 }
 
 /**
- * Mission locations per entry of locations.json: a light pillar that fades out while the camera
- * is near, a ring on the ground for close range, and a name plate that walls and buildings hide
- * (depth-tested, Felix 2026-11-21), lifted clear of the roofs at its axis and sized by distance.
+ * Mission locations per entry of locations.json: a soft, depth-tested light pillar that fades
+ * out while the camera is near and again far away, a ring on the ground for close range, and a
+ * name plate that walls and buildings hide (depth-tested, Felix 2026-11-21), lifted clear of the roofs at its axis and sized by distance.
  * The axis stands on open ground in front of the place (placeMarker), never in a building or
  * in the water.
  */
 export function createMarkersLayer(): Layer {
   let group: Group | null = null;
-  let pillars: InstancedMesh | null = null;
+  let pillars: Mesh<BufferGeometry, ShaderMaterial> | null = null;
   let ring: Mesh | null = null;
   const labelGroup = new Group();
   const labels: Sprite[] = [];
@@ -253,7 +344,6 @@ export function createMarkersLayer(): Layer {
   const labelNrs: number[] = [];
   const axes: { x: number; z: number }[] = [];
   const fades: number[] = [];
-  const shade = new Color();
   const view = new Vector3();
   let scene: WorldContext['scene'] | null = null;
   return {
@@ -265,34 +355,13 @@ export function createMarkersLayer(): Layer {
       group.name = 'markers';
       labelGroup.name = 'marker-labels';
 
-      const geometry = new CylinderGeometry(
-        cfg.pillarRadiusM,
-        cfg.pillarRadiusM,
-        cfg.pillarHeightM,
-        12,
-        1,
-        true,
-      );
-      geometry.translate(0, cfg.pillarHeightM / 2, 0);
-      const material = new MeshBasicMaterial({
-        color: new Color(MARKER_COLOUR),
-        transparent: true,
-        opacity: 0.22,
-        blending: AdditiveBlending,
-        depthWrite: false,
-        side: DoubleSide,
-        fog: false,
-      });
-      pillars = new InstancedMesh(geometry, material, locations.length);
-      pillars.name = 'marker-pillars';
-      const matrix = new Matrix4();
       const placeGround = markerGround(ctx.grid, ctx.data.buildings, ctx.data.features.trees);
-      locations.forEach((location, i) => {
+      const bases: { x: number; y: number; z: number }[] = [];
+      locations.forEach((location) => {
         // The OSM point may lie inside the building it names or in the water: stand in front.
         const axis = placeMarker(location, placeGround);
         const ground = ctx.heightAt(axis.x, axis.z);
-        pillars?.setMatrixAt(i, matrix.makeTranslation(axis.x, ground, axis.z));
-        pillars?.setColorAt(i, shade.setScalar(1));
+        bases.push({ x: axis.x, y: ground, z: axis.z });
         axes.push(axis);
         fades.push(1);
 
@@ -308,8 +377,29 @@ export function createMarkersLayer(): Layer {
         labelNrs.push(location.nr);
         labelGroup.add(sprite);
       });
-      pillars.instanceMatrix.needsUpdate = true;
-      pillars.computeBoundingSphere();
+      // Depth-tested like the plates: hills and buildings hide the pillar. Normal blending keeps
+      // the orange orange over the sky (additive light turned it pink and white).
+      pillars = new Mesh(
+        buildPillarGeometry(bases),
+        new ShaderMaterial({
+          vertexShader: PILLAR_VERTEX,
+          fragmentShader: PILLAR_FRAGMENT,
+          uniforms: {
+            uColour: { value: new Color(MARKER_COLOUR) },
+            uOpacity: { value: 0.8 },
+            uHeight: { value: cfg.pillarHeightM },
+            uRadius: { value: cfg.pillarRadiusM },
+            uMetresPerPx: { value: 0.001 },
+            uMinPx: { value: cfg.pillarMinPx },
+          },
+          transparent: true,
+          depthTest: true,
+          depthWrite: false,
+          side: DoubleSide,
+        }),
+      );
+      pillars.name = 'marker-pillars';
+      pillars.frustumCulled = false;
       pillars.renderOrder = 2;
       group.add(pillars);
 
@@ -334,21 +424,25 @@ export function createMarkersLayer(): Layer {
     },
     update(_dt: number, ctx: WorldContext): void {
       if (!pillars) return;
-      const { pillarHideM, pillarShowM } = CONFIG.markers;
       const camera = ctx.camera;
+      // World size of one pixel per metre of distance, for the minimum width on screen.
+      const height = Math.max(ctx.renderer.domElement.height, 1);
+      pillars.material.uniforms.uMetresPerPx.value =
+        (2 * Math.tan((camera.fov * Math.PI) / 360)) / (height * camera.zoom);
       // A goal beacon stands where a suppressed place is: its pillar goes with its label.
       const suppressed = suppressedMarkerLabels(ctx.scene);
+      const strength = pillars.geometry.getAttribute('aStrength') as BufferAttribute;
       let changed = false;
       axes.forEach((axis, i) => {
         const distance = Math.hypot(camera.position.x - axis.x, camera.position.z - axis.z);
         const hidden = suppressed.includes(labelNrs[i]);
-        const fade = hidden ? 0 : pillarFade(distance, pillarHideM, pillarShowM);
+        const fade = hidden ? 0 : pillarStrength(distance, CONFIG.markers);
         if (fade === fades[i]) return;
         fades[i] = fade;
-        pillars?.setColorAt(i, shade.setScalar(fade));
+        for (let k = 0; k < 4; k += 1) strength.setX(i * 4 + k, fade);
         changed = true;
       });
-      if (changed && pillars.instanceColor) pillars.instanceColor.needsUpdate = true;
+      if (changed) strength.needsUpdate = true;
 
       labelGroup.visible = !ctx.labelsHidden;
       if (!labelGroup.visible) return;
@@ -381,8 +475,7 @@ export function createMarkersLayer(): Layer {
       fades.length = 0;
       if (pillars) {
         pillars.geometry.dispose();
-        (pillars.material as MeshBasicMaterial).dispose();
-        pillars.dispose();
+        pillars.material.dispose();
       }
       if (ring) {
         ring.geometry.dispose();

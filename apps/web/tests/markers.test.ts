@@ -6,8 +6,69 @@ import {
   declutterLabels,
   labelLiftM,
   labelScale,
+  buildPillarGeometry,
   pillarFade,
+  pillarStrength,
+  pillarWidth,
 } from '../src/world/layers/markers';
+
+describe('pillarStrength', () => {
+  const cfg = CONFIG.markers;
+
+  it('is full in the middle range and gone up close and far away', () => {
+    expect(pillarStrength(0, cfg)).toBe(0);
+    expect(pillarStrength(cfg.pillarShowM, cfg)).toBe(1);
+    expect(pillarStrength(cfg.pillarFarM, cfg)).toBe(1);
+    expect(pillarStrength(cfg.pillarGoneM, cfg)).toBe(0);
+    expect(pillarStrength(5000, cfg)).toBe(0);
+  });
+
+  it('falls without a step between far and gone', () => {
+    let last = 1;
+    for (let d = cfg.pillarFarM; d <= cfg.pillarGoneM; d += 10) {
+      const s = pillarStrength(d, cfg);
+      expect(s).toBeLessThanOrEqual(last);
+      expect(last - s).toBeLessThan(0.05);
+      last = s;
+    }
+  });
+
+  it('reaches no farther than across the bay', () => {
+    expect(cfg.pillarGoneM).toBeLessThanOrEqual(2000);
+    expect(cfg.pillarFarM).toBeGreaterThan(cfg.pillarShowM);
+  });
+});
+
+describe('pillarWidth', () => {
+  const px = 0.001;
+
+  it('keeps its width in metres while it is wide enough on screen', () => {
+    expect(pillarWidth(100, 1.6, px, 4)).toEqual({ halfWidth: 1.6, alpha: 1 });
+  });
+
+  it('keeps the minimum width on screen far away and fades instead', () => {
+    const far = pillarWidth(1500, 1.6, px, 4);
+    expect(far.halfWidth).toBeCloseTo(3);
+    expect(far.alpha).toBeCloseTo(1.6 / 3);
+    expect(far.halfWidth * far.alpha).toBeCloseTo(1.6);
+  });
+});
+
+describe('buildPillarGeometry', () => {
+  it('builds one ribbon quad per base, standing on the base', () => {
+    const geometry = buildPillarGeometry([
+      { x: 1, y: 2, z: 3 },
+      { x: -4, y: 5, z: 6 },
+    ]);
+    expect(geometry.getAttribute('position').count).toBe(8);
+    expect(geometry.getIndex()?.count).toBe(12);
+    expect(geometry.getAttribute('position').getY(4)).toBe(5);
+    const corner = geometry.getAttribute('aCorner');
+    const heights = Array.from({ length: 4 }, (_, k) => corner.getY(k));
+    expect(heights).toEqual([0, 0, 1, 1]);
+    expect(geometry.getAttribute('aStrength').getX(7)).toBe(1);
+  });
+});
 
 describe('pillarFade', () => {
   const { pillarHideM, pillarShowM, spawnOffsetM } = { ...CONFIG.markers, ...CONFIG.player };
