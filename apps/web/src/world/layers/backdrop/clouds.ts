@@ -45,8 +45,13 @@ const BREATH = { rate: 0.0052, depth: 0.55 } as const;
 export const PUFF_CONTACT_M = 240;
 /** Lower share of a puff seen from the side over which its base fades out. */
 const BASE_WISPS = 0.3;
-/** View elevation (sine) over which a puff turns from upright to facing the camera. */
-const FACE_UP = { start: 0.12, end: 0.55 } as const;
+/**
+ * View elevation (sine) over which a puff turns from upright to facing the camera, and how far
+ * its facing direction is bent from the camera towards straight up; thinOut is the share of
+ * puffs that fade out seen from straight above, deckShare how much the rest gives way to the
+ * deck while the camera is above the bank.
+ */
+const FACE_UP = { start: 0.12, end: 0.55, flatten: 0.6, thinOut: 0.5, deckShare: 0.7 } as const;
 
 /** Uniforms of the cloud material. */
 export interface CloudUniforms {
@@ -64,6 +69,8 @@ export interface CloudUniforms {
   uGlow: IUniform<Color>;
   uTime: IUniform<number>;
   uOpacity: IUniform<number>;
+  /** 0..1, how far the camera is above the bank (sheetFade): the deck takes over. */
+  uAbove: IUniform<number>;
   /** Island heights (shade.ts createHeightTexture) or a 1 x 1 stand-in. */
   uGroundMap: IUniform<DataTexture>;
   /** xy = world corner of the height map, zw = 1 / its world size; z = 0 without one. */
@@ -75,8 +82,8 @@ attribute vec3 aCentre;
 attribute vec4 aShape;
 attribute float aAlpha;
 uniform vec2 uWind;
+uniform float uAbove;
 uniform float uTime;
-varying vec2 vUv;
 varying vec3 vRight;
 varying vec3 vUp;
 varying vec3 vToCamera;
@@ -86,6 +93,9 @@ varying float vAlpha;
 varying float vMirror;
 varying float vGlow;
 varying float vBase;
+varying vec2 vLocal;
+varying vec2 vTile;
+varying float vFace;
 #include <fog_pars_vertex>
 
 void main() {
@@ -98,8 +108,12 @@ void main() {
   vec3 view = toCamera / range;
   // Seen from above the sprite leans back to face the camera and widens a little.
   float face = smoothstep(${FACE_UP.start.toFixed(2)}, ${FACE_UP.end.toFixed(2)}, view.y);
-  vec3 up = normalize(mix(vec3(0.0, 1.0, 0.0), cross(view, right), face));
-  vec3 facing = normalize(mix(level, view, face));
+  // It leans back only part of the way towards the camera, nearer to lying flat: fully
+  // facing a camera high above, its lower half would reach down and cut into the slope along
+  // a hard line.
+  vec3 lean = normalize(mix(view, vec3(0.0, 1.0, 0.0), ${FACE_UP.flatten.toFixed(2)}));
+  vec3 up = normalize(mix(vec3(0.0, 1.0, 0.0), cross(lean, right), face));
+  vec3 facing = normalize(mix(level, lean, face));
   vec3 world = centre + right * position.x * aShape.x * (1.0 + 0.25 * face) +
     up * position.y * aShape.y * (1.0 + 0.6 * face);
   vWorld = world;
@@ -110,15 +124,21 @@ void main() {
   float variant = floor(aShape.z);
   vMirror = fract(aShape.z) > 0.25 ? -1.0 : 1.0;
   vec2 tile = vec2(mod(variant, ${ATLAS_GRID}.0), floor(variant / ${ATLAS_GRID}.0));
-  vec2 local = vec2(vMirror < 0.0 ? 1.0 - uv.x : uv.x, uv.y);
-  vUv = (tile + local) / ${ATLAS_GRID}.0;
+  vLocal = vec2(vMirror < 0.0 ? 1.0 - uv.x : uv.x, uv.y);
+  vTile = tile;
+  vFace = face;
 
   vRight = right;
   vToCamera = facing;
   vView = toCamera / range;
   float breath = smoothstep(-0.35, 0.65, sin(uTime * ${BREATH.rate} + aShape.w * 2.7));
+  // From above, the lattice of overlapping sprites would close into one blanket: a share of
+  // them (picked by phase) fades out, so the ground shows between the tufts of the belt.
+  // Above the bank the deck (cloudsheet.ts) carries the cloud and most puffs give way to it.
+  float sparse = mix(1.0, step(${FACE_UP.thinOut.toFixed(2)}, fract(aShape.w * 3.71)), face) *
+    (1.0 - ${FACE_UP.deckShare.toFixed(2)} * face * uAbove);
   vAlpha = aAlpha * smoothstep(${NEAR_FADE.start}, ${NEAR_FADE.end}, range) *
-    (1.0 - ${BREATH.depth.toFixed(2)} * (1.0 - breath));
+    (1.0 - ${BREATH.depth.toFixed(2)} * (1.0 - breath)) * sparse;
   // Lit from below by the town: near the bay, mostly on the lower half of the sprite.
   vGlow = (1.0 - smoothstep(2500.0, 9000.0, length(centre.xz))) * (1.0 - uv.y * 0.7);
   vec4 mvPosition = viewMatrix * vec4(world, 1.0);
@@ -138,7 +158,6 @@ uniform vec3 uGlow;
 uniform sampler2D uGroundMap;
 uniform vec4 uGroundBox;
 varying float vGlow;
-varying vec2 vUv;
 varying vec3 vRight;
 varying vec3 vUp;
 varying vec3 vToCamera;
@@ -147,11 +166,25 @@ varying vec3 vWorld;
 varying float vAlpha;
 varying float vMirror;
 varying float vBase;
+varying vec2 vLocal;
+varying vec2 vTile;
+varying float vFace;
 #include <fog_pars_fragment>
 
 void main() {
-  vec4 puff = texture2D(uAtlas, vUv);
-  float alpha = puff.a * vAlpha * uOpacity;
+  // Seen from above a cloud has no flat base: the lower half mirrors the rounded upper one.
+  // Both samples outside any branch: mip selection needs derivatives in uniform control flow.
+  vec4 puff = texture2D(uAtlas, (vTile + vLocal) / ${ATLAS_GRID}.0);
+  vec4 upper = texture2D(uAtlas, (vTile + vec2(vLocal.x, 1.0 - vLocal.y)) / ${ATLAS_GRID}.0);
+  upper.g = 1.0 - upper.g;
+  puff = mix(puff, upper, smoothstep(0.3, 0.8, vFace) * step(vLocal.y, 0.5));
+  // Round mask in the sprite's own frame: where a sprite is seen strongly foreshortened the
+  // coarse mip levels of the atlas bleed to the quad border, which would show as a smoky
+  // rectangle or a straight-edged streak.
+  vec2 r = vLocal * 2.0 - 1.0;
+  // From above the mask widens into a soft round falloff: a tuft, not a plate with a rim.
+  float alpha = puff.a * vAlpha * uOpacity *
+    (1.0 - smoothstep(mix(0.82, 0.3, vFace), 1.0, length(r)));
   if (uGroundBox.z > 0.0) {
     float ground = texture2D(uGroundMap, (vWorld.xz - uGroundBox.xy) * uGroundBox.zw).r;
     alpha *= smoothstep(0.0, ${PUFF_CONTACT_M.toFixed(1)}, vWorld.y - ground);
@@ -247,6 +280,7 @@ export function createCloudBank(
     uGlow: { value: new Color(0, 0, 0) },
     uTime: { value: 0 },
     uOpacity: { value: 1 },
+    uAbove: { value: 0 },
     uGroundMap: { value: ground?.map ?? standIn },
     uGroundBox: { value: ground?.box.clone() ?? new Vector4(0, 0, 0, 0) },
   };

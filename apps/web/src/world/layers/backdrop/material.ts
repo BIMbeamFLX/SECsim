@@ -149,6 +149,13 @@ export const FULL_DETAIL: BackdropDetail = { shadowSteps: 8, fineGullies: true }
 /** Spacing of the lava flow banks and of their thin ledges in cliff faces, metres. */
 export const STRATA_M = { banks: 38, ledges: 11 } as const;
 
+/**
+ * Camera distance over which the mist of the cloud band builds up on the ground, metres:
+ * close ground stays clear, as it does when one stands inside the belt.
+ */
+export const MIST_NEAR_M = { start: 120, end: 1500 } as const;
+/** Mist taken away when the ground is seen from above: view elevation (sine) and share. */
+export const MIST_STEEP = { start: 0.25, end: 0.7, share: 0.65 } as const;
 /** Ground deeper than this below sea level is not drawn; the sea layer covers it, metres. */
 const SUBMERGED_CUT_M = 2.5;
 
@@ -232,6 +239,48 @@ BdGround bdGround(vec3 p, vec3 n, float footprint, float fromBay) {
 }
 `;
 
+/**
+ * GLSL: share of the cloud colour over the ground at p (0..1). band is the ground height with
+ * the colour noise of bdGround, cover the cloud cover from the relief map (G). Ground and roads
+ * both call it, so a road inside the band is exactly as misty as the slope it crosses. Needs
+ * NOISE_GLSL, uBdCloud and cameraPosition.
+ */
+export const MIST_GLSL = /* glsl */ `
+float bdMist(vec3 p, float band, float cover) {
+  float inBand = smoothstep(uBdCloud.x - 60.0, uBdCloud.x + 260.0, band) *
+    (1.0 - smoothstep(uBdCloud.y, uBdCloud.y + 160.0, band));
+  // Mist is cloud seen through depth: thin on the ground around the camera, full far off, so
+  // standing in the belt (on a pass) the slopes nearby keep their colour and the cloud thickens
+  // with distance instead of whitening the ground like a flat slab.
+  vec3 toCamera = cameraPosition - p;
+  float range = length(toCamera);
+  float seen = smoothstep(${MIST_NEAR_M.start.toFixed(1)}, ${MIST_NEAR_M.end.toFixed(1)}, range);
+  // Looked at steeply from above, the line of sight crosses the belt on a short path: the
+  // ground shows through and the cloud itself (puffs, deck) carries the white, so the slopes
+  // do not read as snow.
+  seen *= 1.0 - ${MIST_STEEP.share.toFixed(2)} *
+    smoothstep(${MIST_STEEP.start.toFixed(2)}, ${MIST_STEEP.end.toFixed(2)}, toCamera.y / range);
+  float mist = inBand * cover * cover * uBdCloud.z * seen;
+  if (mist > 0.002) {
+    // Wisps at two scales: banks of a kilometre torn into shreds of a few hundred metres.
+    mist *= mix(0.45, 1.0, smoothstep(0.35, 0.75, secFbm2(p.xz / 900.0 + 13.0))) *
+      mix(0.55, 1.0, smoothstep(0.3, 0.7, secFbm2(p.xz / 260.0 + 41.0)));
+  }
+  return mist;
+}
+
+/**
+ * The mist band height of bdGround (ground height plus its colour noise) for a point off the
+ * terrain mesh, such as a road on it; footprint as in bdSurface.
+ */
+float bdMistBand(vec3 p, float footprint) {
+  float mid = 1.0 - smoothstep(40.0, 200.0, footprint);
+  float nLow = secFbm2(p.xz / 2300.0);
+  float nMid = mix(0.5, secFbm2(p.xz / 310.0 + 31.7), mid);
+  return p.y + (nMid - 0.5) * 260.0 + (nLow - 0.5) * 240.0;
+}
+`;
+
 const FRAGMENT_PARS = /* glsl */ `
 varying vec3 vBdWorld;
 uniform sampler2D uBdReliefMap;
@@ -250,6 +299,7 @@ uniform sampler2D uBdHeightMap;
 uniform vec3 uBdKeyDir;
 ${NOISE_GLSL}
 ${BACKDROP_GROUND_GLSL}
+${MIST_GLSL}
 #define HOUSE_CELL_M 17.0
 
 // Landcover of the collage over the ground colour: dense laurel canopy, planted forest,
@@ -500,10 +550,7 @@ BdSurface bdSurface(vec3 p) {
     detailOn);
   float sun = mix(1.0, bdRidgeShadow(p) * (0.72 + 0.28 * open), detailOn);
 
-  float inBand = smoothstep(uBdCloud.x - 60.0, uBdCloud.x + 260.0, band) *
-    (1.0 - smoothstep(uBdCloud.y, uBdCloud.y + 160.0, band));
-  float wisps = smoothstep(0.35, 0.75, secFbm2(p.xz / 900.0 + 13.0));
-  float mist = inBand * relief.g * relief.g * mix(0.45, 1.0, wisps) * uBdCloud.z;
+  float mist = bdMist(p, band, relief.g);
   return BdSurface(c, n, mist, glow * (1.0 - mist), sun, occlusion);
 }
 `;

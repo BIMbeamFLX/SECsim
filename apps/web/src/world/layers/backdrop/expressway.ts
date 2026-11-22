@@ -27,6 +27,17 @@ export const EXPRESSWAY = {
   groundLiftM: 0.8,
 } as const;
 
+/**
+ * Bends sharper than this per vertex are rounded with extra vertices on a Catmull-Rom curve,
+ * one per this many degrees of turn: the raw 25 m polylines turn up to 110 degrees at a
+ * vertex, which a ribbon draws as a hard polygonal kink.
+ */
+export const BEND_STEP_DEG = 22;
+/** Gentler bends stay as they are: at 25 m spacing they read as curves already. */
+export const BEND_MIN_DEG = 45;
+/** At most this many vertices are inserted into one segment. */
+const BEND_MAX_SPLIT = 4;
+
 /** Width of the core main roads per rank (0 motorway .. 3 tertiary), metres. */
 export const LOCAL_ROAD_WIDTH_M = [12, 9, 7, 6] as const;
 
@@ -56,6 +67,8 @@ export interface ExpresswayOptions {
   groundAt(x: number, z: number): number;
   /** Draw core main roads up to this rank; -1 draws none. */
   localRank: number;
+  /** Round sharp bends (roundBends); off on the low tier, where it costs too many triangles. */
+  roundBends?: boolean;
 }
 
 class Writer {
@@ -106,6 +119,65 @@ class Writer {
   }
 }
 
+/** Turn of a polyline at vertex i, radians (0 at the ends). */
+function turnAt(p: Float32Array, stride: number, i: number, count: number): number {
+  if (i <= 0 || i >= count - 1) return 0;
+  const ax = p[i * stride] - p[(i - 1) * stride];
+  const az = p[i * stride + 1] - p[(i - 1) * stride + 1];
+  const bx = p[(i + 1) * stride] - p[i * stride];
+  const bz = p[(i + 1) * stride + 1] - p[i * stride + 1];
+  return Math.abs(Math.atan2(ax * bz - az * bx, ax * bx + az * bz));
+}
+
+/**
+ * Round the bends of a polyline (stride 2: x, z; stride 3: x, z, y): segments next to a sharp
+ * vertex get extra vertices on a centripetal Catmull-Rom curve through the original ones,
+ * which all stay. source maps each output vertex to the input vertex its segment starts at.
+ */
+export function roundBends(
+  p: Float32Array,
+  stride: 2 | 3,
+): { points: Float32Array; source: Int32Array } {
+  const count = p.length / stride;
+  const step = (BEND_STEP_DEG * Math.PI) / 180;
+  const minTurn = (BEND_MIN_DEG * Math.PI) / 180;
+  const out: number[] = [];
+  const source: number[] = [];
+  const at = (i: number, k: number): number =>
+    p[Math.min(Math.max(i, 0), count - 1) * stride + k];
+  for (let i = 0; i < count; i += 1) {
+    for (let k = 0; k < stride; k += 1) out.push(p[i * stride + k]);
+    source.push(i);
+    if (i === count - 1) continue;
+    const turn = Math.max(turnAt(p, stride, i, count), turnAt(p, stride, i + 1, count));
+    const split = turn < minTurn ? 0 : Math.min(Math.floor(turn / step), BEND_MAX_SPLIT);
+    if (split <= 0) continue;
+    // Centripetal parameters of the four control points (Barry-Goldman form).
+    const knot = (a: number, b: number): number =>
+      Math.sqrt(Math.hypot(at(b, 0) - at(a, 0), at(b, 1) - at(a, 1))) || 1e-3;
+    const t1 = knot(i - 1, i);
+    const t2 = t1 + knot(i, i + 1);
+    const t3 = t2 + knot(i + 1, i + 2);
+    for (let j = 1; j <= split; j += 1) {
+      const t = t1 + ((t2 - t1) * j) / (split + 1);
+      for (let k = 0; k < stride; k += 1) {
+        const p0 = at(i - 1, k);
+        const p1 = at(i, k);
+        const p2 = at(i + 1, k);
+        const p3 = at(i + 2, k);
+        const a1 = ((t1 - t) * p0 + t * p1) / t1;
+        const a2 = ((t2 - t) * p1 + (t - t1) * p2) / (t2 - t1);
+        const a3 = ((t3 - t) * p2 + (t - t2) * p3) / (t3 - t2);
+        const b1 = ((t2 - t) * a1 + t * a2) / t2;
+        const b2 = ((t3 - t) * a2 + (t - t1) * a3) / (t3 - t1);
+        out.push(((t2 - t) * b1 + (t - t1) * b2) / (t2 - t1));
+      }
+      source.push(i);
+    }
+  }
+  return { points: new Float32Array(out), source: new Int32Array(source) };
+}
+
 /** Whether (x, z) lies inside the bay rectangle widened by margin. */
 function inBay(bay: ExpresswayOptions['bay'], x: number, z: number, margin = 0): boolean {
   return Math.abs(x) < bay.halfX + margin && Math.abs(z) < bay.halfZ + margin;
@@ -131,16 +203,26 @@ export function buildExpressway(roads: CollageRoads, options: ExpresswayOptions)
   const E = EXPRESSWAY;
   const { bay, groundAt } = options;
   const half = E.widthM / 2;
+  const round = (points: Float32Array, stride: 2 | 3): ReturnType<typeof roundBends> =>
+    options.roundBends === false
+      ? { points, source: Int32Array.from({ length: points.length / stride }, (_, i) => i) }
+      : roundBends(points, stride);
   for (const link of roads.links) {
-    const count = link.section.length;
-    const p = link.points;
+    const { points: p, source } = round(link.points, 3);
+    const count = source.length;
     let previous: { l: number; r: number; deck: boolean } | null = null;
     let sincePier = E.pierSpacingM / 2;
     for (let i = 0; i < count; i += 1) {
       const x = p[i * 3];
       const z = p[i * 3 + 1];
       const roadY = p[i * 3 + 2];
-      const type = link.section[i];
+      // An inserted vertex takes the section of its segment, unless the segment ends in a
+      // tunnel: then the deck stops at the portal as before.
+      const from = source[i];
+      const inserted = i > 0 && source[i - 1] === from;
+      const type = inserted && link.section[from + 1] === SECTION.tunnel
+        ? SECTION.tunnel
+        : link.section[from];
       if (type === SECTION.tunnel || inBay(bay, x, z, 40)) {
         previous = null;
         continue;
@@ -172,7 +254,7 @@ export function buildExpressway(roads: CollageRoads, options: ExpresswayOptions)
       }
       previous = { l, r, deck };
       if (type === SECTION.viaduct) {
-        sincePier += 25;
+        sincePier += i > 0 ? Math.hypot(x - p[(i - 1) * 3], z - p[(i - 1) * 3 + 1]) : 25;
         const height = y - E.deckM - ground;
         if (sincePier >= E.pierSpacingM && height > 3) {
           sincePier = 0;
@@ -181,7 +263,7 @@ export function buildExpressway(roads: CollageRoads, options: ExpresswayOptions)
             COLOURS.pier);
         }
       }
-      if (type === SECTION.gallery) {
+      if (type === SECTION.gallery && !inserted) {
         const roofY = y + E.galleryRoofM;
         w.box(x, roofY, z, ux, uz, [13, E.galleryRoofThickM / 2, half + 1.5], COLOURS.concrete);
       }
@@ -215,7 +297,7 @@ export function buildExpressway(roads: CollageRoads, options: ExpresswayOptions)
   for (const road of roads.local) {
     if (road.rank > options.localRank || road.tunnel) continue;
     const width = LOCAL_ROAD_WIDTH_M[Math.min(road.rank, LOCAL_ROAD_WIDTH_M.length - 1)];
-    const p = road.points;
+    const p = round(road.points, 2).points;
     const count = p.length / 2;
     let previous: [number, number] | null = null;
     for (let i = 0; i < count; i += 1) {

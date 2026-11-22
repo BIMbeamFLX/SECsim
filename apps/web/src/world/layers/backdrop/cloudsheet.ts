@@ -39,13 +39,23 @@ const SHEET_CLEARANCE_M = { start: 50, end: 280 } as const;
  * Shell pixels thin out over this height above the ground below them, metres: as the puffs
  * do (PUFF_CONTACT_M), so a flat basin shows no plate with an edge.
  */
-const SHEET_CONTACT_M = 340;
+const SHEET_CONTACT_M = 420;
+/**
+ * The deck hugs the slopes: it thins out where the ground lies deeper than this below a shell,
+ * metres. Over low valley floors and the coast it opens, so from above the belt wraps around
+ * the mountains instead of lying as one flat sea out to the shore.
+ */
+export const SHEET_HUG_M = { start: 380, end: 820 } as const;
 /**
  * Towards any edge of the deck (ground close below, coast, bay) only the thickest billows
  * remain: the threshold rises by this much, so the deck breaks up into tufts instead of
  * fading out as a smooth plate with a rim.
  */
-const SHEET_EDGE_BREAK = 0.3;
+const SHEET_EDGE_BREAK = 0.42;
+/** Slope estimate (half span, metres) and the share of the deck kept over a lee slope. */
+export const SHEET_LEE = { slopeM: 300, keep: 0.25 } as const;
+/** Noise range below and above the threshold over which a billow feathers out. */
+const SHEET_FEATHER = { below: 0.06, above: 0.22 } as const;
 /** Scale of the billows, metres. */
 const BILLOW_M = 1500;
 /** The billows drift with the wind at this speed, metres per second. */
@@ -142,29 +152,42 @@ void main() {
   float edge = smoothstep(${SHEET_GROUND_M.start.toFixed(1)},
     ${SHEET_GROUND_M.end.toFixed(1)}, ground) *
     smoothstep(${SHEET_BAY_M.start.toFixed(1)}, ${SHEET_BAY_M.end.toFixed(1)}, fromBay) *
-    smoothstep(0.0, ${SHEET_CONTACT_M.toFixed(1)}, vWorld.y - ground);
+    smoothstep(0.0, ${SHEET_CONTACT_M.toFixed(1)}, vWorld.y - ground) *
+    (1.0 - smoothstep(${SHEET_HUG_M.start.toFixed(1)}, ${SHEET_HUG_M.end.toFixed(1)},
+      vWorld.y - ground));
   // Only shells well below the camera, and not where they are seen edge-on: an edge of the
   // deck too, or the fade would draw a smooth rim at a fixed angle below the horizon.
   vec3 toCamera = cameraPosition - vWorld;
   edge *= smoothstep(${SHEET_CLEARANCE_M.start.toFixed(1)}, ${SHEET_CLEARANCE_M.end.toFixed(1)},
     toCamera.y) * smoothstep(0.03, 0.2, toCamera.y / length(toCamera));
-  float mask = cover * smoothstep(0.0, 0.3, edge) * uOpacity;
+  // The deck is the windward cloud: over slopes that fall to the south (the lee, where the
+  // belt only spills over as tufts of puffs) it thins out.
+  vec2 reach = vec2(0.0, ${SHEET_LEE.slopeM.toFixed(1)}) * uBox.zw;
+  float grade = (texture2D(uGroundMap, uv + reach).r - texture2D(uGroundMap, uv - reach).r) /
+    ${(2 * SHEET_LEE.slopeM).toFixed(1)};
+  float windward = mix(${SHEET_LEE.keep.toFixed(2)}, 1.0, smoothstep(-0.12, 0.05, grade));
+  float mask = cover * sqrt(cover) * smoothstep(0.0, 0.4, edge) * windward * uOpacity;
   if (mask < 0.01) discard;
   vec2 q = (vWorld.xz - uWind * uTime * ${DRIFT_MPS.toFixed(1)}) / ${BILLOW_M.toFixed(1)};
   q += vLayer * vec2(0.37, 0.61);
   float d = billows(q);
   // Upper shells only where the billows are thick: rounded tops instead of flat plates. Thin
   // cover opens gaps, so the deck from above is as broken as the bank of puffs from below.
-  float threshold = mix(0.42, 0.66, vLayer) - 0.2 * cover +
+  float threshold = mix(0.44, 0.68, vLayer) - 0.14 * cover +
     ${SHEET_EDGE_BREAK.toFixed(2)} * (1.0 - edge);
-  float density = smoothstep(threshold, threshold + 0.09, d);
-  float alpha = density * mask * mix(0.85, 0.6, vLayer);
+  // A wide ramp: the billows feather out into veils instead of ending at a cut line.
+  float density = smoothstep(threshold - ${SHEET_FEATHER.below.toFixed(2)},
+    threshold + ${SHEET_FEATHER.above.toFixed(2)}, d);
+  density *= density;
+  float alpha = density * mask * mix(0.72, 0.5, vLayer);
   if (alpha < 0.004) discard;
   // Lit side: the billows thin out towards the sun there.
   vec2 toSun = normalize(uSunDir.xz + vec2(1e-4, 0.0)) * 0.035;
   float ahead = billows(q + toSun);
-  float lit = clamp(max(uSunDir.y, 0.0) * 0.6 + 0.3 + (d - ahead) * 7.0, 0.12, 1.0);
-  vec3 colour = uSkyLight * (0.8 + 0.2 * vLayer) + uSunLight * lit * (0.8 + 0.2 * density);
+  float lit = clamp(max(uSunDir.y, 0.0) * 0.55 + 0.3 + (d - ahead) * 10.0, 0.12, 1.0);
+  // Thin veils are lit through and look grey; dense billow tops catch the full sun.
+  vec3 colour = uSkyLight * (0.8 + 0.2 * vLayer) +
+    uSunLight * lit * mix(0.55, 1.0, density);
   gl_FragColor = vec4(colour, alpha);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

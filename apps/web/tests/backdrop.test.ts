@@ -7,8 +7,12 @@ import { createRng } from '../src/util/random';
 import { terrainEdge } from '../src/world/layers/backdrop';
 import { APRON_RINGS, buildApron } from '../src/world/layers/backdrop/apron';
 import {
+  BAY_CLEARANCE_M,
   cloudBand,
   cloudCover,
+  leeCover,
+  orographicCover,
+  OROGRAPHY,
   placePuffs,
   PUFF,
   PUFF_STRIDE,
@@ -416,6 +420,31 @@ describe('backdrop clouds', () => {
     expect(cloudCover(grid, 2000, -1500, params)).toBe(cover);
   });
 
+  it('tears the bank open over crests and fills hollows and north slopes', () => {
+    // An east-west ridge 1200 m high at z = 0 with a valley north of it at z = -2000.
+    const ridge = (_x: number, z: number): number =>
+      900 + 300 * Math.exp(-((z / 500) ** 2)) - 250 * Math.exp(-(((z + 2000) / 500) ** 2));
+    const g = makeGrid(161, 161, 50, ridge);
+    expect(orographicCover(g, 0, 0)).toBeLessThan(-OROGRAPHY.crestThin * 0.8);
+    expect(orographicCover(g, 0, -2000)).toBeGreaterThan(OROGRAPHY.hollowFill * 0.5);
+    // The north face of the ridge (ground rising to the south) beats its south face.
+    expect(orographicCover(g, 0, -600)).toBeGreaterThan(orographicCover(g, 0, 600));
+    const flat = makeGrid(41, 41, 50, () => 1000);
+    expect(orographicCover(flat, 0, 0)).toBe(0);
+  });
+
+  it('hangs a spill belt on lee slopes inside the band only', () => {
+    // A slope that falls to the south (z grows): 1600 m at z = -2000, 400 m at z = 2000.
+    const lee = makeGrid(161, 161, 50, (_x, z) => 1000 - z * 0.3);
+    expect(leeCover(lee, 0, -400, 800)).toBeGreaterThan(OROGRAPHY.leeFill * 0.8);
+    // Below the base and above the top of the belt it is gone.
+    expect(leeCover(lee, 0, 1500, 800)).toBe(0);
+    expect(leeCover(lee, 0, -2100, 800)).toBe(0);
+    // The same slope facing north carries no spill belt.
+    const windward = makeGrid(161, 161, 50, (_x, z) => 1000 + z * 0.3);
+    expect(leeCover(windward, 0, 400, 800)).toBe(0);
+  });
+
   it('places puffs deterministically, on the slopes and clear of the bay', () => {
     const puffs = placePuffs(grid, BAY, params, createRng('test:puffs'), 5000);
     const again = placePuffs(grid, BAY, params, createRng('test:puffs'), 5000);
@@ -427,8 +456,12 @@ describe('backdrop clouds', () => {
       expect(ground).toBeGreaterThan(params.baseM - 260);
       expect(ground).toBeLessThan(params.topM + 220);
       expect(puffs[o + PUFF.y]).toBeGreaterThan(params.baseM);
+      // Never sunk into the slope it stands on.
+      expect(puffs[o + PUFF.y]).toBeGreaterThan(ground + puffs[o + PUFF.height] * 0.2);
       expect(puffs[o + PUFF.y]).toBeLessThanOrEqual(params.topM + 120);
-      expect(distanceToBay(BAY, puffs[o + PUFF.x], puffs[o + PUFF.z])).toBeGreaterThanOrEqual(900);
+      expect(distanceToBay(BAY, puffs[o + PUFF.x], puffs[o + PUFF.z])).toBeGreaterThanOrEqual(
+        BAY_CLEARANCE_M,
+      );
       expect(Math.floor(puffs[o + PUFF.variant])).toBeLessThan(PUFF_VARIANTS);
       expect(puffs[o + PUFF.alpha]).toBeGreaterThan(0);
       expect(puffs[o + PUFF.alpha]).toBeLessThanOrEqual(1);
