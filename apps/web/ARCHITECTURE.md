@@ -50,9 +50,11 @@ shifts light but does not brighten the frame; once high its light on level groun
 Tone mapping is AgX with a mild look, installed once by the sky layer
 (`installSceneToneMapping` in `render/post.ts`); nothing maps twice.
 The frame loop renders through `render/post.ts` (`createPostPipeline`): medium and high use an
-MSAA HDR scene pass, ambient occlusion, bloom and a final pass (tone curve, colour grade,
-vignette, dithering); low runs the grade pass without bloom and occlusion; `?post=0` renders
-directly.
+MSAA HDR scene pass (4 samples, 8 on high), ambient occlusion, bloom and a final pass
+(contrast adaptive sharpening, tone curve, colour grade, vignette, dithering); low runs the
+sharpening and grade pass without bloom and occlusion; `?post=0` renders directly. Before the
+warm-up, `render/anisotropy.ts` raises every mipmapped texture in the scene to the tier's
+anisotropy (capped by the GPU), model textures and backdrop maps included.
 Before the first frame, and after `setQuality`, `render/warmup.ts` links all shader programs
 and uploads the textures while the loading screen shows progress (`ui/progress.ts`). Programs
 start linking in the background (KHR_parallel_shader_compile) right after each layer is built,
@@ -68,6 +70,9 @@ hooks (vegetation places its plants in slices, `render/slices.ts`; terrain hands
 stand-in with its splat program) and `precompileForLights`, which compiles the scene's
 materials under that tier's lamp count, one root per slice, then again under the current
 lights. `setQuality` finishes a preparation under way first; the build then links little.
+Without one it compiles the current scene under the new tier's lamp count before it disposes
+anything, so the lit programs (all of them relink when the lamp count changes) link while the
+layers build. Pier and quay plans are kept per world like the town and the road plans.
 Nothing prepares on its own: it costs single frames of 200 to 350 ms on an iGPU, so a settings
 menu calls it when it opens. Figures
 and scooters hide beyond `AVATAR.cullDistanceM` / `SCOOTER.cullDistanceM`

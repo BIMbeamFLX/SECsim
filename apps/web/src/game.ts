@@ -849,6 +849,12 @@ export async function createGame(
           keepShaderStages(renderer, scene, camera, offscreen(ctx.quality), scene);
           ctx.quality = quality;
           ctx.settings = CONFIG.quality[quality];
+          // Start linking the scene's programs under the new tier's lamp count now: every lit
+          // program relinks when it changes, and the rebuild below reuses them by key.
+          camera.updateMatrixWorld();
+          compileScene(renderer, scene, camera, offscreen(quality), {
+            expected: finalLights(new Set(layers.map((layer) => layer.name)), quality),
+          });
           const old = layers;
           layers = [];
           retainPrograms(renderer, keptPrograms);
