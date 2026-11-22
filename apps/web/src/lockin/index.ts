@@ -48,7 +48,7 @@ export const LOCKIN_REWARD = 'bitcoin-node';
 /** Friday's show starts at this hour; the BBQ after it. */
 export const SHOW_HOURS = 14;
 export const BBQ_HOURS = 18.5;
-/** Seconds without a lamp before Mira posts the first hint once (§5). */
+/** Seconds without a lamp before Shadrach posts the first hint once (§5). */
 export const NUDGE_S = 180;
 /** The deadline clock starts here and runs ten times too fast (§1). */
 const CLOCK_START_S = 3599;
@@ -92,6 +92,30 @@ export function emptySave(): LockinSave {
   };
 }
 
+/** Ids from saves made before the flatmates were the roster (Kai and Mira), mapped to the new. */
+const LEGACY_IDS: Record<string, string> = {
+  kai: 'brainorb',
+  mira: 'shadrach',
+  'box-kai': 'box-brainorb',
+  'node-kai': 'node-bitblitboi',
+  'node-mira': 'node-shadrach',
+  'mira-page': 'shadrach-page',
+};
+
+/** One logged action with the old flatmate ids renamed; anything else passes unchanged. */
+export function renameLegacy(entry: unknown): unknown {
+  if (typeof entry !== 'object' || entry === null) return entry;
+  const out: Record<string, unknown> = { ...(entry as Record<string, unknown>) };
+  if (out.type === 'kai') out.type = 'bitblitboi';
+  for (const field of ['target', 'item', 'a', 'b']) {
+    const value = out[field];
+    if (typeof value === 'string' && Object.hasOwn(LEGACY_IDS, value)) {
+      out[field] = LEGACY_IDS[value];
+    }
+  }
+  return out;
+}
+
 /** The save from storage text; anything unreadable gives a fresh one. */
 export function parseLockinSave(text: string | null): LockinSave {
   const fallback = emptySave();
@@ -99,7 +123,7 @@ export function parseLockinSave(text: string | null): LockinSave {
   try {
     const value = JSON.parse(text) as Partial<Record<keyof LockinSave, unknown>> | null;
     if (!value || value.v !== 1 || value.week !== 1 || !Array.isArray(value.log)) return fallback;
-    const { state, log } = replay(value.log.slice(0, MAX_LOG));
+    const { state, log } = replay(value.log.slice(0, MAX_LOG).map(renameLegacy));
     const shows =
       typeof value.shows === 'number' && Number.isFinite(value.shows) && value.shows >= 0
         ? Math.floor(value.shows)
@@ -182,7 +206,7 @@ export interface LockinDebugApi {
   dial(lock: 'drawer' | 'glass' | 'checker', code: string): string[];
   press(page: number): string[];
   hint(): string[];
-  kai(): string[];
+  bitblitboi(): string[];
   clanker(): string[];
   bank(): string[];
   /** Brew if all lamps are green, then roll the cart to Friday's show. */
@@ -263,8 +287,8 @@ export function createLockin(options: LockinOptions): Lockin {
       toast,
       clock: clockText(),
       reveal,
-      // "Kai, do it" from second one (§5): no gate, no wait, like the hint.
-      help: { kai: offer.kai, clanker: offer.clanker },
+      // "Bit, do it" from second one (§5): no gate, no wait, like the hint.
+      help: { bitblitboi: offer.bitblitboi, clanker: offer.clanker },
       show: show
         ? {
             lines: showLines(show),
@@ -288,7 +312,7 @@ export function createLockin(options: LockinOptions): Lockin {
     if (log.length > MAX_LOG) log = log.slice(-MAX_LOG);
     lines = step.lines;
     const lit = (s: RoomState): number => PUZZLES.filter((p) => s.solved[p] !== null).length;
-    // Any progress the rules can read restarts the three quiet minutes before Mira's toast.
+    // Any progress the rules can read restarts the three quiet minutes before Shadrach's toast.
     if (lit(room) !== lit(before) || stateKey(room) !== stateKey(before)) calmS = 0;
     if (!before.brewed && room.brewed) {
       options.award(LOCKIN_REWARD);
@@ -434,7 +458,7 @@ export function createLockin(options: LockinOptions): Lockin {
     dirty = true;
   }
 
-  function help(kind: 'hint' | 'kai' | 'clanker' | 'back'): void {
+  function help(kind: 'hint' | 'bitblitboi' | 'clanker' | 'back'): void {
     if (kind === 'back') back();
     else dispatch({ type: kind });
   }
@@ -625,7 +649,7 @@ export function createLockin(options: LockinOptions): Lockin {
     dial: (lock, code) => run({ type: 'dial', lock, code: String(code) }),
     press: (page) => run({ type: 'press', page: Number(page) }),
     hint: () => run({ type: 'hint' }),
-    kai: () => run({ type: 'kai' }),
+    bitblitboi: () => run({ type: 'bitblitboi' }),
     clanker: () => run({ type: 'clanker' }),
     bank: () => run({ type: 'bank' }),
     ship(): boolean {

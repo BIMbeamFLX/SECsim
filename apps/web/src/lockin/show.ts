@@ -49,7 +49,7 @@ export interface ShowState {
   fixAt: 0 | 1;
   /** Wrong fixes tried at the glitch. */
   wrongs: number;
-  outcome: 'fixed' | 'kai' | 'own' | null;
+  outcome: 'fixed' | 'bitblitboi' | 'own' | null;
   /** What the room said to the last choice. */
   said: Line[];
   zaps: number;
@@ -82,7 +82,7 @@ const ORDER: readonly ShowStepId[] = [
   'brew',
   'result',
 ];
-const BEAT_ZAPS: Record<Solver, number> = { self: 21, kai: 13, clanker: 5, bank: 0 };
+const BEAT_ZAPS: Record<Solver, number> = { self: 21, bitblitboi: 13, clanker: 5, bank: 0 };
 
 /** The icon names in the order a seed shows them; "w1" keeps the room's order. */
 export function showIcons(seed: string): string[] {
@@ -96,11 +96,12 @@ export function showIcons(seed: string): string[] {
   return icons;
 }
 
-/** Start the show: the lesson glitch hits a lamp you lit, else one Kai lit, else any. */
+/** Start the show: the lesson glitch hits a lamp you lit, else one BitBlitBoi lit, else any. */
 export function createShow(input: ShowInput): ShowState {
   const rng = createRng(`lockin:show:${input.seed}`);
   const by = (solver: Solver): Lamp[] => LAMPS.filter((lamp) => input.solved[lamp] === solver);
-  const pool = [by('self'), by('kai'), [...LAMPS]].find((lamps) => lamps.length > 0) ?? LAMPS;
+  const pool =
+    [by('self'), by('bitblitboi'), [...LAMPS]].find((lamps) => lamps.length > 0) ?? LAMPS;
   const lesson = rng.pick(pool);
   const question: QuestionId = input.clanker ? 'clanker' : rng.pick(['rules', 'fob'] as const);
   const q = SHOW.questions[question];
@@ -131,7 +132,7 @@ function beatLines(input: ShowInput, lamp: Lamp): Line[] {
   const solver = input.solved[lamp];
   if (solver === 'bank') return [SHOW.bankBeat];
   if (solver === 'clanker') return [SHOW.clankerBeat];
-  return solver === 'kai' ? [SHOW.beats[lamp], SHOW.withKai] : [SHOW.beats[lamp]];
+  return solver === 'bitblitboi' ? [SHOW.beats[lamp], SHOW.withBit] : [SHOW.beats[lamp]];
 }
 
 /** What the stage shows at this step, before the player picks. */
@@ -181,7 +182,7 @@ export function showChoices(state: ShowState): string[] {
       const glitch = SHOW.glitch[state.lesson];
       const pair = [glitch.fix.label, glitch.wrong.label];
       if (state.fixAt === 1) pair.reverse();
-      return [...pair, SHOW.askKai.label, SHOW.ownIt.label];
+      return [...pair, SHOW.askBit.label, SHOW.ownIt.label];
     }
     case 'question':
       return [...state.answers];
@@ -228,24 +229,24 @@ export function advanceShow(state: ShowState, choice = 0): ShowState {
     case 'glitch': {
       const glitch = SHOW.glitch[state.lesson];
       const solver = state.input.solved[state.lesson];
-      const { askKai } = SHOW;
-      const kaiReply =
-        solver === 'kai' ? askKai.reply : solver === 'self' ? askKai.self : askKai.other;
+      const { askBit } = SHOW;
+      const bitReply =
+        solver === 'bitblitboi' ? askBit.reply : solver === 'self' ? askBit.self : askBit.other;
       if (choice === state.fixAt) {
-        s.outcome = state.wrongs > 0 ? 'kai' : 'fixed';
+        s.outcome = state.wrongs > 0 ? 'bitblitboi' : 'fixed';
         s.said = [glitch.fix.reply];
         s.zaps += 21 + jitter();
       } else if (choice === 1 - state.fixAt) {
         s.wrongs += 1;
         s.said = [glitch.wrong.reply];
         if (s.wrongs >= 2) {
-          s.outcome = 'kai';
-          s.said.push(SHOW.kaiSteps, glitch.fix.reply);
+          s.outcome = 'bitblitboi';
+          s.said.push(SHOW.bitSteps, glitch.fix.reply);
           s.zaps += 8 + jitter();
         }
       } else if (choice === 2) {
-        s.outcome = 'kai';
-        s.said = [kaiReply, glitch.fix.reply];
+        s.outcome = 'bitblitboi';
+        s.said = [bitReply, glitch.fix.reply];
         s.zaps += 13 + jitter();
       } else if (choice === 3) {
         s.outcome = 'own';

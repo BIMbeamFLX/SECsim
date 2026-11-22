@@ -114,23 +114,121 @@ function shell(dado = true): string {
   );
 }
 
-/** A comic figure: Kai (hoodie, orange) or Mira (green scarf, bun). */
-function figure(x: number, y: number, who: 'kai' | 'mira'): string {
-  const coat = who === 'kai' ? '#3d4a63' : '#7b4f8f';
-  const hair =
-    who === 'kai'
-      ? `<path d="M${x - 36} ${y - 120}q36-40 72 0v-10q-36-34-72 0z" fill="${INK}"/>`
-      : `<circle cx="${x}" cy="${y - 168}" r="18" fill="#3a2418" ${STROKE}/>`;
-  const extra =
-    who === 'kai'
-      ? `<rect x="${x - 26}" y="${y - 40}" width="52" height="34" rx="4" fill="#9aa3ad" ${STROKE}/>`
-      : `<path d="M${x - 34} ${y - 82}h68l-12 22h-44z" fill="#3fae5a" ${STROKE}/>`;
+/**
+ * BrainOrb: a brain in a glass orb, one eye, black eyepatch, black tricorn with orange trim,
+ * orange and cyan circuits, angry. No skeleton in the roster either: the orb floats and bobs.
+ */
+function brainorbFigure(x: number, y: number): string {
+  const cy = y - 60;
   return (
-    `<path d="M${x - 70} ${y + 140}q0-150 70-170q70 20 70 170z" fill="${coat}" ${STROKE}/>` +
-    `<circle cx="${x}" cy="${y - 120}" r="44" fill="#e2b48c" ${STROKE}/>${hair}` +
-    `<circle cx="${x - 15}" cy="${y - 122}" r="5" fill="${INK}"/>` +
-    `<circle cx="${x + 15}" cy="${y - 122}" r="5" fill="${INK}"/>` +
-    `<path d="M${x - 14} ${y - 98}q14 12 28 0" fill="none" ${STROKE}/>${extra}`
+    `<ellipse cx="${x}" cy="${y + 150}" rx="60" ry="12" fill="#000" opacity="0.25"/>` +
+    `<g class="li-bob">` +
+    `<circle cx="${x}" cy="${cy}" r="92" fill="#bfe9f2" opacity="0.55" ${STROKE}/>` +
+    // The brain: two lobes and folds.
+    `<path d="M${x - 62} ${cy + 10}q-6-58 40-64q22-20 44 0q46 6 40 64q-4 42-62 44` +
+    `q-58-2-62-44z" fill="#f2a7b8" ${STROKE}/>` +
+    `<path d="M${x} ${cy - 54}v96M${x - 40} ${cy - 20}q14 10 0 24M${x + 40} ${cy - 20}` +
+    `q-14 10 0 24M${x - 24} ${cy + 30}q10-10 22 0M${x + 4} ${cy + 30}q10-10 22 0" ` +
+    `fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>` +
+    // Circuits: orange and cyan traces on the glass.
+    `<path d="M${x - 88} ${cy + 20}h24v24h20M${x + 88} ${cy + 16}h-22v-30h-18" fill="none" ` +
+    `stroke="#f7931a" stroke-width="5"/>` +
+    `<path d="M${x - 70} ${cy - 50}l16 14h18M${x + 70} ${cy + 54}l-18-10h-16" fill="none" ` +
+    `stroke="#22c7e0" stroke-width="5"/>` +
+    `<circle cx="${x - 44}" cy="${cy + 44}" r="5" fill="#f7931a"/>` +
+    `<circle cx="${x + 48}" cy="${cy - 14}" r="5" fill="#22c7e0"/>` +
+    // One eye, one eyepatch, an angry brow.
+    `<circle cx="${x + 22}" cy="${cy}" r="15" fill="#fff" ${STROKE}/>` +
+    `<circle cx="${x + 24}" cy="${cy + 2}" r="6" fill="${INK}"/>` +
+    `<path d="M${x - 40} ${cy - 6}h30v20h-30z" fill="${INK}"/>` +
+    `<path d="M${x - 66} ${cy - 30}l110 26" stroke="${INK}" stroke-width="5"/>` +
+    `<path d="M${x + 4} ${cy - 24}l36 10" stroke="${INK}" stroke-width="7" ` +
+    `stroke-linecap="round"/>` +
+    `<path d="M${x - 14} ${cy + 34}q14-10 28 0" fill="none" ${STROKE}/>` +
+    // Black tricorn, orange trim.
+    `<path d="M${x - 96} ${cy - 76}q96-70 192 0q-30-8-50 6q-46-46-92 0q-20-14-50-6z" ` +
+    `fill="${INK}" stroke="#f7931a" stroke-width="6" stroke-linejoin="round"/>` +
+    `</g>`
+  );
+}
+
+/** BitBlitBoi at his node: slender, PCB-panel coat with gold traces, a debugger clipped on. */
+function bitblitboiFigure(x: number, y: number): string {
+  return (
+    `<path d="M${x - 56} ${y + 70}q0-70 56-80q56 10 56 80z" fill="#2e7d4f" ${STROKE}/>` +
+    `<path d="M${x - 40} ${y + 40}h16v-20h14M${x + 40} ${y + 50}h-14v-26h-12" fill="none" ` +
+    `stroke="#e3b341" stroke-width="4"/>` +
+    `<circle cx="${x - 24}" cy="${y + 20}" r="4" fill="#e3b341"/>` +
+    `<rect x="${x + 20}" y="${y + 30}" width="16" height="22" fill="#d24a3c" ${STROKE}/>` +
+    `<circle cx="${x}" cy="${y - 44}" r="36" fill="#d8a47f" ${STROKE}/>` +
+    `<path d="M${x - 36} ${y - 54}q36-44 72 0q-10-30-36-30q-26 0-36 30z" fill="${INK}"/>` +
+    `<circle cx="${x - 13}" cy="${y - 44}" r="10" fill="none" ${STROKE}/>` +
+    `<circle cx="${x + 13}" cy="${y - 44}" r="10" fill="none" ${STROKE}/>` +
+    `<path d="M${x - 3} ${y - 44}h6M${x - 10} ${y - 22}q10 6 20 0" fill="none" ${STROKE}/>`
+  );
+}
+
+/** Mushrooms with blinking sensors, outside BitBlitBoi's window and now next to his node. */
+function sensorMushrooms(x: number, y: number): string {
+  return [0, 1, 2]
+    .map((i) => {
+      const mx = x + i * 34;
+      const h = 34 + (i % 2) * 18;
+      return (
+        `<path d="M${mx - 5} ${y}v-${h}h10v${h}z" fill="#efe6d2" ${STROKE.replace('5', '3')}/>` +
+        `<path d="M${mx - 18} ${y - h}q18-30 36 0z" fill="#c0392b" ${STROKE.replace('5', '3')}/>` +
+        `<circle class="li-blink" cx="${mx}" cy="${y - h - 8}" r="4" fill="#43c463"/>`
+      );
+    })
+    .join('');
+}
+
+/** Shadrach: a lion with a big mane, old scars, a black maritime coat with teal accents. */
+function shadrachFigure(x: number, y: number): string {
+  const mane = Array.from({ length: 14 }, (_, i) => {
+    const a = (i / 14) * Math.PI * 2;
+    const px = Math.round(x + Math.cos(a) * 74);
+    const py = Math.round(y - 120 + Math.sin(a) * 74);
+    return `<circle cx="${px}" cy="${py}" r="26"/>`;
+  }).join('');
+  return (
+    `<path d="M${x - 74} ${y + 140}q0-150 74-172q74 22 74 172z" fill="#1d2228" ${STROKE}/>` +
+    `<path d="M${x - 10} ${y - 30}v170M${x + 10} ${y - 30}v170" stroke="#1f9e9a" ` +
+    `stroke-width="6"/>` +
+    `<circle cx="${x - 30}" cy="${y + 40}" r="6" fill="#1f9e9a"/>` +
+    `<circle cx="${x - 30}" cy="${y + 80}" r="6" fill="#1f9e9a"/>` +
+    `<g fill="#a8642a" ${STROKE}>${mane}</g>` +
+    `<circle cx="${x}" cy="${y - 120}" r="56" fill="#d9a35a" ${STROKE}/>` +
+    `<circle cx="${x - 20}" cy="${y - 132}" r="6" fill="${INK}"/>` +
+    `<circle cx="${x + 20}" cy="${y - 132}" r="6" fill="${INK}"/>` +
+    `<path d="M${x - 12} ${y - 110}h24l-12 12z" fill="#5a2e1a" ${STROKE}/>` +
+    `<path d="M${x} ${y - 98}v10M${x - 16} ${y - 84}q16 10 32 0" fill="none" ${STROKE}/>` +
+    // An old scar over the brow and a circuit-and-map tattoo on the cheek.
+    `<path d="M${x + 30} ${y - 158}l-12 30" stroke="#7a3d22" stroke-width="4"/>` +
+    `<path d="M${x - 46} ${y - 112}h12v10h10" fill="none" stroke="#1f9e9a" stroke-width="3"/>`
+  );
+}
+
+/** Franchovy, the SEC chef, at the grill in the courtyard: fox, tricorn with emerald trim. */
+function franchovyFigure(x: number, y: number): string {
+  return (
+    // The grill and its smoke.
+    `<rect x="${x - 50}" y="${y + 70}" width="100" height="22" fill="#2b2f36" ${STROKE}/>` +
+    `<path d="M${x - 40} ${y + 92}l-10 40M${x + 40} ${y + 92}l10 40" ${STROKE}/>` +
+    `<path d="M${x - 20} ${y + 64}q-10-16 0-30M${x + 16} ${y + 64}q10-16 0-30" fill="none" ` +
+    `stroke="#9c9c9c" stroke-width="4"/>` +
+    // White T-shirt, fox head with white chin, green eyes, a smirk.
+    `<path d="M${x - 44} ${y + 70}q0-50 44-56q44 6 44 56z" fill="#fbf6e9" ${STROKE}/>` +
+    `<path d="M${x - 40} ${y - 70}l-6-44 34 26zM${x + 40} ${y - 70}l6-44-34 26z" ` +
+    `fill="#e07a2a" ${STROKE}/>` +
+    `<path d="M${x - 46} ${y - 54}q46-40 92 0l-46 70z" fill="#e07a2a" ${STROKE}/>` +
+    `<path d="M${x - 22} ${y - 8}q22-14 44 0l-22 24z" fill="#fbf6e9" ${STROKE}/>` +
+    `<circle cx="${x - 16}" cy="${y - 40}" r="6" fill="#2fa84f" ${STROKE.replace('5', '2')}/>` +
+    `<circle cx="${x + 16}" cy="${y - 40}" r="6" fill="#2fa84f" ${STROKE.replace('5', '2')}/>` +
+    `<circle cx="${x}" cy="${y + 6}" r="5" fill="${INK}"/>` +
+    `<path d="M${x - 4} ${y + 14}q10 4 14-4" fill="none" stroke="${INK}" stroke-width="3"/>` +
+    `<path d="M${x - 54} ${y - 92}q54-44 108 0q-18-6-30 4q-24-28-48 0q-12-10-30-4z" ` +
+    `fill="${INK}" stroke="#1f9e6a" stroke-width="5" stroke-linejoin="round"/>`
   );
 }
 
@@ -145,10 +243,11 @@ export interface WallModel {
   ropeDown: boolean;
   printerFull: boolean;
   glassOpen: boolean;
-  miraPage: boolean;
+  /** Shadrach has handed over his old page 3. */
+  shadrachPage: boolean;
   clock: string;
-  /** Patterns: you, Kai, Mira, captain. */
-  patterns: { you: string; kai: string; mira: string; captain: string };
+  /** Patterns: you, BrainOrb, Shadrach, captain. */
+  patterns: { you: string; brainorb: string; shadrach: string; captain: string };
 }
 
 const LAMP_GLYPH = [
@@ -264,16 +363,17 @@ function east(m: WallModel): string {
       `${txt(990, 545, 'li-svg-small', '_ _ _ _', '#f7931a')}` +
       `<circle cx="990" cy="600" r="12" fill="#c89b3c" ${STROKE}/>`,
   );
-  const kai = hot('kai', 'Kai', figure(1220, 500, 'kai'));
+  const brainorb = hot('brainorb', 'BrainOrb', brainorbFigure(1195, 500));
   const door = hot(
     'door',
     'Courtyard door',
     `<rect x="1360" y="180" width="200" height="520" fill="#ffe39a" ${STROKE}/>` +
       `<path d="M1360 180l-70 40v520l70-40z" fill="#7a4a2a" ${STROKE}/>` +
       `${txt(1460, 260, 'li-svg-tiny', 'PIZZA AT 9')}` +
-      `<path d="M1400 520q60-90 120 0" fill="#3fae5a" ${STROKE}/>`,
+      `<path d="M1400 520q60-90 120 0" fill="#3fae5a" ${STROKE}/>` +
+      franchovyFigure(1470, 520),
   );
-  return shell() + board + checker + drawer + kai + door;
+  return shell() + board + checker + drawer + brainorb + door;
 }
 
 function south(m: WallModel): string {
@@ -286,19 +386,24 @@ function south(m: WallModel): string {
       `<rect x="200" y="460" width="100" height="44" fill="#2b2f36" ${STROKE}/>` +
       txt(250, 492, 'li-svg-small', m.glassOpen ? 'OPEN' : '_ _', '#f7931a'),
   );
-  const nodeKai = hot(
-    'node-kai',
-    "Kai's node",
-    `<path d="M470 560h220l30 40H440z" fill="#9aa3ad" ${STROKE}/>` +
+  const nodeBit = hot(
+    'node-bitblitboi',
+    "BitBlitBoi's node",
+    bitblitboiFigure(580, 400) +
+      `<path d="M470 560h220l30 40H440z" fill="#9aa3ad" ${STROKE}/>` +
       `<rect x="480" y="420" width="200" height="140" fill="#2b2f36" ${STROKE}/>` +
-      `${txt(580, 500, 'li-svg-small', 'NODE', '#43c463')}`,
+      `${txt(580, 500, 'li-svg-small', 'NODE', '#43c463')}` +
+      sensorMushrooms(390, 600),
   );
-  const nodeMira = hot(
-    'node-mira',
-    "Mira's node",
-    `<path d="M790 620h120l-16 80h-88z" fill="#b5553a" ${STROKE}/>` +
-      `<rect x="805" y="560" width="90" height="60" fill="#3fae5a" ${STROKE}/>` +
-      `<path d="M850 560v-60M850 520q-30-20-40-50M850 520q30-20 40-50" fill="none" ${STROKE}/>`,
+  // Shadrach's node: a beige box from the early net, a teal sticker, a map on the lid.
+  const nodeShadrach = hot(
+    'node-shadrach',
+    "Shadrach's node",
+    `<rect x="780" y="560" width="140" height="120" rx="6" fill="#d8ccb0" ${STROKE}/>` +
+      `<rect x="800" y="580" width="100" height="56" fill="#2b2f36" ${STROKE}/>` +
+      `${txt(850, 616, 'li-svg-tiny', 'OLD NET', '#1f9e9a')}` +
+      `<path d="M800 520h100l20 40H780z" fill="#c9b994" ${STROKE}/>` +
+      `<path d="M812 540q20-12 36 0t40-4" fill="none" stroke="#1f9e9a" stroke-width="4"/>`,
   );
   const cat = hot(
     'cat',
@@ -310,8 +415,8 @@ function south(m: WallModel): string {
   );
   const plates: [string, string][] = [
     ['you', m.patterns.you],
-    ['Kai', m.patterns.kai],
-    ['Mira', m.patterns.mira],
+    ['BrainOrb', m.patterns.brainorb],
+    ['Shadrach', m.patterns.shadrach],
     ['captain', m.patterns.captain],
   ];
   const keywall = hot(
@@ -326,8 +431,8 @@ function south(m: WallModel): string {
         )
         .join(''),
   );
-  const mira = hot('mira', 'Mira', figure(1430, 500, 'mira'));
-  return shell() + glass + nodeKai + nodeMira + cat + keywall + mira;
+  const shadrach = hot('shadrach', 'Shadrach', shadrachFigure(1430, 500));
+  return shell() + glass + nodeBit + nodeShadrach + cat + keywall + shadrach;
 }
 
 function west(m: WallModel): string {
@@ -398,7 +503,7 @@ function west(m: WallModel): string {
   return (
     shell() +
     box('box-you', 'Your box', 70, m.patterns.you, m.boxOpen) +
-    box('box-kai', "Kai's box", 280, m.patterns.kai, false) +
+    box('box-brainorb', "BrainOrb's box", 280, m.patterns.brainorb, false) +
     book +
     press +
     `<g class="li-grey">${desk}${printer}${recovery}${masterkey}${ticket}${bankcard}</g>`
@@ -411,14 +516,22 @@ export function wallSvg(wall: Wall, model: WallModel): string {
   return `<svg class="li-wall" viewBox="0 0 1600 900" ${FIT}>${body}</svg>`;
 }
 
-/** Friday's stage: the annex with chairs and 21 flat silhouettes, Kai and Mira in row two. */
+/** Row-two seats of the flatmates: BrainOrb, BitBlitBoi, Shadrach, Franchovy (lore palette). */
+const FLATMATE_SEATS: Record<number, string> = {
+  1: '#22c7e0',
+  2: '#2e7d4f',
+  4: '#1f9e9a',
+  5: '#e07a2a',
+};
+
+/** Friday's stage: the annex with 21 flat silhouettes, the four flatmates in row two. */
 export function stageSvg(screen: string): string {
   const people: string[] = [];
   for (let i = 0; i < 21; i += 1) {
     const row = Math.floor(i / 7);
     const x = 170 + (i % 7) * 210 + row * 30;
     const y = 640 + row * 85;
-    const colour = row === 1 && (i % 7 === 2 || i % 7 === 4) ? '#7b4f8f' : '#2b2f36';
+    const colour = (row === 1 && FLATMATE_SEATS[i % 7]) || '#2b2f36';
     people.push(
       `<circle cx="${x}" cy="${y - 50}" r="26" fill="${colour}"/>` +
         `<path d="M${x - 46} ${y + 40}q0-80 46-80q46 0 46 80z" fill="${colour}"/>`,

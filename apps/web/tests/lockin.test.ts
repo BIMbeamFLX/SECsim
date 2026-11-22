@@ -59,7 +59,7 @@ import {
 } from '../src/lockin/show';
 
 /** Examines that can change what the rules read; the rest only talk (checked below). */
-const ACTIVE_EXAMINES = new Set(['note-m', 'note-b', 'note-c', 'note-d', 'mira', 'printer']);
+const ACTIVE_EXAMINES = new Set(['note-m', 'note-b', 'note-c', 'note-d', 'shadrach', 'printer']);
 
 function actions(state: RoomState, helpers: boolean): Action[] {
   return candidateActions(state, helpers).filter(
@@ -116,7 +116,7 @@ function search(helpers: boolean): Search {
   return { states, shortest, lit, maxHeld };
 }
 
-/** A player alone, no hints, no Kai, no shortcut: the next sensible action, or null if done. */
+/** A player alone, no hints, no BitBlitBoi, no shortcut: the next sensible action, or null. */
 function aloneNext(s: RoomState): Action | null {
   if (s.brewed) return null;
   if (!s.box) return { type: 'use', item: 'fob', target: 'box-you' };
@@ -133,9 +133,11 @@ function aloneNext(s: RoomState): Action | null {
     return { type: 'use', item: 'slip', target: 'machine' };
   }
   if (!s.solved.ledger) {
-    if (s.held.includes('mira-page')) return { type: 'use', item: 'mira-page', target: 'book' };
+    if (s.held.includes('shadrach-page')) {
+      return { type: 'use', item: 'shadrach-page', target: 'book' };
+    }
     if (!s.pressed.includes(3)) return { type: 'press', page: 3 };
-    return { type: 'examine', target: 'mira' };
+    return { type: 'examine', target: 'shadrach' };
   }
   if (!s.solved.coins) {
     if (s.card === 'bank') {
@@ -161,10 +163,10 @@ function finishAlone(start: RoomState): RoomState {
 
 const PRINCIPLE: Record<Lamp, (a: Action) => boolean> = {
   key: (a) => a.type === 'use' && a.item === 'slip' && a.target === 'machine',
-  ledger: (a) => a.type === 'use' && a.item === 'mira-page' && a.target === 'book',
+  ledger: (a) => a.type === 'use' && a.item === 'shadrach-page' && a.target === 'book',
   coins: (a) => a.type === 'use' && a.item === 'printed' && a.target === 'machine',
 };
-const SHORTCUTS = new Set(['kai', 'clanker', 'bank']);
+const SHORTCUTS = new Set(['bitblitboi', 'clanker', 'bank']);
 
 describe('lock-in room: solvability', () => {
   const alone = search(false);
@@ -264,14 +266,14 @@ describe('lock-in room: rules', () => {
       open,
     );
     expect(slot(withD)).toBe(T.slot.noStamp.text);
-    const kaiStamp = run([{ type: 'use', item: 'slip', target: 'kai' }], withD);
-    expect(slot(kaiStamp)).toBe(T.slot.kaiStamp.text);
+    const brainorbStamp = run([{ type: 'use', item: 'slip', target: 'brainorb' }], withD);
+    expect(slot(brainorbStamp)).toBe(T.slot.brainorbStamp.text);
     const done = run(
       [
         { type: 'combine', a: 'fob', b: 'slip' },
         { type: 'use', item: 'slip', target: 'machine' },
       ],
-      kaiStamp,
+      brainorbStamp,
     );
     expect(done.solved.key).toBe('self');
   });
@@ -285,18 +287,20 @@ describe('lock-in room: rules', () => {
     expect(pageOf(s, 4).prev).not.toBe(pagePrint(s, 3));
     const pressed = reduce(s, { type: 'press', page: 3 });
     expect(pressed.lines.map((l) => l.text).join(' ')).toContain('No match');
-    const early = reduce(createRoom(), { type: 'examine', target: 'mira' });
-    expect(early.state.held).not.toContain('mira-page');
-    const mira = reduce(pressed.state, { type: 'examine', target: 'mira' });
-    expect(mira.state.held).toContain('mira-page');
-    const fixed = reduce(mira.state, { type: 'use', item: 'mira-page', target: 'book' }).state;
+    const early = reduce(createRoom(), { type: 'examine', target: 'shadrach' });
+    expect(early.state.held).not.toContain('shadrach-page');
+    const shadrach = reduce(pressed.state, { type: 'examine', target: 'shadrach' });
+    expect(shadrach.state.held).toContain('shadrach-page');
+    const swap: Action = { type: 'use', item: 'shadrach-page', target: 'book' };
+    const fixed = reduce(shadrach.state, swap).state;
     expect(pagePrint(fixed, 3)).toBe(pageOf(fixed, 4).prev);
     expect(fixed.solved.ledger).toBe('self');
   });
 
   it('printed money fools only the machine with the bank rules', () => {
     let s = reduce(createRoom(), { type: 'examine', target: 'printer' }).state;
-    expect(reduce(s, { type: 'use', item: 'printed', target: 'node-kai' }).lines[0]).toBe(T.ptooey);
+    const fed = reduce(s, { type: 'use', item: 'printed', target: 'node-bitblitboi' });
+    expect(fed.lines[0]).toBe(T.ptooey);
     const fooled = reduce(s, { type: 'use', item: 'printed', target: 'machine' });
     expect(fooled.state.solved.coins).toBeNull();
     s = run(
@@ -312,12 +316,12 @@ describe('lock-in room: rules', () => {
 });
 
 describe('lock-in help', () => {
-  it('has three hint tiers and a Kai line per puzzle, one clanker in W1', () => {
+  it('has three hint tiers and a BitBlitBoi line per puzzle, one clanker in W1', () => {
     for (const puzzle of PUZZLES) {
       const help = HELP[puzzle];
       expect(help.hints).toHaveLength(3);
-      expect(help.hints.map((l) => l.speaker)).toEqual(['MIRA', 'KAI', 'COHORT']);
-      expect(help.kai.speaker).toBe('KAI');
+      expect(help.hints.map((l) => l.speaker)).toEqual(['SHADRACH', 'BITBLITBOI', 'COHORT']);
+      expect(help.bitblitboi.speaker).toBe('BITBLITBOI');
     }
     const clankers = PUZZLES.filter((p) => HELP[p].clanker !== null);
     expect(clankers).toEqual(['ledger']);
@@ -336,20 +340,21 @@ describe('lock-in help', () => {
     s = reduce(s, { type: 'examine', target: 'book' }).state;
     expect(activePuzzle(s)).toBe('ledger');
     expect(reduce(s, { type: 'hint' }).lines[0]).toBe(HELP.ledger.hints[0]);
-    expect(helpOffer(s)).toEqual({ kai: true, clanker: true });
+    expect(helpOffer(s)).toEqual({ bitblitboi: true, clanker: true });
     s = reduce(s, { type: 'examine', target: 'glass' }).state;
-    expect(helpOffer(s)).toEqual({ kai: true, clanker: false });
+    expect(helpOffer(s)).toEqual({ bitblitboi: true, clanker: false });
   });
 
-  it('Kai solves with shared credit, stamping stays yours', () => {
-    let s = reduce(createRoom(), { type: 'kai', puzzle: 'key' }).state;
-    expect(s.solved.boxes).toBe('kai');
+  it('BitBlitBoi solves with shared credit, stamping stays yours', () => {
+    let s = reduce(createRoom(), { type: 'bitblitboi', puzzle: 'key' }).state;
+    expect(s.solved.boxes).toBe('bitblitboi');
     expect(s.solved.key).toBeNull();
     expect(s.clip).toBe('d');
     s = reduce(s, { type: 'combine', a: 'fob', b: 'slip' }).state;
     s = reduce(s, { type: 'use', item: 'slip', target: 'machine' }).state;
-    expect(s.solved.key).toBe('kai');
-    expect(reduce(s, { type: 'kai', puzzle: 'coins' }).state.solved.coins).toBe('kai');
+    expect(s.solved.key).toBe('bitblitboi');
+    const coins = reduce(s, { type: 'bitblitboi', puzzle: 'coins' }).state;
+    expect(coins.solved.coins).toBe('bitblitboi');
   });
 
   it('the clanker lights LEDGER with a side effect for Friday; the bank does it all, grey', () => {
@@ -372,18 +377,18 @@ describe('lock-in prints', () => {
   });
 
   it('come from the texts and seals in the room data', () => {
-    for (const who of ['you', 'kai', 'captain', 'mira'] as const) {
+    for (const who of ['you', 'brainorb', 'captain', 'shadrach'] as const) {
       expect(printOf(`Key of ${KEYS[who].who}. Salt: ${KEYS[who].salt}`)).toBe(KEYS[who].print);
     }
     for (const example of PRESS_EXAMPLES) expect(printOf(example.text)).toBe(example.print);
-    const fixed = { ...createRoom(), page3: 'mira' as const };
+    const fixed = { ...createRoom(), page3: 'shadrach' as const };
     PAGES.forEach((page, i) => expect(pagePrint(fixed, i + 1)).toBe(page.print));
     expect(pagePrint(createRoom(), 3)).toBe(BANK_PAGE.print);
     expect(printOf(printedText())).toBe(PRINTED_PAGE.print);
     // The design's fixed prints (§4.7).
     const icons = (print: string): string => [...print].map((d) => W1.ICONS[Number(d)]).join(' ');
     expect(icons(KEYS.you.print)).toBe('cup star cup star');
-    expect(icons(KEYS.kai.print)).toBe('cup cup star banana');
+    expect(icons(KEYS.brainorb.print)).toBe('cup cup star banana');
     expect(icons(KEYS.captain.print)).toBe('fish fish wave cup');
     expect(icons(PAGES[2].print)).toBe('banana octopus star star');
     expect(icons(BANK_PAGE.print)).toBe('parrot fish fish fish');
@@ -475,7 +480,7 @@ describe('lock-in texts', () => {
   });
 });
 
-const SOLVERS: Solver[] = ['self', 'kai', 'clanker', 'bank'];
+const SOLVERS: Solver[] = ['self', 'bitblitboi', 'clanker', 'bank'];
 
 function inputs(): ShowInput[] {
   const out: ShowInput[] = [];
@@ -544,13 +549,13 @@ describe('lock-in show', () => {
     // The lesson glitch hits a lamp you lit yourself.
     const mixed = {
       ...base,
-      solved: { ...base.solved, key: 'kai' as const, coins: 'kai' as const },
+      solved: { ...base.solved, key: 'bitblitboi' as const, coins: 'bitblitboi' as const },
     };
     expect(createShow(mixed).lesson).toBe('ledger');
     expect(createShow({ ...base, clanker: 'ledger' }).question).toBe('clanker');
   });
 
-  it('two wrong fixes bring Kai in, and the result card offers again or the BBQ', () => {
+  it('two wrong fixes bring BitBlitBoi in, and the result card offers again or the BBQ', () => {
     const input = inputs()[0];
     let s = createShow(input);
     while (s.step !== 'glitch') s = advanceShow(s, 0);
@@ -559,7 +564,7 @@ describe('lock-in show', () => {
     expect(s.step).toBe('glitch');
     expect(showLines(s)).toEqual([SHOW.glitch[s.lesson].setup]);
     s = advanceShow(s, wrong);
-    expect(s.outcome).toBe('kai');
+    expect(s.outcome).toBe('bitblitboi');
     while (s.step !== 'result') s = advanceShow(s, 0);
     expect(showChoices(s)).toEqual([SHOW.again, SHOW.bbq]);
     expect(advanceShow(s, 0).done).toBe('again');
@@ -583,16 +588,16 @@ describe('lock-in show: fairness', () => {
     expect(advanceShow(glitch, 7)).toMatchObject({ step: 'glitch', outcome: null, wrongs: 0 });
   });
 
-  it('lets Kai say who lit the lamp, and says the brew only after Brew', () => {
+  it('lets BitBlitBoi say who lit the lamp, and says the brew only after Brew', () => {
     const base = inputs()[0];
     const reply = (solver: Solver): string => {
       const solved = { boxes: 'self', key: solver, ledger: solver, coins: solver } as const;
       const s = at({ ...base, solved, clanker: null }, 'glitch');
       return advanceShow(s, 2).said[0].text;
     };
-    expect(reply('self')).toBe(SHOW.askKai.self.text);
-    expect(reply('kai')).toBe(SHOW.askKai.reply.text);
-    expect(reply('bank')).toBe(SHOW.askKai.other.text);
+    expect(reply('self')).toBe(SHOW.askBit.self.text);
+    expect(reply('bitblitboi')).toBe(SHOW.askBit.reply.text);
+    expect(reply('bank')).toBe(SHOW.askBit.other.text);
     const brew = at(base, 'brew');
     expect(showLines(brew)).toEqual([SHOW.brewAsk]);
     expect(advanceShow(brew, 0).said).toEqual([...SHOW.brew]);
@@ -615,14 +620,14 @@ describe('lock-in help from the state', () => {
       { type: 'use', item: 'slip', target: 'checker' },
     ]);
 
-  it('names the stamp, the slot, Mira, the card and the feed once the written tier is said', () => {
+  it('names the stamp, the slot, Shadrach, the card and the feed after the written tier', () => {
     const d = checkedD();
     expect(hintAt(d, 'key')).toBe(T.steps.keyStamp.text);
     const stamped = run([{ type: 'combine', a: 'fob', b: 'slip' }], d);
     expect(hintAt(stamped, 'key')).toBe(T.steps.keySlot.text);
     const pressed = run([{ type: 'press', page: 3 }]);
-    expect(hintAt(pressed, 'ledger')).toBe(T.steps.ledgerMira.text);
-    const page = run([{ type: 'examine', target: 'mira' }], pressed);
+    expect(hintAt(pressed, 'ledger')).toBe(T.steps.ledgerShadrach.text);
+    const page = run([{ type: 'examine', target: 'shadrach' }], pressed);
     expect(hintAt(page, 'ledger')).toBe(T.steps.ledgerSwap.text);
     const card = run([{ type: 'dial', lock: 'glass', code: '21' }]);
     expect(hintAt(card, 'coins')).toBe(T.steps.coinsCard.text);
@@ -640,14 +645,14 @@ describe('lock-in help from the state', () => {
     );
   });
 
-  it('lets Kai push your own stamped slip without taking the credit', () => {
+  it('lets BitBlitBoi push your own stamped slip without taking the credit', () => {
     const stamped = run([{ type: 'combine', a: 'fob', b: 'slip' }], checkedD());
-    const pushed = reduce(stamped, { type: 'kai', puzzle: 'key' });
+    const pushed = reduce(stamped, { type: 'bitblitboi', puzzle: 'key' });
     expect(pushed.state.solved.key).toBe('self');
-    expect(pushed.state.kaiHelped.key).toBe(false);
-    const unstamped = reduce(checkedD(), { type: 'kai', puzzle: 'key' });
-    expect(unstamped.lines[0]).toBe(HELP.key.kaiStamp);
-    expect(unstamped.state.kaiHelped.key).toBe(false);
+    expect(pushed.state.bitHelped.key).toBe(false);
+    const unstamped = reduce(checkedD(), { type: 'bitblitboi', puzzle: 'key' });
+    expect(unstamped.lines[0]).toBe(HELP.key.bitStamp);
+    expect(unstamped.state.bitHelped.key).toBe(false);
     expect(unstamped.state.clip).toBe('d');
   });
 
@@ -655,7 +660,7 @@ describe('lock-in help from the state', () => {
     const clanked = reduce(createRoom(), { type: 'clanker', puzzle: 'ledger' }).state;
     for (let n = 3; n < 6; n += 1) expect(pageOf(clanked, n + 1).prev).toBe(pagePrint(clanked, n));
     expect(pagePrint(clanked, 3)).toBe(BANK_PAGE.print);
-    const node = reduce(clanked, { type: 'examine', target: 'node-mira' }).lines;
+    const node = reduce(clanked, { type: 'examine', target: 'node-shadrach' }).lines;
     expect(node).toEqual([...T.chainAlone]);
     const banked = reduce(createRoom(), { type: 'bank' }).state;
     expect(brewLines(banked)).toBe(T.brewBank);
@@ -693,6 +698,19 @@ describe('lock-in session', () => {
     expect(save.shows).toBe(2);
     expect(parseLockinSave(JSON.stringify(save))).toEqual(save);
     expect(replay(save.log).state.box).toBe(true);
+  });
+
+  it('renames the old flatmate ids of an earlier save to the roster', () => {
+    const old = [
+      { type: 'kai', puzzle: 'boxes' },
+      { type: 'use', item: 'fob', target: 'box-kai' },
+      { type: 'examine', target: 'mira' },
+      { type: 'examine', target: 'toString' },
+    ];
+    const save = parseLockinSave(JSON.stringify({ v: 1, week: 1, log: old }));
+    expect(save.solved.boxes).toBe('bitblitboi');
+    expect(save.log).toContainEqual({ type: 'use', item: 'fob', target: 'box-brainorb' });
+    expect(save.log).toContainEqual({ type: 'examine', target: 'shadrach' });
   });
 
   it('captures every key but modifier combinations', () => {

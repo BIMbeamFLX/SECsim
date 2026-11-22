@@ -293,7 +293,7 @@ Shader helpers: `render/noise.glsl.ts` (hash, noise, fbm, triplanar), `render/sh
 - `pingpong.state()`, `open()`, `start(difficulty?)`, `autoplay(on?)`, `finish(winner)`,
   `close()`: table tennis at the cowork.
 - `lockin.state()`, `open()`, `close()`, `examine(id)`, `use(item, id)`, `combine(a, b)`,
-  `dial(lock, code)`, `press(page)`, `hint()`, `kai()`, `clanker()`, `bank()`, `ship()`,
+  `dial(lock, code)`, `press(page)`, `hint()`, `bitblitboi()`, `clanker()`, `bank()`, `ship()`,
   `show(choice?)`, `reset()`: the W1 lock-in room and Friday's show (below).
 - `setView({ yaw, pitch, distance })`: follow camera; radians, yaw 0 looks north, positive west.
 - `photo({ x, y, z, lookX, lookY, lookZ, fov? })`: free camera, shadows centre on the view

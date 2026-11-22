@@ -36,7 +36,7 @@ export interface DebugApi {
   scooter: ScooterDebugApi;
   /** Table tennis: state(), open(), start(difficulty?), autoplay(on?), finish(winner), close(). */
   pingpong: PingPongDebugApi;
-  /** Lock-in W1: state(), open(), examine, use, combine, dial, press, hint, kai, clanker, bank,
+  /** Lock-in W1: state(), open(), examine, use, combine, dial, press, hint, bitblitboi, clanker, bank,
    * ship(), show(choice?), close(), reset(). */
   lockin: LockinDebugApi;
   /** Objectives: state() and complete(id), e.g. complete('play-match'). */

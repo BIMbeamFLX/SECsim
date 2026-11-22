@@ -568,8 +568,34 @@
   white-space: nowrap;
 }
 
+/* BrainOrb has no skeleton: the orb floats. BitBlitBoi's sensor mushrooms blink. */
+.li-bob {
+  animation: li-bob 2.4s ease-in-out infinite;
+}
+
+.li-blink {
+  animation: li-blink 1.3s steps(2, jump-none) infinite;
+}
+
+@keyframes li-bob {
+  50% {
+    transform: translateY(-12px);
+  }
+}
+
+@keyframes li-blink {
+  50% {
+    opacity: 0.2;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .li-wall {
     transition: none;
+  }
+
+  .li-bob,
+  .li-blink {
+    animation: none;
   }
 }

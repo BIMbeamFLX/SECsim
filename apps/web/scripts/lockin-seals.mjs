@@ -17,7 +17,9 @@ const fits = (p, others) =>
     return diff >= 3 && runs(p).every((r) => !runs(o).includes(r));
   });
 
-const chosen = ['0605', '3523'];
+// The design's fixed prints are reserved first, so free ones never crowd them out.
+const FIXED = ['2626', '2261', '3372', '1466', '5333'];
+const chosen = ['0605', '3523', ...FIXED];
 const keyText = (who, salt) => `Key of ${who}. Salt: ${salt}`;
 const pageText = (n, body, prev, seal) => `Page ${n}\n${body}\nPage before: ${prev}\nSeal: ${seal}`;
 
@@ -25,8 +27,8 @@ function search(make, target) {
   for (let s = 0; s < 1e6; s += 1) {
     const p = print(make(s));
     if (target ? p === target : fits(p, chosen)) {
-      if (!fits(p, chosen)) throw new Error(`target ${target} breaks the rule`);
-      chosen.push(p);
+      if (!fits(p, chosen.filter((c) => c !== p))) throw new Error(`${p} breaks the rule`);
+      if (!target) chosen.push(p);
       return { seal: s, print: p };
     }
   }
@@ -36,18 +38,18 @@ function search(make, target) {
 const keys = {};
 for (const [who, target] of [
   ['you', '2626'],
-  ['Kai', '2261'],
+  ['BrainOrb', '2261'],
   ['the captain', '3372'],
-  ['Mira', null],
+  ['Shadrach', null],
 ]) {
   keys[who] = search((s) => keyText(who, s), target);
 }
 const bodies = [
-  'New coins: 3 to Mira.',
-  'New coins: 3 to Kai. Kai pays you 2.',
-  'New coins: 3 to Kai.',
+  'New coins: 3 to Shadrach.',
+  'New coins: 3 to BrainOrb. BrainOrb pays you 2.',
+  'New coins: 3 to BrainOrb.',
   'New coins: 3 to the captain.',
-  'New coins: 3 to Mira. Mira pays you 1.',
+  'New coins: 3 to Shadrach. Shadrach pays you 1.',
   'New coins: 3 to the captain. Coffee fund: 6.',
 ];
 const pages = [];

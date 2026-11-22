@@ -24,13 +24,13 @@ export type Puzzle = 'boxes' | 'key' | 'ledger' | 'coins';
 /** The three lamps on the coffee machine. */
 export type Lamp = 'key' | 'ledger' | 'coins';
 /** Who solved a puzzle; anything but "self" is shared credit or a shortcut. */
-export type Solver = 'self' | 'kai' | 'clanker' | 'bank';
+export type Solver = 'self' | 'bitblitboi' | 'clanker' | 'bank';
 /** The four walls; one fixed camera each. */
 export type Wall = keyof typeof WALLS;
 /** A note on the cork board. */
 export type NoteId = keyof typeof NOTES;
 /** Something the player can hold. */
-export type ItemId = 'fob' | 'slip' | `note-${NoteId}` | 'printed' | 'real-card' | 'mira-page';
+export type ItemId = 'fob' | 'slip' | `note-${NoteId}` | 'printed' | 'real-card' | 'shadrach-page';
 /** A thing in the room to examine or use an item on. */
 export type HotspotId = (typeof WALLS)[Wall][number][0] | `note-${NoteId}` | 'running';
 /** What the checker compares a note's stamp against. */
@@ -45,7 +45,7 @@ export type Action =
   | { type: 'dial'; lock: 'drawer' | 'glass' | 'checker'; code: string }
   | { type: 'press'; page: number }
   | { type: 'hint'; puzzle?: Puzzle | 'brew' }
-  | { type: 'kai'; puzzle?: Puzzle | 'brew' }
+  | { type: 'bitblitboi'; puzzle?: Puzzle | 'brew' }
   | { type: 'clanker'; puzzle?: Puzzle | 'brew' }
   | { type: 'bank' }
   | { type: 'brew' };
@@ -65,7 +65,7 @@ export interface RoomState {
   /** The note clipped to the coin slip. */
   clip: NoteId | null;
   /** Who stamped the slip since the last clip. */
-  stamp: 'you' | 'kai' | null;
+  stamp: 'you' | 'brainorb' | null;
   /** Checker receipt of the note in hand; it goes back to the board with the note. */
   noteReceipt: Receipt | null;
   /** Checker receipt of the clipped order; it travels with the note onto the slip. */
@@ -74,16 +74,16 @@ export interface RoomState {
   drawer: boolean;
   /** Pages pressed since the last change to the book, 1 to 6. */
   pressed: number[];
-  page3: 'bank' | 'mira';
-  /** Mira has handed over her copy of page 3. */
-  miraGave: boolean;
+  page3: 'bank' | 'shadrach';
+  /** Shadrach has handed over his old copy of page 3. */
+  shadrachGave: boolean;
   glass: boolean;
   /** The rule card in the coffee machine. */
   card: 'bank' | 'real';
   /** Who solved what; null while open. */
   solved: Record<Puzzle, Solver | null>;
-  /** Kai helped with this puzzle: its lamp counts as shared credit. */
-  kaiHelped: Record<Puzzle, boolean>;
+  /** BitBlitBoi helped with this puzzle: its lamp counts as shared credit. */
+  bitHelped: Record<Puzzle, boolean>;
   /** A clanker shortcut whose side effect waits for Friday. */
   clanker: Lamp | null;
   brewed: boolean;
@@ -121,11 +121,12 @@ export function wallOf(target: HotspotId): Wall {
 
 /** The puzzle a hotspot belongs to, or null for the machine, the bank and decoration. */
 export function puzzleOf(target: HotspotId): Puzzle | null {
-  if (target === 'box-you' || target === 'box-kai' || target === 'masterkey') return 'boxes';
-  if (target === 'book' || target === 'press' || target === 'mira' || target === 'node-mira') {
+  if (target === 'box-you' || target === 'box-brainorb' || target === 'masterkey') return 'boxes';
+  const ledgerSpots: HotspotId[] = ['book', 'press', 'shadrach', 'node-shadrach'];
+  if (ledgerSpots.includes(target)) {
     return 'ledger';
   }
-  if (target === 'glass' || target === 'printer' || target === 'node-kai') return 'coins';
+  if (target === 'glass' || target === 'printer' || target === 'node-bitblitboi') return 'coins';
   if (wallOf(target) === 'east' || target === 'keywall' || target === 'recovery') return 'key';
   return null;
 }
@@ -144,11 +145,11 @@ export function createRoom(): RoomState {
     drawer: false,
     pressed: [],
     page3: 'bank',
-    miraGave: false,
+    shadrachGave: false,
     glass: false,
     card: 'bank',
     solved: none,
-    kaiHelped: { boxes: false, key: false, ledger: false, coins: false },
+    bitHelped: { boxes: false, key: false, ledger: false, coins: false },
     clanker: null,
     brewed: false,
     hints: { boxes: 0, key: 0, ledger: 0, coins: 0, brew: 0 },
@@ -223,7 +224,7 @@ const receiptKey = (r: Receipt | null): string => (r ? `${r.against[0]}${flag(r.
  */
 export function stateKey(s: RoomState, full = false): string {
   const solved = PUZZLES.map((p) => s.solved[p]?.[0] ?? '-').join('');
-  const helped = PUZZLES.map((p) => flag(s.kaiHelped[p]));
+  const helped = PUZZLES.map((p) => flag(s.bitHelped[p]));
   if (full) {
     return [
       s.held.join(','),
@@ -236,7 +237,7 @@ export function stateKey(s: RoomState, full = false): string {
       flag(s.drawer),
       s.pressed.join(''),
       s.page3,
-      flag(s.miraGave),
+      flag(s.shadrachGave),
       flag(s.glass),
       s.card,
       solved,
@@ -254,7 +255,7 @@ export function stateKey(s: RoomState, full = false): string {
   const held = s.held.filter(
     (item) =>
       !(key && item.startsWith('note-')) &&
-      !(ledger && item === 'mira-page') &&
+      !(ledger && item === 'shadrach-page') &&
       !(coins && (item === 'printed' || item === 'real-card')),
   );
   const keyPart = [s.clip ?? '-', s.stamp ?? '-', receiptKey(s.noteReceipt)];
@@ -268,7 +269,7 @@ export function stateKey(s: RoomState, full = false): string {
     flag(s.brewed),
     s.solved.boxes ? '*' : helped[0],
     key ? '*' : keyPart.join(''),
-    ledger ? '*' : [flag(s.pressed.includes(3)), s.page3, flag(s.miraGave), helped[2]].join(''),
+    ledger ? '*' : [flag(s.pressed.includes(3)), s.page3, flag(s.shadrachGave), helped[2]].join(''),
     coins ? '*' : [flag(s.glass), s.card, helped[3]].join(''),
   ].join('|');
 }
@@ -279,7 +280,7 @@ function clone(state: RoomState): Draft {
     held: [...state.held],
     pressed: [...state.pressed],
     solved: { ...state.solved },
-    kaiHelped: { ...state.kaiHelped },
+    bitHelped: { ...state.bitHelped },
     hints: { ...state.hints },
   };
 }
@@ -301,7 +302,7 @@ function noteOf(item: ItemId): NoteId | null {
 
 function solve(s: Draft, puzzle: Puzzle, by: Solver): void {
   if (s.solved[puzzle] !== null) return;
-  s.solved[puzzle] = by === 'self' && s.kaiHelped[puzzle] ? 'kai' : by;
+  s.solved[puzzle] = by === 'self' && s.bitHelped[puzzle] ? 'bitblitboi' : by;
 }
 
 /** Open your box: the coin slip comes out. */
@@ -341,8 +342,8 @@ function examine(s: Draft, target: HotspotId, lines: Line[]): void {
     case 'box-you':
       lines.push(s.box ? T.boxEmpty : T.boxPlate);
       return;
-    case 'box-kai':
-      lines.push(T.boxKaiPlate);
+    case 'box-brainorb':
+      lines.push(T.boxBrainorbPlate);
       return;
     case 'masterkey':
       lines.push(...T.masterKey);
@@ -362,8 +363,8 @@ function examine(s: Draft, target: HotspotId, lines: Line[]): void {
     case 'drawer':
       lines.push(s.drawer ? T.drawerOpen : T.drawer);
       return;
-    case 'kai':
-      lines.push(T.kaiTalk);
+    case 'brainorb':
+      lines.push(T.brainorbTalk);
       return;
     case 'recovery':
       lines.push(...T.recovery);
@@ -389,21 +390,21 @@ function examine(s: Draft, target: HotspotId, lines: Line[]): void {
     case 'press':
       lines.push(T.press);
       return;
-    case 'node-mira':
-    case 'node-kai':
+    case 'node-shadrach':
+    case 'node-bitblitboi':
       if (s.solved.ledger === 'clanker') lines.push(...T.chainAlone);
       else lines.push(s.solved.ledger ? T.chainFine : T.chainBroken);
-      if (target === 'node-mira' && !s.solved.ledger) lines.push(T.projector);
+      if (target === 'node-shadrach' && !s.solved.ledger) lines.push(T.projector);
       return;
-    case 'mira':
-      if (s.solved.ledger) lines.push(T.miraDone);
-      else if (s.miraGave) lines.push(T.miraHas);
+    case 'shadrach':
+      if (s.solved.ledger) lines.push(T.shadrachDone);
+      else if (s.shadrachGave) lines.push(T.shadrachHas);
       else if (s.pressed.includes(3) && s.page3 === 'bank') {
-        if (give(s, 'mira-page')) {
-          s.miraGave = true;
-          lines.push(T.miraGive);
+        if (give(s, 'shadrach-page')) {
+          s.shadrachGave = true;
+          lines.push(T.shadrachGive);
         } else lines.push(T.handsFull);
-      } else lines.push(T.miraEarly);
+      } else lines.push(T.shadrachEarly);
       return;
     case 'printer':
       if (s.solved.coins) lines.push(T.locked);
@@ -437,7 +438,7 @@ function slot(s: Draft, lines: Line[]): void {
   else if (!receipt.green) lines.push(T.slot.red);
   else if (receipt.against === 'printed') lines.push(T.slot.printed);
   else if (s.stamp === null) lines.push(T.slot.noStamp);
-  else if (s.stamp === 'kai') lines.push(T.slot.kaiStamp);
+  else if (s.stamp === 'brainorb') lines.push(T.slot.brainorbStamp);
   else {
     // Only order D, checked green against the captain's card and stamped by you, gets here.
     drop(s, 'slip');
@@ -451,7 +452,7 @@ function check(s: Draft, note: NoteId, clipped: boolean, lines: Line[]): void {
   if (clipped) s.receipt = receipt;
   else s.noteReceipt = receipt;
   lines.push({ speaker: null, text: T.check[note][s.wheel] });
-  if (note === 'c' && s.wheel === 'captain') lines.push(T.kaiJoke);
+  if (note === 'c' && s.wheel === 'captain') lines.push(T.brainorbJoke);
 }
 
 function feedPrinted(s: Draft, lines: Line[]): void {
@@ -480,39 +481,42 @@ function use(s: Draft, item: ItemId, target: HotspotId, lines: Line[]): void {
       openBox(s, 'self');
       lines.push(...T.boxOpen);
     }
-  } else if (item === 'fob' && target === 'box-kai') lines.push(...T.boxKai);
+  } else if (item === 'fob' && target === 'box-brainorb') lines.push(...T.boxBrainorb);
   else if (item === 'fob' && target === 'keywall') lines.push(T.fob);
   else if (note && target === 'checker') check(s, note, false, lines);
   else if (item === 'slip' && target === 'checker') {
     if (s.clip) check(s, s.clip, true, lines);
     else lines.push(T.checkerEmpty);
   } else if (item === 'slip' && target === 'machine') slot(s, lines);
-  else if (item === 'slip' && target === 'kai') {
+  else if (item === 'slip' && target === 'brainorb') {
     if (!s.clip) lines.push(T.clipFirst);
     else {
-      s.stamp = 'kai';
-      lines.push(T.kaiStamps);
+      s.stamp = 'brainorb';
+      lines.push(T.brainorbStamps);
     }
   } else if (item === 'slip' && target === 'board') detach(s, lines);
   else if (note && target === 'board') {
     drop(s, item);
     s.noteReceipt = null;
     lines.push(T.putBack(NOTES[note].label));
-  } else if (item === 'printed' && (target === 'node-kai' || target === 'node-mira')) {
+  } else if (item === 'printed' && (target === 'node-bitblitboi' || target === 'node-shadrach')) {
     lines.push(T.ptooey);
   } else if (item === 'printed' && target === 'machine') feedPrinted(s, lines);
-  else if ((item === 'real-card' && s.solved.coins) || (item === 'mira-page' && s.solved.ledger)) {
+  else if (
+    (item === 'real-card' && s.solved.coins) ||
+    (item === 'shadrach-page' && s.solved.ledger)
+  ) {
     lines.push(T.locked);
   } else if (item === 'real-card' && target === 'machine') {
     drop(s, 'real-card');
     s.card = 'real';
     lines.push(T.cardSwap);
-  } else if (item === 'mira-page' && target === 'book') {
-    drop(s, 'mira-page');
-    s.page3 = 'mira';
+  } else if (item === 'shadrach-page' && target === 'book') {
+    drop(s, 'shadrach-page');
+    s.page3 = 'shadrach';
     s.pressed = [3];
     solve(s, 'ledger', 'self');
-    lines.push(...T.swap, T.miraDone);
+    lines.push(...T.swap, T.shadrachDone);
   } else lines.push(T.nothing);
 }
 
@@ -593,12 +597,12 @@ function press(s: Draft, page: number, lines: Line[]): void {
     const expected = pageOf(s, page + 1).prev;
     lines.push(expected === print ? T.match(page + 1) : T.noMatch(page + 1, iconNames(expected)));
   }
-  if (page === 3 && s.page3 === 'bank') lines.push(T.kaiCoins);
+  if (page === 3 && s.page3 === 'bank') lines.push(T.brainorbCoins);
 }
 
-function kaiSolves(s: Draft, puzzle: Puzzle | 'brew', lines: Line[]): void {
+function bitSolves(s: Draft, puzzle: Puzzle | 'brew', lines: Line[]): void {
   if (puzzle === 'brew') {
-    lines.push(T.kaiBrew);
+    lines.push(T.bitBrew);
     return;
   }
   if (s.solved[puzzle]) {
@@ -606,20 +610,20 @@ function kaiSolves(s: Draft, puzzle: Puzzle | 'brew', lines: Line[]): void {
     return;
   }
   if (puzzle === 'boxes' || (puzzle === 'key' && !s.box)) {
-    s.kaiHelped.boxes = true;
-    openBox(s, 'kai');
-    lines.push(HELP.boxes.kai);
+    s.bitHelped.boxes = true;
+    openBox(s, 'bitblitboi');
+    lines.push(HELP.boxes.bitblitboi);
     if (puzzle === 'boxes') return;
   }
   if (puzzle === 'key' && s.clip === 'd' && s.receipt?.against === 'captain' && s.receipt.green) {
-    // You checked D yourself: Kai adds nothing but the push, the lamp stays yours.
+    // You checked D yourself: BitBlitBoi adds nothing but the push, the lamp stays yours.
     if (s.stamp === 'you') {
-      lines.push(HELP.key.kaiPush);
+      lines.push(HELP.key.bitPush);
       slot(s, lines);
-    } else lines.push(HELP.key.kaiStamp);
+    } else lines.push(HELP.key.bitStamp);
     return;
   }
-  s.kaiHelped[puzzle] = true;
+  s.bitHelped[puzzle] = true;
   if (puzzle === 'key') {
     if (s.held.includes('note-d')) s.noteReceipt = null;
     drop(s, 'note-d');
@@ -628,19 +632,19 @@ function kaiSolves(s: Draft, puzzle: Puzzle | 'brew', lines: Line[]): void {
     s.clip = 'd';
     s.stamp = null;
   } else if (puzzle === 'ledger') {
-    drop(s, 'mira-page');
-    s.miraGave = true;
-    s.page3 = 'mira';
+    drop(s, 'shadrach-page');
+    s.shadrachGave = true;
+    s.page3 = 'shadrach';
     s.pressed = [1, 2, 3, 4, 5, 6];
-    solve(s, 'ledger', 'kai');
+    solve(s, 'ledger', 'bitblitboi');
   } else {
     drop(s, 'printed');
     drop(s, 'real-card');
     s.glass = true;
     s.card = 'real';
-    solve(s, 'coins', 'kai');
+    solve(s, 'coins', 'bitblitboi');
   }
-  lines.push(HELP[puzzle].kai);
+  lines.push(HELP[puzzle].bitblitboi);
 }
 
 function clankerSolves(s: Draft, puzzle: Puzzle | 'brew', lines: Line[]): void {
@@ -681,7 +685,7 @@ function hint(s: Draft, puzzle: Puzzle | 'brew' | 'done', lines: Line[]): void {
 /**
  * The exact next step of a puzzle from the state (§5 tier 3), or null where the written tier
  * already says it. It covers the steps after the written tier ends: the stamp, the slot,
- * Mira's copy, the card and the feed.
+ * Shadrach's copy, the card and the feed.
  */
 export function nextStep(s: RoomState, puzzle: Puzzle): Line | null {
   const steps = T.steps;
@@ -693,8 +697,8 @@ export function nextStep(s: RoomState, puzzle: Puzzle): Line | null {
     return s.stamp === 'you' ? steps.keySlot : steps.keyStamp;
   }
   if (puzzle === 'ledger') {
-    if (s.held.includes('mira-page')) return steps.ledgerSwap;
-    if (s.pressed.includes(3) && s.page3 === 'bank') return steps.ledgerMira;
+    if (s.held.includes('shadrach-page')) return steps.ledgerSwap;
+    if (s.pressed.includes(3) && s.page3 === 'bank') return steps.ledgerShadrach;
     return null;
   }
   if (puzzle === 'coins') {
@@ -738,8 +742,8 @@ export function reduce(state: RoomState, action: Action): Step {
     case 'hint':
       hint(s, action.puzzle ?? activePuzzle(state), lines);
       break;
-    case 'kai':
-      kaiSolves(s, puzzleOrActive(state, action.puzzle), lines);
+    case 'bitblitboi':
+      bitSolves(s, puzzleOrActive(state, action.puzzle), lines);
       break;
     case 'clanker':
       clankerSolves(s, puzzleOrActive(state, action.puzzle), lines);
@@ -770,11 +774,11 @@ function puzzleOrActive(state: RoomState, puzzle: Puzzle | 'brew' | undefined): 
   return active === 'done' ? 'brew' : active;
 }
 
-/** Kai's solve and the clanker exist for this puzzle (the slice has one clanker: LEDGER). */
-export function helpOffer(state: RoomState): { kai: boolean; clanker: boolean } {
+/** BitBlitBoi's solve and the clanker exist for this puzzle (the slice has one clanker: LEDGER). */
+export function helpOffer(state: RoomState): { bitblitboi: boolean; clanker: boolean } {
   const puzzle = activePuzzle(state);
   const open = puzzle !== 'brew' && puzzle !== 'done';
-  return { kai: open, clanker: open && HELP[puzzle].clanker !== null };
+  return { bitblitboi: open, clanker: open && HELP[puzzle].clanker !== null };
 }
 
 const isAction = (value: unknown): value is Action =>
@@ -799,12 +803,12 @@ export function replay(log: readonly unknown[]): { state: RoomState; log: Action
  * T.nothing; tests/lockin.test.ts checks that, so the search may skip those pairs.
  */
 export const USES: Record<Exclude<ItemId, `note-${NoteId}`> | 'note', readonly HotspotId[]> = {
-  fob: ['box-you', 'box-kai', 'keywall'],
-  slip: ['checker', 'machine', 'kai', 'board'],
+  fob: ['box-you', 'box-brainorb', 'keywall'],
+  slip: ['checker', 'machine', 'brainorb', 'board'],
   note: ['checker', 'board'],
-  printed: ['node-kai', 'node-mira', 'machine'],
+  printed: ['node-bitblitboi', 'node-shadrach', 'machine'],
   'real-card': ['machine'],
-  'mira-page': ['book'],
+  'shadrach-page': ['book'],
 };
 
 /** The row of USES for an item. */
@@ -841,7 +845,7 @@ export function candidateActions(state: RoomState, helpers = true): Action[] {
   actions.push({ type: 'brew' });
   if (helpers) {
     for (const puzzle of PUZZLES) {
-      actions.push({ type: 'kai', puzzle });
+      actions.push({ type: 'bitblitboi', puzzle });
       actions.push({ type: 'clanker', puzzle });
     }
     actions.push({ type: 'bank' });

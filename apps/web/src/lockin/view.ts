@@ -66,7 +66,7 @@ export interface ViewModel {
   toast: Line | null;
   clock: string;
   reveal: boolean;
-  help: { kai: boolean; clanker: boolean };
+  help: { bitblitboi: boolean; clanker: boolean };
   show: ShowModel | null;
 }
 
@@ -75,7 +75,7 @@ export interface LockinViewHandlers {
   onHot(id: HotspotId): void;
   onItem(id: ItemId): void;
   onAct(action: Action): void;
-  onHelp(kind: 'hint' | 'kai' | 'clanker' | 'back'): void;
+  onHelp(kind: 'hint' | 'bitblitboi' | 'clanker' | 'back'): void;
   onTurn(step: -1 | 1): void;
   onConfirm(index: number): void;
   onChoice(index: number): void;
@@ -96,7 +96,7 @@ const ITEM_LABEL: Record<string, string> = {
   slip: 'Coin slip',
   printed: 'Printed page 7',
   'real-card': 'Real rule card',
-  'mira-page': "Mira's page 3",
+  'shadrach-page': "Shadrach's page 3",
 };
 
 /** Label of an item in hand. */
@@ -110,7 +110,7 @@ const ITEM_GLYPH: Record<string, string> = {
   note: '<path d="M8 8h24v24H8z" fill="#fbf6e9"/><circle cx="20" cy="9" r="3" fill="#c0392b"/>',
   printed: '<path d="M9 6h22v28H9z" fill="#d9d9d9"/><path d="M13 16h14M13 22h14"/>',
   'real-card': '<path d="M6 10h28v20H6z" fill="#7b2d26"/><path d="M11 20h18" stroke="#f1e3c0"/>',
-  'mira-page': '<path d="M9 6h22v28H9z" fill="#e6f4d9"/><path d="M13 14h14M13 20h14"/>',
+  'shadrach-page': '<path d="M9 6h22v28H9z" fill="#e6f4d9"/><path d="M13 14h14M13 20h14"/>',
 };
 
 function esc(text: string): string {
@@ -183,12 +183,12 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
       ropeDown: s.brewed,
       printerFull: !s.held.includes('printed') && s.solved.coins === null,
       glassOpen: s.glass,
-      miraPage: s.miraGave,
+      shadrachPage: s.shadrachGave,
       clock: m.clock,
       patterns: {
         you: KEYS.you.print,
-        kai: KEYS.kai.print,
-        mira: KEYS.mira.print,
+        brainorb: KEYS.brainorb.print,
+        shadrach: KEYS.shadrach.print,
         captain: KEYS.captain.print,
       },
     };
@@ -209,7 +209,8 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
     return LAMPS.map((lamp) => {
       const by = s.solved[lamp];
       const mark = by ? '&#10003;' : '&#9675;';
-      const credit = by && by !== 'self' ? ` · ${by === 'kai' ? 'with Kai' : by}` : '';
+      const who = by === 'bitblitboi' ? 'with BitBlitBoi' : by;
+      const credit = by && by !== 'self' ? ` · ${who}` : '';
       const text = `${mark} ${lamp.toUpperCase()}${esc(credit)}`;
       return `<span class="li-lamp" data-lit="${by ? 1 : 0}">${text}</span>`;
     }).join('');
@@ -227,7 +228,7 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
       const glyph = ITEM_GLYPH[item.startsWith('note-') ? 'note' : item];
       let sub = '';
       if (item === 'slip' && s.clip) {
-        const by = s.stamp === 'you' ? 'you' : 'Kai';
+        const by = s.stamp === 'you' ? 'you' : 'BrainOrb';
         sub = `+ ${NOTES[s.clip].label}${s.stamp ? ` · stamped (${by})` : ''}`;
       }
       slots.push(
@@ -363,10 +364,10 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
           const next = n < 6 ? pageOf(s, n + 1).prev : null;
           const match = pressed && next !== null ? (next === print ? 'match' : 'nomatch') : '';
           const swap =
-            n === 3 && s.held.includes('mira-page') && !s.solved.ledger
+            n === 3 && s.held.includes('shadrach-page') && !s.solved.ledger
               ? button(
-                  "Swap Mira's page in",
-                  `data-act="${act({ type: 'use', item: 'mira-page', target: 'book' })}"`,
+                  "Swap Shadrach's page in",
+                  `data-act="${act({ type: 'use', item: 'shadrach-page', target: 'book' })}"`,
                 )
               : '';
           return (
@@ -381,7 +382,8 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
           );
         }).join('');
         body =
-          '<h3>The cohort\'s book</h3><p class="li-dim">Kai\'s card at the press: Hello &#8594; ' +
+          '<h3>The cohort\'s book</h3><p class="li-dim">' +
+          'BitBlitBoi\'s card at the press: Hello &#8594; ' +
           `${esc(iconNames('0605'))}. Hallo &#8594; ${esc(iconNames('3523'))}.</p>` +
           `<div class="li-pages">${pages}</div>` +
           (s.clanker === 'ledger' ? dim(T.clankerBook.text) : '');
@@ -390,7 +392,7 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
       case 'keywall':
         body =
           '<h3>Key wall</h3>' +
-          (['you', 'kai', 'mira', 'captain'] as const)
+          (['you', 'brainorb', 'shadrach', 'captain'] as const)
             .map((who) => row(esc(KEYS[who].who), printSvg(m.icons, KEYS[who].print, 28)))
             .join('') +
           `<p class="li-dim">${esc(T.keyWall.text)}</p>`;
@@ -431,7 +433,7 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
       (m.toast ? `<div class="li-toast">${bubble(m.toast)}</div>` : '') +
       `<div class="li-bottom">${inventory(m)}<div class="li-help">` +
       button('? Hint', 'data-help="hint"') +
-      button('Kai, do it', `data-help="kai" ${helpDisabled(m.help.kai)}`) +
+      button('Bit, do it', `data-help="bitblitboi" ${helpDisabled(m.help.bitblitboi)}`) +
       button('Clanker it', `data-help="clanker" ${helpDisabled(m.help.clanker)}`) +
       button('Back', 'data-help="back"') +
       '</div></div>' +
@@ -539,7 +541,7 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
     if (d.act) handlers.onAct(JSON.parse(d.act) as Action);
     else if (d.hot) handlers.onHot(d.hot as HotspotId);
     else if (d.item) handlers.onItem(d.item as ItemId);
-    else if (d.help) handlers.onHelp(d.help as 'hint' | 'kai' | 'clanker' | 'back');
+    else if (d.help) handlers.onHelp(d.help as 'hint' | 'bitblitboi' | 'clanker' | 'back');
     else if (d.turn) handlers.onTurn(d.turn === '1' ? 1 : -1);
     else if (d.confirm) handlers.onConfirm(Number(d.confirm));
     else if (d.choice) handlers.onChoice(Number(d.choice));
