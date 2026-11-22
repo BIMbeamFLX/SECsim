@@ -26,7 +26,7 @@ import { createCloudBank, createPuffAtlas, type CloudBank } from './clouds';
 import { createCloudSheet, type CloudSheet } from './cloudsheet';
 import type { CollageMaps, CollageRoads } from './collage';
 import { buildCoverPixels } from './cover';
-import { buildExpressway } from './expressway';
+import { planWithRoads } from './expressway';
 import type { BackdropGrid, TownGrid } from './format';
 import { farFogFragment } from './haze';
 import {
@@ -242,28 +242,6 @@ export function buildIsland(ctx: WorldContext, input: IslandInput): BackdropIsla
     meshes.push(object);
   };
 
-  // Roads first: their triangles come off the terrain budget.
-  let roadTriangles = 0;
-  if (input.roads) {
-    const arrays = buildExpressway(input.roads, {
-      bay,
-      groundAt: (x, z) => sampleBackdrop(grid, x, z),
-      localRank: tier.localRank,
-    });
-    if (arrays.indices.length > 0) {
-      const geometry = own(new BufferGeometry());
-      geometry.setAttribute('position', new BufferAttribute(arrays.positions, 3));
-      geometry.setAttribute('color', new BufferAttribute(arrays.colors, 3));
-      geometry.setIndex(new BufferAttribute(arrays.indices, 1));
-      geometry.computeVertexNormals();
-      geometry.computeBoundingSphere();
-      const mesh = new Mesh(geometry, own(createRoadMaterial()));
-      mesh.name = 'backdrop-roads';
-      add(mesh, RENDER_ORDER.island);
-      roadTriangles = arrays.indices.length / 3;
-    }
-  }
-
   const stride = ctx.settings.terrainStride;
   const apron = buildApron(
     grid,
@@ -289,9 +267,28 @@ export function buildIsland(ctx: WorldContext, input: IslandInput): BackdropIsla
   } else {
     houses = placeHouses(grid, bay, rng, tier.houses);
   }
-  const spent =
-    apron.indices.length / 3 + (houses.length / HOUSE_STRIDE) * HOUSE_TRIANGLES + roadTriangles;
-  const plan = planTiles(grid, surface, bay, ctx.settings.layerTriangles.backdrop - spent);
+  const spent = apron.indices.length / 3 + (houses.length / HOUSE_STRIDE) * HOUSE_TRIANGLES;
+  const budget = ctx.settings.layerTriangles.backdrop - spent;
+  // Roads first: their triangles come off the terrain budget, and they sit on the terrain as
+  // it is rendered with the planned strides.
+  const planned = input.roads
+    ? planWithRoads(input.roads, grid, surface, bay, budget, tier.localRank)
+    : null;
+  const plan = planned ? planned.plan : planTiles(grid, surface, bay, budget);
+  if (planned) {
+    const arrays = planned.roads;
+    if (arrays.indices.length > 0) {
+      const geometry = own(new BufferGeometry());
+      geometry.setAttribute('position', new BufferAttribute(arrays.positions, 3));
+      geometry.setAttribute('color', new BufferAttribute(arrays.colors, 3));
+      geometry.setIndex(new BufferAttribute(arrays.indices, 1));
+      geometry.computeVertexNormals();
+      geometry.computeBoundingSphere();
+      const mesh = new Mesh(geometry, own(createRoadMaterial()));
+      mesh.name = 'backdrop-roads';
+      add(mesh, RENDER_ORDER.island);
+    }
+  }
   for (const block of mergeTiles(buildTiles(grid, surface, plan), BLOCK_TILES)) {
     const mesh = new Mesh(own(geometryOf(block.positions, block.indices)), material);
     mesh.name = `backdrop-${kind}-block-${block.bx}-${block.bz}`;

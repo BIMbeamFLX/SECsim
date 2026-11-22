@@ -153,6 +153,88 @@ function coarseSpan(index: number, start: number, end: number, stride: number): 
 }
 
 /**
+ * Rendered height of node (col, row) in tile (tx, tz): border nodes next to a coarser tile lie
+ * on that tile's edge, so the two meshes stay closed against each other.
+ */
+function tileNodeHeight(
+  grid: BackdropGrid,
+  surface: BackdropSurface,
+  plan: TilePlan,
+  tx: number,
+  tz: number,
+  col: number,
+  row: number,
+): number {
+  const stride = strideOfTile(plan, tx, tz);
+  const colStart = tx * TILE_CELLS;
+  const colEnd = Math.min(colStart + TILE_CELLS, grid.cols - 1);
+  const rowStart = tz * TILE_CELLS;
+  const rowEnd = Math.min(rowStart + TILE_CELLS, grid.rows - 1);
+  const y = surface.y;
+  const west = col === colStart ? strideOfTile(plan, tx - 1, tz) : 0;
+  const alongRow = col === colEnd ? strideOfTile(plan, tx + 1, tz) : west;
+  if (alongRow > stride) {
+    const [r0, r1] = coarseSpan(row, rowStart, rowEnd, alongRow);
+    if (row !== r0 && row !== r1) {
+      const t = (row - r0) / (r1 - r0);
+      return y[r0 * grid.cols + col] * (1 - t) + y[r1 * grid.cols + col] * t;
+    }
+  }
+  const north = row === rowStart ? strideOfTile(plan, tx, tz - 1) : 0;
+  const alongCol = row === rowEnd ? strideOfTile(plan, tx, tz + 1) : north;
+  if (alongCol > stride) {
+    const [c0, c1] = coarseSpan(col, colStart, colEnd, alongCol);
+    if (col !== c0 && col !== c1) {
+      const t = (col - c0) / (c1 - c0);
+      return y[row * grid.cols + c0] * (1 - t) + y[row * grid.cols + c1] * t;
+    }
+  }
+  return y[row * grid.cols + col];
+}
+
+/** Index i with axis[i] <= v < axis[i + 1], clamped to the last cell. */
+function axisCell(axis: number[], v: number): number {
+  let i = 0;
+  while (i < axis.length - 2 && axis[i + 1] <= v) i += 1;
+  return i;
+}
+
+/**
+ * Height of the rendered backdrop mesh at (x, z): the triangles of the planned tile strides,
+ * split like buildTile. Clamped to the raster. Far meshes that must not sink into the terrain
+ * (roads) sample this instead of the bilinear raster, which a coarse or skewed triangle can
+ * overtop by metres on a steep slope.
+ */
+export function renderedHeight(
+  grid: BackdropGrid,
+  surface: BackdropSurface,
+  plan: TilePlan,
+  x: number,
+  z: number,
+): number {
+  const u = Math.min(Math.max((x - grid.x0) / grid.cellM, 0), grid.cols - 1);
+  const v = Math.min(Math.max((z - grid.z0) / grid.cellM, 0), grid.rows - 1);
+  const tx = Math.min(Math.floor(u / TILE_CELLS), plan.tilesX - 1);
+  const tz = Math.min(Math.floor(v / TILE_CELLS), plan.tilesZ - 1);
+  const stride = strideOfTile(plan, tx, tz);
+  const cols = tileAxis(tx, stride, grid.cols);
+  const rows = tileAxis(tz, stride, grid.rows);
+  const i = axisCell(cols, u);
+  const j = axisCell(rows, v);
+  const fx = (u - cols[i]) / (cols[i + 1] - cols[i]);
+  const fz = (v - rows[j]) / (rows[j + 1] - rows[j]);
+  const at = (c: number, r: number): number =>
+    tileNodeHeight(grid, surface, plan, tx, tz, cols[c], rows[r]);
+  // Triangles a-c-b and b-c-d with a (i, j), b (i + 1, j), c (i, j + 1), d (i + 1, j + 1).
+  if (fx + fz <= 1) {
+    const a = at(i, j);
+    return a + (at(i + 1, j) - a) * fx + (at(i, j + 1) - a) * fz;
+  }
+  const d = at(i + 1, j + 1);
+  return d + (at(i, j + 1) - d) * (1 - fx) + (at(i + 1, j) - d) * (1 - fz);
+}
+
+/**
  * Build one tile, or null if it renders nothing. Border nodes next to a coarser tile are put
  * on that tile's edge so the two meshes stay closed against each other.
  */
@@ -166,35 +248,8 @@ export function buildTile(
   const stride = strideOfTile(plan, tx, tz);
   const cols = tileAxis(tx, stride, grid.cols);
   const rows = tileAxis(tz, stride, grid.rows);
-  const colStart = cols[0];
-  const colEnd = cols[cols.length - 1];
-  const rowStart = rows[0];
-  const rowEnd = rows[rows.length - 1];
-  const west = strideOfTile(plan, tx - 1, tz);
-  const east = strideOfTile(plan, tx + 1, tz);
-  const north = strideOfTile(plan, tx, tz - 1);
-  const south = strideOfTile(plan, tx, tz + 1);
-  const y = surface.y;
-
-  const heightOf = (col: number, row: number): number => {
-    const alongRow = col === colStart ? west : col === colEnd ? east : 0;
-    if (alongRow > stride) {
-      const [r0, r1] = coarseSpan(row, rowStart, rowEnd, alongRow);
-      if (row !== r0 && row !== r1) {
-        const t = (row - r0) / (r1 - r0);
-        return y[r0 * grid.cols + col] * (1 - t) + y[r1 * grid.cols + col] * t;
-      }
-    }
-    const alongCol = row === rowStart ? north : row === rowEnd ? south : 0;
-    if (alongCol > stride) {
-      const [c0, c1] = coarseSpan(col, colStart, colEnd, alongCol);
-      if (col !== c0 && col !== c1) {
-        const t = (col - c0) / (c1 - c0);
-        return y[row * grid.cols + c0] * (1 - t) + y[row * grid.cols + c1] * t;
-      }
-    }
-    return y[row * grid.cols + col];
-  };
+  const heightOf = (col: number, row: number): number =>
+    tileNodeHeight(grid, surface, plan, tx, tz, col, row);
 
   const slot = new Int32Array(cols.length * rows.length).fill(-1);
   const positions: number[] = [];
