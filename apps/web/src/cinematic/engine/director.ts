@@ -225,7 +225,8 @@ export function createIntro(options: IntroOptions): Intro {
     onShot(shot: TimedShot, previous: TimedShot | null): void {
       if (shot.ambience) ambience?.setBed(shot.ambience);
       if (previous && previous.id !== shot.id && previous.minigame?.role === 'play') {
-        minigames?.leave(previous, leaving ?? 'timeout');
+        // A skip that waited for the world lands here later: still the default result.
+        minigames?.leave(previous, leaving ?? (core.skipped ? 'default' : 'timeout'));
       }
       leaving = null;
     },
