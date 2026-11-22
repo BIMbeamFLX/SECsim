@@ -137,3 +137,51 @@
     animation: none;
   }
 }
+
+/* A backdrop panel kept soft behind a page (the cabin behind the zine). */
+.cin-panel-soft {
+  box-shadow: none;
+}
+
+.cin-panel-soft > .cin-panel-still {
+  filter: blur(5px) saturate(0.55) brightness(1.06);
+  transform: scale(1.04);
+}
+
+/* A panel drawn as a thought cloud: a white rim, an ink outline, bubbles towards the thinker. */
+.cin-panel-thought {
+  overflow: visible;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 6px #fff,
+    0 0 0 calc(6px + var(--cin-frame, 2px)) #141414;
+}
+
+.cin-panel-thought > .cin-panel-still,
+.cin-panel-thought > .cin-panel-dom {
+  overflow: hidden;
+  border-radius: 50%;
+}
+
+.cin-panel-thought::before,
+.cin-panel-thought::after {
+  content: '';
+  position: absolute;
+  border: var(--cin-frame, 2px) solid #141414;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.cin-panel-thought::before {
+  left: 4%;
+  bottom: -13%;
+  width: 11%;
+  height: 11%;
+}
+
+.cin-panel-thought::after {
+  left: -6%;
+  bottom: -25%;
+  width: 6%;
+  height: 6%;
+}

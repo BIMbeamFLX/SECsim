@@ -1,9 +1,11 @@
 /**
- * Quiet procedural ambience with WebAudio: office hum, cabin engine, sea and gulls. Starts on
- * the first user gesture (autoplay rule), crossfades between beds, can be muted.
+ * Quiet procedural ambience with WebAudio: office hum, cabin engine, sea and gulls, one-shot
+ * sound words and a placeholder music cue (INTRO_ISLAND: the office tick returns as the hi-hat
+ * of a slow beat, until the rap cue exists). Starts on the first user gesture (autoplay rule),
+ * crossfades between beds, can be muted.
  */
 import { createRng, type Rng } from '../../util/random';
-import type { AmbienceName, SfxName } from './types';
+import type { AmbienceName, MusicCue, SfxName } from './types';
 
 /** Overall level; the beds are meant to sit under dialogue and the later music. */
 const MASTER_GAIN = 0.22;
@@ -11,6 +13,23 @@ const MASTER_GAIN = 0.22;
 const FADE_S = 1.4;
 /** Level of one-shot sounds relative to the master. */
 const SFX_GAIN = 1.6;
+/** Tempo of the placeholder island beat, beats per minute. */
+export const ISLAND_BPM = 92;
+/** Seconds of music scheduled ahead of the audio clock. */
+const MUSIC_AHEAD_S = 0.3;
+
+/**
+ * Voice of the island beat on an eighth note (0..7 in a bar): a soft kick on the beats one
+ * and three, the office tick as a closed hat between ("tk · tk"), an open hat at the end
+ * ("tss"). Pure, for the tests.
+ */
+export function islandVoice(eighth: number): 'kick' | 'tick' | 'open' | null {
+  const i = ((eighth % 8) + 8) % 8;
+  if (i === 0 || i === 4) return 'kick';
+  if (i === 7) return 'open';
+  if (i % 2 === 1) return 'tick';
+  return null;
+}
 
 /** The ambience player. */
 export interface Ambience {
@@ -21,6 +40,8 @@ export interface Ambience {
   setMuted(muted: boolean): void;
   /** Play a one-shot sound now (tick, buzz, chime ...); silent before unlock() or muted. */
   play(name: SfxName): void;
+  /** Start a music cue (null: none); the beds keep running under it. */
+  setMusic(cue: MusicCue | null): void;
   /** Schedule one-off sounds such as gull calls. */
   update(dt: number): void;
   dispose(): void;
@@ -138,6 +159,10 @@ export function createAmbience(startMuted = false): Ambience {
   let wanted: AmbienceName = 'none';
   let muted = startMuted;
   let gullInS = 2;
+  let music: MusicCue | null = null;
+  /** Audio clock time and number of the next eighth note of the beat. */
+  let beatAt = 0;
+  let eighth = 0;
 
   function apply(): void {
     if (!context || !master || !white || !brown) return;
@@ -205,6 +230,24 @@ export function createAmbience(startMuted = false): Ambience {
     source.connect(filter).connect(gain).connect(master);
     source.start(at, rng.range(0, 2));
     source.stop(at + decay + 0.05);
+  }
+
+  /** Schedule the eighth notes of the island beat that fall into the look-ahead window. */
+  function scheduleMusic(): void {
+    if (!context || !master || music !== 'INTRO_ISLAND' || muted) return;
+    const step = 60 / ISLAND_BPM / 2;
+    const now = context.currentTime;
+    if (beatAt < now) beatAt = now + 0.05;
+    while (beatAt < now + MUSIC_AHEAD_S) {
+      const voice = islandVoice(eighth);
+      if (voice === 'kick') blip('sine', 62, beatAt, 0.16, 0.22, 38);
+      else if (voice === 'tick') {
+        hiss('highpass', 6000, beatAt, 0.05, 0.03);
+        blip('sine', 1900, beatAt, 0.02, 0.025);
+      } else if (voice === 'open') hiss('highpass', 5200, beatAt, 0.05, 0.22);
+      beatAt += step;
+      eighth += 1;
+    }
   }
 
   /** The one-shot sounds of the intro, all procedural. */
@@ -321,6 +364,32 @@ export function createAmbience(startMuted = false): Ambience {
         blip('square', 440, t, 0.04, 0.12);
         blip('square', 330, t + 0.14, 0.04, 0.18);
         break;
+      case 'engine':
+        blip('sawtooth', 70, t, 0.08, 1.2, 130);
+        hiss('lowpass', 500, t, 0.2, 1.3, 1400);
+        break;
+      case 'screech':
+        hiss('bandpass', 2800, t, 0.22, 0.55, 1800);
+        blip('triangle', 2100, t, 0.03, 0.5, 1500);
+        break;
+      case 'applause':
+        for (let i = 0; i < 28; i += 1) {
+          hiss('bandpass', rng.range(900, 2600), t + rng.range(0, 1.6), 0.1, 0.03);
+        }
+        break;
+      case 'doors':
+        hiss('lowpass', 1800, t, 0.16, 0.7, 500);
+        break;
+      case 'kling':
+        blip('sine', 2093, t, 0.08, 0.5);
+        blip('sine', 2637, t + 0.06, 0.06, 0.45);
+        break;
+      case 'clatter':
+        blip('sine', 160, t, 0.25, 0.12, 90);
+        for (let i = 0; i < 7; i += 1) {
+          hiss('bandpass', 1800 + i * 150, t + 0.12 + i * 0.06, 0.12, 0.03);
+        }
+        break;
     }
   }
 
@@ -362,6 +431,12 @@ export function createAmbience(startMuted = false): Ambience {
       wanted = name;
       apply();
     },
+    setMusic(cue: MusicCue | null): void {
+      if (cue === music) return;
+      music = cue;
+      beatAt = 0;
+      eighth = 0;
+    },
     setMuted(value: boolean): void {
       muted = value;
       if (context && master) {
@@ -369,6 +444,7 @@ export function createAmbience(startMuted = false): Ambience {
       }
     },
     update(dt: number): void {
+      scheduleMusic();
       if (!context || wanted !== 'island' || muted) return;
       gullInS -= dt;
       if (gullInS > 0) return;

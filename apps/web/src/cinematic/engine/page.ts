@@ -6,7 +6,14 @@
  * maths at the top is pure and tested in Node.
  */
 import './page.css';
-import type { PanelContent, PanelShape, PanelSpec, PaletteId, Transition } from './types';
+import type {
+  PanelContent,
+  PanelLook,
+  PanelShape,
+  PanelSpec,
+  PaletteId,
+  Transition,
+} from './types';
 
 /** A rectangle in CSS pixels, origin top left. */
 export interface Rect {
@@ -25,6 +32,12 @@ export interface PanelBox {
   borderless: boolean;
   appearS: number;
   stillAtS: number;
+  look?: PanelLook;
+  /** Name under which a copy of this live panel is kept, and when. */
+  keep?: string;
+  keepAtS?: number;
+  /** Name of a kept copy this still panel shows. */
+  from?: string;
 }
 
 /** Id of the pseudo panel that is the whole page area (captions between panels). */
@@ -56,18 +69,20 @@ export function pageArea(width: number, height: number): Rect {
 export function panelRect(spec: PanelSpec, width: number, height: number): Rect {
   const area = pageArea(width, height);
   if (spec.rect === 'splash') return { x: 0, y: 0, width, height };
-  if (spec.rect === 'full') return area;
-  if (spec.rect === 'wide') {
+  let rect: Rect;
+  if (spec.rect === 'full') rect = area;
+  else if (spec.rect === 'wide') {
     const h = Math.min(area.height, area.width / WIDE_ASPECT);
-    return { x: area.x, y: area.y + (area.height - h) / 2, width: area.width, height: h };
+    rect = { x: area.x, y: area.y + (area.height - h) / 2, width: area.width, height: h };
+  } else {
+    const [x, y, w, h] = spec.rect;
+    rect = {
+      x: area.x + x * area.width,
+      y: area.y + y * area.height,
+      width: w * area.width,
+      height: h * area.height,
+    };
   }
-  const [x, y, w, h] = spec.rect;
-  const rect = {
-    x: area.x + x * area.width,
-    y: area.y + y * area.height,
-    width: w * area.width,
-    height: h * area.height,
-  };
   if (spec.shape === 'round') {
     const size = Math.min(rect.width, rect.height);
     return {
@@ -95,7 +110,25 @@ export function layoutPanels(
     borderless: spec.borderless ?? spec.rect === 'splash',
     appearS: spec.appear ?? 0,
     stillAtS: spec.stillAt ?? 0,
+    look: spec.look,
+    keep: spec.keep,
+    keepAtS: spec.keep ? (spec.keepAt ?? 0) : undefined,
+    from: spec.from,
   }));
+}
+
+/**
+ * Where a panel is while the comic dissolves (s26b): it slides towards the nearer side edge
+ * until it is off the screen at k = 1. Pure, for the dissolve test.
+ */
+export function slideOut(rect: Rect, viewportWidth: number, k: number): Rect {
+  const t = Math.min(Math.max(k, 0), 1);
+  if (t === 0) return rect;
+  const centre = rect.x + rect.width / 2;
+  const left = centre < viewportWidth / 2;
+  const distance = left ? rect.x + rect.width + 8 : viewportWidth - rect.x + 8;
+  const eased = t * t * (3 - 2 * t);
+  return { ...rect, x: rect.x + (left ? -1 : 1) * distance * eased };
 }
 
 /** WebGL viewport (device pixels, origin bottom left) of a CSS rectangle. */
@@ -117,15 +150,37 @@ export function livePanelsAt(panels: readonly PanelBox[], localS: number): numbe
   return panels.filter((panel) => panel.content === 'live' && localS >= panel.appearS).length;
 }
 
-/** The transition that runs: moving ones become a crossfade under reduced motion. */
+/**
+ * The transition that runs: moving ones become a crossfade under reduced motion. A match cut
+ * (a shape carried over the gutter: the last grey zine page into the cloud deck, the leaning
+ * cups into the runway) dissolves the shape across, so it is a crossfade too.
+ */
 export function effectiveTransition(kind: Transition | undefined, reduced: boolean): Transition {
   const value = kind ?? 'cut';
-  if (value === 'cut' || value === 'match') return 'cut';
+  if (value === 'cut') return 'cut';
+  if (value === 'match') return 'crossfade';
   return reduced ? 'crossfade' : value;
 }
 
+/** A copy of a region of a canvas (CSS rectangle, device ratio), or null without a 2D context. */
+export function cropCanvas(
+  source: HTMLCanvasElement,
+  rect: Rect | null,
+  ratio = 1,
+): HTMLCanvasElement | null {
+  const canvas = document.createElement('canvas');
+  const sx = rect ? Math.round(rect.x * ratio) : 0;
+  const sy = rect ? Math.round(rect.y * ratio) : 0;
+  canvas.width = Math.max(1, rect ? Math.round(rect.width * ratio) : source.width);
+  canvas.height = Math.max(1, rect ? Math.round(rect.height * ratio) : source.height);
+  const g = canvas.getContext('2d');
+  if (!g) return null;
+  g.drawImage(source, sx, sy, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
 /** Paper colour of a palette as CSS. */
-const PAPER_CSS: Readonly<Record<PaletteId, string>> = {
+export const PAPER_CSS: Readonly<Record<PaletteId, string>> = {
   card: '#141414',
   noir: '#efebe3',
   pack: '#efebe3',
@@ -219,6 +274,8 @@ export function createPage(parent: HTMLElement): Page {
         frame.classList.toggle('cin-panel-borderless', box.borderless);
         frame.classList.toggle('cin-panel-live', box.content === 'live');
         frame.classList.toggle('cin-panel-play', interactive);
+        frame.classList.toggle('cin-panel-soft', box.look === 'soft');
+        frame.classList.toggle('cin-panel-thought', box.look === 'thought');
         frame.hidden = box.appearS > 0;
         place(frame, box);
         panelsLayer.append(frame);
@@ -250,23 +307,8 @@ export function createPage(parent: HTMLElement): Page {
       }
     },
     capture(id, source, rect, ratio): void {
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(rect.width * ratio));
-      canvas.height = Math.max(1, Math.round(rect.height * ratio));
-      const g = canvas.getContext('2d');
-      if (!g) return;
-      g.drawImage(
-        source,
-        Math.round(rect.x * ratio),
-        Math.round(rect.y * ratio),
-        canvas.width,
-        canvas.height,
-        0,
-        0,
-        canvas.width,
-        canvas.height,
-      );
-      setStill(id, canvas);
+      const canvas = cropCanvas(source, rect, ratio);
+      if (canvas) setStill(id, canvas);
     },
     leave(kind, reduced, snapshot): void {
       const effect = effectiveTransition(kind, reduced);

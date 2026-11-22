@@ -1,0 +1,37 @@
+/* Comic-lite over the world: page margin and ink frame, halftone screen, paper grain. */
+.wc,
+.wc-tone,
+.wc-grain {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.wc[hidden],
+.wc-frame[hidden] {
+  display: none;
+}
+
+/* The screen is printed: dots at 45 degrees that never move with the camera. */
+.wc-tone {
+  inset: -60%;
+  background-image: radial-gradient(circle, rgb(20 20 20 / 85%) 0.95px, transparent 1.35px);
+  background-size: 5px 5px;
+  transform: rotate(45deg);
+  mix-blend-mode: multiply;
+}
+
+.wc-grain {
+  background-repeat: repeat;
+  background-size: 128px 128px;
+  mix-blend-mode: multiply;
+}
+
+/* Paper outside the live panel, an ink line on its edge. */
+.wc-frame {
+  position: absolute;
+  box-sizing: border-box;
+  box-shadow: 0 0 0 200vmax var(--wc-paper, #fff6e5);
+  outline: var(--cin-frame, 2px) solid #141414;
+}

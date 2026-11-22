@@ -104,12 +104,22 @@ export function saturationAt(timeline: Timeline, timeS: number): number {
   return clamp01(lerp(value[0], value[1], ease('smooth', progress)));
 }
 
-/** Strength of the comic pass at a time; comic shots default to 1, others to 0. */
+/**
+ * Strength of the comic look at a time: the studio pass, or the comic-lite layer over the
+ * world. Studio shots default to 1, world shots to 0; a shot with dissolveS fades to 0 over
+ * its last seconds, so the comic is gone exactly when the next shot starts.
+ */
 export function comicAt(timeline: Timeline, timeS: number): number {
-  const { shot, progress } = locate(timeline, timeS);
+  const { shot, localS, progress } = locate(timeline, timeS);
   const value = shot.comic ?? (shot.stage === 'studio' ? 1 : 0);
-  if (typeof value === 'number') return clamp01(value);
-  return clamp01(lerp(value[0], value[1], ease('smooth', progress)));
+  let amount =
+    typeof value === 'number' ? value : lerp(value[0], value[1], ease('smooth', progress));
+  const dissolve = shot.dissolveS ?? 0;
+  if (dissolve > 0) {
+    const k = clamp01((localS - (shot.durationS - dissolve)) / dissolve);
+    amount *= 1 - ease('smooth', k);
+  }
+  return clamp01(amount);
 }
 
 /** Colour and opacity of the fade layer; 0 = clear. */

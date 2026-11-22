@@ -73,7 +73,13 @@ export type SfxName =
   | 'snap'
   | 'crunch'
   | 'rip'
-  | 'nope';
+  | 'nope'
+  | 'engine'
+  | 'screech'
+  | 'applause'
+  | 'doors'
+  | 'kling'
+  | 'clatter';
 
 /** Ids of the intro minigames (INTRO.md section 5). */
 export type MinigameId = 'decline' | 'pack' | 'stack' | 'seal' | 'catch';
@@ -234,7 +240,18 @@ export interface PanelSpec {
   stillAt?: number;
   /** No ink frame (splash pages). */
   borderless?: boolean;
+  /** Look of the frame: 'soft' blurs a backdrop panel, 'thought' draws it as a thought cloud. */
+  look?: PanelLook;
+  /** Keep a copy of this live panel under a name at `keepAt` seconds, for a later shot. */
+  keep?: string;
+  /** Seconds into the shot when `keep` copies the panel; default 0. */
+  keepAt?: number;
+  /** A still panel showing the copy an earlier shot kept by this name (else its DOM page). */
+  from?: string;
 }
+
+/** Look of a panel frame. */
+export type PanelLook = 'soft' | 'thought';
 
 /** Transition out of a shot into the next (INTRO.md section 6.3). */
 export type Transition =
@@ -332,6 +349,17 @@ export interface ShotSpec {
   hold?: string;
   /** Line key of a second, smaller hold line. */
   holdSub?: string;
+  /**
+   * Zine pages: a click, the right arrow or Enter ends the page early; the left arrow goes back.
+   */
+  advance?: 'click';
+  /**
+   * Studio shot: draw the opening view of this world shot behind the studio canvas, so its
+   * programs and uploads are done before the cut (s16 before s17).
+   */
+  prewarm?: string;
+  /** Seconds before the end of the shot over which the comic dissolves into the game look. */
+  dissolveS?: number;
   /**
    * Hold this shot until every studio set is built, so the studio shots after it run without
    * a set loading in the middle. The world loads behind them; the first world shot waits for
@@ -486,8 +514,14 @@ export interface CinematicScene {
   anchor?(id: string, shotId: string, panelId: string): Anchor | null;
   /** Optional: ids of the faces a panel must keep free of balloons. */
   faces?(shotId: string, panelId: string): readonly string[];
-  /** Optional: DOM content of a 'dom' panel (card, zine page, drawn strips). */
+  /** Optional: DOM content of a 'dom' panel (card, zine page, drawn strips, world insets). */
   page?(shotId: string, panelId: string, localS: number): HTMLElement | null;
+  /** Optional: a drawn prop of a DOM panel in panel pixels, for balloon tails on pages. */
+  pageAnchor?(
+    shotId: string,
+    panelId: string,
+    id: string,
+  ): { x: number; y: number; r: number } | null;
   /** Remove and free everything init created. */
   dispose(): void;
 }
@@ -527,6 +561,8 @@ export interface IntroState {
   muted: boolean;
   /** True while the comic pass draws the studio stage (false with ?comic=0). */
   comic: boolean;
+  /** Strength of the comic look now: the studio pass, or the comic-lite layer over the world. */
+  comicAmount?: number;
   /** Draw calls and triangles of the last studio frame (world frames: see the game state). */
   studio?: { calls: number; triangles: number; panels: number; passMs: number };
   /** The minigame of the current shot, for QA; null outside minigame shots. */
@@ -566,5 +602,7 @@ export interface IntroDebugApi {
   nextChapter(): boolean;
   /** Start of a shot on the timeline in seconds, or null for an unknown id. */
   shotStart(id: string): number | null;
+  /** Open the zine of the gate (all pages, the field guide last) as a viewer; false without DOM. */
+  zine(): boolean;
   state(): IntroState;
 }

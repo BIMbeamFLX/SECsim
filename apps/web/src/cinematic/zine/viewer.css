@@ -1,0 +1,57 @@
+/* The zine viewer after the intro: one page at a time over a dimmed game. */
+.zv {
+  --cin-u: min(1.25vw, 2.2vh);
+  --cin-font-balloon: 'Comic Neue', cursive;
+  --cin-font-sfx: 'Bangers', fantasy;
+  --cin-font-zine: 'Special Elite', monospace;
+  --cin-font-hand: 'Patrick Hand', cursive;
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: rgb(10 12 16 / 78%);
+}
+
+.zv-sheet {
+  position: relative;
+  width: min(88vw, 140vh);
+  aspect-ratio: 400 / 280;
+  box-shadow: 0 0 0 3px #141414, 8px 10px 0 rgb(0 0 0 / 45%);
+}
+
+.zv-back {
+  position: absolute;
+  inset: 0;
+}
+
+.zv-bar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  color: #f2efe6;
+  font: 700 14px/1.2 var(--cin-font-balloon);
+}
+
+.zv-button {
+  padding: 4px 12px;
+  border: 2px solid #141414;
+  border-radius: 3px;
+  background: #f7e9a8;
+  color: #141414;
+  font: inherit;
+  cursor: pointer;
+}
+
+.zv-button[disabled] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.zv-close {
+  margin-left: 18px;
+  background: #f7931a;
+}

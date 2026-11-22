@@ -214,6 +214,8 @@ export interface LetterInput {
   off: boolean;
   /** Source line under a quote. */
   credit: string | null;
+  /** Other panels drawn over this one (a thought balloon, an inset): balloons keep off them. */
+  avoid?: readonly Box[];
 }
 
 /** The lettering layer. */
@@ -354,7 +356,8 @@ export function createLettering(parent: HTMLElement): Lettering {
     el.className = `cl cl-${input.type}`;
     el.dataset.key = input.key;
     let svg: SVGSVGElement | null = null;
-    if (BALLOONS.has(input.type) || input.type === 'label') {
+    // Captions get a shape layer too: with an anchor they point at it (the bowler on the belt).
+    if (BALLOONS.has(input.type) || input.type === 'label' || input.type === 'caption') {
       svg = document.createElementNS(SVG_NS, 'svg');
       svg.setAttribute('class', 'cl-shape');
       el.append(svg);
@@ -411,7 +414,7 @@ export function createLettering(parent: HTMLElement): Lettering {
       : null;
     let body: string;
     if (input.type === 'thought') body = thoughtShapes(local, anchor);
-    else if (input.type === 'label') {
+    else if (input.type === 'label' || input.type === 'caption') {
       const from = edgePoint(local, anchor ?? { x: local.x, y: local.y + local.height });
       body = anchor
         ? `<path class="cl-pointer" d="M${from.x.toFixed(1)},${from.y.toFixed(1)}` +
@@ -422,7 +425,7 @@ export function createLettering(parent: HTMLElement): Lettering {
       const tail = input.type === 'pa' && anchor ? tailPath(local, anchor) : '';
       body = `<path d="${path}${tail}"/>`;
     }
-    if (input.type === 'label') svg.innerHTML = body;
+    if (input.type === 'label' || input.type === 'caption') svg.innerHTML = body;
     else svg.innerHTML = `<g class="cl-stroke">${body}</g><g class="cl-fill">${body}</g>`;
   }
 
@@ -493,9 +496,10 @@ export function createLettering(parent: HTMLElement): Lettering {
 function layoutItem(
   input: LetterInput,
   size: { width: number; height: number },
-  taken: readonly Box[],
+  placed: readonly Box[],
 ): Box {
   const { panel } = input;
+  const taken = input.avoid && input.avoid.length > 0 ? [...placed, ...input.avoid] : placed;
   if (BALLOONS.has(input.type) || input.type === 'label') {
     const label = input.type === 'label';
     const order = label ? LABEL_SLOTS : SLOT_ORDER;

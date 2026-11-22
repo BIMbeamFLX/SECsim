@@ -1,7 +1,8 @@
 /**
  * The director: runs the shot list, builds and films the sets, draws the studio stage with its
  * own renderer through the comic pass (pages of panels, lettering) or the v1 grade
- * (?comic=0), steers the game camera on the world stage, and hands control to the player.
+ * (?comic=0), steers the game camera on the world stage with the comic-lite layer, insets and
+ * lettering over it, turns the zine pages, and hands control to the player.
  */
 import {
   ACESFilmicToneMapping,
@@ -18,6 +19,7 @@ import { createMinigameHost, type MinigameHost } from '../minigames/frame';
 import { MINIGAMES } from '../minigames/index';
 import type { EndReason } from '../minigames/session';
 import { isQuoteSlot, quoteCredit, quoteText } from '../script/quotes';
+import { openZineViewer } from '../zine/viewer';
 import { lineText, variantsOf } from '../script/text';
 import { type Ambience, createAmbience } from './audio';
 import { applyPose, type CameraPose, evaluateTrack } from './camera';
@@ -29,6 +31,7 @@ import { type Circle, createLettering, type LetterInput, type Lettering } from '
 import { createOverlay, type Overlay, type PhoneScreen } from './overlay';
 import {
   createPage,
+  cropCanvas,
   deviceRect,
   layoutPanels,
   type Page,
@@ -36,6 +39,7 @@ import {
   type PanelBox,
   pageArea,
   type Rect,
+  slideOut,
 } from './page';
 import { createPlaceholderScene } from './placeholder';
 import { canRunShot, nextSetToLoad } from './readiness';
@@ -54,6 +58,7 @@ import {
   shotById,
   shotsOfScene,
   subtitleAt,
+  type Timeline,
 } from './timeline';
 import type {
   CinematicContext,
@@ -63,6 +68,7 @@ import type {
   HandoverSpec,
   IntroDebugApi,
   IntroState,
+  MusicCue,
   PaletteId,
   SceneFactory,
   ShotSpec,
@@ -71,6 +77,7 @@ import type {
   WarmView,
   WorldHost,
 } from './types';
+import { createWorldComic, type WorldComic } from './worldcomic';
 
 /** Seconds Space must be held to skip. */
 export const SKIP_HOLD_S = 0.8;
@@ -90,6 +97,21 @@ const WARM_FRAMES = 3;
 const WARM_INTERVAL_S = 0.25;
 /** Most live panels drawn per frame (INTRO.md section 6.3). */
 export const MAX_LIVE_PANELS = 2;
+
+/** The music cue in effect at a shot: its own, else the last one before it (after a jump). */
+export function musicAt(timeline: Timeline, index: number): MusicCue | null {
+  for (let i = Math.min(index, timeline.shots.length - 1); i >= 0; i -= 1) {
+    const cue = timeline.shots[i].music;
+    if (cue) return cue;
+  }
+  return null;
+}
+
+/** The zine page before a shot of click-advance pages, or null at the first page. */
+export function previousPage(timeline: Timeline, index: number): TimedShot | null {
+  const before = index > 0 ? timeline.shots[index - 1] : null;
+  return before && before.advance === 'click' ? before : null;
+}
 
 /** True if a key press of N must be swallowed this long after the handover. */
 export function swallowsN(sinceHandoverS: number | null): boolean {
@@ -176,7 +198,10 @@ export function createIntro(options: IntroOptions): Intro {
   let overlay: Overlay | null = null;
   let page: Page | null = null;
   let lettering: Lettering | null = null;
+  let worldComic: WorldComic | null = null;
   let minigames: MinigameHost | null = null;
+  /** Panels kept for a later shot (the office pizza in the thought balloon of s13). */
+  const keeps = new Map<string, HTMLCanvasElement>();
   /** Why the playhead is about to leave a play shot (set before a jump, read in onShot). */
   let leaving: EndReason | 'seek' | null = null;
   let renderer: WebGLRenderer | null = null;
@@ -224,6 +249,9 @@ export function createIntro(options: IntroOptions): Intro {
     worldReady: () => host !== null,
     onShot(shot: TimedShot, previous: TimedShot | null): void {
       if (shot.ambience) ambience?.setBed(shot.ambience);
+      ambience?.setMusic(musicAt(timeline, shot.index));
+      // A kept panel is shown once; its bitmap goes when the shot that showed it ends.
+      for (const panel of previous?.panels ?? []) if (panel.from) keeps.delete(panel.from);
       if (previous && previous.id !== shot.id && previous.minigame?.role === 'play') {
         // A skip that waited for the world lands here later: still the default result.
         minigames?.leave(previous, leaving ?? (core.skipped ? 'default' : 'timeout'));
@@ -458,7 +486,9 @@ export function createIntro(options: IntroOptions): Intro {
     setTimeout(() => window.removeEventListener('keydown', swallowN, true), N_SWALLOW_S * 1000);
     for (const entry of sets.values()) entry.root.visible = false;
     page?.hide();
+    worldComic?.hide();
     lettering?.clear();
+    if (lettering) lettering.root.style.opacity = '';
     if (!host) return;
     stageRider();
     if (!options.hooks?.play(host, core.skipped)) host.setView(options.handover.view);
@@ -575,6 +605,13 @@ export function createIntro(options: IntroOptions): Intro {
       if (localS < box.appearS && box.content === 'live') continue;
       if (!drawn) continue;
       const dev = deviceRect(box.rect, height, ratio);
+      if (box.content === 'still' && box.from) {
+        // A panel kept by an earlier shot; without it (a jump) the set's drawn fallback shows.
+        const kept = keeps.get(box.from);
+        if (capture) page.setStill(box.id, kept ? cropCanvas(kept, null) : null);
+        page.setDom(box.id, kept ? null : domFor(box.id));
+        continue;
+      }
       if (box.content === 'still') {
         if (capture) {
           entry.scene.update(shot.startS + box.stillAtS, 0);
@@ -591,6 +628,10 @@ export function createIntro(options: IntroOptions): Intro {
       if (live >= MAX_LIVE_PANELS) continue;
       const camera = panelCamera(entry, shot, box, localS);
       comic.render(drawn, camera, dev, { ...params, round: box.shape === 'round' }, slot);
+      if (box.keep && localS >= (box.keepAtS ?? 0) && !keeps.has(box.keep)) {
+        const copy = cropCanvas(renderer.domElement, box.rect, ratio);
+        if (copy) keeps.set(box.keep, copy);
+      }
       page.setDom(box.id, domFor(box.id));
       slot += 1;
       live += 1;
@@ -671,6 +712,18 @@ export function createIntro(options: IntroOptions): Intro {
     return { x, y, r };
   }
 
+  /** A drawn prop of a set's DOM panel (zine page, inset) in page pixels, or null. */
+  function pageAnchorOf(
+    entry: SetEntry,
+    shot: TimedShot,
+    box: PanelBox,
+    id: string | null,
+  ): { x: number; y: number; r: number } | null {
+    if (!id || box.content !== 'dom' || !entry.scene.pageAnchor) return null;
+    const spot = entry.scene.pageAnchor(shot.id, box.id, id);
+    return spot ? { x: box.rect.x + spot.x, y: box.rect.y + spot.y, r: spot.r } : null;
+  }
+
   /** A drawn prop of a minigame view in page pixels, or null. */
   function viewAnchor(
     shot: TimedShot,
@@ -683,8 +736,9 @@ export function createIntro(options: IntroOptions): Intro {
   }
 
   /**
-   * Letter the comic texts of a shot into its panels. On the world stage (no panels) the page
-   * is the whole viewport, so anchors project through the set's own camera unchanged.
+   * Letter the comic texts of a shot into its panels. On the world stage the game draws the
+   * whole viewport, so anchors project through the set's camera over the viewport, while the
+   * lettering stays inside the live panel (or the page area while the comic-lite layer is on).
    */
   function letter(
     entry: SetEntry,
@@ -694,9 +748,15 @@ export function createIntro(options: IntroOptions): Intro {
     world = false,
   ): void {
     if (!lettering) return;
+    const viewport = { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight };
+    const live = world ? boxes.find((box) => box.content === 'live') : undefined;
+    const lite = world && comicAt(timeline, core.timeS) > 0;
     const area = world
-      ? { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight }
-      : pageArea(window.innerWidth, window.innerHeight);
+      ? (live?.rect ?? (lite ? pageArea(viewport.width, viewport.height) : viewport))
+      : pageArea(viewport.width, viewport.height);
+    /** The box anchors project through: on the world stage the live picture is the viewport. */
+    const projectIn = (box: PanelBox): PanelBox =>
+      world && box.content === 'live' ? { ...box, rect: viewport } : box;
     const pageBox: PanelBox = {
       id: PAGE_PANEL,
       rect: area,
@@ -708,6 +768,8 @@ export function createIntro(options: IntroOptions): Intro {
       stillAtS: 0,
     };
     const byId = new Map(boxes.map((box) => [box.id, box]));
+    /** Framed panels over others (insets, a thought cloud): the balloons of others avoid them. */
+    const overlays = boxes.filter((box) => box.content !== 'live' && !box.borderless);
     const inputs: LetterInput[] = [];
     const values = minigames?.values(shot) ?? null;
     for (const cue of cuesAt(shot, localS, variantOf(shot), gameKeys(shot))) {
@@ -716,7 +778,8 @@ export function createIntro(options: IntroOptions): Intro {
       if (box !== pageBox && localS < box.appearS) continue;
       const hit =
         viewAnchor(shot, box, cue.anchor) ??
-        (box.content === 'dom' ? null : project(entry, shot, cue.anchor, box, localS));
+        pageAnchorOf(entry, shot, box, cue.anchor) ??
+        (box.content === 'dom' ? null : project(entry, shot, cue.anchor, projectIn(box), localS));
       // A speaker outside the panel: the tail leaves the panel towards them, not across the page.
       const anchored = hit
         ? {
@@ -727,7 +790,8 @@ export function createIntro(options: IntroOptions): Intro {
         : null;
       const faces: Circle[] = [];
       for (const face of entry.scene.faces?.(shot.id, box.id) ?? []) {
-        const spot = box.content === 'dom' ? null : project(entry, shot, face, box, localS);
+        const spot =
+          box.content === 'dom' ? null : project(entry, shot, face, projectIn(box), localS);
         if (spot) faces.push({ x: spot.x, y: spot.y, r: spot.r });
       }
       const slot = isQuoteSlot(cue.key) ? cue.key : null;
@@ -744,6 +808,9 @@ export function createIntro(options: IntroOptions): Intro {
         pos: cue.pos,
         off: cue.offS !== null && localS >= cue.offS,
         credit: slot ? quoteCredit(slot) : null,
+        avoid: overlays
+          .filter((other) => other !== box && localS >= other.appearS)
+          .map((other) => other.rect),
       });
     }
     letteringKeys = lettering.update(inputs, reducedMotion);
@@ -851,6 +918,65 @@ export function createIntro(options: IntroOptions): Intro {
     });
   }
 
+  /**
+   * The comic-lite page over the world: the paper margin and ink frame round the live panel,
+   * screen and grain, DOM insets of the set (sliding off the screen while the comic dissolves).
+   * Returns the panels for the lettering; empty while the comic is off.
+   */
+  function drawWorldPage(entry: SetEntry, shot: TimedShot, localS: number): PanelBox[] {
+    const amount = comicOn ? comicAt(timeline, core.timeS) : 0;
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    if (!page || !worldComic || amount <= 0) {
+      hidePage();
+      worldComic?.hide();
+      return [];
+    }
+    const palette = paletteOf(shot);
+    const boxes = shot.panels
+      ? layoutPanels(shot.panels, width, height).map((box) =>
+          box.content === 'live' ? { ...box, borderless: true } : box,
+        )
+      : [];
+    const main = boxes.find((box) => box.content === 'live');
+    const splash = shot.panels?.find((item) => item.id === main?.id)?.rect === 'splash';
+    worldComic.set(amount, palette, splash ? null : (main?.rect ?? pageArea(width, height)));
+    if (boxes.length === 0) {
+      hidePage();
+      return [];
+    }
+    const away = 1 - amount;
+    const shown = boxes.map((box) =>
+      box.content === 'live' || away <= 0 ? box : { ...box, rect: slideOut(box.rect, width, away) },
+    );
+    page.show(shot.id, shown, palette, false);
+    page.reveal(localS);
+    pageOf = shot.id;
+    for (const box of shown) {
+      if (box.content === 'live') continue;
+      page.setDom(box.id, entry.scene.page?.(shot.id, box.id, localS) ?? null);
+    }
+    return boxes;
+  }
+
+  /**
+   * Draw the opening view of a world shot behind the studio canvas (ShotSpec.prewarm): the
+   * world set poses itself for that shot, so its programs and uploads are done before the cut.
+   */
+  function prewarmWorld(shot: TimedShot): void {
+    const target = shot.prewarm ? shotById(timeline, shot.prewarm) : undefined;
+    const world = target ? sets.get(target.scene) : undefined;
+    if (!host || !target || !world || world.stage !== 'world' || world.status !== 'ready') return;
+    world.root.visible = true;
+    try {
+      world.scene.update(target.startS, 0);
+    } catch {
+      return;
+    }
+    control.render = true;
+    control.camera = cameraFor(world, target, 0);
+  }
+
   function present(dt: number): void {
     if (!overlay) return;
     const timeS = core.timeS;
@@ -887,12 +1013,14 @@ export function createIntro(options: IntroOptions): Intro {
     let studioOnScreen = false;
     let comicPage = false;
     let solved = false;
+    if (lettering) lettering.root.style.opacity = '';
     if (frozen) {
       studioOnScreen = true;
       comicPage = presented?.comic === true;
     } else if (entry && ready && !core.handedOver) {
       if (entry.stage === 'studio' || !host) {
         overlay.setStudioVisible(true);
+        worldComic?.hide();
         studioOnScreen = true;
         control.render = false;
         control.camera = null;
@@ -914,17 +1042,29 @@ export function createIntro(options: IntroOptions): Intro {
             solved = runGame(entry, shot, localS, [], playHold, true);
           }
           presented = { shot, studio: true, comic: comicShot };
+          if (shot.prewarm) prewarmWorld(shot);
         }
         comicPage = comicShot;
       } else {
-        hidePage();
+        // A studio page that leaves into the world turns, grows or fades over the world.
+        if (presented && presented.studio && presented.shot.id !== shot.id && running) {
+          const out = presented.shot.out;
+          if (out && out !== 'cut') page?.leave(out, reducedMotion, snapshot());
+        }
         overlay.setStudioVisible(false);
         control.render = true;
         control.camera = cameraFor(entry, shot, localS);
         setWorldSaturation(saturationNow);
+        const boxes = running ? drawWorldPage(entry, shot, localS) : [];
+        // The comic-lite page replaces the cinema bars (?comic=0 keeps the v1 bars).
+        comicPage = worldComic !== null && comicAt(timeline, timeS) > 0;
         if (running) {
           solved = runGame(entry, shot, localS, [], false, true);
-          if (comic && isComicText(shot)) letter(entry, shot, localS, [], true);
+          if (comic && isComicText(shot)) letter(entry, shot, localS, boxes, true);
+          const amount = comicAt(timeline, timeS);
+          if (lettering && amount < 1 && isComicText(shot)) {
+            lettering.root.style.opacity = amount.toFixed(3);
+          }
           presented = { shot, studio: false, comic: false };
         }
       }
@@ -1033,9 +1173,14 @@ export function createIntro(options: IntroOptions): Intro {
       event.preventDefault();
       if (!event.repeat && spaceHeldS === null) spaceHeldS = 0;
     } else if (event.code === 'Enter' || event.code === 'NumpadEnter') {
-      // A running minigame takes Enter first; otherwise it presses the phone's button.
+      // A running minigame takes Enter first; then the phone's button, then the zine page.
       if (event.repeat) event.preventDefault();
-      else if (minigames?.enter() || core.press()) event.preventDefault();
+      else if (minigames?.enter() || core.press() || turnPage(1)) event.preventDefault();
+    } else if (event.code === 'ArrowRight' || event.code === 'ArrowLeft') {
+      // Only the zine pages take the arrows; everywhere else they belong to the game.
+      if (core.shot.advance !== 'click' || core.handedOver) return;
+      event.preventDefault();
+      if (!event.repeat) turnPage(event.code === 'ArrowRight' ? 1 : -1);
     } else if (event.code === 'KeyN') {
       event.preventDefault();
       if (!event.repeat) nextChapter();
@@ -1048,8 +1193,30 @@ export function createIntro(options: IntroOptions): Intro {
     overlay?.setSkipHold(0);
   }
 
-  function onPointer(): void {
+  /** Turn a zine page: on ends it now, back seeks to the page before (or this page's start). */
+  function turnPage(direction: 1 | -1): boolean {
+    if (core.phase !== 'playing' || core.handedOver) return false;
+    const shot = core.shot;
+    if (shot.advance !== 'click') return false;
+    if (direction > 0) {
+      const done = core.complete();
+      if (done) seeked = true;
+      return done;
+    }
+    const before = previousPage(timeline, shot.index);
+    leaving = 'seek';
+    const moved = core.seek(before ? before.startS : shot.startS);
+    leaving = null;
+    if (moved) seeked = true;
+    return moved;
+  }
+
+  function onPointer(event: PointerEvent): void {
     ambience?.unlock();
+    if (event.button !== 0) return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest('.cin-controls, .cin-next, .cin-phone, .mg-hit, .cin-gate')) return;
+    if (core.shot.advance === 'click') turnPage(1);
   }
 
   function setup(): void {
@@ -1079,6 +1246,8 @@ export function createIntro(options: IntroOptions): Intro {
     overlay.setMuted(muted);
     page = comicOn ? createPage(overlay.stage) : null;
     lettering = comicOn ? createLettering(overlay.stage) : null;
+    worldComic = comicOn ? createWorldComic(overlay.stage) : null;
+    keeps.clear();
     minigames = createMinigameHost(overlay.stage, MINIGAMES, {
       reducedMotion,
       play: (name) => ambience?.play(name),
@@ -1152,6 +1321,9 @@ export function createIntro(options: IntroOptions): Intro {
     page = null;
     lettering?.dispose();
     lettering = null;
+    worldComic?.dispose();
+    worldComic = null;
+    keeps.clear();
     minigames?.dispose();
     minigames = null;
     overlay?.dispose();
@@ -1193,6 +1365,7 @@ export function createIntro(options: IntroOptions): Intro {
       placeholders: [...placeholders],
       muted,
       comic: comicOn && comic !== null,
+      comicAmount: started && comicOn ? comicAt(timeline, core.timeS) : 0,
       studio: { ...studioStats },
       game: started ? (minigames?.status(shot) ?? null) : null,
       results: minigames ? { ...minigames.results } : loadResults(options.storage),
@@ -1233,6 +1406,9 @@ export function createIntro(options: IntroOptions): Intro {
     nextChapter,
     shotStart(id: string): number | null {
       return shotById(timeline, id)?.startS ?? null;
+    },
+    zine(): boolean {
+      return openZineViewer(options.container) !== null;
     },
     state,
   };
