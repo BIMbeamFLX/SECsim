@@ -311,29 +311,60 @@ Shader helpers: `render/noise.glsl.ts` (hash, noise, fbm, triplanar), `render/sh
 
 ## Cinematic (`src/cinematic`)
 
-The opening cinematic (`docs/INTRO.md`, 2:45, 27 shots) runs before and during the game load.
-`main.ts` calls `startIntro()` before `loadWorld()` and `intro.attachWorld(game.cinematicHost())`
-once the game runs; the intro is the loading screen.
+The opening cinematic (`docs/INTRO.md`, version 2: a motion comic in seven chapters) runs before
+and during the game load. `main.ts` calls `startIntro()` before `loadWorld()` and
+`intro.attachWorld(game.cinematicHost())` once the game runs; the intro is the loading screen.
+Section A of the build is in: chapter 1 is the comic, chapters 2 to 7 still play the v1 shots
+(through the comic pass on the studio stage, with subtitles) until sections B and C.
 
-- `shots.ts`: the shot list as data (duration, set, stage, camera track, saturation, fades,
-  subtitles, the one story button, handover). Change the story here, not in the engine.
-- `engine/`: playhead (`core.ts`, pure, tested), timeline maths, camera tracks, overlay (bars,
-  subtitles, phone, skip), grade, procedural ambience, storage (`secsim.intro.v1`) and the
-  director. Sets build one at a time in the order they first appear. Shot 1 waits for the
-  studio sets only; the world loads behind the studio shots. The first world shot (s12) waits
-  for the world, its sets and five world views (`INTRO_WARM_VIEWS`), drawn a few frames a
-  second behind the studio canvas or behind a black hold, so a cold shader cache stalls there
-  and not in the film (`engine/readiness.ts`). Sets link their programs for the target they
-  are drawn into: the studio grade's target, or the game's frame through `WorldHost.compile`.
-- Two stages. **Studio**: a set with its own `Scene` (office, packing, cabin), drawn by the
-  intro's own renderer with a saturation grade; the game does not render. **World**: the game
-  renders its scene with the camera the director copies in (`Game.cinematicHost()`,
-  `setCinematic`); input and HUD are off, saturation runs through the post grade
-  (`PostPipeline.setSaturation`) or a CSS filter on the direct tier.
+- `script/`: every intro text in `lines.ts` (stable key, type, speaker, context note; Felix
+  edits the text and nothing else), quote slots with their sources in `quotes.ts`, the reading
+  rule in `reading.ts` (at least 1.5 s and 15 characters a second, chains with gaps, a tail),
+  wrap limits per type in `layout.ts`, and in `text.ts` the timing of a shot's texts: a shot
+  whose text needs longer than planned grows (play shots keep their timeout).
+- `shots.ts`: the shot list as data (chapter, kind, duration, set, stage, panels, palette,
+  texts by key, sound one-shots, transitions, saturation, fades, phone screens, holds,
+  handover). Change the story here, words in `script/lines.ts`, not in the engine.
+- `engine/`: playhead (`core.ts`, pure, tested: chapters with `nextChapter()`, `complete()` for
+  a shot that ends early), timeline maths with the resolved texts, camera tracks, the comic pass
+  (`comic.ts`), pages and panels (`page.ts`), lettering (`lettering.ts`), seal glyphs
+  (`glyph.ts`), overlay (bars, subtitles, phone screens, skip, the "next ▸" tab, holds), the v1
+  grade (`grade.ts`, used with `?comic=0`), procedural ambience and one-shot sounds
+  (`audio.ts`), storage (`secsim.intro.v2`) and the director. Sets build one at a time in the
+  order they first appear; the card `c00` needs no 3D and stands at once, the first office shot
+  (`s01`) waits for the studio sets only, and a hold keeps the last studio page frozen with a
+  small hold box instead of black. The world loads behind the studio shots. The first world
+  shot (s12) waits for the world, its sets and five world views (`INTRO_WARM_VIEWS`), drawn a
+  few frames a second behind the studio canvas or behind the hold, so a cold shader cache stalls
+  there and not in the film (`engine/readiness.ts`). Sets link their programs for the target
+  they are drawn into: the comic pass's target, or the game's frame through `WorldHost.compile`.
+- Two stages. **Studio**: a set with its own `Scene` (card, office, packing, cabin), drawn by
+  the intro's own renderer (it keeps its drawing buffer, so stills and leaving pages can be
+  copied) through the comic pass: the set renders into an HDR target with a depth texture, one
+  full-screen pass draws ink from depth (silhouettes, creases from normals rebuilt from depth)
+  and luminance, cel bands (3, 4 on high), halftone dots in the darker bands, paper grain and the
+  palette of the act; `keepOrange` keeps Bitcoin orange in colour on the grey pages. Low tier:
+  no depth texture, luminance edges only. A comic shot is a page of panels (`PanelSpec`: page
+  units, round or square, live, still or DOM, appearing in turn): at most two live panels per
+  frame (viewport and scissor), stills captured once per shot, one shadow pass per frame. A set
+  can pose a camera per panel (`panelCamera`), give anchors for balloon tails and faces
+  (`anchor`, `faces`) and DOM content for a panel (`page`). **World**: the game renders its
+  scene with the camera the director copies in (`Game.cinematicHost()`, `setCinematic`); input
+  and HUD are off, saturation runs through the post grade (`PostPipeline.setSaturation`) or a
+  CSS filter on the direct tier. The world stage has no comic look yet (part C).
+- Keys: `Esc` or the skip button skip everything, holding `Space` 0.8 s too; `Enter` presses
+  the phone; `N` or the "next ▸" tab jump to the next chapter; after the handover `N` is
+  swallowed for 1 s (in the game it moves the clock). `?comic=0` shows the v1 look with all
+  texts as subtitles; `?introdebug=1` puts the debug API on `window.__secsimIntro` before the
+  game has loaded (QA captures).
 - Sets in `scenes/<id>.ts` export `createScene(): CinematicScene` and are found by file name.
+  `card` is the riddle page. `office` (chapter 1) poses everything by shot id
+  (`scenes/office/layout.ts`; a camera per panel, no fallback camera), with the Grey Gentlemen
+  as procedural silhouettes (`office/grey.ts`), the v2 props (`office/props.ts`) and the DOM
+  pages of the minigame placeholder, the field guide and the zine cover (`office/pages.ts`).
   `approach` loads the airport patch (`public/world-airport/`, `tools/bake/airport.py`) into the
   world and keeps it until the intro ends; `arrival` places the forecourt and the coast road on
-  the backdrop and films the bay reveal.
+  the backdrop and films the bay reveal; it takes the start of act 4 from the timeline.
 - Island switch (`scenes/approach/island.ts`, Felix 2026-11-20): up to shot 15 the backdrop shows
   the real island; from shot 16 (a cabin shot in the base turn, studio stage, the world is not
   drawn) it shows the collage, and patch, plane and cameras move by the airport's collage offset

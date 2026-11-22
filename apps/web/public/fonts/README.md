@@ -1,0 +1,26 @@
+# Fonts of the intro comic
+
+Status 2026-11-22: **not downloaded yet.** Fetching the files needs Felix's yes. Until they are
+here, the lettering (`src/cinematic/engine/lettering.css`) uses installed copies of the same
+fonts if present and otherwise the generic families `cursive`, `fantasy` and `monospace`; no
+brand font is named.
+
+| Use | Font | Licence | Source folder in github.com/google/fonts |
+| --- | --- | --- | --- |
+| Sound words, titles, minigame verbs | Bangers | SIL Open Font License 1.1 | `ofl/bangers` |
+| Balloons, captions, phone | Comic Neue (Regular, Bold) | SIL Open Font License 1.1 | `ofl/comicneue` |
+| Zine typewriter | Special Elite | Apache License 2.0 | `apache/specialelite` |
+| Handwriting: napkins, labels, margin notes | Patrick Hand | SIL Open Font License 1.1 | `ofl/patrickhand` |
+
+When the files are added (INTRO.md section 6.5):
+
+1. Convert each `.ttf` to a Latin-subset `woff2` (about 150 KB together, assumption) and put it
+   here as `bangers.woff2`, `comic-neue-400.woff2`, `comic-neue-700.woff2`,
+   `special-elite.woff2`, `patrick-hand.woff2`.
+2. Copy the licence file of each folder next to it (`OFL-bangers.txt`, `OFL-comicneue.txt`,
+   `LICENSE-specialelite.txt`, `OFL-patrickhand.txt`), checked again at download time, and note
+   source URL, version and date in this file.
+3. Add `url(...)` sources after the `local(...)` ones in the `@font-face` rules of
+   `lettering.css` and preload them at the start screen.
+4. Add the credits through `tools/assets/credits.py` (`credits.json` is generated, never edited
+   by hand).
