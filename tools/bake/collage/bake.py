@@ -23,9 +23,9 @@ import numpy as np
 from .. import terrain
 from ..bake import SOURCES, USER_AGENT
 from ..geo import Projection
-from . import cover, layout, places, roads, sources, stats
+from . import cover, layout, maps, places, roads, sources, stats
 from .compose import Composition, compose, seabed
-from .fields import shape_stats
+from .fields import chamfer, shape_stats, smoothstep
 from .real import Patch, RealRaster, fix_summits, load_real, place_donors, place_patches
 
 log = logging.getLogger(__name__)
@@ -36,6 +36,9 @@ FILES = {
     "height": "height.u16",
     "landcover": "landcover.u8",
     "town": "town.u8",
+    "ao": "ao.u8",
+    "curvature": "curvature.u8",
+    "rock": "rock.u8",
     "patches": "patches.json",
     "roads": "roads.json",
     "locations": "locations.json",
@@ -44,13 +47,16 @@ ASSUMPTIONS = [
     "Layout v5 accepted by Felix on 2026-11-21; patches move by pure translation, no scale.",
     "Heights: Terrarium z13 resampled to 25 m. Core land equals that raster 1:1; the summit "
     "core carries the summit fix (Gaussian bump to OSM ele 1862 / 1818 m).",
-    "Filler land between the cores is designed (guided Poisson), not real terrain.",
+    "Filler land between the cores is designed (guided Poisson), not real terrain; real relief "
+    "from donor slopes is added where the filler is smoother than the real island at that height.",
     "Seabed is invented: depth = 0.5 m + 0.10 x distance to land, at most 60 m.",
     "Landcover: OSM landuse/natural inside the cores, rules elsewhere; laurel forest between "
     "about 600 and 1400 m, down to about 400 m on north-facing slopes.",
-    "Settlement: OSM building centroids inside the cores only; the filler has no buildings.",
+    "Settlement: OSM building centroids inside the cores and up to 300 m outside (ragged fade); "
+    "villages in the filler are designed (noise clusters near roads below about 700 m).",
     "Roads: designed expressway and mountain roads; tunnel / viaduct / gallery by the design "
-    "rules, not surveyed; real roads inside cores follow OSM.",
+    "rules, not surveyed; real roads inside cores follow OSM, their profile is graded (10 %).",
+    "Shading maps (ao, curvature, rock) are derived from the baked heights and landcover.",
     "lon/lat is valid only inside a core (real = game - offset).",
 ]
 
@@ -86,28 +92,35 @@ class OutputGrid:
 
 
 def output_grid(comp: Composition) -> OutputGrid:
-    """Solve grid widened so the sea reaches at least SEA_RING_M beyond the land everywhere."""
+    """Land extent plus SEA_RING_M of sea on every side, snapped to 400 m (crops the solve grid)."""
     st = shape_stats(comp.land, comp.xs, comp.zs)
     r = layout.SEA_RING_M
-    x0 = min(math.floor((st["x_m"][0] - r) / 400.0) * 400.0, float(comp.xs[0]))
-    z0 = min(math.floor((st["z_m"][0] - r) / 400.0) * 400.0, float(comp.zs[0]))
-    x1 = max(math.ceil((st["x_m"][1] + r) / 400.0) * 400.0, float(comp.xs[-1]))
-    z1 = max(math.ceil((st["z_m"][1] + r) / 400.0) * 400.0, float(comp.zs[-1]))
+    x0 = math.floor((st["x_m"][0] - r) / 400.0) * 400.0
+    z0 = math.floor((st["z_m"][0] - r) / 400.0) * 400.0
+    x1 = math.ceil((st["x_m"][1] + r) / 400.0) * 400.0
+    z1 = math.ceil((st["z_m"][1] + r) / 400.0) * 400.0
     cell = layout.CELL_M
     return OutputGrid(x0, z0, round((x1 - x0) / cell) + 1, round((z1 - z0) / cell) + 1)
 
 
 def widen(comp: Composition, grid: OutputGrid) -> tuple[np.ndarray, np.ndarray]:
-    """Height and land on the output grid; the new sea follows the seabed rule.
+    """Height and land on the output grid (crop or pad); new sea follows the seabed rule.
 
     Land keeps at least LAND_MIN_M: coast nodes just above 0 would otherwise round to 0 m.
     """
     c0 = round((comp.xs[0] - grid.x0) / grid.cell)
     r0 = round((comp.zs[0] - grid.z0) / grid.cell)
+    rows, cols = comp.h.shape
+    dst_r = slice(max(r0, 0), min(r0 + rows, grid.rows))
+    dst_c = slice(max(c0, 0), min(c0 + cols, grid.cols))
+    src_r = slice(dst_r.start - r0, dst_r.stop - r0)
+    src_c = slice(dst_c.start - c0, dst_c.stop - c0)
+    if int(comp.land.sum()) != int(comp.land[src_r, src_c].sum()):
+        raise ValueError("output grid cuts off land")
     land = np.zeros((grid.rows, grid.cols), bool)
-    land[r0 : r0 + comp.h.shape[0], c0 : c0 + comp.h.shape[1]] = comp.land
+    land[dst_r, dst_c] = comp.land[src_r, src_c]
     h = np.full((grid.rows, grid.cols), -layout.SEABED_MAX, np.float32)
-    h[r0 : r0 + comp.h.shape[0], c0 : c0 + comp.h.shape[1]] = comp.h
+    h[dst_r, dst_c] = comp.h[src_r, src_c]
     sea = seabed(h, land)
     h = np.where(land, np.maximum(h, LAND_MIN_M), sea).astype(np.float32)
     return h, land
@@ -129,6 +142,34 @@ def r1(v: np.ndarray) -> list[Any]:
     return np.round(np.asarray(v, dtype=np.float64), 1).tolist()
 
 
+def simplify(pts: np.ndarray, tol: float) -> np.ndarray:
+    """Douglas-Peucker: drop vertices closer than tol to the simplified line (ends kept)."""
+    if len(pts) < 3:
+        return pts
+    keep = np.zeros(len(pts), bool)
+    keep[0] = keep[-1] = True
+    stack = [(0, len(pts) - 1)]
+    while stack:
+        i, j = stack.pop()
+        if j <= i + 1:
+            continue
+        a, b = pts[i], pts[j]
+        ab = b - a
+        n = float(np.hypot(*ab))
+        q = pts[i + 1 : j] - a
+        d = np.abs(ab[0] * q[:, 1] - ab[1] * q[:, 0]) / n if n > 0 else np.hypot(q[:, 0], q[:, 1])
+        k = int(np.argmax(d))
+        if d[k] > tol:
+            keep[i + 1 + k] = True
+            stack += [(i, i + 1 + k), (i + 1 + k, j)]
+    return pts[keep]
+
+
+def r0(v: np.ndarray) -> list[Any]:
+    """Round an array to whole metres and return plain lists of ints."""
+    return np.round(np.asarray(v, dtype=np.float64)).astype(np.int64).tolist()
+
+
 def roads_json(net: roads.Network) -> dict[str, Any]:
     """Content of roads.json."""
     links = []
@@ -145,6 +186,7 @@ def roads_json(net: roads.Network) -> dict[str, Any]:
             "max_grade": lk["max_grade"], "longest_enclosed_m": lk["longest_enclosed_m"],
             "seams": lk["seams"], "points": r1(pts), "section": [int(c) for c in lk["cls"]],
             "sections": roads.link_sections(lk), "galleries": gal,
+            "hairpins": lk.get("hairpins", []),
         })  # fmt: skip
     return {
         "version": FORMAT_VERSION,
@@ -164,13 +206,65 @@ def roads_json(net: roads.Network) -> dict[str, Any]:
                 "ref": pc.ref,
                 "tunnel": pc.tunnel,
                 "bridge": pc.bridge,
-                "points": r1(pc.pts),
+                "points": r0(simplify(pc.pts, layout.LOCAL_ROAD_TOLERANCE_M)),
             }
             for pc in net.pieces
         ],
         "trails": [{"name": "PR1", "tunnel": t["tunnel"], "points": r1(t["pts"])} for t in net.pr1],
         "cable_car": r1(net.cable_line) if net.cable_line is not None else [],
     }
+
+
+def settle_notches(
+    comp: Composition,
+    net: roads.Network,
+    patches: list[Patch],
+    inputs: sources.OsmInputs,
+    proj: Projection,
+) -> tuple[roads.Network, list[dict[str, Any]]]:
+    """Take the relief back along links whose daylight notch is deeper than NOTCH_MAX_M.
+
+    The relief transfer can close the low side of a slope where an enclosed run needs its
+    daylight gallery, and it can move the alignment. Such a link is aligned once more on the
+    field without relief; along that line (corridor NOTCH_RELIEF_M) the relief yields and the
+    roads are rebuilt, at most twice.
+    """
+    done: list[dict[str, Any]] = []
+    if comp.relief is None:
+        return net, done
+    cell = float(comp.xs[1] - comp.xs[0])
+    plain: roads.Network | None = None
+    for _ in range(2):
+        deep = [
+            (i, g) for i, lk in enumerate(net.links) for g in lk["galleries"]
+            if g.get("notch_cut_m", 0.0) > layout.NOTCH_MAX_M
+        ]  # fmt: skip
+        if not deep:
+            break
+        if plain is None:
+            base = (comp.h - comp.relief).astype(np.float32)
+            plain = roads.build_network(base, comp.xs, comp.zs, patches, inputs, proj)
+        line = np.zeros(comp.h.shape, bool)
+        for i, g in deep:
+            for pts in (net.links[i]["pts"], plain.links[i]["pts"]):
+                c = np.round((pts[:, 0] - comp.xs[0]) / cell).astype(int)
+                r = np.round((pts[:, 1] - comp.zs[0]) / cell).astype(int)
+                ok = (c >= 0) & (c < line.shape[1]) & (r >= 0) & (r < line.shape[0])
+                line[r[ok], c[ok]] = True
+            done.append({"link": net.links[i]["label"], "at": g["at"], "cut_m": g["notch_cut_m"]})
+        d = chamfer(line, int(layout.NOTCH_RELIEF_M / cell) + 2, cell)
+        w = smoothstep(1.0 - d / layout.NOTCH_RELIEF_M).astype(np.float32)
+        comp.h = (comp.h - w * comp.relief).astype(np.float32)
+        comp.relief = (comp.relief * (1.0 - w)).astype(np.float32)
+        net = roads.build_network(comp.h, comp.xs, comp.zs, patches, inputs, proj)
+    return net, done
+
+
+def open_roads(net: roads.Network) -> list[np.ndarray]:
+    """Vertices of every open road section (no tunnel, viaduct or gallery) and local road."""
+    out = [lk["pts"][lk["cls"] == roads.ROAD] for lk in net.links]
+    out += [pc.pts for pc in net.pieces if not (pc.tunnel or pc.bridge)]
+    return out
 
 
 def write_json(path: Path, data: Any) -> None:
@@ -208,14 +302,18 @@ def run(config: CollageConfig, client: httpx.Client | None = None) -> dict[str, 
     comp = compose(patches, fills, real)
     t = lap("compose", t)
     net = roads.build_network(comp.h, comp.xs, comp.zs, patches, inputs, proj)
+    net, notch_rep = settle_notches(comp, net, patches, inputs, proj)
     t = lap("roads", t)
     grid = output_grid(comp)
     h, land = widen(comp, grid)
     xs, zs = grid.xs(), grid.zs()
     st = shape_stats(land, xs, zs)
     tgrid = cover.town_grid((st["x_m"][0], st["x_m"][1]), (st["z_m"][0], st["z_m"][1]))
-    town = cover.town_counts(inputs.buildings, patches, tgrid)
+    real_town = cover.town_counts(inputs.buildings, patches, tgrid)
+    village = cover.village_counts(h, land, xs, zs, patches, open_roads(net), tgrid)
+    town = np.minimum(real_town.astype(np.int32) + village, 255).astype(np.uint8)
     lc, lc_rep = cover.landcover(h, land, xs, zs, patches, inputs.cover, proj, town, tgrid)
+    shading = maps.shading_maps(h, land, lc, xs, zs)
     t = lap("cover", t)
     nrs = places.read_places(config.locations_file)
     marks = places.place_points(nrs, patches, proj, h, xs, zs)
@@ -228,8 +326,14 @@ def run(config: CollageConfig, client: httpx.Client | None = None) -> dict[str, 
         "roads": net.stats,
         "landcover": lc_rep,
         "town_buildings": int(town.sum(dtype=np.int64)),
+        "town_buildings_real_village": [
+            int(real_town.sum(dtype=np.int64)),
+            int(village.sum(dtype=np.int64)),
+        ],
+        "maps": maps.map_stats(shading, land),
+        "road_checks": roads.profile_checks(net, h, xs, zs),
         "places_outside_core": [m["nr"] for m in marks if not m["inside_core"]],
-        "compose": comp.report,
+        "compose": comp.report | {"relief_notches": notch_rep},
         "summit_fix": summit_fix,
     }
     t = lap("measure", t)
@@ -238,6 +342,8 @@ def run(config: CollageConfig, client: httpx.Client | None = None) -> dict[str, 
     (out / FILES["height"]).write_bytes(terrain.encode_height(h).tobytes())
     (out / FILES["landcover"]).write_bytes(lc.astype(np.uint8).tobytes())
     (out / FILES["town"]).write_bytes(town.tobytes())
+    for key in maps.MAP_KEYS:
+        (out / FILES[key]).write_bytes(shading[key].tobytes())
     names = {m["nr"]: m["name"] for m in marks}
     write_json(out / FILES["patches"], {
         "version": FORMAT_VERSION, "frame": "bay", "layout": "v5",
@@ -257,6 +363,7 @@ def run(config: CollageConfig, client: httpx.Client | None = None) -> dict[str, 
                    "offset_m": terrain.HEIGHT_OFFSET_M},
         "landcover": {"file": FILES["landcover"], "classes": cover.CLASSES},
         "town": {"file": FILES["town"], **tgrid.as_dict()},
+        "maps": {key: {"file": FILES[key], "meaning": maps.MEANING[key]} for key in maps.MAP_KEYS},
         "files": {k: FILES[k] for k in ("patches", "roads", "locations")},
         "sea_level_m": 0,
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),

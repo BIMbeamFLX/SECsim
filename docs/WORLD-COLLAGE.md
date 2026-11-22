@@ -4,6 +4,10 @@ Status: layout v5 accepted by Felix (2026-11-21) and baked from the repo: `tools
 writes `apps/web/public/world-collage/` (format in `docs/WORLD-FORMAT.md`, Collage island).
 The client shows it as the island around the bay (`apps/web/src/world/layers/backdrop`); the
 intro flies over the real island and switches in the base turn (`ARCHITECTURE.md`, Cinematic).
+Round 5 (2026-11-21) made the data more realistic without touching the layout or the cores: real
+relief transferred into the filler and the gap, shading maps for the client, landcover that hands
+over at the core edges instead of stopping there (the summit, Paul da Serra and Rabaçal cores
+still show faintly), villages, graded real roads and a smaller download (see Round 5).
 
 ![Collage preview](img/world-collage-preview.png)
 
@@ -101,6 +105,94 @@ Honest limit: the summit massif still looms larger than on the real island. Pico
 and from the bay no intermediate ridge hides it as the Poiso ridge does on the real island. A gap
 wide enough for that is out of the size budget; the planned cloud and laurel belt at 800 to
 1600 m is the cheap fix.
+
+## Round 5: relief, shading maps, landcover, roads, size
+
+Why the massif looked like a smooth cone from the bay (diagnosis before any change):
+- The guided solve averages the gradients of several donors (softmax weights) and the stiff ramps
+  push its corrections out into the filler as smooth ramps. The filler came out smoother than the
+  real island: local relief (std after a 600 m box trend, isotropic) p50 26 m in the filler.
+- In the Funchal - summit gap the donor smooths the compressed real strip along z (200 m) and
+  damps it to 0.8: cross relief (E-W std after a 600 m box trend, x -2.3 to -1.0 km) 24 m in the
+  middle and 8 to 12 m between 1270 and 1550 m, real at the same heights 21 to 40 m.
+- The top of the dome in the view is the real summit core, 7.3 km from the camera: a 1:1 core,
+  so it stays as it is. Its outline is a matter of distance (layout v5) and of the cloud belt;
+  the client look (LOD, haze, shading) is the client's part.
+
+**Relief transfer** (`tools/bake/collage/relief.py`, after the coast cap): in two bands (fine
+below about 200 m, spurs and Ribeiras 200 to 700 m, Gaussian differences) the local relief of the
+composed field is compared with the 75th percentile of the real island at the same height (per
+100 m band); the missing part (sqrt(target² - have²), at most 60 / 140 m std) is added from real
+terrain. In the gap: the real terrain continued 1:1 from both cores (the Ribeiras north of Funchal
+at the same x, the valley heads below Arieiro), weights cos / sin across the gap. Elsewhere: two
+real donor slopes (the incised south side from Ribeira Brava to Funchal, real x -14 to +3 km,
+z -9.5 to -3 km; the north side from São Vicente to Santana, x -16 to +4 km, z -17 to -12.5 km),
+turned in 8 headings so that their valleys run downhill on the composed slope, mirror-tiled. The
+relief fades in from 50 to 450 m outside every core, over 220 m from the shore and 60 to 260 m
+from the gorge floor lines; land stays above the coast floor. The gap window rule is held by
+scaling the relief down smoothly inside every window steeper than 41.8 deg (4 steps, 10 647 nodes
+scaled). Where a designed expressway would need a daylight notch deeper than 15 m, the relief
+yields along that link (400 m corridor, aligned once on the field without relief) and the roads
+are rebuilt; in the final bake no notch was needed at all (v5: Caniço, 13 m).
+
+| Funchal gap, x -2.3 to -1.0 km | v5 before | after | real, same heights north of Funchal |
+|---|---|---|---|
+| Cross relief at 700 to 1200 m (z -3.2 to -3.9 km) | 22 to 36 m | **38 to 47 m** | 40 to 54 m |
+| Cross relief at 1270 to 1550 m (z -4.1 to -4.5 km) | 8 to 12 m | **21 to 26 m** | 21 to 40 m |
+| Steepest 0.5 x 1.5 km window (rule: at most 42 deg) | 41.7 deg | **41.8 deg** (x -0.4 / z -4.8 km) | - |
+| Gap slopes p50 / p90 / p99, share over 45 deg | 27.8 / 39.6 / 47.9, 2.2 % | 32.1 / 44.4 / 51.9, 8.8 % | - |
+
+| Whole filler | v5 before | after | real Madeira |
+|---|---|---|---|
+| Local relief p50 (600 m box) | 26.3 m | 36.4 m | - |
+| Added height abs p50 / p90 / p99 | - | 15 / 84 / 175 m | - |
+| Slope p50 / p90, over 45 deg: seam band 150 to 600 m | 23.1 / 44.5, 9.4 % | 28.4 / 46.1, 11.8 % | 20.5 / 41.0, 6.0 % (all land) |
+| Slope p50 / p90, over 45 deg: filler beyond 600 m | 29.9 / 48.7, 17.6 % | 34.6 / 49.9, 22.4 % | |
+
+![View from the bay: real island, v5 before, after, after with the shading maps](img/world-collage-view-relief.png)
+
+Same camera as View from the bay (`uv run python -m tools.bake.collage.view`). The lower slopes
+and both shoulders now carry spurs and Ribeiras; the upper gap below the summit core has ribs. The
+top of the dome is the 1:1 summit core and keeps its outline. The fourth panel shades with the
+baked maps (openness and curvature darken valleys, lift ridges; rock grey); the client does the
+same per pixel since round 5 (`apps/web/ARCHITECTURE.md`, backdrop).
+
+**Shading maps** (`maps.py`, `ao.u8`, `curvature.u8`, `rock.u8`, format in `WORLD-FORMAT.md`):
+openness above the local tangent plane (16 headings, horizons to 1.6 km), signed curvature at
+50 m and 150 m, and a bare rock share (steep faces, sharp edges, summit belt, OSM rock). Same 25 m
+grid as the heights; the client already has per-node normals, so no normal map is baked. Land
+p10 / p50 / p90: ao 167 / 208 / 242, curvature 42 / 133 / 222, rock 0 / 0 / 217.
+
+**Landcover and settlement** (`cover.py`): OSM areas are read in the core and its 300 m pad and
+hand over to the rules in a band 300 to 800 m wide (noise at 1.5 km) that reaches half its width
+into the core; where the OSM class suits the height and slope rules there it holds farther. The
+rules are a mosaic (ragged forest line, clearings, tree patches among the terraces, heath with
+rock outcrops from 1350 m, all rock above about 1650 m); OSM bare rock on slopes under 28 deg
+becomes heath with outcrops, so the summit core is no longer a grey rectangle. Settlement: real
+buildings up to 300 m outside a core continue the town with a ragged fade (no straight town edge
+east of Funchal), and the filler gets scattered villages: noise clusters below about 700 m,
+slopes under about 30 deg, denser near open roads, 60 % fewer on north faces, none in cores or on
+the spill band. 32 347 real buildings (28 788 in the cores before) plus 6 659 in villages. Shares
+of the land: forest 31 %, grass 26 %, laurel 22 %, urban 12 %, rock 8 %, sand 1 %. Still visible:
+the Paul da Serra plateau (OSM grass on the real plateau, forest on the designed slopes around)
+and, more faintly, the lighter heath of the summit core against the laurel belt.
+
+![Landcover before and after](img/world-collage-cover.png)
+
+**Roads** (`roads.py`): real links (OSM roads inside cores) were the terrain under a 9-sample
+mean, up to 67 % steep (VR1 Cabo Girão), and 74 bore vertices of real and designed links lay
+above the terrain. Now real links are graded to 10 % between the junction heights (OSM tunnels
+and bridges straight between their open ends, then classified against the terrain): steepest
+25 m step 10.3 %. No bore vertex lies less than 3 m under the terrain: thinner stretches become a
+cut-and-cover gallery (`cover`, `cut`) or open road. Mountain roads keep following the terrain
+and carry 18 hairpin hints (stretches over 12 % on 100 m with the driven length they need).
+Ring 61.1 km (24.9 km tunnel, 20.4 km viaduct, 1.1 km gallery), 64.1 min at 16 m/s; longest
+bore 2956 m, longest enclosed run 2955 m.
+
+**Size**: the raster now covers the land plus 1 to 1.4 km of sea (was 6 km; the client crops to
+800 m anyway), local roads are simplified to 2 m and stored in whole metres. 10 files, 5.54 MB raw
+(round 4: 6.1 MB in 7 files), 1.28 MB with gzip -9: height 1.56 MB, landcover, ao, curvature and
+rock 0.78 MB each, town 0.42 MB, roads 0.42 MB.
 
 ## Coordinates (OSM-checked, 2026-11-21)
 
@@ -411,12 +503,14 @@ the slopes between the cores are steeper than on the real island; the north coas
 `tools/bake/collage`: `layout.py` frozen layout and road links, `real.py` raster and summit fix,
 `compose.py` mask and guided Poisson, `gap.py` Funchal gap donor, `roads.py` expressway, tunnels,
 galleries and stations, `cover.py` landcover and settlement, `stats.py` measurements,
-`preview.py`, `bake.py` files). Inputs come from `.cache/terrarium` (z13) and `.cache/overpass`;
+`preview.py`, `bake.py` files; round 5: `relief.py` relief transfer, `maps.py` shading maps,
+`view.py` view from the bay). Inputs come from `.cache/terrarium` (z13) and `.cache/overpass`;
 the run is deterministic (two runs give byte-identical files apart from the time stamps in
-`meta.json`) and takes about 60 s from the cache (compose about 50 s).
+`meta.json`, checked again in round 5) and takes about 95 s from the cache (compose about 80 s).
 
 Checked against the prototype (2026-11-21): the real raster and the composed 25 m height field
-equal `synth.npz` exactly (max difference 0.0 m, same land mask). Figures of the bake:
+before the relief step (round 5) equal `synth.npz` exactly (max difference 0.0 m, same land
+mask). Figures of the bake (round 5 where it changed):
 
 ![Collage island v5 as baked by tools/bake/collage](img/world-collage-bake.png)
 
@@ -424,14 +518,15 @@ equal `synth.npz` exactly (max difference 0.0 m, same land mask). Figures of the
 |---|---|---|
 | Land, axis ratio | 174.2 km², 2.11 | 174 ± 3 km², at least 2.1 |
 | Core land against the source | max 0.0 m, 0 differing uint16 codes; 14 cores bit-identical to Terrarium, summit with the fix; 1556 coast nodes raised to the 0.1 m land floor | 0.0 m |
-| Funchal gap, steepest 0.5 x 1.5 km window | 41.7° (x -0.4 / z -4.8 km) | at most 42° |
-| Longest tunnel / enclosed run | 2924 m / 2922 m | at most 3 km |
-| Coast ring | 61.5 km, 24.2 km tunnel, 17.9 km viaduct, 64 min at 16 m/s | as prototype |
+| Funchal gap, steepest 0.5 x 1.5 km window | 41.8° (x -0.4 / z -4.8 km; v5 without relief 41.7°) | at most 42° |
+| Longest tunnel / enclosed run | 2956 m / 2955 m (round 4: 2924 / 2922 m) | at most 3 km |
+| Coast ring | 61.1 km, 24.9 km tunnel, 20.4 km viaduct, 64 min at 16 m/s (round 4: 61.5, 24.2, 17.9 km) | as prototype |
 | Fast-travel stations | 21 | 21 |
-| Files | 6.1 MB (height 3.4, landcover 1.7, town 0.4, roads 0.55) | under 8 MB |
+| Files | 5.54 MB in 10 files (round 5; round 4: 6.1 MB) | under 6 MB |
 
-The output raster is 1697 x 1009 nodes at 25 m (x -20 to +22.4 km, z -16.4 to +8.8 km): the sea
-reaches at least 6 km beyond the land. **Funchal against the detail world** (`public/world`, z14
+The output raster is 1281 x 609 nodes at 25 m (x -14.8 to +17.2 km, z -11.2 to +4.0 km): the sea
+reaches 1.0 to 1.4 km beyond the land (round 4: 1697 x 1009 nodes, 6 km).
+**Funchal against the detail world** (`public/world`, z14
 at 8 m, graded): on 34 711 shared land nodes the world lies 0.05 m higher on average, absolute
 difference median 0.46 m, p90 1.6 m, p99 4.1 m, max 35 m; 0.6 % of the nodes differ by more than
 5 m, all at the shore where the world follows the OSM coastline. 777 collage land nodes are sea in
@@ -445,11 +540,13 @@ the height band 600 to 1400 m (from 400 m on north-facing slopes) and the aspect
 the north, patchy on the south slopes), exotic forest from 200 to 300 m up, terraces and grass
 below. Shares of the land: forest 32 %, grass 26 %, laurel 22 %, urban 10 %, rock 9 %, sand 1 %;
 laurel heights p10 / p50 / p90 573 / 842 / 1184 m; 28 788 buildings in the settlement
-raster. Known limit: towns end at the core edges (no buildings in the filler).
+raster. Round 5 replaced this cover (see Round 5): hand-over band instead of core edges, a rule
+mosaic, town spill and villages.
 
 Not ported (cross-checks of the prototype that the criteria do not need): crease and wall
-statistics, the straight-coast test, travel-time routing, the view from the bay. Not built yet:
-8 m patch worlds, hairpins and grading of the mountain roads. The client loads the 25 m raster
+statistics, the straight-coast test, travel-time routing (the view from the bay is `view.py`
+since round 5). Not built yet: 8 m patch worlds, hairpins and grading of the mountain roads
+(round 5 marks where they are needed). The client loads the 25 m raster
 as distant scenery only (no collision outside the bay).
 
 ## Technology
@@ -515,12 +612,21 @@ distance; fast travel as a teleport between station pairs.
 - Structures: one designed side notch (Caniço, about 13 m); 8.3 km of viaduct stand over 100 m high
   (VE1 Faial up to 300 m); 39 % of the ring is tunnel (24.2 km in 29 bores), 29 % viaduct. Each bore
   needs portals, interior and lighting.
-- Smooth filler: where no donor gives texture (Encumeada flanks east of Paul, Caniçal neck) the
-  solve is smooth; the gorge floor lines leave a few single steep cells at their ends.
-- Gap donor: the real relief is compressed up to about 3.9 times along the slope; the z smoothing
-  keeps the valleys straight-ish N-S, and in the upper half of the gap the cross-slope relief is
-  only 8 to 13 m (real 17 to 34 m at the same height), so that part reads as a smooth, combed face
-  from the bay. Needs a look at eye level in the client.
+- Smooth filler: fixed in round 5 by the relief transfer. The price: the filler is steeper
+  (p50 34.6 deg beyond 600 m from a core, 22 % over 45 deg; real 20.5 deg and 6 %). The gorge
+  floor lines leave a few single steep cells at their ends.
+- Villages and the hand-over of the cover are designed (noise and rules), not surveyed. Where OSM
+  and the rules disagree over a whole core the core still shows: Paul da Serra (OSM grass on the
+  plateau against forest on the designed slopes), Rabaçal (darker) and the summit (lighter heath).
+- Steeper filler, floating roads: after the relief transfer 21 open ring vertices lie more than
+  6 m above the terrain (v5: 12); the client lays the deck on max(road, ground) and builds no
+  embankment, so a few short stretches of the far ring float.
+- The summit core's south edge (z -4.8 km) has a kink in the heights (d2z about 10 m, as in v5);
+  the curvature and openness maps show it as a straight east-west line about 5 km long.
+- Gap donor: the real relief is compressed up to about 3.9 times along the slope; round 5 adds
+  the uncompressed real relief on top (upper half 21 to 26 m cross relief, real 21 to 40 m). The
+  gap window is at the limit (41.8 deg of 42): more relief in the east part of the gap would need
+  a gentler trend. The summit core seen from the bay stays a smooth dome (real data at 25 m).
 - Heights: Terrarium flattens the summits; the fix is a smooth bump to OSM `ele`.
 - Airport: the runway extension on pillars is a structure (`airport.py`), not terrain.
 - Seabed is invented (no bathymetry) for boat and pirate ship.

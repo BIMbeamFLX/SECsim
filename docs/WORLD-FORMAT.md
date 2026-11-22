@@ -200,8 +200,10 @@ the height grid).
 `--locations data/locations.json`, `--world apps/web/public/world` for the Funchal comparison,
 `--preview PATH` for a PNG). Bakes the compact island v5 of `docs/WORLD-COLLAGE.md`: 15 real 1:1
 patches moved together, designed filler between them, sea around. Git-ignored like the world.
-From the cache (Terrarium z13, Overpass) about 60 s; the first run fetches building centroids and
-landuse areas of the patches once (about 80 s more).
+From the cache (Terrarium z13, Overpass) about 95 s (compose with relief transfer about 80 s); the
+first run fetches building centroids and landuse areas of the patches once (about 80 s more).
+Total size (round 5): 5.54 MB raw, 1.28 MB with gzip -9, in 10 files; the client fetches all of
+them except `locations.json`, `meta.json` first.
 
 Frame: the bay frame of `world/meta.json` (x east, z south, origin lon -16.915 / lat 32.657).
 The Funchal patch has offset 0/0, so bay coordinates are valid there unchanged. Elsewhere
@@ -209,22 +211,39 @@ The Funchal patch has offset 0/0, so bay coordinates are valid there unchanged. 
 
 - `meta.json`: `{version: 1, kind: "collage", layout: "v5", origin, grid: {cols, rows, cell_m: 25,
   x0_m, z0_m}, height: {file: "height.u16", scale_m: 0.1, offset_m: -100}, landcover: {file,
-  classes}, town: {file, cols, rows, cell_m: 32, x0_m, z0_m}, files: {patches, roads, locations},
-  sea_level_m: 0, generated_at, sources, assumptions, stats, timings_s}`. `stats` holds the
-  shape (land km², axis ratio), core fidelity per patch, the Funchal gap window test, the match
-  against the detail world, road figures, landcover shares and the compose report.
+  classes}, town: {file, cols, rows, cell_m: 32, x0_m, z0_m}, maps: {ao, curvature, rock: {file,
+  meaning}}, files: {patches, roads, locations}, sea_level_m: 0, generated_at, sources,
+  assumptions, stats, timings_s}`. `stats` holds the shape (land km², axis ratio), core fidelity
+  per patch, the Funchal gap window test, the match against the detail world, road figures,
+  `road_checks` (steepest 25 m step, bore vertices with too little cover, hairpin hints per link
+  kind), landcover shares, `town_buildings_real_village`, `maps` percentiles and the compose report
+  (with `relief`: bands, added heights, gap window after the transfer).
 - `height.u16`: uint16 little-endian, row 0 = north. Node `(col, row)` lies at
   `x = x0_m + col * cell_m`, `z = z0_m + row * cell_m` (like `backdrop.u16`). Land is at least
   0.1 m (coast nodes just above 0 are raised one u16 step, `coast_floor_nodes` in meta); the
-  sea follows the seabed rule (0.5 m + 10 % of the distance to land, at most 60 m) and reaches
-  at least 6 km beyond the land on every side. Core land equals the real raster (Terrarium z13
-  at 25 m; summit core with the summit fix), apart from that coast floor.
+  sea follows the seabed rule (0.5 m + 10 % of the distance to land, at most 60 m). The raster
+  covers the land plus at least 1 km of sea on every side (snapped to 400 m, 1.0 to 1.4 km;
+  round 4 had 6 km). The client crops to the land plus 800 m anyway. Core land equals the real
+  raster (Terrarium z13 at 25 m; summit core with the summit fix), apart from that coast floor;
+  the filler carries the relief transfer (`docs/WORLD-COLLAGE.md`, Relief).
 - `landcover.u8`: one class per height node: `1` sea, `2` urban, `3` forest, `5` grass or
   plateau, `6` sand, `7` rock, `9` laurel forest (Laurisilva). Codes match `landcover.u8` of the
-  world where they overlap; `9` is new.
+  world where they overlap; `9` is new. Inside the cores and their 300 m pad OSM decides; it
+  hands over to the rules in a noisy band 300 to 800 m wide, so no core ends at a straight edge
+  (where OSM and the rules disagree over a whole core, as on Paul da Serra, it still shows).
+- `ao.u8`, `curvature.u8`, `rock.u8` (round 5): shading maps, one byte per height node, same
+  grid and order as `height.u16`. `ao`: sky share above the local tangent plane, 0 closed to
+  255 open, horizons searched in 16 headings up to 1.6 km (valleys and gorges dark, ridges and
+  planes 255). `curvature`: 128 flat, above 128 convex (ridges, spurs), below concave (valley
+  floors); `128 + 127 tanh((h - Gauss50 m)/20 m + (h - Gauss150 m)/60 m)`. `rock`: bare rock share
+  0 to 255 (slopes 34 to 52 deg, sharp convex edges, the summit belt above about 1650 m, OSM or
+  rule rock); 0 at sea, 40 % in towns. Sea nodes: ao 255, curvature 128.
 - `town.u8`: OSM building centroids of each core, moved with the patch, counted per 32 m cell,
   capped at 255 (same meaning as `backdrop-town.u8`). Cell `(col, row)` covers
-  `x0_m + col * cell_m` to the next cell. The filler has no buildings.
+  `x0_m + col * cell_m` to the next cell. Real buildings up to 300 m outside a core count too
+  (ragged fade), and the filler gets designed villages (noise clusters near roads, below about
+  700 m, slopes under about 30 deg, mostly south side). A cell with 2 or more buildings is
+  `urban` in `landcover.u8`.
 - `patches.json`: `{version, frame, layout, patches: [{name, kind, places: [{nr, name}],
   bbox {west, south, east, north} (real), real_rect_m, offset_m {dx, dz}, core_rect_m,
   rim_rect_m}], fill_donors}`. Rects are `[x0, z0, x1, z1]`.
@@ -234,14 +253,21 @@ The Funchal patch has offset 0/0, so bay coordinates are valid there unchanged. 
     drive_m, tunnel_m, viaduct_m, gallery_m, max_grade, longest_enclosed_m, seams, points
     [[x, z, road_y], ...] every 25 m, section [type per vertex], sections [{type, from, to}]
     (vertex runs, `to` inclusive), galleries [{kind, at, from, to, open_side, side_margin_m,
-    notch_cut_m?}]}`. The first 20 links form the coast ring, clockwise from Funchal. Mountain
-    roads follow the terrain; hairpins are left to a later grade step (`drive_m` counts them at
-    12 %).
+    notch_cut_m?, cover_m}], hairpins [{from, to, rise_m, grade, drive_m}]}`. The first 20 links
+    form the coast ring, clockwise from Funchal. Gallery kinds: `seam`, `chain`, `daylight`
+    (designed rules), `cut` (an OSM tunnel of a real link with less than 3 m cover) and `cover`
+    (a bore stretch with less than 3 m cover, cut and cover). `road_y` of a `tunnel` vertex lies
+    at least 3 m under the terrain, always. Real links are graded to at most 10 % between the
+    junction heights (OSM tunnels and bridges straight between their open ends). Mountain roads
+    follow the terrain (5-sample mean); `hairpins` marks every stretch that rises faster than
+    12 % over 100 m, with the driven length it needs at 12 % (`drive_m` of the link counts
+    them). A real link only gets hints when its end heights force more than 25 %.
   - `tunnels[]`: `{link, label, kind, length_m, portal_a [x, z], portal_b, seam}`.
   - `stations[]` (21): `{name, kind (cable car | airport | tunnel portal), x, z, tunnel_m?, end?,
     pair?}`. Tunnel portals come in pairs (`pair`), the fast-travel jump between them.
   - `junctions`: `{name: [x, z, road_y]}`. `local_roads[]`: OSM main roads inside the cores,
-    moved: `{patch, rank (0 motorway/trunk to 3 tertiary), ref, tunnel, bridge, points}`.
+    moved: `{patch, rank (0 motorway/trunk to 3 tertiary), ref, tunnel, bridge, points}`;
+    points are whole metres `[x, z]`, simplified to 2 m (Douglas-Peucker).
     `trails[]`: the PR1 ways (whole, 1:1 in the summit core). `cable_car`: the Funchal gondola.
 - `locations.json`: `{version, places: [{nr, name, patch, x, z, ground_m, inside_core,
   edge_dist_m, real {lon, lat}, verified}]}`. Places 1 to 21 plus Penha de Águia as `nr` 0.

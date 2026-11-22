@@ -174,8 +174,8 @@ def render(
     st = measured["shape"]
     x0m, x1m = st["x_m"][0] - MAP_MARGIN_M, st["x_m"][1] + MAP_MARGIN_M
     z0m, z1m = st["z_m"][0] - MAP_MARGIN_M - 300, st["z_m"][1] + MAP_MARGIN_M
-    c0, c1 = int((x0m - xs[0]) / CELL_M), int((x1m - xs[0]) / CELL_M)
-    r0, r1 = int((z0m - zs[0]) / CELL_M), int((z1m - zs[0]) / CELL_M)
+    c0, c1 = max(0, int((x0m - xs[0]) / CELL_M)), int((x1m - xs[0]) / CELL_M)
+    r0, r1 = max(0, int((z0m - zs[0]) / CELL_M)), int((z1m - zs[0]) / CELL_M)
     crop = h[r0:r1, c0:c1]
     k = CELL_M / PX_M
     map_im = Image.fromarray(shade_rgb(crop, CELL_M)).resize(

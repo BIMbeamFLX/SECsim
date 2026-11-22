@@ -115,7 +115,8 @@ STIFF_K, STIFF_FRAC, STIFF_MIN, STIFF_MAX = 14.0, 0.5, 100.0, 800.0  # stiff ram
 COAST_CAP = math.tan(math.radians(50))  # filler coast: at most 50 deg mean rise from the shore
 VALLEY_MEANDER_M = 90.0
 SEABED_SLOPE, SEABED_MAX = 0.10, 60.0  # bake rule: depth 0.5 m + 10 % of the distance to land
-SEA_RING_M = 6000.0  # output raster reaches at least this far beyond the land
+SEA_RING_M = 1000.0  # output raster reaches at least this far beyond the land
+LOCAL_ROAD_TOLERANCE_M = 2.0  # local road polylines simplified to this deviation
 
 # Funchal - summit gap donor (designed, see gap.py).
 GAP_FUNCHAL_N = -3000.0  # game z of the Funchal core north edge (real = game)
@@ -228,4 +229,10 @@ COVER_M = 50.0
 SEAM_DIVE_M = 28.0
 TUNNEL_COVER_M = 10.0  # tunnel where the road lies this far under the terrain
 VIADUCT_CLEAR_M = 8.0  # viaduct where the road lies this far above it, or over sea
+REAL_GRADE = 0.10  # real main roads: profile graded to at most 10 % (relaxed if ends need)
+MAX_REAL_GRADE = 0.25  # above this a real link carries a hairpin hint
+MIN_TUNNEL_COVER_M = 3.0  # a bore vertex lies at least this far under the terrain
+HAIRPIN_WINDOW_M = 100.0  # hairpin hint where the line rises more than the limit over this
 STATION_MIN_TUNNEL_M = 500.0
+NOTCH_MAX_M = 15.0  # deeper daylight notches take the relief back around them
+NOTCH_RELIEF_M = 400.0  # corridor along such a link in which the relief yields

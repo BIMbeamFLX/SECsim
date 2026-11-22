@@ -6,6 +6,13 @@ smoothed, 25 m samples. Profile: at most 6 % between real road heights with a 28
 every seam; tunnel where the road lies over 10 m under the terrain, viaduct where it lies over
 8 m above it or over sea. Bores over 3 km become chains split by galleries, enclosed runs over
 3 km get a daylight gallery, open seam crossings a cut-and-cover gallery or a viaduct.
+
+Real links (OSM main roads inside the cores) get a graded profile too: the open road follows the
+smoothed terrain, OSM tunnels and bridges run straight between their open ends, and the whole
+line is graded to at most 10 % between the junction heights. No bore vertex lies less than 3 m
+under the terrain: such vertices become a cut-and-cover gallery, or open road where the road
+lies above the ground. Lines steeper than the road limit (mountain roads, relaxed real links)
+carry hairpin hints for the client.
 """
 
 from __future__ import annotations
@@ -29,13 +36,17 @@ from .layout import (
     DAYLIGHT_M,
     EXPRESSWAY_GRADE,
     GALLERY_M,
+    HAIRPIN_WINDOW_M,
     JUNCTION_HEIGHT_OVERRIDE,
     JUNCTIONS,
     LINKS,
     MAX_ENCLOSED_M,
+    MAX_REAL_GRADE,
     MAX_TUNNEL_M,
+    MIN_TUNNEL_COVER_M,
     MOUNTAIN_GRADE,
     N_RING,
+    REAL_GRADE,
     ROAD_SAMPLE_M,
     ROAD_STEP_M,
     SEAM_DIVE_M,
@@ -391,8 +402,9 @@ class Profiler:
             r = np.convolve(np.pad(np.maximum(s, 2.0), 2, mode="edge"), np.ones(5) / 5, "valid")
             return Profile(r, np.zeros(len(p), int), s, names, crossings, gmax)
         if kind == "real":
-            r = np.convolve(np.pad(np.maximum(s, 2.0), 4, mode="edge"), np.ones(9) / 9, "valid")
-            return Profile(r, self.real_classes(p), s, names, crossings, gmax)
+            prof = self.real_profile(p, s, ds, names, crossings, ends)
+            self.cover_fix(prof, p)
+            return prof
         k = 9
         t = np.convolve(np.pad(s, k // 2, mode="edge"), np.ones(k) / k, mode="valid")
         idx = np.arange(len(p))
@@ -410,7 +422,89 @@ class Profiler:
         cls = merge_short(cls, ds)
         prof = Profile(r, cls, s, names, crossings, gmax)
         self._structures(prof, p, ds)
+        self.cover_fix(prof, p)
         return prof
+
+    def real_profile(
+        self,
+        p: np.ndarray,
+        s: np.ndarray,
+        ds: float,
+        names: list[str | None],
+        crossings: list[int],
+        ends: tuple[float, float] | None,
+    ) -> Profile:
+        """Graded profile of a real link: open road on the terrain, tunnels and bridges straight.
+
+        The open samples follow the terrain (9-sample mean); OSM tunnel and bridge samples take
+        the straight line between their open neighbours; the line is graded to REAL_GRADE (more
+        only where the end heights demand it) and classified against the terrain.
+        """
+        osm = self.real_classes(p)
+        base = np.convolve(np.pad(np.maximum(s, 2.0), 4, mode="edge"), np.ones(9) / 9, "valid")
+        idx = np.arange(len(p))
+        open_ = osm == ROAD
+        if open_.sum() >= 2:
+            base = np.where(open_, base, np.interp(idx, idx[open_], base[open_]))
+        r0, r1 = ends if ends else (float(base[0]), float(base[-1]))
+        need = abs(r1 - r0) / (ds * max(len(p) - 1, 1))
+        gmax = max(REAL_GRADE, need / 0.9)
+        r = grade_limit(base, ds, gmax, r0, r1)
+        cover = s - r
+        cls = np.full(len(p), ROAD, int)
+        cls[(cover > TUNNEL_COVER_M) | ((osm == TUNNEL) & (cover >= MIN_TUNNEL_COVER_M))] = TUNNEL
+        cls[(osm == TUNNEL) & (cover >= 0.0) & (cover < MIN_TUNNEL_COVER_M)] = GALLERY
+        lifted = ((r - s) > VIADUCT_CLEAR_M) | (s < 0.5) | ((osm == VIADUCT) & ((r - s) > 2.0))
+        cls[lifted] = VIADUCT
+        cls = merge_short(cls, ds)
+        prof = Profile(r, cls, s, names, crossings, gmax)
+        prof.galleries = [
+            {"kind": "cut", "at": p[(i + j) // 2].round(0).tolist(),
+             "cover_m": round(float(np.min(cover[i:j])), 1), "i0": i, "i1": j}
+            for i, j in runs(cls == GALLERY)
+        ]  # fmt: skip
+        mg = self.side_margin(p, r)
+        openf = np.zeros(len(p), bool)
+        for g_ in prof.galleries:
+            g_["side_margin_m"] = round(float(np.mean(mg[g_["i0"] : g_["i1"]])), 1)
+            g_["open_side"] = g_["side_margin_m"] <= DAYLIGHT_M
+            openf[g_["i0"] : g_["i1"]] = g_["open_side"]
+        prof.open_side = openf
+        enclosed = runs((cls == TUNNEL) | ((cls == GALLERY) & ~openf))
+        prof.longest_enclosed_m = max([(j - i) * ds for i, j in enclosed] + [0.0])
+        return prof
+
+    def cover_fix(self, prof: Profile, p: np.ndarray) -> None:
+        """No bore vertex less than MIN_TUNNEL_COVER_M under the terrain.
+
+        Such vertices become a cut-and-cover gallery (kind "cover") where the road lies under
+        the ground, open road or viaduct where it lies above it.
+        """
+        cls, s, r = prof.cls, prof.ground, prof.road_h
+        cover = s - r
+        thin = (cls == TUNNEL) & (cover < MIN_TUNNEL_COVER_M)
+        if not thin.any():
+            return
+        cls[thin & (cover >= 0.0)] = GALLERY
+        above = thin & (cover < 0.0)
+        cls[above] = np.where(-cover[above] > VIADUCT_CLEAR_M, VIADUCT, ROAD)
+        mg = self.side_margin(p, r)
+        openf = prof.open_side if prof.open_side is not None else np.zeros(len(p), bool)
+        known = np.zeros(len(p), bool)
+        for g_ in prof.galleries:
+            known[g_["i0"] : g_["i1"]] = True
+        for i, j in runs((cls == GALLERY) & ~known):
+            margin = round(float(np.mean(mg[i:j])), 1)
+            prof.galleries.append({
+                "kind": "cover", "at": p[(i + j) // 2].round(0).tolist(),
+                "cover_m": round(float(np.min(cover[i:j])), 1), "i0": i, "i1": j,
+                "side_margin_m": margin, "open_side": margin <= DAYLIGHT_M,
+            })  # fmt: skip
+            openf[i:j] = margin <= DAYLIGHT_M
+        prof.open_side = openf
+        ds = float(np.hypot(*np.diff(p, axis=0).T).mean())
+        enclosed = runs((cls == TUNNEL) | ((cls == GALLERY) & ~openf))
+        prof.longest_enclosed_m = max([(j - i) * ds for i, j in enclosed] + [0.0])
 
     def _structures(self, prof: Profile, p: np.ndarray, ds: float) -> None:
         """Seam galleries, tunnel chains, open/closed galleries and daylight windows."""
@@ -596,7 +690,7 @@ def build_link(
         p,
         MOUNTAIN_GRADE if spec.kind == "mountain" else EXPRESSWAY_GRADE,
         spec.kind,
-        (jh[spec.a], jh[spec.b]) if designed else None,
+        (jh[spec.a], jh[spec.b]) if spec.kind != "mountain" else None,
     )
     cls, r = prof.cls, prof.road_h
     seg = np.hypot(*np.diff(p, axis=0).T)
@@ -622,6 +716,12 @@ def build_link(
             continue
         seams.append(seam_class(cls[max(0, c - 2) : min(len(cls), c + 3)]))
     openf = prof.open_side if prof.open_side is not None else np.zeros(len(p), bool)
+    if spec.kind == "mountain":
+        hint = hairpins(p, r, MOUNTAIN_GRADE)
+    elif spec.kind == "real" and prof.grade_used > MAX_REAL_GRADE:
+        hint = hairpins(p, r, MAX_REAL_GRADE)
+    else:
+        hint = []
     return {
         "a": spec.a, "b": spec.b, "label": spec.label, "kind": spec.kind,
         "station": spec.station,
@@ -635,6 +735,7 @@ def build_link(
         "longest_enclosed_m": round(prof.longest_enclosed_m),
         "drive_m": round(float(drive.sum())), "rise_m": round(float(r.max() - r.min())),
         "pts": p, "cls": cls, "road_h": r, "open": openf,
+        "hairpins": hint,
     }  # fmt: skip
 
 
@@ -793,6 +894,34 @@ def build_network(
     return Network(links, tunnels, st, pieces, cable, pr1_game(inputs, patches), jpts, jh, figures)
 
 
+def hairpins(
+    p: np.ndarray, line_h: np.ndarray, limit: float, window_m: float = HAIRPIN_WINDOW_M
+) -> list[dict[str, Any]]:
+    """Runs where the line rises faster than limit over window_m: the road needs hairpins.
+
+    Each hint names the vertex range, the rise and the mean grade of the line there and the
+    driven length the road needs at the limit (rise / limit).
+    """
+    seg = np.hypot(*np.diff(p, axis=0).T)
+    s = np.concatenate([[0.0], np.cumsum(seg)])
+    k = max(1, int(round(window_m / max(float(seg.mean()), 1e-9))))
+    if len(p) <= k:
+        return []
+    steep = np.zeros(len(p), bool)
+    g = np.abs(line_h[k:] - line_h[:-k]) / np.maximum(s[k:] - s[:-k], 1e-9)
+    for i in np.flatnonzero(g > limit):
+        steep[i : i + k + 1] = True
+    out = []
+    for i, j in runs(steep):
+        rise = float(abs(line_h[j - 1] - line_h[i]))
+        length = float(s[j - 1] - s[i])
+        out.append({
+            "from": i, "to": j - 1, "rise_m": round(rise, 1),
+            "grade": round(rise / max(length, 1e-9), 3), "drive_m": round(rise / limit),
+        })  # fmt: skip
+    return out
+
+
 def link_sections(lk: dict[str, Any]) -> list[dict[str, Any]]:
     """Runs of equal vertex class: [{type, from, to}], vertex indices, to inclusive."""
     cls = lk["cls"]
@@ -804,4 +933,30 @@ def link_sections(lk: dict[str, Any]) -> list[dict[str, Any]]:
             j += 1
         out.append({"type": SECTION_NAMES[int(cls[i])], "from": i, "to": j})
         i = j + 1
+    return out
+
+
+def profile_checks(net: Network, h: np.ndarray, xs: np.ndarray, zs: np.ndarray) -> dict[str, Any]:
+    """Road profile figures against the composed terrain, per link kind.
+
+    Steepest 25 m step of the road line, bore vertices less than MIN_TUNNEL_COVER_M under the
+    terrain (should be 0) and the number of hairpin hints.
+    """
+    ter = Terrain(h, xs, zs, [])
+    out: dict[str, Any] = {}
+    for kind in ("real", "ring", "spur", "mountain"):
+        lks = [lk for lk in net.links if lk["kind"] == kind]
+        if not lks:
+            continue
+        grade, thin, hints = 0.0, 0, 0
+        for lk in lks:
+            p, r, cls = lk["pts"], lk["road_h"], lk["cls"]
+            seg = np.hypot(*np.diff(p, axis=0).T)
+            grade = max(grade, float((np.abs(np.diff(r)) / np.maximum(seg, 1e-9)).max()))
+            s = ter.at(p[:, 0], p[:, 1])
+            thin += int(((cls == TUNNEL) & (s - r < MIN_TUNNEL_COVER_M - 1e-6)).sum())
+            hints += len(lk.get("hairpins", []))
+        out[kind] = {
+            "max_grade_25m": round(grade, 3), "thin_bore_vertices": thin, "hairpin_hints": hints,
+        }  # fmt: skip
     return out

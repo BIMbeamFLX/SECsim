@@ -149,3 +149,50 @@ def test_roads_json_shape():
 )  # fmt: skip
 def test_seam_class(win, want):
     assert roads.seam_class(np.array(win)) == want
+
+
+def test_real_link_profile_is_graded_and_bores_stay_under_ground():
+    # a real road along a cliff top with a 120 m spike the A* line clips, and a short OSM tunnel
+    h = np.full((40, 200), 60.0)
+    h[:, 90:94] = 180.0
+    h[:, 120:140] = 140.0
+    ter = flat_terrain(h, 0.0, -500.0)
+    p = straight(100.0, 4800.0, 0.0)
+    tun = straight(3000.0, 3500.0, 0.0)
+    pieces = [
+        roads.Piece("x", 0, False, False, "", straight(0.0, 2990.0, 0.0)),
+        roads.Piece("x", 0, True, False, "", tun),
+        roads.Piece("x", 0, False, False, "", straight(3510.0, 4900.0, 0.0)),
+    ]
+    prof = roads.Profiler(ter, pieces).profile(p, layout.EXPRESSWAY_GRADE, "real", (60.0, 60.0))
+    grade = np.abs(np.diff(prof.road_h)) / C
+    assert grade.max() <= layout.REAL_GRADE + 1e-6
+    cover = prof.ground - prof.road_h
+    assert (cover[prof.cls == roads.TUNNEL] >= layout.MIN_TUNNEL_COVER_M).all()
+    assert (prof.cls == roads.TUNNEL).any()
+
+
+def test_cover_fix_turns_thin_bore_vertices_into_gallery_or_road():
+    p = straight(0.0, 1000.0, 0.0)
+    n = len(p)
+    ground = np.full(n, 100.0)
+    road = np.full(n, 80.0)
+    road[10:13] = 98.5  # 1.5 m cover
+    road[20:23] = 104.0  # above the ground
+    cls = np.full(n, roads.TUNNEL)
+    prof = roads.Profile(road, cls, ground, [None] * n, [], 0.06)
+    ter = flat_terrain(np.full((10, 60), 100.0), 0.0, -100.0)
+    roads.Profiler(ter, [roads.Piece("x", 0, False, False, "", p[:3])]).cover_fix(prof, p)
+    assert (prof.cls[10:13] == roads.GALLERY).all() and (prof.cls[20:23] == roads.ROAD).all()
+    assert any(g["kind"] == "cover" for g in prof.galleries)
+    thin = (prof.cls == roads.TUNNEL) & (ground - road < layout.MIN_TUNNEL_COVER_M)
+    assert not thin.any()
+
+
+def test_hairpin_hints_mark_lines_steeper_than_the_limit():
+    p = straight(0.0, 2000.0, 0.0)
+    h = np.concatenate([np.zeros(30), np.linspace(0, 200, 21)[1:], np.full(31, 200.0)])
+    hints = roads.hairpins(p, h[: len(p)], layout.MOUNTAIN_GRADE)
+    assert len(hints) == 1
+    assert hints[0]["grade"] > layout.MOUNTAIN_GRADE and hints[0]["drive_m"] >= 1600
+    assert roads.hairpins(p, np.zeros(len(p)), layout.MOUNTAIN_GRADE) == []

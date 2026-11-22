@@ -5,7 +5,9 @@ Port of the accepted v5 prototype (compose5.py). Steps:
    coast (signed-distance blend); contested real coasts and the filler follow the designed coast.
 2. Guided Poisson (red-black SOR, cascade 400 to 25 m): cores fixed 1:1, sea pinned to 0, gorge
    floors fixed, donor gradients as guidance, stiff ramps around every core.
-3. Low new land raised to a floor, coast cap at 50 deg relaxed near cores, seabed rule.
+3. Low new land raised to a floor, coast cap at 50 deg relaxed near cores.
+4. Relief transfer (relief.py): real relief added where the filler is smoother than reality.
+5. Seabed rule.
 """
 
 from __future__ import annotations
@@ -63,6 +65,7 @@ from .layout import (
     WARP,
 )
 from .real import Patch, RealRaster
+from .relief import add_relief
 
 log = logging.getLogger(__name__)
 COAST = [(x * 1000.0, z * 1000.0) for x, z in COAST_KM]
@@ -409,6 +412,7 @@ class Composition:
     rim_a: np.ndarray
     core_value: np.ndarray  # source height in the cores (Dirichlet values), 0 elsewhere
     report: dict[str, object] = field(default_factory=dict)
+    relief: np.ndarray | None = None  # heights added by the relief transfer (relief.py)
 
 
 def compose(patches: list[Patch], fills: list[Patch], real: RealRaster) -> Composition:
@@ -451,6 +455,9 @@ def compose(patches: list[Patch], fills: list[Patch], real: RealRaster) -> Compo
     h[low] = floor[low]
     d1, _ = core_dists(*np.meshgrid(xs25, zs25), patches)
     h, capped, emax = coast_cap(h, land, core, (d1 > 0) & (d1 <= S_IN), xs25, zs25)
+    rel = add_relief(h, land, core, xs25, zs25, patches, real, floor)
+    h = rel.h
+    log.info("relief: %s", rel.report)
     h[~land & ~core] = np.minimum(h[~land & ~core], 0.0)
     h = seabed(h, land)
     report = {
@@ -463,5 +470,6 @@ def compose(patches: list[Patch], fills: list[Patch], real: RealRaster) -> Compo
         "islet_cells_removed": mask.islets_removed,
         "lake_cells_filled": mask.lakes_filled,
         "solve_residuals": residuals,
+        "relief": rel.report,
     }
-    return Composition(h, xs25, zs25, land, core, mask.rim_a, lv.val, report)
+    return Composition(h, xs25, zs25, land, core, mask.rim_a, lv.val, report, rel.added)

@@ -297,7 +297,7 @@ def test_detail_world_match_reads_the_world_format(tmp_path: Path):
 # ---------------------------------------------------------------- output grid
 
 
-def test_output_grid_reaches_six_km_beyond_the_land():
+def test_output_grid_keeps_the_sea_ring_around_the_land():
     xs, zs = grid(-2000, -1000, 161, 81)
     xx, zz = np.meshgrid(xs, zs)
     land = np.hypot(xx, zz) < 800.0
@@ -324,3 +324,23 @@ def test_widen_keeps_coast_land_above_zero_after_encoding() -> None:
     decoded = terrain.decode_height(terrain.encode_height(hw))
     assert decoded[lw].min() > 0.0
     assert hw[lw].max() == 50.0
+
+
+def test_output_grid_crops_a_wide_solve_grid_to_the_ring():
+    xs, zs = grid(-6000, -6000, 481, 481)
+    xx, zz = np.meshgrid(xs, zs)
+    land = np.hypot(xx, zz) < 800.0
+    h = np.where(land, 100.0, -60.0).astype(np.float32)
+    comp = compose.Composition(h, xs, zs, land, np.zeros_like(land), np.zeros(land.shape), h)
+    g = bake.output_grid(comp)
+    assert g.x0 > xs[0] and g.xs()[-1] < xs[-1]  # cropped, not the 12 km solve grid
+    assert g.x0 >= -800 - layout.SEA_RING_M - 400 and g.x0 <= -800 - layout.SEA_RING_M
+    hw, lw = bake.widen(comp, g)
+    assert int(lw.sum()) == int(land.sum()) and hw.max() == 100.0
+
+
+def test_simplify_keeps_corners_and_drops_collinear_vertices():
+    pts = np.array([[0.0, 0.0], [10.0, 0.1], [20.0, 0.0], [20.0, 30.0], [20.5, 40.0]])
+    out = bake.simplify(pts, 2.0)
+    assert out.tolist() == [[0.0, 0.0], [20.0, 0.0], [20.5, 40.0]]
+    assert bake.r0(out) == [[0, 0], [20, 0], [20, 40]]
