@@ -1,6 +1,7 @@
 /**
- * Canvas textures of the office: monitors, signs, clock face, whiteboard, carpet, ceiling tiles
- * and the grey city behind the rain. Browser only (needs a 2D canvas).
+ * Canvas textures of the office: monitors, signs, plaque and poster, clock face, whiteboard,
+ * carpet, ceiling tiles and the grey city behind the rain. Every word comes from
+ * script/lines.ts. Browser only (needs a 2D canvas).
  */
 import {
   CanvasTexture,
@@ -9,7 +10,8 @@ import {
   SRGBColorSpace,
 } from 'three';
 import { createRng, fbm2 } from '../../../util/random';
-import { CALENDAR_LINES, OFFICE_TEXT } from './layout';
+import { lineText } from '../../script/text';
+import { CALENDAR_TIMES } from './layout';
 
 const FONT = 'system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
 
@@ -68,14 +70,50 @@ function windowChrome(g: CanvasRenderingContext2D, w: number, h: number, title: 
   }
 }
 
+/** Split a sign text into its lines at sentence ends, colons and middle dots. */
+export function signLines(text: string): string[] {
+  return text
+    .split(/(?<=[.:!?])\s+|\s+·\s+/)
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0);
+}
+
+/** Greedy word wrap of a sign text at `cols` characters per line. */
+export function wrapSign(text: string, cols: number): string[] {
+  const lines: string[] = [];
+  let current = '';
+  for (const word of text.split(' ')) {
+    const next = current ? `${current} ${word}` : word;
+    if (next.length > cols && current) {
+      lines.push(current);
+      current = word;
+    } else current = next;
+  }
+  if (current) lines.push(current);
+  return lines;
+}
+
+/** Titles of the invitation cards of mg1 in the order of the day on the calendar. */
+const CARD_KEYS = [
+  'mg1.card.2',
+  'mg1.card.3',
+  'mg1.card.4',
+  'mg1.card.1',
+  'mg1.card.6',
+  'mg1.card.5',
+  'mg1.card.7',
+  'mg1.card.8',
+] as const;
+
 /** Player monitor: the calendar of meetings about meetings. */
 export function calendarScreen(width = 640, height = 400): Paint {
   const p = paint(width, height);
   const { g } = p;
-  windowChrome(g, width, height, 'Calendar · Today');
+  windowChrome(g, width, height, lineText('office.screen.calendar.title'));
   const x0 = width * 0.19;
   const rowH = height * 0.1;
-  CALENDAR_LINES.forEach(([time, title], i) => {
+  const rows = CALENDAR_TIMES.map((time, i) => [time, lineText(CARD_KEYS[i])] as const);
+  rows.forEach(([time, title], i) => {
     const y = height * 0.15 + i * rowH;
     g.fillStyle = i === 3 ? '#c9cfd6' : '#d9dee3';
     g.fillRect(x0, y, width * 0.78, rowH * 0.84);
@@ -87,17 +125,17 @@ export function calendarScreen(width = 640, height = 400): Paint {
   return p;
 }
 
-/** Player monitor in shot 9: the auto reply. */
+/** Player monitor in s09: the auto reply. */
 export function autoReplyScreen(width = 640, height = 400): Paint {
   const p = paint(width, height);
   const { g } = p;
-  windowChrome(g, width, height, 'Mail · Settings');
+  windowChrome(g, width, height, lineText('office.screen.mail.title'));
   g.fillStyle = '#ffffff';
   g.fillRect(width * 0.24, height * 0.24, width * 0.66, height * 0.56);
   g.strokeStyle = '#8795a3';
   g.lineWidth = 3;
   g.strokeRect(width * 0.24, height * 0.24, width * 0.66, height * 0.56);
-  OFFICE_TEXT.autoReply.forEach((line, i) => {
+  signLines(lineText('office.s09.screen')).forEach((line, i) => {
     text(g, line, width * 0.57, height * (0.36 + i * 0.13), height * (i === 0 ? 0.055 : 0.075),
       i === 0 ? '#5b6b7c' : '#1f2a35', i === 0 ? 400 : 700, 'center');
   });
@@ -114,7 +152,8 @@ export function workScreen(
   const p = paint(width, height);
   const { g } = p;
   const rng = createRng(seed);
-  const title = kind === 'sheet' ? 'KPI tracker final_FINAL_v7' : OFFICE_TEXT.deck;
+  const deck = lineText('office.screen.deck.title');
+  const title = kind === 'sheet' ? lineText('office.screen.sheet.title') : deck;
   windowChrome(g, width, height, title);
   const x0 = width * 0.18;
   if (kind === 'sheet') {
@@ -136,15 +175,15 @@ export function workScreen(
     g.fillStyle = '#fafbfc';
     g.fillRect(x0, height * 0.14, width * 0.78, height * 0.8);
     const cx = x0 + width * 0.39;
-    text(g, OFFICE_TEXT.deck, cx, height * 0.24, height * 0.07, '#22303c', 700, 'center');
+    text(g, deck, cx, height * 0.24, height * 0.07, '#22303c', 700, 'center');
     const bars = 5;
     for (let i = 0; i < bars; i += 1) {
       const h = height * rng.range(0.25, 0.27);
       g.fillStyle = '#7d8b99';
       g.fillRect(x0 + width * (0.08 + i * 0.13), height * 0.86 - h, width * 0.08, h);
     }
-    text(g, 'Flat is the new up', x0 + width * 0.39, height * 0.36, height * 0.045, '#5b6b7c', 400,
-      'center');
+    text(g, lineText('office.screen.deck.sub'), x0 + width * 0.39, height * 0.36, height * 0.045,
+      '#5b6b7c', 400, 'center');
   }
   return p;
 }
@@ -209,8 +248,12 @@ export function drawWhiteboard(p: Paint, progress: number): void {
   g.lineTo(w * 0.12, h * 0.85);
   g.lineTo(w * 0.9, h * 0.85);
   g.stroke();
-  text(g, 'GROWTH', w * 0.14, h * 0.08, h * 0.07, '#2c3440', 700);
-  text(g, 'Q1     Q2     Q3     Q4', w * 0.5, h * 0.92, h * 0.05, '#2c3440', 500, 'center');
+  text(g, lineText('office.s05.board'), w * 0.14, h * 0.07, h * 0.065, '#2c3440', 700);
+  const labels = lineText('office.s05.board.axis').split(' ');
+  labels.forEach((label, i) => {
+    const x = w * (0.2 + (0.62 * i) / Math.max(labels.length - 1, 1));
+    text(g, label, x, h * 0.92, h * 0.05, '#2c3440', 500, 'center');
+  });
   // The line climbs a little, then decides to go sideways.
   const path: [number, number][] = [
     [0.14, 0.75],
@@ -244,7 +287,8 @@ export function drawWhiteboard(p: Paint, progress: number): void {
     g.lineTo(w * end[0], h * (end[1] + 0.04));
     g.closePath();
     g.fill();
-    text(g, 'synergy!', w * 0.62, h * 0.47, h * 0.06, '#2c3440', 500, 'center');
+    text(g, lineText('office.s05.board.note'), w * 0.62, h * 0.47, h * 0.06, '#2c3440', 500,
+      'center');
   }
 }
 
@@ -370,5 +414,179 @@ export function greyCity(width = 2048, height = 1024): Paint {
     g.fillStyle = `rgba(200,200,200,${rng.range(0.05, 0.2)})`;
     g.fillRect(rng.range(0, width), street + rng.range(4, height - street), rng.range(20, 60), 3);
   }
+  return p;
+}
+
+/** Player monitor in s07 and s08: the grey IT banner over a dimmed desktop. */
+export function itNoticeScreen(width = 640, height = 400): Paint {
+  const p = paint(width, height);
+  const { g } = p;
+  windowChrome(g, width, height, lineText('office.screen.calendar.title'));
+  g.fillStyle = 'rgba(40,44,48,0.55)';
+  g.fillRect(0, height * 0.09, width, height * 0.91);
+  g.fillStyle = '#d4d7da';
+  g.fillRect(width * 0.08, height * 0.32, width * 0.84, height * 0.34);
+  g.strokeStyle = '#2a2e33';
+  g.lineWidth = height * 0.012;
+  g.strokeRect(width * 0.08, height * 0.32, width * 0.84, height * 0.34);
+  text(g, lineText('office.screen.it.title'), width * 0.5, height * 0.42, height * 0.085,
+    '#1d2329', 700, 'center');
+  g.fillStyle = '#7b828a';
+  for (let i = 0; i < 2; i += 1) {
+    g.fillRect(width * 0.2, height * (0.51 + i * 0.07), width * (0.6 - i * 0.18), height * 0.03);
+  }
+  return p;
+}
+
+/** Monitor of the colleague with the scarf after the click: the account is suspended. */
+export function suspendedScreen(width = 512, height = 320): Paint {
+  const p = paint(width, height);
+  const { g } = p;
+  g.fillStyle = '#2b2f33';
+  g.fillRect(0, 0, width, height);
+  const lines = signLines(lineText('office.s05b.monitor'));
+  lines.forEach((line, i) => {
+    text(g, line, width / 2, height * (0.42 + i * 0.2), height * (i === 0 ? 0.1 : 0.075),
+      i === 0 ? '#f0f0ee' : '#b8bcc0', i === 0 ? 700 : 400, 'center');
+  });
+  return p;
+}
+
+/** Brass plaque of the branch on the second pillar (s02). */
+export function plaque(width = 512, height = 160): Paint {
+  const p = paint(width, height);
+  const { g } = p;
+  const metal = g.createLinearGradient(0, 0, 0, height);
+  metal.addColorStop(0, '#c9b27a');
+  metal.addColorStop(0.5, '#a88f55');
+  metal.addColorStop(1, '#8a7442');
+  g.fillStyle = metal;
+  g.fillRect(0, 0, width, height);
+  g.strokeStyle = '#5a4a28';
+  g.lineWidth = height * 0.05;
+  g.strokeRect(height * 0.06, height * 0.06, width - height * 0.12, height * 0.88);
+  const lines = signLines(lineText('office.s02.sign.plaque'));
+  lines.forEach((line, i) => {
+    const y = height * (0.5 + (i - (lines.length - 1) / 2) * 0.34);
+    text(g, line, width / 2, y, height * (i === 0 ? 0.24 : 0.2), '#2e2410', 700, 'center');
+  });
+  return p;
+}
+
+/** Motivational poster of the bank: an hourglass that "earns interest", with fine print. */
+export function poster(width = 384, height = 512): Paint {
+  const p = paint(width, height);
+  const { g } = p;
+  g.fillStyle = '#1e2124';
+  g.fillRect(0, 0, width, height);
+  g.fillStyle = '#e8e6df';
+  g.fillRect(width * 0.06, height * 0.05, width * 0.88, height * 0.9);
+  // Hourglass with the sand run down, drawn in ink.
+  const cx = width / 2;
+  const top = height * 0.14;
+  const bottom = height * 0.52;
+  g.strokeStyle = '#1e2124';
+  g.lineWidth = width * 0.02;
+  g.beginPath();
+  g.moveTo(cx - width * 0.18, top);
+  g.lineTo(cx + width * 0.18, top);
+  g.lineTo(cx + width * 0.03, (top + bottom) / 2);
+  g.lineTo(cx + width * 0.18, bottom);
+  g.lineTo(cx - width * 0.18, bottom);
+  g.lineTo(cx - width * 0.03, (top + bottom) / 2);
+  g.closePath();
+  g.stroke();
+  g.fillStyle = '#6d6a63';
+  g.beginPath();
+  g.moveTo(cx - width * 0.12, bottom - height * 0.01);
+  g.lineTo(cx + width * 0.12, bottom - height * 0.01);
+  g.lineTo(cx, bottom - height * 0.09);
+  g.closePath();
+  g.fill();
+  const lines = wrapSign(lineText('office.s02.poster'), 13);
+  lines.forEach((line, i) => {
+    text(g, line, cx, height * (0.62 + i * 0.08), height * 0.06, '#1e2124', 800, 'center');
+  });
+  text(g, lineText('office.s02.poster.fine'), cx, height * 0.88, height * 0.028, '#4a4844', 400,
+    'center');
+  return p;
+}
+
+/** Small engraved plate under the wall switch: "VOICE". */
+export function switchLabel(width = 256, height = 96): Paint {
+  const p = paint(width, height);
+  const { g } = p;
+  g.fillStyle = '#b39a5e';
+  g.fillRect(0, 0, width, height);
+  g.strokeStyle = '#5a4a28';
+  g.lineWidth = height * 0.06;
+  g.strokeRect(height * 0.06, height * 0.06, width - height * 0.12, height * 0.88);
+  text(g, lineText('office.s05b.switch'), width / 2, height / 2, height * 0.5, '#2e2410', 800,
+    'center');
+  return p;
+}
+
+/** Lid of the pizza box with the label of the bonus. */
+export function pizzaBox(width = 512, height = 512): Paint {
+  const p = paint(width, height);
+  const { g } = p;
+  g.fillStyle = '#b9ab92';
+  g.fillRect(0, 0, width, height);
+  g.strokeStyle = '#7d705a';
+  g.lineWidth = width * 0.012;
+  g.strokeRect(width * 0.03, height * 0.03, width * 0.94, height * 0.94);
+  text(g, lineText('office.s05c.box'), width / 2, height * 0.1, height * 0.07, '#3b3225', 800,
+    'center');
+  return p;
+}
+
+/** Pizza top: dough rim, sauce, cheese and a few toppings (grey in act 1 anyway). */
+export function pizzaTop(size = 512): Paint {
+  const p = paint(size, size);
+  const { g } = p;
+  const c = size / 2;
+  const rng = createRng('intro:office:pizza');
+  g.fillStyle = '#c9a46a';
+  g.beginPath();
+  g.arc(c, c, c, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#b5452e';
+  g.beginPath();
+  g.arc(c, c, c * 0.86, 0, Math.PI * 2);
+  g.fill();
+  for (let i = 0; i < 70; i += 1) {
+    const a = rng.range(0, Math.PI * 2);
+    const r = Math.sqrt(rng.next()) * c * 0.8;
+    g.fillStyle = 'rgba(246,224,160,0.85)';
+    g.beginPath();
+    g.arc(c + Math.cos(a) * r, c + Math.sin(a) * r, rng.range(size * 0.03, size * 0.07), 0,
+      Math.PI * 2);
+    g.fill();
+  }
+  for (let i = 0; i < 14; i += 1) {
+    const a = rng.range(0, Math.PI * 2);
+    const r = Math.sqrt(rng.next()) * c * 0.75;
+    g.fillStyle = '#7a2418';
+    g.beginPath();
+    g.arc(c + Math.cos(a) * r, c + Math.sin(a) * r, size * 0.04, 0, Math.PI * 2);
+    g.fill();
+  }
+  return p;
+}
+
+/** Orange zine cover with its title, for the zine that comes out of the printer. */
+export function zineCover(width = 256, height = 360): Paint {
+  const p = paint(width, height);
+  const { g } = p;
+  g.fillStyle = '#f7931a';
+  g.fillRect(0, 0, width, height);
+  signLines(lineText('zine.z0.title')).forEach((line, i) => {
+    text(g, line, width / 2, height * (0.18 + i * 0.1), height * 0.07, '#1a1a1a', 800, 'center');
+  });
+  g.lineWidth = width * 0.03;
+  g.strokeStyle = '#1a1a1a';
+  g.beginPath();
+  g.arc(width / 2, height * 0.66, width * 0.18, 0, Math.PI * 2);
+  g.stroke();
   return p;
 }

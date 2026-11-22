@@ -1,6 +1,7 @@
 /** Pure timeline maths: where the playhead is and what the frame looks like at a time. */
+import { resolveCues, shotNeedS } from '../script/text';
 import { clamp01, ease, lerp } from './easing';
-import type { FadeColor, ShotPosition, ShotSpec, TimedShot } from './types';
+import type { FadeColor, ResolvedCue, ShotPosition, ShotSpec, TimedShot } from './types';
 
 /** Shots laid end to end. */
 export interface Timeline {
@@ -13,25 +14,40 @@ export interface Timeline {
 /** Seconds over which the cinema bars slide in or out at a shot change. */
 export const LETTERBOX_SLIDE_S = 0.6;
 
-/** Lay shots end to end; throws on an empty list, a bad duration or a duplicate id. */
+/** Length of a shot on the timeline: planned, or longer if its text needs it (not play). */
+export function shotLengthS(spec: ShotSpec): number {
+  if (spec.kind === 'play') return spec.durationS;
+  return Math.max(spec.durationS, shotNeedS(spec));
+}
+
+/**
+ * Lay shots end to end; throws on an empty list, a bad duration, a duplicate id or chapters
+ * out of order. Texts are timed here, so a longer text makes its shot longer.
+ */
 export function buildTimeline(specs: readonly ShotSpec[]): Timeline {
   if (specs.length === 0) throw new Error('A timeline needs at least one shot');
   const ids = new Set<string>();
   const shots: TimedShot[] = [];
   let start = 0;
   let handoverS: number | null = null;
+  let chapter = 0;
   for (const [index, spec] of specs.entries()) {
     if (!(spec.durationS > 0) || !Number.isFinite(spec.durationS)) {
       throw new Error(`Shot ${spec.id}: duration must be positive`);
     }
     if (ids.has(spec.id)) throw new Error(`Shot ${spec.id}: duplicate id`);
+    if (!(spec.chapter >= chapter)) throw new Error(`Shot ${spec.id}: chapter out of order`);
+    chapter = spec.chapter;
     ids.add(spec.id);
     if (spec.handover) {
       if (handoverS !== null) throw new Error(`Shot ${spec.id}: second handover`);
       handoverS = start;
     }
-    const end = start + spec.durationS;
-    shots.push({ ...spec, index, startS: start, endS: end });
+    const durationS = shotLengthS(spec);
+    const cues = resolveCues(spec, durationS);
+    const end = start + durationS;
+    const needS = shotNeedS(spec);
+    shots.push({ ...spec, durationS, index, startS: start, endS: end, cues, needS });
     start = end;
   }
   return { shots, durationS: start, handoverS };
@@ -58,10 +74,40 @@ export function locate(timeline: Timeline, timeS: number): ShotPosition {
   return { shot, localS, progress: localS / shot.durationS };
 }
 
+/** The shot with an id, or undefined. */
+export function shotById(timeline: Timeline, id: string): TimedShot | undefined {
+  return timeline.shots.find((shot) => shot.id === id);
+}
+
+/** Start of the first shot of every chapter, in order. */
+export function chapterStarts(timeline: Timeline): { chapter: number; startS: number }[] {
+  const starts: { chapter: number; startS: number }[] = [];
+  for (const shot of timeline.shots) {
+    if (starts.length === 0 || starts[starts.length - 1].chapter !== shot.chapter) {
+      starts.push({ chapter: shot.chapter, startS: shot.startS });
+    }
+  }
+  return starts;
+}
+
+/** Start of the next chapter after the one running at timeS, or null in the last chapter. */
+export function nextChapterS(timeline: Timeline, timeS: number): number | null {
+  const current = locate(timeline, timeS).shot.chapter;
+  return chapterStarts(timeline).find((item) => item.chapter > current)?.startS ?? null;
+}
+
 /** Saturation of the frame; a ramp follows a smooth curve over its shot. */
 export function saturationAt(timeline: Timeline, timeS: number): number {
   const { shot, progress } = locate(timeline, timeS);
   const value = shot.saturation;
+  if (typeof value === 'number') return clamp01(value);
+  return clamp01(lerp(value[0], value[1], ease('smooth', progress)));
+}
+
+/** Strength of the comic pass at a time; comic shots default to 1, others to 0. */
+export function comicAt(timeline: Timeline, timeS: number): number {
+  const { shot, progress } = locate(timeline, timeS);
+  const value = shot.comic ?? (shot.stage === 'studio' ? 1 : 0);
   if (typeof value === 'number') return clamp01(value);
   return clamp01(lerp(value[0], value[1], ease('smooth', progress)));
 }
@@ -97,18 +143,41 @@ export function letterboxAt(timeline: Timeline, timeS: number): number {
   return lerp(from, target, ease('inOutSine', localS / LETTERBOX_SLIDE_S));
 }
 
-/** The subtitle on screen at a time, or null. */
+/** True if a shot letters its texts in its panels (comic), not as the v1 subtitle line. */
+export function isComicText(shot: Pick<ShotSpec, 'textStyle' | 'panels'>): boolean {
+  return (shot.textStyle ?? (shot.panels ? 'comic' : 'subtitle')) === 'comic';
+}
+
+/** Texts of the shot on screen at a local time (lettering), for one result variant. */
+export function cuesAt(shot: TimedShot, localS: number, variant: string | null): ResolvedCue[] {
+  return shot.cues.filter(
+    (cue) =>
+      !cue.prop &&
+      localS >= cue.atS &&
+      localS < cue.untilS &&
+      (cue.variant === null || cue.variant === variant),
+  );
+}
+
+/**
+ * The subtitle on screen at a time, or null: lines of subtitle shots, and with comic = false
+ * also the timed lines of comic shots, each for its reading time.
+ */
 export function subtitleAt(
   timeline: Timeline,
   timeS: number,
+  comic = true,
+  variant: string | null = null,
 ): { speaker: string | null; text: string } | null {
   const { shot, localS } = locate(timeline, timeS);
-  for (const line of shot.lines ?? []) {
-    if (localS >= line.at && localS < line.at + line.duration) {
-      return { speaker: line.speaker, text: line.text };
-    }
+  if (comic && isComicText(shot)) return null;
+  let found: ResolvedCue | null = null;
+  for (const cue of shot.cues) {
+    if (cue.glance || cue.prop || cue.type === 'hold' || cue.type === 'hint') continue;
+    if (cue.variant !== null && cue.variant !== variant) continue;
+    if (localS >= cue.atS && localS < cue.atS + cue.durationS) found = cue;
   }
-  return null;
+  return found ? { speaker: found.speaker, text: found.text } : null;
 }
 
 /** Shots that show a set, in timeline order. */

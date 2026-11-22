@@ -22,6 +22,8 @@ export interface Figure {
   update(dt: number): void;
   /** Extra rotation of the head about world axes after the clip, radians. */
   setHeadTurn(yaw: number, roll: number, pitch?: number): void;
+  /** Raise one arm towards the sky, 0 (clip pose) to 1 (hand up), after the clip. */
+  setArmRaise(side: 'left' | 'right', amount: number): void;
   dispose(): void;
 }
 
@@ -80,10 +82,42 @@ export async function loadBuilder(
   let yaw = 0;
   let roll = 0;
   let pitch = 0;
+  let raiseSide: 'left' | 'right' = 'right';
+  let raise = 0;
   const head = model.joints.head;
   const spine = model.joints.spine;
-  const memos = [head, spine].filter((b): b is Bone => !!b).map(boneMemo);
+  const arms = [
+    model.joints.leftUpperArm,
+    model.joints.leftForeArm,
+    model.joints.rightUpperArm,
+    model.joints.rightForeArm,
+  ];
+  const memos = [head, spine, ...arms].filter((b): b is Bone => !!b).map(boneMemo);
   const right = new Vector3();
+
+  /** Turn upper arm and forearm so the arm points up (slightly forward), by amount. */
+  function aimArm(side: 'left' | 'right', amount: number): void {
+    const upper = model.joints[`${side}UpperArm`];
+    const fore = model.joints[`${side}ForeArm`];
+    const hand = model.joints[`${side}Hand`];
+    if (!upper || !fore || !hand) return;
+    model.object.updateMatrixWorld(true);
+    const forward = new Vector3(0, 0, 1).applyQuaternion(
+      model.object.getWorldQuaternion(new Quaternion()),
+    );
+    const target = new Vector3(0, 1, 0).addScaledVector(forward, 0.2).normalize();
+    const turn = (bone: Bone, child: Bone): void => {
+      const a = bone.getWorldPosition(new Vector3());
+      const b = child.getWorldPosition(new Vector3());
+      const current = b.sub(a).normalize();
+      const full = new Quaternion().setFromUnitVectors(current, target);
+      rotateBoneWorld(bone, new Quaternion().slerp(full, amount));
+      bone.updateMatrixWorld(true);
+    };
+    turn(upper, fore);
+    turn(fore, hand);
+  }
+
   return {
     model,
     object: model.object,
@@ -92,8 +126,14 @@ export async function loadBuilder(
       mixer.update(dt);
       // The mixer skips writes of unchanged values: undo last frame's turn before a new one.
       for (const memo of memos) memo.restore();
-      if (!head || (yaw === 0 && roll === 0 && pitch === 0)) return;
+      const turning = !!head && (yaw !== 0 || roll !== 0 || pitch !== 0);
+      if (!turning && raise <= 0) return;
       for (const memo of memos) memo.save();
+      if (raise > 0) aimArm(raiseSide, raise);
+      if (!turning || !head) {
+        for (const memo of memos) memo.mark();
+        return;
+      }
       model.object.updateMatrixWorld(true);
       const forward = new Vector3(0, 0, 1).applyQuaternion(
         model.object.getWorldQuaternion(new Quaternion()),
@@ -114,6 +154,10 @@ export async function loadBuilder(
       yaw = nextYaw;
       roll = nextRoll;
       pitch = nextPitch;
+    },
+    setArmRaise(side: 'left' | 'right', amount: number): void {
+      raiseSide = side;
+      raise = Math.min(Math.max(amount, 0), 1);
     },
     dispose(): void {
       mixer.stopAllAction();

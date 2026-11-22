@@ -1,7 +1,10 @@
 /** Whether the intro plays: URL override, first-visit flag in localStorage, automation guard. */
 
-/** localStorage key; the value 'seen' means the intro ended or was skipped once. */
-export const INTRO_STORAGE_KEY = 'secsim.intro.v1';
+/**
+ * localStorage key; the value 'seen' means the intro ended or was skipped once. Version 2 of
+ * the intro has its own key, so everyone who saw v1 sees v2 once (INTRO.md rule 1.3).
+ */
+export const INTRO_STORAGE_KEY = 'secsim.intro.v2';
 
 /** Value stored under INTRO_STORAGE_KEY. */
 export const INTRO_SEEN = 'seen';
@@ -17,6 +20,11 @@ export interface StorageLike {
 
 /** What ?intro= asks for: 1 forces, 0 never plays, anything else is automatic. */
 export type IntroMode = 'auto' | 'force' | 'never';
+
+/** False with ?comic=0: the studio stage keeps the v1 grade, texts run as subtitles. */
+export function comicEnabled(search: string): boolean {
+  return new URLSearchParams(search).get('comic') !== '0';
+}
 
 /** Read ?intro=1 / ?intro=0. */
 export function introMode(search: string): IntroMode {

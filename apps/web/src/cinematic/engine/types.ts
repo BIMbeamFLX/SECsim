@@ -1,10 +1,12 @@
 /**
  * Data and contracts of the cinematic engine. Shots are plain data (see ../shots.ts); sets are
- * CinematicScene objects built by other modules and filmed by the director.
+ * CinematicScene objects built by other modules and filmed by the director. Every text a shot
+ * shows is a key into ../script/lines.ts.
  */
-import type { Object3D, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import type { Object3D, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import type { Quality } from '../../config';
 import type { Rng } from '../../util/random';
+import type { LineType } from '../script/lines';
 
 /** A point in metres: the set's own frame (studio) or the local world frame (world). */
 export type Vec3 = readonly [number, number, number];
@@ -39,6 +41,34 @@ export type AmbienceName = 'none' | 'office' | 'cabin' | 'island';
 
 /** Placeholder music cues from docs/INTRO.md; the rap cue comes later. */
 export type MusicCue = 'INTRO_GREY' | 'INTRO_LIFT' | 'INTRO_ISLAND';
+
+/** Procedural one-shot sounds (engine/audio.ts), scheduled per shot. */
+export type SfxName =
+  | 'tick'
+  | 'buzz'
+  | 'chime'
+  | 'pop'
+  | 'click'
+  | 'chunk'
+  | 'printer'
+  | 'beep'
+  | 'klonk'
+  | 'whirr'
+  | 'cough'
+  | 'ding'
+  | 'phone'
+  | 'rattle'
+  | 'flip';
+
+/** A one-shot sound at a time of its shot. */
+export interface SfxCue {
+  /** Seconds into the shot, or 'end' for the shot's last frame. */
+  at: number | 'end';
+  name: SfxName;
+}
+
+/** Colour scheme of the comic pass per act (INTRO.md section 6.2). */
+export type PaletteId = 'card' | 'noir' | 'pack' | 'gate' | 'zine' | 'flight' | 'madeira';
 
 /** Options shared by both kinds of camera track. */
 export interface TrackBase {
@@ -86,6 +116,110 @@ export interface KeyTrack extends TrackBase {
 /** How the engine camera moves through a shot. */
 export type CameraTrack = SplineTrack | KeyTrack;
 
+/** Where a box sits in its panel when it has no anchor. */
+export type TextPlace =
+  | 'top-left'
+  | 'top-right'
+  | 'bottom-left'
+  | 'bottom-right'
+  | 'top'
+  | 'bottom'
+  | 'center';
+
+/** One text of a shot with its placement; `key` names a line of script/lines.ts. */
+export interface TextCueSpec {
+  key: string;
+  /** Seconds into the shot; omitted: the reading chain decides (glance items: at 0). */
+  at?: number;
+  /** Seconds on screen as a subtitle (v1 shots); default the reading time. */
+  for?: number;
+  /** Seconds into the shot when it goes; default the end of the shot. */
+  until?: number;
+  /** Anchor id of the set; default the line's speaker. */
+  anchor?: string;
+  /** Id of the panel the text belongs to; default the first panel. */
+  panel?: string;
+  /** Box position when there is no anchor. */
+  place?: TextPlace;
+  /** Position in the panel, 0..1 from its top left (sound words, signs without anchor). */
+  pos?: readonly [number, number];
+  /** Seconds into the shot when a balloon switches off: grey and empty. */
+  off?: number;
+  /** Drawn by the set on a prop: listed for the record, no lettering. */
+  prop?: boolean;
+  /** Template values, e.g. { minutes: '240' }. */
+  values?: Readonly<Record<string, string>>;
+}
+
+/** A text of a shot (a line key or a cue with placement), or a timed beat without text. */
+export type TextCue = string | TextCueSpec | { pause: number };
+
+/** A text with its resolved times, for lettering and subtitles. */
+export interface ResolvedCue {
+  key: string;
+  type: LineType;
+  speaker: string | null;
+  /** The words shown (quote slots and templates resolved). */
+  text: string;
+  /** Seconds into the shot it appears. */
+  atS: number;
+  /** Reading time (or the subtitle length); 0 for glance items. */
+  durationS: number;
+  /** Seconds into the shot it goes. */
+  untilS: number;
+  /** Seconds into the shot it switches off, or null. */
+  offS: number | null;
+  anchor: string | null;
+  panel: string | null;
+  place: TextPlace | null;
+  pos: readonly [number, number] | null;
+  /** No reading time (signs, sound words, tags). */
+  glance: boolean;
+  /** Drawn by the set on a prop, no lettering. */
+  prop: boolean;
+  /** Result variant the line belongs to ('none', 'some'), or null for every variant. */
+  variant: string | null;
+  /** Part of the pre-roll of a minigame ('pre') or shown during play ('play'). */
+  phase: 'film' | 'pre' | 'play';
+}
+
+/** Shape of a panel frame. */
+export type PanelShape = 'rect' | 'round';
+
+/** What fills a panel: a live render, a still captured once, or DOM only. */
+export type PanelContent = 'live' | 'still' | 'dom';
+
+/** One panel of a page, in page units (0..1 of the page area, top left origin). */
+export interface PanelSpec {
+  /** Id within the shot; the set's panel camera and text cues refer to it. */
+  id: string;
+  /** [x, y, width, height]; 'wide' fits a 2.39:1 band across the page. */
+  rect: readonly [number, number, number, number] | 'full' | 'wide' | 'splash';
+  shape?: PanelShape;
+  content?: PanelContent;
+  /** Seconds into the shot when the panel appears (a strip reveals left to right). */
+  appear?: number;
+  /** Still panels: seconds into the shot of the moment that is captured; default 0. */
+  stillAt?: number;
+  /** No ink frame (splash pages). */
+  borderless?: boolean;
+}
+
+/** Transition out of a shot into the next (INTRO.md section 6.3). */
+export type Transition =
+  | 'cut'
+  | 'slide'
+  | 'grow'
+  | 'break'
+  | 'match'
+  | 'turn'
+  | 'iris'
+  | 'open'
+  | 'crossfade';
+
+/** What kind of shot: film (default), the phone prompt, a play or result shot, a DOM page. */
+export type ShotKind = 'film' | 'prompt' | 'play' | 'result' | 'page';
+
 /** One subtitle, times relative to the start of its shot. */
 export interface SubtitleLine {
   /** Shown in capitals before the text; null for captions. */
@@ -95,11 +229,18 @@ export interface SubtitleLine {
   duration: number;
 }
 
-/** The single interaction of the intro: a button the story presses if the player does not. */
+/** A phone screen: texts by line key; the one with a button is the story prompt. */
 export interface PromptSpec {
+  /** Line key of the sender line. */
   from: string;
+  /** Line key of the note. */
   text: string;
-  button: string;
+  /** Line key of the button; null: a screen without a button (no press, no wait). */
+  button: string | null;
+  /** Line key of the seal tag under the sender, if any. */
+  seal?: string;
+  /** Line keys of attachment chips. */
+  chips?: readonly string[];
   /** Seconds into the shot at which the story presses the button itself. */
   autoAfterS: number;
 }
@@ -108,14 +249,18 @@ export interface PromptSpec {
 export interface ShotSpec {
   /** Unique, e.g. "s08" or "s25b". */
   id: string;
-  /** Number in the storyboard table. */
+  /** Number in the v1 storyboard table; v1 sets pose themselves by it. */
   nr: number;
+  /** Chapter 1..7 (INTRO.md section 4); N jumps to the first shot of the next chapter. */
+  chapter: number;
+  /** Planned length; a shot whose text needs longer grows to its reading chain. */
   durationS: number;
   /** Id of the CinematicScene that is filmed. */
   scene: string;
   stage: Stage;
   /** Short label for debugging and the placeholder slate. */
   place: string;
+  kind?: ShotKind;
   /** Engine camera; null means the gameplay camera (after the handover). */
   camera: CameraTrack | null;
   /** Saturation of the frame, fixed or from -> to over the shot; 0 grey, 1 full colour. */
@@ -124,9 +269,23 @@ export interface ShotSpec {
   keepOrange?: boolean;
   fadeIn?: Fade;
   fadeOut?: Fade;
-  /** Cinema bars; default true. */
+  /** Cinema bars (v1 look and ?comic=0); default true. */
   letterbox?: boolean;
-  lines?: readonly SubtitleLine[];
+  /** Texts in reading order (keys of script/lines.ts). */
+  text?: readonly TextCue[];
+  /** Seconds into the shot of the first timed text; default 0.3. */
+  textAt?: number;
+  /** 'comic': lettering in the panels; 'subtitle': the v1 subtitle line (default for v1). */
+  textStyle?: 'comic' | 'subtitle';
+  /** Panels of the page; default one panel over the whole stage (v1 look). */
+  panels?: readonly PanelSpec[];
+  /** Palette of the comic pass; default by stage and act. */
+  palette?: PaletteId;
+  /** Strength of the comic pass, fixed or from -> to; default 1 on comic shots. */
+  comic?: number | readonly [number, number];
+  /** Transition into the next shot; default cut. */
+  out?: Transition;
+  sfx?: readonly SfxCue[];
   ambience?: AmbienceName;
   music?: MusicCue;
   prompt?: PromptSpec;
@@ -134,10 +293,12 @@ export interface ShotSpec {
   stageRider?: boolean;
   /** Control passes to the player when this shot starts. At most one shot. */
   handover?: boolean;
-  /** One short gameplay hint shown during the shot. */
+  /** Line key of one short gameplay hint shown during the shot. */
   hint?: string;
-  /** Text while the shot waits for its set or the world, e.g. "Long tunnel." */
+  /** Line key of the text while the shot waits for its set or the world, e.g. 'hold.tunnel'. */
   hold?: string;
+  /** Line key of a second, smaller hold line. */
+  holdSub?: string;
   /**
    * Hold this shot until every studio set is built, so the studio shots after it run without
    * a set loading in the middle. The world loads behind them; the first world shot waits for
@@ -212,11 +373,25 @@ export interface ShotPosition {
   progress: number;
 }
 
-/** A shot with its place on the timeline. */
+/** A shot with its place on the timeline and its texts timed. */
 export interface TimedShot extends ShotSpec {
   index: number;
   startS: number;
   endS: number;
+  /** Texts with their times. */
+  cues: readonly ResolvedCue[];
+  /** Seconds the texts need (reading chain plus tail); 0 without timed text. */
+  needS: number;
+}
+
+/** A head or prop position of a set, for balloon tails and the faces balloons keep free. */
+export interface Anchor {
+  /** In the coordinates of the panel camera's scene. */
+  position: Vector3;
+  /** Radius of the head or prop, metres; balloons keep this circle free. */
+  radiusM: number;
+  /** True for faces: no balloon may cover them. */
+  face?: boolean;
 }
 
 /** What a set gets from the engine. */
@@ -262,6 +437,22 @@ export interface CinematicScene {
   readonly exposure?: number;
   /** Optional: a track for one of the set's shots that replaces the one in shots.ts. */
   track?(shotId: string): CameraTrack | null;
+  /**
+   * Optional: the camera of one panel of a page (studio stage), posed for the shot at
+   * localS with the panel's aspect. Null: the set's main camera.
+   */
+  panelCamera?(
+    shotId: string,
+    panelId: string,
+    localS: number,
+    aspect: number,
+  ): PerspectiveCamera | null;
+  /** Optional: a head or prop position for lettering; null if the set has none by that id. */
+  anchor?(id: string, shotId: string, panelId: string): Anchor | null;
+  /** Optional: ids of the faces a panel must keep free of balloons. */
+  faces?(shotId: string, panelId: string): readonly string[];
+  /** Optional: DOM content of a 'dom' panel (card, zine page, drawn strips). */
+  page?(shotId: string, panelId: string, localS: number): HTMLElement | null;
   /** Remove and free everything init created. */
   dispose(): void;
 }
@@ -277,9 +468,18 @@ export interface IntroState {
   phase: IntroPhase;
   timeS: number;
   durationS: number;
-  shot: { id: string; nr: number; scene: string; stage: Stage; localS: number } | null;
+  shot: {
+    id: string;
+    nr: number;
+    chapter: number;
+    scene: string;
+    stage: Stage;
+    localS: number;
+  } | null;
   saturation: number;
   subtitle: { speaker: string | null; text: string } | null;
+  /** Keys of the comic texts on screen. */
+  lettering: string[];
   letterbox: number;
   fade: { color: FadeColor; alpha: number };
   handedOver: boolean;
@@ -290,8 +490,10 @@ export interface IntroState {
   /** Ids of sets replaced by a placeholder (none registered or init failed). */
   placeholders: string[];
   muted: boolean;
+  /** True while the comic pass draws the studio stage (false with ?comic=0). */
+  comic: boolean;
   /** Draw calls and triangles of the last studio frame (world frames: see the game state). */
-  studio?: { calls: number; triangles: number };
+  studio?: { calls: number; triangles: number; panels: number; passMs: number };
 }
 
 /** window.__secsim.intro */
@@ -302,5 +504,9 @@ export interface IntroDebugApi {
   skip(): void;
   /** Move the playhead; false after the handover or before play. */
   seek(seconds: number): boolean;
+  /** Jump to the first shot of the next chapter, as N does; false if there is none. */
+  nextChapter(): boolean;
+  /** Start of a shot on the timeline in seconds, or null for an unknown id. */
+  shotStart(id: string): number | null;
   state(): IntroState;
 }

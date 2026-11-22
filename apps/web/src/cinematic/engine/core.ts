@@ -2,7 +2,7 @@
  * The playhead as a small state machine without DOM or WebGL, so it can be tested in Node:
  * start screen, playing, holding for a set or the world, the story button, handover, skip.
  */
-import { locate, shotIndexAt, type Timeline } from './timeline';
+import { locate, nextChapterS, shotIndexAt, type Timeline } from './timeline';
 import type { IntroPhase, TimedShot } from './types';
 
 /** What the core asks of and tells the director. */
@@ -16,6 +16,8 @@ export interface CoreHooks {
   onPrompt?(auto: boolean): void;
   /** Control passes to the player; called once per play. */
   onHandover?(): void;
+  /** The playhead jumped to the next chapter (N) or ended a shot early (complete). */
+  onJump?(from: TimedShot, to: TimedShot, reason: 'chapter' | 'complete'): void;
   onFinish?(skipped: boolean): void;
 }
 
@@ -42,6 +44,10 @@ export interface Core {
   skip(): void;
   /** Press the story button of the current shot; false if it has none or was pressed. */
   press(): boolean;
+  /** Jump to the first shot of the next chapter; false before start, after the handover. */
+  nextChapter(): boolean;
+  /** End the current shot now (a solved or skipped minigame); false if not playing. */
+  complete(): boolean;
   /** Back to idle, for a replay. */
   reset(): void;
 }
@@ -98,7 +104,7 @@ export function createCore(timeline: Timeline, hooks: CoreHooks): Core {
   function autoPress(): void {
     if (phase !== 'playing') return;
     const { shot, localS } = locate(timeline, timeS);
-    if (!shot.prompt || pressed?.shotId === shot.id) return;
+    if (!shot.prompt?.button || pressed?.shotId === shot.id) return;
     if (localS < shot.prompt.autoAfterS) return;
     pressed = { shotId: shot.id, auto: true };
     hooks.onPrompt?.(true);
@@ -180,10 +186,28 @@ export function createCore(timeline: Timeline, hooks: CoreHooks): Core {
     press(): boolean {
       if (phase !== 'playing') return false;
       const shot = current();
-      if (!shot.prompt || pressed?.shotId === shot.id) return false;
+      if (!shot.prompt?.button || pressed?.shotId === shot.id) return false;
       pressed = { shotId: shot.id, auto: false };
       hooks.onPrompt?.(false);
       moveTo(shot.endS);
+      return true;
+    },
+    nextChapter(): boolean {
+      if (handedOver || pendingSkip) return false;
+      if (phase !== 'playing' && phase !== 'holding') return false;
+      const from = current();
+      const target = nextChapterS(timeline, timeS);
+      if (target === null) return false;
+      moveTo(target);
+      hooks.onJump?.(from, current(), 'chapter');
+      return true;
+    },
+    complete(): boolean {
+      if (phase !== 'playing' || handedOver) return false;
+      const from = current();
+      if (from.handover) return false;
+      moveTo(from.endS);
+      hooks.onJump?.(from, current(), 'complete');
       return true;
     },
     reset(): void {

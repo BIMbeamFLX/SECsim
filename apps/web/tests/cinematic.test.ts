@@ -16,11 +16,13 @@ import {
 } from '../src/cinematic/engine/storage';
 import {
   buildTimeline,
+  chapterStarts,
   fadeAt,
   formatTime,
   LETTERBOX_SLIDE_S,
   letterboxAt,
   locate,
+  nextChapterS,
   saturationAt,
   sceneIds,
   subtitleAt,
@@ -32,6 +34,7 @@ function shot(id: string, durationS: number, extra: Partial<ShotSpec> = {}): Sho
   return {
     id,
     nr: 1,
+    chapter: 1,
     durationS,
     scene: 'set',
     stage: 'studio',
@@ -120,7 +123,7 @@ describe('timeline', () => {
         saturation: [0.2, 1],
         fadeIn: { color: 'white', seconds: 1 },
         fadeOut: { color: 'black', seconds: 1 },
-        lines: [{ speaker: 'Gigi', text: 'Hi.', at: 1, duration: 1.5 }],
+        text: [{ key: 'v1.s11.hello', at: 1, for: 1.5 }],
       }),
     ]);
     expect(saturationAt(timeline, 1)).toBe(0);
@@ -132,7 +135,7 @@ describe('timeline', () => {
     expect(fadeAt(timeline, 4).alpha).toBe(0);
     expect(fadeAt(timeline, 5.5)).toEqual({ color: 'black', alpha: 0.5 });
     expect(subtitleAt(timeline, 2.9)).toBeNull();
-    expect(subtitleAt(timeline, 3.2)).toEqual({ speaker: 'Gigi', text: 'Hi.' });
+    expect(subtitleAt(timeline, 3.2)).toEqual({ speaker: 'PILOT', text: 'Good afternoon.' });
     expect(subtitleAt(timeline, 4.5)).toBeNull();
   });
 
@@ -153,31 +156,36 @@ describe('timeline', () => {
 describe('intro shot list', () => {
   const timeline = buildTimeline(INTRO_SHOTS);
 
-  it('runs 2:45 with the act breaks of docs/INTRO.md', () => {
-    expect(formatTime(timeline.durationS)).toBe('2:45');
-    const startOf = (nr: number): string =>
-      formatTime(timeline.shots.find((s) => s.nr === nr)?.startS ?? -1);
-    expect(startOf(8)).toBe('0:36');
-    expect(startOf(10)).toBe('0:53');
-    expect(startOf(14)).toBe('1:19');
-    expect(startOf(20)).toBe('1:58');
-    expect(startOf(26)).toBe('2:35');
-    expect(startOf(27)).toBe('2:41');
-    expect(timeline.handoverS).toBe(161);
-  });
-
-  it('covers all 27 storyboard shots and the five sets', () => {
-    expect(new Set(INTRO_SHOTS.map((s) => s.nr)).size).toBe(27);
-    expect(sceneIds(timeline)).toEqual(['office', 'packing', 'cabin', 'approach', 'arrival']);
+  it('runs seven chapters in order, the first one the comic of floor 4', () => {
+    const chapters = chapterStarts(timeline);
+    expect(chapters.map((item) => item.chapter)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(timeline.shots[0].id).toBe('c00');
+    expect(timeline.shots.filter((item) => item.chapter === 1).every((item) => item.panels)).toBe(
+      true,
+    );
+    const sets = ['card', 'office', 'packing', 'cabin', 'approach', 'arrival'];
+    expect(sceneIds(timeline)).toEqual(sets);
     for (const item of timeline.shots) {
-      const studio = ['office', 'packing', 'cabin'].includes(item.scene);
+      const studio = ['card', 'office', 'packing', 'cabin'].includes(item.scene);
       expect(item.stage).toBe(studio ? 'studio' : 'world');
     }
   });
 
-  it('keeps act 1 grey and reaches full colour at the first look at Madeira', () => {
-    const act1 = timeline.shots.filter((s) => s.nr <= 9);
-    for (const item of act1) expect(saturationAt(timeline, item.startS + 0.5)).toBe(0);
+  it('stays under the length guard and starts the first minigame after 0:35', () => {
+    expect(timeline.durationS).toBeLessThanOrEqual(6.5 * 60);
+    const first = timeline.shots.find((item) => item.kind === 'play') as TimedShot;
+    expect(first.id).toBe('mg1');
+    expect(first.startS).toBeGreaterThanOrEqual(35);
+    expect(formatTime(timeline.shots.find((item) => item.id === 's10')?.startS ?? 0)).toBe('1:36');
+  });
+
+  it('keeps act 1 grey with orange as its only colour and reaches full colour over Madeira', () => {
+    for (const item of timeline.shots.filter((s) => s.chapter === 1)) {
+      expect(saturationAt(timeline, item.startS + 0.5), item.id).toBe(0);
+    }
+    for (const id of ['s07', 's08', 's08b']) {
+      expect(INTRO_SHOTS.find((item) => item.id === id)?.keepOrange, id).toBe(true);
+    }
     const reveal = timeline.shots.find((s) => s.nr === 14) as TimedShot;
     expect(saturationAt(timeline, reveal.endS - 1e-3)).toBeCloseTo(1, 3);
     for (const item of timeline.shots.filter((s) => s.nr > 14)) {
@@ -185,25 +193,19 @@ describe('intro shot list', () => {
     }
   });
 
-  it('has readable subtitles inside their shots', () => {
-    for (const item of timeline.shots) {
-      for (const line of item.lines ?? []) {
-        expect(line.duration).toBeGreaterThanOrEqual(1.5);
-        expect(line.at + line.duration).toBeLessThanOrEqual(item.durationS + 1e-9);
-        expect(line.text.length).toBeLessThanOrEqual(50);
-      }
-    }
+  it('has a phone screen with the story button (s08) and one without (s08b)', () => {
+    const prompts = INTRO_SHOTS.filter((item) => item.prompt);
+    expect(prompts.map((item) => item.id)).toEqual(['s08', 's08b']);
+    expect(prompts[0].prompt?.button).toBe('phone.s08.button');
+    expect(prompts[1].prompt?.button).toBeNull();
+    const s08 = timeline.shots.find((item) => item.id === 's08') as TimedShot;
+    const phone = s08.cues.filter((cue) => cue.type === 'phone');
+    const readEnd = Math.max(...phone.map((cue) => cue.atS + cue.durationS));
+    expect(readEnd).toBeLessThanOrEqual((s08.prompt?.autoAfterS ?? 0) + 0.2);
   });
 
-  it('uses no brands and no forbidden words', () => {
-    const text = JSON.stringify(INTRO_SHOTS).toLowerCase();
-    for (const word of ['vespa', 'blockchain', 'crypto', 'airline', 'drone']) {
-      expect(text).not.toContain(word);
-    }
-  });
-
-  it('has one prompt, one handover, a playable last shot and a staged rider before it', () => {
-    expect(INTRO_SHOTS.filter((s) => s.prompt)).toHaveLength(1);
+  it('has one handover, last, with a staged rider before it', () => {
+    expect(INTRO_SHOTS.filter((s) => s.handover)).toHaveLength(1);
     const last = timeline.shots[timeline.shots.length - 1];
     expect(last.handover).toBe(true);
     expect(last.camera).toBeNull();
@@ -220,6 +222,14 @@ describe('intro shot list', () => {
     const pose = evaluateTrack(track!, before.durationS, before.durationS);
     expect(pose.position.x - pose.look.x).toBeGreaterThan(5);
     expect(Math.abs(pose.position.z - INTRO_HANDOVER.z)).toBeLessThan(1);
+  });
+
+  it('jumps from any shot to the first shot of the next chapter, none from the last', () => {
+    const starts = chapterStarts(timeline);
+    for (const item of timeline.shots) {
+      const next = starts.find((c) => c.chapter > item.chapter);
+      expect(nextChapterS(timeline, item.startS + 0.1), item.id).toBe(next?.startS ?? null);
+    }
   });
 });
 
@@ -335,9 +345,15 @@ function coreTimeline() {
   return buildTimeline([
     shot('a', 2),
     shot('b', 4, {
-      prompt: { from: 'x', text: 'y', button: 'ok', autoAfterS: 3 },
+      chapter: 2,
+      prompt: {
+        from: 'phone.s08.from',
+        text: 'phone.s08.text',
+        button: 'phone.s08.button',
+        autoAfterS: 3,
+      },
     }),
-    shot('c', 2, { handover: true, stage: 'world' }),
+    shot('c', 2, { chapter: 3, handover: true, stage: 'world' }),
   ]);
 }
 
@@ -450,6 +466,56 @@ describe('core', () => {
     core.reset();
     expect(core.phase).toBe('idle');
     expect(core.handedOver).toBe(false);
+  });
+});
+
+describe('chapters and early ends', () => {
+  it('jumps to the next chapter with N and ends a shot early, never after the handover', () => {
+    const r = recorder();
+    const jumps: string[] = [];
+    const core = createCore(coreTimeline(), {
+      ...r.hooks,
+      onJump: (from, to, reason) => jumps.push(`${reason}:${from.id}>${to.id}`),
+    });
+    expect(core.nextChapter()).toBe(false);
+    core.start();
+    core.advance(0.5);
+    expect(core.nextChapter()).toBe(true);
+    expect(core.shot.id).toBe('b');
+    expect(core.timeS).toBe(2);
+    expect(core.complete()).toBe(true);
+    expect(core.shot.id).toBe('c');
+    expect(core.handedOver).toBe(true);
+    expect(core.nextChapter()).toBe(false);
+    expect(core.complete()).toBe(false);
+    expect(jumps).toEqual(['chapter:a>b', 'complete:b>c']);
+  });
+
+  it('holds when the next chapter is not ready yet', () => {
+    const r = recorder();
+    r.ready.delete('b');
+    const core = createCore(coreTimeline(), r.hooks);
+    core.start();
+    expect(core.nextChapter()).toBe(true);
+    expect(core.phase).toBe('holding');
+    expect(core.timeS).toBe(2);
+  });
+
+  it('does not press a phone screen without a button', () => {
+    const r = recorder();
+    const core = createCore(
+      buildTimeline([
+        shot('p', 3, {
+          prompt: { from: 'phone.s08.from', text: 'phone.s08b.seal', button: null, autoAfterS: 0 },
+        }),
+        shot('q', 1),
+      ]),
+      r.hooks,
+    );
+    core.start();
+    expect(core.press()).toBe(false);
+    core.advance(1);
+    expect(r.events).not.toContain('prompt:auto');
   });
 });
 

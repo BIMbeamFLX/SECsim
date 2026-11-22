@@ -1,6 +1,7 @@
 /**
  * The director: runs the shot list, builds and films the sets, draws the studio stage with its
- * own renderer, steers the game camera on the world stage, and hands control to the player.
+ * own renderer through the comic pass (pages of panels, lettering) or the v1 grade
+ * (?comic=0), steers the game camera on the world stage, and hands control to the player.
  */
 import {
   ACESFilmicToneMapping,
@@ -8,25 +9,44 @@ import {
   PerspectiveCamera,
   Scene,
   SRGBColorSpace,
+  Vector3,
   WebGLRenderer,
 } from 'three';
 import type { Quality } from '../../config';
 import { createRng } from '../../util/random';
+import { isQuoteSlot, quoteCredit, quoteText } from '../script/quotes';
+import { lineText, variantsOf } from '../script/text';
 import { type Ambience, createAmbience } from './audio';
 import { applyPose, type CameraPose, evaluateTrack } from './camera';
+import { type ComicPass, createComicPass } from './comic';
 import { createCore } from './core';
+import { SENDER_SEED, sealGlyph, sealSvg } from './glyph';
 import { createStudioGrade, type StudioGrade } from './grade';
-import { createOverlay, type Overlay } from './overlay';
+import { type Circle, createLettering, type LetterInput, type Lettering } from './lettering';
+import { createOverlay, type Overlay, type PhoneScreen } from './overlay';
+import {
+  createPage,
+  deviceRect,
+  layoutPanels,
+  type Page,
+  PAGE_PANEL,
+  type PanelBox,
+  pageArea,
+  type Rect,
+} from './page';
 import { createPlaceholderScene } from './placeholder';
 import { canRunShot, nextSetToLoad } from './readiness';
 import { markIntroSeen, type StorageLike } from './storage';
 import {
   buildTimeline,
+  comicAt,
+  cuesAt,
   fadeAt,
   letterboxAt,
   locate,
   saturationAt,
   sceneIds,
+  shotById,
   shotsOfScene,
   subtitleAt,
 } from './timeline';
@@ -38,6 +58,7 @@ import type {
   HandoverSpec,
   IntroDebugApi,
   IntroState,
+  PaletteId,
   SceneFactory,
   ShotSpec,
   Stage,
@@ -48,6 +69,8 @@ import type {
 
 /** Seconds Space must be held to skip. */
 export const SKIP_HOLD_S = 0.8;
+/** Seconds after the handover during which N is swallowed (in the game N moves the clock). */
+export const N_SWALLOW_S = 1;
 /** Longest frame step of the playhead, seconds. */
 const MAX_DT_S = 0.1;
 /** Studio camera range, metres. */
@@ -60,6 +83,13 @@ const WORLD_FAR_M = 40000;
 const WARM_FRAMES = 3;
 /** Seconds between two warm-up frames drawn behind a playing studio shot. */
 const WARM_INTERVAL_S = 0.25;
+/** Most live panels drawn per frame (INTRO.md section 6.3). */
+export const MAX_LIVE_PANELS = 2;
+
+/** True if a key press of N must be swallowed this long after the handover. */
+export function swallowsN(sinceHandoverS: number | null): boolean {
+  return sinceHandoverS !== null && sinceHandoverS >= 0 && sinceHandoverS < N_SWALLOW_S;
+}
 
 /** Settings of createIntro. */
 export interface IntroOptions {
@@ -71,8 +101,8 @@ export interface IntroOptions {
   hooks?: HandoverHooks;
   /**
    * World views rendered once the world is loaded: behind the studio shots, a few frames a
-   * second, or behind the black hold of the first world shot. A cold shader cache then stalls
-   * there and not in the middle of the film.
+   * second, or behind the hold of the first world shot. A cold shader cache then stalls there
+   * and not in the middle of the film.
    */
   warmViews?: readonly WarmView[];
   /** Registered sets by scene id; missing ids get a placeholder. */
@@ -85,6 +115,8 @@ export interface IntroOptions {
   /** Start muted. */
   muted?: boolean;
   reducedMotion?: boolean;
+  /** Comic pass, pages and lettering on the studio stage; false is the v1 look. Default true. */
+  comic?: boolean;
 }
 
 /** A running intro. */
@@ -109,10 +141,18 @@ interface SetEntry {
   stageScene: Scene | null;
 }
 
+/** What was on the studio canvas last, so a hold can keep it and a cut can animate it. */
+interface Presented {
+  shot: TimedShot;
+  studio: boolean;
+  comic: boolean;
+}
+
 /** Create the intro; nothing is shown before start(). */
 export function createIntro(options: IntroOptions): Intro {
   const timeline = buildTimeline(options.shots);
   const reducedMotion = options.reducedMotion ?? false;
+  const comicOn = options.comic ?? true;
   const stageRiderS = timeline.shots.find((shot) => shot.stageRider)?.startS ?? null;
   const engineCamera = new PerspectiveCamera(45, 16 / 9, STUDIO_NEAR_M, WORLD_FAR_M);
   const warmCamera = new PerspectiveCamera(45, 16 / 9, WORLD_NEAR_M, WORLD_FAR_M);
@@ -124,11 +164,16 @@ export function createIntro(options: IntroOptions): Intro {
     fov: 45,
     roll: 0,
   };
+  const sealMarkup = sealSvg(sealGlyph(SENDER_SEED));
+  const lastChapter = timeline.shots[timeline.shots.length - 1].chapter;
 
   let host: WorldHost | null = null;
   let overlay: Overlay | null = null;
+  let page: Page | null = null;
+  let lettering: Lettering | null = null;
   let renderer: WebGLRenderer | null = null;
   let grade: StudioGrade | null = null;
+  let comic: ComicPass | null = null;
   let ambience: Ambience | null = null;
   let sets = new Map<string, SetEntry>();
   let running = false;
@@ -139,7 +184,16 @@ export function createIntro(options: IntroOptions): Intro {
   let muted = options.muted ?? false;
   let lastFilter = '';
   let saturationNow = 1;
-  const studioStats = { calls: 0, triangles: 0 };
+  let presented: Presented | null = null;
+  /** Shot whose stills are on the page; a page shown anew captures them again. */
+  let stillsOf = '';
+  /** Shot whose page is on screen. */
+  let pageOf = '';
+  let sfxShot = '';
+  let sfxLocal = 0;
+  let letteringKeys: string[] = [];
+  let handoverAt: number | null = null;
+  const studioStats = { calls: 0, triangles: 0, panels: 0, passMs: 0 };
   const warmViews = options.warmViews ?? [];
   let warmFrame = 0;
   let warmWaitS = 0;
@@ -187,7 +241,7 @@ export function createIntro(options: IntroOptions): Intro {
   }
 
   /**
-   * Render the next warm-up view in the world: every frame under the black hold, or every
+   * Render the next warm-up view in the world: every frame under a hold, or every
    * WARM_INTERVAL_S behind a studio shot on screen (the studio canvas covers the world).
    */
   function warmWorld(dt: number, behindStudio: boolean): boolean {
@@ -295,6 +349,8 @@ export function createIntro(options: IntroOptions): Intro {
         pending = world.compile
           ? world.compile(entry.root)
           : target.compileAsync(entry.root, camera, world.scene);
+      } else if (comic && drawn) {
+        pending = comic.compile(drawn, camera);
       } else if (grade && drawn) {
         pending = grade.compile(drawn, camera);
       } else {
@@ -355,6 +411,7 @@ export function createIntro(options: IntroOptions): Intro {
     const ratioMax = options.quality === 'low' ? 1 : 1.5;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ratioMax));
     renderer.setSize(width, height, false);
+    overlay?.root.style.setProperty('--cin-frame', `${Math.max(2, Math.round(height / 360))}px`);
   }
 
   function setWorldSaturation(value: number): void {
@@ -377,7 +434,12 @@ export function createIntro(options: IntroOptions): Intro {
   }
 
   function handOver(): void {
+    handoverAt = performance.now();
+    window.addEventListener('keydown', swallowN, true);
+    setTimeout(() => window.removeEventListener('keydown', swallowN, true), N_SWALLOW_S * 1000);
     for (const entry of sets.values()) entry.root.visible = false;
+    page?.hide();
+    lettering?.clear();
     if (!host) return;
     stageRider();
     if (!options.hooks?.play(host, core.skipped)) host.setView(options.handover.view);
@@ -386,6 +448,15 @@ export function createIntro(options: IntroOptions): Intro {
     overlay?.setStudioVisible(false);
     overlay?.setControlsVisible(false);
     overlay?.setPrompt(null, false);
+  }
+
+  /** N right after the handover would move the game clock; the player meant the intro. */
+  function swallowN(event: KeyboardEvent): void {
+    if (event.code !== 'KeyN') return;
+    const since = handoverAt === null ? null : (performance.now() - handoverAt) / 1000;
+    if (!swallowsN(since)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
   }
 
   function cameraFor(entry: SetEntry, shot: TimedShot, localS: number): PerspectiveCamera {
@@ -407,6 +478,290 @@ export function createIntro(options: IntroOptions): Intro {
     return engineCamera;
   }
 
+  /** Palette of a studio shot: its own, else by its saturation (grey acts are noir). */
+  function paletteOf(shot: TimedShot): PaletteId {
+    if (shot.palette) return shot.palette;
+    const s = typeof shot.saturation === 'number' ? shot.saturation : shot.saturation[1];
+    return s < 0.25 ? 'noir' : s < 0.8 ? 'flight' : 'madeira';
+  }
+
+  /** Result variant shown by a result shot (defaults until the minigames store results). */
+  function variantOf(shot: TimedShot): string | null {
+    return variantsOf(shot)[0] ?? null;
+  }
+
+  /** Camera of one panel, posed for the shot and the panel's aspect. */
+  function panelCamera(
+    entry: SetEntry,
+    shot: TimedShot,
+    box: PanelBox,
+    localS: number,
+  ): PerspectiveCamera {
+    const aspect = box.rect.width / Math.max(box.rect.height, 1);
+    const own = entry.scene.panelCamera?.(shot.id, box.id, localS, aspect) ?? null;
+    const camera = own ?? cameraFor(entry, shot, localS);
+    if (Math.abs(camera.aspect - aspect) > 1e-4) {
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+    }
+    return camera;
+  }
+
+  /** Draw one studio frame of a comic page: paper, live panels, stills, DOM panels. */
+  function drawComicPage(entry: SetEntry, shot: TimedShot, localS: number): PanelBox[] {
+    if (!renderer || !comic || !page) return [];
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    const ratio = renderer.getPixelRatio();
+    const boxes = layoutPanels(shot.panels, width, height);
+    const palette = paletteOf(shot);
+    page.show(shot.id, boxes, palette, shot.kind === 'play');
+    page.reveal(localS);
+    const drawn = entry.scene.scene ?? entry.stageScene;
+    renderer.toneMappingExposure = entry.scene.exposure ?? 1;
+    const info = renderer.info;
+    info.autoReset = false;
+    info.reset();
+    comic.paper(palette);
+    // One shadow pass per frame, not one per panel.
+    const autoShadows = renderer.shadowMap.autoUpdate;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
+    const params = {
+      palette,
+      saturation: saturationNow,
+      keepOrange: shot.keepOrange === true,
+      amount: comicAt(timeline, core.timeS),
+    };
+    let slot = 0;
+    let live = 0;
+    if (pageOf !== shot.id) {
+      pageOf = shot.id;
+      stillsOf = '';
+    }
+    const capture = stillsOf !== shot.id;
+    for (const box of boxes) {
+      if (box.content === 'dom') {
+        page.setDom(box.id, entry.scene.page?.(shot.id, box.id, localS) ?? null);
+        continue;
+      }
+      if (localS < box.appearS && box.content === 'live') continue;
+      if (!drawn) continue;
+      const dev = deviceRect(box.rect, height, ratio);
+      if (box.content === 'still') {
+        if (capture) {
+          entry.scene.update(shot.startS + box.stillAtS, 0);
+          renderer.shadowMap.needsUpdate = true;
+          const camera = panelCamera(entry, shot, box, box.stillAtS);
+          comic.render(drawn, camera, dev, { ...params, round: box.shape === 'round' }, 0);
+          page.capture(box.id, renderer.domElement, box.rect, ratio);
+          entry.scene.update(core.timeS, 0);
+          renderer.shadowMap.needsUpdate = true;
+        }
+        page.setDom(box.id, entry.scene.page?.(shot.id, box.id, localS) ?? null);
+        continue;
+      }
+      if (live >= MAX_LIVE_PANELS) continue;
+      const camera = panelCamera(entry, shot, box, localS);
+      comic.render(drawn, camera, dev, { ...params, round: box.shape === 'round' }, slot);
+      page.setDom(box.id, entry.scene.page?.(shot.id, box.id, localS) ?? null);
+      slot += 1;
+      live += 1;
+    }
+    if (capture) stillsOf = shot.id;
+    renderer.shadowMap.autoUpdate = autoShadows;
+    studioStats.calls = info.render.calls;
+    studioStats.triangles = info.render.triangles;
+    studioStats.panels = live;
+    studioStats.passMs = comic.lastMs;
+    info.autoReset = true;
+    return boxes;
+  }
+
+  /** Draw a v1 studio frame: one camera over the whole canvas, comic or plain grade. */
+  function drawStudioFrame(entry: SetEntry, shot: TimedShot, localS: number): void {
+    if (!renderer || !entry.stageScene) return;
+    const camera = cameraFor(entry, shot, localS);
+    const canvas = renderer.domElement;
+    const aspect = canvas.clientWidth / Math.max(canvas.clientHeight, 1);
+    if (Math.abs(camera.aspect - aspect) > 1e-4) {
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+    }
+    renderer.toneMappingExposure = entry.scene.exposure ?? 1;
+    const drawn = entry.scene.scene ?? entry.stageScene;
+    const info = renderer.info;
+    info.autoReset = false;
+    info.reset();
+    if (comic) {
+      const size = deviceRect(
+        { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight },
+        window.innerHeight,
+        renderer.getPixelRatio(),
+      );
+      comic.render(
+        drawn,
+        camera,
+        size,
+        {
+          palette: paletteOf(shot),
+          saturation: saturationNow,
+          keepOrange: shot.keepOrange === true,
+          amount: comicAt(timeline, core.timeS),
+        },
+        0,
+      );
+      studioStats.passMs = comic.lastMs;
+    } else if (grade) {
+      grade.render(drawn, camera, saturationNow, shot.keepOrange === true);
+    }
+    studioStats.calls = info.render.calls;
+    studioStats.triangles = info.render.triangles;
+    studioStats.panels = 1;
+    info.autoReset = true;
+  }
+
+  /** Screen position of an anchor through a panel camera, with its radius in pixels. */
+  function project(
+    entry: SetEntry,
+    shot: TimedShot,
+    id: string | null,
+    box: PanelBox,
+    localS: number,
+  ): { x: number; y: number; r: number } | null {
+    if (!id || !entry.scene.anchor) return null;
+    const anchor = entry.scene.anchor(id, shot.id, box.id);
+    if (!anchor) return null;
+    const camera = panelCamera(entry, shot, box, localS);
+    camera.updateMatrixWorld();
+    const p = anchor.position.clone().project(camera);
+    const right = new Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+    const edge = anchor.position.clone().addScaledVector(right, anchor.radiusM).project(camera);
+    const x = box.rect.x + ((p.x + 1) / 2) * box.rect.width;
+    const y = box.rect.y + ((1 - p.y) / 2) * box.rect.height;
+    const r = Math.abs(edge.x - p.x) * 0.5 * box.rect.width;
+    if (p.z > 1) return null;
+    return { x, y, r };
+  }
+
+  /** Letter the comic texts of a shot into its panels. */
+  function letter(entry: SetEntry, shot: TimedShot, localS: number, boxes: PanelBox[]): void {
+    if (!lettering) return;
+    const area = pageArea(window.innerWidth, window.innerHeight);
+    const pageBox: PanelBox = {
+      id: PAGE_PANEL,
+      rect: area,
+      shape: 'rect',
+      content: 'dom',
+      borderless: true,
+      appearS: 0,
+      stillAtS: 0,
+    };
+    const byId = new Map(boxes.map((box) => [box.id, box]));
+    const inputs: LetterInput[] = [];
+    for (const cue of cuesAt(shot, localS, variantOf(shot))) {
+      const box =
+        cue.panel === PAGE_PANEL ? pageBox : (byId.get(cue.panel ?? '') ?? boxes[0] ?? pageBox);
+      if (box !== pageBox && localS < box.appearS) continue;
+      const hit = box.content === 'dom' ? null : project(entry, shot, cue.anchor, box, localS);
+      // A speaker outside the panel: the tail leaves the panel towards them, not across the page.
+      const anchored = hit
+        ? {
+            ...hit,
+            x: Math.min(Math.max(hit.x, box.rect.x - 36), box.rect.x + box.rect.width + 36),
+            y: Math.min(Math.max(hit.y, box.rect.y - 36), box.rect.y + box.rect.height + 36),
+          }
+        : null;
+      const faces: Circle[] = [];
+      for (const face of entry.scene.faces?.(shot.id, box.id) ?? []) {
+        const spot = box.content === 'dom' ? null : project(entry, shot, face, box, localS);
+        if (spot) faces.push({ x: spot.x, y: spot.y, r: spot.r });
+      }
+      const slot = isQuoteSlot(cue.key) ? cue.key : null;
+      inputs.push({
+        key: cue.key,
+        type: cue.type,
+        text: slot ? (quoteText(slot) ?? '') : cue.text,
+        speaker: cue.speaker,
+        panel: box.rect as Rect,
+        anchor: anchored ? { x: anchored.x, y: anchored.y } : null,
+        anchorR: anchored?.r ?? 0,
+        faces,
+        place: cue.place,
+        pos: cue.pos,
+        off: cue.offS !== null && localS >= cue.offS,
+        credit: slot ? quoteCredit(slot) : null,
+      });
+    }
+    letteringKeys = lettering.update(inputs, reducedMotion);
+  }
+
+  /** The phone screen of a prompt shot, texts resolved. */
+  function phoneScreen(shot: TimedShot): PhoneScreen | null {
+    const prompt = shot.prompt;
+    if (!prompt) return null;
+    return {
+      from: lineText(prompt.from),
+      text: lineText(prompt.text),
+      button: prompt.button ? lineText(prompt.button) : null,
+      seal: prompt.seal
+        ? { svg: sealMarkup, tag: lineText(prompt.seal), checked: prompt.button === null }
+        : null,
+      chips: (prompt.chips ?? []).map((key) => lineText(key)),
+    };
+  }
+
+  /** Snapshot of the page that is leaving (canvas copy, frames, lettering) for a transition. */
+  function snapshot(): HTMLElement | null {
+    if (!renderer || !page || !lettering) return null;
+    const wrap = document.createElement('div');
+    wrap.className = 'cin-snap';
+    const copy = document.createElement('canvas');
+    copy.width = renderer.domElement.width;
+    copy.height = renderer.domElement.height;
+    copy.getContext('2d')?.drawImage(renderer.domElement, 0, 0);
+    wrap.append(copy);
+    const panels = page.root.querySelector('.cin-page-panels');
+    if (panels) {
+      const clone = panels.cloneNode(true) as HTMLElement;
+      // Stills are canvases: cloneNode copies the element, not its pixels.
+      const sources = panels.querySelectorAll('canvas');
+      clone.querySelectorAll('canvas').forEach((target, i) => {
+        const source = sources[i];
+        if (!source) return;
+        target.width = source.width;
+        target.height = source.height;
+        target.getContext('2d')?.drawImage(source, 0, 0);
+      });
+      wrap.append(clone);
+    }
+    wrap.append(lettering.snapshot());
+    return wrap;
+  }
+
+  /** Take the comic page and its lettering off the screen; its stills are captured anew. */
+  function hidePage(): void {
+    page?.hide();
+    lettering?.clear();
+    letteringKeys = [];
+    pageOf = '';
+  }
+
+  /** Fire the one-shot sounds of the shot whose times passed since the last frame. */
+  function playSfx(shot: TimedShot, localS: number): void {
+    if (!ambience) return;
+    if (sfxShot !== shot.id || seeked) {
+      const entering = sfxShot !== shot.id && !seeked;
+      sfxShot = shot.id;
+      sfxLocal = entering ? -1e-6 : localS;
+    }
+    for (const cue of shot.sfx ?? []) {
+      const at = cue.at === 'end' ? shot.durationS - 0.05 : cue.at;
+      if (at > sfxLocal && at <= localS) ambience.play(cue.name);
+    }
+    sfxLocal = localS;
+  }
+
   function present(dt: number): void {
     if (!overlay) return;
     const timeS = core.timeS;
@@ -415,7 +770,14 @@ export function createIntro(options: IntroOptions): Intro {
     const holding = core.phase === 'holding';
     const gate = core.phase === 'gate';
     const ready = entry?.status === 'ready';
-    if (!core.handedOver) {
+    // A hold keeps the last studio page on screen, frozen, instead of going black.
+    const frozen =
+      holding &&
+      presented !== null &&
+      presented.studio &&
+      presented.shot.id !== shot.id &&
+      !core.handedOver;
+    if (!core.handedOver && !frozen) {
       for (const item of sets.values()) item.root.visible = item === entry && ready;
     }
     if (entry && ready && !holding && !gate) {
@@ -424,58 +786,74 @@ export function createIntro(options: IntroOptions): Intro {
       } catch {
         // One failed frame of a set should not end the intro.
       }
-      seeked = false;
     }
     saturationNow = saturationAt(timeline, timeS);
     let studioOnScreen = false;
-    if (entry && ready && !core.handedOver) {
-      const camera = cameraFor(entry, shot, localS);
+    let comicPage = false;
+    if (frozen) {
+      studioOnScreen = true;
+      comicPage = presented?.comic === true;
+    } else if (entry && ready && !core.handedOver) {
       if (entry.stage === 'studio' || !host) {
         overlay.setStudioVisible(true);
         studioOnScreen = true;
         control.render = false;
         control.camera = null;
-        if (renderer && grade && entry.stageScene && !holding && !gate) {
-          const canvas = renderer.domElement;
-          const aspect = canvas.clientWidth / Math.max(canvas.clientHeight, 1);
-          if (Math.abs(camera.aspect - aspect) > 1e-4) {
-            camera.aspect = aspect;
-            camera.updateProjectionMatrix();
+        if (presented && presented.shot.id !== shot.id && !holding && !gate) {
+          const leaving = presented.shot.out;
+          if (presented.studio && leaving && leaving !== 'cut') {
+            page?.leave(leaving, reducedMotion, snapshot());
           }
-          renderer.toneMappingExposure = entry.scene.exposure ?? 1;
-          const drawn = entry.scene.scene ?? entry.stageScene;
-          const info = renderer.info;
-          info.autoReset = false;
-          info.reset();
-          grade.render(drawn, camera, saturationNow, shot.keepOrange === true);
-          studioStats.calls = info.render.calls;
-          studioStats.triangles = info.render.triangles;
-          info.autoReset = true;
         }
+        const comicShot = comic !== null && shot.panels !== undefined;
+        if (!holding && !gate) {
+          if (comicShot) {
+            const boxes = drawComicPage(entry, shot, localS);
+            letter(entry, shot, localS, boxes);
+          } else {
+            hidePage();
+            drawStudioFrame(entry, shot, localS);
+          }
+          presented = { shot, studio: true, comic: comicShot };
+        }
+        comicPage = comicShot;
       } else {
+        hidePage();
         overlay.setStudioVisible(false);
         control.render = true;
-        control.camera = camera;
+        control.camera = cameraFor(entry, shot, localS);
         setWorldSaturation(saturationNow);
+        if (!holding && !gate) presented = { shot, studio: false, comic: false };
       }
     }
-    if (warmWorld(dt, studioOnScreen && !holding && !gate) && holding) {
-      overlay.setStudioVisible(false);
-    }
-    const fade = holding ? { color: 'black' as const, alpha: 1 } : fadeAt(timeline, timeS);
-    overlay.setFade(fade.color, fade.alpha);
-    overlay.setLetterbox(letterboxAt(timeline, timeS));
-    overlay.setSubtitle(holding || gate ? null : subtitleAt(timeline, timeS));
-    overlay.setHint(holding || gate ? null : (shot.hint ?? null));
-    const island = 'Loading the island ...';
+    if (!holding && !gate && ready) playSfx(shot, localS);
+    seeked = false;
+    const warming = warmWorld(dt, studioOnScreen && !holding && !gate);
+    if (warming && holding && !frozen) overlay.setStudioVisible(false);
+    const black = holding && !frozen;
+    const fade = black ? { color: 'black' as const, alpha: 1 } : fadeAt(timeline, timeS);
+    overlay.setFade(fade.color, frozen ? 0 : fade.alpha);
+    overlay.setLetterbox(comicPage ? 0 : letterboxAt(timeline, timeS));
+    overlay.setSubtitle(
+      holding || gate ? null : subtitleAt(timeline, timeS, comicOn, variantOf(shot)),
+    );
+    overlay.setHint(holding || gate || !shot.hint ? null : lineText(shot.hint));
     const waiting = !host && shot.stage === 'world';
-    const holdText = core.skipped ? island : (shot.hold ?? (waiting ? island : 'Loading ...'));
-    overlay.setHold(holding ? holdText : null);
+    const holdKey = core.skipped
+      ? 'ui.hold.island'
+      : (shot.hold ?? (waiting ? 'ui.hold.island' : 'ui.hold.loading'));
+    const sub = shot.holdSub && !core.skipped ? lineText(shot.holdSub) : null;
+    overlay.setHold(holding ? lineText(holdKey) : null, holding ? sub : null, frozen);
     overlay.setProgress(timeS / timeline.durationS);
-    overlay.setPrompt(shot.prompt && !holding && !gate ? shot.prompt : null, core.prompt().pressed);
+    overlay.setPrompt(
+      shot.prompt && !holding && !gate ? phoneScreen(shot) : null,
+      core.prompt().pressed,
+    );
+    overlay.setNextVisible(!gate && !core.handedOver && shot.chapter < lastChapter);
+    overlay.setSkipGameVisible(!gate && !holding && shot.kind === 'play');
     overlay.setSlate(
       entry?.placeholder && !gate && !core.handedOver
-        ? `${shot.id} · ${shot.place} · placeholder set`
+        ? `${shot.id} · ${shot.place} · ${lineText('ui.slate.placeholder')}`
         : null,
     );
   }
@@ -506,6 +884,12 @@ export function createIntro(options: IntroOptions): Intro {
     core.start();
   }
 
+  function nextChapter(): boolean {
+    const moved = core.nextChapter();
+    if (moved) seeked = true;
+    return moved;
+  }
+
   function onKeyDown(event: KeyboardEvent): void {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const phase = core.phase;
@@ -529,6 +913,9 @@ export function createIntro(options: IntroOptions): Intro {
       if (!event.repeat && spaceHeldS === null) spaceHeldS = 0;
     } else if (event.code === 'Enter') {
       if (core.press()) event.preventDefault();
+    } else if (event.code === 'KeyN') {
+      event.preventDefault();
+      if (!event.repeat) nextChapter();
     }
   }
 
@@ -557,24 +944,52 @@ export function createIntro(options: IntroOptions): Intro {
         overlay?.setMuted(muted);
       },
       onGate: begin,
+      onNext: () => {
+        nextChapter();
+      },
+      onSkipGame: () => {
+        if (core.complete()) seeked = true;
+      },
     });
     overlay.setMuted(muted);
+    page = comicOn ? createPage(overlay.stage) : null;
+    lettering = comicOn ? createLettering(overlay.stage) : null;
     try {
-      renderer = new WebGLRenderer({ canvas: overlay.canvas, antialias: false });
+      renderer = new WebGLRenderer({
+        canvas: overlay.canvas,
+        antialias: false,
+        preserveDrawingBuffer: comicOn,
+      });
       renderer.outputColorSpace = SRGBColorSpace;
       renderer.toneMapping = ACESFilmicToneMapping;
       renderer.autoClear = true;
       resize();
-      grade = createStudioGrade(renderer, options.quality === 'low' ? 0 : 4);
+      const low = options.quality === 'low';
+      if (comicOn) {
+        comic = createComicPass(renderer, {
+          msaa: low ? 0 : 4,
+          low,
+          steps: options.quality === 'high' ? 4 : 3,
+        });
+        comic.prewarm();
+      } else {
+        grade = createStudioGrade(renderer, low ? 0 : 4);
+      }
     } catch {
       renderer = null;
       grade = null;
+      comic = null;
     }
     ambience = createAmbience(muted);
     riderStaged = false;
     lastFilter = '';
     warmFrame = 0;
     warmWaitS = 0;
+    presented = null;
+    stillsOf = '';
+    pageOf = '';
+    sfxShot = '';
+    handoverAt = null;
     buildSets();
     if (host) host.setCinematic(control);
     window.addEventListener('keydown', onKeyDown, true);
@@ -596,11 +1011,17 @@ export function createIntro(options: IntroOptions): Intro {
     disposeSets();
     grade?.dispose();
     grade = null;
+    comic?.dispose();
+    comic = null;
     renderer?.dispose();
     renderer?.forceContextLoss();
     renderer = null;
     ambience?.dispose();
     ambience = null;
+    page?.dispose();
+    page = null;
+    lettering?.dispose();
+    lettering = null;
     overlay?.dispose();
     overlay = null;
     if (host && !core.handedOver) host.setCinematic(null);
@@ -616,10 +1037,19 @@ export function createIntro(options: IntroOptions): Intro {
       timeS: core.timeS,
       durationS: timeline.durationS,
       shot: started
-        ? { id: shot.id, nr: shot.nr, scene: shot.scene, stage: shot.stage, localS }
+        ? {
+            id: shot.id,
+            nr: shot.nr,
+            chapter: shot.chapter,
+            scene: shot.scene,
+            stage: shot.stage,
+            localS,
+          }
         : null,
       saturation: saturationAt(timeline, core.timeS),
-      subtitle: started && !holding ? subtitleAt(timeline, core.timeS) : null,
+      subtitle:
+        started && !holding ? subtitleAt(timeline, core.timeS, comicOn, variantOf(shot)) : null,
+      lettering: [...letteringKeys],
       letterbox: letterboxAt(timeline, core.timeS),
       fade: holding ? { color: 'black', alpha: 1 } : fadeAt(timeline, core.timeS),
       handedOver: core.handedOver,
@@ -630,6 +1060,7 @@ export function createIntro(options: IntroOptions): Intro {
         .map((entry) => entry.id),
       placeholders: [...placeholders],
       muted,
+      comic: comicOn && comic !== null,
       studio: { ...studioStats },
     };
   }
@@ -659,6 +1090,10 @@ export function createIntro(options: IntroOptions): Intro {
       const moved = core.seek(Number(seconds));
       if (moved) seeked = true;
       return moved;
+    },
+    nextChapter,
+    shotStart(id: string): number | null {
+      return shotById(timeline, id)?.startS ?? null;
     },
     state,
   };

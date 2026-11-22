@@ -26,6 +26,7 @@ import {
   Vector3,
 } from 'three';
 import { createRng } from '../../../util/random';
+import { lineText } from '../../script/text';
 import { createRainGlass } from './glass';
 import { boxAt, boxBetween, instances, merge, type Place, scaleUv } from './kit';
 import {
@@ -37,12 +38,13 @@ import {
   KITCHEN,
   LIFT,
   MEETING,
-  OFFICE_TEXT,
+  MEETING_SEATS,
   PILLARS,
   PLANT,
   PLAYER_DESK,
   ROOM,
   ROW_Z,
+  SCARF_DESK,
   seatOf,
 } from './layout';
 import {
@@ -55,6 +57,7 @@ import {
   type Paint,
   paint,
   sign,
+  signLines,
   toTexture,
   workScreen,
 } from './screens';
@@ -79,6 +82,10 @@ export interface OfficeParts {
   liftRight: Object3D;
   playerChair: Object3D;
   playerScreen: MeshBasicMaterial;
+  /** Screen of the colleague with the scarf (s05b): work, then suspended. */
+  scarfScreen: MeshBasicMaterial;
+  /** Where the scarf colleague's screen is, for the lettering anchor. */
+  scarfScreenAt: Vector3;
   torsos: InstancedMesh;
   heads: InstancedMesh;
   hair: InstancedMesh;
@@ -91,6 +98,8 @@ export interface OfficeParts {
   playerSeat: { x: number; z: number; yaw: number };
   managerSpot: { x: number; z: number; yaw: number };
   colleagueBase: ColleagueBase[];
+  /** Head positions of the two meeting attendees (s05), for balloons and faces. */
+  meetingHeads: Vector3[];
   /** Floor places of every chair except the player's. */
   chairSlots: Place[];
   /** Textures not reachable through the scene graph. */
@@ -244,7 +253,13 @@ function furniture(
   root: Group,
   textures: Texture[],
   scale: number,
-): { playerScreen: MeshBasicMaterial; chairSlots: Place[]; playerChairSlot: Place } {
+): {
+  playerScreen: MeshBasicMaterial;
+  scarfScreen: MeshBasicMaterial;
+  scarfScreenAt: Vector3;
+  chairSlots: Place[];
+  playerChairSlot: Place;
+} {
   const desks = deskPlaces();
   const tops: Place[] = [];
   const legs: Place[] = [];
@@ -258,6 +273,7 @@ function furniture(
   const rng = createRng('intro:office:clutter');
   let playerChairSlot: Place = { x: 0, y: 0, z: 0 };
   let playerMonitor: Place = { x: 0, y: 0, z: 0 };
+  let scarfMonitor: Place = { x: 0, y: 0, z: 0 };
   desks.forEach((d, i) => {
     const yaw = d.side === 1 ? 0 : Math.PI;
     tops.push({ x: d.x, y: DESK.heightM - 0.03, z: d.z });
@@ -272,6 +288,11 @@ function furniture(
     if (i === PLAYER_DESK) {
       playerChairSlot = { ...chair, yaw: seat.yaw };
       playerMonitor = screen;
+      return;
+    }
+    if (i === SCARF_DESK) {
+      chairs.push(chair);
+      scarfMonitor = screen;
       return;
     }
     chairs.push(chair);
@@ -345,6 +366,12 @@ function furniture(
   ps.position.set(playerMonitor.x, playerMonitor.y, playerMonitor.z);
   ps.rotation.y = playerMonitor.yaw ?? 0;
   root.add(named(ps, 'office-screen-player'));
+  const scarfScreen = screenMat(sheetTex);
+  const ss = new Mesh(screenGeometry, scarfScreen);
+  ss.position.set(scarfMonitor.x, scarfMonitor.y, scarfMonitor.z);
+  ss.rotation.y = scarfMonitor.yaw ?? 0;
+  root.add(named(ss, 'office-screen-scarf'));
+  const scarfScreenAt = new Vector3(scarfMonitor.x, scarfMonitor.y, scarfMonitor.z);
 
   const mugGeometry = new CylinderGeometry(0.04, 0.036, 0.1, 14);
   mugGeometry.translate(0, 0.05, 0);
@@ -352,7 +379,7 @@ function furniture(
   root.add(instances(mugGeometry, ceramic, mugs, 'office-mugs'));
   const paper = new MeshStandardMaterial({ color: 0xd8d8d4, roughness: 0.9 });
   root.add(instances(boxAt(0.21, 0.006, 0.297), paper, papers, 'office-papers'));
-  return { playerScreen, chairSlots: chairs, playerChairSlot };
+  return { playerScreen, scarfScreen, scarfScreenAt, chairSlots: chairs, playerChairSlot };
 }
 
 /** Meeting room: glass walls, frosted band, posts, table, whiteboard. */
@@ -430,7 +457,8 @@ function kitchen(root: Group, textures: Texture[], scale: number): void {
   add(root, new Mesh(counter, new MeshStandardMaterial({ color: 0xa4a6a7, roughness: 0.6 })));
   add(root, new Mesh(boxAt(0.38, 0.5, 0.42, KITCHEN.coffeeX, 0.9, z - 0.3), MAT.dark()));
   add(root, new Mesh(boxAt(0.22, 0.04, 0.16, KITCHEN.coffeeX, 0.9, z - 0.44), MAT.metal()));
-  const note = sign(OFFICE_TEXT.coffee, Math.round(512 * scale), Math.round(320 * scale));
+  const coffee = signLines(lineText('office.kitchen.coffee'));
+  const note = sign(coffee, Math.round(512 * scale), Math.round(320 * scale));
   const coffeeSign = toTexture(note);
   textures.push(coffeeSign);
   const label = new Mesh(
@@ -511,7 +539,7 @@ function liftAndClock(
 /** Pillar sign "Floor 4 · Synergy Zone". */
 function pillarSign(root: Group, textures: Texture[], scale: number): void {
   const plate = sign(
-    OFFICE_TEXT.pillar,
+    signLines(lineText('office.s02.sign.pillar')),
     Math.round(512 * scale),
     Math.round(256 * scale),
     '#d0d2d3',
@@ -546,15 +574,25 @@ export function bustGeometry(): BufferGeometry {
   return merge([torso, shoulders, arm(1), arm(-1), neck]);
 }
 
-/** Grey colleagues as simple seated silhouettes: bust, head, hair (three instanced meshes). */
+/**
+ * Grey colleagues as simple seated silhouettes: bust, head, hair (three instanced meshes), the
+ * desk crowd plus the two meeting attendees.
+ */
 function people(root: Group): {
   torsos: InstancedMesh;
   heads: InstancedMesh;
   hair: InstancedMesh;
   base: ColleagueBase[];
+  meetingHeads: Vector3[];
 } {
   const desks = deskPlaces();
   const list = colleagues();
+  const meeting = MEETING_SEATS.map((spot, i) => ({
+    torso: { x: spot.x, y: 0.8, z: spot.z, yaw: spot.yaw, pitch: 0.1 } as Place,
+    head: { x: spot.x + Math.sin(spot.yaw) * 0.04, y: 1.19, z: spot.z, yaw: spot.yaw } as Place,
+    delay: 0,
+    phase: i * 1.7,
+  }));
   const base = list.map((c) => {
     const d = desks[c.desk];
     const seat = seatOf(d);
@@ -572,6 +610,7 @@ function people(root: Group): {
     const head: Place = { x: seat.x, y: 1.19 * s, z: seat.z - d.side * 0.08, yaw: seat.yaw };
     return { torso, head, delay: c.popDelay, phase: c.phase };
   });
+  base.push(...meeting);
   const material = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
   const headGeometry = new SphereGeometry(0.095, 18, 12);
   headGeometry.scale(0.92, 1.12, 1);
@@ -582,15 +621,17 @@ function people(root: Group): {
   const heads = instances(headGeometry, material, base.map((b) => b.head), 'office-heads');
   const hair = instances(hairGeometry, material, base.map((b) => b.head), 'office-hair');
   const rng = createRng('intro:office:people-colours');
-  list.forEach((c, i) => {
-    const shirt = rng.chance(0.3) ? 0.35 + c.tone * 0.3 : c.tone * c.tone * 0.5;
+  const tones = [...list.map((c) => c.tone), 0.45, 0.3];
+  tones.forEach((tone, i) => {
+    const shirt = rng.chance(0.3) ? 0.35 + tone * 0.3 : tone * tone * 0.5;
     torsos.setColorAt(i, new Color().setScalar(shirt));
     heads.setColorAt(i, new Color().setScalar(rng.range(0.22, 0.42)));
     hair.setColorAt(i, new Color().setScalar(rng.range(0.015, 0.12)));
   });
   for (const mesh of [torsos, heads, hair]) mesh.frustumCulled = false;
   root.add(torsos, heads, hair);
-  return { torsos, heads, hair, base };
+  const meetingHeads = meeting.map((m) => new Vector3(m.head.x, m.head.y, m.head.z));
+  return { torsos, heads, hair, base, meetingHeads };
 }
 
 /** The plant that has given up: pot on the window board, stem, instanced leaves. */
@@ -627,8 +668,10 @@ function desktop(root: Group, textures: Texture[]): { phone: Object3D; glow: Mes
   phone.rotation.y = 0.25;
   const g = paint(128, 128);
   const gradient = g.g.createRadialGradient(64, 64, 4, 64, 64, 64);
-  gradient.addColorStop(0, 'rgba(255,150,40,1)');
-  gradient.addColorStop(0.45, 'rgba(255,125,20,0.42)');
+  // A flat comic glow: saturated orange far out, so the grey grade keeps it (keepOrange).
+  gradient.addColorStop(0, 'rgba(255,140,20,1)');
+  gradient.addColorStop(0.55, 'rgba(255,132,16,0.95)');
+  gradient.addColorStop(0.8, 'rgba(255,120,10,0.55)');
   gradient.addColorStop(1, 'rgba(255,110,0,0)');
   g.g.fillStyle = gradient;
   g.g.fillRect(0, 0, 128, 128);
@@ -636,7 +679,7 @@ function desktop(root: Group, textures: Texture[]): { phone: Object3D; glow: Mes
   textures.push(glowTex);
   // Normal blending: added light would clip to white on the pale desk and lose its colour.
   const glow = new Mesh(
-    new PlaneGeometry(0.3, 0.4),
+    new PlaneGeometry(0.36, 0.46),
     new MeshBasicMaterial({
       map: glowTex,
       transparent: true,
@@ -689,6 +732,8 @@ export function buildOffice(quality: 'low' | 'medium' | 'high'): OfficeParts {
     liftRight: lc.right,
     playerChair,
     playerScreen: furn.playerScreen,
+    scarfScreen: furn.scarfScreen,
+    scarfScreenAt: furn.scarfScreenAt,
     torsos: crowd.torsos,
     heads: crowd.heads,
     hair: crowd.hair,
@@ -701,6 +746,7 @@ export function buildOffice(quality: 'low' | 'medium' | 'high'): OfficeParts {
     playerSeat: seatOf(deskPlaces()[PLAYER_DESK]),
     managerSpot: { x: MEETING.maxX - 0.7, z: cz + 0.8, yaw: -Math.PI / 2 - 0.45 },
     colleagueBase: crowd.base,
+    meetingHeads: crowd.meetingHeads,
     chairSlots: [
       ...furn.chairSlots,
       { x: 6.9, y: 0, z: cz + 0.8, yaw: Math.PI },

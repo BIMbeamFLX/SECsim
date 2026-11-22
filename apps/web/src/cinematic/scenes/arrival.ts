@@ -51,7 +51,6 @@ import {
   ARRIVAL_END_S,
   ARRIVAL_PLAYABLE_S,
   ARRIVAL_SHOTS,
-  ARRIVAL_START_S,
   ARRIVAL_WORLD_S,
   fadeAt,
   shotAt,
@@ -796,6 +795,8 @@ export function createScene(): CinematicScene {
   camera.name = 'arrival-camera';
   let act: ArrivalScene | null = null;
   let filming = true;
+  /** Start of act 4 on the timeline: the first shot of this set (s20). */
+  let actStartS = 0;
   return {
     id: 'arrival',
     get camera(): PerspectiveCamera | null {
@@ -803,6 +804,7 @@ export function createScene(): CinematicScene {
     },
     async init(ctx: CinematicContext): Promise<void> {
       if (!ctx.world) throw new Error('arrival: needs the world stage');
+      actStartS = ctx.shots[0]?.startS ?? 0;
       const groundAt = await arrivalGround(ctx);
       const island = arrivalIsland(ctx.stageScene);
       act = createArrivalScene({
@@ -820,7 +822,7 @@ export function createScene(): CinematicScene {
     },
     update(timeS: number, dt: number): void {
       if (!act) return;
-      const frame = act.update(timeS - ARRIVAL_START_S, dt);
+      const frame = act.update(timeS - actStartS, dt);
       filming = frame.camera !== null && !frame.playable;
       const pose = frame.camera;
       if (!pose) return;

@@ -15,7 +15,6 @@ import {
   ARRIVAL_END_S,
   ARRIVAL_PLAYABLE_S,
   ARRIVAL_SHOTS,
-  ARRIVAL_START_S,
   ARRIVAL_SUBTITLES,
   ARRIVAL_WORLD_S,
   fadeAt,
@@ -23,6 +22,8 @@ import {
   subtitleAt,
 } from '../src/cinematic/scenes/arrival/script';
 import { coastScooterX, samplePath } from '../src/cinematic/scenes/arrival';
+import { buildTimeline } from '../src/cinematic/engine/timeline';
+import { INTRO_SHOTS } from '../src/cinematic/shots';
 import { CONFIG } from '../src/config';
 import type { WorldData } from '../src/world/format';
 import { gridFromWorld, heightAt } from '../src/world/heightfield';
@@ -32,7 +33,7 @@ import { dirFetch, REAL_WORLD_DIR } from './helpers';
 const hasWorld = existsSync(join(REAL_WORLD_DIR, 'meta.json'));
 
 describe('arrival script', () => {
-  it('runs the shots 20 to 27 without gaps and ends the intro at 2:45', () => {
+  it('runs the shots 20 to 27 without gaps and ends with the intro', () => {
     expect(ARRIVAL_SHOTS.map((shot) => shot.nr)).toEqual([20, 21, 22, 23, 24, 25, 26, 27]);
     for (let i = 1; i < ARRIVAL_SHOTS.length; i += 1) {
       const before = ARRIVAL_SHOTS[i - 1];
@@ -40,7 +41,9 @@ describe('arrival script', () => {
     }
     const last = ARRIVAL_SHOTS[ARRIVAL_SHOTS.length - 1];
     expect(last.startS + last.durationS).toBe(ARRIVAL_END_S);
-    expect(ARRIVAL_START_S + ARRIVAL_END_S).toBe(165);
+    const timeline = buildTimeline(INTRO_SHOTS);
+    const actStart = timeline.shots.find((shot) => shot.scene === 'arrival')?.startS ?? 0;
+    expect(actStart + ARRIVAL_END_S).toBeCloseTo(timeline.durationS, 6);
     expect(shotAt(ARRIVAL_WORLD_S).world).toBe(true);
     expect(shotAt(ARRIVAL_PLAYABLE_S).nr).toBe(27);
   });

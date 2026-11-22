@@ -1,7 +1,10 @@
 /**
- * Act 1 set: the grey open-plan office (shots 1 to 9 of `docs/INTRO.md`). Own scene, own cold
- * light, rain on the windows. Everything that moves is a function of (shot, t), so the director
- * can seek, skip and replay; only rain, typing and idle motion run free in update().
+ * Act 1 set: Floor 4, Branch 384 of the Time-Savings Bank (INTRO.md chapter 1, s01 to s09c).
+ * Own scene, own cold light, rain on the windows, the Grey Gentlemen (after Michael Ende's
+ * Momo) among the desks. Everything that moves is a function of (shot id, t), so the director
+ * can seek, skip, replay and render several panels of one page; only rain and idle motion run
+ * free in update(). Panels have their own cameras (office/layout.ts), heads and props are
+ * anchors for the lettering, and the zine and calendar pages are DOM.
  */
 import {
   Color,
@@ -17,40 +20,77 @@ import {
   PMREMGenerator,
   Scene,
   type Texture,
+  Vector3,
   type WebGLRenderer,
   type WebGLRenderTarget,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { createRng, hash2 } from '../../util/random';
-import { adaptSeekSet } from '../engine/adapters';
-import type { SceneFactory } from '../engine/types';
+import type {
+  Anchor,
+  CinematicContext as EngineContext,
+  CinematicScene,
+  SceneFactory,
+  TimedShot,
+} from '../engine/types';
 import { buildOffice, disposeTree, type OfficeParts } from './office/build';
-import type { CinematicContext, CinematicSet } from './office/contract';
+import type { CinematicContext } from './office/contract';
 import { type Figure, loadBuilder } from './office/figure';
 import { rainUniforms } from './office/glass';
+import { createGreyGentlemen, type GreyGentlemen } from './office/grey';
 import { boxAt, instances, type Place, placeMatrix } from './office/kit';
 import {
+  BADGE,
+  badgeState,
   cameraAt,
+  cameraKey,
   chairSpin,
   chartProgress,
   clockHands,
   clockMinutes,
+  deskPlaces,
   deskShake,
+  GREY_SEATED,
+  greyFade,
+  greyGentlemen,
+  hazeDensity,
   headLift,
   liftOpen,
   lightLevel,
   monitorPage,
+  OFFICE_CAMERA,
+  OFFICE_SHOT_SECONDS,
   OFFICE_SHOTS,
+  PIZZA,
   PLANT,
+  PLAYER_DESK,
+  PRINTER,
   phoneBuzz,
   phoneGlow,
-  plantWilt,
+  pizzaCut,
+  playerHeadTurn,
   playerSeated,
+  SCARF_DESK,
+  scarfHand,
+  seatOf,
+  SWITCH,
+  sleeveReach,
+  switchOff,
+  zineOut,
 } from './office/layout';
-import { autoReplyScreen, calendarScreen, drawWhiteboard, toTexture } from './office/screens';
+import { createDeclinePage, createFieldGuide, createZineCover } from './office/pages';
+import { buildProps, type OfficeProps } from './office/props';
+import {
+  autoReplyScreen,
+  calendarScreen,
+  drawWhiteboard,
+  itNoticeScreen,
+  suspendedScreen,
+  toTexture,
+} from './office/screens';
 
-export type { CinematicContext, CinematicSet } from './office/contract';
+export type { CinematicContext } from './office/contract';
 
 /** Exposure the office is lit for. */
 export const OFFICE_EXPOSURE = 0.9;
@@ -63,10 +103,40 @@ const HEMI = 0.55;
 const SUN = 1.3;
 const ENV = 0.3;
 
+/** Panel whose camera is the set's main camera in a shot of several panels (v1 look). */
+const MAIN_PANEL: Readonly<Record<string, string>> = { s03: 'floor', s05b: 'left' };
+
+/** Faces each panel keeps free of balloons. */
+const FACES: Readonly<Record<string, readonly string[]>> = {
+  s05: ['MANAGER', 'COLLEAGUE', 'COLLEAGUE_2', 'GREY_SEATED'],
+  's05b.left': ['SCARF'],
+  's03.floor': ['PLAYER'],
+};
+
 /** The office set; create with createOfficeSet(). */
-export interface OfficeSet extends CinematicSet {
+export interface OfficeSet {
+  readonly scene: Scene;
+  /** Camera of the lone panel of a shot (and of the v1 look). */
+  readonly camera: PerspectiveCamera;
+  readonly exposure: number;
+  /** Shot ids this set films. */
+  readonly shots: readonly string[];
   /** Current shot and time, as last passed to seek(). */
-  readonly cursor: { shot: number; t: number };
+  readonly cursor: { shot: string; t: number };
+  load(ctx: CinematicContext): Promise<void>;
+  /** Pose props for a shot, t seconds after its start; any order, any t (seekable). */
+  seek(shot: string, t: number, durationS?: number): void;
+  /** Free-running motion that needs no seeking (rain, breathing), dt in seconds. */
+  update(dt: number): void;
+  /** Camera of one panel, posed for the shot at t with an aspect. */
+  panelCamera(shot: string, panel: string, t: number, aspect: number): PerspectiveCamera;
+  /** Head or prop position by id for the lettering, or null. */
+  anchor(id: string, shot: string, panel: string): Anchor | null;
+  /** Faces a panel keeps free. */
+  faces(shot: string, panel: string): readonly string[];
+  /** DOM content of a panel, or null. */
+  page(shot: string, panel: string, t: number, timed?: TimedShot): HTMLElement | null;
+  dispose(): void;
 }
 
 /** Create the office set; call load() before the first render. */
@@ -75,18 +145,27 @@ export function createOfficeSet(): OfficeSet {
   scene.name = 'intro-office';
   scene.background = new Color(0x0b0c0d);
   const camera = new PerspectiveCamera(50, 16 / 9, 0.05, 80);
-  const cursor = { shot: 1, t: 0 };
+  const panelCameras = new Map<string, PerspectiveCamera>();
+  const cursor = { shot: 's01', t: 0 };
   let parts: OfficeParts | null = null;
+  let props: OfficeProps | null = null;
+  let greys: GreyGentlemen | null = null;
   let ctx: CinematicContext | null = null;
   let player: Figure | null = null;
   let manager: Figure | null = null;
+  let scarf: Figure | null = null;
   let chairs: InstancedMesh | null = null;
   let env: WebGLRenderTarget | null = null;
-  let calendarTex: Texture | null = null;
-  let replyTex: Texture | null = null;
+  type ScreenName = 'calendar' | 'itnotice' | 'autoreply' | 'suspended';
+  const screens: Partial<Record<ScreenName, Texture>> = {};
+  let scarfWork: Texture | null = null;
   let boardStep = -1;
   let clock = 0;
   let level = 1;
+  const field = { current: null as TimedShot | null };
+  let decline: ReturnType<typeof createDeclinePage> | null = null;
+  let guide: ReturnType<typeof createFieldGuide> | null = null;
+  let cover: HTMLElement | null = null;
   const hemi = new HemisphereLight(0xdfe7ee, 0x4d5054, HEMI);
   const sun = new DirectionalLight(0xeef3ff, SUN);
   const daylight = new DirectionalLight(0xb9c4cd, 0.45);
@@ -111,7 +190,7 @@ export function createOfficeSet(): OfficeSet {
     for (const g of parts.glass) rainUniforms(g).uBright.value = 0.35 + 0.55 * next;
   }
 
-  function poseColleagues(shot: number, t: number, idle: number): void {
+  function poseColleagues(shot: string, t: number, idle: number): void {
     if (!parts) return;
     const { torsos, heads, hair, colleagueBase } = parts;
     colleagueBase.forEach((b, i) => {
@@ -125,6 +204,12 @@ export function createOfficeSet(): OfficeSet {
     torsos.instanceMatrix.needsUpdate = true;
     heads.instanceMatrix.needsUpdate = true;
     hair.instanceMatrix.needsUpdate = true;
+  }
+
+  /** How far the window plant has given up: a little more after every meeting. */
+  function plantWilt(shot: string): number {
+    const index = (OFFICE_SHOTS as readonly string[]).indexOf(shot);
+    return Math.min(0.25 + Math.max(index, 0) * 0.07, 1);
   }
 
   function posePlant(wilt: number): void {
@@ -161,8 +246,62 @@ export function createOfficeSet(): OfficeSet {
     parts.whiteboard.texture.needsUpdate = true;
   }
 
+  function poseProps(shot: string, t: number): void {
+    if (!props || !parts) return;
+    props.hazeMaterial.opacity = hazeDensity(shot);
+    // Grey Gentlemen: in the lift and among the desks in s03, writing in s09.
+    if (greys) {
+      const spots = shot === 's03'
+        ? [...greyGentlemen('s03', 'lift'), ...greyGentlemen('s03', 'floor')]
+        : greyGentlemen(shot, 'main');
+      greys.place(spots);
+      greys.seat(shot === 's05' ? GREY_SEATED : null);
+      greys.setFade(greyFade(shot));
+    }
+    props.liftLight.intensity = shot === 's03' ? 2.4 : 0.6;
+    // The voice switch and the grey sleeve.
+    const reach = sleeveReach(shot, t);
+    props.sleeve.visible = shot === 's05b';
+    const away = 1 - reach;
+    props.sleeve.position.set(
+      SWITCH.x - 0.06 - away * 0.25,
+      SWITCH.y - 0.02,
+      SWITCH.z + 0.04 + away * 0.35,
+    );
+    props.sleeve.rotation.set(0, Math.PI / 2 + 0.5 * (1 - reach), 0.12);
+    props.switchToggle.rotation.z = switchOff(shot, t) ? -0.5 : 0.5;
+    // Pizza: whole until the press has passed the middle, then in 64 slices.
+    const cut = pizzaCut(shot, t);
+    props.pizzaWhole.visible = cut.roller < 0.5;
+    props.pizzaSliced.visible = cut.roller >= 0.5;
+    props.press.visible = shot === 's05c';
+    props.hands.visible = shot === 's05c';
+    const pressX = PIZZA.x + 0.32 - 0.64 * cut.roller;
+    props.press.position.set(pressX, PIZZA.y, PIZZA.z + 0.05);
+    props.hands.position.set(pressX, PIZZA.y, PIZZA.z + 0.05);
+    props.insert.visible = shot === 's05c';
+    // Zine out of the printer and into the player's hand.
+    const z = zineOut(shot, t);
+    props.zine.visible = z.out > 0 || shot === 's09';
+    props.zine.position.set(
+      PRINTER.x,
+      PRINTER.cabinetY + 0.09 + z.lift * 0.12,
+      PRINTER.z - 0.16 - 0.16 * z.out - z.lift * 0.1,
+    );
+    props.zine.rotation.x = -0.25 * z.lift;
+    props.zineHand.visible = shot === 's09' && t > 0.4;
+    props.zineHand.position.copy(props.zine.position).add(new Vector3(0.1, 0.01, -0.02));
+    props.badgeDisplay.color.setHex(badgeState(shot, t) === 'red' ? 0xd03a2a : 0x8fa38f);
+    // The scarf colleague raises his hand; his screen goes dark at the click.
+    scarf?.setArmRaise('right', scarfHand(shot, t));
+    const screen = switchOff(shot, t) ? screens.suspended : scarfWork;
+    if (screen && parts.scarfScreen.map !== screen) {
+      parts.scarfScreen.map = screen;
+      parts.scarfScreen.needsUpdate = true;
+    }
+  }
+
   const set: OfficeSet = {
-    name: 'office',
     scene,
     camera,
     shots: OFFICE_SHOTS,
@@ -173,6 +312,9 @@ export function createOfficeSet(): OfficeSet {
       ctx = context;
       parts = buildOffice(context.quality);
       scene.add(parts.root);
+      props = buildProps(parts.root, context.quality);
+      greys = createGreyGentlemen(6);
+      parts.root.add(greys.standing, greys.seated);
       const renderer: WebGLRenderer = context.renderer;
       const pmrem = new PMREMGenerator(renderer);
       const room = new RoomEnvironment();
@@ -203,15 +345,22 @@ export function createOfficeSet(): OfficeSet {
         sun.shadow.radius = 4;
       }
       scene.add(hemi, sun, sun.target, daylight, daylight.target);
-      calendarTex = parts.playerScreen.map;
       const scale = context.quality === 'low' ? 0.5 : 1;
-      replyTex = toTexture(autoReplyScreen(Math.round(640 * scale), Math.round(400 * scale)));
-      if (!calendarTex) calendarTex = toTexture(calendarScreen());
+      const w = Math.round(640 * scale);
+      const h = Math.round(400 * scale);
+      screens.calendar = parts.playerScreen.map ?? toTexture(calendarScreen(w, h));
+      screens.itnotice = toTexture(itNoticeScreen(w, h));
+      screens.autoreply = toTexture(autoReplyScreen(w, h));
+      screens.suspended = toTexture(
+        suspendedScreen(Math.round(512 * scale), Math.round(320 * scale)),
+      );
+      scarfWork = parts.scarfScreen.map;
 
-      const [chairResult, playerResult, managerResult] = await Promise.allSettled([
+      const [chairResult, playerResult, managerResult, scarfResult] = await Promise.allSettled([
         new GLTFLoader().loadAsync(`${context.baseUrl}${OFFICE_CHAIR_URL}`),
         loadBuilder(context.baseUrl, true),
         loadBuilder(context.baseUrl, false, { body: [0.4, 0.41, 0.44], glow: 0x1a1a1a }, 0.7),
+        loadBuilder(context.baseUrl, true, { body: [0.62, 0.62, 0.64], glow: 0x2a2a2a }),
       ]);
       if (chairResult.status === 'fulfilled') {
         let source: Mesh | null = null;
@@ -235,8 +384,8 @@ export function createOfficeSet(): OfficeSet {
         }
       } else {
         // Fallback chair: seat and back boxes, so the floor never looks empty.
-        const grey = new MeshStandardMaterial({ color: 0x3a3c3f, roughness: 0.8 });
-        chairs = instances(boxAt(0.5, 0.5, 0.5), grey, parts.chairSlots, 'office-chairs-fallback');
+        const greyBox = new MeshStandardMaterial({ color: 0x3a3c3f, roughness: 0.8 });
+        chairs = instances(boxAt(0.5, 0.5, 0.5), greyBox, parts.chairSlots, 'office-chairs-fb');
         parts.root.add(chairs);
       }
       if (playerResult.status === 'fulfilled') {
@@ -253,20 +402,45 @@ export function createOfficeSet(): OfficeSet {
         manager.object.rotation.y = spot.yaw;
         parts.root.add(manager.object);
       }
+      if (scarfResult.status === 'fulfilled') {
+        scarf = scarfResult.value;
+        const seat = seatOf(deskPlaces()[SCARF_DESK]);
+        scarf.object.position.set(seat.x, 0.5 - scarf.hipHeightM + 0.1, seat.z - 0.02);
+        scarf.object.rotation.y = seat.yaw;
+        parts.root.add(scarf.object);
+        scarf.update(0);
+        const neck = scarf.model.joints.head?.getWorldPosition(new Vector3());
+        if (neck) {
+          const wool = new MeshStandardMaterial({ color: 0x3c3e41, roughness: 1 });
+          const loop = new InstancedMesh(boxAt(0.2, 0.06, 0.16), wool, 2);
+          loop.setMatrixAt(0, placeMatrix({ x: neck.x, y: neck.y - 0.13, z: neck.z }, m));
+          const tail: Place = { x: neck.x + 0.05, y: neck.y - 0.3, z: neck.z - 0.07 };
+          loop.setMatrixAt(1, placeMatrix({ ...tail, sy: 3.2, sx: 0.4 }, m));
+          loop.name = 'office-scarf';
+          loop.castShadow = true;
+          parts.root.add(loop);
+        }
+      }
       set.seek(cursor.shot, cursor.t);
     },
 
-    seek(shot: number, t: number): void {
+    seek(shot: string, t: number, durationS?: number): void {
       cursor.shot = shot;
       cursor.t = t;
       const reduced = ctx?.reducedMotion ?? false;
-      const key = cameraAt(shot, t, reduced);
-      const shake = deskShake(shot, t);
-      camera.position.set(key.pos[0] + shake * 0.4, key.pos[1] + shake, key.pos[2]);
-      camera.lookAt(key.target[0], key.target[1], key.target[2]);
-      if (camera.fov !== key.fov) {
-        camera.fov = key.fov;
-        camera.updateProjectionMatrix();
+      const planned = OFFICE_SHOT_SECONDS[shot as keyof typeof OFFICE_SHOT_SECONDS] ?? 5;
+      const length = durationS ?? planned;
+      const key = cameraKey(shot, MAIN_PANEL[shot] ?? 'main');
+      if (OFFICE_CAMERA[key]) {
+        const pose = cameraAt(key, t, reduced);
+        const shake = reduced ? 0 : deskShake(shot, t);
+        camera.position.set(pose.pos[0] + shake * 0.4, pose.pos[1] + shake, pose.pos[2]);
+        camera.up.set(...(pose.up ?? [0, 1, 0]));
+        camera.lookAt(pose.target[0], pose.target[1], pose.target[2]);
+        if (camera.fov !== pose.fov) {
+          camera.fov = pose.fov;
+          camera.updateProjectionMatrix();
+        }
       }
       if (!parts) return;
       setLights(lightLevel(shot, t, reduced));
@@ -274,16 +448,19 @@ export function createOfficeSet(): OfficeSet {
       parts.hourHand.rotation.z = -hands.hour;
       parts.minuteHand.rotation.z = -hands.minute;
       poseColleagues(shot, t, clock);
-      posePlant(plantWilt(shot, t));
+      posePlant(plantWilt(shot));
       const page = monitorPage(shot);
-      const map = page === 'calendar' ? calendarTex : replyTex;
+      const map = screens[page];
       if (map && parts.playerScreen.map !== map) {
         parts.playerScreen.map = map;
         parts.playerScreen.needsUpdate = true;
       }
-      if (player) player.object.visible = playerSeated(shot);
-      parts.playerChair.rotation.y = (shot === 9 ? Math.PI * 0.15 : 0) + chairSpin(shot, t);
-      const open = liftOpen(shot, t);
+      if (player) {
+        player.object.visible = playerSeated(shot);
+        player.setHeadTurn(playerHeadTurn(shot, t), 0);
+      }
+      parts.playerChair.rotation.y = (shot === 's09' ? Math.PI * 0.15 : 0) + chairSpin(shot, t);
+      const open = liftOpen(shot, t, length);
       parts.liftLeft.position.x = -4.5 - 0.275 - open * 0.5;
       parts.liftRight.position.x = -4.5 + 0.275 + open * 0.5;
       const glow = phoneGlow(shot, t);
@@ -291,8 +468,9 @@ export function createOfficeSet(): OfficeSet {
       (parts.glow.material as MeshBasicMaterial).opacity = glow;
       const buzz = phoneBuzz(shot, t);
       parts.phone.position.x = parts.glow.position.x + buzz;
-      parts.mug.position.y = 0.74 + Math.abs(shake) * 0.6;
+      parts.mug.position.y = 0.74 + Math.abs(deskShake(shot, t)) * 0.6;
       updateWhiteboard(chartProgress(shot, t));
+      poseProps(shot, t);
     },
 
     update(dt: number): void {
@@ -301,28 +479,132 @@ export function createOfficeSet(): OfficeSet {
       for (const g of parts.glass) rainUniforms(g).uTime.value = clock;
       player?.update(dt);
       manager?.update(dt);
+      scarf?.update(dt);
+      greys?.update(clock);
       poseColleagues(cursor.shot, cursor.t, clock);
-      // One tube is dying: it drops out now and then (not with reduced motion).
-      const flick = !ctx?.reducedMotion && hash2(Math.floor(clock * 12), 7, 3) > 0.93;
+      // One tube is dying: it drops out at most once in 1.25 s (never with reduced motion).
+      const beat = Math.floor(clock / 1.25);
+      const flick = !ctx?.reducedMotion && hash2(beat, 7, 3) > 0.6 && clock % 1.25 < 0.06;
       const broken = parts.brokenPanel.material as MeshBasicMaterial;
       broken.color.copy(parts.panels.color).multiplyScalar(flick && level > 0.5 ? 0.25 : 1);
     },
 
-    setAspect(aspect: number): void {
-      camera.aspect = aspect;
-      camera.updateProjectionMatrix();
+    panelCamera(shot: string, panel: string, t: number, aspect: number): PerspectiveCamera {
+      const key = cameraKey(shot, panel);
+      let cam = panelCameras.get(key);
+      if (!cam) {
+        cam = new PerspectiveCamera(50, aspect, 0.05, 80);
+        panelCameras.set(key, cam);
+      }
+      const pose = cameraAt(key, t, ctx?.reducedMotion ?? false);
+      const shake = ctx?.reducedMotion ? 0 : deskShake(shot, t);
+      cam.position.set(pose.pos[0] + shake * 0.4, pose.pos[1] + shake, pose.pos[2]);
+      cam.up.set(...(pose.up ?? [0, 1, 0]));
+      cam.lookAt(pose.target[0], pose.target[1], pose.target[2]);
+      if (cam.fov !== pose.fov || Math.abs(cam.aspect - aspect) > 1e-4) {
+        cam.fov = pose.fov;
+        cam.aspect = aspect;
+        cam.updateProjectionMatrix();
+      }
+      cam.updateMatrixWorld();
+      return cam;
+    },
+
+    anchor(id: string, shot: string, panel: string): Anchor | null {
+      if (!parts) return null;
+      const head = (figure: Figure | null, lift = 0.05): Anchor | null => {
+        const bone = figure?.model.joints.head;
+        if (!bone || !figure?.object.visible) return null;
+        const p = bone.getWorldPosition(new Vector3());
+        p.y += lift;
+        return { position: p, radiusM: 0.14, face: true };
+      };
+      switch (id) {
+        case 'MANAGER':
+          if (shot === 's05c') {
+            const hands = new Vector3(PIZZA.x, PIZZA.y + 0.12, PIZZA.z - 0.28);
+            return { position: hands, radiusM: 0.05 };
+          }
+          return head(manager);
+        case 'COLLEAGUE':
+          if (shot === 's05c' && panel === 'insert') {
+            const p = props?.insert.position.clone() ?? new Vector3();
+            return { position: p.add(new Vector3(0, -0.22, 0)), radiusM: 0.06 };
+          }
+          return { position: parts.meetingHeads[0].clone(), radiusM: 0.13, face: true };
+        case 'COLLEAGUE_2':
+          return { position: parts.meetingHeads[1].clone(), radiusM: 0.13, face: true };
+        case 'GREY_SEATED':
+          return {
+            position: new Vector3(GREY_SEATED.x, 1.36, GREY_SEATED.z),
+            radiusM: 0.16,
+            face: true,
+          };
+        case 'SCARF':
+          return head(scarf, 0.08);
+        case 'SCARF_SCREEN': {
+          const top = parts.scarfScreenAt.clone().add(new Vector3(0, 0.18, 0));
+          return { position: top, radiusM: 0.05 };
+        }
+        case 'PLAYER':
+          return head(player);
+        case 'MONITOR': {
+          const d = deskPlaces()[PLAYER_DESK];
+          const z = d.rowZ + d.side * 0.191;
+          return { position: new Vector3(d.x + 0.12, 1.07, z), radiusM: 0.12 };
+        }
+        case 'BADGE':
+          return { position: new Vector3(BADGE.x, BADGE.y, BADGE.z), radiusM: 0.05 };
+        case 'MANAGER_EXIT':
+          // Off the left edge of s09: the tail leaves the panel towards the meeting room.
+          return { position: new Vector3(-0.5, 2.55, 5.4), radiusM: 0.1 };
+        default:
+          return null;
+      }
+    },
+
+    faces(shot: string, panel: string): readonly string[] {
+      return FACES[cameraKey(shot, panel)] ?? [];
+    },
+
+    page(shot: string, panel: string, t: number, timed?: TimedShot): HTMLElement | null {
+      if (shot === 'mg1' || shot === 'mg1r') {
+        decline ??= createDeclinePage();
+        decline.update(t, shot === 'mg1r');
+        return decline.element;
+      }
+      if (shot === 's09b') {
+        field.current = timed ?? null;
+        guide ??= createFieldGuide(() => field.current ?? undefined);
+        guide.update(t);
+        return panel === 'strip' ? guide.strip : guide.back;
+      }
+      if (shot === 's09c') {
+        cover ??= createZineCover();
+        return cover;
+      }
+      return null;
     },
 
     dispose(): void {
       player?.dispose();
       manager?.dispose();
+      scarf?.dispose();
       player = null;
       manager = null;
+      scarf = null;
+      greys?.dispose();
+      greys = null;
       if (parts) {
-        const extra = [replyTex, calendarTex, ...parts.textures].filter((x): x is Texture => !!x);
+        const extra = [
+          ...Object.values(screens),
+          ...parts.textures,
+          ...(props?.textures ?? []),
+        ].filter((x): x is Texture => !!x);
         disposeTree(parts.root, extra);
       }
       chairs = null;
+      props = null;
       env?.dispose();
       env = null;
       // The shadow map's depth texture is not freed with its render target.
@@ -331,10 +613,57 @@ export function createOfficeSet(): OfficeSet {
       scene.environment = null;
       scene.clear();
       parts = null;
+      decline?.element.remove();
+      guide?.strip.remove();
+      guide?.back.remove();
+      cover?.remove();
+      decline = null;
+      guide = null;
+      cover = null;
     },
   };
   return set;
 }
 
-/** Engine entry: the office as a studio CinematicScene (shots 1 to 9). */
-export const createScene: SceneFactory = adaptSeekSet('office', createOfficeSet);
+/** Engine entry: the office as a studio CinematicScene (chapter 1 of intro v2). */
+export const createScene: SceneFactory = (): CinematicScene => {
+  const set = createOfficeSet();
+  let ctx: EngineContext | null = null;
+  return {
+    id: 'office',
+    camera: set.camera,
+    scene: set.scene,
+    exposure: set.exposure,
+    async init(context: EngineContext): Promise<void> {
+      ctx = context;
+      await set.load({
+        renderer: context.renderer,
+        baseUrl: context.assetBaseUrl,
+        quality: context.quality,
+        reducedMotion: context.reducedMotion,
+      });
+    },
+    update(timeS: number, dt: number): void {
+      if (!ctx) return;
+      const { shot, localS } = ctx.locate(timeS);
+      set.seek(shot.id, localS, shot.durationS);
+      set.update(dt);
+    },
+    panelCamera(shotId, panelId, localS, aspect): PerspectiveCamera | null {
+      try {
+        return set.panelCamera(shotId, panelId, localS, aspect);
+      } catch {
+        return null;
+      }
+    },
+    anchor: (id, shotId, panelId) => set.anchor(id, shotId, panelId),
+    faces: (shotId, panelId) => set.faces(shotId, panelId),
+    page(shotId, panelId, localS): HTMLElement | null {
+      const timed = ctx?.shots.find((shot) => shot.id === shotId);
+      return set.page(shotId, panelId, localS, timed);
+    },
+    dispose(): void {
+      set.dispose();
+    },
+  };
+};

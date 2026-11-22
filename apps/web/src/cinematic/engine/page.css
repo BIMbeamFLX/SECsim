@@ -1,0 +1,139 @@
+/* Comic pages of the studio stage: panel frames, still panels, DOM panels, leaving pages. */
+.cin-page,
+.cin-page-panels,
+.cin-page-leaving {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.cin-panel {
+  position: absolute;
+  box-sizing: border-box;
+  overflow: hidden;
+  box-shadow: 0 0 0 var(--cin-frame, 2px) #141414;
+}
+
+.cin-panel-borderless {
+  box-shadow: none;
+}
+
+.cin-panel-round {
+  border-radius: 50%;
+}
+
+.cin-panel-play {
+  box-shadow:
+    0 0 0 calc(var(--cin-frame, 2px) + 2px) #f7931a,
+    0 0 22px 4px rgb(247 147 26 / 55%);
+  animation: cin-play-glow 1.6s ease-in-out infinite;
+}
+
+@keyframes cin-play-glow {
+  50% {
+    box-shadow:
+      0 0 0 calc(var(--cin-frame, 2px) + 2px) #f7931a,
+      0 0 34px 8px rgb(247 147 26 / 70%);
+  }
+}
+
+.cin-panel-still,
+.cin-panel-dom {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.cin-panel[hidden] {
+  display: none;
+}
+
+.cin-leave {
+  position: absolute;
+  inset: 0;
+  animation-fill-mode: forwards;
+  animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  transform-origin: left center;
+}
+
+.cin-leave-crossfade {
+  animation-name: cin-leave-fade;
+}
+
+.cin-leave-slide {
+  animation-name: cin-leave-slide;
+}
+
+.cin-leave-grow {
+  animation-name: cin-leave-grow;
+  transform-origin: center;
+}
+
+.cin-leave-break {
+  animation-name: cin-leave-break;
+  transform-origin: center;
+}
+
+.cin-leave-turn,
+.cin-leave-iris,
+.cin-leave-open {
+  animation-name: cin-leave-turn;
+}
+
+@keyframes cin-leave-fade {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes cin-leave-slide {
+  to {
+    transform: translateX(-104%);
+  }
+}
+
+@keyframes cin-leave-grow {
+  to {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+}
+
+@keyframes cin-leave-break {
+  30% {
+    transform: scale(1.02) rotate(-1deg);
+    filter: brightness(1.6) sepia(1) saturate(4) hue-rotate(-12deg);
+  }
+  to {
+    transform: scale(1.12) rotate(2deg);
+    opacity: 0;
+  }
+}
+
+@keyframes cin-leave-turn {
+  to {
+    transform: perspective(1600px) rotateY(-100deg);
+    opacity: 0.2;
+  }
+}
+
+.cin-snap {
+  position: absolute;
+  inset: 0;
+  background: var(--cin-paper, #efebe3);
+}
+
+.cin-snap > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cin-panel-play {
+    animation: none;
+  }
+}

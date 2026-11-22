@@ -5,7 +5,7 @@ import type { WorldHost } from '../src/cinematic/engine/types';
 import type { HandoverTarget } from '../src/cinematic/scenes/arrival/handover';
 import { mergeStaticMeshes } from '../src/cinematic/scenes/arrival/merge';
 import { arrivalHooks, arrivalPlan, isArrivalHost } from '../src/cinematic/scenes/arrival/plan';
-import { ARRIVAL_START_S, ARRIVAL_SUBTITLES } from '../src/cinematic/scenes/arrival/script';
+import { ARRIVAL_SUBTITLES } from '../src/cinematic/scenes/arrival/script';
 import { packingCut } from '../src/cinematic/scenes/packing';
 import { INTRO_SHOTS } from '../src/cinematic/shots';
 import type { Road, WorldLocation } from '../src/world/format';
@@ -65,14 +65,19 @@ function arrivalHost(calls: string[]): WorldHost {
 describe('intro integration', () => {
   it('shows the arrival subtitles at the times of the arrival script', () => {
     const timeline = buildTimeline(INTRO_SHOTS);
+    // The act starts with its first shot on the timeline (s20), wherever chapter 1 ends.
+    const actStart = timeline.shots.find((shot) => shot.scene === 'arrival')?.startS ?? 0;
     for (const line of ARRIVAL_SUBTITLES) {
-      const middle = ARRIVAL_START_S + (line.startS + line.endS) / 2;
+      const middle = actStart + (line.startS + line.endS) / 2;
       expect(subtitleAt(timeline, middle)?.text).toBe(line.text);
     }
   });
 
-  it('holds the first shot until the studio sets are built', () => {
-    expect(INTRO_SHOTS[0].waitAll).toBe(true);
+  it('opens on the card without 3D and holds the first office shot for the studio sets', () => {
+    expect(INTRO_SHOTS[0].scene).toBe('card');
+    expect(INTRO_SHOTS[0].waitAll).toBeUndefined();
+    expect(INTRO_SHOTS[1].waitAll).toBe(true);
+    expect(INTRO_SHOTS[1].hold).toBe('hold.clockin');
     expect(INTRO_SHOTS.filter((shot) => shot.waitAll)).toHaveLength(1);
   });
 

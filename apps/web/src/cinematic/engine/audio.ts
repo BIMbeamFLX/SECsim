@@ -3,12 +3,14 @@
  * the first user gesture (autoplay rule), crossfades between beds, can be muted.
  */
 import { createRng, type Rng } from '../../util/random';
-import type { AmbienceName } from './types';
+import type { AmbienceName, SfxName } from './types';
 
 /** Overall level; the beds are meant to sit under dialogue and the later music. */
 const MASTER_GAIN = 0.22;
 /** Crossfade between beds, seconds. */
 const FADE_S = 1.4;
+/** Level of one-shot sounds relative to the master. */
+const SFX_GAIN = 1.6;
 
 /** The ambience player. */
 export interface Ambience {
@@ -17,6 +19,8 @@ export interface Ambience {
   unlock(): void;
   setBed(name: AmbienceName): void;
   setMuted(muted: boolean): void;
+  /** Play a one-shot sound now (tick, buzz, chime ...); silent before unlock() or muted. */
+  play(name: SfxName): void;
   /** Schedule one-off sounds such as gull calls. */
   update(dt: number): void;
   dispose(): void;
@@ -164,9 +168,118 @@ export function createAmbience(startMuted = false): Ambience {
     osc.stop(now + 0.4);
   }
 
+  /** A short envelope on a gain node: attack to peak, exponential decay to silence. */
+  function env(gain: GainNode, at: number, peak: number, attack: number, decay: number): void {
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.exponentialRampToValueAtTime(peak, at + attack);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + attack + decay);
+  }
+
+  /** A tone burst. */
+  function blip(type: OscillatorType, hz: number, at: number, peak: number, decay: number,
+    toHz?: number): void {
+    if (!context || !master) return;
+    const osc = context.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(hz, at);
+    if (toHz) osc.frequency.exponentialRampToValueAtTime(toHz, at + decay);
+    const gain = context.createGain();
+    env(gain, at, peak * SFX_GAIN, 0.004, decay);
+    osc.connect(gain).connect(master);
+    osc.start(at);
+    osc.stop(at + decay + 0.05);
+  }
+
+  /** A filtered noise burst. */
+  function hiss(type: BiquadFilterType, hz: number, at: number, peak: number, decay: number,
+    toHz?: number): void {
+    if (!context || !master || !white) return;
+    const source = context.createBufferSource();
+    source.buffer = white;
+    const filter = context.createBiquadFilter();
+    filter.type = type;
+    filter.frequency.setValueAtTime(hz, at);
+    if (toHz) filter.frequency.exponentialRampToValueAtTime(toHz, at + decay);
+    const gain = context.createGain();
+    env(gain, at, peak * SFX_GAIN, 0.003, decay);
+    source.connect(filter).connect(gain).connect(master);
+    source.start(at, rng.range(0, 2));
+    source.stop(at + decay + 0.05);
+  }
+
+  /** The one-shot sounds of the intro, all procedural. */
+  function oneShot(name: SfxName): void {
+    if (!context) return;
+    const t = context.currentTime + 0.005;
+    switch (name) {
+      case 'tick':
+        hiss('highpass', 2500, t, 0.18, 0.025);
+        blip('sine', 1900, t, 0.06, 0.03);
+        break;
+      case 'buzz':
+        blip('square', 118, t, 0.05, 0.22);
+        blip('sawtooth', 236, t, 0.03, 0.18);
+        break;
+      case 'chime':
+        blip('sine', 1047, t, 0.1, 0.6);
+        blip('sine', 784, t + 0.18, 0.1, 0.8);
+        break;
+      case 'pop':
+        for (const k of [0, 0.09, 0.18]) hiss('bandpass', 750, t + k, 0.3, 0.05);
+        break;
+      case 'click':
+        hiss('highpass', 3200, t, 0.25, 0.012);
+        blip('sine', 220, t, 0.12, 0.03);
+        break;
+      case 'chunk':
+        blip('sine', 95, t, 0.3, 0.12, 50);
+        hiss('bandpass', 420, t, 0.3, 0.07);
+        hiss('highpass', 1800, t + 0.09, 0.2, 0.03);
+        break;
+      case 'printer':
+        for (let i = 0; i < 16; i += 1) hiss('bandpass', 1300, t + i * 0.04, 0.12, 0.025);
+        break;
+      case 'beep':
+        blip('square', 1400, t, 0.05, 0.11);
+        blip('square', 700, t + 0.15, 0.05, 0.16);
+        break;
+      case 'klonk':
+        blip('sine', 72, t, 0.35, 0.22, 48);
+        hiss('lowpass', 320, t, 0.25, 0.14);
+        break;
+      case 'whirr':
+        hiss('bandpass', 600, t, 0.12, 0.9, 260);
+        break;
+      case 'cough':
+        hiss('lowpass', 900, t, 0.35, 0.12);
+        hiss('lowpass', 800, t + 0.22, 0.32, 0.14);
+        break;
+      case 'ding':
+        blip('sine', 1319, t, 0.12, 0.9);
+        break;
+      case 'phone':
+        for (const k of [0, 0.12, 0.24, 0.36]) blip('square', 175, t + k, 0.04, 0.09);
+        break;
+      case 'rattle':
+        for (let i = 0; i < 6; i += 1) hiss('bandpass', 2200, t + i * 0.05, 0.18, 0.02);
+        break;
+      case 'flip':
+        hiss('highpass', 1200, t, 0.16, 0.18, 4000);
+        break;
+    }
+  }
+
   return {
     get muted(): boolean {
       return muted;
+    },
+    play(name: SfxName): void {
+      if (!context || !master || muted) return;
+      try {
+        oneShot(name);
+      } catch {
+        // A sound that cannot be scheduled (closed context) is simply skipped.
+      }
     },
     unlock(): void {
       if (context) {

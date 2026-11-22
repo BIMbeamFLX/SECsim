@@ -1,0 +1,527 @@
+/**
+ * Lettering of the comic (INTRO.md section 6.4): speech balloons with a tail to the speaker,
+ * thought clouds, jagged announcement balloons, dashed muffled and whisper balloons, napkins,
+ * caption and quote boxes, sound words, handwritten labels with a pointer and crisp DOM signs.
+ * Balloons grow with their text, take the first free slot around their anchor (above left,
+ * above right, left, right, below) in reading order and keep every face circle free. Every
+ * balloon and caption is mirrored into one polite live region. The placement maths at the top
+ * is pure and tested in Node.
+ */
+import './lettering.css';
+import { WRAP_LIMITS } from '../script/layout';
+import type { LineType } from '../script/lines';
+import type { TextPlace } from './types';
+
+/** A rectangle in CSS pixels. */
+export interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** A circle in CSS pixels: a face balloons keep free. */
+export interface Circle {
+  x: number;
+  y: number;
+  r: number;
+}
+
+/** Slots around an anchor, in the order a balloon tries them. */
+export const SLOT_ORDER = ['above-left', 'above-right', 'left', 'right', 'below'] as const;
+
+/** A slot around an anchor. */
+export type Slot = (typeof SLOT_ORDER)[number];
+
+/** Labels point at a prop from the side first. */
+export const LABEL_SLOTS: readonly Slot[] = ['right', 'above-right', 'below', 'left', 'above-left'];
+
+/** Types drawn by the lettering; the others are drawn by their own pages (phone, zine). */
+export const LETTERED_TYPES: ReadonlySet<LineType> = new Set<LineType>([
+  'balloon',
+  'thought',
+  'pa',
+  'whisper',
+  'muffled',
+  'napkin',
+  'caption',
+  'quote',
+  'source',
+  'label',
+  'sfx',
+  'verb',
+  'sign',
+]);
+
+/** Area two boxes share. */
+export function overlapArea(a: Box, b: Box): number {
+  const w = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+  const h = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+  return w > 0 && h > 0 ? w * h : 0;
+}
+
+/** True if a circle and a box overlap. */
+export function circleHitsBox(c: Circle, b: Box): boolean {
+  const nx = Math.min(Math.max(c.x, b.x), b.x + b.width);
+  const ny = Math.min(Math.max(c.y, b.y), b.y + b.height);
+  return (c.x - nx) ** 2 + (c.y - ny) ** 2 < c.r * c.r;
+}
+
+/** Box of a slot: the balloon sits beside the anchor's circle with a gap for the tail. */
+export function slotBox(
+  slot: Slot,
+  size: { width: number; height: number },
+  anchor: { x: number; y: number },
+  radius: number,
+  gap: number,
+): Box {
+  const { width, height } = size;
+  const reach = radius + gap;
+  switch (slot) {
+    case 'above-left':
+      return { x: anchor.x - width + radius * 0.4, y: anchor.y - reach - height, width, height };
+    case 'above-right':
+      return { x: anchor.x - radius * 0.4, y: anchor.y - reach - height, width, height };
+    case 'left':
+      return { x: anchor.x - reach - width, y: anchor.y - height * 0.7, width, height };
+    case 'right':
+      return { x: anchor.x + reach, y: anchor.y - height * 0.7, width, height };
+    default:
+      return { x: anchor.x - width / 2, y: anchor.y + reach, width, height };
+  }
+}
+
+/** Move a box inside a frame (with a margin); a box larger than the frame keeps its top left. */
+export function clampInside(box: Box, frame: Box, margin: number): Box {
+  const x = Math.min(Math.max(box.x, frame.x + margin), frame.x + frame.width - margin - box.width);
+  const y = Math.min(
+    Math.max(box.y, frame.y + margin),
+    frame.y + frame.height - margin - box.height,
+  );
+  return {
+    ...box,
+    x: Number.isFinite(x) ? Math.max(x, frame.x) : box.x,
+    y: Number.isFinite(y) ? Math.max(y, frame.y) : box.y,
+  };
+}
+
+/** Result of a balloon placement. */
+export interface Placement {
+  box: Box;
+  slot: Slot | 'fallback';
+  /** Area the box covers on faces and taken boxes; 0 for a clean slot. */
+  cost: number;
+}
+
+/**
+ * Place a balloon next to its anchor: the first slot inside the panel that covers no face and
+ * no balloon placed before it; else the slot that covers least. Without an anchor the balloon
+ * goes to the top left of the panel.
+ */
+export function placeBalloon(
+  size: { width: number; height: number },
+  anchor: { x: number; y: number } | null,
+  radius: number,
+  panel: Box,
+  faces: readonly Circle[],
+  taken: readonly Box[],
+  gap = 18,
+  margin = 8,
+  order: readonly Slot[] = SLOT_ORDER,
+): Placement {
+  if (!anchor) {
+    const box = clampInside({ x: panel.x + margin, y: panel.y + margin, ...size }, panel, margin);
+    return { box, slot: 'fallback', cost: taken.reduce((s, t) => s + overlapArea(box, t), 0) };
+  }
+  let best: Placement | null = null;
+  for (const slot of order) {
+    const box = clampInside(slotBox(slot, size, anchor, radius, gap), panel, margin);
+    let cost = 0;
+    for (const face of faces) {
+      if (circleHitsBox(face, box)) cost += Math.PI * face.r * face.r;
+    }
+    for (const other of taken) cost += overlapArea(box, other);
+    if (cost === 0) return { box, slot, cost };
+    if (!best || cost < best.cost) best = { box, slot, cost };
+  }
+  return best as Placement;
+}
+
+/** Box of a caption at a place of its panel; it moves on past boxes already there. */
+export function placeCaption(
+  size: { width: number; height: number },
+  panel: Box,
+  place: TextPlace,
+  taken: readonly Box[],
+  margin = 10,
+): Box {
+  const left = panel.x + margin;
+  const right = panel.x + panel.width - margin - size.width;
+  const centreX = panel.x + (panel.width - size.width) / 2;
+  const top = panel.y + margin;
+  const bottom = panel.y + panel.height - margin - size.height;
+  const centreY = panel.y + (panel.height - size.height) / 2;
+  const x = place.endsWith('left') ? left : place.endsWith('right') ? right : centreX;
+  const fromBottom = place.startsWith('bottom');
+  let y = place.startsWith('top') ? top : fromBottom ? bottom : centreY;
+  let box: Box = { x, y, ...size };
+  for (let i = 0; i < 6 && taken.some((t) => overlapArea(box, t) > 0); i += 1) {
+    y += (fromBottom ? -1 : 1) * (size.height + 6);
+    box = { x, y, ...size };
+  }
+  return box;
+}
+
+/** Rotation of a sound word in degrees, -8 to 8, fixed per key. */
+export function sfxRotation(key: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i += 1) {
+    h ^= key.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return ((h >>> 0) / 4294967295) * 16 - 8;
+}
+
+/** Point on the edge of a box towards a target (the root of a tail). */
+export function edgePoint(box: Box, target: { x: number; y: number }): { x: number; y: number } {
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  const dx = target.x - cx;
+  const dy = target.y - cy;
+  const sx = dx === 0 ? Infinity : box.width / 2 / Math.abs(dx);
+  const sy = dy === 0 ? Infinity : box.height / 2 / Math.abs(dy);
+  const s = Math.min(sx, sy, 1);
+  return { x: cx + dx * s * 0.94, y: cy + dy * s * 0.94 };
+}
+
+/** One text to letter this frame. */
+export interface LetterInput {
+  key: string;
+  type: LineType;
+  text: string;
+  speaker: string | null;
+  /** Panel rectangle on screen, CSS pixels. */
+  panel: Box;
+  /** Projected anchor in CSS pixels, or null. */
+  anchor: { x: number; y: number } | null;
+  /** Radius of the anchor's head or prop in pixels. */
+  anchorR: number;
+  faces: readonly Circle[];
+  place: TextPlace | null;
+  pos: readonly [number, number] | null;
+  /** The balloon switched off: grey and empty. */
+  off: boolean;
+  /** Source line under a quote. */
+  credit: string | null;
+}
+
+/** The lettering layer. */
+export interface Lettering {
+  readonly root: HTMLDivElement;
+  /** Show exactly these texts (in reading order); returns their keys. */
+  update(items: readonly LetterInput[], reducedMotion: boolean): string[];
+  clear(): void;
+  /** A copy of the lettering for a leaving page. */
+  snapshot(): HTMLElement;
+  dispose(): void;
+}
+
+interface Item {
+  el: HTMLDivElement;
+  text: HTMLDivElement;
+  svg: SVGSVGElement | null;
+  size: { width: number; height: number };
+  box: Box | null;
+  placedAt: { x: number; y: number } | null;
+  panelKey: string;
+  content: string;
+  off: boolean;
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const BALLOONS: ReadonlySet<LineType> = new Set<LineType>([
+  'balloon',
+  'thought',
+  'pa',
+  'whisper',
+  'muffled',
+  'napkin',
+]);
+const CAPTIONS: ReadonlySet<LineType> = new Set<LineType>(['caption', 'quote', 'source', 'verb']);
+
+/** Path of a balloon body with its tail as one outline (rounded box plus wedge). */
+function balloonPath(box: Box, target: { x: number; y: number } | null, jagged: boolean): string {
+  const { x, y, width: w, height: h } = box;
+  const r = Math.min(h / 2, 22);
+  if (jagged) {
+    const points: string[] = [];
+    const cx = x + w / 2;
+    const cy = y + h / 2;
+    const n = 28;
+    for (let i = 0; i < n; i += 1) {
+      const a = (i / n) * Math.PI * 2;
+      const k = i % 2 === 0 ? 1.12 : 0.94;
+      points.push(`${(cx + Math.cos(a) * (w / 2 + 8) * k).toFixed(1)},` +
+        `${(cy + Math.sin(a) * (h / 2 + 8) * k).toFixed(1)}`);
+    }
+    return `M${points.join('L')}Z`;
+  }
+  return (
+    `M${x + r},${y}H${x + w - r}A${r},${r} 0 0 1 ${x + w},${y + r}V${y + h - r}` +
+    `A${r},${r} 0 0 1 ${x + w - r},${y + h}H${x + r}A${r},${r} 0 0 1 ${x},${y + h - r}` +
+    `V${y + r}A${r},${r} 0 0 1 ${x + r},${y}Z` +
+    (target ? tailPath(box, target) : '')
+  );
+}
+
+/** Wedge from the balloon edge to the target. */
+function tailPath(box: Box, target: { x: number; y: number }): string {
+  const root = edgePoint(box, target);
+  const dx = target.x - root.x;
+  const dy = target.y - root.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = (-dy / len) * 9;
+  const ny = (dx / len) * 9;
+  const f = (v: number): string => v.toFixed(1);
+  const c1 = `${f(root.x + dx * 0.55 + nx * 0.3)},${f(root.y + dy * 0.55 + ny * 0.3)}`;
+  const c2 = `${f(root.x + dx * 0.4 - nx * 0.4)},${f(root.y + dy * 0.4 - ny * 0.4)}`;
+  return (
+    `M${f(root.x + nx)},${f(root.y + ny)}Q${c1} ${f(target.x)},${f(target.y)}` +
+    `Q${c2} ${f(root.x - nx)},${f(root.y - ny)}Z`
+  );
+}
+
+/** Cloud outline of a thought balloon and its bubbles towards the target. */
+function thoughtShapes(box: Box, target: { x: number; y: number } | null): string {
+  const circles: string[] = [];
+  const bumps = Math.max(6, Math.round((box.width + box.height) / 28));
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  for (let i = 0; i < bumps; i += 1) {
+    const a = (i / bumps) * Math.PI * 2;
+    const px = cx + Math.cos(a) * (box.width / 2 + 2);
+    const py = cy + Math.sin(a) * (box.height / 2 + 2);
+    circles.push(`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${(14).toFixed(1)}"/>`);
+  }
+  circles.push(
+    `<rect x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" rx="16"/>`,
+  );
+  if (target) {
+    const root = edgePoint(box, target);
+    for (const [k, r] of [
+      [0.35, 7],
+      [0.65, 5],
+      [0.9, 3.5],
+    ] as const) {
+      const bx = root.x + (target.x - root.x) * k;
+      const by = root.y + (target.y - root.y) * k;
+      circles.push(`<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="${r}"/>`);
+    }
+  }
+  return circles.join('');
+}
+
+/** Pull the tail tip back from a face so it points at it without touching it. */
+function tailTarget(
+  anchor: { x: number; y: number },
+  radius: number,
+  box: Box,
+): { x: number; y: number } {
+  const root = edgePoint(box, anchor);
+  const dx = anchor.x - root.x;
+  const dy = anchor.y - root.y;
+  const len = Math.hypot(dx, dy);
+  if (len < 1) return anchor;
+  const keep = Math.max(len - radius * 1.05, Math.min(len, 14));
+  return { x: root.x + (dx / len) * keep, y: root.y + (dy / len) * keep };
+}
+
+/** Build the lettering layer inside the overlay root. */
+export function createLettering(parent: HTMLElement): Lettering {
+  const root = document.createElement('div');
+  root.className = 'cl-root';
+  const aria = document.createElement('div');
+  aria.className = 'cl-aria';
+  aria.setAttribute('role', 'status');
+  aria.setAttribute('aria-live', 'polite');
+  root.append(aria);
+  parent.append(root);
+  const items = new Map<string, Item>();
+
+  function create(input: LetterInput, reduced: boolean): Item {
+    const el = document.createElement('div');
+    el.className = `cl cl-${input.type}`;
+    el.dataset.key = input.key;
+    let svg: SVGSVGElement | null = null;
+    if (BALLOONS.has(input.type) || input.type === 'label') {
+      svg = document.createElementNS(SVG_NS, 'svg');
+      svg.setAttribute('class', 'cl-shape');
+      el.append(svg);
+    }
+    const text = document.createElement('div');
+    text.className = 'cl-text';
+    const limit = WRAP_LIMITS[input.type];
+    if (limit) text.style.maxWidth = `${(limit.cols * 0.56).toFixed(2)}em`;
+    text.textContent = input.text;
+    if (input.credit) {
+      const credit = document.createElement('span');
+      credit.className = 'cl-credit';
+      credit.textContent = input.credit;
+      text.append(credit);
+    }
+    el.append(text);
+    if (input.type === 'sfx' || input.type === 'verb') {
+      el.style.setProperty('--cl-rot', `${sfxRotation(input.key).toFixed(1)}deg`);
+      if (!reduced) el.classList.add('cl-pop');
+    }
+    root.append(el);
+    const size = { width: text.offsetWidth, height: text.offsetHeight };
+    if (!['sfx', 'verb', 'sign', 'source', 'label'].includes(input.type)) {
+      aria.textContent = input.speaker ? `${input.speaker}: ${input.text}` : input.text;
+    }
+    return {
+      el,
+      text,
+      svg,
+      size,
+      box: null,
+      placedAt: null,
+      panelKey: '',
+      content: input.text,
+      off: false,
+    };
+  }
+
+  function drawShape(item: Item, input: LetterInput, box: Box): void {
+    if (!item.svg) return;
+    const { panel } = input;
+    const svg = item.svg;
+    svg.setAttribute('width', `${panel.width}`);
+    svg.setAttribute('height', `${panel.height}`);
+    svg.style.left = `${panel.x}px`;
+    svg.style.top = `${panel.y}px`;
+    const local: Box = { ...box, x: box.x - panel.x, y: box.y - panel.y };
+    const anchor = input.anchor
+      ? tailTarget(
+          { x: input.anchor.x - panel.x, y: input.anchor.y - panel.y },
+          input.anchorR,
+          local,
+        )
+      : null;
+    let body: string;
+    if (input.type === 'thought') body = thoughtShapes(local, anchor);
+    else if (input.type === 'label') {
+      const from = edgePoint(local, anchor ?? { x: local.x, y: local.y + local.height });
+      body = anchor
+        ? `<path class="cl-pointer" d="M${from.x.toFixed(1)},${from.y.toFixed(1)}` +
+          `L${anchor.x.toFixed(1)},${anchor.y.toFixed(1)}"/>`
+        : '';
+    } else {
+      const path = balloonPath(local, input.type === 'napkin' ? null : anchor, input.type === 'pa');
+      const tail = input.type === 'pa' && anchor ? tailPath(local, anchor) : '';
+      body = `<path d="${path}${tail}"/>`;
+    }
+    if (input.type === 'label') svg.innerHTML = body;
+    else svg.innerHTML = `<g class="cl-stroke">${body}</g><g class="cl-fill">${body}</g>`;
+  }
+
+  return {
+    root,
+    update(inputs, reduced): string[] {
+      const seen = new Set<string>();
+      const taken: Box[] = [];
+      for (const input of inputs) {
+        if (!LETTERED_TYPES.has(input.type)) continue;
+        seen.add(input.key);
+        let item = items.get(input.key);
+        if (!item || item.content !== input.text) {
+          item?.el.remove();
+          item = create(input, reduced);
+          items.set(input.key, item);
+        }
+        if (item.off !== input.off) {
+          item.off = input.off;
+          item.el.classList.toggle('cl-off', input.off);
+        }
+        const panelKey = `${input.panel.x.toFixed(0)},${input.panel.y.toFixed(0)},` +
+          `${input.panel.width.toFixed(0)},${input.panel.height.toFixed(0)}`;
+        const moved =
+          !item.box ||
+          item.panelKey !== panelKey ||
+          (input.anchor !== null &&
+            item.placedAt !== null &&
+            Math.hypot(input.anchor.x - item.placedAt.x, input.anchor.y - item.placedAt.y) > 24);
+        let box = item.box;
+        if (moved || !box) {
+          box = layoutItem(input, item.size, taken);
+          item.box = box;
+          item.placedAt = input.anchor ? { ...input.anchor } : null;
+          item.panelKey = panelKey;
+          item.text.style.left = `${box.x.toFixed(1)}px`;
+          item.text.style.top = `${box.y.toFixed(1)}px`;
+        }
+        taken.push(box);
+        drawShape(item, input, box);
+      }
+      for (const [key, item] of items) {
+        if (seen.has(key)) continue;
+        item.el.remove();
+        items.delete(key);
+      }
+      return [...seen];
+    },
+    clear(): void {
+      for (const item of items.values()) item.el.remove();
+      items.clear();
+      aria.textContent = '';
+    },
+    snapshot(): HTMLElement {
+      const copy = root.cloneNode(true) as HTMLElement;
+      copy.querySelector('.cl-aria')?.remove();
+      copy.classList.add('cl-snapshot');
+      return copy;
+    },
+    dispose(): void {
+      root.remove();
+      items.clear();
+    },
+  };
+}
+
+/** Where a text goes: balloons by their anchor, boxes by their place, sound words by pos. */
+function layoutItem(
+  input: LetterInput,
+  size: { width: number; height: number },
+  taken: readonly Box[],
+): Box {
+  const { panel } = input;
+  if (BALLOONS.has(input.type) || input.type === 'label') {
+    const label = input.type === 'label';
+    const order = label ? LABEL_SLOTS : SLOT_ORDER;
+    const { anchor, anchorR, faces } = input;
+    return placeBalloon(size, anchor, anchorR, panel, faces, taken, label ? 26 : 18, 8, order).box;
+  }
+  if (CAPTIONS.has(input.type)) {
+    const place = input.place ?? (input.type === 'verb' ? 'top-left' : 'top-left');
+    return placeCaption(size, panel, place, taken);
+  }
+  if (input.pos) {
+    return clampInside(
+      {
+        x: panel.x + input.pos[0] * panel.width - size.width / 2,
+        y: panel.y + input.pos[1] * panel.height - size.height / 2,
+        ...size,
+      },
+      panel,
+      4,
+    );
+  }
+  if (input.anchor) {
+    return clampInside(
+      { x: input.anchor.x - size.width / 2, y: input.anchor.y - size.height / 2, ...size },
+      panel,
+      4,
+    );
+  }
+  return placeCaption(size, panel, input.place ?? 'center', taken);
+}

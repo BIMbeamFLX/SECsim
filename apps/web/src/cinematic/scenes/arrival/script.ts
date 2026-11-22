@@ -1,10 +1,9 @@
 /**
  * Act 4 of the intro as data (docs/INTRO.md shots 20 to 27): shot times, subtitles and cut
- * fades. Times are seconds from the start of the act (1:58 in the whole intro).
+ * fades. Times are seconds from the start of the act; the set takes the act's start from the
+ * timeline (its first shot, s20), so a longer chapter 1 moves it. Texts come from lines.ts.
  */
-
-/** Start of act 4 within the whole intro, seconds. */
-export const ARRIVAL_START_S = 118;
+import { lineText } from '../../script/text';
 
 /** One shot of act 4. */
 export interface ArrivalShot {
@@ -45,18 +44,13 @@ export const ARRIVAL_END_S = 47;
 
 /** Subtitle lines of the act; Gigi's lines are fiction and need his release. */
 export const ARRIVAL_SUBTITLES: readonly Subtitle[] = [
-  { speaker: 'GIGI', text: 'There you are. Welcome to Madeira.', startS: 10.6, endS: 14.6 },
-  { speaker: 'GIGI', text: 'Essentials first. Antennas are for later.', startS: 16.6, endS: 20.6 },
-  { speaker: 'GIGI', text: 'You drive. I navigate.', startS: 21.3, endS: 23.7 },
-  { speaker: 'GIGI', text: "I'm a terrible navigator.", startS: 24.3, endS: 26.8 },
-  { speaker: 'GIGI', text: 'Left. No. The other left.', startS: 27.6, endS: 30.3 },
-  { speaker: 'GIGI', text: 'That one was for much later.', startS: 34.0, endS: 36.2 },
-  {
-    speaker: 'GIGI',
-    text: 'Your flat is down there. Mind the trailer.',
-    startS: 43.2,
-    endS: 46.8,
-  },
+  { speaker: 'GIGI', text: lineText('arrival.s22.welcome'), startS: 10.6, endS: 14.6 },
+  { speaker: 'GIGI', text: lineText('arrival.s23.essentials'), startS: 16.6, endS: 20.6 },
+  { speaker: 'GIGI', text: lineText('mg5.pre'), startS: 21.3, endS: 23.7 },
+  { speaker: 'GIGI', text: lineText('arrival.s24.navigator'), startS: 24.3, endS: 26.8 },
+  { speaker: 'GIGI', text: lineText('arrival.s25a.left'), startS: 27.6, endS: 30.3 },
+  { speaker: 'GIGI', text: lineText('arrival.s25c.later'), startS: 34.0, endS: 36.3 },
+  { speaker: 'GIGI', text: lineText('arrival.s27.flat'), startS: 43.2, endS: 46.8 },
 ];
 
 /** The shot at time t, clamped to the act. */

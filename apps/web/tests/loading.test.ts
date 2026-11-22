@@ -37,8 +37,12 @@ function fakeRenderer(
 const ALL_READY: LoadReadiness = { host: true, studio: true, world: true, own: true };
 
 describe('intro load order', () => {
-  it('starts the first shot once the studio sets are built, without the world', () => {
-    const first = INTRO_SHOTS[0];
+  it('shows the card at once and starts the office once the studio sets are built', () => {
+    const card = INTRO_SHOTS[0];
+    expect(card.scene).toBe('card');
+    expect(canRunShot(card, { host: false, studio: false, world: false, own: true })).toBe(true);
+    const first = INTRO_SHOTS.find((shot) => shot.scene === 'office');
+    if (!first) throw new Error('no office shot');
     expect(first.waitAll).toBe(true);
     expect(canRunShot(first, { host: false, studio: true, world: false, own: true })).toBe(true);
     expect(canRunShot(first, { host: true, studio: false, world: true, own: true })).toBe(false);

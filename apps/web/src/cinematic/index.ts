@@ -4,25 +4,26 @@
  *
  * Sets register themselves by file: every module matching ./scenes/*.ts or
  * ./scenes/<name>/index.ts that exports `createScene(): CinematicScene` (or a default factory)
- * is filmed for the shots whose `scene` equals the set's id. Ids in the shot list: office,
- * packing, cabin, approach, arrival. Missing sets play as placeholders.
+ * is filmed for the shots whose `scene` equals the set's id. Ids in the shot list: card,
+ * office, packing, cabin, approach, arrival. Missing sets play as placeholders.
  *
- * Office frame assumed by the default tracks (metres, y up, floor at 0): the floor spans
- * x -10..10 (aisle along x at z 0) and z -6..6; windows on the north wall (z -6); meeting room
- * behind glass at the east end (x 6..10, z -6..-1); wall clock on the west wall at
- * (-9.95, 2.5, 0); the player's desk at (-2, 0, 2.2) with the phone at (-1.6, 0.76, 2); coffee
- * machine near (-9, 0, -4); lift doors in the south wall near x 8. Packing: bed centred at the
- * origin, suitcase top about 0.5 m high.
+ * Office frame (scenes/office/layout.ts; metres, y up, floor at 0): the floor spans x -10..10
+ * and z -6..6 with the main aisle along z near x -0.4; windows on the north (z -6) and west
+ * walls; meeting room behind glass in the north-east corner (x 5.6..10, z -6..-1.6); lift doors
+ * in the south wall at x -4.5 with the wall clock above them (y 2.48); the player's desk at
+ * x -2.6, z 3 with the phone at about (-3.05, 0.74, 3.05); kitchenette along the south wall
+ * west of the lift. Packing: bed centred at the origin, suitcase top about 0.5 m high.
  */
 import type { Quality } from '../config';
 import { createIntro, type Intro } from './engine/director';
-import { safeStorage, shouldPlayIntro } from './engine/storage';
-import type { SceneFactory } from './engine/types';
+import { comicEnabled, safeStorage, shouldPlayIntro } from './engine/storage';
+import type { IntroDebugApi, SceneFactory } from './engine/types';
 import { arrivalHooks } from './scenes/arrival/plan';
 import { INTRO_HANDOVER, INTRO_SHOTS, INTRO_WARM_VIEWS } from './shots';
 
 export { createIntro, type Intro, type IntroOptions } from './engine/director';
 export {
+  comicEnabled,
   hasSeenIntro,
   INTRO_STORAGE_KEY,
   introMode,
@@ -114,7 +115,12 @@ export async function startIntro(options: StartIntroOptions): Promise<Intro | nu
     gate: params.get('introgate') !== '0',
     muted: params.get('audio') === '0',
     reducedMotion,
+    comic: comicEnabled(options.search),
   });
   intro.start();
+  // QA handle before the game has loaded (window.__secsim.intro only exists after it).
+  if (params.has('introdebug')) {
+    (window as unknown as { __secsimIntro?: IntroDebugApi }).__secsimIntro = intro.api;
+  }
   return intro;
 }

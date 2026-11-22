@@ -1,128 +1,203 @@
 import { describe, expect, it } from 'vitest';
+import { layoutPanels } from '../src/cinematic/engine/page';
+import { buildTimeline } from '../src/cinematic/engine/timeline';
 import { createOfficeSet } from '../src/cinematic/scenes/office';
+import { seatedGeometry, standingGeometry } from '../src/cinematic/scenes/office/grey';
 import {
-  cameraAt,
-  chairSpin,
   CLOCK_JUMP_S,
+  cameraAt,
+  cameraKey,
+  chairSpin,
   clockHands,
   clockMinutes,
-  colleagues,
   COLLEAGUE_COUNT,
+  colleagues,
   deskPlaces,
+  greyFade,
+  greyGentlemen,
+  hazeDensity,
   headLift,
+  LIFT_CLOSE,
   liftOpen,
   lightLevel,
   MEETING,
+  maxFlashesPerSecond,
+  monitorPage,
   OFFICE_CAMERA,
   OFFICE_SHOT_SECONDS,
   OFFICE_SHOTS,
-  plantWilt,
   PLAYER_DESK,
+  phoneGlow,
   ROOM,
-  WHIP_S,
+  SCARF_DESK,
+  scarfHand,
+  SWITCH_CLICK_S,
+  switchOff,
+  TUBE_BLINKS,
 } from '../src/cinematic/scenes/office/layout';
+import { INTRO_SHOTS } from '../src/cinematic/shots';
 
 describe('office floor plan', () => {
-  it('has 42 desks and the player sits next to the aisle facing the lift wall', () => {
+  it('has 42 desks; the player sits next to the aisle facing the lift wall', () => {
     const desks = deskPlaces();
     expect(desks).toHaveLength(42);
     expect(desks[PLAYER_DESK]).toMatchObject({ x: -2.6, rowZ: 3.4, side: -1 });
+    expect(desks[SCARF_DESK]).toMatchObject({ x: 1.6, rowZ: 0, side: 1 });
   });
 
-  it('seats colleagues deterministically, never on the player desk, one per desk', () => {
+  it('seats colleagues deterministically, never on the player or the scarf desk', () => {
     const a = colleagues();
-    const b = colleagues();
-    expect(a).toEqual(b);
+    expect(a).toEqual(colleagues());
     expect(a).toHaveLength(COLLEAGUE_COUNT);
-    expect(a.some((c) => c.desk === PLAYER_DESK)).toBe(false);
+    expect(a.some((c) => c.desk === PLAYER_DESK || c.desk === SCARF_DESK)).toBe(false);
     expect(new Set(a.map((c) => c.desk)).size).toBe(a.length);
+  });
+
+  it('films exactly the office shots of chapter 1 at their planned lengths', () => {
+    const office = INTRO_SHOTS.filter((shot) => shot.scene === 'office');
+    expect(office.map((shot) => shot.id)).toEqual([...OFFICE_SHOTS]);
+    for (const shot of office) {
+      expect(shot.durationS, shot.id).toBe(OFFICE_SHOT_SECONDS[shot.id as never]);
+    }
   });
 });
 
 describe('office timeline', () => {
-  it('sticks at 08:59 and jumps to 09:00 in shot 3, ends at 17:00', () => {
-    expect(clockMinutes(3, CLOCK_JUMP_S - 0.01)).toBe(8 * 60 + 59);
-    expect(clockMinutes(3, CLOCK_JUMP_S + 0.01)).toBe(9 * 60);
-    expect(clockMinutes(9, 0)).toBe(17 * 60);
-    expect(clockMinutes(6, 0)).toBeLessThan(clockMinutes(6, 5));
+  it('ticks from 08:59 to 09:00 in s03, eats the afternoon in mg1, ends at 17:00', () => {
+    expect(clockMinutes('s03', CLOCK_JUMP_S - 0.01)).toBe(8 * 60 + 59);
+    expect(clockMinutes('s03', CLOCK_JUMP_S + 0.01)).toBe(9 * 60);
+    expect(clockMinutes('mg1', 0)).toBe(12 * 60 + 30);
+    expect(clockMinutes('mg1', 11.9)).toBeGreaterThanOrEqual(16 * 60 + 40);
+    expect(clockMinutes('s09', 0)).toBe(17 * 60);
   });
 
   it('turns clock hands clockwise from twelve', () => {
     const nine = clockHands(9 * 60);
     expect(nine.hour).toBeCloseTo(1.5 * Math.PI);
     expect(nine.minute).toBeCloseTo(0);
-    expect(clockHands(17 * 60).hour).toBeCloseTo((5 / 12) * 2 * Math.PI);
   });
 
-  it('starts shot 1 in the dark and ends it lit, with or without reduced motion', () => {
-    expect(lightLevel(1, 0)).toBe(0);
-    expect(lightLevel(1, 2.9)).toBe(1);
-    expect(lightLevel(1, 0, true)).toBe(0);
-    expect(lightLevel(1, 2.9, true)).toBe(1);
-    expect(lightLevel(4, 0)).toBe(1);
+  it('switches the tubes on in s01 with at most two flashes in any second (WCAG 2.3.1)', () => {
+    expect(lightLevel('s01', 0)).toBe(0);
+    expect(lightLevel('s01', 2.9)).toBe(1);
+    expect(lightLevel('s01', 0, true)).toBe(0);
+    expect(lightLevel('s01', 2.9, true)).toBe(1);
+    expect(lightLevel('s02', 0)).toBe(1);
+    expect(maxFlashesPerSecond((t) => lightLevel('s01', t), 3)).toBeLessThanOrEqual(2);
+    expect(maxFlashesPerSecond((t) => lightLevel('s01', t, true), 3)).toBeLessThanOrEqual(1);
+    expect(TUBE_BLINKS.length + 1).toBe(3);
+    // The v1 stutter had four flashes in 0.9 s: the counter must catch that.
+    const v1 = (t: number): number =>
+      [0.55, 0.8, 1.1, 1.42].some((at) => t >= at && t < at + 0.06) || t >= 1.6 ? 1 : 0;
+    expect(maxFlashesPerSecond(v1, 3)).toBeGreaterThan(2);
   });
 
-  it('pops heads only in shot 3 after the whip pan', () => {
-    expect(headLift(2, 3)).toBe(0);
-    expect(headLift(3, WHIP_S.end)).toBe(0);
-    expect(headLift(3, 3.9)).toBeGreaterThan(0.3);
-    expect(headLift(4, 0)).toBe(0);
-  });
-
-  it('lets the plant give up for good and closes the lift in shot 9', () => {
-    let last = -1;
+  it('pops heads only in s03 and thickens the haze shot by shot', () => {
+    expect(headLift('s02', 3)).toBe(0);
+    expect(headLift('s03', 4.5)).toBeGreaterThan(0.3);
+    let last = 0;
     for (const shot of OFFICE_SHOTS) {
-      for (const t of [0, 1, 2.5, 4.9]) {
-        const wilt = plantWilt(shot, t);
-        expect(wilt).toBeGreaterThanOrEqual(last);
-        last = wilt;
-      }
+      expect(hazeDensity(shot)).toBeGreaterThanOrEqual(last);
+      last = hazeDensity(shot);
     }
-    expect(last).toBe(1);
-    expect(liftOpen(9, 0)).toBe(1);
-    expect(liftOpen(9, OFFICE_SHOT_SECONDS[9])).toBe(0);
-    expect(chairSpin(9, 7)).toBeGreaterThan(chairSpin(9, 1));
+  });
+
+  it('opens the lift for the Grey Gentlemen in s03 and closes it before the end of s09', () => {
+    expect(liftOpen('s03', 0)).toBe(0);
+    expect(liftOpen('s03', 1.6)).toBe(1);
+    const length = OFFICE_SHOT_SECONDS.s09;
+    expect(liftOpen('s09', 0, length)).toBe(1);
+    expect(liftOpen('s09', length - LIFT_CLOSE.beforeEndS, length)).toBe(0);
+    expect(liftOpen('s09', length - LIFT_CLOSE.beforeEndS - LIFT_CLOSE.seconds, length)).toBe(1);
+    // A longer s09 (a longer text) moves the close with the end.
+    expect(liftOpen('s09', 4, 8)).toBe(1);
+    expect(chairSpin('s09', 5)).toBeGreaterThan(chairSpin('s09', 1));
+  });
+
+  it('switches the colleague off with the click, his hand still up', () => {
+    expect(switchOff('s05b', SWITCH_CLICK_S - 0.01)).toBe(false);
+    expect(switchOff('s05b', SWITCH_CLICK_S)).toBe(true);
+    expect(scarfHand('s05b', 1)).toBeGreaterThan(0.9);
+    expect(scarfHand('s05', 1)).toBe(0);
+  });
+
+  it('shows the calendar, the IT banner and the auto reply on the monitor in turn', () => {
+    expect(monitorPage('s02')).toBe('calendar');
+    expect(monitorPage('s07')).toBe('itnotice');
+    expect(monitorPage('s09')).toBe('autoreply');
+    expect(phoneGlow('s07', 0)).toBe(0);
+    expect(phoneGlow('s07', 2)).toBeGreaterThan(0.8);
+  });
+
+  it('puts three Grey Gentlemen in the lift and three among the desks, paler later', () => {
+    expect(greyGentlemen('s03', 'lift')).toHaveLength(3);
+    expect(greyGentlemen('s03', 'floor')).toHaveLength(3);
+    expect(greyGentlemen('s02', 'main')).toHaveLength(0);
+    expect(greyGentlemen('s05c', 'main')).toHaveLength(0);
+    for (const [x, z] of greyGentlemen('s03', 'lift')) {
+      expect(z).toBeGreaterThan(ROOM.maxZ);
+      expect(Math.abs(x + 4.5)).toBeLessThan(0.6);
+    }
+    expect(greyFade('s09', 4)).toBeGreaterThan(greyFade('s09', 0));
+    expect(greyFade('s09', 99)).toBeLessThanOrEqual(0.8);
+  });
+
+  it('builds a Grey Gentleman as one merged, coloured geometry per pose', () => {
+    for (const geometry of [standingGeometry(), seatedGeometry()]) {
+      expect(geometry.attributes.color).toBeDefined();
+      geometry.computeBoundingBox();
+      const box = geometry.boundingBox;
+      expect(box?.min.y).toBeGreaterThanOrEqual(-0.01);
+      expect(box?.max.y).toBeLessThan(1.9);
+      geometry.dispose();
+    }
   });
 });
 
 describe('office cameras', () => {
-  it('stay inside the room for every shot and sample', () => {
-    for (const shot of OFFICE_SHOTS) {
-      const length = OFFICE_SHOT_SECONDS[shot];
-      for (let t = 0; t <= length; t += 0.25) {
-        const { pos } = cameraAt(shot, t);
-        expect(pos[0]).toBeGreaterThan(ROOM.minX);
-        expect(pos[0]).toBeLessThan(ROOM.maxX);
-        expect(pos[2]).toBeGreaterThan(ROOM.minZ);
-        expect(pos[2]).toBeLessThan(ROOM.maxZ);
-        expect(pos[1]).toBeGreaterThan(0.5);
-        expect(pos[1]).toBeLessThan(ROOM.heightM);
+  const timeline = buildTimeline(INTRO_SHOTS);
+
+  it('has a camera for every live and still panel of every office shot, and no fallback', () => {
+    for (const shot of timeline.shots.filter((item) => item.scene === 'office')) {
+      for (const panel of layoutPanels(shot.panels, 1280, 720)) {
+        if (panel.content === 'dom') continue;
+        expect(OFFICE_CAMERA[cameraKey(shot.id, panel.id)], `${shot.id}.${panel.id}`).toBeDefined();
+      }
+    }
+    expect(() => cameraAt('s99', 0)).toThrow();
+  });
+
+  it('keeps every office camera inside the room (the lift panel looks in from the floor)', () => {
+    for (const key of Object.keys(OFFICE_CAMERA)) {
+      for (const t of [0, 1, 2.5, 5, 10]) {
+        const { pos } = cameraAt(key, t);
+        expect(pos[0], key).toBeGreaterThan(ROOM.minX);
+        expect(pos[0], key).toBeLessThan(ROOM.maxX);
+        expect(pos[2], key).toBeGreaterThan(ROOM.minZ);
+        expect(pos[2], key).toBeLessThan(ROOM.maxZ);
+        expect(pos[1], key).toBeGreaterThan(0.5);
+        expect(pos[1], key).toBeLessThan(ROOM.heightM);
       }
     }
   });
 
   it('films the meeting room from outside its glass', () => {
-    const { pos } = cameraAt(5, 4);
-    const inside = pos[0] > MEETING.minX && pos[2] < MEETING.maxZ;
-    expect(inside).toBe(false);
-  });
-
-  it('cuts the whip pan instead of panning with reduced motion', () => {
-    const move = OFFICE_CAMERA[3];
-    const mid = (WHIP_S.start + WHIP_S.end) / 2 - 0.01;
-    expect(cameraAt(3, mid, true).target).toEqual(move.from.target);
-    expect(cameraAt(3, mid, false).target).not.toEqual(move.from.target);
+    const { pos } = cameraAt('s05', 4);
+    expect(pos[0] > MEETING.minX && pos[2] < MEETING.maxZ).toBe(false);
   });
 });
 
 describe('office set', () => {
-  it('can be seeked before loading and keeps the cursor', () => {
+  it('can be seeked by shot id before loading and keeps the cursor', () => {
     const set = createOfficeSet();
-    set.seek(4, 2);
-    expect(set.cursor).toEqual({ shot: 4, t: 2 });
-    const key = cameraAt(4, 2);
+    set.seek('s05', 2);
+    expect(set.cursor).toEqual({ shot: 's05', t: 2 });
+    const key = cameraAt('s05', 2);
     expect(set.camera.position.toArray()).toEqual(key.pos.map((v) => expect.closeTo(v, 6)));
     expect(set.shots).toEqual(OFFICE_SHOTS);
+    const camera = set.panelCamera('s03', 'clock', 0, 1);
+    expect(camera.aspect).toBe(1);
+    expect(set.faces('s05', 'main')).toContain('MANAGER');
     set.dispose();
   });
 });

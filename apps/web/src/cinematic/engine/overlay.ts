@@ -1,6 +1,11 @@
-/** DOM layer of the intro: canvas, fades, cinema bars, subtitles, story button, skip, gate. */
+/**
+ * DOM layer of the intro: canvas, comic stage (pages and lettering), fades, cinema bars,
+ * subtitles, phone screens, skip and next-chapter controls, the hold line and the start
+ * screen. Every word comes from script/lines.ts.
+ */
 import './overlay.css';
-import type { FadeColor, PromptSpec } from './types';
+import { lineText } from '../script/text';
+import type { FadeColor } from './types';
 
 /** Callbacks of the overlay controls. */
 export interface OverlayHandlers {
@@ -8,12 +13,28 @@ export interface OverlayHandlers {
   onPress(): void;
   onMute(): void;
   onGate(): void;
+  onNext(): void;
+  /** The small "skip ▸" tab of a playable panel: ends the minigame with its default. */
+  onSkipGame(): void;
+}
+
+/** A phone screen as the overlay shows it, texts resolved. */
+export interface PhoneScreen {
+  from: string;
+  text: string;
+  /** Button text, or null for a screen without one. */
+  button: string | null;
+  /** Seal glyph (SVG markup) and its tag, or null. */
+  seal: { svg: string; tag: string; checked: boolean } | null;
+  chips: readonly string[];
 }
 
 /** Everything the director draws in HTML. */
 export interface Overlay {
   readonly root: HTMLDivElement;
   readonly canvas: HTMLCanvasElement;
+  /** Container of the comic page and lettering, above the canvas, below the controls. */
+  readonly stage: HTMLDivElement;
   setGate(visible: boolean): void;
   setStudioVisible(visible: boolean): void;
   setFade(color: FadeColor, alpha: number): void;
@@ -21,10 +42,15 @@ export interface Overlay {
   setSubtitle(subtitle: { speaker: string | null; text: string } | null): void;
   setHint(text: string | null): void;
   setSlate(text: string | null): void;
-  setHold(text: string | null): void;
+  /** Hold line; frozen keeps the last page visible under it instead of black. */
+  setHold(text: string | null, sub?: string | null, frozen?: boolean): void;
   setProgress(fraction: number): void;
-  setPrompt(prompt: PromptSpec | null, pressed: boolean): void;
+  setPrompt(screen: PhoneScreen | null, pressed: boolean): void;
   setSkipHold(fraction: number): void;
+  /** Show the small "next ▸" tab (chapter jump) or hide it. */
+  setNextVisible(visible: boolean): void;
+  /** Show the small "skip ▸" tab of a playable panel or hide it. */
+  setSkipGameVisible(visible: boolean): void;
   /** Hide the skip and sound buttons and the progress line (after the handover). */
   setControlsVisible(visible: boolean): void;
   setMuted(muted: boolean): void;
@@ -50,6 +76,7 @@ export function createOverlay(container: HTMLElement, handlers: OverlayHandlers)
   root.className = 'cin';
   root.dataset.cinematic = 'intro';
   const canvas = element('canvas', 'cin-canvas', root);
+  const stage = element('div', 'cin-stage', root);
   const fade = element('div', 'cin-fade', root);
   element('div', 'cin-bar cin-bar-top', root);
   element('div', 'cin-bar cin-bar-bottom', root);
@@ -62,42 +89,53 @@ export function createOverlay(container: HTMLElement, handlers: OverlayHandlers)
   const hint = element('div', 'cin-hint', root);
   const hold = element('div', 'cin-hold', root);
   const holdText = element('div', 'cin-hold-text', hold);
+  const holdSub = element('div', 'cin-hold-sub', hold);
   element('div', 'cin-hold-line', hold);
 
   const phone = element('div', 'cin-phone', root);
   phone.setAttribute('role', 'dialog');
   const phoneFrom = element('div', 'cin-phone-from', phone);
+  const phoneSeal = element('div', 'cin-phone-seal', phone);
   const phoneText = element('p', 'cin-phone-text', phone);
+  const phoneChips = element('div', 'cin-phone-chips', phone);
   const phoneButton = element('button', 'cin-phone-button', phone);
   phoneButton.type = 'button';
   phoneButton.addEventListener('click', () => handlers.onPress());
 
   const progress = element('div', 'cin-progress', root);
+  const next = element('button', 'cin-next', root, lineText('ui.next'));
+  next.type = 'button';
+  next.setAttribute('aria-label', lineText('ui.next.label'));
+  next.addEventListener('click', () => handlers.onNext());
+  const skipGame = element('button', 'cin-next cin-skipgame', root, lineText('ui.skipgame'));
+  skipGame.type = 'button';
+  skipGame.addEventListener('click', () => handlers.onSkipGame());
   const controls = element('div', 'cin-controls', root);
-  element('span', 'cin-keys', controls, 'Esc or hold Space');
-  const mute = element('button', 'cin-button', controls, 'Sound: on');
+  element('span', 'cin-keys', controls, lineText('ui.keys'));
+  const mute = element('button', 'cin-button', controls, lineText('ui.sound.on'));
   mute.type = 'button';
   mute.addEventListener('click', () => handlers.onMute());
   const skip = element('button', 'cin-button', controls);
   skip.type = 'button';
   const skipFill = element('span', 'cin-skip-fill', skip);
-  element('span', 'cin-skip-label', skip, 'Skip intro');
+  element('span', 'cin-skip-label', skip, lineText('ui.skip'));
   skip.addEventListener('click', () => handlers.onSkip());
 
   const gate = element('div', 'cin-gate', root);
-  element('div', 'cin-gate-title', gate, 'SEC SIMULATOR');
-  element('div', 'cin-gate-press', gate, 'Press any key to start');
+  element('div', 'cin-gate-title', gate, lineText('ui.gate.title'));
+  element('div', 'cin-gate-press', gate, lineText('ui.gate.press'));
   gate.addEventListener('pointerdown', () => handlers.onGate());
 
-  for (const node of [slate, subtitle, hint, hold, phone, gate]) node.hidden = true;
+  for (const node of [slate, subtitle, hint, hold, phone, gate, next, skipGame]) node.hidden = true;
   container.append(root);
 
   let lastSubtitle = '';
-  let lastPrompt: PromptSpec | null = null;
+  let lastScreen = '';
 
   return {
     root,
     canvas,
+    stage,
     setGate(visible: boolean): void {
       gate.hidden = !visible;
     },
@@ -128,32 +166,68 @@ export function createOverlay(container: HTMLElement, handlers: OverlayHandlers)
       slate.hidden = text === null;
       if (text !== null && slate.textContent !== text) slate.textContent = text;
     },
-    setHold(text: string | null): void {
+    setHold(text: string | null, sub: string | null = null, frozen = false): void {
       hold.hidden = text === null;
+      hold.classList.toggle('cin-hold-frozen', frozen);
       if (text !== null && holdText.textContent !== text) holdText.textContent = text;
+      holdSub.hidden = !sub;
+      if (sub && holdSub.textContent !== sub) holdSub.textContent = sub;
     },
     setProgress(fraction: number): void {
       progress.style.transform = `scaleX(${Math.min(Math.max(fraction, 0), 1).toFixed(4)})`;
     },
-    setPrompt(prompt: PromptSpec | null, pressed: boolean): void {
-      phone.hidden = prompt === null;
-      if (prompt && prompt !== lastPrompt) {
-        phoneFrom.textContent = prompt.from;
-        phoneText.textContent = prompt.text;
-        phoneButton.textContent = prompt.button;
+    setPrompt(screen: PhoneScreen | null, pressed: boolean): void {
+      phone.hidden = screen === null;
+      if (!screen) {
+        lastScreen = '';
+        return;
       }
-      lastPrompt = prompt;
+      const key = `${screen.from}|${screen.text}|${screen.button ?? ''}|${screen.seal?.checked}`;
+      if (key !== lastScreen) {
+        lastScreen = key;
+        phoneFrom.textContent = screen.from;
+        phoneText.textContent = screen.text;
+        phoneSeal.hidden = screen.seal === null;
+        phoneSeal.classList.toggle('cin-phone-seal-checked', screen.seal?.checked === true);
+        phoneSeal.innerHTML = screen.seal
+          ? `${screen.seal.svg}<span class="cin-phone-tag"></span>`
+          : '';
+        const tag = phoneSeal.querySelector('.cin-phone-tag');
+        if (tag && screen.seal) tag.textContent = screen.seal.tag;
+        phoneChips.replaceChildren(
+          ...screen.chips.map((chip) => {
+            const node = document.createElement('span');
+            node.className = 'cin-phone-chip';
+            node.textContent = chip;
+            return node;
+          }),
+        );
+        phoneChips.hidden = screen.chips.length === 0;
+        phoneButton.hidden = screen.button === null;
+        phone.classList.toggle('cin-phone-side', screen.button === null);
+        phoneButton.textContent = screen.button ?? '';
+      }
       phoneButton.disabled = pressed;
     },
     setSkipHold(fraction: number): void {
       skipFill.style.transform = `scaleX(${Math.min(Math.max(fraction, 0), 1).toFixed(3)})`;
     },
+    setNextVisible(visible: boolean): void {
+      next.hidden = !visible;
+    },
+    setSkipGameVisible(visible: boolean): void {
+      skipGame.hidden = !visible;
+    },
     setControlsVisible(visible: boolean): void {
       controls.hidden = !visible;
       progress.hidden = !visible;
+      if (!visible) {
+        next.hidden = true;
+        skipGame.hidden = true;
+      }
     },
     setMuted(muted: boolean): void {
-      mute.textContent = muted ? 'Sound: off' : 'Sound: on';
+      mute.textContent = lineText(muted ? 'ui.sound.off' : 'ui.sound.on');
     },
     dispose(): void {
       root.remove();
