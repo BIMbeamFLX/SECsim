@@ -77,6 +77,7 @@ import type {
   WorldHost,
 } from './types';
 import { createWorldComic, type WorldComic } from './worldcomic';
+import { createWorldPass, type WorldPass } from './worldpass';
 
 /** Seconds Space must be held to skip. */
 export const SKIP_HOLD_S = 0.8;
@@ -208,6 +209,8 @@ export function createIntro(options: IntroOptions): Intro {
   let page: Page | null = null;
   let lettering: Lettering | null = null;
   let worldComic: WorldComic | null = null;
+  /** The comic pass on the game renderer, while world shots are comics (not after handover). */
+  let worldPass: WorldPass | null = null;
   let minigames: MinigameHost | null = null;
   /** Panels kept for a later shot (the office pizza in the thought balloon of s13). */
   const keeps = new Map<string, HTMLCanvasElement>();
@@ -498,6 +501,8 @@ export function createIntro(options: IntroOptions): Intro {
     for (const entry of sets.values()) entry.root.visible = false;
     page?.hide();
     worldComic?.hide();
+    worldPass?.dispose();
+    worldPass = null;
     lettering?.clear();
     if (lettering) lettering.root.style.opacity = '';
     if (!host) return;
@@ -969,6 +974,7 @@ export function createIntro(options: IntroOptions): Intro {
       // ?comic=0 still shows the world shots' insets (the ship, Gigi's sign, the phone).
       if (comicOn || !drawDomOnly(entry, shot, localS)) hidePage();
       worldComic?.hide();
+      worldPass?.set(0, 'madeira');
       return [];
     }
     const palette = paletteOf(shot);
@@ -979,7 +985,9 @@ export function createIntro(options: IntroOptions): Intro {
       : [];
     const main = boxes.find((box) => box.content === 'live');
     const splash = shot.panels?.find((item) => item.id === main?.id)?.rect === 'splash';
-    worldComic.set(amount, palette, splash ? null : (main?.rect ?? pageArea(width, height)));
+    worldPass?.set(amount, palette, shot.comicHaze ?? 0);
+    const frame = splash ? null : (main?.rect ?? pageArea(width, height));
+    worldComic.set(amount, palette, frame, worldPass !== null);
     if (boxes.length === 0) {
       // No panels (CATCH!): no page frames, but the shot's own lettering stays as it is. A
       // full hidePage() cleared and rebuilt every balloon each frame (jury T-M1).
@@ -1064,6 +1072,7 @@ export function createIntro(options: IntroOptions): Intro {
       if (entry.stage === 'studio' || !host) {
         overlay.setStudioVisible(true);
         worldComic?.hide();
+        worldPass?.set(0, 'madeira');
         studioOnScreen = true;
         control.render = false;
         control.camera = null;
@@ -1392,6 +1401,8 @@ export function createIntro(options: IntroOptions): Intro {
     lettering = null;
     worldComic?.dispose();
     worldComic = null;
+    worldPass?.dispose();
+    worldPass = null;
     keeps.clear();
     minigames?.dispose();
     minigames = null;
@@ -1502,6 +1513,16 @@ export function createIntro(options: IntroOptions): Intro {
       // The game linked its own programs before it attached; the world sets link theirs.
       if (running) {
         world.setCinematic(control);
+        if (comicOn && !worldPass) {
+          try {
+            worldPass = createWorldPass(world.renderer, {
+              steps: options.quality === 'high' ? 4 : 3,
+            });
+            void worldPass.compile();
+          } catch {
+            worldPass = null;
+          }
+        }
         loadNextSets();
       }
     },

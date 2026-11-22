@@ -1,4 +1,12 @@
+import { Object3D, PerspectiveCamera, type WebGLRenderer } from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
+import {
+  createWorldPass,
+  dehaze,
+  WORLD_WARMTH,
+  worldGrade,
+  worldStep,
+} from '../src/cinematic/engine/worldpass';
 import {
   buildTimeline,
   cuesAt,
@@ -250,5 +258,70 @@ describe('?comic=0 keeps every lesson (jury T-M3)', () => {
     expect(subtitleAt(timeline, at('z1', 'zine.z1.text'), false)).toBeNull();
     expect(shot('z1').panels?.some((panel) => panel.content === 'dom')).toBe(true);
     expect(shot('s09b').panels?.every((panel) => panel.content === 'dom')).toBe(true);
+  });
+});
+
+describe('the comic pass of the world shots (jury: Madeira read as a grey photo)', () => {
+  it('warms greys and haze, keeps strong colours in their hue, prints the light in steps', () => {
+    const grey = worldGrade([0.3, 0.3, 0.3], WORLD_WARMTH.madeira ?? 0);
+    expect(grey[0]).toBeGreaterThan(grey[2]);
+    // Bitcoin orange stays orange (the shader then keeps it almost as rendered).
+    const orange = [0.86, 0.29, 0.03] as const;
+    const kept = worldGrade(orange, 1);
+    expect(kept[1] / kept[0]).toBeGreaterThan(0.16);
+    expect(kept[1] / kept[0]).toBeLessThan(0.6);
+    expect(kept[2]).toBeLessThan(kept[1]);
+    expect(worldGrade([0.4, 0.5, 0.6], 0)).toEqual([0.4, 0.5, 0.6]);
+    expect(worldStep(0, 4)).toBe(0);
+    expect(worldStep(1, 4)).toBe(1);
+    // Inside one step the light holds still; it rises only between the steps.
+    expect(Math.abs(worldStep(0.3, 4) - worldStep(0.32, 4))).toBeLessThan(1e-9);
+    for (let x = 0; x < 1; x += 0.05) {
+      expect(worldStep(x + 0.05, 4)).toBeGreaterThanOrEqual(worldStep(x, 4));
+    }
+  });
+
+  it('lifts the sea haze off the long lens of s15 and turns it warm', () => {
+    const hazy = [0.19, 0.3, 0.35] as const;
+    expect(dehaze(hazy, 0)).toEqual([0.19, 0.3, 0.35]);
+    const clear = dehaze(hazy, 0.3);
+    expect(clear[0] / clear[2]).toBeGreaterThan(hazy[0] / hazy[2]);
+    expect(shot('s15').comicHaze ?? 0).toBeGreaterThan(0);
+  });
+
+  it('wraps the game renderer only while it lives: the game draws as with ?intro=0 after', () => {
+    const calls: string[] = [];
+    const fake = {
+      autoClear: true,
+      render(target: Object3D) {
+        calls.push(`render ${target.type}`);
+      },
+      getRenderTarget: () => null,
+      getDrawingBufferSize: (v: { set(x: number, y: number): unknown }) => v.set(64, 36),
+      copyFramebufferToTexture: () => calls.push('copy'),
+      getPixelRatio: () => 1,
+      setScissorTest: () => undefined,
+      setViewport: () => undefined,
+      compileAsync: () => Promise.resolve(),
+    };
+    const original = fake.render;
+    const renderer = fake as unknown as WebGLRenderer;
+    const pass = createWorldPass(renderer, { steps: 3 });
+    const scene = new Object3D();
+    const camera = new PerspectiveCamera();
+    renderer.render(scene, camera);
+    expect(calls).toEqual(['render Object3D']);
+    pass.set(1, 'madeira');
+    calls.length = 0;
+    renderer.render(scene, camera);
+    // The game's frame, the copy, and the comic redraw of the canvas.
+    expect(calls).toEqual(['render Object3D', 'copy', 'render Scene']);
+    expect(pass.drew).toBe(true);
+    pass.set(0, 'madeira');
+    calls.length = 0;
+    renderer.render(scene, camera);
+    expect(calls).toEqual(['render Object3D']);
+    pass.dispose();
+    expect(fake.render).toBe(original);
   });
 });

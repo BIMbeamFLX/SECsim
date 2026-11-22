@@ -36,9 +36,10 @@ export interface WorldComic {
   readonly root: HTMLDivElement;
   /**
    * Show the look at a strength (0 hides it) in the paper of a palette, the live panel in
-   * `frame` (CSS pixels; null: no page margin, only screen and grain).
+   * `frame` (CSS pixels; null: no page margin, only screen and grain). `printed`: the world
+   * pass prints the dots and the grain into the picture, so this layer keeps only its paper.
    */
-  set(amount: number, palette: PaletteId, frame: Rect | null): void;
+  set(amount: number, palette: PaletteId, frame: Rect | null, printed?: boolean): void;
   hide(): void;
   dispose(): void;
 }
@@ -88,7 +89,7 @@ export function createWorldComic(parent: HTMLElement): WorldComic {
   let last = '';
   return {
     root,
-    set(amount, palette, frame): void {
+    set(amount, palette, frame, printed = false): void {
       const a = Math.min(Math.max(amount, 0), 1);
       if (a <= 0.001) {
         root.hidden = true;
@@ -99,12 +100,12 @@ export function createWorldComic(parent: HTMLElement): WorldComic {
       const viewport = { width: window.innerWidth, height: window.innerHeight };
       const box = frame ? dissolvedFrame(frame, viewport, a) : null;
       const where = box ? [box.x, box.y, box.width, box.height].map((v) => v.toFixed(1)) : ['-'];
-      const key = `${a.toFixed(3)}|${palette}|${where.join(',')}`;
+      const key = `${a.toFixed(3)}|${palette}|${where.join(',')}|${printed}`;
       if (key === last) return;
       last = key;
       root.style.setProperty('--wc-paper', PAPER_CSS[palette]);
-      tone.style.opacity = (WORLD_TONE.screen * a).toFixed(3);
-      grain.style.opacity = (WORLD_TONE.grain * a).toFixed(3);
+      tone.style.opacity = printed ? '0' : (WORLD_TONE.screen * a).toFixed(3);
+      grain.style.opacity = printed ? '0' : (WORLD_TONE.grain * a).toFixed(3);
       frameEl.hidden = box === null;
       if (box) {
         frameEl.style.left = `${box.x.toFixed(1)}px`;

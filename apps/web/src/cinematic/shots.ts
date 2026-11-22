@@ -1031,6 +1031,8 @@ const CHAPTER_5: readonly ShotSpec[] = [
     saturation: 1,
     palette: 'madeira',
     comic: 1,
+    // 3 km of sea air in a long lens: the comic pass lifts the haze so the town is warm.
+    comicHaze: 0.3,
     letterbox: false,
     ambience: 'island',
     panels: [

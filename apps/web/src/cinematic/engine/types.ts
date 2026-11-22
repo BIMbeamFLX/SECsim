@@ -363,6 +363,11 @@ export interface ShotSpec {
   /** Seconds before the end of the shot over which the comic dissolves into the game look. */
   dissolveS?: number;
   /**
+   * World shots: share of the sea haze the comic pass lifts off (0..0.9), for a telephoto
+   * through kilometres of air (s15: Funchal from the sea, jury: grey instead of warm).
+   */
+  comicHaze?: number;
+  /**
    * Hold this shot until every studio set is built, so the studio shots after it run without
    * a set loading in the middle. The world loads behind them; the first world shot waits for
    * the world, its sets and the warm-up views (engine/readiness.ts).
