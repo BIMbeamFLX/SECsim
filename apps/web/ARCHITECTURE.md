@@ -292,6 +292,9 @@ Shader helpers: `render/noise.glsl.ts` (hash, noise, fbm, triplanar), `render/sh
 - `story.state()`, `story.complete(id)`: objectives, e.g. `complete('play-match')`.
 - `pingpong.state()`, `open()`, `start(difficulty?)`, `autoplay(on?)`, `finish(winner)`,
   `close()`: table tennis at the cowork.
+- `lockin.state()`, `open()`, `close()`, `examine(id)`, `use(item, id)`, `combine(a, b)`,
+  `dial(lock, code)`, `press(page)`, `hint()`, `bitblitboi()`, `clanker()`, `bank()`, `ship()`,
+  `show(choice?)`, `reset()`: the W1 lock-in room and Friday's show (below).
 - `setView({ yaw, pitch, distance })`: follow camera; radians, yaw 0 looks north, positive west.
 - `photo({ x, y, z, lookX, lookY, lookZ, fov? })`: free camera, shadows centre on the view
   target (at most 3 x shadow range away). `photo(null)` returns to the player.
@@ -497,3 +500,16 @@ rules, ball and Pablo's play are pure and deterministic in `pingpong/logic.ts`. 
 procedural WebAudio (`minigames/audio.ts`). A first win adds the Meshtastic radio to the HUD
 shelf (`collectibles/shelf.ts`). Storage: `secsim.collectibles.v1`, `secsim.pingpong.v1`,
 `secsim.sfx.muted.v1`, every access guarded.
+
+## Lock-in (`src/lockin`)
+
+The Demo Day vertical slice (`docs/DEMO-DAY.md` §9): W1 "Proof of Coffee" as an SVG and CSS
+comic overlay over the dimmed world, no new triangles. `engine.ts` is a pure reducer (items,
+hotspots, combinations, locks, lamps, who solved what; a green lamp locks its devices);
+`rooms/w1.ts` holds every text, print and seal; `show.ts` is Friday's show as a second pure
+reducer; `sha256.ts` makes the prints synchronous (`scripts/lockin-seals.mjs` picks salts and
+seals). `index.ts` runs the session: E at the annex's courtyard wall (`nearAnnexWall`), a
+capture-phase key listener that swallows every key but modifier combinations, the save
+`secsim.lockin.v1` (the action log, replayed), the brew (node collectible, `setTime(14)`) and
+the BBQ (`setTime(18.5)`). `tests/lockin.test.ts` searches every state breadth first and checks
+that each can still finish alone.
