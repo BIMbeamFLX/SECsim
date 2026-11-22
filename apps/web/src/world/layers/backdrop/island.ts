@@ -27,7 +27,8 @@ import { createCloudBank, createPuffAtlas, type CloudBank } from './clouds';
 import { createCloudSheet, sheetFade, type CloudSheet } from './cloudsheet';
 import type { CollageMaps, CollageRoads } from './collage';
 import { buildCoverPixels } from './cover';
-import { planWithRoads } from './expressway';
+import { createNearClumps, type NearClumps } from './clumps';
+import { EXPRESSWAY, LOCAL_ROAD_WIDTH_M, planWithRoads } from './expressway';
 import type { BackdropGrid, TownGrid } from './format';
 import { farFogFragment } from './haze';
 import {
@@ -53,9 +54,10 @@ import {
   type BackdropUniforms,
 } from './material';
 import { buildReliefPixels } from './relief';
+import { clumpKindAt, roadClearance } from './scatter';
 import { buildShadePixels, createHeightTexture, createShadeTexture } from './shade';
 import { prepareSurface, sampleBackdrop, type Bay } from './surface';
-import { buildTiles, mergeTiles, planTiles } from './tiles';
+import { buildTiles, mergeTiles, planTiles, renderedHeight } from './tiles';
 
 /** Which island: the real Madeira of backdrop.json or the compact collage. */
 export type IslandKind = 'real' | 'collage';
@@ -91,15 +93,21 @@ export const BACKDROP_TIERS: Record<
     lights: number;
     localRank: number;
     detail: BackdropDetail;
+    /** Ground clumps near the camera: at most max within radiusM, one chance per cellM. */
+    clumps: { max: number; radiusM: number; cellM: number };
   }
 > = {
   low: { houses: 1100, puffs: 260, atlas: 256, lights: 6000, localRank: 0,
-    detail: { shadowSteps: 0, fineGullies: false } },
+    detail: { shadowSteps: 0, fineGullies: false }, clumps: { max: 0, radiusM: 0, cellM: 8 } },
   medium: { houses: 4200, puffs: 620, atlas: 512, lights: 16000, localRank: 2,
-    detail: { shadowSteps: 6, fineGullies: true } },
+    detail: { shadowSteps: 6, fineGullies: true },
+    clumps: { max: 1500, radiusM: 220, cellM: 8 } },
   high: { houses: 9000, puffs: 1000, atlas: 512, lights: 30000, localRank: 3,
-    detail: { shadowSteps: 8, fineGullies: true } },
+    detail: { shadowSteps: 8, fineGullies: true },
+    clumps: { max: 3000, radiusM: 320, cellM: 7.5 } },
 };
+/** Clumps keep this far from the bay edge, and from road edges (the rock cuts lie there). */
+const CLUMP_CLEAR_M = { bay: 120, road: 7 } as const;
 
 /** Height band of the cloud bank above sea level, metres (Felix 2026-11-21: 800 to 1600 m). */
 export const CLOUD_BAND_M = { base: 800, top: 1600 } as const;
@@ -148,6 +156,87 @@ export function terrainEdge(nodes: number, cell: number, size: number, stride: n
   return edge;
 }
 
+/** GLSL: anti-aliased line of half width w at distance d, and a dash of share duty per period. */
+const ROAD_LINES_GLSL = /* glsl */ `
+float rdLine(float d, float w, float fw) {
+  return clamp((w - d) / fw + 0.5, 0.0, 1.0) * min(1.0, 2.0 * w / fw);
+}
+float rdDash(float s, float period, float duty, float fw) {
+  float t = fract(s / period);
+  float f = max(fw / period, 1e-4);
+  float on = clamp((duty - t) / f + 0.5, 0.0, 1.0) * clamp(t / f + 0.5, 0.0, 1.0);
+  return mix(on, duty, smoothstep(0.08, 0.35, f));
+}
+`;
+
+/**
+ * GLSL after color_fragment: asphalt (vRoad.z = half width > 0) gets aggregate, patches, tyre
+ * tracks, dusty edges and worn paint: edge lines, and a dashed centre line on two-lane roads
+ * (a double solid one on the wide expressway). Rock cuts (vRoad.z < 0) get basalt banks with
+ * joints, tuff and moss; concrete and walls stains. Detail fades with the pixel size.
+ */
+const ROAD_SURFACE_GLSL = /* glsl */ `
+{
+  vec3 rp = vRdWorld;
+  float kind = vRoad.z;
+  if (kind > 0.5) {
+    float hw = kind;
+    float a = vRoad.y;
+    float s = vRoad.x;
+    float fwA = max(fwidth(a), 1e-4);
+    float fwS = max(fwidth(s), 1e-4);
+    float near = 1.0 - smoothstep(0.04, 0.3, fwA);
+    float tone = 0.8 + 0.3 * secFbm2(rp.xz / 7.0 + 3.0) +
+      0.12 * smoothstep(0.55, 0.8, secFbm2(rp.xz / 41.0 + 17.0));
+    tone *= mix(1.0, 0.8 + 0.4 * secNoise2(rp.xz / 0.16), near * 0.5);
+    // Patches of newer, darker asphalt across a lane.
+    float lane = sign(a + 1e-4);
+    float patchy = smoothstep(0.66, 0.7, secNoise2(vec2(s / 13.0, lane * 3.1) + 9.0));
+    tone *= 1.0 - 0.22 * patchy;
+    // Polished tyre tracks in each lane, dust and grit towards the edges.
+    float inLane = abs(abs(a) - hw * 0.5);
+    float track = 1.0 - smoothstep(0.2, 0.55, abs(inLane - 0.85));
+    tone *= 1.0 - 0.1 * track * (1.0 - smoothstep(0.3, 0.8, fwA));
+    float edgeDust = smoothstep(hw - 1.1, hw, abs(a)) * (0.6 + 0.4 * secNoise2(rp.xz / 1.3));
+    diffuseColor.rgb *= tone;
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.11, 0.1, 0.085), edgeDust * 0.45);
+    // Paint, worn in patches along the road.
+    float fresh = smoothstep(0.2, 0.62, secFbm2(vec2(s / 3.0, a * 1.3) + 5.0));
+    float lineEdge = rdLine(abs(abs(a) - (hw - 0.5)), 0.07, fwA);
+    float centre = hw > 4.5
+      ? max(rdLine(abs(a - 0.13), 0.06, fwA), rdLine(abs(a + 0.13), 0.06, fwA))
+      : rdLine(abs(a), 0.06, fwA) * rdDash(s, 9.0, 0.38, fwS) * step(2.9, hw);
+    float paint = max(lineEdge, centre) * (0.3 + 0.7 * fresh);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.56, 0.55, 0.5), paint * 0.85);
+  } else if (kind < -0.5) {
+    // Basalt cut: blocks of grey rock between irregular joints (columns across the face, beds
+    // along it), each block its own tone; a red-brown tuff bed now and then, moss in places.
+    float fw = length(fwidth(rp));
+    float sharp = 1.0 - smoothstep(0.06, 0.35, fw);
+    vec2 warp = vec2(secNoise3(rp / 2.3), secNoise3(rp / 2.3 + 5.0)) - 0.5;
+    float layer = rp.y + (secNoise2(rp.xz / 37.0) - 0.5) * 7.0;
+    float u = (rp.x * 0.8 + rp.z * 0.6) / 1.5 + warp.x * 0.9;
+    float v = layer / 1.05 + warp.y * 0.5;
+    vec2 cell = floor(vec2(u, v));
+    float joints = max(smoothstep(0.88, 0.97, fract(u)), smoothstep(0.9, 0.98, fract(v))) * sharp;
+    float block = secHash12(cell + 17.0);
+    float grain = secFbm3(rp / 1.3);
+    vec3 rock = diffuseColor.rgb * (0.7 + 0.5 * block) * (0.8 + 0.4 * grain);
+    float bed = fract(layer / 13.0);
+    float tuff = smoothstep(0.66, 0.72, bed) * (1.0 - smoothstep(0.8, 0.86, bed)) *
+      smoothstep(0.45, 0.65, secNoise2(rp.xz / 60.0));
+    rock = mix(rock, vec3(0.1, 0.05, 0.03) * (0.8 + 0.4 * grain), tuff * 0.6);
+    float moss = smoothstep(0.66, 0.8, secNoise3(rp / 2.2 + 4.0));
+    rock = mix(rock, vec3(0.025, 0.045, 0.018), moss * 0.5);
+    diffuseColor.rgb = rock * (1.0 - 0.6 * joints);
+  } else {
+    // Concrete and stone: weathering stains, darker at the foot.
+    float stain = secFbm3(rp / 2.2 + 1.7);
+    diffuseColor.rgb *= 0.78 + 0.34 * stain;
+  }
+}
+`;
+
 /**
  * Vertex-coloured, far-clamped and far-fogged material of the road structures. Inside the
  * cloud band it takes the same mist as the ground under it, so a road does not run through
@@ -170,13 +259,17 @@ function createRoadMaterial(ground: BackdropUniforms): MeshLambertMaterial {
     edit(shader) {
       shader.vertexShader = insertAfter(
         `varying vec3 vRdWorld;
+attribute vec3 aRoad;
+varying vec3 vRoad;
 ${shader.vertexShader}`,
         'project_vertex',
         `${FAR_CLAMP_GLSL}
-vRdWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
+vRdWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
+vRoad = aRoad;`,
       );
       const pars = /* glsl */ `
 varying vec3 vRdWorld;
+varying vec3 vRoad;
 uniform sampler2D uBdReliefMap;
 uniform vec4 uBdRelief;
 uniform vec4 uBdCloud;
@@ -192,13 +285,10 @@ ${MIST_GLSL}
   outgoingLight = mix(outgoingLight, uBdCloudColor, roadMist);
 }
 `;
-      // Worn and patched asphalt: a few tones instead of one flat grey.
-      const wear = /* glsl */ `
-diffuseColor.rgb *= 0.78 + 0.3 * secFbm2(vRdWorld.xz / 7.0 + 3.0) +
-  0.14 * smoothstep(0.55, 0.8, secFbm2(vRdWorld.xz / 41.0 + 17.0));
-`;
+      const wear = ROAD_SURFACE_GLSL;
       shader.fragmentShader = insertAfter(
-        insertBefore(`${pars}${shader.fragmentShader}`, 'opaque_fragment', mist),
+        insertBefore(`${pars}${ROAD_LINES_GLSL}${shader.fragmentShader}`, 'opaque_fragment',
+          mist),
         'color_fragment',
         wear,
       );
@@ -327,6 +417,7 @@ export function buildIsland(ctx: WorldContext, input: IslandInput): BackdropIsla
       const geometry = own(new BufferGeometry());
       geometry.setAttribute('position', new BufferAttribute(arrays.positions, 3));
       geometry.setAttribute('color', new BufferAttribute(arrays.colors, 3));
+      geometry.setAttribute('aRoad', new BufferAttribute(arrays.road, 3));
       geometry.setIndex(new BufferAttribute(arrays.indices, 1));
       geometry.computeVertexNormals();
       geometry.computeBoundingSphere();
@@ -339,6 +430,23 @@ export function buildIsland(ctx: WorldContext, input: IslandInput): BackdropIsla
     const mesh = new Mesh(own(geometryOf(block.positions, block.indices)), material);
     mesh.name = `backdrop-${kind}-block-${block.bx}-${block.bz}`;
     add(mesh, RENDER_ORDER.island);
+  }
+  let clumps: NearClumps | null = null;
+  if (kind === 'collage' && input.cover && tier.clumps.max > 0) {
+    const cover = input.cover;
+    const nearRoad = input.roads
+      ? roadClearance(input.roads, tier.localRank, {
+        link: (k) => (k === 'mountain' ? EXPRESSWAY.mountainWidthM : EXPRESSWAY.widthM),
+        local: (rank) => LOCAL_ROAD_WIDTH_M[Math.min(rank, LOCAL_ROAD_WIDTH_M.length - 1)],
+      }, CLUMP_CLEAR_M.road)
+      : () => false;
+    clumps = own(createNearClumps(tier.clumps.max, {
+      cellM: tier.clumps.cellM,
+      radiusM: tier.clumps.radiusM,
+      heightAt: (x, z) => renderedHeight(grid, surface, plan, x, z),
+      kindAt: clumpKindAt(grid, cover, town, bay, CLUMP_CLEAR_M.bay, nearRoad),
+    }));
+    add(clumps.mesh, RENDER_ORDER.island);
   }
   const apronMesh = new Mesh(own(geometryOf(apron.positions, apron.indices)), material);
   apronMesh.name = `backdrop-${kind}-apron`;
@@ -394,6 +502,8 @@ export function buildIsland(ctx: WorldContext, input: IslandInput): BackdropIsla
     groundAt: (x, z) => sampleBackdrop(grid, x, z),
     update(world: WorldContext): void {
       uniforms.uBdLit.value = litWindowShare(world.time.hours, world.env.daylight);
+      const eye = world.camera.position;
+      clumps?.update(eye.x, eye.y, eye.z);
       uniforms.uBdKeyDir.value
         .copy(world.sun.position)
         .sub(world.sun.target.position)

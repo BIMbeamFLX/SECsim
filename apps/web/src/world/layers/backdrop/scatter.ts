@@ -1,0 +1,181 @@
+/**
+ * Placement of the ground clumps around the camera on the distant island: laurel and forest
+ * crowns, heath and broom tufts, loose boulders. World-anchored cells with a hash, so the same
+ * clump stands in the same spot whenever the camera comes back. No DOM, no three.
+ */
+import { COVER, type CollageRoads, SECTION } from './collage';
+import type { BackdropGrid, TownGrid } from './format';
+import { sampleBackdrop } from './surface';
+
+/** Clump kinds; each has its own colour range and size (see CLUMP_LOOK). */
+export const CLUMP = { laurel: 0, forest: 1, shrub: 2, boulder: 3 } as const;
+
+/** Floats per placed clump: x, y, z, width, height, yaw, kind, shade (0..1). */
+export const CLUMP_STRIDE = 8;
+
+/** Size range per kind (width, metres; height as a share of the width) and share per cell. */
+export const CLUMP_LOOK = [
+  { width: [4.5, 8], height: 0.85, share: 0.85 },
+  { width: [3.5, 6.5], height: 1.05, share: 0.7 },
+  { width: [1.2, 3], height: 0.6, share: 0.7 },
+  { width: [0.4, 1.3], height: 0.55, share: 0.2 },
+] as const;
+
+/** Inputs of placeClumps. */
+export interface ScatterInput {
+  /** Spacing of the placement cells, metres. */
+  cellM: number;
+  /** Radius around the centre in which clumps stand, metres. */
+  radiusM: number;
+  /** At most this many clumps; the nearest are kept. */
+  max: number;
+  /** Rendered ground height at (x, z). */
+  heightAt(x: number, z: number): number;
+  /** Clump kind at (x, z), or -1 where nothing grows (sea, town, bay, roads, sand). */
+  kindAt(x: number, z: number): number;
+}
+
+/** Integer hash of a cell and a salt, 0..1. */
+export function cellHash(cx: number, cz: number, salt: number): number {
+  let h = Math.imul(cx | 0, 0x27d4eb2d) ^ Math.imul(cz | 0, 0x165667b1) ^
+    Math.imul(salt, 0x9e3779b9);
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/** Clumps around (x, z), nearest first, CLUMP_STRIDE floats each. */
+export function placeClumps(x: number, z: number, input: ScatterInput): Float32Array {
+  const { cellM, radiusM } = input;
+  const found: { d: number; v: number[] }[] = [];
+  const c0x = Math.floor((x - radiusM) / cellM);
+  const c1x = Math.floor((x + radiusM) / cellM);
+  const c0z = Math.floor((z - radiusM) / cellM);
+  const c1z = Math.floor((z + radiusM) / cellM);
+  for (let cz = c0z; cz <= c1z; cz += 1) {
+    for (let cx = c0x; cx <= c1x; cx += 1) {
+      const px = (cx + 0.15 + 0.7 * cellHash(cx, cz, 1)) * cellM;
+      const pz = (cz + 0.15 + 0.7 * cellHash(cx, cz, 2)) * cellM;
+      const d = Math.hypot(px - x, pz - z);
+      if (d > radiusM) continue;
+      const kind = input.kindAt(px, pz);
+      if (kind < 0) continue;
+      const look = CLUMP_LOOK[kind];
+      if (cellHash(cx, cz, 3) > look.share) continue;
+      const t = cellHash(cx, cz, 4);
+      const width = look.width[0] + (look.width[1] - look.width[0]) * t * t;
+      const height = width * look.height * (0.8 + 0.4 * cellHash(cx, cz, 5));
+      const y = input.heightAt(px, pz);
+      found.push({ d, v: [px, y, pz, width, height, cellHash(cx, cz, 6) * Math.PI * 2, kind,
+        cellHash(cx, cz, 7)] });
+    }
+  }
+  found.sort((a, b) => a.d - b.d);
+  const count = Math.min(found.length, input.max);
+  const out = new Float32Array(count * CLUMP_STRIDE);
+  for (let i = 0; i < count; i += 1) out.set(found[i].v, i * CLUMP_STRIDE);
+  return out;
+}
+
+/** Clump kind of a landcover class on ground of the given slope (1 - normal.y). */
+export function clumpKind(cover: number, slope: number, height: number): number {
+  if (height < 3 || cover === COVER.sea || cover === COVER.urban || cover === COVER.sand) {
+    return -1;
+  }
+  if (cover === COVER.rock || slope > 0.55) return CLUMP.boulder;
+  if (cover === COVER.laurel) return CLUMP.laurel;
+  if (cover === COVER.forest) return CLUMP.forest;
+  return CLUMP.shrub;
+}
+
+/**
+ * Test whether (x, z) lies within clearM of an open road of the network (tunnels excluded):
+ * a grid of segments, built once.
+ */
+export function roadClearance(
+  roads: CollageRoads,
+  localRank: number,
+  widths: { link(kind: string): number; local(rank: number): number },
+  clearM: number,
+): (x: number, z: number) => boolean {
+  const cell = 64;
+  const grid = new Map<number, number[]>();
+  const key = (cx: number, cz: number): number => cx * 100003 + cz;
+  const add = (ax: number, az: number, bx: number, bz: number, reach: number): void => {
+    const x0 = Math.floor((Math.min(ax, bx) - reach) / cell);
+    const x1 = Math.floor((Math.max(ax, bx) + reach) / cell);
+    const z0 = Math.floor((Math.min(az, bz) - reach) / cell);
+    const z1 = Math.floor((Math.max(az, bz) + reach) / cell);
+    for (let cz = z0; cz <= z1; cz += 1) {
+      for (let cx = x0; cx <= x1; cx += 1) {
+        const k = key(cx, cz);
+        let list = grid.get(k);
+        if (!list) grid.set(k, (list = []));
+        list.push(ax, az, bx, bz, reach);
+      }
+    }
+  };
+  for (const link of roads.links) {
+    const reach = widths.link(link.kind) / 2 + clearM;
+    const p = link.points;
+    for (let i = 0; i + 1 < link.section.length; i += 1) {
+      if (link.section[i] === SECTION.tunnel && link.section[i + 1] === SECTION.tunnel) continue;
+      add(p[i * 3], p[i * 3 + 1], p[i * 3 + 3], p[i * 3 + 4], reach);
+    }
+  }
+  for (const road of roads.local) {
+    if (road.rank > localRank || road.tunnel) continue;
+    const reach = widths.local(road.rank) / 2 + clearM;
+    const p = road.points;
+    for (let i = 0; i + 1 < p.length / 2; i += 1) {
+      add(p[i * 2], p[i * 2 + 1], p[i * 2 + 2], p[i * 2 + 3], reach);
+    }
+  }
+  return (x, z) => {
+    const list = grid.get(key(Math.floor(x / cell), Math.floor(z / cell)));
+    if (!list) return false;
+    for (let k = 0; k < list.length; k += 5) {
+      const ax = list[k];
+      const az = list[k + 1];
+      const dx = list[k + 2] - ax;
+      const dz = list[k + 3] - az;
+      const len = dx * dx + dz * dz || 1;
+      const t = Math.min(Math.max(((x - ax) * dx + (z - az) * dz) / len, 0), 1);
+      if (Math.hypot(x - ax - dx * t, z - az - dz * t) < list[k + 4]) return true;
+    }
+    return false;
+  };
+}
+
+/**
+ * Clump kind at (x, z) on the island: -1 in the bay (widened by clearBayM), in built-up town
+ * cells, off the raster and next to roads; otherwise by the landcover node and the slope.
+ */
+export function clumpKindAt(
+  grid: BackdropGrid,
+  cover: Uint8Array,
+  town: TownGrid | null,
+  bay: { halfX: number; halfZ: number },
+  clearBayM: number,
+  nearRoad: (x: number, z: number) => boolean,
+): (x: number, z: number) => number {
+  const raster = (x: number, z: number): number => sampleBackdrop(grid, x, z);
+  return (x, z) => {
+    if (Math.abs(x) < bay.halfX + clearBayM && Math.abs(z) < bay.halfZ + clearBayM) return -1;
+    const col = Math.round((x - grid.x0) / grid.cellM);
+    const row = Math.round((z - grid.z0) / grid.cellM);
+    if (col < 1 || row < 1 || col >= grid.cols - 1 || row >= grid.rows - 1) return -1;
+    if (town) {
+      const tc = Math.floor((x - town.x0) / town.cellM);
+      const tr = Math.floor((z - town.z0) / town.cellM);
+      if (tc >= 0 && tr >= 0 && tc < town.cols && tr < town.rows
+        && town.counts[tr * town.cols + tc] > 0) return -1;
+    }
+    const e = grid.cellM;
+    const gx = (raster(x + e, z) - raster(x - e, z)) / (2 * e);
+    const gz = (raster(x, z + e) - raster(x, z - e)) / (2 * e);
+    const slope = 1 - 1 / Math.sqrt(1 + gx * gx + gz * gz);
+    const kind = clumpKind(cover[row * grid.cols + col], slope, raster(x, z));
+    return kind >= 0 && nearRoad(x, z) ? -1 : kind;
+  };
+}

@@ -333,6 +333,7 @@ describe('collage roads as far meshes', () => {
       bay: BAY,
       groundAt: (x) => ground(x),
       localRank: -1,
+      furniture: false,
     });
     let maxZ = 0;
     let wallFoot = false;
@@ -372,6 +373,8 @@ describe('collage roads as far meshes', () => {
       bay: BAY,
       groundAt: ground,
       localRank: -1,
+      // Walls and deck only: guard walls and rock cuts are tested in road-detail.test.ts.
+      furniture: false,
     });
     const half = EXPRESSWAY.mountainWidthM / 2;
     const asphalt: number[][] = [];

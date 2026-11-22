@@ -146,6 +146,13 @@ export interface BackdropDetail {
 
 /** Full detail: what the material draws without a tier. */
 export const FULL_DETAIL: BackdropDetail = { shadowSteps: 8, fineGullies: true };
+/**
+ * Close-up ground detail of the island: full while a pixel is narrower than fullM, gone at
+ * fadeM (metres per pixel; about 450 m from the camera at 720p and 70 degrees).
+ */
+export const NEAR_GROUND = { fullM: 0.15, fadeM: 0.9 } as const;
+/** Raster slope (1 - normal.y) where faces start to turn to bare rock, and where they are. */
+export const STEEP_ROCK = { start: 0.34, full: 0.52 } as const;
 /** Spacing of the lava flow banks and of their thin ledges in cliff faces, metres. */
 export const STRATA_M = { banks: 38, ledges: 11 } as const;
 
@@ -205,7 +212,8 @@ BdGround bdGround(vec3 p, vec3 n, float footprint, float fromBay) {
   float nLow = secFbm2(p.xz / 2300.0);
   float nMid = mix(0.5, secFbm2(p.xz / 310.0 + 31.7), mid);
   float nFine = mix(0.5, smoothstep(0.28, 0.72, secFbm2(p.xz / 38.0 + 7.3)), fine);
-  float crowns = mix(0.5, secNoise2(p.xz / 7.0), 1.0 - smoothstep(1.5, 7.0, footprint));
+  float crownFade = 1.0 - smoothstep(1.5, 7.0, footprint);
+  float crowns = crownFade > 0.0 ? mix(0.5, secNoise3(p / 7.0), crownFade) : 0.5;
 
   vec2 tilt = vec2(secNoise2(p.xz / 47.0 + 3.1), secNoise2(p.xz / 47.0 + 47.9)) - 0.5;
   n = normalize(n + vec3(tilt.x, 0.0, tilt.y) * 0.4 * fine);
@@ -322,13 +330,13 @@ vec3 bdCoverColour(vec3 c, vec3 p, inout vec3 n, float rasterNy, float footprint
   float crownFade = 1.0 - smoothstep(2.0, 9.0, footprint);
   float crowns = 0.5;
   if (crownFade > 0.0) {
-    crowns = mix(0.5, secNoise2(p.xz / 9.0 + 3.3) * 0.6 + secNoise2(p.xz / 4.0) * 0.4,
-      crownFade);
+    crowns = mix(0.5, secNoise3(p / 9.0 + 3.3) * 0.5 + secNoise3(p / 4.0) * 0.3 +
+      secNoise3(p / 1.7 + 6.1) * 0.2, crownFade);
   }
   float clumps = secNoise2(p.xz / 55.0 + 17.0);
   vec3 laurel = mix(${glslColour(P.laurelGap)}, ${glslColour(P.laurelBody)},
     smoothstep(0.2, 0.55, crowns + (clumps - 0.5) * 0.5));
-  laurel = mix(laurel, ${glslColour(P.laurelLit)}, smoothstep(0.55, 0.85, crowns) * 0.8);
+  laurel = mix(laurel, ${glslColour(P.laurelLit)}, smoothstep(0.55, 0.85, crowns) * 0.6);
   laurel *= 0.85 + 0.3 * g.nMid;
   vec3 forest = ${glslColour(P.plantation)} * (0.72 + 0.5 * crowns) * (0.85 + 0.3 * clumps);
   // Grass: terraces and pasture low down, heath and broom on the plateaus and summits.
@@ -352,7 +360,7 @@ vec3 bdCoverColour(vec3 c, vec3 p, inout vec3 n, float rasterNy, float footprint
   wooded = max(w.r, w.g) * on;
   float canopy = max(w.r, w.g) * crownFade;
   if (canopy > 0.0) {
-    vec2 tilt = vec2(secNoise2(p.xz / 6.0 + 1.3), secNoise2(p.xz / 6.0 + 8.8)) - 0.5;
+    vec2 tilt = vec2(secNoise3(p / 6.0 + 1.3), secNoise3(p / 6.0 + 8.8)) - 0.5;
     n = normalize(n + vec3(tilt.x, 0.0, tilt.y) * 0.5 * canopy);
   }
   return mix(c, cover, on);
@@ -430,6 +438,33 @@ float bdRidgeShadow(vec3 p) {
   return lit;
 }
 
+// Ground a few hundred metres from the camera: tufts and shrubs, bare soil (red-brown up high,
+// where the tuff weathers), loose stones on slopes, and a little normal relief. 3D noise, so a
+// steep cut reads as broken ground instead of streaks. Fades out where a pixel is wider than
+// NEAR_GROUND.fadeM.
+vec3 bdNearGround(vec3 c, vec3 p, inout vec3 n, float footprint, float slope, float wooded,
+    float bare, float detailOn) {
+  float on = (1.0 - smoothstep(${NEAR_GROUND.fullM.toFixed(2)}, ${NEAR_GROUND.fadeM.toFixed(2)},
+    footprint)) * detailOn;
+  if (on <= 0.0) return c;
+  float tuft = secNoise3(p / 2.1 + 3.0) * 0.45 + secNoise3(p / 0.8 + 9.0) * 0.35 +
+    secNoise3(p / 0.3 + 2.0) * 0.2;
+  float shrubs = smoothstep(0.5, 0.7, secNoise3(p / 4.5 + 15.0)) * (1.0 - bare);
+  float soil = smoothstep(0.68, 0.84, secNoise3(p / 6.0 + 21.0)) * (1.0 - wooded * 0.8) *
+    (1.0 - bare) * smoothstep(0.04, 0.2, slope);
+  float stones = smoothstep(0.76, 0.88, secNoise3(p / 1.1 + 33.0)) *
+    smoothstep(0.22, 0.45, slope);
+  vec3 near = c * (0.72 + 0.56 * tuft);
+  near = mix(near, near * vec3(0.62, 0.78, 0.6), shrubs * 0.6);
+  vec3 earth = mix(${glslColour(P.soil)}, mix(${glslColour(P.tuff)}, ${glslColour(P.soil)}, 0.4),
+    smoothstep(700.0, 1200.0, p.y));
+  near = mix(near, earth * (0.75 + 0.5 * tuft), soil * 0.35);
+  near = mix(near, ${glslColour(P.cliffBasalt)} * (0.7 + 0.6 * tuft), stones * 0.55);
+  vec2 tilt = vec2(secNoise3(p / 1.3 + 1.0), secNoise3(p / 1.3 + 5.0)) - 0.5;
+  n = normalize(n + vec3(tilt.x, 0.0, tilt.y) * 0.45 * on);
+  return mix(c, near, on);
+}
+
 struct BdSurface {
   vec3 albedo;
   vec3 normal;
@@ -494,7 +529,8 @@ BdSurface bdSurface(vec3 p) {
   // (above about 55 degrees; laurel and heath cling to anything gentler on Madeira). Under
   // forest the baked share only breaks through on the sharpest spurs, and walls stay wooded
   // in part: laurel hangs on faces far steeper than a pine stand.
-  float steepRock = smoothstep(0.4, 0.56, slope + (g.nMid - 0.5) * 0.12) *
+  float steepRock = smoothstep(${STEEP_ROCK.start.toFixed(2)}, ${STEEP_ROCK.full.toFixed(2)},
+    slope + (g.nMid - 0.5) * 0.12) *
     mix(1.0, 0.45, wooded);
   float bakedRock = shade.b * baked * mix(1.0, 0.25 * crest * crest, wooded);
   float bare = max(bakedRock * (0.2 + 0.55 * crest) * smoothstep(0.03, 0.2, slope),
@@ -502,6 +538,7 @@ BdSurface bdSurface(vec3 p) {
     smoothstep(0.25, 0.55, g.nFine + 0.25 * crest + 0.2 * shade.b) * detailOn;
   float wall = smoothstep(0.36, 0.52, slope);
   c = mix(c, bdCliff(p, footprint, g, wall) * (0.85 + 0.3 * crest), clamp(bare, 0.0, 1.0));
+  c = bdNearGround(c, p, n, footprint, slope, wooded, clamp(bare, 0.0, 1.0), detailOn);
   float nFine = g.nFine;
   float band = g.band;
 
