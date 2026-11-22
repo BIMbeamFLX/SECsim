@@ -44,7 +44,7 @@ export interface NpcSystemOptions {
   arrivalOf(placeNr: number): GroundPoint | null;
   /** Nearest free ground outside buildings; null if none. */
   nearestFree(x: number, z: number): GroundPoint | null;
-  /** App base URL; models are read from `${baseUrl}models/`. */
+  /** Asset base URL; NpcDef.model is a path below it. */
   baseUrl?: string;
   /** NPC list; default NPCS. */
   defs?: readonly NpcDef[];
@@ -142,7 +142,7 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
     root.position.set(point.x, y, point.z);
     const figure = createCharacterAvatar({
       name: def.id,
-      url: `${baseUrl}models/${def.model}`,
+      url: `${baseUrl}${def.model}`,
       heightM: body,
       tint: def.tint,
       depthFixes: def.depthFixes,

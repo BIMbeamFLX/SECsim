@@ -19,8 +19,8 @@ statistics attribute to the layer.
 `CONFIG.quality[tier].layerTriangles`); `time`;
 `env` (`sunDirection`, `daylight` written by the app each frame; `sunColor`, `horizonColor`,
 `envMap` owned by the sky layer); `weather`; `rng(seedName)` (deterministic, never use
-`Math.random`); `textures`; `focus` (centre of the shadow area); `assetBaseUrl` (base URL of
-`public/`, ends with a slash: prefix every asset path with it); `labelsHidden` (set by
+`Math.random`); `textures`; `focus` (centre of the shadow area); `assetBaseUrl` (the asset base,
+ends with a slash: prefix every asset path with it; see Asset base); `labelsHidden` (set by
 `hideHud`: world-space labels such as place names stay hidden).
 
 Zones come from `world/zones.ts` (`worldZones(origin)`: `oldTown`, `centre`, `harbour`;
@@ -254,6 +254,28 @@ when the camera or the light moved.
   and `arrivalOf` use `placeArrival` (`player/shore.ts`) next to the marker; `teleport` faces
   the place. The HUD measures to the marker.
 
+## Asset base (`src/assets.ts`)
+
+Binary assets are hosted centrally (Felix, 2026-11-22); which server is still open. The client
+reads every model, texture, sky and world file relative to one asset base: `ASSET_BASE`, from
+`VITE_ASSET_BASE` at build time (an absolute URL such as `https://cdn.example.org/secsim/`, or a
+path), else the app base (`import.meta.env.BASE_URL`), so a local checkout serves everything
+from `public/` as before. `main.ts` passes it as `assetBaseUrl` to the intro and the game; the
+world loader and the collage prefetch use it too. Code-shipped files (`credits.json`, fonts) stay
+with the app (`appBaseUrl`).
+
+```bash
+VITE_ASSET_BASE=https://cdn.example.org/secsim/ corepack pnpm build
+```
+
+Below the asset base: `assets/` (pipeline output: textures, sky, built models, the cast in
+`assets/models/cast/`, the roster figures and the player figure in `assets/models/roster/`),
+`models/` (the files still in git: Gigi, scooter, intro chair) and `world/`, `world-airport/`,
+`world-collage/`. The server must mirror that layout and send CORS headers
+(`Access-Control-Allow-Origin`) when it is another origin than the app. The repo keeps only
+manifests and build scripts: `tools/assets/manifest.json` (downloads), `tools/assets/own.json`
+(own builds and roster files, see `docs/ASSETS.md`).
+
 ## Chunks
 
 `world/chunks.ts`: the world is cut into square chunks (`CONFIG.world.chunkSizeM`, 256 m).
@@ -319,8 +341,9 @@ Every large file has a copy per tier; only the tier's copy is loaded.
 - Props: `lod0_512.glb` (and `lod0_1024.glb` where the source is larger) next to `lod0.glb`,
   listed under `files` in the prop's `manifest.json`; `pickDetailFile` in
   `layers/props/library.ts`. The prop index `props/manifest.json` is fetched once.
-- Character files (`public/models/*.glb`) are downloaded once and shared by the player, the NPCs
-  and the intro (`fetchCharacterFile` in `player/avatar/model.ts`).
+- Character files (`assets/models/roster/`, `assets/models/cast/`, `models/gigi.glb`) are
+  downloaded once and shared by the player, the NPCs and the intro (`fetchCharacterFile` in
+  `player/avatar/model.ts`).
 - Rapier's WebAssembly is a separate `.wasm` file in production builds
   (`scripts/rapier-wasm.ts`); dev and tests keep the inlined copy.
 

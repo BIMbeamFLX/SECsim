@@ -6,6 +6,7 @@ import {
   SphereGeometry,
   type Object3D,
 } from 'three';
+import { BUILDER_FILE } from '../assets';
 import { CONFIG } from '../config';
 import { addDistanceCull } from '../render/distanceCull';
 import { type Animator, createAnimator, type Stance } from './avatar/animator';
@@ -254,21 +255,14 @@ export function createCharacterAvatar(options: CharacterAvatarOptions): Characte
   return avatar;
 }
 
-/** The face disc of the Builder file stands in front of the hood rim: set it and the eyes back. */
-export const BUILDER_DEPTH_FIXES: readonly DepthFix[] = [
-  { mesh: 'Builder_FaceVoid', shiftM: -0.011, flatten: 0.3 },
-  { mesh: 'Builder_Eye', shiftM: -0.024 },
-];
-
-/** The player figure "Builder"; baseUrl is the app base URL. */
+/** The player figure "Builder"; baseUrl is the asset base URL. */
 export function createBuilderAvatar(
   baseUrl = './',
   onError?: (message: string) => void,
 ): CharacterAvatar {
   return createCharacterAvatar({
     name: 'builder',
-    url: `${baseUrl}models/builder.glb`,
+    url: `${baseUrl}${BUILDER_FILE}`,
     onError,
-    depthFixes: BUILDER_DEPTH_FIXES,
   });
 }

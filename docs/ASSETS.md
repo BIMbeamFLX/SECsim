@@ -365,6 +365,32 @@ sha256 of the download). Downloaded by hand (account needed) to
   (key C): every used asset with author, licence link, source and changes. `--check` fails if
   the file is out of date.
 
+### Own files: cast and roster figures (`tools/assets/own.json`)
+
+Figures without a public download host: the cast built here (`tools/blender/char_*.py`) and the
+Street-of-SEC roster game builds (`naped_snow/local-models/blossom`, map `game-models.json`).
+Each entry pins path, bytes and sha256; the files live in the gitignored asset folder, later on
+the asset server (`VITE_ASSET_BASE`, see `apps/web/ARCHITECTURE.md`, Asset base). Sources are
+read only, never changed.
+
+```bash
+uv run python -m tools.assets.own --check                      # verify installed files
+uv run python -m tools.assets.own --from <stage> <blossom dir>  # install missing files
+```
+
+A staging folder mirrors `apps/web/public/assets/` (`<stage>/models/cast/...`) or holds files
+named `<sha256>.glb`, as the roster folder does. 18 entries (2026-11-22):
+
+| Path below `assets/models/` | Source | Licence |
+| --- | --- | --- |
+| `roster/builder.glb` | player figure, face repaired by `char_fix_builder.py`, eye glow 12 | own asset of the project owner |
+| `roster/brainorb.glb`, `franchovy.glb` | roster, Old Town flatmates | own asset of the project owner |
+| `roster/bitblitboi.glb`, `shadrach.glb` | roster, harbour flatmates | own asset of the project owner |
+| `cast/cohort-flat/pablo.glb` | `char_cohort_flat.py`, host placeholder | CC0 1.0 (MakeHuman, Quaternius clips) |
+| `cast/workers-locals/*.glb` (12) | `char_workers_locals.py`: office workers, locals | CC0 1.0 (MakeHuman, Quaternius clips) |
+
+Details per figure in `apps/web/public/models/CREDITS.md`.
+
 ## Asset round 1 (2026-11-22)
 
 Six groups of built models in `apps/web/public/assets/models/<group>/<set>/` (git-ignored,

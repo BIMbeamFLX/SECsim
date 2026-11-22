@@ -1,6 +1,7 @@
-/** Builder figures for intro sets: seated or standing, with an optional extra head pose. */
+/** Figures for intro sets: seated or standing, with an optional extra head pose. */
 import { AnimationMixer, type Bone, type Object3D, Quaternion, Vector3 } from 'three';
-import { BUILDER_DEPTH_FIXES } from '../../../player/avatar';
+import { BUILDER_FILE } from '../../../assets';
+import type { CastMember } from '../../../npc/cast';
 import { buildRidePose } from '../../../player/avatar/pose';
 import {
   type CharacterModel,
@@ -16,8 +17,10 @@ export const FIGURE_HEIGHT_M = 1.75;
 export interface Figure {
   readonly model: CharacterModel;
   readonly object: Object3D;
-  /** Hip joint height above the object origin, metres (seated pose only, else 0). */
+  /** Hip joint height above the object origin, metres (seated poses only, else 0). */
   readonly hipHeightM: number;
+  /** Hip joint in object space, metres (seated poses only, else the origin). */
+  readonly hip: Vector3;
   /** Advance the animation; extra head and spine turns are applied after the clip. */
   update(dt: number): void;
   /** Extra rotation of the head about world axes after the clip, radians. */
@@ -51,31 +54,46 @@ function boneMemo(bone: Bone): { save(): void; mark(): void; restore(): void } {
   };
 }
 
-/** Load the Builder figure; seated adds the seated pose, otherwise the idle clip plays. */
-export async function loadBuilder(
+/**
+ * Pose of an intro figure: 'stand' plays idle, 'ride' holds the seated pose built from the
+ * skeleton (as on the scooter), 'sit' plays the file's own sit clip (desk typing for the office
+ * cast), falling back to 'ride' when the file has none.
+ */
+export type FigurePose = 'stand' | 'ride' | 'sit';
+
+/** Load a figure file (a path below the asset base) at a body height. */
+export async function loadFigure(
   baseUrl: string,
-  seated: boolean,
+  file: string,
+  heightM: number,
+  pose: FigurePose,
   tint?: CharacterTint,
   phase = 0,
 ): Promise<Figure> {
-  const model = await loadCharacterModel(
-    `${baseUrl}models/builder.glb`,
-    FIGURE_HEIGHT_M,
-    BUILDER_DEPTH_FIXES,
-  );
+  const model = await loadCharacterModel(`${baseUrl}${file}`, heightM);
   if (tint) tintCharacter(model.object, tint);
   const mixer = new AnimationMixer(model.object);
   const idleClip = model.clips.find((c) => c.name === 'idle') ?? model.clips[0];
+  const sitClip = pose === 'sit' ? model.clips.find((c) => c.name === 'sit') : undefined;
   let hipHeightM = 0;
-  if (idleClip) {
+  const hip = new Vector3();
+  if (sitClip) {
+    mixer.clipAction(sitClip).play();
+    mixer.setTime(phase % sitClip.duration);
+    model.object.updateMatrixWorld(true);
+    model.joints.hips?.getWorldPosition(hip);
+    model.object.worldToLocal(hip);
+    hipHeightM = hip.y;
+  } else if (idleClip) {
     const idle = mixer.clipAction(idleClip);
     idle.play();
     mixer.setTime(phase);
-    if (seated) {
+    if (pose !== 'stand') {
       const ride = buildRidePose(model);
       idle.stop();
       mixer.clipAction(ride.clip).play();
       hipHeightM = ride.hipHeightM;
+      hip.set(0, hipHeightM, 0);
       mixer.update(0);
     }
   }
@@ -122,6 +140,7 @@ export async function loadBuilder(
     model,
     object: model.object,
     hipHeightM,
+    hip,
     update(dt: number): void {
       mixer.update(dt);
       // The mixer skips writes of unchanged values: undo last frame's turn before a new one.
@@ -165,4 +184,25 @@ export async function loadBuilder(
       model.dispose();
     },
   };
+}
+
+/** Load the Builder figure; seated adds the seated pose, otherwise the idle clip plays. */
+export function loadBuilder(
+  baseUrl: string,
+  seated: boolean,
+  tint?: CharacterTint,
+  phase = 0,
+): Promise<Figure> {
+  const pose = seated ? 'ride' : 'stand';
+  return loadFigure(baseUrl, BUILDER_FILE, FIGURE_HEIGHT_M, pose, tint, phase);
+}
+
+/** Load a cast figure at its own height, standing (idle) or seated in its sit clip. */
+export function loadCastFigure(
+  baseUrl: string,
+  member: CastMember,
+  pose: 'stand' | 'sit',
+  phase = 0,
+): Promise<Figure> {
+  return loadFigure(baseUrl, member.file, member.heightM, pose, undefined, phase);
 }

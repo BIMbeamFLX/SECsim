@@ -1,5 +1,7 @@
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Texture } from 'three';
 import { describe, expect, it } from 'vitest';
+import { ROSTER_DIR } from '../src/assets';
+import { CAST } from '../src/npc/cast';
 import { NPC, NPCS } from '../src/npc/data';
 import { wrapText } from '../src/npc/label';
 import {
@@ -100,13 +102,14 @@ describe('NPC data', () => {
     expect(offset).toBeLessThan(NPC.ranges.talkM);
   });
 
-  it('places Pablo at location 2 as a recoloured stand-in, apart from Gigi', () => {
+  it('places Pablo at location 2 as an invented stand-in, apart from Gigi', () => {
     const pablo = NPCS.find((npc) => npc.id === 'pablo');
     const gigi = NPCS.find((npc) => npc.id === 'gigi');
     expect(pablo?.name).toBe('Pablo');
     expect(pablo?.placeNr).toBe(2);
     expect(pablo?.model).not.toBe(gigi?.model);
-    expect(pablo?.tint).toBeDefined();
+    expect(pablo?.model).toBe(CAST.pablo.file);
+    expect(pablo?.model).not.toContain('builder.glb');
     expect(pablo?.lines.length).toBeGreaterThanOrEqual(4);
     const apart = Math.hypot(
       (pablo?.offsetX ?? 0) - (gigi?.offsetX ?? 0),
@@ -146,13 +149,37 @@ describe('NPC data', () => {
     const fox = NPCS.find((npc) => npc.id === 'franchovy');
     for (const mate of [orb, fox]) {
       expect(mate?.placeNr).toBe(3);
-      expect(mate?.model).toBe(`${mate?.id}.glb`);
+      expect(mate?.model).toBe(`${ROSTER_DIR}${mate?.id}.glb`);
       expect(mate?.tint).toBeUndefined();
     }
     // BrainOrb has no legs: the orb floats with its top near head height.
     expect(orb?.hoverM).toBeGreaterThan(0.3);
     expect((orb?.hoverM ?? 0) + (orb?.heightM ?? 0)).toBeGreaterThan(1.3);
     expect(fox?.hoverM).toBeUndefined();
+  });
+
+  it('puts the harbour flatmates BitBlitBoi and Shadrach side by side at the harbour', () => {
+    const bit = NPCS.find((npc) => npc.id === 'bitblitboi');
+    const lion = NPCS.find((npc) => npc.id === 'shadrach');
+    for (const mate of [bit, lion]) {
+      expect(mate?.placeNr).toBe(4);
+      expect(mate?.model).toBe(`${ROSTER_DIR}${mate?.id}.glb`);
+      expect(mate?.tint).toBeUndefined();
+      expect(mate?.hoverM).toBeUndefined();
+      expect(mate?.lines.length).toBeGreaterThanOrEqual(2);
+      expect(mate?.lines.length).toBeLessThanOrEqual(3);
+    }
+    const apart = Math.hypot(
+      (bit?.offsetX ?? 0) - (lion?.offsetX ?? 0),
+      (bit?.offsetZ ?? 0) - (lion?.offsetZ ?? 0),
+    );
+    expect(apart).toBeGreaterThan(NPC.colliderRadiusM * 4);
+    expect(apart).toBeLessThan(NPC.ranges.talkM);
+  });
+
+  it('reads every model below the asset base: git models/ or the pipeline assets/', () => {
+    const below = /^(models|assets\/models)\/.+\.glb$/;
+    for (const npc of NPCS) expect(npc.model, npc.id).toMatch(below);
   });
 
   it('has unique ids and sane ranges', () => {

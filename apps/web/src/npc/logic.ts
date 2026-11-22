@@ -6,7 +6,7 @@ export interface NpcDef {
   id: string;
   /** Display name on the name tag. */
   name: string;
-  /** Model file below the app's models folder. */
+  /** Model file, a path below the asset base (e.g. `models/gigi.glb`). */
   model: string;
   /** Recolouring of the model, e.g. for a stand-in that reuses another figure's file. */
   tint?: CharacterTint;

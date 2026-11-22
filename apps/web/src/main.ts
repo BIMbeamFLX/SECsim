@@ -1,4 +1,5 @@
 import './style.css';
+import { ASSET_BASE } from './assets';
 import { startIntro } from './cinematic';
 import { CONFIG } from './config';
 import { installDebugApi, parseUrlOptions } from './debug';
@@ -19,12 +20,12 @@ async function start(): Promise<void> {
   const quality = options.quality ?? CONFIG.defaultQuality;
   const intro = await startIntro({
     search: window.location.search,
-    assetBaseUrl: import.meta.env.BASE_URL,
+    assetBaseUrl: ASSET_BASE,
     quality,
   }).catch(() => null);
   if (intro) overlay.classList.add('hidden');
   try {
-    const data = await loadWorld(worldBaseUrl(window.location.search, import.meta.env.BASE_URL));
+    const data = await loadWorld(worldBaseUrl(window.location.search, ASSET_BASE));
     const game = await createGame(
       requireElement<HTMLCanvasElement>('scene'),
       requireElement<HTMLDivElement>('hud'),
@@ -35,7 +36,9 @@ async function start(): Promise<void> {
         hours: options.hours ?? undefined,
         photo: options.photo ?? undefined,
         post: options.post,
-        assetBaseUrl: import.meta.env.BASE_URL,
+        passersby: options.passersby,
+        assetBaseUrl: ASSET_BASE,
+        appBaseUrl: import.meta.env.BASE_URL,
         onProgress: createLoadingProgress(overlay),
       },
     );

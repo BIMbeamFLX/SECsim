@@ -1,9 +1,13 @@
-import { BUILDER_DEPTH_FIXES } from '../player/avatar';
-import type { CharacterTint } from '../player/avatar/model';
+import { ROSTER_DIR } from '../assets';
+import { CAST } from './cast';
 import type { NpcDef, NpcRanges } from './logic';
 
-/** Sand jacket and pale blue eyes, so the stand-in never reads as the player figure. */
-const PABLO_TINT: CharacterTint = { body: [9, 6.6, 3.4], glow: 0x6fd8ff };
+/**
+ * Spot of the harbour flatmates, from the arrival point of location 4 (harbour and marina),
+ * metres: on the quay by the pirate ship's berth, facing inland to whoever arrives. The harbour
+ * flat is not placed yet; move them to its door once it is.
+ */
+const HARBOUR_PAIR = { x: 0, z: 9, facing: Math.PI } as const;
 
 /** Tunables shared by all NPCs. */
 export const NPC = {
@@ -25,14 +29,15 @@ export const NPC = {
 
 /**
  * All NPCs of the world. Gigi's lines are fiction, not quotes, and need his release. Pablo is a
- * placeholder host without likeness (opt-in open). BrainOrb and Franchovy are Street of SEC
- * roster characters (opt-in by registration); their lines are fiction in their canon voice.
+ * placeholder host without likeness (opt-in open). BrainOrb, Franchovy, BitBlitBoi and Shadrach
+ * are Street of SEC roster characters (opt-in by registration); their lines are fiction in their
+ * canon voice.
  */
 export const NPCS: readonly NpcDef[] = [
   {
     id: 'gigi',
     name: 'Gigi',
-    model: 'gigi.glb',
+    model: 'models/gigi.glb',
     placeNr: 2,
     offsetX: -2.6,
     offsetZ: 0.4,
@@ -47,12 +52,11 @@ export const NPCS: readonly NpcDef[] = [
     ],
   },
   {
-    // Host of the cohort. No opt-in yet: a recoloured Builder file stands in, no likeness.
+    // Host of the cohort. No opt-in yet: an invented cast figure stands in, no likeness.
     id: 'pablo',
     name: 'Pablo',
-    model: 'builder.glb',
-    tint: PABLO_TINT,
-    depthFixes: BUILDER_DEPTH_FIXES,
+    model: CAST.pablo.file,
+    heightM: CAST.pablo.heightM,
     placeNr: 2,
     // Uphill of the arrival point, clear of the scooter's parking ring on the +x side.
     offsetX: 1.2,
@@ -71,7 +75,7 @@ export const NPCS: readonly NpcDef[] = [
     // orb floats and bobs. The story moves them to the flat's door.
     id: 'brainorb',
     name: 'BrainOrb',
-    model: 'brainorb.glb',
+    model: `${ROSTER_DIR}brainorb.glb`,
     heightM: 0.8,
     hoverM: 0.7,
     // The orb file faces backwards; without feet the loader cannot find its front.
@@ -91,7 +95,7 @@ export const NPCS: readonly NpcDef[] = [
     // him to the flat's door.
     id: 'franchovy',
     name: 'Franchovy',
-    model: 'franchovy.glb',
+    model: `${ROSTER_DIR}franchovy.glb`,
     heightM: 1.8,
     placeNr: 3,
     offsetX: 1.2,
@@ -101,6 +105,40 @@ export const NPCS: readonly NpcDef[] = [
       'Your agent says the steak is done. Your agent has never eaten.',
       'I take notes by hand. My notebook has never hallucinated.',
       'Monday is barbecue day. I grill, you verify.',
+    ],
+  },
+  {
+    // Roster flatmate, harbour flat (not built yet): the debugger, the "why" hint tier. Stands
+    // on the harbour front by the marina until the flat exists.
+    id: 'bitblitboi',
+    name: 'BitBlitBoi',
+    model: `${ROSTER_DIR}bitblitboi.glb`,
+    heightM: 1.78,
+    placeNr: 4,
+    offsetX: HARBOUR_PAIR.x - 1,
+    offsetZ: HARBOUR_PAIR.z,
+    facing: HARBOUR_PAIR.facing,
+    lines: [
+      'I test every spell twice. The second run is to rule out luck.',
+      'Magic is code before you find the circuit underneath.',
+      'My mushrooms blink when the relay drops. Better uptime than my sleep.',
+    ],
+  },
+  {
+    // Roster flatmate, harbour flat (not built yet): the early-net veteran, the "where" hint
+    // tier, keeps old copies. Next to BitBlitBoi on the harbour front.
+    id: 'shadrach',
+    name: 'Shadrach',
+    model: `${ROSTER_DIR}shadrach.glb`,
+    heightM: 1.95,
+    placeNr: 4,
+    offsetX: HARBOUR_PAIR.x + 1,
+    offsetZ: HARBOUR_PAIR.z,
+    facing: HARBOUR_PAIR.facing,
+    lines: [
+      'I remember the net before the walled gardens. Guestbooks, no landlords.',
+      'One tattoo map a night. Tonight: where the harbour relays should go.',
+      'Locked protocol? I kept an old copy. I keep an old copy of everything.',
     ],
   },
 ];
