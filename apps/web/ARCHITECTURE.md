@@ -314,8 +314,9 @@ Shader helpers: `render/noise.glsl.ts` (hash, noise, fbm, triplanar), `render/sh
 The opening cinematic (`docs/INTRO.md`, version 2: a motion comic in seven chapters) runs before
 and during the game load. `main.ts` calls `startIntro()` before `loadWorld()` and
 `intro.attachWorld(game.cinematicHost())` once the game runs; the intro is the loading screen.
-Section A of the build is in: chapter 1 is the comic, chapters 2 to 7 still play the v1 shots
-(through the comic pass on the studio stage, with subtitles) until sections B and C.
+Sections A and B of the build are in: chapter 1 is the comic, chapters 2 and 4 are comic
+pages around their minigames, the five minigames play in their places (chapter 7's key toss
+as CATCH!), and the other v1 shots of chapters 3 to 7 keep their subtitles until section C.
 
 - `script/`: every intro text in `lines.ts` (stable key, type, speaker, context note; Felix
   edits the text and nothing else), quote slots with their sources in `quotes.ts`, the reading
@@ -351,9 +352,25 @@ Section A of the build is in: chapter 1 is the comic, chapters 2 to 7 still play
   (`anchor`, `faces`) and DOM content for a panel (`page`). **World**: the game renders its
   scene with the camera the director copies in (`Game.cinematicHost()`, `setCinematic`); input
   and HUD are off, saturation runs through the post grade (`PostPipeline.setSaturation`) or a
-  CSS filter on the direct tier. The world stage has no comic look yet (part C).
+  CSS filter on the direct tier. The world stage has no comic look yet (part C); shots with
+  `textStyle: 'comic'` (CATCH!) letter their balloons over it through the set's camera.
+- Minigames (`minigames/`, INTRO.md section 5): DECLINE! (`mg1`), PACK! (`mg2`), STACK!
+  (`mg3`), SEAL! (`mg4`), CATCH! (`mg5`), each a pure rules module (`<game>.ts`: `init`, `step`
+  on capped frame time with plain inputs, `done`, `finish` along the automatic path, `result`,
+  `defaultResult`, the byGame `lines`; tested in Node) and a DOM view (`<game>-view.ts`, ink as
+  inline SVG, words from `lines.ts`). A play shot (`kind: 'play'`, `minigame.role`) runs its
+  game in `session.ts` (pre-roll without input, play, done) and the frame (`frame.ts`) routes
+  clicks and `Enter` to it (never `Space` or the arrows), plays the sounds of its events, draws
+  the sand timer and, on the world stage, the orange frame; a solved game ends its shot through
+  `core.complete()`, the result shot follows. A play shot waits for quiet loading (world, world
+  sets, warm views: `readiness.ts`) on its own frozen page with a hold line, so a load stall
+  never costs a card. `N`, the "skip ▸" tab and `Esc` leave the default result. Results live per
+  play in memory (`CinematicContext.results()`: paler Grey Gentlemen and hour flowers in the
+  office, the rebuilt tower in the cabin) and go once to `secsim.intro.results.v1`
+  (`engine/results.ts`). Text cues marked `byGame` show while the game names them.
 - Keys: `Esc` or the skip button skip everything, holding `Space` 0.8 s too; `Enter` presses
-  the phone; `N` or the "next ▸" tab jump to the next chapter; after the handover `N` is
+  the phone or plays the running minigame; `N` or the "next ▸" tab jump to the next chapter;
+  after the handover `N` is
   swallowed for 1 s (in the game it moves the clock). `?comic=0` shows the v1 look with all
   texts as subtitles; `?introdebug=1` puts the debug API on `window.__secsimIntro` before the
   game has loaded (QA captures).
@@ -361,10 +378,14 @@ Section A of the build is in: chapter 1 is the comic, chapters 2 to 7 still play
   `card` is the riddle page. `office` (chapter 1) poses everything by shot id
   (`scenes/office/layout.ts`; a camera per panel, no fallback camera), with the Grey Gentlemen
   as procedural silhouettes (`office/grey.ts`), the v2 props (`office/props.ts`) and the DOM
-  pages of the minigame placeholder, the field guide and the zine cover (`office/pages.ts`).
-  `approach` loads the airport patch (`public/world-airport/`, `tools/bake/airport.py`) into the
-  world and keeps it until the intro ends; `arrival` places the forecourt and the coast road on
-  the backdrop and films the bay reveal; it takes the start of act 4 from the timeline.
+  pages of the field guide and the zine cover (`office/pages.ts`). `packing` poses by shot id
+  and gives the inner corners of the suitcase (`CASE_A`, `CASE_B`) for PACK!'s grid. `cabin`
+  keeps the v1 shots by storyboard number and films the v2 pages of chapter 4 by shot and panel
+  (`CABIN_PANEL_CAMERA`: a two-shot, the player's own view of the tray). `approach` loads the
+  airport patch (`public/world-airport/`, `tools/bake/airport.py`) into the world and keeps it
+  until the intro ends; `arrival` places the forecourt and the coast road on the backdrop and
+  films the bay reveal; its act time comes per timeline shot (`arrivalActTime`: v1 shots from
+  their storyboard start, the key toss through `CATCH_ACT`), so longer shots fit.
 - Island switch (`scenes/approach/island.ts`, Felix 2026-11-20): up to shot 15 the backdrop shows
   the real island; from shot 16 (a cabin shot in the base turn, studio stage, the world is not
   drawn) it shows the collage, and patch, plane and cameras move by the airport's collage offset
