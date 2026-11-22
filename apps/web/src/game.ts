@@ -35,6 +35,7 @@ import {
 import { createPlayerController, type PlayerState } from './player/controller';
 import { createInput, type InputState } from './player/input';
 import { markerGround, nearestWalkable, placeArrival } from './player/shore';
+import { anisotropyFor, raiseAnisotropy } from './render/anisotropy';
 import { createPostPipeline, POST_TIERS, type PostSettings } from './render/post';
 import { measureObjects, type RenderStats } from './render/stats';
 import { textures } from './render/textures';
@@ -581,6 +582,11 @@ export async function createGame(
     updateFocus();
     for (const layer of layers) layer.update?.(0, ctx);
     camera.updateMatrixWorld();
+    raiseAnisotropy(
+      renderer,
+      scene,
+      anisotropyFor(ctx.settings.anisotropy, renderer.capabilities.getMaxAnisotropy()),
+    );
     lateMaterials?.dispose();
     const essential = layerMaterials(ESSENTIAL_LAYERS, false);
     const optional = layerMaterials(ESSENTIAL_LAYERS, true);

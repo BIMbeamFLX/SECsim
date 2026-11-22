@@ -55,8 +55,8 @@ const STAND_IN_SIZE = 64;
 /** Camera distances between which detail normals and roughness fade out, metres. */
 const DETAIL_RANGE: Record<Quality, [number, number]> = {
   low: [0, 0],
-  medium: [45, 110],
-  high: [70, 180],
+  medium: [55, 150],
+  high: [90, 260],
 };
 const QUALITY_LEVEL: Record<Quality, number> = { low: 0, medium: 1, high: 2 };
 /** Tier whose files are read: the arrays never exceed 1024, so high needs no 2048 files. */

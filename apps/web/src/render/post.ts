@@ -1,6 +1,7 @@
 /**
  * Post-processing: multisampled HDR scene pass, optional ambient occlusion on near geometry,
- * bloom, and a final pass with tone mapping, colour grade, vignette and dithering. Every stage
+ * bloom, and a final pass with contrast adaptive sharpening, tone mapping, colour grade,
+ * vignette and dithering. Every stage
  * can be switched off per quality tier; a disabled pipeline renders the scene directly.
  * Also home of the scene's tone curve, which the sky layer installs for all tiers.
  */
@@ -71,8 +72,14 @@ export interface AmbientOcclusionSettings {
 export interface PostSettings {
   /** False renders the scene directly, without any pass. */
   enabled: boolean;
-  /** MSAA samples of the scene pass; 0 = no antialiasing. */
+  /** MSAA samples of the scene pass; 0 = no antialiasing. Capped by the GPU. */
   msaaSamples: number;
+  /**
+   * Contrast adaptive sharpening in the final pass, 0 = off, 1 = strongest. It restores the
+   * detail that MSAA resolve and texture filtering soften, and backs off on edges that already
+   * have contrast, so it does not ring.
+   */
+  sharpen: number;
   bloom: BloomSettings | null;
   ambientOcclusion: AmbientOcclusionSettings | null;
   grade: GradeSettings;
@@ -87,17 +94,26 @@ const GRADE: GradeSettings = { warmth: 0.02, contrast: 0.06, saturation: 1.0, vi
  * which ignores the vertex shaders of sea, sky and clouds and blackened the sea.
  */
 export const POST_TIERS: Record<Quality, PostSettings> = {
-  low: { enabled: true, msaaSamples: 2, bloom: null, ambientOcclusion: null, grade: GRADE },
+  low: {
+    enabled: true,
+    msaaSamples: 2,
+    sharpen: 0.3,
+    bloom: null,
+    ambientOcclusion: null,
+    grade: GRADE,
+  },
   medium: {
     enabled: true,
     msaaSamples: 4,
+    sharpen: 0.45,
     bloom: { strength: 0.12, radius: 0.55, threshold: 2.2 },
     ambientOcclusion: { radiusM: 1.1, intensity: 0.8, rangeM: 60, samples: 8 },
     grade: GRADE,
   },
   high: {
     enabled: true,
-    msaaSamples: 4,
+    msaaSamples: 8,
+    sharpen: 0.6,
     bloom: { strength: 0.14, radius: 0.6, threshold: 2.2 },
     ambientOcclusion: { radiusM: 1.4, intensity: 0.85, rangeM: 90, samples: 12 },
     grade: GRADE,
@@ -113,6 +129,15 @@ export function resolvePostSettings(settings: Quality | PostSettings): PostSetti
 export function warmthGains(warmth: number): [number, number, number] {
   const w = Math.min(Math.max(warmth, -0.5), 0.5);
   return [1 + w, 1, 1 - w];
+}
+
+/**
+ * Peak negative lobe of contrast adaptive sharpening (AMD FidelityFX CAS) for a strength 0..1:
+ * -1/8 at 0 up to -1/5 at 1; 0 switches the pass off.
+ */
+export function sharpenPeak(strength: number): number {
+  const s = Math.min(Math.max(strength, 0), 1);
+  return s <= 0 ? 0 : -1 / (8 + (5 - 8) * s);
 }
 
 /** Bloom threshold in scene units for a threshold given after exposure. */
@@ -223,6 +248,8 @@ uniform float uContrast;
 uniform float uSaturation;
 uniform float uVignette;
 uniform float uAspect;
+uniform vec2 uTexel;
+uniform float uSharpPeak;
 #include <tonemapping_pars_fragment>
 #include <colorspace_pars_fragment>
 varying vec2 vUv;
@@ -233,8 +260,32 @@ float secDither(vec2 p) {
   return fract((p3.x + p3.y) * p3.z) - 0.5;
 }
 
+#ifdef SEC_SHARPEN
+// Contrast adaptive sharpening on the cross of 5 taps. Works on the HDR values compressed to
+// 0..1 after exposure, so bright sky and sun cannot make it ring, and maps back afterwards.
+vec3 secCompress(vec3 c) { return c / (1.0 + c); }
+vec3 secSharpen(vec3 centre) {
+  float k = toneMappingExposure;
+  vec3 c = secCompress(centre * k);
+  vec3 n = secCompress(texture2D(tDiffuse, vUv + vec2(0.0, uTexel.y)).rgb * k);
+  vec3 s = secCompress(texture2D(tDiffuse, vUv - vec2(0.0, uTexel.y)).rgb * k);
+  vec3 e = secCompress(texture2D(tDiffuse, vUv + vec2(uTexel.x, 0.0)).rgb * k);
+  vec3 w = secCompress(texture2D(tDiffuse, vUv - vec2(uTexel.x, 0.0)).rgb * k);
+  vec3 lo = min(c, min(min(n, s), min(e, w)));
+  vec3 hi = max(c, max(max(n, s), max(e, w)));
+  vec3 amp = sqrt(clamp(min(lo, 1.0 - hi) / max(hi, vec3(1e-4)), 0.0, 1.0));
+  vec3 lobe = amp * uSharpPeak;
+  vec3 sharp = (c + lobe * (n + s + e + w)) / (1.0 + 4.0 * lobe);
+  sharp = clamp(sharp, lo, hi);
+  return sharp / max(1.0 - sharp, vec3(1e-3)) / max(k, 1e-3);
+}
+#endif
+
 void main() {
   gl_FragColor = texture2D(tDiffuse, vUv);
+  #ifdef SEC_SHARPEN
+    gl_FragColor.rgb = secSharpen(gl_FragColor.rgb);
+  #endif
   #ifdef LINEAR_TONE_MAPPING
     gl_FragColor.rgb = LinearToneMapping(gl_FragColor.rgb);
   #elif defined(REINHARD_TONE_MAPPING)
@@ -534,10 +585,12 @@ class FinalPass extends Pass {
   private toneMapping: ToneMapping | null = null;
   private colorSpace: string | null = null;
   private readonly base: number;
+  private readonly sharpPeak: number;
 
-  constructor(grade: GradeSettings) {
+  constructor(grade: GradeSettings, sharpen = 0) {
     super();
     this.base = grade.saturation;
+    this.sharpPeak = sharpenPeak(sharpen);
     this.material = new RawShaderMaterial({
       name: 'post-final',
       uniforms: {
@@ -548,6 +601,8 @@ class FinalPass extends Pass {
         uSaturation: { value: grade.saturation },
         uVignette: { value: grade.vignette },
         uAspect: { value: 1 },
+        uTexel: { value: new Vector2(1, 1) },
+        uSharpPeak: { value: this.sharpPeak },
       },
       vertexShader: FINAL_VERTEX,
       fragmentShader: FINAL_FRAGMENT,
@@ -559,6 +614,7 @@ class FinalPass extends Pass {
 
   override setSize(width: number, height: number): void {
     this.material.uniforms.uAspect.value = width / Math.max(height, 1);
+    this.material.uniforms.uTexel.value.set(1 / Math.max(width, 1), 1 / Math.max(height, 1));
   }
 
   /** Scale the grade saturation: 0 grey, 1 the tier's own. */
@@ -581,6 +637,7 @@ class FinalPass extends Pass {
       this.toneMapping = renderer.toneMapping;
       this.colorSpace = renderer.outputColorSpace;
       const defines: Record<string, string> = {};
+      if (this.sharpPeak < 0) defines.SEC_SHARPEN = '';
       if (ColorManagement.getTransfer(this.colorSpace) === SRGBTransfer) {
         defines.SRGB_TRANSFER = '';
       }
@@ -661,7 +718,7 @@ export function createPostPipeline(
     );
     composer.addPass(bloom);
   }
-  const final = new FinalPass(resolved.grade);
+  const final = new FinalPass(resolved.grade, resolved.sharpen);
   composer.addPass(final);
 
   const current = new Vector2();
