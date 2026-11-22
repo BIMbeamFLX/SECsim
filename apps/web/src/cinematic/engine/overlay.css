@@ -177,37 +177,35 @@
   background: rgb(247 147 26 / 70%);
 }
 
+/* The chapter and game tabs sit in the control row; the game tab is orange like its frame. */
 .cin-next {
-  position: absolute;
-  right: 16px;
-  bottom: 48px;
-  padding: 3px 10px;
+  padding: 1px 9px;
   border: 2px solid #141414;
   border-radius: 3px;
   background: #f7e9a8;
   color: #141414;
-  font: 700 13px/1.2 var(--cin-font-balloon, cursive);
+  font: 700 12px/1.2 var(--cin-font-balloon, cursive);
   cursor: pointer;
   pointer-events: auto;
   box-shadow: 2px 2px 0 rgb(20 20 20 / 85%);
 }
 
 .cin-skipgame {
-  bottom: 80px;
   background: #f7931a;
 }
 
 .cin-next:hover,
 .cin-next:focus-visible {
-  background: #f7931a;
+  background: #fff;
 }
 
+/* One row inside the bottom page margin (about 25 px at 720 lines), clear of every panel. */
 .cin-controls {
   position: absolute;
-  right: 16px;
-  bottom: 14px;
+  right: 12px;
+  bottom: 2px;
   display: flex;
-  gap: 8px;
+  gap: 6px;
   align-items: center;
   pointer-events: auto;
 }
@@ -215,13 +213,14 @@
 .cin-button {
   position: relative;
   overflow: hidden;
-  padding: 5px 12px;
+  padding: 2px 10px;
   border: 1px solid rgb(242 244 247 / 45%);
   border-radius: 4px;
-  background: rgb(8 14 24 / 70%);
+  background: rgb(8 14 24 / 78%);
   color: inherit;
   font: inherit;
-  font-size: 13px;
+  font-size: 12px;
+  line-height: 1.25;
   cursor: pointer;
 }
 
@@ -243,9 +242,14 @@
   position: relative;
 }
 
+/* Readable on paper and on the world: light type on a dark pill, like the buttons. */
 .cin-keys {
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: rgb(8 14 24 / 78%);
+  color: #f2f4f7;
   font-size: 12px;
-  opacity: 0.65;
+  line-height: 1.25;
 }
 
 .cin-gate {

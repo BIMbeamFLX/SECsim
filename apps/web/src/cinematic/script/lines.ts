@@ -984,8 +984,9 @@ export const LINES = [
     text: 'Skip intro',
     note: 'Skip button, bottom right; skips everything and lands in the end state.' },
   { key: 'ui.next', type: 'ui', speaker: null, mode: 'glance',
-    text: 'next ▸',
-    note: 'Small tab in the comic frame (or N): jumps to the start of the next chapter.' },
+    text: 'next chapter ▸',
+    note: 'Small tab in the control row under the page (or N): jumps to the start of the next '
+          + 'chapter.' },
   { key: 'ui.next.label', type: 'ui', speaker: null, mode: 'glance',
     text: 'Next chapter (N)',
     note: 'Accessible name of the next tab for screen readers.' },
@@ -1005,8 +1006,9 @@ export const LINES = [
     text: 'Close',
     note: 'Zine viewer: closes it (Esc too).' },
   { key: 'ui.skipgame', type: 'ui', speaker: null, mode: 'glance',
-    text: 'skip ▸',
-    note: 'Small tab on a playable panel: ends the minigame with its default result.' },
+    text: 'skip game ▸',
+    note: 'Orange tab in the control row while a panel is playable: ends the minigame with its '
+          + 'default result.' },
   { key: 'ui.hold.loading', type: 'ui', speaker: null, mode: 'glance',
     text: 'Loading ...',
     note: 'Hold line while a set loads and its shot names no hold of its own.' },

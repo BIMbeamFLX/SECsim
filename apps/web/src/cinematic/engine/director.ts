@@ -118,6 +118,16 @@ export function swallowsN(sinceHandoverS: number | null): boolean {
   return sinceHandoverS !== null && sinceHandoverS >= 0 && sinceHandoverS < N_SWALLOW_S;
 }
 
+/**
+ * Keys the running intro owns: they never reach the game underneath (its HUD moves the clock
+ * on N, even while the world still loads) and never press a button that kept the focus. The
+ * arrows belong to the intro only on a zine page; everywhere else they walk.
+ */
+export function introOwnsKey(code: string, zinePage: boolean): boolean {
+  if (code === 'ArrowLeft' || code === 'ArrowRight') return zinePage;
+  return ['Escape', 'Space', 'Enter', 'NumpadEnter', 'KeyN'].includes(code);
+}
+
 /** Settings of createIntro. */
 export interface IntroOptions {
   /** Parent of the overlay, usually document.body. */
@@ -1151,11 +1161,20 @@ export function createIntro(options: IntroOptions): Intro {
     leaving = null;
   }
 
+  /** A button of the overlay the keyboard put the focus on (Tab): Enter presses it. */
+  function keyboardFocusedButton(): HTMLButtonElement | null {
+    const focused = document.activeElement;
+    if (!(focused instanceof HTMLButtonElement) || !overlay?.root.contains(focused)) return null;
+    return focused.matches(':focus-visible') ? focused : null;
+  }
+
   function onKeyDown(event: KeyboardEvent): void {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const phase = core.phase;
     if (phase === 'gate') {
+      // The key that starts the intro is the intro's, not the game's.
       event.preventDefault();
+      event.stopImmediatePropagation();
       if (event.code === 'Escape') {
         overlay?.setGate(false);
         skipAll();
@@ -1166,31 +1185,43 @@ export function createIntro(options: IntroOptions): Intro {
     }
     if ((phase !== 'playing' && phase !== 'holding') || core.handedOver) return;
     ambience?.unlock();
+    const enter = event.code === 'Enter' || event.code === 'NumpadEnter';
+    if (introOwnsKey(event.code, core.shot.advance === 'click')) {
+      event.stopImmediatePropagation();
+      // A button reached with Tab keeps its own Enter; any other Enter is the intro's.
+      if (!(enter && keyboardFocusedButton())) event.preventDefault();
+    }
     if (event.code === 'Escape') {
-      event.preventDefault();
       skipAll();
     } else if (event.code === 'Space') {
-      event.preventDefault();
       if (!event.repeat && spaceHeldS === null) spaceHeldS = 0;
-    } else if (event.code === 'Enter' || event.code === 'NumpadEnter') {
+    } else if (enter) {
       // A running minigame takes Enter first; then the phone's button, then the zine page.
-      if (event.repeat) event.preventDefault();
-      else if (minigames?.enter() || core.press() || turnPage(1)) event.preventDefault();
+      if (!event.repeat && !keyboardFocusedButton()) {
+        if (!minigames?.enter() && !core.press()) turnPage(1);
+      }
     } else if (event.code === 'ArrowRight' || event.code === 'ArrowLeft') {
       // Only the zine pages take the arrows; everywhere else they belong to the game.
-      if (core.shot.advance !== 'click' || core.handedOver) return;
-      event.preventDefault();
+      if (core.shot.advance !== 'click') return;
       if (!event.repeat) turnPage(event.code === 'ArrowRight' ? 1 : -1);
     } else if (event.code === 'KeyN') {
-      event.preventDefault();
       if (!event.repeat) nextChapter();
     }
   }
 
   function onKeyUp(event: KeyboardEvent): void {
     if (event.code !== 'Space') return;
+    releaseSpace();
+  }
+
+  /** Space let go, or the window lost the key (blur, hidden tab): the skip hold starts over. */
+  function releaseSpace(): void {
     spaceHeldS = null;
     overlay?.setSkipHold(0);
+  }
+
+  function onVisibility(): void {
+    if (document.hidden) releaseSpace();
   }
 
   /** Turn a zine page: on ends it now, back seeks to the page before (or this page's start). */
@@ -1295,6 +1326,8 @@ export function createIntro(options: IntroOptions): Intro {
     window.addEventListener('keyup', onKeyUp, true);
     window.addEventListener('pointerdown', onPointer, true);
     window.addEventListener('resize', resize);
+    window.addEventListener('blur', releaseSpace);
+    document.addEventListener('visibilitychange', onVisibility);
     running = true;
     last = performance.now();
     requestAnimationFrame(frame);
@@ -1307,6 +1340,8 @@ export function createIntro(options: IntroOptions): Intro {
     window.removeEventListener('keyup', onKeyUp, true);
     window.removeEventListener('pointerdown', onPointer, true);
     window.removeEventListener('resize', resize);
+    window.removeEventListener('blur', releaseSpace);
+    document.removeEventListener('visibilitychange', onVisibility);
     disposeSets();
     grade?.dispose();
     grade = null;

@@ -103,15 +103,16 @@ export function createOverlay(container: HTMLElement, handlers: OverlayHandlers)
   phoneButton.addEventListener('click', () => handlers.onPress());
 
   const progress = element('div', 'cin-progress', root);
-  const next = element('button', 'cin-next', root, lineText('ui.next'));
+  // One row in the bottom page margin, so no control lies on a panel or its words.
+  const controls = element('div', 'cin-controls', root);
+  element('span', 'cin-keys', controls, lineText('ui.keys'));
+  const skipGame = element('button', 'cin-next cin-skipgame', controls, lineText('ui.skipgame'));
+  skipGame.type = 'button';
+  skipGame.addEventListener('click', () => handlers.onSkipGame());
+  const next = element('button', 'cin-next', controls, lineText('ui.next'));
   next.type = 'button';
   next.setAttribute('aria-label', lineText('ui.next.label'));
   next.addEventListener('click', () => handlers.onNext());
-  const skipGame = element('button', 'cin-next cin-skipgame', root, lineText('ui.skipgame'));
-  skipGame.type = 'button';
-  skipGame.addEventListener('click', () => handlers.onSkipGame());
-  const controls = element('div', 'cin-controls', root);
-  element('span', 'cin-keys', controls, lineText('ui.keys'));
   const mute = element('button', 'cin-button', controls, lineText('ui.sound.on'));
   mute.type = 'button';
   mute.addEventListener('click', () => handlers.onMute());
@@ -127,6 +128,11 @@ export function createOverlay(container: HTMLElement, handlers: OverlayHandlers)
   gate.addEventListener('pointerdown', () => handlers.onGate());
 
   for (const node of [slate, subtitle, hint, hold, phone, gate, next, skipGame]) node.hidden = true;
+  // A mouse press never leaves the focus on a button: a later Enter belongs to the intro
+  // (a minigame, the phone, a zine page), not to the button clicked a chapter ago.
+  root.addEventListener('mousedown', (event) => {
+    if (event.target instanceof Element && event.target.closest('button')) event.preventDefault();
+  });
   container.append(root);
 
   let lastSubtitle = '';

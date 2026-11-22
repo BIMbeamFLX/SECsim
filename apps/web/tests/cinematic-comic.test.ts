@@ -10,7 +10,12 @@ import {
   PALETTES,
   toneBand,
 } from '../src/cinematic/engine/comic';
-import { MAX_LIVE_PANELS, N_SWALLOW_S, swallowsN } from '../src/cinematic/engine/director';
+import {
+  introOwnsKey,
+  MAX_LIVE_PANELS,
+  N_SWALLOW_S,
+  swallowsN,
+} from '../src/cinematic/engine/director';
 import { RING_NOTCHES, SENDER_SEED, sealGlyph, sealSvg } from '../src/cinematic/engine/glyph';
 import {
   circleHitsBox,
@@ -241,5 +246,19 @@ describe('the N key after the handover', () => {
     expect(swallowsN(0)).toBe(true);
     expect(swallowsN(N_SWALLOW_S - 0.01)).toBe(true);
     expect(swallowsN(N_SWALLOW_S)).toBe(false);
+  });
+
+  it('keeps the intro keys from the game while the intro runs; arrows only on zine pages', () => {
+    // N moves the game clock in the HUD; while the world loads that threw (jury finding).
+    for (const code of ['KeyN', 'Escape', 'Space', 'Enter', 'NumpadEnter']) {
+      expect(introOwnsKey(code, false)).toBe(true);
+      expect(introOwnsKey(code, true)).toBe(true);
+    }
+    expect(introOwnsKey('ArrowRight', true)).toBe(true);
+    expect(introOwnsKey('ArrowLeft', true)).toBe(true);
+    expect(introOwnsKey('ArrowRight', false)).toBe(false);
+    for (const code of ['KeyW', 'KeyA', 'KeyE', 'KeyH', 'ShiftLeft']) {
+      expect(introOwnsKey(code, false)).toBe(false);
+    }
   });
 });
