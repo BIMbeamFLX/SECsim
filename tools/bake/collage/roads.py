@@ -30,6 +30,11 @@ from ..terrain import sample_bilinear
 from .fields import Rect
 from .layout import (
     AIRPORT_TERMINAL_REAL,
+    BENCH_FROM_M,
+    BENCH_LEG_M,
+    BENCH_MAX_M,
+    BENCH_PASSES,
+    BENCH_SHEAR,
     CABLE_CAR_STATIONS,
     CELL_M,
     COVER_M,
@@ -49,15 +54,18 @@ from .layout import (
     REAL_GRADE,
     ROAD_SAMPLE_M,
     ROAD_STEP_M,
+    SAME_LEG_M,
     SEAM_DIVE_M,
     SEAM_GALLERY_M,
     STATION_MIN_TUNNEL_M,
+    SWITCHBACK_SMOOTH,
     TUNNEL_COVER_M,
     VIADUCT_CLEAR_M,
     LinkSpec,
 )
 from .real import Patch
 from .sources import ROAD_RANK, OsmInputs
+from .switchback import route, turns
 
 log = logging.getLogger(__name__)
 ROAD, TUNNEL, VIADUCT, GALLERY = 0, 1, 2, 3
@@ -161,6 +169,20 @@ class Terrain:
         z = np.atleast_1d(np.asarray(z, float))
         return sample_bilinear(self.h, (z - self.zs[0]) / CELL_M, (x - self.xs[0]) / CELL_M)
 
+    def core_share(self, x: float, z: float) -> float:
+        """Share of the bilinear ground at (x, z) that comes from grid nodes inside a core."""
+        fc = (x - float(self.xs[0])) / CELL_M
+        fr = (z - float(self.zs[0])) / CELL_M
+        c0, r0 = math.floor(fc), math.floor(fr)
+        share = 0.0
+        for dc, wc in ((0, 1.0 - (fc - c0)), (1, fc - c0)):
+            for dr, wr in ((0, 1.0 - (fr - r0)), (1, fr - r0)):
+                nx = float(self.xs[0]) + (c0 + dc) * CELL_M
+                nz = float(self.zs[0]) + (r0 + dr) * CELL_M
+                if wc * wr > 0.0 and self.patch_of(nx, nz):
+                    share += wc * wr
+        return share
+
     def patch_of(self, x: float, z: float) -> str | None:
         """Name of the core containing the point, else None."""
         for p in self.patches:
@@ -185,6 +207,22 @@ class Router:
             g = p.game
             self.patch_c |= (xx >= g[0]) & (xx <= g[2]) & (zz >= g[1]) & (zz <= g[3])
         self.road_c = np.zeros(hc.shape, bool)
+        self.core_f = np.zeros(ter.h.shape, bool)  # cores and real roads on the 25 m grid
+        self.road_f = np.zeros(ter.h.shape, bool)
+        fx, fz = np.meshgrid(ter.xs, ter.zs)
+        for p in ter.patches:
+            g = p.game
+            self.core_f |= (fx >= g[0]) & (fx <= g[2]) & (fz >= g[1]) & (fz <= g[3])
+        for pc in pieces:
+            if pc.rank > 2:
+                continue
+            for a, b in zip(pc.pts[:-1], pc.pts[1:], strict=True):
+                for t in np.linspace(0, 1, max(2, int(np.hypot(*(b - a)) / 10))):
+                    q = a + t * (b - a)
+                    r_ = int(round((q[1] - ter.zs[0]) / CELL_M))
+                    c_ = int(round((q[0] - ter.xs[0]) / CELL_M))
+                    if 0 <= r_ < ter.h.shape[0] and 0 <= c_ < ter.h.shape[1]:
+                        self.road_f[r_, c_] = True
         for pc in pieces:
             if pc.rank > 2:
                 continue
@@ -223,6 +261,11 @@ class Router:
         elif patch[v]:
             fac *= 2.5
         return fac
+
+    def graded(self, pts: list[tuple[float, float]]) -> np.ndarray:
+        """Switchback alignment of a mountain road through pts (switchback.py)."""
+        t = self.ter
+        return route(t.h, t.xs, t.zs, pts, self.core_f, self.road_f)
 
     def astar(self, a: tuple[float, float], b: tuple[float, float], mode: str) -> np.ndarray:
         """Horizontal alignment from a to b (game m). mode: expressway, mountain, real."""
@@ -274,6 +317,72 @@ def smooth_line(p: np.ndarray, it: int = 3) -> np.ndarray:
     return p
 
 
+def bench_offsets(p: np.ndarray, r: np.ndarray, ter: Terrain) -> np.ndarray:
+    """Sideways offset per vertex that puts a mountain road onto the slope beside it.
+
+    A vertex more than BENCH_FROM_M over (or under) the ground looks along its normal, up to
+    BENCH_MAX_M to either side, for the nearest point where the ground reaches its road height:
+    a road along a cross slope then runs on a bench cut into the slope instead of on a viaduct
+    beside it (or in a deep cut). Vertices that touch a core, and gaps with no slope beside them
+    (a valley crossing), keep 0. The offsets change by at most BENCH_SHEAR per metre and never
+    bring a vertex within BENCH_LEG_M of another leg of the same road.
+    """
+    n = len(p)
+    t = np.gradient(p, axis=0)
+    t /= np.maximum(np.linalg.norm(t, axis=1), 1e-9)[:, None]
+    nrm = np.column_stack([-t[:, 1], t[:, 0]])
+    g = ter.at(p[:, 0], p[:, 1])
+    near = [(dx, dz) for dx in (-CELL_M, CELL_M) for dz in (-CELL_M, CELL_M)]
+    core = np.array([any(ter.patch_of(x + dx, z + dz) for dx, dz in near) for x, z in p])
+    steps = np.arange(2.5, BENCH_MAX_M + 1e-6, 2.5)
+    off = np.zeros(n)
+    for i in np.flatnonzero((np.abs(r - g) > BENCH_FROM_M) & ~core):
+        sign = 1.0 if r[i] > g[i] else -1.0  # over the ground: look for higher ground
+        best = 0.0
+        for side in (1.0, -1.0):
+            q = p[i] + side * steps[:, None] * nrm[i]
+            d = sign * (ter.at(q[:, 0], q[:, 1]) - r[i])  # >= 0 once the ground is reached
+            k = np.flatnonzero(d >= 0.0)
+            if not len(k):
+                continue
+            k0 = int(k[0])
+            prev = sign * (g[i] - r[i]) if k0 == 0 else d[k0 - 1]
+            o = steps[k0] - 2.5 * d[k0] / max(d[k0] - prev, 1e-9)
+            if best == 0.0 or o < abs(best):
+                best = side * o
+        off[i] = best
+    # a gap with no slope beside it stays a bridge: no shift there, the neighbours taper to it
+    lim = BENCH_SHEAR * np.concatenate([[0.0], np.hypot(*np.diff(p, axis=0).T)])
+    fixed = core.copy()
+    fixed[0] = fixed[-1] = True
+    off[fixed] = 0.0
+
+    def taper() -> None:
+        for _ in range(2):
+            for i in range(1, n):
+                if not fixed[i]:
+                    off[i] = np.clip(off[i], off[i - 1] - lim[i], off[i - 1] + lim[i])
+            for i in range(n - 2, -1, -1):
+                if not fixed[i]:
+                    off[i] = np.clip(off[i], off[i + 1] - lim[i + 1], off[i + 1] + lim[i + 1])
+
+    taper()
+    s = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
+    for i in np.flatnonzero(off):
+        other = np.abs(s - s[i]) > SAME_LEG_M
+        if not other.any():
+            continue
+        for _ in range(8):  # back off towards the line until the other legs are clear
+            if np.min(np.hypot(*(p[other] - (p[i] + off[i] * nrm[i])).T)) >= BENCH_LEG_M:
+                break
+            off[i] *= 0.6
+            fixed[i] = True
+        else:
+            off[i] = 0.0
+    taper()  # the neighbours of a vertex held back by another leg taper to it
+    return off[:, None] * nrm
+
+
 def resample_line(p: np.ndarray, step: float = ROAD_SAMPLE_M) -> np.ndarray:
     """Polyline resampled at a fixed step."""
     seg = np.hypot(*np.diff(p, axis=0).T)
@@ -283,25 +392,46 @@ def resample_line(p: np.ndarray, step: float = ROAD_SAMPLE_M) -> np.ndarray:
     return np.column_stack([np.interp(t, s, p[:, 0]), np.interp(t, s, p[:, 1])])
 
 
-def grade_limit(r: np.ndarray, ds: float, gmax: float, r0: float, r1: float) -> np.ndarray:
-    """Closest grade-limited profile: band to both ends, then forward and backward clamps."""
+def grade_limit(
+    r: np.ndarray,
+    ds: float | np.ndarray,
+    gmax: float,
+    r0: float,
+    r1: float,
+    pin: np.ndarray | None = None,
+) -> np.ndarray:
+    """Closest grade-limited profile: band to both ends, then forward and backward clamps.
+
+    ds is the sample step, or the length of every segment (n - 1 values) on a curved line.
+    pin marks samples that keep their value r (and the ends); the rest is graded to them, so
+    the grade holds everywhere except between two pinned samples.
+    """
     n = len(r)
-    lim = gmax * ds
-    idx = np.arange(n)
-    lo = np.maximum(r0 - lim * idx, r1 - lim * (n - 1 - idx))
-    hi = np.minimum(r0 + lim * idx, r1 + lim * (n - 1 - idx))
-    x = np.clip(r, lo, hi)
+    lim = np.broadcast_to(gmax * np.asarray(ds, float), (max(n - 1, 0),))
+    cum = np.concatenate([[0.0], np.cumsum(lim)])
+    if pin is None:
+        lo = np.maximum(r0 - cum, r1 - (cum[-1] - cum))
+        hi = np.minimum(r0 + cum, r1 + (cum[-1] - cum))
+        x = np.clip(r, lo, hi)
+        fixed = np.zeros(n, bool)
+    else:
+        x = np.asarray(r, float).copy()
+        x[0], x[-1] = r0, r1
+        fixed = pin.copy()
+    fixed[0] = fixed[-1] = True
 
     def fwd(v: np.ndarray) -> np.ndarray:
         v = v.copy()
         for i in range(1, n):
-            v[i] = min(max(v[i], v[i - 1] - lim), v[i - 1] + lim)
+            if not fixed[i]:
+                v[i] = min(max(v[i], v[i - 1] - lim[i - 1]), v[i - 1] + lim[i - 1])
         return v
 
     def bwd(v: np.ndarray) -> np.ndarray:
         v = v.copy()
         for i in range(n - 2, -1, -1):
-            v[i] = min(max(v[i], v[i + 1] - lim), v[i + 1] + lim)
+            if not fixed[i]:
+                v[i] = min(max(v[i], v[i + 1] - lim[i]), v[i + 1] + lim[i])
         return v
 
     out = 0.5 * (bwd(fwd(x)) + fwd(bwd(x)))
@@ -398,9 +528,8 @@ class Profiler:
         ds = float(np.hypot(*np.diff(p, axis=0).T).mean())
         names = [self.ter.patch_of(x, z) for x, z in p]
         crossings = [i for i in range(1, len(p)) if names[i] != names[i - 1]]
-        if kind == "mountain":  # hairpins are built later; the line follows the terrain
-            r = np.convolve(np.pad(np.maximum(s, 2.0), 2, mode="edge"), np.ones(5) / 5, "valid")
-            return Profile(r, np.zeros(len(p), int), s, names, crossings, gmax)
+        if kind == "mountain":  # switchback alignment: the line is graded along the terrain
+            return self.mountain_profile(p, s, gmax, names, crossings)
         if kind == "real":
             prof = self.real_profile(p, s, ds, names, crossings, ends)
             self.cover_fix(prof, p)
@@ -424,6 +553,31 @@ class Profiler:
         self._structures(prof, p, ds)
         self.cover_fix(prof, p)
         return prof
+
+    def mountain_profile(
+        self,
+        p: np.ndarray,
+        s: np.ndarray,
+        gmax: float,
+        names: list[str | None],
+        crossings: list[int],
+    ) -> Profile:
+        """Graded profile of a mountain road on its switchback alignment.
+
+        Outside the cores the line keeps gmax (earthworks take up the rest); inside a core (no
+        earthworks, real terrain) it lies on the terrain and the graded line meets it there.
+        """
+        ground = np.maximum(s, 2.0)
+        base = np.convolve(np.pad(ground, 2, mode="edge"), np.ones(5) / 5, "valid")
+        # on the terrain wherever the ground of the vertex comes mostly from core nodes (no
+        # earthworks there); a vertex that only grazes a core corner is graded like the rest
+        core = np.array([self.ter.core_share(x, z) >= 0.5 for x, z in p])
+        base[core] = ground[core]
+        seg = np.hypot(*np.diff(p, axis=0).T)
+        r0, r1 = float(ground[0]), float(ground[-1])
+        gmax = max(gmax, abs(r1 - r0) / max(float(seg.sum()), 1.0) / 0.9)
+        r = grade_limit(base, seg, gmax, r0, r1, core)
+        return Profile(r, np.zeros(len(p), int), s, names, crossings, gmax)
 
     def real_profile(
         self,
@@ -682,9 +836,17 @@ def build_link(
     pmap = {p.name: p for p in ter.patches}
     pts = [jpts[spec.a], *spec.via, jpts[spec.b]]
     mode = "mountain" if spec.kind == "mountain" else "real" if spec.kind == "real" else "express"
-    parts = [router.astar(pts[i], pts[i + 1], mode)[:-1] for i in range(len(pts) - 1)]
-    p = np.vstack([*parts, np.array([jpts[spec.b]])])
-    p = resample_line(smooth_line(p, 2 if spec.kind in ("mountain", "real") else 3))
+    if mode == "mountain":
+        p = resample_line(smooth_line(router.graded(pts), SWITCHBACK_SMOOTH))
+        for _ in range(BENCH_PASSES):  # onto the slope: benches instead of viaducts beside it
+            shift = bench_offsets(p, profiler.profile(p, MOUNTAIN_GRADE, spec.kind).road_h, ter)
+            if np.abs(shift).max() < 1.0:
+                break
+            p = resample_line(smooth_line(p + shift, 1))
+    else:
+        parts = [router.astar(pts[i], pts[i + 1], mode)[:-1] for i in range(len(pts) - 1)]
+        p = np.vstack([*parts, np.array([jpts[spec.b]])])
+        p = resample_line(smooth_line(p, 2 if spec.kind == "real" else 3))
     designed = spec.kind in ("ring", "spur")
     prof = profiler.profile(
         p,
@@ -694,8 +856,8 @@ def build_link(
     )
     cls, r = prof.cls, prof.road_h
     seg = np.hypot(*np.diff(p, axis=0).T)
-    if spec.kind == "mountain":
-        drive = np.maximum(seg, np.abs(np.diff(r)) / MOUNTAIN_GRADE)  # hairpins at 12 %
+    if spec.kind == "mountain":  # hairpins the line still lacks would be driven at 12 %
+        drive = np.maximum(seg, np.abs(np.diff(r)) / MOUNTAIN_GRADE)
     elif designed and prof.grade_used > 0.0601:
         drive = seg * (prof.grade_used / EXPRESSWAY_GRADE)
     else:
@@ -735,7 +897,7 @@ def build_link(
         "longest_enclosed_m": round(prof.longest_enclosed_m),
         "drive_m": round(float(drive.sum())), "rise_m": round(float(r.max() - r.min())),
         "pts": p, "cls": cls, "road_h": r, "open": openf,
-        "hairpins": hint,
+        "hairpins": hint, "turns": turns(p) if spec.kind == "mountain" else [],
     }  # fmt: skip
 
 
@@ -909,7 +1071,7 @@ def hairpins(
         return []
     steep = np.zeros(len(p), bool)
     g = np.abs(line_h[k:] - line_h[:-k]) / np.maximum(s[k:] - s[:-k], 1e-9)
-    for i in np.flatnonzero(g > limit):
+    for i in np.flatnonzero(g > limit + 1e-3):  # a line graded to the limit needs none
         steep[i : i + k + 1] = True
     out = []
     for i, j in runs(steep):
@@ -936,11 +1098,21 @@ def link_sections(lk: dict[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
-def profile_checks(net: Network, h: np.ndarray, xs: np.ndarray, zs: np.ndarray) -> dict[str, Any]:
-    """Road profile figures against the composed terrain, per link kind.
+def profile_checks(
+    net: Network,
+    h: np.ndarray,
+    xs: np.ndarray,
+    zs: np.ndarray,
+    core: np.ndarray | None = None,
+) -> dict[str, Any]:
+    """Road profile figures against the baked terrain, per link kind.
 
-    Steepest 25 m step of the road line, bore vertices less than MIN_TUNNEL_COVER_M under the
-    terrain (should be 0) and the number of hairpin hints.
+    Steepest 25 m step of the road line and of the drawn deck (the client lays open road on
+    max(road, ground)), bore vertices less than MIN_TUNNEL_COVER_M under the terrain (should be
+    0), hairpin hints and built switchback turns. Open and viaduct vertices more than 2 m under
+    the ground and open vertices more than 6 m over it, split into free land and core land (a
+    vertex whose grid nodes touch a core, where no earthworks are allowed); the free deck step
+    leaves out segments with such a vertex.
     """
     ter = Terrain(h, xs, zs, [])
     out: dict[str, Any] = {}
@@ -948,15 +1120,41 @@ def profile_checks(net: Network, h: np.ndarray, xs: np.ndarray, zs: np.ndarray) 
         lks = [lk for lk in net.links if lk["kind"] == kind]
         if not lks:
             continue
-        grade, thin, hints = 0.0, 0, 0
+        e = {"max_grade_25m": 0.0, "deck_max_grade_25m": 0.0, "deck_free_max_grade_25m": 0.0,
+             "deck_free_steps_over_15pct": 0, "thin_bore_vertices": 0, "hairpin_hints": 0,
+             "switchback_turns": 0, "buried_2m": [0, 0], "floating_6m": [0, 0]}  # fmt: skip
         for lk in lks:
             p, r, cls = lk["pts"], lk["road_h"], lk["cls"]
-            seg = np.hypot(*np.diff(p, axis=0).T)
-            grade = max(grade, float((np.abs(np.diff(r)) / np.maximum(seg, 1e-9)).max()))
+            seg = np.maximum(np.hypot(*np.diff(p, axis=0).T), 1e-9)
             s = ter.at(p[:, 0], p[:, 1])
-            thin += int(((cls == TUNNEL) & (s - r < MIN_TUNNEL_COVER_M - 1e-6)).sum())
-            hints += len(lk.get("hairpins", []))
-        out[kind] = {
-            "max_grade_25m": round(grade, 3), "thin_bore_vertices": thin, "hairpin_hints": hints,
-        }  # fmt: skip
+            open_ = cls == ROAD
+            deck = np.where(open_, np.maximum(r, s), r)
+            line = np.abs(np.diff(r)) / seg
+            step = np.abs(np.diff(deck)) / seg
+            in_core = np.zeros(len(p), bool)
+            if core is not None:
+                fc, fr = (p[:, 0] - xs[0]) / CELL_M, (p[:, 1] - zs[0]) / CELL_M
+                for c_ in (np.floor(fc), np.ceil(fc)):
+                    for r_ in (np.floor(fr), np.ceil(fr)):
+                        rr = np.clip(r_.astype(int), 0, core.shape[0] - 1)
+                        cc = np.clip(c_.astype(int), 0, core.shape[1] - 1)
+                        in_core |= core[rr, cc]
+            free = ~(in_core[1:] | in_core[:-1])
+            free_step = step[free] if free.any() else np.zeros(1)
+            e["max_grade_25m"] = max(e["max_grade_25m"], round(float(line.max()), 3))
+            e["deck_max_grade_25m"] = max(e["deck_max_grade_25m"], round(float(step.max()), 3))
+            e["deck_free_max_grade_25m"] = max(
+                e["deck_free_max_grade_25m"], round(float(free_step.max()), 3)
+            )
+            e["deck_free_steps_over_15pct"] += int((free_step > 0.15).sum())
+            e["thin_bore_vertices"] += int(
+                ((cls == TUNNEL) & (s - r < MIN_TUNNEL_COVER_M - 1e-6)).sum()
+            )
+            e["hairpin_hints"] += len(lk.get("hairpins", []))
+            e["switchback_turns"] += len(lk.get("turns", []))
+            buried = (open_ | (cls == VIADUCT)) & (s - r > 2.0)
+            floating = open_ & (r - s > 6.0)
+            for k_, m in (("buried_2m", buried), ("floating_6m", floating)):
+                e[k_] = [e[k_][0] + int((m & ~in_core).sum()), e[k_][1] + int((m & in_core).sum())]
+        out[kind] = e
     return out

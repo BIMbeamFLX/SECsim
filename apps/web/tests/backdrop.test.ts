@@ -62,6 +62,7 @@ import {
   buildTiles,
   countTileCells,
   planTiles,
+  renderedHeight,
   TILE_CELLS,
   tileAxis,
 } from '../src/world/layers/backdrop/tiles';
@@ -245,6 +246,31 @@ describe('backdrop tiles', () => {
         expect(up).toBeGreaterThan(0);
       }
     }
+  });
+
+  it('samples the rendered tile triangles, coarse strides and stitched borders included', () => {
+    const bumpy = makeGrid(129, 65, 80, (x, z) => 300 + 80 * Math.sin(x / 130) * Math.cos(z / 90));
+    const open = prepareSurface(bumpy, null);
+    const plan = { tilesX: 2, tilesZ: 1, strides: new Uint8Array([1, 4]), triangles: 0 };
+    for (const [tx, stride] of [[0, 1], [1, 4]] as const) {
+      const tile = buildTile(bumpy, open, plan, tx, 0);
+      if (!tile) throw new Error('tile missing');
+      const p = tile.positions;
+      for (let t = 0; t < tile.indices.length; t += 3 * 7) {
+        const [a, b, c] = [tile.indices[t] * 3, tile.indices[t + 1] * 3, tile.indices[t + 2] * 3];
+        // Centroid of a rendered triangle: the sampler must give its height exactly.
+        const x = (p[a] + p[b] + p[c]) / 3;
+        const z = (p[a + 2] + p[b + 2] + p[c + 2]) / 3;
+        const y = (p[a + 1] + p[b + 1] + p[c + 1]) / 3;
+        expect(renderedHeight(bumpy, open, plan, x, z)).toBeCloseTo(y, 3);
+      }
+      expect(stride).toBe(tile.stride);
+    }
+    // A coarse cell cuts through the bilinear raster: the sampler follows the cell.
+    const x = bumpy.x0 + (TILE_CELLS + 2) * 80;
+    const z = bumpy.z0 + 2 * 80;
+    expect(Math.abs(renderedHeight(bumpy, open, plan, x, z) - sampleBackdrop(bumpy, x, z)))
+      .toBeGreaterThan(0.5);
   });
 
   it('puts fine border nodes onto the edge of a coarser neighbour', () => {

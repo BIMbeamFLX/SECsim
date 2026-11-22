@@ -61,11 +61,16 @@ def test_cut_holds_a_stacked_hairpin_leg():
     assert (100.0 - ground_at(comp, high) <= layout.CUT_HOLD_M + 0.01).all()
 
 
-def test_fill_is_left_to_graded_roads():
+def test_fill_reaches_every_kind_but_never_buries_another_leg():
     h = np.full((40, 40), 100.0)
     x = np.linspace(200.0, 800.0, 25)
     pts = np.column_stack([x, np.full(len(x), 500.0)])
-    for kind, filled in (("mountain", False), ("ring", True)):
+    for kind in ("mountain", "ring"):
         comp = field(h)
         earthworks(comp, SimpleNamespace(links=[link(pts, np.full(len(x), 105.0), kind)]))
-        assert bool((comp.h > 100.5).any()) is filled
+        assert bool((comp.h > 100.5).any())
+    comp = field(h)
+    low = np.column_stack([x, np.full(len(x), 510.0)])  # a leg 10 m off, 4 m lower
+    legs = [link(pts, np.full(len(x), 105.0)), link(low, np.full(len(x), 101.0))]
+    earthworks(comp, SimpleNamespace(links=legs))
+    assert (ground_at(comp, low) <= 101.0 - layout.CUT_BELOW_M + 0.01).all()

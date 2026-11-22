@@ -192,7 +192,7 @@ def roads_json(net: roads.Network) -> dict[str, Any]:
             "max_grade": lk["max_grade"], "longest_enclosed_m": lk["longest_enclosed_m"],
             "seams": lk["seams"], "points": r1(pts), "section": [int(c) for c in lk["cls"]],
             "sections": roads.link_sections(lk), "galleries": gal,
-            "hairpins": lk.get("hairpins", []),
+            "hairpins": lk.get("hairpins", []), "turns": lk.get("turns", []),
         })  # fmt: skip
     return {
         "version": FORMAT_VERSION,
@@ -305,6 +305,119 @@ def road_nodes(
     return e
 
 
+def vertex_nodes(comp: Composition, pts: np.ndarray) -> np.ndarray:
+    """Flat indices of the four grid nodes around every vertex, shape (n, 4); -1 off the grid."""
+    cell = float(comp.xs[1] - comp.xs[0])
+    fc = (pts[:, 0] - comp.xs[0]) / cell
+    fr = (pts[:, 1] - comp.zs[0]) / cell
+    rows, cols = comp.h.shape
+    out = []
+    for c in (np.floor(fc).astype(int), np.ceil(fc).astype(int)):
+        for r in (np.floor(fr).astype(int), np.ceil(fr).astype(int)):
+            ok = (c >= 0) & (c < cols) & (r >= 0) & (r < rows)
+            out.append(np.where(ok, r * cols + c, -1))
+    return np.stack(out, 1)
+
+
+def vertex_weights(comp: Composition, pts: np.ndarray) -> np.ndarray:
+    """Bilinear weights of the four nodes of vertex_nodes, shape (n, 4)."""
+    cell = float(comp.xs[1] - comp.xs[0])
+    fc = (pts[:, 0] - comp.xs[0]) / cell
+    fr = (pts[:, 1] - comp.zs[0]) / cell
+    tc, tr = fc - np.floor(fc), fr - np.floor(fr)
+    return np.stack([(1 - tc) * (1 - tr), (1 - tc) * tr, tc * (1 - tr), tc * tr], 1)
+
+
+def node_levels(
+    h: np.ndarray, nodes: np.ndarray, w: np.ndarray, level: float, sign: float
+) -> np.ndarray:
+    """Node heights that put the bilinear ground of one vertex on level with the least change.
+
+    A fill (sign +1) raises the nodes under level by one common amount, none above level; a cut
+    (sign -1) lowers the nodes over level alike, none under it. On a steep cross slope only the
+    downhill (fill) or uphill (cut) nodes move, so the road sits on a bench in the slope: lifting
+    or cutting all four nodes to the level would leave the vertex in a trench or on a dam of its
+    own (a 25 m cell across a 1:1 slope spans 25 m of height).
+    """
+    hk = np.where(nodes >= 0, h[np.maximum(nodes, 0)], level).astype(np.float64)
+    lo, hi = 0.0, float(np.max(np.abs(hk - level))) + 1e-6
+
+    def moved(t: float) -> np.ndarray:
+        if sign > 0:
+            return np.minimum(hk + t, np.maximum(hk, level))
+        return np.maximum(hk - t, np.minimum(hk, level))
+
+    for _ in range(40):
+        t = 0.5 * (lo + hi)
+        if sign * (float(w @ moved(t)) - level) < 0.0:
+            lo = t
+        else:
+            hi = t
+    return moved(hi)
+
+
+def leg_targets(
+    comp: Composition,
+    net: roads.Network,
+    sign: float,
+    below: float,
+    limit: float,
+    bound_below: float,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Node targets of a fill (sign +1) or a cut (sign -1), bounded by the other legs.
+
+    A source is an open vertex sign * (deck - ground) in (below, limit]: it wants its grid nodes
+    at deck - below. Each source is bounded by the open vertices of the other legs on that node
+    (another link, or the same link further than SAME_LEG_M along it): a fill rises at most to
+    their deck - bound_below (min), a cut drops at most to it (max). A road climbing through its
+    own cut is therefore not held by itself, while a stacked switchback leg still is.
+    Returns the targets (max over sources for a fill, min for a cut; -1e9 * sign elsewhere) and
+    the bound every node keeps after the cut faces or embankment slopes spread (on a source node
+    the loosest bound of its sources, elsewhere the bound over all vertices on it).
+    """
+    cell = float(comp.xs[1] - comp.xs[0])
+    worst = -1e9 * sign  # "no target"
+    tight = min if sign > 0 else max  # the bound of a source over the other legs
+    loose = max if sign > 0 else min  # combine targets / bounds over sources
+    src: dict[int, list[tuple[int, float, float]]] = {}
+    ent: dict[int, list[tuple[int, float, float]]] = {}
+    for li, lk in enumerate(net.links):
+        m = lk["cls"] == roads.ROAD
+        if not m.any():
+            continue
+        p, r = lk["pts"], lk["road_h"]
+        s = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
+        g = sample_bilinear(comp.h, (p[:, 1] - comp.zs[0]) / cell, (p[:, 0] - comp.xs[0]) / cell)
+        gap = sign * (r - g)
+        nodes = vertex_nodes(comp, p)
+        weights = vertex_weights(comp, p)
+        for i in np.flatnonzero(m):
+            tops = None
+            if below < gap[i] <= limit:
+                tops = node_levels(comp.h.ravel(), nodes[i], weights[i], float(r[i]) - below, sign)
+            for k, n in enumerate(nodes[i].tolist()):
+                if n < 0:
+                    continue
+                ent.setdefault(n, []).append((li, float(s[i]), float(r[i]) - bound_below))
+                if tops is not None:
+                    src.setdefault(n, []).append((li, float(s[i]), float(tops[k])))
+    target = np.full(comp.h.size, worst, np.float64)
+    bound = np.full(comp.h.size, -worst, np.float64)
+    for n, vs in ent.items():
+        if n not in src:
+            bound[n] = tight(v[2] for v in vs)
+            continue
+        best_t, best_b = worst, None
+        for li, s_, top in src[n]:
+            others = [v[2] for v in vs if v[0] != li or abs(v[1] - s_) >= layout.SAME_LEG_M]
+            b_ = tight(others) if others else -worst
+            best_t = loose(best_t, tight(top, b_))
+            best_b = b_ if best_b is None else loose(best_b, b_)
+        target[n] = best_t
+        bound[n] = best_b
+    return target.reshape(comp.h.shape), bound.reshape(comp.h.shape)
+
+
 def earthworks(comp: Composition, net: roads.Network) -> dict[str, Any]:
     """Cut and fill along open road sections, never in a core.
 
@@ -313,28 +426,56 @@ def earthworks(comp: Composition, net: roads.Network) -> dict[str, Any]:
     relief; the client lays the deck on max(road, ground) and builds no earthworks, so a buried
     road would follow the terrain instead of its grade. Cut: the ground is lowered to
     CUT_BELOW_M under the deck, the cut faces rise at CUT_SLOPE. Fill: up to EMBANK_BELOW_M under
-    the deck, side slope EMBANK_SLOPE. Neither moves a node more than its *_MAX_M.
+    the deck, side slope EMBANK_SLOPE. Neither moves a node more than its *_MAX_M. A fill never
+    rises above CUT_BELOW_M under an open vertex of another leg on its nodes, and a cut never
+    drops the ground more than CUT_HOLD_M under one (stacked switchback legs share nodes).
+    A node that would need more than CUT_MAX_M is cut by CUT_MAX_M.
     """
     cell = float(comp.xs[1] - comp.xs[0])
     free = comp.land & ~comp.core
-    e = road_nodes(comp, net, 1.0, layout.EMBANK_BELOW_M, layout.EMBANK_MAX_M, ("mountain",))
-    e = shift_max(e, 4, layout.EMBANK_SLOPE, cell)
+    e, cap = leg_targets(
+        comp, net, 1.0, layout.EMBANK_BELOW_M, layout.EMBANK_MAX_M, layout.CUT_BELOW_M
+    )
+    # a node a road wants keeps its own level: the slope of another fill does not bury it
+    e = np.where(e > -1e8, e, np.minimum(shift_max(e, 4, layout.EMBANK_SLOPE, cell), cap))
     fill = free & (e > comp.h) & (e - comp.h <= layout.EMBANK_MAX_M)
     lift = np.where(fill, e - comp.h, 0.0)
     comp.h = np.where(fill, e, comp.h).astype(np.float32)
-    c = road_nodes(comp, net, -1.0, layout.CUT_BELOW_M, layout.CUT_MAX_M)
-    c = -shift_max(-c, 4, layout.CUT_SLOPE, cell)
-    # a cut never drops the ground more than CUT_HOLD_M under any other open road vertex
+    # a cut never drops the ground more than CUT_HOLD_M under an open vertex of another leg
     # (stacked hairpin legs share grid nodes): the conflict is split, the cut stays shallower
-    hold = road_nodes(comp, net, 1.0, layout.CUT_HOLD_M, 1e9, gap_min=-1e9)
+    c, hold = leg_targets(comp, net, -1.0, layout.CUT_BELOW_M, 1e9, layout.CUT_HOLD_M)
+    # nor does the face of another cut undercut it (a stacked leg above a cut)
+    c = np.where(c < 1e8, c, -shift_max(-c, 4, layout.CUT_SLOPE, cell))
+    c = np.maximum(c, comp.h - layout.CUT_MAX_M)
     # nor does it thin the rock over a bore below MIN_TUNNEL_COVER_M (at the portals)
     bore = road_nodes(
         comp, net, 1.0, -layout.MIN_TUNNEL_COVER_M, 1e9, gap_min=-1e9, section=roads.TUNNEL
     )
     c = np.maximum(c, np.maximum(hold, bore))
-    cut = free & (c < comp.h) & (comp.h - c <= layout.CUT_MAX_M)
-    drop = np.where(cut, comp.h - c, 0.0)
+    cut = free & (c < comp.h)
+    before = comp.h
     comp.h = np.where(cut, c, comp.h).astype(np.float32)
+    # the cover of a bore vertex is bilinear: on a cross slope a node may hold its own bound and
+    # still thin the cover; such nodes keep their height
+    for _ in range(4):
+        back = np.zeros(comp.h.size, bool)
+        for lk in net.links:
+            m = lk["cls"] == roads.TUNNEL
+            if not m.any():
+                continue
+            p = lk["pts"][m]
+            g = sample_bilinear(
+                comp.h, (p[:, 1] - comp.zs[0]) / cell, (p[:, 0] - comp.xs[0]) / cell
+            )
+            thin = g - lk["road_h"][m] < layout.MIN_TUNNEL_COVER_M
+            nodes = vertex_nodes(comp, p[thin]).ravel()
+            back[nodes[nodes >= 0]] = True
+        back = back.reshape(comp.h.shape) & cut
+        if not back.any():
+            break
+        comp.h = np.where(back, before, comp.h).astype(np.float32)
+        cut &= ~back
+    drop = np.where(cut, before - comp.h, 0.0)
     return {
         "cut_nodes": int(cut.sum()),
         "cut_max_m": round(float(drop.max()), 1),
@@ -343,6 +484,63 @@ def earthworks(comp: Composition, net: roads.Network) -> dict[str, Any]:
         "fill_max_m": round(float(lift.max()), 1),
         "fill_over_2m_nodes": int((lift > 2.0).sum()),
     }
+
+
+def settle_decks(comp: Composition, net: roads.Network) -> dict[str, Any]:
+    """After the earthworks: bridges over the gaps no fill closes.
+
+    An open vertex of a designed or mountain link more than BRIDGE_GAP_M over the ground (a gap
+    deeper than the embankment cap, or a fill held back by a stacked leg) becomes a viaduct, one
+    vertex wider on each side for the abutments; the client draws a deck on piers there. An
+    open vertex of a designed link still more than PORTAL_BURY_M under the ground (the cut stops
+    3 m over a bore and 2 m under another road) becomes a cut-and-cover gallery, and so does a
+    viaduct vertex under the ground (a short bore run merged into a viaduct).
+    Real links (in the cores) are left as they are.
+    """
+    cell = float(comp.xs[1] - comp.xs[0])
+    bridged, runs_, galleried = 0, 0, 0
+    for lk in net.links:
+        if lk["kind"] == "real":
+            continue
+        p, r, cls = lk["pts"], lk["road_h"], lk["cls"]
+        g = sample_bilinear(comp.h, (p[:, 1] - comp.zs[0]) / cell, (p[:, 0] - comp.xs[0]) / cell)
+        gap = (cls == roads.ROAD) & (r - g > layout.BRIDGE_GAP_M)
+        for i, j in roads.runs(gap):
+            a, b = max(0, i - 1), min(len(cls), j + 1)
+            # abutments: the open neighbours that do not lie under the ground
+            keep = ((cls[a:b] == roads.ROAD) & (g[a:b] - r[a:b] <= 0.5)) | gap[a:b]
+            bridged += int(keep.sum())
+            cls[a:b][keep] = roads.VIADUCT
+            runs_ += 1
+        if lk["kind"] in ("ring", "spur"):
+            # open road still under the ground (the cut held by a bore or another road), or a
+            # short bore run merged into a viaduct: a cut-and-cover gallery
+            deep = ((cls == roads.ROAD) | (cls == roads.VIADUCT)) & (g - r > layout.PORTAL_BURY_M)
+            for i, j in roads.runs(deep):
+                near = cls[max(0, i - 1) : j + 1]
+                portal_ = bool(((near == roads.TUNNEL) | (near == roads.GALLERY)).any())
+                cls[i:j] = roads.GALLERY
+                lk["galleries"].append({
+                        "kind": "portal" if portal_ else "cover",
+                        "at": p[(i + j) // 2].round(0).tolist(),
+                        "cover_m": round(float(np.min((g - r)[i:j])), 1), "i0": i, "i1": j,
+                        "side_margin_m": 0.0, "open_side": True,
+                })  # fmt: skip
+                galleried += j - i
+        seg = np.hypot(*np.diff(p, axis=0).T)
+        lk["viaduct_m"] = round(float(seg[cls[1:] == roads.VIADUCT].sum()))
+        lk["gallery_m"] = round(float(seg[cls[1:] == roads.GALLERY].sum()))
+    return {"bridges": runs_, "bridge_vertices": bridged, "gallery_vertices": galleried}
+
+
+def core_grid(patches: list[Patch], xs: np.ndarray, zs: np.ndarray) -> np.ndarray:
+    """Grid nodes inside a core rect."""
+    xx, zz = np.meshgrid(xs, zs)
+    out = np.zeros(xx.shape, bool)
+    for p in patches:
+        g = p.game
+        out |= (xx >= g[0]) & (xx <= g[2]) & (zz >= g[1]) & (zz <= g[3])
+    return out
 
 
 def open_roads(net: roads.Network) -> list[np.ndarray]:
@@ -389,6 +587,8 @@ def run(config: CollageConfig, client: httpx.Client | None = None) -> dict[str, 
     net = roads.build_network(comp.h, comp.xs, comp.zs, patches, inputs, proj)
     net, notch_rep = settle_notches(comp, net, patches, inputs, proj)
     earth_rep = earthworks(comp, net)
+    earth_rep |= settle_decks(comp, net)
+    net.stats |= roads.network_stats(net.links, net.tunnels)  # bridges and galleries added
     t = lap("roads", t)
     grid = output_grid(comp)
     h, land = widen(comp, grid)
@@ -417,7 +617,7 @@ def run(config: CollageConfig, client: httpx.Client | None = None) -> dict[str, 
             int(village.sum(dtype=np.int64)),
         ],
         "maps": maps.map_stats(shading, land),
-        "road_checks": roads.profile_checks(net, h, xs, zs),
+        "road_checks": roads.profile_checks(net, h, xs, zs, core_grid(patches, xs, zs)),
         "places_outside_core": [m["nr"] for m in marks if not m["inside_core"]],
         "compose": comp.report | {"relief_notches": notch_rep, "earthworks": earth_rep},
         "summit_fix": summit_fix,
