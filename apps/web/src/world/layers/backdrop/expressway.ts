@@ -1,7 +1,8 @@
 /**
  * Far meshes of the collage road network: the expressway as a deck on viaducts with piers,
- * cut-and-cover galleries, tunnel portals with a dark mouth, and the main roads of the cores
- * as ribbons on the ground. One vertex-coloured mesh, no collision, nothing inside the bay
+ * cut-and-cover galleries, tunnel portals with a dark mouth, retaining walls where an open road
+ * stands above the ground (embankment edges, switchback platforms), and the main roads of the
+ * cores as ribbons on the ground. One vertex-coloured mesh, no collision, nothing inside the bay
  * (the detailed world draws its own roads there). No DOM, no three: testable in Node.
  */
 import { type CollageRoads, SECTION } from './collage';
@@ -10,6 +11,12 @@ import { type CollageRoads, SECTION } from './collage';
 export const EXPRESSWAY = {
   /** Deck width of the expressway and its thickness on viaducts. */
   widthM: 12,
+  /** Deck width of the mountain roads (switchbacks, small bridges). */
+  mountainWidthM: 7,
+  /** An open road this far above the ground gets a retaining wall down to it. */
+  wallFromM: 0.8,
+  /** The wall foot reaches this far into the ground. */
+  wallFootM: 0.5,
   deckM: 2.4,
   /** Spacing and edge length of the viaduct piers. */
   pierSpacingM: 55,
@@ -37,6 +44,7 @@ const COLOURS = {
   pier: [0.36, 0.35, 0.33],
   portal: [0.4, 0.38, 0.34],
   mouth: [0.004, 0.004, 0.005],
+  wall: [0.2, 0.19, 0.17],
 } as const;
 
 type Rgb = readonly [number, number, number];
@@ -130,11 +138,16 @@ export function buildExpressway(roads: CollageRoads, options: ExpresswayOptions)
   const w = new Writer();
   const E = EXPRESSWAY;
   const { bay, groundAt } = options;
-  const half = E.widthM / 2;
   for (const link of roads.links) {
+    const half = (link.kind === 'mountain' ? E.mountainWidthM : E.widthM) / 2;
+    // Real links keep their ribbon: their open road lies on the (real) ground of the cores.
+    const walls = link.kind !== 'real';
     const count = link.section.length;
     const p = link.points;
-    let previous: { l: number; r: number; deck: boolean } | null = null;
+    // Per vertex: deck surface, bottom edge (deck underside or wall foot), NaN where nothing
+    // is drawn (tunnel, bay). Piers and gallery roofs go in on the way.
+    const top = new Float32Array(count);
+    const bottom = new Float32Array(count).fill(Number.NaN);
     let sincePier = E.pierSpacingM / 2;
     for (let i = 0; i < count; i += 1) {
       const x = p[i * 3];
@@ -142,49 +155,70 @@ export function buildExpressway(roads: CollageRoads, options: ExpresswayOptions)
       const roadY = p[i * 3 + 2];
       const type = link.section[i];
       if (type === SECTION.tunnel || inBay(bay, x, z, 40)) {
-        previous = null;
+        top[i] = Number.NaN;
         continue;
       }
-      const [ux, uz] = directionAt(p, 3, i, count);
-      const nx = -uz;
-      const nz = ux;
       const deck = type === SECTION.viaduct || type === SECTION.gallery;
       const ground = Math.max(groundAt(x, z), 0);
       const y = deck ? roadY : Math.max(roadY, ground) + E.groundLiftM;
-      const l = w.vertex(x + nx * half, y, z + nz * half, COLOURS.asphalt);
-      const r = w.vertex(x - nx * half, y, z - nz * half, COLOURS.asphalt);
-      if (deck) {
-        w.vertex(x + nx * half, y - E.deckM, z + nz * half, COLOURS.concrete);
-        w.vertex(x - nx * half, y - E.deckM, z - nz * half, COLOURS.concrete);
-      }
-      if (previous) {
-        w.indices.push(previous.l, l, previous.r, previous.r, l, r);
-        if (deck && previous.deck) {
-          // Sides and underside of the deck: its bottom edge follows two slots after the top.
-          const pl = previous.l + 2;
-          const pr = previous.l + 3;
-          const cl = l + 2;
-          const cr = l + 3;
-          w.indices.push(previous.l, pl, l, l, pl, cl);
-          w.indices.push(previous.r, r, pr, r, cr, pr);
-          w.indices.push(pl, pr, cl, cl, pr, cr);
-        }
-      }
-      previous = { l, r, deck };
+      top[i] = y;
+      // Retaining wall where an open road stands above the ground, down into it.
+      if (deck) bottom[i] = y - E.deckM;
+      else if (walls && roadY - ground > E.wallFromM) bottom[i] = ground - E.wallFootM;
       if (type === SECTION.viaduct) {
         sincePier += 25;
         const height = y - E.deckM - ground;
         if (sincePier >= E.pierSpacingM && height > 3) {
           sincePier = 0;
           const h = height + 1;
+          const [ux, uz] = directionAt(p, 3, i, count);
           w.box(x, ground - 1 + h / 2, z, ux, uz, [E.pierM / 2, h / 2, E.pierM / 2],
             COLOURS.pier);
         }
       }
       if (type === SECTION.gallery) {
-        const roofY = y + E.galleryRoofM;
-        w.box(x, roofY, z, ux, uz, [13, E.galleryRoofThickM / 2, half + 1.5], COLOURS.concrete);
+        const [ux, uz] = directionAt(p, 3, i, count);
+        w.box(x, y + E.galleryRoofM, z, ux, uz, [13, E.galleryRoofThickM / 2, half + 1.5],
+          COLOURS.concrete);
       }
+    }
+    const keep = ribbonVertices(p, link.section, top, bottom);
+    let previous: { l: number; r: number; deck: boolean; skirt: boolean } | null = null;
+    for (let i = 0; i < count; i += 1) {
+      if (Number.isNaN(top[i])) {
+        previous = null;
+        continue;
+      }
+      if (!keep[i]) continue;
+      const x = p[i * 3];
+      const z = p[i * 3 + 1];
+      const y = top[i];
+      const [ux, uz] = directionAt(p, 3, i, count);
+      const nx = -uz;
+      const nz = ux;
+      const deck = link.section[i] === SECTION.viaduct || link.section[i] === SECTION.gallery;
+      const l = w.vertex(x + nx * half, y, z + nz * half, COLOURS.asphalt);
+      const r = w.vertex(x - nx * half, y, z - nz * half, COLOURS.asphalt);
+      // Bottom edge two slots after the top: the deck's underside, or the wall foot.
+      const skirt = !Number.isNaN(bottom[i]);
+      if (skirt) {
+        const colour = deck ? COLOURS.concrete : COLOURS.wall;
+        w.vertex(x + nx * half, bottom[i], z + nz * half, colour);
+        w.vertex(x - nx * half, bottom[i], z - nz * half, colour);
+      }
+      if (previous) {
+        w.indices.push(previous.l, l, previous.r, previous.r, l, r);
+        if (skirt && previous.skirt) {
+          const pl = previous.l + 2;
+          const pr = previous.l + 3;
+          const cl = l + 2;
+          const cr = l + 3;
+          w.indices.push(previous.l, pl, l, l, pl, cl);
+          w.indices.push(previous.r, r, pr, r, cr, pr);
+          if (deck && previous.deck) w.indices.push(pl, pr, cl, cl, pr, cr);
+        }
+      }
+      previous = { l, r, deck, skirt };
     }
   }
   for (const tunnel of roads.tunnels) {
@@ -239,6 +273,56 @@ export function buildExpressway(roads: CollageRoads, options: ExpresswayOptions)
     indices: new Uint32Array(w.indices),
   };
 }
+
+/**
+ * Vertices the ribbon needs: a run of vertices of one section and skirt state collapses to its
+ * ends where every vertex in between lies within RIBBON_TOLERANCE of the straight chord (in
+ * plan, deck height and skirt foot), at most RIBBON_MAX_RUN apart. Long straight decks and
+ * graded legs then cost a few quads instead of one per 25 m sample.
+ */
+export function ribbonVertices(
+  p: Float32Array,
+  section: Uint8Array,
+  top: Float32Array,
+  bottom: Float32Array,
+): Uint8Array {
+  const count = section.length;
+  const keep = new Uint8Array(count);
+  const tol = RIBBON_TOLERANCE;
+  const same = (a: number, b: number): boolean =>
+    section[a] === section[b] && Number.isNaN(top[a]) === Number.isNaN(top[b])
+    && Number.isNaN(bottom[a]) === Number.isNaN(bottom[b]);
+  const fits = (k: number, j: number): boolean => {
+    const dx = p[j * 3] - p[k * 3];
+    const dz = p[j * 3 + 1] - p[k * 3 + 1];
+    const len = Math.hypot(dx, dz) || 1;
+    for (let m = k + 1; m < j; m += 1) {
+      if (!same(k, m)) return false;
+      const ox = p[m * 3] - p[k * 3];
+      const oz = p[m * 3 + 1] - p[k * 3 + 1];
+      const t = (ox * dx + oz * dz) / (len * len);
+      if (Math.abs(ox * dz - oz * dx) / len > tol.planM) return false;
+      if (Math.abs(top[m] - (top[k] + t * (top[j] - top[k]))) > tol.heightM) return false;
+      const b = bottom[m] - (bottom[k] + t * (bottom[j] - bottom[k]));
+      if (!Number.isNaN(b) && Math.abs(b) > tol.footM) return false;
+    }
+    return same(k, j);
+  };
+  let k = 0;
+  keep[0] = 1;
+  while (k < count - 1) {
+    let j = k + 1;
+    while (j + 1 < count && j + 1 - k <= RIBBON_MAX_RUN && fits(k, j + 1)) j += 1;
+    keep[j] = 1;
+    k = j;
+  }
+  return keep;
+}
+
+/** How far a dropped ribbon vertex may lie off the chord of its run, metres. */
+const RIBBON_TOLERANCE = { planM: 1.5, heightM: 0.4, footM: 1.5 } as const;
+/** Longest run of vertices one ribbon quad may span. */
+const RIBBON_MAX_RUN = 8;
 
 /** Road height and direction at the link vertex nearest a portal; null without a link. */
 export function portalPose(

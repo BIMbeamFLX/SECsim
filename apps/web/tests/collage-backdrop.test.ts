@@ -31,7 +31,12 @@ import {
   type CollageRoads,
 } from '../src/world/layers/backdrop/collage';
 import { buildCoverPixels, coverChannel } from '../src/world/layers/backdrop/cover';
-import { buildExpressway, EXPRESSWAY, portalPose } from '../src/world/layers/backdrop/expressway';
+import {
+  buildExpressway,
+  EXPRESSWAY,
+  portalPose,
+  ribbonVertices,
+} from '../src/world/layers/backdrop/expressway';
 import { HOUSE_STRIDE, placeFillerHouses } from '../src/world/layers/backdrop/houses';
 import { cloudShareAt } from '../src/world/layers/backdrop/island';
 import {
@@ -39,7 +44,7 @@ import {
   LIGHT_STRIDE,
   placeLights,
 } from '../src/world/layers/backdrop/lights';
-import { prepareSurface, type Bay } from '../src/world/layers/backdrop/surface';
+import { prepareSurface, sampleBackdrop, type Bay } from '../src/world/layers/backdrop/surface';
 import {
   islandControl,
   registerIslandControl,
@@ -277,6 +282,56 @@ describe('collage roads as far meshes', () => {
     expect(portalPose(roads.links[0].points, 9000, 0)).toBeNull();
   });
 
+  it('builds mountain roads narrower, with a retaining wall where they stand above the ground', () => {
+    const doc = {
+      ...ROADS_DOC,
+      links: [
+        {
+          id: 9,
+          kind: 'mountain',
+          points: [
+            [2000, 0, 12],
+            [2025, 0, 13],
+            [2050, 0, 14],
+          ],
+          section: [0, 0, 0],
+        },
+      ],
+      tunnels: [],
+      local_roads: [],
+    };
+    const ground = (x: number): number => (x < 2010 ? 12 : 10);
+    const built = buildExpressway(parseCollageRoads(doc), {
+      bay: BAY,
+      groundAt: (x) => ground(x),
+      localRank: -1,
+    });
+    let maxZ = 0;
+    let wallFoot = false;
+    for (let i = 0; i < built.positions.length; i += 3) {
+      maxZ = Math.max(maxZ, Math.abs(built.positions[i + 2]));
+      const x = built.positions[i];
+      if (x > 2010 && built.positions[i + 1] <= 10 - EXPRESSWAY.wallFootM + 1e-3) wallFoot = true;
+    }
+    expect(maxZ).toBeCloseTo(EXPRESSWAY.mountainWidthM / 2, 3);
+    expect(wallFoot).toBe(true);
+  });
+
+  it('collapses straight runs of the ribbon but keeps bends and section changes', () => {
+    const n = 12;
+    const p = new Float32Array(n * 3);
+    for (let i = 0; i < n; i += 1) {
+      p[i * 3] = i * 25;
+      p[i * 3 + 1] = i < 8 ? 0 : (i - 7) * 20; // a bend after vertex 7
+      p[i * 3 + 2] = 10 + i;
+    }
+    const section = new Uint8Array(n);
+    section[10] = SECTION.viaduct;
+    const top = p.filter((_, k) => k % 3 === 2);
+    const keep = ribbonVertices(p, section, top, new Float32Array(n).fill(Number.NaN));
+    expect(Array.from(keep)).toEqual([1, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1]);
+  });
+
   it('draws core main roads only up to the rank of the tier', () => {
     const none = buildExpressway(roads, { bay: BAY, groundAt: () => 10, localRank: -1 });
     const all = buildExpressway(roads, { bay: BAY, groundAt: () => 10, localRank: 3 });
@@ -488,7 +543,8 @@ describe.skipIf(!hasCollage)('baked collage island', () => {
     for (const tier of ['low', 'medium', 'high'] as const) {
       const budget = CONFIG.quality[tier].layerTriangles.backdrop;
       const localRank = { low: 0, medium: 2, high: 3 }[tier];
-      const far = buildExpressway(roads, { bay, groundAt: () => 0, localRank });
+      const groundAt = (x: number, z: number): number => sampleBackdrop(grid, x, z);
+      const far = buildExpressway(roads, { bay, groundAt, localRank });
       const roadTriangles = far.indices.length / 3;
       expect(roadTriangles).toBeLessThan(budget * 0.4);
       const plan = planTiles(grid, surface, bay, budget - roadTriangles);
