@@ -112,9 +112,16 @@ export interface ExpresswayOptions {
   localRank: number;
   /** Round sharp bends (roundBends); off on the low tier, where it costs too many triangles. */
   roundBends?: boolean;
-  /** Guard walls and rock cuts; off on the low tier, like roundBends. */
-  furniture?: boolean;
+  /** Guard walls and rock cuts (RoadFurniture); full by default. */
+  furniture?: RoadFurniture;
 }
+
+/**
+ * Guard walls and rock cuts per tier: full (every link, walls with a cap, cuts with a face and a
+ * band up the slope), lite (mountain roads only, a plain wall face and a single rock band: about
+ * a third of the triangles) or none.
+ */
+export type RoadFurniture = 'full' | 'lite' | 'none';
 
 class Writer {
   readonly positions: number[] = [];
@@ -355,13 +362,17 @@ export function buildExpressway(roads: CollageRoads, options: ExpresswayOptions)
     for (let i = 1; i < count; i += 1) {
       along[i] = along[i - 1] + Math.hypot(p[i * 3] - p[i * 3 - 3], p[i * 3 + 1] - p[i * 3 - 2]);
     }
-    if (options.furniture !== false) {
+    const furniture = options.furniture ?? 'full';
+    const lite = furniture === 'lite';
+    if (furniture === 'full' || (lite && link.kind === 'mountain')) {
       const [nearM, farM] = E.cutRowsM;
       for (let i = 0; i < count; i += 1) {
         if (Number.isNaN(top[i])) continue;
         if (section[i] !== SECTION.road) {
-          guardL[i] = 0;
-          guardR[i] = 0;
+          if (!lite) {
+            guardL[i] = 0;
+            guardR[i] = 0;
+          }
           continue;
         }
         const x = p[i * 3];
@@ -428,8 +439,8 @@ export function buildExpressway(roads: CollageRoads, options: ExpresswayOptions)
         w.vertex(x - nx * half, right ? footR[i] : y, z - nz * half, colour, s);
       }
       // Per side: a guard wall (cap and inner face: four vertices from the outside in; seen
-      // from the valley the double-sided inner face reads as its outer face) or a rock cut
-      // (edge, near row, far row).
+      // from the valley the double-sided inner face reads as its outer face; lite: the face at
+      // the edge only) or a rock cut (edge, near row, far row; lite: edge and far row).
       const guard: (number | null)[] = [];
       const cut: (number | null)[] = [];
       for (const side of [1, -1]) {
@@ -438,17 +449,24 @@ export function buildExpressway(roads: CollageRoads, options: ExpresswayOptions)
         const ix = ex - nx * T * side;
         const iz = ez - nz * T * side;
         if (!Number.isNaN(side === 1 ? guardL[i] : guardR[i])) {
-          guard.push(w.vertex(ex, y + P, ez, COLOURS.parapetCap, s));
-          w.vertex(ix, y + P, iz, COLOURS.parapetCap, s);
-          w.vertex(ix, y + P, iz, COLOURS.parapet, s);
-          w.vertex(ix, y - 0.05, iz, COLOURS.parapet, s);
+          if (lite) {
+            guard.push(w.vertex(ex, y + P, ez, COLOURS.parapet, s));
+            w.vertex(ex, y - 0.05, ez, COLOURS.parapet, s);
+          } else {
+            guard.push(w.vertex(ex, y + P, ez, COLOURS.parapetCap, s));
+            w.vertex(ix, y + P, iz, COLOURS.parapetCap, s);
+            w.vertex(ix, y + P, iz, COLOURS.parapet, s);
+            w.vertex(ix, y - 0.05, iz, COLOURS.parapet, s);
+          }
         } else guard.push(null);
         const far = side === 1 ? cutL[i] : cutR[i];
         if (!Number.isNaN(far)) {
           const mid = side === 1 ? cutMidL[i] : cutMidR[i];
           cut.push(w.vertex(ex, y - 0.3, ez, COLOURS.cut, s, 0, ROAD_KIND.rock));
-          w.vertex(ex + nx * nearM * side, mid, ez + nz * nearM * side, COLOURS.cut, s, 0,
-            ROAD_KIND.rock);
+          if (!lite) {
+            w.vertex(ex + nx * nearM * side, mid, ez + nz * nearM * side, COLOURS.cut, s, 0,
+              ROAD_KIND.rock);
+          }
           w.vertex(ex + nx * farM * side, far, ez + nz * farM * side, COLOURS.cut, s, 0,
             ROAD_KIND.rock);
         } else cut.push(null);
@@ -466,13 +484,13 @@ export function buildExpressway(roads: CollageRoads, options: ExpresswayOptions)
           const a = previous.guard[k];
           const b = guard[k];
           if (a !== null && b !== null) {
-            for (let f = 0; f < 4; f += 2) w.strip(a + f, a + f + 1, b + f, b + f + 1);
+            for (let f = 0; f < (lite ? 2 : 4); f += 2) w.strip(a + f, a + f + 1, b + f, b + f + 1);
           }
           const ca = previous.cut[k];
           const cb = cut[k];
           if (ca !== null && cb !== null) {
             w.strip(ca, ca + 1, cb, cb + 1);
-            w.strip(ca + 1, ca + 2, cb + 1, cb + 2);
+            if (!lite) w.strip(ca + 1, ca + 2, cb + 1, cb + 2);
           }
         }
       }
@@ -553,10 +571,12 @@ export function planWithRoads(
   bay: Bay,
   budget: number,
   localRank: number,
-  detail = true,
+  detail: boolean | RoadFurniture = true,
 ): { roads: ExpresswayArrays; plan: TilePlan } {
   const raster = (x: number, z: number): number => sampleBackdrop(grid, x, z);
-  const base = { bay, localRank, roundBends: detail, furniture: detail };
+  // true: full detail; false or 'none': the low tier, no rounded bends and no furniture.
+  const furniture: RoadFurniture = detail === true ? 'full' : detail === false ? 'none' : detail;
+  const base = { bay, localRank, roundBends: furniture !== 'none', furniture };
   const first = buildExpressway(roads, { ...base, groundAt: raster });
   const roadTriangles = (first.indices.length / 3) * ROAD_BUDGET_MARGIN;
   const plan = planTiles(grid, surface, bay, budget - roadTriangles);

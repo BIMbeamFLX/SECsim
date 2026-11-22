@@ -51,7 +51,7 @@ function lumpGeometry(): BufferGeometry {
     const z = position.getZ(i);
     const hash = Math.abs((Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453) % 1);
     const k = 0.82 + 0.36 * hash;
-    position.setXYZ(i, x * k, Math.max(y * k, -0.2), z * k);
+    position.setXYZ(i, x * k, Math.max(y * k, -0.4), z * k);
   }
   geometry.computeVertexNormals();
   return geometry;
@@ -81,7 +81,7 @@ export function createNearClumps(max: number, scatter: Omit<ScatterInput, 'max'>
       shader.vertexShader = insertAfter(
         shader.vertexShader,
         'color_vertex',
-        'vColor.rgb *= mix(0.45, 1.05, smoothstep(-0.2, 0.45, position.y));',
+        'vColor.rgb *= mix(0.45, 1.05, smoothstep(-0.4, 0.45, position.y));',
       );
       // Shrink towards the edge of the radius: clumps grow in and out with the camera.
       shader.vertexShader = insertAfter(
@@ -128,7 +128,7 @@ ${shader.vertexShader}`,
         const o = i * CLUMP_STRIDE;
         const width = placed[o + 3];
         const height = placed[o + 4];
-        position.set(placed[o], placed[o + 1] + height * 0.12, placed[o + 2]);
+        position.set(placed[o], placed[o + 1] + height * 0.2, placed[o + 2]);
         rotation.setFromAxisAngle(up, placed[o + 5]);
         scale.set(width, height, width * (0.75 + 0.5 * placed[o + 7]));
         mesh.setMatrixAt(i, matrix.compose(position, rotation, scale));

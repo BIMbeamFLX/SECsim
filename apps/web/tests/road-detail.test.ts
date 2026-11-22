@@ -5,7 +5,12 @@
  */
 import { describe, expect, it } from 'vitest';
 import { COVER, parseCollageRoads } from '../src/world/layers/backdrop/collage';
-import { buildExpressway, EXPRESSWAY, ROAD_KIND } from '../src/world/layers/backdrop/expressway';
+import {
+  buildExpressway,
+  EXPRESSWAY,
+  ROAD_KIND,
+  type RoadFurniture,
+} from '../src/world/layers/backdrop/expressway';
 import {
   CLUMP,
   CLUMP_STRIDE,
@@ -18,7 +23,7 @@ import {
 const BAY = { halfX: 1000, halfZ: 1000 };
 
 /** A straight mountain road along +x on a slope rising 1:1 towards +z (left of the road). */
-function crossSlope(furniture: boolean): ReturnType<typeof buildExpressway> {
+function crossSlope(furniture: RoadFurniture): ReturnType<typeof buildExpressway> {
   const doc = {
     version: 1,
     section_types: { '0': 'road', '1': 'tunnel', '2': 'viaduct', '3': 'gallery' },
@@ -43,7 +48,7 @@ function crossSlope(furniture: boolean): ReturnType<typeof buildExpressway> {
 
 describe('far road detail', () => {
   it('carries along, across and the half width on the asphalt', () => {
-    const built = crossSlope(true);
+    const built = crossSlope('full');
     expect(built.road.length).toBe(built.positions.length);
     const half = EXPRESSWAY.mountainWidthM / 2;
     let asphalt = 0;
@@ -61,7 +66,7 @@ describe('far road detail', () => {
   });
 
   it('puts the guard wall downhill and the rock cut uphill', () => {
-    const built = crossSlope(true);
+    const built = crossSlope('full');
     const half = EXPRESSWAY.mountainWidthM / 2;
     let rock = 0;
     let guardTop = 0;
@@ -85,11 +90,14 @@ describe('far road detail', () => {
     expect(guardTop).toBeCloseTo(deckTop + EXPRESSWAY.parapetM, 1);
   });
 
-  it('builds neither walls nor cuts without furniture (the low tier)', () => {
-    const plain = crossSlope(false);
-    const full = crossSlope(true);
+  it('builds neither walls nor cuts without furniture (the low tier), fewer when lite', () => {
+    const plain = crossSlope('none');
+    const lite = crossSlope('lite');
+    const full = crossSlope('full');
     expect(plain.road.every((value, k) => k % 3 !== 2 || value !== ROAD_KIND.rock)).toBe(true);
-    expect(plain.indices.length).toBeLessThan(full.indices.length);
+    expect(lite.road.some((value, k) => k % 3 === 2 && value === ROAD_KIND.rock)).toBe(true);
+    expect(plain.indices.length).toBeLessThan(lite.indices.length);
+    expect(lite.indices.length).toBeLessThan(full.indices.length);
   });
 });
 

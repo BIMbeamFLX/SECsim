@@ -330,8 +330,7 @@ vec3 bdCoverColour(vec3 c, vec3 p, inout vec3 n, float rasterNy, float footprint
   float crownFade = 1.0 - smoothstep(2.0, 9.0, footprint);
   float crowns = 0.5;
   if (crownFade > 0.0) {
-    crowns = mix(0.5, secNoise3(p / 9.0 + 3.3) * 0.5 + secNoise3(p / 4.0) * 0.3 +
-      secNoise3(p / 1.7 + 6.1) * 0.2, crownFade);
+    crowns = mix(0.5, secNoise3(p / 9.0 + 3.3) * 0.6 + secNoise3(p / 3.1) * 0.4, crownFade);
   }
   float clumps = secNoise2(p.xz / 55.0 + 17.0);
   vec3 laurel = mix(${glslColour(P.laurelGap)}, ${glslColour(P.laurelBody)},
@@ -447,12 +446,16 @@ vec3 bdNearGround(vec3 c, vec3 p, inout vec3 n, float footprint, float slope, fl
   float on = (1.0 - smoothstep(${NEAR_GROUND.fullM.toFixed(2)}, ${NEAR_GROUND.fadeM.toFixed(2)},
     footprint)) * detailOn;
   if (on <= 0.0) return c;
-  float tuft = secNoise3(p / 2.1 + 3.0) * 0.45 + secNoise3(p / 0.8 + 9.0) * 0.35 +
-    secNoise3(p / 0.3 + 2.0) * 0.2;
-  float shrubs = smoothstep(0.5, 0.7, secNoise3(p / 4.5 + 15.0)) * (1.0 - bare);
-  float soil = smoothstep(0.68, 0.84, secNoise3(p / 6.0 + 21.0)) * (1.0 - wooded * 0.8) *
-    (1.0 - bare) * smoothstep(0.04, 0.2, slope);
-  float stones = smoothstep(0.76, 0.88, secNoise3(p / 1.1 + 33.0)) *
+  // Four noise lookups in all: the ground under the camera covers much of the screen.
+  float n1 = secNoise3(p / 2.1 + 3.0);
+  float n2 = secNoise3(p / 0.7 + 9.0);
+  float n3 = secNoise3(p / 4.5 + 15.0);
+  float n4 = secNoise3(p / 6.0 + 21.0);
+  float tuft = n1 * 0.6 + n2 * 0.4;
+  float shrubs = smoothstep(0.5, 0.7, n3) * (1.0 - bare);
+  float soil = smoothstep(0.68, 0.84, n4) * (1.0 - wooded * 0.8) * (1.0 - bare) *
+    smoothstep(0.04, 0.2, slope);
+  float stones = smoothstep(0.8, 0.9, n2) * smoothstep(0.62, 0.8, n3) *
     smoothstep(0.22, 0.45, slope);
   vec3 near = c * (0.72 + 0.56 * tuft);
   near = mix(near, near * vec3(0.62, 0.78, 0.6), shrubs * 0.6);
@@ -460,8 +463,7 @@ vec3 bdNearGround(vec3 c, vec3 p, inout vec3 n, float footprint, float slope, fl
     smoothstep(700.0, 1200.0, p.y));
   near = mix(near, earth * (0.75 + 0.5 * tuft), soil * 0.35);
   near = mix(near, ${glslColour(P.cliffBasalt)} * (0.7 + 0.6 * tuft), stones * 0.55);
-  vec2 tilt = vec2(secNoise3(p / 1.3 + 1.0), secNoise3(p / 1.3 + 5.0)) - 0.5;
-  n = normalize(n + vec3(tilt.x, 0.0, tilt.y) * 0.45 * on);
+  n = normalize(n + vec3(n1 - 0.5, 0.0, n2 - 0.5) * 0.45 * on);
   return mix(c, near, on);
 }
 

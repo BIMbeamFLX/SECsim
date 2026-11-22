@@ -41,7 +41,7 @@ import {
   roundBends,
 } from '../src/world/layers/backdrop/expressway';
 import { HOUSE_STRIDE, placeFillerHouses } from '../src/world/layers/backdrop/houses';
-import { cloudShareAt } from '../src/world/layers/backdrop/island';
+import { BACKDROP_TIERS, cloudShareAt } from '../src/world/layers/backdrop/island';
 import {
   LIGHT_BAY_CLEARANCE_M,
   LIGHT_STRIDE,
@@ -333,7 +333,7 @@ describe('collage roads as far meshes', () => {
       bay: BAY,
       groundAt: (x) => ground(x),
       localRank: -1,
-      furniture: false,
+      furniture: 'none',
     });
     let maxZ = 0;
     let wallFoot = false;
@@ -374,7 +374,7 @@ describe('collage roads as far meshes', () => {
       groundAt: ground,
       localRank: -1,
       // Walls and deck only: guard walls and rock cuts are tested in road-detail.test.ts.
-      furniture: false,
+      furniture: 'none',
     });
     const half = EXPRESSWAY.mountainWidthM / 2;
     const asphalt: number[][] = [];
@@ -633,7 +633,7 @@ describe.skipIf(!hasCollage)('baked collage island', () => {
       const budget = CONFIG.quality[tier].layerTriangles.backdrop;
       const localRank = { low: 0, medium: 2, high: 3 }[tier];
       const { roads: far, plan } = planWithRoads(roads, grid, surface, bay, budget, localRank,
-        tier !== 'low');
+        BACKDROP_TIERS[tier].furniture);
       const roadTriangles = far.indices.length / 3;
       expect(roadTriangles).toBeLessThan(budget * 0.4);
       expect(plan.triangles + roadTriangles).toBeLessThanOrEqual(budget);

@@ -10,7 +10,7 @@ import { sampleBackdrop } from './surface';
 /** Clump kinds; each has its own colour range and size (see CLUMP_LOOK). */
 export const CLUMP = { laurel: 0, forest: 1, shrub: 2, boulder: 3 } as const;
 
-/** Floats per placed clump: x, y, z, width, height, yaw, kind, shade (0..1). */
+/** Floats per placed clump: x, ground y, z, width, height, yaw, kind, shade (0..1). */
 export const CLUMP_STRIDE = 8;
 
 /** Size range per kind (width, metres; height as a share of the width) and share per cell. */
@@ -65,7 +65,11 @@ export function placeClumps(x: number, z: number, input: ScatterInput): Float32A
       const t = cellHash(cx, cz, 4);
       const width = look.width[0] + (look.width[1] - look.width[0]) * t * t;
       const height = width * look.height * (0.8 + 0.4 * cellHash(cx, cz, 5));
-      const y = input.heightAt(px, pz);
+      // On a slope the clump rides up so its uphill side is not buried.
+      const r = width * 0.35;
+      const up = Math.max(input.heightAt(px + r, pz), input.heightAt(px - r, pz),
+        input.heightAt(px, pz + r), input.heightAt(px, pz - r));
+      const y = Math.max(input.heightAt(px, pz), up - height * 0.4);
       found.push({ d, v: [px, y, pz, width, height, cellHash(cx, cz, 6) * Math.PI * 2, kind,
         cellHash(cx, cz, 7)] });
     }

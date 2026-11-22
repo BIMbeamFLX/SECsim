@@ -28,7 +28,7 @@ import { createCloudSheet, sheetFade, type CloudSheet } from './cloudsheet';
 import type { CollageMaps, CollageRoads } from './collage';
 import { buildCoverPixels } from './cover';
 import { createNearClumps, type NearClumps } from './clumps';
-import { EXPRESSWAY, LOCAL_ROAD_WIDTH_M, planWithRoads } from './expressway';
+import { EXPRESSWAY, LOCAL_ROAD_WIDTH_M, planWithRoads, type RoadFurniture } from './expressway';
 import type { BackdropGrid, TownGrid } from './format';
 import { farFogFragment } from './haze';
 import {
@@ -95,16 +95,19 @@ export const BACKDROP_TIERS: Record<
     detail: BackdropDetail;
     /** Ground clumps near the camera: at most max within radiusM, one chance per cellM. */
     clumps: { max: number; radiusM: number; cellM: number };
+    /** Guard walls and rock cuts of the far roads; none on low keeps its road triangles. */
+    furniture: RoadFurniture;
   }
 > = {
   low: { houses: 1100, puffs: 260, atlas: 256, lights: 6000, localRank: 0,
-    detail: { shadowSteps: 0, fineGullies: false }, clumps: { max: 0, radiusM: 0, cellM: 8 } },
+    detail: { shadowSteps: 0, fineGullies: false }, clumps: { max: 0, radiusM: 0, cellM: 8 },
+    furniture: 'none' },
   medium: { houses: 4200, puffs: 620, atlas: 512, lights: 16000, localRank: 2,
     detail: { shadowSteps: 6, fineGullies: true },
-    clumps: { max: 1500, radiusM: 220, cellM: 8 } },
+    clumps: { max: 1500, radiusM: 220, cellM: 8 }, furniture: 'lite' },
   high: { houses: 9000, puffs: 1000, atlas: 512, lights: 30000, localRank: 3,
     detail: { shadowSteps: 8, fineGullies: true },
-    clumps: { max: 3000, radiusM: 320, cellM: 7.5 } },
+    clumps: { max: 3000, radiusM: 320, cellM: 7.5 }, furniture: 'full' },
 };
 /** Clumps keep this far from the bay edge, and from road edges (the rock cuts lie there). */
 const CLUMP_CLEAR_M = { bay: 120, road: 7 } as const;
@@ -220,7 +223,7 @@ const ROAD_SURFACE_GLSL = /* glsl */ `
     vec2 cell = floor(vec2(u, v));
     float joints = max(smoothstep(0.88, 0.97, fract(u)), smoothstep(0.9, 0.98, fract(v))) * sharp;
     float block = secHash12(cell + 17.0);
-    float grain = secFbm3(rp / 1.3);
+    float grain = secNoise3(rp / 1.3) * 0.6 + secNoise3(rp / 0.45) * 0.4;
     vec3 rock = diffuseColor.rgb * (0.7 + 0.5 * block) * (0.8 + 0.4 * grain);
     float bed = fract(layer / 13.0);
     float tuff = smoothstep(0.66, 0.72, bed) * (1.0 - smoothstep(0.8, 0.86, bed)) *
@@ -231,7 +234,7 @@ const ROAD_SURFACE_GLSL = /* glsl */ `
     diffuseColor.rgb = rock * (1.0 - 0.6 * joints);
   } else {
     // Concrete and stone: weathering stains, darker at the foot.
-    float stain = secFbm3(rp / 2.2 + 1.7);
+    float stain = secNoise3(rp / 2.2 + 1.7);
     diffuseColor.rgb *= 0.78 + 0.34 * stain;
   }
 }
@@ -407,8 +410,7 @@ export function buildIsland(ctx: WorldContext, input: IslandInput): BackdropIsla
   // Roads first: their triangles come off the terrain budget, and they sit on the terrain as
   // it is rendered with the planned strides.
   const planned = input.roads
-    ? planWithRoads(input.roads, grid, surface, bay, budget, tier.localRank,
-      ctx.quality !== 'low')
+    ? planWithRoads(input.roads, grid, surface, bay, budget, tier.localRank, tier.furniture)
     : null;
   const plan = planned ? planned.plan : planTiles(grid, surface, bay, budget);
   if (planned) {
