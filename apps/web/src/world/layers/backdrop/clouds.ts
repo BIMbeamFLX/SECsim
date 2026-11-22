@@ -52,6 +52,12 @@ const BASE_WISPS = 0.3;
  * deck while the camera is above the bank.
  */
 const FACE_UP = { start: 0.12, end: 0.55, flatten: 0.6, thinOut: 0.5, deckShare: 0.7 } as const;
+/**
+ * A puff seen from above: share of the sprite (from the fold) over which the mirrored normals
+ * fade in, how strongly the whole sprite bulges as one dome, and how much of the atlas relief
+ * stays on it.
+ */
+const TOP = { fold: 0.45, dome: 0.65, detail: 0.55 } as const;
 
 /** Uniforms of the cloud material. */
 export interface CloudUniforms {
@@ -192,6 +198,15 @@ void main() {
   alpha *= smoothstep(0.0, ${BASE_WISPS.toFixed(2)}, vBase + (puff.b - 0.5) * 0.12);
   if (alpha < 0.004) discard;
   vec2 tilt = (puff.rg * 2.0 - 1.0) * vec2(vMirror, 1.0);
+  // From above the mirrored lower half turns its normals the other way: fade them out towards
+  // the fold, or the sun would draw a sharp bright-dark line straight across every sprite.
+  float top = smoothstep(0.3, 0.8, vFace);
+  tilt.y *= mix(1.0, smoothstep(0.0, ${TOP.fold.toFixed(2)}, abs(r.y)), top);
+  // Seen from above a puff is the dome of a cumulus top: its sun side bright, the far side in
+  // its own soft shadow; the atlas adds the billows on it.
+  vec2 dome = r * vec2(vMirror, 1.0) * ${TOP.dome.toFixed(2)};
+  tilt = mix(tilt, dome + tilt * ${TOP.detail.toFixed(2)}, top);
+  tilt /= max(1.0, length(tilt) / 0.95);
   float facing = sqrt(max(1.0 - dot(tilt, tilt), 0.0));
   vec3 n = normalize(vRight * tilt.x + vUp * tilt.y + vToCamera * facing);
   float thickness = puff.b;

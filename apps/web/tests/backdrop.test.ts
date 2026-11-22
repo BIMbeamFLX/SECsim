@@ -48,7 +48,12 @@ import {
   splitHousesByQuadrant,
 } from '../src/world/layers/backdrop/houses';
 import { glslColour } from '../src/world/layers/backdrop/material';
-import { buildReliefPixels, nodeNormal } from '../src/world/layers/backdrop/relief';
+import {
+  blurField,
+  buildReliefPixels,
+  COVER_BLUR,
+  nodeNormal,
+} from '../src/world/layers/backdrop/relief';
 import {
   blendedHeight,
   distanceToBay,
@@ -377,7 +382,7 @@ describe('backdrop relief', () => {
     expect(nx).toBeCloseTo(-Math.SQRT1_2);
     expect(ny).toBeCloseTo(Math.SQRT1_2);
     expect(nz).toBeCloseTo(0);
-    const pixels = buildReliefPixels(slope, (x) => (x > 0 ? 1 : 0));
+    const pixels = buildReliefPixels(slope, (x) => (x > 0 ? 1 : 0), 0);
     const centre = (4 * 9 + 4) * 4;
     expect(pixels[centre]).toBe(Math.round(-Math.SQRT1_2 * 127.5 + 127.5));
     expect(pixels[centre + 2]).toBe(128);
@@ -392,6 +397,22 @@ describe('backdrop relief', () => {
     const plateau = (10 * 21 + 18) * 4;
     expect(shaded[floor + 3]).toBeLessThan(120);
     expect(shaded[plateau + 3]).toBe(255);
+  });
+
+  it('blurs the cover so ridges and gullies do not comb the mist into streaks', () => {
+    // A comb of cover: every other sample column full, the rest empty.
+    const comb = new Float32Array(12 * 6).map((_, i) => (i % 2 === 0 ? 1 : 0));
+    const smooth = blurField(comb, 12, 6, COVER_BLUR);
+    const mean = (a: Float32Array): number => a.reduce((sum, v) => sum + v, 0) / a.length;
+    expect(mean(smooth)).toBeCloseTo(mean(comb), 1);
+    for (let i = 2; i < 10; i += 1) expect(Math.abs(smooth[3 * 12 + i] - 0.5)).toBeLessThan(0.15);
+    expect(blurField(comb, 12, 6, 0)).toEqual(comb);
+    // Applied in the bake: the comb on a grid comes out flat away from the border.
+    const flat = makeGrid(41, 41, 25, () => 900);
+    const baked = buildReliefPixels(flat, (x) => (Math.round(x / 100) % 2 === 0 ? 1 : 0));
+    const row = 20 * 41;
+    const greens = [16, 18, 20, 22, 24].map((c) => baked[(row + c) * 4 + 1]);
+    expect(Math.max(...greens) - Math.min(...greens)).toBeLessThan(60);
   });
 });
 

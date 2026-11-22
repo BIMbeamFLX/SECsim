@@ -10,8 +10,10 @@ import { createCloudBank, createPuffAtlas } from '../src/world/layers/backdrop/c
 import {
   buildSheetGeometry,
   createCloudSheet,
+  SHEET_EXTINCTION,
   SHEET_FADE_M,
-  SHEET_LAYERS_M,
+  SHEET_SLAB_M,
+  SHEET_STEPS,
   sheetFade,
 } from '../src/world/layers/backdrop/cloudsheet';
 import type { BackdropGrid } from '../src/world/layers/backdrop/format';
@@ -168,22 +170,26 @@ describe('cloud bank from above', () => {
     const mid = sheetFade((SHEET_FADE_M.start + SHEET_FADE_M.end) / 2);
     expect(mid).toBeGreaterThan(0.4);
     expect(mid).toBeLessThan(0.6);
-    // The shells start above the base of the bank, so a camera inside it sees none from below.
-    expect(SHEET_FADE_M.start).toBeGreaterThan(SHEET_LAYERS_M[0] - 300);
+    // The deck starts above the base of the bank, so a camera inside it sees none from below.
+    expect(SHEET_FADE_M.start).toBeGreaterThan(SHEET_SLAB_M.base - 300);
   });
 
-  it('stacks the shells lowest first inside the cloud band', () => {
+  it('draws one plane at the top of the slab, marched down inside the cloud band', () => {
     const { positions, indices } = buildSheetGeometry([-100, -200, 300, 400]);
-    expect(indices.length).toBe(SHEET_LAYERS_M.length * 6);
-    for (let i = 0; i < SHEET_LAYERS_M.length; i += 1) {
-      const y = positions[i * 12 + 1];
-      expect(y).toBe(SHEET_LAYERS_M[i]);
-      expect(y).toBeGreaterThanOrEqual(800);
-      expect(y).toBeLessThanOrEqual(1600);
-      if (i > 0) expect(y).toBeGreaterThan(positions[(i - 1) * 12 + 1]);
-    }
-    expect(Math.min(...indices)).toBe(0);
-    expect(Math.max(...indices)).toBe(SHEET_LAYERS_M.length * 4 - 1);
+    // One quad: a single sheet has no seams between stacked slices.
+    expect(indices.length).toBe(6);
+    expect(Math.max(...indices)).toBe(3);
+    for (let i = 0; i < 4; i += 1) expect(positions[i * 3 + 1]).toBe(SHEET_SLAB_M.top);
+    expect(SHEET_SLAB_M.base).toBeGreaterThanOrEqual(800);
+    expect(SHEET_SLAB_M.top).toBeLessThanOrEqual(1600);
+    expect(SHEET_SLAB_M.top).toBeGreaterThan(SHEET_SLAB_M.base);
+    // Seen straight down, a full slab hides most of the ground but not all of it.
+    const through = Math.exp(-SHEET_EXTINCTION * (SHEET_SLAB_M.top - SHEET_SLAB_M.base));
+    expect(through).toBeGreaterThan(0.01);
+    expect(through).toBeLessThan(0.08);
+    // Cheaper tiers take fewer samples per sight line.
+    expect(SHEET_STEPS.low).toBeLessThan(SHEET_STEPS.medium);
+    expect(SHEET_STEPS.medium).toBeLessThanOrEqual(SHEET_STEPS.high);
   });
 
   it('hides the shells below the bank and shows them above', () => {
