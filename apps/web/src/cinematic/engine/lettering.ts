@@ -214,7 +214,11 @@ export function chainTo(
   for (let i = sameSpeaker.length - 1; i >= 0; i -= 1) {
     const earlier = sameSpeaker[i];
     const gapX = Math.max(earlier.x - (box.x + box.width), box.x - (earlier.x + earlier.width), 0);
-    const gapY = Math.max(earlier.y - (box.y + box.height), box.y - (earlier.y + earlier.height), 0);
+    const gapY = Math.max(
+      earlier.y - (box.y + box.height),
+      box.y - (earlier.y + earlier.height),
+      0,
+    );
     const stacked = Math.hypot(gapX, gapY) <= 24;
     if (stacked || segmentHitsBox(root, anchor, earlier, TEXT_INSET_PX)) return earlier;
   }

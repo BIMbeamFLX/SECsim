@@ -107,7 +107,9 @@ describe('quote slots carry their source wherever their line shows (jury T-M4)',
     expect(after.map((cue) => cue.key)).not.toContain('card.c00.riddle.2');
     expect(after.map((cue) => cue.key)).not.toContain('card.c00.credit');
     const riddle = after.find((cue) => cue.key === 'card.c00.riddle.1');
-    expect(riddle?.text).toBe('A test riddle quote. With two sentences. Test Author, Test Work (2000)');
+    expect(riddle?.text).toBe(
+      'A test riddle quote. With two sentences. Test Author, Test Work (2000)',
+    );
     expect(lineCredit('card.c00.riddle.1')).toBe('Test Author, Test Work (2000)');
   });
 

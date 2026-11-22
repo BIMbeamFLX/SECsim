@@ -198,7 +198,7 @@ describe('DECLINE! (mg1)', () => {
     expect(declineClock(state)).toBe(16 * 60 + 40);
   });
 
-  it('lets a player look first: the first cards wait 3.5 s, the lunch card waits for the chase', () => {
+  it('lets a player look first: the first cards wait 3.5 s, lunch waits for the chase', () => {
     const quiet = play(DECLINE_RULES, 'mg1').state as DeclineState;
     const decidedAfter = (state: DeclineState, i: number): number =>
       state.cards[i].decidedAt - (state.cards[i].arriveAt ?? 0);
@@ -428,7 +428,7 @@ describe('STACK! (mg3)', () => {
   const shot = shotOf('mg3');
   const pre = preRollS(shot);
 
-  it('has a pre-roll of about 7.5 s: the b-word jar and the ledger line, no input before it', () => {
+  it('has a pre-roll of about 7.5 s: the b-word jar, the ledger line, no input before it', () => {
     expect(pre).toBeGreaterThan(7);
     expect(pre).toBeLessThan(8);
     const state = play(STACK_RULES, 'mg3', [{ atS: 1, input: press('enter') }]).state;

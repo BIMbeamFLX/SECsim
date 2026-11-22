@@ -218,7 +218,9 @@ void main() {
   float gx = (tr + 2.0 * mr + br) - (tl + 2.0 * ml + bl);
   float gy = (tl + 2.0 * tc + tr) - (bl + 2.0 * bc + br);
   float edge = length(vec2(gx, gy));
-  float ink = smoothstep(${WORLD_INK_EDGE[0].toFixed(2)}, ${WORLD_INK_EDGE[1].toFixed(2)}, edge) * 0.85;
+  float ink = smoothstep(
+    ${WORLD_INK_EDGE[0].toFixed(2)}, ${WORLD_INK_EDGE[1].toFixed(2)}, edge
+  ) * 0.85;
   comic = mix(comic, uInk, ink);
 
   // Paper grain, printed: it never moves.
