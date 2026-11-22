@@ -213,7 +213,7 @@ function numberTexture(text: string): Texture | null {
   if (!g) return null;
   g.clearRect(0, 0, canvas.width, canvas.height);
   g.fillStyle = '#ffffff';
-  g.font = 'bold 330px "Arial Narrow", Arial, sans-serif';
+  g.font = 'bold 330px sans-serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillText(text, 128, 200, 250);

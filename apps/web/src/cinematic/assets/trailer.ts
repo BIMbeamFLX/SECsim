@@ -22,6 +22,7 @@ import {
 import { BITCOIN_ORANGE } from '../../vehicles/logo';
 import { TRAILER } from '../../vehicles/trailer';
 import { mergeStaticMeshes } from '../scenes/arrival/merge';
+import { lineText } from '../script/text';
 
 /** Names of the nodes a trailer model exposes. */
 export const TRAILER_NODES = {
@@ -76,7 +77,8 @@ function labelTexture(text: string, width: number, height: number, ink: string):
   ctx.lineWidth = height * 0.03;
   ctx.strokeRect(height * 0.05, height * 0.05, width - height * 0.1, height - height * 0.1);
   ctx.fillStyle = ink;
-  ctx.font = `bold ${Math.round(height * 0.5)}px "Comic Sans MS", "Segoe Print", cursive`;
+  // Hand lettering in the intro's free faces (public/fonts), never a brand font.
+  ctx.font = `bold ${Math.round(height * 0.5)}px "Patrick Hand", "Comic Neue", cursive`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.save();
@@ -265,7 +267,7 @@ export function createTrailerModel(options: TrailerModelOptions = {}): TrailerMo
 
   const wantLabels = options.labels ?? typeof document !== 'undefined';
   if (wantLabels) {
-    const later = labelTexture('FOR LATER', 512, 160, '#1d1d1f');
+    const later = labelTexture(lineText('arrival.s22.crate'), 512, 160, '#1d1d1f');
     if (later) {
       textures.push(later);
       const material = new MeshStandardMaterial({ map: later, roughness: 0.9 });
@@ -283,7 +285,7 @@ export function createTrailerModel(options: TrailerModelOptions = {}): TrailerMo
         label.castShadow = false;
       }
     }
-    const sign = labelTexture('ESPRESSO ON BOARD', 640, 128, '#b3261e');
+    const sign = labelTexture(lineText('arrival.s22.espresso'), 640, 128, '#b3261e');
     if (sign) {
       textures.push(sign);
       const material = new MeshStandardMaterial({ map: sign, roughness: 0.9 });

@@ -16,6 +16,7 @@ import {
 } from 'three';
 import { getTextureSet } from '../../../render/textures';
 import type { Rng } from '../../../util/random';
+import { lineText } from '../../script/text';
 import type { Kit } from './kit';
 import { mergeStaticMeshes } from './merge';
 import { createPalm } from './props';
@@ -190,7 +191,7 @@ export function createForecourt(kit: Kit, rng: Rng): ForecourtSet {
     ctx.fillStyle = '#ffffff';
     ctx.font = '600 104px system-ui, "Segoe UI", sans-serif';
     ctx.textBaseline = 'middle';
-    ctx.fillText('Arrivals', 250, 100);
+    ctx.fillText(lineText('arrival.s20.sign.arrivals'), 250, 100);
     ctx.save();
     ctx.translate(130, 96);
     ctx.rotate(0.45);
@@ -281,7 +282,7 @@ export function createForecourt(kit: Kit, rng: Rng): ForecourtSet {
     ctx.fillText('3', 40, 84);
     ctx.fillStyle = '#ffffff';
     ctx.font = '500 52px system-ui, sans-serif';
-    ctx.fillText('Baggage', 140, 84);
+    ctx.fillText(lineText('arrival.s20.sign.belt'), 140, 84);
   });
   if (beltSign) {
     const material = kit.track(new MeshBasicMaterial({ map: beltSign, side: DoubleSide }));

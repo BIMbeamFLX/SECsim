@@ -780,6 +780,12 @@ export const LINES = [
   // ===== Chapter 7 · PICKUP ========================================
 
   // s20 · Unclaimed
+  { key: 'arrival.s20.sign.arrivals', type: 'sign', speaker: null, mode: 'glance',
+    text: 'Arrivals',
+    note: 's20 and s21: the sign over the terminal doors (a canvas on the facade).' },
+  { key: 'arrival.s20.sign.belt', type: 'sign', speaker: null, mode: 'glance',
+    text: 'Baggage',
+    note: 's20 Unclaimed: the sign over the belt, next to its number 3.' },
   { key: 'arrival.s20.sfx', type: 'sfx', speaker: null, mode: 'glance',
     text: 'CLONK… CLONK…',
     note: 's20 Unclaimed: sound word drawn in the picture.' },
@@ -914,6 +920,13 @@ export const LINES = [
   { key: 'arrival.s27.hint', type: 'hint', speaker: null, mode: 'glance',
     text: 'W A S D to ride',
     note: 's27 Handover: gameplay hint.' },
+  { key: 'arrival.s27.goal', type: 'sign', speaker: null, mode: 'glance',
+    text: 'Your flat',
+    note: 's27 Handover: name on the goal beacon over the flat (the game draws it).' },
+  { key: 'arrival.s27.blocker', type: 'subtitle', speaker: 'GIGI',
+    text: 'Funchal is the other way.',
+    note: 'After the handover: Gigi, when the player rides away from the bay (soft blocker).' },
+
   // ===== Holds of the world shots ============================================================
   { key: 'hold.tunnel', type: 'hold', speaker: null, mode: 'glance',
     text: 'Long tunnel.',

@@ -283,17 +283,8 @@ describe('the intro script against the shot list', () => {
 
 describe('no intro words outside lines.ts and quotes.ts', () => {
   const root = join(__dirname, '..', 'src', 'cinematic');
-  /** Files of the rebuilt parts; the v1 sets of chapters 2 to 7 follow in sections B and C. */
-  const scanned = [
-    'shots.ts',
-    'index.ts',
-    'engine',
-    join('scenes', 'office.ts'),
-    join('scenes', 'office'),
-    join('scenes', 'card.ts'),
-    join('scenes', 'arrival', 'script.ts'),
-    'minigames',
-  ];
+  /** Every file of the intro but the text files themselves (script/). */
+  const scanned = readdirSync(root).filter((name) => name !== 'script');
 
   function files(path: string): string[] {
     const full = join(root, path);
@@ -319,7 +310,7 @@ describe('no intro words outside lines.ts and quotes.ts', () => {
     return found;
   }
 
-  it('finds no sentence literal in the shot list, the engine, the office and the games', () => {
+  it('finds no sentence literal in the shot list, engine, sets, art and games', () => {
     for (const path of scanned.flatMap(files)) {
       expect(prose(readFileSync(path, 'utf8')), path).toEqual([]);
     }

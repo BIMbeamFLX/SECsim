@@ -4,6 +4,7 @@
  * the goal beacon stands over the flat. Skip lands in exactly this state. Pure functions.
  */
 import { CONFIG } from '../../../config';
+import { lineText } from '../../script/text';
 import type { OrbitView, PhotoPose } from '../../../player/camera';
 import { SCOOTER } from '../../../vehicles/config';
 import { straightBehind, type TowPose, type TrailerState } from '../../../vehicles/trailer';
@@ -18,17 +19,17 @@ export const HANDOVER = {
   searchRadiusM: 40,
   /** Number of the goal location ("Flat" in locations.json). */
   goalNr: 3,
-  goalLabel: 'Your flat',
+  goalLabel: lineText('arrival.s27.goal'),
   /** Solar hours (the game clock): golden light at the arrival. */
   hours: 17.5,
   /** Follow view: yaw offset from straight behind, elevation and orbit distance (no bias). */
   viewSideRad: 0.4,
   viewPitchRad: 0.3,
   viewDistanceM: 6.2,
-  hint: 'W A S D to ride',
-  line: { speaker: 'GIGI', text: 'Your flat is down there. Mind the trailer.' },
+  hint: lineText('arrival.s27.hint'),
+  line: { speaker: 'GIGI', text: lineText('arrival.s27.flat') },
   /** Soft blocker behind the start: turn back before the bay edge. */
-  blocker: { backM: 90, radiusM: 45, line: 'Funchal is the other way.' },
+  blocker: { backM: 90, radiusM: 45, line: lineText('arrival.s27.blocker') },
   /** Where Gigi stands if a game cannot seat him in the trailer: beside the scooter. */
   gigiSideM: 1.6,
 } as const;

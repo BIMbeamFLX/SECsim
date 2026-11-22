@@ -24,6 +24,7 @@ import {
   Vector3,
 } from 'three';
 import type { Anchor, CinematicContext, CinematicScene } from '../engine/types';
+import { lineText } from '../script/text';
 import { createKit, type Kit } from './arrival/kit';
 import { type Figure, loadBuilder } from './office/figure';
 
@@ -182,7 +183,7 @@ export function createScene(): CinematicScene {
     first.position.set(0.14, 0.06, -0.02);
     first.rotation.y = -0.06;
     items.push({ object: first, from: 0 });
-    const second = laptop(kit, shell, 'just in case');
+    const second = laptop(kit, shell, lineText('mg2.tag.laptop2'));
     second.position.set(0.1, 0.09, 0.04);
     second.rotation.y = 0.18;
     items.push({ object: second, from: 1 });
