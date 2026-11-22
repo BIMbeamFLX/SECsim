@@ -407,6 +407,30 @@ export function badgeState(shot: string, t: number): 'idle' | 'red' {
   return shot === 's09' && t >= 2.6 ? 'red' : 'idle';
 }
 
+/** Shots after DECLINE! in which the kept hours stand on the desk as orange flowers. */
+const FLOWER_SHOTS: ReadonlySet<string> = new Set(['s07', 's08', 's08b', 's09']);
+
+/** Orange hour flowers by the phone: one per declined card, none before DECLINE! ends. */
+export function deskFlowers(shot: string, declined: number): number {
+  return FLOWER_SHOTS.has(shot) ? Math.min(Math.max(Math.round(declined), 0), 8) : 0;
+}
+
+/**
+ * Where the eight hour flowers stand on the player's desk: a loose arc left of the phone,
+ * each leaning towards it (lean: radians about the axis across the desk).
+ */
+export function flowerSpots(): { x: number; z: number; yaw: number; lean: number }[] {
+  const d = deskPlaces()[PLAYER_DESK];
+  const phone = { x: d.x - 0.45, z: d.z + 0.05 };
+  return Array.from({ length: 8 }, (_, i) => {
+    const a = Math.PI * (0.62 + (i / 7) * 0.76);
+    const r = 0.17 + (i % 2) * 0.05;
+    const x = phone.x + Math.cos(a) * r;
+    const z = phone.z + Math.sin(a) * r;
+    return { x, z, yaw: Math.atan2(phone.x - x, phone.z - z), lean: 0.35 + (i % 3) * 0.08 };
+  });
+}
+
 /** How faded the Grey Gentlemen are, 0 solid to 1 gone; they fade with every declined card. */
 export function greyFade(shot: string, declined = 0): number {
   const base = shot === 's09' ? 0.15 : 0;

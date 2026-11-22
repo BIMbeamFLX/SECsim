@@ -49,6 +49,7 @@ import {
   chartProgress,
   clockHands,
   clockMinutes,
+  deskFlowers,
   deskPlaces,
   deskShake,
   GREY_SEATED,
@@ -136,6 +137,8 @@ export interface OfficeSet {
   faces(shot: string, panel: string): readonly string[];
   /** DOM content of a panel, or null. */
   page(shot: string, panel: string, t: number, timed?: TimedShot): HTMLElement | null;
+  /** DECLINE!'s result: cards declined (paler Grey Gentlemen, flowers by the phone). */
+  setDeclined(count: number): void;
   dispose(): void;
 }
 
@@ -161,6 +164,7 @@ export function createOfficeSet(): OfficeSet {
   let scarfWork: Texture | null = null;
   let boardStep = -1;
   let clock = 0;
+  let declined = 0;
   let level = 1;
   const field = { current: null as TimedShot | null };
   let guide: ReturnType<typeof createFieldGuide> | null = null;
@@ -255,7 +259,7 @@ export function createOfficeSet(): OfficeSet {
         : greyGentlemen(shot, 'main');
       greys.place(spots);
       greys.seat(shot === 's05' ? GREY_SEATED : null);
-      greys.setFade(greyFade(shot));
+      greys.setFade(greyFade(shot, declined));
     }
     props.liftLight.intensity = shot === 's03' ? 2.4 : 0.6;
     // The voice switch and the grey sleeve.
@@ -291,6 +295,10 @@ export function createOfficeSet(): OfficeSet {
     props.zineHand.visible = shot === 's09' && t > 0.4;
     props.zineHand.position.copy(props.zine.position).add(new Vector3(0.1, 0.01, -0.02));
     props.badgeDisplay.color.setHex(badgeState(shot, t) === 'red' ? 0xd03a2a : 0x8fa38f);
+    // The kept hours of DECLINE! stand by the phone, the only colour next to its glow.
+    const flowers = deskFlowers(shot, declined);
+    props.flowers.count = flowers;
+    props.stems.count = flowers;
     // The scarf colleague raises his hand; his screen goes dark at the click.
     scarf?.setArmRaise('right', scarfHand(shot, t));
     const screen = switchOff(shot, t) ? screens.suspended : scarfWork;
@@ -566,6 +574,10 @@ export function createOfficeSet(): OfficeSet {
       return FACES[cameraKey(shot, panel)] ?? [];
     },
 
+    setDeclined(count: number): void {
+      declined = count;
+    },
+
     page(shot: string, panel: string, t: number, timed?: TimedShot): HTMLElement | null {
       if (shot === 's09b') {
         field.current = timed ?? null;
@@ -638,6 +650,7 @@ export const createScene: SceneFactory = (): CinematicScene => {
     update(timeS: number, dt: number): void {
       if (!ctx) return;
       const { shot, localS } = ctx.locate(timeS);
+      set.setDeclined(ctx.results().declined);
       set.seek(shot.id, localS, shot.durationS);
       set.update(dt);
     },

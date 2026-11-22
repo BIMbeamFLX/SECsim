@@ -3,7 +3,8 @@
  * pillar, the cold haze under the ceiling, the wall switch "VOICE" with the grey sleeve, the
  * pizza in 64 slices (one draw call) with the roller cutter shaped like a little printing
  * press, the see-through slice of the insert, the printer with the zine, the badge reader at
- * the lift and the light inside the lift car. Static geometry plus handles for the timeline.
+ * the lift, the light inside the lift car and the orange hour flowers that DECLINE! leaves by
+ * the phone. Static geometry plus handles for the timeline.
  */
 import {
   BufferGeometry,
@@ -12,8 +13,10 @@ import {
   Color,
   CylinderGeometry,
   DoubleSide,
+  Euler,
   Float32BufferAttribute,
   Group,
+  InstancedMesh,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
@@ -21,6 +24,8 @@ import {
   type Object3D,
   PlaneGeometry,
   PointLight,
+  Quaternion,
+  SphereGeometry,
   type Texture,
   TorusGeometry,
   Vector3,
@@ -30,6 +35,8 @@ import { boxAt, merge } from './kit';
 import {
   BADGE,
   COUNTER_Y,
+  DESK,
+  flowerSpots,
   LIFT,
   LIFT_CAR,
   PILLARS,
@@ -63,6 +70,9 @@ export interface OfficeProps {
   zineHand: Object3D;
   badgeDisplay: MeshBasicMaterial;
   liftLight: PointLight;
+  /** Orange hour flowers by the phone (DECLINE!'s kept hours); count set per shot. */
+  flowers: InstancedMesh;
+  stems: InstancedMesh;
   textures: Texture[];
 }
 
@@ -395,6 +405,7 @@ export function buildProps(root: Group, quality: 'low' | 'medium' | 'high'): Off
   const pr = printer(root, textures);
   const badgeDisplay = badgeReader(root);
   const light = liftLight(root);
+  const bloom = hourFlowers(root);
   return {
     hazeMaterial,
     switchToggle: sw.toggle,
@@ -408,6 +419,45 @@ export function buildProps(root: Group, quality: 'low' | 'medium' | 'high'): Off
     zineHand: pr.hand,
     badgeDisplay,
     liftLight: light,
+    flowers: bloom.flowers,
+    stems: bloom.stems,
     textures,
   };
+}
+
+/**
+ * The kept hours of DECLINE! as small orange flowers by the phone, leaning towards it: flat
+ * unlit orange, so the noir grade keeps them in colour next to the phone's glow.
+ */
+function hourFlowers(root: Group): { flowers: InstancedMesh; stems: InstancedMesh } {
+  const spots = flowerSpots();
+  const head = new SphereGeometry(0.024, 10, 6);
+  head.scale(1, 0.45, 1);
+  head.translate(0, 0.085, 0);
+  const stem = new CylinderGeometry(0.0025, 0.003, 0.085, 5);
+  stem.translate(0, 0.0425, 0);
+  const flowers = new InstancedMesh(
+    head,
+    new MeshBasicMaterial({ color: 0xf7931a, toneMapped: false }),
+    spots.length,
+  );
+  const stems = new InstancedMesh(stem, grey(0x2f3a2a), spots.length);
+  const m = new Matrix4();
+  const q = new Quaternion();
+  const e = new Euler();
+  spots.forEach((spot, i) => {
+    e.set(spot.lean, spot.yaw, 0, 'YXZ');
+    q.setFromEuler(e);
+    m.compose(new Vector3(spot.x, DESK.heightM, spot.z), q, new Vector3(1, 1, 1));
+    flowers.setMatrixAt(i, m);
+    stems.setMatrixAt(i, m);
+  });
+  flowers.name = 'office-hour-flowers';
+  stems.name = 'office-hour-stems';
+  flowers.count = 0;
+  stems.count = 0;
+  flowers.frustumCulled = false;
+  stems.frustumCulled = false;
+  root.add(flowers, stems);
+  return { flowers, stems };
 }

@@ -52,6 +52,14 @@ import {
   swing,
   swingX,
 } from '../src/cinematic/minigames/stack';
+import { storyBiscuits } from '../src/cinematic/scenes/cabin/layout';
+import {
+  deskFlowers,
+  deskPlaces,
+  flowerSpots,
+  greyFade,
+  PLAYER_DESK,
+} from '../src/cinematic/scenes/office/layout';
 import { CASE, caseCorners, packingPose } from '../src/cinematic/scenes/packing';
 import type {
   GameStateBase,
@@ -606,6 +614,33 @@ describe('CATCH! (mg5)', () => {
     ]).state as CatchState;
     expect(state.inputs).toBe(0);
     expect(CATCH_RULES.defaultResult).toEqual({ caught: true });
+  });
+});
+
+describe('results back into the sets', () => {
+  it('puts one orange flower per declined card by the phone, after DECLINE! only', () => {
+    expect(deskFlowers('s05c', 8)).toBe(0);
+    expect(deskFlowers('s07', 3)).toBe(3);
+    expect(deskFlowers('s08b', 12)).toBe(8);
+    const d = deskPlaces()[PLAYER_DESK];
+    const phone = { x: d.x - 0.45, z: d.z + 0.05 };
+    for (const spot of flowerSpots()) {
+      const dist = Math.hypot(spot.x - phone.x, spot.z - phone.z);
+      expect(dist).toBeGreaterThan(0.12);
+      expect(dist).toBeLessThan(0.3);
+      // Each leans towards the phone: its yaw points from the flower to the phone.
+      const towards = Math.atan2(phone.x - spot.x, phone.z - spot.z);
+      expect(Math.abs(Math.sin(spot.yaw - towards))).toBeLessThan(1e-9);
+    }
+  });
+
+  it('pales the Grey Gentlemen with every no, and stacks the rebuilt tower in the cabin', () => {
+    expect(greyFade('s09', 8)).toBeGreaterThan(greyFade('s09', 0));
+    expect(greyFade('s09', 8)).toBeLessThanOrEqual(0.8);
+    expect(storyBiscuits('mg3', 1, 7)).toBe(0);
+    expect(storyBiscuits('s14a', 1, 7)).toBe(7);
+    expect(storyBiscuits('s13', 0, 7)).toBeLessThan(storyBiscuits('s13', 10, 7) ?? 0);
+    expect(storyBiscuits('s11', 0, 7)).toBeNull();
   });
 });
 
