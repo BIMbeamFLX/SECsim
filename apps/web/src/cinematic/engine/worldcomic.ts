@@ -10,7 +10,7 @@ import { PAPER_CSS, type Rect } from './page';
 import type { PaletteId } from './types';
 
 /** Strongest opacity of the halftone screen and of the paper grain over the world. */
-export const WORLD_TONE = { screen: 0.2, grain: 0.32 } as const;
+export const WORLD_TONE = { screen: 0.2, grain: 0.22 } as const;
 
 /**
  * The frame of the live panel while the comic dissolves: at amount 1 the panel's own rect, at
@@ -43,7 +43,10 @@ export interface WorldComic {
   dispose(): void;
 }
 
-/** A light paper grain tile as a data URL; static, so it never moves. */
+/**
+ * A paper grain tile as a data URL: brown ink whose alpha is the darkness of the fibre, so it
+ * darkens the picture like paper multiplied over it, without a blend mode. Static.
+ */
 function grainTile(size: number): string {
   if (typeof document === 'undefined') return '';
   const canvas = document.createElement('canvas');
@@ -57,11 +60,11 @@ function grainTile(size: number): string {
     seed ^= seed << 13;
     seed ^= seed >>> 17;
     seed ^= seed << 5;
-    const v = 200 + ((seed >>> 0) % 56);
-    image.data[i * 4] = v;
-    image.data[i * 4 + 1] = v - 4;
-    image.data[i * 4 + 2] = v - 12;
-    image.data[i * 4 + 3] = 255;
+    const dark = (seed >>> 0) % 56;
+    image.data[i * 4] = 60;
+    image.data[i * 4 + 1] = 48;
+    image.data[i * 4 + 2] = 30;
+    image.data[i * 4 + 3] = Math.round((dark / 55) * 255);
   }
   g.putImageData(image, 0, 0);
   return canvas.toDataURL('image/png');

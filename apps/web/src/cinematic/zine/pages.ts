@@ -371,12 +371,13 @@ export function createZinePage(id: ZinePageId, options: { thumb?: boolean } = {}
     },
     anchor(name): { x: number; y: number; r: number } | null {
       if (name !== 'PUMPKIN' || id !== 'z4') return null;
-      const width = art.offsetWidth;
-      const height = art.offsetHeight;
-      if (width <= 0 || height <= 0) return null;
+      // The drawing box is centred by a transform: measure it on screen, not by offsets.
+      const box = art.getBoundingClientRect();
+      const page = element.getBoundingClientRect();
+      if (box.width <= 0 || box.height <= 0) return null;
       // The pumpkin's centre (104, 150) and radius in the drawing, in page pixels.
-      const k = width / ZINE_ART.width;
-      return { x: art.offsetLeft + 104 * k, y: art.offsetTop + 120 * k, r: 50 * k };
+      const k = box.width / ZINE_ART.width;
+      return { x: box.left - page.left + 104 * k, y: box.top - page.top + 150 * k, r: 50 * k };
     },
   };
 }

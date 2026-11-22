@@ -211,6 +211,45 @@ describe('flight, touchdown and the pickup in comic-lite', () => {
   });
 });
 
+describe('skip from anywhere', () => {
+  it('lands in the end state from every chapter, a zine page and the dissolve', () => {
+    const points = [
+      ...timeline.shots.filter((s, i, all) => i === 0 || all[i - 1].chapter !== s.chapter),
+      shot('z3'),
+      shot('s26b'),
+    ];
+    for (const point of points) {
+      const handed: string[] = [];
+      const core = createCore(timeline, {
+        isReady: () => true,
+        worldReady: () => true,
+        onHandover: () => handed.push(point.id),
+      });
+      core.start();
+      core.seek(point.startS + Math.min(1, point.durationS / 2));
+      core.skip();
+      expect(core.phase, point.id).toBe('done');
+      expect(core.handedOver, point.id).toBe(true);
+      expect(core.skipped, point.id).toBe(true);
+      expect(core.timeS, point.id).toBe(timeline.durationS);
+      expect(handed, point.id).toEqual([point.id]);
+    }
+  });
+
+  it('waits for the world when the skip comes before it is loaded', () => {
+    let world = false;
+    const core = createCore(timeline, { isReady: () => true, worldReady: () => world });
+    core.start();
+    core.skip();
+    expect(core.phase).toBe('holding');
+    expect(core.handedOver).toBe(false);
+    world = true;
+    core.advance(0.016);
+    expect(core.phase).toBe('done');
+    expect(core.handedOver).toBe(true);
+  });
+});
+
 describe('music and the sound chain', () => {
   it('starts the island beat at the window and keeps it to the handover', () => {
     expect(musicAt(timeline, 0)).toBeNull();

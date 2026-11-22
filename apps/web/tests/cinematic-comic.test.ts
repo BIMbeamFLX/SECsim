@@ -15,6 +15,7 @@ import { RING_NOTCHES, SENDER_SEED, sealGlyph, sealSvg } from '../src/cinematic/
 import {
   circleHitsBox,
   clampInside,
+  orderCost,
   overlapArea,
   placeBalloon,
   placeCaption,
@@ -160,6 +161,22 @@ describe('pages and panels (engine/page.ts)', () => {
 });
 
 describe('lettering placement (engine/lettering.ts)', () => {
+  it('keeps the reading order of a speaker: a later balloon reads after the earlier one', () => {
+    const panel = { x: 0, y: 0, width: 1200, height: 600 };
+    const size = { width: 220, height: 60 };
+    const anchor = { x: 600, y: 400 };
+    const first = placeBalloon(size, anchor, 40, panel, [], []);
+    const second = placeBalloon(size, anchor, 40, panel, [], [first.box], 18, 8, undefined, [
+      first.box,
+    ]);
+    expect(orderCost(second.box, [first.box])).toBe(0);
+    expect(overlapArea(first.box, second.box)).toBe(0);
+    const third = placeBalloon(size, anchor, 40, panel, [], [first.box, second.box], 18, 8,
+      undefined, [first.box, second.box]);
+    expect(overlapArea(third.box, first.box) + overlapArea(third.box, second.box)).toBe(0);
+    expect(orderCost(third.box, [first.box, second.box])).toBe(0);
+  });
+
   const panel = { x: 0, y: 0, width: 800, height: 400 };
   const size = { width: 200, height: 60 };
 

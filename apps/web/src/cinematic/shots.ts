@@ -675,7 +675,12 @@ const CHAPTER_3: readonly ShotSpec[] = [
     text: [{ key: 'cabin.s11c.delay', anchor: 'GRILLE' }, 'cabin.s11c.story'],
     out: 'grow',
   },
-  zinePage('z0', ['zine.z0.title', { key: 'zine.z0.sub', prop: true }], 'turn'),
+  {
+    ...zinePage('z0', ['zine.z0.title', { key: 'zine.z0.sub', prop: true }], 'turn'),
+    // Behind the still cover the world draws the short final once: the collage island links
+    // its programs here, where a stall shows as a still page, and not in the crosswind (s16).
+    prewarm: 's17',
+  },
   zinePage(
     'z1',
     ['zine.z1.text', 'zine.z1.stamp', { key: 'zine.z1.margin', prop: true }],

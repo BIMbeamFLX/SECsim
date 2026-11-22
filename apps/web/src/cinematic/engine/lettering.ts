@@ -113,10 +113,29 @@ export interface Placement {
   cost: number;
 }
 
+/** Cost of a balloon box read before one of the balloons said before it (above or left). */
+export const ORDER_PENALTY = 50;
+
+/**
+ * Reading-order cost of a box against the balloons of its panel said before it: a balloon
+ * read later must not sit above an earlier one, nor left of it in the same row.
+ */
+export function orderCost(box: Box, before: readonly Box[]): number {
+  let cost = 0;
+  for (const earlier of before) {
+    const above = box.y + box.height <= earlier.y + 4;
+    const sameRow = box.y < earlier.y + earlier.height && box.y + box.height > earlier.y;
+    const left = sameRow && box.x + box.width / 2 < earlier.x + earlier.width / 2;
+    if (above || left) cost += ORDER_PENALTY;
+  }
+  return cost;
+}
+
 /**
  * Place a balloon next to its anchor: the first slot inside the panel that covers no face and
- * no balloon placed before it; else the slot that covers least. Without an anchor the balloon
- * goes to the top left of the panel.
+ * no balloon placed before it and reads after the balloons said before it (`before`, in
+ * reading order); else stacked under or beside those; else the place that costs least.
+ * Without an anchor the balloon goes to the top left of the panel.
  */
 export function placeBalloon(
   size: { width: number; height: number },
@@ -128,16 +147,27 @@ export function placeBalloon(
   gap = 18,
   margin = 8,
   order: readonly Slot[] = SLOT_ORDER,
+  before: readonly Box[] = [],
 ): Placement {
   if (!anchor) {
     // No speaker in reach: top left, below anything already there.
     const box = clampInside(placeCaption(size, panel, 'top-left', taken, margin), panel, margin);
     return { box, slot: 'fallback', cost: taken.reduce((s, t) => s + overlapArea(box, t), 0) };
   }
+  const candidates: { slot: Slot | 'fallback'; box: Box }[] = order.map((slot) => ({
+    slot,
+    box: clampInside(slotBox(slot, size, anchor, radius, gap), panel, margin),
+  }));
+  // A crowded speaker stacks its balloons: under or beside the ones said before.
+  for (const earlier of before) {
+    const under = { x: earlier.x, y: earlier.y + earlier.height + 8, ...size };
+    const beside = { x: earlier.x + earlier.width + 10, y: earlier.y, ...size };
+    candidates.push({ slot: 'fallback', box: clampInside(under, panel, margin) });
+    candidates.push({ slot: 'fallback', box: clampInside(beside, panel, margin) });
+  }
   let best: Placement | null = null;
-  for (const slot of order) {
-    const box = clampInside(slotBox(slot, size, anchor, radius, gap), panel, margin);
-    let cost = 0;
+  for (const { slot, box } of candidates) {
+    let cost = orderCost(box, before);
     for (const face of faces) {
       if (circleHitsBox(face, box)) cost += Math.PI * face.r * face.r;
     }
@@ -434,6 +464,8 @@ export function createLettering(parent: HTMLElement): Lettering {
     update(inputs, reduced): string[] {
       const seen = new Set<string>();
       const taken: Box[] = [];
+      /** Balloons placed so far per panel, in reading order. */
+      const said = new Map<string, Box[]>();
       for (const input of inputs) {
         if (!LETTERED_TYPES.has(input.type)) continue;
         seen.add(input.key);
@@ -456,8 +488,9 @@ export function createLettering(parent: HTMLElement): Lettering {
             item.placedAt !== null &&
             Math.hypot(input.anchor.x - item.placedAt.x, input.anchor.y - item.placedAt.y) > 24);
         let box = item.box;
+        const before = said.get(panelKey) ?? [];
         if (moved || !box) {
-          box = layoutItem(input, item.size, taken);
+          box = layoutItem(input, item.size, taken, BALLOONS.has(input.type) ? before : []);
           item.box = box;
           item.placedAt = input.anchor ? { ...input.anchor } : null;
           item.panelKey = panelKey;
@@ -465,6 +498,7 @@ export function createLettering(parent: HTMLElement): Lettering {
           item.text.style.top = `${box.y.toFixed(1)}px`;
         }
         taken.push(box);
+        if (BALLOONS.has(input.type)) said.set(panelKey, [...before, box]);
         drawShape(item, input, box);
       }
       for (const [key, item] of items) {
@@ -497,6 +531,7 @@ function layoutItem(
   input: LetterInput,
   size: { width: number; height: number },
   placed: readonly Box[],
+  before: readonly Box[],
 ): Box {
   const { panel } = input;
   const taken = input.avoid && input.avoid.length > 0 ? [...placed, ...input.avoid] : placed;
@@ -504,7 +539,8 @@ function layoutItem(
     const label = input.type === 'label';
     const order = label ? LABEL_SLOTS : SLOT_ORDER;
     const { anchor, anchorR, faces } = input;
-    return placeBalloon(size, anchor, anchorR, panel, faces, taken, label ? 26 : 18, 8, order).box;
+    const gap = label ? 26 : 18;
+    return placeBalloon(size, anchor, anchorR, panel, faces, taken, gap, 8, order, before).box;
   }
   if (CAPTIONS.has(input.type)) {
     const place = input.place ?? (input.type === 'verb' ? 'top-left' : 'top-left');
