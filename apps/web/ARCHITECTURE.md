@@ -107,9 +107,12 @@ when the camera or the light moved.
   (`backdrop/lights.ts`: town raster and road lamps, one draw call) and the cloud belt at 800 to
   1600 m (Felix 2026-11-21; puffs breathe over about 20 min, thin at night, lit from below by
   the town; they thin out over 240 m above the ground below them, lean back to face a camera
-  above them and dissolve at their base). Seen from above (camera over 950 m) four stacked
-  shells at 1170 to 1440 m draw the sea of cloud (`backdrop/cloudsheet.ts`, one draw call,
-  collage only, hidden below): broken where the cover is thin, thinning out over 340 m above
+  above them and dissolve at their base; from above the fold of a puff fades out and it is lit
+  as one cumulus dome). Seen from above (camera over 950 m) one plane at 1440 m draws the sea
+  of cloud (`backdrop/cloudsheet.ts`, one draw call, collage only, hidden below): each pixel
+  marches its sight line down the slab to 1170 m (4, 6 or 8 samples by tier, start jittered
+  by a smooth noise, self-shadowed towards the sun), so it shows no slices or seams; it is
+  broken where the cover is thin, thinning out over 340 m above
   the ground and 600 to 1500 m from the bay, and towards every such edge only the thickest
   billows stay (`SHEET_EDGE_BREAK`), so a basin holds tufts instead of a plate with a rim and
   from the summits the town shows below the bank as it does from the bay. The material colours the collage by its landcover
