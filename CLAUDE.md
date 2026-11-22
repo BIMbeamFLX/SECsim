@@ -61,6 +61,7 @@ Delivered as a napplet (Nappelin). In dictation Felix called it "Sack Simulator"
 - **Data sources:** as much data as allowed, including Overture with its Google share. The limit is the licence, not the origin. Google 3D Tiles stay disallowed per `docs/RESEARCH.md`.
 - **Name and brand:** Felix says the name may be used. Clarification with Gigi is open (Claude's reading: Felix clarifies it himself).
 - **Vehicle (2026-11-20):** the motorbike is an orange Bitcoin scooter in Vespa style. Search for finished models before generating new ones. Essential items and assets are made with Meshy.
+- **Asset hosting (Felix, 2026-11-22):** assets are hosted centrally on our own CDN or server; the repo keeps only manifests and build scripts, and the client loads from a configurable asset base URL. Which server: open. Asset quality order: Meshy for the best pieces later, step by step; until then the best free models (CC0/CC BY).
 - **Avatars:** are by Felix, source `G:\Github\street-of-sec-assets`.
 - **Place labels (Felix, 2026-11-21):** labels are hidden by walls and buildings (depth-tested), not drawn on top of everything.
 - **Night (Felix, 2026-11-21):** playable over realistic: enough moon and city light that the figure and paths stay readable away from street lamps.
