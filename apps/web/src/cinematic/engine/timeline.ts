@@ -148,33 +148,50 @@ export function isComicText(shot: Pick<ShotSpec, 'textStyle' | 'panels'>): boole
   return (shot.textStyle ?? (shot.panels ? 'comic' : 'subtitle')) === 'comic';
 }
 
-/** Texts of the shot on screen at a local time (lettering), for one result variant. */
-export function cuesAt(shot: TimedShot, localS: number, variant: string | null): ResolvedCue[] {
+/**
+ * Texts of the shot on screen at a local time (lettering), for one result variant. Cues marked
+ * byGame show only while the shot's minigame names their key in `gameKeys`.
+ */
+export function cuesAt(
+  shot: TimedShot,
+  localS: number,
+  variant: string | null,
+  gameKeys: ReadonlySet<string> | null = null,
+): ResolvedCue[] {
   return shot.cues.filter(
     (cue) =>
       !cue.prop &&
-      localS >= cue.atS &&
-      localS < cue.untilS &&
+      (cue.byGame
+        ? gameKeys?.has(cue.key) === true
+        : localS >= cue.atS && localS < cue.untilS) &&
       (cue.variant === null || cue.variant === variant),
   );
 }
 
 /**
  * The subtitle on screen at a time, or null: lines of subtitle shots, and with comic = false
- * also the timed lines of comic shots, each for its reading time.
+ * also the timed lines of comic shots, each for its reading time. A minigame line (byGame) is
+ * the subtitle while its game names it and it is not a sign or sound word.
  */
 export function subtitleAt(
   timeline: Timeline,
   timeS: number,
   comic = true,
   variant: string | null = null,
+  gameKeys: ReadonlySet<string> | null = null,
 ): { speaker: string | null; text: string } | null {
   const { shot, localS } = locate(timeline, timeS);
   if (comic && isComicText(shot)) return null;
   let found: ResolvedCue | null = null;
   for (const cue of shot.cues) {
-    if (cue.glance || cue.prop || cue.type === 'hold' || cue.type === 'hint') continue;
+    if (cue.prop || cue.type === 'hold' || cue.type === 'hint') continue;
     if (cue.variant !== null && cue.variant !== variant) continue;
+    if (cue.byGame) {
+      const quiet = cue.type === 'sfx' || cue.type === 'sign' || cue.type === 'verb';
+      if (!quiet && gameKeys?.has(cue.key)) found = cue;
+      continue;
+    }
+    if (cue.glance) continue;
     if (localS >= cue.atS && localS < cue.atS + cue.durationS) found = cue;
   }
   return found ? { speaker: found.speaker, text: found.text } : null;

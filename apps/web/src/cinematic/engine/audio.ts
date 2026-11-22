@@ -266,6 +266,61 @@ export function createAmbience(startMuted = false): Ambience {
       case 'flip':
         hiss('highpass', 1200, t, 0.16, 0.18, 4000);
         break;
+      case 'fwip':
+        hiss('bandpass', 900, t, 0.25, 0.09, 3500);
+        break;
+      case 'plink':
+        blip('sine', 1760, t, 0.08, 0.18);
+        blip('triangle', 2640, t + 0.01, 0.04, 0.12);
+        break;
+      case 'tok':
+        // The office tick, pitched up: the clock of the office becomes the beat of the chain.
+        hiss('highpass', 3500, t, 0.16, 0.02);
+        blip('sine', 2600, t, 0.07, 0.04);
+        break;
+      case 'sproing':
+        blip('sine', 300, t, 0.1, 0.35, 900);
+        blip('sine', 600, t + 0.05, 0.05, 0.3, 1200);
+        break;
+      case 'boing':
+        blip('sine', 180, t, 0.18, 0.4, 420);
+        break;
+      case 'bonk':
+        blip('sine', 160, t, 0.3, 0.12, 90);
+        hiss('bandpass', 600, t, 0.2, 0.05);
+        break;
+      case 'slap':
+        hiss('highpass', 1500, t, 0.35, 0.05);
+        hiss('bandpass', 700, t, 0.2, 0.04);
+        break;
+      case 'stamp':
+        blip('sine', 70, t, 0.4, 0.18, 45);
+        hiss('lowpass', 500, t, 0.3, 0.1);
+        hiss('highpass', 1800, t + 0.07, 0.15, 0.03);
+        break;
+      case 'krrk':
+        for (let i = 0; i < 5; i += 1) hiss('highpass', 2500 + i * 300, t + i * 0.03, 0.15, 0.02);
+        break;
+      case 'whoosh':
+        hiss('bandpass', 400, t, 0.16, 0.35, 1800);
+        break;
+      case 'snap':
+        hiss('highpass', 3000, t, 0.4, 0.02);
+        blip('square', 1200, t, 0.05, 0.03);
+        break;
+      case 'crunch':
+        for (let i = 0; i < 8; i += 1) {
+          hiss('bandpass', 900 + (i % 3) * 500, t + i * 0.025, 0.2, 0.03);
+        }
+        break;
+      case 'rip':
+        hiss('bandpass', 2200, t, 0.18, 0.45, 900);
+        for (let i = 0; i < 10; i += 1) hiss('highpass', 2800, t + i * 0.04, 0.08, 0.02);
+        break;
+      case 'nope':
+        blip('square', 440, t, 0.04, 0.12);
+        blip('square', 330, t + 0.14, 0.04, 0.18);
+        break;
     }
   }
 

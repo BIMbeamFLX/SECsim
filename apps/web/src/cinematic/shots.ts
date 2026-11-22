@@ -226,16 +226,19 @@ const CHAPTER_1: readonly ShotSpec[] = [
     durationS: 12,
     scene: 'office',
     stage: 'studio',
-    place: 'DECLINE! (placeholder until B2)',
+    place: 'DECLINE!',
     kind: 'play',
+    minigame: { id: 'decline', role: 'play' },
     camera: OFFICE_TRACK,
     saturation: 0,
     keepOrange: true,
     palette: 'noir',
     panels: [{ id: 'main', rect: 'full', content: 'still' }],
     textAt: 0,
+    hold: 'hold.mg1',
     text: [
       { key: 'mg1.verb', place: 'top-left' },
+      // Drawn by the game (minigames/decline-view.ts): cards, stamps, sound words.
       { key: 'mg1.sender', prop: true },
       { key: 'mg1.card.1', prop: true },
       { key: 'mg1.card.2', prop: true },
@@ -246,12 +249,13 @@ const CHAPTER_1: readonly ShotSpec[] = [
       { key: 'mg1.card.6', prop: true },
       { key: 'mg1.card.7', prop: true },
       { key: 'mg1.card.8', prop: true },
+      { key: 'mg1.accept', prop: true },
+      { key: 'mg1.stamp.mandatory', prop: true },
       { key: 'mg1.sfx.decline', prop: true },
       { key: 'mg1.sfx.flower', prop: true },
       { key: 'mg1.sfx.accept', prop: true },
       { key: 'mg1.sfx.tick', prop: true },
     ],
-    sfx: [0.9, 2.3, 3.7, 5.1, 6.5, 7.9, 9.3, 10.7].map((at) => ({ at, name: 'chunk' as const })),
   },
   {
     id: 'mg1r',
@@ -262,6 +266,7 @@ const CHAPTER_1: readonly ShotSpec[] = [
     stage: 'studio',
     place: 'DECLINE! result',
     kind: 'result',
+    minigame: { id: 'decline', role: 'result' },
     camera: OFFICE_TRACK,
     saturation: 0,
     keepOrange: true,
@@ -269,7 +274,8 @@ const CHAPTER_1: readonly ShotSpec[] = [
     panels: [{ id: 'main', rect: 'full', content: 'still' }],
     text: [
       { key: 'mg1.result.none', place: 'center' },
-      { key: 'mg1.result.some', place: 'center', values: { minutes: '0' } },
+      // {minutes} comes from the result (30 per declined card); '240' is the longest value.
+      { key: 'mg1.result.some', place: 'center', values: { minutes: '240' } },
     ],
   },
   {

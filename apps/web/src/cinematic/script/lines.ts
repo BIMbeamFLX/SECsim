@@ -189,6 +189,10 @@ export const LINES = [
   { key: 'mg1.verb', type: 'verb', speaker: null, mode: 'glance',
     text: 'DECLINE!',
     note: 'mg1 DECLINE! (play): minigame verb in sound-word lettering.' },
+  { key: 'hold.mg1', type: 'hold', speaker: null, mode: 'glance',
+    text: 'Your minutes are being processed ...',
+    note: 'mg1 DECLINE! (play): hold line over the frozen calendar while the world still loads; '
+          + 'the game takes no input until loading is quiet.' },
   { key: 'mg1.sender', type: 'label', speaker: null, mode: 'glance',
     text: 'from: Time-Savings Bank',
     note: 'mg1 DECLINE! (play): handwritten label with a pointer line.' },
@@ -222,6 +226,10 @@ export const LINES = [
   { key: 'mg1.accept', type: 'sign', speaker: null, mode: 'glance',
     text: 'ACCEPT',
     note: 'mg1 DECLINE! (play): the big grey button on every invitation card.' },
+  { key: 'mg1.stamp.mandatory', type: 'sign', speaker: null, mode: 'glance',
+    text: 'MANDATORY',
+    note: "mg1 DECLINE! (play): stamp on the lunch card when its cross is first clicked under "
+          + 'reduced motion (instead of the dodge); the second click declines it.' },
   { key: 'mg1.sfx.decline', type: 'sfx', speaker: null, mode: 'glance',
     text: 'FWIP',
     note: 'mg1 DECLINE! (play): sound word drawn in the picture.' },

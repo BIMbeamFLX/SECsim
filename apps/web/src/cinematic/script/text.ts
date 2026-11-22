@@ -158,6 +158,7 @@ export function resolveCues(
       pos: item.pos ?? null,
       glance,
       prop: item.prop === true,
+      byGame: item.byGame === true,
       variant,
       phase: mode === 'pre' ? 'pre' : mode === 'play' ? 'play' : 'film',
     });

@@ -7,6 +7,7 @@ import type { Object3D, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 
 import type { Quality } from '../../config';
 import type { Rng } from '../../util/random';
 import type { LineType } from '../script/lines';
+import type { IntroResults } from './results';
 
 /** A point in metres: the set's own frame (studio) or the local world frame (world). */
 export type Vec3 = readonly [number, number, number];
@@ -58,7 +59,33 @@ export type SfxName =
   | 'ding'
   | 'phone'
   | 'rattle'
-  | 'flip';
+  | 'flip'
+  | 'fwip'
+  | 'plink'
+  | 'tok'
+  | 'sproing'
+  | 'boing'
+  | 'bonk'
+  | 'slap'
+  | 'stamp'
+  | 'krrk'
+  | 'whoosh'
+  | 'snap'
+  | 'crunch'
+  | 'rip'
+  | 'nope';
+
+/** Ids of the intro minigames (INTRO.md section 5). */
+export type MinigameId = 'decline' | 'pack' | 'stack' | 'seal' | 'catch';
+
+/**
+ * The minigame a shot belongs to: 'play' takes input and ends early once solved, 'result' shows
+ * how it went (fixed length), 'setup' draws the game's props before it starts (no input).
+ */
+export interface MinigameShot {
+  id: MinigameId;
+  role: 'setup' | 'play' | 'result';
+}
 
 /** A one-shot sound at a time of its shot. */
 export interface SfxCue {
@@ -147,6 +174,8 @@ export interface TextCueSpec {
   off?: number;
   /** Drawn by the set on a prop: listed for the record, no lettering. */
   prop?: boolean;
+  /** Shown only while the shot's minigame says so (a miss, the dare, the verb of one beat). */
+  byGame?: boolean;
   /** Template values, e.g. { minutes: '240' }. */
   values?: Readonly<Record<string, string>>;
 }
@@ -177,6 +206,8 @@ export interface ResolvedCue {
   glance: boolean;
   /** Drawn by the set on a prop, no lettering. */
   prop: boolean;
+  /** Shown only while the minigame of the shot names it (TextCueSpec.byGame). */
+  byGame: boolean;
   /** Result variant the line belongs to ('none', 'some'), or null for every variant. */
   variant: string | null;
   /** Part of the pre-roll of a minigame ('pre') or shown during play ('play'). */
@@ -289,6 +320,8 @@ export interface ShotSpec {
   ambience?: AmbienceName;
   music?: MusicCue;
   prompt?: PromptSpec;
+  /** The minigame this shot plays, sets up or resolves (INTRO.md section 5). */
+  minigame?: MinigameShot;
   /** Put the player on the scooter at the handover spot when this shot starts. */
   stageRider?: boolean;
   /** Control passes to the player when this shot starts. At most one shot. */
@@ -419,6 +452,8 @@ export interface CinematicContext {
   prompt(): { pressed: boolean; auto: boolean };
   /** Deterministic randomness; never Math.random. */
   rng(seedName: string): Rng;
+  /** Minigame results of this play so far (defaults until a game ends). */
+  results(): Readonly<IntroResults>;
 }
 
 /** A set of the intro (office, packing, cabin, approach, arrival). */
@@ -494,6 +529,29 @@ export interface IntroState {
   comic: boolean;
   /** Draw calls and triangles of the last studio frame (world frames: see the game state). */
   studio?: { calls: number; triangles: number; panels: number; passMs: number };
+  /** The minigame of the current shot, for QA; null outside minigame shots. */
+  game?: GameStatus | null;
+  /** Minigame results so far. */
+  results?: IntroResults;
+}
+
+/** State of a running minigame as QA sees it. */
+export interface GameStatus {
+  id: MinigameId;
+  /** 'hold' (waiting for quiet), 'pre' (pre-roll), 'play', 'done', or 'result'. */
+  phase: 'hold' | 'pre' | 'play' | 'done' | 'result';
+  /** Seconds of play (input open). */
+  playS: number;
+  /** Inputs the game took. */
+  inputs: number;
+  /** Event kinds so far, in order. */
+  events: string[];
+  /** Milliseconds from the last input to the frame that drew its feedback. */
+  latencyMs: number | null;
+  /** Line keys the game shows now. */
+  lines: string[];
+  /** Named hit boxes of the view in CSS pixels, for automated play. */
+  targets: Record<string, { x: number; y: number; width: number; height: number }>;
 }
 
 /** window.__secsim.intro */

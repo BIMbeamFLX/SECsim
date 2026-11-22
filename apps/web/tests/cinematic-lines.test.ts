@@ -289,6 +289,7 @@ describe('no intro words outside lines.ts and quotes.ts', () => {
     join('scenes', 'office'),
     join('scenes', 'card.ts'),
     join('scenes', 'arrival', 'script.ts'),
+    'minigames',
   ];
 
   function files(path: string): string[] {
@@ -315,7 +316,7 @@ describe('no intro words outside lines.ts and quotes.ts', () => {
     return found;
   }
 
-  it('finds no sentence literal in the shot list, the engine and the office set', () => {
+  it('finds no sentence literal in the shot list, the engine, the office and the games', () => {
     for (const path of scanned.flatMap(files)) {
       expect(prose(readFileSync(path, 'utf8')), path).toEqual([]);
     }

@@ -79,7 +79,7 @@ import {
   switchOff,
   zineOut,
 } from './office/layout';
-import { createDeclinePage, createFieldGuide, createZineCover } from './office/pages';
+import { createFieldGuide, createZineCover } from './office/pages';
 import { buildProps, type OfficeProps } from './office/props';
 import {
   autoReplyScreen,
@@ -163,7 +163,6 @@ export function createOfficeSet(): OfficeSet {
   let clock = 0;
   let level = 1;
   const field = { current: null as TimedShot | null };
-  let decline: ReturnType<typeof createDeclinePage> | null = null;
   let guide: ReturnType<typeof createFieldGuide> | null = null;
   let cover: HTMLElement | null = null;
   const hemi = new HemisphereLight(0xdfe7ee, 0x4d5054, HEMI);
@@ -568,11 +567,6 @@ export function createOfficeSet(): OfficeSet {
     },
 
     page(shot: string, panel: string, t: number, timed?: TimedShot): HTMLElement | null {
-      if (shot === 'mg1' || shot === 'mg1r') {
-        decline ??= createDeclinePage();
-        decline.update(t, shot === 'mg1r');
-        return decline.element;
-      }
       if (shot === 's09b') {
         field.current = timed ?? null;
         guide ??= createFieldGuide(() => field.current ?? undefined);
@@ -613,11 +607,9 @@ export function createOfficeSet(): OfficeSet {
       scene.environment = null;
       scene.clear();
       parts = null;
-      decline?.element.remove();
       guide?.strip.remove();
       guide?.back.remove();
       cover?.remove();
-      decline = null;
       guide = null;
       cover = null;
     },

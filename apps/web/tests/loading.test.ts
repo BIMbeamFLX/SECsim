@@ -34,28 +34,43 @@ function fakeRenderer(
   } as unknown as WebGLRenderer;
 }
 
-const ALL_READY: LoadReadiness = { host: true, studio: true, world: true, own: true };
+const ALL_READY: LoadReadiness = {
+  host: true,
+  studio: true,
+  world: true,
+  own: true,
+  quiet: true,
+};
+const NOTHING: LoadReadiness = {
+  host: false,
+  studio: false,
+  world: false,
+  own: true,
+  quiet: false,
+};
 
 describe('intro load order', () => {
   it('shows the card at once and starts the office once the studio sets are built', () => {
     const card = INTRO_SHOTS[0];
     expect(card.scene).toBe('card');
-    expect(canRunShot(card, { host: false, studio: false, world: false, own: true })).toBe(true);
+    expect(canRunShot(card, NOTHING)).toBe(true);
     const first = INTRO_SHOTS.find((shot) => shot.scene === 'office');
     if (!first) throw new Error('no office shot');
     expect(first.waitAll).toBe(true);
-    expect(canRunShot(first, { host: false, studio: true, world: false, own: true })).toBe(true);
-    expect(canRunShot(first, { host: true, studio: false, world: true, own: true })).toBe(false);
+    expect(canRunShot(first, { ...NOTHING, studio: true })).toBe(true);
+    expect(canRunShot(first, { ...ALL_READY, studio: false })).toBe(false);
   });
 
-  it('plays every studio shot before the first world shot while the world loads', () => {
+  it('plays the studio film before the first world shot while the world loads', () => {
     const timeline = buildTimeline(INTRO_SHOTS);
     const firstWorld = timeline.shots.findIndex((shot) => shot.stage === 'world');
     expect(timeline.shots[firstWorld].id).toBe('s12');
     expect(timeline.shots[firstWorld].startS).toBeGreaterThan(60);
-    const loading: LoadReadiness = { host: false, studio: true, world: false, own: true };
+    const loading: LoadReadiness = { ...NOTHING, studio: true };
     for (const shot of timeline.shots.slice(0, firstWorld)) {
-      expect(canRunShot(shot, loading)).toBe(true);
+      // A minigame never takes input while the world loads (INTRO.md section 5.1).
+      expect(canRunShot(shot, loading), shot.id).toBe(shot.kind !== 'play');
+      expect(canRunShot(shot, { ...loading, host: true, world: true, quiet: true })).toBe(true);
     }
   });
 

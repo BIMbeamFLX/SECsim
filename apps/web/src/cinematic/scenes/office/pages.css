@@ -1,4 +1,4 @@
-/* DOM pages of the office act: DECLINE! placeholder, field guide, zine cover. */
+/* DOM pages of the office act: field guide, zine cover. */
 .cin-card {
   position: absolute;
   inset: 0;
@@ -6,132 +6,6 @@
 
 .op-hidden {
   visibility: hidden;
-}
-
-.op-decline {
-  position: absolute;
-  inset: 0;
-  font-family: var(--cin-font-balloon, cursive);
-  color: #141414;
-}
-
-.op-calendar {
-  position: absolute;
-  left: 18%;
-  top: 14%;
-  width: 52%;
-  bottom: 8%;
-  padding: 1.2% 1.6%;
-  box-sizing: border-box;
-  border: 3px solid #141414;
-  background: #f4f2ec;
-  box-shadow: 6px 6px 0 rgb(20 20 20 / 80%);
-}
-
-.op-calendar-from {
-  margin-bottom: 0.6em;
-  font: 400 calc(var(--cin-u, 16px) * 0.9) / 1.2 var(--cin-font-hand, cursive);
-  color: #4a4844;
-}
-
-.op-cards {
-  display: flex;
-  flex-direction: column;
-  gap: 0.45em;
-}
-
-.op-card {
-  position: relative;
-  display: grid;
-  grid-template-columns: 4.2em 1fr auto auto;
-  align-items: center;
-  gap: 0.6em;
-  padding: 0.35em 0.6em;
-  border: 2px solid #141414;
-  background: #d7d5cf;
-  font-size: calc(var(--cin-u, 16px) * 0.92);
-  font-weight: 700;
-  animation: op-slide 0.25s ease-out both;
-}
-
-.op-card[hidden] {
-  display: none;
-}
-
-.op-card-time {
-  font-weight: 400;
-}
-
-.op-card-fine {
-  grid-column: 2;
-  font-size: 0.7em;
-  font-weight: 400;
-}
-
-.op-card-accept {
-  padding: 0.1em 0.7em;
-  border: 2px solid #141414;
-  background: #85827c;
-  color: #efebe3;
-}
-
-.op-card-x {
-  width: 1.4em;
-  height: 1.4em;
-  display: grid;
-  place-items: center;
-  border: 2px solid #141414;
-  border-radius: 50%;
-  background: #f7931a;
-  font-size: 0.8em;
-}
-
-.op-card-stamp {
-  position: absolute;
-  right: 20%;
-  top: 50%;
-  padding: 0 0.3em;
-  border: 3px solid #141414;
-  color: #141414;
-  font: 400 1.25em/1.1 var(--cin-font-sfx, fantasy);
-  letter-spacing: 0.04em;
-  opacity: 0;
-  transform: translateY(-50%) rotate(-8deg) scale(1.4);
-}
-
-.op-card-done {
-  background: #b9b6af;
-}
-
-.op-card-done .op-card-stamp {
-  opacity: 1;
-  transform: translateY(-50%) rotate(-8deg) scale(1);
-  transition:
-    opacity 0.12s,
-    transform 0.12s;
-}
-
-.op-clock {
-  position: absolute;
-  right: 6%;
-  top: 8%;
-  width: 17%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  box-shadow: 0 0 0 3px #141414;
-}
-
-.op-clock svg {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-@keyframes op-slide {
-  from {
-    transform: translateX(-12%);
-    opacity: 0;
-  }
 }
 
 .op-strip,
@@ -302,7 +176,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .op-card,
   .op-flip {
     animation: none;
   }

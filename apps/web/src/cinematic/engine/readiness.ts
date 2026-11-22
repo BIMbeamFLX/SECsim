@@ -14,6 +14,11 @@ export interface LoadReadiness {
   world: boolean;
   /** The set this shot films is built. */
   own: boolean;
+  /**
+   * Nothing loads any more: the world is attached, its sets are built and the warm-up views
+   * are drawn. A minigame takes input only then, so a load stall never costs the player a card.
+   */
+  quiet: boolean;
 }
 
 /** A set as the load order sees it. */
@@ -26,14 +31,16 @@ export interface LoadingSet {
 /**
  * True when the shot can run. A waitAll shot holds for the studio sets only, so the film starts
  * as soon as the office is built; the first world shot holds for the world, its sets and the
- * warm-up views, so a cold shader cache stalls behind black and not in the film.
+ * warm-up views, so a cold shader cache stalls behind black and not in the film. A play shot of
+ * a minigame holds until loading is quiet (INTRO.md section 5.1).
  */
 export function canRunShot(
-  shot: Pick<ShotSpec, 'stage' | 'waitAll'>,
+  shot: Pick<ShotSpec, 'stage' | 'waitAll' | 'kind'>,
   ready: LoadReadiness,
 ): boolean {
   if (shot.waitAll && !ready.studio) return false;
   if (shot.stage === 'world' && !(ready.host && ready.world)) return false;
+  if (shot.kind === 'play' && !ready.quiet) return false;
   return ready.own;
 }
 

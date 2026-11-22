@@ -1,0 +1,147 @@
+/* Frame of the interactive panels: timer, world frame, and what every game view shares. */
+.mg-layer,
+.mg-world {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.mg-layer [hidden] {
+  display: none;
+}
+
+/* World stage (CATCH): the page margin glows orange, as the frame of a playable panel. */
+.mg-world-frame {
+  position: absolute;
+  inset: max(10px, 3.5vmin);
+  box-shadow:
+    0 0 0 calc(var(--cin-frame, 2px) + 2px) #f7931a,
+    0 0 22px 4px rgb(247 147 26 / 55%),
+    inset 0 0 18px 2px rgb(247 147 26 / 35%);
+  animation: mg-glow 1.6s ease-in-out infinite;
+}
+
+@keyframes mg-glow {
+  50% {
+    box-shadow:
+      0 0 0 calc(var(--cin-frame, 2px) + 2px) #f7931a,
+      0 0 34px 8px rgb(247 147 26 / 70%),
+      inset 0 0 26px 4px rgb(247 147 26 / 45%);
+  }
+}
+
+.mg-timer {
+  position: absolute;
+  right: 92px;
+  bottom: 74px;
+  width: 22px;
+  height: 36px;
+  filter: drop-shadow(2px 2px 0 rgb(20 20 20 / 80%));
+}
+
+.mg-timer svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Every game view fills its panel; only its targets take the pointer. */
+.mg-view {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: #141414;
+  font-family: var(--cin-font-balloon, cursive);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.mg-view svg {
+  overflow: visible;
+}
+
+.mg-hit {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.mg-hit:focus-visible {
+  outline: 3px dashed #f7931a;
+  outline-offset: 3px;
+}
+
+.mg-abs {
+  position: absolute;
+}
+
+/* Sound words drawn by a game where something happened (same look as the lettering). */
+.mg-sfx {
+  position: absolute;
+  z-index: 5;
+  padding: 0.1em 0.25em;
+  color: #fff;
+  font: 400 calc(var(--cin-u, 16px) * 2) / 1 var(--cin-font-sfx, fantasy);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  -webkit-text-stroke: 0.09em #141414;
+  paint-order: stroke fill;
+  text-shadow: 0.05em 0.06em 0 #141414;
+  transform: translate(-50%, -50%) rotate(var(--mg-rot, -6deg));
+  pointer-events: none;
+  animation: mg-sfx-pop 0.15s ease-out both;
+}
+
+.mg-sfx-orange {
+  color: #f7931a;
+}
+
+.mg-sfx-purple {
+  color: #b99cf2;
+}
+
+.mg-sfx-small {
+  font-size: calc(var(--cin-u, 16px) * 1.35);
+}
+
+@keyframes mg-sfx-pop {
+  from {
+    transform: translate(-50%, -50%) rotate(var(--mg-rot, -6deg)) scale(1.15);
+  }
+}
+
+/* Handwritten tags on props. */
+.mg-tag {
+  position: absolute;
+  padding: 0.05em 0.35em;
+  border: 1.5px solid #141414;
+  background: #f4e27a;
+  color: #141414;
+  font: 400 calc(var(--cin-u, 16px) * 0.85) / 1.1 var(--cin-font-hand, cursive);
+  white-space: nowrap;
+  transform: rotate(var(--mg-rot, -4deg));
+  pointer-events: none;
+}
+
+/* Signs that carry words on drawn props (crisp DOM text, never baked into a picture). */
+.mg-sign {
+  position: absolute;
+  padding: 0.15em 0.45em;
+  border: 2px solid #141414;
+  background: #efebe3;
+  color: #141414;
+  font: 700 calc(var(--cin-u, 16px) * 0.8) / 1.15 system-ui, 'Segoe UI', sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mg-world-frame,
+  .mg-sfx {
+    animation: none;
+  }
+}
+
+.mg-reduced .mg-sfx {
+  animation: none;
+}

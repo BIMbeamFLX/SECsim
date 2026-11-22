@@ -1,28 +1,14 @@
 /**
- * DOM pages of the office act: the DECLINE! placeholder over the frozen calendar panel (mg1,
- * until the minigame of section B), the calendar after it (mg1r), the field guide on the back
- * of the zine with the drawn lift strip (s09b) and the zine's front cover with the sender's
- * seal (s09c). Drawn in ink as SVG, objects only, no figures, no logos; every word from
- * lines.ts, shown at its cue time.
+ * DOM pages of the office act: the field guide on the back of the zine with the drawn lift
+ * strip (s09b) and the zine's front cover with the sender's seal (s09c). Drawn in ink as SVG,
+ * objects only, no figures, no logos; every word from lines.ts, shown at its cue time. The
+ * calendar of mg1 is the DECLINE! minigame (minigames/decline-view.ts).
  */
 import './pages.css';
 import { SENDER_SEED, sealGlyph, sealSvg } from '../../engine/glyph';
 import { cuesAt } from '../../engine/timeline';
 import type { TimedShot } from '../../engine/types';
 import { lineText } from '../../script/text';
-import { CARD_COUNT, CARD_STEP_S, clockHands, clockMinutes } from './layout';
-
-/** Card keys of mg1 in the order they slide in. */
-const CARDS = [
-  'mg1.card.1',
-  'mg1.card.2',
-  'mg1.card.3',
-  'mg1.card.4',
-  'mg1.card.5',
-  'mg1.card.6',
-  'mg1.card.7',
-  'mg1.card.8',
-] as const;
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -35,72 +21,6 @@ function el<K extends keyof HTMLElementTagNameMap>(
   if (text !== undefined) node.textContent = text;
   parent?.append(node);
   return node;
-}
-
-/** Round wall clock inset as SVG, hands at the given minutes. */
-function clockSvg(minutes: number): string {
-  const { hour, minute } = clockHands(minutes);
-  const hand = (angle: number, length: number, width: number): string => {
-    const x = 50 + Math.sin(angle) * length;
-    const y = 50 - Math.cos(angle) * length;
-    return `<line x1="50" y1="50" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" ` +
-      `stroke="#141414" stroke-width="${width}" stroke-linecap="round"/>`;
-  };
-  const point = (a: number, r: number): [string, string] => [
-    (50 + Math.sin(a) * r).toFixed(1),
-    (50 - Math.cos(a) * r).toFixed(1),
-  ];
-  const ticks = Array.from({ length: 12 }, (_, i) => {
-    const a = (i / 12) * Math.PI * 2;
-    const [x1, y1] = point(a, 38);
-    const [x2, y2] = point(a, 44);
-    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#141414" stroke-width="3"/>`;
-  }).join('');
-  return `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" ` +
-    `fill="#efebe3" stroke="#141414" stroke-width="5"/>${ticks}${hand(hour, 24, 6)}` +
-    `${hand(minute, 36, 4)}<circle cx="50" cy="50" r="4" fill="#141414"/></svg>`;
-}
-
-/** The DECLINE! placeholder: cards slide in and accept themselves; the clock eats the day. */
-export function createDeclinePage(): {
-  element: HTMLElement;
-  update(localS: number, result: boolean): void;
-} {
-  const element = el('div', 'op-decline');
-  const sheet = el('div', 'op-calendar', element);
-  el('div', 'op-calendar-from', sheet, lineText('mg1.sender'));
-  const list = el('div', 'op-cards', sheet);
-  const cards = CARDS.map((key, i) => {
-    const card = el('div', 'op-card', list);
-    const minutes = 12 * 60 + 30 + i * 31;
-    const time = `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
-    el('span', 'op-card-time', card, time);
-    el('span', 'op-card-title', card, lineText(key));
-    if (key === 'mg1.card.5') el('span', 'op-card-fine', card, lineText('mg1.card.5.fine'));
-    el('span', 'op-card-accept', card, lineText('mg1.accept'));
-    el('span', 'op-card-x', card, '✕');
-    const stamp = el('span', 'op-card-stamp', card, lineText('mg1.sfx.accept'));
-    return { card, stamp };
-  });
-  const clock = el('div', 'op-clock', element);
-  let lastMinutes = -1;
-  return {
-    element,
-    update(localS: number, result: boolean): void {
-      const step = Math.floor(localS / CARD_STEP_S) + 1;
-      const shown = result ? CARD_COUNT : Math.min(step, CARD_COUNT);
-      cards.forEach(({ card }, i) => {
-        card.hidden = i >= shown;
-        const accepted = result || localS >= (i + 1) * CARD_STEP_S - 0.5;
-        card.classList.toggle('op-card-done', accepted);
-      });
-      const minutes = result ? clockMinutes('mg1r', 0) : clockMinutes('mg1', localS);
-      if (minutes !== lastMinutes) {
-        lastMinutes = minutes;
-        clock.innerHTML = clockSvg(minutes);
-      }
-    },
-  };
 }
 
 /** Ink drawings of the field guide: four objects, no figures. */
