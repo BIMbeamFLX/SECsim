@@ -355,7 +355,7 @@ export interface ShotSpec {
   advance?: 'click';
   /**
    * Studio shot: draw the opening view of this world shot behind the studio canvas, so its
-   * programs and uploads are done before the cut (s16 before s17).
+   * programs and uploads are done before the cut (z0 and s16 before s17).
    */
   prewarm?: string;
   /** Seconds before the end of the shot over which the comic dissolves into the game look. */

@@ -314,9 +314,9 @@ Shader helpers: `render/noise.glsl.ts` (hash, noise, fbm, triplanar), `render/sh
 The opening cinematic (`docs/INTRO.md`, version 2: a motion comic in seven chapters) runs before
 and during the game load. `main.ts` calls `startIntro()` before `loadWorld()` and
 `intro.attachWorld(game.cinematicHost())` once the game runs; the intro is the loading screen.
-Sections A and B of the build are in: chapter 1 is the comic, chapters 2 and 4 are comic
-pages around their minigames, the five minigames play in their places (chapter 7's key toss
-as CATCH!), and the other v1 shots of chapters 3 to 7 keep their subtitles until section C.
+All seven chapters are comic: studio pages of panels with lettering (office, packing, cabin,
+the zine), comic-lite pages over the world (flight, touchdown, pickup), the five minigames in
+their places, and a dissolve into the plain game look on the handover frame.
 
 - `script/`: every intro text in `lines.ts` (stable key, type, speaker, context note; Felix
   edits the text and nothing else), quote slots with their sources in `quotes.ts`, the reading
@@ -352,8 +352,18 @@ as CATCH!), and the other v1 shots of chapters 3 to 7 keep their subtitles until
   (`anchor`, `faces`) and DOM content for a panel (`page`). **World**: the game renders its
   scene with the camera the director copies in (`Game.cinematicHost()`, `setCinematic`); input
   and HUD are off, saturation runs through the post grade (`PostPipeline.setSaturation`) or a
-  CSS filter on the direct tier. The world stage has no comic look yet (part C); shots with
-  `textStyle: 'comic'` (CATCH!) letter their balloons over it through the set's camera.
+  CSS filter on the direct tier. Comic shots on the world stage are comic-lite
+  (`engine/worldcomic.ts`, pure DOM over the game canvas, the game's passes untouched): the paper
+  page margin and an ink frame round the live panel, a printed halftone screen and paper grain;
+  the set may add DOM insets (`page`), balloons project through the set's camera over the
+  viewport and stay inside the live panel. `dissolveS` ramps the comic amount (`comicAt`) to 0
+  over the end of a shot: frames and insets slide off, screen, grain and lettering fade (`s26b`
+  into the handover). A studio page that leaves into the world turns or fades over it; a match
+  cut crossfades. `ShotSpec.prewarm` draws the opening view of a later world shot behind a
+  studio shot (`z0` and `s16` before `s17`: the collage island links its programs behind the
+  still zine cover, not in the crosswind). A panel can keep a copy of
+  itself for a later shot (`keep`, shown by `from`: the office pizza in the thought balloon of
+  `s13`; a jump shows the set's drawn fallback).
 - Minigames (`minigames/`, INTRO.md section 5): DECLINE! (`mg1`), PACK! (`mg2`), STACK!
   (`mg3`), SEAL! (`mg4`), CATCH! (`mg5`), each a pure rules module (`<game>.ts`: `init`, `step`
   on capped frame time with plain inputs, `done`, `finish` along the automatic path, `result`,
@@ -369,8 +379,9 @@ as CATCH!), and the other v1 shots of chapters 3 to 7 keep their subtitles until
   office, the rebuilt tower in the cabin) and go once to `secsim.intro.results.v1`
   (`engine/results.ts`). Text cues marked `byGame` show while the game names them.
 - Keys: `Esc` or the skip button skip everything, holding `Space` 0.8 s too; `Enter` presses
-  the phone or plays the running minigame; `N` or the "next ▸" tab jump to the next chapter;
-  after the handover `N` is
+  the phone, plays the running minigame or turns a zine page; on zine pages (`advance:
+  'click'`) a click or the right arrow turns, the left arrow goes back (the only intro shots that
+  take the arrows); `N` or the "next ▸" tab jump to the next chapter; after the handover `N` is
   swallowed for 1 s (in the game it moves the clock). `?comic=0` shows the v1 look with all
   texts as subtitles; `?introdebug=1` puts the debug API on `window.__secsimIntro` before the
   game has loaded (QA captures).
@@ -380,15 +391,31 @@ as CATCH!), and the other v1 shots of chapters 3 to 7 keep their subtitles until
   as procedural silhouettes (`office/grey.ts`), the v2 props (`office/props.ts`) and the DOM
   pages of the field guide and the zine cover (`office/pages.ts`). `packing` poses by shot id
   and gives the inner corners of the suitcase (`CASE_A`, `CASE_B`) for PACK!'s grid. `cabin`
-  keeps the v1 shots by storyboard number and films the v2 pages of chapter 4 by shot and panel
-  (`CABIN_PANEL_CAMERA`: a two-shot, the player's own view of the tray). `approach` loads the
-  airport patch (`public/world-airport/`, `tools/bake/airport.py`) into the world and keeps it
-  until the intro ends; `arrival` places the forecourt and the coast road on the backdrop and
-  films the bay reveal; its act time comes per timeline shot (`arrivalActTime`: v1 shots from
-  their storyboard start, the key toss through `CATCH_ACT`), so longer shots fit.
+  poses light, plates and crowd by storyboard number and films every v2 page by shot and panel
+  (`CABIN_PANEL_CAMERA`): the gate with a paler Grey Gentleman in 2C (`office/grey.ts`, fading
+  with the declined cards, an outline in the crosswind, then only his bowler on the seat), the
+  alumnus in 4B with his paper hat and tin (seated and standing figures), the zine pages over
+  the soft cabin, the round window, the crosswind tilt from the player's eyes. `approach` loads
+  the airport patch (`public/world-airport/`, `tools/bake/airport.py`) into the world and keeps
+  it until the intro ends, and gives the balloons points on the airliner (`PLANE_ANCHORS`);
+  `arrival` places the forecourt and the coast road on the backdrop and films the bay reveal;
+  its act time comes from one table of knots per timeline shot (`ARRIVAL_ACT` in
+  `arrival/script.ts`), so the doors and the antenna fire at shot-local cues and a longer shot
+  slows or holds the act. `arrival/extras.ts` dresses the v1 props: the orange suitcase with a
+  cable tail and the bat, the bowler on the belt, Gigi's sign with the player's seal, the node
+  box on the crate.
+- The zine (`zine/`): seven pages drawn as ink SVG with every word live from `lines.ts`, set in
+  the drawing's own coordinates (`pages.ts`), and a viewer for later (`viewer.ts`, opened by
+  `__secsim.intro.zine()`). Drawn insets of the comic (`art/insets.ts`): the ship in the
+  magnifier, the brochure and the safety card, the pizza fallback, the socks, the sign and the
+  ring, the antenna, the phone, the doors that tear the page.
+- Sound: one-shots per shot (`sfx`), beds per set (`ambience`) and a placeholder music cue
+  (`music`: `INTRO_ISLAND` plays the office tick as the hi-hat of a slow beat from the window
+  of `s14` to the end), all procedural in `engine/audio.ts`.
 - Island switch (`scenes/approach/island.ts`, Felix 2026-11-20): up to shot 15 the backdrop shows
-  the real island; from shot 16 (a cabin shot in the base turn, studio stage, the world is not
-  drawn) it shows the collage, and patch, plane and cameras move by the airport's collage offset
+  the real island; from shot 16 (a cabin shot in the base turn, studio stage; the world draws
+  only the prewarm of `s17` behind it, as on the zine cover `z0`) it shows the collage, and
+  patch, plane and cameras move by the airport's collage offset
   (-5875 / +3225 m). The flight stays computed in the real frame. The forecourt and the coast
   road stand in the airport and Garajau patches (`arrivalIsland`).
 - Handover (shot 27, or a skip): `scenes/arrival/plan.ts` snaps the spawn to Avenida Santiago

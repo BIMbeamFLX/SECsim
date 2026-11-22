@@ -1,9 +1,10 @@
 # Intro: from the grey office to the orange scooter, as a motion comic
 
 Status 2026-11-22. Script and shot list of the opening cinematic, version 2 (v1: 2:45, 27 shots,
-no lessons; see the git history of this file). Section A of the build is done: comic toolkit,
-text file, chapters and the office act (chapter 1); chapters 2 to 7 still play the v1 shots
-until sections B and C land (section 13). Briefs by Felix in `CLAUDE.md` ("Opening as a
+no lessons; see the git history of this file). All three sections of the build are done: the
+comic toolkit and the office act (A), the five minigames (B), the gate, the zine, the flight, the
+touchdown, the pickup and the dissolve into the game (C); section 13 lists what was built and where
+it differs from this script. Briefs by Felix in `CLAUDE.md` ("Opening as a
 cinematic", "Intro v2", "Learning is optional", "Principle over protocol", "Satire", "Vibe")
 and his words of 2026-11-21: quote Momo and the Grey Gentlemen, tell the cypherpunk story before
 take-off, let the player understand Bitcoin and Nostr through the culture, build strong bridges
@@ -22,15 +23,17 @@ headless, ANGLE d3d11, 1280×720, preview build 9a62678 on :5231) is cited as fr
 
 ## 1 Rules
 
-1. **Length.** Maximal timeline 6:12 (every minigame runs to its timeout, the zine turns its own
-   pages), typical 5:50, OG fast path about 3:40 (chapters 3 and 4 skipped). Felix allows 4 to
-   7 minutes if every minute carries (2026-11-21). The first minigame starts at 0:39. Section 4
-   accounts for every second; section 12 question 9 offers cuts down to about 5:30.
+1. **Length.** Maximal timeline 6:14 as built (every minigame runs to its timeout, the zine turns
+   its own pages; handover at 6:10), typical about 5:50, OG fast path about 3:40 (chapters 3 and
+   4 skipped). Felix allows 4 to 7 minutes if every minute carries (2026-11-21). The first
+   minigame starts at 0:39. Section 4 accounts for every second; section 12 question 9 offers
+   cuts down to about 5:30.
 2. **Skip and chapters.** `Esc` or the "Skip intro" button skips everything and lands in the end
    state (section 7), as today; holding `Space` for 0.8 s does the same. `N` or the small tab
    "next ▸" in the comic frame jumps to the start of the next chapter; a running minigame then
    ends with its default result. `N` works only before the handover and is swallowed for 1 s
-   after it (in the game `N` moves the clock). The arrow keys are never used (they walk).
+   after it (in the game `N` moves the clock). The arrow keys are never used (they walk), except
+   on the zine pages, where → turns and ← goes back while the game has no control.
 3. **Plays once.** New storage key `secsim.intro.v2` (`'seen'` after the end or a skip), so
    everyone who saw v1 sees v2 once. Minigame results go to their own key
    `secsim.intro.results.v1`, never into the story store `secsim.story.v1`. Every read and write
@@ -111,8 +114,8 @@ headless, ANGLE d3d11, 1280×720, preview build 9a62678 on :5231) is cited as fr
 | Act | Chapters | Starts (max timeline) | Ends on the question |
 | --- | --- | --- | --- |
 | 1 Grey | 1 FLOOR 4 | 0:00 | "No name. Just a seal. Who sent it?" (`s09c`) |
-| 2 Departure | 2 PACKING, 3 THE GATE, 4 SEAT 4A, 5 APPROACH | 1:36 (2), 1:52 (3), 2:57 (4), 4:10 (5) | "Is that a pirate ship?" / "Ours." (`s15`) |
-| 3 Arrival | 6 TOUCHDOWN, 7 PICKUP | 4:27 (6), 4:56 (7) | Into the game: the antennas, Friday's Demo Day, the ship, the sender (`s25c` to `s27`) |
+| 2 Departure | 2 PACKING, 3 THE GATE, 4 SEAT 4A, 5 APPROACH | 1:36 (2), 1:52 (3), 2:58 (4), 4:11 (5) | "Is that a pirate ship?" / "Ours." (`s15`) |
+| 3 Arrival | 6 TOUCHDOWN, 7 PICKUP | 4:30 (6), 4:58 (7) | Into the game: the antennas, Friday's Demo Day, the ship, the sender (`s25c` to `s27`) |
 
 1. **Grey.** A riddle on black paper: something everyone has, nobody can make more of, and someone
    is stealing. Floor 4 is Branch 384 of the Time-Savings Bank. At 09:00 three Grey Gentlemen
@@ -215,18 +218,21 @@ The table and the entries below are generated from checked shot data (reading ch
 limits, forbidden words, minigame reading share). The build ports that data into `lines.ts` and
 repeats the checks in Vitest (section 13).
 
-| Ch | Chapter | Act | Starts (max) | Max | Typical |
+| Ch | Chapter | Act | Starts (max) | Max (as built) | Typical (planned) |
 | --- | --- | --- | --- | --- | --- |
 | 1 | FLOOR 4 | 1 | 0:00 | 95.5 s | 89.0 s |
 | 2 | PACKING | 2 | 1:36 | 16.5 s | 14.5 s |
-| 3 | THE GATE | 2 | 1:52 | 65.3 s | 58.3 s |
-| 4 | SEAT 4A | 2 | 2:57 | 72.8 s | 68.2 s |
-| 5 | APPROACH | 2 | 4:10 | 17.0 s | 17.0 s |
-| 6 | TOUCHDOWN | 3 | 4:27 | 28.5 s | 28.5 s |
-| 7 | PICKUP | 3 | 4:56 | 76.0 s | 74.5 s |
-| | **Total** | | | **6:12** (371.6 s) | **5:50** (350.1 s) |
+| 3 | THE GATE | 2 | 1:52 | 66.5 s | 58.3 s |
+| 4 | SEAT 4A | 2 | 2:58 | 72.8 s | 68.2 s |
+| 5 | APPROACH | 2 | 4:11 | 18.5 s | 18.5 s |
+| 6 | TOUCHDOWN | 3 | 4:30 | 28.5 s | 28.5 s |
+| 7 | PICKUP | 3 | 4:58 | 76.0 s | 74.5 s |
+| | **Total** | | | **6:14** (374.2 s) | **about 5:50** |
 
-First playable moment (mg1) starts at 0:39 on the maximal timeline. OG fast path (chapters 3 and 4 skipped with N, other minigames played quickly): about 3:38. Handover at 6:08 (max).
+The table is the built timeline (`buildTimeline(INTRO_SHOTS)`): a shot whose words need longer than
+planned grows (rule 10), so a few shots run a little longer than their entries below say (section
+13). First playable moment (mg1) starts at 0:39 on the maximal timeline. OG fast path (chapters 3
+and 4 skipped with N, other minigames played quickly): about 3:40. Handover at 6:10 (max).
 
 ### Chapter 1 · FLOOR 4 (act 1)
 
@@ -1119,11 +1125,13 @@ never edited by hand). No brand fonts.
 
 ### 6.6 The world stage
 
-`render/post.ts` belongs to the parallel integrator (round 5). Until their commit the world
-shots (`s12`, `s15`, `s17`, `s18`, `s20` to `s26b`) are **comic-lite**: DOM frame, gutters,
-paper multiply, a CSS halftone pattern and the balloons over the game canvas, no ink. After
-their commit an optional `uComic` goes into the final pass: posterise, screen-space halftone,
-paper and luminance edges. No depth ink in the world: the depth texture exists only with
+`render/post.ts` belongs to the parallel integrator (round 5). The world shots (`s12`, `s15`,
+`s17`, `s18`, `s20` to `s26b`, and `mg5`, `mg5r`) are **comic-lite** as built
+(`engine/worldcomic.ts`): the paper page margin with an ink frame round the live panel, a
+printed halftone screen and paper grain laid over the game canvas (plain alpha, no blend modes),
+DOM insets and the balloons, no ink. Once round 5 has committed, coordinated, an optional
+`uComic` can go into the final pass: posterise, screen-space halftone, paper and luminance edges
+(not built). No depth ink in the world: the depth texture exists only with
 ambient occlusion on medium and high (`post.ts:90, 647-648`), and at a 40 km far plane depth
 edges fail on panoramas like `s15` and `s26`. The low tier keeps its final pass, so posterise
 and halftone work there too; the direct tier (`?post=0`) stays comic-lite. The look break from
@@ -1133,7 +1141,10 @@ and halftone work there too; the direct tier (`?post=0`) stays comic-lite. The l
 
 From 6.5 s into `s26b` the frames slide off the screen edges, `uComic` (or the comic-lite
 opacity) goes from 1 to 0 in 2 s, the letterbox goes, and `s27` starts in the normal game look
-without a cut. The game renders exactly as with `?intro=0` afterwards.
+without a cut. The game renders exactly as with `?intro=0` afterwards. As built: `dissolveS: 2` on
+`s26b` ramps the comic amount (`comicAt`) to 0 on the handover frame; the page frame and the insets
+slide out, screen, grain and lettering fade; the comic world shots have no cinema bars, so none
+slide in at the handover.
 
 ## 7 Handover and first playable second
 
@@ -1146,12 +1157,13 @@ Handover B of v1 stays (control passes at the Funchal town edge, never taken bac
   harbour behind. One hint line ("W A S D to ride"); the goal line after 6 s.
 - Gigi's line "Your flat is down there. Mind the trailer." runs as a normal game subtitle.
 - New in v2: the comic has fully dissolved before this frame (`s26b`); `N` is swallowed for 1 s;
-  the minigame results exist (played or default); the zine can be opened again later (a zine
-  viewer is exported from the cinematic module; until the game has a phone or notebook it opens
-  through `__secsim.intro.zine()`, wiring into the HUD after round 5).
+  the minigame results exist (played or default); the zine can be opened again later (the viewer
+  `zine/viewer.ts`; until the game has a phone or notebook it opens through
+  `__secsim.intro.zine()`, which exists when the intro ran; wiring into the HUD after round 5).
 - After the handover the story runs unchanged (`src/objectives`): Gigi's three ride lines, the
-  move-in with Kai and Mira and the flat key ("Never hand your keys to anyone. Except now." stays
-  there, so the intro does not use it), Pablo at the cowork, "Play a match".
+  move-in with the flatmates BrainOrb and Franchovy and the flat key ("Never hand your keys to
+  anyone. Except now." stays there, so the intro does not use it), Pablo at the cowork, "Play a
+  match".
 - Review test as in v1: `__secsim.photo()` with the HUD hidden; a stranger points at host,
   scooter and goal.
 
@@ -1323,10 +1335,11 @@ still carry. Also noted: laughs, skips, the minigames played, perceived length.
 1. **The sender.** Who is the unknown npub "…c0ffee"? Proposal: the cohort's own key, revealed in
    the game at the kickoff ("Keys don't need faces."), never the week 6 tycoon. Keep the suffix
    (it hints at the espresso on Gigi's trailer; no line links them) or pick a neutral one?
-2. **The neighbour.** An unnamed returning alumnus ("See you on deck."), or the later flatmate Kai
-   (14 AI agents)? Kai also runs the Demo Day table (`docs/DEMO-DAY.md` §0), so meeting him in
-   the plane would set him up; it changes his greeting at the move-in
-   (`objectives/data.ts:114`) and needs a Kai model.
+2. **The neighbour.** An unnamed returning alumnus ("See you on deck."), or the later flatmate
+   BrainOrb (the orb with 14 AI agents, the clanker LGTM among them, `docs/GAME-DESIGN.md`)?
+   BrainOrb also starts the Demo Day trouble (`docs/DEMO-DAY.md` §0), so meeting them in the plane
+   would set them up; it changes their greeting at the move-in (`objectives/data.ts`) and needs an
+   orb in seat 4B instead of the hooded figure.
 3. **Gigi's lines.** New or changed: "Got your gm. Never seen your face. Knew your seal.",
    "Fourteen cables? You'll fit right in.", "Friday is Demo Day. Ship something.",
    "Self-custody takes practice.", "That is why we have maps." [F], "Priorities." [F], plus the
@@ -1344,14 +1357,14 @@ still carry. Also noted: laughs, skips, the minigames played, perceived length.
    (Web5 was the name of a 2022 project by a large company; we keep it lowercase as the cohort
    joke).
 8. **Zine art.** AI raster in one style curated by you, Blender line art, or your own drawings?
-9. **Length.** Maximal 6:12, typical 5:50, OG path 3:40. If shorter is wanted, these cuts save
-   about 35 s together, in order of least loss: drop the two [F] lines (about 3.5 s); shorten the
-   timeouts of `mg1` to 10 s and `mg3` to 10 s (6 s, fewer cards and biscuits); drop `s19b` and
-   give "See you on deck." to the neighbour in `s19` (about 6 s, loses the AI-agents joke); merge
-   the 1993 page into the 1992 page with "Private isn't secret." as its stamp (about 5 s); fold
-   the labels of `s14a` into `mg4` (about 5 s, text share of `mg4` rises to about 45 %); drop the
-   pizza pair `s05c` and its payoff balloon in `s13` (about 10 s, loses the money picture of act
-   1).
+9. **Length.** Maximal 6:14 as built, typical about 5:50, OG path 3:40. If shorter is wanted, these
+   cuts save about 35 s together, in order of least loss: drop the two [F] lines (about 3.5 s);
+   shorten the timeouts of `mg1` to 10 s and `mg3` to 10 s (6 s, fewer cards and biscuits); drop
+   `s19b` and give "See you on deck." to the neighbour in `s19` (about 6 s, loses the AI-agents
+   joke); merge the 1993 page into the 1992 page with "Private isn't secret." as its stamp (about
+   5 s); fold the labels of `s14a` into `mg4` (about 5 s, text share of `mg4` rises to about 45 %);
+   drop the pizza pair `s05c` and its payoff balloon in `s13` (about 10 s, loses the money picture
+   of act 1).
 10. **The b-word jar.** The OG slips himself ("It's basically a bl—", BEEEP, "Old habit.
     Timechain."). Tone fine (GAME-DESIGN §14 question 9)?
 11. **Easter egg.** A tortoise by the road whose shell shows "START" at the handover: yes?
@@ -1366,26 +1379,65 @@ still carry. Also noted: laughs, skips, the minigames played, perceived length.
 Built in three sections, each one ending in an intro that plays from the key to the handover:
 **A** comic toolkit, text file, chapters and the office act; **B** the interactive panel frame
 and the five minigames; **C** the gate story, the flight, the arrival, the dissolve into the game
-look and the polish of every transition. Until a section lands, its chapters play the v1 shots
-with their v1 subtitles (now taken from `lines.ts`).
+look and the polish of the transitions. All three are in (branch `feat/intro-v2`).
 
 | Part | Status (2026-11-22) |
 | --- | --- |
-| Text file `script/lines.ts`, quote slots `script/quotes.ts`, reading rule `script/reading.ts`, wrap limits `script/layout.ts`, timing `script/text.ts` | Built (A1). Every line of sections 4 and 5 is in `lines.ts`, plus the overlay words, the office signs and one v1 carry-over line. A shot whose text grows grows with it. |
-| Comic pass `engine/comic.ts` | Built (A2): ink from depth (silhouettes, creases from depth-rebuilt normals) and luminance, 3 tone steps (4 on high), halftone in the darker steps, paper grain, palettes per act, `keepOrange`, `uComic`. Low tier: no depth texture, luminance edges only. `?comic=0` keeps the v1 grade. Applies to every studio shot, so packing and cabin already look drawn. |
-| Pages and panels `engine/page.ts` | Built (A3): page margin, ink frames, gutters, WIDE, FULL, SPLASH, round panels, strips by panel rectangles, panels that appear one after another, still panels captured once per shot (2D canvas copies, the studio renderer keeps its drawing buffer), DOM panels, leaving-page transitions (cut, slide, grow, break, turn, crossfade; reduced motion: crossfade). At most two live panels per frame, one shadow pass per frame. |
-| Lettering `engine/lettering.ts` | Built (A4): balloon, thought, PA, muffled, whisper, napkin, caption, quote with source, sound words (pop, no pop under reduced motion), labels with a pointer, DOM signs; anchors projected per panel; face circles kept free; first free slot in reading order; tails leave the panel towards an off-panel speaker; balloons switch off (`s05b`); one polite live region. |
-| Fonts | Prepared, not downloaded (A5): the lettering asks for Bangers, Comic Neue, Special Elite and Patrick Hand first and falls back to the generic families (no brand font). The four files need Felix's yes to be fetched from github.com/google/fonts; see `apps/web/public/fonts/README.md`. |
-| Chapters and keys | Built (A6): `chapter` on every shot, `N` and the "next ▸" tab jump to the next chapter, `N` is swallowed for 1 s after the handover, storage key `secsim.intro.v2`, `?comic=0`, the QA handle `?introdebug=1` (`window.__secsimIntro`). |
-| Holds, the card | Built (A7): `c00` is a DOM page that needs no 3D; a hold keeps the last studio page frozen with a small hold box ("Clocking in ..." over the riddle) instead of black. World holds after world shots stay black (the tunnel). The `quiet` gate for minigames comes with B1. |
-| Sound one-shots | Built (A8): tick, buzz, chime, pop, click, chunk, printer, beep, klonk, whirr, cough, ding, phone, rattle, flip, procedural, scheduled per shot; mute and `?audio=0` unchanged. The cue player of `INTRO_GREY`, `INTRO_LIFT`, `INTRO_ISLAND` is still the bed switch of v1. |
-| Office act `c00` to `s09c` | Built (A9), with these simplifications: the Grey Gentlemen are procedural silhouettes (coat, faceless head, bowler, briefcase, unlit calendar-page cigar; one draw call for all standing ones), no hat bands; the field guide `s09b` and the cover `s09c` are drawn as SVG ink in code until the zine pipeline (section 9.3) exists; the pizza still for `s13` is not kept yet (C3). |
-| Minigame frame (B1) | Built: `minigames/frame.ts`, `session.ts`, `engine/results.ts`. Play shots end early once solved (`complete()`), wait for quiet loading on their own frozen page ("Your minutes are being processed ..."), take clicks and `Enter` (never `Space`, never arrows), show the verb, a sand timer, the "skip ▸" tab and the orange frame; a skip, `N` or `Esc` leaves the default; results per play in memory and once in `secsim.intro.results.v1`. |
-| DECLINE! `mg1`, `mg1r` (B2) | Built as written, with two timing changes: a card every 1.25 s (an untouched card accepts itself after 2.2 s, so all eight resolve by 11.6 s of the 12 s), and declining brings the next card sooner. The lunch cross dodges the first try (reduced motion: a MANDATORY stamp, new line `mg1.stamp.mandatory`). Kept half hours run on smoothly, accepted ones jump; the haze thickens per accepted card. |
-| PACK! `s10`, `mg2`, `mg2r` (B3) | Built: grid over the suitcase from the set's anchors, drag, click or `Enter`; knot SPROING, keys to the pocket with the caption, badge into the bin, antenna FOR LATER by the door, KA-CHUNK… NOPE; things that fit nowhere go on top. Change: the idle hand packs every 0.9 s (not 1.2 s) after 2 s, so all eight and the lid gag fit into the 10 s; `Enter` and the hand pack the keys second, so their line can be read. `mg2r` films the taped case from the side with the player on it. |
-| STACK! `s13`, `mg3`, `mg3r` (B4) | Built: `s13` as a comic two-shot with its three balloons (the pizza thought balloon waits for C3); jar pre-roll, swinging biscuit with notches, five copy panels, miss into the coffee, the dare and the swap, the result with the crunch, the held-up copies, the rebuild and DON'T TRUST. VERIFY. The tower starts with five biscuits; the dare comes after five drops or 4.5 s of play. |
-| SEAL! `s14a`, `mg4`, `mg4r` (B5) | Built: die, ring with a seal from a throwaway seed, the bank napkin (OK slaps it away, ignoring flicks it after its reading time; `Enter` never answers the bank; new line `mg4.bank.ok`), the stamp, three routes (refused, forged "gn", delivered), the result with the seal and the pilot's PA balloon. Reduced motion: routes switch instead of moving. |
-| CATCH! `mg5`, `mg5r` (B6) | Built over the world with comic balloons at Gigi (the first world shots with lettering) and the orange frame at the page margin; ring around the player's hand, window 0.45 s (0.75 s reduced), miss into Gigi's espresso, auto catch; `mg5r` inset of the watch fob without hands. A part of C1 came first: the arrival set takes its act time per shot (`arrivalActTime`). |
-| Results into the sets (B7) | Built: hour flowers by the phone (`s07` to `s09`), Grey Gentlemen paler per declined card (`s09`), the rebuilt tower in the cabin from `s14a`. Open: Gigi's sign with the player's seal (`s22`, C4) and the grey passenger in seat 2C (C2). |
-| Act 4 time | The arrival set takes its act time per timeline shot (`arrival/script.ts`, `arrivalActTime`): v1 shots run from their storyboard start, the key toss shots `mg5` and `mg5r` through `CATCH_ACT`; continuous, never backwards (tested). The rest of C1 (beats on shot-local time, one timing table) is open. |
-| Section C | Open. Chapters 3, 5, 6 and the rest of 7 still play v1 shots; v1 shot 11 also carries the attendant's line that v1 shot 13 had. |
+| Text file `script/lines.ts`, quote slots `script/quotes.ts`, reading rule `script/reading.ts`, wrap limits `script/layout.ts`, timing `script/text.ts` | Built (A1). Every intro word is in `lines.ts`: the lines of sections 4 and 5, the overlay and viewer words, the signs of the sets (office, packing, forecourt, trailer, the goal and Gigi's blocker line after the handover). A test scans every intro source for sentence literals. A shot whose text grows grows with it. |
+| Comic pass `engine/comic.ts` | Built (A2): ink from depth (silhouettes, creases from depth-rebuilt normals) and luminance, 3 tone steps (4 on high), halftone in the darker steps, paper grain, palettes per act, `keepOrange`, `uComic`. Low tier: no depth texture, luminance edges only. `?comic=0` keeps the v1 grade. |
+| Pages and panels `engine/page.ts` | Built (A3, C): page margin, ink frames, gutters, WIDE, FULL, SPLASH, round panels (squared for every rect), strips, panels that appear in turn, stills captured once per shot, DOM panels, panel looks `soft` (the blurred cabin behind the zine) and `thought` (a thought cloud), kept panels (`keep`/`from`: the s05c pizza in s13's thought balloon; a drawn fallback after a jump), leaving-page transitions (cut, slide, grow, break, turn; a match crossfades; reduced motion: crossfade), also from a studio page into a world shot. At most two live panels per frame. |
+| Lettering `engine/lettering.ts` | Built (A4): balloon, thought, PA, muffled, whisper, napkin, caption (with a pointer line when it has an anchor, "Unclaimed."), quote with source, sound words, labels, DOM signs; anchors projected per panel (on the world stage through the viewport), DOM anchors of pages (the zine's pumpkin), faces kept free, balloons keep off framed insets over their panel; one polite live region. |
+| World stage `engine/worldcomic.ts` (C5) | Built as comic-lite: paper margin and ink frame round the live panel, printed halftone screen and paper grain over the game canvas, DOM insets of the set, balloons; no cinema bars on comic world shots. The `uComic` term in `render/post.ts` is not built (round 5 owns the file; it needs coordination). |
+| Dissolve | Built: `dissolveS: 2` on `s26b`; the comic amount reaches 0 on the handover frame; frames and insets slide off, screen, grain and lettering fade; `s27` is the plain game look. |
+| Fonts | Prepared, not downloaded (A5): the lettering asks for Bangers, Comic Neue, Special Elite and Patrick Hand first and falls back to the generic families. The four files need Felix's yes to be fetched (`apps/web/public/fonts/README.md`). The trailer labels and runway numbers no longer name brand fonts. |
+| Chapters, keys, holds, the card, sound | Built (A6 to A8, C): `N` and "next ▸", `Esc`, holding `Space`, the skip button; zine pages turn on a click, the right arrow or `Enter`, the left arrow goes back; holds keep the last studio page; procedural one-shots (C adds engine, screech, applause, doors, kling, clatter) and the placeholder cue `INTRO_ISLAND` from the window of `s14` on (the office tick as the hi-hat of a slow beat); `INTRO_GREY` and `INTRO_LIFT` stay bed switches. |
+| Office act `c00` to `s09c` (A9) | Built, simplifications as listed in section A: procedural Grey Gentlemen without hat bands, the field guide and the cover as SVG ink. `s05c` now keeps its pizza panel for `s13`. |
+| Minigames (B1 to B7) | Built: the frame and DECLINE!, PACK!, STACK!, SEAL!, CATCH! as written in section B; results into the sets (hour flowers, paler Grey Gentlemen in the office and in 2C, the rebuilt tower, the player's seal on Gigi's sign). |
+| Chapter 3 · THE GATE (C2) | Built: `s11` high over row 1 past the Grey Gentleman in 2C (paler with every declined card) reading the bank's brochure (its cover a DOM sign), the seat pocket's product page and safety card as drawn insets, PA tails to the grille; `s11b` the ellipsis (the left panel is captured before he sits there) with "gm!", the thought "It's 4 pm." and the T-shirt print; `s11c` the two-shot. Zine `z0` to `z6` as click-advance pages over the soft cabin: ink SVG drawings (paper bags instead of faces, closed shop doors with years only, an island with one bridge and many boats, the pumpkin, the noticeboards with the sealed note, the flag of a key and a pencil), words live from `lines.ts` in the drawing's coordinates, the neighbour's thumb on the edge, purple only from Z5; 44.98 s on auto-turn. The viewer (`zine/viewer.ts`) shows the pages and the field guide again. |
+| Chapters 4 and 5 · SEAT 4A, APPROACH (C3) | Built: `s12` comic-lite with the PA balloon from the cockpit and "Cute." from a window (`PLANE_ANCHORS`); `s13` the thought cloud with the pizza; `s14` the window as a round panel, the shade shut over the first announcement and open for the last 2 s without balloons, the island beat; `s15` a wide panel and a magnifier with the three-master (orange flag, no skull). |
+| Chapter 6 · TOUCHDOWN (C3) | Built: `s16` two panels from the player's eyes, tilted ±6° (none under reduced motion), the cups lean, the tower sways, the Grey Gentleman an outline; behind the studio canvas the world draws the opening view of `s17` (the collage is chosen at the start of `s16`); `s17` a tall panel, `s18` a narrow one; `s19` the clap with the bowler and cigar on 2C as an insert; `s19b` the neighbour standing in the aisle (a second, standing figure) and his orange socks walking off (drawn). |
+| Chapter 7 · PICKUP (C1, C4) | Built: the act time comes from one table of knots per shot (`ARRIVAL_ACT`); the orange suitcase with tape, a cable tail and the bat's handle (`arrival/extras.ts` dresses the v1 suitcase; `props.ts` unchanged), a lone bowler on the belt with the "Unclaimed." pointer; `s21` the doors tear the page (paper slabs part with the doors, `doorsOpenAt`) with a warm burst; `s22` Gigi holds a cardboard sign with the player's seal (from SEAL!, the default after a skip), then the sign and the ring side by side; the node box on the crate [F]; `s23` the three lines over the loading; `mg5`, `mg5r` as in B; `s25a` to `s25c`; `s26` Momo's quote over the bay; `s26b` the phone with the sender's seal and "gm", the magnifier, the captions, the dissolve. |
+
+Deviations from section 4, on purpose:
+
+- **Lengths.** A few shots grow with their words: `s11` 7.52 s, `s11b` 6.98 s; `s14` runs 10 s (8.5
+  planned) so its view is free of balloons for the last 2 s; the zine pages start their words
+  0.2 s after the turn (0.35 planned) and `z0` is 2.3 s, so the auto-turn stays under 45 s.
+  Maximal timeline 6:14, handover at 6:10.
+- **The coast road** is three wide panels one after another, not one page of three: the world
+  stage draws one live panel and the game canvas cannot be copied for stills. The antenna jumps
+  out at the bump in `s25b` (where the bump lies, "BONK — CLATTER"); `s25c` shows it lying on the
+  road in its insert.
+- **The bowler** circles the belt in front of the suitcase, so the camera sees it.
+- **World to studio** transitions are cuts (`s15` → `s16`, `s18` → `s19`): the game canvas is not
+  kept, so it cannot turn as a page.
+- **The neighbour v2** is the hooded figure tinted orange with a paper hat and his tin; the
+  ostrich patch, the sticker laptop and the T-shirt print as a texture are not built (the print
+  is a DOM sign).
+- **Zine art** is drawn SVG in code, one style for all pages; the raster pipeline of 9.3 is open.
+
+Measured on 2026-11-22 in Chrome headless (section 10.2: ANGLE d3d11, 1280×720, dev server
+without HMR). Other programs kept the GPU busy, so frame rates compare only within one run.
+
+- **Full run** from the key to the handover, every minigame on its automatic path, a frame every
+  second: film 6:14 (374.2 s); the first `s27` frame 394 s after the key (the stalls below add
+  the 20 s), the overlay gone after 398 s; no frame in a holding phase; console: only the shader
+  compiler's warning X3577; heap at most 1.25 GB.
+- **Stalls** over 0.5 s: while the world loads behind `c00` and `s01` (up to 4.8 s; the card and
+  the office page stay on screen), and 5.8 s on the still zine cover `z0`, where the collage
+  island compiles behind it. None in the crosswind `s16` or at the cut to `s17` (4.3 s in `s16`
+  before the prewarm moved to `z0`).
+- **First image:** the gate 1.45 s after navigation, spread 1.41 to 1.51 s (the section B build:
+  1.36 s, spread 1.14 to 1.52 s; five alternating loads each, cache off); the riddle card 95 ms
+  after the key (B: 94 ms). In 3 of the 10 loads, B and C alike, a long task of the world load
+  holds the card back by about 3 s.
+- **Skips** at five places (`Esc` on the card, the button in DECLINE!, holding `Space` on `z3`,
+  `Esc` in `s16`, the button inside the dissolve of `s26b`): each lands handed over on the
+  scooter, no intro overlay left, the default results stored, `secsim.intro.v2` = `'seen'`, no
+  console errors. The skip on the card waits for the world (15.5 s); the others take 0.4 to 1.4 s.
+- **Comic-lite cost** on `s12` and `s22`, layer on against layer off in one session: means of
+  -0.9 to +1.8 ms a frame, inside the noise of the machine.
+
+Open: the `uComic` hook in `render/post.ts` (after round 5, coordinated); the fonts (Felix's
+yes); the teach-back (10.3, needs people); the raster zine art (9.3); the quote slots Q2 to Q5,
+Q13 and the manifesto (9.2); the questions of section 12.
