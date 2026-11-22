@@ -1,6 +1,5 @@
 /** Props of act 4: the taped suitcase, the scooter key, palms and the goal beacon. */
 import {
-  AdditiveBlending,
   BoxGeometry,
   BufferGeometry,
   CylinderGeometry,
@@ -15,6 +14,7 @@ import {
   SpriteMaterial,
   TorusGeometry,
 } from 'three';
+import { createBeamMesh } from '../../../render/beam';
 import type { Rng } from '../../../util/random';
 import { BITCOIN_ORANGE } from '../../../vehicles/logo';
 import type { Kit } from './kit';
@@ -185,21 +185,18 @@ export function beaconRangeFade(distanceM: number, heightM: number): number {
 export function createBeacon(kit: Kit, label: string, heightM = 220, ringM = 6): Beacon {
   const object = new Group();
   object.name = 'goal-beacon';
-  const column = kit.track(
-    new MeshBasicMaterial({
-      color: 0xffc46b,
-      transparent: true,
-      opacity: 0.55,
-      blending: AdditiveBlending,
-      depthWrite: false,
-      side: DoubleSide,
-      fog: false,
-    }),
-  );
-  const core = kit.mesh(object, new CylinderGeometry(ringM * 0.27, ringM * 0.53, heightM, 16, 1,
-    true), column, 0, heightM / 2, 0);
-  core.castShadow = false;
-  core.receiveShadow = false;
+  // The same soft light column as the place pillars, wider: warm orange, fading upward.
+  const core = createBeamMesh([{ x: 0, y: 0, z: 0 }], {
+    heightM,
+    radiusM: ringM * 0.4,
+    minPx: 7,
+    shortenM: [700, 3000],
+    fall: [0.9, 4],
+  });
+  core.name = 'goal-beacon-column';
+  kit.track(core.geometry);
+  const column = kit.track(core.material);
+  object.add(core);
   const ringMaterial = kit.track(
     new MeshBasicMaterial({
       color: BITCOIN_ORANGE,
@@ -257,7 +254,7 @@ export function createBeacon(kit: Kit, label: string, heightM = 220, ringM = 6):
     update(elapsedS: number, cameraDistanceM = Infinity): void {
       const range = beaconRangeFade(cameraDistanceM, heightM);
       const fade = beaconFade(cameraDistanceM, ringM) * range;
-      column.opacity = (0.42 + 0.16 * Math.sin(elapsedS * 2.4)) * fade;
+      column.uniforms.uOpacity.value = (0.88 + 0.12 * Math.sin(elapsedS * 2.4)) * fade;
       core.visible = fade > 0.01;
       ring.visible = range > 0.01;
       if (plate) {

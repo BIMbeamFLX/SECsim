@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { CustomBlending, OneFactor, OneMinusSrcAlphaFactor, PerspectiveCamera } from 'three';
 import { CONFIG } from '../src/config';
+import { createBeamMaterial, createBeamMesh, metresPerPixel } from '../src/render/beam';
 import {
   buildRingGeometry,
   createLabelMaterial,
@@ -189,5 +191,33 @@ describe('name plates', () => {
       [-5, 5],
     ];
     expect(labelLiftM({ x: 0, z: 0 }, [{ ring, height_m: 25 }], slope, 10, 14, 4)).toBe(24);
+  });
+});
+
+describe('light beam', () => {
+  it('is depth-tested, premultiplied and never writes NaN at its top', () => {
+    const material = createBeamMaterial();
+    expect(material.depthTest).toBe(true);
+    expect(material.depthWrite).toBe(false);
+    expect(material.blending).toBe(CustomBlending);
+    expect(material.blendSrc).toBe(OneFactor);
+    expect(material.blendDst).toBe(OneMinusSrcAlphaFactor);
+    // pow() and sqrt() of a negative remaining height are NaN, which drew black specks.
+    expect(material.fragmentShader).toMatch(/up = clamp\(1\.0 - vCorner\.y, 0\.0, 1\.0\)/);
+    expect(material.fragmentShader).not.toMatch(/sqrt\(up\)/);
+  });
+
+  it('stands its ribbons on the bases and keeps a warm orange core', () => {
+    const mesh = createBeamMesh([{ x: 3, y: 4, z: 5 }], { heightM: 80 });
+    expect(mesh.material.uniforms.uHeight.value).toBe(80);
+    const colour = mesh.material.uniforms.uCoreColour.value;
+    expect(colour.r).toBeGreaterThan(colour.g);
+    expect(colour.g).toBeGreaterThan(colour.b);
+    expect(Array.from(mesh.geometry.getAttribute('position').array.slice(0, 3))).toEqual([3, 4, 5]);
+  });
+
+  it('measures one pixel per metre of distance from the field of view', () => {
+    const camera = new PerspectiveCamera(60, 1, 0.1, 100);
+    expect(metresPerPixel(camera, 1000)).toBeCloseTo((2 * Math.tan(Math.PI / 6)) / 1000, 9);
   });
 });

@@ -13,7 +13,7 @@ import {
 } from 'three';
 import { createRng, hash2i, hashInt } from '../../../util/random';
 import { Landcover } from '../../format';
-import { heightAt, landcoverAt, type HeightGrid } from '../../heightfield';
+import { heightAt, isInside, landcoverAt, type HeightGrid } from '../../heightfield';
 import { Tile, tileRect } from './atlas';
 import { MeshBuilder, add, cross, mul, rgb, unit, type Rgb, type V3 } from './builder';
 import { Occ, type Occupancy } from './occupancy';
@@ -173,6 +173,8 @@ export function tuftsAround(
       const x = (i + (h & 1023) / 1023) * spacing;
       const z = (j + ((h >>> 10) & 1023) / 1023) * spacing;
       if (Math.hypot(x - cx, z - cz) > radius) continue;
+      // Outside the bay grid heights clamp to its edge: tufts there float in the sky as strips.
+      if (!isInside(grid, x, z)) continue;
       const cover = landcoverAt(grid, x, z);
       if (cover === Landcover.Sea || cover === Landcover.Sand) continue;
       const kind = groundClass(occupancy.zoneAt(x, z), cover);

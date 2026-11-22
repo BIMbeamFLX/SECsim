@@ -464,6 +464,14 @@ describe('placement on a synthetic slope', () => {
     for (const tuft of a) expect(occupancy.at(tuft.x, tuft.z) & Occ.Road).toBe(0);
   });
 
+  it('finds no tufts past the grid edge, where heights clamp and tufts would float', () => {
+    const half = grid.sizeX / 2;
+    const edge = tuftsAround(grid, occupancy, half - 10, 20, 30, 1.2, 3, 5000);
+    expect(edge.length).toBeGreaterThan(0);
+    for (const tuft of edge) expect(tuft.x).toBeLessThanOrEqual(half);
+    expect(tuftsAround(grid, occupancy, half + 200, 20, 30, 1.2, 3, 5000)).toHaveLength(0);
+  });
+
   it('mixes grass with blossoms and replaces ferns by grass on request', () => {
     const all = tuftsAround(grid, occupancy, 0, 20, 60, 0.6, 3, 50000);
     const kinds = new Set(all.map((tuft) => tuft.kind));
