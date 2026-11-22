@@ -214,29 +214,59 @@ values in `layout.py` (`RIDGE_*`).
   steeply (under Arieiro) the massif's foot therefore still shows above the crest.
 - Poiso pass: a 45 m saddle at x -450, z -4300 (crest about 1190 m there). The mountain road
   ER103/ER202 Monte - Poiso - Arieiro now has it as a via point and crosses the ridge there
-  (6.29 km, 9 hairpin hints, steepest 25 m step 0.46). No other road crosses the ridge.
+  (6.29 km, 9 hairpin hints, steepest 25 m step 0.46). It climbs the ridge's front face above
+  Monte (x 1.0 to 1.5 km) in hairpins; the road cuts (below) keep it on its graded line there.
+  No other road crosses the ridge.
 - The ridge reshapes the field smoothed at 100 m and adds the difference, so the relief
   texture stays. It fades out 40 to 240 m from every core, 500 m from the shore, 60 to 360 m
-  from the gorge floor lines and along x outside -4.7 .. 2.9 km.
+  from the gorge floor lines and along x outside -4.45 .. 2.9 km. The west end starts east of
+  ER104 Serra de Agua - Encumeada (x up to -4.54 km): with the fade from -4.7 km that link was
+  realigned (6.10 to 5.64 km), now it is unchanged. Only ER103/ER202 changes.
 
 | | round 5 | round 6 |
 |---|---|---|
 | Crest height | none | 891 to 1268 m |
-| Raised / lowered at most | | 363 / 275 m, 8.5 km² changed |
+| Raised / lowered at most | | 363 / 275 m, 8.1 km² changed |
 | Massif above the skyline from the bay (max) | 1.79 deg (over the gap face) | 1.76 deg (over the crest) |
 | Filler 150 m to 1.5 km behind the crest seen from the bay | 10.5 % | 7.0 % |
 | Gap window (0.5 x 1.5 km, rule 42 deg) | 41.8 deg | 41.3 deg |
 | Gap slope p50 / p90 / p99 | 32.1 / 44.4 / 51.9 deg | 31.2 / 44.2 / 52.3 deg |
 | Land, axis ratio, core deviation | 174.2 km², 2.11, 0.0 m | unchanged |
 
-Embankments (round 5 leftover): open road sections that lie above a dip of the relief get a fill
-up to 0.5 m under the deck, side slope 1:1.5, at most 15 m and never in a core
-(`bake.embank`). Open vertices more than 6 m above the ground: ring 21 to 5, spur 4 to 0,
-mountain 5 to 4; the 10 on real links lie inside cores and stay.
+Earthworks (`bake.earthworks`, never in a core). The client lays the deck on max(road, ground)
+and builds no earthworks, so a road under the ground follows the terrain instead of its grade
+and one over a dip floats.
+
+- Cut: where an open section lies under the ground (less than the 10 m tunnel cover, so no bore)
+  the ground is lowered to 0.3 m under the deck, faces 1:1, at most 25 m per node. A cut never
+  leaves the ground more than 2 m under another open road vertex (stacked hairpin legs share the
+  25 m grid nodes) or less than 3 m over a bore.
+- Fill: designed and real links over a dip get an embankment up to 0.5 m under the deck, side
+  slope 1:1.5, at most 15 m. Mountain roads get none: their line follows the terrain, and a fill
+  under one hairpin leg buried the leg below it.
+
+Open vertices off the ground (bilinear on the baked grid; buried more than 2 m / floating more
+than 6 m):
+
+| | round 5 | round 6 fill only | round 6 cut and fill |
+|---|---|---|---|
+| ring | 70 / 21 | 83 / 5 | 10 / 7 |
+| spur | 54 / 4 | 58 / 0 | 6 / 0 |
+| mountain | 76 / 5 | 291 / 4 | 15 / 11 |
+| real (in cores, untouched) | 96 / 10 | 96 / 10 | 94 / 10 |
+
+ER103/ER202 over the pass: 6 vertices buried more than 2 m (round 5: 20; deepest 3.1 m outside
+the Arieiro core, 5.5 m at the junction inside it), 1 floating. The drawn deck (max(road,
+ground)) has its steepest 25 m step at 0.56 (round 5: 0.51, the road's own line 0.46); 6 steps
+are steeper than 0.45 (round 5: 4), all on hairpin stacks where legs share grid nodes.
 
 Honest limits: the ridge works for the bay. From Monte it is the skyline and hides the massif;
 from the sea further out (z 4.5 km) the crest and the massif overlap more. The client's cloud
-belt (900 to 1400 m) now also sits on the crest and covers most of the ridge from the air.
+belt (900 to 1400 m) now also sits on the crest and covers most of the ridge from the air; the
+hard curved rim of the cloud deck seen from above the pass shows in the round 5 shot at the same
+spot, so it is a cloud rendering limit, not the ridge. From the sea off Funchal (x 1.5, z 1.5 km)
+the ridge changes about 1 % of the pixels: a thin front ridge, the massif still dominates.
+Whether that layering is enough is Felix's call.
 
 ## Coordinates (OSM-checked, 2026-11-21)
 
@@ -664,8 +694,8 @@ distance; fast travel as a teleport between station pairs.
   and the rules disagree over a whole core the core still shows: Paul da Serra (OSM grass on the
   plateau against forest on the designed slopes), Rabaçal (darker) and the summit (lighter heath).
 - Steeper filler, floating roads: after the relief transfer 21 open ring vertices lay more than
-  6 m above the terrain (v5: 12); round 6 fills embankments under them (5 left, where the gap is
-  deeper than 15 m). The client still lays the deck on max(road, ground).
+  6 m above the terrain (v5: 12); round 6 adds road cuts and embankments (7 left; buried open ring
+  vertices 70 to 10). The client still lays the deck on max(road, ground).
 - The summit core's south edge (z -4.8 km) has a kink in the heights (d2z about 10 m, as in v5);
   the curvature and openness maps show it as a straight east-west line about 5 km long.
 - Gap donor: the real relief is compressed up to about 3.9 times along the slope; round 5 adds

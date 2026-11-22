@@ -141,7 +141,7 @@ RIDGE_CREST: tuple[tuple[float, float, float], ...] = (
     (700.0, -4100.0, 9.7), (1600.0, -4000.0, 8.7), (2600.0, -3850.0, 7.3),
 )  # fmt: skip
 RIDGE_PASS = (-450.0, -4300.0, 45.0, 260.0)  # Poiso pass: x, z, saddle depth, half width (m)
-RIDGE_X_FADE = (-4700.0, -3700.0, 1700.0, 2900.0)  # ridge share 0 -> 1 -> 1 -> 0 along x
+RIDGE_X_FADE = (-4450.0, -3700.0, 1700.0, 2900.0)  # ridge share 0 -> 1 -> 1 -> 0 along x
 RIDGE_REACH_M = (1100.0, 900.0)  # the ridge reaches this far in front of / behind the crest
 RIDGE_FRONT_SLOPE = 0.62  # crest flanks far from the crest (m/m), front and back
 RIDGE_BACK_SLOPE = 0.80
@@ -262,3 +262,7 @@ NOTCH_RELIEF_M = 400.0  # corridor along such a link in which the relief yields
 EMBANK_BELOW_M = 0.5  # embankment under an open road over a dip: top this far under the deck
 EMBANK_SLOPE = 0.67  # embankment side slope (1:1.5)
 EMBANK_MAX_M = 15.0  # deeper gaps under an open road get no fill
+CUT_BELOW_M = 0.3  # road cut: the ground is lowered this far under the deck of an open road
+CUT_SLOPE = 1.0  # cut face slope (1:1, 45 deg)
+CUT_HOLD_M = 2.0  # a cut leaves the ground at most this far under any other open road vertex
+CUT_MAX_M = 25.0  # no node is cut deeper (the uphill node of a cell on a steep cross slope)
