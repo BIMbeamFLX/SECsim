@@ -47,13 +47,18 @@ export const BACKDROP_PALETTE = {
   /** Dry grass and bare soil of terraced plots near the bay. */
   dry: [0.46, 0.43, 0.29],
   soil: [0.4, 0.31, 0.22],
-  rock: [0.38, 0.35, 0.33],
-  rockRed: [0.44, 0.29, 0.22],
+  /**
+   * Bare basalt, dark grey-brown; red-brown only high up, where the tuff beds crop out. Blue
+   * stays below green: under the blue sky light a warm grey with equal green and blue turns
+   * mauve, which read as pink rock from afar.
+   */
+  rock: [0.28, 0.27, 0.23],
+  rockRed: [0.35, 0.26, 0.17],
   basalt: [0.17, 0.16, 0.16],
   /** Cliff faces: grey basalt flows, their dark joints and red-brown tuff between them. */
-  cliffBasalt: [0.36, 0.34, 0.32],
-  cliffDark: [0.2, 0.19, 0.185],
-  tuff: [0.5, 0.33, 0.24],
+  cliffBasalt: [0.28, 0.27, 0.235],
+  cliffDark: [0.15, 0.145, 0.125],
+  tuff: [0.4, 0.28, 0.17],
   ochre: [0.48, 0.42, 0.33],
   seabed: [0.1, 0.2, 0.26],
   urban: [0.5, 0.49, 0.45],
@@ -281,7 +286,8 @@ vec3 bdCoverColour(vec3 c, vec3 p, inout vec3 n, float rasterNy, float footprint
   vec3 heath = mix(${glslColour(P.upland)}, ${glslColour(P.heath)}, g.nMid);
   vec3 upland = mix(pasture, heath, smoothstep(650.0, 1150.0, g.band)) * (0.8 + 0.4 * g.nFine);
   vec3 rock = mix(${glslColour(P.rock)}, ${glslColour(P.rockRed)},
-    0.35 * smoothstep(0.4, 0.7, g.nLow)) * (0.75 + 0.45 * g.nFine);
+    0.35 * smoothstep(0.4, 0.7, g.nLow) * smoothstep(800.0, 1400.0, p.y)) *
+    (0.75 + 0.45 * g.nFine);
   // The forest classes cover steep slopes too; only cliffs stay bare, and under laurel or
   // planted forest only some of them (the filler is steeper than the real island).
   float cliff = smoothstep(0.56, 0.44, rasterNy + (g.nMid - 0.5) * 0.2) *
@@ -348,6 +354,8 @@ vec3 bdCliff(vec3 p, float footprint, BdGround g, float wall) {
     smoothstep(0.3, 0.62, secNoise2(p.xz / 170.0 + layer * 0.004 + 3.7));
   float patches = smoothstep(0.3, 0.7, g.nMid * 0.6 + g.nLow * 0.4);
   float share = mix(patches * 0.3, mix(0.2, tuffBand, near) * (0.4 + 0.45 * g.nLow), wall);
+  // Red tuff beds belong to the summit massif; lower walls are mostly grey basalt flows.
+  share *= mix(0.35, 1.0, smoothstep(500.0, 1200.0, p.y));
   vec3 rock = mix(basalt, tuff, share);
   rock *= 1.0 - 0.14 * smoothstep(0.74, 0.96, ledges) * fine * wall;
   return rock;
