@@ -292,7 +292,8 @@ floated more than 6 m over the ground where the gap was deeper than the 15 m emb
   designed vertex still more than 2 m under the ground, and a viaduct vertex under the ground
   (a short bore run merged into a viaduct), becomes a cut-and-cover gallery.
 - **Client** (`expressway.ts`): mountain roads 7 m wide; open designed and mountain roads more
-  than 0.8 m over the ground get a stone retaining wall down into it; straight ribbon runs
+  than 0.8 m over the ground get a stone retaining wall down into it (changed by the fixes
+  below: per side, from 1.2 m); straight ribbon runs
   collapse to their ends (1.5 m / 0.4 m tolerance), so the low tier stays in its road budget
   (15.5k of 16k triangles).
 
@@ -302,7 +303,7 @@ floated more than 6 m over the ground where the gap was deeper than the 15 m emb
 | ER104 Serra de Agua - Encumeada | 6.10 / 8.29 km / 0.52 / 3 | 7.84 km / 0.12 / 0 / 0 / 1.8 km |
 | ER110 Encumeada - Paul da Serra | 3.35 / 6.85 km / 0.74 / 1 | 7.73 km / 0.12 / 0 / 1 / 1.4 km |
 | ER105 Paul da Serra - Rabacal | 2.28 / 2.33 km / 0.24 / 1 | 2.24 km / 0.12 / 0 / 0 / 0 |
-| Prazeres - Rabacal road | 6.46 / 8.77 km / 0.41 / 7 | 11.29 km / 0.25 in the Rabacal core / 5 / 1 / 1.1 km |
+| Prazeres - Rabacal road | 6.46 / 8.77 km / 0.41 / 7 | 11.29 km / 0.25 (wrong: also 0.22 outside the cores, see the fixes) / 5 / 1 / 1.1 km |
 
 Checks against the baked heights (bilinear, `road_checks`; free = no grid node in a core):
 
@@ -325,6 +326,68 @@ ER103/ER202 crosses the trough behind the front ridge on a 1.35 km viaduct up to
 and ER104 now climbs a side ridge instead of the gorge head (7.8 km). The mountain roads lie
 in the cloud belt, so from the air they show through mist; outside the bay they are far
 meshes only (the scooter stays in the bay), so a rider-eye view there shows the coarse terrain.
+
+### Round 7 fixes (review)
+
+The review found road breaks in the far mesh, a viaduct of 1.35 km up to 52 m high running along
+an open slope on ER103/ER202, 4 mountain vertices over 2 m under the ground at the VE4 portals
+near Encumeada, and a wrong claim above: the Prazeres - Rabacal road had 25 m steps over 0.15
+outside every core too (vertex 0 at the Ponta do Pargo end 0.22, vertices 21 and 327), and 2 of
+its 5 hints lay outside the core; `road_checks.mountain` reported 4 free steps over 0.15, 7 hints
+and a free deck maximum of 0.398 for the class.
+
+- **Viaducts along a slope came from the earthworks**, not only the alignment: a cut lowered
+  all four grid nodes of a vertex to the road, so on a 1:1 cross slope the downhill node stayed
+  25 m low, the bilinear ground under the road dropped by half of that and `settle_decks` turned
+  the road into a bridge over its own trench. A cut now lowers only the nodes over the road, by
+  one common amount, until the bilinear ground meets the road (`bake.node_levels`); a fill
+  raises only the nodes under it. A node a road needs keeps that level against the cut face or
+  embankment slope of another road (before, the cut face of a lower leg could undercut the leg
+  above it).
+- **Alignment** (`switchback.py`): 32 headings (every step of up to 3 cells, within 9.3 deg of
+  any contour, so a leg holds 12 % on faces up to about 0.75), and the grade of a move is the
+  steeper of the smoothed field and the raw nodes (the smoothing hid a rise of 45 m over 75 m
+  at the old hairpin at vertex 408). The summit block behind the front ridge is 0.6 to 1.0 steep on every
+  side; with 16 headings the line climbed it 40 to 50 m over the ground.
+- **Benches** (`roads.bench_offsets`): a mountain vertex still more than 2 m off the ground
+  moves sideways (up to 80 m, never within 32 m of another leg, the offset changing by at most
+  0.6 per metre along the road) onto the slope at its road height; four passes of shift,
+  smooth, resample and grade.
+- **Core pins**: a mountain vertex lies on the terrain where the bilinear ground comes mostly
+  (half or more) from core nodes; a vertex that only grazes a core corner is graded like the
+  rest (ER110 had a pinned 0.18 step there).
+- **Client** (`expressway.ts`, `tiles.ts`): roads are built after the tile plan and sit on the
+  terrain as it is rendered (the planned strides and the cell diagonal, `renderedHeight`), never
+  under the raster; an open road lies on the higher of its line and the ground under both deck
+  edges, both ends of a segment are lifted where the ground at its middle would rise through the
+  ribbon, and a retaining wall stands only on the side whose ground lies more than 1.2 m under
+  the road. Piers grow by 6 % of their height (a 50 m pier is about 6 m thick). Real links get
+  walls too. The low tier stays in its road budget: 15.8k of 16k triangles.
+
+| Mountain road | before the fixes: length / viaduct / max height | after: length / viaduct / max height / turns |
+|---|---|---|
+| ER103/ER202 Monte - Poiso - Arieiro | 11.49 km / 1.95 km / 52 m | 16.14 km / 0 / - / 2 |
+| ER104 Serra de Agua - Encumeada | 7.84 km / 1.78 km / 34 m | 11.54 km / 0 / - / 0 |
+| ER110 Encumeada - Paul da Serra | 7.73 km / 1.40 km / 26 m | 9.49 km / 0 / - / 1 |
+| ER105 Paul da Serra - Rabacal | 2.24 km / 0 / - | 2.11 km / 0 / - / 0 |
+| Prazeres - Rabacal road | 11.29 km / 1.05 km / 25 m | 14.52 km / 0.25 km / 7 m / 3 |
+
+| `road_checks.mountain` | before the fixes | after |
+|---|---|---|
+| free deck steps over 0.15 | 4 | 0 |
+| free deck maximum | 0.398 | 0.136 |
+| hairpin hints | 7 | 4 (all ER103/ER202 in the summit core, on real terrain) |
+| open vertices over 2 m under / over 6 m above the ground [free, core] | [4, 0] / [0, 0] | [0, 0] / [0, 0] |
+| ring, spur, real | unchanged | unchanged |
+| network: mountain km | 40.6 | 53.8 |
+
+Honest limits: the mountain roads are longer (53.8 km instead of 40.6; ER103/ER202 16.1 km,
+about 16 min by scooter at 60 km/h), the price of 12 % on a compact island with steep faces;
+whether that is too long is Felix's call. The legs are still wide loops on the 25 m grid, not
+tight stacked hairpins. The scooter stays clamped to the detailed bay, so there is no on-scooter
+shot on a mountain road: the roads outside the bay are far meshes on the 25 m terrain, and a
+rider-eye photo there shows that coarse, misty terrain. Riding them needs a playable world
+outside the bay, which is not part of this round.
 
 ## Coordinates (OSM-checked, 2026-11-21)
 

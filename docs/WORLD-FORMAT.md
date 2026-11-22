@@ -262,8 +262,8 @@ The Funchal patch has offset 0/0, so bay coordinates are valid there unchanged. 
     (such a stretch next to a bore). `road_y` of a `tunnel` vertex lies
     at least 3 m under the terrain, always. Real links are graded to at most 10 % between the
     junction heights (OSM tunnels and bridges straight between their open ends). Mountain roads
-    run on a switchback alignment and are graded to 12 %; inside a core (and where a grid node
-    around the vertex lies in one) they lie on the terrain. `turns` lists their switchback
+    run on a switchback alignment and are graded to 12 %; inside a core (where the ground of
+    the vertex comes mostly from core nodes) they lie on the terrain. `turns` lists their switchback
     turns (over 150 deg within 100 m). `hairpins` marks every stretch that still rises faster
     than 12 % over 100 m, with the driven length it would need at 12 % (`drive_m` of the link
     counts them); after round 7 they only remain where a mountain road lies on core terrain.
