@@ -13,6 +13,38 @@ const SHADE_SCALES = [
 
 /** The cloud cover is evaluated on every n-th node and interpolated in between. */
 const COVER_STEP = 4;
+/**
+ * Box blur radius of the sampled cover, in samples (COVER_STEP nodes each). The orographic
+ * terms tear the cover along every ridge and gully of a slope; unblurred, that comb shows on
+ * the ground mist as streaks down the fall line when the slope is seen from above.
+ */
+export const COVER_BLUR = 2;
+
+/** Separable box blur of a cols x rows field, radius in cells, clamped at the edges. */
+export function blurField(
+  field: Float32Array,
+  cols: number,
+  rows: number,
+  radius: number,
+): Float32Array {
+  if (radius <= 0) return field.slice();
+  const pass = (src: Float32Array, along: number, across: number, stride: number,
+    step: number): Float32Array => {
+    const out = new Float32Array(src.length);
+    for (let b = 0; b < across; b += 1) {
+      for (let a = 0; a < along; a += 1) {
+        let sum = 0;
+        for (let k = -radius; k <= radius; k += 1) {
+          const at = Math.min(Math.max(a + k, 0), along - 1);
+          sum += src[b * stride + at * step];
+        }
+        out[b * stride + a * step] = sum / (2 * radius + 1);
+      }
+    }
+    return out;
+  };
+  return pass(pass(field, cols, rows, cols, 1), rows, cols, 1, cols);
+}
 
 /** Summed-area table with one extra leading row and column. */
 function integral(grid: BackdropGrid): Float64Array {
@@ -67,12 +99,13 @@ function boxMean(
 /**
  * RGBA8 pixels, one per node, row 0 = north: R and B hold normal x and z as n * 0.5 + 0.5
  * (y follows from unit length), G the cloud cover from cover(x, z) in 0..1 (sampled every
- * COVER_STEP nodes), A the valley
+ * COVER_STEP nodes, blurred by COVER_BLUR samples), A the valley
  * shade (255 = open ground or ridge, lower = enclosed valley).
  */
 export function buildReliefPixels(
   grid: BackdropGrid,
   cover: (x: number, z: number) => number = () => 0,
+  blur: number = COVER_BLUR,
 ): Uint8Array {
   const pixels = new Uint8Array(grid.cols * grid.rows * 4);
   const table = integral(grid);
@@ -86,6 +119,7 @@ export function buildReliefPixels(
       coarse[j * coverCols + i] = Math.min(Math.max(cover(x, z), 0), 1);
     }
   }
+  const smooth = blurField(coarse, coverCols, coverRows, blur);
   for (let row = 0; row < grid.rows; row += 1) {
     for (let col = 0; col < grid.cols; col += 1) {
       const height = grid.heights[row * grid.cols + col];
@@ -112,8 +146,8 @@ export function buildReliefPixels(
       const fz = row / COVER_STEP - j;
       const at = j * coverCols + i;
       const clouds =
-        (coarse[at] * (1 - fx) + coarse[at + 1] * fx) * (1 - fz) +
-        (coarse[at + coverCols] * (1 - fx) + coarse[at + coverCols + 1] * fx) * fz;
+        (smooth[at] * (1 - fx) + smooth[at + 1] * fx) * (1 - fz) +
+        (smooth[at + coverCols] * (1 - fx) + smooth[at + coverCols + 1] * fx) * fz;
       const o = (row * grid.cols + col) * 4;
       pixels[o] = Math.round(nx * 127.5 + 127.5);
       pixels[o + 1] = Math.round(clouds * 255);

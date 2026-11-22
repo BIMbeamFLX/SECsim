@@ -156,6 +156,11 @@ export const STRATA_M = { banks: 38, ledges: 11 } as const;
 export const MIST_NEAR_M = { start: 120, end: 1500 } as const;
 /** Mist taken away when the ground is seen from above: view elevation (sine) and share. */
 export const MIST_STEEP = { start: 0.25, end: 0.7, share: 0.65 } as const;
+/**
+ * Shift of the mist noise per metre of height (x, z): a steep slope crosses the wisps as a flat
+ * one does, instead of smearing them into streaks along its fall line.
+ */
+export const MIST_SHEAR = { x: 0.8, z: 0.6 } as const;
 /** Ground deeper than this below sea level is not drawn; the sea layer covers it, metres. */
 const SUBMERGED_CUT_M = 2.5;
 
@@ -262,9 +267,12 @@ float bdMist(vec3 p, float band, float cover) {
     smoothstep(${MIST_STEEP.start.toFixed(2)}, ${MIST_STEEP.end.toFixed(2)}, toCamera.y / range);
   float mist = inBand * cover * cover * uBdCloud.z * seen;
   if (mist > 0.002) {
-    // Wisps at two scales: banks of a kilometre torn into shreds of a few hundred metres.
-    mist *= mix(0.45, 1.0, smoothstep(0.35, 0.75, secFbm2(p.xz / 900.0 + 13.0))) *
-      mix(0.55, 1.0, smoothstep(0.3, 0.7, secFbm2(p.xz / 260.0 + 41.0)));
+    // Wisps at two scales: banks of a kilometre torn into shreds of a few hundred metres. The
+    // height shifts the noise too: on a steep face seen from above, a pattern of x and z alone
+    // would stretch down the fall line into streaks like smoke.
+    vec2 q = p.xz + vec2(${MIST_SHEAR.x.toFixed(2)}, ${MIST_SHEAR.z.toFixed(2)}) * p.y;
+    mist *= mix(0.45, 1.0, smoothstep(0.35, 0.75, secFbm2(q / 900.0 + 13.0))) *
+      mix(0.55, 1.0, smoothstep(0.3, 0.7, secFbm2(q / 260.0 + 41.0)));
   }
   return mist;
 }
