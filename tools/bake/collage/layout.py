@@ -266,3 +266,17 @@ CUT_BELOW_M = 0.3  # road cut: the ground is lowered this far under the deck of 
 CUT_SLOPE = 1.0  # cut face slope (1:1, 45 deg)
 CUT_HOLD_M = 2.0  # a cut leaves the ground at most this far under any other open road vertex
 CUT_MAX_M = 25.0  # no node is cut deeper (the uphill node of a cell on a steep cross slope)
+# Switchbacks of the mountain roads (switchback.py, round 7).
+SWITCHBACK_GRADE = 0.09  # terrain grade along a move above which the move gets dearer
+SWITCHBACK_STEEP = 0.13  # and much dearer above this
+SWITCHBACK_MAX_TURN = 3  # heading steps (of 16) a move may turn
+SWITCHBACK_TURN_M = 2.0  # turn cost: this times the heading steps squared (m)
+SWITCHBACK_TURN_SLOPE = 2.0  # sharper turns: times 1 + this x the terrain slope at the turn
+SAME_LEG_M = 60.0  # road vertices closer than this along their link belong to one leg
+SWITCHBACK_MARGIN_M = 1500.0  # search box around the link's points
+SWITCHBACK_COUNTER = 20.0  # cost per metre of height lost against the climb (m)
+SWITCHBACK_VIA_M = 150.0  # a via point counts as passed within this distance
+SWITCHBACK_CORE_FACTOR = 3.0  # off the real road inside a core (no earthworks there)
+SWITCHBACK_SMOOTH = 3  # Chaikin passes on the graded alignment
+BRIDGE_GAP_M = 6.0  # an open designed or mountain road this far over the ground is a bridge
+PORTAL_BURY_M = 2.0  # an open designed road this far under the ground next to a bore: gallery
