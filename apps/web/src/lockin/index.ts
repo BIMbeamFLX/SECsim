@@ -51,6 +51,12 @@ export const NUDGE_S = 180;
 /** The deadline clock starts here and runs ten times too fast (§1). */
 const CLOCK_START_S = 3599;
 const CLOCK_RATE = 10;
+/** The wall each beat of the show draws as a panel: the room is the demo. */
+const BEAT_WALL: Partial<Record<string, Wall>> = {
+  'beat-key': 'east',
+  'beat-ledger': 'west',
+  'beat-coins': 'south',
+};
 /** Longest log kept in the save. */
 const MAX_LOG = 4000;
 /** Reach from the annex's courtyard wall, metres. */
@@ -250,7 +256,7 @@ export function createLockin(options: LockinOptions): Lockin {
       selected,
       panel,
       confirm: confirm?.model ?? null,
-      lines: lines.slice(-4),
+      lines: lines.slice(-3),
       toast,
       clock: clockText(),
       reveal,
@@ -264,6 +270,7 @@ export function createLockin(options: LockinOptions): Lockin {
             zaps: show.zaps,
             result: showResult(show),
             icons,
+            panel: BEAT_WALL[show.step] ?? null,
           }
         : null,
     });
@@ -589,9 +596,8 @@ export function createLockin(options: LockinOptions): Lockin {
     open: () => open(false),
     close,
     examine: (target) => {
-      const out = run({ type: 'examine', target });
       wall = wallOf(target);
-      return out;
+      return run({ type: 'examine', target });
     },
     use: (item, target) => run({ type: 'use', item, target }),
     combine: (a, b) => run({ type: 'combine', a, b }),

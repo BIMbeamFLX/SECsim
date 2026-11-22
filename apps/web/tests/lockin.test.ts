@@ -458,7 +458,7 @@ describe('lock-in texts', () => {
     ];
     for (const file of files) {
       readFileSync(file, 'utf8')
-        .split('\n')
+        .split(/\r?\n/)
         .forEach((line, i) => {
           expect(line.length, `${file.pathname.split('/').pop()}:${i + 1}`).toBeLessThanOrEqual(
             100,

@@ -49,6 +49,8 @@ export interface ShowModel {
   zaps: number;
   result: ShowResult | null;
   icons: readonly string[];
+  /** The wall a beat shows as a comic panel of your room, or null. */
+  panel: Wall | null;
 }
 
 /** Everything the view draws. */
@@ -176,7 +178,7 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
     return {
       icons: m.icons,
       lamps: LAMPS.map((lamp) => s.solved[lamp] !== null),
-      board: s.solved.key ? [] : onBoard,
+      board: onBoard,
       boxOpen: s.box,
       ropeDown: s.brewed,
       printerFull: !s.held.includes('printed') && s.solved.coins === null,
@@ -253,7 +255,7 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
       '<p class="li-sign">Signed: Captain</p>' +
       row('Pattern printed on it:', printSvg(m.icons, printed, 24)) +
       (gone || s.solved.key
-        ? '<p class="li-dim">Not on the board.</p>'
+        ? dim(s.solved.key ? 'KEY is green. The board is done.' : 'Not on the board.')
         : button('Take', `data-act="${act({ type: 'examine', target: `note-${id}` })}"`)) +
       '</div>'
     );
@@ -276,9 +278,9 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
       .map(
         (digit, i) =>
           '<div class="li-wheel">' +
-          button('&#9650;', `data-spin="${lock}:${i}:1" aria-label="Up"`, 'li-small') +
+          button('▲', `data-spin="${lock}:${i}:1" aria-label="Up"`, 'li-small') +
           `<span class="li-digit" tabindex="0" data-wheel="${lock}:${i}">${digit}</span>` +
-          button('&#9660;', `data-spin="${lock}:${i}:-1" aria-label="Down"`, 'li-small') +
+          button('▼', `data-spin="${lock}:${i}:-1" aria-label="Down"`, 'li-small') +
           '</div>',
       )
       .join('');
@@ -421,9 +423,9 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
       `<div class="li-stage" data-colour="${colour(m, m.wall) ? 1 : 0}" ` +
       `data-reveal="${m.reveal ? 1 : 0}" data-selected="${m.selected ? 1 : 0}" ` +
       `title="${esc(label)}">${wallSvg(m.wall, wallModel(m))}</div>` +
-      button('&#9664;', 'data-turn="-1" aria-label="Turn left"', 'li-turn li-left') +
-      button('&#9654;', 'data-turn="1" aria-label="Turn right"', 'li-turn li-right') +
-      `<div class="li-lines" ${LIVE}>${m.lines.map(bubble).join('')}</div>` +
+      button('◀', 'data-turn="-1" aria-label="Turn left"', 'li-turn li-left') +
+      button('▶', 'data-turn="1" aria-label="Turn right"', 'li-turn li-right') +
+      `<div class="li-lines" ${LIVE}>${m.confirm ? '' : m.lines.map(bubble).join('')}</div>` +
       (m.toast ? `<div class="li-toast">${bubble(m.toast)}</div>` : '') +
       `<div class="li-bottom">${inventory(m)}<div class="li-help">` +
       button('? Hint', 'data-help="hint"') +
@@ -448,6 +450,11 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
     );
   }
 
+  /** The room as the beat panel draws it: in colour, with the show's icons. */
+  function beatModel(m: ViewModel, show: ShowModel): WallModel {
+    return { ...wallModel(m), icons: show.icons };
+  }
+
   function showHtml(m: ViewModel): string {
     const show = m.show;
     if (!show) return '';
@@ -460,8 +467,10 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
           .slice(1)
           .map((line) => `<p><i>${esc(line.text)}</i></p>`)
           .join('')
-      : `<div class="li-screen-title">PROOF OF COFFEE</div>` +
-        `${printSvg(show.icons, KEYS.you.print, 40)}` +
+      : (show.panel
+          ? `<div class="li-screen-panel">${wallSvg(show.panel, beatModel(m, show))}</div>`
+          : `<div class="li-screen-title">PROOF OF COFFEE</div>` +
+            printSvg(show.icons, KEYS.you.print, 40)) +
         show.lines
           .map(
             (line) =>
@@ -476,7 +485,11 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
       `<div class="li-lines" ${LIVE}>${show.said.map(bubble).join('')}</div>` +
       `<div class="li-bottom li-choices">${show.choices
         .map((label, i) =>
-          button(`${i + 1} · ${label}`, `data-choice="${i}"`, i === 0 ? 'li-primary' : ''),
+          button(
+            label.includes(' · ') ? label : `${i + 1} · ${label}`,
+            `data-choice="${i}"`,
+            i === 0 ? 'li-primary' : '',
+          ),
         )
         .join('')}</div>`
     );
