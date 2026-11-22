@@ -119,6 +119,28 @@ corepack pnpm dev                                          # http://localhost:51
 | `apps/web/public/models/` | Scooter and character files (committed), see `CREDITS.md` there | Scooter licence: page URL still missing |
 | `tools/mood.py` | Builds the moodsheet artboards and is the source of the JSON data | Ran in the cloud sandbox |
 
+## Build status
+
+Branch `feat/walkable-bay`. The playable snapshot runs on http://localhost:5231
+(`G:\Github\_secsim-snapshot`, `vite preview`).
+
+Round 6 (2026-11-22) brought:
+
+- **Tone:** cypherpunk pirate lines for NPCs, objectives, HUD, table tennis and the shelf
+  (`docs/TONE.md`). BrainOrb and Franchovy take over the flatmate lines.
+- **Assets:** asset round 1 in the bay (street, harbour, crowd, traffic, Monte, cowork tech),
+  cast figures for passers-by and the intro office, BitBlitBoi and Shadrach on the harbour
+  quay. Figures are no longer in git: `VITE_ASSET_BASE` points the client at an asset host,
+  `tools/assets/own.py` installs the 18 own GLBs. See `docs/ASSETS.md`.
+- **Image:** contrast adaptive sharpening, 8x MSAA on high, anisotropic filtering on every
+  tier; a quality switch is about 0.6 s faster (pier plans cached, programs linked early).
+- **World:** a front ridge between Funchal and the summit with the Poiso pass, road cuts and
+  embankments in the collage bake (`docs/WORLD-COLLAGE.md`, round 6).
+
+Checks at the merge: 87 vitest files (1159 tests), 287 pytest tests, typecheck and production
+build clean; headless Chrome at medium: bay 523, Old Town 297, Monte 516 draw calls, 6.9 ms
+median frame (144 Hz cap, RTX 4080 laptop).
+
 ## Artifacts outside the repo
 
 - Concept document: https://claude.ai/artifact/X3gtdfQU9NX2foD3WYVvLf
