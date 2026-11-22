@@ -37,7 +37,34 @@ export const EXPRESSWAY = {
   mouthHeightM: 7,
   /** Lift of ribbons on the ground against z-fighting with the coarse terrain. */
   groundLiftM: 0.8,
+  /** Low guard wall on the downhill side and on decks: height above the road, thickness. */
+  parapetM: 0.75,
+  parapetThickM: 0.35,
+  /** The downhill side gets a guard wall where the ground this far out lies this far down. */
+  guardProbeM: 4,
+  guardDropM: 2,
+  /**
+   * Rock cut on the uphill side where the slope rises from the road: the ground at the far row
+   * lies more than cutRiseM above the road top, or the ground cutProbeM out does by more than
+   * cutRiseM / cutProbeShare (slopes of about 17 degrees and steeper). A steep face up to at most
+   * cutFaceM over the road at the near row, never above the slope behind it, then a band of rock
+   * up the slope to the far row.
+   */
+  cutRowsM: [0.6, 4],
+  cutRiseM: 1,
+  cutProbeM: 8,
+  cutProbeShare: 0.6,
+  cutFaceM: 1.8,
+  /** Lift of the cut face over the terrain it covers. */
+  cutLiftM: 0.3,
 } as const;
+
+/**
+ * Third vertex attribute of the far road mesh (aRoad): along (m from the link start), across
+ * (m from the centre line, signed) and a kind: the half width of the carriageway on asphalt
+ * (> 0), ROAD_KIND.structure on concrete and walls, ROAD_KIND.rock on cut faces.
+ */
+export const ROAD_KIND = { structure: 0, rock: -1 } as const;
 
 /**
  * Bends sharper than this per vertex are rounded with extra vertices on a Catmull-Rom curve,
@@ -61,6 +88,11 @@ const COLOURS = {
   portal: [0.4, 0.38, 0.34],
   mouth: [0.004, 0.004, 0.005],
   wall: [0.2, 0.19, 0.17],
+  /** Guard walls: whitewashed concrete and stone, a little lighter on the cap. */
+  parapet: [0.34, 0.33, 0.3],
+  parapetCap: [0.42, 0.41, 0.38],
+  /** Basalt of the road cuts. */
+  cut: [0.06, 0.058, 0.053],
 } as const;
 
 type Rgb = readonly [number, number, number];
@@ -69,6 +101,8 @@ type Rgb = readonly [number, number, number];
 export interface ExpresswayArrays {
   positions: Float32Array;
   colors: Float32Array;
+  /** aRoad per vertex: along, across, kind (see ROAD_KIND). */
+  road: Float32Array;
   indices: Uint32Array;
 }
 
@@ -78,21 +112,44 @@ export interface ExpresswayOptions {
   bay: { halfX: number; halfZ: number };
   /** Ground height of the island at (x, z). */
   groundAt(x: number, z: number): number;
+  /**
+   * Lowest drawn ground at (x, z) where two surfaces meet (the raster and the coarser rendered
+   * tiles): wall feet reach down to it, so a wall never ends in the air over a coarse tile.
+   * groundAt when omitted.
+   */
+  floorAt?(x: number, z: number): number;
   /** Draw core main roads up to this rank; -1 draws none. */
   localRank: number;
   /** Round sharp bends (roundBends); off on the low tier, where it costs too many triangles. */
   roundBends?: boolean;
+  /** Guard walls and rock cuts (RoadFurniture); full by default. */
+  furniture?: RoadFurniture;
 }
+
+/**
+ * Guard walls and rock cuts per tier: full (every link, walls with a cap, cuts with a face and a
+ * band up the slope), lite (mountain roads only, a plain wall face and a single rock band: about
+ * a third of the triangles) or none.
+ */
+export type RoadFurniture = 'full' | 'lite' | 'none';
 
 class Writer {
   readonly positions: number[] = [];
   readonly colors: number[] = [];
+  readonly road: number[] = [];
   readonly indices: number[] = [];
 
-  vertex(x: number, y: number, z: number, c: Rgb): number {
+  vertex(x: number, y: number, z: number, c: Rgb, along = 0, across = 0,
+    kind: number = ROAD_KIND.structure): number {
     this.positions.push(x, y, z);
     this.colors.push(c[0], c[1], c[2]);
+    this.road.push(along, across, kind);
     return this.positions.length / 3 - 1;
+  }
+
+  /** Two triangles between the vertex pairs (a0, a1) and (b0, b1). */
+  strip(a0: number, a1: number, b0: number, b1: number): void {
+    this.indices.push(a0, b0, a1, a1, b0, b1);
   }
 
   /** Quad a-b-c-d; the winding is chosen so the face looks towards outward. */
@@ -215,6 +272,7 @@ export function buildExpressway(roads: CollageRoads, options: ExpresswayOptions)
   const w = new Writer();
   const E = EXPRESSWAY;
   const { bay, groundAt } = options;
+  const floorAt = options.floorAt ?? groundAt;
   const round = (points: Float32Array, stride: 2 | 3): ReturnType<typeof roundBends> =>
     options.roundBends === false
       ? { points, source: Int32Array.from({ length: points.length / stride }, (_, i) => i) }
@@ -303,9 +361,89 @@ export function buildExpressway(roads: CollageRoads, options: ExpresswayOptions)
       if (edgeL[i] < free) footL[i] = edgeL[i] - E.wallFootM;
       if (edgeR[i] < free) footR[i] = edgeR[i] - E.wallFootM;
     }
-    const keep = ribbonVertices(p, section, top, footL, footR);
-    let previous: { l: number; r: number; deck: boolean; left: boolean; right: boolean } | null =
-      null;
+    // Guard walls on the downhill side of open roads and on both sides of decks; rock cuts on
+    // the uphill side where the slope rises steeply from the edge. NaN where there is none.
+    const guardL = new Float32Array(count).fill(Number.NaN);
+    const guardR = new Float32Array(count).fill(Number.NaN);
+    const cutL = new Float32Array(count).fill(Number.NaN);
+    const cutR = new Float32Array(count).fill(Number.NaN);
+    const cutMidL = new Float32Array(count).fill(Number.NaN);
+    const cutMidR = new Float32Array(count).fill(Number.NaN);
+    const along = new Float32Array(count);
+    for (let i = 1; i < count; i += 1) {
+      along[i] = along[i - 1] + Math.hypot(p[i * 3] - p[i * 3 - 3], p[i * 3 + 1] - p[i * 3 - 2]);
+    }
+    const furniture = options.furniture ?? 'full';
+    const lite = furniture === 'lite';
+    if (furniture === 'full' || (lite && link.kind === 'mountain')) {
+      const [nearM, farM] = E.cutRowsM;
+      for (let i = 0; i < count; i += 1) {
+        if (Number.isNaN(top[i])) continue;
+        if (section[i] !== SECTION.road) {
+          if (!lite) {
+            guardL[i] = 0;
+            guardR[i] = 0;
+          }
+          continue;
+        }
+        const x = p[i * 3];
+        const z = p[i * 3 + 1];
+        const [ux, uz] = directionAt(p, 3, i, count);
+        for (const side of [1, -1]) {
+          // Left of the direction is (-uz, ux).
+          const ox = -uz * side;
+          const oz = ux * side;
+          const at = (d: number): number => groundAt(x + ox * (half + d), z + oz * (half + d));
+          // Downhill only: a wall foot on the uphill side (where a ridge lifts the road)
+          // gets no guard.
+          const foot = side === 1 ? footL[i] : footR[i];
+          const drop = top[i] - at(E.guardProbeM);
+          if (drop > E.guardDropM || (!Number.isNaN(foot) && drop > E.groundLiftM)) {
+            (side === 1 ? guardL : guardR)[i] = 0;
+            continue;
+          }
+          const far = at(farM);
+          const rise = Math.max(far - top[i], (at(E.cutProbeM) - top[i]) * E.cutProbeShare);
+          if (rise > E.cutRiseM) {
+            // The face stops below the slope behind it, so a low cut does not stand as a step.
+            const face = Math.max(at(nearM) + E.cutLiftM,
+              Math.min(top[i] + E.cutFaceM, far + E.cutLiftM - 0.2));
+            (side === 1 ? cutMidL : cutMidR)[i] = face;
+            (side === 1 ? cutL : cutR)[i] = Math.max(far + E.cutLiftM, face + 0.2);
+          }
+        }
+      }
+    }
+    // Cuts and guard walls keep their stations: a run collapses only where they match too.
+    const keep = ribbonVertices(p, section, top, footL, footR, cutMidL, cutMidR, cutL, cutR,
+      guardL, guardR);
+    // Wall feet of the drawn stations go down to the lowest drawn ground (after the runs are
+    // chosen, so the low tier keeps its road triangles): no wall ends in the air.
+    for (let i = 0; i < count; i += 1) {
+      if (!keep[i] || Number.isNaN(top[i]) || section[i] !== SECTION.road) continue;
+      const x = p[i * 3];
+      const z = p[i * 3 + 1];
+      const [ux, uz] = directionAt(p, 3, i, count);
+      if (!Number.isNaN(footL[i])) {
+        footL[i] = Math.min(footL[i], floorAt(x - uz * half, z + ux * half) - E.wallFootM);
+      }
+      if (!Number.isNaN(footR[i])) {
+        footR[i] = Math.min(footR[i], floorAt(x + uz * half, z - ux * half) - E.wallFootM);
+      }
+    }
+    type Station = {
+      l: number;
+      r: number;
+      deck: boolean;
+      left: boolean;
+      right: boolean;
+      guard: (number | null)[];
+      cut: (number | null)[];
+    };
+    let previous: Station | null = null;
+    const P = E.parapetM;
+    const T = E.parapetThickM;
+    const [nearM, farM] = E.cutRowsM;
     for (let i = 0; i < count; i += 1) {
       if (Number.isNaN(top[i])) {
         previous = null;
@@ -315,19 +453,53 @@ export function buildExpressway(roads: CollageRoads, options: ExpresswayOptions)
       const x = p[i * 3];
       const z = p[i * 3 + 1];
       const y = top[i];
+      const s = along[i];
       const [ux, uz] = directionAt(p, 3, i, count);
       const nx = -uz;
       const nz = ux;
       const deck = section[i] === SECTION.viaduct || section[i] === SECTION.gallery;
-      const l = w.vertex(x + nx * half, y, z + nz * half, COLOURS.asphalt);
-      const r = w.vertex(x - nx * half, y, z - nz * half, COLOURS.asphalt);
+      const l = w.vertex(x + nx * half, y, z + nz * half, COLOURS.asphalt, s, half, half);
+      const r = w.vertex(x - nx * half, y, z - nz * half, COLOURS.asphalt, s, -half, half);
       // Bottom edges two slots after the top: the deck's underside, or the wall feet.
       const left = !Number.isNaN(footL[i]);
       const right = !Number.isNaN(footR[i]);
       if (left || right) {
         const colour = deck ? COLOURS.concrete : COLOURS.wall;
-        w.vertex(x + nx * half, left ? footL[i] : y, z + nz * half, colour);
-        w.vertex(x - nx * half, right ? footR[i] : y, z - nz * half, colour);
+        w.vertex(x + nx * half, left ? footL[i] : y, z + nz * half, colour, s);
+        w.vertex(x - nx * half, right ? footR[i] : y, z - nz * half, colour, s);
+      }
+      // Per side: a guard wall (cap and inner face: four vertices from the outside in; seen
+      // from the valley the double-sided inner face reads as its outer face; lite: the face at
+      // the edge only) or a rock cut (edge, near row, far row; lite: edge and far row).
+      const guard: (number | null)[] = [];
+      const cut: (number | null)[] = [];
+      for (const side of [1, -1]) {
+        const ex = x + nx * half * side;
+        const ez = z + nz * half * side;
+        const ix = ex - nx * T * side;
+        const iz = ez - nz * T * side;
+        if (!Number.isNaN(side === 1 ? guardL[i] : guardR[i])) {
+          if (lite) {
+            guard.push(w.vertex(ex, y + P, ez, COLOURS.parapet, s));
+            w.vertex(ex, y - 0.05, ez, COLOURS.parapet, s);
+          } else {
+            guard.push(w.vertex(ex, y + P, ez, COLOURS.parapetCap, s));
+            w.vertex(ix, y + P, iz, COLOURS.parapetCap, s);
+            w.vertex(ix, y + P, iz, COLOURS.parapet, s);
+            w.vertex(ix, y - 0.05, iz, COLOURS.parapet, s);
+          }
+        } else guard.push(null);
+        const far = side === 1 ? cutL[i] : cutR[i];
+        if (!Number.isNaN(far)) {
+          const mid = side === 1 ? cutMidL[i] : cutMidR[i];
+          cut.push(w.vertex(ex, y - 0.3, ez, COLOURS.cut, s, 0, ROAD_KIND.rock));
+          if (!lite) {
+            w.vertex(ex + nx * nearM * side, mid, ez + nz * nearM * side, COLOURS.cut, s, 0,
+              ROAD_KIND.rock);
+          }
+          w.vertex(ex + nx * farM * side, far, ez + nz * farM * side, COLOURS.cut, s, 0,
+            ROAD_KIND.rock);
+        } else cut.push(null);
       }
       if (previous) {
         w.indices.push(previous.l, l, previous.r, previous.r, l, r);
@@ -338,8 +510,21 @@ export function buildExpressway(roads: CollageRoads, options: ExpresswayOptions)
         if (left && previous.left) w.indices.push(previous.l, pl, l, l, pl, cl);
         if (right && previous.right) w.indices.push(previous.r, r, pr, r, cr, pr);
         if (deck && previous.deck) w.indices.push(pl, pr, cl, cl, pr, cr);
+        for (let k = 0; k < 2; k += 1) {
+          const a = previous.guard[k];
+          const b = guard[k];
+          if (a !== null && b !== null) {
+            for (let f = 0; f < (lite ? 2 : 4); f += 2) w.strip(a + f, a + f + 1, b + f, b + f + 1);
+          }
+          const ca = previous.cut[k];
+          const cb = cut[k];
+          if (ca !== null && cb !== null) {
+            w.strip(ca, ca + 1, cb, cb + 1);
+            if (!lite) w.strip(ca + 1, ca + 2, cb + 1, cb + 2);
+          }
+        }
       }
-      previous = { l, r, deck, left, right };
+      previous = { l, r, deck, left, right, guard, cut };
     }
   }
   for (const tunnel of roads.tunnels) {
@@ -373,7 +558,9 @@ export function buildExpressway(roads: CollageRoads, options: ExpresswayOptions)
     const p = round(road.points, 2).points;
     const count = p.length / 2;
     let previous: [number, number] | null = null;
+    let s = 0;
     for (let i = 0; i < count; i += 1) {
+      if (i > 0) s += Math.hypot(p[i * 2] - p[i * 2 - 2], p[i * 2 + 1] - p[i * 2 - 1]);
       const x = p[i * 2];
       const z = p[i * 2 + 1];
       if (inBay(bay, x, z, 40)) {
@@ -384,8 +571,8 @@ export function buildExpressway(roads: CollageRoads, options: ExpresswayOptions)
       const hw = width / 2;
       const y = Math.max(groundAt(x, z), groundAt(x - uz * hw, z + ux * hw),
         groundAt(x + uz * hw, z - ux * hw), 0) + E.groundLiftM;
-      const l = w.vertex(x - uz * (width / 2), y, z + ux * (width / 2), COLOURS.asphalt);
-      const r = w.vertex(x + uz * (width / 2), y, z - ux * (width / 2), COLOURS.asphalt);
+      const l = w.vertex(x - uz * hw, y, z + ux * hw, COLOURS.asphalt, s, hw, hw);
+      const r = w.vertex(x + uz * hw, y, z - ux * hw, COLOURS.asphalt, s, -hw, hw);
       if (previous) w.indices.push(previous[0], l, previous[1], previous[1], l, r);
       previous = [l, r];
     }
@@ -393,6 +580,7 @@ export function buildExpressway(roads: CollageRoads, options: ExpresswayOptions)
   return {
     positions: new Float32Array(w.positions),
     colors: new Float32Array(w.colors),
+    road: new Float32Array(w.road),
     indices: new Uint32Array(w.indices),
   };
 }
@@ -413,15 +601,20 @@ export function planWithRoads(
   bay: Bay,
   budget: number,
   localRank: number,
-  roundBends = true,
+  detail: boolean | RoadFurniture = true,
 ): { roads: ExpresswayArrays; plan: TilePlan } {
   const raster = (x: number, z: number): number => sampleBackdrop(grid, x, z);
-  const first = buildExpressway(roads, { bay, groundAt: raster, localRank, roundBends });
+  // true: full detail; false or 'none': the low tier, no rounded bends and no furniture.
+  const furniture: RoadFurniture = detail === true ? 'full' : detail === false ? 'none' : detail;
+  const base = { bay, localRank, roundBends: furniture !== 'none', furniture };
+  const first = buildExpressway(roads, { ...base, groundAt: raster });
   const roadTriangles = (first.indices.length / 3) * ROAD_BUDGET_MARGIN;
   const plan = planTiles(grid, surface, bay, budget - roadTriangles);
   const groundAt = (x: number, z: number): number =>
     Math.max(raster(x, z), renderedHeight(grid, surface, plan, x, z));
-  return { roads: buildExpressway(roads, { bay, groundAt, localRank, roundBends }), plan };
+  const floorAt = (x: number, z: number): number =>
+    Math.min(raster(x, z), renderedHeight(grid, surface, plan, x, z));
+  return { roads: buildExpressway(roads, { ...base, groundAt, floorAt }), plan };
 }
 
 /**
