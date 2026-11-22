@@ -183,7 +183,9 @@ export function keyText(who: keyof typeof KEYS): string {
 /** The book page n (1 to 6) as it lies in the book now, with its full printed text. */
 export function pageOf(state: RoomState, n: number): { body: string; text: string; prev: string } {
   const page = n === 3 && state.page3 === 'bank' ? BANK_PAGE : PAGES[n - 1];
-  const prev = n === 1 ? FIRST_PREV : PAGES[n - 2].print;
+  // The clanker re-pressed every page after 3 onto the bank's page: a tidy book of its own.
+  const resealed = state.clanker === 'ledger' && n > 3;
+  const prev = n === 1 ? FIRST_PREV : resealed ? pagePrint(state, n - 1) : PAGES[n - 2].print;
   return { body: page.body, text: pageText(n, page.body, prev, page.seal), prev };
 }
 
@@ -373,7 +375,7 @@ function examine(s: Draft, target: HotspotId, lines: Line[]): void {
       lines.push(T.door);
       return;
     case 'cart':
-      lines.push(s.brewed ? T.cartFree : T.cart);
+      lines.push(s.brewed ? T.cartRoll : T.cart);
       return;
     case 'cat':
       lines.push(T.cat);
@@ -388,11 +390,10 @@ function examine(s: Draft, target: HotspotId, lines: Line[]): void {
       lines.push(T.press);
       return;
     case 'node-mira':
-      lines.push(s.solved.ledger ? T.chainFine : T.chainBroken);
-      if (!s.solved.ledger) lines.push(T.projector);
-      return;
     case 'node-kai':
-      lines.push(s.solved.ledger ? T.chainFine : T.chainBroken);
+      if (s.solved.ledger === 'clanker') lines.push(...T.chainAlone);
+      else lines.push(s.solved.ledger ? T.chainFine : T.chainBroken);
+      if (target === 'node-mira' && !s.solved.ledger) lines.push(T.projector);
       return;
     case 'mira':
       if (s.solved.ledger) lines.push(T.miraDone);
@@ -610,6 +611,14 @@ function kaiSolves(s: Draft, puzzle: Puzzle | 'brew', lines: Line[]): void {
     lines.push(HELP.boxes.kai);
     if (puzzle === 'boxes') return;
   }
+  if (puzzle === 'key' && s.clip === 'd' && s.receipt?.against === 'captain' && s.receipt.green) {
+    // You checked D yourself: Kai adds nothing but the push, the lamp stays yours.
+    if (s.stamp === 'you') {
+      lines.push(HELP.key.kaiPush);
+      slot(s, lines);
+    } else lines.push(HELP.key.kaiStamp);
+    return;
+  }
   s.kaiHelped[puzzle] = true;
   if (puzzle === 'key') {
     if (s.held.includes('note-d')) s.noteReceipt = null;
@@ -664,8 +673,36 @@ function hint(s: Draft, puzzle: Puzzle | 'brew' | 'done', lines: Line[]): void {
   }
   const tiers = puzzle === 'brew' ? T.brewHints : HELP[puzzle].hints;
   const tier = Math.min(s.hints[puzzle], tiers.length - 1);
-  lines.push(tiers[tier]);
+  const exact = tier === tiers.length - 1 && puzzle !== 'brew' ? nextStep(s, puzzle) : null;
+  lines.push(exact ?? tiers[tier]);
   s.hints[puzzle] = Math.min(s.hints[puzzle] + 1, tiers.length);
+}
+
+/**
+ * The exact next step of a puzzle from the state (§5 tier 3), or null where the written tier
+ * already says it. It covers the steps after the written tier ends: the stamp, the slot,
+ * Mira's copy, the card and the feed.
+ */
+export function nextStep(s: RoomState, puzzle: Puzzle): Line | null {
+  const steps = T.steps;
+  if (puzzle === 'key') {
+    if (!s.box || s.clip === null) return null;
+    const r = s.receipt;
+    if (!r || r.against !== 'captain') return steps.keyCheck;
+    if (!r.green) return steps.keyRed;
+    return s.stamp === 'you' ? steps.keySlot : steps.keyStamp;
+  }
+  if (puzzle === 'ledger') {
+    if (s.held.includes('mira-page')) return steps.ledgerSwap;
+    if (s.pressed.includes(3) && s.page3 === 'bank') return steps.ledgerMira;
+    return null;
+  }
+  if (puzzle === 'coins') {
+    if (s.card === 'real') return s.held.includes('printed') ? steps.coinsFeed : steps.coinsPrint;
+    if (s.held.includes('real-card')) return steps.coinsCard;
+    return null;
+  }
+  return null;
 }
 
 /** Apply one action. Unknown or impossible actions change nothing and say why. */
@@ -714,13 +751,18 @@ export function reduce(state: RoomState, action: Action): Step {
       if (!allLit(s)) lines.push(T.brewNotYet);
       else {
         s.brewed = true;
-        lines.push(...T.brew);
+        lines.push(...brewLines(s));
       }
       break;
     default:
       lines.push(T.nothing);
   }
   return { state: s, lines, changed: stateKey(s, true) !== stateKey(state, true) };
+}
+
+/** What the brew says: the bank is pleased when it finished the room itself. */
+export function brewLines(s: RoomState): readonly Line[] {
+  return LAMPS.some((lamp) => s.solved[lamp] === 'bank') ? T.brewBank : T.brew;
 }
 
 function puzzleOrActive(state: RoomState, puzzle: Puzzle | 'brew' | undefined): Puzzle | 'brew' {

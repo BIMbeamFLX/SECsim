@@ -5,12 +5,14 @@ import { COLLECTIBLES, collectible } from '../src/collectibles/data';
 import {
   type Action,
   activePuzzle,
+  brewLines,
   candidateActions,
   createRoom,
   helpOffer,
   INVENTORY_SLOTS,
   type Lamp,
   LAMPS,
+  nextStep,
   pageOf,
   pagePrint,
   printedText,
@@ -526,16 +528,19 @@ describe('lock-in show', () => {
       clanker: null,
       seed: 'w1-0',
     };
-    const toResult = (input: ShowInput, glitch: number): ShowState => {
+    const toResult = (input: ShowInput, glitch: 'fix' | number): ShowState => {
       let s = createShow(input);
-      while (s.step !== 'result') s = advanceShow(s, s.step === 'glitch' ? glitch : 0);
+      while (s.step !== 'result') {
+        const pick = glitch === 'fix' ? s.fixAt : glitch;
+        s = advanceShow(s, s.step === 'glitch' ? pick : 0);
+      }
       return s;
     };
-    expect(showResult(toResult(base, 0))?.stamp).toBe('smooth');
+    expect(showResult(toResult(base, 'fix'))?.stamp).toBe('smooth');
     expect(showResult(toResult(base, 2))?.stamp).toBe('wobbly');
     expect(showResult(toResult(base, 3))?.stamp).toBe('glorious');
     const banked = { ...base, solved: { ...base.solved, coins: 'bank' as const } };
-    expect(showResult(toResult(banked, 0))?.stamp).toBe('glorious');
+    expect(showResult(toResult(banked, 'fix'))?.stamp).toBe('glorious');
     // The lesson glitch hits a lamp you lit yourself.
     const mixed = {
       ...base,
@@ -549,14 +554,112 @@ describe('lock-in show', () => {
     const input = inputs()[0];
     let s = createShow(input);
     while (s.step !== 'glitch') s = advanceShow(s, 0);
-    s = advanceShow(s, 1);
+    const wrong = 1 - s.fixAt;
+    s = advanceShow(s, wrong);
     expect(s.step).toBe('glitch');
-    s = advanceShow(s, 1);
+    expect(showLines(s)).toEqual([SHOW.glitch[s.lesson].setup]);
+    s = advanceShow(s, wrong);
     expect(s.outcome).toBe('kai');
     while (s.step !== 'result') s = advanceShow(s, 0);
     expect(showChoices(s)).toEqual([SHOW.again, SHOW.bbq]);
     expect(advanceShow(s, 0).done).toBe('again');
     expect(advanceShow(s, 1).done).toBe('bbq');
+  });
+});
+
+describe('lock-in show: fairness', () => {
+  const at = (input: ShowInput, step: ShowState['step']): ShowState => {
+    let s = createShow(input);
+    while (s.step !== step) s = advanceShow(s, 0);
+    return s;
+  };
+
+  it('puts the principle fix on either button, and keys without a button do nothing', () => {
+    const seeds = Array.from({ length: 12 }, (_, i) => `w1-${i}`);
+    const spots = new Set(seeds.map((seed) => createShow({ ...inputs()[0], seed }).fixAt));
+    expect([...spots].sort()).toEqual([0, 1]);
+    const glitch = at(inputs()[0], 'glitch');
+    expect(showChoices(glitch)[glitch.fixAt]).toBe(SHOW.glitch[glitch.lesson].fix.label);
+    expect(advanceShow(glitch, 7)).toMatchObject({ step: 'glitch', outcome: null, wrongs: 0 });
+  });
+
+  it('lets Kai say who lit the lamp, and says the brew only after Brew', () => {
+    const base = inputs()[0];
+    const reply = (solver: Solver): string => {
+      const solved = { boxes: 'self', key: solver, ledger: solver, coins: solver } as const;
+      const s = at({ ...base, solved, clanker: null }, 'glitch');
+      return advanceShow(s, 2).said[0].text;
+    };
+    expect(reply('self')).toBe(SHOW.askKai.self.text);
+    expect(reply('kai')).toBe(SHOW.askKai.reply.text);
+    expect(reply('bank')).toBe(SHOW.askKai.other.text);
+    const brew = at(base, 'brew');
+    expect(showLines(brew)).toEqual([SHOW.brewAsk]);
+    expect(advanceShow(brew, 0).said).toEqual([...SHOW.brew]);
+  });
+});
+
+describe('lock-in help from the state', () => {
+  const run = (actions: Action[], from = createRoom()): RoomState =>
+    actions.reduce((s, a) => reduce(s, a).state, from);
+  const hintAt = (s: RoomState, puzzle: Puzzle): string => {
+    const tired = { ...s, hints: { ...s.hints, [puzzle]: 3 } };
+    return reduce(tired, { type: 'hint', puzzle }).lines[0].text;
+  };
+  const checkedD = (): RoomState =>
+    run([
+      { type: 'use', item: 'fob', target: 'box-you' },
+      { type: 'examine', target: 'note-d' },
+      { type: 'combine', a: 'note-d', b: 'slip' },
+      { type: 'dial', lock: 'checker', code: 'captain' },
+      { type: 'use', item: 'slip', target: 'checker' },
+    ]);
+
+  it('names the stamp, the slot, Mira, the card and the feed once the written tier is said', () => {
+    const d = checkedD();
+    expect(hintAt(d, 'key')).toBe(T.steps.keyStamp.text);
+    const stamped = run([{ type: 'combine', a: 'fob', b: 'slip' }], d);
+    expect(hintAt(stamped, 'key')).toBe(T.steps.keySlot.text);
+    const pressed = run([{ type: 'press', page: 3 }]);
+    expect(hintAt(pressed, 'ledger')).toBe(T.steps.ledgerMira.text);
+    const page = run([{ type: 'examine', target: 'mira' }], pressed);
+    expect(hintAt(page, 'ledger')).toBe(T.steps.ledgerSwap.text);
+    const card = run([{ type: 'dial', lock: 'glass', code: '21' }]);
+    expect(hintAt(card, 'coins')).toBe(T.steps.coinsCard.text);
+    const swapped = run([{ type: 'use', item: 'real-card', target: 'machine' }], card);
+    expect(hintAt(swapped, 'coins')).toBe(T.steps.coinsPrint.text);
+    expect(nextStep(createRoom(), 'key')).toBeNull();
+    expect(hintAt(createRoom(), 'ledger')).toBe(HELP.ledger.hints[2].text);
+  });
+
+  it('following the exact step always moves the room on', () => {
+    const d = checkedD();
+    const stamped = run([{ type: 'combine', a: 'fob', b: 'slip' }], d);
+    expect(reduce(stamped, { type: 'use', item: 'slip', target: 'machine' }).state.solved.key).toBe(
+      'self',
+    );
+  });
+
+  it('lets Kai push your own stamped slip without taking the credit', () => {
+    const stamped = run([{ type: 'combine', a: 'fob', b: 'slip' }], checkedD());
+    const pushed = reduce(stamped, { type: 'kai', puzzle: 'key' });
+    expect(pushed.state.solved.key).toBe('self');
+    expect(pushed.state.kaiHelped.key).toBe(false);
+    const unstamped = reduce(checkedD(), { type: 'kai', puzzle: 'key' });
+    expect(unstamped.lines[0]).toBe(HELP.key.kaiStamp);
+    expect(unstamped.state.kaiHelped.key).toBe(false);
+    expect(unstamped.state.clip).toBe('d');
+  });
+
+  it('shows the clanker book whole but alone, and lets the bank brew its own way', () => {
+    const clanked = reduce(createRoom(), { type: 'clanker', puzzle: 'ledger' }).state;
+    for (let n = 3; n < 6; n += 1) expect(pageOf(clanked, n + 1).prev).toBe(pagePrint(clanked, n));
+    expect(pagePrint(clanked, 3)).toBe(BANK_PAGE.print);
+    const node = reduce(clanked, { type: 'examine', target: 'node-mira' }).lines;
+    expect(node).toEqual([...T.chainAlone]);
+    const banked = reduce(createRoom(), { type: 'bank' }).state;
+    expect(brewLines(banked)).toBe(T.brewBank);
+    expect(brewLines(finishAlone(createRoom()))).toBe(T.brew);
   });
 });
 

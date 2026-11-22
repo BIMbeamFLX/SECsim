@@ -383,7 +383,8 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
         body =
           '<h3>The cohort\'s book</h3><p class="li-dim">Kai\'s card at the press: Hello &#8594; ' +
           `${esc(iconNames('0605'))}. Hallo &#8594; ${esc(iconNames('3523'))}.</p>` +
-          `<div class="li-pages">${pages}</div>`;
+          `<div class="li-pages">${pages}</div>` +
+          (s.clanker === 'ledger' ? dim(T.clankerBook.text) : '');
         break;
       }
       case 'keywall':
@@ -489,7 +490,8 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
           button(
             label.includes(' · ') ? label : `${i + 1} · ${label}`,
             `data-choice="${i}"`,
-            i === 0 ? 'li-primary' : '',
+            // No highlighted pick where the buttons are a choice: it would give the answer away.
+            i === 0 && show.choices.length <= 2 ? 'li-primary' : '',
           ),
         )
         .join('')}</div>`

@@ -10,6 +10,7 @@ import {
   type Action,
   activePuzzle,
   allLit,
+  brewLines,
   createRoom,
   type HotspotId,
   helpOffer,
@@ -20,6 +21,7 @@ import {
   replay,
   type RoomState,
   type Solver,
+  stateKey,
   type Wall,
   WALL_ORDER,
   wallOf,
@@ -161,6 +163,8 @@ export interface LockinDebugState {
     choices: string[];
     zaps: number;
     glitches: number;
+    /** Seed of this show: "w1" keeps Thursday's icons, "Show it again" reshuffles. */
+    seed: string;
     result: { stamp: string; zaps: number; notes: string[] } | null;
   } | null;
   clock: string;
@@ -224,6 +228,8 @@ export function createLockin(options: LockinOptions): Lockin {
   const nudged = new Set<string>();
   let show: ShowState | null = null;
   let said: Line[] = [];
+  /** "Show it again" in a row: the first show keeps Thursday's icons, a re-run reshuffles (§7). */
+  let again = 0;
   let near = false;
   let titleS = 0;
   let dirty = true;
@@ -243,11 +249,8 @@ export function createLockin(options: LockinOptions): Lockin {
   function render(): void {
     if (!view || mode === 'closed') return;
     dirty = false;
-    const icons = showIcons(show ? `w1-${save.shows}` : 'w1');
+    const icons = showIcons(showSeed());
     const offer = helpOffer(room);
-    const puzzle = activePuzzle(room);
-    // Kai offers to do it from the second hint on (§5); the clanker is there at once.
-    const kaiReady = offer.kai && puzzle !== 'brew' && puzzle !== 'done' && room.hints[puzzle] >= 2;
     view.render({
       mode: mode === 'show' ? 'show' : mode === 'title' ? 'title' : 'room',
       wall,
@@ -260,7 +263,8 @@ export function createLockin(options: LockinOptions): Lockin {
       toast,
       clock: clockText(),
       reveal,
-      help: { kai: kaiReady, clanker: offer.clanker },
+      // "Kai, do it" from second one (§5): no gate, no wait, like the hint.
+      help: { kai: offer.kai, clanker: offer.clanker },
       show: show
         ? {
             lines: showLines(show),
@@ -284,14 +288,18 @@ export function createLockin(options: LockinOptions): Lockin {
     if (log.length > MAX_LOG) log = log.slice(-MAX_LOG);
     lines = step.lines;
     const lit = (s: RoomState): number => PUZZLES.filter((p) => s.solved[p] !== null).length;
-    if (lit(room) !== lit(before)) calmS = 0;
+    // Any progress the rules can read restarts the three quiet minutes before Mira's toast.
+    if (lit(room) !== lit(before) || stateKey(room) !== stateKey(before)) calmS = 0;
     if (!before.brewed && room.brewed) {
       options.award(LOCKIN_REWARD);
       panel = null;
       confirm = {
         kind: 'friday',
         model: {
-          lines: [...T.brew, { speaker: null, text: 'A Bitcoin node joins your tech stack.' }],
+          lines: [
+            ...brewLines(room),
+            { speaker: null, text: 'A Bitcoin node joins your tech stack.' },
+          ],
           choices: ['Roll the cart to Friday', 'Stay a bit'],
         },
       };
@@ -299,6 +307,10 @@ export function createLockin(options: LockinOptions): Lockin {
     if (step.changed) store();
     dirty = true;
     return step.lines;
+  }
+
+  function showSeed(): string {
+    return again === 0 ? 'w1' : `w1-${save.shows}`;
   }
 
   function startShow(): void {
@@ -311,7 +323,7 @@ export function createLockin(options: LockinOptions): Lockin {
       solved,
       drawer: room.drawer,
       clanker: room.clanker,
-      seed: `w1-${save.shows}`,
+      seed: showSeed(),
     });
     said = [];
     confirm = null;
@@ -321,11 +333,13 @@ export function createLockin(options: LockinOptions): Lockin {
   }
 
   function choose(index: number): void {
-    if (!show) return;
+    // A key without a button on stage does nothing.
+    if (!show || !Number.isInteger(index) || index < 0 || index >= showChoices(show).length) return;
     const next = advanceShow(show, index);
     said = next.said;
     if (next.done === 'again') {
       save.shows += 1;
+      again += 1;
       store();
       startShow();
       return;
@@ -427,6 +441,11 @@ export function createLockin(options: LockinOptions): Lockin {
 
   function onHot(id: HotspotId): void {
     if (confirm) return;
+    if (id === 'cart' && room.brewed && !selected) {
+      dispatch({ type: 'examine', target: id });
+      startShow();
+      return;
+    }
     if (selected) {
       const item = selected;
       selected = null;
@@ -490,6 +509,7 @@ export function createLockin(options: LockinOptions): Lockin {
     panel = null;
     confirm = null;
     calmS = 0;
+    again = 0;
     lines = log.length === 0 ? [...T.open] : [T.back];
     if (room.brewed) startShow();
     else {
@@ -573,6 +593,7 @@ export function createLockin(options: LockinOptions): Lockin {
       choices: showChoices(show),
       zaps: show.zaps,
       glitches: show.glitches,
+      seed: show.input.seed,
       result: result ? { stamp: result.stamp, zaps: result.zaps, notes: result.notes } : null,
     };
   };

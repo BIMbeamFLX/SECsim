@@ -3,9 +3,13 @@
   visibility: hidden;
 }
 
-.li-open > .cl-shelf,
 .li-open > .cl-card {
   z-index: 3;
+}
+
+/* The tech stack shelf sits where the room's buttons are; the reward card shows the new item. */
+.li-open > .cl-shelf {
+  visibility: hidden;
 }
 
 /* A fresh reward card must not cover the room's buttons at the bottom. */
@@ -89,7 +93,7 @@
   transition: filter 0.8s;
 }
 
-.li-stage[data-colour='0'] .li-wall > :not(.li-hot) {
+.li-stage[data-colour='0'] .li-wall > :not(.li-hot, .li-grey) {
   filter: grayscale(1) contrast(1.05);
 }
 
@@ -97,8 +101,13 @@
   filter: grayscale(0.55) drop-shadow(0 0 3px var(--orange));
 }
 
-.li-grey {
+/* The bank's desk is grey for good; its hotspots stay grey too but keep the orange glow. */
+.li-grey > :not(.li-hot) {
   filter: grayscale(1);
+}
+
+.li-grey .li-hot {
+  filter: grayscale(1) drop-shadow(0 0 3px var(--orange));
 }
 
 .li-hot {
@@ -121,6 +130,16 @@
 
 .li-stage[data-reveal='1'] .li-hot {
   filter: drop-shadow(0 0 10px var(--orange)) !important;
+}
+
+.li-stage[data-colour] .li-grey .li-hot:hover,
+.li-stage[data-colour] .li-grey .li-hot:focus-visible,
+.li-stage[data-selected='1'] .li-grey .li-hot {
+  filter: grayscale(1) drop-shadow(0 0 2px var(--orange)) drop-shadow(0 0 8px var(--orange));
+}
+
+.li-stage[data-reveal='1'] .li-grey .li-hot {
+  filter: grayscale(1) drop-shadow(0 0 10px var(--orange)) !important;
 }
 
 .li-svg-tiny {

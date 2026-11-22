@@ -163,11 +163,17 @@ export const T = {
   door: room('The courtyard door is open. Pizza comes at nine.'),
   cart: room('The demo cart, roped off. A grey tag: "Property of the bank. Pending."'),
   cartFree: room('The rope is gone. The cart is ready to roll.'),
+  cartRoll: room('You grab the cart. Friday, here we come.'),
   cat: room('The cat sleeps on the router. The router is warm. Nobody moves the cat.'),
   book: room('The cohort\'s book. Six pages. Each ends with "Page before:" and four icons.'),
   projector: bank('We corrected an old page. You are welcome.'),
   chainBroken: node('Chain broken. Somewhere.'),
   chainFine: node('Chain whole. Every page fits the one before.'),
+  clankerBook: room("LGTM re-pressed pages 4 to 6. Your book fits itself. Mira's copy does not."),
+  chainAlone: [
+    node('Your book fits itself. My copy has the old page 3. Not the same book.'),
+    mira("Tidy and alone. Nobody else's copy matches yours."),
+  ],
   press: room('The press: one page in, four icons out. One letter changed, all new icons.'),
   pressed: (page: number, icons: string): Line => room(`Page ${page} prints: ${icons}.`),
   match: (page: number): Line => room(`Page ${page} expects exactly that. Match.`),
@@ -204,6 +210,11 @@ export const T = {
     bank('Most irregular. We will be back. With a better offer.'),
     room('It was Thursday 21:14 all along. Their clocks run fast. It is their only product.'),
   ],
+  brewBank: [
+    room('PSSSHT. Paid. Waiting for the next page. Coffee: lukewarm.'),
+    bank('Pleasure doing business. Your hours are with us now.'),
+    room('It was Thursday 21:14 all along. Their clocks run fast. It is their only product.'),
+  ],
   bankCard: bank('Let the bank finish your demo. Fast. Efficient. Grey.'),
   bankDone: [
     room('All lamps green. The room stays grey.'),
@@ -217,6 +228,18 @@ export const T = {
   ],
   kaiBrew: kai('Brewing is yours. Click the machine.'),
   doneHint: kai('Done. The cart is on its way to Friday.'),
+  /** The exact next step (§5 tier 3) where the written tier has already been said. */
+  steps: {
+    keyCheck: cohort("Put the slip in the Verify-o-matic. Set it to the captain's card."),
+    keyRed: cohort('Red against her card. Unclip it at the board, clip another order.'),
+    keyStamp: cohort('Green. Now pick the fob and the slip together: that stamps it.'),
+    keySlot: cohort("Stamped and green. Feed the slip into the coffee machine's slot."),
+    ledgerMira: cohort('Page 3 breaks the chain. Ask Mira for her copy of page 3.'),
+    ledgerSwap: cohort("Lay Mira's page 3 into the cohort's book."),
+    coinsCard: cohort('Feed the real rule card to the coffee machine.'),
+    coinsPrint: cohort("Real rules in. Take the money printer's page, feed it to the machine."),
+    coinsFeed: cohort("Feed the money printer's page to the coffee machine."),
+  },
 } as const;
 
 /** The help ladder per puzzle (§4.5): three hint tiers, Kai's solve, the clanker if any. */
@@ -233,10 +256,12 @@ export const HELP = {
   key: {
     hints: [
       mira('Three orders, one captain. Her card is on the running order.'),
-      kai("Don't trust the picture. Check against her card, not one printed on the note."),
+      kai("Don't trust the pattern printed on a note. Check it against her card."),
       cohort('Check all three against her card. Clip the green one to your slip. Stamp it.'),
     ],
-    kai: kai('Checked all three. D rings green. Clipped it. Stamping is yours.'),
+    kai: kai('Checked all three. D rings green. Clipped it. Stamp it, then the slot.'),
+    kaiStamp: kai('You checked D yourself. Stamp it with your fob, then the slot.'),
+    kaiPush: kai('All yours. I just push it into the slot.'),
     clanker: null,
   },
   ledger: {
@@ -332,7 +357,12 @@ export const SHOW = {
       },
     },
   },
-  askKai: { label: 'Ask Kai', reply: kai('I lit this one with you. Watch.') },
+  askKai: {
+    label: 'Ask Kai',
+    reply: kai('I lit this one with you. Watch.'),
+    self: kai('You lit this one. I just hold the cable. Watch.'),
+    other: kai('Neither of us lit this one. Together, then.'),
+  },
   kaiSteps: kai('Two beeps. My turn. Together, then.'),
   ownIt: { label: 'Own it', reply: room('"I have no idea." The room cheers. Glorious.') },
   questions: {
@@ -355,6 +385,7 @@ export const SHOW = {
   goodQuestion: 'Good question.',
   explains: (answer: string): Line => cohort(`Close. ${answer}`),
   thanks: cohort('Exactly.'),
+  brewAsk: room('Row one holds out a cup.'),
   brew: [
     room('PSSSHT. Coffee for row one.'),
     bank('I pay with a coupon.'),

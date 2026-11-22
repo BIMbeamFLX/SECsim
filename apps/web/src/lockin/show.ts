@@ -45,6 +45,8 @@ export interface ShowState {
   question: QuestionId;
   /** Answers in the order the buttons show them. */
   answers: string[];
+  /** Button of the principle fix at the glitch (0 or 1); the wrong fix takes the other. */
+  fixAt: 0 | 1;
   /** Wrong fixes tried at the glitch. */
   wrongs: number;
   outcome: 'fixed' | 'kai' | 'own' | null;
@@ -108,12 +110,14 @@ export function createShow(input: ShowInput): ShowState {
     [answers[i], answers[j]] = [answers[j], answers[i]];
   }
   answers.push(SHOW.goodQuestion);
+  const fixAt = rng.int(2) === 0 ? 0 : 1;
   return {
     input: { ...input, solved: { ...input.solved } },
     step: 'order',
     lesson,
     question,
     answers,
+    fixAt,
     wrongs: 0,
     outcome: null,
     said: [],
@@ -150,13 +154,15 @@ export function showLines(state: ShowState): Line[] {
     case 'beat-coins':
       return beatLines(input, 'coins');
     case 'glitch':
-      return state.wrongs === 0 ? [SHOW.dare, SHOW.glitch[state.lesson].setup] : [];
+      return state.wrongs === 0
+        ? [SHOW.dare, SHOW.glitch[state.lesson].setup]
+        : [SHOW.glitch[state.lesson].setup];
     case 'extra':
       return [HELP.ledger.clanker.friday];
     case 'question':
       return [SHOW.questions[state.question].ask];
     case 'brew':
-      return [...SHOW.brew];
+      return [SHOW.brewAsk];
     case 'result':
       return showResult(state)?.lines ?? [];
   }
@@ -173,7 +179,9 @@ export function showChoices(state: ShowState): string[] {
       return [SHOW.showIt];
     case 'glitch': {
       const glitch = SHOW.glitch[state.lesson];
-      return [glitch.fix.label, glitch.wrong.label, SHOW.askKai.label, SHOW.ownIt.label];
+      const pair = [glitch.fix.label, glitch.wrong.label];
+      if (state.fixAt === 1) pair.reverse();
+      return [...pair, SHOW.askKai.label, SHOW.ownIt.label];
     }
     case 'question':
       return [...state.answers];
@@ -219,11 +227,15 @@ export function advanceShow(state: ShowState, choice = 0): ShowState {
     }
     case 'glitch': {
       const glitch = SHOW.glitch[state.lesson];
-      if (choice === 0) {
+      const solver = state.input.solved[state.lesson];
+      const { askKai } = SHOW;
+      const kaiReply =
+        solver === 'kai' ? askKai.reply : solver === 'self' ? askKai.self : askKai.other;
+      if (choice === state.fixAt) {
         s.outcome = state.wrongs > 0 ? 'kai' : 'fixed';
         s.said = [glitch.fix.reply];
         s.zaps += 21 + jitter();
-      } else if (choice === 1) {
+      } else if (choice === 1 - state.fixAt) {
         s.wrongs += 1;
         s.said = [glitch.wrong.reply];
         if (s.wrongs >= 2) {
@@ -233,9 +245,9 @@ export function advanceShow(state: ShowState, choice = 0): ShowState {
         }
       } else if (choice === 2) {
         s.outcome = 'kai';
-        s.said = [SHOW.askKai.reply, glitch.fix.reply];
+        s.said = [kaiReply, glitch.fix.reply];
         s.zaps += 13 + jitter();
-      } else {
+      } else if (choice === 3) {
         s.outcome = 'own';
         s.said = [SHOW.ownIt.reply];
         s.zaps += 13 + jitter();
@@ -250,6 +262,9 @@ export function advanceShow(state: ShowState, choice = 0): ShowState {
       if (answer === q.right) s.zaps += 8 + jitter();
       break;
     }
+    case 'brew':
+      s.said = [...SHOW.brew];
+      break;
     case 'result':
       s.done = choice === 0 ? 'again' : 'bbq';
       return s;
