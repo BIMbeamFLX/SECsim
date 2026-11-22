@@ -30,6 +30,17 @@ export const COLLECTIBLES: readonly CollectibleDef[] = [
     linkLabel: 'meshtastic.org, the official open source project',
     foundAt: 'Won at table tennis against Pablo.',
   },
+  {
+    id: 'bitcoin-node',
+    name: 'Bitcoin node',
+    blurb:
+      'Like a friend who keeps their own copy of the shared book and checks every new page ' +
+      'against the rules themselves, so nobody has to trust a bank.',
+    // [F] docs/DEMO-DAY.md §4.6: Felix checks the link first.
+    url: 'https://bitcoincore.org',
+    linkLabel: 'bitcoincore.org, the open source reference node',
+    foundAt: 'Brewed the first Proof of Coffee in the lock-in.',
+  },
 ];
 
 /** A collectible by id, or null. */

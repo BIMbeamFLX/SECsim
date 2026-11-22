@@ -29,6 +29,22 @@ const RADIO_ICON =
   'fill="currentColor" opacity="0.55"/><circle cx="12" cy="18.2" r="1.5" fill="currentColor"/>' +
   '</svg>';
 
+/** Inline node icon: a small box with a status light and a page stack. */
+const NODE_ICON =
+  '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">' +
+  '<rect x="3" y="6" width="18" height="12" rx="2" fill="none" stroke="currentColor" ' +
+  'stroke-width="1.8"/><circle cx="7" cy="12" r="1.6" fill="currentColor"/>' +
+  '<path d="M11 10h7M11 14h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>' +
+  '</svg>';
+
+/** Icon per collectible; the radio is the fallback. */
+const ICONS: Record<string, string> = { meshtastic: RADIO_ICON, 'bitcoin-node': NODE_ICON };
+
+/** The icon of a collectible. */
+function iconOf(id: string): string {
+  return ICONS[id] ?? RADIO_ICON;
+}
+
 function element<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   className: string,
@@ -57,7 +73,7 @@ export function createCollectibleShelf(
     if (fresh) element('div', 'cl-card-new', card).textContent = 'New in your tech stack!';
     const head = element('div', 'cl-card-head', card);
     const icon = element('span', 'cl-icon', head);
-    icon.innerHTML = RADIO_ICON;
+    icon.innerHTML = iconOf(item.id);
     element('strong', 'cl-card-name', head).textContent = item.name;
     element('p', 'cl-card-blurb', card).textContent = item.blurb;
     const link = element('a', 'cl-card-link', card);
@@ -96,7 +112,7 @@ export function createCollectibleShelf(
       button.type = 'button';
       button.title = item.name;
       button.setAttribute('aria-label', item.name);
-      button.innerHTML = RADIO_ICON;
+      button.innerHTML = iconOf(id);
       button.addEventListener('click', () => showCard(card.hidden ? id : null));
     }
   }
