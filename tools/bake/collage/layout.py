@@ -131,6 +131,28 @@ GAP_SIGMA_FINE = 60.0
 GAP_SIGMA_Z = 200.0
 GAP_EDGE_KEEP = 250.0
 
+# Front ridge (Felix 2026-11-21, ridge.py): a Poiso-like ridge in the filler between Funchal
+# and the summit, so from the bay only the top of the massif shows above it.
+RIDGE_EYE = (0.0, 2500.0, 50.0)  # bay eye the crest is designed for: x, z, height (m)
+# Crest points (game x, game z, view angle above the eye's horizon in deg), west to east.
+RIDGE_CREST: tuple[tuple[float, float, float], ...] = (
+    (-4400.0, -3850.0, 6.8), (-3500.0, -4000.0, 8.4), (-2600.0, -4250.0, 9.4),
+    (-1800.0, -4380.0, 10.0), (-1000.0, -4380.0, 10.3), (-200.0, -4280.0, 9.9),
+    (700.0, -4100.0, 9.7), (1600.0, -4000.0, 8.7), (2600.0, -3850.0, 7.3),
+)  # fmt: skip
+RIDGE_PASS = (-450.0, -4300.0, 45.0, 260.0)  # Poiso pass: x, z, saddle depth, half width (m)
+RIDGE_X_FADE = (-4700.0, -3700.0, 1700.0, 2900.0)  # ridge share 0 -> 1 -> 1 -> 0 along x
+RIDGE_REACH_M = (1100.0, 900.0)  # the ridge reaches this far in front of / behind the crest
+RIDGE_FRONT_SLOPE = 0.62  # crest flanks far from the crest (m/m), front and back
+RIDGE_BACK_SLOPE = 0.80
+RIDGE_KNOLL_M = 30.0  # knolls and notches: the crest drops up to twice this below its angle
+RIDGE_ROUND_M = 140.0  # rounding radius of the crest profile
+RIDGE_MAX_CUT_SLOPE = 0.84  # behind the crest no cut face is steeper than this (m/m, 40 deg)
+RIDGE_MARGIN_M = 40.0  # ground behind the crest stays this far below the bay sightline
+RIDGE_TROUGH = (240.0, 120.0, 40.0)  # trough behind the crest: centre u, half width, depth (m)
+RIDGE_CORE_FADE_M = (40.0, 240.0)  # the ridge fades in between these distances from a core
+RIDGE_SMOOTH_M = 100.0  # the ridge reshapes the field smoothed at this sigma; texture stays
+
 # ---------------------------------------------------------------- road network (measure5)
 # Junctions: (patch, real x, real z) on the real road, or (None, game x, game z).
 JUNCTIONS: dict[str, tuple[str | None, float, float]] = {
@@ -208,7 +230,8 @@ LINKS: tuple[LinkSpec, ...] = (
     LinkSpec("encumeada", "paul", "ER110 Encumeada - Paul da Serra", "mountain"),
     LinkSpec("paul_w", "rabacal", "ER105 Paul da Serra - Rabacal", "mountain"),
     LinkSpec("pargo", "rabacal_w", "Prazeres - Rabacal road", "mountain"),
-    LinkSpec("monte", "arieiro", "ER103/ER202 Monte - Poiso - Arieiro", "mountain"),
+    LinkSpec("monte", "arieiro", "ER103/ER202 Monte - Poiso - Arieiro", "mountain", None,
+             ((RIDGE_PASS[0], RIDGE_PASS[1]),)),
 )  # fmt: skip
 N_RING = 20  # the first 20 links form the coast ring, clockwise from Funchal
 # Airport terminal fast-travel point, real local metres (inside the airport patch).
@@ -236,3 +259,6 @@ HAIRPIN_WINDOW_M = 100.0  # hairpin hint where the line rises more than the limi
 STATION_MIN_TUNNEL_M = 500.0
 NOTCH_MAX_M = 15.0  # deeper daylight notches take the relief back around them
 NOTCH_RELIEF_M = 400.0  # corridor along such a link in which the relief yields
+EMBANK_BELOW_M = 0.5  # embankment under an open road over a dip: top this far under the deck
+EMBANK_SLOPE = 0.67  # embankment side slope (1:1.5)
+EMBANK_MAX_M = 15.0  # deeper gaps under an open road get no fill

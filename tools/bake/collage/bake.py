@@ -23,9 +23,10 @@ import numpy as np
 from .. import terrain
 from ..bake import SOURCES, USER_AGENT
 from ..geo import Projection
+from ..terrain import sample_bilinear
 from . import cover, layout, maps, places, roads, sources, stats
 from .compose import Composition, compose, seabed
-from .fields import chamfer, shape_stats, smoothstep
+from .fields import chamfer, shape_stats, shift_max, smoothstep
 from .real import Patch, RealRaster, fix_summits, load_real, place_donors, place_patches
 
 log = logging.getLogger(__name__)
@@ -56,6 +57,10 @@ ASSUMPTIONS = [
     "villages in the filler are designed (noise clusters near roads below about 700 m).",
     "Roads: designed expressway and mountain roads; tunnel / viaduct / gallery by the design "
     "rules, not surveyed; real roads inside cores follow OSM, their profile is graded (10 %).",
+    "Front ridge: a designed Poiso-like ridge between Funchal and the summit core, shaped for "
+    "the view from the bay (crest at a set angle above the bay horizon, ground behind it held "
+    "below that sightline, cut faces at most 40 deg); the mountain road crosses it at a pass.",
+    "Open road sections over a dip get an embankment (fill up to 0.5 m under the deck, 1:1.5).",
     "Shading maps (ao, curvature, rock) are derived from the baked heights and landcover.",
     "lon/lat is valid only inside a core (real = game - offset).",
 ]
@@ -260,6 +265,40 @@ def settle_notches(
     return net, done
 
 
+def embank(comp: Composition, net: roads.Network) -> dict[str, Any]:
+    """Fill under open road sections that lie above the ground: an embankment, never in a core.
+
+    The graded profile can leave an open road (no tunnel, viaduct or gallery) floating over a
+    dip of the relief; the client lays the deck on the road height and builds no fill. The fill
+    reaches up to EMBANK_BELOW_M under the deck and falls off at EMBANK_SLOPE on both sides.
+    No node is lifted more than EMBANK_MAX_M (deeper gaps are a structure's job).
+    """
+    cell = float(comp.xs[1] - comp.xs[0])
+    e = np.full(comp.h.shape, -1e9, np.float32)
+    for lk in net.links:
+        ground = sample_bilinear(
+            comp.h, (lk["pts"][:, 1] - comp.zs[0]) / cell, (lk["pts"][:, 0] - comp.xs[0]) / cell
+        )
+        gap = lk["road_h"] - ground
+        m = (lk["cls"] == roads.ROAD) & (gap > layout.EMBANK_BELOW_M) & (gap <= layout.EMBANK_MAX_M)
+        pts, top = lk["pts"][m], lk["road_h"][m] - layout.EMBANK_BELOW_M
+        fc = (pts[:, 0] - comp.xs[0]) / cell
+        fr = (pts[:, 1] - comp.zs[0]) / cell
+        for c in (np.floor(fc).astype(int), np.ceil(fc).astype(int)):
+            for r in (np.floor(fr).astype(int), np.ceil(fr).astype(int)):
+                ok = (c >= 0) & (c < e.shape[1]) & (r >= 0) & (r < e.shape[0])
+                np.maximum.at(e, (r[ok], c[ok]), top[ok].astype(np.float32))
+    e = shift_max(e, 4, layout.EMBANK_SLOPE, cell)
+    fill = comp.land & ~comp.core & (e > comp.h) & (e - comp.h <= layout.EMBANK_MAX_M)
+    lift = np.where(fill, e - comp.h, 0.0)
+    comp.h = np.where(fill, e, comp.h).astype(np.float32)
+    return {
+        "filled_nodes": int(fill.sum()),
+        "fill_max_m": round(float(lift.max()), 1),
+        "fill_over_2m_nodes": int((lift > 2.0).sum()),
+    }
+
+
 def open_roads(net: roads.Network) -> list[np.ndarray]:
     """Vertices of every open road section (no tunnel, viaduct or gallery) and local road."""
     out = [lk["pts"][lk["cls"] == roads.ROAD] for lk in net.links]
@@ -303,6 +342,7 @@ def run(config: CollageConfig, client: httpx.Client | None = None) -> dict[str, 
     t = lap("compose", t)
     net = roads.build_network(comp.h, comp.xs, comp.zs, patches, inputs, proj)
     net, notch_rep = settle_notches(comp, net, patches, inputs, proj)
+    embank_rep = embank(comp, net)
     t = lap("roads", t)
     grid = output_grid(comp)
     h, land = widen(comp, grid)
@@ -333,7 +373,7 @@ def run(config: CollageConfig, client: httpx.Client | None = None) -> dict[str, 
         "maps": maps.map_stats(shading, land),
         "road_checks": roads.profile_checks(net, h, xs, zs),
         "places_outside_core": [m["nr"] for m in marks if not m["inside_core"]],
-        "compose": comp.report | {"relief_notches": notch_rep},
+        "compose": comp.report | {"relief_notches": notch_rep, "embankment": embank_rep},
         "summit_fix": summit_fix,
     }
     t = lap("measure", t)
