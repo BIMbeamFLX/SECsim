@@ -40,10 +40,11 @@ export const NPCS: readonly NpcDef[] = [
     // needs Gigi's release
     lines: [
       'gm. Yes, at every hour. Time zones are a social construct.',
-      'Your keys are your login. Everywhere. Forever. No pressure.',
-      "Don't trust, verify. Especially my directions.",
-      'Demo Day is Friday. Ship something. A toaster that runs a node counts.',
-      'The Timechain never sleeps. I do. Badly.',
+      "Your key opens your door, signs your notes and is your name. Don't lose it in the sofa.",
+      "Don't trust, verify. I said that to my coffee machine. It agreed. Suspicious.",
+      'Demo Day is Friday. Ship one thing. Not fourteen. Fine, fourteen. One must work.',
+      'The Timechain: a logbook, a new page about every ten minutes, no eraser. Unlike my diary.',
+      'Cypherpunks write code. We write it on a pirate ship. The ship was not consulted.',
     ],
   },
   {
@@ -59,11 +60,11 @@ export const NPCS: readonly NpcDef[] = [
     offsetZ: -3.8,
     facing: 0.3,
     lines: [
-      'Hola! Coffee is upstairs. Chaos is everywhere.',
-      'Need anything? Ask me. Need everything? Ask Gigi.',
-      'Monday is the Walk, then the barbecue. Then we pretend our legs are fine.',
-      'Friday is Demo Day. A bug presented with confidence is a feature.',
-      "Table tennis is mandatory. I don't make the rules. I just keep the score.",
+      'Hola! Coffee on the third floor. Chaos on all four.',
+      'Need a quick answer? Ask me. Need a 40-minute answer? Ask literally anyone else.',
+      'Monday is the Walk, then the barbecue. Somebody always explains relays to a goat.',
+      "Table tennis is mandatory. It's the only thing here with a central authority. Me.",
+      'Web 3 was a token. Web 4 was a waitlist. Web 5 is whatever works when the Wi-Fi dies.',
     ],
   },
   {
@@ -81,8 +82,11 @@ export const NPCS: readonly NpcDef[] = [
     offsetZ: -2,
     facing: 0,
     lines: [
-      'My agents held a meeting about the relay. Fourteen opinions, zero relays.',
-      'I automated the dishes. Now a script blames the cat.',
+      'My fourteen agents formed a crew. Then a mutiny. Then a committee. Still no relay.',
+      'Hyperfocus report: I went to make tea. I built a relay. The water is still cold.',
+      'Flat rule: say exactly what you mean. I will take it literally either way.',
+      "Flat rule two: whoever breaks the Wi-Fi builds a mesh. That's how I ended up here.",
+      "Context window full. Mine, not LGTM's. Please talk slower or in bullet points.",
       'One eye, one patch. Half the screen time, twice the trouble.',
     ],
   },
@@ -101,6 +105,9 @@ export const NPCS: readonly NpcDef[] = [
       'Your agent says the steak is done. Your agent has never eaten.',
       'I take notes by hand. My notebook has never hallucinated.',
       'Monday is barbecue day. I grill, you verify.',
+      "Don't touch the 24 words on the fridge. Not a recipe. A treasure map. Testnet.",
+      "I signed the fridge note in ketchup. It doesn't verify. It's still dinner.",
+      'My special interest this week is Minecraft. Last week too. Different server.',
     ],
   },
 ];

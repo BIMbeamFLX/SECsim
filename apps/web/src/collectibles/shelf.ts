@@ -78,7 +78,8 @@ export function createCollectibleShelf(
 
   function fillCard(item: CollectibleDef, fresh: boolean): void {
     card.replaceChildren();
-    if (fresh) element('div', 'cl-card-new', card).textContent = 'New in your tech stack!';
+    // [F] Felix decides: brain joke on the banner (was 'New in your tech stack!').
+    if (fresh) element('div', 'cl-card-new', card).textContent = 'New special interest unlocked!';
     const head = element('div', 'cl-card-head', card);
     const icon = element('span', 'cl-icon', head);
     icon.innerHTML = iconOf(item.id);

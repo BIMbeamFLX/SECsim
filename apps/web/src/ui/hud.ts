@@ -84,7 +84,7 @@ export function helpText(riding: boolean): string {
   return [
     move,
     'Drag or L: look · Wheel: zoom',
-    `${leave} · ${TRAILER_KEY_LABEL}: trailer · T: talk · N: +1 hour`,
+    `${leave} · ${TRAILER_KEY_LABEL}: trailer · T: talk · N: +1 hour (hyperfocus)`,
     `C: credits · ${HUD_KEYS.detailsLabel}: hide this`,
   ].join('\n');
 }

@@ -45,45 +45,57 @@ export const LINES: Record<CommentKey, readonly Line[]> = {
     { speaker: P, text: 'Easy mode. I will only use half of my brain. The sleepy half.' },
   ],
   startCohort: [
-    { speaker: P, text: 'Cohort rules: first to 7, win by 2, no refunds.' },
+    { speaker: P, text: 'Cohort rules: first to 7, win by 2, no refunds, no token.' },
     { speaker: P, text: 'Normal mode. Like a normal week here: nothing is normal.' },
   ],
   startDemoday: [
     { speaker: P, text: 'Demo Day mode. I practised this more than my pitch.' },
-    { speaker: P, text: 'Hard mode. I trained on the roof terrace. In the wind. At night.' },
+    { speaker: P, text: "Hard mode. I trained on the pirate ship. The table moved. I didn't." },
+    { speaker: P, text: 'Hyperfocused on this since breakfast. Which breakfast? Yes.' },
   ],
   youScore: [
     { speaker: N, text: 'Point to you. Pablo files a bug report against physics.' },
     { speaker: P, text: 'I meant to do that. It was a stress test.' },
     { speaker: P, text: 'Works on my machine.' },
-    { speaker: N, text: 'Clean winner. Low latency, zero trust required.' },
+    { speaker: N, text: 'Clean winner. No middleman, no fee, no Pablo.' },
     { speaker: P, text: 'The sun was in my eyes. Indoors. At the cowork.' },
+    {
+      speaker: P,
+      text: "Nice. I'd explain why I missed, but it's a 20-minute talk with diagrams.",
+    },
   ],
   pabloOut: [
     { speaker: N, text: 'Out! That ball tried to leave the network.' },
     { speaker: P, text: 'That was a feature, not a bug.' },
-    { speaker: N, text: "Pablo's shot leaves the table. And possibly the island." },
+    {
+      speaker: N,
+      text: "Pablo's shot sails off the table. Somewhere a seagull files a complaint.",
+    },
+    { speaker: N, text: "Out! Pablo took 'hit it hard' literally." },
   ],
   pabloScores: [
     { speaker: P, text: 'Proof of work. Mostly my work.' },
     { speaker: N, text: 'You swung at where the ball was one block ago.' },
-    { speaker: N, text: 'The ball has left the chat.' },
-    { speaker: P, text: 'Everyone misses the first one. Ask anyone who sold in 2011.' },
-    { speaker: P, text: 'Point to me. I will put it in my weekly update.' },
+    { speaker: N, text: 'You were thinking about relays. The ball could tell.' },
+    { speaker: P, text: 'Point to me. Banco Lentíssimo would take three working days for that.' },
+    { speaker: P, text: "That one goes in the ship's log. In ink. Forever." },
+    { speaker: P, text: "Ask me about spin later. Or don't. Please do." },
   ],
   youOut: [
     { speaker: N, text: 'Out. Too much spin, not enough consensus.' },
     { speaker: P, text: 'Bold shot. Wrong table.' },
-    { speaker: N, text: 'That ball is now on its own sidechain.' },
+    { speaker: N, text: "Out. That ball just joined a presale. It won't be back." },
   ],
   longRally: [
-    { speaker: N, text: 'A rally of {n}! Somebody sketch this for the Demo Day slides.' },
-    { speaker: N, text: '{n} hits. That rally deserves its own block in the timechain.' },
+    { speaker: N, text: 'A rally of {n}! The whole cowork just entered hyperfocus.' },
+    { speaker: N, text: '{n} hits. That rally deserves its own block in the Timechain.' },
     { speaker: P, text: '{n} in a row. My arm is now a distributed system.' },
+    { speaker: N, text: "{n} hits! BrainOrb's agents all predicted it. Afterwards." },
   ],
   deuce: [
     { speaker: N, text: 'Deuce. Consensus has not been reached.' },
     { speaker: P, text: 'Tied. This is now a governance discussion.' },
+    { speaker: N, text: 'Deuce. Both brains at 100 %. Nobody has eaten since noon.' },
   ],
   yourMatchPoint: [
     { speaker: N, text: 'Match point for you. Pablo starts stretching, very seriously.' },
@@ -95,7 +107,10 @@ export const LINES: Record<CommentKey, readonly Line[]> = {
   ],
   youWin: [
     { speaker: P, text: 'You win! Fine. Take this radio. It talks without the internet.' },
-    { speaker: P, text: 'Well played. You get the radio, I get the excuse: jet lag.' },
+    {
+      speaker: P,
+      text: 'Well played. Pirate radio, the legal kind: it hands your note from radio to radio.',
+    },
   ],
   youLose: [
     { speaker: P, text: 'I win. Rematch is free, no account needed.' },
@@ -104,9 +119,14 @@ export const LINES: Record<CommentKey, readonly Line[]> = {
   quit: [
     { speaker: P, text: 'Leaving already? I will write it down as a draw. In pencil.' },
     { speaker: P, text: 'Running away from table tennis is still cardio. Respect.' },
+    { speaker: P, text: 'Abandoning ship? Fine. The table remembers. The table always remembers.' },
   ],
   rewardAgain: [
-    { speaker: P, text: 'Another win. I am out of radios. Here is a high five instead.' },
+    {
+      speaker: P,
+      text: "Another win. I'm out of radios. High five or a nod? Both are peer to peer.",
+    },
+    { speaker: P, text: "Another win? I'm out of radios. Have a doubloon. It's a bottle cap." },
   ],
 };
 

@@ -25,10 +25,11 @@ export const COLLECTIBLES: readonly CollectibleDef[] = [
     name: 'Meshtastic radio',
     blurb:
       'Like passing a note along a row of friends: each little radio hands your message to ' +
-      'the next, so it crosses hills without internet or a SIM card.',
+      'the next, so it crosses hills without internet or a SIM card, and the higher it ' +
+      'sits, the more friends it reaches.',
     url: 'https://meshtastic.org',
     linkLabel: 'meshtastic.org, the official open source project',
-    foundAt: 'Won at table tennis against Pablo.',
+    foundAt: 'Won at table tennis against Pablo. He says he let you win. He did not.',
   },
   {
     id: 'bitcoin-node',
