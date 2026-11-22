@@ -9,6 +9,8 @@ import { APRON_RINGS, buildApron } from '../src/world/layers/backdrop/apron';
 import {
   cloudBand,
   cloudCover,
+  orographicCover,
+  OROGRAPHY,
   placePuffs,
   PUFF,
   PUFF_STRIDE,
@@ -414,6 +416,19 @@ describe('backdrop clouds', () => {
     expect(cover).toBeGreaterThanOrEqual(0);
     expect(cover).toBeLessThanOrEqual(1);
     expect(cloudCover(grid, 2000, -1500, params)).toBe(cover);
+  });
+
+  it('tears the bank open over crests and fills hollows and north slopes', () => {
+    // An east-west ridge 1200 m high at z = 0 with a valley north of it at z = -2000.
+    const ridge = (_x: number, z: number): number =>
+      900 + 300 * Math.exp(-((z / 500) ** 2)) - 250 * Math.exp(-(((z + 2000) / 500) ** 2));
+    const g = makeGrid(161, 161, 50, ridge);
+    expect(orographicCover(g, 0, 0)).toBeLessThan(-OROGRAPHY.crestThin * 0.8);
+    expect(orographicCover(g, 0, -2000)).toBeGreaterThan(OROGRAPHY.hollowFill * 0.5);
+    // The north face of the ridge (ground rising to the south) beats its south face.
+    expect(orographicCover(g, 0, -600)).toBeGreaterThan(orographicCover(g, 0, 600));
+    const flat = makeGrid(41, 41, 50, () => 1000);
+    expect(orographicCover(flat, 0, 0)).toBe(0);
   });
 
   it('places puffs deterministically, on the slopes and clear of the bay', () => {

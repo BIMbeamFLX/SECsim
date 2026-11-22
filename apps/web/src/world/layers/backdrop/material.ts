@@ -144,6 +144,11 @@ export const FULL_DETAIL: BackdropDetail = { shadowSteps: 8, fineGullies: true }
 /** Spacing of the lava flow banks and of their thin ledges in cliff faces, metres. */
 export const STRATA_M = { banks: 38, ledges: 11 } as const;
 
+/**
+ * Camera distance over which the mist of the cloud band builds up on the ground, metres:
+ * close ground stays clear, as it does when one stands inside the belt.
+ */
+export const MIST_NEAR_M = { start: 120, end: 1500 } as const;
 /** Ground deeper than this below sea level is not drawn; the sea layer covers it, metres. */
 const SUBMERGED_CUT_M = 2.5;
 
@@ -494,8 +499,17 @@ BdSurface bdSurface(vec3 p) {
 
   float inBand = smoothstep(uBdCloud.x - 60.0, uBdCloud.x + 260.0, band) *
     (1.0 - smoothstep(uBdCloud.y, uBdCloud.y + 160.0, band));
-  float wisps = smoothstep(0.35, 0.75, secFbm2(p.xz / 900.0 + 13.0));
-  float mist = inBand * relief.g * relief.g * mix(0.45, 1.0, wisps) * uBdCloud.z;
+  // Mist is cloud seen through depth: thin on the ground around the camera, full far off, so
+  // standing in the belt (on a pass) the slopes nearby keep their colour and the cloud thickens
+  // with distance instead of whitening the ground like a flat slab.
+  float seen = smoothstep(${MIST_NEAR_M.start.toFixed(1)}, ${MIST_NEAR_M.end.toFixed(1)},
+    length(p - cameraPosition));
+  float mist = inBand * relief.g * relief.g * uBdCloud.z * seen;
+  if (mist > 0.002) {
+    // Wisps at two scales: banks of a kilometre torn into shreds of a few hundred metres.
+    mist *= mix(0.45, 1.0, smoothstep(0.35, 0.75, secFbm2(p.xz / 900.0 + 13.0))) *
+      mix(0.55, 1.0, smoothstep(0.3, 0.7, secFbm2(p.xz / 260.0 + 41.0)));
+  }
   return BdSurface(c, n, mist, glow * (1.0 - mist), sun, occlusion);
 }
 `;

@@ -37,6 +37,34 @@ const UPLIFT_REACH_M = 1500;
 const LATTICE_M = 520;
 /** No puffs closer to the bay than this, metres: sprites do not hold up at close range. */
 const BAY_CLEARANCE_M = 900;
+/**
+ * Orographic shape of the bank (Madeira's cloud belt): the ground is compared with the mean
+ * of a ring around it. Crests and passes stand above that mean and the cloud tears open over
+ * them, so a pass road reads; hollows and valleys lie below it and hold the cloud. Slopes
+ * that face north catch the trade wind and stay denser than the lee side.
+ */
+export const OROGRAPHY = {
+  /** Radius of the comparison ring, metres. */
+  ringM: 700,
+  /** Height above the ring mean over which a crest thins out, metres. */
+  crestM: { start: 25, end: 200 },
+  /** Cover taken away on a full crest. */
+  crestThin: 0.42,
+  /** Depth below the ring mean over which a hollow fills up, metres. */
+  hollowM: { start: 20, end: 220 },
+  /** Cover added in a full hollow. */
+  hollowFill: 0.24,
+  /** Half span of the slope estimate, metres. */
+  slopeM: 250,
+  /** Gradient (rise per metre towards the south) of a fully north-facing slope. */
+  northGrade: 0.35,
+  /** Cover added on a fully north-facing slope. */
+  northFill: 0.12,
+} as const;
+const RING = Array.from({ length: 8 }, (_, i) => [
+  Math.cos((i * Math.PI) / 4),
+  Math.sin((i * Math.PI) / 4),
+]);
 
 /** Raw backdrop height at (x, z), bilinear, clamped to the raster. */
 export function rawHeight(grid: BackdropGrid, x: number, z: number): number {
@@ -53,6 +81,23 @@ export function rawHeight(grid: BackdropGrid, x: number, z: number): number {
   return north * (1 - fz) + south * fz;
 }
 
+/**
+ * Terrain term of the cover at (x, z): negative over crests and passes, positive in hollows
+ * and on slopes that face north. Added to the noise before the cover threshold.
+ */
+export function orographicCover(grid: BackdropGrid, x: number, z: number): number {
+  const o = OROGRAPHY;
+  let ring = 0;
+  for (const [dx, dz] of RING) ring += rawHeight(grid, x + dx * o.ringM, z + dz * o.ringM);
+  const relief = rawHeight(grid, x, z) - ring / RING.length;
+  const crest = smoothstep(o.crestM.start, o.crestM.end, relief);
+  const hollow = smoothstep(o.hollowM.start, o.hollowM.end, -relief);
+  const grade =
+    (rawHeight(grid, x, z + o.slopeM) - rawHeight(grid, x, z - o.slopeM)) / (2 * o.slopeM);
+  const north = Math.min(Math.max(grade / o.northGrade, 0), 1);
+  return hollow * o.hollowFill + north * o.northFill - crest * o.crestThin;
+}
+
 /** Cloud cover in 0..1 at (x, z), before the height band is applied. */
 export function cloudCover(grid: BackdropGrid, x: number, z: number, params: CloudParams): number {
   if (params.cover <= 0) return 0;
@@ -63,7 +108,8 @@ export function cloudCover(grid: BackdropGrid, x: number, z: number, params: Clo
   const behind = rawHeight(grid, x - reachX, z - reachZ);
   const uplift = Math.min(Math.max((ahead - behind) / (2 * UPLIFT_REACH_M), -0.15), 0.25);
   const threshold = 0.62 - 0.45 * params.cover;
-  return smoothstep(threshold - 0.1, threshold + 0.12, noise + uplift * 0.9);
+  const terrain = orographicCover(grid, x, z);
+  return smoothstep(threshold - 0.1, threshold + 0.12, noise + uplift * 0.9 + terrain);
 }
 
 /** Share of the cloud bank at a ground height: 0 below the base and above the top. */

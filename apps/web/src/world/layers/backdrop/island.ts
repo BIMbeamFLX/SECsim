@@ -17,7 +17,7 @@ import {
   type DataTexture,
 } from 'three';
 import type { Quality } from '../../../config';
-import { extendMaterial, insertAfter, replaceChunk } from '../../../render/shader';
+import { extendMaterial, insertAfter, insertBefore, replaceChunk } from '../../../render/shader';
 import type { WorldContext } from '../../context';
 import { litWindowShare } from '../buildings';
 import { buildApron } from './apron';
@@ -46,6 +46,7 @@ import {
   createReliefTexture,
   createTownTexture,
   FAR_CLAMP_GLSL,
+  MIST_NEAR_M,
   nodeMapBox,
   type BackdropDetail,
   type BackdropUniforms,
@@ -146,8 +147,12 @@ export function terrainEdge(nodes: number, cell: number, size: number, stride: n
   return edge;
 }
 
-/** Vertex-coloured, far-clamped and far-fogged material of the road structures. */
-function createRoadMaterial(): MeshLambertMaterial {
+/**
+ * Vertex-coloured, far-clamped and far-fogged material of the road structures. Inside the
+ * cloud band it takes the same mist as the ground under it, so a road does not run through
+ * the cloud as a dark line.
+ */
+function createRoadMaterial(ground: BackdropUniforms): MeshLambertMaterial {
   const material = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
   material.polygonOffset = true;
   material.polygonOffsetFactor = -2;
@@ -155,8 +160,43 @@ function createRoadMaterial(): MeshLambertMaterial {
   const fog = farFogFragment();
   return extendMaterial(material, {
     key: 'backdrop-roads',
+    uniforms: {
+      uBdReliefMap: ground.uBdReliefMap,
+      uBdRelief: ground.uBdRelief,
+      uBdCloud: ground.uBdCloud,
+      uBdCloudColor: ground.uBdCloudColor,
+    },
     edit(shader) {
-      shader.vertexShader = insertAfter(shader.vertexShader, 'project_vertex', FAR_CLAMP_GLSL);
+      shader.vertexShader = insertAfter(
+        `varying vec3 vRdWorld;
+${shader.vertexShader}`,
+        'project_vertex',
+        `${FAR_CLAMP_GLSL}
+vRdWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
+      );
+      const pars = /* glsl */ `
+varying vec3 vRdWorld;
+uniform sampler2D uBdReliefMap;
+uniform vec4 uBdRelief;
+uniform vec4 uBdCloud;
+uniform vec3 uBdCloudColor;
+`;
+      const mist = /* glsl */ `
+{
+  float cover = texture2D(uBdReliefMap, (vRdWorld.xz - uBdRelief.xy) * uBdRelief.zw).g;
+  float inBand = smoothstep(uBdCloud.x - 60.0, uBdCloud.x + 260.0, vRdWorld.y) *
+    (1.0 - smoothstep(uBdCloud.y, uBdCloud.y + 160.0, vRdWorld.y));
+  float seen = smoothstep(${MIST_NEAR_M.start.toFixed(1)}, ${MIST_NEAR_M.end.toFixed(1)},
+    length(vRdWorld - cameraPosition));
+  outgoingLight = mix(outgoingLight, uBdCloudColor,
+    inBand * cover * cover * 0.75 * uBdCloud.z * seen);
+}
+`;
+      shader.fragmentShader = insertBefore(
+        `${pars}${shader.fragmentShader}`,
+        'opaque_fragment',
+        mist,
+      );
       shader.fragmentShader = replaceChunk(shader.fragmentShader, 'fog_fragment', fog);
     },
   });
@@ -257,7 +297,7 @@ export function buildIsland(ctx: WorldContext, input: IslandInput): BackdropIsla
       geometry.setIndex(new BufferAttribute(arrays.indices, 1));
       geometry.computeVertexNormals();
       geometry.computeBoundingSphere();
-      const mesh = new Mesh(geometry, own(createRoadMaterial()));
+      const mesh = new Mesh(geometry, own(createRoadMaterial(uniforms)));
       mesh.name = 'backdrop-roads';
       add(mesh, RENDER_ORDER.island);
       roadTriangles = arrays.indices.length / 3;
