@@ -88,8 +88,8 @@ Target 12 min, every beat skippable. Beats 0 to 2 are greyscale, colour returns 
      everything.
    - Fridge seed: "Who wrote the seed on the fridge?" "It is fine, it is a testnet fridge." You get
      the seed card only by taking the note down and storing it, never by typing it.
-   - First threads: BrainOrb needs help with the relay its agents cannot find, Shadrach needs the
-     cathedral for tonight's tattoo map.
+   - First thread: BrainOrb needs help with the relay their agents cannot find. At the first
+     barbecue Shadrach adds a second: he needs the cathedral for tonight's tattoo map.
 7. **Cohort kickoff** (Sunday evening, 3 min) (assumption: kickoff on arrival day, Walk Monday).
    Cowork double-height annex. Order fixed by Felix: Gigi opens (why we are here), then Pablo
    (how the weeks work; placeholder host without likeness until opt-in), then Jin (logistics),
@@ -351,7 +351,7 @@ review before use (real people, insiders, alcohol, rude language).
   assisting others." Pictogram: oxygen mask and 24 words on metal.
 - npub sign so wide two passers-by carry it. **[F]** (Gigi)
 - BrainOrb's demo: "It works on my machine." Gigi: "Then we ship your machine." BrainOrb floats
-  its laptop to the demo in the trailer. **[F]** (Gigi)
+  their laptop to the demo in the trailer. **[F]** (Gigi)
 - Shadrach's map: one square on screen. "The square is the internet before the corporations."
 - Artist show at the Barreirinha: "Proof of Work", a single blinking LED, price 1 BTC, "the energy
   is the art".
@@ -406,7 +406,7 @@ with opt-in; every line for a real person is fiction and needs that person's rel
 | Player | You | — | own Street of SEC avatar via opt-in, else `builder.glb` | `builder.glb` rigged, in game | yes |
 | FLX600 | Cameo (owner's nym) | yes (Felix) | Registered | rigged GLB in naped_snow (not published) | yes |
 | SECrab | Avatar builder in a harbour shed, cameo | no (house character) | not needed | static GLB with one idle clip; no skeleton | yes (static/idle) |
-| Honeybadger, Salt Monster, Farmer, handpacker, Jin | Cohort members (walk, barbecue, Q&A) | unclear (nyms) | Listed 3d-live with registration event in `sec.json`; no local registration file; game use not separately confirmed | rigged GLBs | yes (assumption: listing = opt-in) |
+| Honeybadger, Salt Monster, Farmer, handpacker | Cohort members (walk, barbecue, Q&A) | unclear (nyms) | Listed 3d-live with registration event in `sec.json`; no local registration file; game use not separately confirmed | rigged GLBs | yes (assumption: listing = opt-in) |
 | Megatron | Cohort member | unclear | Only indirect (generated roster); verify against live roster | rigged GLB | no, until verified |
 | Invented NPCs | Relay operator, poncha host, DJ David Clanker, fishmonger, grandmother, trade-off philosopher, Racoodni, the cat | no | not needed | none | yes, once modelled |
 
