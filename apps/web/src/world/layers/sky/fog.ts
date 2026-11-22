@@ -11,6 +11,13 @@ export const FOG_OPTICAL_DEPTH_AT_FAR = 3;
 export const FOG_SCALE_HEIGHT_M = 1400;
 /** Relative extinction per colour channel; blue fades in first, like distant mountains. */
 export const FOG_CHANNEL_WEIGHTS = [0.78, 1.0, 1.32] as const;
+/**
+ * Colour of thin haze relative to the fog colour (the horizon): over a few kilometres the air
+ * scatters bluer and darker light than the long path to the horizon, so distant slopes turn
+ * blue instead of milky. Thick haze converges on the fog colour, so the horizon stays seamless.
+ */
+export const FOG_THIN_TINT = [0.72, 0.84, 1.0] as const;
+const TINT_GLSL = FOG_THIN_TINT.map((t) => t.toFixed(3)).join(', ');
 
 const MARKER = '// sec-aerial-perspective';
 const WEIGHTS_GLSL = FOG_CHANNEL_WEIGHTS.map((weight) => weight.toFixed(2)).join(', ');
@@ -56,7 +63,9 @@ const FRAGMENT = /* glsl */ `${MARKER}
 			* exp( - max( cameraPosition.y, - 100.0 ) / ${FOG_SCALE_HEIGHT_M.toFixed(1)} )
 			* secFogPath * max( secFogDist - fogNear, 0.0 );
 		vec3 secFog = 1.0 - exp( - secFogDepth * vec3( ${WEIGHTS_GLSL} ) );
-		vec3 secFogColor = fogColor;
+		float secFogMean = ( secFog.r + secFog.g + secFog.b ) / 3.0;
+		vec3 secFogColor = fogColor
+			* mix( vec3( ${TINT_GLSL} ), vec3( 1.0 ), secFogMean * secFogMean );
 		#if defined( SEC_LIGHTS_DECLARED ) && ( NUM_SUN_LIGHTS > 0 )
 			vec3 secFogSun = sunLights[ 0 ].direction * mat3( viewMatrix );
 			float secFogCos = max( dot( vSecFogRay / max( secFogDist, 0.001 ), secFogSun ), 0.0 );
@@ -101,6 +110,13 @@ export function fogAmount(
     Math.max(distanceM, 0);
   const [r, g, b] = FOG_CHANNEL_WEIGHTS;
   return [1 - Math.exp(-depth * r), 1 - Math.exp(-depth * g), 1 - Math.exp(-depth * b)];
+}
+
+/** Colour factor of the haze for a mean fog amount 0..1; mirrors the shader. */
+export function fogTint(mean: number): [number, number, number] {
+  const t = Math.min(Math.max(mean, 0), 1) ** 2;
+  const [r, g, b] = FOG_THIN_TINT;
+  return [r + (1 - r) * t, g + (1 - g) * t, b + (1 - b) * t];
 }
 
 /** Distance at which the haze reaches optical depth 3 at sea level, for a haze amount 0..1. */

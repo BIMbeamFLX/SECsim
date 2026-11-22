@@ -124,7 +124,7 @@ export function cutBackdrop(
   const root = scene.getObjectByName('backdrop');
   const saved = new Map<Material, { planes: Plane[] | null; intersection: boolean }>();
   root?.traverse((child: Object3D) => {
-    if (!(child instanceof Mesh) || child.name === 'backdrop-clouds') return;
+    if (!(child instanceof Mesh) || child.name.startsWith('backdrop-cloud')) return;
     const materials = Array.isArray(child.material) ? child.material : [child.material];
     for (const material of materials as Material[]) {
       if (saved.has(material)) continue;

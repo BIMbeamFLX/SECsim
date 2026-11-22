@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { Group, Mesh, MeshBasicMaterial, PlaneGeometry, Scene } from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   afterIslandSwitch,
   arrivalIsland,
@@ -24,6 +24,7 @@ import {
   parseCollageRoads,
   parsePatches,
   patchOffset,
+  prefetchCollage,
   SECTION,
   validateCollageMeta,
   type CollageMeta,
@@ -192,6 +193,30 @@ describe('collage format', () => {
   it('chooses the collage unless ?island=real asks for the real island', () => {
     expect(preferredIsland('')).toBe('collage');
     expect(preferredIsland('?island=real&time=9')).toBe('real');
+  });
+
+  it('fetches the files ahead once, not again after a quality switch', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', async (url: string): Promise<Response> => {
+      urls.push(url);
+      return url.endsWith('meta.json')
+        ? new Response(JSON.stringify(meta(4, 3)))
+        : new Response(new Uint8Array(4));
+    });
+    const metas = (): number => urls.filter((url) => url.endsWith('meta.json')).length;
+    try {
+      prefetchCollage('ahead/');
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(urls.length).toBeGreaterThan(1);
+      // The first build takes the responses; the layer built after a switch prefetches again.
+      await loadCollage('ahead/', ORIGIN).catch(() => null);
+      expect(metas()).toBe(1);
+      prefetchCollage('ahead/');
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(metas()).toBe(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

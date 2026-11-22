@@ -23,7 +23,8 @@ import { litWindowShare } from '../buildings';
 import { buildApron } from './apron';
 import { cloudCover, placePuffs, rawHeight, type CloudParams } from './cloudfield';
 import { createCloudBank, createPuffAtlas, type CloudBank } from './clouds';
-import type { CollageRoads } from './collage';
+import { createCloudSheet, type CloudSheet } from './cloudsheet';
+import type { CollageMaps, CollageRoads } from './collage';
 import { buildCoverPixels } from './cover';
 import { buildExpressway } from './expressway';
 import type { BackdropGrid, TownGrid } from './format';
@@ -45,9 +46,12 @@ import {
   createReliefTexture,
   createTownTexture,
   FAR_CLAMP_GLSL,
+  nodeMapBox,
+  type BackdropDetail,
   type BackdropUniforms,
 } from './material';
 import { buildReliefPixels } from './relief';
+import { buildShadePixels, createHeightTexture, createShadeTexture } from './shade';
 import { prepareSurface, sampleBackdrop, type Bay } from './surface';
 import { buildTiles, mergeTiles, planTiles } from './tiles';
 
@@ -62,6 +66,8 @@ export interface IslandInput {
   /** Landcover per node of grid (collage only). */
   cover: Uint8Array | null;
   roads: CollageRoads | null;
+  /** Baked shading maps on the nodes of grid (collage only). */
+  maps?: CollageMaps | null;
   /** Core rectangles [x0, z0, x1, z1] where the town raster is complete (collage only). */
   cores?: readonly Rect[];
 }
@@ -76,11 +82,21 @@ export type Rect = readonly [number, number, number, number];
  */
 export const BACKDROP_TIERS: Record<
   Quality,
-  { houses: number; puffs: number; atlas: number; lights: number; localRank: number }
+  {
+    houses: number;
+    puffs: number;
+    atlas: number;
+    lights: number;
+    localRank: number;
+    detail: BackdropDetail;
+  }
 > = {
-  low: { houses: 1100, puffs: 260, atlas: 256, lights: 6000, localRank: 0 },
-  medium: { houses: 4200, puffs: 620, atlas: 512, lights: 16000, localRank: 2 },
-  high: { houses: 9000, puffs: 1000, atlas: 512, lights: 30000, localRank: 3 },
+  low: { houses: 1100, puffs: 260, atlas: 256, lights: 6000, localRank: 0,
+    detail: { shadowSteps: 0, fineGullies: false } },
+  medium: { houses: 4200, puffs: 620, atlas: 512, lights: 16000, localRank: 2,
+    detail: { shadowSteps: 6, fineGullies: true } },
+  high: { houses: 9000, puffs: 1000, atlas: 512, lights: 30000, localRank: 3,
+    detail: { shadowSteps: 8, fineGullies: true } },
 };
 
 /** Height band of the cloud bank above sea level, metres (Felix 2026-11-21: 800 to 1600 m). */
@@ -98,7 +114,7 @@ const NIGHT_GLOW = new Color(0.012, 0.014, 0.022);
 /** Light of the towns on the underside of the clouds at night, linear. */
 const TOWN_GLOW = new Color(0.05, 0.028, 0.012);
 /** Drawn after the sky dome, which does not write depth. */
-const RENDER_ORDER = { island: 1, clouds: 2 } as const;
+const RENDER_ORDER = { island: 1, clouds: 2, puffs: 3 } as const;
 /** Tiles per side of one merged terrain block. */
 const BLOCK_TILES = 3;
 /** Share of the houses that go to the filler around the bay when the raster has cores. */
@@ -198,11 +214,23 @@ export function buildIsland(ctx: WorldContext, input: IslandInput): BackdropIsla
     ? own(createCoverTexture(buildCoverPixels(input.cover, grid.cols, grid.rows), grid.cols,
       grid.rows))
     : null;
-  const uniforms: BackdropUniforms = createBackdropUniforms(relief, grid, townMap, town, coverMap);
+  const shading = {
+    shade: own(createShadeTexture(buildShadePixels(grid.cols * grid.rows, input.maps ?? null),
+      grid)),
+    height: own(createHeightTexture(grid)),
+  };
+  const uniforms: BackdropUniforms = createBackdropUniforms(
+    relief,
+    grid,
+    townMap,
+    town,
+    coverMap,
+    shading,
+  );
   if (!coverMap) own(uniforms.uBdCoverMap.value);
   uniforms.uBdBay.value.set(bay.halfX, bay.halfZ, HOUSE_RING_M.full, HOUSE_RING_M.end);
   uniforms.uBdCloud.value.set(cloudParams.baseM, cloudParams.topM, MIST_STRENGTH, 0);
-  const material = own(createBackdropMaterial(uniforms));
+  const material = own(createBackdropMaterial(uniforms, tier.detail));
 
   const root = new Group();
   root.name = `backdrop-${kind}`;
@@ -296,10 +324,21 @@ export function buildIsland(ctx: WorldContext, input: IslandInput): BackdropIsla
   const puffs = placePuffs(grid, bay, cloudParams, ctx.rng('backdrop:puffs'), tier.puffs);
   if (puffs.length > 0) {
     const atlas = own(createPuffAtlas(tier.atlas, 'backdrop:puff-atlas'));
-    clouds = own(createCloudBank(puffs, atlas));
+    clouds = own(createCloudBank(puffs, atlas, { map: shading.height, box: nodeMapBox(grid) }));
     clouds.uniforms.uWind.value.set(ctx.weather.windDirection.x, ctx.weather.windDirection.z);
-    clouds.mesh.renderOrder = RENDER_ORDER.clouds;
+    clouds.mesh.renderOrder = RENDER_ORDER.puffs;
     root.add(clouds.mesh);
+  }
+  // The sea of cloud from above: only on the collage, the island the player can climb.
+  let sheet: CloudSheet | null = null;
+  if (kind === 'collage' && puffs.length > 0) {
+    const x1 = grid.x0 + (grid.cols - 1) * grid.cellM;
+    const z1 = grid.z0 + (grid.rows - 1) * grid.cellM;
+    sheet = own(createCloudSheet([grid.x0, grid.z0, x1, z1], relief, shading.height,
+      nodeMapBox(grid), bay));
+    sheet.uniforms.uWind.value.set(ctx.weather.windDirection.x, ctx.weather.windDirection.z);
+    sheet.mesh.renderOrder = RENDER_ORDER.clouds;
+    root.add(sheet.mesh);
   }
 
   const sunLight = new Color();
@@ -312,6 +351,10 @@ export function buildIsland(ctx: WorldContext, input: IslandInput): BackdropIsla
     groundAt: (x, z) => sampleBackdrop(grid, x, z),
     update(world: WorldContext): void {
       uniforms.uBdLit.value = litWindowShare(world.time.hours, world.env.daylight);
+      uniforms.uBdKeyDir.value
+        .copy(world.sun.position)
+        .sub(world.sun.target.position)
+        .normalize();
       const haze = world.scene.fog ? world.scene.fog.color : world.env.horizonColor;
       sunLight.copy(world.sun.color).multiplyScalar(world.sun.intensity * CLOUD_ALBEDO.sun);
       skyLight.copy(haze).multiplyScalar(CLOUD_ALBEDO.sky).add(NIGHT_GLOW);
@@ -321,6 +364,13 @@ export function buildIsland(ctx: WorldContext, input: IslandInput): BackdropIsla
       if (lights) {
         lights.uNight.value = night;
         lights.uPixel.value = world.renderer.getPixelRatio();
+      }
+      if (sheet) {
+        sheet.update(world.camera.position.y, cloudShareAt(world.time.hours));
+        sheet.uniforms.uSunDir.value.copy(world.env.sunDirection);
+        sheet.uniforms.uSunLight.value.copy(sunLight);
+        sheet.uniforms.uSkyLight.value.copy(skyLight);
+        sheet.uniforms.uTime.value = world.time.elapsed;
       }
       if (!clouds) return;
       clouds.uniforms.uSunDir.value.copy(world.env.sunDirection);

@@ -12,6 +12,7 @@ import {
   RedFormat,
   RGBAFormat,
   RGFormat,
+  Vector3,
   Vector4,
   type IUniform,
 } from 'three';
@@ -49,6 +50,11 @@ export const BACKDROP_PALETTE = {
   rock: [0.38, 0.35, 0.33],
   rockRed: [0.44, 0.29, 0.22],
   basalt: [0.17, 0.16, 0.16],
+  /** Cliff faces: grey basalt flows, their dark joints and red-brown tuff between them. */
+  cliffBasalt: [0.36, 0.34, 0.32],
+  cliffDark: [0.2, 0.19, 0.185],
+  tuff: [0.5, 0.33, 0.24],
+  ochre: [0.48, 0.42, 0.33],
   seabed: [0.1, 0.2, 0.26],
   urban: [0.5, 0.49, 0.45],
   wall: [0.94, 0.93, 0.89],
@@ -84,6 +90,12 @@ export interface BackdropUniforms {
    * outside them the material paints its own scattered settlement. 0 trusts the red channel.
    */
   uBdCoreMask: IUniform<number>;
+  /** Baked shading per node (shade.ts): R openness, G curvature, B rock, A 1 if baked. */
+  uBdShadeMap: IUniform<DataTexture>;
+  /** Half-float heights per node (shade.ts) for the ridge shadows. */
+  uBdHeightMap: IUniform<DataTexture>;
+  /** Unit vector towards the key light (sun, or moon at night). */
+  uBdKeyDir: IUniform<Vector3>;
 }
 
 /** Buildings per raster cell that count as fully built-up. */
@@ -106,6 +118,31 @@ function toLinear(c: number): number {
 export function glslColour(colour: Rgb): string {
   return `vec3(${colour.map((c) => toLinear(c).toFixed(4)).join(', ')})`;
 }
+
+/**
+ * Erosion detail below the 25 m raster: gullies and spurs along the fall line (spacing per
+ * octave, metres) and how far they tilt the normal. They fade out where a pixel is wider than
+ * a quarter of the spacing and on slopes flatter than gentle.
+ */
+export const GULLIES = { coarseM: 120, fineM: 42, tilt: 1.1, fineTilt: 0.5 } as const;
+/**
+ * Ridge shadow trace towards the key light: first step and growth, metres. The number of
+ * steps is per tier (BackdropDetail); 8 steps reach about 2.3 km.
+ */
+export const RIDGE_SHADOW = { firstM: 30, growth: 1.85, biasM: 4 } as const;
+
+/** Per-tier cost of the island material. */
+export interface BackdropDetail {
+  /** Steps of the ridge shadow trace; 0 turns the shadows off. */
+  shadowSteps: number;
+  /** Whether the fine gully octave is drawn. */
+  fineGullies: boolean;
+}
+
+/** Full detail: what the material draws without a tier. */
+export const FULL_DETAIL: BackdropDetail = { shadowSteps: 8, fineGullies: true };
+/** Spacing of the lava flow banks and of their thin ledges in cliff faces, metres. */
+export const STRATA_M = { banks: 38, ledges: 11 } as const;
 
 /** Ground deeper than this below sea level is not drawn; the sea layer covers it, metres. */
 const SUBMERGED_CUT_M = 2.5;
@@ -203,13 +240,20 @@ uniform float uBdLit;
 uniform sampler2D uBdCoverMap;
 uniform vec4 uBdCover;
 uniform float uBdCoreMask;
+uniform sampler2D uBdShadeMap;
+uniform sampler2D uBdHeightMap;
+uniform vec3 uBdKeyDir;
 ${NOISE_GLSL}
 ${BACKDROP_GROUND_GLSL}
 #define HOUSE_CELL_M 17.0
 
 // Landcover of the collage over the ground colour: dense laurel canopy, planted forest,
-// upland grass and rock. The map position is jittered so its 25 m cells never show.
-vec3 bdCoverColour(vec3 c, vec3 p, inout vec3 n, float footprint, float fromBay, BdGround g) {
+// upland grass and rock. The map position is jittered so its 25 m cells never show. rasterNy
+// is the up component of the raster normal: cliffs follow it, not the shading detail in n.
+// wooded returns the share of laurel and planted forest (0 without a cover map).
+vec3 bdCoverColour(vec3 c, vec3 p, inout vec3 n, float rasterNy, float footprint,
+    float fromBay, BdGround g, out float wooded) {
+  wooded = 0.0;
   if (uBdCover.z <= 0.0) return c;
   float on = smoothstep(${COVER_FADE_M.start.toFixed(1)}, ${COVER_FADE_M.full.toFixed(1)},
     fromBay);
@@ -236,17 +280,20 @@ vec3 bdCoverColour(vec3 c, vec3 p, inout vec3 n, float footprint, float fromBay,
   vec3 pasture = mix(${glslColour(P.lush)}, ${glslColour(P.dry)}, g.nFine * 0.6);
   vec3 heath = mix(${glslColour(P.upland)}, ${glslColour(P.heath)}, g.nMid);
   vec3 upland = mix(pasture, heath, smoothstep(650.0, 1150.0, g.band)) * (0.8 + 0.4 * g.nFine);
-  vec3 rock = mix(${glslColour(P.rock)}, ${glslColour(P.rockRed)}, smoothstep(0.4, 0.7, g.nLow)) *
-    (0.75 + 0.45 * g.nFine);
-  // The forest classes cover steep slopes too; only cliffs stay bare.
-  float cliff = smoothstep(0.62, 0.5, n.y + (g.nMid - 0.5) * 0.2);
+  vec3 rock = mix(${glslColour(P.rock)}, ${glslColour(P.rockRed)},
+    0.35 * smoothstep(0.4, 0.7, g.nLow)) * (0.75 + 0.45 * g.nFine);
+  // The forest classes cover steep slopes too; only cliffs stay bare, and under laurel or
+  // planted forest only some of them (the filler is steeper than the real island).
+  float cliff = smoothstep(0.56, 0.44, rasterNy + (g.nMid - 0.5) * 0.2) *
+    (1.0 - 0.55 * max(w.r, w.g));
   vec3 cover = c;
   cover = mix(cover, upland, w.a);
   cover = mix(cover, forest, w.g);
   cover = mix(cover, laurel, w.r);
-  float bare = max(w.b * smoothstep(0.97, 0.8, n.y + (g.nMid - 0.5) * 0.3), cliff);
+  float bare = max(w.b * smoothstep(0.97, 0.8, rasterNy + (g.nMid - 0.5) * 0.3), cliff);
   cover = mix(cover, rock, bare);
   // Canopy relief: crowns tilt the normal a little where the forest is dense.
+  wooded = max(w.r, w.g) * on;
   float canopy = max(w.r, w.g) * crownFade;
   if (canopy > 0.0) {
     vec2 tilt = vec2(secNoise2(p.xz / 6.0 + 1.3), secNoise2(p.xz / 6.0 + 8.8)) - 0.5;
@@ -255,23 +302,148 @@ vec3 bdCoverColour(vec3 c, vec3 p, inout vec3 n, float footprint, float fromBay,
   return mix(c, cover, on);
 }
 
+// Gullies and spurs along the fall line, finer than the raster: stripes stretched downhill,
+// blended over six fixed orientations by how well each follows the fall line, so the pattern
+// bends with the slope without swirling. x = tilt along the fall's left side, y = floor 0..1.
+vec2 bdFlow(vec2 p, vec2 fall, float spacing, float detail) {
+  vec2 acc = vec2(0.0);
+  float wsum = 1e-4;
+  for (int k = 0; k < 6; k++) {
+    float a = float(k) * 0.5235988;
+    vec2 d = vec2(cos(a), sin(a));
+    float c = dot(d, fall);
+    float w = c * c;
+    w *= w;
+    w *= w;
+    float along = dot(p, d) / spacing;
+    float across = dot(p, vec2(-d.y, d.x)) / spacing;
+    float o = float(k) * 7.31;
+    float warp = secNoise2(vec2(along * 0.11, across * 0.38) + o);
+    float amp = mix(0.75, smoothstep(0.15, 0.8,
+      secNoise2(vec2(along * 0.17, across * 0.29) + o + 11.0)), detail);
+    float phase = 6.2831853 * (across + warp * 2.6);
+    float low = 0.5 - 0.5 * cos(phase);
+    acc += w * amp * vec2(sin(phase) * sign(c), low * low * low);
+    wsum += w;
+  }
+  return acc / wsum;
+}
+
+// Rock colour. On gentle ground mottled scoria, tuff and grey basalt; on walls (wall -> 1)
+// grey basalt banks with dark joints and red-brown tuff between them, bent a little so they
+// read as old lava flows. The banks average out where pixels are large.
+vec3 bdCliff(vec3 p, float footprint, BdGround g, float wall) {
+  float layer = p.y + (secNoise2(p.xz / 520.0) - 0.5) * 90.0 + (g.nMid - 0.5) * 26.0;
+  float banks = fract(layer / ${STRATA_M.banks.toFixed(1)});
+  float ledges = fract(layer / ${STRATA_M.ledges.toFixed(1)} + 0.37);
+  float near = 1.0 - smoothstep(${(STRATA_M.banks / 6).toFixed(1)},
+    ${(STRATA_M.banks / 2.5).toFixed(1)}, footprint);
+  float fine = 1.0 - smoothstep(${(STRATA_M.ledges / 6).toFixed(1)},
+    ${(STRATA_M.ledges / 2.5).toFixed(1)}, footprint);
+  vec3 basalt = mix(${glslColour(P.cliffDark)}, ${glslColour(P.cliffBasalt)},
+    0.45 + 0.55 * g.nFine);
+  vec3 tuff = mix(mix(${glslColour(P.tuff)}, ${glslColour(P.ochre)}, g.nMid), basalt, 0.5);
+  // Soft-edged tuff beds that pinch out along the wall, so no band runs like a ruled line.
+  float tuffBand = smoothstep(0.46, 0.62, banks) * (1.0 - smoothstep(0.7, 0.9, banks)) *
+    smoothstep(0.3, 0.62, secNoise2(p.xz / 170.0 + layer * 0.004 + 3.7));
+  float patches = smoothstep(0.3, 0.7, g.nMid * 0.6 + g.nLow * 0.4);
+  float share = mix(patches * 0.3, mix(0.2, tuffBand, near) * (0.4 + 0.45 * g.nLow), wall);
+  vec3 rock = mix(basalt, tuff, share);
+  rock *= 1.0 - 0.14 * smoothstep(0.74, 0.96, ledges) * fine * wall;
+  return rock;
+}
+
+// Share of the key light that reaches p past the ridges: a short trace over the height map.
+float bdRidgeShadow(vec3 p) {
+  vec3 k = uBdKeyDir;
+  float level = length(k.xz);
+  if (BD_SHADOW_STEPS == 0 || k.y <= 0.0 || level < 1e-3) return 1.0;
+  vec2 dir = k.xz / level;
+  float rise = k.y / level;
+  float lit = 1.0;
+  float d = ${RIDGE_SHADOW.firstM.toFixed(1)};
+  for (int i = 0; i < BD_SHADOW_STEPS; i++) {
+    vec2 q = (p.xz + dir * d - uBdRelief.xy) * uBdRelief.zw;
+    float h = texture2D(uBdHeightMap, q).r;
+    float ray = p.y + ${RIDGE_SHADOW.biasM.toFixed(1)} + d * rise;
+    lit = min(lit, clamp(0.5 + (ray - h) / (0.07 * d + 6.0), 0.0, 1.0));
+    d *= ${RIDGE_SHADOW.growth.toFixed(2)};
+  }
+  return lit;
+}
+
 struct BdSurface {
   vec3 albedo;
   vec3 normal;
   float mist;
   vec3 glow;
+  /** Factor on the direct light: ridge shadow and openness. */
+  float sun;
+  /** Factor on the sky and bounce light: openness of the ground. */
+  float occlusion;
 };
 
 BdSurface bdSurface(vec3 p) {
-  vec4 relief = texture2D(uBdReliefMap, (p.xz - uBdRelief.xy) * uBdRelief.zw);
+  vec2 uv = (p.xz - uBdRelief.xy) * uBdRelief.zw;
+  vec4 relief = texture2D(uBdReliefMap, uv);
+  vec4 shade = texture2D(uBdShadeMap, uv);
   vec2 nxz = relief.rb * 2.0 - 1.0;
   vec3 n = vec3(nxz.x, sqrt(max(1.0 - dot(nxz, nxz), 0.01)), nxz.y);
   float h = p.y;
   float footprint = sqrt(length(dFdx(p.xz)) * length(dFdy(p.xz)));
   float fromBay = length(max(abs(p.xz) - uBdBay.xy, 0.0));
+  // The detail below fades in like the landcover, so the seam keeps the terrain's look.
+  float detailOn = smoothstep(${COVER_FADE_M.start.toFixed(1)}, ${COVER_FADE_M.full.toFixed(1)},
+    fromBay) * smoothstep(1.0, 30.0, h);
+  float baked = step(0.5, shade.a);
+  float curv = (shade.g - 0.5) * 2.0 * baked * detailOn;
+
+  // Erosion below the raster: gullies down every slope steeper than a few degrees. They only
+  // tilt the light (gullyTilt): what grows or stays bare follows the raster slope, so a gully
+  // wall on a forested face does not turn to rock.
+  float slope = 1.0 - n.y;
+  float gate = smoothstep(0.02, 0.12, slope) * detailOn;
+  float floorShare = 0.0;
+  float crest = 0.0;
+  vec3 gullyTilt = vec3(0.0);
+  if (gate > 0.0) {
+    vec2 fall = normalize(n.xz + vec2(1e-6, 0.0));
+    vec2 side = vec2(-fall.y, fall.x);
+    float coarse = 1.0 - smoothstep(${(GULLIES.coarseM / 6).toFixed(1)},
+      ${(GULLIES.coarseM / 2.5).toFixed(1)}, footprint);
+    vec2 flow = bdFlow(p.xz, fall, ${GULLIES.coarseM.toFixed(1)}, coarse) * gate;
+    float tilt = flow.x * ${GULLIES.tilt.toFixed(2)} * mix(0.35, 1.0, coarse);
+    floorShare = flow.y;
+    float fine = 1.0 - smoothstep(${(GULLIES.fineM / 6).toFixed(1)},
+      ${(GULLIES.fineM / 2.5).toFixed(1)}, footprint);
+    if (BD_FINE_GULLIES == 1 && fine > 0.0) {
+      vec2 rill = bdFlow(p.xz + 91.0, fall, ${GULLIES.fineM.toFixed(1)}, 1.0) * gate * fine;
+      tilt += rill.x * ${GULLIES.fineTilt.toFixed(2)};
+      floorShare = mix(floorShare, rill.y, 0.35 * fine);
+    }
+    crest = gate * (1.0 - floorShare);
+    gullyTilt = vec3(side.x, 0.0, side.y) * tilt * (0.6 + 1.6 * slope);
+  }
+
   BdGround g = bdGround(p, n, footprint, fromBay);
-  n = g.normal;
-  vec3 c = bdCoverColour(g.colour, p, n, footprint, fromBay, g);
+  n = normalize(g.normal + gullyTilt);
+  float wooded = 0.0;
+  vec3 c = bdCoverColour(g.colour, p, n, 1.0 - slope, footprint, fromBay, g, wooded);
+  // Gully floors hold denser, darker growth; spurs and ridges are lighter and drier.
+  c *= 1.0 - 0.3 * floorShare * gate;
+  c *= 1.0 + 0.24 * curv;
+  // Bare rock: the baked share, sharpened on spurs, plus raster faces too steep for plants
+  // (above about 55 degrees; laurel and heath cling to anything gentler on Madeira). Under
+  // forest the baked share only breaks through on the sharpest spurs, and walls stay wooded
+  // in part: laurel hangs on faces far steeper than a pine stand.
+  float steepRock = smoothstep(0.4, 0.56, slope + (g.nMid - 0.5) * 0.12) *
+    mix(1.0, 0.45, wooded);
+  float bakedRock = shade.b * baked * mix(1.0, 0.25 * crest * crest, wooded);
+  float bare = max(bakedRock * (0.2 + 0.55 * crest) * smoothstep(0.03, 0.2, slope),
+    steepRock) *
+    smoothstep(0.25, 0.55, g.nFine + 0.25 * crest + 0.2 * shade.b) * detailOn;
+  float wall = smoothstep(0.36, 0.52, slope);
+  c = mix(c, bdCliff(p, footprint, g, wall) * (0.85 + 0.3 * crest), clamp(bare, 0.0, 1.0));
   float nFine = g.nFine;
   float band = g.band;
 
@@ -313,13 +485,18 @@ BdSurface bdSurface(vec3 p) {
   vec3 glow = vec3(1.0, 0.62, 0.3) * mix(window, density * uBdLit * 0.3, blur) *
     smoothstep(uBdBay.z, uBdBay.w, fromBay) * 0.55;
 
-  c *= mix(0.42, 1.0, relief.a);
+  // Valley shade: the client's own estimate, softer where the baked openness takes over.
+  c *= mix(mix(0.42, 0.72, baked), 1.0, relief.a);
+  float open = mix(1.0, shade.r, baked);
+  float occlusion = mix(1.0, (0.3 + 0.7 * open * sqrt(open)) * (1.0 - 0.25 * floorShare * gate),
+    detailOn);
+  float sun = mix(1.0, bdRidgeShadow(p) * (0.72 + 0.28 * open), detailOn);
 
   float inBand = smoothstep(uBdCloud.x - 60.0, uBdCloud.x + 260.0, band) *
     (1.0 - smoothstep(uBdCloud.y, uBdCloud.y + 160.0, band));
   float wisps = smoothstep(0.35, 0.75, secFbm2(p.xz / 900.0 + 13.0));
   float mist = inBand * relief.g * relief.g * mix(0.45, 1.0, wisps) * uBdCloud.z;
-  return BdSurface(c, n, mist, glow * (1.0 - mist));
+  return BdSurface(c, n, mist, glow * (1.0 - mist), sun, occlusion);
 }
 `;
 
@@ -406,6 +583,7 @@ export function createBackdropUniforms(
   townMap: DataTexture,
   town: TownGrid | null = null,
   coverMap: DataTexture | null = null,
+  shading: { shade: DataTexture; height: DataTexture } | null = null,
 ): BackdropUniforms {
   const townBox = town
     ? new Vector4(
@@ -427,18 +605,34 @@ export function createBackdropUniforms(
     uBdBay: { value: new Vector4(0, 0, 0, 1) },
     uBdCloud: { value: new Vector4(900, 1350, 0.6, 0) },
     uBdCloudColor: { value: new Color(1, 1, 1) },
+    uBdShadeMap: { value: shading?.shade ?? placeholderTexture() },
+    uBdHeightMap: { value: shading?.height ?? placeholderTexture() },
+    uBdKeyDir: { value: new Vector3(0, 1, 0) },
   };
+}
+
+/** One transparent black texel: no baked shade, height 0. */
+function placeholderTexture(): DataTexture {
+  const texture = new DataTexture(new Uint8Array(4), 1, 1, RGBAFormat);
+  texture.needsUpdate = true;
+  return texture;
 }
 
 /**
  * Lit material for the island tiles and the apron. Create it after the sky layer has set up
  * the scene fog: the fog code is chosen once, see farFogFragment.
  */
-export function createBackdropMaterial(uniforms: BackdropUniforms): MeshLambertMaterial {
+export function createBackdropMaterial(
+  uniforms: BackdropUniforms,
+  detail: BackdropDetail = FULL_DETAIL,
+): MeshLambertMaterial {
   const material = new MeshLambertMaterial();
+  const steps = Math.max(Math.round(detail.shadowSteps), 0);
+  const fine = detail.fineGullies ? 1 : 0;
+  material.defines = { BD_SHADOW_STEPS: steps, BD_FINE_GULLIES: fine };
   const fog = farFogFragment();
   return extendMaterial(material, {
-    key: 'backdrop-island',
+    key: `backdrop-island-${steps}-${fine}`,
     uniforms,
     edit(shader) {
       shader.vertexShader = insertAfter(
@@ -456,6 +650,12 @@ export function createBackdropMaterial(uniforms: BackdropUniforms): MeshLambertM
         fragment,
         'normal_fragment_begin',
         'normal = normalize((viewMatrix * vec4(bdS.normal, 0.0)).xyz);',
+      );
+      fragment = insertAfter(
+        fragment,
+        'lights_fragment_end',
+        'reflectedLight.directDiffuse *= bdS.sun;\n' +
+          'reflectedLight.indirectDiffuse *= bdS.occlusion;',
       );
       fragment = insertAfter(
         fragment,

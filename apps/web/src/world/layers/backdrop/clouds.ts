@@ -1,6 +1,8 @@
 /**
- * Cloud bank as instanced upright sprites: one draw call, lit per pixel from the fake normals
- * of the puff atlas, sorted back to front whenever the camera has moved far enough.
+ * Cloud bank as instanced sprites: one draw call, lit per pixel from the fake normals of the
+ * puff atlas, sorted back to front whenever the camera has moved far enough. Upright seen
+ * from the side, they turn towards a camera above them, so the bank never shows as a board;
+ * with a height map they thin out where they touch a slope instead of cutting into it.
  */
 import {
   Color,
@@ -19,6 +21,7 @@ import {
   UniformsUtils,
   Vector2,
   Vector3,
+  Vector4,
   type IUniform,
 } from 'three';
 import { PUFF, PUFF_STRIDE, PUFF_VARIANTS } from './cloudfield';
@@ -38,6 +41,12 @@ const DRIFT_M = 140;
  * so gaps open and close in the bank and a summit shows now and then.
  */
 const BREATH = { rate: 0.0052, depth: 0.55 } as const;
+/** Puff pixels thin out over this height above the ground below them, metres. */
+export const PUFF_CONTACT_M = 240;
+/** Lower share of a puff seen from the side over which its base fades out. */
+const BASE_WISPS = 0.3;
+/** View elevation (sine) over which a puff turns from upright to facing the camera. */
+const FACE_UP = { start: 0.12, end: 0.55 } as const;
 
 /** Uniforms of the cloud material. */
 export interface CloudUniforms {
@@ -55,6 +64,10 @@ export interface CloudUniforms {
   uGlow: IUniform<Color>;
   uTime: IUniform<number>;
   uOpacity: IUniform<number>;
+  /** Island heights (shade.ts createHeightTexture) or a 1 x 1 stand-in. */
+  uGroundMap: IUniform<DataTexture>;
+  /** xy = world corner of the height map, zw = 1 / its world size; z = 0 without one. */
+  uGroundBox: IUniform<Vector4>;
 }
 
 const VERTEX = /* glsl */ `
@@ -65,11 +78,14 @@ uniform vec2 uWind;
 uniform float uTime;
 varying vec2 vUv;
 varying vec3 vRight;
+varying vec3 vUp;
 varying vec3 vToCamera;
 varying vec3 vView;
+varying vec3 vWorld;
 varying float vAlpha;
 varying float vMirror;
 varying float vGlow;
+varying float vBase;
 #include <fog_pars_vertex>
 
 void main() {
@@ -79,7 +95,17 @@ void main() {
   float range = length(toCamera);
   vec3 level = normalize(vec3(toCamera.x, 0.0, toCamera.z) + vec3(0.0, 0.0, 1e-4));
   vec3 right = vec3(level.z, 0.0, -level.x);
-  vec3 world = centre + right * position.x * aShape.x + vec3(0.0, position.y * aShape.y, 0.0);
+  vec3 view = toCamera / range;
+  // Seen from above the sprite leans back to face the camera and widens a little.
+  float face = smoothstep(${FACE_UP.start.toFixed(2)}, ${FACE_UP.end.toFixed(2)}, view.y);
+  vec3 up = normalize(mix(vec3(0.0, 1.0, 0.0), cross(view, right), face));
+  vec3 facing = normalize(mix(level, view, face));
+  vec3 world = centre + right * position.x * aShape.x * (1.0 + 0.25 * face) +
+    up * position.y * aShape.y * (1.0 + 0.6 * face);
+  vWorld = world;
+  vUp = up;
+  // Seen from the side the flat base dissolves into wisps instead of ruling a line.
+  vBase = mix(uv.y, 1.0, face);
 
   float variant = floor(aShape.z);
   vMirror = fract(aShape.z) > 0.25 ? -1.0 : 1.0;
@@ -88,7 +114,7 @@ void main() {
   vUv = (tile + local) / ${ATLAS_GRID}.0;
 
   vRight = right;
-  vToCamera = level;
+  vToCamera = facing;
   vView = toCamera / range;
   float breath = smoothstep(-0.35, 0.65, sin(uTime * ${BREATH.rate} + aShape.w * 2.7));
   vAlpha = aAlpha * smoothstep(${NEAR_FADE.start}, ${NEAR_FADE.end}, range) *
@@ -109,22 +135,32 @@ uniform vec3 uSunLight;
 uniform vec3 uSkyLight;
 uniform float uOpacity;
 uniform vec3 uGlow;
+uniform sampler2D uGroundMap;
+uniform vec4 uGroundBox;
 varying float vGlow;
 varying vec2 vUv;
 varying vec3 vRight;
+varying vec3 vUp;
 varying vec3 vToCamera;
 varying vec3 vView;
+varying vec3 vWorld;
 varying float vAlpha;
 varying float vMirror;
+varying float vBase;
 #include <fog_pars_fragment>
 
 void main() {
   vec4 puff = texture2D(uAtlas, vUv);
   float alpha = puff.a * vAlpha * uOpacity;
+  if (uGroundBox.z > 0.0) {
+    float ground = texture2D(uGroundMap, (vWorld.xz - uGroundBox.xy) * uGroundBox.zw).r;
+    alpha *= smoothstep(0.0, ${PUFF_CONTACT_M.toFixed(1)}, vWorld.y - ground);
+  }
+  alpha *= smoothstep(0.0, ${BASE_WISPS.toFixed(2)}, vBase + (puff.b - 0.5) * 0.12);
   if (alpha < 0.004) discard;
   vec2 tilt = (puff.rg * 2.0 - 1.0) * vec2(vMirror, 1.0);
   float facing = sqrt(max(1.0 - dot(tilt, tilt), 0.0));
-  vec3 n = normalize(vRight * tilt.x + vec3(0.0, tilt.y, 0.0) + vToCamera * facing);
+  vec3 n = normalize(vRight * tilt.x + vUp * tilt.y + vToCamera * facing);
   float thickness = puff.b;
   float sun = clamp(dot(n, uSunDir) * 0.6 + 0.4, 0.0, 1.0);
   float sky = 0.7 + 0.3 * n.y;
@@ -170,11 +206,22 @@ export interface CloudBank {
   dispose(): void;
 }
 
+/** Island heights the puffs fade against: the texture and its map box (corner, 1 / size). */
+export interface CloudGround {
+  map: DataTexture;
+  box: Vector4;
+}
+
 /**
  * Create the cloud bank from placePuffs output. Create it after the sky layer has set up the
- * scene fog: the fog code is chosen once, see farFogFragment.
+ * scene fog: the fog code is chosen once, see farFogFragment. Without ground the puffs are not
+ * faded against slopes; the 1 x 1 stand-in it then uses is disposed with the bank.
  */
-export function createCloudBank(puffs: Float32Array, atlas: DataTexture): CloudBank {
+export function createCloudBank(
+  puffs: Float32Array,
+  atlas: DataTexture,
+  ground: CloudGround | null = null,
+): CloudBank {
   if (ATLAS_GRID * ATLAS_GRID !== PUFF_VARIANTS) throw new Error('puff atlas / variant mismatch');
   const count = puffs.length / PUFF_STRIDE;
   const quad = new PlaneGeometry(1, 1);
@@ -187,6 +234,8 @@ export function createCloudBank(puffs: Float32Array, atlas: DataTexture): CloudB
   geometry.setAttribute('aShape', new InterleavedBufferAttribute(buffer, 4, PUFF.width));
   geometry.setAttribute('aAlpha', new InterleavedBufferAttribute(buffer, 1, PUFF.alpha));
   geometry.instanceCount = count;
+  const standIn = new DataTexture(new Uint8Array(4), 1, 1, RGBAFormat);
+  standIn.needsUpdate = true;
 
   const uniforms: CloudUniforms = {
     ...UniformsUtils.clone(UniformsLib.fog),
@@ -198,6 +247,8 @@ export function createCloudBank(puffs: Float32Array, atlas: DataTexture): CloudB
     uGlow: { value: new Color(0, 0, 0) },
     uTime: { value: 0 },
     uOpacity: { value: 1 },
+    uGroundMap: { value: ground?.map ?? standIn },
+    uGroundBox: { value: ground?.box.clone() ?? new Vector4(0, 0, 0, 0) },
   };
   const material = new ShaderMaterial({
     uniforms,
@@ -232,6 +283,7 @@ export function createCloudBank(puffs: Float32Array, atlas: DataTexture): CloudB
       quad.dispose();
       geometry.dispose();
       material.dispose();
+      standIn.dispose();
     },
   };
 }

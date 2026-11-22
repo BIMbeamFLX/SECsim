@@ -72,11 +72,23 @@ export interface CollageRoads {
   local: CollageLocalRoad[];
 }
 
+/**
+ * Shading maps of the bake on the nodes of the cropped grid, 0..255 each (WORLD-FORMAT.md):
+ * ao = sky share above the tangent plane, curvature = 128 flat, above convex; rock = bare share.
+ */
+export interface CollageMaps {
+  ao: Uint8Array;
+  curvature: Uint8Array;
+  rock: Uint8Array;
+}
+
 /** Everything the backdrop builds the collage island from. */
 export interface LoadedCollage {
   grid: BackdropGrid;
   /** Landcover class per node of grid (COVER). */
   cover: Uint8Array;
+  /** Baked shading maps, or null for a bake without them. */
+  maps: CollageMaps | null;
   town: TownGrid | null;
   patches: CollagePatch[];
   roads: CollageRoads;
@@ -123,6 +135,24 @@ export interface CollageMeta {
   town: { file: string; cols: number; rows: number; cell_m: number; x0_m: number; z0_m: number };
   files: { patches: string; roads: string };
   sea_level_m: number;
+  /** File names of the optional shading maps (all three or none). */
+  maps: { ao: string; curvature: string; rock: string } | null;
+}
+
+/** Names of the shading maps in meta.json "maps". */
+export const MAP_NAMES = ['ao', 'curvature', 'rock'] as const;
+
+function mapFiles(value: unknown): CollageMeta['maps'] {
+  if (typeof value !== 'object' || value === null) return null;
+  const maps = value as Json;
+  const file = (name: string): string | null => {
+    const entry = maps[name];
+    if (typeof entry !== 'object' || entry === null) return null;
+    const f = (entry as Json).file;
+    return typeof f === 'string' ? f : null;
+  };
+  const [ao, curvature, rock] = MAP_NAMES.map(file);
+  return ao && curvature && rock ? { ao, curvature, rock } : null;
 }
 
 /** Validate the collage meta.json. */
@@ -167,6 +197,7 @@ export function validateCollageMeta(value: unknown): CollageMeta {
       roads: str(files.roads, 'collage.files.roads'),
     },
     sea_level_m: num(o.sea_level_m, 'collage.sea_level_m'),
+    maps: mapFiles(o.maps),
   };
 }
 
@@ -304,7 +335,7 @@ export function decodeCollage(
   meta: CollageMeta,
   height: ArrayBuffer,
   landcover: ArrayBuffer,
-): { grid: BackdropGrid; cover: Uint8Array } {
+): { grid: BackdropGrid; cover: Uint8Array; window: RasterWindow } {
   const { cols, rows, cell_m: cell } = meta.grid;
   const n = cols * rows;
   if (height.byteLength !== n * 2) fail(meta.height.file, `${n * 2} bytes`);
@@ -334,7 +365,27 @@ export function decodeCollage(
       seaLevel: meta.sea_level_m,
     },
     cover: cropRaster(new Uint8Array(landcover), cols, window, (k) => new Uint8Array(k)),
+    window,
   };
+}
+
+/**
+ * Crop the three u8 shading maps with the window of decodeCollage; null if one is missing or
+ * does not match the raster (the material then shades from the height field alone).
+ */
+export function cropMaps(
+  meta: CollageMeta,
+  window: RasterWindow,
+  files: readonly (ArrayBuffer | null)[],
+): CollageMaps | null {
+  const n = meta.grid.cols * meta.grid.rows;
+  if (files.length !== MAP_NAMES.length) return null;
+  const crop = (b: ArrayBuffer | null): Uint8Array | null =>
+    b && b.byteLength === n
+      ? cropRaster(new Uint8Array(b), meta.grid.cols, window, (k) => new Uint8Array(k))
+      : null;
+  const [ao, curvature, rock] = files.map(crop);
+  return ao && curvature && rock ? { ao, curvature, rock } : null;
 }
 
 /** Offset of a named patch, (0, 0) if it is missing. */
@@ -346,6 +397,11 @@ export function patchOffset(patches: readonly CollagePatch[], name: string): [nu
 const collageCache = new Map<string, Promise<LoadedCollage | null>>();
 /** Responses fetched ahead by prefetchCollage, taken once by loadCollage. */
 const prefetched = new Map<string, Promise<Response>>();
+/**
+ * Bases fetched ahead once: loadCollage keeps what it read, so a layer built again (setQuality,
+ * prepareQuality) must not download the files a second time and leave them unread.
+ */
+const prefetchedBases = new Set<string>();
 
 function takePrefetched(url: string): Promise<Response> {
   const ahead = prefetched.get(url);
@@ -360,7 +416,8 @@ function takePrefetched(url: string): Promise<Response> {
 export function prefetchCollage(appBaseUrl: string): void {
   const base = `${appBaseUrl}${COLLAGE_DIR}`;
   const metaUrl = `${base}meta.json`;
-  if (prefetched.has(metaUrl) || typeof fetch !== 'function') return;
+  if (prefetchedBases.has(base) || typeof fetch !== 'function') return;
+  prefetchedBases.add(base);
   const meta = fetch(metaUrl);
   prefetched.set(
     metaUrl,
@@ -371,6 +428,7 @@ export function prefetchCollage(appBaseUrl: string): void {
       if (!response.ok) return;
       const m = validateCollageMeta(JSON.parse(await response.text()) as unknown);
       const files = [m.height.file, m.landcover.file, m.town.file, m.files.patches, m.files.roads];
+      if (m.maps) files.push(m.maps.ao, m.maps.curvature, m.maps.rock);
       for (const file of files) prefetched.set(`${base}${file}`, fetch(`${base}${file}`));
     })
     .catch(() => undefined);
@@ -427,14 +485,17 @@ async function readCollage(
     if (!r.ok) throw new BackdropFormatError(`${file}: HTTP ${r.status}`);
     return JSON.parse(await r.text()) as unknown;
   };
-  const [height, landcover, townBytes, patchesJson, roadsJson] = await Promise.all([
+  const mapFilesOf = meta.maps ? [meta.maps.ao, meta.maps.curvature, meta.maps.rock] : [];
+  const [height, landcover, townBytes, patchesJson, roadsJson, mapBytes] = await Promise.all([
     bytes(meta.height.file),
     bytes(meta.landcover.file),
     bytes(meta.town.file).catch(() => null),
     json2(meta.files.patches),
     json2(meta.files.roads),
+    Promise.all(mapFilesOf.map((f) => bytes(f).catch(() => null))),
   ]);
-  const { grid, cover } = decodeCollage(meta, height, landcover);
+  const { grid, cover, window } = decodeCollage(meta, height, landcover);
+  const maps = meta.maps ? cropMaps(meta, window, mapBytes) : null;
   const t = meta.town;
   const town =
     townBytes && townBytes.byteLength === t.cols * t.rows
@@ -450,6 +511,7 @@ async function readCollage(
   return {
     grid,
     cover,
+    maps,
     town,
     patches: parsePatches(patchesJson),
     roads: parseCollageRoads(roadsJson),

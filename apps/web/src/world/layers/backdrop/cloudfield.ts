@@ -108,7 +108,13 @@ export function placePuffs(
       const w = width * (0.75 + 0.5 * cover);
       const h = w * aspect;
       // The rounded top of a puff reaches about 0.35 h above its centre: keep it near the top.
-      const y = Math.min(Math.max(ground + h * 0.2, params.baseM + h * 0.3), params.topM - h * 0.3);
+      // The base of the bank is ragged: each puff sits a little higher or lower (drawn from
+      // its phase, so the random sequence and with it the placement stay as before).
+      const lift = ((phase * 7.13) % 1) * 0.4 - 0.18;
+      const y = Math.min(
+        Math.max(ground + h * 0.2, params.baseM + h * (0.3 + lift)),
+        params.topM - h * 0.3,
+      );
       puffs.push(x, y, z, w, h, variant, phase, alpha * (0.6 + 0.4 * band));
     }
   }

@@ -51,6 +51,7 @@ export function createBackdropLayer(): Layer {
         grid: collage.grid,
         town: collage.town,
         cover: collage.cover,
+        maps: collage.maps,
         roads: collage.roads,
         cores: collage.patches.map((p) => p.core),
       });

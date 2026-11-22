@@ -35,7 +35,9 @@ in `layers/sky/lighting.ts`; it stays visible at intensity 0 by day, so the ligh
 shader programs never change), a fill from two
 photographed skies (`layers/sky/hdri.ts`: sun cut out, turned towards the model sun, scaled to
 its light level), haze through globally patched fog chunks (`layers/sky/fog.ts`, must be
-installed before other layers compile materials, hence sky first) and an exposure that adapts
+installed before other layers compile materials, hence sky first; thin haze scatters bluer
+and darker than the horizon, `FOG_THIN_TINT`, thick haze turns to the fog colour) and an
+exposure that adapts
 to the light level (`layers/sky/lighting.ts`, written to `renderer.toneMappingExposure`). The
 exposure meters the shade (`REFERENCE_FILL`, `EXPOSURE_RESPONSE` 0.75, capped at 3); the moon
 shifts light but does not brighten the frame; once high its light on level ground stays steady
@@ -82,9 +84,25 @@ when the camera or the light moved.
   viaduct piers, galleries, tunnel portals, core main roads by tier), night lights as points
   (`backdrop/lights.ts`: town raster and road lamps, one draw call) and the cloud belt at 800 to
   1600 m (Felix 2026-11-21; puffs breathe over about 20 min, thin at night, lit from below by
-  the town). The material colours the collage by its landcover (`backdrop/cover.ts`, class 9 is
-  the dark laurel canopy) from 120 to 650 m beyond the bay edge, so the seam keeps the terrain's
-  edge colour. Everything counts against `layerTriangles.backdrop`.
+  the town; they thin out over 240 m above the ground below them, lean back to face a camera
+  above them and dissolve at their base). Seen from above (camera over 950 m) four stacked
+  shells at 1170 to 1440 m draw the sea of cloud (`backdrop/cloudsheet.ts`, one draw call,
+  collage only, hidden below): broken where the cover is thin, thinning out over 340 m above
+  the ground and 600 to 1500 m from the bay, and towards every such edge only the thickest
+  billows stay (`SHEET_EDGE_BREAK`), so a basin holds tufts instead of a plate with a rim and
+  from the summits the town shows below the bank as it does from the bay. The material colours the collage by its landcover
+  (`backdrop/cover.ts`, class 9 is the dark laurel canopy) from 120 to 650 m beyond the bay
+  edge, so the seam keeps the terrain's edge colour. Over the same fade it adds what the 25 m
+  raster lacks, per pixel: gullies and spurs along the fall line (`bdFlow`, 120 m and 42 m;
+  they only tilt the light, so plants and rock follow the raster slope), bare rock from the
+  baked rock map and on raster faces steeper than about 55 degrees (under forest only part of
+  them) with soft basalt banks and greyed tuff beds, the baked openness on sky and
+  bounce light, the curvature on the albedo, and ridge shadows traced towards the key light
+  over a half-float height texture (`backdrop/shade.ts`). Steps per tier in
+  `BACKDROP_TIERS[tier].detail` (low: no shadows, no fine gullies). The collage loads
+  `ao.u8`, `curvature.u8` and `rock.u8` (meta.json `maps`, fetched ahead once:
+  `prefetchCollage`); without them the material shades from the height field alone.
+  Everything counts against `layerTriangles.backdrop`.
   `islandControl(scene)` (`backdrop/switch.ts`) shows, builds and frees the islands; the intro
   uses it to fly over the real island first (Cinematic below).
 - buildings: `layers/buildings/`; chunk LOD near/mid/far, detail meshes built on demand; blocks
