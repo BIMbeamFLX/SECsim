@@ -11,6 +11,14 @@ import {
 import { buildTimeline, cuesAt, subtitleAt } from '../src/cinematic/engine/timeline';
 import type { TimedShot } from '../src/cinematic/engine/types';
 import {
+  CATCH_FLIGHT_S,
+  CATCH_MISS_S,
+  CATCH_RULES,
+  type CatchState,
+  catchWindowS,
+  ringRadius,
+} from '../src/cinematic/minigames/catch';
+import {
   DECLINE_CARDS,
   DECLINE_RULES,
   DECLINE_START_MIN,
@@ -535,6 +543,69 @@ describe('SEAL! (mg4)', () => {
     state.phase = 'seal';
     state.rolledAt = state.t;
     expect(SEAL_RULES.lines(state)).toEqual(['mg4.verb.seal', 'mg4.issued']);
+  });
+});
+
+describe('CATCH! (mg5)', () => {
+  const shot = shotOf('mg5');
+  const pre = preRollS(shot);
+  const at = (playS: number) => pre + playS;
+
+  it('opens after Gigi line and catches by itself at the end of the window', () => {
+    expect(pre).toBeGreaterThan(2);
+    expect(pre).toBeLessThan(2.4);
+    const session = play(CATCH_RULES, 'mg5');
+    const state = session.state as CatchState;
+    expect(session.phase).toBe('done');
+    expect(state.byPlayer).toBe(false);
+    expect(state.caughtAt).toBeCloseTo(CATCH_FLIGHT_S, 1);
+    expect(CATCH_RULES.result(state)).toEqual({ caught: true });
+    expect(state.t).toBeLessThan(shot.durationS - pre);
+  });
+
+  it('snaps inside the window (0.4 s, 0.7 s with reduced motion) and misses before it', () => {
+    expect(catchWindowS(false)).toBeGreaterThanOrEqual(0.4);
+    expect(catchWindowS(true)).toBeGreaterThanOrEqual(0.7);
+    const hit = play(CATCH_RULES, 'mg5', [
+      { atS: at(CATCH_FLIGHT_S - 0.4), input: press('catch') },
+    ]).state as CatchState;
+    expect(hit.byPlayer).toBe(true);
+    expect(hit.events.map((event) => event.kind)).toContain('snap');
+    const early = play(CATCH_RULES, 'mg5', [
+      { atS: at(CATCH_FLIGHT_S - 0.6), input: press('enter') },
+    ]).state as CatchState;
+    expect(CATCH_RULES.result(early)).toEqual({ caught: false });
+    const reduced = play(
+      CATCH_RULES,
+      'mg5',
+      [{ atS: at(CATCH_FLIGHT_S - 0.7), input: press('enter') }],
+      { reducedMotion: true },
+    ).state as CatchState;
+    expect(reduced.byPlayer).toBe(true);
+    expect(ringRadius(CATCH_FLIGHT_S, true)).toBeGreaterThan(ringRadius(CATCH_FLIGHT_S, false));
+    expect(ringRadius(0, false)).toBeGreaterThan(ringRadius(CATCH_FLIGHT_S, false) * 4);
+  });
+
+  it('keeps the espresso line up for its reading time, and the window ends 2.6 s early', () => {
+    expect(pre + CATCH_FLIGHT_S).toBeLessThanOrEqual(shot.durationS - 2.6 + 1e-9);
+    const session = play(CATCH_RULES, 'mg5', [{ atS: at(0.3), input: press('catch') }]);
+    const state = session.state as CatchState;
+    expect(state.phase).toBe('missed');
+    expect(session.phase).toBe('done');
+    expect(state.t).toBeGreaterThanOrEqual((state.missAt ?? 0) + CATCH_MISS_S);
+    const probe = CATCH_RULES.init(createRng('x'), false);
+    probe.phase = 'missed';
+    probe.missAt = 0;
+    expect(CATCH_RULES.lines(probe)).toEqual(['mg5.miss']);
+  });
+
+  it('ignores Space and input in the pre-roll; a skip catches by default', () => {
+    const state = play(CATCH_RULES, 'mg5', [
+      { atS: 0.5, input: press('enter') },
+      { atS: at(0.5), input: press('space') },
+    ]).state as CatchState;
+    expect(state.inputs).toBe(0);
+    expect(CATCH_RULES.defaultResult).toEqual({ caught: true });
   });
 });
 

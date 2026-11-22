@@ -53,6 +53,53 @@ export const ARRIVAL_SUBTITLES: readonly Subtitle[] = [
   { speaker: 'GIGI', text: lineText('arrival.s27.flat'), startS: 43.2, endS: 46.8 },
 ];
 
+/**
+ * Act time of the key toss as knots [shot seconds, act seconds]: CATCH! (mg5) runs Gigi's line
+ * (act 21 to 22), then the slow-motion throw (act 22 to 24, the key in the hand at the end of
+ * the hit window), then holds while a miss line is read; its result (mg5r) runs to the coast
+ * road (act 27). Play shots may end early: the jump lands on the result's first knot.
+ */
+export const CATCH_ACT: Readonly<Record<string, readonly (readonly [number, number])[]>> = {
+  mg5: [
+    [0, 21],
+    [2.2, 22],
+    [5.4, 24],
+    [8, 24.3],
+  ],
+  mg5r: [
+    [0, 24.3],
+    [5, 27],
+  ],
+};
+
+/** Piecewise linear value at x through knots, clamped at the ends. */
+function knotsAt(knots: readonly (readonly [number, number])[], x: number): number {
+  if (x <= knots[0][0]) return knots[0][1];
+  for (let i = 1; i < knots.length; i += 1) {
+    const [x1, y1] = knots[i];
+    const [x0, y0] = knots[i - 1];
+    if (x <= x1) return y0 + ((y1 - y0) * (x - x0)) / Math.max(x1 - x0, 1e-9);
+  }
+  return knots[knots.length - 1][1];
+}
+
+/**
+ * Act time of a timeline shot of the arrival set: v1 shots run from their storyboard shot's
+ * start (sinceNrS: seconds since the first shot with that number began); the key toss shots
+ * follow CATCH_ACT by their own local time.
+ */
+export function arrivalActTime(
+  shotId: string,
+  nr: number,
+  localS: number,
+  sinceNrS: number,
+): number {
+  const knots = CATCH_ACT[shotId];
+  if (knots) return knotsAt(knots, localS);
+  const start = ARRIVAL_SHOTS.find((shot) => shot.nr === nr)?.startS ?? 0;
+  return start + sinceNrS;
+}
+
 /** The shot at time t, clamped to the act. */
 export function shotAt(t: number): ArrivalShot {
   let current = ARRIVAL_SHOTS[0];

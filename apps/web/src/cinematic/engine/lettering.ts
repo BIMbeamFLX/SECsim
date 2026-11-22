@@ -130,7 +130,8 @@ export function placeBalloon(
   order: readonly Slot[] = SLOT_ORDER,
 ): Placement {
   if (!anchor) {
-    const box = clampInside({ x: panel.x + margin, y: panel.y + margin, ...size }, panel, margin);
+    // No speaker in reach: top left, below anything already there.
+    const box = clampInside(placeCaption(size, panel, 'top-left', taken, margin), panel, margin);
     return { box, slot: 'fallback', cost: taken.reduce((s, t) => s + overlapArea(box, t), 0) };
   }
   let best: Placement | null = null;

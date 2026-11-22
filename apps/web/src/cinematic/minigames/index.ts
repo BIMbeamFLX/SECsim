@@ -2,6 +2,7 @@
  * The intro minigames by id (INTRO.md section 5.2). The director hands this registry to the
  * minigame frame; a game missing here plays its shots as plain film with default results.
  */
+import { CATCH_GAME } from './catch-view';
 import { DECLINE_GAME } from './decline-view';
 import type { MinigameRegistry } from './frame';
 import { PACK_GAME } from './pack-view';
@@ -14,4 +15,5 @@ export const MINIGAMES: MinigameRegistry = {
   pack: PACK_GAME,
   stack: STACK_GAME,
   seal: SEAL_GAME,
+  catch: CATCH_GAME,
 };

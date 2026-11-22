@@ -17,12 +17,14 @@ import {
   ARRIVAL_SHOTS,
   ARRIVAL_SUBTITLES,
   ARRIVAL_WORLD_S,
+  arrivalActTime,
+  CATCH_ACT,
   fadeAt,
   shotAt,
   subtitleAt,
 } from '../src/cinematic/scenes/arrival/script';
 import { coastScooterX, samplePath } from '../src/cinematic/scenes/arrival';
-import { buildTimeline } from '../src/cinematic/engine/timeline';
+import { buildTimeline, locate } from '../src/cinematic/engine/timeline';
 import { INTRO_SHOTS } from '../src/cinematic/shots';
 import { CONFIG } from '../src/config';
 import type { WorldData } from '../src/world/format';
@@ -41,11 +43,32 @@ describe('arrival script', () => {
     }
     const last = ARRIVAL_SHOTS[ARRIVAL_SHOTS.length - 1];
     expect(last.startS + last.durationS).toBe(ARRIVAL_END_S);
-    const timeline = buildTimeline(INTRO_SHOTS);
-    const actStart = timeline.shots.find((shot) => shot.scene === 'arrival')?.startS ?? 0;
-    expect(actStart + ARRIVAL_END_S).toBeCloseTo(timeline.durationS, 6);
     expect(shotAt(ARRIVAL_WORLD_S).world).toBe(true);
     expect(shotAt(ARRIVAL_PLAYABLE_S).nr).toBe(27);
+  });
+
+  it('takes the act time from the shots: continuous, never backwards, ending the intro', () => {
+    const timeline = buildTimeline(INTRO_SHOTS);
+    const arrival = timeline.shots.filter((shot) => shot.scene === 'arrival');
+    const actAt = (timeS: number): number => {
+      const { shot, localS } = locate(timeline, timeS);
+      const first = arrival.find((item) => item.nr === shot.nr) ?? shot;
+      return arrivalActTime(shot.id, shot.nr, localS, timeS - first.startS);
+    };
+    expect(actAt(arrival[0].startS)).toBe(0);
+    expect(actAt(timeline.durationS)).toBeCloseTo(ARRIVAL_END_S, 6);
+    let last = -1;
+    for (let t = arrival[0].startS; t <= timeline.durationS; t += 0.05) {
+      const act = actAt(t);
+      expect(act, `t ${t.toFixed(2)}`).toBeGreaterThanOrEqual(last - 1e-9);
+      if (last >= 0) expect(act - last, `t ${t.toFixed(2)}`).toBeLessThan(0.11);
+      last = act;
+    }
+    // The key toss: Gigi's line, the slow throw ending in the hand, the result to the road.
+    expect(arrivalActTime('mg5', 24, 0, 0)).toBe(21);
+    expect(arrivalActTime('mg5', 24, 5.4, 0)).toBe(24);
+    expect(arrivalActTime('mg5r', 24, 5, 0)).toBe(27);
+    expect(CATCH_ACT.mg5r[0][1]).toBe(CATCH_ACT.mg5[CATCH_ACT.mg5.length - 1][1]);
   });
 
   it('keeps subtitles short, readable, apart and free of banned words', () => {

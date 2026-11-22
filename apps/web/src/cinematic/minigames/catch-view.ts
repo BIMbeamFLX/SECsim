@@ -1,0 +1,176 @@
+/**
+ * CATCH! view, drawn over the world: an orange ring that shrinks around the player's hand (its
+ * anchor comes from the arrival set and follows the 3D throw), a round inset with Gigi's
+ * espresso after a miss, and in the result shot an inset of the key in the hand: its fob is a
+ * pocket watch without hands.
+ */
+import './catch.css';
+import type { SfxName } from '../engine/types';
+import { lineText } from '../script/text';
+import {
+  CATCH_RULES,
+  type CatchResult,
+  type CatchState,
+  inWindow,
+  ringRadius,
+} from './catch';
+import {
+  art,
+  el,
+  flag,
+  INK,
+  ORANGE,
+  PAPER,
+  ramp,
+  recent,
+  show,
+  target,
+  targetBoxes,
+  type Word,
+  wordLayer,
+} from './draw';
+import type { GameView, MinigameDef, MinigameInput, ViewFrame } from './types';
+
+/** Gigi's espresso with the key in it, as SVG. */
+function cupSvg(splash: number): string {
+  const drops = splash > 0
+    ? `<path d="M40 30q-8-${(14 * splash).toFixed(0)}-2-${(22 * splash).toFixed(0)}M60 28q6-` +
+      `${(16 * splash).toFixed(0)} 0-${(24 * splash).toFixed(0)}" fill="none" stroke="#3b2516" ` +
+      'stroke-width="5" stroke-linecap="round"/>'
+    : '';
+  return (
+    '<svg viewBox="0 0 100 100" aria-hidden="true">' +
+    `<ellipse cx="50" cy="86" rx="40" ry="8" fill="${PAPER}" stroke="${INK}" stroke-width="4"/>` +
+    `<path d="M20 40h60l-6 38q-2 8-10 8H36q-8 0-10-8z" fill="${PAPER}" stroke="${INK}" ` +
+    'stroke-width="4"/>' +
+    `<ellipse cx="50" cy="41" rx="30" ry="7" fill="#3b2516" stroke="${INK}" stroke-width="4"/>` +
+    `<path d="M80 50q14 0 12 12t-16 10" fill="none" stroke="${INK}" stroke-width="5"/>` +
+    `<path d="M44 34l10-18m-4 6l6 3m-4-9l6 3" stroke="#c9a227" stroke-width="5" ` +
+    'stroke-linecap="round"/>' +
+    `<circle cx="58" cy="12" r="7" fill="none" stroke="${INK}" stroke-width="4"/>` +
+    drops +
+    '</svg>'
+  );
+}
+
+/** The key in the hand; its fob is a round watch face without hands. */
+function fobSvg(): string {
+  const ticks = Array.from({ length: 12 }, (_, i) => {
+    const a = (i / 12) * Math.PI * 2;
+    const p = (r: number): string =>
+      `${(62 + Math.sin(a) * r).toFixed(1)} ${(40 - Math.cos(a) * r).toFixed(1)}`;
+    return `<path d="M${p(19)}L${p(23)}" stroke="${INK}" stroke-width="2.5"/>`;
+  }).join('');
+  return (
+    '<svg viewBox="0 0 120 100" aria-hidden="true">' +
+    `<path d="M4 86q20-20 40-18l30 4q10 2 8 10t-12 8H30q-14 6-26 2z" fill="#e0b48c" ` +
+    `stroke="${INK}" stroke-width="4"/>` +
+    `<path d="M46 70l14-24" stroke="#c9a227" stroke-width="7" stroke-linecap="round"/>` +
+    `<circle cx="62" cy="40" r="27" fill="${ORANGE}" stroke="${INK}" stroke-width="4"/>` +
+    `<circle cx="62" cy="40" r="22" fill="${PAPER}" stroke="${INK}" stroke-width="3"/>` +
+    `${ticks}<circle cx="62" cy="40" r="2.5" fill="${INK}"/>` +
+    `<circle cx="62" cy="10" r="5" fill="none" stroke="${INK}" stroke-width="3"/>` +
+    '</svg>'
+  );
+}
+
+/** Build the CATCH! view. */
+export function createCatchView(
+  send: (input: MinigameInput) => void,
+  reducedMotion: boolean,
+): GameView<CatchState> {
+  const root = el('div', 'mg-view mg-catch');
+  root.classList.toggle('mg-reduced', reducedMotion);
+  const pad = el('div', 'mc-pad', root);
+  target(pad, 'catch', send);
+  const ring = el('div', 'mc-ring', root);
+  const cup = el('div', 'mc-inset mc-cup', root);
+  const cupArt = art('mc-inset-art', cup, cupSvg(0));
+  const fob = el('div', 'mc-inset mc-fob', root);
+  art('mc-inset-art', fob, fobSvg());
+  const words = wordLayer(root);
+  let splashShown = -1;
+
+  return {
+    element(panelId: string): HTMLElement | null {
+      return panelId === 'main' ? root : null;
+    },
+    draw(state: CatchState, frame: ViewFrame, role): void {
+      const t = state.t;
+      const play = role === 'play';
+      const flying = play && !frame.holding && frame.localS >= frame.preRollS;
+      const hand = frame.project('HAND');
+      const x = hand?.x ?? frame.width * 0.55;
+      const y = hand?.y ?? frame.height * 0.55;
+      show(pad, flying && state.phase === 'flying');
+      show(ring, flying && state.phase === 'flying');
+      if (!ring.hidden) {
+        const r = ringRadius(t, reducedMotion);
+        ring.style.left = `${(x - r).toFixed(1)}px`;
+        ring.style.top = `${(y - r).toFixed(1)}px`;
+        ring.style.width = `${(2 * r).toFixed(1)}px`;
+        ring.style.height = `${(2 * r).toFixed(1)}px`;
+        flag(ring, 'mc-now', inWindow(state));
+      }
+      // After a miss: Gigi's espresso with the key in it, until the line has been read.
+      const missed = play && state.missAt !== null;
+      show(cup, missed);
+      if (missed) {
+        const since = t - (state.missAt ?? 0);
+        const splash = reducedMotion ? 0 : Math.round(ramp(0, 0.25, since) * 4);
+        if (splash !== splashShown) {
+          splashShown = splash;
+          cupArt.innerHTML = cupSvg(splash / 4);
+        }
+      }
+      // Result: the key in the hand, the fob a watch without hands.
+      show(fob, role === 'result');
+      fob.style.opacity = role === 'result' ? ramp(0.1, 0.5, frame.localS).toFixed(2) : '1';
+      const list: Word[] = [];
+      if (play) {
+        for (const event of recent(state.events, t, 0.9, ['snap', 'catch', 'plink'])) {
+          const id = `e${event.n}`;
+          if (event.kind === 'plink') {
+            const text = lineText('mg5.sfx.miss');
+            list.push({ id, text, x: 16, y: 60, className: 'mg-sfx-small', rotateDeg: -6 });
+          } else {
+            list.push({
+              id,
+              text: lineText('mg5.sfx.hit'),
+              x: (x / Math.max(frame.width, 1)) * 100 + 4,
+              y: (y / Math.max(frame.height, 1)) * 100 - 9,
+              className: 'mg-sfx-orange',
+              rotateDeg: -7,
+            });
+          }
+        }
+      }
+      words.set(list);
+    },
+    targets() {
+      return targetBoxes(root);
+    },
+    dispose(): void {
+      words.clear();
+      root.remove();
+    },
+  };
+}
+
+/** CATCH! as the frame runs it. */
+export const CATCH_GAME: MinigameDef<CatchState, CatchResult> = {
+  rules: CATCH_RULES,
+  createView: createCatchView,
+  apply: (results, result) => ({ ...results, caught: result.caught }),
+  sound(event): SfxName | null {
+    switch (event.kind) {
+      case 'snap':
+      case 'catch':
+        return 'snap';
+      case 'plink':
+        return 'plink';
+      default:
+        return null;
+    }
+  },
+};

@@ -1,11 +1,16 @@
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene } from 'three';
 import { describe, expect, it } from 'vitest';
-import { buildTimeline, subtitleAt } from '../src/cinematic/engine/timeline';
+import {
+  buildTimeline,
+  isComicText,
+  locate,
+  subtitleAt,
+} from '../src/cinematic/engine/timeline';
 import type { WorldHost } from '../src/cinematic/engine/types';
 import type { HandoverTarget } from '../src/cinematic/scenes/arrival/handover';
 import { mergeStaticMeshes } from '../src/cinematic/scenes/arrival/merge';
 import { arrivalHooks, arrivalPlan, isArrivalHost } from '../src/cinematic/scenes/arrival/plan';
-import { ARRIVAL_SUBTITLES } from '../src/cinematic/scenes/arrival/script';
+import { ARRIVAL_SUBTITLES, arrivalActTime } from '../src/cinematic/scenes/arrival/script';
 import { packingCut } from '../src/cinematic/scenes/packing';
 import { INTRO_SHOTS } from '../src/cinematic/shots';
 import type { Road, WorldLocation } from '../src/world/format';
@@ -65,12 +70,25 @@ function arrivalHost(calls: string[]): WorldHost {
 describe('intro integration', () => {
   it('shows the arrival subtitles at the times of the arrival script', () => {
     const timeline = buildTimeline(INTRO_SHOTS);
-    // The act starts with its first shot on the timeline (s20), wherever chapter 1 ends.
-    const actStart = timeline.shots.find((shot) => shot.scene === 'arrival')?.startS ?? 0;
+    // Each arrival shot runs on its own act time; find the timeline second of an act second.
+    const arrival = timeline.shots.filter((shot) => shot.scene === 'arrival');
+    const actAt = (timeS: number): number => {
+      const { shot, localS } = locate(timeline, timeS);
+      const first = arrival.find((item) => item.nr === shot.nr) ?? shot;
+      return arrivalActTime(shot.id, shot.nr, localS, timeS - first.startS);
+    };
+    let checked = 0;
     for (const line of ARRIVAL_SUBTITLES) {
-      const middle = actStart + (line.startS + line.endS) / 2;
-      expect(subtitleAt(timeline, middle)?.text).toBe(line.text);
+      const middle = (line.startS + line.endS) / 2;
+      let timeS = arrival[0].startS;
+      while (timeS < timeline.durationS && actAt(timeS) < middle) timeS += 0.01;
+      const shot = locate(timeline, timeS).shot;
+      // CATCH! and its result letter Gigi's lines as balloons over the world.
+      if (isComicText(shot)) continue;
+      expect(subtitleAt(timeline, timeS)?.text, line.text).toBe(line.text);
+      checked += 1;
     }
+    expect(checked).toBeGreaterThanOrEqual(ARRIVAL_SUBTITLES.length - 2);
   });
 
   it('opens on the card without 3D and holds the first office shot for the studio sets', () => {

@@ -555,6 +555,17 @@ const SEAL_PAGE: readonly PanelSpec[] = [
   ),
 ];
 
+/** The arrival set films the key toss with its own camera; this track is a stand-in. */
+const KEY_TOSS = {
+  kind: 'spline',
+  path: [
+    [12466, 60, -4446],
+    [12470, 61, -4444],
+  ],
+  look: [12478, 60, -4440],
+  fov: 38,
+} as const;
+
 /** Chapters 3 to 7: the v1 shots, with v1 subtitles from lines.ts, until B and C land. */
 const CHAPTERS_3_TO_7: readonly ShotSpec[] = [
   {
@@ -941,27 +952,46 @@ const CHAPTERS_3_TO_7: readonly ShotSpec[] = [
     text: [{ key: 'arrival.s23.essentials', at: 0.6, for: 4 }],
   },
   {
-    id: 's24',
+    id: 'mg5',
     nr: 24,
     chapter: 7,
-    durationS: 6,
+    durationS: 8,
     scene: 'arrival',
     stage: 'world',
-    place: 'Forecourt, key toss',
-    camera: {
-      kind: 'spline',
-      path: [
-        [12466, 60, -4446],
-        [12470, 61, -4444],
-      ],
-      look: [12478, 60, -4440],
-      fov: 38,
-    },
+    place: 'CATCH!',
+    kind: 'play',
+    minigame: { id: 'catch', role: 'play' },
+    camera: KEY_TOSS,
     saturation: 1,
+    letterbox: false,
+    // Comic lettering over the world (balloons at Gigi): the first world shot with it.
+    textStyle: 'comic',
+    textAt: 0.33,
     text: [
-      { key: 'mg5.pre', at: 0.3, for: 2.4 },
-      { key: 'arrival.s24.navigator', at: 3.3, for: 2.5 },
+      // Gone when the key flies: during play at most one short line is on screen.
+      { key: 'mg5.pre', until: 2.4 },
+      { key: 'mg5.verb', byGame: true, place: 'top-left' },
+      { key: 'mg5.miss', byGame: true },
+      // Drawn by the game (minigames/catch-view.ts).
+      { key: 'mg5.sfx.hit', prop: true },
+      { key: 'mg5.sfx.miss', prop: true },
     ],
+  },
+  {
+    id: 'mg5r',
+    nr: 24,
+    chapter: 7,
+    durationS: 5,
+    scene: 'arrival',
+    stage: 'world',
+    place: 'CATCH! result: island time',
+    kind: 'result',
+    minigame: { id: 'catch', role: 'result' },
+    camera: KEY_TOSS,
+    saturation: 1,
+    letterbox: false,
+    textStyle: 'comic',
+    text: [{ key: 'mg5.result.fob', place: 'bottom-left' }, 'arrival.s24.navigator'],
   },
   {
     id: 's25a',

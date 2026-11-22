@@ -700,7 +700,8 @@ export function createIntro(options: IntroOptions): Intro {
       id: PAGE_PANEL,
       rect: area,
       shape: 'rect',
-      content: 'dom',
+      // On the world stage the page is the live picture: anchors project through its camera.
+      content: world ? 'live' : 'dom',
       borderless: true,
       appearS: 0,
       stillAtS: 0,

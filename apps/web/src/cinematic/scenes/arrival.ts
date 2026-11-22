@@ -35,7 +35,7 @@ import { loadScooterModel, SCOOTER_NODES, type ScooterModel } from '../../vehicl
 import { createRiderRig, type RiderRig } from '../../vehicles/rider';
 import { createTrailerFollower, type TowPose, type TrailerFollower } from '../../vehicles/trailer';
 import { createTrailerModel, TRAILER_NODES, type TrailerModel } from '../assets/trailer';
-import type { CinematicContext, CinematicScene } from '../engine/types';
+import type { Anchor, CinematicContext, CinematicScene } from '../engine/types';
 import { whenApproachSettled } from './approach';
 import { arrivalIsland } from './approach/island';
 import { COAST, createCoastRoad } from './arrival/coastroad';
@@ -52,6 +52,7 @@ import {
   ARRIVAL_PLAYABLE_S,
   ARRIVAL_SHOTS,
   ARRIVAL_WORLD_S,
+  arrivalActTime,
   fadeAt,
   shotAt,
   type Subtitle,
@@ -108,6 +109,8 @@ export interface ArrivalScene {
   readonly durationS: number;
   /** Pose the sets for act time t (seconds); dt advances the animation clips. */
   update(t: number, dt: number): ArrivalFrame;
+  /** World position of a head or hand for lettering and CATCH!: GIGI, PLAYER, HAND. */
+  anchor(id: string): Vector3 | null;
   dispose(): void;
 }
 
@@ -749,6 +752,15 @@ export function createArrivalScene(options: ArrivalSceneOptions = {}): ArrivalSc
       return { shot: shot.nr, world: shot.world, playable: t >= ARRIVAL_PLAYABLE_S, camera,
         subtitle, fade };
     },
+    anchor(id: string): Vector3 | null {
+      if (!root.visible) return null;
+      if (id === 'HAND') return builderArms.hand('right', new Vector3());
+      const figure = id === 'GIGI' ? gigi : id === 'PLAYER' ? builder : null;
+      if (!figure) return null;
+      const head = figure.object.getWorldPosition(new Vector3());
+      head.y += 1.7;
+      return head;
+    },
     dispose(): void {
       disposed = true;
       root.removeFromParent();
@@ -795,8 +807,9 @@ export function createScene(): CinematicScene {
   camera.name = 'arrival-camera';
   let act: ArrivalScene | null = null;
   let filming = true;
-  /** Start of act 4 on the timeline: the first shot of this set (s20). */
-  let actStartS = 0;
+  let context: CinematicContext | null = null;
+  /** Act time of the last frame, for the animation step of the next. */
+  let lastActS = -1;
   return {
     id: 'arrival',
     get camera(): PerspectiveCamera | null {
@@ -804,7 +817,7 @@ export function createScene(): CinematicScene {
     },
     async init(ctx: CinematicContext): Promise<void> {
       if (!ctx.world) throw new Error('arrival: needs the world stage');
-      actStartS = ctx.shots[0]?.startS ?? 0;
+      context = ctx;
       const groundAt = await arrivalGround(ctx);
       const island = arrivalIsland(ctx.stageScene);
       act = createArrivalScene({
@@ -821,8 +834,14 @@ export function createScene(): CinematicScene {
       await act.ready;
     },
     update(timeS: number, dt: number): void {
-      if (!act) return;
-      const frame = act.update(timeS - actStartS, dt);
+      if (!act || !context) return;
+      // Act time from the shot on the timeline (key toss shots map their own; see script.ts).
+      const { shot, localS } = context.locate(timeS);
+      const first = context.shots.find((item) => item.nr === shot.nr) ?? shot;
+      const actS = arrivalActTime(shot.id, shot.nr, localS, timeS - first.startS);
+      const step = dt > 0 && lastActS >= 0 ? Math.min(Math.max(actS - lastActS, 0), 0.1) : 0;
+      lastActS = actS;
+      const frame = act.update(actS, step);
       filming = frame.camera !== null && !frame.playable;
       const pose = frame.camera;
       if (!pose) return;
@@ -836,9 +855,18 @@ export function createScene(): CinematicScene {
       }
       camera.updateMatrixWorld();
     },
+    anchor(id: string): Anchor | null {
+      const position = act?.anchor(id) ?? null;
+      if (!position) return null;
+      return id === 'HAND'
+        ? { position, radiusM: 0.06 }
+        : { position, radiusM: 0.16, face: true };
+    },
+    faces: (): readonly string[] => ['GIGI', 'PLAYER'],
     dispose(): void {
       act?.dispose();
       act = null;
+      context = null;
     },
   };
 }
