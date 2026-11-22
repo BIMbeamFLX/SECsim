@@ -24,7 +24,7 @@ import { litWindowShare } from '../buildings';
 import { buildApron } from './apron';
 import { cloudCover, placePuffs, rawHeight, type CloudParams } from './cloudfield';
 import { createCloudBank, createPuffAtlas, type CloudBank } from './clouds';
-import { createCloudSheet, sheetFade, type CloudSheet } from './cloudsheet';
+import { createCloudSheet, SHEET_STEPS, sheetFade, type CloudSheet } from './cloudsheet';
 import type { CollageMaps, CollageRoads } from './collage';
 import { buildCoverPixels } from './cover';
 import { planWithRoads } from './expressway';
@@ -88,17 +88,19 @@ export const BACKDROP_TIERS: Record<
     houses: number;
     puffs: number;
     atlas: number;
+    /** Samples per sight line through the cloud deck (cloudsheet.ts). */
+    sheetSteps: number;
     lights: number;
     localRank: number;
     detail: BackdropDetail;
   }
 > = {
-  low: { houses: 1100, puffs: 260, atlas: 256, lights: 6000, localRank: 0,
-    detail: { shadowSteps: 0, fineGullies: false } },
-  medium: { houses: 4200, puffs: 620, atlas: 512, lights: 16000, localRank: 2,
-    detail: { shadowSteps: 6, fineGullies: true } },
-  high: { houses: 9000, puffs: 1000, atlas: 512, lights: 30000, localRank: 3,
-    detail: { shadowSteps: 8, fineGullies: true } },
+  low: { houses: 1100, puffs: 260, atlas: 256, sheetSteps: SHEET_STEPS.low, lights: 6000,
+    localRank: 0, detail: { shadowSteps: 0, fineGullies: false } },
+  medium: { houses: 4200, puffs: 620, atlas: 512, sheetSteps: SHEET_STEPS.medium, lights: 16000,
+    localRank: 2, detail: { shadowSteps: 6, fineGullies: true } },
+  high: { houses: 9000, puffs: 1000, atlas: 512, sheetSteps: SHEET_STEPS.high, lights: 30000,
+    localRank: 3, detail: { shadowSteps: 8, fineGullies: true } },
 };
 
 /** Height band of the cloud bank above sea level, metres (Felix 2026-11-21: 800 to 1600 m). */
@@ -378,7 +380,7 @@ export function buildIsland(ctx: WorldContext, input: IslandInput): BackdropIsla
     const x1 = grid.x0 + (grid.cols - 1) * grid.cellM;
     const z1 = grid.z0 + (grid.rows - 1) * grid.cellM;
     sheet = own(createCloudSheet([grid.x0, grid.z0, x1, z1], relief, shading.height,
-      nodeMapBox(grid), bay));
+      nodeMapBox(grid), bay, tier.sheetSteps));
     sheet.uniforms.uWind.value.set(ctx.weather.windDirection.x, ctx.weather.windDirection.z);
     sheet.mesh.renderOrder = RENDER_ORDER.clouds;
     root.add(sheet.mesh);
