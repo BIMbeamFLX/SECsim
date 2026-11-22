@@ -197,7 +197,8 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
   /** Grey until its lamp: key gives the east wall colour, ledger the west, coins the south. */
   function colour(m: ViewModel, wall: Wall): boolean {
     const s = m.room;
-    if (s.solved.boxes === 'bank' || s.solved.key === 'bank') return false;
+    // The bank's shortcut lights every lamp, but the room keeps no colour (§5).
+    if (Object.values(s.solved).includes('bank')) return false;
     if (wall === 'east') return s.solved.key !== null;
     if (wall === 'west') return s.solved.ledger !== null;
     if (wall === 'south') return s.solved.coins !== null;
