@@ -41,11 +41,19 @@ const SHEET_CLEARANCE_M = { start: 50, end: 280 } as const;
  */
 const SHEET_CONTACT_M = 420;
 /**
+ * The deck hugs the slopes: it thins out where the ground lies deeper than this below a shell,
+ * metres. Over low valley floors and the coast it opens, so from above the belt wraps around
+ * the mountains instead of lying as one flat sea out to the shore.
+ */
+export const SHEET_HUG_M = { start: 380, end: 820 } as const;
+/**
  * Towards any edge of the deck (ground close below, coast, bay) only the thickest billows
  * remain: the threshold rises by this much, so the deck breaks up into tufts instead of
  * fading out as a smooth plate with a rim.
  */
 const SHEET_EDGE_BREAK = 0.42;
+/** Slope estimate (half span, metres) and the share of the deck kept over a lee slope. */
+export const SHEET_LEE = { slopeM: 300, keep: 0.25 } as const;
 /** Noise range below and above the threshold over which a billow feathers out. */
 const SHEET_FEATHER = { below: 0.06, above: 0.22 } as const;
 /** Scale of the billows, metres. */
@@ -144,13 +152,21 @@ void main() {
   float edge = smoothstep(${SHEET_GROUND_M.start.toFixed(1)},
     ${SHEET_GROUND_M.end.toFixed(1)}, ground) *
     smoothstep(${SHEET_BAY_M.start.toFixed(1)}, ${SHEET_BAY_M.end.toFixed(1)}, fromBay) *
-    smoothstep(0.0, ${SHEET_CONTACT_M.toFixed(1)}, vWorld.y - ground);
+    smoothstep(0.0, ${SHEET_CONTACT_M.toFixed(1)}, vWorld.y - ground) *
+    (1.0 - smoothstep(${SHEET_HUG_M.start.toFixed(1)}, ${SHEET_HUG_M.end.toFixed(1)},
+      vWorld.y - ground));
   // Only shells well below the camera, and not where they are seen edge-on: an edge of the
   // deck too, or the fade would draw a smooth rim at a fixed angle below the horizon.
   vec3 toCamera = cameraPosition - vWorld;
   edge *= smoothstep(${SHEET_CLEARANCE_M.start.toFixed(1)}, ${SHEET_CLEARANCE_M.end.toFixed(1)},
     toCamera.y) * smoothstep(0.03, 0.2, toCamera.y / length(toCamera));
-  float mask = cover * sqrt(cover) * smoothstep(0.0, 0.4, edge) * uOpacity;
+  // The deck is the windward cloud: over slopes that fall to the south (the lee, where the
+  // belt only spills over as tufts of puffs) it thins out.
+  vec2 reach = vec2(0.0, ${SHEET_LEE.slopeM.toFixed(1)}) * uBox.zw;
+  float grade = (texture2D(uGroundMap, uv + reach).r - texture2D(uGroundMap, uv - reach).r) /
+    ${(2 * SHEET_LEE.slopeM).toFixed(1)};
+  float windward = mix(${SHEET_LEE.keep.toFixed(2)}, 1.0, smoothstep(-0.12, 0.05, grade));
+  float mask = cover * sqrt(cover) * smoothstep(0.0, 0.4, edge) * windward * uOpacity;
   if (mask < 0.01) discard;
   vec2 q = (vWorld.xz - uWind * uTime * ${DRIFT_MPS.toFixed(1)}) / ${BILLOW_M.toFixed(1)};
   q += vLayer * vec2(0.37, 0.61);

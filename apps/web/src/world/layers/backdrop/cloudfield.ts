@@ -33,10 +33,18 @@ export const PUFF = { x: 0, y: 1, z: 2, width: 3, height: 4, variant: 5, phase: 
 export const PUFF_VARIANTS = 4;
 
 const FIELD_SCALE_M = 7000;
+/**
+ * A second noise of this scale tears the bank into separate banks of a kilometre or two, so
+ * neither the deck on the north side nor the spill belt lies as one even blanket.
+ */
+const TEAR = { scaleM: 1700, amount: 1.4, centre: 0.58, leeCalm: 0.8 } as const;
 const UPLIFT_REACH_M = 1500;
 const LATTICE_M = 520;
-/** No puffs closer to the bay than this, metres: sprites do not hold up at close range. */
-const BAY_CLEARANCE_M = 900;
+/**
+ * No puffs closer to the bay than this, metres. The near fade of the sprites (clouds.ts)
+ * already hides them at close range, so the belt may come down to the slopes above the town.
+ */
+export const BAY_CLEARANCE_M = 250;
 /**
  * Orographic shape of the bank (Madeira's cloud belt): the ground is compared with the mean
  * of a ring around it. Crests and passes stand above that mean and the cloud tears open over
@@ -60,6 +68,14 @@ export const OROGRAPHY = {
   northGrade: 0.35,
   /** Cover added on a fully north-facing slope. */
   northFill: 0.12,
+  /**
+   * Cover added on a fully south-facing slope inside the spill band: in the afternoon the
+   * trade-wind cloud spills over the crest and hangs on the lee slopes above Funchal, so the
+   * belt also stands in front of the massif seen from the bay.
+   */
+  leeFill: 0.25,
+  /** Heights above the cloud base over which the spill belt builds up and thins out, metres. */
+  spillM: { rise: [0, 250], fall: [600, 800] },
 } as const;
 const RING = Array.from({ length: 8 }, (_, i) => [
   Math.cos((i * Math.PI) / 4),
@@ -98,6 +114,22 @@ export function orographicCover(grid: BackdropGrid, x: number, z: number): numbe
   return hollow * o.hollowFill + north * o.northFill - crest * o.crestThin;
 }
 
+/**
+ * Spill belt at (x, z): positive on slopes that face south (the lee of the trade wind) at
+ * heights between the base and the top of the bank, 0 elsewhere.
+ */
+export function leeCover(grid: BackdropGrid, x: number, z: number, baseM: number): number {
+  const o = OROGRAPHY;
+  const ground = rawHeight(grid, x, z);
+  const share =
+    smoothstep(baseM + o.spillM.rise[0], baseM + o.spillM.rise[1], ground) *
+    (1 - smoothstep(baseM + o.spillM.fall[0], baseM + o.spillM.fall[1], ground));
+  if (share <= 0) return 0;
+  const grade =
+    (rawHeight(grid, x, z + o.slopeM) - rawHeight(grid, x, z - o.slopeM)) / (2 * o.slopeM);
+  return Math.min(Math.max(-grade / o.northGrade, 0), 1) * share * o.leeFill;
+}
+
 /** Cloud cover in 0..1 at (x, z), before the height band is applied. */
 export function cloudCover(grid: BackdropGrid, x: number, z: number, params: CloudParams): number {
   if (params.cover <= 0) return 0;
@@ -108,8 +140,13 @@ export function cloudCover(grid: BackdropGrid, x: number, z: number, params: Clo
   const behind = rawHeight(grid, x - reachX, z - reachZ);
   const uplift = Math.min(Math.max((ahead - behind) / (2 * UPLIFT_REACH_M), -0.15), 0.25);
   const threshold = 0.62 - 0.45 * params.cover;
-  const terrain = orographicCover(grid, x, z);
-  return smoothstep(threshold - 0.1, threshold + 0.12, noise + uplift * 0.9 + terrain);
+  const lee = leeCover(grid, x, z, params.baseM);
+  const terrain = orographicCover(grid, x, z) + lee;
+  // The spill belt on the lee slopes hangs steadier than the torn deck on the windward side.
+  const tear =
+    (fbm2(x / TEAR.scaleM, z / TEAR.scaleM, { octaves: 3, seed: params.seed + 7 }) - TEAR.centre) *
+    TEAR.amount * (1 - TEAR.leeCalm * (lee / OROGRAPHY.leeFill));
+  return smoothstep(threshold - 0.1, threshold + 0.12, noise + uplift * 0.9 + terrain + tear);
 }
 
 /** Share of the cloud bank at a ground height: 0 below the base and above the top. */
@@ -151,16 +188,18 @@ export function placePuffs(
       if (bay && distanceToBay(bay, x, z) < BAY_CLEARANCE_M) continue;
       const cover = cloudCover(grid, x, z, params);
       if (keep > cover * band) continue;
-      const w = width * (0.75 + 0.5 * cover);
-      const h = w * aspect;
+      // High on a slope the puff shrinks to fit between the ground and the top of the bank,
+      // so it is neither sunk into the slope nor sticking out above the belt.
+      const room = (params.topM - ground) / 0.55;
+      if (room < 120) continue;
+      const h = Math.min(width * (0.75 + 0.5 * cover) * aspect, room);
+      const w = h / aspect;
       // The rounded top of a puff reaches about 0.35 h above its centre: keep it near the top.
       // The base of the bank is ragged: each puff sits a little higher or lower (drawn from
       // its phase, so the random sequence and with it the placement stay as before).
       const lift = ((phase * 7.13) % 1) * 0.4 - 0.18;
-      const y = Math.min(
-        Math.max(ground + h * 0.2, params.baseM + h * (0.3 + lift)),
-        params.topM - h * 0.3,
-      );
+      const low = Math.max(ground + h * 0.2, params.baseM + h * (0.3 + lift));
+      const y = Math.max(Math.min(low, params.topM - h * 0.3), ground + h * 0.25);
       puffs.push(x, y, z, w, h, variant, phase, alpha * (0.6 + 0.4 * band));
     }
   }

@@ -31,7 +31,13 @@ import {
   type CollageRoads,
 } from '../src/world/layers/backdrop/collage';
 import { buildCoverPixels, coverChannel } from '../src/world/layers/backdrop/cover';
-import { buildExpressway, EXPRESSWAY, portalPose } from '../src/world/layers/backdrop/expressway';
+import {
+  BEND_MIN_DEG,
+  buildExpressway,
+  EXPRESSWAY,
+  portalPose,
+  roundBends,
+} from '../src/world/layers/backdrop/expressway';
 import { HOUSE_STRIDE, placeFillerHouses } from '../src/world/layers/backdrop/houses';
 import { cloudShareAt } from '../src/world/layers/backdrop/island';
 import {
@@ -277,6 +283,31 @@ describe('collage roads as far meshes', () => {
     expect(portalPose(roads.links[0].points, 9000, 0)).toBeNull();
   });
 
+  it('rounds sharp bends and keeps the original vertices', () => {
+    // A hairpin: 25 m east, then 25 m back west, 15 m further south.
+    const line = new Float32Array([0, 0, 25, 0, 25, 15, 0, 15]);
+    const { points, source } = roundBends(line, 2);
+    expect(points.length / 2).toBeGreaterThan(4);
+    expect(source.length).toBe(points.length / 2);
+    for (let i = 0; i < 4; i += 1) {
+      const at = source.indexOf(i);
+      expect([points[at * 2], points[at * 2 + 1]]).toEqual([line[i * 2], line[i * 2 + 1]]);
+    }
+    // No vertex of the rounded line turns as sharply as the raw corner.
+    const heading = (i: number): number =>
+      Math.atan2(points[i * 2 + 3] - points[i * 2 + 1], points[i * 2 + 2] - points[i * 2]);
+    let sharpest = 0;
+    for (let i = 1; i < points.length / 2 - 1; i += 1) {
+      const turn = heading(i) - heading(i - 1);
+      sharpest = Math.max(sharpest, Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))));
+    }
+    expect((sharpest * 180) / Math.PI).toBeLessThan(80);
+    // Gentle bends stay as they are.
+    const rise = 25 * Math.tan(((BEND_MIN_DEG - 5) * Math.PI) / 180);
+    const gentle = new Float32Array([0, 0, 25, 0, 50, rise]);
+    expect(roundBends(gentle, 2).points).toEqual(gentle);
+  });
+
   it('draws core main roads only up to the rank of the tier', () => {
     const none = buildExpressway(roads, { bay: BAY, groundAt: () => 10, localRank: -1 });
     const all = buildExpressway(roads, { bay: BAY, groundAt: () => 10, localRank: 3 });
@@ -488,7 +519,12 @@ describe.skipIf(!hasCollage)('baked collage island', () => {
     for (const tier of ['low', 'medium', 'high'] as const) {
       const budget = CONFIG.quality[tier].layerTriangles.backdrop;
       const localRank = { low: 0, medium: 2, high: 3 }[tier];
-      const far = buildExpressway(roads, { bay, groundAt: () => 0, localRank });
+      const far = buildExpressway(roads, {
+        bay,
+        groundAt: () => 0,
+        localRank,
+        roundBends: tier !== 'low',
+      });
       const roadTriangles = far.indices.length / 3;
       expect(roadTriangles).toBeLessThan(budget * 0.4);
       const plan = planTiles(grid, surface, bay, budget - roadTriangles);

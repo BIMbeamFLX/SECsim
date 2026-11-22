@@ -17,13 +17,14 @@ import {
   type DataTexture,
 } from 'three';
 import type { Quality } from '../../../config';
+import { NOISE_GLSL } from '../../../render/noise.glsl';
 import { extendMaterial, insertAfter, insertBefore, replaceChunk } from '../../../render/shader';
 import type { WorldContext } from '../../context';
 import { litWindowShare } from '../buildings';
 import { buildApron } from './apron';
 import { cloudCover, placePuffs, rawHeight, type CloudParams } from './cloudfield';
 import { createCloudBank, createPuffAtlas, type CloudBank } from './clouds';
-import { createCloudSheet, type CloudSheet } from './cloudsheet';
+import { createCloudSheet, sheetFade, type CloudSheet } from './cloudsheet';
 import type { CollageMaps, CollageRoads } from './collage';
 import { buildCoverPixels } from './cover';
 import { buildExpressway } from './expressway';
@@ -46,7 +47,7 @@ import {
   createReliefTexture,
   createTownTexture,
   FAR_CLAMP_GLSL,
-  MIST_NEAR_M,
+  MIST_GLSL,
   nodeMapBox,
   type BackdropDetail,
   type BackdropUniforms,
@@ -180,22 +181,26 @@ uniform sampler2D uBdReliefMap;
 uniform vec4 uBdRelief;
 uniform vec4 uBdCloud;
 uniform vec3 uBdCloudColor;
+${NOISE_GLSL}
+${MIST_GLSL}
 `;
       const mist = /* glsl */ `
 {
   float cover = texture2D(uBdReliefMap, (vRdWorld.xz - uBdRelief.xy) * uBdRelief.zw).g;
-  float inBand = smoothstep(uBdCloud.x - 60.0, uBdCloud.x + 260.0, vRdWorld.y) *
-    (1.0 - smoothstep(uBdCloud.y, uBdCloud.y + 160.0, vRdWorld.y));
-  float seen = smoothstep(${MIST_NEAR_M.start.toFixed(1)}, ${MIST_NEAR_M.end.toFixed(1)},
-    length(vRdWorld - cameraPosition));
-  outgoingLight = mix(outgoingLight, uBdCloudColor,
-    inBand * cover * cover * 0.75 * uBdCloud.z * seen);
+  float footprint = sqrt(length(dFdx(vRdWorld.xz)) * length(dFdy(vRdWorld.xz)));
+  float roadMist = bdMist(vRdWorld, bdMistBand(vRdWorld, footprint), cover);
+  outgoingLight = mix(outgoingLight, uBdCloudColor, roadMist);
 }
 `;
-      shader.fragmentShader = insertBefore(
-        `${pars}${shader.fragmentShader}`,
-        'opaque_fragment',
-        mist,
+      // Worn and patched asphalt: a few tones instead of one flat grey.
+      const wear = /* glsl */ `
+diffuseColor.rgb *= 0.78 + 0.3 * secFbm2(vRdWorld.xz / 7.0 + 3.0) +
+  0.14 * smoothstep(0.55, 0.8, secFbm2(vRdWorld.xz / 41.0 + 17.0));
+`;
+      shader.fragmentShader = insertAfter(
+        insertBefore(`${pars}${shader.fragmentShader}`, 'opaque_fragment', mist),
+        'color_fragment',
+        wear,
       );
       shader.fragmentShader = replaceChunk(shader.fragmentShader, 'fog_fragment', fog);
     },
@@ -289,6 +294,7 @@ export function buildIsland(ctx: WorldContext, input: IslandInput): BackdropIsla
       bay,
       groundAt: (x, z) => sampleBackdrop(grid, x, z),
       localRank: tier.localRank,
+      roundBends: ctx.quality !== 'low',
     });
     if (arrays.indices.length > 0) {
       const geometry = own(new BufferGeometry());
@@ -419,6 +425,7 @@ export function buildIsland(ctx: WorldContext, input: IslandInput): BackdropIsla
       clouds.uniforms.uGlow.value.copy(TOWN_GLOW).multiplyScalar(night);
       clouds.uniforms.uTime.value = world.time.elapsed;
       clouds.uniforms.uOpacity.value = cloudShareAt(world.time.hours);
+      clouds.uniforms.uAbove.value = sheet ? sheetFade(world.camera.position.y) : 0;
       clouds.sort(world.camera.position);
     },
     dispose(): void {
