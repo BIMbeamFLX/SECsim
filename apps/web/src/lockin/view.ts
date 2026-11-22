@@ -472,7 +472,8 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
           .map((line) => `<p><i>${esc(line.text)}</i></p>`)
           .join('')
       : (show.panel
-          ? `<div class="li-screen-panel">${wallSvg(show.panel, beatModel(m, show))}</div>`
+          ? `<div class="li-screen-panel" data-lines="${show.lines.length}">` +
+            `${wallSvg(show.panel, beatModel(m, show))}</div>`
           : `<div class="li-screen-title">PROOF OF COFFEE</div>` +
             printSvg(show.icons, KEYS.you.print, 40)) +
         show.lines

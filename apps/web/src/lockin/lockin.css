@@ -518,6 +518,11 @@
   transform: rotate(-1deg);
 }
 
+/* A beat with a second caption (the BitBlitBoi credit) needs a smaller panel to fit. */
+.li-screen-panel[data-lines='2'] {
+  width: 50%;
+}
+
 .li-screen-panel .li-wall {
   height: auto;
 }
