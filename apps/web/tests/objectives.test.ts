@@ -418,8 +418,9 @@ describe('story director', () => {
     // At the cowork Pablo takes over and points at the table.
     run(story, 0.2, { x: 174, z: 736, speed: 3, riding: false });
     expect(story.state().beat).toBe('pablo');
-    run(story, 17, { x: 174, z: 736, speed: 0, riding: false });
-    expect(world.said.some((line) => line === 'GIGI: Shortcut. Do not ask.')).toBe(true);
+    run(story, 19, { x: 174, z: 736, speed: 0, riding: false });
+    const shortcut = "GIGI: Shortcut. It's on a map you don't have.";
+    expect(world.said.some((line) => line === shortcut)).toBe(true);
     expect(world.said.some((line) => line.startsWith('PABLO: '))).toBe(true);
     expect(story.state().objective).toBe('play-match');
     expect(world.beacon).toBe('Table tennis');

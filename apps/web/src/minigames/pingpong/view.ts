@@ -372,7 +372,7 @@ export function createPingPongView(container: HTMLElement, handlers: ViewHandler
     root,
     showLobby(selected, record): void {
       card.replaceChildren();
-      element('h2', 'pp-title', card).textContent = 'Table tennis vs Pablo';
+      element('h2', 'pp-title', card).textContent = 'Mandatory Fun: table tennis vs Pablo';
       element('p', 'pp-text', card).textContent =
         `First to ${RULES.pointsToWin}, win by ${RULES.winBy}. Win once and Pablo hands over ` +
         'something for your tech stack.';

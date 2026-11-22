@@ -99,7 +99,7 @@ export const BEATS: readonly BeatDef[] = [
     steps: [
       { atS: 0, action: 'gigi-off', look: 'gigi' },
       // needs Gigi's release
-      { atS: 0.6, speaker: 'GIGI', text: 'Last stop. Everybody out. Mostly me.' },
+      { atS: 0.6, speaker: 'GIGI', text: "Drop anchor. Everybody ashore. That's mostly me." },
       {
         atS: 4.1,
         action: 'key',
@@ -112,7 +112,7 @@ export const BEATS: readonly BeatDef[] = [
         atS: 9.2,
         look: 'brainorb',
         speaker: 'BRAINORB',
-        text: 'New flatmate! I run 14 AI agents. They all agree the bug is your fault.',
+        text: 'New flatmate! My 14 AI agents voted you in. 13 to 1. One is jealous.',
       },
       {
         atS: 13.5,
@@ -121,34 +121,45 @@ export const BEATS: readonly BeatDef[] = [
         text: "I'm Franchovy. I cook. If your agent says dinner's ready, ask me first.",
       },
       {
-        atS: 17.8,
+        atS: 17.5,
         look: 'gigi',
         speaker: 'GIGI',
         // needs Gigi's release
-        text: 'Drop your bag. The cowork is close. Meet me there.',
+        text: "Stow your bag. The cowork is close. Don't stop for cables.",
       },
       { atS: 22.3, action: 'details-on', look: 'free' },
     ],
   },
   {
     id: 'pablo',
-    endS: 16.2,
+    endS: 18.7,
     steps: [
       { atS: 0, look: 'gigi', ifFlag: 'gigi-dropped' },
-      // needs Gigi's release
-      { atS: 0.5, speaker: 'GIGI', text: 'Shortcut. Do not ask.', ifFlag: 'gigi-dropped' },
-      { atS: 3.2, look: 'pablo' },
       {
-        atS: 3.8,
+        atS: 0.5,
+        speaker: 'GIGI',
+        // needs Gigi's release
+        // [F] Felix decides: a map wink; Maps stays unexplained.
+        text: "Shortcut. It's on a map you don't have.",
+        ifFlag: 'gigi-dropped',
+      },
+      { atS: 4.3, look: 'pablo' },
+      {
+        atS: 4.9,
         speaker: 'PABLO',
-        text: 'Hola! I run the weeks here. Most people find the bakery first.',
+        // [F] Felix decides: promises the captain's hat of week 6 without revealing more.
+        text: 'Hola! I run the weeks. Every week a new captain. This week: not you. Yet.',
       },
       {
-        atS: 7.8,
+        atS: 9.3,
         speaker: 'PABLO',
         text: 'House rules: ship on Friday, walk on Monday, table tennis is mandatory.',
       },
-      { atS: 12.2, speaker: 'PABLO', text: 'The table is free. Show me your backhand.' },
+      {
+        atS: 13.7,
+        speaker: 'PABLO',
+        text: 'The table is free. Like the software. Show me your backhand.',
+      },
     ],
   },
 ];
@@ -160,7 +171,7 @@ export const RIDE_LINES: readonly RideLine[] = [
     during: 'ride-to-flat',
     speaker: 'GIGI',
     // needs Gigi's release
-    text: 'Fun fact: this trailer has better uptime than most banks.',
+    text: "Fun fact: this trailer has better uptime than Banco Lentíssimo. And it's a trailer.",
     trigger: { afterM: 300 },
   },
   {
@@ -168,7 +179,7 @@ export const RIDE_LINES: readonly RideLine[] = [
     during: 'ride-to-flat',
     speaker: 'GIGI',
     // needs Gigi's release
-    text: 'Down there, the harbour. Up there, Monte. In between: stairs. So many stairs.',
+    text: 'Harbour down there, Monte up there. In between: stairs. I counted twice. Two numbers.',
     trigger: { withinM: 1300 },
   },
   {
@@ -183,5 +194,8 @@ export const RIDE_LINES: readonly RideLine[] = [
 
 /** Item toasts by action name. */
 export const ITEMS: Readonly<Record<string, { title: string; note: string }>> = {
-  key: { title: 'New item: flat key', note: 'Orange fob. Self-custody starts at home.' },
+  key: {
+    title: 'New item: flat key',
+    note: "Orange fob. Self-custody starts at home. There is no 'forgot key' button.",
+  },
 };

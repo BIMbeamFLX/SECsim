@@ -133,7 +133,7 @@ function checkSpeakersInFrame(arrival: GroundPoint): number {
   for (let t = 0; t < 25; t += dt) step(arrival);
   expect(story.state().objective).toBe('go-to-cowork');
   const cowork = { x: 172, z: 737 };
-  for (let t = 0; t < 18; t += dt) step(cowork);
+  for (let t = 0; t < 20; t += dt) step(cowork);
   expect(story.state().objective).toBe('play-match');
   return checked;
 }
