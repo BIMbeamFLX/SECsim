@@ -130,10 +130,27 @@
   box-shadow: 0 0 0 3px rgb(247 147 26 / 45%);
 }
 
-/* The lunch card's cross hops to the other end of the card, once. */
+/*
+ * The lunch card's cross hops to the other end of the card, once. ACCEPT keeps its place (an
+ * empty slot stays where the cross was), so a click aimed at the cross never lands on ACCEPT.
+ */
 .dc-dodged .dc-x {
-  order: -1;
+  position: absolute;
+  left: 2.2%;
+  top: 0;
+  bottom: 0;
+  margin: auto 0;
   animation: dc-hop 0.24s ease-out both;
+}
+
+.dc-dodged::after {
+  content: '';
+  flex: none;
+  width: calc(var(--dc-u) * 1.24 + 4px);
+}
+
+.dc-dodged .dc-text {
+  padding-left: calc(var(--dc-u) * 1.24 + 4px + 1.5%);
 }
 
 @keyframes dc-hop {
