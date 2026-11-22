@@ -42,6 +42,7 @@ import {
   SEAL_SLIDE_S,
   type SealState,
 } from '../src/cinematic/minigames/seal';
+import { MINIGAMES } from '../src/cinematic/minigames/index';
 import { createSession, runSession } from '../src/cinematic/minigames/session';
 import {
   STACK_AUTO_SWAP_S,
@@ -646,6 +647,22 @@ describe('results back into the sets', () => {
 
 describe('minigame shots', () => {
   const plays = timeline.shots.filter((shot) => shot.kind === 'play');
+
+  it('registers a game for every minigame shot, its window filling the play shot', () => {
+    expect(plays.map((shot) => shot.minigame?.id)).toEqual([
+      'decline',
+      'pack',
+      'stack',
+      'seal',
+      'catch',
+    ]);
+    for (const shot of plays) {
+      const game = MINIGAMES[shot.minigame?.id ?? 'decline'];
+      expect(game, shot.id).toBeDefined();
+      const window = shot.durationS - preRollS(shot);
+      expect(Math.abs((game?.rules.windowS ?? 0) - window), shot.id).toBeLessThan(0.1);
+    }
+  });
 
   it('pairs every play shot with its game and a result shot right after it', () => {
     expect(plays.length).toBeGreaterThan(0);
