@@ -3,8 +3,8 @@
 Status 2026-11-22. Script and shot list of the opening cinematic, version 2 (v1: 2:45, 27 shots,
 no lessons; see the git history of this file). All three sections of the build are done: the
 comic toolkit and the office act (A), the five minigames (B), the gate, the zine, the flight, the
-touchdown, the pickup and the dissolve into the game (C); section 13 lists what was built and where
-it differs from this script. Briefs by Felix in `CLAUDE.md` ("Opening as a
+touchdown, the pickup and the dissolve into the game (C), and the fixes of the two juries
+(section 13.1); section 13 lists what was built and where it differs from this script. Briefs by Felix in `CLAUDE.md` ("Opening as a
 cinematic", "Intro v2", "Learning is optional", "Principle over protocol", "Satire", "Vibe")
 and his words of 2026-11-21: quote Momo and the Grey Gentlemen, tell the cypherpunk story before
 take-off, let the player understand Bitcoin and Nostr through the culture, build strong bridges
@@ -23,11 +23,12 @@ headless, ANGLE d3d11, 1280×720, preview build 9a62678 on :5231) is cited as fr
 
 ## 1 Rules
 
-1. **Length.** Maximal timeline 6:14 as built (every minigame runs to its timeout, the zine turns
-   its own pages; handover at 6:10), typical about 5:50, OG fast path about 3:40 (chapters 3 and
-   4 skipped). Felix allows 4 to 7 minutes if every minute carries (2026-11-21). The first
-   minigame starts at 0:39. Section 4 accounts for every second; section 12 question 9 offers
-   cuts down to about 5:30.
+1. **Length.** Maximal timeline 7:00 as built (every minigame runs to its timeout, the zine and
+   the seat pocket turn their own pages after every printed word; handover at 6:56), typical
+   about 6:20 (games played, pages clicked on), OG fast path about 4:10 (chapters 3 and 4
+   skipped). Felix allows 4 to 7 minutes if every minute carries (2026-11-21). The first
+   minigame starts at 0:46. Section 13.1 lists what grew after the juries; section 12 question 9
+   offers cuts.
 2. **Skip and chapters.** `Esc` or the "Skip intro" button skips everything and lands in the end
    state (section 7), as today; holding `Space` for 0.8 s does the same. `N` or the small tab
    "next ▸" in the comic frame jumps to the start of the next chapter; a running minigame then
@@ -220,19 +221,20 @@ repeats the checks in Vitest (section 13).
 
 | Ch | Chapter | Act | Starts (max) | Max (as built) | Typical (planned) |
 | --- | --- | --- | --- | --- | --- |
-| 1 | FLOOR 4 | 1 | 0:00 | 95.5 s | 89.0 s |
-| 2 | PACKING | 2 | 1:36 | 16.5 s | 14.5 s |
-| 3 | THE GATE | 2 | 1:52 | 66.5 s | 58.3 s |
-| 4 | SEAT 4A | 2 | 2:58 | 72.8 s | 68.2 s |
-| 5 | APPROACH | 2 | 4:11 | 18.5 s | 18.5 s |
-| 6 | TOUCHDOWN | 3 | 4:30 | 28.5 s | 28.5 s |
-| 7 | PICKUP | 3 | 4:58 | 76.0 s | 74.5 s |
-| | **Total** | | | **6:14** (374.2 s) | **about 5:50** |
+| 1 | FLOOR 4 | 1 | 0:00 | 107.7 s | about 100 s |
+| 2 | PACKING | 2 | 1:48 | 18.0 s | about 15 s |
+| 3 | THE GATE | 2 | 2:06 | 93.4 s | about 75 s |
+| 4 | SEAT 4A | 2 | 3:39 | 77.8 s | about 70 s |
+| 5 | APPROACH | 2 | 4:57 | 18.5 s | 18.5 s |
+| 6 | TOUCHDOWN | 3 | 5:15 | 28.5 s | 28.5 s |
+| 7 | PICKUP | 3 | 5:44 | 76.0 s | about 74 s |
+| | **Total** | | | **7:00** (419.8 s) | **about 6:20** |
 
 The table is the built timeline (`buildTimeline(INTRO_SHOTS)`): a shot whose words need longer than
 planned grows (rule 10), so a few shots run a little longer than their entries below say (section
-13). First playable moment (mg1) starts at 0:39 on the maximal timeline. OG fast path (chapters 3
-and 4 skipped with N, other minigames played quickly): about 3:40. Handover at 6:10 (max).
+13). First playable moment (mg1) starts at 0:46 on the maximal timeline. OG fast path (chapters 3
+and 4 skipped with N, other minigames played quickly): about 4:10. Handover at 6:56 (max). The
+entries below are the script; section 13.1 lists the shots the juries changed.
 
 ### Chapter 1 · FLOOR 4 (act 1)
 
@@ -1125,17 +1127,17 @@ never edited by hand). No brand fonts.
 
 ### 6.6 The world stage
 
-`render/post.ts` belongs to the parallel integrator (round 5). The world shots (`s12`, `s15`,
-`s17`, `s18`, `s20` to `s26b`, and `mg5`, `mg5r`) are **comic-lite** as built
-(`engine/worldcomic.ts`): the paper page margin with an ink frame round the live panel, a
-printed halftone screen and paper grain laid over the game canvas (plain alpha, no blend modes),
-DOM insets and the balloons, no ink. Once round 5 has committed, coordinated, an optional
-`uComic` can go into the final pass: posterise, screen-space halftone, paper and luminance edges
-(not built). No depth ink in the world: the depth texture exists only with
+`render/post.ts` belongs to the parallel integrator (round 5) and stays untouched. The world shots
+(`s12`, `s15`, `s17`, `s18`, `s20` to `s26b`, and `mg5`, `mg5r`) go through the intro's own world
+pass (`engine/worldpass.ts`): after the game drew a frame to the canvas, the pass copies it into a
+texture and draws it back with luminance ink (Sobel, 2 px wide), cel steps of the scene's own
+colours (4 levels, 5 on high), halftone dots in the shadows, paper grain and a warm, vivid grade
+for Madeira that keeps Bitcoin orange; `comicHaze` lifts the sea haze off the long lens of `s15`.
+It wraps the game renderer's draw to the canvas only while a comic world shot runs and unwraps at
+the handover; the DOM layer (`engine/worldcomic.ts`) keeps the paper margin and the ink frame. No depth ink in the world: the depth texture exists only with
 ambient occlusion on medium and high (`post.ts:90, 647-648`), and at a 40 km far plane depth
-edges fail on panoramas like `s15` and `s26`. The low tier keeps its final pass, so posterise
-and halftone work there too; the direct tier (`?post=0`) stays comic-lite. The look break from
-`s12` on is accepted until then.
+edges fail on panoramas like `s15` and `s26`, so the world ink comes from luminance. The pass
+works on every tier, the direct one (`?post=0`) included.
 
 ### 6.7 Dissolve into the game
 
@@ -1206,8 +1208,10 @@ rebuild (`ARRIVAL_START_S`, `arrival/script.ts:7`).
 
 ### 9.2 Quote slots
 
-Only Q1 is filled. Every other slot names where its wording must be copied from; it shows its
-fallback (our own words, no source line) until then. A filled slot needs `en`, `de` (Momo),
+Q1, Q3 and Q4 are filled (wording checked on de.wikiquote, "Michael Ende", 2026-11-22; recheck
+against a printed copy). Every other slot names where its wording must be copied from; it shows
+its fallback (our own words, no source line) until then. A filled slot brings its source line
+wherever its line shows (lettering, signs, holds, zine pages); lines with `yieldsTo` give way. A filled slot needs `en`, `de` (Momo),
 `ownTranslation`, `author`, `work`, `year`, `part`, `chapter`, `edition`, `page`, `sourceUrl`,
 `checkedOn`; tests enforce the fields and the two-sentence limit, and the shot grows by the new
 reading time.
@@ -1216,8 +1220,8 @@ reading time.
 | --- | --- | --- | --- | --- |
 | `quote.momo.q1` | `s26` caption | Part II "Die grauen Herren", ch. 6, Thienemann 1973, p. 57, as cited on de.wikiquote "Michael Ende" (checked 2026-11-22) | filled, own translation | — |
 | `quote.momo.q2` | `c00`, replaces the riddle and its credit | Part II, ch. 6, first paragraph (the everyday mystery, answered: time); Thienemann teaching material PDF p. 15 (worksheet A6), de.wikiquote | slot (Felix: riddle or quote?) | the riddle |
-| `quote.momo.q3` | `s02` poster | Fusi's shop sign, part II, ch. 6, first edition p. 69 (de.wikiquote) | slot | "SAVED TIME EARNS INTEREST.*" |
-| `quote.momo.q4` | `s11` brochure, or a hold that is long enough | The agent's demand for complete trust, part II, ch. 6, first edition p. 68 (de.wikiquote), sentences 1 and 2 | slot | "TIME-SAVINGS BANK · Save time while you fly." |
+| `quote.momo.q3` | `s02` poster | Fusi's shop sign, part II, first edition p. 69 (de.wikiquote): "Gesparte Zeit ist doppelt Zeit!" | filled: "Saved time is double time!" (own translation; source in the poster's fine print) | "SAVED TIME EARNS INTEREST.*" |
+| `quote.momo.q4` | `s05`, a quote box pointing at the Grey Gentleman's ledger | The agent's speech, part II, ch. 6, first edition p. 68 (de.wikiquote), sentences 3 and 4: "Uns genügt ihre Zusage. Sie ist unwiderruflich." | filled: "Your yes is enough for us. It cannot be taken back." (own translation) | none |
 | `quote.momo.q5` | optional, under the `mg1r` result | End of ch. 6 (saving more, having less); Thienemann 2005 p. 78, cited by Seinsche (mythos-magazin.de); check in print | optional slot | none |
 | `quote.momo.q13` | alternative to Q1 in `s26` | Last sentence before the epilogue, ch. 21; school edition 2013 p. 298; Thienemann teaching material PDF p. 6 | alternative | Q1 |
 | `quote.manifesto.motto` | Z1 stamp | The three-word motto in "A Cypherpunk's Manifesto", 9 March 1993, activism.net/cypherpunk/manifesto.html | slot | "THEY DON'T ASK. THEY WRITE CODE." |
@@ -1441,3 +1445,34 @@ without HMR). Other programs kept the GPU busy, so frame rates compare only with
 Open: the `uComic` hook in `render/post.ts` (after round 5, coordinated); the fonts (Felix's
 yes); the teach-back (10.3, needs people); the raster zine art (9.3); the quote slots Q2 to Q5,
 Q13 and the manifesto (9.2); the questions of section 12.
+
+### 13.1 After the juries (2026-11-22)
+
+Two juries played the built intro: a newcomer with the learning goals and a technical review.
+Every high and medium finding is fixed; low ones where cheap. Commits on `feat/intro-v2`.
+
+| Finding | Fix |
+| --- | --- |
+| `N` while the world loads threw in the HUD; `Enter` after a click on "next ▸" jumped a second chapter; `Space` held through a lost focus | The intro stops its own keys at the window (`introOwnsKey`), a mouse press leaves no focus on a button (Tab keeps its `Enter`), the hold starts over on blur. |
+| SEAL! stamped 0.6 s after its verb for a player who ignored the bank | The hand waits 2.8 s into the SEAL! beat; `mg4` runs 13.5 s. |
+| PACK!'s hand took every thing a newcomer reached for after 2 s; the antenna held by its middle bounced back | First help after 4 s, then 2.5 s; the hand never takes the hovered or dragged thing; any part over the case counts (the antenna gets its note); `mg2` runs 11.5 s. |
+| DECLINE! accepted the first cards of a player who looked first | The first two cards wait 3.5 s, the lunch card 1.8 s after its cross hopped. `mg1r` keeps the day readable (declined cards struck through) for 2.5 s before its line, 6.5 s. |
+| `s11`: 339 characters in 7.7 s | The seat pocket is a page of its own (`s11p`, click to turn, 10.4 s for its words). |
+| `s08b`: the npub definition shared its seconds | It stands alone 4.5 s; the chips and the printer follow (`s08b` 10 s). |
+| Zine pages turned before their small print; no hint how to turn | A page holds for every word printed on it (`printedPageS`; auto-turn 60 s); a hint at its foot. |
+| Four balloons in `s11b`; tails through words (`s23`, `s11b`); balloons on Gigi's chin and chest | Rule 6.4 holds (a test samples every shot); balloons chain to their speaker's earlier balloon, keep off earlier tails, other speakers' words, the body under a face and thought clouds. |
+| Who speaks in `s12` and `s15` | A window inset with the passenger and the neighbour; the balloons speak from their faces. |
+| Two identical hoods in the cabin | The neighbour wears a light orange hoodie with purple eyes and keeps his orange at the grey gate. |
+| Madeira looked like the game with a paper rim; `s15` grey | The world pass (6.6). |
+| `?comic=0` lost lessons | Lines shown together join into one subtitle; DOM pages and insets show without cinema bars. |
+| Filled quote slots lost their source; Q2 replaced one riddle line | `lineCredit`, `yieldsTo`; tested with a test-filled slot. |
+| Only one Momo quote, after 6 minutes | Q3 on the bank's poster (`s02`) and Q4 on the Grey Gentleman's ledger (`s05`) join Q1. |
+| LZ2 "shared ledger", LZ3 "relays", LZ4 colours and sats | "Each biscuit is a page of payments." in the STACK! pre-roll with two readable entries; RELAY tags on the routes; margin notes "sats: bitcoin's small change" (Z4) and "orange = money · purple = voices" (Z5). |
+| Master Hora on the trolley that refuses the note | His tag moves to the cockpit door (the route that delivers); the trolley is the bank's ("Time-Savings Bank catering"). |
+| CATCH! cleared its lettering every frame; a miss looked like a catch | Panels without frames keep their lettering; the result after a miss shows wet keys. |
+| Stalls: 4.3 s in `s01`, 5.2 s on `z0`; card frozen 20 s | World sets link the whole world scene in parallel before ready (measured on the dev server: `s01` worst frame 0.27 s, `z0` 0.18 s); the card has a clock that ticks on the compositor. The game's own load still blocks up to about 1 s at a time behind the card. |
+| Entry chunk over 1.5 MB | Minigames and the zine viewer load lazily; the entry is 1.54 MB (465 kB gzip) and the warning limit moves to 1.6 MB on purpose. |
+| Start screen plain; brand fonts in stacks; key hint unreadable; controls over the field guide | A comic splash; generic families only; one control row in the bottom page margin. |
+
+Open after this round: the OFL fonts (Felix's yes), the raster zine art, the slots Q2, Q5, Q13
+and the manifesto, the teach-back with people, and the questions of section 12.

@@ -315,8 +315,9 @@ The opening cinematic (`docs/INTRO.md`, version 2: a motion comic in seven chapt
 and during the game load. `main.ts` calls `startIntro()` before `loadWorld()` and
 `intro.attachWorld(game.cinematicHost())` once the game runs; the intro is the loading screen.
 All seven chapters are comic: studio pages of panels with lettering (office, packing, cabin,
-the zine), comic-lite pages over the world (flight, touchdown, pickup), the five minigames in
-their places, and a dissolve into the plain game look on the handover frame.
+the zine), comic pages over the world (flight, touchdown, pickup) drawn through the intro's own
+world pass, the five minigames in their places, and a dissolve into the plain game look on the
+handover frame.
 
 - `script/`: every intro text in `lines.ts` (stable key, type, speaker, context note; Felix
   edits the text and nothing else), quote slots with their sources in `quotes.ts`, the reading
@@ -329,7 +330,8 @@ their places, and a dissolve into the plain game look on the handover frame.
 - `engine/`: playhead (`core.ts`, pure, tested: chapters with `nextChapter()`, `complete()` for
   a shot that ends early), timeline maths with the resolved texts, camera tracks, the comic pass
   (`comic.ts`), pages and panels (`page.ts`), lettering (`lettering.ts`), seal glyphs
-  (`glyph.ts`), overlay (bars, subtitles, phone screens, skip, the "next ▸" tab, holds), the v1
+  (`glyph.ts`), overlay (bars, subtitles, phone screens, one control row in the bottom page
+  margin with the key hint, "skip game ▸", "next chapter ▸", sound and skip, holds), the v1
   grade (`grade.ts`, used with `?comic=0`), procedural ambience and one-shot sounds
   (`audio.ts`), storage (`secsim.intro.v2`) and the director. Sets build one at a time in the
   order they first appear; the card `c00` needs no 3D and stands at once, the first office shot
@@ -339,6 +341,9 @@ their places, and a dissolve into the plain game look on the handover frame.
   few frames a second behind the studio canvas or behind the hold, so a cold shader cache stalls
   there and not in the film (`engine/readiness.ts`). Sets link their programs for the target
   they are drawn into: the comic pass's target, or the game's frame through `WorldHost.compile`.
+  A world set links the whole world scene that way (hidden objects included), because it adds
+  things outside its root (the airport patch, the real island): a synchronous link in a warm-up
+  view or the pre-warm of `s17` blocked the main thread for seconds before.
 - Two stages. **Studio**: a set with its own `Scene` (card, office, packing, cabin), drawn by
   the intro's own renderer (it keeps its drawing buffer, so stills and leaving pages can be
   copied) through the comic pass: the set renders into an HDR target with a depth texture, one
@@ -352,18 +357,32 @@ their places, and a dissolve into the plain game look on the handover frame.
   (`anchor`, `faces`) and DOM content for a panel (`page`). **World**: the game renders its
   scene with the camera the director copies in (`Game.cinematicHost()`, `setCinematic`); input
   and HUD are off, saturation runs through the post grade (`PostPipeline.setSaturation`) or a
-  CSS filter on the direct tier. Comic shots on the world stage are comic-lite
-  (`engine/worldcomic.ts`, pure DOM over the game canvas, the game's passes untouched): the paper
-  page margin and an ink frame round the live panel, a printed halftone screen and paper grain;
-  the set may add DOM insets (`page`), balloons project through the set's camera over the
-  viewport and stay inside the live panel. `dissolveS` ramps the comic amount (`comicAt`) to 0
-  over the end of a shot: frames and insets slide off, screen, grain and lettering fade (`s26b`
-  into the handover). A studio page that leaves into the world turns or fades over it; a match
+  CSS filter on the direct tier. Comic shots on the world stage get the world pass
+  (`engine/worldpass.ts`): after the game drew a frame to the canvas, the frame is copied into a
+  texture and drawn back with luminance ink, cel steps of the scene's own colours, halftone in
+  the shadows, paper grain and a warm, vivid grade that keeps Bitcoin orange
+  (`ShotSpec.comicHaze` lifts the sea haze off the long lens of `s15`). It wraps the game
+  renderer's draw to the canvas while a comic world shot runs and unwraps at the handover, so
+  `render/post.ts` stays untouched and the game renders as with `?intro=0` afterwards. The DOM
+  layer (`engine/worldcomic.ts`) keeps the paper page margin and the ink frame round the live
+  panel (and its screen and grain where the pass is off). The set may add DOM insets (`page`)
+  with their own faces (`pageAnchor`, `faces`: the window of `s12` and `s15`); balloons project
+  through the set's camera over the viewport and stay inside the live panel. `dissolveS` ramps
+  the comic amount (`comicAt`) to 0 over the end of a shot: frames and insets slide off, the
+  pass, screen, grain and lettering fade (`s26b` into the handover). A studio page that leaves into the world turns or fades over it; a match
   cut crossfades. `ShotSpec.prewarm` draws the opening view of a later world shot behind a
   studio shot (`z0` and `s16` before `s17`: the collage island links its programs behind the
   still zine cover, not in the crosswind). A panel can keep a copy of
   itself for a later shot (`keep`, shown by `from`: the office pizza in the thought balloon of
   `s13`; a jump shows the set's drawn fallback).
+- Lettering (`engine/lettering.ts`): a balloon takes the first free slot by its anchor, keeps
+  every face and the body under it free, never sits on an earlier tail and never sends its tail
+  through another speaker's words; the earlier balloon of the same speaker it is stacked against
+  gets a short connector instead (`chainTo`), and earlier balloons lie over later tails. Thought
+  clouds count with their bumps. A balloon with `pos` in its cue is placed by hand (tight
+  insets). Quote slots and lines whose slot is filled show their source below their words
+  (`lineCredit` in `script/text.ts`), also on signs, holds and zine pages; a line with `yieldsTo`
+  gives way once its slot is filled.
 - Minigames (`minigames/`, INTRO.md section 5): DECLINE! (`mg1`), PACK! (`mg2`), STACK!
   (`mg3`), SEAL! (`mg4`), CATCH! (`mg5`), each a pure rules module (`<game>.ts`: `init`, `step`
   on capped frame time with plain inputs, `done`, `finish` along the automatic path, `result`,
@@ -374,17 +393,27 @@ their places, and a dissolve into the plain game look on the handover frame.
   the sand timer and, on the world stage, the orange frame; a solved game ends its shot through
   `core.complete()`, the result shot follows. A play shot waits for quiet loading (world, world
   sets, warm views: `readiness.ts`) on its own frozen page with a hold line, so a load stall
-  never costs a card. `N`, the "skip ▸" tab and `Esc` leave the default result. Results live per
+  never costs a card. The games' code loads after the first page (`import()` of
+  `minigames/index.ts`, like the zine viewer); a minigame shot waits for it like a set. `N`, the
+  "skip game ▸" tab and `Esc` leave the default result. Results live per
   play in memory (`CinematicContext.results()`: paler Grey Gentlemen and hour flowers in the
   office, the rebuilt tower in the cabin) and go once to `secsim.intro.results.v1`
   (`engine/results.ts`). Text cues marked `byGame` show while the game names them.
-- Keys: `Esc` or the skip button skip everything, holding `Space` 0.8 s too; `Enter` presses
-  the phone, plays the running minigame or turns a zine page; on zine pages (`advance:
-  'click'`) a click or the right arrow turns, the left arrow goes back (the only intro shots that
-  take the arrows); `N` or the "next ▸" tab jump to the next chapter; after the handover `N` is
-  swallowed for 1 s (in the game it moves the clock). `?comic=0` shows the v1 look with all
-  texts as subtitles; `?introdebug=1` puts the debug API on `window.__secsimIntro` before the
-  game has loaded (QA captures).
+- Keys: `Esc` or the skip button skip everything, holding `Space` 0.8 s too (a lost window
+  focus starts the hold over); `Enter` presses the phone, plays the running minigame or turns a
+  zine page; on zine pages and the seat pocket (`advance: 'click'`) a click or the right arrow
+  turns, the left arrow goes back (the only intro shots that take the arrows); `N` or the "next
+  chapter ▸" tab jump to the next chapter. While the intro runs it stops its keys at the window
+  (`introOwnsKey`), so the game underneath never sees them; a mouse press never leaves the focus
+  on a button, so a later `Enter` cannot press it again (a button reached with Tab keeps its
+  `Enter`). After the handover `N` is swallowed for 1 s (in the game it moves the clock).
+  `?comic=0` shows the v1 look: lines shown together join into one subtitle with their speakers,
+  and the DOM pages and insets (field guide, zine, seat pocket, the world shots' insets) show
+  over the picture without cinema bars. `?introdebug=1` puts the debug API on
+  `window.__secsimIntro` before the game has loaded (QA captures).
+- Bundle: the entry holds the game and the intro's first pages (about 1.54 MB, 465 kB gzip);
+  sets, minigames and the zine viewer are separate chunks. `vite.config.ts` raises the chunk
+  warning to 1.6 MB on purpose.
 - Sets in `scenes/<id>.ts` export `createScene(): CinematicScene` and are found by file name.
   `card` is the riddle page. `office` (chapter 1) poses everything by shot id
   (`scenes/office/layout.ts`; a camera per panel, no fallback camera), with the Grey Gentlemen
