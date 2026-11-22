@@ -27,7 +27,23 @@ import {
   PACK_SIZE,
   type PackState,
 } from '../src/cinematic/minigames/pack';
+import {
+  bankIn,
+  SEAL_BANK_READ_S,
+  SEAL_RULES,
+  SEAL_SLIDE_S,
+  type SealState,
+} from '../src/cinematic/minigames/seal';
 import { createSession, runSession } from '../src/cinematic/minigames/session';
+import {
+  STACK_AUTO_SWAP_S,
+  STACK_BASE,
+  STACK_DARE_S,
+  STACK_RULES,
+  type StackState,
+  swing,
+  swingX,
+} from '../src/cinematic/minigames/stack';
 import { CASE, caseCorners, packingPose } from '../src/cinematic/scenes/packing';
 import type {
   GameStateBase,
@@ -193,7 +209,7 @@ describe('DECLINE! (mg1)', () => {
     expect(state.events.some((event) => event.kind === 'dodge')).toBe(false);
   });
 
-  it('stamps MANDATORY instead of the dodge under reduced motion; the second click declines', () => {
+  it('stamps MANDATORY instead of the dodge with reduced motion; a second click declines', () => {
     const script = [
       { atS: 0.3, input: hover(`x:${LUNCH_CARD}`) },
       { atS: 0.5, input: press(`x:${LUNCH_CARD}`) },
@@ -341,6 +357,184 @@ describe('PACK! (mg2)', () => {
     expect(trace(play(PACK_RULES, 'mg2', script).state)).toEqual(
       trace(play(PACK_RULES, 'mg2', script).state),
     );
+  });
+});
+
+describe('STACK! (mg3)', () => {
+  const shot = shotOf('mg3');
+  const pre = preRollS(shot);
+
+  it('has a pre-roll of about 4.5 s with the b-word jar, no input before it', () => {
+    expect(pre).toBeGreaterThan(4);
+    expect(pre).toBeLessThan(5);
+    const state = play(STACK_RULES, 'mg3', [{ atS: 1, input: press('enter') }]).state;
+    expect(state.inputs).toBe(0);
+  });
+
+  it('stacks by itself when nobody plays: the hand drops, dares and swaps before the end', () => {
+    const session = play(STACK_RULES, 'mg3');
+    const state = session.state as StackState;
+    expect(session.phase).toBe('done');
+    expect(state.t).toBeLessThan(shot.durationS - pre);
+    expect(state.swapAuto).toBe(true);
+    expect(state.dareAt).toBeCloseTo(STACK_DARE_S, 1);
+    expect(state.swapAt).toBeCloseTo(STACK_AUTO_SWAP_S, 1);
+    expect(state.tower.length).toBeGreaterThan(STACK_BASE);
+    expect(state.tower.every((biscuit) => biscuit.auto)).toBe(true);
+    expect(STACK_RULES.result(state).towerHeight).toBe(state.tower.length);
+  });
+
+  it('lands a well-timed drop on the notch and drops a wild one into the coffee', () => {
+    const session = createSession(STACK_RULES, createRng('test:mg3'), false, pre);
+    let t = 0;
+    const until = (ok: () => boolean): void => {
+      for (let i = 0; i < 2000 && !ok(); i += 1) {
+        t += 1 / 120;
+        session.advance(t, []);
+      }
+    };
+    const state = (): StackState => session.state as StackState;
+    const near = (x: number): boolean =>
+      state().phase === 'stack' &&
+      !state().falling &&
+      state().t >= state().swingAt &&
+      Math.abs(swingX(state(), state().t) - x) < 0.04;
+    until(() => near(0));
+    session.advance((t += 1 / 120), [press('drop')]);
+    until(() => state().falling === null && state().dropped === 1);
+    expect(state().tower.length).toBe(STACK_BASE + 1);
+    until(() => near(swing(false).amplitude * 0.98));
+    session.advance((t += 1 / 120), [press('enter')]);
+    until(() => state().misses === 1);
+    expect(STACK_RULES.lines(state())).toContain('mg3.miss');
+    expect(state().tower.length).toBe(STACK_BASE + 1);
+    expect(state().events.map((event) => event.kind)).toEqual(
+      expect.arrayContaining(['drop', 'first', 'miss']),
+    );
+  });
+
+  it('dares after five drops; Enter swaps the bottom biscuit and ends the play', () => {
+    const script: { atS: number; input: MinigameInput }[] = [];
+    // Drops right after each biscuit comes in; reduced motion keeps every one on the tower.
+    for (let i = 0; i < 5; i += 1) {
+      script.push({ atS: pre + 0.3 + i * 0.7, input: press('enter') });
+    }
+    script.push({ atS: pre + 4.2, input: press('enter') });
+    const session = play(STACK_RULES, 'mg3', script, { reducedMotion: true });
+    const state = session.state as StackState;
+    expect(state.misses).toBe(0);
+    expect(state.dropped).toBe(5);
+    expect(state.dareAt).not.toBeNull();
+    expect(state.dareAt ?? 99).toBeLessThan(STACK_DARE_S);
+    expect(state.swapAuto).toBe(false);
+    expect(session.phase).toBe('done');
+    expect(STACK_RULES.result(state).towerHeight).toBe(STACK_BASE + 5);
+  });
+
+  it('keeps the swing small and slow with reduced motion, so every drop lands', () => {
+    const state = STACK_RULES.init(createRng('x'), true);
+    for (let t = 0; t < 5; t += 0.05) expect(Math.abs(swingX(state, t))).toBeLessThanOrEqual(0.6);
+    expect(swing(true).periodS).toBeGreaterThan(swing(false).periodS);
+  });
+
+  it('shows one verb per beat, the dare while it waits and the miss line only after a miss', () => {
+    const state = STACK_RULES.init(createRng('x'), false);
+    expect(STACK_RULES.lines(state)).toEqual(['mg3.verb']);
+    state.phase = 'dare';
+    expect(STACK_RULES.lines(state)).toEqual(['mg3.verb2', 'mg3.cheat']);
+    state.missAt = state.t;
+    expect(STACK_RULES.lines(state)).toContain('mg3.miss');
+  });
+
+  it('ignores a swap click before the dare and Space at any time; same inputs, same run', () => {
+    const script = [
+      { atS: pre + 0.5, input: press('swap') },
+      { atS: pre + 0.6, input: press('space') },
+    ];
+    const state = play(STACK_RULES, 'mg3', script).state as StackState;
+    expect(state.swapAuto).toBe(true);
+    const drops = [0.4, 1.1, 1.9].map((t) => ({ atS: pre + t, input: press('enter') }));
+    expect(trace(play(STACK_RULES, 'mg3', drops).state)).toEqual(
+      trace(play(STACK_RULES, 'mg3', drops).state),
+    );
+  });
+});
+
+describe('SEAL! (mg4)', () => {
+  const shot = shotOf('mg4');
+
+  it('rolls, reads the bank napkin, stamps and relays by itself before the timeout', () => {
+    const session = play(SEAL_RULES, 'mg4');
+    const state = session.state as SealState;
+    expect(session.phase).toBe('done');
+    expect(state.t).toBeLessThan(shot.durationS - 0.1);
+    expect(state.rollAuto && state.stampAuto).toBe(true);
+    expect(state.bankHow).toBe('ignored');
+    // The bank's napkin stays for its reading time before it is flicked away.
+    const shown = (state.bankGoneAt ?? 0) - ((state.bankAt ?? 0) + SEAL_SLIDE_S);
+    expect(shown).toBeGreaterThanOrEqual(SEAL_BANK_READ_S - 1e-6);
+    const kinds = state.events.map((event) => event.kind);
+    expect(kinds).toEqual(
+      expect.arrayContaining(['roll', 'rolled', 'flick', 'nope', 'stamp', 'refused', 'forged']),
+    );
+    expect(kinds).toContain('delivered');
+    const result = SEAL_RULES.result(state);
+    expect(result.gmDelivered).toBe(true);
+    expect(result.glyphSeed).toMatch(/^secsim:intro:player:\d+:\d+$/);
+  });
+
+  it('is playable with the mouse: die, OK on the bank napkin (slapped away), the gm napkin', () => {
+    const session = createSession(SEAL_RULES, createRng('test:mg4'), false, 0);
+    const state = (): SealState => session.state as SealState;
+    let t = 0;
+    const tick = (inputs: MinigameInput[] = []): void => {
+      t += 1 / 60;
+      session.advance(t, inputs);
+    };
+    tick([press('die')]);
+    while (!bankIn(state()) && t < 6) tick();
+    tick([press('ok')]);
+    expect(state().bankHow).toBe('ok');
+    expect(state().events.map((event) => event.kind)).toEqual(
+      expect.arrayContaining(['slap', 'nope']),
+    );
+    tick([press('napkin')]);
+    expect(state().phase).toBe('relay');
+    expect(state().rollAuto || state().stampAuto).toBe(false);
+    while (session.phase !== 'done' && t < 12) tick();
+    expect(session.phase).toBe('done');
+    expect(state().t).toBeLessThan(6.5);
+  });
+
+  it('is playable with Enter only; Enter never answers the bank', () => {
+    const script = [0.3, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5].map((atS) => ({
+      atS,
+      input: press('enter'),
+    }));
+    const session = play(SEAL_RULES, 'mg4', script);
+    const state = session.state as SealState;
+    expect(state.rollAuto).toBe(false);
+    expect(state.bankHow).toBe('ignored');
+    expect(state.stampAuto).toBe(false);
+    expect(session.phase).toBe('done');
+  });
+
+  it('makes the seal from the seed and the moment of the roll; Space does nothing', () => {
+    const roll = (atS: number) =>
+      SEAL_RULES.result(play(SEAL_RULES, 'mg4', [{ atS, input: press('die') }]).state as SealState)
+        .glyphSeed;
+    expect(roll(0.5)).toBe(roll(0.5));
+    expect(roll(0.5)).not.toBe(roll(0.9));
+    const quiet = play(SEAL_RULES, 'mg4', [{ atS: 0.4, input: press('space') }]).state;
+    expect((quiet as SealState).rollAuto).toBe(true);
+  });
+
+  it('shows one verb per beat and the caption right after the roll', () => {
+    const state = SEAL_RULES.init(createRng('x'), false);
+    expect(SEAL_RULES.lines(state)).toEqual(['mg4.verb.roll']);
+    state.phase = 'seal';
+    state.rolledAt = state.t;
+    expect(SEAL_RULES.lines(state)).toEqual(['mg4.verb.seal', 'mg4.issued']);
   });
 });
 

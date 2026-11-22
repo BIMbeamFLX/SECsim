@@ -19,11 +19,12 @@ import {
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { adaptSeekSet } from '../engine/adapters';
-import type { SceneFactory } from '../engine/types';
+import type { Anchor, CinematicContext as EngineContext, SceneFactory } from '../engine/types';
 import { BISCUIT_MAX, buildCabin, type CabinParts } from './cabin/build';
 import {
   biscuitCount,
   CABIN_CAMERA,
+  CABIN_PANEL_CAMERA,
   CABIN_SHOTS,
   clapAt,
   crosswind,
@@ -34,9 +35,12 @@ import {
   type Plate,
   plateAt,
   playerHead,
+  POV_SHOTS,
   playerVisible,
   rainAt,
+  SPEAKER_GRILLE,
   shadeOpen,
+  storyBiscuits,
   WINDOW_VIEW,
 } from './cabin/layout';
 import { paintPlate } from './cabin/plates';
@@ -59,6 +63,12 @@ export const CABIN_EXPOSURE = 0.85;
 export interface CabinSet extends CinematicSet {
   /** Fixed view outside the window (wins over a registered provider); null to release it. */
   setWindowView(texture: Texture | null): void;
+  /** The intro v2 shot being filmed (its id and local time) and the rebuilt tower's height. */
+  setStory(shotId: string, t: number, towerHeight: number): void;
+  /** Camera of a v2 panel ('shot.panel'), posed, or null for the v1 camera. */
+  panelCamera(shotId: string, panelId: string, aspect: number): PerspectiveCamera | null;
+  /** Head or prop for lettering: NEIGHBOUR, PLAYER, GRILLE. */
+  anchor(id: string): Anchor | null;
 }
 
 /**
@@ -110,6 +120,8 @@ export function createCabinSet(): CabinSet {
   let target: WebGLRenderTarget | null = null;
   const plates = new Map<Plate, Texture>();
   const cursor = { shot: 11, t: 0 };
+  const story = { shot: '', t: 0, tower: 10 };
+  const panelCameras = new Map<string, PerspectiveCamera>();
   let clock = 0;
   const hemi = new HemisphereLight(0xeef2f8, 0xb3aa9a, 0.9);
   const sun = new DirectionalLight(0xffffff, 1.5);
@@ -200,7 +212,9 @@ export function createCabinSet(): CabinSet {
     });
     cups.instanceMatrix.needsUpdate = true;
     coffee.instanceMatrix.needsUpdate = true;
-    const count = Math.min(biscuitCount(shot, t), BISCUIT_MAX);
+    const v2 = storyBiscuits(story.shot, story.t, story.tower);
+    const later = shot > 13 ? story.tower : null;
+    const count = Math.min(v2 ?? later ?? biscuitCount(shot, t), BISCUIT_MAX);
     for (let i = 0; i < count; i += 1) {
       // The tower sways with the gust but never falls: the one stable thing on board.
       const h = i * 0.0092;
@@ -270,8 +284,10 @@ export function createCabinSet(): CabinSet {
       posePassengers(shot, t);
       poseProps(shot, t, wind.lean);
       if (player) {
-        player.object.visible = playerVisible(shot);
-        const h = playerHead(shot);
+        player.object.visible = playerVisible(shot) && !POV_SHOTS.has(story.shot);
+        // In the v2 shots of chapter 4 the player is awake and talks to the neighbour.
+        const awake = { yaw: -0.35, roll: 0, pitch: 0.12 };
+        const h = story.shot.length > 0 ? awake : playerHead(shot);
         player.setHeadTurn(h.yaw, h.roll, h.pitch);
       }
       if (neighbour) {
@@ -301,6 +317,48 @@ export function createCabinSet(): CabinSet {
       applyView(cursor.shot, cursor.t);
     },
 
+    setStory(shotId: string, t: number, towerHeight: number): void {
+      const v2 = Object.keys(CABIN_PANEL_CAMERA).some((key) => key.startsWith(`${shotId}.`));
+      story.shot = v2 ? shotId : '';
+      story.t = t;
+      story.tower = towerHeight;
+    },
+
+    panelCamera(shotId: string, panelId: string, aspect: number): PerspectiveCamera | null {
+      const key = `${shotId}.${panelId}`;
+      const pose = CABIN_PANEL_CAMERA[key];
+      if (!pose) return null;
+      let cam = panelCameras.get(key);
+      if (!cam) {
+        cam = new PerspectiveCamera(pose.fov, aspect, 0.03, 60);
+        panelCameras.set(key, cam);
+      }
+      cam.position.set(...pose.pos);
+      cam.up.set(0, 1, 0);
+      cam.lookAt(...pose.target);
+      if (cam.fov !== pose.fov || Math.abs(cam.aspect - aspect) > 1e-4) {
+        cam.fov = pose.fov;
+        cam.aspect = aspect;
+        cam.updateProjectionMatrix();
+      }
+      cam.updateMatrixWorld();
+      return cam;
+    },
+
+    anchor(id: string): Anchor | null {
+      const head = (figure: Figure | null): Anchor | null => {
+        const bone = figure?.model.joints.head;
+        if (!bone || !figure?.object.visible) return null;
+        const p = bone.getWorldPosition(new Vector3());
+        p.y += 0.06;
+        return { position: p, radiusM: 0.13, face: true };
+      };
+      if (id === 'NEIGHBOUR') return head(neighbour);
+      if (id === 'PLAYER') return head(player);
+      if (id === 'GRILLE') return { position: new Vector3(...SPEAKER_GRILLE), radiusM: 0.05 };
+      return null;
+    },
+
     dispose(): void {
       player?.dispose();
       neighbour?.dispose();
@@ -324,5 +382,36 @@ export function createCabinSet(): CabinSet {
   return set;
 }
 
-/** Engine entry: the cabin as a studio CinematicScene (shots 11, 13, 14, 16, 19). */
-export const createScene: SceneFactory = adaptSeekSet('cabin', createCabinSet);
+/** Faces each v2 panel keeps free of balloons. */
+const CABIN_FACES: Readonly<Record<string, readonly string[]>> = {
+  's13.main': ['PLAYER', 'NEIGHBOUR'],
+  'mg4r.cabin': ['PLAYER', 'NEIGHBOUR'],
+};
+
+/**
+ * Engine entry: the cabin as a studio CinematicScene. The v1 shots (11, 14, 16, 19) pose by
+ * storyboard number; the v2 pages of chapter 4 (s13, STACK, s14a, SEAL) by shot id and panel.
+ */
+export const createScene: SceneFactory = () => {
+  const set = createCabinSet();
+  const base = adaptSeekSet('cabin', () => set)();
+  let ctx: EngineContext | null = null;
+  return {
+    ...base,
+    id: 'cabin',
+    async init(context: EngineContext): Promise<void> {
+      ctx = context;
+      await base.init(context);
+    },
+    update(timeS: number, dt: number): void {
+      if (ctx) {
+        const { shot, localS } = ctx.locate(timeS);
+        set.setStory(shot.id, localS, ctx.results().towerHeight);
+      }
+      base.update(timeS, dt);
+    },
+    panelCamera: (shotId, panelId, _localS, aspect) => set.panelCamera(shotId, panelId, aspect),
+    anchor: (id) => set.anchor(id),
+    faces: (shotId, panelId) => CABIN_FACES[`${shotId}.${panelId}`] ?? [],
+  };
+};

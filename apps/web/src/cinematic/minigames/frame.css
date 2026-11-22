@@ -55,10 +55,21 @@
   user-select: none;
   -webkit-user-select: none;
   touch-action: none;
+  /* Its own stacking layer: balloons and captions always stay above the drawn props. */
+  isolation: isolate;
 }
 
 .mg-view svg {
   overflow: visible;
+}
+
+/* A thin paper veil over a frozen 3D panel, so the drawn game reads as the foreground. */
+.mg-veil::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgb(244 241 234 / 34%);
+  pointer-events: none;
 }
 
 .mg-hit {

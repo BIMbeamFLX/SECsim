@@ -531,13 +531,37 @@ const CHAPTER_2: readonly ShotSpec[] = [
   },
 ];
 
+/** Studio shots of the cabin pose their own cameras per panel (scenes/cabin/layout.ts). */
+const CABIN_TRACK = {
+  kind: 'spline',
+  path: [[-1.08, 1.4, -0.14]],
+  look: [-1.2, 0.71, -0.56],
+  fov: 46,
+} as const;
+
+/** STACK!: the tray close up above, the trays of the row behind as five small panels. */
+const STACK_PAGE: readonly PanelSpec[] = [
+  { id: 'main', rect: [0, 0, 1, 0.71], content: 'still' },
+  ...['c1', 'c2', 'c3', 'c4', 'c5'].map(
+    (id, i): PanelSpec => ({ id, rect: [i * 0.2025, 0.74, 0.19, 0.26], content: 'dom' }),
+  ),
+];
+
+/** SEAL!: the tray above, the three routes of the napkin below. */
+const SEAL_PAGE: readonly PanelSpec[] = [
+  { id: 'main', rect: [0, 0, 1, 0.6], content: 'still' },
+  ...['r1', 'r2', 'r3'].map(
+    (id, i): PanelSpec => ({ id, rect: [i * 0.338, 0.63, 0.324, 0.37], content: 'dom' }),
+  ),
+];
+
 /** Chapters 3 to 7: the v1 shots, with v1 subtitles from lines.ts, until B and C land. */
 const CHAPTERS_3_TO_7: readonly ShotSpec[] = [
   {
     id: 's11',
     nr: 11,
     chapter: 3,
-    durationS: 6,
+    durationS: 9.8,
     scene: 'cabin',
     stage: 'studio',
     place: 'Cabin, push-back',
@@ -549,6 +573,8 @@ const CHAPTERS_3_TO_7: readonly ShotSpec[] = [
     text: [
       { key: 'v1.s11.hello', at: 0.8, for: 1.6 },
       { key: 'cabin.s11.pilot.1', at: 2.5, for: 3 },
+      // Moved here from v1 shot 13, which became the comic page s13 (until C2 rebuilds s11).
+      { key: 'cabin.s11.attendant', at: 5.8, for: 3.7 },
     ],
   },
   {
@@ -577,14 +603,158 @@ const CHAPTERS_3_TO_7: readonly ShotSpec[] = [
     id: 's13',
     nr: 13,
     chapter: 4,
-    durationS: 5,
+    durationS: 11,
     scene: 'cabin',
     stage: 'studio',
-    place: 'Cabin, biscuit tower',
-    camera: { kind: 'spline', path: [[-9500, 1800, 7800]], look: [-8000, 1700, 6500], fov: 50 },
+    place: 'Cabin, two-shot: thinner slices',
+    camera: CABIN_TRACK,
     saturation: 0.7,
     palette: 'flight',
-    text: [{ key: 'cabin.s11.attendant', at: 1, for: 3.6 }],
+    panels: FULL,
+    text: [
+      { key: 'cabin.s13.tin', prop: true },
+      'cabin.s13.pizza',
+      'cabin.s13.ask',
+      'cabin.s13.fixed',
+    ],
+    out: 'grow',
+  },
+  {
+    id: 'mg3',
+    nr: 13,
+    chapter: 4,
+    durationS: 14,
+    scene: 'cabin',
+    stage: 'studio',
+    place: 'STACK!',
+    kind: 'play',
+    minigame: { id: 'stack', role: 'play' },
+    camera: CABIN_TRACK,
+    saturation: 0.7,
+    palette: 'flight',
+    panels: STACK_PAGE,
+    text: [
+      // Pre-roll: the BEEEP cuts the first balloon; both are gone when the biscuit swings.
+      { key: 'mg3.pre.b', panel: 'main', until: 2.3 },
+      { pause: 0.4 },
+      { key: 'mg3.pre.beep', prop: true },
+      { key: 'mg3.pre.jar', prop: true },
+      { key: 'mg3.pre.habit', panel: 'main', until: 4.7 },
+      { key: 'mg3.verb', byGame: true, panel: 'main', place: 'top-left' },
+      { key: 'mg3.verb2', byGame: true, panel: 'main', place: 'top-left' },
+      { key: 'mg3.cheat', byGame: true, panel: 'main' },
+      { key: 'mg3.miss', byGame: true, panel: 'main' },
+      // Drawn by the game (minigames/stack-view.ts).
+      { key: 'cabin.s13.tin', prop: true },
+      { key: 'mg3.label', prop: true },
+      { key: 'mg3.entry', prop: true },
+      { key: 'mg3.sfx.first', prop: true },
+      { key: 'mg3.sfx.drop', prop: true },
+      { key: 'mg3.sfx.swap', prop: true },
+    ],
+    sfx: [{ at: 2.05, name: 'beep' }],
+  },
+  {
+    id: 'mg3r',
+    nr: 13,
+    chapter: 4,
+    durationS: 10.75,
+    scene: 'cabin',
+    stage: 'studio',
+    place: 'STACK! result: verify',
+    kind: 'result',
+    minigame: { id: 'stack', role: 'result' },
+    camera: CABIN_TRACK,
+    saturation: 0.7,
+    palette: 'flight',
+    panels: STACK_PAGE,
+    text: [
+      { key: 'mg3.sfx.crunch', prop: true },
+      { key: 'mg3.copy.a', panel: 'c2' },
+      { key: 'mg3.copy.b', panel: 'c4' },
+      { key: 'mg3.result.verify', panel: 'page', pos: [0.5, 0.36] },
+      { key: 'mg3.result.say', panel: 'main' },
+    ],
+    sfx: [{ at: 0.1, name: 'crunch' }],
+  },
+  {
+    id: 's14a',
+    nr: 13,
+    chapter: 4,
+    durationS: 9,
+    scene: 'cabin',
+    stage: 'studio',
+    place: 'Tray: roll your own',
+    kind: 'page',
+    minigame: { id: 'seal', role: 'setup' },
+    camera: CABIN_TRACK,
+    saturation: 0.7,
+    palette: 'flight',
+    // The same page as SEAL!: the tray, and the three routes still empty below.
+    panels: SEAL_PAGE,
+    text: [
+      'cabin.s14a.roll',
+      { key: 'cabin.s14a.ring', anchor: 'RING' },
+      { key: 'cabin.s14a.seal', anchor: 'PRINT' },
+    ],
+  },
+  {
+    id: 'mg4',
+    nr: 13,
+    chapter: 4,
+    durationS: 11.5,
+    scene: 'cabin',
+    stage: 'studio',
+    place: 'SEAL!',
+    kind: 'play',
+    minigame: { id: 'seal', role: 'play' },
+    camera: CABIN_TRACK,
+    saturation: 0.7,
+    palette: 'flight',
+    panels: SEAL_PAGE,
+    textAt: 0,
+    text: [
+      { key: 'mg4.verb.roll', byGame: true, panel: 'main', place: 'top-left' },
+      { key: 'mg4.verb.seal', byGame: true, panel: 'main', place: 'top-left' },
+      { key: 'mg4.issued', byGame: true, panel: 'main', place: 'bottom-left' },
+      // Drawn by the game (minigames/seal-view.ts): napkins, signs, sound words.
+      { key: 'mg4.bank', prop: true },
+      { key: 'mg4.bank.from', prop: true },
+      { key: 'mg4.bank.ok', prop: true },
+      { key: 'mg4.sfx.dice', prop: true },
+      { key: 'mg4.sfx.nope', prop: true },
+      { key: 'mg4.napkin', prop: true },
+      { key: 'mg4.sfx.stamp', prop: true },
+      { key: 'mg4.route.trolley', prop: true },
+      { key: 'mg4.route.fake', prop: true },
+      { key: 'mg4.sfx.crack', prop: true },
+      { key: 'mg4.route.broken', prop: true },
+      { key: 'mg4.tag', prop: true },
+    ],
+  },
+  {
+    id: 'mg4r',
+    nr: 13,
+    chapter: 4,
+    durationS: 10.5,
+    scene: 'cabin',
+    stage: 'studio',
+    place: 'SEAL! result: cockpit says gm',
+    kind: 'result',
+    minigame: { id: 'seal', role: 'result' },
+    camera: CABIN_TRACK,
+    saturation: 0.7,
+    palette: 'flight',
+    panels: [
+      { id: 'seal', rect: [0, 0, 0.4, 1], content: 'dom' },
+      { id: 'cabin', rect: [0.42, 0, 0.58, 1] },
+    ],
+    text: [
+      { key: 'mg4.result.pa', panel: 'cabin', anchor: 'GRILLE' },
+      { key: 'mg4.result.cap', panel: 'page', place: 'bottom' },
+      { key: 'mg4.result.say', panel: 'cabin' },
+    ],
+    out: 'iris',
   },
   {
     id: 's14',

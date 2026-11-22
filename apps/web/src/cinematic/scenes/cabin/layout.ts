@@ -145,6 +145,50 @@ export const CABIN_CAMERA: Record<number, CameraMove> = {
   },
 };
 
+const trayZ = rz - SEAT.trayAheadM;
+/** The player's own view down onto the tray (STACK, SEAL); the player figure is hidden. */
+const TRAY_CLOSE: CameraKey = {
+  pos: [-1.3, 1.22, rz + 0.06],
+  target: [-1.22, SEAT.trayY, trayZ - 0.04],
+  fov: 58,
+};
+
+/** v2 shots filmed from the player's eyes: the player figure is not drawn. */
+export const POV_SHOTS: ReadonlySet<string> = new Set(['mg3', 'mg3r', 's14a', 'mg4']);
+/** Two-shot over the aisle at the player and the neighbour, closer than v1's shot 13. */
+const TWO_SHOT: CameraKey = {
+  pos: [0.28, 1.38, rz - 0.6],
+  target: [-1.18, 1.0, rz - 0.04],
+  fov: 44,
+};
+
+/**
+ * Cameras of the intro v2 cabin panels by 'shot.panel' (studio pages of chapter 4). The v1
+ * shots keep CABIN_CAMERA by storyboard number.
+ */
+export const CABIN_PANEL_CAMERA: Readonly<Record<string, CameraKey>> = {
+  's13.main': TWO_SHOT,
+  'mg3.main': TRAY_CLOSE,
+  'mg3r.main': TRAY_CLOSE,
+  's14a.main': TRAY_CLOSE,
+  'mg4.main': TRAY_CLOSE,
+  'mg4r.cabin': TWO_SHOT,
+};
+
+/** Where the ceiling speaker of row 4 sits: tails of the pilot's announcements point there. */
+export const SPEAKER_GRILLE: readonly [number, number, number] = [-0.72, 2.02, rz - 0.42];
+
+/**
+ * Biscuits on the neighbour's tray in a shot: the tower grows in s13, is drawn in 2D during
+ * STACK (none in 3D) and stands at the rebuilt height from then on.
+ */
+export function storyBiscuits(shotId: string, t: number, towerHeight: number): number | null {
+  if (shotId === 's13') return 3 + Math.floor(7 * smooth(0, 9, t));
+  if (shotId === 'mg3' || shotId === 'mg3r') return 0;
+  if (shotId === 's14a' || shotId === 'mg4' || shotId === 'mg4r') return towerHeight;
+  return null;
+}
+
 /** Hero window shade: 1 open, 0 closed. Shot 14 slides it up. */
 export function shadeOpen(shot: number, t: number): number {
   if (shot === 13) return 0.35;

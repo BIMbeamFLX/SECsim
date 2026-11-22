@@ -655,6 +655,10 @@ export const LINES = [
   { key: 'mg4.bank.from', type: 'sign', speaker: null, mode: 'glance',
     text: '— Time-Savings Bank',
     note: 'mg4 SEAL! (play): text on a prop, read at a glance.' },
+  { key: 'mg4.bank.ok', type: 'sign', speaker: null, mode: 'glance',
+    text: 'OK',
+    note: "mg4 SEAL! (play): the box to tick on the bank's napkin; clicking it gives the same "
+          + "gag as ignoring it (the neighbour's hand slaps the napkin away)." },
   { key: 'mg4.sfx.nope', type: 'sfx', speaker: null, mode: 'glance',
     text: 'NOPE.',
     note: 'mg4 SEAL! (play): sound word drawn in the picture.' },
