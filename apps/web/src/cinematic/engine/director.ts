@@ -39,7 +39,7 @@ import {
 } from './page';
 import { createPlaceholderScene } from './placeholder';
 import { canRunShot, nextSetToLoad } from './readiness';
-import { DEFAULT_RESULTS, saveResults } from './results';
+import { DEFAULT_RESULTS, loadResults, saveResults } from './results';
 import { markIntroSeen, type StorageLike } from './storage';
 import {
   buildTimeline,
@@ -1195,7 +1195,7 @@ export function createIntro(options: IntroOptions): Intro {
       comic: comicOn && comic !== null,
       studio: { ...studioStats },
       game: started ? (minigames?.status(shot) ?? null) : null,
-      results: minigames ? { ...minigames.results } : { ...DEFAULT_RESULTS },
+      results: minigames ? { ...minigames.results } : loadResults(options.storage),
     };
   }
 

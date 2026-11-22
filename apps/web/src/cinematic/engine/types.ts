@@ -531,7 +531,7 @@ export interface IntroState {
   studio?: { calls: number; triangles: number; panels: number; passMs: number };
   /** The minigame of the current shot, for QA; null outside minigame shots. */
   game?: GameStatus | null;
-  /** Minigame results so far. */
+  /** Minigame results so far; before and after a play, the stored ones. */
   results?: IntroResults;
 }
 
