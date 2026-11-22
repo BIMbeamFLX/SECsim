@@ -23,9 +23,10 @@ import numpy as np
 from .. import terrain
 from ..bake import SOURCES, USER_AGENT
 from ..geo import Projection
+from ..terrain import sample_bilinear
 from . import cover, layout, maps, places, roads, sources, stats
 from .compose import Composition, compose, seabed
-from .fields import chamfer, shape_stats, smoothstep
+from .fields import chamfer, shape_stats, shift_max, smoothstep
 from .real import Patch, RealRaster, fix_summits, load_real, place_donors, place_patches
 
 log = logging.getLogger(__name__)
@@ -56,6 +57,11 @@ ASSUMPTIONS = [
     "villages in the filler are designed (noise clusters near roads below about 700 m).",
     "Roads: designed expressway and mountain roads; tunnel / viaduct / gallery by the design "
     "rules, not surveyed; real roads inside cores follow OSM, their profile is graded (10 %).",
+    "Front ridge: a designed Poiso-like ridge between Funchal and the summit core, shaped for "
+    "the view from the bay (crest at a set angle above the bay horizon, ground behind it held "
+    "below that sightline, cut faces at most 40 deg); the mountain road crosses it at a pass.",
+    "Open road sections get earthworks outside cores: a cut where the graded road lies under the "
+    "ground (to 0.3 m under the deck, faces 1:1), an embankment over a dip (0.5 m, 1:1.5).",
     "Shading maps (ao, curvature, rock) are derived from the baked heights and landcover.",
     "lon/lat is valid only inside a core (real = game - offset).",
 ]
@@ -260,6 +266,85 @@ def settle_notches(
     return net, done
 
 
+def road_nodes(
+    comp: Composition,
+    net: roads.Network,
+    sign: float,
+    below: float,
+    limit: float,
+    skip: tuple[str, ...] = (),
+    gap_min: float | None = None,
+    section: int = roads.ROAD,
+) -> np.ndarray:
+    """Deck height minus below at the four grid nodes around open road vertices off the ground.
+
+    sign +1: vertices above the ground (gap below .. limit), max per node, rest -1e9.
+    sign -1: vertices under the ground (depth below .. limit), min per node, rest +1e9.
+    gap_min replaces the lower gap bound (below) of the selection; links of a kind in skip
+    are left out; section picks the vertices of another section type (default open road).
+    """
+    cell = float(comp.xs[1] - comp.xs[0])
+    e = np.full(comp.h.shape, -1e9 * sign, np.float32)
+    put = np.maximum.at if sign > 0 else np.minimum.at
+    for lk in net.links:
+        if lk["kind"] in skip:
+            continue
+        ground = sample_bilinear(
+            comp.h, (lk["pts"][:, 1] - comp.zs[0]) / cell, (lk["pts"][:, 0] - comp.xs[0]) / cell
+        )
+        gap = sign * (lk["road_h"] - ground)
+        lo = below if gap_min is None else gap_min
+        m = (lk["cls"] == section) & (gap > lo) & (gap <= limit)
+        pts, top = lk["pts"][m], lk["road_h"][m] - below
+        fc = (pts[:, 0] - comp.xs[0]) / cell
+        fr = (pts[:, 1] - comp.zs[0]) / cell
+        for c in (np.floor(fc).astype(int), np.ceil(fc).astype(int)):
+            for r in (np.floor(fr).astype(int), np.ceil(fr).astype(int)):
+                ok = (c >= 0) & (c < e.shape[1]) & (r >= 0) & (r < e.shape[0])
+                put(e, (r[ok], c[ok]), top[ok].astype(np.float32))
+    return e
+
+
+def earthworks(comp: Composition, net: roads.Network) -> dict[str, Any]:
+    """Cut and fill along open road sections, never in a core.
+
+    The graded profile can leave an open road (no tunnel, viaduct or gallery) under the ground
+    of a slope or ridge (less than TUNNEL_COVER_M, so no bore) or floating over a dip of the
+    relief; the client lays the deck on max(road, ground) and builds no earthworks, so a buried
+    road would follow the terrain instead of its grade. Cut: the ground is lowered to
+    CUT_BELOW_M under the deck, the cut faces rise at CUT_SLOPE. Fill: up to EMBANK_BELOW_M under
+    the deck, side slope EMBANK_SLOPE. Neither moves a node more than its *_MAX_M.
+    """
+    cell = float(comp.xs[1] - comp.xs[0])
+    free = comp.land & ~comp.core
+    e = road_nodes(comp, net, 1.0, layout.EMBANK_BELOW_M, layout.EMBANK_MAX_M, ("mountain",))
+    e = shift_max(e, 4, layout.EMBANK_SLOPE, cell)
+    fill = free & (e > comp.h) & (e - comp.h <= layout.EMBANK_MAX_M)
+    lift = np.where(fill, e - comp.h, 0.0)
+    comp.h = np.where(fill, e, comp.h).astype(np.float32)
+    c = road_nodes(comp, net, -1.0, layout.CUT_BELOW_M, layout.CUT_MAX_M)
+    c = -shift_max(-c, 4, layout.CUT_SLOPE, cell)
+    # a cut never drops the ground more than CUT_HOLD_M under any other open road vertex
+    # (stacked hairpin legs share grid nodes): the conflict is split, the cut stays shallower
+    hold = road_nodes(comp, net, 1.0, layout.CUT_HOLD_M, 1e9, gap_min=-1e9)
+    # nor does it thin the rock over a bore below MIN_TUNNEL_COVER_M (at the portals)
+    bore = road_nodes(
+        comp, net, 1.0, -layout.MIN_TUNNEL_COVER_M, 1e9, gap_min=-1e9, section=roads.TUNNEL
+    )
+    c = np.maximum(c, np.maximum(hold, bore))
+    cut = free & (c < comp.h) & (comp.h - c <= layout.CUT_MAX_M)
+    drop = np.where(cut, comp.h - c, 0.0)
+    comp.h = np.where(cut, c, comp.h).astype(np.float32)
+    return {
+        "cut_nodes": int(cut.sum()),
+        "cut_max_m": round(float(drop.max()), 1),
+        "cut_over_2m_nodes": int((drop > 2.0).sum()),
+        "filled_nodes": int(fill.sum()),
+        "fill_max_m": round(float(lift.max()), 1),
+        "fill_over_2m_nodes": int((lift > 2.0).sum()),
+    }
+
+
 def open_roads(net: roads.Network) -> list[np.ndarray]:
     """Vertices of every open road section (no tunnel, viaduct or gallery) and local road."""
     out = [lk["pts"][lk["cls"] == roads.ROAD] for lk in net.links]
@@ -303,6 +388,7 @@ def run(config: CollageConfig, client: httpx.Client | None = None) -> dict[str, 
     t = lap("compose", t)
     net = roads.build_network(comp.h, comp.xs, comp.zs, patches, inputs, proj)
     net, notch_rep = settle_notches(comp, net, patches, inputs, proj)
+    earth_rep = earthworks(comp, net)
     t = lap("roads", t)
     grid = output_grid(comp)
     h, land = widen(comp, grid)
@@ -333,7 +419,7 @@ def run(config: CollageConfig, client: httpx.Client | None = None) -> dict[str, 
         "maps": maps.map_stats(shading, land),
         "road_checks": roads.profile_checks(net, h, xs, zs),
         "places_outside_core": [m["nr"] for m in marks if not m["inside_core"]],
-        "compose": comp.report | {"relief_notches": notch_rep},
+        "compose": comp.report | {"relief_notches": notch_rep, "earthworks": earth_rep},
         "summit_fix": summit_fix,
     }
     t = lap("measure", t)

@@ -7,7 +7,8 @@ Port of the accepted v5 prototype (compose5.py). Steps:
    floors fixed, donor gradients as guidance, stiff ramps around every core.
 3. Low new land raised to a floor, coast cap at 50 deg relaxed near cores.
 4. Relief transfer (relief.py): real relief added where the filler is smoother than reality.
-5. Seabed rule.
+5. Front ridge (ridge.py): a Poiso-like ridge in the Funchal - summit gap for the view from the bay.
+6. Seabed rule.
 """
 
 from __future__ import annotations
@@ -65,7 +66,8 @@ from .layout import (
     WARP,
 )
 from .real import Patch, RealRaster
-from .relief import add_relief
+from .relief import add_relief, valley_distance
+from .ridge import add_ridge
 
 log = logging.getLogger(__name__)
 COAST = [(x * 1000.0, z * 1000.0) for x, z in COAST_KM]
@@ -458,6 +460,9 @@ def compose(patches: list[Patch], fills: list[Patch], real: RealRaster) -> Compo
     rel = add_relief(h, land, core, xs25, zs25, patches, real, floor)
     h = rel.h
     log.info("relief: %s", rel.report)
+    rid = add_ridge(h, land, core, xs25, zs25, patches, valley_distance(xs25, zs25))
+    h = rid.h
+    log.info("front ridge: %s", rid.report)
     h[~land & ~core] = np.minimum(h[~land & ~core], 0.0)
     h = seabed(h, land)
     report = {
@@ -471,5 +476,6 @@ def compose(patches: list[Patch], fills: list[Patch], real: RealRaster) -> Compo
         "lake_cells_filled": mask.lakes_filled,
         "solve_residuals": residuals,
         "relief": rel.report,
+        "front_ridge": rid.report,
     }
     return Composition(h, xs25, zs25, land, core, mask.rim_a, lv.val, report, rel.added)
