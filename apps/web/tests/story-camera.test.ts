@@ -188,6 +188,39 @@ describe('story shots', () => {
     }
   });
 
+  it('frames the player beside Gigi or Pablo, not cut at the edge', () => {
+    const world = storyWorld({ x: 6, z: 888 });
+    const feet = { x: 174, y: 40, z: 728 };
+    const stage: ShotStage = { ...world.stage, figure: () => feet, player: { x: 0, z: 0 } };
+    let checked = 0;
+    for (const distance of [1.3, 2, 3, 4.5, 6]) {
+      for (const angle of [0, 1.1, 2.3, -2.9]) {
+        stage.player.x = feet.x + Math.sin(angle) * distance;
+        stage.player.z = feet.z + Math.cos(angle) * distance;
+        for (const id of ['gigi', 'pablo'] as const) {
+          const pose = storyShot(id, stage, SHOT);
+          expect(pose).not.toBeNull();
+          if (!pose) continue;
+          const camera = shotCamera(pose.eye, pose.look);
+          const across = new Vector3(pose.look.z - pose.eye.z, 0, pose.eye.x - pose.look.x)
+            .normalize()
+            .multiplyScalar(0.45);
+          const player = new Vector3(stage.player.x, 40, stage.player.z);
+          const label = `${id} ${distance} m at ${angle}`;
+          expect(inFrame(camera, new Vector3(feet.x, 40 + HEAD_M, feet.z)), label).toBe(true);
+          // Head and both shoulders of the player (seated on the scooter or standing).
+          expect(inFrame(camera, player.clone().setY(40 + 1.55), 0.85), label).toBe(true);
+          for (const side of [1, -1]) {
+            const shoulder = player.clone().setY(40 + 1.2).addScaledVector(across, side);
+            expect(inFrame(camera, shoulder, 0.85), `${label} side ${side}`).toBe(true);
+          }
+          checked += 1;
+        }
+      }
+    }
+    expect(checked).toBe(40);
+  });
+
   it('has no shot for hidden figures and none without a door', () => {
     const world = storyWorld({ x: 6, z: 888 });
     expect(storyShot('kai', { ...world.stage, figure: () => null }, SHOT)).toBeNull();

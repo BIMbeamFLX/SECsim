@@ -150,8 +150,19 @@ when the camera or the light moved.
   level (one quad per face); one collider `quay` in `physics.pierColliders`. Piers have a far
   level beyond `lod.nearM`: rubble on a 6.5 m grid, no kerbs. Gangways are planned with the pontoons (`PierKind` `gangway`).
   `layers/sea/shelter.ts` marks calm marina water in the alpha channel of the depth texture.
-  Loose armour (`harbour/armour.ts`) lies only on rubble over water, off land, decks, jetties,
-  pontoons and gangways.
+  Breakwaters on a mole plateau have a paved crown: rubble over land at least `PIER.crownLandM`
+  above the water is flat (`isCrown`), and `buildCrownPaving` lays grey concrete exactly on the
+  terrain triangles of the plateau within `PIER.crownReachM` of a breakwater. Along every
+  breakwater edge at the waterline with water outside, an armour apron (`mesh/apron.ts`) runs
+  6.5 m down to 2.6 m below the water (render only); no quay wall stands within
+  `PIER.rubbleQuayClearM` of such an edge (`apronFaces` in `mesh/piers.ts`, the one test both
+  use), unless a deck is near; a berth beside a mole whose outline lies inland keeps its quay.
+  The low tier draws no apron (its coarse terrain would cover it) and keeps those quay walls
+  (`DETAIL[tier].aprons`, `quaySiteOf(plans, grid, false)`); the collider keeps the medium
+  outline on every tier.
+  Loose armour (`harbour/armour.ts`) lies only
+  on rubble over water, off land, decks, jetties, pontoons and gangways: 60 % of the tetrapods
+  and half the boulders on the aprons (units from the waterline up), the rest on the mounds.
   The pirate ship has a convex hull collider.
 - vegetation and props: per-plant LOD with pooled instances and impostors; triangle budgets
   only in `CONFIG.quality[tier].layerTriangles`. Scattered and wall plants keep 14 m clear of
@@ -182,8 +193,9 @@ when the camera or the light moved.
   depth-tested, so walls and buildings hide them (Felix 2026-11-21), lifted clear of the roofs
   at their axis (`labelLiftM`), sized by distance (`labelScale`) and decluttered in screen
   space. While a goal beacon names a place (`setSuppressedMarkerLabels`), its label and pillar
-  are hidden. The label of a spot beacon (table tennis) is depth-tested too; a town waypoint
-  (flat, cowork, `WAYPOINT_HEIGHT_M`) stays readable through walls.
+  are hidden. The label of a spot beacon (table tennis) is depth-tested too and fades out with
+  its column and ring between 90 and 140 m (`SPOT_BEACON_RANGE`), so it never shows across the
+  bay; a town waypoint (flat, cowork, `WAYPOINT_HEIGHT_M`) stays readable through walls.
   The axis stands at `placeMarker` (`layers/landmarks/places.ts`): hand-picked spots per place
   as offsets from the OSM point (`PLACE_ANCHORS`), else the OSM point when the ring is off
   every wall, else the nearest point 3.5 m clear of building boxes and mapped trees. `teleport`
@@ -336,10 +348,13 @@ once the game runs; the intro is the loading screen.
 ## Vehicles (`src/vehicles`)
 
 The trailer belongs to `Vehicles`: a collision box against buildings, walls and posts, a bend
-limit of 60 degrees, alignment when pushed back, and a reverse limit that never lets a
-reversing scooter push it deeper into a wall (where no pose is free, the pose of least overlap
-wins; the jam hint only after a net 2 s hold). Driving forwards is never held, and G unhitches
-it below 2 m/s (also on foot at the hitch). Unhitched it stands as a solid body (lamp-post
+limit of 60 degrees, alignment when pushed back, and a limit that never lets the scooter put
+it deeper into a wall, backing up or driving on: the scooter keeps its heading where turning
+would, and stops where even that would (where no pose is free, the pose of least overlap wins;
+the settle search tries a hair to the side before whole 5 degree steps; the jam hint names the
+way out, W or S, only after a net 2 s hold). Held driving on for a net 1.2 s, the scooter drags
+the box along for 2.5 m instead (`TRAILER.dragAfterS`, `dragM`), so no spot traps the rig. G
+unhitches it below 2 m/s (also on foot at the hitch). Unhitched it stands as a solid body (lamp-post
 group, the camera ignores it). G hitches it again when the scooter faces away from it within
 80 degrees and its hitch is within 2.5 m of the tongue; the trailer is then pulled onto the
 hitch at up to 2 m/s instead of jumping, and a scooter nosing up to it is told to back up; the
@@ -359,9 +374,12 @@ beginPlay, hint, say, standGigi). Another system ends an objective with
 `game.story.complete(id)`; the end of a table tennis match ends "Play a match".
 Beat steps carry `look` (gigi, kai, mira, pablo, door, or free): the director keeps the
 subject, `storyShot` in `logic.ts` turns it into a pose (figures in a three-quarter view from
-the player's side, the flatmates and the door from the street) and the camera rig shows it. A
-look comes before a figure's first line and holds until its last line is over;
-`tests/story-camera.test.ts` checks that every speaking figure is in frame.
+the player's side, the flatmates and the door from the street) and the camera rig shows it.
+A figure talking to the player within 7 m gets a two-shot: the look between them, the eye
+backed off until both fit (`SHOT.pair*`). A look comes before a figure's first line and holds
+until its last line is over; `tests/story-camera.test.ts` checks that every speaking figure,
+and the player beside Gigi or Pablo, is in frame. While a beat plays the prompt line shows no
+talk hint (`story.talkHint`) and the talk key does nothing (`canTalk` of the NPC system).
 
 ## Minigames and collectibles (`src/minigames`, `src/collectibles`)
 

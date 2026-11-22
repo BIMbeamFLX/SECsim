@@ -94,6 +94,8 @@ export interface StoryDirector {
   prompt(): string | null;
   /** Subject the camera should frame now, or null: the player owns the view. */
   shot(): ShotSubject | null;
+  /** True while a beat plays: the cast speaks, so nobody offers a talk. */
+  scripted(): boolean;
   /** End an objective from outside, e.g. after a match; false if it is not active. */
   complete(id: string): boolean;
   state(): StoryState;
@@ -322,6 +324,7 @@ export function createStoryDirector(
     },
     prompt: () => hintText,
     shot: () => shot,
+    scripted: () => chain.phase === 'beat',
     complete(id: string): boolean {
       const events = chain.complete(id);
       handle(events);

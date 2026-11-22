@@ -54,6 +54,8 @@ export interface NpcSystemOptions {
   labelsHidden?: () => boolean;
   /** False: draw no talk hint; the game shows hint() in its own prompt line. Default true. */
   ownHint?: boolean;
+  /** False while the talk key must do nothing, e.g. while a story beat plays. Default true. */
+  canTalk?: () => boolean;
 }
 
 /** All NPCs of the world: figures, colliders, name tags and dialogs. */
@@ -223,6 +225,7 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.code !== NPC.talkKey || event.repeat) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (options.canTalk && !options.canTalk()) return;
     talk();
   };
   window.addEventListener('keydown', onKeyDown);

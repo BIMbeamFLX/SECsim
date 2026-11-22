@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs';
-import { Scene } from 'three';
+import { Scene, Sprite, Texture } from 'three';
 import { describe, expect, it } from 'vitest';
-import { beaconFade } from '../src/cinematic/scenes/arrival/props';
+import { createKit } from '../src/cinematic/scenes/arrival/kit';
+import {
+  beaconFade,
+  beaconRangeFade,
+  createBeacon,
+  SPOT_BEACON_RANGE,
+} from '../src/cinematic/scenes/arrival/props';
 import { BEATS, OBJECTIVES, RIDE_LINES, STORY } from '../src/objectives/data';
 import { createStoryDirector, type StoryPorts } from '../src/objectives/director';
 import { createFlatDoor } from '../src/objectives/door';
@@ -217,6 +223,27 @@ describe('door and spawn helpers', () => {
     expect(beaconFade(60, 6)).toBe(1);
     expect(beaconFade(42, 6)).toBeCloseTo(0.5);
   });
+
+  it('keeps a spot beacon local: its label never floats over the bay from the sea', () => {
+    const table = OBJECTIVES.find((def) => def.id === 'play-match');
+    const flat = OBJECTIVES.find((def) => def.id === 'ride-to-flat');
+    expect(beaconRangeFade(30, table?.beaconM ?? 0)).toBe(1);
+    expect(beaconRangeFade(SPOT_BEACON_RANGE.farM + 1, table?.beaconM ?? 0)).toBe(0);
+    expect(beaconRangeFade(4000, flat?.beaconM ?? 0)).toBe(1);
+    // A kit whose canvas works without a DOM, so the label sprite exists.
+    const kit = { ...createKit(), canvas: () => new Texture() };
+    const beacon = createBeacon(kit, 'Table tennis', table?.beaconM, table?.ringM);
+    const label = beacon.object.children.find((child) => child instanceof Sprite);
+    expect(label).toBeDefined();
+    beacon.update(1, 3000);
+    expect(label?.visible).toBe(false);
+    expect(beacon.object.children.filter((child) => child.visible)).toHaveLength(0);
+    beacon.update(1, 60);
+    expect(label?.visible).toBe(true);
+    const town = createBeacon(kit, 'Cowork', flat?.beaconM, flat?.ringM);
+    town.update(1, 3000);
+    expect(town.object.children.every((child) => child.visible)).toBe(true);
+  });
 });
 
 /** Fake game for the director: records what it does. */
@@ -361,6 +388,8 @@ describe('story director', () => {
     expect(story.state().beat).toBeNull();
     run(story, 0.3, { x: 5, z: 892, speed: 0.3, riding: true });
     expect(story.state().beat).toBe('move-in');
+    // The cast speaks: no "T: talk to Gigi" next to Kai's and Mira's lines.
+    expect(story.scripted()).toBe(true);
     expect(world.hidden.get('gigi')).toBe(false);
     expect(world.seated).toBe(false);
     expect(world.where.get('gigi')).toEqual({ x: 3, z: 892 });
@@ -376,6 +405,7 @@ describe('story director', () => {
     expect(world.said.some((line) => line.startsWith('MIRA: '))).toBe(true);
     expect(world.log).toContain('compact false');
     expect(story.state().objective).toBe('go-to-cowork');
+    expect(story.scripted()).toBe(false);
     expect(world.beacon).toBe('Cowork');
     expect(world.suppressed).toEqual([2]);
     expect(story.objective()?.text).toBe('Go to the cowork');

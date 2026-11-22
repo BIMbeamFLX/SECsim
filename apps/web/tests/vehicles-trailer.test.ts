@@ -167,6 +167,18 @@ describe('trailer settle step', () => {
     expect(wrapAngle(free.yaw - tow.heading)).toBeGreaterThanOrEqual(-TRAILER.maxAngleRad - 1e-9);
   });
 
+  it('finds a free pose a hair to the side before swinging a whole step', () => {
+    const wanted = atBend(tow, 0.4);
+    // Free only for bends below 0.39 and above 0.38: a wall touching both sides of the box.
+    const free = settleTrailer(wanted, tow, (state) => {
+      const bend = wrapAngle(state.yaw - tow.heading);
+      return bend > 0.395 || bend < 0.38;
+    });
+    const bend = wrapAngle(free.yaw - tow.heading);
+    expect(bend).toBeLessThanOrEqual(0.395);
+    expect(bend).toBeGreaterThanOrEqual(0.38);
+  });
+
   it('returns the wanted pose when nothing is free, so the scooter is never held', () => {
     const wanted = atBend(tow, 0.2);
     expect(settleTrailer(wanted, tow, () => true)).toEqual(wanted);
@@ -327,6 +339,69 @@ describe('trailer in narrow streets', () => {
     expect(world.vehicles.hud().prompt ?? '').not.toMatch(/Trailer jammed/);
     world.dispose();
   });
+
+  for (const [heading, steer] of [
+    [0.7, -1],
+    [-0.7, 1],
+    [0.5, -1],
+    [1.2, -1],
+  ]) {
+    it(`keeps the box out of the facade driving off (heading ${heading})`, async () => {
+      // Ride into the facade of a 4.4 m alley at an angle, back up with full steer, then drive
+      // off with full counter-steer: before the forward limit the box went through the wall.
+      const alley = [box(1, -14, -60, -2.2, 60), box(2, 2.2, -60, 30, 60)];
+      const world = await createWorld(alley, 0, -20);
+      world.vehicles.placeRider(0, -20, heading);
+      world.step(0.6, 0, 0);
+      world.step(5, 1, 0);
+      world.step(3, -1, steer);
+      let hits = 0;
+      let worstDepth = 0;
+      for (let i = 0; i < Math.round(1.5 / DT); i += 1) {
+        world.step(DT, 1, -steer);
+        const tow = world.vehicles.towPose();
+        if (tow && inHouse(alley, tow.trailer)) hits += 1;
+        worstDepth = Math.max(worstDepth, world.vehicles.debug.trailer?.()?.depth ?? 0);
+      }
+      expect(worstDepth).toBe(0);
+      expect(hits).toBe(0);
+      // Never trapped: backing out straight, as the jam hint says, still moves the rig.
+      const held = world.vehicles.debug.getState();
+      world.step(1.5, -1, 0);
+      const back = world.vehicles.debug.getState();
+      expect(Math.hypot(back.x - held.x, back.z - held.z)).toBeGreaterThan(0.5);
+      world.dispose();
+    });
+  }
+
+  for (const [heading, steer] of [
+    [0.7, 1],
+    [-0.4, -1],
+  ]) {
+    it(`never traps the rig: held driving on, it drags the box free (heading ${heading})`,
+      async () => {
+        // A 3.6 m alley: into the facade, back up with full steer, drive on with counter-steer.
+        // The trailer ends at its bend limit where every step would touch a wall; without the
+        // drag the scooter stood still for good whatever was pressed (only G helped).
+        const alley = [box(1, -14, -60, -1.8, 60), box(2, 1.8, -60, 30, 60)];
+        const world = await createWorld(alley, 0, -20);
+        world.vehicles.placeRider(0, -20, heading);
+        world.step(0.6, 0, 0);
+        world.step(4, 1, 0);
+        world.step(3, -1, steer);
+        world.step(2, 1, -steer);
+        const held = world.vehicles.debug.getState();
+        let worstDepth = 0;
+        for (let i = 0; i < Math.round(2.5 / DT); i += 1) {
+          world.step(DT, 1, 0);
+          worstDepth = Math.max(worstDepth, world.vehicles.debug.trailer?.()?.depth ?? 0);
+        }
+        const away = world.vehicles.debug.getState();
+        expect(Math.hypot(away.x - held.x, away.z - held.z)).toBeGreaterThan(3);
+        expect(worstDepth).toBeLessThanOrEqual(1);
+        world.dispose();
+      });
+  }
 
   it('backs out of a facade with the trailer hitched', async () => {
     const world = await createWorld(blocks, 0, -20);

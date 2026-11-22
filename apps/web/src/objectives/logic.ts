@@ -305,6 +305,16 @@ export interface ShotFraming {
   sideRad: number;
   /** The same for a figure talking to the player: wide enough to keep the player's head clear. */
   talkSideRad: number;
+  /**
+   * Two-shot of a figure talking to the player within pairMaxM (and beyond pairMinM): both
+   * stay within pairHalfRad of the view centre, body half-width pairBodyM included; the eye
+   * backs off up to pairEyeMaxM for that.
+   */
+  pairMinM: number;
+  pairMaxM: number;
+  pairHalfRad: number;
+  pairBodyM: number;
+  pairEyeMaxM: number;
 }
 
 /** Where the figures and the door of a story moment stand. */
@@ -365,6 +375,43 @@ export function storyShot(
     yaw = door.yaw + sideTowards(door, stage.player) * framing.sideRad;
   } else {
     yaw = towards(feet, stage.player, 0) + framing.talkSideRad;
+    const pair = pairShot(feet, stage.player, yaw, look.y, framing);
+    if (pair) return pair;
   }
   return { eye: eyeFrom(look, yaw, framing.figureM, framing.liftM), look };
+}
+
+/** Largest angle of a body at point off the view from eye to look, its half-width included. */
+function offCentre(eye: Point3, look: Point3, point: GroundPoint, bodyM: number): number {
+  const range = Math.hypot(point.x - eye.x, point.z - eye.z);
+  const turn = Math.atan2(point.x - eye.x, point.z - eye.z) - Math.atan2(look.x - eye.x,
+    look.z - eye.z);
+  const wrapped = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)));
+  return wrapped + Math.atan2(bodyM, Math.max(range, 1e-3));
+}
+
+/**
+ * Two-shot over the player's side: the look sits between figure and player, the eye backs off
+ * until both fit pairHalfRad. Null when the player is too near or too far for one frame.
+ */
+function pairShot(
+  feet: Point3,
+  player: GroundPoint,
+  yaw: number,
+  lookY: number,
+  framing: ShotFraming,
+): ShotPose | null {
+  const apart = Math.hypot(player.x - feet.x, player.z - feet.z);
+  if (apart < framing.pairMinM || apart > framing.pairMaxM) return null;
+  const look = { x: (feet.x + player.x) / 2, y: lookY, z: (feet.z + player.z) / 2 };
+  let eye = eyeFrom(look, yaw, framing.figureM, framing.liftM);
+  for (let m = framing.figureM; m <= framing.pairEyeMaxM; m += 0.25) {
+    eye = eyeFrom(look, yaw, m, framing.liftM);
+    const worst = Math.max(
+      offCentre(eye, look, feet, framing.pairBodyM),
+      offCentre(eye, look, player, framing.pairBodyM),
+    );
+    if (worst <= framing.pairHalfRad) break;
+  }
+  return { eye, look };
 }

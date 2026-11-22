@@ -45,6 +45,11 @@ export const SHOT: ShotFraming = {
   liftM: 0.2,
   sideRad: 0.42,
   talkSideRad: 0.8,
+  pairMinM: 0.6,
+  pairMaxM: 7,
+  pairHalfRad: 0.5,
+  pairBodyM: 0.5,
+  pairEyeMaxM: 9,
 };
 
 /** The objective chain. */

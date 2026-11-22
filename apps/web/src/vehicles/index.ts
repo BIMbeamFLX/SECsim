@@ -390,10 +390,16 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
   /** Pose of the towing scooter at the last trailer update; null forces an update. */
   let lastTow: { x: number; z: number; heading: number } | null = null;
   let trailerKeyPressed = false;
-  /** Seconds left of the hint that the trailer jammed a reversing scooter. */
+  /** Seconds left of the hint that the trailer jammed its scooter. */
   let jammedS = 0;
-  /** Net seconds the trailer has held the reversing scooter (free steps count down). */
+  /** Net seconds the trailer has held its scooter (free steps count down). */
   let jamHoldS = 0;
+  /** Whether the last hold stopped the scooter driving forwards (the way out is backing up). */
+  let jamForward = false;
+  /** Net seconds the trailer has held its scooter driving forwards. */
+  let dragHoldS = 0;
+  /** Metres the scooter may still drive on dragging a stuck box along (see limitByTrailer). */
+  let dragLeftM = 0;
   type Cuboid = InstanceType<typeof physics.rapier.Cuboid>;
   const boxHalfHeight = (TRAILER.box.topM - TRAILER.box.bottomM) / 2;
   const boxShapes = new Map<number, Cuboid>();
@@ -458,9 +464,33 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
     return trailerCorners(state, scale).some((corner) => !canStand(corner.x, corner.z, hint));
   }
 
+  /** Last settledFor call: the trailer limit and the trailer update ask the same question. */
+  let settledMemo: {
+    from: TrailerState;
+    tow: TowPose;
+    hint: number | undefined;
+    result: TrailerState;
+  } | null = null;
+
   /** Where the trailer goes for a tow pose: followHitch, then clear of walls if it can be. */
   function settledFor(state: TrailerState, tow: TowPose): TrailerState {
-    return settleLeastBlocked(followHitch(state, tow), tow, trailerBlocked);
+    const memo = settledMemo;
+    if (
+      memo &&
+      memo.from.x === state.x &&
+      memo.from.z === state.z &&
+      memo.from.yaw === state.yaw &&
+      memo.tow.x === tow.x &&
+      memo.tow.y === tow.y &&
+      memo.tow.z === tow.z &&
+      memo.tow.heading === tow.heading &&
+      memo.hint === trailer?.y
+    ) {
+      return memo.result;
+    }
+    const result = settleLeastBlocked(followHitch(state, tow), tow, trailerBlocked);
+    settledMemo = { from: { ...state }, tow: { ...tow }, hint: trailer?.y, result };
+    return result;
   }
 
   /** Put the solid body on the trailer while it stands unhitched; off while it is towed. */
@@ -549,23 +579,28 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
   }
 
   /**
-   * The trailer limits a reversing scooter like a real one: where backing up (or pivoting
-   * under reverse throttle) would push the trailer deeper into a wall, the scooter backs out
-   * straight instead, and where even that is blocked it does not back up (a jammed trailer).
-   * Only a net hold of TRAILER.jamHintAfterS brings up the jam hint. Driving forwards is never
-   * held and the key unhitches a standing trailer, so the trailer never traps anybody.
+   * The trailer limits its scooter like a real one: where a step (backing up, pivoting under
+   * reverse throttle or turning while driving on) would put the trailer deeper into a wall, the
+   * scooter keeps its old heading instead, and where even that is blocked it does not move (a
+   * jammed trailer). Only a net hold of TRAILER.jamHintAfterS brings up the jam hint, which
+   * names the way out. Held driving on for TRAILER.dragAfterS, the scooter drags the box along
+   * for TRAILER.dragM (it scrapes the wall instead): where every pose around is blocked (a wall
+   * on each side, a step under a corner) the rig would otherwise not move at all. The key
+   * unhitches a standing trailer too, so the trailer never traps anybody.
    */
-  function limitByTrailer(
-    towing: Scooter,
-    before: ScooterState,
-    throttle: number,
-    dt: number,
-  ): void {
-    if (!(throttle < 0)) jamHoldS = 0;
-    if (!trailer || trailer.scooter !== towing || trailer.pulling || !(throttle < 0)) return;
+  function limitByTrailer(towing: Scooter, before: ScooterState, dt: number): void {
     const after = towing.state;
     const moved = after.x !== before.x || after.z !== before.z || after.heading !== before.heading;
-    if (!moved) return;
+    if (!trailer || trailer.scooter !== towing || trailer.pulling || !moved) {
+      jamHoldS = Math.max(jamHoldS - dt, 0);
+      return;
+    }
+    const forward = after.speed > 0 || (after.speed === 0 && before.speed > 0);
+    if (forward && dragLeftM > 0) {
+      dragLeftM = Math.max(dragLeftM - Math.hypot(after.x - before.x, after.z - before.z), 0);
+      jamHoldS = Math.max(jamHoldS - dt, 0);
+      return;
+    }
     const current = trailer.state;
     const now = blockDepth(current, trailerBlocked);
     const fits = (state: ScooterState): boolean => {
@@ -575,17 +610,26 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
     };
     if (fits(after)) {
       jamHoldS = Math.max(jamHoldS - dt, 0);
+      dragHoldS = Math.max(dragHoldS - dt, 0);
       return;
     }
     const straight = { ...after, heading: before.heading };
     if (after.heading !== before.heading && fits(straight)) {
       towing.restore(straight);
       jamHoldS = Math.max(jamHoldS - dt, 0);
+      dragHoldS = Math.max(dragHoldS - dt, 0);
       return;
     }
     towing.restore({ ...before, speed: 0 });
+    jamForward = forward;
     jamHoldS += dt;
     if (jamHoldS >= TRAILER.jamHintAfterS) jammedS = TRAILER.jamHintS;
+    if (!forward) return;
+    dragHoldS += dt;
+    if (dragHoldS >= TRAILER.dragAfterS) {
+      dragHoldS = 0;
+      dragLeftM = TRAILER.dragM;
+    }
   }
 
   /** Unhitch the trailer where it stands, or hitch it to the scooter in reach. */
@@ -598,6 +642,8 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
       trailer.pulling = false;
       jammedS = 0;
       jamHoldS = 0;
+      dragHoldS = 0;
+      dragLeftM = 0;
       syncRestBody();
       return true;
     }
@@ -773,6 +819,8 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
         trailer.pulling = false;
         jammedS = 0;
         jamHoldS = 0;
+        dragHoldS = 0;
+        dragLeftM = 0;
         updateTrailer(0, true);
       }
       return true;
@@ -829,6 +877,8 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
       lastTow = null;
       jammedS = 0;
       jamHoldS = 0;
+      dragHoldS = 0;
+      dragLeftM = 0;
       updateTrailer(0, true);
       syncRestBody();
       return true;
@@ -869,7 +919,7 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
         steer: override?.steer ?? input.steer,
         boost: braking ? false : (override?.boost ?? input.boost),
       });
-      limitByTrailer(ridden, before, throttle, dt);
+      limitByTrailer(ridden, before, dt);
     },
     update(dt: number, camera: CameraHandle, lookActive: boolean): void {
       if (trailerKeyPressed) {
@@ -919,7 +969,8 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
           return { prompt, kmh };
         }
         if (jammedS > 0 && trailer?.scooter === ridden) {
-          return { prompt: `Trailer jammed: W to straighten it · ${unhitch}`, kmh };
+          const way = jamForward ? 'S to back out' : 'W to straighten it';
+          return { prompt: `Trailer jammed: ${way} · ${unhitch}`, kmh };
         }
         if (ridden.stalledS > SCOOTER.rider.stuckHintS) {
           return { prompt: 'Too steep? Shift: boost · S: roll back', kmh };

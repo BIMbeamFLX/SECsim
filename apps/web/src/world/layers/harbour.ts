@@ -30,6 +30,7 @@ import { ChunkGroup, groupByChunk } from '../chunks';
 import type { Layer, WorldContext } from '../context';
 import type { Vec2 } from '../format';
 import {
+  buildCrownPaving,
   buildFoamSkirt,
   buildPierMeshes,
   buildPierSolid,
@@ -46,6 +47,7 @@ import {
   planPiers,
   quaySiteOf,
 } from '../mesh/piers';
+import { type ApronStrip, buildApronMesh, planAprons } from '../mesh/apron';
 import { buildQuayMeshes, buildQuays, splitQuaySolid } from '../mesh/quay';
 import { planArmour } from './harbour/armour';
 import { placeBoats } from './harbour/berths';
@@ -85,12 +87,14 @@ import {
 } from './sea/waves';
 
 /** Amount of harbour furniture per quality tier. */
-const DETAIL: Record<Quality, { boats: number; rocks: number; tetrapods: number; posts: boolean }> =
-  {
-    low: { boats: 60, rocks: 250, tetrapods: 0, posts: false },
-    medium: { boats: 190, rocks: 700, tetrapods: 240, posts: true },
-    high: { boats: 320, rocks: 1800, tetrapods: 700, posts: true },
-  };
+const DETAIL: Record<
+  Quality,
+  { boats: number; rocks: number; tetrapods: number; posts: boolean; aprons: boolean }
+> = {
+  low: { boats: 60, rocks: 250, tetrapods: 0, posts: false, aprons: false },
+  medium: { boats: 190, rocks: 700, tetrapods: 240, posts: true, aprons: true },
+  high: { boats: 320, rocks: 1800, tetrapods: 700, posts: true, aprons: true },
+};
 
 /** Single boulders and armour units hide beyond this; the rubble mound stays, metres. */
 const ARMOUR_FAR_M = 500;
@@ -321,6 +325,7 @@ export function createHarbourLayer(): Layer {
    * Quay walls where the town meets the water: a masonry face on the waterline and a paved
    * cap over the slope behind it, the same surfaces the physics world collides with. One piece
    * per chunk, culled on its own; beyond the near range the faces lose coping and wet band.
+   * Without aprons (low tier) the quays stay along the breakwaters too.
    */
   function addQuays(
     ctx: WorldContext,
@@ -328,8 +333,9 @@ export function createHarbourLayer(): Layer {
     plans: readonly PierPlan[],
     capMaterial: Material,
     wallMaterial: Material,
+    aprons: boolean,
   ): void {
-    const solid = buildQuays(quaySiteOf(plans, ctx.grid));
+    const solid = buildQuays(quaySiteOf(plans, ctx.grid, aprons));
     const tiles = {
       cap: ctx.textures.get('concrete').repeatMeters,
       wall: ctx.textures.get('basalt_rock').repeatMeters,
@@ -359,10 +365,37 @@ export function createHarbourLayer(): Layer {
     }
   }
 
+  /**
+   * Armour aprons: the rubble slope from each breakwater down into the sea, one mesh per
+   * chunk, drawn as far as the quays. Render only; the shore lock keeps people off it.
+   */
+  function addAprons(
+    ctx: WorldContext,
+    group: ChunkGroup,
+    strips: readonly ApronStrip[],
+    material: Material,
+  ): void {
+    const tile = ctx.textures.get('basalt_rock').repeatMeters * 2;
+    const buckets = groupByChunk(strips, (strip) => {
+      const middle = strip.columns[strip.columns.length >> 1];
+      return { x: middle.x, z: middle.z };
+    });
+    for (const bucket of buckets) {
+      const arrays = buildApronMesh(bucket.items, tile);
+      if (arrays.indices.length === 0) continue;
+      const mesh = new Mesh(geometryFromPier(arrays), material);
+      mesh.name = 'armour-apron';
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(`apron:${bucket.key}`, mesh, { maxDistance: ctx.settings.lod.farM });
+    }
+  }
+
   function addArmour(
     ctx: WorldContext,
     group: ChunkGroup,
     plans: readonly PierPlan[],
+    aprons: readonly ApronStrip[],
     rockMaterial: Material,
     concreteMaterial: Material,
   ): void {
@@ -370,7 +403,7 @@ export function createHarbourLayer(): Layer {
     const rng = ctx.rng('harbour:armour');
     const boulder = boulderGeometry(rng.fork('boulder'));
     const tetrapod = tetrapodGeometry();
-    const sets = planArmour(plans, ctx.grid, ctx.heightAt, detail, rng);
+    const sets = planArmour(plans, ctx.grid, ctx.heightAt, detail, rng, aprons);
     const matrix = new Matrix4();
     const position = new Vector3();
     const rotation = new Quaternion();
@@ -589,7 +622,8 @@ export function createHarbourLayer(): Layer {
 
       const concrete = ctx.textures.get('concrete');
       const materials: Record<PierMaterial, Material> = {
-        concrete: surfaceMaterial(concrete, 0xd2cec4),
+        // Cool tint against the khaki texture: mole crowns, decks and quay caps read as grey.
+        concrete: surfaceMaterial(concrete, 0xcad1ee),
         wall: surfaceMaterial(concrete, 0xa39f96),
         wood: surfaceMaterial(ctx.textures.get('wood'), 0xc9b596),
         rock: surfaceMaterial(ctx.textures.get('basalt_rock'), 0x9a9690, true),
@@ -603,10 +637,20 @@ export function createHarbourLayer(): Layer {
         color: 0x8f8c84,
         roughness: 0.95,
       });
-      addArmour(ctx, chunks, plans, boulderMaterial, unitMaterial);
+      const crown = buildCrownPaving(plans, ctx.grid, concrete.repeatMeters);
+      if (crown.indices.length > 0) {
+        const paving = new Mesh(geometryFromPier(crown), materials.concrete);
+        paving.name = 'mole-crown';
+        paving.receiveShadow = true;
+        chunks.add('mole-crown', paving, { maxDistance: ctx.settings.lod.farM });
+      }
+      // The low tier's coarse terrain covers the apron, so it keeps the quay walls instead.
+      const aprons = DETAIL[ctx.quality].aprons ? planAprons(plans, ctx.heightAt) : [];
+      addAprons(ctx, chunks, aprons, materials.rock);
+      addArmour(ctx, chunks, plans, aprons, boulderMaterial, unitMaterial);
       addPosts(ctx, chunks, plans, index);
       const quayWall = surfaceMaterial(ctx.textures.get('basalt_rock'), 0xd6d0c6);
-      addQuays(ctx, chunks, plans, materials.concrete, quayWall);
+      addQuays(ctx, chunks, plans, materials.concrete, quayWall, aprons.length > 0);
 
       const sea = ctx.data.meta.sea_level_m;
       const shelter = buildShelter(ctx.grid, plans);

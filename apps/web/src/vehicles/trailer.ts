@@ -27,8 +27,19 @@ export const TRAILER = {
   reverseAlign: 1.5,
   /** Yaw step of the settle search, radians. */
   settleStepRad: Math.PI / 36,
+  /**
+   * Fractions of that step tried first: a trailer touching a wall is often free a hair to the
+   * side, which the coarse step would miss (it then held its scooter for nothing).
+   */
+  settleFineSteps: [1 / 16, 1 / 8, 1 / 4, 1 / 2],
   /** Seconds a jammed trailer must hold a reversing scooter before the HUD says so. */
   jamHintAfterS: 2,
+  /**
+   * Net seconds of a held forward drive after which the scooter drags a stuck box along a
+   * wall for dragM metres instead of standing: no spot can trap the rig.
+   */
+  dragAfterS: 1.2,
+  dragM: 2.5,
   /** Seconds the jam hint stays up after the scooter got free again. */
   jamHintS: 1.5,
   /**
@@ -156,9 +167,9 @@ export function followHitch(
 
 /**
  * Collision step after followHitch: keep the wanted pose if it is free, otherwise swing the
- * trailer around the hitch, first towards straight behind the tow vehicle (the track it just
- * drove), then to the other side, never past maxAngleRad. Returns the wanted pose when no
- * yaw is free, so the scooter is never held by its trailer.
+ * trailer around the hitch (a hair first, then in whole steps), first towards straight behind
+ * the tow vehicle (the track it just drove), then to the other side, never past maxAngleRad.
+ * Returns the wanted pose when no yaw is free; the vehicles then limit the scooter instead.
  */
 export function settleTrailer(
   wanted: TrailerState,
@@ -171,9 +182,11 @@ export function settleTrailer(
   const start = wrapAngle(wanted.yaw - tow.heading);
   const towards = start > 0 ? -1 : 1;
   const steps = Math.ceil((2 * maxAngleRad) / stepRad);
+  const offsets: number[] = TRAILER.settleFineSteps.map((share) => share * stepRad);
+  for (let i = 1; i <= steps; i += 1) offsets.push(i * stepRad);
   for (const side of [towards, -towards]) {
-    for (let i = 1; i <= steps; i += 1) {
-      const bend = start + side * i * stepRad;
+    for (const offset of offsets) {
+      const bend = start + side * offset;
       if (Math.abs(bend) > maxAngleRad + 1e-9) break;
       const candidate = atBend(tow, bend);
       if (!blocked(candidate)) return candidate;

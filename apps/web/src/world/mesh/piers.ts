@@ -78,6 +78,22 @@ export const PIER = {
   rubbleSlopeM: 6.5,
   /** Random relief of the rubble surface. */
   rubbleReliefM: 0.9,
+  /**
+   * A breakwater over land at least this high above the water is the paved crown of a mole:
+   * flat, walkable concrete just above the ground, no rubble.
+   */
+  crownLandM: 1.5,
+  /** The crown lies this far above the ground: under decks (drapeLiftM), over quay caps. */
+  crownLiftM: 0.04,
+  /** Land higher than this above the water is town, not a mole crown, metres. */
+  crownMaxM: 3,
+  /** The crown paving reaches this far from a breakwater over the mole plateau, metres. */
+  crownReachM: 30,
+  /**
+   * Quay walls within this distance outside a breakwater are left out where water lies
+   * outside: the breakwater's rubble and armour slope meet the sea there, not a wall.
+   */
+  rubbleQuayClearM: 3,
   /** Decks keep this much above ground that is higher than their flat level. */
   drapeLiftM: 0.08,
   /** Lines shorter than this with both ends on land span a channel: fixed jetties, not pontoons. */
@@ -490,10 +506,15 @@ function isRubble(plan: PierPlan): boolean {
   return plan.kind === 'breakwater' || plan.kind === 'groyne';
 }
 
+/** Whether (x, z) on a breakwater is its paved crown: land well above the water. */
+export function isCrown(plan: PierPlan, groundAt: GroundSampler, x: number, z: number): boolean {
+  return plan.kind === 'breakwater' && groundAt(x, z) >= plan.seaY + PIER.crownLandM;
+}
+
 /**
  * Height of the walkable surface of a structure at a point inside its outline. Decks are flat
  * and follow ground that is higher just above it; gangways slope along their line; rubble
- * slopes up from its foot and is rough.
+ * slopes up from its foot and is rough, except on the paved crown of a mole (isCrown).
  */
 export function pierSurfaceHeight(
   plan: PierPlan,
@@ -504,6 +525,7 @@ export function pierSurfaceHeight(
   if (plan.kind === 'pontoon') return plan.topY;
   if (plan.kind === 'gangway') return gangwayHeight(plan, x, z);
   if (!isRubble(plan)) return Math.max(plan.topY, groundAt(x, z) + PIER.drapeLiftM);
+  if (isCrown(plan, groundAt, x, z)) return groundAt(x, z) + PIER.crownLiftM;
   const edge = distanceToRing(plan.ring, x, z);
   const t = Math.min(edge / PIER.rubbleSlopeM, 1);
   const rise = t * t * (3 - 2 * t);
@@ -852,8 +874,12 @@ export function planWorldPiers(
   return planPiers(data.features.piers, grid);
 }
 
-/** Where quays stand: on the waterline, away from decks, jetties and rubble mounds. */
-export function quaySiteOf(plans: readonly PierPlan[], grid: HeightGrid): QuaySite {
+/**
+ * Where quays stand: on the waterline, away from decks, jetties and rubble mounds, and not
+ * along the waterline just outside a breakwater away from decks (its armour slope meets the
+ * sea there). aprons false keeps those quays too, for a tier that draws no armour apron.
+ */
+export function quaySiteOf(plans: readonly PierPlan[], grid: HeightGrid, aprons = true): QuaySite {
   const solid = plans.filter((plan) => plan.kind !== 'pontoon' && plan.kind !== 'gangway');
   const berths: QuayBerth[] = plans
     .filter((plan) => !isRubble(plan) && plan.kind !== 'gangway')
@@ -864,6 +890,29 @@ export function quaySiteOf(plans: readonly PierPlan[], grid: HeightGrid): QuaySi
       maxZ: plan.maxZ,
       marina: plan.line !== undefined,
     }));
+  const margin = PIER.rubbleQuayClearM;
+  const groundAt: GroundSampler = (x, z) => heightAt(grid, x, z);
+  // Only the outline edges that carry an armour apron (mesh/apron.ts) give up their quay: a
+  // berth beside a mole whose outline lies inland keeps its quay edge.
+  const apronEdges: Vec2[][] = [];
+  for (const plan of plans) {
+    if (!aprons || plan.kind !== 'breakwater') continue;
+    apronFaces(plan, plans, groundAt).forEach((face, i) => {
+      if (face) apronEdges.push([plan.ring[i], plan.ring[(i + 1) % plan.ring.length]]);
+    });
+  }
+  const decks = plans.filter((plan) => plan.kind === 'deck' || plan.kind === 'jetty');
+  const nearDeck = (x: number, z: number): boolean =>
+    decks.some(
+      (plan) =>
+        x >= plan.minX - margin &&
+        x <= plan.maxX + margin &&
+        z >= plan.minZ - margin &&
+        z <= plan.maxZ + margin &&
+        distanceToRing(plan.ring, x, z) <= margin,
+    );
+  const nearApron = (x: number, z: number): boolean =>
+    apronEdges.some(([a, b]) => distanceToSegment(x, z, a, b) <= margin);
   const covered = (x: number, z: number): boolean =>
     solid.some(
       (plan) =>
@@ -872,8 +921,83 @@ export function quaySiteOf(plans: readonly PierPlan[], grid: HeightGrid): QuaySi
         z >= plan.minZ &&
         z <= plan.maxZ &&
         pointInRing(plan.ring, x, z),
-    );
+    ) ||
+    (heightAt(grid, x, z) < grid.seaLevel + 1 && nearApron(x, z) && !nearDeck(x, z));
   return { grid, berths, covered };
+}
+
+/** Distance from (x, z) to the segment a-b, metres. */
+function distanceToSegment(x: number, z: number, a: Vec2, b: Vec2): number {
+  const dx = b[0] - a[0];
+  const dz = b[1] - a[1];
+  const length2 = dx * dx + dz * dz;
+  const along = length2 > 0 ? ((x - a[0]) * dx + (z - a[1]) * dz) / length2 : 0;
+  const t = Math.min(Math.max(along, 0), 1);
+  return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t);
+}
+
+/** Which outline edges of a breakwater get an armour apron: limits of apronFaces, metres. */
+export const APRON_EDGE = {
+  /** The middle of the edge is at most this high above the water... */
+  maxM: 1.2,
+  /** ...and the water this far outside it at least waterDepthM deep. */
+  probeM: 2,
+  waterDepthM: 0.3,
+} as const;
+
+/** Outward unit normal of edge a->b of ring, found by probing which side is outside. */
+export function outwardNormal(
+  ring: readonly Vec2[],
+  a: Vec2,
+  b: Vec2,
+): { nx: number; nz: number } {
+  const dx = b[0] - a[0];
+  const dz = b[1] - a[1];
+  const length = Math.hypot(dx, dz) || 1;
+  let nx = -dz / length;
+  let nz = dx / length;
+  const mx = (a[0] + b[0]) / 2;
+  const mz = (a[1] + b[1]) / 2;
+  if (pointInRing(ring, mx + nx * 0.2, mz + nz * 0.2)) {
+    nx = -nx;
+    nz = -nz;
+  }
+  return { nx, nz };
+}
+
+/**
+ * Per outline edge of a breakwater (edge i runs from ring[i] to ring[i + 1]): whether it stands
+ * at the waterline with water outside, so it carries an armour apron (mesh/apron.ts) instead
+ * of a quay wall. Edges whose outside lies in another rubble outline are skipped.
+ */
+export function apronFaces(
+  plan: PierPlan,
+  plans: readonly PierPlan[],
+  groundAt: GroundSampler,
+): boolean[] {
+  const ring = plan.ring;
+  const n = ring.length;
+  const rubble = plans.filter((other) => other !== plan && isRubble(other));
+  return ring.map((a, i) => {
+    const b = ring[(i + 1) % n];
+    if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.05) return false;
+    const mx = (a[0] + b[0]) / 2;
+    const mz = (a[1] + b[1]) / 2;
+    if (groundAt(mx, mz) > plan.seaY + APRON_EDGE.maxM) return false;
+    const { nx, nz } = outwardNormal(ring, a, b);
+    const outside = groundAt(mx + nx * APRON_EDGE.probeM, mz + nz * APRON_EDGE.probeM);
+    if (outside > plan.seaY - APRON_EDGE.waterDepthM) return false;
+    const probeX = mx + nx;
+    const probeZ = mz + nz;
+    return !rubble.some(
+      (other) =>
+        probeX >= other.minX &&
+        probeX <= other.maxX &&
+        probeZ >= other.minZ &&
+        probeZ <= other.maxZ &&
+        pointInRing(other.ring, probeX, probeZ),
+    );
+  });
 }
 
 /** Colliders of all piers of a world, one per structure, plus one ("quay") for all quays. */
@@ -1004,7 +1128,13 @@ const WET: readonly [number, number, number] = [0.5, 0.56, 0.47];
 const DRY: readonly [number, number, number] = [1, 1, 1];
 const TIDE_BAND_M = 0.55;
 
-function addTop(builder: Builder, solid: PierSolid, tile: number, relief: boolean): void {
+function addTop(
+  builder: Builder,
+  solid: PierSolid,
+  tile: number,
+  relief: boolean,
+  keep?: (triangle: number) => boolean,
+): void {
   const count = solid.vertices.length / 3;
   const normals = new Float32Array(count * 3);
   const v = solid.vertices;
@@ -1053,7 +1183,10 @@ function addTop(builder: Builder, solid: PierSolid, tile: number, relief: boolea
       tint,
     );
   }
-  for (const index of solid.topIndices) builder.indices.push(base + index);
+  for (let t = 0; t < solid.topIndices.length; t += 3) {
+    if (keep && !keep(t / 3)) continue;
+    for (let k = 0; k < 3; k += 1) builder.indices.push(base + solid.topIndices[t + k]);
+  }
 }
 
 /** Whether the outline edge e stands clear of the ground, i.e. is a visible drop. */
@@ -1170,7 +1303,14 @@ export function buildPierMeshes(
       addTop(builders.wood, solid, tiles.wood, false);
       addSides(builders.wood, solid, groundAt, tiles.wood, 0);
     } else if (kind === 'breakwater' || kind === 'groyne') {
-      addTop(builders.rock, solid, tiles.rock, true);
+      const v = solid.vertices;
+      const crown = (t: number): boolean =>
+        [0, 1, 2].every((k) => {
+          const o = solid.topIndices[t * 3 + k] * 3;
+          return isCrown(solid.plan, groundAt, v[o], v[o + 2]);
+        });
+      // The crown itself is drawn by the mole paving (buildCrownPaving), exactly on the ground.
+      addTop(builders.rock, solid, tiles.rock, true, (t) => !crown(t));
     } else {
       addTop(builders.concrete, solid, tiles.concrete, false);
       addSides(builders.wall, solid, groundAt, tiles.wall, PIER.kerbHeightM);
@@ -1241,4 +1381,92 @@ export function buildFoamSkirt(
     swell: Float32Array.from(swell),
     indices: Uint32Array.from(indices),
   };
+}
+
+/** Axis-aligned boxes, merged until none overlaps another. */
+function mergeBoxes(boxes: [number, number, number, number][]): [number, number, number, number][] {
+  const out = boxes.map((box) => [...box] as [number, number, number, number]);
+  for (let merged = true; merged; ) {
+    merged = false;
+    for (let i = 0; i < out.length && !merged; i += 1) {
+      for (let j = i + 1; j < out.length && !merged; j += 1) {
+        const [a, b] = [out[i], out[j]];
+        if (a[0] > b[2] || b[0] > a[2] || a[1] > b[3] || b[1] > a[3]) continue;
+        out[i] = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]),
+          Math.max(a[3], b[3])];
+        out.splice(j, 1);
+        merged = true;
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Paving of mole crowns: the plateau of land between crownLandM and crownMaxM above the water
+ * within crownReachM of a breakwater, cut exactly along the terrain triangles and the
+ * crownLandM contour, crownLiftM above the ground. Render only: the ground below is walkable.
+ */
+export function buildCrownPaving(
+  plans: readonly PierPlan[],
+  grid: HeightGrid,
+  tile: number,
+): PierArrays {
+  const breakwaters = plans.filter((plan) => plan.kind === 'breakwater');
+  const builder = new Builder();
+  if (breakwaters.length === 0) return builder.arrays();
+  const sea = breakwaters[0].seaY;
+  const low = sea + PIER.crownLandM;
+  const high = sea + PIER.crownMaxM;
+  const reach = PIER.crownReachM;
+  const boxes = mergeBoxes(
+    breakwaters.map((plan) => [
+      plan.minX - reach,
+      plan.minZ - reach,
+      plan.maxX + reach,
+      plan.maxZ + reach,
+    ]),
+  );
+  const groundAt = (x: number, z: number): number => heightAt(grid, x, z);
+  for (const [x0, z0, x1, z1] of boxes) {
+    const mesh = tessellateOnTerrain(
+      [
+        [x0, z0],
+        [x1, z0],
+        [x1, z1],
+        [x0, z1],
+      ],
+      grid,
+      low,
+    );
+    const heights = mesh.points.map(([x, z]) => groundAt(x, z));
+    const ids = new Map<number, number>();
+    for (let t = 0; t < mesh.triangles.length; t += 3) {
+      const tri = [mesh.triangles[t], mesh.triangles[t + 1], mesh.triangles[t + 2]];
+      if (tri.some((i) => heights[i] < low - 1e-3 || heights[i] > high)) continue;
+      const cx = (mesh.points[tri[0]][0] + mesh.points[tri[1]][0] + mesh.points[tri[2]][0]) / 3;
+      const cz = (mesh.points[tri[0]][1] + mesh.points[tri[1]][1] + mesh.points[tri[2]][1]) / 3;
+      const near = breakwaters.some(
+        (plan) =>
+          cx >= plan.minX - reach &&
+          cx <= plan.maxX + reach &&
+          cz >= plan.minZ - reach &&
+          cz <= plan.maxZ + reach &&
+          (pointInRing(plan.ring, cx, cz) || distanceToRing(plan.ring, cx, cz) <= reach),
+      );
+      if (!near) continue;
+      for (const i of tri) {
+        let id = ids.get(i);
+        if (id === undefined) {
+          const [x, z] = mesh.points[i];
+          const stain = 0.86 + 0.14 * valueNoise2(x * 0.11, z * 0.11, 5);
+          id = builder.vertex(x, heights[i] + PIER.crownLiftM, z, 0, 1, 0, x / tile, z / tile,
+            stain);
+          ids.set(i, id);
+        }
+        builder.indices.push(id);
+      }
+    }
+  }
+  return builder.arrays();
 }

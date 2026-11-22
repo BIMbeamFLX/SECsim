@@ -379,6 +379,8 @@ export async function createGame(
     onError: warn,
     labelsHidden: () => ctx.labelsHidden === true,
     ownHint: false,
+    // While a story beat plays the cast speaks: T opens no bubble (no hint shows either).
+    canTalk: () => !story.scripted(),
   });
   const vehicles = await createVehicles({
     scene,
@@ -714,8 +716,11 @@ export async function createGame(
       fps,
       seaLevel: data.meta.sea_level_m,
       vehicleKmh: vehicleHud.kmh,
-      // One prompt line: what E does here, then whom T talks to.
-      prompt: joinHints(minigames.prompt() ?? vehicleHud.prompt ?? story.prompt(), npcs.hint()),
+      // One prompt line: what E does here, then whom T talks to (nobody while a beat plays).
+      prompt: joinHints(
+        minigames.prompt() ?? vehicleHud.prompt ?? story.prompt(),
+        story.talkHint(npcs.hint()),
+      ),
       objective: story.objective(),
     });
     requestAnimationFrame(frame);

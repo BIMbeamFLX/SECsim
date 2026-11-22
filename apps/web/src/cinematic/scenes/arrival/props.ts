@@ -150,7 +150,10 @@ export function createPalm(kit: Kit, rng: Rng, heightM: number): Group {
 /** Goal beacon: a bright column, a ground ring and a name plate that stays readable. */
 export interface Beacon {
   readonly object: Group;
-  /** Pulse; with the camera's horizontal distance the column fades out when close. */
+  /**
+   * Pulse; with the camera's horizontal distance the column fades out when close, and a spot
+   * beacon fades out entirely when far (beaconRangeFade).
+   */
   update(elapsedS: number, cameraDistanceM?: number): void;
 }
 
@@ -162,6 +165,21 @@ export function beaconFade(distanceM: number, ringM: number): number {
 
 /** Beacons at least this tall are town waypoints whose label shows through walls, metres. */
 export const WAYPOINT_HEIGHT_M = 50;
+
+/**
+ * A spot beacon (lower than WAYPOINT_HEIGHT_M, e.g. the table tennis table) is a local cue:
+ * its label and column fade out between these camera distances, so it never floats over the
+ * bay seen from the sea. Metres, horizontal.
+ */
+export const SPOT_BEACON_RANGE = { nearM: 90, farM: 140 } as const;
+
+/** Strength 0..1 of a beacon seen from distanceM: town waypoints always 1, spots fade far. */
+export function beaconRangeFade(distanceM: number, heightM: number): number {
+  if (heightM >= WAYPOINT_HEIGHT_M) return 1;
+  const { nearM, farM } = SPOT_BEACON_RANGE;
+  const t = Math.min(Math.max((farM - distanceM) / (farM - nearM), 0), 1);
+  return t * t * (3 - 2 * t);
+}
 
 /** Build the goal beacon for a label; heightM is the column height, ringM the ring radius. */
 export function createBeacon(kit: Kit, label: string, heightM = 220, ringM = 6): Beacon {
@@ -210,6 +228,7 @@ export function createBeacon(kit: Kit, label: string, heightM = 220, ringM = 6):
     ctx.textBaseline = 'middle';
     ctx.fillText(label, 256, 52, 480);
   });
+  let plate: Sprite | null = null;
   if (texture) {
     texture.minFilter = LinearFilter;
     texture.generateMipmaps = false;
@@ -231,13 +250,20 @@ export function createBeacon(kit: Kit, label: string, heightM = 220, ringM = 6):
     sprite.position.y = Math.min(heightM * 0.45, 90);
     sprite.renderOrder = 4;
     object.add(sprite);
+    plate = sprite;
   }
   return {
     object,
     update(elapsedS: number, cameraDistanceM = Infinity): void {
-      const fade = beaconFade(cameraDistanceM, ringM);
+      const range = beaconRangeFade(cameraDistanceM, heightM);
+      const fade = beaconFade(cameraDistanceM, ringM) * range;
       column.opacity = (0.42 + 0.16 * Math.sin(elapsedS * 2.4)) * fade;
       core.visible = fade > 0.01;
+      ring.visible = range > 0.01;
+      if (plate) {
+        plate.material.opacity = range;
+        plate.visible = range > 0.01;
+      }
       ring.scale.setScalar(1 + 0.08 * Math.sin(elapsedS * 2.4));
     },
   };

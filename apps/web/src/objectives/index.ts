@@ -63,6 +63,10 @@ export interface Story {
   objective(): { text: string; distanceM: number } | null;
   /** Hint line for the HUD prompt slot, or null. */
   prompt(): string | null;
+  /** Talk hint to show next to the prompt: none while a beat plays (the cast speaks). */
+  talkHint(hint: string | null): string | null;
+  /** True while a beat plays: the cast speaks, so the talk key does nothing. */
+  scripted(): boolean;
   /** End an objective from outside, e.g. "play-match" after the match; false if not active. */
   complete(id: string): boolean;
   state(): StoryState;
@@ -187,6 +191,8 @@ export function createStory(options: StoryOptions): Story {
     },
     objective: () => director.objective(),
     prompt: () => director.prompt(),
+    talkHint: (hint) => (director.scripted() ? null : hint),
+    scripted: () => director.scripted(),
     complete: (id) => director.complete(id),
     state: () => director.state(),
     dispose(): void {
