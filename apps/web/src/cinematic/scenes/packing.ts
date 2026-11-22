@@ -1,13 +1,16 @@
 /**
- * Packing set (docs/INTRO.md shot 10): a bed seen from above, an open suitcase, one shirt, two
- * laptops ("just in case"), a knot of cables and an adapter tower. Four jump cuts: packed,
- * overpacked, the lid will not close, the player sits on it. Own small scene, studio stage.
+ * Packing set (INTRO.md chapter 2): a bed seen from above with the open orange suitcase. In
+ * s10 and PACK! (mg2) the suitcase stands open and empty: the game draws the things in 2D over
+ * the frozen top view, into a grid that matches the case (anchors CASE_A and CASE_B). In mg2r
+ * the player sits on the closed lid, tape round it, a cable end sticking out like a tail. The
+ * v1 jump cuts (packingCut) stay for any other shot. Own small scene, studio stage.
  *
  * Frame: metres, y up, bed centred at the origin along x, mattress top at 0.45 m. The engine
- * camera films it from the track in shots.ts (top-down over the origin).
+ * camera films it from the track in shots.ts (top-down over the origin, -z up on screen).
  */
 import {
   BoxGeometry,
+  CatmullRomCurve3,
   Color,
   CylinderGeometry,
   DirectionalLight,
@@ -17,15 +20,53 @@ import {
   PlaneGeometry,
   Scene,
   TorusKnotGeometry,
+  TubeGeometry,
+  Vector3,
 } from 'three';
-import type { CinematicContext, CinematicScene } from '../engine/types';
+import type { Anchor, CinematicContext, CinematicScene } from '../engine/types';
 import { createKit, type Kit } from './arrival/kit';
 import { type Figure, loadBuilder } from './office/figure';
 
 /** Mattress top, metres. */
 const BED_TOP_M = 0.45;
 /** Suitcase shell: length along x, depth along z, height. */
-const CASE = { x: 0.15, z: 0.12, length: 0.78, depth: 0.52, height: 0.24 } as const;
+export const CASE = { x: 0.15, z: 0.12, length: 0.78, depth: 0.52, height: 0.24 } as const;
+/** Wall thickness of the shell. */
+const WALL_M = 0.015;
+
+/** Corners of the inside of the case floor (min x and z, max x and z), set frame. */
+export function caseCorners(): { a: [number, number, number]; b: [number, number, number] } {
+  const y = BED_TOP_M + WALL_M;
+  return {
+    a: [CASE.x - CASE.length / 2 + WALL_M, y, CASE.z - CASE.depth / 2 + WALL_M],
+    b: [CASE.x + CASE.length / 2 - WALL_M, y, CASE.z + CASE.depth / 2 - WALL_M],
+  };
+}
+
+/** How the set looks in a shot: lid angle, what is shown. */
+export interface PackingPose {
+  /** Lid angle, radians: 0 closed, PI open flat behind the case. */
+  lid: number;
+  /** v1 jump cut whose items are in the case, or -1 for an empty case. */
+  items: number;
+  sitting: boolean;
+  /** Tape round the closed case and the cable end sticking out (mg2r). */
+  taped: boolean;
+}
+
+/** Pose of the set for a shot id at t seconds into it. */
+export function packingPose(shotId: string, t: number): PackingPose {
+  if (shotId === 's10' || shotId === 'mg2') {
+    return { lid: LID_BY_CUT[0], items: -1, sitting: false, taped: false };
+  }
+  if (shotId === 'mg2r') {
+    // KA-CHUNK! at 0.2 s: the player drops onto the lid; the tape goes round at 1.2 s.
+    const closed = t >= 0.2 ? Math.PI * 0.025 : LID_BY_CUT[2];
+    return { lid: closed, items: -1, sitting: t >= 0.2, taped: t >= 1.2 };
+  }
+  const cut = packingCut(t);
+  return { lid: LID_BY_CUT[cut], items: cut, sitting: cut === 3, taped: false };
+}
 /** Lid angle per cut, radians: 0 closed, PI open flat behind the case. */
 const LID_BY_CUT = [Math.PI * 0.97, Math.PI * 0.97, Math.PI * 0.42, Math.PI * 0.07] as const;
 /** Seconds into the shot at which each jump cut starts. */
@@ -85,9 +126,11 @@ export function createScene(): CinematicScene {
   scene.add(root);
   const items: Item[] = [];
   let lid: Group | null = null;
+  let tape: Object3D | null = null;
+  let tail: Object3D | null = null;
   let figure: Figure | null = null;
   let ctx: CinematicContext | null = null;
-  let lastCut = -1;
+  let sitting = false;
 
   function build(): void {
     // Room: floorboards, a rug, the bed with pillow and a rumpled duvet.
@@ -106,7 +149,7 @@ export function createScene(): CinematicScene {
     shell.position.set(CASE.x, BED_TOP_M, CASE.z);
     root.add(shell);
     const caseColor = 0xd8742a;
-    const wall = 0.015;
+    const wall = WALL_M;
     const { length, depth, height } = CASE;
     box(kit, shell, [length, wall, depth], caseColor, [0, wall / 2, 0]);
     box(kit, shell, [length, height, wall], caseColor, [0, height / 2, depth / 2 - wall / 2]);
@@ -119,6 +162,18 @@ export function createScene(): CinematicScene {
     shell.add(lid);
     box(kit, lid, [length, 0.07, depth], caseColor, [0, 0.035, depth / 2]);
     box(kit, lid, [0.18, 0.03, 0.04], 0x2b2b2b, [0, 0.085, depth * 0.85]);
+    // mg2r: grey tape round the closed case and a cable end that sticks out like a tail.
+    const band: [number, number, number] = [0.06, height + 0.1, depth + 0.02];
+    tape = box(kit, shell, band, 0x9a9ca0, [0.12, (height + 0.07) / 2, 0]);
+    const curve = new CatmullRomCurve3([
+      new Vector3(length / 2 - 0.02, height + 0.02, 0.06),
+      new Vector3(length / 2 + 0.07, height + 0.05, 0.1),
+      new Vector3(length / 2 + 0.13, height - 0.03, 0.15),
+      new Vector3(length / 2 + 0.1, height - 0.11, 0.21),
+      new Vector3(length / 2 + 0.16, height - 0.15, 0.25),
+    ]);
+    tail = kit.mesh(shell, new TubeGeometry(curve, 24, 0.007, 6, false),
+      kit.material({ color: 0x1d1f22, roughness: 0.6 }));
 
     // Contents, in packing order: shirt, laptop, laptop "just in case", cables, adapters.
     const shirt = box(kit, shell, [0.42, 0.04, 0.34], 0x6f9fd0, [-0.12, 0.04, 0.02], 0.08);
@@ -170,12 +225,14 @@ export function createScene(): CinematicScene {
     scene.add(hemi, sun, sun.target);
   }
 
-  function pose(t: number): void {
-    const cut = packingCut(t);
-    if (lid) lid.rotation.x = -LID_BY_CUT[cut];
-    for (const item of items) item.object.visible = cut >= item.from;
-    if (figure) figure.object.visible = cut === 3;
-    lastCut = cut;
+  function pose(shotId: string, t: number): void {
+    const look = packingPose(shotId, t);
+    if (lid) lid.rotation.x = -look.lid;
+    for (const item of items) item.object.visible = look.items >= item.from;
+    if (figure) figure.object.visible = look.sitting;
+    if (tape) tape.visible = look.taped;
+    if (tail) tail.visible = look.taped;
+    sitting = look.sitting;
   }
 
   return {
@@ -201,9 +258,20 @@ export function createScene(): CinematicScene {
       if (!ctx) return;
       const { shot, localS } = ctx.locate(timeS);
       if (shot.scene !== 'packing') return;
-      pose(localS);
-      figure?.update(lastCut === 3 ? dt : 0);
+      pose(shot.id, localS);
+      figure?.update(sitting ? dt : 0);
     },
+    anchor(id: string): Anchor | null {
+      const { a, b } = caseCorners();
+      if (id === 'CASE_A') return { position: new Vector3(...a), radiusM: 0.01 };
+      if (id === 'CASE_B') return { position: new Vector3(...b), radiusM: 0.01 };
+      if (id === 'PLAYER' && figure?.object.visible) {
+        const head = figure.model.joints.head?.getWorldPosition(new Vector3());
+        return head ? { position: head, radiusM: 0.13, face: true } : null;
+      }
+      return null;
+    },
+    faces: (): readonly string[] => ['PLAYER'],
     dispose(): void {
       figure?.dispose();
       figure = null;
@@ -211,6 +279,8 @@ export function createScene(): CinematicScene {
       kit.dispose();
       items.length = 0;
       lid = null;
+      tape = null;
+      tail = null;
       ctx = null;
     },
   };

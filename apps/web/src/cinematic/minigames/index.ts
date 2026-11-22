@@ -4,8 +4,10 @@
  */
 import { DECLINE_GAME } from './decline-view';
 import type { MinigameRegistry } from './frame';
+import { PACK_GAME } from './pack-view';
 
 /** Every minigame of the intro. */
 export const MINIGAMES: MinigameRegistry = {
   decline: DECLINE_GAME,
+  pack: PACK_GAME,
 };

@@ -443,25 +443,96 @@ const CHAPTER_1: readonly ShotSpec[] = [
   },
 ];
 
-/** Chapters 2 to 7: the v1 shots, with v1 subtitles from lines.ts, until B and C land. */
-const CHAPTERS_2_TO_7: readonly ShotSpec[] = [
+/** Top-down over the bed and the open suitcase (packing set; -z is up on screen). */
+const PACKING_TOP = {
+  kind: 'spline',
+  path: [[0.15, 2.75, -0.07]],
+  look: [0.15, 0.6, -0.08],
+  fov: 42,
+} as const;
+
+/** Chapter 2 · PACKING: one laptop, PACK!, and sitting on the lid (act 2). */
+const CHAPTER_2: readonly ShotSpec[] = [
   {
     id: 's10',
     nr: 10,
     chapter: 2,
-    durationS: 8,
+    durationS: 3.5,
     scene: 'packing',
     stage: 'studio',
-    place: 'Bedroom, packing',
-    camera: { kind: 'spline', path: [[0.15, 2.75, -0.07]], look: [0.15, 0.6, -0.08], fov: 42 },
-    saturation: [0, 0.2],
+    place: 'Bedroom, the open suitcase',
+    camera: PACKING_TOP,
+    saturation: 0.1,
     palette: 'pack',
     keepOrange: true,
-    fadeIn: { color: 'black', seconds: 0.6 },
-    fadeOut: { color: 'black', seconds: 0.6 },
+    panels: FULL,
+    text: [{ key: 'pack.s10.cap', place: 'top-left' }],
     ambience: 'none',
     music: 'INTRO_LIFT',
   },
+  {
+    id: 'mg2',
+    nr: 10,
+    chapter: 2,
+    durationS: 10,
+    scene: 'packing',
+    stage: 'studio',
+    place: 'PACK!',
+    kind: 'play',
+    minigame: { id: 'pack', role: 'play' },
+    camera: PACKING_TOP,
+    saturation: 0.1,
+    palette: 'pack',
+    keepOrange: true,
+    panels: [{ id: 'main', rect: 'full', content: 'still' }],
+    textAt: 0,
+    text: [
+      { key: 'mg2.verb', place: 'top-left' },
+      { key: 'mg2.cap.keys', byGame: true, place: 'bottom-left' },
+      // Drawn by the game (minigames/pack-view.ts): tags and sound words.
+      { key: 'mg2.tag.laptop2', prop: true },
+      { key: 'mg2.tag.cables', prop: true },
+      { key: 'mg2.tag.bat', prop: true },
+      { key: 'mg2.tag.badge', prop: true },
+      { key: 'mg2.tag.antenna', prop: true },
+      { key: 'mg2.sfx.knot', prop: true },
+      { key: 'mg2.sfx.keys', prop: true },
+      { key: 'mg2.sfx.bin', prop: true },
+      { key: 'mg2.sfx.note', prop: true },
+      { key: 'mg2.sfx.lid', prop: true },
+    ],
+  },
+  {
+    id: 'mg2r',
+    nr: 10,
+    chapter: 2,
+    durationS: 3,
+    scene: 'packing',
+    stage: 'studio',
+    place: 'PACK! result: sitting on the lid',
+    kind: 'result',
+    minigame: { id: 'pack', role: 'result' },
+    camera: { kind: 'spline', path: [[1.5, 1.45, 2.55]], look: [0.15, 0.92, 0.12], fov: 40 },
+    saturation: 0.1,
+    palette: 'pack',
+    keepOrange: true,
+    panels: FULL,
+    textAt: 0.5,
+    text: [
+      { key: 'mg2.sfx.sit', at: 0.2, pos: [0.36, 0.22] },
+      { key: 'mg2.result', place: 'top-left' },
+      { key: 'mg2.sfx.tape', at: 1.2, pos: [0.7, 0.62] },
+    ],
+    sfx: [
+      { at: 0.2, name: 'chunk' },
+      { at: 1.2, name: 'rip' },
+    ],
+    out: 'slide',
+  },
+];
+
+/** Chapters 3 to 7: the v1 shots, with v1 subtitles from lines.ts, until B and C land. */
+const CHAPTERS_3_TO_7: readonly ShotSpec[] = [
   {
     id: 's11',
     nr: 11,
@@ -827,4 +898,4 @@ const CHAPTERS_2_TO_7: readonly ShotSpec[] = [
 ];
 
 /** All shots in order. */
-export const INTRO_SHOTS: readonly ShotSpec[] = [...CHAPTER_1, ...CHAPTERS_2_TO_7];
+export const INTRO_SHOTS: readonly ShotSpec[] = [...CHAPTER_1, ...CHAPTER_2, ...CHAPTERS_3_TO_7];

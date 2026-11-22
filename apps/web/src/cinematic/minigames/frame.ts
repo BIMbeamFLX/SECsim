@@ -80,6 +80,8 @@ interface Game {
   latencyMs: number | null;
   /** Events whose sound has played. */
   heard: number;
+  /** The play shot holds for loading (QA status). */
+  holding: boolean;
 }
 
 /** Settings of the frame. */
@@ -157,6 +159,7 @@ export function createMinigameHost(
         inputAt: null,
         latencyMs: null,
         heard: 0,
+        holding: false,
       };
       created.view = def.createView((input) => {
         if (active !== id || created.session?.phase !== 'play') return;
@@ -271,6 +274,7 @@ export function createMinigameHost(
       const back = entry.session !== null && localS + 1e-6 < entry.session.localS;
       if (!entry.session || entry.playShot !== shot.id || back) startSession(entry, shot, localS);
       const session = entry.session as Session<GameStateBase, unknown>;
+      entry.holding = input.holding;
       if (input.holding) {
         entry.queue = [];
         showTimer(1);
@@ -341,7 +345,7 @@ export function createMinigameHost(
       const phase: GameStatus['phase'] =
         spec.role !== 'play'
           ? 'result'
-          : !session
+          : !session || entry.holding
             ? 'hold'
             : session.phase === 'ended'
               ? 'done'
