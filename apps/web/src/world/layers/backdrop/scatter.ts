@@ -13,12 +13,16 @@ export const CLUMP = { laurel: 0, forest: 1, shrub: 2, boulder: 3 } as const;
 /** Floats per placed clump: x, ground y, z, width, height, yaw, kind, shade (0..1). */
 export const CLUMP_STRIDE = 8;
 
-/** Size range per kind (width, metres; height as a share of the width) and share per cell. */
+/**
+ * Size range per kind (width, metres; height as a share of the width) and share per cell:
+ * broad laurel crowns, taller planted pine and eucalyptus, knee- to head-high heath and broom
+ * that stand up out of the grass, low loose boulders.
+ */
 export const CLUMP_LOOK = [
-  { width: [4.5, 8], height: 0.85, share: 0.85 },
-  { width: [3.5, 6.5], height: 1.05, share: 0.7 },
-  { width: [1.2, 3], height: 0.6, share: 0.7 },
-  { width: [0.4, 1.3], height: 0.55, share: 0.2 },
+  { width: [4, 7.5], height: 0.95, share: 0.9 },
+  { width: [3, 5.5], height: 1.5, share: 0.75 },
+  { width: [1.4, 3.2], height: 0.85, share: 0.75 },
+  { width: [0.5, 1.6], height: 0.6, share: 0.25 },
 ] as const;
 
 /** Inputs of placeClumps. */
@@ -44,10 +48,46 @@ export function cellHash(cx: number, cz: number, salt: number): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-/** Clumps around (x, z), nearest first, CLUMP_STRIDE floats each. */
-export function placeClumps(x: number, z: number, input: ScatterInput): Float32Array {
+/**
+ * What stands in one placement cell, CLUMP_STRIDE floats, or null: a clump never moves, so a
+ * cache keyed by the cell (cellKey) holds it while the camera stays near.
+ */
+export type ClumpCache = Map<number, Float32Array | null>;
+
+/** Key of a placement cell in a ClumpCache. */
+export function cellKey(cx: number, cz: number): number {
+  return (cx + 0x8000) * 0x10000 + (cz + 0x8000);
+}
+
+/** The clump of cell (cx, cz), or null where nothing stands. */
+function cellClump(cx: number, cz: number, input: ScatterInput): Float32Array | null {
+  const { cellM } = input;
+  const px = (cx + 0.15 + 0.7 * cellHash(cx, cz, 1)) * cellM;
+  const pz = (cz + 0.15 + 0.7 * cellHash(cx, cz, 2)) * cellM;
+  const kind = input.kindAt(px, pz);
+  if (kind < 0) return null;
+  const look = CLUMP_LOOK[kind];
+  if (cellHash(cx, cz, 3) > look.share) return null;
+  const t = cellHash(cx, cz, 4);
+  const width = look.width[0] + (look.width[1] - look.width[0]) * t * t;
+  const height = width * look.height * (0.8 + 0.4 * cellHash(cx, cz, 5));
+  // On a slope the clump rides up so its uphill side is not buried.
+  const r = width * 0.35;
+  const up = Math.max(input.heightAt(px + r, pz), input.heightAt(px - r, pz),
+    input.heightAt(px, pz + r), input.heightAt(px, pz - r));
+  const y = Math.max(input.heightAt(px, pz), up - height * 0.4);
+  return Float32Array.of(px, y, pz, width, height, cellHash(cx, cz, 6) * Math.PI * 2, kind,
+    cellHash(cx, cz, 7));
+}
+
+/**
+ * Clumps around (x, z), nearest first, CLUMP_STRIDE floats each. With a cache, cells seen
+ * before are not sampled again, and cells beyond the radius are dropped from it.
+ */
+export function placeClumps(x: number, z: number, input: ScatterInput,
+  cache?: ClumpCache): Float32Array {
   const { cellM, radiusM } = input;
-  const found: { d: number; v: number[] }[] = [];
+  const found: { d: number; v: Float32Array }[] = [];
   const c0x = Math.floor((x - radiusM) / cellM);
   const c1x = Math.floor((x + radiusM) / cellM);
   const c0z = Math.floor((z - radiusM) / cellM);
@@ -58,20 +98,20 @@ export function placeClumps(x: number, z: number, input: ScatterInput): Float32A
       const pz = (cz + 0.15 + 0.7 * cellHash(cx, cz, 2)) * cellM;
       const d = Math.hypot(px - x, pz - z);
       if (d > radiusM) continue;
-      const kind = input.kindAt(px, pz);
-      if (kind < 0) continue;
-      const look = CLUMP_LOOK[kind];
-      if (cellHash(cx, cz, 3) > look.share) continue;
-      const t = cellHash(cx, cz, 4);
-      const width = look.width[0] + (look.width[1] - look.width[0]) * t * t;
-      const height = width * look.height * (0.8 + 0.4 * cellHash(cx, cz, 5));
-      // On a slope the clump rides up so its uphill side is not buried.
-      const r = width * 0.35;
-      const up = Math.max(input.heightAt(px + r, pz), input.heightAt(px - r, pz),
-        input.heightAt(px, pz + r), input.heightAt(px, pz - r));
-      const y = Math.max(input.heightAt(px, pz), up - height * 0.4);
-      found.push({ d, v: [px, y, pz, width, height, cellHash(cx, cz, 6) * Math.PI * 2, kind,
-        cellHash(cx, cz, 7)] });
+      const key = cellKey(cx, cz);
+      let v = cache?.get(key);
+      if (v === undefined) {
+        v = cellClump(cx, cz, input);
+        cache?.set(key, v);
+      }
+      if (v) found.push({ d, v });
+    }
+  }
+  if (cache) {
+    for (const key of cache.keys()) {
+      const cx = Math.floor(key / 0x10000) - 0x8000;
+      const cz = (key % 0x10000) - 0x8000;
+      if (cx < c0x || cx > c1x || cz < c0z || cz > c1z) cache.delete(key);
     }
   }
   found.sort((a, b) => a.d - b.d);

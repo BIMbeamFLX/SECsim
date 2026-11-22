@@ -44,12 +44,16 @@ export const EXPRESSWAY = {
   guardProbeM: 4,
   guardDropM: 2,
   /**
-   * Rock cut on the uphill side where the ground this far out (the far row) rises more than
-   * cutRiseM above the road: a steep face up to cutFaceM over the road at the near row, then a
-   * band of rock up the slope to the far row.
+   * Rock cut on the uphill side where the slope rises from the road: the ground at the far row
+   * lies more than cutRiseM above the road top, or the ground cutProbeM out does by more than
+   * cutRiseM / cutProbeShare (slopes of about 17 degrees and steeper). A steep face up to at most
+   * cutFaceM over the road at the near row, never above the slope behind it, then a band of rock
+   * up the slope to the far row.
    */
   cutRowsM: [0.6, 4],
-  cutRiseM: 1.6,
+  cutRiseM: 1,
+  cutProbeM: 8,
+  cutProbeShare: 0.6,
   cutFaceM: 1.8,
   /** Lift of the cut face over the terrain it covers. */
   cutLiftM: 0.3,
@@ -108,6 +112,12 @@ export interface ExpresswayOptions {
   bay: { halfX: number; halfZ: number };
   /** Ground height of the island at (x, z). */
   groundAt(x: number, z: number): number;
+  /**
+   * Lowest drawn ground at (x, z) where two surfaces meet (the raster and the coarser rendered
+   * tiles): wall feet reach down to it, so a wall never ends in the air over a coarse tile.
+   * groundAt when omitted.
+   */
+  floorAt?(x: number, z: number): number;
   /** Draw core main roads up to this rank; -1 draws none. */
   localRank: number;
   /** Round sharp bends (roundBends); off on the low tier, where it costs too many triangles. */
@@ -262,6 +272,7 @@ export function buildExpressway(roads: CollageRoads, options: ExpresswayOptions)
   const w = new Writer();
   const E = EXPRESSWAY;
   const { bay, groundAt } = options;
+  const floorAt = options.floorAt ?? groundAt;
   const round = (points: Float32Array, stride: 2 | 3): ReturnType<typeof roundBends> =>
     options.roundBends === false
       ? { points, source: Int32Array.from({ length: points.length / stride }, (_, i) => i) }
@@ -392,15 +403,34 @@ export function buildExpressway(roads: CollageRoads, options: ExpresswayOptions)
             continue;
           }
           const far = at(farM);
-          if (far - top[i] > E.cutRiseM) {
-            const face = Math.max(at(nearM) + E.cutLiftM, top[i] + E.cutFaceM);
+          const rise = Math.max(far - top[i], (at(E.cutProbeM) - top[i]) * E.cutProbeShare);
+          if (rise > E.cutRiseM) {
+            // The face stops below the slope behind it, so a low cut does not stand as a step.
+            const face = Math.max(at(nearM) + E.cutLiftM,
+              Math.min(top[i] + E.cutFaceM, far + E.cutLiftM - 0.2));
             (side === 1 ? cutMidL : cutMidR)[i] = face;
             (side === 1 ? cutL : cutR)[i] = Math.max(far + E.cutLiftM, face + 0.2);
           }
         }
       }
     }
-    const keep = ribbonVertices(p, section, top, footL, footR);
+    // Cuts and guard walls keep their stations: a run collapses only where they match too.
+    const keep = ribbonVertices(p, section, top, footL, footR, cutMidL, cutMidR, cutL, cutR,
+      guardL, guardR);
+    // Wall feet of the drawn stations go down to the lowest drawn ground (after the runs are
+    // chosen, so the low tier keeps its road triangles): no wall ends in the air.
+    for (let i = 0; i < count; i += 1) {
+      if (!keep[i] || Number.isNaN(top[i]) || section[i] !== SECTION.road) continue;
+      const x = p[i * 3];
+      const z = p[i * 3 + 1];
+      const [ux, uz] = directionAt(p, 3, i, count);
+      if (!Number.isNaN(footL[i])) {
+        footL[i] = Math.min(footL[i], floorAt(x - uz * half, z + ux * half) - E.wallFootM);
+      }
+      if (!Number.isNaN(footR[i])) {
+        footR[i] = Math.min(footR[i], floorAt(x + uz * half, z - ux * half) - E.wallFootM);
+      }
+    }
     type Station = {
       l: number;
       r: number;
@@ -582,7 +612,9 @@ export function planWithRoads(
   const plan = planTiles(grid, surface, bay, budget - roadTriangles);
   const groundAt = (x: number, z: number): number =>
     Math.max(raster(x, z), renderedHeight(grid, surface, plan, x, z));
-  return { roads: buildExpressway(roads, { ...base, groundAt }), plan };
+  const floorAt = (x: number, z: number): number =>
+    Math.min(raster(x, z), renderedHeight(grid, surface, plan, x, z));
+  return { roads: buildExpressway(roads, { ...base, groundAt, floorAt }), plan };
 }
 
 /**

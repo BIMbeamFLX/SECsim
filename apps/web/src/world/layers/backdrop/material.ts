@@ -148,9 +148,11 @@ export interface BackdropDetail {
 export const FULL_DETAIL: BackdropDetail = { shadowSteps: 8, fineGullies: true };
 /**
  * Close-up ground detail of the island: full while a pixel is narrower than fullM, gone at
- * fadeM (metres per pixel; about 450 m from the camera at 720p and 70 degrees).
+ * fadeM (metres per pixel; about 100 and 400 m from the camera at 720p and 70 degrees, less
+ * on ground seen edge-on). The finest
+ * octave (tufts, stones) fades from fineM to fullM, before it would shimmer.
  */
-export const NEAR_GROUND = { fullM: 0.15, fadeM: 0.9 } as const;
+export const NEAR_GROUND = { fineM: 0.05, fullM: 0.1, fadeM: 0.45 } as const;
 /** Raster slope (1 - normal.y) where faces start to turn to bare rock, and where they are. */
 export const STEEP_ROCK = { start: 0.34, full: 0.52 } as const;
 /** Spacing of the lava flow banks and of their thin ledges in cliff faces, metres. */
@@ -437,33 +439,48 @@ float bdRidgeShadow(vec3 p) {
   return lit;
 }
 
-// Ground a few hundred metres from the camera: tufts and shrubs, bare soil (red-brown up high,
-// where the tuff weathers), loose stones on slopes, and a little normal relief. 3D noise, so a
-// steep cut reads as broken ground instead of streaks. Fades out where a pixel is wider than
-// NEAR_GROUND.fadeM.
+// Ground a few hundred metres from the camera: grass in tufts with light dry blades and dark
+// hollows; a mosaic of fern and bramble (dark), straw-coloured dry grass and red-brown erosion
+// scars a few metres across, so a slope beside the road is not one flat colour; loose stones
+// on slopes; and normal relief strong enough to catch the light. 3D noise, so a steep cut reads
+// as broken ground instead of streaks. Fades out where a pixel is wider than NEAR_GROUND.fadeM.
 vec3 bdNearGround(vec3 c, vec3 p, inout vec3 n, float footprint, float slope, float wooded,
     float bare, float detailOn) {
   float on = (1.0 - smoothstep(${NEAR_GROUND.fullM.toFixed(2)}, ${NEAR_GROUND.fadeM.toFixed(2)},
     footprint)) * detailOn;
   if (on <= 0.0) return c;
+  float fine = 1.0 - smoothstep(${NEAR_GROUND.fineM.toFixed(2)}, ${NEAR_GROUND.fullM.toFixed(2)},
+    footprint);
   // Four noise lookups in all: the ground under the camera covers much of the screen.
-  float n1 = secNoise3(p / 2.1 + 3.0);
-  float n2 = secNoise3(p / 0.7 + 9.0);
+  float n1 = secNoise3(p / 1.7 + 3.0);
+  float n2 = secNoise3(p / 0.6 + 9.0);
   float n3 = secNoise3(p / 4.5 + 15.0);
-  float n4 = secNoise3(p / 6.0 + 21.0);
-  float tuft = n1 * 0.6 + n2 * 0.4;
-  float shrubs = smoothstep(0.5, 0.7, n3) * (1.0 - bare);
-  float soil = smoothstep(0.68, 0.84, n4) * (1.0 - wooded * 0.8) * (1.0 - bare) *
-    smoothstep(0.04, 0.2, slope);
-  float stones = smoothstep(0.8, 0.9, n2) * smoothstep(0.62, 0.8, n3) *
-    smoothstep(0.22, 0.45, slope);
-  vec3 near = c * (0.72 + 0.56 * tuft);
-  near = mix(near, near * vec3(0.62, 0.78, 0.6), shrubs * 0.6);
+  float n4 = secNoise3(p / 10.0 + 21.0);
+  float tuft = mix(n1, n1 * 0.55 + n2 * 0.45, fine);
+  float body = smoothstep(0.2, 0.8, tuft);
+  float growth = (1.0 - bare);
+  // Patches a few metres across, broken up by the tuft octave and gone before a pixel is wide
+  // enough to show them as a print; wide thresholds, as sharp ones turn the value noise into
+  // camouflage.
+  float mosaic = 1.0 - smoothstep(0.03, 0.12, footprint);
+  float ferns = smoothstep(0.4, 0.78, n3 * 0.7 + n1 * 0.3) * growth * mosaic;
+  float straw = smoothstep(0.4, 0.8, n4 * 0.7 + n1 * 0.3) * (1.0 - smoothstep(0.4, 0.7, n3)) *
+    (1.0 - wooded * 0.7) * growth * mosaic;
+  float soil = smoothstep(0.66, 0.84, n4 * 0.6 + (1.0 - n3) * 0.4) * (1.0 - wooded * 0.8) *
+    growth * smoothstep(0.08, 0.3, slope);
+  float stones = smoothstep(0.78, 0.9, n2) * smoothstep(0.58, 0.8, n3) *
+    smoothstep(0.2, 0.45, slope) * fine;
+  // Strong tufts close by, the old gentle mottle further out (from the air strong tufts read
+  // as spots).
+  float close = 1.0 - smoothstep(0.035, 0.11, footprint);
+  vec3 near = c * (1.0 + (body - 0.5) * mix(0.4, 0.8, close));
+  near = mix(near, near * vec3(0.6, 0.76, 0.55), ferns * 0.6);
+  near = mix(near, near * vec3(1.35, 1.22, 0.8), straw * 0.5);
   vec3 earth = mix(${glslColour(P.soil)}, mix(${glslColour(P.tuff)}, ${glslColour(P.soil)}, 0.4),
     smoothstep(700.0, 1200.0, p.y));
-  near = mix(near, earth * (0.75 + 0.5 * tuft), soil * 0.35);
-  near = mix(near, ${glslColour(P.cliffBasalt)} * (0.7 + 0.6 * tuft), stones * 0.55);
-  n = normalize(n + vec3(n1 - 0.5, 0.0, n2 - 0.5) * 0.45 * on);
+  near = mix(near, earth * (0.65 + 0.6 * tuft), soil * (0.35 + 0.2 * mosaic));
+  near = mix(near, ${glslColour(P.cliffBasalt)} * (0.7 + 0.6 * tuft), stones * 0.6);
+  n = normalize(n + vec3(n1 - 0.5, 0.0, mix(n3, n2, fine) - 0.5) * mix(0.45, 0.8, close) * on);
   return mix(c, near, on);
 }
 

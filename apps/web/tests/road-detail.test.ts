@@ -12,7 +12,9 @@ import {
   type RoadFurniture,
 } from '../src/world/layers/backdrop/expressway';
 import {
+  cellKey,
   CLUMP,
+  type ClumpCache,
   CLUMP_STRIDE,
   clumpKind,
   clumpKindAt,
@@ -22,8 +24,14 @@ import {
 
 const BAY = { halfX: 1000, halfZ: 1000 };
 
-/** A straight mountain road along +x on a slope rising 1:1 towards +z (left of the road). */
-function crossSlope(furniture: RoadFurniture): ReturnType<typeof buildExpressway> {
+/**
+ * A straight mountain road along +x on a slope rising by rise per metre towards +z (left of the
+ * road), sampled every 25 m.
+ */
+function crossSlope(furniture: RoadFurniture, rise = 1, samples = 5,
+  floorAt?: (x: number, z: number) => number,
+  groundAt: (x: number, z: number) => number = (_x, z) => 50 + z * rise,
+): ReturnType<typeof buildExpressway> {
   const doc = {
     version: 1,
     section_types: { '0': 'road', '1': 'tunnel', '2': 'viaduct', '3': 'gallery' },
@@ -31,8 +39,8 @@ function crossSlope(furniture: RoadFurniture): ReturnType<typeof buildExpressway
       {
         id: 9,
         kind: 'mountain',
-        points: [0, 1, 2, 3, 4].map((k) => [2000 + k * 25, 0, 50]),
-        section: [0, 0, 0, 0, 0],
+        points: Array.from({ length: samples }, (_, k) => [2000 + k * 25, 0, 50]),
+        section: new Array(samples).fill(0),
       },
     ],
     tunnels: [],
@@ -40,10 +48,21 @@ function crossSlope(furniture: RoadFurniture): ReturnType<typeof buildExpressway
   };
   return buildExpressway(parseCollageRoads(doc), {
     bay: BAY,
-    groundAt: (_x, z) => 50 + z,
+    groundAt,
+    floorAt,
     localRank: -1,
     furniture,
   });
+}
+
+/** x of the vertices of a kind (ROAD_KIND or > 0 for asphalt), deduplicated, sorted. */
+function stationsOf(built: ReturnType<typeof buildExpressway>, kind: number): number[] {
+  const xs = new Set<number>();
+  for (let v = 0; v < built.road.length / 3; v += 1) {
+    const k = built.road[v * 3 + 2];
+    if (kind > 0 ? k > 0 : k === kind) xs.add(Math.round(built.positions[v * 3]));
+  }
+  return [...xs].sort((p, q) => p - q);
 }
 
 describe('far road detail', () => {
@@ -90,6 +109,45 @@ describe('far road detail', () => {
     expect(guardTop).toBeCloseTo(deckTop + EXPRESSWAY.parapetM, 1);
   });
 
+  it('cuts a moderate slope too, the face no higher than the slope behind it', () => {
+    // About 22 degrees: the ground 4 m out is barely above the lifted road top, 8 m out it is.
+    const built = crossSlope('full', 0.4);
+    const half = EXPRESSWAY.mountainWidthM / 2;
+    const behind = 50 + (half + EXPRESSWAY.cutRowsM[1]) * 0.4 + EXPRESSWAY.cutLiftM;
+    let rock = 0;
+    for (let v = 0; v < built.road.length / 3; v += 1) {
+      if (built.road[v * 3 + 2] !== ROAD_KIND.rock) continue;
+      rock += 1;
+      expect(built.positions[v * 3 + 1]).toBeLessThanOrEqual(behind + 1e-3);
+    }
+    expect(rock).toBeGreaterThan(0);
+    expect(stationsOf(crossSlope('full', 0.15), ROAD_KIND.rock)).toEqual([]);
+  });
+
+  it('keeps the stations of a cut on a long straight graded road', () => {
+    // Nine samples on one straight grade collapse to two ribbon stations without furniture.
+    // A bank rising only beside the middle of the run still gets its cut: the run keeps the
+    // stations where the cut starts and ends.
+    const bank = (x: number, z: number): number =>
+      50 + (x > 2060 && x < 2140 ? Math.max(z - 4.5, 0) : 0);
+    expect(stationsOf(crossSlope('none', 0, 9, undefined, bank), 1)).toEqual([2000, 2200]);
+    const full = crossSlope('full', 0, 9, undefined, bank);
+    const cut = stationsOf(full, ROAD_KIND.rock);
+    expect(cut.length).toBeGreaterThanOrEqual(2);
+    for (const x of cut) expect(x > 2060 && x < 2140).toBe(true);
+  });
+
+  it('takes wall feet down to the lowest drawn ground', () => {
+    // Downhill (-z) the raster lies 1:1 lower; the coarse rendered tiles lie 6 m under that.
+    const deep = crossSlope('none', 1, 5, (_x, z) => 50 + z - 6);
+    const shallow = crossSlope('none', 1, 5);
+    const lowest = (built: ReturnType<typeof buildExpressway>): number =>
+      Math.min(...Array.from({ length: built.positions.length / 3 }, (_, v) =>
+        built.positions[v * 3 + 1]));
+    expect(lowest(deep)).toBeCloseTo(lowest(shallow) - 6, 3);
+    expect(deep.indices.length).toBe(shallow.indices.length);
+  });
+
   it('builds neither walls nor cuts without furniture (the low tier), fewer when lite', () => {
     const plain = crossSlope('none');
     const lite = crossSlope('lite');
@@ -119,6 +177,20 @@ describe('ground clumps', () => {
     const few = placeClumps(500, 500, { ...flat, max: 10 });
     expect(few.length / CLUMP_STRIDE).toBe(10);
     expect(Array.from(few)).toEqual(Array.from(a.slice(0, 10 * CLUMP_STRIDE)));
+  });
+
+  it('gives the same clumps from a cache, and drops cells that fell out of reach', () => {
+    const cache: ClumpCache = new Map();
+    expect(Array.from(placeClumps(500, 500, flat, cache))).toEqual(
+      Array.from(placeClumps(500, 500, flat)));
+    let sampled = 0;
+    const counting = { ...flat, heightAt: () => { sampled += 1; return 20; } };
+    expect(Array.from(placeClumps(500, 500, counting, cache))).toEqual(
+      Array.from(placeClumps(500, 500, flat)));
+    expect(sampled).toBe(0);
+    placeClumps(5000, 500, flat, cache);
+    expect(cache.has(cellKey(Math.floor(500 / flat.cellM), Math.floor(500 / flat.cellM))))
+      .toBe(false);
   });
 
   it('keeps each clump in its spot as the camera moves', () => {

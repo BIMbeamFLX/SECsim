@@ -104,10 +104,10 @@ export const BACKDROP_TIERS: Record<
     furniture: 'none' },
   medium: { houses: 4200, puffs: 620, atlas: 512, lights: 16000, localRank: 2,
     detail: { shadowSteps: 6, fineGullies: true },
-    clumps: { max: 1500, radiusM: 220, cellM: 8 }, furniture: 'lite' },
+    clumps: { max: 1200, radiusM: 200, cellM: 7.5 }, furniture: 'lite' },
   high: { houses: 9000, puffs: 1000, atlas: 512, lights: 30000, localRank: 3,
     detail: { shadowSteps: 8, fineGullies: true },
-    clumps: { max: 3000, radiusM: 320, cellM: 7.5 }, furniture: 'full' },
+    clumps: { max: 2600, radiusM: 280, cellM: 7 }, furniture: 'full' },
 };
 /** Clumps keep this far from the bay edge, and from road edges (the rock cuts lie there). */
 const CLUMP_CLEAR_M = { bay: 120, road: 7 } as const;
@@ -175,10 +175,13 @@ float rdDash(float s, float period, float duty, float fw) {
 /**
  * GLSL after color_fragment: asphalt (vRoad.z = half width > 0) gets aggregate, patches, tyre
  * tracks, dusty edges and worn paint: edge lines, and a dashed centre line on two-lane roads
- * (a double solid one on the wide expressway). Rock cuts (vRoad.z < 0) get basalt banks with
- * joints, tuff and moss; concrete and walls stains. Detail fades with the pixel size.
+ * (a double solid one on the wide expressway). Rock cuts (vRoad.z < 0) get broken basalt
+ * blocks, fractures, scoria beds, stains and moss, and set rdTilt (a tilt of the normal, world
+ * space, per block and for the rough surface); concrete and walls stains. Detail fades with
+ * the pixel size.
  */
 const ROAD_SURFACE_GLSL = /* glsl */ `
+vec3 rdTilt = vec3(0.0);
 {
   vec3 rp = vRdWorld;
   float kind = vRoad.z;
@@ -212,26 +215,60 @@ const ROAD_SURFACE_GLSL = /* glsl */ `
     float paint = max(lineEdge, centre) * (0.3 + 0.7 * fresh);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.56, 0.55, 0.5), paint * 0.85);
   } else if (kind < -0.5) {
-    // Basalt cut: blocks of grey rock between irregular joints (columns across the face, beds
-    // along it), each block its own tone; a red-brown tuff bed now and then, moss in places.
+    // Basalt cut, laid out along the road (vRoad.x) and up the face, so nothing smears where
+    // the cut turns: broken columns and blocks (Voronoi cells, taller than wide, strongly
+    // warped), each its own tone and facet tilt (rdTilt) so the face catches the light like
+    // broken rock; only some cell edges open as dark fractures, so it never reads as a laid
+    // wall. Lava beds with thin red-brown scoria between some of them, pitted grain, dark water
+    // stains running down, moss and ferns in places.
     float fw = length(fwidth(rp));
-    float sharp = 1.0 - smoothstep(0.06, 0.35, fw);
-    vec2 warp = vec2(secNoise3(rp / 2.3), secNoise3(rp / 2.3 + 5.0)) - 0.5;
-    float layer = rp.y + (secNoise2(rp.xz / 37.0) - 0.5) * 7.0;
-    float u = (rp.x * 0.8 + rp.z * 0.6) / 1.5 + warp.x * 0.9;
-    float v = layer / 1.05 + warp.y * 0.5;
-    vec2 cell = floor(vec2(u, v));
-    float joints = max(smoothstep(0.88, 0.97, fract(u)), smoothstep(0.9, 0.98, fract(v))) * sharp;
-    float block = secHash12(cell + 17.0);
-    float grain = secNoise3(rp / 1.3) * 0.6 + secNoise3(rp / 0.45) * 0.4;
-    vec3 rock = diffuseColor.rgb * (0.7 + 0.5 * block) * (0.8 + 0.4 * grain);
-    float bed = fract(layer / 13.0);
-    float tuff = smoothstep(0.66, 0.72, bed) * (1.0 - smoothstep(0.8, 0.86, bed)) *
-      smoothstep(0.45, 0.65, secNoise2(rp.xz / 60.0));
-    rock = mix(rock, vec3(0.1, 0.05, 0.03) * (0.8 + 0.4 * grain), tuff * 0.6);
-    float moss = smoothstep(0.66, 0.8, secNoise3(rp / 2.2 + 4.0));
-    rock = mix(rock, vec3(0.025, 0.045, 0.018), moss * 0.5);
-    diffuseColor.rgb = rock * (1.0 - 0.6 * joints);
+    float sharp = 1.0 - smoothstep(0.05, 0.3, fw);
+    float s = vRoad.x;
+    float lift = rp.y + (secNoise2(vec2(s / 23.0, 0.5)) - 0.5) * 3.0;
+    vec2 q = vec2(s / 0.8, lift / 1.5);
+    q += (vec2(secNoise2(q * 0.6 + 3.0), secNoise2(q * 0.6 + 7.0)) - 0.5) * 1.4;
+    vec2 ip = floor(q);
+    vec2 fp = fract(q);
+    float d1 = 8.0;
+    float d2 = 8.0;
+    vec2 id = ip;
+    for (int j = -1; j <= 1; j++) {
+      for (int i = -1; i <= 1; i++) {
+        vec2 g = vec2(float(i), float(j));
+        vec2 o = vec2(secHash12(ip + g), secHash12(ip + g + 19.7)) * 0.8 + 0.1;
+        vec2 r = g + o - fp;
+        float d = dot(r, r);
+        if (d < d1) {
+          d2 = d1;
+          d1 = d;
+          id = ip + g;
+        } else if (d < d2) {
+          d2 = d;
+        }
+      }
+    }
+    float block = secHash12(id + 3.1);
+    float edge = sqrt(d2) - sqrt(d1);
+    float crack = (1.0 - smoothstep(0.0, 0.05, edge)) * step(0.55, secHash12(id + 11.3)) *
+      sharp;
+    float fineGrain = secNoise3(rp / 0.22);
+    float pits = smoothstep(0.62, 0.78, fineGrain) - smoothstep(0.2, 0.32, fineGrain) * 0.6;
+    float lump = secNoise3(rp / 0.8 + 2.0);
+    vec3 rock = diffuseColor.rgb * (0.6 + 0.8 * block) * (0.75 + 0.5 * lump) *
+      (1.0 - 0.12 * pits * sharp);
+    float bedPos = (lift + (lump - 0.5) * 0.8) / 3.4;
+    float bed = fract(bedPos);
+    float scoria = smoothstep(0.78, 0.86, bed) * (1.0 - smoothstep(0.92, 0.99, bed)) *
+      smoothstep(0.45, 0.65, secNoise2(vec2(s / 25.0, floor(bedPos)) + 2.0)) *
+      smoothstep(0.3, 0.6, secNoise2(vec2(s / 5.0, lift / 2.0) + 6.0));
+    rock = mix(rock, vec3(0.06, 0.034, 0.024) * (0.75 + 0.5 * lump), scoria * 0.6);
+    float stain = smoothstep(0.55, 0.8, secNoise2(vec2(s / 0.9, lift / 7.0) + 11.0));
+    rock *= 1.0 - 0.35 * stain;
+    float green = smoothstep(0.62, 0.8, secNoise3(rp / 1.7 + 4.0) + crack * 0.2);
+    rock = mix(rock, vec3(0.022, 0.05, 0.016) * (0.7 + 0.6 * lump), green * 0.7);
+    diffuseColor.rgb = rock * (1.0 - 0.65 * crack);
+    rdTilt = (vec3(secHash12(id + 7.7) - 0.5, (secHash12(id + 1.3) - 0.5) * 0.5,
+      secHash12(id + 5.9) - 0.5) * 1.3 + vec3(lump - 0.5, 0.0, fineGrain - 0.5) * 0.5) * sharp;
   } else {
     // Concrete and stone: weathering stains, darker at the foot.
     float stain = secNoise3(rp / 2.2 + 1.7);
@@ -295,6 +332,9 @@ ${MIST_GLSL}
         'color_fragment',
         wear,
       );
+      // Facets of the rock cut tilt the normal per block.
+      shader.fragmentShader = insertAfter(shader.fragmentShader, 'normal_fragment_maps',
+        'normal = normalize(normal + (viewMatrix * vec4(rdTilt, 0.0)).xyz);');
       shader.fragmentShader = replaceChunk(shader.fragmentShader, 'fog_fragment', fog);
     },
   });
@@ -448,7 +488,7 @@ export function buildIsland(ctx: WorldContext, input: IslandInput): BackdropIsla
       heightAt: (x, z) => renderedHeight(grid, surface, plan, x, z),
       kindAt: clumpKindAt(grid, cover, town, bay, CLUMP_CLEAR_M.bay, nearRoad),
     }));
-    add(clumps.mesh, RENDER_ORDER.island);
+    for (const mesh of clumps.meshes) add(mesh, RENDER_ORDER.island);
   }
   const apronMesh = new Mesh(own(geometryOf(apron.positions, apron.indices)), material);
   apronMesh.name = `backdrop-${kind}-apron`;
