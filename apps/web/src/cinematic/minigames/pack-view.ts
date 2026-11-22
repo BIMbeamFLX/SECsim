@@ -316,6 +316,8 @@ export function createPackView(
         const move = reducedMotion ? 1 : ramp(0, 0.22, since);
         const from = bedRect(item.id);
         flag(node, 'pk-done', item.fate !== 'bed');
+        // The keys leave for the pocket; everything else stays in view (also after a replay).
+        show(node, item.fate !== 'pocket' || since < PACK_HOP_S + 0.62);
         flag(node, 'pk-auto', item.auto && item.fate !== 'bed');
         if (item.id === 'cables' && view.sprung !== (sprung && item.fate === 'case')) {
           view.sprung = sprung && item.fate === 'case';
@@ -369,7 +371,6 @@ export function createPackView(
             place(node, cellX + (tx - cellX) * k, cellY + (ty - cellY) * k - arc, cellW() * 0.9,
               cellH() * 0.9, k * 340);
           }
-          show(node, since < PACK_HOP_S + 0.62);
           continue;
         }
         // The antenna: SLAP, a note, then it leans by the door.
