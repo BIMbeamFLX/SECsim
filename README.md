@@ -124,25 +124,26 @@ corepack pnpm dev                                          # http://localhost:51
 Branch `feat/walkable-bay`. The playable snapshot runs on http://localhost:5231
 (`G:\Github\_secsim-snapshot`, `vite preview`).
 
-Round 7 (2026-11-22) brought:
+Round 8 (2026-11-23) brought:
 
-- **Clouds:** an orographic belt from 800 to 1600 m. Crests and passes thin out, hollows and
-  lee slopes fill, so the summit massif is hidden from the bay. Ground and road mist share one
-  shader, so roads no longer show as dark or chalk lines through the cloud.
-- **Roads:** mountain roads climb in switchbacks at about 12 % on benches cut into the slope,
-  with retaining walls, bridges and galleries (`tools/bake/collage/switchback.py`). Far roads
-  sit on the terrain as it is rendered. Monte to Arieiro is now 16.1 km. The scooter still
-  stays inside the detailed bay; the mountain roads are not drivable yet.
-- **Markers:** soft, depth-tested place beams that fade out between 800 and 1800 m.
-- **Rock:** basalt greys and browns on the backdrop instead of pink faces.
+- **Cloud deck:** one slab marched per pixel (4/6/8 steps on low/medium/high) instead of four
+  shells. Puffs seen from above lose their fold line; ground mist no longer streaks down slopes.
+- **Mountain roads:** worn asphalt with centre line, guard walls on the downhill side, basalt
+  rock cuts on the uphill side, and shrub and tree clumps near the camera (medium and high).
+  Low keeps its road triangle budget.
+- **Beams:** places and the "Your flat" goal share one warm orange, depth-tested light column.
+  Floating grass tufts past the bay grid edge (Socorridos) are gone.
 
+Round 7 brought the orographic cloud belt (800 to 1600 m) that hides the summit massif from the
+bay, switchback mountain roads (`tools/bake/collage/switchback.py`) and basalt rock colours.
 Round 6 brought the cypherpunk pirate tone, asset round 1 in the bay (figures via
 `VITE_ASSET_BASE`, see `docs/ASSETS.md`), sharpening and MSAA, and the front ridge with the
 Poiso pass (`docs/WORLD-COLLAGE.md`).
 
-Checks at the merge: 87 vitest files (1172 tests), 297 pytest tests, typecheck, ruff and
-production build clean; headless Chrome at medium: bay 447, Old Town 287, Monte 445 draw
-calls, 7.8 ms median frame (frame cap, RTX 4080 laptop).
+Checks at the merge: 88 vitest files (1188 tests), 297 pytest tests, typecheck, ruff and
+production build clean; headless Chrome at medium: bay 451, Old Town 296, Monte 448 draw
+calls, 26 to 30 ms median frame, the same as the round 7 build measured alongside (the GPU ran
+slower than in round 7).
 
 ## Artifacts outside the repo
 
