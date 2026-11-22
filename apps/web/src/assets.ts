@@ -1,0 +1,26 @@
+/**
+ * Where the binary assets are served from. Every model, texture, sky and world file is read
+ * relative to the asset base: `assets/` (pipeline output, see tools/assets), `models/` (the few
+ * files still in git) and the baked world data (`world/`, `world-airport/`, `world-collage/`). Code-shipped files such as
+ * `credits.json` stay with the app.
+ *
+ * The base is VITE_ASSET_BASE at build time (an absolute URL of a CDN or server, or a path),
+ * else the app's own base, so a local checkout serves everything from `public/`.
+ */
+
+/** Asset base from a configured value and the app base; always ends with a slash. */
+export function resolveAssetBase(configured: string | undefined, appBase: string): string {
+  const base = configured?.trim() || appBase || './';
+  return base.endsWith('/') ? base : `${base}/`;
+}
+
+/** The asset base of this build. */
+export const ASSET_BASE = resolveAssetBase(
+  import.meta.env.VITE_ASSET_BASE,
+  import.meta.env.BASE_URL,
+);
+
+/** Roster figures and the player figure, installed by tools/assets/own.json. */
+export const ROSTER_DIR = 'assets/models/roster/';
+/** The player figure "Builder" (face repaired, eye glow 12), below the asset base. */
+export const BUILDER_FILE = `${ROSTER_DIR}builder.glb`;

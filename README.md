@@ -92,6 +92,10 @@ corepack pnpm dev                                          # http://localhost:51
 - Client structure: `apps/web/ARCHITECTURE.md`. World data format: `docs/WORLD-FORMAT.md`.
   Assets and licences: `docs/ASSETS.md`; the credits in the game (key C) come from
   `apps/web/public/credits.json`.
+- Assets are not in git: `uv run python -m tools.assets` fetches the downloads,
+  `uv run python -m tools.assets.own --from <folders>` installs the cast and roster figures
+  (`tools/assets/own.json`). `VITE_ASSET_BASE=<url>` builds a client that loads them from an
+  asset server instead of `public/` (`apps/web/ARCHITECTURE.md`, Asset base).
 
 ## What is here
 

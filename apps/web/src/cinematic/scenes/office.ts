@@ -26,6 +26,7 @@ import {
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { CAST, OFFICE_CAST } from '../../npc/cast';
 import { createRng, hash2 } from '../../util/random';
 import type {
   Anchor,
@@ -36,7 +37,7 @@ import type {
 } from '../engine/types';
 import { buildOffice, disposeTree, type OfficeParts } from './office/build';
 import type { CinematicContext } from './office/contract';
-import { type Figure, loadBuilder } from './office/figure';
+import { type Figure, loadBuilder, loadCastFigure } from './office/figure';
 import { rainUniforms } from './office/glass';
 import { createGreyGentlemen, type GreyGentlemen } from './office/grey';
 import { boxAt, instances, type Place, placeMatrix } from './office/kit';
@@ -99,6 +100,11 @@ export const OFFICE_EXPOSURE = 0.9;
 export const OFFICE_CHAIR_URL = 'models/cinematic/office-chair.glb';
 
 const LEAF_COUNT = 14;
+/**
+ * Colleagues nearest the player's desk drawn as seated cast figures typing (the others stay
+ * grey busts), by quality tier. Their hip joint sits at the chair height the player's does.
+ */
+export const DESK_WORKERS = { low: 2, medium: 5, high: 5, hipM: 0.6, towardDeskM: 0.08 } as const;
 /** Light intensities at full level. */
 const HEMI = 0.55;
 const SUN = 1.3;
@@ -157,6 +163,10 @@ export function createOfficeSet(): OfficeSet {
   let player: Figure | null = null;
   let manager: Figure | null = null;
   let scarf: Figure | null = null;
+  /** Seated cast figures that replace the busts of some colleagues. */
+  let workers: { figure: Figure; index: number; y: number; delay: number }[] = [];
+  const replaced = new Set<number>();
+  const hidden = new Matrix4().makeScale(0, 0, 0);
   let chairs: InstancedMesh | null = null;
   let env: WebGLRenderTarget | null = null;
   type ScreenName = 'calendar' | 'itnotice' | 'autoreply' | 'suspended';
@@ -197,6 +207,12 @@ export function createOfficeSet(): OfficeSet {
     if (!parts) return;
     const { torsos, heads, hair, colleagueBase } = parts;
     colleagueBase.forEach((b, i) => {
+      if (replaced.has(i)) {
+        torsos.setMatrixAt(i, hidden);
+        heads.setMatrixAt(i, hidden);
+        hair.setMatrixAt(i, hidden);
+        return;
+      }
       const lift = headLift(shot, t, b.delay);
       const bob = 0.006 * Math.sin(idle * 1.7 + b.phase);
       torsos.setMatrixAt(i, placeMatrix({ ...b.torso, y: b.torso.y + lift + bob }, m));
@@ -207,6 +223,34 @@ export function createOfficeSet(): OfficeSet {
     torsos.instanceMatrix.needsUpdate = true;
     heads.instanceMatrix.needsUpdate = true;
     hair.instanceMatrix.needsUpdate = true;
+    // The seated figures pop up with the busts in shot 3.
+    for (const w of workers) w.figure.object.position.y = w.y + headLift(shot, t, w.delay);
+  }
+
+  /** Colleague indices nearest the player's seat, nearest first. */
+  function nearestColleagues(count: number): number[] {
+    if (!parts) return [];
+    const seat = parts.playerSeat;
+    return parts.colleagueBase
+      .map((b, i) => ({ i, d: Math.hypot(b.torso.x - seat.x, b.torso.z - seat.z) }))
+      .sort((a, b) => a.d - b.d)
+      .slice(0, count)
+      .map((c) => c.i);
+  }
+
+  /** Seat a cast figure at a colleague's desk: hips at chair height, a little towards the desk. */
+  function seatWorker(figure: Figure, index: number): { y: number; delay: number } {
+    const base = parts?.colleagueBase[index];
+    if (!base) return { y: 0, delay: 0 };
+    const yaw = base.torso.yaw ?? 0;
+    const toward = DESK_WORKERS.towardDeskM;
+    const hip = figure.hip.clone().applyAxisAngle(new Vector3(0, 1, 0), yaw);
+    const x = base.torso.x + Math.sin(yaw) * toward - hip.x;
+    const z = base.torso.z + Math.cos(yaw) * toward - hip.z;
+    const y = DESK_WORKERS.hipM - figure.hipHeightM;
+    figure.object.position.set(x, y, z);
+    figure.object.rotation.y = yaw;
+    return { y, delay: base.delay };
   }
 
   /** How far the window plant has given up: a little more after every meeting. */
@@ -363,12 +407,17 @@ export function createOfficeSet(): OfficeSet {
       );
       scarfWork = parts.scarfScreen.map;
 
-      const [chairResult, playerResult, managerResult, scarfResult] = await Promise.allSettled([
-        new GLTFLoader().loadAsync(`${context.baseUrl}${OFFICE_CHAIR_URL}`),
-        loadBuilder(context.baseUrl, true),
-        loadBuilder(context.baseUrl, false, { body: [0.4, 0.41, 0.44], glow: 0x1a1a1a }, 0.7),
-        loadBuilder(context.baseUrl, true, { body: [0.62, 0.62, 0.64], glow: 0x2a2a2a }),
-      ]);
+      const seats = nearestColleagues(DESK_WORKERS[context.quality]);
+      const [chairResult, playerResult, managerResult, scarfResult, ...workerResults] =
+        await Promise.allSettled([
+          new GLTFLoader().loadAsync(`${context.baseUrl}${OFFICE_CHAIR_URL}`),
+          loadBuilder(context.baseUrl, true),
+          loadBuilder(context.baseUrl, false, { body: [0.4, 0.41, 0.44], glow: 0x1a1a1a }, 0.7),
+          loadBuilder(context.baseUrl, true, { body: [0.62, 0.62, 0.64], glow: 0x2a2a2a }),
+          ...seats.map((_, k) =>
+            loadCastFigure(context.baseUrl, CAST[OFFICE_CAST[k % OFFICE_CAST.length]], 'sit', k),
+          ),
+        ]);
       if (chairResult.status === 'fulfilled') {
         let source: Mesh | null = null;
         chairResult.value.scene.traverse((o) => {
@@ -428,6 +477,14 @@ export function createOfficeSet(): OfficeSet {
           parts.root.add(loop);
         }
       }
+      workerResults.forEach((result, k) => {
+        if (result.status !== 'fulfilled' || !parts) return;
+        const figure = result.value;
+        const index = seats[k];
+        replaced.add(index);
+        workers.push({ figure, index, ...seatWorker(figure, index) });
+        parts.root.add(figure.object);
+      });
       set.seek(cursor.shot, cursor.t);
     },
 
@@ -487,6 +544,7 @@ export function createOfficeSet(): OfficeSet {
       player?.update(dt);
       manager?.update(dt);
       scarf?.update(dt);
+      for (const w of workers) w.figure.update(dt);
       greys?.update(clock);
       poseColleagues(cursor.shot, cursor.t, clock);
       // One tube is dying: it drops out at most once in 1.25 s (never with reduced motion).
@@ -602,9 +660,12 @@ export function createOfficeSet(): OfficeSet {
       player?.dispose();
       manager?.dispose();
       scarf?.dispose();
+      for (const w of workers) w.figure.dispose();
       player = null;
       manager = null;
       scarf = null;
+      workers = [];
+      replaced.clear();
       greys?.dispose();
       greys = null;
       if (parts) {

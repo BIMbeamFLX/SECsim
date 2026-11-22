@@ -15,7 +15,14 @@ describe('parseUrlOptions', () => {
       photo: null,
       hideHud: false,
       post: true,
+      passersby: true,
     });
+  });
+
+  it('turns the passers-by off with ?passersby=0 only', () => {
+    expect(parseUrlOptions('?passersby=0').passersby).toBe(false);
+    expect(parseUrlOptions('?passersby=1').passersby).toBe(true);
+    expect(parseUrlOptions('?quality=low').passersby).toBe(true);
   });
 
   it('reads layers, time, quality, hud and photo', () => {
@@ -72,6 +79,8 @@ describe('layers', () => {
       'roads',
       'vegetation',
       'props',
+      'crowd',
+      'traffic',
       'markers',
     ]);
   });

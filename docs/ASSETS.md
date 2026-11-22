@@ -206,11 +206,13 @@ Gaps:
 
 ## Downloaded
 
-State 2026-11-20. Tool: `tools/assets`. Every file with URL, bytes and sha256 is in
+State 2026-11-22. Tool: `tools/assets`. Every file with URL, bytes and sha256 is in
 `tools/assets/manifest.json`; this table is generated from it. Textures and HDRIs go to
 `apps/web/public/assets/`; the Poly Haven models are build sources for `tools/blender` and go
 to `assets-incoming/polyhaven/models/`, outside `public/`, so they are never shipped. Both
-targets are in `.gitignore`.
+targets are in `.gitignore`. Poly Pizza models (source `polypizza`, Quaternius) have no file
+API: `catalog.POLYPIZZA_MODELS` pins id, file URL, bytes and sha256, and they go to
+`assets-incoming/polypizza/<id>/model.glb`.
 
 | Asset | Kind | Target | Source | Licence | Files | Bytes |
 |---|---|---|---|---|---|---|
@@ -241,7 +243,64 @@ targets are in `.gitignore`.
 | street_lamp_01 | model | `assets-incoming/polyhaven/models/street_lamp/` | https://polyhaven.com/a/street_lamp_01 | CC0-1.0 | 5 | 2166163 |
 | fern_02 | model | `assets-incoming/polyhaven/models/fern/` | https://polyhaven.com/a/fern_02 | CC0-1.0 | 5 | 1146361 |
 | plastic_monobloc_chair_01 | model | `assets-incoming/polyhaven/models/chair/` | https://polyhaven.com/a/plastic_monobloc_chair_01 | CC0-1.0 | 5 | 1952867 |
-| Total | | | | | 96 | 288917423 |
+| crowd_suit_m | model | `assets-incoming/polypizza/JFrLIKqvCH/` | https://poly.pizza/m/JFrLIKqvCH | CC0-1.0 | 1 | 1529248 |
+| crowd_tee_m | model | `assets-incoming/polypizza/kZ3DmIoGip/` | https://poly.pizza/m/kZ3DmIoGip | CC0-1.0 | 1 | 1430660 |
+| crowd_beach_m | model | `assets-incoming/polypizza/DojKLcO34E/` | https://poly.pizza/m/DojKLcO34E | CC0-1.0 | 1 | 1505104 |
+| crowd_hoodie_m | model | `assets-incoming/polypizza/gKLBoRsyKe/` | https://poly.pizza/m/gKLBoRsyKe | CC0-1.0 | 1 | 1456760 |
+| crowd_worker_m | model | `assets-incoming/polypizza/Yg2bQZO6Hj/` | https://poly.pizza/m/Yg2bQZO6Hj | CC0-1.0 | 1 | 1344928 |
+| crowd_hiker_m | model | `assets-incoming/polypizza/5EGWBMpuXq/` | https://poly.pizza/m/5EGWBMpuXq | CC0-1.0 | 1 | 1944116 |
+| crowd_punk_m | model | `assets-incoming/polypizza/BTALZymknF/` | https://poly.pizza/m/BTALZymknF | CC0-1.0 | 1 | 1374172 |
+| crowd_elder_m | model | `assets-incoming/polypizza/mQnGoME1ez/` | https://poly.pizza/m/mQnGoME1ez | CC0-1.0 | 1 | 583416 |
+| crowd_shirt_m | model | `assets-incoming/polypizza/fjHyMd5Wxw/` | https://poly.pizza/m/fjHyMd5Wxw | CC0-1.0 | 1 | 498160 |
+| crowd_sleeves_m | model | `assets-incoming/polypizza/DLptRuewTn/` | https://poly.pizza/m/DLptRuewTn | CC0-1.0 | 1 | 503988 |
+| crowd_shorts_m | model | `assets-incoming/polypizza/HMnuH5geEG/` | https://poly.pizza/m/HMnuH5geEG | CC0-1.0 | 1 | 493196 |
+| crowd_blouse_f | model | `assets-incoming/polypizza/qJ2gsTUBHL/` | https://poly.pizza/m/qJ2gsTUBHL | CC0-1.0 | 1 | 1530616 |
+| crowd_sundress_f | model | `assets-incoming/polypizza/nIItLV9nxS/` | https://poly.pizza/m/nIItLV9nxS | CC0-1.0 | 1 | 1491780 |
+| crowd_hiker_f | model | `assets-incoming/polypizza/ZwF0K7WBmu/` | https://poly.pizza/m/ZwF0K7WBmu | CC0-1.0 | 1 | 1585676 |
+| crowd_punk_f | model | `assets-incoming/polypizza/djXoqejw6w/` | https://poly.pizza/m/djXoqejw6w | CC0-1.0 | 1 | 1474996 |
+| crowd_tee_f | model | `assets-incoming/polypizza/jpKRgGDxhk/` | https://poly.pizza/m/jpKRgGDxhk | CC0-1.0 | 1 | 586108 |
+| crowd_tank_f | model | `assets-incoming/polypizza/XqzeZGB7iU/` | https://poly.pizza/m/XqzeZGB7iU | CC0-1.0 | 1 | 540404 |
+| crowd_dress_f | model | `assets-incoming/polypizza/zMyPlQXBzq/` | https://poly.pizza/m/zMyPlQXBzq | CC0-1.0 | 1 | 481600 |
+| crowd_jacket_f | model | `assets-incoming/polypizza/AQsd9ngvKU/` | https://poly.pizza/m/AQsd9ngvKU | CC0-1.0 | 1 | 510392 |
+| vehicles_taxi | model | `assets-incoming/polypizza/x43lOScTpN/` | https://poly.pizza/m/x43lOScTpN | CC0-1.0 | 1 | 181084 |
+| vehicles_car_suv | model | `assets-incoming/polypizza/xsMtZhBkxL/` | https://poly.pizza/m/xsMtZhBkxL | CC0-1.0 | 1 | 181608 |
+| vehicles_car_sport | model | `assets-incoming/polypizza/1mkmFkAz5v/` | https://poly.pizza/m/1mkmFkAz5v | CC0-1.0 | 1 | 175100 |
+| vehicles_car_coupe | model | `assets-incoming/polypizza/OyqKvX9xNh/` | https://poly.pizza/m/OyqKvX9xNh | CC0-1.0 | 1 | 171300 |
+| vehicles_car_hatch | model | `assets-incoming/polypizza/unqqkULtRU/` | https://poly.pizza/m/unqqkULtRU | CC0-1.0 | 1 | 174320 |
+| vehicles_car_sedan | model | `assets-incoming/polypizza/Cz6yDaUcM9/` | https://poly.pizza/m/Cz6yDaUcM9 | CC0-1.0 | 1 | 164752 |
+| painted_wooden_bench | model | `assets-incoming/polyhaven/models/bench_painted/` | https://polyhaven.com/a/painted_wooden_bench | CC0-1.0 | 5 | 1989639 |
+| planter_box_01 | model | `assets-incoming/polyhaven/models/planter_box/` | https://polyhaven.com/a/planter_box_01 | CC0-1.0 | 5 | 2339417 |
+| planter_pot_clay | model | `assets-incoming/polyhaven/models/planter_pot/` | https://polyhaven.com/a/planter_pot_clay | CC0-1.0 | 5 | 1797158 |
+| potted_plant_04 | model | `assets-incoming/polyhaven/models/potted_plant/` | https://polyhaven.com/a/potted_plant_04 | CC0-1.0 | 5 | 2122625 |
+| exterior_aircon_unit | model | `assets-incoming/polyhaven/models/aircon/` | https://polyhaven.com/a/exterior_aircon_unit | CC0-1.0 | 14 | 7667928 |
+| utility_box_01 | model | `assets-incoming/polyhaven/models/utility_box/` | https://polyhaven.com/a/utility_box_01 | CC0-1.0 | 5 | 1977061 |
+| utility_box_02 | model | `assets-incoming/polyhaven/models/utility_box_wide/` | https://polyhaven.com/a/utility_box_02 | CC0-1.0 | 5 | 2029240 |
+| street_lamp_02 | model | `assets-incoming/polyhaven/models/wall_lamp/` | https://polyhaven.com/a/street_lamp_02 | CC0-1.0 | 5 | 1870246 |
+| outdoor_table_chair_set_01 | model | `assets-incoming/polyhaven/models/cafe_set/` | https://polyhaven.com/a/outdoor_table_chair_set_01 | CC0-1.0 | 8 | 1242380 |
+| rock_07 | model | `assets-incoming/polyhaven/models/rock_a/` | https://polyhaven.com/a/rock_07 | CC0-1.0 | 5 | 2184088 |
+| rock_09 | model | `assets-incoming/polyhaven/models/rock_b/` | https://polyhaven.com/a/rock_09 | CC0-1.0 | 5 | 1964421 |
+| boulder_01 | model | `assets-incoming/polyhaven/models/rock_c/` | https://polyhaven.com/a/boulder_01 | CC0-1.0 | 5 | 5771986 |
+| namaqualand_boulder_05 | model | `assets-incoming/polyhaven/models/rock_d/` | https://polyhaven.com/a/namaqualand_boulder_05 | CC0-1.0 | 5 | 4699992 |
+| ocean_buoy | model | `assets-incoming/polyhaven/models/buoy_light/` | https://polyhaven.com/a/ocean_buoy | CC0-1.0 | 6 | 3027209 |
+| lateral_sea_marker | model | `assets-incoming/polyhaven/models/marker/` | https://polyhaven.com/a/lateral_sea_marker | CC0-1.0 | 5 | 2475579 |
+| lifebuoy | model | `assets-incoming/polyhaven/models/lifebuoy/` | https://polyhaven.com/a/lifebuoy | CC0-1.0 | 5 | 2621498 |
+| wooden_crate_01 | model | `assets-incoming/polyhaven/models/crate_wood_a/` | https://polyhaven.com/a/wooden_crate_01 | CC0-1.0 | 5 | 2277087 |
+| wooden_crate_02 | model | `assets-incoming/polyhaven/models/crate_wood_b/` | https://polyhaven.com/a/wooden_crate_02 | CC0-1.0 | 5 | 2236220 |
+| plastic_crate_02 | model | `assets-incoming/polyhaven/models/crate_fish/` | https://polyhaven.com/a/plastic_crate_02 | CC0-1.0 | 5 | 1838779 |
+| Barrel_02 | model | `assets-incoming/polyhaven/models/barrel_plastic/` | https://polyhaven.com/a/Barrel_02 | CC0-1.0 | 5 | 421518 |
+| barrel_03 | model | `assets-incoming/polyhaven/models/barrel_steel/` | https://polyhaven.com/a/barrel_03 | CC0-1.0 | 5 | 574136 |
+| television_02 | model | `assets-incoming/polyhaven/models/cowork_tv/` | https://polyhaven.com/a/television_02 | CC0-1.0 | 5 | 1239955 |
+| modular_electric_cables | model | `assets-incoming/polyhaven/models/cowork_cables/` | https://polyhaven.com/a/modular_electric_cables | CC0-1.0 | 8 | 6018719 |
+| metal_office_desk | model | `assets-incoming/polyhaven/models/cowork_desk/` | https://polyhaven.com/a/metal_office_desk | CC0-1.0 | 5 | 1606530 |
+| WoodenTable_01 | model | `assets-incoming/polyhaven/models/cowork_work_table/` | https://polyhaven.com/a/WoodenTable_01 | CC0-1.0 | 5 | 554348 |
+| SchoolChair_01 | model | `assets-incoming/polyhaven/models/cowork_school_chair/` | https://polyhaven.com/a/SchoolChair_01 | CC0-1.0 | 5 | 484723 |
+| hanging_industrial_lamp | model | `assets-incoming/polyhaven/models/cowork_hanging_lamp/` | https://polyhaven.com/a/hanging_industrial_lamp | CC0-1.0 | 7 | 3243654 |
+| boombox | model | `assets-incoming/polyhaven/models/cowork_boombox/` | https://polyhaven.com/a/boombox | CC0-1.0 | 7 | 3068296 |
+| projector_screen | model | `assets-incoming/polyhaven/models/cowork_projector_screen/` | https://polyhaven.com/a/projector_screen | CC0-1.0 | 8 | 3108259 |
+| wooden_picnic_table | model | `assets-incoming/polyhaven/models/cowork_picnic_table/` | https://polyhaven.com/a/wooden_picnic_table | CC0-1.0 | 8 | 4308296 |
+| stone_fire_pit | model | `assets-incoming/polyhaven/models/cowork_fire_pit/` | https://polyhaven.com/a/stone_fire_pit | CC0-1.0 | 5 | 2535945 |
+| bananas | model | `assets-incoming/polyhaven/models/bananas/` | https://polyhaven.com/a/bananas | CC0-1.0 | 5 | 2479500 |
+| Total | | | | | 307 | 392607339 |
 
 Derived next to the downloads by `tools.assets` (not in the manifest): texture copies at 1024
 and 512 px (`diff_1024.jpg`, ...), a packed `arm.jpg` for the ambientCG sets, sky copies at
@@ -281,6 +340,19 @@ sha256 of the download). Downloaded by hand (account needed) to
 | sailboat | [Sailboat](https://sketchfab.com/3d-models/sailboat-76d0b1e24be14d2f9a524bfce3001aeb) | Sergei | CC BY 4.0 | 2065844 |
 | ping_pong_table | [Low Poly Ping Pong Table](https://sketchfab.com/3d-models/low-poly-ping-pong-table-541b94352ae443be8e2bfb9de0e80865) | Cyber Sun Studio | CC BY 4.0 | 87840 |
 | street_lamp_b | [Street Lamp](https://sketchfab.com/3d-models/street-lamp-6881aa1e84b047d79860fa9297e05e22) | bez_glaza | CC BY 4.0 | 799564 |
+| exotic_plants | [Exotic Low-Poly Plants Pack](https://sketchfab.com/3d-models/exotic-low-poly-plants-pack-fceb7deeae26441c8b394426568c2cab) | dicramble | CC BY 4.0 | 2124228 |
+| hydrangea | [Hydrangea](https://sketchfab.com/3d-models/hydrangea-d2213888b4974bd8a58a8c82e70a79db) | hui.an.michelle.li | CC BY 4.0 | 859376 |
+| aloe | [Aloe Vera](https://sketchfab.com/3d-models/aloe-vera-039478621559470a9bc8b80e62d916c4) | Aiman.Ghani | CC BY 4.0 | 701812 |
+| yacht_cruiser | [Free Low Poly Yacth](https://sketchfab.com/3d-models/free-low-poly-yacth-fafb7f55aeae460a8dbac92968a9a141) | GameAssetsFin | CC BY 4.0 | 455548 |
+| yacht_large | [Yacht](https://sketchfab.com/3d-models/yacht-0dd451f295d049cea20c17d3ffa87ee3) | Sergei | CC BY 4.0 | 1959720 |
+| gull | [1 seagull](https://sketchfab.com/3d-models/1-seagull-c6017a4c52a544a6a3f8244c80bb9e2c) | vicente betoret ferrero | CC BY 4.0 | 78048 |
+| lighthouse | [Lighthouse, Low Poly](https://sketchfab.com/3d-models/lighthouse-low-poly-8cbfa6920c8e45a9a9abf37adb74dbf8) | FLAREMEDIA | CC BY 4.0 | 109508 |
+| cowork_screen_wall | [retro cyberpunk computer screens](https://sketchfab.com/3d-models/retro-cyberpunk-computer-screens-6fbdcecb1b1e4f41947b4c03b5eed8f9) | ribot02 | CC BY 4.0 | 781616 |
+| cowork_server_rack | [Server Rack](https://sketchfab.com/3d-models/server-rack-62f6779cb7e448b19aaf58544c3c7218) | Spellkaze | CC BY 4.0 | 2216316 |
+| cowork_desktop_pc | [Desktop Computer](https://sketchfab.com/3d-models/desktop-computer-561abc2fc95941609fc7bc6f232895c2) | Tytan | CC BY 4.0 | 1987520 |
+| cowork_laptop | [Laptop - Free Download](https://sketchfab.com/3d-models/laptop-free-download-9eb033212e384f9c94ad3d22e8b4215e) | JonParrish | CC BY 4.0 | 1740904 |
+| cowork_cat | [Toon Cat FREE](https://sketchfab.com/3d-models/toon-cat-free-b2bd1ee7858444bda366110a2d960386) | Omabuarts Studio | CC BY 4.0 | 205288 |
+| skateboard | [Skateboard](https://sketchfab.com/3d-models/skateboard-4bd311032f364db18dafffb866ddb9f3) | Ren (IrenaSantoso) | CC BY 4.0 | 47780 |
 
 ### Built models and credits
 
@@ -292,6 +364,191 @@ sha256 of the download). Downloaded by hand (account needed) to
 - `uv run python -m tools.assets.credits` writes `apps/web/public/credits.json`, shown in the game
   (key C): every used asset with author, licence link, source and changes. `--check` fails if
   the file is out of date.
+
+### Own files: cast and roster figures (`tools/assets/own.json`)
+
+Figures without a public download host: the cast built here (`tools/blender/char_*.py`) and the
+Street-of-SEC roster game builds (`naped_snow/local-models/blossom`, map `game-models.json`).
+Each entry pins path, bytes and sha256; the files live in the gitignored asset folder, later on
+the asset server (`VITE_ASSET_BASE`, see `apps/web/ARCHITECTURE.md`, Asset base). Sources are
+read only, never changed.
+
+```bash
+uv run python -m tools.assets.own --check                      # verify installed files
+uv run python -m tools.assets.own --from <stage> <blossom dir>  # install missing files
+```
+
+A staging folder mirrors `apps/web/public/assets/` (`<stage>/models/cast/...`) or holds files
+named `<sha256>.glb`, as the roster folder does. 18 entries (2026-11-22):
+
+| Path below `assets/models/` | Source | Licence |
+| --- | --- | --- |
+| `roster/builder.glb` | player figure, face repaired by `char_fix_builder.py`, eye glow 12 | own asset of the project owner |
+| `roster/brainorb.glb`, `franchovy.glb` | roster, Old Town flatmates | own asset of the project owner |
+| `roster/bitblitboi.glb`, `shadrach.glb` | roster, harbour flatmates | own asset of the project owner |
+| `cast/cohort-flat/pablo.glb` | `char_cohort_flat.py`, host placeholder | CC0 1.0 (MakeHuman, Quaternius clips) |
+| `cast/workers-locals/*.glb` (12) | `char_workers_locals.py`: office workers, locals | CC0 1.0 (MakeHuman, Quaternius clips) |
+
+Details per figure in `apps/web/public/models/CREDITS.md`.
+
+## Asset round 1 (2026-11-22)
+
+Six groups of built models in `apps/web/public/assets/models/<group>/<set>/` (git-ignored,
+rebuilt by the scripts in `tools/blender/`), each set with `manifest.json` (triangles, files
+with bytes and sha256, licence). Sources: Poly Haven and Poly Pizza through `tools/assets`
+(manifest), Sketchfab by hand (`tools/assets/sketchfab.json`), and three CC0 hand downloads
+credited in `credits.MANUAL_CC0`: the Kenney Car Kit and Watercraft Kit (extract the
+"Models/GLB format" folder of each zip to `assets-incoming/kenney/car-kit/` and
+`assets-incoming/kenney/watercraft-kit/`) and ambientCG Wicker 008 A (the 2K-JPG zip,
+unpacked to `assets-incoming/ambientcg/Wicker008A/`, only baked into the sledge, so it is not
+fetched to `public/`). Licences were read on each source page (2026-11-21 and 2026-11-22).
+No Meshy, no scans, no brands; passers-by are generic figures.
+
+| Group | Content | Build | Sets |
+|---|---|---|---|
+| crowd | Passers-by | `asset_crowd_build.py, asset_crowd_pack.py` | 19 |
+| vehicles | Parked vehicles | `asset_vehicles_build.py, asset_meshopt.mjs` | 10 |
+| street | Street furniture, facade items, planters | `asset_street_build.py, _finish.py` | 33 |
+| harbour | Harbour and coast kit | `asset_harbour_build.py, asset_harbour_pack.py` | 23 |
+| cowork-tech | Cowork tech, Friday barbecue | `asset_devices_build.py, asset_cowork_build.py` | 27 |
+| monte-mercado | Cable car, sledge, market, rideables | `asset_monte_build.py, _pack.py` | 8 |
+
+- `tools/blender/asset_monte_build.py` (with `asset_monte_core.py`) builds the monte-mercado
+  group: cable car gondola and pylon, Monte basket sledge, straw hat, two market stalls, kick
+  scooter (all own builds) and the skateboard (Sketchfab, Ren (IrenaSantoso), CC BY 4.0).
+  Sources: ambientCG Wicker 008 A (CC0, basket weave), Poly Haven Bananas (CC0, decimated).
+  Then `asset_monte_pack.py` compresses every level with meshopt (glTF Transform CLI) into
+  `apps/web/public/assets/models/monte-mercado/` and `asset_monte_sheet.py` renders the
+  contact sheet. Only lod0 carries textures (WebP, at most 512 px).
+- Meshopt groups (crowd, vehicles, harbour, monte-mercado) need the glTF Transform CLI or
+  `asset_meshopt.mjs` (meshoptimizer from the pnpm store); the props-style groups (street,
+  cowork-tech) embed JPEG/PNG and go through `tools/assets/glb.py`.
+- The motor cruiser (Sketchfab, MarkoJantti) is the author's version of 'Low poly boat' by
+  SDC PERFORMANCE (https://sketchfab.com/3d-models/low-poly-boat-1e71ba6166ed49fdbaa508c1e593a386,
+  CC BY 4.0); the credit names both.
+
+| Set | Asset | Source | Licence | Author |
+|---|---|---|---|---|
+| crowd/beach_m | Beach Character | https://poly.pizza/m/DojKLcO34E | CC0 1.0 | Quaternius (Poly Pizza) |
+| crowd/blouse_f | Animated Woman | https://poly.pizza/m/qJ2gsTUBHL | CC0 1.0 | Quaternius (Poly Pizza) |
+| crowd/dress_f | Woman in Dress | https://poly.pizza/m/zMyPlQXBzq | CC0 1.0 | Quaternius (Poly Pizza) |
+| crowd/elder_m | Man in Suit | https://poly.pizza/m/mQnGoME1ez | CC0 1.0 | Quaternius (Poly Pizza) |
+| crowd/hiker_f | Adventurer | https://poly.pizza/m/ZwF0K7WBmu | CC0 1.0 | Quaternius (Poly Pizza) |
+| crowd/hiker_m | Adventurer | https://poly.pizza/m/5EGWBMpuXq | CC0 1.0 | Quaternius (Poly Pizza) |
+| crowd/hoodie_m | Hoodie Character | https://poly.pizza/m/gKLBoRsyKe | CC0 1.0 | Quaternius (Poly Pizza) |
+| crowd/jacket_f | Woman | https://poly.pizza/m/AQsd9ngvKU | CC0 1.0 | Quaternius (Poly Pizza) |
+| crowd/punk_f | Punk | https://poly.pizza/m/djXoqejw6w | CC0 1.0 | Quaternius (Poly Pizza) |
+| crowd/punk_m | Punk | https://poly.pizza/m/BTALZymknF | CC0 1.0 | Quaternius (Poly Pizza) |
+| crowd/shirt_m | Man | https://poly.pizza/m/fjHyMd5Wxw | CC0 1.0 | Quaternius (Poly Pizza) |
+| crowd/shorts_m | Man | https://poly.pizza/m/HMnuH5geEG | CC0 1.0 | Quaternius (Poly Pizza) |
+| crowd/sleeves_m | Man in Long Sleeves | https://poly.pizza/m/DLptRuewTn | CC0 1.0 | Quaternius (Poly Pizza) |
+| crowd/suit_m | Business Man | https://poly.pizza/m/JFrLIKqvCH | CC0 1.0 | Quaternius (Poly Pizza) |
+| crowd/sundress_f | Animated Woman | https://poly.pizza/m/nIItLV9nxS | CC0 1.0 | Quaternius (Poly Pizza) |
+| crowd/tank_f | Woman in Tank Top | https://poly.pizza/m/XqzeZGB7iU | CC0 1.0 | Quaternius (Poly Pizza) |
+| crowd/tee_f | Woman Casual | https://poly.pizza/m/jpKRgGDxhk | CC0 1.0 | Quaternius (Poly Pizza) |
+| crowd/tee_m | Casual Character | https://poly.pizza/m/kZ3DmIoGip | CC0 1.0 | Quaternius (Poly Pizza) |
+| crowd/worker_m | Worker | https://poly.pizza/m/Yg2bQZO6Hj | CC0 1.0 | Quaternius (Poly Pizza) |
+| vehicles/bus_city | City bus | `tools/blender/asset_vehicles_build.py` | own build, licence open (Felix) | SEC Simulator (own build) |
+| vehicles/car_coupe | Sports Car (Cars Pack, SportsCar) | https://poly.pizza/m/OyqKvX9xNh | CC0 1.0 | Quaternius (Poly Pizza) |
+| vehicles/car_hatch | Car (Cars Pack, NormalCar2) | https://poly.pizza/m/unqqkULtRU | CC0 1.0 | Quaternius (Poly Pizza) |
+| vehicles/car_sedan | Car (Cars Pack, NormalCar1) | https://poly.pizza/m/Cz6yDaUcM9 | CC0 1.0 | Quaternius (Poly Pizza) |
+| vehicles/car_sport | Sports Car (Cars Pack, SportsCar2) | https://poly.pizza/m/1mkmFkAz5v | CC0 1.0 | Quaternius (Poly Pizza) |
+| vehicles/car_suv | SUV (Cars Pack) | https://poly.pizza/m/xsMtZhBkxL | CC0 1.0 | Quaternius (Poly Pizza) |
+| vehicles/scooter_parked | Parked scooter | `tools/blender/asset_vehicles_build.py` | own build, licence open (Felix) | SEC Simulator (own build) |
+| vehicles/taxi | Taxi (Cars Pack) | https://poly.pizza/m/x43lOScTpN | CC0 1.0 | Quaternius (Poly Pizza) |
+| vehicles/truck_box | Delivery (Car Kit 3.1) | https://kenney.nl/assets/car-kit | CC0 1.0 | Kenney |
+| vehicles/van | Van (Car Kit 3.1) | https://kenney.nl/assets/car-kit | CC0 1.0 | Kenney |
+| street/aircon | Exterior Aircon Unit | https://polyhaven.com/a/exterior_aircon_unit | CC0 1.0 | Monsta3D (Poly Haven) |
+| street/aircon_rusted | Exterior Aircon Unit (rusted) | https://polyhaven.com/a/exterior_aircon_unit | CC0 1.0 | Monsta3D (Poly Haven) |
+| street/bench_painted | Painted Wooden Bench | https://polyhaven.com/a/painted_wooden_bench | CC0 1.0 | Kirill Sannikov (Poly Haven) |
+| street/bench_street | Street bench | `tools/blender/asset_street_build.py` | MIT (own build) | SEC Simulator (own build) |
+| street/bin_post | Litter bin on a post | `tools/blender/asset_street_build.py` | MIT (own build) | SEC Simulator (own build) |
+| street/bus_shelter | Bus shelter | `tools/blender/asset_street_build.py` | MIT (own build) | SEC Simulator (own build) |
+| street/cafe_chair | Outdoor Table Chair Set 01 (chair) | https://polyhaven.com/a/outdoor_table_chair_set_01 | CC0 1.0 | James Ray Cock (Poly Haven) |
+| street/cafe_table | Outdoor Table Chair Set 01 (table) | https://polyhaven.com/a/outdoor_table_chair_set_01 | CC0 1.0 | James Ray Cock (Poly Haven) |
+| street/container | Waste container 1100 l | `tools/blender/asset_street_build.py` | MIT (own build) | SEC Simulator (own build) |
+| street/ecoponto | Recycling bells (paper, packaging, glass) | `tools/blender/asset_street_build.py` | MIT (own build) | SEC Simulator (own build) |
+| street/kiosk | Kiosk for papers and ice cream | `tools/blender/asset_street_build.py` | MIT (own build) | SEC Simulator (own build) |
+| street/planter_agave | Clay pot with agave | https://polyhaven.com/a/planter_pot_clay + `tools/blender/asset_street_build.py` | CC0 1.0 + MIT (own build) | Amal Kumar (Poly Haven); SEC Simulator (own build) |
+| street/planter_aloe | Clay pot with aloe | https://polyhaven.com/a/planter_pot_clay + https://sketchfab.com/3d-models/aloe-vera-039478621559470a9bc8b80e62d916c4 | CC0 1.0 + CC BY 4.0 | Amal Kumar (Poly Haven); Aiman.Ghani (Sketchfab) |
+| street/planter_box_hydrangea | Planter box with hydrangea | https://polyhaven.com/a/planter_box_01 + https://sketchfab.com/3d-models/hydrangea-d2213888b4974bd8a58a8c82e70a79db | CC0 1.0 + CC BY 4.0 | James Ray Cock (Poly Haven); hui.an.michelle.li (Sketchfab) |
+| street/planter_fatsia | Clay pot with fatsia | https://polyhaven.com/a/planter_pot_clay + https://sketchfab.com/3d-models/exotic-low-poly-plants-pack-fceb7deeae26441c8b394426568c2cab | CC0 1.0 + CC BY 4.0 | Amal Kumar (Poly Haven); dicramble (Sketchfab) |
+| street/planter_strelitzia | Clay pot with bird of paradise | https://polyhaven.com/a/planter_pot_clay + https://sketchfab.com/3d-models/exotic-low-poly-plants-pack-fceb7deeae26441c8b394426568c2cab | CC0 1.0 + CC BY 4.0 | Amal Kumar (Poly Haven); dicramble (Sketchfab) |
+| street/potted_plant_small | Potted Plant 04 | https://polyhaven.com/a/potted_plant_04 | CC0 1.0 | James Ray Cock (Poly Haven) |
+| street/sign_bus_stop | Bus stop sign | `tools/blender/asset_street_build.py` | MIT (own build) | SEC Simulator (own build) |
+| street/sign_no_entry | No entry sign | `tools/blender/asset_street_build.py` | MIT (own build) | SEC Simulator (own build) |
+| street/sign_one_way | One-way street sign | `tools/blender/asset_street_build.py` | MIT (own build) | SEC Simulator (own build) |
+| street/sign_parking | Parking sign | `tools/blender/asset_street_build.py` | MIT (own build) | SEC Simulator (own build) |
+| street/sign_pedestrian_zone | Pedestrian zone sign | `tools/blender/asset_street_build.py` | MIT (own build) | SEC Simulator (own build) |
+| street/sign_stop | Stop sign | `tools/blender/asset_street_build.py` | MIT (own build) | SEC Simulator (own build) |
+| street/sign_yield | Give way sign | `tools/blender/asset_street_build.py` | MIT (own build) | SEC Simulator (own build) |
+| street/utility_box | Utility Box 01 | https://polyhaven.com/a/utility_box_01 | CC0 1.0 | James Ray Cock (Poly Haven) |
+| street/utility_box_wide | Utility Box 02 | https://polyhaven.com/a/utility_box_02 | CC0 1.0 | James Ray Cock (Poly Haven) |
+| street/wall_lamp | Street Lamp 02 | https://polyhaven.com/a/street_lamp_02 | CC0 1.0 | Josh Dean (Poly Haven) |
+| street/wheelie_bin | Wheelie bin 240 l | `tools/blender/asset_street_build.py` | MIT (own build) | SEC Simulator (own build) |
+| street/veg/agave | Agave | `tools/blender/asset_street_build.py` | MIT (own build) | SEC Simulator (own build) |
+| street/veg/aloe | Aloe | https://sketchfab.com/3d-models/aloe-vera-039478621559470a9bc8b80e62d916c4 | CC BY 4.0 | Aiman.Ghani (Sketchfab) |
+| street/veg/fatsia | Fatsia | https://sketchfab.com/3d-models/exotic-low-poly-plants-pack-fceb7deeae26441c8b394426568c2cab | CC BY 4.0 | dicramble (Sketchfab) |
+| street/veg/hydrangea | Hydrangea | https://sketchfab.com/3d-models/hydrangea-d2213888b4974bd8a58a8c82e70a79db | CC BY 4.0 | hui.an.michelle.li (Sketchfab) |
+| street/veg/strelitzia | Bird of paradise | https://sketchfab.com/3d-models/exotic-low-poly-plants-pack-fceb7deeae26441c8b394426568c2cab | CC BY 4.0 | dicramble (Sketchfab) |
+| harbour/barrel_plastic | Barrel 02 | https://polyhaven.com/a/Barrel_02 | CC0 1.0 | Jorge Camacho (Poly Haven) |
+| harbour/barrel_steel | Barrel 03 | https://polyhaven.com/a/barrel_03 | CC0 1.0 | Serhii Khromov (Poly Haven) |
+| harbour/buoy_light | Ocean Buoy | https://polyhaven.com/a/ocean_buoy | CC0 1.0 | Mateusz Sadek (Poly Haven) |
+| harbour/crate_fish | Plastic Crate 02 | https://polyhaven.com/a/plastic_crate_02 | CC0 1.0 | Fabi_G (Poly Haven) |
+| harbour/crate_wood_a | Wooden Crate 01 | https://polyhaven.com/a/wooden_crate_01 | CC0 1.0 | James Ray Cock (Poly Haven) |
+| harbour/crate_wood_b | Wooden Crate 02 | https://polyhaven.com/a/wooden_crate_02 | CC0 1.0 | James Ray Cock, Jurita Burger (Poly Haven) |
+| harbour/dinghy | Watercraft Kit: boat-row-small | https://kenney.nl/assets/watercraft-kit | CC0 1.0 | Kenney |
+| harbour/gull | 1 seagull | https://sketchfab.com/3d-models/1-seagull-c6017a4c52a544a6a3f8244c80bb9e2c | CC BY 4.0 | vicente betoret ferrero (Sketchfab) |
+| harbour/harbour_light_green | Harbour light, green | `tools/blender/asset_vehicles_build.py` | own | SEC Simulator (own build) |
+| harbour/harbour_light_red | Harbour light, red | `tools/blender/asset_vehicles_build.py` | own | SEC Simulator (own build) |
+| harbour/lifebuoy_stand | Lifebuoy | https://polyhaven.com/a/lifebuoy | CC0 1.0 | Hank Kaamura (Poly Haven) |
+| harbour/lighthouse | Lighthouse, Low Poly | https://sketchfab.com/3d-models/lighthouse-low-poly-8cbfa6920c8e45a9a9abf37adb74dbf8 | CC BY 4.0 | FLAREMEDIA (Sketchfab) |
+| harbour/marker_port | Lateral Sea Marker | https://polyhaven.com/a/lateral_sea_marker | CC0 1.0 | James Ray Cock, Kuutti Siitonen (Poly Haven) |
+| harbour/marker_starboard | Lateral Sea Marker | https://polyhaven.com/a/lateral_sea_marker | CC0 1.0 | James Ray Cock, Kuutti Siitonen (Poly Haven) |
+| harbour/mooring_buoy | Mooring buoy | `tools/blender/asset_vehicles_build.py` | own | SEC Simulator (own build) |
+| harbour/motorboat_small | Watercraft Kit: boat-speed-a | https://kenney.nl/assets/watercraft-kit | CC0 1.0 | Kenney |
+| harbour/rock_a | Rock 07 | https://polyhaven.com/a/rock_07 | CC0 1.0 | Jenelle van Heerden (Poly Haven) |
+| harbour/rock_b | Rock 09 | https://polyhaven.com/a/rock_09 | CC0 1.0 | Jenelle van Heerden (Poly Haven) |
+| harbour/rock_c | Boulder 01 | https://polyhaven.com/a/boulder_01 | CC0 1.0 | Rico Cilliers (Poly Haven) |
+| harbour/rock_d | Namaqualand Boulder 05 | https://polyhaven.com/a/namaqualand_boulder_05 | CC0 1.0 | Jenelle van Heerden, Dario Barresi (Poly Haven) |
+| harbour/tetrapod | Tetrapod armour unit | `tools/blender/asset_vehicles_build.py` | own | SEC Simulator (own build) |
+| harbour/yacht_cruiser | Free Low Poly Yacth | https://sketchfab.com/3d-models/free-low-poly-yacth-fafb7f55aeae460a8dbac92968a9a141 | CC BY 4.0 | GameAssetsFin (Sketchfab) |
+| harbour/yacht_large | Yacht | https://sketchfab.com/3d-models/yacht-0dd451f295d049cea20c17d3ffa87ee3 | CC BY 4.0 | Sergei (Sketchfab) |
+| cowork-tech/barrel_grill | Oil drum barbecue | `tools/blender/asset_devices_build.py` | MIT (own build) | SEC Simulator (own build) |
+| cowork-tech/boombox | Boombox | https://polyhaven.com/a/boombox | CC0 1.0 | Thomas Paul Mouilleron (Poly Haven) |
+| cowork-tech/cable_bundle | Hanging cable bundle, 3 m span | `tools/blender/asset_devices_build.py` | MIT (own build) | SEC Simulator (own build) |
+| cowork-tech/cable_run | Modular Electric Cables (double cable run) | https://polyhaven.com/a/modular_electric_cables | CC0 1.0 | Kuutti Siitonen (Poly Haven) |
+| cowork-tech/cat | Toon Cat FREE | https://sketchfab.com/3d-models/toon-cat-free-b2bd1ee7858444bda366110a2d960386 | CC BY 4.0 | Omabuarts Studio (Sketchfab) |
+| cowork-tech/desk | Metal Office Desk | https://polyhaven.com/a/metal_office_desk | CC0 1.0 | Ulan Cabanilla (Poly Haven) |
+| cowork-tech/desktop_pc | Desktop Computer | https://sketchfab.com/3d-models/desktop-computer-561abc2fc95941609fc7bc6f232895c2 | CC BY 4.0 | Tytan (Sketchfab) |
+| cowork-tech/fire_pit | Stone Fire Pit | https://polyhaven.com/a/stone_fire_pit | CC0 1.0 | Sebastian Platen (Poly Haven) |
+| cowork-tech/hanging_lamp | Hanging Industrial Lamp | https://polyhaven.com/a/hanging_industrial_lamp | CC0 1.0 | Kuutti Siitonen (Poly Haven) |
+| cowork-tech/junction_box | Modular Electric Cables (junction box) | https://polyhaven.com/a/modular_electric_cables | CC0 1.0 | Kuutti Siitonen (Poly Haven) |
+| cowork-tech/laptop | Laptop | Free Download | https://sketchfab.com/3d-models/laptop-free-download-9eb033212e384f9c94ad3d22e8b4215e | CC BY 4.0 | JonParrish (Sketchfab) |
+| cowork-tech/lora_antenna | LoRa antenna on a mast clamp (generic) | `tools/blender/asset_devices_build.py` | MIT (own build) | SEC Simulator (own build) |
+| cowork-tech/low_table | Wooden Table 01 | https://polyhaven.com/a/WoodenTable_01 | CC0 1.0 | Ethan Place (Poly Haven) |
+| cowork-tech/mesh_radio | Pocket mesh radio (generic) | `tools/blender/asset_devices_build.py` | MIT (own build) | SEC Simulator (own build) |
+| cowork-tech/miner | Open-source mining board (generic) | `tools/blender/asset_devices_build.py` | MIT (own build) | SEC Simulator (own build) |
+| cowork-tech/node | Bitcoin node: mini PC and external drive (generic) | `tools/blender/asset_devices_build.py` | MIT (own build) | SEC Simulator (own build) |
+| cowork-tech/picnic_table | Wooden Picnic Table | https://polyhaven.com/a/wooden_picnic_table | CC0 1.0 | Ulan Cabanilla (Poly Haven) |
+| cowork-tech/projector_screen | Projector Screen | https://polyhaven.com/a/projector_screen | CC0 1.0 | PeterM (Poly Haven) |
+| cowork-tech/router | Home router with four antennas (generic) | `tools/blender/asset_devices_build.py` | MIT (own build) | SEC Simulator (own build) |
+| cowork-tech/sbc | Single board computer (generic) | `tools/blender/asset_devices_build.py` | MIT (own build) | SEC Simulator (own build) |
+| cowork-tech/school_chair | School Chair 01 | https://polyhaven.com/a/SchoolChair_01 | CC0 1.0 | Ethan Place (Poly Haven) |
+| cowork-tech/screen_wall | retro cyberpunk computer screens | https://sketchfab.com/3d-models/retro-cyberpunk-computer-screens-6fbdcecb1b1e4f41947b4c03b5eed8f9 | CC BY 4.0 | ribot02 (Sketchfab) |
+| cowork-tech/server_rack | Server Rack | https://sketchfab.com/3d-models/server-rack-62f6779cb7e448b19aaf58544c3c7218 | CC BY 4.0 | Spellkaze (Sketchfab) |
+| cowork-tech/signer | Hardware signing device (generic) | `tools/blender/asset_devices_build.py` | MIT (own build) | SEC Simulator (own build) |
+| cowork-tech/solar_panel | Small solar panel on a stand (generic) | `tools/blender/asset_devices_build.py` | MIT (own build) | SEC Simulator (own build) |
+| cowork-tech/tv | Television 02 | https://polyhaven.com/a/television_02 | CC0 1.0 | Benny Weimer (Poly Haven) |
+| cowork-tech/wall_socket | Modular Electric Cables (four sockets) | https://polyhaven.com/a/modular_electric_cables | CC0 1.0 | Kuutti Siitonen (Poly Haven) |
+| monte-mercado/gondola | Cable car gondola, 8 seats | `tools/blender/asset_monte_build.py` | MIT (own build) | SEC Simulator (own build) |
+| monte-mercado/kick_scooter | Kick scooter | `tools/blender/asset_monte_build.py` | MIT (own build) | SEC Simulator (own build) |
+| monte-mercado/market_stall_a | Market stall, fruit, red and white awning | `tools/blender/asset_monte_build.py` + https://polyhaven.com/a/bananas | MIT (own build) + CC0 1.0 | SEC Simulator (own build); Alexander Shulha (Poly Haven) |
+| monte-mercado/market_stall_b | Market stall, vegetables, green and cream awning | `tools/blender/asset_monte_build.py` + https://polyhaven.com/a/bananas | MIT (own build) + CC0 1.0 | SEC Simulator (own build); Alexander Shulha (Poly Haven) |
+| monte-mercado/pylon | Cable car pylon, tube tower with roller batteries | `tools/blender/asset_monte_build.py` | MIT (own build) | SEC Simulator (own build) |
+| monte-mercado/skateboard | Skateboard | https://sketchfab.com/3d-models/skateboard-4bd311032f364db18dafffb866ddb9f3 | CC BY 4.0 | Ren (IrenaSantoso) (Sketchfab) |
+| monte-mercado/sledge | Monte basket sledge (carro de cesto) | `tools/blender/asset_monte_build.py` + https://ambientcg.com/view?id=Wicker008A | MIT (own build) + CC0 1.0 | SEC Simulator (own build); ambientCG |
+| monte-mercado/straw_hat | Straw boater of the sledge drivers | `tools/blender/asset_monte_build.py` | MIT (own build) | SEC Simulator (own build) |
 
 ## Source comparison (2026-11-20)
 

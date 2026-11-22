@@ -1,4 +1,5 @@
 import { Group } from 'three';
+import { ASSET_BASE } from '../../assets';
 import type { Layer, WorldContext } from '../context';
 import { worldBaseUrl } from '../load';
 import {
@@ -30,7 +31,7 @@ export function createBackdropLayer(): Layer {
   if (typeof window !== 'undefined') {
     const search = window.location.search;
     const world = new URLSearchParams(search).get('world');
-    if (preferredIsland(search) === 'collage' && !world) prefetchCollage(import.meta.env.BASE_URL);
+    if (preferredIsland(search) === 'collage' && !world) prefetchCollage(ASSET_BASE);
   }
   let root: Group | null = null;
   let scene: WorldContext['scene'] | null = null;

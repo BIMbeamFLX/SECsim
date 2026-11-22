@@ -23,21 +23,36 @@ The decals on the scooter (Bitcoin sign, number plate "21M") are drawn at runtim
 
 ## Characters
 
+Paths are below the asset base. `models/` files are in git; `assets/models/` files are pipeline
+output, pinned by sha256 in `tools/assets/own.json` and installed with
+`uv run python -m tools.assets.own --from <staging folders>` (not committed).
+
 | File | Figure | Source | License | Changes |
 | --- | --- | --- | --- | --- |
-| `builder.glb` | Player figure "Builder" | Street-of-SEC avatar pipeline | own asset of the project owner | none |
-| `gigi.glb` | NPC "Gigi" | Street-of-SEC avatar pipeline | own asset of the project owner | none |
-| `builder.glb` | NPC "Pablo" (stand-in) | same file as the player figure | own asset of the project owner | recoloured at runtime (`src/npc/data.ts`) |
-| `brainorb.glb` | Flatmate "BrainOrb" | Street-of-SEC roster, game build (`naped_snow/local-models/blossom`, sha256 `9bf562a6…`) | own asset of the project owner | none; unrigged body, floats and bobs at runtime |
-| `franchovy.glb` | Flatmate "Franchovy" | Street-of-SEC roster, game build (`naped_snow/local-models/blossom`, sha256 `93db9863…`) | own asset of the project owner | none |
+| `assets/models/roster/builder.glb` | Player figure "Builder" | Street-of-SEC avatar pipeline | own asset of the project owner | face repaired, see note |
+| `models/gigi.glb` | NPC "Gigi" | Street-of-SEC avatar pipeline | own asset of the project owner | none |
+| `assets/models/roster/brainorb.glb` | Flatmate "BrainOrb", Old Town flat | Street-of-SEC roster, game build (`naped_snow/local-models/blossom`, sha256 `9bf562a6…`) | own asset of the project owner | none; unrigged body, floats and bobs at runtime |
+| `assets/models/roster/franchovy.glb` | Flatmate "Franchovy", Old Town flat | Street-of-SEC roster, game build (sha256 `93db9863…`) | own asset of the project owner | none |
+| `assets/models/roster/bitblitboi.glb` | Flatmate "BitBlitBoi", harbour flat | Street-of-SEC roster, game build (sha256 `f5b7c39d…`) | own asset of the project owner | none |
+| `assets/models/roster/shadrach.glb` | Flatmate "Shadrach", harbour flat | Street-of-SEC roster, game build (sha256 `1122c9e8…`) | own asset of the project owner | none |
 
 All figures are the project owner's own assets from the Street-of-SEC avatar pipeline. Gigi,
-BrainOrb and Franchovy are registered there (opt-in). The two flatmate files are copied byte for
-byte from the roster game builds listed in `naped_snow/local-models/game-models.json`. The lines the
-NPC speaks in the game are placeholders, not quotes.
+BrainOrb, Franchovy, BitBlitBoi and Shadrach are registered there (opt-in). The four flatmate
+files are copied byte for byte from the roster game builds listed in
+`naped_snow/local-models/game-models.json`. The lines the NPCs speak in the game are
+placeholders, not quotes.
 
-Pablo, host of the cohort, has no opt-in yet. His figure is the faceless Builder file with a
-sand jacket and pale blue eyes, with no likeness of the person. Replace it once he opts in.
+Note on `builder.glb`, state 2026-11-21: `tools/blender/char_fix_builder.py` repaired the face
+of the original file (sha256 `28a316a8…`, same bytes as
+`PalaceOfCulture/apps/web/public/avatar/imported/builder.glb`). It deletes the shattered Meshy
+face inside the hood and two slivers beside the cheeks, smooths the hood rim and the collar,
+fills the collar with a fabric tube, replaces the flat face disc with a void that fills the
+hood (`Builder_HoodVoid`), lays the eyes onto it (`Builder_Glow_L/R`) and raises their glow
+from 8 to 12 (eye strength 12: Felix has not chosen between the variants yet). Skeleton, clips
+and texture are unchanged.
+
+Pablo, host of the cohort, has no opt-in yet. His figure is an invented cast figure
+(`assets/models/cast/cohort-flat/pablo.glb`, below) with no likeness of the person. Replace it once he opts in.
 
 ## Intro
 
@@ -47,3 +62,58 @@ sand jacket and pale blue eyes, with no likeness of the person. Replace it once 
 
 The licence was read from the download manifest (`assets-incoming/meshy-community/manifest.json`),
 not checked again on the page.
+
+## Cast (`assets/models/cast/`)
+
+Rigged figures of the cast register `src/npc/cast.ts`: 24 game joints, clips idle, walk, run,
+sit and talk, one texture atlas as WebP, meshopt. Every figure is invented. None is modelled on
+a real person. Pablo is a placeholder host without likeness.
+
+| File | Figure | Used as |
+| --- | --- | --- |
+| `assets/models/cast/cohort-flat/pablo.glb` | Pablo, host placeholder, no likeness | NPC at the coworking |
+| `assets/models/cast/workers-locals/office_suit.glb` | grey suit, glasses | built, not used yet (the intro keeps its grey Builder manager) |
+| `assets/models/cast/workers-locals/office_shirt.glb` | light blue shirt | intro desk worker, passer-by |
+| `assets/models/cast/workers-locals/office_blouse.glb` | striped blouse | intro desk worker |
+| `assets/models/cast/workers-locals/office_cardigan.glb` | knit-ribbed jacket | intro desk worker |
+| `assets/models/cast/workers-locals/office_blazer.glb` | blazer suit | intro desk worker, passer-by |
+| `assets/models/cast/workers-locals/office_knit.glb` | grey knit pullover | intro desk worker |
+| `assets/models/cast/workers-locals/fisherman.glb` | fisherman, cap, grey beard | passer-by |
+| `assets/models/cast/workers-locals/market_woman.glb` | Madeiran striped skirt | passer-by |
+| `assets/models/cast/workers-locals/elder_black.glb` | elderly lady in black | passer-by |
+| `assets/models/cast/workers-locals/tourist.glb` | tourist, straw hat | passer-by |
+| `assets/models/cast/workers-locals/waiter.glb` | waiter, white jacket | passer-by |
+| `assets/models/cast/workers-locals/jogger.glb` | jogger | passer-by |
+
+Licence: CC0 1.0 for every part. Sources, state 2026-11-22:
+
+- Bodies (proxies `male1591`, `female1605`), skins, eyes, brows, lashes, hair, suits, shoes:
+  MakeHuman system assets
+  (static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html). The licence
+  page (static.makehumancommunity.org/about/license.html) says "All core assets are shared
+  under Creative Commons, CC0"; the pack manifest lists CC0 for each asset used.
+- Community clothes, each listed as CC0 on its pack page
+  (static.makehumancommunity.org/assets/assetpacks/<pack>.html) and in the pack manifest:
+  shirts01 (`toigo_fisherman_sweater`, `toigo_basic_tucked_t-shirt`,
+  `namuhekam_male_polo_shirt`), pants01 (`toigo_wool_pants`), skirts01
+  (`toigo_long_full_skirt`), dress01 (`toigo_shift_dress`), suits01 (`toigo_female_suit`,
+  `toigo_suit_with_dinner_jacket`), shoes01 (`toigo_ballet_flats`, `toigo_ankle_boots_male`),
+  hats01 (`jujube_newsboy_cap`), hair01 (`rehmanpolanski_hair_bun_brown`), glasses01
+  (`kwnet_at_optical_glasses`), bodyparts05 (`rehmanpolanski_beard_viking`), and the alternative
+  textures `toigo_male_elegant_suit_gray`, `toigo_male_casual_suit_01_teal_shirt_with_black_jeans`
+  (system_clothes_materials01).
+- Note: the file headers of some of these assets (cap, glasses, hair bun, two alternative
+  textures, the .obj of the beard) carry the MakeClothes default line "license AGPL3", while
+  pack page and manifest say CC0. Read as tool boilerplate; open for the project owner.
+- Clips: retargeted from the Quaternius Universal Animation Library, Standard
+  (quaternius.com/packs/universalanimationlibrary.html, "CC0 License"; License.txt in the zip).
+  quaternius.com/license.html shows a newer "Quaternius Asset License v1.0" that forbids
+  redistributing the assets as assets; use in a game is allowed under both.
+- Built with MPFB 2.0.18 (GPL-3.0-or-later, a tool only, not shipped) by
+  `tools/blender/char_cohort_flat.py` and `tools/blender/char_workers_locals.py`; clips tuned
+  by `tools/blender/char_clip_tune.py` (walk upright, a shorter jog with less flight, desk
+  typing at keyboard height); packed by `tools/blender/char_pack.py`.
+- Changes: skeleton reduced to the 24 game joints; garments recoloured, logos painted over,
+  stripes (Madeiran skirt) and straw painted; body and garment faces under other garments
+  removed; accessories modelled in Blender (hoodie hood, cords and pocket, headphones, paint
+  splashes, lanyard with a blank badge); one atlas per figure.

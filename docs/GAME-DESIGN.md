@@ -399,10 +399,10 @@ with opt-in; every line for a real person is fiction and needs that person's rel
 | Pablo | Host 2 | yes | Missing; Felix asks him | none | placeholder host, no likeness |
 | Jin | Organiser (with Gigi and Pablo) | yes | On the Street of SEC roster; roster use approved by Felix | rigged GLB in naped_snow | yes |
 | Weekly captain | One of the 21 participants per week, 6 over the cohort; leads the week, owns the pirate ship for that week (assumption) | mixed | Roster characters approved; others fictional | roster models | yes |
-| BrainOrb | Flatmate, Old Town flat; owns the clanker LGTM, troublemaker, skills library; takes the puzzle props (box, key, coins) | unclear (nym) | Registered on Street of SEC; flatmate role set by Felix 2026-11-22 | In game (`apps/web/public/models/brainorb.glb`), static body without skeleton, floats and bobs | yes |
-| BitBlitBoi | Flatmate, harbour flat; debugger, the "why" hint tier and "Bit, do it" | unclear (nym) | as BrainOrb | rigged GLB in naped_snow | yes |
-| Shadrach | Flatmate, harbour flat; early-net veteran, the "where" hint tier, keeps old copies | unclear (nym) | as BrainOrb | rigged GLB in naped_snow | yes |
-| Franchovy | Flatmate, Old Town flat; SEC chef at the barbecues (assumption), note taker, LLM doubter | unclear (nym) | as BrainOrb | In game (`apps/web/public/models/franchovy.glb`, rigged) | yes |
+| BrainOrb | Flatmate, Old Town flat; owns the clanker LGTM, troublemaker, skills library; takes the puzzle props (box, key, coins) | unclear (nym) | Registered on Street of SEC; flatmate role set by Felix 2026-11-22 | In game (`assets/models/roster/brainorb.glb`, `tools/assets/own.json`), static body without skeleton, floats and bobs | yes |
+| BitBlitBoi | Flatmate, harbour flat; debugger, the "why" hint tier and "Bit, do it" | unclear (nym) | as BrainOrb | In game (`assets/models/roster/bitblitboi.glb`, rigged), on the harbour front at location 4 until the harbour flat exists | yes |
+| Shadrach | Flatmate, harbour flat; early-net veteran, the "where" hint tier, keeps old copies | unclear (nym) | as BrainOrb | In game (`assets/models/roster/shadrach.glb`, rigged), next to BitBlitBoi | yes |
+| Franchovy | Flatmate, Old Town flat; SEC chef at the barbecues (assumption), note taker, LLM doubter | unclear (nym) | as BrainOrb | In game (`assets/models/roster/franchovy.glb`, rigged) | yes |
 | Player | You | — | own Street of SEC avatar via opt-in, else `builder.glb` | `builder.glb` rigged, in game | yes |
 | FLX600 | Cameo (owner's nym) | yes (Felix) | Registered | rigged GLB in naped_snow (not published) | yes |
 | SECrab | Avatar builder in a harbour shed, cameo | no (house character) | not needed | static GLB with one idle clip; no skeleton | yes (static/idle) |

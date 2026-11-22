@@ -209,3 +209,29 @@ def test_gltf_helpers():
     }
     assert list_gltf_uris(gltf) == ["m.bin", "textures/a b.jpg"]
     assert count_gltf_triangles(gltf) == 130
+
+
+def test_validate_manifest_polypizza_model():
+    entry = make_entry(
+        asset="crowd_tee_m",
+        kind="model",
+        source="polypizza",
+        page_url="https://poly.pizza/m/kZ3DmIoGip",
+        url="https://static.poly.pizza/90a9e2d4-053f-42f1-99a2-8f5e1180ea7f.glb",
+        path="assets-incoming/polypizza/kZ3DmIoGip/model.glb",
+    )
+    assert core.validate_manifest([entry]) == []
+    elsewhere = {**entry, "path": "assets-incoming/polyhaven/models/tee/model.glb"}
+    assert core.validate_manifest([elsewhere])
+    assert core.is_allowed_url("https://static.poly.pizza/x.glb")
+
+
+def test_plan_polypizza_model_pins_the_catalog_file():
+    item = {"id": "x43lOScTpN", "url": "https://static.poly.pizza/a.glb", "bytes": 10}
+    entry = core.plan_polypizza_model("vehicles_taxi", item | {"sha256": "0" * 64})
+    assert entry["path"] == "assets-incoming/polypizza/x43lOScTpN/model.glb"
+    assert entry["page_url"] == "https://poly.pizza/m/x43lOScTpN"
+    assert entry["sha256"] == "0" * 64 and entry["bytes"] == 10
+    assert core.validate_manifest([entry]) == []
+    with pytest.raises(ValueError):
+        core.plan_polypizza_model("bad", item | {"id": "../x", "sha256": "0" * 64})

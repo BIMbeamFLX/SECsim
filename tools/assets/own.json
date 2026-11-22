@@ -1,0 +1,164 @@
+[
+  {
+    "asset": "pablo",
+    "path": "apps/web/public/assets/models/cast/cohort-flat/pablo.glb",
+    "source": "own-build",
+    "origin": "tools/blender/char_cohort_flat.py, clips tools/blender/char_clip_tune.py, packed tools/blender/char_pack.py",
+    "license": "CC0-1.0",
+    "bytes": 264964,
+    "sha256": "144b4bcbbd04efdd09e9a8f8ebdaa7f049eaf938dadc2da7f21037df6c1bfaf6"
+  },
+  {
+    "asset": "elder_black",
+    "path": "apps/web/public/assets/models/cast/workers-locals/elder_black.glb",
+    "source": "own-build",
+    "origin": "tools/blender/char_workers_locals.py, clips tools/blender/char_clip_tune.py, packed tools/blender/char_pack.py",
+    "license": "CC0-1.0",
+    "bytes": 302600,
+    "sha256": "eb329b41d979e6898e8869dbfd900868e0059499a030b8ce67d82092c803d777"
+  },
+  {
+    "asset": "fisherman",
+    "path": "apps/web/public/assets/models/cast/workers-locals/fisherman.glb",
+    "source": "own-build",
+    "origin": "tools/blender/char_workers_locals.py, clips tools/blender/char_clip_tune.py, packed tools/blender/char_pack.py",
+    "license": "CC0-1.0",
+    "bytes": 367164,
+    "sha256": "1e2d8fcf3f8a7aadeb975316f0bc0dbe9f99ea4327b475c7596dd525c60dfbf6"
+  },
+  {
+    "asset": "jogger",
+    "path": "apps/web/public/assets/models/cast/workers-locals/jogger.glb",
+    "source": "own-build",
+    "origin": "tools/blender/char_workers_locals.py, clips tools/blender/char_clip_tune.py, packed tools/blender/char_pack.py",
+    "license": "CC0-1.0",
+    "bytes": 305864,
+    "sha256": "930d1521ecf5f41455649a4d6dcb1e2811d9c0a8e7acb957aee4022a88dcec8f"
+  },
+  {
+    "asset": "market_woman",
+    "path": "apps/web/public/assets/models/cast/workers-locals/market_woman.glb",
+    "source": "own-build",
+    "origin": "tools/blender/char_workers_locals.py, clips tools/blender/char_clip_tune.py, packed tools/blender/char_pack.py",
+    "license": "CC0-1.0",
+    "bytes": 299688,
+    "sha256": "c8c765ba73193c5e5279de871483f5d8282c56afcc47e02087cdb5710c7b5957"
+  },
+  {
+    "asset": "office_blazer",
+    "path": "apps/web/public/assets/models/cast/workers-locals/office_blazer.glb",
+    "source": "own-build",
+    "origin": "tools/blender/char_workers_locals.py, clips tools/blender/char_clip_tune.py, packed tools/blender/char_pack.py",
+    "license": "CC0-1.0",
+    "bytes": 299184,
+    "sha256": "1db6170e459271b062449ca176c98c7761e1cd42847821f21ed878908601ca18"
+  },
+  {
+    "asset": "office_blouse",
+    "path": "apps/web/public/assets/models/cast/workers-locals/office_blouse.glb",
+    "source": "own-build",
+    "origin": "tools/blender/char_workers_locals.py, clips tools/blender/char_clip_tune.py, packed tools/blender/char_pack.py",
+    "license": "CC0-1.0",
+    "bytes": 280324,
+    "sha256": "0f55b93f220e46f6b135626612ba07a71e8953f1500cf446369235a1824ac1f2"
+  },
+  {
+    "asset": "office_cardigan",
+    "path": "apps/web/public/assets/models/cast/workers-locals/office_cardigan.glb",
+    "source": "own-build",
+    "origin": "tools/blender/char_workers_locals.py, clips tools/blender/char_clip_tune.py, packed tools/blender/char_pack.py",
+    "license": "CC0-1.0",
+    "bytes": 284324,
+    "sha256": "612afd6a10c5d40c675352ec320f4936eb25056c12ecdf015b9b612196ce4b96"
+  },
+  {
+    "asset": "office_knit",
+    "path": "apps/web/public/assets/models/cast/workers-locals/office_knit.glb",
+    "source": "own-build",
+    "origin": "tools/blender/char_workers_locals.py, clips tools/blender/char_clip_tune.py, packed tools/blender/char_pack.py",
+    "license": "CC0-1.0",
+    "bytes": 325248,
+    "sha256": "02b695cd16eaf5964f410ed674956122323cfbb532e059bd2716a971a984c04e"
+  },
+  {
+    "asset": "office_shirt",
+    "path": "apps/web/public/assets/models/cast/workers-locals/office_shirt.glb",
+    "source": "own-build",
+    "origin": "tools/blender/char_workers_locals.py, clips tools/blender/char_clip_tune.py, packed tools/blender/char_pack.py",
+    "license": "CC0-1.0",
+    "bytes": 252068,
+    "sha256": "8ef5510008d5ad41324dbdb2c9b611c035548e5cc8448a3447a2edcdf1d12c15"
+  },
+  {
+    "asset": "office_suit",
+    "path": "apps/web/public/assets/models/cast/workers-locals/office_suit.glb",
+    "source": "own-build",
+    "origin": "tools/blender/char_workers_locals.py, clips tools/blender/char_clip_tune.py, packed tools/blender/char_pack.py",
+    "license": "CC0-1.0",
+    "bytes": 257544,
+    "sha256": "b7c38fe2b22a1d505a9ecd57272fc987a9fb8bedfa78f51c9f39956534499742"
+  },
+  {
+    "asset": "tourist",
+    "path": "apps/web/public/assets/models/cast/workers-locals/tourist.glb",
+    "source": "own-build",
+    "origin": "tools/blender/char_workers_locals.py, clips tools/blender/char_clip_tune.py, packed tools/blender/char_pack.py",
+    "license": "CC0-1.0",
+    "bytes": 316404,
+    "sha256": "c760dd957b918752063ba9af0f006f870439bf623f679608f18ce5b1f0395685"
+  },
+  {
+    "asset": "waiter",
+    "path": "apps/web/public/assets/models/cast/workers-locals/waiter.glb",
+    "source": "own-build",
+    "origin": "tools/blender/char_workers_locals.py, clips tools/blender/char_clip_tune.py, packed tools/blender/char_pack.py",
+    "license": "CC0-1.0",
+    "bytes": 270852,
+    "sha256": "2dac15a4616615d9074a08b4a726e8e6382124a19508683c616309977e08836b"
+  },
+  {
+    "asset": "bitblitboi",
+    "path": "apps/web/public/assets/models/roster/bitblitboi.glb",
+    "source": "roster",
+    "origin": "Street-of-SEC roster game build, naped_snow/local-models/blossom/<sha256>.glb (id 'bitblitboi' in game-models.json)",
+    "license": "own asset of the project owner",
+    "bytes": 736448,
+    "sha256": "f5b7c39de3ee1018149e67925527d3ed04fd267a0bf05741515b0de5f7cd474c"
+  },
+  {
+    "asset": "brainorb",
+    "path": "apps/web/public/assets/models/roster/brainorb.glb",
+    "source": "roster",
+    "origin": "Street-of-SEC roster game build, naped_snow/local-models/blossom/<sha256>.glb (id 'brainorb' in game-models.json)",
+    "license": "own asset of the project owner",
+    "bytes": 900276,
+    "sha256": "9bf562a69deb8db760e2572a4e010670cf6128360c12952d59c25c2ef9026f9d"
+  },
+  {
+    "asset": "builder",
+    "path": "apps/web/public/assets/models/roster/builder.glb",
+    "source": "own-build",
+    "origin": "face repaired from the Street-of-SEC builder.glb (sha256 28a316a8...) by tools/blender/char_fix_builder.py, eye glow 12",
+    "license": "own asset of the project owner",
+    "bytes": 2112124,
+    "sha256": "d5936070efc7f51fe6c64219e0ae2be6ba4007ddcb703157b1de221253074da4"
+  },
+  {
+    "asset": "franchovy",
+    "path": "apps/web/public/assets/models/roster/franchovy.glb",
+    "source": "roster",
+    "origin": "Street-of-SEC roster game build, naped_snow/local-models/blossom/<sha256>.glb (id 'franchovy' in game-models.json)",
+    "license": "own asset of the project owner",
+    "bytes": 781536,
+    "sha256": "93db986315dbf7114929d8e1b904fb38979e0e05a62107b038bfea3f31d59b3f"
+  },
+  {
+    "asset": "shadrach",
+    "path": "apps/web/public/assets/models/roster/shadrach.glb",
+    "source": "roster",
+    "origin": "Street-of-SEC roster game build, naped_snow/local-models/blossom/<sha256>.glb (id 'shadrach' in game-models.json)",
+    "license": "own asset of the project owner",
+    "bytes": 912040,
+    "sha256": "1122c9e821cb0b5d1119fa4bdbb969dfc578d93c24fcc20330fd406ae4f9a87e"
+  }
+]

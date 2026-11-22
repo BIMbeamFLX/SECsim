@@ -153,6 +153,8 @@ def resolve_catalog(client: httpx.Client) -> tuple[list[Entry], Skipped]:
     polyhaven(catalog.POLYHAVEN_HDRIS, core.plan_polyhaven_hdri)
     ambientcg(catalog.AMBIENTCG_HDRIS, "hdri")
     polyhaven(catalog.POLYHAVEN_MODELS, core.plan_polyhaven_model)
+    for asset, item in catalog.POLYPIZZA_MODELS.items():
+        jobs.append((asset, asset, lambda a=asset, i=item: [core.plan_polypizza_model(a, i)]))
 
     entries: list[Entry] = []
     skipped: Skipped = []

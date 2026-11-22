@@ -20,6 +20,7 @@ import { CONFIG, type Quality } from './config';
 import { createLockin, type LockinDebugApi } from './lockin';
 import { createMinigames, type PingPongDebugApi } from './minigames';
 import { asTablePose } from './minigames/table';
+import { createPassersby, type PasserInfo } from './npc/passersby';
 import { createNpcSystem, type NpcInfo } from './npc/system';
 import { createStory, type Story } from './objectives';
 import { viewYawAwayFrom } from './objectives/logic';
@@ -114,8 +115,12 @@ export interface GameOptions {
   photo?: PhotoPose;
   /** False renders directly, without bloom, grading and ambient occlusion; default true. */
   post?: boolean;
-  /** App base URL for optional assets (texture overrides); default "./". */
+  /** Asset base URL (models, textures, world data; see src/assets.ts); default "./". */
   assetBaseUrl?: string;
+  /** App base URL for code-shipped files (credits.json); default the asset base. */
+  appBaseUrl?: string;
+  /** False leaves out the walking locals (?passersby=0); default true. */
+  passersby?: boolean;
   /** Reports loading steps until the first frame can render without stalls. */
   onProgress?: LoadProgress;
 }
@@ -185,6 +190,8 @@ export interface Game {
   npcs(): NpcInfo[];
   /** Model, clip and loading state of the player figure. */
   avatar(): AvatarInfo;
+  /** Walking locals: cast, route, position and clip; empty with ?passersby=0. */
+  passersby(): PasserInfo[];
   dispose(): void;
 }
 
@@ -363,7 +370,7 @@ export async function createGame(
   // The HUD names the nearest place by the distance to its marker, not to its OSM point.
   const markedPlaces = data.locations.map((l) => ({ ...l, ...placeMarker(l, placeGround) }));
   const hudData = { ...data, locations: markedPlaces };
-  const hud = createHud(hudContainer, hudData, `${assetBase}credits.json`, {
+  const hud = createHud(hudContainer, hudData, `${options.appBaseUrl ?? assetBase}credits.json`, {
     onSkipHour: () => {
       if (!cinematic) game.setTime(ctx.time.hours + 1);
     },
@@ -385,6 +392,18 @@ export async function createGame(
     // While a story beat plays the cast speaks: T opens no bubble (no hint shows either).
     canTalk: () => !story.scripted(),
   });
+  const passersby =
+    options.passersby === false
+      ? null
+      : createPassersby({
+          scene,
+          baseUrl: assetBase,
+          roads: data.roads,
+          quality: initialQuality,
+          groundAt: (x, z, yHint) => physics.groundBelow(x, z, yHint),
+          isBlocked,
+          onError: warn,
+        });
   const vehicles = await createVehicles({
     scene,
     physics,
@@ -709,6 +728,7 @@ export async function createGame(
     avatar.update(dt, { ...subject() });
     vehicles.update(dt, rig, state.lookX !== 0 || state.lookY !== 0);
     npcs.update(dt, subject());
+    passersby?.update(dt);
     arrival.update(dt, subject());
     story.update(dt, { ...subject(), riding: vehicles.riding, cinematic: cinematic !== null });
     const followed = subject();
@@ -843,6 +863,7 @@ export async function createGame(
           keepShaderStages(renderer, scene, camera, offscreen(ctx.quality), scene);
           ctx.quality = quality;
           ctx.settings = CONFIG.quality[quality];
+          passersby?.setQuality(quality);
           const old = layers;
           layers = [];
           retainPrograms(renderer, keptPrograms);
@@ -868,6 +889,7 @@ export async function createGame(
     },
     npcs: () => npcs.list(),
     avatar: () => avatar.info(),
+    passersby: () => passersby?.list() ?? [],
     dispose(): void {
       running = false;
       dropPrepared();
@@ -879,6 +901,7 @@ export async function createGame(
       arrival.dispose();
       story.dispose();
       npcs.dispose();
+      passersby?.dispose();
       minigames.dispose();
       lockin.dispose();
       shelf.dispose();

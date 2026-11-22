@@ -1,0 +1,320 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { HANDOVER } from '../src/cinematic/scenes/arrival/handover';
+import { CONFIG, LAYER_NAMES } from '../src/config';
+import { createFootprintIndex } from '../src/world/footprints';
+import type { Building, FeaturePoi, Road, WorldData, WorldLocation } from '../src/world/format';
+import { gridFromWorld } from '../src/world/heightfield';
+import { TRAFFIC_TIERS } from '../src/world/layers/traffic';
+import {
+  parseVehicleIndex,
+  parseVehicleManifest,
+  shapeOf,
+} from '../src/world/layers/traffic/library';
+import {
+  TRAFFIC,
+  findJunctions,
+  footprintsOverlap,
+  placeTraffic,
+  type Footprint,
+  type TrafficInput,
+  type TrafficPlacement,
+  type VehicleShape,
+} from '../src/world/layers/traffic/placement';
+import { loadWorld } from '../src/world/load';
+import { REAL_WORLD_DIR, dirFetch, makeGrid } from './helpers';
+
+function road(id: number, kind: string, width: number, points: [number, number][]): Road {
+  return { id, kind, width_m: width, bridge: false, tunnel: false, points };
+}
+
+const SHAPES: VehicleShape[] = [
+  {
+    kind: 'car',
+    lengthM: 4.4,
+    widthM: 1.8,
+    heightM: 1.4,
+    palette: [
+      [0.8, 0.8, 0.8],
+      [0.2, 0.02, 0.02],
+    ],
+  },
+  { kind: 'car', lengthM: 4.0, widthM: 1.75, heightM: 1.45, palette: [[0.1, 0.1, 0.12]] },
+  { kind: 'taxi', lengthM: 4.5, widthM: 1.85, heightM: 1.4, palette: [] },
+  { kind: 'van', lengthM: 4.9, widthM: 1.9, heightM: 2.2, palette: [[0.85, 0.85, 0.83]] },
+  { kind: 'bus', lengthM: 12, widthM: 2.55, heightM: 3.1, palette: [] },
+  { kind: 'scooter', lengthM: 1.6, widthM: 0.7, heightM: 1.2, palette: [[0.4, 0.7, 0.6]] },
+];
+
+function printOf(placement: TrafficPlacement, i: number): Footprint {
+  const shape = SHAPES[placement.items.model[i]];
+  const rot = placement.items.rot[i];
+  return {
+    x: placement.items.x[i],
+    z: placement.items.z[i],
+    dx: Math.sin(rot),
+    dz: Math.cos(rot),
+    halfL: shape.lengthM / 2,
+    halfW: shape.widthM / 2,
+  };
+}
+
+function kindAt(placement: TrafficPlacement, i: number): string {
+  return SHAPES[placement.items.model[i]].kind;
+}
+
+describe('vehicle manifests', () => {
+  const manifest = {
+    name: 'car_hatch',
+    kind: 'car',
+    title: 'Car',
+    author: 'Quaternius',
+    source: 'https://poly.pizza/m/unqqkULtRU',
+    license: 'CC0-1.0',
+    size_m: { x: 1.92, y: 1.4, z: 4.05 },
+    collider: { centre: [0, 0.6, 0], half: [0.89, 0.6, 2.02] },
+    triangles: { lod0: 1714, lod1: 300, lod2: 20 },
+    paint: { palette: ['#e9e9e6', 'red', '#8e1e1e'] },
+    glow: true,
+    files: { 'lod0.glb': {}, 'lod1.glb': {}, 'lod2.glb': {} },
+  };
+
+  it('accepts a complete manifest and keeps only hex paint', () => {
+    const parsed = parseVehicleManifest(manifest);
+    expect(parsed?.kind).toBe('car');
+    expect(parsed?.triangles).toEqual([1714, 300, 20]);
+    expect(parsed?.palette).toEqual(['#e9e9e6', '#8e1e1e']);
+    const shape = shapeOf(parsed!);
+    expect(shape.lengthM).toBeCloseTo(4.04, 6);
+    expect(shape.widthM).toBeCloseTo(1.78, 6);
+    // sRGB #e9e9e6 is about 0.82 in linear light.
+    expect(shape.palette[0][0]).toBeGreaterThan(0.78);
+    expect(shape.palette[0][0]).toBeLessThan(0.85);
+  });
+
+  it('rejects missing levels, unknown kinds and broken boxes', () => {
+    expect(parseVehicleManifest({ ...manifest, files: { 'lod0.glb': {} } })).toBeNull();
+    expect(parseVehicleManifest({ ...manifest, kind: 'tank' })).toBeNull();
+    expect(parseVehicleManifest({ ...manifest, collider: { centre: [0, 0, 0], half: [1, 0, 2] } }))
+      .toBeNull();
+    expect(parseVehicleIndex({ vehicles: ['taxi', '../x', 3] })).toEqual(['taxi']);
+    expect(parseVehicleIndex(null)).toEqual([]);
+  });
+});
+
+describe('traffic helpers', () => {
+  it('tells overlapping footprints from neighbours in a parking row', () => {
+    const a = { x: 0, z: 0, dx: 1, dz: 0, halfL: 2.2, halfW: 0.9 };
+    expect(footprintsOverlap(a, { ...a, x: 4 })).toBe(true);
+    expect(footprintsOverlap(a, { ...a, x: 5.5 })).toBe(false);
+    expect(footprintsOverlap(a, { ...a, x: 2.5, z: 1.5, dx: 0, dz: 1 })).toBe(true);
+    expect(footprintsOverlap(a, { ...a, z: 2 })).toBe(false);
+  });
+
+  it('finds crossings and tees, not the joint between two parts of one street', () => {
+    const roads = [
+      road(1, 'residential', 6, [[-50, 0], [0, 0], [50, 0]]),
+      road(2, 'residential', 6, [[0, -50], [0, 0]]),
+      road(3, 'residential', 6, [[50, 0], [100, 0]]),
+      road(4, 'footway', 2, [[100, 0], [100, 40]]),
+    ];
+    expect(findJunctions(roads)).toEqual([[0, 0]]);
+  });
+});
+
+describe('traffic placement in a synthetic town', () => {
+  const grid = makeGrid(101, 101, 8, 8, () => 2);
+  const roads = [
+    road(1, 'residential', 7, [[-380, 0], [0, 0], [380, 0]]),
+    road(2, 'residential', 7, [[0, -380], [0, -200], [0, 0], [0, 380]]),
+    road(3, 'steps', 2, [[200, 6], [200, 60]]),
+    road(4, 'secondary', 8, [[-380, -200], [0, -200], [380, -200]]),
+  ];
+  const locations: WorldLocation[] = [
+    { nr: 7, name: 'Centre', purpose: '', lat: 0, lon: 0, x: -150, z: 5, verified: true },
+  ];
+  const pois: FeaturePoi[] = [
+    { name: 'Rank', kind: 'taxi', x: 100, z: 9 },
+    { name: 'Station', kind: 'bus_station', x: -300, z: -192 },
+    { name: 'Cafe A', kind: 'cafe', x: 300, z: 10 },
+    { name: 'Cafe B', kind: 'bar', x: 305, z: 14 },
+  ];
+  // A house whose front reaches into the street: the kerb in front of it stays empty.
+  const house: Building = {
+    id: 'house',
+    kind: 'house',
+    height_m: 8,
+    ring: [[-260, -3], [-230, -3], [-230, 3], [-260, 3]],
+  };
+  const footprints = createFootprintIndex([house]);
+  const input: TrafficInput = {
+    grid,
+    roads,
+    pois,
+    locations,
+    footprints,
+    shapes: SHAPES,
+    seed: 7,
+    fill: 0.8,
+    maxVehicles: 10000,
+  };
+  const placement = placeTraffic(input);
+  const indices = Array.from({ length: placement.items.count }, (_, i) => i);
+
+  it('is deterministic and gives every vehicle a box', () => {
+    const again = placeTraffic(input);
+    expect(Array.from(again.items.x)).toEqual(Array.from(placement.items.x));
+    expect(Array.from(again.items.model)).toEqual(Array.from(placement.items.model));
+    expect(placement.boxes.length).toBe(placement.items.count);
+    placement.boxes.forEach((box, i) => {
+      const shape = SHAPES[placement.items.model[i]];
+      expect(box.half).toEqual([shape.widthM / 2, shape.heightM / 2, shape.lengthM / 2]);
+      expect(box.y).toBeCloseTo(2 + TRAFFIC.liftM, 5);
+    });
+  });
+
+  it('parks cars along one kerb with the junction, stairs and place kept free', () => {
+    const parked = indices.filter((i) => ['car', 'van'].includes(kindAt(placement, i)));
+    expect(parked.length).toBeGreaterThan(60);
+    for (const i of parked) {
+      const print = printOf(placement, i);
+      expect(Math.hypot(print.x, print.z)).toBeGreaterThanOrEqual(
+        TRAFFIC.junctionClearM + print.halfL - 1e-6,
+      );
+      expect(Math.hypot(print.x + 150, print.z - 5)).toBeGreaterThanOrEqual(
+        TRAFFIC.placeClearM + print.halfL - 1e-6,
+      );
+      for (let z = 6; z <= 60; z += 2) {
+        expect(Math.hypot(print.x - 200, print.z - z)).toBeGreaterThanOrEqual(
+          TRAFFIC.structureClearM + print.halfL - 1e-6,
+        );
+      }
+    }
+    const onMain = parked.filter(
+      (i) => Math.abs(placement.items.z[i]) < 6 && Math.abs(placement.items.x[i]) > 20,
+    );
+    const sides = new Set(onMain.map((i) => Math.sign(placement.items.z[i])));
+    expect(onMain.length).toBeGreaterThan(20);
+    expect(sides.size).toBe(1);
+    // Inside the carriageway, at the kerb.
+    for (const i of onMain) {
+      const width = SHAPES[placement.items.model[i]].widthM;
+      expect(Math.abs(placement.items.z[i])).toBeCloseTo(3.5 - width / 2 - TRAFFIC.kerbGapM, 5);
+    }
+  });
+
+  it('keeps every part of a vehicle out of buildings', () => {
+    for (const i of indices) {
+      const print = printOf(placement, i);
+      for (const along of [-1, 0, 1]) {
+        for (const across of [-1, 0, 1]) {
+          const x = print.x + print.dx * print.halfL * along - print.dz * print.halfW * across;
+          const z = print.z + print.dz * print.halfL * along + print.dx * print.halfW * across;
+          expect(footprints.contains(x, z)).toBe(false);
+        }
+      }
+    }
+  });
+
+  it('lets no two vehicles overlap', () => {
+    for (const i of indices) {
+      for (const j of indices) {
+        if (j <= i) continue;
+        expect(footprintsOverlap(printOf(placement, i), printOf(placement, j))).toBe(false);
+      }
+    }
+  });
+
+  it('stands a taxi rank, a bus at the station and scooters outside the cafes', () => {
+    const near = (kind: string, x: number, z: number, radius: number) =>
+      indices.filter(
+        (i) =>
+          kindAt(placement, i) === kind &&
+          Math.hypot(placement.items.x[i] - x, placement.items.z[i] - z) < radius,
+      ).length;
+    expect(near('taxi', 100, 9, 20)).toBeGreaterThanOrEqual(TRAFFIC.taxi.min);
+    expect(near('taxi', 100, 9, 20)).toBeLessThanOrEqual(TRAFFIC.taxi.max);
+    expect(near('bus', -300, -192, 40)).toBeGreaterThanOrEqual(1);
+    expect(near('scooter', 302, 12, 25)).toBeGreaterThanOrEqual(TRAFFIC.scooter.min);
+    expect(near('scooter', 302, 12, 25)).toBeLessThanOrEqual(TRAFFIC.scooter.max);
+    expect(placement.counts.taxi + placement.counts.bus + placement.counts.scooter).toBe(
+      indices.filter((i) => ['taxi', 'bus', 'scooter'].includes(kindAt(placement, i))).length,
+    );
+  });
+
+  it('keeps taxis, buses and scooters when the cap cuts and drops far cars first', () => {
+    const capped = placeTraffic({ ...input, maxVehicles: 20 });
+    expect(capped.items.count).toBe(20);
+    const special = placement.counts.taxi + placement.counts.bus + placement.counts.scooter;
+    const kept = capped.counts.taxi + capped.counts.bus + capped.counts.scooter;
+    expect(kept).toBe(Math.min(20, special));
+  });
+
+  it('leaves steep streets and clearings empty', () => {
+    const steep = makeGrid(101, 101, 8, 8, (x) => 50 + x * 0.15);
+    const onSlope = placeTraffic({ ...input, grid: steep, pois: [] });
+    expect(onSlope.counts.car + onSlope.counts.van).toBe(0);
+    const cleared = placeTraffic({ ...input, clearings: [{ x: 200, z: -200, radiusM: 60 }] });
+    for (let i = 0; i < cleared.items.count; i += 1) {
+      expect(Math.hypot(cleared.items.x[i] - 200, cleared.items.z[i] + 200)).toBeGreaterThan(60);
+    }
+  });
+});
+
+describe('traffic budget', () => {
+  it('is a layer of its own with a budget per tier', () => {
+    expect(LAYER_NAMES).toContain('traffic');
+    for (const quality of ['low', 'medium', 'high'] as const) {
+      const tier = TRAFFIC_TIERS[quality];
+      expect(CONFIG.quality[quality].layerTriangles.traffic).toBeGreaterThan(0);
+      expect(tier.nearM).toBeLessThan(tier.midM);
+      expect(tier.midM).toBeLessThan(tier.farM);
+    }
+  });
+});
+
+const hasWorld = existsSync(join(REAL_WORLD_DIR, 'meta.json'));
+
+describe.skipIf(!hasWorld)('traffic placement in the baked world', () => {
+  let world: WorldData;
+  let placement: TrafficPlacement;
+  const start = { ...HANDOVER.spawnHint, radiusM: 15 };
+
+  beforeAll(async () => {
+    world = await loadWorld('real:/', dirFetch(REAL_WORLD_DIR, 'real:/'));
+    placement = placeTraffic({
+      grid: gridFromWorld(world),
+      roads: world.roads,
+      pois: world.features.pois,
+      locations: world.locations,
+      footprints: createFootprintIndex(world.buildings),
+      shapes: SHAPES,
+      seed: 1,
+      fill: TRAFFIC_TIERS.medium.fill,
+      maxVehicles: TRAFFIC_TIERS.medium.maxVehicles,
+      clearings: [start],
+    });
+  });
+
+  it('fills the town within the tier cap', () => {
+    expect(placement.items.count).toBeLessThanOrEqual(TRAFFIC_TIERS.medium.maxVehicles);
+    expect(placement.counts.car).toBeGreaterThan(300);
+    expect(placement.counts.taxi).toBeGreaterThanOrEqual(TRAFFIC.taxi.min * 4);
+    expect(placement.counts.bus).toBeGreaterThanOrEqual(2);
+    expect(placement.counts.scooter).toBeGreaterThanOrEqual(20);
+  });
+
+  it('keeps places, the move-in start and buildings free', () => {
+    const footprints = createFootprintIndex(world.buildings);
+    for (let i = 0; i < placement.items.count; i += 1) {
+      const x = placement.items.x[i];
+      const z = placement.items.z[i];
+      expect(footprints.contains(x, z)).toBe(false);
+      expect(Math.hypot(x - start.x, z - start.z)).toBeGreaterThan(start.radiusM);
+      for (const location of world.locations) {
+        expect(Math.hypot(x - location.x, z - location.z)).toBeGreaterThan(TRAFFIC.placeClearM);
+      }
+    }
+  });
+});

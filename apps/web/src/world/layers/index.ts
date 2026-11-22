@@ -2,6 +2,7 @@ import { LAYER_NAMES, type LayerName } from '../../config';
 import type { Layer } from '../context';
 import { createBackdropLayer } from './backdrop';
 import { createBuildingsLayer } from './buildings';
+import { createCrowdLayer } from './crowd';
 import { createHarbourLayer } from './harbour';
 import { createLandmarksLayer } from './landmarks';
 import { createMarkersLayer } from './markers';
@@ -10,6 +11,7 @@ import { createRoadsLayer } from './roads';
 import { createSeaLayer } from './sea';
 import { createSkyLayer } from './sky';
 import { createTerrainLayer } from './terrain';
+import { createTrafficLayer } from './traffic';
 import { createVegetationLayer } from './vegetation';
 
 export { LAYER_NAMES, type LayerName } from '../../config';
@@ -25,6 +27,8 @@ const FACTORIES: Record<LayerName, () => Layer> = {
   roads: createRoadsLayer,
   vegetation: createVegetationLayer,
   props: createPropsLayer,
+  crowd: createCrowdLayer,
+  traffic: createTrafficLayer,
   markers: createMarkersLayer,
 };
 

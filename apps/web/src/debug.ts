@@ -3,6 +3,7 @@ import { isQuality, type Quality } from './config';
 import type { Game, GameState, LayerInfo } from './game';
 import type { LockinDebugApi } from './lockin';
 import type { PingPongDebugApi } from './minigames';
+import { type PasserInfo, passersbyParam } from './npc/passersby';
 import type { NpcInfo } from './npc/system';
 import type { StoryState } from './objectives';
 import type { AvatarInfo } from './player/avatar';
@@ -47,6 +48,8 @@ export interface DebugApi {
   npcs(): NpcInfo[];
   /** Player figure: model name, dominant clip, loading state and gait figures. */
   avatar(): AvatarInfo;
+  /** Walking locals: cast, route, position, clip; empty with ?passersby=0. */
+  passersby(): PasserInfo[];
   /** Opening cinematic: play(), skip(), seek(seconds), state(); absent if it did not run. */
   intro?: IntroDebugApi;
 }
@@ -64,6 +67,8 @@ export interface UrlOptions {
   hideHud: boolean;
   /** False for ?post=0: render directly, without post-processing. */
   post: boolean;
+  /** False for ?passersby=0: no walking locals. */
+  passersby: boolean;
 }
 
 declare global {
@@ -110,6 +115,7 @@ export function parseUrlOptions(search: string): UrlOptions {
     photo: photo === null ? null : parsePhoto(photo),
     hideHud: params.get('hud') === '0',
     post: params.get('post') !== '0',
+    passersby: passersbyParam(search),
   };
 }
 
@@ -169,6 +175,7 @@ export function installDebugApi(game: Game, intro?: IntroDebugApi): DebugApi {
     layerInfo: (name) => game.layerInfo(String(name)),
     npcs: () => game.npcs(),
     avatar: () => game.avatar(),
+    passersby: () => game.passersby(),
   };
   if (intro) api.intro = intro;
   window.__secsim = api;
