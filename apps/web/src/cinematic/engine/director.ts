@@ -15,10 +15,12 @@ import {
 } from 'three';
 import type { Quality } from '../../config';
 import { createRng } from '../../util/random';
-import { createMinigameHost, type MinigameHost } from '../minigames/frame';
-import { MINIGAMES } from '../minigames/index';
+import {
+  createMinigameHost,
+  type MinigameHost,
+  type MinigameRegistry,
+} from '../minigames/frame';
 import type { EndReason } from '../minigames/session';
-import { openZineViewer } from '../zine/viewer';
 import { lineCredit, lineText, lineWithCredit, lineWords, variantsOf } from '../script/text';
 import { type Ambience, createAmbience } from './audio';
 import { applyPose, type CameraPose, evaluateTrack } from './camera';
@@ -97,6 +99,15 @@ const WARM_FRAMES = 3;
 const WARM_INTERVAL_S = 0.25;
 /** Most live panels drawn per frame (INTRO.md section 6.3). */
 export const MAX_LIVE_PANELS = 2;
+
+/**
+ * True if a shot can run with the minigames loaded or not: their code (five games with views
+ * and styles) loads after the first page, so it is not part of the entry bundle (jury: the
+ * entry chunk passed 1.5 MB), and a minigame shot waits for it like a set.
+ */
+export function gamesReadyFor(shot: Pick<ShotSpec, 'minigame'>, loaded: boolean): boolean {
+  return loaded || shot.minigame === undefined;
+}
 
 /** The music cue in effect at a shot: its own, else the last one before it (after a jump). */
 export function musicAt(timeline: Timeline, index: number): MusicCue | null {
@@ -212,6 +223,9 @@ export function createIntro(options: IntroOptions): Intro {
   /** The comic pass on the game renderer, while world shots are comics (not after handover). */
   let worldPass: WorldPass | null = null;
   let minigames: MinigameHost | null = null;
+  /** The registry the minigame host reads; filled once the games' code has loaded. */
+  const registry: MinigameRegistry = {};
+  let gamesLoaded = false;
   /** Panels kept for a later shot (the office pizza in the thought balloon of s13). */
   const keeps = new Map<string, HTMLCanvasElement>();
   /** Why the playhead is about to leave a play shot (set before a jump, read in onShot). */
@@ -252,6 +266,7 @@ export function createIntro(options: IntroOptions): Intro {
   const core = createCore(timeline, {
     isReady(shot: TimedShot): boolean {
       const world = setsReady('world') && warmFrame >= warmViews.length * WARM_FRAMES;
+      if (!gamesReadyFor(shot, gamesLoaded)) return false;
       return canRunShot(shot, {
         host: host !== null,
         studio: setsReady('studio'),
@@ -405,9 +420,13 @@ export function createIntro(options: IntroOptions): Intro {
     let pending: Promise<unknown>;
     try {
       if (world) {
+        // The whole world scene, hidden objects included: a world set also adds things outside
+        // its root (the airport patch, the real island) and changes what the warm-up views and
+        // the pre-warm of s17 draw. Linked here, in parallel, those views no longer block the
+        // main thread for seconds on a synchronous link (jury: 4.3 s in s01, 5.2 s on z0).
         pending = world.compile
-          ? world.compile(entry.root)
-          : target.compileAsync(entry.root, camera, world.scene);
+          ? world.compile(world.scene)
+          : target.compileAsync(world.scene, camera, world.scene);
       } else if (comic && drawn) {
         pending = comic.compile(drawn, camera);
       } else if (grade && drawn) {
@@ -1322,11 +1341,20 @@ export function createIntro(options: IntroOptions): Intro {
     lettering = comicOn ? createLettering(overlay.stage) : null;
     worldComic = comicOn ? createWorldComic(overlay.stage) : null;
     keeps.clear();
-    minigames = createMinigameHost(overlay.stage, MINIGAMES, {
+    minigames = createMinigameHost(overlay.stage, registry, {
       reducedMotion,
       play: (name) => ambience?.play(name),
       rng: (name) => createRng(`cinematic:${name}`),
     });
+    if (!gamesLoaded) {
+      // The games load after the first page; a failed load plays their shots as film.
+      void import('../minigames/index')
+        .then((module) => Object.assign(registry, module.MINIGAMES))
+        .catch(() => undefined)
+        .finally(() => {
+          gamesLoaded = true;
+        });
+    }
     try {
       renderer = new WebGLRenderer({
         canvas: overlay.canvas,
@@ -1488,7 +1516,11 @@ export function createIntro(options: IntroOptions): Intro {
       return shotById(timeline, id)?.startS ?? null;
     },
     zine(): boolean {
-      return openZineViewer(options.container) !== null;
+      // The viewer's code loads on first use; it opens a moment later.
+      void import('../zine/viewer')
+        .then((module) => module.openZineViewer(options.container))
+        .catch(() => undefined);
+      return true;
     },
     state,
   };

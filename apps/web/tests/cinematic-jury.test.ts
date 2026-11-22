@@ -1,5 +1,6 @@
 import { Object3D, PerspectiveCamera, type WebGLRenderer } from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
+import { gamesReadyFor } from '../src/cinematic/engine/director';
 import {
   createWorldPass,
   dehaze,
@@ -323,5 +324,15 @@ describe('the comic pass of the world shots (jury: Madeira read as a grey photo)
     expect(calls).toEqual(['render Object3D']);
     pass.dispose();
     expect(fake.render).toBe(original);
+  });
+});
+
+describe('loading off the first page (jury: entry chunk, stalls)', () => {
+  it('holds a minigame shot until the games have loaded; film shots never wait for them', () => {
+    expect(gamesReadyFor(shot('mg1'), false)).toBe(false);
+    expect(gamesReadyFor(shot('mg1r'), false)).toBe(false);
+    expect(gamesReadyFor(shot('c00'), false)).toBe(true);
+    expect(gamesReadyFor(shot('s01'), false)).toBe(true);
+    expect(gamesReadyFor(shot('mg1'), true)).toBe(true);
   });
 });
