@@ -37,6 +37,34 @@ export function lampPosts(items: ScatterItems): LampPost[] {
   return posts;
 }
 
+/** A solid box standing on the ground, turned about the vertical axis. */
+export interface PropBox {
+  x: number;
+  /** Ground height at the foot, metres. */
+  y: number;
+  z: number;
+  rot: number;
+  /** Half extents: x, full height, z, metres. */
+  half: readonly [number, number, number];
+}
+
+/** Fixed box colliders for the larger street props, in the group of the posts. */
+export function createBoxColliders(
+  rapier: typeof RAPIER,
+  world: RAPIER.World,
+  boxes: readonly PropBox[],
+): RAPIER.Collider[] {
+  const groups = (POST_GROUP_BIT << 16) | 0xffff;
+  return boxes.map((box) =>
+    world.createCollider(
+      rapier.ColliderDesc.cuboid(box.half[0], box.half[1] / 2, box.half[2])
+        .setTranslation(box.x, box.y + box.half[1] / 2, box.z)
+        .setRotation({ x: 0, y: Math.sin(box.rot / 2), z: 0, w: Math.cos(box.rot / 2) })
+        .setCollisionGroups(groups),
+    ),
+  );
+}
+
 /** Fixed cylinder colliders for the posts; the caller removes them again. */
 export function createPostColliders(
   rapier: typeof RAPIER,

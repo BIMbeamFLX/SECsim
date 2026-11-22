@@ -19,7 +19,7 @@ log = logging.getLogger("assets.credits")
 OUTPUT = fetch.ROOT / "apps/web/public/credits.json"
 CC_BY_URL = "https://creativecommons.org/licenses/by/4.0/"
 CC0_URL = "https://creativecommons.org/publicdomain/zero/1.0/"
-SOURCE_NAMES = {"polyhaven": "Poly Haven", "ambientcg": "ambientCG"}
+SOURCE_NAMES = {"polyhaven": "Poly Haven", "ambientcg": "ambientCG", "polypizza": "Poly Pizza"}
 
 # Licence text of each map data source, by the source name in tools.bake.bake.SOURCES.
 DATA_LICENSE_URLS: dict[str, str] = {
@@ -31,6 +31,8 @@ DATA_LICENSE_URLS: dict[str, str] = {
 
 # Note on the props that also ship a copy with smaller textures (tools/assets/glb.py).
 TIER_NOTE = " Textures also shipped scaled down to 512 px for the low quality tier."
+# Note on models that ship in public/assets but no layer places yet.
+NOT_PLACED = " (shipped, not placed yet)"
 
 # Sketchfab models (CC BY 4.0) the game uses: where, and what was changed.
 USED_SKETCHFAB: dict[str, tuple[str, str]] = {
@@ -66,6 +68,73 @@ USED_SKETCHFAB: dict[str, tuple[str, str]] = {
     "street_lamp_b": (
         "Street lamps outside the old town",
         "Scaled to 6 m, decimated to two LODs, glass glows at night." + TIER_NOTE,
+    ),
+    "exotic_plants": (
+        "Bird of paradise and fatsia in flower beds and clay pots",
+        "Strelitzia and fatsia taken out of the pack, flat colours lifted by 35 %, vertices "
+        "welded, scaled to 1.5 m and 1.1 m with three LODs for the vegetation layer, and to "
+        "1.25 m and 0.9 m in clay pots with two LODs; colours merged into one atlas.",
+    ),
+    "hydrangea": (
+        "Hydrangeas in flower beds and planter boxes",
+        "Unlit material rebuilt as a lit one, centred, scaled to 1 m with three LODs for the "
+        "vegetation layer, and to the length of a planter box with two LODs; texture merged "
+        "into one atlas.",
+    ),
+    "aloe": (
+        "Aloes in flower beds and clay pots",
+        "Scaled to 0.6 m with three LODs for the vegetation layer, and to 0.5 m in a clay pot "
+        "with two LODs; texture merged into one atlas.",
+    ),
+    "yacht_cruiser": (
+        "Motor cruisers in the marina",
+        "Scaled to 10.4 x 3.2 m and raised to 2.95 m, decimated to two LODs, hull repainted per "
+        "boat. Textures also shipped at 512 and 256 px. The model is the author's version of "
+        "'Low poly boat' by SDC PERFORMANCE (https://sketchfab.com/3d-models/"
+        "low-poly-boat-1e71ba6166ed49fdbaa508c1e593a386, CC BY 4.0).",
+    ),
+    "yacht_large": (
+        "Large motor yachts at the harbour quays" + NOT_PLACED,
+        "Scaled to 32 m, decimated to two LODs. Textures also shipped at 512 and 256 px.",
+    ),
+    "gull": (
+        "Gulls over the sea and on the quays",
+        "Scaled to a 1.4 m wingspan; glide pose with wing-up, wing-down and sitting poses baked "
+        "as morph targets; second LOD.",
+    ),
+    "lighthouse": (
+        "Lighthouse on the far eastern cape" + NOT_PLACED,
+        "Scaled to 14 m, materials baked into vertex colours, lantern glows at night, second LOD.",
+    ),
+    "cowork_screen_wall": (
+        "Monitor wall in the coworking courtyard",
+        "Scaled to 1.6 m, eight materials merged into one atlas, the four screens show our own "
+        "generic contents and glow, second LOD." + TIER_NOTE,
+    ),
+    "cowork_server_rack": (
+        "Server rack in the coworking courtyard",
+        "Maker name and logo painted over, the door shows our own lit server units, decimated "
+        "to two LODs, textures 512 px.",
+    ),
+    "cowork_desktop_pc": (
+        "Desktop computer on the cowork desk",
+        "Operating system desktop on the screen replaced by a generic code editor, scaled to "
+        "0.73 m, decimated to two LODs." + TIER_NOTE,
+    ),
+    "cowork_laptop": (
+        "Laptops in the coworking courtyard",
+        "One of the two laptops kept, logo on the lid painted over, the web page on the screen "
+        "replaced by a generic terminal, scaled to 0.345 m, second LOD.",
+    ),
+    "cowork_cat": (
+        "The cowork cat on the router",
+        "Frozen in the first frame of its animation, helper sphere removed, scaled to 0.3 m, "
+        "decimated to two LODs.",
+    ),
+    "skateboard": (
+        "Skateboards parked at the cowork and the flat",
+        "Scaled to 0.80 m and turned to the game frame, second LOD with 120 triangles, texture "
+        "as WebP, meshopt compressed.",
     ),
 }
 
@@ -114,6 +183,155 @@ MODEL_NOTES: dict[str, tuple[str, str]] = {
     ),
 }
 
+ARMOUR_STONE = (
+    "Armour stones on breakwaters and rubble mounds",
+    "Stretched to armour stone proportions, scaled to 2.2 m, decimated to 600, 120 and 40 "
+    "triangles, colour, normals and occlusion of the scan baked onto new UVs and toned to dark "
+    "basalt. Textures also shipped at 512 and 256 px.",
+)
+QUAY_SMALL = " Textures at 512 px, also shipped at 256 px."
+MODEL_NOTES.update(
+    {
+        # Street furniture, facade items and planters.
+        "planter_box_01": (
+            "Planter boxes with hydrangeas",
+            "Decimated to 520 and 110 triangles, soil added, texture at 128 px in a shared atlas.",
+        ),
+        "planter_pot_clay": (
+            "Clay pots with strelitzia, fatsia, aloe and agave",
+            "Scaled to 0.30 to 0.48 m, decimated to about 250 and 60 triangles, soil added, "
+            "texture at 128 px in a shared atlas.",
+        ),
+        "exterior_aircon_unit": (
+            "Aircon units on old town facades",
+            "Clean and rusted unit taken apart, decimated to 400 and 220 triangles, fan grille "
+            "painted onto a dark fan, two materials in one atlas, origin on the wall.",
+        ),
+        "utility_box_01": (
+            "Utility boxes at junctions",
+            "Decimated to 300 and 60 triangles, textures at 512 px.",
+        ),
+        "utility_box_02": (
+            "Wide utility boxes at junctions",
+            "Decimated to 300 and 76 triangles, textures at 512 px.",
+        ),
+        "street_lamp_02": (
+            "Wall lamps in the old town",
+            "Decimated to 1500 and 300 triangles, materials merged, glass glows at night, origin "
+            "on the wall.",
+        ),
+        "painted_wooden_bench": ("Painted wooden bench" + NOT_PLACED, "Decimated to two LODs."),
+        "potted_plant_04": ("Small potted plant" + NOT_PLACED, "Decimated to two LODs."),
+        "outdoor_table_chair_set_01": (
+            "Cafe table and chair" + NOT_PLACED,
+            "Table and one chair taken from the set, decimated to two LODs each.",
+        ),
+        # Harbour and coast kit.
+        "rock_07": ARMOUR_STONE,
+        "rock_09": ARMOUR_STONE,
+        "boulder_01": ARMOUR_STONE,
+        "namaqualand_boulder_05": ARMOUR_STONE,
+        "ocean_buoy": (
+            "Light buoys off the harbour",
+            "Decimated to two LODs, lamp glows at night instead of the emission map. Textures "
+            "also shipped at 512 and 256 px.",
+        ),
+        "lateral_sea_marker": (
+            "Red port and green starboard marks at harbour and marina entrances",
+            "Scaled to 4.2 m, decimated to two LODs, a copy repainted green. Textures also "
+            "shipped at 512 and 256 px.",
+        ),
+        "lifebuoy": (
+            "Lifebuoys on posts along the quays",
+            "Decimated, hung on a built post." + QUAY_SMALL,
+        ),
+        "wooden_crate_01": ("Crates" + NOT_PLACED, "Decimated to two LODs." + QUAY_SMALL),
+        "wooden_crate_02": ("Crates on the quays", "Decimated to two LODs." + QUAY_SMALL),
+        "plastic_crate_02": ("Fish crates on the quays", "Decimated to two LODs." + QUAY_SMALL),
+        "Barrel_02": ("Plastic drums on the quays", "Decimated to two LODs." + QUAY_SMALL),
+        "barrel_03": ("Steel drums on the quays", "Decimated to two LODs." + QUAY_SMALL),
+        # Cowork tech and Friday barbecue.
+        "television_02": (
+            "Old TV on the device table of the cowork",
+            "The screen shows a generic picture of the timechain and glows, decimated to two LODs.",
+        ),
+        "modular_electric_cables": (
+            "Cable run, wall socket and junction box" + NOT_PLACED,
+            "Kit pieces joined and decimated.",
+        ),
+        "metal_office_desk": (
+            "Desk in the hacker corner of the cowork",
+            "Drawers joined, decimated from 6 898 to two LODs, textures 512 px.",
+        ),
+        "WoodenTable_01": (
+            "Low table with the collectible devices",
+            "Decimated to two LODs, textures 512 px.",
+        ),
+        "SchoolChair_01": (
+            "Chairs at the cowork desk",
+            "Decimated from 5 072 to two LODs, textures 512 px.",
+        ),
+        "hanging_industrial_lamp": (
+            "Lamps under the cowork pergola",
+            "Glass merged into the atlas, decimated from 9 530 to two LODs, chain and cable "
+            "replaced by one plain cord; the bulb glows at night.",
+        ),
+        "boombox": (
+            "Boombox at the Friday barbecue",
+            "Speaker grille merged into one atlas, decimated from 10 168 to two LODs.",
+        ),
+        "projector_screen": (
+            "Demo Day screen in the coworking courtyard",
+            "Maker lettering painted over, two materials merged into one atlas, decimated from "
+            "8 727 to two LODs.",
+        ),
+        "wooden_picnic_table": (
+            "Picnic tables at the Friday barbecue",
+            "Turned lengthwise, two materials merged into one atlas, decimated from 10 210 to two "
+            "LODs." + TIER_NOTE,
+        ),
+        "stone_fire_pit": (
+            "Fire pit at the Friday barbecue",
+            "Decimated from 3 887 to two LODs, textures 512 px.",
+        ),
+        # Market stalls.
+        "bananas": (
+            "Banana bunches hanging at the market stalls",
+            "Only the bunch (25 876 triangles) used, decimated to 260 and 40 triangles; colour "
+            "map at 256 px in the stall atlas.",
+        ),
+    }
+)
+
+# Poly Pizza figures and cars (catalog.POLYPIZZA_MODELS): what the game does with them.
+CROWD_CHANGES = (
+    "Parts joined, finger bones merged into the wrists, decimated to 1500 and 450 triangles, "
+    "material colours baked into vertex colours with tint regions, clips resampled to 15 fps, "
+    "a sit clip retargeted or lifted to a 0.44 m seat, impostor atlas rendered, meshopt."
+)
+CAR_CHANGES = (
+    "material colours baked into vertex colours, body takes the paint of each car, simple "
+    "wheels, three LODs, meshopt compressed."
+)
+VEHICLE_NOTES: dict[str, tuple[str, str]] = {
+    "vehicles_car_hatch": ("Parked hatchbacks", "Scaled to 4.05 x 1.92 m, " + CAR_CHANGES),
+    "vehicles_car_sedan": ("Parked saloon cars", "Scaled to 4.5 m, " + CAR_CHANGES),
+    "vehicles_car_suv": ("Parked SUVs", "Scaled to 4.45 x 2.08 m, " + CAR_CHANGES),
+    "vehicles_car_coupe": ("Parked coupes", "Scaled to 4.3 m, " + CAR_CHANGES),
+    "vehicles_car_sport": ("Parked sports cars", "Scaled to 4.35 x 1.9 m, " + CAR_CHANGES),
+    "vehicles_taxi": (
+        "Taxis at the taxi ranks",
+        "Scaled to 4.55 m, repainted yellow with a blue side stripe, roof sign glows at night "
+        "on every level, simple wheels, three LODs, meshopt compressed.",
+    ),
+}
+MODEL_NOTES.update(
+    {
+        asset: VEHICLE_NOTES.get(asset, ("Passers-by and cafe guests", CROWD_CHANGES))
+        for asset in catalog.POLYPIZZA_MODELS
+    }
+)
+
 HDRI_NOTE = (
     "Lighting and reflections",
     "Copies at 1024, 512 and 256 px width derived; sun cut out, reduced to a small table of the "
@@ -153,6 +371,44 @@ BUNDLED: list[dict[str, str]] = [
 ]
 
 
+# CC0 sources fetched by hand (no file API): credited although CC0 needs no credit.
+MANUAL_CC0: list[dict[str, str]] = [
+    {
+        "kind": "model",
+        "title": "Car Kit 3.1 (van, delivery)",
+        "author": "Kenney",
+        "license": "CC0 1.0",
+        "license_url": CC0_URL,
+        "source": "https://kenney.nl/assets/car-kit",
+        "used_as": "Parked delivery vans and box trucks",
+        "changes": "Stretched to 4.9 x 1.95 x 2.2 m and 6.6 x 2.25 x 3.05 m, palette texture "
+        "baked into vertex colours, trim made neutral grey, body takes the paint of each "
+        "vehicle, simple wheels, three LODs, meshopt compressed.",
+    },
+    {
+        "kind": "model",
+        "title": "Watercraft Kit 2.1 (boat-row-small, boat-speed-a)",
+        "author": "Kenney",
+        "license": "CC0 1.0",
+        "license_url": CC0_URL,
+        "source": "https://kenney.nl/assets/watercraft-kit",
+        "used_as": "Dinghy and small motor boat" + NOT_PLACED,
+        "changes": "Scaled to 2.6 m and 4.8 m, palette baked into vertex colours, second LOD.",
+    },
+    {
+        "kind": "texture",
+        "title": "Wicker 008 A",
+        "author": "ambientCG",
+        "license": "CC0 1.0",
+        "license_url": CC0_URL,
+        "source": "https://ambientcg.com/view?id=Wicker008A",
+        "used_as": "Willow weave of the Monte basket sledges",
+        "changes": "Colour toned honey brown and scaled to 512 px with its normal map, baked "
+        "into the sledge model.",
+    },
+]
+
+
 def asset_title(asset: str) -> str:
     """Readable title of an asset id: 'dark_rock_02' -> 'Dark Rock 02', 'Grass004' -> 'Grass 004'"""
     words = asset.replace("_", " ").split()
@@ -166,8 +422,18 @@ def asset_title(asset: str) -> str:
 def author_of(asset: str, source: str) -> str:
     """Authors of a CC0 asset as its source lists them, with the source: 'A, B (Poly Haven)'."""
     site = SOURCE_NAMES.get(source, source)
-    names = catalog.POLYHAVEN_AUTHORS.get(asset, ()) if source == "polyhaven" else ()
+    names: tuple[str, ...] = ()
+    if source == "polyhaven":
+        names = catalog.POLYHAVEN_AUTHORS.get(asset, ())
+    elif source == "polypizza" and asset in catalog.POLYPIZZA_MODELS:
+        names = (str(catalog.POLYPIZZA_MODELS[asset]["author"]),)
     return f"{', '.join(names)} ({site})" if names else site
+
+
+def polypizza_title(asset: str) -> str:
+    """Title of a Poly Pizza model with its pack and our set: 'Taxi (Cars Pack, taxi)'."""
+    item = catalog.POLYPIZZA_MODELS[asset]
+    return f"{item['title']} ({item['pack']}, {asset.split('_', 1)[1]})"
 
 
 def cc0_entries(manifest: list[dict[str, Any]]) -> list[dict[str, str]]:
@@ -191,7 +457,9 @@ def cc0_entries(manifest: list[dict[str, Any]]) -> list[dict[str, str]]:
             continue
         out[asset] = {
             "kind": kind,
-            "title": asset_title(asset),
+            "title": polypizza_title(asset)
+            if asset in catalog.POLYPIZZA_MODELS
+            else asset_title(asset),
             "author": author_of(asset, str(item["source"])),
             "license": "CC0 1.0",
             "license_url": CC0_URL,
@@ -249,7 +517,7 @@ def build_credits(manifest: list[dict[str, Any]], records: list[dict[str, Any]])
         "version": 1,
         "note": "Generated by tools.assets.credits; do not edit by hand.",
         "data": data,
-        "assets": [*sketchfab_entries(records), *BUNDLED, *cc0_entries(manifest)],
+        "assets": [*sketchfab_entries(records), *BUNDLED, *MANUAL_CC0, *cc0_entries(manifest)],
     }
 
 

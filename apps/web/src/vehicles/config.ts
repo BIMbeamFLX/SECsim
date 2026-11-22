@@ -177,3 +177,26 @@ export const SCOOTER = {
 export const TRAILER_KEY = 'KeyG';
 /** How hints name TRAILER_KEY. */
 export const TRAILER_KEY_LABEL = 'G';
+
+/**
+ * Light rideables for the old town (CLAUDE.md: skateboard or kick scooter, good in a group):
+ * faster than sprinting, slower than the scooter. Models in assets/models/monte-mercado/;
+ * the props layer parks one of each at the cowork and the flat. Riding them is not wired yet.
+ */
+export const RIDEABLES = {
+  kickScooter: {
+    model: 'kick_scooter',
+    maxSpeedMps: 10,
+    accelMps2: 3,
+    brakeMps2: 6,
+    /** Height of the deck the rider stands on, metres. */
+    deckM: 0.1,
+  },
+  skateboard: {
+    model: 'skateboard',
+    maxSpeedMps: 11,
+    accelMps2: 3.5,
+    brakeMps2: 4,
+    deckM: 0.13,
+  },
+} as const;

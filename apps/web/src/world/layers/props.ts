@@ -25,6 +25,7 @@ import { pointInRing } from '../footprints';
 import type { Building } from '../format';
 import { LANDMARK_KIND } from './landmarks/sites';
 import { loadPropAssets, type PropAsset, type PropName } from './props/library';
+import { createMonteMercado, type MonteMercado } from './props/montemercado';
 import {
   buildPropModels,
   hiddenGeometry,
@@ -33,6 +34,7 @@ import {
   type PropModel,
 } from './props/models';
 import {
+  chairSeats,
   nearestLamps,
   placeProps,
   type LampHead,
@@ -46,19 +48,52 @@ import {
   REAL_PROPS,
   selectItems,
 } from './props/real';
-import { createPostColliders, lampPosts } from './props/posts';
+import { createBoxColliders, createPostColliders, lampPosts } from './props/posts';
+import {
+  placeStreetProps,
+  STREET_DIR,
+  STREET_DRAW,
+  STREET_MODELS,
+  streetModelsFor,
+} from './props/street';
 import { lampsOn } from './sky/lighting';
 import { occupancyOf } from './vegetation/occupancy';
-import { Scatter } from './vegetation/scatter';
+import { Scatter, type ScatterModel } from './vegetation/scatter';
+import { worldZones } from '../zones';
 
 /** Props budget per quality tier. */
 const PROP_SETTINGS: Record<
   Quality,
-  { residentialLamps: boolean; spacingScale: number; lights: number; capacity: [number, number] }
+  {
+    residentialLamps: boolean;
+    spacingScale: number;
+    lights: number;
+    capacity: [number, number];
+    /** Instances per street furniture model and level. */
+    streetCapacity: [number, number];
+  }
 > = {
-  low: { residentialLamps: false, spacingScale: 1.4, lights: 2, capacity: [150, 1200] },
-  medium: { residentialLamps: true, spacingScale: 1, lights: 4, capacity: [400, 3000] },
-  high: { residentialLamps: true, spacingScale: 0.85, lights: 6, capacity: [800, 6000] },
+  low: {
+    residentialLamps: false,
+    spacingScale: 1.4,
+    lights: 2,
+    capacity: [150, 1200],
+    streetCapacity: [48, 160],
+  },
+  medium: {
+    residentialLamps: true,
+    spacingScale: 1,
+    lights: 4,
+    capacity: [400, 3000],
+    streetCapacity: [96, 320],
+  },
+  high: {
+    residentialLamps: true,
+    spacingScale: 0.85,
+    lights: 6,
+    capacity: [800, 6000],
+    streetCapacity: [160, 640],
+  },
 };
 
 /** Street lamp spot lights per tier; the warm-up compiles early programs for this count. */
@@ -197,6 +232,8 @@ export function createPropsLayer(): Layer {
   let scatter: Scatter | null = null;
   let realScatters: Scatter[] = [];
   let assets = new Map<PropName, PropAsset>();
+  /** Street furniture sets (assets/models/street); absent sets draw nothing. */
+  let streetAssets = new Map<string, PropAsset>();
   let models: PropModel[] = [];
   let material: MeshStandardMaterial | null = null;
   let glowPoints: Points | null = null;
@@ -208,6 +245,8 @@ export function createPropsLayer(): Layer {
   /** Solid lamp posts. */
   let posts: { world: World; colliders: ReturnType<World['createCollider']>[] } | null = null;
   let lamps: LampHead[] = [];
+  /** Cable car, market stalls, basket sledges and parked rideables (props/montemercado.ts). */
+  let monte: MonteMercado | null = null;
   const glow: IUniform<number> = { value: 0 };
   const frustum = new Frustum();
   const projection = new Matrix4();
@@ -238,7 +277,27 @@ export function createPropsLayer(): Layer {
         lampHeads: heads,
         ownFurniture: landmarkTest(ctx.data.buildings),
       });
-      lamps = placement.lamps;
+      streetAssets = await loadPropAssets(streetModelsFor(ctx.quality), {
+        baseUrl: ctx.assetBaseUrl,
+        quality: ctx.quality,
+        anisotropy: ctx.settings.anisotropy,
+        dir: STREET_DIR,
+      });
+      const street = placeStreetProps({
+        grid: ctx.grid,
+        roads: ctx.data.roads,
+        pois: ctx.data.features.pois,
+        areas: ctx.data.features.areas,
+        buildings: ctx.data.buildings,
+        occupancy: occupancyOf(ctx.data),
+        zones: worldZones(ctx.data.meta.origin),
+        quality: ctx.quality,
+        seed: toSeed(`${CONFIG.world.seed}:street`),
+        taken: placement.items,
+        water: ctx.data.features.water,
+        waterways: ctx.data.features.waterways ?? [],
+      });
+      lamps = [...placement.lamps, ...street.lamps.map((lamp) => ({ ...lamp, historic: true }))];
       models = buildPropModels();
       material = createPropMaterial(glow);
       root = new Group();
@@ -291,6 +350,27 @@ export function createPropsLayer(): Layer {
         marginM: 9,
       });
       root.add(scatter.object);
+      const streetModels: ScatterModel[] = STREET_MODELS.map((name) => {
+        const asset = streetAssets.get(name);
+        if (!asset) return { lods: [], nearM: 0, farM: 0 };
+        const [fine, coarse] = asset.lods;
+        if (asset.manifest.light) addLampGlow(fine[0].material, glow);
+        return {
+          lods: [fine[0].geometry, coarse[0].geometry],
+          nearM: STREET_DRAW[name].nearM * reach,
+          farM: STREET_DRAW[name].farM * reach,
+          material: fine[0].material,
+        };
+      });
+      const streetScatter = new Scatter(street.items, streetModels, material, {
+        name: 'props-street',
+        cellSize: 64,
+        capacity: settings.streetCapacity,
+        castShadow: ctx.quality !== 'low',
+        marginM: 4,
+      });
+      realScatters.push(streetScatter);
+      root.add(streetScatter.object);
 
       const positions = new Float32Array(lamps.length * 3);
       const colours = new Float32Array(lamps.length * 3);
@@ -325,7 +405,13 @@ export function createPropsLayer(): Layer {
         root.add(light, light.target);
       }
       const { rapier, world } = ctx.physics;
-      posts = { world, colliders: createPostColliders(rapier, world, lampPosts(placement.items)) };
+      posts = {
+        world,
+        colliders: [
+          ...createPostColliders(rapier, world, lampPosts(placement.items)),
+          ...createBoxColliders(rapier, world, street.solids),
+        ],
+      };
       const table = placement.tableTennis;
       if (table) {
         const halfY = TABLE_TENNIS.heightM / 2;
@@ -338,14 +424,21 @@ export function createPropsLayer(): Layer {
           .setRotation({ x: 0, y: Math.sin(table.rot / 2), z: 0, w: Math.cos(table.rot / 2) });
         tableCollider = { world, collider: world.createCollider(desc) };
       }
+      monte = await createMonteMercado(ctx);
+      if (monte) root.add(monte.object);
+      root.userData.monteMercado = monte ? { counts: monte.counts, at: monte.at } : null;
       root.userData.counts = placement.counts;
+      // Cafe chairs for the guests of the crowd layer.
+      root.userData.seats = chairSeats(placement.items);
       root.userData.lamps = lamps.length;
       root.userData.lampPosts = posts.colliders.length;
       root.userData.tableTennis = placement.tableTennis;
       root.userData.realProps = [...assets.keys()];
+      root.userData.street = street.counts;
+      root.userData.streetProps = [...streetAssets.keys()];
       ctx.scene.add(root);
     },
-    update(_dt: number, ctx: WorldContext): void {
+    update(dt: number, ctx: WorldContext): void {
       if (!scatter || !glowPoints) return;
       ctx.camera.updateMatrixWorld();
       projection.multiplyMatrices(ctx.camera.projectionMatrix, ctx.camera.matrixWorldInverse);
@@ -359,6 +452,7 @@ export function createPropsLayer(): Layer {
       };
       scatter.update(view);
       for (const real of realScatters) real.update(view);
+      monte?.update(dt, view, ctx);
 
       const night = lampsOn(ctx.env.daylight);
       glow.value = night * GLOW_STRENGTH;
@@ -385,6 +479,8 @@ export function createPropsLayer(): Layer {
     dispose(): void {
       tableCollider?.world.removeCollider(tableCollider.collider, false);
       tableCollider = null;
+      monte?.dispose();
+      monte = null;
       for (const collider of posts?.colliders ?? []) posts?.world.removeCollider(collider, false);
       posts = null;
       scatter?.dispose();
@@ -392,6 +488,8 @@ export function createPropsLayer(): Layer {
       realScatters = [];
       for (const asset of assets.values()) asset.dispose();
       assets = new Map();
+      for (const asset of streetAssets.values()) asset.dispose();
+      streetAssets = new Map();
       for (const model of models) for (const geometry of model.lods) geometry.dispose();
       material?.dispose();
       if (glowPoints) {

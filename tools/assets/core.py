@@ -12,6 +12,8 @@ ALLOWED_HOSTS = frozenset(
         "ambientcg.com",
         # ambientcg.com/get redirects here; approved by the owner as its download host.
         "acg-download.struffelproductions.com",
+        # Poly Pizza model files (Quaternius figures and cars, CC0).
+        "static.poly.pizza",
     }
 )
 KEEP_EXT = frozenset({"jpg", "png", "hdr", "exr", "gltf", "bin", "glb"})
@@ -26,7 +28,10 @@ KIND_ROOTS = {
     "hdri": f"{ASSET_ROOT}/hdri",
     "model": f"{SOURCE_ROOT}/models",
 }
-SOURCES = frozenset({"polyhaven", "ambientcg"})
+SOURCES = frozenset({"polyhaven", "ambientcg", "polypizza"})
+# Raw model downloads of sources other than Poly Haven: one folder per model id.
+MODEL_SOURCE_ROOTS = {"polypizza": "assets-incoming/polypizza"}
+POLYPIZZA_PAGE = "https://poly.pizza/m/"
 MANIFEST_KEYS = frozenset(
     {"asset", "kind", "source", "page_url", "url", "license", "path", "bytes", "sha256"}
 )
@@ -42,6 +47,7 @@ AMBIENTCG_MAPS = {
 }
 
 _NAME_RE = re.compile(r"^[a-z0-9_]+$")
+_MODEL_ID_RE = re.compile(r"^[A-Za-z0-9]+$")
 _SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 
 Entry = dict[str, Any]
@@ -84,6 +90,13 @@ def build_target_path(kind: str, name: str, rel: str | None = None) -> str:
     return str(base / name / rel)
 
 
+def path_root(kind: str, source: str) -> str:
+    """Folder a manifest entry of this kind and source must live in ('?' if none)."""
+    if kind == "model" and source in MODEL_SOURCE_ROOTS:
+        return MODEL_SOURCE_ROOTS[source]
+    return KIND_ROOTS.get(kind, "?")
+
+
 def validate_manifest(entries: object) -> list[str]:
     """Return a list of problems found in a manifest; empty means valid."""
     if not isinstance(entries, list):
@@ -99,7 +112,7 @@ def validate_manifest(entries: object) -> list[str]:
             errors.append(f"[{i}] missing keys: {sorted(missing)}")
             continue
         path = str(entry["path"])
-        prefix = f"{KIND_ROOTS.get(entry['kind'], '?')}/"
+        prefix = f"{path_root(str(entry['kind']), str(entry['source']))}/"
         if entry["kind"] not in KIND_ROOTS:
             errors.append(f"[{i}] bad kind: {entry['kind']}")
         elif not path.startswith(prefix) or not is_safe_member(path) or not has_kept_ext(path):
@@ -129,6 +142,7 @@ def _entry(asset: str, kind: str, source: str, url: str, path: str, size: int) -
     pages = {
         "polyhaven": f"https://polyhaven.com/a/{asset}",
         "ambientcg": f"https://ambientcg.com/view?id={asset}",
+        "polypizza": POLYPIZZA_PAGE,
     }
     return {
         "asset": asset,
@@ -198,6 +212,16 @@ def plan_polyhaven_model(asset: str, name: str, files: dict[str, Any]) -> list[E
         entry = _entry(asset, "model", "polyhaven", file_url, path, file_size)
         entries.append(entry | {"md5": file_md5})
     return entries
+
+
+def plan_polypizza_model(asset: str, item: dict[str, Any]) -> Entry:
+    """Plan the GLB of a Poly Pizza model from its catalog item (id, url, bytes, sha256)."""
+    model_id = str(item["id"])
+    if not _MODEL_ID_RE.match(model_id):
+        raise ValueError(f"bad Poly Pizza id: {model_id}")
+    path = f"{MODEL_SOURCE_ROOTS['polypizza']}/{model_id}/model.glb"
+    entry = _entry(asset, "model", "polypizza", str(item["url"]), path, int(item["bytes"]))
+    return entry | {"page_url": POLYPIZZA_PAGE + model_id, "sha256": str(item["sha256"])}
 
 
 def ambientcg_url(asset: str, variant: str) -> str:

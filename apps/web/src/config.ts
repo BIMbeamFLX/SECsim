@@ -13,6 +13,8 @@ export const LAYER_NAMES = [
   'roads',
   'vegetation',
   'props',
+  'crowd',
+  'traffic',
   'markers',
 ] as const;
 
@@ -107,7 +109,7 @@ export const CONFIG = {
     /** Rate at which the camera eases back out after an obstruction, 1/s. */
     easeOutRate: 4,
     /** Scene roots without colliders the camera clips away instead of pulling in for. */
-    softOccluderRoots: ['vegetation', 'harbour', 'props'],
+    softOccluderRoots: ['vegetation', 'harbour', 'props', 'crowd', 'traffic'],
     /** Spread of the occlusion probe rays around the camera position, metres. */
     softProbeRadiusM: 0.6,
     /** Seconds between two occlusion probes. */
@@ -187,7 +189,7 @@ export const CONFIG = {
       textureSize: 256,
       anisotropy: 2,
       lod: { nearM: 120, midM: 400, farM: 1500 },
-      maxTriangles: 857000,
+      maxTriangles: 871000,
       maxDrawCalls: 300,
       layerTriangles: {
         sky: 1000,
@@ -200,6 +202,8 @@ export const CONFIG = {
         roads: 100000,
         vegetation: 130000,
         props: 15000,
+        crowd: 6000,
+        traffic: 8000,
         markers: 2000,
       },
     },
@@ -211,7 +215,7 @@ export const CONFIG = {
       textureSize: 512,
       anisotropy: 8,
       lod: { nearM: 200, midM: 700, farM: 3000 },
-      maxTriangles: 1885000,
+      maxTriangles: 1945000,
       maxDrawCalls: 600,
       layerTriangles: {
         sky: 2000,
@@ -224,6 +228,8 @@ export const CONFIG = {
         roads: 250000,
         vegetation: 470000,
         props: 50000,
+        crowd: 25000,
+        traffic: 35000,
         markers: 3000,
       },
     },
@@ -235,7 +241,7 @@ export const CONFIG = {
       textureSize: 1024,
       anisotropy: 16,
       lod: { nearM: 350, midM: 1200, farM: 6000 },
-      maxTriangles: 4128000,
+      maxTriangles: 4278000,
       maxDrawCalls: 1200,
       layerTriangles: {
         sky: 4000,
@@ -248,6 +254,8 @@ export const CONFIG = {
         roads: 450000,
         vegetation: 1100000,
         props: 150000,
+        crowd: 60000,
+        traffic: 90000,
         markers: 4000,
       },
     },

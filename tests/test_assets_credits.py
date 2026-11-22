@@ -126,3 +126,34 @@ def test_committed_sketchfab_records_cover_used_models() -> None:
     records = sketchfab.load_records()
     assert {record["name"] for record in records} == set(credits.USED_SKETCHFAB)
     assert credits.sketchfab_entries(records)
+
+
+def test_polypizza_models_credit_author_model_and_pack() -> None:
+    """Poly Pizza figures and cars name Quaternius, the model, the pack and our set."""
+    item = catalog.POLYPIZZA_MODELS["crowd_tee_m"]
+    entry = {
+        "asset": "crowd_tee_m",
+        "kind": "model",
+        "source": "polypizza",
+        "page_url": "https://poly.pizza/m/" + str(item["id"]),
+        "url": str(item["url"]),
+        "license": "CC0-1.0",
+        "path": f"assets-incoming/polypizza/{item['id']}/model.glb",
+        "bytes": int(item["bytes"]),
+        "sha256": str(item["sha256"]),
+    }
+    [credit] = credits.cc0_entries([entry])
+    assert credit["author"] == "Quaternius (Poly Pizza)"
+    assert credit["title"] == "Casual Character (Ultimate Modular Men Pack, tee_m)"
+    assert credit["source"] == "https://poly.pizza/m/kZ3DmIoGip"
+    taxi = credits.cc0_entries([{**entry, "asset": "vehicles_taxi"}])[0]
+    assert taxi["title"] == "Taxi (Cars Pack, taxi)" and "Taxis" in taxi["used_as"]
+
+
+def test_every_catalog_model_is_credited() -> None:
+    """Each Poly Haven and Poly Pizza model of the catalog has a note on what the game does."""
+    assert set(catalog.POLYHAVEN_MODELS) <= set(credits.MODEL_NOTES)
+    assert set(catalog.POLYPIZZA_MODELS) <= set(credits.MODEL_NOTES)
+    assert all(item["author"] for item in catalog.POLYPIZZA_MODELS.values())
+    titles = [entry["title"] for entry in credits.MANUAL_CC0]
+    assert len(titles) == len(set(titles))

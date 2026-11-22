@@ -89,8 +89,14 @@ function positive(value: unknown): number | null {
 
 /** Names listed in props/manifest.json; unknown names and malformed input are dropped. */
 export function parsePropIndex(raw: unknown): PropName[] {
+  const listed = parseIndexNames(raw);
+  return PROP_NAMES.filter((name) => listed.includes(name));
+}
+
+/** Every name a prop index lists (props or another set folder such as street). */
+export function parseIndexNames(raw: unknown): string[] {
   if (!isRecord(raw) || !Array.isArray(raw.props)) return [];
-  return PROP_NAMES.filter((name) => (raw.props as unknown[]).includes(name));
+  return raw.props.filter((name): name is string => typeof name === 'string');
 }
 
 /** Validated manifest of one prop set, or null if a required field is missing or wrong. */
@@ -253,14 +259,26 @@ export interface PropLoadOptions {
   baseUrl: string;
   quality: Quality;
   anisotropy: number;
+  /** Folder of the sets below the base URL, ends with a slash; PROP_ASSET_DIR by default. */
+  dir?: string;
 }
 
 /** Load one prop set; null if a file is missing or does not parse. */
 export async function loadPropAsset(
-  name: PropName,
+  name: string,
   options: PropLoadOptions,
 ): Promise<PropAsset | null> {
-  const folder = `${options.baseUrl}${PROP_ASSET_DIR}${name}/`;
+  return loadPropFolder(`${options.baseUrl}${options.dir ?? PROP_ASSET_DIR}${name}/`, options);
+}
+
+/**
+ * Load the prop set in a folder URL (ends with a slash) of the same layout: manifest.json,
+ * lod0.glb (or the tier copy) and lod1.glb. Null if a file is missing or does not parse.
+ */
+export async function loadPropFolder(
+  folder: string,
+  options: PropLoadOptions,
+): Promise<PropAsset | null> {
   const manifest = parsePropManifest(await fetchJson(`${folder}manifest.json`));
   if (!manifest) return null;
   let levels: PropPart[][];
@@ -295,26 +313,27 @@ export async function loadPropAsset(
   };
 }
 
-/** props/manifest.json per base URL, fetched once and shared by all layers. */
-const indexCache = new Map<string, Promise<PropName[]>>();
+/** Index manifest.json per base URL and folder, fetched once and shared by all layers. */
+const indexCache = new Map<string, Promise<string[]>>();
 
-/** Names in the prop index below baseUrl; the file is requested only once per base URL. */
-export function fetchPropIndex(baseUrl: string): Promise<PropName[]> {
-  let index = indexCache.get(baseUrl);
+/** Names in the index of a set folder below baseUrl; requested once per base URL and folder. */
+export function fetchPropIndex(baseUrl: string, dir: string = PROP_ASSET_DIR): Promise<string[]> {
+  const key = `${baseUrl}${dir}`;
+  let index = indexCache.get(key);
   if (!index) {
-    index = fetchJson(`${baseUrl}${PROP_ASSET_DIR}manifest.json`).then(parsePropIndex);
-    indexCache.set(baseUrl, index);
+    index = fetchJson(`${key}manifest.json`).then(parseIndexNames);
+    indexCache.set(key, index);
   }
   return index;
 }
 
 /** Load the prop sets that exist among names; absent ones are simply not in the result. */
-export async function loadPropAssets(
-  names: readonly PropName[],
+export async function loadPropAssets<N extends string>(
+  names: readonly N[],
   options: PropLoadOptions,
-): Promise<Map<PropName, PropAsset>> {
-  const found = new Map<PropName, PropAsset>();
-  const index = await fetchPropIndex(options.baseUrl);
+): Promise<Map<N, PropAsset>> {
+  const found = new Map<N, PropAsset>();
+  const index = await fetchPropIndex(options.baseUrl, options.dir);
   const wanted = names.filter((name) => index.includes(name));
   const loaded = await Promise.all(wanted.map((name) => loadPropAsset(name, options)));
   wanted.forEach((name, i) => {

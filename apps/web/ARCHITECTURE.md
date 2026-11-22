@@ -5,7 +5,7 @@ Local frame: x east, y up, z south, metres. Origin and extent come from `meta.js
 ## Layers
 
 `world/layers/index.ts`, fixed init and update order: sky, terrain, backdrop, sea, harbour,
-buildings, landmarks, roads, vegetation, props, markers.
+buildings, landmarks, roads, vegetation, props, crowd, traffic, markers.
 A layer is `{ name, prepare?(ctx), init(ctx), update?(dt, ctx), dispose() }` and keeps no
 state outside what it creates. `init` adds objects to `ctx.scene`; `dispose` removes them and
 frees geometries and materials. `prepare` (optional) does tier work ahead without touching
@@ -131,6 +131,14 @@ when the camera or the light moved.
   footprints of kind `landmark` (collide, skipped by buildings) and adds paved clearings
   (`pedestrian` areas, no plants). Near/far mesh per site, one pooled PointLight at night (kept
   in the scene at intensity 0 by day). Props place no cafe set at a POI inside a landmark.
+  The coworking courtyard also shows the tech and barbecue models of
+  `public/assets/models/cowork-tech` (`landmarks/coworkTech.ts`, built by
+  `tools/blender/asset_devices_build.py`, `asset_cowork_build.py`): items stand on the paving
+  (lowest corner of the footprint), on each other, on a long table, under a
+  pergola beam or on its slats; each shows lod0 near and lod1 further out, nearest first within
+  `TECH_BUDGET` (8k high, 6k medium, 3k low with lod1 only); one BatchedMesh per material, the
+  devices share one atlas; tables, rack, grill and fire pit get box colliders. Missing files
+  leave the courtyard as it was.
 - roads: `layers/roads/`; ribbons cut to the terrain triangles, three LOD steps, bridges, stairs,
   tunnel portals, retaining walls. `buildBridgeColliders` feeds the physics world. Free deck
   ends reach along the continuing way to the top of a blurred bank (`landingPoints`); parapets
@@ -164,11 +172,55 @@ when the camera or the light moved.
   on rubble over water, off land, decks, jetties, pontoons and gangways: 60 % of the tetrapods
   and half the boulders on the aprons (units from the waterline up), the rest on the mounds.
   The pirate ship has a convex hull collider.
+- street furniture (`layers/props/street.ts`): bins, containers, recycling bells, utility
+  boxes, road signs, bus shelters, kiosks, planters, aircon units and wall lamps from
+  `public/assets/models/street` (`tools/blender/asset_street_*.py`); placed by rules on roads,
+  junctions, POIs, areas and old town facades, one Scatter with a material per model; low
+  quality loads and places only the bins. Wall lamps glow and light like street lamps. The
+  vegetation layer also reads `street/veg` for strelitzia, hydrangea, agave and aloe.
 - vegetation and props: per-plant LOD with pooled instances and impostors; triangle budgets
   only in `CONFIG.quality[tier].layerTriangles`. Scattered and wall plants keep 14 m clear of
   every place point (`PLACE_CLEARING_M`, mapped trees stay), so story shots stay free. Street lamps have solid posts
   (`layers/props/posts.ts`, collision group bit `POST_GROUP_BIT`). Real models come from `public/assets/models/{veg,props}`
   (`tools/blender`); procedural stand-ins are drawn while they load or if they are missing.
+- props, monte-mercado (`layers/props/montemercado.ts`, models in
+  `public/assets/models/monte-mercado/`, meshopt, so the loader sets the MeshoptDecoder): the
+  Funchal cable car along `cable_car` of `world-collage/roads.json` (`props/cablecar.ts`:
+  pylons at the bends, spans of at most 260 m, rope 10 m over ground and roofs, pylon models
+  stretched above 1 m to their height, one batch; the rope as lines; about 40 gondolas every 160 m
+  at 4 m/s from 9 to 18 h, three levels), market stalls in the courtyard of the market hall,
+  along its walls next to the place marker and at the `marketplace` POIs, three basket
+  sledges at the Monte sledge start, a kick scooter and a skateboard at the cowork gate and the
+  flat (`props/stalls.ts`). Stalls, sledges and pylons have post-group colliders.
+- crowd: passers-by (`layers/crowd/`). `placement.ts` plans walkers on pedestrian streets,
+  footways and the pavements of main and side roads (pedestrian 12 m, main road 25 m, side
+  road 60 m per walker by day, x1.6 in the old town and on the promenade, x0.3 at night),
+  guests on the cafe chairs (props publish them as `userData.seats`; the Barreirinha terrace
+  chairs come from `crowd/seats.ts`) and groups at viewpoints and by the market. Walkers and
+  groups keep `PLACE_CLEARING_M` (14 m) off the place points; `setCrowdHold(circles)` clears
+  story routes. A walker's position is a function of time (back and forth along its stretch of
+  at most 240 m). Figures from `public/assets/models/crowd` (`tools/blender/asset_crowd_*`):
+  skinned near the camera (LOD0 1500 / LOD1 450 triangles, clips idle, walk, sit, wave),
+  instanced impostors beyond (512 px atlases on every tier; 8 directions x 8 walk phases, idle,
+  sit; albedo, tint mask, view normal). Tints per person (top, bottom, skin) through the
+  `_REGION` vertex attribute. No colliders; the camera clips figures away like foliage.
+  Budget `layerTriangles.crowd`.
+- traffic: standing vehicles (`layers/traffic/`): parked cars on one kerb, taxi ranks, buses,
+  scooters at cafes; placement pure and cached per world and tier; Scatter with three levels,
+  paint per instance (`aPaint`), lamps at night for taxis and buses (`aGlow`); one cuboid per
+  vehicle in the lamp post group, so the camera ray ignores them and the camera clips them
+  away (`softOccluderRoots`). Models: `public/assets/models/vehicles`
+  (`tools/blender/asset_vehicles_build.py`, `asset_meshopt.mjs`). No moving traffic yet.
+- harbour and coast kit (`layers/harbour/kit.ts`, `coast.ts`, `coastKit.ts`): models from
+  `public/assets/models/harbour` (`tools/blender/asset_harbour_build.py`, `_pack.py`),
+  meshopt geometry and WebP textures, `lod0_<px>.glb` per `textureSize`. When loaded, four
+  rocks and a tetrapod draw the planned armour pieces (stand-ins keep `count` 0), crates, drums
+  and lifebuoys stand every 25 m on harbour quay caps (not on town sea walls or roads), red
+  (breakwater) and green (jetty, groyne) light towers on lit pier heads flash at night, lateral
+  marks, a light buoy and mooring buoys ride the swell, 12 to 36 gulls circle over the sea
+  within 400 m and a few sit on the copings (none at night), and a third of the calm sailing
+  berths hold motor cruisers through one more `BoatFleet`. Pools per set and level are refilled
+  every frame, nearest first, within `KIT_DETAIL[tier]`.
 - physics (`physics/world.ts`): Rapier world with the terrain heightfield and colliders that
   match what is drawn: buildings, piers (`physics.pierColliders`), bridge decks
   (`buildBridgeColliders`), one ramp per staircase (`buildStairRamps`), retaining walls and

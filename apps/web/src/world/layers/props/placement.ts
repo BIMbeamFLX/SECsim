@@ -421,3 +421,19 @@ export function placeProps(input: PropInput): PropPlacement {
   });
   return { items, lamps, counts, tableTennis };
 }
+
+/** Where a cafe chair stands and which way it faces (rotation about y, 0 = +z). */
+export interface ChairSeat {
+  x: number;
+  z: number;
+  yaw: number;
+}
+
+/** The chairs among placed props, for the crowd layer's cafe guests. */
+export function chairSeats(items: ScatterItems): ChairSeat[] {
+  const seats: ChairSeat[] = [];
+  for (let i = 0; i < items.count; i += 1) {
+    if (items.model[i] === Prop.Chair) seats.push({ x: items.x[i], z: items.z[i], yaw: items.rot[i] });
+  }
+  return seats;
+}

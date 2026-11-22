@@ -20,6 +20,9 @@ import type { PlantModel, Species } from './plants';
 /** Folder of the built plant sets below the asset base URL. */
 export const VEG_DIR = 'assets/models/veg/';
 
+/** Plant sets of the street furniture build (tools/blender/asset_street_build.py). */
+export const STREET_VEG_DIR = 'assets/models/street/veg/';
+
 /** Detail levels of a real plant set. */
 export const REAL_LODS = 3;
 
@@ -210,6 +213,15 @@ export const REAL_SLOTS: readonly RealSlot[] = [
   { species: 'banana', variant: 0, plant: 'banana', scale: 1 },
   { species: 'banana', variant: 1, plant: 'banana_clump', scale: 1 },
   { species: 'banana', variant: 2, plant: 'banana', scale: 1.1 },
+  { species: 'strelitzia', variant: 0, plant: 'strelitzia', scale: 1 },
+  { species: 'strelitzia', variant: 1, plant: 'strelitzia', scale: 1.15 },
+  { species: 'strelitzia', variant: 2, plant: 'strelitzia', scale: 0.85 },
+  { species: 'hydrangea', variant: 0, plant: 'hydrangea', scale: 1 },
+  { species: 'hydrangea', variant: 1, plant: 'hydrangea', scale: 0.9 },
+  { species: 'hydrangea', variant: 2, plant: 'hydrangea', scale: 1.1 },
+  { species: 'agave', variant: 0, plant: 'agave', scale: 1 },
+  { species: 'agave', variant: 1, plant: 'agave', scale: 1.3 },
+  { species: 'agave', variant: 2, plant: 'aloe', scale: 1 },
 ];
 
 /** Outcome of swapping real sets into the model list. */
@@ -296,10 +308,26 @@ async function loadAtlas(url: string, anisotropy: number): Promise<Texture> {
 }
 
 /**
- * Load all plant sets below baseUrl. Never throws: without a manifest the list is empty, and a
- * set with a missing or broken file is left out, so the caller keeps its procedural plants.
+ * Load all plant sets below baseUrl and, for the veg folder, those of the street furniture
+ * build next to it (a name already loaded wins). Never throws: without a manifest the list is
+ * empty, and a set with a missing or broken file is left out, so the caller keeps its
+ * procedural plants.
  */
 export async function loadRealPlants(
+  baseUrl: string,
+  quality: Quality,
+  anisotropy: number,
+): Promise<RealPlant[]> {
+  const sets = await loadPlantSets(baseUrl, quality, anisotropy);
+  if (!baseUrl.endsWith(VEG_DIR)) return sets;
+  const root = baseUrl.slice(0, -VEG_DIR.length);
+  const known = new Set(sets.map((plant) => plant.info.name));
+  const street = await loadPlantSets(`${root}${STREET_VEG_DIR}`, quality, anisotropy);
+  return [...sets, ...street.filter((plant) => !known.has(plant.info.name))];
+}
+
+/** Load the plant sets listed by the manifest.json below baseUrl. */
+async function loadPlantSets(
   baseUrl: string,
   quality: Quality,
   anisotropy: number,

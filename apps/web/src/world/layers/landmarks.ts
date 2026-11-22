@@ -21,6 +21,7 @@ import type { Layer, WorldContext } from '../context';
 import type { WorldLocation } from '../format';
 import { buildBarreirinha, CROSS } from './landmarks/barreirinha';
 import { buildCowork, pergolaTop } from './landmarks/cowork';
+import { createCoworkTech, type CoworkTech } from './landmarks/coworkTech';
 import type { Detail } from './landmarks/facade';
 import type { GroundAt } from './landmarks/furniture';
 import { MeshBuilder, PARTS, type Part, type TileSizes } from './landmarks/geometry';
@@ -258,6 +259,8 @@ export function createLandmarksLayer(): Layer {
   let quality: Quality = 'medium';
   let sinceRefresh = 0;
   let removeColliders: (() => void) | null = null;
+  /** Tech and barbecue models in the coworking courtyard (landmarks/coworkTech.ts). */
+  let tech: CoworkTech | null = null;
   /**
    * One light for all sites, moved to the nearest. It stays in the scene with intensity 0 by
    * day, so the light count and thus every shader program stay the same.
@@ -325,6 +328,17 @@ export function createLandmarksLayer(): Layer {
         removeColliders = (): void => {
           for (const collider of colliders) world.removeCollider(collider, false);
         };
+        if (sites.some((site) => site.id === 'cowork')) {
+          tech = await createCoworkTech({
+            baseUrl: ctx.assetBaseUrl,
+            quality,
+            anisotropy: ctx.settings.anisotropy,
+            groundAt,
+            physics: ctx.physics,
+          });
+          if (tech) root.add(tech.root);
+          root.userData.coworkTech = tech?.root.userData.coworkTech ?? null;
+        }
         light = new PointLight(0xffc98a, 0, SITE_LIGHT_RANGE_M, 2);
         light.name = 'landmarks-light';
         light.castShadow = false;
@@ -342,6 +356,7 @@ export function createLandmarksLayer(): Layer {
       materials.sign.emissiveIntensity = 0.06 + 1.3 * night;
       const lod = ctx.settings.lod;
       const camera = ctx.camera.position;
+      tech?.update(camera, night);
       let nearest: SiteState | null = null;
       let nearestDistance = Infinity;
       for (const state of states) {
@@ -368,6 +383,8 @@ export function createLandmarksLayer(): Layer {
     dispose(): void {
       removeColliders?.();
       removeColliders = null;
+      tech?.dispose();
+      tech = null;
       if (root) {
         root.traverse((object) => {
           if (object instanceof Mesh) object.geometry.dispose();

@@ -22,6 +22,28 @@
  "assets": [
   {
    "kind": "model",
+   "title": "1 seagull",
+   "author": "vicente betoret ferrero",
+   "author_url": "https://sketchfab.com/deathcow",
+   "license": "CC BY 4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/",
+   "source": "https://sketchfab.com/3d-models/1-seagull-c6017a4c52a544a6a3f8244c80bb9e2c",
+   "used_as": "Gulls over the sea and on the quays",
+   "changes": "Scaled to a 1.4 m wingspan; glide pose with wing-up, wing-down and sitting poses baked as morph targets; second LOD."
+  },
+  {
+   "kind": "model",
+   "title": "Aloe Vera",
+   "author": "Aiman.Ghani",
+   "author_url": "https://sketchfab.com/Aiman.Ghani",
+   "license": "CC BY 4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/",
+   "source": "https://sketchfab.com/3d-models/aloe-vera-039478621559470a9bc8b80e62d916c4",
+   "used_as": "Aloes in flower beds and clay pots",
+   "changes": "Scaled to 0.6 m with three LODs for the vegetation layer, and to 0.5 m in a clay pot with two LODs; texture merged into one atlas."
+  },
+  {
+   "kind": "model",
    "title": "Banana Plant",
    "author": "evolveduk",
    "author_url": "https://sketchfab.com/evolveduk",
@@ -30,6 +52,28 @@
    "source": "https://sketchfab.com/3d-models/banana-plant-85695b82c7ba4b3497a663616cc3bf25",
    "used_as": "Banana plants",
    "changes": "Three LODs, a variant with two suckers, textures merged into one atlas."
+  },
+  {
+   "kind": "model",
+   "title": "Desktop Computer",
+   "author": "Tytan",
+   "author_url": "https://sketchfab.com/tylerhalterman",
+   "license": "CC BY 4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/",
+   "source": "https://sketchfab.com/3d-models/desktop-computer-561abc2fc95941609fc7bc6f232895c2",
+   "used_as": "Desktop computer on the cowork desk",
+   "changes": "Operating system desktop on the screen replaced by a generic code editor, scaled to 0.73 m, decimated to two LODs. Textures also shipped scaled down to 512 px for the low quality tier."
+  },
+  {
+   "kind": "model",
+   "title": "Exotic Low-Poly Plants Pack",
+   "author": "dicramble",
+   "author_url": "https://sketchfab.com/dicramble",
+   "license": "CC BY 4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/",
+   "source": "https://sketchfab.com/3d-models/exotic-low-poly-plants-pack-fceb7deeae26441c8b394426568c2cab",
+   "used_as": "Bird of paradise and fatsia in flower beds and clay pots",
+   "changes": "Strelitzia and fatsia taken out of the pack, flat colours lifted by 35 %, vertices welded, scaled to 1.5 m and 1.1 m with three LODs for the vegetation layer, and to 1.25 m and 0.9 m in clay pots with two LODs; colours merged into one atlas."
   },
   {
    "kind": "model",
@@ -52,6 +96,50 @@
    "source": "https://sketchfab.com/3d-models/fishing-boat-f4b38ccf5ffb46018aa7931c0e106654",
    "used_as": "Rowing boats in the marina",
    "changes": "Scaled to 5.4 m long and narrowed to 2.0 m, decimated to two LODs, hull repainted per boat. Textures also shipped scaled down to 512 px for the low quality tier."
+  },
+  {
+   "kind": "model",
+   "title": "Free Low Poly Yacth",
+   "author": "GameAssetsFin",
+   "author_url": "https://sketchfab.com/MarkoJantti",
+   "license": "CC BY 4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/",
+   "source": "https://sketchfab.com/3d-models/free-low-poly-yacth-fafb7f55aeae460a8dbac92968a9a141",
+   "used_as": "Motor cruisers in the marina",
+   "changes": "Scaled to 10.4 x 3.2 m and raised to 2.95 m, decimated to two LODs, hull repainted per boat. Textures also shipped at 512 and 256 px. The model is the author's version of 'Low poly boat' by SDC PERFORMANCE (https://sketchfab.com/3d-models/low-poly-boat-1e71ba6166ed49fdbaa508c1e593a386, CC BY 4.0)."
+  },
+  {
+   "kind": "model",
+   "title": "Hydrangea",
+   "author": "hui.an.michelle.li",
+   "author_url": "https://sketchfab.com/hui.an.michelle.li",
+   "license": "CC BY 4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/",
+   "source": "https://sketchfab.com/3d-models/hydrangea-d2213888b4974bd8a58a8c82e70a79db",
+   "used_as": "Hydrangeas in flower beds and planter boxes",
+   "changes": "Unlit material rebuilt as a lit one, centred, scaled to 1 m with three LODs for the vegetation layer, and to the length of a planter box with two LODs; texture merged into one atlas."
+  },
+  {
+   "kind": "model",
+   "title": "Laptop | Free Download",
+   "author": "JonParrish",
+   "author_url": "https://sketchfab.com/JonParrish",
+   "license": "CC BY 4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/",
+   "source": "https://sketchfab.com/3d-models/laptop-free-download-9eb033212e384f9c94ad3d22e8b4215e",
+   "used_as": "Laptops in the coworking courtyard",
+   "changes": "One of the two laptops kept, logo on the lid painted over, the web page on the screen replaced by a generic terminal, scaled to 0.345 m, second LOD."
+  },
+  {
+   "kind": "model",
+   "title": "Lighthouse, Low Poly",
+   "author": "FLAREMEDIA",
+   "author_url": "https://sketchfab.com/flaremedia",
+   "license": "CC BY 4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/",
+   "source": "https://sketchfab.com/3d-models/lighthouse-low-poly-8cbfa6920c8e45a9a9abf37adb74dbf8",
+   "used_as": "Lighthouse on the far eastern cape (shipped, not placed yet)",
+   "changes": "Scaled to 14 m, materials baked into vertex colours, lantern glows at night, second LOD."
   },
   {
    "kind": "model",
@@ -88,6 +176,28 @@
   },
   {
    "kind": "model",
+   "title": "Server Rack",
+   "author": "Spellkaze",
+   "author_url": "https://sketchfab.com/Spellkaze",
+   "license": "CC BY 4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/",
+   "source": "https://sketchfab.com/3d-models/server-rack-62f6779cb7e448b19aaf58544c3c7218",
+   "used_as": "Server rack in the coworking courtyard",
+   "changes": "Maker name and logo painted over, the door shows our own lit server units, decimated to two LODs, textures 512 px."
+  },
+  {
+   "kind": "model",
+   "title": "Skateboard",
+   "author": "Ren (IrenaSantoso)",
+   "author_url": "https://sketchfab.com/IrenaSantoso",
+   "license": "CC BY 4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/",
+   "source": "https://sketchfab.com/3d-models/skateboard-4bd311032f364db18dafffb866ddb9f3",
+   "used_as": "Skateboards parked at the cowork and the flat",
+   "changes": "Scaled to 0.80 m and turned to the game frame, second LOD with 120 triangles, texture as WebP, meshopt compressed."
+  },
+  {
+   "kind": "model",
    "title": "Street Lamp",
    "author": "bez_glaza",
    "author_url": "https://sketchfab.com/bez_glaza",
@@ -96,6 +206,39 @@
    "source": "https://sketchfab.com/3d-models/street-lamp-6881aa1e84b047d79860fa9297e05e22",
    "used_as": "Street lamps outside the old town",
    "changes": "Scaled to 6 m, decimated to two LODs, glass glows at night. Textures also shipped scaled down to 512 px for the low quality tier."
+  },
+  {
+   "kind": "model",
+   "title": "Toon Cat FREE",
+   "author": "Omabuarts Studio",
+   "author_url": "https://sketchfab.com/omabuarts",
+   "license": "CC BY 4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/",
+   "source": "https://sketchfab.com/3d-models/toon-cat-free-b2bd1ee7858444bda366110a2d960386",
+   "used_as": "The cowork cat on the router",
+   "changes": "Frozen in the first frame of its animation, helper sphere removed, scaled to 0.3 m, decimated to two LODs."
+  },
+  {
+   "kind": "model",
+   "title": "Yacht",
+   "author": "Sergei",
+   "author_url": "https://sketchfab.com/sergeif",
+   "license": "CC BY 4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/",
+   "source": "https://sketchfab.com/3d-models/yacht-0dd451f295d049cea20c17d3ffa87ee3",
+   "used_as": "Large motor yachts at the harbour quays (shipped, not placed yet)",
+   "changes": "Scaled to 32 m, decimated to two LODs. Textures also shipped at 512 and 256 px."
+  },
+  {
+   "kind": "model",
+   "title": "retro cyberpunk computer screens",
+   "author": "ribot02",
+   "author_url": "https://sketchfab.com/ribot02",
+   "license": "CC BY 4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/",
+   "source": "https://sketchfab.com/3d-models/retro-cyberpunk-computer-screens-6fbdcecb1b1e4f41947b4c03b5eed8f9",
+   "used_as": "Monitor wall in the coworking courtyard",
+   "changes": "Scaled to 1.6 m, eight materials merged into one atlas, the four screens show our own generic contents and glow, second LOD. Textures also shipped scaled down to 512 px for the low quality tier."
   },
   {
    "kind": "model",
@@ -115,6 +258,36 @@
    "source": "",
    "used_as": "Player figure, NPC Gigi, and NPC Pablo as a stand-in",
    "changes": "Pablo is the Builder file recoloured at runtime, a placeholder with no likeness until he opts in; otherwise none."
+  },
+  {
+   "kind": "model",
+   "title": "Car Kit 3.1 (van, delivery)",
+   "author": "Kenney",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://kenney.nl/assets/car-kit",
+   "used_as": "Parked delivery vans and box trucks",
+   "changes": "Stretched to 4.9 x 1.95 x 2.2 m and 6.6 x 2.25 x 3.05 m, palette texture baked into vertex colours, trim made neutral grey, body takes the paint of each vehicle, simple wheels, three LODs, meshopt compressed."
+  },
+  {
+   "kind": "model",
+   "title": "Watercraft Kit 2.1 (boat-row-small, boat-speed-a)",
+   "author": "Kenney",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://kenney.nl/assets/watercraft-kit",
+   "used_as": "Dinghy and small motor boat (shipped, not placed yet)",
+   "changes": "Scaled to 2.6 m and 4.8 m, palette baked into vertex colours, second LOD."
+  },
+  {
+   "kind": "texture",
+   "title": "Wicker 008 A",
+   "author": "ambientCG",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://ambientcg.com/view?id=Wicker008A",
+   "used_as": "Willow weave of the Monte basket sledges",
+   "changes": "Colour toned honey brown and scaled to 512 px with its normal map, baked into the sledge model."
   },
   {
    "kind": "hdri",
@@ -138,6 +311,126 @@
   },
   {
    "kind": "model",
+   "title": "Adventurer (Ultimate Modular Men Pack, hiker_m)",
+   "author": "Quaternius (Poly Pizza)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://poly.pizza/m/5EGWBMpuXq",
+   "used_as": "Passers-by and cafe guests",
+   "changes": "Parts joined, finger bones merged into the wrists, decimated to 1500 and 450 triangles, material colours baked into vertex colours with tint regions, clips resampled to 15 fps, a sit clip retargeted or lifted to a 0.44 m seat, impostor atlas rendered, meshopt."
+  },
+  {
+   "kind": "model",
+   "title": "Adventurer (Ultimate Modular Women Pack, hiker_f)",
+   "author": "Quaternius (Poly Pizza)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://poly.pizza/m/ZwF0K7WBmu",
+   "used_as": "Passers-by and cafe guests",
+   "changes": "Parts joined, finger bones merged into the wrists, decimated to 1500 and 450 triangles, material colours baked into vertex colours with tint regions, clips resampled to 15 fps, a sit clip retargeted or lifted to a 0.44 m seat, impostor atlas rendered, meshopt."
+  },
+  {
+   "kind": "model",
+   "title": "Animated Woman (Ultimate Modular Women Pack, blouse_f)",
+   "author": "Quaternius (Poly Pizza)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://poly.pizza/m/qJ2gsTUBHL",
+   "used_as": "Passers-by and cafe guests",
+   "changes": "Parts joined, finger bones merged into the wrists, decimated to 1500 and 450 triangles, material colours baked into vertex colours with tint regions, clips resampled to 15 fps, a sit clip retargeted or lifted to a 0.44 m seat, impostor atlas rendered, meshopt."
+  },
+  {
+   "kind": "model",
+   "title": "Animated Woman (Ultimate Modular Women Pack, sundress_f)",
+   "author": "Quaternius (Poly Pizza)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://poly.pizza/m/nIItLV9nxS",
+   "used_as": "Passers-by and cafe guests",
+   "changes": "Parts joined, finger bones merged into the wrists, decimated to 1500 and 450 triangles, material colours baked into vertex colours with tint regions, clips resampled to 15 fps, a sit clip retargeted or lifted to a 0.44 m seat, impostor atlas rendered, meshopt."
+  },
+  {
+   "kind": "model",
+   "title": "Bananas",
+   "author": "Alexander Shulha (Poly Haven)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://polyhaven.com/a/bananas",
+   "used_as": "Banana bunches hanging at the market stalls",
+   "changes": "Only the bunch (25 876 triangles) used, decimated to 260 and 40 triangles; colour map at 256 px in the stall atlas."
+  },
+  {
+   "kind": "model",
+   "title": "Barrel 02",
+   "author": "Jorge Camacho (Poly Haven)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://polyhaven.com/a/Barrel_02",
+   "used_as": "Plastic drums on the quays",
+   "changes": "Decimated to two LODs. Textures at 512 px, also shipped at 256 px."
+  },
+  {
+   "kind": "model",
+   "title": "Barrel 03",
+   "author": "Serhii Khromov (Poly Haven)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://polyhaven.com/a/barrel_03",
+   "used_as": "Steel drums on the quays",
+   "changes": "Decimated to two LODs. Textures at 512 px, also shipped at 256 px."
+  },
+  {
+   "kind": "model",
+   "title": "Beach Character (Ultimate Modular Men Pack, beach_m)",
+   "author": "Quaternius (Poly Pizza)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://poly.pizza/m/DojKLcO34E",
+   "used_as": "Passers-by and cafe guests",
+   "changes": "Parts joined, finger bones merged into the wrists, decimated to 1500 and 450 triangles, material colours baked into vertex colours with tint regions, clips resampled to 15 fps, a sit clip retargeted or lifted to a 0.44 m seat, impostor atlas rendered, meshopt."
+  },
+  {
+   "kind": "model",
+   "title": "Boombox",
+   "author": "Thomas Paul Mouilleron (Poly Haven)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://polyhaven.com/a/boombox",
+   "used_as": "Boombox at the Friday barbecue",
+   "changes": "Speaker grille merged into one atlas, decimated from 10 168 to two LODs."
+  },
+  {
+   "kind": "model",
+   "title": "Boulder 01",
+   "author": "Rico Cilliers (Poly Haven)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://polyhaven.com/a/boulder_01",
+   "used_as": "Armour stones on breakwaters and rubble mounds",
+   "changes": "Stretched to armour stone proportions, scaled to 2.2 m, decimated to 600, 120 and 40 triangles, colour, normals and occlusion of the scan baked onto new UVs and toned to dark basalt. Textures also shipped at 512 and 256 px."
+  },
+  {
+   "kind": "model",
+   "title": "Business Man (Ultimate Modular Men Pack, suit_m)",
+   "author": "Quaternius (Poly Pizza)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://poly.pizza/m/JFrLIKqvCH",
+   "used_as": "Passers-by and cafe guests",
+   "changes": "Parts joined, finger bones merged into the wrists, decimated to 1500 and 450 triangles, material colours baked into vertex colours with tint regions, clips resampled to 15 fps, a sit clip retargeted or lifted to a 0.44 m seat, impostor atlas rendered, meshopt."
+  },
+  {
+   "kind": "model",
+   "title": "Casual Character (Ultimate Modular Men Pack, tee_m)",
+   "author": "Quaternius (Poly Pizza)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://poly.pizza/m/kZ3DmIoGip",
+   "used_as": "Passers-by and cafe guests",
+   "changes": "Parts joined, finger bones merged into the wrists, decimated to 1500 and 450 triangles, material colours baked into vertex colours with tint regions, clips resampled to 15 fps, a sit clip retargeted or lifted to a 0.44 m seat, impostor atlas rendered, meshopt."
+  },
+  {
+   "kind": "model",
    "title": "Dutch Ship Medium",
    "author": "James Ray Cock, Rico Cilliers, Nicolò Zubbini (Poly Haven)",
    "license": "CC0 1.0",
@@ -145,6 +438,16 @@
    "source": "https://polyhaven.com/a/dutch_ship_medium",
    "used_as": "Pirate ship at the quay",
    "changes": "Decimated to 30 000 and 6 000 triangles, scaled to 40 m, flag replaced. Textures also shipped scaled down to 512 px for the low quality tier."
+  },
+  {
+   "kind": "model",
+   "title": "Exterior Aircon Unit",
+   "author": "Monsta3D (Poly Haven)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://polyhaven.com/a/exterior_aircon_unit",
+   "used_as": "Aircon units on old town facades",
+   "changes": "Clean and rusted unit taken apart, decimated to 400 and 220 triangles, fan grille painted onto a dark fan, two materials in one atlas, origin on the wall."
   },
   {
    "kind": "model",
@@ -158,6 +461,196 @@
   },
   {
    "kind": "model",
+   "title": "Hanging Industrial Lamp",
+   "author": "Kuutti Siitonen (Poly Haven)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://polyhaven.com/a/hanging_industrial_lamp",
+   "used_as": "Lamps under the cowork pergola",
+   "changes": "Glass merged into the atlas, decimated from 9 530 to two LODs, chain and cable replaced by one plain cord; the bulb glows at night."
+  },
+  {
+   "kind": "model",
+   "title": "Hoodie Character (Ultimate Modular Men Pack, hoodie_m)",
+   "author": "Quaternius (Poly Pizza)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://poly.pizza/m/gKLBoRsyKe",
+   "used_as": "Passers-by and cafe guests",
+   "changes": "Parts joined, finger bones merged into the wrists, decimated to 1500 and 450 triangles, material colours baked into vertex colours with tint regions, clips resampled to 15 fps, a sit clip retargeted or lifted to a 0.44 m seat, impostor atlas rendered, meshopt."
+  },
+  {
+   "kind": "model",
+   "title": "Lateral Sea Marker",
+   "author": "James Ray Cock, Kuutti Siitonen (Poly Haven)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://polyhaven.com/a/lateral_sea_marker",
+   "used_as": "Red port and green starboard marks at harbour and marina entrances",
+   "changes": "Scaled to 4.2 m, decimated to two LODs, a copy repainted green. Textures also shipped at 512 and 256 px."
+  },
+  {
+   "kind": "model",
+   "title": "Lifebuoy",
+   "author": "Hank Kaamura (Poly Haven)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://polyhaven.com/a/lifebuoy",
+   "used_as": "Lifebuoys on posts along the quays",
+   "changes": "Decimated, hung on a built post. Textures at 512 px, also shipped at 256 px."
+  },
+  {
+   "kind": "model",
+   "title": "Man (Animated Men Pack, shirt_m)",
+   "author": "Quaternius (Poly Pizza)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://poly.pizza/m/fjHyMd5Wxw",
+   "used_as": "Passers-by and cafe guests",
+   "changes": "Parts joined, finger bones merged into the wrists, decimated to 1500 and 450 triangles, material colours baked into vertex colours with tint regions, clips resampled to 15 fps, a sit clip retargeted or lifted to a 0.44 m seat, impostor atlas rendered, meshopt."
+  },
+  {
+   "kind": "model",
+   "title": "Man (Animated Men Pack, shorts_m)",
+   "author": "Quaternius (Poly Pizza)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://poly.pizza/m/HMnuH5geEG",
+   "used_as": "Passers-by and cafe guests",
+   "changes": "Parts joined, finger bones merged into the wrists, decimated to 1500 and 450 triangles, material colours baked into vertex colours with tint regions, clips resampled to 15 fps, a sit clip retargeted or lifted to a 0.44 m seat, impostor atlas rendered, meshopt."
+  },
+  {
+   "kind": "model",
+   "title": "Man in Long Sleeves (Animated Men Pack, sleeves_m)",
+   "author": "Quaternius (Poly Pizza)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://poly.pizza/m/DLptRuewTn",
+   "used_as": "Passers-by and cafe guests",
+   "changes": "Parts joined, finger bones merged into the wrists, decimated to 1500 and 450 triangles, material colours baked into vertex colours with tint regions, clips resampled to 15 fps, a sit clip retargeted or lifted to a 0.44 m seat, impostor atlas rendered, meshopt."
+  },
+  {
+   "kind": "model",
+   "title": "Man in Suit (Animated Men Pack, elder_m)",
+   "author": "Quaternius (Poly Pizza)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://poly.pizza/m/mQnGoME1ez",
+   "used_as": "Passers-by and cafe guests",
+   "changes": "Parts joined, finger bones merged into the wrists, decimated to 1500 and 450 triangles, material colours baked into vertex colours with tint regions, clips resampled to 15 fps, a sit clip retargeted or lifted to a 0.44 m seat, impostor atlas rendered, meshopt."
+  },
+  {
+   "kind": "model",
+   "title": "Metal Office Desk",
+   "author": "Ulan Cabanilla (Poly Haven)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://polyhaven.com/a/metal_office_desk",
+   "used_as": "Desk in the hacker corner of the cowork",
+   "changes": "Drawers joined, decimated from 6 898 to two LODs, textures 512 px."
+  },
+  {
+   "kind": "model",
+   "title": "Modular Electric Cables",
+   "author": "Kuutti Siitonen (Poly Haven)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://polyhaven.com/a/modular_electric_cables",
+   "used_as": "Cable run, wall socket and junction box (shipped, not placed yet)",
+   "changes": "Kit pieces joined and decimated."
+  },
+  {
+   "kind": "model",
+   "title": "Namaqualand Boulder 05",
+   "author": "Jenelle van Heerden, Dario Barresi (Poly Haven)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://polyhaven.com/a/namaqualand_boulder_05",
+   "used_as": "Armour stones on breakwaters and rubble mounds",
+   "changes": "Stretched to armour stone proportions, scaled to 2.2 m, decimated to 600, 120 and 40 triangles, colour, normals and occlusion of the scan baked onto new UVs and toned to dark basalt. Textures also shipped at 512 and 256 px."
+  },
+  {
+   "kind": "model",
+   "title": "NormalCar1 (Cars Pack, car_sedan)",
+   "author": "Quaternius (Poly Pizza)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://poly.pizza/m/Cz6yDaUcM9",
+   "used_as": "Parked saloon cars",
+   "changes": "Scaled to 4.5 m, material colours baked into vertex colours, body takes the paint of each car, simple wheels, three LODs, meshopt compressed."
+  },
+  {
+   "kind": "model",
+   "title": "NormalCar2 (Cars Pack, car_hatch)",
+   "author": "Quaternius (Poly Pizza)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://poly.pizza/m/unqqkULtRU",
+   "used_as": "Parked hatchbacks",
+   "changes": "Scaled to 4.05 x 1.92 m, material colours baked into vertex colours, body takes the paint of each car, simple wheels, three LODs, meshopt compressed."
+  },
+  {
+   "kind": "model",
+   "title": "Ocean Buoy",
+   "author": "Mateusz Sadek (Poly Haven)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://polyhaven.com/a/ocean_buoy",
+   "used_as": "Light buoys off the harbour",
+   "changes": "Decimated to two LODs, lamp glows at night instead of the emission map. Textures also shipped at 512 and 256 px."
+  },
+  {
+   "kind": "model",
+   "title": "Outdoor Table Chair Set 01",
+   "author": "James Ray Cock (Poly Haven)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://polyhaven.com/a/outdoor_table_chair_set_01",
+   "used_as": "Cafe table and chair (shipped, not placed yet)",
+   "changes": "Table and one chair taken from the set, decimated to two LODs each."
+  },
+  {
+   "kind": "model",
+   "title": "Painted Wooden Bench",
+   "author": "Kirill Sannikov (Poly Haven)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://polyhaven.com/a/painted_wooden_bench",
+   "used_as": "Painted wooden bench (shipped, not placed yet)",
+   "changes": "Decimated to two LODs."
+  },
+  {
+   "kind": "model",
+   "title": "Planter Box 01",
+   "author": "James Ray Cock (Poly Haven)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://polyhaven.com/a/planter_box_01",
+   "used_as": "Planter boxes with hydrangeas",
+   "changes": "Decimated to 520 and 110 triangles, soil added, texture at 128 px in a shared atlas."
+  },
+  {
+   "kind": "model",
+   "title": "Planter Pot Clay",
+   "author": "Amal Kumar (Poly Haven)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://polyhaven.com/a/planter_pot_clay",
+   "used_as": "Clay pots with strelitzia, fatsia, aloe and agave",
+   "changes": "Scaled to 0.30 to 0.48 m, decimated to about 250 and 60 triangles, soil added, texture at 128 px in a shared atlas."
+  },
+  {
+   "kind": "model",
+   "title": "Plastic Crate 02",
+   "author": "Fabi_G (Poly Haven)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://polyhaven.com/a/plastic_crate_02",
+   "used_as": "Fish crates on the quays",
+   "changes": "Decimated to two LODs. Textures at 512 px, also shipped at 256 px."
+  },
+  {
+   "kind": "model",
    "title": "Plastic Monobloc Chair 01",
    "author": "Kuutti Siitonen (Poly Haven)",
    "license": "CC0 1.0",
@@ -168,6 +661,116 @@
   },
   {
    "kind": "model",
+   "title": "Potted Plant 04",
+   "author": "James Ray Cock (Poly Haven)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://polyhaven.com/a/potted_plant_04",
+   "used_as": "Small potted plant (shipped, not placed yet)",
+   "changes": "Decimated to two LODs."
+  },
+  {
+   "kind": "model",
+   "title": "Projector Screen",
+   "author": "PeterM (Poly Haven)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://polyhaven.com/a/projector_screen",
+   "used_as": "Demo Day screen in the coworking courtyard",
+   "changes": "Maker lettering painted over, two materials merged into one atlas, decimated from 8 727 to two LODs."
+  },
+  {
+   "kind": "model",
+   "title": "Punk (Ultimate Modular Men Pack, punk_m)",
+   "author": "Quaternius (Poly Pizza)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://poly.pizza/m/BTALZymknF",
+   "used_as": "Passers-by and cafe guests",
+   "changes": "Parts joined, finger bones merged into the wrists, decimated to 1500 and 450 triangles, material colours baked into vertex colours with tint regions, clips resampled to 15 fps, a sit clip retargeted or lifted to a 0.44 m seat, impostor atlas rendered, meshopt."
+  },
+  {
+   "kind": "model",
+   "title": "Punk (Ultimate Modular Women Pack, punk_f)",
+   "author": "Quaternius (Poly Pizza)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://poly.pizza/m/djXoqejw6w",
+   "used_as": "Passers-by and cafe guests",
+   "changes": "Parts joined, finger bones merged into the wrists, decimated to 1500 and 450 triangles, material colours baked into vertex colours with tint regions, clips resampled to 15 fps, a sit clip retargeted or lifted to a 0.44 m seat, impostor atlas rendered, meshopt."
+  },
+  {
+   "kind": "model",
+   "title": "Rock 07",
+   "author": "Jenelle van Heerden (Poly Haven)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://polyhaven.com/a/rock_07",
+   "used_as": "Armour stones on breakwaters and rubble mounds",
+   "changes": "Stretched to armour stone proportions, scaled to 2.2 m, decimated to 600, 120 and 40 triangles, colour, normals and occlusion of the scan baked onto new UVs and toned to dark basalt. Textures also shipped at 512 and 256 px."
+  },
+  {
+   "kind": "model",
+   "title": "Rock 09",
+   "author": "Jenelle van Heerden (Poly Haven)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://polyhaven.com/a/rock_09",
+   "used_as": "Armour stones on breakwaters and rubble mounds",
+   "changes": "Stretched to armour stone proportions, scaled to 2.2 m, decimated to 600, 120 and 40 triangles, colour, normals and occlusion of the scan baked onto new UVs and toned to dark basalt. Textures also shipped at 512 and 256 px."
+  },
+  {
+   "kind": "model",
+   "title": "SUV (Cars Pack, car_suv)",
+   "author": "Quaternius (Poly Pizza)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://poly.pizza/m/xsMtZhBkxL",
+   "used_as": "Parked SUVs",
+   "changes": "Scaled to 4.45 x 2.08 m, material colours baked into vertex colours, body takes the paint of each car, simple wheels, three LODs, meshopt compressed."
+  },
+  {
+   "kind": "model",
+   "title": "SchoolChair 01",
+   "author": "Ethan Place (Poly Haven)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://polyhaven.com/a/SchoolChair_01",
+   "used_as": "Chairs at the cowork desk",
+   "changes": "Decimated from 5 072 to two LODs, textures 512 px."
+  },
+  {
+   "kind": "model",
+   "title": "SportsCar (Cars Pack, car_coupe)",
+   "author": "Quaternius (Poly Pizza)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://poly.pizza/m/OyqKvX9xNh",
+   "used_as": "Parked coupes",
+   "changes": "Scaled to 4.3 m, material colours baked into vertex colours, body takes the paint of each car, simple wheels, three LODs, meshopt compressed."
+  },
+  {
+   "kind": "model",
+   "title": "SportsCar2 (Cars Pack, car_sport)",
+   "author": "Quaternius (Poly Pizza)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://poly.pizza/m/1mkmFkAz5v",
+   "used_as": "Parked sports cars",
+   "changes": "Scaled to 4.35 x 1.9 m, material colours baked into vertex colours, body takes the paint of each car, simple wheels, three LODs, meshopt compressed."
+  },
+  {
+   "kind": "model",
+   "title": "Stone Fire Pit",
+   "author": "Sebastian Platen (Poly Haven)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://polyhaven.com/a/stone_fire_pit",
+   "used_as": "Fire pit at the Friday barbecue",
+   "changes": "Decimated from 3 887 to two LODs, textures 512 px."
+  },
+  {
+   "kind": "model",
    "title": "Street Lamp 01",
    "author": "Josh Dean (Poly Haven)",
    "license": "CC0 1.0",
@@ -175,6 +778,146 @@
    "source": "https://polyhaven.com/a/street_lamp_01",
    "used_as": "Street lamps in the old town",
    "changes": "Scaled to 4.3 m, decimated to two LODs, glass glows at night. Textures also shipped scaled down to 512 px for the low quality tier."
+  },
+  {
+   "kind": "model",
+   "title": "Street Lamp 02",
+   "author": "Josh Dean (Poly Haven)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://polyhaven.com/a/street_lamp_02",
+   "used_as": "Wall lamps in the old town",
+   "changes": "Decimated to 1500 and 300 triangles, materials merged, glass glows at night, origin on the wall."
+  },
+  {
+   "kind": "model",
+   "title": "Taxi (Cars Pack, taxi)",
+   "author": "Quaternius (Poly Pizza)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://poly.pizza/m/x43lOScTpN",
+   "used_as": "Taxis at the taxi ranks",
+   "changes": "Scaled to 4.55 m, repainted yellow with a blue side stripe, roof sign glows at night on every level, simple wheels, three LODs, meshopt compressed."
+  },
+  {
+   "kind": "model",
+   "title": "Television 02",
+   "author": "Benny Weimer (Poly Haven)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://polyhaven.com/a/television_02",
+   "used_as": "Old TV on the device table of the cowork",
+   "changes": "The screen shows a generic picture of the timechain and glows, decimated to two LODs."
+  },
+  {
+   "kind": "model",
+   "title": "Utility Box 01",
+   "author": "James Ray Cock (Poly Haven)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://polyhaven.com/a/utility_box_01",
+   "used_as": "Utility boxes at junctions",
+   "changes": "Decimated to 300 and 60 triangles, textures at 512 px."
+  },
+  {
+   "kind": "model",
+   "title": "Utility Box 02",
+   "author": "James Ray Cock (Poly Haven)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://polyhaven.com/a/utility_box_02",
+   "used_as": "Wide utility boxes at junctions",
+   "changes": "Decimated to 300 and 76 triangles, textures at 512 px."
+  },
+  {
+   "kind": "model",
+   "title": "Woman (Animated Women Pack, jacket_f)",
+   "author": "Quaternius (Poly Pizza)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://poly.pizza/m/AQsd9ngvKU",
+   "used_as": "Passers-by and cafe guests",
+   "changes": "Parts joined, finger bones merged into the wrists, decimated to 1500 and 450 triangles, material colours baked into vertex colours with tint regions, clips resampled to 15 fps, a sit clip retargeted or lifted to a 0.44 m seat, impostor atlas rendered, meshopt."
+  },
+  {
+   "kind": "model",
+   "title": "Woman Casual (Animated Women Pack, tee_f)",
+   "author": "Quaternius (Poly Pizza)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://poly.pizza/m/jpKRgGDxhk",
+   "used_as": "Passers-by and cafe guests",
+   "changes": "Parts joined, finger bones merged into the wrists, decimated to 1500 and 450 triangles, material colours baked into vertex colours with tint regions, clips resampled to 15 fps, a sit clip retargeted or lifted to a 0.44 m seat, impostor atlas rendered, meshopt."
+  },
+  {
+   "kind": "model",
+   "title": "Woman in Dress (Animated Women Pack, dress_f)",
+   "author": "Quaternius (Poly Pizza)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://poly.pizza/m/zMyPlQXBzq",
+   "used_as": "Passers-by and cafe guests",
+   "changes": "Parts joined, finger bones merged into the wrists, decimated to 1500 and 450 triangles, material colours baked into vertex colours with tint regions, clips resampled to 15 fps, a sit clip retargeted or lifted to a 0.44 m seat, impostor atlas rendered, meshopt."
+  },
+  {
+   "kind": "model",
+   "title": "Woman in Tank Top (Animated Women Pack, tank_f)",
+   "author": "Quaternius (Poly Pizza)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://poly.pizza/m/XqzeZGB7iU",
+   "used_as": "Passers-by and cafe guests",
+   "changes": "Parts joined, finger bones merged into the wrists, decimated to 1500 and 450 triangles, material colours baked into vertex colours with tint regions, clips resampled to 15 fps, a sit clip retargeted or lifted to a 0.44 m seat, impostor atlas rendered, meshopt."
+  },
+  {
+   "kind": "model",
+   "title": "Wooden Crate 01",
+   "author": "James Ray Cock (Poly Haven)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://polyhaven.com/a/wooden_crate_01",
+   "used_as": "Crates (shipped, not placed yet)",
+   "changes": "Decimated to two LODs. Textures at 512 px, also shipped at 256 px."
+  },
+  {
+   "kind": "model",
+   "title": "Wooden Crate 02",
+   "author": "James Ray Cock, Jurita Burger (Poly Haven)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://polyhaven.com/a/wooden_crate_02",
+   "used_as": "Crates on the quays",
+   "changes": "Decimated to two LODs. Textures at 512 px, also shipped at 256 px."
+  },
+  {
+   "kind": "model",
+   "title": "Wooden Picnic Table",
+   "author": "Ulan Cabanilla (Poly Haven)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://polyhaven.com/a/wooden_picnic_table",
+   "used_as": "Picnic tables at the Friday barbecue",
+   "changes": "Turned lengthwise, two materials merged into one atlas, decimated from 10 210 to two LODs. Textures also shipped scaled down to 512 px for the low quality tier."
+  },
+  {
+   "kind": "model",
+   "title": "WoodenTable 01",
+   "author": "Ethan Place (Poly Haven)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://polyhaven.com/a/WoodenTable_01",
+   "used_as": "Low table with the collectible devices",
+   "changes": "Decimated to two LODs, textures 512 px."
+  },
+  {
+   "kind": "model",
+   "title": "Worker (Ultimate Modular Men Pack, worker_m)",
+   "author": "Quaternius (Poly Pizza)",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://poly.pizza/m/Yg2bQZO6Hj",
+   "used_as": "Passers-by and cafe guests",
+   "changes": "Parts joined, finger bones merged into the wrists, decimated to 1500 and 450 triangles, material colours baked into vertex colours with tint regions, clips resampled to 15 fps, a sit clip retargeted or lifted to a 0.44 m seat, impostor atlas rendered, meshopt."
   },
   {
    "kind": "texture",

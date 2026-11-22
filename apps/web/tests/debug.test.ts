@@ -72,6 +72,8 @@ describe('layers', () => {
       'roads',
       'vegetation',
       'props',
+      'crowd',
+      'traffic',
       'markers',
     ]);
   });

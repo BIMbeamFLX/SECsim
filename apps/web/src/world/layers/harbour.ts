@@ -58,8 +58,16 @@ import {
   createBoatInstances,
   createBoatMaterial,
 } from './harbour/boats';
+import { pickYachts, YACHT_SHARE } from './harbour/coast';
+import {
+  type ArmourMesh,
+  COAST_KIT_SETS,
+  type CoastKit,
+  createCoastKit,
+} from './harbour/coastKit';
 import { BOAT_PROPS, BoatFleet, extendBoatMaterial } from './harbour/fleet';
 import { createFlag, disposeFlag } from './harbour/flag';
+import { loadKit } from './harbour/kit';
 import {
   BERTH_SEARCHES,
   berthDiscs,
@@ -269,6 +277,11 @@ export function createHarbourLayer(): Layer {
   let flag: Mesh | null = null;
   let fleets: BoatFleet[] = [];
   let assets = new Map<PropName, PropAsset>();
+  /** Models of the harbour and coast kit (harbour/coastKit.ts), or null before init. */
+  let coast: CoastKit | null = null;
+  /** Armour stand-ins with their pieces; the kit draws them from its models when loaded. */
+  const armourMeshes: ArmourMesh[] = [];
+  let quaySolid: ReturnType<typeof buildQuays> | null = null;
   const flagSpeed: IUniform<number> = { value: 6 };
   const time: IUniform<number> = { value: 0 };
   const foamLight: IUniform<number> = { value: 1 };
@@ -336,6 +349,7 @@ export function createHarbourLayer(): Layer {
     aprons: boolean,
   ): void {
     const solid = buildQuays(quaySiteOf(plans, ctx.grid, aprons));
+    quaySolid = solid;
     const tiles = {
       cap: ctx.textures.get('concrete').repeatMeters,
       wall: ctx.textures.get('basalt_rock').repeatMeters,
@@ -434,6 +448,7 @@ export function createHarbourLayer(): Layer {
       mesh.receiveShadow = true;
       used.add(geometry);
       group.add(`armour:${set.planId}:${set.unit ? 'unit' : 'rock'}`, mesh, { maxDistance: far });
+      armourMeshes.push({ set, mesh });
     }
     for (const geometry of [boulder, tetrapod]) if (!used.has(geometry)) geometry.dispose();
   }
@@ -676,6 +691,11 @@ export function createHarbourLayer(): Layer {
         chunks.add('pier-foam', foam, { maxDistance: ctx.settings.lod.midM * 1.5 });
       }
 
+      const kitLoading = loadKit(COAST_KIT_SETS, {
+        baseUrl: ctx.assetBaseUrl,
+        textureSize: ctx.settings.textureSize,
+        anisotropy: ctx.settings.anisotropy,
+      });
       assets = await loadPropAssets(HARBOUR_PROPS, {
         baseUrl: ctx.assetBaseUrl,
         quality: ctx.quality,
@@ -730,7 +750,29 @@ export function createHarbourLayer(): Layer {
         windDirection: ctx.weather.windDirection,
         keepClear,
       });
-      addBoats(ctx, chunks, boats);
+      const kit = await kitLoading;
+      const share = kit.has('yacht_cruiser') ? YACHT_SHARE : 0;
+      const picked = pickYachts(boats, share, ctx.rng('harbour:yachts'));
+      addBoats(ctx, chunks, picked.others);
+      coast = createCoastKit(ctx, kit, {
+        plans,
+        index,
+        quays: quaySolid,
+        shelter,
+        armour: armourMeshes,
+        boats,
+        yachts: picked.yachts,
+        keepClear,
+        time,
+        boatNearM: REAL_DETAIL[ctx.quality].boatNearM,
+        fineBoats: REAL_DETAIL[ctx.quality].fineBoats,
+      });
+      root.add(coast.object);
+      root.userData.kit = coast.info;
+      if (coast.yachts) {
+        fleets.push(coast.yachts);
+        root.add(coast.yachts.object);
+      }
 
       ctx.scene.add(root);
     },
@@ -745,6 +787,7 @@ export function createHarbourLayer(): Layer {
       for (const fleet of fleets) {
         fleet.update(ctx.camera.position, frustum, ctx.focus, shadowRadius);
       }
+      coast?.update(ctx, frustum);
       if (ship) {
         const { x, z } = ship.position;
         const t = ctx.time.elapsed;
@@ -775,6 +818,10 @@ export function createHarbourLayer(): Layer {
       flag = null;
       for (const fleet of fleets) fleet.dispose();
       fleets = [];
+      coast?.dispose();
+      coast = null;
+      armourMeshes.length = 0;
+      quaySolid = null;
       if (ship) disposeShip(ship);
       ship = null;
       if (hull) hull.physics.world.removeCollider(hull.collider, false);
