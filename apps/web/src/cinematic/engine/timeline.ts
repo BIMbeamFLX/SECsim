@@ -178,10 +178,16 @@ export function cuesAt(
   );
 }
 
+/** Types their own pages show (the phone, the zine): never doubled as a subtitle. */
+export const PAGE_DRAWN: ReadonlySet<string> = new Set(['phone', 'zine', 'card']);
+
 /**
  * The subtitle on screen at a time, or null: lines of subtitle shots, and with comic = false
- * also the timed lines of comic shots, each for its reading time. A minigame line (byGame) is
- * the subtitle while its game names it and it is not a sign or sound word.
+ * also the timed lines of comic shots, each for its reading time. Lines shown together (a
+ * block, or a line timed by hand next to another) are joined into one subtitle, the speaker
+ * named where it changes (jury: ?comic=0 lost "gm!", the ring label and the 1992 line). A
+ * minigame line (byGame) is the subtitle while its game names it and it is not a sign or
+ * sound word. Phone and zine lines stay on their own pages, which ?comic=0 shows too.
  */
 export function subtitleAt(
   timeline: Timeline,
@@ -192,19 +198,29 @@ export function subtitleAt(
 ): { speaker: string | null; text: string } | null {
   const { shot, localS } = locate(timeline, timeS);
   if (comic && isComicText(shot)) return null;
-  let found: ResolvedCue | null = null;
+  const shown: ResolvedCue[] = [];
   for (const cue of shot.cues) {
     if (cue.prop || cue.type === 'hold' || cue.type === 'hint') continue;
+    if (!comic && PAGE_DRAWN.has(cue.type)) continue;
     if (cue.variant !== null && cue.variant !== variant) continue;
     if (cue.byGame) {
       const quiet = cue.type === 'sfx' || cue.type === 'sign' || cue.type === 'verb';
-      if (!quiet && gameKeys?.has(cue.key)) found = cue;
+      if (!quiet && gameKeys?.has(cue.key)) shown.push(cue);
       continue;
     }
     if (cue.glance) continue;
-    if (localS >= cue.atS && localS < cue.atS + cue.durationS) found = cue;
+    if (localS >= cue.atS && localS < cue.atS + cue.durationS) shown.push(cue);
   }
-  return found ? { speaker: found.speaker, text: found.text } : null;
+  if (shown.length === 0) return null;
+  if (shown.length === 1) return { speaker: shown[0].speaker, text: shown[0].text };
+  const speakers = new Set(shown.map((cue) => cue.speaker));
+  if (speakers.size === 1) {
+    return { speaker: shown[0].speaker, text: shown.map((cue) => cue.text).join(' ') };
+  }
+  return {
+    speaker: null,
+    text: shown.map((cue) => (cue.speaker ? `${cue.speaker}: ${cue.text}` : cue.text)).join('  '),
+  };
 }
 
 /** Shots that show a set, in timeline order. */

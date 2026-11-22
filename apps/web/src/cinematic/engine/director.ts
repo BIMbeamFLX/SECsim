@@ -235,6 +235,8 @@ export function createIntro(options: IntroOptions): Intro {
   let sfxLocal = 0;
   let letteringKeys: string[] = [];
   let handoverAt: number | null = null;
+  /** ?comic=0 drew DOM pages this frame: the cinema bars must not cover them. */
+  let domOnlyShown = false;
   const studioStats = { calls: 0, triangles: 0, panels: 0, passMs: 0 };
   const warmViews = options.warmViews ?? [];
   let warmFrame = 0;
@@ -873,6 +875,28 @@ export function createIntro(options: IntroOptions): Intro {
     return wrap;
   }
 
+  /**
+   * Without the comic pass (?comic=0): only the DOM panels of a shot over the v1 picture (the
+   * field guide, the zine, the seat pocket, the insets of the world shots); false if it has
+   * none. Minigame shots keep their own layer.
+   */
+  function drawDomOnly(entry: SetEntry, shot: TimedShot, localS: number): boolean {
+    if (!page || shot.minigame?.role === 'play') return false;
+    const boxes = layoutPanels(shot.panels, window.innerWidth, window.innerHeight).filter(
+      (box) => box.content === 'dom',
+    );
+    if (boxes.length === 0) return false;
+    page.show(shot.id, boxes, paletteOf(shot), false);
+    page.reveal(localS);
+    pageOf = shot.id;
+    domOnlyShown = true;
+    for (const box of boxes) {
+      const own = minigames?.element(shot, box.id) ?? null;
+      page.setDom(box.id, own ?? entry.scene.page?.(shot.id, box.id, localS) ?? null);
+    }
+    return true;
+  }
+
   /** Take the comic page and its lettering off the screen; its stills are captured anew. */
   function hidePage(): void {
     page?.hide();
@@ -942,7 +966,8 @@ export function createIntro(options: IntroOptions): Intro {
     const width = window.innerWidth;
     const height = window.innerHeight;
     if (!page || !worldComic || amount <= 0) {
-      hidePage();
+      // ?comic=0 still shows the world shots' insets (the ship, Gigi's sign, the phone).
+      if (comicOn || !drawDomOnly(entry, shot, localS)) hidePage();
       worldComic?.hide();
       return [];
     }
@@ -996,6 +1021,7 @@ export function createIntro(options: IntroOptions): Intro {
 
   function present(dt: number): void {
     if (!overlay) return;
+    domOnlyShown = false;
     const timeS = core.timeS;
     const { shot, localS } = locate(timeline, timeS);
     const entry = sets.get(shot.scene);
@@ -1054,7 +1080,7 @@ export function createIntro(options: IntroOptions): Intro {
             solved = runGame(entry, shot, localS, boxes, playHold, false);
             letter(entry, shot, localS, boxes);
           } else {
-            hidePage();
+            if (comicOn || !drawDomOnly(entry, shot, localS)) hidePage();
             drawStudioFrame(entry, shot, localS);
             solved = runGame(entry, shot, localS, [], playHold, true);
           }
@@ -1094,7 +1120,7 @@ export function createIntro(options: IntroOptions): Intro {
     const black = holding && !still;
     const fade = black ? { color: 'black' as const, alpha: 1 } : fadeAt(timeline, timeS);
     overlay.setFade(fade.color, still ? 0 : fade.alpha);
-    overlay.setLetterbox(comicPage ? 0 : letterboxAt(timeline, timeS));
+    overlay.setLetterbox(comicPage || domOnlyShown ? 0 : letterboxAt(timeline, timeS));
     overlay.setSubtitle(
       holding || gate
         ? null
@@ -1282,7 +1308,8 @@ export function createIntro(options: IntroOptions): Intro {
       },
     });
     overlay.setMuted(muted);
-    page = comicOn ? createPage(overlay.stage) : null;
+    // The page layer also serves ?comic=0: its DOM pages and insets carry lessons.
+    page = createPage(overlay.stage);
     lettering = comicOn ? createLettering(overlay.stage) : null;
     worldComic = comicOn ? createWorldComic(overlay.stage) : null;
     keeps.clear();

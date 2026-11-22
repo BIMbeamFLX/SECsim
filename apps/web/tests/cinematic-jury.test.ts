@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { buildTimeline, cuesAt, shotById } from '../src/cinematic/engine/timeline';
+import {
+  buildTimeline,
+  cuesAt,
+  PAGE_DRAWN,
+  shotById,
+  subtitleAt,
+} from '../src/cinematic/engine/timeline';
 import type { ShotSpec, TimedShot } from '../src/cinematic/engine/types';
 import {
   type Box,
@@ -209,5 +215,40 @@ describe('balloon tails (jury: tails through the words in s23 and s11b)', () => 
     const box = placeBalloon({ width: 230, height: 40 }, head, 26, panel, [{ ...head, r: 26 }],
       [cloud], 18, 8, SLOT_ORDER, [cloud], []).box;
     expect(overlapArea(box, cloud)).toBe(0);
+  });
+});
+
+describe('?comic=0 keeps every lesson (jury T-M3)', () => {
+  it('shows every timed line as a subtitle for its reading time, blocks joined', () => {
+    for (const item of timeline.shots) {
+      for (const cue of item.cues) {
+        if (cue.glance || cue.prop || cue.byGame) continue;
+        if (cue.type === 'hold' || cue.type === 'hint' || PAGE_DRAWN.has(cue.type)) continue;
+        const steps = 6;
+        for (let k = 0; k < steps; k += 1) {
+          const at = cue.atS + (cue.durationS * (k + 0.5)) / steps;
+          const sub = subtitleAt(timeline, item.startS + at, false, cue.variant);
+          expect(sub?.text ?? '', `${item.id} ${cue.key} at ${at.toFixed(2)}`).toContain(cue.text);
+        }
+      }
+    }
+  });
+
+  it('keeps the lines the jury missed: gm with its thought, the ring and the seal labels', () => {
+    const at = (id: string, key: string) => {
+      const item = shot(id);
+      const cue = item.cues.find((entry) => entry.key === key);
+      return item.startS + (cue?.atS ?? 0) + 0.2;
+    };
+    const gm = subtitleAt(timeline, at('s11b', 'cabin.s11b.gm'), false);
+    expect(gm?.text).toContain('gm!');
+    expect(gm?.text).toContain("It's 4 pm.");
+    const ring = subtitleAt(timeline, at('s14a', 'cabin.s14a.ring'), false);
+    expect(ring?.text).toContain('RING = your secret key. Keep it.');
+    expect(ring?.text).toContain('SEAL = your npub. Show it.');
+    // Zine words stay on their pages, which ?comic=0 shows as DOM: no double subtitle.
+    expect(subtitleAt(timeline, at('z1', 'zine.z1.text'), false)).toBeNull();
+    expect(shot('z1').panels?.some((panel) => panel.content === 'dom')).toBe(true);
+    expect(shot('s09b').panels?.every((panel) => panel.content === 'dom')).toBe(true);
   });
 });
