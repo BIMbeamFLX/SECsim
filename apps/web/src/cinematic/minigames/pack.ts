@@ -20,12 +20,17 @@ import {
 /** Grid of the suitcase: columns and rows. */
 export const PACK_COLS = 6;
 export const PACK_ROWS = 4;
-/** Play window, seconds (mg2 is 10 s). */
-export const PACK_WINDOW_S = 10;
-/** After this long without input the hand packs the next item ... */
-export const PACK_IDLE_S = 2;
-/** ... and then one more every this many seconds. */
-export const PACK_AUTO_EVERY_S = 0.9;
+/** Play window, seconds (mg2 is 11.5 s). */
+export const PACK_WINDOW_S = 11.5;
+/**
+ * The helping hand waits this long before the player's first own move: a newcomer looks at the
+ * bed first (jury 2026-11-22: after 2 s the hand took every thing the player reached for) ...
+ */
+export const PACK_FIRST_IDLE_S = 4;
+/** ... and this long without input after a move of the player's ... */
+export const PACK_IDLE_S = 2.5;
+/** ... and then packs one more every this many seconds. */
+export const PACK_AUTO_EVERY_S = 0.75;
 /** The knot springs open this long after it lands. */
 export const PACK_SPRING_S = 0.3;
 /** The keys hop out this long after they land; the badge drops and the keys fly after it. */
@@ -95,6 +100,8 @@ export interface PackState extends GameStateBase {
   items: PackItem[];
   /** Play seconds the helping hand packed last. */
   autoAt: number;
+  /** The thing under the pointer or in the hand of the player: the helping hand leaves it. */
+  held: PackItemId | null;
   /** When the keys hopped out, the badge landed, the lid tried. */
   keysAt: number | null;
   badgeAt: number | null;
@@ -206,8 +213,15 @@ function handle(
   return true;
 }
 
-function nextOnBed(state: PackState): PackItemId | null {
-  return PACK_ORDER.find((id) => item(state, id).fate === 'bed') ?? null;
+/** Next thing still on the bed in packing order, never the one the player holds. */
+function nextOnBed(state: PackState, skip: PackItemId | null = null): PackItemId | null {
+  return PACK_ORDER.find((id) => id !== skip && item(state, id).fate === 'bed') ?? null;
+}
+
+/** True if a footprint at (col, row) lies at least partly over the case. */
+export function overCase(id: PackItemId, col: number, row: number): boolean {
+  const { w, h } = PACK_SIZE[id];
+  return col + w > 0 && col < PACK_COLS && row + h > 0 && row < PACK_ROWS;
 }
 
 function input(state: PackState, event: MinigameInput): boolean {
@@ -220,16 +234,27 @@ function input(state: PackState, event: MinigameInput): boolean {
   const id = raw as PackItemId;
   if (event.kind === 'press') return handle(state, id, false);
   if (event.kind === 'drop') {
-    const col = Math.floor(event.x ?? -1);
-    const row = Math.floor(event.y ?? -1);
-    // Let go outside the case: it goes back to the bed (nothing happens).
-    if (col < 0 || row < 0 || col >= PACK_COLS || row >= PACK_ROWS) {
+    const col = Math.floor(event.x ?? -100);
+    const row = Math.floor(event.y ?? -100);
+    // Let go beside the case: it goes back to the bed (nothing happens). Any part over the case
+    // counts as in it: the seven-cell antenna held by its middle still gets its note.
+    if (!overCase(id, col, row)) {
       emit(state, 'return', id);
       return false;
     }
-    return handle(state, id, false, [col, row]);
+    const cell: [number, number] = [
+      Math.min(Math.max(col, 0), PACK_COLS - 1),
+      Math.min(Math.max(row, 0), PACK_ROWS - 1),
+    ];
+    return handle(state, id, false, cell);
   }
   return false;
+}
+
+/** The pointer is over a thing on the bed (or drags it), or over none ('item:'). */
+function hover(state: PackState, event: MinigameInput): void {
+  const raw = event.target.split(':')[1] ?? '';
+  state.held = (PACK_ORDER as readonly string[]).includes(raw) ? (raw as PackItemId) : null;
 }
 
 /** The rules of PACK. */
@@ -251,6 +276,7 @@ export const PACK_RULES: MinigameRules<PackState, PackResult> = {
         squeezed: false,
       })),
       autoAt: -1,
+      held: null,
       keysAt: null,
       badgeAt: null,
       knotAt: null,
@@ -262,17 +288,24 @@ export const PACK_RULES: MinigameRules<PackState, PackResult> = {
   step(state, dt, inputs): PackState {
     for (const event of inputs) {
       if (state.lidAt !== null) break;
+      if (event.kind === 'hover') {
+        hover(state, event);
+        continue;
+      }
       if (input(state, event)) {
         state.inputs += 1;
         state.idleS = 0;
       }
+      if (event.kind === 'drop') state.held = null;
     }
     state.t += dt;
     state.idleS += dt;
-    // The helping hand: after a pause, one item, then the next while the player waits.
-    if (state.lidAt === null && state.idleS >= PACK_IDLE_S) {
+    // The helping hand: after a pause, one item, then the next while the player waits. It never
+    // takes the thing the player is reaching for.
+    const patience = state.inputs === 0 ? PACK_FIRST_IDLE_S : PACK_IDLE_S;
+    if (state.lidAt === null && state.idleS >= patience) {
       const due = state.autoAt < 0 || state.t - state.autoAt >= PACK_AUTO_EVERY_S;
-      const next = nextOnBed(state);
+      const next = nextOnBed(state, state.held);
       if (due && next) {
         handle(state, next, true);
         state.autoAt = state.t;

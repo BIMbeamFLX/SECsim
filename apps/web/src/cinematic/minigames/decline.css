@@ -213,6 +213,21 @@
   background: #f7931a;
 }
 
+.dc-declined .dc-name {
+  text-decoration: line-through 0.12em #141414;
+}
+
+/* Reduced motion: the stamp lands without its pop. */
+.mg-reduced .dc-accepted .dc-stamp {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dc-accepted .dc-stamp {
+    transition: none;
+  }
+}
+
 .dc-clock {
   position: absolute;
   right: 5%;

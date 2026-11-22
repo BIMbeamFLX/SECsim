@@ -14,9 +14,9 @@ import type { Rng } from '../../util/random';
 import { PLAYER_DEFAULT_SEED } from '../engine/results';
 import { baseState, emit, type GameStateBase, type MinigameRules } from './types';
 
-/** Play window, seconds (mg4 is 11.5 s, no pre-roll: s14a sets it up). */
-export const SEAL_WINDOW_S = 11.5;
-/** Seconds without input before the neighbour's hand rolls or stamps. */
+/** Play window, seconds (mg4 is 13.5 s, no pre-roll: s14a sets it up). */
+export const SEAL_WINDOW_S = 13.5;
+/** Seconds without input before the neighbour's hand rolls the die. */
 export const SEAL_IDLE_S = 3;
 /** The die rattles this long. */
 export const SEAL_ROLL_S = 0.5;
@@ -27,8 +27,12 @@ export const SEAL_BANK_AFTER_S = 1.3;
 export const SEAL_SLIDE_S = 0.3;
 /** The bank napkin is flicked away after its reading time (readS of its 38 characters). */
 export const SEAL_BANK_READ_S = 2.95;
-/** The neighbour's hand stamps no sooner than this into the SEAL! beat. */
-export const SEAL_STAMP_WAIT_S = 0.6;
+/**
+ * The neighbour's hand stamps only after this long without input, counted from the start of the
+ * SEAL! beat: a player who rightly ignored the bank's napkin made no input for seconds and must
+ * still get the time to seal the note himself (jury 2026-11-22: 0.6 s was too short).
+ */
+export const SEAL_STAMP_IDLE_S = 2.8;
 /** The relay of the three copies: refused, forged, delivered, then the play ends. */
 export const SEAL_RELAY = { refused: 0.9, forged: 1.3, delivered: 2.0, end: 2.4 } as const;
 
@@ -157,8 +161,9 @@ export const SEAL_RULES: MinigameRules<SealState, SealResult> = {
       const read = (state.bankAt ?? 0) + SEAL_SLIDE_S + SEAL_BANK_READ_S;
       if (state.t >= read) goBank(state, 'ignored');
     }
-    if (state.phase === 'seal' && state.idleS >= SEAL_IDLE_S) {
-      if (state.t >= (state.sealAt ?? 0) + SEAL_STAMP_WAIT_S) stamp(state, true);
+    if (state.phase === 'seal') {
+      const quiet = Math.min(state.idleS, state.t - (state.sealAt ?? state.t));
+      if (quiet >= SEAL_STAMP_IDLE_S) stamp(state, true);
     }
     if (state.phase === 'relay' && state.stampAt !== null) {
       const s = state.t - state.stampAt;

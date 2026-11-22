@@ -176,7 +176,7 @@ export const OFFICE_SHOT_SECONDS: Readonly<Record<OfficeShot, number>> = {
   s05b: 6.5,
   s05c: 5.5,
   mg1: 12,
-  mg1r: 4,
+  mg1r: 6.5,
   s07: 4,
   s08: 10,
   s08b: 7,

@@ -20,15 +20,20 @@ import {
 } from '../src/cinematic/minigames/catch';
 import {
   DECLINE_CARDS,
+  DECLINE_FIRST_SELF_ACCEPT_S,
   DECLINE_RULES,
+  DECLINE_SELF_ACCEPT_S,
   DECLINE_START_MIN,
   type DeclineState,
   declineClock,
+  LUNCH_AFTER_DODGE_S,
   LUNCH_CARD,
 } from '../src/cinematic/minigames/decline';
 import {
   firstFit,
+  overCase,
   PACK_COLS,
+  PACK_FIRST_IDLE_S,
   PACK_ORDER,
   PACK_ROWS,
   PACK_RULES,
@@ -40,6 +45,7 @@ import {
   SEAL_BANK_READ_S,
   SEAL_RULES,
   SEAL_SLIDE_S,
+  SEAL_STAMP_IDLE_S,
   type SealState,
 } from '../src/cinematic/minigames/seal';
 import { MINIGAMES } from '../src/cinematic/minigames/index';
@@ -192,6 +198,21 @@ describe('DECLINE! (mg1)', () => {
     expect(declineClock(state)).toBe(16 * 60 + 40);
   });
 
+  it('lets a player look first: the first cards wait 3.5 s, the lunch card waits for the chase', () => {
+    const quiet = play(DECLINE_RULES, 'mg1').state as DeclineState;
+    const decidedAfter = (state: DeclineState, i: number): number =>
+      state.cards[i].decidedAt - (state.cards[i].arriveAt ?? 0);
+    expect(decidedAfter(quiet, 0)).toBeGreaterThanOrEqual(DECLINE_FIRST_SELF_ACCEPT_S - 0.02);
+    expect(decidedAfter(quiet, 1)).toBeGreaterThanOrEqual(DECLINE_FIRST_SELF_ACCEPT_S - 0.02);
+    expect(decidedAfter(quiet, 4)).toBeLessThan(DECLINE_SELF_ACCEPT_S + 0.05);
+    // A careful player looks for 1.6 s, the lunch cross hops at 2.9 s: the chase still wins.
+    const chase = play(DECLINE_RULES, 'mg1', [
+      { atS: 2.9, input: hover(`x:${LUNCH_CARD}`) },
+      { atS: 2.9 + LUNCH_AFTER_DODGE_S - 0.3, input: press(`x:${LUNCH_CARD}`) },
+    ]).state as DeclineState;
+    expect(chase.cards[LUNCH_CARD].decided).toBe('decline');
+  });
+
   it('declines a card per click on its cross; the lunch cross dodges once first', () => {
     const script: { atS: number; input: MinigameInput }[] = [
       { atS: 0.4, input: hover(`x:${LUNCH_CARD}`) },
@@ -264,8 +285,10 @@ describe('DECLINE! (mg1)', () => {
 
   it('shows the result variant from the count: none, or the kept minutes', () => {
     const result = shotOf('mg1r');
-    expect(cuesAt(result, 1, 'none').map((cue) => cue.key)).toEqual(['mg1.result.none']);
-    expect(cuesAt(result, 1, 'some').map((cue) => cue.key)).toEqual(['mg1.result.some']);
+    // The day's cards stand alone first; the line comes after them.
+    expect(cuesAt(result, 1, 'none')).toEqual([]);
+    expect(cuesAt(result, 3, 'none').map((cue) => cue.key)).toEqual(['mg1.result.none']);
+    expect(cuesAt(result, 3, 'some').map((cue) => cue.key)).toEqual(['mg1.result.some']);
     expect(lineText('mg1.result.some', { minutes: '90' })).toBe(
       '90 minutes kept. The bank sends a survey.',
     );
@@ -293,6 +316,30 @@ describe('PACK! (mg2)', () => {
     // The keys line stays up for its reading time before the play ends.
     const badge = state.badgeAt ?? 99;
     expect(state.doneAt ?? 0).toBeGreaterThanOrEqual(badge + 2.47);
+    // A newcomer may look at the bed first: no help before the first idle threshold.
+    const first = Math.min(...state.items.map((entry) => entry.at));
+    expect(first).toBeGreaterThanOrEqual(PACK_FIRST_IDLE_S - 0.02);
+  });
+
+  it('never takes the thing the player reaches for, and the antenna counts over the case', () => {
+    // The player holds the laptop from 3 s and drops it late: the hand leaves it alone.
+    const script: { atS: number; input: MinigameInput }[] = [
+      { atS: 3, input: hover('item:laptop') },
+      { atS: 8.6, input: { kind: 'drop', target: 'item:laptop', x: 0.5, y: 0.5 } },
+    ];
+    const state = play(PACK_RULES, 'mg2', script).state as PackState;
+    const laptop = items(state).get('laptop');
+    expect(laptop?.auto).toBe(false);
+    expect(laptop?.fate).toBe('case');
+    // Held by its middle, the seven cells of the antenna start left of the case: still a SLAP.
+    expect(overCase('antenna', -3, 1)).toBe(true);
+    expect(overCase('antenna', -8, 1)).toBe(false);
+    const antenna = play(PACK_RULES, 'mg2', [
+      { atS: 0.5, input: { kind: 'drop', target: 'item:antenna', x: -2.6, y: 1.4 } },
+    ]).state as PackState;
+    expect(items(antenna).get('antenna')?.fate).toBe('door');
+    expect(antenna.events.some((event) => event.kind === 'slap')).toBe(true);
+    expect(antenna.events.some((event) => event.kind === 'return')).toBe(false);
   });
 
   it('is playable with Enter only and fills the 6 x 4 case exactly, nothing squeezed', () => {
@@ -521,6 +568,23 @@ describe('SEAL! (mg4)', () => {
     while (session.phase !== 'done' && t < 12) tick();
     expect(session.phase).toBe('done');
     expect(state().t).toBeLessThan(6.5);
+  });
+
+  it('gives the player who ignored the bank time to seal: the hand waits 2.8 s', () => {
+    const session = play(SEAL_RULES, 'mg4', [{ atS: 0.4, input: press('die') }]);
+    const state = session.state as SealState;
+    expect(state.bankHow).toBe('ignored');
+    expect(state.stampAuto).toBe(true);
+    expect((state.stampAt ?? 0) - (state.sealAt ?? 0)).toBeGreaterThanOrEqual(
+      SEAL_STAMP_IDLE_S - 0.02,
+    );
+    // A click 2 s into the SEAL! beat is the player's own seal.
+    const sealAt = state.sealAt ?? 0;
+    const own = play(SEAL_RULES, 'mg4', [
+      { atS: 0.4, input: press('die') },
+      { atS: sealAt + 2, input: press('napkin') },
+    ]).state as SealState;
+    expect(own.stampAuto).toBe(false);
   });
 
   it('is playable with Enter only; Enter never answers the bank', () => {

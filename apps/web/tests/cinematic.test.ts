@@ -179,7 +179,7 @@ describe('intro shot list', () => {
     const first = timeline.shots.find((item) => item.kind === 'play') as TimedShot;
     expect(first.id).toBe('mg1');
     expect(first.startS).toBeGreaterThanOrEqual(35);
-    expect(formatTime(timeline.shots.find((item) => item.id === 's10')?.startS ?? 0)).toBe('1:36');
+    expect(formatTime(timeline.shots.find((item) => item.id === 's10')?.startS ?? 0)).toBe('1:38');
   });
 
   it('keeps act 1 grey with orange as its only colour and reaches full colour over Madeira', () => {

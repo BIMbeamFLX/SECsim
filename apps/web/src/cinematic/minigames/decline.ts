@@ -4,8 +4,9 @@
  * for the oldest open card: it bursts into an orange hour flower that drops onto the desk. A card
  * nobody touches for 2.2 s accepts itself: KA-CHUNK, the clock jumps half an hour. The lunch
  * card's cross dodges the first click once, then gives up (reduced motion: a MANDATORY stamp
- * instead of the dodge). Declining speeds the next card up; ignoring everything still resolves
- * all eight before the timeout. Teaches: your time is yours; saying no keeps it (Momo).
+ * instead of the dodge); the first two cards wait longer, so a player may look first. Declining
+ * speeds the next card up; ignoring everything still resolves all eight before the timeout.
+ * Teaches: your time is yours; saying no keeps it (Momo).
  */
 import type { Rng } from '../../util/random';
 import {
@@ -22,8 +23,17 @@ export const DECLINE_CARDS = 8;
 export const DECLINE_SPACING_S = 1.25;
 /** Seconds after a decision before the next card comes, if it was not due yet. */
 export const DECLINE_SOON_S = 0.45;
-/** An open card accepts itself after this many seconds. */
+/** An open card accepts itself after this many seconds ... */
 export const DECLINE_SELF_ACCEPT_S = 2.2;
+/**
+ * ... except the first cards, which wait longer: a newcomer looks at the calendar first, and the
+ * lunch cross hops away (jury 2026-11-22: a careful player lost the first five cards).
+ */
+export const DECLINE_FIRST_SELF_ACCEPT_S = 3.5;
+/** How many cards wait the longer time. */
+export const DECLINE_FIRST_CARDS = 2;
+/** After its cross hopped away, the lunch card waits at least this long for the chase. */
+export const LUNCH_AFTER_DODGE_S = 1.8;
 /** Seconds from a decline until its flower lands on the desk. */
 export const DECLINE_FLOWER_S = 0.45;
 /** Seconds after the last card before the play may end. */
@@ -172,8 +182,7 @@ export const DECLINE_RULES: MinigameRules<DeclineState, DeclineResult> = {
     state.idleS += dt;
     arrive(state);
     for (const i of open(state)) {
-      const at = state.cards[i].arriveAt ?? state.t;
-      if (state.t - at >= DECLINE_SELF_ACCEPT_S) decide(state, i, 'accept', false);
+      if (state.t >= selfAcceptAt(state, i)) decide(state, i, 'accept', false);
     }
     state.cards.forEach((card, i) => {
       const due = state.t >= card.decidedAt + DECLINE_FLOWER_S;
@@ -219,6 +228,15 @@ export const DECLINE_RULES: MinigameRules<DeclineState, DeclineResult> = {
     return [];
   },
 };
+
+/** Play seconds at which an open card accepts itself (Infinity before it arrived). */
+export function selfAcceptAt(state: DeclineState, i: number): number {
+  const at = state.cards[i].arriveAt;
+  if (at === null) return Infinity;
+  const wait = i < DECLINE_FIRST_CARDS ? DECLINE_FIRST_SELF_ACCEPT_S : DECLINE_SELF_ACCEPT_S;
+  const dodged = i === LUNCH_CARD && state.lunchGag ? state.lunchGagAt + LUNCH_AFTER_DODGE_S : 0;
+  return Math.max(at + wait, dodged);
+}
 
 /** Clock minutes after midnight: accepted blocks jump at once, declined ones run smoothly. */
 export function declineClock(state: DeclineState): number {

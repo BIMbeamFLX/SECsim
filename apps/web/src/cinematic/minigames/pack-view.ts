@@ -238,13 +238,21 @@ export function createPackView(
     window.removeEventListener('pointercancel', cancel, true);
   }
 
-  // Drag with the pointer followed on the window, so a fast hand never loses the thing.
+  // Drag with the pointer followed on the window, so a fast hand never loses the thing. The
+  // rules hear which thing the pointer is on: the helping hand leaves that one alone.
   for (const id of PACK_ORDER) {
     const node = (views.get(id) as ItemView).node;
+    node.addEventListener('pointerenter', () => {
+      if (!drag) send({ kind: 'hover', target: `item:${id}` });
+    });
+    node.addEventListener('pointerleave', () => {
+      if (!drag) send({ kind: 'hover', target: 'item:' });
+    });
     node.addEventListener('pointerdown', (event) => {
       event.preventDefault();
       event.stopPropagation();
       if (node.classList.contains('pk-done') || drag) return;
+      send({ kind: 'hover', target: `item:${id}` });
       const box = node.getBoundingClientRect();
       drag = {
         id,

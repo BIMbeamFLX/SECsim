@@ -263,7 +263,7 @@ const CHAPTER_1: readonly ShotSpec[] = [
     id: 'mg1r',
     nr: 6,
     chapter: 1,
-    durationS: 4,
+    durationS: 6.5,
     scene: 'office',
     stage: 'studio',
     place: 'DECLINE! result',
@@ -274,6 +274,8 @@ const CHAPTER_1: readonly ShotSpec[] = [
     keepOrange: true,
     palette: 'noir',
     panels: [{ id: 'main', rect: 'full', content: 'still' }],
+    // The day's invitations stand readable first (declined ones struck through), then the line.
+    textAt: 2.5,
     text: [
       { key: 'mg1.result.none', place: 'center' },
       // {minutes} comes from the result (30 per declined card); '240' is the longest value.
@@ -476,7 +478,7 @@ const CHAPTER_2: readonly ShotSpec[] = [
     id: 'mg2',
     nr: 10,
     chapter: 2,
-    durationS: 10,
+    durationS: 11.5,
     scene: 'packing',
     stage: 'studio',
     place: 'PACK!',
@@ -856,7 +858,7 @@ const CHAPTER_4: readonly ShotSpec[] = [
     id: 'mg4',
     nr: 13,
     chapter: 4,
-    durationS: 11.5,
+    durationS: 13.5,
     scene: 'cabin',
     stage: 'studio',
     place: 'SEAL!',

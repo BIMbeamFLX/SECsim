@@ -182,8 +182,12 @@ export function createDeclineView(
           const since = state.events.find((event) => event.kind === 'mandatory')?.at;
           show(view.mandatory, since !== undefined && card.decided === null);
         }
-        if (card.decided === 'decline') {
-          const gone = result ? 1 : ramp(0, 0.3, t - card.decidedAt);
+        if (card.decided === 'decline' && result) {
+          // The result keeps the whole day readable: declined cards struck through in orange.
+          view.card.style.opacity = '1';
+          shift(view.card, 0);
+        } else if (card.decided === 'decline') {
+          const gone = ramp(0, 0.3, t - card.decidedAt);
           view.card.style.opacity = (1 - gone).toFixed(2);
           shift(view.card, slide, 0, 0, 1 + 0.06 * gone);
         } else {

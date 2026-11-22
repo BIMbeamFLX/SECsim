@@ -53,8 +53,19 @@ function cupSvg(splash: number): string {
   );
 }
 
-/** The key in the hand; its fob is a round watch face without hands. */
-function fobSvg(): string {
+/** Espresso on the key after a miss: drips from the fob and a puddle in the palm. */
+const WET =
+  '<path d="M40 66q-2 8 2 12q4-4 2-12z M70 68q-2 9 2 13q4-4 2-13z M88 54q-2 7 2 10q4-3 2-10z" ' +
+  `fill="#3b2516" stroke="${INK}" stroke-width="2"/>` +
+  '<ellipse cx="44" cy="84" rx="16" ry="4" fill="#3b2516" opacity=".85"/>' +
+  '<path d="M44 30q8-6 18-4M70 24q6 2 10 8" fill="none" stroke="#3b2516" stroke-width="4" ' +
+  'stroke-linecap="round"/>';
+
+/**
+ * The key in the hand; its fob is a round watch face without hands. After a miss the key came
+ * out of Gigi's espresso: it drips (jury 2026-11-22: a miss deserves its own picture).
+ */
+function fobSvg(wet = false): string {
   const ticks = Array.from({ length: 12 }, (_, i) => {
     const a = (i / 12) * Math.PI * 2;
     const p = (r: number): string =>
@@ -70,6 +81,7 @@ function fobSvg(): string {
     `<circle cx="62" cy="40" r="22" fill="${PAPER}" stroke="${INK}" stroke-width="3"/>` +
     `${ticks}<circle cx="62" cy="40" r="2.5" fill="${INK}"/>` +
     `<circle cx="62" cy="10" r="5" fill="none" stroke="${INK}" stroke-width="3"/>` +
+    (wet ? WET : '') +
     '</svg>'
   );
 }
@@ -87,7 +99,8 @@ export function createCatchView(
   const cup = el('div', 'mc-inset mc-cup', root);
   const cupArt = art('mc-inset-art', cup, cupSvg(0));
   const fob = el('div', 'mc-inset mc-fob', root);
-  art('mc-inset-art', fob, fobSvg());
+  const fobArt = art('mc-inset-art', fob, fobSvg());
+  let fobWet = false;
   const words = wordLayer(root);
   let splashShown = -1;
 
@@ -123,8 +136,13 @@ export function createCatchView(
           cupArt.innerHTML = cupSvg(splash / 4);
         }
       }
-      // Result: the key in the hand, the fob a watch without hands.
+      // Result: the key in the hand, the fob a watch without hands; wet after a miss.
       show(fob, role === 'result');
+      const wet = role === 'result' && frame.results.caught === false;
+      if (wet !== fobWet) {
+        fobWet = wet;
+        fobArt.innerHTML = fobSvg(wet);
+      }
       fob.style.opacity = role === 'result' ? ramp(0.1, 0.5, frame.localS).toFixed(2) : '1';
       const list: Word[] = [];
       if (play) {

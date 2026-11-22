@@ -253,10 +253,10 @@ describe('the intro script against the shot list', () => {
     }
   });
 
-  it('keeps chapter 1 at its planned 95.5 s with the shipped texts', () => {
+  it('keeps chapter 1 at its planned 98 s with the shipped texts', () => {
     const chapter1 = timeline.shots.filter((item) => item.chapter === 1);
     const total = chapter1.reduce((sum, item) => sum + item.durationS, 0);
-    expect(total).toBeCloseTo(95.5, 6);
+    expect(total).toBeCloseTo(98, 6);
     expect(formatTime(chapter1.find((item) => item.id === 'mg1')?.startS ?? 0)).toBe('0:39');
   });
 
