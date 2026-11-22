@@ -215,8 +215,9 @@ The Funchal patch has offset 0/0, so bay coordinates are valid there unchanged. 
   meaning}}, files: {patches, roads, locations}, sea_level_m: 0, generated_at, sources,
   assumptions, stats, timings_s}`. `stats` holds the shape (land km², axis ratio), core fidelity
   per patch, the Funchal gap window test, the match against the detail world, road figures,
-  `road_checks` (steepest 25 m step, bore vertices with too little cover, hairpin hints per link
-  kind), landcover shares, `town_buildings_real_village`, `maps` percentiles and the compose report
+  `road_checks` per link kind (steepest 25 m step of the line and of the drawn deck, also off
+  the cores; bore vertices with too little cover; hairpin hints; switchback turns; open and
+  viaduct vertices over 2 m under / open vertices over 6 m above the ground as [free, core]), landcover shares, `town_buildings_real_village`, `maps` percentiles and the compose report
   (with `relief`: bands, added heights, gap window after the transfer).
 - `height.u16`: uint16 little-endian, row 0 = north. Node `(col, row)` lies at
   `x = x0_m + col * cell_m`, `z = z0_m + row * cell_m` (like `backdrop.u16`). Land is at least
@@ -253,15 +254,22 @@ The Funchal patch has offset 0/0, so bay coordinates are valid there unchanged. 
     drive_m, tunnel_m, viaduct_m, gallery_m, max_grade, longest_enclosed_m, seams, points
     [[x, z, road_y], ...] every 25 m, section [type per vertex], sections [{type, from, to}]
     (vertex runs, `to` inclusive), galleries [{kind, at, from, to, open_side, side_margin_m,
-    notch_cut_m?, cover_m}], hairpins [{from, to, rise_m, grade, drive_m}]}`. The first 20 links
-    form the coast ring, clockwise from Funchal. Gallery kinds: `seam`, `chain`, `daylight`
-    (designed rules), `cut` (an OSM tunnel of a real link with less than 3 m cover) and `cover`
-    (a bore stretch with less than 3 m cover, cut and cover). `road_y` of a `tunnel` vertex lies
+    notch_cut_m?, cover_m}], hairpins [{from, to, rise_m, grade, drive_m}], turns [{at, x, z,
+    turn_deg}]}`. The first 20 links form the coast ring, clockwise from Funchal. Gallery kinds:
+    `seam`, `chain`, `daylight` (designed rules), `cut` (an OSM tunnel of a real link with less
+    than 3 m cover), `cover` (a bore stretch with less than 3 m cover, or an open designed
+    stretch still over 2 m under the ground after the earthworks, cut and cover) and `portal`
+    (such a stretch next to a bore). `road_y` of a `tunnel` vertex lies
     at least 3 m under the terrain, always. Real links are graded to at most 10 % between the
     junction heights (OSM tunnels and bridges straight between their open ends). Mountain roads
-    follow the terrain (5-sample mean); `hairpins` marks every stretch that rises faster than
-    12 % over 100 m, with the driven length it needs at 12 % (`drive_m` of the link counts
-    them). A real link only gets hints when its end heights force more than 25 %.
+    run on a switchback alignment and are graded to 12 %; inside a core (and where a grid node
+    around the vertex lies in one) they lie on the terrain. `turns` lists their switchback
+    turns (over 150 deg within 100 m). `hairpins` marks every stretch that still rises faster
+    than 12 % over 100 m, with the driven length it would need at 12 % (`drive_m` of the link
+    counts them); after round 7 they only remain where a mountain road lies on core terrain.
+    A real link only gets hints when its end heights force more than 25 %. Open designed and
+    mountain vertices more than 6 m over the ground after the earthworks are `viaduct`
+    (bridges, one vertex wider for the abutments).
   - `tunnels[]`: `{link, label, kind, length_m, portal_a [x, z], portal_b, seam}`.
   - `stations[]` (21): `{name, kind (cable car | airport | tunnel portal), x, z, tunnel_m?, end?,
     pair?}`. Tunnel portals come in pairs (`pair`), the fast-travel jump between them.

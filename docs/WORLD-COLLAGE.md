@@ -268,6 +268,64 @@ spot, so it is a cloud rendering limit, not the ridge. From the sea off Funchal 
 the ridge changes about 1 % of the pixels: a thin front ridge, the massif still dominates.
 Whether that layering is enough is Felix's call.
 
+## Round 7: switchbacks, bridges, galleries
+
+The mountain roads only carried hairpin hints: ER103/ER202 Monte - Poiso - Arieiro drew 25 m
+steps up to 0.56 and 9 stretches needed hairpins that were not built; 5 open ring vertices
+floated more than 6 m over the ground where the gap was deeper than the 15 m embankment cap.
+
+- **Switchback alignment** (`switchback.py`, values `SWITCHBACK_*` in `layout.py`): A* on the
+  25 m grid with the heading in the state (16 directions, turns of up to 67 deg per move). A
+  move costs its length, more above 9 % terrain grade and much more above 13 %; height lost
+  against the climb costs again (a dip needs a bridge); sharp turns cost more on steep ground,
+  so the road turns on benches. Via points count as passed within 150 m, the heading carries
+  over. Inside a core the real road is preferred, the rest costs three times.
+- **Profile**: graded to 12 % per segment (chord lengths, not the sample step); vertices whose
+  grid nodes touch a core lie on the terrain there (no earthworks allowed) and the graded line
+  meets them.
+- **Earthworks**: mountain roads get fills too. Each fill or cut is bounded by the open vertices
+  of the other legs on its nodes (another link, or the same link more than 60 m along it), so a
+  road climbing through its own cut is no longer held by itself; nodes needing more than 25 m
+  are cut by 25 m. A cut that would leave a bore vertex under 3 m of rock is taken back.
+- **Bridges and galleries** (`bake.settle_decks`): an open designed or mountain vertex still
+  more than 6 m over the ground becomes a viaduct, one vertex wider for the abutments; an open
+  designed vertex still more than 2 m under the ground, and a viaduct vertex under the ground
+  (a short bore run merged into a viaduct), becomes a cut-and-cover gallery.
+- **Client** (`expressway.ts`): mountain roads 7 m wide; open designed and mountain roads more
+  than 0.8 m over the ground get a stone retaining wall down into it; straight ribbon runs
+  collapse to their ends (1.5 m / 0.4 m tolerance), so the low tier stays in its road budget
+  (15.5k of 16k triangles).
+
+| Mountain road | round 6 length / drive / max line grade / hints | round 7 length / max line grade / hints / turns / bridges |
+|---|---|---|
+| ER103/ER202 Monte - Poiso - Arieiro | 6.29 / 9.34 km / 0.46 / 9 | 11.49 km / 0.12 off the cores / 2 / 2 / 1.9 km |
+| ER104 Serra de Agua - Encumeada | 6.10 / 8.29 km / 0.52 / 3 | 7.84 km / 0.12 / 0 / 0 / 1.8 km |
+| ER110 Encumeada - Paul da Serra | 3.35 / 6.85 km / 0.74 / 1 | 7.73 km / 0.12 / 0 / 1 / 1.4 km |
+| ER105 Paul da Serra - Rabacal | 2.28 / 2.33 km / 0.24 / 1 | 2.24 km / 0.12 / 0 / 0 / 0 |
+| Prazeres - Rabacal road | 6.46 / 8.77 km / 0.41 / 7 | 11.29 km / 0.25 in the Rabacal core / 5 / 1 / 1.1 km |
+
+Checks against the baked heights (bilinear, `road_checks`; free = no grid node in a core):
+
+| | round 6 | round 7 |
+|---|---|---|
+| ER103/ER202 drawn deck, steepest 25 m step off the cores | 0.56 | 0.131 (0 steps over 0.15) |
+| ER103/ER202 drawn deck, steepest step incl. the core ends | 0.56 | 0.25 (Monte junction, in the bay) |
+| Ring open vertices over 6 m above / over 2 m under the ground | 7 / 10 | 0 / 0 |
+| Spur | 0 / 6 | 0 / 0 |
+| Mountain, free land | 11 / 15 | 0 / 4 (ER104 and ER110 at the VE4 portals near Encumeada) |
+| Real links (in the cores, untouched) | 10 / 94 | 10 / 100 (viaduct vertices now counted too) |
+| Bore vertices with less than 3 m cover | 0 | 0 |
+| Network: mountain km, ring viaduct km, ring gallery km | 24.5, 20.4, 1.1 | 40.6, 20.6, 1.5 |
+| Land, axis ratio, core deviation | 174.2 km², 2.11, 0.0 m | unchanged |
+
+Honest limits: the switchbacks are wide loops, not tight stacked hairpins (the 25 m grid
+cannot hold legs closer than about 50 m); on uniform faces steeper than about 0.55 the 16
+headings cannot run a leg under 13 %, so the line lags the terrain and the cut takes it up.
+ER103/ER202 crosses the trough behind the front ridge on a 1.35 km viaduct up to 52 m high,
+and ER104 now climbs a side ridge instead of the gorge head (7.8 km). The mountain roads lie
+in the cloud belt, so from the air they show through mist; outside the bay they are far
+meshes only (the scooter stays in the bay), so a rider-eye view there shows the coarse terrain.
+
 ## Coordinates (OSM-checked, 2026-11-21)
 
 `data/locations.json`: places 1, 4 and 6 to 21 now carry OSM lat/lon and `verified`. Places 2, 3
@@ -644,7 +702,7 @@ airport world to its rect); fix summit heights; mask (real coast continued in ri
 designed coast where real coasts conflict, coast roughness); guided Poisson with stiff ramps, the
 gap donor and gorge floor lines at 16 m against the graded patch edges; coast cap with core and rim
 relaxation; seabed rule; expressway and mountain roads as edited polylines with the prototype
-profile, tunnel chains, daylight and seam galleries, then `grade.py` (hairpins for mountain roads);
+profile, tunnel chains, daylight and seam galleries, then `grade.py` (hairpins for mountain roads, built in round 7 by `switchback.py`);
 landcover in the filler by the existing rules; write the files.
 
 **Client changes:** one terrain interface (`heightAt`, `isWalkable`, shore) that dispatches over the
