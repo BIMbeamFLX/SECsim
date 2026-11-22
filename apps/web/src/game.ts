@@ -36,6 +36,7 @@ import {
 import { createPlayerController, type PlayerState } from './player/controller';
 import { createInput, type InputState } from './player/input';
 import { markerGround, nearestWalkable, placeArrival } from './player/shore';
+import { anisotropyFor, raiseAnisotropy } from './render/anisotropy';
 import { createPostPipeline, POST_TIERS, type PostSettings } from './render/post';
 import { measureObjects, type RenderStats } from './render/stats';
 import { textures } from './render/textures';
@@ -600,6 +601,11 @@ export async function createGame(
     updateFocus();
     for (const layer of layers) layer.update?.(0, ctx);
     camera.updateMatrixWorld();
+    raiseAnisotropy(
+      renderer,
+      scene,
+      anisotropyFor(ctx.settings.anisotropy, renderer.capabilities.getMaxAnisotropy()),
+    );
     lateMaterials?.dispose();
     const essential = layerMaterials(ESSENTIAL_LAYERS, false);
     const optional = layerMaterials(ESSENTIAL_LAYERS, true);
@@ -864,6 +870,12 @@ export async function createGame(
           ctx.quality = quality;
           ctx.settings = CONFIG.quality[quality];
           passersby?.setQuality(quality);
+          // Start linking the scene's programs under the new tier's lamp count now: every lit
+          // program relinks when it changes, and the rebuild below reuses them by key.
+          camera.updateMatrixWorld();
+          compileScene(renderer, scene, camera, offscreen(quality), {
+            expected: finalLights(new Set(layers.map((layer) => layer.name)), quality),
+          });
           const old = layers;
           layers = [];
           retainPrograms(renderer, keptPrograms);

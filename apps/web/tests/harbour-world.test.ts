@@ -49,6 +49,15 @@ describe.skipIf(!hasWorld)('harbour of the baked world', () => {
     index = createPierIndex(plans, groundAt);
   }, 60000);
 
+  it('plans the piers of a world once and reuses them for the same grid', () => {
+    expect(planWorldPiers(world, grid)).toBe(plans);
+    expect(planWorldPiers(world)).toBe(plans);
+    const other = gridFromWorld(world);
+    const replanned = planWorldPiers(world, other);
+    expect(replanned).not.toBe(plans);
+    expect(replanned.length).toBe(plans.length);
+  });
+
   it('keeps every deck and jetty within a step of the walkable ground beside it', () => {
     for (const plan of plans) {
       if (plan.kind !== 'deck' && plan.kind !== 'jetty') continue;

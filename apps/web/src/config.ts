@@ -187,7 +187,7 @@ export const CONFIG = {
       terrainStride: 2,
       terrainCastsShadow: false,
       textureSize: 256,
-      anisotropy: 2,
+      anisotropy: 4,
       lod: { nearM: 120, midM: 400, farM: 1500 },
       maxTriangles: 871000,
       maxDrawCalls: 300,

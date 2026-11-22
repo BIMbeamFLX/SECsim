@@ -48,7 +48,7 @@ import {
   quaySiteOf,
 } from '../mesh/piers';
 import { type ApronStrip, buildApronMesh, planAprons } from '../mesh/apron';
-import { buildQuayMeshes, buildQuays, splitQuaySolid } from '../mesh/quay';
+import { buildQuayMeshes, buildQuays, type QuaySolid, splitQuaySolid } from '../mesh/quay';
 import { planArmour } from './harbour/armour';
 import { placeBoats } from './harbour/berths';
 import {
@@ -264,6 +264,57 @@ function boulderGeometry(rng: Rng): BufferGeometry {
   return geometry;
 }
 
+/**
+ * Pier plans and the solids built from them. They depend on the world data only, so they are
+ * planned once per world and survive setQuality (planning took 0.5 to 0.9 s per switch).
+ */
+interface PlannedHarbour {
+  plans: PierPlan[];
+  solids: PierSolid[];
+  index: PierIndex;
+  /** Coarse solids of rubble pieces for the far level, by plan. */
+  far: Map<PierPlan, PierSolid>;
+  aprons: ApronStrip[] | null;
+  /** Quays with and without the armour aprons. */
+  quays: Map<boolean, QuaySolid>;
+}
+
+const HARBOURS = new WeakMap<object, PlannedHarbour>();
+
+async function plannedHarbour(ctx: WorldContext): Promise<PlannedHarbour> {
+  const cached = HARBOURS.get(ctx.data);
+  if (cached) return cached;
+  const extras = await loadFeatureExtras(ctx.data);
+  const known = HARBOURS.get(ctx.data);
+  if (known) return known;
+  const piers: PierInput[] = ctx.data.features.piers.map((pier, i) => ({
+    ...pier,
+    kind: (pier as PierInput).kind ?? extras.pierKinds[i],
+  }));
+  const plans = planPiers(piers, ctx.grid);
+  const planned: PlannedHarbour = {
+    plans,
+    solids: plans.map((plan) => buildPierSolid(plan, ctx.heightAt, ctx.grid)),
+    index: createPierIndex(plans, ctx.heightAt),
+    far: new Map(),
+    aprons: null,
+    quays: new Map(),
+  };
+  HARBOURS.set(ctx.data, planned);
+  return planned;
+}
+
+/** Coarse solid of a rubble piece for the far level; other pieces keep their near solid. */
+function farSolid(ctx: WorldContext, planned: PlannedHarbour, solid: PierSolid): PierSolid {
+  if (solid.plan.kind !== 'breakwater' && solid.plan.kind !== 'groyne') return solid;
+  let far = planned.far.get(solid.plan);
+  if (!far) {
+    far = buildPierSolid(solid.plan, ctx.heightAt, ctx.grid, true);
+    planned.far.set(solid.plan, far);
+  }
+  return far;
+}
+
 /** Harbour: quays, jetties, pontoons, breakwaters, moored boats and the three-master. */
 export function createHarbourLayer(): Layer {
   let root: Group | null = null;
@@ -295,9 +346,10 @@ export function createHarbourLayer(): Layer {
   function addStructures(
     ctx: WorldContext,
     group: ChunkGroup,
-    solids: readonly PierSolid[],
+    planned: PlannedHarbour,
     materials: Record<PierMaterial, Material>,
   ): void {
+    const solids = planned.solids;
     const tiles = {
       concrete: ctx.textures.get('concrete').repeatMeters,
       wall: ctx.textures.get('concrete').repeatMeters,
@@ -306,11 +358,7 @@ export function createHarbourLayer(): Layer {
     };
     const buckets = groupByChunk(solids, (solid) => ringCentre(solid.plan.ring));
     for (const bucket of buckets) {
-      const far = bucket.items.map((solid) =>
-        solid.plan.kind === 'breakwater' || solid.plan.kind === 'groyne'
-          ? buildPierSolid(solid.plan, ctx.heightAt, ctx.grid, true)
-          : solid,
-      );
+      const far = bucket.items.map((solid) => farSolid(ctx, planned, solid));
       const levels = [
         buildPierMeshes(bucket.items, ctx.heightAt, tiles),
         buildPierMeshes(far, ctx.heightAt, tiles, false),
@@ -343,12 +391,16 @@ export function createHarbourLayer(): Layer {
   function addQuays(
     ctx: WorldContext,
     group: ChunkGroup,
-    plans: readonly PierPlan[],
+    planned: PlannedHarbour,
     capMaterial: Material,
     wallMaterial: Material,
     aprons: boolean,
   ): void {
-    const solid = buildQuays(quaySiteOf(plans, ctx.grid, aprons));
+    let solid = planned.quays.get(aprons);
+    if (!solid) {
+      solid = buildQuays(quaySiteOf(planned.plans, ctx.grid, aprons));
+      planned.quays.set(aprons, solid);
+    }
     quaySolid = solid;
     const tiles = {
       cap: ctx.textures.get('concrete').repeatMeters,
@@ -621,14 +673,8 @@ export function createHarbourLayer(): Layer {
   return {
     name: 'harbour',
     async init(ctx: WorldContext): Promise<void> {
-      const extras = await loadFeatureExtras(ctx.data);
-      const piers: PierInput[] = ctx.data.features.piers.map((pier, i) => ({
-        ...pier,
-        kind: (pier as PierInput).kind ?? extras.pierKinds[i],
-      }));
-      const plans = planPiers(piers, ctx.grid);
-      const solids = plans.map((plan) => buildPierSolid(plan, ctx.heightAt, ctx.grid));
-      const index = createPierIndex(plans, ctx.heightAt);
+      const planned = await plannedHarbour(ctx);
+      const { plans, solids, index } = planned;
 
       root = new Group();
       root.name = 'harbour';
@@ -643,7 +689,7 @@ export function createHarbourLayer(): Layer {
         wood: surfaceMaterial(ctx.textures.get('wood'), 0xc9b596),
         rock: surfaceMaterial(ctx.textures.get('basalt_rock'), 0x9a9690, true),
       };
-      addStructures(ctx, chunks, solids, materials);
+      addStructures(ctx, chunks, planned, materials);
       const boulderMaterial = surfaceMaterial(ctx.textures.get('basalt_rock'), 0x8d8882, true);
       boulderMaterial.vertexColors = false;
       const unitMaterial = new MeshStandardMaterial({
@@ -660,12 +706,15 @@ export function createHarbourLayer(): Layer {
         chunks.add('mole-crown', paving, { maxDistance: ctx.settings.lod.farM });
       }
       // The low tier's coarse terrain covers the apron, so it keeps the quay walls instead.
-      const aprons = DETAIL[ctx.quality].aprons ? planAprons(plans, ctx.heightAt) : [];
+      if (DETAIL[ctx.quality].aprons && !planned.aprons) {
+        planned.aprons = planAprons(plans, ctx.heightAt);
+      }
+      const aprons = DETAIL[ctx.quality].aprons ? (planned.aprons ?? []) : [];
       addAprons(ctx, chunks, aprons, materials.rock);
       addArmour(ctx, chunks, plans, aprons, boulderMaterial, unitMaterial);
       addPosts(ctx, chunks, plans, index);
       const quayWall = surfaceMaterial(ctx.textures.get('basalt_rock'), 0xd6d0c6);
-      addQuays(ctx, chunks, plans, materials.concrete, quayWall, aprons.length > 0);
+      addQuays(ctx, chunks, planned, materials.concrete, quayWall, aprons.length > 0);
 
       const sea = ctx.data.meta.sea_level_m;
       const shelter = buildShelter(ctx.grid, plans);

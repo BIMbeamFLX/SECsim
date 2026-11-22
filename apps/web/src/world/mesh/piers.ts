@@ -866,12 +866,17 @@ export function pierColliderFromSolid(solid: PierSolid): PierCollider {
   return { key: `${prefix}-${solid.plan.id}`, vertices, indices };
 }
 
+/** Plans of planWorldPiers per world and grid: game, sea and shelter ask for the same. */
+const WORLD_PIERS = new WeakMap<WorldData, { grid: HeightGrid; plans: PierPlan[] }>();
+
 /** Plans of a loaded world. */
-export function planWorldPiers(
-  data: WorldData,
-  grid: HeightGrid = gridFromWorld(data),
-): PierPlan[] {
-  return planPiers(data.features.piers, grid);
+export function planWorldPiers(data: WorldData, grid?: HeightGrid): PierPlan[] {
+  const cached = WORLD_PIERS.get(data);
+  if (cached && (!grid || cached.grid === grid)) return cached.plans;
+  const used = grid ?? gridFromWorld(data);
+  const plans = planPiers(data.features.piers, used);
+  WORLD_PIERS.set(data, { grid: used, plans });
+  return plans;
 }
 
 /**
