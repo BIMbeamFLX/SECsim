@@ -18,9 +18,8 @@ import { createRng } from '../../util/random';
 import { createMinigameHost, type MinigameHost } from '../minigames/frame';
 import { MINIGAMES } from '../minigames/index';
 import type { EndReason } from '../minigames/session';
-import { isQuoteSlot, quoteCredit, quoteText } from '../script/quotes';
 import { openZineViewer } from '../zine/viewer';
-import { lineText, variantsOf } from '../script/text';
+import { lineCredit, lineText, lineWithCredit, lineWords, variantsOf } from '../script/text';
 import { type Ambience, createAmbience } from './audio';
 import { applyPose, type CameraPose, evaluateTrack } from './camera';
 import { type ComicPass, createComicPass } from './comic';
@@ -804,11 +803,12 @@ export function createIntro(options: IntroOptions): Intro {
           box.content === 'dom' ? null : project(entry, shot, face, projectIn(box), localS);
         if (spot) faces.push({ x: spot.x, y: spot.y, r: spot.r });
       }
-      const slot = isQuoteSlot(cue.key) ? cue.key : null;
+      // A quote's source goes under its words: quote slots and lines whose slot is filled.
+      const credit = lineCredit(cue.key);
       inputs.push({
         key: cue.key,
         type: cue.type,
-        text: slot ? (quoteText(slot) ?? '') : values ? lineText(cue.key, values) : cue.text,
+        text: values ? lineWords(cue.key, values) : credit ? lineWords(cue.key) : cue.text,
         speaker: cue.speaker,
         panel: box.rect as Rect,
         anchor: anchored ? { x: anchored.x, y: anchored.y } : null,
@@ -817,7 +817,7 @@ export function createIntro(options: IntroOptions): Intro {
         place: cue.place,
         pos: cue.pos,
         off: cue.offS !== null && localS >= cue.offS,
-        credit: slot ? quoteCredit(slot) : null,
+        credit,
         avoid: overlays
           .filter((other) => other !== box && localS >= other.appearS)
           .map((other) => other.rect),
@@ -826,8 +826,8 @@ export function createIntro(options: IntroOptions): Intro {
     letteringKeys = lettering.update(inputs, reducedMotion);
   }
 
-  /** The phone screen of a prompt shot, texts resolved. */
-  function phoneScreen(shot: TimedShot): PhoneScreen | null {
+  /** The phone screen of a prompt shot at a local time, texts resolved. */
+  function phoneScreen(shot: TimedShot, localS: number): PhoneScreen | null {
     const prompt = shot.prompt;
     if (!prompt) return null;
     return {
@@ -837,7 +837,8 @@ export function createIntro(options: IntroOptions): Intro {
       seal: prompt.seal
         ? { svg: sealMarkup, tag: lineText(prompt.seal), checked: prompt.button === null }
         : null,
-      chips: (prompt.chips ?? []).map((key) => lineText(key)),
+      chips:
+        localS >= (prompt.chipsAtS ?? 0) ? (prompt.chips ?? []).map((key) => lineText(key)) : [],
     };
   }
 
@@ -1098,11 +1099,11 @@ export function createIntro(options: IntroOptions): Intro {
     const holdKey = core.skipped
       ? 'ui.hold.island'
       : (shot.hold ?? (waiting ? 'ui.hold.island' : 'ui.hold.loading'));
-    const sub = shot.holdSub && !core.skipped ? lineText(shot.holdSub) : null;
-    overlay.setHold(holding ? lineText(holdKey) : null, holding ? sub : null, still);
+    const sub = shot.holdSub && !core.skipped ? lineWithCredit(shot.holdSub) : null;
+    overlay.setHold(holding ? lineWithCredit(holdKey) : null, holding ? sub : null, still);
     overlay.setProgress(timeS / timeline.durationS);
     overlay.setPrompt(
-      shot.prompt && !holding && !gate ? phoneScreen(shot) : null,
+      shot.prompt && !holding && !gate ? phoneScreen(shot, localS) : null,
       core.prompt().pressed,
     );
     overlay.setNextVisible(!gate && !core.handedOver && shot.chapter < lastChapter);

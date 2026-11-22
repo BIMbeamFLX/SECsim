@@ -56,6 +56,11 @@ export interface LineDef {
   readonly mode?: LineMode;
   /** A quote slot that replaces this text once its wording is filled in (quotes.ts). */
   readonly slot?: QuoteSlotId;
+  /**
+   * A quote slot this line gives way to: once that slot is filled, the line is not shown (the
+   * riddle's other lines and its credit go when the Momo quote takes the card).
+   */
+  readonly yieldsTo?: QuoteSlotId;
   /** Longest value of every `{name}` in text, for the layout and reading checks. */
   readonly sample?: Readonly<Record<string, string>>;
   /** Context for Felix: shot, who, where, why. */
@@ -73,14 +78,17 @@ export const LINES = [
     text: 'Everyone has some.',
     note: 'c00 The riddle: narrator box.' },
   { key: 'card.c00.riddle.2', type: 'caption', speaker: null,
+    yieldsTo: 'quote.momo.q2',
     text: 'Nobody can make more.',
     note: 'c00 The riddle: narrator box.' },
   { key: 'card.c00.riddle.3', type: 'caption', speaker: null,
+    yieldsTo: 'quote.momo.q2',
     text: 'And someone is stealing it.',
     note: 'c00 The riddle: narrator box.' },
   { key: 'card.c00.credit', type: 'source', speaker: null, mode: 'glance',
+    yieldsTo: 'quote.momo.q2',
     text: 'after Michael Ende, Momo (1973)',
-    note: 'c00 The riddle: small source line.' },
+    note: 'c00 The riddle: small source line (the quote brings its own once Q2 is filled).' },
   { key: 'card.c00.sfx', type: 'sfx', speaker: null, mode: 'glance',
     text: 'TICK.',
     note: 'c00 The riddle: sound word drawn in the picture.' },
@@ -100,11 +108,8 @@ export const LINES = [
     note: 's01 Floor 4. Monday.: loading hold line over the frozen page. Shown only while s01 '
           + 'holds for the studio sets, over the frozen c00 page.' },
   { key: 'hold.clockin.sub', type: 'hold', speaker: null, mode: 'glance',
-    slot: 'quote.momo.q4',
     text: 'The Time-Savings Bank thanks you for your patience.',
-    note: 's01 Floor 4. Monday.: loading hold line over the frozen page. Hold sub-line (D3). '
-          + 'Slot quote.momo.q4 may replace it only where the hold is long enough for its '
-          + 'reading time; never as a timed line.' },
+    note: 's01 Floor 4. Monday.: loading hold line over the frozen page. Hold sub-line (D3).' },
 
   // s02 · Everybody is saving it
   { key: 'office.s02.cap', type: 'caption', speaker: null,
@@ -119,8 +124,10 @@ export const LINES = [
     note: 's02 Everybody is saving it: text on a prop, read at a glance. Slot quote.momo.q3 '
           + "(Fusi's shop sign) replaces this line once filled in." },
   { key: 'office.s02.poster.fine', type: 'sign', speaker: null, mode: 'glance',
+    yieldsTo: 'quote.momo.q3',
     text: '*Paid in time you will never see.',
-    note: 's02 Everybody is saving it: text on a prop, read at a glance.' },
+    note: 's02 Everybody is saving it: fine print of the fallback poster; the Momo sign carries '
+          + 'its source line here instead.' },
   { key: 'office.s02.sign.pillar', type: 'sign', speaker: null, mode: 'glance',
     text: 'Floor 4 · Synergy Zone',
     note: 's02 Everybody is saving it: text on a prop, read at a glance.' },
@@ -414,21 +421,19 @@ export const LINES = [
     text: 'Reminder: your laptop is not a flotation device.',
     note: 's11 Annoyingly nice: announcement balloon, jagged, tail to the speaker grille.' },
   { key: 'cabin.s11.brochure.1', type: 'sign', speaker: null, mode: 'glance',
-    slot: 'quote.momo.q4',
     text: 'TIME-SAVINGS BANK · Save time while you fly.',
-    note: 's11 Annoyingly nice: text on a prop, read at a glance. Slot quote.momo.q4 (the agent '
-          + 'asks for complete trust) can take this place; the shot then grows by its reading '
-          + 'time.' },
-  { key: 'cabin.s11.brochure.2', type: 'sign', speaker: null, mode: 'glance',
+    note: 's11 Annoyingly nice: the cover of the brochure in seat 2C, read at a glance.' },
+  { key: 'cabin.s11.brochure.2', type: 'sign', speaker: null,
     text: 'NEW: Time Futures. 2× yield!*',
-    note: 's11 Annoyingly nice: text on a prop, read at a glance. Invented product, no ticker. '
-          + 'Check the name against real tokens before release.' },
-  { key: 'cabin.s11.brochure.fine', type: 'sign', speaker: null, mode: 'glance',
+    note: 's11p Seat pocket: the product page of the bank brochure, drawn in its inset and timed '
+          + 'for reading. Invented product, no ticker. Check the name against real tokens before '
+          + 'release.' },
+  { key: 'cabin.s11.brochure.fine', type: 'sign', speaker: null, mode: 'with-previous',
     text: '*Rug pull at 17:00.',
-    note: 's11 Annoyingly nice: text on a prop, read at a glance.' },
-  { key: 'cabin.s11.safety', type: 'sign', speaker: null, mode: 'glance',
+    note: 's11p Seat pocket: fine print under the product, read with it.' },
+  { key: 'cabin.s11.safety', type: 'sign', speaker: null,
     text: 'In case of loss of cabin pressure, secure your own seed phrase before assisting others.',
-    note: 's11 Annoyingly nice: text on a prop, read at a glance. From GAME-DESIGN.md §8.' },
+    note: 's11p Seat pocket: the safety card, timed for reading. From GAME-DESIGN.md §8.' },
   { key: 'cabin.s11.seed', type: 'sign', speaker: null, mode: 'glance',
     text: 'this · is · not · a · seed · never · type · yours · into · a · game · ok',
     note: 's11 Annoyingly nice: text on a prop, read at a glance. Twelve joke words: visibly not '
@@ -513,6 +518,10 @@ export const LINES = [
   { key: 'zine.z4.answer', type: 'zine', speaker: null, mode: 'with-previous',
     text: "Nobody knows. Don't trust the author. Verify the math.",
     note: 'zine page Z4 2008: zine page text.' },
+  { key: 'zine.z4.margin', type: 'sign', speaker: null, mode: 'glance',
+    text: "sats: bitcoin's small change",
+    note: "zine page Z4 2008: the neighbour's margin note; explains the sats of s19 for "
+          + 'newcomers.' },
 
   // zine Z5 · 2020
   { key: 'zine.z5.text', type: 'zine', speaker: null,
@@ -521,6 +530,9 @@ export const LINES = [
   { key: 'zine.z5.rule', type: 'zine', speaker: null, mode: 'with-previous',
     text: 'Your name is a key. Relays only pass notes on.',
     note: 'zine page Z5 2020: zine page text. Keeps LZ3 for players who skip chapter 4 with N.' },
+  { key: 'zine.z5.colours', type: 'sign', speaker: null, mode: 'glance',
+    text: 'orange = money · purple = voices',
+    note: "zine page Z5 2020: the neighbour's margin note: the two colours of the culture." },
   { key: 'zine.z5.small', type: 'zine', speaker: null, mode: 'glance',
     text: 'Notes and Other Stuff Transmitted by Relays',
     note: 'zine page Z5 2020: zine page text. The expansion of the name, small print (from the '
@@ -579,6 +591,10 @@ export const LINES = [
     text: 'Old habit. Timechain.',
     note: 'mg3 STACK! (play): speech balloon. The OG corrects himself, never the player (INTRO '
           + 'rule; GAME-DESIGN.md:331).' },
+  { key: 'mg3.pre.ledger', type: 'caption', speaker: null, mode: 'pre',
+    text: 'Each biscuit is a page of payments.',
+    note: 'mg3 STACK! (pre-roll): narrator box over the tray before the first biscuit swings: the '
+          + 'tower is a shared ledger (jury 2026-11-22: the payments were only a 12 px tag).' },
   { key: 'mg3.verb', type: 'verb', speaker: null, mode: 'glance',
     text: 'STACK!',
     note: 'mg3 STACK! (play): minigame verb in sound-word lettering.' },
@@ -587,7 +603,10 @@ export const LINES = [
     note: 'mg3 STACK! (play): text on a prop, read at a glance.' },
   { key: 'mg3.entry', type: 'sign', speaker: null, mode: 'glance',
     text: '4A → 4B: 2 peanuts',
-    note: 'mg3 STACK! (play): text on a prop, read at a glance.' },
+    note: 'mg3 STACK! (play): a payment written on a biscuit of the tower.' },
+  { key: 'mg3.entry.2', type: 'sign', speaker: null, mode: 'glance',
+    text: '4B → 6F: 1 biscuit',
+    note: 'mg3 STACK! (play): a second payment, lower in the tower.' },
   { key: 'mg3.sfx.first', type: 'sfx', speaker: null, mode: 'glance',
     text: 'TICK. TOCK. NEXT BLOCK.',
     note: 'mg3 STACK! (play): sound word drawn in the picture.' },
@@ -671,9 +690,16 @@ export const LINES = [
   { key: 'mg4.sfx.stamp', type: 'sfx', speaker: null, mode: 'glance',
     text: 'KA-THUNK',
     note: 'mg4 SEAL! (play): sound word drawn in the picture.' },
+  { key: 'mg4.route.relay', type: 'sign', speaker: null, mode: 'glance',
+    text: 'RELAY',
+    note: 'mg4 SEAL! (play): small tag over each of the three route panels: the hands that pass '
+          + 'the note on are relays (the word the zine used, Z5).' },
   { key: 'mg4.route.trolley', type: 'sign', speaker: null, mode: 'glance',
     text: 'NO NOTES.',
     note: 'mg4 SEAL! (play): text on a prop, read at a glance.' },
+  { key: 'mg4.route.trolley.bank', type: 'sign', speaker: null, mode: 'glance',
+    text: 'Time-Savings Bank catering',
+    note: 'mg4 SEAL! (play): the trolley that refuses the note belongs to the bank.' },
   { key: 'mg4.route.fake', type: 'napkin', speaker: null, mode: 'glance',
     text: 'gn',
     note: 'mg4 SEAL! (play): handwritten napkin.' },
@@ -685,8 +711,8 @@ export const LINES = [
     note: 'mg4 SEAL! (play): handwritten label with a pointer line.' },
   { key: 'mg4.tag', type: 'sign', speaker: null, mode: 'glance',
     text: 'M. HORA',
-    note: 'mg4 SEAL! (play): text on a prop, read at a glance. Momo easter egg on the '
-          + "attendant's name tag; never explained." },
+    note: 'mg4 SEAL! (play): name tag of the crew member at the cockpit door, on the route that '
+          + 'delivers (in Momo, Master Hora keeps time for everyone). Never explained.' },
 
   // mg4r · SEAL! (result)
   { key: 'mg4.result.pa', type: 'pa', speaker: 'PILOT',
@@ -990,6 +1016,10 @@ export const LINES = [
   { key: 'ui.next.label', type: 'ui', speaker: null, mode: 'glance',
     text: 'Next chapter (N)',
     note: 'Accessible name of the next tab for screen readers.' },
+  { key: 'ui.zine.hint', type: 'ui', speaker: null, mode: 'glance',
+    text: 'click or ▸ next page · ◂ back',
+    note: 'Zine pages at the gate: small hint at the bottom of the sheet; the pages also turn by '
+          + 'themselves after their reading time.' },
   { key: 'ui.zine.prev', type: 'ui', speaker: null, mode: 'glance',
     text: '◂',
     note: 'Zine viewer after the intro (__secsim.intro.zine()): button to the page before.' },

@@ -547,6 +547,12 @@ export function createOfficeSet(): OfficeSet {
             radiusM: 0.16,
             face: true,
           };
+        case 'LEDGER': {
+          // The ledger on his knee (office/grey.ts): 0.36 m in front of him, 0.59 m high.
+          const x = GREY_SEATED.x + Math.sin(GREY_SEATED.yaw) * 0.36;
+          const z = GREY_SEATED.z + Math.cos(GREY_SEATED.yaw) * 0.36;
+          return { position: new Vector3(x, 0.62, z), radiusM: 0.08 };
+        }
         case 'SCARF':
           return head(scarf, 0.08);
         case 'SCARF_SCREEN': {

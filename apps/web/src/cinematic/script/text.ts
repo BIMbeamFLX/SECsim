@@ -4,7 +4,7 @@
  */
 import type { ResolvedCue, ShotSpec, TextCue, TextCueSpec } from '../engine/types';
 import { fillTemplate, type LineDef, line } from './lines';
-import { isQuoteSlot, quoteCredit, quoteText } from './quotes';
+import { isFilled, isQuoteSlot, quoteCredit, quoteText } from './quotes';
 import {
   type ChainMode,
   type ChainStep,
@@ -28,6 +28,38 @@ export function lineText(key: string, values?: Readonly<Record<string, string>>)
   const slotted = def.slot ? quoteText(def.slot) : null;
   const text = slotted ?? def.text;
   return values ? fillTemplate(text, values) : text;
+}
+
+/** The words of a line without the source line of its quote (lettering puts that below). */
+export function lineWords(key: string, values?: Readonly<Record<string, string>>): string {
+  if (isQuoteSlot(key)) return quoteText(key) ?? '';
+  return lineText(key, values);
+}
+
+/**
+ * The source line of the quote a line shows: a quote slot used as a key, or a line whose slot
+ * is filled. Null while it shows its own words. Every place that shows such a line shows its
+ * source too (lettering, signs, holds, zine pages, subtitles).
+ */
+export function lineCredit(key: string): string | null {
+  if (isQuoteSlot(key)) return quoteCredit(key);
+  const slot = line(key).slot;
+  return slot ? quoteCredit(slot) : null;
+}
+
+/** A line and the source of its quote as one text (subtitles, holds, reading times). */
+export function lineWithCredit(key: string, values?: Readonly<Record<string, string>>): string {
+  if (isQuoteSlot(key)) return lineText(key, values);
+  const credit = lineCredit(key);
+  const words = lineText(key, values);
+  return credit ? `${words} ${credit}` : words;
+}
+
+/** True if a line gives way to a filled quote (LineDef.yieldsTo) and is not shown. */
+export function lineYields(key: string): boolean {
+  if (isQuoteSlot(key)) return false;
+  const slot = line(key).yieldsTo;
+  return slot !== undefined && isFilled(slot);
 }
 
 /** The words of a line with the longest template values, for layout and reading checks. */
@@ -79,11 +111,13 @@ function stepsOf(
       continue;
     }
     const item = specOf(cue);
-    if (item.at !== undefined || item.prop) continue;
+    if (item.at !== undefined || item.prop || lineYields(item.key)) continue;
     const def = defOf(item.key);
     const own = modeOf(def);
     if (own.variant && own.variant !== variant) continue;
-    const text = sample ? checkText(item.key) : lineText(item.key, item.values);
+    const credit = isQuoteSlot(item.key) ? null : lineCredit(item.key);
+    const words = sample ? checkText(item.key) : lineText(item.key, item.values);
+    const text = credit ? `${words} ${credit}` : words;
     steps.push({ key: item.key, text, mode: own.mode });
   }
   return steps;
@@ -135,9 +169,11 @@ export function resolveCues(
   for (const cue of spec.text ?? []) {
     if (typeof cue !== 'string' && 'pause' in cue) continue;
     const item = specOf(cue);
+    // A line that gives way to a filled quote is not on the page at all.
+    if (lineYields(item.key)) continue;
     const def = defOf(item.key);
     const { mode, variant } = modeOf(def);
-    const text = lineText(item.key, item.values);
+    const text = lineWithCredit(item.key, item.values);
     const glance = mode === 'glance' || mode === 'play';
     const chained = timing.get(item.key);
     const atS = item.at ?? chained?.atS ?? 0;

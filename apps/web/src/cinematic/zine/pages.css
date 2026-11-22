@@ -94,6 +94,30 @@
   opacity: 0.85;
 }
 
+/* Source line under a quoted word (manifesto slots). */
+.zn-credit {
+  display: block;
+  margin-top: 0.3em;
+  font: 400 0.55em / 1.2 var(--cin-font-zine, monospace);
+  color: #4a4844;
+  transform: none;
+}
+
+/* How to turn the pages at the gate: small, at the foot of the sheet. */
+.zn-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 1.6%;
+  z-index: 3;
+  padding: 0.15em 0.6em;
+  border: 1.5px solid #1a1a1a;
+  background: #f2efe6;
+  font: 400 calc(var(--cin-u, 16px) * 0.78) / 1.2 var(--cin-font-zine, monospace);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
 .zn-z0 .zn-small {
   text-align: center;
 }

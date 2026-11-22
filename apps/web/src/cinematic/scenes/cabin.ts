@@ -634,7 +634,7 @@ export const createScene: SceneFactory = () => {
       if (isZinePage(shotId) && panelId === 'sheet') {
         let page = zines.get(shotId);
         if (!page) {
-          page = createZinePage(shotId, { thumb: true });
+          page = createZinePage(shotId, { thumb: true, hint: true });
           zines.set(shotId, page);
         }
         const timed = ctx?.shots.find((item) => item.id === shotId);
@@ -642,8 +642,8 @@ export const createScene: SceneFactory = () => {
         return page.element;
       }
       const key = `${shotId}.${panelId}`;
-      if (key === 's11.brochure') return once(key, createBrochure);
-      if (key === 's11.safety') return once(key, createSafetyCard);
+      if (key === 's11p.brochure') return once(key, createBrochure);
+      if (key === 's11p.safety') return once(key, createSafetyCard);
       if (key === 's13.thought') return once(key, createPizzaThought);
       if (key === 's19b.socks') return once(key, () => createSocks(ctx?.reducedMotion ?? false));
       return null;

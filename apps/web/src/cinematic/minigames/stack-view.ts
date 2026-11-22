@@ -116,7 +116,9 @@ export function createStackView(
   const shiny = art('sk-biscuit sk-shiny', root, biscuitSvg(true, false));
   shiny.hidden = true;
   target(shiny, 'swap', send);
+  // Payments written on the biscuits: the tower is a ledger (readable before the first drop).
   const entry = el('span', 'mg-tag sk-entry', root, lineText('mg3.entry'));
+  const entry2 = el('span', 'mg-tag sk-entry sk-entry-2', root, lineText('mg3.entry.2'));
   const label = el('span', 'mg-sign sk-label', root, lineText('mg3.label'));
   const words = wordLayer(root);
   const copies = new Map<string, CopyView>();
@@ -204,12 +206,19 @@ export function createStackView(
       shiny.innerHTML = biscuitSvg(true, crunch > 0.2);
     }
     if (!shiny.hidden) placeBiscuit(shiny, state.tower[0]?.x ?? 0, towerY(0));
-    // The entry label sits on the first biscuit that was dropped.
-    const first = state.tower[5];
-    show(entry, first !== undefined && crunch < 0.2);
-    if (first) {
-      entry.style.left = `${(TOWER.x + first.x * TOWER.width + TOWER.width * 0.6).toFixed(2)}%`;
-      entry.style.top = `${(towerY(5) + 0.4).toFixed(2)}%`;
+    // The entries sit on two biscuits of the tower from the start, so the pre-roll can say
+    // what a biscuit is; they go with the crunch.
+    const tags: [HTMLElement, number][] = [
+      [entry, 4],
+      [entry2, 1],
+    ];
+    for (const [tag, at] of tags) {
+      const biscuit = state.tower[at];
+      show(tag, biscuit !== undefined && crunch < 0.2);
+      if (biscuit) {
+        tag.style.left = `${(TOWER.x + biscuit.x * TOWER.width + TOWER.width * 0.62).toFixed(2)}%`;
+        tag.style.top = `${(towerY(at) + 0.4).toFixed(2)}%`;
+      }
     }
     label.style.top = `${(towerY(Math.max(count, 5)) - 6).toFixed(2)}%`;
   }

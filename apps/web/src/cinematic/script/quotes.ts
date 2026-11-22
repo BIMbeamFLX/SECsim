@@ -76,8 +76,8 @@ export const QUOTES: Readonly<Record<QuoteSlotId, QuoteSlot>> = {
       author: 'Michael Ende',
       work: 'Momo',
       year: 1973,
-      part: 'Zweiter Teil: Die grauen Herren',
-      chapter: 'Sechstes Kapitel',
+      part: 'Part II, The Grey Gentlemen',
+      chapter: 'Chapter 6',
       edition: 'K. Thienemann Verlag, Stuttgart 1973, ISBN 3-522-11940-1',
       page: '57',
       sourceUrl: 'https://de.wikiquote.org/wiki/Michael_Ende',
@@ -101,23 +101,60 @@ export const QUOTES: Readonly<Record<QuoteSlotId, QuoteSlot>> = {
   },
   'quote.momo.q3': {
     id: 'quote.momo.q3',
-    status: 'slot',
-    where: 's02, the motivational poster on the second pillar',
-    copyFrom: "Fusi's shop sign, part II, ch. 6, first edition p. 69 (de.wikiquote)",
+    status: 'filled',
+    where: 's02, the motivational poster of the Time-Savings Bank on the second pillar',
+    copyFrom: "Fusi's shop sign, part II, first edition p. 69, de.wikiquote",
     fallback: null,
-    quote: null,
-    note: 'Fallback is office.s02.poster in lines.ts.',
+    quote: {
+      en: 'Saved time is double time!',
+      original: 'Gesparte Zeit ist doppelt Zeit!',
+      originalLanguage: 'de',
+      ownTranslation: true,
+      author: 'Michael Ende',
+      work: 'Momo',
+      year: 1973,
+      part: 'Part II, The Grey Gentlemen',
+      chapter: 'Chapter 6 (Mr Fusi hangs the sign in his shop)',
+      edition: 'K. Thienemann Verlag, Stuttgart 1973, ISBN 3-522-11940-1',
+      page: '69',
+      sourceUrl: 'https://de.wikiquote.org/wiki/Michael_Ende',
+      checkedOn: '2026-11-22',
+      credit: 'Michael Ende, Momo (1973) · own translation',
+    },
+    note:
+      'The sign Mr Fusi hangs in his shop after the agent of the Time-Savings Bank visited him. ' +
+      'Here the bank hangs it on Floor 4; the poster draws its source line in the fine print. ' +
+      'Fallback is office.s02.poster in lines.ts. Recheck the wording against a printed copy.',
   },
   'quote.momo.q4': {
     id: 'quote.momo.q4',
-    status: 'slot',
-    where: 's11 brochure, or a hold that is long enough for its reading time',
+    status: 'filled',
+    where: "s05, a quote box pointing at the seated Grey Gentleman's ledger",
     copyFrom:
-      "The agent's demand for complete trust, part II, ch. 6, first edition p. 68 " +
-      '(de.wikiquote), sentences 1 and 2',
+      "The agent's speech to Mr Fusi, part II, ch. 6, first edition p. 68 (de.wikiquote), " +
+      'sentences 3 and 4 of the quoted passage',
     fallback: null,
-    quote: null,
-    note: 'Fallbacks are cabin.s11.brochure.1 and hold.clockin.sub in lines.ts.',
+    quote: {
+      en: 'Your yes is enough for us. It cannot be taken back.',
+      original: 'Uns genügt ihre Zusage. Sie ist unwiderruflich.',
+      originalLanguage: 'de',
+      ownTranslation: true,
+      author: 'Michael Ende',
+      work: 'Momo',
+      year: 1973,
+      part: 'Part II, The Grey Gentlemen',
+      chapter: 'Chapter 6 (agent no. XYQ/384/b)',
+      edition: 'K. Thienemann Verlag, Stuttgart 1973, ISBN 3-522-11940-1',
+      page: '68',
+      sourceUrl: 'https://de.wikiquote.org/wiki/Michael_Ende',
+      checkedOn: '2026-11-22',
+      credit: 'Michael Ende, Momo (1973) · own translation',
+    },
+    note:
+      'The Grey Gentlemen never speak (INTRO rule 1.13): the quote is a narrator box on their ' +
+      'ledger, the ledger is their voice. "Zusage" is the yes to an invitation, which DECLINE! ' +
+      'teaches to withhold. Wikiquote prints "ihre"; the formal "Ihre" is likely, recheck in ' +
+      'print. Agent 384/b is where Branch 384 and the hat bands come from.',
   },
   'quote.momo.q5': {
     id: 'quote.momo.q5',

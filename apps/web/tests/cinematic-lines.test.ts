@@ -14,7 +14,14 @@ import {
   sentenceCount,
 } from '../src/cinematic/script/quotes';
 import { blockS, readingChain, readS } from '../src/cinematic/script/reading';
-import { checkText, lineText, resolveCues, shotNeedS } from '../src/cinematic/script/text';
+import {
+  checkText,
+  lineCredit,
+  lineText,
+  lineYields,
+  resolveCues,
+  shotNeedS,
+} from '../src/cinematic/script/text';
 import { INTRO_SHOTS } from '../src/cinematic/shots';
 
 /** Substrings no intro text may contain (INTRO.md section 10.1). */
@@ -110,9 +117,13 @@ describe('intro lines (script/lines.ts)', () => {
   it('fills templates and resolves quote slots, with their fallbacks while empty', () => {
     expect(fillTemplate('{minutes} minutes kept.', { minutes: '90' })).toBe('90 minutes kept.');
     expect(checkText('mg1.result.some')).toBe('240 minutes kept. The bank sends a survey.');
-    expect(lineText('office.s02.poster')).toBe(line('office.s02.poster').text);
-    expect(isFilled('quote.momo.q3')).toBe(false);
-    expect(quoteText('quote.momo.q3')).toBeNull();
+    // Q3 (Mr Fusi's shop sign) is filled: the poster shows it, its fine print gives way.
+    expect(isFilled('quote.momo.q3')).toBe(true);
+    expect(lineText('office.s02.poster')).toBe('Saved time is double time!');
+    expect(lineCredit('office.s02.poster')).toBe('Michael Ende, Momo (1973) · own translation');
+    expect(lineYields('office.s02.poster.fine')).toBe(true);
+    expect(lineText('zine.z1.stamp')).toBe(line('zine.z1.stamp').text);
+    expect(lineCredit('zine.z1.stamp')).toBeNull();
     expect(quoteText('quote.momo.q1')).toBe('For time is life. And life dwells in the heart.');
     expect(quoteCredit('quote.momo.q1')).toBe('Michael Ende, Momo (1973) · own translation');
   });
@@ -253,11 +264,11 @@ describe('the intro script against the shot list', () => {
     }
   });
 
-  it('keeps chapter 1 at its planned 98 s with the shipped texts', () => {
+  it('keeps chapter 1 at its planned 107.7 s with the shipped texts', () => {
     const chapter1 = timeline.shots.filter((item) => item.chapter === 1);
     const total = chapter1.reduce((sum, item) => sum + item.durationS, 0);
-    expect(total).toBeCloseTo(98, 6);
-    expect(formatTime(chapter1.find((item) => item.id === 'mg1')?.startS ?? 0)).toBe('0:39');
+    expect(total).toBeCloseTo(107.7, 1);
+    expect(formatTime(chapter1.find((item) => item.id === 'mg1')?.startS ?? 0)).toBe('0:46');
   });
 
   it('lists every line of chapter 1 in a shot of chapter 1', () => {

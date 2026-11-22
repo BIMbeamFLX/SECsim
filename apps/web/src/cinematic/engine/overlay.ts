@@ -188,7 +188,9 @@ export function createOverlay(container: HTMLElement, handlers: OverlayHandlers)
         lastScreen = '';
         return;
       }
-      const key = `${screen.from}|${screen.text}|${screen.button ?? ''}|${screen.seal?.checked}`;
+      const key =
+        `${screen.from}|${screen.text}|${screen.button ?? ''}|${screen.seal?.checked}|` +
+        screen.chips.join('|');
       if (key !== lastScreen) {
         lastScreen = key;
         phoneFrom.textContent = screen.from;

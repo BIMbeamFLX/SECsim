@@ -289,6 +289,8 @@ export interface PromptSpec {
   seal?: string;
   /** Line keys of attachment chips. */
   chips?: readonly string[];
+  /** Seconds into the shot when the chips appear; default at once. */
+  chipsAtS?: number;
   /** Seconds into the shot at which the story presses the button itself. */
   autoAfterS: number;
 }

@@ -10,7 +10,7 @@ import {
   SRGBColorSpace,
 } from 'three';
 import { createRng, fbm2 } from '../../../util/random';
-import { lineText } from '../../script/text';
+import { lineCredit, lineText, lineYields } from '../../script/text';
 import { CALENDAR_TIMES } from './layout';
 
 const FONT = 'system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
@@ -473,7 +473,10 @@ export function plaque(width = 512, height = 160): Paint {
   return p;
 }
 
-/** Motivational poster of the bank: an hourglass that "earns interest", with fine print. */
+/**
+ * Motivational poster of the bank: an hourglass over its slogan (Mr Fusi's shop sign from Momo
+ * once quote slot Q3 is filled), with fine print: the slogan's footnote, or the quote's source.
+ */
 export function poster(width = 384, height = 512): Paint {
   const p = paint(width, height);
   const { g } = p;
@@ -507,8 +510,10 @@ export function poster(width = 384, height = 512): Paint {
   lines.forEach((line, i) => {
     text(g, line, cx, height * (0.62 + i * 0.08), height * 0.06, '#1e2124', 800, 'center');
   });
-  text(g, lineText('office.s02.poster.fine'), cx, height * 0.88, height * 0.028, '#4a4844', 400,
-    'center');
+  const fine =
+    lineCredit('office.s02.poster') ??
+    (lineYields('office.s02.poster.fine') ? '' : lineText('office.s02.poster.fine'));
+  if (fine) text(g, fine, cx, height * 0.88, height * 0.028, '#4a4844', 400, 'center');
   return p;
 }
 

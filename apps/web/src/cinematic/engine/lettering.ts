@@ -386,8 +386,10 @@ export function createLettering(parent: HTMLElement): Lettering {
     el.className = `cl cl-${input.type}`;
     el.dataset.key = input.key;
     let svg: SVGSVGElement | null = null;
-    // Captions get a shape layer too: with an anchor they point at it (the bowler on the belt).
-    if (BALLOONS.has(input.type) || input.type === 'label' || input.type === 'caption') {
+    // Captions and quotes get a shape layer too: with an anchor they point at it (the bowler
+    // on the belt, the Grey Gentleman's ledger).
+    const pointing = input.type === 'label' || input.type === 'caption' || input.type === 'quote';
+    if (BALLOONS.has(input.type) || pointing) {
       svg = document.createElementNS(SVG_NS, 'svg');
       svg.setAttribute('class', 'cl-shape');
       el.append(svg);
@@ -443,8 +445,9 @@ export function createLettering(parent: HTMLElement): Lettering {
         )
       : null;
     let body: string;
+    const pointer = input.type === 'label' || input.type === 'caption' || input.type === 'quote';
     if (input.type === 'thought') body = thoughtShapes(local, anchor);
-    else if (input.type === 'label' || input.type === 'caption') {
+    else if (pointer) {
       const from = edgePoint(local, anchor ?? { x: local.x, y: local.y + local.height });
       body = anchor
         ? `<path class="cl-pointer" d="M${from.x.toFixed(1)},${from.y.toFixed(1)}` +
@@ -455,7 +458,7 @@ export function createLettering(parent: HTMLElement): Lettering {
       const tail = input.type === 'pa' && anchor ? tailPath(local, anchor) : '';
       body = `<path d="${path}${tail}"/>`;
     }
-    if (input.type === 'label' || input.type === 'caption') svg.innerHTML = body;
+    if (pointer) svg.innerHTML = body;
     else svg.innerHTML = `<g class="cl-stroke">${body}</g><g class="cl-fill">${body}</g>`;
   }
 

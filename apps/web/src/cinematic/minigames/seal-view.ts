@@ -130,11 +130,14 @@ export function createSealView(
   ROUTE_PANELS.forEach((id) => {
     const panel = el('div', `mg-view sl-route sl-${id}`);
     el('div', 'sl-seats', panel);
+    // Each route is a relay: hands that only pass the note on (the word of zine page Z5).
+    el('span', 'mg-sign sl-relay', panel, lineText('mg4.route.relay'));
     const extra = el('div', 'sl-extra', panel);
     if (id === 'r1') {
+      // The trolley that refuses the note belongs to the bank.
       const trolley = el('div', 'sl-trolley', extra);
       el('span', 'mg-sign sl-trolley-sign', trolley, lineText('mg4.route.trolley'));
-      el('span', 'mg-tag sl-name', trolley, lineText('mg4.tag'));
+      el('span', 'mg-tag sl-bank-tag', trolley, lineText('mg4.route.trolley.bank'));
     } else if (id === 'r2') {
       art('sl-pen', extra,
         `<svg viewBox="0 0 120 60" aria-hidden="true"><path d="M8 40l70-26 12 10-70 26z" ` +
@@ -142,7 +145,9 @@ export function createSealView(
         `fill="${INK}"/></svg>`);
       el('span', 'mg-tag sl-broken', extra, lineText('mg4.route.broken'));
     } else {
+      // The cockpit door; the crew member who passes the note on wears Master Hora's name.
       el('div', 'sl-door', extra);
+      el('span', 'mg-tag sl-name', extra, lineText('mg4.tag'));
     }
     const copy = el('div', 'sl-copy', panel);
     const text = el('span', 'sl-copy-text', copy, lineText('mg4.napkin'));

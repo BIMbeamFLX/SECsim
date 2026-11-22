@@ -8,7 +8,7 @@
  */
 import './pages.css';
 import { SENDER_SEED, sealGlyph, sealSvg } from '../engine/glyph';
-import { lineText } from '../script/text';
+import { lineCredit, lineText, lineYields } from '../script/text';
 
 /** Ids of the zine pages read at the gate, in order. */
 export const ZINE_PAGES = ['z0', 'z1', 'z2', 'z3', 'z4', 'z5', 'z6'] as const;
@@ -37,8 +37,8 @@ export const ZINE_LINES: Readonly<
   z1: { timed: ['zine.z1.text', 'zine.z1.stamp'], glance: ['zine.z1.margin'] },
   z2: { timed: ['zine.z2.text', 'zine.z2.door'], glance: [] },
   z3: { timed: ['zine.z3.text', 'zine.z3.boats'], glance: ['zine.z3.doors'] },
-  z4: { timed: ['zine.z4.text', 'zine.z4.answer'], glance: [] },
-  z5: { timed: ['zine.z5.text', 'zine.z5.rule'], glance: ['zine.z5.small'] },
+  z4: { timed: ['zine.z4.text', 'zine.z4.answer'], glance: ['zine.z4.margin'] },
+  z5: { timed: ['zine.z5.text', 'zine.z5.rule'], glance: ['zine.z5.colours', 'zine.z5.small'] },
   z6: { timed: ['zine.z6.text', 'zine.z6.stamp'], glance: ['zine.z6.margin'] },
 };
 
@@ -257,8 +257,10 @@ const SLOTS: Readonly<Record<string, Slot>> = {
   'zine.z3.boats': [178, 140, 210],
   'zine.z4.text': [16, -30, 320],
   'zine.z4.answer': [196, 230, 200],
+  'zine.z4.margin': [236, 16, 150],
   'zine.z5.text': [16, -30, 320],
   'zine.z5.rule': [16, 226, 300],
+  'zine.z5.colours': [316, 206, 92],
   'zine.z5.small': [210, 262, 186],
   'zine.z6.text': [176, 146, 216],
   'zine.z6.stamp': [212, 4, 170],
@@ -272,7 +274,7 @@ const DOOR_SIGNS = { x: [76, 200, 324], y: 112 } as const;
 function wordClass(key: string): string {
   if (key === 'zine.z0.title') return 'zn-word zn-title';
   if (key === 'zine.z1.stamp' || key === 'zine.z6.stamp') return 'zn-word zn-stamp';
-  if (key.endsWith('.margin')) return 'zn-word zn-margin';
+  if (key.endsWith('.margin') || key === 'zine.z5.colours') return 'zn-word zn-margin';
   if (key === 'zine.z5.small' || key === 'zine.z0.sub') return 'zn-word zn-small';
   if (key === 'zine.z5.text' || key === 'zine.z5.rule') return 'zn-word zn-purple-rule';
   return 'zn-word';
@@ -295,8 +297,14 @@ export interface ZinePage {
   anchor(id: string): { x: number; y: number; r: number } | null;
 }
 
-/** Build a page; `thumb` adds the neighbour's thumb on the page edge (read at the gate). */
-export function createZinePage(id: ZinePageId, options: { thumb?: boolean } = {}): ZinePage {
+/**
+ * Build a page; `thumb` adds the neighbour's thumb on the page edge and `hint` the small line
+ * that says how to turn (both when read at the gate).
+ */
+export function createZinePage(
+  id: ZinePageId,
+  options: { thumb?: boolean; hint?: boolean } = {},
+): ZinePage {
   const element = document.createElement('div');
   element.className = `zn-page zn-${id}`;
   element.classList.toggle('zn-purple', usesPurple(id));
@@ -335,9 +343,16 @@ export function createZinePage(id: ZinePageId, options: { thumb?: boolean } = {}
       `<path d="M44 6q8 0 9 8" fill="none" stroke="${INK}" stroke-width="2"/></svg>`;
     element.append(thumb);
   }
+  if (options.hint) {
+    const hint = document.createElement('div');
+    hint.className = 'zn-hint';
+    hint.textContent = lineText('ui.zine.hint');
+    element.append(hint);
+  }
   const words = new Map<string, HTMLElement>();
   const { timed, glance } = ZINE_LINES[id];
   for (const key of [...timed, ...glance]) {
+    if (lineYields(key)) continue;
     if (key === 'zine.z3.doors') {
       // One line in lines.ts, one sign per door: split at its dots.
       const parts = lineText(key).split(' · ');
@@ -355,6 +370,14 @@ export function createZinePage(id: ZinePageId, options: { thumb?: boolean } = {}
     const [x, y, width] = SLOTS[key] ?? [16, 16, 300];
     placeAt(word, x, y, width);
     word.textContent = lineText(key);
+    // A filled quote slot (the manifesto) brings its source line along.
+    const credit = lineCredit(key);
+    if (credit) {
+      const source = document.createElement('span');
+      source.className = 'zn-credit';
+      source.textContent = credit;
+      word.append(source);
+    }
     art.append(word);
     words.set(key, word);
   }

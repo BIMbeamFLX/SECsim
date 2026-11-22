@@ -24,6 +24,7 @@ import {
 } from '../src/cinematic/scenes/cabin/layout';
 import { LINES } from '../src/cinematic/script/lines';
 import { READING, readS } from '../src/cinematic/script/reading';
+import { pageReadS } from '../src/cinematic/script/text';
 import { INTRO_SHOTS, ZINE_TURN_S } from '../src/cinematic/shots';
 import { usesPurple, ZINE_LINES, ZINE_PAGES } from '../src/cinematic/zine/pages';
 
@@ -31,10 +32,18 @@ const timeline = buildTimeline(INTRO_SHOTS);
 const shot = (id: string): TimedShot => shotById(timeline, id) as TimedShot;
 
 describe('chapter 3: the gate and the zine', () => {
-  const pages = timeline.shots.filter((item) => item.advance === 'click');
+  const pages = timeline.shots.filter((item) =>
+    (ZINE_PAGES as readonly string[]).includes(item.id),
+  );
 
   it('reads the zine as click-advance pages z0 to z6 at the gate, before take-off', () => {
     expect(pages.map((item) => item.id)).toEqual([...ZINE_PAGES]);
+    expect(pages.every((item) => item.advance === 'click')).toBe(true);
+    // The seat pocket is a page of its own too (jury: 339 characters in 7.7 s on one page).
+    const pocket = shot('s11p');
+    expect(pocket.advance).toBe('click');
+    expect(pocket.chapter).toBe(3);
+    expect(pocket.index).toBe(shot('s11').index + 1);
     for (const page of pages) {
       expect(page.chapter, page.id).toBe(3);
       expect(page.scene, page.id).toBe('cabin');
@@ -44,10 +53,14 @@ describe('chapter 3: the gate and the zine', () => {
     expect(timeline.shots[pages[pages.length - 1].index + 1].id).toBe('s12');
   });
 
-  it('turns each page after its reading time and keeps the auto-turn under 45 s', () => {
+  it('turns each page after the reading time of every word on it; auto-turn under 62 s', () => {
     for (const page of pages) {
-      // A page is its words as one block, from the turn, plus the tail of rule 1.10.
-      expect(page.durationS, page.id).toBeCloseTo(Math.max(2, page.needS), 9);
+      // A page holds for all its printed words as one block (margin notes and small print
+      // too), from the turn: the jury read z5 in 6.6 s, too short for its words.
+      const words = page.cues.map((cue) => cue.text);
+      const printed = ZINE_TURN_S + pageReadS(words) + READING.tailS;
+      expect(page.durationS, page.id).toBeCloseTo(printed, 9);
+      expect(page.durationS, page.id).toBeGreaterThanOrEqual(page.needS - 1e-9);
       const timed = page.cues.filter((cue) => !cue.glance && !cue.prop);
       expect(timed.length, page.id).toBeGreaterThan(0);
       for (const cue of timed) {
@@ -56,7 +69,9 @@ describe('chapter 3: the gate and the zine', () => {
       }
     }
     const total = pages.reduce((sum, page) => sum + page.durationS, 0);
-    expect(total).toBeLessThanOrEqual(45);
+    // A click turns on early; the auto-turn is the slow reader's path.
+    expect(total).toBeLessThanOrEqual(62);
+    expect(shot('z5').durationS).toBeGreaterThanOrEqual(8.5);
   });
 
   it('lists every word of a page in its drawing or in its shot, purple only from Z5 on', () => {

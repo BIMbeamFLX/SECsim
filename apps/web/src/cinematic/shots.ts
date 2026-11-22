@@ -11,6 +11,8 @@
  * CinematicScene.track() or pose its own cameras per panel; the tracks here are the fallback.
  */
 import type { HandoverSpec, PanelSpec, ShotSpec, TextCue, WarmView } from './engine/types';
+import { READING } from './script/reading';
+import { lineText, pageReadS } from './script/text';
 
 /** First playable second (INTRO.md section 7), also the target of a skip. */
 export const INTRO_HANDOVER: HandoverSpec = {
@@ -168,6 +170,8 @@ const CHAPTER_1: readonly ShotSpec[] = [
       { key: 'office.s05.board.note', prop: true },
       'office.s05.manager',
       'office.s05.colleague',
+      // Their voice is a ledger (rule 1.13): Momo's agent, quoted with its source (quotes.ts).
+      { key: 'quote.momo.q4', anchor: 'LEDGER', place: 'top-left' },
     ],
     out: 'slide',
   },
@@ -277,9 +281,10 @@ const CHAPTER_1: readonly ShotSpec[] = [
     // The day's invitations stand readable first (declined ones struck through), then the line.
     textAt: 2.5,
     text: [
-      { key: 'mg1.result.none', place: 'center' },
+      // Bottom right, over the desk: the day's cards above stay readable.
+      { key: 'mg1.result.none', place: 'bottom-right' },
       // {minutes} comes from the result (30 per declined card); '240' is the longest value.
-      { key: 'mg1.result.some', place: 'center', values: { minutes: '240' } },
+      { key: 'mg1.result.some', place: 'bottom-right', values: { minutes: '240' } },
     ],
   },
   {
@@ -337,7 +342,7 @@ const CHAPTER_1: readonly ShotSpec[] = [
     id: 's08b',
     nr: 8,
     chapter: 1,
-    durationS: 7,
+    durationS: 10,
     scene: 'office',
     stage: 'studio',
     place: 'Phone, seal genuine; printer',
@@ -349,14 +354,15 @@ const CHAPTER_1: readonly ShotSpec[] = [
     panels: FULL,
     text: [
       'phone.s08b.seal',
+      // The definition of npub stands alone for at least 4.5 s before anything new appears.
       { key: 'office.s08b.cap', place: 'bottom-left' },
       { key: 'phone.s08b.ticket', prop: true },
       { key: 'phone.s08b.zine', prop: true },
-      { key: 'office.s08b.sfx', at: 4.4, pos: [0.74, 0.58] },
+      { key: 'office.s08b.sfx', at: 8.4, pos: [0.74, 0.58] },
     ],
     sfx: [
-      { at: 3.4, name: 'printer' },
-      { at: 4.4, name: 'chunk' },
+      { at: 7.6, name: 'printer' },
+      { at: 8.4, name: 'chunk' },
     ],
     prompt: {
       from: 'phone.s08.from',
@@ -364,6 +370,7 @@ const CHAPTER_1: readonly ShotSpec[] = [
       button: null,
       seal: 'phone.s08.seal',
       chips: ['phone.s08b.ticket', 'phone.s08b.zine'],
+      chipsAtS: 7.55,
       autoAfterS: 0,
     },
   },
@@ -573,6 +580,22 @@ const KEY_TOSS = {
 /** Seconds of a zine page before its words count: the turn of the page before. */
 export const ZINE_TURN_S = 0.2;
 
+/** Line keys of a page's texts (pauses skipped). */
+function keysOf(text: readonly TextCue[]): string[] {
+  return text.flatMap((cue) =>
+    typeof cue === 'string' ? [cue] : 'pause' in cue ? [] : [cue.key],
+  );
+}
+
+/**
+ * Seconds a page of printed words needs: every word on it, signs and margin notes included
+ * (jury 2026-11-22: the Nostr page turned before its two sentences and its small print were
+ * read), from the turn of the page before, plus the tail of rule 1.10.
+ */
+export function printedPageS(keys: readonly string[]): number {
+  return ZINE_TURN_S + pageReadS(keys.map((key) => lineText(key))) + READING.tailS;
+}
+
 /** A zine page over the soft cabin: the cabin as a blurred still, the page as DOM. */
 const ZINE_PAGE: readonly PanelSpec[] = [
   { id: 'bg', rect: 'splash', content: 'still', borderless: true, look: 'soft' },
@@ -588,7 +611,7 @@ function zinePage(id: string, text: readonly TextCue[], out: ShotSpec['out']): S
     id,
     nr: 11,
     chapter: 3,
-    durationS: 2,
+    durationS: printedPageS(keysOf(text)),
     scene: 'cabin',
     stage: 'studio',
     place: `Zine page ${id}`,
@@ -606,6 +629,13 @@ function zinePage(id: string, text: readonly TextCue[], out: ShotSpec['out']): S
   };
 }
 
+/** The words in the seat pocket (s11p); the twelve fake seed words are a picture, not read. */
+const SEAT_POCKET = [
+  'cabin.s11.brochure.2',
+  'cabin.s11.brochure.fine',
+  'cabin.s11.safety',
+] as const;
+
 /** Chapter 3 · THE GATE: the grey passenger, the alumnus, permission, the zine (act 2). */
 const CHAPTER_3: readonly ShotSpec[] = [
   {
@@ -620,22 +650,37 @@ const CHAPTER_3: readonly ShotSpec[] = [
     saturation: 0.2,
     palette: 'gate',
     ambience: 'cabin',
-    panels: [
-      { id: 'main', rect: [0, 0, 1, 0.64] },
-      { id: 'brochure', rect: [0, 0.67, 0.49, 0.33], content: 'dom', appear: 0.4 },
-      { id: 'safety', rect: [0.51, 0.67, 0.49, 0.33], content: 'dom', appear: 0.4 },
-    ],
+    panels: FULL,
     text: [
       { key: 'cabin.s11.pilot.1', panel: 'main', anchor: 'GRILLE' },
       { key: 'cabin.s11.attendant', panel: 'main', anchor: 'GRILLE' },
       // The cover of the grey passenger's brochure; its product page is in the seat pocket.
       { key: 'cabin.s11.brochure.1', panel: 'main', anchor: 'BROCHURE' },
-      // Drawn by the cabin set (art/insets.ts): brochure page and safety card.
-      { key: 'cabin.s11.brochure.2', prop: true },
-      { key: 'cabin.s11.brochure.fine', prop: true },
-      { key: 'cabin.s11.safety', prop: true },
-      { key: 'cabin.s11.seed', prop: true },
     ],
+  },
+  {
+    // The seat pocket, its own beat (jury 2026-11-22: 339 characters in 7.7 s on one page).
+    // A click, the right arrow or Enter turns on early; otherwise it stays for its words.
+    id: 's11p',
+    nr: 11,
+    chapter: 3,
+    durationS: printedPageS(SEAT_POCKET),
+    scene: 'cabin',
+    stage: 'studio',
+    place: 'Seat pocket: brochure and safety card',
+    kind: 'page',
+    camera: CABIN_TRACK,
+    saturation: 0.2,
+    palette: 'gate',
+    advance: 'click',
+    // Two wide strips, the aspect the insets are drawn for (about 2.8 : 1).
+    panels: [
+      { id: 'brochure', rect: [0.15, 0.02, 0.7, 0.46], content: 'dom' },
+      { id: 'safety', rect: [0.15, 0.52, 0.7, 0.46], content: 'dom', appear: 0.6 },
+    ],
+    // Drawn by the cabin set (art/insets.ts): the brochure's product page and the safety card.
+    text: [...SEAT_POCKET, 'cabin.s11.seed'].map((key) => ({ key, prop: true })),
+    sfx: [{ at: 0.02, name: 'flip' }],
   },
   {
     id: 's11b',
@@ -658,7 +703,6 @@ const CHAPTER_3: readonly ShotSpec[] = [
       { key: 'cabin.s11b.gm', panel: 'right' },
       { key: 'cabin.s11b.think', panel: 'right' },
       { key: 'cabin.s11b.state', panel: 'right' },
-      { key: 'cabin.s11b.metoo', panel: 'right' },
       { key: 'cabin.s11b.shirt', at: 1, panel: 'right', anchor: 'NEIGHBOUR_CHEST' },
     ],
   },
@@ -674,7 +718,7 @@ const CHAPTER_3: readonly ShotSpec[] = [
     saturation: 0.2,
     palette: 'gate',
     panels: FULL,
-    text: [{ key: 'cabin.s11c.delay', anchor: 'GRILLE' }, 'cabin.s11c.story'],
+    text: ['cabin.s11b.metoo', { key: 'cabin.s11c.delay', anchor: 'GRILLE' }, 'cabin.s11c.story'],
     out: 'grow',
   },
   {
@@ -700,10 +744,20 @@ const CHAPTER_3: readonly ShotSpec[] = [
       'zine.z4.text',
       { key: 'zine.z4.pumpkin', panel: 'sheet', anchor: 'PUMPKIN' },
       'zine.z4.answer',
+      { key: 'zine.z4.margin', prop: true },
     ],
     'turn',
   ),
-  zinePage('z5', ['zine.z5.text', 'zine.z5.rule', { key: 'zine.z5.small', prop: true }], 'turn'),
+  zinePage(
+    'z5',
+    [
+      'zine.z5.text',
+      'zine.z5.rule',
+      { key: 'zine.z5.colours', prop: true },
+      { key: 'zine.z5.small', prop: true },
+    ],
+    'turn',
+  ),
   // The grey of the last photocopy carries over into the cloud deck.
   zinePage('z6', ['zine.z6.text', 'zine.z6.stamp', { key: 'zine.z6.margin', prop: true }], 'match'),
 ];
@@ -779,7 +833,7 @@ const CHAPTER_4: readonly ShotSpec[] = [
     id: 'mg3',
     nr: 13,
     chapter: 4,
-    durationS: 14,
+    durationS: 17,
     scene: 'cabin',
     stage: 'studio',
     place: 'STACK!',
@@ -796,6 +850,7 @@ const CHAPTER_4: readonly ShotSpec[] = [
       { key: 'mg3.pre.beep', prop: true },
       { key: 'mg3.pre.jar', prop: true },
       { key: 'mg3.pre.habit', panel: 'main', until: 4.7 },
+      { key: 'mg3.pre.ledger', panel: 'main', place: 'bottom-left', until: 7.55 },
       { key: 'mg3.verb', byGame: true, panel: 'main', place: 'top-left' },
       { key: 'mg3.verb2', byGame: true, panel: 'main', place: 'top-left' },
       { key: 'mg3.cheat', byGame: true, panel: 'main' },
@@ -804,6 +859,7 @@ const CHAPTER_4: readonly ShotSpec[] = [
       { key: 'cabin.s13.tin', prop: true },
       { key: 'mg3.label', prop: true },
       { key: 'mg3.entry', prop: true },
+      { key: 'mg3.entry.2', prop: true },
       { key: 'mg3.sfx.first', prop: true },
       { key: 'mg3.sfx.drop', prop: true },
       { key: 'mg3.sfx.swap', prop: true },
@@ -881,7 +937,9 @@ const CHAPTER_4: readonly ShotSpec[] = [
       { key: 'mg4.sfx.nope', prop: true },
       { key: 'mg4.napkin', prop: true },
       { key: 'mg4.sfx.stamp', prop: true },
+      { key: 'mg4.route.relay', prop: true },
       { key: 'mg4.route.trolley', prop: true },
+      { key: 'mg4.route.trolley.bank', prop: true },
       { key: 'mg4.route.fake', prop: true },
       { key: 'mg4.sfx.crack', prop: true },
       { key: 'mg4.route.broken', prop: true },

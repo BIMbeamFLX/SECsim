@@ -179,7 +179,7 @@ export const OFFICE_SHOT_SECONDS: Readonly<Record<OfficeShot, number>> = {
   mg1r: 6.5,
   s07: 4,
   s08: 10,
-  s08b: 7,
+  s08b: 10,
   s09: 5,
   s09b: 11,
   s09c: 3.5,
@@ -397,7 +397,8 @@ export function pizzaCut(shot: string, t: number): { roller: number; slices: num
 
 /** How far the zine has come out of the printer, 0 to 1 (s08b), and lifted by the hand (s09). */
 export function zineOut(shot: string, t: number): { out: number; lift: number } {
-  if (shot === 's08b') return { out: smooth(3.4, 4.4, t), lift: 0 };
+  // After the npub caption had its own beat (s08b runs 10 s): printer at 7.6, KA-CHUNK at 8.4.
+  if (shot === 's08b') return { out: smooth(7.6, 8.4, t), lift: 0 };
   if (shot === 's09') return { out: 1, lift: smooth(0.9, 2.2, t) };
   return { out: 0, lift: 0 };
 }
@@ -534,7 +535,7 @@ export const OFFICE_CAMERA: Readonly<Record<string, CameraMove>> = {
   'mg1r.main': still(OVER_SHOULDER),
   s07: still({ pos: [-2.8, 1.62, 2.42], target: [-2.82, 0.78, 3.06], fov: 42 }, 4),
   s08: { from: PHONE_TOP, to: { ...PHONE_TOP, fov: 27 }, start: 0, end: 10, ease: 'linear' },
-  s08b: still({ pos: [-1.55, 1.5, 3.85], target: [-0.75, 0.92, 5.4], fov: 40 }, 7),
+  s08b: still({ pos: [-1.55, 1.5, 3.85], target: [-0.75, 0.92, 5.4], fov: 40 }, 10),
   's09.main': {
     from: { pos: [-0.75, 1.72, 1.2], target: [-3.4, 1.25, 4.2], fov: 36 },
     to: { pos: [-1.1, 1.62, 1.5], target: [-3.4, 1.25, 4.2], fov: 34 },

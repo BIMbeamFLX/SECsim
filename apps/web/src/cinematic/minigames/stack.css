@@ -163,7 +163,7 @@
 
 .sk-entry {
   z-index: 4;
-  font-size: calc(var(--cin-u, 16px) * 0.75);
+  font-size: calc(var(--cin-u, 16px) * 0.95);
 }
 
 .sk-entry[hidden] {

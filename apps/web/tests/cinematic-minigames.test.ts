@@ -428,9 +428,9 @@ describe('STACK! (mg3)', () => {
   const shot = shotOf('mg3');
   const pre = preRollS(shot);
 
-  it('has a pre-roll of about 4.5 s with the b-word jar, no input before it', () => {
-    expect(pre).toBeGreaterThan(4);
-    expect(pre).toBeLessThan(5);
+  it('has a pre-roll of about 7.5 s: the b-word jar and the ledger line, no input before it', () => {
+    expect(pre).toBeGreaterThan(7);
+    expect(pre).toBeLessThan(8);
     const state = play(STACK_RULES, 'mg3', [{ atS: 1, input: press('enter') }]).state;
     expect(state.inputs).toBe(0);
   });
