@@ -20,6 +20,7 @@ import { CONFIG, type Quality } from './config';
 import { createLockin, type LockinDebugApi } from './lockin';
 import { createMesh, type MeshDebugApi } from './mesh'; // mesh hook
 import { createMinigames, type PingPongDebugApi } from './minigames';
+import { createNavigation, type Navigation } from './navigation';
 import { asTablePose } from './minigames/table';
 import { createPassersby, type PasserInfo } from './npc/passersby';
 import { createNpcSystem, type NpcInfo } from './npc/system';
@@ -76,7 +77,7 @@ import {
   precompileScene,
   retainPrograms,
 } from './render/warmup';
-import { createHud, joinHints } from './ui/hud';
+import { createHud, type HudState, joinHints } from './ui/hud';
 import type { MenuState, MenuTab } from './ui/menu';
 import { type LoadProgress, stepShare, yieldToPaint } from './ui/progress';
 import { createRng } from './util/random';
@@ -225,6 +226,8 @@ export interface Game {
   readonly lockin: LockinDebugApi;
   /** Debug access to the mesh gameplay (src/mesh). */
   readonly mesh: MeshDebugApi; // mesh hook
+  /** Route, guide and Gigi's turn calls (src/navigation): state(), routeLine, setRides(n). */
+  readonly navigation: Navigation;
   getState(): GameState;
   /** Main pass triangles and draw calls per layer by distance from the camera (slow). */
   distanceStats(bandsM?: readonly number[], objects?: number): Record<string, DistanceStats>;
@@ -464,6 +467,10 @@ export async function createGame(
       setAutoQuality: (on) => game.setAutoQuality(on),
       sfxMuted: () => minigames.muted,
       setSfxMuted: (muted) => minigames.setMuted(muted),
+      routeLine: () => navigation.routeLine,
+      setRouteLine: (on) => {
+        navigation.routeLine = on;
+      },
     },
     stats: options.stats,
   });
@@ -532,6 +539,23 @@ export async function createGame(
     guide: (pose) => rig.setGuide(pose),
     sightBlocked: (from, to) => physics.sightBlocked(from, to, SIGHT_MARGIN_M),
     labelsHidden: () => ctx.labelsHidden === true,
+    // Gigi's ride lines wait behind his turn calls (src/navigation).
+    rideVoice: (speaker, text) => navigation.rideLine(speaker, text),
+  });
+  // Route to the goal along the streets, the chevron and route line, Gigi calling the turns.
+  // Built before the shader warm-up, so its two programs link with the scene.
+  const navigation = createNavigation({
+    scene,
+    roads: data.roads,
+    places: markedPlaces,
+    pois: data.features.pois,
+    groundAt: (x, z, yHint) => physics.groundBelow(x, z, yHint, { reachM: 6 }),
+    say: (speaker, text, seconds) => story.sayFor(speaker, text, seconds),
+    speakingS: () => story.speakingS(),
+    random: (() => {
+      const rng = ctx.rng('navigation');
+      return () => rng.next();
+    })(),
   });
   const arrival = createArrivalTarget({
     scene,
@@ -892,6 +916,21 @@ export async function createGame(
     return rebuilding;
   }
 
+  /** The story's objective for the HUD, with the route's distance, next turn and aim. */
+  function routedObjective(): HudState['objective'] {
+    const objective = story.objective();
+    if (!objective) return null;
+    const chip = navigation.chip();
+    if (!chip) return objective;
+    return {
+      ...objective,
+      distanceM: chip.remainingM,
+      next: chip.next,
+      nextKind: chip.kind,
+      aim: chip.aim,
+    };
+  }
+
   function frame(now: number): void {
     if (!running) return;
     const rawDt = (now - last) / 1000;
@@ -946,6 +985,23 @@ export async function createGame(
     passersby?.update(dt);
     arrival.update(dt, subject());
     story.update(dt, { ...subject(), riding: vehicles.riding, cinematic: cinematic !== null });
+    const goal = story.objective();
+    const mover = subject();
+    navigation.update(dt, {
+      x: mover.x,
+      y: mover.y,
+      z: mover.z,
+      heading: mover.heading,
+      speed: mover.speed,
+      riding: vehicles.riding,
+      goal:
+        goal && typeof goal.x === 'number' && typeof goal.z === 'number'
+          ? { id: goal.id, label: goal.label, x: goal.x, z: goal.z }
+          : null,
+      // Gigi talks only from a trailer that hangs behind the ridden scooter.
+      gigiAboard: story.state().gigiInTrailer && vehicles.towPose() !== null,
+      visible: cinematic === null && !story.scripted() && !hudHidden,
+    });
     mesh.update(dt, subject()); // mesh hook
     const followed = subject();
     const shift = vehicles.viewOffset();
@@ -978,7 +1034,7 @@ export async function createGame(
           mesh.prompt(),
         story.talkHint(npcs.hint()),
       ),
-      objective: story.objective(),
+      objective: routedObjective(),
       heading: rig.forward(),
     });
     requestAnimationFrame(frame);
@@ -1025,6 +1081,7 @@ export async function createGame(
     pingpong: minigames.debug,
     lockin: lockin.debug,
     mesh: mesh.debug, // mesh hook
+    navigation,
     cinematicHost: () => cinematicHost,
     distanceStats,
     getState(): GameState {
@@ -1126,6 +1183,7 @@ export async function createGame(
       post.dispose();
       input.dispose();
       arrival.dispose();
+      navigation.dispose();
       story.dispose();
       npcs.dispose();
       passersby?.dispose();

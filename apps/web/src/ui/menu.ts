@@ -95,6 +95,9 @@ export interface MenuSettings {
   setAutoQuality?: (on: boolean) => void;
   sfxMuted?: () => boolean;
   setSfxMuted?: (muted: boolean) => void;
+  /** The route line on the road ahead (the chevron stays either way). */
+  routeLine?: () => boolean;
+  setRouteLine?: (on: boolean) => void;
   stats: () => boolean;
   setStats: (shown: boolean) => void;
 }
@@ -290,6 +293,19 @@ function settingsPage(settings: MenuSettings): { page: HTMLElement; refresh: () 
         'Sound effects',
         'The tock of the table tennis ball.',
         sound.control,
+      ),
+    );
+  }
+  const { routeLine, setRouteLine } = settings;
+  if (routeLine && setRouteLine) {
+    const route = onOff(routeLine, setRouteLine);
+    refreshers.push(route.refresh);
+    page.append(
+      settingRow(
+        'goal',
+        'Route line',
+        'Arrows on the road ahead towards the goal. The floating arrow stays.',
+        route.control,
       ),
     );
   }

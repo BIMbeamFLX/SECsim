@@ -11,6 +11,8 @@ export interface CompactHud {
 /** DOM output of the story; update() runs the timers. */
 export interface StoryView extends StoryUi {
   update(dt: number): void;
+  /** Seconds the current subtitle still shows; 0 when the box is empty. */
+  speakingS(): number;
   dispose(): void;
 }
 
@@ -52,6 +54,7 @@ export function createStoryView(container: HTMLElement, hud: CompactHud): StoryV
       toast.hidden = false;
       toastS = seconds;
     },
+    speakingS: () => Math.max(subtitleS, 0),
     setCompact(compact: boolean, quietS: number): void {
       hud.setCompact(compact, quietS);
     },
