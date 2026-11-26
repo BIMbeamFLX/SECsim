@@ -22,14 +22,19 @@ interface SurfaceLook {
   tint: readonly [number, number, number];
   /** 1 keeps the texture as it is, lower values pull it towards its mean colour. */
   contrast: number;
+  /** Share of the colour replaced by its grey value: basalt is grey, its scan is earth brown. */
+  grey: number;
 }
 
 const SURFACE_LOOK: Record<SurfaceId, SurfaceLook> = {
-  soil: { tint: [1, 1, 1], contrast: 1 },
-  concrete: { tint: [0.86, 0.84, 0.8], contrast: 1 },
-  calcada: { tint: [1, 0.99, 0.96], contrast: 0.55 },
-  cobble: { tint: [1.35, 1.33, 1.3], contrast: 0.7 },
-  asphalt: { tint: [1, 1, 1], contrast: 1 },
+  soil: { tint: [1, 1, 1], contrast: 1, grey: 0 },
+  // Footways and promenade paths are grey concrete; the olive scan read as sand in the sun.
+  concrete: { tint: [0.86, 0.86, 0.87], contrast: 1, grey: 0.75 },
+  calcada: { tint: [1, 0.99, 0.96], contrast: 0.55, grey: 0 },
+  // Madeira lanes are laid in dark basalt setts: grey, a step below the limestone calçada, not
+  // the sandy brown a brightened scan gives (it read as a dirt track between the fans).
+  cobble: { tint: [1.12, 1.14, 1.2], contrast: 0.95, grey: 0.82 },
+  asphalt: { tint: [1, 1, 1], contrast: 1, grey: 0 },
 };
 
 /** Mean colours (linear RGB) used when a texture cannot be read back, e.g. file textures. */
@@ -121,8 +126,10 @@ varying vec3 vSecPos;
 varying float vSecOrder;
 uniform vec3 secMean[${SURFACES.length}];
 uniform float secContrast;
+uniform float secGrey;
 uniform float secFarStart;
 ${NOISE_GLSL}
+const vec3 SEC_LUMA = vec3(0.2126, 0.7152, 0.0722);
 float secLine(float d, float halfWidth, float aa) {
   float cover = 1.0 - smoothstep(halfWidth - aa, halfWidth + aa, abs(d));
   return cover * clamp(halfWidth / max(aa, 1e-4), 0.0, 1.0);
@@ -142,6 +149,7 @@ if (distance(cameraPosition, vSecPos) >= secFarStart) discard;
       vec4 secAlt = texture2D(map, vMapUv * 0.619 + vec2(0.37, 0.61));
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * secAlt.rgb, secMask);
     #endif
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, SEC_LUMA)), secGrey);
     diffuseColor.rgb = mix(secMean[secSurface], diffuseColor.rgb, secContrast);
   #else
     diffuseColor.rgb = secMean[secSurface];
@@ -208,6 +216,13 @@ if (distance(cameraPosition, vSecPos) >= secFarStart) discard;
     diffuseColor.rgb *= 1.0 - 0.22 * (1.0 - smoothstep(0.17, 0.6, d)) * step(0.17, d);
     secFlat = kerb;
   }
+  if (secSurface == ${SURFACES.indexOf('cobble')} && secHalf > 1.3) {
+    // Setts are worn pale down the middle of a lane and stay dark where the dirt gathers along
+    // its sides. Soft enough to cross the mouth of a side lane without drawing a line.
+    float d = secHalf - abs(secLat);
+    float grime = (1.0 - smoothstep(0.1, 1.2, d)) * (0.4 + 0.6 * secNoise2(secP * 0.9));
+    diffuseColor.rgb *= 1.0 - 0.14 * grime;
+  }
 }
 `;
 
@@ -226,6 +241,7 @@ interface SurfaceOptions {
   set: TextureSet | null;
   tint: readonly [number, number, number];
   contrast: number;
+  grey: number;
   detile: boolean;
   means: Vector3[];
   depthScale: number;
@@ -262,6 +278,7 @@ function surfaceMaterial(options: SurfaceOptions): MeshStandardMaterial {
       secDepthScale: { value: options.depthScale },
       secMean: { value: options.means },
       secContrast: { value: options.contrast },
+      secGrey: { value: options.grey },
       secFarStart: options.farStart,
     },
     edit(shader) {
@@ -351,6 +368,19 @@ function farMaterial(farStart: IUniform<number>): MeshStandardMaterial {
   });
 }
 
+/** Pull a linear colour towards its grey value by share 0..1. */
+export function greyed(
+  colour: readonly [number, number, number],
+  share: number,
+): [number, number, number] {
+  const luma = 0.2126 * colour[0] + 0.7152 * colour[1] + 0.0722 * colour[2];
+  return [
+    colour[0] + (luma - colour[0]) * share,
+    colour[1] + (luma - colour[1]) * share,
+    colour[2] + (luma - colour[2]) * share,
+  ];
+}
+
 function srgbToLinear(c: number): number {
   return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
 }
@@ -387,7 +417,7 @@ export function createRoadMaterials(textures: TextureRegistry, quality: Quality)
     const mean = file
       ? ([file[0] * r, file[1] * g, file[2] * b] as const)
       : meanColour(sets[order].map, new Color().setRGB(r, g, b));
-    colours[surface] = mean ?? FALLBACK_COLOUR[surface];
+    colours[surface] = greyed(mean ?? FALLBACK_COLOUR[surface], SURFACE_LOOK[surface].grey);
     return new Vector3(...colours[surface]);
   });
   const farStart: IUniform<number> = { value: 1e9 };
@@ -399,6 +429,7 @@ export function createRoadMaterials(textures: TextureRegistry, quality: Quality)
       set: sets[order],
       tint: look.tint,
       contrast: look.contrast,
+      grey: look.grey,
       detile: quality !== 'low' && !patterned,
       means,
       depthScale: DEPTH_SCALE_BASE[quality],
@@ -411,6 +442,7 @@ export function createRoadMaterials(textures: TextureRegistry, quality: Quality)
     set: null,
     tint: [1, 1, 1],
     contrast: 1,
+    grey: 0,
     detile: false,
     means,
     depthScale: DEPTH_SCALE_BASE[quality],

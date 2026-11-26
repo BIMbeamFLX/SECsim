@@ -216,6 +216,17 @@ const PITCHED_TAGS = new Set([
   'half-hipped', 'gambrel', 'cone', 'onion', 'round', 'dome',
 ]);
 
+/** Kinds OSM uses for the buildings of cable car, bus and ferry stations. */
+const STATION_KINDS = new Set(['service', 'transportation', 'train_station']);
+
+/**
+ * Whether a building is a public station: a named service building. The valley and summit
+ * stations of the cable cars are mapped this way; unnamed ones stay sheds.
+ */
+export function isStation(building: Building): boolean {
+  return STATION_KINDS.has(building.kind) && Boolean(building.name?.trim());
+}
+
 const HEX_COLOUR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 const scratch = new Color();
 
@@ -313,11 +324,14 @@ function chooseFacade(
   zone: Zone,
   landmark: Landmark,
   r: number,
+  station = false,
 ): number {
   if (landmark === 'cathedral') return Facade.Church;
   if (landmark === 'fort') return Facade.Blank;
   if (landmark === 'market') return Facade.Traditional;
   if (CHURCH_KINDS.has(kind)) return Facade.Church;
+  // A station is a glazed hall and a car park shows its open decks: neither is a blank box.
+  if (station || (kind === 'parking' && levels >= 2)) return Facade.Modern;
   if (BLANK_KINDS.has(kind)) return Facade.Blank;
   if (kind === 'hotel') return levels >= 3 ? Facade.Hotel : Facade.Traditional;
   if (kind === 'apartments') {
@@ -388,7 +402,8 @@ export function styleBuilding(
   const floorHeightM = building.height_m / levels;
 
   let zone = classifyZone(shape.x, shape.z, shape.groundY, zoning);
-  let facade = chooseFacade(kind, levels, zone, landmark, r());
+  const station = isStation(building);
+  let facade = chooseFacade(kind, levels, zone, landmark, r(), station);
   // Sheds and service blocks read as placeholders where the player stands: give them windows.
   if (facade === Facade.Blank && landmark === 'none' && nearPlace(zoning, shape.x, shape.z)) {
     facade = Facade.Traditional;
@@ -406,6 +421,7 @@ export function styleBuilding(
   if (facade === Facade.Church) wall = WHITE;
   if (kind === 'ruins') wall = mix(BASALT, SAND, 0.25);
   if (kind === 'construction' || kind === 'grandstand' || kind === 'parking') wall = ROOF_LIGHT;
+  if (station) wall = mix(GREY, WHITE, 0.55);
   if (landmark === 'market') wall = MARKET_CREAM;
   if (landmark === 'fort') wall = /Tiago/i.test(building.name ?? '') ? FORT_YELLOW : SAND;
   const wallTag = parseColourTag(building.colour);
@@ -487,7 +503,8 @@ export function styleBuilding(
   const traditional = facade === Facade.Traditional;
   if (traditional && (zone === 'A' || zone === 'B') && x() < 0.035) flags |= Flag.Azulejo;
   if (traditional && (zone === 'E' || zone === 'F') && x() < 0.3) flags |= Flag.Rubble;
-  const bands = tall && levels >= 3 && (facade === Facade.Hotel || x() < 0.45);
+  const decks = kind === 'parking' && tall;
+  const bands = decks || (tall && levels >= 3 && (facade === Facade.Hotel || x() < 0.45));
   const glassRail = x() < (zone === 'D' ? 0.55 : 0.3);
   const awnings = (flags & Flag.Shops) !== 0 && x() < 0.55;
   const cornice = traditional && (zone === 'A' || zone === 'B' || zone === 'F') && x() < 0.8;

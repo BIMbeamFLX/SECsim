@@ -94,6 +94,34 @@ export const URBAN_TUFT_CLEARANCE_M = 3;
  */
 export const URBAN_TUFT_BUILT_UP_MAX = 0.25;
 
+/**
+ * Built-up share from which the verge of a graded road is paved even on mapped green: the
+ * terrain maps hand grass, farmland and scrub next to a road over to the town ground
+ * (terrain/maps.ts, VERGE_TAKES) and the shader snaps that to paving at about 0.55.
+ */
+export const VERGE_TUFT_BUILT_UP_MAX = 0.45;
+/** Height above the sea below which open town ground is quay or promenade paving, metres. */
+export const QUAY_TUFT_MAX_M = { urban: 7.5, scrub: 11 } as const;
+
+/**
+ * Whether the terrain shader paves this ground, whatever a mapped park or flowerbed says: town
+ * ground among buildings, the verges of graded roads, and low land at the waterfront that the
+ * raster knows as town or as unmapped scrub (quays, the promenade). Nothing grows out of
+ * paving.
+ */
+export function isPavedGround(cover: number, heightM: number, builtUp: number): boolean {
+  if (cover === Landcover.Urban) {
+    return builtUp >= URBAN_TUFT_BUILT_UP_MAX || heightM < QUAY_TUFT_MAX_M.urban;
+  }
+  if (cover === Landcover.Scrub || cover === Landcover.Unknown) {
+    return heightM < QUAY_TUFT_MAX_M.scrub || builtUp >= VERGE_TUFT_BUILT_UP_MAX;
+  }
+  if (cover === Landcover.Grass || cover === Landcover.Farmland) {
+    return builtUp >= VERGE_TUFT_BUILT_UP_MAX;
+  }
+  return false;
+}
+
 /** Ground cover of one ground class. */
 export interface CoverRule {
   /** Chance of anything growing at a lattice point. */
@@ -181,10 +209,10 @@ export function tuftsAround(
       const ground = TUFT_GROUND[kind];
       if (((h >>> 20) & 1023) / 1023 >= ground.chance) continue;
       const clearance = kind === 'urban' ? URBAN_TUFT_CLEARANCE_M : 0;
-      if (kind === 'urban' && builtUp && builtUp(x, z) >= URBAN_TUFT_BUILT_UP_MAX) continue;
       if (occupancy.blocked(x, z, Occ.Road | Occ.Path | Occ.Building, clearance)) continue;
       const y = heightAt(grid, x, z);
       if (y < grid.seaLevel + 0.4) continue;
+      if (isPavedGround(cover, y - grid.seaLevel, builtUp ? builtUp(x, z) : 0)) continue;
       const g = hashInt(h ^ 0x7f4a7c15);
       const k = hashInt(h ^ 0x3c6ef372);
       const light = 0.82 + 0.36 * ((g & 255) / 255);

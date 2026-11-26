@@ -276,7 +276,21 @@ float secPlain = secPaved * (1.0 - secOldTown);
 secM[SEC_L_PAVED] = secPlain * (1.0 - secSetts);
 secM[SEC_L_SETTS] = secPlain * secSetts;
 secM[SEC_L_CALCADA] = secPaved * secOldTown;
-float secRock = secWR + secScrubR + max(1.0 - secSea - secLand * secNorm, 0.0);
+// Paving ends at an edge, it does not fade into the lawn: where the 8 m raster blends town
+// into green, the paved share snaps to all or nothing along a ragged line (it used to tint the
+// setts moss green over several metres). The snap widens with the pixel footprint, so in the
+// distance the blend stays as smooth as the raster gives it.
+float secPavedSum = secM[SEC_L_PAVED] + secM[SEC_L_SETTS] + secM[SEC_L_CALCADA];
+float secEdgeW = clamp(secFoot * 0.12, 0.05, 0.5);
+float secPavedSnap = smoothstep(0.5 - secEdgeW, 0.5 + secEdgeW,
+  secPavedSum + (secSmall - 0.5) * 0.14 * (1.0 - 2.0 * abs(secPavedSum - 0.5)));
+float secPavedGain = secPavedSnap / max(secPavedSum, 1e-3);
+float secOtherGain = (1.0 - secPavedSnap) / max(1.0 - secPavedSum, 1e-3);
+for (int i = 0; i < SEC_N; i++) {
+  secM[i] *= (i == SEC_L_PAVED || i == SEC_L_SETTS || i == SEC_L_CALCADA)
+    ? secPavedGain : secOtherGain;
+}
+float secRock = (secWR + secScrubR + max(1.0 - secSea - secLand * secNorm, 0.0)) * secOtherGain;
 // Grass is never one green: drier, yellower patches against lush ones.
 vec3 secLush = mix(vec3(1.14, 1.03, 0.84), vec3(0.88, 0.97, 1.05),
   smoothstep(0.25, 0.75, 0.6 * secBlob + 0.4 * secMid));
