@@ -4,6 +4,7 @@ import { createRoofIndex } from '../src/mesh/roofs';
 import { RULES } from '../src/mesh/rules.data';
 import {
   fresnelRadiusM,
+  radioHorizonM,
   sightBetween,
   type SightEnd,
   type SightRules,
@@ -251,5 +252,39 @@ describe('createRoofIndex', () => {
 
   it('skips buildings without height or outline', () => {
     expect(createRoofIndex([{ ...house(0, 10, 0) }, { ...house(0, 10, 5), ring: [] }]).count).toBe(0);
+  });
+});
+
+describe('radioHorizonM (from felix-bot PRs #1 to #5)', () => {
+  it('matches sqrt(2kRh + h^2) on the 4/3 earth of sight.earthK', () => {
+    expect(RULES['sight.earthK'].value).toBeCloseTo(4 / 3, 12);
+    // Pico Ruivo, a 12 km float height, a 15 m mast.
+    expect(radioHorizonM(1862) / 1000).toBeCloseTo(177.9, 1);
+    expect(radioHorizonM(12000) / 1000).toBeCloseTo(451.7, 1);
+    expect(radioHorizonM(15) / 1000).toBeCloseTo(16.0, 1);
+    // The 4.12 sqrt(h) rule of thumb, and nothing below the sea.
+    expect(radioHorizonM(100) / 1000).toBeCloseTo(41.2, 1);
+    expect(radioHorizonM(0)).toBe(0);
+    expect(radioHorizonM(-5)).toBe(0);
+  });
+
+  it('agrees with the earth bulge of sightBetween: two masts at their joint horizon graze the sea', () => {
+    const h = 15;
+    const span = 2 * radioHorizonM(h);
+    const bulge = { ...rules, earthBulge: true, mode: 'constant' as const, constM: 0 };
+    const sea: SightWorld = { groundAt: () => -60, seaLevelM: 0 };
+    const inside = sightBetween(end(0, h, 0, 1e9), end(span * 0.98, h, 0, 1e9), sea, bulge);
+    const past = sightBetween(end(0, h, 0, 1e9), end(span * 1.02, h, 0, 1e9), sea, bulge);
+    expect(inside.state).not.toBe('none');
+    expect(past.state).toBe('none');
+    expect(past.cause).toBe('hill');
+  });
+
+  it('reports the free room in Fresnel radii for the link budget', () => {
+    const clear = sightBetween(end(0, 60), end(1000, 60), ridge(40), rules);
+    // Ridge top 40 m, line at 60 m, r1 at the middle of 1 km on 868 MHz is 9.29 m.
+    expect(clear.fresnelRoom).toBeCloseTo(20 / 9.295, 1);
+    const blocked = sightBetween(end(0, 10), end(1000, 10), ridge(40), rules);
+    expect(blocked.fresnelRoom).toBe(0);
   });
 });

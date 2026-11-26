@@ -10,7 +10,7 @@ import { FEEL } from './feel.data';
 import { nodeCount } from './explain';
 import { fill, LINES } from './lines.data';
 import type { NetState } from './network';
-import { type Confidence, RULE_KEYS, type RuleKey, RULES, STAGE_NOW } from './rules.data';
+import { type Confidence, type RealismId, RULE_KEYS, type RuleKey, RULES, STAGE_NOW } from './rules.data';
 
 /** One row of the Builder notebook. */
 export interface NotebookRow {
@@ -54,6 +54,11 @@ export function notebookRows(stage: number = STAGE_NOW): NotebookRow[] {
   });
 }
 
+/** The realism badge of the notebook: which optimism preset the mesh runs on. */
+export function presetBadge(preset: RealismId): string {
+  return fill(LINES.card.preset, { preset: LINES.presets[preset] });
+}
+
 /** Text of the channel chip. */
 export function chipText(state: Pick<NetState, 'placesOnAir' | 'targets' | 'planted' | 'par'>, done: boolean): string {
   const values = {
@@ -75,6 +80,8 @@ export interface CardModel {
   lastWhy: string | null;
   sticker: { name: string; note: string } | null;
   numbers: boolean;
+  /** Realism preset of the mesh, shown as a badge in the notebook. */
+  preset: RealismId;
   /** One line per link, shown with the numbers toggle. */
   linkLines: string[];
 }
@@ -171,6 +178,8 @@ export function createMeshHud(
     const notebook = el('details', '', card);
     el('summary', '', notebook, LINES.card.notebook);
     el('p', 'mesh-card-dim', notebook, LINES.card.notebookLead);
+    const badge = el('p', 'mesh-card-badge', notebook, presetBadge(model.preset));
+    badge.dataset.preset = model.preset;
     const toggle = el('label', '', notebook);
     const box = el('input', '', toggle);
     box.type = 'checkbox';

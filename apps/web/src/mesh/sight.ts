@@ -62,6 +62,16 @@ export interface Sight {
   distanceM: number;
   /** Smallest clearance over an obstacle divided by the clearance wanted; below 1 is shaky. */
   clearance: number;
+  /**
+   * Smallest free room between the line and the ground or a roof, in radii of the first
+   * Fresnel zone (h / r1; negative would be inside the obstacle). Feeds the knife-edge loss of
+   * link.ts. Infinity when no inner point was tested; 0 for a blocked line.
+   */
+  fresnelRoom: number;
+  /** Point on the line where fresnelRoom was found; null when no inner point was tested. */
+  worstAt: Vec3 | null;
+  /** Link budget margin in dB, once link.ts has judged the line; absent before. */
+  marginDb?: number;
   /** Reach that applied to this pair, metres. */
   reachM: number;
 }
@@ -94,6 +104,16 @@ export function fresnelRadiusM(d1M: number, d2M: number, frequencyMHz: number): 
 }
 
 const EARTH_RADIUS_M = 6371000;
+
+/**
+ * Radio horizon of an antenna heightM above the sea, metres: sqrt(2 k R h + h^2) on the
+ * effective earth of k = sight.earthK. One formula for sea links, the horizon in the HUD and
+ * anything higher up. From felix-bot's PRs #1 to #5; 1862 m gives 177.9 km, 15 m 16.0 km.
+ */
+export function radioHorizonM(heightM: number, earthK: number = RULES['sight.earthK'].value): number {
+  const h = Math.max(0, heightM);
+  return Math.sqrt(2 * earthK * EARTH_RADIUS_M * h + h * h);
+}
 /** A tip this close above its own roof still counts as standing on it, metres. */
 const OWN_ROOF_SLACK_M = 0.5;
 
@@ -137,6 +157,8 @@ export function sightBetween(
   checks.sort((p, q) => p.t - q.t);
 
   let clearance = Infinity;
+  let fresnelRoom = Infinity;
+  let worstAt: Vec3 | null = null;
   for (const { t, house } of checks) {
     const x = a.x + dx * t;
     const z = a.z + dz * t;
@@ -153,15 +175,19 @@ export function sightBetween(
         blockRoof: house ? house.id : null,
         distanceM,
         clearance: 0,
+        fresnelRoom: 0,
+        worstAt: { x, y: ray, z },
         reachM,
       };
     }
-    const wanted =
-      rules.mode === 'fresnel'
-        ? rules.fresnelShare * fresnelRadiusM(d1, d2, rules.frequencyMHz)
-        : rules.constM;
+    const r1 = fresnelRadiusM(d1, d2, rules.frequencyMHz);
+    const wanted = rules.mode === 'fresnel' ? rules.fresnelShare * r1 : rules.constM;
     // The tips themselves need no elbow room.
     if (wanted > 0 && t > 0 && t < 1) clearance = Math.min(clearance, room / wanted);
+    if (r1 > 0 && t > 0 && t < 1 && room / r1 < fresnelRoom) {
+      fresnelRoom = room / r1;
+      worstAt = { x, y: ray, z };
+    }
   }
 
   if (distanceM > reachM) {
@@ -173,10 +199,12 @@ export function sightBetween(
       blockRoof: null,
       distanceM,
       clearance,
+      fresnelRoom,
+      worstAt,
       reachM,
     };
   }
-  const base = { blockAt: null, blockRoof: null, distanceM, clearance, reachM };
+  const base = { blockAt: null, blockRoof: null, distanceM, clearance, fresnelRoom, worstAt, reachM };
   if (clearance < 1) return { state: 'shaky', cause: 'skim', ...base };
   if (distanceM > reachM * rules.shakyFrom) return { state: 'shaky', cause: 'edge', ...base };
   return { state: 'good', cause: 'clear', ...base };

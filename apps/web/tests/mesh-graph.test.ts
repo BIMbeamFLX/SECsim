@@ -1,6 +1,6 @@
 /** The mesh as a graph, and the network model on a hand-built world. */
 import { describe, expect, it } from 'vitest';
-import { reactions, createMemory, whyOf, gmLine, formatFeed, nodeName } from '../src/mesh/explain';
+import { reactions, createMemory, whyOf, gmLine, formatFeed, nodeName, firstBreak } from '../src/mesh/explain';
 import {
   coverageAt,
   floodOrder,
@@ -274,5 +274,36 @@ describe('save', () => {
     expect(messy.sticker).toBeNull();
     expect(messy.hands).toBe(1);
     expect(messy.stock).toEqual({ trailer: 2 });
+  });
+});
+
+describe('firstBreak (idea from felix-bot PR #5)', () => {
+  const fail = (from: string, to: string, distanceM: number, cause: 'hill' | 'far' = 'hill') => ({
+    from,
+    to,
+    cause,
+    blockAt: { x: 0, y: 0, z: 0 },
+    distanceM,
+    nearM: distanceM / 2,
+  });
+  const order = [
+    { id: 'g', hop: 0 },
+    { id: 'a', hop: 1 },
+    { id: 'b', hop: 2 },
+  ];
+
+  it('names the reached node fewest hops out whose line to an unreached node failed', () => {
+    const fails = [fail('b', 'x', 300), fail('y', 'a', 900, 'far'), fail('a', 'b', 50)];
+    expect(firstBreak(order, fails)).toEqual({ after: 'a', to: 'y', cause: 'far' });
+  });
+
+  it('is null when every failed line stays inside the reached set or outside it', () => {
+    expect(firstBreak(order, [fail('a', 'b', 50), fail('x', 'y', 10)])).toBeNull();
+  });
+
+  it('puts the name in the gm line, but the hop budget joke wins', () => {
+    expect(gmLine(4, 5, false, 'Lurdes')).toBe('gm reached 4 of 5 nodes. First break after Lurdes.');
+    expect(gmLine(4, 5, true, 'Lurdes')).toBe(gmLine(4, 5, true));
+    expect(gmLine(5, 5, false, 'Lurdes')).toBe(gmLine(5, 5, false));
   });
 });

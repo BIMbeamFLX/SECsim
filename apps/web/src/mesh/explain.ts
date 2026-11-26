@@ -5,7 +5,7 @@
  */
 import { FEEL } from './feel.data';
 import { fill, LINES, type WhyId } from './lines.data';
-import type { MeshNode, PlantResult } from './network';
+import type { Fail, MeshNode, PlantResult } from './network';
 
 /** One line of the channel feed. */
 export interface FeedEntry {
@@ -140,9 +140,28 @@ export function formatFeed(entry: FeedEntry): string {
   return fill(LINES.feed.relayed, { who: entry.who, hops: entry.hops, text: entry.text });
 }
 
-/** The line a gm broadcast ends with. */
-export function gmLine(reached: number, total: number, cutByBudget: boolean): string {
+/**
+ * Where a broadcast stopped: the reached node, fewest hops out first, with a failed line to a
+ * node the message never got to, and that line's cause. Null when nothing failed on the way.
+ * The idea of naming the first break of a chain is felix-bot's (PR #5).
+ */
+export function firstBreak(
+  order: readonly { id: string; hop: number }[],
+  fails: readonly Fail[],
+): { after: string; to: string; cause: Fail['cause'] } | null {
+  const hop = new Map(order.map((step) => [step.id, step.hop]));
+  const found = fails
+    .map((fail) => (hop.has(fail.from) ? fail : { ...fail, from: fail.to, to: fail.from }))
+    .filter((fail) => hop.has(fail.from) && !hop.has(fail.to))
+    .sort((p, q) => (hop.get(p.from) ?? 0) - (hop.get(q.from) ?? 0) || p.distanceM - q.distanceM)[0];
+  return found ? { after: found.from, to: found.to, cause: found.cause } : null;
+}
+
+/** The line a gm broadcast ends with; breakAfter names the node of the first break. */
+export function gmLine(reached: number, total: number, cutByBudget: boolean, breakAfter?: string): string {
   if (reached <= 1) return LINES.gm.one;
   if (reached >= total) return fill(LINES.gm.all, { total });
-  return fill(cutByBudget ? LINES.gm.budget : LINES.gm.reached, { reached, total });
+  if (cutByBudget) return fill(LINES.gm.budget, { reached, total });
+  if (breakAfter) return fill(LINES.gm.firstBreak, { reached, total, name: breakAfter });
+  return fill(LINES.gm.reached, { reached, total });
 }

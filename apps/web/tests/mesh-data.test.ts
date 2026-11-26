@@ -46,7 +46,70 @@ describe('rules.data.ts', () => {
     // Only facts of our own data may be "measured" until felix-bot says otherwise.
     const measured = RULE_KEYS.filter((key) => RULES[key].confidence === 'measured');
     expect(measured.sort()).toEqual(['cloud.baseM', 'cloud.topM', 'sight.sampleStepM']);
-    expect(RULE_KEYS.filter((key) => RULES[key].confidence === 'felix-bot')).toEqual([]);
+    // felix-bot's figures from his PRs #1 to #5 (round 16); nothing else claims his name.
+    expect(RULE_KEYS.filter((key) => RULES[key].confidence === 'felix-bot').sort()).toEqual(
+      [
+        'airspace.arp',
+        'airspace.ctrCeilingM',
+        'airspace.ctrClass',
+        'airspace.ctrRadiusM',
+        'airspace.tmaFloorM',
+        'airtime.busyBandPct',
+        'airtime.dutyCyclePct',
+        'airtime.subBand',
+        'drone.ceilingM',
+        'link.fsplFormula',
+        'link.marginalFloorDb',
+        'link.worksFloorDb',
+        'power.boatRxW',
+        'power.solarMinSunH',
+        'radio.boatMastM',
+        'radio.sensitivityDbm',
+        'range.peak',
+        'realism.grazeToleranceRad',
+        'realism.preset',
+        'realism.viewerBonusM',
+        'radio.rxAntennaDbi',
+        'radio.txAntennaDbi',
+        'radio.txPowerDbm',
+        'sight.earthK',
+      ].sort(),
+    );
+    for (const key of RULE_KEYS.filter((item) => RULES[item].confidence === 'felix-bot')) {
+      expect(RULES[key].source, key).toMatch(/felix-bot/);
+    }
+  });
+
+  it('holds the figures taken from felix-bot, and our corrected duty cycle', () => {
+    expect(RULES['radio.txPowerDbm'].value).toBe(22);
+    expect(RULES['radio.txAntennaDbi'].value).toBe(2);
+    expect(RULES['radio.rxAntennaDbi'].value).toBe(2);
+    expect(RULES['link.worksFloorDb'].value).toBe(3);
+    expect(RULES['link.marginalFloorDb'].value).toBe(0);
+    expect(RULES['radio.sensitivityDbm'].value).toBe(-141.5);
+    expect(RULES['realism.preset'].value).toBe('play');
+    // felix-bot calibrated the play bonus on a real viewshed (PR #4): 4 m, not 30 m.
+    expect(RULES['realism.viewerBonusM'].value).toBe(4);
+    expect(RULES['realism.grazeToleranceRad'].value).toBe(0.004);
+    expect(RULES['radio.boatMastM'].value).toBe(3);
+    expect(RULES['power.boatRxW'].value).toBe(2);
+    expect(RULES['power.solarMinSunH'].value).toBe(3);
+    expect(RULES['mount.shipMastM'].value).toBe(25);
+    // EU_868 default channel 869.525 MHz sits in the 10 % sub-band 869.4 to 869.65 MHz.
+    expect(RULES['airtime.subBand'].value).toBe('869.4-869.65');
+    expect(RULES['airtime.dutyCyclePct'].value).toBe(10);
+    // The 1 % sub-band stays a notebook line: 36 s an hour, 24 messages of 1.5 s.
+    expect(RULES['airtime.busyBandPct'].value).toBe(1);
+    expect((3600 * RULES['airtime.busyBandPct'].value) / 100 / RULES['airtime.messageS'].value).toBe(24);
+    // range.peak stays the stage 1 to 3 cap; felix-bot's relay horizon is a separate key.
+    expect(RULES['range.peak'].value).toBe(25000);
+    expect(RULES['airspace.ctrRadiusM'].value).toBe(9260);
+    expect(RULES['airspace.ctrCeilingM'].value).toBe(600);
+    expect(RULES['airspace.ctrClass'].value).toBe('C');
+    expect(RULES['airspace.tmaFloorM'].value).toBe(300);
+    expect(RULES['drone.ceilingM'].value).toBe(120);
+    expect(RULES['drone.ceilingM'].value).toBeLessThan(RULES['airspace.tmaFloorM'].value);
+    expect(RULES['airspace.ctrRadiusM'].source).toMatch(/ais\.nav\.pt/);
   });
 
   it('holds the placeholder numbers of the design', () => {
@@ -72,7 +135,7 @@ describe('rules.data.ts', () => {
     // The player's notebook carries no dev notes and no rows of stages not reached yet.
     for (const row of rows) {
       expect(row.source, row.key).not.toMatch(/felix-bot|memory|awaiting|confirm|notebook/i);
-      expect(row.key, row.key).not.toMatch(/^(drone|sea|power|airtime)\.|ship|range\.sea/);
+      expect(row.key, row.key).not.toMatch(/^(drone|sea|power|airtime|airspace)\.|ship|boat|range\.sea/);
     }
     expect(rows.find((row) => row.key === 'range.roof')?.value).toBe('4000 m');
     expect(rows.find((row) => row.key === 'loss.buildingsBlock')?.value).toBe('on');

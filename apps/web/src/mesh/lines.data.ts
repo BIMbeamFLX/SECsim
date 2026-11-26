@@ -266,6 +266,7 @@ export const LINES = {
     one: 'gm. Nobody answers. A network of one. Very sovereign.',
     all: 'gm reached {total} of {total} nodes. Everybody says it back.',
     budget: 'gm reached {reached} of {total} nodes. Three friends passed it along. The fourth refuses.',
+    firstBreak: 'gm reached {reached} of {total} nodes. First break after {name}.',
   },
   npc: {
     lurdes: {
@@ -316,6 +317,12 @@ export const LINES = {
     columns: ['In everyday words', 'Real term', 'Value', 'Source', 'Trust'],
     close: 'Tab or Esc closes',
     sticker: 'Sticker',
+    preset: 'Realism: {preset}',
+  },
+  /** Names of the realism presets of the mesh. */
+  presets: {
+    play: 'play (the game does small favours)',
+    honest: 'honest (no favours, the sea is round)',
   },
   /** One row per rule of rules.data.ts: the everyday sentence and the real term. */
   notebook: {
@@ -332,12 +339,30 @@ export const LINES = {
       say: 'A link is only as long as its weaker end allows.',
       term: 'Link budget, both directions',
     },
+    'radio.txPowerDbm': { say: 'How loud a radio shouts.', term: 'Transmit power' },
+    'radio.txAntennaDbi': { say: 'A good antenna focuses the shout.', term: 'Antenna gain, sender' },
+    'radio.rxAntennaDbi': { say: 'A good antenna cups its ear too.', term: 'Antenna gain, receiver' },
+    'radio.sensitivityDbm': { say: 'The faintest whisper a radio still understands.', term: 'Receiver sensitivity' },
+    'link.fsplFormula': { say: 'Every doubling of distance costs the same.', term: 'Free-space path loss' },
+    'link.diffractionFormula': {
+      say: 'A ridge in the elbow room costs a little. A ridge in the line costs a lot.',
+      term: 'Knife-edge diffraction loss',
+    },
+    'link.worksFloorDb': { say: 'This much left over, and the string is solid.', term: 'Fade margin, solid link' },
+    'link.marginalFloorDb': { say: 'Less than this left over, and nobody hears it.', term: 'Fade margin, marginal link' },
+    'realism.preset': { say: 'Play does you small favours. Honest does none.', term: 'Realism preset' },
+    'realism.viewerBonusM': { say: 'In play, a mast sees as if it stood a little taller.', term: 'Viewer height bonus' },
+    'realism.grazeToleranceRad': {
+      say: 'In play, a ray that just scrapes a ridge still counts.',
+      term: 'Graze tolerance',
+    },
     'mount.handM': { say: 'An antenna in your hand.', term: 'Antenna height, handheld' },
     'mount.stakeM': { say: 'An antenna on a stake.', term: 'Antenna height, ground stake' },
     'mount.mastSectionM': { say: 'One mast section buys this much height.', term: 'Mast section' },
     'mount.maxSections': { say: 'More sections than this and it falls over.', term: 'Mast limit' },
     'mount.scooterM': { say: 'An antenna on the scooter.', term: 'Antenna height, vehicle' },
     'mount.shipMastM': { say: 'An antenna on a ship mast.', term: 'Antenna height, ship' },
+    'radio.boatMastM': { say: 'A small boat has a whip, not a mast.', term: 'Antenna height, small boat' },
     'sight.sampleStepM': { say: 'How closely we look at the hills.', term: 'Terrain profile step' },
     'sight.clearanceMode': { say: 'How elbow room is counted.', term: 'Clearance model' },
     'sight.fresnelShare': {
@@ -359,18 +384,33 @@ export const LINES = {
       term: 'Hop limit',
     },
     'hops.max': { say: 'The most hops a message may ever be given.', term: 'Maximum hop limit' },
+    'airtime.subBand': { say: 'The quiet corner of the band, where radios may talk more.', term: 'Sub-band' },
     'airtime.dutyCyclePct': {
-      say: 'This radio may talk one per cent of the time. Unlike the cohort.',
+      say: 'This radio may talk a tenth of the time. Unlike the cohort.',
       term: 'Duty cycle',
+    },
+    'airtime.busyBandPct': {
+      say: 'On the busy part of the band a radio may talk 36 seconds an hour. Then it waits. Not a bug.',
+      term: 'Duty cycle, 868.0 to 868.6 MHz',
     },
     'airtime.hoarseAtLinks': { say: 'A node that relays for too many gets hoarse.', term: 'Channel utilisation' },
     'airtime.messageS': { say: 'How long one message is on air.', term: 'Time on air' },
     'power.batteryH': { say: 'A battery lasts this long.', term: 'Battery runtime' },
     'power.solarMinSunH': { say: 'A panel wants this much sun a day.', term: 'Solar budget' },
+    'power.boatRxW': { say: 'Listening all day still costs power.', term: 'Receiver power draw' },
+    'airspace.arp': { say: 'The middle of the airport, as pilots write it.', term: 'Aerodrome reference point' },
+    'airspace.ctrRadiusM': { say: 'Around the airport the sky has rules.', term: 'Control zone radius' },
+    'airspace.ctrCeilingM': { say: 'Up to here the airport owns the sky.', term: 'Control zone ceiling' },
+    'airspace.ctrClass': { say: 'Ask the tower first.', term: 'Airspace class' },
+    'airspace.tmaFloorM': { say: 'Above this the big planes have right of way.', term: 'Terminal area floor' },
     'cloud.baseM': { say: 'Where the cloud belt starts.', term: 'Cloud base' },
     'cloud.topM': { say: 'Where the cloud belt ends.', term: 'Cloud top' },
     'drone.payloadNodes': { say: 'A drone carries one antenna.', term: 'Payload' },
     'drone.flightS': { say: 'A drone flies this long.', term: 'Flight time' },
+    'drone.ceilingM': {
+      say: 'A hobby drone stays below this, counted from the ground under it.',
+      term: 'Open category height limit',
+    },
     'drone.controlNeedsMesh': {
       say: 'The drone only obeys where the mesh reaches.',
       term: 'Control link over the mesh',

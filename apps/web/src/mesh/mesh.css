@@ -220,6 +220,19 @@
   font-size: var(--ui-fs-s);
 }
 
+.mesh-card-badge {
+  display: inline-block;
+  margin: 4px 0;
+  padding: 1px 8px;
+  border: 1.5px solid var(--ui-line);
+  border-radius: var(--ui-radius-s);
+  font-size: var(--ui-fs-s);
+}
+
+.mesh-card-badge[data-preset='honest'] {
+  color: var(--ui-warn);
+}
+
 .mesh-card details {
   border-top: 1.5px solid var(--ui-line);
   padding-top: 8px;

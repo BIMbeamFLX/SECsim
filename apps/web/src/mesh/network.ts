@@ -5,8 +5,9 @@
  */
 import { FEEL } from './feel.data';
 import { floodOrder, type GraphLink, hopsFrom, islands } from './graph';
+import { judge, type LinkRules, linkRules, withRealism } from './link';
 import { type Hole, type Perch, perchById } from './puzzles.data';
-import { type ReachClass, reachOf, RULES } from './rules.data';
+import { type ReachClass, REALISM, type Realism, reachOf, RULES } from './rules.data';
 import {
   type Sight,
   sightBetween,
@@ -57,6 +58,8 @@ export interface NetLink extends GraphLink {
   distanceM: number;
   clearance: number;
   cause: SightCause;
+  /** What the link budget leaves over, dB. */
+  marginDb: number;
 }
 
 /** A line that did not become a link, seen from the node `from`. */
@@ -162,9 +165,12 @@ const pairKey = (a: string, b: string): string => (a < b ? `${a}|${b}` : `${b}|$
 export function createNetwork(
   hole: Hole,
   world: SightWorld,
-  rules: SightRules = sightRules(),
+  base: SightRules = sightRules(),
   hopBudget: number = RULES['hops.budget'].value,
+  budget: LinkRules = linkRules(),
+  realism: Realism = REALISM[RULES['realism.preset'].value],
 ): Network {
+  const rules = withRealism(base, realism);
   const nodes: MeshNode[] = [];
   const pairs = new Map<string, Sight>();
   const fails = new Map<string, Fail[]>();
@@ -204,10 +210,13 @@ export function createNetwork(
         blockRoof: null,
         distanceM,
         clearance: Infinity,
+        fresnelRoom: Infinity,
+        worstAt: null,
         reachM,
       };
     }
-    return sightBetween(a, b, world, rules);
+    // The range caps decide first; the link budget can only make a string worse.
+    return judge(sightBetween(a, b, world, rules), a, b, budget);
   }
 
   function mountAt(point: PlantPoint, sections: number): Mount {
@@ -254,6 +263,7 @@ export function createNetwork(
           distanceM: found.distanceM,
           clearance: found.clearance,
           cause: found.cause,
+          marginDb: found.marginDb ?? 0,
         });
       }
     }

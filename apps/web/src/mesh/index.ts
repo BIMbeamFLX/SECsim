@@ -16,6 +16,7 @@ import { createCrate, createHands, type PlacementSource, type StockCarrier } fro
 import {
   createMemory,
   type FeedEntry,
+  firstBreak,
   formatFeed,
   freshSentence,
   gmLine,
@@ -29,6 +30,7 @@ import {
 import { FEEL, MESH_NUMBERS_KEY, MESH_SAVE_KEY } from './feel.data';
 import { type CardModel, chipText, createMeshHud } from './hud';
 import { fill, LINES, type WhyId } from './lines.data';
+import { linkRules, realismFromSearch } from './link';
 import {
   createNetwork,
   type MeshNode,
@@ -39,8 +41,8 @@ import {
 } from './network';
 import { FIRST_LIGHT, type Perch } from './puzzles.data';
 import { createRoofIndex } from './roofs';
-import { RULES } from './rules.data';
-import type { SightCause, Vec3 } from './sight';
+import { type RealismId, RULES } from './rules.data';
+import { type SightCause, sightRules, type Vec3 } from './sight';
 import { emptySave, parseSave, restoreNodes, type Saved, savedNodes, type Sticker } from './store';
 import { createMeshView, type MeshViewStats, type SignDraw, type StringDraw } from './view';
 
@@ -106,6 +108,8 @@ export interface MeshDebugState extends NetState {
   lastWhy: string | null;
   cardOpen: boolean;
   numbers: boolean;
+  /** Realism preset of the mesh. */
+  preset: RealismId;
   view: MeshViewStats;
 }
 
@@ -182,11 +186,16 @@ export function createMesh(ports: MeshPorts): Mesh {
   const hole = FIRST_LIGHT;
   const roofs = createRoofIndex(ports.buildings);
   const groundAt = (x: number, z: number): number => heightBilinearAt(ports.grid, x, z);
-  const net = createNetwork(hole, {
-    groundAt,
-    seaLevelM: ports.grid.seaLevel,
-    roofsAlong: roofs.roofsAlong,
-  });
+  const realism = realismFromSearch(search);
+  const preset: RealismId = realism.id;
+  const net = createNetwork(
+    hole,
+    { groundAt, seaLevelM: ports.grid.seaLevel, roofsAlong: roofs.roofsAlong },
+    sightRules(),
+    RULES['hops.budget'].value,
+    linkRules(),
+    realism,
+  );
   const view = createMeshView(ports.scene);
   const audio = createMeshAudio(ports.muted);
   let numbers = readStored(MESH_NUMBERS_KEY) === '1';
@@ -524,7 +533,10 @@ export function createMesh(ports: MeshPorts): Mesh {
     const flood = node?.flipped ? { order: [{ id: origin, hop: 0, from: null }], total: net.nodes.length } : net.flood(origin);
     const reached = flood.order.length;
     const island = net.state().islands.find((group) => group.includes(origin)) ?? [origin];
-    const line = gmLine(reached, flood.total, island.length > reached);
+    const fails = net.nodes.flatMap((item) => net.failsOf(item.id));
+    const broke = firstBreak(flood.order, fails);
+    const after = broke ? net.nodes.find((item) => item.id === broke.after) : undefined;
+    const line = gmLine(reached, flood.total, island.length > reached, after ? nodeName(after) : undefined);
     const last = Math.max(...flood.order.map((step) => step.hop));
     gm = { order: flood.order, t: 0, line, last };
     view.ring(tip, FEEL.ringM, FEEL.ringS);
@@ -551,6 +563,7 @@ export function createMesh(ports: MeshPorts): Mesh {
       lastWhy,
       sticker: stickerText(state.planted),
       numbers,
+      preset,
       linkLines: state.links.map((link) => numberLine(`${name(link.a)} - ${name(link.b)}`, link.distanceM, link.clearance)),
     };
   }
@@ -974,6 +987,7 @@ export function createMesh(ports: MeshPorts): Mesh {
           lastWhy,
           cardOpen: hud.cardOpen,
           numbers,
+          preset,
           view: view.stats(),
         };
       },
