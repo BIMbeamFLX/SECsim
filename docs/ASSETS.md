@@ -365,6 +365,26 @@ sha256 of the download). Downloaded by hand (account needed) to
   (key C): every used asset with author, licence link, source and changes. `--check` fails if
   the file is out of date.
 
+### Icons (`apps/web/src/ui/icons.manifest.json`)
+
+Interface icons come from open-source libraries, licences checked at the source on 2026-11-26
+(LICENSE file of each repository and of each npm package):
+
+| Library | Package, version | Licence | Used for |
+| --- | --- | --- | --- |
+| [Lucide](https://lucide.dev) | `lucide-static` 1.81.0 | ISC; some icons derive from Feather, MIT, (c) Cole Bemis | HUD, menu, overlays, favicon |
+| [Phosphor Icons](https://phosphoricons.com), duotone | `@phosphor-icons/core` 2.1.1 | MIT | Tech stack pictograms |
+
+- Only the icons the game uses are copied, as inline SVG, by `apps/web/scripts/build-icons.mjs`
+  (see `apps/web/ARCHITECTURE.md`, HUD and menu). The licence texts ship in
+  `apps/web/public/licenses/icons.txt`.
+- `tools.assets.credits` reads the manifest and lists each library with its icons in
+  `credits.json` (heading "Icons" on the credits page).
+- No brand logos. A new collectible gets a pictogram from the Phosphor duotone set; where none
+  fits, compose one from parts of that set (`compose` in the manifest) and say so there.
+- Not used: Tabler, Heroicons, Iconoir, Material Symbols, Bitcoin Icons and game-icons.net.
+  Their licences were not checked here; check them at the source before taking an icon.
+
 ### Own files: cast and roster figures (`tools/assets/own.json`)
 
 Figures without a public download host: the cast built here (`tools/blender/char_*.py`) and the

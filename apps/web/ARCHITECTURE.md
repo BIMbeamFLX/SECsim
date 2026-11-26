@@ -428,6 +428,16 @@ and toast and the warnings use the same tokens.
   The island stands still while it is open (the frame loop only redraws). It stays shut while
   the intro, the table or the lock-in own `Esc` (`menuBlocked` in `game.ts`). The quality chosen
   there is remembered (`secsim.quality.v1`); `?quality=` wins over it.
+- **Icons** (`ui/icons.ts`): one registry, name -> inline SVG in the current text colour, sized
+  by `--ui-icon-s|m|l|xl` (14, 20, 26, 44 px). `icon(name, { size, lead, trail })` returns the
+  element, `iconSvg` the markup; an unknown name throws, nothing falls back in silence. Two
+  families: Lucide (ISC) for the interface, Phosphor duotone (MIT) for the tech stack pictograms
+  (`CollectibleDef.icon`). `ui/icons.manifest.json` names the libraries and the icons taken;
+  `node scripts/build-icons.mjs --lucide <dir> --phosphor <dir>` (unpacked npm tarballs, versions
+  and hashes in the manifest) writes `ui/icons.data.ts`, `public/favicon.svg` and
+  `public/licenses/icons.txt`. The packages are not dependencies: no icon font, no CDN, about
+  8 kB in the bundle. The comic drawings of the lock-in (`lockin/art.ts`, item glyphs in
+  `lockin/view.ts`) are scene art and stay their own.
 - **Attribution**: the play screen keeps the small "© OpenStreetMap contributors" chip (ODbL
   asks for a visible notice wherever the map shows); a click opens Credits, which holds the
   full line of `meta.sources`, the link to openstreetmap.org/copyright and `credits.json`.
