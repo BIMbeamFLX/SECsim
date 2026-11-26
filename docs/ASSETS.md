@@ -434,6 +434,18 @@ neighbour are `roster/builder.glb` with a seat pose built on the rig (`sit.ts`).
 crowd files the seats take mannequins built in code, with the same applause poses; without
 `builder.glb` the figures are left out, as before.
 
+### Intro office dressing (round 23, 2026-11-26)
+
+No new files and no downloads. The set dressing of the grey office
+(`apps/web/src/cinematic/scenes/office/dressing.ts`) is built in code: partition trim, desk
+clutter, cables, pedestals, filing cabinets, printer details, kitchen fronts, water cooler,
+dying plants, bowler hats (lathe), ash trays, ceiling diffusers, troffer louvres (128 x 256 px
+canvas) and the clock's second hand. The three Time-Savings Bank posters and the two taped notes
+share one canvas atlas (1024 px, 512 px on low) with invented slogans from `script/lines.ts`
+(`office.dress.*`); the bank is fictional, no brand, logo or real lettering. The carpet texture
+(`screens.ts`) now lays quarter-turned tiles. The office chair stays the CC0 Meshy community
+chair already credited. Nothing to add to `credits.json`; no Meshy credits used.
+
 ## Asset round 1 (2026-11-22)
 
 Six groups of built models in `apps/web/public/assets/models/<group>/<set>/` (git-ignored,
