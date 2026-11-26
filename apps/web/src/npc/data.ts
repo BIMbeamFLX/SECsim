@@ -1,5 +1,6 @@
 import { ROSTER_DIR } from '../assets';
 import { CAST } from './cast';
+import { FLX } from './flx.data';
 import type { NpcDef, NpcRanges } from './logic';
 
 /**
@@ -70,6 +71,21 @@ export const NPCS: readonly NpcDef[] = [
       "Table tennis is mandatory. It's the only thing here with a central authority. Me.",
       'Web 3 was a token. Web 4 was a waitlist. Web 5 is whatever works when the Wi-Fi dies.',
     ],
+  },
+  {
+    // flx600 hook: roster cohort member (opt-in by registration), the one with the joke nobody
+    // should say in that moment. Lines and timing in flx.data.ts / flx.ts; the game swaps this
+    // dialog for flx.dialog() so reactions and "FLX, no." work. heightM is an assumption.
+    id: 'flx600',
+    name: FLX.name,
+    model: `${ROSTER_DIR}flx600.glb`,
+    heightM: 1.8,
+    placeNr: 2,
+    // Clear of Pablo (1.2, -3.8) and the scooter ring, facing into the courtyard.
+    offsetX: 2.8,
+    offsetZ: -1,
+    facing: 0,
+    lines: FLX.quips.filter((quip) => quip.moment === 'talk').map((quip) => quip.line),
   },
   {
     // Roster flatmate, Old Town flat; owns the clanker LGTM. No skeleton: the

@@ -26,6 +26,8 @@ import { createMinigames, type PingPongDebugApi } from './minigames';
 import { asTablePose } from './minigames/table';
 import { NPCS } from './npc/data'; // talks hook
 import { createPassersby, type PasserInfo } from './npc/passersby';
+import { createFlx, type Flx, type FlxShot } from './npc/flx'; // flx600 hook
+import { FLX } from './npc/flx.data';
 import { createNpcSystem, type NpcInfo } from './npc/system';
 import { createStory, type Story } from './objectives';
 import { viewYawAwayFrom } from './objectives/logic';
@@ -235,6 +237,8 @@ export interface Game {
   readonly mesh: MeshDebugApi; // mesh hook
   /** Debug access to Mapsky's talks (src/talks). */
   readonly talks: TalksDebugApi; // talks hook
+  /** FLX600's voice (src/npc/flx.ts): debug.eager(true) skips chance and cooldown. */
+  readonly flx: Flx; // flx600 hook
   getState(): GameState;
   /** Main pass triangles and draw calls per layer by distance from the camera (slow). */
   distanceStats(bandsM?: readonly number[], objects?: number): Record<string, DistanceStats>;
@@ -461,6 +465,13 @@ export async function createGame(
   const hudData = { ...data, locations: markedPlaces };
   /** False until the world stands: the menu stays shut while the intro covers the loading. */
   let ready = false;
+  // flx600 hook: FLX600's voice; ?flx=0 mutes him. canSpeak reads the story and menu later.
+  let flxCanSpeak = (): boolean => false;
+  const flx = createFlx({
+    search: typeof window === 'undefined' ? '' : window.location.search,
+    rng: ctx.rng('flx600'),
+    canSpeak: () => flxCanSpeak(),
+  });
   const hud = createHud(hudContainer, hudData, `${options.appBaseUrl ?? assetBase}credits.json`, {
     onSkipHour: () => {
       if (!cinematic) game.setTime(ctx.time.hours + 1);
@@ -486,6 +497,8 @@ export async function createGame(
             setMusic: (value: { on: boolean; volume: number }) => theme.setSettings(value),
           }
         : {}),
+      flxMuted: () => flx.muted, // flx600 hook
+      setFlxMuted: (muted) => flx.setMuted(muted),
     },
     stats: options.stats,
   });
@@ -507,7 +520,48 @@ export async function createGame(
     ownHint: false,
     // While a story beat plays the cast speaks: T opens no bubble (no hint shows either).
     canTalk: () => !story.scripted() && !hud.menuOpen,
+    // flx600 hook: his talk lines come with a reaction in the subtitles.
+    dialogFor: (def) =>
+      def.id === 'flx600'
+        ? flx.dialog(
+            (shot) => sayFlxReaction(shot),
+            () => nearFlx(),
+          )
+        : null,
   });
+  /** flx600 hook: a table tennis quip waiting for the table to close. */
+  let flxAfterTable: FlxShot | null = null;
+  /** flx600 hook: names of the figures within FLX.timing.presentM of FLX600. */
+  function nearFlx(): string[] {
+    const all = npcs.list();
+    const me = all.find((npc) => npc.id === 'flx600');
+    if (!me) return [];
+    return all
+      .filter((npc) => npc.id !== 'flx600' && npc.visible)
+      .map((npc) => ({ npc, d: Math.hypot(npc.x - me.x, npc.z - me.z) }))
+      .filter((item) => item.d <= FLX.timing.presentM)
+      .sort((p, q) => p.d - q.d)
+      .map((item) => NPCS.find((def) => def.id === item.npc.id)?.name ?? item.npc.id);
+  }
+  /** flx600 hook: counts his lines; a reaction still waiting when the next line comes is dropped. */
+  let flxLineNr = 0;
+  /** flx600 hook: the reaction to a talk line, in the subtitles after reactS. */
+  function sayFlxReaction(shot: FlxShot): void {
+    const nr = ++flxLineNr;
+    const { reaction } = shot;
+    if (!reaction) return;
+    flx.later(shot.reactS, () => {
+      if (nr === flxLineNr) story.arrival.say(reaction.by, reaction.text);
+    });
+  }
+  /** flx600 hook: an unprompted quip and its reaction in the subtitles. */
+  function sayFlx(shot: FlxShot | null): void {
+    if (!shot) return;
+    flx.later(shot.delayS, () => {
+      story.arrival.say(FLX.name, shot.line);
+      sayFlxReaction(shot);
+    });
+  }
   const passersby =
     options.passersby === false
       ? null
@@ -586,7 +640,11 @@ export async function createGame(
     },
     award: (id) => shelf.award(id),
     // Any finished match counts for "Play a match", won or lost.
-    onMatchEnd: () => story.complete('play-match'),
+    onMatchEnd: (won) => {
+      story.complete('play-match');
+      // flx600 hook: the table's overlay covers the subtitles; he speaks once the player leaves.
+      flxAfterTable = flx.moment(won ? 'tt-win' : 'tt-loss', { near: nearFlx() }) ?? flxAfterTable;
+    },
     // Pablo's farewell after Esc goes to the subtitles, the prompt line keeps the E hint.
     say: (speaker, text) => story.arrival.say(speaker, text),
   });
@@ -595,6 +653,13 @@ export async function createGame(
     container: hudContainer,
     award: (id) => shelf.award(id),
     setTime: (hours) => game.setTime(hours),
+    // flx600 hook: his line and its answer join the room's lines.
+    moment: (id) => {
+      const shot = flx.moment(id as Parameters<Flx['moment']>[0], { channel: 'lockin' });
+      if (!shot) return null;
+      const said = [{ speaker: FLX.name, text: shot.line }];
+      return shot.reaction ? [...said, { speaker: shot.reaction.by, text: shot.reaction.text }] : said;
+    },
   });
   // talks hook: E near Mapsky in the courtyard opens his pitch, then his talk (src/talks).
   const talks = createTalks({
@@ -627,6 +692,17 @@ export async function createGame(
       cinematic !== null || minigames.active || lockin.active || talks.active || hud.menuOpen,
     hidden: () => cinematic !== null,
     viewForward: () => rig.forward(),
+    // flx600 hook: his line and its answer in the Bay channel feed.
+    onMoment: (id, sayAt) => {
+      const shot = flx.moment(id as Parameters<Flx['moment']>[0], { channel: 'feed' });
+      if (!shot) return;
+      // One entry pair: the plant's own lines (gm, on air) never land between quip and answer.
+      const { reaction } = shot;
+      sayAt(shot.delayS, [
+        { who: FLX.name, hops: null, text: shot.line },
+        ...(reaction ? [{ who: reaction.by, hops: null, text: reaction.text }] : []),
+      ]);
+    },
   });
   // WEB5 FM on the scooter and the theme under the menu; no music on foot (src/audio).
   const radio = theme ? createRadio(hudContainer, theme, safeStorage()) : null;
@@ -646,6 +722,7 @@ export async function createGame(
       scene: minigames.active || lockin.active,
     });
   }
+  flxCanSpeak = () => cinematic === null && !story.scripted() && !hud.menuOpen; // flx600 hook
   if (options.photo) rig.setPhoto(options.photo);
   const viewDirection = new Vector3();
   let cinematic: CinematicControl | null = null;
@@ -1010,6 +1087,11 @@ export async function createGame(
     avatar.update(dt, { ...subject() });
     vehicles.update(dt, rig, state.lookX !== 0 || state.lookY !== 0);
     npcs.update(dt, subject());
+    flx.update(dt); // flx600 hook
+    if (flxAfterTable && !minigames.active) {
+      sayFlx(flxAfterTable);
+      flxAfterTable = null;
+    }
     passersby?.update(dt);
     arrival.update(dt, subject());
     story.update(dt, { ...subject(), riding: vehicles.riding, cinematic: cinematic !== null });
@@ -1095,6 +1177,7 @@ export async function createGame(
     lockin: lockin.debug,
     mesh: mesh.debug, // mesh hook
     talks: talks.debug, // talks hook
+    flx, // flx600 hook
     cinematicHost: () => cinematicHost,
     distanceStats,
     getState(): GameState {

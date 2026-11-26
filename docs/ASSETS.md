@@ -399,13 +399,14 @@ uv run python -m tools.assets.own --from <stage> <blossom dir>  # install missin
 ```
 
 A staging folder mirrors `apps/web/public/assets/` (`<stage>/models/cast/...`) or holds files
-named `<sha256>.glb`, as the roster folder does. 18 entries (2026-11-22):
+named `<sha256>.glb`, as the roster folder does. 19 entries (2026-11-26):
 
 | Path below `assets/models/` | Source | Licence |
 | --- | --- | --- |
 | `roster/builder.glb` | player figure, face repaired by `char_fix_builder.py`, eye glow 12 | own asset of the project owner |
 | `roster/brainorb.glb`, `franchovy.glb` | roster, Old Town flatmates | own asset of the project owner |
 | `roster/bitblitboi.glb`, `shadrach.glb` | roster, harbour flatmates | own asset of the project owner |
+| `roster/flx600.glb` | roster, FLX600 in the cowork courtyard (2026-11-26) | own asset of the project owner |
 | `cast/cohort-flat/pablo.glb` | `char_cohort_flat.py`, host placeholder | CC0 1.0 (MakeHuman, Quaternius clips) |
 | `cast/workers-locals/*.glb` (12) | `char_workers_locals.py`: office workers, locals | CC0 1.0 (MakeHuman, Quaternius clips) |
 

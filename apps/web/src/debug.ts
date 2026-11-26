@@ -1,3 +1,4 @@
+import type { FlxDebugState } from './npc/flx';
 import type { IntroDebugApi } from './cinematic';
 import { isQuality, type Quality } from './config';
 import type { Game, GameState, LayerInfo } from './game';
@@ -67,6 +68,17 @@ export interface DebugApi {
    * skip(), builder(on?), close(), reset(). ?talk=pitch|money opens one after the intro.
    */
   talks: TalksDebugApi;
+  /**
+   * FLX600 (flx600 hook): state(), eager(on) skips chance, cooldown and caps, reset() forgets
+   * fired quips, muted(), setMuted(on).
+   */
+  flx: {
+    state(): FlxDebugState;
+    eager(on: boolean): void;
+    reset(): void;
+    muted(): boolean;
+    setMuted(on: boolean): void;
+  };
   /** Objectives: state() and complete(id), e.g. complete('play-match'). */
   story: { state(): StoryState; complete(id: string): boolean };
   /** What a layer reports about itself, e.g. layerInfo('props')[0].data.tableTennis. */
@@ -217,6 +229,13 @@ export function installDebugApi(game: Game, intro?: IntroDebugApi): DebugApi {
     lockin: game.lockin,
     mesh: game.mesh, // mesh hook
     talks: game.talks, // talks hook
+    flx: {
+      state: () => game.flx.debug.state(),
+      eager: (on) => game.flx.debug.eager(on !== false),
+      reset: () => game.flx.debug.reset(),
+      muted: () => game.flx.muted,
+      setMuted: (on) => game.flx.setMuted(on !== false),
+    },
     story: {
       state: () => game.story.state(),
       complete: (id) => game.story.complete(String(id)),
