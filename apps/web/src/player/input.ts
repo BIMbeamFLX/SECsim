@@ -34,8 +34,11 @@ const MOVE_KEYS: Record<string, [number, number]> = {
 
 const INTERACT_KEYS = new Set(['KeyE', 'KeyF']);
 
-/** Attach input handling: WASD/arrows, Shift, E/F, drag or pointer lock (L), wheel. */
-export function createInput(canvas: HTMLCanvasElement): Input {
+/**
+ * Attach input handling: WASD/arrows, Shift, E/F, drag or pointer lock (L), wheel. canLock
+ * says whether L may lock the pointer now (not behind an open menu).
+ */
+export function createInput(canvas: HTMLCanvasElement, canLock?: () => boolean): Input {
   const pressed = new Set<string>();
   let lookX = 0;
   let lookY = 0;
@@ -48,7 +51,7 @@ export function createInput(canvas: HTMLCanvasElement): Input {
     if (event.code in MOVE_KEYS) event.preventDefault();
     if (event.code === 'KeyL' && !event.repeat) {
       if (document.pointerLockElement === canvas) document.exitPointerLock();
-      else void canvas.requestPointerLock();
+      else if (!canLock || canLock()) void canvas.requestPointerLock();
     }
     if (INTERACT_KEYS.has(event.code) && !event.repeat) interact = true;
     pressed.add(event.code);

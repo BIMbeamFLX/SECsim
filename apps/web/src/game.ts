@@ -372,7 +372,7 @@ export async function createGame(
   const avatar = createBuilderAvatar(assetBase, warn);
   scene.add(avatar.object);
   const rig = createCameraRig(camera, physics, grid, player.collider, scene, data.buildings);
-  const input = createInput(canvas);
+  const input = createInput(canvas, () => !hud.menuOpen);
   // The HUD names the nearest place by the distance to its marker, not to its OSM point.
   const markedPlaces = data.locations.map((l) => ({ ...l, ...placeMarker(l, placeGround) }));
   const hudData = { ...data, locations: markedPlaces };
@@ -408,7 +408,7 @@ export async function createGame(
     labelsHidden: () => ctx.labelsHidden === true,
     ownHint: false,
     // While a story beat plays the cast speaks: T opens no bubble (no hint shows either).
-    canTalk: () => !story.scripted(),
+    canTalk: () => !story.scripted() && !hud.menuOpen,
   });
   const passersby =
     options.passersby === false
