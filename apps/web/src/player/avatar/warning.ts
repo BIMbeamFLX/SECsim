@@ -1,3 +1,4 @@
+import { icon } from '../../ui/icons';
 import { hudSlot } from '../../ui/slots';
 
 /** How long a HUD warning stays, milliseconds. */
@@ -17,7 +18,7 @@ export function showHudWarning(container: HTMLElement, message: string): void {
   console.warn(message);
   const panel = document.createElement('div');
   panel.className = 'hud-panel hud-warning';
-  panel.textContent = message;
+  panel.append(icon('warning', { size: 's', lead: true }), message);
   hudSlot(container, 'notice').append(panel);
   setTimeout(() => panel.remove(), WARNING_MS);
 }

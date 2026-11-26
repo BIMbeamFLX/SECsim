@@ -241,6 +241,28 @@
    "changes": "Scaled to 1.6 m, eight materials merged into one atlas, the four screens show our own generic contents and glow, second LOD. Textures also shipped scaled down to 512 px for the low quality tier."
   },
   {
+   "kind": "icons",
+   "title": "Lucide 1.81.0",
+   "author": "Lucide Icons and Contributors",
+   "author_url": "https://github.com/lucide-icons/lucide/graphs/contributors",
+   "license": "ISC",
+   "license_url": "https://github.com/lucide-icons/lucide/blob/main/LICENSE",
+   "source": "https://lucide.dev",
+   "used_as": "Interface icons of the HUD, the menu, the overlays and the favicon",
+   "changes": "29 icons inlined as SVG, drawn in the colour of the text around them: activity, arrow-big-up, chevron-down, chevron-left, chevron-right, chevron-up, external-link, footprints, gauge, globe, keyboard, layers, map-pin, menu, monitor, mouse, navigation-2, pause, play, sailboat, scooter, scroll-text, settings, sparkles, triangle-alert, video, volume-2, volume-x, x. Some Lucide icons derive from Feather, copyright (c) 2013-present Cole Bemis, MIT."
+  },
+  {
+   "kind": "icons",
+   "title": "Phosphor Icons, duotone 2.1.1",
+   "author": "Phosphor Icons",
+   "author_url": "https://github.com/phosphor-icons",
+   "license": "MIT",
+   "license_url": "https://github.com/phosphor-icons/core/blob/main/LICENSE",
+   "source": "https://phosphoricons.com",
+   "used_as": "Pictograms of the tech stack shelf and its cards",
+   "changes": "2 icons inlined as SVG, drawn in the colour of the text around them: cell-tower-duotone, hard-drives-duotone."
+  },
+  {
    "kind": "model",
    "title": "Scooter",
    "author": "Alex (Meshy community)",

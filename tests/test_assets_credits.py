@@ -157,3 +157,57 @@ def test_every_catalog_model_is_credited() -> None:
     assert all(item["author"] for item in catalog.POLYPIZZA_MODELS.values())
     titles = [entry["title"] for entry in credits.MANUAL_CC0]
     assert len(titles) == len(set(titles))
+
+
+def icon_manifest() -> dict:
+    """Build a small icon manifest: two libraries, three icons and a favicon."""
+    library = {
+        "author": "Someone",
+        "author_url": "https://example.invalid/someone",
+        "license": "MIT",
+        "license_url": "https://example.invalid/LICENSE",
+        "source": "https://example.invalid",
+        "used_as": "Interface icons",
+        "version": "1.0.0",
+    }
+    return {
+        "libraries": {
+            "ui": {**library, "title": "Ui Icons", "notice": "Parts derive from Feather."},
+            "tech": {**library, "title": "Tech Icons", "license": "ISC"},
+        },
+        "icons": {
+            "menu": {"lib": "ui", "src": "menu"},
+            "close": {"lib": "ui", "src": "x"},
+            "radio": {"lib": "tech", "src": "radio-duotone"},
+        },
+        "favicon": {"lib": "ui", "src": "sailboat"},
+    }
+
+
+def test_icon_libraries_are_credited_with_their_icons() -> None:
+    """Each icon library is one credit: version, licence, the icons taken, its notice."""
+    ui, tech = credits.icon_entries(icon_manifest())
+    assert ui["kind"] == "icons" and ui["title"] == "Ui Icons 1.0.0" and ui["license"] == "MIT"
+    assert "3 icons" in ui["changes"] and "menu, sailboat, x." in ui["changes"]
+    assert ui["changes"].endswith("Parts derive from Feather.")
+    assert tech["license"] == "ISC" and "radio-duotone" in tech["changes"]
+
+
+def test_unused_or_unknown_icon_library_is_an_error() -> None:
+    """A library without icons, or an icon from an unlisted library, must not pass silently."""
+    unused = icon_manifest()
+    del unused["icons"]["radio"]
+    with pytest.raises(ValueError, match="tech"):
+        credits.icon_entries(unused)
+    unknown = icon_manifest()
+    unknown["icons"]["bolt"] = {"lib": "other", "src": "bolt"}
+    with pytest.raises(ValueError, match="other"):
+        credits.icon_entries(unknown)
+
+
+def test_committed_credits_cover_the_icon_manifest() -> None:
+    """The committed file credits every icon library of the web client's manifest."""
+    committed = json.loads(credits.OUTPUT.read_text(encoding="utf-8"))
+    icons = [entry for entry in committed["assets"] if entry["kind"] == "icons"]
+    assert icons == credits.icon_entries(credits.load_icon_manifest())
+    assert {entry["license"] for entry in icons} == {"ISC", "MIT"}

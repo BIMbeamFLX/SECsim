@@ -1,5 +1,6 @@
 /** Every key of the game in one place: the short hints on screen and the full list in the menu. */
 import { TRAILER_KEY_LABEL } from '../vehicles/config';
+import type { IconName } from './icons';
 
 /** One control: the key caps to press and what they do. */
 export interface KeyHint {
@@ -10,6 +11,7 @@ export interface KeyHint {
 /** A headed group of controls on the menu's Controls page. */
 export interface ControlGroup {
   heading: string;
+  icon: IconName;
   hints: KeyHint[];
 }
 
@@ -47,6 +49,7 @@ export function controlGroups(): ControlGroup[] {
   return [
     {
       heading: 'On foot',
+      icon: 'on-foot',
       hints: [
         { keys: ['W', 'A', 'S', 'D'], label: 'Walk (arrow keys work too)' },
         { keys: ['Shift'], label: 'Sprint' },
@@ -56,6 +59,7 @@ export function controlGroups(): ControlGroup[] {
     },
     {
       heading: 'On the scooter',
+      icon: 'scooter',
       hints: [
         { keys: ['W', 'S'], label: 'Throttle and brake' },
         { keys: ['A', 'D'], label: 'Steer' },
@@ -66,6 +70,7 @@ export function controlGroups(): ControlGroup[] {
     },
     {
       heading: 'Camera',
+      icon: 'camera',
       hints: [
         { keys: ['Drag'], label: 'Look around' },
         { keys: ['L'], label: 'Lock the mouse to look' },
@@ -74,6 +79,7 @@ export function controlGroups(): ControlGroup[] {
     },
     {
       heading: 'Everywhere',
+      icon: 'everywhere',
       hints: [
         { keys: [UI_KEYS.menuLabel], label: 'Menu (pauses the island)' },
         { keys: [UI_KEYS.hintsLabel], label: 'Show or hide the key hints' },

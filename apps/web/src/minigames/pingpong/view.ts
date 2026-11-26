@@ -4,6 +4,7 @@
  * says; owns no rules.
  */
 import '../minigames.css';
+import { icon } from '../../ui/icons';
 import type { Line } from './commentary';
 import { ballHeight, type Difficulty, DIFFICULTIES, type MatchState, RULES, TABLE } from './logic';
 import { createTableProjection, type TableProjection } from './projection';
@@ -418,7 +419,10 @@ export function createPingPongView(container: HTMLElement, handlers: ViewHandler
       subtitle.append(line.text);
     },
     setSoundLabel(muted): void {
-      sound.textContent = muted ? 'M · Sound off' : 'M · Sound on';
+      sound.replaceChildren(
+        icon(muted ? 'sound-off' : 'sound-on', { size: 's', lead: true }),
+        muted ? 'M · Sound off' : 'M · Sound on',
+      );
     },
     draw(state, flash): void {
       fit();

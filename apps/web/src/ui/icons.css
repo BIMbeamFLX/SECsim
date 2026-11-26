@@ -1,0 +1,39 @@
+/* Icons (src/ui/icons.ts): current text colour, sizes from the --ui-icon-* tokens. */
+.ui-icon {
+  display: inline-block;
+  flex: none;
+  width: var(--ui-icon-m);
+  height: var(--ui-icon-m);
+  position: relative;
+  top: -0.07em;
+  vertical-align: middle;
+  pointer-events: none;
+}
+
+.ui-icon.is-s {
+  width: var(--ui-icon-s);
+  height: var(--ui-icon-s);
+}
+
+.ui-icon.is-l {
+  width: var(--ui-icon-l);
+  height: var(--ui-icon-l);
+}
+
+.ui-icon.is-xl {
+  width: var(--ui-icon-xl);
+  height: var(--ui-icon-xl);
+}
+
+/* Small stroked icons keep their weight: the 2 px line of the 24 grid would thin out. */
+.ui-icon-lucide.is-s {
+  stroke-width: 2.4;
+}
+
+.ui-icon.is-lead {
+  margin-right: 0.45em;
+}
+
+.ui-icon.is-trail {
+  margin-left: 0.35em;
+}
