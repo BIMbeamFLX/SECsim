@@ -93,6 +93,33 @@ export function floatAltitudeM(dryMassG: number, volumeL: number, gas: LiftGas =
   return 0.5 * (lo + hi);
 }
 
+/**
+ * Typical climb rate, m/s.
+ *
+ * The programme's own figure for these envelopes. It matters more than it looks: the wind the
+ * balloon meets on the way up is what decides where it ends up, so a 12 km climb at 5 m/s takes
+ * 40 minutes and crosses a different wind layer every few minutes.
+ */
+export const ASCENT_RATE_MPS = 5;
+
+/**
+ * Typical descent rate under the parachute, m/s.
+ *
+ * Deliberately slow: a balloon that lands hard breaks the tracker, and a tracker that breaks
+ * ends the hop. At 0.45 m/s a 12 km descent takes about 7.4 hours.
+ */
+export const DESCENT_RATE_MPS = 0.45;
+
+/** Minutes to climb to a float altitude at the nominal ascent rate. */
+export function ascentMinutes(floatAltitudeM: number, ascentRateMps = ASCENT_RATE_MPS): number {
+  return floatAltitudeM / ascentRateMps / 60;
+}
+
+/** Hours to descend from a float altitude at the nominal descent rate. */
+export function descentHours(floatAltitudeM: number, descentRateMps = DESCENT_RATE_MPS): number {
+  return floatAltitudeM / descentRateMps / 3600;
+}
+
 /** Everything the HUD needs about one balloon before it is released. */
 export interface BalloonPlan {
   /** Payload mass without envelope or rigging, g. */
@@ -107,24 +134,36 @@ export interface BalloonPlan {
   fillVolumeL: number;
   /** Whether the free lift is positive, i.e. the balloon actually goes up. */
   lifts: boolean;
+  /** Free lift above neutral, grams of extra lift. The programme's sourced band is 5–8 g. */
+  freeLiftG: number;
 }
 
+/** The sourced free-lift band, grams. Above 8 g is a burst risk, below 5 g will not climb. */
+export const FREE_LIFT_G = { min: 5, nominal: 6, max: 8 } as const;
+
 /**
- * Plan a flight. The fill fraction is what a 6 % free lift over the all-up mass needs at
- * sea-level density: enough to climb, far short of taut, which is how these are flown.
+ * Plan a flight.
+ *
+ * Free lift is specified as an **absolute mass**, not a percentage: the programme's sourced
+ * band is 5–8 g (Traquito 5–7, NIBBB 6–7, desertrats 6–8, Ruthroff "five or six"), and the
+ * protocol rejects more than 8 g as a burst risk. The fill volume follows from that: the gas
+ * must lift the dry mass plus the free lift.
+ *
+ * This is why a heavier payload launches *fuller* — it needs more gas — while floating *lower*,
+ * because the envelope still only holds 270 L once taut.
  */
 export function planFlight(
   payloadG: number,
   envelope: Envelope = YOKOHAMA_32,
   gas: LiftGas = 'helium',
+  freeLiftG: number = FREE_LIFT_G.nominal,
 ): BalloonPlan {
   const dryG = payloadG + envelope.massG + envelope.riggingG;
   const mGas = gas === 'helium' ? M_HE : M_H2;
   const displacement = 1 - mGas / M_AIR;
   // Lift per litre at sea level: air density is kg/m³, so divide by 1000 for litres.
   const liftPerLitre = (airDensity(0) * displacement) / 1000;
-  const freeLift = 1.06; // 6 % above neutral, the usual practical margin
-  const fillVolumeL = ((dryG / 1000) * freeLift) / liftPerLitre;
+  const fillVolumeL = (dryG + freeLiftG) / 1000 / liftPerLitre;
   return {
     payloadG,
     envelope,
@@ -132,7 +171,8 @@ export function planFlight(
     floatAltitudeM: floatAltitudeM(dryG, envelope.volumeL, gas),
     fillFraction: fillVolumeL / envelope.volumeL,
     fillVolumeL,
-    lifts: freeLift > 1,
+    lifts: freeLiftG > 0,
+    freeLiftG,
   };
 }
 

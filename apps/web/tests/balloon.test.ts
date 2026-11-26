@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ASCENT_RATE_MPS,
+  DESCENT_RATE_MPS,
+  FREE_LIFT_G,
   airDensity,
+  ascentMinutes,
+  descentHours,
   evaluateChain,
   floatAltitudeM,
   linkRangeM,
@@ -74,13 +79,33 @@ describe('balloon atmosphere', () => {
 });
 
 describe('flight planning', () => {
-  it('launches about a third full, not taut', () => {
+  it('launches about a third full at the heavy end, not taut', () => {
     // Filling to taut on the ground is not how these are flown; the envelope must have room
     // to stretch as it climbs, or it bursts before it reaches float.
     const plan = planFlight(20);
     expect(plan.fillFraction).toBeGreaterThan(0.15);
     expect(plan.fillFraction).toBeLessThan(0.5);
     expect(plan.lifts).toBe(true);
+  });
+
+  it('uses the sourced free-lift band, not a percentage of mass', () => {
+    // Free lift is 5-8 g absolute. Above 8 g the protocol calls it a burst risk.
+    expect(FREE_LIFT_G.min).toBe(5);
+    expect(FREE_LIFT_G.max).toBe(8);
+    // A heavier payload needs more gas, so it launches FULLER...
+    expect(planFlight(40).fillFraction).toBeGreaterThan(planFlight(0).fillFraction);
+    // ...while still floating lower, because the envelope only holds 270 L once taut.
+    expect(planFlight(40).floatAltitudeM).toBeLessThan(planFlight(0).floatAltitudeM);
+  });
+
+  it('reproduces the fill fractions quoted in the programme notes', () => {
+    // 0 g launches about 19 % full; 40 g about 33 %, which is where "a third full" comes from.
+    expect(planFlight(0).fillFraction).toBeCloseTo(0.19, 2);
+    expect(planFlight(40).fillFraction).toBeCloseTo(0.33, 2);
+    // 20 g at the nominal 6 g free lift: 71.1 L of 270 L.
+    const mid = planFlight(20);
+    expect(mid.fillVolumeL).toBeCloseTo(71.1, 1);
+    expect(mid.fillFraction).toBeCloseTo(0.263, 3);
   });
 
   it('floats lower the more payload it carries', () => {
@@ -100,6 +125,23 @@ describe('flight planning', () => {
     }
   });
 });
+
+describe('climb and descent', () => {
+  it('climbs to float in about 40 minutes', () => {
+    // 12 km at 5 m/s. This is the window in which the balloon crosses the wind layers that
+    // decide where it ends up, so it is a gameplay number, not trivia.
+    expect(ASCENT_RATE_MPS).toBe(5);
+    expect(ascentMinutes(12000)).toBeCloseTo(40, 0);
+  });
+
+  it('descends slowly enough to survive the landing', () => {
+    // 0.45 m/s: a 12 km descent is about 7.4 hours. A hard landing breaks the tracker and
+    // ends the hop.
+    expect(DESCENT_RATE_MPS).toBe(0.45);
+    expect(descentHours(12000)).toBeCloseTo(7.4, 1);
+  });
+});
+
 
 describe('radio reach', () => {
   it('reproduces the 4.12·√h rule of thumb', () => {

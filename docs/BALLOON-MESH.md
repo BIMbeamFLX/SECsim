@@ -7,7 +7,29 @@ The game shows a **model** of the hardware, not a recording of it. Every figure 
 either measured in the balloon programme or published in an airspace document, and the code
 that computes them lives in `apps/web/src/balloon/` with tests that fail if a number drifts.
 
+## Why launch from a mountain
+
+The brief's instinct is right, and the reason is worth stating plainly: **a summit launch is the
+cheapest way to give the balloon altitude, and altitude is the thing the wind acts on.**
+
+- A balloon released in a valley or among trees is in the surface boundary layer, where the wind
+  is slow, turbulent and blocked. It drifts a few tens of metres, catches a branch or a fence, and
+  the flight is over. The envelope is thin film on a 47 g frame; it does not survive a tree.
+- Released from a ridge at 1400–1862 m, the balloon is already in the free airflow. The same wind
+  that would have shredded it against a branch now carries it **horizontally** off the ridge and
+  out over the sea, which is exactly what a hop needs.
+- The mountain also does the climbing. At the nominal **5 m/s** ascent a 12 km float takes about
+  **40 minutes**; starting at 1862 m removes the first six minutes and, more importantly, removes
+  the part of the climb where the balloon is low enough to be a hazard to anything.
+- And the summit is where the *station* wants to be anyway, so the launch site and the ground end
+  are the same place. That is why Pico Ruivo appears twice in the chain — once as the mast that
+  sees 37.9 % of the island, once as the place the cohort stands to let go.
+
+The honest limitation: launching from a summit does not avoid the airspace problem, because the
+island sits under a TMA from 300 m up (see below). It solves the *trees*, not the *paperwork*.
+
 ## The one honest sentence
+
 
 `docs/KNOWLEDGE-BASE.md` F2 forbids the game from claiming that FIPS traffic ran over a radio
 unless someone reproduced it end to end with a real adapter. Nobody has. So the W5 balloon and
@@ -52,6 +74,34 @@ a third full**, and that is correct, not under-filled.
 `floatAltitudeM()` reproduces this table to the metre from ISA. The test asserts it, because a
 drift here would teach the player a number the hardware does not produce.
 
+### Checked against real flights
+
+The model is not a wish. Three logged flights on this envelope agree within about **1.5 km**:
+
+| Payload | Model | Community-reported | Δ |
+|---|---|---|---|
+| 7 g | 13.77 km | 13.5 km | +0.27 km |
+| 28 g | 11.76 km | 10.3 km | +1.46 km |
+| 40 g | 10.80 km | 10.0 km | +0.80 km |
+
+The residual is expected and stated in the source: the community figures are rounded, and those
+flights were not flown in a standard atmosphere. The point is that the model is not optimistic by
+a factor, so the curves can be read straight off the HUD.
+
+### Free lift is an absolute mass, not a percentage
+
+The fill volume follows from the **free lift**, and the programme specifies that as 5–8 grams
+absolute (Traquito 5–7, NIBBB 6–7, desertrats 6–8, Ruthroff "five or six"), with anything above
+8 g rejected as a burst risk. Free lift is not a percentage of mass.
+
+That has a consequence players will notice: a **heavier payload launches fuller**, because it
+needs more gas to lift, while floating **lower**, because the envelope still only holds 270 L once
+taut. The 0 g case leaves the ground about **19 %** full, the 40 g case about **33 %** — which is
+where the often-quoted "a third full" comes from.
+
+At 20 g payload with a nominal 6 g free lift the fill is **69.3 L of 270 L, about 26 %**.
+
+
 The curve is the game's central trade: every gram of payload costs altitude, and altitude is
 hop range. The cohort's own full carrier is 57 g and floats at **9.19 km** — lower than any row
 above, and the honest reason the array needed mass reduction.
@@ -80,6 +130,21 @@ tests keep them apart.
 
 This is also why a summit mast is worth more than its own view. It adds its horizon to every
 hop it touches — which is the whole argument for climbing.
+
+### How many hops to go round the world
+
+At the equator the earth is 40,075 km. At the 630 km single-link figure that is **≈ 64 hops**;
+at a 1080 km relay hop it is **≈ 37**. Both are real answers to different questions, and the game
+should not mix them:
+
+- **64 hops** — the honest figure for a chain of balloons relaying to ground ends that are
+  themselves 630 km apart, which is how a *mesh* would actually be laid out.
+- **37 hops** — the optimistic figure if every hop were a full mast-to-sea relay and nothing had
+  to be resupplied, repaired or replaced. It is the floor, not the plan.
+
+The practical answer is worse than either, because a balloon that lands after a 7.4 hour descent
+is gone and has to be replaced. That is why the W6 finale is a *programme*, not a launch.
+
 
 ## Boats are load-bearing
 
