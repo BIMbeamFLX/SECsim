@@ -421,6 +421,19 @@ invented: no brand, logo, lettering or real place. The only file it loads is the
 `roster/builder.glb` (above) for `mg2r`; without it the taped case plays the shot alone. Nothing
 to add to `credits.json`.
 
+### Intro cabin (round 15, 2026-11-26)
+
+No new files. The cabin set (`apps/web/src/cinematic/scenes/cabin/`) builds its room in code and
+paints its 1024 px atlas on a canvas (`atlas.ts`: wall, carpet, seat cloth, bin doors, curtain,
+signs, safety card; invented motifs, no airline or maker logos). Passengers reuse eight crowd
+figures already in the pipeline and in the credits (`crowd/tee_m`, `blouse_f`, `shirt_m`,
+`jacket_f`, `elder_m`, `tee_f`, `suit_m`, `sundress_f`; CC0 1.0, Quaternius via Poly Pizza),
+seated with their own `sit` clip; every tier loads all eight (about 110 KB each, lod0 for the rig
+and the clip, lod1 for the light mesh), so faces do not repeat row after row. Player and
+neighbour are `roster/builder.glb` with a seat pose built on the rig (`sit.ts`). Without the
+crowd files the seats take mannequins built in code, with the same applause poses; without
+`builder.glb` the figures are left out, as before.
+
 ## Asset round 1 (2026-11-22)
 
 Six groups of built models in `apps/web/public/assets/models/<group>/<set>/` (git-ignored,

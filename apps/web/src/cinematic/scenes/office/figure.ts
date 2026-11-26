@@ -2,7 +2,7 @@
 import { AnimationMixer, type Bone, type Object3D, Quaternion, Vector3 } from 'three';
 import { BUILDER_FILE } from '../../../assets';
 import type { CastMember } from '../../../npc/cast';
-import { buildRidePose } from '../../../player/avatar/pose';
+import { buildRidePose, type RidePose } from '../../../player/avatar/pose';
 import {
   type CharacterModel,
   type CharacterTint,
@@ -57,9 +57,12 @@ function boneMemo(bone: Bone): { save(): void; mark(): void; restore(): void } {
 /**
  * Pose of an intro figure: 'stand' plays idle, 'ride' holds the seated pose built from the
  * skeleton (as on the scooter), 'sit' plays the file's own sit clip (desk typing for the office
- * cast), falling back to 'ride' when the file has none.
+ * cast), falling back to 'ride' when the file has none; a PoseBuilder holds the pose it builds.
  */
-export type FigurePose = 'stand' | 'ride' | 'sit';
+export type FigurePose = 'stand' | 'ride' | 'sit' | PoseBuilder;
+
+/** A set's own seated pose, built from the skeleton in its idle pose (e.g. cabin/sit.ts). */
+export type PoseBuilder = (model: CharacterModel) => RidePose;
 
 /** Load a figure file (a path below the asset base) at a body height. */
 export async function loadFigure(
@@ -89,7 +92,7 @@ export async function loadFigure(
     idle.play();
     mixer.setTime(phase);
     if (pose !== 'stand') {
-      const ride = buildRidePose(model);
+      const ride = typeof pose === 'function' ? pose(model) : buildRidePose(model);
       idle.stop();
       mixer.clipAction(ride.clip).play();
       hipHeightM = ride.hipHeightM;

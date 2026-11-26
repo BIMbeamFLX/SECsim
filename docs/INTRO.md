@@ -1289,7 +1289,7 @@ Handover B of v1 stays (control passes at the Funchal town edge, never taken bac
 | `card` (new) | studio, DOM only | The riddle page `c00`; stays visible, frozen, under any later hold. No 3D, no `waitAll`. |
 | `office` | studio | Comic pass; three Grey Gentlemen (fade parameter); plaque, poster, ceiling haze; ledger; wall switch "VOICE" and the balloon's off state; monitor pages suspended, IT notice, calendar, auto reply; pizza and roller cutter (still for `s13`); printer and zine; badge reader; scarf colleague; lift interior; split and strip panels; camera table keyed by shot id; flash limit in shot 1; lift cue relative to the shot end. |
 | `packing` | studio | `keepOrange`; props hidden while `mg2` draws; final sit; tape and cable tail. |
-| `cabin` | studio | Neighbour v2 and his ellipsis in `s11b`; grey passenger in 2C with fade; bowler and cigar insert; speaker-grille anchor; tray close-up camera; brochure and safety-card insert; biscuits drawn in 2D during `mg3`, 3D tower of 10 after; standing pose (`s19b`); camera table keyed by shot id; route fallbacks for new cabin ids. |
+| `cabin` | studio | Neighbour v2 and his ellipsis in `s11b`; grey passenger in 2C with fade; bowler and cigar insert; speaker-grille anchor; tray close-up camera; brochure and safety-card insert; biscuits drawn in 2D during `mg3`, 3D tower of 10 after; standing pose (`s19b`); camera table keyed by shot id; route fallbacks for new cabin ids. Round 15: a real single-aisle interior and seated crowd figures (13.3). |
 | `zine` (new) | studio, DOM pages over the blurred cabin | Pages `z0` to `z6` as shots with click-advance; back cover reused in `s09b`; viewer exported for later. |
 | `approach` | world | Balloon anchors on the airliner; the collage chosen at the start of `s16`, the `s17` view pre-warmed; magnifier art for `s15`. |
 | `arrival` | world | Act time from the timeline, beats on shot-local time; orange suitcase with tape, cable tail and bat handle; bowler on the belt; DOM frame break at the doors; Gigi's sign with the player's glyph; node box [F]; antenna insert; watch fob insert; `mg5` ring; quote and dissolve in `s26`/`s26b`. |
@@ -1625,10 +1625,10 @@ Open after this round:
 - The zine pages (`z0` to `z6`) and the seat pocket stay printed pages over the blurred cabin.
   They are paper in the story; a 3D zine in the player's hands would need a model and a page
   shader.
-- The cabin is still a studio set drawn by the intro's own renderer: same tone curve, sun,
-  shadows and simple textures as the world, but not the game's sky, fog or post chain, and
-  passengers are simple busts. The bedroom became a built room in round 15 (see "The bedroom
-  set" in chapter 2); it is still drawn by the intro's renderer, not the game's post chain.
+- Bedroom and cabin became built rooms in round 15 (see "The bedroom set" in chapter 2 and
+  section 13.3, with seated passengers). Both are still drawn by the intro's own renderer: same
+  tone curve, sun, shadows and simple textures as the world, but not the game's sky, fog or
+  post chain.
 - The speakers have no balloons any more: who speaks is the name tag in the subtitle box. Lip or
   head motion on the speaking figure would help in the cabin, where both hoods look alike.
 - `s26b` to `s27` is a camera cut inside the same look (film camera to follow camera); a
@@ -1636,3 +1636,57 @@ Open after this round:
 - The shot entries of chapters 2 to 7 in section 4 still describe the comic staging of
   2026-11-22 in their Picture and Build lines.
 - Frame time on the Intel UHD iGPU and the sound of the bridge are not measured.
+
+### 13.3 Cabin interior (round 15, 2026-11-26)
+
+Felix: better interiors for bedroom and cabin. The cabin part (`scenes/cabin/`); it replaces the
+old "simple busts" point.
+
+| Part | Built |
+| --- | --- |
+| Shell (`shell.ts`) | Floor with seat-bay carpet and aisle runner, kick panels, curved lining with a straight window band, one window per row and side (bezel, reveal, glass, shade at a random drop), bins with doors and a lip, a service unit per row (vents, reading lights, call button, lit seat-belt sign), ceiling with light coves, floor path lights, front and rear bulkheads with door posts, galley curtain on a rail and lit EXIT and WC signs. |
+| Seats (`seats.ts`) | Economy triples: cushioned pan, reclined back with headrest cover, plastic rear shell with stowed tray, seat pocket with safety card and magazine, armrests, frame and legs, lap belts on empty seats, lowered trays where a cup stands. Full seats on the rows a camera looks at, a lighter seat elsewhere. |
+| Atlas (`atlas.ts`) | One 1024 px canvas atlas (512 on low): wall grain, carpet, seat cloth, bin doors, curtain, signs, safety card (invented motifs). Painted occlusion in vertex colours, so nothing floats without a shadow map. |
+| Passengers (`people.ts`) | Eight CC0 crowd figures from the world (`assets/models/crowd`) in their own sit clip, tinted per seat, baked into six meshes (three rows on one side of the aisle each, culled on their own, one material): idle sway and breathing, raised hands and the clap of `s19` in the vertex shader. Applause: wrists a hand apart in front of the chest, elbows down, the wrist bend of the sit clip straightened, so the hands meet instead of crossing. They take the sun's shadow and throw none. All eight figures on every tier. Without the files: mannequins built in code, with the same two applause poses. |
+| Player and neighbour (`sit.ts`) | `builder.glb` in a seat pose built on its rig (thighs on the cushion, back on the reclined seat, hands on the lap or the tray) with a slow breath, culled by the bounds of the posed figure. The neighbour keeps the orange hoodie, purple eyes (glow held at 0.9 so the purple survives the tone curve) and paper hat, and sits with his knees close together so none shows on the player's side of the armrest. |
+| Light | The game's tone curve; the sun reaches the cabin only through the port windows (one shadow-casting light, 1024 px map, redrawn only when a figure appears or leaves or the hero shade moves; none on low), hemisphere fill, room environment at a third. |
+| Props | Every cup stands in the recess of its tray picture (`CUP_RECESS`, `cupRecess()`). The `s19` inset of the bowler on seat 2C is a still drawn once at 2.2 s, not a second live view of the cabin. |
+
+Kept: every camera, beat, text and timing; the tray, seat pocket and tin positions the minigames
+and insets use (tests check the tray props against the lowered tray). Seats 3A to 3E are now
+empty: the two-shot cameras of `s11b`, `s11c`, `s13` and `mg4r` look past them.
+
+Budgets (scene only, triangles): room 9.6k (low 8.9k, high 10.1k) in 2 draw calls, glass, shade,
+cups and biscuits 5 more; passengers 16.3k on medium in up to 6 draw calls (light crowd mesh;
+high 25.6k with the full mesh near the cameras; low about 12k, rows 0 to 6 only); each builder
+figure 13.7k in 4 draw calls.
+
+Measured in Chrome headless, 1600×900, `renderer.info` of one studio frame (all panels and any
+shadow pass included). Steady frames after the review fixes (round 15 fix):
+
+| Shot | Medium calls | Medium triangles | Low calls | Low triangles |
+| --- | --- | --- | --- | --- |
+| `s11` | 19 | 42.3k | 19 | 37.2k |
+| `s11p` | 14 | 30.7k | 14 | 27.7k |
+| `s11b`, `s11c` | 21 | 46.4k | 21 | 43.5k |
+| `s13`, `mg4r` | 22 | 46.7k | 22 | 43.7k |
+| `s14` | 11 | 26.0k | 11 | 25.2k |
+| `s16` | 13 | 34.0k | 13 | 33.2k |
+| `s19` (main and still inset) | 25 | 55.2k | 25 | 50.0k |
+| `s19b` | 15 | 34.8k | 16 | 33.2k |
+
+Without the asset files (mannequins, no builder): 10 to 16 calls, 17k to 25k triangles.
+
+Single frames above that: a shadow redraw adds about 40k on medium (room and the two builder
+figures; it now happens only when a figure appears or leaves or the hero shade moves, no longer
+every 0.5 s and at every cut), and the first frame of `s19` also draws its still inset once.
+Worst single frame seen per shot while jumping between shots: 135.6k / 48 calls on medium at the
+start of `s19` (shadow redraw and still capture together), 85.7k elsewhere; low 92.5k at the
+start of `s19` (still capture), 43.7k elsewhere.
+
+Open: the builder figure is the heaviest piece (13.7k each, two or three on screen); a light
+version of it would give the medium tier room for the full crowd mesh near the cameras, and the
+low tier a real saving (low is lighter mainly by having no shadow map, half-size textures and
+fewer rows of people). The window view of chapters 3 and 4 is still the painted plate when the
+approach set does not draw it. Crowd faces near the camera in `s19` are the light crowd mesh on
+medium: coarse but in the style.
