@@ -134,8 +134,8 @@ const PITCH: TalkDef = {
     },
     {
       screen: {
-        title: 'TAM 510,072,000 km² · SAM 148,940,000 km² · SOM 76 km²',
-        sub: 'The planet. The dry part. Funchal.',
+        title: 'TAM 510,072,000\nSAM 148,940,000\nSOM 76',
+        sub: 'In km²: the planet, the dry part, Funchal.',
         art: 'tam',
       },
       beats: [
@@ -219,9 +219,6 @@ const PITCH: TalkDef = {
             confidence: 'high',
           },
         }),
-        say('Gigi', 'Beautiful deck. One question. Who here would trust one server with where they sleep?'),
-        say(M, 'I would. It is my server.'),
-        say('Gigi', "That's the thing with servers. Somebody always trusts them."),
         say('BitBlitBoi', 'What happens when the one server is down?'),
         say(M, 'It will not be down.'),
         say('BitBlitBoi', 'That is a hope, not an answer. I tested hope twice. It failed both runs.'),
@@ -244,8 +241,7 @@ const PITCH: TalkDef = {
             builder: {
               text:
                 '"Null Island" is the cartographers\' name for 0° N 0° E, where missing ' +
-                'coordinates land; a weather buoy (station 13010) is moored there. Station ' +
-                'number: medium.',
+                'coordinates land; a PIRATA weather buoy (station 13010, "Soul") is moored there.',
               confidence: 'high',
             },
           },
@@ -281,12 +277,12 @@ const PITCH: TalkDef = {
         {
           speaker: M,
           text: 'This is very nice. Who is the central server now?',
-          screen: { title: 'MAPSKY. One map.', sub: 'Served from four laptops', art: 'mesh' },
+          screen: { title: 'MAPSKY. One map.', sub: 'Served from the room', art: 'mesh' },
         },
         say('BrainOrb', 'Nobody. That is the feature you just pitched against.'),
         say(M, 'Understood. One central map, on every device. Still one map. Central in my heart.'),
         say('Gigi', 'Verdict. Funding: zero euros. Coffee: unlimited. Servers: twenty-one.'),
-        say(M, 'Deck v48 tonight. Slide nine: how four laptops saved Mapsky. Still pre-seed.'),
+        say(M, 'Deck v48 tonight. Slide nine: how the room saved Mapsky. Still pre-seed.'),
       ],
       builder: {
         text:
@@ -583,7 +579,7 @@ export const MAPSKY_LINES: readonly DailyLine[] = [
   }),
   line('d04', 'toilet', "Toilet? Second floor, 4.2 m north of the stairs. Or 'ahead'. Ahead is less precise.", 'talk', {
     by: null,
-    text: '(A waypoint appears, labelled to the centimetre.)',
+    text: '(He draws it on a napkin. To scale. With a north arrow.)',
   }),
   line('d05', 'wifi-drop', 'Wi-Fi down. Fine. I cached the planet. Zoom level one. Madeira is one pixel.', 'later', {
     by: null,
@@ -651,7 +647,7 @@ export const MAPSKY_LINES: readonly DailyLine[] = [
     by: 'Franchovy',
     text: '(Turns 7-3.) Mapsky: "Unauthorised write. I will re-render."',
   }),
-  line('d26', 'bbq-walk', "Today: 11.3 km, 640 m up. You will say 'nice walk'. I will say: GPX or it did not happen.", 'talk', {
+  line('d26', 'bbq-walk', "Today: 11.3 km, 640 m up. You will say 'nice walk'. I will say: GPX or it did not happen.", 'later', {
     by: null,
     text: '(A blurry photo: "low-resolution evidence".)',
   }),
@@ -664,8 +660,8 @@ export const MAPSKY_LINES: readonly DailyLine[] = [
     text: '(Franchovy steps aside.)',
   }),
   line('d30', 'bbq-friday', "Demo Day question: 'What if your server dies?' Unfair. It only died four times. This week.", 'talk', {
-    by: 'Gigi',
-    text: 'To uptime. Mapsky: "To the next four."',
+    by: null,
+    text: '(Gigi raises a glass: "To uptime." Mapsky: "To the next four.")',
   }),
 ];
 
@@ -673,21 +669,27 @@ export const MAPSKY_LINES: readonly DailyLine[] = [
 export type PoolId = 'before' | 'afterPitch' | 'afterMoney';
 export const MAPSKY_POOLS: Readonly<Record<PoolId, readonly string[]>> = {
   before: ['d01', 'd04', 'd03', 'd28'],
-  afterPitch: ['d24', 'd23', 'd08', 'd26'],
+  afterPitch: ['d24', 'd23', 'd08', 'd04'],
   afterMoney: ['d30', 'd23', 'd03', 'd28'],
 };
 
-/** The texts of a pool, in order. */
+/** A reaction as its own T line: another speaker is named, Mapsky and stage directions not. */
+export function reactionText(reaction: NonNullable<DailyLine['reaction']>): string {
+  return reaction.by === null || reaction.by === M ? reaction.text : `${reaction.by}: ${reaction.text}`;
+}
+
+/** The T lines of a pool, in order: each line, then its reaction on the next press. */
 export function poolLines(pool: PoolId): string[] {
-  return MAPSKY_POOLS[pool].map((id) => {
+  return MAPSKY_POOLS[pool].flatMap((id) => {
     const found = MAPSKY_LINES.find((item) => item.id === id);
     if (!found) throw new Error(`Unknown Mapsky line ${id}`);
-    return found.text;
+    return found.reaction ? [found.text, reactionText(found.reaction)] : [found.text];
   });
 }
 
 /**
- * Mapsky in the cowork courtyard under the pergola, in the aisle east of the long tables,
+ * Mapsky in the cowork courtyard under the pergola, in the aisle east of the long tables, clear
+ * of the lamp beam so his T bubble stays readable from the hacker corner,
  * facing the Demo Day screen (coworkTech.ts). The only suit in the bay: a pitch suit at a
  * pirate cohort. No tint (it would multiply the skin too).
  */
@@ -697,7 +699,7 @@ export const MAPSKY_NPC: NpcDef = {
   model: CAST.office_suit.file,
   heightM: CAST.office_suit.heightM,
   x: 161.5,
-  z: 736.6,
+  z: 739.4,
   facing: -Math.PI / 2,
   lines: poolLines('before'),
 };

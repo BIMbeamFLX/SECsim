@@ -101,7 +101,7 @@ const ART: Record<ArtId, string> = {
     `<ellipse cx="100" cy="75" rx="88" ry="55" fill="${G}"/>` +
       `<path d="M40 50c15-10 25 5 35-5s20 20 15 35-25 10-30 25M120 40c10 15 30 0 40 20s-20 35-30 30" stroke-width="1.5"/>` +
       `<path d="M30 75h140M100 22v106" stroke-width="0.8" stroke-dasharray="2 3"/>` +
-      `<circle cx="78" cy="70" r="9" stroke="${O}" stroke-width="2.5"/>`,
+      `<circle cx="111" cy="60" r="7" stroke="${O}" stroke-width="2.5"/>`,
   ),
   agloe: svg(
     `<path d="M10 120C60 100 80 60 190 40M30 20c20 40 60 70 150 110M100 140V10" stroke="${G}" stroke-width="6"/>` +

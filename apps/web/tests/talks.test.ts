@@ -97,9 +97,21 @@ describe('Mapsky data', () => {
         expect(line, `${pool}:${id}`).toBeDefined();
         expect(line?.wired).toBe('talk');
       }
-      expect(poolLines(pool)).toHaveLength(MAPSKY_POOLS[pool].length);
+      const lines = MAPSKY_POOLS[pool].map((id) => MAPSKY_LINES.find((item) => item.id === id));
+      const expected = lines.reduce((n, line) => n + (line?.reaction ? 2 : 1), 0);
+      expect(poolLines(pool)).toHaveLength(expected);
     }
     expect(MAPSKY_NPC.lines).toEqual(poolLines('before'));
+  });
+
+  it('plays each reaction as the next T line', () => {
+    const before = poolLines('before');
+    expect(before.slice(0, 2)).toEqual([
+      'Welcome to the cowork. 32.648591, -16.908912. I rounded. Sorry.',
+      'BitBlitBoi: He did not round.',
+    ]);
+    expect(before).toContain('Franchovy: Emotionally? Near the grill.');
+    expect(poolLines('afterMoney')[1]).toMatch(/^\(Gigi raises a glass: "To uptime\."/);
   });
 
   it('keeps choice cards answerable and their auto pick valid', () => {

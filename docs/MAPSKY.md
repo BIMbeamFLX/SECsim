@@ -71,7 +71,7 @@ order (speaker: line), Builder note (optional fold, fact and confidence).
    - Mapsky: "No sync conflicts. There is nobody else to conflict with. This is called peace."
    - Jin: "One fan. Write that down. That is the whole risk register."
    - Builder: web maps start at zoom 0 with the world in one 256 px tile. Confidence: high.
-4. **TAM 510,072,000 km² · SAM 148,940,000 km² · SOM 76 km²** *(the planet, the dry part, Funchal)*
+4. **TAM 510,072,000 / SAM 148,940,000 / SOM 76** (three lines) *(in km²: the planet, the dry part, Funchal)*
    - Mapsky: "Total addressable market: the planet. Including the sea. Boats also get lost."
    - Mapsky: "Serviceable market: the land. Obtainable market: Funchal. Today: this room."
    - Mapsky: "Next year: this room plus the courtyard. You see the curve. A hockey stick. Downhill."
@@ -103,9 +103,6 @@ order (speaker: line), Builder note (optional fold, fact and confidence).
    - Mapsky: "Slide eight. Thank you. Questions. Please only questions with coordinates."
 
 **Q&A** (screen stays on slide 8)
-- Gigi: "Beautiful deck. One question. Who here would trust one server with where they sleep?"
-- Mapsky: "I would. It is my server."
-- Gigi: "That's the thing with servers. Somebody always trusts them."
 - BitBlitBoi: "What happens when the one server is down?"
 - Mapsky: "It will not be down."
 - BitBlitBoi: "That is a hope, not an answer. I tested hope twice. It failed both runs."
@@ -128,17 +125,17 @@ at 0°, 0°)
 - Franchovy: "One kettle against your whole business. I would rethink the business, not the kettle."
 - Mapsky: "We are now at zero, zero. Null Island. Population: my startup."
 - Builder: "Null Island" is the cartographers' name for 0° N 0° E, where missing coordinates land;
-  a weather buoy (station 13010) is moored there. Confidence: high (station number: medium).
+  a PIRATA weather buoy (station 13010, "Soul") is moored there. Confidence: high.
 
 **Half-win** (choice card "Who has a copy?", any answer works; LGTM picks itself after 20 s)
 - (1) Shadrach: "Old copy. Funchal, zoom 16, last summer. The bay has not moved since. I checked."
 - (2) BitBlitBoi: "Tiles come from four laptops now. Unplug one. Still there. Unplug two. Still there."
 - (3) LGTM: "LGTM. Served. Merged. The bay is upside down. The room votes it fine."
-- then Mapsky: "This is very nice. Who is the central server now?"
+- then Mapsky: "This is very nice. Who is the central server now?" (screen: "Served from the room")
 - BrainOrb: "Nobody. That is the feature you just pitched against."
 - Mapsky: "Understood. One central map, on every device. Still one map. Central in my heart."
 - Gigi: "Verdict. Funding: zero euros. Coffee: unlimited. Servers: twenty-one."
-- Mapsky: "Deck v48 tonight. Slide nine: how four laptops saved Mapsky. Still pre-seed."
+- Mapsky: "Deck v48 tonight. Slide nine: how the room saved Mapsky. Still pre-seed."
 
 ## 3 Talk, W2 Tuesday talks: "X MARKS THE MONEY" (10 slides)
 
@@ -259,7 +256,7 @@ ANNEX". Offered after the pitch. Russian words: "Nu" (4), "Davai" (6).
 |---|---|---|---|---|
 | d01 | cowork-enter | "Welcome to the cowork. 32.648591, -16.908912. I rounded. Sorry." | BitBlitBoi: "He did not round." | talk pool |
 | d03 | decentralised | "Decentralised is fine. Every user decides alone, freely, to use my server." | (Gigi writes it on the quotes board at number one.) | talk pool |
-| d04 | toilet | "Toilet? Second floor, 4.2 m north of the stairs. Or 'ahead'. Ahead is less precise." | (A waypoint appears, labelled to the centimetre.) | talk pool |
+| d04 | toilet | "Toilet? Second floor, 4.2 m north of the stairs. Or 'ahead'. Ahead is less precise." | (He draws it on a napkin. To scale. With a north arrow.) | talk pool |
 | d05 | wifi-drop | "Wi-Fi down. Fine. I cached the planet. Zoom level one. Madeira is one pixel." | (One orange pixel. He zooms in. It stays one pixel.) | later |
 | d08 | tt-rollcall | "I do not play table tennis. I model it. The ball is a point. The table is a small country." | (He loses 11 to 0 and logs it as "survey complete".) | talk pool |
 | d09 | tt-edge | "Edge ball. Technically a border dispute. I accept the ruling of whoever holds the ball." | Mapsky: "Historically accurate." | later |
@@ -278,22 +275,23 @@ ANNEX". Offered after the pitch. Russian words: "Nu" (4), "Davai" (6).
 | d23 | outage-local | "A lady told me: uphill is Monte, downhill is the sea. A two-tile map. Nobody here gets lost." | — | talk pool |
 | d24 | outage-end | "Server is back. 41 minutes downtime. In which I knew exactly where I was. Unrelated." | BitBlitBoi: "Very unrelated." Mapsky: "Do not trace it." | talk pool |
 | d25 | bbq-grill | "Grill grid twelve by eight. Every sausage has a tile ID. Nobody move tile 7-3." | Franchovy turns 7-3. Mapsky: "Unauthorised write. I will re-render." | later |
-| d26 | bbq-walk | "Today: 11.3 km, 640 m up. You will say 'nice walk'. I will say: GPX or it did not happen." | (A blurry photo: "low-resolution evidence".) | talk pool |
+| d26 | bbq-walk | "Today: 11.3 km, 640 m up. You will say 'nice walk'. I will say: GPX or it did not happen." | (A blurry photo: "low-resolution evidence".) | later (no Walk yet) |
 | d28 | smalltalk | "How am I? Here. To six decimals. Otherwise good, thank you. And you, roughly where are you?" | Franchovy: "Emotionally? Near the grill." | talk pool |
 | d29 | waterfight | "Range seven metres. I mapped every dry zone on this beach. There is one. Behind Franchovy." | (Franchovy steps aside.) | later |
-| d30 | bbq-friday | "Demo Day question: 'What if your server dies?' Unfair. It only died four times. This week." | Gigi: "To uptime." Mapsky: "To the next four." | talk pool |
+| d30 | bbq-friday | "Demo Day question: 'What if your server dies?' Unfair. It only died four times. This week." | (Gigi raises a glass: "To uptime." Mapsky: "To the next four.") | talk pool |
 
-T pools (the NPC system cycles them in order; round 19 swaps the pool by talk progress):
+T pools (the NPC system cycles them in order; round 19 swaps the pool by talk progress). A
+reaction plays as the next T press, "Speaker: text"; stage directions and Mapsky's own stay bare:
 - `before`: d01, d04, d03, d28.
-- `afterPitch`: d24, d23, d08, d26.
+- `afterPitch`: d24, d23, d08, d04.
 - `afterMoney`: d30, d23, d03, d28.
 
 d18 changed "Frankfurt" to "one data centre" (W2 canon, no real city as his host).
 
 ## 5 Built (round 19)
 
-- **Where he stands:** cowork courtyard under the pergola, x 161.5, z 736.6, in the aisle east of
-  the long tables, facing the Demo Day screen (`MAPSKY_NPC`). Figure: `CAST.office_suit`, the
+- **Where he stands:** cowork courtyard under the pergola, x 161.5, z 739.4, in the aisle east of
+  the long tables, clear of the hanging lamps so his T bubble stays readable, facing the Demo Day screen (`MAPSKY_NPC`). Figure: `CAST.office_suit`, the
   only suit in the bay, no tint. He joins the NPC list in `game.ts`, not in `npc/data.ts`.
 - **Talks:** E within 2.5 m offers the first talk not yet seen or skipped: pitch, then money;
   none after both. While a story beat plays nothing is offered. A slide overlay opens: 16:9 white
