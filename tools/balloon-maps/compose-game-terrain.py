@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from tools.bake.collage import layout  # noqa: E402
-from tools.bake.collage.real import load_real, place_patches  # noqa: E402
+from tools.bake.collage.real import fix_summits, load_real, place_patches  # noqa: E402
 from tools.bake.geo import Projection  # noqa: E402
 
 CELL = layout.CELL_M
@@ -57,6 +57,17 @@ def main() -> None:
     with httpx.Client(timeout=60.0, headers={"User-Agent": "SECsim-balloon-maps"}) as client:
         real = load_real(client, ROOT / ".cache", PROJ)
     print(f"real raster {real.h.shape[1]} x {real.h.shape[0]} at {real.cell:.0f} m")
+
+    # The bake smooths Terrarium's step bands near the peaks and lifts the highest node to the OSM
+    # elevation, because Terrarium flattens summits. Skipping it put Ruivo at 1815 m instead of
+    # 1862 m, which is a 47 m error in every link budget that starts there. This runs the bake's own
+    # function rather than reimplementing it.
+    report = fix_summits(real, PROJ)
+    for nr, rep in report.items():
+        print(
+            f"  summit {nr}: raster {rep['raster_max_150m_before_m']:.1f} m -> "
+            f"{rep['after_m']:.1f} m (OSM {rep['target_osm_m']:.0f} m)"
+        )
 
     # Compose: sea everywhere, then each patch's real terrain pasted at its game position.
     out = np.full((rows, cols), -50.0, dtype=np.float32)

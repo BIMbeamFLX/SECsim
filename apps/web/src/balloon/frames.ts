@@ -108,6 +108,22 @@ export function gameToLonLat(local: Local, patch: PatchName): { lon: number; lat
   return toLonLat(real.x, real.z);
 }
 
+/**
+ * Measured positions of the two summits in the GAME frame, metres.
+ *
+ * These are not lat/lon: they are read off the composed game-frame heightfield at the highest node
+ * of the summit patch, after the bake's `fix_summits` has lifted Terrarium's flattened peaks to OSM
+ * elevation. Ruivo reads 1861.3 m here and Arieiro 1815.9 m, within a metre of their OSM heights.
+ *
+ * Use these for anything that has to stand on the summit in the game. Translating the real lat/lon
+ * through the patch offset gets you within ~85 m, which on a 1:1 ridge is the difference between the
+ * top and a slope.
+ */
+export const GAME_SUMMITS = {
+  ruivo: { x: -2625, z: -7675, heightM: 1861.3 },
+  arieiro: { x: -1225, z: -5075, heightM: 1815.9 },
+} as const;
+
 /** Straight-line distance between two local positions, metres. */
 export function distanceM(a: Local, b: Local): number {
   return Math.hypot(a.x - b.x, a.z - b.z);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  GAME_SUMMITS,
   GLOBAL_RADIUS_M,
   ORIGIN,
   PATCH_OFFSETS,
@@ -129,6 +130,34 @@ describe('the collage moves the island', () => {
     const summit = PATCH_OFFSETS.summit;
     const airport = PATCH_OFFSETS.airport;
     expect(summit.x).not.toBe(airport.x);
+  });
+});
+
+describe('measured game-frame summits', () => {
+  it('carries the heights the bake actually produces, not the OSM ones', () => {
+    // From the composed heightfield after fix_summits. Within a metre of OSM, and deliberately not
+    // rounded to it: 1861.3 is what the game has, 1862 is what the mountain is.
+    expect(GAME_SUMMITS.ruivo.heightM).toBeCloseTo(1861.3, 1);
+    expect(GAME_SUMMITS.arieiro.heightM).toBeCloseTo(1815.9, 1);
+    expect(GAME_SUMMITS.ruivo.heightM).toBeLessThan(1862);
+    expect(GAME_SUMMITS.arieiro.heightM).toBeLessThan(1818);
+  });
+
+  it('puts the summits where the patch offset alone would miss by ~85 m', () => {
+    // Translating the real lat/lon through the summit patch offset lands near the peak but not on
+    // it: on a 1:1 ridge that is the difference between the top and a slope.
+    const ruivoReal = toLocal(RUIVO.lon, RUIVO.lat);
+    const ruivoViaOffset = toGame(ruivoReal, 'summit');
+    const miss = distanceM(ruivoViaOffset, GAME_SUMMITS.ruivo);
+    expect(miss).toBeGreaterThan(50);
+    expect(miss).toBeLessThan(250);
+  });
+
+  it('keeps the two summits apart by the ridge length, not by the real one', () => {
+    const ridge = distanceM(GAME_SUMMITS.ruivo, GAME_SUMMITS.arieiro) / 1000;
+    // The PR1 ridge is about 5.3 km in reality; the game compresses the island, so this is shorter.
+    expect(ridge).toBeGreaterThan(2);
+    expect(ridge).toBeLessThan(4);
   });
 });
 
