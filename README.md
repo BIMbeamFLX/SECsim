@@ -76,7 +76,9 @@ corepack pnpm dev                                          # http://localhost:51
 - URL parameters: `?quality=low|medium|high`, `?time=14.4` (solar time in hours),
   `?layers=sky,terrain,sea` (only these layers), `?photo=x,y,z,lookX,lookY,lookZ[,fov]`
   (free camera), `?hud=0`, `?post=0` (no post-processing), `?world=fixture`,
-  `?intro=0|1` (skip or force the intro).
+  `?intro=0|1` (skip or force the intro), `?debug=1` (FPS and altitude in the HUD).
+- In the game: `Esc` opens the menu (Controls, Settings, Credits & data sources) and pauses,
+  `C` opens the credits, `H` shows or hides the key hints.
 - Intro: the opening cinematic (2:45, `docs/INTRO.md`) plays on the first visit, then never
   again (`localStorage['secsim.intro.v1'] = 'seen'`). `?intro=1` forces it, `?intro=0` never
   plays it, `?introgate=0` starts without the "Press any key" screen, `?audio=0` starts muted.
@@ -87,6 +89,7 @@ corepack pnpm dev                                          # http://localhost:51
   draw calls, total and per layer), `teleport(nr)`, `teleportTo(x, z)`, `setTime(h)`,
   `setQuality(tier)`, `setView({ yaw, pitch, distance })`,
   `photo({ x, y, z, lookX, lookY, lookZ, fov })`, `photo(null)`, `hideHud(true)`,
+  `menu.{open, close, state}`,
   `layerInfo(name)`, `npcs()`, `avatar()` and `scooter.{mount, dismount, getState, teleportTo,
   drive}`. Example wide shot: `__secsim.photo({x:300,y:700,z:2600,lookX:0,lookY:60,lookZ:-600})`.
 - Client structure: `apps/web/ARCHITECTURE.md`. World data format: `docs/WORLD-FORMAT.md`.

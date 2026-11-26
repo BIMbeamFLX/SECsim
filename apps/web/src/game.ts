@@ -52,6 +52,7 @@ import {
   retainPrograms,
 } from './render/warmup';
 import { createHud, joinHints } from './ui/hud';
+import type { MenuState, MenuTab } from './ui/menu';
 import { type LoadProgress, stepShare, yieldToPaint } from './ui/progress';
 import { createRng } from './util/random';
 import { createVehicles, type ScooterDebugApi } from './vehicles';
@@ -122,6 +123,8 @@ export interface GameOptions {
   appBaseUrl?: string;
   /** False leaves out the walking locals (?passersby=0); default true. */
   passersby?: boolean;
+  /** True shows FPS and altitude in the HUD (?debug=1); default: the menu's remembered switch. */
+  stats?: boolean;
   /** Reports loading steps until the first frame can render without stalls. */
   onProgress?: LoadProgress;
 }
@@ -181,6 +184,8 @@ export interface Game {
   photo(pose: PhotoPose | null): boolean;
   /** Hide or show the HUD. */
   hideHud(hidden: boolean): void;
+  /** The pause menu: open(tab?) is false while the intro, a minigame or the lock-in runs. */
+  menu: { open(tab?: MenuTab): boolean; close(): void; state(): MenuState };
   /** Switch the quality tier; rebuilds all layers. */
   setQuality(quality: Quality): Promise<void>;
   /** Get a tier ready ahead while the current one renders, so setQuality to it is faster. */
@@ -371,10 +376,22 @@ export async function createGame(
   // The HUD names the nearest place by the distance to its marker, not to its OSM point.
   const markedPlaces = data.locations.map((l) => ({ ...l, ...placeMarker(l, placeGround) }));
   const hudData = { ...data, locations: markedPlaces };
+  /** False until the world stands: the menu stays shut while the intro covers the loading. */
+  let ready = false;
   const hud = createHud(hudContainer, hudData, `${options.appBaseUrl ?? assetBase}credits.json`, {
     onSkipHour: () => {
       if (!cinematic) game.setTime(ctx.time.hours + 1);
     },
+    // Esc belongs to the intro, the table and the lock-in while they run.
+    menuBlocked: () =>
+      !ready || cinematic !== null || hudHidden || minigames.active || lockin.active,
+    settings: {
+      quality: () => ctx.quality,
+      setQuality: (quality) => game.setQuality(quality),
+      sfxMuted: () => minigames.muted,
+      setSfxMuted: (muted) => minigames.setMuted(muted),
+    },
+    stats: options.stats,
   });
   const npcs = createNpcSystem({
     scene,
@@ -705,6 +722,15 @@ export async function createGame(
       return;
     }
 
+    if (hud.menuOpen) {
+      // The menu pauses the island: the last view stays, keys and time stand still.
+      input.consume();
+      vehicles.setKeysEnabled(false);
+      post.render(0);
+      requestAnimationFrame(frame);
+      return;
+    }
+
     const raw = input.consume();
     const busy =
       !cinematic &&
@@ -760,10 +786,14 @@ export async function createGame(
         story.talkHint(npcs.hint()),
       ),
       objective: story.objective(),
+      heading: rig.forward(),
     });
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
+  ready = true;
+  // The key hints count their seconds from now, not from the start of the loading.
+  hud.setCompact(false);
 
   const cinematicHost: CinematicHost = {
     scene,
@@ -773,6 +803,7 @@ export async function createGame(
     heightAt: ctx.heightAt,
     setCinematic(control: CinematicControl | null): void {
       cinematic = control;
+      if (control) hud.closeMenu();
       hudContainer.style.visibility = control || hudHidden ? 'hidden' : '';
       showMarkers();
       if (control) return;
@@ -852,8 +883,14 @@ export async function createGame(
       rig.setPhoto(pose);
       return true;
     },
+    menu: {
+      open: (tab) => hud.openMenu(tab),
+      close: () => hud.closeMenu(),
+      state: () => ({ ...hud.menu }),
+    },
     hideHud(hidden: boolean): void {
       hudHidden = hidden;
+      if (hidden) hud.closeMenu();
       ctx.labelsHidden = hidden;
       hudContainer.style.visibility = hidden || cinematic ? 'hidden' : '';
     },

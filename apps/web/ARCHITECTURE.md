@@ -367,6 +367,8 @@ Shader helpers: `render/noise.glsl.ts` (hash, noise, fbm, triplanar), `render/sh
   `layers[name] = { triangles, drawCalls, objects }` (main pass, visible and inside the frustum).
 - `teleport(nrOrName)`, `teleportTo(x, z)`, `setTime(hours)`, `setQuality(tier)`, `hideHud(bool)`
   (HUD, place labels and NPC name tags).
+- `menu.open(tab?)` (`'controls'`, `'settings'`, `'credits'`; false while blocked),
+  `menu.close()`, `menu.state()`.
 - `layerInfo(name)`: objects of a layer with triangles and draw calls; `npcs()`, `avatar()`:
   state of the NPCs and of the player figure.
 - `scooter.mount()`, `scooter.dismount()`, `scooter.getState()`,
@@ -392,8 +394,34 @@ Shader helpers: `render/noise.glsl.ts` (hash, noise, fbm, triplanar), `render/sh
 - `?island=real` shows the real island instead of the collage (comparison shots).
 - `?time=15.5`, `?quality=low|medium|high`, `?world=fixture`, `?hud=0`, `?post=0`,
   `?photo=x,y,z,lookX,lookY,lookZ[,fov]` (start with the free camera), `?intro=0|1`.
+- `?debug=1` shows FPS, altitude and speed in the HUD (also a switch in the menu).
 - `?intro=1` forces the intro, `?intro=0` never plays it, `?introgate=0` skips its start screen,
   `?audio=0` starts it muted. `photo`, `layers`, `hud`, `world`, `time` and WebDriver skip it.
+
+## HUD and menu (`src/ui`)
+
+One look for everything on the play screen: the tokens in `style.css` (`--ui-*`: ink panels, a
+paper line, orange as the only accent, one font scale, 44 px touch targets) and the shared
+`.hud-panel` and `.ui-key` (key cap) classes in `ui/hud.css`. The shelf, the story's subtitle
+and toast and the warnings use the same tokens.
+
+- **Slots** (`ui/slots.ts`): the HUD builds flex containers (top left, top right, top centre,
+  bottom centre); other modules put their panels in with `hudSlot(container, name)`, so the
+  subtitle stacks above the prompt instead of sharing its pixels.
+- **Goal chip** (top left): compass needle (`needleDeg`, relative to the camera), "Goal" or
+  "Nearby", the distance; the speed while riding. FPS, altitude and speed only with `?debug=1`
+  or the menu's "Performance readout".
+- **Key hints** (top right, `ui/controls.ts`): at most five key caps for the way you move now;
+  they fade after 14 s, come back for 8 s when you mount or get off, `H` pins or hides them.
+  Prompt lines such as `E: ride scooter` are drawn with a key cap (`parseHints`).
+- **Menu** (`ui/menu.ts`): `Esc` or the menu button; tabs Controls, Settings (quality tier,
+  sound effects, performance readout) and Credits & data sources. `C` opens Credits directly.
+  The island stands still while it is open (the frame loop only redraws). It stays shut while
+  the intro, the table or the lock-in own `Esc` (`menuBlocked` in `game.ts`). The quality chosen
+  there is remembered (`secsim.quality.v1`); `?quality=` wins over it.
+- **Attribution**: the play screen keeps the small "© OpenStreetMap contributors" chip (ODbL
+  asks for a visible notice wherever the map shows); a click opens Credits, which holds the
+  full line of `meta.sources`, the link to openstreetmap.org/copyright and `credits.json`.
 
 ## Cinematic (`src/cinematic`)
 

@@ -89,7 +89,7 @@ export interface StoryDirector {
   standGigi(spot: GroundPoint & { facing: number }): void;
   update(dt: number, player: StoryPlayer, cinematic: boolean): void;
   /** Active objective with its distance, for the HUD; null if none. */
-  objective(): { text: string; distanceM: number } | null;
+  objective(): { text: string; distanceM: number; x?: number; z?: number } | null;
   /** Hint line for the HUD prompt slot, or null. */
   prompt(): string | null;
   /** Subject the camera should frame now, or null: the player owns the view. */
@@ -315,12 +315,12 @@ export function createStoryDirector(
       }
       if (chain.phase === 'beat') playBeat(dt);
     },
-    objective(): { text: string; distanceM: number } | null {
+    objective(): { text: string; distanceM: number; x?: number; z?: number } | null {
       const def = chain.active;
       if (chain.phase !== 'active' || !def) return null;
       const target = resolve(def.target);
       const distanceM = target ? Math.hypot(player.x - target.x, player.z - target.z) : NaN;
-      return { text: def.text, distanceM };
+      return { text: def.text, distanceM, x: target?.x, z: target?.z };
     },
     prompt: () => hintText,
     shot: () => shot,

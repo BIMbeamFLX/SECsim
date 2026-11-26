@@ -1,0 +1,139 @@
+/** Every key of the game in one place: the short hints on screen and the full list in the menu. */
+import { TRAILER_KEY_LABEL } from '../vehicles/config';
+
+/** One control: the key caps to press and what they do. */
+export interface KeyHint {
+  keys: string[];
+  label: string;
+}
+
+/** A headed group of controls on the menu's Controls page. */
+export interface ControlGroup {
+  heading: string;
+  hints: KeyHint[];
+}
+
+/** Keys the HUD and the menu listen to. */
+export const UI_KEYS = {
+  menu: 'Escape',
+  menuLabel: 'Esc',
+  credits: 'KeyC',
+  creditsLabel: 'C',
+  hints: 'KeyH',
+  hintsLabel: 'H',
+  skipHour: 'KeyN',
+  skipHourLabel: 'N',
+} as const;
+
+/** The few keys worth showing while playing: how to move right now, and where the rest is. */
+export function keyHints(riding: boolean): KeyHint[] {
+  const move: KeyHint[] = riding
+    ? [
+        { keys: ['W', 'S'], label: 'throttle, brake' },
+        { keys: ['A', 'D'], label: 'steer' },
+        { keys: ['Shift'], label: 'boost' },
+        { keys: [TRAILER_KEY_LABEL], label: 'trailer' },
+      ]
+    : [
+        { keys: ['W', 'A', 'S', 'D'], label: 'walk' },
+        { keys: ['Shift'], label: 'sprint' },
+        { keys: ['Drag'], label: 'look' },
+      ];
+  return [...move, { keys: [UI_KEYS.menuLabel], label: 'menu' }];
+}
+
+/** The complete list of controls, grouped for the menu. */
+export function controlGroups(): ControlGroup[] {
+  return [
+    {
+      heading: 'On foot',
+      hints: [
+        { keys: ['W', 'A', 'S', 'D'], label: 'Walk (arrow keys work too)' },
+        { keys: ['Shift'], label: 'Sprint' },
+        { keys: ['E'], label: 'Ride the scooter, play, enter' },
+        { keys: ['T'], label: 'Talk to whoever is near' },
+      ],
+    },
+    {
+      heading: 'On the scooter',
+      hints: [
+        { keys: ['W', 'S'], label: 'Throttle and brake' },
+        { keys: ['A', 'D'], label: 'Steer' },
+        { keys: ['Shift'], label: 'Boost' },
+        { keys: ['E'], label: 'Get off' },
+        { keys: [TRAILER_KEY_LABEL], label: 'Hitch or drop the trailer' },
+      ],
+    },
+    {
+      heading: 'Camera',
+      hints: [
+        { keys: ['Drag'], label: 'Look around' },
+        { keys: ['L'], label: 'Lock the mouse to look' },
+        { keys: ['Wheel'], label: 'Zoom' },
+      ],
+    },
+    {
+      heading: 'Everywhere',
+      hints: [
+        { keys: [UI_KEYS.menuLabel], label: 'Menu (pauses the island)' },
+        { keys: [UI_KEYS.hintsLabel], label: 'Show or hide the key hints' },
+        { keys: [UI_KEYS.creditsLabel], label: 'Credits and data sources' },
+        { keys: [UI_KEYS.skipHourLabel], label: 'Hyperfocus: skip one hour' },
+        { keys: ['M'], label: 'Sound on or off (at the table)' },
+      ],
+    },
+  ];
+}
+
+/** A hint line split into its key and its text; key is null for a plain sentence. */
+export interface HintPart {
+  key: string | null;
+  text: string;
+}
+
+const KEY_PREFIX = /^([A-Z0-9]|Space|Esc|Shift|Enter|Tab)(?: \/ ([A-Z0-9]))?:\s+(.+)$/;
+
+/**
+ * Split a prompt line such as "E: ride scooter   T: talk to Gigi" into its hints, each with
+ * the key it names ("E", "T"); text without a leading key stays whole.
+ */
+export function parseHints(line: string): HintPart[] {
+  return line
+    .split(/\s{3,}/)
+    .map((part) => part.trim())
+    .filter((part) => part !== '')
+    .map((part) => {
+      const match = KEY_PREFIX.exec(part);
+      if (!match) return { key: null, text: part };
+      const key = match[2] ? `${match[1]} / ${match[2]}` : match[1];
+      return { key, text: match[3] };
+    });
+}
+
+/** Where the key hints stand: timed, pinned by the player or hidden by the player. */
+export interface HintClock {
+  mode: 'auto' | 'pinned' | 'hidden';
+  /** In auto mode the hints show until this time, milliseconds. */
+  untilMs: number;
+}
+
+/** Seconds the hints show at the start and after the way of moving changes. */
+export const HINTS_SHOW_S = 14;
+export const HINTS_RESHOW_S = 8;
+
+/** True while the key hints show. */
+export function hintsVisible(clock: HintClock, nowMs: number): boolean {
+  if (clock.mode === 'pinned') return true;
+  return clock.mode === 'auto' && nowMs < clock.untilMs;
+}
+
+/** The hints key: hide them if they show, otherwise pin them. */
+export function toggleHints(clock: HintClock, nowMs: number): HintClock {
+  return { mode: hintsVisible(clock, nowMs) ? 'hidden' : 'pinned', untilMs: 0 };
+}
+
+/** Show the hints again for a while (new way of moving); a player's own choice stays. */
+export function reshowHints(clock: HintClock, nowMs: number, seconds = HINTS_RESHOW_S): HintClock {
+  if (clock.mode !== 'auto') return clock;
+  return { mode: 'auto', untilMs: Math.max(clock.untilMs, nowMs + seconds * 1000) };
+}

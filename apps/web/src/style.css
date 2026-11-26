@@ -1,11 +1,46 @@
+/*
+ * UI tokens: one palette, one font scale and one panel look for the HUD, the menu, the shelf
+ * and every prompt. Ink-dark panels with a paper line and Bitcoin orange as the only accent,
+ * after the intro comic.
+ */
+:root {
+  --ui-ink: #0d1017;
+  --ui-panel: rgb(13 16 23 / 80%);
+  --ui-panel-solid: #121722;
+  --ui-raised: rgb(244 236 219 / 8%);
+  --ui-line: rgb(244 236 219 / 24%);
+  --ui-paper: #f4ecdb;
+  --ui-text: #f6f2e8;
+  --ui-dim: rgb(246 242 232 / 70%);
+  --ui-orange: #f7931a;
+  --ui-orange-soft: rgb(247 147 26 / 16%);
+  --ui-link: #9fc5ff;
+  --ui-warn: #ffd27a;
+  --ui-radius: 10px;
+  --ui-radius-s: 6px;
+  --ui-gap: 8px;
+  --ui-edge: 14px;
+  --ui-shadow: 0 2px 0 rgb(0 0 0 / 55%), 0 10px 26px rgb(0 0 0 / 30%);
+  --ui-blur: blur(8px) saturate(1.2);
+  --ui-fs-xs: 11px;
+  --ui-fs-s: 12.5px;
+  --ui-fs-m: 14px;
+  --ui-fs-l: 16px;
+  --ui-fs-xl: 24px;
+  --ui-font: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --ui-font-display: 'Bangers', 'Comic Neue', 'Trebuchet MS', system-ui, sans-serif;
+  /* Smallest comfortable touch target. */
+  --ui-touch: 44px;
+}
+
 html,
 body {
   margin: 0;
   height: 100%;
   overflow: hidden;
   background: #0b1320;
-  color: #f2f4f7;
-  font: 13px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: var(--ui-text);
+  font: var(--ui-fs-m) / 1.4 var(--ui-font);
 }
 
 #scene {
@@ -20,100 +55,6 @@ body {
   position: fixed;
   inset: 0;
   pointer-events: none;
-}
-
-.hud-panel {
-  position: absolute;
-  padding: 6px 10px;
-  border-radius: 6px;
-  background: rgb(8 14 24 / 55%);
-  white-space: pre;
-  font-variant-numeric: tabular-nums;
-}
-
-.hud-status {
-  top: 12px;
-  left: 12px;
-}
-
-.hud-help {
-  top: 12px;
-  right: 12px;
-  opacity: 0.8;
-}
-
-.hud-credits {
-  right: 12px;
-  bottom: 10px;
-  max-width: 70vw;
-  font-size: 11px;
-  white-space: normal;
-  opacity: 0.85;
-}
-
-.hud-credits-button,
-.credits-view button {
-  pointer-events: auto;
-  padding: 1px 8px;
-  border: 1px solid rgb(242 244 247 / 45%);
-  border-radius: 4px;
-  background: rgb(8 14 24 / 70%);
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-.credits-view {
-  position: absolute;
-  top: 6vh;
-  left: 50%;
-  box-sizing: border-box;
-  width: min(760px, 92vw);
-  max-height: 88vh;
-  padding: 16px 22px;
-  overflow-y: auto;
-  transform: translateX(-50%);
-  border-radius: 8px;
-  background: rgb(8 14 24 / 92%);
-  pointer-events: auto;
-  user-select: text;
-}
-
-.credits-view[hidden] {
-  display: none;
-}
-
-.credits-view > button {
-  float: right;
-}
-
-.credits-view h2 {
-  margin: 0 0 8px;
-  font-size: 18px;
-}
-
-.credits-view h3 {
-  margin: 14px 0 4px;
-  font-size: 13px;
-  color: #f7931a;
-}
-
-.credits-view ul {
-  margin: 0;
-  padding-left: 18px;
-}
-
-.credits-view li {
-  margin-bottom: 5px;
-}
-
-.credits-view a {
-  color: #9fc5ff;
-}
-
-.credits-note {
-  opacity: 0.75;
-  font-size: 12px;
 }
 
 #overlay {
@@ -133,5 +74,5 @@ body {
 }
 
 #overlay a {
-  color: #f7931a;
+  color: var(--ui-orange);
 }

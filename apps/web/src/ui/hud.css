@@ -1,0 +1,301 @@
+/* The play-screen HUD. Tokens live in style.css (:root). */
+
+/* The shared panel: every chip, prompt, toast and card is one of these. */
+.hud-panel {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border: 1.5px solid var(--ui-line);
+  border-radius: var(--ui-radius);
+  background: var(--ui-panel);
+  box-shadow: var(--ui-shadow);
+  backdrop-filter: var(--ui-blur);
+  color: var(--ui-text);
+  font-size: var(--ui-fs-m);
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A key cap, as printed on a keyboard. */
+.ui-key {
+  display: inline-block;
+  box-sizing: border-box;
+  min-width: 22px;
+  padding: 1px 6px;
+  border: 1.5px solid var(--ui-ink);
+  border-radius: 5px;
+  background: var(--ui-paper);
+  box-shadow: 0 2px 0 rgb(0 0 0 / 60%);
+  color: var(--ui-ink);
+  font-size: var(--ui-fs-s);
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.ui-key + .ui-key {
+  margin-left: 3px;
+}
+
+/* Slots: corners and the bottom centre stack; children flow, so nothing overlaps. */
+.hud-slot {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-gap);
+}
+
+.hud-slot > .hud-panel {
+  position: static;
+}
+
+.hud-top-left {
+  top: var(--ui-edge);
+  left: var(--ui-edge);
+  align-items: flex-start;
+  max-width: min(420px, 42vw);
+}
+
+.hud-top-right {
+  top: var(--ui-edge);
+  right: var(--ui-edge);
+  flex-direction: row-reverse;
+  align-items: flex-start;
+  max-width: 50vw;
+}
+
+.hud-top {
+  top: 15%;
+  left: 50%;
+  align-items: center;
+  width: min(520px, 80vw);
+  transform: translateX(-50%);
+}
+
+.hud-bottom {
+  bottom: 84px;
+  left: 50%;
+  align-items: center;
+  /* Leaves the tech stack card (bottom left) free on a wide screen. */
+  width: clamp(300px, calc(100vw - 780px), 720px);
+  transform: translateX(-50%);
+}
+
+.hud-goal[hidden],
+.hud-speed[hidden],
+.hud-stats[hidden],
+.hud-prompt[hidden],
+.hud-say[hidden],
+.hud-toast[hidden] {
+  display: none;
+}
+
+/* Goal chip: a compass needle, a small label, the goal and how far it is. */
+.hud-goal {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 7px 14px 7px 8px;
+}
+
+.hud-compass {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border: 1.5px solid var(--ui-orange);
+  border-radius: 50%;
+  background: var(--ui-orange-soft);
+  color: var(--ui-orange);
+}
+
+.hud-compass svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.hud-goal-label {
+  color: var(--ui-orange);
+  font-size: var(--ui-fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.hud-goal-text {
+  font-size: var(--ui-fs-m);
+  font-weight: 600;
+}
+
+.hud-goal-distance {
+  margin-left: 8px;
+  color: var(--ui-dim);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.hud-speed {
+  padding: 4px 12px;
+  font-size: var(--ui-fs-l);
+  font-weight: 700;
+}
+
+.hud-speed small {
+  margin-left: 4px;
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-xs);
+  font-weight: 400;
+}
+
+.hud-stats {
+  padding: 3px 10px;
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-xs);
+}
+
+/* Menu button: the one control that is always there. */
+.hud-menu-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--ui-touch);
+  height: var(--ui-touch);
+  padding: 0;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.hud-menu-button:hover,
+.hud-menu-button:focus-visible {
+  border-color: var(--ui-orange);
+  color: var(--ui-orange);
+  outline: none;
+}
+
+/* Key hints: key caps for the way you move right now; they fade after a while. */
+.hud-hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  justify-content: flex-end;
+  padding: 7px 12px;
+  font-size: var(--ui-fs-s);
+  opacity: 1;
+  transition: opacity 1.2s ease;
+}
+
+.hud-hints.is-faded {
+  opacity: 0;
+}
+
+.hud-hint {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  white-space: nowrap;
+}
+
+/* Bottom centre: who speaks, then what a key does here. */
+.hud-say {
+  position: relative;
+  max-width: 100%;
+  margin-top: 10px;
+  padding: 12px 18px 10px;
+  font-size: var(--ui-fs-l);
+  text-align: center;
+}
+
+.hud-say-name {
+  position: absolute;
+  top: -11px;
+  left: 14px;
+  padding: 0 8px;
+  border: 1.5px solid var(--ui-ink);
+  border-radius: 4px;
+  background: var(--ui-orange);
+  color: var(--ui-ink);
+  font-size: var(--ui-fs-xs);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1.6;
+  text-transform: uppercase;
+}
+
+.hud-say-name:empty {
+  display: none;
+}
+
+.hud-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  justify-content: center;
+  padding: 7px 14px;
+}
+
+.hud-toast {
+  padding: 10px 20px;
+  border-top: 3px solid var(--ui-orange);
+  text-align: center;
+}
+
+.hud-toast-title {
+  font-size: var(--ui-fs-l);
+  font-weight: 700;
+}
+
+.hud-toast-note {
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-s);
+}
+
+.hud-warning {
+  max-width: 100%;
+  color: var(--ui-warn);
+  font-size: var(--ui-fs-s);
+}
+
+/* Map attribution: small, always on the play screen (ODbL); opens the full credits. */
+.hud-attrib {
+  position: absolute;
+  right: 6px;
+  bottom: 2px;
+  padding: 10px;
+  border: 0;
+  border-radius: var(--ui-radius-s);
+  background: none;
+  color: var(--ui-text);
+  font: inherit;
+  font-size: var(--ui-fs-xs);
+  text-shadow:
+    0 0 3px var(--ui-ink),
+    0 1px 2px var(--ui-ink),
+    0 0 8px var(--ui-ink);
+  opacity: 0.9;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.hud-attrib:hover,
+.hud-attrib:focus-visible {
+  text-decoration: underline;
+  opacity: 1;
+  outline: none;
+}
+
+@media (width <= 1080px) {
+  .hud-bottom {
+    width: min(720px, 92vw);
+  }
+}
+
+@media (width <= 720px) {
+  .hud-hints {
+    display: none;
+  }
+
+  .hud-top-left {
+    max-width: calc(100vw - 2 * var(--ui-edge) - var(--ui-touch) - var(--ui-gap));
+  }
+}

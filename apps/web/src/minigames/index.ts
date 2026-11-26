@@ -112,6 +112,9 @@ export interface Minigames {
   /** HUD hint while nothing is open, e.g. at the table; null if none. */
   prompt(): string | null;
   readonly active: boolean;
+  /** Sound effects off; the menu's switch and the M key at the table share it. */
+  readonly muted: boolean;
+  setMuted(muted: boolean): void;
   readonly debug: PingPongDebugApi;
   dispose(): void;
 }
@@ -450,6 +453,13 @@ export function createMinigames(options: MinigamesOptions): Minigames {
     },
     get active(): boolean {
       return phase !== 'closed';
+    },
+    get muted(): boolean {
+      return sfx.muted;
+    },
+    setMuted(muted: boolean): void {
+      sfx.setMuted(muted);
+      view?.setSoundLabel(muted);
     },
     debug,
     dispose(): void {
