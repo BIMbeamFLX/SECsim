@@ -1,10 +1,12 @@
 /**
- * Shot list of the opening cinematic as data (docs/INTRO.md section 4): seven chapters of a
- * motion comic, from the riddle card through the grey office, packing, the gate and its zine,
- * seat 4A, the approach and the touchdown to the pickup and the handover. Studio shots are
- * pages of panels with lettering; world shots are comic-lite pages over the game picture. Change
- * the story here, not in the engine; change words in script/lines.ts, never here: every text is
- * a line key.
+ * Shot list of the opening cinematic as data (docs/INTRO.md section 4): seven chapters, from
+ * the riddle card through the grey office, packing, the gate and its zine, seat 4A, the
+ * approach and the touchdown to the pickup and the handover. Two looks (Felix 2026-11-26):
+ * chapter 1, the grey office, is a light motion comic (pages of panels with lettering, grey
+ * with orange as the only colour); the bridge shot `t10` drains the comic away, and every shot
+ * after it is real 3D in the game look: no filter, full colour, the words in the subtitle box.
+ * Change the story here, not in the engine; change words in script/lines.ts, never here: every
+ * text is a line key.
  *
  * Studio sets use their own frame, metres, y up (see index.ts for the office layout). World
  * shots use the local world frame: x east, z south. A set can replace any track with
@@ -212,8 +214,7 @@ const CHAPTER_1: readonly ShotSpec[] = [
     saturation: 0,
     palette: 'noir',
     panels: [
-      // The pizza is kept for the thought balloon in the plane (s13).
-      { id: 'main', rect: 'full', keep: 'pizza', keepAt: 2.6 },
+      { id: 'main', rect: 'full' },
       { id: 'insert', rect: [0.64, 0.05, 0.32, 0.44], appear: 2.8 },
     ],
     text: [
@@ -462,24 +463,81 @@ const PACKING_TOP = {
   fov: 42,
 } as const;
 
+/** Where the bridge's push-in ends and the crane of s10 starts: the bedroom from its door. */
+const BEDROOM_NEAR = { position: [1.0, 1.5, 2.95], look: [0.1, 0.72, 0], fov: 42 } as const;
+
+/** Seconds of the page turn before the bridge's drain: the zine cover swings away first. */
+const BRIDGE_TURN_S = 1;
+
+/** Id of the bridge shot: the comic of the office turns into the real world. */
+export const BRIDGE_ID = 't10';
+
+/**
+ * The bridge out of the office (Felix 2026-11-26): the zine cover swings away like a page (1 s)
+ * and the bedroom stands there as a grey comic panel, the orange suitcase on the bed its only
+ * colour, the camera pushing in from the door. From the suitcase a wet edge runs outwards: ink,
+ * grey wash and paper drain away behind it, sunlight and colour are there, and the panel grows
+ * to the full screen. 2.3 s, no flash; N and Esc skip it like any shot.
+ */
+const BRIDGE: ShotSpec = {
+  id: BRIDGE_ID,
+  nr: 10,
+  chapter: 2,
+  durationS: 3.6,
+  scene: 'packing',
+  stage: 'studio',
+  place: 'Bedroom: the grey drains away',
+  camera: {
+    kind: 'keys',
+    keys: [
+      { at: 0, position: [1.5, 1.42, 3.5], look: [0.1, 0.78, 0], fov: 42 },
+      { at: 3.6, ...BEDROOM_NEAR, ease: 'linear' },
+    ],
+  },
+  saturation: 0,
+  keepOrange: true,
+  palette: 'noir',
+  letterbox: false,
+  panels: FULL,
+  drain: { atS: BRIDGE_TURN_S, forS: 2.3, from: ['CASE_A', 'CASE_B'] },
+  sfx: [{ at: BRIDGE_TURN_S, name: 'whoosh' }],
+  ambience: 'none',
+  music: 'INTRO_LIFT',
+};
+
 /** Chapter 2 · PACKING: one laptop, PACK!, and sitting on the lid (act 2). */
 const CHAPTER_2: readonly ShotSpec[] = [
   {
     id: 's10',
     nr: 10,
     chapter: 2,
-    durationS: 3.5,
+    durationS: 4.2,
     scene: 'packing',
     stage: 'studio',
     place: 'Bedroom, the open suitcase',
-    camera: PACKING_TOP,
+    // The crane: from the door up over the bed to the top view PACK! is played in.
+    camera: {
+      kind: 'keys',
+      keys: [
+        { at: 0, ...BEDROOM_NEAR },
+        // First round to the foot of the bed, then straight up: no roll on the way to the top.
+        { at: 1.5, position: [0.15, 1.9, 2.45], look: [0.15, 0.62, 0], fov: 42, ease: 'inQuad' },
+        {
+          at: 3.4,
+          position: PACKING_TOP.path[0],
+          look: PACKING_TOP.look,
+          fov: PACKING_TOP.fov,
+          ease: 'outQuad',
+        },
+        { at: 4.2, position: PACKING_TOP.path[0], look: PACKING_TOP.look, fov: PACKING_TOP.fov },
+      ],
+    },
     saturation: 0.1,
     palette: 'pack',
     keepOrange: true,
     panels: FULL,
     text: [{ key: 'pack.s10.cap', place: 'top-left' }],
     ambience: 'none',
-    music: 'INTRO_LIFT',
   },
   {
     id: 'mg2',
@@ -695,18 +753,15 @@ const CHAPTER_3: readonly ShotSpec[] = [
     // The alumnus' orange hoodie is the only colour at the gate, like the phone on Floor 4.
     keepOrange: true,
     palette: 'gate',
-    // The ellipsis: the left panel is the empty seat, captured before he is there.
-    panels: [
-      { id: 'left', rect: [0, 0, 0.494, 1], content: 'still', stillAt: 0 },
-      { id: 'right', rect: [0.506, 0, 0.494, 1], appear: 0.9 },
-    ],
+    // One picture: the player looks up from the seat pocket and seat 4B is taken.
+    panels: FULL,
     textAt: 1,
     text: [
-      { key: 'cabin.s11b.gm', panel: 'right' },
+      'cabin.s11b.gm',
       // The thought goes when the answer comes, so the answer has its place.
-      { key: 'cabin.s11b.think', panel: 'right', until: 2.75 },
-      { key: 'cabin.s11b.state', panel: 'right' },
-      { key: 'cabin.s11b.shirt', at: 1, panel: 'right', anchor: 'NEIGHBOUR_CHEST' },
+      { key: 'cabin.s11b.think', until: 2.75 },
+      'cabin.s11b.state',
+      { key: 'cabin.s11b.shirt', at: 1, anchor: 'NEIGHBOUR_CHEST' },
     ],
   },
   {
@@ -788,20 +843,15 @@ const CHAPTER_4: readonly ShotSpec[] = [
       ],
       fov: 50,
     },
-    saturation: [0.3, 0.6],
+    saturation: 1,
     palette: 'flight',
-    comic: 1,
     letterbox: false,
-    panels: [
-      { id: 'main', rect: 'full' },
-      // Who says "Cute.": the neighbour at a window (jury: a balloon over the plane had no face).
-      { id: 'window', rect: [0.76, 0.4, 0.22, 0.58], content: 'dom', appear: 2.4 },
-    ],
     textAt: 0.7,
+    // Who says "Cute.": the subtitle box names the speaker.
     text: [
       { key: 'sky.s12.sfx', at: 0.4, pos: [0.5, 0.2] },
-      { key: 'sky.s12.permission', panel: 'main', anchor: 'PILOT' },
-      { key: 'sky.s12.cute', panel: 'window', anchor: 'NEIGHBOUR' },
+      { key: 'sky.s12.permission', anchor: 'PILOT' },
+      { key: 'sky.s12.cute', anchor: 'NEIGHBOUR' },
     ],
     sfx: [{ at: 0.3, name: 'engine' }],
   },
@@ -816,19 +866,7 @@ const CHAPTER_4: readonly ShotSpec[] = [
     camera: CABIN_TRACK,
     saturation: 0.7,
     palette: 'flight',
-    panels: [
-      { id: 'main', rect: 'full' },
-      // The grey office pizza of s05c in the player's thought balloon (a drawing after a jump).
-      {
-        id: 'thought',
-        rect: [0.55, 0.01, 0.2, 0.34],
-        shape: 'round',
-        content: 'still',
-        from: 'pizza',
-        look: 'thought',
-        appear: 0.3,
-      },
-    ],
+    panels: FULL,
     text: [
       { key: 'cabin.s13.tin', prop: true },
       'cabin.s13.pizza',
@@ -967,9 +1005,10 @@ const CHAPTER_4: readonly ShotSpec[] = [
     camera: CABIN_TRACK,
     saturation: 0.7,
     palette: 'flight',
+    // The cabin over the whole screen; the sealed napkin as a tile on the left.
     panels: [
-      { id: 'seal', rect: [0, 0, 0.4, 1], content: 'dom' },
-      { id: 'cabin', rect: [0.42, 0, 0.58, 1] },
+      { id: 'cabin', rect: 'full' },
+      { id: 'seal', rect: [0.02, 0.2, 0.21, 0.52], content: 'dom' },
     ],
     text: [
       { key: 'mg4.result.pa', panel: 'cabin', anchor: 'GRILLE' },
@@ -1030,24 +1069,15 @@ const CHAPTER_5: readonly ShotSpec[] = [
     },
     saturation: 1,
     palette: 'madeira',
-    comic: 1,
-    // 3 km of sea air in a long lens: the comic pass lifts the haze so the town is warm.
-    comicHaze: 0.3,
     letterbox: false,
     ambience: 'island',
     panels: [
-      { id: 'main', rect: 'wide' },
-      // The two speakers at their window, top left; the ship in the magnifier, bottom right.
-      { id: 'window', rect: [0.02, 0.02, 0.36, 0.74], content: 'dom', appear: 1.2 },
+      { id: 'main', rect: 'full' },
+      // The ship in the spyglass, bottom right.
       { id: 'lens', rect: [0.75, 0.48, 0.23, 0.5], shape: 'round', content: 'dom', appear: 1.6 },
     ],
     textAt: 1.8,
-    text: [
-      // Placed by hand in the narrow inset: question high, answer under it, the whisper aside.
-      { key: 'sky.s15.ask', panel: 'window', anchor: 'PASSENGER', pos: [0.3, 0.36] },
-      { key: 'sky.s15.normal', panel: 'window', anchor: 'NEIGHBOUR', pos: [0.68, 0.53] },
-      { key: 'sky.s15.ours', panel: 'window', anchor: 'NEIGHBOUR', pos: [0.88, 0.67] },
-    ],
+    text: ['sky.s15.ask', 'sky.s15.normal', 'sky.s15.ours'],
     out: 'turn',
   },
 ];
@@ -1066,13 +1096,11 @@ const CHAPTER_6: readonly ShotSpec[] = [
     saturation: 1,
     palette: 'madeira',
     ambience: 'cabin',
-    panels: [
-      { id: 'cups', rect: [0, 0, 0.494, 1] },
-      { id: 'tower', rect: [0.506, 0, 0.494, 1] },
-    ],
+    // One camera from the player's eyes: the own cup and the neighbour's tower, leaning.
+    panels: FULL,
     text: [
       { key: 'cabin.s16.sfx', at: 0.6, panel: 'page', pos: [0.5, 0.12] },
-      { key: 'cabin.s16.pa', panel: 'cups', anchor: 'GRILLE' },
+      { key: 'cabin.s16.pa', anchor: 'GRILLE' },
     ],
     sfx: [{ at: 0.6, name: 'whoosh' }],
     // Behind the studio canvas the world draws the view of s17: no stall at the cut.
@@ -1098,10 +1126,8 @@ const CHAPTER_6: readonly ShotSpec[] = [
     },
     saturation: 1,
     palette: 'madeira',
-    comic: 1,
     letterbox: false,
     ambience: 'island',
-    panels: [{ id: 'main', rect: [0.16, 0, 0.68, 1] }],
     textAt: 0,
     text: [{ key: 'sky.s17.sfx', at: 1.3, panel: 'page', pos: [0.5, 0.26] }],
     sfx: [{ at: 1.1, name: 'engine' }],
@@ -1117,9 +1143,7 @@ const CHAPTER_6: readonly ShotSpec[] = [
     camera: { kind: 'spline', path: [[12990, 64, -4150]], look: [13040, 61, -4190], fov: 35 },
     saturation: 1,
     palette: 'madeira',
-    comic: 1,
     letterbox: false,
-    panels: [{ id: 'main', rect: [0, 0.16, 1, 0.68] }],
     textAt: 0,
     text: [{ key: 'sky.s18.sfx', at: 1.3, panel: 'page', pos: [0.62, 0.84] }],
     sfx: [{ at: 1.3, name: 'screech' }],
@@ -1138,7 +1162,8 @@ const CHAPTER_6: readonly ShotSpec[] = [
     ambience: 'cabin',
     panels: [
       { id: 'main', rect: 'full' },
-      { id: 'seat', rect: [0.69, 0.55, 0.28, 0.42], appear: 2.2 },
+      // Above the subtitle box: the bowler on the empty seat.
+      { id: 'seat', rect: [0.7, 0.4, 0.28, 0.42], appear: 2.2 },
     ],
     text: [
       { key: 'cabin.s19.sfx', at: 0.4, panel: 'page', pos: [0.5, 0.1] },
@@ -1163,21 +1188,13 @@ const CHAPTER_6: readonly ShotSpec[] = [
     camera: CABIN_TRACK,
     saturation: 1,
     palette: 'madeira',
-    panels: [
-      { id: 'top', rect: [0, 0, 1, 0.62] },
-      { id: 'socks', rect: [0, 0.65, 1, 0.35], content: 'dom', appear: 4.9 },
-    ],
-    text: [
-      { key: 'cabin.s19b.agents', panel: 'top' },
-      { key: 'cabin.s19b.where', panel: 'top' },
-      { key: 'cabin.s19b.deck', panel: 'top' },
-      { key: 'cabin.s19b.think', panel: 'socks' },
-    ],
+    panels: [{ id: 'top', rect: 'full' }],
+    text: ['cabin.s19b.agents', 'cabin.s19b.where', 'cabin.s19b.deck', 'cabin.s19b.think'],
     out: 'turn',
   },
 ];
 
-/** A world shot of chapter 7 in comic-lite: the live picture in the page, insets as DOM. */
+/** A world shot of chapter 7: the game's own picture, insets as framed DOM pictures. */
 function pickup(spec: Omit<ShotSpec, 'chapter' | 'scene' | 'stage' | 'saturation'>): ShotSpec {
   return {
     chapter: 7,
@@ -1185,8 +1202,7 @@ function pickup(spec: Omit<ShotSpec, 'chapter' | 'scene' | 'stage' | 'saturation
     stage: 'world',
     saturation: 1,
     palette: 'madeira',
-    comic: 1,
-    // The comic-lite page replaces the cinema bars, and none slide in at the handover.
+    // No cinema bars in the world, so none slide in at the handover.
     letterbox: false,
     ...spec,
   };
@@ -1228,11 +1244,7 @@ const CHAPTER_7: readonly ShotSpec[] = [
       fov: 50,
     },
     ambience: 'island',
-    // The doors tear the page open: the paper above and below parts with them.
-    panels: [
-      { id: 'main', rect: 'full' },
-      { id: 'break', rect: 'splash', content: 'dom', borderless: true },
-    ],
+    panels: FULL,
     textAt: 0.9,
     text: [
       { key: 'arrival.s21.sfx', at: 1.45, panel: 'page', pos: [0.5, 0.4] },
@@ -1256,8 +1268,9 @@ const CHAPTER_7: readonly ShotSpec[] = [
     },
     panels: [
       { id: 'main', rect: 'full' },
-      { id: 'sign', rect: [0.02, 0.6, 0.2, 0.37], content: 'dom', appear: 5.4 },
-      { id: 'ring', rect: [0.235, 0.6, 0.2, 0.37], content: 'dom', appear: 5.7 },
+      // Left and clear of the subtitle box.
+      { id: 'sign', rect: [0.02, 0.1, 0.2, 0.37], content: 'dom', appear: 5.4 },
+      { id: 'ring', rect: [0.02, 0.5, 0.2, 0.37], content: 'dom', appear: 5.7 },
     ],
     textAt: 0.6,
     text: [
@@ -1267,7 +1280,7 @@ const CHAPTER_7: readonly ShotSpec[] = [
       { key: 'arrival.s22.node', prop: true },
       'arrival.s22.welcome',
       'arrival.s22.seal',
-      { key: 'arrival.s22.sfx', at: 5.4, panel: 'sign', pos: [0.5, 0.12] },
+      { key: 'arrival.s22.sfx', at: 5.4, pos: [0.12, 0.12] },
     ],
     sfx: [{ at: 5.4, name: 'kling' }],
   }),
@@ -1288,9 +1301,6 @@ const CHAPTER_7: readonly ShotSpec[] = [
     kind: 'play',
     minigame: { id: 'catch', role: 'play' },
     camera: KEY_TOSS,
-    letterbox: false,
-    // Comic lettering over the world (balloons at Gigi).
-    textStyle: 'comic',
     textAt: 0.33,
     text: [
       // Gone when the key flies: during play at most one short line is on screen.
@@ -1310,8 +1320,6 @@ const CHAPTER_7: readonly ShotSpec[] = [
     kind: 'result',
     minigame: { id: 'catch', role: 'result' },
     camera: KEY_TOSS,
-    letterbox: false,
-    textStyle: 'comic',
     text: [{ key: 'mg5.result.fob', place: 'bottom-left' }, 'arrival.s24.navigator'],
   }),
   pickup({
@@ -1377,11 +1385,9 @@ const CHAPTER_7: readonly ShotSpec[] = [
       fov: 50,
       ease: 'linear',
     },
-    panels: [
-      { id: 'main', rect: 'wide' },
-      { id: 'antenna', rect: [0.03, 0.6, 0.3, 0.37], content: 'dom', appear: 0.2 },
-    ],
+    panels: [{ id: 'main', rect: 'wide' }],
     text: ['arrival.s25c.later', 'arrival.s25c.priorities'],
+    // Into the tunnel: the picture goes dark, and s26 comes up out of the dark again.
     fadeOut: { color: 'black', seconds: 0.6 },
   }),
   pickup({
@@ -1397,7 +1403,8 @@ const CHAPTER_7: readonly ShotSpec[] = [
         { at: 8, position: [2214, 5, 940], look: [2198, 1.2, 938], fov: 50, ease: 'outCubic' },
       ],
     },
-    fadeIn: { color: 'white', seconds: 0.7 },
+    // Out of the tunnel the eyes adapt: up from black over 1.4 s, no white flash.
+    fadeIn: { color: 'black', seconds: 1.4 },
     stageRider: true,
     hold: 'hold.tunnel',
     panels: [{ id: 'main', rect: 'splash', borderless: true }],
@@ -1422,22 +1429,19 @@ const CHAPTER_7: readonly ShotSpec[] = [
         { at: 8.5, position: [2209, 3.25, 938], look: [2200, 1.15, 938], fov: 50 },
       ],
     },
-    // The comic dissolves into the game look over the last 2 s: frames slide off, the screen
-    // and the grain fade; s27 starts in the normal game look without a cut.
-    dissolveS: 2,
+    // Already the game look: the insets fade out and s27 starts without a cut or a dissolve.
     panels: [
       { id: 'main', rect: 'splash', borderless: true },
       { id: 'phone', rect: [0.03, 0.4, 0.19, 0.55], content: 'dom', appear: 0.2 },
       { id: 'lens', rect: [0.77, 0.46, 0.21, 0.5], shape: 'round', content: 'dom', appear: 0.7 },
     ],
     text: [
-      { key: 'arrival.s26b.sfx', at: 0.25, panel: 'phone', pos: [0.5, 0.06] },
+      { key: 'arrival.s26b.sfx', at: 0.25, pos: [0.12, 0.42] },
       { key: 'arrival.s26b.note', prop: true },
       { key: 'arrival.s26b.same', place: 'top-left' },
       { key: 'arrival.s26b.cohort', place: 'top-left' },
     ],
     sfx: [{ at: 0.25, name: 'phone' }],
-    out: 'open',
   }),
   {
     id: 's27',
@@ -1456,13 +1460,24 @@ const CHAPTER_7: readonly ShotSpec[] = [
   },
 ];
 
-/** All shots in order. */
+/**
+ * A shot after the office: real 3D in the game look. No comic pass, full colour, no cinema
+ * bars; its words go through the subtitle box (panel, anchor and place of a cue are unused).
+ */
+function real(spec: ShotSpec): ShotSpec {
+  return { ...spec, comic: 0, saturation: 1, keepOrange: false, letterbox: false };
+}
+
+/** All shots in order: the comic office, the bridge, then the real world. */
 export const INTRO_SHOTS: readonly ShotSpec[] = [
   ...CHAPTER_1,
-  ...CHAPTER_2,
-  ...CHAPTER_3,
-  ...CHAPTER_4,
-  ...CHAPTER_5,
-  ...CHAPTER_6,
-  ...CHAPTER_7,
+  BRIDGE,
+  ...[
+    ...CHAPTER_2,
+    ...CHAPTER_3,
+    ...CHAPTER_4,
+    ...CHAPTER_5,
+    ...CHAPTER_6,
+    ...CHAPTER_7,
+  ].map(real),
 ];

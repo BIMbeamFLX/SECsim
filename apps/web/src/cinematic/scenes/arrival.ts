@@ -37,7 +37,6 @@ import { loadScooterModel, SCOOTER_NODES, type ScooterModel } from '../../vehicl
 import { createRiderRig, type RiderRig } from '../../vehicles/rider';
 import { createTrailerFollower, type TowPose, type TrailerFollower } from '../../vehicles/trailer';
 import {
-  createAntenna,
   createDoorBreak,
   createLens,
   createPhoneNote,
@@ -952,8 +951,6 @@ export function createScene(): CinematicScene {
           return inset(key, () => createSign(seed));
         case 's22.ring':
           return inset(key, () => createRing(seed));
-        case 's25c.antenna':
-          return inset(key, createAntenna);
         case 's26b.phone':
           return inset(key, createPhoneNote);
         case 's26b.lens':

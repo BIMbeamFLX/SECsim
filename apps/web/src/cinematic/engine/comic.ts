@@ -1,12 +1,15 @@
 /**
- * Comic pass of the studio stage (INTRO.md section 6.1): the set renders into an HDR target
- * with a depth texture; one full-screen pass draws ink lines from depth (silhouettes and
- * creases, the normals rebuilt from depth) and from luminance, quantises the light into cel
- * bands, prints halftone dots in the darker bands, lays paper under it and maps the bands to
- * the palette of the act. Orange can stay in colour while the rest is grey (keepOrange), the
- * saturation ramp of v1 becomes the colour of the act, and uComic blends back to the v1 grade
- * (1 comic, 0 plain). Low tier: no depth texture, luminance edges only. The pure functions at
- * the top mirror the shader maths for the tests.
+ * Passes of the studio stage (INTRO.md section 6.1): the set renders into an HDR target with a
+ * depth texture. The comic pass of the grey office draws thin ink lines from depth
+ * (silhouettes and creases, the normals rebuilt from depth) and from luminance, maps the light
+ * to a soft grey wash of the palette with only a hint of cel bands, prints faint halftone dots
+ * in the deepest shadows and lays paper under it; orange can stay in colour while the rest is
+ * grey (keepOrange). COMIC_STYLE holds the strengths: the look is deliberately light, so faces,
+ * props and words read cleanly (Felix 2026-11-26: "the comic filter is too much"). Every shot
+ * after the office draws through the plain pass instead: one texture read, tone mapping, no
+ * filter. The drain carries one into the other inside a shot (the bridge out of the office).
+ * Low tier: no depth texture, luminance edges only. The pure functions at the top mirror the
+ * shader maths for the tests.
  */
 import {
   Color,
@@ -22,6 +25,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { CUSTOM_TONE_GLSL } from '../../render/post';
 import { orangeWeight } from './grade';
 import type { PaletteId } from './types';
 
@@ -36,8 +40,8 @@ export interface ComicPalette {
   ink: number;
   /** Tones from light to dark; 4 steps use all three, 3 steps the mid and the dark one. */
   tones: readonly [number, number, number];
-  /** Halftone in the two darker bands ('two') or only the darkest ('shadows'). */
-  halftone: 'two' | 'shadows';
+  /** Halftone only in the darkest band: a faint accent, never a screen over the frame. */
+  halftone: 'shadows';
   /** Strength of the paper grain, 0..1. */
   grain: number;
 }
@@ -45,20 +49,78 @@ export interface ComicPalette {
 /** Palettes per act (INTRO.md section 6.2). */
 export const PALETTES: Readonly<Record<PaletteId, ComicPalette>> = {
   card: { paper: 0x141414, ink: 0x000000, tones: [0x2a2a2a, 0x202020, 0x181818],
-    halftone: 'two', grain: 0.5 },
+    halftone: 'shadows', grain: 0.5 },
   noir: { paper: 0xefebe3, ink: 0x141414, tones: [0xb9b6af, 0x85827c, 0x4a4844],
-    halftone: 'two', grain: 0.35 },
+    halftone: 'shadows', grain: 0.35 },
   pack: { paper: 0xefebe3, ink: 0x141414, tones: [0xb9b6af, 0x85827c, 0x4a4844],
-    halftone: 'two', grain: 0.35 },
+    halftone: 'shadows', grain: 0.35 },
   gate: { paper: 0xe9edf0, ink: 0x161a1e, tones: [0xb3bcc4, 0x7d8a96, 0x4e5d6c],
-    halftone: 'two', grain: 0.3 },
+    halftone: 'shadows', grain: 0.3 },
   zine: { paper: 0xf2efe6, ink: 0x1a1a1a, tones: [0xc8c4ba, 0x8c8880, 0x4c4a46],
-    halftone: 'two', grain: 0.45 },
+    halftone: 'shadows', grain: 0.45 },
   flight: { paper: 0xf4f1ea, ink: 0x141414, tones: [0xc9c4b8, 0x8f897d, 0x4f4a42],
     halftone: 'shadows', grain: 0.25 },
   madeira: { paper: 0xfff6e5, ink: 0x161210, tones: [0xd8cdb8, 0x9c8f78, 0x5a4e3e],
     halftone: 'shadows', grain: 0.2 },
 };
+
+/**
+ * Strengths of the comic look, each 0..1 of the heavy v2 look (2026-11-22: all 1, halftone in
+ * two bands): how dark the ink lines print, how much of the cel bands shows over the smooth
+ * wash, how dark the shadow dots print, and how much paper grain. Light on purpose.
+ */
+export const COMIC_STYLE: ComicStyle = { ink: 0.7, cel: 0.25, dots: 0.25, grain: 0.4 };
+
+/** The same look at full strength, for comparison in tests. */
+export const HEAVY_STYLE: ComicStyle = { ink: 1, cel: 1, dots: 1, grain: 1 };
+
+/** Strengths of one comic look. */
+export interface ComicStyle {
+  readonly ink: number;
+  readonly cel: number;
+  readonly dots: number;
+  readonly grain: number;
+}
+
+/**
+ * Width of the front of the drain, in shares of the distance to the farthest corner: a thin
+ * line, so the colour comes in behind a clear edge and not as a soft blob.
+ */
+export const DRAIN_EDGE = 0.018;
+
+/** How far the front wobbles in and out (same unit): an edge of wet ink, not a ruler line. */
+export const DRAIN_WOBBLE = 0.03;
+
+/**
+ * Tone curve of the real look: the game's own scene curve (render/post.ts), under another name
+ * so it never collides with the copy the game patches into three's shader chunk.
+ */
+const SCENE_TONE_GLSL = CUSTOM_TONE_GLSL.replace('CustomToneMapping', 'secSceneTone');
+
+/**
+ * Exposure gain of the real look on the studio stage: the sets are lit for ACES at their own
+ * exposure; the game's curve is darker in the mids, this brings them to the same level.
+ */
+export const REAL_GAIN = 1.9;
+
+/** Brightest the warm rim on the front of the drain gets (added light, 0..1): no flash. */
+export const DRAIN_RIM = 0.15;
+
+/**
+ * Share of the comic left at a pixel while it drains into the real look (mirror of the
+ * shader): `d` is the pixel's distance from the centre in shares of the farthest corner. The
+ * front moves outwards with the progress (the shader also wobbles it by up to DRAIN_WOBBLE);
+ * under reduced motion (radial false) the whole picture fades at once. 1 everywhere at
+ * progress 0, 0 everywhere at progress 1.
+ */
+export function drainMask(d: number, progress: number, radial = true): number {
+  const p = Math.min(Math.max(progress, 0), 1);
+  if (p <= 0) return 1;
+  if (!radial) return 1 - p;
+  const r = p * (1 + DRAIN_EDGE + DRAIN_WOBBLE);
+  const t = Math.min(Math.max((d - (r - DRAIN_EDGE)) / DRAIN_EDGE, 0), 1);
+  return t * t * (3 - 2 * t);
+}
 
 /** Bitcoin orange, the only colour of act 1. */
 export const BITCOIN_ORANGE = 0xf7931a;
@@ -125,6 +187,31 @@ export function bandColours(
   return { bands, dots };
 }
 
+function mix3(
+  a: readonly [number, number, number],
+  b: readonly [number, number, number],
+  k: number,
+): [number, number, number] {
+  return [0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * k) as [number, number, number];
+}
+
+/** Lightness range the smooth wash spreads from the dark tone to the paper. */
+export const WASH_RANGE: readonly [number, number] = [0.03, 0.82];
+/** The wash starts a little under the palette's dark tone, so blacks stay dark, not fog. */
+export const WASH_DARK = 0.7;
+
+/**
+ * The smooth grey wash of a lightness (mirror of the shader): from the palette's dark tone to
+ * its paper without steps, so a face keeps its shading instead of breaking into bands.
+ */
+export function washColour(lp: number, palette: ComicPalette): [number, number, number] {
+  const dark = new Color(palette.tones[2]).multiplyScalar(WASH_DARK);
+  const paper = new Color(palette.paper);
+  const t = Math.min(Math.max((lp - WASH_RANGE[0]) / (WASH_RANGE[1] - WASH_RANGE[0]), 0), 1);
+  const k = t * t * (3 - 2 * t);
+  return mix3([dark.r, dark.g, dark.b], [paper.r, paper.g, paper.b], k);
+}
+
 /**
  * Colour of one pixel without ink and paper grain (mirror of the shader): the band colour of
  * the palette, blended towards the scene colour scaled to the band's lightness by the
@@ -139,12 +226,15 @@ export function comicColour(
   saturation: number,
   keep: number,
   dot: boolean,
+  style: ComicStyle = COMIC_STYLE,
 ): [number, number, number] {
   const { bands, dots } = bandColours(palette, steps);
   const lp = lightness(rgb[0], rgb[1], rgb[2]);
   const { band, t } = toneBand(lp, steps);
-  const dotted = band < (palette.halftone === 'two' ? 2 : 1) && dot && dotRadius(t) > 0;
-  const grey = dotted ? dots[band] : bands[band];
+  const dotted = band < 1 && dot && dotRadius(t) > 0;
+  const flat = bands[band];
+  const printed = dotted ? mix3(flat, dots[band], style.dots) : flat;
+  const grey = mix3(washColour(lp, palette), printed, style.cel);
   const kept = keep * orangeWeight(linear[0], linear[1], linear[2]);
   const s = Math.max(saturation, kept);
   const target = lightness(grey[0], grey[1], grey[2]) ** 2.2;
@@ -186,9 +276,27 @@ uniform vec3 uPaper;
 uniform vec3 uInk;
 uniform float uGrain;
 uniform float uRound;
+uniform vec3 uDark;
+uniform vec4 uStyle;
+uniform vec4 uDrain;
+uniform float uDrainR;
+uniform float uGain;
 varying vec2 vUv;
 
 const vec3 LUMA = vec3(${LUMA.join(', ')});
+
+#ifdef TONE_MAPPING
+${SCENE_TONE_GLSL}
+#endif
+
+/** The real look of a pixel: the game's tone curve, as the plain pass draws it. */
+vec3 realColour(vec3 hdr) {
+  #ifdef TONE_MAPPING
+  return secSceneTone(hdr * uGain);
+  #else
+  return clamp(hdr, 0.0, 1.0);
+  #endif
+}
 
 vec3 sceneColour(vec2 uv) {
   vec3 c = texture2D(tColor, uv).rgb;
@@ -238,6 +346,22 @@ void main() {
   vec3 hdr = texture2D(tColor, vUv).rgb;
   vec3 c = sceneColour(vUv);
   float l = dot(c, LUMA);
+  // The drain: share of the comic left here (1 comic, 0 the real look), and its warm front.
+  float left = 1.0;
+  float rim = 0.0;
+  if (uDrain.x > 0.0) {
+    if (uDrain.y > 0.5) {
+      float d = length(px - uDrain.zw) / uDrainR;
+      // The front wobbles like wet ink running off; no wobble at the very start (no pop).
+      float wob = (noise(px * 0.006 / uPx) - 0.5) * 1.6 + (noise(px * 0.02 / uPx) - 0.5) * 0.4;
+      d += wob * ${DRAIN_WOBBLE.toFixed(2)} * smoothstep(0.0, 0.12, uDrain.x);
+      float r = uDrain.x * ${(1 + DRAIN_EDGE + DRAIN_WOBBLE).toFixed(2)};
+      left = smoothstep(r - ${DRAIN_EDGE.toFixed(2)}, r, d);
+      rim = left * (1.0 - left) * 4.0 * (1.0 - uDrain.x);
+    } else {
+      left = 1.0 - uDrain.x;
+    }
+  }
   float keep = uKeep * orange(hdr);
   float s = max(uSaturation, keep);
   vec3 graded = mix(vec3(l), c, s);
@@ -263,7 +387,7 @@ void main() {
   float r = ${DOT_MAX_R.toFixed(2)} * sqrt(clamp(1.0 - t, 0.0, 1.0));
   float aa = 1.2 / cell;
   float inDot = band < uDotBands ? 1.0 - smoothstep(r - aa, r + aa, length(f)) : 0.0;
-  vec3 tone = mix(grey, dotc, inDot);
+  vec3 tone = mix(grey, dotc, inDot * uStyle.z);
   // Soft edge between the flat light bands.
   float fw = max(fwidth(lp), 1e-3);
   if (b >= 2) {
@@ -271,6 +395,10 @@ void main() {
     float k = smoothstep(edge - fw, edge + fw, lp);
     tone = mix(b == 2 ? uBand[1] : uBand[2], tone, k);
   }
+  // The smooth wash under a hint of the bands: shading stays shading.
+  vec3 wash = mix(uDark, uPaper,
+    smoothstep(${WASH_RANGE[0].toFixed(2)}, ${WASH_RANGE[1].toFixed(2)}, lp));
+  tone = mix(wash, tone, uStyle.y);
   float target = pow(lightOf(tone), 2.2);
   vec3 colour = mix(clamp(c * (target / max(l, 0.02)), 0.0, 1.0), c, keep);
   vec3 comic = mix(tone, colour, s);
@@ -303,13 +431,16 @@ void main() {
   float lumEdge = abs(ll + lr - 2.0 * lp) + abs(lu + ld - 2.0 * lp);
   float lumInk = smoothstep(0.16, 0.34, lumEdge) * (uHasDepth > 0.5 ? 0.55 : 0.85);
   ink = max(ink, lumInk) * (1.0 - keep * 0.6);
-  comic = mix(comic, uInk, ink);
+  comic = mix(comic, uInk, ink * uStyle.x);
 
   // Paper grain and faint fibres, printed: they never move.
   float grain = (hash(floor(px)) - 0.5) * 0.07 + (noise(px * vec2(0.012, 0.09)) - 0.5) * 0.05;
-  comic *= 1.0 + grain * uGrain * 2.0;
+  comic *= 1.0 + grain * uGrain * uStyle.w * 2.0;
 
   vec3 outc = mix(graded, comic, uComic);
+  // Behind the front of the drain stands the real look, exactly as the plain pass draws it.
+  if (left < 1.0) outc = mix(realColour(hdr), outc, left);
+  outc += vec3(1.0, 0.86, 0.62) * rim * ${DRAIN_RIM.toFixed(2)};
   if (uRound > 0.5) {
     vec2 centre = uViewport.xy + uViewport.zw * 0.5;
     float radius = min(uViewport.z, uViewport.w) * 0.5;
@@ -320,14 +451,42 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+/** The real look: the set as it is, tone mapped, one texture read per pixel. */
+const PLAIN_FRAGMENT = /* glsl */ `
+uniform sampler2D tColor;
+uniform float uGain;
+varying vec2 vUv;
+#ifdef TONE_MAPPING
+${SCENE_TONE_GLSL}
+#endif
+void main() {
+  vec3 c = texture2D(tColor, vUv).rgb;
+  #ifdef TONE_MAPPING
+  c = secSceneTone(c * uGain);
+  #endif
+  gl_FragColor = vec4(c, 1.0);
+  #include <colorspace_fragment>
+}`;
+
+/** The drain of a comic draw into the real look. */
+export interface DrainParams {
+  /** 0 comic .. 1 real. */
+  progress: number;
+  /** Centre the colour spreads from, device pixels of the canvas, origin bottom left. */
+  centre: { x: number; y: number };
+  /** False: the whole picture fades at once (reduced motion). */
+  radial: boolean;
+}
+
 /** Settings of one comic draw. */
 export interface ComicParams {
   palette: PaletteId;
   saturation: number;
   keepOrange: boolean;
-  /** 1 comic, 0 the plain v1 grade. */
+  /** 1 comic, 0 the plain grade. */
   amount: number;
   round?: boolean;
+  drain?: DrainParams | null;
 }
 
 /** A pixel rectangle on the canvas, origin at the bottom left (WebGL viewport). */
@@ -340,8 +499,15 @@ export interface PixelRect {
 
 /** The comic pass with up to two live panels per frame. */
 export interface ComicPass {
-  /** Fill the whole canvas with the paper of a palette (the gutters of the page). */
-  paper(palette: PaletteId): void;
+  /**
+   * Start a frame: fill the whole canvas with the paper of a palette (the gutters of a comic
+   * page) or, with null, with black (the real look), and reset the pass counters.
+   */
+  begin(palette: PaletteId | null): void;
+  /** Render scene with camera into rect of the canvas, plain: the real look, no filter. */
+  renderPlain(scene: Scene, camera: PerspectiveCamera, rect: PixelRect, slot: number): void;
+  /** Full-screen passes drawn since begin(): comic (filter) and plain (one read). */
+  readonly passes: { comic: number; plain: number };
   /** Render scene with camera into rect of the canvas through the comic look. */
   render(
     scene: Scene,
@@ -395,6 +561,13 @@ export function createComicPass(renderer: WebGLRenderer, options: ComicOptions):
       uInk: { value: new Vector3() },
       uGrain: { value: 0.3 },
       uRound: { value: 0 },
+      uDark: { value: new Vector3() },
+      uStyle: {
+        value: new Vector4(COMIC_STYLE.ink, COMIC_STYLE.cel, COMIC_STYLE.dots, COMIC_STYLE.grain),
+      },
+      uDrain: { value: new Vector4(0, 1, 0, 0) },
+      uDrainR: { value: 1 },
+      uGain: { value: REAL_GAIN },
     },
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
@@ -402,7 +575,17 @@ export function createComicPass(renderer: WebGLRenderer, options: ComicOptions):
     depthWrite: false,
   });
   const quad = new FullScreenQuad(material);
+  const plainMaterial = new ShaderMaterial({
+    name: 'cinematic-plain',
+    uniforms: { tColor: { value: null }, uGain: { value: REAL_GAIN } },
+    vertexShader: VERTEX,
+    fragmentShader: PLAIN_FRAGMENT,
+    depthTest: false,
+    depthWrite: false,
+  });
+  const plainQuad = new FullScreenQuad(plainMaterial);
   const paperColour = new Color();
+  const passes = { comic: 0, plain: 0 };
   let lastMs = 0;
   let palettePrepared: string | null = null;
 
@@ -435,9 +618,11 @@ export function createComicPass(renderer: WebGLRenderer, options: ComicOptions):
     }
     const edges = BAND_EDGES[options.steps];
     (u.uEdges.value as Vector3).set(edges[0], edges[1], edges[2] ?? 1);
-    u.uDotBands.value = palette.halftone === 'two' ? 2 : 1;
+    u.uDotBands.value = 1;
     const paper = new Color(palette.paper);
     const ink = new Color(palette.ink);
+    const dark = new Color(palette.tones[2]).multiplyScalar(WASH_DARK);
+    (u.uDark.value as Vector3).set(dark.r, dark.g, dark.b);
     (u.uPaper.value as Vector3).set(paper.r, paper.g, paper.b);
     (u.uInk.value as Vector3).set(ink.r, ink.g, ink.b);
     u.uGrain.value = palette.grain;
@@ -447,13 +632,18 @@ export function createComicPass(renderer: WebGLRenderer, options: ComicOptions):
     get lastMs(): number {
       return lastMs;
     },
-    paper(palette: PaletteId): void {
+    get passes(): { comic: number; plain: number } {
+      return passes;
+    },
+    begin(palette: PaletteId | null): void {
       lastMs = 0;
+      passes.comic = 0;
+      passes.plain = 0;
       renderer.setRenderTarget(null);
       renderer.setScissorTest(false);
       const size = renderer.getSize(new Vector2());
       renderer.setViewport(0, 0, size.x, size.y);
-      paperColour.setHex(PALETTES[palette].paper);
+      paperColour.setHex(palette === null ? 0x000000 : PALETTES[palette].paper);
       const previous = renderer.getClearAlpha();
       renderer.setClearColor(paperColour, 1);
       renderer.clear(true, true, false);
@@ -485,12 +675,44 @@ export function createComicPass(renderer: WebGLRenderer, options: ComicOptions):
       u.uKeep.value = params.keepOrange ? 1 : 0;
       u.uComic.value = params.amount;
       u.uRound.value = params.round ? 1 : 0;
+      const drain = params.drain ?? null;
+      const dv = u.uDrain.value as Vector4;
+      if (drain && drain.progress > 0) {
+        dv.set(drain.progress, drain.radial ? 1 : 0, drain.centre.x, drain.centre.y);
+        // The front reaches the farthest corner of the panel exactly at the end.
+        const fx = Math.max(drain.centre.x - rect.x, rect.x + rect.width - drain.centre.x);
+        const fy = Math.max(drain.centre.y - rect.y, rect.y + rect.height - drain.centre.y);
+        u.uDrainR.value = Math.max(Math.hypot(fx, fy), 1);
+      } else {
+        dv.set(0, 1, 0, 0);
+      }
+      passes.comic += 1;
       // Viewport and scissor take CSS pixels in three.js and multiply by the pixel ratio.
       renderer.setViewport(rect.x / ratio, rect.y / ratio, rect.width / ratio, rect.height / ratio);
       renderer.setScissor(rect.x / ratio, rect.y / ratio, rect.width / ratio, rect.height / ratio);
       renderer.setScissorTest(true);
       quad.render(renderer);
       renderer.setScissorTest(false);
+      lastMs += performance.now() - started;
+    },
+    renderPlain(scene, camera, rect, slot): void {
+      const started = performance.now();
+      const ratio = renderer.getPixelRatio();
+      const width = Math.max(1, Math.round(rect.width));
+      const height = Math.max(1, Math.round(rect.height));
+      const t = target(slot, width, height);
+      renderer.setRenderTarget(t);
+      renderer.setScissorTest(false);
+      renderer.clear();
+      renderer.render(scene, camera);
+      renderer.setRenderTarget(null);
+      plainMaterial.uniforms.tColor.value = t.texture;
+      renderer.setViewport(rect.x / ratio, rect.y / ratio, rect.width / ratio, rect.height / ratio);
+      renderer.setScissor(rect.x / ratio, rect.y / ratio, rect.width / ratio, rect.height / ratio);
+      renderer.setScissorTest(true);
+      plainQuad.render(renderer);
+      renderer.setScissorTest(false);
+      passes.plain += 1;
       lastMs += performance.now() - started;
     },
     prewarm(): void {
@@ -504,6 +726,8 @@ export function createComicPass(renderer: WebGLRenderer, options: ComicOptions):
       renderer.setScissor(0, 0, 1, 1);
       renderer.setScissorTest(true);
       quad.render(renderer);
+      plainMaterial.uniforms.tColor.value = t.texture;
+      plainQuad.render(renderer);
       renderer.setScissorTest(false);
     },
     async compile(scene, camera): Promise<void> {
@@ -525,6 +749,8 @@ export function createComicPass(renderer: WebGLRenderer, options: ComicOptions):
       targets.length = 0;
       material.dispose();
       quad.dispose();
+      plainMaterial.dispose();
+      plainQuad.dispose();
     },
   };
 }

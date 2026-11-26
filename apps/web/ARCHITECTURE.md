@@ -444,13 +444,13 @@ and toast and the warnings use the same tokens.
 
 ## Cinematic (`src/cinematic`)
 
-The opening cinematic (`docs/INTRO.md`, version 2: a motion comic in seven chapters) runs before
+The opening cinematic (`docs/INTRO.md`, version 2: seven chapters) runs before
 and during the game load. `main.ts` calls `startIntro()` before `loadWorld()` and
 `intro.attachWorld(game.cinematicHost())` once the game runs; the intro is the loading screen.
-All seven chapters are comic: studio pages of panels with lettering (office, packing, cabin,
-the zine), comic pages over the world (flight, touchdown, pickup) drawn through the intro's own
-world pass, the five minigames in their places, and a dissolve into the plain game look on the
-handover frame.
+Two looks (2026-11-26): chapter 1, the grey office, is a light motion comic (pages of panels with
+lettering); the bridge shot `t10` drains it away, and every shot after it is real 3D in the game
+look (plain studio sets, the game's own frame in the world, words in the subtitle box). The five
+minigames sit in their places; the handover is a cut inside the same look.
 
 - `script/`: every intro text in `lines.ts` (stable key, type, speaker, context note; Felix
   edits the text and nothing else), quote slots with their sources in `quotes.ts`, the reading
@@ -479,35 +479,32 @@ handover frame.
   view or the pre-warm of `s17` blocked the main thread for seconds before.
 - Two stages. **Studio**: a set with its own `Scene` (card, office, packing, cabin), drawn by
   the intro's own renderer (it keeps its drawing buffer, so stills and leaving pages can be
-  copied) through the comic pass: the set renders into an HDR target with a depth texture, one
-  full-screen pass draws ink from depth (silhouettes, creases from normals rebuilt from depth)
-  and luminance, cel bands (3, 4 on high), halftone dots in the darker bands, paper grain and the
-  palette of the act; `keepOrange` keeps Bitcoin orange in colour on the grey pages. Low tier:
-  no depth texture, luminance edges only. A comic shot is a page of panels (`PanelSpec`: page
-  units, round or square, live, still or DOM, appearing in turn): at most two live panels per
-  frame (viewport and scissor), stills captured once per shot, one shadow pass per frame. A set
-  can pose a camera per panel (`panelCamera`), give anchors for balloon tails and faces
-  (`anchor`, `faces`) and DOM content for a panel (`page`). **World**: the game renders its
-  scene with the camera the director copies in (`Game.cinematicHost()`, `setCinematic`); input
-  and HUD are off, saturation runs through the post grade (`PostPipeline.setSaturation`) or a
-  CSS filter on the direct tier. Comic shots on the world stage get the world pass
-  (`engine/worldpass.ts`): after the game drew a frame to the canvas, the frame is copied into a
-  texture and drawn back with luminance ink, cel steps of the scene's own colours, halftone in
-  the shadows, paper grain and a warm, vivid grade that keeps Bitcoin orange
-  (`ShotSpec.comicHaze` lifts the sea haze off the long lens of `s15`). It wraps the game
-  renderer's draw to the canvas while a comic world shot runs and unwraps at the handover, so
-  `render/post.ts` stays untouched and the game renders as with `?intro=0` afterwards. The DOM
-  layer (`engine/worldcomic.ts`) keeps the paper page margin and the ink frame round the live
-  panel (and its screen and grain where the pass is off). The set may add DOM insets (`page`)
-  with their own faces (`pageAnchor`, `faces`: the window of `s12` and `s15`); balloons project
-  through the set's camera over the viewport and stay inside the live panel. `dissolveS` ramps
-  the comic amount (`comicAt`) to 0 over the end of a shot: frames and insets slide off, the
-  pass, screen, grain and lettering fade (`s26b` into the handover). A studio page that leaves into the world turns or fades over it; a match
+  copied) into an HDR target with a depth texture. A comic shot (`isComicShot`: the office) goes
+  through the comic pass: ink from depth (silhouettes, creases from normals rebuilt from depth)
+  and luminance, a smooth grey wash with a hint of cel bands, faint halftone in the darkest band,
+  paper grain (`COMIC_STYLE`, light on purpose); `keepOrange` keeps Bitcoin orange in colour.
+  Low tier: no depth texture, luminance edges only. A real shot (everything after the office)
+  goes through the plain pass of the same module: one texture read and tone mapping. A shot is
+  a page of panels (`PanelSpec`: page units, round or square, live, still or DOM, appearing in
+  turn): at most two live panels per frame (viewport and scissor), stills captured once per
+  shot, one shadow pass per frame. A comic page lies on paper inside a margin; a real page
+  (`layoutReal`) fills the screen with its one picture (a tray with its own rectangle bleeds to
+  the screen edges, `PanelBox.bleed`) and carries insets and tiles in thin HUD frames; it is
+  tone mapped with the game's scene curve. `ShotSpec.drain` carries the comic into the real look inside one
+  shot (a radial mask from the set's anchors, the panel growing to the full screen). A set can
+  pose a camera per panel (`panelCamera`), give anchors for balloon tails and faces (`anchor`,
+  `faces`) and DOM content for a panel (`page`). **World**: the game renders its scene with the
+  camera the director copies in (`Game.cinematicHost()`, `setCinematic`); input and HUD are
+  off. The intro draws no pass and no layer over that frame, so `render/post.ts` stays
+  untouched and the picture is the game's; a set may add DOM insets (`page`), shown as framed
+  pictures that fade out before the cut. Texts: a comic shot letters them in its panels
+  (`lettering.ts`); a real shot sends them to the subtitle box in the HUD tokens (`subtitleAt`)
+  and letters only a minigame's verb and words printed on a page (`letteredOnReal`).
+  A studio page that leaves into the world turns or fades over it; a match
   cut crossfades. `ShotSpec.prewarm` draws the opening view of a later world shot behind a
   studio shot (`z0` and `s16` before `s17`: the collage island links its programs behind the
   still zine cover, not in the crosswind). A panel can keep a copy of
-  itself for a later shot (`keep`, shown by `from`: the office pizza in the thought balloon of
-  `s13`; a jump shows the set's drawn fallback).
+  itself for a later shot (`keep`, shown by `from`; no shot uses it since 2026-11-26).
 - Lettering (`engine/lettering.ts`): a balloon takes the first free slot by its anchor, keeps
   every face and the body under it free, never sits on an earlier tail and never sends its tail
   through another speaker's words; the earlier balloon of the same speaker it is stacked against
@@ -569,8 +566,8 @@ handover frame.
 - The zine (`zine/`): seven pages drawn as ink SVG with every word live from `lines.ts`, set in
   the drawing's own coordinates (`pages.ts`), and a viewer for later (`viewer.ts`, opened by
   `__secsim.intro.zine()`). Drawn insets of the comic (`art/insets.ts`): the ship in the
-  magnifier, the brochure and the safety card, the pizza fallback, the socks, the sign and the
-  ring, the antenna, the phone, the doors that tear the page.
+  magnifier, the brochure and the safety card, the socks, the sign and the
+  ring, the phone, the doors that tear the page.
 - Sound: one-shots per shot (`sfx`), beds per set (`ambience`) and a placeholder music cue
   (`music`: `INTRO_ISLAND` plays the office tick as the hi-hat of a slow beat from the window
   of `s14` to the end), all procedural in `engine/audio.ts`.

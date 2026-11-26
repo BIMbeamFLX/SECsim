@@ -1,8 +1,10 @@
 /**
- * The director: runs the shot list, builds and films the sets, draws the studio stage with its
- * own renderer through the comic pass (pages of panels, lettering) or the v1 grade
- * (?comic=0), steers the game camera on the world stage with the comic-lite layer, insets and
- * lettering over it, turns the zine pages, and hands control to the player.
+ * The director: runs the shot list, builds and films the sets and hands control to the player.
+ * Two looks (decision 2026-11-26): the grey office is a comic (pages of panels through the
+ * comic pass, lettering); every shot after it is real 3D. Real studio shots draw plain through
+ * one tone-mapping pass, full screen or as a split screen; real world shots are the game's own
+ * picture with no pass of the intro on it. Their texts go through the subtitle box. One shot
+ * carries the comic into the real look (ShotSpec.drain). ?comic=0 keeps the v1 grade.
  */
 import {
   ACESFilmicToneMapping,
@@ -38,21 +40,27 @@ import {
   type Page,
   PAGE_PANEL,
   type PanelBox,
+  layoutReal,
+  lerpRect,
   pageArea,
   type Rect,
-  slideOut,
+  subtitleLift,
 } from './page';
 import { createPlaceholderScene } from './placeholder';
 import { canRunShot, nextSetToLoad } from './readiness';
 import { DEFAULT_RESULTS, loadResults, saveResults } from './results';
 import { markIntroSeen, type StorageLike } from './storage';
 import {
+  bleedAt,
   buildTimeline,
   comicAt,
+  comicBase,
   cuesAt,
+  drainProgress,
   fadeAt,
-  isComicText,
+  isComicShot,
   letterboxAt,
+  letteredOnReal,
   locate,
   saturationAt,
   sceneIds,
@@ -78,8 +86,6 @@ import type {
   WarmView,
   WorldHost,
 } from './types';
-import { createWorldComic, type WorldComic } from './worldcomic';
-import { createWorldPass, type WorldPass } from './worldpass';
 
 /** Seconds Space must be held to skip. */
 export const SKIP_HOLD_S = 0.8;
@@ -99,6 +105,21 @@ const WARM_FRAMES = 3;
 const WARM_INTERVAL_S = 0.25;
 /** Most live panels drawn per frame (INTRO.md section 6.3). */
 export const MAX_LIVE_PANELS = 2;
+/** Seconds over which the insets of a real world shot fade out before its cut. */
+export const INSET_FADE_S = 0.3;
+
+/**
+ * The transition a leaving shot runs: a comic page keeps its own (slide, grow, turn ...); a
+ * real shot only cuts or dissolves, except printed pages (the zine, the seat pocket), which
+ * still turn.
+ */
+export function leavingTransition(
+  shot: Pick<ShotSpec, 'out' | 'comic' | 'stage' | 'kind'>,
+): NonNullable<ShotSpec['out']> {
+  const out = shot.out ?? 'cut';
+  if (out === 'cut' || isComicShot(shot)) return out;
+  return shot.kind === 'page' && out === 'turn' ? 'turn' : 'crossfade';
+}
 
 /**
  * True if a shot can run with the minigames loaded or not: their code (five games with views
@@ -219,9 +240,6 @@ export function createIntro(options: IntroOptions): Intro {
   let overlay: Overlay | null = null;
   let page: Page | null = null;
   let lettering: Lettering | null = null;
-  let worldComic: WorldComic | null = null;
-  /** The comic pass on the game renderer, while world shots are comics (not after handover). */
-  let worldPass: WorldPass | null = null;
   let minigames: MinigameHost | null = null;
   /** The registry the minigame host reads; filled once the games' code has loaded. */
   const registry: MinigameRegistry = {};
@@ -255,6 +273,8 @@ export function createIntro(options: IntroOptions): Intro {
   /** ?comic=0 drew DOM pages this frame: the cinema bars must not cover them. */
   let domOnlyShown = false;
   const studioStats = { calls: 0, triangles: 0, panels: 0, passMs: 0 };
+  /** Full-screen passes the intro drew in the last frame (none on world shots). */
+  const framePasses = { comic: 0, plain: 0 };
   const warmViews = options.warmViews ?? [];
   let warmFrame = 0;
   let warmWaitS = 0;
@@ -519,9 +539,7 @@ export function createIntro(options: IntroOptions): Intro {
     setTimeout(() => window.removeEventListener('keydown', swallowN, true), N_SWALLOW_S * 1000);
     for (const entry of sets.values()) entry.root.visible = false;
     page?.hide();
-    worldComic?.hide();
-    worldPass?.dispose();
-    worldPass = null;
+    page?.setOpacity(1);
     lettering?.clear();
     if (lettering) lettering.root.style.opacity = '';
     if (!host) return;
@@ -596,22 +614,54 @@ export function createIntro(options: IntroOptions): Intro {
     return camera;
   }
 
-  /** Draw one studio frame of a comic page: paper, live panels, stills, DOM panels. */
-  function drawComicPage(entry: SetEntry, shot: TimedShot, localS: number): PanelBox[] {
+  /** Where the colour of a drain starts: the midpoint of the shot's anchors, device pixels. */
+  function drainCentre(
+    entry: SetEntry,
+    shot: TimedShot,
+    box: PanelBox,
+    localS: number,
+    ratio: number,
+  ): { x: number; y: number } {
+    const spots = (shot.drain?.from ?? [])
+      .map((id) => project(entry, shot, id, box, localS))
+      .filter((spot) => spot !== null);
+    const x = spots.length
+      ? spots.reduce((sum, spot) => sum + spot.x, 0) / spots.length
+      : box.rect.x + box.rect.width / 2;
+    const y = spots.length
+      ? spots.reduce((sum, spot) => sum + spot.y, 0) / spots.length
+      : box.rect.y + box.rect.height / 2;
+    return { x: x * ratio, y: (window.innerHeight - y) * ratio };
+  }
+
+  /**
+   * Draw one studio frame as a page: live panels, stills, DOM panels. A comic page (the
+   * office) lies on paper and goes through the comic pass; a real page is plain 3D on black,
+   * one panel over the whole screen or a split screen. A draining comic page loses its filter
+   * from the shot's anchors outwards and grows out of its margin to the full screen.
+   */
+  function drawPage(entry: SetEntry, shot: TimedShot, localS: number, real: boolean): PanelBox[] {
     if (!renderer || !comic || !page) return [];
+    const pass = comic;
     const width = window.innerWidth;
     const height = window.innerHeight;
     const ratio = renderer.getPixelRatio();
-    const boxes = layoutPanels(shot.panels, width, height);
+    const viewport = { x: 0, y: 0, width, height };
+    const drainK = real ? 0 : drainProgress(shot, localS);
+    const bleed = bleedAt(drainK);
+    const laid = real ? layoutReal(shot.panels, width, height) : layoutPanels(shot.panels, width, height);
+    const boxes =
+      bleed > 0 ? laid.map((box) => ({ ...box, rect: lerpRect(box.rect, viewport, bleed) })) : laid;
     const palette = paletteOf(shot);
-    page.show(shot.id, boxes, palette, shot.kind === 'play');
+    page.show(shot.id, boxes, palette, shot.kind === 'play', real);
+    page.setOpacity(1);
     page.reveal(localS);
     const drawn = entry.scene.scene ?? entry.stageScene;
     renderer.toneMappingExposure = entry.scene.exposure ?? 1;
     const info = renderer.info;
     info.autoReset = false;
     info.reset();
-    comic.paper(palette);
+    pass.begin(real ? null : palette);
     // One shadow pass per frame, not one per panel.
     const autoShadows = renderer.shadowMap.autoUpdate;
     renderer.shadowMap.autoUpdate = false;
@@ -620,8 +670,46 @@ export function createIntro(options: IntroOptions): Intro {
       palette,
       saturation: saturationNow,
       keepOrange: shot.keepOrange === true,
-      amount: comicAt(timeline, core.timeS),
+      amount: drainK > 0 ? comicBase(shot) : comicAt(timeline, core.timeS),
     };
+    /** Draw one panel: plain on a real page, through the comic pass on a comic page. */
+    const draw = (box: PanelBox, at: number, slot: number): void => {
+      if (!drawn) return;
+      const dev = deviceRect(box.rect, height, ratio);
+      const camera = panelCamera(entry, shot, box, at);
+      if (real && box.bleed) {
+        // The picture runs on past its panel to the edges of the screen: the same camera with
+        // the screen as its view, so the panel's own rectangle shows what it always showed.
+        const { x, y, width: w, height: h } = box.rect;
+        camera.setViewOffset(w, h, -x, -y, width, height);
+        pass.renderPlain(drawn, camera, deviceRect(viewport, height, ratio), slot);
+        camera.clearViewOffset();
+        return;
+      }
+      if (real) {
+        pass.renderPlain(drawn, camera, dev, slot);
+        return;
+      }
+      const drain =
+        drainK > 0
+          ? {
+              progress: drainK,
+              radial: !reducedMotion,
+              centre: drainCentre(entry, shot, box, at, ratio),
+            }
+          : null;
+      pass.render(drawn, camera, dev, { ...params, round: box.shape === 'round', drain }, slot);
+    };
+    // A real page of DOM panels only (the seat pocket): the set stands behind it, full screen.
+    if (real && drawn && boxes.every((box) => box.content === 'dom')) {
+      const camera = cameraFor(entry, shot, localS);
+      const aspect = width / Math.max(height, 1);
+      if (Math.abs(camera.aspect - aspect) > 1e-4) {
+        camera.aspect = aspect;
+        camera.updateProjectionMatrix();
+      }
+      pass.renderPlain(drawn, camera, deviceRect(viewport, height, ratio), 0);
+    }
     let slot = 0;
     let live = 0;
     if (pageOf !== shot.id) {
@@ -639,7 +727,6 @@ export function createIntro(options: IntroOptions): Intro {
       }
       if (localS < box.appearS && box.content === 'live') continue;
       if (!drawn) continue;
-      const dev = deviceRect(box.rect, height, ratio);
       if (box.content === 'still' && box.from) {
         // A panel kept by an earlier shot; without it (a jump) the set's drawn fallback shows.
         const kept = keeps.get(box.from);
@@ -651,9 +738,9 @@ export function createIntro(options: IntroOptions): Intro {
         if (capture) {
           entry.scene.update(shot.startS + box.stillAtS, 0);
           renderer.shadowMap.needsUpdate = true;
-          const camera = panelCamera(entry, shot, box, box.stillAtS);
-          comic.render(drawn, camera, dev, { ...params, round: box.shape === 'round' }, 0);
-          page.capture(box.id, renderer.domElement, box.rect, ratio);
+          draw(box, box.stillAtS, 0);
+          if (real && box.bleed) page.setBackdrop(cropCanvas(renderer.domElement, viewport, ratio));
+          else page.capture(box.id, renderer.domElement, box.rect, ratio);
           entry.scene.update(core.timeS, 0);
           renderer.shadowMap.needsUpdate = true;
         }
@@ -661,8 +748,7 @@ export function createIntro(options: IntroOptions): Intro {
         continue;
       }
       if (live >= MAX_LIVE_PANELS) continue;
-      const camera = panelCamera(entry, shot, box, localS);
-      comic.render(drawn, camera, dev, { ...params, round: box.shape === 'round' }, slot);
+      draw(box, localS, slot);
       if (box.keep && localS >= (box.keepAtS ?? 0) && !keeps.has(box.keep)) {
         const copy = cropCanvas(renderer.domElement, box.rect, ratio);
         if (copy) keeps.set(box.keep, copy);
@@ -676,7 +762,9 @@ export function createIntro(options: IntroOptions): Intro {
     studioStats.calls = info.render.calls;
     studioStats.triangles = info.render.triangles;
     studioStats.panels = live;
-    studioStats.passMs = comic.lastMs;
+    studioStats.passMs = pass.lastMs;
+    framePasses.comic = pass.passes.comic;
+    framePasses.plain = pass.passes.plain;
     info.autoReset = true;
     return boxes;
   }
@@ -697,6 +785,7 @@ export function createIntro(options: IntroOptions): Intro {
     info.autoReset = false;
     info.reset();
     if (comic) {
+      comic.begin(null);
       const size = deviceRect(
         { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight },
         window.innerHeight,
@@ -715,8 +804,17 @@ export function createIntro(options: IntroOptions): Intro {
         0,
       );
       studioStats.passMs = comic.lastMs;
+      framePasses.comic = comic.passes.comic;
     } else if (grade) {
-      grade.render(drawn, camera, saturationNow, shot.keepOrange === true);
+      framePasses.plain = 1;
+      // ?comic=0: the bridge is a plain grey-to-colour ramp.
+      const drained = drainProgress(shot, localS);
+      grade.render(
+        drawn,
+        camera,
+        saturationNow + (1 - saturationNow) * drained,
+        shot.keepOrange === true,
+      );
     }
     studioStats.calls = info.render.calls;
     studioStats.triangles = info.render.triangles;
@@ -771,9 +869,11 @@ export function createIntro(options: IntroOptions): Intro {
   }
 
   /**
-   * Letter the comic texts of a shot into its panels. On the world stage the game draws the
-   * whole viewport, so anchors project through the set's camera over the viewport, while the
-   * lettering stays inside the live panel (or the page area while the comic-lite layer is on).
+   * Letter the texts of a shot into its panels: every text of a comic shot; on a real shot
+   * only a minigame's verb and words on drawn pages (letteredOnReal), the rest is the subtitle
+   * box. On the
+   * world stage the game draws the whole viewport, so anchors project through the set's camera
+   * over the viewport.
    */
   function letter(
     entry: SetEntry,
@@ -783,12 +883,10 @@ export function createIntro(options: IntroOptions): Intro {
     world = false,
   ): void {
     if (!lettering) return;
+    const real = !isComicShot(shot);
+    lettering.root.classList.toggle('cl-real', real);
     const viewport = { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight };
-    const live = world ? boxes.find((box) => box.content === 'live') : undefined;
-    const lite = world && comicAt(timeline, core.timeS) > 0;
-    const area = world
-      ? (live?.rect ?? (lite ? pageArea(viewport.width, viewport.height) : viewport))
-      : pageArea(viewport.width, viewport.height);
+    const area = world || real ? viewport : pageArea(viewport.width, viewport.height);
     /** The box anchors project through: on the world stage the live picture is the viewport. */
     const projectIn = (box: PanelBox): PanelBox =>
       world && box.content === 'live' ? { ...box, rect: viewport } : box;
@@ -808,6 +906,7 @@ export function createIntro(options: IntroOptions): Intro {
     const inputs: LetterInput[] = [];
     const values = minigames?.values(shot) ?? null;
     for (const cue of cuesAt(shot, localS, variantOf(shot), gameKeys(shot))) {
+      if (real && !letteredOnReal(shot, cue)) continue;
       const box =
         cue.panel === PAGE_PANEL ? pageBox : (byId.get(cue.panel ?? '') ?? boxes[0] ?? pageBox);
       if (box !== pageBox && localS < box.appearS) continue;
@@ -876,6 +975,8 @@ export function createIntro(options: IntroOptions): Intro {
     if (!renderer || !page || !lettering) return null;
     const wrap = document.createElement('div');
     wrap.className = 'cin-snap';
+    // A real page lies on black, not on paper.
+    if (presented && !isComicShot(presented.shot)) wrap.style.background = '#000';
     const copy = document.createElement('canvas');
     copy.width = renderer.domElement.width;
     copy.height = renderer.domElement.height;
@@ -981,48 +1082,30 @@ export function createIntro(options: IntroOptions): Intro {
   }
 
   /**
-   * The comic-lite page over the world: the paper margin and ink frame round the live panel,
-   * screen and grain, DOM insets of the set (sliding off the screen while the comic dissolves).
-   * Returns the panels for the lettering; empty while the comic is off.
+   * The insets of a world shot (the ship in the spyglass, Gigi's sign, the phone): framed
+   * pictures over the game's own frame, which no pass of the intro touches. They fade out
+   * before the cut. Returns the panels for the lettering; empty without insets.
    */
-  function drawWorldPage(entry: SetEntry, shot: TimedShot, localS: number): PanelBox[] {
-    const amount = comicOn ? comicAt(timeline, core.timeS) : 0;
-    const width = window.innerWidth;
-    const height = window.innerHeight;
-    if (!page || !worldComic || amount <= 0) {
-      // ?comic=0 still shows the world shots' insets (the ship, Gigi's sign, the phone).
-      if (comicOn || !drawDomOnly(entry, shot, localS)) hidePage();
-      worldComic?.hide();
-      worldPass?.set(0, 'madeira');
-      return [];
-    }
-    const palette = paletteOf(shot);
-    const boxes = shot.panels
-      ? layoutPanels(shot.panels, width, height).map((box) =>
-          box.content === 'live' ? { ...box, borderless: true } : box,
-        )
-      : [];
-    const main = boxes.find((box) => box.content === 'live');
-    const splash = shot.panels?.find((item) => item.id === main?.id)?.rect === 'splash';
-    worldPass?.set(amount, palette, shot.comicHaze ?? 0);
-    const frame = splash ? null : (main?.rect ?? pageArea(width, height));
-    worldComic.set(amount, palette, frame, worldPass !== null);
+  function drawWorldInsets(entry: SetEntry, shot: TimedShot, localS: number): PanelBox[] {
+    if (!page) return [];
+    const boxes =
+      shot.minigame?.role === 'play'
+        ? []
+        : layoutReal(shot.panels, window.innerWidth, window.innerHeight).filter(
+            (box) => box.content === 'dom',
+          );
     if (boxes.length === 0) {
-      // No panels (CATCH!): no page frames, but the shot's own lettering stays as it is. A
-      // full hidePage() cleared and rebuilt every balloon each frame (jury T-M1).
+      // No insets: no frames, but the shot's own lettering stays as it is. A full hidePage()
+      // cleared and rebuilt the lettering each frame (jury T-M1).
       page.hide();
       pageOf = '';
       return [];
     }
-    const away = 1 - amount;
-    const shown = boxes.map((box) =>
-      box.content === 'live' || away <= 0 ? box : { ...box, rect: slideOut(box.rect, width, away) },
-    );
-    page.show(shot.id, shown, palette, false);
+    page.show(shot.id, boxes, paletteOf(shot), false, true);
+    page.setOpacity(Math.min(Math.max((shot.durationS - localS) / INSET_FADE_S, 0), 1));
     page.reveal(localS);
     pageOf = shot.id;
-    for (const box of shown) {
-      if (box.content === 'live') continue;
+    for (const box of boxes) {
       page.setDom(box.id, entry.scene.page?.(shot.id, box.id, localS) ?? null);
     }
     return boxes;
@@ -1080,9 +1163,12 @@ export function createIntro(options: IntroOptions): Intro {
       }
     }
     saturationNow = saturationAt(timeline, timeS);
+    framePasses.comic = 0;
+    framePasses.plain = 0;
     let studioOnScreen = false;
     let comicPage = false;
     let solved = false;
+    let lift = 0;
     if (lettering) lettering.root.style.opacity = '';
     if (frozen) {
       studioOnScreen = true;
@@ -1090,21 +1176,22 @@ export function createIntro(options: IntroOptions): Intro {
     } else if (entry && ready && !core.handedOver) {
       if (entry.stage === 'studio' || !host) {
         overlay.setStudioVisible(true);
-        worldComic?.hide();
-        worldPass?.set(0, 'madeira');
         studioOnScreen = true;
         control.render = false;
         control.camera = null;
         if (presented && presented.shot.id !== shot.id && drawing) {
-          const leaving = presented.shot.out;
-          if (presented.studio && leaving && leaving !== 'cut') {
+          const leaving = leavingTransition(presented.shot);
+          if (presented.studio && leaving !== 'cut') {
             page?.leave(leaving, reducedMotion, snapshot());
           }
         }
-        const comicShot = comic !== null && shot.panels !== undefined;
+        // A page: the comic office with its panels, or any real shot (plain, full screen).
+        const real = !isComicShot(shot);
+        const comicShot = comic !== null && (real || shot.panels !== undefined);
         if (drawing) {
           if (comicShot) {
-            const boxes = drawComicPage(entry, shot, localS);
+            const boxes = drawPage(entry, shot, localS, real);
+            if (real) lift = subtitleLift(boxes, window.innerHeight, localS);
             solved = runGame(entry, shot, localS, boxes, playHold, false);
             letter(entry, shot, localS, boxes);
           } else {
@@ -1119,23 +1206,18 @@ export function createIntro(options: IntroOptions): Intro {
       } else {
         // A studio page that leaves into the world turns, grows or fades over the world.
         if (presented && presented.studio && presented.shot.id !== shot.id && running) {
-          const out = presented.shot.out;
-          if (out && out !== 'cut') page?.leave(out, reducedMotion, snapshot());
+          const out = leavingTransition(presented.shot);
+          if (out !== 'cut') page?.leave(out, reducedMotion, snapshot());
         }
         overlay.setStudioVisible(false);
         control.render = true;
         control.camera = cameraFor(entry, shot, localS);
         setWorldSaturation(saturationNow);
-        const boxes = running ? drawWorldPage(entry, shot, localS) : [];
-        // The comic-lite page replaces the cinema bars (?comic=0 keeps the v1 bars).
-        comicPage = worldComic !== null && comicAt(timeline, timeS) > 0;
+        // The world is the game's own frame: no pass of the intro, only insets and words.
+        const boxes = running ? drawWorldInsets(entry, shot, localS) : [];
         if (running) {
           solved = runGame(entry, shot, localS, [], false, true);
-          if (comic && isComicText(shot)) letter(entry, shot, localS, boxes, true);
-          const amount = comicAt(timeline, timeS);
-          if (lettering && amount < 1 && isComicText(shot)) {
-            lettering.root.style.opacity = amount.toFixed(3);
-          }
+          letter(entry, shot, localS, boxes, true);
           presented = { shot, studio: false, comic: false };
         }
       }
@@ -1149,6 +1231,7 @@ export function createIntro(options: IntroOptions): Intro {
     const fade = black ? { color: 'black' as const, alpha: 1 } : fadeAt(timeline, timeS);
     overlay.setFade(fade.color, still ? 0 : fade.alpha);
     overlay.setLetterbox(comicPage || domOnlyShown ? 0 : letterboxAt(timeline, timeS));
+    overlay.setSubtitleLift(lift);
     overlay.setSubtitle(
       holding || gate
         ? null
@@ -1339,7 +1422,6 @@ export function createIntro(options: IntroOptions): Intro {
     // The page layer also serves ?comic=0: its DOM pages and insets carry lessons.
     page = createPage(overlay.stage);
     lettering = comicOn ? createLettering(overlay.stage) : null;
-    worldComic = comicOn ? createWorldComic(overlay.stage) : null;
     keeps.clear();
     minigames = createMinigameHost(overlay.stage, registry, {
       reducedMotion,
@@ -1427,10 +1509,6 @@ export function createIntro(options: IntroOptions): Intro {
     page = null;
     lettering?.dispose();
     lettering = null;
-    worldComic?.dispose();
-    worldComic = null;
-    worldPass?.dispose();
-    worldPass = null;
     keeps.clear();
     minigames?.dispose();
     minigames = null;
@@ -1474,6 +1552,7 @@ export function createIntro(options: IntroOptions): Intro {
       muted,
       comic: comicOn && comic !== null,
       comicAmount: started && comicOn ? comicAt(timeline, core.timeS) : 0,
+      passes: { ...framePasses },
       studio: { ...studioStats },
       game: started ? (minigames?.status(shot) ?? null) : null,
       results: minigames ? { ...minigames.results } : loadResults(options.storage),
@@ -1545,16 +1624,6 @@ export function createIntro(options: IntroOptions): Intro {
       // The game linked its own programs before it attached; the world sets link theirs.
       if (running) {
         world.setCinematic(control);
-        if (comicOn && !worldPass) {
-          try {
-            worldPass = createWorldPass(world.renderer, {
-              steps: options.quality === 'high' ? 4 : 3,
-            });
-            void worldPass.compile();
-          } catch {
-            worldPass = null;
-          }
-        }
         loadNextSets();
       }
     },

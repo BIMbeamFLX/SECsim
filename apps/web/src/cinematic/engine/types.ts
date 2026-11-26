@@ -295,6 +295,16 @@ export interface PromptSpec {
   autoAfterS: number;
 }
 
+/** The drain of the comic into the real look inside one shot (ShotSpec.drain). */
+export interface DrainSpec {
+  /** Seconds into the shot when the drain starts. */
+  atS: number;
+  /** Seconds the drain takes. */
+  forS: number;
+  /** Anchor ids of the set whose midpoint the colour spreads from; default the panel centre. */
+  from?: readonly string[];
+}
+
 /** One shot of the intro as data. */
 export interface ShotSpec {
   /** Unique, e.g. "s08" or "s25b". */
@@ -325,14 +335,27 @@ export interface ShotSpec {
   text?: readonly TextCue[];
   /** Seconds into the shot of the first timed text; default 0.3. */
   textAt?: number;
-  /** 'comic': lettering in the panels; 'subtitle': the v1 subtitle line (default for v1). */
+  /**
+   * 'comic': lettering in the panels; 'subtitle': the game's subtitle box. Default: comic on a
+   * comic shot with panels, subtitle everywhere else (every shot after the office).
+   */
   textStyle?: 'comic' | 'subtitle';
   /** Panels of the page; default one panel over the whole stage (v1 look). */
   panels?: readonly PanelSpec[];
   /** Palette of the comic pass; default by stage and act. */
   palette?: PaletteId;
-  /** Strength of the comic pass, fixed or from -> to; default 1 on comic shots. */
+  /**
+   * Strength of the comic pass, fixed or from -> to; default 1 on the studio stage, 0 in the
+   * world. 0 is the real look: plain 3D in the game look, full screen, texts in the subtitle
+   * box. Only the grey office is a comic (decision 2026-11-26).
+   */
   comic?: number | readonly [number, number];
+  /**
+   * The comic drains into the real look inside this shot (the bridge out of the office): from
+   * `atS` over `forS` seconds colour spreads from the set's anchor `from` across the picture,
+   * ink, tones and paper go, and the panel grows to the full screen.
+   */
+  drain?: DrainSpec;
   /** Transition into the next shot; default cut. */
   out?: Transition;
   sfx?: readonly SfxCue[];
@@ -360,13 +383,6 @@ export interface ShotSpec {
    * programs and uploads are done before the cut (z0 and s16 before s17).
    */
   prewarm?: string;
-  /** Seconds before the end of the shot over which the comic dissolves into the game look. */
-  dissolveS?: number;
-  /**
-   * World shots: share of the sea haze the comic pass lifts off (0..0.9), for a telephoto
-   * through kilometres of air (s15: Funchal from the sea, jury: grey instead of warm).
-   */
-  comicHaze?: number;
   /**
    * Hold this shot until every studio set is built, so the studio shots after it run without
    * a set loading in the middle. The world loads behind them; the first world shot waits for
@@ -568,8 +584,10 @@ export interface IntroState {
   muted: boolean;
   /** True while the comic pass draws the studio stage (false with ?comic=0). */
   comic: boolean;
-  /** Strength of the comic look now: the studio pass, or the comic-lite layer over the world. */
+  /** Strength of the comic look now: the studio comic pass (0 on every real shot). */
   comicAmount?: number;
+  /** Full-screen filter passes of the last frame the intro drew (0 on world shots). */
+  passes?: { comic: number; plain: number };
   /** Draw calls and triangles of the last studio frame (world frames: see the game state). */
   studio?: { calls: number; triangles: number; panels: number; passMs: number };
   /** The minigame of the current shot, for QA; null outside minigame shots. */

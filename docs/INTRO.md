@@ -1,4 +1,13 @@
-# Intro: from the grey office to the orange scooter, as a motion comic
+# Intro: from the grey office to the orange scooter
+
+**Looks, 2026-11-26 (Felix: "the comic filter is too much we need to transition to real 3d after
+the office").** Only chapter 1, the grey office, is a motion comic, and a clearly lighter one
+(section 6.1). The bridge shot `t10` drains the comic away where the player leaves the office,
+and every shot after it is real 3D in the game look: no ink, halftone or posterise pass, full
+colour, the words in the game's subtitle box. This replaces "comic until the handover" of version
+2. Sections 6, 7 and 13.2 describe the look as built. The shot entries of chapters 2 to 7 in
+section 4 keep their script (words, timing, sound, bridges, minigames); where they name panels,
+balloons, sound words, paper or the comic pass, section 13.2 says what is on screen instead.
 
 Status 2026-11-22. Script and shot list of the opening cinematic, version 2 (v1: 2:45, 27 shots,
 no lessons; see the git history of this file). All three sections of the build are done: the
@@ -50,9 +59,12 @@ headless, ANGLE d3d11, 1280×720, preview build 9a62678 on :5231) is cited as fr
    laughs at a newcomer. The OG neighbour corrects himself (the b-word jar). The cohort laughs
    at itself (cables, laptops, AI agents, web 5), never at outsiders or real conditions of real
    people; the words "autistic" and "psychosis" never appear, the behaviour shows instead.
-7. **A comic, not subtitles.** Speech balloons anchored at the speakers, thought balloons,
-   jagged PA balloons for announcements, caption boxes, sound words as lettering (section 6).
-   After the handover the game shows its normal subtitle line again.
+7. **A comic in the office, the game's subtitle box after it.** Chapter 1: speech balloons
+   anchored at the speakers, thought balloons, jagged PA balloons for announcements, caption
+   boxes, sound words as lettering (section 6). From the bridge `t10` on (2026-11-26): every
+   spoken line and caption runs in the subtitle box in the HUD tokens, the speaker in the orange
+   name tag; sound words are heard, not lettered; only a minigame's verb and a balloon printed in
+   the zine stay lettering. The handover changes nothing about it.
 8. **One text file.** Every intro text (balloons, captions, sound words, signs, phone, zine,
    minigame words, holds, quotes) lives in `apps/web/src/cinematic/script/lines.ts` under a
    stable key, with type, speaker and a context note; quotes in `script/quotes.ts` with their
@@ -222,19 +234,22 @@ repeats the checks in Vitest (section 13).
 | Ch | Chapter | Act | Starts (max) | Max (as built) | Typical (planned) |
 | --- | --- | --- | --- | --- | --- |
 | 1 | FLOOR 4 | 1 | 0:00 | 107.7 s | about 100 s |
-| 2 | PACKING | 2 | 1:48 | 18.0 s | about 15 s |
-| 3 | THE GATE | 2 | 2:06 | 93.4 s | about 75 s |
-| 4 | SEAT 4A | 2 | 3:39 | 77.8 s | about 70 s |
-| 5 | APPROACH | 2 | 4:57 | 18.5 s | 18.5 s |
-| 6 | TOUCHDOWN | 3 | 5:15 | 28.5 s | 28.5 s |
-| 7 | PICKUP | 3 | 5:44 | 76.0 s | about 74 s |
-| | **Total** | | | **7:00** (419.8 s) | **about 6:20** |
+| 2 | PACKING | 2 | 1:48 | 21.0 s | about 18 s |
+| 3 | THE GATE | 2 | 2:09 | 93.4 s | about 75 s |
+| 4 | SEAT 4A | 2 | 3:42 | 77.8 s | about 70 s |
+| 5 | APPROACH | 2 | 5:00 | 18.5 s | 18.5 s |
+| 6 | TOUCHDOWN | 3 | 5:18 | 28.5 s | 28.5 s |
+| 7 | PICKUP | 3 | 5:47 | 76.0 s | about 74 s |
+| | **Total** | | | **7:03** (422.8 s) | **about 6:23** |
 
 The table is the built timeline (`buildTimeline(INTRO_SHOTS)`): a shot whose words need longer than
 planned grows (rule 10), so a few shots run a little longer than their entries below say (section
 13). First playable moment (mg1) starts at 0:46 on the maximal timeline. OG fast path (chapters 3
-and 4 skipped with N, other minigames played quickly): about 4:10. Handover at 6:56 (max). The
-entries below are the script; section 13.1 lists the shots the juries changed.
+and 4 skipped with N, other minigames played quickly): about 4:13. Handover at 6:59 (max). The
+table is the timeline of 2026-11-26 (the bridge `t10` adds 3 s to chapter 2); the start times in
+the entries below are those of 2026-11-22, 3 s earlier from `s10` on. The entries are the
+script; section 13.1 lists the shots the juries changed, section 13.2 the look after the
+office.
 
 ### Chapter 1 · FLOOR 4 (act 1)
 
@@ -481,6 +496,31 @@ entries below are the script; section 13.1 lists the shots the juries changed.
 - **Accept:** Glyph identical to s08; caption readable.
 
 ### Chapter 2 · PACKING (act 2)
+
+#### `t10` The grey drains away · 1:48 · 3.6 s · packing (studio, the bridge)
+
+- **Picture:** The zine cover swings away like a page (0.9 s) and the bedroom is there, still a
+  grey comic panel in the page margin, seen from the door: bed, window, the open orange suitcase
+  on the bed its only colour (the look of the office, palette noir, keepOrange). The camera
+  pushes in the whole time, so the room has depth. After one second a thin, slightly uneven edge
+  runs outwards from the suitcase and crosses the picture in 2.3 s: behind it the ink lines, the
+  grey wash, the dots and the paper grain are gone and the room stands in real 3D, lit by the
+  morning sun through the window; the edge carries a faint warm rim, no flash. In the second
+  half the panel grows out of its paper margin to the full screen. The last frame is the first
+  frame of `s10`, which cranes up over the bed to the top view PACK! is played in.
+- **Text:** none.
+- **Timing:** 1 s turn and look, 2.3 s drain (smooth), 0.3 s tail. `N` and `Esc` skip it like
+  any shot. Reduced motion: the whole picture cross-fades instead of the moving edge.
+- **Sound:** WHOOSH at 1 s; the cue `INTRO_LIFT` starts here, with the colour.
+- **Bridge:** orange as your own time: the only colour of the grey world is where the colour of
+  the real one starts. The orange zine cover turns onto the orange suitcase.
+- **Out:** CUT into `s10`, same camera, same picture.
+- **Build:** `ShotSpec.drain { atS, forS, from }` (shots.ts `BRIDGE`); the comic pass takes the
+  drain as a radial mask from the projected anchors `CASE_A`/`CASE_B` (`drainMask`), the page
+  grows with `bleedAt`. Reduced motion: no moving front, the whole picture fades at once. No
+  fade to black or white, the rim adds at most 12 % light: nothing flashes.
+- **Accept:** First frame grey with an orange suitcase; last frame identical to `s10`; no frame
+  brighter than the real picture plus the rim.
 
 #### `s10` One laptop · 1:36 · 3.5 s · packing (studio)
 
@@ -1048,34 +1088,55 @@ entries below are the script; section 13.1 lists the shots the juries changed.
 
 ### 6.1 Look
 
-- **Ink.** Studio stage: edges from linearised depth, from normals rebuilt from depth inside the
-  shader, and from luminance; one post pass on the existing grade target, no second scene
-  render (the office has 73 to 88 draw calls per frame in run 2). Line weight 1.5 px at 720p,
-  thicker on silhouettes than on creases.
-- **Cel.** Luminance quantised into 3 tone steps (4 on high), soft 1 px band edges.
-- **Halftone.** Screen-space dots at 45°, dot size from darkness, only in the two darker steps;
-  dots never move with the camera (they are printed, not projected).
-- **Paper.** Procedural grain and faint fibres, multiplied; static under reduced motion.
-- **Palette.** Each act maps the tone steps to its palette (6.2). `keepOrange` stays: in the grey
-  acts orange is the only colour. The v1 saturation ramp becomes the colour dramaturgy.
-- **Switches.** `?comic=0` and the low tier: low draws posterise, halftone and paper in one pass
-  with luminance edges only; `?comic=0` falls back to the v1 grade.
+Two looks since 2026-11-26. The comic is the look of the grey office only (chapter 1 and the
+start of the bridge `t10`); everything after is the real look.
 
-### 6.2 Palette per act
+**Comic (the office), deliberately light.** Strengths in `COMIC_STYLE` (`engine/comic.ts`), each
+as a share of the heavy look of 2026-11-22:
+
+- **Ink.** Edges from linearised depth, from normals rebuilt from depth inside the shader, and
+  from luminance; 1 px lines, printed at 70 % (`ink`), thicker on silhouettes than on creases.
+- **Wash instead of cel.** The light maps to a smooth grey wash from the palette's dark tone to
+  its paper; the three tone steps (four on high) show through at 25 % only (`cel`), so faces and
+  props keep their shading and nothing breaks into posterised bands.
+- **Halftone.** A faint accent in the darkest band only, printed at 25 % (`dots`); never a screen
+  over the frame. Dots never move with the camera.
+- **Paper.** Grain at 40 % (`grain`); static under reduced motion.
+- **Palette.** Grey with `keepOrange`: orange is the only colour.
+- **Cost.** One scene render per live panel into an HDR target and one filter pass over that
+  panel (6 colour and 5 depth reads per pixel; low tier: 6 colour reads, no depth).
+
+**Real (after the office).** Plain 3D, no filter. Studio sets (bedroom, cabin) render into the
+same HDR target and one plain pass resolves it to the screen: one texture read and the tone
+mapping, nothing else (`renderPlain`). World shots (flight, touchdown, pickup) are the game's own
+frame: the intro adds no pass and no layer over the picture, so they look exactly like the game
+(renderer, lighting, sky, materials, post tier of `render/post.ts`). Saturation is 1 everywhere;
+no cinema bars.
+
+**Switches.** `?comic=0`: the office falls back to the v1 grade (grey, orange kept, cinema
+bars), the bridge is a grey-to-colour ramp, everything after is the same real look.
+
+### 6.2 Palette
 
 | Part | Paper | Ink and tones | Colour |
 | --- | --- | --- | --- |
-| Act 1, office (`c00` to `s09c`) | `#EFEBE3` | ink `#141414`, tones `#B9B6AF`, `#85827C`, `#4A4844`, grey halftone | Only Bitcoin orange `#F7931A` (phone glow, hour flowers, seal) |
-| Packing (`s10` to `mg2r`) | `#EFEBE3` | as act 1, saturation 0.1 | The orange suitcase |
-| Gate and zine (`s11` to `zine`) | cabin `#E9EDF0`, zine `#F2EFE6` | cool slate duotone `#4E5D6C`, saturation 0.2; zine toner `#1A1A1A` | Orange highlighter; purple `#7A3EE0` appears only on the Nostr page (Z5) and later on seals |
-| Flight (`s12` to `mg4r`) | `#F4F1EA` | warming, saturation 0.3 → 0.7, halftone in shadows | Sky `#8EC5E8`, sun `#FFD25A`, orange, purple seals |
-| Madeira (`s14` to `s26b`) | warm `#FFF6E5` | ink stays, halftone only in shadows | Sea `#1F6FA8`, turquoise `#2BB3B1`, banana green `#6DB33F`, laurel `#2E7D4F`, terracotta `#C8553D`, ochre `#E0A64B`, bougainvillea `#C2408E`, jacaranda `#8A6BD1` (the purple trees of the bay, `f093` to `f095`), orange |
-| Handover (`s26b` end, `s27`) | → none | ink, halftone and paper fade to 0 in 2 s | The normal game look |
+| The card (`c00`) | `#141414` | black paper | Orange sound word |
+| Office (`s01` to `s09`, `mg1`) | `#EFEBE3` | ink `#141414`, wash from `#4A4844` (× 0.7) to the paper | Only Bitcoin orange `#F7931A` (phone glow, hour flowers, seal) |
+| Field guide and zine cover (`s09b`, `s09c`) | `#F2EFE6` | toner `#1A1A1A` | The orange cover |
+| Bridge (`t10`) | `#EFEBE3` → none | the office look, draining | The orange suitcase, then everything |
+| After the office (`s10` to `s27`) | none | none | The real colours of the sets and of the game world |
 
-Purple is the community colour of Nostr; the hex value is ours. Orange `#F7931A` is the Bitcoin
-colour; the logo is public domain, but the intro uses the colour, not the logo.
+The zine pages keep their own printed colours (orange highlighter; purple `#7A3EE0` only on the
+Nostr page). Purple is the community colour of Nostr; the hex value is ours. Orange `#F7931A` is
+the Bitcoin colour; the logo is public domain, but the intro uses the colour, not the logo.
 
 ### 6.3 Panel grammar
+
+Panels are the grammar of the comic office. After the office a shot is one picture over the
+whole screen (`layoutReal`: 'full', 'wide', 'splash' and round main panels all fill it); a shot
+that needs two pictures at once is a split screen on black, and an inset (the bowler on the
+seat, the ship in the spyglass, Gigi's sign, the phone) sits over the picture in a thin frame of
+the HUD tokens. Real shots only cut or dissolve (`leavingTransition`); printed pages still turn.
 
 - **Page.** The 2.39:1 letterbox of v1 becomes the page margin. Panels have a 3 px ink frame
   (1080p) and 12 px paper gutters.
@@ -1094,6 +1155,9 @@ colour; the logo is public domain, but the intro uses the colour, not the logo.
   the screen into the game). Reduced motion: every moving transition becomes a 0.4 s crossfade.
 
 ### 6.4 Lettering
+
+Comic lettering is for the office. After it the words go through the subtitle box (rule 1.7);
+`letteredOnReal` keeps only a minigame's verb and a balloon printed on a zine page.
 
 - **Balloon:** white, 2 px ink outline, tail to the speaker's head anchor. **Thought:** cloud with
   bubble tail. **PA:** jagged outline, tail to the ceiling grille (cabin) or the fuselage
@@ -1127,26 +1191,22 @@ never edited by hand). No brand fonts.
 
 ### 6.6 The world stage
 
-`render/post.ts` belongs to the parallel integrator (round 5) and stays untouched. The world shots
-(`s12`, `s15`, `s17`, `s18`, `s20` to `s26b`, and `mg5`, `mg5r`) go through the intro's own world
-pass (`engine/worldpass.ts`): after the game drew a frame to the canvas, the pass copies it into a
-texture and draws it back with luminance ink (Sobel, 2 px wide), cel steps of the scene's own
-colours (4 levels, 5 on high), halftone dots in the shadows, paper grain and a warm, vivid grade
-for Madeira that keeps Bitcoin orange; `comicHaze` lifts the sea haze off the long lens of `s15`.
-It wraps the game renderer's draw to the canvas only while a comic world shot runs and unwraps at
-the handover; the DOM layer (`engine/worldcomic.ts`) keeps the paper margin and the ink frame. No depth ink in the world: the depth texture exists only with
-ambient occlusion on medium and high (`post.ts:90, 647-648`), and at a 40 km far plane depth
-edges fail on panoramas like `s15` and `s26`, so the world ink comes from luminance. The pass
-works on every tier, the direct one (`?post=0`) included.
+The world shots (`s12`, `s15`, `s17`, `s18`, `s20` to `s26b`, `mg5`, `mg5r`) are the game's own
+picture. The director copies its camera into the game (`setCinematic`) and draws nothing over
+the frame: no world pass, no paper layer, no screen, no grain (the world pass and the comic-lite
+layer of 2026-11-22, `engine/worldpass.ts` and `engine/worldcomic.ts`, are removed).
+`render/post.ts` stays untouched; the game's own quality tier decides the passes. Over the
+picture: the subtitle box, a minigame's frame and verb (CATCH!), and the drawn insets of a few
+shots as framed pictures that fade in and fade out 0.3 s before the cut (`drawWorldInsets`).
 
-### 6.7 Dissolve into the game
+### 6.7 The bridge and the handover
 
-From 6.5 s into `s26b` the frames slide off the screen edges, `uComic` (or the comic-lite
-opacity) goes from 1 to 0 in 2 s, the letterbox goes, and `s27` starts in the normal game look
-without a cut. The game renders exactly as with `?intro=0` afterwards. As built: `dissolveS: 2` on
-`s26b` ramps the comic amount (`comicAt`) to 0 on the handover frame; the page frame and the insets
-slide out, screen, grain and lettering fade; the comic world shots have no cinema bars, so none
-slide in at the handover.
+The comic ends once, at the bridge `t10` (section 4, chapter 2), not at the handover. From `s10`
+on the look is the game's, so `s26b` cuts into `s27` with nothing to dissolve: no comic amount
+to ramp, no frames to slide off, no fade, no filter that could pop. The insets of `s26b` (phone,
+spyglass) fade out before the cut. The game renders exactly as with `?intro=0` before and after
+the handover; HUD and menu appear as in round 9 (`Esc` skips during the intro and opens the menu
+only after the handover).
 
 ## 7 Handover and first playable second
 
@@ -1158,7 +1218,7 @@ Handover B of v1 stays (control passes at the Funchal town edge, never taken bac
   trailer pointing at the goal, the beacon over the flat (about 2.2 km west), Old Town and
   harbour behind. One hint line ("W A S D to ride"); the goal line after 6 s.
 - Gigi's line "Your flat is down there. Mind the trailer." runs as a normal game subtitle.
-- New in v2: the comic has fully dissolved before this frame (`s26b`); `N` is swallowed for 1 s;
+- New in v2: the look is the game's long before this frame (since `s10`); `N` is swallowed for 1 s;
   the minigame results exist (played or default); the zine can be opened again later (the viewer
   `zine/viewer.ts`; until the game has a phone or notebook it opens through
   `__secsim.intro.zine()`, which exists when the intro ran; wiring into the HUD after round 5).
@@ -1278,6 +1338,12 @@ seal for secret key and npub; hands for relays; the pizza for printing money.
   ≤ 45 %.
 - **Comic:** CPU mirrors of the shader maths (tone steps, halftone threshold, orange key
   unchanged); `lightLevel()` sampled at 60 Hz has at most two flashes in any second.
+- **Looks** (`tests/cinematic-looks.test.ts`): seven chapters, the bridge opening chapter 2;
+  comic amount 1 in chapter 1 and 0 on every shot after the bridge; full colour, no bars and
+  subtitle text there; the bridge lasts 1.5 to 3 s, drains monotonically from 1 to 0, spreads
+  from the centre (`drainMask`), grows the panel to the full screen and can be skipped; the
+  lighter style against the heavy one (no posterised jump at a band edge, dots an accent);
+  `layoutReal`; cuts and dissolves between real shots; what is lettered after the office.
 - **Integration:** the act 4 time comes from the timeline; a skip at any time lands in the end
   state with defaults; `N` is ignored for 1 s after the handover; storage failures are harmless.
 
@@ -1388,6 +1454,7 @@ look and the polish of the transitions. All three are in (branch `feat/intro-v2`
 | Part | Status (2026-11-22) |
 | --- | --- |
 | Text file `script/lines.ts`, quote slots `script/quotes.ts`, reading rule `script/reading.ts`, wrap limits `script/layout.ts`, timing `script/text.ts` | Built (A1). Every intro word is in `lines.ts`: the lines of sections 4 and 5, the overlay and viewer words, the signs of the sets (office, packing, forecourt, trailer, the goal and Gigi's blocker line after the handover). A test scans every intro source for sentence literals. A shot whose text grows grows with it. |
+| Looks (2026-11-26) | Changed: the comic is the office only and lighter, the bridge `t10` drains it, everything after is real 3D; see 13.2. The rows below describe the state of 2026-11-22 where they speak of the comic after the office, the world stage or the dissolve. |
 | Comic pass `engine/comic.ts` | Built (A2): ink from depth (silhouettes, creases from depth-rebuilt normals) and luminance, 3 tone steps (4 on high), halftone in the darker steps, paper grain, palettes per act, `keepOrange`, `uComic`. Low tier: no depth texture, luminance edges only. `?comic=0` keeps the v1 grade. |
 | Pages and panels `engine/page.ts` | Built (A3, C): page margin, ink frames, gutters, WIDE, FULL, SPLASH, round panels (squared for every rect), strips, panels that appear in turn, stills captured once per shot, DOM panels, panel looks `soft` (the blurred cabin behind the zine) and `thought` (a thought cloud), kept panels (`keep`/`from`: the s05c pizza in s13's thought balloon; a drawn fallback after a jump), leaving-page transitions (cut, slide, grow, break, turn; a match crossfades; reduced motion: crossfade), also from a studio page into a world shot. At most two live panels per frame. |
 | Lettering `engine/lettering.ts` | Built (A4): balloon, thought, PA, muffled, whisper, napkin, caption (with a pointer line when it has an anchor, "Unclaimed."), quote with source, sound words, labels, DOM signs; anchors projected per panel (on the world stage through the viewport), DOM anchors of pages (the zine's pumpkin), faces kept free, balloons keep off framed insets over their panel; one polite live region. |
@@ -1474,5 +1541,45 @@ Every high and medium finding is fixed; low ones where cheap. Commits on `feat/i
 | Entry chunk over 1.5 MB | Minigames and the zine viewer load lazily; the entry is 1.54 MB (465 kB gzip) and the warning limit moves to 1.6 MB on purpose. |
 | Start screen plain; brand fonts in stacks; key hint unreadable; controls over the field guide | A comic splash; generic families only; one control row in the bottom page margin. |
 
-Open after this round: the OFL fonts (Felix's yes), the raster zine art, the slots Q2, Q5, Q13
-and the manifesto, the teach-back with people, and the questions of section 12.
+Fix round of the same day (after the look review):
+
+- **Bridge:** page turn 0.9 s (`TURN_S`), push-in from the door instead of a flat top view, the
+  front a thin wobbling edge (`DRAIN_EDGE` 0.018, `DRAIN_WOBBLE` 0.03) instead of a soft blob;
+  behind it the pixel is exactly what the plain pass draws, so `t10` to `s10` has no pop.
+- **Bedroom:** a room (plank floor, two walls, window with sun and curtains, bedside lamp,
+  shelf, picture). The player sits on the front edge of the closed case, legs in front of it.
+- **Minigames after the office:** no dot screens, no paper veil, no glowing frame, softer
+  outlines and shadows; the verb is a HUD chip, feedback words and tags use the HUD tokens.
+  DECLINE! in the office keeps its comic look.
+- **One picture per shot:** `s11b` (seat 4B is taken when the player looks up from the seat
+  pocket), `s16` (cup and tower in one view), `mg4r` (cabin with the napkin as a tile).
+- **Insets:** the pizza thought (`s13`) and the antenna (`s25c`) are gone; the others keep thin
+  HUD frames and soft line work.
+- **Subtitles:** two speakers at once get a row and a name tag each (`Subtitle.parts`).
+- **Tunnel:** `s26` comes up from black over 1.4 s; no white fade is left in the film.
+- **Handover:** the key hints of the HUD start faded while a cinematic hides the HUD
+  (`ui/hud.ts` `setCompact`), so they fade in after the quiet instead of popping at `s27`.
+
+Open after this round:
+
+- Minigames keep their drawn 2D pieces (cards, grid, biscuits, napkins, the ring) over the 3D
+  picture: game pieces in the HUD, not 3D objects. Turning them into 3D needs models and new
+  input code per game.
+- Drawn insets that stay 2D pictures in thin frames: the brochure and safety card (`s11p`), the
+  ship in the spyglass (`s15`, `s26b`), Gigi's sign and the ring (`s22`), the watch fob
+  (`mg5r`), the phone (`s26b`). The ship needs a second render of the harbour's real three-master
+  (a long-lens still), which the world host does not offer yet.
+- The zine pages (`z0` to `z6`) and the seat pocket stay printed pages over the blurred cabin.
+  They are paper in the story; a 3D zine in the player's hands would need a model and a page
+  shader.
+- Bedroom and cabin are still the intro's studio sets drawn by its own renderer: same tone
+  curve, sun, shadows and simple textures as the world, but not the game's sky, fog or post
+  chain, and passengers are simple busts. Better interiors are an asset task (Meshy later, per
+  `CLAUDE.md`).
+- The speakers have no balloons any more: who speaks is the name tag in the subtitle box. Lip or
+  head motion on the speaking figure would help in the cabin, where both hoods look alike.
+- `s26b` to `s27` is a camera cut inside the same look (film camera to follow camera); a
+  blended camera move would make it one take.
+- The shot entries of chapters 2 to 7 in section 4 still describe the comic staging of
+  2026-11-22 in their Picture and Build lines.
+- Frame time on the Intel UHD iGPU and the sound of the bridge are not measured.

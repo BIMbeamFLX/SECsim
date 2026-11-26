@@ -1,9 +1,11 @@
 /**
- * Comic pages of the studio stage (INTRO.md section 6.3): the page area inside a paper margin,
- * panels with ink frames and paper gutters, round panels, panels that appear one after another,
- * still panels captured once from the canvas, DOM panels, and the transition of a leaving page
- * (cut, slide, grow, break, turn, crossfade; reduced motion: a 0.4 s crossfade). The layout
- * maths at the top is pure and tested in Node.
+ * Pages of the intro (INTRO.md section 6.3). A comic page (the grey office): the page area
+ * inside a paper margin, panels with ink frames and paper gutters, round panels, panels that
+ * appear one after another, still panels captured once from the canvas, DOM panels. A real
+ * page (every shot after the office): the main picture over the whole screen, a split screen
+ * or insets in thin frames of the game's HUD, on black instead of paper. And the transition of
+ * a leaving page (cut, slide, grow, break, turn, crossfade; reduced motion: a 0.4 s
+ * crossfade). The layout maths at the top is pure and tested in Node.
  */
 import './page.css';
 import type {
@@ -38,6 +40,12 @@ export interface PanelBox {
   keepAtS?: number;
   /** Name of a kept copy this still panel shows. */
   from?: string;
+  /**
+   * Real pages: the picture of this panel is drawn over the whole screen, framed so that the
+   * panel's own rectangle shows what it would show alone. The panel has no frame; other
+   * panels lie over the picture as HUD tiles.
+   */
+  bleed?: boolean;
 }
 
 /** Id of the pseudo panel that is the whole page area (captions between panels). */
@@ -46,6 +54,8 @@ export const PAGE_PANEL = 'page';
 export const WIDE_ASPECT = 2.39;
 /** Seconds of the transition of a leaving page. */
 export const TRANSITION_S = 0.55;
+/** Seconds of a page turn: long enough to see the page go (the zine cover before the bridge). */
+export const TURN_S = 0.9;
 /** Seconds of the crossfade that replaces moving transitions under reduced motion. */
 export const REDUCED_TRANSITION_S = 0.4;
 
@@ -118,17 +128,44 @@ export function layoutPanels(
 }
 
 /**
- * Where a panel is while the comic dissolves (s26b): it slides towards the nearer side edge
- * until it is off the screen at k = 1. Pure, for the dissolve test.
+ * Lay out the panels of a real shot (plain 3D, no paper): a panel given by name ('full',
+ * 'wide', 'splash') covers the whole screen, and the first picture panel of the shot is never
+ * round, so one camera fills the frame. Panels with their own rectangle keep it inside the
+ * page area: an inset or a row of HUD tiles over the picture. A first picture panel with its
+ * own rectangle (the tray of a minigame) bleeds: its picture runs on to the edges of the
+ * screen, so no real shot is a panel on black.
  */
-export function slideOut(rect: Rect, viewportWidth: number, k: number): Rect {
+export function layoutReal(
+  panels: readonly PanelSpec[] | undefined,
+  width: number,
+  height: number,
+): PanelBox[] {
+  const list = panels ?? [{ id: 'main', rect: 'splash' as const, borderless: true }];
+  const primary = list.find((spec) => (spec.content ?? 'live') !== 'dom' && !spec.from);
+  return layoutPanels(list, width, height).map((box, i) => {
+    const spec = list[i];
+    if (typeof spec.rect !== 'string') {
+      return spec === primary ? { ...box, borderless: true, bleed: true } : box;
+    }
+    const square = spec.shape === 'round' && spec !== primary;
+    return {
+      ...box,
+      rect: square ? box.rect : { x: 0, y: 0, width, height },
+      shape: square ? 'round' : 'rect',
+      borderless: true,
+    };
+  });
+}
+
+/** A rectangle between two, linear on every edge (k = 0: a, k = 1: b). */
+export function lerpRect(a: Rect, b: Rect, k: number): Rect {
   const t = Math.min(Math.max(k, 0), 1);
-  if (t === 0) return rect;
-  const centre = rect.x + rect.width / 2;
-  const left = centre < viewportWidth / 2;
-  const distance = left ? rect.x + rect.width + 8 : viewportWidth - rect.x + 8;
-  const eased = t * t * (3 - 2 * t);
-  return { ...rect, x: rect.x + (left ? -1 : 1) * distance * eased };
+  return {
+    x: a.x + (b.x - a.x) * t,
+    y: a.y + (b.y - a.y) * t,
+    width: a.width + (b.width - a.width) * t,
+    height: a.height + (b.height - a.height) * t,
+  };
 }
 
 /** WebGL viewport (device pixels, origin bottom left) of a CSS rectangle. */
@@ -143,6 +180,23 @@ export function deviceRect(
     width: Math.max(1, Math.round(rect.width * ratio)),
     height: Math.max(1, Math.round(rect.height * ratio)),
   };
+}
+
+/** Gap between a row of tiles along the bottom edge and the subtitle box above it, CSS pixels. */
+export const TILE_GAP_PX = 10;
+
+/**
+ * How far the subtitle box must stay above the bottom edge on a real page, CSS pixels: above
+ * the tiles (framed panels) that lie in the band where the box would sit, 0 without any.
+ */
+export function subtitleLift(panels: readonly PanelBox[], height: number, localS = Infinity): number {
+  const band = height * 0.78;
+  const tops = panels
+    .filter((panel) => !panel.borderless && panel.shape === 'rect' && localS >= panel.appearS)
+    .filter((panel) => panel.rect.y + panel.rect.height > band && panel.rect.y > height * 0.6)
+    .filter((panel) => panel.rect.width > 0)
+    .map((panel) => panel.rect.y);
+  return tops.length ? height - Math.min(...tops) + TILE_GAP_PX : 0;
 }
 
 /** Number of live panels a layout renders at a local time. */
@@ -160,6 +214,13 @@ export function effectiveTransition(kind: Transition | undefined, reduced: boole
   if (value === 'cut') return 'cut';
   if (value === 'match') return 'crossfade';
   return reduced ? 'crossfade' : value;
+}
+
+/** Seconds a leaving page takes for a transition that runs (see effectiveTransition). */
+export function transitionSeconds(effect: Transition, reduced: boolean): number {
+  if (effect === 'cut') return 0;
+  if (effect === 'crossfade' && reduced) return REDUCED_TRANSITION_S;
+  return effect === 'turn' ? TURN_S : TRANSITION_S;
 }
 
 /** A copy of a region of a canvas (CSS rectangle, device ratio), or null without a 2D context. */
@@ -200,12 +261,25 @@ interface PanelView {
 /** The DOM layer of the pages. */
 export interface Page {
   readonly root: HTMLDivElement;
-  /** Show the panels of a shot (keyed, so the same shot keeps its frames). */
-  show(key: string, panels: readonly PanelBox[], palette: PaletteId, interactive: boolean): void;
+  /**
+   * Show the panels of a shot (keyed, so the same shot keeps its frames). `real`: thin HUD
+   * frames on black instead of ink frames on paper.
+   */
+  show(
+    key: string,
+    panels: readonly PanelBox[],
+    palette: PaletteId,
+    interactive: boolean,
+    real?: boolean,
+  ): void;
+  /** Opacity of the panels (insets fading out before a cut); 1 by default. */
+  setOpacity(value: number): void;
   /** Reveal panels whose appear time has come. */
   reveal(localS: number): void;
   /** Hide all frames (v1 look or the world stage). */
   hide(): void;
+  /** Put a still under all panels, over the whole screen (a bleeding picture); null clears it. */
+  setBackdrop(still: HTMLCanvasElement | null): void;
   /** Put a captured still into a panel (null clears it). */
   setStill(id: string, still: HTMLCanvasElement | null): void;
   /** Put a DOM element into a panel (null clears it); the same element is kept. */
@@ -232,10 +306,22 @@ export function createPage(parent: HTMLElement): Page {
   let views = new Map<string, PanelView>();
   let boxes: readonly PanelBox[] = [];
   let leaveTimer: ReturnType<typeof setTimeout> | null = null;
+  let backdrop: HTMLCanvasElement | null = null;
+
+  function setBackdrop(still: HTMLCanvasElement | null): void {
+    if (backdrop === still) return;
+    backdrop?.remove();
+    backdrop = still;
+    if (still) {
+      still.className = 'cin-page-backdrop';
+      panelsLayer.prepend(still);
+    }
+  }
 
   function clearPanels(): void {
     for (const view of views.values()) view.frame.remove();
     views = new Map();
+    setBackdrop(null);
   }
 
   function setStill(id: string, still: HTMLCanvasElement | null): void {
@@ -251,10 +337,11 @@ export function createPage(parent: HTMLElement): Page {
 
   return {
     root,
-    show(key, panels, palette, interactive): void {
+    show(key, panels, palette, interactive, real = false): void {
       panelsLayer.hidden = false;
       root.style.setProperty('--cin-paper', PAPER_CSS[palette]);
       root.dataset.palette = palette;
+      root.classList.toggle('cin-page-real', real);
       if (key === currentKey) {
         for (const box of panels) {
           const view = views.get(box.id);
@@ -282,6 +369,10 @@ export function createPage(parent: HTMLElement): Page {
         views.set(box.id, { frame, still: null, dom: null });
       }
     },
+    setOpacity(value): void {
+      const text = value >= 0.999 ? '' : Math.max(value, 0).toFixed(3);
+      if (panelsLayer.style.opacity !== text) panelsLayer.style.opacity = text;
+    },
     reveal(localS): void {
       for (const box of boxes) {
         const view = views.get(box.id);
@@ -296,6 +387,7 @@ export function createPage(parent: HTMLElement): Page {
       boxes = [];
     },
     setStill,
+    setBackdrop,
     setDom(id, element): void {
       const view = views.get(id);
       if (!view || view.dom === element) return;
@@ -317,7 +409,7 @@ export function createPage(parent: HTMLElement): Page {
       if (effect === 'cut' || !snapshot) return;
       snapshot.classList.add('cin-leave', `cin-leave-${effect}`);
       leaving.append(snapshot);
-      const seconds = effect === 'crossfade' && reduced ? REDUCED_TRANSITION_S : TRANSITION_S;
+      const seconds = transitionSeconds(effect, reduced);
       snapshot.style.animationDuration = `${seconds}s`;
       leaveTimer = setTimeout(() => {
         leaving.replaceChildren();

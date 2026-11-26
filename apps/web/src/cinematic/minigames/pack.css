@@ -16,7 +16,7 @@
 .pk-item {
   position: absolute;
   z-index: 2;
-  filter: drop-shadow(3px 3px 0 rgb(20 20 20 / 55%));
+  filter: drop-shadow(0 3px 4px rgb(0 0 0 / 35%));
   transform-origin: 50% 50%;
 }
 
@@ -28,17 +28,17 @@
 
 .pk-item.pk-done {
   pointer-events: none;
-  filter: drop-shadow(1px 1px 0 rgb(20 20 20 / 55%));
+  filter: drop-shadow(0 3px 4px rgb(0 0 0 / 35%));
 }
 
 .pk-live .pk-item:not(.pk-done):hover {
-  filter: drop-shadow(0 0 6px rgb(247 147 26 / 90%)) drop-shadow(3px 3px 0 rgb(20 20 20 / 55%));
+  filter: drop-shadow(0 0 6px rgb(247 147 26 / 90%)) drop-shadow(0 3px 4px rgb(0 0 0 / 35%));
 }
 
 .pk-item.pk-dragging {
   z-index: 6;
   cursor: grabbing;
-  filter: drop-shadow(6px 8px 0 rgb(20 20 20 / 45%));
+  filter: drop-shadow(0 3px 4px rgb(0 0 0 / 35%));
 }
 
 .pk-item[hidden] {
@@ -117,12 +117,10 @@
   position: absolute;
   z-index: 4;
   box-sizing: border-box;
-  border: 3px solid #141414;
-  background:
-    radial-gradient(rgb(20 20 20 / 16%) 0.8px, transparent 1.1px) 0 0 / 5px 5px,
-    #d8742a;
+  border: 2px solid #20232a;
+  background: #d8742a;
   transform-origin: 50% 0;
-  box-shadow: 0 6px 0 rgb(20 20 20 / 45%);
+  box-shadow: 0 6px 14px rgb(0 0 0 / 32%);
   pointer-events: none;
 }
 

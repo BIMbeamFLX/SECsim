@@ -188,3 +188,17 @@
     animation: none;
   }
 }
+
+/*
+ * Insets over real 3D (after the office): framed pictures in the HUD, so their line work is
+ * soft and thin instead of comic ink, and their words use the HUD face.
+ */
+.cin-page-real .ai {
+  color: var(--ui-ink, #0d1017);
+  font-family: var(--ui-font, system-ui, sans-serif);
+}
+
+.cin-page-real .ai svg [stroke='#141414'] {
+  stroke: #2b313d;
+  stroke-opacity: 0.55;
+}

@@ -4,6 +4,7 @@
  */
 import {
   type BufferGeometry,
+  CanvasTexture,
   CircleGeometry,
   Color,
   CylinderGeometry,
@@ -16,8 +17,10 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
+  RepeatWrapping,
   Shape,
   ShapeGeometry,
+  SRGBColorSpace,
   type ShaderMaterial,
   SphereGeometry,
   type Texture,
@@ -92,6 +95,64 @@ export function heroViewPlane(distanceM = 3): ViewPlane {
   return { origin, right: right.multiplyScalar(w), up: up.multiplyScalar(h) };
 }
 
+/**
+ * A small tiling texture painted in code (seat weave, carpet), so the cabin's surfaces are not
+ * flat colour next to the textured world; undefined without a DOM (tests).
+ */
+function weave(
+  repeat: number,
+  paint: (g: CanvasRenderingContext2D, size: number) => void,
+): CanvasTexture | undefined {
+  if (typeof document === 'undefined') return undefined;
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const g = canvas.getContext('2d');
+  if (!g) return undefined;
+  paint(g, size);
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.wrapS = RepeatWrapping;
+  texture.wrapT = RepeatWrapping;
+  texture.repeat.set(repeat, repeat);
+  texture.anisotropy = 4;
+  return texture;
+}
+
+/** Seat cloth: navy with a fine light weave and one orange thread. */
+function seatCloth(): CanvasTexture | undefined {
+  return weave(3, (g, size) => {
+    g.fillStyle = '#26314b';
+    g.fillRect(0, 0, size, size);
+    const rng = createRng('intro:cabin:cloth');
+    for (let y = 0; y < size; y += 4) {
+      for (let x = (y / 4) % 2 ? 0 : 4; x < size; x += 8) {
+        g.fillStyle = `rgba(160, 180, 220, ${rng.range(0.04, 0.11).toFixed(3)})`;
+        g.fillRect(x, y, 4, 2);
+      }
+    }
+    g.fillStyle = 'rgba(247, 147, 26, 0.5)';
+    g.fillRect(0, size / 2, size, 2);
+    g.fillStyle = 'rgba(10, 16, 30, 0.25)';
+    g.fillRect(size / 2, 0, 2, size);
+  });
+}
+
+/** Carpet: dark blue-grey with speckles. */
+function carpet(): CanvasTexture | undefined {
+  return weave(10, (g, size) => {
+    g.fillStyle = '#3c4350';
+    g.fillRect(0, 0, size, size);
+    const rng = createRng('intro:cabin:carpet');
+    for (let i = 0; i < 900; i += 1) {
+      const light = rng.chance(0.5);
+      g.fillStyle = light ? 'rgba(170, 180, 200, 0.22)' : 'rgba(10, 12, 20, 0.3)';
+      g.fillRect(rng.range(0, size), rng.range(0, size), 2, 2);
+    }
+  });
+}
+
 /** Merge geometries into one with one draw group per entry (for multi-material instancing). */
 function grouped(parts: BufferGeometry[]): BufferGeometry {
   const plain = parts.map((p) => (p.index ? p.toNonIndexed() : p));
@@ -145,7 +206,7 @@ function shell(root: Group): void {
 
   const floor = new Mesh(
     boxBetween(-wallX(0), -0.03, frontZ, wallX(0), 0, backZ),
-    new MeshStandardMaterial({ color: 0x353b46, roughness: 1 }),
+    new MeshStandardMaterial({ color: 0xffffff, map: carpet() ?? null, roughness: 1 }),
   );
   floor.receiveShadow = true;
   root.add(floor);
@@ -233,7 +294,7 @@ function seats(root: Group): void {
   const places: Place[] = [];
   for (const z of ROW_Z) for (const x of SEAT_X) places.push({ x, y: 0, z });
   const materials: Material[] = [
-    new MeshStandardMaterial({ color: 0x2b3752, roughness: 0.95 }),
+    new MeshStandardMaterial({ color: 0xffffff, map: seatCloth() ?? null, roughness: 0.95 }),
     new MeshStandardMaterial({ color: 0x8d8f93, roughness: 0.5 }),
     new MeshStandardMaterial({ color: 0xdadcdf, roughness: 0.9 }),
   ];

@@ -156,7 +156,7 @@ const CUSTOM_TONE_STUB = 'vec3 CustomToneMapping( vec3 color ) { return color; }
  * AgX with a mild look: open shadows, a long shoulder that keeps white walls from clipping
  * and highlights that fade to white instead of shifting hue. Constants as in three's AgX.
  */
-const CUSTOM_TONE_GLSL = /* glsl */ `
+export const CUSTOM_TONE_GLSL = /* glsl */ `
 vec3 CustomToneMapping( vec3 color ) {
   const mat3 secInset = mat3(
     vec3( 0.856627153315983, 0.137318972929847, 0.11189821299995 ),

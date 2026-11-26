@@ -265,3 +265,23 @@
     animation: none;
   }
 }
+
+/*
+ * After the office the verb of a minigame is a HUD chip (the goal chip's tokens), not a sound
+ * word: small orange capitals on the dark panel, upright.
+ */
+.cl-real .cl-verb .cl-text {
+  padding: 0.5em 0.9em 0.45em;
+  border: 1.5px solid var(--ui-orange, #f7931a);
+  border-radius: var(--ui-radius, 10px);
+  background: var(--ui-panel, rgb(13 16 23 / 80%));
+  box-shadow: var(--ui-shadow, 0 2px 0 rgb(0 0 0 / 55%));
+  color: var(--ui-orange, #f7931a);
+  font: 800 clamp(14px, 1.25vw, 20px) / 1 var(--ui-font, system-ui, sans-serif);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+  transform: none;
+  animation: none;
+}
