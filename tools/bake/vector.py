@@ -172,6 +172,23 @@ def _area_records(
     return records
 
 
+def road_oneway(tags: dict[str, str]) -> int:
+    """Driving direction of a way: 1 along its nodes, -1 against them, 0 both ways.
+
+    Roundabouts and motorways are one-way unless tagged otherwise (OSM convention).
+    """
+    value = tags.get("oneway", "").strip().lower()
+    if value in ("yes", "true", "1"):
+        return 1
+    if value in ("-1", "reverse"):
+        return -1
+    if value in ("no", "false", "0", "reversible", "alternating"):
+        return 0
+    if tags.get("junction") in ("roundabout", "circular") or tags.get("highway") == "motorway":
+        return 1
+    return 0
+
+
 def build_roads(
     elements: Iterable[Element], proj: Projection, frame: Polygon
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], Counter[str]]:
@@ -210,6 +227,10 @@ def build_roads(
                     record[key] = tags[key]
             if tags.get("layer", "").lstrip("-").isdigit():
                 record["layer"] = int(tags["layer"])
+            direction = road_oneway(tags)
+            if direction:
+                record["oneway"] = direction
+                stats["oneway"] += 1
             roads.append(record)
             stats[f"width_{source}"] += 1
     stats["kept"] = len(roads)
