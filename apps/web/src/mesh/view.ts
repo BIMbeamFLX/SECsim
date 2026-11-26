@@ -1,19 +1,25 @@
 /**
- * What the mesh draws in the world, in six draw calls: one instanced set of boxes (antennas,
- * perch markers, crates, the carried antenna, the ghost, gm dots), one set of glow discs, the
- * strings, the preview strings, one ping ring and a handful of why-not signs. Buffers are
- * rewritten on events (plant, pick up, preview tick); per frame only the carried antenna, the
- * dots and the ring move. Unlit materials: no shadows, no light-dependent programs.
+ * What the mesh draws in the world, in at most six draw calls: one instanced set of boxes
+ * (antennas, perch markers, crates, the carried antenna, the ghost, gm dots), one set of glow
+ * discs, the strings, the preview strings, one ping ring and one mesh for all why-not signs
+ * (an atlas). The through-wall flash after a working plant never shows with a preview: a
+ * flash clears the preview, any new preview ends the flash. Buffers
+ * are rewritten on events (plant, pick up, preview tick) and only the changed slots go to the
+ * GPU; per frame only the carried antenna (while carried), the dots and the ring move. Unlit
+ * materials: no shadows, no light-dependent programs.
  */
 import {
   AdditiveBlending,
   BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
   CanvasTexture,
   Color,
   CylinderGeometry,
   DoubleSide,
   DynamicDrawUsage,
   Group,
+  type InstancedBufferAttribute,
   InstancedMesh,
   LinearFilter,
   Mesh,
@@ -21,8 +27,7 @@ import {
   Object3D,
   RingGeometry,
   type Scene,
-  Sprite,
-  SpriteMaterial,
+  ShaderMaterial,
   SRGBColorSpace,
 } from 'three';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
@@ -80,6 +85,17 @@ export interface GhostDraw {
   empty: boolean;
 }
 
+/** Draw calls and buffer uploads of the mesh, for the budget check. */
+export interface MeshViewStats {
+  /** Draw calls the mesh adds this frame. */
+  drawables: number;
+  boxes: number;
+  strings: number;
+  preview: number;
+  /** GPU uploads of the box matrices and colours since start. */
+  uploads: { matrix: number; colour: number };
+}
+
 /** Everything the mesh shows in the scene. */
 export interface MeshView {
   setNodes(nodes: readonly NodeDraw[]): void;
@@ -99,7 +115,7 @@ export interface MeshView {
   update(dt: number, viewport: { width: number; height: number }): void;
   setVisible(visible: boolean): void;
   /** Objects in the scene and instances in use, for the budget check. */
-  stats(): { drawables: number; boxes: number; strings: number; preview: number };
+  stats(): MeshViewStats;
   dispose(): void;
 }
 
@@ -111,6 +127,15 @@ const SEGMENT_CAP = FEEL.stringCap * 4;
 const PREVIEW_CAP = 160;
 const FLASH_CAP = 48;
 const SIGN_FONT = '600 34px system-ui, sans-serif';
+/** Sign atlas: one row per sign slot. */
+const SIGN_ATLAS_PX = 1024;
+const SIGN_ROW_PX = 80;
+const SIGN_GAP_PX = 4;
+/** Screen height of a sign, as the old sprite scale. */
+const SIGN_SIZE = 0.045;
+/** Floats per box matrix and per box colour. */
+const MATRIX_FLOATS = 16;
+const COLOUR_FLOATS = 3;
 
 interface Box {
   x: number;
@@ -245,36 +270,62 @@ function drawGlyph(context: CanvasRenderingContext2D, kind: SignDraw['kind'], x:
   }
 }
 
-function signTexture(sign: SignDraw): { texture: CanvasTexture; aspect: number } {
-  const canvas = document.createElement('canvas');
-  const context = canvas.getContext('2d');
-  if (!context) return { texture: new CanvasTexture(canvas), aspect: 1 };
+/**
+ * Draw one sign into its row of the atlas. Returns the share of the atlas width it uses and
+ * its aspect; a sign wider than the atlas is squeezed into it.
+ */
+function drawSign(context: CanvasRenderingContext2D, row: number, sign: SignDraw): { u: number; aspect: number } {
+  const top = row * SIGN_ROW_PX;
+  context.clearRect(0, top, SIGN_ATLAS_PX, SIGN_ROW_PX);
   context.font = SIGN_FONT;
   const glyph = 64;
-  canvas.width = Math.ceil(context.measureText(sign.text).width) + glyph + 40;
-  canvas.height = 76;
-  context.font = SIGN_FONT;
+  const width = Math.ceil(context.measureText(sign.text).width) + glyph + 40;
+  const squeeze = Math.min(1, SIGN_ATLAS_PX / width);
+  context.save();
+  context.translate(0, top);
+  context.scale(squeeze, 1);
   context.fillStyle = '#f4ecdb';
   context.beginPath();
-  context.roundRect(0, 0, canvas.width, canvas.height, 16);
+  context.roundRect(0, 0, width, SIGN_ROW_PX - SIGN_GAP_PX, 16);
   context.fill();
+  const height = SIGN_ROW_PX - SIGN_GAP_PX;
   const tone = sign.kind === 'note' ? '#f7931a' : '#c2272d';
   context.fillStyle = tone;
-  context.fillRect(0, canvas.height - 8, canvas.width, 8);
+  context.fillRect(0, height - 8, width, 8);
   context.strokeStyle = tone;
   context.lineWidth = 5;
   context.lineCap = 'round';
   context.lineJoin = 'round';
-  drawGlyph(context, sign.kind, 42, canvas.height / 2 - 4);
+  drawGlyph(context, sign.kind, 42, height / 2 - 4);
   context.fillStyle = '#0d1017';
   context.textBaseline = 'middle';
-  context.fillText(sign.text, glyph + 14, canvas.height / 2 - 3);
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.minFilter = LinearFilter;
-  texture.generateMipmaps = false;
-  return { texture, aspect: canvas.width / canvas.height };
+  context.fillText(sign.text, glyph + 14, height / 2 - 3);
+  context.restore();
+  return { u: (width * squeeze) / SIGN_ATLAS_PX, aspect: width / height };
 }
+
+/** Billboards of a fixed screen size, like a Sprite without size attenuation, one draw call. */
+const SIGN_VERTEX = [
+  'attribute vec2 corner;',
+  'attribute vec2 size;',
+  'varying vec2 vUv;',
+  'void main() {',
+  '  vUv = uv;',
+  '  vec4 mv = modelViewMatrix * vec4(position, 1.0);',
+  '  mv.xy += corner * size * -mv.z;',
+  '  gl_Position = projectionMatrix * mv;',
+  '}',
+].join('\n');
+const SIGN_FRAGMENT = [
+  'uniform sampler2D map;',
+  'varying vec2 vUv;',
+  'void main() {',
+  '  gl_FragColor = texture2D(map, vUv);',
+  '  if (gl_FragColor.a < 0.01) discard;',
+  '  #include <tonemapping_fragment>',
+  '  #include <colorspace_fragment>',
+  '}',
+].join('\n');
 
 function lineSet(capacity: number, widthPx: number, xray = false): {
   mesh: LineSegments2;
@@ -426,20 +477,50 @@ export function createMeshView(scene: Scene): MeshView {
   root.add(ringMesh);
   let ringState: { t: number; seconds: number; radiusM: number } | null = null;
 
-  const signGroup = new Group();
-  signGroup.name = 'mesh-signs';
-  root.add(signGroup);
-  const signSprites: Sprite[] = [];
-  const signTextures = new Map<string, { texture: CanvasTexture; aspect: number }>();
+  // Every sign is a quad of one mesh with one atlas texture: one draw call for all of them.
+  const signCanvas = document.createElement('canvas');
+  signCanvas.width = SIGN_ATLAS_PX;
+  signCanvas.height = SIGN_ROW_PX * FEEL.signCap;
+  const signContext = signCanvas.getContext('2d');
+  const signTexture = new CanvasTexture(signCanvas);
+  signTexture.colorSpace = SRGBColorSpace;
+  signTexture.minFilter = LinearFilter;
+  signTexture.generateMipmaps = false;
+  const signGeometry = new BufferGeometry();
+  const signCorners = [-0.5, 0, 0.5, 0, 0.5, 1, -0.5, 1];
+  const signIndex: number[] = [];
   for (let i = 0; i < FEEL.signCap; i += 1) {
-    const sprite = new Sprite(
-      new SpriteMaterial({ transparent: true, depthTest: true, depthWrite: false, sizeAttenuation: false, fog: false }),
-    );
-    sprite.visible = false;
-    sprite.center.set(0.5, 0);
-    signGroup.add(sprite);
-    signSprites.push(sprite);
+    const v = i * 4;
+    signIndex.push(v, v + 1, v + 2, v, v + 2, v + 3);
   }
+  const signAt = new Float32Array(FEEL.signCap * 12);
+  const signSize = new Float32Array(FEEL.signCap * 8);
+  const signUv = new Float32Array(FEEL.signCap * 8);
+  signGeometry.setIndex(signIndex);
+  signGeometry.setAttribute('position', new BufferAttribute(signAt, 3));
+  signGeometry.setAttribute('size', new BufferAttribute(signSize, 2));
+  signGeometry.setAttribute('uv', new BufferAttribute(signUv, 2));
+  signGeometry.setAttribute(
+    'corner',
+    new BufferAttribute(new Float32Array(Array.from({ length: FEEL.signCap }, () => signCorners).flat()), 2),
+  );
+  const signMaterial = new ShaderMaterial({
+    uniforms: { map: { value: signTexture } },
+    vertexShader: SIGN_VERTEX,
+    fragmentShader: SIGN_FRAGMENT,
+    transparent: true,
+    depthTest: true,
+    depthWrite: false,
+  });
+  const signMesh = new Mesh(signGeometry, signMaterial);
+  signMesh.name = 'mesh-signs';
+  signMesh.frustumCulled = false;
+  signMesh.visible = false;
+  root.add(signMesh);
+  /** What each atlas row holds, so a sign is drawn again only when its words change. */
+  const signRows: (string | null)[] = Array.from({ length: FEEL.signCap }, () => null);
+  const signLayout: { u: number; aspect: number }[] = signRows.map(() => ({ u: 1, aspect: 1 }));
+  let signKey = '';
 
   const dummy = new Object3D();
   const colour = new Color();
@@ -463,17 +544,44 @@ export function createMeshView(scene: Scene): MeshView {
     boxes.setMatrixAt(index, dummy.matrix);
   }
 
+  // Only the slots that changed go to the GPU: [from, to) per buffer, reset after the upload.
+  const dirty = { matrix: { from: Infinity, to: -1 }, colour: { from: Infinity, to: -1 } };
+  /** Uploads of the box buffers since start, for the budget check. */
+  const uploads = { matrix: 0, colour: 0 };
+  function markBoxes(from: number, to: number, colours: boolean): void {
+    const mark = (range: { from: number; to: number }, attribute: InstancedBufferAttribute, floats: number): void => {
+      range.from = Math.min(range.from, from);
+      range.to = Math.max(range.to, to);
+      attribute.clearUpdateRanges();
+      attribute.addUpdateRange(range.from * floats, (range.to - range.from) * floats);
+      attribute.needsUpdate = true;
+    };
+    mark(dirty.matrix, boxes.instanceMatrix, MATRIX_FLOATS);
+    if (colours && boxes.instanceColor) mark(dirty.colour, boxes.instanceColor, COLOUR_FLOATS);
+  }
+
   function flushStatic(): void {
     staticBoxes = [...nodeBoxes, ...perchBoxes, ...crateList].slice(0, BOX_CAP - SLOT.static);
     staticBoxes.forEach((box, i) => writeBox(SLOT.static + i, box));
     boxes.count = SLOT.static + staticBoxes.length;
-    boxes.instanceMatrix.needsUpdate = true;
-    if (boxes.instanceColor) boxes.instanceColor.needsUpdate = true;
+    markBoxes(SLOT.static, boxes.count, true);
   }
   for (let i = 0; i < SLOT.static; i += 1) writeBox(i, null);
   // A colour for every slot, so the colour buffer exists before the first frame.
   for (let i = 0; i < BOX_CAP; i += 1) boxes.setColorAt(i, colour.setHex(0xffffff));
+  boxes.instanceMatrix.onUpload(() => {
+    uploads.matrix += 1;
+    dirty.matrix.from = Infinity;
+    dirty.matrix.to = -1;
+  });
+  boxes.instanceColor?.onUpload(() => {
+    uploads.colour += 1;
+    dirty.colour.from = Infinity;
+    dirty.colour.to = -1;
+  });
   flushStatic();
+  let carriedShown = false;
+  let ghostShown = false;
 
   let lastNodes: readonly NodeDraw[] = [];
   let beacons: Vec3[] = [];
@@ -537,6 +645,12 @@ export function createMeshView(scene: Scene): MeshView {
     },
     setPreview(ghost, list): void {
       const all = [...list];
+      // A new aim or a broken string of a newer plant ends the flash of the last plant: the
+      // two never cost a draw call together.
+      if ((ghost || list.length > 0) && flashState) {
+        flashState = null;
+        flashSet.write([]);
+      }
       if (ghost) {
         const tone = ghost.empty ? FEEL.colours.idle : FEEL.colours.ghost;
         const [mast, head] = antennaBoxes(ghost.tip, ghost.baseY, tone, false, ghost.foot !== null);
@@ -547,55 +661,70 @@ export function createMeshView(scene: Scene): MeshView {
           const end = { ...ghost.tip, y: ghost.tip.y - FEEL.headM * 0.5 };
           all.push({ from: { ...ghost.foot, y: ghost.foot.y + 1.4 }, to: end, state: 'riser' });
         }
-      } else {
+      } else if (ghostShown) {
         writeBox(SLOT.ghost, null);
         writeBox(SLOT.ghost + 1, null);
       }
-      boxes.instanceMatrix.needsUpdate = true;
-      if (boxes.instanceColor) boxes.instanceColor.needsUpdate = true;
+      // Clearing a ghost that is not there touches no buffer.
+      if (ghost || ghostShown) markBoxes(SLOT.ghost, SLOT.ghost + 2, true);
+      ghostShown = ghost !== null;
       previewCount = preview.write(all);
     },
     setSigns(signs): void {
-      signSprites.forEach((sprite, i) => {
-        const sign = signs[i];
-        if (!sign) {
-          sprite.visible = false;
-          return;
+      const shown = signs.slice(0, FEEL.signCap);
+      const key = shown.map((sign) => `${sign.kind}:${sign.text}@${sign.at.x},${sign.at.y},${sign.at.z}`).join('|');
+      if (key === signKey) return;
+      signKey = key;
+      let redrawn = false;
+      for (let i = 0; i < FEEL.signCap; i += 1) {
+        const sign = shown[i];
+        const words = sign ? `${sign.kind}:${sign.text}` : null;
+        if (sign && words !== signRows[i] && signContext) {
+          signLayout[i] = drawSign(signContext, i, sign);
+          signRows[i] = words;
+          redrawn = true;
         }
-        const key = `${sign.kind}:${sign.text}`;
-        let entry = signTextures.get(key);
-        if (!entry) {
-          entry = signTexture(sign);
-          signTextures.set(key, entry);
+        const { u, aspect } = signLayout[i];
+        const v0 = 1 - ((i + 1) * SIGN_ROW_PX - SIGN_GAP_PX) / signCanvas.height;
+        const v1 = 1 - (i * SIGN_ROW_PX) / signCanvas.height;
+        for (let k = 0; k < 4; k += 1) {
+          const at = sign?.at ?? { x: 0, y: -9999, z: 0 };
+          signAt.set([at.x, at.y + 0.6, at.z], (i * 4 + k) * 3);
+          signSize.set(sign ? [SIGN_SIZE * aspect, SIGN_SIZE] : [0, 0], (i * 4 + k) * 2);
+          signUv.set([signCorners[k * 2] < 0 ? 0 : u, signCorners[k * 2 + 1] > 0 ? v1 : v0], (i * 4 + k) * 2);
         }
-        sprite.material.map = entry.texture;
-        sprite.material.needsUpdate = true;
-        sprite.position.set(sign.at.x, sign.at.y + 0.6, sign.at.z);
-        sprite.scale.set(0.045 * entry.aspect, 0.045, 1);
-        sprite.visible = true;
-      });
+      }
+      if (redrawn) signTexture.needsUpdate = true;
+      for (const name of ['position', 'size', 'uv']) signGeometry.attributes[name].needsUpdate = true;
+      signMesh.visible = shown.length > 0;
     },
     setCarried(at, heading = 0, wobble = 0): void {
       if (!at) {
+        // Hidden stays hidden without touching the buffer: this is called every frame.
+        if (!carriedShown) return;
+        carriedShown = false;
         writeBox(SLOT.carried, null);
         writeBox(SLOT.carried + 1, null);
-      } else {
-        const bx = at.x - Math.sin(heading) * 0.22;
-        const bz = at.z - Math.cos(heading) * 0.22;
-        writeBox(SLOT.carried, { x: bx, y: at.y + 1.75, z: bz, sx: 0.05, sy: 1.5, sz: 0.05, rz: wobble, rx: wobble * 0.6, colour: 0x2b2b2b });
-        writeBox(SLOT.carried + 1, { x: bx - wobble * 0.75, y: at.y + 2.5, z: bz + wobble * 0.45, sx: 0.26, sy: 0.26, sz: 0.26, rx: 0.78, ry: 0.78, colour: FEEL.colours.good });
+        markBoxes(SLOT.carried, SLOT.carried + 2, false);
+        return;
       }
-      boxes.instanceMatrix.needsUpdate = true;
+      const bx = at.x - Math.sin(heading) * 0.22;
+      const bz = at.z - Math.cos(heading) * 0.22;
+      writeBox(SLOT.carried, { x: bx, y: at.y + 1.75, z: bz, sx: 0.05, sy: 1.5, sz: 0.05, rz: wobble, rx: wobble * 0.6, colour: 0x2b2b2b });
+      writeBox(SLOT.carried + 1, { x: bx - wobble * 0.75, y: at.y + 2.5, z: bz + wobble * 0.45, sx: 0.26, sy: 0.26, sz: 0.26, rx: 0.78, ry: 0.78, colour: FEEL.colours.good });
+      markBoxes(SLOT.carried, SLOT.carried + 2, !carriedShown);
+      carriedShown = true;
     },
     setDots(points): void {
       for (let i = 0; i < DOT_CAP; i += 1) {
         const point = points[i];
         writeBox(SLOT.dots + i, point ? { x: point.x, y: point.y, z: point.z, sx: FEEL.gmDotM, sy: FEEL.gmDotM, sz: FEEL.gmDotM, rx: 0.78, ry: 0.78, colour: FEEL.colours.gm } : null);
       }
-      boxes.instanceMatrix.needsUpdate = true;
-      if (boxes.instanceColor) boxes.instanceColor.needsUpdate = true;
+      markBoxes(SLOT.dots, SLOT.dots + DOT_CAP, true);
     },
     flash(list, seconds): void {
+      // The flash replaces the broken string an older plant may have left in the preview.
+      if (list.length > 0) previewCount = preview.write([]);
       flashSet.write(list);
       flashState = list.length > 0 ? { t: 0, seconds } : null;
       flashSet.material.opacity = 1;
@@ -636,7 +765,14 @@ export function createMeshView(scene: Scene): MeshView {
       root.visible = visible;
     },
     stats() {
-      return { drawables: 5 + (flashState ? 1 : 0) + signSprites.filter((s) => s.visible).length, boxes: boxes.count, strings: stringCount, preview: previewCount };
+      const drawn = [boxes, strings.mesh, preview.mesh, flashSet.mesh, ringMesh, signMesh].filter((item) => item.visible);
+      return {
+        drawables: drawn.length + (discs.count > 0 ? 1 : 0),
+        boxes: boxes.count,
+        strings: stringCount,
+        preview: previewCount,
+        uploads: { ...uploads },
+      };
     },
     dispose(): void {
       scene.remove(root);
@@ -649,9 +785,9 @@ export function createMeshView(scene: Scene): MeshView {
       flashSet.dispose();
       ringGeometry.dispose();
       ringMaterial.dispose();
-      for (const sprite of signSprites) sprite.material.dispose();
-      for (const entry of signTextures.values()) entry.texture.dispose();
-      signTextures.clear();
+      signGeometry.dispose();
+      signMaterial.dispose();
+      signTexture.dispose();
     },
   };
 }

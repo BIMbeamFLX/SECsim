@@ -42,7 +42,7 @@ import { createRoofIndex } from './roofs';
 import { RULES } from './rules.data';
 import type { SightCause, Vec3 } from './sight';
 import { emptySave, parseSave, restoreNodes, type Saved, savedNodes, type Sticker } from './store';
-import { createMeshView, type SignDraw, type StringDraw } from './view';
+import { createMeshView, type MeshViewStats, type SignDraw, type StringDraw } from './view';
 
 /** Where the figure the camera follows is, as the game reports it. */
 export interface MeshSubject {
@@ -106,7 +106,7 @@ export interface MeshDebugState extends NetState {
   lastWhy: string | null;
   cardOpen: boolean;
   numbers: boolean;
-  view: { drawables: number; boxes: number; strings: number; preview: number };
+  view: MeshViewStats;
 }
 
 /** Debug and test access, window.__secsim.mesh. */
@@ -182,7 +182,11 @@ export function createMesh(ports: MeshPorts): Mesh {
   const hole = FIRST_LIGHT;
   const roofs = createRoofIndex(ports.buildings);
   const groundAt = (x: number, z: number): number => heightBilinearAt(ports.grid, x, z);
-  const net = createNetwork(hole, { groundAt, roofAt: roofs.roofAt });
+  const net = createNetwork(hole, {
+    groundAt,
+    seaLevelM: ports.grid.seaLevel,
+    roofsAlong: roofs.roofsAlong,
+  });
   const view = createMeshView(ports.scene);
   const audio = createMeshAudio(ports.muted);
   let numbers = readStored(MESH_NUMBERS_KEY) === '1';

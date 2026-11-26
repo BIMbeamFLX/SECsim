@@ -10,12 +10,14 @@ import { whyOf } from '../src/mesh/explain';
 import { createNetwork, type Network } from '../src/mesh/network';
 import { FIRST_LIGHT, HOLES, type Hole } from '../src/mesh/puzzles.data';
 import { createRoofIndex, type RoofIndex } from '../src/mesh/roofs';
-import type { SightWorld } from '../src/mesh/sight';
+import { reachOf } from '../src/mesh/rules.data';
+import { sightBetween, sightRules, type SightWorld } from '../src/mesh/sight';
 import type { WorldData } from '../src/world/format';
 import { gridFromWorld, heightBilinearAt, type HeightGrid, isWalkable } from '../src/world/heightfield';
 import { applyLandmarkSites } from '../src/world/layers/landmarks/sites';
 import { loadWorld } from '../src/world/load';
 import { dirFetch, REAL_WORLD_DIR } from './helpers';
+import { referenceSight } from './mesh-reference';
 
 const hasWorld = existsSync(join(REAL_WORLD_DIR, 'meta.json'));
 if (!hasWorld) console.warn('mesh-puzzles: public/world is missing, solvability not checked');
@@ -33,7 +35,11 @@ describe.skipIf(!hasWorld)('mesh holes on the baked world', () => {
     applyLandmarkSites(data);
     grid = gridFromWorld(data);
     roofs = createRoofIndex(data.buildings);
-    world = { groundAt: (x, z) => heightBilinearAt(grid, x, z), roofAt: roofs.roofAt };
+    world = {
+      groundAt: (x, z) => heightBilinearAt(grid, x, z),
+      seaLevelM: grid.seaLevel,
+      roofsAlong: roofs.roofsAlong,
+    };
   }, 60000);
 
   for (const hole of HOLES) {
@@ -80,6 +86,23 @@ describe.skipIf(!hasWorld)('mesh holes on the baked world', () => {
             expect(net.state().complete, `${hole.id}: solved without ${left} and ${also}`).toBe(false);
           }
         }
+      });
+
+      it('every perch pair gets the answer of a 0.25 m brute-force march', () => {
+        const rules = sightRules();
+        const ends = hole.perches.map((perch) => ({
+          id: perch.id,
+          end: { x: perch.x, z: perch.z, y: world.groundAt(perch.x, perch.z) + perch.tipM, reachM: reachOf(perch.reachClass) },
+        }));
+        const differ: string[] = [];
+        for (let i = 0; i < ends.length; i += 1) {
+          for (let j = i + 1; j < ends.length; j += 1) {
+            const exact = sightBetween(ends[i].end, ends[j].end, world, rules);
+            const brute = referenceSight(ends[i].end, ends[j].end, world, roofs.roofAt, rules, 0.25);
+            if (exact.state !== brute.state) differ.push(`${ends[i].id}-${ends[j].id}: ${exact.state} vs ${brute.state}`);
+          }
+        }
+        expect(differ).toEqual([]);
       });
 
       it('trap perches end as a Bakery Net next to the finished network', () => {

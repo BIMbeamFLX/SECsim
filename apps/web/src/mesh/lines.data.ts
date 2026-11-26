@@ -339,7 +339,6 @@ export const LINES = {
     'mount.scooterM': { say: 'An antenna on the scooter.', term: 'Antenna height, vehicle' },
     'mount.shipMastM': { say: 'An antenna on a ship mast.', term: 'Antenna height, ship' },
     'sight.sampleStepM': { say: 'How closely we look at the hills.', term: 'Terrain profile step' },
-    'sight.roofStepM': { say: 'How closely we look at the roofs.', term: 'Clutter profile step' },
     'sight.clearanceMode': { say: 'How elbow room is counted.', term: 'Clearance model' },
     'sight.fresnelShare': {
       say: 'A line needs elbow room. This much of it must stay free.',

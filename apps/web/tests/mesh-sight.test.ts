@@ -111,7 +111,7 @@ describe('sightBetween', () => {
 
   it('breaks on a roof between the antennas and names the house', () => {
     const roofs = createRoofIndex([house(200, 220, 15, 'Padaria')]);
-    const world: SightWorld = { groundAt: () => 0, roofAt: roofs.roofAt };
+    const world: SightWorld = { groundAt: () => 0, roofsAlong: roofs.roofsAlong };
     const sight = sightBetween(end(0, 8), end(400, 8), world, rules);
     expect(sight.state).toBe('none');
     expect(sight.cause).toBe('roof');
@@ -125,10 +125,61 @@ describe('sightBetween', () => {
 
   it('does not let the house an antenna stands on block its own line', () => {
     const roofs = createRoofIndex([house(-10, 10, 15), house(390, 410, 12)]);
-    const world: SightWorld = { groundAt: () => 0, roofAt: roofs.roofAt };
+    const world: SightWorld = { groundAt: () => 0, roofsAlong: roofs.roofsAlong };
     expect(sightBetween(end(0, 17), end(400, 14), world, rules).state).not.toBe('none');
     // A balcony below the roof line, inside the outline, is blocked by its own house.
     expect(sightBetween(end(0, 8), end(400, 14), world, rules).cause).toBe('roof');
+  });
+
+  it('catches a roof corner far narrower than the terrain step, wherever it sits', () => {
+    // A corner the line cuts for 0.3 m only, slid along the line: the answer never flips.
+    const corner = (at: number): Building => ({
+      id: `c${at}`,
+      ring: [
+        [at, -0.15],
+        [at + 0.3, -0.15],
+        [at + 0.3, 0.15],
+        [at, 0.15],
+      ],
+      height_m: 20,
+      kind: 'yes',
+    });
+    for (let at = 100; at < 116; at += 0.37) {
+      const roofs = createRoofIndex([corner(at)]);
+      const world: SightWorld = { groundAt: () => 0, roofsAlong: roofs.roofsAlong };
+      const sight = sightBetween(end(0, 15), end(400, 15), world, rules);
+      expect(sight.cause, `corner at ${at.toFixed(2)}`).toBe('roof');
+      expect(sight.blockAt?.x).toBeCloseTo(at, 6);
+    }
+  });
+
+  it('answers at the exact edge: just over a roof is a link, just under is blocked', () => {
+    const roofs = createRoofIndex([house(200, 220, 15)]);
+    const world: SightWorld = { groundAt: () => 0, roofsAlong: roofs.roofsAlong };
+    const constant: SightRules = { ...rules, mode: 'constant', constM: 0.001 };
+    expect(sightBetween(end(0, 15.01), end(400, 15.01), world, constant).state).not.toBe('none');
+    expect(sightBetween(end(0, 14.99), end(400, 14.99), world, constant).cause).toBe('roof');
+    // A slanted line enters a 15 m house high and leaves it lower: the exit point decides.
+    expect(sightBetween(end(0, 30), end(400, 0.1), world, constant).cause).toBe('roof');
+  });
+
+  it('treats the sea surface as ground, not the seabed', () => {
+    const bay: SightWorld = { groundAt: () => -60, seaLevelM: 0 };
+    // Two 3 m masts 600 m apart: the water eats the elbow room, as over flat ground.
+    const masts = sightBetween(end(0, 3, 0, 15000), end(600, 3, 0, 15000), bay, rules);
+    const land = sightBetween(end(0, 3, 0, 15000), end(600, 3, 0, 15000), flat, rules);
+    expect(masts.state).toBe('shaky');
+    expect(masts.cause).toBe('skim');
+    expect(masts.clearance).toBeCloseTo(land.clearance, 6);
+    expect(masts.clearance).toBeLessThan(1);
+    // A tip under water hears nothing, even towards a high mast.
+    const sunk = sightBetween(end(0, -0.5, 0, 15000), end(600, 40, 0, 15000), bay, rules);
+    expect(sunk.state).toBe('none');
+    expect(sunk.cause).toBe('hill');
+    expect(sunk.blockAt?.x).toBeCloseTo(0, 6);
+    // A sea level of its own counts too.
+    const high: SightWorld = { groundAt: () => -60, seaLevelM: 5 };
+    expect(sightBetween(end(0, 4, 0, 15000), end(600, 40, 0, 15000), high, rules).state).toBe('none');
   });
 
   it('takes any two points in space: a drone seen from the ground', () => {
@@ -174,6 +225,28 @@ describe('createRoofIndex', () => {
     expect(roofs.roofAt(60, 5)).toBeNull();
     expect(roofs.roofAt(20, 20)).toBeNull();
     expect(roofs.roofAt(-500, 900)).toBeNull();
+  });
+
+  it('lists where a segment runs inside a house, exact at the outline, courtyards left out', () => {
+    const spans = roofs.roofsAlong(-10, 20, 130, 20).sort((p, q) => p.t0 - q.t0);
+    const metres = spans.map((span) => [span.id, span.t0 * 140 - 10, span.t1 * 140 - 10]);
+    expect(metres).toHaveLength(2);
+    expect(metres[0][0]).toBe(0);
+    expect(metres[0][1]).toBeCloseTo(0, 9);
+    expect(metres[0][2]).toBeCloseTo(15, 9);
+    expect(metres[1][1]).toBeCloseTo(25, 9);
+    expect(metres[1][2]).toBeCloseTo(40, 9);
+    // Building 1 spans z -10 to 10 only, so z = 20 misses it; z = 0 hits both.
+    const both = roofs.roofsAlong(130, 0, -10, 0);
+    expect(new Set(both.map((span) => span.id))).toEqual(new Set([0, 1]));
+    expect(roofs.roofsAlong(60, -50, 60, 50)).toEqual([]);
+  });
+
+  it('finds a house on a long diagonal across many index cells', () => {
+    const far = createRoofIndex([{ ...house(2000, 2010, 9), ring: [[2000, 1000], [2010, 1000], [2010, 1010], [2000, 1010]] }]);
+    const spans = far.roofsAlong(-3000, -1495, 5000, 2505);
+    expect(spans).toHaveLength(1);
+    expect(far.roofsAlong(-3000, -1400, 5000, 2600)).toEqual([]);
   });
 
   it('skips buildings without height or outline', () => {

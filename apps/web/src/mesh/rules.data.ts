@@ -86,7 +86,6 @@ export const RULES = {
     ['our map of the island', 'fact of our data: the bay height grid has 8.0 m cells (meta.json)'],
     'measured',
   ),
-  'sight.roofStepM': rule(4, 'm', ['game tuning', 'sampling choice: house outlines are narrower than a terrain cell']),
   'sight.clearanceMode': rule<'fresnel' | 'constant'>('fresnel', 'fresnel or constant', ['game rule', 'design choice']),
   'sight.fresnelShare': rule(
     0.6,

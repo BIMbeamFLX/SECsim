@@ -203,7 +203,6 @@ A solvability test recomputes every hole against the rules and fails by hole nam
 | `mount.scooterM` | 2.5 | m | game feel; stage 1b |
 | `mount.shipMastM` | 14 | m | game feel; stage 3 |
 | `sight.sampleStepM` | 8 | m | fact of our data: bay grid cell is 8.0 m (`meta.json`) |
-| `sight.roofStepM` | 4 | m | sampling choice: house outlines are narrower than a terrain cell |
 | `sight.clearanceMode` | "fresnel" | "fresnel" or "constant" | design choice |
 | `sight.fresnelShare` | 0.6 | share of first zone | radio rule of thumb, from memory; felix-bot to confirm |
 | `sight.fresnelFormula` | r = 17.32 · sqrt(d1 · d2 / (f · D)) | m, with d in km, f in GHz | textbook form, from memory; felix-bot to confirm |
@@ -238,15 +237,16 @@ candidates 8, glow radius 120 m, ring time 1.2 s, node cap 64, string cap 256.
 - `world/footprints.ts` answers only `contains` and `blocks`, **no heights**. The mesh builds
   its own bucketed roof index (`mesh/roofs.ts`) from `Building.ring` and `Building.height_m`.
   `world/` stays untouched.
-- One test marches the segment at `sight.sampleStepM`. At each sample: obstacle = terrain plus
-  roof height if inside a footprint; ratio = (ray height − obstacle) / clearance radius there.
+- One test marches the segment at `sight.sampleStepM` for terrain (the sea surface counts as
+  ground) and cuts it exactly against the house outlines it crosses (as built: section 15).
+  At each test point: obstacle = terrain plus roof height if inside a footprint; ratio = (ray height − obstacle) / clearance radius there.
   Smallest ratio below 0: none, cause `hill` or `roof`, break point = first such sample. Below
   the share: shaky. Else good. Distance against the weaker end's reach gives `far`.
 - Tests run **on events only**: plant, pick-up, flip, and the preview tick (5 Hz, only after
   the ghost moved 1 m, at most 8 candidates). Worst case in the bay is about 4000 samples per
   tick. Nothing runs per frame.
 - Rendering: one `InstancedMesh` for nodes, one `LineSegments` buffer for strings, one for
-  preview strings, one instanced set for perches and glow discs, one ring, a few sign sprites.
+  preview strings, one instanced set for perches and glow discs, one ring, one sign mesh (atlas).
   Six draw calls. No shadows, no post effect, no per-frame allocation.
 
 ---
@@ -651,8 +651,14 @@ does not know, and was checked by standing on it in the headless run.
 | Mesh keys never during a story beat | Blocked during cinematic, minigame, lock-in and menu; not during a story beat | A beat is a subtitle while the player walks; the keys do not collide with it |
 | File list of section 12 | Plus `network.ts`: the pure model (nodes, links, status, places on air) between `graph.ts` and `index.ts` | Keeps `index.ts` to input and effects; the solvability test uses it |
 
-Sight sampling: the line is marched at `sight.roofStepM` (4 m); terrain is read at every
-`sight.sampleStepM` (8 m, the grid cell) and at every sample that lies under a roof. The house
+Sight test (fix round 2): terrain is read at every `sight.sampleStepM` (8 m, the grid cell)
+and at both tips. The sea surface counts as ground: the profile is clamped to sea level, so the
+seabed never gives free clearance and a tip under water hears nothing. Houses are not sampled:
+`RoofIndex.roofsAlong` cuts the segment exactly against every outline it crosses (index cells
+along the line, bounding box prefilter, courtyards left out), and the ray is tested where it
+enters and leaves each house and on the terrain grid in between. A roof corner a few
+centimetres wide still blocks; the answer no longer depends on where samples happen to fall.
+All 91 perch pairs of First Light match a 0.25 m brute-force march (`tests/mesh-puzzles`). The house
 an antenna stands on does not block its own line (tip at or above that roof). Pairs further
 apart than 1.5 reaches march only the part inside the reach: a hill or roof there is the answer
 ("the line dies at the first thing it meets"), otherwise "too far" (`feel.data.ts`
@@ -676,6 +682,16 @@ cowork."
   19 with 30 nodes, 43 string segments and one sign.
 - Frame time over 8 s, same camera over the town: 90.6 ms off, 75.4 ms idle, 87.1 ms with 30
   nodes. The differences are inside the noise of the headless run.
+
+Fix round 2 (1280 x 720, medium, fixed photo camera over the bay, scene-graph count of objects
+outside the layers): 2 without the module, 4 idle (+2: boxes, glow), 5 with 31 nodes settled
+(+3: boxes, glow, strings), 8 right after the 30th plant (+6: boxes, glow, strings, ring,
+flash, one sign mesh), and +5 while aiming with three broken strings and their signs. All
+why-not signs are one mesh with a canvas atlas (one draw call, was one sprite each). The flash
+and the preview never draw together: a flash clears a stale broken string, a new preview ends
+the flash. Hence at most six added calls. Box buffers upload only the slots that changed: idle
+there is no mesh upload at all (70 `bufferSubData` calls per frame with the module off and
+on); carrying an antenna adds one 128-byte upload per frame for its two swaying slots.
 
 ### Open after the slice
 
@@ -729,7 +745,7 @@ To correct a value: change `value`, write the source line, set `confidence` to `
 | `mount.*` | Antenna heights: hand, stake, mast section, scooter, ship mast |
 | `sight.clearanceMode`, `sight.fresnelShare`, `sight.clearanceConstM`, `band.frequencyMHz` | Elbow room: a share of the first Fresnel zone at the band frequency, or a constant |
 | `sight.fresnelFormula` | Text only; the formula itself is `fresnelRadiusM` in `sight.ts` (one line) |
-| `sight.sampleStepM`, `sight.roofStepM` | Sampling; our data, not radio |
+| `sight.sampleStepM` | Sampling; our data, not radio |
 | `sight.earthBulge`, `sight.earthK` | Earth curvature, off; for the sea stage |
 | `loss.buildingsBlock` | Whether houses block |
 | `loss.forestFactor`, `loss.cloudRadioPenalty` | Stage 2, not read yet |

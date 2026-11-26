@@ -112,7 +112,7 @@ const wall = (x0: number, x1: number, z0: number, z1: number) => ({
 const yardWalls = createRoofIndex([wall(580, 620, 280, 292), wall(580, 620, 308, 320), wall(580, 592, 280, 320), wall(608, 620, 280, 320)]);
 const toyWorld: SightWorld = {
   groundAt: (x) => Math.max(0, 120 * (1 - Math.abs(x - 1500) / 200)),
-  roofAt: yardWalls.roofAt,
+  roofsAlong: yardWalls.roofsAlong,
 };
 
 describe('network', () => {

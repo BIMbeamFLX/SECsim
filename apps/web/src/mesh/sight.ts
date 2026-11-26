@@ -3,7 +3,7 @@
  * Pure: no rendering, no globals. The same call answers "does this node hear that node" and,
  * later, "does the pilot see the drone".
  */
-import type { Roof } from './roofs';
+import type { RoofSpan } from './roofs';
 import { RULES } from './rules.data';
 
 /** A point in the world, metres; y is the absolute height. */
@@ -20,16 +20,17 @@ export interface SightEnd extends Vec3 {
 
 /** What a line is tested against. */
 export interface SightWorld {
-  /** Ground height at (x, z), metres. */
+  /** Ground height at (x, z), metres; under the sea this is the seabed. */
   groundAt(x: number, z: number): number;
-  /** Building at (x, z), or null; leave out for a world without houses. */
-  roofAt?(x: number, z: number): Roof | null;
+  /** Water surface, metres; radio sees it as ground. Default 0. */
+  seaLevelM?: number;
+  /** Stretches of a segment inside buildings (RoofIndex.roofsAlong); leave out for no houses. */
+  roofsAlong?(ax: number, az: number, bx: number, bz: number): readonly RoofSpan[];
 }
 
 /** The numbers a sight test needs; sightRules() reads them from the data file. */
 export interface SightRules {
   stepM: number;
-  roofStepM: number;
   mode: 'fresnel' | 'constant';
   fresnelShare: number;
   frequencyMHz: number;
@@ -69,7 +70,6 @@ export interface Sight {
 export function sightRules(): SightRules {
   return {
     stepM: RULES['sight.sampleStepM'].value,
-    roofStepM: RULES['sight.roofStepM'].value,
     mode: RULES['sight.clearanceMode'].value,
     fresnelShare: RULES['sight.fresnelShare'].value,
     frequencyMHz: RULES['band.frequencyMHz'].value,
@@ -110,35 +110,41 @@ export function sightBetween(
   const flat = Math.hypot(dx, dz);
   const distanceM = Math.hypot(flat, dy);
   const reachM = rules.weakerEnd ? Math.min(a.reachM, b.reachM) : Math.max(a.reachM, b.reachM);
-  const roofAt = rules.buildingsBlock ? world.roofAt : undefined;
+  const sea = world.seaLevelM ?? 0;
+  // The water surface is ground for radio: the seabed under it does not count.
+  const groundAt = (x: number, z: number): number => Math.max(world.groundAt(x, z), sea);
+  const spans = rules.buildingsBlock ? (world.roofsAlong?.(a.x, a.z, b.x, b.z) ?? []) : [];
 
   // The house an antenna stands on does not block its own line.
-  const own = (end: SightEnd): number => {
-    const roof = roofAt?.(end.x, end.z);
-    if (!roof) return -1;
-    return end.y >= world.groundAt(end.x, end.z) + roof.heightM - OWN_ROOF_SLACK_M ? roof.id : -1;
-  };
-  const ownA = own(a);
-  const ownB = own(b);
+  const isOwn = (span: RoofSpan): boolean =>
+    (span.t0 < 1e-9 && a.y >= groundAt(a.x, a.z) + span.heightM - OWN_ROOF_SLACK_M) ||
+    (span.t1 > 1 - 1e-9 && b.y >= groundAt(b.x, b.z) + span.heightM - OWN_ROOF_SLACK_M);
+  const ownIds = new Set(spans.filter(isOwn).map((span) => span.id));
 
-  const step = Math.max(Math.min(rules.roofStepM, rules.stepM), 0.5);
-  const count = Math.max(1, Math.ceil(flat / step));
-  const every = Math.max(1, Math.round(rules.stepM / step));
+  // Points to test, as share of the line and the house there (null: bare ground). Terrain is
+  // read on its own grid and at both tips (a tip under water); every house where the line
+  // enters and leaves it, and on the terrain grid in between.
+  const checks: { t: number; house: RoofSpan | null }[] = [];
+  const count = Math.max(1, Math.ceil(flat / Math.max(rules.stepM, 0.5)));
+  for (let i = 0; i <= count; i += 1) checks.push({ t: i / count, house: null });
+  for (const span of spans) {
+    if (ownIds.has(span.id)) continue;
+    checks.push({ t: span.t0, house: span }, { t: span.t1, house: span });
+    for (let i = Math.floor(span.t0 * count) + 1; i / count < span.t1; i += 1) {
+      checks.push({ t: i / count, house: span });
+    }
+  }
+  checks.sort((p, q) => p.t - q.t);
+
   let clearance = Infinity;
-  for (let i = 1; i < count; i += 1) {
-    const t = i / count;
+  for (const { t, house } of checks) {
     const x = a.x + dx * t;
     const z = a.z + dz * t;
     let ray = a.y + dy * t;
     const d1 = distanceM * t;
     const d2 = distanceM - d1;
     if (rules.earthBulge) ray -= (d1 * d2) / (2 * rules.earthK * EARTH_RADIUS_M);
-    const roof = roofAt?.(x, z) ?? null;
-    const house = roof && roof.id !== ownA && roof.id !== ownB ? roof : null;
-    // Terrain counts on its own sample grid; a roof sample always brings its ground along.
-    if (!house && i % every !== 0) continue;
-    const top = world.groundAt(x, z) + (house ? house.heightM : 0);
-    const room = ray - top;
+    const room = ray - groundAt(x, z) - (house ? house.heightM : 0);
     if (room < 0) {
       return {
         state: 'none',
@@ -154,7 +160,8 @@ export function sightBetween(
       rules.mode === 'fresnel'
         ? rules.fresnelShare * fresnelRadiusM(d1, d2, rules.frequencyMHz)
         : rules.constM;
-    if (wanted > 0) clearance = Math.min(clearance, room / wanted);
+    // The tips themselves need no elbow room.
+    if (wanted > 0 && t > 0 && t < 1) clearance = Math.min(clearance, room / wanted);
   }
 
   if (distanceM > reachM) {
