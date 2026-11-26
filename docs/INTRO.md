@@ -143,7 +143,7 @@ headless, ANGLE d3d11, 1280×720, preview build 9a62678 on :5231) is cited as fr
    leave". A returning alumnus drops into seat 4B ("gm!"), got the same note, and reads the
    zine with the player: "PEOPLE WHO DIDN'T ASK" (1992, 1993, closed middlemen, Halloween 2008,
    2020). Permission comes; "Cute." Above the clouds colour returns. Biscuits teach the
-   Timechain (STACK), a die and a signet ring teach Nostr (SEAL); a napkin "gm" reaches the
+   Timechain (STACK), a die and a seal stone teach Nostr (SEAL); a napkin "gm" reaches the
    cockpit although one route refuses it and one forges it. The shade opens on the Atlantic and
    Madeira in full colour. A pirate ship in the harbour? "Ours."
 3. **Arrival.** Crosswind; the tower holds; the last Grey Gentleman is an outline. Touchdown,
@@ -187,7 +187,7 @@ headless, ANGLE d3d11, 1280×720, preview build 9a62678 on :5231) is cited as fr
 | Private ledger of the bank (`s05`), "They read your postcards." (`s09b`) | "Private isn't secret." (Z2); everyone keeps a copy of the stack (`mg3r`) |
 | Seal on note and zine (`s08`, `s09c`) | Gigi's sign, "Same seal. No name." (`s22`, `s26b`) |
 | "waiting for permission" (`s11c`) | "Good news: we have permission." "Cute." (`s12`) |
-| Bank brochure in seat 2C (`s11`) | Bank napkin "Lend us your ring?" flicked away (`mg4`) |
+| Bank brochure in seat 2C (`s11`) | Bank napkin "Lend us your stone?" flicked away (`mg4`) |
 | Biscuit tower (`mg3`) | Holds in the crosswind (`s16`) |
 | Grey Gentlemen in the lift (`s03`) | A lone bowler on the belt: "Unclaimed." (`s20`) |
 | Antenna "FOR LATER" (`mg2`) | Falls off "for much later" (`s25c`); week 4 in the game |
@@ -782,10 +782,10 @@ asset file but the player figure of `mg2r`.
 
 #### `s14a` Roll your own · 3:39 · 9 s · cabin (studio)
 
-- **Picture:** Close-up of the player's tray: the keyring from packing; the neighbour slides over a die, a blank signet ring and an ink pad. Two ink labels appear on the ring and on a sample print.
+- **Picture:** Close-up of the player's tray: the keyring from packing; the neighbour slides over a die, a seal stone engraved "600 000 000 000" and "www.600.wtf" (Felix, 2026-11-26) with a blank polished stamp face, and an ink pad. Two ink labels appear on the stone and on a sample print.
 - **Text** (key, kind, speaker: verbatim):
   - `cabin.s14a.roll` BALLOON NEIGHBOUR: "Not your keys, not your cookies. Roll your own." — The only form of the 'not your keys' motto in the intro (biscuit variant).
-  - `cabin.s14a.ring` LABEL: "RING = your secret key. Keep it."
+  - `cabin.s14a.stone` LABEL: "STONE = your secret key. Keep it."
   - `cabin.s14a.seal` LABEL (with the line before): "SEAL = your npub. Show it."
 - **Timing:** text needs 8.9 s of 9 s.
 - **Teaches:** LZ3: the key pair, labelled before the action.
@@ -796,12 +796,12 @@ asset file but the player figure of `mg2r`.
 
 #### `mg4` SEAL! (play) · 3:48 · max 11.5 s, typical 9.5 s · cabin (frozen panel) + 2D
 
-- **Picture:** INTERACTIVE PAGE: top, the tray (frozen panel, 2D props); bottom, a STRIP of three routes drawn in 2D: the aisle with the trolley, the middle seats, the window seats, each with hands. First verb: click the die; the ring gets a unique purple pattern (from a throwaway seed); the neighbour politely looks away. A napkin on bank letterhead slides over from seat 2C with an OK box; the neighbour flicks it away (clicking OK: his hand slaps it away, same gag). Second verb: click the napkin 'gm': a purple seal. It splits into three copies that travel the three routes: the trolley stops one; in the middle a hand writes on one and it comes back as 'gn' with a cracked seal; at the window hands pass it forward to the cockpit door, check mark. The attendant at the trolley wears a name tag.
+- **Picture:** INTERACTIVE PAGE: top, the tray (frozen panel, 2D props); bottom, a STRIP of three routes drawn in 2D: the aisle with the trolley, the middle seats, the window seats, each with hands. First verb: click the die; the stamp face of the stone gets a unique purple pattern (from a throwaway seed); the engravings stay readable; the neighbour politely looks away. A napkin on bank letterhead slides over from seat 2C with an OK box; the neighbour flicks it away (clicking OK: his hand slaps it away, same gag). Second verb: click the napkin 'gm': a purple seal. It splits into three copies that travel the three routes: the trolley stops one; in the middle a hand writes on one and it comes back as 'gn' with a cracked seal; at the window hands pass it forward to the cockpit door, check mark. The attendant at the trolley wears a name tag.
 - **Text** (key, kind, speaker: verbatim):
   - `mg4.verb.roll` VERB (glance): "ROLL!"
   - `mg4.sfx.dice` SFX (glance): "KLAKKLAKKLAK"
   - `mg4.issued` CAPTION (during play): "Nobody issued it."
-  - `mg4.bank` NAPKIN (during play): "Lend us your ring? Just to verify you."
+  - `mg4.bank` NAPKIN (during play): "Lend us your stone? Just to verify." (at most 38 characters, so the napkin keeps its 2.95 s reading time)
   - `mg4.bank.from` SIGN (glance): "— Time-Savings Bank"
   - `mg4.sfx.nope` SFX (glance): "NOPE."
   - `mg4.verb.seal` VERB (glance): "SEAL!"
@@ -814,7 +814,7 @@ asset file but the player figure of `mg2r`.
   - `mg4.tag` SIGN (glance): "M. HORA" — Momo easter egg on the attendant's name tag; never explained.
 - **Timing:** pre-roll 0.0 s, reading share during play 39% (target <= 45 %).
 - **Sound:** Dice rattle, a heavy stamp, paper whoosh along three paths.
-- **Teaches:** LZ3 by doing: your name is a key pair you make yourself; you seal your note; hands (relays) only pass it on; one can refuse, a change breaks the seal; never lend the ring.
+- **Teaches:** LZ3 by doing: your name is a key pair you make yourself; you seal your note; hands (relays) only pass it on; one can refuse, a change breaks the seal; never lend the stone.
 - **Bridge:** BADGE 384 DEACTIVATED (s09) → 'Nobody issued it.' The VOICE switch (s05b) → the note arrives anyway.
 - **Build:** minigames/seal.ts: 2D only, deterministic routes; the window route always delivers. Glyph from a throwaway seed stored as secsim.intro.results.v1.glyph (default glyph after a skip). No real key is generated, no secret is typed. Auto: after 3 s idle the neighbour's hand rolls and stamps.
 - **Accept:** Reading share of the play part <= 45 %; one verb per beat; clicking OK on the napkin gives the same gag as ignoring it.
@@ -960,7 +960,7 @@ asset file but the player figure of `mg2r`.
 
 #### `s22` The sign · 5:05 · 8.5 s · arrival (world, forecourt)
 
-- **Picture:** WIDE dolly reveal: Gigi in his green suit leans on the orange scooter and holds a cardboard sign with the player's purple seal, no name. On the trailer: the crate of antennas, the espresso sign, and a fridge box under three straps whose display shows a node at 87 %. Then a SPLIT: left the seal on the sign, right the same pattern on the player's ring.
+- **Picture:** WIDE dolly reveal: Gigi in his green suit leans on the orange scooter and holds a cardboard sign with the player's purple seal, no name. On the trailer: the crate of antennas, the espresso sign, and a fridge box under three straps whose display shows a node at 87 %. Then a SPLIT: left the seal on the sign, right the same pattern on the stamp face of the player's seal stone, its engravings "600 000 000 000" and "www.600.wtf" readable.
 - **Text** (key, kind, speaker: verbatim):
   - `arrival.s22.crate` SIGN (glance): "FOR LATER"
   - `arrival.s22.espresso` SIGN (glance): "ESPRESSO ON BOARD"
@@ -973,7 +973,7 @@ asset file but the player figure of `mg2r`.
 - **Bridge:** Napkin 'gm' (mg4) → Gigi got it. The player's seal (mg4) → his sign.
 - **Out:** CUT to the two-shot at the trailer.
 - **Build:** Sign prop with the glyph from the results store (default glyph after a skip); Gigi hold pose by joint overrides; node box prop.
-- **Accept:** Sign glyph equals the ring glyph; both Gigi lines readable.
+- **Accept:** Sign glyph equals the stone glyph; both Gigi lines readable.
 
 #### `s23` Essentials · 5:14 · 10 s · arrival (world, forecourt)
 
@@ -1128,7 +1128,7 @@ asset file but the player figure of `mg2r`.
 | Where | Office, afternoon | Bedroom, night | Cabin, after take-off | Cabin, cruise | Forecourt |
 | Verb | DECLINE! | PACK! | STACK!, then SWAP? | ROLL!, then SEAL! | CATCH! |
 | Controls | Click the small orange ✕ of a card, or `Enter` (declines the top card) | Drag an item into the grid, or click it (it jumps to the next free cell), or `Enter` (packs the next item) | Click or `Enter` drops the swinging biscuit; click the glowing bottom biscuit (or `Enter`) to swap it | Click the die (or `Enter`), then click the napkin (or `Enter`) | Click or `Enter` while the key is inside the shrinking ring |
-| Principle | Your time is yours; it is taken in small pieces called "saved"; saying no keeps it (Momo) | Some things you don't check in: your keys stay with you (light self-custody); the case has a fixed size | Each block sits on the last and fits its notch; change an old one and everything after it breaks; everyone keeps a copy, so a fake is caught (don't trust, verify) | Your name is a key pair you make yourself (ring = secret key, seal = npub); you seal your own note; hands (relays) only pass it on; one can refuse, a change breaks the seal, another delivers; never lend the ring | You hold your own key |
+| Principle | Your time is yours; it is taken in small pieces called "saved"; saying no keeps it (Momo) | Some things you don't check in: your keys stay with you (light self-custody); the case has a fixed size | Each block sits on the last and fits its notch; change an old one and everything after it breaks; everyone keeps a copy, so a fake is caught (don't trust, verify) | Your name is a key pair you make yourself (stone = secret key, seal = npub); you seal your own note; hands (relays) only pass it on; one can refuse, a change breaks the seal, another delivers; never lend the stone | You hold your own key |
 | Funny failure | Accept everything: the clock jumps, the haze thickens, "Accepted. Accepted. Accepted."; the lunch card's ✕ dodges the cursor once | The cable knot springs open over four cells; the lid will not close ("KA-CHUNK… NOPE."), so the player sits on it: "Close enough." | A miss lands in the neighbour's coffee and he eats it: "Stale. Still delicious."; the swap makes the tower slide apart, then the copies rebuild it | Clicking "OK" on the bank's napkin gives the same gag as ignoring it (the neighbour's hand slaps it away); the trolley refuses, a forger's "gn" cracks a seal | Too early or too late: PLINK into Gigi's espresso, "Self-custody takes practice." |
 | Auto-solution | An untouched card accepts itself after 2.2 s; all 8 cards resolve within 12 s | After 2 s idle one item every 1.2 s | After 3 s idle the neighbour drops a biscuit every 2.5 s; at 11.5 s his hand swaps | After 3 s idle the neighbour's hand rolls and stamps; the window route always delivers | The player catches at the end of the window, as in v1 |
 | Length (play + result) | max 12 s (typical 9.5) + 4 s | max 10 s (typical 8) + 3 s | 4.5 s pre-roll inside max 14 s (typical 11.5) + 10.75 s | max 11.5 s (typical 9.5) + 10.5 s, set up by `s14a` (9 s) | 2.2 s pre-roll inside max 8 s (typical 6.5) + 5 s |
@@ -1352,7 +1352,7 @@ rebuild (`ARRIVAL_START_S`, `arrival/script.ts:7`).
 | Grey Gentleman | `builder.glb` variant, grey and faceless; bowler, briefcase and a cigar rolled from a calendar page made procedurally; fade parameter | no new model file | Book description only, our style |
 | Neighbour v2 | `builder.glb` variant: orange hoodie tint, small purple ostrich patch (own drawing), paper pirate hat folded from an old zine, biscuit tin, sticker laptop ("14 agents running", "web 5"), T-shirt print | textures < 100 KB | Resembles no real person; not the week 6 tycoon |
 | Office props | Boxes and canvas textures (plaque, poster, haze planes, switch, monitor pages, pizza in one draw call, roller cutter, printer, zine object, badge reader, scarf) | ≤ 200 KB | The office stays the first set; `builder.glb` (2.12 MB) already exceeds the v1 office budget of 2 MB |
-| Minigame and insert art | 2D canvas drawings in ink style (cards, hour flowers, clock inset, packing items, biscuits with notches and five copy trays, die, ring, napkins, three route strips, hands, key ring) | in code, ≤ 300 KB if raster | Deterministic, no physics |
+| Minigame and insert art | 2D canvas drawings in ink style (cards, hour flowers, clock inset, packing items, biscuits with notches and five copy trays, die, seal stone, napkins, three route strips, hands, key ring) | in code, ≤ 300 KB if raster | Deterministic, no physics |
 | Zine pages | 8 raster pages, one style (9.3) | ≤ 1.5 MB WebP | Text overlaid live from `lines.ts` |
 | Magnifier insets | Drawn ship for `s15` and `s26b` | ≤ 150 KB | No second live render |
 | Arrival props | Suitcase `0x4f6f8f` → `0xd8742a` with tape, cable tail, bat handle; bowler on the belt; cardboard sign (canvas glyph); node box [F]; antenna insert; watch fob | small | `arrival/props.ts` only after round 5 has committed |
@@ -1413,7 +1413,7 @@ stronger), the Genesis-block headline (names a real newspaper; rule 1.14).
 | Momo: the Grey Gentlemen, the Time-Savings Bank, hour flowers, Master Hora, a watch without hands as Ende's starting idea | office, `mg1`, name tag "M. HORA", key fob | research report with sources (Thienemann press kit 2023, de.wikipedia, Seinsche) |
 
 Simplifications, each marked in its writer's note and true at its own level: the 21 million
-"Ever"; the biscuit tower that falls (real nodes reject a fake block, nothing collapses); ring and
+"Ever"; the biscuit tower that falls (real nodes reject a fake block, nothing collapses); stone and
 seal for secret key and npub; hands for relays; the pizza for printing money.
 
 ## 10 Tests, measuring points and acceptance
@@ -1478,7 +1478,7 @@ still carry. Also noted: laughs, skips, the minigames played, perceived length.
 | Opening as a cinematic (grey job → airport → Gigi → own scooter → flat) | Kept beat for beat; handover B unchanged. |
 | Intro v2: Momo, cypherpunk story before take-off, bridges, comic, minigames, one text file | Grey Gentlemen and Q1 plus four Momo slots; the zine at the gate before take-off; section 3; section 6; section 5; `lines.ts`. |
 | Learning is optional | Chapter skip, auto-solving minigames, defaults; the field guide (`s09b`) carries LZ1 even when chapter 3 is skipped; zine viewer later. |
-| Principle over protocol | Everyday pictures (pizza, biscuits, ring and seal, napkins); no NIP or BOLT numbers, no field names. |
+| Principle over protocol | Everyday pictures (pizza, biscuits, stone and seal, napkins); no NIP or BOLT numbers, no field names. |
 | Satire with invented names | Time-Savings Bank, Time Futures, no tickers, no real banks or tokens. |
 | Vibe (self-irony, never mocking others) | 14 cables, two laptops, AI agents, web 5, hyperfocus at the biscuit tower; no labels for real conditions. |
 | Timechain, never "crypto"; English | Rule 1.11; the jar gag teaches the word without correcting the player. |
@@ -1562,7 +1562,7 @@ look and the polish of the transitions. All three are in (branch `feat/intro-v2`
 | Chapter 3 · THE GATE (C2) | Built: `s11` high over row 1 past the Grey Gentleman in 2C (paler with every declined card) reading the bank's brochure (its cover a DOM sign), the seat pocket's product page and safety card as drawn insets, PA tails to the grille; `s11b` the ellipsis (the left panel is captured before he sits there) with "gm!", the thought "It's 4 pm." and the T-shirt print; `s11c` the two-shot. Zine `z0` to `z6` as click-advance pages over the soft cabin: ink SVG drawings (paper bags instead of faces, closed shop doors with years only, an island with one bridge and many boats, the pumpkin, the noticeboards with the sealed note, the flag of a key and a pencil), words live from `lines.ts` in the drawing's coordinates, the neighbour's thumb on the edge, purple only from Z5; 44.98 s on auto-turn. The viewer (`zine/viewer.ts`) shows the pages and the field guide again. |
 | Chapters 4 and 5 · SEAT 4A, APPROACH (C3) | Built: `s12` comic-lite with the PA balloon from the cockpit and "Cute." from a window (`PLANE_ANCHORS`); `s13` the thought cloud with the pizza; `s14` the window as a round panel, the shade shut over the first announcement and open for the last 2 s without balloons, the island beat; `s15` a wide panel and a magnifier with the three-master (orange flag, no skull). |
 | Chapter 6 · TOUCHDOWN (C3) | Built: `s16` two panels from the player's eyes, tilted ±6° (none under reduced motion), the cups lean, the tower sways, the Grey Gentleman an outline; behind the studio canvas the world draws the opening view of `s17` (the collage is chosen at the start of `s16`); `s17` a tall panel, `s18` a narrow one; `s19` the clap with the bowler and cigar on 2C as an insert; `s19b` the neighbour standing in the aisle (a second, standing figure) and his orange socks walking off (drawn). |
-| Chapter 7 · PICKUP (C1, C4) | Built: the act time comes from one table of knots per shot (`ARRIVAL_ACT`); the orange suitcase with tape, a cable tail and the bat's handle (`arrival/extras.ts` dresses the v1 suitcase; `props.ts` unchanged), a lone bowler on the belt with the "Unclaimed." pointer; `s21` the doors tear the page (paper slabs part with the doors, `doorsOpenAt`) with a warm burst; `s22` Gigi holds a cardboard sign with the player's seal (from SEAL!, the default after a skip), then the sign and the ring side by side; the node box on the crate [F]; `s23` the three lines over the loading; `mg5`, `mg5r` as in B; `s25a` to `s25c`; `s26` Momo's quote over the bay; `s26b` the phone with the sender's seal and "gm", the magnifier, the captions, the dissolve. |
+| Chapter 7 · PICKUP (C1, C4) | Built: the act time comes from one table of knots per shot (`ARRIVAL_ACT`); the orange suitcase with tape, a cable tail and the bat's handle (`arrival/extras.ts` dresses the v1 suitcase; `props.ts` unchanged), a lone bowler on the belt with the "Unclaimed." pointer; `s21` the doors tear the page (paper slabs part with the doors, `doorsOpenAt`) with a warm burst; `s22` Gigi holds a cardboard sign with the player's seal (from SEAL!, the default after a skip), then the sign and the seal stone side by side; the node box on the crate [F]; `s23` the three lines over the loading; `mg5`, `mg5r` as in B; `s25a` to `s25c`; `s26` Momo's quote over the bay; `s26b` the phone with the sender's seal and "gm", the magnifier, the captions, the dissolve. |
 
 Deviations from section 4, on purpose:
 
@@ -1657,11 +1657,11 @@ Fix round of the same day (after the look review):
 
 Open after this round:
 
-- Minigames keep their drawn 2D pieces (cards, grid, biscuits, napkins, the ring) over the 3D
+- Minigames keep their drawn 2D pieces (cards, grid, biscuits, napkins, the seal stone) over the 3D
   picture: game pieces in the HUD, not 3D objects. Turning them into 3D needs models and new
   input code per game.
 - Drawn insets that stay 2D pictures in thin frames: the brochure and safety card (`s11p`), the
-  ship in the spyglass (`s15`, `s26b`), Gigi's sign and the ring (`s22`), the watch fob
+  ship in the spyglass (`s15`, `s26b`), Gigi's sign and the seal stone (`s22`), the watch fob
   (`mg5r`), the phone (`s26b`). The ship needs a second render of the harbour's real three-master
   (a long-lens still), which the world host does not offer yet.
 - The zine pages (`z0` to `z6`) and the seat pocket stay printed pages over the blurred cabin.

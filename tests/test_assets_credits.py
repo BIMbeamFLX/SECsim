@@ -121,6 +121,16 @@ def test_bundled_models_name_scooter_source_and_pablo() -> None:
     assert "Pablo" in figures["used_as"] and "recoloured" in figures["changes"]
 
 
+def test_seal_stone_names_its_source_without_affiliate_link() -> None:
+    """The seal stone is drawn in code; the credits link 600.wtf as the object's source."""
+    (stone,) = credits.DRAWN_AFTER
+    assert stone["source"] == "https://www.600.wtf"
+    assert "600 000 000 000" in stone["title"]
+    assert "?" not in stone["source"]
+    committed = json.loads(credits.OUTPUT.read_text(encoding="utf-8"))
+    assert stone in committed["assets"]
+
+
 def test_committed_sketchfab_records_cover_used_models() -> None:
     """The committed record list has an entry with a CC BY 4.0 link for every used model."""
     records = sketchfab.load_records()

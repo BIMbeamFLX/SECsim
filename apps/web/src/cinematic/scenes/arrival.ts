@@ -40,8 +40,8 @@ import {
   createDoorBreak,
   createLens,
   createPhoneNote,
-  createRing,
   createSign,
+  createStone,
 } from '../art/insets';
 import { createTrailerModel, TRAILER_NODES, type TrailerModel } from '../assets/trailer';
 import type { Anchor, CinematicContext, CinematicScene } from '../engine/types';
@@ -934,9 +934,9 @@ export function createScene(): CinematicScene {
       const key = `${shotId}.${panelId}`;
       const seed = context?.results().glyphSeed ?? '';
       if (seed !== insetSeed) {
-        // The player's seal changed (SEAL! ended): draw the sign and the ring anew.
+        // The player's seal changed (SEAL! ended): draw the sign and the stone anew.
         insetSeed = seed;
-        for (const id of ['s22.sign', 's22.ring']) {
+        for (const id of ['s22.sign', 's22.stone']) {
           insets.get(id)?.remove();
           insets.delete(id);
         }
@@ -949,8 +949,8 @@ export function createScene(): CinematicScene {
         }
         case 's22.sign':
           return inset(key, () => createSign(seed));
-        case 's22.ring':
-          return inset(key, () => createRing(seed));
+        case 's22.stone':
+          return inset(key, () => createStone(seed));
         case 's26b.phone':
           return inset(key, createPhoneNote);
         case 's26b.lens':
