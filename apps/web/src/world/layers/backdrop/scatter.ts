@@ -60,7 +60,8 @@ export function cellKey(cx: number, cz: number): number {
 }
 
 /** The clump of cell (cx, cz), or null where nothing stands. */
-function cellClump(cx: number, cz: number, input: ScatterInput): Float32Array | null {
+function cellClump(cx: number, cz: number,
+  input: Omit<ScatterInput, 'max'>): Float32Array | null {
   const { cellM } = input;
   const px = (cx + 0.15 + 0.7 * cellHash(cx, cz, 1)) * cellM;
   const pz = (cz + 0.15 + 0.7 * cellHash(cx, cz, 2)) * cellM;
@@ -119,6 +120,37 @@ export function placeClumps(x: number, z: number, input: ScatterInput,
   const out = new Float32Array(count * CLUMP_STRIDE);
   for (let i = 0; i < count; i += 1) out.set(found[i].v, i * CLUMP_STRIDE);
   return out;
+}
+
+/**
+ * Sample up to maxNew cells around (x, z) that the cache does not hold yet, nearest rows
+ * first as placeClumps walks them. Returns how many are still missing: with 0, placeClumps
+ * at (x, z) samples nothing and only sorts. Spreads the first placement in new surroundings
+ * over several frames.
+ */
+export function warmClumps(x: number, z: number, input: Omit<ScatterInput, 'max'>,
+  cache: ClumpCache, maxNew: number): number {
+  const { cellM, radiusM } = input;
+  const c0x = Math.floor((x - radiusM) / cellM);
+  const c1x = Math.floor((x + radiusM) / cellM);
+  const c0z = Math.floor((z - radiusM) / cellM);
+  const c1z = Math.floor((z + radiusM) / cellM);
+  let sampled = 0;
+  let missing = 0;
+  for (let cz = c0z; cz <= c1z; cz += 1) {
+    for (let cx = c0x; cx <= c1x; cx += 1) {
+      const key = cellKey(cx, cz);
+      if (cache.has(key)) continue;
+      const px = (cx + 0.15 + 0.7 * cellHash(cx, cz, 1)) * cellM;
+      const pz = (cz + 0.15 + 0.7 * cellHash(cx, cz, 2)) * cellM;
+      if (Math.hypot(px - x, pz - z) > radiusM) continue;
+      if (sampled < maxNew) {
+        cache.set(key, cellClump(cx, cz, input));
+        sampled += 1;
+      } else missing += 1;
+    }
+  }
+  return missing;
 }
 
 /** Clump kind of a landcover class on ground of the given slope (1 - normal.y). */

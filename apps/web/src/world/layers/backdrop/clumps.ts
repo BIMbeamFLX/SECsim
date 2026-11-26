@@ -19,7 +19,14 @@ import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferG
 import { NOISE_GLSL } from '../../../render/noise.glsl';
 import { extendMaterial, insertAfter, replaceChunk } from '../../../render/shader';
 import { farFogFragment } from './haze';
-import { CLUMP, CLUMP_STRIDE, type ClumpCache, placeClumps, type ScatterInput } from './scatter';
+import {
+  CLUMP,
+  CLUMP_STRIDE,
+  type ClumpCache,
+  placeClumps,
+  type ScatterInput,
+  warmClumps,
+} from './scatter';
 
 /**
  * Linear colour ranges per clump kind (see CLUMP): dark, light. Crowns sit a little lighter
@@ -42,6 +49,12 @@ const LOBES = [
 
 /** Re-place the clumps once the camera has moved this share of the radius. */
 const REPLACE_SHARE = 0.12;
+/**
+ * Cells sampled per frame ahead of a new placement (scatter.ts warmClumps). All cells of a
+ * fresh radius at once (some 6000 on high, five height samples each) held a frame for 30 to
+ * 110 ms on a fast ride.
+ */
+const FILL_CELLS = 300;
 /**
  * Height of the camera above the ground under it over which the clumps shrink away, metres:
  * seen from the air the disc of clumps around the camera would show as a patch; the ground
@@ -215,6 +228,9 @@ export function createNearClumps(max: number, scatter: Omit<ScatterInput, 'max'>
         return;
       }
       if (centre && Math.hypot(x - centre[0], z - centre[1]) < radius * REPLACE_SHARE) return;
+      // New surroundings are sampled over a few frames; the last placement stays meanwhile.
+      // Only the very first placement (and one after a view from high above) is done at once.
+      if (centre && warmClumps(x, z, scatter, cache, FILL_CELLS) > 0) return;
       centre = [x, z];
       const placed = placeClumps(x, z, { ...scatter, max }, cache);
       const count = placed.length / CLUMP_STRIDE;

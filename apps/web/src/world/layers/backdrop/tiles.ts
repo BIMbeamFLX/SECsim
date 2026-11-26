@@ -210,11 +210,17 @@ function tileNodeHeight(
   return y[row * grid.cols + col];
 }
 
-/** Index i with axis[i] <= v < axis[i + 1], clamped to the last cell. */
-function axisCell(axis: number[], v: number): number {
-  let i = 0;
-  while (i < axis.length - 2 && axis[i + 1] <= v) i += 1;
-  return i;
+/**
+ * The cell of tileAxis(tile, stride, nodes) that holds node coordinate v, as its lower and
+ * upper node: the nodes a and b with a <= v < b, clamped to the last cell. Computed, not
+ * searched: renderedHeight is sampled thousands of times per placement of the ground clumps.
+ */
+function axisSpan(tile: number, stride: number, nodes: number, v: number): [number, number] {
+  const start = tile * TILE_CELLS;
+  const end = Math.min(start + TILE_CELLS, nodes - 1);
+  const cells = Math.max(Math.ceil((end - start) / stride), 1);
+  const i = Math.min(Math.max(Math.floor((v - start) / stride), 0), cells - 1);
+  return [start + i * stride, Math.min(start + (i + 1) * stride, end)];
 }
 
 /**
@@ -235,21 +241,19 @@ export function renderedHeight(
   const tx = Math.min(Math.floor(u / TILE_CELLS), plan.tilesX - 1);
   const tz = Math.min(Math.floor(v / TILE_CELLS), plan.tilesZ - 1);
   const stride = strideOfTile(plan, tx, tz);
-  const cols = tileAxis(tx, stride, grid.cols);
-  const rows = tileAxis(tz, stride, grid.rows);
-  const i = axisCell(cols, u);
-  const j = axisCell(rows, v);
-  const fx = (u - cols[i]) / (cols[i + 1] - cols[i]);
-  const fz = (v - rows[j]) / (rows[j + 1] - rows[j]);
-  const at = (c: number, r: number): number =>
-    tileNodeHeight(grid, surface, plan, tx, tz, cols[c], rows[r]);
-  // Triangles a-c-b and b-c-d with a (i, j), b (i + 1, j), c (i, j + 1), d (i + 1, j + 1).
+  const [c0, c1] = axisSpan(tx, stride, grid.cols, u);
+  const [r0, r1] = axisSpan(tz, stride, grid.rows, v);
+  const fx = (u - c0) / (c1 - c0);
+  const fz = (v - r0) / (r1 - r0);
+  const at = (col: number, row: number): number =>
+    tileNodeHeight(grid, surface, plan, tx, tz, col, row);
+  // Triangles a-c-b and b-c-d with a (c0, r0), b (c1, r0), c (c0, r1), d (c1, r1).
   if (fx + fz <= 1) {
-    const a = at(i, j);
-    return a + (at(i + 1, j) - a) * fx + (at(i, j + 1) - a) * fz;
+    const a = at(c0, r0);
+    return a + (at(c1, r0) - a) * fx + (at(c0, r1) - a) * fz;
   }
-  const d = at(i + 1, j + 1);
-  return d + (at(i, j + 1) - d) * (1 - fx) + (at(i + 1, j) - d) * (1 - fz);
+  const d = at(c1, r1);
+  return d + (at(c0, r1) - d) * (1 - fx) + (at(c1, r0) - d) * (1 - fz);
 }
 
 /**

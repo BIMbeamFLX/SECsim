@@ -300,6 +300,18 @@ describe('backdrop tiles', () => {
       }
       expect(stride).toBe(tile.stride);
     }
+    // A last tile clipped by the raster edge ends in a shorter cell (nodes 128, 136, 140).
+    const odd = makeGrid(141, 65, 80, (x, z) => 300 + 80 * Math.sin(x / 130) * Math.cos(z / 90));
+    const oddOpen = prepareSurface(odd, null);
+    const oddPlan = { tilesX: 3, tilesZ: 1, strides: new Uint8Array([8, 8, 8]), triangles: 0 };
+    const last = buildTile(odd, oddOpen, oddPlan, 2, 0);
+    if (!last) throw new Error('tile missing');
+    for (let t = 0; t < last.indices.length; t += 3) {
+      const [a, b, c] = [last.indices[t] * 3, last.indices[t + 1] * 3, last.indices[t + 2] * 3];
+      const q = last.positions;
+      expect(renderedHeight(odd, oddOpen, oddPlan, (q[a] + q[b] + q[c]) / 3,
+        (q[a + 2] + q[b + 2] + q[c + 2]) / 3)).toBeCloseTo((q[a + 1] + q[b + 1] + q[c + 1]) / 3, 3);
+    }
     // A coarse cell cuts through the bilinear raster: the sampler follows the cell.
     const x = bumpy.x0 + (TILE_CELLS + 2) * 80;
     const z = bumpy.z0 + 2 * 80;

@@ -20,6 +20,7 @@ import {
   clumpKindAt,
   placeClumps,
   roadClearance,
+  warmClumps,
 } from '../src/world/layers/backdrop/scatter';
 
 const BAY = { halfX: 1000, halfZ: 1000 };
@@ -222,6 +223,29 @@ describe('ground clumps', () => {
     placeClumps(5000, 500, flat, cache);
     expect(cache.has(cellKey(Math.floor(500 / flat.cellM), Math.floor(500 / flat.cellM))))
       .toBe(false);
+  });
+
+  it('samples new surroundings a few cells at a time, then places without sampling', () => {
+    let sampled = 0;
+    const counting = { ...flat, heightAt: () => { sampled += 1; return 20; } };
+    const cache: ClumpCache = new Map();
+    let missing = warmClumps(500, 500, counting, cache, 40);
+    expect(cache.size).toBe(40);
+    expect(missing).toBeGreaterThan(300);
+    let rounds = 1;
+    while (missing > 0) {
+      const before = missing;
+      missing = warmClumps(500, 500, counting, cache, 40);
+      expect(before - missing).toBe(Math.min(before, 40));
+      rounds += 1;
+    }
+    expect(rounds).toBeGreaterThan(8);
+    // Everything is cached: the placement itself samples nothing more and is the same.
+    const seen = sampled;
+    expect(Array.from(placeClumps(500, 500, counting, cache))).toEqual(
+      Array.from(placeClumps(500, 500, flat)));
+    expect(sampled).toBe(seen);
+    expect(warmClumps(500, 500, counting, cache, 40)).toBe(0);
   });
 
   it('keeps each clump in its spot as the camera moves', () => {
