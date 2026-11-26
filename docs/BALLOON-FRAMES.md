@@ -28,12 +28,18 @@ Funchal bay is offset **0/0** and bit-identical to real. Every other patch is mo
 ## Why this is load-bearing for the mesh
 
 The offsets are not a uniform scale, so **distances and bearings change**, not just positions.
-Measured from the patch rectangles:
+Measured from real lat/lon through the patch offsets:
 
-- Pico do Arieiro to Funchal centre: **10.24 km** in the real frame, **6.76 km** in the game frame.
-  The summit is a third closer to the city than it is in life.
+- **Pico Ruivo to Funchal: 12.61 km in the real frame, 9.17 km in the game frame.**
+- **Pico do Arieiro to Funchal: 9.85 km real, 6.36 km in game.**
 - The summit patch moved north by 3.6 km and not at all east, so the ridge sits **more directly
   above Funchal** in the game than in reality.
+- **The aerodrome to Funchal: 13.23 km real, 6.60 km in game** — the airport is half as far from the
+  city as it is in life, which changes every hop that touches it.
+
+An earlier version of this note quoted 10.24 → 6.76 km. That was the distance between *patch
+rectangle centres*, not between Arieiro and Funchal, and it was wrong. The figures above are
+computed from the places themselves.
 
 For a walking game this is invisible. For a mesh it is not: hop distances decide which hops close,
 so a hop computed on real coordinates is simply the wrong hop for the island the player is standing

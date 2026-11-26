@@ -76,15 +76,26 @@ describe('the collage moves the island', () => {
     expect(shortening).toBeLessThanOrEqual(3.6);
   });
 
-  it('measures Arieiro to Funchal at 10.24 km real against 6.76 km in game', () => {
-    // Patch rectangle centres, which is how the bake lays the patch down.
-    const real = distanceM({ x: -2100, z: -10025 }, { x: 0, z: 0 }) / 1000;
-    const game = distanceM(
-      toGame({ x: -2100, z: -10025 }, 'summit'),
-      { x: 0, z: 0 },
-    ) / 1000;
-    expect(real).toBeCloseTo(10.24, 2);
-    expect(game).toBeCloseTo(6.76, 2);
+  it('shortens Ruivo to Funchal from 12.61 km to 9.17 km', () => {
+    // From real lat/lon through the summit patch offset. This is NOT the patch-centre distance:
+    // an earlier version of this test used the patch rectangles and measured 10.24 -> 6.76 km,
+    // which was wrong because the patch centre is not the summit.
+    const funchal = toLocal(FUNCHAL.lon, FUNCHAL.lat);
+    const ruivoReal = toLocal(RUIVO.lon, RUIVO.lat);
+    const ruivoGame = toGame(ruivoReal, 'summit');
+    const real = distanceM(funchal, ruivoReal) / 1000;
+    const game = distanceM(funchal, ruivoGame) / 1000;
+    expect(real).toBeCloseTo(12.61, 1);
+    expect(game).toBeCloseTo(9.17, 1);
+    expect(real - game).toBeGreaterThan(3);
+  });
+
+  it('shortens Arieiro to Funchal from 9.85 km to 6.36 km', () => {
+    const funchal = toLocal(FUNCHAL.lon, FUNCHAL.lat);
+    const arieiroReal = toLocal(ARIEIRO.lon, ARIEIRO.lat);
+    const arieiroGame = toGame(arieiroReal, 'summit');
+    expect(distanceM(funchal, arieiroReal) / 1000).toBeCloseTo(9.85, 1);
+    expect(distanceM(funchal, arieiroGame) / 1000).toBeCloseTo(6.36, 1);
   });
 
   it('moves the aerodrome 5.9 km west, so a real haversine is the wrong distance', () => {
