@@ -216,6 +216,8 @@ export function validateRoads(value: unknown): Road[] {
       bridge: asBoolean(o.bridge, `${path}.bridge`),
       tunnel: asBoolean(o.tunnel, `${path}.tunnel`),
       points: asLine(o.points, `${path}.points`),
+      // Extra field: 1 or -1 marks a one-way street; anything else counts as both ways.
+      ...(o.oneway === 1 || o.oneway === -1 ? { oneway: o.oneway } : {}),
     };
   });
 }

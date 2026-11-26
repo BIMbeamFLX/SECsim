@@ -72,6 +72,8 @@ export interface DebugApi {
     state(): NavigationState;
     routeLine(on?: boolean): boolean;
     rides(count: number): void;
+    /** The route as points every stepM metres. */
+    path(stepM?: number): { x: number; z: number }[];
   };
   /** What a layer reports about itself, e.g. layerInfo('props')[0].data.tableTennis. */
   layerInfo(name: string): LayerInfo[];
@@ -231,6 +233,7 @@ export function installDebugApi(game: Game, intro?: IntroDebugApi): DebugApi {
         return game.navigation.routeLine;
       },
       rides: (count) => game.navigation.setRides(Number(count)),
+      path: (stepM) => game.navigation.path(stepM === undefined ? undefined : Number(stepM)),
     },
     layerInfo: (name) => game.layerInfo(String(name)),
     npcs: () => game.npcs(),

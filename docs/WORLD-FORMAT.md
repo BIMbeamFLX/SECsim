@@ -99,6 +99,9 @@ The landcover classes stay unchanged; there is no "paved" class.
 ```
 
 `kind` = OSM `highway` value. Lines are clipped to the bbox. `layer` is an extra field.
+`oneway` (extra, since 2026-11-26) is `1` when the way may only be driven along its points,
+`-1` against them, absent both ways (OSM `oneway`, roundabouts and motorways count as one-way).
+The navigation respects it on the scooter; worlds baked before it simply have none.
 
 ### features.json
 

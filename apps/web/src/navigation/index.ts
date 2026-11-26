@@ -95,6 +95,8 @@ export interface Navigation {
   rideLine(speaker: string, text: string): boolean;
   routeLine: boolean;
   setRides(count: number): void;
+  /** The route as points every stepM metres (debug and QA autopilot); empty without a route. */
+  path(stepM?: number): NavPoint[];
   readonly graph: RoadGraph;
   state(): NavigationState;
   dispose(): void;
@@ -281,6 +283,15 @@ export function createNavigation(options: NavigationOptions): Navigation {
     set routeLine(on: boolean) {
       routeLine = on;
       writeKey(storage, VOICE.routeLineKey, on ? '1' : '0');
+    },
+    path(stepM = 4): NavPoint[] {
+      const route = lastGuidance.route;
+      if (!route) return [];
+      const step = Math.max(stepM, 0.5);
+      const out: NavPoint[] = [];
+      for (let s = 0; s < route.length; s += step) out.push(pointAt(route, s));
+      out.push(pointAt(route, route.length));
+      return out;
     },
     setRides(count: number): void {
       ridesDone = Math.max(0, Math.floor(count));

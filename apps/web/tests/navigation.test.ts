@@ -5,7 +5,8 @@ import { buildRoadGraph, type NavRoad, snapToGraph } from '../src/navigation/gra
 import { chipLine } from '../src/navigation/index';
 import { callDistanceM, createNavigator, locateOnRoute, NAV } from '../src/navigation/navigator';
 import { findRoute, pointAt, turnAngleDeg, turnKind } from '../src/navigation/route';
-import { loadWorld } from '../src/world/load';
+import { goalChip, manoeuvreIcon } from '../src/ui/hud';
+import { loadWorld, validateRoads } from '../src/world/load';
 import { dirFetch, REAL_WORLD_DIR } from './helpers';
 
 /** A street from points; intermediate vertices every 50 m so crossings share nodes. */
@@ -96,6 +97,19 @@ describe('A* routes', () => {
       (n) => graph.x[n] === 0 && graph.z[n] === 0,
     ) as number;
     expect(graph.adjacency('ride').degree[corner]).toBe(2);
+  });
+
+  it('keeps the one-way mark of roads.json through validation', () => {
+    const base = { kind: 'residential', width_m: 5, bridge: false, tunnel: false,
+      points: [[0, 0], [10, 0]] };
+    const roads = validateRoads({ roads: [
+      { ...base, id: 'a', oneway: 1 },
+      { ...base, id: 'b', oneway: -1 },
+      { ...base, id: 'c', oneway: 'yes' },
+      { ...base, id: 'd' },
+    ] });
+    expect(roads.map((r) => r.oneway)).toEqual([1, -1, undefined, undefined]);
+    expect('oneway' in roads[3]).toBe(false);
   });
 
   it('returns null without a road near or without a connection', () => {
@@ -289,6 +303,24 @@ describe('navigator', () => {
     const e2 = nav.update(0.1, { x: 0, z: 0, heading: 0, speed: 0, mode: 'ride' }, target);
     expect(e2).toEqual([{ type: 'route', reason: 'mode' }]);
     expect(nav.guidance().route?.points.at(-1)).toEqual(target);
+  });
+});
+
+describe('goal chip with a route', () => {
+  it('shows the next manoeuvre and points the needle along the route', () => {
+    const chip = goalChip({ objective: { text: 'Ride to your flat', distanceM: 2490, x: 0, z: 0,
+      next: 'Left in 80 m', nextKind: 'left', aim: { x: 5, z: 5 } } }, null);
+    expect(chip?.next).toBe('Left in 80 m');
+    expect(chip?.target).toEqual({ x: 5, z: 5 });
+    expect(chip?.distance).toBe('2.49 km');
+    const plain = goalChip({ objective: { text: 'Go', distanceM: 10, x: 1, z: 2 } }, null);
+    expect(plain?.next).toBeNull();
+    expect(plain?.target).toEqual({ x: 1, z: 2 });
+    expect(manoeuvreIcon('sharp-left')).toBe('left');
+    expect(manoeuvreIcon('slight-right')).toBe('right');
+    expect(manoeuvreIcon('arrive')).toBe('found');
+    expect(chipLine('arrive', 42)).toBe('Arrive in 40 m');
+    expect(chipLine('slight-right', 1234)).toBe('Bear right in 1.2 km');
   });
 });
 
