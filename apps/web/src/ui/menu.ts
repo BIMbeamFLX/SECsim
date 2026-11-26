@@ -56,19 +56,43 @@ export function menuReducer(state: MenuState, action: MenuAction): MenuState {
 }
 
 /** Storage keys of the settings. */
-export const QUALITY_KEY = 'secsim.quality.v1';
+/** The tier chosen in the menu, or 'auto'. */
+export const QUALITY_KEY = 'secsim.quality.v2';
+/**
+ * The tier chosen before the automatic quality existed. Low and High there were deliberate
+ * choices and still count; Medium was the old default (picked only to undo another choice),
+ * so it hands over to Auto.
+ */
+export const LEGACY_QUALITY_KEY = 'secsim.quality.v1';
+/** The tier the automatic quality settled on, so the next start begins there. */
+export const AUTO_TIER_KEY = 'secsim.quality.auto.v1';
 export const STATS_KEY = 'secsim.hud.stats.v1';
 
-/** The quality tier the player chose in the menu; null if none or unreadable. */
+/** The quality tier the player chose in the menu; null for Auto, none or unreadable. */
 export function storedQuality(read: (key: string) => string | null = readStored): Quality | null {
   const value = read(QUALITY_KEY);
-  return isQuality(value) ? value : null;
+  if (value !== null) return isQuality(value) ? value : null;
+  const legacy = read(LEGACY_QUALITY_KEY);
+  return legacy === 'low' || legacy === 'high' ? legacy : null;
+}
+
+/** What the automatic quality last settled on, as "gpu class:tier"; null if nothing is stored. */
+export function storedAutoTier(read: (key: string) => string | null = readStored): string | null {
+  return read(AUTO_TIER_KEY);
+}
+
+/** Remember what the automatic quality settled on, as "gpu class:tier". */
+export function storeAutoTier(value: string): void {
+  writeStored(AUTO_TIER_KEY, value);
 }
 
 /** What the Settings page reads and changes; a missing entry hides its row. */
 export interface MenuSettings {
   quality?: () => Quality;
   setQuality?: (quality: Quality) => Promise<void>;
+  /** True while the game picks tier and resolution itself; a missing entry hides "Auto". */
+  autoQuality?: () => boolean;
+  setAutoQuality?: (on: boolean) => void;
   sfxMuted?: () => boolean;
   setSfxMuted?: (muted: boolean) => void;
   stats: () => boolean;
@@ -197,19 +221,37 @@ function settingsPage(settings: MenuSettings): { page: HTMLElement; refresh: () 
   const { quality, setQuality, sfxMuted, setSfxMuted } = settings;
 
   if (quality && setQuality) {
+    const { autoQuality, setAutoQuality } = settings;
+    const isAuto = (): boolean => autoQuality?.() === true;
     const control = el('div', 'menu-choice');
     const buttons = QUALITY_LABELS.map(({ id, label }) => ({ id, label, node: button(label) }));
+    const auto = autoQuality && setAutoQuality ? button('Auto') : null;
     let busy = false;
     const refresh = (): void => {
+      if (auto) {
+        auto.setAttribute('aria-pressed', String(isAuto()));
+        auto.disabled = busy;
+        const tier = QUALITY_LABELS.find(({ id }) => id === quality())?.label ?? '';
+        auto.textContent = isAuto() ? `Auto (${tier})` : 'Auto';
+      }
       for (const { id, label, node } of buttons) {
-        node.setAttribute('aria-pressed', String(id === quality()));
+        node.setAttribute('aria-pressed', String(!isAuto() && id === quality()));
         node.disabled = busy;
         if (!busy) node.textContent = label;
       }
     };
+    if (auto && setAutoQuality) {
+      auto.addEventListener('click', () => {
+        if (busy || isAuto()) return;
+        setAutoQuality(true);
+        writeStored(QUALITY_KEY, 'auto');
+        refresh();
+      });
+      control.append(auto);
+    }
     for (const entry of buttons) {
       entry.node.addEventListener('click', () => {
-        if (busy || entry.id === quality()) return;
+        if (busy || (!isAuto() && entry.id === quality())) return;
         busy = true;
         refresh();
         entry.node.textContent = 'Switching ...';
@@ -228,7 +270,10 @@ function settingsPage(settings: MenuSettings): { page: HTMLElement; refresh: () 
       settingRow(
         'quality',
         'Graphics quality',
-        'Low for laptops and phones, High for a strong graphics card. Switching takes a moment.',
+        auto
+          ? 'Auto holds 60 frames per second by itself. Low for laptops and phones, ' +
+            'High for a strong graphics card. Switching takes a moment.'
+          : 'Low for laptops and phones, High for a strong graphics card. Switching takes a moment.',
         control,
       ),
     );

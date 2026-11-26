@@ -125,6 +125,13 @@ export const CONFIG = {
   },
   render: {
     toneMappingExposure: 0.55,
+    /**
+     * Most pixels an integrated GPU shades per frame before the render scale; caps the device
+     * pixel ratio below the tier's own limit (1334 x 1000 CSS pixels fit at ratio 1).
+     */
+    integratedMaxPixels: 1400000,
+    /** Render scale the automatic quality starts from on an integrated GPU. */
+    integratedStartScale: 0.75,
     maxFrameDtS: 0.05,
     skyDomeScaleM: 20000,
     seaSizeM: 80000,

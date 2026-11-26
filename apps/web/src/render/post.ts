@@ -23,6 +23,7 @@ import {
   ReinhardToneMapping,
   type Scene,
   ShaderChunk,
+  type Texture,
   ShaderMaterial,
   SRGBTransfer,
   type ToneMapping,
@@ -35,6 +36,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { isQuality, type Quality } from '../config';
+import type { GpuClass } from './autoQuality';
 
 /** Colour grade applied after tone mapping. */
 export interface GradeSettings {
@@ -120,6 +122,19 @@ export const POST_TIERS: Record<Quality, PostSettings> = {
   },
 };
 
+/** Most MSAA samples an integrated GPU resolves; 8 costs it about 10 ms a frame, 4 about 7. */
+export const INTEGRATED_MSAA_MAX = 2;
+
+/**
+ * Post settings of a tier on a class of GPU. Discrete and unknown GPUs get the tier as it is;
+ * integrated ones a multisample count they can afford.
+ */
+export function postSettingsFor(quality: Quality, gpu: GpuClass): PostSettings {
+  const tier = POST_TIERS[quality];
+  if (gpu !== 'integrated' && gpu !== 'software') return tier;
+  return { ...tier, msaaSamples: Math.min(tier.msaaSamples, INTEGRATED_MSAA_MAX) };
+}
+
 /** Settings for a quality tier name, or the given settings unchanged. */
 export function resolvePostSettings(settings: Quality | PostSettings): PostSettings {
   return isQuality(settings) ? POST_TIERS[settings] : settings;
@@ -138,6 +153,17 @@ export function warmthGains(warmth: number): [number, number, number] {
 export function sharpenPeak(strength: number): number {
   const s = Math.min(Math.max(strength, 0), 1);
   return s <= 0 ? 0 : -1 / (8 + (5 - 8) * s);
+}
+
+/**
+ * Sharpening strength for a render scale: the tier's own at full size, stronger the more the
+ * final pass has to enlarge the image (0.4 more at half size), so an upscaled frame keeps its
+ * edges. A tier without sharpening stays without.
+ */
+export function sharpenForScale(strength: number, renderScale: number): number {
+  if (strength <= 0) return 0;
+  const enlarge = 1 - Math.min(Math.max(renderScale, 0), 1);
+  return Math.min(1, strength + 0.8 * enlarge);
 }
 
 /** Bloom threshold in scene units for a threshold given after exposure. */
@@ -214,6 +240,46 @@ export function uninstallSceneToneMapping(): void {
   toneChunkBackup = null;
 }
 
+const RE_DIRECT =
+  'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, ' +
+  'geometryClearcoatNormal, material, reflectedLight );';
+let lightChunkBackup: string | null = null;
+
+/** lights_fragment_begin with the BRDF of point and spot lights skipped where they add nothing. */
+export function skipDarkLights(chunk: string): string {
+  const [head, ...loops] = chunk.split('#pragma unroll_loop_start');
+  const guard = 'if ( directLight.visible ) {';
+  const patched = loops.map((loop) =>
+    /(pointLight|spotLight) = /.test(loop) && !loop.includes(guard)
+      ? loop.replace(RE_DIRECT, `${guard}\n\t\t\t${RE_DIRECT}\n\t\t}`)
+      : loop,
+  );
+  return [head, ...patched].join('#pragma unroll_loop_start');
+}
+
+/**
+ * Patch three's light loop so a point or spot light whose colour is zero at a pixel (a street
+ * lamp by day, a pixel outside the cone or the range) skips its BRDF. three evaluates it and
+ * multiplies by zero; on an integrated GPU the dark lamps cost 2 to 9 ms per frame that way.
+ * The image is unchanged. Call before materials compile; idempotent.
+ */
+export function installDarkLightSkip(): boolean {
+  if (lightChunkBackup !== null) return true;
+  const chunk = ShaderChunk.lights_fragment_begin;
+  const patched = skipDarkLights(chunk);
+  if (patched === chunk) return false;
+  lightChunkBackup = chunk;
+  ShaderChunk.lights_fragment_begin = patched;
+  return true;
+}
+
+/** Restore three's light loop; materials compiled meanwhile keep the skip. */
+export function uninstallDarkLightSkip(): void {
+  if (lightChunkBackup === null) return;
+  ShaderChunk.lights_fragment_begin = lightChunkBackup;
+  lightChunkBackup = null;
+}
+
 /** Brightest scene value kept for the passes; the sun disc is above it. */
 const MAX_SCENE_VALUE = 96;
 
@@ -264,13 +330,14 @@ float secDither(vec2 p) {
 // Contrast adaptive sharpening on the cross of 5 taps. Works on the HDR values compressed to
 // 0..1 after exposure, so bright sky and sun cannot make it ring, and maps back afterwards.
 vec3 secCompress(vec3 c) { return c / (1.0 + c); }
+vec3 secTap(vec2 uv) { return max(texture2D(tDiffuse, uv).rgb, vec3(0.0)); }
 vec3 secSharpen(vec3 centre) {
   float k = toneMappingExposure;
   vec3 c = secCompress(centre * k);
-  vec3 n = secCompress(texture2D(tDiffuse, vUv + vec2(0.0, uTexel.y)).rgb * k);
-  vec3 s = secCompress(texture2D(tDiffuse, vUv - vec2(0.0, uTexel.y)).rgb * k);
-  vec3 e = secCompress(texture2D(tDiffuse, vUv + vec2(uTexel.x, 0.0)).rgb * k);
-  vec3 w = secCompress(texture2D(tDiffuse, vUv - vec2(uTexel.x, 0.0)).rgb * k);
+  vec3 n = secCompress(secTap(vUv + vec2(0.0, uTexel.y)) * k);
+  vec3 s = secCompress(secTap(vUv - vec2(0.0, uTexel.y)) * k);
+  vec3 e = secCompress(secTap(vUv + vec2(uTexel.x, 0.0)) * k);
+  vec3 w = secCompress(secTap(vUv - vec2(uTexel.x, 0.0)) * k);
   vec3 lo = min(c, min(min(n, s), min(e, w)));
   vec3 hi = max(c, max(max(n, s), max(e, w)));
   vec3 amp = sqrt(clamp(min(lo, 1.0 - hi) / max(hi, vec3(1e-4)), 0.0, 1.0));
@@ -282,7 +349,7 @@ vec3 secSharpen(vec3 centre) {
 #endif
 
 void main() {
-  gl_FragColor = texture2D(tDiffuse, vUv);
+  gl_FragColor = max(texture2D(tDiffuse, vUv), vec4(0.0));
   #ifdef SEC_SHARPEN
     gl_FragColor.rgb = secSharpen(gl_FragColor.rgb);
   #endif
@@ -429,6 +496,11 @@ void main() {
 class ScenePass extends Pass {
   /** Depth of the scene as drawn; null unless requested. */
   readonly depth: DepthTexture | null;
+  /**
+   * True hands the resolved scene straight to the next pass (see texture) instead of copying
+   * it into the composer's buffer: one full-screen pass less where no bloom reads it.
+   */
+  direct = false;
   private readonly target: WebGLRenderTarget;
   private readonly copy: FullScreenQuad;
   private readonly copyMaterial: ShaderMaterial;
@@ -459,6 +531,11 @@ class ScenePass extends Pass {
     this.copy = new FullScreenQuad(this.copyMaterial);
   }
 
+  /** The resolved scene image, for a pass that reads it directly. */
+  get texture(): Texture {
+    return this.target.texture;
+  }
+
   override setSize(width: number, height: number): void {
     this.target.setSize(Math.max(1, Math.floor(width)), Math.max(1, Math.floor(height)));
   }
@@ -466,6 +543,7 @@ class ScenePass extends Pass {
   override render(renderer: WebGLRenderer, writeBuffer: WebGLRenderTarget): void {
     renderer.setRenderTarget(this.target);
     renderer.render(this.scene, this.camera);
+    if (this.direct) return;
     renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer);
     this.copy.render(renderer);
   }
@@ -586,8 +664,13 @@ class FinalPass extends Pass {
   private colorSpace: string | null = null;
   private readonly base: number;
   private readonly sharpPeak: number;
+  /** Image to grade instead of the composer's read buffer; null reads the buffer. */
+  source: Texture | null = null;
 
-  constructor(grade: GradeSettings, sharpen = 0) {
+  constructor(
+    grade: GradeSettings,
+    private readonly sharpen = 0,
+  ) {
     super();
     this.base = grade.saturation;
     this.sharpPeak = sharpenPeak(sharpen);
@@ -617,6 +700,13 @@ class FinalPass extends Pass {
     this.material.uniforms.uTexel.value.set(1 / Math.max(width, 1), 1 / Math.max(height, 1));
   }
 
+  /** Follow the render scale: an enlarged image is sharpened more (sharpenForScale). */
+  setRenderScale(renderScale: number): void {
+    if (this.sharpPeak >= 0) return;
+    const peak = sharpenPeak(sharpenForScale(this.sharpen, renderScale));
+    this.material.uniforms.uSharpPeak.value = peak;
+  }
+
   /** Scale the grade saturation: 0 grey, 1 the tier's own. */
   setSaturation(value: number): void {
     this.material.uniforms.uSaturation.value = Math.min(Math.max(value, 0), 1) * this.base;
@@ -628,7 +718,7 @@ class FinalPass extends Pass {
     readBuffer: WebGLRenderTarget,
   ): void {
     const uniforms = this.material.uniforms;
-    uniforms.tDiffuse.value = readBuffer.texture;
+    uniforms.tDiffuse.value = this.source ?? readBuffer.texture;
     uniforms.toneMappingExposure.value = renderer.toneMappingExposure;
     if (
       this.toneMapping !== renderer.toneMapping ||
@@ -665,7 +755,19 @@ export interface PostPipeline {
   render(deltaTime?: number): void;
   /** Grade saturation, 0 grey .. 1 unchanged; false on the direct tier. */
   setSaturation(value: number): boolean;
+  /**
+   * Share of the drawing buffer's edge length the scene and its passes render at, 0..1; the
+   * final pass scales the image up to the canvas. False on the direct tier (nothing to scale).
+   */
+  setRenderScale(scale: number): boolean;
+  readonly renderScale: number;
   dispose(): void;
+}
+
+/** Size of the scene targets for a drawing buffer and a render scale, whole pixels. */
+export function scaledSize(width: number, height: number, scale: number): [number, number] {
+  const s = Math.min(Math.max(scale, 0.1), 1);
+  return [Math.max(1, Math.round(width * s)), Math.max(1, Math.round(height * s))];
 }
 
 /**
@@ -687,11 +789,14 @@ export function createPostPipeline(
         renderer.render(scene, camera);
       },
       setSaturation: () => false,
+      setRenderScale: () => false,
+      renderScale: 1,
       dispose(): void {},
     };
   }
 
   const size = renderer.getDrawingBufferSize(new Vector2());
+  let renderScale = 1;
   const samples = Math.min(resolved.msaaSamples, renderer.capabilities.maxSamples);
   const composer = new EffectComposer(
     renderer,
@@ -719,17 +824,37 @@ export function createPostPipeline(
     composer.addPass(bloom);
   }
   const final = new FinalPass(resolved.grade, resolved.sharpen);
+  if (composer.passes.length === 1) {
+    // Nothing between the scene and the final pass (the low tier): skip the copy. Its clamp
+    // only protects the bloom; the final pass clamps after tone mapping anyway.
+    scenePass.direct = true;
+    scenePass.needsSwap = false;
+    final.source = scenePass.texture;
+  }
   composer.addPass(final);
 
   const current = new Vector2();
+  /** True after a scale change until the targets have the new size. */
+  let resized = false;
   return {
     enabled: true,
     settings: resolved,
+    get renderScale(): number {
+      return renderScale;
+    },
+    setRenderScale(scale: number): boolean {
+      const next = Math.min(Math.max(scale, 0.1), 1);
+      resized ||= next !== renderScale;
+      renderScale = next;
+      final.setRenderScale(next);
+      return true;
+    },
     render(deltaTime?: number): void {
       renderer.getDrawingBufferSize(current);
-      if (current.x !== size.x || current.y !== size.y) {
+      if (current.x !== size.x || current.y !== size.y || resized) {
         size.copy(current);
-        composer.setSize(size.x, size.y);
+        resized = false;
+        composer.setSize(...scaledSize(size.x, size.y, renderScale));
       }
       if (bloom && resolved.bloom) {
         bloom.threshold = bloomThresholdForExposure(

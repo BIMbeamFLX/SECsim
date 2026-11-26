@@ -13,6 +13,7 @@ import { linkParts } from '../src/ui/credits';
 import { creditLine, needleDeg, statsLine } from '../src/ui/hud';
 import {
   isMenuTab,
+  LEGACY_QUALITY_KEY,
   MENU_TABS,
   type MenuState,
   menuReducer,
@@ -139,6 +140,20 @@ describe('menu', () => {
     expect(storedQuality(read('high'))).toBe('high');
     expect(storedQuality(read('ultra'))).toBeNull();
     expect(storedQuality(read(null))).toBeNull();
+    expect(storedQuality(read('auto'))).toBeNull();
+  });
+
+  it('keeps a deliberate tier from before Auto, hands the old default to Auto', () => {
+    const read =
+      (stored: Record<string, string>) =>
+      (key: string): string | null =>
+        stored[key] ?? null;
+    expect(storedQuality(read({ [LEGACY_QUALITY_KEY]: 'high' }))).toBe('high');
+    expect(storedQuality(read({ [LEGACY_QUALITY_KEY]: 'low' }))).toBe('low');
+    expect(storedQuality(read({ [LEGACY_QUALITY_KEY]: 'medium' }))).toBeNull();
+    // A choice made since wins, Auto included.
+    expect(storedQuality(read({ [LEGACY_QUALITY_KEY]: 'high', [QUALITY_KEY]: 'auto' }))).toBeNull();
+    expect(storedQuality(read({ [LEGACY_QUALITY_KEY]: 'high', [QUALITY_KEY]: 'low' }))).toBe('low');
   });
 });
 

@@ -50,7 +50,7 @@ shifts light but does not brighten the frame; once high its light on level groun
 Tone mapping is AgX with a mild look, installed once by the sky layer
 (`installSceneToneMapping` in `render/post.ts`); nothing maps twice.
 The frame loop renders through `render/post.ts` (`createPostPipeline`): medium and high use an
-MSAA HDR scene pass (4 samples, 8 on high), ambient occlusion, bloom and a final pass
+MSAA HDR scene pass (4 samples, 8 on high; at most 2 on integrated GPUs), ambient occlusion, bloom and a final pass
 (contrast adaptive sharpening, tone curve, colour grade, vignette, dithering); low runs the
 sharpening and grade pass without bloom and occlusion; `?post=0` renders directly. Before the
 warm-up, `render/anisotropy.ts` raises every mipmapped texture in the scene to the tier's
@@ -78,7 +78,99 @@ menu calls it when it opens. Figures
 and scooters hide beyond `AVATAR.cullDistanceM` / `SCOOTER.cullDistanceM`
 (`render/distanceCull.ts`).
 From a shadow distance scale of 4 (overview shots) the shadow map is static: it is redrawn only
-when the camera or the light moved.
+when the camera or the light moved. On low the cascades are redrawn every second frame
+(`ShadowTier.interval`); the old map and its matrices stay in use in between, so shadows hold
+still and only a moving figure casts one that is a frame late.
+
+### Automatic quality (`render/autoQuality.ts`, `render/gpu.ts`)
+
+The frame is fill-rate bound on integrated GPUs (Intel UHD: about 7 ms fixed plus 18 ms per
+megapixel on low), not draw-call or CPU bound. So the game steers pixels first and the tier
+second, and it does so itself unless the player picks a tier.
+
+- **Start tier**: `main.ts` reads the GPU name from a throwaway context (`detectGpu`,
+  `classifyGpu`): integrated, mobile and software GPUs start on `low`, discrete and unknown
+  ones on `CONFIG.defaultQuality`. The tier the automatic quality settled on is remembered per
+  GPU class (`secsim.quality.auto.v1`, value `class:tier`), because the browser may move the
+  page between the two GPUs of a laptop.
+- **Render scale**: the scene pass and its passes render at 0.5 to 1.0 of the canvas edge
+  (`PostPipeline.setRenderScale`), the final pass enlarges the image and sharpens it more the
+  smaller it was (`sharpenForScale`). `stepAutoQuality` is fed every frame interval. Its load
+  is the median frame time of the last 0.8 s / 16.7 ms: single slow frames (CPU spikes,
+  garbage collection) do not count, since a smaller image does not fix them. It steps down as
+  soon as the load passes 1.06 and up when the predicted load of the larger image stays below
+  0.94 for 2 s, never sooner than 3 s after a step down. The headroom is read from the frame
+  time where the display does not cap it (load below 0.9); behind a 60 Hz display it is
+  unknown, so a step up is a try. A try that misses goes straight back. If the old scale then
+  holds, that scale is the ceiling and is tried again after a hold that doubles with each miss
+  (2 s to 64 s); if the old scale misses too, another program took the GPU and nothing is
+  learnt. Behind vsync a median of k display slots (the shortest recent frame) only says the
+  frame cost more than k - 1 slots, so such a miss is one step down, not a fall to the floor.
+  Changes sit on a 0.05 grid (each reallocates the scene targets), hitches above 100 ms are
+  ignored, and nothing moves in the first 2 s after a start or a tier switch.
+- **Discrete GPUs** (`autoQualityFor`): the floor is 0.85, and every step down is checked: if
+  the frames did not get at least half the predicted gain faster, they wait for the CPU
+  (streaming after a teleport), so the step is undone and none is tried again while the load
+  stays within 1.25 of that level (at most 15 s). Integrated GPUs skip the check: behind vsync
+  a real gain (28 to 22 ms) can show as no change (33 ms both).
+- **Tier step**: 6 s over budget at scale 0.5 asks for the next lower tier; 30 s at scale 1.0
+  with a load below 0.4 for the next higher one. A tier that was left for being too slow is not
+  tried again in the session (`nextAutoTier`), so two rebuilds never alternate.
+- **By hand**: the menu (`Auto`, `Low`, `Medium`, `High`), `?quality=low|medium|high` and
+  `__secsim.setQuality(tier)` fix the tier at scale 1 and switch the automatic quality off;
+  `Auto`, `?quality=auto` and `setQuality('auto')` switch it on again. `?scale=0.75` sets the
+  scale of a fixed tier (measurements). `getState().render` reports `tier`, `auto`,
+  `renderScale`, `pixelRatio`, `gpu`, `gpuName` and the median `frameMs`.
+- **Integrated GPUs** also get a pixel budget of 1.4 megapixels before the scale
+  (`pixelRatioFor`, `CONFIG.render.integratedMaxPixels`) and at most MSAA 2
+  (`postSettingsFor`): MSAA 4 costs the Intel UHD about 7 ms a frame, MSAA 8 about 16.
+
+What the cheap paths are, all measured on the Intel UHD at 1334 x 1000:
+
+- Low compiles the building material with `SEC_FACADE_LITE` (`buildings/material.ts`,
+  `facade.glsl.ts`): one texture read per wall or roof pixel, flat weathering noise, no normal
+  and ORM maps, no peeled plaster and fortress rock, a flat room colour behind the glass, the
+  sky colour instead of the environment mirror. D3D runs every branch that reads a texture for
+  every pixel, so these are compiled away, not skipped at run time. Windows, shutters,
+  balconies, shop fronts and painted shadows stay. 2 to 6 ms.
+- `installDarkLightSkip` patches three's light loop: a point or spot light whose colour is zero
+  at a pixel (a lamp by day, a pixel outside the cone) skips its BRDF. No pixel changes; about
+  1 ms on low. Hiding the dark lamps would save about 2 ms more but relinks every lit program
+  at dusk; not done.
+- The canvas is not multisampled while the post chain runs (it antialiases its own target and
+  draws one triangle to the canvas), and on low the final pass reads the resolved scene
+  directly instead of a copy (the copy only protects the bloom). 1 to 2 ms together.
+
+Numbers (Intel UHD, headless Chrome with `--force_low_power_gpu`, CSS 1334 x 1000 at device
+pixel ratio 1.3, day, GPU time per frame from the Windows GPU engine counter; courtyard /
+waterfront / Old Town / Monte):
+
+| Setting (on mains power) | Scene pixels | GPU ms | fps, vsync off |
+|---|---|---|---|
+| before: default (medium) | 1734 x 1299 | 45 / 51 / 65 / 53 | 12 / 9 / 14 / 17 |
+| before: low | 1334 x 1000 | 22.0 / 20.1 / 27.7 / 21.9 | 38 / 43 / 32 / 39 |
+| low, scale 1.0 | 1334 x 1000 | 15.1 / 18.0 / 17.0 / 16.6 | (under foreign load) |
+| low, scale 0.6 | 800 x 600 | 8.2 / 9.6 / 11.2 / 9.0 | 67 / 68 / 53 / 64 |
+| auto (low, settled scale) | 0.75 / 0.55 / 0.5 / 0.65 | 9.1 / 8.5 / 8.9 / 10.1 | 84 / 86 / 80 / 74 |
+| auto, median load, walking | 0.7 / 0.7 / 0.75 / 0.85 | 12.5 / 10.9 / 10.0 / 12.5 | 66 / 76 / 79 / 68 |
+
+The last row is the controller with the median load (20 s walking per place, others on the GPU
+below 1 %, fps as median): it no longer sits at 0.5 when only CPU spikes are slow. With vsync
+on, the frame time p95 stays at 17 to 21 ms in all four places, and the scale moves in single
+0.05 steps that follow the scene, no back and forth. On the RTX 4080 a forced CPU stall after a
+teleport (CPU throttled 6x for 10 s) took the old controller to 0.5 for about 16 s; now 0.85
+for about 2 s, then 1.0 again.
+
+On battery the laptop clocks the iGPU down by about half: the same build at scale 1.0 took
+22.5 / 31.2 ms (courtyard / Old Town, before: 31.1 / 34.1), and the automatic quality ends at
+the smallest scale with 43 / 38 / 42 / 55 fps. 60 fps on battery is not reached: at scale 0.5
+the cost left is the fixed part (vertices of about 0.3 to 0.7 M triangles, the shadow cascades,
+the final pass at canvas size, the browser), not pixels.
+
+60 fps needs about 11.5 ms of GPU time. Low at full size does not reach it anywhere; the
+automatic scale settles between 0.5 (Old Town) and 0.75 (courtyard). The remaining cost at
+full size is the window code of the facades (about 4 ms in the Old Town and on Monte) and the
+terrain splat shader (up to 4.5 ms where ground fills the view); neither is trimmed yet.
 
 ## Distance level of detail
 
@@ -430,10 +522,12 @@ Shader helpers: `render/noise.glsl.ts` (hash, noise, fbm, triplanar), `render/sh
 
 ## Debug API (`window.__secsim`)
 
-- `getState()`: player, fps, renderer totals, `hours`, `quality`, `activeLayers`, `camera`, and
-  `layers[name] = { triangles, drawCalls, objects }` (main pass, visible and inside the frustum).
-- `teleport(nrOrName)`, `teleportTo(x, z)`, `setTime(hours)`, `setQuality(tier)`, `hideHud(bool)`
-  (HUD, place labels and NPC name tags).
+- `getState()`: player, fps, renderer totals, `hours`, `quality`, `activeLayers`, `camera`,
+  `render = { tier, auto, renderScale, pixelRatio, gpu, gpuName, frameMs }` (see Automatic
+  quality), and `layers[name] = { triangles, drawCalls, objects }` (main pass, visible and
+  inside the frustum). On low the shadow pass runs every second frame, so the totals alternate.
+- `teleport(nrOrName)`, `teleportTo(x, z)`, `setTime(hours)`, `setQuality(tier | 'auto')`,
+  `hideHud(bool)` (HUD, place labels and NPC name tags).
 - `menu.open(tab?)` (`'controls'`, `'settings'`, `'credits'`; false while blocked),
   `menu.close()`, `menu.state()`.
 - `layerInfo(name)`: objects of a layer with triangles and draw calls; `npcs()`, `avatar()`:
@@ -462,7 +556,8 @@ Shader helpers: `render/noise.glsl.ts` (hash, noise, fbm, triplanar), `render/sh
 - `?layers=sky,terrain`: load only these layers; no `sky` means no light. Opt-in: `texlab`,
   all texture sets at (0, 900, 0): `?layers=sky,texlab&hud=0&photo=0,926,24,0,900,-2`.
 - `?island=real` shows the real island instead of the collage (comparison shots).
-- `?time=15.5`, `?quality=low|medium|high`, `?world=fixture`, `?hud=0`, `?post=0`,
+- `?time=15.5`, `?quality=low|medium|high|auto`, `?scale=0.5..1` (render scale of a fixed
+  tier), `?world=fixture`, `?hud=0`, `?post=0`,
   `?photo=x,y,z,lookX,lookY,lookZ[,fov]` (start with the free camera), `?intro=0|1`.
 - `?debug=1` shows FPS, altitude and speed in the HUD (also a switch in the menu).
 - `?mesh=0` leaves the mesh gameplay out: no scene object, no key listener, no HUD part.
@@ -489,7 +584,10 @@ and toast and the warnings use the same tokens.
   sound effects, performance readout) and Credits & data sources. `C` opens Credits directly.
   The island stands still while it is open (the frame loop only redraws). It stays shut while
   the intro, the table or the lock-in own `Esc` (`menuBlocked` in `game.ts`). The quality chosen
-  there is remembered (`secsim.quality.v1`); `?quality=` wins over it.
+  there (a tier or `auto`) is remembered (`secsim.quality.v2`); `?quality=` wins over it. With
+  nothing remembered the game decides itself (Automatic quality). Version 1 of the key dates
+  from before that: a remembered `low` or `high` still counts, `medium` (the old default) hands
+  over to Auto.
 - **Icons** (`ui/icons.ts`): one registry, name -> inline SVG in the current text colour, sized
   by `--ui-icon-s|m|l|xl` (14, 20, 26, 44 px). `icon(name, { size, lead, trail })` returns the
   element, `iconSvg` the markup; an unknown name throws, nothing falls back in silence. Two

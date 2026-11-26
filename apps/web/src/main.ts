@@ -4,7 +4,9 @@ import { startIntro } from './cinematic';
 import { CONFIG } from './config';
 import { installDebugApi, parseUrlOptions } from './debug';
 import { createGame } from './game';
-import { storedQuality } from './ui/menu';
+import { autoStartTier } from './render/autoQuality';
+import { detectGpu } from './render/gpu';
+import { storeAutoTier, storedAutoTier, storedQuality } from './ui/menu';
 import { createLoadingProgress } from './ui/progress';
 import { loadWorld, worldBaseUrl } from './world/load';
 
@@ -18,8 +20,11 @@ async function start(): Promise<void> {
   const overlay = requireElement<HTMLDivElement>('overlay');
   const params = new URLSearchParams(window.location.search);
   const options = parseUrlOptions(window.location.search);
-  // The address wins, then the tier chosen in the menu, then the default.
-  const quality = options.quality ?? storedQuality() ?? CONFIG.defaultQuality;
+  // The address wins, then the tier chosen in the menu. With neither the game decides: it
+  // starts on the tier that fits the GPU (or the one it settled on last time) and adapts.
+  const manual = options.autoQuality ? null : (options.quality ?? storedQuality());
+  const gpu = detectGpu().gpu;
+  const quality = manual ?? autoStartTier(gpu, storedAutoTier(), CONFIG.defaultQuality);
   const intro = await startIntro({
     search: window.location.search,
     assetBaseUrl: ASSET_BASE,
@@ -43,6 +48,9 @@ async function start(): Promise<void> {
         assetBaseUrl: ASSET_BASE,
         appBaseUrl: import.meta.env.BASE_URL,
         onProgress: createLoadingProgress(overlay),
+        autoQuality: manual === null,
+        renderScale: options.renderScale ?? undefined,
+        onAutoTier: (tier) => storeAutoTier(`${gpu}:${tier}`),
       },
     );
     if (options.hideHud) game.hideHud(true);
