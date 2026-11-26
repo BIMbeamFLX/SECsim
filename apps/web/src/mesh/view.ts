@@ -134,14 +134,17 @@ function antennaBoxes(tip: Vec3, baseY: number, colour: number, flipped: boolean
   const length = onPerch ? FEEL.mastM : Math.max(tip.y - baseY, 0.6);
   const head = FEEL.headM;
   if (flipped) {
-    // Hinged at the mount, hanging down and sideways.
+    // Folded over: the head hangs beside the mount, just above the floor it points at.
     const footY = tip.y - length;
-    const lean = 2.5;
-    const dx = Math.sin(lean) * length;
-    const dy = Math.cos(lean) * length;
+    const fold = length * 0.7;
+    const dx = 0.75;
+    const dy = 0.35 - fold;
+    const droop = Math.hypot(dx, dy);
+    const lean = Math.atan2(dx, dy);
+    const w = FEEL.mastWidthM;
     return [
-      { x: tip.x + dx / 2, y: footY + dy / 2, z: tip.z, sx: FEEL.mastWidthM, sy: length, sz: FEEL.mastWidthM, rz: -lean, colour: 0x3a3a3a },
-      { x: tip.x + dx, y: footY + dy, z: tip.z, sx: head, sy: head, sz: head, rx: 0.78, ry: 0.78, colour },
+      { x: tip.x + dx / 2, y: footY + fold + dy / 2, z: tip.z, sx: w, sy: droop, sz: w, rz: -lean, colour: 0x3a3a3a },
+      { x: tip.x + dx, y: footY + 0.35, z: tip.z, sx: head, sy: head, sz: head, rx: 0.78, ry: 0.78, colour },
     ];
   }
   return [
@@ -528,7 +531,7 @@ export function createMeshView(scene: Scene): MeshView {
     setDots(points): void {
       for (let i = 0; i < DOT_CAP; i += 1) {
         const point = points[i];
-        writeBox(SLOT.dots + i, point ? { x: point.x, y: point.y, z: point.z, sx: 1.1, sy: 1.1, sz: 1.1, rx: 0.78, ry: 0.78, colour: FEEL.colours.gm } : null);
+        writeBox(SLOT.dots + i, point ? { x: point.x, y: point.y, z: point.z, sx: FEEL.gmDotM, sy: FEEL.gmDotM, sz: FEEL.gmDotM, rx: 0.78, ry: 0.78, colour: FEEL.colours.gm } : null);
       }
       boxes.instanceMatrix.needsUpdate = true;
       if (boxes.instanceColor) boxes.instanceColor.needsUpdate = true;

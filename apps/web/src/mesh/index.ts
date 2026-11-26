@@ -521,14 +521,26 @@ export function createMesh(ports: MeshPorts): Mesh {
     const mount = net.mountAt(point, count);
     const tip = { x: mount.x, y: mount.y, z: mount.z };
     const strings: PreviewString[] = net.preview(point, count);
-    const drawn: StringDraw[] = strings.map((item) => ({
+    const working = strings.filter((item) => item.sight.state !== 'none');
+    const broken = strings.filter((item) => item.sight.state === 'none' && item.sight.blockAt);
+    // With a string that works, only a break close by is worth a line: something the player
+    // could step around. Without one, the nearest breaks are the answer.
+    const failed =
+      working.length === 0
+        ? broken.slice(0, FEEL.signCap - 1)
+        : broken
+            .filter((item) => {
+              const at = item.sight.blockAt as Vec3;
+              return Math.hypot(at.x - tip.x, at.z - tip.z) <= FEEL.previewBreakM;
+            })
+            .slice(0, 1);
+    const drawn: StringDraw[] = [...working, ...failed].map((item) => ({
       from: tip,
       to: item.sight.state === 'none' && item.sight.blockAt ? item.sight.blockAt : item.toTip,
       state: item.sight.state,
     }));
-    const failed = strings.filter((item) => item.sight.state === 'none' && item.sight.blockAt);
     previewSigns = [];
-    for (const item of failed.slice(0, FEEL.signCap - 1)) {
+    for (const item of failed) {
       const cause = item.sight.cause;
       if (cause !== 'hill' && cause !== 'roof' && cause !== 'far') continue;
       const sign = signFor(cause, item.sight.blockAt as Vec3);
@@ -546,7 +558,7 @@ export function createMesh(ports: MeshPorts): Mesh {
         : 0;
     audio.aim(true, best);
     // One everyday sentence when the answer changes, not one per tick.
-    const cause = best === 0 ? (failed[0]?.sight.cause ?? null) : null;
+    const cause = best === 0 ? (broken[0]?.sight.cause ?? null) : null;
     const told = cause === 'hill' || cause === 'roof' || cause === 'far' ? cause : null;
     if (told && told !== previewTold) {
       const repeat = memory.told[told] ?? 0;

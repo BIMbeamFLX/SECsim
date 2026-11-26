@@ -90,6 +90,8 @@ describe.skipIf(!hasWorld)('mesh holes on the baked world', () => {
           expect(result?.status, `${hole.id}: ${perch.id}`).toBe('bakery');
           expect(result?.why?.cause, `${hole.id}: ${perch.id}`).toBe('roof');
           expect(whyOf(result!)).toBe('low');
+          // Each trap on its own: two of them in one lane may well hear each other.
+          net.pickUp(result!.node.id);
         }
         expect(net.state().complete).toBe(true);
       });

@@ -187,8 +187,8 @@ export const FIRST_LIGHT: Hole = {
     },
     {
       id: 'oldtown-courtyard',
-      x: 1480,
-      z: 1050,
+      x: 1470,
+      z: 1057,
       tipM: 2,
       reachClass: 'street',
       reach: foot,

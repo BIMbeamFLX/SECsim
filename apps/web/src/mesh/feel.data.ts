@@ -9,6 +9,8 @@ export const FEEL = {
   previewMoveM: 1,
   /** Nearest nodes a preview tests. */
   previewCandidates: 8,
+  /** Next to working strings a broken one is drawn only if it breaks this near, metres. */
+  previewBreakM: 150,
   /** A pair further apart than this many reaches is "too far" without marching the line. */
   farSkipFactor: 1.5,
   /** Caps of the instanced buffers. */
@@ -52,7 +54,8 @@ export const FEEL = {
   arpeggioCap: 12,
   arpeggioShort: 4,
   arpeggioShortAfter: 3,
-  /** Seconds a gm dot takes per hop. */
+  /** Seconds a gm dot takes per hop, and its size in metres (seen across the bay). */
+  gmDotM: 2.6,
   gmHopS: 0.45,
   /** Seconds a why-not sign stays after a plant. */
   signS: 7,
