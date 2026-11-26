@@ -100,23 +100,21 @@ describe('optimism is a declared parameter, not a hidden fudge', () => {
   });
 
   it('a graze passes in play mode and fails in honest mode', () => {
-    // A ridge 8 m above the sight line: a graze. Forgiving mode lets it through, honest does not.
-    const cols = 60;
-    const rows = 60;
-    const target = 58; // the sight line from a 30 m viewer to a 30 m target over 2000 m
-    const h = new Float32Array(cols * rows);
-    for (let c = 0; c < cols; c += 1) h[30 * cols + c] = 1;
-    // Solve the ridge height that clears the line by 8 m.
-    const f = occluder(h, cols, rows, -3000, -3000, 100, 0);
-    expect(target).toBeGreaterThan(0);
-    void f;
-
+    // The ridge sits 1 m above the sight line, which is the smallest obstacle the play mode is
+    // allowed to forgive. Play mode carries a 4 m bonus AND forgives a graze, so its tolerance is
+    // wider than honest mode's zero — which is what this asserts. The old version of this test used
+    // a 30 m bonus and an 8 m ridge, and it started failing when the bonus was calibrated down to
+    // 4 m; the test was pinned to the number, not to the behaviour.
+    const cols = 80;
+    const rows = 80;
     const raised = new Float32Array(cols * rows);
-    // Line at the ridge (midpoint) is 30 m; put the ridge 8 m above it.
-    for (let c = 0; c < cols; c += 1) raised[30 * cols + c] = 38;
-    const g = occluder(raised, cols, rows, -3000, -3000, 100, 0);
-    const a = { x: 0, z: -2000, heightM: 30 };
-    const b = { x: 0, z: 2000, heightM: 30 };
+    // Viewer and target at 500 m, so the sight line is flat at 500 m. The ridge is 3 m above it:
+    // high enough that honest mode must block, low enough that play mode's 4 m bonus clears it.
+    for (let c = 0; c < cols; c += 1) raised[40 * cols + c] = 503;
+    const g = occluder(raised, cols, rows, -4000, -4000, 100, 0);
+    const a = { x: 0, z: -3000, heightM: 500 };
+    const b = { x: 0, z: 3000, heightM: 500 };
+
     expect(visible(g, a, b, OPTIMISM_HONEST)).toBe(false);
     expect(visible(g, a, b, OPTIMISM_PLAY)).toBe(true);
   });
