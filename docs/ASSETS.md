@@ -498,6 +498,9 @@ has a MakeHuman face (brow, eyes, nose, mouth), CC0, built by `char_workers_loca
   instead of capsule busts; the far desks keep the busts.
 - Airport (`arrival/bystanders.ts`): three passengers wait at the belt (`s20`), four locals
   stand at the doors and the kerb (`s21` to `s23`), light builds in their idle clip.
+- Office chairs are built in code (`office/chair.ts`, about 600 triangles, flat colours)
+  instead of the 1,781-triangle Meshy chair: the office frames lose more triangles than the new
+  faces add.
 - The paper pirate hat is folded in code (two printed flaps, brims, canvas print of an invented
   zine page) and sits on the measured crown of the head.
 

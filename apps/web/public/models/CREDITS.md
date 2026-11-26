@@ -63,6 +63,9 @@ Pablo, host of the cohort, has no opt-in yet. His figure is an invented cast fig
 The licence was read from the download manifest (`assets-incoming/meshy-community/manifest.json`),
 not checked again on the page.
 
+Since round 20 (2026-11-26) the office builds its chairs in code (`office/chair.ts`); this file is
+no longer loaded by the intro.
+
 ## Cast (`assets/models/cast/`)
 
 Rigged figures of the cast register `src/npc/cast.ts`: 24 game joints, clips idle, walk, run,

@@ -12,7 +12,6 @@ import {
   HemisphereLight,
   InstancedMesh,
   Matrix4,
-  type Mesh,
   type MeshBasicMaterial,
   MeshStandardMaterial,
   PCFShadowMap,
@@ -24,7 +23,6 @@ import {
   type WebGLRenderer,
   type WebGLRenderTarget,
 } from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { CAST, castLodFile, OFFICE_CAST } from '../../npc/cast';
 import { createRng, hash2 } from '../../util/random';
@@ -36,6 +34,7 @@ import type {
   TimedShot,
 } from '../engine/types';
 import { buildOffice, disposeTree, type OfficeParts } from './office/build';
+import { officeChairGeometry } from './office/chair';
 import type { CinematicContext } from './office/contract';
 import { type Figure, loadBuilder, loadCastFigure, loadFigure } from './office/figure';
 // Round 20: manager and scarf colleague are cast figures with faces (MakeHuman CC0); until then
@@ -98,8 +97,6 @@ export type { CinematicContext } from './office/contract';
 
 /** Exposure the office is lit for. */
 export const OFFICE_EXPOSURE = 0.9;
-/** Chair model, shrunk from the CC0 Meshy community office chair. */
-export const OFFICE_CHAIR_URL = 'models/cinematic/office-chair.glb';
 
 const LEAF_COUNT = 14;
 /**
@@ -421,9 +418,8 @@ export function createOfficeSet(): OfficeSet {
       const seats = [...near, ...attendees];
       const idAt = (k: number) => OFFICE_CAST[k % OFFICE_CAST.length];
       const memberAt = (k: number) => CAST[idAt(k)];
-      const [chairResult, playerResult, managerResult, scarfResult, ...workerResults] =
+      const [playerResult, managerResult, scarfResult, ...workerResults] =
         await Promise.allSettled([
-          new GLTFLoader().loadAsync(`${context.baseUrl}${OFFICE_CHAIR_URL}`),
           loadBuilder(context.baseUrl, true),
           loadCastFigure(context.baseUrl, CAST.office_suit, 'stand', 0.7),
           loadCastFigure(context.baseUrl, CAST.office_scarf, 'sit', 1.3),
@@ -434,31 +430,21 @@ export function createOfficeSet(): OfficeSet {
                 'sit', undefined, k),
           ),
         ]);
-      if (chairResult.status === 'fulfilled') {
-        let source: Mesh | null = null;
-        chairResult.value.scene.traverse((o) => {
-          if ((o as Mesh).isMesh && !source) source = o as Mesh;
-        });
-        const mesh = source as Mesh | null;
-        if (mesh) {
-          const material = mesh.material as MeshStandardMaterial;
-          material.color.setRGB(0.55, 0.56, 0.58);
-          material.roughness = Math.max(material.roughness, 0.6);
-          material.metalness = 0;
-          chairs = instances(mesh.geometry, material, parts.chairSlots, 'office-chairs');
-          parts.root.add(chairs);
-          const single = new InstancedMesh(mesh.geometry, material, 1);
-          single.setMatrixAt(0, new Matrix4());
-          single.castShadow = true;
-          single.receiveShadow = true;
-          single.name = 'office-chair-player';
-          parts.playerChair.add(single);
-        }
-      } else {
-        // Fallback chair: seat and back boxes, so the floor never looks empty.
-        const greyBox = new MeshStandardMaterial({ color: 0x3a3c3f, roughness: 0.8 });
-        chairs = instances(boxAt(0.5, 0.5, 0.5), greyBox, parts.chairSlots, 'office-chairs-fb');
+      {
+        // Round 20: the chair is built in code (office/chair.ts, about 600 triangles, flat
+        // colours) instead of the 1,781-triangle Meshy chair with its blotchy texture.
+        const geometry = officeChairGeometry();
+        const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.75,
+          metalness: 0 });
+        material.name = 'office-chair';
+        chairs = instances(geometry, material, parts.chairSlots, 'office-chairs');
         parts.root.add(chairs);
+        const single = new InstancedMesh(geometry, material, 1);
+        single.setMatrixAt(0, new Matrix4());
+        single.castShadow = true;
+        single.receiveShadow = true;
+        single.name = 'office-chair-player';
+        parts.playerChair.add(single);
       }
       if (playerResult.status === 'fulfilled') {
         player = playerResult.value;
