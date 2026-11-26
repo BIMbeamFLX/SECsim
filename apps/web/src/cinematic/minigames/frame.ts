@@ -9,7 +9,7 @@
 import './frame.css';
 import type { Rng } from '../../util/random';
 import { DEFAULT_RESULTS, type IntroResults, withPlayed } from '../engine/results';
-import type { GameStatus, MinigameId, SfxName, TimedShot } from '../engine/types';
+import type { GameStatus, MinigameId, SfxName, SfxOptions, TimedShot } from '../engine/types';
 import { preRollS } from '../script/text';
 import { createSession, type EndReason, MAX_STEP_S, type Session } from './session';
 import type { GameStateBase, GameView, MinigameDef, MinigameInput, ViewFrame } from './types';
@@ -45,8 +45,13 @@ export interface MinigameHost {
   anchor(shot: TimedShot, panelId: string, id: string): { x: number; y: number; r: number } | null;
   /** Step and draw the game of a minigame shot; true once a play shot is solved. */
   update(shot: TimedShot, localS: number, input: FrameInput): boolean;
-  /** Keys of the byGame lines to show now. */
+  /** Keys of the byGame lines to show now (a result shot's from its game's resultLines). */
   lines(shot: TimedShot): ReadonlySet<string>;
+  /**
+   * State of a game for the set to draw: the running session's (play shot), else the final
+   * state once it has one, else null.
+   */
+  state(id: MinigameId): Readonly<GameStateBase> | null;
   /** Enter: true if a running game took it. */
   enter(): boolean;
   /** The playhead left a shot: ends its game with the reason ('seek' drops it unscored). */
@@ -82,13 +87,15 @@ interface Game {
   heard: number;
   /** The play shot holds for loading (QA status). */
   holding: boolean;
+  /** Local seconds of the result shot last drawn (its timed lines). */
+  resultS: number;
 }
 
 /** Settings of the frame. */
 export interface HostOptions {
   reducedMotion: boolean;
-  /** Plays a one-shot sound. */
-  play(name: SfxName): void;
+  /** Plays a one-shot sound, optionally pitched (semitones) and scaled (gain). */
+  play(name: SfxName, options?: SfxOptions): void;
   /** Deterministic randomness by name. */
   rng(name: string): Rng;
   /** Milliseconds now; performance.now() by default. */
@@ -160,6 +167,7 @@ export function createMinigameHost(
         latencyMs: null,
         heard: 0,
         holding: false,
+        resultS: 0,
       };
       created.view = def.createView((input) => {
         if (active !== id || created.session?.phase !== 'play') return;
@@ -199,8 +207,9 @@ export function createMinigameHost(
 
   function playSounds(entry: Game, state: GameStateBase): void {
     for (let i = entry.heard; i < state.events.length; i += 1) {
-      const name = entry.def.sound(state.events[i]);
-      if (name) options.play(name);
+      const sound = entry.def.sound(state.events[i]);
+      if (typeof sound === 'string') options.play(sound);
+      else if (sound) options.play(sound.name, { semitones: sound.semitones, gain: sound.gain });
     }
     entry.heard = state.events.length;
   }
@@ -267,6 +276,7 @@ export function createMinigameHost(
         entry.final ??= entry.def.rules.finish(
           entry.def.rules.init(options.rng(`minigame:${spec.id}`), options.reducedMotion),
         );
+        entry.resultS = localS;
         entry.view.draw(entry.final, frame, 'result');
         return false;
       }
@@ -295,6 +305,12 @@ export function createMinigameHost(
     },
     lines(shot): ReadonlySet<string> {
       const spec = shot.minigame;
+      if (spec?.role === 'result') {
+        const entry = games.get(spec.id);
+        const timed = entry?.def.resultLines;
+        if (!entry || !entry.final || !timed) return new Set();
+        return new Set(timed(entry.final, entry.resultS));
+      }
       if (!spec || spec.role !== 'play') return new Set();
       const entry = games.get(spec.id);
       const session = entry?.session;
@@ -302,6 +318,11 @@ export function createMinigameHost(
         return new Set();
       }
       return new Set(entry.def.rules.lines(session.state));
+    },
+    state(id): Readonly<GameStateBase> | null {
+      const entry = games.get(id);
+      if (!entry) return null;
+      return entry.session?.state ?? entry.final;
     },
     enter(): boolean {
       if (!active) return false;

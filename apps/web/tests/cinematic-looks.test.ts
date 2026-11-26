@@ -280,7 +280,7 @@ describe('real pages (engine/page.ts)', () => {
   });
 
   it('bleeds the tray of a minigame to the screen edges and keeps its own rectangle', () => {
-    for (const id of ['mg3', 'mg3r', 's14a', 'mg4']) {
+    for (const id of ['s14a', 'mg4']) {
       const real = layoutReal(shot(id).panels, 1600, 900);
       const laid = layoutPanels(shot(id).panels, 1600, 900);
       expect(real[0].bleed, id).toBe(true);
@@ -288,14 +288,20 @@ describe('real pages (engine/page.ts)', () => {
       expect(real.slice(1).every((box) => box.content === 'dom' && !box.bleed), id).toBe(true);
     }
     expect(layoutReal(shot('s13').panels, 1600, 900)[0].bleed).toBeUndefined();
+    // STACK v2 is one live panel over the whole screen, the HUD on top.
+    for (const id of ['mg3', 'mg3r']) {
+      const real = layoutReal(shot(id).panels, 1600, 900);
+      expect(real.map((box) => box.content), id).toEqual(['live']);
+      expect(real[0].rect.width, id).toBe(1600);
+    }
   });
 
   it('lifts the subtitle box above a row of tiles and nowhere else', () => {
-    const tiles = layoutReal(shot('mg3r').panels, 1600, 900);
+    const tiles = layoutReal(shot('mg4').panels, 1600, 900);
     const top = Math.min(...tiles.slice(1).map((box) => box.rect.y));
     expect(subtitleLift(tiles, 900)).toBeCloseTo(900 - top + TILE_GAP_PX, 6);
     expect(subtitleLift(layoutReal(shot('s14a').panels, 1600, 900), 900)).toBeGreaterThan(200);
-    for (const id of ['s10', 's13', 's19', 'mg4r', 's11p']) {
+    for (const id of ['s10', 's13', 's19', 'mg4r', 's11p', 'mg3', 'mg3r']) {
       expect(subtitleLift(layoutReal(shot(id).panels, 1600, 900), 900), id).toBe(0);
     }
   });
@@ -375,10 +381,10 @@ describe('words after the office', () => {
     expect(subtitleAt(timeline, z4.startS + (pumpkin?.atS ?? 0) + 0.1, false)?.text).toContain(
       pumpkin?.text ?? '?',
     );
-    const mg3 = shot('mg3');
-    const verb = mg3.cues.find((cue) => cue.key === 'mg3.verb');
-    expect(verb && letteredOnReal(mg3, verb)).toBe(true);
-    const copy = shot('mg3r').cues.find((cue) => cue.key === 'mg3.copy.a');
-    expect(copy && letteredOnReal(shot('mg3r'), copy)).toBe(false);
+    const mg4 = shot('mg4');
+    const verb = mg4.cues.find((cue) => cue.key === 'mg4.verb.roll');
+    expect(verb && letteredOnReal(mg4, verb)).toBe(true);
+    const say = shot('mg3r').cues.find((cue) => cue.key === 'mg3.result.say');
+    expect(say && letteredOnReal(shot('mg3r'), say)).toBe(false);
   });
 });

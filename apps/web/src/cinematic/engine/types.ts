@@ -98,6 +98,16 @@ export interface SfxCue {
   /** Seconds into the shot, or 'end' for the shot's last frame. */
   at: number | 'end';
   name: SfxName;
+  /** Pitch shift in semitones; 0 by default. */
+  semitones?: number;
+  /** Gain factor; 1 by default. */
+  gain?: number;
+}
+
+/** Pitch and level of a one-shot sound. */
+export interface SfxOptions {
+  semitones?: number;
+  gain?: number;
 }
 
 /** Colour scheme of the comic pass per act (INTRO.md section 6.2). */
@@ -505,6 +515,11 @@ export interface CinematicContext {
   rng(seedName: string): Rng;
   /** Minigame results of this play so far (defaults until a game ends). */
   results(): Readonly<IntroResults>;
+  /**
+   * State of a minigame for the set to draw: the running game in its play shot, the final
+   * state after it, null before (the cabin films STACK in 3D from it). Optional for tests.
+   */
+  game?(id: MinigameId): unknown;
 }
 
 /** A set of the intro (office, packing, cabin, approach, arrival). */

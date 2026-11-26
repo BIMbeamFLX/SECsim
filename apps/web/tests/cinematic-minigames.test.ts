@@ -40,13 +40,16 @@ import {
 import { MINIGAMES } from '../src/cinematic/minigames/index';
 import { createSession, runSession } from '../src/cinematic/minigames/session';
 import {
-  STACK_AUTO_SWAP_S,
-  STACK_BASE,
+  beatAt,
+  STACK_DARE_AFTER_S,
   STACK_DARE_S,
+  STACK_DROPS,
+  STACK_FALL_S,
+  STACK_GAGS,
   STACK_RULES,
+  STACK_WINDOW_S,
   type StackState,
-  swing,
-  swingX,
+  stackResultLines,
 } from '../src/cinematic/minigames/stack';
 import { storyBiscuits } from '../src/cinematic/scenes/cabin/layout';
 import {
@@ -286,103 +289,129 @@ describe('DECLINE! (mg1)', () => {
 describe('STACK! (mg3)', () => {
   const shot = shotOf('mg3');
   const pre = preRollS(shot);
+  const tap = (atS: number): { atS: number; input: MinigameInput } => ({ atS, input: press('tap') });
+  /** Shot seconds of beat k. */
+  const beat = (k: number, reduced = false): number => pre + beatAt(k, reduced);
 
-  it('has a pre-roll of about 7.5 s: the b-word jar, the ledger line, no input before it', () => {
+  it('keeps its pre-roll (the b-word jar, the ledger) and takes no input before it', () => {
     expect(pre).toBeGreaterThan(7);
     expect(pre).toBeLessThan(8);
-    const state = play(STACK_RULES, 'mg3', [{ atS: 1, input: press('enter') }]).state;
+    const state = play(STACK_RULES, 'mg3', [tap(1), { atS: 2, input: press('enter') }]).state;
     expect(state.inputs).toBe(0);
   });
 
-  it('stacks by itself when nobody plays: the hand drops, dares and swaps before the end', () => {
+  it('stacks by itself when nobody plays: five on the beat, the dare, his own swap', () => {
     const session = play(STACK_RULES, 'mg3');
     const state = session.state as StackState;
     expect(session.phase).toBe('done');
-    expect(state.t).toBeLessThan(shot.durationS - pre);
-    expect(state.swapAuto).toBe(true);
-    expect(state.dareAt).toBeCloseTo(STACK_DARE_S, 1);
-    expect(state.swapAt).toBeCloseTo(STACK_AUTO_SWAP_S, 1);
-    expect(state.tower.length).toBeGreaterThan(STACK_BASE);
-    expect(state.tower.every((biscuit) => biscuit.auto)).toBe(true);
-    expect(STACK_RULES.result(state).towerHeight).toBe(state.tower.length);
+    expect(state.t).toBeLessThan(STACK_WINDOW_S);
+    expect(state.tower).toHaveLength(STACK_DROPS);
+    expect(state.tower.every((item) => item.grade === 'auto')).toBe(true);
+    expect(state.cheater).toBe('neighbour');
+    expect(STACK_RULES.result(state)).toEqual({ towerHeight: 10, perfect: 0, cheater: 'neighbour' });
+    // Reduced motion (slower beat) still ends inside the window.
+    const slow = play(STACK_RULES, 'mg3', [], { reducedMotion: true });
+    expect(slow.phase).toBe('done');
   });
 
-  it('lands a well-timed drop on the notch and drops a wild one into the coffee', () => {
+  it('grades a run on the beat perfect, with a rising streak in the landings', () => {
+    const script = [0, 1, 2, 3, 4].map((k) => tap(beat(k * 2) + 0.01));
+    const state = play(STACK_RULES, 'mg3', script).state as StackState;
+    expect(state.perfect).toBe(5);
+    const lands = state.events.filter((event) => event.kind === 'land').map((e) => e.target);
+    expect(lands).toEqual(['perfect:1', 'perfect:2', 'perfect:3', 'perfect:4', 'perfect:5']);
+  });
+
+  it('lands an off-beat press too (grade ok); nothing ever blocks the game', () => {
+    const script = [tap(beat(1) + 0.3)];
+    const state = play(STACK_RULES, 'mg3', script).state as StackState;
+    expect(state.tower[0].grade).toBe('ok');
+    expect(Math.abs(state.tower[0].dx)).toBeCloseTo(0.006, 6);
+    expect(state.doneAt).not.toBeNull();
+  });
+
+  it('ignores presses while a biscuit falls: ten in half a second give one landing', () => {
+    const start = beat(1);
+    const script = Array.from({ length: 10 }, (_, i) => tap(start + i * (STACK_FALL_S / 10)));
     const session = createSession(STACK_RULES, createRng('test:mg3'), false, pre);
     let t = 0;
-    const until = (ok: () => boolean): void => {
-      for (let i = 0; i < 2000 && !ok(); i += 1) {
-        t += 1 / 120;
-        session.advance(t, []);
-      }
-    };
-    const state = (): StackState => session.state as StackState;
-    const near = (x: number): boolean =>
-      state().phase === 'stack' &&
-      !state().falling &&
-      state().t >= state().swingAt &&
-      Math.abs(swingX(state(), state().t) - x) < 0.04;
-    until(() => near(0));
-    session.advance((t += 1 / 120), [press('drop')]);
-    until(() => state().falling === null && state().dropped === 1);
-    expect(state().tower.length).toBe(STACK_BASE + 1);
-    until(() => near(swing(false).amplitude * 0.98));
-    session.advance((t += 1 / 120), [press('enter')]);
-    until(() => state().misses === 1);
-    expect(STACK_RULES.lines(state())).toContain('mg3.miss');
-    expect(state().tower.length).toBe(STACK_BASE + 1);
-    expect(state().events.map((event) => event.kind)).toEqual(
-      expect.arrayContaining(['drop', 'first', 'miss']),
-    );
-  });
-
-  it('dares after five drops; Enter swaps the bottom biscuit and ends the play', () => {
-    const script: { atS: number; input: MinigameInput }[] = [];
-    // Drops right after each biscuit comes in; reduced motion keeps every one on the tower.
-    for (let i = 0; i < 5; i += 1) {
-      script.push({ atS: pre + 0.3 + i * 0.7, input: press('enter') });
+    let next = 0;
+    while (t < start + 0.5) {
+      t += 1 / 120;
+      const inputs: MinigameInput[] = [];
+      while (next < script.length && script[next].atS <= t) inputs.push(script[next++].input);
+      session.advance(t, inputs);
     }
-    script.push({ atS: pre + 4.2, input: press('enter') });
-    const session = play(STACK_RULES, 'mg3', script, { reducedMotion: true });
-    const state = session.state as StackState;
-    expect(state.misses).toBe(0);
-    expect(state.dropped).toBe(5);
-    expect(state.dareAt).not.toBeNull();
-    expect(state.dareAt ?? 99).toBeLessThan(STACK_DARE_S);
-    expect(state.swapAuto).toBe(false);
-    expect(session.phase).toBe('done');
-    expect(STACK_RULES.result(state).towerHeight).toBe(STACK_BASE + 5);
+    expect((session.state as StackState).tower).toHaveLength(1);
   });
 
-  it('keeps the swing small and slow with reduced motion, so every drop lands', () => {
-    const state = STACK_RULES.init(createRng('x'), true);
-    for (let t = 0; t < 5; t += 0.05) expect(Math.abs(swingX(state, t))).toBeLessThanOrEqual(0.6);
-    expect(swing(true).periodS).toBeGreaterThan(swing(false).periodS);
-  });
-
-  it('shows one verb per beat, the dare while it waits and the miss line only after a miss', () => {
-    const state = STACK_RULES.init(createRng('x'), false);
-    expect(STACK_RULES.lines(state)).toEqual(['mg3.verb']);
-    state.phase = 'dare';
-    expect(STACK_RULES.lines(state)).toEqual(['mg3.verb2', 'mg3.cheat']);
-    state.missAt = state.t;
-    expect(STACK_RULES.lines(state)).toContain('mg3.miss');
-  });
-
-  it('ignores a swap click before the dare and Space at any time; same inputs, same run', () => {
-    const script = [
-      { atS: pre + 0.5, input: press('swap') },
-      { atS: pre + 0.6, input: press('space') },
-    ];
+  it('dares 0.5 s after the fifth landing, or at 6.5 s with the rest filled at once', () => {
+    const script = [0, 1, 2, 3, 4].map((k) => tap(beat(k * 2)));
     const state = play(STACK_RULES, 'mg3', script).state as StackState;
-    expect(state.swapAuto).toBe(true);
-    const drops = [0.4, 1.1, 1.9].map((t) => ({ atS: pre + t, input: press('enter') }));
-    expect(trace(play(STACK_RULES, 'mg3', drops).state)).toEqual(
-      trace(play(STACK_RULES, 'mg3', drops).state),
+    const fifth = state.tower[4].at;
+    expect(state.dareAt ?? 0).toBeCloseTo(fifth + STACK_DARE_AFTER_S, 1);
+    // One landing, then nothing (the neighbour waits 2 s idle, then drops on the beat): the
+    // dare comes once five stand, at the latest at 6.5 s.
+    const lazy = play(STACK_RULES, 'mg3', [tap(beat(0))]).state as StackState;
+    expect(lazy.dareAt ?? 99).toBeLessThanOrEqual(STACK_DARE_S + 1e-6);
+    expect(lazy.tower).toHaveLength(STACK_DROPS);
+  });
+
+  it('lets the player cheat in the dare, or the neighbour swaps after 3 s', () => {
+    const script = [0, 1, 2, 3, 4].map((k) => tap(beat(k * 2)));
+    const dared = play(STACK_RULES, 'mg3', script).state as StackState;
+    const at = pre + (dared.dareAt ?? 0) + 0.3;
+    const cheat = play(STACK_RULES, 'mg3', [...script, { atS: at, input: press('enter') }]);
+    expect((cheat.state as StackState).cheater).toBe('player');
+    expect(STACK_RULES.result(cheat.state as StackState).cheater).toBe('player');
+    expect(dared.cheater).toBe('neighbour');
+    // Three seconds after the dare, but always inside the play window.
+    const wait = (dared.swapAt ?? 0) - (dared.dareAt ?? 0);
+    expect(wait).toBeGreaterThan(2.5);
+    expect(wait).toBeLessThanOrEqual(3 + 1e-6);
+    expect((dared.doneAt ?? 99) + 1e-6).toBeLessThan(STACK_WINDOW_S);
+  });
+
+  it('finishes at any time with the rebuilt tower of ten and the neighbour as cheater', () => {
+    for (const untilS of [0, pre + 0.5, pre + 3]) {
+      const session = createSession(STACK_RULES, createRng('x'), false, pre);
+      session.advance(untilS, []);
+      const state = STACK_RULES.finish(session.state as StackState);
+      expect(STACK_RULES.done(state)).toBe(true);
+      expect(STACK_RULES.result(state)).toEqual({ towerHeight: 10, perfect: 0, cheater: 'neighbour' });
+    }
+    expect(STACK_RULES.defaultResult.towerHeight).toBe(10);
+  });
+
+  it('runs the same twice; the gag is seeded; Space and other targets never reach it', () => {
+    const script = [tap(beat(0)), tap(beat(3) + 0.12), { atS: beat(5), input: press('space') }];
+    expect(trace(play(STACK_RULES, 'mg3', script).state)).toEqual(
+      trace(play(STACK_RULES, 'mg3', script).state),
     );
+    expect(play(STACK_RULES, 'mg3', script).state.inputs).toBe(2);
+    for (const seed of ['a', 'b', 'c', 'd']) {
+      const gag = STACK_RULES.init(createRng(seed), false).gag;
+      expect(gag).toBeGreaterThanOrEqual(0);
+      expect(gag).toBeLessThan(STACK_GAGS);
+    }
+  });
+
+  it('shows the key hint, the dare and the result lines at their times', () => {
+    const state = STACK_RULES.init(createRng('x'), false);
+    expect(STACK_RULES.lines(state)).toEqual(['mg3.hint.stack']);
+    state.phase = 'dare';
+    expect(STACK_RULES.lines(state)).toEqual(['mg3.dare', 'mg3.hint.swap']);
+    state.phase = 'swapped';
+    expect(STACK_RULES.lines(state)).toEqual([]);
+    state.gag = 3;
+    state.cheater = 'neighbour';
+    expect(stackResultLines(state, 1)).toEqual(['mg3.b.reply']);
+    expect(stackResultLines(state, 3)).toEqual(['mg3.gag.3']);
+    expect(stackResultLines(state, 6)).toEqual(['mg3.result.say']);
+    state.cheater = 'player';
+    expect(stackResultLines(state, 1)).toEqual([]);
   });
 });
-
 describe('SEAL! (mg4)', () => {
   const shot = shotOf('mg4');
 
@@ -561,7 +590,7 @@ describe('results back into the sets', () => {
   it('pales the Grey Gentlemen with every no, and stacks the rebuilt tower in the cabin', () => {
     expect(greyFade('s09', 8)).toBeGreaterThan(greyFade('s09', 0));
     expect(greyFade('s09', 8)).toBeLessThanOrEqual(0.8);
-    expect(storyBiscuits('mg3', 1, 7)).toBe(0);
+    expect(storyBiscuits('mg3', 1, 7)).toBe(5);
     expect(storyBiscuits('s14a', 1, 7)).toBe(7);
     expect(storyBiscuits('s13', 0, 7)).toBeLessThan(storyBiscuits('s13', 10, 7) ?? 0);
     expect(storyBiscuits('s11', 0, 7)).toBeNull();

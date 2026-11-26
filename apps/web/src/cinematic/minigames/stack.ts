@@ -1,190 +1,246 @@
 /**
- * STACK! (mg3, INTRO.md section 5.2), pure rules. Five biscuits already stand on the player's
- * tray; each carries a scribbled entry and an orange notch that fits the one below. A biscuit
- * swings over the tower on a string; click or Enter drops it. Centred enough (the overhang
- * rule, no physics) it lands with its notch on the last one, and the same biscuit lands on the
- * five copies in the row behind. Too far out it drops into the neighbour's coffee ("Stale.
- * Still delicious."). After five drops, or after a while, the neighbour dares the player to
- * cheat: the bottom biscuit glows; click it (or Enter) to swap it for a shiny one. The play
- * ends on the swap; the result shot shows the tower sliding apart while every copy still
- * holds the true one. Idle players get the neighbour's hand. Teaches: each block sits on the
- * last; change an old one and everything after it breaks; everyone keeps a copy.
+ * STACK! v2 (mg3, INTRO.md section 5.2), pure rules. Five biscuits stand on the tray and the
+ * whole cabin holds a copy of the same tower on a tin lid. A biscuit hovers over the top and an
+ * orange ring closes on it on the beat; one click, tap or Enter drops it. Every press lands
+ * (no miss state): on the beat is 'perfect' and steps the sound up a semitone, a bit off is
+ * 'good', far off is 'ok' and lands a little crooked. Each landing is copied by the cabin, row
+ * by row (the echo events). After five landings the neighbour whispers the dare and holds out a
+ * gold biscuit; a press swaps it in at the bottom (the player cheats), or after a while he does
+ * it himself. The play ends on the swap; the result shot lets the tower slide apart while the
+ * cabin holds up its copies: NOPE. Idle players get the neighbour's hand on the beat.
+ * Teaches: each block fits the one before; change an old one and everything after it breaks;
+ * everyone keeps a copy, so a fake is caught by comparing.
  */
 import type { Rng } from '../../util/random';
 import { baseState, emit, type GameStateBase, type MinigameRules } from './types';
 
-/** Biscuits on the tray before the first drop. */
+/** Biscuits on the tray at play 0 (s13 ends on five). */
 export const STACK_BASE = 5;
-/** Drops before the dare comes. */
+/** Landings before the dare. */
 export const STACK_DROPS = 5;
-/** Play seconds after which the dare comes anyway (9 s into the shot, after a 4.5 s pre-roll). */
-export const STACK_DARE_S = 4.5;
-/** Play seconds at which the neighbour's hand does the swap himself. */
-export const STACK_AUTO_SWAP_S = 7;
-/** Seconds without input before the neighbour drops one, and between his drops. */
-export const STACK_IDLE_S = 3;
-export const STACK_AUTO_EVERY_S = 2.5;
-/** Seconds a biscuit falls before it lands (or misses). */
-export const STACK_FALL_S = 0.35;
-/** Seconds before the next biscuit swings in after a drop. */
-export const STACK_NEXT_S = 0.25;
-/** Seconds the miss balloon stays (its reading time and a little). */
-export const STACK_MISS_S = 2.2;
-/** Seconds of the swap before the play ends. */
-export const STACK_SWAP_S = 0.7;
-/** Play window, seconds (mg3 is 14 s with a 4.5 s pre-roll). */
-export const STACK_WINDOW_S = 9.5;
-
-/** Swing of the biscuit in biscuit widths and its period in seconds (reduced motion: slow). */
-export function swing(reduced: boolean): { amplitude: number; periodS: number } {
-  return reduced ? { amplitude: 0.6, periodS: 2.6 } : { amplitude: 1.25, periodS: 1.6 };
+/** Play seconds of the first beat. */
+export const STACK_FIRST_BEAT_S = 0.9;
+/** Seconds between beats (reduced motion: slower). */
+export function beatS(reduced: boolean): number {
+  return reduced ? 0.85 : 0.6;
 }
+/** Distance to the nearest beat for a perfect and a good drop, seconds. */
+export const STACK_PERFECT_S = 0.09;
+export const STACK_GOOD_S = 0.2;
+/** Seconds a biscuit falls before it lands. */
+export const STACK_FALL_S = 0.18;
+/** Seconds without input after which the neighbour drops on every beat. */
+export const STACK_IDLE_S = 2.0;
+/** Seconds after the fifth landing before the dare. */
+export const STACK_DARE_AFTER_S = 0.5;
+/** Play seconds of the dare at the latest. */
+export const STACK_DARE_S = 6.5;
+/** Seconds after the dare before the neighbour swaps himself. */
+export const STACK_AUTO_SWAP_S = 3.0;
+/** Seconds of the swap before the play ends. */
+export const STACK_SWAP_S = 0.6;
+/** Play window, seconds. */
+export const STACK_WINDOW_S = 10;
+/** Delay of the copy in the rows behind (5 to 8) after a landing, seconds. */
+export const STACK_ECHO_S = [0.12, 0.19, 0.26, 0.33] as const;
+/** Gag lines of the cabin in the result (mg3.gag.0 to mg3.gag.5). */
+export const STACK_GAGS = 6;
+/** Highest semitone step of the landing sound. */
+export const STACK_MAX_SEMITONES = 7;
 
-/** One biscuit of the tower: offset from the tray centre in biscuit widths. */
-export interface Biscuit {
-  x: number;
-  /** Play seconds it landed (negative: there from the start). */
+/** How well a drop hit the beat; 'auto' is the neighbour's. */
+export type StackGrade = 'perfect' | 'good' | 'ok' | 'auto';
+
+/** One biscuit the player (or the neighbour) put on the tower. */
+export interface Landed {
+  /** Play seconds it landed. */
   at: number;
-  /** Dropped by the neighbour's hand. */
-  auto: boolean;
+  grade: StackGrade;
+  /** Sideways offset in metres: 0, or about 6 mm for an 'ok' drop. */
+  dx: number;
 }
 
 /** State of STACK. */
 export interface StackState extends GameStateBase {
-  tower: Biscuit[];
-  /** 'stack': a biscuit swings; 'dare': the bottom one glows; 'swapped': the play is over. */
+  /** 'stack': drops on the beat; 'dare': the gold biscuit waits; 'swapped': the play is over. */
   phase: 'stack' | 'dare' | 'swapped';
-  /** Phase of the swing at the start (from the seed), radians. */
-  swingPhase: number;
-  /** Play seconds the swing of the current biscuit started. */
-  swingAt: number;
-  /** A biscuit in the air: where it was let go and when, and whether it will land. */
-  falling: { x: number; at: number; hit: boolean; auto: boolean } | null;
-  dropped: number;
-  misses: number;
-  lastAutoAt: number;
+  /** The landings of this play only; the base five are implied. */
+  tower: Landed[];
+  /** A biscuit in the air: when it was let go, its grade and offset. */
+  falling: { at: number; grade: StackGrade; dx: number } | null;
+  /** Perfect hits in a row (the semitone step). */
+  streak: number;
+  /** Perfect hits in total. */
+  perfect: number;
+  /** Index of the last beat the neighbour dropped on. */
+  lastAutoBeat: number;
+  /** Copies still to arrive in the rows behind: when, and which row (0 = row 5). */
+  echoes: { at: number; row: number }[];
   dareAt: number | null;
   swapAt: number | null;
-  /** The swap was done by the neighbour's hand. */
-  swapAuto: boolean;
-  missAt: number | null;
+  /** Who swapped the bottom biscuit. */
+  cheater: 'player' | 'neighbour' | null;
+  /** Gag line of the result, 0 to STACK_GAGS - 1 (from the seed). */
+  gag: number;
   doneAt: number | null;
 }
 
-/** STACK keeps the height of the rebuilt tower. */
+/** STACK keeps the height of the rebuilt tower; the rest lives in the final state. */
 export interface StackResult {
   towerHeight: number;
+  perfect: number;
+  cheater: 'player' | 'neighbour';
 }
 
-/** x of the swinging biscuit at a play time, in biscuit widths from the tray centre. */
-export function swingX(state: StackState, t: number): number {
-  const { amplitude, periodS } = swing(state.reduced);
-  return amplitude * Math.sin(((t - state.swingAt) / periodS) * Math.PI * 2 + state.swingPhase);
+/** Play seconds of beat k (k = 0 is the first). */
+export function beatAt(k: number, reduced: boolean): number {
+  return STACK_FIRST_BEAT_S + k * beatS(reduced);
 }
 
-/** Top of the tower (x of the last biscuit). */
-function topX(state: StackState): number {
-  return state.tower[state.tower.length - 1]?.x ?? 0;
+/** Index of the beat nearest a play time (0 at the latest before the first). */
+export function nearestBeat(t: number, reduced: boolean): number {
+  return Math.max(0, Math.round((t - STACK_FIRST_BEAT_S) / beatS(reduced)));
 }
 
-/** Let the swinging biscuit go; the neighbour aims (auto) straight at the top. */
-function drop(state: StackState, auto: boolean): boolean {
-  if (state.phase !== 'stack' || state.falling) return false;
-  if (state.t < state.swingAt) return false;
-  const x = auto ? topX(state) : swingX(state, state.t);
-  const hit = Math.abs(x - topX(state)) <= 0.5;
-  state.falling = { x, at: state.t, hit, auto };
-  emit(state, auto ? 'drop-auto' : 'drop');
-  return true;
+/** Grade of a press at play time t by its distance to the nearest beat. */
+export function gradeAt(t: number, reduced: boolean): StackGrade {
+  const off = Math.abs(t - beatAt(nearestBeat(t, reduced), reduced));
+  if (off <= STACK_PERFECT_S) return 'perfect';
+  if (off <= STACK_GOOD_S) return 'good';
+  return 'ok';
 }
 
-function swap(state: StackState, auto: boolean): boolean {
-  if (state.phase !== 'dare') return false;
-  state.phase = 'swapped';
-  state.swapAt = state.t;
-  state.swapAuto = auto;
-  emit(state, 'swap');
-  return true;
+/** Play seconds of the last landing, or null. */
+function lastLanding(state: StackState): number | null {
+  return state.tower[state.tower.length - 1]?.at ?? null;
+}
+
+function startFall(state: StackState, grade: StackGrade): void {
+  const side = state.tower.length % 2 === 0 ? 1 : -1;
+  state.falling = { at: state.t, grade, dx: grade === 'ok' ? side * 0.006 : 0 };
+  emit(state, 'drop', grade);
+}
+
+function land(state: StackState, echoes: boolean): void {
+  const fall = state.falling;
+  if (!fall) return;
+  state.falling = null;
+  state.tower.push({ at: state.t, grade: fall.grade, dx: fall.dx });
+  if (fall.grade === 'perfect') {
+    state.streak += 1;
+    state.perfect += 1;
+  } else {
+    state.streak = 0;
+  }
+  emit(state, 'land', `${fall.grade}:${fall.grade === 'perfect' ? state.streak : 0}`);
+  if (state.tower.length === 1) emit(state, 'first');
+  if (echoes) {
+    STACK_ECHO_S.forEach((delay, row) => state.echoes.push({ at: state.t + delay, row }));
+  }
 }
 
 function dare(state: StackState): void {
   if (state.phase !== 'stack' || state.falling) return;
+  // At the latest dare the neighbour fills the tower at once (no copies for those).
+  while (state.tower.length < STACK_DROPS) {
+    state.falling = { at: state.t, grade: 'auto', dx: 0 };
+    land(state, false);
+  }
   state.phase = 'dare';
   state.dareAt = state.t;
   emit(state, 'dare');
+}
+
+function swap(state: StackState, cheater: 'player' | 'neighbour'): void {
+  if (state.phase !== 'dare') return;
+  state.phase = 'swapped';
+  state.swapAt = state.t;
+  state.cheater = cheater;
+  emit(state, 'swap', cheater);
+}
+
+/** Play seconds of the neighbour's own swap: dare + 3 s, but always inside the window. */
+export function autoSwapAt(dareAt: number): number {
+  return Math.min(dareAt + STACK_AUTO_SWAP_S, STACK_WINDOW_S - STACK_SWAP_S - 0.2);
 }
 
 /** The rules of STACK. */
 export const STACK_RULES: MinigameRules<StackState, StackResult> = {
   id: 'stack',
   windowS: STACK_WINDOW_S,
-  defaultResult: { towerHeight: 10 },
+  defaultResult: { towerHeight: 10, perfect: 0, cheater: 'neighbour' },
 
   init(rng: Rng, reducedMotion: boolean): StackState {
-    const tower: Biscuit[] = Array.from({ length: STACK_BASE }, (_, i) => ({
-      x: (i % 2 === 0 ? 1 : -1) * 0.04 * i,
-      at: -1,
-      auto: true,
-    }));
     return {
       ...baseState(reducedMotion),
-      tower,
       phase: 'stack',
-      swingPhase: rng.range(0, Math.PI * 2),
-      swingAt: 0,
+      tower: [],
       falling: null,
-      dropped: 0,
-      misses: 0,
-      lastAutoAt: -99,
+      streak: 0,
+      perfect: 0,
+      lastAutoBeat: -1,
+      echoes: [],
       dareAt: null,
       swapAt: null,
-      swapAuto: false,
-      missAt: null,
+      cheater: null,
+      gag: rng.int(STACK_GAGS),
       doneAt: null,
     };
   },
 
   step(state, dt, inputs): StackState {
+    const reduced = state.reduced;
     for (const input of inputs) {
-      if (input.kind !== 'press') continue;
-      const enter = input.target === 'enter';
+      if (input.kind !== 'press' || (input.target !== 'tap' && input.target !== 'enter')) continue;
       let changed = false;
-      if (state.phase === 'stack' && (enter || input.target === 'drop')) {
-        changed = drop(state, false);
-      } else if (state.phase === 'dare' && (enter || input.target === 'swap')) {
-        changed = swap(state, false);
+      if (state.phase === 'stack') {
+        // Before the first beat, or while one falls: ignored (no queue, mashing cannot run
+        // ahead of the copies).
+        if (!state.falling && state.t >= STACK_FIRST_BEAT_S - STACK_GOOD_S) {
+          startFall(state, gradeAt(state.t, reduced));
+          changed = true;
+        }
+      } else if (state.phase === 'dare') {
+        swap(state, 'player');
+        changed = true;
       }
       if (changed) {
         state.inputs += 1;
         state.idleS = 0;
       }
     }
+    const before = state.t;
     state.t += dt;
     state.idleS += dt;
-    const fall = state.falling;
-    if (fall && state.t >= fall.at + STACK_FALL_S) {
-      state.falling = null;
-      if (fall.hit) {
-        const last = topX(state);
-        // The notch pulls it half way back onto the one below.
-        state.tower.push({ x: last + (fall.x - last) * 0.5, at: state.t, auto: fall.auto });
-        state.dropped += 1;
-        emit(state, state.dropped === 1 ? 'first' : 'land');
-      } else {
-        state.misses += 1;
-        state.missAt = state.t;
-        emit(state, 'miss');
+    const t = state.t;
+    if (state.falling && t >= state.falling.at + STACK_FALL_S) land(state, true);
+    // The copies arrive row by row.
+    if (state.echoes.length > 0) {
+      const due = state.echoes.filter((echo) => echo.at <= t);
+      if (due.length > 0) {
+        state.echoes = state.echoes.filter((echo) => echo.at > t);
+        for (const echo of due) emit(state, 'echo', String(echo.row));
       }
-      state.swingAt = state.t + STACK_NEXT_S;
     }
     if (state.phase === 'stack') {
-      const auto = state.idleS >= STACK_IDLE_S && state.t - state.lastAutoAt >= STACK_AUTO_EVERY_S;
-      if (auto && drop(state, true)) state.lastAutoAt = state.t;
-      if (state.dropped >= STACK_DROPS || state.t >= STACK_DARE_S) dare(state);
+      // A beat crossed in this step: the tick, and the neighbour's drop for idle players.
+      const k = nearestBeat(t, reduced);
+      const at = beatAt(k, reduced);
+      if (at > before && at <= t) {
+        emit(state, 'beat', String(k));
+        const idle = state.idleS >= STACK_IDLE_S;
+        if (idle && !state.falling && k !== state.lastAutoBeat && state.tower.length < STACK_DROPS) {
+          state.lastAutoBeat = k;
+          startFall(state, 'auto');
+        }
+      }
+      const last = lastLanding(state);
+      const full = state.tower.length >= STACK_DROPS && last !== null;
+      if ((full && t >= (last ?? 0) + STACK_DARE_AFTER_S) || t >= STACK_DARE_S) dare(state);
     }
-    if (state.phase === 'dare' && state.t >= STACK_AUTO_SWAP_S) swap(state, true);
+    if (state.phase === 'dare' && t >= autoSwapAt(state.dareAt ?? t)) swap(state, 'neighbour');
     if (state.phase === 'swapped' && state.doneAt === null) {
-      if (state.t >= (state.swapAt ?? 0) + STACK_SWAP_S) state.doneAt = state.t;
+      if (t >= (state.swapAt ?? 0) + STACK_SWAP_S) state.doneAt = t;
     }
     return state;
   },
@@ -194,30 +250,45 @@ export const STACK_RULES: MinigameRules<StackState, StackResult> = {
   },
 
   finish(state): StackState {
-    if (state.falling) {
-      const fall = state.falling;
-      state.falling = null;
-      if (fall.hit) {
-        state.tower.push({ x: fall.x, at: state.t, auto: fall.auto });
-        state.dropped += 1;
-      }
-    }
+    if (state.falling) land(state, false);
+    state.echoes = [];
     if (state.phase === 'stack') dare(state);
-    if (state.phase === 'dare') swap(state, true);
+    if (state.phase === 'dare') swap(state, 'neighbour');
     state.doneAt ??= state.t;
     return state;
   },
 
   result(state): StackResult {
-    return { towerHeight: Math.min(state.tower.length, 12) };
+    return { towerHeight: 10, perfect: state.perfect, cheater: state.cheater ?? 'neighbour' };
   },
 
   lines(state): readonly string[] {
-    const keys: string[] = [];
-    if (state.phase === 'stack') keys.push('mg3.verb');
-    else keys.push('mg3.verb2');
-    if (state.phase === 'dare') keys.push('mg3.cheat');
-    if (state.missAt !== null && state.t < state.missAt + STACK_MISS_S) keys.push('mg3.miss');
-    return keys;
+    if (state.phase === 'stack') {
+      return state.t < 3 || state.tower.length === 0 ? ['mg3.hint.stack'] : [];
+    }
+    if (state.phase === 'dare') return ['mg3.dare', 'mg3.hint.swap'];
+    return [];
   },
 };
+
+/** Seconds into mg3r of the result lines (INTRO.md, mg3r). */
+export const STACK_RESULT_LINES = {
+  /** Branch B only: the neighbour's shrug while his tower slides. */
+  reply: [0.8, 2.3],
+  /** The seeded gag of a passenger after NOPE. */
+  gag: [2.55, 4.75],
+  /** The neighbour names it over the rebuilt tower. */
+  say: [5.0, Infinity],
+} as const;
+
+/** Keys of the byGame lines of the result shot at a local time, from the final state. */
+export function stackResultLines(state: Readonly<StackState>, localS: number): string[] {
+  const keys: string[] = [];
+  const within = ([a, b]: readonly [number, number]): boolean => localS >= a && localS < b;
+  if ((state.cheater ?? 'neighbour') === 'neighbour' && within(STACK_RESULT_LINES.reply)) {
+    keys.push('mg3.b.reply');
+  }
+  if (within(STACK_RESULT_LINES.gag)) keys.push(`mg3.gag.${state.gag % STACK_GAGS}`);
+  if (within(STACK_RESULT_LINES.say)) keys.push('mg3.result.say');
+  return keys;
+}

@@ -6,6 +6,7 @@
 import { createRng, simplex2 } from '../../../util/random';
 import type { CameraKey, CameraMove } from '../office/layout';
 import { smooth } from '../office/layout';
+import { STACK_PRE_S } from './stack-pose';
 
 /** Fuselage cross-section: circle of this radius around (0, centreY). */
 export const FUSELAGE = { radiusM: 1.9, centreY: 0.85, frontZ: -4.6, backZ: 4.6 } as const;
@@ -221,10 +222,11 @@ const TRAY_CLOSE: CameraKey = {
   fov: 58,
 };
 
-/** v2 shots filmed from the player's eyes: the player figure is not drawn. */
+/**
+ * v2 shots filmed from the player's eyes: the player figure is not drawn. STACK (mg3, mg3r)
+ * is filmed from the aisle and across the tray, so 4A is in the picture there.
+ */
 export const POV_SHOTS: ReadonlySet<string> = new Set([
-  'mg3',
-  'mg3r',
   's14a',
   'mg4',
   's14',
@@ -257,8 +259,9 @@ export const CABIN_PANEL_CAMERA: Readonly<Record<string, CameraKey>> = {
     ['z0', 'z1', 'z2', 'z3', 'z4', 'z5', 'z6'].map((id) => [`${id}.bg`, TWO_SHOT]),
   ),
   's13.main': TWO_SHOT,
-  'mg3.main': TRAY_CLOSE,
-  'mg3r.main': TRAY_CLOSE,
+  // STACK moves its camera over the shot (CABIN_PANEL_MOVES); these are its first keys.
+  'mg3.main': TWO_SHOT,
+  'mg3r.main': TWO_SHOT,
   's14a.main': TRAY_CLOSE,
   'mg4.main': TRAY_CLOSE,
   'mg4r.cabin': TWO_SHOT,
@@ -271,6 +274,131 @@ export const CABIN_PANEL_CAMERA: Readonly<Record<string, CameraKey>> = {
   's19.seat': { pos: [-0.18, 1.15, -2.22], target: [-0.5, 0.5, -1.74], fov: 34 },
   's19b.top': { pos: [-1.3, 1.18, rz + 0.04], target: [-0.15, 1.5, rz - 0.05], fov: 50 },
 };
+
+/** One key of a moving panel camera: reached at `at` seconds into the shot. */
+export interface PanelMove {
+  at: number;
+  key: CameraKey;
+  /** How the camera gets here from the key before: eased (default), linear, or a cut. */
+  ease?: 'inOut' | 'linear' | 'cut';
+}
+
+/** A key moved along its view direction by metres (a push in, or back with a negative). */
+function dolly(key: CameraKey, metres: number): CameraKey {
+  const d = [0, 1, 2].map((i) => key.target[i] - key.pos[i]);
+  const l = Math.hypot(d[0], d[1], d[2]) || 1;
+  const pos = [0, 1, 2].map((i) => key.pos[i] + (d[i] / l) * metres) as [number, number, number];
+  return { ...key, pos };
+}
+
+/**
+ * STACK from the aisle between rows 3 and 4 (3C to 3E stay free), looking aft-left: the tower
+ * on 4B's tray big in the foreground, the neighbour behind it, and the cabin of rows 5 to 8
+ * facing the camera with its copies on the seat backs. A camera in front of row 3 never saw the
+ * tray: it sits right behind 3B's seat back (QA round 22).
+ */
+const AISLE_BACK: CameraKey = {
+  pos: [0.27, 1.38, trayZ - 0.08],
+  target: [-1.35, 0.92, ROW_Z[5] + 0.2],
+  fov: 72,
+};
+/** STACK close on the tower from 4C (empty), behind 3B's seat back: the joints read here. */
+const TOWER_CLOSE: CameraKey = {
+  pos: [-0.55, 1.08, trayZ + 0.09],
+  target: [SEAT_X[1] - 0.04, SEAT.trayY + 0.12, trayZ - 0.01],
+  fov: 46,
+};
+
+/** Moving panel cameras by 'shot.panel' (STACK); other panels keep CABIN_PANEL_CAMERA. */
+export const CABIN_PANEL_MOVES: Readonly<Record<string, readonly PanelMove[]>> = {
+  'mg3.main': [
+    { at: 0, key: TWO_SHOT },
+    { at: 2.7, key: TWO_SHOT },
+    { at: 4.2, key: AISLE_BACK },
+    { at: STACK_PRE_S, key: AISLE_BACK },
+    { at: STACK_PRE_S + 10, key: dolly(AISLE_BACK, 0.25), ease: 'linear' },
+  ],
+  'mg3r.main': [
+    { at: 0, key: TOWER_CLOSE },
+    { at: 2.1, key: AISLE_BACK, ease: 'cut' },
+    { at: 2.6, key: AISLE_BACK },
+    { at: 4.6, key: dolly(AISLE_BACK, -0.4) },
+    // Back in over the rebuilt tower while the neighbour names it (a TWO-SHOT hid the tray).
+    { at: 5.6, key: dolly(AISLE_BACK, -0.4) },
+    { at: 7.6, key: dolly(AISLE_BACK, 0.15) },
+  ],
+};
+
+/** The key of a moving camera at a time (reduced motion: cuts instead of eases and pushes). */
+export function panelMoveAt(
+  moves: readonly PanelMove[],
+  t: number,
+  reducedMotion = false,
+): CameraKey {
+  let i = 0;
+  while (i + 1 < moves.length && moves[i + 1].at <= t) i += 1;
+  const from = moves[i];
+  const to = moves[i + 1];
+  if (!to || to.ease === 'cut' || t <= from.at) return from.key;
+  if (reducedMotion) return t >= (from.at + to.at) / 2 ? to.key : from.key;
+  const x = Math.min(Math.max((t - from.at) / Math.max(to.at - from.at, 1e-6), 0), 1);
+  const k = to.ease === 'linear' ? x : x * x * (3 - 2 * x);
+  const mix = (a: readonly number[], b: readonly number[]): [number, number, number] => [
+    a[0] + (b[0] - a[0]) * k,
+    a[1] + (b[1] - a[1]) * k,
+    a[2] + (b[2] - a[2]) * k,
+  ];
+  return {
+    pos: mix(from.key.pos, to.key.pos),
+    target: mix(from.key.target, to.key.target),
+    fov: from.key.fov + (to.key.fov - from.key.fov) * k,
+  };
+}
+
+/**
+ * Where a passenger of rows 4 to 8 holds the tin lid with the copy: from the lap (arms 0) up
+ * onto the top of the seat back in front (arms 0.6 and more: the hands reach forward), lifted by
+ * `lift`. Seen from the front of the cabin, a lid at the chest hid behind that seat back (QA
+ * round 22); resting on its top edge it is in plain view under the face. The figures face -z.
+ */
+export const COPY_HOLD = {
+  lapY: 0.68,
+  lapAheadM: 0.24,
+  /** Top of the seat back in front: hinge 0.4 m + 0.745 m at 0.15 rad, plus the lid's rim. */
+  restY: 1.145,
+  /** That top edge lies 0.5 m ahead of the row's seat centre. */
+  restAheadM: 0.5,
+  /** Arm pose at which the lid reaches the seat back. */
+  restArms: 0.6,
+} as const;
+
+/** Lid centre (its underside) of a holder at an arm pose. */
+export function copyHold(
+  p: Pick<Passenger, 'row' | 'col' | 'size'>,
+  arms: number,
+  lift = 0,
+): [number, number, number] {
+  const k = Math.min(Math.max(arms / COPY_HOLD.restArms, 0), 1);
+  const s = k * k * (3 - 2 * k);
+  const y = COPY_HOLD.lapY + (COPY_HOLD.restY - COPY_HOLD.lapY) * s + lift;
+  const ahead = COPY_HOLD.lapAheadM + (COPY_HOLD.restAheadM - COPY_HOLD.lapAheadM) * s;
+  return [SEAT_X[p.col], y, ROW_Z[p.row] - ahead];
+}
+
+/** Passengers who hold a copy: rows 4 to 8 (the low tier seats fewer rows), at most 24. */
+export function copyHolders(seated: readonly Passenger[]): Passenger[] {
+  return seated
+    .filter((p) => p.row >= 4 && p.row <= 8)
+    .sort((a, b) => a.row - b.row || a.col - b.col)
+    .slice(0, 24);
+}
+
+/** The holder in row 5 nearest the aisle: she passes her lid forward in mg3r. */
+export function lidPasser(holders: readonly Passenger[]): Passenger | null {
+  const row5 = holders.filter((p) => p.row === 5);
+  row5.sort((a, b) => Math.abs(SEAT_X[a.col]) - Math.abs(SEAT_X[b.col]));
+  return row5[0] ?? null;
+}
 
 /** Roll of a panel camera, radians: the crosswind tilts s16 (none if reduced). */
 export function panelRoll(shotId: string, _panelId: string, reducedMotion: boolean): number {
@@ -318,12 +446,14 @@ export function storyShade(shotId: string, t: number): number | null {
 export const SPEAKER_GRILLE: readonly [number, number, number] = [-0.72, 2.02, rz - 0.42];
 
 /**
- * Biscuits on the neighbour's tray in a shot: the tower grows in s13, is drawn in 2D during
- * STACK (none in 3D) and stands at the rebuilt height from then on.
+ * Biscuits standing on the neighbour's tray in a shot: the tower grows to five in s13, STACK
+ * takes over those five (its game state poses the rest, cabin/stack-pose.ts) and the rebuilt
+ * tower stands at its height from then on.
  */
 export function storyBiscuits(shotId: string, t: number, towerHeight: number): number | null {
-  if (shotId === 's13') return 3 + Math.floor(7 * smooth(0, 9, t));
-  if (shotId === 'mg3' || shotId === 'mg3r') return 0;
+  if (shotId === 's13') return 3 + Math.floor(2 * smooth(0, 9, t));
+  if (shotId === 'mg3') return 5;
+  if (shotId === 'mg3r') return 10;
   if (shotId === 's14a' || shotId === 'mg4' || shotId === 'mg4r') return towerHeight;
   return null;
 }

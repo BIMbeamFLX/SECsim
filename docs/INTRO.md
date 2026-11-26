@@ -159,7 +159,7 @@ headless, ANGLE d3d11, 1280×720, preview build 9a62678 on :5231) is cited as fr
 
 | Motif | Act 1 Grey | Act 2 Departure | Act 3 Arrival |
 | --- | --- | --- | --- |
-| Time and the clock | Riddle (`c00`); 08:59 → 09:00 TICK (`s03`); invitations eat half-hours (`mg1`); 17:00 (`s09`) | A clock ticks in the flat (`s10`); every biscuit lands with the office TICK pitched up, "TICK. TOCK. NEXT BLOCK." (`mg3`); "Local time: yours." and the tick as hi-hat (`s14`) | "Madeira, 17:30. Nobody asks about the 5 pm." (`s21`); key fob is a watch without hands (`mg5r`); Q1 answers the riddle (`s26`) |
+| Time and the clock | Riddle (`c00`); 08:59 → 09:00 TICK (`s03`); invitations eat half-hours (`mg1`); 17:00 (`s09`) | A clock ticks in the flat (`s10`); every biscuit lands on the beat with the office TICK pitched up, "TICK. TOCK. NEXT BLOCK." (`mg3`); "Local time: yours." and the tick as hi-hat (`s14`) | "Madeira, 17:30. Nobody asks about the 5 pm." (`s21`); key fob is a watch without hands (`mg5r`); Q1 answers the riddle (`s26`) |
 | Orange as your own time | Only colour: phone glow, hour flowers, the seal (`s07`, `s08`) | Orange suitcase (`s10`), tail mark (`s12`), tin "21,000,000 · EVER" (`s13`) | Orange suitcase on the belt (`s20`), orange scooter (`s22`), the seal on the phone (`s26b`) |
 | The unknown seal (npub) | Note "unknown npub", "Sender: unknown. Seal: genuine." (`s08`, `s08b`); same seal on the zine (`s09c`) | "Unknown npub? Me too." (`s11b`); zine cover seal; the player rolls a seal of their own (`mg4`) | Gigi's sign shows the player's seal (`s22`); "Same seal. No name." (`s26b`) |
 | Keys | "BADGE 384 · DEACTIVATED" (`s09`) | "Not your keys, not your cookies." (`s14a`); "Nobody issued it." (`mg4`) | The scooter key caught by yourself (`mg5`) |
@@ -174,7 +174,7 @@ headless, ANGLE d3d11, 1280×720, preview build 9a62678 on :5231) is cited as fr
 | Cold to warm | Scarf, cold draught, grey haze (`s03`, `s05b`) | Rain at the gate, sun above the clouds (`s11`, `s12`) | Heat shimmer and palms at the doors (`s21`) |
 | Doors | Lift doors close into black (`s09`) | — | Terminal doors tear the panel open into light (`s21`) |
 | Round shapes | The clock (`s03`) | The cabin window as a round panel (`s14`) | The round bay (`s26`) |
-| Sound chain | TICK; printer KA-CHUNK (`s08b`); BZZZT (`s07`) | Lid KA-CHUNK (`s10`); seal KA-THUNK (`mg4`); TOK per biscuit (`mg3`) | Key SNAP (`mg5`); BZZZT again (`s26b`); engine VRRRM (`s25a`) |
+| Sound chain | TICK; printer KA-CHUNK (`s08b`); BZZZT (`s07`) | Lid KA-CHUNK (`s10`); seal KA-THUNK (`mg4`); TOK per biscuit, a semitone up per perfect hit (`mg3`); ten clicks of the rebuilt tower (`mg3r`, again under the shade in `s14`) | Key SNAP (`mg5`); BZZZT again (`s26b`); engine VRRRM (`s25a`) |
 
 ### 3.2 Setup and payoff
 
@@ -184,7 +184,7 @@ headless, ANGLE d3d11, 1280×720, preview build 9a62678 on :5231) is cited as fr
 | Pizza in 64 slices (`s05c`) | Thought balloon and "Printing money bakes no pizza." (`s13`) |
 | Voice switched off at the wall (`s05b`) | "Build things nobody can switch off." (`s08`); the napkin arrives anyway (`mg4r`) |
 | "BADGE 384 · DEACTIVATED" (`s09`) | "Nobody issued it." (`mg4`) |
-| Private ledger of the bank (`s05`), "They read your postcards." (`s09b`) | "Private isn't secret." (Z2); everyone keeps a copy of the stack (`mg3r`) |
+| Private ledger of the bank (`s05`), "They read your postcards." (`s09b`) | "Private isn't secret." (Z2); the whole cabin keeps a copy of the stack and holds it up: NOPE. (`mg3r`) |
 | Seal on note and zine (`s08`, `s09c`) | Gigi's sign, "Same seal. No name." (`s22`, `s26b`) |
 | "waiting for permission" (`s11c`) | "Good news: we have permission." "Cute." (`s12`) |
 | Bank brochure in seat 2C (`s11`) | Bank napkin "Lend us your stone?" flicked away (`mg4`) |
@@ -733,46 +733,48 @@ verb card, no input, no how-to-play, and the line "Come to Madeira, it said. One
 - **Build:** CABIN_CAMERA entry for this id; thought balloon with the stored still; head anchor.
 - **Accept:** Thought balloon shows the pizza still; tower and faces free; three lines readable.
 
-#### `mg3` STACK! (play) · 3:14 · max 14 s, typical 11.5 s · cabin (frozen panel) + 2D
+#### `mg3` STACK! (play) · 3:14 · 17.5 s (7.5 s pre-roll, play max 10 s, typical 8.5 s) · cabin (real 3D, one live panel)
 
-- **Picture:** INTERACTIVE PAGE. Big panel: the tray close up (frozen panel, biscuits in 2D). Below it a STRIP of five small panels: the trays of the row behind, each holding the same tower. Pre-roll, input off: the neighbour starts a sentence and gets beeped, drops a biscuit into a jar and says the right word, then pushes the tin over to the player. Play: a biscuit swings over the player's tray (pendulum; reduced motion: slow and small); click or Enter drops it. Every biscuit carries a scribbled entry and an orange notch that fits the notch of the biscuit below; every drop also lands on the five copies. A miss drops into the neighbour's coffee and he eats it. After five biscuits, or at 9 s, the neighbour dares the player to cheat and the bottom biscuit glows: click it to swap it for a shiny one (second verb). The play ends on the swap; the consequence plays in the result.
+STACK! v2 (round 22, Felix 2026-11-26: "the worst part of the whole intro", "I don't get it"). One button, a beat, and a cabin that copies every biscuit. The 2D tray, the pendulum and the five copy panels are gone. Build spec: scratchpad `r22/STACK-V2.md`.
+
+- **Picture:** Real 3D, one live panel over the whole screen. Pre-roll (input off), TWO-SHOT: the neighbour starts a sentence and gets beeped; a biscuit drops into the glass b-word jar on his tray. On "Old habit." the camera swings into the aisle between rows 3 and 4 (AISLE_BACK): the tower of five on 4B's tray big in the foreground, and behind it rows 4 to 8 facing the camera, every passenger with a tin lid and the same tower of five resting on the seat back in front. Play: a biscuit hovers over the top of the tower and an orange ring closes on it on the beat (0.6 s; reduced motion 0.85 s and a fading dot). A click or tap anywhere, or Enter, drops it; it lands, its joint flashes white, and the cabin copies it row by row, front to back (a small hop per row, 0.07 s apart). After five landings the neighbour holds out a gold biscuit over the jar and whispers the dare; the bottom biscuit wiggles. A press swaps the gold one in at the bottom (the player cheats); the old one flies into the coffee. Without a press the neighbour swaps it himself after 3 s.
+- **The fit:** every biscuit is jam, dough and icing. Its jam has the colour of the icing below, so every joint is one solid colour band (10 colours from `stackColours()`, orange first). The gold fake has gold icing: the joint above it is two colours. That is the fingerprint, visible without reading.
 - **Text** (key, kind, speaker: verbatim):
-  - `mg3.pre.b` BALLOON NEIGHBOUR (pre-roll): "It's basically a bl—"
+  - `mg3.pre.b` SUBTITLE NEIGHBOUR (pre-roll): "It's basically a bl—"
   - *beat, 0.4 s: BEEEP, a biscuit into the jar*
-  - `mg3.pre.beep` SFX (glance): "BEEEP"
-  - `mg3.pre.jar` SIGN (glance): "B-WORD JAR"
-  - `mg3.pre.habit` BALLOON NEIGHBOUR (pre-roll): "Old habit. Timechain." — The OG corrects himself, never the player (INTRO rule; GAME-DESIGN.md:331).
-  - `mg3.verb` VERB (glance): "STACK!"
-  - `mg3.label` SIGN (glance): "TIMECHAIN"
-  - `mg3.entry` SIGN (glance): "4A → 4B: 2 peanuts"
-  - `mg3.sfx.first` SFX (glance): "TICK. TOCK. NEXT BLOCK."
-  - `mg3.sfx.drop` SFX (glance): "TOK"
-  - `mg3.miss` BALLOON NEIGHBOUR (glance): "Stale. Still delicious." — Only on a miss.
-  - `mg3.cheat` BALLOON NEIGHBOUR (during play): "Now cheat. Swap the bottom one."
-  - `mg3.verb2` VERB (glance): "SWAP?"
-  - `mg3.sfx.swap` SFX (glance): "SWAP"
-- **Timing:** pre-roll 4.5 s, reading share during play 26% (target <= 45 %).
-- **Sound:** Each drop a TOK that is the office TICK, pitched up; the first drop is followed by a soft DING.
-- **Teaches:** LZ2 by doing: each block sits on the last and fits its notch (fingerprint); change an old one and everything after it breaks; everyone keeps a copy, so a fake is caught by recounting (LZ4: don't trust, verify).
-- **Bridge:** Office TICK → 'TICK. TOCK. NEXT BLOCK.' → hi-hat in s14. The tower survives the crosswind (s16).
-- **Build:** minigames/stack.ts: canvas 2D, deterministic pendulum, an overhang rule instead of physics. The 3D tower hides while it runs (biscuitCount 0), 10 afterwards; BISCUIT_MAX 12 is enough. Auto: after 3 s idle the neighbour drops one every 2.5 s; at 11.5 s his hand does the swap. The tin label '21,000,000 · EVER' stays in frame.
-- **Accept:** Reading share of the play part <= 45 %; the swap always exposes the fake on all five copies; no physics engine.
+  - `mg3.pre.beep` SFX (glance, HUD pill by the neighbour): "BEEEP"
+  - `mg3.pre.jar` TAG (glance, on the jar): "B-WORD JAR" — the only place the b-word appears.
+  - `mg3.pre.habit` SUBTITLE NEIGHBOUR (pre-roll): "Old habit. Timechain." — The OG corrects himself, never the player (INTRO rule; GAME-DESIGN.md:331).
+  - `mg3.pre.ledger` CAPTION (pre-roll): "Each biscuit is a page of payments."
+  - `mg3.hint.keys` + `mg3.hint.stack` KEY HINT: "Click / tap / Enter" "Stack" — until the first landing (and for 3 s).
+  - `mg3.label` TAG (glance, under the tower): "TIMECHAIN"
+  - `mg3.entry` TAG (glance, on the first landed biscuit for 1.5 s): "4A → 4B: 2 peanuts"
+  - `mg3.sfx.first` SFX (glance, first landing only): "TICK. TOCK. NEXT BLOCK."
+  - `mg3.dare` WHISPER NEIGHBOUR (during play): "Psst. Pay yourself." — Open for Felix: or "Now cheat. Swap the bottom one."
+  - `mg3.hint.swap` KEY HINT: "Swap"
+  - `mg3.entry.gold` TAG (glance, on the gold biscuit): "4B → 4A: 999 peanuts"
+- **Rules:** perfect within 0.09 s of a beat, good within 0.2 s, else ok; every press lands (no miss state, ok lands 6 mm off and crooked). A press while one falls, or before the first beat, is ignored. Each perfect hit in a row raises the landing TOK by a semitone (up to 7): the reason to play it twice.
+- **Timing:** pre-roll 7.47 s (its reading chain; three lines and the BEEEP beat), play window 10 s. Idle: the neighbour drops on every beat from 2 s of play; five land by about 4.7 s, the dare at about 5.2 s, his swap 3 s later, done by about 8.8 s. Reduced motion ends inside the window too (his swap is clamped). Reading share during play 15 % (target ≤ 45 %).
+- **Sound:** `tick` on every beat; each landing a `tok` (the office TICK pitched up) a semitone higher per perfect hit; the first landing a soft `ding`; the copies four quiet `tok` echoes a fourth lower; the dare `pop`; the swap `whoosh`. Semitones and gain are options of the procedural sounds (engine/audio.ts), no samples.
+- **Teaches:** LZ2 by doing: each block fits the one before (joint colours); everyone keeps a copy (the cabin copies every landing). The consequence of the cheat plays in the result.
+- **Bridge:** In from `s13` ("Nobody can print more." → the gold biscuit prints 999 peanuts). Office TICK → TOK on the beat → hi-hat in `s14`.
+- **Build:** `minigames/stack.ts` (pure rules), `minigames/stack-view.ts` (thin DOM: hit target, ring, tags, key-hint chip), `scenes/cabin/stack-pose.ts` (pure 3D pose of the tower, the copies and the gold one from the game state), the cabin draws it: three instances per biscuit in the one biscuit mesh, 25 tin lids in one more draw. Engine seam: `MinigameHost.state(id)` → `CinematicContext.game(id)` → the cabin's `setStory`. The panel camera moves with the shot time (`CABIN_PANEL_MOVES`); `mg3` and `mg3r` are no longer point-of-view shots.
+- **Accept:** A first-time viewer without sound or text says "I tap, it stacks, everyone copies it"; the tower ≥ 15 % of the frame height; idle, skip and reduced motion all end with a rebuilt tower of 10; draw calls +1 over round 21.
 
-#### `mg3r` STACK! (result) · 3:28 · 10.75 s · cabin (frozen panel) + 2D
+#### `mg3r` STACK! (result) · 3:28 · 10.75 s · cabin (real 3D, one live panel)
 
-- **Picture:** The notches above the swapped biscuit no longer fit and the player's tower slides apart (CRUNCH). In the strip the five copies still show the old tower; two passengers hold theirs up. The neighbour rebuilds the tower from a copy; then big lettering across the page.
-- **Text** (key, kind, speaker: verbatim):
-  - `mg3.sfx.crunch` SFX (glance): "CRUNCH"
-  - `mg3.copy.a` BALLOON PASSENGER A: "Mine says otherwise."
-  - `mg3.copy.b` BALLOON PASSENGER B (with the line before): "Mine too."
-  - `mg3.result.verify` SFX: "DON'T TRUST. VERIFY." — The only time the phrase is shown big in the intro.
-  - `mg3.result.say` BALLOON NEIGHBOUR: "That's Bitcoin. Each block sits on the last, and everyone keeps a copy." — Biscuit becomes 'block' here on purpose. Writer's note: in reality nodes reject the fake block; nothing collapses, and the true chain simply carries on.
-- **Timing:** text needs 10.6 s of 10.75 s.
-- **Teaches:** Names the principle the player just did.
+- **Picture:** TOWER_CLOSE: the joint over the gold biscuit flashes red. Then the biscuits above slide off one by one, bottom up: each joint turns red, its biscuit hops 1 cm and slides off onto the tray, faster and faster (0.25 s down to 0.12 s, a domino), the last one into the coffee; the cascade ends by 2.1 s (reduced motion: all flat in 0.8 s). CUT to AISLE_BACK: silence; then the whole cabin lifts its towers in a wave, row by row, every tower whole with plain joints: NOPE. A passenger in row 5 by the aisle passes her lid forward on an arc; it covers the heap and the gold one; its ten joints light orange bottom up: it fits. The camera moves back in over the rebuilt tower; the cabin lowers its lids.
+- **Text** (key, kind, speaker: verbatim), timed by the game (`STACK_RESULT_LINES`):
+  - `mg3.b.reply` SUBTITLE NEIGHBOUR, 0.8 to 2.3 s, only when the neighbour swapped (idle, skip, timeout): "Worth a try."
+  - `mg3.cabin.nope` HUD TITLE, 2.3 to 4.5 s: "NOPE."
+  - `mg3.gag.0` to `mg3.gag.5` SUBTITLE PASSENGER, one by seed, 2.55 to 4.75 s: "Mine says two peanuts." / "Row eight also says two." / "Let me compare. ... Nope." / "I ate one. Still says two." / "Wha? Nope." / "Can't see. Assuming nope."
+  - `mg3.result.verify` HUD TITLE, 5.0 to 8.4 s: "DON'T TRUST. VERIFY." — The only time the phrase is shown big in the intro.
+  - `mg3.result.say` SUBTITLE NEIGHBOUR, from 5.0 s: "That's Bitcoin. Each block fits the one before, and everyone keeps a copy." — Biscuit becomes 'block' here on purpose. Writer's note: in reality nodes reject the fake block; nothing collapses, and the true chain simply carries on. Strictly only the first joint breaks; everything above is invalid because it builds on it. The rebuild from a copy shows exactly that.
+- **Timing:** the say line ends at 10.4 s; 10.75 s. Both endings carry the same lesson, and the player is never shamed.
+- **Sound:** `buzz` at the red joint; nine `click`s a semitone up each with the cascade; `plink` into the coffee; `nope` at 2.35 s; ten fast `click`s as the copy's joints light; `chime`.
+- **Teaches:** Change an old block and everything after it breaks; a fake is caught by comparing copies (LZ4: don't trust, verify).
 - **Out:** CUT to the player's tray.
-- **Build:** Fixed duration; text from lines.ts.
-- **Accept:** All lines readable; the copies show the true tower before the neighbour speaks; 'That's Bitcoin' appears while the rebuilt tower is in frame.
-
+- **Accept:** The red joint shows at 0.25 s; the cascade reads for ≥ 1.8 s; NOPE. while every copy is lifted; "That's Bitcoin" while the rebuilt tower is in frame.
 #### `s14a` Roll your own · 3:39 · 9 s · cabin (studio)
 
 - **Picture:** Close-up of the player's tray: the keyring from packing; the neighbour slides over a die, a seal stone engraved "600 000 000 000" and "www.600.wtf" (Felix, 2026-11-26) with a blank polished stamp face, and an ink pad. Two ink labels appear on the stone and on a sample print.
@@ -831,7 +833,7 @@ verb card, no input, no how-to-play, and the line "Come to Madeira, it said. One
 
 - **Picture:** IRIS: a round panel whose frame is the cabin window (shape rhyme with the clock in s03). The shade slides up: deep blue Atlantic, the Desertas, then the green island with the white town (painted plate, now in comic style). S 0.7 → 1: the palette tips into full warm colour; halftone stays only in the shadows. The office TICK returns as a small coloured beat.
 - **Text** (key, kind, speaker: verbatim):
-  - `cabin.s14.upright` PA ATTENDANT: "Please return your Timechain to the upright position." — Spoken over the closed shade, before it opens; the neighbour straightens his tower.
+  - `cabin.s14.upright` PA ATTENDANT: "Please return your Timechain to the upright position." — Spoken over the closed shade, before it opens; the neighbour straightens his tower. At the end of the line ten quiet clicks (the cabin straightens its copies off screen) run straight into the tk · tk · tss.
   - `cabin.s14.sfx.shade` SFX (glance): "SHHK"
   - `cabin.s14.pa` PA PILOT: "We begin our descent. Local time: yours."
   - `cabin.s14.sfx.beat` SFX (glance): "tk · tk · tss"
@@ -867,7 +869,7 @@ verb card, no input, no how-to-play, and the line "Come to Madeira, it said. One
   - `cabin.s16.sfx` SFX (glance): "WHOOOSH"
   - `cabin.s16.pa` PA PILOT: "Bit of wind. Please hold on to your coffee."
 - **Timing:** text needs 4.4 s of 5 s.
-- **Teaches:** Payoff: a chain stacked right holds.
+- **Teaches:** Payoff: a chain stacked right holds. At the steepest lean (`crosswind().lean > 0.3`) every joint of the tower flashes its own colour bright: it holds because every piece fits (STACK v2, no text).
 - **Out:** MATCH: the leaning cups become the leaning runway columns.
 - **Build:** crosswind() exists (cabin/layout.ts:189-200); tilt via CSS; select the collage at the start of s16 and warm the s17 view (approach.ts:334-335 selects it only in update today).
 - **Accept:** Stall at the cut s16 → s17 <= 0.5 s (run 2: 6.7 s).
@@ -1122,16 +1124,16 @@ animate it through", after "less is more"): no verb, no input, no how-to-play; s
 | | DECLINE (`mg1`) | STACK (`mg3`) | SEAL (`mg4`) | CATCH (`mg5`) |
 | --- | --- | --- | --- | --- |
 | Where | Office, afternoon | Cabin, after take-off | Cabin, cruise | Forecourt |
-| Verb | DECLINE! | STACK!, then SWAP? | ROLL!, then SEAL! | CATCH! |
-| Controls | Click the small orange ✕ of a card, or `Enter` (declines the top card) | Click or `Enter` drops the swinging biscuit; click the glowing bottom biscuit (or `Enter`) to swap it | Click the die (or `Enter`), then click the napkin (or `Enter`) | Click or `Enter` while the key is inside the shrinking ring |
-| Principle | Your time is yours; it is taken in small pieces called "saved"; saying no keeps it (Momo) | Each block sits on the last and fits its notch; change an old one and everything after it breaks; everyone keeps a copy, so a fake is caught (don't trust, verify) | Your name is a key pair you make yourself (stone = secret key, seal = npub); you seal your own note; hands (relays) only pass it on; one can refuse, a change breaks the seal, another delivers; never lend the stone | You hold your own key |
-| Funny failure | Accept everything: the clock jumps, the haze thickens, "Accepted. Accepted. Accepted."; the lunch card's ✕ dodges the cursor once | A miss lands in the neighbour's coffee and he eats it: "Stale. Still delicious."; the swap makes the tower slide apart, then the copies rebuild it | Clicking "OK" on the bank's napkin gives the same gag as ignoring it (the neighbour's hand slaps it away); the trolley refuses, a forger's "gn" cracks a seal | Too early or too late: PLINK into Gigi's espresso, "Self-custody takes practice." |
-| Auto-solution | An untouched card accepts itself after 2.2 s; all 8 cards resolve within 12 s | After 3 s idle the neighbour drops a biscuit every 2.5 s; at 11.5 s his hand swaps | After 3 s idle the neighbour's hand rolls and stamps; the window route always delivers | The player catches at the end of the window, as in v1 |
-| Length (play + result) | max 12 s (typical 9.5) + 4 s | 4.5 s pre-roll inside max 14 s (typical 11.5) + 10.75 s | max 11.5 s (typical 9.5) + 10.5 s, set up by `s14a` (9 s) | 2.2 s pre-roll inside max 8 s (typical 6.5) + 5 s |
-| Text share during play | 0 % | 26 % | 39 % | 39 % |
-| Result (default) | Declined cards n = 0..8, kept minutes = 30 × n (default 0) | Tower height (default 10) | Seal glyph from a throwaway seed (default glyph), "gm" delivered | Hit or miss (default hit) |
-| Comes back | Grey Gentlemen paler in `s09` and `s11`; n orange hour flowers on the flat's windowsill (assumption) | The tower survives the crosswind (`s16`); a barbecue callback (assumption) | Gigi's sign (`s22`); later the player's seal on fridge notes (GAME-DESIGN §8) | After a miss a coffee stain until Monday, the running gag of GAME-DESIGN §8 (assumption) |
-| Reduced motion | The ✕ never dodges; a "mandatory" stamp instead | Slow, small pendulum | No tilt; routes as crossfading panels | Bigger, slower ring, hit window ≥ 700 ms (else ≥ 400 ms) |
+| Verb | DECLINE! | Stack, then Swap (HUD key hint) | ROLL!, then SEAL! | CATCH! |
+| Controls | Click the small orange ✕ of a card, or `Enter` (declines the top card) | One input: a click or tap anywhere, or `Enter`, drops the hovering biscuit on the beat; in the dare the same input swaps the gold one in | Click the die (or `Enter`), then click the napkin (or `Enter`) | Click or `Enter` while the key is inside the shrinking ring |
+| Principle | Your time is yours; it is taken in small pieces called "saved"; saying no keeps it (Momo) | Each block fits the one before (one colour band per joint); change an old one and everything after it breaks; everyone keeps a copy, so a fake is caught by comparing (don't trust, verify) | Your name is a key pair you make yourself (stone = secret key, seal = npub); you seal your own note; hands (relays) only pass it on; one can refuse, a change breaks the seal, another delivers; never lend the stone | You hold your own key |
+| Funny failure | Accept everything: the clock jumps, the haze thickens, "Accepted. Accepted. Accepted."; the lunch card's ✕ dodges the cursor once | No miss state: an off-beat drop lands crooked; the swap makes the tower slide apart, the whole cabin holds up its copies ("NOPE."), and the neighbour shrugs "Worth a try." if he cheated himself | Clicking "OK" on the bank's napkin gives the same gag as ignoring it (the neighbour's hand slaps it away); the trolley refuses, a forger's "gn" cracks a seal | Too early or too late: PLINK into Gigi's espresso, "Self-custody takes practice." |
+| Auto-solution | An untouched card accepts itself after 2.2 s; all 8 cards resolve within 12 s | After 2 s idle the neighbour drops on every beat; 3 s after the dare he swaps himself | After 3 s idle the neighbour's hand rolls and stamps; the window route always delivers | The player catches at the end of the window, as in v1 |
+| Length (play + result) | max 12 s (typical 9.5) + 4 s | 7.5 s pre-roll + max 10 s (typical 8.5) + 10.75 s | max 11.5 s (typical 9.5) + 10.5 s, set up by `s14a` (9 s) | 2.2 s pre-roll inside max 8 s (typical 6.5) + 5 s |
+| Text share during play | 0 % | 15 % | 39 % | 39 % |
+| Result (default) | Declined cards n = 0..8, kept minutes = 30 × n (default 0) | Tower height (always 10, rebuilt); perfect hits and who cheated stay in the final state | Seal glyph from a throwaway seed (default glyph), "gm" delivered | Hit or miss (default hit) |
+| Comes back | Grey Gentlemen paler in `s09` and `s11`; n orange hour flowers on the flat's windowsill (assumption) | The ten clicks under the shade (`s14`); the tower survives the crosswind, its joints flash at the steepest lean (`s16`); the raised hands return as the clap (`s19`); a barbecue callback (assumption) | Gigi's sign (`s22`); later the player's seal on fridge notes (GAME-DESIGN §8) | After a miss a coffee stain until Monday, the running gag of GAME-DESIGN §8 (assumption) |
+| Reduced motion | The ✕ never dodges; a "mandatory" stamp instead | Slower beat (0.85 s), a fading dot instead of the ring, no hop, cuts instead of camera moves, the cascade flat in 0.8 s | No tilt; routes as crossfading panels | Bigger, slower ring, hit window ≥ 700 ms (else ≥ 400 ms) |
 
 ## 6 Comic style
 
@@ -1327,7 +1329,7 @@ Handover B of v1 stays (control passes at the Funchal town edge, never taken bac
 | `card` (new) | studio, DOM only | The riddle page `c00`; stays visible, frozen, under any later hold. No 3D, no `waitAll`. |
 | `office` | studio | Comic pass; three Grey Gentlemen (fade parameter); plaque, poster, ceiling haze; ledger; wall switch "VOICE" and the balloon's off state; monitor pages suspended, IT notice, calendar, auto reply; pizza and roller cutter (still for `s13`); printer and zine; badge reader; scarf colleague; lift interior; split and strip panels; camera table keyed by shot id; flash limit in shot 1; lift cue relative to the shot end. |
 | `packing` | studio | `keepOrange`; PACK! animated in 3D (`s10`, no input): the things fly in, the lid says nope, the player drops onto it; tape, cable tail and bat handle. |
-| `cabin` | studio | Neighbour v2 and his ellipsis in `s11b`; grey passenger in 2C with fade; bowler and cigar insert; speaker-grille anchor; tray close-up camera; brochure and safety-card insert; biscuits drawn in 2D during `mg3`, 3D tower of 10 after; standing pose (`s19b`); camera table keyed by shot id; route fallbacks for new cabin ids. Round 15: a real single-aisle interior and seated crowd figures (13.3). |
+| `cabin` | studio | Neighbour v2 and his ellipsis in `s11b`; grey passenger in 2C with fade; bowler and cigar insert; speaker-grille anchor; tray close-up camera; brochure and safety-card insert; STACK in 3D from the game state (`cabin/stack-pose.ts`: jam/dough/icing biscuits, 25 tin lids with the copies, the b-word jar), 3D tower of 10 after; standing pose (`s19b`); camera table keyed by shot id; route fallbacks for new cabin ids. Round 15: a real single-aisle interior and seated crowd figures (13.3). |
 | `zine` (new) | studio, DOM pages over the blurred cabin | Pages `z0` to `z6` as shots with click-advance; back cover reused in `s09b`; viewer exported for later. |
 | `approach` | world | Balloon anchors on the airliner; the collage chosen at the start of `s16`, the `s17` view pre-warmed; magnifier art for `s15`. |
 | `arrival` | world | Act time from the timeline, beats on shot-local time; orange suitcase with tape, cable tail and bat handle; bowler on the belt; DOM frame break at the doors; Gigi's sign with the player's glyph; node box [F]; antenna insert; watch fob insert; `mg5` ring; quote and dissolve in `s26`/`s26b`. |
@@ -1348,7 +1350,7 @@ rebuild (`ARRIVAL_START_S`, `arrival/script.ts:7`).
 | Grey Gentleman | `builder.glb` variant, grey and faceless; bowler, briefcase and a cigar rolled from a calendar page made procedurally; fade parameter | no new model file | Book description only, our style |
 | Neighbour v2 | `builder.glb` variant: orange hoodie tint, small purple ostrich patch (own drawing), paper pirate hat folded from an old zine, biscuit tin, sticker laptop ("14 agents running", "web 5"), T-shirt print | textures < 100 KB | Resembles no real person; not the week 6 tycoon |
 | Office props | Boxes and canvas textures (plaque, poster, haze planes, switch, monitor pages, pizza in one draw call, roller cutter, printer, zine object, badge reader, scarf) | ≤ 200 KB | The office stays the first set; `builder.glb` (2.12 MB) already exceeds the v1 office budget of 2 MB |
-| Minigame and insert art | 2D canvas drawings in ink style (cards, hour flowers, clock inset, biscuits with notches and five copy trays, die, seal stone, napkins, three route strips, hands, key ring) | in code, ≤ 300 KB if raster | Deterministic, no physics |
+| Minigame and insert art | 2D canvas drawings in ink style (cards, hour flowers, clock inset, die, seal stone, napkins, three route strips, hands, key ring) | in code, ≤ 300 KB if raster | Deterministic, no physics |
 | Zine pages | 8 raster pages, one style (9.3) | ≤ 1.5 MB WebP | Text overlaid live from `lines.ts` |
 | Magnifier insets | Drawn ship for `s15` and `s26b` | ≤ 150 KB | No second live render |
 | Arrival props | Suitcase `0x4f6f8f` → `0xd8742a` with tape, cable tail, bat handle; bowler on the belt; cardboard sign (canvas glyph); node box [F]; antenna insert; watch fob | small | `arrival/props.ts` only after round 5 has committed |
