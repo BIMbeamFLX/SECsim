@@ -41,6 +41,7 @@ describe('station and car park facades', () => {
     expect(isStation(box({ kind: 'service' }))).toBe(false);
     expect(isStation(box({ kind: 'service', name: '  ' }))).toBe(false);
     expect(isStation(box({ kind: 'shed', name: 'Funchal' }))).toBe(false);
+    expect(isStation(box({ kind: 'service', name: 'Subestação Virtudes' }))).toBe(false);
   });
 
   it('glazes a station and leaves an unnamed service block blank', () => {
@@ -66,17 +67,20 @@ describe('station and car park facades', () => {
 describe('ground cover keeps off paving', () => {
   it('knows what the terrain shader paves', () => {
     const { Urban, Scrub, Unknown, Grass, Farmland, Forest } = Landcover;
-    expect(isPavedGround(Urban, 40, URBAN_TUFT_BUILT_UP_MAX)).toBe(true);
-    expect(isPavedGround(Urban, 40, 0.05)).toBe(false);
-    expect(isPavedGround(Urban, QUAY_TUFT_MAX_M.urban - 1, 0)).toBe(true);
-    expect(isPavedGround(Scrub, QUAY_TUFT_MAX_M.scrub - 1, 0)).toBe(true);
-    expect(isPavedGround(Unknown, 5, 0)).toBe(true);
-    expect(isPavedGround(Scrub, 300, 0)).toBe(false);
-    expect(isPavedGround(Scrub, 300, VERGE_TUFT_BUILT_UP_MAX)).toBe(true);
-    expect(isPavedGround(Grass, 3, 0)).toBe(false);
-    expect(isPavedGround(Grass, 30, VERGE_TUFT_BUILT_UP_MAX)).toBe(true);
-    expect(isPavedGround(Farmland, 30, 0.2)).toBe(false);
-    expect(isPavedGround(Forest, 30, 1)).toBe(false);
+    expect(isPavedGround(Urban, 40, URBAN_TUFT_BUILT_UP_MAX, 0)).toBe(true);
+    expect(isPavedGround(Urban, 40, 0.05, 0)).toBe(false);
+    expect(isPavedGround(Urban, QUAY_TUFT_MAX_M.urban - 1, 0, 0)).toBe(true);
+    expect(isPavedGround(Scrub, QUAY_TUFT_MAX_M.scrub - 1, 0, 0)).toBe(true);
+    expect(isPavedGround(Unknown, 5, 0, 0)).toBe(true);
+    expect(isPavedGround(Scrub, 300, 0, 0)).toBe(false);
+    expect(isPavedGround(Scrub, 300, 0, VERGE_TUFT_BUILT_UP_MAX)).toBe(true);
+    expect(isPavedGround(Grass, 3, 0, 0)).toBe(false);
+    expect(isPavedGround(Grass, 30, 0, VERGE_TUFT_BUILT_UP_MAX)).toBe(true);
+    expect(isPavedGround(Farmland, 30, 0.2, 0.2)).toBe(false);
+    expect(isPavedGround(Forest, 30, 1, 1)).toBe(false);
+    // A lawn between large buildings is built up but not paved: only its verge paves it.
+    expect(isPavedGround(Grass, 30, 0.7, 0)).toBe(false);
+    expect(isPavedGround(Scrub, 300, 0.7, 0)).toBe(false);
   });
 
   it('grows tufts on open grass and none on a road verge', () => {
@@ -90,7 +94,8 @@ describe('ground cover keeps off paving', () => {
     });
     const open = tuftsAround(grid, occupancy, 0, 0, 30, 1.2, 3, 5000, true, () => 0);
     expect(open.length).toBeGreaterThan(100);
-    const verge = tuftsAround(grid, occupancy, 0, 0, 30, 1.2, 3, 5000, true, () => 0.9);
+    const verge = tuftsAround(grid, occupancy, 0, 0, 30, 1.2, 3, 5000, true, () => 0.9,
+      () => 0.9);
     expect(verge).toHaveLength(0);
   });
 });

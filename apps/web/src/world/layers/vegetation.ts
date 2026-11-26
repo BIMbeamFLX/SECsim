@@ -33,7 +33,7 @@ import {
   type ImpostorField,
 } from './vegetation/impostor';
 import { createFoliageMaterial, createFoliageUniforms } from './vegetation/material';
-import { createBuiltUpSampler } from './terrain/maps';
+import { createBuiltUpSampler, createVergeSampler } from './terrain/maps';
 import { occupancyOf } from './vegetation/occupancy';
 import {
   countBySpecies,
@@ -257,6 +257,7 @@ export function createVegetationLayer(): Layer {
         settings.tuftSpacingM,
         seed,
         createBuiltUpSampler(ctx.grid, ctx.data.buildings),
+        createVergeSampler(ctx.grid),
       );
       uniforms.uSecFade.value.set(settings.tuftRadiusM * 0.6, settings.tuftRadiusM, 0);
       uniforms.uSecImpostor.value.set(settings.midM, settings.farPerMetre, ctx.settings.lod.farM);

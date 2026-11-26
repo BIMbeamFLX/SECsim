@@ -219,12 +219,16 @@ const PITCHED_TAGS = new Set([
 /** Kinds OSM uses for the buildings of cable car, bus and ferry stations. */
 const STATION_KINDS = new Set(['service', 'transportation', 'train_station']);
 
+/** Named service buildings that are plant, not stations (electrical substations). */
+const PLANT_NAME = /subesta|substation/i;
+
 /**
  * Whether a building is a public station: a named service building. The valley and summit
- * stations of the cable cars are mapped this way; unnamed ones stay sheds.
+ * stations of the cable cars are mapped this way; unnamed ones and plant stay sheds.
  */
 export function isStation(building: Building): boolean {
-  return STATION_KINDS.has(building.kind) && Boolean(building.name?.trim());
+  const name = building.name?.trim();
+  return STATION_KINDS.has(building.kind) && Boolean(name) && !PLANT_NAME.test(name ?? '');
 }
 
 const HEX_COLOUR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;

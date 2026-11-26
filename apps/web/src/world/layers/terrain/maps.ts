@@ -169,12 +169,9 @@ export function builtUpShare(grid: HeightGrid, buildings: Footprints = []): Floa
   return share;
 }
 
-/** Bilinear sampler of builtUpShare at local (x, z). */
-export function createBuiltUpSampler(
-  grid: HeightGrid,
-  buildings: Footprints = [],
-): (x: number, z: number) => number {
-  const share = builtUpShare(grid, buildings);
+/** Bilinear sampler of a per-node share at local (x, z). */
+function shareSampler(grid: HeightGrid, share: ArrayLike<number>,
+  scale = 1): (x: number, z: number) => number {
   return (x, z) => {
     const u = Math.min(Math.max((x + grid.sizeX / 2) / grid.cellX, 0), grid.cols - 1);
     const v = Math.min(Math.max((z + grid.sizeZ / 2) / grid.cellZ, 0), grid.rows - 1);
@@ -185,8 +182,27 @@ export function createBuiltUpSampler(
     const north = share[base] + (share[base + 1] - share[base]) * fx;
     const south =
       share[base + grid.cols] + (share[base + grid.cols + 1] - share[base + grid.cols]) * fx;
-    return north + (south - north) * (v - row);
+    return (north + (south - north) * (v - row)) * scale;
   };
+}
+
+/** Bilinear sampler of builtUpShare at local (x, z). */
+export function createBuiltUpSampler(
+  grid: HeightGrid,
+  buildings: Footprints = [],
+): (x: number, z: number) => number {
+  return shareSampler(grid, builtUpShare(grid, buildings));
+}
+
+/**
+ * Sampler of the paved share of graded road verges alone at local (x, z), 0..1: mapped green
+ * is paved by its verge only, never by the buildings around it (see splat maps below).
+ */
+export function createVergeSampler(grid: HeightGrid): (x: number, z: number) => number {
+  const mask = grid.roadmask;
+  if (!mask) return () => 0;
+  const weight = shareSampler(grid, mask, 1 / 255);
+  return (x, z) => vergeCover(weight(x, z));
 }
 
 function smoothstep(edge0: number, edge1: number, value: number): number {

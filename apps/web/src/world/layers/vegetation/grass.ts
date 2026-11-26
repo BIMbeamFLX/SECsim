@@ -95,7 +95,7 @@ export const URBAN_TUFT_CLEARANCE_M = 3;
 export const URBAN_TUFT_BUILT_UP_MAX = 0.25;
 
 /**
- * Built-up share from which the verge of a graded road is paved even on mapped green: the
+ * Verge share from which the verge of a graded road is paved even on mapped green: the
  * terrain maps hand grass, farmland and scrub next to a road over to the town ground
  * (terrain/maps.ts, VERGE_TAKES) and the shader snaps that to paving at about 0.55.
  */
@@ -107,17 +107,19 @@ export const QUAY_TUFT_MAX_M = { urban: 7.5, scrub: 11 } as const;
  * Whether the terrain shader paves this ground, whatever a mapped park or flowerbed says: town
  * ground among buildings, the verges of graded roads, and low land at the waterfront that the
  * raster knows as town or as unmapped scrub (quays, the promenade). Nothing grows out of
- * paving.
+ * paving. builtUp counts buildings and verges and paves town ground only; mapped green is
+ * paved by its road verge alone, so a lawn between large buildings keeps its tufts.
  */
-export function isPavedGround(cover: number, heightM: number, builtUp: number): boolean {
+export function isPavedGround(cover: number, heightM: number, builtUp: number,
+  verge: number): boolean {
   if (cover === Landcover.Urban) {
     return builtUp >= URBAN_TUFT_BUILT_UP_MAX || heightM < QUAY_TUFT_MAX_M.urban;
   }
   if (cover === Landcover.Scrub || cover === Landcover.Unknown) {
-    return heightM < QUAY_TUFT_MAX_M.scrub || builtUp >= VERGE_TUFT_BUILT_UP_MAX;
+    return heightM < QUAY_TUFT_MAX_M.scrub || verge >= VERGE_TUFT_BUILT_UP_MAX;
   }
   if (cover === Landcover.Grass || cover === Landcover.Farmland) {
-    return builtUp >= VERGE_TUFT_BUILT_UP_MAX;
+    return verge >= VERGE_TUFT_BUILT_UP_MAX;
   }
   return false;
 }
@@ -189,6 +191,7 @@ export function tuftsAround(
   limit: number,
   withFerns = true,
   builtUp?: (x: number, z: number) => number,
+  verge?: (x: number, z: number) => number,
 ): Tuft[] {
   const out: Tuft[] = [];
   const i0 = Math.floor((cx - radius) / spacing);
@@ -212,7 +215,8 @@ export function tuftsAround(
       if (occupancy.blocked(x, z, Occ.Road | Occ.Path | Occ.Building, clearance)) continue;
       const y = heightAt(grid, x, z);
       if (y < grid.seaLevel + 0.4) continue;
-      if (isPavedGround(cover, y - grid.seaLevel, builtUp ? builtUp(x, z) : 0)) continue;
+      if (isPavedGround(cover, y - grid.seaLevel, builtUp ? builtUp(x, z) : 0,
+        verge ? verge(x, z) : 0)) continue;
       const g = hashInt(h ^ 0x7f4a7c15);
       const k = hashInt(h ^ 0x3c6ef372);
       const light = 0.82 + 0.36 * ((g & 255) / 255);
@@ -314,6 +318,7 @@ export function createTuftField(
   spacing: number,
   seed: number,
   builtUp?: (x: number, z: number) => number,
+  verge?: (x: number, z: number) => number,
 ): TuftField {
   const capacity = Math.ceil((Math.PI * (radius + 4) ** 2) / (spacing * spacing));
   const object = new Group();
@@ -380,6 +385,7 @@ export function createTuftField(
         capacity,
         withFerns,
         builtUp,
+        verge,
       );
       for (const tuft of tufts) {
         const distance = Math.hypot(tuft.x - x, tuft.z - z);
