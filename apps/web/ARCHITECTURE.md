@@ -95,15 +95,24 @@ second, and it does so itself unless the player picks a tier.
   page between the two GPUs of a laptop.
 - **Render scale**: the scene pass and its passes render at 0.5 to 1.0 of the canvas edge
   (`PostPipeline.setRenderScale`), the final pass enlarges the image and sharpens it more the
-  smaller it was (`sharpenForScale`). `stepAutoQuality` is fed every frame interval: it
-  averages (0.4 s), steps down as soon as the load (frame time / 16.7 ms) passes 1.06 and up
-  when the predicted load of the larger image stays below 0.94 for 2 s. The headroom is read
-  from the frame time where the display does not cap it (load below 0.9); behind a 60 Hz
-  display it is unknown, so a step up is a try. A try that misses goes straight back. If the
-  old scale then holds, that scale is the ceiling and is tried again after a hold that doubles
-  with each miss (2 s to 64 s); if the old scale misses too, another program took the GPU and
-  nothing is learnt. Changes sit on a 0.05 grid (each reallocates the scene targets), hitches
-  above 100 ms are ignored, and nothing moves in the first 2 s after a start or a tier switch.
+  smaller it was (`sharpenForScale`). `stepAutoQuality` is fed every frame interval. Its load
+  is the median frame time of the last 0.8 s / 16.7 ms: single slow frames (CPU spikes,
+  garbage collection) do not count, since a smaller image does not fix them. It steps down as
+  soon as the load passes 1.06 and up when the predicted load of the larger image stays below
+  0.94 for 2 s, never sooner than 3 s after a step down. The headroom is read from the frame
+  time where the display does not cap it (load below 0.9); behind a 60 Hz display it is
+  unknown, so a step up is a try. A try that misses goes straight back. If the old scale then
+  holds, that scale is the ceiling and is tried again after a hold that doubles with each miss
+  (2 s to 64 s); if the old scale misses too, another program took the GPU and nothing is
+  learnt. Behind vsync a median of k display slots (the shortest recent frame) only says the
+  frame cost more than k - 1 slots, so such a miss is one step down, not a fall to the floor.
+  Changes sit on a 0.05 grid (each reallocates the scene targets), hitches above 100 ms are
+  ignored, and nothing moves in the first 2 s after a start or a tier switch.
+- **Discrete GPUs** (`autoQualityFor`): the floor is 0.85, and every step down is checked: if
+  the frames did not get at least half the predicted gain faster, they wait for the CPU
+  (streaming after a teleport), so the step is undone and none is tried again while the load
+  stays within 1.25 of that level (at most 15 s). Integrated GPUs skip the check: behind vsync
+  a real gain (28 to 22 ms) can show as no change (33 ms both).
 - **Tier step**: 6 s over budget at scale 0.5 asks for the next lower tier; 30 s at scale 1.0
   with a load below 0.4 for the next higher one. A tier that was left for being too slow is not
   tried again in the session (`nextAutoTier`), so two rebuilds never alternate.
@@ -111,7 +120,7 @@ second, and it does so itself unless the player picks a tier.
   `__secsim.setQuality(tier)` fix the tier at scale 1 and switch the automatic quality off;
   `Auto`, `?quality=auto` and `setQuality('auto')` switch it on again. `?scale=0.75` sets the
   scale of a fixed tier (measurements). `getState().render` reports `tier`, `auto`,
-  `renderScale`, `pixelRatio`, `gpu`, `gpuName` and the smoothed `frameMs`.
+  `renderScale`, `pixelRatio`, `gpu`, `gpuName` and the median `frameMs`.
 - **Integrated GPUs** also get a pixel budget of 1.4 megapixels before the scale
   (`pixelRatioFor`, `CONFIG.render.integratedMaxPixels`) and at most MSAA 2
   (`postSettingsFor`): MSAA 4 costs the Intel UHD about 7 ms a frame, MSAA 8 about 16.
@@ -143,6 +152,14 @@ waterfront / Old Town / Monte):
 | low, scale 1.0 | 1334 x 1000 | 15.1 / 18.0 / 17.0 / 16.6 | (under foreign load) |
 | low, scale 0.6 | 800 x 600 | 8.2 / 9.6 / 11.2 / 9.0 | 67 / 68 / 53 / 64 |
 | auto (low, settled scale) | 0.75 / 0.55 / 0.5 / 0.65 | 9.1 / 8.5 / 8.9 / 10.1 | 84 / 86 / 80 / 74 |
+| auto, median load, walking | 0.7 / 0.7 / 0.75 / 0.85 | 12.5 / 10.9 / 10.0 / 12.5 | 66 / 76 / 79 / 68 |
+
+The last row is the controller with the median load (20 s walking per place, others on the GPU
+below 1 %, fps as median): it no longer sits at 0.5 when only CPU spikes are slow. With vsync
+on, the frame time p95 stays at 17 to 21 ms in all four places, and the scale moves in single
+0.05 steps that follow the scene, no back and forth. On the RTX 4080 a forced CPU stall after a
+teleport (CPU throttled 6x for 10 s) took the old controller to 0.5 for about 16 s; now 0.85
+for about 2 s, then 1.0 again.
 
 On battery the laptop clocks the iGPU down by about half: the same build at scale 1.0 took
 22.5 / 31.2 ms (courtyard / Old Town, before: 31.1 / 34.1), and the automatic quality ends at
@@ -506,8 +523,9 @@ and toast and the warnings use the same tokens.
   The island stands still while it is open (the frame loop only redraws). It stays shut while
   the intro, the table or the lock-in own `Esc` (`menuBlocked` in `game.ts`). The quality chosen
   there (a tier or `auto`) is remembered (`secsim.quality.v2`); `?quality=` wins over it. With
-  nothing remembered the game decides itself (Automatic quality); version 1 of the key is
-  ignored, it dates from before that.
+  nothing remembered the game decides itself (Automatic quality). Version 1 of the key dates
+  from before that: a remembered `low` or `high` still counts, `medium` (the old default) hands
+  over to Auto.
 - **Attribution**: the play screen keeps the small "© OpenStreetMap contributors" chip (ODbL
   asks for a visible notice wherever the map shows); a click opens Credits, which holds the
   full line of `meta.sources`, the link to openstreetmap.org/copyright and `credits.json`.

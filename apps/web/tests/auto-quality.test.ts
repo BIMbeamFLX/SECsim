@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { parseUrlOptions } from '../src/debug';
 import {
   AUTO_QUALITY,
+  type AutoQualityConfig,
   type AutoQualityState,
+  autoQualityFor,
   autoStartTier,
   classifyGpu,
   createAutoQualityState,
@@ -39,6 +41,7 @@ function run(
   machine: Machine,
   seconds: number,
   start: AutoQualityState = createAutoQualityState(1),
+  config: AutoQualityConfig = AUTO_QUALITY,
 ): { state: AutoQualityState; scales: number[]; tiers: string[]; changes: number } {
   let state = start;
   const scales: number[] = [];
@@ -48,7 +51,7 @@ function run(
     const cost = frameCost(machine, state.scale);
     const vsync = machine.refreshHz > 0 ? 1000 / machine.refreshHz : 0;
     const frameMs = vsync > 0 ? Math.max(1, Math.ceil(cost / vsync - 1e-9)) * vsync : cost;
-    const step = stepAutoQuality(state, { frameMs });
+    const step = stepAutoQuality(state, { frameMs }, config);
     state = step.state;
     if (step.scaleChanged) changes += 1;
     if (step.tier) tiers.push(step.tier);
@@ -224,6 +227,76 @@ describe('render scale controller', () => {
     // 12 ms of 16.7 is fine for this tier, not room for the next.
     const busy: Machine = { fixedMs: 4, perScaleMs: 8, refreshHz: 0 };
     expect(run(busy, 90).tiers).toEqual([]);
+  });
+
+  it('keeps a discrete GPU sharp when the CPU makes the frames slow', () => {
+    const config = autoQualityFor('discrete');
+    expect(config.minScale).toBeGreaterThanOrEqual(0.85);
+    // Streaming after a teleport: 25 ms frames for 6 s that no render scale changes.
+    let state = run({ fixedMs: 3, perScaleMs: 4, refreshHz: 0 }, 10, createAutoQualityState(1, config), config).state;
+    const busy = run({ fixedMs: 25, perScaleMs: 0, refreshHz: 0 }, 6, state, config);
+    expect(Math.min(...busy.scales)).toBeGreaterThanOrEqual(config.minScale);
+    const belowFull = busy.scales.filter((scale) => scale < 1).length / busy.scales.length;
+    expect(belowFull).toBeLessThan(0.3);
+    expect(busy.state.scale).toBe(1);
+    expect(busy.changes).toBeLessThanOrEqual(2);
+    state = run({ fixedMs: 3, perScaleMs: 4, refreshHz: 0 }, 5, busy.state, config).state;
+    expect(state.scale).toBe(1);
+  });
+
+  it('still scales a discrete GPU down when the pixels are the cost', () => {
+    const config = autoQualityFor('discrete');
+    const heavy: Machine = { fixedMs: 3, perScaleMs: 17, refreshHz: 0 };
+    const { state } = run(heavy, 20, createAutoQualityState(1, config), config);
+    expect(state.scale).toBeLessThan(1);
+    expect(frameCost(heavy, state.scale)).toBeLessThan(AUTO_QUALITY.targetMs * 1.06);
+  });
+
+  it('rises from the floor when only CPU spikes are slow', () => {
+    // 8 ms of GPU at scale 0.5 and every fourth frame a 40 ms CPU spike: room for more pixels.
+    const igpu: Machine = { fixedMs: 4, perScaleMs: 16, refreshHz: 0 };
+    let state = createAutoQualityState(0.5);
+    let frame = 0;
+    for (let t = 0; t < 30000; ) {
+      const cost = frameCost(igpu, state.scale) + (frame++ % 4 === 3 ? 40 : 0);
+      state = stepAutoQuality(state, { frameMs: cost }).state;
+      t += cost;
+    }
+    expect(state.scale).toBeGreaterThanOrEqual(0.7);
+  });
+
+  it('does not pump behind vsync when frame times are mixed', () => {
+    // Near the edge of the slot, with jitter: some frames make 16.7 ms, some need two slots.
+    let seed = 7;
+    const noise = (): number => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
+    const machine = { fixedMs: 5, perScaleMs: 14 };
+    let state = run({ ...machine, refreshHz: 60 }, 20).state;
+    let changes = 0;
+    const scales: number[] = [];
+    for (let t = 0; t < 20000; ) {
+      const cost = frameCost({ ...machine, refreshHz: 60 }, state.scale) * (0.85 + 0.3 * noise());
+      const shown = Math.max(1, Math.ceil(cost / (1000 / 60) - 1e-9)) * (1000 / 60);
+      const step = stepAutoQuality(state, { frameMs: shown });
+      if (step.scaleChanged) changes += 1;
+      state = step.state;
+      scales.push(state.scale);
+      t += shown;
+    }
+    // A near miss behind vsync costs one step, not a fall to the floor and a long climb back.
+    expect(changes).toBeLessThanOrEqual(6);
+    expect(Math.max(...scales) - Math.min(...scales)).toBeLessThanOrEqual(
+      2 * AUTO_QUALITY.quantum + 1e-9,
+    );
+  });
+
+  it('takes no near-zero interval for the display slot', () => {
+    let state = createAutoQualityState(1);
+    state = stepAutoQuality(state, { frameMs: 0.2 }).state;
+    for (let i = 0; i < 30; i++) state = stepAutoQuality(state, { frameMs: 16.7 }).state;
+    expect(state.slotMs).toBeCloseTo(16.7, 1);
   });
 
   it('never returns to a tier it left for being too slow', () => {

@@ -55,19 +55,24 @@ export function menuReducer(state: MenuState, action: MenuAction): MenuState {
 }
 
 /** Storage keys of the settings. */
-/**
- * The tier chosen in the menu, or 'auto'. Version 2: version 1 came from before the automatic
- * quality, when Medium was the only way to see the default.
- */
+/** The tier chosen in the menu, or 'auto'. */
 export const QUALITY_KEY = 'secsim.quality.v2';
+/**
+ * The tier chosen before the automatic quality existed. Low and High there were deliberate
+ * choices and still count; Medium was the old default (picked only to undo another choice),
+ * so it hands over to Auto.
+ */
+export const LEGACY_QUALITY_KEY = 'secsim.quality.v1';
 /** The tier the automatic quality settled on, so the next start begins there. */
 export const AUTO_TIER_KEY = 'secsim.quality.auto.v1';
 export const STATS_KEY = 'secsim.hud.stats.v1';
 
-/** The quality tier the player chose in the menu; null if none or unreadable. */
+/** The quality tier the player chose in the menu; null for Auto, none or unreadable. */
 export function storedQuality(read: (key: string) => string | null = readStored): Quality | null {
   const value = read(QUALITY_KEY);
-  return isQuality(value) ? value : null;
+  if (value !== null) return isQuality(value) ? value : null;
+  const legacy = read(LEGACY_QUALITY_KEY);
+  return legacy === 'low' || legacy === 'high' ? legacy : null;
 }
 
 /** What the automatic quality last settled on, as "gpu class:tier"; null if nothing is stored. */

@@ -38,7 +38,9 @@ import { createInput, type InputState } from './player/input';
 import { markerGround, nearestWalkable, placeArrival } from './player/shore';
 import { anisotropyFor, raiseAnisotropy } from './render/anisotropy';
 import {
+  autoQualityFor,
   createAutoQualityState,
+  type AutoQualityState,
   type GpuClass,
   nextAutoTier,
   pixelRatioFor,
@@ -110,7 +112,7 @@ export interface GameState {
     gpu: GpuClass;
     /** Unmasked renderer string, '' if hidden. */
     gpuName: string;
-    /** Smoothed frame interval the automatic quality sees, ms; 0 while it is off. */
+    /** Median frame interval the automatic quality sees, ms; 0 while it is off. */
     frameMs: number;
   };
   /** Names of the layers that are loaded, in update order. */
@@ -654,7 +656,12 @@ export async function createGame(
   const startScale = (): number => (integrated ? CONFIG.render.integratedStartScale : 1);
   /** Scale of a fixed tier: 1 unless the address asked for another. */
   const fixedScale = Number.isFinite(options.renderScale) ? (options.renderScale ?? 1) : 1;
-  let autoState = createAutoQualityState(auto ? startScale() : fixedScale);
+  /** Tunables of the automatic quality for this class of GPU. */
+  const autoConfig = autoQualityFor(gpu.gpu);
+  /** Fresh controller state: the class's floor in auto, any ?scale for a fixed tier. */
+  const freshAutoState = (): AutoQualityState =>
+    auto ? createAutoQualityState(startScale(), autoConfig) : createAutoQualityState(fixedScale);
+  let autoState = freshAutoState();
   /** Tiers the automatic quality left because they were too slow here. */
   const tooSlow = new Set<Quality>();
   post.setRenderScale(autoState.scale);
@@ -778,7 +785,7 @@ export async function createGame(
 
   /** Feed one frame interval to the automatic quality and apply what it decides. */
   function adaptQuality(frameMs: number): void {
-    const step = stepAutoQuality(autoState, { frameMs });
+    const step = stepAutoQuality(autoState, { frameMs }, autoConfig);
     autoState = step.state;
     if (step.scaleChanged) post.setRenderScale(autoState.scale);
     if (!step.tier) return;
@@ -819,7 +826,7 @@ export async function createGame(
         await buildLayers();
         post.dispose();
         post = createPostPipeline(renderer, scene, camera, postTier(quality));
-        autoState = createAutoQualityState(auto ? startScale() : fixedScale);
+        autoState = freshAutoState();
         post.setRenderScale(autoState.scale);
         await warmUp();
       } finally {
@@ -1035,7 +1042,7 @@ export async function createGame(
       if (on === auto) return;
       auto = on;
       tooSlow.clear();
-      autoState = createAutoQualityState(on ? startScale() : fixedScale);
+      autoState = freshAutoState();
       post.setRenderScale(autoState.scale);
     },
     prepareQuality,

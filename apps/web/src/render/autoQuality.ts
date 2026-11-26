@@ -61,8 +61,19 @@ export interface AutoQualityConfig {
   maxScale: number;
   /** Grid of the render scale: every change reallocates the scene targets. */
   quantum: number;
-  /** Time constant of the frame time average, seconds. */
-  smoothingS: number;
+  /**
+   * Length of the window of frame intervals whose median is the load, seconds. The median
+   * ignores single slow frames (a CPU spike, a garbage collection), which a smaller image does
+   * not fix, and does not flip on every frame when vsync mixes one- and two-slot frames.
+   */
+  windowS: number;
+  /** Shortest filled window a decision needs, seconds. */
+  minWindowS: number;
+  /**
+   * Growth per second of the remembered shortest frame interval (the display slot behind
+   * vsync), so it follows a display that changes its rate.
+   */
+  slotDriftPerS: number;
   /** Load (frame time / target) above which the scale goes down. */
   downAt: number;
   /** A step up must predict a load below this. */
@@ -83,6 +94,8 @@ export interface AutoQualityConfig {
   warmupS: number;
   /** A step down this soon after a step up counts as a failed step up, seconds. */
   failWindowS: number;
+  /** No step up this soon after a step down, seconds: the sharpness does not pump. */
+  afterDownS: number;
   /** Seconds at the smallest scale over budget before the tier steps down. */
   tierDownAfterS: number;
   /** Seconds at the largest scale with load below tierUpBelow before the tier steps up. */
@@ -103,6 +116,18 @@ export interface AutoQualityConfig {
    * this share of what it was when the step failed: the scene got lighter.
    */
   lighterBelow: number;
+  /**
+   * Check that a step down made the frames faster, and go back if not: the frames then wait for
+   * the CPU (streaming after a teleport), not for the pixels. Off where vsync can hide a real
+   * gain (a 28 ms and a 22 ms frame both show as 33 ms), that is on integrated GPUs.
+   */
+  judgeDown: boolean;
+  /** Share of the predicted drop of the frame time a step down must deliver to count. */
+  judgeShare: number;
+  /** While the load stays below this multiple of the load a step down did not help, no new one. */
+  stuckBand: number;
+  /** Seconds after which a step down that did not help may be tried again. */
+  stuckForS: number;
 }
 
 export const AUTO_QUALITY: AutoQualityConfig = {
@@ -110,7 +135,9 @@ export const AUTO_QUALITY: AutoQualityConfig = {
   minScale: 0.5,
   maxScale: 1,
   quantum: 0.05,
-  smoothingS: 0.4,
+  windowS: 0.8,
+  minWindowS: 0.4,
+  slotDriftPerS: 0.05,
   downAt: 1.06,
   upBelow: 0.94,
   uncappedBelow: 0.9,
@@ -119,6 +146,7 @@ export const AUTO_QUALITY: AutoQualityConfig = {
   upHoldMaxS: 64,
   warmupS: 2,
   failWindowS: 4,
+  afterDownS: 3,
   tierDownAfterS: 6,
   tierUpAfterS: 30,
   tierUpBelow: 0.4,
@@ -126,17 +154,35 @@ export const AUTO_QUALITY: AutoQualityConfig = {
   fixedShare: 0.35,
   clearBelow: 0.8,
   lighterBelow: 0.75,
+  judgeDown: false,
+  judgeShare: 0.5,
+  stuckBand: 1.25,
+  stuckForS: 15,
 };
+
+/**
+ * Tunables for a class of GPU. A discrete GPU almost never waits for the pixels at this size,
+ * so its slow frames come from the CPU: it keeps a sharp floor and checks each step down.
+ */
+export function autoQualityFor(gpu: GpuClass): AutoQualityConfig {
+  return gpu === 'discrete' ? { ...AUTO_QUALITY, minScale: 0.85, judgeDown: true } : AUTO_QUALITY;
+}
 
 /** State of the automatic quality between frames. */
 export interface AutoQualityState {
   /** Render scale in use, on the quantum grid. */
   scale: number;
-  /** Smoothed frame interval, milliseconds; 0 until the first sample. */
+  /** Median frame interval of the window, milliseconds; 0 while the window is empty. */
   frameMs: number;
+  /** Recent frame intervals at this scale, oldest first, milliseconds. */
+  window: number[];
+  /** Sum of window, milliseconds. */
+  windowMs: number;
+  /** Shortest recent frame interval, kept across scale changes, milliseconds; 0 = none yet. */
+  slotMs: number;
   /** Seconds since the last scale change. */
   sinceChangeS: number;
-  /** +1 if the last change went up, -1 down, 0 none yet. */
+  /** +1 if the last change went up, -1 down, 0 none yet (or the undo of a useless step down). */
   lastChange: number;
   /** Seconds the load has allowed a step up without a break. */
   upReadyS: number;
@@ -156,6 +202,14 @@ export interface AutoQualityState {
   floorS: number;
   /** Seconds with large headroom at the largest scale. */
   headroomS: number;
+  /** Scale a step down came from while its effect is not judged yet; 0 = none. */
+  downFrom: number;
+  /** Load just before that step down. */
+  downLoad: number;
+  /** Load at which a step down did not make the frames faster; 0 = none. */
+  stuckLoad: number;
+  /** Seconds since stuckLoad was set. */
+  stuckS: number;
 }
 
 /** One measured frame. */
@@ -181,6 +235,9 @@ export function createAutoQualityState(
   return {
     scale: quantizeScale(scale, config),
     frameMs: 0,
+    window: [],
+    windowMs: 0,
+    slotMs: 0,
     sinceChangeS: config.cooldownS - config.warmupS,
     lastChange: 0,
     upReadyS: 0,
@@ -192,6 +249,10 @@ export function createAutoQualityState(
     failedLoad: 0,
     floorS: 0,
     headroomS: 0,
+    downFrom: 0,
+    downLoad: 0,
+    stuckLoad: 0,
+    stuckS: 0,
   };
 }
 
@@ -202,15 +263,27 @@ export function quantizeScale(scale: number, config: AutoQualityConfig = AUTO_QU
   return Math.min(config.maxScale, +(config.minScale + steps * config.quantum).toFixed(4));
 }
 
+/** Shortest frame interval taken as a display slot, ms: no display refreshes above 360 Hz. */
+const MIN_SLOT_MS = 2.5;
+
+/** Median of a non-empty list. */
+function median(values: readonly number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = sorted.length >> 1;
+  return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
 /**
- * Feed one frame. The scale goes down as soon as the smoothed frame time misses the target, and
- * up only after the load has left room for the larger image for a while: by the frame time
- * where the display does not cap it, else by trying. A step up that misses goes straight back.
- * If the old scale then holds, the step was the cause: that scale becomes the ceiling and is
- * tried again after a hold that doubles with every miss (the limit of the machine, or a display
- * whose frame pacing turns a near miss into half the rate). If the old scale misses too, another
- * program took the GPU: nothing is learnt from it. The dead band between downAt and upBelow
- * keeps the scale from swinging.
+ * Feed one frame. The load is the median frame interval of a short window. The scale goes down
+ * as soon as it misses the target, and up only after the load has left room for the larger
+ * image for a while: by the frame time where the display does not cap it, else by trying. A
+ * step up that misses goes straight back. If the old scale then holds, the step was the cause:
+ * that scale becomes the ceiling and is tried again after a hold that doubles with every miss
+ * (the limit of the machine, or a display whose frame pacing turns a near miss into half the
+ * rate). If the old scale misses too, another program took the GPU: nothing is learnt from it.
+ * Where judgeDown is on, a step down that does not make the frames faster is undone, and no new
+ * one is tried while the load stays where it was. The dead band between downAt and upBelow and
+ * the pause after a step down keep the scale from swinging.
  */
 export function stepAutoQuality(
   previous: AutoQualityState,
@@ -223,16 +296,29 @@ export function stepAutoQuality(
     return { state, scaleChanged: false, tier: null };
   }
   const dt = raw / 1000;
-  const blend = state.frameMs === 0 ? 1 : 1 - Math.exp(-dt / config.smoothingS);
-  state.frameMs += (raw - state.frameMs) * blend;
+  const window = [...previous.window, raw];
+  let windowMs = previous.windowMs + raw;
+  while (window.length > 1 && windowMs - window[0] >= config.windowS * 1000) {
+    windowMs -= window.shift() ?? 0;
+  }
+  state.window = window;
+  state.windowMs = windowMs;
+  state.frameMs = median(window);
+  // Two callbacks in one display slot (after a long task) are no slot of their own.
+  if (raw >= MIN_SLOT_MS) {
+    const drifted = state.slotMs * (1 + dt * config.slotDriftPerS);
+    state.slotMs = state.slotMs === 0 ? raw : Math.min(raw, drifted);
+  }
   state.sinceChangeS += dt;
 
   const frameLoad = state.frameMs / config.targetMs;
-  const over = frameLoad > config.downAt;
+  const filled = windowMs >= config.minWindowS * 1000;
+  const over = filled && frameLoad > config.downAt;
   // Room to grow is known only where nothing caps the frame time.
-  const load = frameLoad < config.uncappedBelow ? frameLoad : null;
+  const load = filled && frameLoad < config.uncappedBelow ? frameLoad : null;
   const atMin = state.scale <= config.minScale + 1e-6;
   const atMax = state.scale >= config.maxScale - 1e-6;
+  const cost = (scale: number): number => config.fixedShare + scale * scale;
 
   state.floorS = over && atMin ? state.floorS + dt : 0;
   const roomy = atMax && load !== null && load < config.tierUpBelow;
@@ -246,7 +332,17 @@ export function stepAutoQuality(
     state.headroomS = 0;
   }
 
-  const settled = state.sinceChangeS >= config.cooldownS;
+  if (state.stuckLoad > 0) {
+    state.stuckS += dt;
+    const recovered = filled && !over;
+    const heavier = filled && frameLoad > state.stuckLoad * config.stuckBand;
+    if (recovered || heavier || state.stuckS >= config.stuckForS) {
+      state.stuckLoad = 0;
+      state.stuckS = 0;
+    }
+  }
+
+  const settled = state.sinceChangeS >= config.cooldownS && filled;
   if (settled && state.suspect > 0) {
     if (over) {
       // Back at the scale that held before and still too slow: the load came from outside.
@@ -263,18 +359,35 @@ export function stepAutoQuality(
 
   let next = state.scale;
   let failed = false;
-  if (settled) {
-    if (over && !atMin) {
+  let undone = false;
+  if (settled && state.downFrom > 0) {
+    // Did the smaller image make the frames faster? Less than half the expected gain: no.
+    const gain = 1 - frameLoad / state.downLoad;
+    const expected = 1 - cost(state.scale) / cost(state.downFrom);
+    if (gain < config.judgeShare * expected) {
+      next = state.downFrom;
+      undone = true;
+      state.stuckLoad = state.downLoad;
+      state.stuckS = 0;
+    }
+    state.downFrom = 0;
+  }
+  if (settled && !undone) {
+    if (over && !atMin && state.stuckLoad === 0) {
       failed = state.lastChange > 0 && state.sinceChangeS < config.failWindowS;
       // A failed step goes back to where it came from, whatever the frame pacing made of the
       // miss. Otherwise by the load; cost follows the pixels only in part, so this lands low.
-      next = failed
-        ? state.fallback
-        : quantizeScale(state.scale * Math.max(0.8, Math.sqrt(1 / frameLoad)) - 1e-6, config);
+      // Behind vsync a frame of k display slots only says it cost more than k - 1 of them:
+      // a 33 ms median at 60 Hz is a near miss, worth one step, not a fifth of the pixels.
+      const slots = state.slotMs > 0 ? state.frameMs / state.slotMs : 0;
+      const k = Math.round(slots);
+      const quantised = k >= 2 && k <= 4 && Math.abs(slots - k) < 0.04 * k;
+      const known = quantised ? ((k - 1) * state.slotMs) / config.targetMs : frameLoad;
+      const factor = Math.max(0.8, Math.sqrt(1 / Math.max(known, 1)));
+      next = failed ? state.fallback : quantizeScale(state.scale * factor - 1e-6, config);
       if (next >= state.scale) next = quantizeScale(state.scale - config.quantum, config);
     } else if (!over && !atMax) {
-      const grow = (to: number): number =>
-        (config.fixedShare + to * to) / (config.fixedShare + state.scale ** 2);
+      const grow = (to: number): number => cost(to) / cost(state.scale);
       let up = quantizeScale(state.scale + config.quantum, config);
       // Two steps at once where even that leaves clear headroom: fewer reallocations.
       const up2 = quantizeScale(state.scale + 2 * config.quantum, config);
@@ -282,7 +395,8 @@ export function stepAutoQuality(
       const predicted = load === null ? null : load * grow(up);
       // Without a reading of the headroom a step is a try; it needs a steady frame time.
       const allowed = predicted === null ? frameLoad < 1.03 : predicted < config.upBelow;
-      state.upReadyS = allowed ? state.upReadyS + dt : 0;
+      const calm = state.lastChange >= 0 || state.sinceChangeS >= config.afterDownS;
+      state.upReadyS = allowed && calm ? state.upReadyS + dt : 0;
       // The ceiling is tried again only after its hold, unless the load has dropped so far
       // that the old failure says nothing any more.
       const lighter =
@@ -309,16 +423,23 @@ export function stepAutoQuality(
   if (scaleChanged) {
     const wentUp = next > state.scale;
     if (failed) state.suspect = state.scale;
-    if (wentUp) state.fallback = state.scale;
-    state.lastChange = wentUp ? 1 : -1;
+    if (wentUp && !undone) state.fallback = state.scale;
+    if (!wentUp && !failed && config.judgeDown) {
+      state.downFrom = state.scale;
+      state.downLoad = frameLoad;
+    }
+    state.lastChange = undone ? 0 : wentUp ? 1 : -1;
     state.scale = next;
     state.sinceChangeS = 0;
     state.upReadyS = 0;
-    // The average belongs to the old scale; restart it so the next decision sees the new one.
+    // The window belongs to the old scale; restart it so the next decision sees the new one.
+    state.window = [];
+    state.windowMs = 0;
     state.frameMs = 0;
   }
   return { state, scaleChanged, tier };
 }
+
 
 /** The neighbouring tier in a direction, or null at the end of the list. */
 export function neighbourTier(quality: Quality, direction: 'down' | 'up'): Quality | null {
