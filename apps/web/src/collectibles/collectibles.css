@@ -76,12 +76,19 @@
 .cl-card-head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
   font-size: var(--ui-fs-l);
 }
 
 .cl-icon {
   display: grid;
+  flex: none;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: 1.5px solid var(--ui-orange);
+  border-radius: var(--ui-radius-s);
+  background: var(--ui-orange-soft);
   color: var(--ui-orange);
 }
 

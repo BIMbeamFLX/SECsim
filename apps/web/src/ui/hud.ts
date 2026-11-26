@@ -19,6 +19,7 @@ import {
   type MenuTab,
   STATS_KEY,
 } from './menu';
+import { icon } from './icons';
 import type { HudSlot } from './slots';
 
 /** A point on the ground, local metres. */
@@ -85,15 +86,6 @@ export const HUD_KEYS = {
 
 const OSM_CREDIT = '© OpenStreetMap contributors';
 const UPDATE_INTERVAL_MS = 200;
-
-/** Compass needle, pointing up; the chip turns it towards the goal. */
-const NEEDLE_ICON =
-  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 17 17l-5-2.6L7 17z" ' +
-  'fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>';
-
-const MENU_ICON =
-  '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16' +
-  'M4 17h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
 
 /** Nearest location to (x, z) with its distance in metres, or null without locations. */
 export function nearestLocation(
@@ -214,24 +206,28 @@ export function createHud(
 
   const goal = el('div', 'hud-panel hud-goal', topLeft);
   const compass = el('div', 'hud-compass', goal);
-  compass.innerHTML = NEEDLE_ICON;
-  const needle = compass.firstElementChild as SVGElement;
+  // The needle points up; the chip turns it towards the goal.
+  const needle = icon('goal');
+  compass.append(needle);
   const goalBody = el('div', '', goal);
   const goalLabel = el('div', 'hud-goal-label', goalBody);
   const goalLine = el('div', 'hud-goal-text', goalBody);
   const goalText = el('span', '', goalLine);
   const goalDistance = el('span', 'hud-goal-distance', goalLine);
   const speed = el('div', 'hud-panel hud-speed', topLeft);
+  speed.append(icon('speed', { lead: true }));
   const speedValue = el('span', '', speed);
   el('small', '', speed).textContent = 'km/h';
   speed.hidden = true;
   const stats = el('div', 'hud-panel hud-stats', topLeft);
+  stats.append(icon('readout', { size: 's', lead: true }));
+  const statsText = el('span', '', stats);
 
   const menuButton = el('button', 'hud-panel hud-menu-button', topRight);
   menuButton.type = 'button';
   menuButton.title = `Menu (${UI_KEYS.menuLabel})`;
   menuButton.setAttribute('aria-label', 'Menu');
-  menuButton.innerHTML = MENU_ICON;
+  menuButton.append(icon('menu', { size: 'l' }));
   const hints = el('div', 'hud-panel hud-hints', topRight);
 
   const prompt = el('div', 'hud-panel hud-prompt', bottom);
@@ -351,7 +347,7 @@ export function createHud(
       }
       speed.hidden = !riding;
       if (riding) speedValue.textContent = String(Math.round(state.vehicleKmh as number));
-      if (statsShown) stats.textContent = statsLine(state);
+      if (statsShown) statsText.textContent = statsLine(state);
     },
     toggleCredits(open?: boolean): void {
       if (open === undefined) menu.dispatch({ type: 'credits' });

@@ -4,6 +4,7 @@
  * becomes a handler call, every panel button carries the room action it stands for.
  */
 import './lockin.css';
+import { type IconName, iconSvg } from '../ui/icons';
 import { printSvg, stageSvg, svgDefs, type WallModel, wallSvg } from './art';
 import {
   type Action,
@@ -132,6 +133,11 @@ function bubble(line: Line): string {
 
 function button(label: string, attrs: string, extra = ''): string {
   return `<button type="button" class="li-btn ${extra}" ${attrs}>${esc(label)}</button>`;
+}
+
+/** A button that shows an icon; attrs carry its aria-label. */
+function iconButton(name: IconName, attrs: string, extra = ''): string {
+  return `<button type="button" class="li-btn ${extra}" ${attrs}>${iconSvg(name)}</button>`;
 }
 
 /** Elements a click on the overlay acts on. */
@@ -280,9 +286,9 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
       .map(
         (digit, i) =>
           '<div class="li-wheel">' +
-          button('▲', `data-spin="${lock}:${i}:1" aria-label="Up"`, 'li-small') +
+          iconButton('up', `data-spin="${lock}:${i}:1" aria-label="Up"`, 'li-small') +
           `<span class="li-digit" tabindex="0" data-wheel="${lock}:${i}">${digit}</span>` +
-          button('▼', `data-spin="${lock}:${i}:-1" aria-label="Down"`, 'li-small') +
+          iconButton('down', `data-spin="${lock}:${i}:-1" aria-label="Down"`, 'li-small') +
           '</div>',
       )
       .join('');
@@ -427,8 +433,8 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
       `<div class="li-stage" data-colour="${colour(m, m.wall) ? 1 : 0}" ` +
       `data-reveal="${m.reveal ? 1 : 0}" data-selected="${m.selected ? 1 : 0}" ` +
       `title="${esc(label)}">${wallSvg(m.wall, wallModel(m))}</div>` +
-      button('◀', 'data-turn="-1" aria-label="Turn left"', 'li-turn li-left') +
-      button('▶', 'data-turn="1" aria-label="Turn right"', 'li-turn li-right') +
+      iconButton('left', 'data-turn="-1" aria-label="Turn left"', 'li-turn li-left') +
+      iconButton('right', 'data-turn="1" aria-label="Turn right"', 'li-turn li-right') +
       `<div class="li-lines" ${LIVE}>${m.confirm ? '' : m.lines.map(bubble).join('')}</div>` +
       (m.toast ? `<div class="li-toast">${bubble(m.toast)}</div>` : '') +
       `<div class="li-bottom">${inventory(m)}<div class="li-help">` +

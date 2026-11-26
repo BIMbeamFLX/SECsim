@@ -1,0 +1,63 @@
+{
+  "note": "Source of truth for the game's icons: scripts/build-icons.mjs turns it into src/ui/icons.data.ts, tools.assets.credits reads the libraries for credits.json.",
+  "libraries": {
+    "lucide": {
+      "title": "Lucide",
+      "author": "Lucide Icons and Contributors",
+      "author_url": "https://github.com/lucide-icons/lucide/graphs/contributors",
+      "license": "ISC",
+      "license_url": "https://github.com/lucide-icons/lucide/blob/main/LICENSE",
+      "source": "https://lucide.dev",
+      "package": "lucide-static",
+      "version": "1.81.0",
+      "integrity": "sha512-/nmIqCSiLOHjt3w9Y0btakes2aaQoVOORovWFPxNqhGNhkhFBwQosB7Nc9CEjULeoHm641O+XsEMC2SndnUmJg==",
+      "used_as": "Interface icons of the HUD, the menu, the overlays and the favicon",
+      "notice": "Some Lucide icons derive from Feather, copyright (c) 2013-present Cole Bemis, MIT."
+    },
+    "phosphor": {
+      "title": "Phosphor Icons, duotone",
+      "author": "Phosphor Icons",
+      "author_url": "https://github.com/phosphor-icons",
+      "license": "MIT",
+      "license_url": "https://github.com/phosphor-icons/core/blob/main/LICENSE",
+      "source": "https://phosphoricons.com",
+      "package": "@phosphor-icons/core",
+      "version": "2.1.1",
+      "integrity": "sha512-v4ARvrip4qBCImOE5rmPUylOEK4iiED9ZyKjcvzuezqMaiRASCHKcRIuvvxL/twvLpkfnEODCOJp5dM4eZilxQ==",
+      "used_as": "Pictograms of the tech stack shelf and its cards"
+    }
+  },
+  "icons": {
+    "goal": { "lib": "lucide", "src": "navigation-2" },
+    "menu": { "lib": "lucide", "src": "menu" },
+    "pause": { "lib": "lucide", "src": "pause" },
+    "resume": { "lib": "lucide", "src": "play" },
+    "controls": { "lib": "lucide", "src": "keyboard" },
+    "settings": { "lib": "lucide", "src": "settings" },
+    "credits": { "lib": "lucide", "src": "scroll-text" },
+    "on-foot": { "lib": "lucide", "src": "footprints" },
+    "scooter": { "lib": "lucide", "src": "scooter" },
+    "camera": { "lib": "lucide", "src": "video" },
+    "everywhere": { "lib": "lucide", "src": "globe" },
+    "quality": { "lib": "lucide", "src": "monitor" },
+    "sound-on": { "lib": "lucide", "src": "volume-2" },
+    "sound-off": { "lib": "lucide", "src": "volume-x" },
+    "readout": { "lib": "lucide", "src": "activity" },
+    "speed": { "lib": "lucide", "src": "gauge" },
+    "warning": { "lib": "lucide", "src": "triangle-alert" },
+    "spark": { "lib": "lucide", "src": "sparkles" },
+    "stack": { "lib": "lucide", "src": "layers" },
+    "close": { "lib": "lucide", "src": "x" },
+    "link": { "lib": "lucide", "src": "external-link" },
+    "found": { "lib": "lucide", "src": "map-pin" },
+    "mouse": { "lib": "lucide", "src": "mouse" },
+    "key-shift": { "lib": "lucide", "src": "arrow-big-up" },
+    "left": { "lib": "lucide", "src": "chevron-left" },
+    "right": { "lib": "lucide", "src": "chevron-right" },
+    "up": { "lib": "lucide", "src": "chevron-up" },
+    "down": { "lib": "lucide", "src": "chevron-down" },
+    "tech-meshtastic": { "lib": "phosphor", "src": "cell-tower-duotone" },
+    "tech-node": { "lib": "phosphor", "src": "hard-drives-duotone" }
+  },
+  "favicon": { "lib": "lucide", "src": "sailboat" }
+}

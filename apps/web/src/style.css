@@ -29,6 +29,11 @@
   --ui-fs-xl: 24px;
   --ui-font: system-ui, -apple-system, 'Segoe UI', sans-serif;
   --ui-font-display: 'Bangers', 'Comic Neue', 'Trebuchet MS', system-ui, sans-serif;
+  /* Icon sizes (src/ui/icons.ts): in key caps, in text, on chips, on cards. */
+  --ui-icon-s: 14px;
+  --ui-icon-m: 20px;
+  --ui-icon-l: 26px;
+  --ui-icon-xl: 44px;
   /* Smallest comfortable touch target. */
   --ui-touch: 44px;
 }

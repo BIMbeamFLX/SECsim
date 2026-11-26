@@ -7,6 +7,7 @@ import { readStored, writeStored } from '../collectibles/store';
 import { isQuality, type Quality } from '../config';
 import { controlGroups, UI_KEYS } from './controls';
 import { createCreditsBody, linkedText } from './credits';
+import { icon, type IconName } from './icons';
 
 /** Pages of the menu. */
 export type MenuTab = 'controls' | 'settings' | 'credits';
@@ -25,10 +26,10 @@ export type MenuAction =
   /** The credits key: open on Credits, or close if Credits already shows. */
   | { type: 'credits' };
 
-export const MENU_TABS: readonly { id: MenuTab; label: string }[] = [
-  { id: 'controls', label: 'Controls' },
-  { id: 'settings', label: 'Settings' },
-  { id: 'credits', label: 'Credits & data sources' },
+export const MENU_TABS: readonly { id: MenuTab; label: string; icon: IconName }[] = [
+  { id: 'controls', label: 'Controls', icon: 'controls' },
+  { id: 'settings', label: 'Settings', icon: 'settings' },
+  { id: 'credits', label: 'Credits & data sources', icon: 'credits' },
 ];
 
 /** True for the name of a menu page. */
@@ -109,14 +110,26 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+/** Key caps that carry an icon next to their word. */
+export const KEY_ICONS: Readonly<Record<string, IconName>> = {
+  Shift: 'key-shift',
+  Drag: 'mouse',
+  Wheel: 'mouse',
+};
+
 /** Key caps for a control, e.g. W A S D. */
 export function keyCaps(keys: readonly string[]): HTMLElement[] {
-  return keys.map((key) => el('kbd', 'ui-key', key));
+  return keys.map((key) => {
+    const cap = el('kbd', 'ui-key', key);
+    if (Object.hasOwn(KEY_ICONS, key)) cap.prepend(icon(KEY_ICONS[key], { size: 's' }));
+    return cap;
+  });
 }
 
-function button(label: string, className = 'ui-button'): HTMLButtonElement {
+function button(label: string, className = 'ui-button', lead?: IconName): HTMLButtonElement {
   const node = el('button', className, label);
   node.type = 'button';
+  if (lead) node.prepend(icon(lead, { lead: true }));
   return node;
 }
 
@@ -124,7 +137,9 @@ function controlsPage(): HTMLElement {
   const page = el('div', 'menu-page menu-groups');
   for (const group of controlGroups()) {
     const section = el('section', '');
-    section.append(el('h3', '', group.heading));
+    const heading = el('h3', '', group.heading);
+    heading.prepend(icon(group.icon, { lead: true }));
+    section.append(heading);
     const list = el('dl', 'menu-keys');
     for (const hint of group.hints) {
       const keys = el('dt', '');
@@ -137,10 +152,17 @@ function controlsPage(): HTMLElement {
   return page;
 }
 
-function settingRow(name: string, note: string, control: HTMLElement): HTMLElement {
+function settingRow(
+  lead: IconName,
+  name: string,
+  note: string,
+  control: HTMLElement,
+): HTMLElement {
   const row = el('div', 'menu-row');
   const text = el('div', 'menu-row-text');
-  text.append(el('div', 'menu-row-name', name), el('div', 'menu-row-note', note));
+  const title = el('div', 'menu-row-name', name);
+  title.prepend(icon(lead, { lead: true }));
+  text.append(title, el('div', 'menu-row-note', note));
   row.append(text, control);
   return row;
 }
@@ -204,6 +226,7 @@ function settingsPage(settings: MenuSettings): { page: HTMLElement; refresh: () 
     refreshers.push(refresh);
     page.append(
       settingRow(
+        'quality',
         'Graphics quality',
         'Low for laptops and phones, High for a strong graphics card. Switching takes a moment.',
         control,
@@ -216,12 +239,24 @@ function settingsPage(settings: MenuSettings): { page: HTMLElement; refresh: () 
       (on) => setSfxMuted(!on),
     );
     refreshers.push(sound.refresh);
-    page.append(settingRow('Sound effects', 'The tock of the table tennis ball.', sound.control));
+    page.append(
+      settingRow(
+        'sound-on',
+        'Sound effects',
+        'The tock of the table tennis ball.',
+        sound.control,
+      ),
+    );
   }
   const stats = onOff(settings.stats, settings.setStats);
   refreshers.push(stats.refresh);
   page.append(
-    settingRow('Performance readout', 'Frames per second and altitude, top left.', stats.control),
+    settingRow(
+      'readout',
+      'Performance readout',
+      'Frames per second and altitude, top left.',
+      stats.control,
+    ),
   );
   return { page, refresh: () => refreshers.forEach((refresh) => refresh()) };
 }
@@ -236,7 +271,9 @@ export function createMenu(container: HTMLElement, options: MenuOptions): Menu {
   panel.setAttribute('aria-label', 'Game menu');
 
   const head = el('div', 'menu-head');
-  head.append(el('h2', 'menu-title', 'SEC Simulator'), el('span', 'menu-sub', 'Paused'));
+  const paused = el('span', 'menu-sub', 'Paused');
+  paused.prepend(icon('pause', { size: 's', lead: true }));
+  head.append(el('h2', 'menu-title', 'SEC Simulator'), paused);
 
   const tabs = el('div', 'menu-tabs');
   tabs.setAttribute('role', 'tablist');
@@ -253,8 +290,8 @@ export function createMenu(container: HTMLElement, options: MenuOptions): Menu {
     settings: settings.page,
     credits: creditsPage,
   };
-  const tabButtons = MENU_TABS.map(({ id, label }) => {
-    const node = button(label, 'menu-tab');
+  const tabButtons = MENU_TABS.map(({ id, label, icon: lead }) => {
+    const node = button(label, 'menu-tab', lead);
     node.setAttribute('role', 'tab');
     node.dataset.tab = id;
     node.addEventListener('click', () => dispatch({ type: 'show', tab: id }));
@@ -266,7 +303,7 @@ export function createMenu(container: HTMLElement, options: MenuOptions): Menu {
   });
 
   const foot = el('div', 'menu-foot');
-  const resume = button(`Resume (${UI_KEYS.menuLabel})`, 'ui-button is-primary');
+  const resume = button(`Resume (${UI_KEYS.menuLabel})`, 'ui-button is-primary', 'resume');
   resume.addEventListener('click', () => dispatch({ type: 'close' }));
   foot.append(el('span', '', 'Progress is saved in this browser.'), resume);
 

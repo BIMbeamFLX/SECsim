@@ -3,11 +3,14 @@
  * preferably open project, so players can find and build it themselves. No affiliate links,
  * no shops, no paid placement.
  */
+import type { IconName } from '../ui/icons';
 
 /** One collectible. */
 export interface CollectibleDef {
   id: string;
   name: string;
+  /** Pictogram on the shelf and the card. */
+  icon: IconName;
   /** One everyday sentence on what it does; principle, not protocol. */
   blurb: string;
   /** Official project page, https, no tracking or affiliate parameters. */
@@ -23,6 +26,7 @@ export const COLLECTIBLES: readonly CollectibleDef[] = [
   {
     id: 'meshtastic',
     name: 'Meshtastic radio',
+    icon: 'tech-meshtastic',
     blurb:
       'Like passing a note along a row of friends: each little radio hands your message to ' +
       'the next, so it crosses hills without internet or a SIM card, and the higher it ' +
@@ -34,6 +38,7 @@ export const COLLECTIBLES: readonly CollectibleDef[] = [
   {
     id: 'bitcoin-node',
     name: 'Bitcoin node',
+    icon: 'tech-node',
     blurb:
       'Like a friend who keeps their own copy of the shared book and checks every new page ' +
       'against the rules themselves, so nobody has to trust a bank.',

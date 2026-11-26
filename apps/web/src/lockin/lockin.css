@@ -328,6 +328,16 @@
   font-size: 13px;
 }
 
+/* Icons on the paper buttons: ink weight of the comic. */
+.li-btn .ui-icon {
+  stroke-width: 3;
+}
+
+.li-turn .ui-icon {
+  width: var(--ui-icon-l);
+  height: var(--ui-icon-l);
+}
+
 .li-keys {
   margin: 6px 16px 10px;
   color: #d8cfbf;
