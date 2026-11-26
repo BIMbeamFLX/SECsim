@@ -842,10 +842,10 @@ export const LINES = [
     note: 's22 The sign: text on a prop, read at a glance. GAME-DESIGN.md gag marked [F]: needs '
           + "Felix's review." },
   { key: 'arrival.s22.welcome', type: 'balloon', speaker: 'GIGI',
-    text: 'There you are. Welcome to Madeira.',
-    note: 's22 The sign: speech balloon.' },
+    text: 'GM.',
+    note: 's22 The sign: speech balloon. Felix (2026-11-26): Gigi greets with GM first.' },
   { key: 'arrival.s22.seal', type: 'balloon', speaker: 'GIGI',
-    text: 'Got your gm. Never seen your face. Knew your seal.',
+    text: 'Follow the white rabbit. The rabbit hole is deep.',
     note: 's22 The sign: speech balloon. Variant after a skip of chapter 4 is not needed: the '
           + "default result of mg4 also delivers 'gm'." },
   { key: 'arrival.s22.sfx', type: 'sfx', speaker: null, mode: 'glance',
