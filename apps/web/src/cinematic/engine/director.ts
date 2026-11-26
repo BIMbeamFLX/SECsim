@@ -44,6 +44,7 @@ import {
   lerpRect,
   pageArea,
   type Rect,
+  subtitleLift,
 } from './page';
 import { createPlaceholderScene } from './placeholder';
 import { canRunShot, nextSetToLoad } from './readiness';
@@ -676,6 +677,15 @@ export function createIntro(options: IntroOptions): Intro {
       if (!drawn) return;
       const dev = deviceRect(box.rect, height, ratio);
       const camera = panelCamera(entry, shot, box, at);
+      if (real && box.bleed) {
+        // The picture runs on past its panel to the edges of the screen: the same camera with
+        // the screen as its view, so the panel's own rectangle shows what it always showed.
+        const { x, y, width: w, height: h } = box.rect;
+        camera.setViewOffset(w, h, -x, -y, width, height);
+        pass.renderPlain(drawn, camera, deviceRect(viewport, height, ratio), slot);
+        camera.clearViewOffset();
+        return;
+      }
       if (real) {
         pass.renderPlain(drawn, camera, dev, slot);
         return;
@@ -729,7 +739,8 @@ export function createIntro(options: IntroOptions): Intro {
           entry.scene.update(shot.startS + box.stillAtS, 0);
           renderer.shadowMap.needsUpdate = true;
           draw(box, box.stillAtS, 0);
-          page.capture(box.id, renderer.domElement, box.rect, ratio);
+          if (real && box.bleed) page.setBackdrop(cropCanvas(renderer.domElement, viewport, ratio));
+          else page.capture(box.id, renderer.domElement, box.rect, ratio);
           entry.scene.update(core.timeS, 0);
           renderer.shadowMap.needsUpdate = true;
         }
@@ -873,6 +884,7 @@ export function createIntro(options: IntroOptions): Intro {
   ): void {
     if (!lettering) return;
     const real = !isComicShot(shot);
+    lettering.root.classList.toggle('cl-real', real);
     const viewport = { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight };
     const area = world || real ? viewport : pageArea(viewport.width, viewport.height);
     /** The box anchors project through: on the world stage the live picture is the viewport. */
@@ -1156,6 +1168,7 @@ export function createIntro(options: IntroOptions): Intro {
     let studioOnScreen = false;
     let comicPage = false;
     let solved = false;
+    let lift = 0;
     if (lettering) lettering.root.style.opacity = '';
     if (frozen) {
       studioOnScreen = true;
@@ -1178,6 +1191,7 @@ export function createIntro(options: IntroOptions): Intro {
         if (drawing) {
           if (comicShot) {
             const boxes = drawPage(entry, shot, localS, real);
+            if (real) lift = subtitleLift(boxes, window.innerHeight, localS);
             solved = runGame(entry, shot, localS, boxes, playHold, false);
             letter(entry, shot, localS, boxes);
           } else {
@@ -1217,6 +1231,7 @@ export function createIntro(options: IntroOptions): Intro {
     const fade = black ? { color: 'black' as const, alpha: 1 } : fadeAt(timeline, timeS);
     overlay.setFade(fade.color, still ? 0 : fade.alpha);
     overlay.setLetterbox(comicPage || domOnlyShown ? 0 : letterboxAt(timeline, timeS));
+    overlay.setSubtitleLift(lift);
     overlay.setSubtitle(
       holding || gate
         ? null

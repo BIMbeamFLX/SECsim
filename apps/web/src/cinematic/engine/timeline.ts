@@ -229,14 +229,25 @@ export function cuesAt(
   );
 }
 
+/**
+ * What the subtitle box shows. Lines of several speakers at once (a spoken line and the
+ * thought that answers it) come as `parts`: one row each with its own name tag; `text` is the
+ * same joined into one line for readers of the state.
+ */
+export interface Subtitle {
+  speaker: string | null;
+  text: string;
+  parts?: readonly { speaker: string | null; text: string }[];
+}
+
 /** Types their own pages show (the phone, the zine): never doubled as a subtitle. */
 export const PAGE_DRAWN: ReadonlySet<string> = new Set(['phone', 'zine', 'card']);
 
 /**
  * The subtitle on screen at a time, or null: lines of subtitle shots (every real shot), and with
  * comic = false (?comic=0) also the timed lines of comic shots, each for its reading time. Lines shown together (a
- * block, or a line timed by hand next to another) are joined into one subtitle, the speaker
- * named where it changes (jury: ?comic=0 lost "gm!", the ring label and the 1992 line). A
+ * block, or a line timed by hand next to another) are joined into one subtitle; lines of
+ * different speakers come as rows with a name tag each (Subtitle.parts) (jury: ?comic=0 lost "gm!", the ring label and the 1992 line). A
  * minigame line (byGame) is the subtitle while its game names it and it is not a sign or
  * sound word. Phone and zine lines stay on their own pages, which ?comic=0 shows too.
  */
@@ -246,7 +257,7 @@ export function subtitleAt(
   comic = true,
   variant: string | null = null,
   gameKeys: ReadonlySet<string> | null = null,
-): { speaker: string | null; text: string } | null {
+): Subtitle | null {
   const { shot, localS } = locate(timeline, timeS);
   if (comic && isComicText(shot)) return null;
   const shown: ResolvedCue[] = [];
@@ -272,6 +283,7 @@ export function subtitleAt(
   return {
     speaker: null,
     text: shown.map((cue) => (cue.speaker ? `${cue.speaker}: ${cue.text}` : cue.text)).join('  '),
+    parts: shown.map((cue) => ({ speaker: cue.speaker, text: cue.text })),
   };
 }
 

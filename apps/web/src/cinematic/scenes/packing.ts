@@ -1,12 +1,16 @@
 /**
- * Packing set (INTRO.md chapter 2): a bed seen from above with the open orange suitcase. In
- * s10 and PACK! (mg2) the suitcase stands open and empty: the game draws the things in 2D over
- * the frozen top view, into a grid that matches the case (anchors CASE_A and CASE_B). In mg2r
- * the player sits on the closed lid, tape round it, a cable end sticking out like a tail. The
- * v1 jump cuts (packingCut) stay for any other shot. Own small scene, studio stage.
+ * Packing set (INTRO.md chapter 2): a bedroom with the open orange suitcase on the bed. It is
+ * the first real picture after the comic office (the bridge t10 drains into it), so it is a
+ * room, not a table top: plank floor, two walls, a window the morning sun falls through onto
+ * the bed, a bedside table with a lamp. In t10 the camera pushes in from the door, in s10 it
+ * cranes up over the bed to the top view of PACK! (mg2), where the game draws the things in 2D
+ * over the frozen picture, into a grid that matches the case (anchors CASE_A and CASE_B). In
+ * mg2r the player sits on the closed lid, tape round it, a cable end sticking out like a tail.
+ * The v1 jump cuts (packingCut) stay for any other shot. Own small scene, studio stage.
  *
- * Frame: metres, y up, bed centred at the origin along x, mattress top at 0.45 m. The engine
- * camera films it from the track in shots.ts (top-down over the origin, -z up on screen).
+ * Frame: metres, y up, bed centred at the origin along x, mattress top at 0.45 m; the window
+ * wall stands at z = -1.2, the side wall at x = -2.3. Walls and furniture stay outside the top
+ * view of shots.ts (top-down over the origin, -z up on screen), so PACK! sees bed and floor only.
  */
 import {
   BoxGeometry,
@@ -14,11 +18,16 @@ import {
   Color,
   CylinderGeometry,
   DirectionalLight,
+  DoubleSide,
   Group,
   HemisphereLight,
   type Object3D,
+  type Mesh,
+  MeshBasicMaterial,
   PlaneGeometry,
+  RepeatWrapping,
   Scene,
+  type Texture,
   TorusKnotGeometry,
   TubeGeometry,
   Vector3,
@@ -35,6 +44,18 @@ export const CASE = { x: 0.15, z: 0.12, length: 0.78, depth: 0.52, height: 0.24 
 /** Wall thickness of the shell. */
 const WALL_M = 0.015;
 
+/** The room: the window wall behind the bed and the side wall at its head, metres. */
+export const ROOM = {
+  backZ: -1.2,
+  sideX: -2.3,
+  heightM: 2.7,
+  /** Window opening in the back wall: x range and y range. */
+  window: { x0: -0.6, x1: 0.9, y0: 0.95, y1: 2.15 },
+} as const;
+
+/** Exposure the bedroom is lit for (the real look multiplies it by REAL_GAIN). */
+export const PACKING_EXPOSURE = 0.6;
+
 /** Corners of the inside of the case floor (min x and z, max x and z), set frame. */
 export function caseCorners(): { a: [number, number, number]; b: [number, number, number] } {
   const y = BED_TOP_M + WALL_M;
@@ -42,6 +63,11 @@ export function caseCorners(): { a: [number, number, number]; b: [number, number
     a: [CASE.x - CASE.length / 2 + WALL_M, y, CASE.z - CASE.depth / 2 + WALL_M],
     b: [CASE.x + CASE.length / 2 - WALL_M, y, CASE.z + CASE.depth / 2 - WALL_M],
   };
+}
+
+/** Where the player sits on the closed case in mg2r: hips on its front edge, facing +z. */
+export function sitSpot(): { x: number; z: number; yaw: number } {
+  return { x: CASE.x + 0.04, z: CASE.z + CASE.depth / 2 - 0.02, yaw: 0.3 };
 }
 
 /** How the set looks in a shot: lid angle, what is shown. */
@@ -133,17 +159,166 @@ export function createScene(): CinematicScene {
   let ctx: CinematicContext | null = null;
   let sitting = false;
 
-  function build(): void {
-    // Room: floorboards, a rug, the bed with pillow and a rumpled duvet.
-    kit.mesh(root, new PlaneGeometry(8, 6).rotateX(-Math.PI / 2),
-      kit.material({ color: 0x6b5a48, roughness: 0.85 }), 0, 0, 0);
+  /** A tiling canvas texture (planks, weave); null without a DOM. */
+  function tiled(size: number, repeat: [number, number],
+    draw: (g: CanvasRenderingContext2D, size: number) => void): Texture | null {
+    const texture = kit.canvas(size, size, (g) => draw(g, size));
+    if (!texture) return null;
+    texture.wrapS = RepeatWrapping;
+    texture.wrapT = RepeatWrapping;
+    texture.repeat.set(...repeat);
+    return texture;
+  }
+
+  /** Walls, floor, window and the little furniture of the room. */
+  function room(): void {
+    const rng = ctx?.rng('room');
+    const planks = tiled(512, [5, 4], (g, size) => {
+      const rows = 4;
+      for (let r = 0; r < rows; r += 1) {
+        const shade = 96 + Math.round(rng?.range(-10, 10) ?? 0);
+        g.fillStyle = `rgb(${shade + 38}, ${shade + 6}, ${shade - 26})`;
+        g.fillRect(0, (r * size) / rows, size, size / rows);
+        g.fillStyle = 'rgba(40, 26, 14, 0.5)';
+        g.fillRect(0, (r * size) / rows, size, 3);
+        g.fillRect((r * 197) % size, (r * size) / rows, 3, size / rows);
+        g.strokeStyle = 'rgba(60, 40, 22, 0.16)';
+        for (let i = 0; i < 5; i += 1) {
+          const y = (r * size) / rows + 14 + i * 22 + (rng?.range(-4, 4) ?? 0);
+          g.beginPath();
+          g.moveTo(0, y);
+          g.bezierCurveTo(size * 0.3, y + 5, size * 0.6, y - 5, size, y + 2);
+          g.stroke();
+        }
+      }
+    });
+    kit.mesh(root, new PlaneGeometry(9, 7.2).rotateX(-Math.PI / 2),
+      kit.material({ color: 0xffffff, map: planks, roughness: 0.7 }), 0.5, 0, 1.2);
+    const rugMap = kit.canvas(256, 176, (g) => {
+      g.fillStyle = '#8f8a84';
+      g.fillRect(0, 0, 256, 176);
+      g.strokeStyle = '#d9d2c6';
+      g.lineWidth = 6;
+      g.strokeRect(14, 14, 228, 148);
+      g.strokeStyle = '#c96f2c';
+      g.lineWidth = 3;
+      g.strokeRect(26, 26, 204, 124);
+    });
     kit.mesh(root, new PlaneGeometry(1.6, 1.1).rotateX(-Math.PI / 2),
-      kit.material({ color: 0x8a8f96, roughness: 1 }), 0.2, 0.002, 1.25);
-    box(kit, root, [2.1, 0.3, 1.5], 0x4a3c30, [0, 0.15, 0]);
-    box(kit, root, [2.0, 0.15, 1.42], 0xb9b5ae, [0, 0.375, 0]);
-    box(kit, root, [0.42, 0.12, 0.7], 0xcfccc6, [-0.78, 0.5, 0], 0.05);
-    box(kit, root, [0.42, 0.07, 1.44], 0x6f7a86, [0.78, 0.485, 0.02], -0.03);
-    box(kit, root, [0.3, 0.05, 1.3], 0x66717c, [0.8, 0.54, 0.05], 0.08);
+      kit.material({ color: 0xffffff, map: rugMap, roughness: 1 }), 0.2, 0.004, 1.25);
+
+    const plaster = kit.material({ color: 0xf3f0ea, roughness: 0.95 });
+    const white = kit.material({ color: 0xf4f1ea, roughness: 0.6 });
+    const { backZ, sideX, heightM: h, window: w } = ROOM;
+    const t = 0.12;
+    const x0 = sideX - t;
+    const x1 = 4.2;
+    const wall = (ax: number, ay: number, bx: number, by: number): Mesh =>
+      kit.mesh(root, new BoxGeometry(bx - ax, by - ay, t), plaster,
+        (ax + bx) / 2, (ay + by) / 2, backZ - t / 2);
+    // The window wall, built round its opening so the sun really comes through it.
+    wall(x0, 0, w.x0, h);
+    wall(w.x1, 0, x1, h);
+    wall(w.x0, 0, w.x1, w.y0);
+    wall(w.x0, w.y1, w.x1, h);
+    kit.mesh(root, new BoxGeometry(t, h, 5.4), plaster, sideX - t / 2, h / 2, backZ + 2.7 - t);
+    // Skirting boards, window frame with a cross bar, the sill.
+    kit.mesh(root, new BoxGeometry(x1 - x0, 0.09, 0.02), white, (x0 + x1) / 2, 0.045, backZ + 0.01);
+    kit.mesh(root, new BoxGeometry(0.02, 0.09, 5.2), white, sideX + 0.01, 0.045, backZ + 2.6);
+    const mid = (w.x0 + w.x1) / 2;
+    const wide = w.x1 - w.x0;
+    const high = w.y1 - w.y0;
+    const frame: readonly (readonly [number, number, number, number])[] = [
+      [mid, w.y0, wide + 0.1, 0.06],
+      [mid, w.y1, wide + 0.1, 0.06],
+      [w.x0, w.y0 + high / 2, 0.06, high],
+      [w.x1, w.y0 + high / 2, 0.06, high],
+      [mid, w.y0 + high / 2, 0.04, high],
+      [mid, w.y0 + high * 0.62, wide, 0.04],
+    ];
+    for (const [fx, fy, fw, fh] of frame) {
+      kit.mesh(root, new BoxGeometry(fw, fh, 0.06), white, fx, fy, backZ - 0.03);
+    }
+    kit.mesh(root, new BoxGeometry(wide + 0.2, 0.04, 0.2), white, mid, w.y0 - 0.02, backZ + 0.07);
+    // The morning outside: a bright sky plane behind the glass (unlit, above 1 in the HDR target).
+    const skyMap = kit.canvas(8, 128, (g) => {
+      const fill = g.createLinearGradient(0, 0, 0, 128);
+      fill.addColorStop(0, '#9cc4ea');
+      fill.addColorStop(0.7, '#dce9f2');
+      fill.addColorStop(1, '#f3ead9');
+      g.fillStyle = fill;
+      g.fillRect(0, 0, 8, 128);
+    });
+    const sky = kit.track(new MeshBasicMaterial({ color: new Color(2.2, 2.2, 2.2), map: skyMap }));
+    const pane = kit.mesh(root, new PlaneGeometry(wide + 1.6, high + 1.6), sky,
+      mid, w.y0 + high / 2, backZ - 0.5);
+    pane.castShadow = false;
+    pane.receiveShadow = false;
+    // Curtains pushed to the sides, on a rod.
+    const cloth = kit.material({ color: 0xcdb99a, roughness: 1 });
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 3; i += 1) {
+        kit.mesh(root, new BoxGeometry(0.1, high + 0.35, 0.07), cloth,
+          mid + side * (wide / 2 + 0.1 + i * 0.09), w.y0 + high / 2 - 0.05,
+          backZ + 0.06 + (i % 2) * 0.03);
+      }
+    }
+    const dark = kit.material({ color: 0x2f2c29, roughness: 0.5 });
+    kit.mesh(root, new CylinderGeometry(0.012, 0.012, wide + 0.9, 8).rotateZ(Math.PI / 2), dark,
+      mid, w.y1 + 0.16, backZ + 0.08);
+    // Bedside table with a lamp, a framed picture, a shelf of books on the side wall.
+    box(kit, root, [0.42, 0.5, 0.42], 0x6a4e36, [-1.98, 0.25, -0.86]);
+    box(kit, root, [0.44, 0.02, 0.44], 0x7a5c40, [-1.98, 0.51, -0.86]);
+    kit.mesh(root, new CylinderGeometry(0.05, 0.07, 0.03, 12), dark, -1.98, 0.535, -0.86);
+    kit.mesh(root, new CylinderGeometry(0.01, 0.01, 0.26, 8), dark, -1.98, 0.67, -0.86);
+    const shade = kit.mesh(root, new CylinderGeometry(0.09, 0.14, 0.18, 16, 1, true),
+      kit.material({ color: 0xf1e3c4, roughness: 0.9, emissive: 0x6b5330, side: DoubleSide }),
+      -1.98, 0.87, -0.86);
+    shade.castShadow = false;
+    const picture = kit.canvas(128, 96, (g) => {
+      g.fillStyle = '#dfe9ee';
+      g.fillRect(0, 0, 128, 96);
+      g.fillStyle = '#5f8fb5';
+      g.fillRect(0, 60, 128, 36);
+      g.fillStyle = '#5c7a4a';
+      g.beginPath();
+      g.moveTo(18, 62);
+      g.lineTo(50, 30);
+      g.lineTo(70, 44);
+      g.lineTo(88, 34);
+      g.lineTo(114, 62);
+      g.closePath();
+      g.fill();
+    });
+    box(kit, root, [0.62, 0.48, 0.03], 0x2f2c29, [2.0, 1.55, backZ + 0.02]);
+    kit.mesh(root, new PlaneGeometry(0.54, 0.4),
+      kit.material({ color: 0xffffff, map: picture, roughness: 0.8 }), 2.0, 1.55, backZ + 0.04);
+    box(kit, root, [0.2, 0.02, 0.9], 0x7a5c40, [sideX + 0.1, 1.52, 0.55]);
+    const spines = [0xb5653f, 0x2d3a55, 0xd9c7a7, 0x5d6b3a, 0x6e2b33, 0xe8e6e0, 0x4a6a8f];
+    spines.forEach((color, i) => {
+      box(kit, root, [0.15, 0.2 + (i % 3) * 0.02, 0.045], color,
+        [sideX + 0.1, 1.63 + (i % 3) * 0.01, 0.22 + i * 0.055]);
+    });
+  }
+
+  function build(): void {
+    room();
+    // The bed with headboard, pillow and a rumpled duvet.
+    const duvet = tiled(128, [3, 5], (g, size) => {
+      g.fillStyle = '#74808d';
+      g.fillRect(0, 0, size, size);
+      g.fillStyle = 'rgba(255, 255, 255, 0.07)';
+      g.fillRect(0, 0, size, size / 2);
+      g.fillStyle = 'rgba(20, 30, 40, 0.1)';
+      g.fillRect(0, 0, 6, size);
+    });
+    const cover = kit.material({ color: 0xffffff, map: duvet, roughness: 0.95 });
+    box(kit, root, [2.1, 0.3, 1.5], 0x9a7650, [0, 0.15, 0]);
+    box(kit, root, [0.06, 0.95, 1.5], 0x9a7650, [-1.08, 0.475, 0]);
+    box(kit, root, [2.0, 0.15, 1.42], 0xd4cfc6, [0, 0.375, 0]);
+    box(kit, root, [0.42, 0.12, 0.7], 0xece8e0, [-0.78, 0.5, 0], 0.05);
+    kit.mesh(root, new BoxGeometry(0.42, 0.07, 1.44), cover, 0.78, 0.485, 0.02).rotation.y = -0.03;
+    kit.mesh(root, new BoxGeometry(0.3, 0.05, 1.3), cover, 0.8, 0.54, 0.05).rotation.y = 0.08;
 
     // Suitcase: a shell with an open top and a lid hinged on its far edge (-z).
     const shell = new Group();
@@ -213,17 +388,27 @@ export function createScene(): CinematicScene {
     shell.add(tower);
     items.push({ object: tower, from: 1 });
 
-    const hemi = new HemisphereLight(0xf2f4f8, 0x5a5048, 1.1);
-    const sun = new DirectionalLight(0xfff4e6, 2.2);
-    sun.position.set(-2.5, 4, 1.5);
+    // Lit like the game's world: a warm sun with shadows (here through the window, 34 degrees
+    // up) and a sky-and-ground fill that keeps the shade readable.
+    const hemi = new HemisphereLight(0xf0f4f8, 0xd9d0c2, 3.8);
+    const sun = new DirectionalLight(0xfff0d8, 4.4);
+    sun.target.position.set(0.25, BED_TOP_M, 0.2);
+    sun.position.set(0.25 - 1.5, BED_TOP_M + 5.5, 0.2 - 8);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
-    sun.shadow.camera.left = -2;
-    sun.shadow.camera.right = 2;
-    sun.shadow.camera.top = 2;
-    sun.shadow.camera.bottom = -2;
-    sun.shadow.bias = -0.0005;
-    scene.add(hemi, sun, sun.target);
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.left = -4;
+    sun.shadow.camera.right = 4;
+    sun.shadow.camera.top = 4;
+    sun.shadow.camera.bottom = -4;
+    sun.shadow.camera.near = 1;
+    sun.shadow.camera.far = 20;
+    sun.shadow.bias = -0.0006;
+    sun.shadow.normalBias = 0.02;
+    // What the sunlit floor throws back at the window wall: a weak warm fill, no shadows.
+    const bounce = new DirectionalLight(0xffe9cc, 1.1);
+    bounce.position.set(1.5, 1.2, 4);
+    bounce.target.position.set(0, 1.4, ROOM.backZ);
+    scene.add(hemi, sun, sun.target, bounce, bounce.target);
   }
 
   function pose(shotId: string, t: number): void {
@@ -240,15 +425,18 @@ export function createScene(): CinematicScene {
     id: 'packing',
     camera: null,
     scene,
-    exposure: 1,
+    exposure: PACKING_EXPOSURE,
     async init(context: CinematicContext): Promise<void> {
       ctx = context;
       build();
       try {
         figure = await loadBuilder(context.assetBaseUrl, true);
+        // On the front edge of the closed lid, facing the room: thighs over the edge, the
+        // lower legs down in front of the case (not through its lid).
         const top = BED_TOP_M + CASE.height + 0.07;
-        figure.object.position.set(CASE.x, top - figure.hipHeightM + 0.04, CASE.z + 0.05);
-        figure.object.rotation.y = Math.PI / 2;
+        const seat = sitSpot();
+        figure.object.position.set(seat.x, top - figure.hipHeightM + 0.02, seat.z);
+        figure.object.rotation.y = seat.yaw;
         figure.object.visible = false;
         root.add(figure.object);
       } catch {

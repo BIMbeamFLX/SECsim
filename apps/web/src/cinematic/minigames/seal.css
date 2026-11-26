@@ -6,12 +6,10 @@
   width: 62%;
   height: 66%;
   box-sizing: border-box;
-  border: 3px solid #141414;
+  border: 2px solid #20232a;
   border-radius: 12px;
-  background:
-    radial-gradient(rgb(20 20 20 / 16%) 0.8px, transparent 1.1px) 0 0 / 5px 5px,
-    #b9b6af;
-  box-shadow: 0 6px 0 rgb(20 20 20 / 45%);
+  background: #b9b6af;
+  box-shadow: 0 6px 14px rgb(0 0 0 / 32%);
   pointer-events: none;
 }
 
@@ -51,7 +49,7 @@
   top: 66%;
   width: 7%;
   aspect-ratio: 1;
-  filter: drop-shadow(3px 3px 0 rgb(20 20 20 / 60%));
+  filter: drop-shadow(0 3px 4px rgb(0 0 0 / 35%));
 }
 
 .sl-ring {
@@ -59,7 +57,7 @@
   top: 50%;
   width: 10%;
   aspect-ratio: 1;
-  filter: drop-shadow(3px 3px 0 rgb(20 20 20 / 50%));
+  filter: drop-shadow(0 3px 4px rgb(0 0 0 / 35%));
 }
 
 .sl-pad {
@@ -107,7 +105,7 @@
   background:
     repeating-linear-gradient(45deg, rgb(20 20 20 / 6%) 0 2px, transparent 2px 9px),
     #f4f1e8;
-  box-shadow: 3px 3px 0 rgb(20 20 20 / 55%);
+  box-shadow: 0 3px 6px rgb(0 0 0 / 32%);
   transform: rotate(-4deg);
 }
 
@@ -150,7 +148,7 @@
   background:
     linear-gradient(#85827c 0 14%, transparent 14%),
     #f4f1e8;
-  box-shadow: 4px 4px 0 rgb(20 20 20 / 60%);
+  box-shadow: 0 4px 8px rgb(0 0 0 / 32%);
   display: flex;
   flex-direction: column;
   gap: 0.35em;
@@ -189,9 +187,7 @@
 
 /* Routes: a strip of seat backs, the napkin copy on its way, the outcome. */
 .sl-route {
-  background:
-    radial-gradient(rgb(20 20 20 / 10%) 0.8px, transparent 1.1px) 0 0 / 5px 5px,
-    #e9e5dc;
+  background: #e9e5dc;
 }
 
 .sl-seats {
@@ -201,7 +197,7 @@
   top: 10%;
   height: 30%;
   background: repeating-linear-gradient(90deg, #8b94a8 0 18%, transparent 18% 22%);
-  border-bottom: 3px solid #141414;
+  border-bottom: 2px solid #20232a;
   opacity: 0.85;
 }
 
@@ -214,7 +210,7 @@
   place-items: center;
   border: 2px solid #141414;
   background: #f4f1e8;
-  box-shadow: 2px 2px 0 rgb(20 20 20 / 55%);
+  box-shadow: 0 3px 6px rgb(0 0 0 / 32%);
 }
 
 .sl-copy-text {
@@ -255,7 +251,7 @@
   top: 34%;
   width: 34%;
   height: 46%;
-  border: 3px solid #141414;
+  border: 2px solid #20232a;
   background: #b9b6af;
 }
 
@@ -316,14 +312,12 @@
   top: 8%;
   width: 12%;
   height: 84%;
-  border: 3px solid #141414;
+  border: 2px solid #20232a;
   background: #4a4844;
 }
 
 .sl-result {
-  background:
-    radial-gradient(rgb(20 20 20 / 10%) 0.8px, transparent 1.1px) 0 0 / 5px 5px,
-    #f4f1ea;
+  background: #f4f1ea;
 }
 
 .sl-result-napkin {

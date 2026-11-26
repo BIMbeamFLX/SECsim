@@ -1,9 +1,8 @@
 /**
  * Drawn insets of the comic (INTRO.md section 9.1): ink drawings in SVG for the small panels the
  * live renders do not cover, so no second 3D render runs. The pirate ship in the magnifier
- * (s15, s26b), the brochure and the safety card in the seat pocket (s11), the office pizza in
- * the thought balloon when its kept panel is missing (s13), the orange socks (s19b), the seal
- * on Gigi's sign and on the ring (s22), the fallen antenna (s25c), the phone in its holder
+ * (s15, s26b), the brochure and the safety card in the seat pocket (s11), the orange socks
+ * (s19b), the seal on Gigi's sign and on the ring (s22), the phone in its holder
  * (s26b) and the doors that tear the page (s21). Words come from lines.ts as live DOM text.
  */
 import './insets.css';
@@ -171,27 +170,6 @@ export function createSafetyCard(): HTMLElement {
   return root;
 }
 
-/** The office pizza in 64 slices, drawn: the thought balloon's fallback after a jump (s13). */
-export function createPizzaThought(): HTMLElement {
-  const root = el('ai ai-pizza');
-  const cuts = Array.from({ length: 32 }, (_, i) => {
-    const a = (i / 32) * Math.PI * 2;
-    const x = (50 + Math.cos(a) * 42).toFixed(1);
-    const y = (50 + Math.sin(a) * 42).toFixed(1);
-    return `<path d="M50 50L${x} ${y}" stroke="${INK}" stroke-width=".8"/>`;
-  }).join('');
-  drawing(
-    'ai-art',
-    root,
-    '<svg viewBox="0 0 100 100" aria-hidden="true">' +
-      `<rect width="100" height="100" fill="#b9b6af"/>` +
-      `<circle cx="50" cy="50" r="42" fill="#d8d6d0" stroke="${INK}" stroke-width="3"/>` +
-      `<circle cx="50" cy="50" r="36" fill="#c9c6bf"/>${cuts}</svg>`,
-  );
-  return root;
-}
-
-/** One leg seen from behind: trousers, an orange sock, the sole of a sneaker. */
 function legFromBehind(x: number, lift: number): string {
   const y = -lift;
   return (
@@ -241,25 +219,6 @@ export function createRing(seed: string): HTMLElement {
       `<circle cx="50" cy="44" r="32" fill="#e3c35a" stroke="${INK}" stroke-width="3"/></svg>`,
   );
   drawing('ai-seal ai-seal-ring', root, sealSvg(sealGlyph(seed), PURPLE));
-  return root;
-}
-
-/** The antenna that fell off, lying on the road with a bounce mark (s25c). */
-export function createAntenna(): HTMLElement {
-  const root = el('ai ai-antenna');
-  drawing(
-    'ai-art',
-    root,
-    '<svg viewBox="0 0 200 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
-      `<rect width="200" height="120" fill="#4a4d52"/>` +
-      `<path d="M0 64h200" stroke="#f2efe6" stroke-width="4" stroke-dasharray="20 14"/>` +
-      `<path d="M34 92l120-34" stroke="${INK}" stroke-width="7" stroke-linecap="round"/>` +
-      `<path d="M34 92l120-34" stroke="#c9c6bf" stroke-width="3" stroke-linecap="round"/>` +
-      `<rect x="146" y="46" width="26" height="22" rx="3" fill="${ORANGE}" stroke="${INK}" ` +
-      'stroke-width="3" transform="rotate(-16 159 57)"/>' +
-      `<path d="M60 104q8-14 18-2M96 96q6-12 14-2" fill="none" stroke="${PAPER}" ` +
-      'stroke-width="2"/></svg>',
-  );
   return root;
 }
 

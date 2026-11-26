@@ -8,14 +8,26 @@ import {
   COMIC_STYLE,
   type ComicStyle,
   comicColour,
+  DRAIN_EDGE,
   DRAIN_RIM,
+  DRAIN_WOBBLE,
   drainMask,
   HEAVY_STYLE,
   PALETTES,
 } from '../src/cinematic/engine/comic';
 import { createCore } from '../src/cinematic/engine/core';
 import { leavingTransition } from '../src/cinematic/engine/director';
-import { layoutPanels, layoutReal, lerpRect, pageArea } from '../src/cinematic/engine/page';
+import {
+  layoutPanels,
+  layoutReal,
+  lerpRect,
+  pageArea,
+  subtitleLift,
+  TILE_GAP_PX,
+  transitionSeconds,
+  TRANSITION_S,
+  TURN_S,
+} from '../src/cinematic/engine/page';
 import {
   BLEED_FROM,
   bleedAt,
@@ -104,6 +116,33 @@ describe('the bridge out of the office', () => {
     expect(bridge.fadeIn).toBeUndefined();
     expect(bridge.fadeOut).toBeUndefined();
     expect(timeline.shots[bridge.index + 1].fadeIn).toBeUndefined();
+  });
+
+  it('draws the front of the drain as a thin edge, not as a soft blob', () => {
+    expect(DRAIN_EDGE).toBeLessThanOrEqual(0.03);
+    expect(DRAIN_WOBBLE).toBeLessThanOrEqual(0.05);
+    // Half way: a pixel well inside is real, one well outside still comic.
+    expect(drainMask(0.3, 0.5)).toBe(0);
+    expect(drainMask(0.7, 0.5)).toBe(1);
+    // The end reaches the farthest corner even where the edge wobbles outwards.
+    expect(drainMask(1 + DRAIN_WOBBLE, 1)).toBe(0);
+  });
+
+  it('films the bridge and the first real shot as a room: a push-in, then a crane to PACK!', () => {
+    const push = bridge.camera;
+    expect(push?.kind).toBe('keys');
+    if (push?.kind !== 'keys') return;
+    const [from, to] = [push.keys[0], push.keys[push.keys.length - 1]];
+    // From the door, at eye height, moving towards the bed: depth, not a flat top view.
+    expect(from.position[1]).toBeLessThan(1.8);
+    expect(Math.hypot(...to.position) ).toBeLessThan(Math.hypot(...from.position));
+    const crane = shot('s10').camera;
+    expect(crane?.kind).toBe('keys');
+    if (crane?.kind !== 'keys') return;
+    expect(crane.keys[0].position).toEqual(to.position);
+    const top = shot('mg2').camera;
+    if (top?.kind !== 'spline') throw new Error('PACK! is filmed from a locked-off top view');
+    expect(crane.keys[crane.keys.length - 1].position).toEqual(top.path[0]);
   });
 
   it('drains monotonically and never runs backwards', () => {
@@ -214,12 +253,60 @@ describe('real pages (engine/page.ts)', () => {
     );
   });
 
-  it('keeps split screens and insets where the shot put them', () => {
-    const panels = shot('s16').panels;
-    expect(layoutReal(panels, 1600, 900)).toEqual(layoutPanels(panels, 1600, 900));
+  it('keeps insets where the shot put them', () => {
     const lens = layoutReal(shot('s15').panels, 1600, 900).find((box) => box.id === 'lens');
     expect(lens?.shape).toBe('round');
     expect(lens?.rect.width).toBeCloseTo(lens?.rect.height ?? 0, 6);
+    const seal = layoutReal(shot('mg4r').panels, 1600, 900).find((box) => box.id === 'seal');
+    expect(seal).toEqual(layoutPanels(shot('mg4r').panels, 1600, 900).find((b) => b.id === 'seal'));
+  });
+
+  it('has no split screen and no panel on black after the office', () => {
+    const screen = { x: 0, y: 0, width: 1600, height: 900 };
+    for (const item of timeline.shots.filter((s) => !isComicShot(s) && s.stage === 'studio')) {
+      const boxes = layoutReal(item.panels, 1600, 900);
+      const pictures = boxes.filter((box) => box.content !== 'dom' && !box.from);
+      if (pictures.length === 0) continue;
+      // The first picture fills the screen: by its rectangle, or by bleeding past it.
+      const first = pictures[0];
+      expect(first.bleed === true || first.rect.width === screen.width, item.id).toBe(true);
+      expect(first.borderless, item.id).toBe(true);
+      // Any further live picture is a small inset, never the other half of a split screen.
+      for (const other of pictures.slice(1)) {
+        expect(other.rect.width, item.id).toBeLessThan(screen.width * 0.35);
+      }
+    }
+  });
+
+  it('bleeds the tray of a minigame to the screen edges and keeps its own rectangle', () => {
+    for (const id of ['mg3', 'mg3r', 's14a', 'mg4']) {
+      const real = layoutReal(shot(id).panels, 1600, 900);
+      const laid = layoutPanels(shot(id).panels, 1600, 900);
+      expect(real[0].bleed, id).toBe(true);
+      expect(real[0].rect, id).toEqual(laid[0].rect);
+      expect(real.slice(1).every((box) => box.content === 'dom' && !box.bleed), id).toBe(true);
+    }
+    expect(layoutReal(shot('s13').panels, 1600, 900)[0].bleed).toBeUndefined();
+  });
+
+  it('lifts the subtitle box above a row of tiles and nowhere else', () => {
+    const tiles = layoutReal(shot('mg3r').panels, 1600, 900);
+    const top = Math.min(...tiles.slice(1).map((box) => box.rect.y));
+    expect(subtitleLift(tiles, 900)).toBeCloseTo(900 - top + TILE_GAP_PX, 6);
+    expect(subtitleLift(layoutReal(shot('s14a').panels, 1600, 900), 900)).toBeGreaterThan(200);
+    for (const id of ['s10', 's13', 's19', 'mg4r', 's11p']) {
+      expect(subtitleLift(layoutReal(shot(id).panels, 1600, 900), 900), id).toBe(0);
+    }
+  });
+
+  it('gives the page turn into the bridge time to be seen', () => {
+    expect(TURN_S).toBeGreaterThanOrEqual(0.8);
+    expect(TURN_S).toBeLessThanOrEqual(1.2);
+    expect(transitionSeconds('turn', false)).toBe(TURN_S);
+    expect(transitionSeconds('crossfade', false)).toBe(TRANSITION_S);
+    expect(transitionSeconds('cut', false)).toBe(0);
+    // The drain waits for the turn, and stays inside 1.5 to 3 s.
+    expect(bridge.drain?.atS ?? 0).toBeGreaterThanOrEqual(TURN_S);
   });
 
   it('cuts or dissolves between real shots; printed pages still turn', () => {
@@ -248,6 +335,26 @@ describe('words after the office', () => {
     expect(said?.text).toBe(gigi?.text);
     // The office keeps its lettering: no subtitle there.
     expect(subtitleAt(timeline, shot('s05').startS + 2)).toBeNull();
+  });
+
+  it('gives two speakers at once a row and a name tag each', () => {
+    const s19b = shot('s19b');
+    const deck = s19b.cues.find((cue) => cue.key === 'cabin.s19b.deck');
+    const both = subtitleAt(timeline, s19b.startS + (deck?.atS ?? 0) + 0.2);
+    expect(both?.parts?.map((part) => part.speaker)).toEqual(['NEIGHBOUR', 'PLAYER']);
+    expect(both?.parts?.[1].text).toBe('Deck?');
+    const one = subtitleAt(timeline, s19b.startS + 0.6);
+    expect(one?.parts).toBeUndefined();
+    expect(one?.speaker).toBe('NEIGHBOUR');
+  });
+
+  it('comes out of the tunnel from black, without a white flash', () => {
+    expect(shot('s25c').fadeOut?.color).toBe('black');
+    expect(shot('s26').fadeIn?.color).toBe('black');
+    expect(shot('s26').fadeIn?.seconds ?? 0).toBeGreaterThanOrEqual(1);
+    for (const item of timeline.shots) {
+      expect(item.fadeIn?.color === 'white' || item.fadeOut?.color === 'white', item.id).toBe(false);
+    }
   });
 
   it('keeps the Momo quote over the bay with its source', () => {

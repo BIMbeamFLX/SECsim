@@ -214,8 +214,7 @@ const CHAPTER_1: readonly ShotSpec[] = [
     saturation: 0,
     palette: 'noir',
     panels: [
-      // The pizza is kept for the thought balloon in the plane (s13).
-      { id: 'main', rect: 'full', keep: 'pizza', keepAt: 2.6 },
+      { id: 'main', rect: 'full' },
       { id: 'insert', rect: [0.64, 0.05, 0.32, 0.44], appear: 2.8 },
     ],
     text: [
@@ -464,31 +463,44 @@ const PACKING_TOP = {
   fov: 42,
 } as const;
 
+/** Where the bridge's push-in ends and the crane of s10 starts: the bedroom from its door. */
+const BEDROOM_NEAR = { position: [1.0, 1.5, 2.95], look: [0.1, 0.72, 0], fov: 42 } as const;
+
+/** Seconds of the page turn before the bridge's drain: the zine cover swings away first. */
+const BRIDGE_TURN_S = 1;
+
 /** Id of the bridge shot: the comic of the office turns into the real world. */
 export const BRIDGE_ID = 't10';
 
 /**
- * The bridge out of the office (Felix 2026-11-26): the zine cover turns and the bedroom stands
- * there still as a grey comic panel, the orange suitcase its only colour. From the suitcase the
- * colour spreads across the picture; ink, grey wash and paper drain away and the panel grows to
- * the full screen. 2.4 s after a half-second look, no flash; N and Esc skip it like any shot.
+ * The bridge out of the office (Felix 2026-11-26): the zine cover swings away like a page (1 s)
+ * and the bedroom stands there as a grey comic panel, the orange suitcase on the bed its only
+ * colour, the camera pushing in from the door. From the suitcase a wet edge runs outwards: ink,
+ * grey wash and paper drain away behind it, sunlight and colour are there, and the panel grows
+ * to the full screen. 2.3 s, no flash; N and Esc skip it like any shot.
  */
 const BRIDGE: ShotSpec = {
   id: BRIDGE_ID,
   nr: 10,
   chapter: 2,
-  durationS: 3,
+  durationS: 3.6,
   scene: 'packing',
   stage: 'studio',
   place: 'Bedroom: the grey drains away',
-  camera: PACKING_TOP,
+  camera: {
+    kind: 'keys',
+    keys: [
+      { at: 0, position: [1.5, 1.42, 3.5], look: [0.1, 0.78, 0], fov: 42 },
+      { at: 3.6, ...BEDROOM_NEAR, ease: 'linear' },
+    ],
+  },
   saturation: 0,
   keepOrange: true,
   palette: 'noir',
   letterbox: false,
   panels: FULL,
-  drain: { atS: 0.5, forS: 2.4, from: ['CASE_A', 'CASE_B'] },
-  sfx: [{ at: 0.5, name: 'whoosh' }],
+  drain: { atS: BRIDGE_TURN_S, forS: 2.3, from: ['CASE_A', 'CASE_B'] },
+  sfx: [{ at: BRIDGE_TURN_S, name: 'whoosh' }],
   ambience: 'none',
   music: 'INTRO_LIFT',
 };
@@ -499,11 +511,27 @@ const CHAPTER_2: readonly ShotSpec[] = [
     id: 's10',
     nr: 10,
     chapter: 2,
-    durationS: 3.5,
+    durationS: 4.2,
     scene: 'packing',
     stage: 'studio',
     place: 'Bedroom, the open suitcase',
-    camera: PACKING_TOP,
+    // The crane: from the door up over the bed to the top view PACK! is played in.
+    camera: {
+      kind: 'keys',
+      keys: [
+        { at: 0, ...BEDROOM_NEAR },
+        // First round to the foot of the bed, then straight up: no roll on the way to the top.
+        { at: 1.5, position: [0.15, 1.9, 2.45], look: [0.15, 0.62, 0], fov: 42, ease: 'inQuad' },
+        {
+          at: 3.4,
+          position: PACKING_TOP.path[0],
+          look: PACKING_TOP.look,
+          fov: PACKING_TOP.fov,
+          ease: 'outQuad',
+        },
+        { at: 4.2, position: PACKING_TOP.path[0], look: PACKING_TOP.look, fov: PACKING_TOP.fov },
+      ],
+    },
     saturation: 0.1,
     palette: 'pack',
     keepOrange: true,
@@ -725,18 +753,15 @@ const CHAPTER_3: readonly ShotSpec[] = [
     // The alumnus' orange hoodie is the only colour at the gate, like the phone on Floor 4.
     keepOrange: true,
     palette: 'gate',
-    // The ellipsis: the left panel is the empty seat, captured before he is there.
-    panels: [
-      { id: 'left', rect: [0, 0, 0.494, 1], content: 'still', stillAt: 0 },
-      { id: 'right', rect: [0.506, 0, 0.494, 1], appear: 0.9 },
-    ],
+    // One picture: the player looks up from the seat pocket and seat 4B is taken.
+    panels: FULL,
     textAt: 1,
     text: [
-      { key: 'cabin.s11b.gm', panel: 'right' },
+      'cabin.s11b.gm',
       // The thought goes when the answer comes, so the answer has its place.
-      { key: 'cabin.s11b.think', panel: 'right', until: 2.75 },
-      { key: 'cabin.s11b.state', panel: 'right' },
-      { key: 'cabin.s11b.shirt', at: 1, panel: 'right', anchor: 'NEIGHBOUR_CHEST' },
+      { key: 'cabin.s11b.think', until: 2.75 },
+      'cabin.s11b.state',
+      { key: 'cabin.s11b.shirt', at: 1, anchor: 'NEIGHBOUR_CHEST' },
     ],
   },
   {
@@ -841,19 +866,7 @@ const CHAPTER_4: readonly ShotSpec[] = [
     camera: CABIN_TRACK,
     saturation: 0.7,
     palette: 'flight',
-    panels: [
-      { id: 'main', rect: 'full' },
-      // The grey office pizza of s05c in the player's thought balloon (a drawing after a jump).
-      {
-        id: 'thought',
-        rect: [0.55, 0.01, 0.2, 0.34],
-        shape: 'round',
-        content: 'still',
-        from: 'pizza',
-        look: 'thought',
-        appear: 0.3,
-      },
-    ],
+    panels: FULL,
     text: [
       { key: 'cabin.s13.tin', prop: true },
       'cabin.s13.pizza',
@@ -992,9 +1005,10 @@ const CHAPTER_4: readonly ShotSpec[] = [
     camera: CABIN_TRACK,
     saturation: 0.7,
     palette: 'flight',
+    // The cabin over the whole screen; the sealed napkin as a tile on the left.
     panels: [
-      { id: 'seal', rect: [0, 0, 0.4, 1], content: 'dom' },
-      { id: 'cabin', rect: [0.42, 0, 0.58, 1] },
+      { id: 'cabin', rect: 'full' },
+      { id: 'seal', rect: [0.02, 0.2, 0.21, 0.52], content: 'dom' },
     ],
     text: [
       { key: 'mg4.result.pa', panel: 'cabin', anchor: 'GRILLE' },
@@ -1082,13 +1096,11 @@ const CHAPTER_6: readonly ShotSpec[] = [
     saturation: 1,
     palette: 'madeira',
     ambience: 'cabin',
-    panels: [
-      { id: 'cups', rect: [0, 0, 0.494, 1] },
-      { id: 'tower', rect: [0.506, 0, 0.494, 1] },
-    ],
+    // One camera from the player's eyes: the own cup and the neighbour's tower, leaning.
+    panels: FULL,
     text: [
       { key: 'cabin.s16.sfx', at: 0.6, panel: 'page', pos: [0.5, 0.12] },
-      { key: 'cabin.s16.pa', panel: 'cups', anchor: 'GRILLE' },
+      { key: 'cabin.s16.pa', anchor: 'GRILLE' },
     ],
     sfx: [{ at: 0.6, name: 'whoosh' }],
     // Behind the studio canvas the world draws the view of s17: no stall at the cut.
@@ -1373,11 +1385,9 @@ const CHAPTER_7: readonly ShotSpec[] = [
       fov: 50,
       ease: 'linear',
     },
-    panels: [
-      { id: 'main', rect: 'wide' },
-      { id: 'antenna', rect: [0.02, 0.5, 0.24, 0.3], content: 'dom', appear: 0.2 },
-    ],
+    panels: [{ id: 'main', rect: 'wide' }],
     text: ['arrival.s25c.later', 'arrival.s25c.priorities'],
+    // Into the tunnel: the picture goes dark, and s26 comes up out of the dark again.
     fadeOut: { color: 'black', seconds: 0.6 },
   }),
   pickup({
@@ -1393,7 +1403,8 @@ const CHAPTER_7: readonly ShotSpec[] = [
         { at: 8, position: [2214, 5, 940], look: [2198, 1.2, 938], fov: 50, ease: 'outCubic' },
       ],
     },
-    fadeIn: { color: 'white', seconds: 0.7 },
+    // Out of the tunnel the eyes adapt: up from black over 1.4 s, no white flash.
+    fadeIn: { color: 'black', seconds: 1.4 },
     stageRider: true,
     hold: 'hold.tunnel',
     panels: [{ id: 'main', rect: 'splash', borderless: true }],

@@ -497,18 +497,21 @@ office.
 
 ### Chapter 2 · PACKING (act 2)
 
-#### `t10` The grey drains away · 1:48 · 3 s · packing (studio, the bridge)
+#### `t10` The grey drains away · 1:48 · 3.6 s · packing (studio, the bridge)
 
-- **Picture:** The zine cover turns and the bedroom is there, still a grey comic panel in the
-  page margin, top-down on the bed: the open orange suitcase is its only colour (the look of the
-  office, palette noir, keepOrange). After half a second colour spreads from the suitcase across
-  the picture in 2.4 s: behind the soft front the ink lines, the grey wash, the dots and the
-  paper grain are gone and the room stands in plain 3D; the front carries a faint warm rim. In
-  the second half the panel grows out of its paper margin to the full screen. The last frame is
-  the first frame of `s10`.
+- **Picture:** The zine cover swings away like a page (0.9 s) and the bedroom is there, still a
+  grey comic panel in the page margin, seen from the door: bed, window, the open orange suitcase
+  on the bed its only colour (the look of the office, palette noir, keepOrange). The camera
+  pushes in the whole time, so the room has depth. After one second a thin, slightly uneven edge
+  runs outwards from the suitcase and crosses the picture in 2.3 s: behind it the ink lines, the
+  grey wash, the dots and the paper grain are gone and the room stands in real 3D, lit by the
+  morning sun through the window; the edge carries a faint warm rim, no flash. In the second
+  half the panel grows out of its paper margin to the full screen. The last frame is the first
+  frame of `s10`, which cranes up over the bed to the top view PACK! is played in.
 - **Text:** none.
-- **Timing:** 0.5 s look, 2.4 s drain (smooth), 0.1 s tail. `N` and `Esc` skip it like any shot.
-- **Sound:** WHOOSH at 0.5 s; the cue `INTRO_LIFT` starts here, with the colour.
+- **Timing:** 1 s turn and look, 2.3 s drain (smooth), 0.3 s tail. `N` and `Esc` skip it like
+  any shot. Reduced motion: the whole picture cross-fades instead of the moving edge.
+- **Sound:** WHOOSH at 1 s; the cue `INTRO_LIFT` starts here, with the colour.
 - **Bridge:** orange as your own time: the only colour of the grey world is where the colour of
   the real one starts. The orange zine cover turns onto the orange suitcase.
 - **Out:** CUT into `s10`, same camera, same picture.
@@ -1538,52 +1541,45 @@ Every high and medium finding is fixed; low ones where cheap. Commits on `feat/i
 | Entry chunk over 1.5 MB | Minigames and the zine viewer load lazily; the entry is 1.54 MB (465 kB gzip) and the warning limit moves to 1.6 MB on purpose. |
 | Start screen plain; brand fonts in stacks; key hint unreadable; controls over the field guide | A comic splash; generic families only; one control row in the bottom page margin. |
 
-Open after this round: the OFL fonts (Felix's yes), the raster zine art, the slots Q2, Q5, Q13
-and the manifesto, the teach-back with people, and the questions of section 12.
+Fix round of the same day (after the look review):
 
-### 13.2 Real 3D after the office (2026-11-26)
-
-Felix: "the comic filter is too much we need to transition to real 3d after the office". Built on
-branch `r12/intro`.
-
-| Part | Now |
-| --- | --- |
-| Office (chapter 1) | Comic, lighter: `COMIC_STYLE` ink 0.7, cel 0.25, dots 0.25 (darkest band only), grain 0.4 of the heavy look; a smooth wash under the bands. Panels, balloons, captions, sound words unchanged. |
-| Bridge `t10` | New shot, first of chapter 2, 3 s: the drain (6.7, entry in section 4). |
-| Studio shots after it (`s10` to `mg2r`, `s11` to `z6`, `s13` to `s14`, `s16`, `s19`, `s19b`) | Plain 3D through one resolve pass, full screen; split screens for `s11b`, `s16`, `mg4r` and the minigame pages; the bowler of `s19` and the pizza thought of `s13` as insets. The bedroom and the cabin are the intro's own small sets with their own lights, not part of the open world. |
-| World shots | The game's frame, no pass of the intro. The paper tear at the doors (`s21`), the window insets of `s12` and `s15`, the crops of `s17` and `s18`, the haze lift of `s15` and the dissolve of `s26b` are gone. |
-| Words | Subtitle box in the HUD tokens (`.cin-subtitle` like `.hud-say`, name tag, key-cap tabs, hold box). Sound words after the office are not lettered. All texts are still in `script/lines.ts`. |
-| Handover | A cut inside the same look (6.7). |
-
-Full-screen filter passes of the intro per frame (the game's own passes of its tier not counted):
-
-| Chapter | 2026-11-22 | 2026-11-26 |
-| --- | --- | --- |
-| 1 FLOOR 4 (office) | 1 comic pass per live panel (heavy) | 1 comic pass per live panel (light, same reads) |
-| 2 PACKING | 1 comic | `t10`: 1 comic; then 1 plain resolve (1 read) |
-| 3 THE GATE, 4 SEAT 4A (cabin) | 1 comic per live panel | 1 plain resolve per live panel |
-| 4 to 7, world shots | 1 frame copy + 1 comic pass (9 reads) over the game's frame, plus two DOM layers | 0 |
-| 5, 6 cabin shots | 1 comic per live panel | 1 plain resolve per live panel |
+- **Bridge:** page turn 0.9 s (`TURN_S`), push-in from the door instead of a flat top view, the
+  front a thin wobbling edge (`DRAIN_EDGE` 0.018, `DRAIN_WOBBLE` 0.03) instead of a soft blob;
+  behind it the pixel is exactly what the plain pass draws, so `t10` to `s10` has no pop.
+- **Bedroom:** a room (plank floor, two walls, window with sun and curtains, bedside lamp,
+  shelf, picture). The player sits on the front edge of the closed case, legs in front of it.
+- **Minigames after the office:** no dot screens, no paper veil, no glowing frame, softer
+  outlines and shadows; the verb is a HUD chip, feedback words and tags use the HUD tokens.
+  DECLINE! in the office keeps its comic look.
+- **One picture per shot:** `s11b` (seat 4B is taken when the player looks up from the seat
+  pocket), `s16` (cup and tower in one view), `mg4r` (cabin with the napkin as a tile).
+- **Insets:** the pizza thought (`s13`) and the antenna (`s25c`) are gone; the others keep thin
+  HUD frames and soft line work.
+- **Subtitles:** two speakers at once get a row and a name tag each (`Subtitle.parts`).
+- **Tunnel:** `s26` comes up from black over 1.4 s; no white fade is left in the film.
+- **Handover:** the key hints of the HUD start faded while a cinematic hides the HUD
+  (`ui/hud.ts` `setCompact`), so they fade in after the quiet instead of popping at `s27`.
 
 Open after this round:
 
-- Minigames keep their drawn 2D layers (cards, grid, biscuits, napkins, the ring): they work as
-  before, never fail hard, solve themselves and can be skipped, but they are pictures over the 3D
-  set, not 3D objects. Turning them into 3D needs models and new input code per game.
+- Minigames keep their drawn 2D pieces (cards, grid, biscuits, napkins, the ring) over the 3D
+  picture: game pieces in the HUD, not 3D objects. Turning them into 3D needs models and new
+  input code per game.
 - Drawn insets that stay 2D pictures in thin frames: the brochure and safety card (`s11p`), the
-  pizza thought (`s13`), the ship in the spyglass (`s15`, `s26b`), Gigi's sign and the ring
-  (`s22`), the watch fob (`mg5r`), the antenna (`s25c`), the phone (`s26b`). Each needs a 3D
-  close-up: a pirate ship model in the harbour, a readable sign and phone in the world.
+  ship in the spyglass (`s15`, `s26b`), Gigi's sign and the ring (`s22`), the watch fob
+  (`mg5r`), the phone (`s26b`). The ship needs a second render of the harbour's real three-master
+  (a long-lens still), which the world host does not offer yet.
 - The zine pages (`z0` to `z6`) and the seat pocket stay printed pages over the blurred cabin.
   They are paper in the story; a 3D zine in the player's hands would need a model and a page
   shader.
-- Split screens (`s11b`, `s16`, `mg4r`) keep two cameras side by side; one staged camera move
-  per shot would be closer to film.
+- Bedroom and cabin are still the intro's studio sets drawn by its own renderer: same tone
+  curve, sun, shadows and simple textures as the world, but not the game's sky, fog or post
+  chain, and passengers are simple busts. Better interiors are an asset task (Meshy later, per
+  `CLAUDE.md`).
 - The speakers have no balloons any more: who speaks is the name tag in the subtitle box. Lip or
   head motion on the speaking figure would help in the cabin, where both hoods look alike.
-- The bedroom and the cabin are simple studio sets (flat colours, few props). In the real look
-  that shows; better interiors are an asset task (Meshy later, per `CLAUDE.md`).
-- `s26` still fades in from white after the black of the tunnel (`s25c`): unchanged, but it is
-  the one bright cut left in the film.
+- `s26b` to `s27` is a camera cut inside the same look (film camera to follow camera); a
+  blended camera move would make it one take.
 - The shot entries of chapters 2 to 7 in section 4 still describe the comic staging of
   2026-11-22 in their Picture and Build lines.
+- Frame time on the Intel UHD iGPU and the sound of the bridge are not measured.

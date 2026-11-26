@@ -365,6 +365,14 @@ export function createHud(
         ? { mode: 'auto', untilMs: 0 }
         : { mode: 'auto', untilMs: now + HINTS_SHOW_S * 1000 };
       lastUpdate = -Infinity;
+      if (next && container.style.visibility === 'hidden') {
+        // Still behind a cinematic: the hints start faded, so they fade in after the quiet
+        // instead of showing for a moment and fading out (a pop at the intro's handover).
+        hints.style.transition = 'none';
+        hints.classList.add('is-faded');
+        void hints.offsetWidth;
+        hints.style.transition = '';
+      }
     },
     openMenu(tab?: MenuTab): boolean {
       if (blocked() && !menu.state.open) return false;

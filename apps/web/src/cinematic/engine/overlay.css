@@ -60,7 +60,11 @@
 .cin-subtitle {
   position: absolute;
   left: 50%;
-  bottom: calc(max(var(--cin-bar), 9vh) * var(--cin-lb) + 4vh + (1 - var(--cin-lb)) * 4vh);
+  /* Never on a row of HUD tiles along the bottom edge (--cin-sub-lift, set per shot). */
+  bottom: max(
+    calc(max(var(--cin-bar), 9vh) * var(--cin-lb) + 4vh + (1 - var(--cin-lb)) * 4vh),
+    var(--cin-sub-lift, 0px)
+  );
   box-sizing: border-box;
   max-width: min(760px, 90vw);
   padding: 12px 18px 10px;
@@ -72,6 +76,29 @@
   color: var(--ui-text, #f6f2e8);
   font: clamp(16px, 1.45vw, 22px) / 1.35 var(--ui-font, system-ui, sans-serif);
   text-align: center;
+}
+
+.cin-sub-row {
+  display: block;
+}
+
+.cin-sub-row + .cin-sub-row {
+  margin-top: 4px;
+}
+
+.cin-sub-who {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--ui-orange, #f7931a);
+  color: var(--ui-ink, #0d1017);
+  font-size: var(--ui-fs-xs, 11px);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1.6;
+  text-transform: uppercase;
+  vertical-align: 0.15em;
 }
 
 .cin-speaker {

@@ -156,3 +156,75 @@
 .mg-reduced .mg-sfx {
   animation: none;
 }
+
+/*
+ * Games after the office (PACK!, STACK!, SEAL!, CATCH!) lie over real 3D: their words use the
+ * HUD tokens, not comic lettering; no paper veil, no glowing page frame, no print texture.
+ */
+:is(.cin-page-real, .mg-world) .mg-view {
+  font-family: var(--ui-font, system-ui, sans-serif);
+}
+
+:is(.cin-page-real, .mg-world) .mg-veil::before {
+  content: none;
+}
+
+.mg-layer .mg-world-frame {
+  inset: var(--ui-edge, 14px);
+  border-radius: var(--ui-radius, 10px);
+  box-shadow: 0 0 0 1.5px rgb(247 147 26 / 70%);
+  animation: none;
+}
+
+:is(.cin-page-real, .mg-world) .mg-sfx {
+  padding: 0.3em 0.75em;
+  border: 1.5px solid var(--ui-line, rgb(244 236 219 / 24%));
+  border-radius: 999px;
+  background: var(--ui-panel, rgb(13 16 23 / 80%));
+  box-shadow: var(--ui-shadow, 0 2px 0 rgb(0 0 0 / 55%));
+  color: var(--ui-text, #f6f2e8);
+  font: 700 calc(var(--cin-u, 16px) * 0.95) / 1 var(--ui-font, system-ui, sans-serif);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+  transform: translate(-50%, -50%);
+}
+
+:is(.cin-page-real, .mg-world) .mg-sfx-orange {
+  border-color: var(--ui-orange, #f7931a);
+  color: var(--ui-orange, #f7931a);
+}
+
+:is(.cin-page-real, .mg-world) .mg-sfx-purple {
+  color: #c9b3ff;
+}
+
+:is(.cin-page-real, .mg-world) .mg-sfx-small {
+  font-size: calc(var(--cin-u, 16px) * 0.8);
+}
+
+:is(.cin-page-real, .mg-world) :is(.mg-tag, .mg-sign) {
+  padding: 0.25em 0.6em;
+  border: 1.5px solid var(--ui-line, rgb(244 236 219 / 24%));
+  border-radius: var(--ui-radius-s, 6px);
+  background: var(--ui-panel, rgb(13 16 23 / 80%));
+  color: var(--ui-text, #f6f2e8);
+  font: 600 calc(var(--cin-u, 16px) * 0.72) / 1.15 var(--ui-font, system-ui, sans-serif);
+  transform: none;
+}
+
+:is(.cin-page-real, .mg-world) .mg-timer {
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 45%));
+}
+
+@keyframes mg-sfx-pop-real {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -30%);
+  }
+}
+
+:is(.cin-page-real, .mg-world) .mg-sfx {
+  animation-name: mg-sfx-pop-real;
+}

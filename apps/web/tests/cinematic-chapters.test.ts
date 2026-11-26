@@ -95,11 +95,11 @@ describe('chapter 3: the gate and the zine', () => {
     expect(previousPage(timeline, shot('z0').index)).toBeNull();
   });
 
-  it('films the ellipsis of seat 4B: the left panel is captured before he sits there', () => {
+  it('films seat 4B as one picture: empty at the gate, taken after the seat pocket', () => {
     const s11b = shot('s11b');
-    const left = s11b.panels?.find((panel) => panel.id === 'left');
-    expect(left?.content).toBe('still');
-    expect(neighbourSeated('s11b', left?.stillAt ?? 0)).toBe(false);
+    expect(s11b.panels?.map((panel) => panel.rect)).toEqual(['full']);
+    expect(timeline.shots[s11b.index - 1].id).toBe('s11p');
+    expect(neighbourSeated('s11b', 0)).toBe(true);
     expect(neighbourSeated('s11b', 1)).toBe(true);
     expect(neighbourSeated('s11', 3)).toBe(false);
   });
@@ -138,9 +138,8 @@ describe('the Grey Gentleman in 2C and the cabin cameras', () => {
   });
 
   it('tilts the crosswind panels only without reduced motion; POV shots hide the player', () => {
-    expect(panelRoll('s16', 'cups', false)).not.toBe(0);
-    expect(panelRoll('s16', 'tower', false)).toBe(-panelRoll('s16', 'cups', false));
-    expect(panelRoll('s16', 'cups', true)).toBe(0);
+    expect(panelRoll('s16', 'main', false)).not.toBe(0);
+    expect(panelRoll('s16', 'main', true)).toBe(0);
     expect(panelRoll('s13', 'main', false)).toBe(0);
     for (const id of ['s14', 's16', 's19b']) expect(POV_SHOTS.has(id), id).toBe(true);
   });
@@ -176,16 +175,19 @@ describe('flight, touchdown and the pickup in the game look', () => {
     }
   });
 
-  it('pre-warms the short final behind the crosswind, and keeps the pizza for the plane', () => {
+  it('pre-warms the short final behind the crosswind; no office panel is carried on', () => {
     const s16 = shot('s16');
     expect(s16.prewarm).toBe('s17');
     expect(timeline.shots[s16.index + 1].id).toBe('s17');
     expect(shot('s17').stage).toBe('world');
-    const kept = shot('s05c').panels?.find((panel) => panel.keep === 'pizza');
-    const shown = shot('s13').panels?.find((panel) => panel.from === 'pizza');
-    expect(kept).toBeDefined();
-    expect(shown?.content).toBe('still');
-    expect(shot('s13').startS).toBeGreaterThan(shot('s05c').startS);
+    // The comic pizza of the office no longer hangs as a thought cloud over the real cabin.
+    for (const item of timeline.shots) {
+      for (const panel of item.panels ?? []) {
+        expect(panel.keep, item.id).toBeUndefined();
+        expect(panel.from, item.id).toBeUndefined();
+        expect(panel.look === 'thought', item.id).toBe(false);
+      }
+    }
   });
 
   it('never names a panel like the page itself, and keeps insets inside the screen', () => {

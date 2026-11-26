@@ -30,7 +30,6 @@ import {
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
   createBrochure,
-  createPizzaThought,
   createSafetyCard,
   createSocks,
 } from '../art/insets';
@@ -61,6 +60,7 @@ import {
   playerHead,
   POV_SHOTS,
   playerVisible,
+  PLAYER_ROW,
   ROW_Z,
   rainAt,
   SEAT,
@@ -392,8 +392,24 @@ export function createCabinSet(): CabinSet {
       room.dispose();
       pmrem.dispose();
       scene.environment = env.texture;
-      sun.position.set(-8, 3.5, -3);
-      sun.target.position.set(0, 1, 0);
+      // The sun stands high on the player's side: people and seats throw short shadows onto
+      // laps, trays and the floor, as in the world outside (none on the low tier).
+      sun.position.set(-5.5, 6.5, ROW_Z[PLAYER_ROW] - 2.5);
+      sun.target.position.set(0, 0.8, ROW_Z[PLAYER_ROW]);
+      if (context.quality !== 'low') {
+        context.renderer.shadowMap.enabled = true;
+        sun.castShadow = true;
+        sun.shadow.mapSize.set(2048, 2048);
+        const cam = sun.shadow.camera;
+        cam.left = -5;
+        cam.right = 5;
+        cam.top = 5;
+        cam.bottom = -5;
+        cam.near = 1;
+        cam.far = 22;
+        sun.shadow.bias = -0.0008;
+        sun.shadow.normalBias = 0.03;
+      }
       scene.add(hemi, sun, sun.target);
       const [p, n, up] = await Promise.allSettled([
         loadBuilder(context.baseUrl, true),
@@ -647,7 +663,6 @@ export const createScene: SceneFactory = () => {
       const key = `${shotId}.${panelId}`;
       if (key === 's11p.brochure') return once(key, createBrochure);
       if (key === 's11p.safety') return once(key, createSafetyCard);
-      if (key === 's13.thought') return once(key, createPizzaThought);
       if (key === 's19b.socks') return once(key, () => createSocks(ctx?.reducedMotion ?? false));
       return null;
     },

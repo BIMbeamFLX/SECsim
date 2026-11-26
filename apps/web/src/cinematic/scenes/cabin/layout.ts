@@ -177,7 +177,7 @@ const TWO_SHOT: CameraKey = {
   target: [-1.18, 1.0, rz - 0.04],
   fov: 44,
 };
-/** Both panels of the ellipsis in s11b: seat 4B empty, then taken. */
+/** s11b: seat 4B is taken when the player looks up from the seat pocket. */
 const GATE_TWO_SHOT: CameraKey = {
   pos: [0.3, 1.36, rz - 0.62],
   target: [-1.16, 1.0, rz - 0.02],
@@ -191,8 +191,7 @@ const GATE_TWO_SHOT: CameraKey = {
 export const CABIN_PANEL_CAMERA: Readonly<Record<string, CameraKey>> = {
   // Chapter 3 at the gate: high over row 1, down past 2C to the player at the window.
   's11.main': { pos: [-0.75, 1.78, -2.42], target: [-0.95, 0.98, -0.62], fov: 58 },
-  's11b.left': GATE_TWO_SHOT,
-  's11b.right': GATE_TWO_SHOT,
+  's11b.main': GATE_TWO_SHOT,
   's11c.main': { pos: [0.12, 1.3, rz - 0.5], target: [-1.15, 1.02, rz - 0.02], fov: 40 },
   ...Object.fromEntries(
     ['z0', 'z1', 'z2', 'z3', 'z4', 'z5', 'z6'].map((id) => [`${id}.bg`, TWO_SHOT]),
@@ -205,20 +204,17 @@ export const CABIN_PANEL_CAMERA: Readonly<Record<string, CameraKey>> = {
   'mg4r.cabin': TWO_SHOT,
   // Chapter 5: the window as a round panel.
   's14.window': { ...pov, fov: 46 },
-  // Chapter 6 from the player's eyes: the own cup; the tower with 2C beyond; the clap; 2C empty.
-  's16.cups': { pos: [-1.3, 1.2, rz + 0.06], target: [-1.3, 0.72, -0.5], fov: 56 },
-  's16.tower': { pos: [-1.3, 1.2, rz + 0.06], target: [-0.78, 0.98, -1.05], fov: 64 },
+  // Chapter 6 from the player's eyes: the own cup and the neighbour's tower in one picture; the
+  // clap; 2C empty.
+  's16.main': { pos: [-1.3, 1.2, rz + 0.06], target: [-1.24, 0.74, -0.52], fov: 60 },
   's19.main': { pos: [0.1, 1.72, -3.95], target: [-0.1, 0.95, 4.0], fov: 54 },
   's19.seat': { pos: [-0.18, 1.15, -2.22], target: [-0.5, 0.5, -1.74], fov: 34 },
   's19b.top': { pos: [-1.3, 1.18, rz + 0.04], target: [-0.15, 1.5, rz - 0.05], fov: 50 },
 };
 
-/** Roll of a panel camera, radians: the crosswind tilts both panels of s16 (none if reduced). */
-export function panelRoll(shotId: string, panelId: string, reducedMotion: boolean): number {
-  if (reducedMotion || shotId !== 's16') return 0;
-  if (panelId === 'cups') return -0.105;
-  if (panelId === 'tower') return 0.105;
-  return 0;
+/** Roll of a panel camera, radians: the crosswind tilts s16 (none if reduced). */
+export function panelRoll(shotId: string, _panelId: string, reducedMotion: boolean): number {
+  return reducedMotion || shotId !== 's16' ? 0 : -0.105;
 }
 
 /**
@@ -239,12 +235,11 @@ export function bowlerOnSeat(shotId: string): boolean {
 }
 
 /**
- * Whether the neighbour sits in 4B in a v2 shot: still boarding in s11 and at the start of
- * s11b (the left panel of the ellipsis is captured then), standing in the aisle in s19b.
+ * Whether the neighbour sits in 4B in a v2 shot: still boarding in s11, seated from s11b on
+ * (the seat pocket of s11p is the time he needed), standing in the aisle in s19b.
  */
-export function neighbourSeated(shotId: string, t: number): boolean {
+export function neighbourSeated(shotId: string, _t = 0): boolean {
   if (shotId === 's11') return false;
-  if (shotId === 's11b') return t >= 0.6;
   return shotId !== 's19b';
 }
 

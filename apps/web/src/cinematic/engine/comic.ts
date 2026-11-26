@@ -25,6 +25,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { CUSTOM_TONE_GLSL } from '../../render/post';
 import { orangeWeight } from './grade';
 import type { PaletteId } from './types';
 
@@ -81,23 +82,42 @@ export interface ComicStyle {
   readonly grain: number;
 }
 
-/** Width of the soft front of the drain, in shares of the distance to the farthest corner. */
-export const DRAIN_EDGE = 0.3;
+/**
+ * Width of the front of the drain, in shares of the distance to the farthest corner: a thin
+ * line, so the colour comes in behind a clear edge and not as a soft blob.
+ */
+export const DRAIN_EDGE = 0.018;
+
+/** How far the front wobbles in and out (same unit): an edge of wet ink, not a ruler line. */
+export const DRAIN_WOBBLE = 0.03;
+
+/**
+ * Tone curve of the real look: the game's own scene curve (render/post.ts), under another name
+ * so it never collides with the copy the game patches into three's shader chunk.
+ */
+const SCENE_TONE_GLSL = CUSTOM_TONE_GLSL.replace('CustomToneMapping', 'secSceneTone');
+
+/**
+ * Exposure gain of the real look on the studio stage: the sets are lit for ACES at their own
+ * exposure; the game's curve is darker in the mids, this brings them to the same level.
+ */
+export const REAL_GAIN = 1.9;
 
 /** Brightest the warm rim on the front of the drain gets (added light, 0..1): no flash. */
-export const DRAIN_RIM = 0.12;
+export const DRAIN_RIM = 0.15;
 
 /**
  * Share of the comic left at a pixel while it drains into the real look (mirror of the
  * shader): `d` is the pixel's distance from the centre in shares of the farthest corner. The
- * front moves outwards with the progress; under reduced motion (radial false) the whole
- * picture fades at once. 1 everywhere at progress 0, 0 everywhere at progress 1.
+ * front moves outwards with the progress (the shader also wobbles it by up to DRAIN_WOBBLE);
+ * under reduced motion (radial false) the whole picture fades at once. 1 everywhere at
+ * progress 0, 0 everywhere at progress 1.
  */
 export function drainMask(d: number, progress: number, radial = true): number {
   const p = Math.min(Math.max(progress, 0), 1);
   if (p <= 0) return 1;
   if (!radial) return 1 - p;
-  const r = p * (1 + DRAIN_EDGE);
+  const r = p * (1 + DRAIN_EDGE + DRAIN_WOBBLE);
   const t = Math.min(Math.max((d - (r - DRAIN_EDGE)) / DRAIN_EDGE, 0), 1);
   return t * t * (3 - 2 * t);
 }
@@ -260,9 +280,23 @@ uniform vec3 uDark;
 uniform vec4 uStyle;
 uniform vec4 uDrain;
 uniform float uDrainR;
+uniform float uGain;
 varying vec2 vUv;
 
 const vec3 LUMA = vec3(${LUMA.join(', ')});
+
+#ifdef TONE_MAPPING
+${SCENE_TONE_GLSL}
+#endif
+
+/** The real look of a pixel: the game's tone curve, as the plain pass draws it. */
+vec3 realColour(vec3 hdr) {
+  #ifdef TONE_MAPPING
+  return secSceneTone(hdr * uGain);
+  #else
+  return clamp(hdr, 0.0, 1.0);
+  #endif
+}
 
 vec3 sceneColour(vec2 uv) {
   vec3 c = texture2D(tColor, uv).rgb;
@@ -318,7 +352,10 @@ void main() {
   if (uDrain.x > 0.0) {
     if (uDrain.y > 0.5) {
       float d = length(px - uDrain.zw) / uDrainR;
-      float r = uDrain.x * ${(1 + DRAIN_EDGE).toFixed(2)};
+      // The front wobbles like wet ink running off; no wobble at the very start (no pop).
+      float wob = (noise(px * 0.006 / uPx) - 0.5) * 1.6 + (noise(px * 0.02 / uPx) - 0.5) * 0.4;
+      d += wob * ${DRAIN_WOBBLE.toFixed(2)} * smoothstep(0.0, 0.12, uDrain.x);
+      float r = uDrain.x * ${(1 + DRAIN_EDGE + DRAIN_WOBBLE).toFixed(2)};
       left = smoothstep(r - ${DRAIN_EDGE.toFixed(2)}, r, d);
       rim = left * (1.0 - left) * 4.0 * (1.0 - uDrain.x);
     } else {
@@ -327,7 +364,7 @@ void main() {
   }
   float keep = uKeep * orange(hdr);
   float s = max(uSaturation, keep);
-  vec3 graded = mix(vec3(l), c, mix(1.0, s, left));
+  vec3 graded = mix(vec3(l), c, s);
 
   // Cel bands with halftone in the darker ones.
   float lp = lightOf(c);
@@ -400,8 +437,10 @@ void main() {
   float grain = (hash(floor(px)) - 0.5) * 0.07 + (noise(px * vec2(0.012, 0.09)) - 0.5) * 0.05;
   comic *= 1.0 + grain * uGrain * uStyle.w * 2.0;
 
-  vec3 outc = mix(graded, comic, uComic * left);
-  outc += vec3(0.969, 0.576, 0.102) * rim * ${DRAIN_RIM.toFixed(2)};
+  vec3 outc = mix(graded, comic, uComic);
+  // Behind the front of the drain stands the real look, exactly as the plain pass draws it.
+  if (left < 1.0) outc = mix(realColour(hdr), outc, left);
+  outc += vec3(1.0, 0.86, 0.62) * rim * ${DRAIN_RIM.toFixed(2)};
   if (uRound > 0.5) {
     vec2 centre = uViewport.xy + uViewport.zw * 0.5;
     float radius = min(uViewport.z, uViewport.w) * 0.5;
@@ -415,10 +454,17 @@ void main() {
 /** The real look: the set as it is, tone mapped, one texture read per pixel. */
 const PLAIN_FRAGMENT = /* glsl */ `
 uniform sampler2D tColor;
+uniform float uGain;
 varying vec2 vUv;
+#ifdef TONE_MAPPING
+${SCENE_TONE_GLSL}
+#endif
 void main() {
-  gl_FragColor = vec4(texture2D(tColor, vUv).rgb, 1.0);
-  #include <tonemapping_fragment>
+  vec3 c = texture2D(tColor, vUv).rgb;
+  #ifdef TONE_MAPPING
+  c = secSceneTone(c * uGain);
+  #endif
+  gl_FragColor = vec4(c, 1.0);
   #include <colorspace_fragment>
 }`;
 
@@ -521,6 +567,7 @@ export function createComicPass(renderer: WebGLRenderer, options: ComicOptions):
       },
       uDrain: { value: new Vector4(0, 1, 0, 0) },
       uDrainR: { value: 1 },
+      uGain: { value: REAL_GAIN },
     },
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
@@ -530,7 +577,7 @@ export function createComicPass(renderer: WebGLRenderer, options: ComicOptions):
   const quad = new FullScreenQuad(material);
   const plainMaterial = new ShaderMaterial({
     name: 'cinematic-plain',
-    uniforms: { tColor: { value: null } },
+    uniforms: { tColor: { value: null }, uGain: { value: REAL_GAIN } },
     vertexShader: VERTEX,
     fragmentShader: PLAIN_FRAGMENT,
     depthTest: false,

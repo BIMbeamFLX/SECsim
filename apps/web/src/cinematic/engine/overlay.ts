@@ -5,6 +5,7 @@
  */
 import './overlay.css';
 import { lineText } from '../script/text';
+import type { Subtitle } from './timeline';
 import type { FadeColor } from './types';
 
 /** Callbacks of the overlay controls. */
@@ -39,7 +40,9 @@ export interface Overlay {
   setStudioVisible(visible: boolean): void;
   setFade(color: FadeColor, alpha: number): void;
   setLetterbox(amount: number): void;
-  setSubtitle(subtitle: { speaker: string | null; text: string } | null): void;
+  setSubtitle(subtitle: Subtitle | null): void;
+  /** Keep the subtitle box this many CSS pixels above the bottom edge (over a row of tiles). */
+  setSubtitleLift(px: number): void;
   setHint(text: string | null): void;
   setSlate(text: string | null): void;
   /** Hold line; frozen keeps the last page visible under it instead of black. */
@@ -136,6 +139,7 @@ export function createOverlay(container: HTMLElement, handlers: OverlayHandlers)
   container.append(root);
 
   let lastSubtitle = '';
+  let lastLift = '';
   let lastScreen = '';
 
   return {
@@ -156,13 +160,39 @@ export function createOverlay(container: HTMLElement, handlers: OverlayHandlers)
       root.style.setProperty('--cin-lb', amount.toFixed(3));
     },
     setSubtitle(value): void {
-      const key = value ? `${value.speaker ?? ''}|${value.text}` : '';
+      const key = value ? `${value.speaker ?? ''}|${value.text}|${value.parts?.length ?? 0}` : '';
       if (key === lastSubtitle) return;
       lastSubtitle = key;
       subtitle.hidden = value === null;
       speaker.hidden = !value?.speaker;
       speaker.textContent = value?.speaker ?? '';
-      line.textContent = value?.text ?? '';
+      const parts = value?.parts;
+      if (!parts) {
+        line.textContent = value?.text ?? '';
+        return;
+      }
+      // Several speakers at once: one row each, the name as a small tag before the words.
+      line.replaceChildren(
+        ...parts.map((part) => {
+          const row = document.createElement('span');
+          row.className = 'cin-sub-row';
+          if (part.speaker) {
+            const who = document.createElement('span');
+            who.className = 'cin-sub-who';
+            who.textContent = part.speaker;
+            row.append(who);
+          }
+          row.append(part.text);
+          return row;
+        }),
+      );
+    },
+    setSubtitleLift(px): void {
+      const text = px > 0 ? `${Math.round(px)}px` : '';
+      if (text === lastLift) return;
+      lastLift = text;
+      if (text) root.style.setProperty('--cin-sub-lift', text);
+      else root.style.removeProperty('--cin-sub-lift');
     },
     setHint(text: string | null): void {
       hint.hidden = text === null;

@@ -40,6 +40,12 @@ export interface PanelBox {
   keepAtS?: number;
   /** Name of a kept copy this still panel shows. */
   from?: string;
+  /**
+   * Real pages: the picture of this panel is drawn over the whole screen, framed so that the
+   * panel's own rectangle shows what it would show alone. The panel has no frame; other
+   * panels lie over the picture as HUD tiles.
+   */
+  bleed?: boolean;
 }
 
 /** Id of the pseudo panel that is the whole page area (captions between panels). */
@@ -48,6 +54,8 @@ export const PAGE_PANEL = 'page';
 export const WIDE_ASPECT = 2.39;
 /** Seconds of the transition of a leaving page. */
 export const TRANSITION_S = 0.55;
+/** Seconds of a page turn: long enough to see the page go (the zine cover before the bridge). */
+export const TURN_S = 0.9;
 /** Seconds of the crossfade that replaces moving transitions under reduced motion. */
 export const REDUCED_TRANSITION_S = 0.4;
 
@@ -123,7 +131,9 @@ export function layoutPanels(
  * Lay out the panels of a real shot (plain 3D, no paper): a panel given by name ('full',
  * 'wide', 'splash') covers the whole screen, and the first picture panel of the shot is never
  * round, so one camera fills the frame. Panels with their own rectangle keep it inside the
- * page area: a split screen, a minigame page, an inset over the picture.
+ * page area: an inset or a row of HUD tiles over the picture. A first picture panel with its
+ * own rectangle (the tray of a minigame) bleeds: its picture runs on to the edges of the
+ * screen, so no real shot is a panel on black.
  */
 export function layoutReal(
   panels: readonly PanelSpec[] | undefined,
@@ -134,7 +144,9 @@ export function layoutReal(
   const primary = list.find((spec) => (spec.content ?? 'live') !== 'dom' && !spec.from);
   return layoutPanels(list, width, height).map((box, i) => {
     const spec = list[i];
-    if (typeof spec.rect !== 'string') return box;
+    if (typeof spec.rect !== 'string') {
+      return spec === primary ? { ...box, borderless: true, bleed: true } : box;
+    }
     const square = spec.shape === 'round' && spec !== primary;
     return {
       ...box,
@@ -170,6 +182,23 @@ export function deviceRect(
   };
 }
 
+/** Gap between a row of tiles along the bottom edge and the subtitle box above it, CSS pixels. */
+export const TILE_GAP_PX = 10;
+
+/**
+ * How far the subtitle box must stay above the bottom edge on a real page, CSS pixels: above
+ * the tiles (framed panels) that lie in the band where the box would sit, 0 without any.
+ */
+export function subtitleLift(panels: readonly PanelBox[], height: number, localS = Infinity): number {
+  const band = height * 0.78;
+  const tops = panels
+    .filter((panel) => !panel.borderless && panel.shape === 'rect' && localS >= panel.appearS)
+    .filter((panel) => panel.rect.y + panel.rect.height > band && panel.rect.y > height * 0.6)
+    .filter((panel) => panel.rect.width > 0)
+    .map((panel) => panel.rect.y);
+  return tops.length ? height - Math.min(...tops) + TILE_GAP_PX : 0;
+}
+
 /** Number of live panels a layout renders at a local time. */
 export function livePanelsAt(panels: readonly PanelBox[], localS: number): number {
   return panels.filter((panel) => panel.content === 'live' && localS >= panel.appearS).length;
@@ -185,6 +214,13 @@ export function effectiveTransition(kind: Transition | undefined, reduced: boole
   if (value === 'cut') return 'cut';
   if (value === 'match') return 'crossfade';
   return reduced ? 'crossfade' : value;
+}
+
+/** Seconds a leaving page takes for a transition that runs (see effectiveTransition). */
+export function transitionSeconds(effect: Transition, reduced: boolean): number {
+  if (effect === 'cut') return 0;
+  if (effect === 'crossfade' && reduced) return REDUCED_TRANSITION_S;
+  return effect === 'turn' ? TURN_S : TRANSITION_S;
 }
 
 /** A copy of a region of a canvas (CSS rectangle, device ratio), or null without a 2D context. */
@@ -242,6 +278,8 @@ export interface Page {
   reveal(localS: number): void;
   /** Hide all frames (v1 look or the world stage). */
   hide(): void;
+  /** Put a still under all panels, over the whole screen (a bleeding picture); null clears it. */
+  setBackdrop(still: HTMLCanvasElement | null): void;
   /** Put a captured still into a panel (null clears it). */
   setStill(id: string, still: HTMLCanvasElement | null): void;
   /** Put a DOM element into a panel (null clears it); the same element is kept. */
@@ -268,10 +306,22 @@ export function createPage(parent: HTMLElement): Page {
   let views = new Map<string, PanelView>();
   let boxes: readonly PanelBox[] = [];
   let leaveTimer: ReturnType<typeof setTimeout> | null = null;
+  let backdrop: HTMLCanvasElement | null = null;
+
+  function setBackdrop(still: HTMLCanvasElement | null): void {
+    if (backdrop === still) return;
+    backdrop?.remove();
+    backdrop = still;
+    if (still) {
+      still.className = 'cin-page-backdrop';
+      panelsLayer.prepend(still);
+    }
+  }
 
   function clearPanels(): void {
     for (const view of views.values()) view.frame.remove();
     views = new Map();
+    setBackdrop(null);
   }
 
   function setStill(id: string, still: HTMLCanvasElement | null): void {
@@ -337,6 +387,7 @@ export function createPage(parent: HTMLElement): Page {
       boxes = [];
     },
     setStill,
+    setBackdrop,
     setDom(id, element): void {
       const view = views.get(id);
       if (!view || view.dom === element) return;
@@ -358,7 +409,7 @@ export function createPage(parent: HTMLElement): Page {
       if (effect === 'cut' || !snapshot) return;
       snapshot.classList.add('cin-leave', `cin-leave-${effect}`);
       leaving.append(snapshot);
-      const seconds = effect === 'crossfade' && reduced ? REDUCED_TRANSITION_S : TRANSITION_S;
+      const seconds = transitionSeconds(effect, reduced);
       snapshot.style.animationDuration = `${seconds}s`;
       leaveTimer = setTimeout(() => {
         leaving.replaceChildren();
