@@ -13,7 +13,11 @@ import {
   patchNoise,
   placeClumps,
 } from '../src/world/layers/backdrop/scatter';
-import { clumpGeometry, clumpVariants } from '../src/world/layers/backdrop/trees';
+import {
+  clumpGeometry,
+  clumpIsOpen,
+  clumpVariants,
+} from '../src/world/layers/backdrop/trees';
 
 const KINDS = Object.values(CLUMP);
 const TREES = KINDS.filter((kind) => CLUMP_LOOK[kind].trunk);
@@ -156,6 +160,92 @@ describe('clump models', () => {
           expect(top).toBeLessThan(1.15);
           geometry.dispose();
         }
+      }
+    }
+  });
+
+  it('draws eucalyptus in two variants, no more batches than the trees it replaces', () => {
+    expect(clumpVariants(CLUMP.eucalyptus)).toBe(2);
+    for (let variant = 0; variant < clumpVariants(CLUMP.eucalyptus); variant += 1) {
+      expect(triangles(CLUMP.eucalyptus, variant, 1)).toBeLessThanOrEqual(356);
+    }
+  });
+
+  it('keeps the outline of a eucalyptus crown in the far mesh', () => {
+    const box = (variant: number, detail: 0 | 1): number[] => {
+      const geometry = clumpGeometry(CLUMP.eucalyptus, variant, detail);
+      const position = geometry.getAttribute('position');
+      const part = geometry.getAttribute('aClumpPart');
+      const b = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity];
+      for (let i = 0; i < position.count; i += 1) {
+        if (part.getY(i) === 0) continue;
+        const v = [position.getX(i), position.getY(i), position.getZ(i)];
+        for (let a = 0; a < 3; a += 1) {
+          b[a * 2] = Math.min(b[a * 2], v[a]);
+          b[a * 2 + 1] = Math.max(b[a * 2 + 1], v[a]);
+        }
+      }
+      geometry.dispose();
+      return b;
+    };
+    for (let variant = 0; variant < clumpVariants(CLUMP.eucalyptus); variant += 1) {
+      const near = box(variant, 1);
+      const far = box(variant, 0);
+      // Width in crown widths, height in tree heights: the crown changes tier within 15 %
+      // of its size (the far mesh leaves two of eight clusters out).
+      for (let k = 0; k < 6; k += 1) expect(Math.abs(far[k] - near[k])).toBeLessThan(0.15);
+    }
+  });
+
+  it('cuts foliage and peels bark for eucalyptus only', () => {
+    for (const kind of KINDS) expect(clumpIsOpen(kind)).toBe(kind === CLUMP.eucalyptus);
+  });
+
+  it('gives eucalyptus an open crown of soft hanging clusters and peeling bark', () => {
+    for (let variant = 0; variant < clumpVariants(CLUMP.eucalyptus); variant += 1) {
+      for (const detail of [0, 1] as const) {
+        const geometry = clumpGeometry(CLUMP.eucalyptus, variant, detail);
+        const position = geometry.getAttribute('position');
+        const normal = geometry.getAttribute('normal');
+        const part = geometry.getAttribute('aClumpPart');
+        let open = 0;
+        let leaves = 0;
+        let lit = 0;
+        let left = 0;
+        let right = 0;
+        for (let i = 0; i < position.count; i += 1) {
+          if (part.getY(i) === 0) {
+            expect(part.getZ(i)).toBe(1);
+            continue;
+          }
+          leaves += 1;
+          expect(part.getZ(i)).toBeGreaterThanOrEqual(0);
+          expect(part.getZ(i)).toBeLessThanOrEqual(1);
+          if (part.getZ(i) > 0) open += 1;
+          // Light comes through the leaves: no cluster has a black underside.
+          if (normal.getY(i) > 0) lit += 1;
+          if (position.getX(i) < -0.2) left += 1;
+          if (position.getX(i) > 0.2) right += 1;
+        }
+        // Gaps are cut in both tiers, so the crown keeps its look as it changes tier; the
+        // shader closes them where a pixel is coarser than a gap.
+        expect(open).toBe(leaves);
+        expect(lit / leaves).toBeGreaterThan(0.9);
+        // Clusters on both sides of the trunk in both tiers: the far mesh keeps the outline.
+        expect(left).toBeGreaterThan(0);
+        expect(right).toBeGreaterThan(0);
+        geometry.dispose();
+      }
+    }
+  });
+
+  it('keeps the bark of the other trees plain and their foliage closed', () => {
+    for (const kind of [CLUMP.laurel, CLUMP.pine, CLUMP.heath]) {
+      for (let variant = 0; variant < clumpVariants(kind); variant += 1) {
+        const geometry = clumpGeometry(kind, variant, 1);
+        const part = geometry.getAttribute('aClumpPart');
+        for (let i = 0; i < part.count; i += 1) expect(part.getZ(i)).toBe(0);
+        geometry.dispose();
       }
     }
   });
