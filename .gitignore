@@ -17,3 +17,8 @@ apps/web/public/world-collage/
 # downloaded CC0 assets (uv run python -m tools.assets)
 apps/web/public/assets/
 assets-incoming/
+
+# throwaway bake environment and its composed raster (see tools/balloon-maps/compose-game-terrain.py)
+.venv-bake/
+tools/balloon-maps/game_terrain.npy
+tools/balloon-maps/game_terrain.meta.txt
