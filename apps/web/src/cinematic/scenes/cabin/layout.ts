@@ -128,13 +128,12 @@ export const GREY_SEAT = { row: 2, col: 2 } as const;
 
 /**
  * Seats kept empty: player (A) and neighbour (B) are figures; C to E keep the view clear; 2C
- * is the Grey Gentleman's; 2A, 2B, 3A and 3B keep the view from the front to the player; 3D
- * stays free because the two-shot camera stands right behind it.
+ * is the Grey Gentleman's; 2A and 2B keep the view from the front to the player; 3A to 3E stay
+ * free because the two-shot cameras look past them from just behind.
  */
 function reserved(row: number, col: number): boolean {
   if (row === GREY_SEAT.row && col <= GREY_SEAT.col) return true;
-  if (row === PLAYER_ROW - 1 && (col <= 1 || col === 3)) return true;
-  return row === PLAYER_ROW && col <= 4;
+  return (row === PLAYER_ROW - 1 || row === PLAYER_ROW) && col <= 4;
 }
 
 /** Deterministic passenger list. */

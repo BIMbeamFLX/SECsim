@@ -27,7 +27,7 @@ import {
   type FigureManifest,
   pickTints,
 } from '../../../world/layers/crowd/library';
-import { type Passenger, ROW_Z, SEAT, SEAT_X } from './layout';
+import { type Passenger, passengers, ROW_Z, SEAT, SEAT_X } from './layout';
 import { Mesher, rgb, type Rgb } from './mesher';
 import { reach } from './sit';
 
@@ -42,6 +42,15 @@ export const CABIN_FIGURES = [
   'suit_m',
   'sundress_f',
 ] as const;
+
+/** Rows the low tier seats: the back two are only seen small, down the aisle in s19. */
+export const LOW_TIER_ROWS = 7;
+
+/** The passengers a tier seats. */
+export function seatedPassengers(quality: 'low' | 'medium' | 'high'): Passenger[] {
+  const list = passengers();
+  return quality === 'low' ? list.filter((p) => p.row < LOW_TIER_ROWS) : list;
+}
 
 /** Figures loaded per tier. */
 export const CABIN_FIGURE_COUNT = { low: 4, medium: 8, high: 8 } as const;

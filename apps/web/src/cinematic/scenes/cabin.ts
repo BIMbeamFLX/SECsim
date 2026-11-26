@@ -61,7 +61,6 @@ import {
   playerHead,
   POV_SHOTS,
   playerVisible,
-  passengers,
   ROW_Z,
   rainAt,
   SEAT,
@@ -78,6 +77,7 @@ import {
   CABIN_FIGURE_COUNT,
   loadPassengerSources,
   type PassengerMesh,
+  seatedPassengers,
 } from './cabin/people';
 import { paintPlate } from './cabin/plates';
 import { buildSitPose } from './cabin/sit';
@@ -440,7 +440,9 @@ export function createCabinSet(): CabinSet {
         loadPassengerSources(context.baseUrl, CABIN_FIGURE_COUNT[context.quality]),
       ]);
       const sources = crowd.status === 'fulfilled' ? crowd.value : [];
-      people = buildPassengers(sources, passengers(), context.quality !== 'low');
+      // Full crowd meshes near the cameras on high only: medium stays under 60k triangles.
+      const seated = seatedPassengers(context.quality);
+      people = buildPassengers(sources, seated, context.quality === 'high');
       for (const source of sources) source.dispose();
       parts.root.add(people.mesh);
       const seatFigure = (f: Figure, seat: { x: number; y: number; z: number }): void => {

@@ -169,9 +169,11 @@ function windowUnit(m: Mesher, row: number, side: -1 | 1, drop: number | null): 
     .makeBasis(new Vector3(...f.u), new Vector3(...f.v), new Vector3(...f.w))
     .setPosition(...f.centre);
   m.at(basis, () => {
-    const outer = roundedOutline(0.38, 0.48, 0.12);
-    const inner = roundedOutline(0.3, 0.4, 0.1);
-    const glass = roundedOutline(WINDOW.widthM, WINDOW.heightM, 0.085);
+    // The hero window fills the screen in s14: rounder corners there.
+    const k = row === PLAYER_ROW && side === -1 ? 9 : 3;
+    const outer = roundedOutline(0.38, 0.48, 0.12, k);
+    const inner = roundedOutline(0.3, 0.4, 0.1, k);
+    const glass = roundedOutline(WINDOW.widthM, WINDOW.heightM, 0.085, k);
     const depth = -LINER.revealM;
     const count = outer.length;
     for (let i = 0; i < count; i += 1) {

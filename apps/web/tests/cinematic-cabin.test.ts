@@ -36,7 +36,12 @@ import {
   wallX,
   windowCentre,
 } from '../src/cinematic/scenes/cabin/layout';
-import { buildPassengers, mannequinPerson } from '../src/cinematic/scenes/cabin/people';
+import {
+  buildPassengers,
+  LOW_TIER_ROWS,
+  mannequinPerson,
+  seatedPassengers,
+} from '../src/cinematic/scenes/cabin/people';
 import { SEAT_DIM } from '../src/cinematic/scenes/cabin/seats';
 import { BIN_UNDERSIDE_Y } from '../src/cinematic/scenes/cabin/shell';
 import { reach } from '../src/cinematic/scenes/cabin/sit';
@@ -47,11 +52,10 @@ describe('cabin layout', () => {
     const list = passengers();
     expect(list).toEqual(passengers());
     expect(list.some((p) => p.row === PLAYER_ROW && p.col <= 4)).toBe(false);
-    // 2C is the grey passenger's; 2A, 2B, 3A, 3B keep the view from the front to the player.
+    // 2C is the grey passenger's; 2A and 2B keep the view from the front to the player.
     expect(list.some((p) => p.row === 2 && p.col <= 2)).toBe(false);
-    expect(list.some((p) => p.row === 3 && p.col <= 1)).toBe(false);
-    // 3D: the two-shot camera stands right behind it.
-    expect(list.some((p) => p.row === 3 && p.col === 3)).toBe(false);
+    // 3A to 3E: the two-shot cameras look past them from just behind.
+    expect(list.some((p) => p.row === 3 && p.col <= 4)).toBe(false);
     expect(list.length).toBeGreaterThan(30);
   });
 
@@ -216,5 +220,16 @@ describe('cabin passengers', () => {
     reach(upper, lower, hand, target, new Vector3(0, 0, -1));
     root.updateMatrixWorld(true);
     expect(hand.getWorldPosition(new Vector3()).distanceTo(target)).toBeLessThan(1e-3);
+  });
+});
+
+describe('cabin tiers', () => {
+  it('seats fewer people on the low tier and the same list on medium and high', () => {
+    const all = passengers();
+    expect(seatedPassengers('medium')).toEqual(all);
+    expect(seatedPassengers('high')).toEqual(all);
+    const low = seatedPassengers('low');
+    expect(low.length).toBeLessThan(all.length);
+    expect(low.every((p) => p.row < LOW_TIER_ROWS)).toBe(true);
   });
 });
