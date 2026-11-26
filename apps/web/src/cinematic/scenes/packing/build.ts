@@ -364,12 +364,21 @@ export function buildBedroom(quality: Quality): BedroomGeometry {
       surface(nx, nz, (u, w, out) => {
         const x = -0.975 + 1.95 * u;
         const z = -0.685 + 1.37 * w;
-        const crease = 0.006 * valueNoise2(x * 7, z * 3.2, 11) + 0.003 * Math.sin(x * 23 + z * 9);
-        out.set(x, BED_TOP_M + 0.006 + (low ? 0 : crease), z);
+        // Slept-in: soft hollows plus a few long wrinkles running from the pillow side.
+        const crease =
+          0.012 * valueNoise2(x * 6, z * 3.2, 11) +
+          0.004 * Math.sin(x * 23 + z * 9) +
+          0.005 * Math.max(0, Math.sin(z * 17 + x * 4)) * smoothstep(0.4, -0.6, x);
+        // Flat under the case, so the sheet never shows through its floor.
+        const dx = Math.max(Math.abs(x - CASE.x) - CASE.length / 2, 0);
+        const dz = Math.max(Math.abs(z - CASE.z) - CASE.depth / 2, 0);
+        const free =
+          smoothstep(0, 0.12, Math.hypot(dx, dz)) * smoothstep(DUVET_EDGE_X + 0.02, DUVET_EDGE_X - 0.2, x);
+        out.set(x, BED_TOP_M + 0.004 + (low ? 0 : crease * free), z);
       }),
       {
         color: 0xe0ddd6,
-        shade: (p, n) => sheetOcclusion(p.x, p.z) * (0.86 + 0.14 * Math.max(n.y, 0) ** 8),
+        shade: (p, n) => sheetOcclusion(p.x, p.z) * (0.78 + 0.22 * Math.max(n.y, 0) ** 12),
       },
     );
     // Pillow: a squashed cushion with a dent where a head lay.
