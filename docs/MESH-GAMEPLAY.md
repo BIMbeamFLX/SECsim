@@ -579,11 +579,9 @@ balloon with one line, and explains nothing. Physics, numbers and corrections:
 
 Mechanics only; the character and the plot come from Felix and are not invented here.
 
-- **Radio carrier (open, Felix).** FIPS or Meshtastic on the balloons: one switch,
-  `carrier.finale` in `mesh/stage4/rules.data.ts` (now `undecided`). Each choice carries its
-  honesty note for the Builder notebook (`CARRIERS`): FIPS over radio is not yet proven on the
-  balloon hardware (simulated, a claim); Meshtastic on LoRa is measured hardware. The game
-  never shows both without saying which one it is.
+- **Radio carrier (Felix, 2026-11-26).** Meshtastic on LoRa, also on the balloons and in the
+  finale (`carrier.radio` in `mesh/stage4/rules.data.ts`); FIPS is never shown over radio, and
+  the notebook names its real state (`FIPS_STATE`).
 - **Carrier.** The submarine is a fourth `Carrier` and one more `PlacementSource`. The gesture
   is unchanged. It is also one more ground end: N balloons need N + 1 ground ends, and boats and
   the submarine are the floating ones.

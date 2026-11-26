@@ -38,10 +38,11 @@ over a radio unless someone reproduced it end to end with a real adapter. Nobody
 balloon and the W6 mesh are **depicted as simulation**, predicted values are labelled
 "predicted", and the Builder notebook shows the measured state of the real hardware next to them.
 
-Which carrier the finale shows is **open for Felix**: FIPS (the story; over radio a claim, not yet
-proven on the balloon hardware) or Meshtastic on LoRa (measured hardware). It is one switch,
-`carrier.finale` (now `undecided`), and every choice brings its honesty note for the notebook
-(`CARRIERS` in `mesh/stage4/rules.data.ts`). The physics of this page is the same for both.
+The carrier is decided (Felix, CLAUDE.md, 2026-11-26): **Meshtastic on LoRa** carries the island
+mesh and the balloons, also in week 6, because that hardware is measured. FIPS runs over IP,
+Ethernet, BLE and Tor today and its radio transport is only planned upstream, so the game never
+shows FIPS over LoRa or the balloons. Data: `carrier.radio` and `FIPS_STATE` in
+`mesh/stage4/rules.data.ts`, both with their notebook lines.
 
 ## Optimism, and the honest mode
 

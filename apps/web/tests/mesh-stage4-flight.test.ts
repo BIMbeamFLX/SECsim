@@ -27,7 +27,7 @@ import {
   transmitsAt,
 } from '../src/mesh/stage4/flight';
 import { RULES } from '../src/mesh/rules.data';
-import { CARRIERS, finaleCarrier, STAGE4_RULES } from '../src/mesh/stage4/rules.data';
+import { CARRIERS, FIPS_STATE, finaleCarrier, STAGE4_RULES } from '../src/mesh/stage4/rules.data';
 
 const summit = (id: string, heightM: number): Station => ({ id, heightM, kind: 'summit' });
 const boat = (id: string): Station => ({ id, heightM: 15, kind: 'boat' });
@@ -68,12 +68,12 @@ describe('stage 4 data file', () => {
     expect(RULES['range.peak'].value).toBe(25_000);
   });
 
-  it('makes the finale carrier one switch, undecided, with an honesty note per choice', () => {
-    expect(STAGE4_RULES['carrier.finale'].value).toBe('undecided');
-    expect(finaleCarrier('fips')).toMatchObject({ label: 'FIPS', honesty: 'simulated' });
-    expect(finaleCarrier('meshtastic')).toMatchObject({ honesty: 'measured' });
-    expect(finaleCarrier().honesty).toBe('open');
-    for (const carrier of Object.values(CARRIERS)) expect(carrier.note.length).toBeGreaterThan(10);
+  it('carries the mesh on Meshtastic/LoRa and never shows FIPS over radio (Felix, 2026-11-26)', () => {
+    expect(STAGE4_RULES['carrier.radio'].value).toBe('meshtastic');
+    expect(finaleCarrier()).toMatchObject({ label: 'Meshtastic on LoRa', honesty: 'measured' });
+    expect(Object.keys(CARRIERS)).toEqual(['meshtastic']);
+    expect(FIPS_STATE).toMatch(/IP, Ethernet, BLE and Tor/);
+    expect(FIPS_STATE).toMatch(/planned, not built/);
   });
 });
 

@@ -64,45 +64,41 @@ export const STAGE4_RULES = {
     'felix-bot',
     'band 400 to 600 km; 300 km over a boat is link.designPointM',
   ),
-  // Which carrier the finale shows. Open question for Felix (round 16): FIPS is the story, but
-  // FIPS over radio is not yet proven on the balloon hardware; Meshtastic on LoRa is measured.
-  // One switch; the notebook states which of the two the game is showing.
-  'carrier.finale': rule<FinaleCarrier>(
-    'undecided',
-    'fips, meshtastic or undecided',
-    'Felix decides (round 16 question); felix-bot supplies the hardware state',
+  // The radio that carries the island mesh and the balloons, also in the finale. Decided by
+  // Felix (CLAUDE.md, 2026-11-26): Meshtastic on LoRa, the measured hardware. FIPS runs over IP,
+  // Ethernet, BLE and Tor today; its radio transport is only planned upstream, so the game never
+  // shows FIPS over LoRa or the balloons.
+  'carrier.radio': rule<FinaleCarrier>(
+    'meshtastic',
+    'carrier id',
+    'Felix, CLAUDE.md "Radio carrier" (2026-11-26); felix-bot supplies the hardware state',
+    'measured',
   ),
 } as const satisfies Record<string, Stage4Rule<unknown>>;
 
 /** Key of a stage 4 rule. */
 export type Stage4RuleKey = keyof typeof STAGE4_RULES;
 
-/** The carriers the finale can show. */
-export type FinaleCarrier = 'fips' | 'meshtastic' | 'undecided';
+/** The radio carriers the mesh can show; FIPS is not one of them (see carrier.radio). */
+export type FinaleCarrier = 'meshtastic';
 
-/**
- * Label and Builder notebook honesty note per carrier: simulated or measured, with the real
- * hardware state. felix-bot corrects the state lines.
- */
-export const CARRIERS: Record<FinaleCarrier, { label: string; honesty: 'simulated' | 'measured' | 'open'; note: string }> = {
-  fips: {
-    label: 'FIPS',
-    honesty: 'simulated',
-    note: 'Simulated. FIPS over radio is not yet proven on the balloon hardware: the game shows a claim.',
-  },
+/** Label and Builder notebook honesty note per carrier, with the real hardware state. */
+export const CARRIERS: Record<FinaleCarrier, { label: string; honesty: 'measured'; note: string }> = {
   meshtastic: {
     label: 'Meshtastic on LoRa',
     honesty: 'measured',
     note: 'Measured. LoRa radios of the kind the balloon programme flies: the game shows real hardware.',
   },
-  undecided: {
-    label: 'the mesh',
-    honesty: 'open',
-    note: 'Carrier not decided yet.',
-  },
 };
 
-/** The carrier the finale shows, from the switch. */
-export function finaleCarrier(choice: FinaleCarrier = STAGE4_RULES['carrier.finale'].value): (typeof CARRIERS)[FinaleCarrier] {
+/**
+ * The notebook line on FIPS next to the carrier: what it really runs on today. Source:
+ * https://fips.network and https://github.com/jmcorgan/fips (MIT), per Felix 2026-11-26.
+ */
+export const FIPS_STATE =
+  'FIPS peers encrypted and self-organising over IP, Ethernet, BLE and Tor today. Its radio transport is planned, not built.';
+
+/** The carrier the mesh shows, from the data file. */
+export function finaleCarrier(choice: FinaleCarrier = STAGE4_RULES['carrier.radio'].value): (typeof CARRIERS)[FinaleCarrier] {
   return CARRIERS[choice];
 }
