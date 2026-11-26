@@ -186,6 +186,14 @@ water. That single trade is the whole multi-hop mechanic, and the tests state it
 Ray-marched on `data/madeira_height.png` (SRTM 1 arc-second, 62.2 m/px) with 4/3-earth
 curvature. Coverage is the share of the island's land surface visible over terrain.
 
+**These coordinates are in the real frame, and that matters.** The playable island is a collage of
+offset 1:1 patches, not the real island: the summit sits 3.6 km further north in the game than in
+life, and the aerodrome 5.9 km further west. A mast placed at real lat/lon inside the game frame
+lands off the ridge. `apps/web/src/balloon/frames.ts` carries the patch offsets and the conversion;
+`docs/BALLOON-FRAMES.md` explains why the table below is real-frame and where it has to be
+translated.
+
+
 | Site | Height | CTR distance | Island coverage |
 |---|---|---|---|
 | Pico Ruivo | 1862 m | 16.9 km | 37.9 % |
