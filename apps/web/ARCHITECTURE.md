@@ -86,6 +86,9 @@ when the camera or the light moved.
   from `layers/terrain/maps.ts`; lighting normals from a relief texture, equal on all LODs.
   A third splat map `splatC` holds the old town (R, calçada) and lawn-free urban ground (G).
   Paved layers: `PAVED` = concrete, `SETTS` = cobble_basalt, `CALCADA` only in the old town.
+  The paved share snaps to all or nothing along a ragged line (`secPavedSnap`, widening with
+  the pixel footprint), so paving ends at an edge instead of tinting the setts moss green where
+  the 8 m raster blends town into lawn.
   In the last 260 m before the bay edge the terrain blends into the backdrop ground colour
   (`bdGround`, `BACKDROP_GROUND_GLSL` in `layers/backdrop/material.ts`).
   All tiles and levels are one BatchedMesh (one call), drawn at render order 0.5: after the
@@ -131,7 +134,9 @@ when the camera or the light moved.
   `islandControl(scene)` (`backdrop/switch.ts`) shows, builds and frees the islands; the intro
   uses it to fly over the real island first (Cinematic below).
 - buildings: `layers/buildings/`; chunk LOD near/mid/far, detail meshes built on demand; blocks
-  of 4 x 4 chunks draw the far massing in one call. Walls match the collider (`mesh/buildings`).
+  of 4 x 4 chunks draw the far massing in one call. Named `service` buildings are stations
+  (`isStation`: the cable car halls) and multi-storey car parks show their decks: both get the
+  modern glazed facade instead of a blank box. Walls match the collider (`mesh/buildings`).
   Far blocks fill what the chunks leave of the layer budget, nearest first
   (`fitBlocksToBudget`).
 - landmarks: hand-built places (cowork, Barreirinha) in `layers/landmarks/`;
@@ -148,7 +153,9 @@ when the camera or the light moved.
   devices share one atlas; tables, rack, grill and fire pit get box colliders. Missing files
   leave the courtyard as it was.
 - roads: `layers/roads/`; ribbons cut to the terrain triangles, three LOD steps, bridges, stairs,
-  tunnel portals, retaining walls. `buildBridgeColliders` feeds the physics world. Free deck
+  tunnel portals, retaining walls. Surface looks in `roads/materials.ts` (`SURFACE_LOOK`: tint,
+  contrast, `grey`): setts are dark grey basalt and footways grey concrete, both pulled off
+  the brown and olive of their scans; setts lanes darken towards their sides. `buildBridgeColliders` feeds the physics world. Free deck
   ends reach along the continuing way to the top of a blurred bank (`landingPoints`); parapets
   give way where another deck joins at the same level (`RoadPlan.joined`). Stairs end at the
   edge of the way they join (`stairSpan`), with no paved ribbon below; valley-side parapets
@@ -187,7 +194,9 @@ when the camera or the light moved.
   quality loads and places only the bins. Wall lamps glow and light like street lamps. The
   vegetation layer also reads `street/veg` for strelitzia, hydrangea, agave and aloe.
 - vegetation and props: per-plant LOD with pooled instances and impostors; triangle budgets
-  only in `CONFIG.quality[tier].layerTriangles`. Scattered and wall plants keep 14 m clear of
+  only in `CONFIG.quality[tier].layerTriangles`. Ground cover (tufts, blossoms) keeps off what
+  the terrain shader paves, whatever a mapped park says (`isPavedGround` in
+  `vegetation/grass.ts`: built-up town, road verges, quay and promenade level). Scattered and wall plants keep 14 m clear of
   every place point (`PLACE_CLEARING_M`, mapped trees stay), so story shots stay free. Street lamps have solid posts
   (`layers/props/posts.ts`, collision group bit `POST_GROUP_BIT`). Real models come from `public/assets/models/{veg,props}`
   (`tools/blender`); procedural stand-ins are drawn while they load or if they are missing.
