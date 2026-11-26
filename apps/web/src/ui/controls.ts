@@ -40,6 +40,8 @@ export function keyHints(riding: boolean): KeyHint[] {
         { keys: ['W', 'A', 'S', 'D'], label: 'walk' },
         { keys: ['Shift'], label: 'sprint' },
         { keys: ['Drag'], label: 'look' },
+        // mesh hook: the survey card is where a new player finds the antenna loop.
+        { keys: ['Tab'], label: 'antennas' },
       ];
   return [...move, { keys: [UI_KEYS.menuLabel], label: 'menu' }];
 }
@@ -66,6 +68,19 @@ export function controlGroups(): ControlGroup[] {
         { keys: ['Shift'], label: 'Boost' },
         { keys: ['E'], label: 'Get off' },
         { keys: [TRAILER_KEY_LABEL], label: 'Hitch or drop the trailer' },
+      ],
+    },
+    // mesh hook: the antenna keys of src/mesh.
+    {
+      heading: 'Antennas',
+      icon: 'tech-meshtastic',
+      hints: [
+        { keys: ['E'], label: 'Take an antenna at a crate' },
+        { keys: ['Q'], label: 'Hold to see what it would hear, release to plant' },
+        { keys: ['R'], label: 'Add a mast section, or turn a fallen antenna upright' },
+        { keys: ['X'], label: 'Hold to pick an antenna up again' },
+        { keys: ['B'], label: 'Say gm on the channel' },
+        { keys: ['Tab'], label: 'Survey card and Builder notebook' },
       ],
     },
     {
