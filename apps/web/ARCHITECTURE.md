@@ -389,6 +389,9 @@ Shader helpers: `render/noise.glsl.ts` (hash, noise, fbm, triplanar), `render/sh
 - `lockin.state()`, `open()`, `close()`, `examine(id)`, `use(item, id)`, `combine(a, b)`,
   `dial(lock, code)`, `press(page)`, `hint()`, `bitblitboi()`, `clanker()`, `bank()`, `ship()`,
   `show(choice?)`, `reset()`: the W1 lock-in room and Friday's show (below).
+- `mesh.start()`, `plant(x, z, sections?, flipped?)`, `plantAt(perchId)`, `pickUp(id)`,
+  `turn(id)`, `send(from?)`, `why(x, z, sections?)`, `card(open?)`, `numbers(on?)`, `state()`,
+  `reset()`: the mesh gameplay (below); with `?mesh=0` `state()` is `{ enabled: false }`.
 - `setView({ yaw, pitch, distance })`: follow camera; radians, yaw 0 looks north, positive west.
 - `photo({ x, y, z, lookX, lookY, lookZ, fov? })`: free camera, shadows centre on the view
   target (at most 3 x shadow range away). `photo(null)` returns to the player.
@@ -404,6 +407,7 @@ Shader helpers: `render/noise.glsl.ts` (hash, noise, fbm, triplanar), `render/sh
 - `?time=15.5`, `?quality=low|medium|high`, `?world=fixture`, `?hud=0`, `?post=0`,
   `?photo=x,y,z,lookX,lookY,lookZ[,fov]` (start with the free camera), `?intro=0|1`.
 - `?debug=1` shows FPS, altitude and speed in the HUD (also a switch in the menu).
+- `?mesh=0` leaves the mesh gameplay out: no scene object, no key listener, no HUD part.
 - `?intro=1` forces the intro, `?intro=0` never plays it, `?introgate=0` skips its start screen,
   `?audio=0` starts it muted. `photo`, `layers`, `hud`, `world`, `time` and WebDriver skip it.
 
@@ -630,6 +634,24 @@ rules, ball and Pablo's play are pure and deterministic in `pingpong/logic.ts`. 
 procedural WebAudio (`minigames/audio.ts`). A first win adds the Meshtastic radio to the HUD
 shelf (`collectibles/shelf.ts`). Storage: `secsim.collectibles.v1`, `secsim.pingpong.v1`,
 `secsim.sfx.muted.v1`, every access guarded.
+
+## Mesh (`src/mesh`)
+
+The mesh gameplay, slice "First Light" (`docs/MESH-GAMEPLAY.md`, sections 12, 15 and 16): take
+an antenna at a crate (E), hold Q to see what it would hear, release to plant, bring four
+places of the bay on the channel. Pure and tested: `sight.ts` (line of sight between two 3D
+points against the height grid and `roofs.ts`, a bucketed roof index with heights), `graph.ts`
+(hops, islands, flood, `survivesLossOfAny`, `coverageAt`), `network.ts` (nodes, links, status,
+places on air; `plantNode` is the only way a node enters), `explain.ts` (why-not, feed lines),
+`store.ts` (`secsim.mesh.v1`). Data: `rules.data.ts` is the only file with radio numbers (value,
+unit, source, confidence; felix-bot corrects them there), `puzzles.data.ts` the hole (gateway,
+targets, perches, par), `feel.data.ts` timings and caps, `lines.data.ts` every text.
+`view.ts` draws in six draw calls (instanced boxes, glow, strings and preview as
+`LineSegments2`, ring, sign sprites; unlit, no shadows), `audio.ts` is a WebAudio synth on the
+game's mute switch, `hud.ts` the chip, the feed and the survey card with the Builder notebook
+generated from the rules. `index.ts` owns the keys (capture phase; E only when no scooter is in
+mount reach) and runs sight tests on events and on the 5 Hz preview tick, never per frame.
+Hooks in `game.ts` and `debug.ts` are marked `// mesh hook`.
 
 ## Lock-in (`src/lockin`)
 
