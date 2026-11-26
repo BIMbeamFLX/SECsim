@@ -38,7 +38,13 @@ import { createInput, type InputState } from './player/input';
 import { markerGround, nearestWalkable, placeArrival } from './player/shore';
 import { anisotropyFor, raiseAnisotropy } from './render/anisotropy';
 import { createPostPipeline, POST_TIERS, type PostSettings } from './render/post';
-import { measureObjects, type RenderStats } from './render/stats';
+import {
+  measureByDistance,
+  measureObjects,
+  type DistanceStats,
+  type RenderStats,
+} from './render/stats';
+import { setDrawingHeightPx } from './render/screenLod';
 import { textures } from './render/textures';
 import {
   compileObjectAsync,
@@ -174,6 +180,8 @@ export interface Game {
   /** Debug access to the W1 lock-in room in the annex (src/lockin). */
   readonly lockin: LockinDebugApi;
   getState(): GameState;
+  /** Main pass triangles and draw calls per layer by distance from the camera (slow). */
+  distanceStats(bandsM?: readonly number[], objects?: number): Record<string, DistanceStats>;
   /** Teleport to a location by number or (part of its) name. */
   teleport(nameOrNr: string | number): boolean;
   teleportTo(x: number, z: number): boolean;
@@ -350,6 +358,7 @@ export async function createGame(
     const height = canvas.clientHeight || window.innerHeight;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ctx.settings.pixelRatioMax));
     renderer.setSize(width, height, false);
+    setDrawingHeightPx(renderer.domElement.height);
     camera.aspect = width / Math.max(height, 1);
     camera.updateProjectionMatrix();
   }
@@ -656,6 +665,23 @@ export async function createGame(
     return stats;
   }
 
+  /** Like layerStats, sorted by distance from the camera. */
+  function distanceStats(
+    bandsM?: readonly number[],
+    objects = 0,
+  ): Record<string, DistanceStats> {
+    const stats: Record<string, DistanceStats> = {};
+    const claimed = new Set<Object3D>([sun, sun.target, avatar.object]);
+    for (const [name, roots] of layerRoots) {
+      const alive = roots.filter((root) => root.parent === scene);
+      for (const root of alive) claimed.add(root);
+      stats[name] = measureByDistance(alive, camera, bandsM, objects);
+    }
+    const rest = scene.children.filter((child) => !claimed.has(child));
+    stats.other = measureByDistance([avatar.object, ...rest], camera, bandsM, objects);
+    return stats;
+  }
+
   let fps = 60;
   let drawCalls = 0;
   let triangles = 0;
@@ -832,6 +858,7 @@ export async function createGame(
     pingpong: minigames.debug,
     lockin: lockin.debug,
     cinematicHost: () => cinematicHost,
+    distanceStats,
     getState(): GameState {
       const { x, y, z, speed, onGround } = subject();
       return {
