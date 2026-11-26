@@ -111,6 +111,13 @@ export function distanceBand(distanceM: number, bandsM: readonly number[]): numb
   return band;
 }
 
+/** Row name of a drawable: its name without numbers, except a detail level (`-lod1`). */
+export function rowName(name: string): string {
+  const level = /lod(\d+)$/.exec(name);
+  const base = name.replace(/[-\d,:. /]+/g, ' ').trim();
+  return level ? `${base.replace(/ ?lod$/, '')} lod${level[1]}` : base;
+}
+
 const bandSphere = new Sphere();
 const bandMatrix = new Matrix4();
 const bandPoint = new Vector3();
@@ -173,7 +180,7 @@ export function measureByDistance(
   function visit(node: Renderable): void {
     if (!node.visible) return;
     if (!node.layers.test(camera.layers)) return;
-    current = (node.name || node.parent?.name || node.type).replace(/[-\d,:. /]+/g, ' ').trim();
+    current = rowName(node.name || node.parent?.name || node.type);
     if (node.isBatchedMesh) {
       const own = new Array<number>(count).fill(0);
       const batch = node as unknown as BatchedMesh;

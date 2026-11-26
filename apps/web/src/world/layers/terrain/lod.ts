@@ -42,6 +42,26 @@ export const LOD_ERROR_PX: Record<Quality, number> = {
   high: 1.5,
 };
 
+/**
+ * Pixels a level may cover a road or bare a building foundation by. Roads and building
+ * bases stand on the true ground, so where a level rises over a road (a graded cut bridged by
+ * a long triangle) it hides the road, and where it sinks under a building the building
+ * floats. Those two one-sided errors get a tighter bound than the surface as a whole.
+ */
+export const LOD_COVER_PX = 2;
+
+/**
+ * Error a level switches by, metres: its surface error, or its road cover and foundation gap
+ * scaled up so that they reach only LOD_COVER_PX where the surface error reaches errorPx.
+ */
+export function switchErrorM(
+  level: { errorM: number; coverM?: number; bareM?: number },
+  errorPx: number,
+): number {
+  const scale = errorPx / LOD_COVER_PX;
+  return Math.max(level.errorM, (level.coverM ?? 0) * scale, (level.bareM ?? 0) * scale);
+}
+
 /** Surface error per metre of distance that covers errorPx pixels in the reference view. */
 export function lodTolerancePx(errorPx: number): number {
   return errorPx / pixelsPerMetreAt1m(REFERENCE_VIEW.heightPx, REFERENCE_VIEW.fovDeg);

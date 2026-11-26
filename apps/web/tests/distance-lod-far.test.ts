@@ -14,11 +14,20 @@ import { AVATAR } from '../src/player/avatar/settings';
 import {
   currentDetailTier,
   distanceForPx,
+  pixelsPerMetreAt1m,
+  REFERENCE_VIEW,
   setDetailTier,
 } from '../src/render/screenLod';
 import { simplifierReady, simplifyToError } from '../src/render/simplify';
+import {
+  BUILD_SLICE_MS,
+  defaultSliceMs,
+  setBuildingLayers,
+  SLICE_MS,
+  yieldToBrowser,
+} from '../src/render/slices';
 import type { Building, Road, Vec2 } from '../src/world/format';
-import { gridFromWorld } from '../src/world/heightfield';
+import { gridFromWorld, heightAt } from '../src/world/heightfield';
 import {
   FAR_MASSING_BAND,
   FAR_MASSING_M,
@@ -70,9 +79,15 @@ import {
 import { FAR_RIBBONS, MID_ERROR_M, midGeometry } from '../src/world/layers/roads';
 import {
   BAY_TILE_CELLS,
+  LOD_ERROR_PX,
+  LOD_HYSTERESIS,
   LOD_TARGET_ERRORS_M,
+  lodMaxDistances,
+  LOD_COVER_PX,
+  lodTolerancePx,
   seamSkirtDepth,
   SEAM_SKIRT_MAX_M,
+  switchErrorM,
 } from '../src/world/layers/terrain/lod';
 import {
   HANDOVER_MIN_M,
@@ -87,6 +102,7 @@ import { buildRoadArrays, keptCrossSections } from '../src/world/mesh/roads';
 import {
   adaptiveTileLevels,
   buildTerrainTileArrays,
+  terrainCare,
   terrainTileRects,
   type TileArrays,
   type TileLevel,
@@ -293,7 +309,7 @@ describe('cross-fade of the massing levels', () => {
     const set = { map: null, normalMap: null, roughnessMap: null, repeatMeters: 2 };
     const sets = { wall: set, stone: set, roof: set, roofB: set } as unknown as BuildingTextures;
     const { material, uniforms } = createBuildingMaterial(sets);
-    const fade = createBuildingFadeMaterials(sets, uniforms);
+    const fade = createBuildingFadeMaterials(material);
     expect(uniforms.uFade.value.y).toBe(0);
     fade.set(0.3);
     const sides: number[] = [];
@@ -743,4 +759,165 @@ describe.skipIf(!ready)('seams of the simplified terrain on the baked world', ()
     expect(widest).toBeGreaterThan(0.5);
     expect(0.5 + 2 * worldErrorM).toBeLessThanOrEqual(SEAM_SKIRT_MAX_M);
   }, 180000);
+});
+
+describe.skipIf(!ready)('roads and buildings on the simplified terrain of the baked world', () => {
+  /**
+   * Roads and building bases stand on the true ground, the terrain levels within their error
+   * of it. Where a level lies above the true ground it can cover a road; where it lies below,
+   * a building shows its foundation. Both are measured in pixels at the nearest distance a
+   * level is shown on medium (its switch distance less the hysteresis band, reference view).
+   */
+  it('covers no road and bares no foundation by more than LOD_COVER_PX, bar a few samples', async () => {
+    const world = await loadWorld(BASE, dirFetch(REAL_WORLD_DIR, BASE));
+    const grid = gridFromWorld(world);
+    await simplifierReady();
+    const stride = CONFIG.quality.medium.terrainStride;
+    const rects = terrainTileRects(grid, BAY_TILE_CELLS);
+    const tolerance = lodTolerancePx(LOD_ERROR_PX.medium);
+    const ppm = pixelsPerMetreAt1m(REFERENCE_VIEW.heightPx, REFERENCE_VIEW.fovDeg);
+    const x0 = -grid.sizeX / 2;
+    const z0 = -grid.sizeZ / 2;
+    const tileOf = (x: number, z: number): string =>
+      `${Math.floor((x - x0) / grid.cellX / BAY_TILE_CELLS)},${Math.floor((z - z0) / grid.cellZ / BAY_TILE_CELLS)}`;
+    // Road samples every 4 m and building corners, bucketed by tile.
+    const samples = new Map<string, { x: number; z: number; road: boolean }[]>();
+    const add = (x: number, z: number, road: boolean): void => {
+      const key = tileOf(x, z);
+      const list = samples.get(key) ?? [];
+      list.push({ x, z, road });
+      samples.set(key, list);
+    };
+    for (const road of world.roads) {
+      if (road.bridge || road.tunnel) continue;
+      for (let i = 1; i < road.points.length; i += 1) {
+        const [ax, az] = road.points[i - 1];
+        const [bx, bz] = road.points[i];
+        const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 4));
+        for (let k = 0; k < steps; k += 1) add(ax + ((bx - ax) * k) / steps, az + ((bz - az) * k) / steps, true);
+      }
+    }
+    for (const building of world.buildings) for (const [x, z] of building.ring) add(x, z, false);
+    const foundationM = CONFIG.physics.foundationM;
+    const care = terrainCare(
+      grid,
+      world.roads.filter((road) => !road.bridge && !road.tunnel).map((road) => road.points),
+      world.buildings.map((building) => building.ring),
+      foundationM,
+    );
+    /** Samples, those over 1 px and over LOD_COVER_PX, and the worst, for roads and bases. */
+    const tally = (): { road: number[]; base: number[] } => ({ road: [0, 0, 0, 0], base: [0, 0, 0, 0] });
+    const withCare = tally();
+    const plainTally = tally();
+    const cost: Record<number, [number, number]> = { 600: [0, 0], 1200: [0, 0], 2400: [0, 0] };
+    let tilesSeen = 0;
+    const measure = (
+      list: { x: number; z: number; road: boolean }[],
+      truth: number[],
+      positions: Float32Array,
+      levels: TileLevel[],
+      distances: number[],
+      into: { road: number[]; base: number[] },
+    ): void => {
+      const p = positions;
+      for (let level = 1; level < levels.length; level += 1) {
+        const nearestM = distances[level - 1] * (1 - LOD_HYSTERESIS);
+        const surface = levels[level].surface;
+        list.forEach(({ x, z, road }, i) => {
+          for (let t = 0; t < surface.length; t += 3) {
+            const a = surface[t] * 3;
+            const b = surface[t + 1] * 3;
+            const c = surface[t + 2] * 3;
+            const d = (p[b + 2] - p[c + 2]) * (p[a] - p[c]) + (p[c] - p[b]) * (p[a + 2] - p[c + 2]);
+            if (Math.abs(d) < 1e-9) continue;
+            const u = ((p[b + 2] - p[c + 2]) * (x - p[c]) + (p[c] - p[b]) * (z - p[c + 2])) / d;
+            const v = ((p[c + 2] - p[a + 2]) * (x - p[c]) + (p[a] - p[c]) * (z - p[c + 2])) / d;
+            if (u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6) continue;
+            const y = u * p[a + 1] + v * p[b + 1] + (1 - u - v) * p[c + 1];
+            const gapM = road ? y - truth[i] : truth[i] - foundationM - y;
+            const px = (Math.max(0, gapM) * ppm) / nearestM;
+            const row = road ? into.road : into.base;
+            row[0] += 1;
+            if (px > 1) row[1] += 1;
+            if (px > LOD_COVER_PX) row[2] += 1;
+            row[3] = Math.max(row[3], px);
+            break;
+          }
+        });
+      }
+    };
+    for (let index = 0; index < rects.length; index += 3) {
+      const rect = rects[index];
+      const list = samples.get(`${rect.col0 / BAY_TILE_CELLS},${rect.row0 / BAY_TILE_CELLS}`);
+      if (!list) continue;
+      tilesSeen += 1;
+      const base = buildTerrainTileArrays(grid, rect, stride, 0);
+      const truth = list.map(({ x, z }) => heightAt(grid, x, z));
+      const levels = adaptiveTileLevels(
+        grid,
+        rect,
+        base,
+        stride,
+        LOD_TARGET_ERRORS_M,
+        simplifyToError,
+        care,
+      );
+      const distances = lodMaxDistances(
+        levels.map((level) => switchErrorM(level, LOD_ERROR_PX.medium)),
+        tolerance,
+      );
+      // Without the care mask, as before: what it fixes and what it costs.
+      const plain = adaptiveTileLevels(grid, rect, base, stride, LOD_TARGET_ERRORS_M, simplifyToError);
+      const plainDistances = lodMaxDistances(plain.map((level) => level.errorM), tolerance);
+      measure(list, truth, base.positions, levels, distances, withCare);
+      measure(list, truth, base.positions, plain, plainDistances, plainTally);
+      for (const at of [600, 1200, 2400]) {
+        const pick = (d: number[]): number => d.findIndex((m) => at <= m);
+        cost[at][0] += plain[pick(plainDistances)].surface.length / 3;
+        cost[at][1] += levels[pick(distances)].surface.length / 3;
+      }
+    }
+    const share = (row: number[], k: number): string => `${((100 * row[k]) / Math.max(1, row[0])).toFixed(2)} %`;
+    const line = (name: string, t: { road: number[]; base: number[] }): string =>
+      `${name}: roads ${share(t.road, 1)} over 1 px, ${share(t.road, 2)} over ${LOD_COVER_PX} px, ` +
+      `worst ${t.road[3].toFixed(1)} px; foundations ${share(t.base, 1)} / ${share(t.base, 2)}, ` +
+      `worst ${t.base[3].toFixed(1)} px`;
+    console.info(
+      `terrain over roads and under buildings, ${withCare.road[0]} road and ${withCare.base[0]} ` +
+        `corner samples on ${tilesSeen} tiles
+  ${line('plain', plainTally)}
+  ${line('care', withCare)}` +
+        `
+  triangles of these tiles at ` +
+        Object.entries(cost).map(([at, [a, b]]) => `${at} m ${a} -> ${b}`).join(', '),
+    );
+    expect(withCare.road[0]).toBeGreaterThan(5000);
+    // Bounded at grid nodes; between nodes a long triangle may still reach a little further.
+    expect(withCare.road[2] / withCare.road[0]).toBeLessThan(0.01);
+    expect(withCare.base[2] / withCare.base[0]).toBeLessThan(0.002);
+    // Without the mask twenty times as many samples were hidden beyond the bound.
+    expect(withCare.road[2]).toBeLessThan(plainTally.road[2] / 10);
+    expect(withCare.base[2]).toBeLessThan(plainTally.base[2] / 10);
+  }, 300000);
+});
+
+describe('slices of the tile plan at load', () => {
+  it('runs long slices while the layers are built and short ones while the world is drawn', () => {
+    expect(defaultSliceMs()).toBe(SLICE_MS);
+    setBuildingLayers(true);
+    setBuildingLayers(true);
+    expect(defaultSliceMs()).toBe(BUILD_SLICE_MS);
+    setBuildingLayers(false);
+    expect(defaultSliceMs()).toBe(BUILD_SLICE_MS);
+    setBuildingLayers(false);
+    setBuildingLayers(false);
+    expect(defaultSliceMs()).toBe(SLICE_MS);
+  });
+
+  it('hands the thread back without the clamp of nested timeouts', async () => {
+    const start = performance.now();
+    for (let i = 0; i < 200; i += 1) await yieldToBrowser();
+    // 200 nested timeouts take at least 4 ms each in a browser; message tasks take far less.
+    expect(performance.now() - start).toBeLessThan(400);
+  });
 });

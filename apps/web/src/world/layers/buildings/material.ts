@@ -402,36 +402,6 @@ export function createBuildingMaterial(sets: BuildingTextures): {
     uRoofBNormal: { value: null },
     uFade: { value: new Vector2(0, 0) },
   };
-  const material = buildingMaterial(sets, uniforms);
-  return { material, uniforms };
-}
-
-/**
- * The two materials of a cross-fade between detail levels: the same program and the same
- * uniforms as the building material, except for their side of the fade. Set uFade.value.x of
- * both to the progress.
- */
-export function createBuildingFadeMaterials(
-  sets: BuildingTextures,
-  uniforms: BuildingUniforms,
-): { appear: MeshStandardMaterial; leave: MeshStandardMaterial; set(progress: number): void } {
-  const appearFade = { value: new Vector2(0, 1) };
-  const leaveFade = { value: new Vector2(0, -1) };
-  const appear = buildingMaterial(sets, { ...uniforms, uFade: appearFade });
-  const leave = buildingMaterial(sets, { ...uniforms, uFade: leaveFade });
-  appear.name = 'buildings-appear';
-  leave.name = 'buildings-leave';
-  return {
-    appear,
-    leave,
-    set(progress: number): void {
-      appearFade.value.x = progress;
-      leaveFade.value.x = progress;
-    },
-  };
-}
-
-function buildingMaterial(sets: BuildingTextures, uniforms: BuildingUniforms): MeshStandardMaterial {
   const material = new MeshStandardMaterial({
     normalMap: sets.wall.normalMap,
     roughness: 1,
@@ -440,7 +410,7 @@ function buildingMaterial(sets: BuildingTextures, uniforms: BuildingUniforms): M
   material.name = 'buildings';
   applyBuildingTextures(material, uniforms, sets);
   extendMaterial(material, {
-    key: 'sec-buildings-3',
+    key: 'sec-buildings-2',
     uniforms,
     edit(shader) {
       addWorldVaryings(shader);
@@ -494,7 +464,43 @@ function buildingMaterial(sets: BuildingTextures, uniforms: BuildingUniforms): M
       );
     },
   });
-  return material;
+  return { material, uniforms };
+}
+
+/**
+ * The two materials of a cross-fade between detail levels: copies of the building material
+ * on the same program and the same uniforms, except for their side of the fade. set() gives
+ * both the progress.
+ */
+export function createBuildingFadeMaterials(base: MeshStandardMaterial): {
+  appear: MeshStandardMaterial;
+  leave: MeshStandardMaterial;
+  set(progress: number): void;
+} {
+  const side = (name: string, sign: number): [MeshStandardMaterial, IUniform<Vector2>] => {
+    const fade = { value: new Vector2(0, sign) };
+    const material = base.clone();
+    material.name = name;
+    material.onBeforeCompile = (shader, renderer) => {
+      try {
+        base.onBeforeCompile(shader, renderer);
+      } finally {
+        shader.uniforms.uFade = fade;
+      }
+    };
+    material.customProgramCacheKey = () => base.customProgramCacheKey();
+    return [material, fade];
+  };
+  const [appear, appearFade] = side('buildings-appear', 1);
+  const [leave, leaveFade] = side('buildings-leave', -1);
+  return {
+    appear,
+    leave,
+    set(progress: number): void {
+      appearFade.value.x = progress;
+      leaveFade.value.x = progress;
+    },
+  };
 }
 
 /**

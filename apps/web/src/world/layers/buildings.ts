@@ -407,7 +407,7 @@ export function createBuildingsLayer(): Layer {
       material = created.material;
       depthMaterial = createBuildingDepthMaterial();
       uniforms = created.uniforms;
-      fade = createBuildingFadeMaterials(sets, uniforms);
+      fade = createBuildingFadeMaterials(material);
       fadeProgress = -1;
       view = 0;
       groundAt = ctx.heightAt;

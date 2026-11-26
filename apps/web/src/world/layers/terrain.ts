@@ -12,6 +12,7 @@ import {
   Sphere,
   Vector3,
 } from 'three';
+import { CONFIG } from '../../config';
 import { batchedTriangles, type MeshBatches } from '../../render/batch';
 import { drawingHeightPx, steadyViewScale, viewScale } from '../../render/screenLod';
 import { simplifierReady, simplifyToError } from '../../render/simplify';
@@ -23,7 +24,9 @@ import {
   adaptiveTileLevels,
   buildTerrainTileArrays,
   buildTileFromSurface,
+  terrainCare,
   terrainTileRects,
+  type TerrainCare,
   type TileArrays,
   type TileLevel,
   type TileRect,
@@ -39,6 +42,7 @@ import {
   nextLodScale,
   seamSkirtDepth,
   solveLodScale,
+  switchErrorM,
   type LodTile,
 } from './terrain/lod';
 import { buildTerrainMaps, type TerrainMaps } from './terrain/maps';
@@ -59,7 +63,11 @@ interface PlannedTile {
 const PLANS = new WeakMap<HeightGrid, Map<number, Promise<PlannedTile[]>>>();
 
 /** Cut the grid into tiles and simplify each into its levels, pausing after every tile. */
-function* planTilesInSteps(grid: HeightGrid, stride: number): Generator<void, PlannedTile[]> {
+function* planTilesInSteps(
+  grid: HeightGrid,
+  stride: number,
+  care: TerrainCare,
+): Generator<void, PlannedTile[]> {
   const tiles: PlannedTile[] = [];
   for (const rect of terrainTileRects(grid, BAY_TILE_CELLS)) {
     const base = buildTerrainTileArrays(grid, rect, stride, 0);
@@ -70,6 +78,7 @@ function* planTilesInSteps(grid: HeightGrid, stride: number): Generator<void, Pl
       stride,
       LOD_TARGET_ERRORS_M,
       simplifyToError,
+      care,
     );
     tiles.push({ rect, base, levels });
     yield;
@@ -81,7 +90,11 @@ function* planTilesInSteps(grid: HeightGrid, stride: number): Generator<void, Pl
  * The tiles of a grid at a stride with their levels: about 1.5 s of work for the bay at
  * stride 1, done once per world in slices between frames.
  */
-function plannedTiles(grid: HeightGrid, stride: number): Promise<PlannedTile[]> {
+function plannedTiles(
+  grid: HeightGrid,
+  stride: number,
+  care: () => TerrainCare,
+): Promise<PlannedTile[]> {
   let byStride = PLANS.get(grid);
   if (!byStride) {
     byStride = new Map();
@@ -89,7 +102,7 @@ function plannedTiles(grid: HeightGrid, stride: number): Promise<PlannedTile[]> 
   }
   let plan = byStride.get(stride);
   if (!plan) {
-    plan = simplifierReady().then(() => runInSlices(planTilesInSteps(grid, stride)));
+    plan = simplifierReady().then(() => runInSlices(planTilesInSteps(grid, stride, care())));
     byStride.set(stride, plan);
   }
   return plan;
@@ -248,7 +261,14 @@ export function createTerrainLayer(): Layer {
 
       const material = surface.material;
       const built = surface;
-      const planned = await plannedTiles(grid, settings.terrainStride);
+      const planned = await plannedTiles(grid, settings.terrainStride, () =>
+        terrainCare(
+          grid,
+          ctx.data.roads.filter((road) => !road.bridge && !road.tunnel).map((road) => road.points),
+          ctx.data.buildings.map((building) => building.ring),
+          CONFIG.physics.foundationM,
+        ),
+      );
       // Disposed or set up anew while the tiles were planned: this run is void.
       if (surface !== built) return;
       // Tiles outside the view are hidden by their boxes; where the terrain casts shadows,
@@ -266,7 +286,10 @@ export function createTerrainLayer(): Layer {
       for (const tile of planned) {
         const { rect } = tile;
         const errors = tile.levels.map((level) => level.errorM);
-        const distances = lodMaxDistances(errors, tolerance);
+        const distances = lodMaxDistances(
+          tile.levels.map((level) => switchErrorM(level, LOD_ERROR_PX[quality])),
+          tolerance,
+        );
         const levels: ChunkLevel[] = tile.levels.map((_, index) => {
           const skirtM = seamSkirtDepth(errors[index], worldErrorM);
           const mesh = new Mesh(tileGeometry(grid, tile, index, skirtM), material);

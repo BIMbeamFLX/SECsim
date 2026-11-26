@@ -45,6 +45,7 @@ import {
   type RenderStats,
 } from './render/stats';
 import { setDetailTier, setDrawingHeightPx } from './render/screenLod';
+import { setBuildingLayers } from './render/slices';
 import { textures } from './render/textures';
 import {
   compileObjectAsync,
@@ -576,6 +577,14 @@ export async function createGame(
     };
   }
   async function buildLayers(): Promise<void> {
+    setBuildingLayers(true);
+    try {
+      await initLayers();
+    } finally {
+      setBuildingLayers(false);
+    }
+  }
+  async function initLayers(): Promise<void> {
     const next = await createLayers(options.layers);
     const expected = finalLights(new Set(next.map((layer) => layer.name)));
     layerRoots.clear();
