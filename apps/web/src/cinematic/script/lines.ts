@@ -270,16 +270,15 @@ export const LINES = [
 
   // s08 · The note
   { key: 'phone.s08.from', type: 'phone', speaker: null,
-    text: 'New note from an unknown npub',
+    text: 'New note from yo',
     note: 's08 The note: phone screen text.' },
   { key: 'phone.s08.seal', type: 'sign', speaker: null, mode: 'glance',
     text: '…c0ffee',
     note: 's08 The note: text on a prop, read at a glance. Seal glyph from a fixed throwaway '
           + 'seed; name open (question 1).' },
   { key: 'phone.s08.text', type: 'phone', speaker: null,
-    text: 'Six weeks on Madeira. Build things nobody can switch off. '
-      + 'Bring a laptop and an opinion.',
-    note: 's08 The note: phone screen text.' },
+    text: 'yoyo, you are in, yo. come to madeira.',
+    note: 's08 The note: phone screen text. Felix (2026-11-26): the sender is "yo".' },
   { key: 'phone.s08.button', type: 'sign', speaker: null, mode: 'glance',
     text: "I'm in",
     note: 's08 The note: text on a prop, read at a glance.' },
@@ -289,7 +288,7 @@ export const LINES = [
 
   // s08b · Seal: genuine
   { key: 'phone.s08b.seal', type: 'phone', speaker: null,
-    text: 'Sender: unknown. Seal: genuine.',
+    text: 'Sender: yo. Seal: genuine.',
     note: 's08b Seal: genuine: phone screen text.' },
   { key: 'office.s08b.cap', type: 'caption', speaker: null,
     text: 'npub: a public key. A seal anyone can check.',
@@ -359,7 +358,7 @@ export const LINES = [
 
   // s10 · One laptop
   { key: 'pack.s10.cap', type: 'caption', speaker: null,
-    text: 'Bring a laptop, it said. One laptop.',
+    text: 'Come to Madeira, it said. One laptop.',
     note: 's10 One laptop: narrator box.' },
 
   // mg2 · PACK! (play)
