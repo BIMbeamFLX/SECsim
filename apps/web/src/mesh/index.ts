@@ -428,8 +428,8 @@ export function createMesh(ports: MeshPorts): Mesh {
     if (why === 'low' || why === 'hill') moment('mesh-why-height');
     else if (why === 'cloud' || why === 'ship') moment(`mesh-why-${why}`);
     if (result.status === 'onAir' && net.hopsOf(result.node.id) === 1) moment('mesh-first-msg');
-    if (result.links.some((link) => link.distanceM > 1000)) moment('mesh-long-link');
     for (const place of result.newPlaces) moment(`mesh-join-${place}`);
+    if (result.links.some((link) => link.distanceM > 1000)) moment('mesh-long-link');
     const sentence = why ? lines[0]?.text ?? sentenceOf(why) : null;
     if (sentence) lastWhy = sentence;
     if (numbers && result.links.length > 0) {

@@ -506,6 +506,8 @@ export async function createGame(
           )
         : null,
   });
+  /** flx600 hook: a table tennis quip waiting for the table to close. */
+  let flxAfterTable: FlxShot | null = null;
   /** flx600 hook: names of the figures within FLX.timing.presentM of FLX600. */
   function nearFlx(): string[] {
     const all = npcs.list();
@@ -611,7 +613,8 @@ export async function createGame(
     // Any finished match counts for "Play a match", won or lost.
     onMatchEnd: (won) => {
       story.complete('play-match');
-      sayFlx(flx.moment(won ? 'tt-win' : 'tt-loss', { near: nearFlx() })); // flx600 hook
+      // flx600 hook: the table's overlay covers the subtitles; he speaks once the player leaves.
+      flxAfterTable = flx.moment(won ? 'tt-win' : 'tt-loss', { near: nearFlx() }) ?? flxAfterTable;
     },
     // Pablo's farewell after Esc goes to the subtitles, the prompt line keeps the E hint.
     say: (speaker, text) => story.arrival.say(speaker, text),
@@ -1012,6 +1015,10 @@ export async function createGame(
     vehicles.update(dt, rig, state.lookX !== 0 || state.lookY !== 0);
     npcs.update(dt, subject());
     flx.update(dt); // flx600 hook
+    if (flxAfterTable && !minigames.active) {
+      sayFlx(flxAfterTable);
+      flxAfterTable = null;
+    }
     passersby?.update(dt);
     arrival.update(dt, subject());
     story.update(dt, { ...subject(), riding: vehicles.riding, cinematic: cinematic !== null });

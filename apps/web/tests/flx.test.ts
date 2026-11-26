@@ -194,6 +194,15 @@ describe('FLX600 timing', () => {
     expect(flx.moment('tt-loss')?.id).toBe('tt-loss');
   });
 
+  it('lets one quip through per event burst, also when eager', () => {
+    const flx = voice();
+    flx.debug.eager(true);
+    expect(flx.moment('mesh-first-msg', { channel: 'feed' })?.id).toBe('m-first-msg');
+    expect(flx.moment('mesh-long-link', { channel: 'feed' })).toBeNull();
+    flx.update(0.1);
+    expect(flx.moment('mesh-long-link', { channel: 'feed' })?.id).toBe('m-gossip');
+  });
+
   it('runs timers on the game clock', () => {
     const flx = voice();
     const log: string[] = [];
@@ -216,6 +225,7 @@ describe('FLX600 reactions', () => {
       by: 'Pablo',
       text: 'Mandatory means you come back tomorrow.',
     });
+    flx.update(1);
     expect(flx.moment('mesh-perch-lurdes', { channel: 'feed' })?.reaction?.by).toBe('Avó Lurdes');
   });
 
@@ -230,6 +240,7 @@ describe('FLX600 reactions', () => {
     // In the courtyard nobody named stands near: only "FLX, no." from the nearest is possible.
     const lines: string[] = [];
     for (const id of ['tt-win', 'tt-loss'] as const) {
+      flx.update(1);
       const near = ['Gigi'];
       const s = flx.moment(id, { near });
       if (s?.reaction && s.reaction.by !== 'Pablo') lines.push(s.reaction.text);

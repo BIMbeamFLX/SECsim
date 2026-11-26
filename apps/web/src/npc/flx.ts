@@ -79,7 +79,7 @@ export interface Flx {
   setMuted(muted: boolean): void;
   readonly debug: {
     state(): FlxDebugState;
-    /** True: skip chance, cooldown, caps and the quiet start (tests, screenshots). */
+    /** True: skip chance, cooldown, caps and the quiet start; one quip per burst stays. */
     eager(on: boolean): void;
     /** Forget fired quips and the clock caps; the session's running-gag caps stay. */
     reset(): void;
@@ -173,6 +173,8 @@ export function createFlx(options: FlxOptions = {}): Flx {
     if (muted || id === 'talk' || !canSpeak()) return null;
     const quip = FLX.quips.find((item) => item.moment === id && !fired.includes(item.id));
     if (!quip) return null;
+    // One quip per event burst (one plant, one solved room step), also when eager.
+    if (lastAt !== null && clockS === lastAt) return null;
     if (!eager) {
       if (clockS < t.quietStartS) return null;
       if (lastAt !== null && clockS - lastAt < t.cooldownS) return null;
