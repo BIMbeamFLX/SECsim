@@ -1594,25 +1594,46 @@ cabin half of the "simple busts" point above.
 | Shell (`shell.ts`) | Floor with seat-bay carpet and aisle runner, kick panels, curved lining with a straight window band, one window per row and side (bezel, reveal, glass, shade at a random drop), bins with doors and a lip, a service unit per row (vents, reading lights, call button, lit seat-belt sign), ceiling with light coves, floor path lights, front and rear bulkheads with door posts, galley curtain on a rail and lit EXIT and WC signs. |
 | Seats (`seats.ts`) | Economy triples: cushioned pan, reclined back with headrest cover, plastic rear shell with stowed tray, seat pocket with safety card and magazine, armrests, frame and legs, lap belts on empty seats, lowered trays where a cup stands. Full seats on the rows a camera looks at, a lighter seat elsewhere. |
 | Atlas (`atlas.ts`) | One 1024 px canvas atlas (512 on low): wall grain, carpet, seat cloth, bin doors, curtain, signs, safety card (invented motifs). Painted occlusion in vertex colours, so nothing floats without a shadow map. |
-| Passengers (`people.ts`) | Eight CC0 crowd figures from the world (`assets/models/crowd`) in their own sit clip, tinted per seat, baked into one mesh: idle sway and breathing, raised hands and the clap of `s19` in the vertex shader. Without the files: mannequins built in code. |
-| Player and neighbour (`sit.ts`) | `builder.glb` in a seat pose built on its rig (thighs on the cushion, back on the reclined seat, hands on the lap or the tray) with a slow breath. The neighbour keeps the orange hoodie, purple eyes and paper hat. |
-| Light | The game's tone curve; the sun reaches the cabin only through the port windows (one shadow-casting light, map redrawn on change or twice a second, none on low), hemisphere fill, room environment at a third. |
+| Passengers (`people.ts`) | Eight CC0 crowd figures from the world (`assets/models/crowd`) in their own sit clip, tinted per seat, baked into six meshes (three rows on one side of the aisle each, culled on their own, one material): idle sway and breathing, raised hands and the clap of `s19` in the vertex shader. Applause: wrists a hand apart in front of the chest, elbows down, the wrist bend of the sit clip straightened, so the hands meet instead of crossing. They take the sun's shadow and throw none. All eight figures on every tier. Without the files: mannequins built in code, with the same two applause poses. |
+| Player and neighbour (`sit.ts`) | `builder.glb` in a seat pose built on its rig (thighs on the cushion, back on the reclined seat, hands on the lap or the tray) with a slow breath, culled by the bounds of the posed figure. The neighbour keeps the orange hoodie, purple eyes (glow held at 0.9 so the purple survives the tone curve) and paper hat, and sits with his knees close together so none shows on the player's side of the armrest. |
+| Light | The game's tone curve; the sun reaches the cabin only through the port windows (one shadow-casting light, 1024 px map, redrawn only when a figure appears or leaves or the hero shade moves; none on low), hemisphere fill, room environment at a third. |
+| Props | Every cup stands in the recess of its tray picture (`CUP_RECESS`, `cupRecess()`). The `s19` inset of the bowler on seat 2C is a still drawn once at 2.2 s, not a second live view of the cabin. |
 
 Kept: every camera, beat, text and timing; the tray, seat pocket and tin positions the minigames
 and insets use (tests check the tray props against the lowered tray). Seats 3A to 3E are now
 empty: the two-shot cameras of `s11b`, `s11c`, `s13` and `mg4r` look past them.
 
 Budgets (scene only, triangles): room 9.6k (low 8.9k, high 10.1k) in 2 draw calls, glass, shade,
-cups and biscuits 5 more; passengers 16.3k on medium in 1 draw call (light crowd mesh; high
-25.6k with the full mesh near the cameras; low about 12k, rows 0 to 6 only, 4 figures); each
-builder figure 13.7k in 4 draw calls. Measured frame totals in Chrome headless, 1600×900
-(`renderer.info`, one frame, shadow pass and inset panels included), before → after on medium:
-`s11` 42 → 14 calls, 149k → 42k triangles; `s11b`/`s11c` 52 → 19, 177k → 56k; `s13` 54 → 20,
-177k → 56k; `s14` 44 → 14, 149k → 42k; `s19b` 41 → 12, 145k → 41k; `s19` (two panels) 86 → 36,
-283k → 110k; `s16` 43 → 24, 149k → 85k in a frame that redraws the shadow map (13 and 37k on
-low). Low: 12 to 20 calls, 35k to 51k triangles a panel.
+cups and biscuits 5 more; passengers 16.3k on medium in up to 6 draw calls (light crowd mesh;
+high 25.6k with the full mesh near the cameras; low about 12k, rows 0 to 6 only); each builder
+figure 13.7k in 4 draw calls.
+
+Measured in Chrome headless, 1600×900, `renderer.info` of one studio frame (all panels and any
+shadow pass included). Steady frames after the review fixes (round 15 fix):
+
+| Shot | Medium calls | Medium triangles | Low calls | Low triangles |
+| --- | --- | --- | --- | --- |
+| `s11` | 19 | 42.3k | 19 | 37.2k |
+| `s11p` | 14 | 30.7k | 14 | 27.7k |
+| `s11b`, `s11c` | 21 | 46.4k | 21 | 43.5k |
+| `s13`, `mg4r` | 22 | 46.7k | 22 | 43.7k |
+| `s14` | 11 | 26.0k | 11 | 25.2k |
+| `s16` | 13 | 34.0k | 13 | 33.2k |
+| `s19` (main and still inset) | 25 | 55.2k | 25 | 50.0k |
+| `s19b` | 15 | 34.8k | 16 | 33.2k |
+
+Without the asset files (mannequins, no builder): 10 to 16 calls, 17k to 25k triangles.
+
+Single frames above that: a shadow redraw adds about 40k on medium (room and the two builder
+figures; it now happens only when a figure appears or leaves or the hero shade moves, no longer
+every 0.5 s and at every cut), and the first frame of `s19` also draws its still inset once.
+Worst single frame seen per shot while jumping between shots: 135.6k / 48 calls on medium at the
+start of `s19` (shadow redraw and still capture together), 85.7k elsewhere; low 92.5k at the
+start of `s19` (still capture), 43.7k elsewhere.
 
 Open: the builder figure is the heaviest piece (13.7k each, two or three on screen); a light
-version of it would give the medium tier room for the full crowd mesh. Crowd hands in the
-applause cross in front of the chest rather than meeting. The window view of chapters 3 and 4
-is still the painted plate when the approach set does not draw it.
+version of it would give the medium tier room for the full crowd mesh near the cameras, and the
+low tier a real saving (low is lighter mainly by having no shadow map, half-size textures and
+fewer rows of people). The window view of chapters 3 and 4 is still the painted plate when the
+approach set does not draw it. Crowd faces near the camera in `s19` are the light crowd mesh on
+medium: coarse but in the style.

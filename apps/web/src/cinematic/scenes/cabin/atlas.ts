@@ -384,6 +384,12 @@ function paintBelt(g: G, x: number, y: number, w: number, h: number): void {
   g.stroke();
 }
 
+/**
+ * Cup recess in the tray picture: centre as fractions of its width (from the left) and depth
+ * (from the edge at the seat in front), radius as a fraction of the depth.
+ */
+export const CUP_RECESS = { u: 0.8, v: 0.3, radius: 0.15 } as const;
+
 function paintTray(g: G, x: number, y: number, w: number, h: number): void {
   g.fillStyle = '#b9bbbd';
   g.fillRect(x, y, w, h);
@@ -404,7 +410,7 @@ function paintTray(g: G, x: number, y: number, w: number, h: number): void {
   g.strokeStyle = 'rgba(0, 0, 0, 0.28)';
   g.lineWidth = 2.5;
   g.beginPath();
-  g.arc(x + w * 0.8, y + h * 0.3, h * 0.15, 0, Math.PI * 2);
+  g.arc(x + w * CUP_RECESS.u, y + h * CUP_RECESS.v, h * CUP_RECESS.radius, 0, Math.PI * 2);
   g.stroke();
 }
 

@@ -5,7 +5,7 @@
  * seats, and the lowered trays. Rows near a camera get the full seat, the others a lighter one.
  */
 import { Matrix4, Vector3 } from 'three';
-import { cellUv, subUv } from './atlas';
+import { CUP_RECESS, cellUv, subUv } from './atlas';
 import { ROW_Z, SEAT, SEAT_X } from './layout';
 import { type Mesher, rgb, type UvRect } from './mesher';
 
@@ -274,6 +274,14 @@ export function writeTray(m: Mesher, x: number, rowZ: number): void {
     m.box(xa - 0.007, top - 0.2, zc - hd - 0.012, xa + 0.007, top - 0.004, zc - hd + 0.012,
       PLASTIC_DARK, 0.7, 'y-');
   }
+}
+
+/** Centre of the cup recess on the lowered tray of the seat at (x, rowZ), where a cup stands. */
+export function cupRecess(x: number, rowZ: number): { x: number; z: number } {
+  const hw = SEAT_DIM.trayWidth / 2;
+  const hd = SEAT_DIM.trayDepth / 2;
+  const zc = rowZ - SEAT.trayAheadM;
+  return { x: x - hw + CUP_RECESS.u * 2 * hw, z: zc - hd + CUP_RECESS.v * 2 * hd };
 }
 
 /** z of a row, for callers that only know the index. */

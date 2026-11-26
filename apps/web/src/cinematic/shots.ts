@@ -1162,8 +1162,9 @@ const CHAPTER_6: readonly ShotSpec[] = [
     ambience: 'cabin',
     panels: [
       { id: 'main', rect: 'full' },
-      // Above the subtitle box: the bowler on the empty seat.
-      { id: 'seat', rect: [0.7, 0.4, 0.28, 0.42], appear: 2.2 },
+      // Above the subtitle box: the bowler on the empty seat. Nothing moves there, so it is a
+      // still drawn once: a live inset drew the whole cabin a second time every frame.
+      { id: 'seat', rect: [0.7, 0.4, 0.28, 0.42], appear: 2.2, content: 'still', stillAt: 2.2 },
     ],
     text: [
       { key: 'cabin.s19.sfx', at: 0.4, panel: 'page', pos: [0.5, 0.1] },

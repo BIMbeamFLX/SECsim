@@ -35,7 +35,14 @@ import {
   windowFrame,
 } from './layout';
 import { Mesher, rgb } from './mesher';
-import { type SeatDetail, SEAT_DIM, writeSeat, writeTray, writeTripleFrame } from './seats';
+import {
+  cupRecess,
+  type SeatDetail,
+  SEAT_DIM,
+  writeSeat,
+  writeTray,
+  writeTripleFrame,
+} from './seats';
 import { writeShell } from './shell';
 
 /** Render tier of the set. */
@@ -170,13 +177,15 @@ function props(root: Group): Pick<CabinParts, 'cups' | 'cupBase' | 'biscuits' | 
   const rng = createRng('intro:cabin:colours');
   const top = SEAT_DIM.trayTopY;
   const cupBase: Place[] = [];
+  // Every cup stands in its tray's recess, turned a little at random.
   for (const p of passengers()) {
     if (!p.cup) continue;
-    const z = ROW_Z[p.row] - SEAT.trayAheadM;
-    cupBase.push({ x: SEAT_X[p.col] + rng.range(-0.1, 0.1), y: top, z: z + 0.04 });
+    const at = cupRecess(SEAT_X[p.col], ROW_Z[p.row]);
+    cupBase.push({ x: at.x, y: top, z: at.z, yaw: rng.range(0, Math.PI * 2) });
   }
   const pz = ROW_Z[PLAYER_ROW] - SEAT.trayAheadM;
-  cupBase.push({ x: SEAT_X[0] + 0.08, y: top, z: pz + 0.03 });
+  const own = cupRecess(SEAT_X[0], ROW_Z[PLAYER_ROW]);
+  cupBase.push({ x: own.x, y: top, z: own.z });
   const cup = new Mesher();
   const wall = new CylinderGeometry(0.036, 0.027, 0.09, 12, 1, true);
   wall.translate(0, 0.045, 0);
@@ -201,7 +210,8 @@ function props(root: Group): Pick<CabinParts, 'cups' | 'cupBase' | 'biscuits' | 
   cups.name = 'cabin-cups';
   // Instances lean with the crosswind: a cached bounding sphere would cull them.
   cups.frustumCulled = false;
-  cups.castShadow = true;
+  // Cups and biscuits move inside a shot, the shadow map is drawn between shots: no shadow.
+  cups.castShadow = false;
   cups.receiveShadow = true;
   const biscuits = new InstancedMesh(
     boxAt(0.05, 0.009, 0.05),
@@ -210,7 +220,7 @@ function props(root: Group): Pick<CabinParts, 'cups' | 'cupBase' | 'biscuits' | 
   );
   biscuits.name = 'cabin-biscuits';
   biscuits.frustumCulled = false;
-  biscuits.castShadow = true;
+  biscuits.castShadow = false;
   biscuits.receiveShadow = true;
   root.add(cups, biscuits);
   return {

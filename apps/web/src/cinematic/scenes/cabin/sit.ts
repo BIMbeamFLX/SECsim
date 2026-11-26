@@ -26,6 +26,8 @@ export interface SitOptions {
   reclineRad?: number;
   /** Length of the breathing loop, seconds. */
   breathS?: number;
+  /** How far each knee leans out per metre of thigh (0: straight ahead; below 0: inwards). */
+  kneeSpread?: number;
 }
 
 /** Rotate a bone by a world-space rotation, keeping its parent. */
@@ -87,6 +89,7 @@ export function buildSitPose(model: CharacterModel, options: SitOptions): RidePo
   const { joints, bones, object } = model;
   const recline = options.reclineRad ?? 0.12;
   const breathS = options.breathS ?? 4.2;
+  const spread = options.kneeSpread ?? 0.07;
   const before = bones.map((bone) => ({
     bone,
     quaternion: bone.quaternion.clone(),
@@ -129,7 +132,7 @@ export function buildSitPose(model: CharacterModel, options: SitOptions): RidePo
       // Which side a leg is on comes from where its hip joint sits, not from its name.
       const offset = thigh.getWorldPosition(new Vector3()).sub(hips.getWorldPosition(new Vector3()));
       const out = Math.sign(offset.dot(right)) || sx;
-      aimBone(thigh, shin, dir(out * 0.07, -0.05, 1));
+      aimBone(thigh, shin, dir(out * spread, -0.05, 1));
       aimBone(shin, foot, dir(0, -1, 0.1));
       // Keep the sole flat: put the foot back to where it pointed while standing.
       if (toe && sole) aimBone(foot, toe, sole);

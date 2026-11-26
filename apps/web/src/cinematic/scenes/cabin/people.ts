@@ -1,21 +1,28 @@
 /**
  * Passengers of the cabin set: the game's crowd figures (assets/models/crowd, CC0) seated in
- * their own sit clip, baked into one static mesh with their clothes tinted per person, so thirty
- * people cost one draw call. The vertex shader lets them breathe and sway a little and, for the
- * applause after the landing, blends to two baked arm poses (hands up, hands together). Without
- * the files (a fresh clone) the same seats take a mannequin built in code.
+ * their own sit clip, baked into static meshes with their clothes tinted per person: one mesh per
+ * block of three rows on one side of the aisle, so thirty people cost six draw calls at most and
+ * a close camera draws only the blocks it sees. The vertex shader lets them breathe and sway a
+ * little and, for the applause after the landing, blends to two baked arm poses (hands up, hands
+ * together). They take the sun's shadow but throw none: the map is drawn only when the scene
+ * changes, so moving hands would leave stale shadows, and the crowd would double the cost of a
+ * redraw. Without the files (a fresh clone) the same seats take a mannequin built in code, with
+ * the same poses.
  */
 import {
   AnimationMixer,
   type Bone,
+  Box3,
   BufferAttribute,
   BufferGeometry,
+  Group,
   Mesh,
   MeshStandardMaterial,
   type Object3D,
   Quaternion,
   Skeleton,
   SkinnedMesh,
+  Sphere,
   Vector3,
 } from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -52,8 +59,11 @@ export function seatedPassengers(quality: 'low' | 'medium' | 'high'): Passenger[
   return quality === 'low' ? list.filter((p) => p.row < LOW_TIER_ROWS) : list;
 }
 
-/** Figures loaded per tier. */
-export const CABIN_FIGURE_COUNT = { low: 4, medium: 8, high: 8 } as const;
+/**
+ * Figures loaded per tier. Low loads all eight too (small files, no draw cost): with four, the
+ * same faces repeated row after row in the clap shot.
+ */
+export const CABIN_FIGURE_COUNT = { low: 8, medium: 8, high: 8 } as const;
 
 /** One loaded crowd figure, ready to bake. */
 export interface PassengerSource {
@@ -165,18 +175,38 @@ function findBone(root: Object3D, pattern: RegExp): Object3D | null {
   return found;
 }
 
-/** The two arms of a crowd rig as (upper, lower, hand), with the side each is on (+1 is +x). */
-function arms(root: Object3D): { upper: Object3D; lower: Object3D; hand: Object3D; out: number }[] {
+/**
+ * The two arms of a crowd rig as (upper, lower, hand), with the side each is on (+1 is +x),
+ * measured from the hip so a figure that sits off centre still gets its sides right.
+ */
+function arms(
+  root: Object3D,
+  hipX: number,
+): { upper: Object3D; lower: Object3D; hand: Object3D; out: number }[] {
   const list: { upper: Object3D; lower: Object3D; hand: Object3D; out: number }[] = [];
   for (const side of ['l', 'r']) {
     const upper = findBone(root, new RegExp(`^upperarm${side}$`));
     const lower = findBone(root, new RegExp(`^lowerarm${side}$`));
     const hand = findBone(root, new RegExp(`^(wrist|palm|hand)${side}$`));
     if (!upper || !lower || !hand) continue;
-    list.push({ upper, lower, hand, out: Math.sign(upper.getWorldPosition(new Vector3()).x) || 1 });
+    const x = upper.getWorldPosition(new Vector3()).x - hipX;
+    list.push({ upper, lower, hand, out: Math.sign(x) || (side === 'l' ? 1 : -1) });
   }
   return list;
 }
+
+/**
+ * Wrist targets of the applause, relative to the middle between the shoulders (figure space,
+ * looking to +z): hands in front of the chest, forearms rising forwards. The hands carry on past
+ * the wrist along the forearm, so the wrists stay a hand's width apart: then the fingers meet in
+ * the middle instead of crossing into an X.
+ */
+export const APPLAUSE = {
+  raised: { gapM: 0.16, liftM: -0.02, aheadM: 0.3 },
+  together: { gapM: 0.075, liftM: 0.02, aheadM: 0.33 },
+  /** Elbows hang down and a little out. */
+  pole: [0.35, -1, -0.05] as const,
+} as const;
 
 function skinnedPositions(mesh: SkinnedMesh): Float32Array {
   const count = mesh.geometry.attributes.position.count;
@@ -207,24 +237,44 @@ export function bakePerson(
   const position = skinnedPositions(mesh);
   const hipBone = findBone(source.scene, /^hips$/);
   const hip = hipBone ? hipBone.getWorldPosition(new Vector3()) : new Vector3(0, 0.55, 0);
-  const head = findBone(source.scene, /^head$/);
-  const headAt = head ? head.getWorldPosition(new Vector3()) : hip.clone().setY(hip.y + 0.6);
   // The mixer only rewrites values that change: remember the clip's pose to put it back.
   const rig: { bone: Object3D; quaternion: Quaternion }[] = [];
   source.scene.traverse((child) => {
     if ((child as Bone).isBone) rig.push({ bone: child, quaternion: child.quaternion.clone() });
   });
-  // Applause: hands in front of the face, apart, then together.
-  const poseHands = (gap: number): Float32Array => {
-    for (const arm of arms(source.scene)) {
-      const target = headAt.clone().add(new Vector3(arm.out * gap, -0.1, 0.3));
-      reach(arm.upper, arm.lower, arm.hand, target, new Vector3(arm.out, -0.7, -0.2));
-    }
+  const limbs = arms(source.scene, hip.x);
+  // The sit clip bends the wrists to lay the hands flat on the lap; kept while clapping, that
+  // bend pointed the hands out sideways. The bind pose has them straight on from the forearm.
+  const straight = limbs.map(() => new Quaternion());
+  {
+    const kept = rig.map((r) => [r.bone.position.clone(), r.bone.scale.clone()]);
+    source.near.skeleton.pose();
+    limbs.forEach((arm, i) => straight[i].copy(arm.hand.quaternion));
+    rig.forEach((r, i) => {
+      r.bone.quaternion.copy(r.quaternion);
+      r.bone.position.copy(kept[i][0]);
+      r.bone.scale.copy(kept[i][1]);
+    });
+    source.scene.updateMatrixWorld(true);
+  }
+  const chest = new Vector3();
+  for (const arm of limbs) chest.add(arm.upper.getWorldPosition(new Vector3()));
+  if (limbs.length > 0) chest.multiplyScalar(1 / limbs.length);
+  else chest.copy(hip).setY(hip.y + 0.45);
+  // Applause: hands in front of the chest, apart, then together.
+  const poseHands = (at: { gapM: number; liftM: number; aheadM: number }): Float32Array => {
+    limbs.forEach((arm, i) => {
+      const target = new Vector3(hip.x + arm.out * at.gapM, chest.y + at.liftM,
+        chest.z + at.aheadM);
+      const [px, py, pz] = APPLAUSE.pole;
+      reach(arm.upper, arm.lower, arm.hand, target, new Vector3(arm.out * px, py, pz));
+      arm.hand.quaternion.copy(straight[i]);
+    });
     source.scene.updateMatrixWorld(true);
     return skinnedPositions(mesh);
   };
-  const raised = poseHands(0.13);
-  const together = poseHands(0.035);
+  const raised = poseHands(APPLAUSE.raised);
+  const together = poseHands(APPLAUSE.together);
   for (const saved of rig) saved.bone.quaternion.copy(saved.quaternion);
   source.scene.updateMatrixWorld(true);
   const up = new Float32Array(position.length);
@@ -292,13 +342,46 @@ function limb(m: Mesher, a: Vector3, b: Vector3, ra: number, rb: number, color: 
  * head, hair, trunk, arms on the lap and legs. About 330 triangles.
  */
 export function mannequinPerson(seed: number): BakedPerson {
+  const rest = mannequinMesh(seed, 'lap');
+  const raised = mannequinMesh(seed, 'raised');
+  const together = mannequinMesh(seed, 'together');
+  const position = rest.getAttribute('position').array as Float32Array;
+  const a = raised.getAttribute('position').array as Float32Array;
+  const b = together.getAttribute('position').array as Float32Array;
+  const up = new Float32Array(position.length);
+  const clap = new Float32Array(position.length);
+  for (let i = 0; i < position.length; i += 1) {
+    up[i] = a[i] - position[i];
+    clap[i] = b[i] - a[i];
+  }
+  const index = rest.getIndex();
+  const hipY = MANNEQUIN_HIP_Y;
+  const baked: BakedPerson = {
+    position: new Float32Array(position),
+    up,
+    clap,
+    color: new Float32Array(rest.getAttribute('color').array as Float32Array),
+    index: index ? Array.from(index.array as ArrayLike<number>) : [],
+    hip: new Vector3(0, hipY, 0),
+    topY: hipY + 0.69 + 0.125,
+  };
+  rest.dispose();
+  raised.dispose();
+  together.dispose();
+  return baked;
+}
+
+const MANNEQUIN_HIP_Y = 0.53;
+
+/** The stand-in with its arms on the lap or in one of the two applause poses. */
+function mannequinMesh(seed: number, arms: 'lap' | 'raised' | 'together'): BufferGeometry {
   const pick = <T>(list: readonly T[], salt: number): T => list[hashInt(seed + salt) % list.length];
   const skin = rgb(pick(SKIN_TONES, 11));
   const top = rgb(pick(TOPS, 23));
   const bottom = rgb(pick(BOTTOMS, 37));
   const hair = rgb(pick(HAIR, 41));
   const m = new Mesher();
-  const hipY = 0.53;
+  const hipY = MANNEQUIN_HIP_Y;
   // Trunk: hips to shoulders, leaning back a little.
   const trunk = [
     ellipse(0, hipY - 0.06, -0.02, 0.17, 0.12, 8),
@@ -328,11 +411,18 @@ export function mannequinPerson(seed: number): BakedPerson {
   );
   for (const side of [-1, 1] as const) {
     const shoulder = new Vector3(side * 0.19, hipY + 0.47, -0.07);
-    const elbow = new Vector3(side * 0.23, hipY + 0.2, 0);
-    const hand = new Vector3(side * 0.13, hipY + 0.1, 0.27);
+    // Lap; applause: forearms rise forwards, the hands meet in the middle.
+    const pose = {
+      lap: { elbow: [0.23, 0.2, 0], hand: [0.13, 0.1, 0.27], tip: [-0.02, -0.005, 0.07] },
+      raised: { elbow: [0.22, 0.24, 0.1], hand: [0.15, 0.42, 0.26], tip: [-0.025, 0.05, 0.05] },
+      together: { elbow: [0.2, 0.25, 0.12], hand: [0.065, 0.45, 0.27], tip: [-0.03, 0.06, 0.04] },
+    }[arms];
+    const elbow = new Vector3(side * pose.elbow[0], hipY + pose.elbow[1], pose.elbow[2]);
+    const hand = new Vector3(side * pose.hand[0], hipY + pose.hand[1], pose.hand[2]);
+    const tip = new Vector3(side * pose.tip[0], pose.tip[1], pose.tip[2]);
     limb(m, shoulder, elbow, 0.05, 0.042, top);
     limb(m, elbow, hand, 0.04, 0.032, top);
-    limb(m, hand, hand.clone().add(new Vector3(-side * 0.02, -0.005, 0.07)), 0.034, 0.026, skin);
+    limb(m, hand, hand.clone().add(tip), 0.034, 0.026, skin);
     const hip = new Vector3(side * 0.09, hipY, 0);
     const knee = new Vector3(side * 0.12, hipY - 0.03, 0.43);
     const ankle = new Vector3(side * 0.12, 0.09, 0.47);
@@ -341,20 +431,7 @@ export function mannequinPerson(seed: number): BakedPerson {
     limb(m, ankle.clone().setY(0.04), new Vector3(side * 0.12, 0.035, 0.63), 0.045, 0.035,
       rgb(0x2a2420));
   }
-  const geometry = m.build();
-  const position = geometry.attributes.position.array as Float32Array;
-  const index = geometry.getIndex();
-  const baked: BakedPerson = {
-    position: new Float32Array(position),
-    up: new Float32Array(position.length),
-    clap: new Float32Array(position.length),
-    color: new Float32Array(geometry.attributes.color.array as Float32Array),
-    index: index ? Array.from(index.array as ArrayLike<number>) : [],
-    hip: new Vector3(0, hipY, 0),
-    topY: headY + 0.125,
-  };
-  geometry.dispose();
-  return baked;
+  return m.build();
 }
 
 /** Uniform handles of the passenger material. */
@@ -365,18 +442,51 @@ export interface PassengerMotion {
   setApplause(raised: number, clapping: number, t: number): void;
 }
 
-/** The passengers as one mesh, with their motion handles and what they cost. */
+/** The passengers, one mesh per block of rows, with their motion handles and what they cost. */
 export interface PassengerMesh extends PassengerMotion {
-  mesh: Mesh;
+  /** Group of the blocks; every block culls on its own, all share one material. */
+  mesh: Group;
+  blocks: Mesh[];
   triangles: number;
   /** True when built from the crowd files, false for the stand-in mannequins. */
   fromFiles: boolean;
   /** People seated. */
   count: number;
+  /** Free the shared material (disposeTree frees the geometry). */
+  dispose(): void;
 }
 
 /** How far the hip joint sits behind the seat centre, and above the cushion, metres. */
 const HIP_BACK_M = 0.08;
+
+/**
+ * Rows per passenger block; each side of the aisle is its own block. A block is one draw call
+ * with its own bounds, so a close camera (the two-shot, the tray, an inset) draws only the
+ * people near it.
+ */
+export const PASSENGER_BLOCK_ROWS = 3;
+
+/** Extra radius of a block's bounds for the idle sway, metres. */
+const SWAY_MARGIN_M = 0.03;
+
+const MOTION_HEAD = `#include <common>
+attribute vec3 aUp;
+attribute vec3 aClap;
+attribute vec2 aPerson;
+uniform float uCabinTime;
+uniform float uCabinUp;
+uniform float uCabinClap;
+uniform float uCabinBeat;`;
+
+/** Vertex motion: sway, then the applause (hands up, then together and apart on the beat). */
+const MOTION_BODY = `#include <begin_vertex>
+float cabinPhase = aPerson.x;
+float cabinWeight = aPerson.y * aPerson.y;
+transformed.x += sin(uCabinTime * 0.61 + cabinPhase) * 0.007 * cabinWeight;
+transformed.z += sin(uCabinTime * 0.47 + cabinPhase * 1.7) * 0.006 * cabinWeight;
+transformed.y += sin(uCabinTime * 1.25 + cabinPhase * 0.6) * 0.0035 * aPerson.y;
+float cabinClap = uCabinClap * (0.5 + 0.5 * sin(uCabinBeat * 22.0 + cabinPhase));
+transformed += aUp * uCabinUp + aClap * cabinClap;`;
 
 /**
  * Seat the passengers of `list`: baked crowd figures when `sources` has any, else mannequins.
@@ -387,51 +497,6 @@ export function buildPassengers(
   list: readonly Passenger[],
   nearLod: boolean,
 ): PassengerMesh {
-  const positions: number[] = [];
-  const ups: number[] = [];
-  const claps: number[] = [];
-  const colors: number[] = [];
-  const persons: number[] = [];
-  const indices: number[] = [];
-  const rng = createRng('intro:cabin:people');
-  list.forEach((p, n) => {
-    const seed = hashInt(p.row * 31 + p.col * 7 + 1009);
-    let person: BakedPerson;
-    let seatHeight = 0.44;
-    if (sources.length > 0) {
-      const source = sources[(p.figure + n) % sources.length];
-      seatHeight = source.manifest.seat?.height_m ?? 0.44;
-      person = bakePerson(source, nearLod && p.near ? 'near' : 'far',
-        rng.range(0, source.sitSeconds), seed);
-    } else {
-      person = mannequinPerson(seed);
-      seatHeight = 0.45;
-    }
-    const first = positions.length / 3;
-    const scale = 0.96 + 0.08 * ((p.size - 0.92) / 0.16);
-    const seatX = SEAT_X[p.col];
-    const seatZ = ROW_Z[p.row] + HIP_BACK_M;
-    const baseY = SEAT.panY - seatHeight * scale;
-    const span = Math.max(person.topY - person.hip.y, 0.1);
-    for (let i = 0; i < person.position.length; i += 3) {
-      // Figure space looks to +z; the seats look to -z. Scale about the hip on the cushion.
-      const fx = (person.position[i] - person.hip.x) * scale;
-      const fy = person.position[i + 1] * scale;
-      const fz = (person.position[i + 2] - person.hip.z) * scale;
-      positions.push(seatX - fx, baseY + fy, seatZ - fz);
-      ups.push(-person.up[i] * scale, person.up[i + 1] * scale, -person.up[i + 2] * scale);
-      claps.push(-person.clap[i] * scale, person.clap[i + 1] * scale, -person.clap[i + 2] * scale);
-      colors.push(person.color[i], person.color[i + 1], person.color[i + 2]);
-      // Sway grows from the hips to the head; legs and feet stay put.
-      const weight = Math.min(Math.max((person.position[i + 1] - person.hip.y) / span, 0), 1);
-      persons.push(p.phase, weight);
-    }
-    for (let i = 0; i < person.index.length; i += 1) indices.push(first + person.index[i]);
-  });
-  const geometry = geometryOf(positions, colors, indices);
-  geometry.setAttribute('aUp', new BufferAttribute(new Float32Array(ups), 3));
-  geometry.setAttribute('aClap', new BufferAttribute(new Float32Array(claps), 3));
-  geometry.setAttribute('aPerson', new BufferAttribute(new Float32Array(persons), 2));
   const uniforms = {
     uCabinTime: { value: 0 },
     uCabinUp: { value: 0 },
@@ -444,38 +509,80 @@ export function buildPassengers(
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-attribute vec3 aUp;
-attribute vec3 aClap;
-attribute vec2 aPerson;
-uniform float uCabinTime;
-uniform float uCabinUp;
-uniform float uCabinClap;
-uniform float uCabinBeat;`,
-      )
-      .replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-float cabinPhase = aPerson.x;
-float cabinWeight = aPerson.y * aPerson.y;
-transformed.x += sin(uCabinTime * 0.61 + cabinPhase) * 0.007 * cabinWeight;
-transformed.z += sin(uCabinTime * 0.47 + cabinPhase * 1.7) * 0.006 * cabinWeight;
-transformed.y += sin(uCabinTime * 1.25 + cabinPhase * 0.6) * 0.0035 * aPerson.y;
-float cabinClap = uCabinClap * (0.5 + 0.5 * sin(uCabinBeat * 22.0 + cabinPhase));
-transformed += aUp * uCabinUp + aClap * cabinClap;`,
-      );
+      .replace('#include <common>', MOTION_HEAD)
+      .replace('#include <begin_vertex>', MOTION_BODY);
   };
-  const mesh = new Mesh(geometry, material);
-  mesh.name = 'cabin-passengers';
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  // The shader moves vertices: keep the mesh out of culling.
-  mesh.frustumCulled = false;
+  const group = new Group();
+  group.name = 'cabin-passengers';
+  const blocks: Mesh[] = [];
+  let triangles = 0;
+  const rng = createRng('intro:cabin:people');
+  const rows = new Map<number, { p: Passenger; n: number }[]>();
+  list.forEach((p, n) => {
+    // Blocks of three rows on one side of the aisle (seats 0 to 2 port, 3 to 5 starboard).
+    const block = Math.floor(p.row / PASSENGER_BLOCK_ROWS) * 2 + (p.col < 3 ? 0 : 1);
+    if (!rows.has(block)) rows.set(block, []);
+    rows.get(block)?.push({ p, n });
+  });
+  for (const [block, seated] of [...rows.entries()].sort((a, b) => a[0] - b[0])) {
+    const positions: number[] = [];
+    const ups: number[] = [];
+    const claps: number[] = [];
+    const colors: number[] = [];
+    const persons: number[] = [];
+    const indices: number[] = [];
+    for (const { p, n } of seated) {
+      const seed = hashInt(p.row * 31 + p.col * 7 + 1009);
+      let person: BakedPerson;
+      let seatHeight = 0.44;
+      if (sources.length > 0) {
+        const source = sources[(p.figure + n) % sources.length];
+        seatHeight = source.manifest.seat?.height_m ?? 0.44;
+        person = bakePerson(source, nearLod && p.near ? 'near' : 'far',
+          rng.range(0, source.sitSeconds), seed);
+      } else {
+        person = mannequinPerson(seed);
+        seatHeight = 0.45;
+      }
+      const first = positions.length / 3;
+      const scale = 0.96 + 0.08 * ((p.size - 0.92) / 0.16);
+      const seatX = SEAT_X[p.col];
+      const seatZ = ROW_Z[p.row] + HIP_BACK_M;
+      const baseY = SEAT.panY - seatHeight * scale;
+      const span = Math.max(person.topY - person.hip.y, 0.1);
+      for (let i = 0; i < person.position.length; i += 3) {
+        // Figure space looks to +z; the seats look to -z. Scale about the hip on the cushion.
+        const fx = (person.position[i] - person.hip.x) * scale;
+        const fy = person.position[i + 1] * scale;
+        const fz = (person.position[i + 2] - person.hip.z) * scale;
+        positions.push(seatX - fx, baseY + fy, seatZ - fz);
+        ups.push(-person.up[i] * scale, person.up[i + 1] * scale, -person.up[i + 2] * scale);
+        claps.push(-person.clap[i] * scale, person.clap[i + 1] * scale,
+          -person.clap[i + 2] * scale);
+        colors.push(person.color[i], person.color[i + 1], person.color[i + 2]);
+        // Sway grows from the hips to the head; legs and feet stay put.
+        const weight = Math.min(Math.max((person.position[i + 1] - person.hip.y) / span, 0), 1);
+        persons.push(p.phase, weight);
+      }
+      for (let i = 0; i < person.index.length; i += 1) indices.push(first + person.index[i]);
+    }
+    const geometry = geometryOf(positions, colors, indices);
+    geometry.setAttribute('aUp', new BufferAttribute(new Float32Array(ups), 3));
+    geometry.setAttribute('aClap', new BufferAttribute(new Float32Array(claps), 3));
+    geometry.setAttribute('aPerson', new BufferAttribute(new Float32Array(persons), 2));
+    geometry.boundingSphere = motionBounds(positions, ups, claps);
+    const mesh = new Mesh(geometry, material);
+    mesh.name = `cabin-passengers-${block}`;
+    mesh.castShadow = false;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    blocks.push(mesh);
+    triangles += indices.length / 3;
+  }
   return {
-    mesh,
-    triangles: indices.length / 3,
+    mesh: group,
+    blocks,
+    triangles,
     fromFiles: sources.length > 0,
     count: list.length,
     setTime(clock: number): void {
@@ -486,7 +593,31 @@ transformed += aUp * uCabinUp + aClap * cabinClap;`,
       uniforms.uCabinClap.value = clapping;
       uniforms.uCabinBeat.value = t;
     },
+    dispose(): void {
+      material.dispose();
+    },
   };
+}
+
+/** Sphere around every pose the shader can reach: seated, hands up, hands together, swaying. */
+export function motionBounds(positions: number[], ups: number[], claps: number[]): Sphere {
+  const box = new Box3();
+  const v = new Vector3();
+  for (let i = 0; i < positions.length; i += 3) {
+    v.set(positions[i], positions[i + 1], positions[i + 2]);
+    box.expandByPoint(v);
+    v.x += ups[i];
+    v.y += ups[i + 1];
+    v.z += ups[i + 2];
+    box.expandByPoint(v);
+    v.x += claps[i];
+    v.y += claps[i + 1];
+    v.z += claps[i + 2];
+    box.expandByPoint(v);
+  }
+  const sphere = box.getBoundingSphere(new Sphere());
+  sphere.radius += SWAY_MARGIN_M;
+  return sphere;
 }
 
 function geometryOf(positions: number[], colors: number[], indices: number[]): BufferGeometry {

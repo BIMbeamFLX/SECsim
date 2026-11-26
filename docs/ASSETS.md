@@ -418,9 +418,11 @@ paints its 1024 px atlas on a canvas (`atlas.ts`: wall, carpet, seat cloth, bin 
 signs, safety card; invented motifs, no airline or maker logos). Passengers reuse eight crowd
 figures already in the pipeline and in the credits (`crowd/tee_m`, `blouse_f`, `shirt_m`,
 `jacket_f`, `elder_m`, `tee_f`, `suit_m`, `sundress_f`; CC0 1.0, Quaternius via Poly Pizza),
-seated with their own `sit` clip. Player and neighbour are `roster/builder.glb` with a seat
-pose built on the rig (`sit.ts`). Without the crowd files the seats take mannequins built in
-code; without `builder.glb` the figures are left out, as before.
+seated with their own `sit` clip; every tier loads all eight (about 110 KB each, lod0 for the rig
+and the clip, lod1 for the light mesh), so faces do not repeat row after row. Player and
+neighbour are `roster/builder.glb` with a seat pose built on the rig (`sit.ts`). Without the
+crowd files the seats take mannequins built in code, with the same applause poses; without
+`builder.glb` the figures are left out, as before.
 
 ## Asset round 1 (2026-11-22)
 

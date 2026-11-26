@@ -10,7 +10,7 @@ import {
   Vector3,
 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { placeWindowCamera } from '../src/cinematic/scenes/cabin';
+import { CABIN_SHADOW_MAP_PX, placeWindowCamera } from '../src/cinematic/scenes/cabin';
 import {
   buildCabin,
   type CabinQuality,
@@ -36,13 +36,19 @@ import {
   wallX,
   windowCentre,
 } from '../src/cinematic/scenes/cabin/layout';
+import { CUP_RECESS } from '../src/cinematic/scenes/cabin/atlas';
 import {
+  APPLAUSE,
   buildPassengers,
+  CABIN_FIGURE_COUNT,
+  CABIN_FIGURES,
   LOW_TIER_ROWS,
   mannequinPerson,
+  motionBounds,
+  PASSENGER_BLOCK_ROWS,
   seatedPassengers,
 } from '../src/cinematic/scenes/cabin/people';
-import { SEAT_DIM } from '../src/cinematic/scenes/cabin/seats';
+import { cupRecess, SEAT_DIM } from '../src/cinematic/scenes/cabin/seats';
 import { BIN_UNDERSIDE_Y } from '../src/cinematic/scenes/cabin/shell';
 import { reach } from '../src/cinematic/scenes/cabin/sit';
 import { disposeTree } from '../src/cinematic/scenes/office/build';
@@ -178,23 +184,80 @@ describe('cabin geometry', () => {
 });
 
 describe('cabin passengers', () => {
-  it('falls back to mannequins without the crowd files, one draw call, inside the cabin', () => {
+  it('falls back to mannequins without the crowd files, inside the cabin', () => {
     const list = passengers();
     const people = buildPassengers([], list, true);
     expect(people.fromFiles).toBe(false);
     expect(people.count).toBe(list.length);
-    const box = new Box3().setFromBufferAttribute(
-      people.mesh.geometry.getAttribute('position') as BufferAttribute,
-    );
+    const box = new Box3();
+    for (const block of people.blocks) {
+      box.union(
+        new Box3().setFromBufferAttribute(
+          block.geometry.getAttribute('position') as BufferAttribute,
+        ),
+      );
+      // Every vertex carries the applause offsets and the idle sway weight.
+      const n = block.geometry.getAttribute('position').count;
+      expect(block.geometry.getAttribute('aUp').count).toBe(n);
+      expect(block.geometry.getAttribute('aPerson').count).toBe(n);
+    }
     expect(box.min.y).toBeGreaterThan(-0.05);
     expect(box.max.y).toBeLessThan(BIN_UNDERSIDE_Y);
     expect(Math.max(-box.min.x, box.max.x)).toBeLessThan(wallX(1));
     expect(box.min.z).toBeGreaterThan(FUSELAGE.frontZ);
     expect(box.max.z).toBeLessThan(FUSELAGE.backZ);
-    // Every vertex carries the applause offsets and the idle sway weight.
-    const n = people.mesh.geometry.getAttribute('position').count;
-    expect(people.mesh.geometry.getAttribute('aUp').count).toBe(n);
-    expect(people.mesh.geometry.getAttribute('aPerson').count).toBe(n);
+    people.dispose();
+  });
+
+  it('splits the passengers into culled blocks of rows per side, one shared material', () => {
+    const people = buildPassengers([], passengers(), false);
+    // Three blocks of rows on each side of the aisle; nine rows in all.
+    expect(people.blocks.length).toBe(Math.ceil(ROW_Z.length / PASSENGER_BLOCK_ROWS) * 2);
+    const material = people.blocks[0].material;
+    let triangles = 0;
+    for (const block of people.blocks) {
+      expect(block.frustumCulled).toBe(true);
+      expect(block.material).toBe(material);
+      // The shadow map is drawn between shots: what moves within one takes shadow, throws none.
+      expect(block.castShadow).toBe(false);
+      expect(block.receiveShadow).toBe(true);
+      const index = block.geometry.getIndex();
+      triangles += (index ? index.count : 0) / 3;
+      // The bounds hold every vertex in every applause pose.
+      const sphere = block.geometry.boundingSphere;
+      const pos = block.geometry.getAttribute('position');
+      const up = block.geometry.getAttribute('aUp');
+      const clap = block.geometry.getAttribute('aClap');
+      expect(sphere).toBeTruthy();
+      for (let i = 0; i < pos.count; i += 7) {
+        const p = new Vector3(pos.getX(i), pos.getY(i), pos.getZ(i));
+        p.add(new Vector3(up.getX(i), up.getY(i), up.getZ(i)));
+        p.add(new Vector3(clap.getX(i), clap.getY(i), clap.getZ(i)));
+        expect(sphere?.containsPoint(p)).toBe(true);
+      }
+    }
+    expect(triangles).toBe(people.triangles);
+    people.dispose();
+  });
+
+  it('raises the mannequins hands for the applause and brings them together, never crossed', () => {
+    const person = mannequinPerson(3);
+    const moved = (offsets: Float32Array): number => {
+      let n = 0;
+      for (let i = 0; i < offsets.length; i += 3) {
+        if (Math.hypot(offsets[i], offsets[i + 1], offsets[i + 2]) > 0.05) n += 1;
+      }
+      return n;
+    };
+    expect(moved(person.up)).toBeGreaterThan(10);
+    // Every vertex that moves in the together pose stays on its own side of the body.
+    for (let i = 0; i < person.position.length; i += 3) {
+      const x = person.position[i] + person.up[i];
+      const together = x + person.clap[i];
+      if (Math.abs(x) > 0.05 && Math.abs(person.clap[i]) > 1e-6) {
+        expect(Math.sign(together)).toBe(Math.sign(x));
+      }
+    }
   });
 
   it('builds a mannequin with its hip on the seat and its head below the bins', () => {
@@ -231,5 +294,56 @@ describe('cabin tiers', () => {
     const low = seatedPassengers('low');
     expect(low.length).toBeLessThan(all.length);
     expect(low.every((p) => p.row < LOW_TIER_ROWS)).toBe(true);
+  });
+
+  it('loads every crowd figure on every tier, so faces do not repeat row after row', () => {
+    for (const q of ['low', 'medium', 'high'] as const) {
+      expect(CABIN_FIGURE_COUNT[q]).toBe(CABIN_FIGURES.length);
+    }
+  });
+
+  it('keeps the sun shadow map within the 1024 px texture limit', () => {
+    expect(CABIN_SHADOW_MAP_PX).toBeLessThanOrEqual(1024);
+  });
+});
+
+describe('cabin applause and props', () => {
+  it('keeps the clapping wrists a hand apart in front of the chest', () => {
+    // Together the wrists stay apart (the hands carry on to meet); apart is wider.
+    expect(APPLAUSE.together.gapM).toBeGreaterThanOrEqual(0.06);
+    expect(APPLAUSE.raised.gapM).toBeGreaterThan(APPLAUSE.together.gapM + 0.05);
+    expect(APPLAUSE.together.aheadM).toBeGreaterThan(0.2);
+    // Elbows hang down, so the forearms rise to the hands.
+    expect(APPLAUSE.pole[1]).toBeLessThan(0);
+  });
+
+  it('bounds a block around all its poses', () => {
+    const sphere = motionBounds([0, 0, 0, 1, 0, 0], [0, 1, 0, 0, 0, 0], [0, 0, 1, 0, 0, 0]);
+    for (const p of [[0, 0, 0], [0, 1, 0], [0, 1, 1], [1, 0, 0]]) {
+      expect(sphere.containsPoint(new Vector3(...p))).toBe(true);
+    }
+  });
+
+  it('throws no shadow from the props that move within a shot', () => {
+    const parts = buildCabin(new Texture());
+    expect(parts.cups.castShadow).toBe(false);
+    expect(parts.biscuits.castShadow).toBe(false);
+    expect(parts.root.getObjectByName('cabin-room')?.castShadow).toBe(true);
+    disposeTree(parts.root, []);
+  });
+
+  it('stands the player cup in the recess of the tray picture', () => {
+    const parts = buildCabin(new Texture());
+    const cup = parts.cupBase[parts.cupBase.length - 1];
+    const at = cupRecess(SEAT_X[0], ROW_Z[PLAYER_ROW]);
+    expect(cup.x).toBeCloseTo(at.x, 6);
+    expect(cup.z).toBeCloseTo(at.z, 6);
+    // The recess is on the tray, towards the seat in front and the aisle side.
+    const trayZ = ROW_Z[PLAYER_ROW] - SEAT.trayAheadM;
+    expect(at.z).toBeLessThan(trayZ);
+    expect(at.x).toBeGreaterThan(SEAT_X[0]);
+    expect(Math.abs(at.x - SEAT_X[0])).toBeLessThan(SEAT_DIM.trayWidth / 2 - CUP_RECESS.radius *
+      SEAT_DIM.trayDepth);
+    disposeTree(parts.root, []);
   });
 });
