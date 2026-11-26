@@ -689,7 +689,8 @@ outside the layers): 2 without the module, 4 idle (+2: boxes, glow), 5 with 31 n
 flash, one sign mesh), and +5 while aiming with three broken strings and their signs. All
 why-not signs are one mesh with a canvas atlas (one draw call, was one sprite each). The flash
 and the preview never draw together: a flash clears a stale broken string, a new preview ends
-the flash. Hence at most six added calls. Box buffers upload only the slots that changed: idle
+the flash. Hence at most six added GL draws (the two flat transparent materials draw in one
+pass). Box buffers upload only the slots that changed: idle
 there is no mesh upload at all (70 `bufferSubData` calls per frame with the module off and
 on); carrying an antenna adds one 128-byte upload per frame for its two swaying slots.
 

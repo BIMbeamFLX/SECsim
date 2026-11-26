@@ -440,6 +440,7 @@ export function createMeshView(scene: Scene): MeshView {
     blending: AdditiveBlending,
     depthWrite: false,
     side: DoubleSide,
+    forceSinglePass: true,
     fog: false,
   });
   const discs = new InstancedMesh(discGeometry, discMaterial, (FEEL.nodeCap + 1) * 2 + 1);
@@ -469,6 +470,7 @@ export function createMeshView(scene: Scene): MeshView {
     blending: AdditiveBlending,
     depthWrite: false,
     side: DoubleSide,
+    forceSinglePass: true,
   });
   const ringMesh = new Mesh(ringGeometry, ringMaterial);
   ringMesh.name = 'mesh-ring';
