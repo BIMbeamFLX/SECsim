@@ -56,6 +56,8 @@ export interface NpcSystemOptions {
   ownHint?: boolean;
   /** False while the talk key must do nothing, e.g. while a story beat plays. Default true. */
   canTalk?: () => boolean;
+  /** Own dialog for an NPC (e.g. FLX600's quips); null keeps the lines of its definition. */
+  dialogFor?: (def: NpcDef) => Dialog | null;
 }
 
 /** All NPCs of the world: figures, colliders, name tags and dialogs. */
@@ -178,7 +180,7 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
       collider,
       nameTag,
       bubble,
-      dialog: createDialog(def.lines),
+      dialog: options.dialogFor?.(def) ?? createDialog(def.lines),
       height,
       hover,
       facing: def.facing,

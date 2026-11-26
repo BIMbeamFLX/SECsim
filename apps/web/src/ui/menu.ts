@@ -2,6 +2,7 @@
  * The pause menu over the play screen: Controls, Settings, Credits and data sources. Esc or
  * the menu button opens it; the island stands still while it is open.
  */
+import { FLX } from '../npc/flx.data';
 import './menu.css';
 import { readStored, writeStored } from '../collectibles/store';
 import { isQuality, type Quality } from '../config';
@@ -95,6 +96,9 @@ export interface MenuSettings {
   setAutoQuality?: (on: boolean) => void;
   sfxMuted?: () => boolean;
   setSfxMuted?: (muted: boolean) => void;
+  /** FLX600's quips ("FLX, no."); a missing entry hides the row. */
+  flxMuted?: () => boolean;
+  setFlxMuted?: (muted: boolean) => void;
   stats: () => boolean;
   setStats: (shown: boolean) => void;
 }
@@ -292,6 +296,13 @@ function settingsPage(settings: MenuSettings): { page: HTMLElement; refresh: () 
         sound.control,
       ),
     );
+  }
+  const { flxMuted, setFlxMuted } = settings;
+  if (flxMuted && setFlxMuted) {
+    // On means "FLX, no." is said: he is muted.
+    const flx = onOff(flxMuted, setFlxMuted);
+    refreshers.push(flx.refresh);
+    page.append(settingRow('sound-off', FLX.mute.label, FLX.mute.hint, flx.control));
   }
   const stats = onOff(settings.stats, settings.setStats);
   refreshers.push(stats.refresh);

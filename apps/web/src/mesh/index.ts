@@ -80,6 +80,11 @@ export interface MeshPorts {
   viewForward?(): { x: number; z: number };
   /** Query string; default the page's. */
   search?: string;
+  /**
+   * flx600 hook: a moment of the hole (a why-not, the first message, a long link, a place on
+   * air, a perch). The game asks FLX600 and puts his line and its answer in the feed via sayAt.
+   */
+  onMoment?(id: string, sayAt: (delayS: number, entry: FeedEntry) => void): void;
 }
 
 /** Result of a debug plant. */
@@ -274,6 +279,11 @@ export function createMesh(ports: MeshPorts): Mesh {
     return true;
   }
 
+  /** flx600 hook: report a moment; FLX600's entries land in the feed after their delay. */
+  function moment(id: string): void {
+    ports.onMoment?.(id, (delayS, entry) => later(delayS, () => say(entry)));
+  }
+
   function persist(): void {
     const save: Saved = {
       ...emptySave(hole.id),
@@ -414,6 +424,12 @@ export function createMesh(ports: MeshPorts): Mesh {
     const lines = reactions(result, memory, net.hopsOf(result.node.id));
     if (turned) say({ who: null, hops: null, text: fill(LINES.feed.turned, { node: nodeName(result.node) }) });
     for (const line of lines) say(line);
+    // flx600 hook: one moment per plant, the most specific first; flx.ts drops what it skips.
+    if (why === 'low' || why === 'hill') moment('mesh-why-height');
+    else if (why === 'cloud' || why === 'ship') moment(`mesh-why-${why}`);
+    if (result.status === 'onAir' && net.hopsOf(result.node.id) === 1) moment('mesh-first-msg');
+    if (result.links.some((link) => link.distanceM > 1000)) moment('mesh-long-link');
+    for (const place of result.newPlaces) moment(`mesh-join-${place}`);
     const sentence = why ? lines[0]?.text ?? sentenceOf(why) : null;
     if (sentence) lastWhy = sentence;
     if (numbers && result.links.length > 0) {
@@ -720,6 +736,7 @@ export function createMesh(ports: MeshPorts): Mesh {
     if (perch && firstTime(`host:${perch.id}`)) {
       const ask = LINES.perches[perch.id as keyof typeof LINES.perches]?.ask;
       if (ask) say({ who: null, hops: null, text: ask });
+      if (perch.id === 'lurdes-balcony') moment('mesh-perch-lurdes'); // flx600 hook
       persist();
     }
   }
