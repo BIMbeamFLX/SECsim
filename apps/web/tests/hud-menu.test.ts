@@ -50,7 +50,7 @@ describe('key hints', () => {
     expect(keyHints(false).length).toBeLessThanOrEqual(5);
     expect(keyHints(true).length).toBeLessThanOrEqual(5);
     const all = controlGroups().flatMap((group) => group.hints.flatMap((hint) => hint.keys));
-    for (const key of ['W', 'Shift', 'E', 'T', 'G', 'L', 'Wheel', 'Esc', 'H', 'C', 'N', 'M']) {
+    for (const key of ['W', 'Shift', 'E', 'T', 'G', 'L', 'Wheel', 'Esc', 'H', 'C', 'N', 'M', 'V']) {
       expect(all).toContain(key);
     }
   });

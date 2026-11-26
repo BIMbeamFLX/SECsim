@@ -1,4 +1,5 @@
 /** Every key of the game in one place: the short hints on screen and the full list in the menu. */
+import { RADIO } from '../audio/theme.data';
 import { TRAILER_KEY_LABEL } from '../vehicles/config';
 import type { IconName } from './icons';
 
@@ -31,10 +32,10 @@ export const UI_KEYS = {
 export function keyHints(riding: boolean): KeyHint[] {
   const move: KeyHint[] = riding
     ? [
-        { keys: ['W', 'S'], label: 'throttle, brake' },
-        { keys: ['A', 'D'], label: 'steer' },
+        { keys: ['W', 'A', 'S', 'D'], label: 'ride and steer' },
         { keys: ['Shift'], label: 'boost' },
         { keys: [TRAILER_KEY_LABEL], label: 'trailer' },
+        { keys: [RADIO.keyLabel], label: 'radio' },
       ]
     : [
         { keys: ['W', 'A', 'S', 'D'], label: 'walk' },
@@ -68,6 +69,7 @@ export function controlGroups(): ControlGroup[] {
         { keys: ['Shift'], label: 'Boost' },
         { keys: ['E'], label: 'Get off' },
         { keys: [TRAILER_KEY_LABEL], label: 'Hitch or drop the trailer' },
+        { keys: [RADIO.keyLabel], label: `Radio ${RADIO.station} on or off` },
       ],
     },
     // mesh hook: the antenna keys of src/mesh.

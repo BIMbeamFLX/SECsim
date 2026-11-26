@@ -1,0 +1,26 @@
+/* WEB5 FM station chip: station, now playing or the DJ line, a link to support the artist. */
+.hud-radio {
+  padding: 8px 16px;
+  border-top: 3px solid var(--ui-orange);
+  text-align: center;
+}
+
+.hud-radio[hidden] {
+  display: none;
+}
+
+.hud-radio-station {
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.hud-radio-line {
+  max-width: 34em;
+  font-size: var(--ui-fs-s);
+}
+
+.hud-radio-link {
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-s);
+  pointer-events: auto;
+}

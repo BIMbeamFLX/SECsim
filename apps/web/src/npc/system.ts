@@ -66,6 +66,8 @@ export interface NpcSystem {
   talk(): string | null;
   /** Talk hint for the NPC in range, e.g. "T: talk to Gigi"; null if none. */
   hint(): string | null;
+  /** True while a speech bubble shows over a figure (the music ducks under it). */
+  speaking(): boolean;
   list(): NpcInfo[];
   /** Hide an NPC (figure, collider, talk) or show it again; false if the id is unknown. */
   setHidden(id: string, hidden: boolean): boolean;
@@ -238,6 +240,9 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
   window.addEventListener('keydown', onKeyDown);
 
   return {
+    speaking(): boolean {
+      return npcs.some((npc) => !npc.hidden && npc.bubble.sprite.visible);
+    },
     update(dt: number, at: GroundPoint): void {
       player.x = at.x;
       player.z = at.z;

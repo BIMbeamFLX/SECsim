@@ -15,6 +15,8 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
+import { MUSIC_FADES } from '../../audio/theme.data';
+import type { ThemePlayer } from '../../audio/theme';
 import type { Quality } from '../../config';
 import { createRng } from '../../util/random';
 import {
@@ -49,6 +51,15 @@ import {
 import { createPlaceholderScene } from './placeholder';
 import { canRunShot, nextSetToLoad } from './readiness';
 import { DEFAULT_RESULTS, loadResults, saveResults } from './results';
+import {
+  cuesCrossed,
+  needsSeek,
+  placeholderMusic,
+  type ScoreCue,
+  scoreAt,
+  type TimedCue,
+  timeCues,
+} from './score';
 import { markIntroSeen, type StorageLike } from './storage';
 import {
   bleedAt,
@@ -83,9 +94,16 @@ import type {
   ShotSpec,
   Stage,
   TimedShot,
+  ScoreLogEntry,
+  SfxName,
   WarmView,
   WorldHost,
 } from './types';
+
+/** Seconds between two samples of the music gain in the score log. */
+export const SCORE_SAMPLE_S = 0.25;
+/** Longest score log, entries (about 12 minutes of samples). */
+const SCORE_LOG_MAX = 3000;
 
 /** Seconds Space must be held to skip. */
 export const SKIP_HOLD_S = 0.8;
@@ -186,6 +204,10 @@ export interface IntroOptions {
   reducedMotion?: boolean;
   /** Comic pass, pages and lettering on the studio stage; false is the v1 look. Default true. */
   comic?: boolean;
+  /** The game's theme player; null or missing: the procedural placeholder beat as before. */
+  theme?: ThemePlayer | null;
+  /** Cues of the theme on the shots (cinematic/score.ts). */
+  score?: readonly ScoreCue[];
 }
 
 /** A running intro. */
@@ -235,6 +257,19 @@ export function createIntro(options: IntroOptions): Intro {
   };
   const sealMarkup = sealSvg(sealGlyph(SENDER_SEED));
   const lastChapter = timeline.shots[timeline.shots.length - 1].chapter;
+  const theme = options.theme ?? null;
+  const score: TimedCue[] = theme ? timeCues(timeline, options.score ?? []) : [];
+  /** Timeline time the score was last stepped to; null before the first frame of play. */
+  let scoreTimeS: number | null = null;
+  let scoreCue = -1;
+  let scoreLevel = 0;
+  let scoreLowpass: number | null = null;
+  let scoreFade = 1;
+  let scoreSampleS = 0;
+  let scoreClockS = 0;
+  const scoreLog: ScoreLogEntry[] = [];
+  /** A subtitle is on screen this frame (the score ducks under it). */
+  let subtitleOn = false;
 
   let host: WorldHost | null = null;
   let overlay: Overlay | null = null;
@@ -298,7 +333,9 @@ export function createIntro(options: IntroOptions): Intro {
     worldReady: () => host !== null,
     onShot(shot: TimedShot, previous: TimedShot | null): void {
       if (shot.ambience) ambience?.setBed(shot.ambience);
-      ambience?.setMusic(musicAt(timeline, shot.index));
+      ambience?.setMusic(
+        placeholderMusic(theme?.available === true, musicAt(timeline, shot.index)),
+      );
       // A kept panel is shown once; its bitmap goes when the shot that showed it ends.
       for (const panel of previous?.panels ?? []) if (panel.from) keeps.delete(panel.from);
       if (previous && previous.id !== shot.id && previous.minigame?.role === 'play') {
@@ -1030,6 +1067,110 @@ export function createIntro(options: IntroOptions): Intro {
     pageOf = '';
   }
 
+  /** A one-shot sound; the theme dips under it. */
+  function playSound(name: SfxName): void {
+    if (!ambience) return;
+    ambience.play(name);
+    if (!muted) theme?.sfx();
+  }
+
+  /** Hand the score's level and filter to the theme (silent while the intro is muted). */
+  function claimScore(): void {
+    if (!theme) return;
+    theme.claim('intro', {
+      level: muted ? 0 : scoreLevel,
+      lowpassHz: scoreLowpass,
+      fadeS: scoreFade,
+    });
+  }
+
+  /** The intro ends (handover, skip, teardown): the score fades out, the claim goes. */
+  function releaseScore(): void {
+    if (!theme) return;
+    logScore('end');
+    theme.claim('intro', null, MUSIC_FADES.introOut);
+    theme.setSpeech(false);
+  }
+
+  function logScore(kind: ScoreLogEntry['kind'], cue?: TimedCue): void {
+    if (!theme || scoreLog.length >= SCORE_LOG_MAX) return;
+    const music = theme.debug();
+    const { shot } = locate(timeline, core.timeS);
+    const round = (value: number, digits: number): number => Number(value.toFixed(digits));
+    scoreLog.push({
+      kind,
+      atS: round(scoreClockS, 3),
+      timeS: round(core.timeS, 3),
+      shot: shot.id,
+      trackS: round(music.positionS, 3),
+      gain: round(music.gain, 4),
+      lowpassHz: Math.round(music.lowpassHz),
+      duck: round(music.duck, 3),
+      source: music.source,
+      ...(cue ? { cue: cue.index, note: cue.note } : {}),
+    });
+  }
+
+  /** Take over a cue's level and filter. */
+  function useCue(cue: TimedCue, level: number, fadeS: number): void {
+    scoreCue = cue.index;
+    scoreLevel = level;
+    scoreLowpass = cue.lowpassHz ?? null;
+    scoreFade = fadeS;
+  }
+
+  /** Apply one cue passed in normal play; a play cue seeks when needed (needsSeek). */
+  function applyCue(cue: TimedCue): void {
+    if (!theme) return;
+    useCue(cue, cue.level, cue.fadeS);
+    const music = theme.debug();
+    const playing = !music.paused && music.level > 0.001;
+    if (needsSeek(cue, music.positionS, playing)) theme.seek(cue.trackS as number);
+    claimScore();
+    logScore('cue', cue);
+  }
+
+  /**
+   * Step the score with the playhead: cues passed in normal play apply in order; a jump (seek,
+   * chapter, page back) places the track where the timeline says. Ducks under texts on screen.
+   */
+  function stepScore(dt: number): void {
+    if (!theme) return;
+    theme.update();
+    const here = locate(timeline, core.timeS).shot;
+    ambience?.setMusic(placeholderMusic(theme.available, musicAt(timeline, here.index)));
+    const phase = core.phase;
+    if (phase !== 'playing' && phase !== 'holding') return;
+    scoreClockS += dt;
+    const timeS = core.timeS;
+    // Forward (play, a solved game, a turned page, N) crosses the cues in order, so the track
+    // runs on; only a move back or a start in the middle places it from the timeline.
+    const jumped = scoreTimeS === null ? timeS > 1 : timeS < scoreTimeS - 1e-6;
+    if (jumped) {
+      // The cue in effect now, with the position the story expects there.
+      const point = scoreAt(score, timeS, theme.durationS);
+      if (point.cue >= 0) {
+        useCue(score[point.cue], point.level, Math.min(point.fadeS, 1));
+        if (point.trackS !== null) theme.seek(point.trackS);
+        logScore('seek', score[point.cue]);
+      } else {
+        scoreCue = -1;
+        scoreLevel = 0;
+      }
+      claimScore();
+    } else {
+      for (const cue of cuesCrossed(score, scoreTimeS ?? -1, timeS)) applyCue(cue);
+    }
+    scoreTimeS = timeS;
+    const speaking = phase === 'playing' && (subtitleOn || letteringKeys.length > 0);
+    theme.setSpeech(speaking);
+    scoreSampleS -= dt;
+    if (scoreSampleS <= 0) {
+      scoreSampleS = SCORE_SAMPLE_S;
+      logScore('sample');
+    }
+  }
+
   /** Fire the one-shot sounds of the shot whose times passed since the last frame. */
   function playSfx(shot: TimedShot, localS: number): void {
     if (!ambience) return;
@@ -1040,7 +1181,7 @@ export function createIntro(options: IntroOptions): Intro {
     }
     for (const cue of shot.sfx ?? []) {
       const at = cue.at === 'end' ? shot.durationS - 0.05 : cue.at;
-      if (at > sfxLocal && at <= localS) ambience.play(cue.name);
+      if (at > sfxLocal && at <= localS) playSound(cue.name);
     }
     sfxLocal = localS;
   }
@@ -1232,11 +1373,12 @@ export function createIntro(options: IntroOptions): Intro {
     overlay.setFade(fade.color, still ? 0 : fade.alpha);
     overlay.setLetterbox(comicPage || domOnlyShown ? 0 : letterboxAt(timeline, timeS));
     overlay.setSubtitleLift(lift);
-    overlay.setSubtitle(
+    const subtitle =
       holding || gate
         ? null
-        : subtitleAt(timeline, timeS, comicOn, variantOf(shot), gameKeys(shot)),
-    );
+        : subtitleAt(timeline, timeS, comicOn, variantOf(shot), gameKeys(shot));
+    subtitleOn = subtitle !== null;
+    overlay.setSubtitle(subtitle);
     overlay.setHint(holding || gate || !shot.hint ? null : lineText(shot.hint));
     const waiting = !host && shot.stage === 'world';
     const holdKey = core.skipped
@@ -1280,12 +1422,19 @@ export function createIntro(options: IntroOptions): Intro {
     if (!running) return;
     if (host && stageRiderS !== null && core.timeS >= stageRiderS) stageRider();
     present(dt);
+    stepScore(dt);
     ambience?.update(dt);
     requestAnimationFrame(frame);
   }
 
-  function begin(): void {
+  /** Start the sound on a user gesture: the theme first, the ambience plays into its output. */
+  function unlockAudio(): void {
+    theme?.unlock();
     ambience?.unlock();
+  }
+
+  function begin(): void {
+    unlockAudio();
     overlay?.setGate(false);
     core.start();
   }
@@ -1328,7 +1477,7 @@ export function createIntro(options: IntroOptions): Intro {
       return;
     }
     if ((phase !== 'playing' && phase !== 'holding') || core.handedOver) return;
-    ambience?.unlock();
+    unlockAudio();
     const enter = event.code === 'Enter' || event.code === 'NumpadEnter';
     if (introOwnsKey(event.code, core.shot.advance === 'click')) {
       event.stopImmediatePropagation();
@@ -1387,7 +1536,7 @@ export function createIntro(options: IntroOptions): Intro {
   }
 
   function onPointer(event: PointerEvent): void {
-    ambience?.unlock();
+    unlockAudio();
     if (event.button !== 0) return;
     const target = event.target instanceof Element ? event.target : null;
     if (target?.closest('.cin-controls, .cin-next, .cin-phone, .mg-hit, .cin-gate')) return;
@@ -1407,6 +1556,7 @@ export function createIntro(options: IntroOptions): Intro {
         muted = !muted;
         ambience?.setMuted(muted);
         overlay?.setMuted(muted);
+        claimScore();
       },
       onGate: begin,
       onNext: () => {
@@ -1425,7 +1575,7 @@ export function createIntro(options: IntroOptions): Intro {
     keeps.clear();
     minigames = createMinigameHost(overlay.stage, registry, {
       reducedMotion,
-      play: (name) => ambience?.play(name),
+      play: (name) => playSound(name),
       rng: (name) => createRng(`cinematic:${name}`),
     });
     if (!gamesLoaded) {
@@ -1463,7 +1613,13 @@ export function createIntro(options: IntroOptions): Intro {
       grade = null;
       comic = null;
     }
-    ambience = createAmbience(muted);
+    ambience = createAmbience(muted, theme ? () => theme.output() : undefined);
+    scoreTimeS = null;
+    scoreCue = -1;
+    scoreLevel = 0;
+    scoreClockS = 0;
+    scoreSampleS = 0;
+    scoreLog.length = 0;
     riderStaged = false;
     lastFilter = '';
     warmFrame = 0;
@@ -1505,6 +1661,7 @@ export function createIntro(options: IntroOptions): Intro {
     renderer = null;
     ambience?.dispose();
     ambience = null;
+    releaseScore();
     page?.dispose();
     page = null;
     lettering?.dispose();
@@ -1550,6 +1707,14 @@ export function createIntro(options: IntroOptions): Intro {
         .map((entry) => entry.id),
       placeholders: [...placeholders],
       muted,
+      music: theme
+        ? {
+            source: theme.source,
+            positionS: theme.positionS(),
+            gain: theme.debug().gain,
+            cue: scoreCue,
+          }
+        : null,
       comic: comicOn && comic !== null,
       comicAmount: started && comicOn ? comicAt(timeline, core.timeS) : 0,
       passes: { ...framePasses },
@@ -1593,6 +1758,9 @@ export function createIntro(options: IntroOptions): Intro {
     nextChapter,
     shotStart(id: string): number | null {
       return shotById(timeline, id)?.startS ?? null;
+    },
+    musicLog(): ScoreLogEntry[] {
+      return scoreLog.map((entry) => ({ ...entry }));
     },
     zine(): boolean {
       // The viewer's code loads on first use; it opens a moment later.
