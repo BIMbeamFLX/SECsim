@@ -225,102 +225,165 @@
     "sha256": "2e99c1dc4b6938f443aafffe56180750608d48fbcd1b295bf27191de897b48f2"
   },
   {
-    "asset": "pax_neighbour-cabin-lod",
-    "path": "apps/web/public/assets/models/cast/cabin-lod/pax_neighbour.glb",
+    "asset": "pax_neighbour-lod",
+    "path": "apps/web/public/assets/models/cast/lod/pax_neighbour.glb",
     "source": "own-build",
-    "origin": "cabin LOD of cast/passengers/pax_neighbour.glb: glTF-Transform simplify --ratio 0.22 --error 0.006, meshopt (round 20)",
+    "origin": "light build (LOD) of cast/passengers/pax_neighbour.glb: glTF-Transform simplify --ratio 0.22 --error 0.006, meshopt (round 20)",
     "license": "CC0-1.0",
     "bytes": 189812,
     "sha256": "edcc68f2da34a88dfb1d682743cbf1b8ebf72d7e33889e95e04d2d344cf1c1ea"
   },
   {
-    "asset": "pax_traveller-cabin-lod",
-    "path": "apps/web/public/assets/models/cast/cabin-lod/pax_traveller.glb",
+    "asset": "pax_traveller-lod",
+    "path": "apps/web/public/assets/models/cast/lod/pax_traveller.glb",
     "source": "own-build",
-    "origin": "cabin LOD of cast/passengers/pax_traveller.glb: glTF-Transform simplify --ratio 0.22 --error 0.006, meshopt (round 20)",
+    "origin": "light build (LOD) of cast/passengers/pax_traveller.glb: glTF-Transform simplify --ratio 0.22 --error 0.006, meshopt (round 20)",
     "license": "CC0-1.0",
     "bytes": 188760,
     "sha256": "336d902ef598d5cf61119b7c77c2f5b43adfc99b03e8add45ee2e9cfc4da9201"
   },
   {
-    "asset": "pax_dad-cabin-lod",
-    "path": "apps/web/public/assets/models/cast/cabin-lod/pax_dad.glb",
+    "asset": "pax_dad-lod",
+    "path": "apps/web/public/assets/models/cast/lod/pax_dad.glb",
     "source": "own-build",
-    "origin": "cabin LOD of cast/passengers/pax_dad.glb: glTF-Transform simplify --ratio 0.22 --error 0.006, meshopt (round 20)",
+    "origin": "light build (LOD) of cast/passengers/pax_dad.glb: glTF-Transform simplify --ratio 0.22 --error 0.006, meshopt (round 20)",
     "license": "CC0-1.0",
     "bytes": 167076,
     "sha256": "9d0261e2a2f41bf87599cbeac6eb1207c47bc918e9cdbc733c63cf6053a5ec51"
   },
   {
-    "asset": "pax_student-cabin-lod",
-    "path": "apps/web/public/assets/models/cast/cabin-lod/pax_student.glb",
+    "asset": "pax_student-lod",
+    "path": "apps/web/public/assets/models/cast/lod/pax_student.glb",
     "source": "own-build",
-    "origin": "cabin LOD of cast/passengers/pax_student.glb: glTF-Transform simplify --ratio 0.22 --error 0.006, meshopt (round 20)",
+    "origin": "light build (LOD) of cast/passengers/pax_student.glb: glTF-Transform simplify --ratio 0.22 --error 0.006, meshopt (round 20)",
     "license": "CC0-1.0",
     "bytes": 196464,
     "sha256": "5e3e1df80b38c804d5f5cd26f6462cd584fac2d2a5f69bd819c844182f920d5a"
   },
   {
-    "asset": "pax_grandpa-cabin-lod",
-    "path": "apps/web/public/assets/models/cast/cabin-lod/pax_grandpa.glb",
+    "asset": "pax_grandpa-lod",
+    "path": "apps/web/public/assets/models/cast/lod/pax_grandpa.glb",
     "source": "own-build",
-    "origin": "cabin LOD of cast/passengers/pax_grandpa.glb: glTF-Transform simplify --ratio 0.22 --error 0.006, meshopt (round 20)",
+    "origin": "light build (LOD) of cast/passengers/pax_grandpa.glb: glTF-Transform simplify --ratio 0.22 --error 0.006, meshopt (round 20)",
     "license": "CC0-1.0",
     "bytes": 223772,
     "sha256": "1f7dd8d2dd812943360e57c9f5e24fce6460ca01e4cb1e7b2e2c8b6af895aa69"
   },
   {
-    "asset": "tourist-cabin-lod",
-    "path": "apps/web/public/assets/models/cast/cabin-lod/tourist.glb",
+    "asset": "tourist-lod",
+    "path": "apps/web/public/assets/models/cast/lod/tourist.glb",
     "source": "own-build",
-    "origin": "cabin LOD of cast/workers-locals/tourist.glb: glTF-Transform simplify --ratio 0.22 --error 0.006, meshopt (round 20)",
+    "origin": "light build (LOD) of cast/workers-locals/tourist.glb: glTF-Transform simplify --ratio 0.22 --error 0.006, meshopt (round 20)",
     "license": "CC0-1.0",
     "bytes": 217788,
     "sha256": "b352c8c599d432f9b071b082196f69434905d558ec7ce9827f1f3e935ce177d6"
   },
   {
-    "asset": "jogger-cabin-lod",
-    "path": "apps/web/public/assets/models/cast/cabin-lod/jogger.glb",
+    "asset": "jogger-lod",
+    "path": "apps/web/public/assets/models/cast/lod/jogger.glb",
     "source": "own-build",
-    "origin": "cabin LOD of cast/workers-locals/jogger.glb: glTF-Transform simplify --ratio 0.22 --error 0.006, meshopt (round 20)",
+    "origin": "light build (LOD) of cast/workers-locals/jogger.glb: glTF-Transform simplify --ratio 0.22 --error 0.006, meshopt (round 20)",
     "license": "CC0-1.0",
     "bytes": 206372,
     "sha256": "e76da2f63b0c1f55b3ac0d440b8058f4d8e5f11b9b9ebeb148c6559875d9a5c6"
   },
   {
-    "asset": "waiter-cabin-lod",
-    "path": "apps/web/public/assets/models/cast/cabin-lod/waiter.glb",
+    "asset": "waiter-lod",
+    "path": "apps/web/public/assets/models/cast/lod/waiter.glb",
     "source": "own-build",
-    "origin": "cabin LOD of cast/workers-locals/waiter.glb: glTF-Transform simplify --ratio 0.22 --error 0.006, meshopt (round 20)",
+    "origin": "light build (LOD) of cast/workers-locals/waiter.glb: glTF-Transform simplify --ratio 0.22 --error 0.006, meshopt (round 20)",
     "license": "CC0-1.0",
     "bytes": 180592,
     "sha256": "9f0e6f66521d703b84d14854024deca939829172b0d7c9e2704cdff49a9768c7"
   },
   {
-    "asset": "fisherman-cabin-lod",
-    "path": "apps/web/public/assets/models/cast/cabin-lod/fisherman.glb",
+    "asset": "fisherman-lod",
+    "path": "apps/web/public/assets/models/cast/lod/fisherman.glb",
     "source": "own-build",
-    "origin": "cabin LOD of cast/workers-locals/fisherman.glb: glTF-Transform simplify --ratio 0.22 --error 0.006, meshopt (round 20)",
+    "origin": "light build (LOD) of cast/workers-locals/fisherman.glb: glTF-Transform simplify --ratio 0.22 --error 0.006, meshopt (round 20)",
     "license": "CC0-1.0",
     "bytes": 227712,
     "sha256": "b48df4570be420149986d6c6cc528f3084831f72f6e48e56f936af08703bdf4d"
   },
   {
-    "asset": "market_woman-cabin-lod",
-    "path": "apps/web/public/assets/models/cast/cabin-lod/market_woman.glb",
+    "asset": "market_woman-lod",
+    "path": "apps/web/public/assets/models/cast/lod/market_woman.glb",
     "source": "own-build",
-    "origin": "cabin LOD of cast/workers-locals/market_woman.glb: glTF-Transform simplify --ratio 0.22 --error 0.006, meshopt (round 20)",
+    "origin": "light build (LOD) of cast/workers-locals/market_woman.glb: glTF-Transform simplify --ratio 0.22 --error 0.006, meshopt (round 20)",
     "license": "CC0-1.0",
     "bytes": 186364,
     "sha256": "baccd0e1af64d81cc2cef53ac91db2e798f9ec599d3bee0bb81445b5ad913907"
   },
   {
-    "asset": "elder_black-cabin-lod",
-    "path": "apps/web/public/assets/models/cast/cabin-lod/elder_black.glb",
+    "asset": "elder_black-lod",
+    "path": "apps/web/public/assets/models/cast/lod/elder_black.glb",
     "source": "own-build",
-    "origin": "cabin LOD of cast/workers-locals/elder_black.glb: glTF-Transform simplify --ratio 0.22 --error 0.006, meshopt (round 20)",
+    "origin": "light build (LOD) of cast/workers-locals/elder_black.glb: glTF-Transform simplify --ratio 0.22 --error 0.006, meshopt (round 20)",
     "license": "CC0-1.0",
     "bytes": 183604,
     "sha256": "34ef7d2a6e39a4208cabc984a5fe12f60b811be60dfba0b75b21c1c9a37b0c2b"
+  },
+  {
+    "asset": "office_shirt-lod",
+    "path": "apps/web/public/assets/models/cast/lod/office_shirt.glb",
+    "source": "own-build",
+    "origin": "light build (LOD) of cast/workers-locals/office_shirt.glb: glTF-Transform simplify --ratio 0.22 --error 0.006, meshopt (round 20)",
+    "license": "CC0-1.0",
+    "bytes": 165120,
+    "sha256": "ead1fdb0c9ac6f8191754fb67096d900247a367f5075d4ab8e53aa2ed4c5cb6a"
+  },
+  {
+    "asset": "office_blouse-lod",
+    "path": "apps/web/public/assets/models/cast/lod/office_blouse.glb",
+    "source": "own-build",
+    "origin": "light build (LOD) of cast/workers-locals/office_blouse.glb: glTF-Transform simplify --ratio 0.22 --error 0.006, meshopt (round 20)",
+    "license": "CC0-1.0",
+    "bytes": 167668,
+    "sha256": "cbce84cc804c8797a1746ca09d7d576323bddb35489d5c0636938ec48b2cdb47"
+  },
+  {
+    "asset": "office_cardigan-lod",
+    "path": "apps/web/public/assets/models/cast/lod/office_cardigan.glb",
+    "source": "own-build",
+    "origin": "light build (LOD) of cast/workers-locals/office_cardigan.glb: glTF-Transform simplify --ratio 0.22 --error 0.006, meshopt (round 20)",
+    "license": "CC0-1.0",
+    "bytes": 188540,
+    "sha256": "3b2bb3b1d81d41174ebffcd74e96cb6967165d881f8e5dbff91c4b489a1e9537"
+  },
+  {
+    "asset": "office_knit-lod",
+    "path": "apps/web/public/assets/models/cast/lod/office_knit.glb",
+    "source": "own-build",
+    "origin": "light build (LOD) of cast/workers-locals/office_knit.glb: glTF-Transform simplify --ratio 0.22 --error 0.006, meshopt (round 20)",
+    "license": "CC0-1.0",
+    "bytes": 198868,
+    "sha256": "e80de955c5314e78a4ecd0d6eb88480ac95b8fca9ddd1ad781702af69475ea68"
+  },
+  {
+    "asset": "office_blazer-lod",
+    "path": "apps/web/public/assets/models/cast/lod/office_blazer.glb",
+    "source": "own-build",
+    "origin": "light build (LOD) of cast/workers-locals/office_blazer.glb: glTF-Transform simplify --ratio 0.22 --error 0.006, meshopt (round 20)",
+    "license": "CC0-1.0",
+    "bytes": 181092,
+    "sha256": "a384dd2d6e94a8c5ea6e7b91390e0258d570f2edbc987c42bbc0c7585e12d5b6"
+  },
+  {
+    "asset": "office_scarf-lod",
+    "path": "apps/web/public/assets/models/cast/lod/office_scarf.glb",
+    "source": "own-build",
+    "origin": "light build (LOD) of cast/workers-locals/office_scarf.glb: glTF-Transform simplify --ratio 0.22 --error 0.006, meshopt (round 20)",
+    "license": "CC0-1.0",
+    "bytes": 158172,
+    "sha256": "5ac980fe3968ec2098a5bc2174545e942a2c3ee75f92a019cf862895ddb4ad06"
+  },
+  {
+    "asset": "office_suit-lod",
+    "path": "apps/web/public/assets/models/cast/lod/office_suit.glb",
+    "source": "own-build",
+    "origin": "light build (LOD) of cast/workers-locals/office_suit.glb: glTF-Transform simplify --ratio 0.22 --error 0.006, meshopt (round 20)",
+    "license": "CC0-1.0",
+    "bytes": 156328,
+    "sha256": "09d9fb3f2e530d049ee98ae891135e029e36b3c8b80a73b4057620bf2a6f8fc1"
   }
 ]

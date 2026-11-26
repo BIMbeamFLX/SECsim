@@ -11,7 +11,7 @@
  *
  * Round 20: the seats close to a camera (FACE_SEATS) take MakeHuman cast figures instead, with
  * real faces (brow, eyes, nose, mouth) on their own 1024 px atlas: light builds of about 3k
- * triangles (cast/cabin-lod), each person its own mesh so a camera draws only the faces it sees.
+ * triangles (cast/lod), each person its own mesh so a camera draws only the faces it sees.
  * The crowd figures stay for the rows further back, where a face is a few pixels.
  */
 import {
@@ -34,7 +34,7 @@ import {
 } from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { type CastId, cabinLodFile } from '../../../npc/cast';
+import { type CastId, castLodFile } from '../../../npc/cast';
 import { createRng, hashInt } from '../../../util/random';
 import {
   checkFigureManifest,
@@ -132,7 +132,7 @@ export async function loadFaceSources(
   const loaded = await Promise.all(
     ids.map(async (id): Promise<FaceSource | null> => {
       try {
-        const gltf = await loader.loadAsync(`${baseUrl}${cabinLodFile(id)}`);
+        const gltf = await loader.loadAsync(`${baseUrl}${castLodFile(id)}`);
         const sit = gltf.animations.find((clip) => clip.name === 'sit');
         if (!sit) throw new Error('no sit clip');
         gltf.scene.updateMatrixWorld(true);

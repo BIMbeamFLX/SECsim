@@ -90,7 +90,7 @@ a real person. Pablo is a placeholder host without likeness.
 | `assets/models/cast/passengers/pax_dad.glb` | polo shirt | intro cabin passenger |
 | `assets/models/cast/passengers/pax_student.glb` | purple T-shirt, red ponytail, glasses | intro cabin passenger |
 | `assets/models/cast/passengers/pax_grandpa.glb` | older man, cream sweater, cap | intro cabin passenger |
-| `assets/models/cast/cabin-lod/*.glb` (11) | light builds (about 2.4k to 3.9k triangles, 1024 px) of the five passengers and six locals | faces on the cabin seats close to a camera |
+| `assets/models/cast/lod/*.glb` (18) | light builds (about 2.4k to 3.9k triangles, 1024 px) of the passengers, six locals and seven office workers | cabin seats close to a camera, office desks, airport bystanders |
 
 Licence: CC0 1.0 for every part. Sources, state 2026-11-22:
 

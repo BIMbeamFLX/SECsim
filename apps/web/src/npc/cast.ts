@@ -84,8 +84,8 @@ export const OFFICE_CAST: readonly CastId[] = [
  * Light build of a cast figure for the seats close to the cabin cameras (about 2.4k to 3.9k
  * triangles, 1024 px atlas, same rig and clips): the full face, at a fraction of the cost.
  */
-export function cabinLodFile(id: CastId): string {
-  return `${CAST_DIR}cabin-lod/${id}.glb`;
+export function castLodFile(id: CastId): string {
+  return `${CAST_DIR}lod/${id}.glb`;
 }
 
 /** The cast figure of an id, or null. */

@@ -399,7 +399,7 @@ uv run python -m tools.assets.own --from <stage> <blossom dir>  # install missin
 ```
 
 A staging folder mirrors `apps/web/public/assets/` (`<stage>/models/cast/...`) or holds files
-named `<sha256>.glb`, as the roster folder does. 36 entries (2026-11-26):
+named `<sha256>.glb`, as the roster folder does. 43 entries (2026-11-26):
 
 | Path below `assets/models/` | Source | Licence |
 | --- | --- | --- |
@@ -410,7 +410,7 @@ named `<sha256>.glb`, as the roster folder does. 36 entries (2026-11-26):
 | `cast/cohort-flat/pablo.glb` | `char_cohort_flat.py`, host placeholder | CC0 1.0 (MakeHuman, Quaternius clips) |
 | `cast/workers-locals/*.glb` (13) | `char_workers_locals.py`: office workers, locals | CC0 1.0 (MakeHuman, Quaternius clips) |
 | `cast/passengers/*.glb` (5) | `char_workers_locals.py` (role passenger): cabin neighbour, four passengers | CC0 1.0 (MakeHuman, Quaternius clips) |
-| `cast/cabin-lod/*.glb` (11) | glTF-Transform simplify 0.22 of passengers and locals, 1024 px | CC0 1.0 |
+| `cast/lod/*.glb` (18) | glTF-Transform simplify 0.22 of passengers, locals and office workers, 1024 px | CC0 1.0 |
 
 Details per figure in `apps/web/public/models/CREDITS.md`.
 
@@ -486,14 +486,18 @@ has a MakeHuman face (brow, eyes, nose, mouth), CC0, built by `char_workers_loca
 
 - Cabin neighbour `cast/passengers/pax_neighbour.glb` (invented returning alumnus, open orange
   jacket, glasses, about 12k triangles) replaces the orange-tinted `builder.glb`; in the clap
-  (`s19`) his light build `cast/cabin-lod/pax_neighbour.glb` stands in.
+  (`s19`) his light build `cast/lod/pax_neighbour.glb` stands in.
 - Cabin passengers: the seats close to a camera (`FACE_SEATS` in `cabin/people.ts`: 10 on high,
   5 on medium, none on low) take a cast figure in its sit clip, light build from
-  `cast/cabin-lod/` (2.4k to 3.9k triangles, 1024 px atlas), each its own mesh; every near seat
+  `cast/lod/` (2.4k to 3.9k triangles, 1024 px atlas), each its own mesh; every near seat
   has its own person (four new passengers and six locals). The Quaternius crowd keeps the rows
   further back.
 - Office: the manager (`s05`) is `office_suit`, the scarf colleague (`s05b`) the new
-  `office_scarf`; both were grey tinted copies of `builder.glb`.
+  `office_scarf`; both were grey tinted copies of `builder.glb`. The next desks out (8 on
+  medium, 12 on high) and the two meeting attendees take light office builds (`cast/lod/`)
+  instead of capsule busts; the far desks keep the busts.
+- Airport (`arrival/bystanders.ts`): three passengers wait at the belt (`s20`), four locals
+  stand at the doors and the kerb (`s21` to `s23`), light builds in their idle clip.
 - The paper pirate hat is folded in code (two printed flaps, brims, canvas print of an invented
   zine page) and sits on the measured crown of the head.
 

@@ -26,7 +26,7 @@ import {
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { CAST, OFFICE_CAST } from '../../npc/cast';
+import { CAST, castLodFile, OFFICE_CAST } from '../../npc/cast';
 import { createRng, hash2 } from '../../util/random';
 import type {
   Anchor,
@@ -37,7 +37,7 @@ import type {
 } from '../engine/types';
 import { buildOffice, disposeTree, type OfficeParts } from './office/build';
 import type { CinematicContext } from './office/contract';
-import { type Figure, loadBuilder, loadCastFigure } from './office/figure';
+import { type Figure, loadBuilder, loadCastFigure, loadFigure } from './office/figure';
 // Round 20: manager and scarf colleague are cast figures with faces (MakeHuman CC0); until then
 // both were grey tinted copies of the player's hooded figure.
 import { rainUniforms } from './office/glass';
@@ -107,6 +107,12 @@ const LEAF_COUNT = 14;
  * grey busts), by quality tier. Their hip joint sits at the chair height the player's does.
  */
 export const DESK_WORKERS = { low: 2, medium: 5, high: 5, hipM: 0.6, towardDeskM: 0.08 } as const;
+/**
+ * The next colleagues out, and the two meeting attendees, as light cast builds (`cast/lod/`,
+ * about 3k triangles, with faces) instead of faceless capsule busts (round 20). The busts stay
+ * for the far desks, where the comic panel reads them as silhouettes.
+ */
+export const DESK_LOD_WORKERS = { low: 0, medium: 8, high: 12 } as const;
 /** Light intensities at full level. */
 const HEMI = 0.55;
 const SUN = 1.3;
@@ -409,7 +415,12 @@ export function createOfficeSet(): OfficeSet {
       );
       scarfWork = parts.scarfScreen.map;
 
-      const seats = nearestColleagues(DESK_WORKERS[context.quality]);
+      const full = DESK_WORKERS[context.quality];
+      const near = nearestColleagues(full + DESK_LOD_WORKERS[context.quality]);
+      const attendees = context.quality === 'low' ? [] : parts.meetingIndices;
+      const seats = [...near, ...attendees];
+      const idAt = (k: number) => OFFICE_CAST[k % OFFICE_CAST.length];
+      const memberAt = (k: number) => CAST[idAt(k)];
       const [chairResult, playerResult, managerResult, scarfResult, ...workerResults] =
         await Promise.allSettled([
           new GLTFLoader().loadAsync(`${context.baseUrl}${OFFICE_CHAIR_URL}`),
@@ -417,7 +428,10 @@ export function createOfficeSet(): OfficeSet {
           loadCastFigure(context.baseUrl, CAST.office_suit, 'stand', 0.7),
           loadCastFigure(context.baseUrl, CAST.office_scarf, 'sit', 1.3),
           ...seats.map((_, k) =>
-            loadCastFigure(context.baseUrl, CAST[OFFICE_CAST[k % OFFICE_CAST.length]], 'sit', k),
+            k < full
+              ? loadCastFigure(context.baseUrl, memberAt(k), 'sit', k)
+              : loadFigure(context.baseUrl, castLodFile(idAt(k + 2)), memberAt(k + 2).heightM,
+                'sit', undefined, k),
           ),
         ]);
       if (chairResult.status === 'fulfilled') {

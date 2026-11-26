@@ -56,6 +56,7 @@ import {
   dressSuitcase,
   type SealSign,
 } from './arrival/extras';
+import { type Bystanders, loadBystanders } from './arrival/bystanders';
 import { createForecourt, FORECOURT, type ForecourtSet } from './arrival/forecourt';
 import { type ArmGestures, createArmGestures } from './arrival/gesture';
 import { type GroundAt, loadBackdropGround } from './arrival/ground';
@@ -403,6 +404,7 @@ export function createArrivalScene(options: ArrivalSceneOptions = {}): ArrivalSc
   const builderArms: ArmGestures = createArmGestures(builder.object);
   const riderRig: RiderRig = createRiderRig(builder.object);
   let scooterModel: ScooterModel | null = null;
+  let bystanders: Bystanders | null = null;
   let scooter: Group | null = null;
   let disposed = false;
 
@@ -419,6 +421,10 @@ export function createArrivalScene(options: ArrivalSceneOptions = {}): ArrivalSc
     }),
     gigi.ready,
     builder.ready,
+    loadBystanders(baseUrl, forecourtAnchor).then((people) => {
+      if (disposed) people.dispose();
+      else bystanders = people;
+    }),
   ]).then(() => undefined);
 
   const follower: TrailerFollower = createTrailerFollower(trailer.object, () => 0, {
@@ -499,6 +505,7 @@ export function createArrivalScene(options: ArrivalSceneOptions = {}): ArrivalSc
   function updateForecourt(t: number, dt: number): PhotoPose {
     const slow = t > 21.8 && t < 24.4 ? 0.45 : 1;
     const animDt = dt * slow;
+    bystanders?.update(animDt);
     // Scooter and trailer parked at the kerb.
     poseScooter(MARK.scooter.x, 0, MARK.scooter.z, MARK.scooter.heading, false);
     follower.place(towPose(MARK.scooter.x, MARK.scooter.z, MARK.scooter.heading));
@@ -823,6 +830,7 @@ export function createArrivalScene(options: ArrivalSceneOptions = {}): ArrivalSc
       if (own.environment) scene.environment = null;
       gigi.dispose();
       builder.dispose();
+      bystanders?.dispose();
       trailer.dispose();
       scooterModel?.dispose();
       kit.dispose();

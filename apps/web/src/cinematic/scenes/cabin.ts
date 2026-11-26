@@ -76,7 +76,7 @@ import {
   WINDOW_VIEW,
   zineOnLap,
 } from './cabin/layout';
-import { CAST, cabinLodFile } from '../../npc/cast';
+import { CAST, castLodFile } from '../../npc/cast';
 import {
   buildPassengers,
   CABIN_FIGURE_COUNT,
@@ -134,7 +134,7 @@ export interface CabinSet extends CinematicSet {
 const NEIGHBOUR = CAST.pax_neighbour;
 /**
  * Shots that see the seated neighbour only from metres away: there he is his light build
- * (cabin-lod, about 2.6k triangles instead of 12k), which keeps the clap under 60k on medium.
+ * (cast/lod, about 2.6k triangles instead of 12k), which keeps the clap under 60k on medium.
  */
 const NEIGHBOUR_FAR_SHOTS: ReadonlySet<string> = new Set(['s19']);
 
@@ -159,7 +159,7 @@ function fitBounds(figure: Figure): void {
 }
 
 /** Size of the folded paper hat, metres: tip to tip, crest height, brim band, crown opening. */
-export const PAPER_HAT = { spanM: 0.32, crestM: 0.13, brimM: 0.028, openM: 0.15 } as const;
+export const PAPER_HAT = { spanM: 0.32, crestM: 0.13, brimM: 0.028, openM: 0.19 } as const;
 
 /** Print of the old zine the hat is folded from: toner text, a headline, orange highlighter. */
 function hatPrint(): Texture | null {
@@ -491,8 +491,8 @@ export function createCabinSet(): CabinSet {
     parts?.root.worldToLocal(hat.position);
     const yaw = figure.object.rotation.y + (figure === standing ? 0 : neighbourYaw);
     // On top of the hood, a little towards the face (the head joint sits at the neck).
-    hat.position.x += Math.sin(yaw) * 0.015;
-    hat.position.z += Math.cos(yaw) * 0.015;
+    hat.position.x += Math.sin(yaw) * 0.045;
+    hat.position.z += Math.cos(yaw) * 0.045;
     // Its crown opening rests a little into the hair.
     hat.position.y += (crowns.get(figure) ?? 0.2) - 0.085;
     hat.rotation.set(0, yaw, 0.05);
@@ -594,7 +594,7 @@ export function createCabinSet(): CabinSet {
         loadFigure(context.baseUrl, NEIGHBOUR.file, NEIGHBOUR.heightM, sit('tray', -0.12),
           undefined, 0.4),
         loadFigure(context.baseUrl, NEIGHBOUR.file, NEIGHBOUR.heightM, 'stand', undefined, 0.8),
-        loadFigure(context.baseUrl, cabinLodFile('pax_neighbour'), NEIGHBOUR.heightM,
+        loadFigure(context.baseUrl, castLodFile('pax_neighbour'), NEIGHBOUR.heightM,
           sit('tray', -0.12), undefined, 0.4),
         loadPassengerSources(context.baseUrl, CABIN_FIGURE_COUNT[context.quality]),
         loadFaceSources(context.baseUrl, faceSeats),
