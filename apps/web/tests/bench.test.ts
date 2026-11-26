@@ -1,0 +1,306 @@
+import { describe, expect, it } from 'vitest';
+import { FEEL } from '../src/bench/feel.data';
+import { createGateBot, FREE_PACKETS, IDLE, playGate } from '../src/bench/gate';
+import { chipText, NOTEBOOK_GROUPS, notebookRows } from '../src/bench/hud';
+import { fill, LINES, NOTEBOOK_WORDS, spoken, UI } from '../src/bench/lines.data';
+import {
+  actionsFor,
+  budgetS,
+  type BenchAction,
+  type BenchState,
+  chatS,
+  createBench,
+  createHourglass,
+  isDry,
+  linkTotalS,
+  measuredHere,
+  minMutes,
+  reduce,
+  tick,
+  transferS,
+} from '../src/bench/logic';
+import { BENCH_KEY, parseBench, toSave } from '../src/bench/store';
+import { BENCH, BENCH_DAY, BENCH_KEYS, CLAIM_ROWS, claimOf, PENDING } from '../src/mesh/bench.data';
+import { RULES } from '../src/mesh/rules.data';
+import { createRng } from '../src/util/random';
+
+const KIB = 1024;
+
+/** Every visible string of the bench, filled: lines, UI labels, notebook words and rows. */
+function allStrings(): string[] {
+  const out: string[] = [];
+  const walk = (v: unknown): void => {
+    if (typeof v === 'string') out.push(fill(v));
+    else if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === 'object') Object.values(v).forEach(walk);
+  };
+  for (const id of Object.keys(LINES) as (keyof typeof LINES)[]) out.push(spoken(id).text);
+  walk(UI);
+  walk(NOTEBOOK_WORDS);
+  for (const group of NOTEBOOK_GROUPS) {
+    for (const row of notebookRows(group)) out.push([row.say, row.term, row.value, row.source].join(' | '));
+  }
+  return out;
+}
+
+/** Drive a state with actions and ticks. */
+function run(state: BenchState, ...steps: (BenchAction | number)[]): BenchState {
+  let s = state;
+  for (const step of steps) {
+    if (typeof step === 'number') {
+      for (let left = step; left > 0; left -= 0.25) s = tick(s, Math.min(0.25, left)).state;
+    } else s = reduce(s, step).state;
+  }
+  return s;
+}
+
+/** A bench at the start of the crawl, the honest way. */
+function atCrawl(): BenchState {
+  return run(
+    createBench(),
+    { type: 'antenna', board: 'L' },
+    { type: 'crate' },
+    { type: 'antenna', board: 'R' },
+    { type: 'power' },
+    { type: 'call' },
+    { type: 'answer' },
+    { type: 'ping' },
+    FEEL.pingRoundS.value + 0.5,
+  );
+}
+
+describe('bench: the crawl', () => {
+  it('1 transfer times come from the data', () => {
+    expect(Math.abs(transferS(1024 * KIB) - 1198)).toBeLessThanOrEqual(1);
+    expect(Math.abs(transferS(128 * KIB) - 150)).toBeLessThanOrEqual(1);
+    const [menu, deck] = BENCH['fips868.httpSizesB'].value;
+    expect(menu).toBe(128 * KIB);
+    expect(deck).toBe(1024 * KIB);
+  });
+
+  it('runs menu, rekey, standup and runs dry on the bench lane', () => {
+    let s = atCrawl();
+    expect(s.step).toBe('crawl');
+    s = run(s, { type: 'send' }, transferS(128 * KIB) + 1);
+    expect(s.menuDone).toBe(true);
+    s = run(s, { type: 'send' }, 40);
+    expect(s.rekeyed).toBe(true);
+    expect(s.standup).toBe(true);
+    expect(isDry(s)).toBe(true);
+    expect(chipText(s)).toMatch(/^Out of air\. Back in \d+ min$/);
+    const frozen = s.bytes;
+    s = run(s, 20);
+    expect(s.bytes).toBe(frozen);
+    // The right fix: the chat moves, the link stays where it was measured.
+    s = run(s, { type: 'chatLane', lane: 'island' }, 33);
+    expect(s.step).toBe('ssh');
+    expect(s.lanes.link).toBe('bench');
+  });
+});
+
+describe('bench: the hourglass', () => {
+  it('2 holds 36 s an hour on the bench lane and 360 s on the island lane', () => {
+    expect(budgetS('bench')).toBeCloseTo((RULES['airtime.busyBandPct'].value / 100) * 3600, 9);
+    expect(budgetS('bench')).toBeCloseTo(36, 9);
+    expect(budgetS('island')).toBeCloseTo(360, 9);
+    const msg = RULES['airtime.messageS'].value;
+    for (const [lane, fit] of [['bench', 24], ['island', 240]] as const) {
+      const glass = createHourglass(lane);
+      for (let i = 0; i < fit; i += 1) expect(glass.spend(i * 10, msg)).toBe(true);
+      expect(glass.spend(fit * 10, msg)).toBe(false);
+      // An hour after the first message the window has room again.
+      expect(glass.fits(3600 + 1, msg)).toBe(true);
+    }
+  });
+
+  it('3 the standup runs dry; moving the chat fits; minMutes fits and one fewer runs dry', () => {
+    const plan = (chat: 'bench' | 'island', muted: number) =>
+      isDry({ ...createBench(), standup: true, lanes: { link: 'bench', chat }, muted });
+    expect(chatS(0)).toBeCloseTo(FEEL.agents.value * FEEL.messagesPerAgent.value * RULES['airtime.messageS'].value, 9);
+    expect(plan('bench', 0)).toBe(true);
+    expect(plan('island', 0)).toBe(false);
+    const n = minMutes();
+    expect(linkTotalS() + chatS(n)).toBeLessThanOrEqual(budgetS('bench'));
+    expect(plan('bench', n)).toBe(false);
+    expect(plan('bench', n - 1)).toBe(true);
+    // With today's data: link 15.2 s, mute 8 fits, mute 7 runs dry.
+    expect(linkTotalS()).toBeCloseTo(15.2, 1);
+    expect(n).toBe(8);
+  });
+
+  it('4 the link on the island lane is not measured and never shows running', () => {
+    expect(measuredHere('bench')).toBe(true);
+    expect(measuredHere('island')).toBe(false);
+    let s = run(atCrawl(), { type: 'send' }, 10, { type: 'linkLane', lane: 'island' });
+    expect(chipText(s)).toBe(fill(UI.chip.notMeasured));
+    expect(chipText(s)).not.toMatch(/running/i);
+    s = run(s, { type: 'linkLane', lane: 'bench' });
+    expect(chipText(s)).toMatch(/^Menu/);
+  });
+});
+
+describe('bench: the Hundred', () => {
+  it('5 packets 1 to 20 never fail idle; the bot is fair; every failure is named', () => {
+    const N = 1000;
+    let reach50 = 0;
+    let pass = 0;
+    for (let i = 0; i < N; i += 1) {
+      const idle = playGate(`t${i}`, () => IDLE, { dtS: 1 / 30 });
+      expect(idle.sent).toBeGreaterThanOrEqual(FREE_PACKETS);
+      expect(idle.passed).toBe(false);
+      expect(idle.packet).not.toBeNull();
+      expect(idle.cause).not.toBeNull();
+      const bot = playGate(`t${i}`, createGateBot(0.25), { dtS: 1 / 60 });
+      if (bot.sent >= 50) reach50 += 1;
+      if (bot.passed) pass += 1;
+      else {
+        expect(bot.packet).toBeGreaterThan(FREE_PACKETS);
+        expect(bot.cause).not.toBeNull();
+      }
+    }
+    expect(reach50 / N).toBeGreaterThanOrEqual(0.5);
+    expect(pass / N).toBeGreaterThanOrEqual(0.02);
+    expect(pass / N).toBeLessThanOrEqual(0.08);
+  });
+
+  it('a seed replays the same run', () => {
+    const a = playGate('same', createGateBot(), { dtS: 1 / 60 });
+    const b = playGate('same', createGateBot(), { dtS: 1 / 60 });
+    expect(a).toEqual(b);
+  });
+});
+
+describe('bench: honesty and house words', () => {
+  const strings = allStrings();
+
+  it('6 nothing pairs 2.4 with a running claim; 2.6 is only a raw air rate', () => {
+    const banned = /\b(running|session|ipv6|mb\/s|mbps|speed|throughput)\b/i;
+    for (const s of strings) {
+      if (s.includes('2.4') && !/in a game/i.test(s)) expect(s, s).not.toMatch(banned);
+      if (s.includes('2.6')) expect(s, s).toMatch(/raw air rate/i);
+    }
+    for (const key of BENCH_KEYS) {
+      const fact = BENCH[key];
+      if (fact.confidence === 'measured') {
+        expect(fact.measuredOn, key).toBe(BENCH_DAY);
+        expect(fact.by, key).toBe('felix-bot');
+        expect(fact.review, key).toBe(PENDING);
+      }
+    }
+    expect(BENCH['fips24.rawAirMbps'].isThroughput).toBe(false);
+    expect(claimOf('fips868')).toBe(BENCH['fips868.claim'].value);
+    expect(claimOf('fips24')).toBe(BENCH['fips24.claim'].value);
+    expect(claimOf('testBalloon')).toBe(BENCH['testBalloon.claim'].value);
+    expect(CLAIM_ROWS.map((r) => claimOf(r.id))).toEqual(['running', 'not-yet', 'predicted']);
+  });
+
+  it('7 no bench string leaks the last week or uses banned words', () => {
+    const banned = /submarine|rudi|ransom|global|worldwide|balloons|\bhops?\b|chain|week 6|\bW6\b|blockchain|crypto|next week/i;
+    for (const s of strings) expect(s, s).not.toMatch(banned);
+  });
+
+  it('9 every line fits 90 characters', () => {
+    for (const id of Object.keys(LINES) as (keyof typeof LINES)[]) {
+      const text = spoken(id, { min: 59, pct: 99, packet: 100, by: 99, sent: 100, side: 'receiver drift' }).text;
+      expect(text.length, `${id}: ${text}`).toBeLessThanOrEqual(90);
+    }
+  });
+});
+
+describe('bench: every path reaches the claim card', () => {
+  it('8 random walks over every action and tick end at the card', () => {
+    const rng = createRng('bench:walks');
+    for (let walk = 0; walk < 300; walk += 1) {
+      let s = createBench();
+      for (let i = 0; i < 4000 && s.step !== 'done'; i += 1) {
+        if (s.step === 'card' && rng.chance(0.4)) {
+          const actions = actionsFor(s);
+          s = reduce(s, rng.pick(actions)).state;
+          continue;
+        }
+        if (rng.chance(0.35)) s = tick(s, rng.range(0.2, 30)).state;
+        else {
+          const actions = actionsFor(s);
+          // The beanbag ends a walk early; keep it rare so the long paths get walked too.
+          const pool = rng.chance(0.97) ? actions.filter((a) => a.type !== 'beanbag') : actions;
+          s = reduce(s, rng.pick(pool)).state;
+        }
+      }
+      expect(s.step, `walk ${walk}`).toBe('done');
+      expect(CLAIM_ROWS.every((r) => s.card[r.id] === claimOf(r.id))).toBe(true);
+    }
+  });
+
+  it('every shortcut on its own leads to the card', () => {
+    // Shortcuts on: beanbag at the boards, Shadrach fills the card.
+    const skipped = reduce(createBench(), { type: 'beanbag' }).state;
+    expect(skipped.step).toBe('done');
+    expect(skipped.filledBy).toBe('shadrach');
+    // Every helper: BitBlitBoi plugs, the hands meet alone, sneakernet, uptime types itself,
+    // Shadrach ships what is proven, two wrong stickers.
+    let s = run(createBench(), { type: 'plug' }, FEEL.autoHandshakeS.value + 1, { type: 'ping' }, 6);
+    expect(s.step).toBe('crawl');
+    s = run(s, { type: 'sneakernet' }, FEEL.sneakernetS.value + 1);
+    expect(s.footFile).toBe(true);
+    s = run(s, FEEL.sshS.value + 1, FEEL.idleTypeS.value + 2, FEEL.idleTypeS.value + 2);
+    expect(s.step).toBe('hundred');
+    s = run(s, { type: 'certificate' }, { type: 'logOffer' }, { type: 'shipProven' });
+    expect(s.step).toBe('card');
+    s = run(s, { type: 'sticker', row: 'fips24', sticker: 'running' }, { type: 'sticker', row: 'testBalloon', sticker: 'running' });
+    expect(s.step).toBe('done');
+    expect(s.filledBy).toBe('shadrach');
+    for (const k of ['plug', 'autoHands', 'sneakernet', 'autoType', 'certificate', 'logOffer', 'shipProven', 'shadrachCard']) {
+      expect(s.shortcuts).toContain(k);
+    }
+  });
+
+  it('the long way: mute, unmute, wait, type by hand and a wrong sticker', () => {
+    let s = run(atCrawl(), { type: 'send' }, transferS(128 * KIB) + 1, { type: 'send' }, 40);
+    expect(isDry(s)).toBe(true);
+    s = run(s, { type: 'mute', n: minMutes() - 1 });
+    expect(isDry(s)).toBe(true);
+    s = run(s, { type: 'mute', n: minMutes() });
+    expect(isDry(s)).toBe(false);
+    s = run(s, { type: 'mute', n: 0 });
+    expect(isDry(s)).toBe(true);
+    s = run(s, { type: 'wait' });
+    expect(s.waitS).toBeGreaterThan(0);
+    s = run(s, (s.waitS ?? 0) + 0.3);
+    expect(s.hourRolled).toBe(true);
+    s = run(s, 33);
+    expect(s.step).toBe('ssh');
+    s = run(s, FEEL.sshS.value + 1);
+    expect(s.ssh).toBe('prompt');
+    for (const c of 'uptime') s = reduce(s, { type: 'key', char: c }).state;
+    s = run(s, { type: 'enter' });
+    for (const c of 'exit') s = reduce(s, { type: 'key', char: c }).state;
+    s = run(s, { type: 'enter' }, { type: 'gate' }, 90, { type: 'whiteboard' });
+    expect(s.step).toBe('card');
+    s = run(
+      s,
+      { type: 'sticker', row: 'fips868', sticker: 'not-yet' },
+      { type: 'sticker', row: 'fips868', sticker: 'running' },
+      { type: 'sticker', row: 'fips24', sticker: 'not-yet' },
+      { type: 'sticker', row: 'testBalloon', sticker: 'predicted' },
+    );
+    expect(s.step).toBe('done');
+    expect(s.filledBy).toBe('player');
+  });
+});
+
+describe('bench: save', () => {
+  it('9 round trip; garbage falls back', () => {
+    let s = run(atCrawl(), { type: 'send' }, 30, { type: 'chatLane', lane: 'island' }, { type: 'mute', n: 3 });
+    const back = parseBench(JSON.stringify(toSave(s)));
+    expect(toSave(back)).toEqual(toSave(s));
+    s = run(createBench(), { type: 'beanbag' });
+    expect(toSave(parseBench(JSON.stringify(toSave(s))))).toEqual(toSave(s));
+    for (const junk of [null, '', 'nope', '{', '[]', '{"v":2}', '{"v":1,"step":"moon","lanes":7,"muted":-4,"card":{"fips868":"maybe"}}']) {
+      const parsed = parseBench(junk);
+      expect(['antenna', 'crawl', 'ssh', 'hundred', 'card', 'done']).toContain(parsed.step);
+      expect(parsed.muted).toBeGreaterThanOrEqual(0);
+      expect(parsed.card.fips868).toBeNull();
+    }
+    expect(BENCH_KEY).toBe('secsim.bench.v1');
+  });
+});
