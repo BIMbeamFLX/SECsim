@@ -127,6 +127,24 @@ corepack pnpm dev                                          # http://localhost:51
 Branch `feat/walkable-bay`. The playable snapshot runs on http://localhost:5231
 (`G:\Github\_secsim-snapshot`, `vite preview`).
 
+Round 11 (2026-11-26) brought:
+
+- **Labels:** place and goal labels are depth-tested and fade out whole when a building or the
+  terrain covers them (one sight ray per label, hysteresis). Guidance in narrow streets is the
+  HUD goal chip and the beam.
+- **Eucalyptus:** slender pale trunks with strips of old bark, open hanging crowns in two
+  variants; near and far clumps keep the same shape and tone. Only eucalyptus uses the shader
+  that cuts foliage. Open: a dense stand costs up to about 4 ms more GPU time on the Intel UHD.
+- **Distance LOD:** levels by size on screen for terrain tiles, buildings, roads, houses,
+  plants and figures. Medium, 1334 x 1000 at 1.3x: bay 1675k to 977k frame triangles, Old Town
+  1206k to 777k, Monte 1079k to 580k; draw calls 453 to 439, 289 to 278, 389 to 372. Low: bay
+  1044k to 571k, Old Town 623k to 382k, Monte 576k to 345k. GPU time on the iGPU barely moves:
+  the frame is shading-bound.
+
+Checks at the merge: 102 vitest files (1428 tests), 300 pytest tests, typecheck, ruff and
+production build clean; headless Chrome playthrough on medium without console errors; a slow
+approach to the Old Town shows the same frame-to-frame profile as round 9 (no popping).
+
 Round 9 (2026-11-26) brought:
 
 - **HUD and menu:** one dark panel look for goal, speed, key hints, subtitles and toasts. `Esc`

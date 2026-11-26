@@ -64,8 +64,9 @@ More: [`docs/CONCEPT.md`](docs/CONCEPT.md), [`docs/GAME-DESIGN.md`](docs/GAME-DE
 ## Status
 
 - Playable: Funchal bay with Monte, scooter, NPCs, table tennis, intro, week 1 Demo Day room.
-- In progress: 60 fps on integrated graphics, distance LOD, intro in real 3D after the office,
-  better icons and trees.
+- Round 11: labels hide behind buildings, open eucalyptus crowns, distance LOD (about half the
+  triangles beyond 150 m). Build notes: [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md#build-status).
+- In progress: 60 fps on integrated graphics, intro in real 3D after the office.
 - Not yet: weeks 2 to 6, boats you can sail, touch controls, multiplayer, the napplet shell.
 
 ## Run it
