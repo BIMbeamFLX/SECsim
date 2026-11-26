@@ -727,7 +727,7 @@ minigames sit in their places; the handover is a cut inside the same look.
   the drawing's own coordinates (`pages.ts`), and a viewer for later (`viewer.ts`, opened by
   `__secsim.intro.zine()`). Drawn insets of the comic (`art/insets.ts`): the ship in the
   magnifier, the brochure and the safety card, the socks, the sign and the
-  ring, the phone, the doors that tear the page.
+  seal stone, the phone, the doors that tear the page.
 - Sound: one-shots per shot (`sfx`), beds per set (`ambience`) and a placeholder music cue
   (`music`: `INTRO_ISLAND` plays the office tick as the hi-hat of a slow beat from the window
   of `s14` to the end), all procedural in `engine/audio.ts`.
