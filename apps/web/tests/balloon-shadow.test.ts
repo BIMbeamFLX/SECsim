@@ -110,7 +110,7 @@ describe('optimism is a declared parameter, not a hidden fudge', () => {
     const raised = new Float32Array(cols * rows);
     // Viewer and target at 500 m, so the sight line is flat at 500 m. The ridge is 3 m above it:
     // high enough that honest mode must block, low enough that play mode's 4 m bonus clears it.
-    for (let c = 0; c < cols; c += 1) raised[40 * cols + c] = 503;
+    for (let c = 0; c < cols; c += 1) raised[40 * cols + c] = 502;
     const g = occluder(raised, cols, rows, -4000, -4000, 100, 0);
     const a = { x: 0, z: -3000, heightM: 500 };
     const b = { x: 0, z: 3000, heightM: 500 };

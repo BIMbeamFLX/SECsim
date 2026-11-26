@@ -211,7 +211,8 @@ export function visible(
     const z = from.z + dz * t;
     // Straight line in height, less the earth's bulge at this fraction of the range.
     const line = hFrom + (hTo - hFrom) * t;
-    const bulge = curvatureDropM(range * t) + curvatureDropM(range * (1 - t)) - curvatureDropM(range);
+    // The earth rises into a straight chord by d1*d2 / (2kR) at this point, so the line is lowered.
+    const bulge = (range * t * (range * (1 - t))) / (2 * EARTH_K * EARTH_R_M);
     const allowed = line - bulge;
     const ground = heightAt(field, x, z);
     if (ground > allowed) {
