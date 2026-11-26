@@ -132,7 +132,9 @@ Round 8 (2026-11-23) brought:
 - **Cloud deck:** one slab marched per pixel (4/6/8 steps on low/medium/high) instead of four
   shells. Puffs seen from above lose their fold line; ground mist no longer streaks down slopes.
 - **Mountain roads:** worn asphalt with centre line, guard walls on the downhill side, basalt
-  rock cuts on the uphill side, and shrub and tree clumps near the camera (medium and high).
+  rock cuts on the uphill side, and trees, shrubs and boulders near the camera (medium and
+  high). The trees have trunks and follow the altitude: eucalyptus plantations low, maritime
+  pine above, laurel forest in its cover, tree heath towards the summits.
   Low keeps its road triangle budget.
 - **Beams:** places and the "Your flat" goal share one warm orange, depth-tested light column.
   Floating grass tufts past the bay grid edge (Socorridos) are gone.

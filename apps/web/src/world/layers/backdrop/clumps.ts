@@ -1,13 +1,11 @@
 /**
- * Ground clumps near the camera on the distant island: one instanced low-poly lump of three
- * lobes (crowns, shrubs and boulders by colour, size and a leafy or rocky surface), re-placed
- * around the camera as it moves and shrunk away towards the edge of its radius, so it never
- * pops; gone once the camera rises clear of the ground.
+ * Ground clumps near the camera on the distant island: instanced low-poly trees with trunks
+ * (laurel, eucalyptus, pine, tree heath), shrubs and boulders, one draw call per model variant
+ * and tier (near, far). Re-placed around the camera as it moves and shrunk away towards the
+ * edge of the radius, so they never pop; gone once the camera rises clear of the ground.
  */
 import {
-  type BufferGeometry,
   Color,
-  IcosahedronGeometry,
   InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
@@ -15,37 +13,34 @@ import {
   Quaternion,
   Vector3,
 } from 'three';
-import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { NOISE_GLSL } from '../../../render/noise.glsl';
 import { extendMaterial, insertAfter, replaceChunk } from '../../../render/shader';
 import { farFogFragment } from './haze';
 import {
   CLUMP,
+  CLUMP_LOOK,
   CLUMP_STRIDE,
   type ClumpCache,
   placeClumps,
   type ScatterInput,
   warmClumps,
 } from './scatter';
+import { clumpGeometry } from './trees';
 
 /**
  * Linear colour ranges per clump kind (see CLUMP): dark, light. Crowns sit a little lighter
- * than the canopy shading of the ground under them; heath and broom a dark olive that still
+ * than the canopy shading of the ground under them: glossy dark laurel, grey-green
+ * eucalyptus, blue-dark pine, olive tree heath; broom and low heath a dark olive that still
  * reads as a lit shrub on the yellow upland grass, not as a hole in it.
  */
 const CLUMP_COLOURS: readonly (readonly [readonly number[], readonly number[]])[] = [
   [[0.016, 0.04, 0.012], [0.045, 0.1, 0.025]],
-  [[0.018, 0.034, 0.014], [0.045, 0.07, 0.03]],
+  [[0.04, 0.07, 0.045], [0.085, 0.13, 0.08]],
   [[0.05, 0.062, 0.02], [0.12, 0.12, 0.04]],
   [[0.075, 0.07, 0.06], [0.17, 0.16, 0.14]],
+  [[0.014, 0.036, 0.018], [0.036, 0.075, 0.032]],
+  [[0.028, 0.042, 0.016], [0.065, 0.08, 0.03]],
 ];
-
-/** Lobes of the lump: centre and radius, in a unit box (the clump's width and height). */
-const LOBES = [
-  { at: [0, 0, 0], r: 0.5 },
-  { at: [0.2, 0.14, 0.13], r: 0.34 },
-  { at: [-0.18, 0.1, -0.16], r: 0.36 },
-] as const;
 
 /** Re-place the clumps once the camera has moved this share of the radius. */
 const REPLACE_SHARE = 0.12;
@@ -70,52 +65,10 @@ const HIGH_ABOVE_M = FADE_ABOVE_M.end + 20;
  * REPLACE_SHARE of the radius before the next placement, so the near ones stay detailed.
  */
 const DETAIL_M = 90;
-/** At most this many detailed lumps. */
+/** At most this many detailed clumps, all models together. */
 const DETAIL_MAX = 320;
 
-/**
- * Low-poly lump: three icosahedron lobes with their vertices pushed in and out a little, so the
- * outline is a lumpy crown or bush rather than one cut gem. The normals lean out from the
- * centre of the whole lump, so it shades like one soft mass of foliage instead of facets.
- * 60 triangles at detail 0, 240 at detail 1 (the near ones, whose outline shows).
- */
-function lumpGeometry(detail: 0 | 1): BufferGeometry {
-  const lobes = LOBES.map((lobe, k) => {
-    const geometry = mergeVertices(new IcosahedronGeometry(lobe.r, detail)
-      .deleteAttribute('normal').deleteAttribute('uv'));
-    const position = geometry.getAttribute('position');
-    for (let i = 0; i < position.count; i += 1) {
-      const x = position.getX(i);
-      const y = position.getY(i);
-      const z = position.getZ(i);
-      const hash = Math.abs((Math.sin(x * 12.9898 + y * 78.233 + z * 37.719 + k * 3.1) *
-        43758.5453) % 1);
-      const s = 0.8 + 0.4 * hash;
-      position.setXYZ(i, lobe.at[0] + x * s, Math.max(lobe.at[1] + y * s, -0.4),
-        lobe.at[2] + z * s);
-    }
-    geometry.computeVertexNormals();
-    return geometry;
-  });
-  const geometry = mergeGeometries(lobes, false);
-  for (const lobe of lobes) lobe.dispose();
-  const position = geometry.getAttribute('position');
-  const normal = geometry.getAttribute('normal');
-  for (let i = 0; i < position.count; i += 1) {
-    const x = position.getX(i);
-    const y = position.getY(i) - 0.05;
-    const z = position.getZ(i);
-    const r = Math.hypot(x, y, z) || 1;
-    const nx = normal.getX(i) * 0.35 + (x / r) * 0.65;
-    const ny = normal.getY(i) * 0.35 + (y / r) * 0.65;
-    const nz = normal.getZ(i) * 0.35 + (z / r) * 0.65;
-    const n = Math.hypot(nx, ny, nz) || 1;
-    normal.setXYZ(i, nx / n, ny / n, nz / n);
-  }
-  return geometry;
-}
-
-/** The clump layer of one island: the detailed near lumps and the rest, one draw call each. */
+/** The clump layer of one island: per model a detailed near mesh and a far one. */
 export interface NearClumps {
   readonly meshes: readonly InstancedMesh[];
   /** Re-place around the camera if it moved far enough; hide high above the ground. */
@@ -123,25 +76,25 @@ export interface NearClumps {
   dispose(): void;
 }
 
-/** Shared material of both clump meshes. */
+/** Shared material of all clump meshes. */
 function clumpMaterial(reach: { value: number }, above: { value: number }): MeshLambertMaterial {
-  const material = new MeshLambertMaterial();
+  const material = new MeshLambertMaterial({ vertexColors: true });
   const fog = farFogFragment();
   return extendMaterial(material, {
     key: 'backdrop-clumps',
     uniforms: { uClumpReach: reach, uClumpAbove: above },
     edit(shader) {
-      // Darker towards the foot of the lump: the ground shades its underside.
+      // Bark keeps its own colour; the instance colour tints foliage and rock only.
       shader.vertexShader = insertAfter(
         shader.vertexShader,
         'color_vertex',
-        'vColor.rgb *= mix(0.5, 1.1, smoothstep(-0.4, 0.5, position.y));',
+        'vColor.rgb = mix(color.rgb, vColor.rgb, aClumpPart.x);',
       );
       // Shrink towards the edge of the radius, and away as the camera rises off the ground.
       shader.vertexShader = insertAfter(
         `uniform float uClumpReach;
 uniform float uClumpAbove;
-attribute float aClumpLeafy;
+attribute vec2 aClumpPart;
 varying vec3 vClumpWorld;
 varying float vClumpLeafy;
 ${shader.vertexShader}`,
@@ -153,7 +106,7 @@ ${shader.vertexShader}`,
     (1.0 - smoothstep(${FADE_ABOVE_M.start.toFixed(1)}, ${FADE_ABOVE_M.end.toFixed(1)},
     uClumpAbove));
   vClumpWorld = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
-  vClumpLeafy = aClumpLeafy;
+  vClumpLeafy = aClumpPart.y;
 }`,
       );
       // Leaf clusters (or rock grain): tone and a tilt of the normal from 3D noise, so a crown
@@ -184,16 +137,23 @@ vec3 clumpTilt = (vec3(clumpA, clumpB, 1.0 - clumpA) - 0.5) * mix(0.5, 0.9, vClu
   });
 }
 
-/** One instanced clump mesh with its per-instance colour and leafy attribute. */
-function clumpMesh(detail: 0 | 1, slots: number, material: MeshLambertMaterial): InstancedMesh {
-  const geometry = lumpGeometry(detail);
-  geometry.setAttribute('aClumpLeafy',
-    new InstancedBufferAttribute(new Float32Array(Math.max(slots, 1)), 1));
-  const mesh = new InstancedMesh(geometry, material, Math.max(slots, 1));
-  mesh.name = detail === 1 ? 'backdrop-clumps-near' : 'backdrop-clumps';
+/** One model of a clump kind in one tier. */
+interface ClumpBatch {
+  readonly mesh: InstancedMesh;
+  /** Lumps (no trunk) vary in depth; a tree keeps its round crown and trunk. */
+  readonly round: boolean;
+}
+
+/** One instanced clump mesh with its per-instance colour. */
+function clumpMesh(kind: number, variant: number, detail: 0 | 1, slots: number,
+  material: MeshLambertMaterial): InstancedMesh {
+  const size = Math.max(slots, 1);
+  const mesh = new InstancedMesh(clumpGeometry(kind, variant, detail), material, size);
+  mesh.name = `backdrop-clumps-${detail === 1 ? 'near' : 'far'}-${kind}-${variant}`;
   mesh.count = 0;
+  mesh.visible = false;
   mesh.frustumCulled = false;
-  mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(Math.max(slots, 1) * 3), 3);
+  mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(size * 3), 3);
   return mesh;
 }
 
@@ -205,9 +165,22 @@ export function createNearClumps(max: number, scatter: Omit<ScatterInput, 'max'>
   // Height of the camera above the ground under it.
   const above = { value: 0 };
   const material = clumpMaterial(reach, above);
-  const near = clumpMesh(1, Math.min(DETAIL_MAX, max), material);
-  const far = clumpMesh(0, max, material);
-  const meshes = [near, far];
+  // Batches by [kind][variant][tier]: tier 0 near, 1 far.
+  const batches: ClumpBatch[][][] = [];
+  const meshes: InstancedMesh[] = [];
+  for (const kind of Object.values(CLUMP)) {
+    const look = CLUMP_LOOK[kind];
+    batches[kind] = [];
+    for (let variant = 0; variant < look.variants; variant += 1) {
+      const pair = ([1, 0] as const).map((detail): ClumpBatch => ({
+        mesh: clumpMesh(kind, variant, detail, detail === 1 ? Math.min(DETAIL_MAX, max) : max,
+          material),
+        round: look.trunk,
+      }));
+      batches[kind][variant] = pair;
+      meshes.push(pair[0].mesh, pair[1].mesh);
+    }
+  }
   const cache: ClumpCache = new Map();
   const matrix = new Matrix4();
   const rotation = new Quaternion();
@@ -216,14 +189,19 @@ export function createNearClumps(max: number, scatter: Omit<ScatterInput, 'max'>
   const position = new Vector3();
   const colour = new Color();
   let centre: [number, number] | null = null;
+  const clear = (): void => {
+    for (const mesh of meshes) {
+      mesh.count = 0;
+      mesh.visible = false;
+    }
+  };
   return {
     meshes,
     update(x, y, z) {
       if (max <= 0) return;
       above.value = y - scatter.heightAt(x, z);
       if (above.value > HIGH_ABOVE_M) {
-        near.count = 0;
-        far.count = 0;
+        clear();
         centre = null;
         return;
       }
@@ -234,38 +212,45 @@ export function createNearClumps(max: number, scatter: Omit<ScatterInput, 'max'>
       centre = [x, z];
       const placed = placeClumps(x, z, { ...scatter, max }, cache);
       const count = placed.length / CLUMP_STRIDE;
-      near.count = 0;
-      far.count = 0;
+      clear();
+      let detailed = 0;
       for (let i = 0; i < count; i += 1) {
         const o = i * CLUMP_STRIDE;
-        // Nearest first: the detailed mesh takes clumps until it is full or they are far.
-        const detailed = near.count < DETAIL_MAX &&
+        const kind = placed[o + 6];
+        // Nearest first: the detailed meshes take clumps until they are full or they are far.
+        const near = detailed < DETAIL_MAX &&
           Math.hypot(placed[o] - x, placed[o + 2] - z) < DETAIL_M;
-        const mesh = detailed ? near : far;
+        if (near) detailed += 1;
+        const { mesh, round } = batches[kind][placed[o + 8]][near ? 0 : 1];
         const slot = mesh.count;
         mesh.count += 1;
         const width = placed[o + 3];
-        const height = placed[o + 4];
-        position.set(placed[o], placed[o + 1] + height * 0.2, placed[o + 2]);
-        rotation.setFromAxisAngle(up, placed[o + 5]);
-        scale.set(width, height, width * (0.75 + 0.5 * placed[o + 7]));
-        mesh.setMatrixAt(slot, matrix.compose(position, rotation, scale));
-        const [dark, light] = CLUMP_COLOURS[placed[o + 6]];
         const t = placed[o + 7];
+        position.set(placed[o], placed[o + 1], placed[o + 2]);
+        rotation.setFromAxisAngle(up, placed[o + 5]);
+        scale.set(width, placed[o + 4], round ? width : width * (0.75 + 0.5 * t));
+        mesh.setMatrixAt(slot, matrix.compose(position, rotation, scale));
+        const [dark, light] = CLUMP_COLOURS[kind];
         colour.setRGB(dark[0] + (light[0] - dark[0]) * t, dark[1] + (light[1] - dark[1]) * t,
           dark[2] + (light[2] - dark[2]) * t);
         mesh.setColorAt(slot, colour);
-        mesh.geometry.getAttribute('aClumpLeafy').setX(slot,
-          placed[o + 6] === CLUMP.boulder ? 0 : 1);
       }
       const last = (count - 1) * CLUMP_STRIDE;
       reach.value = count < max || count === 0
         ? radius
         : Math.hypot(placed[last] - x, placed[last + 2] - z);
       for (const mesh of meshes) {
+        mesh.visible = mesh.count > 0;
+        if (!mesh.visible) continue;
+        // Upload only the slots in use: every model reserves room for all clumps.
+        mesh.instanceMatrix.clearUpdateRanges();
+        mesh.instanceMatrix.addUpdateRange(0, mesh.count * 16);
         mesh.instanceMatrix.needsUpdate = true;
-        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-        mesh.geometry.getAttribute('aClumpLeafy').needsUpdate = true;
+        if (mesh.instanceColor) {
+          mesh.instanceColor.clearUpdateRanges();
+          mesh.instanceColor.addUpdateRange(0, mesh.count * 3);
+          mesh.instanceColor.needsUpdate = true;
+        }
       }
     },
     dispose() {
