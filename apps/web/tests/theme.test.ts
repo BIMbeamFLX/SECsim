@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { djLine, gameClaims, readRadioOn } from '../src/audio/radio';
+import { djLine, gameClaims, readRadioOn, stepQuiet } from '../src/audio/radio';
 import {
   type Claim,
   type ClaimOwner,
@@ -179,7 +179,13 @@ describe('intro score', () => {
 
   it('never loops: each part of the track plays once forward from its cue', () => {
     const plays = cues.filter((cue) => cue.trackS !== undefined);
-    expect(plays.map((cue) => cue.trackS)).toEqual([0, 97, 209.5, 238]);
+    expect(plays.map((cue) => cue.trackS)).toEqual([0, 93.5, 97, 209.5, 228, 238]);
+    // Every sync point sits where the story without holds already is: no jump then.
+    for (const cue of plays.slice(1)) {
+      const before = scoreAt(cues, cue.timeS - 1e-3, THEME.durationS);
+      if (before.trackS === null) continue;
+      expect(Math.abs(before.trackS - (cue.trackS ?? 0)), cue.shot).toBeLessThan(1);
+    }
     for (const cue of plays) expect(cue.trackS).toBeLessThan(THEME.durationS);
   });
 
@@ -192,6 +198,7 @@ describe('intro score', () => {
 
   it('normal play crosses each cue once, in order', () => {
     const crossed = cuesCrossed(cues, start('s09c') - 0.01, start('t10') + 0.5);
+    expect(crossed.every((cue) => cue.sync)).toBe(true);
     expect(crossed.map((cue) => cue.shot)).toEqual(['s09c', 't10']);
     expect(cuesCrossed(cues, start('t10'), start('t10'))).toEqual([]);
   });
@@ -220,7 +227,7 @@ describe('intro score', () => {
 describe('radio', () => {
   const frame = { riding: true, menuOpen: false, cinematic: false };
 
-  it('WEB5 FM plays while riding, not on foot, not off air, not in the quiet after the intro', () => {
+  it('WEB5 FM plays while riding, not on foot, off air or in the quiet after the intro', () => {
     expect(gameClaims(frame, true, false).radio?.level).toBe(MUSIC_LEVELS.radio);
     expect(gameClaims({ ...frame, riding: false }, true, false).radio).toBeNull();
     expect(gameClaims(frame, false, false).radio).toBeNull();
@@ -235,6 +242,18 @@ describe('radio', () => {
       menu: null,
       radio: null,
     });
+  });
+
+  it('the handover stays quiet, also when skip intro places the rider in the same frame', () => {
+    const cine = { riding: false, cinematic: true };
+    const handed = stepQuiet(0, cine, { riding: true, cinematic: false }, 0.016);
+    expect(handed.mounted).toBe(false);
+    expect(handed.quietS).toBeCloseTo(RADIO.quietAfterCinematicS - 0.016, 5);
+    const ride = { riding: true, cinematic: false };
+    const later = stepQuiet(5, ride, ride, 6);
+    expect(later).toEqual({ quietS: 0, mounted: false, ended: true });
+    const remount = stepQuiet(15, { riding: false, cinematic: false }, ride, 0.016);
+    expect(remount).toEqual({ quietS: 0, mounted: true, ended: true });
   });
 
   it('DJ lines come in turn and the switch is remembered', () => {

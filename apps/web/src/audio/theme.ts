@@ -299,21 +299,24 @@ export function createTheme(options: ThemeOptions): ThemePlayer {
     }
   }
 
-  /** Set the position; before the metadata it waits for them. */
+  /**
+   * Set the position, then play on if a claim wants sound (a track that had ended or paused in
+   * silence does not start by itself); before the metadata it waits for them.
+   */
   function jump(target: number): void {
     const audio = element;
     if (!audio) return;
-    if (audio.readyState >= 1) {
+    const go = (): void => {
       audio.currentTime = target;
+      silentSince = null;
+      levelNow = Number.NaN;
+      apply();
+    };
+    if (audio.readyState >= 1) {
+      go();
       return;
     }
-    audio.addEventListener(
-      'loadedmetadata',
-      () => {
-        audio.currentTime = target;
-      },
-      { once: true },
-    );
+    audio.addEventListener('loadedmetadata', go, { once: true });
   }
 
   function setDuck(): void {

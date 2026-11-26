@@ -40,6 +40,25 @@ export function gameClaims(
   };
 }
 
+/**
+ * The quiet after a cinematic: it starts when the cinematic hands over (the intro ends on the
+ * scooter), counts down outside cinematics and ends early on a fresh mount. A mount in the same
+ * frame as the handover (skip intro places the rider) belongs to the intro and does not count.
+ */
+export function stepQuiet(
+  quietS: number,
+  last: Pick<RadioFrame, 'riding' | 'cinematic'>,
+  frame: Pick<RadioFrame, 'riding' | 'cinematic'>,
+  dt: number,
+): { quietS: number; mounted: boolean; ended: boolean } {
+  const mounted = frame.riding && !last.riding && !last.cinematic && !frame.cinematic;
+  let next = last.cinematic && !frame.cinematic ? RADIO.quietAfterCinematicS : quietS;
+  const was = next > 0;
+  if (mounted) next = 0;
+  else if (next > 0 && !frame.cinematic) next = Math.max(next - dt, 0);
+  return { quietS: next, mounted, ended: was && next <= 0 };
+}
+
 /** The DJ line after the nth play (0-based), in turn. */
 export function djLine(n: number): string {
   const lines = RADIO.djLines;
@@ -158,13 +177,11 @@ export function createRadio(
       return on;
     },
     update(dt: number, frame: RadioFrame): void {
-      const mounted = frame.riding && !last.riding;
-      if (last.cinematic && !frame.cinematic) quietS = RADIO.quietAfterCinematicS;
+      const step = stepQuiet(quietS, last, frame, dt);
+      quietS = step.quietS;
+      const mounted = step.mounted;
       last = frame;
-      const wasQuiet = quietS > 0;
-      if (mounted || frame.cinematic) quietS = frame.cinematic ? quietS : 0;
-      else if (quietS > 0) quietS = Math.max(quietS - dt, 0);
-      const tunedIn = wasQuiet && quietS <= 0 && frame.riding && on;
+      const tunedIn = step.ended && frame.riding && on;
       if (offAirS > 0) {
         offAirS -= dt;
         if (offAirS <= 0) {

@@ -1143,9 +1143,24 @@ export function createIntro(options: IntroOptions): Intro {
     if (phase !== 'playing' && phase !== 'holding') return;
     scoreClockS += dt;
     const timeS = core.timeS;
-    // Forward (play, a solved game, a turned page, N) crosses the cues in order, so the track
-    // runs on; only a move back or a start in the middle places it from the timeline.
-    const jumped = scoreTimeS === null ? timeS > 1 : timeS < scoreTimeS - 1e-6;
+    if (core.skipped || core.handedOver) {
+      // Skip intro (or the handover): no cue runs any more, the score fades out.
+      if (scoreLevel > 0) {
+        scoreLevel = 0;
+        scoreFade = MUSIC_FADES.introOut;
+        claimScore();
+        logScore('end');
+      }
+      scoreTimeS = timeS;
+      theme.setSpeech(false);
+      return;
+    }
+    // Forward by one cue (play, a solved game, a turned page, N) crosses it, so the track runs
+    // on; a move back, a start in the middle or a leap over several cues (N across chapters, a
+    // debug seek) places the track where the timeline says.
+    const crossed = scoreTimeS === null ? [] : cuesCrossed(score, scoreTimeS, timeS);
+    const jumped =
+      scoreTimeS === null ? timeS > 1 : timeS < scoreTimeS - 1e-6 || crossed.length > 1;
     if (jumped) {
       // The cue in effect now, with the position the story expects there.
       const point = scoreAt(score, timeS, theme.durationS);
@@ -1159,7 +1174,8 @@ export function createIntro(options: IntroOptions): Intro {
       }
       claimScore();
     } else {
-      for (const cue of cuesCrossed(score, scoreTimeS ?? -1, timeS)) applyCue(cue);
+      const first = scoreTimeS === null ? cuesCrossed(score, -1, timeS) : crossed;
+      for (const cue of first) applyCue(cue);
     }
     scoreTimeS = timeS;
     const speaking = phase === 'playing' && (subtitleOn || letteringKeys.length > 0);

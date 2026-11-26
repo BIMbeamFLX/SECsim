@@ -23,10 +23,14 @@ export const INTRO_SCORE: readonly ScoreCue[] = [
   },
   {
     shot: 's09c',
+    trackS: 93.5,
     level: 0.62,
     lowpassHz: 1100,
     fadeS: 2.5,
-    note: 'The zine cover: the wall gets thinner, the build-up before the drop.',
+    sync: true,
+    note:
+      'The zine cover: the wall gets thinner. Waits at the phone and the zine page let the ' +
+      'track run ahead; the sync hides under the page turn and the muffle, not at the drop.',
   },
   {
     shot: 't10',
@@ -61,6 +65,16 @@ export const INTRO_SCORE: readonly ScoreCue[] = [
     level: 0.95,
     fadeS: 2,
     note: 'A pirate ship? Full level over the island.',
+  },
+  {
+    shot: 's16',
+    trackS: 228,
+    level: 0.95,
+    fadeS: 1,
+    sync: true,
+    note:
+      'Crosswind: a hold over the island (world loading) let the track run ahead; the cut back ' +
+      'into the cabin hides the sync, so the final section is still there for the touchdown.',
   },
   {
     shot: 's18',
