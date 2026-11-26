@@ -18,6 +18,7 @@ import { createArrivalTarget } from './cinematic/scenes/arrival/target';
 import { createCollectibleShelf } from './collectibles/shelf';
 import { CONFIG, type Quality } from './config';
 import { createLockin, type LockinDebugApi } from './lockin';
+import { createMesh, type MeshDebugApi } from './mesh'; // mesh hook
 import { createMinigames, type PingPongDebugApi } from './minigames';
 import { asTablePose } from './minigames/table';
 import { createPassersby, type PasserInfo } from './npc/passersby';
@@ -173,6 +174,8 @@ export interface Game {
   readonly pingpong: PingPongDebugApi;
   /** Debug access to the W1 lock-in room in the annex (src/lockin). */
   readonly lockin: LockinDebugApi;
+  /** Debug access to the mesh gameplay (src/mesh). */
+  readonly mesh: MeshDebugApi; // mesh hook
   getState(): GameState;
   /** Teleport to a location by number or (part of its) name. */
   teleport(nameOrNr: string | number): boolean;
@@ -496,6 +499,19 @@ export async function createGame(
     award: (id) => shelf.award(id),
     setTime: (hours) => game.setTime(hours),
   });
+  // mesh hook: antennas, strings and the Bay channel (src/mesh); ?mesh=0 leaves it out.
+  const mesh = createMesh({
+    grid,
+    buildings: data.buildings,
+    scene,
+    container: hudContainer,
+    riding: () => vehicles.riding,
+    scooterM: () => vehicles.nearestScooterM(),
+    trailerPose: () => vehicles.towPose(),
+    muted: () => minigames.muted,
+    blocked: () => cinematic !== null || minigames.active || lockin.active || hud.menuOpen,
+    hidden: () => cinematic !== null,
+  });
   if (options.photo) rig.setPhoto(options.photo);
   const viewDirection = new Vector3();
   let cinematic: CinematicControl | null = null;
@@ -763,6 +779,7 @@ export async function createGame(
     passersby?.update(dt);
     arrival.update(dt, subject());
     story.update(dt, { ...subject(), riding: vehicles.riding, cinematic: cinematic !== null });
+    mesh.update(dt, subject()); // mesh hook
     const followed = subject();
     const shift = vehicles.viewOffset();
     rig.update(dt, { x: followed.x + shift.x, y: followed.y + shift.y, z: followed.z + shift.z });
@@ -782,7 +799,12 @@ export async function createGame(
       vehicleKmh: vehicleHud.kmh,
       // One prompt line: what E does here, then whom T talks to (nobody while a beat plays).
       prompt: joinHints(
-        minigames.prompt() ?? lockin.prompt() ?? vehicleHud.prompt ?? story.prompt(),
+        // mesh hook: last, so it never takes the line from the scooter or the story.
+        minigames.prompt() ??
+          lockin.prompt() ??
+          vehicleHud.prompt ??
+          story.prompt() ??
+          mesh.prompt(),
         story.talkHint(npcs.hint()),
       ),
       objective: story.objective(),
@@ -831,6 +853,7 @@ export async function createGame(
     story,
     pingpong: minigames.debug,
     lockin: lockin.debug,
+    mesh: mesh.debug, // mesh hook
     cinematicHost: () => cinematicHost,
     getState(): GameState {
       const { x, y, z, speed, onGround } = subject();
@@ -953,6 +976,7 @@ export async function createGame(
       passersby?.dispose();
       minigames.dispose();
       lockin.dispose();
+      mesh.dispose(); // mesh hook
       shelf.dispose();
       hud.dispose();
       vehicles.dispose();

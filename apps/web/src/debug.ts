@@ -2,6 +2,7 @@ import type { IntroDebugApi } from './cinematic';
 import { isQuality, type Quality } from './config';
 import type { Game, GameState, LayerInfo } from './game';
 import type { LockinDebugApi } from './lockin';
+import type { MeshDebugApi } from './mesh'; // mesh hook
 import type { PingPongDebugApi } from './minigames';
 import { type PasserInfo, passersbyParam } from './npc/passersby';
 import type { NpcInfo } from './npc/system';
@@ -46,6 +47,12 @@ export interface DebugApi {
   /** Lock-in W1: state(), open(), examine, use, combine, dial, press, hint, bitblitboi,
    * clanker, bank, ship(), show(choice?), close(), reset(). */
   lockin: LockinDebugApi;
+  /**
+   * Mesh gameplay (mesh hook): start(), plant(x, z, sections?, flipped?), plantAt(perchId),
+   * pickUp(id), turn(id), send(from?), why(x, z, sections?), card(open?), numbers(on?),
+   * state(), reset(). With ?mesh=0 state() is { enabled: false }.
+   */
+  mesh: MeshDebugApi;
   /** Objectives: state() and complete(id), e.g. complete('play-match'). */
   story: { state(): StoryState; complete(id: string): boolean };
   /** What a layer reports about itself, e.g. layerInfo('props')[0].data.tableTennis. */
@@ -182,6 +189,7 @@ export function installDebugApi(game: Game, intro?: IntroDebugApi): DebugApi {
     },
     pingpong: game.pingpong,
     lockin: game.lockin,
+    mesh: game.mesh, // mesh hook
     story: {
       state: () => game.story.state(),
       complete: (id) => game.story.complete(String(id)),

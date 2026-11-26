@@ -1,0 +1,281 @@
+/* Mesh gameplay HUD: channel chip, feed, sticker stamp and the survey card. Tokens: style.css. */
+
+.mesh-chip {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 7px 14px 7px 10px;
+  border-color: rgb(247 147 26 / 55%);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mesh-chip .ui-icon {
+  color: var(--ui-orange);
+}
+
+.mesh-chip.is-done {
+  background: var(--ui-orange);
+  border-color: var(--ui-ink);
+  color: var(--ui-ink);
+}
+
+.mesh-chip.is-done .ui-icon {
+  color: var(--ui-ink);
+}
+
+.mesh-chip-carry {
+  padding-left: 8px;
+  border-left: 1.5px solid var(--ui-line);
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-s);
+  font-weight: 400;
+}
+
+.mesh-chip.is-bump {
+  animation: mesh-bump 0.35s ease-out;
+}
+
+.mesh-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: min(420px, 42vw);
+  pointer-events: none;
+}
+
+.mesh-feed-line {
+  padding: 5px 10px;
+  border-left: 3px solid var(--ui-orange);
+  border-radius: var(--ui-radius-s);
+  background: var(--ui-panel);
+  color: var(--ui-text);
+  font-size: var(--ui-fs-s);
+  line-height: 1.35;
+  transition: opacity 0.8s ease;
+  animation: mesh-slide 0.25s ease-out;
+}
+
+.mesh-feed-line.is-npc {
+  border-left-color: var(--ui-paper);
+  font-style: italic;
+}
+
+.mesh-feed-line.is-old {
+  opacity: 0;
+}
+
+.mesh-stamp {
+  padding: 10px 22px;
+  border: 3px solid var(--ui-orange);
+  border-radius: var(--ui-radius);
+  background: var(--ui-paper);
+  box-shadow: var(--ui-shadow);
+  color: var(--ui-ink);
+  font-family: var(--ui-font-display);
+  font-size: var(--ui-fs-xl);
+  letter-spacing: 0.04em;
+  text-align: center;
+  transform: rotate(-4deg);
+  animation: mesh-stamp 0.45s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+.mesh-stamp small {
+  display: block;
+  font-family: var(--ui-font);
+  font-size: var(--ui-fs-s);
+  letter-spacing: 0;
+}
+
+.mesh-card {
+  top: 50%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(720px, 92vw);
+  max-height: 84vh;
+  padding: 16px 18px;
+  overflow: auto;
+  background: var(--ui-panel-solid);
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+}
+
+.mesh-card[hidden] {
+  display: none;
+}
+
+.mesh-card-kicker {
+  color: var(--ui-orange);
+  font-size: var(--ui-fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.mesh-card h2 {
+  margin: 0;
+  font-family: var(--ui-font-display);
+  font-size: var(--ui-fs-xl);
+  font-weight: 400;
+  letter-spacing: 0.03em;
+}
+
+.mesh-card h3 {
+  margin: 4px 0 0;
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.mesh-card p {
+  margin: 0;
+}
+
+.mesh-card-places {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mesh-card-places li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 8px;
+  border: 1.5px solid var(--ui-line);
+  border-radius: var(--ui-radius-s);
+  color: var(--ui-dim);
+}
+
+.mesh-card-places li.is-on {
+  border-color: var(--ui-orange);
+  background: var(--ui-orange-soft);
+  color: var(--ui-text);
+}
+
+.mesh-card-places small {
+  margin-left: auto;
+  font-size: var(--ui-fs-xs);
+}
+
+.mesh-card-sticker {
+  align-self: flex-start;
+  padding: 4px 12px;
+  border: 2px solid var(--ui-orange);
+  border-radius: var(--ui-radius-s);
+  background: var(--ui-paper);
+  color: var(--ui-ink);
+  font-family: var(--ui-font-display);
+  font-size: var(--ui-fs-l);
+  transform: rotate(-2deg);
+}
+
+.mesh-card-dim {
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-s);
+}
+
+.mesh-card details {
+  border-top: 1.5px solid var(--ui-line);
+  padding-top: 8px;
+}
+
+.mesh-card summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.mesh-card table {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+  font-size: var(--ui-fs-xs);
+}
+
+.mesh-card th,
+.mesh-card td {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--ui-line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.mesh-card th {
+  color: var(--ui-dim);
+  font-weight: 700;
+}
+
+.mesh-card td.is-placeholder {
+  color: var(--ui-warn);
+}
+
+.mesh-card a {
+  color: var(--ui-link);
+}
+
+.mesh-card label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+  font-size: var(--ui-fs-s);
+}
+
+.mesh-card-links {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: var(--ui-fs-xs);
+}
+
+@keyframes mesh-bump {
+  0% {
+    transform: scale(1);
+  }
+
+  40% {
+    transform: scale(1.08);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes mesh-slide {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes mesh-stamp {
+  from {
+    opacity: 0;
+    transform: rotate(8deg) scale(2.4);
+  }
+
+  to {
+    opacity: 1;
+    transform: rotate(-4deg) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mesh-chip.is-bump,
+  .mesh-feed-line,
+  .mesh-stamp {
+    animation: none;
+  }
+}
