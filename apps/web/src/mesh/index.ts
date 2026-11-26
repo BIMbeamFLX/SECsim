@@ -82,9 +82,10 @@ export interface MeshPorts {
   search?: string;
   /**
    * flx600 hook: a moment of the hole (a why-not, the first message, a long link, a place on
-   * air, a perch). The game asks FLX600 and puts his line and its answer in the feed via sayAt.
+   * air, a perch). The game asks FLX600 and puts his line and its answer in the feed via sayAt;
+   * the entries of one call land together, so no system line splits a quip from its answer.
    */
-  onMoment?(id: string, sayAt: (delayS: number, entry: FeedEntry) => void): void;
+  onMoment?(id: string, sayAt: (delayS: number, entries: readonly FeedEntry[]) => void): void;
 }
 
 /** Result of a debug plant. */
@@ -279,9 +280,13 @@ export function createMesh(ports: MeshPorts): Mesh {
     return true;
   }
 
-  /** flx600 hook: report a moment; FLX600's entries land in the feed after their delay. */
+  /** flx600 hook: report a moment; FLX600's entries land in the feed together after the delay. */
   function moment(id: string): void {
-    ports.onMoment?.(id, (delayS, entry) => later(delayS, () => say(entry)));
+    ports.onMoment?.(id, (delayS, entries) =>
+      later(delayS, () => {
+        for (const entry of entries) say(entry);
+      }),
+    );
   }
 
   function persist(): void {

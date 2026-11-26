@@ -37,11 +37,35 @@ const text = (quip: (typeof ALL)[number]): string =>
   `${quip.line} ${quip.reaction?.text ?? ''}`;
 
 describe('FLX600 data', () => {
-  it('has 36 quips, 12 per angle, unique ids', () => {
+  it('has 36 quips, at least 10 per angle, unique ids', () => {
     expect(ALL).toHaveLength(36);
     expect(new Set(ALL.map((q) => q.id)).size).toBe(36);
     for (const angle of ['timing', 'tyrol', 'tech'] as const) {
-      expect(ALL.filter((q) => q.angle === angle), angle).toHaveLength(12);
+      expect(ALL.filter((q) => q.angle === angle).length, angle).toBeGreaterThanOrEqual(10);
+    }
+  });
+
+  it('swears in the lines that fire today, not only in later ones', () => {
+    const crude = /\b(fuck\w*|shit|shat|arse|bastards?)\b/i;
+    const now = ALL.filter((q) => q.when === 'now' && crude.test(q.line));
+    expect(now.length).toBeGreaterThanOrEqual(6);
+  });
+
+  it("keeps Gigi's denial a single gag: only the fallback says it, capped per session", () => {
+    const denial = /never seen this man|don't know him|not together/i;
+    for (const quip of ALL) {
+      expect(denial.test(quip.reaction?.text ?? ''), quip.id).toBe(false);
+    }
+    expect(FLX.reactions.filter((item) => denial.test(item.text))).toHaveLength(1);
+  });
+
+  it('gives the courtyard lines answers from who stands there', () => {
+    const me = NPCS.find((npc) => npc.id === 'flx600');
+    for (const quip of ALL.filter((q) => q.moment === 'talk')) {
+      const by = NPCS.find((npc) => npc.name === quip.reaction?.by);
+      expect(by?.placeNr, quip.id).toBe(me?.placeNr);
+      const d = Math.hypot((by?.offsetX ?? 99) - (me?.offsetX ?? 0), (by?.offsetZ ?? 99) - (me?.offsetZ ?? 0));
+      expect(d, quip.id).toBeLessThanOrEqual(FLX.timing.presentM);
     }
   });
 

@@ -520,10 +520,16 @@ export async function createGame(
       .sort((p, q) => p.d - q.d)
       .map((item) => NPCS.find((def) => def.id === item.npc.id)?.name ?? item.npc.id);
   }
+  /** flx600 hook: counts his lines; a reaction still waiting when the next line comes is dropped. */
+  let flxLineNr = 0;
   /** flx600 hook: the reaction to a talk line, in the subtitles after reactS. */
   function sayFlxReaction(shot: FlxShot): void {
+    const nr = ++flxLineNr;
     const { reaction } = shot;
-    if (reaction) flx.later(shot.reactS, () => story.arrival.say(reaction.by, reaction.text));
+    if (!reaction) return;
+    flx.later(shot.reactS, () => {
+      if (nr === flxLineNr) story.arrival.say(reaction.by, reaction.text);
+    });
   }
   /** flx600 hook: an unprompted quip and its reaction in the subtitles. */
   function sayFlx(shot: FlxShot | null): void {
@@ -649,11 +655,12 @@ export async function createGame(
     onMoment: (id, sayAt) => {
       const shot = flx.moment(id as Parameters<Flx['moment']>[0], { channel: 'feed' });
       if (!shot) return;
-      sayAt(shot.delayS, { who: FLX.name, hops: null, text: shot.line });
+      // One entry pair: the plant's own lines (gm, on air) never land between quip and answer.
       const { reaction } = shot;
-      if (reaction) {
-        sayAt(shot.delayS + shot.reactS, { who: reaction.by, hops: null, text: reaction.text });
-      }
+      sayAt(shot.delayS, [
+        { who: FLX.name, hops: null, text: shot.line },
+        ...(reaction ? [{ who: reaction.by, hops: null, text: reaction.text }] : []),
+      ]);
     },
   });
   flxCanSpeak = () => cinematic === null && !story.scripted() && !hud.menuOpen; // flx600 hook
