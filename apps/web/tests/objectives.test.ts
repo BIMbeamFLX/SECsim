@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { Scene, Sprite, Texture } from 'three';
+import { type Material, type Mesh, Scene, Sprite, Texture } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createKit } from '../src/cinematic/scenes/arrival/kit';
 import {
@@ -244,6 +244,37 @@ describe('door and spawn helpers', () => {
     const town = createBeacon(kit, 'Cowork', flat?.beaconM, flat?.ringM);
     town.update(1, 3000);
     expect(town.object.children.every((child) => child.visible)).toBe(true);
+  });
+
+  it('draws no goal label through walls: every beacon label is depth-tested', () => {
+    const kit = { ...createKit(), canvas: () => new Texture() };
+    for (const def of OBJECTIVES) {
+      const beacon = createBeacon(kit, def.label, def.beaconM, def.ringM);
+      const label = beacon.object.children.find((child) => child instanceof Sprite) as Sprite;
+      expect(label.material.depthTest, def.id).toBe(true);
+      expect(label.material.depthWrite, def.id).toBe(false);
+      expect(label.position.y, def.id).toBeCloseTo(beacon.plateHeightM);
+      beacon.object.traverse((child) => {
+        const material = (child as Mesh).material as Material | undefined;
+        if (material) expect(material.depthTest, `${def.id} ${child.name}`).toBe(true);
+      });
+    }
+  });
+
+  it('hides the goal label while its line of sight is blocked, the column stays', () => {
+    const kit = { ...createKit(), canvas: () => new Texture() };
+    const flat = OBJECTIVES.find((def) => def.id === 'ride-to-flat');
+    const beacon = createBeacon(kit, 'Your flat', flat?.beaconM, flat?.ringM);
+    const label = beacon.object.children.find((child) => child instanceof Sprite) as Sprite;
+    const column = beacon.object.children.find((child) => child.name === 'goal-beacon-column');
+    beacon.update(1, 800, 0);
+    expect(label.visible).toBe(false);
+    expect(column?.visible).toBe(true);
+    beacon.update(1, 800, 0.5);
+    expect(label.visible).toBe(true);
+    expect(label.material.opacity).toBeCloseTo(0.5);
+    beacon.update(1, 800);
+    expect(label.material.opacity).toBe(1);
   });
 });
 

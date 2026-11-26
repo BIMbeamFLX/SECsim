@@ -147,14 +147,21 @@ export function createPalm(kit: Kit, rng: Rng, heightM: number): Group {
   return palm;
 }
 
-/** Goal beacon: a bright column, a ground ring and a name plate that stays readable. */
+/**
+ * Goal beacon: a bright column, a ground ring and a name plate. All three are depth-tested:
+ * walls and buildings hide them (Felix 2026-11-21 and 2026-11-26); the HUD goal chip keeps
+ * pointing the way.
+ */
 export interface Beacon {
   readonly object: Group;
+  /** Height of the name plate above the beacon's foot, metres. */
+  readonly plateHeightM: number;
   /**
    * Pulse; with the camera's horizontal distance the column fades out when close, and a spot
-   * beacon fades out entirely when far (beaconRangeFade).
+   * beacon fades out entirely when far (beaconRangeFade). plateStrength (0..1) scales the name
+   * plate: 0 while the line of sight to it is blocked or labels are hidden.
    */
-  update(elapsedS: number, cameraDistanceM?: number): void;
+  update(elapsedS: number, cameraDistanceM?: number, plateStrength?: number): void;
 }
 
 /** Column strength for a camera distance: gone inside 4 ring radii, full beyond 10. */
@@ -163,7 +170,10 @@ export function beaconFade(distanceM: number, ringM: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/** Beacons at least this tall are town waypoints whose label shows through walls, metres. */
+/**
+ * Beacons at least this tall are town waypoints (flat, cowork): seen from any distance, with
+ * the label high above the roofs. Their label is depth-tested like every other, metres.
+ */
 export const WAYPOINT_HEIGHT_M = 50;
 
 /**
@@ -226,6 +236,7 @@ export function createBeacon(kit: Kit, label: string, heightM = 220, ringM = 6):
     ctx.fillText(label, 256, 52, 480);
   });
   let plate: Sprite | null = null;
+  const plateHeightM = Math.min(heightM * 0.45, 90);
   if (texture) {
     texture.minFilter = LinearFilter;
     texture.generateMipmaps = false;
@@ -235,31 +246,32 @@ export function createBeacon(kit: Kit, label: string, heightM = 220, ringM = 6):
           map: texture,
           transparent: true,
           depthWrite: false,
-          // A spot beacon's label hides behind walls like place labels (Felix, 2026-11-21);
-          // a town waypoint (flat, cowork) stays readable over the roofs.
-          depthTest: heightM < WAYPOINT_HEIGHT_M,
+          // No label shows through walls (Felix, 2026-11-21 and 2026-11-26): a town waypoint
+          // stands high above the roofs instead, and the HUD goal chip points the way.
+          depthTest: true,
           sizeAttenuation: false,
           fog: false,
         }),
       ),
     );
     sprite.scale.set(0.05 * (512 / 112), 0.05, 1);
-    sprite.position.y = Math.min(heightM * 0.45, 90);
+    sprite.position.y = plateHeightM;
     sprite.renderOrder = 4;
     object.add(sprite);
     plate = sprite;
   }
   return {
     object,
-    update(elapsedS: number, cameraDistanceM = Infinity): void {
+    plateHeightM,
+    update(elapsedS: number, cameraDistanceM = Infinity, plateStrength = 1): void {
       const range = beaconRangeFade(cameraDistanceM, heightM);
       const fade = beaconFade(cameraDistanceM, ringM) * range;
       column.uniforms.uOpacity.value = (0.88 + 0.12 * Math.sin(elapsedS * 2.4)) * fade;
       core.visible = fade > 0.01;
       ring.visible = range > 0.01;
       if (plate) {
-        plate.material.opacity = range;
-        plate.visible = range > 0.01;
+        plate.material.opacity = range * plateStrength;
+        plate.visible = plate.material.opacity > 0.01;
       }
       ring.scale.setScalar(1 + 0.08 * Math.sin(elapsedS * 2.4));
     },

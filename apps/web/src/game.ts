@@ -38,6 +38,7 @@ import { createInput, type InputState } from './player/input';
 import { markerGround, nearestWalkable, placeArrival } from './player/shore';
 import { anisotropyFor, raiseAnisotropy } from './render/anisotropy';
 import { createPostPipeline, POST_TIERS, type PostSettings } from './render/post';
+import { SIGHT_MARGIN_M } from './render/sight';
 import { measureObjects, type RenderStats } from './render/stats';
 import { textures } from './render/textures';
 import {
@@ -456,6 +457,8 @@ export async function createGame(
     dropPassenger: () => arrival.dropPassenger(),
     // Beats frame the speaker; look or move input hands the view straight back.
     guide: (pose) => rig.setGuide(pose),
+    sightBlocked: (from, to) => physics.sightBlocked(from, to, SIGHT_MARGIN_M),
+    labelsHidden: () => ctx.labelsHidden === true,
   });
   const arrival = createArrivalTarget({
     scene,

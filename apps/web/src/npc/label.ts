@@ -36,7 +36,10 @@ export function wrapText(text: string, maxChars: number): string[] {
   return lines;
 }
 
-/** Create a text sprite; it is drawn unlit and without tone mapping so it stays legible. */
+/**
+ * Create a text sprite; it is drawn unlit and without tone mapping so it stays legible.
+ * Depth-tested: walls and buildings hide name tags and speech bubbles.
+ */
 export function createTextSprite(text: string, style: TextStyle): TextSprite {
   const canvas = document.createElement('canvas');
   const texture = new CanvasTexture(canvas);
@@ -46,6 +49,7 @@ export function createTextSprite(text: string, style: TextStyle): TextSprite {
   const material = new SpriteMaterial({
     map: texture,
     transparent: true,
+    depthTest: true,
     depthWrite: false,
     toneMapped: false,
     fog: false,

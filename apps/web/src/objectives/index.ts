@@ -7,6 +7,7 @@ import type { PerspectiveCamera, Scene } from 'three';
 import { createKit, type Kit } from '../cinematic/scenes/arrival/kit';
 import { type Beacon, createBeacon } from '../cinematic/scenes/arrival/props';
 import type { NpcSystem } from '../npc/system';
+import { createSightState, type SightPoint, type SightTest, stepSight } from '../render/sight';
 import type { WorldData } from '../world/format';
 import { setSuppressedMarkerLabels } from '../world/layers/markers';
 import { SHOT, STORY } from './data';
@@ -44,6 +45,10 @@ export interface StoryOptions {
   storage?: Storage | null;
   /** Hand a story shot to the camera, or null to give the view back to the player. */
   guide?(pose: ShotPose | null): void;
+  /** Whether the static world blocks the line between two points; hides the goal label. */
+  sightBlocked?: SightTest;
+  /** True while the HUD is hidden: the goal label hides with the other world labels. */
+  labelsHidden?(): boolean;
 }
 
 /** Player state the game passes each frame. */
@@ -126,6 +131,8 @@ export function createStory(options: StoryOptions): Story {
 
   let beacon: Beacon | null = null;
   let beaconKit: Kit | null = null;
+  let beaconSight = createSightState();
+  const plateAt: SightPoint = { x: 0, y: 0, z: 0 };
   let elapsed = 0;
   function hideBeacon(): void {
     beacon?.object.removeFromParent();
@@ -155,6 +162,7 @@ export function createStory(options: StoryOptions): Story {
         beaconKit = createKit();
         beacon = createBeacon(beaconKit, def.label, def.beaconM, def.ringM);
         beacon.object.position.set(at.x, options.heightAt(at.x, at.z), at.z);
+        beaconSight = createSightState();
         scene.add(beacon.object);
       },
       hide: hideBeacon,
@@ -185,8 +193,18 @@ export function createStory(options: StoryOptions): Story {
       view.update(dt);
       door.update(dt);
       if (beacon) {
-        const { x, z } = beacon.object.position;
-        beacon.update(elapsed, Math.hypot(camera.position.x - x, camera.position.z - z));
+        const { x, y, z } = beacon.object.position;
+        plateAt.x = x;
+        plateAt.y = y + beacon.plateHeightM;
+        plateAt.z = z;
+        // The goal label hides behind walls like every label: whole, and without flicker.
+        const blocked = options.sightBlocked?.(camera.position, plateAt) ?? false;
+        const sight = stepSight(beaconSight, blocked, dt);
+        beacon.update(
+          elapsed,
+          Math.hypot(camera.position.x - x, camera.position.z - z),
+          options.labelsHidden?.() ? 0 : sight,
+        );
       }
     },
     objective: () => director.objective(),

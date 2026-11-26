@@ -57,6 +57,16 @@ export interface PhysicsWorld {
     exclude?: RAPIER.Collider,
   ): RayHit | null;
   /**
+   * Whether the static world (terrain, buildings, decks, bridges, walls) blocks the straight
+   * line between two points. Figures, vehicles and lamp posts never block. The line stops
+   * marginM before its end, so the surface a label stands on does not count.
+   */
+  sightBlocked(
+    from: { x: number; y: number; z: number },
+    to: { x: number; y: number; z: number },
+    marginM?: number,
+  ): boolean;
+  /**
    * Height of the walkable ground at (x, z): the terrain, or a bridge deck, pier, pontoon or
    * staircase above it. With yHint only surfaces up to yHint + reachM count, so a figure
    * under a bridge stays on the road below; without it the highest surface wins.
@@ -140,6 +150,11 @@ export function createPhysicsWorld(
     RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC |
     RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC;
   const anyGround = (c: RAPIER.Collider): boolean => decks.has(c.handle) || steps.has(c.handle);
+  const solids = new Set<number>(
+    [terrainCollider, ...buildingColliders, ...wallColliders].map((c) => c.handle),
+  );
+  for (const handle of decks) solids.add(handle);
+  const solid = (c: RAPIER.Collider): boolean => solids.has(c.handle);
   const deckGround = (c: RAPIER.Collider): boolean => decks.has(c.handle);
 
   const physics: PhysicsWorld = {
@@ -159,6 +174,18 @@ export function createPhysicsWorld(
       const ray = new RAPIER.Ray(origin, direction);
       const hit = world.castRay(ray, maxDistance, true, undefined, CAMERA_RAY_GROUPS, exclude);
       return hit ? { distance: hit.timeOfImpact } : null;
+    },
+    sightBlocked(from, to, marginM = 0): boolean {
+      const dx = to.x - from.x;
+      const dy = to.y - from.y;
+      const dz = to.z - from.z;
+      const length = Math.hypot(dx, dy, dz);
+      const reach = length - marginM;
+      if (!(reach > 0)) return false;
+      const ray = new RAPIER.Ray(from, { x: dx / length, y: dy / length, z: dz / length });
+      return (
+        world.castRay(ray, reach, true, undefined, undefined, undefined, undefined, solid) !== null
+      );
     },
     groundBelow(x: number, z: number, yHint?: number, query: GroundQuery = {}): number {
       const terrain = heightAt(grid, x, z);

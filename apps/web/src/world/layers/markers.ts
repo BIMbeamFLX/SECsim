@@ -19,6 +19,13 @@ import {
 } from 'three';
 import { CONFIG } from '../../config';
 import { buildBeamGeometry, createBeamMesh } from '../../render/beam';
+import {
+  createSightState,
+  pickSightTests,
+  SIGHT_MARGIN_M,
+  type SightState,
+  stepSight,
+} from '../../render/sight';
 import { markerGround } from '../../player/shore';
 import type { Layer, WorldContext } from '../context';
 import { placeMarker } from './landmarks/places';
@@ -138,6 +145,15 @@ export function labelLiftM(
     lift = Math.max(lift, base + building.height_m + clearanceM - ground);
   }
   return lift;
+}
+
+/** Whether a plate's rectangle reaches into the frame (NDC), so its sight line is worth a ray. */
+export function labelOnScreen(rect: LabelRect | null): boolean {
+  return (
+    rect !== null &&
+    Math.abs(rect.x) < 1 + rect.halfWidth &&
+    Math.abs(rect.y) < 1 + rect.halfHeight
+  );
 }
 
 /** Screen rectangle of a name plate in NDC: centre, half extents and camera distance. */
@@ -268,7 +284,10 @@ function labelRect(sprite: Sprite, camera: PerspectiveCamera, view: Vector3): La
 /**
  * Mission locations per entry of locations.json: a soft, depth-tested light pillar that fades
  * out while the camera is near and again far away, a ring on the ground for close range, and a
- * name plate that walls and buildings hide (depth-tested, Felix 2026-11-21), lifted clear of the roofs at its axis and sized by distance.
+ * name plate that walls and buildings hide (Felix 2026-11-21): depth-tested, and faded out
+ * whole while the static world blocks the line of sight to it (render/sight.ts), so no plate
+ * shows half or through a wall. It is lifted clear of the roofs at its axis and sized by
+ * distance.
  * The axis stands on open ground in front of the place (placeMarker), never in a building or
  * in the water.
  */
@@ -282,6 +301,8 @@ export function createMarkersLayer(): Layer {
   const labelNrs: number[] = [];
   const axes: { x: number; z: number }[] = [];
   const fades: number[] = [];
+  const sights: SightState[] = [];
+  let sightCursor = 0;
   const view = new Vector3();
   let scene: WorldContext['scene'] | null = null;
   return {
@@ -302,6 +323,7 @@ export function createMarkersLayer(): Layer {
         bases.push({ x: axis.x, y: ground, z: axis.z });
         axes.push(axis);
         fades.push(1);
+        sights.push(createSightState());
 
         const { texture, aspect } = createLabelTexture(`${location.nr}  ${location.name}`);
         const sprite = new Sprite(createLabelMaterial(texture));
@@ -347,7 +369,7 @@ export function createMarkersLayer(): Layer {
       scene = ctx.scene;
       scene.add(group);
     },
-    update(_dt: number, ctx: WorldContext): void {
+    update(dt: number, ctx: WorldContext): void {
       if (!pillars) return;
       const camera = ctx.camera;
       // A goal beacon stands where a suppressed place is: its pillar goes with its label.
@@ -372,14 +394,26 @@ export function createMarkersLayer(): Layer {
         const size = LABEL_SCREEN_HEIGHT * labelScale(camera.position.distanceTo(sprite.position));
         sprite.scale.set(size * aspects[i], size, 1);
       });
+      const rects = labels.map((sprite, i) =>
+        suppressed.includes(labelNrs[i]) ? null : labelRect(sprite, camera, view),
+      );
+      // Line of sight: a few plates per frame, in turn; a plate behind a wall fades out whole
+      // and gives its place on screen to the ones in view.
+      const turn = pickSightTests(rects.map(labelOnScreen), sightCursor);
+      sightCursor = turn.cursor;
+      const blocked: (boolean | null)[] = labels.map(() => null);
+      for (const i of turn.picked) {
+        blocked[i] = ctx.physics.sightBlocked(camera.position, labels[i].position, SIGHT_MARGIN_M);
+      }
+      labels.forEach((sprite, i) => {
+        sprite.material.opacity = stepSight(sights[i], blocked[i], dt);
+      });
       const shown = declutterLabels(
-        labels.map((sprite, i) =>
-          suppressed.includes(labelNrs[i]) ? null : labelRect(sprite, camera, view),
-        ),
+        rects.map((rect, i) => (sights[i].shown || sights[i].opacity > 0 ? rect : null)),
         LABEL_GAP,
       );
       labels.forEach((sprite, i) => {
-        sprite.visible = shown[i];
+        sprite.visible = shown[i] && sprite.material.opacity > 0;
       });
     },
     dispose(): void {
@@ -394,6 +428,7 @@ export function createMarkersLayer(): Layer {
       labelNrs.length = 0;
       axes.length = 0;
       fades.length = 0;
+      sights.length = 0;
       if (pillars) {
         pillars.geometry.dispose();
         pillars.material.dispose();

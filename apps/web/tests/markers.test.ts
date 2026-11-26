@@ -7,6 +7,7 @@ import {
   createLabelMaterial,
   declutterLabels,
   labelLiftM,
+  labelOnScreen,
   labelScale,
   buildPillarGeometry,
   pillarFade,
@@ -148,6 +149,15 @@ describe('name plates', () => {
     expect(material.depthWrite).toBe(false);
     expect(material.sizeAttenuation).toBe(false);
     material.dispose();
+  });
+
+  it('test their line of sight only while they reach into the frame', () => {
+    const rect = { x: 0, y: 0, halfWidth: 0.1, halfHeight: 0.03, distance: 100 };
+    expect(labelOnScreen(rect)).toBe(true);
+    expect(labelOnScreen({ ...rect, x: 1.05 })).toBe(true);
+    expect(labelOnScreen({ ...rect, x: 1.2 })).toBe(false);
+    expect(labelOnScreen({ ...rect, y: -1.1 })).toBe(false);
+    expect(labelOnScreen(null)).toBe(false);
   });
 
   it('are larger near and smaller far, never growing with distance', () => {
