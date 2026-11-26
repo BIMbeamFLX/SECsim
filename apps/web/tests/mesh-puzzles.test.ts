@@ -58,9 +58,9 @@ describe.skipIf(!hasWorld)('mesh holes on the baked world', () => {
         }
       });
 
-      it('is solved at par by the listed solution, in one island', () => {
+      it('is solved at or under par by the listed solution, in one island', () => {
         const net = fresh(hole);
-        expect(hole.parSolution).toHaveLength(hole.par);
+        expect(hole.parSolution.length).toBeLessThanOrEqual(hole.par);
         const results = hole.parSolution.map((id) => plant(net, id));
         expect(results.every((result) => result !== null), `${hole.id}: par solution plants`).toBe(true);
         const state = net.state();
@@ -68,7 +68,7 @@ describe.skipIf(!hasWorld)('mesh holes on the baked world', () => {
         expect(state.complete).toBe(true);
         expect(results.at(-1)?.completed, `${hole.id}: last node completes`).toBe(true);
         expect(state.islands, `${hole.id}: islands`).toHaveLength(1);
-        expect(state.planted).toBe(hole.par);
+        expect(state.planted).toBe(hole.parSolution.length);
       });
 
       it('is not solved by any three of the par nodes', () => {

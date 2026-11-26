@@ -30,6 +30,7 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { FEEL } from './feel.data';
 import type { NodeStatus } from './network';
+import { RULES } from './rules.data';
 import type { SightState, Vec3 } from './sight';
 
 /** One antenna to draw. */
@@ -42,11 +43,11 @@ export interface NodeDraw {
   onPerch: boolean;
 }
 
-/** One string between two points. */
+/** One string between two points; riser is the neutral helper line from the feet to a perch. */
 export interface StringDraw {
   from: Vec3;
   to: Vec3;
-  state: SightState;
+  state: SightState | 'riser';
 }
 
 /** A free perch. */
@@ -59,6 +60,8 @@ export interface PerchDraw {
 export interface CrateDraw {
   at: Vec3;
   stock: number;
+  /** A beacon over the crate shows a new player where the loop starts. */
+  beacon: boolean;
 }
 
 /** A why-not sign in the world. */
@@ -88,6 +91,8 @@ export interface MeshView {
   /** The antenna on the carrier's back; null hides it. */
   setCarried(at: Vec3 | null, heading?: number, wobble?: number): void;
   setDots(points: readonly Vec3[]): void;
+  /** Show new strings for a moment through roofs and walls, so a link seen from below snaps in. */
+  flash(strings: readonly StringDraw[], seconds: number): void;
   /** Roll a ring out from a point. */
   ring(at: Vec3, radiusM: number, seconds: number): void;
   /** Animate the ring; viewport in CSS pixels for the string width. */
@@ -101,9 +106,10 @@ export interface MeshView {
 /** Fixed slots at the start of the box buffer that move per frame. */
 const SLOT = { carried: 0, dots: 2, ghost: 18, static: 22 } as const;
 const DOT_CAP = SLOT.ghost - SLOT.dots;
-const BOX_CAP = SLOT.static + FEEL.nodeCap * 2 + 2 + 40 + 2 * 12;
+const BOX_CAP = SLOT.static + FEEL.nodeCap * 6 + 2 + 40 + 2 * 12;
 const SEGMENT_CAP = FEEL.stringCap * 4;
 const PREVIEW_CAP = 160;
+const FLASH_CAP = 48;
 const SIGN_FONT = '600 34px system-ui, sans-serif';
 
 interface Box {
@@ -132,7 +138,8 @@ function statusColour(status: NodeStatus): number {
 /** Boxes of one antenna: mast and a diamond head; a flipped one droops from its foot. */
 function antennaBoxes(tip: Vec3, baseY: number, colour: number, flipped: boolean, onPerch: boolean): Box[] {
   const length = onPerch ? FEEL.mastM : Math.max(tip.y - baseY, 0.6);
-  const head = FEEL.headM;
+  // A stake is seen from a few metres away, a perch from across the bay.
+  const head = onPerch ? FEEL.headM : FEEL.stakeHeadM;
   if (flipped) {
     // Folded over: the head hangs beside the mount, just above the floor it points at.
     const footY = tip.y - length;
@@ -147,10 +154,22 @@ function antennaBoxes(tip: Vec3, baseY: number, colour: number, flipped: boolean
       { x: tip.x + dx, y: footY + 0.35, z: tip.z, sx: head, sy: head, sz: head, rx: 0.78, ry: 0.78, colour },
     ];
   }
-  return [
-    { x: tip.x, y: tip.y - length / 2, z: tip.z, sx: FEEL.mastWidthM, sy: length, sz: FEEL.mastWidthM, colour: 0x2b2b2b },
+  // A tall stake mast is thicker and banded at every section, so it reads as a mast.
+  const tall = !onPerch && length > FEEL.mastBandFromM;
+  const w = tall ? FEEL.mastTallWidthM : FEEL.mastWidthM;
+  const out: Box[] = [
+    { x: tip.x, y: tip.y - length / 2, z: tip.z, sx: w, sy: length, sz: w, colour: 0x2b2b2b },
     { x: tip.x, y: tip.y, z: tip.z, sx: head, sy: head, sz: head, rx: 0.78, ry: 0.78, colour },
   ];
+  if (tall) {
+    for (let y = baseY + RULES['mount.mastSectionM'].value; y < tip.y - head; y += RULES['mount.mastSectionM'].value) {
+      out.push({ x: tip.x, y, z: tip.z, sx: w * 2.4, sy: 0.14, sz: w * 2.4, colour });
+    }
+    // Feet of the tripod.
+    out.push({ x: tip.x, y: baseY + 0.05, z: tip.z, sx: 1.1, sy: 0.08, sz: 0.12, colour: 0x2b2b2b });
+    out.push({ x: tip.x, y: baseY + 0.05, z: tip.z, sx: 0.12, sy: 0.08, sz: 1.1, colour: 0x2b2b2b });
+  }
+  return out;
 }
 
 function crateBoxes(crate: CrateDraw): Box[] {
@@ -257,8 +276,9 @@ function signTexture(sign: SignDraw): { texture: CanvasTexture; aspect: number }
   return { texture, aspect: canvas.width / canvas.height };
 }
 
-function lineSet(capacity: number, widthPx: number): {
+function lineSet(capacity: number, widthPx: number, xray = false): {
   mesh: LineSegments2;
+  material: LineMaterial;
   write(segments: readonly StringDraw[]): number;
   dispose(): void;
 } {
@@ -272,7 +292,9 @@ function lineSet(capacity: number, widthPx: number): {
     transparent: true,
     opacity: 0.95,
     depthWrite: false,
+    depthTest: !xray,
   });
+  if (xray) material.fog = false;
   const mesh = new LineSegments2(geometry, material);
   mesh.frustumCulled = false;
   mesh.castShadow = false;
@@ -286,6 +308,7 @@ function lineSet(capacity: number, widthPx: number): {
   const colour = new Color();
   return {
     mesh,
+    material,
     write(segments): number {
       const p = positions.data.array;
       const c = colours.data.array;
@@ -297,8 +320,22 @@ function lineSet(capacity: number, widthPx: number): {
         c.set([colour.r, colour.g, colour.b, colour.r, colour.g, colour.b], count * 6);
         count += 1;
       };
+      const lerp = (a: Vec3, b: Vec3, t: number): Vec3 => ({
+        x: a.x + (b.x - a.x) * t,
+        y: a.y + (b.y - a.y) * t,
+        z: a.z + (b.z - a.z) * t,
+      });
       for (const segment of segments) {
         const { from, to } = segment;
+        if (segment.state === 'riser') {
+          // Neutral short dots: a helper, not a link.
+          const length = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
+          const dots = Math.max(4, Math.min(24, Math.round(length / 0.8)));
+          for (let i = 0; i < dots; i += 1) {
+            push(lerp(from, to, i / dots), lerp(from, to, (i + 0.22) / dots), FEEL.colours.riser);
+          }
+          continue;
+        }
         if (segment.state !== 'shaky') {
           push(from, to, segment.state === 'good' ? FEEL.colours.good : FEEL.colours.none);
           continue;
@@ -354,7 +391,7 @@ export function createMeshView(scene: Scene): MeshView {
     side: DoubleSide,
     fog: false,
   });
-  const discs = new InstancedMesh(discGeometry, discMaterial, (FEEL.nodeCap + 1) * 2);
+  const discs = new InstancedMesh(discGeometry, discMaterial, (FEEL.nodeCap + 1) * 2 + 1);
   discs.name = 'mesh-glow';
   discs.frustumCulled = false;
   discs.count = 0;
@@ -364,9 +401,14 @@ export function createMeshView(scene: Scene): MeshView {
   strings.mesh.name = 'mesh-strings';
   const preview = lineSet(PREVIEW_CAP, FEEL.previewPx);
   preview.mesh.name = 'mesh-preview';
-  root.add(strings.mesh, preview.mesh);
+  const flashSet = lineSet(FLASH_CAP, FEEL.flashPx, true);
+  flashSet.mesh.name = 'mesh-flash';
+  flashSet.mesh.renderOrder = 10;
+  root.add(strings.mesh, preview.mesh, flashSet.mesh);
   strings.write([]);
   preview.write([]);
+  flashSet.write([]);
+  let flashState: { t: number; seconds: number } | null = null;
 
   const ringGeometry = new RingGeometry(0.965, 1, 96).rotateX(-Math.PI / 2);
   const ringMaterial = new MeshBasicMaterial({
@@ -433,6 +475,34 @@ export function createMeshView(scene: Scene): MeshView {
   for (let i = 0; i < BOX_CAP; i += 1) boxes.setColorAt(i, colour.setHex(0xffffff));
   flushStatic();
 
+  let lastNodes: readonly NodeDraw[] = [];
+  let beacons: Vec3[] = [];
+
+  /** Halo and beacon of every node on air, then the crate beacon. */
+  function writeGlows(): void {
+    let glow = 0;
+    const put = (x: number, y: number, z: number, sx: number, sy: number): void => {
+      dummy.rotation.set(0, 0, 0);
+      dummy.position.set(x, y, z);
+      dummy.scale.set(sx, sy, sx);
+      dummy.updateMatrix();
+      discs.setMatrixAt(glow, dummy.matrix);
+      glow += 1;
+    };
+    for (const node of lastNodes) {
+      if (node.status !== 'onAir' && node.status !== 'gateway') continue;
+      // A low stake gets a small halo: a big one at head height fills the follow camera.
+      const halo = node.onPerch ? FEEL.glowRadiusM : Math.min(FEEL.glowRadiusM, Math.max(FEEL.glowMinM, (node.tip.y - node.baseY) * 0.4));
+      put(node.tip.x, node.tip.y, node.tip.z, halo, 0.04);
+      put(node.tip.x, node.tip.y + FEEL.beaconM / 2, node.tip.z, FEEL.beaconWidthM, FEEL.beaconM);
+    }
+    for (const at of beacons.slice(0, 1)) {
+      put(at.x, at.y + FEEL.crateBeaconM / 2, at.z, FEEL.crateBeaconWidthM, FEEL.crateBeaconM);
+    }
+    discs.count = glow;
+    discs.instanceMatrix.needsUpdate = true;
+  }
+
   let previewCount = 0;
   let stringCount = 0;
 
@@ -441,22 +511,8 @@ export function createMeshView(scene: Scene): MeshView {
       nodeBoxes = nodes.flatMap((node) =>
         antennaBoxes(node.tip, node.baseY, statusColour(node.status), node.flipped, node.onPerch),
       );
-      let glow = 0;
-      for (const node of nodes) {
-        if (node.status !== 'onAir' && node.status !== 'gateway') continue;
-        dummy.rotation.set(0, 0, 0);
-        dummy.position.set(node.tip.x, node.tip.y, node.tip.z);
-        dummy.scale.set(FEEL.glowRadiusM, 0.04, FEEL.glowRadiusM);
-        dummy.updateMatrix();
-        discs.setMatrixAt(glow, dummy.matrix);
-        dummy.position.set(node.tip.x, node.tip.y + FEEL.beaconM / 2, node.tip.z);
-        dummy.scale.set(FEEL.beaconWidthM, FEEL.beaconM, FEEL.beaconWidthM);
-        dummy.updateMatrix();
-        discs.setMatrixAt(glow + 1, dummy.matrix);
-        glow += 2;
-      }
-      discs.count = glow;
-      discs.instanceMatrix.needsUpdate = true;
+      lastNodes = nodes;
+      writeGlows();
       flushStatic();
     },
     setStrings(list): void {
@@ -475,6 +531,8 @@ export function createMeshView(scene: Scene): MeshView {
     },
     setCrates(crates): void {
       crateList = crates.flatMap(crateBoxes);
+      beacons = crates.filter((crate) => crate.beacon).map((crate) => crate.at);
+      writeGlows();
       flushStatic();
     },
     setPreview(ghost, list): void {
@@ -486,7 +544,8 @@ export function createMeshView(scene: Scene): MeshView {
         writeBox(SLOT.ghost + 1, head);
         if (ghost.foot) {
           // The riser: you stand here, the antenna goes up there.
-          all.push({ from: { ...ghost.foot, y: ghost.foot.y + 1.4 }, to: ghost.tip, state: 'shaky' });
+          const end = { ...ghost.tip, y: ghost.tip.y - FEEL.headM * 0.5 };
+          all.push({ from: { ...ghost.foot, y: ghost.foot.y + 1.4 }, to: end, state: 'riser' });
         }
       } else {
         writeBox(SLOT.ghost, null);
@@ -536,6 +595,11 @@ export function createMeshView(scene: Scene): MeshView {
       boxes.instanceMatrix.needsUpdate = true;
       if (boxes.instanceColor) boxes.instanceColor.needsUpdate = true;
     },
+    flash(list, seconds): void {
+      flashSet.write(list);
+      flashState = list.length > 0 ? { t: 0, seconds } : null;
+      flashSet.material.opacity = 1;
+    },
     ring(at, radiusM, seconds): void {
       ringMesh.position.set(at.x, at.y, at.z);
       ringState = { t: 0, seconds, radiusM };
@@ -544,6 +608,18 @@ export function createMeshView(scene: Scene): MeshView {
     update(dt, viewport): void {
       strings.mesh.material.resolution.set(viewport.width, viewport.height);
       preview.mesh.material.resolution.set(viewport.width, viewport.height);
+      if (flashState) {
+        flashSet.material.resolution.set(viewport.width, viewport.height);
+        flashState.t += dt;
+        const k = flashState.t / flashState.seconds;
+        // Full for the first half, then fade; a quick pulse reads as "just happened".
+        const pulse = 0.75 + 0.25 * Math.cos(flashState.t * 9);
+        flashSet.material.opacity = Math.max(0, Math.min(1, 2 - 2 * k)) * pulse;
+        if (k >= 1) {
+          flashState = null;
+          flashSet.write([]);
+        }
+      }
       if (!ringState) return;
       ringState.t += dt;
       const k = Math.min(ringState.t / ringState.seconds, 1);
@@ -560,7 +636,7 @@ export function createMeshView(scene: Scene): MeshView {
       root.visible = visible;
     },
     stats() {
-      return { drawables: 5 + signSprites.filter((s) => s.visible).length, boxes: boxes.count, strings: stringCount, preview: previewCount };
+      return { drawables: 5 + (flashState ? 1 : 0) + signSprites.filter((s) => s.visible).length, boxes: boxes.count, strings: stringCount, preview: previewCount };
     },
     dispose(): void {
       scene.remove(root);
@@ -570,6 +646,7 @@ export function createMeshView(scene: Scene): MeshView {
       discMaterial.dispose();
       strings.dispose();
       preview.dispose();
+      flashSet.dispose();
       ringGeometry.dispose();
       ringMaterial.dispose();
       for (const sprite of signSprites) sprite.material.dispose();

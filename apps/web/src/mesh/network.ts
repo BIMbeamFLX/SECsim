@@ -104,7 +104,7 @@ export interface PlantResult {
   status: NodeStatus;
   links: NetLink[];
   fails: Fail[];
-  /** The failure worth telling, if the node got no link: the nearest broken line. */
+  /** The failure worth telling, if the node got no link: the line that breaks nearest. */
   why: Fail | null;
   /** Places this change brought on air. */
   newPlaces: string[];
@@ -188,6 +188,11 @@ export function createNetwork(
     const reachM = rules.weakerEnd ? Math.min(a.reachM, b.reachM) : Math.max(a.reachM, b.reachM);
     if (distanceM > reachM * FEEL.farSkipFactor) {
       const t = reachM / distanceM;
+      // The line dies at the first thing it meets: a hill inside the reach is the answer,
+      // not the distance. Only the reachable part is marched, so this stays cheap.
+      const end = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t };
+      const near = sightBetween(a, { ...end, reachM: Infinity }, world, rules);
+      if (near.state === 'none' && near.blockAt) return { ...near, distanceM, reachM, clearance: 0 };
       return {
         state: 'none',
         cause: 'far',
@@ -301,12 +306,10 @@ export function createNetwork(
     }
     fails.set(node.id, mine);
     recompute();
-    const blocked = mine.filter((fail) => fail.cause !== 'far');
-    const allRoofs =
-      blocked.length > 0 &&
-      blocked.every((fail) => fail.cause === 'roof' && fail.nearM <= FEEL.bakeryRadiusM);
+    // Bakery Net is the joke of the two trap perches only; a plain stake behind a roof is
+    // told "That roof." so the joke keeps its surprise.
     const perch = node.perchId ? perchById(hole, node.perchId) : null;
-    if (!linked.has(node.id) && (perch?.trap === true || allRoofs)) bakery.add(node.id);
+    if (!linked.has(node.id) && perch?.trap === true) bakery.add(node.id);
     else bakery.delete(node.id);
     return result(node, before);
   }
@@ -315,7 +318,8 @@ export function createNetwork(
     const mine = fails.get(node.id) ?? [];
     const own = links.filter((link) => link.a === node.id || link.b === node.id);
     const now = placesOnAir();
-    const nearest = [...mine].sort((p, q) => p.distanceM - q.distanceM)[0] ?? null;
+    // The reason worth telling is where a line dies closest to the node.
+    const nearest = [...mine].sort((p, q) => p.nearM - q.nearM || p.distanceM - q.distanceM)[0] ?? null;
     return {
       node,
       status: statusOf(node.id),

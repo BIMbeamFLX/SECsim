@@ -2,12 +2,45 @@
 
 .mesh-chip {
   display: flex;
-  gap: 8px;
-  align-items: center;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
   padding: 7px 14px 7px 10px;
   border-color: rgb(247 147 26 / 55%);
+  color: inherit;
+  font: inherit;
   font-weight: 600;
+  text-align: left;
   white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.mesh-chip:hover,
+.mesh-chip:focus-visible {
+  border-color: var(--ui-orange);
+  outline: none;
+}
+
+.mesh-chip-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.mesh-chip-next {
+  padding-left: 30px;
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-s);
+  font-weight: 400;
+}
+
+.mesh-chip-next:empty {
+  display: none;
+}
+
+.mesh-chip.is-done .mesh-chip-next {
+  color: var(--ui-ink);
 }
 
 .mesh-chip .ui-icon {
@@ -104,6 +137,11 @@
 
 .mesh-card[hidden] {
   display: none;
+}
+
+.mesh-card .mesh-card-next {
+  color: var(--ui-orange);
+  font-weight: 600;
 }
 
 .mesh-card-kicker {

@@ -21,6 +21,9 @@ export const LINES = {
     'first-light': {
       title: 'First Light',
       brief: 'Bring four places on the Bay channel. The cowork antenna already talks. Nobody answers.',
+      /** Said once in the feed when the player first walks the bay. */
+      intro:
+        'First Light: bring four places on the Bay channel. The antenna crate stands in the cowork courtyard.',
     },
   },
   targets: {
@@ -29,21 +32,78 @@ export const LINES = {
     barreirinha: 'Barreirinha',
     monte: 'Monte',
   },
+  /** Perch name, host, and what the host says the first time the player stands there. */
   perches: {
-    'cowork-roof': { name: 'Cowork roof', host: 'the cohort' },
-    'flat-balcony': { name: 'Flat balcony', host: 'your flatmates' },
-    'cathedral-tower': { name: 'Cathedral tower gallery', host: 'the sacristan' },
-    'market-roof': { name: 'Market Hall roof', host: 'the fish hall' },
-    'lurdes-balcony': { name: "Avó Lurdes's balcony", host: 'Avó Lurdes' },
-    'socorro-gallery': { name: 'Socorro church gallery', host: 'the bell ringer' },
-    'barreirinha-terrace': { name: 'Barreirinha terrace rail', host: 'the bar' },
-    'fortress-wall': { name: 'Fortress wall', host: 'the fortress cat' },
-    'mole-lamp': { name: 'Mole head lamp', host: 'the harbour master' },
-    'cablecar-roof': { name: 'Cable car station roof', host: 'the cabin crew' },
-    'monte-rail': { name: 'Monte viewpoint rail', host: 'the toboggan drivers' },
-    'monte-tower': { name: 'Monte church tower', host: 'the Monte sacristan' },
-    'oldtown-courtyard': { name: 'Old Town courtyard', host: 'four neighbours and a lemon tree' },
-    'bakery-alley': { name: 'Bakery alley', host: 'the baker' },
+    'cowork-roof': {
+      name: 'Cowork roof',
+      host: 'the cohort',
+      ask: 'You ask the cohort for the roof. Twelve people say yes in twelve different chats.',
+    },
+    'flat-balcony': {
+      name: 'Flat balcony',
+      host: 'your flatmates',
+      ask: 'Your flatmates say yes. LGTM has already written a balcony policy.',
+    },
+    'cathedral-tower': {
+      name: 'Cathedral tower gallery',
+      host: 'the sacristan',
+      ask: 'The sacristan lets you up the tower. Touch nothing. Fine, except the antenna.',
+    },
+    'market-roof': {
+      name: 'Market Hall roof',
+      host: 'the fish hall',
+      ask: 'The fish hall says yes. The roof smells of tuna. The radio does not mind.',
+    },
+    'lurdes-balcony': {
+      name: "Avó Lurdes's balcony",
+      host: 'Avó Lurdes',
+      ask: 'Avó Lurdes says yes and hands you cake. You did not ask about cake.',
+    },
+    'socorro-gallery': {
+      name: 'Socorro church gallery',
+      host: 'the bell ringer',
+      ask: 'The bell ringer says yes. Be done before noon, or be deaf.',
+    },
+    'barreirinha-terrace': {
+      name: 'Barreirinha terrace rail',
+      host: 'the bar',
+      ask: 'The bar says yes if you order something. You order something.',
+    },
+    'fortress-wall': {
+      name: 'Fortress wall',
+      host: 'the fortress cat',
+      ask: 'The fortress cat looks at you for a long time. You take that as a yes.',
+    },
+    'mole-lamp': {
+      name: 'Mole head lamp',
+      host: 'the harbour master',
+      ask: 'The harbour master says yes. Do not tie a boat to it.',
+    },
+    'cablecar-roof': {
+      name: 'Cable car station roof',
+      host: 'the cabin crew',
+      ask: 'The cabin crew says yes. Every cabin waves on its way up.',
+    },
+    'monte-rail': {
+      name: 'Monte viewpoint rail',
+      host: 'the toboggan drivers',
+      ask: 'The toboggan drivers say yes and offer you a ride down. Later.',
+    },
+    'monte-tower': {
+      name: 'Monte church tower',
+      host: 'the Monte sacristan',
+      ask: 'The Monte sacristan says yes. From up here you will see your whole mesh.',
+    },
+    'oldtown-courtyard': {
+      name: 'Old Town courtyard',
+      host: 'four neighbours and a lemon tree',
+      ask: 'Four neighbours say yes. The lemon tree abstains.',
+    },
+    'bakery-alley': {
+      name: 'Bakery alley',
+      host: 'the baker',
+      ask: 'The baker says yes. The baker says yes to everything. Suspicious.',
+    },
   },
   /** Names of nodes on open ground, in the order they are planted. */
   stakeNames: [
@@ -76,6 +136,19 @@ export const LINES = {
     pickupHold: 'Picking up {node} ...',
     turn: 'R: turn {node} the right way up · Hold X: pick up',
     card: 'Tab: survey card',
+  },
+  /** Words on the sign a working plant gets, by status. */
+  signs: {
+    onAir: 'On air!',
+    island: 'No way home.',
+    outOfHops: 'Too many hops.',
+  },
+  /** Counted words; the code picks one or many. */
+  count: {
+    node: '{n} node',
+    nodes: '{n} nodes',
+    place: '{n} place',
+    places: '{n} places',
   },
   status: {
     gateway: 'gateway',
@@ -136,13 +209,24 @@ export const LINES = {
         'Upside down again. Running with antennas: still a bad idea.',
       ],
     },
+    island: {
+      sign: null,
+      say: [
+        'It talks to its neighbour. Neither of them talks to the cowork.',
+        'Another little island. Lovely weather, no way home.',
+      ],
+    },
     hops: {
       sign: null,
       say: ['Three friends have passed this note along. The fourth refuses.'],
     },
     alone: {
       sign: null,
-      say: ['Alone. Listening to the wall.', 'A network of one. Technically a network.'],
+      say: [
+        'Alone. Listening to the wall.',
+        'A network of one. Technically a network.',
+        'Still alone. It is practising small talk for later.',
+      ],
     },
     power: { sign: 'No power.', say: ['Flat battery. It had a lot to say and no lunch.'] },
     cloud: { sign: 'Cloud.', say: ['The cloud is sitting on it today. The cloud does not care.'] },
@@ -166,13 +250,20 @@ export const LINES = {
     numbers: '{node}: {distance} m, elbow room {clearance}',
   },
   chip: {
-    progress: '{channel}: {onAir} of {places} on air · {nodes} nodes · par {par}',
-    done: '{channel}: on air · {nodes} nodes · par {par}',
+    progress: '{channel}: {onAir} of {places} on air · {nodes} · par {par}',
+    done: '{channel}: on air · {nodes} · par {par}',
     carrying: 'carrying 1',
+    /** The next step under the chip; the chip opens the survey card. */
+    next: {
+      crate: 'Next: an antenna from the crate in the cowork courtyard',
+      aim: 'Next: carry it somewhere high, hold Q',
+      places: 'Next: {places} still dark · Tab: survey card',
+      free: 'Free build · Tab: survey card',
+    },
   },
   gm: {
     reached: 'gm reached {reached} of {total} nodes.',
-    one: 'gm reached 1 of 1 nodes. A network of one. Very sovereign.',
+    one: 'gm. Nobody answers. A network of one. Very sovereign.',
     all: 'gm reached {total} of {total} nodes. Everybody says it back.',
     budget: 'gm reached {reached} of {total} nodes. Three friends passed it along. The fourth refuses.',
   },
@@ -181,6 +272,10 @@ export const LINES = {
       name: 'Avó Lurdes',
       join: 'Forty years, no battery, no update. You call it a mesh. I call it Tuesday.',
       done: 'Huh.',
+    },
+    lgtm: {
+      name: "LGTM, BrainOrb's agent",
+      done: 'LGTM. Shipped. I would like to take credit.',
     },
     bitblitboi: {
       name: 'BitBlitBoi',
@@ -196,9 +291,11 @@ export const LINES = {
     freeBuild: 'Free build: the cowork crate refills forever. Go make it weird.',
   },
   stickers: {
+    under: 'Hill Whisperer',
     par: 'Certified Hill Enjoyer',
     over: 'Antenna Farmer',
-    parNote: 'On par. The hills did the work.',
+    underNote: '{under} under par. The hills did the work.',
+    parNote: 'On par. One friend more than the hills needed.',
     overNote: '{over} over par. Farmer nods.',
   },
   card: {
@@ -207,7 +304,7 @@ export const LINES = {
     onAir: 'on air',
     dark: 'dark',
     network: 'Network',
-    nodes: '{nodes} nodes planted · par {par} · crate {crate}',
+    nodes: '{nodes} planted · par {par} · the cowork crate never runs out',
     lastWhy: 'Last why-not',
     noWhy: 'Nothing has failed yet. Suspicious.',
     keys: 'E take · hold Q aim · R mast or turn · hold X pick up · B say gm · Tab close',
@@ -258,7 +355,6 @@ export const LINES = {
     'loss.buildingsBlock': { say: 'Houses block. Fully.', term: 'Building penetration loss' },
     'loss.forestFactor': { say: 'Wet forest eats signal.', term: 'Foliage loss' },
     'loss.cloudRadioPenalty': { say: 'The cloud hides the view, not the radio.', term: 'Cloud and rain fade' },
-    'loss.seaWaterBlocks': { say: 'Radio does not swim.', term: 'Attenuation in sea water' },
     'hops.budget': {
       say: 'A message is passed along this many times. Then the friends refuse.',
       term: 'Hop limit',

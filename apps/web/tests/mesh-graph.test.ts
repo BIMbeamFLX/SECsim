@@ -148,7 +148,7 @@ describe('network', () => {
     expect(net.hopsOf(behind!.node.id)).toBe(2);
   });
 
-  it('a trap perch becomes a Bakery Net, and so does a stake walled in by roofs', () => {
+  it('a trap perch becomes a Bakery Net; a stake walled in by roofs is told "That roof."', () => {
     const net = createNetwork(TOY, toyWorld);
     net.plantNode({ x: 0, z: 0, perchId: 'east-roof' }, 0, 'foot');
     const trap = net.plantNode({ x: 0, z: 0, perchId: 'yard' }, 0, 'foot');
@@ -158,8 +158,8 @@ describe('network', () => {
     expect(nodeName(trap!.node, true)).toBe(LINES.bakeryName);
     net.pickUp(trap!.node.id);
     const stake = net.plantNode({ x: 602, z: 301 }, 0, 'foot');
-    expect(stake?.status).toBe('bakery');
-    expect(stake?.fails.every((fail) => fail.cause !== 'roof' || fail.nearM <= 40)).toBe(true);
+    expect(stake?.status).toBe('alone');
+    expect(whyOf(stake!)).toBe('roof');
   });
 
   it('a flipped node links to nothing until it is turned', () => {
@@ -227,15 +227,22 @@ describe('reactions', () => {
     const failLines = reactions(trap, memory, null).map(formatFeed);
     expect(failLines[0]).toBe('It hears the bakery. Only the bakery.');
     expect(failLines).toContain('BitBlitBoi: “It is not the antenna. It is never the antenna. ... It was the antenna.”');
-    const street = [1, 2].map((i) => reactions(net.plantNode({ x: 100 * i, z: 900 }, 0, 'foot')!, memory, null).map(formatFeed));
-    expect(street.flat()).toContain('Shadrach: “You built a very long extension cord.”');
+    // Street stakes that get no string make no cord.
+    const lonely = [1, 2, 3].map((i) => reactions(net.plantNode({ x: 100 * i, z: 900 + 900 * i }, 0, 'foot')!, memory, null).map(formatFeed));
+    expect(lonely.flat().join(' ')).not.toMatch(/Shadrach/);
+    // Three street stakes in a row, each with a string: an extension cord.
+    const street = [1, 2, 3].map((i) => reactions(net.plantNode({ x: 100 * i, z: 300 }, 0, 'foot')!, memory, net.hopsOf('n1')).map(formatFeed));
+    expect(street[1].join(' ')).not.toMatch(/Shadrach/);
+    expect(street[2]).toContain('Shadrach: “You built a very long extension cord.”');
     // Nothing fires twice.
-    const again = reactions(net.plantNode({ x: 300, z: 900 }, 0, 'foot')!, memory, null).map(formatFeed);
+    const again = reactions(net.plantNode({ x: 400, z: 300 }, 0, 'foot')!, memory, null).map(formatFeed);
     expect(again.join(' ')).not.toMatch(/Shadrach|BitBlitBoi|Lurdes/);
   });
 
   it('a lonely gm is a network of one', () => {
-    expect(gmLine(1, 1, false)).toBe('gm reached 1 of 1 nodes. A network of one. Very sovereign.');
+    expect(gmLine(1, 1, false)).toBe('gm. Nobody answers. A network of one. Very sovereign.');
+    // Also next to other nodes: a lone Bakery Net hears only itself.
+    expect(gmLine(1, 7, false)).toBe(LINES.gm.one);
     expect(gmLine(5, 6, false)).toBe('gm reached 5 of 6 nodes.');
   });
 });

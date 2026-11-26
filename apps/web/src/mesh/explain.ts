@@ -25,6 +25,7 @@ export function whyOf(result: PlantResult): WhyId | null {
     return cause === 'hill' || cause === 'roof' || cause === 'far' ? cause : 'alone';
   }
   if (result.status === 'outOfHops') return 'hops';
+  if (result.status === 'island') return 'island';
   if (result.links.every((link) => link.state === 'shaky')) {
     return result.links.some((link) => link.cause === 'skim') ? 'skim' : 'edge';
   }
@@ -42,6 +43,22 @@ export function sentenceOf(why: WhyId, repeat = 0): string {
   return say[Math.min(Math.max(repeat, 0), say.length - 1)];
 }
 
+/** The variant for this repeat, or null once every variant has been said: the feed never repeats. */
+export function freshSentence(why: WhyId, repeat: number): string | null {
+  const say = LINES.why[why].say;
+  return repeat >= 0 && repeat < say.length ? say[repeat] : null;
+}
+
+/** "1 node", "3 nodes". */
+export function nodeCount(n: number): string {
+  return fill(n === 1 ? LINES.count.node : LINES.count.nodes, { n });
+}
+
+/** "1 place", "3 places". */
+export function placeCount(n: number): string {
+  return fill(n === 1 ? LINES.count.place : LINES.count.places, { n });
+}
+
 /** Display name of a node: its perch, its stake name, or what it became. */
 export function nodeName(node: MeshNode, bakery = false): string {
   if (node.seed) return LINES.gatewayName;
@@ -57,7 +74,7 @@ export function nodeName(node: MeshNode, bakery = false): string {
 export interface Memory {
   /** Ids of lines that have fired. */
   fired: string[];
-  /** Street-level nodes planted in a row. */
+  /** Street-level nodes planted in a row that each got a string. */
   streetRun: number;
   /** How often each why-not was told, for the variants. */
   told: Partial<Record<WhyId, number>>;
@@ -85,7 +102,8 @@ export function reactions(result: PlantResult, memory: Memory, hops: number | nu
   if (why) {
     const repeat = memory.told[why] ?? 0;
     memory.told[why] = repeat + 1;
-    out.push({ who: null, hops: null, text: sentenceOf(why, repeat) });
+    const text = freshSentence(why, repeat);
+    if (text) out.push({ who: null, hops: null, text });
   }
   if (result.status === 'onAir') {
     const first = hops === 1 && once(memory, 'gateway-answered');
@@ -104,7 +122,9 @@ export function reactions(result: PlantResult, memory: Memory, hops: number | nu
       out.push({ who: LINES.npc.lurdes.name, hops, text: LINES.npc.lurdes.join });
     }
   }
-  memory.streetRun = result.node.reachClass === 'street' ? memory.streetRun + 1 : 0;
+  // An extension cord needs a cord: only street nodes that got a string count.
+  if (result.node.reachClass !== 'street') memory.streetRun = 0;
+  else if (!failed) memory.streetRun += 1;
   if (memory.streetRun >= FEEL.streetRun && once(memory, 'shadrach-street-run')) {
     out.push({ who: LINES.npc.shadrach.name, hops: null, text: LINES.npc.shadrach.streetRun });
   }
@@ -122,7 +142,7 @@ export function formatFeed(entry: FeedEntry): string {
 
 /** The line a gm broadcast ends with. */
 export function gmLine(reached: number, total: number, cutByBudget: boolean): string {
-  if (total <= 1) return LINES.gm.one;
+  if (reached <= 1) return LINES.gm.one;
   if (reached >= total) return fill(LINES.gm.all, { total });
   return fill(cutByBudget ? LINES.gm.budget : LINES.gm.reached, { reached, total });
 }

@@ -97,7 +97,8 @@ lock-in or a cinematic is active. On the scooter `Q` does nothing: stop, hop off
   viewpoint railing. A perch belongs to a host. Open ground works too, at stake height.
 - **Nodes.** One instanced mesh from the existing `cowork-tech/lora_antenna` build. Blinks once
   per packet. Hangs when upside down.
-- **Chip.** One HUD chip: "Bay channel: 2 of 4 on air · 5 nodes · par 5".
+- **Chip.** One HUD chip: "Bay channel: 2 of 4 on air · 5 nodes · par 6", with the next step
+  under it. A click on the chip opens the survey card.
 - **Channel feed.** Three fading lines in the notice slot. Sender and hop count on every line.
   This is where jokes land.
 
@@ -164,12 +165,20 @@ Design bets that felix-bot must confirm, each one flag in the data file:
 
 ```ts
 type Confidence = 'placeholder' | 'rule-of-thumb' | 'felix-bot' | 'measured';
-interface Rule<T> { value: T; unit: string; source: string; confidence: Confidence; note?: string }
+interface Rule<T> {
+  value: T; unit: string;
+  source: string;   // for felix-bot and these docs; never shown
+  basis: string;    // player words, the notebook's Source column ("game tuning", "Meshtastic default")
+  confidence: Confidence;
+  stage: 1 | 2 | 3; // the notebook shows a rule from this delivery stage on
+  note?: string;
+}
 ```
 
-Code reads `value` only. A vitest asserts every entry has a non-empty `source`, and that no
-other file under `mesh/` holds a bare radio distance or height. The Builder notebook prints
-value, unit, source and confidence straight from this file, so it cannot drift.
+Code reads `value` only. A vitest asserts every entry has a non-empty `source` and `basis`, and
+that no other file under `mesh/` holds a bare radio distance or height. The Builder notebook
+prints value, unit, basis and confidence straight from this file, so it cannot drift; it lists
+only the rules of the stages the player has reached (`STAGE_NOW`).
 
 Level numbers (par, crate size, perches, targets) are **not** physics and live in
 `puzzles.data.ts`. felix-bot never touches level design; level design never touches physics.
@@ -204,7 +213,6 @@ A solvability test recomputes every hole against the rules and fails by hole nam
 | `loss.buildingsBlock` | true | flag | simplification |
 | `loss.forestFactor` | 1 (off) | x path length in forest | placeholder; 1.5 proposed for stage 2 |
 | `loss.cloudRadioPenalty` | 0 | share | design bet, placeholder |
-| `loss.seaWaterBlocks` | true | flag | common knowledge; felix-bot to confirm wording |
 | `hops.budget` | 3 | hops | Meshtastic default, from memory, to confirm |
 | `hops.max` | 7 | hops | Meshtastic maximum, from memory, to confirm |
 | `airtime.dutyCyclePct` | 1 | % | EU 868 sub-band rule, from memory, to confirm per sub-band |
@@ -311,7 +319,7 @@ Taking one back makes half the city go dark. Putting it back is the solution.
 Self-irony only. Speakers are roster characters, invented figures or the nodes themselves.
 Gigi's lines need his release [F]. Pablo stays a placeholder host. No real companies or people.
 
-1. HUD, first lonely `B`: "gm reached 1 of 1 nodes. A network of one. Very sovereign."
+1. HUD, first lonely `B`: "gm. Nobody answers. A network of one. Very sovereign."
 2. Every node's first packet, always: "gm."
 3. Avó Lurdes: "Forty years, no battery, no update. You call it a mesh. I call it Tuesday."
 4. Everyone, deadpan, while a striped tail carries a mast past: "There are no raccoons on
@@ -392,8 +400,9 @@ One agent, one round. Stage 1 only. Playable in the bay today, no week logic.
 
 "First Light". Gateway: the antenna on the cowork roof, already on air. Bring four places on
 air: **Cathedral, Market Hall, Barreirinha, Monte**. A place is on air when a node within 60 m
-of it reaches the gateway inside the hop budget. Crate 6, refill at the cowork, par 5. The
-finished network has at least five nodes and one high point.
+of it reaches the gateway inside the hop budget. Crate 6, refill at the cowork, par 6 (the
+shortest route has five nodes, so a good player finishes one under par). The finished network
+has at least five nodes and one high point.
 
 Geometry from `locations.json` (x, z, ground): cowork 174, 728, 59 m; Cathedral 635, 971, 27 m;
 Market Hall 1051, 918, 21 m; Barreirinha 1656, 1098, 17 m; Monte 1174, −2107, 586 m. Cowork to
@@ -435,24 +444,26 @@ then fixes perches, crate and par. If the par cannot be met, perches move, not t
 
 ### Two funny failures (plus one)
 
-- **Bakery Net.** A node in the courtyard or alley trap, or any node whose every string dies on
-  a roof within 40 m: sign "Too low.", feed "It hears the bakery. Only the bakery." The node
-  stays live, renamed "Bakery Net", grey glow.
+- **Bakery Net.** A node on the courtyard or alley trap perch: sign "Too low.", feed "It hears
+  the bakery. Only the bakery." The node stays live, renamed "Bakery Net", grey glow. A plain
+  stake behind a house is told "That roof." instead, so the joke keeps its surprise.
 - **Upside down.** Releasing `Q` while moving faster than a walk plants the antenna upside
   down. It droops, links to nothing, sign "Upside down.", feed "The antenna points at the
   floor. The floor has nothing to say." `R` at the node turns it over and the strings snap in.
-- **Network of one.** `B` with no links: "gm reached 1 of 1 nodes. A network of one. Very
-  sovereign."
+- **Network of one.** `B` from a node that reaches nobody, however many nodes stand elsewhere:
+  "gm. Nobody answers. A network of one. Very sovereign."
 
 Neither blocks. Both are deterministic, so they are tests.
 
 ### Three NPC lines (feed, by name; no NPC models needed)
 
 - Avó Lurdes, when her balcony joins: "Forty years, no battery, no update. You call it a mesh.
-  I call it Tuesday." When Monte joins and the bay lights up: "Huh."
+  I call it Tuesday." When the bay lights up and her balcony carried it: "Huh." Without her
+  the punchline goes to BrainOrb's agent: "LGTM. Shipped. I would like to take credit."
 - BitBlitBoi, on the first failed plant: "It is not the antenna. It is never the antenna. ...
   It was the antenna."
-- Shadrach, on three street-level nodes in a row: "You built a very long extension cord."
+- Shadrach, on three street-level nodes in a row that each got a string: "You built a very
+  long extension cord." Isolated stakes make no cord.
 
 ### Builder notebook page
 
@@ -609,9 +620,10 @@ The survey ran before any perch was fixed. It shaped the hole in three ways.
    5 m); the convent wall and the cowork house block every line. The first node therefore goes
    on the cowork roof, and the feed says so: "The cowork antenna has talked to itself for
    weeks. Now somebody answers." This matches the W1 joke of the design.
-2. **Par 5 is the minimum.** Cowork roof, Cathedral tower, Market Hall roof, Socorro church
-   gallery, Monte church tower. Four nodes cannot do it (four places plus the relay on the
-   cowork roof). "Under par" does not exist in this hole; par gives the Hill Enjoyer sticker.
+2. **Five is the minimum, par is 6.** Cowork roof, Cathedral tower, Market Hall roof, Socorro
+   church gallery, Monte church tower. Four nodes cannot do it (four places plus the relay on
+   the cowork roof). The five-node route earns "Hill Whisperer" (one under par), six earn
+   "Certified Hill Enjoyer", more earn "Antenna Farmer".
 3. **Several routes work.** The Barreirinha terrace hears only the fortress wall (six nodes,
    Antenna Farmer). The Market Hall roof hears the cowork roof only as a shaky string and
    Monte as a solid one. Avó Lurdes's balcony, the mole lamp, the cable car roof, the flat
@@ -631,7 +643,10 @@ does not know, and was checked by standing on it in the headless run.
 | Five marked lines in `game.ts` | Seven marked places in `game.ts` (import, `Game.mesh`, create, update, prompt, debug field, dispose) and three in `debug.ts` (import, type, mapping) | The debug object is built in `debug.ts` from the `Game` interface |
 | Trailer crate with its own model | The trailer crate is logic only | The arrival trailer already shows a crate with antennas (`cinematic/assets/trailer.ts`) |
 | `E` at a crate | `E` at a crate unless a scooter is within its mount radius (2.5 m); then the scooter keeps the key. The trailer crate is reached from behind the trailer | One key, never two reactions; the press is swallowed in the capture phase |
-| Bakery Net: every string dies on a roof within 40 m | Same, decided when the node is planted and kept until it gets a link. Lines cut short as "too far" do not count | Stable and testable |
+| Bakery Net: every string dies on a roof within 40 m | Only the two trap perches. A plain stake walled in by houses is "That roof." | Fix round: the rule fired on almost every street stake in town and wore the joke out within a minute |
+| Feed lines with two weaker variants, never repeated | Every why-not has two or three variants; once all are said, only the sign speaks | The feed never repeats a line in a session |
+| Host is asked with `E` | The host answers in the feed the first time the player stands at a perch foot (one line per perch, `LINES.perches[id].ask`) | No extra key; every host says yes in their own way |
+| Coverage glow disc | Plus, after every working plant, its new strings show through roofs and walls for 3.2 s (one extra line draw call while it shows), a dotted riser from the planter's feet up to a perch, and an "On air!" sign over the planter's head | From street level a roof antenna is out of sight; the link has to snap in where the player stands |
 | Preview sentence in the feed | One sentence when the answer changes while aiming, not one per tick | 5 Hz of text is noise |
 | Mesh keys never during a story beat | Blocked during cinematic, minigame, lock-in and menu; not during a story beat | A beat is a subtitle while the player walks; the keys do not collide with it |
 | File list of section 12 | Plus `network.ts`: the pure model (nodes, links, status, places on air) between `graph.ts` and `index.ts` | Keeps `index.ts` to input and effects; the solvability test uses it |
@@ -639,8 +654,19 @@ does not know, and was checked by standing on it in the headless run.
 Sight sampling: the line is marched at `sight.roofStepM` (4 m); terrain is read at every
 `sight.sampleStepM` (8 m, the grid cell) and at every sample that lies under a roof. The house
 an antenna stands on does not block its own line (tip at or above that roof). Pairs further
-apart than 1.5 reaches are answered "too far" without marching (`feel.data.ts`
-`farSkipFactor`).
+apart than 1.5 reaches march only the part inside the reach: a hill or roof there is the answer
+("the line dies at the first thing it meets"), otherwise "too far" (`feel.data.ts`
+`farSkipFactor`). The why-not of a node is the line that breaks nearest to it.
+
+Fix round after the playtest review: a stake goes 2.4 m ahead of the feet in the direction the
+camera looks (never between camera and figure), has a smaller head (0.42 m) and halo; a stake
+mast of more than one section is thicker, banded per section and stands on tripod feet. The
+riser while aiming at a perch is a neutral dotted line, not a dashed yellow "shaky" string. The
+First Light brief goes to the feed after the player's first steps; the cowork crate carries a
+beacon until the first antenna stands; the key strip shows `Tab`, the Esc menu lists the
+antenna keys, and the free prompt line says "Tab: survey card" until the card was opened once.
+Two linked trap nodes (an island) say "It talks to its neighbour. Neither of them talks to the
+cowork."
 
 ### Budget, measured headless (RTX, medium tier, 1600 x 900; Felix judges on the iGPU)
 
@@ -654,7 +680,8 @@ apart than 1.5 reaches are answered "too far" without marching (`feel.data.ts`
 ### Open after the slice
 
 - Default on or `?mesh=1` (Felix). The chip shows from the first second after the intro.
-- Hosts are names in the feed; no host is asked for a roof yet.
+- Packet "puff" for the hop limit, and joke list items 6, 7, 8, 15 to 17, 19 and 20, wait for
+  their missions (section 8).
 - Perch tips are heights above ground from the survey; roof shapes of the rendered houses can
   sit a little higher or lower than `height_m`.
 - No sound was heard in the headless run (audio is muted there); the synth needs ears.
@@ -674,12 +701,15 @@ Every entry of `RULES` has this shape:
 
 ```ts
 'range.roof': { value: 4000, unit: 'm', source: 'game feel, not measured; awaiting felix-bot',
-                confidence: 'placeholder' },
+                basis: 'game tuning', confidence: 'placeholder', stage: 1 },
 ```
 
 - `value`: what the code reads. Number, flag, text or list.
 - `unit`: shown in the Builder notebook.
-- `source`: one line; shown to the player in the notebook, so no internal names in it.
+- `source`: one line for felix-bot and these docs; never shown to the player.
+- `basis`: two or three player words for the notebook's Source column ("game tuning",
+  "Meshtastic default", "EU radio rules"). No internal names, no to-dos.
+- `stage`: the delivery stage the rule belongs to; the notebook hides later stages.
 - `confidence`: `placeholder` (game tuning), `rule-of-thumb` (remembered, unverified),
   `felix-bot` (confirmed by felix-bot), `measured` (measured on the hardware, or a fact of our
   own data).
@@ -702,9 +732,9 @@ To correct a value: change `value`, write the source line, set `confidence` to `
 | `sight.sampleStepM`, `sight.roofStepM` | Sampling; our data, not radio |
 | `sight.earthBulge`, `sight.earthK` | Earth curvature, off; for the sea stage |
 | `loss.buildingsBlock` | Whether houses block |
-| `loss.forestFactor`, `loss.cloudRadioPenalty`, `loss.seaWaterBlocks` | Stage 2 and 3, not read yet |
+| `loss.forestFactor`, `loss.cloudRadioPenalty` | Stage 2, not read yet |
 | `hops.budget`, `hops.max` | Hop limit of the flood |
-| `airtime.*`, `power.*`, `drone.*`, `sea.*`, `cloud.*` | Stage 2 and 3, not read yet; the numbers already show in the notebook |
+| `airtime.*`, `power.*`, `drone.*`, `sea.*`, `cloud.*` | Stage 2 and 3, not read yet; hidden in the notebook until that stage |
 | `band.label`, `preset.label`, `failure.causes` | Notebook text; add real failure causes to the list |
 
 ### What `docs/MESH-REALITY.md` should look like
@@ -725,8 +755,8 @@ Rules for the findings:
   reach, houses block fully), and the notebook sentences in `lines.data.ts` (`notebook`) are
   everyday pictures that must not be false.
 - Real terms go to the `term` column of `LINES.notebook`, never into world dialogue.
-- The `source` line is printed in the notebook. Keep stage 4 and internal programme names out
-  of it; see section 14.
+- The `basis` words are printed in the notebook, the `source` line is not. Keep stage 4 and
+  internal programme names out of both; see section 14.
 
 ### After a correction
 

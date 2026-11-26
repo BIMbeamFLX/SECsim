@@ -643,15 +643,16 @@ places of the bay on the channel. Pure and tested: `sight.ts` (line of sight bet
 points against the height grid and `roofs.ts`, a bucketed roof index with heights), `graph.ts`
 (hops, islands, flood, `survivesLossOfAny`, `coverageAt`), `network.ts` (nodes, links, status,
 places on air; `plantNode` is the only way a node enters), `explain.ts` (why-not, feed lines),
-`store.ts` (`secsim.mesh.v1`). Data: `rules.data.ts` is the only file with radio numbers (value,
-unit, source, confidence; felix-bot corrects them there), `puzzles.data.ts` the hole (gateway,
-targets, perches, par), `feel.data.ts` timings and caps, `lines.data.ts` every text.
-`view.ts` draws in six draw calls (instanced boxes, glow, strings and preview as
-`LineSegments2`, ring, sign sprites; unlit, no shadows), `audio.ts` is a WebAudio synth on the
-game's mute switch, `hud.ts` the chip, the feed and the survey card with the Builder notebook
-generated from the rules. `index.ts` owns the keys (capture phase; E only when no scooter is in
-mount reach) and runs sight tests on events and on the 5 Hz preview tick, never per frame.
-Hooks in `game.ts` and `debug.ts` are marked `// mesh hook`.
+`store.ts` (`secsim.mesh.v1`). Data: `rules.data.ts` is the only file with radio numbers
+(value, unit, source, player basis, confidence, stage; felix-bot corrects them there),
+`puzzles.data.ts` the hole (gateway, targets, perches, par), `feel.data.ts` timings and caps,
+`lines.data.ts` every text. `view.ts` draws in six draw calls, seven for 3 s after a plant
+(instanced boxes, glow, strings, preview and the x-ray flash of new strings as `LineSegments2`,
+ring, sign sprites; unlit, no shadows), `audio.ts` is a WebAudio synth on the game's mute
+switch, `hud.ts` the chip, the feed and the survey card with the Builder notebook generated
+from the rules. `index.ts` owns the keys (capture phase; E only when no scooter is in mount
+reach) and runs sight tests on events and on the 5 Hz preview tick, never per frame. Hooks in
+`game.ts` and `debug.ts` are marked `// mesh hook`.
 
 ## Lock-in (`src/lockin`)
 

@@ -511,6 +511,7 @@ export async function createGame(
     muted: () => minigames.muted,
     blocked: () => cinematic !== null || minigames.active || lockin.active || hud.menuOpen,
     hidden: () => cinematic !== null,
+    viewForward: () => rig.forward(),
   });
   if (options.photo) rig.setPhoto(options.photo);
   const viewDirection = new Vector3();

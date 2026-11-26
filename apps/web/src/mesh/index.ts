@@ -17,8 +17,10 @@ import {
   createMemory,
   type FeedEntry,
   formatFeed,
+  freshSentence,
   gmLine,
   nodeName,
+  placeCount,
   reactions,
   sentenceOf,
   signOf,
@@ -72,6 +74,8 @@ export interface MeshPorts {
   blocked(): boolean;
   /** True while the world shows a cinematic: the mesh objects hide. */
   hidden?(): boolean;
+  /** Where the camera looks, flat unit vector; a stake goes in that way, off the camera. */
+  viewForward?(): { x: number; z: number };
   /** Query string; default the page's. */
   search?: string;
 }
@@ -183,6 +187,9 @@ export function createMesh(ports: MeshPorts): Mesh {
   const audio = createMeshAudio(ports.muted);
   let numbers = readStored(MESH_NUMBERS_KEY) === '1';
   const hud = createMeshHud(ports.container, (on) => setNumbers(on));
+  hud.onChip(() => {
+    if (!ports.blocked()) toggleCard();
+  });
 
   const saved: Saved = parseSave(readStored(MESH_SAVE_KEY), hole.id);
   restoreNodes(net, saved.nodes);
@@ -215,6 +222,8 @@ export function createMesh(ports: MeshPorts): Mesh {
   const crates: StockCarrier[] = [cowork, trailer];
 
   let elapsed = 0;
+  let introSaid = memory.fired.includes('intro');
+  let introFrom: { x: number; z: number } | null = null;
   let aiming = false;
   let sections = 0;
   let previewAt: { x: number; z: number; sections: number; perch: string | null } | null = null;
@@ -243,6 +252,13 @@ export function createMesh(ports: MeshPorts): Mesh {
 
   function say(entry: FeedEntry): void {
     hud.feed(formatFeed(entry), entry.who !== null);
+  }
+
+  /** True the first time an id is asked for, in this save. */
+  function firstTime(id: string): boolean {
+    if (memory.fired.includes(id)) return false;
+    memory.fired.push(id);
+    return true;
   }
 
   function persist(): void {
@@ -288,10 +304,21 @@ export function createMesh(ports: MeshPorts): Mesh {
           trap: perch.trap === true,
         })),
     );
-    view.setCrates([{ at: coworkAt, stock: cowork.stock() }]);
-    hud.setChip(chipText(state, done), done, hands.stock() > 0);
+    // The crate glows until the first antenna stands: that is where the loop starts.
+    const beacon = !done && state.planted === 0 && hands.stock() === 0;
+    view.setCrates([{ at: coworkAt, stock: cowork.stock(), beacon }]);
+    hud.setChip(chipText(state, done), nextStep(state), done, hands.stock() > 0);
     promptDirty = true;
     scanAt = null;
+  }
+
+  /** The next step under the chip, in a few words. */
+  function nextStep(state: NetState): string {
+    const next = LINES.chip.next;
+    if (done) return next.free;
+    if (hands.stock() > 0) return next.aim;
+    if (state.planted === 0) return next.crate;
+    return fill(next.places, { places: placeCount(state.targets.length - state.placesOnAir) });
   }
 
   function signFor(why: WhyId, at: Vec3): SignDraw | null {
@@ -332,7 +359,7 @@ export function createMesh(ports: MeshPorts): Mesh {
   function payoff(): void {
     done = true;
     const state = net.state();
-    sticker = state.planted <= hole.par ? 'par' : 'over';
+    sticker = state.planted < hole.par ? 'under' : state.planted === hole.par ? 'par' : 'over';
     const gateway = net.tipOf(hole.gateway.id) as Vec3;
     view.ring(gateway, FEEL.payoffRingM, FEEL.payoffRingS);
     // Every string once, in hop order, ending on the longest and lowest.
@@ -342,12 +369,14 @@ export function createMesh(ports: MeshPorts): Mesh {
     later(0.6, () => send(hole.gateway.id));
     later(1.2, () => {
       say({ who: null, hops: null, text: LINES.payoff.done });
-      const over = state.planted - hole.par;
-      const name = sticker === 'par' ? LINES.stickers.par : LINES.stickers.over;
-      const note = sticker === 'par' ? LINES.stickers.parNote : fill(LINES.stickers.overNote, { over });
-      hud.stamp(name, note);
+      const shown = stickerText(state.planted);
+      if (shown) hud.stamp(shown.name, shown.note);
     });
-    later(3.2, () => say({ who: LINES.npc.lurdes.name, hops: null, text: LINES.npc.lurdes.done }));
+    // The punchline belongs to someone the player has met: Avó Lurdes if her balcony carried
+    // the channel, otherwise the flatmates' over-eager agent.
+    const lurdes = memory.fired.includes('lurdes-join');
+    const punch = lurdes ? LINES.npc.lurdes : LINES.npc.lgtm;
+    later(3.2, () => say({ who: punch.name, hops: null, text: punch.done }));
     later(6.5, () => say({ who: null, hops: null, text: LINES.payoff.freeBuild }));
   }
 
@@ -379,6 +408,26 @@ export function createMesh(ports: MeshPorts): Mesh {
       say({ who: null, hops: null, text: numberLine(nodeName(result.node), best.distanceM, best.clearance) });
     }
     postSigns = [];
+    const perch = result.node.perchId ? hole.perches.find((item) => item.id === result.node.perchId) : null;
+    if (result.links.length > 0) {
+      // Seen from the street a roof antenna is out of sight: its new strings show through
+      // the houses for a moment, with a dotted riser from the feet up to it and a sign
+      // over the planter's head.
+      const flashed: StringDraw[] = result.links.map((link) => {
+        const other = link.a === result.node.id ? link.b : link.a;
+        return { from: tip, to: net.tipOf(other) as Vec3, state: link.state };
+      });
+      let signAt: Vec3 = { x: tip.x, y: tip.y + 0.4, z: tip.z };
+      if (perch) {
+        const footY = groundAt(perch.foot.x, perch.foot.z);
+        const foot = { x: perch.foot.x, y: footY + 1.4, z: perch.foot.z };
+        flashed.push({ from: foot, to: { ...tip, y: tip.y - FEEL.headM * 0.5 }, state: 'riser' });
+        signAt = { x: perch.foot.x, y: footY + FEEL.perchSignM, z: perch.foot.z };
+      }
+      view.flash(flashed, FEEL.flashS);
+      const word = LINES.signs[result.status as keyof typeof LINES.signs];
+      if (word) postSigns.push({ at: signAt, text: word, kind: 'note' });
+    }
     if (why) {
       const above = { x: tip.x, y: tip.y + 0.4, z: tip.z };
       const blockedAt = result.why && (why === 'hill' || why === 'roof' || why === 'far') ? result.why.blockAt : above;
@@ -395,6 +444,15 @@ export function createMesh(ports: MeshPorts): Mesh {
     refreshView();
     persist();
     return summary(result, sentence);
+  }
+
+  /** Name and note of the sticker for a finished hole with this many antennas. */
+  function stickerText(planted: number): { name: string; note: string } | null {
+    if (!sticker) return null;
+    const s = LINES.stickers;
+    if (sticker === 'under') return { name: s.under, note: fill(s.underNote, { under: Math.max(hole.par - planted, 1) }) };
+    if (sticker === 'par') return { name: s.par, note: s.parNote };
+    return { name: s.over, note: fill(s.overNote, { over: Math.max(planted - hole.par, 1) }) };
   }
 
   function numberLine(name: string, distanceM: number, clearance: number): string {
@@ -485,23 +543,19 @@ export function createMesh(ports: MeshPorts): Mesh {
     return {
       holeId: hole.id as CardModel['holeId'],
       state,
-      crate: hole.crate,
+      next: nextStep(state),
       lastWhy,
-      sticker: sticker
-        ? {
-            name: sticker === 'par' ? LINES.stickers.par : LINES.stickers.over,
-            note:
-              sticker === 'par'
-                ? LINES.stickers.parNote
-                : fill(LINES.stickers.overNote, { over: Math.max(state.planted - hole.par, 1) }),
-          }
-        : null,
+      sticker: stickerText(state.planted),
       numbers,
       linkLines: state.links.map((link) => numberLine(`${name(link.a)} - ${name(link.b)}`, link.distanceM, link.clearance)),
     };
   }
 
   function toggleCard(open = !hud.cardOpen): boolean {
+    if (open && firstTime('card-opened')) {
+      promptDirty = true;
+      persist();
+    }
     if (open) hud.openCard(cardModel());
     else hud.closeCard();
     return hud.cardOpen;
@@ -512,7 +566,16 @@ export function createMesh(ports: MeshPorts): Mesh {
   function aimPoint(): { point: PlantPoint; perch: Perch | null } {
     const perch = near.perch && !perchTaken(near.perch) ? near.perch : null;
     if (perch) return { point: { x: perch.x, z: perch.z, perchId: perch.id }, perch };
-    return { point: { x: pose.x, z: pose.z, groundY: pose.y }, perch: null };
+    // A stake goes in a step ahead, the way the camera looks, so it never stands between the
+    // camera and the figure; against a wall or a step it stays at the feet.
+    const ahead = ports.viewForward?.() ?? { x: Math.sin(pose.heading), z: Math.cos(pose.heading) };
+    const x = pose.x + ahead.x * FEEL.stakeAheadM;
+    const z = pose.z + ahead.z * FEEL.stakeAheadM;
+    const onTerrain = Math.abs(pose.y - groundAt(pose.x, pose.z)) < FEEL.onTerrainM;
+    if (roofs.roofAt(x, z) || (onTerrain && Math.abs(groundAt(x, z) - pose.y) > FEEL.stakeStepM)) {
+      return { point: { x: pose.x, z: pose.z, groundY: pose.y }, perch: null };
+    }
+    return { point: { x, z, groundY: onTerrain ? groundAt(x, z) : pose.y }, perch: null };
   }
 
   function previewNow(): void {
@@ -563,7 +626,8 @@ export function createMesh(ports: MeshPorts): Mesh {
     if (told && told !== previewTold) {
       const repeat = memory.told[told] ?? 0;
       memory.told[told] = repeat + 1;
-      say({ who: null, hops: null, text: sentenceOf(told, repeat) });
+      const text = freshSentence(told, repeat);
+      if (text) say({ who: null, hops: null, text });
     }
     previewTold = told ?? previewTold;
     previewAt = { x: pose.x, z: pose.z, sections: count, perch: perch?.id ?? null };
@@ -635,6 +699,12 @@ export function createMesh(ports: MeshPorts): Mesh {
     }
     near = { crate, perch, node };
     promptDirty = true;
+    // The first visit to a perch asks its host; the host always says yes, in their own way.
+    if (perch && firstTime(`host:${perch.id}`)) {
+      const ask = LINES.perches[perch.id as keyof typeof LINES.perches]?.ask;
+      if (ask) say({ who: null, hops: null, text: ask });
+      persist();
+    }
   }
 
   const perchName = (perch: Perch): string =>
@@ -664,6 +734,8 @@ export function createMesh(ports: MeshPorts): Mesh {
     }
     if (near.node) return fill(p.pickup, { node: nodeLabel });
     if (near.perch && !perchTaken(near.perch)) return p.survey;
+    // Until the player has opened the survey card once, the free prompt line points to it.
+    if (!memory.fired.includes('card-opened')) return p.card;
     return null;
   }
 
@@ -806,7 +878,8 @@ export function createMesh(ports: MeshPorts): Mesh {
           view.setPreview(null, []);
         }
       }
-      if (hands.stock() > 0) {
+      // While aiming the antenna is the ghost out there, not the one on the back.
+      if (hands.stock() > 0 && !aiming) {
         const sway = Math.sin(elapsed * 9) * 0.07 * Math.min(pose.speed / 4, 1.6) + Math.sin(elapsed * 2.3) * 0.02;
         view.setCarried(source.origin(), pose.heading, sway);
       } else {
@@ -817,6 +890,18 @@ export function createMesh(ports: MeshPorts): Mesh {
         if (holdS >= 0) holdS = -1;
         if (promptText !== null) promptDirty = true;
       } else {
+        // The brief waits for the first steps of the player's own, so a greeting does not
+        // swallow it.
+        if (!introSaid) {
+          introFrom ??= { x: pose.x, z: pose.z };
+          if (Math.hypot(pose.x - introFrom.x, pose.z - introFrom.z) > FEEL.introAfterM) {
+            introSaid = true;
+            if (firstTime('intro')) {
+              say({ who: null, hops: null, text: LINES.hole['first-light'].intro });
+              persist();
+            }
+          }
+        }
         // Idle cost: this one distance check.
         if (!scanAt || Math.hypot(pose.x - scanAt.x, pose.z - scanAt.z) > 0.5) scan();
         if (aiming) {

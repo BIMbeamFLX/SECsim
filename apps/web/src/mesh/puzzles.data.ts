@@ -52,7 +52,7 @@ export interface Hole {
   /** Where the antenna crate stands at the cowork. */
   crateAt: { x: number; z: number };
   perches: readonly Perch[];
-  /** A solution at par, as perch ids; the solvability test plants exactly these. */
+  /** The shortest known solution, at or under par, as perch ids; the solvability test plants it. */
   parSolution: readonly string[];
   /** Named points of the tests and the headless checks. */
   probes: Readonly<Record<string, { x: number; z: number }>>;
@@ -73,7 +73,8 @@ export const FIRST_LIGHT: Hole = {
   ],
   targetRadiusM: 60,
   crate: 6,
-  par: 5,
+  // One antenna of slack: the five-antenna route below is one under par.
+  par: 6,
   crateAt: { x: 172.2, z: 726.2 },
   perches: [
     {

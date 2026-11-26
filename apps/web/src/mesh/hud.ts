@@ -7,9 +7,10 @@ import './mesh.css';
 import { icon } from '../ui/icons';
 import { hudSlot } from '../ui/slots';
 import { FEEL } from './feel.data';
+import { nodeCount } from './explain';
 import { fill, LINES } from './lines.data';
 import type { NetState } from './network';
-import { type Confidence, RULE_KEYS, type RuleKey, RULES } from './rules.data';
+import { type Confidence, RULE_KEYS, type RuleKey, RULES, STAGE_NOW } from './rules.data';
 
 /** One row of the Builder notebook. */
 export interface NotebookRow {
@@ -34,9 +35,12 @@ function valueText(value: unknown, unit: string): string {
   return unit === 'flag' || unit === 'text' ? shown : `${shown} ${unit}`;
 }
 
-/** The notebook: one row per rule of the data file, in its order. */
-export function notebookRows(): NotebookRow[] {
-  return RULE_KEYS.map((key) => {
+/**
+ * The notebook: one row per rule of the data file, in its order, for the stages the player has
+ * reached. Source shows the rule's basis in player words; the dev source stays in the file.
+ */
+export function notebookRows(stage: number = STAGE_NOW): NotebookRow[] {
+  return RULE_KEYS.filter((key) => RULES[key].stage <= stage).map((key) => {
     const rule = RULES[key];
     const words = LINES.notebook[key];
     return {
@@ -44,7 +48,7 @@ export function notebookRows(): NotebookRow[] {
       say: words.say,
       term: words.term,
       value: valueText(rule.value, rule.unit),
-      source: rule.source,
+      source: rule.basis,
       confidence: rule.confidence,
     };
   });
@@ -56,7 +60,7 @@ export function chipText(state: Pick<NetState, 'placesOnAir' | 'targets' | 'plan
     channel: LINES.channel,
     onAir: state.placesOnAir,
     places: state.targets.length,
-    nodes: state.planted,
+    nodes: nodeCount(state.planted),
     par: state.par,
   };
   return fill(done ? LINES.chip.done : LINES.chip.progress, values);
@@ -66,7 +70,8 @@ export function chipText(state: Pick<NetState, 'placesOnAir' | 'targets' | 'plan
 export interface CardModel {
   holeId: keyof typeof LINES.hole;
   state: NetState;
-  crate: number;
+  /** The next step, as under the chip. */
+  next: string;
   lastWhy: string | null;
   sticker: { name: string; note: string } | null;
   numbers: boolean;
@@ -76,7 +81,8 @@ export interface CardModel {
 
 /** The HUD parts of the mesh. */
 export interface MeshHud {
-  setChip(text: string, done: boolean, carrying: boolean): void;
+  /** Chip text, the next step under it, and its states. */
+  setChip(text: string, next: string, done: boolean, carrying: boolean): void;
   /** Add a line to the feed; npc marks a character speaking. */
   feed(text: string, npc?: boolean): void;
   /** The last lines of the feed, newest last (also the faded ones). */
@@ -85,6 +91,8 @@ export interface MeshHud {
   readonly cardOpen: boolean;
   openCard(model: CardModel): void;
   closeCard(): void;
+  /** Called when the player clicks the chip. */
+  onChip(run: () => void): void;
   update(dt: number): void;
   dispose(): void;
 }
@@ -109,11 +117,21 @@ export function createMeshHud(
 ): MeshHud {
   const notice = hudSlot(container, 'notice');
   const top = hudSlot(container, 'top');
-  const chip = el('div', 'hud-panel mesh-chip', notice);
-  chip.append(icon('tech-meshtastic', { lead: true }));
-  const chipLabel = el('span', '', chip);
-  const chipCarry = el('span', 'mesh-chip-carry', chip, LINES.chip.carrying);
+  // The chip is a button: it opens the survey card, and under it stands the next step.
+  const chip = el('button', 'hud-panel mesh-chip', notice);
+  chip.type = 'button';
+  const chipRow = el('span', 'mesh-chip-row', chip);
+  chipRow.append(icon('tech-meshtastic', { lead: true }));
+  const chipLabel = el('span', '', chipRow);
+  const chipCarry = el('span', 'mesh-chip-carry', chipRow, LINES.chip.carrying);
   chipCarry.hidden = true;
+  const chipNext = el('span', 'mesh-chip-next', chip);
+  let chipClick: () => void = () => undefined;
+  chip.addEventListener('click', (event) => {
+    event.stopPropagation();
+    chipClick();
+    chip.blur();
+  });
   const feedBox = el('div', 'mesh-feed', notice);
   const card = el('div', 'hud-panel mesh-card', container);
   card.hidden = true;
@@ -130,6 +148,7 @@ export function createMeshHud(
     const title = el('h2', '', card, hole.title);
     title.prepend(icon('tech-meshtastic', { size: 'l', lead: true }));
     el('p', '', card, hole.brief);
+    el('p', 'mesh-card-next', card, model.next);
     if (model.sticker) {
       el('h3', '', card, LINES.card.sticker);
       el('div', 'mesh-card-sticker', card, model.sticker.name);
@@ -144,7 +163,7 @@ export function createMeshHud(
       el('small', '', item, target.onAir ? LINES.card.onAir : LINES.card.dark);
     }
     el('h3', '', card, LINES.card.network);
-    el('p', '', card, fill(LINES.card.nodes, { nodes: model.state.planted, par: model.state.par, crate: model.crate }));
+    el('p', '', card, fill(LINES.card.nodes, { nodes: nodeCount(model.state.planted), par: model.state.par }));
     el('h3', '', card, LINES.card.lastWhy);
     el('p', '', card, model.lastWhy ?? LINES.card.noWhy);
     el('p', 'mesh-card-dim', card, LINES.card.keys);
@@ -184,7 +203,8 @@ export function createMeshHud(
   }
 
   return {
-    setChip(text, done, carrying): void {
+    setChip(text, next, done, carrying): void {
+      if (chipNext.textContent !== next) chipNext.textContent = next;
       if (text !== lastChip) {
         chipLabel.textContent = text;
         if (lastChip !== '') {
@@ -221,6 +241,9 @@ export function createMeshHud(
     },
     closeCard(): void {
       card.hidden = true;
+    },
+    onChip(run): void {
+      chipClick = run;
     },
     update(dt): void {
       for (const line of lines) {

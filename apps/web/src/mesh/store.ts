@@ -19,7 +19,7 @@ export interface SavedNode {
 }
 
 /** Sticker of a finished hole. */
-export type Sticker = 'par' | 'over';
+export type Sticker = 'under' | 'par' | 'over';
 
 /** Everything that survives a reload. */
 export interface Saved {
@@ -82,7 +82,10 @@ export function parseSave(text: string | null, hole: string): Saved {
       hole,
       nodes: nodes.slice(0, FEEL.nodeCap),
       done: value.done === true,
-      sticker: value.sticker === 'par' || value.sticker === 'over' ? value.sticker : null,
+      sticker:
+        value.sticker === 'under' || value.sticker === 'par' || value.sticker === 'over'
+          ? value.sticker
+          : null,
       fired: Array.isArray(value.fired)
         ? value.fired.filter((id): id is string => typeof id === 'string')
         : [],

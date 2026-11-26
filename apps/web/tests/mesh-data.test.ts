@@ -35,6 +35,8 @@ describe('rules.data.ts', () => {
       const rule = RULES[key];
       expect(rule.unit.trim(), `${key}: unit`).not.toBe('');
       expect(rule.source.trim().length, `${key}: source`).toBeGreaterThan(8);
+      expect(rule.basis.trim().length, `${key}: basis`).toBeGreaterThan(5);
+      expect([1, 2, 3], `${key}: stage`).toContain(rule.stage);
       expect(confidences, `${key}: confidence`).toContain(rule.confidence);
       expect(rule.value, `${key}: value`).not.toBeUndefined();
     }
@@ -60,11 +62,17 @@ describe('rules.data.ts', () => {
 
   it('has a notebook row for every rule, generated from the data', () => {
     const rows = notebookRows();
-    expect(rows.map((row) => row.key)).toEqual(RULE_KEYS);
-    for (const row of rows) {
+    expect(rows.map((row) => row.key)).toEqual(RULE_KEYS.filter((key) => RULES[key].stage <= 1));
+    expect(notebookRows(3).map((row) => row.key)).toEqual(RULE_KEYS);
+    for (const row of notebookRows(3)) {
       expect(row.say.length, `${row.key}: everyday sentence`).toBeGreaterThan(8);
       expect(row.term.length, `${row.key}: real term`).toBeGreaterThan(3);
-      expect(row.source).toBe(RULES[row.key].source);
+      expect(row.source).toBe(RULES[row.key].basis);
+    }
+    // The player's notebook carries no dev notes and no rows of stages not reached yet.
+    for (const row of rows) {
+      expect(row.source, row.key).not.toMatch(/felix-bot|memory|awaiting|confirm|notebook/i);
+      expect(row.key, row.key).not.toMatch(/^(drone|sea|power|airtime)\.|ship|range\.sea/);
     }
     expect(rows.find((row) => row.key === 'range.roof')?.value).toBe('4000 m');
     expect(rows.find((row) => row.key === 'loss.buildingsBlock')?.value).toBe('on');
@@ -134,8 +142,11 @@ describe('lines.data.ts', () => {
     }
   });
 
-  it('names every perch, target and hole of the level data', () => {
+  it('names every perch, target and hole of the level data, and every host says yes', () => {
     for (const hole of HOLES) {
+      for (const perch of hole.perches) {
+        expect(LINES.perches[perch.id as keyof typeof LINES.perches].ask.length, perch.id).toBeGreaterThan(20);
+      }
       expect(Object.keys(LINES.hole)).toContain(hole.id);
       for (const perch of hole.perches) expect(Object.keys(LINES.perches), perch.id).toContain(perch.id);
       for (const target of hole.targets) expect(Object.keys(LINES.targets), target.id).toContain(target.id);
@@ -148,6 +159,7 @@ describe('lines.data.ts', () => {
     const state = { placesOnAir: 2, targets: [1, 2, 3, 4].map((n) => ({ id: String(n), onAir: n < 3 })), planted: 5, par: 5 };
     expect(chipText(state, false)).toBe('Bay channel: 2 of 4 on air · 5 nodes · par 5');
     expect(chipText(state, true)).toBe('Bay channel: on air · 5 nodes · par 5');
+    expect(chipText({ ...state, planted: 1 }, false)).toBe('Bay channel: 2 of 4 on air · 1 node · par 5');
   });
 });
 
@@ -155,7 +167,8 @@ describe('puzzles.data.ts', () => {
   it('describes First Light as specified', () => {
     expect(FIRST_LIGHT.targets.map((target) => target.id)).toEqual(['cathedral', 'market', 'barreirinha', 'monte']);
     expect(FIRST_LIGHT.crate).toBe(6);
-    expect(FIRST_LIGHT.par).toBe(5);
+    expect(FIRST_LIGHT.par).toBe(6);
+    expect(FIRST_LIGHT.parSolution).toHaveLength(5);
     expect(FIRST_LIGHT.targetRadiusM).toBe(60);
     expect(FIRST_LIGHT.gateway).toMatchObject({ x: 167.26, z: 729.76 });
     expect(FIRST_LIGHT.perches.length).toBeGreaterThanOrEqual(13);

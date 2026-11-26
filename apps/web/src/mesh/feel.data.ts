@@ -32,8 +32,6 @@ export const FEEL = {
   pickupHoldS: 1,
   /** Releasing faster than this plants the antenna upside down, m/s (a walk is 4). */
   flipSpeedMps: 5.5,
-  /** A node whose every string dies on a roof this near is a Bakery Net, metres. */
-  bakeryRadiusM: 40,
   /** Street-level nodes in a row that make Shadrach speak. */
   streetRun: 3,
   /** Channel feed: lines shown and how long one stays, seconds. */
@@ -46,9 +44,26 @@ export const FEEL = {
   payoffRingM: 4200,
   /** Glow of a node on air: a small halo at the tip and a thin beacon above it, metres. */
   glowRadiusM: 3.2,
+  glowMinM: 0.8,
   glowOpacity: 0.34,
   beaconM: 46,
-  beaconWidthM: 0.36,
+  beaconWidthM: 0.6,
+  /** Beacon over the cowork crate until the first antenna is planted, metres. */
+  crateBeaconM: 34,
+  crateBeaconWidthM: 0.7,
+  /** New strings show through roofs this long after a plant, seconds, and this wide, pixels. */
+  flashS: 3.2,
+  flashPx: 5,
+  /** A stake goes into the ground this far ahead of the feet, away from the camera, metres. */
+  stakeAheadM: 2.4,
+  /** The First Light brief goes to the feed once the player has walked this far, metres. */
+  introAfterM: 2.5,
+  /** The figure counts as standing on the terrain within this height, metres ... */
+  onTerrainM: 0.6,
+  /** ... and a stake ahead stays at the feet if the ground there steps more than this, metres. */
+  stakeStepM: 1.2,
+  /** A working plant on a perch shows its sign this high over the planter's head, metres. */
+  perchSignM: 3.2,
   /** Arpeggio: seconds between notes, most notes, and the short form after many plants. */
   arpeggioGapS: 0.06,
   arpeggioCap: 12,
@@ -68,6 +83,10 @@ export const FEEL = {
   mastM: 2.2,
   mastWidthM: 0.13,
   headM: 0.6,
+  stakeHeadM: 0.42,
+  /** Stake masts longer than this get a thicker pole, a band per section and tripod feet. */
+  mastBandFromM: 3,
+  mastTallWidthM: 0.2,
   /** Pluck pitch: the longest string plays the lowest note. */
   pluckLongM: 3400,
   pluckShortM: 40,
@@ -78,6 +97,7 @@ export const FEEL = {
     idle: 0x8a8f98,
     bakery: 0x9a8f80,
     ghost: 0xfff1d6,
+    riser: 0xd8d2c4,
     perch: 0xffb65c,
     gateway: 0xfff1d6,
     crate: 0x9a6a3a,
