@@ -26,9 +26,55 @@ export function wallX(y: number): number {
   return Math.sqrt(Math.max(FUSELAGE.radiusM ** 2 - dy * dy, 0));
 }
 
-/** Centre of the window of a row on a side (-1 port, +1 starboard), set slightly inside. */
+/**
+ * The lining the passengers see: a circle a little inside the fuselage, flattened to a straight
+ * band where the windows sit (beltY0 to beltY1); the glass lies revealM outside that band.
+ */
+export const LINER = { radiusM: 1.82, beltY0: 0.86, beltY1: 1.4, revealM: 0.05 } as const;
+
+function linerCircleX(y: number): number {
+  const dy = y - FUSELAGE.centreY;
+  return Math.sqrt(Math.max(LINER.radiusM ** 2 - dy * dy, 0));
+}
+
+/** x of the lining at height y (positive side): the circle, straight across the window band. */
+export function linerX(y: number): number {
+  if (y <= LINER.beltY0 || y >= LINER.beltY1) return linerCircleX(y);
+  const k = (y - LINER.beltY0) / (LINER.beltY1 - LINER.beltY0);
+  return linerCircleX(LINER.beltY0) * (1 - k) + linerCircleX(LINER.beltY1) * k;
+}
+
+/**
+ * Frame of a window in the lining of a side (-1 port, +1 starboard): its centre on the lining,
+ * u along the cabin, v up along the band, w into the cabin; u, v, w are right-handed.
+ */
+export function windowFrame(
+  row: number,
+  side: -1 | 1,
+): { centre: [number, number, number]; u: [number, number, number]; v: [number, number, number];
+  w: [number, number, number] } {
+  const dx = linerCircleX(LINER.beltY1) - linerCircleX(LINER.beltY0);
+  const dy = LINER.beltY1 - LINER.beltY0;
+  const l = Math.hypot(dx, dy);
+  // Up the band the lining leans into the cabin.
+  const v: [number, number, number] = [(side * dx) / l, dy / l, 0];
+  const w: [number, number, number] = [(-side * dy) / l, dx / l, 0];
+  return {
+    centre: [side * linerX(WINDOW.centreY), WINDOW.centreY, ROW_Z[row] - WINDOW.aheadM],
+    u: [0, 0, side],
+    v,
+    w,
+  };
+}
+
+/** Centre of the window glass of a row on a side (-1 port, +1 starboard). */
 export function windowCentre(row: number, side: -1 | 1): [number, number, number] {
-  return [side * (wallX(WINDOW.centreY) - 0.08), WINDOW.centreY, ROW_Z[row] - WINDOW.aheadM];
+  const f = windowFrame(row, side);
+  return [
+    f.centre[0] - f.w[0] * LINER.revealM,
+    f.centre[1] - f.w[1] * LINER.revealM,
+    f.centre[2],
+  ];
 }
 
 const heroWindow = windowCentre(PLAYER_ROW, -1);
@@ -63,18 +109,31 @@ export interface Passenger {
   phase: number;
   /** Has a cup on a lowered tray. */
   cup: boolean;
+  /** Which crowd figure sits here (an index the set wraps to the figures it loaded). */
+  figure: number;
+  /** Close to a camera: gets the full figure, the others the light one. */
+  near: boolean;
 }
+
+/** Seats close to a camera of a cabin shot, as 'row:col'. */
+const NEAR_SEATS: ReadonlySet<string> = new Set([
+  // Under the gate camera (s11) and the clap camera (s19).
+  '1:1', '1:2', '1:3', '0:2', '0:3',
+  // Beside and behind the two-shot (s11b, s13) and across the aisle (s19b).
+  '4:5', '5:0', '5:1', '5:2', '5:3',
+]);
 
 /** Seat of the grey passenger at the gate (2C), and the two seats in front of the player. */
 export const GREY_SEAT = { row: 2, col: 2 } as const;
 
 /**
  * Seats kept empty: player (A) and neighbour (B) are figures; C to E keep the view clear; 2C
- * is the Grey Gentleman's; 2A, 2B, 3A and 3B keep the view from the front to the player.
+ * is the Grey Gentleman's; 2A, 2B, 3A and 3B keep the view from the front to the player; 3D
+ * stays free because the two-shot camera stands right behind it.
  */
 function reserved(row: number, col: number): boolean {
   if (row === GREY_SEAT.row && col <= GREY_SEAT.col) return true;
-  if (row === PLAYER_ROW - 1 && col <= 1) return true;
+  if (row === PLAYER_ROW - 1 && (col <= 1 || col === 3)) return true;
   return row === PLAYER_ROW && col <= 4;
 }
 
@@ -92,6 +151,8 @@ export function passengers(): Passenger[] {
         size: rng.range(0.92, 1.08),
         phase: rng.range(0, Math.PI * 2),
         cup: row >= 1 && row <= 6 && rng.chance(0.4),
+        figure: rng.int(64),
+        near: NEAR_SEATS.has(`${row}:${col}`),
       });
     });
   });
@@ -327,6 +388,12 @@ export function clapAt(shot: number, t: number, phase: number): number {
   if (shot !== 19) return 0;
   const on = smooth(0.4, 0.8, t) * (1 - smooth(4.2, 4.8, t));
   return on * (0.5 + 0.5 * Math.sin(t * 22 + phase));
+}
+
+/** How hard the cabin claps in shot 19, 0 to 1 (the beat itself runs in the shader). */
+export function clapEnvelope(shot: number, t: number): number {
+  if (shot !== 19) return 0;
+  return smooth(0.4, 0.8, t) * (1 - smooth(4.2, 4.8, t));
 }
 
 /** Hands raised for the applause, 0 resting to 1 at the chest. */

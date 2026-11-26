@@ -1,7 +1,23 @@
-import { InstancedMesh, Matrix4, type Mesh, PerspectiveCamera, Texture, Vector3 } from 'three';
+import {
+  Bone,
+  Box3,
+  type BufferAttribute,
+  Matrix4,
+  type Mesh,
+  Object3D,
+  PerspectiveCamera,
+  Texture,
+  Vector3,
+} from 'three';
 import { describe, expect, it } from 'vitest';
 import { placeWindowCamera } from '../src/cinematic/scenes/cabin';
-import { buildCabin, heroViewPlane } from '../src/cinematic/scenes/cabin/build';
+import {
+  buildCabin,
+  type CabinQuality,
+  HERO_ROWS,
+  heroViewPlane,
+  loweredTrays,
+} from '../src/cinematic/scenes/cabin/build';
 import {
   biscuitCount,
   CABIN_CAMERA,
@@ -13,11 +29,17 @@ import {
   passengers,
   PLAYER_ROW,
   ROW_Z,
+  SEAT,
+  SEAT_X,
   shadeOpen,
   WINDOW_VIEW,
   wallX,
   windowCentre,
 } from '../src/cinematic/scenes/cabin/layout';
+import { buildPassengers, mannequinPerson } from '../src/cinematic/scenes/cabin/people';
+import { SEAT_DIM } from '../src/cinematic/scenes/cabin/seats';
+import { BIN_UNDERSIDE_Y } from '../src/cinematic/scenes/cabin/shell';
+import { reach } from '../src/cinematic/scenes/cabin/sit';
 import { disposeTree } from '../src/cinematic/scenes/office/build';
 
 describe('cabin layout', () => {
@@ -28,6 +50,8 @@ describe('cabin layout', () => {
     // 2C is the grey passenger's; 2A, 2B, 3A, 3B keep the view from the front to the player.
     expect(list.some((p) => p.row === 2 && p.col <= 2)).toBe(false);
     expect(list.some((p) => p.row === 3 && p.col <= 1)).toBe(false);
+    // 3D: the two-shot camera stands right behind it.
+    expect(list.some((p) => p.row === 3 && p.col === 3)).toBe(false);
     expect(list.length).toBeGreaterThan(30);
   });
 
@@ -102,17 +126,95 @@ describe('window view contract', () => {
 });
 
 describe('cabin geometry', () => {
-  it('builds with few draw calls and frees everything', () => {
+  it('builds the static room in a handful of draw calls and frees everything', () => {
     const parts = buildCabin(new Texture());
     let meshes = 0;
-    let seats = 0;
     parts.root.traverse((o) => {
       if ((o as Mesh).isMesh) meshes += 1;
-      if (o.name === 'cabin-seats') seats = (o as InstancedMesh).count;
     });
-    expect(seats).toBe(ROW_Z.length * 6);
-    expect(meshes).toBeLessThan(30);
+    // Room, self-lit strips, side glass, hero glass, hero shade, cups, biscuits.
+    expect(meshes).toBe(7);
+    expect(parts.root.getObjectByName('cabin-room')).toBeTruthy();
+    expect(parts.atlas).toBeNull();
     disposeTree(parts.root, []);
     expect(parts.root.parent).toBeNull();
+  });
+
+  it('stays inside the triangle budget on every tier, lighter on low', () => {
+    const total = (q: CabinQuality): number => {
+      const t = buildCabin(new Texture(), q).triangles;
+      return t.room + t.glow + t.props;
+    };
+    const low = total('low');
+    const medium = total('medium');
+    const high = total('high');
+    expect(low).toBeLessThan(medium);
+    expect(medium).toBeLessThanOrEqual(high);
+    // Set budget 60k on medium, passengers and the three figures included.
+    expect(medium + buildPassengers([], passengers(), true).triangles + 3 * 6000).toBeLessThan(
+      60000,
+    );
+    for (const q of ['low', 'medium', 'high'] as const) {
+      expect(HERO_ROWS[q]).toContain(PLAYER_ROW);
+      expect(HERO_ROWS[q]).toContain(PLAYER_ROW - 1);
+    }
+  });
+
+  it('puts the biscuits and the player cup on the lowered tray of row 4', () => {
+    const parts = buildCabin(new Texture());
+    const trayZ = ROW_Z[PLAYER_ROW] - SEAT.trayAheadM;
+    for (const at of [parts.biscuitBase, parts.cupBase[parts.cupBase.length - 1]]) {
+      expect(at.y).toBeCloseTo(SEAT_DIM.trayTopY, 6);
+      expect(Math.abs(at.z - trayZ)).toBeLessThan(SEAT_DIM.trayDepth / 2);
+    }
+    expect(Math.abs(parts.biscuitBase.x - SEAT_X[1])).toBeLessThan(SEAT_DIM.trayWidth / 2);
+    expect(loweredTrays().has(`${PLAYER_ROW}:0`)).toBe(true);
+    expect(loweredTrays().has(`${PLAYER_ROW}:1`)).toBe(true);
+  });
+});
+
+describe('cabin passengers', () => {
+  it('falls back to mannequins without the crowd files, one draw call, inside the cabin', () => {
+    const list = passengers();
+    const people = buildPassengers([], list, true);
+    expect(people.fromFiles).toBe(false);
+    expect(people.count).toBe(list.length);
+    const box = new Box3().setFromBufferAttribute(
+      people.mesh.geometry.getAttribute('position') as BufferAttribute,
+    );
+    expect(box.min.y).toBeGreaterThan(-0.05);
+    expect(box.max.y).toBeLessThan(BIN_UNDERSIDE_Y);
+    expect(Math.max(-box.min.x, box.max.x)).toBeLessThan(wallX(1));
+    expect(box.min.z).toBeGreaterThan(FUSELAGE.frontZ);
+    expect(box.max.z).toBeLessThan(FUSELAGE.backZ);
+    // Every vertex carries the applause offsets and the idle sway weight.
+    const n = people.mesh.geometry.getAttribute('position').count;
+    expect(people.mesh.geometry.getAttribute('aUp').count).toBe(n);
+    expect(people.mesh.geometry.getAttribute('aPerson').count).toBe(n);
+  });
+
+  it('builds a mannequin with its hip on the seat and its head below the bins', () => {
+    const person = mannequinPerson(7);
+    expect(person.hip.y).toBeGreaterThan(0.4);
+    expect(person.topY).toBeGreaterThan(1.1);
+    expect(person.topY).toBeLessThan(1.4);
+    expect(person.index.length % 3).toBe(0);
+  });
+
+  it('reaches a target with a two-bone chain', () => {
+    const upper = new Bone();
+    const lower = new Bone();
+    const hand = new Bone();
+    const root = new Object3D();
+    root.add(upper);
+    upper.add(lower);
+    lower.add(hand);
+    lower.position.set(0, -0.3, 0);
+    hand.position.set(0, -0.25, 0);
+    root.updateMatrixWorld(true);
+    const target = new Vector3(0.2, -0.2, 0.25);
+    reach(upper, lower, hand, target, new Vector3(0, 0, -1));
+    root.updateMatrixWorld(true);
+    expect(hand.getWorldPosition(new Vector3()).distanceTo(target)).toBeLessThan(1e-3);
   });
 });

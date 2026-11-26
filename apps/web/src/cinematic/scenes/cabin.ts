@@ -38,6 +38,7 @@ import { cuesAt } from '../engine/timeline';
 import type { Anchor, CinematicContext as EngineContext, SceneFactory } from '../engine/types';
 import { lineText } from '../script/text';
 import { createZinePage, ZINE_PAGES, type ZinePage, type ZinePageId } from '../zine/pages';
+import { BUILDER_FILE } from '../../assets';
 import { BISCUIT_MAX, buildCabin, type CabinParts } from './cabin/build';
 import {
   biscuitCount,
@@ -45,7 +46,7 @@ import {
   CABIN_CAMERA,
   CABIN_PANEL_CAMERA,
   CABIN_SHOTS,
-  clapAt,
+  clapEnvelope,
   crosswind,
   GREY_SEAT,
   greyPassenger,
@@ -60,7 +61,7 @@ import {
   playerHead,
   POV_SHOTS,
   playerVisible,
-  PLAYER_ROW,
+  passengers,
   ROW_Z,
   rainAt,
   SEAT,
@@ -72,11 +73,18 @@ import {
   WINDOW_VIEW,
   zineOnLap,
 } from './cabin/layout';
+import {
+  buildPassengers,
+  CABIN_FIGURE_COUNT,
+  loadPassengerSources,
+  type PassengerMesh,
+} from './cabin/people';
 import { paintPlate } from './cabin/plates';
+import { buildSitPose } from './cabin/sit';
 import { windowViewProvider } from './cabin/window';
 import { disposeTree } from './office/build';
 import type { CinematicContext, CinematicSet } from './office/contract';
-import { type Figure, loadBuilder } from './office/figure';
+import { type Figure, FIGURE_HEIGHT_M, loadBuilder, loadFigure } from './office/figure';
 import { rainUniforms } from './office/glass';
 import { createGreyGentlemen, type GreyGentlemen, leftBehindGeometry } from './office/grey';
 import { placeMatrix } from './office/kit';
@@ -88,6 +96,13 @@ export { provideWindowView, type WindowViewRenderer } from './cabin/window';
 
 /** Exposure the cabin is lit for. */
 export const CABIN_EXPOSURE = 0.85;
+
+/** Direction the sunlight travels in the cabin: in through the port windows, down and aft. */
+const SUN_DIRECTION = new Vector3(0.8, -0.46, 0.16).normalize();
+/** Longest time the sun's shadow map goes without a redraw, seconds. */
+const SHADOW_REFRESH_S = 0.5;
+/** Hip joint of a seated figure above the seat reference, metres. */
+const SEAT_HIP_LIFT_M = 0.07;
 
 /** The cabin set; create with createCabinSet(). */
 export interface CabinSet extends CinematicSet {
@@ -205,6 +220,10 @@ export function createCabinSet(): CabinSet {
   const cursor = { shot: 11, t: 0 };
   const story = { shot: '', t: 0, tower: 10, declined: 0 };
   let grey: GreyGentlemen | null = null;
+  let people: PassengerMesh | null = null;
+  /** What the sun's shadow map was last drawn for, and when. */
+  let shadowKey = '';
+  let shadowAt = -1;
   let leftBehind: Mesh | null = null;
   let lapZine: Mesh | null = null;
   let tin: Mesh | null = null;
@@ -278,19 +297,20 @@ export function createCabinSet(): CabinSet {
   }
 
   function posePassengers(shot: number, t: number): void {
-    if (!parts) return;
-    const { hands } = parts;
-    const up = handsUp(shot, t);
-    parts.passengerBase.forEach((b, i) => {
-      const clap = clapAt(shot, t, b.phase);
-      const gap = 0.09 * (1 - clap) + 0.035;
-      const y = (0.66 + 0.52 * up) * b.size;
-      const z = b.z - 0.16 - 0.12 * up;
-      hands.setMatrixAt(2 * i, placeMatrix({ x: b.x - gap, y, z }, m));
-      hands.setMatrixAt(2 * i + 1, placeMatrix({ x: b.x + gap, y, z }, m));
-    });
-    hands.count = up > 0.01 ? parts.passengerBase.length * 2 : 0;
-    hands.instanceMatrix.needsUpdate = true;
+    people?.setApplause(handsUp(shot, t), clapEnvelope(shot, t), t);
+  }
+
+  /**
+   * The sun's shadow map is drawn when something that throws a shadow changes (shot, who sits
+   * where, the tower, the shade) and twice a second for the slow motion in between, not every
+   * frame: the cabin is all but still.
+   */
+  function refreshShadow(key: string): void {
+    if (!sun.castShadow) return;
+    if (key === shadowKey && clock - shadowAt < SHADOW_REFRESH_S) return;
+    shadowKey = key;
+    shadowAt = clock;
+    sun.shadow.needsUpdate = true;
   }
 
   /** Grey passenger, what he leaves behind, the zine on the lap, the tin (v2 shots). */
@@ -327,14 +347,11 @@ export function createCabinSet(): CabinSet {
 
   function poseProps(shot: number, t: number, lean: number): void {
     if (!parts) return;
-    const { cups, coffee, biscuits, biscuitBase: base } = parts;
+    const { cups, biscuits, biscuitBase: base } = parts;
     parts.cupBase.forEach((c, i) => {
-      placeMatrix({ ...c, roll: lean }, m);
-      cups.setMatrixAt(i, m);
-      coffee.setMatrixAt(i, m);
+      cups.setMatrixAt(i, placeMatrix({ ...c, roll: lean }, m));
     });
     cups.instanceMatrix.needsUpdate = true;
-    coffee.instanceMatrix.needsUpdate = true;
     const v2 = storyBiscuits(story.shot, story.t, story.tower);
     const later = shot > 13 ? story.tower : null;
     const count = Math.min(v2 ?? later ?? biscuitCount(shot, t), BISCUIT_MAX);
@@ -357,7 +374,7 @@ export function createCabinSet(): CabinSet {
 
     async load(context: CinematicContext): Promise<void> {
       ctx = context;
-      parts = buildCabin(plateTexture('apron'));
+      parts = buildCabin(plateTexture('apron'), context.quality);
       scene.add(parts.root);
       grey = createGreyGentlemen(1);
       parts.root.add(grey.seated);
@@ -380,7 +397,8 @@ export function createCabinSet(): CabinSet {
       lapZine.rotation.set(-0.5, 0.25, 0);
       parts.root.add(lapZine);
       tin = biscuitTin();
-      tin.position.set(parts.biscuitBase.x + 0.13, SEAT.trayY + 0.048, parts.biscuitBase.z - 0.02);
+      tin.position.set(parts.biscuitBase.x + 0.13, parts.biscuitBase.y + 0.0375,
+        parts.biscuitBase.z - 0.02);
       tin.visible = false;
       parts.root.add(tin);
       hat = paperHat();
@@ -392,32 +410,41 @@ export function createCabinSet(): CabinSet {
       room.dispose();
       pmrem.dispose();
       scene.environment = env.texture;
-      // The sun stands high on the player's side: people and seats throw short shadows onto
-      // laps, trays and the floor, as in the world outside (none on the low tier).
-      sun.position.set(-5.5, 6.5, ROW_Z[PLAYER_ROW] - 2.5);
-      sun.target.position.set(0, 0.8, ROW_Z[PLAYER_ROW]);
+      // The sun stands on the player's side and reaches the cabin only through the windows:
+      // the lining throws the shadow, each open window lays a patch of light over its row
+      // (no shadow map on the low tier: there the sun is a soft side light).
+      sun.target.position.set(0, 0.9, 0);
+      sun.position.copy(sun.target.position).addScaledVector(SUN_DIRECTION, -9);
       if (context.quality !== 'low') {
         context.renderer.shadowMap.enabled = true;
         sun.castShadow = true;
         sun.shadow.mapSize.set(2048, 2048);
+        sun.shadow.autoUpdate = false;
         const cam = sun.shadow.camera;
         cam.left = -5;
         cam.right = 5;
-        cam.top = 5;
-        cam.bottom = -5;
+        cam.top = 2.6;
+        cam.bottom = -2.6;
         cam.near = 1;
-        cam.far = 22;
-        sun.shadow.bias = -0.0008;
-        sun.shadow.normalBias = 0.03;
+        cam.far = 18;
+        sun.shadow.bias = -0.0006;
+        sun.shadow.normalBias = 0.02;
       }
       scene.add(hemi, sun, sun.target);
-      const [p, n, up] = await Promise.allSettled([
-        loadBuilder(context.baseUrl, true),
-        loadBuilder(context.baseUrl, true, NEIGHBOUR_TINT, 0.4),
+      const sit = (hands: 'lap' | 'tray') => (model: Parameters<typeof buildSitPose>[0]) =>
+        buildSitPose(model, { hands });
+      const [p, n, up, crowd] = await Promise.allSettled([
+        loadFigure(context.baseUrl, BUILDER_FILE, FIGURE_HEIGHT_M, sit('lap')),
+        loadFigure(context.baseUrl, BUILDER_FILE, FIGURE_HEIGHT_M, sit('tray'), NEIGHBOUR_TINT, 0.4),
         loadBuilder(context.baseUrl, false, NEIGHBOUR_TINT, 0.8),
+        loadPassengerSources(context.baseUrl, CABIN_FIGURE_COUNT[context.quality]),
       ]);
+      const sources = crowd.status === 'fulfilled' ? crowd.value : [];
+      people = buildPassengers(sources, passengers(), context.quality !== 'low');
+      for (const source of sources) source.dispose();
+      parts.root.add(people.mesh);
       const seatFigure = (f: Figure, seat: { x: number; y: number; z: number }): void => {
-        f.object.position.set(seat.x, seat.y - f.hipHeightM + 0.07, seat.z);
+        f.object.position.set(seat.x, seat.y - f.hipHeightM + SEAT_HIP_LIFT_M, seat.z + 0.03);
         f.object.rotation.y = Math.PI;
         parts?.root.add(f.object);
       };
@@ -478,6 +505,10 @@ export function createCabinSet(): CabinSet {
         neighbourYaw = h.yaw;
       }
       if (standing) standing.object.visible = story.shot === 's19b';
+      refreshShadow(
+        [shot, story.shot, parts.biscuits.count, player?.object.visible, neighbour?.object.visible,
+          standing?.object.visible, Math.round(parts.heroShade.scale.y * 10)].join('|'),
+      );
     },
 
     update(dt: number): void {
@@ -485,6 +516,7 @@ export function createCabinSet(): CabinSet {
       if (!parts) return;
       rainUniforms(parts.heroGlass).uTime.value = clock;
       rainUniforms(parts.sideGlass).uTime.value = clock;
+      people?.setTime(clock);
       player?.update(dt);
       neighbour?.update(dt);
       if (standing?.object.visible) standing.update(dt);
@@ -573,6 +605,7 @@ export function createCabinSet(): CabinSet {
       neighbour = null;
       standing = null;
       grey = null;
+      people = null;
       leftBehind = null;
       lapZine = null;
       tin = null;
