@@ -97,10 +97,7 @@ function open<T>(value: T, unit: string): Fact<T> {
 export const BENCH = {
   // 868 MHz band: FIPS ran end to end between two boards on one lab bench.
   'fips868.bandLabel': measured('868 MHz', 'text'),
-  'fips868.rateMbps': measured(0.007, 'Mb/s', {
-    isThroughput: false,
-    basis: 'measured on the bench, end to end, wall clock',
-  }),
+  'fips868.rateMbps': measured(0.007, 'Mb/s', { basis: 'measured on the bench, end to end, wall clock' }),
   'fips868.freqMHz': measured(868.1, 'MHz'),
   'fips868.region': measured('EU-868', 'text'),
   'fips868.profile': measured('FLRC-650', 'text'),

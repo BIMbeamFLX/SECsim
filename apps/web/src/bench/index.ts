@@ -7,7 +7,7 @@
 import { readStored, writeStored } from '../collectibles/store';
 import { CLAIM_ROWS, type Claim, type ClaimRow } from '../mesh/bench.data';
 import { FEEL } from './feel.data';
-import { createGate, createGateBot, type GateInput, type GateOver, playGate } from './gate';
+import { createGate, createGateBot, type GateInput, type GateOver, playGate, warningNow } from './gate';
 import { chipText, createBenchHud } from './hud';
 import { fill, type SpokenLine, spoken, UI } from './lines.data';
 import {
@@ -66,7 +66,15 @@ export interface BenchDebugState {
   demand: Record<Lane, number>;
   ssh: BenchState['ssh'];
   typed: string;
-  gate: { seed: string; sent: number; holdsLeft: number; over: GateOver | null } | null;
+  gate: {
+    seed: string;
+    sent: number;
+    holdsLeft: number;
+    over: GateOver | null;
+    senderError: number;
+    receiverError: number;
+    warning: string | null;
+  } | null;
   lastGate: GateOver | null;
   bestGate: number;
   gamePassed: boolean;
@@ -170,11 +178,11 @@ export function hintsFor(state: BenchState): Hint[] {
       if (state.sneakernetS !== null || state.waitS !== null) return [];
       const out: Hint[] = [];
       if (state.file === null) out.push(h(state.menuDone ? d.sendDeck : d.sendMenu, 'send'));
-      if (isDry(state)) out.push(h(d.chatIsland, 'chat'), h(d.mute, 'mute+'), h(d.wait, 'wait'));
-      else if (state.lanes.chat === 'island') out.push(h(d.chatBench, 'chat'));
-      else out.push(h(d.chatIsland, 'chat'));
+      // Dry: the three fixes and the trap, the right answer not first.
+      if (isDry(state)) out.push(h(d.wait, 'wait'), h(d.mute, 'mute+'));
+      if (state.muted > 0) out.push(h(d.unmute, 'mute-'));
+      out.push(h(state.lanes.chat === 'island' ? d.chatBench : d.chatIsland, 'chat'));
       out.push(h(measuredHere(state.lanes.link) ? d.linkIsland : fill(d.linkBench), 'link'));
-      if (!isDry(state) && state.muted > 0) out.push(h(d.mute, 'mute-'));
       out.push(h(d.sneakernet, 'sneakernet'), h(UI.sleep, 'beanbag'));
       return out;
     }
@@ -187,7 +195,6 @@ export function hintsFor(state: BenchState): Hint[] {
       else out.push(h(d.shipProven, 'shipProven'));
       if (!state.microwaveAsked) out.push(h(d.microwave, 'microwave'));
       out.push(h(d.certificate, 'certificate'), h(d.logOffer, 'logOffer'));
-      if (state.lastGate) out.push(h(d.shipProven, 'shipProven'));
       return out;
     }
     default:
@@ -294,6 +301,8 @@ export function createBench(ports: BenchPorts): Bench {
     state = out.state;
     hear(out.lines);
     if (state.step !== before) {
+      // The mesh feed belongs to the crawl; it does not follow the player to the gate.
+      feed = [];
       if (state.step === 'card') cardRow = 'fips868';
       save(true);
     }
@@ -512,7 +521,17 @@ export function createBench(ports: BenchPorts): Bench {
       demand: { bench: demandS(state, 'bench'), island: demandS(state, 'island') },
       ssh: state.ssh,
       typed: state.typed,
-      gate: state.gate ? { seed: state.gate.seed, sent: state.gate.sent, holdsLeft: state.gate.holdsLeft, over: state.gate.over } : null,
+      gate: state.gate
+        ? {
+            seed: state.gate.seed,
+            sent: state.gate.sent,
+            holdsLeft: state.gate.holdsLeft,
+            over: state.gate.over,
+            senderError: state.gate.sender.drift - state.gate.sender.trim,
+            receiverError: state.gate.receiver.drift - state.gate.receiver.trim,
+            warning: warningNow(state.gate)?.kind ?? null,
+          }
+        : null,
       lastGate: state.lastGate,
       bestGate: state.bestGate,
       gamePassed: state.gamePassed,

@@ -199,9 +199,9 @@ function gateScene(model: ViewModel): string {
   const scale = 2.2;
   const arrow = (x: number, err: number, label: string): string => {
     const angle = Math.max(Math.min(err * scale, 80), -80);
-    return `<g transform="translate(${x} 92)"><g transform="rotate(${angle})"><line x1="0" y1="10" x2="0" y2="-30" stroke="#ffd28a" stroke-width="5"/><path d="M-9 -26 L0 -42 L9 -26 Z" fill="#ffd28a"/></g><text x="0" y="26" class="bn-mini">${esc(label)} ${err >= 0 ? '+' : ''}${err.toFixed(0)}</text></g>`;
+    return `<g transform="translate(${x} 160)"><circle r="30" fill="rgb(0 0 0 / 35%)"/><g transform="rotate(${angle})"><line x1="0" y1="12" x2="0" y2="-16" stroke="#ffd28a" stroke-width="5"/><path d="M-9 -14 L0 -28 L9 -14 Z" fill="#ffd28a"/></g><text x="0" y="46" class="bn-mini">${esc(label)} ${err >= 0 ? '+' : ''}${err.toFixed(0)}</text></g>`;
   };
-  parts.push(arrow(150, errS, UI.gate.sender), arrow(610, errR, UI.gate.receiver));
+  parts.push(arrow(248, errS, UI.gate.sender), arrow(512, errR, UI.gate.receiver));
   // The needle: the sum of both, with the green window.
   const angle = Math.max(Math.min(n * scale, 85), -85);
   const out = Math.abs(n) > W;
@@ -211,7 +211,7 @@ function gateScene(model: ViewModel): string {
     <g transform="rotate(${angle})"><line x1="0" y1="0" x2="0" y2="-90" stroke="${out ? '#e5484d' : '#fff'}" stroke-width="4"/></g>
     <circle r="8" fill="#fff"/><text x="0" y="28" class="bn-label">${esc(UI.view.needle)}</text></g>`);
   // LGTM's code comment, struck out by BitBlitBoi.
-  parts.push(`<g transform="translate(380 128)"><text class="bn-code">${esc(UI.gate.comment)}</text><line x1="-74" y1="-4" x2="74" y2="-4" stroke="#e5484d" stroke-width="2"/></g>`);
+  parts.push(`<g transform="translate(548 270)"><text class="bn-code">${esc(UI.gate.comment)}</text><line x1="-74" y1="-4" x2="74" y2="-4" stroke="#e5484d" stroke-width="2"/></g>`);
   const warn = warningNow(g);
   if (warn) {
     const hit = eventAt(g, g.beat) !== null;

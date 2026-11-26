@@ -188,6 +188,9 @@ describe('bench: honesty and house words', () => {
       }
     }
     expect(BENCH['fips24.rawAirMbps'].isThroughput).toBe(false);
+    // The bench rate is what arrived end to end; it is never called a raw air rate.
+    const rate = notebookRows('fips868').find((r) => r.key === 'fips868.rateMbps');
+    expect(rate?.value).toBe('0.007 Mb/s');
     expect(claimOf('fips868')).toBe(BENCH['fips868.claim'].value);
     expect(claimOf('fips24')).toBe(BENCH['fips24.claim'].value);
     expect(claimOf('testBalloon')).toBe(BENCH['testBalloon.claim'].value);
@@ -218,13 +221,17 @@ describe('bench: every path reaches the claim card', () => {
           s = reduce(s, rng.pick(actions)).state;
           continue;
         }
-        if (rng.chance(0.35)) s = tick(s, rng.range(0.2, 30)).state;
+        let out;
+        if (rng.chance(0.35)) out = tick(s, rng.range(0.2, 30));
         else {
           const actions = actionsFor(s);
           // The beanbag ends a walk early; keep it rare so the long paths get walked too.
           const pool = rng.chance(0.97) ? actions.filter((a) => a.type !== 'beanbag') : actions;
-          s = reduce(s, rng.pick(pool)).state;
+          out = reduce(s, rng.pick(pool));
         }
+        s = out.state;
+        // Every line the machine says is filled in.
+        for (const line of out.lines) expect(line.text, line.id).not.toMatch(/\{\w+\}/);
       }
       expect(s.step, `walk ${walk}`).toBe('done');
       expect(CLAIM_ROWS.every((r) => s.card[r.id] === claimOf(r.id))).toBe(true);

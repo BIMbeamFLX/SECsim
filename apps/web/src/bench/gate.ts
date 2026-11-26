@@ -167,7 +167,7 @@ function finishBeat(state: GateState): void {
     const errR = state.receiver.drift - state.receiver.trim;
     // The arrow that pushed the needle out further gets the blame.
     const cause: GateCause = Math.sign(errS) === Math.sign(n) && Math.abs(errS) >= Math.abs(errR) ? 'sender' : 'receiver';
-    state.over = { passed: false, sent: state.sent, packet, cause, outBy: Math.round(Math.abs(n) - window) };
+    state.over = { passed: false, sent: state.sent, packet, cause, outBy: Math.max(Math.ceil(Math.abs(n) - window), 1) };
     return;
   }
   state.sent = packet;

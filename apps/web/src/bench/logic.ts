@@ -730,8 +730,10 @@ function endGate(state: BenchState, over: GateOver, lines: SpokenLine[]): void {
     state.gamePassed = true;
     say(lines, 'sys.gamePass');
   } else {
-    lines.push(spoken(over.cause === 'sender' || over.cause === 'receiver' ? 'sys.gateDrift' : `cause.${over.cause}` as LineId, gateValues(over)));
-    say(lines, 'sys.gateFail', 'L14');
+    const values = gateValues(over);
+    lines.push(spoken(over.cause === 'sender' || over.cause === 'receiver' ? 'sys.gateDrift' : `cause.${over.cause}` as LineId, values));
+    lines.push(spoken('sys.gateFail', values));
+    say(lines, 'L14');
   }
 }
 
