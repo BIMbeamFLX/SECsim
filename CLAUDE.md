@@ -1,6 +1,6 @@
 # CLAUDE.md — SEC Simulator
 
-Read `README.md` first, then `docs/CONCEPT.md` and `docs/PRIOR-WORK.md`.
+Read `README.md` and `docs/DEVELOPMENT.md` first, then `docs/CONCEPT.md` and `docs/PRIOR-WORK.md`.
 
 ## What this is
 
