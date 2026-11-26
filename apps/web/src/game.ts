@@ -44,7 +44,7 @@ import {
   pixelRatioFor,
   stepAutoQuality,
 } from './render/autoQuality';
-import { createGpuTimer, gpuInfo } from './render/gpu';
+import { gpuInfo } from './render/gpu';
 import {
   createPostPipeline,
   installDarkLightSkip,
@@ -112,8 +112,6 @@ export interface GameState {
     gpuName: string;
     /** Smoothed frame interval the automatic quality sees, ms; 0 while it is off. */
     frameMs: number;
-    /** Smoothed GPU time per frame, ms; 0 if not measured. */
-    gpuMs: number;
   };
   /** Names of the layers that are loaded, in update order. */
   activeLayers: string[];
@@ -334,7 +332,6 @@ export async function createGame(
   installDarkLightSkip();
   const gpu = gpuInfo(renderer.getContext());
   const integrated = gpu.gpu === 'integrated' || gpu.gpu === 'software';
-  const gpuTimer = createGpuTimer(renderer.getContext());
 
   const scene = new Scene();
   const camera = new PerspectiveCamera(
@@ -781,7 +778,7 @@ export async function createGame(
 
   /** Feed one frame interval to the automatic quality and apply what it decides. */
   function adaptQuality(frameMs: number): void {
-    const step = stepAutoQuality(autoState, { frameMs, gpuMs: gpuTimer?.take() });
+    const step = stepAutoQuality(autoState, { frameMs });
     autoState = step.state;
     if (step.scaleChanged) post.setRenderScale(autoState.scale);
     if (!step.tier) return;
@@ -895,10 +892,8 @@ export async function createGame(
 
     if (lateMaterials?.update()) lateMaterials = null;
     if (!paused && (!cinematic || cinematic.render)) {
-      gpuTimer?.begin();
-      post.render(dt);
-      gpuTimer?.end();
       // Programs still linking stall single frames; the scale waits until the scene is whole.
+      post.render(dt);
       if (auto && post.enabled && !lateMaterials) adaptQuality(rawDt * 1000);
     }
     drawCalls = renderer.info.render.calls;
@@ -982,7 +977,6 @@ export async function createGame(
           gpu: gpu.gpu,
           gpuName: gpu.renderer,
           frameMs: auto ? autoState.frameMs : 0,
-          gpuMs: auto ? autoState.gpuMs : 0,
         },
         activeLayers: layers.map((layer) => layer.name),
         layers: layerStats(),
@@ -1068,7 +1062,6 @@ export async function createGame(
       lockin.dispose();
       shelf.dispose();
       hud.dispose();
-      gpuTimer?.dispose();
       vehicles.dispose();
       avatar.dispose();
       player.dispose();

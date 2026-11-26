@@ -155,6 +155,17 @@ export function sharpenPeak(strength: number): number {
   return s <= 0 ? 0 : -1 / (8 + (5 - 8) * s);
 }
 
+/**
+ * Sharpening strength for a render scale: the tier's own at full size, stronger the more the
+ * final pass has to enlarge the image (0.4 more at half size), so an upscaled frame keeps its
+ * edges. A tier without sharpening stays without.
+ */
+export function sharpenForScale(strength: number, renderScale: number): number {
+  if (strength <= 0) return 0;
+  const enlarge = 1 - Math.min(Math.max(renderScale, 0), 1);
+  return Math.min(1, strength + 0.8 * enlarge);
+}
+
 /** Bloom threshold in scene units for a threshold given after exposure. */
 export function bloomThresholdForExposure(threshold: number, exposure: number): number {
   return threshold / Math.max(exposure, 1e-3);
@@ -656,7 +667,10 @@ class FinalPass extends Pass {
   /** Image to grade instead of the composer's read buffer; null reads the buffer. */
   source: Texture | null = null;
 
-  constructor(grade: GradeSettings, sharpen = 0) {
+  constructor(
+    grade: GradeSettings,
+    private readonly sharpen = 0,
+  ) {
     super();
     this.base = grade.saturation;
     this.sharpPeak = sharpenPeak(sharpen);
@@ -684,6 +698,13 @@ class FinalPass extends Pass {
   override setSize(width: number, height: number): void {
     this.material.uniforms.uAspect.value = width / Math.max(height, 1);
     this.material.uniforms.uTexel.value.set(1 / Math.max(width, 1), 1 / Math.max(height, 1));
+  }
+
+  /** Follow the render scale: an enlarged image is sharpened more (sharpenForScale). */
+  setRenderScale(renderScale: number): void {
+    if (this.sharpPeak >= 0) return;
+    const peak = sharpenPeak(sharpenForScale(this.sharpen, renderScale));
+    this.material.uniforms.uSharpPeak.value = peak;
   }
 
   /** Scale the grade saturation: 0 grey, 1 the tier's own. */
@@ -825,6 +846,7 @@ export function createPostPipeline(
       const next = Math.min(Math.max(scale, 0.1), 1);
       resized ||= next !== renderScale;
       renderScale = next;
+      final.setRenderScale(next);
       return true;
     },
     render(deltaTime?: number): void {

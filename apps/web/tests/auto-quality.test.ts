@@ -18,6 +18,7 @@ import {
   POST_TIERS,
   postSettingsFor,
   scaledSize,
+  sharpenForScale,
   skipDarkLights,
 } from '../src/render/post';
 
@@ -27,8 +28,6 @@ interface Machine {
   perScaleMs: number;
   /** Display refresh the frame interval snaps to; 0 = uncapped. */
   refreshHz: number;
-  /** True reports the GPU time to the controller. */
-  gpuTimer: boolean;
 }
 
 function frameCost(machine: Machine, scale: number): number {
@@ -49,8 +48,7 @@ function run(
     const cost = frameCost(machine, state.scale);
     const vsync = machine.refreshHz > 0 ? 1000 / machine.refreshHz : 0;
     const frameMs = vsync > 0 ? Math.max(1, Math.ceil(cost / vsync - 1e-9)) * vsync : cost;
-    // The GPU does about three quarters of the frame; the rest is the browser.
-    const step = stepAutoQuality(state, { frameMs, gpuMs: machine.gpuTimer ? cost * 0.75 : null });
+    const step = stepAutoQuality(state, { frameMs });
     state = step.state;
     if (step.scaleChanged) changes += 1;
     if (step.tier) tiers.push(step.tier);
@@ -108,7 +106,7 @@ describe('render scale controller', () => {
   });
 
   it('stays at full scale on a fast machine', () => {
-    const fast: Machine = { fixedMs: 2, perScaleMs: 4, refreshHz: 0, gpuTimer: false };
+    const fast: Machine = { fixedMs: 2, perScaleMs: 4, refreshHz: 0 };
     const { state, changes } = run(fast, 20);
     expect(state.scale).toBe(1);
     expect(changes).toBe(0);
@@ -116,7 +114,7 @@ describe('render scale controller', () => {
 
   it('scales down within two seconds of the warm-up until the target holds (uncapped)', () => {
     // 7 + 18.5 at full scale: the measured low tier of the Intel UHD, about 25 ms.
-    const igpu: Machine = { fixedMs: 7, perScaleMs: 18.5, refreshHz: 0, gpuTimer: false };
+    const igpu: Machine = { fixedMs: 7, perScaleMs: 18.5, refreshHz: 0 };
     const early = run(igpu, AUTO_QUALITY.warmupS + 2);
     expect(frameCost(igpu, early.state.scale)).toBeLessThan(AUTO_QUALITY.targetMs * 1.06);
     const { state, scales } = run(igpu, 60);
@@ -129,38 +127,49 @@ describe('render scale controller', () => {
     expect(tail.size).toBe(1);
   });
 
-  it('holds 60 fps behind a 60 Hz display, with and without a GPU timer', () => {
-    for (const gpuTimer of [true, false]) {
-      const igpu: Machine = { fixedMs: 7, perScaleMs: 18.5, refreshHz: 60, gpuTimer };
-      const { state, scales } = run(igpu, 240);
-      expect(frameCost(igpu, state.scale)).toBeLessThanOrEqual(1000 / 60);
-      // With a timer it rests; without one it probes upwards ever more rarely.
-      const tail = scales.slice(-Math.floor(scales.length / 4));
-      const missed = tail.filter((scale) => frameCost(igpu, scale) > 1000 / 60).length;
-      expect(missed / tail.length).toBeLessThan(gpuTimer ? 0.001 : 0.05);
-    }
+  it('holds 60 fps behind a 60 Hz display by trying, ever more rarely', () => {
+    const igpu: Machine = { fixedMs: 7, perScaleMs: 18.5, refreshHz: 60 };
+    const { state, scales } = run(igpu, 600);
+    expect(frameCost(igpu, state.scale)).toBeLessThanOrEqual(1000 / 60);
+    // The best scale that fits is found, not just any that does.
+    const better = quantizeScale(state.scale + AUTO_QUALITY.quantum);
+    expect(frameCost(igpu, better)).toBeGreaterThan(1000 / 60);
+    const tail = scales.slice(-Math.floor(scales.length / 2));
+    const missed = tail.filter((scale) => frameCost(igpu, scale) > 1000 / 60).length;
+    expect(missed / tail.length).toBeLessThan(0.02);
   });
 
   it('does not swing: few changes over ten minutes at a constant load', () => {
-    for (const refreshHz of [0, 60, 144]) {
-      for (const gpuTimer of [true, false]) {
-        const machine: Machine = { fixedMs: 6, perScaleMs: 16, refreshHz, gpuTimer };
-        const { changes } = run(machine, 600);
-        expect(changes).toBeLessThan(40);
+    for (const refreshHz of [0, 60, 75, 90, 120, 144, 165, 240]) {
+      for (const perScaleMs of [8, 12, 16, 22]) {
+        const machine: Machine = { fixedMs: 6, perScaleMs, refreshHz };
+        const { changes, scales } = run(machine, 600);
+        expect(changes, `${refreshHz} Hz, ${perScaleMs} ms`).toBeLessThan(40);
+        // And it holds the target: the second half misses it in under 3 % of the frames.
+        const tail = scales.slice(-Math.floor(scales.length / 2));
+        const vsync = refreshHz > 0 ? 1000 / refreshHz : 0;
+        const shown = (scale: number): number => {
+          const cost = frameCost(machine, scale);
+          return vsync > 0 ? Math.ceil(cost / vsync - 1e-9) * vsync : cost;
+        };
+        // Where even the smallest scale misses its frame slot there is nothing to hold.
+        if (shown(AUTO_QUALITY.minScale) > AUTO_QUALITY.targetMs * 1.06) continue;
+        const missed = tail.filter((scale) => shown(scale) > AUTO_QUALITY.targetMs * 1.06).length;
+        expect(missed / tail.length, `${refreshHz} Hz, ${perScaleMs} ms`).toBeLessThan(0.03);
       }
     }
   });
 
   it('comes back up when the load drops', () => {
-    const heavy: Machine = { fixedMs: 7, perScaleMs: 22, refreshHz: 0, gpuTimer: false };
-    const light: Machine = { fixedMs: 4, perScaleMs: 6, refreshHz: 0, gpuTimer: false };
+    const heavy: Machine = { fixedMs: 7, perScaleMs: 22, refreshHz: 0 };
+    const light: Machine = { fixedMs: 4, perScaleMs: 6, refreshHz: 0 };
     const low = run(heavy, 20).state;
     expect(low.scale).toBeLessThan(0.8);
     expect(run(light, 30, low).state.scale).toBe(1);
   });
 
   it('recovers after a passing load without waiting out a long hold', () => {
-    const igpu: Machine = { fixedMs: 6, perScaleMs: 12, refreshHz: 0, gpuTimer: false };
+    const igpu: Machine = { fixedMs: 6, perScaleMs: 12, refreshHz: 0 };
     const rest = run(igpu, 30).state;
     // A burst: another program takes the GPU on and off for 20 seconds.
     let state = rest;
@@ -175,20 +184,15 @@ describe('render scale controller', () => {
     expect(after).toBeGreaterThan(state.scale);
   });
 
-  it('does not swing when the GPU timer reads too low', () => {
-    // The timer claims half the real cost; behind 60 Hz only the missed frames tell.
+  it('learns nothing from a step up that another program spoilt', () => {
+    const igpu: Machine = { fixedMs: 6, perScaleMs: 12, refreshHz: 60 };
+    // Ten minutes with the GPU taken away for a second every five.
     let state = createAutoQualityState(1);
-    let changes = 0;
-    for (let t = 0; t < 600000; ) {
-      const cost = 6 + 16 * state.scale * state.scale;
-      const frameMs = Math.ceil(cost / (1000 / 60) - 1e-9) * (1000 / 60);
-      const step = stepAutoQuality(state, { frameMs, gpuMs: cost * 0.3 });
-      state = step.state;
-      if (step.scaleChanged) changes += 1;
-      t += frameMs;
+    for (let i = 0; i < 120; i++) {
+      state = run({ ...igpu, fixedMs: 40 }, 1, state).state;
+      state = run(igpu, 4, state).state;
     }
-    expect(changes).toBeLessThan(40);
-    expect(6 + 16 * state.scale * state.scale).toBeLessThanOrEqual(1000 / 60);
+    expect(state.upHoldS).toBeLessThanOrEqual(AUTO_QUALITY.upHoldS * 4);
   });
 
   it('ignores hitches and empty samples', () => {
@@ -202,7 +206,7 @@ describe('render scale controller', () => {
   });
 
   it('asks for a lower tier only after seconds over budget at the smallest scale', () => {
-    const hopeless: Machine = { fixedMs: 30, perScaleMs: 30, refreshHz: 0, gpuTimer: false };
+    const hopeless: Machine = { fixedMs: 30, perScaleMs: 30, refreshHz: 0 };
     const short = run(hopeless, AUTO_QUALITY.warmupS + 3);
     expect(short.state.scale).toBe(AUTO_QUALITY.minScale);
     expect(short.tiers).toEqual([]);
@@ -211,15 +215,14 @@ describe('render scale controller', () => {
   });
 
   it('asks for a higher tier only after a long time with large headroom at full scale', () => {
-    const strong: Machine = { fixedMs: 2, perScaleMs: 3, refreshHz: 0, gpuTimer: false };
+    const strong: Machine = { fixedMs: 2, perScaleMs: 3, refreshHz: 0 };
     expect(run(strong, AUTO_QUALITY.tierUpAfterS - 5).tiers).toEqual([]);
     expect(run(strong, AUTO_QUALITY.tierUpAfterS + 5).tiers).toEqual(['up']);
-    // Behind a 60 Hz display the frame time shows no headroom; only a GPU timer can.
+    // Behind a 60 Hz display the frame time shows no headroom: the tier stays.
     const capped: Machine = { ...strong, refreshHz: 60 };
     expect(run(capped, 60).tiers).toEqual([]);
-    expect(run({ ...capped, gpuTimer: true }, 60).tiers).toContain('up');
     // 12 ms of 16.7 is fine for this tier, not room for the next.
-    const busy: Machine = { fixedMs: 4, perScaleMs: 8, refreshHz: 0, gpuTimer: false };
+    const busy: Machine = { fixedMs: 4, perScaleMs: 8, refreshHz: 0 };
     expect(run(busy, 90).tiers).toEqual([]);
   });
 
@@ -250,6 +253,14 @@ describe('pixels', () => {
     expect(scaledSize(1334, 1000, 0.75)).toEqual([1001, 750]);
     expect(scaledSize(1334, 1000, 5)).toEqual([1334, 1000]);
     expect(scaledSize(2, 2, 0.1)).toEqual([1, 1]);
+  });
+
+  it('sharpens an enlarged image more, and full size as the tier says', () => {
+    expect(sharpenForScale(0.3, 1)).toBeCloseTo(0.3);
+    expect(sharpenForScale(0.3, 0.5)).toBeCloseTo(0.7);
+    expect(sharpenForScale(0.6, 0.5)).toBe(1);
+    expect(sharpenForScale(0, 0.5)).toBe(0);
+    expect(sharpenForScale(0.45, 0.75)).toBeGreaterThan(sharpenForScale(0.45, 0.9));
   });
 
   it('leaves the tiers alone on discrete GPUs and caps MSAA on integrated ones', () => {

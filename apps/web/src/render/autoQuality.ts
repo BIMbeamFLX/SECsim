@@ -57,8 +57,6 @@ export const TIER_ORDER: readonly Quality[] = ['low', 'medium', 'high'];
 export interface AutoQualityConfig {
   /** Frame interval to hold, milliseconds (60 fps). */
   targetMs: number;
-  /** GPU time per frame that still makes the target, milliseconds; the rest is the browser. */
-  gpuBudgetMs: number;
   minScale: number;
   maxScale: number;
   /** Grid of the render scale: every change reallocates the scene targets. */
@@ -69,11 +67,15 @@ export interface AutoQualityConfig {
   downAt: number;
   /** A step up must predict a load below this. */
   upBelow: number;
-  /** Frame-time load below which the display is clearly not holding the frames back. */
+  /**
+   * Frame-time load below which the display is clearly not holding the frames back, so the
+   * frame time itself shows the headroom. At or above it (60 Hz with vsync reads 1.0 whatever
+   * the cost) the headroom is unknown and a step up is a try.
+   */
   uncappedBelow: number;
   /** Seconds after a change before the next one. */
   cooldownS: number;
-  /** Seconds the load must allow a step up before it is taken; doubles after a failed one. */
+  /** Seconds the load must allow a step up before it is taken. */
   upHoldS: number;
   /** Longest hold before a scale that keeps failing is tried again: each try may stutter. */
   upHoldMaxS: number;
@@ -98,15 +100,13 @@ export interface AutoQualityConfig {
   clearBelow: number;
   /**
    * A scale that failed is tried again without the long hold once the predicted load is below
-   * this share of what it was when the step failed: the scene got lighter. A reading that is
-   * simply wrong (a GPU timer that reads low) never drops against itself, so it cannot fool it.
+   * this share of what it was when the step failed: the scene got lighter.
    */
   lighterBelow: number;
 }
 
 export const AUTO_QUALITY: AutoQualityConfig = {
   targetMs: 1000 / 60,
-  gpuBudgetMs: 11.5,
   minScale: 0.5,
   maxScale: 1,
   quantum: 0.05,
@@ -134,20 +134,20 @@ export interface AutoQualityState {
   scale: number;
   /** Smoothed frame interval, milliseconds; 0 until the first sample. */
   frameMs: number;
-  /** Smoothed GPU time per frame, milliseconds; 0 while unknown. */
-  gpuMs: number;
   /** Seconds since the last scale change. */
   sinceChangeS: number;
   /** +1 if the last change went up, -1 down, 0 none yet. */
   lastChange: number;
   /** Seconds the load has allowed a step up without a break. */
   upReadyS: number;
-  /** Current hold before a blind step up to the ceiling, seconds. */
+  /** Current hold before the ceiling is tried again, seconds. */
   upHoldS: number;
   /** Scale the last step up came from; a failed step returns exactly there. */
   fallback: number;
   /** Scale that failed last (a step up to it missed the target); 0 = none. */
   ceiling: number;
+  /** Scale of a failed step up whose cause is not judged yet; 0 = none. */
+  suspect: number;
   /** Load predicted for the last step up when it was taken; 0 if it was a blind try. */
   triedLoad: number;
   /** triedLoad of the step that failed at the ceiling. */
@@ -162,8 +162,6 @@ export interface AutoQualityState {
 export interface FrameSample {
   /** Interval to the previous frame, milliseconds. */
   frameMs: number;
-  /** GPU time of a recent frame, milliseconds; null or undefined if not measured. */
-  gpuMs?: number | null;
 }
 
 /** What the caller should do after a frame. */
@@ -183,13 +181,13 @@ export function createAutoQualityState(
   return {
     scale: quantizeScale(scale, config),
     frameMs: 0,
-    gpuMs: 0,
     sinceChangeS: config.cooldownS - config.warmupS,
     lastChange: 0,
     upReadyS: 0,
     upHoldS: config.upHoldS,
     fallback: quantizeScale(scale, config),
     ceiling: 0,
+    suspect: 0,
     triedLoad: 0,
     failedLoad: 0,
     floorS: 0,
@@ -205,10 +203,14 @@ export function quantizeScale(scale: number, config: AutoQualityConfig = AUTO_QU
 }
 
 /**
- * Feed one frame. The scale goes down as soon as the smoothed frame time misses the target and
+ * Feed one frame. The scale goes down as soon as the smoothed frame time misses the target, and
  * up only after the load has left room for the larger image for a while: by the frame time
- * where the display does not cap it, by the GPU time where it is known, else by trying, with a
- * hold that doubles each time a try fails. The dead band between the two keeps it from swinging.
+ * where the display does not cap it, else by trying. A step up that misses goes straight back.
+ * If the old scale then holds, the step was the cause: that scale becomes the ceiling and is
+ * tried again after a hold that doubles with every miss (the limit of the machine, or a display
+ * whose frame pacing turns a near miss into half the rate). If the old scale misses too, another
+ * program took the GPU: nothing is learnt from it. The dead band between downAt and upBelow
+ * keeps the scale from swinging.
  */
 export function stepAutoQuality(
   previous: AutoQualityState,
@@ -223,22 +225,17 @@ export function stepAutoQuality(
   const dt = raw / 1000;
   const blend = state.frameMs === 0 ? 1 : 1 - Math.exp(-dt / config.smoothingS);
   state.frameMs += (raw - state.frameMs) * blend;
-  if (sample.gpuMs !== null && sample.gpuMs !== undefined && sample.gpuMs > 0) {
-    state.gpuMs += (sample.gpuMs - state.gpuMs) * (state.gpuMs === 0 ? 1 : blend);
-  }
   state.sinceChangeS += dt;
 
   const frameLoad = state.frameMs / config.targetMs;
-  const gpuLoad = state.gpuMs > 0 ? state.gpuMs / config.gpuBudgetMs : null;
   const over = frameLoad > config.downAt;
-  // Room to grow: the frame time itself where nothing caps it, else the GPU time, else unknown.
-  const uncapped = frameLoad < config.uncappedBelow;
-  const load = uncapped ? frameLoad : (gpuLoad ?? null);
+  // Room to grow is known only where nothing caps the frame time.
+  const load = frameLoad < config.uncappedBelow ? frameLoad : null;
   const atMin = state.scale <= config.minScale + 1e-6;
   const atMax = state.scale >= config.maxScale - 1e-6;
 
   state.floorS = over && atMin ? state.floorS + dt : 0;
-  const roomy = atMax && !over && load !== null && load < config.tierUpBelow;
+  const roomy = atMax && load !== null && load < config.tierUpBelow;
   state.headroomS = roomy ? state.headroomS + dt : 0;
   let tier: 'down' | 'up' | null = null;
   if (state.floorS >= config.tierDownAfterS) {
@@ -249,17 +246,31 @@ export function stepAutoQuality(
     state.headroomS = 0;
   }
 
+  const settled = state.sinceChangeS >= config.cooldownS;
+  if (settled && state.suspect > 0) {
+    if (over) {
+      // Back at the scale that held before and still too slow: the load came from outside.
+      state.upHoldS = config.upHoldS;
+    } else {
+      // The same scale failing again is the limit: wait twice as long before the next try.
+      const again = Math.abs(state.ceiling - state.suspect) < 1e-6;
+      state.upHoldS = again ? Math.min(state.upHoldS * 2, config.upHoldMaxS) : config.upHoldS * 2;
+      state.ceiling = state.suspect;
+      state.failedLoad = state.triedLoad;
+    }
+    state.suspect = 0;
+  }
+
   let next = state.scale;
-  if (state.sinceChangeS >= config.cooldownS) {
+  let failed = false;
+  if (settled) {
     if (over && !atMin) {
-      if (state.lastChange > 0 && state.sinceChangeS < config.failWindowS) {
-        // The step up was too much: back to where it came from, whatever the display's
-        // frame pacing made of the miss (behind vsync a near miss reads as half the rate).
-        next = state.fallback;
-      } else {
-        // Cost follows the pixel count only in part, so this lands a little low: on purpose.
-        next = quantizeScale(state.scale * Math.max(0.8, Math.sqrt(1 / frameLoad)) - 1e-6, config);
-      }
+      failed = state.lastChange > 0 && state.sinceChangeS < config.failWindowS;
+      // A failed step goes back to where it came from, whatever the frame pacing made of the
+      // miss. Otherwise by the load; cost follows the pixels only in part, so this lands low.
+      next = failed
+        ? state.fallback
+        : quantizeScale(state.scale * Math.max(0.8, Math.sqrt(1 / frameLoad)) - 1e-6, config);
       if (next >= state.scale) next = quantizeScale(state.scale - config.quantum, config);
     } else if (!over && !atMax) {
       const grow = (to: number): number =>
@@ -269,11 +280,11 @@ export function stepAutoQuality(
       const up2 = quantizeScale(state.scale + 2 * config.quantum, config);
       if (load !== null && load * grow(up2) < config.clearBelow) up = up2;
       const predicted = load === null ? null : load * grow(up);
-      // Without a reading of the headroom (display-capped, no GPU timer) a step is a try.
+      // Without a reading of the headroom a step is a try; it needs a steady frame time.
       const allowed = predicted === null ? frameLoad < 1.03 : predicted < config.upBelow;
       state.upReadyS = allowed ? state.upReadyS + dt : 0;
-      // A scale that failed before is tried again only after the doubled hold, unless the
-      // load has dropped so far that the old failure says nothing any more.
+      // The ceiling is tried again only after its hold, unless the load has dropped so far
+      // that the old failure says nothing any more.
       const lighter =
         predicted !== null &&
         state.failedLoad > 0 &&
@@ -290,28 +301,21 @@ export function stepAutoQuality(
   const held = state.lastChange > 0 && !over && state.sinceChangeS >= config.failWindowS;
   if (held && state.ceiling > 0 && state.scale >= state.ceiling - 1e-6) {
     state.ceiling = 0;
+    state.failedLoad = 0;
     state.upHoldS = config.upHoldS;
   }
 
   const scaleChanged = next !== state.scale;
   if (scaleChanged) {
     const wentUp = next > state.scale;
-    if (!wentUp && state.lastChange > 0 && state.sinceChangeS < config.failWindowS) {
-      // The same scale failing again is the machine's limit (or the display's frame pacing):
-      // wait twice as long. A miss at another scale was a passing load: start over.
-      const again = Math.abs(state.ceiling - state.scale) < 1e-6;
-      state.upHoldS = again ? Math.min(state.upHoldS * 2, config.upHoldMaxS) : config.upHoldS * 2;
-      state.ceiling = state.scale;
-      state.failedLoad = state.triedLoad;
-    }
+    if (failed) state.suspect = state.scale;
     if (wentUp) state.fallback = state.scale;
     state.lastChange = wentUp ? 1 : -1;
     state.scale = next;
     state.sinceChangeS = 0;
     state.upReadyS = 0;
-    // The averages belong to the old scale; restart them so the next decision sees the new one.
+    // The average belongs to the old scale; restart it so the next decision sees the new one.
     state.frameMs = 0;
-    state.gpuMs = 0;
   }
   return { state, scaleChanged, tier };
 }
