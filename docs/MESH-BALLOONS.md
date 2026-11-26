@@ -178,9 +178,9 @@ A boat end costs span against a 1862 m mast: **157.3 km** with a 25 m mast, 161.
 168.7 km at 5 m (`boatCostAgainstSummitM`). It buys reach anywhere on the water. That single trade
 is the multi-hop mechanic.
 
-- **Power-rich where the balloon is power-starved.** The balloon carries 2 x 3.3 F at 5.4 V,
-  at most **24.1 J** (an upper bound until the regulator cutoff is known; usable energy is
-  0.5 C (V^2 - Vcut^2)), sized for one transmit burst, and sends by day only. A boat running a 2 W
+- **Power-rich where the balloon is power-starved.** The balloon carries 2 x 3.3 F at 5.4 V:
+  24.1 J in the bank, of which **13.95 J reach the load** because the LDO drops out at 3.5 V
+  (`power.cutoffV`). Sized for one transmit burst, and sends by day only. A boat running a 2 W
   receiver needs 48 Wh per day, which its panel covers even at 3 peak-sun-hours
   (`mesh/boats.ts`, stage 3). So the chain is alive by day and lit only at the boats by night.
 - **Holding station is seamanship.** A boat must stay near its spot for days, against the same
@@ -252,10 +252,11 @@ shares with a 2 m mast are Ruivo 15.1 %, Paúl da Serra 10.1 %, Arieiro 8.4 %; t
 
 ## Night
 
-`transmitsAt()` is false outside the daylight window (`tx.daylightOnly`, `tx.dayStartH`,
-`tx.dayEndH`; 06:00 to 20:00 solar time until felix-bot gives the real threshold). 24 J is one
-burst; storing a night's worth would cost mass the balloon does not have. The player watches a
-track go quiet at dusk. It is the feature.
+`transmitsAt()` is false while the sun is below `tx.sunElevationMinDeg` (10° solar elevation),
+which follows the season rather than a fixed block: the window is 12.4 h in June and 8.3 h in
+November at Madeira's latitude. The earlier 06:00–20:00 rule was right only at the equinox and
+2 h too long in winter. 13.95 J is one burst; storing a night's worth would cost mass the balloon
+does not have. The player watches a track go quiet at dusk. It is the feature.
 
 ## Mechanics proposed by felix-bot (for Felix to decide)
 
