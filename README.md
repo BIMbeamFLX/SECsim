@@ -70,7 +70,7 @@ corepack pnpm dev                                          # http://localhost:51
 ## Playing and checking
 
 - Controls: WASD or arrows walk, Shift sprints, mouse drag or L looks, wheel zooms, E rides or
-  leaves the scooter, T talks to an NPC, C opens the credits.
+  leaves the scooter, T talks to an NPC, Esc opens the menu, C opens the credits.
 - Checks: `uv run ruff check . && uv run pytest` and
   `corepack pnpm typecheck && corepack pnpm test`.
 - URL parameters: `?quality=low|medium|high`, `?time=14.4` (solar time in hours),
@@ -127,28 +127,36 @@ corepack pnpm dev                                          # http://localhost:51
 Branch `feat/walkable-bay`. The playable snapshot runs on http://localhost:5231
 (`G:\Github\_secsim-snapshot`, `vite preview`).
 
-Round 8 (2026-11-23) brought:
+Round 9 (2026-11-26) brought:
 
-- **Cloud deck:** one slab marched per pixel (4/6/8 steps on low/medium/high) instead of four
-  shells. Puffs seen from above lose their fold line; ground mist no longer streaks down slopes.
-- **Mountain roads:** worn asphalt with centre line, guard walls on the downhill side, basalt
-  rock cuts on the uphill side, and trees, shrubs and boulders near the camera (medium and
-  high). The trees have trunks and follow the altitude: eucalyptus plantations low, maritime
-  pine above, laurel forest in its cover, tree heath towards the summits.
-  Low keeps its road triangle budget.
-- **Beams:** places and the "Your flat" goal share one warm orange, depth-tested light column.
-  Floating grass tufts past the bay grid edge (Socorridos) are gone.
+- **HUD and menu:** one dark panel look for goal, speed, key hints, subtitles and toasts. `Esc`
+  opens a pause menu with Controls, Settings (quality, sound effects, performance readout)
+  and Credits & data sources. The map data notice is a small "© OpenStreetMap contributors"
+  chip that opens the Credits page, which holds the full attribution line and all licences.
+  FPS and altitude show only with `?debug=1` or the performance readout.
+- **Far terrain trees:** the clumps near the camera are trees with trunks and follow the
+  altitude: eucalyptus plantations low, maritime pine above, laurel forest in its cover, tree
+  heath towards the summits (medium and high, procedural, no new assets).
+- **Mountain roads and clouds:** steel guard rails on the mountain roads, a low whitewashed
+  parapet on the expressway; the cloud deck has no stipple and no saucer puffs from above.
+  The tile plan gives up far tiles one by one instead of collapsing; a ride no longer stalls
+  when programs are first drawn.
+- **Street level:** glazed cable car stations and car park decks, grey basalt setts and grey
+  concrete footways, no tufts on paved ground, paving that ends at an edge.
 
+Round 8 brought the per-pixel cloud deck slab, worn asphalt with guard walls and rock cuts on
+the mountain roads, and one orange depth-tested beam for places and the goal.
 Round 7 brought the orographic cloud belt (800 to 1600 m) that hides the summit massif from the
 bay, switchback mountain roads (`tools/bake/collage/switchback.py`) and basalt rock colours.
 Round 6 brought the cypherpunk pirate tone, asset round 1 in the bay (figures via
 `VITE_ASSET_BASE`, see `docs/ASSETS.md`), sharpening and MSAA, and the front ridge with the
 Poiso pass (`docs/WORLD-COLLAGE.md`).
 
-Checks at the merge: 88 vitest files (1188 tests), 297 pytest tests, typecheck, ruff and
-production build clean; headless Chrome at medium: bay 451, Old Town 296, Monte 448 draw
-calls, 26 to 30 ms median frame, the same as the round 7 build measured alongside (the GPU ran
-slower than in round 7).
+Checks at the merge: 91 vitest files (1226 tests), 297 pytest tests, typecheck, ruff and
+production build clean; headless Chrome playthrough on high without console errors. At medium:
+bay 446, Old Town 296, Monte 447 draw calls (round 8: 451, 296, 448). Frame time could not be
+compared: another process held the GPU during the runs and both builds swung between 31 and
+90 ms. Re-measure on an idle machine.
 
 ## Artifacts outside the repo
 
