@@ -411,6 +411,16 @@ named `<sha256>.glb`, as the roster folder does. 18 entries (2026-11-22):
 
 Details per figure in `apps/web/public/models/CREDITS.md`.
 
+### Intro bedroom (procedural, no files; 2026-11-26)
+
+The bedroom of the intro (`apps/web/src/cinematic/scenes/packing/`) uses no downloaded asset.
+Room, furniture, suitcase and props are built in code (`build.ts`); wood grain, woodchip
+wallpaper, duvet check, rug, posters, calendar, postcards, laptop screen and the view outside
+are painted on one canvas atlas (`atlas.ts`, 1024 px, 512 px on the low tier). Every motif is
+invented: no brand, logo, lettering or real place. The only file it loads is the player figure
+`roster/builder.glb` (above) for `mg2r`; without it the taped case plays the shot alone. Nothing
+to add to `credits.json`.
+
 ## Asset round 1 (2026-11-22)
 
 Six groups of built models in `apps/web/public/assets/models/<group>/<set>/` (git-ignored,
