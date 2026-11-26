@@ -9,6 +9,7 @@ import {
   Color,
   DoubleSide,
   Float32BufferAttribute,
+  type Frustum,
   InstancedBufferAttribute,
   InstancedMesh,
   LinearFilter,
@@ -168,17 +169,18 @@ function meanColour(model: PlantModel): Color {
   return new Color().setRGB((r / n) * 0.8, (g / n) * 0.8, (b / n) * 0.8);
 }
 
-/** Two crossed unit quads: x and z in -0.5..0.5, y in 0..1; uv inset by one texel. */
-export function createImpostorGeometry(cellPx: number): BufferGeometry {
+/**
+ * Unit quads, x and z in -0.5..0.5, y in 0..1, uv inset by one texel: two crossed ones, or
+ * with `facing` a single one that the shader turns towards the camera (`aFace` 1).
+ */
+export function createImpostorGeometry(cellPx: number, facing = false): BufferGeometry {
   const inset = 1.5 / cellPx;
   const positions: number[] = [];
   const normals: number[] = [];
   const uvs: number[] = [];
   const indices: number[] = [];
-  for (const [ax, az] of [
-    [1, 0],
-    [0, 1],
-  ]) {
+  const axes = facing ? [[1, 0]] : [[1, 0], [0, 1]];
+  for (const [ax, az] of axes) {
     const base = positions.length / 3;
     for (const [u, v] of [
       [0, 0],
@@ -199,6 +201,8 @@ export function createImpostorGeometry(cellPx: number): BufferGeometry {
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
   geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3));
   geometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
+  const face = new Array<number>(positions.length / 3).fill(facing ? 1 : 0);
+  geometry.setAttribute('aFace', new Float32BufferAttribute(face, 1));
   geometry.setIndex(indices);
   return geometry;
 }
@@ -206,15 +210,37 @@ export function createImpostorGeometry(cellPx: number): BufferGeometry {
 /** Chunked billboards of all plants. */
 export interface ImpostorField {
   group: ChunkGroup;
-  /** Show the right chunks and cut small plants by distance. Returns triangles in chunks shown. */
-  update(camera: Vector3, nearM: number, farPerMetre: number): number;
+  /**
+   * Show the right chunks and cut small plants by distance; chunks beyond facingM draw one
+   * camera-facing quad per plant instead of two crossed ones. Returns triangles in chunks shown.
+   */
+  update(
+    camera: Vector3,
+    nearM: number,
+    farPerMetre: number,
+    facingM?: number,
+    frustum?: Frustum,
+  ): number;
   dispose(): void;
 }
 
 interface ChunkInfo {
   mesh: InstancedMesh;
+  /** Two crossed quads per plant, and the single camera-facing quad of the far level. */
+  crossed: BufferGeometry;
+  facing: BufferGeometry;
+  /** The far level is shown. */
+  far: boolean;
   /** Plant heights of the instances, descending. */
   heights: Float32Array;
+}
+
+/** Relative band around the distance at which a chunk changes between crossed and facing. */
+export const FACING_HYSTERESIS = 0.08;
+
+/** Whether a chunk at a distance draws the single camera-facing quads, with hysteresis. */
+export function isFacingShown(distance: number, facingM: number, shown: boolean): boolean {
+  return distance > facingM * (shown ? 1 - FACING_HYSTERESIS : 1 + FACING_HYSTERESIS);
 }
 
 /** Instances with at least this height are still drawn at a distance. */
@@ -240,6 +266,7 @@ export function createImpostorField(
 ): ImpostorField {
   const group = new ChunkGroup({ name: 'vegetation-impostors', cullMarginM: 0 });
   const geometry = createImpostorGeometry(cellPx);
+  const facingGeometry = createImpostorGeometry(cellPx, true);
   const infos = new Map<string, ChunkInfo>();
   const ids = Array.from({ length: items.count }, (_, i) => i);
   const matrix = new Matrix4();
@@ -284,22 +311,30 @@ export function createImpostorField(
       box.expandByPoint(new Vector3(items.x[i] + width, items.y[i] + height, items.z[i] + width));
     });
     mesh.instanceColor = new InstancedBufferAttribute(colours, 3);
-    mesh.geometry.setAttribute('aCell', new InstancedBufferAttribute(cells, 1));
+    const cellAttribute = new InstancedBufferAttribute(cells, 1);
+    mesh.geometry.setAttribute('aCell', cellAttribute);
     mesh.geometry.boundingBox = box.clone();
     mesh.geometry.boundingSphere = box.getBoundingSphere(new Sphere());
+    // The far level shares the instance buffers; only the quad differs.
+    const facing = facingGeometry.clone();
+    facing.setAttribute('aCell', cellAttribute);
+    facing.boundingBox = box.clone();
+    facing.boundingSphere = mesh.geometry.boundingSphere.clone();
     mesh.boundingBox = box.clone();
     mesh.boundingSphere = mesh.geometry.boundingSphere.clone();
     mesh.receiveShadow = false;
     mesh.castShadow = false;
     group.add(bucket.key, mesh, { bounds: box, maxDistance });
-    infos.set(bucket.key, { mesh, heights });
+    infos.set(bucket.key, { mesh, heights, crossed: mesh.geometry, facing, far: false });
   }
   geometry.dispose();
+  facingGeometry.dispose();
 
   return {
     group,
-    update(camera, nearM, farPerMetre) {
-      group.update(camera);
+    update(camera, nearM, farPerMetre, facingM = Infinity, frustum = undefined) {
+      // Billboards cast no shadows: chunks whose box is out of view are hidden.
+      group.update(camera, frustum);
       let triangles = 0;
       for (const chunk of group.chunks) {
         if (chunk.active < 0) continue;
@@ -308,11 +343,20 @@ export function createImpostorField(
         const cut = chunk.distance > nearM * 1.15 ? chunk.distance / farPerMetre : 0;
         info.mesh.count = countTallerThan(info.heights, cut);
         info.mesh.visible = info.mesh.count > 0;
-        triangles += info.mesh.count * 4;
+        const far = isFacingShown(chunk.distance, facingM, info.far);
+        if (far !== info.far) {
+          info.far = far;
+          info.mesh.geometry = far ? info.facing : info.crossed;
+        }
+        triangles += info.mesh.count * (far ? 2 : 4);
       }
       return triangles;
     },
     dispose() {
+      for (const info of infos.values()) {
+        info.crossed.dispose();
+        info.facing.dispose();
+      }
       group.dispose();
       infos.clear();
     },

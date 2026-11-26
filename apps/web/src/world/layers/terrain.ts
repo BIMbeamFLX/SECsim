@@ -12,26 +12,37 @@ import {
   Sphere,
   Vector3,
 } from 'three';
+import { CONFIG } from '../../config';
 import { batchedTriangles, type MeshBatches } from '../../render/batch';
+import { drawingHeightPx, steadyViewScale, viewScale } from '../../render/screenLod';
+import { simplifierReady, simplifyToError } from '../../render/simplify';
+import { runInSlices } from '../../render/slices';
 import { type Chunk, ChunkGroup, chunkKey, type ChunkLevel } from '../chunks';
 import type { Layer, WorldContext } from '../context';
 import type { HeightGrid } from '../heightfield';
 import {
+  adaptiveTileLevels,
   buildTerrainTileArrays,
-  terrainTileError,
+  buildTileFromSurface,
+  terrainCare,
   terrainTileRects,
+  type TerrainCare,
+  type TileArrays,
+  type TileLevel,
   type TileRect,
 } from '../mesh/terrain';
 import { worldZones } from '../zones';
 import {
+  BAY_TILE_CELLS,
+  LOD_ERROR_PX,
   LOD_HYSTERESIS,
-  LOD_TOLERANCE,
-  TILE_CELLS,
+  LOD_TARGET_ERRORS_M,
   lodMaxDistances,
-  lodStrides,
+  lodTolerancePx,
   nextLodScale,
-  skirtDepth,
+  seamSkirtDepth,
   solveLodScale,
+  switchErrorM,
   type LodTile,
 } from './terrain/lod';
 import { buildTerrainMaps, type TerrainMaps } from './terrain/maps';
@@ -41,13 +52,70 @@ import {
   type TerrainMaterial,
 } from './terrain/material';
 
+/** A tile at its finest stride without a skirt, and its detail levels. */
+interface PlannedTile {
+  rect: TileRect;
+  base: TileArrays;
+  levels: TileLevel[];
+}
+
+/** Planned tiles per height grid and stride: they survive setQuality between equal strides. */
+const PLANS = new WeakMap<HeightGrid, Map<number, Promise<PlannedTile[]>>>();
+
+/** Cut the grid into tiles and simplify each into its levels, pausing after every tile. */
+function* planTilesInSteps(
+  grid: HeightGrid,
+  stride: number,
+  care: TerrainCare,
+): Generator<void, PlannedTile[]> {
+  const tiles: PlannedTile[] = [];
+  for (const rect of terrainTileRects(grid, BAY_TILE_CELLS)) {
+    const base = buildTerrainTileArrays(grid, rect, stride, 0);
+    const levels = adaptiveTileLevels(
+      grid,
+      rect,
+      base,
+      stride,
+      LOD_TARGET_ERRORS_M,
+      simplifyToError,
+      care,
+    );
+    tiles.push({ rect, base, levels });
+    yield;
+  }
+  return tiles;
+}
+
+/**
+ * The tiles of a grid at a stride with their levels: about 1.5 s of work for the bay at
+ * stride 1, done once per world in slices between frames.
+ */
+function plannedTiles(
+  grid: HeightGrid,
+  stride: number,
+  care: () => TerrainCare,
+): Promise<PlannedTile[]> {
+  let byStride = PLANS.get(grid);
+  if (!byStride) {
+    byStride = new Map();
+    PLANS.set(grid, byStride);
+  }
+  let plan = byStride.get(stride);
+  if (!plan) {
+    plan = simplifierReady().then(() => runInSlices(planTilesInSteps(grid, stride, care())));
+    byStride.set(stride, plan);
+  }
+  return plan;
+}
+
 function tileGeometry(
   grid: HeightGrid,
-  rect: TileRect,
-  stride: number,
+  tile: PlannedTile,
+  level: number,
   skirtM: number,
 ): BufferGeometry {
-  const arrays = buildTerrainTileArrays(grid, rect, stride, skirtM);
+  const { rect } = tile;
+  const arrays = buildTileFromSurface(tile.base, tile.levels[level].surface, skirtM);
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(arrays.positions, 3));
   geometry.setAttribute('normal', new BufferAttribute(arrays.normals, 3));
@@ -124,9 +192,11 @@ const BAY_BLEND_M = 260;
 
 /**
  * Terrain surface: tiles with distance LOD and skirts, textured by land cover splatting.
- * Stride 1 tiles are exactly heightAt() and the collider; coarser tiles deviate by at most
- * LOD_TOLERANCE times their distance while the triangle budget holds. All tiles and levels sit
- * in one BatchedMesh: the whole terrain is one draw call per pass.
+ * The finest level of a tile is the regular grid (at stride 1 exactly heightAt() and the
+ * collider); the further levels are that grid simplified, with the nodes on edges and cliffs
+ * kept, and deviate by at most LOD_ERROR_PX pixels on screen, whatever the viewport and the
+ * lens, while the triangle budget holds. All tiles and levels sit in one BatchedMesh: the whole terrain is one draw
+ * call per pass.
  */
 export function createTerrainLayer(): Layer {
   let tiles: ChunkGroup | null = null;
@@ -134,6 +204,8 @@ export function createTerrainLayer(): Layer {
   let surface: TerrainMaterial | null = null;
   let budget = 0;
   let lodScale = 1;
+  /** Factor of the view on the level distances, 1 in the reference view. */
+  let view = 0;
   let tileLods: TileLod[] = [];
   const frustum = new Frustum();
   const ahead = new Frustum();
@@ -184,18 +256,44 @@ export function createTerrainLayer(): Layer {
       );
       budget = settings.layerTriangles.terrain;
       lodScale = 1;
+      view = 0;
       tileLods = [];
 
       const material = surface.material;
-      const strides = lodStrides(settings.terrainStride);
-      tiles = new ChunkGroup({ name: 'terrain', hysteresis: LOD_HYSTERESIS });
-      for (const rect of terrainTileRects(grid, TILE_CELLS)) {
-        const errors = strides.map((stride) => terrainTileError(grid, rect, stride));
-        const distances = lodMaxDistances(errors, LOD_TOLERANCE[quality]);
-        const skirtM = skirtDepth(errors[errors.length - 1]);
-        const levels: ChunkLevel[] = strides.map((stride, index) => {
-          const mesh = new Mesh(tileGeometry(grid, rect, stride, skirtM), material);
-          mesh.name = `terrain ${rect.col0},${rect.row0} /${stride}`;
+      const built = surface;
+      const planned = await plannedTiles(grid, settings.terrainStride, () =>
+        terrainCare(
+          grid,
+          ctx.data.roads.filter((road) => !road.bridge && !road.tunnel).map((road) => road.points),
+          ctx.data.buildings.map((building) => building.ring),
+          CONFIG.physics.foundationM,
+        ),
+      );
+      // Disposed or set up anew while the tiles were planned: this run is void.
+      if (surface !== built) return;
+      // Tiles outside the view are hidden by their boxes; where the terrain casts shadows,
+      // those within the shadow range of the view stay.
+      tiles = new ChunkGroup({
+        name: 'terrain',
+        hysteresis: LOD_HYSTERESIS,
+        cullMarginM: settings.terrainCastsShadow ? settings.shadowRangeM : 0,
+      });
+      const tolerance = lodTolerancePx(LOD_ERROR_PX[quality]);
+      let worldErrorM = 0;
+      for (const tile of planned) {
+        for (const level of tile.levels) worldErrorM = Math.max(worldErrorM, level.errorM);
+      }
+      for (const tile of planned) {
+        const { rect } = tile;
+        const errors = tile.levels.map((level) => level.errorM);
+        const distances = lodMaxDistances(
+          tile.levels.map((level) => switchErrorM(level, LOD_ERROR_PX[quality])),
+          tolerance,
+        );
+        const levels: ChunkLevel[] = tile.levels.map((_, index) => {
+          const skirtM = seamSkirtDepth(errors[index], worldErrorM);
+          const mesh = new Mesh(tileGeometry(grid, tile, index, skirtM), material);
+          mesh.name = `terrain ${rect.col0},${rect.row0} #${index}`;
           mesh.receiveShadow = true;
           mesh.renderOrder = TERRAIN_RENDER_ORDER;
           mesh.castShadow = settings.terrainCastsShadow;
@@ -203,9 +301,8 @@ export function createTerrainLayer(): Layer {
           return { object: mesh, maxDistance: distances[index] };
         });
         const bounds = (levels[0].object as Mesh).geometry.boundingBox ?? undefined;
-        const chunk = tiles.add(chunkKey(rect.col0 / TILE_CELLS, rect.row0 / TILE_CELLS), levels, {
-          bounds,
-        });
+        const key = chunkKey(rect.col0 / BAY_TILE_CELLS, rect.row0 / BAY_TILE_CELLS);
+        const chunk = tiles.add(key, levels, { bounds });
         tileLods.push({
           chunk,
           active: -1,
@@ -234,12 +331,14 @@ export function createTerrainLayer(): Layer {
         if (frustum.intersectsSphere(tile.chunk.sphere)) inView.push(tile);
       }
       // Solve the scale for this frame before the tiles switch, so a turn never overshoots.
+      // The level distances hold the error in pixels: they follow the viewport and the lens.
+      view = steadyViewScale(view, viewScale(drawingHeightPx(ctx.renderer), camera.fov));
       const target = budget * BUDGET_TARGET;
-      const now = solveLodScale(inView, target, MIN_LOD_SCALE);
-      const later = solveLodScale(inAhead, target, MIN_LOD_SCALE);
+      const now = solveLodScale(inView, target, MIN_LOD_SCALE, undefined, undefined, view);
+      const later = solveLodScale(inAhead, target, MIN_LOD_SCALE, undefined, undefined, view);
       lodScale = nextLodScale(lodScale, now, later);
       tiles.setLodScale(lodScale);
-      tiles.update(camera.position);
+      tiles.update(camera.position, frustum);
       // The batch culls each level by its own bounds, a little wider than the tile's: should
       // that tip the count over the budget, step down at once.
       for (let step = 0; step < 3 && lodScale > MIN_LOD_SCALE; step += 1) {
@@ -247,7 +346,7 @@ export function createTerrainLayer(): Layer {
         if (drawn <= budget) break;
         lodScale = Math.max(lodScale * Math.min(0.9, Math.sqrt(budget / drawn)), MIN_LOD_SCALE);
         tiles.setLodScale(lodScale);
-        tiles.update(camera.position);
+        tiles.update(camera.position, frustum);
       }
     },
     dispose(): void {

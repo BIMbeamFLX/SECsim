@@ -167,7 +167,7 @@ export class ChunkGroup {
   private readonly overrides = new Map<number, number>();
   private distanceScale = 1;
   private readonly closest = new Vector3();
-  private readonly cullSphere = new Sphere();
+  private readonly cullBox = new Box3();
   /** Batches made by batch(), and the batched meshes of each level object. */
   private readonly batchSets: MeshBatches[] = [];
   private readonly levelMeshes = new Map<Object3D, { set: MeshBatches; meshes: Mesh[] }>();
@@ -222,8 +222,10 @@ export class ChunkGroup {
   }
 
   /**
-   * Show the right level of every chunk for a camera position. With a frustum, chunks outside
-   * it (plus the cull margin) are hidden as a whole. Call once per frame from Layer.update.
+   * Show the right level of every chunk for a camera position. With a frustum, chunks whose
+   * box (plus the cull margin) lies outside it are hidden as a whole: the box, not the sphere
+   * around it, which for a flat tile far away reaches many degrees past the edge of the view.
+   * Call once per frame from Layer.update.
    */
   update(cameraPosition: Vector3, frustum?: Frustum): void {
     const distances: number[] = [];
@@ -237,9 +239,8 @@ export class ChunkGroup {
       }
       let level = selectLevel(chunk.distance, distances, chunk.active, this.hysteresis);
       if (level >= 0 && frustum) {
-        this.cullSphere.copy(chunk.sphere);
-        this.cullSphere.radius += this.cullMarginM;
-        if (!frustum.intersectsSphere(this.cullSphere)) level = -1;
+        this.cullBox.copy(chunk.box).expandByScalar(this.cullMarginM);
+        if (!frustum.intersectsBox(this.cullBox)) level = -1;
       }
       if (level === chunk.active) continue;
       if (chunk.active >= 0) this.showLevel(chunk.levels[chunk.active], false);

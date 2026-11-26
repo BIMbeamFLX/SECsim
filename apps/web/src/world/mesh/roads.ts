@@ -12,6 +12,66 @@ export interface RoadMeshOptions {
   liftM: number;
   /** Colour (linear RGB) per road; defaults to a colour by highway class. */
   colourOf?: (road: Road) => readonly [number, number, number];
+  /**
+   * Drop cross-sections on straight, evenly graded stretches: a run collapses to its ends
+   * while every dropped one stays within these bounds of the chord. Off by default.
+   */
+  straighten?: RibbonTolerance;
+}
+
+/** How far a dropped cross-section may lie off the chord of its run. */
+export interface RibbonTolerance {
+  /** Sideways, metres. */
+  planM: number;
+  /** The chord may pass this far over the dropped vertex, metres. */
+  overM: number;
+  /** The chord may pass this far under it, metres; keep it below the lift. */
+  underM: number;
+  /** Longest run of cross-sections one quad may span. */
+  maxRun: number;
+}
+
+/**
+ * Cross-sections a ribbon keeps: greedy runs whose dropped rows lie within the tolerance of
+ * the chord between the kept ends, in plan (centre line) and in height (every vertex of the
+ * row). rows holds perRow vertices of 3 floats per cross-section.
+ */
+export function keptCrossSections(
+  line: readonly Vec2[],
+  rows: readonly number[],
+  perRow: number,
+  tolerance: RibbonTolerance,
+): number[] {
+  const count = line.length;
+  const fits = (k: number, j: number): boolean => {
+    const dx = line[j][0] - line[k][0];
+    const dz = line[j][1] - line[k][1];
+    const length = Math.hypot(dx, dz);
+    if (length < 1e-6) return false;
+    for (let m = k + 1; m < j; m += 1) {
+      const ox = line[m][0] - line[k][0];
+      const oz = line[m][1] - line[k][1];
+      if (Math.abs(ox * dz - oz * dx) / length > tolerance.planM) return false;
+      const t = (ox * dx + oz * dz) / (length * length);
+      if (t <= 0 || t >= 1) return false;
+      for (let v = 0; v < perRow; v += 1) {
+        const yk = rows[(k * perRow + v) * 3 + 1];
+        const yj = rows[(j * perRow + v) * 3 + 1];
+        const above = yk + t * (yj - yk) - rows[(m * perRow + v) * 3 + 1];
+        if (above > tolerance.overM || above < -tolerance.underM) return false;
+      }
+    }
+    return true;
+  };
+  const kept = [0];
+  let k = 0;
+  while (k < count - 1) {
+    let j = k + 1;
+    while (j + 1 < count && j + 1 - k <= tolerance.maxRun && fits(k, j + 1)) j += 1;
+    kept.push(j);
+    k = j;
+  }
+  return kept;
 }
 
 type Rgb = readonly [number, number, number];
@@ -86,6 +146,8 @@ export function buildRoadArrays(
     const strips = Math.max(1, Math.ceil(road.width_m / options.stripWidthM));
     const perRow = strips + 1;
     const base = positions.length / 3;
+    const rows: number[] = [];
+    const rowNormals: number[] = [];
 
     for (let i = 0; i < line.length; i += 1) {
       const prev = line[Math.max(i - 1, 0)];
@@ -104,12 +166,21 @@ export function buildRoadArrays(
         const offset = half - (j / strips) * road.width_m;
         const x = line[i][0] - tz * offset;
         const z = line[i][1] + tx * offset;
-        positions.push(x, groundAt(x, z) + lift, z);
-        normals.push(nx / nLength, 1 / nLength, nz / nLength);
+        rows.push(x, groundAt(x, z) + lift, z);
+        rowNormals.push(nx / nLength, 1 / nLength, nz / nLength);
+      }
+    }
+    const kept = options.straighten
+      ? keptCrossSections(line, rows, perRow, options.straighten)
+      : line.map((_, i) => i);
+    for (const row of kept) {
+      for (let v = row * perRow * 3; v < (row + 1) * perRow * 3; v += 3) {
+        positions.push(rows[v], rows[v + 1], rows[v + 2]);
+        normals.push(rowNormals[v], rowNormals[v + 1], rowNormals[v + 2]);
         colors.push(colour[0], colour[1], colour[2]);
       }
     }
-    for (let i = 0; i < line.length - 1; i += 1) {
+    for (let i = 0; i < kept.length - 1; i += 1) {
       for (let j = 0; j < strips; j += 1) {
         const l0 = base + i * perRow + j;
         const r0 = l0 + 1;

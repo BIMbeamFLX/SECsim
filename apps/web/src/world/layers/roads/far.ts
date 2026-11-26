@@ -3,7 +3,7 @@
  * detail, and the bridges and tunnel portals. Pure functions, grouped into large tiles.
  */
 import type { Road } from '../../format';
-import { buildRoadArrays } from '../../mesh/roads';
+import { buildRoadArrays, type RibbonTolerance } from '../../mesh/roads';
 import type { MeshArrays } from '../../mesh/terrain';
 import { buildBridge, createPierBlocker } from './bridges';
 import { MeshBuilder } from './builder';
@@ -29,6 +29,8 @@ export interface FarOptions {
   sampleSpacingM: number;
   stripWidthM: number;
   liftM: number;
+  /** Straight, evenly graded stretches collapse to long quads within this tolerance. */
+  straighten?: RibbonTolerance;
 }
 
 function tileKey(plan: RoadPlan): string {

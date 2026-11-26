@@ -5,6 +5,7 @@
  * noise lattice places them. Farther out the material paints houses as specks (material.ts).
  */
 import {
+  Box3,
   BufferAttribute,
   BufferGeometry,
   Color,
@@ -50,6 +51,17 @@ export const HOUSE = {
 export const HouseShape = { Hip: 0, Gable: 1, Flat: 2 } as const;
 /** Triangles of one house. */
 export const HOUSE_TRIANGLES = 14;
+/** Triangles of the far house: the walls and one roof plane. */
+export const FAR_HOUSE_TRIANGLES = 10;
+/** Edge of the ground cells the houses are grouped into, metres: one mesh and level each. */
+export const HOUSE_CELL_M = 2048;
+/**
+ * A cell of houses draws the far house beyond this distance, metres in the reference view
+ * (render/screenLod): the same distance at which the town's blocks change to far massing.
+ */
+export const HOUSE_FAR_M = 1300;
+/** Relative band around HOUSE_FAR_M in which a cell keeps its level. */
+export const HOUSE_FAR_BAND = 0.07;
 /** Radix of the tint field. */
 export const TINT_BASE = 8;
 
@@ -311,9 +323,10 @@ type Point = readonly [number, number, number];
  * Unit house: walls from -0.5 to 0.5 in x and z and up to y = 1, reaching WALL_BELOW under
  * the ground line, with a hip roof whose ridge runs along x. Flat shaded; the attribute aPart
  * is 1 on the roof and 0 on the walls. The material moves ridge and eaves per instance (see
- * houseRoof), which turns the same mesh into a hip, gable or flat roof.
+ * houseRoof), which turns the same mesh into a hip, gable or flat roof. With `far` the roof is
+ * a single plane over the eaves that the material lifts to half the rise.
  */
-export function createHouseGeometry(): BufferGeometry {
+export function createHouseGeometry(far = false): BufferGeometry {
   const positions: number[] = [];
   const parts: number[] = [];
   const centre = new Vector3(0, 0.5, 0);
@@ -344,10 +357,16 @@ export function createHouseGeometry(): BufferGeometry {
   for (let i = 0; i < 4; i += 1) {
     face(0, foot[i], foot[(i + 1) % 4], top[(i + 1) % 4], top[i]);
   }
-  face(1, eave[0], eave[1], ridgeEast, ridgeWest);
-  face(1, eave[2], eave[3], ridgeWest, ridgeEast);
-  face(1, eave[1], eave[2], ridgeEast);
-  face(1, eave[3], eave[0], ridgeWest);
+  if (far) {
+    // 1.05 marks the plane for the material: above the wall top, below the ridge.
+    const plane = ring(ROOF_OVERHANG, 1.05);
+    face(1, plane[3], plane[2], plane[1], plane[0]);
+  } else {
+    face(1, eave[0], eave[1], ridgeEast, ridgeWest);
+    face(1, eave[2], eave[3], ridgeWest, ridgeEast);
+    face(1, eave[1], eave[2], ridgeEast);
+    face(1, eave[3], eave[0], ridgeWest);
+  }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
   geometry.setAttribute('aPart', new BufferAttribute(new Float32Array(parts), 1));
@@ -383,6 +402,49 @@ export function splitHousesByQuadrant(houses: Float32Array): Float32Array[] {
   return groups.filter((group) => group.length > 0).map((group) => new Float32Array(group));
 }
 
+/** Split placeHouses output into square ground cells, in a stable order. */
+export function splitHousesByCell(houses: Float32Array, cellM = HOUSE_CELL_M): Float32Array[] {
+  const groups = new Map<string, number[]>();
+  for (let o = 0; o < houses.length; o += HOUSE_STRIDE) {
+    const key = `${Math.floor(houses[o + HOUSE.z] / cellM)},${Math.floor(houses[o + HOUSE.x] / cellM)}`;
+    let group = groups.get(key);
+    if (!group) {
+      group = [];
+      groups.set(key, group);
+    }
+    for (let k = 0; k < HOUSE_STRIDE; k += 1) group.push(houses[o + k]);
+  }
+  return [...groups.keys()].sort().map((key) => new Float32Array(groups.get(key) ?? []));
+}
+
+/** Whether a cell of houses at a distance draws the far house, with hysteresis. */
+export function isFarHouseShown(distance: number, farM: number, shown: boolean): boolean {
+  return distance > farM * (shown ? 1 - HOUSE_FAR_BAND : 1 + HOUSE_FAR_BAND);
+}
+
+/** What updateHouseLevels needs of a house mesh; createHouses stores it in userData.levels. */
+export interface HouseLevels {
+  full: BufferGeometry;
+  far: BufferGeometry;
+  box: Box3;
+  shown: boolean;
+}
+
+const closest = new Vector3();
+
+/** Give every cell of houses the full or the far house for the camera at eye. */
+export function updateHouseLevels(meshes: readonly InstancedMesh[], eye: Vector3, farM: number): void {
+  for (const mesh of meshes) {
+    const levels = mesh.userData.levels as HouseLevels | undefined;
+    if (!levels) continue;
+    const distance = levels.box.clampPoint(eye, closest).distanceTo(eye);
+    const far = isFarHouseShown(distance, farM, levels.shown);
+    if (far === levels.shown) continue;
+    levels.shown = far;
+    mesh.geometry = far ? levels.far : levels.full;
+  }
+}
+
 /**
  * Material of the houses: wall colour per instance, roof colour from the attribute aRoof.
  * lit is the share of houses with lit windows, shared with the island material.
@@ -392,7 +454,7 @@ export function createHouseMaterial(lit: IUniform<number>): MeshLambertMaterial 
   const material = new MeshLambertMaterial({ flatShading: true });
   const fog = farFogFragment();
   return extendMaterial(material, {
-    key: 'backdrop-houses-3',
+    key: 'backdrop-houses-4',
     uniforms: { uBdLit: lit },
     edit(shader) {
       shader.vertexShader = insertAfter(
@@ -410,6 +472,7 @@ if (position.y > 1.1) {
   transformed.y = 1.0 + aShape.y;
 } else if (aPart > 0.5) {
   transformed.xz = sign(position.xz) * aShape.z;
+  if (position.y > 1.01) transformed.y = 1.0 + aShape.y * 0.5;
 }
 `,
       );
@@ -451,11 +514,13 @@ totalEmissiveRadiance += vec3(1.0, 0.62, 0.3) * 0.6 * bdPane * vBdGlow.w;
 }
 
 /**
- * Instanced meshes of the houses from placeHouses output, one per quadrant around the bay so
- * the houses behind the camera are culled. All share one geometry and one material.
+ * Instanced meshes of the houses from placeHouses output, one per ground cell, so the houses
+ * out of view are culled and far cells draw the far house (updateHouseLevels). All share one
+ * material; the two geometries of a cell share its instance attributes.
  */
 export function createHouses(houses: Float32Array, lit: IUniform<number>): InstancedMesh[] {
   const geometry = createHouseGeometry();
+  const farGeometry = createHouseGeometry(true);
   const material = createHouseMaterial(lit);
   const matrix = new Matrix4();
   const position = new Vector3();
@@ -463,7 +528,7 @@ export function createHouses(houses: Float32Array, lit: IUniform<number>): Insta
   const scale = new Vector3();
   const up = new Vector3(0, 1, 0);
   const tint = new Color();
-  return splitHousesByQuadrant(houses).map((group, index) => {
+  return splitHousesByCell(houses).map((group, index) => {
     const count = group.length / HOUSE_STRIDE;
     const own = geometry.clone();
     const roofs = new Float32Array(count * 3);
@@ -489,11 +554,22 @@ export function createHouses(houses: Float32Array, lit: IUniform<number>): Insta
       tint.setRGB(roof[0], roof[1], roof[2], SRGBColorSpace);
       roofs.set([tint.r, tint.g, tint.b], i * 3);
     }
-    own.setAttribute('aRoof', new InstancedBufferAttribute(roofs, 3));
-    own.setAttribute('aShape', new InstancedBufferAttribute(shapes, 3));
+    const far = farGeometry.clone();
+    for (const target of [own, far]) {
+      target.setAttribute('aRoof', new InstancedBufferAttribute(roofs, 3));
+      target.setAttribute('aShape', new InstancedBufferAttribute(shapes, 3));
+    }
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.computeBoundingSphere();
+    mesh.computeBoundingBox();
+    const levels: HouseLevels = {
+      full: own,
+      far,
+      box: mesh.boundingBox?.clone() ?? new Box3(),
+      shown: false,
+    };
+    mesh.userData.levels = levels;
     return mesh;
   });
 }

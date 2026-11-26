@@ -8,6 +8,7 @@ import {
   type Texture,
 } from 'three';
 import { CONFIG } from '../../config';
+import { drawingHeightPx, steadyViewScale, viewScale } from '../../render/screenLod';
 import { runInSlices } from '../../render/slices';
 import { toSeed } from '../../util/random';
 import type { Layer, WorldContext } from '../context';
@@ -44,7 +45,7 @@ import {
 } from './vegetation/placement';
 import { buildPlantModels, modelIndex, type PlantModel } from './vegetation/plants';
 import { Scatter, type ScatterModel } from './vegetation/scatter';
-import { VEGETATION_SETTINGS } from './vegetation/settings';
+import { handoverM, VEGETATION_SETTINGS } from './vegetation/settings';
 
 /** Largest plant radius, used as view test margin, metres. */
 const PLANT_MARGIN_M = 14;
@@ -154,6 +155,8 @@ export function createVegetationLayer(): Layer {
   const frustum = new Frustum();
   const projection = new Matrix4();
   let lodScale = 1;
+  /** Factor of the view on the far thresholds, 1 in the reference view. */
+  let view = 0;
 
   return {
     name: 'vegetation',
@@ -210,14 +213,15 @@ export function createVegetationLayer(): Layer {
       scatter = new Scatter(
         plants,
         models.map((model): ScatterModel => {
-          const nearM = Math.min(settings.nearM, Math.max(22, model.height * 14));
-          if (!model.real) return { lods: model.lods, nearM, farM: settings.midM };
+          const farM = handoverM(model.height, settings.midM);
+          const nearM = Math.min(settings.nearM, Math.max(22, model.height * 14), farM * 0.6);
+          if (!model.real) return { lods: model.lods, nearM, farM };
           const dense = model.species === 'banana' ? 0.7 : 1;
           return {
             lods: model.lods,
             nearM: settings.realNearM * dense,
             midM: nearM * dense,
-            farM: settings.midM,
+            farM,
             material: materialOf(model.real, 'plant'),
             shadowLods: 2,
           };
@@ -281,6 +285,9 @@ export function createVegetationLayer(): Layer {
       );
       uniforms.uSecFocus.value.copy(ctx.focus);
       uniforms.uSecImpostor.value.x = settings.midM * lodScale;
+      models.forEach((model, index) => {
+        uniforms.uSecStart.value[index] = handoverM(model.height, settings.midM) * lodScale;
+      });
 
       ctx.camera.updateMatrixWorld();
       projection.multiplyMatrices(ctx.camera.projectionMatrix, ctx.camera.matrixWorldInverse);
@@ -292,7 +299,14 @@ export function createVegetationLayer(): Layer {
         shadowRadiusM: Math.min(ctx.settings.shadowRangeM, settings.nearM),
         lodScale,
       });
-      const far = field.update(ctx.camera.position, settings.midM * lodScale, settings.farPerMetre);
+      view = steadyViewScale(view, viewScale(drawingHeightPx(ctx.renderer), ctx.camera.fov));
+      const far = field.update(
+        ctx.camera.position,
+        settings.midM * lodScale,
+        settings.farPerMetre,
+        settings.facingM * view,
+        frustum,
+      );
       tufts.update(ctx.focus.x, ctx.focus.z);
 
       const total = near + far + tufts.triangles;

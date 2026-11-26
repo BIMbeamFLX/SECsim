@@ -15,6 +15,11 @@ import type { ScooterDebugApi } from './vehicles';
 export interface DebugApi {
   /** Player, frame statistics, camera and per-layer triangles and draw calls. */
   getState(): GameState;
+  /**
+   * Triangles and draw calls per layer by distance band (default 50, 150, 400, 1000 m);
+   * objects > 0 adds that many heaviest drawables per layer by name.
+   */
+  distanceStats(bandsM?: readonly number[], objects?: number): ReturnType<Game['distanceStats']>;
   /** Teleport to a location by number or name; false if unknown. */
   teleport(nameOrNr: string | number): boolean;
   /** Teleport to the walkable point nearest to local (x, z); false if none. */
@@ -132,6 +137,7 @@ export function parseUrlOptions(search: string): UrlOptions {
 export function installDebugApi(game: Game, intro?: IntroDebugApi): DebugApi {
   const api: DebugApi = {
     getState: () => game.getState(),
+    distanceStats: (bandsM, objects) => game.distanceStats(bandsM, objects),
     teleport: (nameOrNr) => game.teleport(nameOrNr),
     teleportTo: (x, z) => game.teleportTo(Number(x), Number(z)),
     setTime: (hours) => game.setTime(Number(hours)),

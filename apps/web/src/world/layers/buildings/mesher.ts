@@ -1,5 +1,5 @@
 /**
- * Building geometry in three detail levels. Pure: plain arrays in, plain arrays out.
+ * Building geometry in four detail levels. Pure: plain arrays in, plain arrays out.
  * Walls stand exactly on the outline and reach from footprint.baseY to footprint.roofY, the
  * same solid the physics uses (mesh/buildings.ts buildWallTiles). Everything else (roofs,
  * parapets, towers, balconies, awnings, roof clutter) is decoration without collision.
@@ -58,8 +58,14 @@ import {
 
 export type { BuildingArrays } from './writer';
 
-/** Detail level: 0 full, 1 simplified roofs, 2 massing only. */
-export type Detail = 0 | 1 | 2;
+/**
+ * Detail level: 0 full, 1 simplified roofs, 2 massing only, 3 far massing (the outline
+ * straightened to about a metre and one roof plane, for buildings a few pixels wide).
+ */
+export type Detail = 0 | 1 | 2 | 3;
+
+/** A corner of the outline may move this far in the far massing, metres. */
+export const FAR_OUTLINE_TOLERANCE_M = 1.2;
 
 /** A building with everything decided, ready to be meshed at any detail level. */
 export interface BuildingPlan {
@@ -658,7 +664,99 @@ function emitTowers(w: Writer, plan: BuildingPlan): void {
   w.flags = saved.flags;
 }
 
+/** Largest extent of a building for its size on screen: footprint edge or height, metres. */
+export function buildingSizeM(plan: BuildingPlan): number {
+  const { roofY, groundMinY } = plan.footprint;
+  return Math.max(Math.sqrt(ringArea(plan.footprint.outer)), roofY - groundMinY);
+}
+
+/**
+ * Far massing: walls on the straightened outline and one roof plane. A pitched roof becomes a
+ * plane at half its rise that keeps the tile colour and is lit like one of its slopes (the
+ * normal leans to one side of the ridge, by the building's seed), so a far roofscape keeps its
+ * mix of lit and shaded roofs. Courtyards are closed. Rectangle: 10 triangles instead of 14.
+ */
+function emitFar(w: Writer, plan: BuildingPlan): void {
+  const style = plan.style;
+  const { baseY, roofY, outer } = plan.footprint;
+  const flat = plan.roofKind === 'flat';
+  const t = Math.min(style.pitchTan, MAX_RISE_M / Math.max(plan.box.halfW, 0.5));
+  const topY = flat ? roofY : roofY + 0.5 * plan.box.halfW * t;
+  let ring = simplifyRing(outer, FAR_OUTLINE_TOLERANCE_M);
+  if (ring.length < 3) ring = plan.outline;
+  const same = ring.length === plan.outline.length;
+  w.begin(plan);
+  for (let i = 0; i < ring.length; i += 1) {
+    const a = ring[i];
+    const b = ring[(i + 1) % ring.length];
+    const dx = b[0] - a[0];
+    const dz = b[1] - a[1];
+    const length = Math.hypot(dx, dz);
+    if (length < 1e-6) continue;
+    w.corners = 3;
+    w.layout(same ? (plan.layouts[i] ?? null) : planWall(style, plan.seed32, i, length, false));
+    const groundA = w.groundAt(a[0], a[1]);
+    const groundB = w.groundAt(b[0], b[1]);
+    const ground = (groundA + groundB) / 2;
+    const ea = groundExtra(groundA - ground);
+    const eb = groundExtra(groundB - ground);
+    w.face(
+      [
+        [a[0], baseY, a[1]],
+        [b[0], baseY, b[1]],
+        [b[0], topY, b[1]],
+        [a[0], topY, a[1]],
+      ],
+      [0, baseY, length, baseY, length, topY, 0, topY],
+      Surface.Wall,
+      style.wall,
+      [-dz, 0, dx],
+      length,
+      ground,
+      [ea, eb, eb, ea],
+    );
+  }
+  w.layout(null);
+  w.corners = 0;
+
+  const side = plan.seed32 & 2 ? 1 : -1;
+  const lean = flat ? 0 : side * t;
+  const norm = Math.hypot(lean, 1);
+  const normal: Vec3 = [(-plan.box.uz * lean) / norm, 1 / norm, (plan.box.ux * lean) / norm];
+  const surface = flat ? Surface.RoofFlat : Surface.RoofTile;
+  const first = ring.map(([x, z]) => {
+    const px = x - plan.box.cx;
+    const pz = z - plan.box.cz;
+    const u = px * plan.box.ux + pz * plan.box.uz;
+    const v = -px * plan.box.uz + pz * plan.box.ux;
+    return w.vertex([x, topY, z], normal, u, v, surface, style.roof);
+  });
+  const triangles =
+    ring.length === 4
+      ? [0, 1, 2, 0, 2, 3]
+      : ShapeUtils.triangulateShape(
+          ring.map(([x, z]) => new Vector2(x, z)),
+          [],
+        ).flat();
+  for (let i = 0; i + 2 < triangles.length; i += 3) {
+    const p = ring[triangles[i]];
+    const q = ring[triangles[i + 1]];
+    const r = ring[triangles[i + 2]];
+    const up = (q[1] - p[1]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[1] - p[1]);
+    const i0 = first[triangles[i]];
+    const i1 = first[triangles[i + 1]];
+    const i2 = first[triangles[i + 2]];
+    if (up >= 0) w.indices.push(i0, i1, i2);
+    else w.indices.push(i0, i2, i1);
+  }
+  if (style.towers > 0) emitTowers(w, plan);
+}
+
 function emitBuilding(w: Writer, plan: BuildingPlan, detail: Detail): void {
+  if (detail === 3) {
+    emitFar(w, plan);
+    return;
+  }
   const style = plan.style;
   const y0 = plan.footprint.roofY;
   const flat = plan.roofKind === 'flat';

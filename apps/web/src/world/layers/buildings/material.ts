@@ -10,6 +10,7 @@ import {
   MeshStandardMaterial,
   RGBADepthPacking,
   ShaderChunk,
+  Vector2,
   Vector3,
   Vector4,
   type IUniform,
@@ -35,6 +36,12 @@ export interface BuildingUniforms {
   uSunDir: IUniform<Vector3>;
   /** 1 / repeatMeters of the wall, stone, roof and second roof texture. */
   uScale: IUniform<Vector4>;
+  /**
+   * Dithered cross-fade between two detail levels: x is the progress 0..1, y the side
+   * (0 off, 1 the level that appears, -1 the level that leaves). The two sides keep
+   * complementary pixels, so together they always cover the building once.
+   */
+  uFade: IUniform<Vector2>;
   [name: string]: IUniform;
 }
 
@@ -84,6 +91,7 @@ uniform vec4 uScale;
 uniform float uLit;
 uniform vec3 uSky;
 uniform vec3 uSunDir;
+uniform vec2 uFade;
 varying vec4 vSecParams;
 varying vec4 vSecStyle;
 varying vec4 vSecTint;
@@ -301,6 +309,10 @@ void secFitting(int surface) {
 }
 
 void secSurface() {
+  if (uFade.y != 0.0) {
+    float secKeep = secDither();
+    if (uFade.y > 0.0 ? secKeep >= uFade.x : secKeep < uFade.x) discard;
+  }
   int surface = int(mod(vSecStyle.x + 0.5, 16.0));
   secEmissive = vec3(0.0);
   secGlass = 0.0;
@@ -388,6 +400,7 @@ export function createBuildingMaterial(sets: BuildingTextures): {
     uRoofOrm: { value: null },
     uRoofBMap: { value: null },
     uRoofBNormal: { value: null },
+    uFade: { value: new Vector2(0, 0) },
   };
   const material = new MeshStandardMaterial({
     normalMap: sets.wall.normalMap,
@@ -452,6 +465,42 @@ export function createBuildingMaterial(sets: BuildingTextures): {
     },
   });
   return { material, uniforms };
+}
+
+/**
+ * The two materials of a cross-fade between detail levels: copies of the building material
+ * on the same program and the same uniforms, except for their side of the fade. set() gives
+ * both the progress.
+ */
+export function createBuildingFadeMaterials(base: MeshStandardMaterial): {
+  appear: MeshStandardMaterial;
+  leave: MeshStandardMaterial;
+  set(progress: number): void;
+} {
+  const side = (name: string, sign: number): [MeshStandardMaterial, IUniform<Vector2>] => {
+    const fade = { value: new Vector2(0, sign) };
+    const material = base.clone();
+    material.name = name;
+    material.onBeforeCompile = (shader, renderer) => {
+      try {
+        base.onBeforeCompile(shader, renderer);
+      } finally {
+        shader.uniforms.uFade = fade;
+      }
+    };
+    material.customProgramCacheKey = () => base.customProgramCacheKey();
+    return [material, fade];
+  };
+  const [appear, appearFade] = side('buildings-appear', 1);
+  const [leave, leaveFade] = side('buildings-leave', -1);
+  return {
+    appear,
+    leave,
+    set(progress: number): void {
+      appearFade.value.x = progress;
+      leaveFade.value.x = progress;
+    },
+  };
 }
 
 /**

@@ -14,6 +14,11 @@ export interface VegetationSettings {
   midM: number;
   /** Billboards are visible up to this many metres per metre of plant height. */
   farPerMetre: number;
+  /**
+   * Billboard chunks beyond this distance draw one camera-facing quad per plant instead of
+   * two crossed ones; metres in the reference view (render/screenLod), scaled with the view.
+   */
+  facingM: number;
   /** Radius of the ground tufts around the player, metres. */
   tuftRadiusM: number;
   /** Spacing of the tuft lattice, metres. */
@@ -35,6 +40,7 @@ export const VEGETATION_SETTINGS: Record<Quality, VegetationSettings> = {
     realNearM: 12,
     midM: 150,
     farPerMetre: 180,
+    facingM: 450,
     tuftRadiusM: 14,
     tuftSpacingM: 1,
     atlasTilePx: 128,
@@ -48,6 +54,7 @@ export const VEGETATION_SETTINGS: Record<Quality, VegetationSettings> = {
     realNearM: 24,
     midM: 270,
     farPerMetre: 260,
+    facingM: 650,
     tuftRadiusM: 30,
     tuftSpacingM: 0.6,
     atlasTilePx: 256,
@@ -61,6 +68,7 @@ export const VEGETATION_SETTINGS: Record<Quality, VegetationSettings> = {
     realNearM: 40,
     midM: 460,
     farPerMetre: 340,
+    facingM: 1500,
     tuftRadiusM: 42,
     tuftSpacingM: 0.5,
     atlasTilePx: 256,
@@ -68,3 +76,17 @@ export const VEGETATION_SETTINGS: Record<Quality, VegetationSettings> = {
     capacity: [2000, 14000],
   },
 };
+
+/**
+ * A plant hands over from its mesh to its billboard this many metres away per metre of its
+ * height, at least HANDOVER_MIN_M and at most midM of the tier: a tree of 9 m and more keeps
+ * its mesh as far as before, a shrub of 4 m becomes a billboard at 120 m, where it is still
+ * 40 px tall in the reference view (render/screenLod).
+ */
+export const HANDOVER_PER_METRE = 30;
+export const HANDOVER_MIN_M = 90;
+
+/** Distance at which a plant model of a height gives way to its billboard, metres. */
+export function handoverM(heightM: number, midM: number): number {
+  return Math.min(midM, Math.max(HANDOVER_MIN_M, heightM * HANDOVER_PER_METRE));
+}

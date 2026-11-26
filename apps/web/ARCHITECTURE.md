@@ -80,9 +80,67 @@ and scooters hide beyond `AVATAR.cullDistanceM` / `SCOOTER.cullDistanceM`
 From a shadow distance scale of 4 (overview shots) the shadow map is static: it is redrawn only
 when the camera or the light moved.
 
+## Distance level of detail
+
+Thresholds are sizes on screen, not metres alone (`render/screenLod.ts`): layers tune their
+distances for the reference view (1080 px high, 50 degrees) and multiply them by `viewScale`
+of the drawing buffer and the lens, held steady by `steadyViewScale` so the sprint lens does
+not flip levels. Every switch has a hysteresis band.
+
+- terrain: a level shows while its measured error stays below `LOD_ERROR_PX` pixels (3.5, 3,
+  1.5). The simplified levels keep the nodes on quay edges and cliffs and drop even ground;
+  levels by stride held whole tiles at full detail for one steep node. Measured 2026-11-26
+  on medium: 110k to 157k triangles by stride, 39k to 46k simplified, at the same bound.
+  Tiles out of view are hidden by their boxes (`ChunkGroup.update` with a frustum), plus the
+  shadow range where the terrain casts shadows.
+- terrain over roads and under buildings: roads and building bases stand on the true ground.
+  Each level also measures how far it rises over a road node and sinks under a building's
+  foundation (`terrainCare`, `tileSurfaceErrors`, one-sided), and those may reach only
+  `LOD_COVER_PX` (2 px) where the surface error reaches its bound (`switchErrorM`). On the
+  baked world that cuts road samples hidden beyond 2 px from 2.2 % to 0.1 %, for about 7k to
+  13k more terrain triangles on medium.
+- tile plan: about 1 s of meshoptimizer work per world and stride, in slices. While the layers
+  are built (`setBuildingLayers`, no world frame is drawn) slices run 100 ms, otherwise 6 ms,
+  and they yield by message task, not by the clamped nested timeout.
+- terrain seams: neighbouring tiles simplify their shared edge on their own, so two levels
+  can lie metres apart along it (14.9 m measured on the baked world). Each level hangs a
+  skirt deeper than its own error plus the largest error of any level (`seamSkirtDepth`).
+- vegetation: billboard chunks beyond `facingM` (450, 650, 1500 m) draw one camera-facing quad
+  per plant instead of two crossed ones (`aFace`, widened and lit like the pair); chunks out
+  of view are hidden. A plant hands over from its mesh to its billboard by its height
+  (`handoverM`, 30 m per metre, `uSecStart` per model): a tree of 9 m keeps its mesh to
+  `midM` as before, a shrub of 4 m becomes a billboard at 120 m.
+- figures: a mesh above `AVATAR.simple.minTriangles` gets a level reduced to a quarter at load
+  (`render/simplify.ts`, index only, skinning intact), shown below `belowPx` of height on
+  screen (110, 90, 45 px by tier: on high the full figure within 50 m); the main view
+  decides, shadow passes follow.
+- buildings: four mesher levels. Beyond `FAR_MASSING_M` (1300 m in the reference view) a
+  block of 4 x 4 chunks draws its far massing (level 3: outline straightened within 1.2 m,
+  one roof plane at half the rise, lit like a slope; 10 triangles for a rectangle instead of
+  14; buildings under 2.5 px left out). The two massing levels of a block cross-fade by
+  dither over 0.6 s (`uFade`, complementary pixels, one program). Blocks, chunk massing and
+  the simplified level (1) are indexed by wall direction (`buildings/sectors.ts`) and draw
+  only the walls that can face the camera: no pixel changes, the block stays one draw call.
+  Level 1 casts no shadow: it starts at `lod.nearM`, beyond the shadow range on every tier.
+- roads: far ribbons drop the cross-sections of straight, evenly graded stretches
+  (`keptCrossSections`: 0.35 m sideways, never more than 0.3 m under a dropped sample, less
+  than the lift). Mid-range surfaces weld the pieces cut along the terrain triangles and
+  simplify them within `MID_ERROR_M` (0.12 m).
+- distant island: houses are grouped by ground cell (2 km) and draw a far house (walls and
+  one roof plane) beyond `HOUSE_FAR_M`; its roads and the ocean disc are sorted by compass
+  sector (`ringIndex`) and draw only the sectors in view, in one call; the ground clumps are
+  laid out only inside the view wedge and again once the camera has turned 10 degrees.
+- far blocks, far road tiles and billboard chunks are hidden by their boxes, not their
+  spheres.
+
+`__secsim.distanceStats()` gives triangles and draw calls per layer and distance band.
+
 ## Layer notes
 
-- terrain: tiles of 64 cells, node stride 1/2/4/8 by measured height error, skirts; splat maps
+- terrain: tiles of 32 cells (`BAY_TILE_CELLS`; the airport scene keeps 64 and strides).
+  Level 0 is the regular grid, the further levels are that grid simplified at load
+  (`adaptiveTileLevels`, meshoptimizer, corners locked, error measured against the grid),
+  skirts on every open edge; see Distance level of detail. Splat maps
   from `layers/terrain/maps.ts`; lighting normals from a relief texture, equal on all LODs.
   A third splat map `splatC` holds the old town (R, calçada) and lawn-free urban ground (G).
   Paved layers: `PAVED` = concrete, `SETTS` = cobble_basalt, `CALCADA` only in the old town.

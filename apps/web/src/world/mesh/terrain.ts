@@ -329,3 +329,286 @@ export function terrainTileError(grid: HeightGrid, rect: TileRect, stride: numbe
   }
   return worst;
 }
+
+/** Vertex indices of the four corners of a tile surface built at a stride. */
+export function tileCornerVertices(rect: TileRect, stride: number): number[] {
+  const nCols = strideNodes(rect.col0, rect.cols, stride).length;
+  const nRows = strideNodes(rect.row0, rect.rows, stride).length;
+  return [0, nCols - 1, (nRows - 1) * nCols, nRows * nCols - 1];
+}
+
+/** Bit of a care mask: a road runs over the node, which a level must not cover. */
+export const CARE_ROAD = 1;
+/** Bit of a care mask: a building stands on the node, whose foundation a level must not bare. */
+export const CARE_BUILDING = 2;
+
+/** Nodes of a grid that roads and buildings stand on, and how deep foundations reach. */
+export interface TerrainCare {
+  /** CARE_ROAD and CARE_BUILDING bits per grid node, row-major like the heights. */
+  mask: Uint8Array;
+  /** Depth of building walls below the ground, metres. */
+  foundationM: number;
+}
+
+type Line = readonly (readonly [number, number])[];
+
+/**
+ * The care mask of a grid: the four nodes around every 4 m of each road on the ground and of
+ * the outline of each building (rings close on themselves).
+ */
+export function terrainCare(
+  grid: HeightGrid,
+  roads: readonly Line[],
+  outlines: readonly Line[],
+  foundationM: number,
+): TerrainCare {
+  const mask = new Uint8Array(grid.cols * grid.rows);
+  const mark = (x: number, z: number, bit: number): void => {
+    const col = Math.floor((x + grid.sizeX / 2) / grid.cellX);
+    const row = Math.floor((z + grid.sizeZ / 2) / grid.cellZ);
+    for (let r = row; r <= row + 1; r += 1) {
+      for (let c = col; c <= col + 1; c += 1) {
+        if (r >= 0 && r < grid.rows && c >= 0 && c < grid.cols) mask[r * grid.cols + c] |= bit;
+      }
+    }
+  };
+  const walk = (line: Line, closed: boolean, bit: number): void => {
+    const segments = closed ? line.length : line.length - 1;
+    for (let i = 0; i < segments; i += 1) {
+      const [ax, az] = line[i];
+      const [bx, bz] = line[(i + 1) % line.length];
+      const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 4));
+      for (let k = 0; k <= steps; k += 1) {
+        mark(ax + ((bx - ax) * k) / steps, az + ((bz - az) * k) / steps, bit);
+      }
+    }
+  };
+  for (const road of roads) walk(road, false, CARE_ROAD);
+  for (const ring of outlines) walk(ring, true, CARE_BUILDING);
+  return { mask, foundationM };
+}
+
+/** What a triangulated tile surface does to the true ground, metres. */
+export interface SurfaceErrors {
+  /** Largest vertical distance at any node, Infinity if a node is left uncovered. */
+  errorM: number;
+  /** Highest the surface rises above a carriageway node. */
+  coverM: number;
+  /** Deepest the surface sinks below the foundation of a building node. */
+  bareM: number;
+}
+
+/**
+ * Largest vertical distance in metres between a triangulated tile surface and the full
+ * resolution surface, measured at every node of the tile: the same measure as
+ * terrainTileError, for any triangulation. Infinity if the triangles leave a node uncovered.
+ */
+export function tileSurfaceError(
+  grid: HeightGrid,
+  rect: TileRect,
+  positions: Float32Array,
+  indices: ArrayLike<number>,
+  indexCount = indices.length,
+): number {
+  return tileSurfaceErrors(grid, rect, positions, indices, null, indexCount).errorM;
+}
+
+/**
+ * tileSurfaceError, and with a care mask also how far the surface covers roads and bares
+ * foundations: one-sided, since a level under a road or above a foundation hides nothing.
+ */
+export function tileSurfaceErrors(
+  grid: HeightGrid,
+  rect: TileRect,
+  positions: Float32Array,
+  indices: ArrayLike<number>,
+  care: TerrainCare | null,
+  indexCount = indices.length,
+): SurfaceErrors {
+  const nodeCols = rect.cols + 1;
+  const covered = new Uint8Array(nodeCols * (rect.rows + 1));
+  const eps = 1e-4;
+  let worst = 0;
+  let coverM = 0;
+  let bareM = 0;
+  for (let t = 0; t + 2 < indexCount; t += 3) {
+    const a = indices[t] * 3;
+    const b = indices[t + 1] * 3;
+    const c = indices[t + 2] * 3;
+    // Grid coordinates of the corners relative to the tile.
+    const ax = (positions[a] + grid.sizeX / 2) / grid.cellX - rect.col0;
+    const az = (positions[a + 2] + grid.sizeZ / 2) / grid.cellZ - rect.row0;
+    const bx = (positions[b] + grid.sizeX / 2) / grid.cellX - rect.col0;
+    const bz = (positions[b + 2] + grid.sizeZ / 2) / grid.cellZ - rect.row0;
+    const cx = (positions[c] + grid.sizeX / 2) / grid.cellX - rect.col0;
+    const cz = (positions[c + 2] + grid.sizeZ / 2) / grid.cellZ - rect.row0;
+    const area = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
+    if (Math.abs(area) < 1e-9) continue;
+    const col0 = Math.max(0, Math.ceil(Math.min(ax, bx, cx) - eps));
+    const col1 = Math.min(rect.cols, Math.floor(Math.max(ax, bx, cx) + eps));
+    const row0 = Math.max(0, Math.ceil(Math.min(az, bz, cz) - eps));
+    const row1 = Math.min(rect.rows, Math.floor(Math.max(az, bz, cz) + eps));
+    for (let row = row0; row <= row1; row += 1) {
+      for (let col = col0; col <= col1; col += 1) {
+        const wb = ((col - ax) * (cz - az) - (cx - ax) * (row - az)) / area;
+        const wc = ((bx - ax) * (row - az) - (col - ax) * (bz - az)) / area;
+        const wa = 1 - wb - wc;
+        if (wa < -eps || wb < -eps || wc < -eps) continue;
+        const height = wa * positions[a + 1] + wb * positions[b + 1] + wc * positions[c + 1];
+        const at = (rect.row0 + row) * grid.cols + rect.col0 + col;
+        const node = grid.heights[at];
+        worst = Math.max(worst, Math.abs(height - node));
+        covered[row * nodeCols + col] = 1;
+        if (!care) continue;
+        const flags = care.mask[at];
+        if (flags & CARE_ROAD) coverM = Math.max(coverM, height - node);
+        if (flags & CARE_BUILDING) bareM = Math.max(bareM, node - care.foundationM - height);
+      }
+    }
+  }
+  return { errorM: covered.every((flag) => flag === 1) ? worst : Infinity, coverM, bareM };
+}
+
+/**
+ * A tile from a subset of the surface triangles of `base` (built without a skirt): the
+ * vertices still in use, and a skirt of skirtM metres hung from every open edge, facing
+ * outwards. For levels a simplifier made by dropping vertices of the full tile.
+ */
+export function buildTileFromSurface(
+  base: TileArrays,
+  surface: ArrayLike<number>,
+  skirtM = 0,
+): TileArrays {
+  const remap = new Map<number, number>();
+  const use = (vertex: number): number => {
+    let index = remap.get(vertex);
+    if (index === undefined) {
+      index = remap.size;
+      remap.set(vertex, index);
+    }
+    return index;
+  };
+  const triangles: number[] = [];
+  for (let i = 0; i < surface.length; i += 1) triangles.push(use(surface[i]));
+  const surfaceVertices = remap.size;
+
+  // Open edges: used by one triangle. The walk along the rim runs against the triangle.
+  const edges = new Map<number, [number, number]>();
+  for (let t = 0; t + 2 < triangles.length; t += 3) {
+    for (let k = 0; k < 3; k += 1) {
+      const from = triangles[t + k];
+      const to = triangles[t + ((k + 1) % 3)];
+      const back = to * surfaceVertices + from;
+      if (edges.has(back)) edges.delete(back);
+      else edges.set(from * surfaceVertices + to, [to, from]);
+    }
+  }
+  const rim = skirtM > 0 ? [...edges.values()] : [];
+  const below = new Map<number, number>();
+  for (const [p, pn] of rim) {
+    for (const vertex of [p, pn]) {
+      if (!below.has(vertex)) below.set(vertex, surfaceVertices + below.size);
+    }
+  }
+
+  const vertexCount = surfaceVertices + below.size;
+  const positions = new Float32Array(vertexCount * 3);
+  const normals = new Float32Array(vertexCount * 3);
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const [from, to] of remap) {
+    for (let k = 0; k < 3; k += 1) {
+      positions[to * 3 + k] = base.positions[from * 3 + k];
+      normals[to * 3 + k] = base.normals[from * 3 + k];
+    }
+    minY = Math.min(minY, positions[to * 3 + 1]);
+    maxY = Math.max(maxY, positions[to * 3 + 1]);
+  }
+  for (const [top, bottom] of below) {
+    for (let k = 0; k < 3; k += 1) {
+      positions[bottom * 3 + k] = positions[top * 3 + k];
+      normals[bottom * 3 + k] = normals[top * 3 + k];
+    }
+    positions[bottom * 3 + 1] -= skirtM;
+  }
+  const indexCount = triangles.length + rim.length * 6;
+  const indices =
+    vertexCount > 65535 ? new Uint32Array(indexCount) : new Uint16Array(indexCount);
+  indices.set(triangles);
+  let cursor = triangles.length;
+  for (const [p, pn] of rim) {
+    const q = below.get(p) as number;
+    const qn = below.get(pn) as number;
+    indices.set([p, pn, q, pn, qn, q], cursor);
+    cursor += 6;
+  }
+  return { positions, normals, indices, surfaceIndexCount: triangles.length, minY, maxY };
+}
+
+/** Reduces a triangle list to an error bound in metres; `locked` vertices stay. */
+export type TileSimplifier = (
+  indices: Uint32Array,
+  positions: Float32Array,
+  errorM: number,
+  locked: readonly number[],
+) => Uint32Array;
+
+/** One detail level of a tile: its surface triangles and its measured error in metres. */
+export interface TileLevel {
+  surface: Uint32Array;
+  errorM: number;
+  /** With a care mask: how far this level covers a road, metres (one-sided). */
+  coverM?: number;
+  /** With a care mask: how far this level bares a foundation, metres (one-sided). */
+  bareM?: number;
+}
+
+/** A further level must have at most this share of the triangles of the level before it. */
+const LEVEL_MIN_GAIN = 0.7;
+
+/**
+ * Detail levels of a tile, finest first: the regular grid at `stride`, then what `simplify`
+ * leaves of it for each error target. Unlike a coarser stride, a simplified level keeps the
+ * nodes on a quay edge or a cliff and drops those on even ground, so one steep spot no
+ * longer holds a whole tile at full detail. The corners stay, and with them the outline of
+ * the tile. Each level carries its error as measured against the grid, never the target;
+ * a level that saves too little or leaves a hole is skipped.
+ */
+export function adaptiveTileLevels(
+  grid: HeightGrid,
+  rect: TileRect,
+  base: TileArrays,
+  stride: number,
+  targetsM: readonly number[],
+  simplify: TileSimplifier,
+  care: TerrainCare | null = null,
+): TileLevel[] {
+  const full = Uint32Array.from(base.indices.subarray(0, base.surfaceIndexCount));
+  const first: TileLevel = { surface: full, errorM: terrainTileError(grid, rect, stride) };
+  if (care) {
+    // At stride 1 the grid is the true ground; coarser strides are measured like any level.
+    const sides =
+      stride === 1
+        ? { coverM: 0, bareM: 0 }
+        : tileSurfaceErrors(grid, rect, base.positions, full, care);
+    first.coverM = sides.coverM;
+    first.bareM = sides.bareM;
+  }
+  const levels: TileLevel[] = [first];
+  const corners = tileCornerVertices(rect, stride);
+  for (const target of targetsM) {
+    const last = levels[levels.length - 1];
+    if (last.surface.length <= 6) break;
+    const surface = simplify(full, base.positions, target, corners);
+    if (surface.length < 6 || surface.length > last.surface.length * LEVEL_MIN_GAIN) continue;
+    const measured = tileSurfaceErrors(grid, rect, base.positions, surface, care);
+    if (!Number.isFinite(measured.errorM)) continue;
+    const level: TileLevel = { surface, errorM: Math.max(measured.errorM, last.errorM) };
+    if (care) {
+      level.coverM = Math.max(measured.coverM, last.coverM ?? 0);
+      level.bareM = Math.max(measured.bareM, last.bareM ?? 0);
+    }
+    levels.push(level);
+  }
+  return levels;
+}

@@ -26,7 +26,15 @@ export interface FoliageUniforms {
   /** x: nearest distance at which billboards show, y: far distance per metre of plant
    * height, z: largest far distance; metres. */
   uSecImpostor: IUniform<Vector3>;
+  /**
+   * Per plant model (billboard atlas cell): the distance from which its billboard shows,
+   * metres. A small plant hands over from its mesh earlier than a tree.
+   */
+  uSecStart: IUniform<Float32Array>;
 }
+
+/** Plant models a billboard atlas holds at most (IMPOSTOR_GRID squared). */
+export const IMPOSTOR_MODELS = 64;
 
 /** Fresh uniform set with calm defaults. */
 export function createFoliageUniforms(): FoliageUniforms {
@@ -36,6 +44,7 @@ export function createFoliageUniforms(): FoliageUniforms {
     uSecFocus: { value: new Vector3() },
     uSecFade: { value: new Vector3(20, 30, 0) },
     uSecImpostor: { value: new Vector3(200, 260, 3000) },
+    uSecStart: { value: new Float32Array(IMPOSTOR_MODELS).fill(200) },
   };
 }
 
@@ -51,7 +60,10 @@ uniform vec3 uSecFade;
 uniform vec3 uSecImpostor;
 #ifdef SEC_IMPOSTOR
 attribute float aCell;
+attribute float aFace;
 uniform float uSecGrid;
+uniform float uSecStart[${IMPOSTOR_MODELS}];
+varying float vSecFace;
 #endif
 `;
 
@@ -65,13 +77,38 @@ const TUFT_BEGIN = /* glsl */ `
 #endif
 `;
 
+/**
+ * Width of the single far quad relative to the crossed pair: seen from the side two crossed
+ * quads cover a little more than one, so the canopy keeps its mass.
+ */
+export const BILLBOARD_WIDEN = 1.12;
+
+/** Share of the outward puff of the crossed quads that the far quad leans to the camera. */
+export const FACING_LEAN = 0.7;
+
 const IMPOSTOR_BEGIN = /* glsl */ `
 #ifdef USE_INSTANCING
 {
   vec3 secRoot = instanceMatrix[3].xyz;
+  vSecFace = aFace;
+  if (aFace > 0.5) {
+    // One quad turned about the vertical towards the camera (far chunks).
+    vec2 secTo = cameraPosition.xz - secRoot.xz;
+    vec2 secRight = normalize(vec2(secTo.y, -secTo.x) + vec2(1e-5, 0.0));
+    float secWidth = max(length(instanceMatrix[0].xyz), 1e-5);
+    float secSide = transformed.x * ${BILLBOARD_WIDEN.toFixed(2)};
+    transformed.x = secSide * dot(secRight, instanceMatrix[0].xz) / secWidth;
+    transformed.z = secSide * dot(secRight, instanceMatrix[2].xz) / secWidth;
+    // Of a crossed pair the camera sees the halves that lean towards it: light the one quad
+    // like those, puffed towards the camera as the pair is puffed outwards.
+    float secOut = (position.y > 0.5 ? 0.35 : 0.9) * ${FACING_LEAN.toFixed(2)};
+    vec2 secNear = normalize(secTo + vec2(1e-5, 0.0)) * secOut;
+    vNormal = normalize(normalMatrix * vec3(secNear.x, 1.0, secNear.y));
+  }
   float secD = distance(secRoot, cameraPosition);
   float secFar = clamp(instanceMatrix[1].y * uSecImpostor.y, uSecImpostor.x * 1.15, uSecImpostor.z);
-  transformed *= step(uSecImpostor.x, secD) * (1.0 - smoothstep(secFar * 0.85, secFar, secD));
+  float secStart = uSecStart[int(clamp(aCell + 0.5, 0.0, ${IMPOSTOR_MODELS - 1}.0))];
+  transformed *= step(secStart, secD) * (1.0 - smoothstep(secFar * 0.85, secFar, secD));
 }
 #endif
 `;
@@ -114,9 +151,24 @@ vec3 normal = normalize(vNormal);
 vec3 nonPerturbedNormal = normal;
 `;
 
+/**
+ * Coverage one far quad needs more than a crossed pair, whose second quad fills the gaps of
+ * the first: without it the crowns of the far level come out thinner and darker.
+ */
+export const FACING_COVERAGE = 0.9;
+
+const FRAGMENT_PARS = /* glsl */ `
+#ifdef SEC_IMPOSTOR
+varying float vSecFace;
+#endif
+`;
+
 /** Thin cards lose coverage in small mip levels; boost alpha with distance before the test. */
 const ALPHA = /* glsl */ `
 diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + 1.6 * smoothstep(12.0, 160.0, vViewPosition.z)));
+#ifdef SEC_IMPOSTOR
+diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + ${FACING_COVERAGE.toFixed(2)} * vSecFace));
+#endif
 #include <alphatest_fragment>
 `;
 
@@ -161,7 +213,8 @@ export function createFoliageMaterial(
       if (kind === 'tuft') vertex = insertAfter(vertex, 'begin_vertex', TUFT_BEGIN);
       if (kind === 'impostor') vertex = insertAfter(vertex, 'begin_vertex', IMPOSTOR_BEGIN);
       shader.vertexShader = replaceChunk(vertex, 'project_vertex', PROJECT);
-      let fragment = replaceChunk(shader.fragmentShader, 'normal_fragment_begin', NORMAL);
+      let fragment = insertAfter(shader.fragmentShader, 'common', FRAGMENT_PARS);
+      fragment = replaceChunk(fragment, 'normal_fragment_begin', NORMAL);
       fragment = replaceChunk(fragment, 'alphatest_fragment', ALPHA);
       shader.fragmentShader = insertAfter(fragment, 'lights_fragment_end', TRANSLUCENCY);
     },
