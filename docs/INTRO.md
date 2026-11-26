@@ -558,7 +558,7 @@ asset file but the player figure of `mg2r`.
 - **Text:** none.
 - **Timing:** 1 s turn and look, 2.3 s drain (smooth), 0.3 s tail. `N` and `Esc` skip it like
   any shot. Reduced motion: the whole picture cross-fades instead of the moving edge.
-- **Sound:** WHOOSH at 1 s; the cue `INTRO_LIFT` starts here, with the colour.
+- **Sound:** WHOOSH at 1 s; the score's drop (track 98 s) lands on it and the low-pass of the office opens (6.8).
 - **Bridge:** orange as your own time: the only colour of the grey world is where the colour of
   the real one starts. The orange zine cover turns onto the orange suitcase.
 - **Out:** CUT into `s10`, same camera, same picture.
@@ -843,7 +843,7 @@ asset file but the player figure of `mg2r`.
   - `cabin.s14.pa` PA PILOT: "We begin our descent. Local time: yours."
   - `cabin.s14.sfx.beat` SFX (glance): "tk · tk · tss"
 - **Timing:** text needs 7.8 s of 8.5 s.
-- **Sound:** INTRO_ISLAND starts; its hi-hat is the office tick.
+- **Sound:** The score returns (track 209.5 s, 6.8); without the theme INTRO_ISLAND starts, its hi-hat the office tick.
 - **Teaches:** Momo bridge: here your time is yours.
 - **Bridge:** Clock (s03) → window → bay (s26).
 - **Out:** GROW: the round window opens into a wide panel over the sea.
@@ -1261,6 +1261,48 @@ spyglass) fade out before the cut. The game renders exactly as with `?intro=0` b
 the handover; HUD and menu appear as in round 9 (`Esc` skips during the intro and opens the menu
 only after the handover).
 
+### 6.8 Score: the theme (2026-11-26)
+
+The score is the game's theme, "WEBFIVEFOURTHREETWOONE" by Zazawowow (album WEBFIVE, Wavlake),
+in the game with the artist's consent (SEC alumni). It streams directly from Wavlake through
+the OP3 play counter, so every play counts for the artist; the local copy (`docs/ASSETS.md`,
+Music) plays only when the stream fails, and never counts as a stream. Player:
+`apps/web/src/audio/theme.ts` (one `<audio crossorigin="anonymous">` element into WebAudio:
+stream trim, low-pass, level, duck, music volume). Cues: `apps/web/src/cinematic/score.ts`,
+logic `engine/score.ts`, applied by the director.
+
+The track is 4:09, the intro about 7 minutes, so the track plays in two parts, never as a loop.
+Track times come from its energy curve (half-second RMS of the source): bass breaks at 21 to
+22 s, the hardest hit at 98 s, a breakdown 119 to 126 s, bass back at 212 s, the final section
+from 238 s, a hard end at 248.5 s.
+
+| Cue | Shot | Track | Level | Why |
+| --- | --- | --- | --- | --- |
+| 1 | `s02` + 0.7 s | 0 s | 0.5, low-pass 650 Hz | The grey office hears the theme through the wall |
+| 2 | `s09c` (sync) | 93.5 s | 0.62, low-pass 1100 Hz | The wall gets thinner; waits at the phone and the zine page let the track run ahead (5.7 s in the headless run), the sync hides under the page turn and the muffle |
+| 3 | `t10` (sync) | 97 s | 0.95, open | The hit at 98 s lands on the WHOOSH of the bridge into 3D |
+| 4 | `s11` | runs on | 0.6 | Boarding; the breakdown meets the gate |
+| 5 | `z0` | | 0 over 4 s | The zine is read in quiet; the cabin games keep their own sounds |
+| 6 | `s14` (sync) | 209.5 s | 0.8 | Local time: bass returns as the island shows |
+| 7 | `s15` | runs on | 0.95 | A pirate ship? |
+| 8 | `s16` (sync) | 228 s | 0.95 | Crosswind: a hold over the island let the track run ahead (13 s in the headless run, it ended before the touchdown); the cut into the cabin hides the sync |
+| 9 | `s18` (sync) | 238 s | 1 | Touchdown on the final section |
+| 10 | `s19` + 3.5 s | | 0 over 3.5 s | Out before the hard end; arrival and handover are quiet |
+
+Without holds every sync cue finds the track where it already is (cue 1 reaches 93.5 s at `s09c` and 97 s at `t10`), so nothing jumps. Between cues the track runs on its own
+clock, so a hold (loading, a slow reader) delays the story, not the music; a sync cue seeks the
+track back onto the story when it drifted more than 1.2 s (a 0.18 s dip hides the jump).
+Moving forward (play, a solved game, a turned page, `N`) crosses the cues in order, so a chapter
+skip into chapter 2 lands on the drop and one into chapter 5 on the window cue; a move back
+places the track where the timeline says. `Esc` and the skip button fade it out over 1.6 s.
+
+The music ducks to 0.55 while a subtitle or comic text is on screen and to 0.7 for 0.45 s after
+each sound word or minigame sound. The intro's sound switch and `?audio=0` silence it; the
+menu's Music switch and volume apply too. Nothing loads before the "Press any key" gate. With
+no playable source (no stream, no copy) the intro plays as before, with its placeholder cues
+(`INTRO_ISLAND`, the office tick as hi-hat). `?theme=local` plays only the copy (offline QA,
+video renders).
+
 ## 7 Handover and first playable second
 
 Handover B of v1 stays (control passes at the Funchal town edge, never taken back;
@@ -1316,7 +1358,7 @@ rebuild (`ARRIVAL_START_S`, `arrival/script.ts:7`).
 | Arrival props | Suitcase `0x4f6f8f` → `0xd8742a` with tape, cable tail, bat handle; bowler on the belt; cardboard sign (canvas glyph); node box [F]; antenna insert; watch fob | small | `arrival/props.ts` only after round 5 has committed |
 | Paper texture | Procedural; optional CC0 texture (ambientCG, Poly Haven) | ≤ 200 KB | |
 | Fonts | 6.5 | about 150 KB | |
-| Sound | Procedural one-shots after `gull()` (`audio.ts:150-165`); cues stay placeholders until the rap cue | code | Mute and `?audio=0` stay |
+| Sound | Procedural one-shots after `gull()` (`audio.ts:150-165`); the score is the theme (6.8), the placeholder cues play only without it | code, stream | Mute and `?audio=0` stay |
 | Optional | A tortoise whose shell shows "START" (nod to the last word "Ende" on Kassiopeia's shell), roadside in `s27` | ≤ 300 KB | Question 11 |
 
 ### 9.2 Quote slots

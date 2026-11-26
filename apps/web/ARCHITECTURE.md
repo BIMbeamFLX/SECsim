@@ -562,7 +562,9 @@ Shader helpers: `render/noise.glsl.ts` (hash, noise, fbm, triplanar), `render/sh
 - `?debug=1` shows FPS, altitude and speed in the HUD (also a switch in the menu).
 - `?mesh=0` leaves the mesh gameplay out: no scene object, no key listener, no HUD part.
 - `?intro=1` forces the intro, `?intro=0` never plays it, `?introgate=0` skips its start screen,
-  `?audio=0` starts it muted. `photo`, `layers`, `hud`, `world`, `time` and WebDriver skip it.
+  `?audio=0` starts it muted (and the theme stays off). `photo`, `layers`, `hud`, `world`,
+  `time` and WebDriver skip it.
+- `?theme=local` plays the theme from the local copy only, never the Wavlake stream.
 
 ## HUD and menu (`src/ui`)
 
@@ -728,9 +730,10 @@ minigames sit in their places; the handover is a cut inside the same look.
   `__secsim.intro.zine()`). Drawn insets of the comic (`art/insets.ts`): the ship in the
   magnifier, the brochure and the safety card, the socks, the sign and the
   ring, the phone, the doors that tear the page.
-- Sound: one-shots per shot (`sfx`), beds per set (`ambience`) and a placeholder music cue
-  (`music`: `INTRO_ISLAND` plays the office tick as the hi-hat of a slow beat from the window
-  of `s14` to the end), all procedural in `engine/audio.ts`.
+- Sound: one-shots per shot (`sfx`) and beds per set (`ambience`), procedural in
+  `engine/audio.ts`, played into the theme's context. The score is the game's theme
+  (`score.ts` cues, `engine/score.ts` logic, `docs/INTRO.md` 6.8); only without a playable
+  theme the placeholder cue `INTRO_ISLAND` (the office tick as hi-hat) plays as before.
 - Island switch (`scenes/approach/island.ts`, Felix 2026-11-20): up to shot 15 the backdrop shows
   the real island; from shot 16 (a cabin shot in the base turn, studio stage; the world draws
   only the prewarm of `s17` behind it, as on the zine cover `z0`) it shows the collage, and
@@ -819,3 +822,20 @@ capture-phase key listener that swallows every key but modifier combinations, th
 `secsim.lockin.v1` (the action log, replayed), the brew (node collectible, `setTime(14)`) and
 the BBQ (`setTime(18.5)`). `tests/lockin.test.ts` searches every state breadth first and checks
 that each can still finish alone.
+
+## Music (`src/audio`)
+
+The game's theme, "WEBFIVEFOURTHREETWOONE" by Zazawowow (`theme.data.ts`: URLs, levels, fades,
+the radio). `theme.ts` is one player for the whole game, created in `main.ts` and shared by the
+intro and the game: an `<audio crossorigin="anonymous">` element streamed from Wavlake through
+the OP3 counter (the local copy below the asset base only when the stream fails or times out),
+into WebAudio (stream trim, low-pass, level, duck, music volume, a bus the intro's procedural
+sounds share). Nothing loads before the first key or click. Places claim the music by priority:
+the intro (`cinematic/score.ts`), the pause menu (quiet), the scooter radio. `radio.ts` is WEB5
+FM: on while riding, `V` toggles it (remembered), off air with a DJ line between plays (a new
+stream play counts for the artist), 20 s of quiet after the intro hands over on the scooter, no
+music on foot. Speech (story subtitles, NPC bubbles, fresh mesh feed lines) ducks it; mesh
+sounds dip it (they ask the mute switch just before playing); table tennis and the lock-in hold
+it down. Settings: Music on or off and its volume (`secsim.music.on.v1`,
+`secsim.music.volume.v1`), separate from the sound effects switch. Debug:
+`window.__secsimTheme.debug()`, `__secsim.intro.musicLog()`.

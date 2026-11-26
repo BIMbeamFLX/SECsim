@@ -411,6 +411,48 @@ named `<sha256>.glb`, as the roster folder does. 18 entries (2026-11-22):
 
 Details per figure in `apps/web/public/models/CREDITS.md`.
 
+### Music (`tools/assets/music.json`, 2026-11-26)
+
+The game's theme, "WEBFIVEFOURTHREETWOONE" by Zazawowow (album WEBFIVE), used with the
+artist's consent (SEC alumni), not under a public licence. The game streams it directly from
+Wavlake: `https://op3.dev/e,pg=12bef951-.../https://d12wklypp119aj.cloudfront.net/track/3504d80b-....mp3`
+(OP3 counts the play and answers 302 to CloudFront; both send `Access-Control-Allow-Origin: *`,
+CloudFront `Accept-Ranges: bytes`, so the element streams and feeds WebAudio). Track page with
+the "Listen and support on Wavlake" link (credits, radio chip):
+https://wavlake.com/track/3504d80b-b4bf-4196-923b-7ed8b60caec9. The URLs live in one data entry,
+`apps/web/src/audio/theme.data.ts`; the manifest repeats them for the record.
+
+The local copy is only the fallback (offline, CDN down, a napplet without network) and the
+source of intro video renders; a fallback play never counts as a stream. Built from the pinned
+source (`assets-incoming/wavlake/webfive/WEBFIVEFOURTHREETWOONE.mp3`, MP3 128 kbps 48 kHz,
+249.68 s, 6 041 903 bytes, sha256 `18e46575...daf09`, -13.4 LUFS integrated):
+
+| Copy below `apps/web/public/assets/` | Codec | Bytes | Loudness |
+| --- | --- | --- | --- |
+| `audio/theme/webfivefourthreetwoone.ogg` | Opus 128 kbps | 4 293 937 | -16.0 LUFS |
+| `audio/theme/webfivefourthreetwoone.mp3` | MP3 160 kbps | 4 994 900 | -16.4 LUFS |
+
+Two-pass linear `loudnorm` to -16 LUFS (true peak -1.5 dBTP), tags and the embedded cover art
+removed (`-map 0:a:0 -map_metadata -1 -vn`), bit-exact (a rebuild gives the same sums). The stream
+plays 2.6 dB lower so both sources sit at the same level.
+
+```bash
+uv run python -m tools.assets.music --check --root G:/Github/SECsim   # verify the copies
+uv run python -m tools.assets.music --pin --root G:/Github/SECsim     # build and pin
+```
+
+Wavlake's terms (Terms of Service, docs.wavlake.com/terms-of-service, effective 2023-03-31,
+read 2026-11-26) say nothing about embedding, streaming in third-party apps or RSS. Section 7
+forbids copying, distributing or scraping "the Service" and access "through any technology or
+means other than those provided or authorized by the Service"; section 6 covers third-party
+providers. Checked 2026-11-26: the stream URL is exactly the `<enclosure>` of the album's
+public RSS feed, https://wavlake.com/feed/music/ed6c75e5-e469-4f52-b073-a18b237dadae (length
+6 041 903, the size of our source; the feed also carries a `podcast:value` Lightning split for
+"WEBFIVE via Wavlake"). Our reading: playing the feed's enclosure is the route Wavlake provides
+for podcast and music apps (value for value), so the stream fits; the local copy is
+distributed only with the artist's consent. Open: confirm with Wavlake or Zaza before a public
+release, and whether a zap button (the feed's value split) may go next to the link.
+
 ### Intro bedroom (procedural, no files; 2026-11-26)
 
 The bedroom of the intro (`apps/web/src/cinematic/scenes/packing/`) uses no downloaded asset.
