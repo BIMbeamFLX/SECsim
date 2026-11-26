@@ -796,7 +796,14 @@ export function createIntro(options: IntroOptions): Intro {
       framePasses.comic = comic.passes.comic;
     } else if (grade) {
       framePasses.plain = 1;
-      grade.render(drawn, camera, saturationNow, shot.keepOrange === true);
+      // ?comic=0: the bridge is a plain grey-to-colour ramp.
+      const drained = drainProgress(shot, localS);
+      grade.render(
+        drawn,
+        camera,
+        saturationNow + (1 - saturationNow) * drained,
+        shot.keepOrange === true,
+      );
     }
     studioStats.calls = info.render.calls;
     studioStats.triangles = info.render.triangles;
