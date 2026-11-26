@@ -45,7 +45,7 @@ import {
 } from './vegetation/placement';
 import { buildPlantModels, modelIndex, type PlantModel } from './vegetation/plants';
 import { Scatter, type ScatterModel } from './vegetation/scatter';
-import { VEGETATION_SETTINGS } from './vegetation/settings';
+import { handoverM, VEGETATION_SETTINGS } from './vegetation/settings';
 
 /** Largest plant radius, used as view test margin, metres. */
 const PLANT_MARGIN_M = 14;
@@ -213,14 +213,15 @@ export function createVegetationLayer(): Layer {
       scatter = new Scatter(
         plants,
         models.map((model): ScatterModel => {
-          const nearM = Math.min(settings.nearM, Math.max(22, model.height * 14));
-          if (!model.real) return { lods: model.lods, nearM, farM: settings.midM };
+          const farM = handoverM(model.height, settings.midM);
+          const nearM = Math.min(settings.nearM, Math.max(22, model.height * 14), farM * 0.6);
+          if (!model.real) return { lods: model.lods, nearM, farM };
           const dense = model.species === 'banana' ? 0.7 : 1;
           return {
             lods: model.lods,
             nearM: settings.realNearM * dense,
             midM: nearM * dense,
-            farM: settings.midM,
+            farM,
             material: materialOf(model.real, 'plant'),
             shadowLods: 2,
           };
@@ -284,6 +285,9 @@ export function createVegetationLayer(): Layer {
       );
       uniforms.uSecFocus.value.copy(ctx.focus);
       uniforms.uSecImpostor.value.x = settings.midM * lodScale;
+      models.forEach((model, index) => {
+        uniforms.uSecStart.value[index] = handoverM(model.height, settings.midM) * lodScale;
+      });
 
       ctx.camera.updateMatrixWorld();
       projection.multiplyMatrices(ctx.camera.projectionMatrix, ctx.camera.matrixWorldInverse);

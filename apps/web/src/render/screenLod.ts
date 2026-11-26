@@ -71,3 +71,18 @@ export function steadyViewScale(current: number, wanted: number, band = 0.08): n
   if (!(current > 0)) return wanted;
   return Math.abs(wanted / current - 1) > band ? wanted : current;
 }
+
+/** Quality tier names, as in config.ts; repeated here so this module stays free of imports. */
+export type DetailTier = 'low' | 'medium' | 'high';
+
+let detailTier: DetailTier = 'medium';
+
+/** Tell the helpers the quality tier; the app calls it with every resize and tier change. */
+export function setDetailTier(tier: DetailTier): void {
+  detailTier = tier;
+}
+
+/** The quality tier as last set, for objects that only get the camera. */
+export function currentDetailTier(): DetailTier {
+  return detailTier;
+}

@@ -44,7 +44,7 @@ import {
   type DistanceStats,
   type RenderStats,
 } from './render/stats';
-import { setDrawingHeightPx } from './render/screenLod';
+import { setDetailTier, setDrawingHeightPx } from './render/screenLod';
 import { textures } from './render/textures';
 import {
   compileObjectAsync,
@@ -359,6 +359,7 @@ export async function createGame(
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ctx.settings.pixelRatioMax));
     renderer.setSize(width, height, false);
     setDrawingHeightPx(renderer.domElement.height);
+    setDetailTier(ctx.quality);
     camera.aspect = width / Math.max(height, 1);
     camera.updateProjectionMatrix();
   }

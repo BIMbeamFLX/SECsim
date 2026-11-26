@@ -296,7 +296,7 @@ describe('simplified level of characters', () => {
   });
 
   it('picks the level by the height on screen, with a band', () => {
-    const px = AVATAR.simple.belowPx;
+    const px = AVATAR.simple.belowPx.medium;
     expect(isSimpleShown(px * 0.5, px, false)).toBe(true);
     expect(isSimpleShown(px * 0.95, px, false)).toBe(false);
     expect(isSimpleShown(px * 1.05, px, true)).toBe(true);
@@ -322,8 +322,8 @@ describe('simplified level of characters', () => {
     lod.update(camera);
     expect(seen[1]).toBeCloseTo(27.1, 6);
     expect(seen[0]).toBeCloseTo(projectedPx(1.75, 27.1, 1299, 50), 6);
-    expect(seen[0]).toBeGreaterThan(AVATAR.simple.belowPx - 2);
-    expect(seen[0]).toBeLessThan(AVATAR.simple.belowPx + 2);
+    expect(seen[0]).toBeGreaterThan(AVATAR.simple.belowPx.medium - 2);
+    expect(seen[0]).toBeLessThan(AVATAR.simple.belowPx.medium + 2);
     setDrawingHeightPx(before);
   });
 });

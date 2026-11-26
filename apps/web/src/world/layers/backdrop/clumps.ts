@@ -68,11 +68,48 @@ const DETAIL_M = 90;
 /** At most this many detailed clumps, all models together. */
 const DETAIL_MAX = 320;
 
+/** Horizontal view of the camera: unit direction on the ground plane and half its angle. */
+export interface ClumpView {
+  dirX: number;
+  dirZ: number;
+  /** Half the horizontal field of view, radians. */
+  halfAngle: number;
+}
+
+/**
+ * The clumps are instanced and not culled one by one, so those behind the camera would be
+ * drawn like the rest. They are drawn only inside a wedge WEDGE_MARGIN wider than the view
+ * on either side, and the wedge is laid out again once the camera has turned WEDGE_TURN:
+ * a clump always enters the wedge before it enters the picture.
+ */
+export const WEDGE_MARGIN = (22 * Math.PI) / 180;
+export const WEDGE_TURN = (10 * Math.PI) / 180;
+/** Clumps this near the camera are always drawn: they are wide and may stand beside it. */
+export const WEDGE_NEAR_M = 30;
+
+/** Whether a clump at (dx, dz) from the camera lies in the wedge of a view. */
+export function inWedge(dx: number, dz: number, view: ClumpView, margin = WEDGE_MARGIN): boolean {
+  const distance = Math.hypot(dx, dz);
+  if (distance < WEDGE_NEAR_M) return true;
+  const limit = view.halfAngle + margin;
+  if (limit >= Math.PI) return true;
+  return (dx * view.dirX + dz * view.dirZ) / distance >= Math.cos(limit);
+}
+
+/** Whether the wedge laid out for `filled` still covers the view `now`. */
+export function wedgeHolds(filled: ClumpView, now: ClumpView): boolean {
+  const cos = Math.min(1, Math.max(-1, filled.dirX * now.dirX + filled.dirZ * now.dirZ));
+  return Math.acos(cos) + Math.max(0, now.halfAngle - filled.halfAngle) <= WEDGE_TURN;
+}
+
 /** The clump layer of one island: per model a detailed near mesh and a far one. */
 export interface NearClumps {
   readonly meshes: readonly InstancedMesh[];
-  /** Re-place around the camera if it moved far enough; hide high above the ground. */
-  update(x: number, y: number, z: number): void;
+  /**
+   * Re-place around the camera if it moved far enough; hide high above the ground. With a
+   * view, only the clumps inside its wedge (and those right around the camera) are drawn.
+   */
+  update(x: number, y: number, z: number, view?: ClumpView): void;
   dispose(): void;
 }
 
@@ -189,38 +226,32 @@ export function createNearClumps(max: number, scatter: Omit<ScatterInput, 'max'>
   const position = new Vector3();
   const colour = new Color();
   let centre: [number, number] | null = null;
+  let placed: Float32Array | number[] = [];
+  /** View the meshes were laid out for; null if all clumps are in. */
+  let filled: ClumpView | null = null;
   const clear = (): void => {
     for (const mesh of meshes) {
       mesh.count = 0;
       mesh.visible = false;
     }
   };
-  return {
-    meshes,
-    update(x, y, z) {
-      if (max <= 0) return;
-      above.value = y - scatter.heightAt(x, z);
-      if (above.value > HIGH_ABOVE_M) {
-        clear();
-        centre = null;
-        return;
-      }
-      if (centre && Math.hypot(x - centre[0], z - centre[1]) < radius * REPLACE_SHARE) return;
-      // New surroundings are sampled over a few frames; the last placement stays meanwhile.
-      // Only the very first placement (and one after a view from high above) is done at once.
-      if (centre && warmClumps(x, z, scatter, cache, FILL_CELLS) > 0) return;
-      centre = [x, z];
-      const placed = placeClumps(x, z, { ...scatter, max }, cache);
+  /**
+   * Fill the meshes from the last placement (made around cx, cz): the clumps inside the wedge
+   * of the view from (x, z), or all of them without a view.
+   */
+  const layOut = (cx: number, cz: number, x: number, z: number, view?: ClumpView): void => {
       const count = placed.length / CLUMP_STRIDE;
       clear();
+      filled = view ? { ...view } : null;
       let detailed = 0;
       for (let i = 0; i < count; i += 1) {
         const o = i * CLUMP_STRIDE;
         const kind = placed[o + 6];
         // Nearest first: the detailed meshes take clumps until they are full or they are far.
         const near = detailed < DETAIL_MAX &&
-          Math.hypot(placed[o] - x, placed[o + 2] - z) < DETAIL_M;
+          Math.hypot(placed[o] - cx, placed[o + 2] - cz) < DETAIL_M;
         if (near) detailed += 1;
+        if (view && !inWedge(placed[o] - x, placed[o + 2] - z, view)) continue;
         const { mesh, round } = batches[kind][placed[o + 8]][near ? 0 : 1];
         const slot = mesh.count;
         mesh.count += 1;
@@ -238,7 +269,7 @@ export function createNearClumps(max: number, scatter: Omit<ScatterInput, 'max'>
       const last = (count - 1) * CLUMP_STRIDE;
       reach.value = count < max || count === 0
         ? radius
-        : Math.hypot(placed[last] - x, placed[last + 2] - z);
+        : Math.hypot(placed[last] - cx, placed[last + 2] - cz);
       for (const mesh of meshes) {
         mesh.visible = mesh.count > 0;
         if (!mesh.visible) continue;
@@ -252,6 +283,29 @@ export function createNearClumps(max: number, scatter: Omit<ScatterInput, 'max'>
           mesh.instanceColor.needsUpdate = true;
         }
       }
+  };
+  return {
+    meshes,
+    update(x, y, z, view) {
+      if (max <= 0) return;
+      above.value = y - scatter.heightAt(x, z);
+      if (above.value > HIGH_ABOVE_M) {
+        clear();
+        centre = null;
+        return;
+      }
+      const stay = centre !== null && Math.hypot(x - centre[0], z - centre[1]) < radius * REPLACE_SHARE;
+      // New surroundings are sampled over a few frames; the last placement stays meanwhile.
+      // Only the very first placement (and one after a view from high above) is done at once.
+      const warming = !stay && centre !== null && warmClumps(x, z, scatter, cache, FILL_CELLS) > 0;
+      if (stay || warming) {
+        const covered = view ? filled !== null && wedgeHolds(filled, view) : filled === null;
+        if (!covered && centre) layOut(centre[0], centre[1], x, z, view);
+        return;
+      }
+      centre = [x, z];
+      placed = placeClumps(x, z, { ...scatter, max }, cache);
+      layOut(x, z, x, z, view);
     },
     dispose() {
       cache.clear();

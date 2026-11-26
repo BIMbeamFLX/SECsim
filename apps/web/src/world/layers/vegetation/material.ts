@@ -26,7 +26,15 @@ export interface FoliageUniforms {
   /** x: nearest distance at which billboards show, y: far distance per metre of plant
    * height, z: largest far distance; metres. */
   uSecImpostor: IUniform<Vector3>;
+  /**
+   * Per plant model (billboard atlas cell): the distance from which its billboard shows,
+   * metres. A small plant hands over from its mesh earlier than a tree.
+   */
+  uSecStart: IUniform<Float32Array>;
 }
+
+/** Plant models a billboard atlas holds at most (IMPOSTOR_GRID squared). */
+export const IMPOSTOR_MODELS = 64;
 
 /** Fresh uniform set with calm defaults. */
 export function createFoliageUniforms(): FoliageUniforms {
@@ -36,6 +44,7 @@ export function createFoliageUniforms(): FoliageUniforms {
     uSecFocus: { value: new Vector3() },
     uSecFade: { value: new Vector3(20, 30, 0) },
     uSecImpostor: { value: new Vector3(200, 260, 3000) },
+    uSecStart: { value: new Float32Array(IMPOSTOR_MODELS).fill(200) },
   };
 }
 
@@ -53,6 +62,7 @@ uniform vec3 uSecImpostor;
 attribute float aCell;
 attribute float aFace;
 uniform float uSecGrid;
+uniform float uSecStart[${IMPOSTOR_MODELS}];
 varying float vSecFace;
 #endif
 `;
@@ -97,7 +107,8 @@ const IMPOSTOR_BEGIN = /* glsl */ `
   }
   float secD = distance(secRoot, cameraPosition);
   float secFar = clamp(instanceMatrix[1].y * uSecImpostor.y, uSecImpostor.x * 1.15, uSecImpostor.z);
-  transformed *= step(uSecImpostor.x, secD) * (1.0 - smoothstep(secFar * 0.85, secFar, secD));
+  float secStart = uSecStart[int(clamp(aCell + 0.5, 0.0, ${IMPOSTOR_MODELS - 1}.0))];
+  transformed *= step(secStart, secD) * (1.0 - smoothstep(secFar * 0.85, secFar, secD));
 }
 #endif
 `;

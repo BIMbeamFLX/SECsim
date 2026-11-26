@@ -1,6 +1,16 @@
-import { Color, Group, Mesh, type ShaderMaterial, type Texture, Vector4 } from 'three';
+import {
+  BufferAttribute,
+  Color,
+  Group,
+  Mesh,
+  type ShaderMaterial,
+  type Texture,
+  Vector3,
+  Vector4,
+} from 'three';
 import type { Quality } from '../../config';
 import type { Layer, WorldContext } from '../context';
+import { ringIndex, ringRange } from '../mesh/geometry';
 import { planWorldPiers } from '../mesh/piers';
 import { createDepthTexture } from './sea/depth';
 import { createInlandWater, type InlandWater } from './sea/inland';
@@ -22,6 +32,47 @@ export const OCEAN_GRID: Record<Quality, OceanGridOptions> = {
 
 const HORIZON_FALLBACK = new Color(0xb9cfe3);
 
+/** Compass sectors around the camera the ocean grid is sorted into. */
+export const OCEAN_SECTORS = 24;
+/**
+ * The ocean is a disc around the camera and never culled as a whole; only the sectors inside
+ * the view wedge on the water plane are drawn, OCEAN_WEDGE_MARGIN wider on either side: waves
+ * move a vertex up to about 2 m sideways, which is 27 degrees for the nearest water a camera
+ * 3 m above the sea can see.
+ */
+export const OCEAN_WEDGE_MARGIN = (30 * Math.PI) / 180;
+/** Below this height above the sea, and looking steeply up or down, the whole disc is drawn. */
+export const OCEAN_WEDGE_MIN_HEIGHT_M = 1.5;
+
+/**
+ * Sectors of the ocean disc a camera can see: its heading on the water plane (unit dirX,
+ * dirZ; flat is the horizontal length of the view direction, dirY its vertical part), the
+ * tangent of half its vertical field of view and its aspect. All sectors when the view is
+ * too steep for a wedge.
+ */
+export function oceanSectorsInView(
+  dirX: number,
+  dirY: number,
+  dirZ: number,
+  tanHalfFov: number,
+  aspect: number,
+  sectors = OCEAN_SECTORS,
+  margin = OCEAN_WEDGE_MARGIN,
+): boolean[] {
+  const flat = Math.hypot(dirX, dirZ);
+  const level = flat - tanHalfFov * Math.abs(dirY);
+  if (level <= 0.25) return new Array<boolean>(sectors).fill(true);
+  const half = Math.atan((tanHalfFov * aspect) / level) + margin + Math.PI / sectors;
+  if (half >= Math.PI) return new Array<boolean>(sectors).fill(true);
+  const heading = Math.atan2(dirZ, dirX);
+  return Array.from({ length: sectors }, (_, k) => {
+    const centre = ((k + 0.5) / sectors) * Math.PI * 2;
+    let off = Math.abs(centre - heading) % (Math.PI * 2);
+    if (off > Math.PI) off = Math.PI * 2 - off;
+    return off <= half;
+  });
+}
+
 /** Light state for the water shaders from the shared context. */
 export function waterLightState(ctx: WorldContext, out: WaterLightState): WaterLightState {
   out.elapsed = ctx.time.elapsed;
@@ -38,6 +89,8 @@ export function waterLightState(ctx: WorldContext, out: WaterLightState): WaterL
 export function createSeaLayer(): Layer {
   let root: Group | null = null;
   let ocean: Mesh | null = null;
+  let oceanOffsets: number[] = [];
+  const oceanDir = new Vector3();
   let oceanMaterial: WaterMaterial | null = null;
   let depthMap: Texture | null = null;
   let inland: InlandWater | null = null;
@@ -59,7 +112,17 @@ export function createSeaLayer(): Layer {
         depthGrid: new Vector4(ctx.grid.sizeX, ctx.grid.sizeZ, ctx.grid.cols, ctx.grid.rows),
         grid,
       });
-      ocean = new Mesh(createOceanGeometry(grid), oceanMaterial.material);
+      const geometry = createOceanGeometry(grid);
+      const index = geometry.getIndex();
+      const ring = ringIndex(
+        geometry.getAttribute('position').array as Float32Array,
+        index ? (index.array as Uint32Array) : new Uint32Array(0),
+        OCEAN_SECTORS,
+      );
+      geometry.setIndex(new BufferAttribute(ring.indices, 1));
+      geometry.setDrawRange(0, ring.offsets[OCEAN_SECTORS]);
+      oceanOffsets = ring.offsets;
+      ocean = new Mesh(geometry, oceanMaterial.material);
       ocean.name = 'ocean';
       ocean.frustumCulled = false;
       ocean.renderOrder = 1;
@@ -84,6 +147,22 @@ export function createSeaLayer(): Layer {
       waterLightState(ctx, light);
       ocean.position.x = ctx.camera.position.x;
       ocean.position.z = ctx.camera.position.z;
+      ctx.camera.getWorldDirection(oceanDir);
+      const low = ctx.camera.position.y - ocean.position.y < OCEAN_WEDGE_MIN_HEIGHT_M;
+      const range = low
+        ? null
+        : ringRange(
+            oceanOffsets,
+            oceanSectorsInView(
+              oceanDir.x,
+              oceanDir.y,
+              oceanDir.z,
+              Math.tan((ctx.camera.fov * Math.PI) / 360),
+              ctx.camera.aspect,
+            ),
+          );
+      if (range) ocean.geometry.setDrawRange(range.start, range.count);
+      else ocean.geometry.setDrawRange(0, oceanOffsets[OCEAN_SECTORS]);
       oceanMaterial.update(light);
       inland?.update(light, ctx.camera);
     },

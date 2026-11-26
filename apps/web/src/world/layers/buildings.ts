@@ -12,6 +12,13 @@ import {
   Vector3,
 } from 'three';
 import { CONFIG, type Quality } from '../../config';
+import {
+  drawingHeightPx,
+  pixelsPerMetreAt1m,
+  REFERENCE_VIEW,
+  steadyViewScale,
+  viewScale,
+} from '../../render/screenLod';
 import { getTextureSet, type TextureSet } from '../../render/textures';
 import { ChunkGroup, groupByChunk, type Chunk } from '../chunks';
 import type { Layer, WorldContext } from '../context';
@@ -21,17 +28,27 @@ import { LANDMARK_KIND } from './landmarks/sites';
 import {
   applyBuildingTextures,
   createBuildingDepthMaterial,
+  createBuildingFadeMaterials,
   createBuildingMaterial,
   type BuildingTextures,
   type BuildingUniforms,
 } from './buildings/material';
 import {
   buildBuildingMesh,
+  buildingSizeM,
   linkNeighbours,
   planBuilding,
   type BuildingArrays,
   type BuildingPlan,
 } from './buildings/mesher';
+import {
+  facingSectors,
+  WALL_SECTORS,
+  sectorIndex,
+  sectorRange,
+  type GroundRect,
+  type SectorIndex,
+} from './buildings/sectors';
 import type { Zoning } from './buildings/style';
 
 /** Time budget per frame for building detail meshes on demand, milliseconds. */
@@ -43,6 +60,30 @@ const BLOCK_CHUNKS = 4;
 /** A block takes over once it is this many times lod.midM away, and hands back below. */
 const BLOCK_ENTER = 1.25;
 const BLOCK_LEAVE = 1.12;
+/**
+ * A block draws its far massing (mesher detail 3) beyond this distance, metres in the
+ * reference view (render/screenLod), scaled with the view: a 10 m house is then 9 px wide
+ * and the rise of its roof under two pixels.
+ */
+export const FAR_MASSING_M = 1300;
+/** Relative band around FAR_MASSING_M in which a block keeps its level. */
+export const FAR_MASSING_BAND = 0.07;
+/** Buildings smaller than this on screen at FAR_MASSING_M are left out of the far massing. */
+export const FAR_MASSING_MIN_PX = 2.5;
+/** Seconds of the dithered cross-fade between the two massing levels of a block. */
+export const FAR_FADE_S = 0.6;
+
+/** Smallest building, metres, that the far massing still draws. */
+export function farMassingMinSizeM(): number {
+  const perMetre = pixelsPerMetreAt1m(REFERENCE_VIEW.heightPx, REFERENCE_VIEW.fovDeg);
+  return (FAR_MASSING_MIN_PX * FAR_MASSING_M) / perMetre;
+}
+
+/** Whether a block at a distance draws its far massing, with hysteresis. */
+export function isFarMassingShown(distance: number, farM: number, shown: boolean): boolean {
+  return distance > farM * (shown ? 1 - FAR_MASSING_BAND : 1 + FAR_MASSING_BAND);
+}
+
 /** The texture sets are looked up again this often: files replace generated pixels, seconds. */
 const TEXTURE_REFRESH_S = 1;
 /** Below this sun height the painted window shadows are off. */
@@ -90,6 +131,9 @@ export function isBlockShown(
 }
 
 
+/** Mask of all wall sectors. */
+const ALL_SECTORS = (1 << WALL_SECTORS) - 1;
+
 /** Share of the layer budget the far blocks may fill; a shown block keeps the full budget. */
 const BLOCK_BUDGET_SHARE = 0.95;
 
@@ -125,9 +169,23 @@ export function fitBlocksToBudget(
   return drawn;
 }
 
-/** Far massing of several chunks in one mesh. */
-interface Block {
+/** One massing level of a block: its mesh and its index sorted by wall direction. */
+interface BlockLevel {
   mesh: Mesh;
+  sectors: SectorIndex;
+  /** Draw range per mask of facing sectors, filled on demand. */
+  ranges: Map<number, { start: number; count: number }>;
+}
+
+/** Far massing of several chunks: one mesh per level, one of them drawn (two in a fade). */
+interface Block {
+  /** Massing (detail 2) and far massing (detail 3). */
+  levels: [BlockLevel, BlockLevel];
+  /** Index of the level shown. */
+  level: 0 | 1;
+  /** In the running cross-fade, towards `level`. */
+  fading: boolean;
+  rect: GroundRect;
   box: Box3;
   members: Chunk[];
   /** Beyond the hand-over distance: its chunks are hidden. */
@@ -137,11 +195,12 @@ interface Block {
   distance: number;
 }
 
-/** Triangles of a mesh with world-space vertices if its bounding sphere is in the frustum. */
+/** Triangles a mesh with world-space vertices draws if its bounding sphere is in the frustum. */
 function trianglesInView(mesh: Mesh, frustum: Frustum): number {
   const sphere = mesh.geometry.boundingSphere;
   if (sphere && !frustum.intersectsSphere(sphere)) return 0;
-  return Math.floor((mesh.geometry.index?.count ?? 0) / 3);
+  const all = mesh.geometry.index?.count ?? 0;
+  return Math.floor(Math.min(all, mesh.geometry.drawRange.count) / 3);
 }
 
 interface ChunkState {
@@ -151,6 +210,13 @@ interface ChunkState {
   holders: [Group, Group];
   built: [boolean, boolean];
   far: Mesh;
+  /** The massing sorted by wall direction, and its draw range per mask of facing sectors. */
+  sectors: SectorIndex;
+  ranges: Map<number, { start: number; count: number }>;
+  rect: GroundRect;
+  /** The same for the simplified level (detail 1) while it is built. */
+  midSectors: SectorIndex | null;
+  midRanges: Map<number, { start: number; count: number }>;
 }
 
 /** Wrap mesher output into a BufferGeometry with the attributes the building shader reads. */
@@ -188,13 +254,19 @@ interface PlannedChunk {
   key: string;
   plans: BuildingPlan[];
   far: BuildingArrays;
+  sectors: SectorIndex;
 }
 
 /** The planned town: depends on the world data only, so it survives setQuality. */
 interface PlannedTown {
   buckets: PlannedChunk[];
-  /** Far massing of blocks of chunks; members index into buckets. */
-  blocks: { key: string; members: number[]; arrays: BuildingArrays }[];
+  /** Massing and far massing of blocks of chunks; members index into buckets. */
+  blocks: {
+    key: string;
+    members: number[];
+    levels: [BuildingArrays, BuildingArrays];
+    sectors: [SectorIndex, SectorIndex];
+  }[];
 }
 
 const TOWNS = new WeakMap<object, PlannedTown>();
@@ -224,11 +296,12 @@ function plannedTown(ctx: WorldContext): PlannedTown {
   }
   linkNeighbours(plans);
   const chunks = groupByChunk(plans, (plan) => plan, CONFIG.world.chunkSizeM);
-  const buckets = chunks.map((bucket) => ({
-    key: bucket.key,
-    plans: bucket.items,
-    far: buildBuildingMesh(bucket.items, 2, ctx.heightAt),
-  }));
+  const buckets = chunks.map((bucket) => {
+    const far = buildBuildingMesh(bucket.items, 2, ctx.heightAt);
+    const sectors = sectorIndex(far.positions, far.indices);
+    far.indices = sectors.indices;
+    return { key: bucket.key, plans: bucket.items, far, sectors };
+  });
   const byBlock = new Map<string, { plans: BuildingPlan[]; members: number[] }>();
   chunks.forEach((bucket, index) => {
     const bx = Math.floor(bucket.cx / BLOCK_CHUNKS);
@@ -242,13 +315,22 @@ function plannedTown(ctx: WorldContext): PlannedTown {
     entry.members.push(index);
   });
   const blocks: PlannedTown['blocks'] = [];
+  const minSizeM = farMassingMinSizeM();
   for (const [key, entry] of byBlock) {
     if (entry.members.length < 2) continue;
-    blocks.push({
-      key,
-      members: entry.members,
-      arrays: buildBuildingMesh(entry.plans, 2, ctx.heightAt),
-    });
+    const massing = buildBuildingMesh(entry.plans, 2, ctx.heightAt);
+    const far = buildBuildingMesh(
+      entry.plans.filter((plan) => buildingSizeM(plan) >= minSizeM),
+      3,
+      ctx.heightAt,
+    );
+    const sectors: [SectorIndex, SectorIndex] = [
+      sectorIndex(massing.positions, massing.indices),
+      sectorIndex(far.positions, far.indices),
+    ];
+    massing.indices = sectors[0].indices;
+    far.indices = sectors[1].indices;
+    blocks.push({ key, members: entry.members, levels: [massing, far], sectors });
   }
   const town = { buckets, blocks };
   TOWNS.set(ctx.data, town);
@@ -258,12 +340,18 @@ function plannedTown(ctx: WorldContext): PlannedTown {
 /**
  * Buildings: chunks of 256 m with three detail levels and one draw call each. Detail meshes
  * are built on demand, nearest first; until then a chunk shows its massing. Far away, blocks
- * of 4 x 4 chunks draw their massing in one call.
+ * of 4 x 4 chunks draw their massing in one call, further out a far massing (cross-faded by
+ * dither), and of either only the walls that can face the camera.
  */
 export function createBuildingsLayer(): Layer {
   let group: ChunkGroup | null = null;
   let material: MeshStandardMaterial | null = null;
   let depthMaterial: MeshDepthMaterial | null = null;
+  let fade: ReturnType<typeof createBuildingFadeMaterials> | null = null;
+  /** Progress of the running cross-fade of block levels, -1 when none runs. */
+  let fadeProgress = -1;
+  /** Factor of the view on FAR_MASSING_M, 1 in the reference view. */
+  let view = 0;
   let uniforms: BuildingUniforms | null = null;
   let sets: BuildingTextures | null = null;
   let sinceRefresh = 0;
@@ -278,12 +366,17 @@ export function createBuildingsLayer(): Layer {
 
   function buildDetail(state: ChunkState, detail: 0 | 1): void {
     if (!material || !groundAt) return;
-    const mesh = new Mesh(
-      buildingGeometry(buildBuildingMesh(state.plans, detail, groundAt)),
-      material,
-    );
+    const arrays = buildBuildingMesh(state.plans, detail, groundAt);
+    // The simplified level starts beyond the shadow range (lod.nearM is larger on every
+    // tier): it casts no shadow, so it too can leave out the walls that face away.
+    if (detail === 1) {
+      state.midSectors = sectorIndex(arrays.positions, arrays.indices);
+      arrays.indices = state.midSectors.indices;
+      state.midRanges.clear();
+    }
+    const mesh = new Mesh(buildingGeometry(arrays), material);
     mesh.name = `buildings-${state.chunk.key}-lod${detail}`;
-    mesh.castShadow = true;
+    mesh.castShadow = detail === 0;
     mesh.receiveShadow = true;
     if (depthMaterial) mesh.customDepthMaterial = depthMaterial;
     const holder = state.holders[detail];
@@ -301,6 +394,7 @@ export function createBuildingsLayer(): Layer {
     proxy.receiveShadow = true;
     holder.add(proxy);
     state.built[detail] = false;
+    if (detail === 1) state.midSectors = null;
   }
 
   return {
@@ -313,6 +407,9 @@ export function createBuildingsLayer(): Layer {
       material = created.material;
       depthMaterial = createBuildingDepthMaterial();
       uniforms = created.uniforms;
+      fade = createBuildingFadeMaterials(sets, uniforms);
+      fadeProgress = -1;
+      view = 0;
       groundAt = ctx.heightAt;
 
       group = new ChunkGroup({ name: 'buildings', cullMarginM: 120 });
@@ -338,18 +435,36 @@ export function createBuildingsLayer(): Layer {
           ],
           { bounds: far.geometry.boundingBox ?? undefined },
         );
-        states.push({ chunk, plans: bucket.plans, holders, built: [false, false], far });
+        const box = far.geometry.boundingBox ?? new Box3();
+        states.push({
+          chunk,
+          plans: bucket.plans,
+          holders,
+          built: [false, false],
+          far,
+          sectors: bucket.sectors,
+          ranges: new Map(),
+          rect: { minX: box.min.x, maxX: box.max.x, minZ: box.min.z, maxZ: box.max.z },
+          midSectors: null,
+          midRanges: new Map(),
+        });
       }
       blocks = [];
       for (const planned of town.blocks) {
-        const mesh = new Mesh(buildingGeometry(planned.arrays), material);
-        mesh.name = `buildings-block-${planned.key}`;
-        mesh.receiveShadow = true;
-        mesh.visible = false;
-        group.object.add(mesh);
-        const box = mesh.geometry.boundingBox?.clone() ?? new Box3();
+        const levels = planned.levels.map((arrays, index): BlockLevel => {
+          const mesh = new Mesh(buildingGeometry(arrays), material ?? undefined);
+          mesh.name = `buildings-block-${planned.key}${index === 1 ? '-far' : ''}`;
+          mesh.receiveShadow = true;
+          mesh.visible = false;
+          group?.object.add(mesh);
+          return { mesh, sectors: planned.sectors[index], ranges: new Map() };
+        }) as [BlockLevel, BlockLevel];
+        const box = levels[0].mesh.geometry.boundingBox?.clone() ?? new Box3();
         blocks.push({
-          mesh,
+          levels,
+          level: 0,
+          fading: false,
+          rect: { minX: box.min.x, maxX: box.max.x, minZ: box.min.z, maxZ: box.max.z },
           box,
           members: planned.members.map((index) => states[index].chunk),
           active: false,
@@ -366,6 +481,10 @@ export function createBuildingsLayer(): Layer {
         sinceRefresh = 0;
         sets = buildingTextures(ctx.quality);
         applyBuildingTextures(material, uniforms, sets);
+        if (fade) {
+          applyBuildingTextures(fade.appear, uniforms, sets);
+          applyBuildingTextures(fade.leave, uniforms, sets);
+        }
       }
       ctx.camera.updateMatrixWorld();
       projection.multiplyMatrices(ctx.camera.projectionMatrix, ctx.camera.matrixWorldInverse);
@@ -395,18 +514,74 @@ export function createBuildingsLayer(): Layer {
         }
       }
 
+      view = steadyViewScale(view, viewScale(drawingHeightPx(ctx.renderer), ctx.camera.fov));
+      if (fadeProgress >= 0) fadeProgress += dt / FAR_FADE_S;
+      const fadeDone = fadeProgress >= 1;
+      const eye = ctx.camera.position;
+      // A chunk that shows its massing draws only the walls that can face the camera; while
+      // the massing stands in for a detail mesh nearby, all of it.
+      for (const state of states) {
+        if (state.chunk.active < 0) continue;
+        const mask = state.chunk.active === 2 ? facingSectors(state.rect, eye.x, eye.z) : ALL_SECTORS;
+        let range = state.ranges.get(mask);
+        if (!range) {
+          range = sectorRange(state.sectors, mask);
+          state.ranges.set(mask, range);
+        }
+        state.far.geometry.setDrawRange(range.start, range.count);
+        const mid = state.holders[1].children[0] as Mesh | undefined;
+        if (state.chunk.active !== 1 || !state.built[1] || !state.midSectors || !mid) continue;
+        const facing = facingSectors(state.rect, eye.x, eye.z);
+        let midRange = state.midRanges.get(facing);
+        if (!midRange) {
+          midRange = sectorRange(state.midSectors, facing);
+          state.midRanges.set(facing, midRange);
+        }
+        mid.geometry.setDrawRange(midRange.start, midRange.count);
+      }
       const wanting: Block[] = [];
+      /** Blocks in view that want the other level; they fade together once no fade runs. */
+      const turning: Block[] = [];
       for (const block of blocks) {
-        block.box.clampPoint(ctx.camera.position, closest);
-        block.distance = closest.distanceTo(ctx.camera.position);
+        block.box.clampPoint(eye, closest);
+        block.distance = closest.distanceTo(eye);
         block.active = isBlockShown(block.distance, lod.midM, farLimit, block.active);
+        if (fadeDone) block.fading = false;
         if (!block.active) {
-          block.mesh.visible = false;
+          for (const level of block.levels) level.mesh.visible = false;
           block.drawn = false;
+          block.fading = false;
           continue;
         }
         for (const chunk of block.members) group.hideChunk(chunk);
+        const far = isFarMassingShown(block.distance, FAR_MASSING_M * view, block.level === 1);
+        if (far !== (block.level === 1) && !block.fading) {
+          // Out of view or not drawn yet: nothing to fade, the level just changes.
+          if (block.drawn && frustum.intersectsBox(block.box)) turning.push(block);
+          else block.level = far ? 1 : 0;
+        }
         wanting.push(block);
+      }
+      if (fadeDone) fadeProgress = -1;
+      if (fadeProgress < 0 && turning.length > 0) {
+        fadeProgress = 0;
+        for (const block of turning) {
+          block.level = block.level === 1 ? 0 : 1;
+          block.fading = true;
+        }
+      }
+      fade?.set(Math.min(Math.max(fadeProgress, 0), 1));
+      // Only the walls that can face the camera are in the draw range.
+      for (const block of wanting) {
+        const mask = facingSectors(block.rect, eye.x, eye.z);
+        for (const level of block.levels) {
+          let range = level.ranges.get(mask);
+          if (!range) {
+            range = sectorRange(level.sectors, mask);
+            level.ranges.set(mask, range);
+          }
+          level.mesh.geometry.setDrawRange(range.start, range.count);
+        }
       }
       // The far blocks fill what the chunks leave of the budget, nearest first.
       let used = 0;
@@ -420,14 +595,22 @@ export function createBuildingsLayer(): Layer {
       // A block is a kilometre wide: the sphere around it reaches far past the edge of the
       // view, its box does not. Blocks cast no shadows, so a box out of view draws nothing.
       const demands = wanting.map((block) => ({
-        triangles: frustum.intersectsBox(block.box) ? trianglesInView(block.mesh, frustum) : 0,
+        triangles: frustum.intersectsBox(block.box)
+          ? trianglesInView(block.levels[block.level].mesh, frustum)
+          : 0,
         distance: block.distance,
         drawn: block.drawn,
       }));
       const fits = fitBlocksToBudget(demands, used, ctx.settings.layerTriangles.buildings);
       wanting.forEach((block, index) => {
         block.drawn = fits[index];
-        block.mesh.visible = block.drawn && demands[index].triangles > 0;
+        const visible = block.drawn && demands[index].triangles > 0;
+        block.levels.forEach((level, which) => {
+          const shown = which === block.level;
+          level.mesh.visible = visible && (shown || block.fading);
+          if (!fade || !material) return;
+          level.mesh.material = block.fading ? (shown ? fade.appear : fade.leave) : material;
+        });
       });
 
       uniforms.uLit.value = litWindowShare(ctx.time.hours, ctx.env.daylight);
@@ -443,6 +626,9 @@ export function createBuildingsLayer(): Layer {
       group = null;
       material?.dispose();
       depthMaterial?.dispose();
+      fade?.appear.dispose();
+      fade?.leave.dispose();
+      fade = null;
       material = null;
       depthMaterial = null;
       uniforms = null;

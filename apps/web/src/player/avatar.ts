@@ -10,6 +10,7 @@ import {
 import { BUILDER_FILE } from '../assets';
 import { CONFIG } from '../config';
 import { addDistanceCull, cullLod, isSimpleShown } from '../render/distanceCull';
+import { currentDetailTier } from '../render/screenLod';
 import { simplifyGeometry, triangleCount } from '../render/simplify';
 import { type Animator, createAnimator, type Stance } from './avatar/animator';
 import { turnTowards } from './avatar/locomotion';
@@ -177,7 +178,8 @@ export function createCharacterAvatar(options: CharacterAvatarOptions): Characte
   const lod = cullLod(root);
   if (lod) {
     lod.sizeM = options.heightM ?? CONFIG.player.heightM;
-    lod.onScreenSize = (px) => showSimple(isSimpleShown(px, AVATAR.simple.belowPx, simple));
+    lod.onScreenSize = (px) =>
+      showSimple(isSimpleShown(px, AVATAR.simple.belowPx[currentDetailTier()], simple));
   }
   /** Reduce the heavy meshes of the loaded figure in the background. */
   const addSimpleLevels = (figure: Object3D): void => {

@@ -72,6 +72,20 @@ export function lodMaxDistances(errors: readonly number[], tolerance: number): n
   return distances;
 }
 
+/** Deepest skirt of a simplified bay tile, metres. */
+export const SEAM_SKIRT_MAX_M = 160;
+
+/**
+ * Skirt depth of one simplified level of a bay tile, metres. Neighbouring tiles simplify
+ * their shared edge on their own, so along it this level may lie its own error above the true
+ * ground and the neighbour, at whatever level it shows, its error below: the skirt hangs deeper
+ * than the two together (worldErrorM is the largest error of any level of any tile), and no
+ * pair of levels can open a gap.
+ */
+export function seamSkirtDepth(levelErrorM: number, worldErrorM: number): number {
+  return Math.min(0.5 + levelErrorM + worldErrorM, SEAM_SKIRT_MAX_M);
+}
+
 /** Skirt depth in metres that covers cracks towards neighbours up to the coarsest level. */
 export function skirtDepth(coarsestErrorM: number): number {
   return Math.min(0.5 + coarsestErrorM, SKIRT_MAX_M);

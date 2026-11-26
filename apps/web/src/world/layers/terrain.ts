@@ -37,7 +37,7 @@ import {
   lodMaxDistances,
   lodTolerancePx,
   nextLodScale,
-  skirtDepth,
+  seamSkirtDepth,
   solveLodScale,
   type LodTile,
 } from './terrain/lod';
@@ -259,12 +259,16 @@ export function createTerrainLayer(): Layer {
         cullMarginM: settings.terrainCastsShadow ? settings.shadowRangeM : 0,
       });
       const tolerance = lodTolerancePx(LOD_ERROR_PX[quality]);
+      let worldErrorM = 0;
+      for (const tile of planned) {
+        for (const level of tile.levels) worldErrorM = Math.max(worldErrorM, level.errorM);
+      }
       for (const tile of planned) {
         const { rect } = tile;
         const errors = tile.levels.map((level) => level.errorM);
         const distances = lodMaxDistances(errors, tolerance);
-        const skirtM = skirtDepth(errors[errors.length - 1]);
         const levels: ChunkLevel[] = tile.levels.map((_, index) => {
+          const skirtM = seamSkirtDepth(errors[index], worldErrorM);
           const mesh = new Mesh(tileGeometry(grid, tile, index, skirtM), material);
           mesh.name = `terrain ${rect.col0},${rect.row0} #${index}`;
           mesh.receiveShadow = true;

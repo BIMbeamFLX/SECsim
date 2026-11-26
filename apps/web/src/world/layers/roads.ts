@@ -11,6 +11,7 @@ import {
 } from 'three';
 import { CONFIG, type Quality } from '../../config';
 import { batchMeshes, type MeshBatches } from '../../render/batch';
+import { simplifierReady, simplifyToError } from '../../render/simplify';
 import { ChunkGroup, type Chunk } from '../chunks';
 import type { Layer, WorldContext } from '../context';
 import { createFootprintIndex } from '../footprints';
@@ -46,12 +47,26 @@ const TIERS: Record<Quality, { buildMs: number; maxTiles: number; minorFarM: num
   high: { buildMs: 9, maxTiles: 600, minorFarM: 3200 },
 };
 
+/**
+ * A far ribbon drops the cross-sections of a straight, evenly graded stretch: sideways the
+ * chord stays within a quarter of a lane, and it never sinks more than 0.3 m under a dropped
+ * sample, less than the lift, so the ribbon stays above the ground it was sampled on.
+ */
+const STRAIGHTEN = { planM: 0.35, overM: 0.6, underM: 0.3, maxRun: 12 } as const;
+
 /** Sampling of the distant ribbons; they float liftM above the ground. */
-const FAR_RIBBONS: Record<Quality, FarOptions> = {
-  low: { sampleSpacingM: 16, stripWidthM: 8, liftM: 0.6 },
-  medium: { sampleSpacingM: 10, stripWidthM: 6.5, liftM: 0.5 },
-  high: { sampleSpacingM: 6, stripWidthM: 4, liftM: 0.45 },
+export const FAR_RIBBONS: Record<Quality, FarOptions> = {
+  low: { sampleSpacingM: 16, stripWidthM: 8, liftM: 0.6, straighten: STRAIGHTEN },
+  medium: { sampleSpacingM: 10, stripWidthM: 6.5, liftM: 0.5, straighten: STRAIGHTEN },
+  high: { sampleSpacingM: 6, stripWidthM: 4, liftM: 0.45, straighten: STRAIGHTEN },
 };
+
+/**
+ * A mid-range road surface may leave the surface cut along the terrain by this much, metres:
+ * a twentieth of a pixel at the 200 m where the mid range starts on medium, and far less than
+ * the depth offset that holds the roads above the ground.
+ */
+export const MID_ERROR_M = 0.12;
 
 interface TileState {
   tile: RoadTile;
@@ -117,9 +132,58 @@ function tileGeometries(surfaces: TileSurfaces): TileGeometries {
   };
   const near: Partial<Record<SurfaceId, BufferGeometry>> = {};
   for (const surface of present) near[surface] = make(indexOf[surface] as Uint32Array);
-  const mid = baseCount > 0 ? make(midIndices) : null;
+  // The mid range draws the base roads with a plain tint: pieces cut along the terrain
+  // triangles merge again where they stay within MID_ERROR_M of the cut surface.
+  const mid = baseCount > 0 ? midGeometry(positions, normals, road, midIndices, sphere) : null;
   new Box3().setFromBufferAttribute(attributes.position).getBoundingSphere(sphere);
   return { near, mid };
+}
+
+/**
+ * Geometry of the mid range: the base roads with their own, welded vertices (pieces cut along
+ * the terrain share no vertex otherwise, so nothing could merge) and simplified within
+ * MID_ERROR_M. Vertices weld only where position and road data are equal, so two roads that
+ * meet keep their seam.
+ */
+export function midGeometry(
+  positions: Float32Array,
+  normals: Int16Array,
+  road: Int16Array,
+  indices: Uint32Array,
+  sphere: Sphere,
+): BufferGeometry {
+  const remap = new Map<string, number>();
+  const welded = new Uint32Array(indices.length);
+  const from: number[] = [];
+  for (let i = 0; i < indices.length; i += 1) {
+    const v = indices[i];
+    const key =
+      `${Math.round(positions[v * 3] * 500)},${Math.round(positions[v * 3 + 1] * 500)},` +
+      `${Math.round(positions[v * 3 + 2] * 500)},${road[v * 4]},${road[v * 4 + 1]},` +
+      `${road[v * 4 + 2]},${road[v * 4 + 3]}`;
+    let id = remap.get(key);
+    if (id === undefined) {
+      id = from.length;
+      from.push(v);
+      remap.set(key, id);
+    }
+    welded[i] = id;
+  }
+  const ownPositions = new Float32Array(from.length * 3);
+  const ownNormals = new Int16Array(from.length * 3);
+  const ownRoad = new Int16Array(from.length * 4);
+  from.forEach((v, id) => {
+    ownPositions.set(positions.subarray(v * 3, v * 3 + 3), id * 3);
+    ownNormals.set(normals.subarray(v * 3, v * 3 + 3), id * 3);
+    ownRoad.set(road.subarray(v * 4, v * 4 + 4), id * 4);
+  });
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(ownPositions, 3));
+  geometry.setAttribute('normal', new BufferAttribute(ownNormals, 3, true));
+  geometry.setAttribute('aRoad', new BufferAttribute(ownRoad, 4));
+  geometry.setIndex(new BufferAttribute(simplifyToError(welded, ownPositions, MID_ERROR_M), 1));
+  geometry.boundingSphere = sphere;
+  return geometry;
 }
 
 function disposeGroup(group: Group): void {
@@ -308,6 +372,7 @@ export function createRoadsLayer(): Layer {
     name: 'roads',
     async init(ctx: WorldContext): Promise<void> {
       const { settings } = ctx;
+      await simplifierReady();
       const grid = createDrapeGrid(ctx.grid, settings.terrainStride);
       drape = grid;
       const network = plannedNetwork(ctx);

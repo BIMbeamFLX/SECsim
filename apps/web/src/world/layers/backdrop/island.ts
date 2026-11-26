@@ -4,17 +4,23 @@
  * road network and the night lights. The backdrop layer builds the collage for play and, while
  * the intro flies over it, the real island (see switch.ts).
  */
+import { ringIndex, ringRange } from '../../mesh/geometry';
+import { drawingHeightPx, steadyViewScale, viewScale } from '../../../render/screenLod';
 import {
+  Box3,
   BufferAttribute,
   BufferGeometry,
   Color,
   DoubleSide,
+  Frustum,
   Group,
   type InstancedMesh,
+  Matrix4,
   Mesh,
   MeshLambertMaterial,
   type Object3D,
   type DataTexture,
+  Vector3,
 } from 'three';
 import type { Quality } from '../../../config';
 import { NOISE_GLSL } from '../../../render/noise.glsl';
@@ -33,6 +39,9 @@ import type { BackdropGrid, TownGrid } from './format';
 import { farFogFragment } from './haze';
 import {
   createHouses,
+  HOUSE_FAR_M,
+  updateHouseLevels,
+  type HouseLevels,
   HOUSE_RING_M,
   HOUSE_STRIDE,
   HOUSE_TRIANGLES,
@@ -132,6 +141,9 @@ const TOWN_GLOW = new Color(0.05, 0.028, 0.012);
 const RENDER_ORDER = { island: 1, clouds: 2, puffs: 3 } as const;
 /** Tiles per side of one merged terrain block. */
 const BLOCK_TILES = 3;
+/** Compass sectors around the bay the far roads are sorted into for culling. */
+export const ROAD_SECTORS = 48;
+
 /** Share of the houses that go to the filler around the bay when the raster has cores. */
 const FILLER_HOUSE_SHARE = 0.35;
 
@@ -516,6 +528,8 @@ export function buildIsland(ctx: WorldContext, input: IslandInput): BackdropIsla
   } else {
     houses = placeHouses(grid, bay, rng, tier.houses);
   }
+  /** The far roads and their index by compass sector. */
+  let roads: { mesh: Mesh; offsets: number[]; boxes: (Box3 | null)[] } | null = null;
   const budget = terrainBudget(ctx.settings.layerTriangles.backdrop, apron.indices.length / 3,
     houses.length / HOUSE_STRIDE);
   // Roads first: their triangles come off the terrain budget, and they sit on the terrain as
@@ -533,10 +547,22 @@ export function buildIsland(ctx: WorldContext, input: IslandInput): BackdropIsla
       geometry.setAttribute('aRoad', new BufferAttribute(arrays.road, 3));
       geometry.setIndex(new BufferAttribute(arrays.indices, 1));
       geometry.computeVertexNormals();
+      // Sorted by compass sector around the bay: the roads of an island 20 km long leave
+      // out what is out of view (update) and stay one draw call.
+      const ring = ringIndex(arrays.positions, arrays.indices, ROAD_SECTORS);
+      geometry.setIndex(new BufferAttribute(ring.indices, 1));
+      geometry.setDrawRange(0, ring.offsets[ROAD_SECTORS]);
       geometry.computeBoundingSphere();
       const mesh = new Mesh(geometry, own(createRoadMaterial(uniforms)));
       mesh.name = 'backdrop-roads';
       add(mesh, RENDER_ORDER.island);
+      roads = {
+        mesh,
+        offsets: ring.offsets,
+        boxes: ring.boxes.map((box) =>
+          box ? new Box3(new Vector3(box[0], box[1], box[2]), new Vector3(box[3], box[4], box[5])) : null,
+        ),
+      };
     }
   }
   for (const block of mergeTiles(buildTiles(grid, surface, plan), BLOCK_TILES)) {
@@ -565,6 +591,11 @@ export function buildIsland(ctx: WorldContext, input: IslandInput): BackdropIsla
   apronMesh.name = `backdrop-${kind}-apron`;
   add(apronMesh, RENDER_ORDER.island);
   const suburb: InstancedMesh[] = createHouses(houses, uniforms.uBdLit);
+  /** Factor of the view on HOUSE_FAR_M, 1 in the reference view. */
+  let houseView = 0;
+  const clumpDir = new Vector3();
+  const roadFrustum = new Frustum();
+  const roadMatrix = new Matrix4();
   for (const mesh of suburb) add(mesh, RENDER_ORDER.island);
 
   let lights: LightUniforms | null = null;
@@ -616,7 +647,46 @@ export function buildIsland(ctx: WorldContext, input: IslandInput): BackdropIsla
     update(world: WorldContext): void {
       uniforms.uBdLit.value = litWindowShare(world.time.hours, world.env.daylight);
       const eye = world.camera.position;
-      clumps?.update(eye.x, eye.y, eye.z);
+      if (clumps) {
+        // The view on the ground plane: a camera that looks down or up sees a wider wedge
+        // than its lens, and looking steeply none at all (then all clumps are drawn).
+        world.camera.getWorldDirection(clumpDir);
+        const flat = Math.hypot(clumpDir.x, clumpDir.z);
+        const tanV = Math.tan((world.camera.fov * Math.PI) / 360);
+        const level = flat - tanV * Math.abs(clumpDir.y);
+        clumps.update(
+          eye.x,
+          eye.y,
+          eye.z,
+          level > 0.25
+            ? {
+                dirX: clumpDir.x / flat,
+                dirZ: clumpDir.z / flat,
+                halfAngle: Math.atan((tanV * world.camera.aspect) / level),
+              }
+            : undefined,
+        );
+      }
+      houseView = steadyViewScale(
+        houseView,
+        viewScale(drawingHeightPx(world.renderer), world.camera.fov),
+      );
+      updateHouseLevels(suburb, eye, HOUSE_FAR_M * houseView);
+      if (roads) {
+        world.camera.updateMatrixWorld();
+        roadFrustum.setFromProjectionMatrix(
+          roadMatrix.multiplyMatrices(
+            world.camera.projectionMatrix,
+            world.camera.matrixWorldInverse,
+          ),
+        );
+        const range = ringRange(
+          roads.offsets,
+          roads.boxes.map((box) => box !== null && roadFrustum.intersectsBox(box)),
+        );
+        roads.mesh.visible = range !== null;
+        if (range) roads.mesh.geometry.setDrawRange(range.start, range.count);
+      }
       uniforms.uBdKeyDir.value
         .copy(world.sun.position)
         .sub(world.sun.target.position)
@@ -652,6 +722,9 @@ export function buildIsland(ctx: WorldContext, input: IslandInput): BackdropIsla
       root.removeFromParent();
       for (const mesh of suburb) {
         (mesh.material as MeshLambertMaterial).dispose();
+        const levels = mesh.userData.levels as HouseLevels | undefined;
+        levels?.full.dispose();
+        levels?.far.dispose();
         mesh.geometry.dispose();
         mesh.dispose();
       }

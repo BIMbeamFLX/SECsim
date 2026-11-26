@@ -10,6 +10,7 @@ import {
   MeshStandardMaterial,
   RGBADepthPacking,
   ShaderChunk,
+  Vector2,
   Vector3,
   Vector4,
   type IUniform,
@@ -35,6 +36,12 @@ export interface BuildingUniforms {
   uSunDir: IUniform<Vector3>;
   /** 1 / repeatMeters of the wall, stone, roof and second roof texture. */
   uScale: IUniform<Vector4>;
+  /**
+   * Dithered cross-fade between two detail levels: x is the progress 0..1, y the side
+   * (0 off, 1 the level that appears, -1 the level that leaves). The two sides keep
+   * complementary pixels, so together they always cover the building once.
+   */
+  uFade: IUniform<Vector2>;
   [name: string]: IUniform;
 }
 
@@ -84,6 +91,7 @@ uniform vec4 uScale;
 uniform float uLit;
 uniform vec3 uSky;
 uniform vec3 uSunDir;
+uniform vec2 uFade;
 varying vec4 vSecParams;
 varying vec4 vSecStyle;
 varying vec4 vSecTint;
@@ -301,6 +309,10 @@ void secFitting(int surface) {
 }
 
 void secSurface() {
+  if (uFade.y != 0.0) {
+    float secKeep = secDither();
+    if (uFade.y > 0.0 ? secKeep >= uFade.x : secKeep < uFade.x) discard;
+  }
   int surface = int(mod(vSecStyle.x + 0.5, 16.0));
   secEmissive = vec3(0.0);
   secGlass = 0.0;
@@ -388,7 +400,38 @@ export function createBuildingMaterial(sets: BuildingTextures): {
     uRoofOrm: { value: null },
     uRoofBMap: { value: null },
     uRoofBNormal: { value: null },
+    uFade: { value: new Vector2(0, 0) },
   };
+  const material = buildingMaterial(sets, uniforms);
+  return { material, uniforms };
+}
+
+/**
+ * The two materials of a cross-fade between detail levels: the same program and the same
+ * uniforms as the building material, except for their side of the fade. Set uFade.value.x of
+ * both to the progress.
+ */
+export function createBuildingFadeMaterials(
+  sets: BuildingTextures,
+  uniforms: BuildingUniforms,
+): { appear: MeshStandardMaterial; leave: MeshStandardMaterial; set(progress: number): void } {
+  const appearFade = { value: new Vector2(0, 1) };
+  const leaveFade = { value: new Vector2(0, -1) };
+  const appear = buildingMaterial(sets, { ...uniforms, uFade: appearFade });
+  const leave = buildingMaterial(sets, { ...uniforms, uFade: leaveFade });
+  appear.name = 'buildings-appear';
+  leave.name = 'buildings-leave';
+  return {
+    appear,
+    leave,
+    set(progress: number): void {
+      appearFade.value.x = progress;
+      leaveFade.value.x = progress;
+    },
+  };
+}
+
+function buildingMaterial(sets: BuildingTextures, uniforms: BuildingUniforms): MeshStandardMaterial {
   const material = new MeshStandardMaterial({
     normalMap: sets.wall.normalMap,
     roughness: 1,
@@ -397,7 +440,7 @@ export function createBuildingMaterial(sets: BuildingTextures): {
   material.name = 'buildings';
   applyBuildingTextures(material, uniforms, sets);
   extendMaterial(material, {
-    key: 'sec-buildings-2',
+    key: 'sec-buildings-3',
     uniforms,
     edit(shader) {
       addWorldVaryings(shader);
@@ -451,7 +494,7 @@ export function createBuildingMaterial(sets: BuildingTextures): {
       );
     },
   });
-  return { material, uniforms };
+  return material;
 }
 
 /**
