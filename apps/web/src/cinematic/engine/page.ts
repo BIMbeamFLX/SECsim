@@ -1,9 +1,11 @@
 /**
- * Comic pages of the studio stage (INTRO.md section 6.3): the page area inside a paper margin,
- * panels with ink frames and paper gutters, round panels, panels that appear one after another,
- * still panels captured once from the canvas, DOM panels, and the transition of a leaving page
- * (cut, slide, grow, break, turn, crossfade; reduced motion: a 0.4 s crossfade). The layout
- * maths at the top is pure and tested in Node.
+ * Pages of the intro (INTRO.md section 6.3). A comic page (the grey office): the page area
+ * inside a paper margin, panels with ink frames and paper gutters, round panels, panels that
+ * appear one after another, still panels captured once from the canvas, DOM panels. A real
+ * page (every shot after the office): the main picture over the whole screen, a split screen
+ * or insets in thin frames of the game's HUD, on black instead of paper. And the transition of
+ * a leaving page (cut, slide, grow, break, turn, crossfade; reduced motion: a 0.4 s
+ * crossfade). The layout maths at the top is pure and tested in Node.
  */
 import './page.css';
 import type {
@@ -118,17 +120,40 @@ export function layoutPanels(
 }
 
 /**
- * Where a panel is while the comic dissolves (s26b): it slides towards the nearer side edge
- * until it is off the screen at k = 1. Pure, for the dissolve test.
+ * Lay out the panels of a real shot (plain 3D, no paper): a panel given by name ('full',
+ * 'wide', 'splash') covers the whole screen, and the first picture panel of the shot is never
+ * round, so one camera fills the frame. Panels with their own rectangle keep it inside the
+ * page area: a split screen, a minigame page, an inset over the picture.
  */
-export function slideOut(rect: Rect, viewportWidth: number, k: number): Rect {
+export function layoutReal(
+  panels: readonly PanelSpec[] | undefined,
+  width: number,
+  height: number,
+): PanelBox[] {
+  const list = panels ?? [{ id: 'main', rect: 'splash' as const, borderless: true }];
+  const primary = list.find((spec) => (spec.content ?? 'live') !== 'dom' && !spec.from);
+  return layoutPanels(list, width, height).map((box, i) => {
+    const spec = list[i];
+    if (typeof spec.rect !== 'string') return box;
+    const square = spec.shape === 'round' && spec !== primary;
+    return {
+      ...box,
+      rect: square ? box.rect : { x: 0, y: 0, width, height },
+      shape: square ? 'round' : 'rect',
+      borderless: true,
+    };
+  });
+}
+
+/** A rectangle between two, linear on every edge (k = 0: a, k = 1: b). */
+export function lerpRect(a: Rect, b: Rect, k: number): Rect {
   const t = Math.min(Math.max(k, 0), 1);
-  if (t === 0) return rect;
-  const centre = rect.x + rect.width / 2;
-  const left = centre < viewportWidth / 2;
-  const distance = left ? rect.x + rect.width + 8 : viewportWidth - rect.x + 8;
-  const eased = t * t * (3 - 2 * t);
-  return { ...rect, x: rect.x + (left ? -1 : 1) * distance * eased };
+  return {
+    x: a.x + (b.x - a.x) * t,
+    y: a.y + (b.y - a.y) * t,
+    width: a.width + (b.width - a.width) * t,
+    height: a.height + (b.height - a.height) * t,
+  };
 }
 
 /** WebGL viewport (device pixels, origin bottom left) of a CSS rectangle. */
@@ -200,8 +225,19 @@ interface PanelView {
 /** The DOM layer of the pages. */
 export interface Page {
   readonly root: HTMLDivElement;
-  /** Show the panels of a shot (keyed, so the same shot keeps its frames). */
-  show(key: string, panels: readonly PanelBox[], palette: PaletteId, interactive: boolean): void;
+  /**
+   * Show the panels of a shot (keyed, so the same shot keeps its frames). `real`: thin HUD
+   * frames on black instead of ink frames on paper.
+   */
+  show(
+    key: string,
+    panels: readonly PanelBox[],
+    palette: PaletteId,
+    interactive: boolean,
+    real?: boolean,
+  ): void;
+  /** Opacity of the panels (insets fading out before a cut); 1 by default. */
+  setOpacity(value: number): void;
   /** Reveal panels whose appear time has come. */
   reveal(localS: number): void;
   /** Hide all frames (v1 look or the world stage). */
@@ -251,10 +287,11 @@ export function createPage(parent: HTMLElement): Page {
 
   return {
     root,
-    show(key, panels, palette, interactive): void {
+    show(key, panels, palette, interactive, real = false): void {
       panelsLayer.hidden = false;
       root.style.setProperty('--cin-paper', PAPER_CSS[palette]);
       root.dataset.palette = palette;
+      root.classList.toggle('cin-page-real', real);
       if (key === currentKey) {
         for (const box of panels) {
           const view = views.get(box.id);
@@ -281,6 +318,10 @@ export function createPage(parent: HTMLElement): Page {
         panelsLayer.append(frame);
         views.set(box.id, { frame, still: null, dom: null });
       }
+    },
+    setOpacity(value): void {
+      const text = value >= 0.999 ? '' : Math.max(value, 0).toFixed(3);
+      if (panelsLayer.style.opacity !== text) panelsLayer.style.opacity = text;
     },
     reveal(localS): void {
       for (const box of boxes) {

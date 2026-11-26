@@ -14,6 +14,7 @@ import { mergeStaticMeshes } from '../src/cinematic/scenes/arrival/merge';
 import { arrivalHooks, arrivalPlan, isArrivalHost } from '../src/cinematic/scenes/arrival/plan';
 import { arrivalActTime } from '../src/cinematic/scenes/arrival/script';
 import { packingCut } from '../src/cinematic/scenes/packing';
+import { variantsOf } from '../src/cinematic/script/text';
 import { INTRO_SHOTS } from '../src/cinematic/shots';
 import type { Road, WorldLocation } from '../src/world/format';
 
@@ -70,7 +71,7 @@ function arrivalHost(calls: string[]): WorldHost {
 }
 
 describe('intro integration', () => {
-  it('letters every line of the pickup in the comic and keeps the game subtitle for s27', () => {
+  it('speaks every line of the pickup in the subtitle box, s27 included, with no comic', () => {
     const timeline = buildTimeline(INTRO_SHOTS);
     const arrival = timeline.shots.filter((shot) => shot.scene === 'arrival');
     for (const shot of arrival) {
@@ -81,15 +82,16 @@ describe('intro integration', () => {
         );
         continue;
       }
-      expect(isComicText(shot), shot.id).toBe(true);
-      // Over the world the comic-lite page is on until the dissolve.
-      expect(comicAt(timeline, shot.startS + 0.1), shot.id).toBe(1);
-      for (let t = 0; t < shot.durationS; t += 0.5) {
-        expect(subtitleAt(timeline, shot.startS + t), shot.id).toBeNull();
-      }
+      expect(isComicText(shot), shot.id).toBe(false);
+      // The world is the game's own picture: no comic pass anywhere in the pickup.
+      expect(comicAt(timeline, shot.startS + 0.1), shot.id).toBe(0);
+      const variant = variantsOf(shot)[0] ?? null;
       for (const cue of shot.cues.filter((item) => !item.glance && !item.prop && !item.byGame)) {
-        const on = cuesAt(shot, cue.atS + 0.01, null).some((item) => item.key === cue.key);
+        if (cue.variant !== null && cue.variant !== variant) continue;
+        const on = cuesAt(shot, cue.atS + 0.01, variant).some((item) => item.key === cue.key);
         expect(on, `${shot.id} ${cue.key}`).toBe(true);
+        const said = subtitleAt(timeline, shot.startS + cue.atS + 0.01, true, variant);
+        expect(said?.text, `${shot.id} ${cue.key}`).toContain(cue.text);
       }
     }
     // The act runs on: the first arrival shot starts it, every shot maps onto it.

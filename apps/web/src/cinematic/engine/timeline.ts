@@ -104,22 +104,51 @@ export function saturationAt(timeline: Timeline, timeS: number): number {
   return clamp01(lerp(value[0], value[1], ease('smooth', progress)));
 }
 
+/** Strongest comic amount a shot asks for: 1 on the studio stage by default, 0 in the world. */
+export function comicBase(shot: Pick<ShotSpec, 'comic' | 'stage'>): number {
+  const value = shot.comic ?? (shot.stage === 'studio' ? 1 : 0);
+  return clamp01(typeof value === 'number' ? value : Math.max(value[0], value[1]));
+}
+
+/** True if a shot is drawn as a comic (the grey office); false is the real look. */
+export function isComicShot(shot: Pick<ShotSpec, 'comic' | 'stage'>): boolean {
+  return comicBase(shot) > 0;
+}
+
 /**
- * Strength of the comic look at a time: the studio pass, or the comic-lite layer over the
- * world. Studio shots default to 1, world shots to 0; a shot with dissolveS fades to 0 over
- * its last seconds, so the comic is gone exactly when the next shot starts.
+ * How far the comic has drained into the real look at a local time of a shot, 0..1 (0 without
+ * a drain): smooth from `atS` over `forS` seconds, so it is 0 before and exactly 1 after.
+ */
+export function drainProgress(shot: Pick<ShotSpec, 'drain'>, localS: number): number {
+  const drain = shot.drain;
+  if (!drain || !(drain.forS > 0)) return 0;
+  return ease('smooth', clamp01((localS - drain.atS) / drain.forS));
+}
+
+/** The drain at a time on the timeline. */
+export function drainAt(timeline: Timeline, timeS: number): number {
+  const { shot, localS } = locate(timeline, timeS);
+  return drainProgress(shot, localS);
+}
+
+/** Share of the drain after which the panel starts to grow out of its page margin. */
+export const BLEED_FROM = 0.45;
+
+/** How far the panel has grown from its page rect to the full screen for a drain, 0..1. */
+export function bleedAt(drain: number): number {
+  return ease('smooth', clamp01((drain - BLEED_FROM) / (1 - BLEED_FROM)));
+}
+
+/**
+ * Strength of the comic look at a time, 0..1: the shot's own amount (a ramp follows a smooth
+ * curve), taken to 0 by its drain. 0 on every real shot, so no comic pass runs there.
  */
 export function comicAt(timeline: Timeline, timeS: number): number {
   const { shot, localS, progress } = locate(timeline, timeS);
   const value = shot.comic ?? (shot.stage === 'studio' ? 1 : 0);
-  let amount =
+  const amount =
     typeof value === 'number' ? value : lerp(value[0], value[1], ease('smooth', progress));
-  const dissolve = shot.dissolveS ?? 0;
-  if (dissolve > 0) {
-    const k = clamp01((localS - (shot.durationS - dissolve)) / dissolve);
-    amount *= 1 - ease('smooth', k);
-  }
-  return clamp01(amount);
+  return clamp01(amount * (1 - drainProgress(shot, localS)));
 }
 
 /** Colour and opacity of the fade layer; 0 = clear. */
@@ -153,9 +182,31 @@ export function letterboxAt(timeline: Timeline, timeS: number): number {
   return lerp(from, target, ease('inOutSine', localS / LETTERBOX_SLIDE_S));
 }
 
-/** True if a shot letters its texts in its panels (comic), not as the v1 subtitle line. */
-export function isComicText(shot: Pick<ShotSpec, 'textStyle' | 'panels'>): boolean {
-  return (shot.textStyle ?? (shot.panels ? 'comic' : 'subtitle')) === 'comic';
+/**
+ * True if a shot letters its texts in its panels (the comic office), not in the subtitle box:
+ * a comic shot with panels, unless the shot says otherwise.
+ */
+export function isComicText(
+  shot: Pick<ShotSpec, 'textStyle' | 'panels' | 'comic' | 'stage'>,
+): boolean {
+  return (shot.textStyle ?? (shot.panels && isComicShot(shot) ? 'comic' : 'subtitle')) === 'comic';
+}
+
+/** Line types the lettering layer keeps on a real shot: the verb of a minigame. */
+export const REAL_LETTERED: ReadonlySet<string> = new Set(['verb']);
+
+/**
+ * True if the lettering layer draws a text of a real shot: a minigame's verb in the display
+ * face, and words printed on a page of paper (the pumpkin's balloon in the zine). Everything
+ * else a real shot says goes through the subtitle box.
+ */
+export function letteredOnReal(
+  shot: Pick<ShotSpec, 'panels' | 'kind'>,
+  cue: Pick<ResolvedCue, 'type' | 'panel'>,
+): boolean {
+  if (REAL_LETTERED.has(cue.type)) return true;
+  if (shot.kind !== 'page') return false;
+  return shot.panels?.find((panel) => panel.id === cue.panel)?.content === 'dom';
 }
 
 /**
@@ -182,8 +233,8 @@ export function cuesAt(
 export const PAGE_DRAWN: ReadonlySet<string> = new Set(['phone', 'zine', 'card']);
 
 /**
- * The subtitle on screen at a time, or null: lines of subtitle shots, and with comic = false
- * also the timed lines of comic shots, each for its reading time. Lines shown together (a
+ * The subtitle on screen at a time, or null: lines of subtitle shots (every real shot), and with
+ * comic = false (?comic=0) also the timed lines of comic shots, each for its reading time. Lines shown together (a
  * block, or a line timed by hand next to another) are joined into one subtitle, the speaker
  * named where it changes (jury: ?comic=0 lost "gm!", the ring label and the 1992 line). A
  * minigame line (byGame) is the subtitle while its game names it and it is not a sign or
@@ -201,7 +252,8 @@ export function subtitleAt(
   const shown: ResolvedCue[] = [];
   for (const cue of shot.cues) {
     if (cue.prop || cue.type === 'hold' || cue.type === 'hint') continue;
-    if (!comic && PAGE_DRAWN.has(cue.type)) continue;
+    if (PAGE_DRAWN.has(cue.type)) continue;
+    if (comic && letteredOnReal(shot, cue)) continue;
     if (cue.variant !== null && cue.variant !== variant) continue;
     if (cue.byGame) {
       const quiet = cue.type === 'sfx' || cue.type === 'sign' || cue.type === 'verb';

@@ -1,4 +1,4 @@
-/* Comic pages of the studio stage: panel frames, still panels, DOM panels, leaving pages. */
+/* Pages of the intro: panel frames (comic ink or thin HUD lines), stills, DOM panels, leaving pages. */
 .cin-page,
 .cin-page-panels,
 .cin-page-leaving {
@@ -184,4 +184,43 @@
   bottom: -25%;
   width: 6%;
   height: 6%;
+}
+
+/* A real page (after the office): thin frames in the HUD tokens instead of ink, no paper. */
+.cin-page-real .cin-panel {
+  border-radius: var(--ui-radius-s, 6px);
+  box-shadow:
+    0 0 0 1.5px var(--ui-line, rgb(244 236 219 / 24%)),
+    var(--ui-shadow, 0 2px 0 rgb(0 0 0 / 55%));
+  animation: cin-inset-in 0.25s ease-out;
+}
+
+.cin-page-real .cin-panel-borderless,
+.cin-page-real .cin-panel-soft {
+  border-radius: 0;
+  box-shadow: none;
+  animation: none;
+}
+
+.cin-page-real .cin-panel-round {
+  border-radius: 50%;
+}
+
+.cin-page-real .cin-panel-play {
+  box-shadow:
+    0 0 0 2px var(--ui-orange, #f7931a),
+    0 0 22px 4px rgb(247 147 26 / 45%);
+  animation: none;
+}
+
+@keyframes cin-inset-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cin-page-real .cin-panel {
+    animation: none;
+  }
 }

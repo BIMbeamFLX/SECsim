@@ -181,7 +181,9 @@ describe('intro shot list', () => {
     const first = timeline.shots.find((item) => item.kind === 'play') as TimedShot;
     expect(first.id).toBe('mg1');
     expect(first.startS).toBeGreaterThanOrEqual(35);
-    expect(formatTime(timeline.shots.find((item) => item.id === 's10')?.startS ?? 0)).toBe('1:48');
+    // The bridge out of the office opens chapter 2; packing follows it.
+    expect(formatTime(timeline.shots.find((item) => item.id === 't10')?.startS ?? 0)).toBe('1:48');
+    expect(formatTime(timeline.shots.find((item) => item.id === 's10')?.startS ?? 0)).toBe('1:51');
   });
 
   it('keeps act 1 grey with orange as its only colour and reaches full colour over Madeira', () => {

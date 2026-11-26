@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { islandVoice } from '../src/cinematic/engine/audio';
 import { createCore } from '../src/cinematic/engine/core';
 import { musicAt, previousPage } from '../src/cinematic/engine/director';
-import { layoutPanels, PAGE_PANEL, slideOut } from '../src/cinematic/engine/page';
+import { layoutPanels, PAGE_PANEL } from '../src/cinematic/engine/page';
 import {
   buildTimeline,
   comicAt,
@@ -11,7 +11,6 @@ import {
   shotById,
 } from '../src/cinematic/engine/timeline';
 import type { TimedShot } from '../src/cinematic/engine/types';
-import { dissolvedFrame } from '../src/cinematic/engine/worldcomic';
 import {
   bowlerOnSeat,
   CABIN_PANEL_CAMERA,
@@ -147,50 +146,34 @@ describe('the Grey Gentleman in 2C and the cabin cameras', () => {
   });
 });
 
-describe('flight, touchdown and the pickup in comic-lite', () => {
+describe('flight, touchdown and the pickup in the game look', () => {
   const world = timeline.shots.filter((item) => item.stage === 'world' && !item.handover);
   const handover = timeline.shots.find((item) => item.handover) as TimedShot;
 
-  it('draws every world shot of the film as a comic page without cinema bars', () => {
+  it('draws every world shot of the film without a comic pass and without cinema bars', () => {
     for (const item of world) {
-      expect(item.comic, item.id).toBe(1);
+      expect(comicAt(timeline, item.startS + 0.1), item.id).toBe(0);
+      expect(comicAt(timeline, item.endS - 1e-3), item.id).toBe(0);
       expect(item.letterbox, item.id).toBe(false);
     }
-    // The page margin replaced the bars, so none slide in over the first playable seconds.
+    // No bars anywhere after the office, so none slide in over the first playable seconds.
     for (let t = 0; t < handover.durationS; t += 0.1) {
       expect(letterboxAt(timeline, handover.startS + t)).toBe(0);
     }
   });
 
-  it('dissolves the comic at the end of s26b: 0 at the handover, words read before', () => {
+  it('hands over without a dissolve or a fade: s26b is already the game look', () => {
     const last = timeline.shots[handover.index - 1];
     expect(last.id).toBe('s26b');
-    const dissolve = last.dissolveS ?? 0;
-    expect(dissolve).toBeGreaterThanOrEqual(1.5);
-    expect(comicAt(timeline, last.startS + 0.1)).toBe(1);
-    expect(comicAt(timeline, last.endS - dissolve - 1e-3)).toBeCloseTo(1, 6);
-    expect(comicAt(timeline, last.endS - 1e-4)).toBeLessThan(1e-3);
+    expect(last.drain).toBeUndefined();
+    expect(last.fadeOut).toBeUndefined();
+    expect(last.out ?? 'cut').toBe('cut');
+    expect(handover.fadeIn).toBeUndefined();
+    expect(comicAt(timeline, last.endS - 1e-4)).toBe(0);
     expect(comicAt(timeline, handover.startS)).toBe(0);
     for (const cue of last.cues.filter((item) => !item.glance && !item.prop)) {
-      expect(cue.atS + cue.durationS, cue.key).toBeLessThanOrEqual(last.durationS - dissolve);
+      expect(cue.atS + cue.durationS, cue.key).toBeLessThanOrEqual(last.durationS);
     }
-  });
-
-  it('slides the frame and the insets off the screen as the comic goes', () => {
-    const view = { width: 1280, height: 720 };
-    const frame = { x: 25, y: 25, width: 1230, height: 670 };
-    expect(dissolvedFrame(frame, view, 1)).toEqual(frame);
-    const gone = dissolvedFrame(frame, view, 0);
-    expect(gone.x).toBeLessThan(0);
-    expect(gone.y).toBeLessThan(0);
-    expect(gone.x + gone.width).toBeGreaterThan(view.width);
-    expect(gone.y + gone.height).toBeGreaterThan(view.height);
-    const inset = { x: 40, y: 300, width: 240, height: 360 };
-    expect(slideOut(inset, 1280, 0)).toEqual(inset);
-    const out = slideOut(inset, 1280, 1);
-    expect(out.x + out.width).toBeLessThan(0);
-    const right = slideOut({ x: 1000, y: 300, width: 240, height: 240 }, 1280, 1);
-    expect(right.x).toBeGreaterThan(1280);
   });
 
   it('pre-warms the short final behind the crosswind, and keeps the pizza for the plane', () => {

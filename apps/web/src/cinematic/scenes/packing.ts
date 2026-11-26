@@ -57,7 +57,7 @@ export interface PackingPose {
 
 /** Pose of the set for a shot id at t seconds into it. */
 export function packingPose(shotId: string, t: number): PackingPose {
-  if (shotId === 's10' || shotId === 'mg2') {
+  if (shotId === 't10' || shotId === 's10' || shotId === 'mg2') {
     return { lid: LID_BY_CUT[0], items: -1, sitting: false, taped: false };
   }
   if (shotId === 'mg2r') {

@@ -161,7 +161,7 @@ export function createOverlay(container: HTMLElement, handlers: OverlayHandlers)
       lastSubtitle = key;
       subtitle.hidden = value === null;
       speaker.hidden = !value?.speaker;
-      speaker.textContent = value?.speaker ? `${value.speaker.toUpperCase()}:` : '';
+      speaker.textContent = value?.speaker ?? '';
       line.textContent = value?.text ?? '';
     },
     setHint(text: string | null): void {

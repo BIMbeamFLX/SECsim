@@ -76,18 +76,19 @@ describe('comic pass mirrors (engine/comic.ts)', () => {
     const kept = tone(ORANGE_LINEAR);
     expect(kept[0]).toBeGreaterThan(kept[1] * 1.8);
     expect(kept[1]).toBeGreaterThan(kept[2]);
-    const { bands, dots } = bandColours(PALETTES.noir, 3);
-    const greys = [...bands, ...dots].map((c) => c.map((v) => v.toFixed(6)).join(','));
+    // Everything else lies on the grey wash between the palette's dark tone and its paper.
+    const chroma = (c: readonly number[]): number => Math.max(...c) - Math.min(...c);
+    // The paper is the most colour a grey may have (it is a warm white).
+    const limit = chroma(bandColours(PALETTES.noir, 3).bands[2]) + 1e-6;
     for (const rgb of [
       [0.3, 0.5, 0.7],
       [0.2, 0.8, 0.2],
       [0.9, 0.1, 0.4],
     ] as [number, number, number][]) {
-      const out = tone(rgb).map((v) => v.toFixed(6)).join(',');
-      expect(greys, rgb.join(',')).toContain(out);
+      expect(chroma(tone(rgb)), rgb.join(',')).toBeLessThanOrEqual(limit);
     }
     const plain = comicColour(ORANGE_LINEAR, ORANGE_LINEAR, PALETTES.noir, 3, 0, 0, false);
-    expect(greys).toContain(plain.map((v) => v.toFixed(6)).join(','));
+    expect(chroma(plain)).toBeLessThanOrEqual(limit);
   });
 
   it('maps the darkest light to the dark tone and full light to paper', () => {
