@@ -9,7 +9,7 @@ Delivered as a napplet (Nappelin). In dictation Felix called it "Sack Simulator"
 
 ## Fixed decisions by Felix
 
-- Browser game, no download. The soundtrack is rap.
+- Browser game, no download. The soundtrack is rap. Intro soundtrack (Felix, 2026-11-26): "WEBFIVEFOURTHREETWOONE" by Zazawowow, album WEBFIVE, on Wavlake (https://wavlake.com/track/3504d80b-b4bf-4196-923b-7ed8b60caec9, 4:09, released 2026-03-27). Wavlake shows no licence, so it counts as all rights reserved: ship it only with the artist's permission, credited, through the gitignored asset pipeline, never committed.
 - **No violence.** Only fun: water fights, table tennis (mandatory), minigames.
 - Teaching knowledge is the core.
 - World: **real terrain, the city similar and beautiful, not identical.** No scans, no drone. Data from anywhere the licence allows (see interview).
