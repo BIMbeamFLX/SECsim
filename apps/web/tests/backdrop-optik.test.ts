@@ -12,6 +12,7 @@ import {
   createCloudSheet,
   SHEET_EXTINCTION,
   SHEET_FADE_M,
+  SHEET_JITTER,
   SHEET_SLAB_M,
   SHEET_STEPS,
   sheetFade,
@@ -187,12 +188,14 @@ describe('cloud bank from above', () => {
     const through = Math.exp(-SHEET_EXTINCTION * (SHEET_SLAB_M.top - SHEET_SLAB_M.base));
     expect(through).toBeGreaterThan(0.01);
     expect(through).toBeLessThan(0.08);
+    // The per-pixel share of the start jitter stays a dither, far from a screen-door stipple.
+    expect(SHEET_JITTER.pixel).toBeLessThanOrEqual(0.05);
     // Cheaper tiers take fewer samples per sight line.
     expect(SHEET_STEPS.low).toBeLessThan(SHEET_STEPS.medium);
     expect(SHEET_STEPS.medium).toBeLessThanOrEqual(SHEET_STEPS.high);
   });
 
-  it('hides the shells below the bank and shows them above', () => {
+  it('hides the deck below the bank and shows it above', () => {
     const g = grid(2, 2, [900, 900, 900, 900]);
     const relief = createReliefTexture(new Uint8Array(16), g);
     const height = createHeightTexture(g);
