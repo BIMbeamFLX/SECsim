@@ -80,9 +80,37 @@ and scooters hide beyond `AVATAR.cullDistanceM` / `SCOOTER.cullDistanceM`
 From a shadow distance scale of 4 (overview shots) the shadow map is static: it is redrawn only
 when the camera or the light moved.
 
+## Distance level of detail
+
+Thresholds are sizes on screen, not metres alone (`render/screenLod.ts`): layers tune their
+distances for the reference view (1080 px high, 50 degrees) and multiply them by `viewScale`
+of the drawing buffer and the lens, held steady by `steadyViewScale` so the sprint lens does
+not flip levels. Every switch has a hysteresis band.
+
+- terrain: a level shows while its measured error stays below `LOD_ERROR_PX` pixels (3.5, 3,
+  1.5). The simplified levels keep the nodes on quay edges and cliffs and drop even ground;
+  levels by stride held whole tiles at full detail for one steep node. Measured 2026-11-26
+  on medium: 110k to 157k triangles by stride, 39k to 46k simplified, at the same bound.
+  Tiles out of view are hidden by their boxes (`ChunkGroup.update` with a frustum), plus the
+  shadow range where the terrain casts shadows.
+- vegetation: billboard chunks beyond `facingM` (450, 800, 1500 m) draw one camera-facing quad
+  per plant instead of two crossed ones (`aFace`, widened and lit like the pair); chunks out
+  of view are hidden.
+- figures: a mesh above `AVATAR.simple.minTriangles` gets a level reduced to a quarter at load
+  (`render/simplify.ts`, index only, skinning intact), shown below `belowPx` of height on
+  screen; the main view decides, shadow passes follow.
+- buildings and roads: far blocks and far tiles are hidden by their boxes, not their spheres.
+  The far massing of the town is already 14 to 17 triangles per building; a rectangle level
+  saved 14 % and was dropped.
+
+`__secsim.distanceStats()` gives triangles and draw calls per layer and distance band.
+
 ## Layer notes
 
-- terrain: tiles of 64 cells, node stride 1/2/4/8 by measured height error, skirts; splat maps
+- terrain: tiles of 32 cells (`BAY_TILE_CELLS`; the airport scene keeps 64 and strides).
+  Level 0 is the regular grid, the further levels are that grid simplified at load
+  (`adaptiveTileLevels`, meshoptimizer, corners locked, error measured against the grid),
+  skirts on every open edge; see Distance level of detail. Splat maps
   from `layers/terrain/maps.ts`; lighting normals from a relief texture, equal on all LODs.
   A third splat map `splatC` holds the old town (R, calçada) and lawn-free urban ground (G).
   Paved layers: `PAVED` = concrete, `SETTS` = cobble_basalt, `CALCADA` only in the old town.
