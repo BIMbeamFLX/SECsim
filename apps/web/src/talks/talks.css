@@ -1,0 +1,273 @@
+/* Talk overlay: Mapsky's deck over the dimmed world. Not comic (CLAUDE.md, 2026-11-26): his deck
+   is the slickest thing on the island, the lines use the game's subtitle box. */
+.tk-open > :not(.tk-root) {
+  visibility: hidden;
+}
+
+.tk-root {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  overflow-y: auto;
+  background: radial-gradient(ellipse at 50% 40%, rgb(14 17 24 / 78%), rgb(6 8 12 / 94%));
+  color: var(--ui-text);
+  font-family: var(--ui-font);
+  pointer-events: auto;
+  user-select: none;
+}
+
+.tk-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  /* The slide shrinks with the height, so line, choices and keys fit below it at 720 px. */
+  width: min(920px, calc(100vw - 32px), calc((100vh - 360px) * 16 / 9));
+  min-width: min(300px, calc(100vw - 32px));
+  margin: auto 16px;
+  padding: 12px 0;
+}
+
+.tk-strip {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  justify-content: space-between;
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.tk-slide {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 4%;
+  align-items: center;
+  box-sizing: border-box;
+  aspect-ratio: 16 / 9;
+  padding: 5% 5.5% 7%;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 18px 50px rgb(0 0 0 / 45%);
+  color: #15171c;
+  container-type: inline-size;
+  cursor: pointer;
+}
+
+.tk-slide::before {
+  position: absolute;
+  top: 0;
+  left: 5.5%;
+  width: 12%;
+  height: 1.2%;
+  min-height: 3px;
+  background: var(--ui-orange);
+  content: '';
+}
+
+.tk-title {
+  margin: 0;
+  font-size: clamp(13px, 5cqw, 40px);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.tk-sub {
+  margin: 0.7em 0 0;
+  color: #5b606b;
+  font-size: clamp(10px, 2.3cqw, 19px);
+  line-height: 1.3;
+}
+
+.tk-art svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.tk-foot {
+  position: absolute;
+  right: 5.5%;
+  bottom: 4%;
+  left: 5.5%;
+  display: flex;
+  justify-content: space-between;
+  color: #8a8f99;
+  font-size: clamp(8px, 1.5cqw, 12px);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.tk-foot b {
+  color: #15171c;
+}
+
+.tk-foot b::after {
+  color: var(--ui-orange);
+  content: '.';
+}
+
+/* Skip card: three lines on the same white card. */
+.tk-best {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: clamp(11px, 2.6cqw, 20px);
+  line-height: 1.35;
+}
+
+.tk-best li + li {
+  margin-top: 0.6em;
+}
+
+.tk-best b {
+  color: var(--ui-orange);
+}
+
+.tk-builder {
+  align-self: flex-start;
+  max-width: 100%;
+}
+
+.tk-builder button {
+  padding: 3px 10px;
+  border: 1.5px solid var(--ui-line);
+  border-radius: var(--ui-radius-s);
+  background: var(--ui-panel);
+  color: var(--ui-dim);
+  font: inherit;
+  font-size: var(--ui-fs-s);
+  cursor: pointer;
+}
+
+.tk-builder button[aria-expanded='true'] {
+  border-color: var(--ui-orange);
+  color: var(--ui-text);
+}
+
+.tk-builder p {
+  margin: 6px 0 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--ui-orange);
+  border-radius: 4px;
+  background: var(--ui-panel);
+  font-size: var(--ui-fs-s);
+  line-height: 1.4;
+}
+
+.tk-builder small {
+  display: block;
+  margin-top: 4px;
+  color: var(--ui-dim);
+}
+
+.tk-root .tk-say {
+  position: relative;
+  min-height: 3.2em;
+  cursor: pointer;
+}
+
+.tk-say.tk-stage-dir .tk-line {
+  color: var(--ui-dim);
+  font-style: italic;
+}
+
+.tk-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+}
+
+.tk-choices[hidden],
+.tk-builder p[hidden],
+.tk-say[hidden] {
+  display: none;
+}
+
+.tk-prompt {
+  width: 100%;
+  color: var(--ui-text);
+  font-weight: 700;
+  text-align: center;
+}
+
+.tk-choices button,
+.tk-nav button {
+  min-height: var(--ui-touch);
+  padding: 6px 14px;
+  border: 1.5px solid var(--ui-line);
+  border-radius: var(--ui-radius);
+  background: var(--ui-panel-solid);
+  color: var(--ui-text);
+  font: inherit;
+  font-size: var(--ui-fs-m);
+  cursor: pointer;
+}
+
+.tk-choices button:hover,
+.tk-choices button:focus-visible,
+.tk-nav button:hover,
+.tk-nav button:focus-visible {
+  border-color: var(--ui-orange);
+}
+
+.tk-choices button .ui-key {
+  margin-right: 6px;
+}
+
+.tk-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  justify-content: center;
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-s);
+}
+
+.tk-nav button {
+  min-height: 32px;
+  padding: 3px 10px;
+  font-size: var(--ui-fs-s);
+}
+
+.tk-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  justify-content: center;
+}
+
+@media (pointer: coarse), (max-width: 600px) {
+  .tk-keys {
+    display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .tk-slide {
+    grid-template-columns: 1fr 0.8fr;
+  }
+}
+
+.tk-builder[hidden],
+.tk-keys[hidden],
+.tk-nav[hidden] {
+  display: none;
+}
+
+.tk-prompt.tk-auto {
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-s);
+  font-weight: 400;
+}

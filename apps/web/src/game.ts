@@ -66,6 +66,7 @@ import {
 import { setDetailTier, setDrawingHeightPx } from './render/screenLod';
 import { setBuildingLayers } from './render/slices';
 import { textures } from './render/textures';
+import { createTalks, type TalksDebugApi, talkParam } from './talks'; // talks hook
 import { MAPSKY_NPC } from './talks/mapsky.data'; // talks hook
 import {
   compileObjectAsync,
@@ -227,6 +228,8 @@ export interface Game {
   readonly lockin: LockinDebugApi;
   /** Debug access to the mesh gameplay (src/mesh). */
   readonly mesh: MeshDebugApi; // mesh hook
+  /** Debug access to Mapsky's talks (src/talks). */
+  readonly talks: TalksDebugApi; // talks hook
   getState(): GameState;
   /** Main pass triangles and draw calls per layer by distance from the camera (slow). */
   distanceStats(bandsM?: readonly number[], objects?: number): Record<string, DistanceStats>;
@@ -458,7 +461,12 @@ export async function createGame(
     },
     // Esc belongs to the intro, the table and the lock-in while they run.
     menuBlocked: () =>
-      !ready || cinematic !== null || hudHidden || minigames.active || lockin.active,
+      !ready ||
+      cinematic !== null ||
+      hudHidden ||
+      minigames.active ||
+      lockin.active ||
+      talks.active, // talks hook
     settings: {
       quality: () => ctx.quality,
       setQuality: (quality) => game.setQuality(quality),
@@ -576,6 +584,18 @@ export async function createGame(
     award: (id) => shelf.award(id),
     setTime: (hours) => game.setTime(hours),
   });
+  // talks hook: E near Mapsky in the courtyard opens his pitch, then his talk (src/talks).
+  const talks = createTalks({
+    container: hudContainer,
+    mapskyAt: () => {
+      const at = npcs.list().find((npc) => npc.id === MAPSKY_NPC.id);
+      return at?.visible ? { x: at.x, z: at.z } : null;
+    },
+    setLines: (id, lines) => npcs.setLines(id, lines),
+    blocked: () => story.scripted() || hud.menuOpen,
+  });
+  /** ?talk=pitch|money opens that talk on the first free frame. */
+  let pendingTalk = talkParam(window.location.search); // talks hook
   // mesh hook: antennas, strings and the Bay channel (src/mesh); ?mesh=0 leaves it out.
   const mesh = createMesh({
     grid,
@@ -586,7 +606,8 @@ export async function createGame(
     scooterM: () => vehicles.nearestScooterM(),
     trailerPose: () => vehicles.towPose(),
     muted: () => minigames.muted,
-    blocked: () => cinematic !== null || minigames.active || lockin.active || hud.menuOpen,
+    blocked: () =>
+      cinematic !== null || minigames.active || lockin.active || talks.active || hud.menuOpen,
     hidden: () => cinematic !== null,
     viewForward: () => rig.forward(),
   });
@@ -919,12 +940,18 @@ export async function createGame(
     }
 
     const raw = input.consume();
+    // talks hook: ?talk= waits for the first frame without the intro.
+    if (pendingTalk && !cinematic) {
+      talks.debug.start(pendingTalk);
+      pendingTalk = null;
+    }
     const busy =
       !cinematic &&
       (minigames.update(dt, subject(), raw.interact, vehicles.riding, vehicles.nearestScooterM()) ||
-        lockin.update(dt, subject(), raw.interact, vehicles.riding));
+        lockin.update(dt, subject(), raw.interact, vehicles.riding) ||
+        talks.update(dt, subject(), raw.interact, vehicles.riding)); // talks hook
     // The shelf toast and badge would cover the lock-in and its Friday show; hold them.
-    shelf.setHeld(lockin.active);
+    shelf.setHeld(lockin.active || talks.active); // talks hook
     const state = cinematic || busy ? IDLE_INPUT : raw;
     vehicles.setKeysEnabled(!cinematic && !busy);
     rig.applyInput(state.lookX, state.lookY, state.zoom);
@@ -977,6 +1004,7 @@ export async function createGame(
         // mesh hook: last, so it never takes the line from the scooter or the story.
         minigames.prompt() ??
           lockin.prompt() ??
+          talks.prompt() ?? // talks hook
           vehicleHud.prompt ??
           story.prompt() ??
           mesh.prompt(),
@@ -1029,6 +1057,7 @@ export async function createGame(
     pingpong: minigames.debug,
     lockin: lockin.debug,
     mesh: mesh.debug, // mesh hook
+    talks: talks.debug, // talks hook
     cinematicHost: () => cinematicHost,
     distanceStats,
     getState(): GameState {
@@ -1135,6 +1164,7 @@ export async function createGame(
       passersby?.dispose();
       minigames.dispose();
       lockin.dispose();
+      talks.dispose(); // talks hook
       mesh.dispose(); // mesh hook
       shelf.dispose();
       hud.dispose();

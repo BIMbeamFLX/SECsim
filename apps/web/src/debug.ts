@@ -9,6 +9,7 @@ import type { NpcInfo } from './npc/system';
 import type { StoryState } from './objectives';
 import type { AvatarInfo } from './player/avatar';
 import type { OrbitView, PhotoPose } from './player/camera';
+import type { TalksDebugApi } from './talks'; // talks hook
 import { isMenuTab, type MenuState, type MenuTab } from './ui/menu';
 import type { ScooterDebugApi } from './vehicles';
 
@@ -61,6 +62,11 @@ export interface DebugApi {
    * state(), reset(). With ?mesh=0 state() is { enabled: false }.
    */
   mesh: MeshDebugApi;
+  /**
+   * Mapsky's talks (talks hook): state(), start('pitch' | 'money'), next(), slide(n), choose(i),
+   * skip(), builder(on?), close(), reset(). ?talk=pitch|money opens one after the intro.
+   */
+  talks: TalksDebugApi;
   /** Objectives: state() and complete(id), e.g. complete('play-match'). */
   story: { state(): StoryState; complete(id: string): boolean };
   /** What a layer reports about itself, e.g. layerInfo('props')[0].data.tableTennis. */
@@ -210,6 +216,7 @@ export function installDebugApi(game: Game, intro?: IntroDebugApi): DebugApi {
     pingpong: game.pingpong,
     lockin: game.lockin,
     mesh: game.mesh, // mesh hook
+    talks: game.talks, // talks hook
     story: {
       state: () => game.story.state(),
       complete: (id) => game.story.complete(String(id)),

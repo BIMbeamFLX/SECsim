@@ -4,6 +4,8 @@ import { nearAnnexWall } from '../src/lockin';
 import { createDialog } from '../src/npc/logic';
 import { createNpcSystem } from '../src/npc/system';
 import type { PhysicsWorld } from '../src/physics/world';
+import { talkParam } from '../src/talks';
+import { ART_IDS, artSvg } from '../src/talks/art';
 import {
   currentLine,
   emptyTalksSave,
@@ -391,6 +393,32 @@ describe('NPC setLines', () => {
       npcs.dispose();
     } finally {
       vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe('talk overlay helpers', () => {
+  it('reads ?talk= for the two talks only', () => {
+    expect(talkParam('?talk=pitch')).toBe('pitch');
+    expect(talkParam('?intro=0&talk=money')).toBe('money');
+    expect(talkParam('?talk=finale')).toBeNull();
+    expect(talkParam('')).toBeNull();
+  });
+
+  it('draws every art id the talks use as one small SVG', () => {
+    const used = new Set<string>();
+    for (const id of TALK_ORDER) {
+      for (const slide of TALKS[id].slides) {
+        used.add(slide.screen.art);
+        for (const beat of slide.beats) if (!isChoice(beat) && beat.screen) used.add(beat.screen.art);
+      }
+    }
+    for (const art of used) expect(ART_IDS).toContain(art);
+    for (const art of ART_IDS) {
+      const markup = artSvg(art);
+      expect(markup.startsWith('<svg')).toBe(true);
+      expect(markup).not.toMatch(/<image|href=/);
+      expect(markup.length).toBeLessThan(4000);
     }
   });
 });
