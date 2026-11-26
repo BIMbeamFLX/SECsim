@@ -17,6 +17,7 @@ import type { HandoverTarget } from './cinematic/scenes/arrival/handover';
 import { createArrivalTarget } from './cinematic/scenes/arrival/target';
 import { createCollectibleShelf } from './collectibles/shelf';
 import { CONFIG, type Quality } from './config';
+import { type BenchDebugApi, createBench } from './bench'; // bench hook
 import { createLockin, type LockinDebugApi } from './lockin';
 import { createMesh, type MeshDebugApi } from './mesh'; // mesh hook
 import { createMinigames, type PingPongDebugApi } from './minigames';
@@ -225,6 +226,8 @@ export interface Game {
   readonly lockin: LockinDebugApi;
   /** Debug access to the mesh gameplay (src/mesh). */
   readonly mesh: MeshDebugApi; // mesh hook
+  /** Debug access to Bench Day, the W5 radio bench (src/bench). */
+  readonly bench: BenchDebugApi; // bench hook
   getState(): GameState;
   /** Main pass triangles and draw calls per layer by distance from the camera (slow). */
   distanceStats(bandsM?: readonly number[], objects?: number): Record<string, DistanceStats>;
@@ -456,7 +459,7 @@ export async function createGame(
     },
     // Esc belongs to the intro, the table and the lock-in while they run.
     menuBlocked: () =>
-      !ready || cinematic !== null || hudHidden || minigames.active || lockin.active,
+      !ready || cinematic !== null || hudHidden || minigames.active || lockin.active || bench.active, // bench hook
     settings: {
       quality: () => ctx.quality,
       setQuality: (quality) => game.setQuality(quality),
@@ -572,6 +575,12 @@ export async function createGame(
     award: (id) => shelf.award(id),
     setTime: (hours) => game.setTime(hours),
   });
+  // bench hook: Bench Day at the cowork's hacker corner (src/bench); ?bench=0 leaves it out.
+  const bench = createBench({
+    container: hudContainer,
+    say: (speaker, text) => story.arrival.say(speaker, text),
+    blocked: () => cinematic !== null || minigames.active || lockin.active || hud.menuOpen,
+  });
   // mesh hook: antennas, strings and the Bay channel (src/mesh); ?mesh=0 leaves it out.
   const mesh = createMesh({
     grid,
@@ -582,7 +591,7 @@ export async function createGame(
     scooterM: () => vehicles.nearestScooterM(),
     trailerPose: () => vehicles.towPose(),
     muted: () => minigames.muted,
-    blocked: () => cinematic !== null || minigames.active || lockin.active || hud.menuOpen,
+    blocked: () => cinematic !== null || minigames.active || lockin.active || bench.active || hud.menuOpen, // bench hook
     hidden: () => cinematic !== null,
     viewForward: () => rig.forward(),
   });
@@ -917,7 +926,9 @@ export async function createGame(
     const raw = input.consume();
     const busy =
       !cinematic &&
-      (minigames.update(dt, subject(), raw.interact, vehicles.riding, vehicles.nearestScooterM()) ||
+      // bench hook: first, so its crawl keeps ticking while a match is played.
+      (bench.update(dt, subject(), raw.interact, vehicles.riding) ||
+        minigames.update(dt, subject(), raw.interact, vehicles.riding, vehicles.nearestScooterM()) ||
         lockin.update(dt, subject(), raw.interact, vehicles.riding));
     // The shelf toast and badge would cover the lock-in and its Friday show; hold them.
     shelf.setHeld(lockin.active);
@@ -973,6 +984,7 @@ export async function createGame(
         // mesh hook: last, so it never takes the line from the scooter or the story.
         minigames.prompt() ??
           lockin.prompt() ??
+          bench.prompt() ?? // bench hook
           vehicleHud.prompt ??
           story.prompt() ??
           mesh.prompt(),
@@ -1025,6 +1037,7 @@ export async function createGame(
     pingpong: minigames.debug,
     lockin: lockin.debug,
     mesh: mesh.debug, // mesh hook
+    bench: bench.debug, // bench hook
     cinematicHost: () => cinematicHost,
     distanceStats,
     getState(): GameState {
@@ -1132,6 +1145,7 @@ export async function createGame(
       minigames.dispose();
       lockin.dispose();
       mesh.dispose(); // mesh hook
+      bench.dispose(); // bench hook
       shelf.dispose();
       hud.dispose();
       vehicles.dispose();

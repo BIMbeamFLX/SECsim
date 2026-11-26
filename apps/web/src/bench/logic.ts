@@ -449,7 +449,7 @@ function antenna(state: BenchState, action: BenchAction, lines: SpokenLine[]): O
       say(lines, 'sys.crate');
     }
   } else if (action.type === 'power') {
-    power(state, lines, 'L1');
+    power(state, lines, null);
   } else if (action.type === 'plug') {
     used(state, 'plug');
     state.antennaL = true;
@@ -461,14 +461,17 @@ function antenna(state: BenchState, action: BenchAction, lines: SpokenLine[]): O
   return out();
 }
 
-function power(state: BenchState, lines: SpokenLine[], smokeLine: LineId): void {
+function power(state: BenchState, lines: SpokenLine[], smokeLine: LineId | null): void {
   if (state.antennaL && state.antennaR) {
     say(lines, 'sys.powered');
     go(state, 'handshake', lines);
     return;
   }
   state.smoked += 1;
-  say(lines, 'sys.smoke', smokeLine);
+  say(lines, 'sys.smoke');
+  // BitBlitBoi said L1 when the player sat down; he repeats it only after the second puff.
+  if (smokeLine) say(lines, smokeLine);
+  else if (state.smoked > 1) say(lines, 'L1');
   state.idleS = 0;
 }
 
