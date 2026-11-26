@@ -1,7 +1,7 @@
 /**
  * Close-up detail of the far roads and slopes: the road attribute that carries the markings,
- * guard walls on the downhill side, rock cuts on the uphill side, none of it on the low tier,
- * and the ground clumps placed around the camera.
+ * guard rails and parapets on the downhill side, rock cuts on the uphill side, none of it on
+ * the low tier, and the ground clumps placed around the camera.
  */
 import { describe, expect, it } from 'vitest';
 import { COVER, parseCollageRoads } from '../src/world/layers/backdrop/collage';
@@ -31,6 +31,7 @@ const BAY = { halfX: 1000, halfZ: 1000 };
 function crossSlope(furniture: RoadFurniture, rise = 1, samples = 5,
   floorAt?: (x: number, z: number) => number,
   groundAt: (x: number, z: number) => number = (_x, z) => 50 + z * rise,
+  kind: 'mountain' | 'expressway' = 'mountain',
 ): ReturnType<typeof buildExpressway> {
   const doc = {
     version: 1,
@@ -38,7 +39,7 @@ function crossSlope(furniture: RoadFurniture, rise = 1, samples = 5,
     links: [
       {
         id: 9,
-        kind: 'mountain',
+        kind,
         points: Array.from({ length: samples }, (_, k) => [2000 + k * 25, 0, 50]),
         section: new Array(samples).fill(0),
       },
@@ -84,11 +85,12 @@ describe('far road detail', () => {
     expect(maxAlong).toBeCloseTo(100, 3);
   });
 
-  it('puts the guard wall downhill and the rock cut uphill', () => {
+  it('puts the guard rail downhill and the rock cut uphill', () => {
     const built = crossSlope('full');
     const half = EXPRESSWAY.mountainWidthM / 2;
     let rock = 0;
     let guardTop = 0;
+    const rail: [number, number][] = [];
     for (let v = 0; v < built.road.length / 3; v += 1) {
       const z = built.positions[v * 3 + 2];
       const y = built.positions[v * 3 + 1];
@@ -98,15 +100,44 @@ describe('far road detail', () => {
         expect(z).toBeGreaterThanOrEqual(half - 1e-3);
         expect(z).toBeLessThanOrEqual(half + EXPRESSWAY.cutRowsM[1] + 1e-3);
       }
-      // Guard cap: the highest structure vertices on the downhill side.
-      if (built.road[v * 3 + 2] === ROAD_KIND.structure && z < 0 && z > -half - 1e-3) {
+      // Guard rail: an upright strip on the downhill side, a little in from the edge; its
+      // across value is the height above the road, which the material draws the beam from.
+      if (built.road[v * 3 + 2] === ROAD_KIND.rail) {
+        expect(z).toBeCloseTo(-half + EXPRESSWAY.railInsetM, 3);
         guardTop = Math.max(guardTop, y);
+        rail.push([y, built.road[v * 3 + 1]]);
       }
     }
     expect(rock).toBeGreaterThan(0);
     const deckTop = Math.max(...Array.from({ length: built.road.length / 3 }, (_, v) =>
       (built.road[v * 3 + 2] > 0 ? built.positions[v * 3 + 1] : -Infinity)));
-    expect(guardTop).toBeCloseTo(deckTop + EXPRESSWAY.parapetM, 1);
+    expect(guardTop).toBeCloseTo(deckTop + EXPRESSWAY.railM, 3);
+    for (const [y, height] of rail) expect(height).toBeCloseTo(y - deckTop, 3);
+    // No wall on a mountain road: nothing solid stands between the rider and the sea.
+    expect(stationsOf(built, ROAD_KIND.parapet)).toEqual([]);
+  });
+
+  it('gives the expressway a low whitewashed parapet with a cap', () => {
+    const built = crossSlope('full', 1, 5, undefined, undefined, 'expressway');
+    const half = EXPRESSWAY.widthM / 2;
+    const deckTop = Math.max(...Array.from({ length: built.road.length / 3 }, (_, v) =>
+      (built.road[v * 3 + 2] > 0 ? built.positions[v * 3 + 1] : -Infinity)));
+    let top = -Infinity;
+    let inner = 0;
+    for (let v = 0; v < built.road.length / 3; v += 1) {
+      if (built.road[v * 3 + 2] !== ROAD_KIND.parapet) continue;
+      const z = built.positions[v * 3 + 2];
+      expect(z).toBeLessThan(0);
+      expect(z).toBeGreaterThanOrEqual(-half - 1e-3);
+      top = Math.max(top, built.positions[v * 3 + 1]);
+      inner = Math.max(inner, z + half);
+      expect(built.road[v * 3 + 1]).toBeCloseTo(built.positions[v * 3 + 1] - deckTop, 3);
+    }
+    expect(top).toBeCloseTo(deckTop + EXPRESSWAY.parapetM, 3);
+    expect(inner).toBeCloseTo(EXPRESSWAY.parapetThickM, 3);
+    // Low enough to look over from a scooter seat.
+    expect(EXPRESSWAY.parapetM).toBeLessThanOrEqual(0.65);
+    expect(stationsOf(built, ROAD_KIND.rail)).toEqual([]);
   });
 
   it('cuts a moderate slope too, the face no higher than the slope behind it', () => {

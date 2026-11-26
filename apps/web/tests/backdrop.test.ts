@@ -14,6 +14,7 @@ import {
   orographicCover,
   OROGRAPHY,
   placePuffs,
+  PUFF_ROOM_M,
   PUFF,
   PUFF_STRIDE,
   PUFF_VARIANTS,
@@ -212,6 +213,34 @@ describe('backdrop tiles', () => {
       const total = built.reduce((sum, tile) => sum + triangleCount(tile.indices), 0);
       expect(total).toBe(plan.triangles);
     }
+  });
+
+  it('degrades step by step when the budget shrinks, not all at once', () => {
+    const coarse = (stride: number): number => {
+      let cells = 0;
+      const tilesX = Math.ceil((grid.cols - 1) / TILE_CELLS);
+      const tilesZ = Math.ceil((grid.rows - 1) / TILE_CELLS);
+      for (let t = 0; t < tilesX * tilesZ; t += 1) {
+        cells += countTileCells(grid, surface, t % tilesX, Math.floor(t / tilesX), stride);
+      }
+      return cells * 2;
+    };
+    // One triangle short of stride 4 everywhere: most tiles keep it, the far ones go to 8.
+    const all4 = coarse(4);
+    const all8 = coarse(8);
+    expect(planTiles(grid, surface, BAY, all4).triangles).toBe(all4);
+    const short = planTiles(grid, surface, BAY, all4 - 1);
+    expect(short.triangles).toBeLessThan(all4);
+    expect(short.triangles).toBeGreaterThan(all4 * 0.85);
+    expect(short.triangles).toBeGreaterThan(all8 * 2);
+    // The tiles nearest the bay are refined first.
+    const half = planTiles(grid, surface, BAY, Math.round((all4 + all8) / 2));
+    expect(half.triangles).toBeGreaterThan(all8);
+    const centre = Math.floor(half.tilesZ / 2) * half.tilesX + 2;
+    expect(half.strides[centre]).toBe(4);
+    expect(Math.max(...half.strides)).toBe(8);
+    const built = buildTiles(grid, surface, half);
+    expect(built.reduce((sum, tile) => sum + triangleCount(tile.indices), 0)).toBe(half.triangles);
   });
 
   it('skips open sea and cuts out the bay', () => {
@@ -506,6 +535,8 @@ describe('backdrop clouds', () => {
       // Never sunk into the slope it stands on.
       expect(puffs[o + PUFF.y]).toBeGreaterThan(ground + puffs[o + PUFF.height] * 0.2);
       expect(puffs[o + PUFF.y]).toBeLessThanOrEqual(params.topM + 120);
+      // No puff is squeezed under the top of the bank: only a lens of it would show.
+      expect((params.topM - ground) / 0.55).toBeGreaterThanOrEqual(PUFF_ROOM_M.none);
       expect(distanceToBay(BAY, puffs[o + PUFF.x], puffs[o + PUFF.z])).toBeGreaterThanOrEqual(
         BAY_CLEARANCE_M,
       );

@@ -153,6 +153,18 @@ function geometryOf(positions: Float32Array, indices: Uint16Array | Uint32Array)
   return geometry;
 }
 
+/**
+ * Triangles of the backdrop budget left for the far roads and the terrain tiles once the apron
+ * and the houses are paid for (planWithRoads splits it between the two).
+ */
+export function terrainBudget(
+  layerTriangles: number,
+  apronTriangles: number,
+  houses: number,
+): number {
+  return layerTriangles - apronTriangles - houses * HOUSE_TRIANGLES;
+}
+
 /** Coordinates of the detailed terrain's vertices along one axis for a node stride. */
 export function terrainEdge(nodes: number, cell: number, size: number, stride: number): number[] {
   const edge: number[] = [];
@@ -174,13 +186,25 @@ float rdDash(float s, float period, float duty, float fw) {
 }
 `;
 
+/** Guard rail and parapet as the road material draws them, metres (GLSL float literals). */
+const RAIL = {
+  topM: EXPRESSWAY.railM.toFixed(3),
+  /** The beam reaches from here to the top of the strip. */
+  beamFromM: (EXPRESSWAY.railM - 0.31).toFixed(3),
+  postEveryM: '2.0',
+  postHalfM: '0.06',
+  postTopM: (EXPRESSWAY.railM - 0.04).toFixed(3),
+  parapetM: EXPRESSWAY.parapetM.toFixed(3),
+} as const;
+
 /**
  * GLSL after color_fragment: asphalt (vRoad.z = half width > 0) gets aggregate, patches, tyre
  * tracks, dusty edges and worn paint: edge lines, and a dashed centre line on two-lane roads
  * (a double solid one on the wide expressway). Rock cuts (vRoad.z < 0) get broken basalt
  * blocks, fractures, scoria beds, stains and moss, and set rdTilt (a tilt of the normal, world
- * space, per block and for the rough surface); concrete and walls stains. Detail fades with
- * the pixel size.
+ * space, per block and for the rough surface); guard rails (ROAD_KIND.rail) a steel beam on
+ * posts with the rest of the strip cut away; parapets (ROAD_KIND.parapet) worn whitewash;
+ * concrete and walls stains. Detail fades with the pixel size.
  */
 const ROAD_SURFACE_GLSL = /* glsl */ `
 vec3 rdTilt = vec3(0.0);
@@ -216,6 +240,51 @@ vec3 rdTilt = vec3(0.0);
       : rdLine(abs(a), 0.06, fwA) * rdDash(s, 9.0, 0.38, fwS) * step(2.9, hw);
     float paint = max(lineEdge, centre) * (0.3 + 0.7 * fresh);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.56, 0.55, 0.5), paint * 0.85);
+  } else if (kind < -2.5) {
+    // Whitewashed parapet (vRoad.y = height above the road): lime wash that has gone patchy,
+    // splash dirt and bare stone at the foot, flaked patches, dark runs below the cap and a
+    // joint every few metres.
+    float h = vRoad.y;
+    float s = vRoad.x;
+    float fwS = max(fwidth(s), 1e-4);
+    float near = 1.0 - smoothstep(0.05, 0.4, fwS);
+    float worn = secFbm2(vec2(s / 2.3, h * 2.5) + 4.0);
+    vec3 lime = diffuseColor.rgb * (0.84 + 0.26 * worn);
+    float foot = 1.0 - smoothstep(0.02, 0.3, h + (worn - 0.5) * 0.22);
+    float flake = smoothstep(0.6, 0.74, secFbm2(vec2(s / 0.9, h * 3.5) + 9.0)) * near;
+    vec3 stone = vec3(0.13, 0.125, 0.115) * (0.7 + 0.6 * secNoise2(vec2(s / 0.4, h / 0.18)));
+    lime = mix(lime, stone, max(foot * 0.7, flake * 0.75));
+    float run = smoothstep(0.55, 0.85, secNoise2(vec2(s / 0.3, 1.7))) *
+      smoothstep(0.0, ${RAIL.parapetM}, h) * (1.0 - step(${RAIL.parapetM} - 0.005, h));
+    lime *= 1.0 - 0.22 * run * near;
+    lime *= 1.0 - 0.45 * rdLine(abs(fract(s / 4.0 + 0.5) - 0.5) * 4.0, 0.02, fwS);
+    diffuseColor.rgb = lime;
+  } else if (kind < -1.5) {
+    // Guard rail (vRoad.y = height above the road): a corrugated steel beam on posts, drawn
+    // into one upright strip; between the posts and under the beam the strip is open, so the
+    // valley shows through. The two ridges of the beam tilt the normal (rdTilt).
+    float h = vRoad.y;
+    float s = vRoad.x;
+    float fwH = max(fwidth(h), 1e-4);
+    float fwS = max(fwidth(s), 1e-4);
+    float beam = clamp((h - ${RAIL.beamFromM}) / fwH + 0.5, 0.0, 1.0);
+    float toPost = abs(fract(s / ${RAIL.postEveryM} + 0.5) - 0.5) * ${RAIL.postEveryM};
+    float post = clamp((${RAIL.postHalfM} - toPost) / fwS + 0.5, 0.0, 1.0) *
+      min(1.0, ${RAIL.postHalfM} * 2.0 / fwS) * step(h, ${RAIL.postTopM});
+    if (max(beam, post) < 0.5) discard;
+    float sharp = 1.0 - smoothstep(0.05, 0.3, fwH);
+    float across = (h - ${RAIL.beamFromM}) / (${RAIL.topM} - ${RAIL.beamFromM});
+    float ridges = across * 12.566;
+    float grime = secFbm2(vec2(s / 1.7, h * 2.0) + 2.0);
+    vec3 steel = diffuseColor.rgb * (0.82 + 0.3 * grime);
+    steel *= mix(0.62, 0.9 - 0.16 * cos(ridges), step(0.5, beam));
+    float rust = smoothstep(0.6, 0.8, secFbm2(vec2(s / 0.9, h * 3.0) + 6.0)) *
+      (0.4 + 0.6 * (1.0 - smoothstep(0.0, 0.5, h)));
+    steel = mix(steel, vec3(0.12, 0.062, 0.035) * (0.7 + 0.6 * grime), rust * 0.55);
+    // Bolt plate where the beam is fixed to a post.
+    steel *= 1.0 - 0.25 * step(0.5, beam) * step(toPost, ${RAIL.postHalfM} * 1.4) * sharp;
+    diffuseColor.rgb = steel;
+    rdTilt = vec3(0.0, sin(ridges) * 0.8 * step(0.5, beam) * sharp, 0.0);
   } else if (kind < -0.5) {
     // Basalt cut, laid out along the road (vRoad.x) and up the face, so nothing smears where
     // the cut turns: broken columns and blocks (Voronoi cells, taller than wide, strongly
@@ -447,8 +516,8 @@ export function buildIsland(ctx: WorldContext, input: IslandInput): BackdropIsla
   } else {
     houses = placeHouses(grid, bay, rng, tier.houses);
   }
-  const spent = apron.indices.length / 3 + (houses.length / HOUSE_STRIDE) * HOUSE_TRIANGLES;
-  const budget = ctx.settings.layerTriangles.backdrop - spent;
+  const budget = terrainBudget(ctx.settings.layerTriangles.backdrop, apron.indices.length / 3,
+    houses.length / HOUSE_STRIDE);
   // Roads first: their triangles come off the terrain budget, and they sit on the terrain as
   // it is rendered with the planned strides.
   const planned = input.roads

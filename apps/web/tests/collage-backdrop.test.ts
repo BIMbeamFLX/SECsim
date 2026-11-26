@@ -13,6 +13,7 @@ import { ROUTE_SHOTS } from '../src/cinematic/scenes/approach/flight';
 import { cutBackdrop } from '../src/cinematic/scenes/approach/sky';
 import { INTRO_WARM_VIEWS } from '../src/cinematic/shots';
 import { CONFIG } from '../src/config';
+import { gridFromWorld, heightAt } from '../src/world/heightfield';
 import { preferredIsland } from '../src/world/layers/backdrop';
 import {
   COLLAGE_SEA_MARGIN_M,
@@ -30,6 +31,7 @@ import {
   type CollageMeta,
   type CollageRoads,
 } from '../src/world/layers/backdrop/collage';
+import { buildApron } from '../src/world/layers/backdrop/apron';
 import { buildCoverPixels, coverChannel } from '../src/world/layers/backdrop/cover';
 import {
   BEND_MIN_DEG,
@@ -41,7 +43,12 @@ import {
   roundBends,
 } from '../src/world/layers/backdrop/expressway';
 import { HOUSE_STRIDE, placeFillerHouses } from '../src/world/layers/backdrop/houses';
-import { BACKDROP_TIERS, cloudShareAt } from '../src/world/layers/backdrop/island';
+import {
+  BACKDROP_TIERS,
+  cloudShareAt,
+  terrainBudget,
+  terrainEdge,
+} from '../src/world/layers/backdrop/island';
 import {
   LIGHT_BAY_CLEARANCE_M,
   LIGHT_STRIDE,
@@ -54,6 +61,7 @@ import {
   type IslandControl,
 } from '../src/world/layers/backdrop/switch';
 import { buildTiles, mergeTiles, planTiles } from '../src/world/layers/backdrop/tiles';
+import { loadWorld } from '../src/world/load';
 import { dirFetch, REAL_WORLD_DIR } from './helpers';
 
 const ORIGIN = { lon: -16.915, lat: 32.657 };
@@ -605,6 +613,7 @@ describe('island switch of the intro', () => {
 
 const COLLAGE_DIR = join(REAL_WORLD_DIR, '..', 'world-collage');
 const hasCollage = existsSync(join(COLLAGE_DIR, 'meta.json'));
+const hasWorld = existsSync(join(REAL_WORLD_DIR, 'meta.json'));
 
 describe.skipIf(!hasCollage)('baked collage island', () => {
   it('loads, crops to the land and fits every tier with its roads', async () => {
@@ -638,6 +647,43 @@ describe.skipIf(!hasCollage)('baked collage island', () => {
       expect(roadTriangles).toBeLessThan(budget * 0.4);
       expect(plan.triangles + roadTriangles).toBeLessThanOrEqual(budget);
     }
+  });
+
+  it.skipIf(!hasWorld)('keeps the medium terrain at stride 4 on the in-game budget', async () => {
+    // In the game the apron and the houses come off the backdrop budget first, and the far
+    // roads and their furniture off the rest. Medium then pays for exactly stride 4 on every
+    // tile, with little to spare: this pins it, so road or furniture growth shows up here
+    // instead of as a terrain of 200 m cells in the game.
+    const loaded = await loadCollage('real:/', ORIGIN, dirFetch(join(COLLAGE_DIR, '..'), 'real:/'));
+    if (!loaded) throw new Error('collage missing');
+    const { grid, roads } = loaded;
+    const bayGrid = gridFromWorld(await loadWorld('bay:/', dirFetch(REAL_WORLD_DIR, 'bay:/')));
+    const bay: Bay = {
+      halfX: bayGrid.sizeX / 2,
+      halfZ: bayGrid.sizeZ / 2,
+      heightAt: (x, z) => heightAt(bayGrid, x, z),
+    };
+    const surface = prepareSurface(grid, bay);
+    const tier = BACKDROP_TIERS.medium;
+    const stride = CONFIG.quality.medium.terrainStride;
+    const apron = buildApron(grid, bay,
+      terrainEdge(bayGrid.cols, bayGrid.cellX, bayGrid.sizeX, stride),
+      terrainEdge(bayGrid.rows, bayGrid.cellZ, bayGrid.sizeZ, stride));
+    // The town places at most tier.houses houses.
+    const budget = terrainBudget(CONFIG.quality.medium.layerTriangles.backdrop,
+      apron.indices.length / 3, tier.houses);
+    const planned = planWithRoads(roads, grid, surface, bay, budget, tier.localRank,
+      tier.furniture);
+    const roadTriangles = planned.roads.indices.length / 3;
+    expect(planned.plan.triangles + roadTriangles).toBeLessThanOrEqual(budget);
+    expect(Math.max(...planned.plan.strides)).toBe(4);
+    expect(planned.plan.triangles).toBeGreaterThan(30000);
+    // And 2000 road triangles more would cost the far tiles only, not the whole terrain.
+    const tight = planWithRoads(roads, grid, surface, bay, budget - 2000, tier.localRank,
+      tier.furniture);
+    expect(tight.plan.triangles).toBeGreaterThan(planned.plan.triangles * 0.9);
+    const stride4 = tight.plan.strides.filter((value) => value === 4).length;
+    expect(stride4 / tight.plan.strides.length).toBeGreaterThan(0.7);
   });
 });
 

@@ -37,9 +37,19 @@ export const EXPRESSWAY = {
   mouthHeightM: 7,
   /** Lift of ribbons on the ground against z-fighting with the coarse terrain. */
   groundLiftM: 0.8,
-  /** Low guard wall on the downhill side and on decks: height above the road, thickness. */
-  parapetM: 0.75,
+  /**
+   * Low whitewashed parapet on the downhill side and on decks of the expressway: height above
+   * the road, thickness. Low enough to see the sea over it from a scooter.
+   */
+  parapetM: 0.6,
   parapetThickM: 0.35,
+  /**
+   * Metal guard rail of the mountain roads instead of a wall, so the view stays open: top of
+   * the beam above the road and how far it stands in from the road edge. The material draws
+   * beam and posts into one upright strip and leaves the rest open (RAIL in island.ts).
+   */
+  railM: 0.75,
+  railInsetM: 0.3,
   /** The downhill side gets a guard wall where the ground this far out lies this far down. */
   guardProbeM: 4,
   guardDropM: 2,
@@ -62,9 +72,11 @@ export const EXPRESSWAY = {
 /**
  * Third vertex attribute of the far road mesh (aRoad): along (m from the link start), across
  * (m from the centre line, signed) and a kind: the half width of the carriageway on asphalt
- * (> 0), ROAD_KIND.structure on concrete and walls, ROAD_KIND.rock on cut faces.
+ * (> 0), ROAD_KIND.structure on concrete and walls, ROAD_KIND.rock on cut faces. On guard
+ * rails (ROAD_KIND.rail) and parapets (ROAD_KIND.parapet) across is the height above the road
+ * instead.
  */
-export const ROAD_KIND = { structure: 0, rock: -1 } as const;
+export const ROAD_KIND = { structure: 0, rock: -1, rail: -2, parapet: -3 } as const;
 
 /**
  * Bends sharper than this per vertex are rounded with extra vertices on a Catmull-Rom curve,
@@ -88,9 +100,11 @@ const COLOURS = {
   portal: [0.4, 0.38, 0.34],
   mouth: [0.004, 0.004, 0.005],
   wall: [0.2, 0.19, 0.17],
-  /** Guard walls: whitewashed concrete and stone, a little lighter on the cap. */
-  parapet: [0.34, 0.33, 0.3],
-  parapetCap: [0.42, 0.41, 0.38],
+  /** Parapets: whitewash, a little lighter on the cap (the material weathers it). */
+  parapet: [0.56, 0.55, 0.51],
+  parapetCap: [0.62, 0.61, 0.57],
+  /** Galvanised steel of the guard rails. */
+  rail: [0.33, 0.34, 0.35],
   /** Basalt of the road cuts. */
   cut: [0.06, 0.058, 0.053],
 } as const;
@@ -127,9 +141,9 @@ export interface ExpresswayOptions {
 }
 
 /**
- * Guard walls and rock cuts per tier: full (every link, walls with a cap, cuts with a face and a
- * band up the slope), lite (mountain roads only, a plain wall face and a single rock band: about
- * a third of the triangles) or none.
+ * Guards and rock cuts per tier: full (every link: guard rails on the mountain roads, parapets
+ * with a cap on the expressway, cuts with a face and a band up the slope), lite (mountain roads
+ * only, their guard rail and a single rock band: about a third of the triangles) or none.
  */
 export type RoadFurniture = 'full' | 'lite' | 'none';
 
@@ -375,6 +389,8 @@ export function buildExpressway(roads: CollageRoads, options: ExpresswayOptions)
     }
     const furniture = options.furniture ?? 'full';
     const lite = furniture === 'lite';
+    // Mountain roads get a guard rail (one upright strip), the expressway a parapet.
+    const rail = lite || link.kind === 'mountain';
     if (furniture === 'full' || (lite && link.kind === 'mountain')) {
       const [nearM, farM] = E.cutRowsM;
       for (let i = 0; i < count; i += 1) {
@@ -443,6 +459,7 @@ export function buildExpressway(roads: CollageRoads, options: ExpresswayOptions)
     let previous: Station | null = null;
     const P = E.parapetM;
     const T = E.parapetThickM;
+    const K = ROAD_KIND;
     const [nearM, farM] = E.cutRowsM;
     for (let i = 0; i < count; i += 1) {
       if (Number.isNaN(top[i])) {
@@ -468,9 +485,10 @@ export function buildExpressway(roads: CollageRoads, options: ExpresswayOptions)
         w.vertex(x + nx * half, left ? footL[i] : y, z + nz * half, colour, s);
         w.vertex(x - nx * half, right ? footR[i] : y, z - nz * half, colour, s);
       }
-      // Per side: a guard wall (cap and inner face: four vertices from the outside in; seen
-      // from the valley the double-sided inner face reads as its outer face; lite: the face at
-      // the edge only) or a rock cut (edge, near row, far row; lite: edge and far row).
+      // Per side: a guard (rail: one upright strip a little in from the edge; parapet: cap and
+      // inner face, four vertices from the outside in; seen from the valley the double-sided
+      // inner face reads as its outer face) or a rock cut (edge, near row, far row; lite: edge
+      // and far row).
       const guard: (number | null)[] = [];
       const cut: (number | null)[] = [];
       for (const side of [1, -1]) {
@@ -479,14 +497,16 @@ export function buildExpressway(roads: CollageRoads, options: ExpresswayOptions)
         const ix = ex - nx * T * side;
         const iz = ez - nz * T * side;
         if (!Number.isNaN(side === 1 ? guardL[i] : guardR[i])) {
-          if (lite) {
-            guard.push(w.vertex(ex, y + P, ez, COLOURS.parapet, s));
-            w.vertex(ex, y - 0.05, ez, COLOURS.parapet, s);
+          if (rail) {
+            const rx = ex - nx * E.railInsetM * side;
+            const rz = ez - nz * E.railInsetM * side;
+            guard.push(w.vertex(rx, y + E.railM, rz, COLOURS.rail, s, E.railM, K.rail));
+            w.vertex(rx, y - 0.05, rz, COLOURS.rail, s, -0.05, K.rail);
           } else {
-            guard.push(w.vertex(ex, y + P, ez, COLOURS.parapetCap, s));
-            w.vertex(ix, y + P, iz, COLOURS.parapetCap, s);
-            w.vertex(ix, y + P, iz, COLOURS.parapet, s);
-            w.vertex(ix, y - 0.05, iz, COLOURS.parapet, s);
+            guard.push(w.vertex(ex, y + P, ez, COLOURS.parapetCap, s, P, K.parapet));
+            w.vertex(ix, y + P, iz, COLOURS.parapetCap, s, P, K.parapet);
+            w.vertex(ix, y + P, iz, COLOURS.parapet, s, P, K.parapet);
+            w.vertex(ix, y - 0.05, iz, COLOURS.parapet, s, -0.05, K.parapet);
           }
         } else guard.push(null);
         const far = side === 1 ? cutL[i] : cutR[i];
@@ -514,7 +534,7 @@ export function buildExpressway(roads: CollageRoads, options: ExpresswayOptions)
           const a = previous.guard[k];
           const b = guard[k];
           if (a !== null && b !== null) {
-            for (let f = 0; f < (lite ? 2 : 4); f += 2) w.strip(a + f, a + f + 1, b + f, b + f + 1);
+            for (let f = 0; f < (rail ? 2 : 4); f += 2) w.strip(a + f, a + f + 1, b + f, b + f + 1);
           }
           const ca = previous.cut[k];
           const cb = cut[k];
@@ -609,7 +629,9 @@ export function planWithRoads(
   const base = { bay, localRank, roundBends: furniture !== 'none', furniture };
   const first = buildExpressway(roads, { ...base, groundAt: raster });
   const roadTriangles = (first.indices.length / 3) * ROAD_BUDGET_MARGIN;
-  const plan = planTiles(grid, surface, bay, budget - roadTriangles);
+  // Roads on finer terrain follow it with more stations: the low tier, whose road triangles
+  // are its scarce share, keeps the single coarse stride.
+  const plan = planTiles(grid, surface, bay, budget - roadTriangles, furniture !== 'none');
   const groundAt = (x: number, z: number): number =>
     Math.max(raster(x, z), renderedHeight(grid, surface, plan, x, z));
   const floorAt = (x: number, z: number): number =>

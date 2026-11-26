@@ -86,14 +86,17 @@ function tileDistance(grid: BackdropGrid, bay: Bay | null, tx: number, tz: numbe
 
 /**
  * Choose a stride per tile: the widest detail ranges whose triangle count fits the budget,
- * first with full detail near the bay, then with half. Falls back to one coarse stride
- * everywhere if even the narrowest ranges do not fit.
+ * first with full detail near the bay, then with half. If even the narrowest ranges do not fit,
+ * it falls back to the finest single stride that does and refines the tiles nearest the bay
+ * with what is left, so the terrain degrades step by step, not all at once (refine; without
+ * it the single stride stays).
  */
 export function planTiles(
   grid: BackdropGrid,
   surface: BackdropSurface,
   bay: Bay | null,
   budget: number,
+  refine = true,
 ): TilePlan {
   const tilesX = Math.ceil((grid.cols - 1) / TILE_CELLS);
   const tilesZ = Math.ceil((grid.rows - 1) / TILE_CELLS);
@@ -134,9 +137,24 @@ export function planTiles(
     if (plan.triangles <= budget) return plan;
   }
   let plan = evaluate(() => 4);
+  if (plan.triangles <= budget) return plan;
   for (const stride of [8, 16]) {
-    if (plan.triangles <= budget) break;
     plan = evaluate(() => stride);
+    if (plan.triangles <= budget) break;
+  }
+  if (!refine) return plan;
+  // A coarser uniform stride leaves most of such a budget unused (a few triangles short of
+  // stride 4, the terrain would drop to a quarter of them): spend the rest on the tiles
+  // nearest the bay, one stride finer each, until the next one no longer fits.
+  const nearest = Array.from({ length: count }, (_, t) => t)
+    .sort((a, b) => distances[a] - distances[b] || a - b);
+  for (const t of nearest) {
+    const finer = plan.strides[t] / 2;
+    if (finer < 1) break;
+    const more = (cellsAt(finer, t) - cellsAt(plan.strides[t], t)) * 2;
+    if (plan.triangles + more > budget) break;
+    plan.strides[t] = finer;
+    plan.triangles += more;
   }
   return plan;
 }
