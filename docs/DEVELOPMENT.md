@@ -103,20 +103,20 @@ corepack pnpm dev                                          # http://localhost:51
   (`tools/assets/own.json`). `VITE_ASSET_BASE=<url>` builds a client that loads them from an
   asset server instead of `public/` (`apps/web/ARCHITECTURE.md`, Asset base).
 
-## Private preview link
+## Preview link
 
-The playtest build is self-hosted (Felix, 2026-11-26: on our own box, tried locally first).
-`apps/web/scripts/serve-private.mjs` serves a built `dist/` behind HTTP Basic Auth, with the
-right types for `.wasm` and `.glb`, gzip for text, long caching for hashed assets and
-`noindex`. It refuses to start without a password of at least 12 characters.
+The playtest build is self-hosted (Felix, 2026-11-26: on our own box, tried locally first, no
+login). `apps/web/scripts/serve-private.mjs` serves a built `dist/` with the right types for
+`.wasm` and `.glb`, gzip for text, long caching for hashed assets and `noindex`.
 
 ```bash
 corepack pnpm --filter @secsim/web build           # writes apps/web/dist (about 395 MB)
-SECSIM_USER=cohort SECSIM_PASS=... node apps/web/scripts/serve-private.mjs apps/web/dist 8090
+node apps/web/scripts/serve-private.mjs apps/web/dist 8090
 ```
 
-It binds to 127.0.0.1 by default. Basic Auth sends the password in clear, so put TLS in front
-before it leaves the machine, for example `tailscale serve` on the box, or a reverse proxy.
+It binds to 127.0.0.1 by default and serves without a login. Setting `SECSIM_USER` and
+`SECSIM_PASS` (at least 12 characters) turns on a login; Basic Auth sends it in clear, so put TLS
+in front then, for example `tailscale serve` on the box.
 
 ## What is here
 

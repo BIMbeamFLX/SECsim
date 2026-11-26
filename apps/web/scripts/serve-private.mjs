@@ -1,7 +1,8 @@
-// Serve a built SECsim (apps/web/dist) behind HTTP Basic Auth, for a private playtest link.
-// Usage: SECSIM_USER=cohort SECSIM_PASS=... node scripts/serve-private.mjs [dist] [port] [host]
-// Defaults: dist = ./dist, port = 8080, host = 127.0.0.1. Put TLS in front of it (for example
-// `tailscale serve`) before it leaves the machine: Basic Auth sends the password in clear.
+// Serve a built SECsim (apps/web/dist) for a playtest link, open or behind HTTP Basic Auth.
+// Usage: node scripts/serve-private.mjs [dist] [port] [host]
+// Defaults: dist = ./dist, port = 8080, host = 127.0.0.1. Without SECSIM_PASS it serves without a
+// login. With SECSIM_USER / SECSIM_PASS (at least 12 characters) it asks for a login; put TLS in
+// front of it (for example `tailscale serve`) then, since Basic Auth sends the password in clear.
 import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
@@ -13,10 +14,11 @@ const port = Number(process.argv[3] ?? 8080);
 const host = process.argv[4] ?? '127.0.0.1';
 const user = process.env.SECSIM_USER ?? 'cohort';
 const pass = process.env.SECSIM_PASS ?? '';
-if (pass.length < 12) {
-  console.error('Set SECSIM_PASS (at least 12 characters). Refusing to serve without a password.');
+if (pass && pass.length < 12) {
+  console.error('SECSIM_PASS must have at least 12 characters, or leave it unset for no login.');
   process.exit(1);
 }
+const open = !pass;
 const expected = Buffer.from(`Basic ${Buffer.from(`${user}:${pass}`).toString('base64')}`);
 
 const TYPES = {
@@ -67,7 +69,7 @@ function fileFor(urlPath) {
 }
 
 const server = createServer((req, res) => {
-  if (!authorised(req.headers.authorization)) {
+  if (!open && !authorised(req.headers.authorization)) {
     res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="SECsim private preview", charset="UTF-8"' });
     res.end('Private preview.\n');
     return;
@@ -109,5 +111,6 @@ const server = createServer((req, res) => {
 });
 
 server.listen(port, host, () => {
-  console.log(`SECsim private preview on http://${host}:${port} (user "${user}"), serving ${root}`);
+  const login = open ? 'no login' : `login as "${user}"`;
+  console.log(`SECsim preview on http://${host}:${port} (${login}), serving ${root}`);
 });
