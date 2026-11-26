@@ -105,6 +105,15 @@ vec3 secSt;
 
 ${NOISE_GLSL}
 
+// Weathering noise: flat on the low tier, where the fill rate is the budget.
+#ifdef SEC_FACADE_LITE
+#define secWearNoise(p) 0.5
+#define secWearFbm(p) 0.5
+#else
+#define secWearNoise(p) secNoise2(p)
+#define secWearFbm(p) secFbm2(p)
+#endif
+
 const vec3 SEC_BASALT = vec3(0.075, 0.074, 0.074);
 const vec3 SEC_GLASS = vec3(0.02, 0.028, 0.036);
 
@@ -151,8 +160,8 @@ void secRoof(int surface) {
     vec3 tex = texture2D(uWallMap, uv).rgb;
     vec3 mean = max(textureLod(uWallMap, vec2(0.5), 12.0).rgb, vec3(0.05));
     vec3 col = target * clamp(tex / mean, 0.0, 1.6);
-    col *= 0.82 + 0.3 * secFbm2(world * 0.6 + seed);
-    col *= 1.0 - 0.3 * smoothstep(0.55, 0.85, secFbm2(world * 0.17 + seed * 3.0));
+    col *= 0.82 + 0.3 * secWearFbm(world * 0.6 + seed);
+    col *= 1.0 - 0.3 * smoothstep(0.55, 0.85, secWearFbm(world * 0.17 + seed * 3.0));
     float tiled = step(target.g * 1.35, target.r);
     vec2 slab = abs(fract(vSecUv / 0.3) - 0.5);
     float px = max(fwidth(vSecUv.x), fwidth(vSecUv.y)) / 0.3;
@@ -161,7 +170,11 @@ void secRoof(int surface) {
     col *= 1.0 + 0.16 * tiled * (secHash12(floor(vSecUv / 0.3)) - 0.5);
     secAlbedo = col;
     secRough = 0.92;
+    #ifdef SEC_FACADE_LITE
+    secMapN = vec3(0.0, 0.0, 1.0);
+    #else
     secMapN = texture2D(normalMap, uv).xyz * 2.0 - 1.0;
+    #endif
     return;
   }
   bool roofB = (flags & 256) != 0;
@@ -190,24 +203,34 @@ void secRoof(int surface) {
     float moss = clamp((tex.g - max(tex.r, tex.b)) * 6.0, 0.0, 1.0);
     tex = mix(tex, vec3(dot(tex, vec3(0.3333))) * vec3(1.0, 0.95, 0.78), moss * 0.75);
     mean = mix(mean, vec3(dot(mean, vec3(0.3333))) * vec3(1.1, 0.9, 0.75), 0.6);
+    #ifdef SEC_FACADE_LITE
+    secMapN = vec3(0.0, 0.0, 1.0);
+    #else
     secMapN = textureGrad(uRoofBNormal, wrapped, dx, dy).xyz * 2.0 - 1.0;
+    #endif
     secRough = 0.88;
   } else {
     vec2 uv = base * uScale.z;
     tex = texture2D(uRoofMap, uv).rgb;
     mean = textureLod(uRoofMap, vec2(0.5), 12.0).rgb;
+    #ifdef SEC_FACADE_LITE
+    ao = 0.85;
+    secRough = 0.85;
+    secMapN = vec3(0.0, 0.0, 1.0);
+    #else
     vec3 orm = texture2D(uRoofOrm, uv).rgb;
     ao = orm.r;
     secRough = orm.g;
     secMapN = texture2D(uRoofNormal, uv).xyz * 2.0 - 1.0;
+    #endif
   }
   vec3 rel = clamp(tex / max(mean, vec3(0.02)), 0.0, 2.4);
   vec3 col = (flags & 128) != 0 ? target * dot(rel, vec3(0.3333)) : target * rel;
-  float macro = secFbm2(world * 0.23 + seed);
+  float macro = secWearFbm(world * 0.23 + seed);
   col *= 1.0 - 0.4 * age * smoothstep(0.35, 0.8, macro);
-  float streak = secNoise2(vec2(vSecUv.x * 2.7 + seed, vSecUv.y * 0.35));
+  float streak = secWearNoise(vec2(vSecUv.x * 2.7 + seed, vSecUv.y * 0.35));
   col *= 1.0 - 0.25 * age * smoothstep(0.5, 0.95, streak);
-  float lichen = smoothstep(0.6, 0.8, secFbm2(world * 0.9 + 31.0 + seed));
+  float lichen = smoothstep(0.6, 0.8, secWearFbm(world * 0.9 + 31.0 + seed));
   col = mix(col, vec3(0.3, 0.29, 0.2), lichen * age * 0.4);
   col *= 0.8 + 0.2 * smoothstep(0.0, 0.35, vSecUv.y);
   secAlbedo = col * mix(1.0, ao, 0.6);
@@ -274,7 +297,7 @@ void secFitting(int surface) {
     float stripe = secSpanP(fract(vSecUv.x / 0.3) * 0.3, 0.0, 0.15, fw.x, 0.3);
     vec3 col = mix(tint, vec3(0.82, 0.79, 0.7), striped * stripe);
     col *= 0.9 + 0.1 * sin(vSecUv.x * 9.0 + seed) * sin(vSecUv.y * 5.0);
-    col *= 0.85 + 0.15 * secNoise2(vSecUv * 1.7 + seed);
+    col *= 0.85 + 0.15 * secWearNoise(vSecUv * 1.7 + seed);
     secAlbedo = col;
     secRough = 0.92;
     return;
@@ -297,7 +320,9 @@ void secFitting(int surface) {
   vec3 block = secBasalt(vec2(vSecUv.x, vSecUv.y * 0.6), 1.0 - smoothstep(0.04, 0.22, px));
   secAlbedo = block * (tint / SEC_BASALT) * 0.85;
   secRough = 0.78;
+  #ifndef SEC_FACADE_LITE
   secMapN = texture2D(normalMap, vSecUv * uScale.x).xyz * 2.0 - 1.0;
+  #endif
 }
 
 void secSurface() {
@@ -333,7 +358,7 @@ const FRAGMENT_EMISSIVE = /* glsl */ `
   vec3 secR = reflect(-secView, secN);
   float secFresnel = 0.04 + 0.96 * pow(1.0 - max(dot(secView, secN), 0.0), 5.0);
   vec3 secMirror = mix(uSky * 0.3, uSky, smoothstep(-0.1, 0.3, secR.y));
-  #ifdef ENVMAP_TYPE_CUBE_UV
+  #if defined( ENVMAP_TYPE_CUBE_UV ) && ! defined( SEC_FACADE_LITE )
     secMirror = textureCubeUV(envMap, envMapRotation * secR, 0.06).rgb * envMapIntensity;
   #endif
   secMirror *= mix(0.3, 1.0, smoothstep(-0.05, 0.3, secR.y));
@@ -353,7 +378,8 @@ export function applyBuildingTextures(
   uniforms: BuildingUniforms,
   sets: BuildingTextures,
 ): void {
-  material.normalMap = sets.wall.normalMap;
+  // The lite shader reads no normal map (see createBuildingMaterial).
+  if (material.normalMap) material.normalMap = sets.wall.normalMap;
   uniforms.uWallMap.value = sets.wall.map;
   uniforms.uWallOrm.value = sets.wall.roughnessMap;
   uniforms.uStoneMap.value = sets.stone.map;
@@ -370,8 +396,16 @@ export function applyBuildingTextures(
   );
 }
 
-/** Create the shared building material and the uniforms to animate it. */
-export function createBuildingMaterial(sets: BuildingTextures): {
+/**
+ * Create the shared building material and the uniforms to animate it. lite (the low tier)
+ * compiles the cheap facade: one texture read per wall or roof pixel, flat weathering, no
+ * normal maps, no rooms behind the glass, the sky colour instead of the environment mirror.
+ * About a third of the full shader's cost per pixel on an integrated GPU.
+ */
+export function createBuildingMaterial(
+  sets: BuildingTextures,
+  lite = false,
+): {
   material: MeshStandardMaterial;
   uniforms: BuildingUniforms;
 } {
@@ -390,14 +424,15 @@ export function createBuildingMaterial(sets: BuildingTextures): {
     uRoofBNormal: { value: null },
   };
   const material = new MeshStandardMaterial({
-    normalMap: sets.wall.normalMap,
+    normalMap: lite ? null : sets.wall.normalMap,
     roughness: 1,
     metalness: 0,
   });
+  if (lite) material.defines = { ...material.defines, SEC_FACADE_LITE: '' };
   material.name = 'buildings';
   applyBuildingTextures(material, uniforms, sets);
   extendMaterial(material, {
-    key: 'sec-buildings-2',
+    key: lite ? 'sec-buildings-2-lite' : 'sec-buildings-2',
     uniforms,
     edit(shader) {
       addWorldVaryings(shader);
@@ -423,11 +458,15 @@ export function createBuildingMaterial(sets: BuildingTextures): {
         'metalnessmap_fragment',
         'metalnessFactor = secMetal;',
       );
-      shader.fragmentShader = replaceChunk(
-        shader.fragmentShader,
-        'normal_fragment_maps',
-        'normal = normalize(tbn * secMapN);',
-      );
+      // Without a normal map three builds no tangent frame; the lite walls keep their
+      // geometric normal (slat and pane tilt are sub-pixel at the scales low renders at).
+      if (!lite) {
+        shader.fragmentShader = replaceChunk(
+          shader.fragmentShader,
+          'normal_fragment_maps',
+          'normal = normalize(tbn * secMapN);',
+        );
+      }
       shader.fragmentShader = insertAfter(
         shader.fragmentShader,
         'emissivemap_fragment',

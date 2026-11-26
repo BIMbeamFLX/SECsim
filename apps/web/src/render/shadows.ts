@@ -28,6 +28,12 @@ export interface ShadowTier {
   bias: number;
   /** Offset along the surface normal, metres. */
   normalBias: number;
+  /**
+   * The cascades are redrawn every this many frames (1 = every frame). In between the last
+   * map and its matrices stay in use, so shadows hold still; only what moves (the figure, a
+   * scooter) casts a shadow that is a frame late. Halves the cost of the shadow pass.
+   */
+  interval: number;
 }
 
 /** Shadow budgets per quality tier. */
@@ -39,6 +45,7 @@ export const SHADOW_TIERS: Record<Quality, ShadowTier> = {
     radius: 1.5,
     bias: -0.00012,
     normalBias: 0.12,
+    interval: 2,
   },
   medium: {
     mapSize: 2048,
@@ -47,6 +54,7 @@ export const SHADOW_TIERS: Record<Quality, ShadowTier> = {
     radius: 2,
     bias: -0.00008,
     normalBias: 0.08,
+    interval: 1,
   },
   high: {
     mapSize: 4096,
@@ -55,6 +63,7 @@ export const SHADOW_TIERS: Record<Quality, ShadowTier> = {
     radius: 2.5,
     bias: -0.00003,
     normalBias: 0.05,
+    interval: 1,
   },
 };
 
@@ -161,6 +170,10 @@ export function createSunShadows(
   const drawnView = new Matrix4();
   const drawnProjection = new Matrix4();
   let scale = 1;
+  /** True while the overview mode (static shadows) is on. */
+  let overview = false;
+  let frame = 0;
+  const interval = Math.max(1, Math.round(tier.interval));
   return {
     light,
     tier,
@@ -179,13 +192,17 @@ export function createSunShadows(
         light.shadow.radius = scale > 4 ? Math.min(tier.radius, FAR_RADIUS) : tier.radius;
       }
       if (scale < STATIC_FROM_SCALE) {
-        light.shadow.autoUpdate = true;
+        overview = false;
+        frame += 1;
+        light.shadow.autoUpdate = interval === 1;
+        if (interval > 1 && frame % interval === 0) light.shadow.needsUpdate = true;
         return;
       }
       const cameraMoved =
         !drawnView.equals(camera.matrixWorld) || !drawnProjection.equals(camera.projectionMatrix);
       const lightMovedSq = drawnDirection.distanceToSquared(direction);
-      const first = light.shadow.autoUpdate;
+      const first = !overview;
+      overview = true;
       light.shadow.autoUpdate = false;
       if (first || overviewShadowsStale(cameraMoved, lightMovedSq, scaleChanged)) {
         light.shadow.needsUpdate = true;

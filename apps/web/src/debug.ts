@@ -21,8 +21,11 @@ export interface DebugApi {
   teleportTo(x: number, z: number): boolean;
   /** Set the time of day in hours, 0..24. */
   setTime(hours: number): void;
-  /** Switch quality; resolves to false for an unknown tier. */
-  setQuality(quality: Quality): Promise<boolean>;
+  /**
+   * Switch quality by hand, or 'auto' to let the game pick tier and render scale again;
+   * resolves to false for an unknown tier. getState().render tells what runs.
+   */
+  setQuality(quality: Quality | 'auto'): Promise<boolean>;
   /** Get a tier ready ahead (what a settings menu does when it opens); false if unknown. */
   prepareQuality(quality: Quality): Promise<boolean>;
   /** Set the follow camera: yaw and pitch in radians (yaw 0 looks north), distance in metres. */
@@ -63,6 +66,10 @@ export interface DebugApi {
 /** Start-up options read from the page URL. */
 export interface UrlOptions {
   quality: Quality | null;
+  /** True for ?quality=auto: the game picks, whatever the menu remembers. */
+  autoQuality: boolean;
+  /** Fixed render scale from ?scale=0.75 (0.5..1) for a tier chosen by hand; null = 1. */
+  renderScale: number | null;
   /** Layer names from ?layers=a,b,c; null loads all. */
   layers: string[] | null;
   /** Time of day from ?time=15.5, hours; null keeps the default. */
@@ -110,8 +117,11 @@ export function parseUrlOptions(search: string): UrlOptions {
   const time = params.get('time');
   const photo = params.get('photo');
   const hours = time === null || time.trim() === '' ? NaN : Number(time);
+  const scale = Number(params.get('scale') ?? NaN);
   return {
     quality: isQuality(quality) ? quality : null,
+    autoQuality: quality === 'auto',
+    renderScale: Number.isFinite(scale) ? Math.min(Math.max(scale, 0.5), 1) : null,
     layers:
       layers === null
         ? null
@@ -136,6 +146,10 @@ export function installDebugApi(game: Game, intro?: IntroDebugApi): DebugApi {
     teleportTo: (x, z) => game.teleportTo(Number(x), Number(z)),
     setTime: (hours) => game.setTime(Number(hours)),
     setQuality: async (quality) => {
+      if (quality === 'auto') {
+        game.setAutoQuality(true);
+        return true;
+      }
       if (!isQuality(quality)) return false;
       await game.setQuality(quality);
       return true;

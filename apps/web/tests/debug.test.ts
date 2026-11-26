@@ -10,6 +10,8 @@ describe('parseUrlOptions', () => {
   it('defaults to everything', () => {
     expect(parseUrlOptions('')).toEqual({
       quality: null,
+      autoQuality: false,
+      renderScale: null,
       layers: null,
       hours: null,
       photo: null,

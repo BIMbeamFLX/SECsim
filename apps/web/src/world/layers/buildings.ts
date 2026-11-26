@@ -309,7 +309,7 @@ export function createBuildingsLayer(): Layer {
       const town = plannedTown(ctx);
 
       sets = buildingTextures(ctx.quality);
-      const created = createBuildingMaterial(sets);
+      const created = createBuildingMaterial(sets, ctx.quality === 'low');
       material = created.material;
       depthMaterial = createBuildingDepthMaterial();
       uniforms = created.uniforms;

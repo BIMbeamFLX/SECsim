@@ -37,7 +37,21 @@ import { createPlayerController, type PlayerState } from './player/controller';
 import { createInput, type InputState } from './player/input';
 import { markerGround, nearestWalkable, placeArrival } from './player/shore';
 import { anisotropyFor, raiseAnisotropy } from './render/anisotropy';
-import { createPostPipeline, POST_TIERS, type PostSettings } from './render/post';
+import {
+  createAutoQualityState,
+  type GpuClass,
+  nextAutoTier,
+  pixelRatioFor,
+  stepAutoQuality,
+} from './render/autoQuality';
+import { createGpuTimer, gpuInfo } from './render/gpu';
+import {
+  createPostPipeline,
+  installDarkLightSkip,
+  POST_TIERS,
+  type PostSettings,
+  postSettingsFor,
+} from './render/post';
 import { measureObjects, type RenderStats } from './render/stats';
 import { textures } from './render/textures';
 import {
@@ -83,6 +97,24 @@ export interface GameState {
   /** Time of day, hours. */
   hours: number;
   quality: Quality;
+  /** What the renderer runs at and who chose it. */
+  render: {
+    /** Same as quality. */
+    tier: Quality;
+    /** True while the game picks tier and render scale itself. */
+    auto: boolean;
+    /** Edge length of the scene image relative to the canvas, 0.5..1. */
+    renderScale: number;
+    /** Device pixel ratio of the canvas after the tier's and the GPU's cap. */
+    pixelRatio: number;
+    gpu: GpuClass;
+    /** Unmasked renderer string, '' if hidden. */
+    gpuName: string;
+    /** Smoothed frame interval the automatic quality sees, ms; 0 while it is off. */
+    frameMs: number;
+    /** Smoothed GPU time per frame, ms; 0 if not measured. */
+    gpuMs: number;
+  };
   /** Names of the layers that are loaded, in update order. */
   activeLayers: string[];
   /** Main pass share per layer, plus "other" for objects no layer claimed during init. */
@@ -127,6 +159,15 @@ export interface GameOptions {
   stats?: boolean;
   /** Reports loading steps until the first frame can render without stalls. */
   onProgress?: LoadProgress;
+  /**
+   * True lets the game hold 60 fps itself: a dynamic render scale, and a tier step when the
+   * scale runs out (src/render/autoQuality.ts). Default false: the tier is fixed, scale 1.
+   */
+  autoQuality?: boolean;
+  /** Called when the automatic quality has switched the tier. */
+  onAutoTier?: (quality: Quality) => void;
+  /** Render scale while the automatic quality is off (?scale=0.75), 0.5..1; default 1. */
+  renderScale?: number;
 }
 
 /** The game's view while a cinematic plays in the world (src/cinematic). */
@@ -186,8 +227,10 @@ export interface Game {
   hideHud(hidden: boolean): void;
   /** The pause menu: open(tab?) is false while the intro, a minigame or the lock-in runs. */
   menu: { open(tab?: MenuTab): boolean; close(): void; state(): MenuState };
-  /** Switch the quality tier; rebuilds all layers. */
+  /** Switch the quality tier by hand; rebuilds all layers and ends the automatic quality. */
   setQuality(quality: Quality): Promise<void>;
+  /** Hand tier and render scale to the automatic quality, or freeze the tier at scale 1. */
+  setAutoQuality(on: boolean): void;
   /** Get a tier ready ahead while the current one renders, so setQuality to it is faster. */
   prepareQuality(quality: Quality): Promise<void>;
   /** Name and userData of the root objects a layer added, e.g. placement figures. */
@@ -277,7 +320,9 @@ export async function createGame(
 
   const renderer = new WebGLRenderer({
     canvas,
-    antialias: true,
+    // The post chain antialiases its own scene target and draws one triangle to the canvas:
+    // a multisampled canvas would only add a resolve of the full buffer per frame.
+    antialias: options.post === false,
     powerPreference: 'high-performance',
   });
   renderer.outputColorSpace = SRGBColorSpace;
@@ -285,6 +330,11 @@ export async function createGame(
   renderer.toneMappingExposure = CONFIG.render.toneMappingExposure;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
+  // Before any material compiles: dark lamps and pixels outside a light's reach cost nothing.
+  installDarkLightSkip();
+  const gpu = gpuInfo(renderer.getContext());
+  const integrated = gpu.gpu === 'integrated' || gpu.gpu === 'software';
+  const gpuTimer = createGpuTimer(renderer.getContext());
 
   const scene = new Scene();
   const camera = new PerspectiveCamera(
@@ -348,7 +398,15 @@ export async function createGame(
   function resize(): void {
     const width = canvas.clientWidth || window.innerWidth;
     const height = canvas.clientHeight || window.innerHeight;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ctx.settings.pixelRatioMax));
+    renderer.setPixelRatio(
+      pixelRatioFor(
+        window.devicePixelRatio || 1,
+        ctx.settings.pixelRatioMax,
+        width,
+        height,
+        integrated ? CONFIG.render.integratedMaxPixels : null,
+      ),
+    );
     renderer.setSize(width, height, false);
     camera.aspect = width / Math.max(height, 1);
     camera.updateProjectionMatrix();
@@ -388,6 +446,8 @@ export async function createGame(
     settings: {
       quality: () => ctx.quality,
       setQuality: (quality) => game.setQuality(quality),
+      autoQuality: () => auto,
+      setAutoQuality: (on) => game.setAutoQuality(on),
       sfxMuted: () => minigames.muted,
       setSfxMuted: (muted) => minigames.setMuted(muted),
     },
@@ -588,9 +648,19 @@ export async function createGame(
   const table = layerRoots.get('props')?.find((child) => child.userData.tableTennis)?.userData
     .tableTennis as { x: number; z: number } | undefined;
   if (table) rig.setView({ yaw: viewYawAwayFrom(spawn, table) });
-  const postTier = (quality: Quality): Quality | PostSettings =>
-    options.post === false ? POST_OFF : quality;
+  const postTier = (quality: Quality): PostSettings =>
+    options.post === false ? POST_OFF : postSettingsFor(quality, gpu.gpu);
   let post = createPostPipeline(renderer, scene, camera, postTier(ctx.quality));
+
+  /** True while the game picks tier and render scale itself. */
+  let auto = options.autoQuality === true;
+  const startScale = (): number => (integrated ? CONFIG.render.integratedStartScale : 1);
+  /** Scale of a fixed tier: 1 unless the address asked for another. */
+  const fixedScale = Number.isFinite(options.renderScale) ? (options.renderScale ?? 1) : 1;
+  let autoState = createAutoQualityState(auto ? startScale() : fixedScale);
+  /** Tiers the automatic quality left because they were too slow here. */
+  const tooSlow = new Set<Quality>();
+  post.setRenderScale(autoState.scale);
 
   /** Materials under the roots of the named layers, or of all other layers (except true). */
   function layerMaterials(names: ReadonlySet<string>, except: boolean): Set<Material> {
@@ -709,6 +779,59 @@ export async function createGame(
     return entry.done;
   }
 
+  /** Feed one frame interval to the automatic quality and apply what it decides. */
+  function adaptQuality(frameMs: number): void {
+    const step = stepAutoQuality(autoState, { frameMs, gpuMs: gpuTimer?.take() });
+    autoState = step.state;
+    if (step.scaleChanged) post.setRenderScale(autoState.scale);
+    if (!step.tier) return;
+    const next = nextAutoTier(ctx.quality, step.tier, tooSlow);
+    if (!next) return;
+    if (step.tier === 'down') tooSlow.add(ctx.quality);
+    void applyQuality(next).then(() => options.onAutoTier?.(next));
+  }
+
+  /** Rebuild all layers for a tier; setQuality without the change of who decides. */
+  function applyQuality(quality: Quality): Promise<void> {
+    rebuilding = rebuilding.then(async () => {
+      if (quality === ctx.quality) return;
+      // A preparation under way finishes first, while the current tier keeps rendering.
+      // Without one the build does the same work at once: slices would only add time.
+      await prepared.get(quality)?.done;
+      for (const { stop } of prepared.values()) stop.abort();
+      paused = true;
+      try {
+        keepShaderStages(renderer, scene, camera, offscreen(ctx.quality), scene);
+        ctx.quality = quality;
+        ctx.settings = CONFIG.quality[quality];
+        passersby?.setQuality(quality);
+        // Start linking the scene's programs under the new tier's lamp count now: every lit
+        // program relinks when it changes, and the rebuild below reuses them by key.
+        camera.updateMatrixWorld();
+        compileScene(renderer, scene, camera, offscreen(quality), {
+          expected: finalLights(new Set(layers.map((layer) => layer.name)), quality),
+        });
+        const old = layers;
+        layers = [];
+        retainPrograms(renderer, keptPrograms);
+        dropPrepared();
+        for (const layer of old) layer.dispose();
+        textures.setDefaultQuality(quality);
+        textures.releaseExcept(quality);
+        resize();
+        await buildLayers();
+        post.dispose();
+        post = createPostPipeline(renderer, scene, camera, postTier(quality));
+        autoState = createAutoQualityState(auto ? startScale() : fixedScale);
+        post.setRenderScale(autoState.scale);
+        await warmUp();
+      } finally {
+        paused = false;
+      }
+    });
+    return rebuilding;
+  }
+
   function frame(now: number): void {
     if (!running) return;
     const rawDt = (now - last) / 1000;
@@ -771,7 +894,13 @@ export async function createGame(
     for (const layer of layers) layer.update?.(dt, ctx);
 
     if (lateMaterials?.update()) lateMaterials = null;
-    if (!paused && (!cinematic || cinematic.render)) post.render(dt);
+    if (!paused && (!cinematic || cinematic.render)) {
+      gpuTimer?.begin();
+      post.render(dt);
+      gpuTimer?.end();
+      // Programs still linking stall single frames; the scale waits until the scene is whole.
+      if (auto && post.enabled && !lateMaterials) adaptQuality(rawDt * 1000);
+    }
     drawCalls = renderer.info.render.calls;
     triangles = renderer.info.render.triangles;
     const vehicleHud = vehicles.hud();
@@ -845,6 +974,16 @@ export async function createGame(
         onGround,
         hours: ctx.time.hours,
         quality: ctx.quality,
+        render: {
+          tier: ctx.quality,
+          auto,
+          renderScale: post.renderScale,
+          pixelRatio: renderer.getPixelRatio(),
+          gpu: gpu.gpu,
+          gpuName: gpu.renderer,
+          frameMs: auto ? autoState.frameMs : 0,
+          gpuMs: auto ? autoState.gpuMs : 0,
+        },
         activeLayers: layers.map((layer) => layer.name),
         layers: layerStats(),
         camera: {
@@ -895,41 +1034,15 @@ export async function createGame(
       hudContainer.style.visibility = hidden || cinematic ? 'hidden' : '';
     },
     setQuality(quality: Quality): Promise<void> {
-      rebuilding = rebuilding.then(async () => {
-        if (quality === ctx.quality) return;
-        // A preparation under way finishes first, while the current tier keeps rendering.
-        // Without one the build does the same work at once: slices would only add time.
-        await prepared.get(quality)?.done;
-        for (const { stop } of prepared.values()) stop.abort();
-        paused = true;
-        try {
-          keepShaderStages(renderer, scene, camera, offscreen(ctx.quality), scene);
-          ctx.quality = quality;
-          ctx.settings = CONFIG.quality[quality];
-          passersby?.setQuality(quality);
-          // Start linking the scene's programs under the new tier's lamp count now: every lit
-          // program relinks when it changes, and the rebuild below reuses them by key.
-          camera.updateMatrixWorld();
-          compileScene(renderer, scene, camera, offscreen(quality), {
-            expected: finalLights(new Set(layers.map((layer) => layer.name)), quality),
-          });
-          const old = layers;
-          layers = [];
-          retainPrograms(renderer, keptPrograms);
-          dropPrepared();
-          for (const layer of old) layer.dispose();
-          textures.setDefaultQuality(quality);
-          textures.releaseExcept(quality);
-          resize();
-          await buildLayers();
-          post.dispose();
-          post = createPostPipeline(renderer, scene, camera, postTier(quality));
-          await warmUp();
-        } finally {
-          paused = false;
-        }
-      });
-      return rebuilding;
+      game.setAutoQuality(false);
+      return applyQuality(quality);
+    },
+    setAutoQuality(on: boolean): void {
+      if (on === auto) return;
+      auto = on;
+      tooSlow.clear();
+      autoState = createAutoQualityState(on ? startScale() : fixedScale);
+      post.setRenderScale(autoState.scale);
     },
     prepareQuality,
     layerInfo(name: string): LayerInfo[] {
@@ -955,6 +1068,7 @@ export async function createGame(
       lockin.dispose();
       shelf.dispose();
       hud.dispose();
+      gpuTimer?.dispose();
       vehicles.dispose();
       avatar.dispose();
       player.dispose();

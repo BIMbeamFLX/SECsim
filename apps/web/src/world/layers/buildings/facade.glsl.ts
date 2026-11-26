@@ -4,7 +4,12 @@
  * parallax: the glass sits behind the wall plane, a room behind the glass.
  */
 
-/** Wall shading; needs the declarations of material.ts in front of it. */
+/**
+ * Wall shading; needs the declarations of material.ts in front of it. With SEC_FACADE_LITE
+ * (the low tier) the weathering noise is flat (secWearNoise, secWearFbm), walls read one
+ * texture, peeled plaster, fortress rock and the rooms behind the glass are left out: on
+ * D3D every branch with a texture read runs for every pixel, so these are compiled away.
+ */
 export const FACADE_GLSL = /* glsl */ `
 /** Offset on a plane depth metres behind the wall as seen through the wall plane. */
 vec2 secInto(float depth) {
@@ -23,6 +28,11 @@ vec2 secShade(float height) {
 
 /** Colour of the room seen through a window at pc; the room spans lo..hi and is depth deep. */
 vec3 secRoom(vec2 pc, vec2 lo, vec2 hi, float depth, float id) {
+  #ifdef SEC_FACADE_LITE
+  // One wall colour per room, darker towards the top: no ray into the room.
+  vec3 flatPaint = mix(vec3(0.8, 0.74, 0.62), vec3(0.62, 0.7, 0.74), secHash12(vec2(id, 3.1)));
+  return flatPaint * mix(0.75, 0.45, clamp((pc.y - lo.y) / max(hi.y - lo.y, 0.1), 0.0, 1.0));
+  #else
   vec3 d = vec3(-secVt.xy, max(secVt.z, 0.05));
   vec2 dir = sign(d.xy) * max(abs(d.xy), vec2(1e-4));
   vec2 edge = mix(lo, hi, step(0.0, dir));
@@ -46,6 +56,7 @@ vec3 secRoom(vec2 pc, vec2 lo, vec2 hi, float depth, float id) {
     col = dir.y > 0.0 ? vec3(0.82) : vec3(0.34, 0.25, 0.17);
   }
   return col * mix(1.0, 0.4, clamp(hit.z / depth, 0.0, 1.0));
+  #endif
 }
 
 /** Glazed wall tiles: blue pattern on white, 14 cm. */
@@ -66,23 +77,29 @@ void secPlaster(float along, float y, float seed, float age, vec3 tint) {
   float eaveY = vSecParams.x;
   vec2 puv = vec2(along + fract(seed * 0.137) * 9.0, y) * uScale.x;
   vec3 tex = texture2D(uWallMap, puv).rgb;
-  vec3 orm = texture2D(uWallOrm, puv).rgb;
   vec3 mean = max(textureLod(uWallMap, vec2(0.5), 12.0).rgb, vec3(0.05));
   vec3 rel = clamp(tex / mean, 0.0, 1.6);
+  #ifdef SEC_FACADE_LITE
+  secAlbedo = tint * rel * 0.94;
+  secRough = 0.9;
+  secMapN = vec3(0.0, 0.0, 1.0);
+  #else
+  vec3 orm = texture2D(uWallOrm, puv).rgb;
   vec3 col = tint * rel * mix(1.0, orm.r, 0.6);
-  float blotch = secFbm2(vec2(along * 0.31 + seed, y * 0.31));
+  float blotch = secWearFbm(vec2(along * 0.31 + seed, y * 0.31));
   col *= 1.0 - age * 0.08 * smoothstep(0.42, 0.8, blotch);
-  col *= 1.0 + 0.05 * (secNoise2(vec2(along * 0.9 + seed, y * 0.9)) - 0.5);
-  float run = 0.65 * secNoise2(vec2(along * 1.7 + seed, y * 0.11)) +
-    0.35 * secNoise2(vec2(along * 4.3 + seed, y * 0.2));
+  col *= 1.0 + 0.05 * (secWearNoise(vec2(along * 0.9 + seed, y * 0.9)) - 0.5);
+  float run = 0.65 * secWearNoise(vec2(along * 1.7 + seed, y * 0.11)) +
+    0.35 * secWearNoise(vec2(along * 4.3 + seed, y * 0.2));
   float below = max(eaveY - y, 0.0);
   vec3 grime = vec3(0.34, 0.33, 0.29);
-  float patchy = smoothstep(0.35, 0.7, secNoise2(vec2(along * 0.33 + seed * 2.0, 1.5)));
+  float patchy = smoothstep(0.35, 0.7, secWearNoise(vec2(along * 0.33 + seed * 2.0, 1.5)));
   float streak = age * 0.4 * exp(-below * 0.8) * smoothstep(0.55, 0.9, run) * patchy;
   col = mix(col, col * grime, streak);
   secAlbedo = col;
   secRough = clamp(orm.g + 0.1, 0.0, 1.0);
   secMapN = texture2D(normalMap, puv).xyz * 2.0 - 1.0;
+  #endif
 }
 
 /** Dressed basalt blocks; detail fades the joints out with distance. */
@@ -91,8 +108,12 @@ vec3 secBasalt(vec2 p, float detail) {
   float shade = secHash12(floor(cell));
   vec2 f = fract(cell);
   float joint = smoothstep(0.0, 0.035, min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)));
+  #ifdef SEC_FACADE_LITE
+  vec3 col = SEC_BASALT;
+  #else
   float grain = texture2D(uWallOrm, p * 1.7).g;
   vec3 col = SEC_BASALT * (0.75 + 0.5 * grain);
+  #endif
   return col * mix(1.0, (0.84 + 0.32 * shade) * (0.62 + 0.38 * joint), detail);
 }
 
@@ -160,11 +181,12 @@ void secWall(float along, float y, vec2 fw) {
   bool sunny = secSt.z > 0.03;
 
   if (azulejo) {
-    col = secAzulejo(vec2(along, y), px) * (0.9 + 0.2 * secNoise2(vec2(along, y) * 0.7));
+    col = secAzulejo(vec2(along, y), px) * (0.9 + 0.2 * secWearNoise(vec2(along, y) * 0.7));
     smooth_ = 0.7;
   }
+  #ifndef SEC_FACADE_LITE
   if (age > 0.7 && !azulejo && !tower) {
-    float peel = secFbm2(vec2(along * 0.45 + seed * 3.0, y * 0.45));
+    float peel = secWearFbm(vec2(along * 0.45 + seed * 3.0, y * 0.45));
     float low = exp(-max(above, 0.0) * 0.5);
     float level = peel + 0.14 * low - 0.1 * (1.0 - (age - 0.7) * 3.3);
     float bare = smoothstep(0.7, 0.708, level);
@@ -172,15 +194,18 @@ void secWall(float along, float y, vec2 fw) {
     col *= 1.0 - 0.25 * smoothstep(0.69, 0.7, level + 0.012) * (1.0 - bare) * detail;
     col = mix(col, under, bare * detail);
   }
+  #endif
   if (fort) {
-    float rock = smoothstep(2.6, 0.4, above + 2.0 * (secFbm2(vec2(along * 0.2, seed)) - 0.5));
+    #ifndef SEC_FACADE_LITE
+    float rock = smoothstep(2.6, 0.4, above + 2.0 * (secWearFbm(vec2(along * 0.2, seed)) - 0.5));
     col = mix(col, secRubble(vec2(along, y)) * 1.2, rock * 0.85);
+    #endif
     float cord = secSpan(below, -0.06, 0.2, fw.y);
     col = mix(col, vec3(0.8, 0.78, 0.72), cord);
     if (sunny) sunOcc *= 1.0 - 0.7 * secSpan(below - secShade(0.12).y, -0.06, 0.2, fw.y) *
       (1.0 - cord);
-    float wash = secNoise2(vec2(along * 0.7 + seed, y * 0.08)) * 0.6 +
-      secNoise2(vec2(along * 2.3, y * 0.3 + seed)) * 0.4;
+    float wash = secWearNoise(vec2(along * 0.7 + seed, y * 0.08)) * 0.6 +
+      secWearNoise(vec2(along * 2.3, y * 0.3 + seed)) * 0.4;
     col *= 1.0 - 0.14 * smoothstep(0.35, 0.8, wash) - 0.1 * exp(-max(below, 0.0) * 0.5);
   }
   if (!tower && !fort) {
@@ -188,14 +213,16 @@ void secWall(float along, float y, vec2 fw) {
     float socle = secSpan(above, -50.0, socleH, fw.y);
     vec3 paint = r3 < 0.4 ? mix(accent, wall, 0.45) : mix(wall * 0.55, vec3(0.22), 0.3);
     vec3 socleCol = basaltSocle ? stone : paint;
+    #ifndef SEC_FACADE_LITE
     if (rubble) socleCol = secRubble(vec2(along, y));
+    #endif
     col = mix(col, socleCol, socle);
     if (sunny && basaltSocle) {
       sunOcc *= 1.0 - 0.5 * secSpan(above + secShade(0.03).y, socleH - 0.04, socleH, fw.y) *
         detail;
     }
     float damp = (0.12 + 0.35 * age) * exp(-max(above - socleH, 0.0) * 1.5) *
-      (0.5 + secNoise2(vec2(along * 1.3, seed)));
+      (0.5 + secWearNoise(vec2(along * 1.3, seed)));
     col = mix(col, col * vec3(0.5, 0.48, 0.42), clamp(damp, 0.0, 1.0) * (1.0 - socle));
     col = mix(col, vec3(0.15, 0.135, 0.115), 0.5 * exp(-max(above, 0.0) * 5.0));
   }
@@ -209,7 +236,11 @@ void secWall(float along, float y, vec2 fw) {
     );
     float bed = fract(y * 3.0);
     float joint = smoothstep(0.0, 0.05, min(bed, 1.0 - bed));
+    #ifdef SEC_FACADE_LITE
+    vec3 block = SEC_BASALT;
+    #else
     vec3 block = SEC_BASALT * (0.75 + 0.5 * texture2D(uWallOrm, vec2(along, y) * 1.7).g);
+    #endif
     block *= mix(1.0, (0.86 + 0.3 * secHash12(vec2(course, seed))) *
       (0.65 + 0.35 * joint), detail);
     col = mix(col, block, q);
@@ -301,7 +332,7 @@ void secWall(float along, float y, vec2 fw) {
     float under = secSpan(cx, lo.x, hi.x, fw.x) * step(cy, flo.y);
     under *= exp(-max(flo.y - cy, 0.0) * 1.4);
     col = mix(col, col * vec3(0.4, 0.39, 0.35),
-      age * 0.55 * under * secNoise2(vec2(along * 9.0, seed)) * detail);
+      age * 0.55 * under * secWearNoise(vec2(along * 9.0, seed)) * detail);
 
     vec2 pg = p + secInto(recess);
     float inG = secRect(pg, lo, hi, fw);
