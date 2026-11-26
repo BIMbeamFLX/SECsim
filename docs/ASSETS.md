@@ -411,6 +411,17 @@ named `<sha256>.glb`, as the roster folder does. 18 entries (2026-11-22):
 
 Details per figure in `apps/web/public/models/CREDITS.md`.
 
+### Intro cabin (round 15, 2026-11-26)
+
+No new files. The cabin set (`apps/web/src/cinematic/scenes/cabin/`) builds its room in code and
+paints its 1024 px atlas on a canvas (`atlas.ts`: wall, carpet, seat cloth, bin doors, curtain,
+signs, safety card; invented motifs, no airline or maker logos). Passengers reuse eight crowd
+figures already in the pipeline and in the credits (`crowd/tee_m`, `blouse_f`, `shirt_m`,
+`jacket_f`, `elder_m`, `tee_f`, `suit_m`, `sundress_f`; CC0 1.0, Quaternius via Poly Pizza),
+seated with their own `sit` clip. Player and neighbour are `roster/builder.glb` with a seat
+pose built on the rig (`sit.ts`). Without the crowd files the seats take mannequins built in
+code; without `builder.glb` the figures are left out, as before.
+
 ## Asset round 1 (2026-11-22)
 
 Six groups of built models in `apps/web/public/assets/models/<group>/<set>/` (git-ignored,
