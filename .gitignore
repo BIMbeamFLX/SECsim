@@ -22,3 +22,6 @@ assets-incoming/
 .venv-bake/
 tools/balloon-maps/game_terrain.npy
 tools/balloon-maps/game_terrain.meta.txt
+
+# Local Python env for the bake tests (needs Python 3.12; `uv sync` equivalent on a dev box).
+.venv-py312/
