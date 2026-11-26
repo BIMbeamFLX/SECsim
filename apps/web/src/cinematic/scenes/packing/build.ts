@@ -520,7 +520,7 @@ export function buildBedroom(quality: Quality): BedroomGeometry {
       box(second, [0.34, 0.022, 0.24], [0.1, 0.101, 0.04], { color: 0x3b3e44 }, 0.18);
       box(second, [0.09, 0.002, 0.09], [0.18, 0.114, 0.08], { color: 0xb9dcae }, 0.38);
       for (let i = 0; i < 6; i += 1) {
-        second.add(new TorusKnotGeometry(0.06, 0.004, 32, 5, 2 + (i % 3), 3 + (i % 4)),
+        second.add(new TorusKnotGeometry(0.06, 0.004, low ? 16 : 32, low ? 3 : 5,2 + (i % 3), 3 + (i % 4)),
           { color: i % 3 === 0 ? 0xf2f2f2 : 0x1d1f22 },
           place(-0.17 + rng.range(-0.08, 0.08), 0.12 + i * 0.008, 0.03 + rng.range(-0.06, 0.06), i, i * 2));
       }
