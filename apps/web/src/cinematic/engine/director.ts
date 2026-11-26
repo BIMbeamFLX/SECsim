@@ -18,7 +18,9 @@ import {
 import { MUSIC_FADES } from '../../audio/theme.data';
 import type { ThemePlayer } from '../../audio/theme';
 import type { Quality } from '../../config';
+import { closeHowtoCard, howtoNeeded, howtoOpen, openHowtoCard } from '../../ui/howto';
 import { createRng } from '../../util/random';
+import { introHowtoDue } from './howto-gate';
 import {
   createMinigameHost,
   type MinigameHost,
@@ -278,6 +280,8 @@ export function createIntro(options: IntroOptions): Intro {
   let minigames: MinigameHost | null = null;
   /** The registry the minigame host reads; filled once the games' code has loaded. */
   const registry: MinigameRegistry = {};
+  /** Play shots whose how-to card was asked in this play. */
+  const howtoAsked = new Set<string>();
   let gamesLoaded = false;
   /** Panels kept for a later shot (the office pizza in the thought balloon of s13). */
   const keeps = new Map<string, HTMLCanvasElement>();
@@ -1434,10 +1438,25 @@ export function createIntro(options: IntroOptions): Intro {
         skipAll();
       }
     }
-    if (running) core.advance(dt);
+    // A game's how-to card freezes the film clock while it is open (it opens at the start of
+    // the play shot, before the first input), so the shot keeps its timing.
+    const card = howtoOpen();
+    if (running) core.advance(card ? 0 : dt);
     if (!running) return;
+    if (!card && core.phase === 'playing' && !core.handedOver && !core.skipped) {
+      const shot = core.shot;
+      const due = introHowtoDue(shot, {
+        loaded: (id) => registry[id] !== undefined,
+        asked: howtoAsked,
+        due: (id) => howtoNeeded(id),
+      });
+      if (due) {
+        howtoAsked.add(shot.id);
+        openHowtoCard(due, { container: options.container, intro: true });
+      }
+    }
     if (host && stageRiderS !== null && core.timeS >= stageRiderS) stageRider();
-    present(dt);
+    present(howtoOpen() ? 0 : dt);
     stepScore(dt);
     ambience?.update(dt);
     requestAnimationFrame(frame);
@@ -1450,6 +1469,7 @@ export function createIntro(options: IntroOptions): Intro {
   }
 
   function begin(): void {
+    howtoAsked.clear();
     unlockAudio();
     overlay?.setGate(false);
     core.start();
@@ -1479,6 +1499,8 @@ export function createIntro(options: IntroOptions): Intro {
 
   function onKeyDown(event: KeyboardEvent): void {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    // An open how-to card owns the keys (ui/howto.ts takes them first).
+    if (howtoOpen()) return;
     const phase = core.phase;
     if (phase === 'gate') {
       // The key that starts the intro is the intro's, not the game's.
@@ -1553,7 +1575,7 @@ export function createIntro(options: IntroOptions): Intro {
 
   function onPointer(event: PointerEvent): void {
     unlockAudio();
-    if (event.button !== 0) return;
+    if (event.button !== 0 || howtoOpen()) return;
     const target = event.target instanceof Element ? event.target : null;
     if (target?.closest('.cin-controls, .cin-next, .cin-phone, .mg-hit, .cin-gate')) return;
     if (core.shot.advance === 'click') turnPage(1);
@@ -1683,6 +1705,8 @@ export function createIntro(options: IntroOptions): Intro {
     lettering?.dispose();
     lettering = null;
     keeps.clear();
+    // A card left open would hold the island still after the intro.
+    if (howtoOpen()) closeHowtoCard('close');
     minigames?.dispose();
     minigames = null;
     overlay?.dispose();

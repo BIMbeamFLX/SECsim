@@ -108,8 +108,8 @@ describe('debug readout', () => {
 describe('menu', () => {
   const closed: MenuState = { open: false, tab: 'controls' };
 
-  it('has Controls, Settings and Credits', () => {
-    expect(MENU_TABS.map((tab) => tab.id)).toEqual(['controls', 'settings', 'credits']);
+  it('has Controls, Games, Settings and Credits', () => {
+    expect(MENU_TABS.map((tab) => tab.id)).toEqual(['controls', 'games', 'settings', 'credits']);
     expect(isMenuTab('credits')).toBe(true);
     expect(isMenuTab('cheats')).toBe(false);
   });

@@ -1,0 +1,168 @@
+/**
+ * The guided first run of First Light (Felix, 2026-11-26: "I don't understand the antenna
+ * game."), as a pure step machine: every step advances only when the player does it. Walk to
+ * the crate, take an antenna (E), stand under the cowork roof, hold Q and watch the preview,
+ * release to plant ("On air!"), break one on purpose behind a wall to see the why-not sign, pick
+ * it up again (X), then the goal. K skips at any step. Lines: ui/howto.data.ts (MESH_GUIDE).
+ */
+
+/** The steps, in order, then done. */
+export type TutorStep =
+  | 'crate'
+  | 'take'
+  | 'roof'
+  | 'aim'
+  | 'plant'
+  | 'onair'
+  | 'fail'
+  | 'pickup'
+  | 'goal'
+  | 'done';
+
+export const TUTOR_STEPS: readonly TutorStep[] = [
+  'crate',
+  'take',
+  'roof',
+  'aim',
+  'plant',
+  'onair',
+  'fail',
+  'pickup',
+  'goal',
+  'done',
+];
+
+/** Steps the player only reads: they move on after a while, or with Enter. */
+export const TUTOR_READ_S: Partial<Record<TutorStep, number>> = { onair: 4.5, goal: 9 };
+/** Seconds of looking with Q held before the aim step counts. */
+export const TUTOR_LOOK_S = 1.2;
+
+/** A correction under the line of a step, or null. */
+export type TutorNote = 'notYet' | 'onAirAnyway' | null;
+
+/** Where the guided run stands. */
+export interface TutorState {
+  step: TutorStep;
+  /** Seconds in this step. */
+  stepS: number;
+  /** Seconds with Q held in the aim step. */
+  lookS: number;
+  note: TutorNote;
+  skipped: boolean;
+}
+
+/** What the mesh knows each frame. */
+export interface TutorFacts {
+  /** Standing at a crate that has antennas. */
+  nearCrate: boolean;
+  /** An antenna on the back. */
+  carrying: boolean;
+  /** Standing under the cowork roof perch. */
+  nearRoof: boolean;
+  /** Q is held. */
+  aiming: boolean;
+}
+
+/** Something the player did. */
+export type TutorEvent =
+  | { type: 'tick'; dt: number; facts: TutorFacts }
+  | { type: 'plant'; onAir: boolean }
+  | { type: 'pickup' }
+  /** Enter on a read step. */
+  | { type: 'next' }
+  /** K: skip the tour. */
+  | { type: 'skip' };
+
+/** A fresh tour at its first step. */
+export function startTutor(): TutorState {
+  return { step: 'crate', stepS: 0, lookS: 0, note: null, skipped: false };
+}
+
+/** True while the tour runs. */
+export function tutorActive(state: TutorState | null): boolean {
+  return state !== null && state.step !== 'done';
+}
+
+function to(state: TutorState, step: TutorStep, note: TutorNote = null): TutorState {
+  return { ...state, step, stepS: 0, lookS: 0, note };
+}
+
+/** The steps before the first antenna stands: a fresh plant ends them. */
+const BEFORE_PLANT: readonly TutorStep[] = ['crate', 'take', 'roof', 'aim', 'plant'];
+
+/** The tour after one event. */
+export function reduceTutor(state: TutorState, event: TutorEvent): TutorState {
+  if (state.step === 'done') return state;
+  if (event.type === 'skip') return { ...to(state, 'done'), skipped: true };
+  if (event.type === 'next') {
+    if (TUTOR_READ_S[state.step] === undefined) return state;
+    return to(state, TUTOR_STEPS[TUTOR_STEPS.indexOf(state.step) + 1]);
+  }
+  if (event.type === 'plant') {
+    if (BEFORE_PLANT.includes(state.step)) {
+      // On air: the loop is learnt, whichever way. Not on air: pick it up, try the roof.
+      return event.onAir ? to(state, 'onair') : { ...to(state, 'plant'), note: 'notYet' };
+    }
+    if (state.step === 'fail') {
+      return event.onAir ? { ...state, note: 'onAirAnyway' } : to(state, 'pickup');
+    }
+    return state;
+  }
+  if (event.type === 'pickup') {
+    if (state.step === 'pickup') return to(state, 'goal');
+    // A note asked for X: the step goes on from where the player stands now.
+    if (state.note !== null) return { ...state, note: null };
+    return state;
+  }
+  const { dt, facts } = event;
+  const next: TutorState = { ...state, stepS: state.stepS + Math.max(dt, 0) };
+  switch (state.step) {
+    case 'crate':
+      if (facts.carrying) return to(next, 'roof');
+      return facts.nearCrate ? to(next, 'take') : next;
+    case 'take':
+      return facts.carrying ? to(next, 'roof') : next;
+    case 'roof':
+      if (!facts.carrying && !facts.aiming) return next.stepS > 0.5 ? to(next, 'take') : next;
+      return facts.nearRoof ? to(next, 'aim') : next;
+    case 'aim': {
+      const lookS = facts.aiming ? next.lookS + Math.max(dt, 0) : 0;
+      return lookS >= TUTOR_LOOK_S ? to(next, 'plant') : { ...next, lookS };
+    }
+    case 'plant':
+      // Hands empty without a plant (dropped it on the scooter, say): back to the crate.
+      if (!facts.carrying && !facts.aiming && state.note === null && next.stepS > 0.5) return to(next, 'take');
+      return next;
+    case 'onair':
+    case 'goal': {
+      const read = TUTOR_READ_S[state.step] ?? 0;
+      return next.stepS >= read ? to(next, TUTOR_STEPS[TUTOR_STEPS.indexOf(state.step) + 1]) : next;
+    }
+    default:
+      return next;
+  }
+}
+
+/** Number of the step for "Step n of m" (1-based; done counts as the last). */
+export function tutorNumber(step: TutorStep): { n: number; total: number } {
+  const total = TUTOR_STEPS.length - 1;
+  return { n: Math.min(TUTOR_STEPS.indexOf(step) + 1, total), total };
+}
+
+/** Where the goal chip points during a step: the crate, the roof, the lane, or nothing. */
+export function tutorTarget(state: TutorState, carrying: boolean): 'crate' | 'roof' | 'lane' | null {
+  switch (state.step) {
+    case 'crate':
+    case 'take':
+      return 'crate';
+    case 'roof':
+    case 'aim':
+      return 'roof';
+    case 'plant':
+      return state.note === 'notYet' ? 'roof' : null;
+    case 'fail':
+      return carrying ? 'lane' : 'crate';
+    default:
+      return null;
+  }
+}

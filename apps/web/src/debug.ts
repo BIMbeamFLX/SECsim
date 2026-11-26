@@ -9,6 +9,9 @@ import type { NpcInfo } from './npc/system';
 import type { StoryState } from './objectives';
 import type { AvatarInfo } from './player/avatar';
 import type { OrbitView, PhotoPose } from './player/camera';
+import { closeHowtoCard, openHowtoCard, openHowtoId, readHowto, writeHowto } from './ui/howto';
+import type { HowtoId } from './ui/howto.data';
+import { type HowtoChoice, type HowtoState, isHowtoId, resetHowto } from './ui/howto-state';
 import { isMenuTab, type MenuState, type MenuTab } from './ui/menu';
 import type { ScooterDebugApi } from './vehicles';
 
@@ -61,6 +64,16 @@ export interface DebugApi {
    * state(), reset(). With ?mesh=0 state() is { enabled: false }.
    */
   mesh: MeshDebugApi;
+  /**
+   * How-to cards: open(id) shows a card as before a first play, close(choice?), state() (the
+   * open card and what is stored), reset() (every card due again).
+   */
+  howto: {
+    open(id: HowtoId): boolean;
+    close(choice?: HowtoChoice): void;
+    state(): { open: HowtoId | null; stored: HowtoState };
+    reset(): void;
+  };
   /** Objectives: state() and complete(id), e.g. complete('play-match'). */
   story: { state(): StoryState; complete(id: string): boolean };
   /** What a layer reports about itself, e.g. layerInfo('props')[0].data.tableTennis. */
@@ -210,6 +223,14 @@ export function installDebugApi(game: Game, intro?: IntroDebugApi): DebugApi {
     pingpong: game.pingpong,
     lockin: game.lockin,
     mesh: game.mesh, // mesh hook
+    howto: {
+      open: (id) =>
+        isHowtoId(id) &&
+        openHowtoCard(id, { container: document.getElementById('hud') ?? document.body }),
+      close: (choice) => closeHowtoCard(choice ?? 'close'),
+      state: () => ({ open: openHowtoId(), stored: readHowto() }),
+      reset: () => writeHowto(resetHowto()),
+    },
     story: {
       state: () => game.story.state(),
       complete: (id) => game.story.complete(String(id)),

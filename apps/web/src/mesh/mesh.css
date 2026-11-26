@@ -29,7 +29,9 @@
 }
 
 .mesh-chip-next {
+  max-width: 360px;
   padding-left: 30px;
+  white-space: normal;
   color: var(--ui-dim);
   font-size: var(--ui-fs-s);
   font-weight: 400;
