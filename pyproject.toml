@@ -17,9 +17,9 @@ package = false
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-# Standalone figure and reference scripts (felix-bot's balloon maps) stay outside the gate,
+# felix-bot's standalone reference scripts (coverage cross-check fixtures) stay outside the gate,
 # like tools/dem.py; they are not imported by the bake or the tests.
-extend-exclude = ["tools/dem.py", "tools/mood.py", "apps", "tools/balloon-maps", "tools/figures"]
+extend-exclude = ["tools/dem.py", "tools/mood.py", "apps", "tools/balloon-maps"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "N", "D103", "D102", "ANN001", "ANN201", "ANN202"]

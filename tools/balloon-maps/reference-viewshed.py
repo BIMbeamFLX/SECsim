@@ -1,4 +1,4 @@
-"""Reference viewshed for cross-checking apps/web/src/balloon/shadow.ts.
+"""Reference viewshed for cross-checking apps/web/src/mesh/coverage.ts (was balloon/shadow.ts).
 
 The point of this script is to be an INDEPENDENT implementation of the same physics, so that
 agreeing with the TypeScript one means something. It is deliberately a direct port of the algorithm

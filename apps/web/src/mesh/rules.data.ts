@@ -52,6 +52,8 @@ const MEMORY = 'from memory, unverified; felix-bot to confirm';
 const WORLD = ['our map of the island', 'our world (collage v5), not physics'] as const;
 /** felix-bot's radio sheet (PR #5, MESH_RADIO in world/mesh/relay-boats.ts there). */
 const RADIO_SHEET = ['radio datasheet', 'felix-bot radio sheet, PR #5 (MESH_RADIO: LoRa 868 MHz SF12 BW125)'] as const;
+/** felix-bot's hull sheet (PR #3): invented figures, awaiting sources. */
+const HULL_SHEET = ['game tuning', 'felix-bot PR #3 hull sheet; not sourced, placeholder'] as const;
 /** The published aerodrome chart of Madeira airport. */
 const EAIP =
   'eAIP Portugal LP-AD-2.LPMA AD 2.17 (https://ais.nav.pt), read 2026-11-26; from felix-bot PR #2, corrected';
@@ -165,6 +167,22 @@ export const RULES = {
     3,
     'whip on a small boat: our fishing and motor hulls have no mast',
   ),
+  'mount.sloopMastM': rule(14, 'm', ['game tuning', `sloop masthead, felix-bot PR #3; ${FEEL[1]}`], 'placeholder', 3),
+
+  // Hulls that carry a node (stage 3), one column per hull in boat.hulls order. felix-bot PR #3
+  // hull sheet: invented figures, not sourced yet.
+  'boat.hulls': rule<readonly ('pirate-ship' | 'sail' | 'motor' | 'fishing')[]>(
+    ['pirate-ship', 'sail', 'motor', 'fishing'],
+    'list of ids',
+    ['game rule', 'hull ids of world/layers/harbour/boats.ts plus the pirate ship; felix-bot PR #3'],
+    'placeholder',
+    3,
+  ),
+  'boat.cruiseKn': rule([4, 6, 14, 8], 'kn', HULL_SHEET, 'placeholder', 3),
+  'boat.burnLph': rule([4, 2, 18, 6], 'l/h', HULL_SHEET, 'placeholder', 3),
+  'boat.fuelL': rule([6000, 120, 600, 400], 'l', HULL_SHEET, 'placeholder', 3),
+  'boat.solarWp': rule([400, 200, 300, 120], 'Wp', HULL_SHEET, 'placeholder', 3),
+  'boat.reserveH': rule(24, 'h', HULL_SHEET, 'placeholder', 3, 'fuel kept back to hold position'),
 
   // Line of sight.
   'sight.sampleStepM': rule(

@@ -1,0 +1,108 @@
+/**
+ * The data file of stage 4 (the week 5 test balloon and the week 6 finale): every tunable the
+ * balloon physics reads, in the same Rule format as ../rules.data.ts, with unit, source and
+ * confidence. Code reads `value` only. Secret from players: nothing outside mesh/stage4/ may
+ * import this file before week 6 (tests/mesh-stage4-flight.test.ts checks).
+ *
+ * The measured values are felix-bot's (hardware programme of Felix the Balloon Master), taken
+ * from his PRs #1 and #4 (labsBIMbeam/SECsim, round 16). He corrects them here, without
+ * touching code; see docs/MESH-GAMEPLAY.md §16.
+ */
+import type { Confidence, Rule } from '../rules.data';
+
+/** A stage 4 rule: the stage 1 to 3 format, always stage 4. */
+export type Stage4Rule<T> = Omit<Rule<T>, 'stage'> & { stage: 4 };
+
+function rule<T>(
+  value: T,
+  unit: string,
+  source: string,
+  confidence: Confidence = 'placeholder',
+  note?: string,
+): Stage4Rule<T> {
+  const basis = confidence === 'placeholder' ? 'game tuning' : 'balloon programme';
+  if (note === undefined) return { value, unit, source, basis, confidence, stage: 4 };
+  return { value, unit, source, basis, confidence, stage: 4, note };
+}
+
+/** felix-bot's programme documents, as he cites them. */
+const MASSES = 'felix-bot balloon programme, MEASURED-MASSES.md; PR #1';
+const VOLUME = 'felix-bot balloon programme, BALLOON-VOLUME-AND-ALTITUDE.md; PR #1';
+const POWER = 'felix-bot balloon programme, docs/adr/006-supercapacitor-power.md and ADR-036; PR #1';
+const FLIGHTS = 'felix-bot balloon programme, flight logs on this envelope; PR #1';
+
+/** Every stage 4 rule by key. */
+export const STAGE4_RULES = {
+  'envelope.massG': rule(46.84, 'g', `Yokohama 32 inch film, marker tared out; ${MASSES}`, 'felix-bot'),
+  'envelope.volumeL': rule(270, 'L', `manufacturer nominal, taut; ${VOLUME}`, 'felix-bot'),
+  'envelope.riggingG': rule(2.2, 'g', `spars, flight train, antenna mast; ${MASSES}`, 'felix-bot'),
+  'lift.freeMinG': rule(5, 'g', `free lift below this will not climb; ${FLIGHTS}`, 'felix-bot'),
+  'lift.freeNominalG': rule(6, 'g', `Traquito 5-7, NIBBB 6-7, desertrats 6-8, Ruthroff 5-6; ${FLIGHTS}`, 'felix-bot'),
+  'lift.freeMaxG': rule(8, 'g', `above this the protocol calls it a burst risk; ${FLIGHTS}`, 'felix-bot'),
+  'flight.ascentMps': rule(5, 'm/s', `typical climb on these envelopes; ${FLIGHTS}`, 'felix-bot'),
+  'flight.descentMps': rule(0.45, 'm/s', `under the parachute; ${FLIGHTS}`, 'felix-bot'),
+  'power.capacitanceF': rule(1.65, 'F', `2 x AVX SCC 3.3 F 2.7 V in series; ${POWER}`, 'felix-bot'),
+  'power.voltageV': rule(5.4, 'V', `2 x 2.7 V in series; ${POWER}`, 'felix-bot'),
+  'power.cutoffV': rule(
+    0,
+    'V',
+    'regulator cutoff unknown; 0 makes the stored energy an upper bound; asked felix-bot (PR #4 reply)',
+    'placeholder',
+    'usable energy is 0.5 C (V^2 - Vcut^2)',
+  ),
+  'tx.daylightOnly': rule(true, 'flag', `firmware sends by day and sleeps at night; ${POWER}`, 'felix-bot'),
+  'tx.dayStartH': rule(6, 'h solar time', 'hard 06:00 from PR #1 transmitsAt(); felix-bot to give the real threshold'),
+  'tx.dayEndH': rule(20, 'h solar time', 'hard 20:00 from PR #1 transmitsAt(); felix-bot to give the real threshold'),
+  'link.designPointM': rule(300000, 'm', 'conservative balloon link of the programme; felix-bot PR #1', 'felix-bot'),
+  // Not range.peak (the 25 km ground hop of stages 1 to 3): a relay in which the balloon carries
+  // the far horizon. felix-bot PR #1 review: 400 to 600 km; summit to summit the 4/3-earth line
+  // of sight is 355.7 km.
+  'range.balloonRelayM': rule(
+    600000,
+    'm',
+    'felix-bot PR #1 review: balloon relay horizon 400 to 600 km from a summit (PR #5: 600 km from the summit)',
+    'felix-bot',
+    'band 400 to 600 km; 300 km over a boat is link.designPointM',
+  ),
+  // Which carrier the finale shows. Open question for Felix (round 16): FIPS is the story, but
+  // FIPS over radio is not yet proven on the balloon hardware; Meshtastic on LoRa is measured.
+  // One switch; the notebook states which of the two the game is showing.
+  'carrier.finale': rule<FinaleCarrier>(
+    'undecided',
+    'fips, meshtastic or undecided',
+    'Felix decides (round 16 question); felix-bot supplies the hardware state',
+  ),
+} as const satisfies Record<string, Stage4Rule<unknown>>;
+
+/** Key of a stage 4 rule. */
+export type Stage4RuleKey = keyof typeof STAGE4_RULES;
+
+/** The carriers the finale can show. */
+export type FinaleCarrier = 'fips' | 'meshtastic' | 'undecided';
+
+/**
+ * Label and Builder notebook honesty note per carrier: simulated or measured, with the real
+ * hardware state. felix-bot corrects the state lines.
+ */
+export const CARRIERS: Record<FinaleCarrier, { label: string; honesty: 'simulated' | 'measured' | 'open'; note: string }> = {
+  fips: {
+    label: 'FIPS',
+    honesty: 'simulated',
+    note: 'Simulated. FIPS over radio is not yet proven on the balloon hardware: the game shows a claim.',
+  },
+  meshtastic: {
+    label: 'Meshtastic on LoRa',
+    honesty: 'measured',
+    note: 'Measured. LoRa radios of the kind the balloon programme flies: the game shows real hardware.',
+  },
+  undecided: {
+    label: 'the mesh',
+    honesty: 'open',
+    note: 'Carrier not decided yet.',
+  },
+};
+
+/** The carrier the finale shows, from the switch. */
+export function finaleCarrier(choice: FinaleCarrier = STAGE4_RULES['carrier.finale'].value): (typeof CARRIERS)[FinaleCarrier] {
+  return CARRIERS[choice];
+}

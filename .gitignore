@@ -18,10 +18,8 @@ apps/web/public/world-collage/
 apps/web/public/assets/
 assets-incoming/
 
-# throwaway bake environment and its composed raster (see tools/balloon-maps/compose-game-terrain.py)
+# throwaway Python env of tools/balloon-maps/reference-*.py
 .venv-bake/
-tools/balloon-maps/game_terrain.npy
-tools/balloon-maps/game_terrain.meta.txt
 
 # Local Python env for the bake tests (needs Python 3.12; `uv sync` equivalent on a dev box).
 .venv-py312/

@@ -22,6 +22,7 @@ Retrieved on 2026-11-20. Re-check the licences yourself before publishing.
 | OpenStreetMap | Coastline, moles, roads, footprints | ODbL | For harbour and roads |
 | Modelo Digital do Terreno da Ilha da Madeira (dados.gov.pt) | Terrain model | CC BY 4.0 | Resolution not checked |
 | SRTM via AWS Terrain Tiles | 1 arc second | Open data | Used in `data/madeira_height.png` |
+| Natural Earth 50 m land (naturalearthdata.com) | 21 land rings selected for an Atlantic window around Madeira (whole rings kept, so the extent reaches lon -31.3 to 180, lat -34.8 to 77.7) | Public domain (Natural Earth terms; not CC0) | `data/ne_atlantic_land.geojson`, 178 kB, from felix-bot PR #2; version not recorded, for the stage 4 ocean map |
 | Orthophotos 1:2000 RAM 2018/2019 (SNIG) | Aerial images | Only a view service found, terms unclear | Check |
 
 Links:

@@ -221,3 +221,16 @@ export const HOLES: readonly Hole[] = [FIRST_LIGHT];
 export function perchById(hole: Hole, id: string): Perch | null {
   return hole.perches.find((perch) => perch.id === id) ?? null;
 }
+
+/**
+ * Peak nodes for the drone stage, on the collage bake (world-collage, same bay frame, 25 m grid).
+ * Perch on the bake's top node, not on the OSM point. From felix-bot's PR #4 and the round 16
+ * review: Ruivo never sees Funchal (the line runs 461 m under the ground at 3.07 km); from the
+ * Arieiro top a 2 m mast is blocked by its own shoulder 130 m away, while the south lip sees
+ * the Cathedral, the harbour and the cowork. groundM is the bake height there.
+ */
+export const PEAK_NODES = {
+  ruivo: { x: -2625, z: -7675, groundM: 1861.3 },
+  arieiroTop: { x: -1225, z: -5075, groundM: 1815.9 },
+  arieiroLip: { x: -1204, z: -5013, groundM: 1808 },
+} as const;

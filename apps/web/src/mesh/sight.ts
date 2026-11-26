@@ -103,7 +103,16 @@ export function fresnelRadiusM(d1M: number, d2M: number, frequencyMHz: number): 
   return 17.32 * Math.sqrt(km / ((frequencyMHz / 1000) * (total / 1000)));
 }
 
-const EARTH_RADIUS_M = 6371000;
+/** Mean earth radius, metres; the one earth of the mesh (sight, coverage, horizon). */
+export const EARTH_RADIUS_M = 6371000;
+
+/**
+ * How far the earth's surface drops below the tangent plane at a range, metres: d^2 / 2kR. From
+ * felix-bot's shadow.ts (PR #4); 590 m at 100 km. The bulge of a chord at d1, d2 is d1 d2 / 2kR.
+ */
+export function curvatureDropM(rangeM: number, earthK: number = RULES['sight.earthK'].value): number {
+  return (rangeM * rangeM) / (2 * earthK * EARTH_RADIUS_M);
+}
 
 /**
  * Radio horizon of an antenna heightM above the sea, metres: sqrt(2 k R h + h^2) on the

@@ -12,8 +12,10 @@
  * draw it on the real globe, and never convert it through the game island.
  *
  * `LAYOUT` mirrors `tools/bake/collage/layout.py`. It is duplicated rather than imported because
- * the bake tooling is Python; `tests/frames.test.ts` guards the two against drift for the patches
- * the game actually places.
+ * the bake tooling is Python; `tests/world-frames.test.ts` parses layout.py and fails on any drift
+ * in any of the 15 patches. Offsets are game minus real; z points south.
+ *
+ * From felix-bot's PRs #4 (balloon/frames.ts) and #5 (this file), merged into one in round 16.
  */
 import { lonLatToLocal, localToLonLat } from './projection';
 
@@ -78,9 +80,6 @@ export function gameToReal(name: string, x: number, z: number): [number, number]
   if (!patch.gameCentre) return [x, z];
   return [x + patch.realCentre[0] - patch.gameCentre[0], z + patch.realCentre[1] - patch.gameCentre[1]];
 }
-
-/** Mean compression of the collage, real km per game km; a property of the layout, for the notebook. */
-export const REAL_KM_PER_GAME_KM = 1.5;
 
 /** Earth radius, km (IUGG mean). */
 export const EARTH_RADIUS_KM = 6371.0088;

@@ -192,7 +192,7 @@ A solvability test recomputes every hole against the rules and fails by hole nam
 | `range.street` | 500 | m | game feel, placeholder |
 | `range.balcony` | 1200 | m | game feel, placeholder |
 | `range.roof` | 4000 | m | game feel, placeholder |
-| `range.peak` | 25000 | m | game feel, placeholder |
+| `range.peak` | 25000 | m | game cap of stages 1 to 3, kept by felix-bot (geometry allows 355.7 km summit to summit); the balloon relay horizon is the stage 4 key `range.balloonRelayM` |
 | `range.sea` | 15000 | m | game feel, placeholder; stage 3 |
 | `range.shakyFrom` | 0.8 | share of range | game feel, placeholder |
 | `range.weakerEndRules` | true | flag | game rule: link reach = the smaller of both ends |
@@ -201,24 +201,24 @@ A solvability test recomputes every hole against the rules and fails by hole nam
 | `mount.mastSectionM` | 2 | m | game feel |
 | `mount.maxSections` | 3 | count | game feel |
 | `mount.scooterM` | 2.5 | m | game feel; stage 1b |
-| `mount.shipMastM` | 14 | m | game feel; stage 3 |
+| `mount.shipMastM` | 25 | m | felix-bot PR #3 figure, below the ship model's truck; stage 3 |
 | `sight.sampleStepM` | 8 | m | fact of our data: bay grid cell is 8.0 m (`meta.json`) |
 | `sight.clearanceMode` | "fresnel" | "fresnel" or "constant" | design choice |
 | `sight.fresnelShare` | 0.6 | share of first zone | radio rule of thumb, from memory; felix-bot to confirm |
 | `sight.fresnelFormula` | r = 17.32 · sqrt(d1 · d2 / (f · D)) | m, with d in km, f in GHz | textbook form, from memory; felix-bot to confirm |
 | `sight.clearanceConstM` | 6 | m | fallback for mode "constant", placeholder |
 | `sight.earthBulge` | off | flag | simplification; felix-bot decides (sea stage) |
-| `sight.earthK` | 4/3 | factor | standard atmosphere factor, from memory, to confirm |
+| `sight.earthK` | 4/3 | factor | standard atmosphere factor, confirmed by felix-bot |
 | `loss.buildingsBlock` | true | flag | simplification |
 | `loss.forestFactor` | 1 (off) | x path length in forest | placeholder; 1.5 proposed for stage 2 |
 | `loss.cloudRadioPenalty` | 0 | share | design bet, placeholder |
 | `hops.budget` | 3 | hops | Meshtastic default, from memory, to confirm |
 | `hops.max` | 7 | hops | Meshtastic maximum, from memory, to confirm |
-| `airtime.dutyCyclePct` | 1 | % | EU 868 sub-band rule, from memory, to confirm per sub-band |
+| `airtime.dutyCyclePct` | 10 | % | 869.4 to 869.65 MHz (`airtime.subBand`), felix-bot; 1 % for 868.0 to 868.6 MHz is `airtime.busyBandPct` |
 | `airtime.hoarseAtLinks` | 8 | links | invented, placeholder |
 | `airtime.messageS` | 1.5 | s | invented, placeholder |
 | `power.batteryH` | 24 | h | invented, placeholder |
-| `power.solarMinSunH` | 4 | h per day | invented, placeholder |
+| `power.solarMinSunH` | 3 | h per day | felix-bot PR #3 winter figure |
 | `cloud.baseM`, `cloud.topM` | 800, 1600 | m | our world (collage v5), not physics |
 | `drone.payloadNodes` | 1 | count | game feel |
 | `drone.flightS` | 180 | s | game feel |
@@ -571,13 +571,22 @@ only in W5; the survey card as the W3 napplet deliverable.
 
 Nothing here may reach a player before week 6: no string, icon, id, parameter name, sticker,
 perch, model or notebook row. In code it is `stage4`, in a lazily loaded chunk gated on week
-6. `rules.data.ts` holds no stage 4 key; those go into a separate file inside that chunk. The
-W5 balloon is called "test balloon", is one balloon with one line, and explains nothing.
+6. `rules.data.ts` holds no stage 4 key; those live in `mesh/stage4/rules.data.ts` (same
+`Rule` format, felix-bot's measured values), read only by `mesh/stage4/flight.ts`; a test fails
+if anything outside `mesh/stage4/` imports it. The W5 balloon is called "test balloon", is one
+balloon with one line, and explains nothing. Physics, numbers and corrections:
+`docs/MESH-BALLOONS.md` (felix-bot, round 16).
 
 Mechanics only; the character and the plot come from Felix and are not invented here.
 
+- **Radio carrier (open, Felix).** FIPS or Meshtastic on the balloons: one switch,
+  `carrier.finale` in `mesh/stage4/rules.data.ts` (now `undecided`). Each choice carries its
+  honesty note for the Builder notebook (`CARRIERS`): FIPS over radio is not yet proven on the
+  balloon hardware (simulated, a claim); Meshtastic on LoRa is measured hardware. The game
+  never shows both without saying which one it is.
 - **Carrier.** The submarine is a fourth `Carrier` and one more `PlacementSource`. The gesture
-  is unchanged.
+  is unchanged. It is also one more ground end: N balloons need N + 1 ground ends, and boats and
+  the submarine are the floating ones.
 - **Puzzle.** Under water there is no string at all; the sign reads "Water." Every delivery is
   a surfacing: pick a point the island mesh can see, surface, release, dive. Per felix-bot's
   programme a balloon is a bent pipe between two base stations, so each release needs **two**
@@ -708,9 +717,29 @@ on); carrying an antenna adds one 128-byte upload per frame for its two swaying 
 
 ## 16 How felix-bot plugs in
 
-felix-bot delivers realism as `docs/MESH-REALITY.md` on branch `feat/mesh-reality`. The game
-side takes it in through **one file: `apps/web/src/mesh/rules.data.ts`**. No other file holds a
-radio number (a test greps the code files for reach, band and hop numbers).
+felix-bot delivers realism as `docs/MESH-REALITY.md` or as a pull request against
+`feat/walkable-bay` (later `main`). The game side takes it in through **one data file per
+secrecy level**: `apps/web/src/mesh/rules.data.ts` for stages 1 to 3, and
+`apps/web/src/mesh/stage4/rules.data.ts` for the balloon (secret, section 14). No other file
+holds a radio number (a test greps the code files for reach, band and hop numbers).
+
+One mesh tree, `apps/web/src/mesh/`: one sight core (`sight.ts`, with `roofs.ts`), one dB link
+budget (`link.ts`: free-space loss plus ITU-R P.526 knife-edge on the worst Fresnel clearance),
+one horizon (`radioHorizonM` on `sight.earthK`), and on top of them `coverage.ts` (peak
+viewshed), `relay.ts` (relay boats), `boats.ts` (hulls) and `stage4/flight.ts` (balloons).
+Frames between the game island and the real globe: `apps/web/src/world/frames.ts`. Round 16
+merged felix-bot's PRs #1 to #5 into this tree; no second sight engine or loss table remains.
+Optimism is felix-bot's one declared knob with two presets, `play` and `honest` (`REALISM`,
+`?realism=`); his cheat words (`no-fudge`, `straight-lines`, `show-me-the-truth`,
+`cypherpunk-mode`) and `strict` resolve to `honest`, and the notebook shows a badge with the
+preset in use. Honest turns the earth bulge on in the link test and sets the coverage
+overlay's viewer bonus (4 m in play, his calibration) and graze tolerance to 0.
+
+Two states, never mixed in one number (felix-bot's rule): a **string** (`SightState` of
+`sight.ts`: 60 % of the first Fresnel zone clear, then the dB budget) and **seen** (the
+geometric mask of `coverage.ts`, no Fresnel term). A string is never read off the mask.
+`coverage.ts` is cross-checked ray by ray against his independent Python viewshed
+(`tools/balloon-maps/reference-*.py`, fixtures in `apps/web/tests/fixtures/`).
 
 ### The file
 
@@ -747,7 +776,13 @@ To correct a value: change `value`, write the source line, set `confidence` to `
 | `sight.clearanceMode`, `sight.fresnelShare`, `sight.clearanceConstM`, `band.frequencyMHz` | Elbow room: a share of the first Fresnel zone at the band frequency, or a constant |
 | `sight.fresnelFormula` | Text only; the formula itself is `fresnelRadiusM` in `sight.ts` (one line) |
 | `sight.sampleStepM` | Sampling; our data, not radio |
-| `sight.earthBulge`, `sight.earthK` | Earth curvature, off; for the sea stage |
+| `sight.earthBulge`, `sight.earthK` | Earth curvature (off in play, on in honest); k also sets `radioHorizonM` and `curvatureDropM` |
+| `radio.*`, `link.*` | The dB link budget behind the range caps: transmit power, antenna gains, sensitivity, margin floors |
+| `realism.*` | The optimism preset, and the coverage overlay's viewer bonus and graze tolerance in play |
+| `airtime.subBand`, `airtime.dutyCyclePct`, `airtime.busyBandPct` | The game plays on 869.4 to 869.65 MHz (10 %); the 1 % sub-band is a notebook line, so a silent node never looks like a bug |
+| `drone.ceilingM` | Stage 2: the 120 m open category ceiling above ground, under the 300 m TMA floor |
+| `boat.*`, `mount.sloopMastM`, `radio.boatMastM`, `power.boatRxW` | Stage 3 hulls: speed, fuel, solar, antenna heights, receiver draw |
+| `airspace.*` | Stage 2: the aerodrome's control zone and TMA floor (eAIP) |
 | `loss.buildingsBlock` | Whether houses block |
 | `loss.forestFactor`, `loss.cloudRadioPenalty` | Stage 2, not read yet |
 | `hops.budget`, `hops.max` | Hop limit of the flood |

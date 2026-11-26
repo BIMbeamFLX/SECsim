@@ -324,6 +324,13 @@ export const LINES = {
     play: 'play (the game does small favours)',
     honest: 'honest (no favours, the sea is round)',
   },
+  /** Hulls that carry a node on the water (mesh/boats.ts); the ship's name is not final. */
+  hulls: {
+    'pirate-ship': { name: 'The Jolly Router', note: 'Tallest mast in the fleet, and already moored in the harbour.' },
+    sail: { name: 'Charter sloop', note: 'A good mast for its size, but a sailing boat hates to sit still.' },
+    motor: { name: 'Motor cruiser', note: 'Fast and thirsty: it gets there first and cannot stay long.' },
+    fishing: { name: 'Fishing boat', note: 'The cheapest node on the water, with the shortest reach.' },
+  },
   /** One row per rule of rules.data.ts: the everyday sentence and the real term. */
   notebook: {
     'band.label': { say: 'All radios here sing in the same key.', term: 'Frequency band' },
@@ -398,6 +405,13 @@ export const LINES = {
     'power.batteryH': { say: 'A battery lasts this long.', term: 'Battery runtime' },
     'power.solarMinSunH': { say: 'A panel wants this much sun a day.', term: 'Solar budget' },
     'power.boatRxW': { say: 'Listening all day still costs power.', term: 'Receiver power draw' },
+    'mount.sloopMastM': { say: 'A sailing boat lends its mast.', term: 'Antenna height, sloop' },
+    'boat.hulls': { say: 'The boats that can carry a node.', term: 'Hull types' },
+    'boat.cruiseKn': { say: 'How fast each boat gets out there.', term: 'Cruise speed' },
+    'boat.burnLph': { say: 'How thirsty each boat is.', term: 'Fuel burn at cruise' },
+    'boat.fuelL': { say: 'How much fuel each boat carries.', term: 'Usable fuel' },
+    'boat.solarWp': { say: 'How much sun each deck catches.', term: 'Solar, watts peak' },
+    'boat.reserveH': { say: 'Keep fuel to stay out there a day.', term: 'Station-keeping reserve' },
     'airspace.arp': { say: 'The middle of the airport, as pilots write it.', term: 'Aerodrome reference point' },
     'airspace.ctrRadiusM': { say: 'Around the airport the sky has rules.', term: 'Control zone radius' },
     'airspace.ctrCeilingM': { say: 'Up to here the airport owns the sky.', term: 'Control zone ceiling' },
