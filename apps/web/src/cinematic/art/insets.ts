@@ -2,12 +2,13 @@
  * Drawn insets of the comic (INTRO.md section 9.1): ink drawings in SVG for the small panels the
  * live renders do not cover, so no second 3D render runs. The pirate ship in the magnifier
  * (s15, s26b), the brochure and the safety card in the seat pocket (s11), the orange socks
- * (s19b), the seal on Gigi's sign and on the ring (s22), the phone in its holder
+ * (s19b), the seal on Gigi's sign and on the seal stone (s22), the phone in its holder
  * (s26b) and the doors that tear the page (s21). Words come from lines.ts as live DOM text.
  */
 import './insets.css';
 import { SENDER_SEED, sealGlyph, sealSvg } from '../engine/glyph';
 import { lineText } from '../script/text';
+import { stoneSvg } from './stone';
 
 const INK = '#141414';
 const PAPER = '#efebe3';
@@ -207,18 +208,10 @@ export function createSign(seed: string): HTMLElement {
   return root;
 }
 
-/** The signet ring with the same pattern (s22): a band and a round face. */
-export function createRing(seed: string): HTMLElement {
-  const root = el('ai ai-ring');
-  drawing(
-    'ai-art',
-    root,
-    '<svg viewBox="0 0 100 100" aria-hidden="true">' +
-      `<rect width="100" height="100" fill="#f4f1ea"/>` +
-      `<ellipse cx="50" cy="76" rx="30" ry="14" fill="none" stroke="#c9a227" stroke-width="7"/>` +
-      `<circle cx="50" cy="44" r="32" fill="#e3c35a" stroke="${INK}" stroke-width="3"/></svg>`,
-  );
-  drawing('ai-seal ai-seal-ring', root, sealSvg(sealGlyph(seed), PURPLE));
+/** The seal stone with the same pattern on its stamp face (s22), engravings and all. */
+export function createStone(seed: string): HTMLElement {
+  const root = el('ai ai-stone');
+  drawing('ai-stone-art', root, stoneSvg(seed));
   return root;
 }
 

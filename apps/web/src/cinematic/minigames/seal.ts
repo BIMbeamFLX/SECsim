@@ -1,14 +1,15 @@
 /**
  * SEAL! (mg4, INTRO.md section 5.2), pure rules. ROLL!: click the die (or Enter); it rattles
- * and the blank signet ring gets a pattern of its own, from a throwaway seed ("Nobody issued
- * it."). A napkin on Time-Savings Bank letterhead slides over: "Lend us your ring? Just to
- * verify you." Clicking its OK box gets it slapped away by the neighbour's hand; ignoring it
+ * and the blank stamp face of the seal stone ("600 000 000 000", "www.600.wtf" engraved) gets a
+ * pattern of its own, from a throwaway seed ("Nobody issued it."). A napkin on Time-Savings
+ * Bank letterhead slides over: "Lend us your stone? Just to verify." Clicking its OK box gets
+ * it slapped away by the neighbour's hand; ignoring it
  * gets it flicked away after its reading time: the same gag, NOPE. SEAL!: click the gm napkin
  * (or Enter): KA-THUNK, a purple seal. Three copies travel three routes: the trolley refuses
  * one, a forger writes "gn" on one and the seal cracks, hands at the window pass the last to
  * the cockpit. Idle players get the neighbour's hand. No real key exists anywhere: the seal is
  * a picture drawn from a seed. Teaches: your name is a key pair you make yourself; you seal
- * your own note; relays only pass it on; a change breaks the seal; never lend the ring.
+ * your own note; relays only pass it on; a change breaks the seal; never lend the stone.
  */
 import type { Rng } from '../../util/random';
 import { PLAYER_DEFAULT_SEED } from '../engine/results';
@@ -25,7 +26,7 @@ export const SEAL_ISSUED_S = 1.6;
 /** The bank napkin starts sliding in this long after the roll, and slides for SEAL_SLIDE_S. */
 export const SEAL_BANK_AFTER_S = 1.3;
 export const SEAL_SLIDE_S = 0.3;
-/** The bank napkin is flicked away after its reading time (readS of its 38 characters). */
+/** The bank napkin is flicked away after its reading time (readS of up to 38 characters). */
 export const SEAL_BANK_READ_S = 2.95;
 /**
  * The neighbour's hand stamps only after this long without input, counted from the start of the

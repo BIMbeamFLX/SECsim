@@ -115,9 +115,20 @@
   display: block;
 }
 
-.ai-seal-ring {
-  top: 44%;
-  width: 52%;
+/* The seal stone (s22) on paper, as large as the panel allows so its engravings read. */
+.ai-stone {
+  background: #f4f1ea;
+}
+
+.ai-stone-art {
+  position: absolute;
+  inset: 4%;
+}
+
+.ai-stone-art > svg {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 .ai-phone {

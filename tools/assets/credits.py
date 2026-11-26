@@ -372,6 +372,23 @@ BUNDLED: list[dict[str, str]] = [
     },
 ]
 
+# Objects drawn in code after a real one: no third-party file ships, the source is named and
+# linked (no affiliate link).
+DRAWN_AFTER: list[dict[str, str]] = [
+    {
+        "kind": "design",
+        "title": "Seal stone '600 000 000 000'",
+        "author": "www.600.wtf",
+        "author_url": "https://www.600.wtf",
+        "license": "drawn in code, no third-party file",
+        "source": "https://www.600.wtf",
+        "used_as": "The seal stone of the SEAL! minigame and of Gigi's sign in the intro",
+        "changes": "Drawn as a stylised SVG (apps/web/src/cinematic/art/stone.ts) after the "
+        "project owner's description: a hand-sized stone engraved '600 000 000 000' and "
+        "'www.600.wtf'; its stamp face carries the seal the player rolls.",
+    },
+]
+
 
 # CC0 sources fetched by hand (no file API): credited although CC0 needs no credit.
 MANUAL_CC0: list[dict[str, str]] = [
@@ -561,6 +578,7 @@ def build_credits(
             *sketchfab_entries(records),
             *icon_entries(icons if icons is not None else load_icon_manifest()),
             *BUNDLED,
+            *DRAWN_AFTER,
             *MANUAL_CC0,
             *cc0_entries(manifest),
         ],

@@ -952,7 +952,7 @@ const CHAPTER_4: readonly ShotSpec[] = [
     panels: SEAL_PAGE,
     text: [
       'cabin.s14a.roll',
-      { key: 'cabin.s14a.ring', anchor: 'RING' },
+      { key: 'cabin.s14a.stone', anchor: 'STONE' },
       { key: 'cabin.s14a.seal', anchor: 'PRINT' },
     ],
   },
@@ -1271,7 +1271,7 @@ const CHAPTER_7: readonly ShotSpec[] = [
       { id: 'main', rect: 'full' },
       // Left and clear of the subtitle box.
       { id: 'sign', rect: [0.02, 0.1, 0.2, 0.37], content: 'dom', appear: 5.4 },
-      { id: 'ring', rect: [0.02, 0.5, 0.2, 0.37], content: 'dom', appear: 5.7 },
+      { id: 'stone', rect: [0.02, 0.5, 0.2, 0.37], content: 'dom', appear: 5.7 },
     ],
     textAt: 0.6,
     text: [
