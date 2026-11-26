@@ -1,4 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import type { Scene } from 'three';
+import { describe, expect, it, vi } from 'vitest';
+import { nearAnnexWall } from '../src/lockin';
+import { createDialog } from '../src/npc/logic';
+import { createNpcSystem } from '../src/npc/system';
+import type { PhysicsWorld } from '../src/physics/world';
 import {
   currentLine,
   emptyTalksSave,
@@ -30,6 +35,9 @@ import {
   TRIGGERS,
   UI,
 } from '../src/talks/mapsky.data';
+import { pointInRing } from '../src/world/footprints';
+import { COWORK } from '../src/world/layers/landmarks/sites';
+import { LONG_TABLES } from '../src/world/layers/landmarks/coworkTech';
 
 /** Every line beat of a talk, choice answers included, plus the skip card. */
 function talkLines(id: TalkId): LineBeat[] {
@@ -331,5 +339,58 @@ describe('talk offer', () => {
     save.seen.money = true;
     expect(nextTalk(save)).toBeNull();
     expect(poolFor(save)).toBe('afterMoney');
+  });
+});
+
+describe('Mapsky in the courtyard', () => {
+  const x = MAPSKY_NPC.x ?? Number.NaN;
+  const z = MAPSKY_NPC.z ?? Number.NaN;
+
+  it('stands on the courtyard floor, outside the lock-in reach', () => {
+    expect(pointInRing(COWORK.courtyard, x, z)).toBe(true);
+    expect(nearAnnexWall(x, z)).toBe(false);
+    const { pergola } = COWORK;
+    expect(x > pergola.x0 && x < pergola.x1 && z > pergola.z0 && z < pergola.z1).toBe(true);
+  });
+
+  it('keeps at least 1 m from both long tables and faces the Demo Day screen', () => {
+    for (const table of Object.values(LONG_TABLES)) {
+      const dx = Math.max(table.x0 - x, 0, x - table.x1);
+      const dz = Math.max(Math.abs(z - table.z) - 0.45, 0);
+      expect(Math.hypot(dx, dz)).toBeGreaterThanOrEqual(1);
+    }
+    // Facing -x (0 looks +z), towards the screen at x 147.95.
+    expect(Math.sin(MAPSKY_NPC.facing)).toBeCloseTo(-1);
+    expect(MAPSKY_NPC.model).toMatch(/office_suit\.glb$/);
+    expect(MAPSKY_NPC.tint).toBeUndefined();
+  });
+});
+
+describe('NPC setLines', () => {
+  it('restarts a dialog over the new lines (what setLines builds)', () => {
+    const fresh = createDialog(poolLines('afterMoney'));
+    expect(fresh.current).toBeNull();
+    expect(fresh.next()).toMatch(/server dies/);
+  });
+
+  it('returns false for an unknown id', () => {
+    const element = { style: { cssText: '', display: '' }, className: '', remove: () => {} };
+    vi.stubGlobal('document', { createElement: () => element });
+    vi.stubGlobal('window', { addEventListener: () => {}, removeEventListener: () => {} });
+    try {
+      const npcs = createNpcSystem({
+        scene: {} as Scene,
+        physics: {} as PhysicsWorld,
+        hudContainer: { append: () => {} } as unknown as HTMLElement,
+        heightAt: () => 0,
+        arrivalOf: () => null,
+        nearestFree: (px, pz) => ({ x: px, z: pz }),
+        defs: [],
+      });
+      expect(npcs.setLines('mapsky', poolLines('afterPitch'))).toBe(false);
+      npcs.dispose();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

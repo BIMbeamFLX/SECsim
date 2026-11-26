@@ -21,6 +21,7 @@ import { createLockin, type LockinDebugApi } from './lockin';
 import { createMesh, type MeshDebugApi } from './mesh'; // mesh hook
 import { createMinigames, type PingPongDebugApi } from './minigames';
 import { asTablePose } from './minigames/table';
+import { NPCS } from './npc/data'; // talks hook
 import { createPassersby, type PasserInfo } from './npc/passersby';
 import { createNpcSystem, type NpcInfo } from './npc/system';
 import { createStory, type Story } from './objectives';
@@ -65,6 +66,7 @@ import {
 import { setDetailTier, setDrawingHeightPx } from './render/screenLod';
 import { setBuildingLayers } from './render/slices';
 import { textures } from './render/textures';
+import { MAPSKY_NPC } from './talks/mapsky.data'; // talks hook
 import {
   compileObjectAsync,
   compileScene,
@@ -478,6 +480,8 @@ export async function createGame(
       return location ? arrivalAt(location) : null;
     },
     nearestFree: (x, z) => nearestWalkable(grid, x, z, undefined, isBlocked),
+    // talks hook: Mapsky joins from src/talks, so npc/data.ts stays untouched.
+    defs: [...NPCS, MAPSKY_NPC],
     onError: warn,
     labelsHidden: () => ctx.labelsHidden === true,
     ownHint: false,
