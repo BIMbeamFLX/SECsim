@@ -417,15 +417,17 @@ export function createBuildingsLayer(): Layer {
           if ((node as Mesh).isMesh && node.visible) used += trianglesInView(node as Mesh, frustum);
         });
       }
+      // A block is a kilometre wide: the sphere around it reaches far past the edge of the
+      // view, its box does not. Blocks cast no shadows, so a box out of view draws nothing.
       const demands = wanting.map((block) => ({
-        triangles: trianglesInView(block.mesh, frustum),
+        triangles: frustum.intersectsBox(block.box) ? trianglesInView(block.mesh, frustum) : 0,
         distance: block.distance,
         drawn: block.drawn,
       }));
       const fits = fitBlocksToBudget(demands, used, ctx.settings.layerTriangles.buildings);
       wanting.forEach((block, index) => {
         block.drawn = fits[index];
-        block.mesh.visible = block.drawn;
+        block.mesh.visible = block.drawn && demands[index].triangles > 0;
       });
 
       uniforms.uLit.value = litWindowShare(ctx.time.hours, ctx.env.daylight);

@@ -176,7 +176,13 @@ export function createRoadsLayer(): Layer {
   let blockers: WallBlockers = {};
   let stairBlocker: OccupancyTest | undefined;
   let states: TileState[] = [];
-  let minorFar: { mesh: Mesh; box: Box3; shown: boolean }[] = [];
+  /**
+   * Far tiles of all kinds. A tile is a kilometre wide, so it is hidden by its box (grown
+   * by marginM for what casts shadows into the view) and not by the sphere around it;
+   * farM ends the minor ribbons.
+   */
+  let farTiles: { mesh: Mesh; box: Box3; shown: boolean; farM: number; marginM: number }[] = [];
+  const cullBox = new Box3();
   /** The far ribbons and structures, one batch per group: one draw call each. */
   let farBatches: MeshBatches[] = [];
   let builtCount = 0;
@@ -337,17 +343,25 @@ export function createRoadsLayer(): Layer {
       });
 
       const far = FAR_RIBBONS[ctx.quality];
-      addFarTiles(
-        buildFarRibbons(plans, 'major', ctx.heightAt, materials.colours, far),
-        'roads-far-major',
-        false,
-      );
-      minorFar = addFarTiles(
-        buildFarRibbons(plans, 'minor', ctx.heightAt, materials.colours, far),
-        'roads-far-minor',
-        false,
-      ).map((entry) => ({ ...entry, shown: true }));
-      addFarTiles(network.landmarks, 'roads-structures', true);
+      const minorFarM = TIERS[ctx.quality].minorFarM;
+      farTiles = [
+        ...addFarTiles(
+          buildFarRibbons(plans, 'major', ctx.heightAt, materials.colours, far),
+          'roads-far-major',
+          false,
+        ).map((entry) => ({ ...entry, shown: true, farM: Infinity, marginM: 0 })),
+        ...addFarTiles(
+          buildFarRibbons(plans, 'minor', ctx.heightAt, materials.colours, far),
+          'roads-far-minor',
+          false,
+        ).map((entry) => ({ ...entry, shown: true, farM: minorFarM, marginM: 0 })),
+        ...addFarTiles(network.landmarks, 'roads-structures', true).map((entry) => ({
+          ...entry,
+          shown: true,
+          farM: Infinity,
+          marginM: settings.shadowRangeM,
+        })),
+      ];
       ctx.scene.add(root);
     },
     update(_dt: number, ctx: WorldContext): void {
@@ -358,9 +372,12 @@ export function createRoadsLayer(): Layer {
       matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       frustum.setFromProjectionMatrix(matrix);
       chunks.update(camera.position, frustum);
-      for (const entry of minorFar) {
-        entry.box.clampPoint(camera.position, closest);
-        const shown = closest.distanceTo(camera.position) < tier.minorFarM;
+      for (const entry of farTiles) {
+        let shown = frustum.intersectsBox(cullBox.copy(entry.box).expandByScalar(entry.marginM));
+        if (shown && entry.farM < Infinity) {
+          entry.box.clampPoint(camera.position, closest);
+          shown = closest.distanceTo(camera.position) < entry.farM;
+        }
         if (shown !== entry.shown) showFar(entry.mesh, shown);
         entry.shown = shown;
       }
@@ -400,7 +417,7 @@ export function createRoadsLayer(): Layer {
       blockers = {};
       stairBlocker = undefined;
       states = [];
-      minorFar = [];
+      farTiles = [];
       builtCount = 0;
       frames = 0;
     },

@@ -10,6 +10,12 @@ export const AVATAR = {
   /** Beyond this camera distance the figure is not drawn (about 6 px tall), metres. */
   cullDistanceM: 250,
   /**
+   * A figure shorter than belowPx on screen (about 27 m away on a 1300 px high canvas) draws
+   * a level reduced at load time to `ratio` of its triangles, at most `error` of its height
+   * off; meshes under minTriangles stay as they are.
+   */
+  simple: { belowPx: 90, ratio: 0.25, error: 0.02, minTriangles: 1500 },
+  /**
    * What picks the clip for a speed. 'natural': the measured ground speed of the clips, so a
    * 4 m/s "walk" is shown as the jog it is. 'config': walk clip at walkSpeedMps, run clip at
    * sprintSpeedMps, whatever playback rate that takes.

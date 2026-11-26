@@ -8,6 +8,7 @@ import {
   type Texture,
 } from 'three';
 import { CONFIG } from '../../config';
+import { drawingHeightPx, steadyViewScale, viewScale } from '../../render/screenLod';
 import { runInSlices } from '../../render/slices';
 import { toSeed } from '../../util/random';
 import type { Layer, WorldContext } from '../context';
@@ -154,6 +155,8 @@ export function createVegetationLayer(): Layer {
   const frustum = new Frustum();
   const projection = new Matrix4();
   let lodScale = 1;
+  /** Factor of the view on the far thresholds, 1 in the reference view. */
+  let view = 0;
 
   return {
     name: 'vegetation',
@@ -292,7 +295,14 @@ export function createVegetationLayer(): Layer {
         shadowRadiusM: Math.min(ctx.settings.shadowRangeM, settings.nearM),
         lodScale,
       });
-      const far = field.update(ctx.camera.position, settings.midM * lodScale, settings.farPerMetre);
+      view = steadyViewScale(view, viewScale(drawingHeightPx(ctx.renderer), ctx.camera.fov));
+      const far = field.update(
+        ctx.camera.position,
+        settings.midM * lodScale,
+        settings.farPerMetre,
+        settings.facingM * view,
+        frustum,
+      );
       tufts.update(ctx.focus.x, ctx.focus.z);
 
       const total = near + far + tufts.triangles;
