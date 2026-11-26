@@ -37,6 +37,7 @@ import type {
 } from '../engine/types';
 import { buildOffice, disposeTree, type OfficeParts } from './office/build';
 import type { CinematicContext } from './office/contract';
+import { buildDressing, type OfficeDressing } from './office/dressing';
 import { type Figure, loadBuilder, loadCastFigure } from './office/figure';
 import { rainUniforms } from './office/glass';
 import { createGreyGentlemen, type GreyGentlemen } from './office/grey';
@@ -50,6 +51,7 @@ import {
   chartProgress,
   clockHands,
   clockMinutes,
+  clockSeconds,
   deskFlowers,
   deskPlaces,
   deskShake,
@@ -158,6 +160,7 @@ export function createOfficeSet(): OfficeSet {
   const cursor = { shot: 's01', t: 0 };
   let parts: OfficeParts | null = null;
   let props: OfficeProps | null = null;
+  let dressing: OfficeDressing | null = null;
   let greys: GreyGentlemen | null = null;
   let ctx: CinematicContext | null = null;
   let player: Figure | null = null;
@@ -364,6 +367,10 @@ export function createOfficeSet(): OfficeSet {
       parts = buildOffice(context.quality);
       scene.add(parts.root);
       props = buildProps(parts.root, context.quality);
+      dressing = buildDressing(parts.root, context.quality, [
+        parts.panels,
+        parts.brokenPanel.material as MeshBasicMaterial,
+      ]);
       greys = createGreyGentlemen(6);
       parts.root.add(greys.standing, greys.seated);
       const renderer: WebGLRenderer = context.renderer;
@@ -511,6 +518,9 @@ export function createOfficeSet(): OfficeSet {
       const hands = clockHands(clockMinutes(shot, t));
       parts.hourHand.rotation.z = -hands.hour;
       parts.minuteHand.rotation.z = -hands.minute;
+      if (dressing) {
+        dressing.secondHand.rotation.z = -(clockSeconds(shot, t) / 60) * Math.PI * 2;
+      }
       poseColleagues(shot, t, clock);
       posePlant(plantWilt(shot));
       const page = monitorPage(shot);
@@ -673,11 +683,13 @@ export function createOfficeSet(): OfficeSet {
           ...Object.values(screens),
           ...parts.textures,
           ...(props?.textures ?? []),
+          ...(dressing?.textures ?? []),
         ].filter((x): x is Texture => !!x);
         disposeTree(parts.root, extra);
       }
       chairs = null;
       props = null;
+      dressing = null;
       env?.dispose();
       env = null;
       // The shadow map's depth texture is not freed with its render target.

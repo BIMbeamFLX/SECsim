@@ -293,17 +293,26 @@ export function drawWhiteboard(p: Paint, progress: number): void {
   }
 }
 
-/** Office carpet tile: grey-blue loop pile with tile seams, repeats every 1 m. */
+/**
+ * Office carpet tiles, 0.5 m, laid quarter-turned like real ones: the pile streaks run across
+ * in one tile and along in the next, so the floor reads as tiles in the grey wash. Repeats
+ * every 1 m.
+ */
 export function carpet(size = 512): Paint {
   const p = paint(size, size);
   const { g } = p;
   const image = g.createImageData(size, size);
+  const half = size / 2;
   for (let y = 0; y < size; y += 1) {
     for (let x = 0; x < size; x += 1) {
       const n = fbm2(x / 6, y / 6, { octaves: 3, seed: 11 });
       const fleck = fbm2(x * 1.7, y * 1.7, { octaves: 1, seed: 5 });
-      const seam = x % (size / 2) < 2 || y % (size / 2) < 2 ? 0.82 : 1;
-      const v = (64 + n * 40 + (fleck > 0.8 ? 25 : 0)) * seam;
+      const turned = (Math.floor(x / half) + Math.floor(y / half)) % 2 === 1;
+      const streak = turned
+        ? fbm2(x / 1.4, y / 14, { octaves: 1, seed: 21 })
+        : fbm2(x / 14, y / 1.4, { octaves: 1, seed: 21 });
+      const seam = x % half < 2 || y % half < 2 ? 0.8 : 1;
+      const v = (60 + n * 30 + streak * 18 + (turned ? 5 : 0) + (fleck > 0.8 ? 22 : 0)) * seam;
       const i = (y * size + x) * 4;
       image.data[i] = v * 0.92;
       image.data[i + 1] = v * 0.96;

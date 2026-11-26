@@ -10,9 +10,12 @@ import {
   chairSpin,
   clockHands,
   clockMinutes,
+  clockSeconds,
   COLLEAGUE_COUNT,
   colleagues,
+  DESK,
   deskPlaces,
+  DRESSING,
   greyFade,
   greyGentlemen,
   hazeDensity,
@@ -27,6 +30,7 @@ import {
   OFFICE_SHOT_SECONDS,
   OFFICE_SHOTS,
   PLAYER_DESK,
+  PRINTER,
   phoneGlow,
   ROOM,
   SCARF_DESK,
@@ -150,6 +154,53 @@ describe('office timeline', () => {
       expect(box?.min.y).toBeGreaterThanOrEqual(-0.01);
       expect(box?.max.y).toBeLessThan(1.9);
       geometry.dispose();
+    }
+  });
+});
+
+describe('office set dressing', () => {
+  it('ticks the second hand to twelve exactly when the minute hand jumps to 09:00', () => {
+    expect(clockSeconds('s03', CLOCK_JUMP_S - 0.01)).toBe(59);
+    expect(clockSeconds('s03', CLOCK_JUMP_S)).toBe(0);
+    expect(clockSeconds('s01', 0)).toBeLessThan(clockSeconds('s02', 0));
+    expect(clockSeconds('s02', 4.9)).toBeLessThan(60);
+    expect(clockSeconds('s09', 61)).toBe(1);
+  });
+
+  it('keeps the dressing clear of the phone, the flowers and the zine path', () => {
+    const d = deskPlaces()[PLAYER_DESK];
+    const near = (x: number, z: number, cx: number, cz: number, r: number): boolean =>
+      Math.hypot(x - cx, z - cz) < r;
+    const spots = [
+      ...DRESSING.tallCabinets,
+      ...DRESSING.ashTrays,
+      ...DRESSING.plants,
+      DRESSING.coatStand,
+      { x: DRESSING.hatRail.x0, z: ROOM.maxZ },
+      { x: DRESSING.hatRail.x1, z: ROOM.maxZ },
+    ];
+    for (const s of spots) {
+      expect(near(s.x, s.z, d.x - 0.45, d.z + 0.05, 0.6), `${s.x}/${s.z}`).toBe(false);
+      // The zine leaves the printer towards -z: nothing in its 0.4 m wide lane.
+      const lane = Math.abs(s.x - PRINTER.x) < 0.45 && s.z > PRINTER.z - 0.7 && s.z < PRINTER.z;
+      expect(lane, `${s.x}/${s.z}`).toBe(false);
+    }
+    // Tall cabinets stand east of the printer cabinet, not on it.
+    for (const c of DRESSING.tallCabinets) expect(c.x - 0.235).toBeGreaterThan(PRINTER.x + 0.31);
+    // The hats sit between the bank poster and the Grey Gentleman nearest it in s09.
+    expect(DRESSING.hatRail.x1).toBeLessThan(DRESSING.posters.banked.x - 0.25);
+    const nearest = Math.max(...greyGentlemen('s09', 'main').map(([x]) => x));
+    expect(DRESSING.hatRail.x0).toBeGreaterThan(nearest + 0.1);
+  });
+
+  it('hangs the posters on walls and pillars inside the room', () => {
+    for (const p of Object.values(DRESSING.posters)) {
+      expect(p.x).toBeGreaterThanOrEqual(ROOM.minX);
+      expect(p.x).toBeLessThanOrEqual(ROOM.maxX);
+      expect(p.z).toBeGreaterThanOrEqual(ROOM.minZ);
+      expect(p.z).toBeLessThanOrEqual(ROOM.maxZ);
+      expect(p.y - 0.375).toBeGreaterThan(DESK.heightM);
+      expect(p.y + 0.375).toBeLessThan(ROOM.heightM);
     }
   });
 });

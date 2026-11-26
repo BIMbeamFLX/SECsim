@@ -246,6 +246,55 @@ export function clockHands(minutes: number): { hour: number; minute: number } {
 }
 
 /**
+ * Seconds on the wall clock: the hand jumps once a second (the loud tick). In s03 it reaches
+ * twelve exactly when the minute hand jumps to 09:00; s01 and s02 count up towards it.
+ */
+export function clockSeconds(shot: string, t: number): number {
+  const s = Math.floor(Math.max(t, 0));
+  if (shot === 's01') return 50 + Math.min(s, 2);
+  if (shot === 's02') return 53 + Math.min(s, 5);
+  if (shot === 's03') return (59 + s) % 60;
+  return s % 60;
+}
+
+/**
+ * Set dressing (office/dressing.ts) placed by hand where a camera sees it, x/z on the floor
+ * plan. Kept clear of the phone, the flowers and the zine's path (tests check it).
+ */
+export const DRESSING = {
+  /** Tall four-drawer filing cabinets east of the printer (s08b, s09.insert). */
+  tallCabinets: [{ x: -0.15, z: 5.69 }, { x: 0.37, z: 5.69 }],
+  /** Low lateral cabinets under the north window band (end of the aisle in s01, s02). */
+  lowCabinets: { z: -5.77, spans: [[-9.6, -2.4], [0.4, 5.4]] as const },
+  /**
+   * Hat shelf with the Grey Gentlemen's bowler hats on the south wall, framed in s09 between
+   * the poster and the gentleman by the player's desk (not behind a head).
+   */
+  hatRail: { x0: -2.36, x1: -1.86, y: 1.9 },
+  /** Coat stand with one bowler hat in the meeting room (s05). */
+  coatStand: { x: 8.6, z: -1.85 },
+  /** Ash trays with cold cigar stubs (never lit): meeting table, cabinet tops. */
+  ashTrays: [
+    { x: 7.25, y: 0.76, z: -3.55 },
+    { x: 8.55, y: 0.76, z: -4.15 },
+    { x: 0.37, y: 1.32, z: 5.62 },
+    { x: -3.4, y: 0.75, z: -5.75 },
+  ],
+  /** Dying plants: end of the aisle by the north window, north-west corner, by the cooler. */
+  plants: [
+    { x: -0.75, z: -5.25, scale: 1.25 },
+    { x: -9.35, z: -5.3, scale: 1.0 },
+    { x: -9.2, z: 5.55, scale: 0.9 },
+  ],
+  /** Posters of the bank: wall over the printer, third pillar, meeting room east wall. */
+  posters: {
+    banked: { x: -1.5, y: 1.47, z: ROOM.maxZ - 0.012, yaw: Math.PI },
+    count: { x: 0.95, y: 1.55, z: -1.9 + 0.226, yaw: 0 },
+    idle: { x: ROOM.maxX - 0.012, y: 1.6, z: -2.4, yaw: -Math.PI / 2 },
+  },
+} as const;
+
+/**
  * Tube blinks of s01: [from, to, level]. Three rising edges in 1.25 s, never more than two in
  * any second (WCAG 2.3.1); the last one stays on. v1 had four flashes in 0.9 s.
  */
