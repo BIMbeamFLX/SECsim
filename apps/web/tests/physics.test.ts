@@ -96,6 +96,67 @@ describe('building colliders', () => {
   });
 });
 
+describe('line of sight for labels', () => {
+  const house: Building = {
+    id: 1,
+    ring: [
+      [-5, 25],
+      [5, 25],
+      [5, 15],
+      [-5, 15],
+    ],
+    height_m: 9,
+    kind: 'yes',
+  };
+  const eye = { x: 0, y: 7, z: 0 };
+
+  it('is blocked by a building between the eye and the label, from any distance', () => {
+    const grid = makeGrid(41, 401, 8, 8, () => 5);
+    const physics = createPhysicsWorld(grid, [house]);
+    expect(physics.sightBlocked(eye, { x: 0, y: 8, z: 40 })).toBe(true);
+    expect(physics.sightBlocked({ x: 0, y: 7, z: -1500 }, { x: 0, y: 8, z: 40 })).toBe(true);
+    expect(physics.sightBlocked({ x: 0, y: 8, z: 40 }, eye)).toBe(true);
+    physics.dispose();
+  });
+
+  it('is free over the roof, past the corner and in front of the wall', () => {
+    const grid = makeGrid(41, 41, 8, 8, () => 5);
+    const physics = createPhysicsWorld(grid, [house]);
+    expect(physics.sightBlocked(eye, { x: 0, y: 60, z: 40 })).toBe(false);
+    expect(physics.sightBlocked(eye, { x: 30, y: 8, z: 40 })).toBe(false);
+    expect(physics.sightBlocked(eye, { x: 0, y: 8, z: 12 })).toBe(false);
+    physics.dispose();
+  });
+
+  it('is blocked by a hill', () => {
+    const grid = makeGrid(41, 41, 8, 8, (_x, z) => (Math.abs(z - 40) < 12 ? 30 : 5));
+    const physics = createPhysicsWorld(grid, []);
+    expect(physics.sightBlocked(eye, { x: 0, y: 8, z: 90 })).toBe(true);
+    expect(physics.sightBlocked(eye, { x: 0, y: 60, z: 40 })).toBe(false);
+    physics.dispose();
+  });
+
+  it('ignores the figure: the player between the eye and the label hides nothing', () => {
+    const grid = makeGrid(41, 41, 8, 8, () => 5);
+    const physics = createPhysicsWorld(grid, []);
+    createPlayerController(physics, grid, 0, 10);
+    physics.step(1 / 60);
+    expect(physics.castRay({ x: 0, y: 6, z: 0 }, { x: 0, y: 0, z: 1 }, 40)).not.toBeNull();
+    expect(physics.sightBlocked({ x: 0, y: 6, z: 0 }, { x: 0, y: 6, z: 40 })).toBe(false);
+    physics.dispose();
+  });
+
+  it('stops short of the label by the margin, so the roof it stands on never blocks', () => {
+    const grid = makeGrid(41, 41, 8, 8, () => 5);
+    const physics = createPhysicsWorld(grid, [house]);
+    const onWall = { x: 0, y: 8, z: 15.4 };
+    expect(physics.sightBlocked(eye, onWall)).toBe(true);
+    expect(physics.sightBlocked(eye, onWall, 1)).toBe(false);
+    expect(physics.sightBlocked(eye, eye, 1)).toBe(false);
+    physics.dispose();
+  });
+});
+
 describe('walking on slopes', () => {
   it('follows a 20 degree slope and refuses a 65 degree slope', () => {
     const gentle = Math.tan((20 * Math.PI) / 180);
