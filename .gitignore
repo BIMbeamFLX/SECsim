@@ -17,3 +17,6 @@ apps/web/public/world-collage/
 # downloaded CC0 assets (uv run python -m tools.assets)
 apps/web/public/assets/
 assets-incoming/
+
+# Local Python env for the bake tests (needs Python 3.12; `uv sync` equivalent on a dev box).
+.venv-py312/

@@ -82,7 +82,9 @@ export const LAUNCH_SITES: readonly LaunchSite[] = [
     lon: -16.9131,
     lat: 32.6504,
     heightM: 62,
-    why: 'The base: the cowork and the harbour. Low, sheltered, and inside the airport zone.',
+    why:
+      'The base: the cowork and the harbour, 14 km from the airfield, so outside the control zone. ' +
+      'Low and sheltered: a balloon needs the boat to get a clean release here.',
   },
 ];
 
@@ -94,7 +96,7 @@ export interface AirspaceSheet {
   ctrTopFt: number;
   /** Ceiling of an open-category drone flight near people and cities, metres. */
   droneCeilingM: number;
-  /** Height a launch needs to leave the zone's ground footprint without a permit. */
+  /** Sites inside a protected area, where a flight needs a permit. */
   parkSites: readonly string[];
   /** One sentence of what all this means for a launch. */
   rule: string;
@@ -112,8 +114,8 @@ export const MADEIRA_AIRSPACE: AirspaceSheet = {
   droneCeilingM: 120,
   parkSites: ['pico-arieiro', 'pico-ruivo', 'bica-da-cana', 'paul-da-serra', 'fanal'],
   rule:
-    'From the peaks a launch is legal with the park permit and the weather; from the bay it is not, ' +
-    'and a boat has to carry the balloon out of the control zone before it is released.',
+    'From the peaks a launch is legal with the park permit and the weather. The bay is 14 km from ' +
+    'the airfield and therefore outside the zone, but low: a boat gives the clean release.',
 };
 
 /** Earth's effective radius factor of the radio horizon, km per sqrt(m): 4.12. */

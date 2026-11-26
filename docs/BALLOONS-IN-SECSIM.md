@@ -56,16 +56,69 @@ Consequence for the globe: at 600 km a hop, a circumnavigation at the equator is
 300 km it is ~134. A balloon mesh is therefore a *chain of drifting nodes and fixed high ground*,
 not a constellation. The peaks are not scenery in this design, they are the backhaul.
 
-## 4. Why Madeira is the right place to launch from
+## 4. Two frames: the island is compressed, the globe is not
+
+This is the constraint that shapes everything, and getting it wrong would make every number in §3
+a lie about a distance.
+
+- **The bay is 1:1 and does not move.** It is the bay frame of `public/world/meta.json`
+  (origin lon −16.915, lat 32.657). A local mesh hop in the bay may be measured there.
+- **The rest of the playable island is a collage.** Each landmark is a real 1:1 cut *moved by a pure
+  translation* (layout v5, ~174 km²), so distances between patches are shorter than real:
+
+  | pair | real | on the game island | ratio |
+  | --- | --- | --- | --- |
+  | Funchal → summit | 10.2 km | 6.8 km | ×0.66 |
+  | Funchal → airport | 13.9 km | 7.4 km | ×0.53 |
+  | Funchal → Machico | 15.6 km | 8.9 km | ×0.57 |
+
+  That is by design (`CLAUDE.md`: "do not scale geometry; cut and splice"). It is also why a local
+  relay boat is still a *local* object: 8 game-km is 15 real-km, and both are one short hop.
+- **Balloon hops are real distances on the real globe.** A 300 km hop drawn in game metres would come
+  out 160–200 km long, i.e. wrong by a factor of two. So: compute in real km (`realDistanceKm`), draw
+  on a real GIS globe — the same real terrain model the intro's approach already uses.
+
+`apps/web/src/world/frames.ts` carries the mapping: `realToGame` / `gameToReal` per patch,
+`realDistanceKm`, and `REAL_KM_PER_GAME_KM` for the notebook. `tests/frames.test.ts` guards it,
+including the compression above, so nobody can quietly measure a hop through the wrong frame.
+
+**What that means for the game's two networks:**
+
+| network | scale | frame | drawn on |
+| --- | --- | --- | --- |
+| local mesh (W4, boats, peaks, walk) | 1–40 km | game island, per patch | the game island |
+| balloon mesh (W5 test, W6 global) | 300–600 km per hop | real geography | the real globe |
+
+The handover is a single scene: the camera pulls out of the playable island, the collage dissolves
+into the real archipelagic map, and the first balloon hop is drawn at true scale over the Atlantic.
+That is a strong beat *because* it is the moment the two frames meet.
+
+## 5. Why Madeira is the right place to launch from
 
 Measured from the repo's own terrain (SRTM, 62 m per pixel, `data/madeira_height.png`):
 
 - Pico Ruivo 1792 m, Pico do Arieiro 1800 m, Bica da Cana 1283 m: above the cloud belt
   (800–1600 m), clear line of sight in most directions, and *wind at the launch*, which is exactly
   what a free balloon needs — it leaves horizontally instead of snagging a tree.
-- The bay is 62 m and 5 km from the airport: **inside the CTR**.
+- The bay is 62 m. Whether it is inside the airport zone decides the launch puzzle, so it is
+  measured, not assumed — see the table below.
 
-That last point is the best puzzle in the whole design, and it is real:
+The first draft of this section said the bay sits inside the control zone. **It does not.** The
+cowork is 14.0 km from the airfield and the harbour 14.0 km, against a 5 NM radius of 9.26 km.
+Measured with `realDistanceKm` against `data/locations.json`:
+
+| Place | km to FNC | in the CTR (9.26 km)? |
+| --- | --- | --- |
+| Airport (place 1) | 0.1 | yes |
+| Machico (place 15) | 2.9 | yes |
+| Ponta de São Lourenço (16) | 10.0 | no, just outside |
+| Cowork (2) / harbour (4) | 14.0 | no |
+| Pico do Arieiro (13) | 15.0 | no |
+| Pico Ruivo (14) | 17.1 | no |
+
+The puzzle is therefore sharper than "the bay is illegal": **the only ground inside the zone is the
+one place a balloon may never be released, and the nearest legal launch is a mountain walk or a short
+boat ride.** The rules the design reads:
 
 - the airport control zone is a **5 NM (~9.3 km) circle up to 2,500 ft**, per the published local
   rules and a live NOTAM (Class D, trial, until 2026-11-30)
@@ -74,21 +127,21 @@ That last point is the best puzzle in the whole design, and it is real:
 - the central massif and Fanal are Natural Park / Natura 2000: a flight there needs the forest
   authority's permit (fines up to €37,500 per the tourist guidance — treat as illustration)
 
-So the game has three legitimate launch routes, each with a different cost, and none of them is
-"just do it":
+Three legitimate launch routes, each with a different cost, and none of them is "just do it":
 
 1. **Summit launch.** Walk or ride to Arieiro/Ruivo, file the park permit (a three-day form in the
    game's clock), release into the wind. High, clean, and the hop is long.
-2. **Boat launch.** Carry the balloon out of the CTR by boat, release outside 9.3 km. No park
-   permit, no drone ceiling, but the balloon starts at sea level: it must climb before it reaches.
-3. **Quadcopter lift.** Fly the balloon up on a tethered quad to 120 m and release — that is the
-   legal open-category ceiling, and it is *not* enough to clear the CTR wall, so it only works
-   outside the zone. It is the cheap option for a local relay, and the wrong option for a long hop.
+2. **Boat launch.** Steam a few kilometres out of the zone — from the marina the edge is about 5 km
+   to the south-west — and release. No park permit, no drone ceiling, but the balloon starts at sea
+   level and must climb before it reaches.
+3. **Quadcopter lift.** Fly the balloon up on a tethered quad to 120 m and release: the legal
+   open-category ceiling. It gets a balloon over a garden wall, not over a mountain — the cheap
+   option for a local relay, the wrong option for a long hop.
 
 That is a real trade-off table, it comes from published rules, and it turns "where do we launch"
 into the week's decision instead of a cutscene.
 
-## 5. Six mechanics that make the limitations playable
+## 6. Six mechanics that make the limitations playable
 
 The point is that the *limits* are the fun. Each mechanic below exists because the hardware has
 that limit.
@@ -122,7 +175,7 @@ pass, and dies when the envelope bursts. The world keeps a log of balloons by th
 the player can see which one stopped reporting and why. Losing a balloon should feel like losing a
 node, not a life.
 
-## 6. Suggested integration, week by week
+## 7. Suggested integration, week by week
 
 Panel D of the wireframe is the same ladder as `CLAUDE.md`, with the balloon placed where it belongs:
 
@@ -138,21 +191,22 @@ Collectible (per the fixed decisions, official project page, no affiliate link):
 linking to the pico-balloon community's own documentation, plus the quadcopter and the park permit
 as items that explain themselves.
 
-## 7. What is modelled, what is measured, what is invented
+## 8. What is modelled, what is measured, what is invented
 
 For the Builder notebook and for review:
 
 - **measured** (balloon work): envelope mass and size, gas purity effect, free lift window,
   altitude band, failure modes.
-- **geometry** (arithmetic here): the radio horizon, the hop table, the peak heights, the CTR radius
-  on the map.
+- **geography** (arithmetic here): the radio horizon, the hop table, the peak heights, the CTR
+  radius against the real place list, and the compression of the collage (×0.53 to ×0.66 between the
+  bay and the landmarks).
 - **assumption** (game only, needs a reviewer's eye): the 120 m drone ceiling as the quad route, the
   park permit as a three-day delay, the loss numbers in `MESH_RADIO`, and the wind profile as a
   playable object.
 - **explicitly not claimed**: that FIPS runs over a balloon link; that a pico balloon is steerable;
   that a 600 km hop is available from sea level.
 
-## 8. Open questions for the owner
+## 9. Open questions for the owner
 
 1. The three-day permit is a delay mechanic. Is that funny, or does it read as red tape? (I would
    make it a *running gag*: the park office is where the player meets the submarine tycoon's
