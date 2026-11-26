@@ -21,6 +21,17 @@
  ],
  "assets": [
   {
+   "kind": "music",
+   "title": "WEBFIVEFOURTHREETWOONE",
+   "author": "Zazawowow",
+   "license": "Used with the artist's consent",
+   "source": "https://wavlake.com/track/3504d80b-b4bf-4196-923b-7ed8b60caec9",
+   "support_url": "https://wavlake.com/track/3504d80b-b4bf-4196-923b-7ed8b60caec9",
+   "support_label": "Listen and support on Wavlake",
+   "used_as": "Music: the theme of the game. The score of the intro, quietly under the pause menu, and WEB5 FM on the scooter radio",
+   "changes": "From the album WEBFIVE, used with the artist's consent (SEC alumni), not a public licence. Streamed directly from Wavlake through its OP3 play counter, so every play counts for the artist. Only when the stream fails, a local copy plays: loudness normalised to -16 LUFS, cover art and tags removed, Opus with an MP3 fallback."
+  },
+  {
    "kind": "model",
    "title": "1 seagull",
    "author": "vicente betoret ferrero",
