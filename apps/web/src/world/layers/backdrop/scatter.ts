@@ -1,29 +1,45 @@
 /**
- * Placement of the ground clumps around the camera on the distant island: laurel and forest
- * crowns, heath and broom tufts, loose boulders. World-anchored cells with a hash, so the same
- * clump stands in the same spot whenever the camera comes back. No DOM, no three.
+ * Placement of the ground clumps around the camera on the distant island: laurel, eucalyptus,
+ * pine and tree heath by cover and altitude, broom and heath tufts, loose boulders.
+ * World-anchored cells with a hash, so the same clump stands in the same spot whenever the
+ * camera comes back. No DOM, no three.
  */
 import { COVER, type CollageRoads, SECTION } from './collage';
 import type { BackdropGrid, TownGrid } from './format';
 import { sampleBackdrop } from './surface';
 
-/** Clump kinds; each has its own colour range and size (see CLUMP_LOOK). */
-export const CLUMP = { laurel: 0, forest: 1, shrub: 2, boulder: 3 } as const;
+/** Clump kinds; each has its own models, colour range and size (see CLUMP_LOOK). */
+export const CLUMP = {
+  laurel: 0, eucalyptus: 1, shrub: 2, boulder: 3, pine: 4, heath: 5,
+} as const;
 
-/** Floats per placed clump: x, ground y, z, width, height, yaw, kind, shade (0..1). */
-export const CLUMP_STRIDE = 8;
+/** Floats per placed clump: x, ground y, z, width, height, yaw, kind, shade (0..1), variant. */
+export const CLUMP_STRIDE = 9;
 
 /**
- * Size range per kind (width, metres; height as a share of the width) and share per cell:
- * broad laurel crowns, taller planted pine and eucalyptus, knee- to head-high heath and broom
- * that stand up out of the grass, low loose boulders.
+ * Per kind: crown width range (metres), total height as a share of the width, share of the
+ * cells that grow one, model variants, and whether it stands on a trunk. Broad laurel domes of
+ * 7 to 11 m, eucalyptus of 15 to 24 m, maritime pine of 10 to 16 m, tree heath of 3 to 6 m,
+ * knee- to head-high broom and heath that stand up out of the grass, low loose boulders.
  */
 export const CLUMP_LOOK = [
-  { width: [4, 7.5], height: 0.95, share: 0.9 },
-  { width: [3, 5.5], height: 1.5, share: 0.75 },
-  { width: [1.4, 3.2], height: 0.85, share: 0.75 },
-  { width: [0.5, 1.6], height: 0.6, share: 0.25 },
+  { width: [6.5, 10], height: 1.05, share: 0.9, variants: 2, trunk: true },
+  { width: [4.6, 7.2], height: 3.3, share: 0.85, variants: 2, trunk: true },
+  { width: [1.4, 3.2], height: 0.85, share: 0.75, variants: 1, trunk: false },
+  { width: [0.5, 1.6], height: 0.6, share: 0.25, variants: 1, trunk: false },
+  { width: [5.2, 8.4], height: 1.9, share: 0.8, variants: 2, trunk: true },
+  { width: [2.4, 4.6], height: 1.3, share: 0.8, variants: 2, trunk: true },
 ] as const;
+
+/**
+ * Altitude bands, metres above the sea: planted eucalyptus gives way to pine between the two
+ * forest heights, laurel forest to tree heath between the two laurel heights; open ground
+ * above the heath height carries stands of tree heath. Where in a band a stand changes over
+ * is a matter of the patch (see patchNoise), so the line is ragged.
+ */
+export const CLUMP_BAND_M = {
+  forest: [800, 1150], laurel: [1300, 1500], heath: 1200,
+} as const;
 
 /** Inputs of placeClumps. */
 export interface ScatterInput {
@@ -71,13 +87,16 @@ function cellClump(cx: number, cz: number, input: ScatterInput): Float32Array | 
   const t = cellHash(cx, cz, 4);
   const width = look.width[0] + (look.width[1] - look.width[0]) * t * t;
   const height = width * look.height * (0.8 + 0.4 * cellHash(cx, cz, 5));
-  // On a slope the clump rides up so its uphill side is not buried.
-  const r = width * 0.35;
-  const up = Math.max(input.heightAt(px + r, pz), input.heightAt(px - r, pz),
-    input.heightAt(px, pz + r), input.heightAt(px, pz - r));
-  const y = Math.max(input.heightAt(px, pz), up - height * 0.4);
+  let y = input.heightAt(px, pz);
+  if (!look.trunk) {
+    // On a slope a lump rides up so its uphill side is not buried; a tree stands on its foot.
+    const r = width * 0.35;
+    const up = Math.max(input.heightAt(px + r, pz), input.heightAt(px - r, pz),
+      input.heightAt(px, pz + r), input.heightAt(px, pz - r));
+    y = Math.max(y, up - height * 0.4);
+  }
   return Float32Array.of(px, y, pz, width, height, cellHash(cx, cz, 6) * Math.PI * 2, kind,
-    cellHash(cx, cz, 7));
+    cellHash(cx, cz, 7), Math.floor(cellHash(cx, cz, 8) * look.variants));
 }
 
 /**
@@ -121,15 +140,42 @@ export function placeClumps(x: number, z: number, input: ScatterInput,
   return out;
 }
 
-/** Clump kind of a landcover class on ground of the given slope (1 - normal.y). */
-export function clumpKind(cover: number, slope: number, height: number): number {
+/**
+ * Clump kind of a landcover class on ground of the given slope (1 - normal.y) and height above
+ * the sea. patch (0..1) says where within an altitude band this stand changes over.
+ */
+export function clumpKind(cover: number, slope: number, height: number, patch = 0.5): number {
   if (height < 3 || cover === COVER.sea || cover === COVER.urban || cover === COVER.sand) {
     return -1;
   }
   if (cover === COVER.rock || slope > 0.55) return CLUMP.boulder;
-  if (cover === COVER.laurel) return CLUMP.laurel;
-  if (cover === COVER.forest) return CLUMP.forest;
+  const line = (band: readonly [number, number]): number => band[0] + (band[1] - band[0]) * patch;
+  if (cover === COVER.laurel) {
+    return height > line(CLUMP_BAND_M.laurel) ? CLUMP.heath : CLUMP.laurel;
+  }
+  if (cover === COVER.forest) {
+    return height > line(CLUMP_BAND_M.forest) ? CLUMP.pine : CLUMP.eucalyptus;
+  }
+  // Above the forests tree heath stands in stands among the broom and the grass.
+  if (height > CLUMP_BAND_M.heath && patch > 0.55) return CLUMP.heath;
   return CLUMP.shrub;
+}
+
+/** Smooth value noise over patches of patchM metres, 0..1: one stand of trees per patch. */
+export function patchNoise(x: number, z: number, patchM = 140): number {
+  const u = x / patchM;
+  const v = z / patchM;
+  const cx = Math.floor(u);
+  const cz = Math.floor(v);
+  const fx = u - cx;
+  const fz = v - cz;
+  const sx = fx * fx * (3 - 2 * fx);
+  const sz = fz * fz * (3 - 2 * fz);
+  const a = cellHash(cx, cz, 11);
+  const b = cellHash(cx + 1, cz, 11);
+  const c = cellHash(cx, cz + 1, 11);
+  const d = cellHash(cx + 1, cz + 1, 11);
+  return a + (b - a) * sx + (c + (d - c) * sx - a - (b - a) * sx) * sz;
 }
 
 /**
@@ -219,7 +265,7 @@ export function clumpKindAt(
     const gx = (raster(x + e, z) - raster(x - e, z)) / (2 * e);
     const gz = (raster(x, z + e) - raster(x, z - e)) / (2 * e);
     const slope = 1 - 1 / Math.sqrt(1 + gx * gx + gz * gz);
-    const kind = clumpKind(cover[row * grid.cols + col], slope, raster(x, z));
+    const kind = clumpKind(cover[row * grid.cols + col], slope, raster(x, z), patchNoise(x, z));
     return kind >= 0 && nearRoad(x, z) ? -1 : kind;
   };
 }
