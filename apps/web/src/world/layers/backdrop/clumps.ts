@@ -29,18 +29,31 @@ import { clumpGeometry } from './trees';
 
 /**
  * Linear colour ranges per clump kind (see CLUMP): dark, light. Crowns sit a little lighter
- * than the canopy shading of the ground under them: glossy dark laurel, grey-green
+ * than the canopy shading of the ground under them: glossy dark laurel, blue-grey-green
  * eucalyptus, blue-dark pine, olive tree heath; broom and low heath a dark olive that still
  * reads as a lit shrub on the yellow upland grass, not as a hole in it.
  */
 const CLUMP_COLOURS: readonly (readonly [readonly number[], readonly number[]])[] = [
   [[0.016, 0.04, 0.012], [0.045, 0.1, 0.025]],
-  [[0.04, 0.07, 0.045], [0.085, 0.13, 0.08]],
+  [[0.026, 0.052, 0.038], [0.058, 0.1, 0.072]],
   [[0.05, 0.062, 0.02], [0.12, 0.12, 0.04]],
   [[0.075, 0.07, 0.06], [0.17, 0.16, 0.14]],
   [[0.014, 0.036, 0.018], [0.036, 0.075, 0.032]],
   [[0.028, 0.042, 0.016], [0.065, 0.08, 0.03]],
 ];
+
+/**
+ * Open foliage: the share of the leaf noise that is cut away, and the size of a pixel on the
+ * crown (metres) over which the holes close again, so a far crown does not sparkle.
+ */
+const HOLES = 0.64;
+const HOLES_FADE_M = [0.1, 0.3] as const;
+/**
+ * Frequency of the gaps (1/m) across and along the hanging leaves: long vertical streaks,
+ * which also tone the foliage light and dark. Likewise of the strips of peeling bark.
+ */
+const STREAK = ['3.2', '0.6'] as const;
+const PEEL = ['4.5', '0.55'] as const;
 
 /** Re-place the clumps once the camera has moved this share of the radius. */
 const REPLACE_SHARE = 0.12;
@@ -94,9 +107,9 @@ function clumpMaterial(reach: { value: number }, above: { value: number }): Mesh
       shader.vertexShader = insertAfter(
         `uniform float uClumpReach;
 uniform float uClumpAbove;
-attribute vec2 aClumpPart;
+attribute vec3 aClumpPart;
 varying vec3 vClumpWorld;
-varying float vClumpLeafy;
+varying vec3 vClumpPart;
 ${shader.vertexShader}`,
         'begin_vertex',
         `{
@@ -106,26 +119,43 @@ ${shader.vertexShader}`,
     (1.0 - smoothstep(${FADE_ABOVE_M.start.toFixed(1)}, ${FADE_ABOVE_M.end.toFixed(1)},
     uClumpAbove));
   vClumpWorld = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
-  vClumpLeafy = aClumpPart.y;
+  vClumpPart = aClumpPart;
 }`,
       );
       // Leaf clusters (or rock grain): tone and a tilt of the normal from 3D noise, so a crown
       // reads as foliage rather than a smooth polyhedron. Fades out where a pixel is coarse.
+      // Open foliage (aClumpPart.z on a leafy vertex) is cut into hanging streaks, most at the
+      // skirt of a cluster, so the sky, the limbs and the clusters behind show through; back
+      // faces are culled, a gap is a real gap. Peeling bark (aClumpPart.z on bark) gets long
+      // streaks along the trunk: strips of old bark on the pale new one.
+      // Thin open foliage lets light through: its tone varies less than that of a dense crown.
       shader.fragmentShader = insertAfter(
         insertAfter(
           `varying vec3 vClumpWorld;
-varying float vClumpLeafy;
+varying vec3 vClumpPart;
 ${NOISE_GLSL}
 ${shader.fragmentShader}`,
           'color_fragment',
           `float clumpFw = length(fwidth(vClumpWorld));
 float clumpNear = 1.0 - smoothstep(0.05, 0.3, clumpFw);
+float vClumpLeafy = vClumpPart.y;
 float clumpScale = mix(0.5, 0.38, vClumpLeafy);
 float clumpA = secNoise3(vClumpWorld / clumpScale + 2.3);
 float clumpB = secNoise3(vClumpWorld / (clumpScale * 2.6) + 7.1);
 float clumpLeaf = clumpA * 0.55 + clumpB * 0.45;
-diffuseColor.rgb *= mix(1.0, mix(0.75 + 0.5 * clumpLeaf,
-  0.5 + 1.0 * smoothstep(0.2, 0.8, clumpLeaf), vClumpLeafy), clumpNear);
+float clumpOpen = vClumpPart.z * vClumpLeafy * (1.0 - smoothstep(
+  ${HOLES_FADE_M[0].toFixed(2)}, ${HOLES_FADE_M[1].toFixed(2)}, clumpFw));
+float clumpLong = secNoise3(vClumpWorld * mix(vec3(${PEEL[0]}, ${PEEL[1]}, ${PEEL[0]}),
+  vec3(${STREAK[0]}, ${STREAK[1]}, ${STREAK[0]}), vClumpLeafy) + 3.7);
+float clumpStreak = smoothstep(0.3, 0.7, clumpLong * 0.62 + clumpA * 0.38);
+if (clumpStreak < ${HOLES.toFixed(2)} * clumpOpen) discard;
+float clumpThin = min(vClumpPart.z * 8.0, 1.0) * vClumpLeafy;
+diffuseColor.rgb *= mix(1.0, 0.8 + 0.4 * clumpStreak, clumpThin * clumpNear);
+float clumpBark = vClumpPart.z * (1.0 - vClumpLeafy) * clumpNear;
+diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.7, 0.62, 0.55), vec3(1.06),
+  smoothstep(0.2, 0.42, clumpLong)), clumpBark);
+diffuseColor.rgb *= mix(1.0, mix(0.75 + 0.5 * clumpLeaf, mix(0.5, 0.78, clumpThin) +
+  mix(1.0, 0.44, clumpThin) * smoothstep(0.2, 0.8, clumpLeaf), vClumpLeafy), clumpNear);
 vec3 clumpTilt = (vec3(clumpA, clumpB, 1.0 - clumpA) - 0.5) * mix(0.5, 0.9, vClumpLeafy) *
   clumpNear;`,
         ),

@@ -160,6 +160,62 @@ describe('clump models', () => {
     }
   });
 
+  it('draws eucalyptus in three variants within the triangles of the two it replaces', () => {
+    expect(clumpVariants(CLUMP.eucalyptus)).toBeGreaterThanOrEqual(3);
+    for (let variant = 0; variant < clumpVariants(CLUMP.eucalyptus); variant += 1) {
+      expect(triangles(CLUMP.eucalyptus, variant, 1)).toBeLessThanOrEqual(356);
+      expect(triangles(CLUMP.eucalyptus, variant, 0)).toBeLessThanOrEqual(98);
+    }
+  });
+
+  it('gives eucalyptus an open crown of soft hanging clusters and peeling bark', () => {
+    for (let variant = 0; variant < clumpVariants(CLUMP.eucalyptus); variant += 1) {
+      for (const detail of [0, 1] as const) {
+        const geometry = clumpGeometry(CLUMP.eucalyptus, variant, detail);
+        const position = geometry.getAttribute('position');
+        const normal = geometry.getAttribute('normal');
+        const part = geometry.getAttribute('aClumpPart');
+        let open = 0;
+        let leaves = 0;
+        let lit = 0;
+        let left = 0;
+        let right = 0;
+        for (let i = 0; i < position.count; i += 1) {
+          if (part.getY(i) === 0) {
+            expect(part.getZ(i)).toBe(1);
+            continue;
+          }
+          leaves += 1;
+          expect(part.getZ(i)).toBeGreaterThanOrEqual(0);
+          expect(part.getZ(i)).toBeLessThanOrEqual(1);
+          if (part.getZ(i) > 0) open += 1;
+          // Light comes through the leaves: no cluster has a black underside.
+          if (normal.getY(i) > 0) lit += 1;
+          if (position.getX(i) < -0.2) left += 1;
+          if (position.getX(i) > 0.2) right += 1;
+        }
+        // Gaps are cut near only; far away a pixel is coarser than a gap.
+        expect(open).toBe(detail === 1 ? leaves : 0);
+        expect(lit / leaves).toBeGreaterThan(detail === 1 ? 0.9 : 0.7);
+        // Clusters on both sides of the trunk in both tiers: the far mesh keeps the outline.
+        expect(left).toBeGreaterThan(0);
+        expect(right).toBeGreaterThan(0);
+        geometry.dispose();
+      }
+    }
+  });
+
+  it('keeps the bark of the other trees plain and their foliage closed', () => {
+    for (const kind of [CLUMP.laurel, CLUMP.pine, CLUMP.heath]) {
+      for (let variant = 0; variant < clumpVariants(kind); variant += 1) {
+        const geometry = clumpGeometry(kind, variant, 1);
+        const part = geometry.getAttribute('aClumpPart');
+        for (let i = 0; i < part.count; i += 1) expect(part.getZ(i)).toBe(0);
+        geometry.dispose();
+      }
+    }
+  });
+
   it('builds shrub and boulder without a trunk, on the ground', () => {
     for (const kind of [CLUMP.shrub, CLUMP.boulder]) {
       const geometry = clumpGeometry(kind, 0, 1);

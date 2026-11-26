@@ -136,7 +136,9 @@ Round 9 (2026-11-26) brought:
   FPS and altitude show only with `?debug=1` or the performance readout.
 - **Far terrain trees:** the clumps near the camera are trees with trunks and follow the
   altitude: eucalyptus plantations low, maritime pine above, laurel forest in its cover, tree
-  heath towards the summits (medium and high, procedural, no new assets).
+  heath towards the summits (medium and high, procedural, no new assets). Eucalyptus has a
+  slender pale trunk and an open crown of hanging clusters in three variants; the young pine
+  is a cone of whorls.
 - **Mountain roads and clouds:** steel guard rails on the mountain roads, a low whitewashed
   parapet on the expressway; the cloud deck has no stipple and no saucer puffs from above.
   The tile plan gives up far tiles one by one instead of collapsing; a ride no longer stalls

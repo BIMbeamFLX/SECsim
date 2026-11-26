@@ -24,7 +24,7 @@ export const CLUMP_STRIDE = 9;
  */
 export const CLUMP_LOOK = [
   { width: [6.5, 10], height: 1.05, share: 0.9, variants: 2, trunk: true },
-  { width: [4.6, 7.2], height: 3.3, share: 0.85, variants: 2, trunk: true },
+  { width: [4.6, 7.2], height: 3.3, share: 0.85, variants: 3, trunk: true },
   { width: [1.4, 3.2], height: 0.85, share: 0.75, variants: 1, trunk: false },
   { width: [0.5, 1.6], height: 0.6, share: 0.25, variants: 1, trunk: false },
   { width: [5.2, 8.4], height: 1.9, share: 0.8, variants: 2, trunk: true },
