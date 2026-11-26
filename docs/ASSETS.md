@@ -399,7 +399,7 @@ uv run python -m tools.assets.own --from <stage> <blossom dir>  # install missin
 ```
 
 A staging folder mirrors `apps/web/public/assets/` (`<stage>/models/cast/...`) or holds files
-named `<sha256>.glb`, as the roster folder does. 19 entries (2026-11-26):
+named `<sha256>.glb`, as the roster folder does. 36 entries (2026-11-26):
 
 | Path below `assets/models/` | Source | Licence |
 | --- | --- | --- |
@@ -408,7 +408,9 @@ named `<sha256>.glb`, as the roster folder does. 19 entries (2026-11-26):
 | `roster/bitblitboi.glb`, `shadrach.glb` | roster, harbour flatmates | own asset of the project owner |
 | `roster/flx600.glb` | roster, FLX600 in the cowork courtyard (2026-11-26) | own asset of the project owner |
 | `cast/cohort-flat/pablo.glb` | `char_cohort_flat.py`, host placeholder | CC0 1.0 (MakeHuman, Quaternius clips) |
-| `cast/workers-locals/*.glb` (12) | `char_workers_locals.py`: office workers, locals | CC0 1.0 (MakeHuman, Quaternius clips) |
+| `cast/workers-locals/*.glb` (13) | `char_workers_locals.py`: office workers, locals | CC0 1.0 (MakeHuman, Quaternius clips) |
+| `cast/passengers/*.glb` (5) | `char_workers_locals.py` (role passenger): cabin neighbour, four passengers | CC0 1.0 (MakeHuman, Quaternius clips) |
+| `cast/cabin-lod/*.glb` (11) | glTF-Transform simplify 0.22 of passengers and locals, 1024 px | CC0 1.0 |
 
 Details per figure in `apps/web/public/models/CREDITS.md`.
 
@@ -476,6 +478,29 @@ and the clip, lod1 for the light mesh), so faces do not repeat row after row. Pl
 neighbour are `roster/builder.glb` with a seat pose built on the rig (`sit.ts`). Without the
 crowd files the seats take mannequins built in code, with the same applause poses; without
 `builder.glb` the figures are left out, as before.
+
+### Intro faces (round 20, 2026-11-26)
+
+Felix: "there are no faces in the whole plane". Every person the intro camera comes close to now
+has a MakeHuman face (brow, eyes, nose, mouth), CC0, built by `char_workers_locals.py`:
+
+- Cabin neighbour `cast/passengers/pax_neighbour.glb` (invented returning alumnus, open orange
+  jacket, glasses, about 12k triangles) replaces the orange-tinted `builder.glb`; in the clap
+  (`s19`) his light build `cast/cabin-lod/pax_neighbour.glb` stands in.
+- Cabin passengers: the seats close to a camera (`FACE_SEATS` in `cabin/people.ts`: 10 on high,
+  5 on medium, none on low) take a cast figure in its sit clip, light build from
+  `cast/cabin-lod/` (2.4k to 3.9k triangles, 1024 px atlas), each its own mesh; every near seat
+  has its own person (four new passengers and six locals). The Quaternius crowd keeps the rows
+  further back.
+- Office: the manager (`s05`) is `office_suit`, the scarf colleague (`s05b`) the new
+  `office_scarf`; both were grey tinted copies of `builder.glb`.
+- The paper pirate hat is folded in code (two printed flaps, brims, canvas print of an invented
+  zine page) and sits on the measured crown of the head.
+
+Rebuild: `char_workers_locals.py --only pax_neighbour,pax_traveller,pax_dad,pax_student,pax_grandpa,office_scarf`,
+then `char_pack.py --px 1024`; the cabin builds with
+`gltf-transform simplify <full.glb> <lod.glb> --ratio 0.22 --error 0.006` and `optimize
+--compress meshopt --texture-compress false --simplify false`. Install with `tools.assets.own`.
 
 ## Asset round 1 (2026-11-22)
 

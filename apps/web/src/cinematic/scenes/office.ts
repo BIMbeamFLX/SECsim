@@ -38,6 +38,8 @@ import type {
 import { buildOffice, disposeTree, type OfficeParts } from './office/build';
 import type { CinematicContext } from './office/contract';
 import { type Figure, loadBuilder, loadCastFigure } from './office/figure';
+// Round 20: manager and scarf colleague are cast figures with faces (MakeHuman CC0); until then
+// both were grey tinted copies of the player's hooded figure.
 import { rainUniforms } from './office/glass';
 import { createGreyGentlemen, type GreyGentlemen } from './office/grey';
 import { boxAt, instances, type Place, placeMatrix } from './office/kit';
@@ -412,8 +414,8 @@ export function createOfficeSet(): OfficeSet {
         await Promise.allSettled([
           new GLTFLoader().loadAsync(`${context.baseUrl}${OFFICE_CHAIR_URL}`),
           loadBuilder(context.baseUrl, true),
-          loadBuilder(context.baseUrl, false, { body: [0.4, 0.41, 0.44], glow: 0x1a1a1a }, 0.7),
-          loadBuilder(context.baseUrl, true, { body: [0.62, 0.62, 0.64], glow: 0x2a2a2a }),
+          loadCastFigure(context.baseUrl, CAST.office_suit, 'stand', 0.7),
+          loadCastFigure(context.baseUrl, CAST.office_scarf, 'sit', 1.3),
           ...seats.map((_, k) =>
             loadCastFigure(context.baseUrl, CAST[OFFICE_CAST[k % OFFICE_CAST.length]], 'sit', k),
           ),
@@ -461,15 +463,19 @@ export function createOfficeSet(): OfficeSet {
       if (scarfResult.status === 'fulfilled') {
         scarf = scarfResult.value;
         const seat = seatOf(deskPlaces()[SCARF_DESK]);
-        scarf.object.position.set(seat.x, 0.5 - scarf.hipHeightM + 0.1, seat.z - 0.02);
+        // Hips over the seat point, as the desk workers sit (seatWorker).
+        const hip = scarf.hip.clone().applyAxisAngle(new Vector3(0, 1, 0), seat.yaw);
+        scarf.object.position.set(seat.x - hip.x, DESK_WORKERS.hipM - scarf.hipHeightM,
+          seat.z - 0.02 - hip.z);
         scarf.object.rotation.y = seat.yaw;
         parts.root.add(scarf.object);
         scarf.update(0);
         const neck = scarf.model.joints.head?.getWorldPosition(new Vector3());
         if (neck) {
           const wool = new MeshStandardMaterial({ color: 0x3c3e41, roughness: 1 });
-          const loop = new InstancedMesh(boxAt(0.2, 0.06, 0.16), wool, 2);
-          loop.setMatrixAt(0, placeMatrix({ x: neck.x, y: neck.y - 0.13, z: neck.z }, m));
+          // Sized for the cast figure's shoulders (the hooded figure was slimmer).
+          const loop = new InstancedMesh(boxAt(0.24, 0.07, 0.21), wool, 2);
+          loop.setMatrixAt(0, placeMatrix({ x: neck.x, y: neck.y - 0.09, z: neck.z }, m));
           const tail: Place = { x: neck.x + 0.05, y: neck.y - 0.3, z: neck.z - 0.07 };
           loop.setMatrixAt(1, placeMatrix({ ...tail, sy: 3.2, sx: 0.4 }, m));
           loop.name = 'office-scarf';

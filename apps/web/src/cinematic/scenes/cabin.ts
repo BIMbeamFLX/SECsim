@@ -10,9 +10,11 @@ import {
   BoxGeometry,
   CanvasTexture,
   Color,
+  BufferAttribute,
+  BufferGeometry,
   CylinderGeometry,
   DirectionalLight,
-  ExtrudeGeometry,
+  DoubleSide,
   HalfFloatType,
   HemisphereLight,
   Matrix4,
@@ -22,6 +24,7 @@ import {
   PMREMGenerator,
   Scene,
   Shape,
+  ShapeGeometry,
   type SkinnedMesh,
   SRGBColorSpace,
   type Texture,
@@ -73,9 +76,12 @@ import {
   WINDOW_VIEW,
   zineOnLap,
 } from './cabin/layout';
+import { CAST, cabinLodFile } from '../../npc/cast';
 import {
   buildPassengers,
   CABIN_FIGURE_COUNT,
+  FACE_SEATS,
+  loadFaceSources,
   loadPassengerSources,
   type PassengerMesh,
   seatedPassengers,
@@ -85,7 +91,7 @@ import { buildSitPose } from './cabin/sit';
 import { windowViewProvider } from './cabin/window';
 import { disposeTree } from './office/build';
 import type { CinematicContext, CinematicSet } from './office/contract';
-import { type Figure, FIGURE_HEIGHT_M, loadBuilder, loadFigure } from './office/figure';
+import { type Figure, FIGURE_HEIGHT_M, loadFigure } from './office/figure';
 import { rainUniforms } from './office/glass';
 import { createGreyGentlemen, type GreyGentlemen, leftBehindGeometry } from './office/grey';
 import { placeMatrix } from './office/kit';
@@ -121,15 +127,19 @@ export interface CabinSet extends CinematicSet {
 }
 
 /**
- * Neighbour v2's tint: a light orange hoodie and purple eyes, so he never reads as a second
- * player, even in the grey gate (jury 2026-11-22: two identical dark hoods). No likeness.
+ * The neighbour (round 20): his own cast figure with a face, an invented returning alumnus in an
+ * open orange jacket and glasses (`cast/passengers/pax_neighbour.glb`, MakeHuman CC0). Until
+ * then he was the player's figure tinted orange: a second hooded void. No likeness.
  */
-const NEIGHBOUR_TINT = { body: [9, 3.6, 0.55] as [number, number, number], glow: 0xa77bff };
+const NEIGHBOUR = CAST.pax_neighbour;
+/**
+ * Shots that see the seated neighbour only from metres away: there he is his light build
+ * (cabin-lod, about 2.6k triangles instead of 12k), which keeps the clap under 60k on medium.
+ */
+const NEIGHBOUR_FAR_SHOTS: ReadonlySet<string> = new Set(['s19']);
 
 /** Room the bounds of a seated figure keep for the head turn and the breathing, metres. */
 const FIGURE_BOUNDS_MARGIN_M = 0.15;
-/** Emissive strength of the neighbour's eyes: stronger clips to white under the tone mapping. */
-export const NEIGHBOUR_GLOW_INTENSITY = 0.9;
 
 /**
  * Let a seated figure be culled like the room: bounds of its posed meshes plus a margin, so a
@@ -148,34 +158,132 @@ function fitBounds(figure: Figure): void {
   });
 }
 
-/** The neighbour's eyes keep their purple (at full glow they read white). */
-function softenGlow(figure: Figure): void {
-  figure.object.traverse((child) => {
-    const material = (child as Mesh).material;
-    const list = Array.isArray(material) ? material : material ? [material] : [];
-    for (const m of list) {
-      const standard = m as MeshStandardMaterial;
-      if (standard.emissive?.getHex() === NEIGHBOUR_TINT.glow) {
-        standard.emissiveIntensity = Math.min(standard.emissiveIntensity, NEIGHBOUR_GLOW_INTENSITY);
-      }
+/** Size of the folded paper hat, metres: tip to tip, crest height, brim band, crown opening. */
+export const PAPER_HAT = { spanM: 0.32, crestM: 0.13, brimM: 0.028, openM: 0.15 } as const;
+
+/** Print of the old zine the hat is folded from: toner text, a headline, orange highlighter. */
+function hatPrint(): Texture | null {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 128;
+  const g = canvas.getContext('2d');
+  if (!g) return null;
+  g.fillStyle = '#ede7d7';
+  g.fillRect(0, 0, 256, 128);
+  // Toner grain.
+  for (let i = 0; i < 900; i += 1) {
+    const x = (i * 97) % 256;
+    const y = (i * 61 + (i >> 3) * 7) % 128;
+    g.fillStyle = `rgba(40,36,30,${0.04 + ((i * 13) % 7) * 0.012})`;
+    g.fillRect(x, y, 1, 1);
+  }
+  g.fillStyle = '#f7931a';
+  g.globalAlpha = 0.55;
+  g.fillRect(30, 50, 120, 11);
+  g.globalAlpha = 1;
+  g.fillStyle = '#1d1b18';
+  g.fillRect(24, 26, 96, 12);
+  // Columns of text lines, ragged right.
+  for (let col = 0; col < 2; col += 1) {
+    for (let row = 0; row < 7; row += 1) {
+      const w = 92 - ((row * 37 + col * 23) % 30);
+      g.fillStyle = 'rgba(30,28,24,0.78)';
+      g.fillRect(20 + col * 118, 52 + row * 9, w, 3);
     }
-  });
+  }
+  // The fold of the brim.
+  g.fillStyle = 'rgba(60,52,40,0.35)';
+  g.fillRect(0, 110, 256, 2);
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
 }
 
-/** The paper pirate hat folded from an old zine: a flat bicorne, points left and right. */
+/**
+ * The paper pirate hat folded from an old zine: a bicorne, points left and right. Two printed
+ * flaps with a curved crest lean together over the head, each with its brim folded up outside;
+ * the crown is open underneath so it sits on the hair. About 120 triangles, one canvas print.
+ */
 function paperHat(): Mesh {
-  const shape = new Shape();
-  shape.moveTo(-0.17, 0);
-  shape.quadraticCurveTo(0, 0.04, 0.17, 0);
-  shape.lineTo(0.02, 0.13);
-  shape.lineTo(-0.02, 0.13);
-  shape.closePath();
-  const geometry = new ExtrudeGeometry(shape, { depth: 0.05, bevelEnabled: false });
-  geometry.translate(0, 0, -0.025);
-  const mesh = new Mesh(geometry, new MeshStandardMaterial({ color: 0xe9e4d8, roughness: 0.9 }));
+  const { spanM, crestM, brimM, openM } = PAPER_HAT;
+  const half = spanM / 2;
+  const flap = new Shape();
+  flap.moveTo(-half, 0);
+  flap.lineTo(half, 0);
+  flap.bezierCurveTo(half * 0.55, crestM * 0.35, half * 0.35, crestM, 0, crestM);
+  flap.bezierCurveTo(-half * 0.35, crestM, -half * 0.55, crestM * 0.35, -half, 0);
+  const brim = new Shape();
+  brim.moveTo(-half * 0.92, 0);
+  brim.lineTo(half * 0.92, 0);
+  brim.lineTo(half * 0.78, brimM);
+  brim.quadraticCurveTo(0, brimM * 1.25, -half * 0.78, brimM);
+  const parts: BufferGeometry[] = [];
+  const lean = Math.atan2(openM / 2, crestM);
+  for (const side of [-1, 1] as const) {
+    const f = new ShapeGeometry(flap, 10);
+    // rotateX turns +y towards +z: the flap on +z leans back over the head with -lean.
+    f.rotateX(-side * lean);
+    f.translate(0, 0, side * openM / 2);
+    parts.push(f);
+    const b = new ShapeGeometry(brim, 4);
+    b.rotateX(-side * lean * 0.4);
+    b.translate(0, 0.004, side * (openM / 2 + 0.008));
+    parts.push(b);
+  }
+  // One geometry: positions, normals and a print UV from the flat shape coordinates.
+  const position: number[] = [];
+  const uv: number[] = [];
+  const index: number[] = [];
+  for (const part of parts) {
+    const first = position.length / 3;
+    const pos = part.getAttribute('position');
+    const flat = part.getAttribute('uv');
+    for (let i = 0; i < pos.count; i += 1) {
+      position.push(pos.getX(i), pos.getY(i), pos.getZ(i));
+      uv.push((flat.getX(i) + half) / spanM, flat.getY(i) / crestM);
+    }
+    const idx = part.getIndex();
+    if (idx) for (let i = 0; i < idx.count; i += 1) index.push(first + idx.getX(i));
+    part.dispose();
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(position), 3));
+  geometry.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  const map = hatPrint();
+  const mesh = new Mesh(
+    geometry,
+    new MeshStandardMaterial({ color: map ? 0xffffff : 0xe9e4d8, map, roughness: 0.92,
+      side: DoubleSide }),
+  );
   mesh.name = 'cabin-paper-hat';
   mesh.castShadow = true;
   return mesh;
+}
+
+/**
+ * Height of the top of a posed figure's head above its head joint, metres: the hat sits on the
+ * hair, not on a fixed offset (the old 0.2 m floated over the cast heads).
+ */
+function crownLift(figure: Figure): number {
+  const head = figure.model.joints.head;
+  if (!head) return 0.2;
+  figure.object.updateMatrixWorld(true);
+  const at = head.getWorldPosition(new Vector3());
+  let top = at.y;
+  const v = new Vector3();
+  figure.object.traverse((child) => {
+    const mesh = child as SkinnedMesh;
+    if (!mesh.isSkinnedMesh) return;
+    const count = mesh.geometry.attributes.position.count;
+    for (let i = 0; i < count; i += 1) {
+      mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld);
+      if (Math.hypot(v.x - at.x, v.z - at.z) < 0.1 && v.y > top) top = v.y;
+    }
+  });
+  return top - at.y;
 }
 
 /** The neighbour's orange biscuit tin with its label (lines.ts). */
@@ -249,6 +357,8 @@ export function createCabinSet(): CabinSet {
   let ctx: CinematicContext | null = null;
   let player: Figure | null = null;
   let neighbour: Figure | null = null;
+  /** The neighbour's light build for the far shots; null when it did not load. */
+  let neighbourFar: Figure | null = null;
   let env: WebGLRenderTarget | null = null;
   let fixed: Texture | null = null;
   let provided: Texture | null = null;
@@ -265,6 +375,8 @@ export function createCabinSet(): CabinSet {
   let tin: Mesh | null = null;
   let hat: Mesh | null = null;
   let standing: Figure | null = null;
+  /** Top of the head above the head joint per figure, for the hat. */
+  const crowns = new Map<Figure, number>();
   /** Extra yaw of the seated neighbour's head this frame (the hat turns with it). */
   let neighbourYaw = 0;
   const panelCameras = new Map<string, PerspectiveCamera>();
@@ -366,18 +478,23 @@ export function createCabinSet(): CabinSet {
   /** The paper hat sits on the neighbour who is on screen, seated or standing. */
   function placeHat(): void {
     if (!hat) return;
-    const seated = neighbour?.object.visible ? neighbour : null;
+    const seated = neighbour?.object.visible
+      ? neighbour
+      : neighbourFar?.object.visible
+        ? neighbourFar
+        : null;
     const figure = standing?.object.visible ? standing : seated;
     const head = figure?.model.joints.head;
     hat.visible = !!head && story.shot.length > 0;
     if (!head || !figure || !hat.visible) return;
     head.getWorldPosition(hat.position);
     parts?.root.worldToLocal(hat.position);
-    const yaw = figure.object.rotation.y + (figure === neighbour ? neighbourYaw : 0);
+    const yaw = figure.object.rotation.y + (figure === standing ? 0 : neighbourYaw);
     // On top of the hood, a little towards the face (the head joint sits at the neck).
-    hat.position.x += Math.sin(yaw) * 0.04;
-    hat.position.z += Math.cos(yaw) * 0.04;
-    hat.position.y += 0.2;
+    hat.position.x += Math.sin(yaw) * 0.015;
+    hat.position.z += Math.cos(yaw) * 0.015;
+    // Its crown opening rests a little into the hair.
+    hat.position.y += (crowns.get(figure) ?? 0.2) - 0.085;
     hat.rotation.set(0, yaw, 0.05);
   }
 
@@ -471,18 +588,25 @@ export function createCabinSet(): CabinSet {
       // player's side of the armrest in the tray close-ups (s16, mg3).
       const sit = (hands: 'lap' | 'tray', kneeSpread?: number) =>
         (model: Parameters<typeof buildSitPose>[0]) => buildSitPose(model, { hands, kneeSpread });
-      const [p, n, up, crowd] = await Promise.allSettled([
+      const faceSeats = FACE_SEATS[context.quality];
+      const [p, n, up, nFar, crowd, faced] = await Promise.allSettled([
         loadFigure(context.baseUrl, BUILDER_FILE, FIGURE_HEIGHT_M, sit('lap')),
-        loadFigure(context.baseUrl, BUILDER_FILE, FIGURE_HEIGHT_M, sit('tray', -0.12),
-          NEIGHBOUR_TINT, 0.4),
-        loadBuilder(context.baseUrl, false, NEIGHBOUR_TINT, 0.8),
+        loadFigure(context.baseUrl, NEIGHBOUR.file, NEIGHBOUR.heightM, sit('tray', -0.12),
+          undefined, 0.4),
+        loadFigure(context.baseUrl, NEIGHBOUR.file, NEIGHBOUR.heightM, 'stand', undefined, 0.8),
+        loadFigure(context.baseUrl, cabinLodFile('pax_neighbour'), NEIGHBOUR.heightM,
+          sit('tray', -0.12), undefined, 0.4),
         loadPassengerSources(context.baseUrl, CABIN_FIGURE_COUNT[context.quality]),
+        loadFaceSources(context.baseUrl, faceSeats),
       ]);
       const sources = crowd.status === 'fulfilled' ? crowd.value : [];
-      // Full crowd meshes near the cameras on high only: medium stays under 60k triangles.
+      const faces = faced.status === 'fulfilled' ? faced.value : [];
+      // Full crowd meshes near the cameras on high only; the seats closest to a camera take
+      // cast figures with faces (people.ts FACE_SEATS): medium stays under 60k triangles.
       const seated = seatedPassengers(context.quality);
-      people = buildPassengers(sources, seated, context.quality === 'high');
+      people = buildPassengers(sources, seated, context.quality === 'high', faces, faceSeats);
       for (const source of sources) source.dispose();
+      for (const source of faces) source.dispose();
       parts.root.add(people.mesh);
       const seatFigure = (f: Figure, seat: { x: number; y: number; z: number }): void => {
         f.object.position.set(seat.x, seat.y - f.hipHeightM + SEAT_HIP_LIFT_M, seat.z + 0.03);
@@ -497,13 +621,21 @@ export function createCabinSet(): CabinSet {
       if (n.status === 'fulfilled') {
         neighbour = n.value;
         seatFigure(neighbour, parts.neighbourSeat);
-        softenGlow(neighbour);
         fitBounds(neighbour);
+        crowns.set(neighbour, crownLift(neighbour));
+      }
+      if (nFar.status === 'fulfilled') {
+        neighbourFar = nFar.value;
+        seatFigure(neighbourFar, parts.neighbourSeat);
+        fitBounds(neighbourFar);
+        crowns.set(neighbourFar, crownLift(neighbourFar));
+        neighbourFar.object.visible = false;
       }
       if (up.status === 'fulfilled') {
         // s19b: he stands in the aisle beside row 4, facing the player at the window.
         standing = up.value;
-        softenGlow(standing);
+        standing.update(0);
+        crowns.set(standing, crownLift(standing));
         standing.object.position.set(-0.14, 0, ROW_Z[4] - 0.04);
         standing.object.rotation.y = -Math.PI / 2;
         standing.object.visible = false;
@@ -548,10 +680,17 @@ export function createCabinSet(): CabinSet {
           : neighbourHead(shot, t);
         neighbour.setHeadTurn(h.yaw, h.roll, h.pitch);
         neighbourYaw = h.yaw;
+        if (neighbourFar) {
+          const far = NEIGHBOUR_FAR_SHOTS.has(story.shot) && neighbour.object.visible;
+          neighbourFar.object.visible = far;
+          neighbourFar.setHeadTurn(h.yaw, h.roll, h.pitch);
+          if (far) neighbour.object.visible = false;
+        }
       }
       if (standing) standing.object.visible = story.shot === 's19b';
       refreshShadow(
-        [player?.object.visible, neighbour?.object.visible, standing?.object.visible,
+        [player?.object.visible, neighbour?.object.visible, neighbourFar?.object.visible,
+          standing?.object.visible,
           Math.round(parts.heroShade.scale.y * 10)].join('|'),
       );
     },
@@ -564,6 +703,7 @@ export function createCabinSet(): CabinSet {
       people?.setTime(clock);
       player?.update(dt);
       neighbour?.update(dt);
+      if (neighbourFar?.object.visible) neighbourFar.update(dt);
       if (standing?.object.visible) standing.update(dt);
       placeHat();
       drawOutside();
@@ -618,7 +758,10 @@ export function createCabinSet(): CabinSet {
         p.y += 0.06;
         return { position: p, radiusM: 0.13, face: true };
       };
-      if (id === 'NEIGHBOUR') return head(standing?.object.visible ? standing : neighbour);
+      const seatedNeighbour = neighbourFar?.object.visible ? neighbourFar : neighbour;
+      if (id === 'NEIGHBOUR') {
+        return head(standing?.object.visible ? standing : seatedNeighbour);
+      }
       if (id === 'PLAYER') {
         // Seen through the player's eyes (s19b): the voice comes from below the panel.
         if (story.shot === 's19b') {
@@ -628,7 +771,7 @@ export function createCabinSet(): CabinSet {
       }
       if (id === 'GRILLE') return { position: new Vector3(...SPEAKER_GRILLE), radiusM: 0.05 };
       if (id === 'NEIGHBOUR_CHEST') {
-        const at = head(neighbour);
+        const at = head(seatedNeighbour);
         if (!at) return null;
         const chest = at.position.clone().add(new Vector3(0.02, -0.42, -0.12));
         return { position: chest, radiusM: 0.05 };
@@ -644,6 +787,8 @@ export function createCabinSet(): CabinSet {
     dispose(): void {
       player?.dispose();
       neighbour?.dispose();
+      neighbourFar?.dispose();
+      neighbourFar = null;
       standing?.dispose();
       grey?.dispose();
       player = null;

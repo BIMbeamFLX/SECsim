@@ -11,7 +11,7 @@
 export const CAST_DIR = 'assets/models/cast/';
 
 /** What a figure is for. */
-export type CastRole = 'cohort' | 'office' | 'local';
+export type CastRole = 'cohort' | 'office' | 'local' | 'passenger';
 
 /** One figure file of the cast. */
 export interface CastMember {
@@ -50,12 +50,22 @@ export const CAST = {
   ),
   office_blazer: member('workers-locals', 'office_blazer', 1.7, 'office', 'blazer suit'),
   office_knit: member('workers-locals', 'office_knit', 1.66, 'office', 'grey knit pullover'),
+  office_scarf: member('workers-locals', 'office_scarf', 1.76, 'office',
+    'grey shirt, the scarf colleague'),
   fisherman: member('workers-locals', 'fisherman', 1.7, 'local', 'fisherman, cap, beard'),
   market_woman: member('workers-locals', 'market_woman', 1.58, 'local', 'Madeiran striped skirt'),
   elder_black: member('workers-locals', 'elder_black', 1.53, 'local', 'elderly lady in black'),
   tourist: member('workers-locals', 'tourist', 1.81, 'local', 'tourist, straw hat'),
   waiter: member('workers-locals', 'waiter', 1.77, 'local', 'waiter, white jacket'),
   jogger: member('workers-locals', 'jogger', 1.68, 'local', 'jogger'),
+  pax_neighbour: member('passengers', 'pax_neighbour', 1.78, 'passenger',
+    'cabin neighbour, open orange jacket, glasses (invented alumnus)'),
+  pax_traveller: member('passengers', 'pax_traveller', 1.7, 'passenger', 'yellow dress, bob'),
+  pax_dad: member('passengers', 'pax_dad', 1.72, 'passenger', 'polo shirt'),
+  pax_student: member('passengers', 'pax_student', 1.66, 'passenger',
+    'purple T-shirt, red ponytail, glasses'),
+  pax_grandpa: member('passengers', 'pax_grandpa', 1.74, 'passenger',
+    'older man, cream sweater, cap'),
 } as const satisfies Record<string, CastMember>;
 
 /** Id of a cast figure. */
@@ -69,6 +79,14 @@ export const OFFICE_CAST: readonly CastId[] = [
   'office_knit',
   'office_blazer',
 ];
+
+/**
+ * Light build of a cast figure for the seats close to the cabin cameras (about 2.4k to 3.9k
+ * triangles, 1024 px atlas, same rig and clips): the full face, at a fraction of the cost.
+ */
+export function cabinLodFile(id: CastId): string {
+  return `${CAST_DIR}cabin-lod/${id}.glb`;
+}
 
 /** The cast figure of an id, or null. */
 export function castMember(id: string): CastMember | null {

@@ -72,7 +72,7 @@ a real person. Pablo is a placeholder host without likeness.
 | File | Figure | Used as |
 | --- | --- | --- |
 | `assets/models/cast/cohort-flat/pablo.glb` | Pablo, host placeholder, no likeness | NPC at the coworking |
-| `assets/models/cast/workers-locals/office_suit.glb` | grey suit, glasses | built, not used yet (the intro keeps its grey Builder manager) |
+| `assets/models/cast/workers-locals/office_suit.glb` | grey suit, glasses | intro meeting-room manager (s05) |
 | `assets/models/cast/workers-locals/office_shirt.glb` | light blue shirt | intro desk worker, passer-by |
 | `assets/models/cast/workers-locals/office_blouse.glb` | striped blouse | intro desk worker |
 | `assets/models/cast/workers-locals/office_cardigan.glb` | knit-ribbed jacket | intro desk worker |
@@ -84,6 +84,13 @@ a real person. Pablo is a placeholder host without likeness.
 | `assets/models/cast/workers-locals/tourist.glb` | tourist, straw hat | passer-by |
 | `assets/models/cast/workers-locals/waiter.glb` | waiter, white jacket | passer-by |
 | `assets/models/cast/workers-locals/jogger.glb` | jogger | passer-by |
+| `assets/models/cast/workers-locals/office_scarf.glb` | grey shirt | intro scarf colleague (s05b), round 20 |
+| `assets/models/cast/passengers/pax_neighbour.glb` | open orange jacket, glasses; invented alumnus | intro cabin neighbour, round 20 |
+| `assets/models/cast/passengers/pax_traveller.glb` | yellow dress, bob | intro cabin passenger |
+| `assets/models/cast/passengers/pax_dad.glb` | polo shirt | intro cabin passenger |
+| `assets/models/cast/passengers/pax_student.glb` | purple T-shirt, red ponytail, glasses | intro cabin passenger |
+| `assets/models/cast/passengers/pax_grandpa.glb` | older man, cream sweater, cap | intro cabin passenger |
+| `assets/models/cast/cabin-lod/*.glb` (11) | light builds (about 2.4k to 3.9k triangles, 1024 px) of the five passengers and six locals | faces on the cabin seats close to a camera |
 
 Licence: CC0 1.0 for every part. Sources, state 2026-11-22:
 
