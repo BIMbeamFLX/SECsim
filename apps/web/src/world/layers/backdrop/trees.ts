@@ -62,7 +62,7 @@ interface ModelSpec {
 
 const BARK = {
   laurel: [0.05, 0.042, 0.033],
-  eucalyptus: [0.2, 0.188, 0.165],
+  eucalyptus: [0.3, 0.31, 0.29],
   eucalyptusFoot: [0.075, 0.058, 0.042],
   pine: [0.07, 0.04, 0.027],
   heath: [0.04, 0.03, 0.022],
@@ -75,7 +75,7 @@ const TREE = { rough: 0.2, soft: 0.65, floor: -1, leafy: 1 } as const;
  * of separate hanging clusters, each shaded on its own so the crown is no single ball.
  */
 const EUCALYPT = {
-  ...TREE, rough: 0.22, soft: 0.45, open: 1, peel: 1, farStraight: true, farGrow: 1.3, sky: 1,
+  ...TREE, rough: 0.22, soft: 0.45, open: 1, peel: 1, farStraight: true, farGrow: 1.12, sky: 1,
   bark: BARK.eucalyptus, barkFoot: BARK.eucalyptusFoot, barkShade: 0.2,
 } as const;
 
@@ -134,12 +134,12 @@ const SPECS: Record<number, readonly ModelSpec[]> = {
       ...EUCALYPT,
       lobes: [
         { at: [0.025, 0.9, 0], r: [0.201, 0.073, 0.201], tuft: true },
-        { at: [-0.17, 0.83, 0.093], r: [0.224, 0.083, 0.224], tuft: true, near: true },
+        { at: [-0.17, 0.83, 0.093], r: [0.224, 0.083, 0.224], tuft: true },
         { at: [0.212, 0.79, -0.085], r: [0.236, 0.087, 0.236], tuft: true },
         { at: [0.034, 0.73, 0.238], r: [0.212, 0.078, 0.212], tuft: true, near: true },
         { at: [-0.119, 0.7, -0.23], r: [0.236, 0.083, 0.236], tuft: true, near: true },
         { at: [-0.289, 0.66, 0.025], r: [0.224, 0.083, 0.212], tuft: true },
-        { at: [0.306, 0.6, 0.111], r: [0.224, 0.083, 0.224], tuft: true, near: true },
+        { at: [0.306, 0.6, 0.111], r: [0.224, 0.083, 0.224], tuft: true },
         { at: [0.034, 0.56, -0.119], r: [0.189, 0.071, 0.189], tuft: true },
       ],
       stems: [
@@ -158,10 +158,10 @@ const SPECS: Record<number, readonly ModelSpec[]> = {
       lobes: [
         { at: [-0.178, 0.91, 0.051], r: [0.212, 0.073, 0.212], tuft: true },
         { at: [0.204, 0.84, -0.076], r: [0.224, 0.078, 0.224], tuft: true },
-        { at: [-0.323, 0.78, -0.068], r: [0.224, 0.083, 0.224], tuft: true, near: true },
+        { at: [-0.323, 0.78, -0.068], r: [0.224, 0.083, 0.224], tuft: true },
         { at: [-0.051, 0.76, 0.212], r: [0.236, 0.083, 0.236], tuft: true, near: true },
         { at: [0.357, 0.7, 0.068], r: [0.224, 0.083, 0.224], tuft: true },
-        { at: [0.085, 0.68, -0.264], r: [0.236, 0.083, 0.236], tuft: true, near: true },
+        { at: [0.085, 0.68, -0.264], r: [0.236, 0.083, 0.236], tuft: true },
         { at: [-0.264, 0.62, 0.17], r: [0.201, 0.078, 0.201], tuft: true },
         { at: [0.17, 0.57, 0.187], r: [0.189, 0.071, 0.189], tuft: true, near: true },
       ],
@@ -174,27 +174,6 @@ const SPECS: Record<number, readonly ModelSpec[]> = {
         { path: [[-0.093, 0.62, 0.025], [-0.246, 0.63, 0.162]], radius: [0.01, 0.005], near: true },
         { path: [[0.102, 0.66, -0.043], [0.085, 0.68, -0.238]], radius: [0.009, 0.005],
           near: true },
-      ],
-    },
-    {
-      // Slender and leaning, drawn up to the light: a small high crown and one low straggler.
-      ...EUCALYPT,
-      lobes: [
-        { at: [0.119, 0.92, 0.025], r: [0.189, 0.068, 0.189], tuft: true },
-        { at: [0.272, 0.84, -0.051], r: [0.212, 0.076, 0.212], tuft: true, near: true },
-        { at: [-0.06, 0.81, 0.128], r: [0.212, 0.078, 0.212], tuft: true },
-        { at: [0.178, 0.75, 0.212], r: [0.201, 0.076, 0.201], tuft: true, near: true },
-        { at: [0.009, 0.72, -0.162], r: [0.212, 0.078, 0.212], tuft: true, near: true },
-        { at: [0.332, 0.68, 0.06], r: [0.189, 0.071, 0.189], tuft: true },
-        { at: [-0.204, 0.52, -0.043], r: [0.189, 0.068, 0.189], tuft: true },
-      ],
-      stems: [
-        { path: [[0, -0.08, 0], [0.034, 0.3, 0.009], [0.085, 0.62, 0.017], [0.111, 0.93, 0.025]],
-          radius: [0.031, 0.024, 0.015, 0.005] },
-        { path: [[0.051, 0.41, 0.009], [-0.187, 0.53, -0.043]], radius: [0.011, 0.005] },
-        { path: [[0.093, 0.66, 0.017], [0.306, 0.7, 0.051]], radius: [0.011, 0.005], near: true },
-        { path: [[0.085, 0.62, 0.017], [0.017, 0.74, -0.145]], radius: [0.01, 0.005], near: true },
-        { path: [[0.093, 0.68, 0.017], [0.17, 0.77, 0.187]], radius: [0.01, 0.005], near: true },
       ],
     },
   ],
@@ -276,6 +255,11 @@ const SPECS: Record<number, readonly ModelSpec[]> = {
       leafy: 0 },
   ],
 };
+
+/** Whether a clump kind has open foliage or peeling bark: it needs the cutting shader. */
+export function clumpIsOpen(kind: number): boolean {
+  return (SPECS[kind] ?? []).some((spec) => (spec.open ?? 0) > 0 || (spec.peel ?? 0) > 0);
+}
 
 /** Variants of a clump kind. */
 export function clumpVariants(kind: number): number {
@@ -371,34 +355,40 @@ function addLobe(
  * Rings of a tuft from the top down: height and radius in lobe radii, how far single vertices
  * of the ring hang below it, and how open the foliage is there (the shader cuts a closed cap
  * less than the hanging skirt). Near: a rounded cap over a long ragged skirt, closed below by
- * an open underside. Far: a cap, one ragged ring and a hanging tip; a model that leaves tufts
- * out far away grows the rest (farGrow), so the crown keeps its mass and its outline.
+ * an open underside. Far: the same skirt under a low blunt tip, no underside: the same outline,
+ * the same gaps and the same tone with fewer triangles. A model that leaves tufts out far away
+ * grows the rest (farGrow), so the crown keeps its mass.
  */
-const TUFT_RINGS = {
+const TUFT_RINGS: Record<'near' | 'far', {
+  sides: number;
+  /** Height of the tip. */
+  top: number;
+  /** Height of the middle of the underside, or none. */
+  end?: number;
+  rings: readonly (readonly [number, number, number, number])[];
+}> = {
   near: {
-    sides: 6, end: -1.3, endOpen: 1,
-    rings: [[0.55, 0.68, 0, 0.15], [-0.15, 1, 0.25, 0.55], [-1.05, 0.8, 0.85, 1]],
+    sides: 6, top: 1, end: -1.3,
+    rings: [[0.55, 0.68, 0, 0.4], [-0.15, 1, 0.25, 0.7], [-1.05, 0.8, 0.85, 1]],
   },
-  far: {
-    sides: 5, end: -1.5, endOpen: 0,
-    rings: [[0.45, 0.72, 0, 0], [-0.55, 0.95, 0.6, 0]],
-  },
-} as const;
+  far: { sides: 5, top: 0.82, rings: [[0.2, 0.92, 0.2, 0.6], [-1.05, 0.8, 0.85, 1]] },
+};
+/** How open the tip of a tuft and the middle of its underside are. */
+const TUFT_OPEN = { tip: 0.35, end: 1 } as const;
 
 /** A tuft reaches this many lobe radii below its centre at most. */
 const TUFT_DEPTH = 1.9;
 
 /** Upward lean of a tuft's shading normal at full sky light (see addTuft). */
 const TUFT_SKY_LEAN = 0.8;
-/** Share of the sky light a tuft of the far mesh keeps. */
-const TUFT_SKY_FAR = 0.75;
 
 /**
  * One hanging cluster of foliage: rounded on top, widest below the middle, with a skirt whose
  * tips hang to different depths and lean away from the trunk, as the leaves of a eucalyptus
  * hang from the ends of its limbs; flattened and stacked it is a whorl of a young pine. The
  * shading normal is the smooth one of the cluster, leant out from the crown's axis by spec.soft
- * and up by spec.sky: no hard faces.
+ * and up by spec.sky: no hard faces. Both tiers shade and open alike, so a tree keeps its tone
+ * when it changes tier.
  */
 function addTuft(
   soup: Soup,
@@ -417,8 +407,7 @@ function addTuft(
   const ry = lobe.r[1] * grow;
   const rz = lobe.r[2] * grow;
   const open = spec.open ?? 0;
-  // Far away the gaps are closed and the crowns stand against each other: less light gets in.
-  const sky = (spec.sky ?? 0.3) * (detail === 1 ? 1 : TUFT_SKY_FAR);
+  const sky = spec.sky ?? 0.3;
   const away = Math.hypot(ax - crown.x, az - crown.z) || 1;
   const leanX = (ax - crown.x) / away;
   const leanZ = (az - crown.z) / away;
@@ -460,14 +449,14 @@ function addTuft(
     soup.part.push(1, spec.leafy, open * cut);
   };
   const jitter = (k: number): number => hash3(ax + k * 0.37, ay, az - k * 0.21, salt) - 0.5;
-  push(ax + jitter(1) * rx * 0.3, ay + ry, az + jitter(2) * rz * 0.3, shape.rings[0][3]);
+  push(ax + jitter(1) * rx * 0.3, ay + shape.top * ry, az + jitter(2) * rz * 0.3, TUFT_OPEN.tip);
   const turn = jitter(3) * Math.PI * 2;
   shape.rings.forEach(([h, radius, hang, cut], ring) => {
     for (let s = 0; s < sides; s += 1) {
       const a = turn + ((s + ring * 0.5) / sides) * Math.PI * 2;
       const k = 10 + ring * 16 + s;
       // The cap stays round; the skirt is ragged.
-      const rough = spec.rough * (ring === 0 ? 0.5 : 1.3);
+      const rough = spec.rough * (hang === 0 ? 0.5 : 1.3);
       const out = radius * (1 - rough + 2 * rough * (jitter(k) + 0.5));
       const drop = hang * (jitter(k + 100) + 0.5);
       // The lower a vertex hangs, the further it has swung away from the trunk.
@@ -476,10 +465,8 @@ function addTuft(
         ay + (h - drop) * ry, az + Math.sin(a) * out * rz + leanZ * swing * rz, cut);
     }
   });
-  // Near the underside is flat and open; far the cluster ends in one hanging tip, off centre.
-  const tip = detail === 1 ? 0 : 1;
-  push(ax + (leanX * 0.3 + jitter(4) * 0.4) * rx * tip, ay + shape.end * ry,
-    az + (leanZ * 0.3 + jitter(5) * 0.4) * rz * tip, shape.endOpen);
+  // Near the underside is flat and open; far there is none.
+  if (shape.end !== undefined) push(ax, ay + shape.end * ry, az, TUFT_OPEN.end);
   const rings = shape.rings.length;
   const end = base + 1 + rings * sides;
   const last = base + 1 + (rings - 1) * sides;
@@ -491,7 +478,7 @@ function addTuft(
       const down = up + sides;
       soup.index.push(down + s, up + s, down + next, down + next, up + s, up + next);
     }
-    soup.index.push(end, last + s, last + next);
+    if (shape.end !== undefined) soup.index.push(end, last + s, last + next);
   }
 }
 
@@ -567,12 +554,13 @@ export function clumpGeometry(kind: number, variant: number, detail: 0 | 1): Buf
         detail === 0 && spec.farStraight === true);
     }
   }
-  lobes.forEach((lobe, k) => {
+  for (const lobe of lobes) {
     // The small extra lobes of the near mesh stay coarse: they only break up the outline.
-    const salt = kind * 7 + variant * 3 + k;
+    // Salted by its place in the model, so a lobe has the same shape in both tiers.
+    const salt = kind * 7 + variant * 3 + spec.lobes.indexOf(lobe);
     if (lobe.tuft) addTuft(soup, lobe, spec, detail, salt, { x, z, y0, y1 }, aspect);
     else addLobe(soup, lobe, spec, lobe.near ? 0 : detail, salt, { x, z, y0, y1 }, aspect);
-  });
+  }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(soup.position, 3));
   geometry.setAttribute('normal', new Float32BufferAttribute(soup.normal, 3));

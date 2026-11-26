@@ -137,8 +137,12 @@ Round 9 (2026-11-26) brought:
 - **Far terrain trees:** the clumps near the camera are trees with trunks and follow the
   altitude: eucalyptus plantations low, maritime pine above, laurel forest in its cover, tree
   heath towards the summits (medium and high, procedural, no new assets). Eucalyptus has a
-  slender pale trunk and an open crown of hanging clusters in three variants; the young pine
-  is a cone of whorls.
+  slender pale trunk with strips of old bark and an open crown of hanging clusters in two
+  variants; the far mesh keeps the outline, the gaps and the tone of the near one, so a tree
+  does not change shape or brightness when it changes tier. Only eucalyptus uses the shader
+  that cuts foliage; the other kinds draw without discard. The young pine is a cone of
+  whorls. Open: no tree shape beyond the clump radius (200 m medium, 280 m high), and the
+  planes of the nearest crowns still show from below.
 - **Mountain roads and clouds:** steel guard rails on the mountain roads, a low whitewashed
   parapet on the expressway; the cloud deck has no stipple and no saucer puffs from above.
   The tile plan gives up far tiles one by one instead of collapsing; a ride no longer stalls

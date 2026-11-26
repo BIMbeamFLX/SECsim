@@ -1,7 +1,8 @@
 /**
  * Ground clumps near the camera on the distant island: instanced low-poly trees with trunks
  * (laurel, eucalyptus, pine, tree heath), shrubs and boulders, one draw call per model variant
- * and tier (near, far). Re-placed around the camera as it moves and shrunk away towards the
+ * and tier (near, far). Only eucalyptus pays for cut foliage: the other kinds keep a shader
+ * without discard. Re-placed around the camera as it moves and shrunk away towards the
  * edge of the radius, so they never pop; gone once the camera rises clear of the ground.
  */
 import {
@@ -25,7 +26,7 @@ import {
   type ScatterInput,
   warmClumps,
 } from './scatter';
-import { clumpGeometry } from './trees';
+import { clumpGeometry, clumpIsOpen } from './trees';
 
 /**
  * Linear colour ranges per clump kind (see CLUMP): dark, light. Crowns sit a little lighter
@@ -54,6 +55,18 @@ const HOLES_FADE_M = [0.1, 0.3] as const;
  */
 const STREAK = ['3.2', '0.6'] as const;
 const PEEL = ['4.5', '0.55'] as const;
+/**
+ * Single leaves, close by only: frequency (1/m) across and along, how far they move the cut
+ * (share of the gap noise; at 1 they fray every gap and open the closed parts into leaves too)
+ * and the size of a pixel on the crown (metres) over which they fade, so the extra noise sample
+ * is paid for the nearest trees only.
+ */
+const LEAVES = ['17.0', '4.5'] as const;
+const LEAVES_DEPTH = 1.0;
+const LEAVES_FADE_M = [0.05, 0.12] as const;
+/** Strips of old bark: linear colour, and the range of the strip noise over which they end. */
+const PEEL_COLOUR = ['0.11', '0.07', '0.045'] as const;
+const PEEL_EDGE = [0.3, 0.36] as const;
 
 /** Re-place the clumps once the camera has moved this share of the radius. */
 const REPLACE_SHARE = 0.12;
@@ -89,12 +102,70 @@ export interface NearClumps {
   dispose(): void;
 }
 
-/** Shared material of all clump meshes. */
-function clumpMaterial(reach: { value: number }, above: { value: number }): MeshLambertMaterial {
+/**
+ * Looks of the clump material. Solid: closed foliage, plain bark, no discard (laurel, pine, tree
+ * heath, shrub, boulder). Open: foliage cut into hanging streaks and peeling bark (eucalyptus),
+ * the same in both tiers. Back faces stay culled: drawing the inside of the crowns as a second
+ * layer of leaves cost about a third more GPU time on a stand that fills the view.
+ */
+type ClumpLook = 'solid' | 'open';
+
+/**
+ * Tone of solid foliage and rock: leaf clusters (or rock grain) from 3D noise. Defines
+ * clumpNear, clumpA, clumpB, clumpLeaf and vClumpLeafy for the tilt of the normal.
+ */
+const TONE_GLSL = `float clumpFw = length(fwidth(vClumpWorld));
+float clumpNear = 1.0 - smoothstep(0.05, 0.3, clumpFw);
+float vClumpLeafy = vClumpPart.y;
+float clumpScale = mix(0.5, 0.38, vClumpLeafy);
+float clumpA = secNoise3(vClumpWorld / clumpScale + 2.3);
+float clumpB = secNoise3(vClumpWorld / (clumpScale * 2.6) + 7.1);
+float clumpLeaf = clumpA * 0.55 + clumpB * 0.45;`;
+
+const SOLID_GLSL = `${TONE_GLSL}
+diffuseColor.rgb *= mix(1.0, mix(0.75 + 0.5 * clumpLeaf,
+  0.5 + 1.0 * smoothstep(0.2, 0.8, clumpLeaf), vClumpLeafy), clumpNear);`;
+
+/**
+ * Open foliage (aClumpPart.z on a leafy vertex) is cut into hanging streaks, most at the skirt
+ * of a cluster, so the sky, the limbs and the clusters behind show through. Close by every gap
+ * frays into single leaves and the closed parts open into leaves too. The gaps close as a
+ * pixel grows coarse; the tone of thin foliage (lit through, so it varies less than a dense
+ * crown) does not depend on the distance, so a crown keeps its brightness all the way out.
+ * Peeling bark (aClumpPart.z on bark) wears long strips of old brown bark on the pale new one.
+ */
+const OPEN_GLSL = `${TONE_GLSL}
+float clumpOpen = vClumpPart.z * vClumpLeafy * (1.0 - smoothstep(
+  ${HOLES_FADE_M[0].toFixed(2)}, ${HOLES_FADE_M[1].toFixed(2)}, clumpFw));
+float clumpLong = secNoise3(vClumpWorld * mix(
+  vec3(${PEEL[0]}, ${PEEL[1]}, ${PEEL[0]}), vec3(${STREAK[0]}, ${STREAK[1]}, ${STREAK[0]}),
+  vClumpLeafy) + 3.7);
+float clumpCut = clumpLong * 0.62 + clumpA * 0.38;
+float clumpFine = (1.0 - smoothstep(${LEAVES_FADE_M[0].toFixed(3)},
+  ${LEAVES_FADE_M[1].toFixed(3)}, clumpFw)) * vClumpLeafy;
+if (clumpFine > 0.0) {
+  clumpCut += (secNoise3(vClumpWorld * vec3(${LEAVES[0]}, ${LEAVES[1]}, ${LEAVES[0]}) + 5.9) -
+    0.5) * ${LEAVES_DEPTH.toFixed(2)} * clumpFine;
+}
+float clumpStreak = smoothstep(0.3, 0.7, clumpCut);
+if (clumpStreak < ${HOLES.toFixed(2)} * clumpOpen) discard;
+float clumpThin = min(vClumpPart.z * 8.0, 1.0) * vClumpLeafy;
+diffuseColor.rgb *= mix(1.0, 0.8 + 0.4 * clumpStreak, clumpThin * clumpNear);
+float clumpBark = vClumpPart.z * (1.0 - vClumpLeafy) * clumpNear;
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${PEEL_COLOUR.join(', ')}) *
+  (0.8 + 0.4 * clumpA), clumpBark * (1.0 - smoothstep(${PEEL_EDGE[0].toFixed(2)},
+  ${PEEL_EDGE[1].toFixed(2)}, clumpLong)));
+diffuseColor.rgb *= mix(1.0, mix(mix(0.75 + 0.5 * clumpLeaf, 0.9 + 0.2 * clumpLeaf, vClumpPart.z),
+  mix(0.5, 0.78, clumpThin) + mix(1.0, 0.44, clumpThin) * smoothstep(0.2, 0.8, clumpLeaf),
+  vClumpLeafy), clumpNear);`;
+
+/** Material of the clump meshes of one look. */
+function clumpMaterial(reach: { value: number }, above: { value: number },
+  look: ClumpLook): MeshLambertMaterial {
   const material = new MeshLambertMaterial({ vertexColors: true });
   const fog = farFogFragment();
   return extendMaterial(material, {
-    key: 'backdrop-clumps',
+    key: look === 'solid' ? 'backdrop-clumps' : 'backdrop-clumps-open',
     uniforms: { uClumpReach: reach, uClumpAbove: above },
     edit(shader) {
       // Bark keeps its own colour; the instance colour tints foliage and rock only.
@@ -122,13 +193,8 @@ ${shader.vertexShader}`,
   vClumpPart = aClumpPart;
 }`,
       );
-      // Leaf clusters (or rock grain): tone and a tilt of the normal from 3D noise, so a crown
-      // reads as foliage rather than a smooth polyhedron. Fades out where a pixel is coarse.
-      // Open foliage (aClumpPart.z on a leafy vertex) is cut into hanging streaks, most at the
-      // skirt of a cluster, so the sky, the limbs and the clusters behind show through; back
-      // faces are culled, a gap is a real gap. Peeling bark (aClumpPart.z on bark) gets long
-      // streaks along the trunk: strips of old bark on the pale new one.
-      // Thin open foliage lets light through: its tone varies less than that of a dense crown.
+      // Tone and a tilt of the normal from 3D noise, so a crown reads as foliage rather than a
+      // smooth polyhedron. Fades out where a pixel is coarse.
       shader.fragmentShader = insertAfter(
         insertAfter(
           `varying vec3 vClumpWorld;
@@ -136,26 +202,7 @@ varying vec3 vClumpPart;
 ${NOISE_GLSL}
 ${shader.fragmentShader}`,
           'color_fragment',
-          `float clumpFw = length(fwidth(vClumpWorld));
-float clumpNear = 1.0 - smoothstep(0.05, 0.3, clumpFw);
-float vClumpLeafy = vClumpPart.y;
-float clumpScale = mix(0.5, 0.38, vClumpLeafy);
-float clumpA = secNoise3(vClumpWorld / clumpScale + 2.3);
-float clumpB = secNoise3(vClumpWorld / (clumpScale * 2.6) + 7.1);
-float clumpLeaf = clumpA * 0.55 + clumpB * 0.45;
-float clumpOpen = vClumpPart.z * vClumpLeafy * (1.0 - smoothstep(
-  ${HOLES_FADE_M[0].toFixed(2)}, ${HOLES_FADE_M[1].toFixed(2)}, clumpFw));
-float clumpLong = secNoise3(vClumpWorld * mix(vec3(${PEEL[0]}, ${PEEL[1]}, ${PEEL[0]}),
-  vec3(${STREAK[0]}, ${STREAK[1]}, ${STREAK[0]}), vClumpLeafy) + 3.7);
-float clumpStreak = smoothstep(0.3, 0.7, clumpLong * 0.62 + clumpA * 0.38);
-if (clumpStreak < ${HOLES.toFixed(2)} * clumpOpen) discard;
-float clumpThin = min(vClumpPart.z * 8.0, 1.0) * vClumpLeafy;
-diffuseColor.rgb *= mix(1.0, 0.8 + 0.4 * clumpStreak, clumpThin * clumpNear);
-float clumpBark = vClumpPart.z * (1.0 - vClumpLeafy) * clumpNear;
-diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.7, 0.62, 0.55), vec3(1.06),
-  smoothstep(0.2, 0.42, clumpLong)), clumpBark);
-diffuseColor.rgb *= mix(1.0, mix(0.75 + 0.5 * clumpLeaf, mix(0.5, 0.78, clumpThin) +
-  mix(1.0, 0.44, clumpThin) * smoothstep(0.2, 0.8, clumpLeaf), vClumpLeafy), clumpNear);
+          `${look === 'solid' ? SOLID_GLSL : OPEN_GLSL}
 vec3 clumpTilt = (vec3(clumpA, clumpB, 1.0 - clumpA) - 0.5) * mix(0.5, 0.9, vClumpLeafy) *
   clumpNear;`,
         ),
@@ -194,7 +241,10 @@ export function createNearClumps(max: number, scatter: Omit<ScatterInput, 'max'>
   const reach = { value: radius };
   // Height of the camera above the ground under it.
   const above = { value: 0 };
-  const material = clumpMaterial(reach, above);
+  const materials: Record<ClumpLook, MeshLambertMaterial> = {
+    solid: clumpMaterial(reach, above, 'solid'),
+    open: clumpMaterial(reach, above, 'open'),
+  };
   // Batches by [kind][variant][tier]: tier 0 near, 1 far.
   const batches: ClumpBatch[][][] = [];
   const meshes: InstancedMesh[] = [];
@@ -202,9 +252,10 @@ export function createNearClumps(max: number, scatter: Omit<ScatterInput, 'max'>
     const look = CLUMP_LOOK[kind];
     batches[kind] = [];
     for (let variant = 0; variant < look.variants; variant += 1) {
+      const open = clumpIsOpen(kind);
       const pair = ([1, 0] as const).map((detail): ClumpBatch => ({
         mesh: clumpMesh(kind, variant, detail, detail === 1 ? Math.min(DETAIL_MAX, max) : max,
-          material),
+          materials[open ? 'open' : 'solid']),
         round: look.trunk,
       }));
       batches[kind][variant] = pair;
@@ -285,7 +336,7 @@ export function createNearClumps(max: number, scatter: Omit<ScatterInput, 'max'>
     },
     dispose() {
       cache.clear();
-      material.dispose();
+      for (const material of Object.values(materials)) material.dispose();
       for (const mesh of meshes) {
         mesh.geometry.dispose();
         mesh.dispose();
