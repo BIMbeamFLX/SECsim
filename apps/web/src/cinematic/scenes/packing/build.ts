@@ -286,7 +286,8 @@ export function buildBedroom(quality: Quality): BedroomGeometry {
       [mid, win.y0 + high * 0.66, wide, 0.04],
     ];
     for (const [x, y, w, h] of bars) box(satin, [w, h, 0.05], [x, y, fz], frame);
-    box(satin, [0.02, 0.1, 0.03], [mid + 0.06, win.y0 + high * 0.4, fz + 0.035], { color: 0x9a9da3 });
+    box(satin, [0.02, 0.1, 0.03], [mid + 0.06, win.y0 + high * 0.4, fz + 0.035],
+      { color: 0x9a9da3 });
     box(satin, [wide + 0.14, 0.035, 0.13], [mid, win.y0 - 0.0175, backZ + 0.035], frame);
     // Radiator under the sill.
     const iron: Paint = { color: 0xe2e0da, shade: grounded(0.14, 0.5, 0.8) };
@@ -298,7 +299,8 @@ export function buildBedroom(quality: Quality): BedroomGeometry {
       }
       box(satin, [1.0, 0.03, 0.03], [mid, 0.2, backZ + 0.075], iron);
       box(satin, [0.03, 0.2, 0.03], [mid + 0.55, 0.1, backZ + 0.075], iron);
-      satin.add(new CylinderGeometry(0.03, 0.03, 0.06, 10).rotateZ(Math.PI / 2), { color: 0xd0d0cc },
+      satin.add(new CylinderGeometry(0.03, 0.03, 0.06, 10).rotateZ(Math.PI / 2),
+        { color: 0xd0d0cc },
         place(mid + 0.56, 0.62, backZ + 0.075));
     }
     // Outside: the blocks across the street under a dawn sky (unlit, bright in the HDR target).
@@ -307,7 +309,8 @@ export function buildBedroom(quality: Quality): BedroomGeometry {
     // Curtains: the left one half drawn, the right one pushed aside.
     const cloth: Paint = {
       color: 0xb3ab9d,
-      shade: (p, n) => (0.38 + 0.62 * Math.abs(n.z) ** 1.6) * (0.8 + 0.2 * smoothstep(0.1, 0.9, p.y)),
+      shade: (p, n) =>
+        (0.38 + 0.62 * Math.abs(n.z) ** 1.6) * (0.8 + 0.2 * smoothstep(0.1, 0.9, p.y)),
     };
     const curtain = (x0: number, x1: number, waves: number, seed: number): void => {
       const top = win.y1 + 0.15;
@@ -329,7 +332,8 @@ export function buildBedroom(quality: Quality): BedroomGeometry {
     for (const side of [-1, 1]) {
       satin.add(new SphereGeometry(0.022, 8, 6), rod,
         place(mid + (side * (wide + 0.9)) / 2, win.y1 + 0.17, backZ + 0.155));
-      box(satin, [0.02, 0.02, 0.15], [mid + side * (wide / 2 + 0.36), win.y1 + 0.17, backZ + 0.075], rod);
+      box(satin, [0.02, 0.02, 0.15], [mid + side * (wide / 2 + 0.36), win.y1 + 0.17, backZ + 0.075],
+        rod);
     }
   }
 
@@ -343,7 +347,8 @@ export function buildBedroom(quality: Quality): BedroomGeometry {
       }
     }
     for (const sz of [-1, 1]) {
-      box(satin, [2.1, 0.17, 0.035], [0, 0.265, sz * (BED.frameHalfZ - 0.0175)], { ...frame, shade });
+      box(satin, [2.1, 0.17, 0.035], [0, 0.265, sz * (BED.frameHalfZ - 0.0175)],
+        { ...frame, shade });
     }
     box(satin, [0.035, 0.17, 1.43], [BED.frameHalfX - 0.0175, 0.265, 0], { ...frame, shade });
     box(satin, [2.02, 0.02, 1.42], [0, 0.2, 0], { color: 0x1c1a18 });
@@ -351,7 +356,8 @@ export function buildBedroom(quality: Quality): BedroomGeometry {
       veneer());
     box(satin, [0.075, 0.03, 1.6], [-1.085, BED.headboardTopM, 0], wood(2, WOOD_DARK));
     for (const z of [-0.26, 0.26]) {
-      box(satin, [0.004, BED.headboardTopM - 0.24, 0.012], [-1.058, (BED.headboardTopM + 0.2) / 2, z],
+      box(satin, [0.004, BED.headboardTopM - 0.24, 0.012],
+        [-1.058, (BED.headboardTopM + 0.2) / 2, z],
         { color: 0x6c5a45 });
     }
     soft(matte, [BED.halfX * 2, 0.2, BED.halfZ * 2], 0.05, [0, BED_TOP_M - 0.1, 0], {
@@ -373,7 +379,8 @@ export function buildBedroom(quality: Quality): BedroomGeometry {
         const dx = Math.max(Math.abs(x - CASE.x) - CASE.length / 2, 0);
         const dz = Math.max(Math.abs(z - CASE.z) - CASE.depth / 2, 0);
         const free =
-          smoothstep(0, 0.12, Math.hypot(dx, dz)) * smoothstep(DUVET_EDGE_X + 0.02, DUVET_EDGE_X - 0.2, x);
+          smoothstep(0, 0.12, Math.hypot(dx, dz)) *
+          smoothstep(DUVET_EDGE_X + 0.02, DUVET_EDGE_X - 0.2, x);
         out.set(x, BED_TOP_M + 0.004 + (low ? 0 : crease * free), z);
       }),
       {
@@ -406,19 +413,28 @@ export function buildBedroom(quality: Quality): BedroomGeometry {
       const x0 = DUVET_EDGE_X;
       const x1 = 1.17;
       const zHalf = 0.86;
+      // The drop starts just outside the mattress, and low keeps enough rows and columns that
+      // no chord over the drop cuts the mattress corner.
       matte.add(
-        surface(low ? 8 : 20, low ? 14 : 44, (u, w, out) => {
+        surface(low ? 14 : 20, low ? 32 : 44, (u, w, out) => {
           const z = -zHalf + 2 * zHalf * w;
-          const start = x0 + 0.07 * (valueNoise2(z * 2.3, 0.5, 9) - 0.5) + 0.03 * Math.sin(z * 4.1);
+          const start =
+            x0 + 0.07 * (valueNoise2(z * 2.3, 0.5, 9) - 0.5) + 0.03 * Math.sin(z * 4.1);
           const x = start + (x1 - start) * u;
           const edge = smoothstep(0, 0.14, u);
           const roll = 0.06 * Math.exp(-(((u - 0.16) / 0.13) ** 2));
-          const ridge = 0.026 * Math.sin(z * 8.5 + x * 5) + 0.05 * (valueNoise2(x * 7, z * 4.5, 5) - 0.5);
-          const over = smoothstep(BED.halfX - 0.02, BED.halfX + 0.1, x);
-          const side = smoothstep(BED.halfZ - 0.02, BED.halfZ + 0.09, Math.abs(z));
+          const ridge =
+            0.026 * Math.sin(z * 8.5 + x * 5) + 0.05 * (valueNoise2(x * 7, z * 4.5, 5) - 0.5);
+          const over = smoothstep(BED.halfX + 0.01, BED.halfX + 0.13, x);
+          const side = smoothstep(BED.halfZ + 0.01, BED.halfZ + 0.12, Math.abs(z));
           const drop = Math.max(over * (0.2 + 0.1 * (u - 0.8)), side * 0.24);
-          const top = BED_TOP_M + 0.006 + edge * (0.055 + roll + ridge * (1 - 0.6 * Math.max(over, side)));
-          out.set(x + over * 0.012 * Math.sin(z * 11), top - drop, z + side * 0.01 * Math.sin(x * 14));
+          const lift = 0.055 + roll + ridge * (1 - 0.6 * Math.max(over, side));
+          const top = BED_TOP_M + 0.006 + edge * lift;
+          out.set(
+            x + over * 0.012 * Math.sin(z * 11),
+            top - drop,
+            z + side * 0.01 * Math.sin(x * 14),
+          );
         }),
         { tex: DUVET, shade: folds(0.62) },
       );
@@ -444,10 +460,14 @@ export function buildBedroom(quality: Quality): BedroomGeometry {
       // Lining of floor and walls.
       satin.add(new PlaneGeometry(L - 2 * t, D - 2 * t).rotateX(-Math.PI / 2),
         { tex: LINING, shade: () => 0.9 }, place(0, t + 0.002, 0));
-      box(satin, [L - 2 * t, Hc - t - 0.012, 0.003], [0, (Hc + t) / 2 - 0.006, D / 2 - t - 0.0015], lining);
-      box(satin, [L - 2 * t, Hc - t - 0.012, 0.003], [0, (Hc + t) / 2 - 0.006, -D / 2 + t + 0.0015], lining);
-      box(satin, [0.003, Hc - t - 0.012, D - 2 * t], [L / 2 - t - 0.0015, (Hc + t) / 2 - 0.006, 0], lining);
-      box(satin, [0.003, Hc - t - 0.012, D - 2 * t], [-L / 2 + t + 0.0015, (Hc + t) / 2 - 0.006, 0], lining);
+      box(satin, [L - 2 * t, Hc - t - 0.012, 0.003], [0, (Hc + t) / 2 - 0.006, D / 2 - t - 0.0015],
+        lining);
+      box(satin, [L - 2 * t, Hc - t - 0.012, 0.003], [0, (Hc + t) / 2 - 0.006, -D / 2 + t + 0.0015],
+        lining);
+      box(satin, [0.003, Hc - t - 0.012, D - 2 * t], [L / 2 - t - 0.0015, (Hc + t) / 2 - 0.006, 0],
+        lining);
+      box(satin, [0.003, Hc - t - 0.012, D - 2 * t], [-L / 2 + t + 0.0015, (Hc + t) / 2 - 0.006, 0],
+        lining);
       // Ribs of the hard shell, corner guards, the zip along the rim.
       for (const y of [0.075, 0.165]) {
         box(satin, [L + 0.008, 0.014, 0.006], [0, y, D / 2 + 0.002], trim);
@@ -457,7 +477,8 @@ export function buildBedroom(quality: Quality): BedroomGeometry {
       }
       for (const sx of [-1, 1]) {
         for (const sz of [-1, 1]) {
-          soft(satin, [0.04, Hc * 0.94, 0.04], 0.012, [sx * (L / 2 - 0.014), Hc * 0.47, sz * (D / 2 - 0.014)], trim);
+          soft(satin, [0.04, Hc * 0.94, 0.04], 0.012,
+            [sx * (L / 2 - 0.014), Hc * 0.47, sz * (D / 2 - 0.014)], trim);
         }
       }
       const zip: Paint = { color: 0x35363b };
@@ -467,10 +488,12 @@ export function buildBedroom(quality: Quality): BedroomGeometry {
       // Carry handle on the front, wheels at the foot end, the pull handle's housing at the head.
       const grip: Paint = { color: DARK };
       soft(satin, [0.17, 0.024, 0.02], 0.008, [0, Hc * 0.5, D / 2 + 0.02], grip);
-      for (const sx of [-1, 1]) box(satin, [0.02, 0.03, 0.022], [sx * 0.085, Hc * 0.5, D / 2 + 0.011], grip);
+      for (const sx of [-1, 1]) box(satin, [0.02, 0.03, 0.022],
+        [sx * 0.085, Hc * 0.5, D / 2 + 0.011], grip);
       for (const sz of [-1, 1]) {
         box(satin, [0.035, 0.06, 0.05], [L / 2 + 0.012, 0.035, sz * (D / 2 - 0.07)], grip);
-        satin.add(new CylinderGeometry(0.026, 0.026, 0.03, 12).rotateX(Math.PI / 2), { color: 0x1d1e21 },
+        satin.add(new CylinderGeometry(0.026, 0.026, 0.03, 12).rotateX(Math.PI / 2),
+          { color: 0x1d1e21 },
           place(L / 2 + 0.03, 0.03, sz * (D / 2 - 0.07)));
       }
       box(satin, [0.016, 0.03, 0.2], [-L / 2 - 0.008, Hc - 0.04, 0], grip);
@@ -489,11 +512,13 @@ export function buildBedroom(quality: Quality): BedroomGeometry {
     }
     for (const sx of [-1, 1]) {
       for (const sz of [0, 1]) {
-        soft(lid, [0.04, Hl, 0.04], 0.012, [sx * (L / 2 - 0.014), Hl / 2 + 0.002, sz * (D - 0.028) + 0.014], trim);
+        soft(lid, [0.04, Hl, 0.04], 0.012,
+          [sx * (L / 2 - 0.014), Hl / 2 + 0.002, sz * (D - 0.028) + 0.014], trim);
       }
     }
     soft(lid, [0.18, 0.024, 0.04], 0.008, [0, Hl + 0.012, D * 0.84], { color: DARK });
-    for (const sx of [-1, 1]) box(lid, [0.05, 0.032, 0.012], [sx * 0.22, Hl * 0.42, D + 0.005], { color: 0x8d9096 });
+    for (const sx of [-1, 1]) box(lid, [0.05, 0.032, 0.012], [sx * 0.22, Hl * 0.42, D + 0.005],
+      { color: 0x8d9096 });
     // Inside of the lid: a netting divider with a zip and two straps.
     lid.add(new PlaneGeometry(L - 2 * t, D - 2 * t).rotateX(Math.PI / 2), { tex: MESH },
       place(0, 0.01, D / 2));
@@ -529,12 +554,16 @@ export function buildBedroom(quality: Quality): BedroomGeometry {
       box(second, [0.34, 0.022, 0.24], [0.1, 0.101, 0.04], { color: 0x3b3e44 }, 0.18);
       box(second, [0.09, 0.002, 0.09], [0.18, 0.114, 0.08], { color: 0xb9dcae }, 0.38);
       for (let i = 0; i < 6; i += 1) {
-        second.add(new TorusKnotGeometry(0.06, 0.004, low ? 16 : 32, low ? 3 : 5,2 + (i % 3), 3 + (i % 4)),
-          { color: i % 3 === 0 ? 0xf2f2f2 : 0x1d1f22 },
-          place(-0.17 + rng.range(-0.08, 0.08), 0.12 + i * 0.008, 0.03 + rng.range(-0.06, 0.06), i, i * 2));
+        const knot = new TorusKnotGeometry(
+          0.06, 0.004, low ? 16 : 32, low ? 3 : 5, 2 + (i % 3), 3 + (i % 4));
+        const x = -0.17 + rng.range(-0.08, 0.08);
+        const z = 0.03 + rng.range(-0.06, 0.06);
+        second.add(knot, { color: i % 3 === 0 ? 0xf2f2f2 : 0x1d1f22 },
+          place(x, 0.12 + i * 0.008, z, i, i * 2));
       }
       for (let i = 0; i < 5; i += 1) {
-        box(second, [0.06, 0.045, 0.05], [0.27, 0.0825 + i * 0.045, 0.12], { color: 0xf0f0ee }, i * 0.5);
+        box(second, [0.06, 0.045, 0.05], [0.27, 0.0825 + i * 0.045, 0.12], { color: 0xf0f0ee },
+          i * 0.5);
       }
     });
   }
@@ -547,7 +576,8 @@ export function buildBedroom(quality: Quality): BedroomGeometry {
     const shade = grounded(0, 0.4, 0.66);
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
-        box(satin, [0.03, 0.12, 0.03], [cx + sx * 0.18, 0.06, cz + sz * 0.17], { color: WOOD_DARK, shade });
+        box(satin, [0.03, 0.12, 0.03], [cx + sx * 0.18, 0.06, cz + sz * 0.17],
+          { color: WOOD_DARK, shade });
       }
     }
     box(satin, [0.42, 0.38, 0.4], [cx, 0.31, cz], { ...veneer(WOOD_DARK), shade });
@@ -557,8 +587,10 @@ export function buildBedroom(quality: Quality): BedroomGeometry {
     satin.add(new SphereGeometry(0.014, 8, 6), { color: 0x8d9096 }, place(b.x1 + 0.016, 0.4, cz));
     // Lamp: foot, stem and a paper shade that glows.
     const metal: Paint = { color: 0x55524d };
-    satin.add(new CylinderGeometry(0.055, 0.07, 0.025, 14), metal, place(LAMP.x, b.heightM + 0.0125, LAMP.z));
-    satin.add(new CylinderGeometry(0.009, 0.009, 0.22, 8), metal, place(LAMP.x, b.heightM + 0.13, LAMP.z));
+    satin.add(new CylinderGeometry(0.055, 0.07, 0.025, 14), metal,
+      place(LAMP.x, b.heightM + 0.0125, LAMP.z));
+    satin.add(new CylinderGeometry(0.009, 0.009, 0.22, 8), metal,
+      place(LAMP.x, b.heightM + 0.13, LAMP.z));
     glow.add(new CylinderGeometry(0.075, 0.13, 0.17, low ? 10 : 18, 1, true), {
       color: 0xffdcae,
       gain: 1.25,
@@ -572,7 +604,8 @@ export function buildBedroom(quality: Quality): BedroomGeometry {
     const plugZ = b.z0 - 0.09;
     box(satin, [0.03, 0.05, 0.045], [sideX + 0.017, 0.32, plugZ], { color: 0xe9e7e2 });
     for (const y of [0.32, 0.41]) {
-      satin.add(new PlaneGeometry(0.085, 0.085), { tex: SOCKET }, place(sideX + 0.003, y, plugZ, Math.PI / 2));
+      satin.add(new PlaneGeometry(0.085, 0.085), { tex: SOCKET },
+        place(sideX + 0.003, y, plugZ, Math.PI / 2));
     }
     if (!low) {
       const cable = new CatmullRomCurve3([
@@ -586,11 +619,14 @@ export function buildBedroom(quality: Quality): BedroomGeometry {
       satin.add(new TubeGeometry(cable, 20, 0.0035, 5, false), { color: 0xe4e2de });
     }
     // Alarm clock and last night's book.
-    box(satin, [0.05, 0.056, 0.115], [cx - 0.1, b.heightM + 0.028, cz + 0.12], { color: 0x1b1c1f }, -0.45);
+    box(satin, [0.05, 0.056, 0.115], [cx - 0.1, b.heightM + 0.028, cz + 0.12], { color: 0x1b1c1f },
+      -0.45);
     glow.add(new PlaneGeometry(0.1, 0.046), { tex: CLOCK, gain: 1.5 },
       place(cx - 0.1 + 0.0235, b.heightM + 0.028, cz + 0.12 + 0.0115, Math.PI / 2 - 0.45));
-    soft(satin, [0.13, 0.026, 0.19], 0.004, [cx + 0.08, b.heightM + 0.013, cz + 0.1], { color: 0x4b6f78 }, 0.25);
-    box(satin, [0.124, 0.02, 0.184], [cx + 0.082, b.heightM + 0.013, cz + 0.1], { color: 0xe8e4d8 }, 0.25);
+    soft(satin, [0.13, 0.026, 0.19], 0.004, [cx + 0.08, b.heightM + 0.013, cz + 0.1],
+      { color: 0x4b6f78 }, 0.25);
+    box(satin, [0.124, 0.02, 0.184], [cx + 0.082, b.heightM + 0.013, cz + 0.1], { color: 0xe8e4d8 },
+      0.25);
   }
 
   // --- Head wall: two posters over the bed, a shelf of books over the bedside table.
@@ -601,7 +637,8 @@ export function buildBedroom(quality: Quality): BedroomGeometry {
     matte.add(new PlaneGeometry(0.4, 0.566), { tex: POSTER_MOON, shade: () => 0.96 },
       place(x, 1.58, -0.03, Math.PI / 2, 0, -0.03));
     const tape: Paint = { color: 0xe9e2cc };
-    for (const [y, z, roll] of [[1.81, -1.05, 0.7], [1.83, -0.29, -0.7], [1.27, -1.06, -0.7], [1.28, -0.28, 0.7], [1.86, -0.03, 0]] as const) {
+    for (const [y, z, roll] of [[1.81, -1.05, 0.7], [1.83, -0.29, -0.7], [1.27, -1.06, -0.7],
+      [1.28, -0.28, 0.7], [1.86, -0.03, 0]] as const) {
       matte.add(new PlaneGeometry(0.06, 0.022), tape, place(x + 0.001, y, z, Math.PI / 2, 0, roll));
     }
     const shelfY = 1.5;
@@ -618,21 +655,26 @@ export function buildBedroom(quality: Quality): BedroomGeometry {
       const tall = rng.range(0.17, 0.24);
       const deep = rng.range(0.12, 0.15);
       const lean = i === books - 1 ? 0.22 : 0;
-      box(satin, [deep, tall, thick], [sideX + 0.02 + deep / 2, shelfY + 0.0125 + tall / 2 - lean * 0.02, z + thick / 2 + lean * 0.03],
+      box(satin, [deep, tall, thick],
+        [sideX + 0.02 + deep / 2, shelfY + 0.0125 + tall / 2 - lean * 0.02,
+        z + thick / 2 + lean * 0.03],
         { color: spines[i % spines.length] }, 0, lean);
       z += thick + 0.003;
     }
     // A plant that has seen better days, and a small frame.
-    satin.add(new CylinderGeometry(0.055, 0.042, 0.09, 12), { color: 0xc9cdd0 }, place(sideX + 0.1, shelfY + 0.0575, 1.0));
+    satin.add(new CylinderGeometry(0.055, 0.042, 0.09, 12), { color: 0xc9cdd0 },
+      place(sideX + 0.1, shelfY + 0.0575, 1.0));
     const leaf: Paint = { color: 0x5f7a52, shade: folds(0.6) };
     for (let i = 0; i < (low ? 3 : 7); i += 1) {
       const a = (i / 7) * Math.PI * 2;
       const droop = 0.9 + 0.35 * ((i * 37) % 5) / 5;
       matte.add(new SphereGeometry(1, 6, 4), leaf,
-        place(sideX + 0.1 + Math.sin(a) * 0.045, shelfY + 0.14, 1.0 + Math.cos(a) * 0.045, a, droop, 0, [0.022, 0.085, 0.008]));
+        place(sideX + 0.1 + Math.sin(a) * 0.045, shelfY + 0.14, 1.0 + Math.cos(a) * 0.045,
+          a, droop, 0, [0.022, 0.085, 0.008]));
     }
     box(satin, [0.014, 0.13, 0.1], [sideX + 0.05, shelfY + 0.077, 1.18], { color: DARK }, 0.25);
-    box(satin, [0.002, 0.1, 0.07], [sideX + 0.058, shelfY + 0.077, 1.182], { color: 0xb8c4c8 }, 0.25);
+    box(satin, [0.002, 0.1, 0.07], [sideX + 0.058, shelfY + 0.077, 1.182], { color: 0xb8c4c8 },
+      0.25);
   }
 
   // --- Wardrobe on the head wall: two doors (one ajar), handles, a moving box on top.
@@ -643,14 +685,19 @@ export function buildBedroom(quality: Quality): BedroomGeometry {
     const cz = (w.z0 + w.z1) / 2;
     const shade = grounded(0, 0.5, 0.74);
     const paint = (): Paint => ({ ...veneer(0xd3cec3, true), shade });
-    box(satin, [deep - 0.03, w.heightM - 0.06, span], [w.x0 + (deep - 0.03) / 2, 0.06 + (w.heightM - 0.06) / 2, cz], paint());
-    box(satin, [deep - 0.08, 0.06, span - 0.04], [w.x0 + (deep - 0.08) / 2, 0.03, cz], { color: 0x34322f });
-    box(satin, [0.004, w.heightM - 0.08, span - 0.02], [w.x1 - 0.031, 0.06 + (w.heightM - 0.06) / 2, cz], { color: 0x2a2826 });
+    box(satin, [deep - 0.03, w.heightM - 0.06, span],
+      [w.x0 + (deep - 0.03) / 2, 0.06 + (w.heightM - 0.06) / 2, cz], paint());
+    box(satin, [deep - 0.08, 0.06, span - 0.04], [w.x0 + (deep - 0.08) / 2, 0.03, cz],
+      { color: 0x34322f });
+    box(satin, [0.004, w.heightM - 0.08, span - 0.02],
+      [w.x1 - 0.031, 0.06 + (w.heightM - 0.06) / 2, cz], { color: 0x2a2826 });
     const doorZ = span / 2 - 0.004;
     const door = (hingeZ: number, dir: 1 | -1, ajar: number): void => {
       satin.within(place(w.x1 - 0.028, 0, hingeZ, dir * ajar), () => {
-        box(satin, [0.024, w.heightM - 0.1, doorZ], [0.012, 0.07 + (w.heightM - 0.1) / 2, (dir * doorZ) / 2], paint());
-        soft(satin, [0.02, 0.18, 0.014], 0.005, [0.036, 1.05, dir * (doorZ - 0.05)], { color: 0x8d9096 });
+        box(satin, [0.024, w.heightM - 0.1, doorZ],
+          [0.012, 0.07 + (w.heightM - 0.1) / 2, (dir * doorZ) / 2], paint());
+        soft(satin, [0.02, 0.18, 0.014], 0.005, [0.036, 1.05, dir * (doorZ - 0.05)],
+          { color: 0x8d9096 });
       });
     };
     door(w.z0, 1, 0.16);
@@ -670,16 +717,20 @@ export function buildBedroom(quality: Quality): BedroomGeometry {
           const sleeve = Math.abs(across) > 0.72 ? 1 : 0;
           const length = sleeve ? 0.34 : 0.72;
           const wave = 0.012 * Math.sin(u * 13 + v * 3) * v;
-          out.set(0.05 + 0.014 * (1 - Math.abs(across)) + wave, w.heightM - 0.17 - shoulder - length * v,
+          out.set(0.05 + 0.014 * (1 - Math.abs(across)) + wave,
+            w.heightM - 0.17 - shoulder - length * v,
             0.24 + across * (0.21 + 0.03 * v));
         }),
         { color: 0xa9bfd6, shade: (_p, n) => 0.6 + 0.4 * Math.abs(n.x) ** 0.7 },
       );
     });
-    box(matte, [0.44, 0.27, 0.5], [w.x0 + 0.3, w.heightM + 0.135, cz - 0.16], { color: CARDBOARD, shade: folds(0.8) }, 0.12);
-    box(matte, [0.445, 0.004, 0.06], [w.x0 + 0.3, w.heightM + 0.272, cz - 0.16], { color: 0xcfc3a6 }, 0.12);
+    box(matte, [0.44, 0.27, 0.5], [w.x0 + 0.3, w.heightM + 0.135, cz - 0.16],
+      { color: CARDBOARD, shade: folds(0.8) }, 0.12);
+    box(matte, [0.445, 0.004, 0.06], [w.x0 + 0.3, w.heightM + 0.272, cz - 0.16],
+      { color: 0xcfc3a6 }, 0.12);
     if (!low) {
-      box(matte, [0.3, 0.16, 0.34], [w.x0 + 0.26, w.heightM + 0.08, cz + 0.3], { color: 0x9d886c, shade: folds(0.8) }, -0.2);
+      box(matte, [0.3, 0.16, 0.34], [w.x0 + 0.26, w.heightM + 0.08, cz + 0.3],
+        { color: 0x9d886c, shade: folds(0.8) }, -0.2);
     }
   }
 
@@ -691,7 +742,8 @@ export function buildBedroom(quality: Quality): BedroomGeometry {
     const top = d.heightM;
     box(satin, [d.x1 - d.x0, 0.03, d.z1 - d.z0], [cx, top - 0.015, cz], veneer(0xbfae95));
     const leg: Paint = { color: 0x303236, shade: grounded(0, 0.4, 0.6) };
-    for (const z of [d.z0 + 0.04, d.z1 - 0.04]) box(satin, [0.04, top - 0.03, 0.04], [d.x0 + 0.04, (top - 0.03) / 2, z], leg);
+    for (const z of [d.z0 + 0.04, d.z1 - 0.04]) box(satin, [0.04, top - 0.03, 0.04],
+      [d.x0 + 0.04, (top - 0.03) / 2, z], leg);
     box(satin, [0.04, 0.04, d.z1 - d.z0 - 0.08], [d.x0 + 0.04, 0.12, cz], leg);
     box(satin, [0.38, top - 0.05, d.z1 - d.z0 - 0.04], [d.x1 - 0.2, (top - 0.05) / 2 + 0.01, cz],
       { ...veneer(0xcbc6bb, true), shade: grounded(0, 0.4, 0.66) });
@@ -703,31 +755,42 @@ export function buildBedroom(quality: Quality): BedroomGeometry {
     const laptop = place(cx - 0.14, top, cz - 0.02, 0.22);
     satin.within(laptop, () => {
       box(satin, [0.33, 0.016, 0.23], [0, 0.008, 0], { color: 0x4a4c52 });
-      satin.add(new PlaneGeometry(0.31, 0.21).rotateX(-Math.PI / 2), { tex: KEYS }, place(0, 0.0165, 0));
+      satin.add(new PlaneGeometry(0.31, 0.21).rotateX(-Math.PI / 2), { tex: KEYS },
+        place(0, 0.0165, 0));
       satin.within(place(0, 0.016, -0.115, 0, -0.32), () => {
         box(satin, [0.33, 0.215, 0.008], [0, 0.1075, 0], { color: 0x4a4c52 });
       });
     });
     glow.within(laptop, () => {
       glow.within(place(0, 0.016, -0.115, 0, -0.32), () => {
-        glow.add(new PlaneGeometry(0.31, 0.192), { tex: SCREEN, gain: 1.25 }, place(0, 0.108, 0.0045));
+        glow.add(new PlaneGeometry(0.31, 0.192), { tex: SCREEN, gain: 1.25 },
+          place(0, 0.108, 0.0045));
       });
     });
     // Mug with yesterday's coffee.
     const mug = place(cx + 0.2, top, cz + 0.1);
     satin.within(mug, () => {
-      satin.add(new CylinderGeometry(0.04, 0.036, 0.095, low ? 8 : 14), { color: 0xe6e3dc }, place(0, 0.0475, 0));
-      satin.add(new CylinderGeometry(0.0408, 0.0395, 0.022, low ? 8 : 14), { color: 0x4f7f86 }, place(0, 0.05, 0));
-      satin.add(new CircleGeometry(0.034, 12).rotateX(-Math.PI / 2), { color: 0x2a1c12 }, place(0, 0.088, 0));
-      satin.add(new TorusGeometry(0.026, 0.007, 5, 10, Math.PI), { color: 0xe6e3dc }, place(0.04, 0.05, 0, 0, 0, -Math.PI / 2));
+      satin.add(new CylinderGeometry(0.04, 0.036, 0.095, low ? 8 : 14), { color: 0xe6e3dc },
+        place(0, 0.0475, 0));
+      satin.add(new CylinderGeometry(0.0408, 0.0395, 0.022, low ? 8 : 14), { color: 0x4f7f86 },
+        place(0, 0.05, 0));
+      satin.add(new CircleGeometry(0.034, 12).rotateX(-Math.PI / 2), { color: 0x2a1c12 },
+        place(0, 0.088, 0));
+      satin.add(new TorusGeometry(0.026, 0.007, 5, 10, Math.PI), { color: 0xe6e3dc },
+        place(0.04, 0.05, 0, 0, 0, -Math.PI / 2));
     });
     // Papers, a note, a pen cup, the desk lamp (off).
-    box(satin, [0.21, 0.012, 0.297], [d.x1 - 0.2, top + 0.006, cz - 0.04], { color: 0xecebe6 }, 0.2);
-    box(satin, [0.21, 0.002, 0.297], [d.x1 - 0.19, top + 0.013, cz - 0.03], { color: 0xf5f4ef }, 0.32);
-    box(satin, [0.076, 0.002, 0.076], [cx + 0.02, top + 0.001, cz + 0.17], { color: 0xb9dcae }, 0.2);
+    box(satin, [0.21, 0.012, 0.297], [d.x1 - 0.2, top + 0.006, cz - 0.04], { color: 0xecebe6 },
+      0.2);
+    box(satin, [0.21, 0.002, 0.297], [d.x1 - 0.19, top + 0.013, cz - 0.03], { color: 0xf5f4ef },
+      0.32);
+    box(satin, [0.076, 0.002, 0.076], [cx + 0.02, top + 0.001, cz + 0.17], { color: 0xb9dcae },
+      0.2);
     if (!low) {
-      satin.add(new CylinderGeometry(0.036, 0.032, 0.1, 10), { color: 0x3b3e44 }, place(d.x0 + 0.1, top + 0.05, d.z0 + 0.12));
-      for (const [dx, dz, tilt, color] of [[0.01, 0, 0.12, 0x2d3a55], [-0.012, 0.01, -0.15, 0xd9d2c0], [0, -0.012, 0.05, 0x6e2b4a]] as const) {
+      satin.add(new CylinderGeometry(0.036, 0.032, 0.1, 10), { color: 0x3b3e44 },
+        place(d.x0 + 0.1, top + 0.05, d.z0 + 0.12));
+      for (const [dx, dz, tilt, color] of [[0.01, 0, 0.12, 0x2d3a55],
+        [-0.012, 0.01, -0.15, 0xd9d2c0], [0, -0.012, 0.05, 0x6e2b4a]] as const) {
         satin.add(new CylinderGeometry(0.004, 0.004, 0.15, 5), { color },
           place(d.x0 + 0.1 + dx, top + 0.1, d.z0 + 0.12 + dz, 0, tilt, tilt));
       }
@@ -737,13 +800,17 @@ export function buildBedroom(quality: Quality): BedroomGeometry {
       satin.add(new CylinderGeometry(0.065, 0.07, 0.02, 14), lamp, place(lx, top + 0.01, lz));
       box(satin, [0.014, 0.3, 0.014], [lx - 0.05, top + 0.16, lz], lamp, 0, 0, 0.35);
       box(satin, [0.014, 0.28, 0.014], [lx - 0.2, top + 0.34, lz], lamp, 0, 0, 1.15);
-      satin.add(new CylinderGeometry(0.03, 0.07, 0.1, 12, 1, false), lamp, place(lx - 0.34, top + 0.37, lz + 0.01, 0, 0, 0.5));
+      satin.add(new CylinderGeometry(0.03, 0.07, 0.1, 12, 1, false), lamp,
+        place(lx - 0.34, top + 0.37, lz + 0.01, 0, 0, 0.5));
       // Power strip on the floor under the desk, its lead to the wall.
-      box(satin, [0.3, 0.04, 0.06], [d.x0 + 0.4, 0.02, d.z0 + 0.12], { color: 0xe4e2de, shade: () => 0.7 });
-      box(satin, [0.02, 0.006, 0.02], [d.x0 + 0.28, 0.042, d.z0 + 0.12], { color: 0xb53a44, shade: () => 0.8 });
+      box(satin, [0.3, 0.04, 0.06], [d.x0 + 0.4, 0.02, d.z0 + 0.12],
+        { color: 0xe4e2de, shade: () => 0.7 });
+      box(satin, [0.02, 0.006, 0.02], [d.x0 + 0.28, 0.042, d.z0 + 0.12],
+        { color: 0xb53a44, shade: () => 0.8 });
     }
     // Wall above the desk: calendar with the days crossed out, pin board with postcards.
-    matte.add(new PlaneGeometry(0.3, 0.4), { tex: CALENDAR }, place(d.x0 + 0.2, 1.5, backZ + 0.005, 0, 0, -0.02));
+    matte.add(new PlaneGeometry(0.3, 0.4), { tex: CALENDAR },
+      place(d.x0 + 0.2, 1.5, backZ + 0.005, 0, 0, -0.02));
     box(satin, [0.66, 0.5, 0.012], [cx + 0.2, 1.46, backZ + 0.006], wood(0, WOOD_DARK));
     matte.add(new PlaneGeometry(0.62, 0.46), { tex: CORK }, place(cx + 0.2, 1.46, backZ + 0.0125));
     const pinned: readonly (readonly [number, number, number])[] = [
@@ -754,10 +821,13 @@ export function buildBedroom(quality: Quality): BedroomGeometry {
     pinned.forEach(([dx, dy, roll], i) => {
       const card = CARDS[i];
       if (!card) return;
-      matte.add(new PlaneGeometry(0.2, 0.142), { tex: card }, place(cx + 0.2 + dx, 1.46 + dy, backZ + 0.0145, 0, 0, roll));
+      matte.add(new PlaneGeometry(0.2, 0.142), { tex: card },
+        place(cx + 0.2 + dx, 1.46 + dy, backZ + 0.0145, 0, 0, roll));
     });
-    for (const [dx, dy, color] of [[-0.2, -0.12, 0xb9dcae], [0.22, -0.1, 0xe6c3d0], [0.24, -0.02, 0xbcd3e6]] as const) {
-      matte.add(new PlaneGeometry(0.075, 0.075), { color }, place(cx + 0.2 + dx, 1.46 + dy, backZ + 0.0145, 0, 0, dx));
+    for (const [dx, dy, color] of [[-0.2, -0.12, 0xb9dcae], [0.22, -0.1, 0xe6c3d0],
+      [0.24, -0.02, 0xbcd3e6]] as const) {
+      matte.add(new PlaneGeometry(0.075, 0.075), { color },
+        place(cx + 0.2 + dx, 1.46 + dy, backZ + 0.0145, 0, 0, dx));
     }
   }
 
@@ -786,7 +856,8 @@ export function buildBedroom(quality: Quality): BedroomGeometry {
       ];
       let y = 0.47;
       for (const [color, thick, turn] of stack) {
-        soft(matte, [0.3, thick, 0.25], Math.min(0.012, thick / 2.2), [0.01, y + thick / 2, 0.02], { color, shade: folds(0.7) }, turn);
+        soft(matte, [0.3, thick, 0.25], Math.min(0.012, thick / 2.2), [0.01, y + thick / 2, 0.02],
+          { color, shade: folds(0.7) }, turn);
         y += thick;
       }
       if (!low) {
@@ -803,7 +874,8 @@ export function buildBedroom(quality: Quality): BedroomGeometry {
           const front = w < 0.5 ? 1 : -1;
           const hang = w < 0.42 ? (0.42 - w) / 0.42 : w > 0.58 ? (w - 0.58) / 0.42 : 0;
           const wave = 0.012 * Math.sin(u * 9 + w * 4) * hang;
-          const z = -0.19 + (w < 0.42 ? 0.022 : w > 0.58 ? -0.022 : 0.022 * Math.cos(arc * Math.PI));
+          const lap = w < 0.42 ? 0.022 : w > 0.58 ? -0.022 : 0.022 * Math.cos(arc * Math.PI);
+          const z = -0.19 + lap;
           const y0 = 0.86 + 0.022 * Math.sin(arc * Math.PI) - hang * (front > 0 ? 0.3 : 0.38);
           out.set(across * (1 + 0.08 * hang), y0, z + front * (0.012 * hang + wave));
         }),
@@ -817,22 +889,30 @@ export function buildBedroom(quality: Quality): BedroomGeometry {
     const r = FURNITURE.rug;
     const cx = (r.x0 + r.x1) / 2;
     const cz = (r.z0 + r.z1) / 2;
-    box(matte, [r.x1 - r.x0, r.heightM - 0.001, r.z1 - r.z0], [cx, (r.heightM - 0.001) / 2, cz], { color: 0x6e6a66 });
-    matte.add(new PlaneGeometry(r.x1 - r.x0, r.z1 - r.z0, low ? 1 : 6, low ? 1 : 4).rotateX(-Math.PI / 2),
-      { tex: RUG, shade: (p) => 0.75 + 0.25 * smoothstep(0, 0.3, p.z - BED.frameHalfZ) }, place(cx, r.heightM, cz));
+    box(matte, [r.x1 - r.x0, r.heightM - 0.001, r.z1 - r.z0], [cx, (r.heightM - 0.001) / 2, cz],
+      { color: 0x6e6a66 });
+    const rug = new PlaneGeometry(r.x1 - r.x0, r.z1 - r.z0, low ? 1 : 6, low ? 1 : 4);
+    matte.add(rug.rotateX(-Math.PI / 2),
+      { tex: RUG, shade: (p) => 0.75 + 0.25 * smoothstep(0, 0.3, p.z - BED.frameHalfZ) },
+      place(cx, r.heightM, cz));
     if (!low) {
       for (const [x, z, yaw] of [[-0.36, 1.02, 0.25], [-0.2, 1.06, 0.1]] as const) {
         soft(matte, [0.1, 0.03, 0.26], 0.012, [x, r.heightM + 0.015, z], { color: 0x55606e }, yaw);
-        soft(matte, [0.104, 0.05, 0.14], 0.02, [x + Math.sin(yaw) * -0.055, r.heightM + 0.036, z - Math.cos(yaw) * 0.055], { color: 0x4a5461, shade: folds(0.7) }, yaw);
+        soft(matte, [0.104, 0.05, 0.14], 0.02,
+          [x + Math.sin(yaw) * -0.055, r.heightM + 0.036, z - Math.cos(yaw) * 0.055],
+          { color: 0x4a5461, shade: folds(0.7) }, yaw);
       }
     }
     const pack = place(0.72, 0, 0.9, 0.12, -0.2);
     matte.within(pack, () => {
-      soft(matte, [0.3, 0.44, 0.17], 0.05, [0, 0.22, 0], { color: 0x3f4652, shade: grounded(0, 0.3, 0.7) });
-      soft(matte, [0.23, 0.2, 0.06], 0.025, [0, 0.15, 0.1], { color: 0x383e49, shade: grounded(0, 0.3, 0.7) });
+      soft(matte, [0.3, 0.44, 0.17], 0.05, [0, 0.22, 0],
+        { color: 0x3f4652, shade: grounded(0, 0.3, 0.7) });
+      soft(matte, [0.23, 0.2, 0.06], 0.025, [0, 0.15, 0.1],
+        { color: 0x383e49, shade: grounded(0, 0.3, 0.7) });
       box(matte, [0.24, 0.006, 0.01], [0, 0.26, 0.13], { color: 0x1d2330 });
       if (!low) {
-        matte.add(new TorusGeometry(0.04, 0.008, 5, 10, Math.PI), { color: 0x1d2330 }, place(0, 0.44, 0));
+        matte.add(new TorusGeometry(0.04, 0.008, 5, 10, Math.PI), { color: 0x1d2330 },
+          place(0, 0.44, 0));
       }
     });
   }

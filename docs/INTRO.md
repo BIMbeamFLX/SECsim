@@ -532,7 +532,7 @@ asset file but the player figure of `mg2r`.
 
   | Tier | Set alone | `mg2r` with the figure | Triangles built (all layers) |
   | --- | --- | --- | --- |
-  | low | 5 calls, 3 529 triangles | 10 calls, 17 598 | 4 548 (no shadow map) |
+  | low | 5 calls, 4 201 triangles | 10 calls, 18 270 | 5 220 (no shadow map) |
   | medium | 8 calls, 25 045 | 18 calls, 53 183 | 15 004 |
   | high | 8 calls, 25 045 | 18 calls, 53 183 | 15 004 (2048 shadow map) |
 
@@ -569,18 +569,24 @@ asset file but the player figure of `mg2r`.
 - **Accept:** First frame grey with an orange suitcase; last frame identical to `s10`; no frame
   brighter than the real picture plus the rim.
 
-#### `s10` One laptop · 1:36 · 3.5 s · packing (studio)
+#### `s10` One laptop · 1:36 · 4.2 s · packing (studio)
 
-- **Picture:** New page, night. Top-down on the bed and the open suitcase (existing packing camera, shots.ts:207). The orange suitcase is the only saturated colour (keepOrange, S 0.1).
+- **Picture:** Real 3D in the game look, before sunrise. The camera starts at the door
+  (`BEDROOM_NEAR`, the last frame of `t10`), rounds to the foot of the bed by 1.5 s and cranes
+  straight up to the top view `PACKING_TOP` by 3.4 s: bed, the open orange case, the duvet at the
+  foot, rug edge and floor. Full colour; the orange case is the strongest colour in the room.
 - **Text** (key, kind, speaker: verbatim):
   - `pack.s10.cap` CAPTION: "Bring a laptop, it said. One laptop."
-- **Timing:** text needs 3.4 s of 3.5 s.
+- **Timing:** text needs 3.4 s of 4.2 s.
 - **Sound:** Bed 'none', a clock ticks somewhere in the flat.
 - **Teaches:** Self-irony starts.
 - **Bridge:** 'Bring a laptop and an opinion.' (s08) → the packing list.
 - **Out:** The frame glows orange: the panel becomes playable.
-- **Build:** packing.ts: keepOrange true, saturation 0.1; the props hide while mg2 draws them.
-- **Accept:** Suitcase orange, everything else grey; caption readable.
+- **Build:** shots.ts camera keys; the set is `scenes/packing/` (see "The bedroom set" above).
+  `saturation` and `keepOrange` on the shot only act in the comic pass, which is off after the
+  drain of `t10`. The case stays empty (`packingPose`) so the 2D pieces of `mg2` fill it.
+- **Accept:** Real 3D in full colour, no grey; last frame equal to the top view of `mg2`;
+  caption readable.
 
 #### `mg2` PACK! (play) · 1:39 · max 10 s, typical 8 s · packing (frozen panel) + 2D
 
@@ -1619,10 +1625,10 @@ Open after this round:
 - The zine pages (`z0` to `z6`) and the seat pocket stay printed pages over the blurred cabin.
   They are paper in the story; a 3D zine in the player's hands would need a model and a page
   shader.
-- Bedroom and cabin are still the intro's studio sets drawn by its own renderer: same tone
-  curve, sun, shadows and simple textures as the world, but not the game's sky, fog or post
-  chain, and passengers are simple busts. Better interiors are an asset task (Meshy later, per
-  `CLAUDE.md`).
+- The cabin is still a studio set drawn by the intro's own renderer: same tone curve, sun,
+  shadows and simple textures as the world, but not the game's sky, fog or post chain, and
+  passengers are simple busts. The bedroom became a built room in round 15 (see "The bedroom
+  set" in chapter 2); it is still drawn by the intro's renderer, not the game's post chain.
 - The speakers have no balloons any more: who speaks is the name tag in the subtitle box. Lip or
   head motion on the speaking figure would help in the cabin, where both hoods look alike.
 - `s26b` to `s27` is a camera cut inside the same look (film camera to follow camera); a

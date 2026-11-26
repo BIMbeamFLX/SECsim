@@ -11,6 +11,7 @@ import {
   floorOcclusion,
   LID_HEIGHT_M,
   PACKING_BUDGET,
+  packingPose,
   sheetOcclusion,
   topViewHalf,
   wallOcclusion,
@@ -66,6 +67,14 @@ describe('bedroom set geometry', () => {
       const budget = PACKING_BUDGET[quality];
       expect(triangles, quality).toBeLessThanOrEqual(budget.triangles);
       expect(calls, quality).toBeLessThanOrEqual(budget.calls);
+    }
+  });
+
+  it('presses the lid fully shut while the player sits on the case', () => {
+    for (const t of [0.2, 0.4, 1.6, 2.6]) {
+      const pose = packingPose('mg2r', t);
+      expect(pose.sitting, `${t}`).toBe(true);
+      expect(pose.lid, `${t}`).toBe(0);
     }
   });
 

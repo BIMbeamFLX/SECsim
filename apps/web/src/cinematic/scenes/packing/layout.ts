@@ -122,8 +122,9 @@ export function packingPose(shotId: string, t: number): PackingPose {
     return { lid: LID_BY_CUT[0], items: -1, sitting: false, taped: false };
   }
   if (shotId === 'mg2r') {
-    // KA-CHUNK! at 0.2 s: the player drops onto the lid; the tape goes round at 1.2 s.
-    const closed = t >= 0.2 ? Math.PI * 0.025 : LID_BY_CUT[2];
+    // KA-CHUNK! at 0.2 s: the player drops onto the lid and presses it shut; the tape goes
+    // round at 1.2 s.
+    const closed = t >= 0.2 ? 0 : LID_BY_CUT[2];
     return { lid: closed, items: -1, sitting: t >= 0.2, taped: t >= 1.2 };
   }
   const cut = packingCut(t);
