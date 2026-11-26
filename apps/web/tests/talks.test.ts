@@ -1,0 +1,335 @@
+import { describe, expect, it } from 'vitest';
+import {
+  currentLine,
+  emptyTalksSave,
+  isChoice,
+  linesOf,
+  nextTalk,
+  offerAt,
+  openChoice,
+  parseTalksSave,
+  poolFor,
+  reduceTalk,
+  replayTalk,
+  screenOf,
+  startTalk,
+  type TalkAction,
+  type TalkState,
+} from '../src/talks/engine';
+import {
+  type Beat,
+  type LineBeat,
+  MAPSKY_LINES,
+  MAPSKY_NPC,
+  MAPSKY_POOLS,
+  type PoolId,
+  poolLines,
+  TALK_ORDER,
+  TALKS,
+  type TalkId,
+  TRIGGERS,
+  UI,
+} from '../src/talks/mapsky.data';
+
+/** Every line beat of a talk, choice answers included, plus the skip card. */
+function talkLines(id: TalkId): LineBeat[] {
+  const out: LineBeat[] = [];
+  const walk = (beats: readonly Beat[]): void => {
+    for (const beat of beats) {
+      if ('choice' in beat) for (const option of beat.choice.options) walk(option.beats);
+      else out.push(beat);
+    }
+  };
+  for (const slide of TALKS[id].slides) walk(slide.beats);
+  out.push(...TALKS[id].best);
+  return out;
+}
+
+/** Every human-readable string of the data file. */
+function allStrings(): string[] {
+  const out: string[] = [];
+  const add = (value: unknown): void => {
+    if (typeof value === 'string') out.push(value);
+    else if (Array.isArray(value)) for (const item of value) add(item);
+    else if (value && typeof value === 'object') for (const item of Object.values(value)) add(item);
+  };
+  add(TALKS);
+  add(MAPSKY_LINES);
+  add(UI);
+  add(MAPSKY_NPC.name);
+  return out;
+}
+
+const RUSSIAN = /\b(nu|davai|konechno)\b/gi;
+
+describe('Mapsky data', () => {
+  it('has the pitch with 8 slides and the talk with 10', () => {
+    expect(TALKS.pitch.slides).toHaveLength(8);
+    expect(TALKS.money.slides).toHaveLength(10);
+    expect(TALKS.money.slides[0].screen.sub).toBe('Maps and Money');
+    for (const id of TALK_ORDER) {
+      expect(TALKS[id].id).toBe(id);
+      expect(TALKS[id].best).toHaveLength(3);
+      for (const slide of TALKS[id].slides) expect(slide.beats.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('has 25 daily lines with unique ids and known triggers', () => {
+    expect(MAPSKY_LINES).toHaveLength(25);
+    expect(new Set(MAPSKY_LINES.map((line) => line.id)).size).toBe(25);
+    for (const line of MAPSKY_LINES) expect(TRIGGERS).toContain(line.trigger);
+  });
+
+  it('resolves every pool id to a wired line', () => {
+    for (const pool of Object.keys(MAPSKY_POOLS) as PoolId[]) {
+      for (const id of MAPSKY_POOLS[pool]) {
+        const line = MAPSKY_LINES.find((item) => item.id === id);
+        expect(line, `${pool}:${id}`).toBeDefined();
+        expect(line?.wired).toBe('talk');
+      }
+      expect(poolLines(pool)).toHaveLength(MAPSKY_POOLS[pool].length);
+    }
+    expect(MAPSKY_NPC.lines).toEqual(poolLines('before'));
+  });
+
+  it('keeps choice cards answerable and their auto pick valid', () => {
+    for (const id of TALK_ORDER) {
+      for (const slide of TALKS[id].slides) {
+        for (const beat of slide.beats) {
+          if (!isChoice(beat)) continue;
+          const { options, autoPick, autoAfterS } = beat.choice;
+          expect(options.length).toBeGreaterThan(0);
+          expect(options.length).toBeLessThanOrEqual(3);
+          expect(autoPick).toBeLessThan(options.length);
+          expect(autoAfterS).toBeGreaterThan(0);
+          for (const option of options) expect(option.beats.length).toBeGreaterThan(0);
+        }
+      }
+    }
+  });
+});
+
+describe('Mapsky text rules', () => {
+  const strings = allStrings();
+  const spoken = [
+    ...TALK_ORDER.flatMap(talkLines).map((beat) => beat.text),
+    ...MAPSKY_LINES.flatMap((line) => [line.text, ...(line.reaction ? [line.reaction.text] : [])]),
+  ];
+
+  it('keeps every spoken line at 100 characters or less', () => {
+    for (const text of spoken) expect(text.length, text).toBeLessThanOrEqual(100);
+  });
+
+  it('bans the words the house rules ban', () => {
+    const banned = [
+      /blockchain/i,
+      /crypto/i,
+      /escape/i,
+      /trapped/i,
+      /prison/i,
+      // Week 6 stays secret from players.
+      /submarine/i,
+      /balloon/i,
+      /\bRudi\b/i,
+      /finale/i,
+      // No violence.
+      /\bkill/i,
+      /\bshoot/i,
+      /\bguns?\b/i,
+      /\bstab/i,
+      /\bpunch/i,
+      // No nationality caricature.
+      /vodka/i,
+      /\bbears?\b/i,
+      /\bKGB\b/i,
+      /comrade/i,
+      /kremlin/i,
+      /soviet/i,
+      /babushka/i,
+      // The game never labels him.
+      /autis/i,
+      // The "Maps" weeks are never explained.
+      /called .?Maps|why .*Maps/i,
+    ];
+    for (const text of strings) {
+      for (const pattern of banned) expect(text, `${pattern} in "${text}"`).not.toMatch(pattern);
+    }
+  });
+
+  it('writes no accent: no phonetic spellings', () => {
+    // Typical accent spellings: dropped articles are fine, letter swaps are not.
+    const accent = [/\bzis\b/i, /\bzat\b/i, /\bvery\s+vell\b/i, /\bvat\b/i, /\bvhy\b/i, /\bda\b/i];
+    for (const text of strings) for (const pattern of accent) expect(text).not.toMatch(pattern);
+  });
+
+  it('uses at most two Russian words per talk and per line', () => {
+    for (const id of TALK_ORDER) {
+      const words = talkLines(id).flatMap((beat) => beat.text.match(RUSSIAN) ?? []);
+      expect(words.length, id).toBeLessThanOrEqual(2);
+    }
+    for (const line of MAPSKY_LINES) {
+      expect((line.text.match(RUSSIAN) ?? []).length).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it('says Timechain with a capital T', () => {
+    // Art ids are code, not text: only the words a player reads.
+    for (const text of strings.filter((item) => item.includes(' '))) {
+      expect(text).not.toMatch(/\btimechain\b/);
+    }
+  });
+});
+
+/** Walk a talk to its end with next, answering each card with 0. */
+function playThrough(id: TalkId): { state: TalkState; steps: number; lines: string[] } {
+  let state = startTalk(id);
+  const lines: string[] = [];
+  let steps = 0;
+  while (!state.done && steps < 1000) {
+    if (openChoice(state)) state = reduceTalk(state, { type: 'choose', index: 0 });
+    const line = currentLine(state);
+    if (line) lines.push(line.text);
+    state = reduceTalk(state, { type: 'next' });
+    steps += 1;
+  }
+  return { state, steps, lines };
+}
+
+describe('talk engine', () => {
+  it('runs both talks start to end', () => {
+    for (const id of TALK_ORDER) {
+      const { state, lines } = playThrough(id);
+      expect(state.done).toBe('seen');
+      expect(lines.length).toBeGreaterThan(20);
+    }
+    expect(playThrough('money').lines.at(-2)).toBe('...Shadrach.');
+  });
+
+  it('walks beats, then slides', () => {
+    let state = startTalk('pitch');
+    expect(state.slide).toBe(0);
+    expect(currentLine(state)?.text).toMatch(/61 slides/);
+    for (let i = 0; i < TALKS.pitch.slides[0].beats.length; i += 1) {
+      state = reduceTalk(state, { type: 'next' });
+    }
+    expect(state.slide).toBe(1);
+    expect(state.beat).toBe(0);
+    expect(linesOf(state)).toHaveLength(1);
+  });
+
+  it('stays on slide 0 for prevSlide and ends after the last nextSlide', () => {
+    const start = startTalk('money');
+    expect(reduceTalk(start, { type: 'prevSlide' }).slide).toBe(0);
+    let state = start;
+    for (let i = 0; i < 10; i += 1) state = reduceTalk(state, { type: 'nextSlide' });
+    expect(state.done).toBe('seen');
+    expect(reduceTalk(state, { type: 'next' })).toBe(state);
+  });
+
+  it('holds at a choice until answered, and picks by itself after the wait', () => {
+    let state = startTalk('money', 5);
+    while (!openChoice(state)) state = reduceTalk(state, { type: 'next' });
+    expect(screenOf(state).art).toBe('gateway');
+    expect(reduceTalk(state, { type: 'next' })).toEqual(state);
+    expect(reduceTalk(state, { type: 'choose', index: 7 })).toEqual(state);
+    const waited = reduceTalk(state, { type: 'tick', dt: 9.9 });
+    expect(openChoice(waited)).not.toBeNull();
+    const auto = reduceTalk(waited, { type: 'tick', dt: 0.2 });
+    expect(auto.choice?.picked).toBe(0);
+    expect(currentLine(auto)?.speaker).toBe('Shadrach');
+    const picked = reduceTalk(state, { type: 'choose', index: 1 });
+    expect(currentLine(picked)?.speaker).toBe('BrainOrb');
+    const after = reduceTalk(picked, { type: 'next' });
+    expect(screenOf(after).art).toBe('mesh');
+  });
+
+  it('lets LGTM answer the pitch card after 20 s', () => {
+    let state = startTalk('pitch', 7);
+    while (!openChoice(state)) state = reduceTalk(state, { type: 'next' });
+    expect(openChoice(state)?.prompt).toBe('Who has a copy?');
+    expect(screenOf(state).art).toBe('crash');
+    expect(screenOf(state).builder?.text).toMatch(/Null Island/);
+    state = reduceTalk(state, { type: 'tick', dt: 20 });
+    expect(currentLine(state)?.speaker).toBe('LGTM');
+  });
+
+  it('skips to done "skipped" and toggles the Builder note', () => {
+    const state = startTalk('pitch', 3);
+    expect(reduceTalk(state, { type: 'skip' }).done).toBe('skipped');
+    const open = reduceTalk(state, { type: 'builder' });
+    expect(open.builder).toBe(true);
+    expect(reduceTalk(open, { type: 'builder' }).builder).toBe(false);
+    expect(reduceTalk(open, { type: 'builder', on: true }).builder).toBe(true);
+  });
+
+  it('gives the same state for the same actions', () => {
+    const actions: TalkAction[] = [
+      { type: 'next' },
+      { type: 'nextSlide' },
+      { type: 'builder' },
+      { type: 'next' },
+      { type: 'prevSlide' },
+      { type: 'tick', dt: 3 },
+    ];
+    const a = replayTalk(startTalk('pitch'), actions);
+    const b = replayTalk(startTalk('pitch'), actions);
+    expect(a).toEqual(b);
+    expect(a.slide).toBe(0);
+    expect(a.builder).toBe(true);
+  });
+
+  it('clamps a start slide', () => {
+    expect(startTalk('pitch', 99).slide).toBe(7);
+    expect(startTalk('pitch', -3).slide).toBe(0);
+    expect(startTalk('pitch', 1.5).slide).toBe(0);
+  });
+});
+
+describe('talks save', () => {
+  it('survives junk', () => {
+    const empty = emptyTalksSave();
+    for (const text of [null, '', 'nope', '{', 'null', '[]', '42', '{"v":2}']) {
+      expect(parseTalksSave(text)).toEqual(empty);
+    }
+    const odd = parseTalksSave(
+      JSON.stringify({ v: 1, seen: { pitch: 'yes', money: true }, skipped: 3, resume: 'x' }),
+    );
+    expect(odd.seen).toEqual({ pitch: false, money: true });
+    expect(odd.skipped).toEqual({ pitch: false, money: false });
+    expect(odd.resume).toBeNull();
+    const bad = parseTalksSave(JSON.stringify({ v: 1, resume: { talk: 'pitch', slide: 8 } }));
+    expect(bad.resume).toBeNull();
+  });
+
+  it('round-trips the resume slide', () => {
+    const save = { ...emptyTalksSave(), resume: { talk: 'money' as const, slide: 6 } };
+    expect(parseTalksSave(JSON.stringify(save))).toEqual(save);
+  });
+});
+
+describe('talk offer', () => {
+  const mapsky = { x: MAPSKY_NPC.x ?? 0, z: MAPSKY_NPC.z ?? 0 };
+  const near = { x: mapsky.x + 2, z: mapsky.z };
+  const far = { x: mapsky.x + 2.6, z: mapsky.z };
+
+  it('offers only within 2.5 m, not riding, not blocked', () => {
+    const save = emptyTalksSave();
+    expect(offerAt(save, near, mapsky, false, false)).toBe('pitch');
+    expect(offerAt(save, far, mapsky, false, false)).toBeNull();
+    expect(offerAt(save, near, mapsky, true, false)).toBeNull();
+    expect(offerAt(save, near, mapsky, false, true)).toBeNull();
+    expect(offerAt(save, near, null, false, false)).toBeNull();
+  });
+
+  it('offers the pitch first, the money talk after, none after both', () => {
+    const save = emptyTalksSave();
+    expect(nextTalk(save)).toBe('pitch');
+    expect(poolFor(save)).toBe('before');
+    save.skipped.pitch = true;
+    expect(nextTalk(save)).toBe('money');
+    expect(poolFor(save)).toBe('afterPitch');
+    save.seen.money = true;
+    expect(nextTalk(save)).toBeNull();
+    expect(poolFor(save)).toBe('afterMoney');
+  });
+});
