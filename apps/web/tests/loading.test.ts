@@ -11,6 +11,7 @@ import { canRunShot, type LoadReadiness, nextSetToLoad } from '../src/cinematic/
 import { buildTimeline } from '../src/cinematic/engine/timeline';
 import { INTRO_SHOTS } from '../src/cinematic/shots';
 import {
+  adoptPrograms,
   hideUntilLinked,
   lightCounts,
   missingLights,
@@ -22,13 +23,27 @@ import {
 import { loadingText, stepShare } from '../src/ui/progress';
 
 /** A renderer that only answers whether a material's program is linked. */
+/** First uses (getUniforms calls) per material of a fake renderer. */
+const firstUses = new WeakMap<Material, number>();
+
 function fakeRenderer(
   ready: Set<Material>,
   programs: { usedTimes: number }[] = [],
 ): WebGLRenderer {
+  const states = new Map<Material, unknown>();
   return {
     properties: {
-      get: (material: Material) => ({ currentProgram: { isReady: () => ready.has(material) } }),
+      get: (material: Material) => {
+        if (!states.has(material)) {
+          states.set(material, {
+            currentProgram: {
+              isReady: () => ready.has(material),
+              getUniforms: () => firstUses.set(material, (firstUses.get(material) ?? 0) + 1),
+            },
+          });
+        }
+        return states.get(material);
+      },
     },
     info: { programs },
   } as unknown as WebGLRenderer;
@@ -178,9 +193,31 @@ describe('slow programs after the first frame', () => {
     expect(hidden.update()).toBe(false);
     ready.add(houses);
     ready.add(glass);
+    expect(firstUses.get(houses)).toBeUndefined();
     expect(hidden.update()).toBe(true);
     expect(houses.visible).toBe(true);
     expect(glass.visible).toBe(false);
     expect(hidden.pending).toBe(0);
+    // Each took its first use (link status, logs, uniform list) while still hidden.
+    expect(firstUses.get(houses)).toBe(1);
+    expect(firstUses.get(glass)).toBe(1);
+  });
+
+  it('takes the first use of every linked program once, during loading', async () => {
+    const uses = [0, 0, 0];
+    let linked = false;
+    const programs = [
+      { usedTimes: 1, isReady: () => true, getUniforms: () => (uses[0] += 1) },
+      { usedTimes: 1, isReady: () => linked, getUniforms: () => (uses[1] += 1) },
+      { usedTimes: 1, isReady: () => true, getUniforms: () => (uses[2] += 1) },
+    ];
+    const renderer = fakeRenderer(new Set(), programs);
+    expect(await adoptPrograms(renderer)).toBe(2);
+    expect(uses).toEqual([1, 0, 1]);
+    // A program that links later is adopted by the next pass; none is asked twice.
+    linked = true;
+    expect(await adoptPrograms(renderer)).toBe(1);
+    expect(await adoptPrograms(renderer)).toBe(0);
+    expect(uses).toEqual([1, 1, 1]);
   });
 });

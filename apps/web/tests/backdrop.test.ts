@@ -14,6 +14,7 @@ import {
   orographicCover,
   OROGRAPHY,
   placePuffs,
+  PUFF_ROOM_M,
   PUFF,
   PUFF_STRIDE,
   PUFF_VARIANTS,
@@ -214,6 +215,34 @@ describe('backdrop tiles', () => {
     }
   });
 
+  it('degrades step by step when the budget shrinks, not all at once', () => {
+    const coarse = (stride: number): number => {
+      let cells = 0;
+      const tilesX = Math.ceil((grid.cols - 1) / TILE_CELLS);
+      const tilesZ = Math.ceil((grid.rows - 1) / TILE_CELLS);
+      for (let t = 0; t < tilesX * tilesZ; t += 1) {
+        cells += countTileCells(grid, surface, t % tilesX, Math.floor(t / tilesX), stride);
+      }
+      return cells * 2;
+    };
+    // One triangle short of stride 4 everywhere: most tiles keep it, the far ones go to 8.
+    const all4 = coarse(4);
+    const all8 = coarse(8);
+    expect(planTiles(grid, surface, BAY, all4).triangles).toBe(all4);
+    const short = planTiles(grid, surface, BAY, all4 - 1);
+    expect(short.triangles).toBeLessThan(all4);
+    expect(short.triangles).toBeGreaterThan(all4 * 0.85);
+    expect(short.triangles).toBeGreaterThan(all8 * 2);
+    // The tiles nearest the bay are refined first.
+    const half = planTiles(grid, surface, BAY, Math.round((all4 + all8) / 2));
+    expect(half.triangles).toBeGreaterThan(all8);
+    const centre = Math.floor(half.tilesZ / 2) * half.tilesX + 2;
+    expect(half.strides[centre]).toBe(4);
+    expect(Math.max(...half.strides)).toBe(8);
+    const built = buildTiles(grid, surface, half);
+    expect(built.reduce((sum, tile) => sum + triangleCount(tile.indices), 0)).toBe(half.triangles);
+  });
+
   it('skips open sea and cuts out the bay', () => {
     const plan = planTiles(grid, surface, BAY, 1e9);
     expect(buildTile(grid, surface, plan, 0, 0)).toBeNull();
@@ -270,6 +299,18 @@ describe('backdrop tiles', () => {
         expect(renderedHeight(bumpy, open, plan, x, z)).toBeCloseTo(y, 3);
       }
       expect(stride).toBe(tile.stride);
+    }
+    // A last tile clipped by the raster edge ends in a shorter cell (nodes 128, 136, 140).
+    const odd = makeGrid(141, 65, 80, (x, z) => 300 + 80 * Math.sin(x / 130) * Math.cos(z / 90));
+    const oddOpen = prepareSurface(odd, null);
+    const oddPlan = { tilesX: 3, tilesZ: 1, strides: new Uint8Array([8, 8, 8]), triangles: 0 };
+    const last = buildTile(odd, oddOpen, oddPlan, 2, 0);
+    if (!last) throw new Error('tile missing');
+    for (let t = 0; t < last.indices.length; t += 3) {
+      const [a, b, c] = [last.indices[t] * 3, last.indices[t + 1] * 3, last.indices[t + 2] * 3];
+      const q = last.positions;
+      expect(renderedHeight(odd, oddOpen, oddPlan, (q[a] + q[b] + q[c]) / 3,
+        (q[a + 2] + q[b + 2] + q[c + 2]) / 3)).toBeCloseTo((q[a + 1] + q[b + 1] + q[c + 1]) / 3, 3);
     }
     // A coarse cell cuts through the bilinear raster: the sampler follows the cell.
     const x = bumpy.x0 + (TILE_CELLS + 2) * 80;
@@ -506,6 +547,8 @@ describe('backdrop clouds', () => {
       // Never sunk into the slope it stands on.
       expect(puffs[o + PUFF.y]).toBeGreaterThan(ground + puffs[o + PUFF.height] * 0.2);
       expect(puffs[o + PUFF.y]).toBeLessThanOrEqual(params.topM + 120);
+      // No puff is squeezed under the top of the bank: only a lens of it would show.
+      expect((params.topM - ground) / 0.55).toBeGreaterThanOrEqual(PUFF_ROOM_M.none);
       expect(distanceToBay(BAY, puffs[o + PUFF.x], puffs[o + PUFF.z])).toBeGreaterThanOrEqual(
         BAY_CLEARANCE_M,
       );

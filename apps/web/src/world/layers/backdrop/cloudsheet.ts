@@ -77,9 +77,11 @@ const BILLOW_M = 1500;
 const DRIFT_MPS = 2.5;
 /**
  * Start of the march: scale of the smooth jitter over the slab, metres, and the share of it
- * that varies per pixel.
+ * that varies per pixel. The per-pixel share only dithers what the smooth one leaves: at 0.2
+ * neighbouring pixels differed enough to show as a fixed screen-door stipple on thin cloud.
  */
-const JITTER = { scaleM: 170, pixel: 0.2 } as const;
+export const SHEET_JITTER = { scaleM: 170, pixel: 0.04 } as const;
+const JITTER = SHEET_JITTER;
 /** Noise offset per unit of height share: the billows lean instead of standing as columns. */
 const LEAN = 'vec2(0.37, 0.61)';
 
@@ -175,8 +177,8 @@ void main() {
   if (steep * uOpacity < 0.01) discard;
   // Down the sight line from the top of the slab to its base. The start is jittered: mostly by
   // a smooth noise over the slab, so the steps of neighbouring pixels shift together and any
-  // remaining step contour wobbles like a billow edge instead of ruling a seam; a little per
-  // pixel (interleaved gradient noise) breaks what is left without a visible stipple.
+  // remaining step contour wobbles like a billow edge instead of ruling a seam; a trace per
+  // pixel (interleaved gradient noise) dithers what is left without a visible stipple.
   float stepM = ${f(SLAB_H)} / -dir.y / ${steps}.0;
   float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   float jitter = clamp(secNoise2(vWorld.xz / ${f(JITTER.scaleM)}) * ${f(1 - JITTER.pixel, 2)} +

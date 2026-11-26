@@ -41,6 +41,12 @@ const TEAR = { scaleM: 1700, amount: 1.4, centre: 0.58, leeCalm: 0.8 } as const;
 const UPLIFT_REACH_M = 1500;
 const LATTICE_M = 520;
 /**
+ * Room between the ground and the top of the bank (as puff height, metres) under which no
+ * puff is placed, and from which one has its full opacity. A puff squeezed into less shows
+ * only a sliver above the slope it fades against: a small smooth lens, a saucer from above.
+ */
+export const PUFF_ROOM_M = { none: 300, full: 560 } as const;
+/**
  * No puffs closer to the bay than this, metres. The near fade of the sprites (clouds.ts)
  * already hides them at close range, so the belt may come down to the slopes above the town.
  */
@@ -191,7 +197,7 @@ export function placePuffs(
       // High on a slope the puff shrinks to fit between the ground and the top of the bank,
       // so it is neither sunk into the slope nor sticking out above the belt.
       const room = (params.topM - ground) / 0.55;
-      if (room < 120) continue;
+      if (room < PUFF_ROOM_M.none) continue;
       const h = Math.min(width * (0.75 + 0.5 * cover) * aspect, room);
       const w = h / aspect;
       // The rounded top of a puff reaches about 0.35 h above its centre: keep it near the top.
@@ -200,7 +206,8 @@ export function placePuffs(
       const lift = ((phase * 7.13) % 1) * 0.4 - 0.18;
       const low = Math.max(ground + h * 0.2, params.baseM + h * (0.3 + lift));
       const y = Math.max(Math.min(low, params.topM - h * 0.3), ground + h * 0.25);
-      puffs.push(x, y, z, w, h, variant, phase, alpha * (0.6 + 0.4 * band));
+      const fit = smoothstep(PUFF_ROOM_M.none, PUFF_ROOM_M.full, room);
+      puffs.push(x, y, z, w, h, variant, phase, alpha * (0.6 + 0.4 * band) * fit);
     }
   }
   const count = puffs.length / PUFF_STRIDE;

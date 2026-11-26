@@ -57,7 +57,15 @@ const FACE_UP = { start: 0.12, end: 0.55, flatten: 0.6, thinOut: 0.5, deckShare:
  * fade in, how strongly the whole sprite bulges as one dome, and how much of the atlas relief
  * stays on it.
  */
-const TOP = { fold: 0.45, dome: 0.65, detail: 0.55 } as const;
+const TOP = { fold: 0.45, dome: 0.5, detail: 0.9 } as const;
+/**
+ * Relief of a puff seen from above. A soft round sprite lying back on a slope reads as a flat
+ * lens (a saucer): its outline is cut into lobes by the billows of the atlas (a second lookup
+ * with the axes swapped gives lumps that do not line up with the first), thin parts between
+ * the lumps open (cut: thickness under the round falloff where a pixel starts and where it is
+ * solid), and the hollows between the billows lie in shade (hollow: how dark).
+ */
+const TOP_RELIEF = { cut: [0.1, 0.42], lumps: 0.75, hollow: 0.34 } as const;
 
 /** Uniforms of the cloud material. */
 export interface CloudUniforms {
@@ -189,8 +197,15 @@ void main() {
   // rectangle or a straight-edged streak.
   vec2 r = vLocal * 2.0 - 1.0;
   // From above the mask widens into a soft round falloff: a tuft, not a plate with a rim.
-  float alpha = puff.a * vAlpha * uOpacity *
-    (1.0 - smoothstep(mix(0.82, 0.3, vFace), 1.0, length(r)));
+  float round = 1.0 - smoothstep(mix(0.82, 0.3, vFace), 1.0, length(r));
+  // And the billows shape it: lumps of a second lookup (axes swapped, so they do not line up
+  // with the first) cut the outline into lobes and open the thin parts in between.
+  float top = smoothstep(0.3, 0.8, vFace);
+  vec4 lumps = texture2D(uAtlas, (vTile + vec2(vLocal.y, vLocal.x)) / ${ATLAS_GRID}.0);
+  float billow = max(puff.b, lumps.b * ${TOP_RELIEF.lumps.toFixed(2)});
+  float body = round * (0.3 + 0.7 * billow);
+  float alpha = puff.a * vAlpha * uOpacity * round * mix(1.0,
+    smoothstep(${TOP_RELIEF.cut[0].toFixed(2)}, ${TOP_RELIEF.cut[1].toFixed(2)}, body), top);
   if (uGroundBox.z > 0.0) {
     float ground = texture2D(uGroundMap, (vWorld.xz - uGroundBox.xy) * uGroundBox.zw).r;
     alpha *= smoothstep(0.0, ${PUFF_CONTACT_M.toFixed(1)}, vWorld.y - ground);
@@ -200,7 +215,6 @@ void main() {
   vec2 tilt = (puff.rg * 2.0 - 1.0) * vec2(vMirror, 1.0);
   // From above the mirrored lower half turns its normals the other way: fade them out towards
   // the fold, or the sun would draw a sharp bright-dark line straight across every sprite.
-  float top = smoothstep(0.3, 0.8, vFace);
   tilt.y *= mix(1.0, smoothstep(0.0, ${TOP.fold.toFixed(2)}, abs(r.y)), top);
   // Seen from above a puff is the dome of a cumulus top: its sun side bright, the far side in
   // its own soft shadow; the atlas adds the billows on it.
@@ -211,6 +225,8 @@ void main() {
   vec3 n = normalize(vRight * tilt.x + vUp * tilt.y + vToCamera * facing);
   float thickness = puff.b;
   float sun = clamp(dot(n, uSunDir) * 0.6 + 0.4, 0.0, 1.0);
+  // From above the hollows between the billows and the thin rim lie in their neighbours' shade.
+  sun *= 1.0 - ${TOP_RELIEF.hollow.toFixed(2)} * top * (1.0 - smoothstep(0.25, 0.75, body));
   float sky = 0.7 + 0.3 * n.y;
   vec3 colour = uSkyLight * sky * mix(1.0, 0.82, thickness) +
     uSunLight * sun * mix(1.0, 0.7, thickness * (1.0 - sun));

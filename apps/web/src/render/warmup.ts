@@ -60,15 +60,64 @@ const UPLOAD_SLICE_MS = 40;
 
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** The part of three's WebGLProgram the warm-up uses. */
+interface ProgramEntry {
+  usedTimes: number;
+  isReady(): boolean;
+  /** Reads the link result and the uniform list on its first call (three's onFirstUse). */
+  getUniforms(): unknown;
+}
+
 /** What the renderer keeps per material: the program and, once compiled, its uniforms. */
 interface MaterialState {
-  currentProgram?: { isReady(): boolean };
+  currentProgram?: Pick<ProgramEntry, 'isReady' | 'getUniforms'>;
   uniforms?: Record<string, { value?: unknown } | undefined>;
 }
 
-/** The part of three's WebGLProgram the program cache needs. */
-interface ProgramEntry {
-  usedTimes: number;
+/** Programs whose first use is behind them, per renderer. */
+const adopted = new WeakMap<WebGLRenderer, WeakSet<object>>();
+
+function adoptedOf(renderer: WebGLRenderer): WeakSet<object> {
+  let set = adopted.get(renderer);
+  if (!set) {
+    set = new WeakSet();
+    adopted.set(renderer, set);
+  }
+  return set;
+}
+
+/**
+ * Take the first use of every linked program now. three reads the link status, three info logs
+ * and the uniform list of a program when it is first drawn with: synchronous round trips to
+ * the GPU process, each of which waits for everything queued before it. For a program linked
+ * during loading but first drawn minutes later (the ship's rigging coming into view from a
+ * mountain road), that was a stall of 50 to 300 ms in the middle of the ride. Yields to the
+ * browser between slices. Returns how many programs were adopted.
+ */
+export async function adoptPrograms(renderer: WebGLRenderer): Promise<number> {
+  const done = adoptedOf(renderer);
+  let count = 0;
+  let sliceStart = performance.now();
+  // A copy: the renderer may add programs while this yields.
+  for (const program of [...((renderer.info.programs ?? []) as unknown as ProgramEntry[])]) {
+    if (done.has(program) || !program.isReady()) continue;
+    program.getUniforms();
+    done.add(program);
+    count += 1;
+    if (performance.now() - sliceStart > UPLOAD_SLICE_MS) {
+      await wait(0);
+      sliceStart = performance.now();
+    }
+  }
+  return count;
+}
+
+/** The first use of one material's program, if it is linked (see adoptPrograms). */
+function adoptMaterial(renderer: WebGLRenderer, material: Material): void {
+  const program = stateOf(renderer, material)?.currentProgram;
+  if (!program || adoptedOf(renderer).has(program) || !program.isReady()) return;
+  program.getUniforms();
+  adoptedOf(renderer).add(program);
 }
 
 function stateOf(renderer: WebGLRenderer, material: Material): MaterialState | undefined {
@@ -242,6 +291,8 @@ export function hideUntilLinked(
     update(): boolean {
       for (const [material, visible] of hidden) {
         if (!isMaterialReady(renderer, material)) continue;
+        // Its first use now, while it is still hidden, instead of in its first drawn frame.
+        adoptMaterial(renderer, material);
         material.visible = visible;
         hidden.delete(material);
       }
@@ -287,8 +338,8 @@ export function retainPrograms(renderer: WebGLRenderer, kept: WeakSet<object>): 
 /**
  * Compile the programs of all materials in the scene (see compileScene), upload their
  * textures while the programs link and wait until all are linked, or with defer until only
- * deferrable ones are left (see waitForPrograms). Returns the number of materials compiled
- * and the materials still linking.
+ * deferrable ones are left (see waitForPrograms); the linked ones then take their first use
+ * (adoptPrograms). Returns the number of materials compiled and the materials still linking.
  */
 export async function precompileScene(
   renderer: WebGLRenderer,
@@ -318,6 +369,7 @@ export async function precompileScene(
   if (uploads.length > 0) onProgress?.('textures', uploads.length, uploads.length);
 
   const linking = await waitForPrograms(renderer, materials, onProgress, defer);
+  await adoptPrograms(renderer);
   return { compiled: materials.size, linking };
 }
 
