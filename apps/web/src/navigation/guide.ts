@@ -42,7 +42,7 @@ export const GUIDE_LOOK = {
   /** No chevron when less than this of the route is left, metres (the beacon takes over). */
   hideBelowM: 16,
   /** Route line: from this far ahead to this far, metres, sampled every stepM. */
-  lineFromM: 3,
+  lineFromM: 5,
   lineToM: 60,
   lineStepM: 2,
   lineHalfWidthM: 0.6,
@@ -67,6 +67,14 @@ export interface GuideFrame {
   visible: boolean;
   /** Show the route line too (the setting). */
   line: boolean;
+  /** 0 at night, 1 by day: unlit colours are dimmed at night so they do not glare. */
+  daylight?: number;
+}
+
+/** Brightness of the unlit guide colours by daylight (0 night, 1 day). */
+export function guideBrightness(daylight: number): { arrow: number; line: number } {
+  const d = Math.min(Math.max(daylight, 0), 1);
+  return { arrow: 0.72 + 0.28 * d, line: 0.5 + 0.4 * d };
 }
 
 /** The guide meshes. */
@@ -137,7 +145,7 @@ export function buildLineTexture(width = 32, height = 64): DataTexture {
       const rim = !band && f > 0.36 && f < 0.78;
       const edgeFade = Math.min(1, (1 - across) * 5);
       let colour = bright;
-      let alpha = 0.32;
+      let alpha = 0.22;
       if (band) alpha = 1;
       else if (rim) {
         colour = dark;
@@ -199,7 +207,8 @@ export function lineStrip(
     positions.push(p.x + lx, y, p.z + lz, p.x - lx, y, p.z - lz);
     const v = s / GUIDE_LOOK.lineRepeatM;
     uvs.push(0, v, 1, v);
-    const fadeIn = Math.min(1, (s - start) / 5);
+    // The stretch right ahead of the scooter stays faint: it fills the screen in a narrow street.
+    const fadeIn = Math.min(1, 0.15 + (s - start) / 12);
     const fadeOut = Math.min(1, (toS - s) / 14, (route.length - s) / 4);
     const alpha = Math.max(0, Math.min(fadeIn, fadeOut));
     alphas.push(alpha, alpha);
@@ -293,6 +302,9 @@ export function createGuide(scene: Scene, groundAt: GroundAt): Guide {
         headingSet = false;
         return;
       }
+      const glow = guideBrightness(frame.daylight ?? 1);
+      arrowMaterial.color.setScalar(glow.arrow);
+      lineMaterial.color.setScalar(glow.line);
       const mode = frame.mode;
       const aheadS = frame.progressM + GUIDE_LOOK.aheadM[mode];
       const at = pointAt(route, aheadS);

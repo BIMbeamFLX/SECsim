@@ -2,6 +2,12 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { buildRoadGraph, type NavRoad, snapToGraph } from '../src/navigation/graph';
+import {
+  buildChevronGeometry,
+  guideBrightness,
+  LINE_SAMPLES,
+  lineStrip,
+} from '../src/navigation/guide';
 import { chipLine } from '../src/navigation/index';
 import { callDistanceM, createNavigator, locateOnRoute, NAV } from '../src/navigation/navigator';
 import { findRoute, pointAt, turnAngleDeg, turnKind } from '../src/navigation/route';
@@ -303,6 +309,39 @@ describe('navigator', () => {
     const e2 = nav.update(0.1, { x: 0, z: 0, heading: 0, speed: 0, mode: 'ride' }, target);
     expect(e2).toEqual([{ type: 'route', reason: 'mode' }]);
     expect(nav.guidance().route?.points.at(-1)).toEqual(target);
+  });
+});
+
+describe('guide geometry', () => {
+  const route = { points: [{ x: 0, z: 0 }, { x: 0, z: 100 }], s: [0, 100], length: 100 };
+
+  it('lays the route line along the route, faint right ahead and fading out', () => {
+    const strip = lineStrip(route, 5, 60, () => 10);
+    expect(strip.count).toBe(LINE_SAMPLES);
+    // First sample: 1.2 m wide across the direction of travel (+z), lifted over the ground.
+    expect(strip.positions.slice(0, 6).map((v) => +v.toFixed(2))).toEqual([0.6, 10.22, 5, -0.6,
+      10.22, 5]);
+    expect(strip.alphas[0]).toBeLessThan(0.3);
+    expect(Math.max(...strip.alphas)).toBe(1);
+    expect(strip.alphas.at(-1)).toBeLessThan(0.1);
+  });
+
+  it('stops at the end of the route', () => {
+    expect(lineStrip(route, 80, 140, () => 0).count).toBe(11);
+  });
+
+  it('dims the unlit guide at night', () => {
+    expect(guideBrightness(0).line).toBeLessThan(guideBrightness(1).line);
+    expect(guideBrightness(0).arrow).toBeGreaterThan(0.6);
+  });
+
+  it('builds the chevron flat with its tip forward (+z) and its top facing up', () => {
+    const geometry = buildChevronGeometry();
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox!;
+    expect(box.max.z).toBeGreaterThan(-box.min.z);
+    expect(box.max.y - box.min.y).toBeLessThan(0.3);
+    expect(geometry.getAttribute('color').count).toBe(geometry.getAttribute('position').count);
   });
 });
 

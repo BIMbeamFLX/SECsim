@@ -1001,6 +1001,7 @@ export async function createGame(
       // Gigi talks only from a trailer that hangs behind the ridden scooter.
       gigiAboard: story.state().gigiInTrailer && vehicles.towPose() !== null,
       visible: cinematic === null && !story.scripted() && !hudHidden,
+      daylight: ctx.env.daylight,
     });
     mesh.update(dt, subject()); // mesh hook
     const followed = subject();

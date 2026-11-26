@@ -55,6 +55,8 @@ export interface NavigationFrame extends NavPoint {
   gigiAboard: boolean;
   /** Guide may show: no cinematic, no beat, HUD not hidden. */
   visible: boolean;
+  /** 0 at night, 1 by day (dims the guide at night). */
+  daylight?: number;
 }
 
 /** What the HUD chip shows from the route. */
@@ -170,6 +172,7 @@ export function createNavigation(options: NavigationOptions): Navigation {
   let goalId: string | null = null;
   let goalLabel: string | null = null;
   let lastGuidance: Guidance = navigator.guidance();
+  let lastLandmark: string | null = null;
 
   function speak(kind: string, text: string | null, priority: number, group?: string,
     speaker: string = SPEAKERS.gigi, maxWaitS?: number): void {
@@ -183,7 +186,10 @@ export function createNavigation(options: NavigationOptions): Navigation {
     const talking = frame.gigiAboard && frame.riding;
     if (!talking) return;
     if (event.type === 'call') {
-      const landmark = landmarkAt(landmarks, event.manoeuvre)?.name ?? null;
+      // The same landmark twice in a row sounds lost: the second call names the street instead.
+      const found = landmarkAt(landmarks, event.manoeuvre)?.name ?? null;
+      const landmark = found !== null && found === lastLandmark ? null : found;
+      lastLandmark = found;
       speak('call', callLine(event.manoeuvre, event.distanceM, landmark, event.then,
         callMemory, random), 3);
     } else if (event.type === 'missed' || event.type === 'wrong-way' || event.type === 'recalc'
@@ -260,6 +266,7 @@ export function createNavigation(options: NavigationOptions): Navigation {
         y: frame.y,
         visible: frame.visible,
         line: routeLine,
+        daylight: frame.daylight,
       });
     },
     chip(): NavigationChip | null {
