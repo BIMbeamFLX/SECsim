@@ -49,7 +49,7 @@ export type SightState = 'good' | 'shaky' | 'none';
  * Why: clear (nothing wrong), hill or roof (blocked), far (out of reach), skim (too little
  * elbow room over an obstacle), edge (near the end of its reach).
  */
-export type SightCause = 'clear' | 'hill' | 'roof' | 'far' | 'skim' | 'edge';
+export type SightCause = 'clear' | 'hill' | 'roof' | 'far' | 'skim' | 'edge' | 'horizon';
 
 /** Result of one sight test. */
 export interface Sight {
@@ -142,6 +142,26 @@ export function sightBetween(
   const sea = world.seaLevelM ?? 0;
   // The water surface is ground for radio: the seabed under it does not count.
   const groundAt = (x: number, z: number): number => Math.max(world.groundAt(x, z), sea);
+  // The earth first: past the two radio horizons no mast height, hill or roof matters.
+  // Found missing by felix-bot (2026-11-26). Like the bulge, it belongs to the round earth:
+  // the play preset keeps its flat sea on purpose (relay boats), the honest preset applies it.
+  const horizonA = radioHorizonM(a.y - sea, rules.earthK);
+  const horizonB = radioHorizonM(b.y - sea, rules.earthK);
+  if (rules.earthBulge && flat > horizonA + horizonB) {
+    const t = horizonA / Math.max(flat, 1e-6);
+    const at = { x: a.x + dx * t, y: a.y + dy * t, z: a.z + dz * t };
+    return {
+      state: 'none',
+      cause: 'horizon',
+      blockAt: at,
+      blockRoof: null,
+      distanceM,
+      clearance: 0,
+      fresnelRoom: 0,
+      worstAt: at,
+      reachM,
+    };
+  }
   const spans = rules.buildingsBlock ? (world.roofsAlong?.(a.x, a.z, b.x, b.z) ?? []) : [];
 
   // The house an antenna stands on does not block its own line.

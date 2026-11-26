@@ -184,6 +184,13 @@ export const LINES = {
         'Too far. Line of sight, not line of hope.',
       ],
     },
+    horizon: {
+      sign: 'The Earth.',
+      say: [
+        'The planet is in the way. Round, as advertised. Go higher.',
+        "BitBlitBoi: \"It is not the antenna. It is never the antenna. ... It was the antenna.\" And if it was the horizon, no antenna would have helped.",
+      ],
+    },
     skim: {
       sign: null,
       say: [
