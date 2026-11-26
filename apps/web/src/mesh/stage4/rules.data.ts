@@ -72,7 +72,7 @@ export const STAGE4_RULES = {
     'meshtastic',
     'carrier id',
     'Felix, CLAUDE.md "Radio carrier" (2026-11-26); felix-bot supplies the hardware state',
-    'measured',
+    'felix-bot',
   ),
 } as const satisfies Record<string, Stage4Rule<unknown>>;
 
@@ -87,7 +87,8 @@ export const CARRIERS: Record<FinaleCarrier, { label: string; honesty: 'measured
   meshtastic: {
     label: 'Meshtastic on LoRa',
     honesty: 'measured',
-    note: 'Measured. LoRa radios of the kind the balloon programme flies: the game shows real hardware.',
+    note:
+      'Meshtastic on LoRa is real, shipping hardware. The balloon hop is not: the test balloon listens on 2.4 GHz and talks on 433 MHz, one burst a day, and nobody has run that relay end to end yet.',
   },
 };
 

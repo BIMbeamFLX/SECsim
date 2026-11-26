@@ -205,7 +205,8 @@ open category: drones at most 120 m above ground. Stage 2 rules: `airspace.*`.
   That is a stage 2 puzzle hook ("600 m ceiling over town").
 - **The boat does not escape controlled airspace.** A release 10 km off Funchal is 13 to 23 km
   from the ARP, inside the TMA: at 5 m/s the balloon is in class C 60 s after release, as from a
-  summit. Leaving the TMA needs more than 74 km offshore, or coordination. The boat's value is a
+  summit. Leaving the TMA takes about 50 to 60 km offshore from Funchal (outside the two 40 NM
+  arcs; 74.1 km is the arc radius from its centre, not the distance from the coast), or coordination. The boat's value is a
   ground end on open water. (Correction to felix-bot's PR #1 review, which has the water launch
   "somewhere the rules do not care about": the TMA arcs cover the sea around the island too.)
 - Drones deliver antennas to the peaks in stage 2 (devices; the player stays on the ground). The
