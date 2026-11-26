@@ -1,0 +1,731 @@
+{
+ "version": 1,
+ "what": "Composed game island (collage) heightfield, exported from the bake (issue #6).",
+ "file": "collage_height.png",
+ "format": "PNG, 16-bit grey, lossless; pixel codes identical to world-collage/height.u16",
+ "frame": "bay frame: x east, z south, metres; origin lon/lat below; row 0 is north",
+ "origin": {
+  "lon": -16.915,
+  "lat": 32.657
+ },
+ "layout": "v5",
+ "grid": {
+  "cols": 1281,
+  "rows": 609,
+  "cell_m": 25.0,
+  "x0_m": -14800.0,
+  "z0_m": -11200.0
+ },
+ "height": {
+  "scale_m": 0.1,
+  "offset_m": -100.0,
+  "decode": "height_m = code * scale_m + offset_m"
+ },
+ "sea_level_m": 0,
+ "bake_generated_at": "2026-11-22T21:11:37+00:00",
+ "sha256_codes_le": "66a1a8f2c3c625673cdfa2e6e76f0a3776810f1f07fc66f6ef1514d61cf385dc",
+ "stats": {
+  "land_km2": 174.24,
+  "core_land_km2": 57.71,
+  "max_height_m": 1861.3
+ },
+ "patches": [
+  {
+   "name": "funchal_bay",
+   "kind": "fixed",
+   "places": [
+    {
+     "nr": 2,
+     "name": "Coworking"
+    },
+    {
+     "nr": 3,
+     "name": "Flat"
+    },
+    {
+     "nr": 4,
+     "name": "Funchal Harbour and Marina"
+    },
+    {
+     "nr": 5,
+     "name": "Barreirinha Bar Café"
+    },
+    {
+     "nr": 6,
+     "name": "Market Hall"
+    },
+    {
+     "nr": 7,
+     "name": "Cathedral and Centre"
+    },
+    {
+     "nr": 8,
+     "name": "Cable Car and Monte"
+    },
+    {
+     "nr": 9,
+     "name": "Lido"
+    }
+   ],
+   "bbox": {
+    "west": -16.9401,
+    "south": 32.6299,
+    "east": -16.8899,
+    "north": 32.6841
+   },
+   "real_rect_m": [
+    -2350.0,
+    -3000.0,
+    2350.0,
+    3000.0
+   ],
+   "offset_m": {
+    "dx": 0.0,
+    "dz": 0.0
+   },
+   "core_rect_m": [
+    -2350.0,
+    -3000.0,
+    2350.0,
+    3000.0
+   ],
+   "rim_rect_m": [
+    -2500.0,
+    -3150.0,
+    2500.0,
+    3150.0
+   ]
+  },
+  {
+   "name": "camara_de_lobos",
+   "kind": "landmark",
+   "places": [
+    {
+     "nr": 10,
+     "name": "Câmara de Lobos"
+    }
+   ],
+   "bbox": {
+    "west": -16.9828,
+    "south": 32.6457,
+    "east": -16.9667,
+    "north": 32.6593
+   },
+   "real_rect_m": [
+    -6350.0,
+    -250.0,
+    -4850.0,
+    1250.0
+   ],
+   "offset_m": {
+    "dx": 1900.0,
+    "dz": -200.0
+   },
+   "core_rect_m": [
+    -4450.0,
+    -450.0,
+    -2950.0,
+    1050.0
+   ],
+   "rim_rect_m": [
+    -4600.0,
+    -600.0,
+    -2800.0,
+    1200.0
+   ]
+  },
+  {
+   "name": "cabo_girao",
+   "kind": "landmark",
+   "places": [
+    {
+     "nr": 11,
+     "name": "Cabo Girão"
+    }
+   ],
+   "bbox": {
+    "west": -17.0126,
+    "south": 32.6498,
+    "east": -16.9966,
+    "north": 32.6633
+   },
+   "real_rect_m": [
+    -9150.0,
+    -700.0,
+    -7650.0,
+    800.0
+   ],
+   "offset_m": {
+    "dx": 2300.0,
+    "dz": -1200.0
+   },
+   "core_rect_m": [
+    -6850.0,
+    -1900.0,
+    -5350.0,
+    -400.0
+   ],
+   "rim_rect_m": [
+    -7000.0,
+    -2050.0,
+    -5200.0,
+    -250.0
+   ]
+  },
+  {
+   "name": "garajau",
+   "kind": "extra",
+   "places": [],
+   "bbox": {
+    "west": -16.8595,
+    "south": 32.6353,
+    "east": -16.8435,
+    "north": 32.6489
+   },
+   "real_rect_m": [
+    5200.0,
+    900.0,
+    6700.0,
+    2400.0
+   ],
+   "offset_m": {
+    "dx": -2150.0,
+    "dz": -200.0
+   },
+   "core_rect_m": [
+    3050.0,
+    700.0,
+    4550.0,
+    2200.0
+   ],
+   "rim_rect_m": [
+    2900.0,
+    550.0,
+    4700.0,
+    2350.0
+   ]
+  },
+  {
+   "name": "airport",
+   "kind": "landmark",
+   "places": [
+    {
+     "nr": 1,
+     "name": "Airport"
+    }
+   ],
+   "bbox": {
+    "west": -16.7875,
+    "south": 32.6868,
+    "east": -16.7614,
+    "north": 32.709
+   },
+   "real_rect_m": [
+    11950.0,
+    -5750.0,
+    14400.0,
+    -3300.0
+   ],
+   "offset_m": {
+    "dx": -5875.0,
+    "dz": 3225.0
+   },
+   "core_rect_m": [
+    6075.0,
+    -2525.0,
+    8525.0,
+    -75.0
+   ],
+   "rim_rect_m": [
+    5925.0,
+    -2675.0,
+    8675.0,
+    75.0
+   ]
+  },
+  {
+   "name": "machico",
+   "kind": "landmark",
+   "places": [
+    {
+     "nr": 15,
+     "name": "Machico"
+    }
+   ],
+   "bbox": {
+    "west": -16.7752,
+    "south": 32.7158,
+    "east": -16.7592,
+    "north": 32.7293
+   },
+   "real_rect_m": [
+    13100.0,
+    -8000.0,
+    14600.0,
+    -6500.0
+   ],
+   "offset_m": {
+    "dx": -5875.0,
+    "dz": 3225.0
+   },
+   "core_rect_m": [
+    7225.0,
+    -4775.0,
+    8725.0,
+    -3275.0
+   ],
+   "rim_rect_m": [
+    7075.0,
+    -4925.0,
+    8875.0,
+    -3125.0
+   ]
+  },
+  {
+   "name": "sao_lourenco",
+   "kind": "landmark",
+   "places": [
+    {
+     "nr": 16,
+     "name": "Ponta de São Lourenço"
+    }
+   ],
+   "bbox": {
+    "west": -16.6984,
+    "south": 32.7257,
+    "east": -16.6536,
+    "north": 32.7529
+   },
+   "real_rect_m": [
+    20300.0,
+    -10600.0,
+    24500.0,
+    -7600.0
+   ],
+   "offset_m": {
+    "dx": -8200.0,
+    "dz": 3225.0
+   },
+   "core_rect_m": [
+    12100.0,
+    -7375.0,
+    16300.0,
+    -4375.0
+   ],
+   "rim_rect_m": [
+    11950.0,
+    -7525.0,
+    16450.0,
+    -4225.0
+   ]
+  },
+  {
+   "name": "penha_de_aguia",
+   "kind": "extra",
+   "places": [
+    {
+     "nr": 0,
+     "name": "Penha de Águia"
+    }
+   ],
+   "bbox": {
+    "west": -16.8483,
+    "south": 32.7732,
+    "east": -16.8323,
+    "north": 32.7868
+   },
+   "real_rect_m": [
+    6250.0,
+    -14350.0,
+    7750.0,
+    -12850.0
+   ],
+   "offset_m": {
+    "dx": -2850.0,
+    "dz": 8800.0
+   },
+   "core_rect_m": [
+    3400.0,
+    -5550.0,
+    4900.0,
+    -4050.0
+   ],
+   "rim_rect_m": [
+    3250.0,
+    -5700.0,
+    5050.0,
+    -3900.0
+   ]
+  },
+  {
+   "name": "santana",
+   "kind": "landmark",
+   "places": [
+    {
+     "nr": 17,
+     "name": "Santana"
+    }
+   ],
+   "bbox": {
+    "west": -16.8894,
+    "south": 32.8017,
+    "east": -16.8734,
+    "north": 32.8153
+   },
+   "real_rect_m": [
+    2400.0,
+    -17500.0,
+    3900.0,
+    -16000.0
+   ],
+   "offset_m": {
+    "dx": -1650.0,
+    "dz": 9350.0
+   },
+   "core_rect_m": [
+    750.0,
+    -8150.0,
+    2250.0,
+    -6650.0
+   ],
+   "rim_rect_m": [
+    600.0,
+    -8300.0,
+    2400.0,
+    -6500.0
+   ]
+  },
+  {
+   "name": "summit",
+   "kind": "landmark",
+   "places": [
+    {
+     "nr": 13,
+     "name": "Pico do Arieiro"
+    },
+    {
+     "nr": 14,
+     "name": "Pico Ruivo"
+    }
+   ],
+   "bbox": {
+    "west": -16.9491,
+    "south": 32.733,
+    "east": -16.9257,
+    "north": 32.7624
+   },
+   "real_rect_m": [
+    -3200.0,
+    -11650.0,
+    -1000.0,
+    -8400.0
+   ],
+   "offset_m": {
+    "dx": 0.0,
+    "dz": 3600.0
+   },
+   "core_rect_m": [
+    -3200.0,
+    -8050.0,
+    -1000.0,
+    -4800.0
+   ],
+   "rim_rect_m": [
+    -3350.0,
+    -8200.0,
+    -850.0,
+    -4650.0
+   ]
+  },
+  {
+   "name": "sao_vicente",
+   "kind": "landmark",
+   "places": [
+    {
+     "nr": 18,
+     "name": "São Vicente"
+    }
+   ],
+   "bbox": {
+    "west": -17.0553,
+    "south": 32.799,
+    "east": -17.0393,
+    "north": 32.8126
+   },
+   "real_rect_m": [
+    -13150.0,
+    -17200.0,
+    -11650.0,
+    -15700.0
+   ],
+   "offset_m": {
+    "dx": 6850.0,
+    "dz": 8000.0
+   },
+   "core_rect_m": [
+    -6300.0,
+    -9200.0,
+    -4800.0,
+    -7700.0
+   ],
+   "rim_rect_m": [
+    -6450.0,
+    -9350.0,
+    -4650.0,
+    -7550.0
+   ]
+  },
+  {
+   "name": "paul_da_serra",
+   "kind": "landmark",
+   "places": [
+    {
+     "nr": 19,
+     "name": "Paul da Serra"
+    }
+   ],
+   "bbox": {
+    "west": -17.1055,
+    "south": 32.7511,
+    "east": -17.0895,
+    "north": 32.7646
+   },
+   "real_rect_m": [
+    -17850.0,
+    -11900.0,
+    -16350.0,
+    -10400.0
+   ],
+   "offset_m": {
+    "dx": 9900.0,
+    "dz": 6050.0
+   },
+   "core_rect_m": [
+    -7950.0,
+    -5850.0,
+    -6450.0,
+    -4350.0
+   ],
+   "rim_rect_m": [
+    -8100.0,
+    -6000.0,
+    -6300.0,
+    -4200.0
+   ]
+  },
+  {
+   "name": "rabacal",
+   "kind": "landmark",
+   "places": [
+    {
+     "nr": 12,
+     "name": "Levada (Rabaçal / 25 Fontes)"
+    }
+   ],
+   "bbox": {
+    "west": -17.1375,
+    "south": 32.7533,
+    "east": -17.1215,
+    "north": 32.7669
+   },
+   "real_rect_m": [
+    -20850.0,
+    -12150.0,
+    -19350.0,
+    -10650.0
+   ],
+   "offset_m": {
+    "dx": 10600.0,
+    "dz": 6100.0
+   },
+   "core_rect_m": [
+    -10250.0,
+    -6050.0,
+    -8750.0,
+    -4550.0
+   ],
+   "rim_rect_m": [
+    -10400.0,
+    -6200.0,
+    -8600.0,
+    -4400.0
+   ]
+  },
+  {
+   "name": "porto_moniz",
+   "kind": "landmark",
+   "places": [
+    {
+     "nr": 20,
+     "name": "Porto Moniz"
+    }
+   ],
+   "bbox": {
+    "west": -17.178,
+    "south": 32.8618,
+    "east": -17.162,
+    "north": 32.8754
+   },
+   "real_rect_m": [
+    -24650.0,
+    -24150.0,
+    -23150.0,
+    -22650.0
+   ],
+   "offset_m": {
+    "dx": 11700.0,
+    "dz": 15350.0
+   },
+   "core_rect_m": [
+    -12950.0,
+    -8800.0,
+    -11450.0,
+    -7300.0
+   ],
+   "rim_rect_m": [
+    -13100.0,
+    -8950.0,
+    -11300.0,
+    -7150.0
+   ]
+  },
+  {
+   "name": "ponta_pargo",
+   "kind": "landmark",
+   "places": [
+    {
+     "nr": 21,
+     "name": "Ponta do Pargo Lighthouse"
+    }
+   ],
+   "bbox": {
+    "west": -17.2676,
+    "south": 32.8094,
+    "east": -17.2516,
+    "north": 32.823
+   },
+   "real_rect_m": [
+    -33050.0,
+    -18350.0,
+    -31550.0,
+    -16850.0
+   ],
+   "offset_m": {
+    "dx": 19100.0,
+    "dz": 12250.0
+   },
+   "core_rect_m": [
+    -13950.0,
+    -6100.0,
+    -12450.0,
+    -4600.0
+   ],
+   "rim_rect_m": [
+    -14100.0,
+    -6250.0,
+    -12300.0,
+    -4450.0
+   ]
+  }
+ ],
+ "fill_donors": [
+  {
+   "name": "seixal_coast",
+   "kind": "donor",
+   "places": [],
+   "bbox": {
+    "west": -17.114,
+    "south": 32.8157,
+    "east": -17.098,
+    "north": 32.8293
+   },
+   "real_rect_m": [
+    -18650.0,
+    -19050.0,
+    -17150.0,
+    -17550.0
+   ],
+   "offset_m": {
+    "dx": 9400.0,
+    "dz": 10200.0
+   },
+   "core_rect_m": [
+    -9250.0,
+    -8850.0,
+    -7750.0,
+    -7350.0
+   ],
+   "rim_rect_m": [
+    -9400.0,
+    -9000.0,
+    -7600.0,
+    -7200.0
+   ]
+  },
+  {
+   "name": "north_coast",
+   "kind": "donor",
+   "places": [],
+   "bbox": {
+    "west": -16.963,
+    "south": 32.8225,
+    "east": -16.9203,
+    "north": 32.8379
+   },
+   "real_rect_m": [
+    -4500.0,
+    -20000.0,
+    -500.0,
+    -18300.0
+   ],
+   "offset_m": {
+    "dx": 250.0,
+    "dz": 8900.0
+   },
+   "core_rect_m": [
+    -4250.0,
+    -11100.0,
+    -250.0,
+    -9400.0
+   ],
+   "rim_rect_m": [
+    -4400.0,
+    -11250.0,
+    -100.0,
+    -9250.0
+   ]
+  }
+ ],
+ "notes": [
+  "lon/lat is defined only inside a core rect: there the game point minus offset_m is the real point. Rims, filler, front ridge and seabed are designed terrain.",
+  "Fill donors are guidance only, not 1:1 terrain."
+ ],
+ "assumptions": [
+  "Layout v5 accepted by Felix on 2026-11-21; patches move by pure translation, no scale.",
+  "Heights: Terrarium z13 resampled to 25 m. Core land equals that raster 1:1; the summit core carries the summit fix (Gaussian bump to OSM ele 1862 / 1818 m).",
+  "Filler land between the cores is designed (guided Poisson), not real terrain; real relief from donor slopes is added where the filler is smoother than the real island at that height.",
+  "Seabed is invented: depth = 0.5 m + 0.10 x distance to land, at most 60 m.",
+  "Landcover: OSM landuse/natural inside the cores, rules elsewhere; laurel forest between about 600 and 1400 m, down to about 400 m on north-facing slopes.",
+  "Settlement: OSM building centroids inside the cores and up to 300 m outside (ragged fade); villages in the filler are designed (noise clusters near roads below about 700 m).",
+  "Roads: designed expressway and mountain roads; tunnel / viaduct / gallery by the design rules, not surveyed; real roads inside cores follow OSM, their profile is graded (10 %).",
+  "Front ridge: a designed Poiso-like ridge between Funchal and the summit core, shaped for the view from the bay (crest at a set angle above the bay horizon, ground behind it held below that sightline, cut faces at most 40 deg); the mountain road crosses it at a pass.",
+  "Open road sections get earthworks outside cores: a cut where the graded road lies under the ground (to 0.3 m under the deck, faces 1:1), an embankment over a dip (0.5 m, 1:1.5).",
+  "Shading maps (ao, curvature, rock) are derived from the baked heights and landcover.",
+  "lon/lat is valid only inside a core (real = game - offset)."
+ ],
+ "sources": [
+  {
+   "name": "OpenStreetMap",
+   "license": "ODbL 1.0",
+   "attribution": "© OpenStreetMap contributors",
+   "url": "https://www.openstreetmap.org/copyright"
+  },
+  {
+   "name": "Terrain Tiles (Mapzen/Tilezen on AWS Open Data, Terrarium)",
+   "license": "mixed open sources, see attribution document",
+   "attribution": "United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey. Full list: https://github.com/tilezen/joerd/blob/master/docs/attribution.md",
+   "url": "https://registry.opendata.aws/terrain-tiles/"
+  }
+ ],
+ "attribution": "© OpenStreetMap contributors (ODbL 1.0); terrain: Terrain Tiles (Terrarium) on AWS Open Data, U.S. Geological Survey (3DEP, GMTED2010, SRTM) and others, see https://github.com/tilezen/joerd/blob/master/docs/attribution.md"
+}

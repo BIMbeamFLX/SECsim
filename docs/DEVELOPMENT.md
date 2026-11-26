@@ -27,6 +27,9 @@ uv run python -m tools.bake.backdrop --out apps/web/public/world --town
 #    Airport patch for the intro (runway on columns, apron, terminal; after the main bake)
 uv run python -m tools.bake.airport --out apps/web/public/world-airport \
   --bay apps/web/public/world/meta.json
+#    The game island heightfield is committed (data/collage_height.png, issue #6); after a
+#    collage bake refresh it and its meta file:
+uv run python -m tools.bake.collage.export
 
 # 2. CC0 assets (Poly Haven, ambientCG) by tools/assets/manifest.json, about 290 MB
 uv run python -m tools.assets --verify
