@@ -9,10 +9,12 @@ no-likeness rule live in one place instead of only in `CLAUDE.md`.
 his own surname is. Read plainly, "Rudi" sounds like a neighbour with a garden; the joke only
 fires once someone says "ransom".
 
-Deliberately **not** "Rüdiger". The spelling chosen in `CLAUDE.md` (commit `fe7f355`, 2026-11-26
-21:39) is the short form, and it is the better one for the game: no umlaut means no font-subset
-risk, no encoding question in a chat handle, and a name a player can type. If Felix prefers the
-long form, this is the one line to change.
+**The short form wins because short is funnier** (Felix, 2026-11-26). "Rüdiger Ransom" is a name
+that explains itself at length; "Rudi" is two syllables a player can shout across a harbour, and
+the collision with "ransom" lands faster. Do not lengthen it back to "Rüdiger" for formality.
+
+Two accidents that come free with the short form, recorded as consequences and not as the reason:
+no umlaut in a chat handle, and nothing for a font subset to drop. The reason is the joke.
 
 ## What he is
 
