@@ -60,7 +60,7 @@ export interface Story {
   readonly arrival: Pick<StoryDirector, 'beginRide' | 'beginPlay' | 'hint' | 'say' | 'standGigi'>;
   update(dt: number, frame: StoryFrame): void;
   /** Active objective for the HUD, or null. */
-  objective(): { text: string; distanceM: number } | null;
+  objective(): { text: string; distanceM: number; x?: number; z?: number } | null;
   /** Hint line for the HUD prompt slot, or null. */
   prompt(): string | null;
   /** Talk hint to show next to the prompt: none while a beat plays (the cast speaks). */

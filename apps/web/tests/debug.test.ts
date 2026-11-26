@@ -16,6 +16,7 @@ describe('parseUrlOptions', () => {
       hideHud: false,
       post: true,
       passersby: true,
+      stats: false,
     });
   });
 

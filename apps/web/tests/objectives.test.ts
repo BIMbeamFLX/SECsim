@@ -22,7 +22,8 @@ import {
   stepsBetween,
   viewYawAwayFrom,
 } from '../src/objectives/logic';
-import { helpText, joinHints, statusLines } from '../src/ui/hud';
+import { keyHints } from '../src/ui/controls';
+import { goalChip, joinHints } from '../src/ui/hud';
 import { setSuppressedMarkerLabels, suppressedMarkerLabels } from '../src/world/layers/markers';
 
 const A: ObjectiveDef = {
@@ -475,33 +476,40 @@ describe('story director', () => {
   });
 });
 
-describe('HUD lines', () => {
-  const state = { x: 0, y: 12, z: 0, speed: 2, fps: 59.6, seaLevel: 0, vehicleKmh: null };
+describe('HUD goal chip', () => {
   const nearest = {
-    location: { nr: 5, name: 'Bar', purpose: '', lat: 0, lon: 0, x: 0, z: 0, verified: true },
+    location: { nr: 5, name: 'Bar', purpose: '', lat: 0, lon: 0, x: 3, z: 4, verified: true },
     distance: 567,
   };
 
   it('shows the goal instead of the nearest place', () => {
-    const lines = statusLines({ ...state, objective: { text: 'Go to the cowork', distanceM: 565 } },
-      nearest, false);
-    expect(lines[0]).toBe('Goal: Go to the cowork · 565 m');
-    expect(lines.join('\n')).not.toContain('Nearest');
-    expect(statusLines(state, nearest, false)[0]).toBe('Nearest: 5 Bar · 567 m');
+    const chip = goalChip({ objective: { text: 'Go to the cowork', distanceM: 565 } }, nearest);
+    expect(chip).toMatchObject({ label: 'Goal', text: 'Go to the cowork', distance: '565 m' });
+    expect(goalChip({}, nearest)).toMatchObject({
+      label: 'Nearby',
+      text: '5 · Bar',
+      distance: '567 m',
+      target: { x: 3, z: 4 },
+    });
+    expect(goalChip({ objective: null }, null)).toBeNull();
   });
 
-  it('keeps one line when compact', () => {
-    const objective = { text: 'Ride to your flat', distanceM: 2200 };
-    const lines = statusLines({ ...state, objective }, null, true);
-    expect(lines).toHaveLength(1);
-    expect(lines[0]).toContain('Goal: Ride to your flat · 2.20 km');
+  it('gives kilometres from 1000 m on and no distance without a target', () => {
+    const far = goalChip({ objective: { text: 'Ride to your flat', distanceM: 2200 } }, null);
+    expect(far?.distance).toBe('2.20 km');
+    const lost = goalChip({ objective: { text: 'Play a match', distanceM: NaN } }, null);
+    expect(lost).toMatchObject({ distance: null, target: null });
   });
 
   it('names the controls of the way you move', () => {
-    expect(helpText(true)).toContain('steer');
-    expect(helpText(true)).not.toContain('walk');
-    expect(helpText(false)).toContain('walk');
-    expect(helpText(false)).toContain('E: ride scooter');
+    const labels = (riding: boolean): string =>
+      keyHints(riding)
+        .map((hint) => hint.label)
+        .join(' ');
+    expect(labels(true)).toContain('steer');
+    expect(labels(true)).not.toContain('walk');
+    expect(labels(false)).toContain('walk');
+    expect(labels(false)).toContain('menu');
   });
 });
 

@@ -8,6 +8,7 @@ import type { NpcInfo } from './npc/system';
 import type { StoryState } from './objectives';
 import type { AvatarInfo } from './player/avatar';
 import type { OrbitView, PhotoPose } from './player/camera';
+import { isMenuTab, type MenuState, type MenuTab } from './ui/menu';
 import type { ScooterDebugApi } from './vehicles';
 
 /** Stable automation interface exposed as window.__secsim. */
@@ -30,6 +31,11 @@ export interface DebugApi {
   photo(pose: PhotoPose | null): boolean;
   /** Hide or show the HUD. */
   hideHud(hidden?: boolean): void;
+  /**
+   * Pause menu: open(tab?) with 'controls', 'settings' or 'credits' (false while blocked or
+   * for an unknown page), close(), state().
+   */
+  menu: { open(tab?: MenuTab): boolean; close(): void; state(): MenuState };
   /**
    * Scooter: mount(), dismount(), getState(), teleportTo(x, z, heading?), drive(input | null),
    * trailer(), toggleTrailer().
@@ -69,6 +75,8 @@ export interface UrlOptions {
   post: boolean;
   /** False for ?passersby=0: no walking locals. */
   passersby: boolean;
+  /** True for ?debug=1: FPS and altitude in the HUD. */
+  stats: boolean;
 }
 
 declare global {
@@ -116,6 +124,7 @@ export function parseUrlOptions(search: string): UrlOptions {
     hideHud: params.get('hud') === '0',
     post: params.get('post') !== '0',
     passersby: passersbyParam(search),
+    stats: params.get('debug') === '1',
   };
 }
 
@@ -156,6 +165,11 @@ export function installDebugApi(game: Game, intro?: IntroDebugApi): DebugApi {
       });
     },
     hideHud: (hidden = true) => game.hideHud(Boolean(hidden)),
+    menu: {
+      open: (tab) => (tab === undefined || isMenuTab(tab)) && game.menu.open(tab),
+      close: () => game.menu.close(),
+      state: () => game.menu.state(),
+    },
     scooter: {
       mount: () => game.scooter.mount(),
       dismount: () => game.scooter.dismount(),

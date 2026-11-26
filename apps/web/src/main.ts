@@ -4,6 +4,7 @@ import { startIntro } from './cinematic';
 import { CONFIG } from './config';
 import { installDebugApi, parseUrlOptions } from './debug';
 import { createGame } from './game';
+import { storedQuality } from './ui/menu';
 import { createLoadingProgress } from './ui/progress';
 import { loadWorld, worldBaseUrl } from './world/load';
 
@@ -17,7 +18,8 @@ async function start(): Promise<void> {
   const overlay = requireElement<HTMLDivElement>('overlay');
   const params = new URLSearchParams(window.location.search);
   const options = parseUrlOptions(window.location.search);
-  const quality = options.quality ?? CONFIG.defaultQuality;
+  // The address wins, then the tier chosen in the menu, then the default.
+  const quality = options.quality ?? storedQuality() ?? CONFIG.defaultQuality;
   const intro = await startIntro({
     search: window.location.search,
     assetBaseUrl: ASSET_BASE,
@@ -37,6 +39,7 @@ async function start(): Promise<void> {
         photo: options.photo ?? undefined,
         post: options.post,
         passersby: options.passersby,
+        stats: options.stats || undefined,
         assetBaseUrl: ASSET_BASE,
         appBaseUrl: import.meta.env.BASE_URL,
         onProgress: createLoadingProgress(overlay),

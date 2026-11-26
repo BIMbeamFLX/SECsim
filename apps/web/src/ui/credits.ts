@@ -1,4 +1,4 @@
-/** Credits view: every third-party asset and data source, read from public/credits.json. */
+/** Credits: every third-party asset and data source, read from public/credits.json. */
 
 /** One asset of credits.json. */
 export interface CreditAsset {
@@ -49,11 +49,17 @@ export interface CreditSection {
   lines: CreditLine[];
 }
 
-/** The credits view: a panel over the game, toggled by a key or the HUD button. */
-export interface CreditsView {
-  readonly open: boolean;
-  toggle(force?: boolean): void;
-  dispose(): void;
+/** The credits list as an element for the menu; the file is fetched on first use. */
+export interface CreditsBody {
+  readonly element: HTMLElement;
+  /** Fetch and render credits.json once; later calls do nothing. */
+  load(): void;
+}
+
+/** A piece of running text: plain, or a link when url is set. */
+export interface TextPart {
+  text: string;
+  url: string | null;
 }
 
 const HEADINGS = {
@@ -134,11 +140,31 @@ function part(label: string, url: string | null): HTMLElement {
   return link;
 }
 
+/** Split text at its http(s) addresses, so they can be shown as links. */
+export function linkParts(value: string): TextPart[] {
+  const parts: TextPart[] = [];
+  let last = 0;
+  for (const match of value.matchAll(/https?:\/\/[^\s)]+/g)) {
+    const url = match[0].replace(/[.,;]+$/, '');
+    if (match.index > last) parts.push({ text: value.slice(last, match.index), url: null });
+    parts.push({ text: url, url });
+    last = match.index + url.length;
+  }
+  if (last < value.length) parts.push({ text: value.slice(last), url: null });
+  return parts;
+}
+
+/** Text with its addresses as links, for the attribution paragraph. */
+export function linkedText(value: string): HTMLElement[] {
+  return linkParts(value).map((piece) => part(piece.text, piece.url));
+}
+
 function renderSections(sections: readonly CreditSection[]): HTMLElement[] {
   return sections.flatMap((section) => {
     const heading = document.createElement('h3');
     heading.textContent = section.heading;
     const list = document.createElement('ul');
+    list.className = 'credits-list';
     for (const line of section.lines) {
       const item = document.createElement('li');
       const head = document.createElement('div');
@@ -156,58 +182,34 @@ function renderSections(sections: readonly CreditSection[]): HTMLElement[] {
 }
 
 /**
- * Create the credits panel inside container. The file at url is fetched on first opening;
- * always shown: the attribution line of the map data (fallback).
+ * Create the credits list. The file at url is fetched on the first load(); until then, and if
+ * it cannot be read, the element says so (the attribution line stands above it in the menu).
  */
-export function createCreditsView(
-  container: HTMLElement,
-  url: string,
-  fallback: string,
-): CreditsView {
-  const panel = document.createElement('div');
-  panel.className = 'credits-view';
-  panel.hidden = true;
-  const title = document.createElement('h2');
-  title.textContent = 'Credits';
-  const close = document.createElement('button');
-  close.type = 'button';
-  close.textContent = 'Close (C)';
-  const body = document.createElement('div');
-  body.textContent = fallback;
-  panel.append(close, title, body);
-  container.append(panel);
+export function createCreditsBody(url: string): CreditsBody {
+  const element = document.createElement('div');
+  const status = document.createElement('p');
+  status.className = 'credits-note';
+  status.textContent = 'Loading the list of assets ...';
+  element.append(status);
   let loaded = false;
 
-  async function load(): Promise<void> {
-    loaded = true;
+  async function fetchCredits(): Promise<void> {
     try {
       const response = await fetch(url);
       const file = response.ok ? parseCredits(await response.json()) : null;
-      if (file) body.replaceChildren(...renderSections(creditSections(file)));
+      if (file) element.replaceChildren(...renderSections(creditSections(file)));
+      else status.textContent = 'The list of assets could not be read.';
     } catch {
-      body.textContent = fallback;
+      status.textContent = 'The list of assets could not be loaded.';
     }
   }
 
-  const view: CreditsView = {
-    get open(): boolean {
-      return !panel.hidden;
-    },
-    toggle(force?: boolean): void {
-      panel.hidden = !(force ?? panel.hidden);
-      if (!panel.hidden && !loaded) void load();
-    },
-    dispose(): void {
-      window.removeEventListener('keydown', onKeyDown);
-      panel.remove();
+  return {
+    element,
+    load(): void {
+      if (loaded) return;
+      loaded = true;
+      void fetchCredits();
     },
   };
-  function onKeyDown(event: KeyboardEvent): void {
-    if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
-    if (event.code === 'KeyC') view.toggle();
-    else if (event.code === 'Escape' && view.open) view.toggle(false);
-  }
-  window.addEventListener('keydown', onKeyDown);
-  close.addEventListener('click', () => view.toggle(false));
-  return view;
 }

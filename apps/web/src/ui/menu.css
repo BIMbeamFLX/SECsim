@@ -1,0 +1,239 @@
+/* Pause menu: Controls, Settings, Credits and data sources. Tokens live in style.css. */
+.menu-root {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(rgb(244 236 219 / 5%) 1px, transparent 1.5px) 0 0 / 7px 7px,
+    rgb(6 9 14 / 62%);
+  backdrop-filter: blur(5px);
+  pointer-events: auto;
+}
+
+.menu-root[hidden] {
+  display: none;
+}
+
+.menu-panel {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  box-sizing: border-box;
+  width: min(820px, 94vw);
+  height: min(600px, 90vh);
+  border: 2px solid var(--ui-paper);
+  border-radius: 14px;
+  background: var(--ui-panel-solid);
+  box-shadow:
+    6px 6px 0 rgb(0 0 0 / 70%),
+    0 24px 60px rgb(0 0 0 / 45%);
+  color: var(--ui-text);
+  overflow: hidden;
+}
+
+.menu-head {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  padding: 16px 22px 6px;
+}
+
+.menu-title {
+  margin: 0;
+  color: var(--ui-orange);
+  font-family: var(--ui-font-display);
+  font-size: var(--ui-fs-xl);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.menu-sub {
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-s);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.menu-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 0 18px;
+  border-bottom: 1.5px solid var(--ui-line);
+}
+
+.menu-tab {
+  min-height: var(--ui-touch);
+  margin-bottom: -1.5px;
+  padding: 0 16px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--ui-dim);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.menu-tab:hover,
+.menu-tab:focus-visible {
+  color: var(--ui-text);
+  outline: none;
+}
+
+.menu-tab[aria-selected="true"] {
+  border-bottom-color: var(--ui-orange);
+  color: var(--ui-text);
+}
+
+.menu-body {
+  padding: 16px 22px;
+  overflow-y: auto;
+  scrollbar-color: var(--ui-line) transparent;
+  scrollbar-width: thin;
+  user-select: text;
+}
+
+.menu-page[hidden] {
+  display: none;
+}
+
+.menu-foot {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 22px 14px;
+  border-top: 1.5px solid var(--ui-line);
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-s);
+}
+
+.ui-button {
+  min-height: var(--ui-touch);
+  padding: 0 18px;
+  border: 1.5px solid var(--ui-line);
+  border-radius: var(--ui-radius-s);
+  background: var(--ui-raised);
+  color: var(--ui-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ui-button:hover,
+.ui-button:focus-visible {
+  border-color: var(--ui-orange);
+  outline: none;
+}
+
+.ui-button[aria-pressed="true"],
+.ui-button.is-primary {
+  border-color: var(--ui-ink);
+  background: var(--ui-orange);
+  box-shadow: 0 2px 0 rgb(0 0 0 / 60%);
+  color: var(--ui-ink);
+}
+
+.ui-button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* Controls page: groups of key caps. */
+.menu-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 6px 28px;
+}
+
+.menu-page h3 {
+  margin: 10px 0 8px;
+  color: var(--ui-orange);
+  font-size: var(--ui-fs-xs);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.menu-keys {
+  display: grid;
+  grid-template-columns: minmax(120px, auto) 1fr;
+  gap: 7px 12px;
+  align-items: center;
+  margin: 0;
+}
+
+.menu-keys dt,
+.menu-keys dd {
+  margin: 0;
+}
+
+/* Settings page: a label, what it does, the switch. */
+.menu-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.menu-row-text {
+  flex: 1 1 260px;
+}
+
+.menu-row-name {
+  font-weight: 600;
+}
+
+.menu-row-note {
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-s);
+}
+
+.menu-choice {
+  display: flex;
+  gap: 6px;
+}
+
+/* Credits page. */
+.menu-attribution {
+  margin: 0 0 4px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--ui-orange);
+  border-radius: 0 var(--ui-radius-s) var(--ui-radius-s) 0;
+  background: var(--ui-raised);
+  overflow-wrap: anywhere;
+}
+
+.menu-page a {
+  color: var(--ui-link);
+}
+
+.credits-list {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.credits-list li {
+  margin-bottom: 6px;
+}
+
+.credits-note {
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-s);
+}
+
+@media (width <= 560px) {
+  .menu-panel {
+    width: 100vw;
+    height: 100vh;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .menu-tab {
+    padding: 0 10px;
+  }
+}

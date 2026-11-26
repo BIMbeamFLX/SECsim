@@ -1,3 +1,5 @@
+import { hudSlot } from '../../ui/slots';
+
 /** How long a HUD warning stays, milliseconds. */
 const WARNING_MS = 8000;
 
@@ -10,13 +12,12 @@ export function describeLoadError(error: unknown): string {
   return reason.length > 80 ? `${reason.slice(0, 77)}...` : reason;
 }
 
-/** Log a warning and show it for a few seconds as a panel at the lower left of the container. */
+/** Log a warning and show it for a few seconds as a notice under the goal chip of the HUD. */
 export function showHudWarning(container: HTMLElement, message: string): void {
   console.warn(message);
   const panel = document.createElement('div');
-  panel.className = 'hud-panel';
-  panel.style.cssText = 'left:12px;bottom:10px;max-width:40vw;white-space:normal;color:#ffd27a';
+  panel.className = 'hud-panel hud-warning';
   panel.textContent = message;
-  container.append(panel);
+  hudSlot(container, 'notice').append(panel);
   setTimeout(() => panel.remove(), WARNING_MS);
 }

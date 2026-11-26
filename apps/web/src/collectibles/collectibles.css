@@ -1,13 +1,17 @@
+/* Tech stack shelf and item card; tokens live in style.css (:root). */
 .cl-shelf {
   position: absolute;
-  left: 12px;
+  left: var(--ui-edge);
   bottom: 10px;
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 8px;
-  border-radius: 6px;
-  background: rgb(8 14 24 / 55%);
+  padding: 4px 6px 4px 12px;
+  border: 1.5px solid var(--ui-line);
+  border-radius: var(--ui-radius);
+  background: var(--ui-panel);
+  box-shadow: var(--ui-shadow);
+  backdrop-filter: var(--ui-blur);
   pointer-events: auto;
 }
 
@@ -17,50 +21,55 @@
 }
 
 .cl-shelf-title {
-  font-size: 11px;
-  letter-spacing: 0.06em;
+  margin-right: 4px;
+  color: var(--ui-orange);
+  font-size: var(--ui-fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  opacity: 0.8;
 }
 
 .cl-chip {
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 40px;
+  height: 40px;
   padding: 0;
-  border: 1px solid rgb(247 147 26 / 70%);
-  border-radius: 6px;
-  background: rgb(247 147 26 / 14%);
-  color: #f7931a;
+  border: 1.5px solid var(--ui-orange);
+  border-radius: var(--ui-radius-s);
+  background: var(--ui-orange-soft);
+  color: var(--ui-orange);
   cursor: pointer;
 }
 
 .cl-chip:hover,
 .cl-chip:focus-visible {
-  background: rgb(247 147 26 / 30%);
+  background: rgb(247 147 26 / 32%);
+  outline: none;
 }
 
 .cl-card {
   position: absolute;
-  left: 12px;
-  bottom: 54px;
+  left: var(--ui-edge);
+  bottom: 70px;
   box-sizing: border-box;
-  width: min(360px, calc(100vw - 24px));
-  padding: 12px 14px;
-  border: 1px solid rgb(247 147 26 / 45%);
-  border-radius: 8px;
-  background: rgb(8 14 24 / 92%);
+  width: min(360px, calc(100vw - 2 * var(--ui-edge)));
+  padding: 14px 16px;
+  border: 1.5px solid var(--ui-line);
+  border-top: 3px solid var(--ui-orange);
+  border-radius: var(--ui-radius);
+  background: var(--ui-panel-solid);
+  box-shadow: var(--ui-shadow);
   pointer-events: auto;
   user-select: text;
 }
 
 .cl-card-new {
   margin-bottom: 6px;
-  color: #f7931a;
+  color: var(--ui-orange);
+  font-size: var(--ui-fs-xs);
   font-weight: 700;
-  font-size: 12px;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
@@ -68,12 +77,12 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 16px;
+  font-size: var(--ui-fs-l);
 }
 
 .cl-icon {
   display: grid;
-  color: #f7931a;
+  color: var(--ui-orange);
 }
 
 .cl-card-blurb {
@@ -82,22 +91,30 @@
 }
 
 .cl-card-link {
-  color: #9fc5ff;
+  color: var(--ui-link);
 }
 
 .cl-card-found {
   margin: 8px 0 0;
-  font-size: 12px;
-  opacity: 0.7;
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-s);
 }
 
 .cl-card-close {
-  margin-top: 8px;
-  padding: 2px 10px;
-  border: 1px solid rgb(242 244 247 / 45%);
-  border-radius: 4px;
-  background: transparent;
+  min-height: 40px;
+  margin-top: 10px;
+  padding: 0 16px;
+  border: 1.5px solid var(--ui-line);
+  border-radius: var(--ui-radius-s);
+  background: var(--ui-raised);
   color: inherit;
   font: inherit;
+  font-weight: 600;
   cursor: pointer;
+}
+
+.cl-card-close:hover,
+.cl-card-close:focus-visible {
+  border-color: var(--ui-orange);
+  outline: none;
 }
