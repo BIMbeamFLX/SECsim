@@ -77,6 +77,13 @@ export interface Optimism {
   viewerBonusM: number;
   /** Whether a ray that grazes an obstacle is treated as clear. */
   fresnelForgiving: boolean;
+  /**
+   * How far a grazing obstacle may rise above the sight line and still be forgiven, radians.
+   *
+   * Explicit rather than folded into `fresnelForgiving` so the cheat can assert it is exactly zero:
+   * "nothing is forgiven" is a number, not a boolean intention. 0 in honest mode.
+   */
+  grazeToleranceRad: number;
   /** Name for the HUD and the debug overlay. */
   label: string;
 }
@@ -88,6 +95,7 @@ export interface Optimism {
 export const OPTIMISM_PLAY: Optimism = {
   viewerBonusM: 4,
   fresnelForgiving: true,
+  grazeToleranceRad: 0.004,
   label: 'optimistic',
 };
 
@@ -95,6 +103,7 @@ export const OPTIMISM_PLAY: Optimism = {
 export const OPTIMISM_HONEST: Optimism = {
   viewerBonusM: 0,
   fresnelForgiving: false,
+  grazeToleranceRad: 0,
   label: 'honest',
 };
 
@@ -112,7 +121,12 @@ export const CHEATS: Readonly<Record<string, Optimism>> = {
   'show-me-the-truth': OPTIMISM_HONEST,
   'cypherpunk-mode': OPTIMISM_HONEST,
   // And the other direction, for testing the optimistic path on purpose.
-  'dream-bigger': { viewerBonusM: 120, fresnelForgiving: true, label: 'very optimistic' },
+  'dream-bigger': {
+    viewerBonusM: 120,
+    fresnelForgiving: true,
+    grazeToleranceRad: 0.02,
+    label: 'very optimistic',
+  },
 };
 
 /** Resolve a typed cheat string, or null. Case and spaces are forgiven; hyphens are not required. */
@@ -210,6 +224,49 @@ export function visible(
 }
 
 /**
+ * The maximum elevation angle along one azimuth, radians, and where it was reached.
+ *
+ * This exists so a test can compare a single ray against an independent implementation. `coverage()`
+ * returns one aggregate number, and two implementations could in principle agree on that number
+ * while disagreeing about *which* cells are visible — the errors cancelling in the mean. Comparing
+ * rays one at a time rules that out.
+ *
+ * Strict geometry only: no viewer bonus, no graze forgiveness. The reference implementation has no
+ * notion of optimism, so neither may this.
+ */
+export function rayProfile(
+  field: Occluder,
+  from: Viewpoint,
+  azimuthRad: number,
+  maxRangeM = 60_000,
+): { angle: number; distanceM: number; row: number; col: number } {
+  const dx = Math.sin(azimuthRad);
+  const dz = -Math.cos(azimuthRad);
+  const steps = Math.floor(maxRangeM / field.cell);
+  let bestAngle = -Infinity;
+  let bestD = 0;
+  let bestRow = -1;
+  let bestCol = -1;
+  for (let s = 1; s <= steps; s += 1) {
+    const d = s * field.cell;
+    // Nearest-cell sampling, matching the Python reference rather than the bilinear heightAt():
+    // this function exists to be compared against it, so it must sample the same way.
+    const row = Math.round((from.z + dz * d - field.z0) / field.cell);
+    const col = Math.round((from.x + dx * d - field.x0) / field.cell);
+    if (row < 0 || col < 0 || row >= field.rows || col >= field.cols) break;
+    const ground = field.heights[row * field.cols + col]!;
+    const angle = (ground - curvatureDropM(d) - from.heightM) / d;
+    if (angle > bestAngle) {
+      bestAngle = angle;
+      bestD = d;
+      bestRow = row;
+      bestCol = col;
+    }
+  }
+  return { angle: bestAngle, distanceM: bestD, row: bestRow, col: bestCol };
+}
+
+/**
  * Coverage fraction of the land cells in a field, from one viewpoint.
  *
  * The cheap version of a viewshed: one ray per land cell would be O(n²), so this walks a fixed
@@ -264,7 +321,7 @@ export function coverage(
       } else if (
         optimism.fresnelForgiving &&
         ground > field.seaLevelM + 0.1 &&
-        maxAngle - angle < 0.004
+        maxAngle - angle < optimism.grazeToleranceRad
       ) {
         // Forgiving mode also counts a cell the ray grazes rather than clears. This is where the
         // optimism actually buys coverage: a ridge line one cell wide can hide a whole valley

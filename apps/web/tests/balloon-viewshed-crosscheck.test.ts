@@ -66,7 +66,7 @@ describe('shadow.ts against an independent Python viewshed', () => {
     // The number that was wrong. A 30 m bonus alone measured 16.45 % on this crop against 2.91 %
     // honest; the shipped play mode must be well under that.
     const play = coverage(field, summit, OPTIMISM_PLAY, reference.azimuths, reference.maxRangeM);
-    const old = coverage(field, summit, { viewerBonusM: 30, fresnelForgiving: true, label: 'old' }, reference.azimuths, reference.maxRangeM);
+    const old = coverage(field, summit, { viewerBonusM: 30, fresnelForgiving: true, grazeToleranceRad: 0.004, label: 'old' }, reference.azimuths, reference.maxRangeM);
     expect(play).toBeLessThan(old);
   });
 
