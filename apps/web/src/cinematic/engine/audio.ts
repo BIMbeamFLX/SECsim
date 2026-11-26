@@ -148,8 +148,15 @@ function buildBed(
   };
 }
 
-/** Create the ambience; it stays silent until unlock(). */
-export function createAmbience(startMuted = false): Ambience {
+/** A context and node the ambience plays into instead of its own (the theme's output). */
+export type SharedOutput = () => { context: AudioContext; node: AudioNode } | null;
+
+/**
+ * Create the ambience; it stays silent until unlock(). With shared, it plays through that
+ * context and node (the theme player's bus, so one recording holds every intro sound).
+ */
+export function createAmbience(startMuted = false, shared?: SharedOutput): Ambience {
+  let own = true;
   const rng = createRng('cinematic:audio');
   let context: AudioContext | null = null;
   let master: GainNode | null = null;
@@ -411,17 +418,23 @@ export function createAmbience(startMuted = false): Ambience {
         void context.resume().catch(() => undefined);
         return;
       }
-      const Ctor = window.AudioContext;
-      if (!Ctor) return;
-      try {
-        context = new Ctor();
-      } catch {
-        context = null;
-        return;
+      const outside = shared?.() ?? null;
+      if (outside) {
+        context = outside.context;
+        own = false;
+      } else {
+        const Ctor = window.AudioContext;
+        if (!Ctor) return;
+        try {
+          context = new Ctor();
+        } catch {
+          context = null;
+          return;
+        }
       }
       master = context.createGain();
       master.gain.value = muted ? 0 : MASTER_GAIN;
-      master.connect(context.destination);
+      master.connect(outside ? outside.node : context.destination);
       white = noiseBuffer(context, rng.fork('white'), false);
       brown = noiseBuffer(context, rng.fork('brown'), true);
       apply();
@@ -454,7 +467,8 @@ export function createAmbience(startMuted = false): Ambience {
     dispose(): void {
       for (const bed of beds.values()) bed.stop();
       beds.clear();
-      if (context) void context.close().catch(() => undefined);
+      if (context && own) void context.close().catch(() => undefined);
+      else master?.disconnect();
       context = null;
       master = null;
     },

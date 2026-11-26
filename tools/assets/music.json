@@ -1,0 +1,34 @@
+[
+ {
+  "asset": "webfivefourthreetwoone",
+  "title": "WEBFIVEFOURTHREETWOONE",
+  "artist": "Zazawowow",
+  "album": "WEBFIVE",
+  "page_url": "https://wavlake.com/track/3504d80b-b4bf-4196-923b-7ed8b60caec9",
+  "media_url": "https://d12wklypp119aj.cloudfront.net/track/3504d80b-b4bf-4196-923b-7ed8b60caec9.mp3",
+  "stream_url": "https://op3.dev/e,pg=12bef951-7018-5d12-a602-7479862541f6/https://d12wklypp119aj.cloudfront.net/track/3504d80b-b4bf-4196-923b-7ed8b60caec9.mp3",
+  "license": "used with the artist's consent (SEC alumni), not a public licence",
+  "source_path": "assets-incoming/wavlake/webfive/WEBFIVEFOURTHREETWOONE.mp3",
+  "source_bytes": 6041903,
+  "source_sha256": "18e4657597454a9c2af35f5f1f9e291c95a082b94eb2450e7e40a9bbb72daf09",
+  "duration_s": 249.68,
+  "source_lufs": -13.4,
+  "target_lufs": -16.0,
+  "outputs": [
+   {
+    "path": "apps/web/public/assets/audio/theme/webfivefourthreetwoone.ogg",
+    "codec": "libopus",
+    "bitrate_kbps": 128,
+    "bytes": 4293937,
+    "sha256": "26cfa6c6cd72fa2819cef451ae142765b858ac827f729ed17fa31ed8f7430439"
+   },
+   {
+    "path": "apps/web/public/assets/audio/theme/webfivefourthreetwoone.mp3",
+    "codec": "libmp3lame",
+    "bitrate_kbps": 160,
+    "bytes": 4994900,
+    "sha256": "3b26c2a96eae05cf5ba1b3275c49da03b901c7dc51bc86c9023a854e5926305f"
+   }
+  ]
+ }
+]

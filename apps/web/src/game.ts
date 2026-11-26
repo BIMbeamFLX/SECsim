@@ -13,9 +13,12 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
+import { createRadio } from './audio/radio';
+import type { ThemePlayer } from './audio/theme';
 import type { HandoverTarget } from './cinematic/scenes/arrival/handover';
 import { createArrivalTarget } from './cinematic/scenes/arrival/target';
 import { createCollectibleShelf } from './collectibles/shelf';
+import { safeStorage } from './collectibles/store';
 import { CONFIG, type Quality } from './config';
 import { createLockin, type LockinDebugApi } from './lockin';
 import { createMesh, type MeshDebugApi } from './mesh'; // mesh hook
@@ -177,6 +180,8 @@ export interface GameOptions {
   onAutoTier?: (quality: Quality) => void;
   /** Render scale while the automatic quality is off (?scale=0.75), 0.5..1; default 1. */
   renderScale?: number;
+  /** The theme player (src/audio): under the pause menu and on the scooter radio. */
+  theme?: ThemePlayer | null;
 }
 
 /** The game's view while a cinematic plays in the world (src/cinematic). */
@@ -441,6 +446,7 @@ export async function createGame(
   const piers = createPierIndex(planWorldPiers(data, grid), (x, z) => heightAt(grid, x, z));
   const player = createPlayerController(physics, grid, spawn.x, spawn.z, isBlocked, piers);
   const warn = (message: string): void => showHudWarning(hudContainer, message);
+  const theme = options.theme ?? null;
   const avatar = createBuilderAvatar(assetBase, warn);
   scene.add(avatar.object);
   const rig = createCameraRig(camera, physics, grid, player.collider, scene, data.buildings);
@@ -464,6 +470,12 @@ export async function createGame(
       setAutoQuality: (on) => game.setAutoQuality(on),
       sfxMuted: () => minigames.muted,
       setSfxMuted: (muted) => minigames.setMuted(muted),
+      ...(theme
+        ? {
+            music: () => theme.settings,
+            setMusic: (value: { on: boolean; volume: number }) => theme.setSettings(value),
+          }
+        : {}),
     },
     stats: options.stats,
   });
@@ -581,11 +593,34 @@ export async function createGame(
     riding: () => vehicles.riding,
     scooterM: () => vehicles.nearestScooterM(),
     trailerPose: () => vehicles.towPose(),
-    muted: () => minigames.muted,
+    // Every mesh sound asks muted() just before it plays: the theme dips under it.
+    muted: () => {
+      const off = minigames.muted;
+      if (!off) theme?.sfx();
+      return off;
+    },
     blocked: () => cinematic !== null || minigames.active || lockin.active || hud.menuOpen,
     hidden: () => cinematic !== null,
     viewForward: () => rig.forward(),
   });
+  // WEB5 FM on the scooter and the theme under the menu; no music on foot (src/audio).
+  const radio = theme ? createRadio(hudContainer, theme, safeStorage()) : null;
+  /** Someone speaks on screen: a subtitle of the story, an NPC line, a fresh feed line. */
+  function speaking(): boolean {
+    if (npcs.speaking()) return true;
+    return (
+      hudContainer.querySelector('.hud-say:not([hidden]), .mesh-feed-line:not(.is-old)') !== null
+    );
+  }
+  function updateRadio(dt: number): void {
+    radio?.update(dt, {
+      riding: vehicles.riding,
+      menuOpen: hud.menuOpen,
+      cinematic: cinematic !== null,
+      speech: speaking(),
+      scene: minigames.active || lockin.active,
+    });
+  }
   if (options.photo) rig.setPhoto(options.photo);
   const viewDirection = new Vector3();
   let cinematic: CinematicControl | null = null;
@@ -910,6 +945,7 @@ export async function createGame(
       input.consume();
       vehicles.setKeysEnabled(false);
       post.render(0);
+      updateRadio(dt);
       requestAnimationFrame(frame);
       return;
     }
@@ -947,6 +983,7 @@ export async function createGame(
     arrival.update(dt, subject());
     story.update(dt, { ...subject(), riding: vehicles.riding, cinematic: cinematic !== null });
     mesh.update(dt, subject()); // mesh hook
+    updateRadio(dt);
     const followed = subject();
     const shift = vehicles.viewOffset();
     rig.update(dt, { x: followed.x + shift.x, y: followed.y + shift.y, z: followed.z + shift.z });
@@ -1128,6 +1165,7 @@ export async function createGame(
       arrival.dispose();
       story.dispose();
       npcs.dispose();
+      radio?.dispose();
       passersby?.dispose();
       minigames.dispose();
       lockin.dispose();

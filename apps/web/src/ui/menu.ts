@@ -95,6 +95,9 @@ export interface MenuSettings {
   setAutoQuality?: (on: boolean) => void;
   sfxMuted?: () => boolean;
   setSfxMuted?: (muted: boolean) => void;
+  /** The theme: on or off and its volume 0..1; a missing entry hides both rows. */
+  music?: () => { on: boolean; volume: number };
+  setMusic?: (value: { on: boolean; volume: number }) => void;
   stats: () => boolean;
   setStats: (shown: boolean) => void;
 }
@@ -215,6 +218,33 @@ function onOff(
   return { control, refresh };
 }
 
+/** A volume slider 0..100 %; returns the control and a function that redraws it. */
+function volumeSlider(
+  read: () => number,
+  write: (volume: number) => void,
+): { control: HTMLElement; refresh: () => void } {
+  const control = el('label', 'menu-slider');
+  const input = el('input', '');
+  input.type = 'range';
+  input.min = '0';
+  input.max = '100';
+  input.step = '5';
+  input.setAttribute('aria-label', 'Music volume');
+  const value = el('span', 'menu-slider-value');
+  const refresh = (): void => {
+    const percent = Math.round(read() * 100);
+    input.value = String(percent);
+    value.textContent = `${percent} %`;
+  };
+  input.addEventListener('input', () => {
+    write(Number(input.value) / 100);
+    refresh();
+  });
+  control.append(input, value);
+  refresh();
+  return { control, refresh };
+}
+
 function settingsPage(settings: MenuSettings): { page: HTMLElement; refresh: () => void } {
   const page = el('div', 'menu-page');
   const refreshers: (() => void)[] = [];
@@ -291,6 +321,31 @@ function settingsPage(settings: MenuSettings): { page: HTMLElement; refresh: () 
         'The tock of the table tennis ball.',
         sound.control,
       ),
+    );
+  }
+  const { music, setMusic } = settings;
+  if (music && setMusic) {
+    const toggle = onOff(
+      () => music().on,
+      (on) => setMusic({ ...music(), on }),
+    );
+    refreshers.push(toggle.refresh);
+    page.append(
+      settingRow(
+        'sound-on',
+        'Music',
+        'The theme, WEBFIVEFOURTHREETWOONE by Zazawowow: under this menu and on the scooter ' +
+          'radio. On foot the island plays its own sound.',
+        toggle.control,
+      ),
+    );
+    const slider = volumeSlider(
+      () => music().volume,
+      (volume) => setMusic({ ...music(), volume }),
+    );
+    refreshers.push(slider.refresh);
+    page.append(
+      settingRow('sound-on', 'Music volume', 'Sound effects keep their own level.', slider.control),
     );
   }
   const stats = onOff(settings.stats, settings.setStats);
