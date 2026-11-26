@@ -54,6 +54,11 @@ A quadcopter is the obvious alternative and it is strictly worse: it must fly ou
 return, so it needs a battery budget the balloon does not have. `steamMinutes()` and
 `canAffordRun()` make that comparison a decision the player can actually get wrong.
 
+**Why not just launch from the summit?** Because the summit is inside the TMA. Every Madeira
+peak is 1400–1862 m, and the island sits in class C airspace from **300 m to FL245**, so a
+summit release is in controlled airspace from the moment it leaves the hand. The mountain solves
+the trees, not the paperwork — which is precisely why the boat is needed and not merely nice.
+
 ## The night job
 
 The balloon carries 2 × 3.3 F at 5.4 V = **24.1 J**, sized for one transmit burst, and the

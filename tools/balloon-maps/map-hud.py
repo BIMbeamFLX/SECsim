@@ -104,10 +104,10 @@ text(52, 306, "charges at dawn", size=11, color=DIM)
 # ---------------------------------------------------------------- left: envelope
 panel(28, 96, 300, 180)
 text(52, 250, "ENVELOPE", size=11, color=DIM, weight="bold")
-text(52, 188, "25.7", size=40, weight="bold", family="monospace")
+text(52, 188, "26.3", size=40, weight="bold", family="monospace")
 text(196, 188, "%", size=17, color=DIM)
-text(222, 188, "69.3 / 270 L", size=11.5, color=DIM)
-bar(52, 152, 252, 13, 0.257, CYAN)
+text(222, 188, "71.1 / 270 L", size=11.5, color=DIM)
+bar(52, 152, 252, 13, 0.263, CYAN)
 text(52, 132, "launched slack", size=12, color=CYAN)
 text(52, 110, "goes taut at float", size=11, color=DIM)
 
