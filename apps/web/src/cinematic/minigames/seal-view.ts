@@ -1,5 +1,6 @@
 /**
- * SEAL! view: the tray close up with the die, the blank signet ring, the ink pad, the keyring
+ * SEAL! view: the tray close up with the die, the seal stone with its blank stamp face
+ * (art/stone.ts: "600 000 000 000" and "www.600.wtf" engraved), the ink pad, the keyring
  * from packing and the gm napkin; the bank's napkin with its OK box sliding over from seat 2C;
  * below, three small panels for the routes of the sealed napkin: the trolley that refuses it,
  * the middle seats where a forger turns it into "gn", the window seats that pass it on to the
@@ -7,6 +8,7 @@
  * sealed napkin with its check mark. The seal is a glyph from a seed, never a key.
  */
 import './seal.css';
+import { stoneSvg } from '../art/stone';
 import { sealGlyph, sealSvg } from '../engine/glyph';
 import { PLAYER_DEFAULT_SEED } from '../engine/results';
 import type { SfxName } from '../engine/types';
@@ -60,20 +62,6 @@ function dieSvg(face: number): string {
   );
 }
 
-/** The signet ring from above: band and face, blank or with the player's seal. */
-function ringSvg(seed: string | null, engraved: number): string {
-  const glyph = seed ? sealSvg(sealGlyph(seed), PURPLE) : '';
-  const inner = glyph
-    ? glyph.replace('<svg ', `<svg x="22" y="22" width="56" height="56" opacity="${engraved}" `)
-    : '';
-  return (
-    `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="none" ` +
-    `stroke="#c9a227" stroke-width="10"/><circle cx="50" cy="50" r="44" fill="none" ` +
-    `stroke="${INK}" stroke-width="3"/><circle cx="50" cy="50" r="30" fill="#e8d9a0" ` +
-    `stroke="${INK}" stroke-width="4"/>${inner}</svg>`
-  );
-}
-
 function handSvg(): string {
   return (
     `<svg viewBox="0 0 120 80" aria-hidden="true"><path d="M2 46q30-6 50-4l40-18q10-4 12 4t-10 ` +
@@ -106,7 +94,7 @@ export function createSealView(
     'stroke="#c9a227" stroke-width="11" stroke-linecap="round"/></svg>');
   const die = art('sl-die', root, dieSvg(4));
   target(die, 'die', send);
-  const ring = art('sl-ring', root, ringSvg(null, 0));
+  const stone = art('sl-stone', root, stoneSvg(null, 0));
   art('sl-pad', root,
     `<svg viewBox="0 0 100 70" aria-hidden="true"><rect x="4" y="8" width="92" height="56" ` +
     `rx="8" fill="#4a4844" stroke="${INK}" stroke-width="5"/><rect x="14" y="18" width="72" ` +
@@ -221,7 +209,7 @@ export function createSealView(
     },
     anchor(panelId: string, id: string): { x: number; y: number; r: number } | null {
       if (panelId !== 'main') return null;
-      const node = id === 'RING' ? ring : id === 'PRINT' ? print : null;
+      const node = id === 'STONE' ? stone : id === 'PRINT' ? print : null;
       if (!node) return null;
       const box = node.getBoundingClientRect();
       const frame = root.getBoundingClientRect();
@@ -256,7 +244,7 @@ export function createSealView(
       if (seed !== shownSeed || level !== engraved) {
         shownSeed = seed ?? '';
         engraved = level;
-        ring.innerHTML = ringSvg(seed, level);
+        stone.innerHTML = stoneSvg(seed, level);
       }
       // The bank napkin: slides in from seat 2C, then a slap (OK) or a flick (ignored).
       const bankAt = state.bankAt;

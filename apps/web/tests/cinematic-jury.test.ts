@@ -239,7 +239,7 @@ describe('?comic=0 keeps every lesson (jury T-M3)', () => {
     }
   });
 
-  it('keeps the lines the jury missed: gm with its thought, the ring and the seal labels', () => {
+  it('keeps the lines the jury missed: gm with its thought, the stone and the seal labels', () => {
     const at = (id: string, key: string) => {
       const item = shot(id);
       const cue = item.cues.find((entry) => entry.key === key);
@@ -248,9 +248,9 @@ describe('?comic=0 keeps every lesson (jury T-M3)', () => {
     const gm = subtitleAt(timeline, at('s11b', 'cabin.s11b.gm'), false);
     expect(gm?.text).toContain('gm!');
     expect(gm?.text).toContain("It's 4 pm.");
-    const ring = subtitleAt(timeline, at('s14a', 'cabin.s14a.ring'), false);
-    expect(ring?.text).toContain('RING = your secret key. Keep it.');
-    expect(ring?.text).toContain('SEAL = your npub. Show it.');
+    const stone = subtitleAt(timeline, at('s14a', 'cabin.s14a.stone'), false);
+    expect(stone?.text).toContain('STONE = your secret key. Keep it.');
+    expect(stone?.text).toContain('SEAL = your npub. Show it.');
     // Zine words stay on their pages, which ?comic=0 shows as DOM: no double subtitle.
     expect(subtitleAt(timeline, at('z1', 'zine.z1.text'), false)).toBeNull();
     expect(shot('z1').panels?.some((panel) => panel.content === 'dom')).toBe(true);

@@ -1,3 +1,4 @@
+import type { FlxDebugState } from './npc/flx';
 import type { IntroDebugApi } from './cinematic';
 import { isQuality, type Quality } from './config';
 import type { Game, GameState, LayerInfo } from './game';
@@ -12,6 +13,7 @@ import type { OrbitView, PhotoPose } from './player/camera';
 import { closeHowtoCard, openHowtoCard, openHowtoId, readHowto, writeHowto } from './ui/howto';
 import type { HowtoId } from './ui/howto.data';
 import { type HowtoChoice, type HowtoState, isHowtoId, resetHowto } from './ui/howto-state';
+import type { TalksDebugApi } from './talks'; // talks hook
 import { isMenuTab, type MenuState, type MenuTab } from './ui/menu';
 import type { ScooterDebugApi } from './vehicles';
 
@@ -73,6 +75,22 @@ export interface DebugApi {
     close(choice?: HowtoChoice): void;
     state(): { open: HowtoId | null; stored: HowtoState };
     reset(): void;
+  };
+  /**
+   * Mapsky's talks (talks hook): state(), start('pitch' | 'money'), next(), slide(n), choose(i),
+   * skip(), builder(on?), close(), reset(). ?talk=pitch|money opens one after the intro.
+   */
+  talks: TalksDebugApi;
+  /**
+   * FLX600 (flx600 hook): state(), eager(on) skips chance, cooldown and caps, reset() forgets
+   * fired quips, muted(), setMuted(on).
+   */
+  flx: {
+    state(): FlxDebugState;
+    eager(on: boolean): void;
+    reset(): void;
+    muted(): boolean;
+    setMuted(on: boolean): void;
   };
   /** Objectives: state() and complete(id), e.g. complete('play-match'). */
   story: { state(): StoryState; complete(id: string): boolean };
@@ -230,6 +248,14 @@ export function installDebugApi(game: Game, intro?: IntroDebugApi): DebugApi {
       close: (choice) => closeHowtoCard(choice ?? 'close'),
       state: () => ({ open: openHowtoId(), stored: readHowto() }),
       reset: () => writeHowto(resetHowto()),
+    },
+    talks: game.talks, // talks hook
+    flx: {
+      state: () => game.flx.debug.state(),
+      eager: (on) => game.flx.debug.eager(on !== false),
+      reset: () => game.flx.debug.reset(),
+      muted: () => game.flx.muted,
+      setMuted: (on) => game.flx.setMuted(on !== false),
     },
     story: {
       state: () => game.story.state(),

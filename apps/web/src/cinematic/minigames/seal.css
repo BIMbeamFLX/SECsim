@@ -15,7 +15,7 @@
 
 .sl-keyring,
 .sl-die,
-.sl-ring,
+.sl-stone,
 .sl-pad,
 .sl-print,
 .sl-hand {
@@ -25,7 +25,7 @@
 
 .sl-keyring svg,
 .sl-die svg,
-.sl-ring svg,
+.sl-stone > svg,
 .sl-pad svg,
 .sl-print-seal svg,
 .sl-hand svg,
@@ -52,12 +52,12 @@
   filter: drop-shadow(0 3px 4px rgb(0 0 0 / 35%));
 }
 
-.sl-ring {
-  left: 33%;
-  top: 50%;
-  width: 10%;
-  aspect-ratio: 1;
-  filter: drop-shadow(0 3px 4px rgb(0 0 0 / 35%));
+/* The seal stone: wider than the old ring so its engravings read in the close-up. */
+.sl-stone {
+  left: 31%;
+  top: 43%;
+  width: 14%;
+  aspect-ratio: 160 / 140;
 }
 
 .sl-pad {

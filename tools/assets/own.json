@@ -135,6 +135,15 @@
     "sha256": "9bf562a69deb8db760e2572a4e010670cf6128360c12952d59c25c2ef9026f9d"
   },
   {
+    "asset": "flx600",
+    "path": "apps/web/public/assets/models/roster/flx600.glb",
+    "source": "roster",
+    "origin": "Street-of-SEC roster game build, naped_snow/local-models/blossom/<sha256>.glb (id 'flx600' in game-models.json)",
+    "license": "own asset of the project owner",
+    "bytes": 1066156,
+    "sha256": "69d67e70fe7fd3a00a1b9592a8a165b0c3434df98930cc20d67c10cb4a5b57cf"
+  },
+  {
     "asset": "builder",
     "path": "apps/web/public/assets/models/roster/builder.glb",
     "source": "own-build",

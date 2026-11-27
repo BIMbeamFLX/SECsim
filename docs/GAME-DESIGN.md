@@ -404,10 +404,11 @@ with opt-in; every line for a real person is fiction and needs that person's rel
 | Shadrach | Flatmate, harbour flat; early-net veteran, the "where" hint tier, keeps old copies | unclear (nym) | as BrainOrb | In game (`assets/models/roster/shadrach.glb`, rigged), next to BitBlitBoi | yes |
 | Franchovy | Flatmate, Old Town flat; SEC chef at the barbecues (assumption), note taker, LLM doubter | unclear (nym) | as BrainOrb | In game (`assets/models/roster/franchovy.glb`, rigged) | yes |
 | Player | You | — | own Street of SEC avatar via opt-in, else `builder.glb` | `builder.glb` rigged, in game | yes |
-| FLX600 | Cameo (owner's nym) | yes (Felix) | Registered | rigged GLB in naped_snow (not published) | yes |
+| FLX600 | Cohort member: the edgy, badly timed joke (2026-11-26; `npc/flx.data.ts`) | yes (Felix) | Registered | rigged GLB installed (`roster/flx600.glb`, own.json) | yes |
 | SECrab | Avatar builder in a harbour shed, cameo | no (house character) | not needed | static GLB with one idle clip; no skeleton | yes (static/idle) |
 | Honeybadger, Salt Monster, Farmer, handpacker | Cohort members (walk, barbecue, Q&A) | unclear (nyms) | Listed 3d-live with registration event in `sec.json`; no local registration file; game use not separately confirmed | rigged GLBs | yes (assumption: listing = opt-in) |
 | Megatron | Cohort member | unclear | Only indirect (generated roster); verify against live roster | rigged GLB | no, until verified |
+| Mapsky | Cohort member; best map person on the island, wants one central map app; W1 pitch, W2 talk "X Marks the Money" (`docs/MAPSKY.md`) | no (invented, Felix 2026-11-26) | not needed | cast stand-in `office_suit` (grey suit, glasses), in the cowork courtyard | yes |
 | Invented NPCs | Relay operator, poncha host, DJ David Clanker, fishmonger, grandmother, trade-off philosopher, Racoodni, the cat | no | not needed | none | yes, once modelled |
 
 Not usable: generic humans in PalaceOfCulture (licence unconfirmed, contain combat clips), the

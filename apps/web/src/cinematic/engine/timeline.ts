@@ -247,7 +247,7 @@ export const PAGE_DRAWN: ReadonlySet<string> = new Set(['phone', 'zine', 'card']
  * The subtitle on screen at a time, or null: lines of subtitle shots (every real shot), and with
  * comic = false (?comic=0) also the timed lines of comic shots, each for its reading time. Lines shown together (a
  * block, or a line timed by hand next to another) are joined into one subtitle; lines of
- * different speakers come as rows with a name tag each (Subtitle.parts) (jury: ?comic=0 lost "gm!", the ring label and the 1992 line). A
+ * different speakers come as rows with a name tag each (Subtitle.parts) (jury: ?comic=0 lost "gm!", the stone label and the 1992 line). A
  * minigame line (byGame) is the subtitle while its game names it and it is not a sign or
  * sound word. Phone and zine lines stay on their own pages, which ?comic=0 shows too.
  */

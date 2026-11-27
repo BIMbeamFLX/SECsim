@@ -56,6 +56,8 @@ export interface NpcSystemOptions {
   ownHint?: boolean;
   /** False while the talk key must do nothing, e.g. while a story beat plays. Default true. */
   canTalk?: () => boolean;
+  /** Own dialog for an NPC (e.g. FLX600's quips); null keeps the lines of its definition. */
+  dialogFor?: (def: NpcDef) => Dialog | null;
 }
 
 /** All NPCs of the world: figures, colliders, name tags and dialogs. */
@@ -78,6 +80,8 @@ export interface NpcSystem {
   moveTo(id: string, x: number, z: number, facing?: number): boolean;
   /** Move an NPC back to the place of its definition; false if the id is unknown. */
   home(id: string): boolean;
+  /** Replace an NPC's lines: the dialog starts over, the bubble closes; false if unknown. */
+  setLines(id: string, lines: readonly string[]): boolean; // talks hook
   dispose(): void;
 }
 
@@ -180,7 +184,7 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
       collider,
       nameTag,
       bubble,
-      dialog: createDialog(def.lines),
+      dialog: options.dialogFor?.(def) ?? createDialog(def.lines),
       height,
       hover,
       facing: def.facing,
@@ -293,6 +297,14 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
     home(id: string): boolean {
       const npc = npcs.find((item) => item.def.id === id);
       return npc ? place(npc, npc.home.x, npc.home.z, npc.def.facing) : false;
+    },
+    // talks hook: Mapsky's pool follows the talk progress (src/talks).
+    setLines(id: string, lines: readonly string[]): boolean {
+      const npc = npcs.find((item) => item.def.id === id);
+      if (!npc) return false;
+      npc.dialog = createDialog([...lines]);
+      showLine(npc, null);
+      return true;
     },
     list(): NpcInfo[] {
       return npcs.map((npc) => ({

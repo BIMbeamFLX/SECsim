@@ -270,16 +270,15 @@ export const LINES = [
 
   // s08 · The note
   { key: 'phone.s08.from', type: 'phone', speaker: null,
-    text: 'New note from an unknown npub',
+    text: 'New note from yo',
     note: 's08 The note: phone screen text.' },
   { key: 'phone.s08.seal', type: 'sign', speaker: null, mode: 'glance',
     text: '…c0ffee',
     note: 's08 The note: text on a prop, read at a glance. Seal glyph from a fixed throwaway '
           + 'seed; name open (question 1).' },
   { key: 'phone.s08.text', type: 'phone', speaker: null,
-    text: 'Six weeks on Madeira. Build things nobody can switch off. '
-      + 'Bring a laptop and an opinion.',
-    note: 's08 The note: phone screen text.' },
+    text: 'yoyo, you are in, yo. come to madeira.',
+    note: 's08 The note: phone screen text. Felix (2026-11-26): the sender is "yo".' },
   { key: 'phone.s08.button', type: 'sign', speaker: null, mode: 'glance',
     text: "I'm in",
     note: 's08 The note: text on a prop, read at a glance.' },
@@ -289,7 +288,7 @@ export const LINES = [
 
   // s08b · Seal: genuine
   { key: 'phone.s08b.seal', type: 'phone', speaker: null,
-    text: 'Sender: unknown. Seal: genuine.',
+    text: 'Sender: yo. Seal: genuine.',
     note: 's08b Seal: genuine: phone screen text.' },
   { key: 'office.s08b.cap', type: 'caption', speaker: null,
     text: 'npub: a public key. A seal anyone can check.',
@@ -359,7 +358,7 @@ export const LINES = [
 
   // s10 · One laptop
   { key: 'pack.s10.cap', type: 'caption', speaker: null,
-    text: 'Bring a laptop, it said. One laptop.',
+    text: 'Come to Madeira, it said. One laptop.',
     note: 's10 One laptop: narrator box.' },
 
   // mg2 · PACK! (play)
@@ -651,9 +650,10 @@ export const LINES = [
     text: 'Not your keys, not your cookies. Roll your own.',
     note: "s14a Roll your own: speech balloon. The only form of the 'not your keys' motto in the "
           + 'intro (biscuit variant).' },
-  { key: 'cabin.s14a.ring', type: 'label', speaker: null,
-    text: 'RING = your secret key. Keep it.',
-    note: 's14a Roll your own: handwritten label with a pointer line.' },
+  { key: 'cabin.s14a.stone', type: 'label', speaker: null,
+    text: 'STONE = your secret key. Keep it.',
+    note: "s14a Roll your own: handwritten label with a pointer line to the seal stone (Felix, "
+          + "2026-11-26: a stone engraved '600 000 000 000' and 'www.600.wtf', art/stone.ts)." },
   { key: 'cabin.s14a.seal', type: 'label', speaker: null, mode: 'with-previous',
     text: 'SEAL = your npub. Show it.',
     note: 's14a Roll your own: handwritten label with a pointer line.' },
@@ -669,8 +669,9 @@ export const LINES = [
     text: 'Nobody issued it.',
     note: 'mg4 SEAL! (play): narrator box.' },
   { key: 'mg4.bank', type: 'napkin', speaker: null, mode: 'play',
-    text: 'Lend us your ring? Just to verify you.',
-    note: 'mg4 SEAL! (play): handwritten napkin.' },
+    text: 'Lend us your stone? Just to verify.',
+    note: 'mg4 SEAL! (play): handwritten napkin. The bank asks for the seal stone; never lend it. '
+          + 'At most 38 characters, so its reading time stays within SEAL_BANK_READ_S.' },
   { key: 'mg4.bank.from', type: 'sign', speaker: null, mode: 'glance',
     text: '— Time-Savings Bank',
     note: 'mg4 SEAL! (play): text on a prop, read at a glance.' },

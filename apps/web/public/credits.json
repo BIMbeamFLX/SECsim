@@ -293,6 +293,16 @@
    "changes": "Pablo is the Builder file recoloured at runtime, a placeholder with no likeness until he opts in; otherwise none."
   },
   {
+   "kind": "design",
+   "title": "Seal stone '600 000 000 000'",
+   "author": "www.600.wtf",
+   "author_url": "https://www.600.wtf",
+   "license": "drawn in code, no third-party file",
+   "source": "https://www.600.wtf",
+   "used_as": "The seal stone of the SEAL! minigame and of Gigi's sign in the intro",
+   "changes": "Drawn as a stylised SVG (apps/web/src/cinematic/art/stone.ts) after the project owner's description: a hand-sized stone engraved '600 000 000 000' and 'www.600.wtf'; its stamp face carries the seal the player rolls."
+  },
+  {
    "kind": "model",
    "title": "Car Kit 3.1 (van, delivery)",
    "author": "Kenney",
