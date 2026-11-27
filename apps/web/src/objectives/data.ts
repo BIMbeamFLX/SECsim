@@ -316,7 +316,7 @@ export const BEATS: readonly BeatDef[] = [
   },
   {
     id: 'won',
-    endS: 9.0,
+    endS: 9.9,
     steps: [
       { atS: 0, look: 'pablo', action: 'taxi-paid' },
       {
@@ -329,7 +329,7 @@ export const BEATS: readonly BeatDef[] = [
         speaker: 'PABLO',
         text: 'Food first. The grill is right there. P takes you home later.',
       },
-      { atS: 8.9, look: 'free' },
+      { atS: 9.8, look: 'free' },
     ],
   },
 ];

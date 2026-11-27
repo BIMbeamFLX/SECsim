@@ -1301,7 +1301,7 @@ from 238 s, a hard end at 248.5 s.
 | 9 | `s18` (sync) | 238 s | 1 | Touchdown on the final section |
 | 10 | `s19` + 3.5 s | | 0 over 3.5 s | Out before the hard end; arrival and handover are quiet |
 
-Without holds every sync cue finds the track where it already is (cue 1 reaches 93.5 s at `s09c` and 97 s at `t10`), so nothing jumps. Between cues the track runs on its own
+Without holds the audible sync cues stay continuous (cue 1 reaches 93.5 s at `s09c` and 97 s at `t10`). After the silent cabin sequence, `s14` resets the track to 209.5 s before the window fade-in. Between cues the track runs on its own
 clock, so a hold (loading, a slow reader) delays the story, not the music; a sync cue seeks the
 track back onto the story when it drifted more than 1.2 s (a 0.18 s dip hides the jump).
 Moving forward (play, a solved game, a turned page, `N`) crosses the cues in order, so a chapter

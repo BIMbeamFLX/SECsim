@@ -484,7 +484,8 @@
   border: 6px solid #fff;
   background: #111;
   color: #fff;
-  font: var(--ui-display-weight) calc(clamp(28px, 5vw, 64px) * var(--ui-display-scale)) var(--ui-font-display);
+  font: var(--ui-display-weight) calc(clamp(28px, 5vw, 64px) * var(--ui-display-scale))
+    var(--ui-font-display);
   font-stretch: var(--ui-display-stretch);
   letter-spacing: 0.08em;
   transform: rotate(-1.5deg);

@@ -23,6 +23,7 @@ import {
   shotNeedS,
 } from '../src/cinematic/script/text';
 import { INTRO_SHOTS } from '../src/cinematic/shots';
+import { W1_WORDS } from '../src/lockin/rooms/w1.words';
 
 /** Substrings no intro text may contain (INTRO.md section 10.1). */
 const FORBIDDEN = [
@@ -108,10 +109,9 @@ describe('intro lines (script/lines.ts)', () => {
     }
   });
 
-  it('says Timechain where the chain is named and never calls Bitcoin crypto', () => {
-    const timechain = LINES.filter((item) => /timechain/i.test(item.text));
-    expect(timechain.length).toBeGreaterThan(0);
-    expect(line('mg3.label').text).toBe('TIMECHAIN');
+  it('introduces the Timechain at the week-one ledger wall', () => {
+    for (const item of LINES) expect(checkText(item.key), item.key).not.toMatch(/timechain/i);
+    expect(W1_WORDS.ledger?.some(item => /\bTimechain\b/.test(item.text))).toBe(true);
   });
 
   it('fills templates and resolves quote slots, with their fallbacks while empty', () => {

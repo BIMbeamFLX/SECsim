@@ -291,8 +291,8 @@ describe('real pages (engine/page.ts)', () => {
       expect(real.slice(1).every((box) => box.content === 'dom' && !box.bleed), id).toBe(true);
     }
     expect(layoutReal(shot('s13').panels, 1600, 900)[0].bleed).toBeUndefined();
-    // STACK v2 is one live panel over the whole screen, the HUD on top.
-    for (const id of ['mg3', 'mg3r']) {
+    // The cabin conversations occupy a single full-screen live panel.
+    for (const id of ['s11b', 's13']) {
       const real = layoutReal(shot(id).panels, 1600, 900);
       expect(real.map((box) => box.content), id).toEqual(['live']);
       expect(real[0].rect.width, id).toBe(1600);
@@ -304,7 +304,7 @@ describe('real pages (engine/page.ts)', () => {
     const top = Math.min(...tiles.slice(1).map((box) => box.rect.y));
     expect(subtitleLift(tiles, 900)).toBeCloseTo(900 - top + TILE_GAP_PX, 6);
     expect(subtitleLift(layoutReal(shot('s14a').panels, 1600, 900), 900)).toBeGreaterThan(200);
-    for (const id of ['s10', 's13', 's19', 'mg4r', 's11p', 'mg3', 'mg3r']) {
+    for (const id of ['s10', 's13', 's19', 'mg4r', 's11p', 's11b']) {
       expect(subtitleLift(layoutReal(shot(id).panels, 1600, 900), 900), id).toBe(0);
     }
   });
@@ -387,7 +387,8 @@ describe('words after the office', () => {
     const mg4 = shot('mg4');
     const verb = mg4.cues.find((cue) => cue.key === 'mg4.verb.roll');
     expect(verb && letteredOnReal(mg4, verb)).toBe(true);
-    const say = shot('mg3r').cues.find((cue) => cue.key === 'mg3.result.say');
-    expect(say && letteredOnReal(shot('mg3r'), say)).toBe(false);
+    const result = shot('mg4r');
+    const say = result.cues.find((cue) => cue.key === 'mg4.result.say');
+    expect(say && letteredOnReal(result, say)).toBe(false);
   });
 });

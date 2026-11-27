@@ -162,7 +162,7 @@ describe('intro score', () => {
 
   it('is quiet for the zine, back at the window, on the final section at touchdown', () => {
     expect(scoreAt(cues, start('z2'), THEME.durationS).level).toBe(0);
-    expect(scoreAt(cues, start('mg3') + 5, THEME.durationS).level).toBe(0);
+    expect(scoreAt(cues, start('mg4') + 5, THEME.durationS).level).toBe(0);
     expect(scoreAt(cues, start('s14') + 1, THEME.durationS).level).toBeGreaterThan(0);
     expect(scoreAt(cues, start('s18'), THEME.durationS).trackS).toBeCloseTo(238, 5);
   });
@@ -180,11 +180,20 @@ describe('intro score', () => {
   it('never loops: each part of the track plays once forward from its cue', () => {
     const plays = cues.filter((cue) => cue.trackS !== undefined);
     expect(plays.map((cue) => cue.trackS)).toEqual([0, 93.5, 97, 209.5, 228, 238]);
-    // Every sync point sits where the story without holds already is: no jump then.
+    // Audible cuts stay continuous. After the silent zine and SEAL, the shorter edit
+    // returns to the bass entrance without repeating any audible part of the office track.
     for (const cue of plays.slice(1)) {
       const before = scoreAt(cues, cue.timeS - 1e-3, THEME.durationS);
-      if (before.trackS === null) continue;
-      expect(Math.abs(before.trackS - (cue.trackS ?? 0)), cue.shot).toBeLessThan(1);
+      if (cue.shot === 's14') {
+        expect(before.level).toBe(0);
+        const fade = cues.find(point => point.shot === 'z0')!;
+        const lastAudible = scoreAt(cues, fade.timeS + fade.fadeS, THEME.durationS);
+        expect(cue.trackS).toBeGreaterThan(lastAudible.trackS as number);
+        expect(cue.fadeS).toBeGreaterThan(0);
+      } else {
+        expect(before.trackS, cue.shot).not.toBeNull();
+        expect(Math.abs((before.trackS as number) - (cue.trackS ?? 0)), cue.shot).toBeLessThan(1);
+      }
     }
     for (const cue of plays) expect(cue.trackS).toBeLessThan(THEME.durationS);
   });

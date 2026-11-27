@@ -601,7 +601,8 @@ describe('story director', () => {
     expect(story.complete('go-to-cowork')).toBe(false);
     expect(story.complete('play-match')).toBe(true);
     expect(story.state().beat).toBe('won');
-    run(story, 9.2, { x: 174, z: 736, speed: 0, riding: false });
+    const won = BEATS.find((beat) => beat.id === 'won')!;
+    run(story, won.endS + 0.2, { x: 174, z: 736, speed: 0, riding: false });
     expect(world.log).toContain('toast Unlocked: taxi');
     expect(story.state().objective).toBe('hear-pitch');
     expect(world.beacon).toBe('Mapsky');

@@ -1411,7 +1411,7 @@ export async function createGame(
     }
     // talks hook: ?talk= waits for the first frame without the intro.
     if (pendingConvince && !cinematic && !story.scripted()) {
-      pendingConvince = !taxi.debug.talk(); // taxi talk hook
+      pendingConvince = !taxi.debug.talk(); // flow hook: taxi talk
     }
     if (pendingTalk && !cinematic) {
       talks.debug.start(pendingTalk);
