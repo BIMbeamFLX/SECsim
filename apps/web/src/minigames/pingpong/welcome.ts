@@ -1,19 +1,22 @@
 /**
  * The story's welcome match against Pablo (docs/FIRST-HOUR.md 4.3, Felix 2026-11-26: "beating
- * Pablo once is enough, but it must not be too easy"). One match to 5, win by 2, that must be
- * won. After two losses Pablo plays with his coffee hand; after three, BrainOrb's agent LGTM
+ * Pablo once is enough, but it must not be too easy"). One match to 3 (Felix 2026-11-27), win
+ * by 2, that must be won. After two losses Pablo plays with his coffee hand; after three, BrainOrb's agent LGTM
  * takes the paddle and wins it for you. Pure, no DOM.
  */
 import type { Line } from './commentary';
 import type { AiProfile } from './logic';
 
-/** Pablo in the welcome match: between Chill and Cohort (simulated win rates in the tests). */
+/**
+ * Pablo in the welcome match: between Chill and Cohort. Simulated to 3, win by 2 (400 matches
+ * each): a novice on keys wins about 38 %, an average player on keys 67 %, on the mouse 82 %.
+ */
 export const WELCOME_AI: AiProfile = {
   maxSpeedMps: 2.0,
   reactionS: 0.25,
-  errorM: 0.16,
+  errorM: 0.17,
   aimSpread: 0.45,
-  outChance: 0.1,
+  outChance: 0.11,
 };
 
 /** Pablo with the coffee hand: the Chill numbers. */
@@ -27,7 +30,7 @@ export const COFFEE_AI: AiProfile = {
 
 /** Tunables of the welcome match. */
 export const WELCOME = {
-  pointsToWin: 5,
+  pointsToWin: 3,
   /** Losses after which Pablo plays the coffee hand. */
   coffeeAfter: 2,
   /** Losses after which LGTM takes over. */
@@ -62,11 +65,11 @@ export function welcomePlan(losses: number): WelcomePlan {
       { speaker: 'LGTM', text: 'Looks good to me. Merging into the rally.' },
     ];
   } else if (coffee) {
-    intro = [{ speaker: P, text: 'Coffee hand. Fair is fair. Still first to 5.' }];
+    intro = [{ speaker: P, text: 'Coffee hand. Fair is fair. Still first to 3.' }];
   } else if (lost > 0) {
-    intro = [{ speaker: P, text: 'Again. First to 5. I go easy on nobody. Mostly.' }];
+    intro = [{ speaker: P, text: 'Again. First to 3. I go easy on nobody. Mostly.' }];
   } else {
-    intro = [{ speaker: P, text: 'Welcome match. First to 5, win by 2. Beat me once.' }];
+    intro = [{ speaker: P, text: 'Welcome match. First to 3, win by 2. Beat me once.' }];
   }
   return {
     profile: coffee ? COFFEE_AI : WELCOME_AI,

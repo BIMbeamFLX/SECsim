@@ -86,8 +86,10 @@ function winRate(human: Human, profile: AiProfile, n = 160): { rate: number; min
 }
 
 describe('the welcome match against Pablo', () => {
-  it('plays to 5, harder than Chill, easier than Cohort', () => {
-    expect(WELCOME.pointsToWin).toBe(5);
+  it('plays to 3 (Felix 2026-11-27), harder than Chill, easier than Cohort', () => {
+    expect(WELCOME.pointsToWin).toBe(3);
+    expect(RULES.winBy).toBe(2);
+    expect(welcomePlan(0).intro[0].text).toMatch(/First to 3, win by 2/);
     expect(WELCOME_AI.maxSpeedMps).toBeGreaterThan(AI.chill.maxSpeedMps);
     expect(WELCOME_AI.maxSpeedMps).toBeLessThan(AI.cohort.maxSpeedMps);
     expect(WELCOME_AI.reactionS).toBeLessThan(AI.chill.reactionS);
@@ -100,13 +102,14 @@ describe('the welcome match against Pablo', () => {
     const average = winRate(AVERAGE_KEYS, WELCOME_AI);
     const mouse = winRate(AVERAGE_MOUSE, WELCOME_AI);
     // Felix 2026-11-26: "beating Pablo once is enough, but it must not be totally easy".
-    expect(novice.rate).toBeGreaterThan(0.15);
+    // Target per match: a novice 30 to 50 %, an average player 60 to 80 %.
+    expect(novice.rate).toBeGreaterThan(0.3);
     expect(novice.rate).toBeLessThan(0.5);
-    expect(average.rate).toBeGreaterThan(0.45);
-    expect(average.rate).toBeLessThan(0.85);
-    expect(mouse.rate).toBeLessThan(0.95);
-    // Short: under a minute and a half per match.
-    expect(average.minutes).toBeLessThan(1.5);
+    expect(average.rate).toBeGreaterThan(0.6);
+    expect(average.rate).toBeLessThan(0.8);
+    expect(mouse.rate).toBeLessThan(0.9);
+    // Short: under a minute per match.
+    expect(average.minutes).toBeLessThan(1);
   });
 
   it('gets easier after two losses, so a novice is not stuck', () => {

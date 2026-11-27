@@ -173,16 +173,18 @@ for "Thursday". The order flat, then cowork stays (fixed opening).
 
 Story match ("Welcome match"), separate from Chill / Cohort / Demo Day:
 
-- First to 5, win by 2. Player serves first. Ball and paddle rules unchanged.
-- Pablo profile `welcome`: speed 2.0 m/s, reaction 0.25 s, error 0.16 m, aim spread 0.45, out
-  chance 10 %.
-- Simulated: novice keys 30 %, average keys 64 %, average mouse 81 %, good mouse 99 % win;
-  0.7 to 0.8 min per match. Typical average score 5:4 (close, not trivial).
+- First to 3, win by 2 (Felix, 2026-11-27; round 26 built first to 5). Player serves first.
+  Ball and paddle rules unchanged.
+- Pablo profile `welcome`: speed 2.0 m/s, reaction 0.25 s, error 0.17 m, aim spread 0.45, out
+  chance 11 % (round 26 to 5: error 0.16 m, out 10 %; to 3 with those numbers an average
+  player on keys won only 59 %).
+- Simulated to 3 (400 matches per cell): novice keys 38 %, average keys 67 %, average mouse
+  82 % win; about 0.5 min per match. Coffee hand: novice 48 %, average keys 76 %.
 - Only a win completes `play-match` (`game.ts:589` passes `won`).
 - After a loss: Pablo rematch line, the next serve at once (no lobby).
 - After the second loss: Pablo plays Chill numbers ("Coffee hand. Fair is fair."). Novice win
   chance rises to 47 %.
-- After the third loss: BrainOrb's agent LGTM "takes over" and wins 5:4 ugly; the objective
+- After the third loss: BrainOrb's agent LGTM "takes over" and wins it ugly; the objective
   completes, the radio comes with the note "LGTM won it. LGTM says it is yours. LGTM is often
   wrong." This is the skip that the "learning is optional" rule asks for.
 - Expected time to the win: average player 1.3 attempts, about 1.2 min; novice at most 3
@@ -308,7 +310,7 @@ route; scripts in the round's scratch folder `r26/play/`).
 | To the cowork | 288 m walk or a ride that never arrives | 7.9 s taxi (P, goal on top, Space skips the cut); walking stays possible | First taxi ride, Gigi pays |
 | Pablo | 19.1 s, table prompt before he asks | 9.0 s, no table prompt or E during the beat | Two lines, ends on the ask |
 | Handover to the table | about 6:20 measured, 2.7 to 2.9 km | 2:12 measured, 0.65 km own travel (0.82 km route) | |
-| Match | first to 7, any result counts, lobby with three levels | first to 5, must be won, no lobby | Welcome profile, coffee hand after 2 losses, LGTM after 3 |
+| Match | first to 7, any result counts, lobby with three levels | first to 3, win by 2 (Felix 2026-11-27; built first to 5), must be won, no lobby | Welcome profile, coffee hand after 2 losses, LGTM after 3 |
 | After the match | chain ends, "Nearby" only | won beat 9 s, pitch, lock-in, free time; the chip never empties | Taxi unlocked toast |
 
 Welcome match, simulated against the real rally logic (300 matches per cell):
@@ -317,6 +319,14 @@ Welcome match, simulated against the real rally logic (300 matches per cell):
 | --- | --- | --- | --- | --- | --- |
 | Welcome | 30 % | 67 % | 82 % | 99 % | 0.7 to 0.8 |
 | Coffee hand (after 2 losses) | 49 % | 78 % | 91 % | 100 % | 0.6 to 0.7 |
+
+Felix (2026-11-27): the welcome match is played to 3. Re-simulated to 3, win by 2, 400 matches
+per cell, with Pablo's error raised to 0.17 m and his out chance to 11 %:
+
+| Pablo (to 3) | novice keys | average keys | average mouse | min per match |
+| --- | --- | --- | --- | --- |
+| Welcome | 38 % | 67 % | 82 % | 0.5 |
+| Coffee hand (after 2 losses) | 48 % | 76 % | 85 % | 0.45 |
 
 A novice wins within three matches 75 % of the time; LGTM takes the fourth. Expected time at the
 table: average player about 1.2 min, novice at most about 3 min.
