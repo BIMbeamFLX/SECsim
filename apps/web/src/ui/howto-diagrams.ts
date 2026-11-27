@@ -37,17 +37,17 @@ function sign(x: number, y: number, text: string, kind: 'good' | 'bad', delay: n
 function mesh(l: Readonly<Record<string, string>>): string {
   const ground = 96;
   return (
-    `<path class="hd-ground" d="M6 ${ground}H120q34 -52 62 0H234"/>` +
+    `<path class="hd-ground" d="M6 ${ground}H124q32 -78 64 0H234"/>` +
     antenna(34, ground) +
     antenna(104, ground) +
     antenna(212, ground) +
     // A sees B: the string draws orange.
     `<path class="hd-draw hd-good" pathLength="1" d="M34 ${ground - 25}L104 ${ground - 25}" data-at="0.2"/>` +
     sign(69, ground - 38, l.see ?? '', 'good', 1.1) +
-    // A towards C: red, and it stops at the hill.
-    `<path class="hd-draw hd-bad" pathLength="1" d="M34 ${ground - 25}L150 ${ground - 41}" data-at="1.8"/>` +
-    `<circle class="hd-pop hd-bad-fill" cx="150" cy="${ground - 41}" r="4" data-at="2.6"/>` +
-    sign(156, ground - 58, l.block ?? '', 'bad', 2.7)
+    // B towards C: red, and it stops at the hill.
+    `<path class="hd-draw hd-bad" pathLength="1" d="M104 ${ground - 25}L136 ${ground - 25}" data-at="1.8"/>` +
+    `<circle class="hd-pop hd-bad-fill" cx="136" cy="${ground - 25}" r="4" data-at="2.4"/>` +
+    sign(156, ground - 50, l.block ?? '', 'bad', 2.5)
   );
 }
 

@@ -321,7 +321,7 @@ export const MESH_GUIDE = {
   onair: { who: 'Gigi', text: 'On air! The cowork antenna has a friend. First in weeks.', keys: [] },
   fail: {
     who: 'BitBlitBoi',
-    text: 'Now break one on purpose: take another, plant it in the lane behind the wall.',
+    text: 'Now break one on purpose: take another, plant it in the street behind the cowork.',
     keys: ['E', 'Q'],
   },
   pickup: {
@@ -345,11 +345,11 @@ export const GUIDE_UI = {
   /** The plant of the roof step did not go on air. */
   notYet: 'Not on air yet. Hold X to pick it up and try higher, on the cowork roof.',
   /** The deliberate failure went on air anyway. */
-  onAirAnyway: 'On air anyway. Show-off. Hold X, pick it up, try deeper in the lane.',
+  onAirAnyway: 'On air anyway. Show-off. Hold X, pick it up, try where the arrow points.',
   /** The goal chip during the tour. */
   crateTarget: 'Antenna crate',
   roofTarget: 'Cowork roof',
-  laneTarget: 'The lane behind the wall',
+  laneTarget: 'Street behind the cowork',
   done: 'Tour done. Gigi has stopped narrating. For now.',
   skipped: 'Tour skipped. The chip, top left, still says what next.',
 } as const;

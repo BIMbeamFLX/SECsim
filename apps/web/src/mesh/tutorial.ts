@@ -157,9 +157,8 @@ export function tutorTarget(state: TutorState, carrying: boolean): 'crate' | 'ro
       return 'crate';
     case 'roof':
     case 'aim':
-      return 'roof';
     case 'plant':
-      return state.note === 'notYet' ? 'roof' : null;
+      return 'roof';
     case 'fail':
       return carrying ? 'lane' : 'crate';
     default:
