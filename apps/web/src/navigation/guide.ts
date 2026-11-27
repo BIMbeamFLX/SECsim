@@ -21,7 +21,7 @@ import {
   SRGBColorSpace,
   type Scene,
 } from 'three';
-import { pointAt, type Route } from './route';
+import { type Manoeuvre, pointAt, type Route } from './route';
 
 /** Tunables of the guide. */
 export const GUIDE_LOOK = {
@@ -32,8 +32,19 @@ export const GUIDE_LOOK = {
   heightM: { ride: 1.7, foot: 1.25 },
   /** Size of the chevron, metres (tip to back), per mode. */
   sizeM: { ride: 1.5, foot: 0.75 },
+  /** On the scooter it floats this much farther ahead per m/s, up to aheadExtraMaxM, metres. */
+  aheadPerMps: 0.25,
+  aheadExtraMaxM: 5,
   /** It points at the route this far beyond itself, metres. */
   aimM: 7,
+  /**
+   * It starts turning into the next turn this far before the corner (from the chevron),
+   * metres, and this many seconds ahead at speed, whichever is more: readable at 60 km/h.
+   */
+  previewM: 30,
+  previewS: 2.6,
+  /** It never floats closer than this to the rider (it would clip the scooter), metres. */
+  clearAheadM: 5,
   /** Front edge tilted up towards the camera, radians. */
   tiltRad: 0.42,
   /** Turn rate of the smoothed heading, 1/s. */
@@ -61,8 +72,16 @@ export interface GuideFrame {
   route: Route | null;
   progressM: number;
   mode: 'ride' | 'foot';
-  /** Player position, for the ground hint. */
+  /** Player position (y is the ground hint), heading (0 looks +z) and speed, m/s. */
+  x?: number;
   y: number;
+  z?: number;
+  heading?: number;
+  speed?: number;
+  /** The route lies behind the scooter: the chevron floats ahead and points back, no line. */
+  turnAround?: boolean;
+  /** The next manoeuvre, so the chevron leans into it early. */
+  next?: Manoeuvre | null;
   /** Show at all (no cinematic, no beat, HUD shown). */
   visible: boolean;
   /** Show the route line too (the setting). */
@@ -75,6 +94,68 @@ export interface GuideFrame {
 export function guideBrightness(daylight: number): { arrow: number; line: number } {
   const d = Math.min(Math.max(daylight, 0), 1);
   return { arrow: 0.72 + 0.28 * d, line: 0.5 + 0.4 * d };
+}
+
+/** Heading of the route at s, radians (0 looks +z), from a short chord around s. */
+function routeHeading(route: Pick<Route, 'points' | 's'>, s: number, span: number): number {
+  const a = pointAt(route, s);
+  const b = pointAt(route, s + span);
+  return Math.atan2(b.x - a.x, b.z - a.z);
+}
+
+const smooth = (t: number): number => {
+  const c = Math.min(Math.max(t, 0), 1);
+  return c * c * (3 - 2 * c);
+};
+
+/**
+ * Where the chevron floats and where it points. Pure. It sits ahead along the route, leans
+ * into the next turn from previewM before the corner, never sits on the rider, and when the
+ * route lies behind the scooter it floats ahead of it pointing back (a U-turn arrow).
+ */
+export function chevronPose(
+  route: Pick<Route, 'points' | 's' | 'length'>,
+  frame: Pick<GuideFrame, 'progressM' | 'mode' | 'x' | 'z' | 'heading' | 'speed' | 'turnAround'
+    | 'next'>,
+): { x: number; z: number; heading: number } {
+  const mode = frame.mode;
+  const speed = Math.abs(frame.speed ?? 0);
+  const ahead = GUIDE_LOOK.aheadM[mode] + (mode === 'ride'
+    ? Math.min(speed * GUIDE_LOOK.aheadPerMps, GUIDE_LOOK.aheadExtraMaxM)
+    : 0);
+  const known = frame.x !== undefined && frame.z !== undefined && frame.heading !== undefined;
+  const px = frame.x ?? 0;
+  const pz = frame.z ?? 0;
+  const ph = frame.heading ?? 0;
+  if (known && frame.turnAround) {
+    const x = px + Math.sin(ph) * ahead;
+    const z = pz + Math.cos(ph) * ahead;
+    const back = pointAt(route, frame.progressM + 10);
+    return { x, z, heading: Math.atan2(back.x - x, back.z - z) };
+  }
+  const aheadS = frame.progressM + ahead;
+  let at = pointAt(route, aheadS);
+  let heading = routeHeading(route, aheadS, GUIDE_LOOK.aimM);
+  const next = frame.next;
+  if (next && next.kind !== 'arrive') {
+    const toCorner = next.s - aheadS;
+    const preview = Math.max(GUIDE_LOOK.previewM, speed * GUIDE_LOOK.previewS);
+    if (toCorner > 0 && toCorner < preview) {
+      const approach = routeHeading(route, next.s - 10, 9);
+      const k = smooth(1 - toCorner / preview);
+      heading = approach - k * (next.angleDeg * Math.PI) / 180;
+    }
+  }
+  if (known && mode === 'ride') {
+    // Behind or on the rider (a route that bends back, a fresh reroute): float ahead instead.
+    const along = (at.x - px) * Math.sin(ph) + (at.z - pz) * Math.cos(ph);
+    if (along < 0 || Math.hypot(at.x - px, at.z - pz) < GUIDE_LOOK.clearAheadM) {
+      at = { x: px + Math.sin(ph) * ahead, z: pz + Math.cos(ph) * ahead };
+      const aim = pointAt(route, aheadS + GUIDE_LOOK.aimM);
+      heading = Math.atan2(aim.x - at.x, aim.z - at.z);
+    }
+  }
+  return { x: at.x, z: at.z, heading };
 }
 
 /** The guide meshes. */
@@ -306,10 +387,9 @@ export function createGuide(scene: Scene, groundAt: GroundAt): Guide {
       arrowMaterial.color.setScalar(glow.arrow);
       lineMaterial.color.setScalar(glow.line);
       const mode = frame.mode;
-      const aheadS = frame.progressM + GUIDE_LOOK.aheadM[mode];
-      const at = pointAt(route, aheadS);
-      const aim = pointAt(route, aheadS + GUIDE_LOOK.aimM);
-      const want = Math.atan2(aim.x - at.x, aim.z - at.z);
+      const pose = chevronPose(route, frame);
+      const at = pose;
+      const want = pose.heading;
       if (!headingSet) {
         heading = want;
         headingSet = true;
@@ -334,7 +414,8 @@ export function createGuide(scene: Scene, groundAt: GroundAt): Guide {
         shownArrow = true;
       }
 
-      if (!frame.line) {
+      // Turning around: the line lies behind the scooter and would only point down the screen.
+      if (!frame.line || frame.turnAround) {
         if (lineVertices > 0) {
           lineGeometry.setDrawRange(0, 0);
           lineVertices = 0;

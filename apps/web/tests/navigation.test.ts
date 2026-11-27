@@ -153,8 +153,8 @@ describe('A* routes', () => {
 describe('manoeuvres', () => {
   it('detects the turn at a junction with side, kind and street', () => {
     const graph = buildRoadGraph(grid());
-    // From the north-west corner east along z = 0, then south down x = 200: facing east, south is right.
-    const route = findRoute(graph, { from: { x: 0, z: 0 }, to: { x: 200, z: 400 }, mode: 'ride' });
+    // From the north-west corner to a goal that every shortest path reaches through a junction.
+    const route = findRoute(graph, { from: { x: 0, z: 0 }, to: { x: 200, z: 300 }, mode: 'ride' });
     const turns = route?.manoeuvres ?? [];
     expect(turns.at(-1)?.kind).toBe('arrive');
     const first = turns[0];
@@ -196,7 +196,8 @@ describe('manoeuvres', () => {
 
 describe('navigator', () => {
   const graph = buildRoadGraph(grid());
-  const goal = { x: 200, z: 400 };
+  // Mid-block on x = 200: every shortest path turns at a junction (not only at a corner).
+  const goal = { x: 200, z: 300 };
 
   function drive(nav: ReturnType<typeof createNavigator>, path: [number, number][], speed = 10,
     mode: 'ride' | 'foot' = 'ride') {
@@ -266,8 +267,9 @@ describe('navigator', () => {
     const past: [number, number] = [turn.x + (dx / len) * 60, turn.z + (dz / len) * 60];
     const { events } = drive(nav, [[before.x, before.z], [turn.x, turn.z], past], 10);
     // A short wobble does not reroute: the first off-route event comes after the hold.
-    expect(events.filter((e) => e === 'missed' || e === 'recalc')).toHaveLength(1);
-    expect(events).toContain('missed');
+    expect(events.filter((e) => e === 'missed')).toHaveLength(1);
+    // The first off-route event is the missed turn; riding on afterwards is only a recalc.
+    expect(events.find((e) => e === 'missed' || e === 'recalc')).toBe('missed');
     expect(nav.guidance().route).not.toBeNull();
   });
 

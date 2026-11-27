@@ -93,9 +93,22 @@ export interface RoadGraph {
   readonly segB: Int32Array;
   readonly segRoad: Int32Array;
   readonly segLength: Float64Array;
-  adjacency(mode: TravelMode): Adjacency;
-  /** True if a segment may be travelled from its node a to b (forward) or b to a in a mode. */
-  allows(segment: number, mode: TravelMode, forward: boolean): boolean;
+  /** Arcs of a mode; `free` ignores one-way marks (the fallback when no legal route exists). */
+  adjacency(mode: TravelMode, free?: boolean): Adjacency;
+  /**
+   * True if a segment may be travelled from its node a to b (forward) or b to a in a mode;
+   * `free` ignores one-way marks.
+   */
+  allows(segment: number, mode: TravelMode, forward: boolean, free?: boolean): boolean;
+  /**
+   * 1 for nodes of the largest connected network of a mode (directions ignored), 0 for the
+   * small islands beside it (a car park, a mapped courtyard), so snapping can skip them.
+   */
+  mainNetwork(mode: TravelMode): Uint8Array;
+  /** Extra cost factor per segment on the scooter (street props on the centre line); 1 is none. */
+  readonly ridePenalty: Float32Array;
+  /** Set the scooter penalty of segments and update the built arc costs in place. */
+  penaliseRide(segments: readonly number[], factor: number): void;
   /** Segments whose box lies within radiusM of (x, z), for snapping. */
   segmentsNear(x: number, z: number, radiusM: number): number[];
 }
@@ -167,16 +180,21 @@ export function buildRoadGraph(roads: readonly NavRoad[]): RoadGraph {
     }
   }
 
-  function allows(segment: number, mode: TravelMode, forward: boolean): boolean {
+  function allows(segment: number, mode: TravelMode, forward: boolean, free = false): boolean {
     const road = roads[roadOf[segment]];
     if (road.tunnel || KIND_COST[mode][road.kind] === undefined) return false;
-    if (mode === 'ride' && road.oneway) return road.oneway > 0 ? forward : !forward;
+    if (mode === 'ride' && road.oneway && !free) return road.oneway > 0 ? forward : !forward;
     return true;
   }
 
-  const built = new Map<TravelMode, Adjacency>();
-  function adjacency(mode: TravelMode): Adjacency {
-    const known = built.get(mode);
+  const ridePenalty = new Float32Array(a.length).fill(1);
+  const costOf = (s: number, mode: TravelMode, factor: number): number =>
+    length[s] * factor * (mode === 'ride' ? ridePenalty[s] : 1);
+
+  const built = new Map<string, Adjacency>();
+  function adjacency(mode: TravelMode, free = false): Adjacency {
+    const cacheKey = `${mode}${free && mode === 'ride' ? ':free' : ''}`;
+    const known = built.get(cacheKey);
     if (known) return known;
     const count = new Int32Array(x.length + 1);
     const arcs: [number, number, number, number][] = [];
@@ -184,13 +202,13 @@ export function buildRoadGraph(roads: readonly NavRoad[]): RoadGraph {
     for (let s = 0; s < a.length; s += 1) {
       const factor = KIND_COST[mode][roads[roadOf[s]].kind];
       if (factor === undefined || roads[roadOf[s]].tunnel) continue;
-      const cost = length[s] * factor;
+      const cost = costOf(s, mode, factor);
       for (const forward of [true, false]) {
         const from = forward ? a[s] : b[s];
         const to = forward ? b[s] : a[s];
         // Degree counts the streets that meet, whatever their direction.
         (neighbours[from] ??= new Set()).add(to);
-        if (!allows(s, mode, forward)) continue;
+        if (!allows(s, mode, forward, free)) continue;
         arcs.push([from, to, s, cost]);
         count[from + 1] += 1;
       }
@@ -213,8 +231,55 @@ export function buildRoadGraph(roads: readonly NavRoad[]): RoadGraph {
       degree[n] = Math.min(set.size, 255);
     });
     const result = { start, to, segment, cost, degree };
-    built.set(mode, result);
+    built.set(cacheKey, result);
     return result;
+  }
+
+  const networks = new Map<TravelMode, Uint8Array>();
+  function mainNetwork(mode: TravelMode): Uint8Array {
+    const known = networks.get(mode);
+    if (known) return known;
+    // Union-find over the open segments, directions ignored.
+    const parent = new Int32Array(x.length);
+    for (let n = 0; n < x.length; n += 1) parent[n] = n;
+    const find = (n: number): number => {
+      let r = n;
+      while (parent[r] !== r) r = parent[r];
+      while (parent[n] !== r) {
+        const up = parent[n];
+        parent[n] = r;
+        n = up;
+      }
+      return r;
+    };
+    for (let s = 0; s < a.length; s += 1) {
+      if (!allows(s, mode, true, true) && !allows(s, mode, false, true)) continue;
+      const ra = find(a[s]);
+      const rb = find(b[s]);
+      if (ra !== rb) parent[ra] = rb;
+    }
+    const size = new Int32Array(x.length);
+    let biggest = -1;
+    for (let n = 0; n < x.length; n += 1) {
+      const r = find(n);
+      size[r] += 1;
+      if (biggest < 0 || size[r] > size[biggest]) biggest = r;
+    }
+    const main = new Uint8Array(x.length);
+    for (let n = 0; n < x.length; n += 1) main[n] = find(n) === biggest ? 1 : 0;
+    networks.set(mode, main);
+    return main;
+  }
+
+  function penaliseRide(segments: readonly number[], factor: number): void {
+    for (const s of segments) if (s >= 0 && s < a.length) ridePenalty[s] = factor;
+    for (const [cacheKey, built0] of built) {
+      if (!cacheKey.startsWith('ride')) continue;
+      for (let arc = 0; arc < built0.to.length; arc += 1) {
+        const s = built0.segment[arc];
+        built0.cost[arc] = costOf(s, 'ride', KIND_COST.ride[roads[roadOf[s]].kind] ?? 1);
+      }
+    }
   }
 
   return {
@@ -228,6 +293,9 @@ export function buildRoadGraph(roads: readonly NavRoad[]): RoadGraph {
     segLength: length,
     adjacency,
     allows,
+    mainNetwork,
+    ridePenalty,
+    penaliseRide,
     segmentsNear(px: number, pz: number, radiusM: number): number[] {
       const found = new Set<number>();
       const minCol = Math.floor((px - radiusM) / CELL_M);
@@ -253,6 +321,14 @@ export interface SegmentPoint {
   distance: number;
 }
 
+/** Options of snapping. */
+export interface SnapOptions {
+  /** Only segments of the main network of the mode (no small islands). */
+  mainOnly?: boolean;
+  /** Ignore one-way marks when asking whether a segment is open. */
+  free?: boolean;
+}
+
 /** Closest point on a segment open in this mode (either way), within maxM; null if none. */
 export function snapToGraph(
   graph: RoadGraph,
@@ -260,10 +336,26 @@ export function snapToGraph(
   z: number,
   mode: TravelMode,
   maxM: number,
+  options: SnapOptions = {},
 ): SegmentPoint | null {
-  let best: SegmentPoint | null = null;
+  return snapCandidates(graph, x, z, mode, maxM, options)[0] ?? null;
+}
+
+/** Closest point on every open segment within maxM, nearest first. */
+export function snapCandidates(
+  graph: RoadGraph,
+  x: number,
+  z: number,
+  mode: TravelMode,
+  maxM: number,
+  options: SnapOptions = {},
+): SegmentPoint[] {
+  const out: SegmentPoint[] = [];
+  const main = options.mainOnly ? graph.mainNetwork(mode) : null;
+  const free = options.free === true;
   for (const s of graph.segmentsNear(x, z, maxM)) {
-    if (!graph.allows(s, mode, true) && !graph.allows(s, mode, false)) continue;
+    if (!graph.allows(s, mode, true, free) && !graph.allows(s, mode, false, free)) continue;
+    if (main && !main[graph.segA[s]]) continue;
     const ax = graph.x[graph.segA[s]];
     const az = graph.z[graph.segA[s]];
     const dx = graph.x[graph.segB[s]] - ax;
@@ -273,8 +365,8 @@ export function snapToGraph(
     const px = ax + dx * t;
     const pz = az + dz * t;
     const distance = Math.hypot(px - x, pz - z);
-    if (distance > maxM || (best && distance >= best.distance)) continue;
-    best = { segment: s, t, x: px, z: pz, distance };
+    if (distance > maxM) continue;
+    out.push({ segment: s, t, x: px, z: pz, distance });
   }
-  return best;
+  return out.sort((p, q) => p.distance - q.distance || p.segment - q.segment);
 }

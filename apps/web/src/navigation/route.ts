@@ -3,10 +3,13 @@
  * along it (turns at junctions, the arrival). Pure, tested in node.
  */
 import {
+  type Adjacency,
   KIND_COST,
   minCost,
   type RoadGraph,
   type SegmentPoint,
+  snapCandidates,
+  type SnapOptions,
   snapToGraph,
   type TravelMode,
 } from './graph';
@@ -30,6 +33,8 @@ export interface Route {
   roads: number[];
   length: number;
   manoeuvres: Manoeuvre[];
+  /** No legal route existed: this one ignores one-way marks (scooter fallback). */
+  ignoresOneway?: boolean;
 }
 
 /** Kind of a manoeuvre. */
@@ -53,8 +58,16 @@ export interface Manoeuvre {
 export const ROUTE = {
   /** The start or goal may lie this far from a road, metres. */
   snapM: 60,
-  /** Extra cost of leaving the snapped road backwards on the scooter, metres (a U-turn). */
+  /** Extra cost of leaving the snapped road backwards on the scooter, metres (a U-turn)... */
   uTurnM: 70,
+  /** ...plus this per m/s of speed: at 60 km/h a U-turn costs about 190 m of detour. */
+  uTurnPerMps: 7,
+  /** Goal segments up to this much farther than the nearest are tried too, metres. */
+  goalSlackM: 25,
+  /** At most this many goal segments. */
+  goalCandidates: 6,
+  /** Each metre farther from the goal costs this much route, metres (the walk from the road). */
+  goalWalkFactor: 2,
   /** Window before and after a junction over which its turn angle is measured, metres. */
   turnWindowM: 12,
   /** Turns under this angle are not manoeuvres, degrees. */
@@ -109,9 +122,10 @@ class Heap {
   }
 }
 
-/** Cost factor of a segment in a mode. */
+/** Cost factor of a segment in a mode (with the scooter's prop penalty). */
 function factorOf(graph: RoadGraph, segment: number, mode: TravelMode): number {
-  return KIND_COST[mode][graph.roads[graph.segRoad[segment]].kind] ?? 1;
+  const kind = KIND_COST[mode][graph.roads[graph.segRoad[segment]].kind] ?? 1;
+  return mode === 'ride' ? kind * graph.ridePenalty[segment] : kind;
 }
 
 /** Options of a route search. */
@@ -121,29 +135,99 @@ export interface RouteRequest {
   mode: TravelMode;
   /** Heading of the player, radians (0 looks +z); leaving backwards costs a U-turn on the scooter. */
   heading?: number;
+  /** Ground speed, m/s: a U-turn costs more the faster the scooter goes. */
+  speed?: number;
+}
+
+/** Search arrays, reused between searches over one graph (no 1 MB of garbage per reroute). */
+interface SearchBuffers {
+  g: Float64Array;
+  f: Float64Array;
+  came: Int32Array;
+  /** Generation a node's g, f and came belong to; an older one means untouched (g = Infinity). */
+  seen: Uint32Array;
+  closed: Uint32Array;
+  generation: number;
+}
+
+const buffers = new WeakMap<RoadGraph, SearchBuffers>();
+
+function searchBuffers(graph: RoadGraph): SearchBuffers {
+  let found = buffers.get(graph);
+  if (!found || found.g.length !== graph.nodeCount) {
+    const n = graph.nodeCount;
+    found = {
+      g: new Float64Array(n),
+      f: new Float64Array(n),
+      came: new Int32Array(n),
+      seen: new Uint32Array(n),
+      closed: new Uint32Array(n),
+      generation: 0,
+    };
+    buffers.set(graph, found);
+  }
+  found.generation += 1;
+  if (found.generation >= 0xffffffff) {
+    found.seen.fill(0);
+    found.closed.fill(0);
+    found.generation = 1;
+  }
+  return found;
+}
+
+/** U-turn charge on the scooter at a speed, metres of detour. */
+export function uTurnCostM(speedMps: number | undefined): number {
+  const speed = Number.isFinite(speedMps) ? Math.abs(speedMps as number) : 0;
+  return ROUTE.uTurnM + ROUTE.uTurnPerMps * speed;
 }
 
 /**
  * Shortest route in the mode from a point to a point, both snapped to the nearest open road
- * within ROUTE.snapM; the route ends with a straight leg to the goal itself. Null if either end
- * has no road near it or no path connects them.
+ * within ROUTE.snapM; the route ends with a straight leg to the goal itself. If that finds
+ * nothing, the ends are snapped to the main network only, and on the scooter one-way marks
+ * are ignored as a last try (the route then says so). Null if nothing connects them.
  */
 export function findRoute(graph: RoadGraph, request: RouteRequest): Route | null {
+  const tries: SnapOptions[] = [{}, { mainOnly: true }];
+  if (request.mode === 'ride') tries.push({ mainOnly: true, free: true });
+  for (const options of tries) {
+    const route = searchRoute(graph, request, options);
+    if (route) return route;
+  }
+  return null;
+}
+
+/** One goal candidate: a snap point and its extra cost (the longer walk from the road). */
+interface GoalCandidate {
+  point: SegmentPoint;
+  extra: number;
+}
+
+function searchRoute(graph: RoadGraph, request: RouteRequest, options: SnapOptions): Route | null {
   const { mode } = request;
-  const start = snapToGraph(graph, request.from.x, request.from.z, mode, ROUTE.snapM);
-  const goal = snapToGraph(graph, request.to.x, request.to.z, mode, ROUTE.snapM);
-  if (!start || !goal) return null;
-  const adjacency = graph.adjacency(mode);
-  const n = graph.nodeCount;
-  const g = new Float64Array(n).fill(Infinity);
-  const f = new Float64Array(n).fill(Infinity);
-  const came = new Int32Array(n).fill(-1);
-  const closed = new Uint8Array(n);
+  const free = options.free === true;
+  const start = snapToGraph(graph, request.from.x, request.from.z, mode, ROUTE.snapM, options);
+  // Several goal segments: the nearest may be a one-way that leads away (a long detour).
+  const near = snapCandidates(graph, request.to.x, request.to.z, mode, ROUTE.snapM, options);
+  if (!start || near.length === 0) return null;
+  const closest = near[0].distance;
+  const goals: GoalCandidate[] = near
+    .filter((p) => p.distance <= closest + ROUTE.goalSlackM)
+    .slice(0, ROUTE.goalCandidates)
+    .map((point) => ({ point, extra: (point.distance - closest) * ROUTE.goalWalkFactor }));
+  const adjacency = graph.adjacency(mode, free);
+  const buf = searchBuffers(graph);
+  const gen = buf.generation;
+  const { g, f, came, seen, closed } = buf;
+  const gOf = (node: number): number => (seen[node] === gen ? g[node] : Infinity);
   const heap = new Heap(f);
   const h = minCost(mode);
-  const gx = goal.x;
-  const gz = goal.z;
-  const heuristic = (node: number): number => Math.hypot(graph.x[node] - gx, graph.z[node] - gz) * h;
+  // Every goal candidate lies within `reach` of the goal: the heuristic stays admissible.
+  const tx = request.to.x;
+  const tz = request.to.z;
+  const reach = goals[goals.length - 1].point.distance;
+  const heuristic = (node: number): number =>
+    Math.max(Math.hypot(graph.x[node] - tx, graph.z[node] - tz) - reach, 0) * h;
 
   // Leaving the start point towards either end of its segment.
   const s0 = start.segment;
@@ -155,17 +239,19 @@ export function findRoute(graph: RoadGraph, request: RouteRequest): Route | null
     Number.isFinite(request.heading);
   const hx = turning ? Math.sin(request.heading as number) : 0;
   const hz = turning ? Math.cos(request.heading as number) : 0;
+  const uTurn = uTurnCostM(request.speed);
   if (turning) {
     const dx = graph.x[graph.segB[s0]] - graph.x[graph.segA[s0]];
     const dz = graph.z[graph.segB[s0]] - graph.z[graph.segA[s0]];
     const along = hx * dx + hz * dz;
-    if (along > 0) backwardPenalty = ROUTE.uTurnM;
-    else if (along < 0) forwardPenalty = ROUTE.uTurnM;
+    if (along > 0) backwardPenalty = uTurn;
+    else if (along < 0) forwardPenalty = uTurn;
   }
   // A start right on a node leaves it along any of its streets: the U-turn is charged per arc.
   const onNode = start.t < 1e-6 ? graph.segA[s0] : start.t > 1 - 1e-6 ? graph.segB[s0] : -1;
   const seed = (node: number, cost: number): void => {
-    if (cost < g[node]) {
+    if (cost < gOf(node)) {
+      seen[node] = gen;
       g[node] = cost;
       f[node] = cost + heuristic(node);
       came[node] = -2;
@@ -175,10 +261,10 @@ export function findRoute(graph: RoadGraph, request: RouteRequest): Route | null
   if (onNode >= 0) {
     seed(onNode, 0);
   } else {
-    if (graph.allows(s0, mode, true)) {
+    if (graph.allows(s0, mode, true, free)) {
       seed(graph.segB[s0], (1 - start.t) * length0 * factor0 + forwardPenalty);
     }
-    if (graph.allows(s0, mode, false)) {
+    if (graph.allows(s0, mode, false, free)) {
       seed(graph.segA[s0], start.t * length0 * factor0 + backwardPenalty);
     }
   }
@@ -186,48 +272,64 @@ export function findRoute(graph: RoadGraph, request: RouteRequest): Route | null
   const leavePenalty = (node: number, next: number): number => {
     if (!turning || node !== onNode) return 0;
     const along = hx * (graph.x[next] - graph.x[node]) + hz * (graph.z[next] - graph.z[node]);
-    return along < 0 ? ROUTE.uTurnM : 0;
+    return along < 0 ? uTurn : 0;
   };
 
-  // Reaching the goal point from either end of its segment.
-  const s1 = goal.segment;
-  const length1 = graph.segLength[s1];
-  const factor1 = factorOf(graph, s1, mode);
-  const tail = new Map<number, number>();
-  if (graph.allows(s1, mode, true)) tail.set(graph.segA[s1], goal.t * length1 * factor1);
-  if (graph.allows(s1, mode, false)) {
-    const cost = (1 - goal.t) * length1 * factor1;
-    const node = graph.segB[s1];
-    tail.set(node, Math.min(tail.get(node) ?? Infinity, cost));
-  }
+  // Reaching a goal point from either end of its segment.
+  const tail = new Map<number, { cost: number; goal: number }>();
+  const addTail = (node: number, cost: number, goal: number): void => {
+    const known = tail.get(node);
+    if (!known || cost < known.cost) tail.set(node, { cost, goal });
+  };
+  goals.forEach(({ point, extra }, i) => {
+    const s1 = point.segment;
+    const length1 = graph.segLength[s1];
+    const factor1 = factorOf(graph, s1, mode);
+    if (graph.allows(s1, mode, true, free)) {
+      addTail(graph.segA[s1], point.t * length1 * factor1 + extra, i);
+    }
+    if (graph.allows(s1, mode, false, free)) {
+      addTail(graph.segB[s1], (1 - point.t) * length1 * factor1 + extra, i);
+    }
+  });
 
   // Start and goal on one segment, in an open direction: no search needed.
   let best = Infinity;
   let bestEnd = -1;
-  if (s0 === s1) {
-    const forward = goal.t >= start.t;
-    if (graph.allows(s0, mode, forward)) {
-      best = Math.abs(goal.t - start.t) * length0 * factor0 + (forward ? forwardPenalty
-        : backwardPenalty);
+  let bestGoal = 0;
+  goals.forEach(({ point, extra }, i) => {
+    if (point.segment !== s0) return;
+    const forward = point.t >= start.t;
+    if (!graph.allows(s0, mode, forward, free)) return;
+    const cost = Math.abs(point.t - start.t) * length0 * factor0 + extra +
+      (forward ? forwardPenalty : backwardPenalty);
+    if (cost < best) {
+      best = cost;
       bestEnd = -3;
+      bestGoal = i;
     }
-  }
+  });
 
   while (heap.size > 0) {
     const node = heap.pop();
-    if (closed[node]) continue;
+    if (closed[node] === gen) continue;
     if (f[node] >= best) break;
-    closed[node] = 1;
+    closed[node] = gen;
     const end = tail.get(node);
-    if (end !== undefined && g[node] + end < best) {
-      best = g[node] + end;
+    if (end !== undefined && g[node] + end.cost < best) {
+      best = g[node] + end.cost;
       bestEnd = node;
+      bestGoal = end.goal;
     }
     for (let arc = adjacency.start[node]; arc < adjacency.start[node + 1]; arc += 1) {
       const next = adjacency.to[arc];
-      if (closed[next]) continue;
-      const cost = g[node] + adjacency.cost[arc] + leavePenalty(node, next);
-      if (cost < g[next]) {
+      if (closed[next] === gen) continue;
+      // Riding to the next node and straight back down the start street is a U-turn too.
+      const back = turning && came[node] === -2 && onNode < 0 && adjacency.segment[arc] === s0
+        ? uTurn : 0;
+      const cost = g[node] + adjacency.cost[arc] + leavePenalty(node, next) + back;
+      if (cost < gOf(next)) {
+        seen[next] = gen;
         g[next] = cost;
         f[next] = cost + heuristic(next);
         came[next] = node;
@@ -242,12 +344,13 @@ export function findRoute(graph: RoadGraph, request: RouteRequest): Route | null
     for (let node = bestEnd; node >= 0; node = came[node]) nodes.push(node);
     nodes.reverse();
   }
-  return assembleRoute(graph, mode, request, start, goal, nodes);
+  const route = assembleRoute(graph, mode, adjacency, request, start, goals[bestGoal].point, nodes);
+  if (free) route.ignoresOneway = true;
+  return route;
 }
 
 /** Road of the segment between two adjacent nodes, or -1. */
-function roadBetween(graph: RoadGraph, a: number, b: number, mode: TravelMode): number {
-  const adjacency = graph.adjacency(mode);
+function roadBetween(adjacency: Adjacency, graph: RoadGraph, a: number, b: number): number {
   for (let arc = adjacency.start[a]; arc < adjacency.start[a + 1]; arc += 1) {
     if (adjacency.to[arc] === b) return graph.segRoad[adjacency.segment[arc]];
   }
@@ -257,6 +360,7 @@ function roadBetween(graph: RoadGraph, a: number, b: number, mode: TravelMode): 
 function assembleRoute(
   graph: RoadGraph,
   mode: TravelMode,
+  adjacency: Adjacency,
   request: RouteRequest,
   start: SegmentPoint,
   goal: SegmentPoint,
@@ -280,7 +384,7 @@ function assembleRoute(
   push(request.from.x, request.from.z, -1, -1);
   push(start.x, start.z, -1, -1);
   path.forEach((node, i) => {
-    const road = i === 0 ? startRoad : roadBetween(graph, path[i - 1], node, mode);
+    const road = i === 0 ? startRoad : roadBetween(adjacency, graph, path[i - 1], node);
     push(graph.x[node], graph.z[node], node, road);
   });
   push(goal.x, goal.z, -1, path.length === 0 ? startRoad : goalRoad);

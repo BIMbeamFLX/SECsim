@@ -147,9 +147,10 @@ export interface GoalChip {
 }
 
 /** Icon of a manoeuvre kind in the goal chip. */
-export function manoeuvreIcon(kind: string | null): 'left' | 'right' | 'found' | 'up' {
+export function manoeuvreIcon(kind: string | null): 'left' | 'right' | 'found' | 'up' | 'down' {
   if (kind === null) return 'up';
   if (kind === 'arrive') return 'found';
+  if (kind === 'u-turn') return 'down';
   return kind.endsWith('left') ? 'left' : 'right';
 }
 

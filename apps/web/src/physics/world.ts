@@ -77,6 +77,12 @@ export interface PhysicsWorld {
    * spots can be stood on although the ground below is water.
    */
   onStructure(x: number, z: number, yHint?: number, query?: GroundQuery): boolean;
+  /**
+   * Whether a prop (street furniture, a parked vehicle, a market stall) overlaps a ball of
+   * radiusM at (x, y, z). The static world (terrain, buildings, walls, decks, stairs), sensors
+   * and moving bodies never count. For the navigation's check of the scooter's route.
+   */
+  propAt(x: number, y: number, z: number, radiusM: number): boolean;
   /** Release all WASM resources. */
   dispose(): void;
 }
@@ -156,6 +162,10 @@ export function createPhysicsWorld(
   for (const handle of decks) solids.add(handle);
   const solid = (c: RAPIER.Collider): boolean => solids.has(c.handle);
   const deckGround = (c: RAPIER.Collider): boolean => decks.has(c.handle);
+  const world0 = new Set<number>([...solids, ...steps]);
+  const isProp = (c: RAPIER.Collider): boolean => !world0.has(c.handle);
+  const probeBalls = new Map<number, RAPIER.Ball>();
+  const noTurn = { x: 0, y: 0, z: 0, w: 1 };
 
   const physics: PhysicsWorld = {
     rapier: RAPIER,
@@ -186,6 +196,15 @@ export function createPhysicsWorld(
       return (
         world.castRay(ray, reach, true, undefined, undefined, undefined, undefined, solid) !== null
       );
+    },
+    propAt(x: number, y: number, z: number, radiusM: number): boolean {
+      let ball = probeBalls.get(radiusM);
+      if (!ball) {
+        ball = new RAPIER.Ball(radiusM);
+        probeBalls.set(radiusM, ball);
+      }
+      return world.intersectionWithShape({ x, y, z }, noTurn, ball, groundFlags, undefined,
+        undefined, undefined, isProp) !== null;
     },
     groundBelow(x: number, z: number, yHint?: number, query: GroundQuery = {}): number {
       const terrain = heightAt(grid, x, z);

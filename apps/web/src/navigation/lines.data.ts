@@ -87,7 +87,7 @@ export const CALLS: readonly LineDef[] = [
   // With a landmark (the place names of the world and the OSM features at the junction).
   { id: 'lm-past', text: 'Past {landmark}, {turn}. {m}.' },
   { id: 'lm-at', text: '{Turn} at {landmark}. I walked it once. Twice. Stairs.' },
-  { id: 'lm-see', text: 'See {landmark}? {Turn} there.' },
+  { id: 'lm-see', text: 'See {landmark}? Turn {dir} there.' },
   { id: 'lm-instruction', text: '{Turn} by {landmark}. That is the whole instruction set.' },
   { id: 'lm-block', text: 'In {m}, {turn} at {landmark}. Like a block: it comes when it comes.' },
   { id: 'lm-verify', text: '{Turn} at {landmark}. Verify with your eyes, not your phone.' },
@@ -126,7 +126,10 @@ export const MISSED: readonly LineDef[] = [
   { id: 'missed-history', text: 'That was the turn. It\'s fine. We reroute, we don\'t reorg.' },
   { id: 'missed-calm', text: 'We were meant to turn there. I say this calmly, from a trailer.' },
   { id: 'missed-refund', text: 'Turn missed. New route. No refunds, no hard feelings.' },
-  { id: 'missed-left', text: 'Left means left. Recalculating. With love.' },
+  { id: 'missed-left', text: 'Left means left. Recalculating. With love.',
+    kinds: ['left', 'slight-left', 'sharp-left'] },
+  { id: 'missed-right', text: 'That was a right. Your other right. Recalculating.',
+    kinds: ['right', 'slight-right', 'sharp-right'] },
   { id: 'missed-scenic', text: 'Missed it. Scenic route it is. I wanted to see that wall anyway.' },
 ];
 
@@ -137,6 +140,15 @@ export const WRONG_WAY: readonly LineDef[] = [
   { id: 'wrong-difficulty', text: 'Other way. The difficulty adjustment can\'t fix this one.' },
   { id: 'wrong-uturn', text: 'U-turn when it\'s safe. The flat will not come to us.' },
   { id: 'wrong-time', text: 'Time only goes one way. This road too. Other way.' },
+];
+
+/** The new route lies behind the scooter: turn around first (the chip says so too). */
+export const TURN_AROUND: readonly LineDef[] = [
+  { id: 'ta-all', text: 'Turn around. Yes, all the way round. The trailer will cope.' },
+  { id: 'ta-reorg', text: 'U-turn. Call it a one-block reorg.' },
+  { id: 'ta-time', text: 'Time only goes forward. Scooters may cheat. Turn around.' },
+  { id: 'ta-plan', text: 'Turn around when it\'s safe. I\'ll pretend this was the plan.' },
+  { id: 'ta-behind', text: 'The goal is behind us. So is my faith in your sense of direction.' },
 ];
 
 /** A new route after leaving the old one away from a turn. */
@@ -170,7 +182,7 @@ export const TURN_WORDS: Readonly<Record<string, { turn: string; dir: string }>>
   'sharp-right': { turn: 'a hard right', dir: 'right' },
 };
 
-/** Short words for the HUD chip's next manoeuvre ("Left in 80 m"). */
+/** Short words for the HUD chip's next manoeuvre ("Left in 80 m"); "u-turn" has no distance. */
 export const CHIP_WORDS: Readonly<Record<string, string>> = {
   left: 'Left',
   right: 'Right',
@@ -179,6 +191,7 @@ export const CHIP_WORDS: Readonly<Record<string, string>> = {
   'sharp-left': 'Sharp left',
   'sharp-right': 'Sharp right',
   arrive: 'Arrive',
+  'u-turn': 'Turn around',
 };
 
 /**
@@ -318,7 +331,7 @@ export const BANTER: readonly Exchange[] = [
     gigi: 'The Grey Gentlemen sell you time-saving plans. We just stack time.',
     builder: 'Can I unsubscribe from them? Is there a little link at the bottom?' },
   { id: 'ape', stage: 0,
-    gigi: 'Picture tokens? We have a different three letters here: NGMI.',
+    gigi: 'Picture tokens? We have four letters for those: NGMI.',
     builder: 'I bought a cartoon monkey once. A friend did. A friend who is me.' },
   { id: 'dogcoin', stage: 0,
     gigi: 'Coin of the week back home? Here we only do the one.',
@@ -395,6 +408,24 @@ export const VOICE = {
   banterMinMps: 2,
   /** A banter reply still waiting after this long is dropped with its question, seconds. */
   replyWaitS: 9,
+  /**
+   * The builder answers at most this long after Gigi's line ends, or not at all (a late
+   * answer no longer connects), seconds; while it waits only a turn call goes first.
+   */
+  replyGapMaxS: 1.5,
+  replyPriority: 2.5,
+  /** Speed assumed for the time to the next call when riding slower, m/s (it may speed up). */
+  banterSpeedFloorMps: 9,
+  /** Banter only while the scooter really goes somewhere: this far in the last window, metres. */
+  banterMovedM: 14,
+  banterWindowS: 4,
+  /** A miss, wrong-way or recalc line still waiting after this long is stale, seconds. */
+  eventWaitS: 3,
+  /** No wrong-way line this soon after a turn-around line, seconds. */
+  wrongAfterTurnS: 10,
+  /** One landmark is named at most this often per ride, and not again within this many calls. */
+  landmarkMaxPerRide: 2,
+  landmarkRecentCalls: 3,
   /** Banter stage of the nth ride with Gigi (0-based); the last entry holds after that. */
   stageByRide: [0, 1, 1, 2] as readonly (0 | 1 | 2)[],
   /** localStorage key: rides with Gigi finished. */

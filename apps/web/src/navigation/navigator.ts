@@ -32,6 +32,10 @@ export const NAV = {
   /** Riding against the route faster than this for wrongWayS seconds is the wrong way. */
   wrongWayMps: 2.5,
   wrongWayS: 2.2,
+  /** Heading against the route this much (cosine) means the player must turn around. */
+  turnAroundCos: -0.35,
+  /** Heading back along the route this much (cosine) ends the turn-around. */
+  turnedCos: 0.2,
   /** Arrival line once this little of the route is left, metres. */
   arriveM: 45,
   /** Players closer than this to the goal get no route or arrow, metres. */
@@ -49,11 +53,13 @@ export interface NavPlayer extends NavPoint {
 
 /** What happened in one tick. */
 export type NavEvent =
-  | { type: 'route'; reason: 'new' | 'goal' | 'mode' }
+  | { type: 'route'; reason: 'new' | 'goal' | 'mode' | 'better' }
   | { type: 'recalc' }
   | { type: 'missed'; manoeuvre: Manoeuvre }
   | { type: 'call'; manoeuvre: Manoeuvre; distanceM: number; then?: Manoeuvre }
   | { type: 'wrong-way' }
+  /** A new route starts behind the player on the scooter: turn around first. */
+  | { type: 'turn-around' }
   | { type: 'arrive' };
 
 /** The guidance at this moment. */
@@ -68,6 +74,10 @@ export interface Guidance {
   next: Manoeuvre | null;
   /** Distance to the next manoeuvre, metres. */
   nextM: number;
+  /** On the scooter the route lies behind the player: the first thing to do is a U-turn. */
+  turnAround: boolean;
+  /** Counts the routes planned; a line about an old route is stale once this changes. */
+  version: number;
 }
 
 /** The navigator for one goal at a time. */
@@ -77,6 +87,8 @@ export interface Navigator {
   guidance(): Guidance;
   /** Reset the per-goal memory (calls made, arrival said); the next update routes afresh. */
   reset(): void;
+  /** Plan again on the next update, quietly (the costs changed: a street turned out blocked). */
+  replan(): void;
 }
 
 /** Nearest point of the route to (x, z), searched from index `from` to `untilS`. */
@@ -122,10 +134,24 @@ export function createNavigator(graph: RoadGraph): Navigator {
   let arrived = false;
   let called = new Set<number>();
   let fresh = true;
+  let turnAround = false;
+  let version = 0;
+  let better = false;
+
+  /** Cosine between the heading and the route direction at the current progress. */
+  function alongRoute(r: Route, player: NavPlayer): number {
+    const ahead = pointAt(r, progress + 6);
+    const behind = pointAt(r, progress - 2);
+    const dirX = ahead.x - behind.x;
+    const dirZ = ahead.z - behind.z;
+    return (Math.sin(player.heading) * dirX + Math.cos(player.heading) * dirZ) /
+      Math.max(Math.hypot(dirX, dirZ), 1e-6);
+  }
 
   function plan(player: NavPlayer, goal: NavPoint): Route | null {
     const next = findRoute(graph, { from: player, to: goal, mode: player.mode,
-      heading: player.heading });
+      heading: player.heading, speed: player.speed });
+    version += 1;
     route = next;
     goalAt = { x: goal.x, z: goal.z };
     index = 0;
@@ -135,6 +161,19 @@ export function createNavigator(graph: RoadGraph): Navigator {
     wrongS = 0;
     sinceRouteS = 0;
     called = new Set();
+    turnAround = false;
+    if (next && player.mode === 'ride') {
+      // Where does the new route lead from here: ahead of the scooter, or back behind it?
+      const hit = locateOnRoute(next, player.x, player.z, 0, NAV.searchAheadM);
+      progress = hit.s;
+      index = hit.index;
+      const ahead = pointAt(next, progress + 15);
+      const dx = ahead.x - player.x;
+      const dz = ahead.z - player.z;
+      const cos = (Math.sin(player.heading) * dx + Math.cos(player.heading) * dz) /
+        Math.max(Math.hypot(dx, dz), 1e-6);
+      turnAround = cos < NAV.turnAroundCos;
+    }
     return next;
   }
 
@@ -152,6 +191,8 @@ export function createNavigator(graph: RoadGraph): Navigator {
       remainingM: route ? Math.max(route.length - progress, 0) : 0,
       next,
       nextM: next ? Math.max(next.s - progress, 0) : 0,
+      turnAround: route !== null && turnAround,
+      version,
     };
   }
 
@@ -170,12 +211,17 @@ export function createNavigator(graph: RoadGraph): Navigator {
       }
       const goalMoved = goalAt !== null &&
         Math.hypot(goal.x - goalAt.x, goal.z - goalAt.z) > NAV.goalMovedM;
-      if (!route || goalMoved || route.mode !== player.mode) {
-        const reason = fresh || !goalAt ? 'new' : goalMoved ? 'goal' : 'mode';
+      if (!route || goalMoved || route.mode !== player.mode || better) {
+        const reason = fresh || !goalAt ? 'new' : goalMoved ? 'goal'
+          : route && route.mode === player.mode ? 'better' : 'mode';
+        better = false;
         if (goalMoved) arrived = false;
         // Without a road near, retry only after the gap; the chip keeps the straight line.
         if (route || sinceRouteS >= NAV.rerouteGapS || fresh || goalMoved) {
-          if (plan(player, goal)) events.push({ type: 'route', reason });
+          if (plan(player, goal)) {
+            events.push({ type: 'route', reason });
+            if (turnAround) events.push({ type: 'turn-around' });
+          }
           fresh = false;
         }
         if (!route) return events;
@@ -190,21 +236,18 @@ export function createNavigator(graph: RoadGraph): Navigator {
       // Leaving the route: a missed turn when it happens around a manoeuvre, else a recalc.
       offS = offset > NAV.offM[player.mode] ? offS + dt : 0;
       if ((offS >= NAV.offHoldS || offset > NAV.hardOffM) && sinceRouteS >= NAV.rerouteGapS) {
-        const near = r.manoeuvres.find(
+        // Riding on instead of turning round is a recalc, not another missed turn.
+        const near = turnAround ? undefined : r.manoeuvres.find(
           (m) => m.kind !== 'arrive' && Math.abs(m.s - progress) < NAV.missedM,
         );
         plan(player, goal);
         events.push(near ? { type: 'missed', manoeuvre: near } : { type: 'recalc' });
+        if (turnAround) events.push({ type: 'turn-around' });
         return events;
       }
 
       // Riding against the route.
-      const ahead = pointAt(r, progress + 6);
-      const behind = pointAt(r, progress - 2);
-      const dirX = ahead.x - behind.x;
-      const dirZ = ahead.z - behind.z;
-      const along = (Math.sin(player.heading) * dirX + Math.cos(player.heading) * dirZ) /
-        Math.max(Math.hypot(dirX, dirZ), 1e-6);
+      const along = alongRoute(r, player);
       const against = player.mode === 'ride' && along < -0.6 &&
         Math.abs(player.speed) > NAV.wrongWayMps;
       wrongS = against ? wrongS + dt : Math.max(wrongS - dt * 2, 0);
@@ -213,6 +256,13 @@ export function createNavigator(graph: RoadGraph): Navigator {
         events.push({ type: 'wrong-way' });
       }
       if (wrongS === 0) wrongSaid = false;
+      // The chip and the chevron say "turn around" until the scooter faces the route again.
+      if (player.mode !== 'ride') turnAround = false;
+      else if (turnAround && along > NAV.turnedCos) turnAround = false;
+      else if (!turnAround && wrongS >= NAV.wrongWayS) turnAround = true;
+
+      // No turn calls while the route lies behind: they would be wrong until the U-turn.
+      if (turnAround) return events;
 
       // Turn calls, one per manoeuvre.
       const callM = callDistanceM(player.speed);
@@ -241,8 +291,13 @@ export function createNavigator(graph: RoadGraph): Navigator {
       return events;
     },
     guidance,
+    replan(): void {
+      if (route) better = true;
+    },
     reset(): void {
+      better = false;
       route = null;
+      turnAround = false;
       goalAt = null;
       arrived = false;
       wrongSaid = false;

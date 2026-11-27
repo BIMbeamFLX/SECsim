@@ -552,6 +552,8 @@ export async function createGame(
     groundAt: (x, z, yHint) => physics.groundBelow(x, z, yHint, { reachM: 6 }),
     say: (speaker, text, seconds) => story.sayFor(speaker, text, seconds),
     speakingS: () => story.speakingS(),
+    // A prop on the road centre at scooter height: the route goes round it where it can.
+    obstacleAt: (x, z) => physics.propAt(x, ctx.heightAt(x, z) + 0.7, z, 0.55),
     random: (() => {
       const rng = ctx.rng('navigation');
       return () => rng.next();
@@ -998,8 +1000,8 @@ export async function createGame(
         goal && typeof goal.x === 'number' && typeof goal.z === 'number'
           ? { id: goal.id, label: goal.label, x: goal.x, z: goal.z }
           : null,
-      // Gigi talks only from a trailer that hangs behind the ridden scooter.
-      gigiAboard: story.state().gigiInTrailer && vehicles.towPose() !== null,
+      // Gigi talks only from a trailer that hangs behind the ridden scooter (hitched, not parked).
+      gigiAboard: story.state().gigiInTrailer && vehicles.towPose()?.hitched === true,
       visible: cinematic === null && !story.scripted() && !hudHidden,
       daylight: ctx.env.daylight,
     });
