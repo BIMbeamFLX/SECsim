@@ -149,8 +149,15 @@ export function tutorNumber(step: TutorStep): { n: number; total: number } {
   return { n: Math.min(TUTOR_STEPS.indexOf(step) + 1, total), total };
 }
 
-/** Where the goal chip points during a step: the crate, the roof, the lane, or nothing. */
-export function tutorTarget(state: TutorState, carrying: boolean): 'crate' | 'roof' | 'lane' | null {
+/** What the goal chip points at during a step. */
+export type TutorTarget = 'crate' | 'roof' | 'onair' | 'lane' | 'stake' | 'place';
+
+/**
+ * Where the goal chip points during a step: the crate, the roof, the fresh antenna, the lane of
+ * the deliberate failure, the red antenna, the nearest dark place. Every step has one, so the
+ * chip never shows another goal while the tour runs.
+ */
+export function tutorTarget(state: TutorState, carrying: boolean): TutorTarget | null {
   switch (state.step) {
     case 'crate':
     case 'take':
@@ -159,9 +166,46 @@ export function tutorTarget(state: TutorState, carrying: boolean): 'crate' | 'ro
     case 'aim':
     case 'plant':
       return 'roof';
+    case 'onair':
+      return 'onair';
     case 'fail':
       return carrying ? 'lane' : 'crate';
+    case 'pickup':
+      return 'stake';
+    case 'goal':
+      return 'place';
     default:
       return null;
   }
+}
+
+/** Which "Next:" line the Bay channel box shows during a step (ui/howto.data.ts GUIDE_NEXT). */
+export type TutorNextId =
+  | 'crate'
+  | 'take'
+  | 'roof'
+  | 'aim'
+  | 'plant'
+  | 'onair'
+  | 'failTake'
+  | 'failCarry'
+  | 'pickup'
+  | 'goal'
+  | 'note';
+
+/** The "Next:" line of a step; a correction asks for X first. Null when the tour is over. */
+export function tutorNext(state: TutorState, carrying: boolean): TutorNextId | null {
+  if (state.step === 'done') return null;
+  if (state.note !== null) return 'note';
+  if (state.step === 'fail') return carrying ? 'failCarry' : 'failTake';
+  return state.step;
+}
+
+/**
+ * True if X may pick an antenna up now: always outside the tour; inside it only where a step or
+ * a correction asks for it, so the one good antenna is not offered back during the tour.
+ */
+export function tutorAllowsPickup(state: TutorState | null): boolean {
+  if (!state || state.step === 'done') return true;
+  return state.step === 'pickup' || state.note !== null;
 }

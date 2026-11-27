@@ -140,6 +140,12 @@
   font-size: var(--ui-fs-s);
 }
 
+.howto-note-film {
+  display: block;
+  margin-top: 2px;
+  color: var(--ui-text);
+}
+
 .howto-buttons {
   display: flex;
   gap: 8px;
@@ -460,8 +466,8 @@
   0% { transform: translateX(-30px); opacity: 0; }
   15% { transform: translateX(0); opacity: 1; }
   30% { transform: translateX(0); opacity: 1; }
-  38% { transform: translateX(0) scale(0.9); opacity: 0; }
-  100% { transform: translateX(0) scale(0.9); opacity: 0; }
+  38% { transform: translateX(0) scale(0.9); opacity: 0.45; }
+  100% { transform: translateX(0) scale(0.9); opacity: 0.45; }
 }
 
 @keyframes hd-hop {

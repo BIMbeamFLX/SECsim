@@ -21,10 +21,12 @@ import {
   TUTOR_READ_S,
   TUTOR_STEPS,
   tutorActive,
+  tutorAllowsPickup,
+  tutorNext,
   tutorNumber,
   tutorTarget,
 } from '../src/mesh/tutorial';
-import { MESH_GUIDE } from '../src/ui/howto.data';
+import { GUIDE_NEXT, MESH_GUIDE } from '../src/ui/howto.data';
 import { gridFromWorld, heightBilinearAt, isWalkable } from '../src/world/heightfield';
 import { applyLandmarkSites } from '../src/world/layers/landmarks/sites';
 import { loadWorld } from '../src/world/load';
@@ -134,7 +136,44 @@ describe('guided first run', () => {
     expect(tutorTarget({ ...startTutor(), step: 'roof' }, true)).toBe('roof');
     expect(tutorTarget({ ...startTutor(), step: 'fail' }, false)).toBe('crate');
     expect(tutorTarget({ ...startTutor(), step: 'fail' }, true)).toBe('lane');
-    expect(tutorTarget({ ...startTutor(), step: 'goal' }, true)).toBeNull();
+    expect(tutorTarget({ ...startTutor(), step: 'onair' }, false)).toBe('onair');
+    expect(tutorTarget({ ...startTutor(), step: 'pickup' }, false)).toBe('stake');
+    expect(tutorTarget({ ...startTutor(), step: 'goal' }, true)).toBe('place');
+    expect(tutorTarget({ ...startTutor(), step: 'done' }, true)).toBeNull();
+  });
+
+  it('every step points the goal chip somewhere: no other goal shows during the tour', () => {
+    for (const step of TUTOR_STEPS.filter((item) => item !== 'done')) {
+      for (const carrying of [false, true]) {
+        expect(tutorTarget({ ...startTutor(), step }, carrying), step).not.toBeNull();
+      }
+    }
+  });
+
+  it('the box under the chip says the next move of every step, the correction first', () => {
+    for (const step of TUTOR_STEPS.filter((item) => item !== 'done')) {
+      for (const carrying of [false, true]) {
+        const id = tutorNext({ ...startTutor(), step }, carrying);
+        expect(id, step).not.toBeNull();
+        expect(GUIDE_NEXT[id as keyof typeof GUIDE_NEXT], step).toMatch(/^Next: /);
+      }
+    }
+    expect(tutorNext({ ...startTutor(), step: 'pickup' }, false)).toBe('pickup');
+    expect(GUIDE_NEXT.pickup).toContain('hold X');
+    expect(tutorNext({ ...startTutor(), step: 'fail' }, false)).toBe('failTake');
+    expect(tutorNext({ ...startTutor(), step: 'fail' }, true)).toBe('failCarry');
+    expect(tutorNext({ ...startTutor(), step: 'plant', note: 'notYet' }, false)).toBe('note');
+    expect(tutorNext({ ...startTutor(), step: 'done' }, false)).toBeNull();
+  });
+
+  it('X picks up only where the tour asks for it', () => {
+    expect(tutorAllowsPickup(null)).toBe(true);
+    expect(tutorAllowsPickup({ ...startTutor(), step: 'done' })).toBe(true);
+    expect(tutorAllowsPickup({ ...startTutor(), step: 'onair' }), 'the one good antenna stays').toBe(false);
+    expect(tutorAllowsPickup({ ...startTutor(), step: 'fail' })).toBe(false);
+    expect(tutorAllowsPickup({ ...startTutor(), step: 'pickup' })).toBe(true);
+    expect(tutorAllowsPickup({ ...startTutor(), step: 'plant', note: 'notYet' })).toBe(true);
+    expect(tutorAllowsPickup({ ...startTutor(), step: 'fail', note: 'onAirAnyway' })).toBe(true);
   });
 
   it('every step has a coach line, numbered', () => {

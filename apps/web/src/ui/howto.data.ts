@@ -80,11 +80,11 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
       { keys: ['E'], text: 'Take an antenna from the crate in the cowork courtyard.' },
       {
         keys: ['Q'],
-        text: 'Hold Q under a roof or balcony. Orange line: two antennas see each other. Red: something blocks, the sign says what.',
+        text: 'Hold Q to aim. Orange line: two antennas see each other. Red: something blocks, the sign says why.',
       },
       { keys: ['Q'], text: 'Let go of Q to plant it. Hold X next to it to pick it up again. Nothing is lost.' },
     ],
-    idea: 'Radio is polite: it never goes through hills or houses. Go high, or put a friend in between.',
+    idea: 'Radio never goes through hills or houses. Go high: stand below a diamond on a roof, Q puts it up there.',
     diagram: { see: 'they see each other', block: 'Hill.' },
     controls: [
       { keys: ['E'], label: 'Take an antenna at a crate' },
@@ -125,18 +125,18 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
     title: 'Lock-in: Proof of Coffee',
     where: 'The annex wall, before Demo Day',
     icon: 'tech-node',
-    goal: 'Light the three lamps on the coffee machine, brew, and show the demo on Friday.',
+    goal: 'Light three lamps on the coffee machine and brew: that machine is your demo at Demo Day, the Friday show.',
     steps: [
       { keys: ['A', 'D'], text: 'Turn to another wall. Click anything that looks suspicious.' },
-      { keys: ['1', '6'], text: 'Pick an item, then click where it goes, or click a second item to combine them.' },
+      { keys: ['1–6'], text: 'Pick an item from your bag, then click where it goes, or click a second item to combine them.' },
       { keys: ['H'], text: 'Stuck? H for a hint. Or let BitBlitBoi just do it. No shame, only shared credit.' },
     ],
-    idea: 'Same text in, same fingerprint out. Change one letter and the fingerprint is a stranger.',
-    diagram: { a: 'Hello', b: 'Hallo', lamp: 'lamp on' },
+    idea: 'A lamp checks a fingerprint. Same text in, same print out: lamp on. One letter changed: a stranger, lamp off.',
+    diagram: { a: 'Hello', b: 'Hallo', lamp: 'lamps' },
     controls: [
       { keys: ['A', 'D'], label: 'Turn to the next wall (arrow keys too)' },
       { keys: ['Click'], label: 'Look closer, use, press' },
-      { keys: ['1', '6'], label: 'Pick an item from the bag (1 to 6)' },
+      { keys: ['1–6'], label: 'Pick an item from the bag' },
       { keys: ['H'], label: 'A hint' },
       { keys: ['Space'], label: 'Hold to light up everything you can click' },
       { keys: ['Tab'], label: 'Move the focus; E or Enter presses it' },
@@ -226,13 +226,13 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
     title: 'SEAL!',
     where: 'The plane, intro',
     icon: 'spark',
-    goal: 'Make a seal of your own, stamp your note, and never lend the ring.',
+    goal: 'Give your seal stone a pattern of your own, stamp your note, and never lend the stone.',
     steps: [
-      { keys: ['Click'], text: 'Roll the die: your ring gets a pattern nobody issued.' },
-      { keys: [], text: 'The bank asks to borrow your ring. Just to verify you. NOPE.' },
-      { keys: ['Click'], text: 'Seal the gm napkin (or Enter). Watch the copies travel.' },
+      { keys: ['Click'], text: 'Roll the die: the blank face of your stone gets a pattern nobody issued.' },
+      { keys: [], text: 'The bank asks to borrow your stone. Just to verify you. NOPE.' },
+      { keys: ['Click'], text: 'Stamp the gm napkin (or Enter). Watch the copies travel.' },
     ],
-    idea: 'You make your own name. Relays only pass the note on; a changed note breaks the seal.',
+    idea: 'You make your own seal. Helpers only carry the note; change one word and the seal cracks.',
     diagram: { seal: 'gm', broken: 'gn' },
     controls: [
       { keys: ['Click'], label: 'Roll, seal' },
@@ -249,7 +249,7 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
     steps: [
       { keys: [], text: 'Watch the key fly. An orange ring shrinks around your hand.' },
       { keys: ['Click'], text: 'Click (or Enter) while the key is inside the ring. SNAP.' },
-      { keys: [], text: 'Too early lands it in Gigi’s espresso. Doing nothing still catches it.' },
+      { keys: [], text: 'Too early and the key takes a bath in Gigi’s espresso. On time: SNAP.' },
     ],
     idea: 'You hold your own key. It takes practice.',
     diagram: { ring: 'now!' },
@@ -266,8 +266,8 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
 export const HOWTO_UI = {
   kicker: 'How to play',
   play: 'Got it, play',
-  skip: 'Skip (OG)',
-  skipNote: 'K skips every how-to card',
+  skip: 'Skip all cards (OG)',
+  skipNote: 'K: no more how-to cards (the menu turns them on again)',
   close: 'Close',
   replay: 'Guided first run again',
   gamesLead:
@@ -283,7 +283,7 @@ export const HOWTO_UI = {
   idea: 'The idea',
   controls: 'Keys',
   /** Under the steps, in the intro: the film waits. */
-  paused: 'The film waits for you.',
+  paused: 'The film waits for you · Esc skips the intro',
 } as const;
 
 /** Who speaks a line of the guided first run. */
@@ -309,30 +309,34 @@ export const MESH_GUIDE = {
   take: { who: 'Gigi', text: 'Press E: one antenna on your back. It wobbles. It has opinions.', keys: ['E'] },
   roof: {
     who: 'BitBlitBoi',
-    text: 'Stand under the cowork roof, the arrow knows where. Radio loves height like I love a stack trace.',
+    text: 'Walk to the light beam by the cowork. You stand there, the antenna goes up on the roof. Radio loves height.',
     keys: [],
   },
   aim: {
     who: 'BitBlitBoi',
-    text: 'Hold Q and look. Orange means the antennas see each other. Red means something is in the way.',
+    text: 'Hold Q and look up. An orange line to the cowork antenna: they see each other. Red: something is in the way.',
     keys: ['Q'],
   },
-  plant: { who: 'BitBlitBoi', text: 'Orange to the cowork antenna? Let go of Q. Plant it.', keys: ['Q'] },
-  onair: { who: 'Gigi', text: 'On air! The cowork antenna has a friend. First in weeks.', keys: [] },
+  plant: { who: 'BitBlitBoi', text: 'See the orange line? Let go of Q. Plant it.', keys: ['Q'] },
+  onair: {
+    who: 'Gigi',
+    text: 'On air! Your antenna talks to the cowork one. First friend in weeks. The places come next.',
+    keys: [],
+  },
   fail: {
     who: 'BitBlitBoi',
-    text: 'Now break one on purpose: take another, plant it in the street behind the cowork.',
+    text: 'Now break one on purpose: take another, plant it in the street behind the cowork. The arrow knows.',
     keys: ['E', 'Q'],
   },
   pickup: {
     who: 'BitBlitBoi',
-    text: 'See the sign? It says why. Hold X next to it to take it back. Nothing is ever lost.',
+    text: 'Red, no line. The sign over it says why. Hold X next to it to take it back. Nothing is ever lost.',
     keys: ['X'],
   },
   goal: {
     who: 'Gigi',
-    text: 'Now bring {places} places on air, par {par}. The chip, top left, always says what next.',
-    keys: ['Tab'],
+    text: 'Last job: put {names} on air, par {par}. The arrow, top left, points to the nearest.',
+    keys: [],
   },
 } as const satisfies Record<string, GuideLine>;
 
@@ -346,10 +350,35 @@ export const GUIDE_UI = {
   notYet: 'Not on air yet. Hold X to pick it up and try higher, on the cowork roof.',
   /** The deliberate failure went on air anyway. */
   onAirAnyway: 'On air anyway. Show-off. Hold X, pick it up, try where the arrow points.',
-  /** The goal chip during the tour. */
   crateTarget: 'Antenna crate',
   roofTarget: 'Cowork roof',
   laneTarget: 'Street behind the cowork',
-  done: 'Tour done. Gigi has stopped narrating. For now.',
-  skipped: 'Tour skipped. The chip, top left, still says what next.',
+  done: 'Tour done. The Bay channel box, top left, says what next. Tab: survey card.',
+  skipped: 'Tour skipped. The Bay channel box, top left, still says what next.',
+  /** The coach's note under the pickup step: what the sign says, in the HUD where it is readable. */
+  signSays: 'The sign says: “{sign}”',
+  /** Cards were turned off before the antenna game: a hint where the tour lives. */
+  offHint: 'How-to cards are off. Menu, Games tab: the guided antenna run is there.',
+  /** The goal chip during the tour. */
+  stakeTarget: 'Your red antenna',
+  onAirTarget: 'Your antenna on the cowork roof',
+} as const;
+
+/**
+ * The line under the Bay channel box during the guided run: what to do right now, in plain
+ * words. While Q is held the box shows what the preview sees instead (mesh/lines.data.ts).
+ */
+export const GUIDE_NEXT = {
+  crate: 'Next: walk to the antenna crate, the arrow top left points there',
+  take: 'Next: press E at the crate, take an antenna',
+  roof: 'Next: walk to the light beam by the cowork (arrow top left)',
+  aim: 'Next: hold Q and look for the orange line',
+  plant: 'Next: let go of Q to plant it',
+  onair: 'Next: Enter, or wait a moment',
+  failTake: 'Next: take another antenna at the crate (E)',
+  failCarry: 'Next: carry it to the street behind the cowork (arrow), hold Q, let go',
+  pickup: 'Next: stand next to the red antenna and hold X',
+  goal: 'Next: Enter, or wait a moment',
+  /** A correction asked for X. */
+  note: 'Next: hold X next to that antenna, pick it up',
 } as const;

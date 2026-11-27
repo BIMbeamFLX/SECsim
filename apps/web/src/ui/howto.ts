@@ -192,7 +192,8 @@ export function openHowtoCard(id: HowtoId, options: HowtoOpenOptions): boolean {
   const { element, stop } = howtoBody(id);
   panel.append(element);
   const foot = el('div', 'howto-foot', panel);
-  el('span', 'howto-note', foot, options.intro ? HOWTO_UI.paused : options.reopen ? '' : HOWTO_UI.skipNote);
+  const note = el('span', 'howto-note', foot, options.reopen ? '' : HOWTO_UI.skipNote);
+  if (options.intro && !options.reopen) el('span', 'howto-note-film', note, HOWTO_UI.paused);
   const buttons = el('div', 'howto-buttons', foot);
   if (!options.reopen) {
     const skip = el('button', 'ui-button howto-skip', buttons);
@@ -228,14 +229,22 @@ export function howtoGate(
   return openHowtoCard(id, { ...extra, container, onClose: then });
 }
 
+/** Keys of the intro that close its card and then still reach the film: skip, hold to skip, next. */
+export const INTRO_PASS_KEYS: readonly string[] = ['Escape', 'Space', 'KeyN'];
+
 function onKeyDown(event: KeyboardEvent): void {
   if (!current || event.ctrlKey || event.metaKey || event.altKey) return;
-  // The card owns the keyboard: no game, no intro, no menu sees this key.
-  event.preventDefault();
-  event.stopImmediatePropagation();
-  if (event.repeat) return;
   const code = event.code;
-  if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space' || code === 'KeyE') {
+  // In the intro, Esc (skip), Space (hold to skip) and N (next chapter) close the card and go on
+  // to the film, so skipping takes one key, as the Controls tab says.
+  const passes = current.options.intro === true && INTRO_PASS_KEYS.includes(code);
+  // Otherwise the card owns the keyboard: no game, no intro, no menu sees this key.
+  if (!passes) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
+  if (event.repeat) return;
+  if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space' || code === 'KeyE' || (passes && code === 'KeyN')) {
     closeHowtoCard('play');
   } else if (code === 'KeyK' && !current.options.reopen) {
     closeHowtoCard('skip');

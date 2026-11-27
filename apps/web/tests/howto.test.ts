@@ -8,7 +8,8 @@ import { introHowtoDue } from '../src/cinematic/engine/howto-gate';
 import { nextStepText, type NextContext } from '../src/mesh/hud';
 import { controlGroups } from '../src/ui/controls';
 import { diagramSvg } from '../src/ui/howto-diagrams';
-import { GUIDE_UI, HOWTO, HOWTO_IDS, type HowtoId, MESH_GUIDE } from '../src/ui/howto.data';
+import { GUIDE_NEXT, GUIDE_UI, HOWTO, HOWTO_IDS, HOWTO_UI, type HowtoId, MESH_GUIDE } from '../src/ui/howto.data';
+import { INTRO_PASS_KEYS } from '../src/ui/howto';
 import {
   closeHowto,
   emptyHowto,
@@ -98,6 +99,41 @@ describe('how-to data', () => {
   it('the six live games are wired; STACK!, SEAL! and Bench Day are data for now', () => {
     const wired = HOWTO_IDS.filter((id) => HOWTO[id].wired);
     expect(wired.sort()).toEqual(['catch', 'decline', 'lockin', 'mesh', 'pack', 'pingpong']);
+  });
+
+  it('SEAL! talks about the seal stone, and the intro cards leave the terms for week 1', () => {
+    const seal = JSON.stringify(HOWTO.seal);
+    expect(seal).not.toMatch(/ring/i);
+    expect(seal).toMatch(/stone/);
+    const intro = JSON.stringify(HOWTO_IDS.filter((id) => HOWTO[id].intro).map((id) => HOWTO[id]));
+    expect(intro).not.toMatch(/relays?|npub|nsec|Timechain|Nostr/i);
+  });
+
+  it('a range of keys is one cap, not two keys to press together', () => {
+    for (const id of HOWTO_IDS) {
+      for (const step of HOWTO[id].steps) {
+        expect(step.keys.join(' '), id).not.toMatch(/^1 6$/);
+      }
+    }
+    expect(HOWTO.lockin.steps[1].keys).toEqual(['1–6']);
+  });
+
+  it('the Skip button says it turns off every card, and the intro card says so too', () => {
+    expect(HOWTO_UI.skip).toMatch(/all/i);
+    expect(HOWTO_UI.skipNote).toMatch(/^K/);
+    expect(HOWTO_UI.paused).toMatch(/Esc/);
+  });
+
+  it('the antenna guide never sends a newbie "under a roof", and says which places', () => {
+    const words = JSON.stringify([HOWTO.mesh, MESH_GUIDE, GUIDE_UI, GUIDE_NEXT]);
+    expect(words).not.toMatch(/under (a|the) (cowork )?roof/i);
+    expect(MESH_GUIDE.goal.text).toContain('{names}');
+    expect(GUIDE_UI.done).not.toMatch(/chip/);
+    expect(GUIDE_UI.skipped).not.toMatch(/chip/);
+  });
+
+  it('the intro keys that skip pass through an open intro card', () => {
+    expect([...INTRO_PASS_KEYS].sort()).toEqual(['Escape', 'KeyN', 'Space']);
   });
 
   it('stays in house style: English, Timechain, no crypto, no protocol numbers', () => {

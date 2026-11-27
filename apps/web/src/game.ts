@@ -717,6 +717,8 @@ export async function createGame(
     quiet: () => !story.scripted(),
     hidden: () => cinematic !== null,
     viewForward: () => rig.forward(),
+    // The aim shot: the camera steps aside so the preview line is on screen (round 25).
+    frame: (pose) => rig.setGuide(pose),
     // flx600 hook: his line and its answer in the Bay channel feed.
     onMoment: (id, sayAt) => {
       const shot = flx.moment(id as Parameters<Flx['moment']>[0], { channel: 'feed' });

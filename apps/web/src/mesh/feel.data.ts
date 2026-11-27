@@ -76,6 +76,15 @@ export const FEEL = {
   signS: 7,
   /** Signs shown at once. */
   signCap: 4,
+  /** A why-not sign closer than this to its antenna stands over the antenna, not in the wall. */
+  signNearM: 12,
+  /** Sign height over the antenna head when it stands there, metres. */
+  signOverM: 1.1,
+  /** Shot while aiming at a perch or in the guided run: eye distance and height, metres. */
+  aimShotM: 14,
+  aimShotUpM: 3,
+  /** The shot frames at most this much of the string, metres. */
+  aimShotReachM: 30,
   /** String width on screen, pixels. */
   stringPx: 4,
   previewPx: 3.5,

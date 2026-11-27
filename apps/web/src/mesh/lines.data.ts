@@ -257,14 +257,14 @@ export const LINES = {
     numbers: '{node}: {distance} m, elbow room {clearance}',
   },
   chip: {
-    progress: '{channel}: {onAir} of {places} on air · {nodes} · par {par}',
+    progress: '{channel}: {onAir} of {places} places on air · {nodes} · par {par}',
     done: '{channel}: on air · {nodes} · par {par}',
     carrying: 'carrying 1',
     /** The next step under the chip; the chip opens the survey card. */
     next: {
       crate: 'Next: walk to the antenna crate in the cowork courtyard',
       take: 'Next: press E, take an antenna',
-      aim: 'Next: carry it under a roof or balcony, then hold Q',
+      aim: 'Next: hold Q to aim. Higher sees further: stand below a diamond on a roof',
       aimPerch: 'Next: hold Q to aim at the {perch}',
       good: 'Orange: they see each other. Let go of Q to plant',
       shaky: 'Yellow: shaky, but it works. Let go of Q, or go higher',

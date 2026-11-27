@@ -66,22 +66,22 @@ function pingpong(l: Readonly<Record<string, string>>): string {
 }
 
 function lockin(l: Readonly<Record<string, string>>): string {
-  const row = (y: number, word: string, print: string, delay: number): string =>
-    `<rect class="hd-note" x="12" y="${y - 13}" width="62" height="22" rx="3"/>` +
-    `<text class="hd-label is-ink" x="43" y="${y + 2}">${esc(word)}</text>` +
-    `<path class="hd-draw hd-good" pathLength="1" d="M80 ${y - 2}H112" data-at="${delay}"/>` +
-    `<g class="hd-pop" data-at="${delay + 0.6}"><rect class="hd-sign-good" x="116" y="${y - 13}" ` +
-    `width="50" height="22" rx="3"/><text class="hd-label" x="141" y="${y + 2}">${esc(print)}</text></g>`;
-  const lamp = (x: number, delay: number): string =>
-    `<circle class="hd-lamp" cx="${x}" cy="56" r="7"/>` +
-    `<circle class="hd-pop hd-orange-fill" cx="${x}" cy="56" r="7" data-at="${delay}"/>`;
+  // Each word gets its fingerprint; the lamp on its row checks it: the right print lights it,
+  // one changed letter leaves it dark. Three lit lamps open the coffee machine.
+  const row = (y: number, word: string, print: string, good: boolean, delay: number): string =>
+    `<rect class="hd-note" x="8" y="${y - 13}" width="56" height="22" rx="3"/>` +
+    `<text class="hd-label is-ink" x="36" y="${y + 2}">${esc(word)}</text>` +
+    `<path class="hd-draw hd-good" pathLength="1" d="M68 ${y - 2}H92" data-at="${delay}"/>` +
+    `<g class="hd-pop" data-at="${delay + 0.5}"><rect class="${good ? 'hd-sign-good' : 'hd-sign-bad'}" x="96" y="${y - 13}" ` +
+    `width="48" height="22" rx="3"/><text class="hd-label${good ? '' : ' is-on-red'}" x="120" y="${y + 2}">${esc(print)}</text></g>` +
+    `<path class="hd-draw ${good ? 'hd-good' : 'hd-bad'}" pathLength="1" d="M148 ${y - 2}H170" data-at="${delay + 0.9}"/>` +
+    `<circle class="hd-lamp" cx="184" cy="${y - 2}" r="8"/>` +
+    (good ? `<circle class="hd-pop hd-orange-fill" cx="184" cy="${y - 2}" r="8" data-at="${delay + 1.3}"/>` : '') +
+    (good ? '' : `<path class="hd-pop hd-ink" d="M179 ${y - 7}l10 10M189 ${y - 7}l-10 10" data-at="${delay + 1.3}"/>`);
   return (
-    row(32, l.a ?? '', '0605', 0.2) +
-    row(82, l.b ?? '', '3523', 1.4) +
-    lamp(190, 2.4) +
-    lamp(210, 2.7) +
-    lamp(230, 3) +
-    `<text class="hd-label is-dim" x="210" y="82">${esc(l.lamp ?? '')}</text>`
+    row(30, l.a ?? '', '0605', true, 0.2) +
+    row(80, l.b ?? '', '3523', false, 2) +
+    `<text class="hd-label is-dim" x="218" y="58">${esc(l.lamp ?? '')}</text>`
   );
 }
 
@@ -107,6 +107,9 @@ function decline(l: Readonly<Record<string, string>>): string {
     `<text class="hd-label is-ink" x="84" y="56">${esc(l.card ?? '')}</text>` +
     '<circle class="hd-orange-fill" cx="140" cy="38" r="8"/>' +
     '<path class="hd-ink-white" d="M136 34l8 8M144 34l-8 8"/></g>' +
+    // The declined card stays in the picture, struck out, so the flower reads as its answer.
+    '<path class="hd-pop hd-ink" d="M34 52H146" data-at="1.3"/>' +
+    '<path class="hd-pop hd-ink hd-thin" d="M156 56h18m-6 -5l6 5l-6 5" data-at="1.5"/>' +
     '<g class="hd-pop" data-at="1.6">' +
     '<circle class="hd-orange-fill" cx="190" cy="56" r="7"/>' +
     [0, 72, 144, 216, 288]
