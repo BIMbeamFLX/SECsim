@@ -58,8 +58,8 @@ function arrivalHost(calls: string[]): WorldHost {
     kind: 'secondary',
     name: 'Test avenue',
     points: [
-      [2400, 938],
-      [2000, 938],
+      [812, 1117.7],
+      [412, 1117.7],
     ],
   } as Road;
   const goal = { nr: 3, name: 'Flat', x: 300, z: 900 } as WorldLocation;
@@ -78,7 +78,7 @@ describe('intro integration', () => {
       if (shot.handover) {
         expect(isComicText(shot), shot.id).toBe(false);
         expect(subtitleAt(timeline, shot.startS + 1)?.text).toBe(
-          'Your flat is down there. Mind the trailer.',
+          'Flat is up in the old town. Mind the trailer.',
         );
         continue;
       }

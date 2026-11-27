@@ -27,6 +27,7 @@ import {
   wallOf,
 } from './engine';
 import { HELP, type Line, SHOW, T } from './rooms/w1';
+import { W1_WORDS } from './rooms/w1.words'; // flow hook
 import {
   advanceShow,
   createShow,
@@ -322,6 +323,11 @@ export function createLockin(options: LockinOptions): Lockin {
     if (!before.box && room.box) cues.push('lockin-box');
     for (const p of ['key', 'ledger', 'coins'] as const) {
       if (before.solved[p] === null && room.solved[p] !== null) cues.push(`lockin-${p}`);
+    }
+    // flow hook: week 1 names the words the intro only showed (rooms/w1.words.ts).
+    for (const p of PUZZLES) {
+      if (before.solved[p] !== null || room.solved[p] === null) continue;
+      lines = [...lines, ...(W1_WORDS[p] ?? [])];
     }
     for (const cue of cues) lines = [...lines, ...(options.moment?.(cue) ?? [])];
     const lit = (s: RoomState): number => PUZZLES.filter((p) => s.solved[p] !== null).length;

@@ -1,6 +1,7 @@
 /**
- * The first objectives after the intro, as data: ride to the flat, move in, go to the cowork,
- * Pablo takes over, play a match. Change the story here, not in the system.
+ * The first hour after the intro, as data: ride to the flat, move in, go to the cowork (or take
+ * the taxi), beat Pablo once, hear Mapsky's pitch, the week 1 lock-in, then free time. Change
+ * the story here, not in the system (CLAUDE.md, "Playful, short, guardrailed").
  *
  * Gigi's lines are fiction, not quotes; each one is marked and needs Gigi's release. Pablo is a
  * placeholder host without likeness. The flatmates BrainOrb and Franchovy are Street of SEC
@@ -14,8 +15,10 @@ export const STORY = {
   storageKey: 'secsim.story.v1',
   /** Objective a game without the intro starts at (or resumes from storage). */
   resumeDefault: 'go-to-cowork',
-  /** Objectives that can be resumed after a reload; earlier ones need the intro's trailer. */
-  resumable: ['go-to-cowork', 'play-match'],
+  /** Objectives that can be resumed after a reload; the ride needs the intro's trailer. */
+  resumable: ['go-to-cowork', 'play-match', 'hear-pitch', 'lock-in', 'free-time'],
+  /** The last objective: an old "done" in storage resumes here. */
+  last: 'free-time',
   /** Seconds of play without a cinematic before a game without handover starts by itself. */
   autoStartS: 0.6,
   /** Seconds the HUD stays quiet after the handover, so the first frame shows one hint. */
@@ -53,7 +56,7 @@ export const SHOT: ShotFraming = {
   pairEyeMaxM: 9,
 };
 
-/** The objective chain. */
+/** The objective chain: short and guided (Felix 2026-11-26, "playful, short, guardrailed"). */
 export const OBJECTIVES: readonly ObjectiveDef[] = [
   {
     id: 'ride-to-flat',
@@ -66,10 +69,11 @@ export const OBJECTIVES: readonly ObjectiveDef[] = [
     next: 'go-to-cowork',
     ringM: 6,
     beaconM: 220,
+    leash: 'gigi',
   },
   {
     id: 'go-to-cowork',
-    text: 'Go to the cowork',
+    text: 'Go to the cowork · P: taxi',
     label: 'Cowork',
     target: { kind: 'location', nr: 2 },
     reachM: 18,
@@ -77,92 +81,180 @@ export const OBJECTIVES: readonly ObjectiveDef[] = [
     next: 'play-match',
     ringM: 6,
     beaconM: 160,
+    leash: 'brainorb',
   },
   {
-    // The match itself is another package; it ends this objective with complete('play-match').
+    // Only a won match ends it (src/minigames/pingpong/welcome.ts); the game calls complete().
     id: 'play-match',
-    text: 'Play a match',
+    text: 'Beat Pablo once',
     label: 'Table tennis',
     target: { kind: 'spot', name: 'tableTennis' },
+    beat: 'won',
+    next: 'hear-pitch',
     ringM: 2.2,
     beaconM: 7,
+    leash: 'pablo',
+  },
+  {
+    // Ends when Mapsky's pitch is seen or skipped (src/talks).
+    id: 'hear-pitch',
+    text: "Hear Mapsky's pitch",
+    label: 'Mapsky',
+    target: { kind: 'npc', id: 'mapsky' },
+    next: 'lock-in',
+    ringM: 1.6,
+    beaconM: 6,
+    leash: 'pablo',
+  },
+  {
+    // Ends when the first Proof of Coffee is brewed (src/lockin); the words get explained here.
+    // [F] Felix decides whether the lock-in belongs in the first hour (docs/FIRST-HOUR.md).
+    id: 'lock-in',
+    text: 'Lock in: your demo',
+    label: 'Lock-in',
+    target: { kind: 'point', x: 148.6, z: 736 },
+    next: 'free-time',
+    ringM: 2,
+    beaconM: 8,
+    leash: 'pablo',
+  },
+  {
+    // The chain never ends empty: the chip always says what to do next.
+    id: 'free-time',
+    text: 'Free time · P: taxi · rematch Pablo · raise an antenna',
+    label: 'Free time',
+    target: { kind: 'none' },
+    ringM: 0,
+    beaconM: 0,
   },
 ];
 
-/** Story beats, played between objectives. */
+/** From this objective on the taxi takes the player (the first ride is on Gigi). */
+export const TAXI_FROM = 'go-to-cowork';
+
+/** Story beats, played between objectives; Space skips the rest of a beat. */
 export const BEATS: readonly BeatDef[] = [
   {
     // The camera frames each speaker (look) and hands the view back after the last line. A
     // look comes a moment before a figure's first line, so the camera is there when it speaks.
     id: 'move-in',
-    endS: 22.4,
+    endS: 14.7,
     steps: [
       { atS: 0, action: 'gigi-off', look: 'gigi' },
-      // needs Gigi's release
-      { atS: 0.6, speaker: 'GIGI', text: "Drop anchor. Everybody ashore. That's mostly me." },
+      // The scooter and the trailer stay at the flat: the next way is on foot or by taxi.
+      { atS: 0.2, action: 'park' },
       {
-        atS: 4.1,
+        atS: 0.4,
         action: 'key',
         speaker: 'GIGI',
         // needs Gigi's release
         text: 'Your key. Never hand your keys to anyone. Except now.',
       },
-      { atS: 8.4, action: 'door-open', look: 'door' },
+      { atS: 4.8, action: 'door-open', look: 'door' },
       {
-        atS: 9.2,
+        atS: 5.2,
         look: 'brainorb',
         speaker: 'BRAINORB',
         text: 'New flatmate! My 14 AI agents voted you in. 13 to 1. One is jealous.',
       },
       {
-        atS: 13.5,
-        look: 'franchovy',
-        speaker: 'FRANCHOVY',
-        text: "I'm Franchovy. I cook. If your agent says dinner's ready, ask me first.",
-      },
-      {
-        atS: 17.5,
+        atS: 10.4,
         look: 'gigi',
         speaker: 'GIGI',
         // needs Gigi's release
-        text: "Stow your bag. The cowork is close. Don't stop for cables.",
+        text: "Cowork's up the hill. P: taxi. First ride's on me.",
       },
-      { atS: 22.3, action: 'details-on', look: 'free' },
+      { atS: 14.6, action: 'details-on', look: 'free' },
     ],
   },
   {
+    // No table prompt before Pablo asks: the beat is scripted until his last line.
     id: 'pablo',
-    endS: 18.7,
+    endS: 10.3,
     steps: [
-      { atS: 0, look: 'gigi', ifFlag: 'gigi-dropped' },
+      { atS: 0, look: 'pablo' },
       {
-        atS: 0.5,
-        speaker: 'GIGI',
-        // needs Gigi's release
-        // [F] Felix decides: a map wink; Maps stays unexplained.
-        text: "Shortcut. It's on a map you don't have.",
-        ifFlag: 'gigi-dropped',
-      },
-      { atS: 4.3, look: 'pablo' },
-      {
-        atS: 4.9,
+        atS: 0.4,
         speaker: 'PABLO',
         // [F] Felix decides: promises the captain's hat of week 6 without revealing more.
-        text: 'Hola! I run the weeks. Every week a new captain. This week: not you. Yet.',
+        text: 'Hola! I run the weeks. New captain every week. Not you. Yet.',
       },
       {
-        atS: 9.3,
+        atS: 5.2,
         speaker: 'PABLO',
-        text: 'House rules: ship on Friday, walk on Monday, table tennis is mandatory.',
+        text: "House rule: table tennis is mandatory. Beat me once, you're in.",
+      },
+      { atS: 10.2, look: 'free' },
+    ],
+  },
+  {
+    id: 'won',
+    endS: 9.0,
+    steps: [
+      { atS: 0, look: 'pablo', action: 'taxi-paid' },
+      {
+        atS: 0.4,
+        speaker: 'PABLO',
+        text: 'You are in. Mapsky has a pitch. Nobody asked. Go anyway.',
       },
       {
-        atS: 13.7,
+        atS: 5,
         speaker: 'PABLO',
-        text: 'The table is free. Like the software. Show me your backhand.',
+        text: "Winners take taxis: P, anywhere you've been.",
       },
+      { atS: 8.9, look: 'free' },
     ],
   },
 ];
+
+/**
+ * Soft guardrails: when the goal gets leashM further away than at the start of the objective,
+ * the companion says one line and the camera turns gently to the goal. No wall, no stop.
+ */
+export const GUARD = {
+  /** Metres beyond the start distance before the first line. */
+  leashM: 250,
+  /** Metres beyond the start distance from which "back on track" is offered. */
+  lostM: 600,
+  /** Seconds the scooter may sit still under throttle before "back on track" is offered. */
+  stuckS: 6,
+  /** Below this speed with throttle, m/s, the scooter counts as stuck. */
+  stuckMps: 0.5,
+  /** Seconds between two leash lines. */
+  lineGapS: 25,
+  /** Back on track puts the player this far before the goal, metres. */
+  respawnBeforeM: 60,
+  /** The camera turns only after this long without look input, seconds, and over turnS. */
+  calmS: 2,
+  turnS: 0.8,
+  /** Key and prompt of "back on track". */
+  respawnKey: 'Backspace',
+  respawnPrompt: 'Lost? Backspace: back on track',
+} as const;
+
+/** What each companion says when the player wanders off; Gigi's lines need his release. */
+export const GUARD_LINES: Readonly<Record<string, readonly { speaker: string; text: string }[]>> = {
+  gigi: [
+    {
+      speaker: 'GIGI',
+      // needs Gigi's release
+      text: "That's not the flat. That's the airport. You just came from there.",
+    },
+    {
+      speaker: 'GIGI',
+      // needs Gigi's release
+      text: 'Funchal is the other way. The arrow knows. Trust the arrow.',
+    },
+  ],
+  brainorb: [
+    { speaker: 'BRAINORB', text: 'My agents say you are lost. My agents are usually lost too.' },
+    { speaker: 'BRAINORB', text: 'Cowork is the other way. Or press P and a taxi finds it.' },
+  ],
+  pablo: [
+    { speaker: 'PABLO', text: 'The cowork is behind you. The fun is behind you. Turn around.' },
+    { speaker: 'PABLO', text: 'Exploring already? Respect. The goal is still the other way.' },
+  ],
+};
 
 /** Gigi's lines from the trailer on the way to the flat; all need Gigi's release. */
 export const RIDE_LINES: readonly RideLine[] = [
@@ -180,7 +272,7 @@ export const RIDE_LINES: readonly RideLine[] = [
     speaker: 'GIGI',
     // needs Gigi's release
     text: 'Harbour down there, Monte up there. In between: stairs. I counted twice. Two numbers.',
-    trigger: { withinM: 1300 },
+    trigger: { withinM: 600 },
   },
   {
     id: 'door',
@@ -188,7 +280,7 @@ export const RIDE_LINES: readonly RideLine[] = [
     speaker: 'GIGI',
     // needs Gigi's release
     text: 'Slow down. Our flat is the one with the door. They all have doors. Slow down anyway.',
-    trigger: { withinM: 330 },
+    trigger: { withinM: 200 },
   },
 ];
 
@@ -197,5 +289,9 @@ export const ITEMS: Readonly<Record<string, { title: string; note: string }>> = 
   key: {
     title: 'New item: flat key',
     note: "Orange fob. Self-custody starts at home. There is no 'forgot key' button.",
+  },
+  'taxi-paid': {
+    title: 'Unlocked: taxi',
+    note: 'P calls one, anywhere you have been. The cohort pays. In theory.',
   },
 };

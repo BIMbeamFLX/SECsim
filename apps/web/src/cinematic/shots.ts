@@ -16,14 +16,26 @@ import type { HandoverSpec, PanelSpec, ShotSpec, TextCue, WarmView } from './eng
 import { READING } from './script/reading';
 import { lineText, pageReadS } from './script/text';
 
-/** First playable second (INTRO.md section 7), also the target of a skip. */
+/**
+ * First playable second (INTRO.md section 7), also the target of a skip: on the seafront,
+ * Avenida do Mar, about 0.8 km by road before the flat (Felix 2026-11-26: "avoid long walking
+ * and riding"; docs/FIRST-HOUR.md 4.1). Equal to HANDOVER.spawnHint snapped onto the road.
+ */
+const SPAWN = { x: 612, z: 1117.7, heading: -1.427 } as const;
 export const INTRO_HANDOVER: HandoverSpec = {
-  x: 2200,
-  z: 938,
-  heading: -Math.PI / 2,
+  x: SPAWN.x,
+  z: SPAWN.z,
+  heading: SPAWN.heading,
   hours: 17.5,
-  view: { yaw: Math.PI / 2, pitch: 0.3, distance: 7 },
+  view: { yaw: SPAWN.heading + Math.PI - 0.45, pitch: 0.3, distance: 7 },
 };
+
+/** A point near the spawn: back metres behind the scooter, side to its right, y as given. */
+function nearSpawn(back: number, side: number, y: number): [number, number, number] {
+  const fx = Math.sin(SPAWN.heading);
+  const fz = Math.cos(SPAWN.heading);
+  return [SPAWN.x - fx * back - fz * side, y, SPAWN.z - fz * back + fx * side];
+}
 
 /**
  * World views rendered once the world is loaded, behind the studio shots or the hold before
@@ -34,10 +46,10 @@ export const INTRO_HANDOVER: HandoverSpec = {
  */
 export const INTRO_WARM_VIEWS: readonly WarmView[] = [
   { position: [1400, 4, 3600], look: [700, 250, 1400], fov: 30 },
-  { position: [2240, 120, 960], look: [1300, 40, 900], fov: 50 },
+  { position: nearSpawn(40, -22, 40), look: nearSpawn(-900, 0, 20), fov: 50 },
   { position: [7725, 60, -275], look: [7025, 40, -975], fov: 55 },
   { position: [4350, 110, 1790], look: [4250, 70, 1690], fov: 50 },
-  { position: [2209, 89, 940], look: [2100, 80, 930], fov: 50 },
+  { position: nearSpawn(9, -2, 8), look: nearSpawn(-100, 0, 4), fov: 50 },
 ];
 
 /** Studio shots of the office own their cameras (scenes/office/layout.ts); this is a stand-in. */
@@ -1400,8 +1412,14 @@ const CHAPTER_7: readonly ShotSpec[] = [
       kind: 'keys',
       heights: 'ground',
       keys: [
-        { at: 0, position: [2300, 28, 960], look: [2180, 6, 935], fov: 55 },
-        { at: 8, position: [2214, 5, 940], look: [2198, 1.2, 938], fov: 50, ease: 'outCubic' },
+        { at: 0, position: nearSpawn(100, -22, 28), look: nearSpawn(-20, 3, 6), fov: 55 },
+        {
+          at: 8,
+          position: nearSpawn(14, -2, 5),
+          look: nearSpawn(-2, 0, 1.2),
+          fov: 50,
+          ease: 'outCubic',
+        },
       ],
     },
     // Out of the tunnel the eyes adapt: up from black over 1.4 s, no white flash.
@@ -1426,8 +1444,8 @@ const CHAPTER_7: readonly ShotSpec[] = [
       kind: 'keys',
       heights: 'ground',
       keys: [
-        { at: 0, position: [2214, 5, 940], look: [2198, 1.2, 938], fov: 50 },
-        { at: 8.5, position: [2209, 3.25, 938], look: [2200, 1.15, 938], fov: 50 },
+        { at: 0, position: nearSpawn(14, -2, 5), look: nearSpawn(-2, 0, 1.2), fov: 50 },
+        { at: 8.5, position: nearSpawn(9, 0, 3.25), look: nearSpawn(0, 0, 1.15), fov: 50 },
       ],
     },
     // Already the game look: the insets fade out and s27 starts without a cut or a dissolve.
@@ -1451,7 +1469,7 @@ const CHAPTER_7: readonly ShotSpec[] = [
     durationS: 4,
     scene: 'arrival',
     stage: 'world',
-    place: 'Avenida Santiago Menor',
+    place: 'Avenida do Mar',
     camera: null,
     saturation: 1,
     letterbox: false,

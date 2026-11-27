@@ -1,0 +1,401 @@
+/**
+ * The taxi in the game: P (or E at a rank sign) opens the destination picker, the taxi pulls
+ * up on the nearest road, a short cut that Space skips, and the player steps out at the
+ * destination's arrival point, facing it. Costs the wait and 15 game minutes; no scooters, no
+ * cargo. The game builds it before the shader warm-up and calls update() every frame; every
+ * hook in game.ts is marked "// flow hook".
+ */
+import type { Scene } from 'three';
+import { nearestRoadPoint } from '../cinematic/scenes/arrival/handover';
+import type { Road } from '../world/format';
+import { TAXI, TAXI_LINES, TAXI_UI } from './data';
+import {
+  along,
+  createRide,
+  type Destination,
+  parseTaxiSave,
+  refusal,
+  type RidePhase,
+  type TaxiPlace,
+  type TaxiPoint,
+  type TaxiRefusal,
+  taxiDestinations,
+  visit,
+} from './logic';
+import {
+  createParkedTaxis,
+  createRankSigns,
+  createRideTaxi,
+  createTaxiGeometry,
+  createTaxiMaterial,
+} from './model';
+import { createTaxiView } from './view';
+
+/** What the taxi needs from the game. */
+export interface TaxiOptions {
+  scene: Scene;
+  container: HTMLElement;
+  roads: readonly Road[];
+  heightAt(x: number, z: number): number;
+  /** Places by location number with their arrival point (where the player steps out). */
+  places: readonly TaxiPlace[];
+  /** The story's goal with a point, or null. */
+  goal(): TaxiPlace | null;
+  /** True once the story has unlocked the taxi. */
+  unlocked(): boolean;
+  /** True while something else owns the screen (intro, table, lock-in, talk, menu, beat). */
+  blocked(): boolean;
+  riding(): boolean;
+  /** Put the player on foot at (x, z), the camera facing yaw. */
+  place(x: number, z: number, yaw: number): boolean;
+  /** Move the game clock on by minutes. */
+  addMinutes(minutes: number): void;
+  say(speaker: string, text: string): void;
+  /** Short notice in the prompt line, e.g. why no taxi comes. */
+  notice?(text: string): void;
+  storage?: Storage | null;
+}
+
+/** Snapshot for the debug API. */
+export interface TaxiDebugState {
+  phase: RidePhase;
+  destinations: { name: string; tag: Destination['tag']; nr: number | null }[];
+  destination: string | null;
+  known: number[];
+  rides: number;
+  ranks: { x: number; z: number }[];
+  last: TaxiRefusal | null;
+}
+
+/** Debug and test access, window.__secsim.taxi. */
+export interface TaxiDebugApi {
+  state(): TaxiDebugState;
+  /** Call a taxi as P does; the refusal, or null when the picker opened. */
+  call(): TaxiRefusal | null;
+  /** Pick the destination at this index of the list. */
+  choose(index: number): boolean;
+  skip(): void;
+  /** Mark a location number as known. */
+  know(nr: number): void;
+}
+
+/** The taxi of the running game. */
+export interface Taxi {
+  /** One frame; true while the taxi takes the input (picker, wait, cut). */
+  update(dt: number, player: TaxiPoint, interact: boolean): boolean;
+  /** Hint while nothing runs, e.g. at a rank sign; null if none. */
+  prompt(): string | null;
+  readonly active: boolean;
+  /** Mark a place as known (the story names the flat and the cowork). */
+  know(nr: number): void;
+  readonly debug: TaxiDebugApi;
+  dispose(): void;
+}
+
+function defaultStorage(): Storage | null {
+  try {
+    return typeof window === 'undefined' ? null : window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** True while the taxi holds the input: from the picker until the player steps out. */
+function holds(phase: RidePhase): boolean {
+  return phase !== 'idle' && phase !== 'leaving';
+}
+
+/** Road point within radiusM of (x, z) on a taxi road, or null. */
+function roadAt(roads: readonly Road[], x: number, z: number, radiusM: number):
+  ReturnType<typeof nearestRoadPoint> {
+  return nearestRoadPoint(roads, x, z, radiusM, TAXI.roadKinds);
+}
+
+/** Build the taxi: rank signs and parked taxis by the flat and the cowork, the ride taxi. */
+export function createTaxi(options: TaxiOptions): Taxi {
+  const storage = options.storage === undefined ? defaultStorage() : options.storage;
+  const save = parseTaxiSave(readSave());
+  const view = createTaxiView(options.container);
+  const ride = createRide({
+    waitS: TAXI.waitS,
+    fadeS: TAXI.fadeS,
+    rideS: TAXI.rideS,
+    leaveS: TAXI.leaveS,
+  });
+
+  // Only places with a road near their arrival point are destinations.
+  const reachable = options.places.filter(
+    (place) => roadAt(options.roads, place.x, place.z, TAXI.destinationRoadM) !== null,
+  );
+  const byNr = new Map(reachable.map((place) => [place.nr, place]));
+
+  const geometry = createTaxiGeometry();
+  const material = createTaxiMaterial();
+  const ranks: { x: number; z: number }[] = [];
+  const parked: { x: number; y: number; z: number; heading: number }[] = [];
+  const signs: { x: number; y: number; z: number; yaw: number }[] = [];
+  for (const nr of TAXI.rankPlaces) {
+    const place = options.places.find((item) => item.nr === nr);
+    const road = place ? roadAt(options.roads, place.x, place.z, TAXI.destinationRoadM) : null;
+    if (!place || !road) continue;
+    // Kerb side: towards the place; the taxi parks there, the sign stands a step further.
+    const side = Math.sign((place.x - road.x) * -road.dz + (place.z - road.z) * road.dx) || 1;
+    const nx = -road.dz * side;
+    const nz = road.dx * side;
+    const heading = Math.atan2(road.dx, road.dz);
+    const car = { x: road.x + nx * 1.6, z: road.z + nz * 1.6 };
+    parked.push({ ...car, y: options.heightAt(car.x, car.z), heading });
+    const sign = { x: road.x + nx * 3.6 + road.dx * 3, z: road.z + nz * 3.6 + road.dz * 3 };
+    signs.push({ ...sign, y: options.heightAt(sign.x, sign.z), yaw: heading + Math.PI / 2 });
+    ranks.push(sign);
+  }
+  const parkedMesh = createParkedTaxis(geometry, material, parked);
+  const rankSigns = createRankSigns(signs);
+  const rideTaxi = createRideTaxi(geometry, material);
+  options.scene.add(parkedMesh, rankSigns.object, rideTaxi);
+
+  let destinations: Destination[] = [];
+  let lastRefusal: TaxiRefusal | null = null;
+  let nearRank = false;
+  let player: TaxiPoint = { x: 0, z: 0 };
+  /** Where the ride taxi drives: from, to, heading, while waiting and leaving. */
+  let drive: { from: TaxiPoint; to: TaxiPoint; heading: number } | null = null;
+  let callQueued = false;
+
+  function readSave(): string | null {
+    try {
+      return storage?.getItem(TAXI.storageKey) ?? null;
+    } catch {
+      return null;
+    }
+  }
+  function writeSave(): void {
+    try {
+      storage?.setItem(TAXI.storageKey, JSON.stringify(save));
+    } catch {
+      // Private windows may refuse storage; the known places last for this visit only.
+    }
+  }
+
+  function known(): TaxiPlace[] {
+    return save.known.flatMap((nr) => {
+      const place = byNr.get(nr);
+      return place ? [place] : [];
+    });
+  }
+
+  function listFor(at: TaxiPoint): Destination[] {
+    const goal = options.goal();
+    return taxiDestinations({
+      goal,
+      known: known(),
+      home: save.known.includes(3) ? (byNr.get(3) ?? null) : null,
+      here: at,
+      hereM: TAXI.hereM,
+      max: TAXI.maxDestinations,
+    });
+  }
+
+  function refuse(reason: TaxiRefusal): TaxiRefusal {
+    lastRefusal = reason;
+    const text = TAXI_LINES[reason];
+    if (options.notice) options.notice(text);
+    else options.say('TAXI', text);
+    return reason;
+  }
+
+  function call(): TaxiRefusal | null {
+    if (ride.phase !== 'idle') return refuse('busy');
+    destinations = listFor(player);
+    const reason = refusal({
+      unlocked: options.unlocked() || save.rides > 0,
+      riding: options.riding(),
+      busy: options.blocked(),
+      roadNear: roadAt(options.roads, player.x, player.z, TAXI.pickupRoadM) !== null,
+      destinations: destinations.length,
+    });
+    if (reason) return refuse(reason);
+    lastRefusal = null;
+    ride.pick();
+    view.showPicker(destinations, (index) => choose(index));
+    listen(true);
+    return null;
+  }
+
+  function choose(index: number): boolean {
+    const destination = destinations[index];
+    if (!destination || !ride.choose(destination)) return false;
+    view.hidePicker();
+    const road = roadAt(options.roads, player.x, player.z, TAXI.pickupRoadM);
+    if (road) {
+      const stop = { x: road.x, z: road.z };
+      // Pull up from behind, in the direction of the segment.
+      const from = along(stop, { x: -road.dx, z: -road.dz }, TAXI.approachM);
+      drive = { from, to: stop, heading: Math.atan2(road.dx, road.dz) };
+      rideTaxi.visible = true;
+    }
+    view.setCaption(TAXI_UI.waiting, ` · ${destination.name}`);
+    return true;
+  }
+
+  function placeTaxi(t: number): void {
+    if (!drive) return;
+    const k = Math.min(Math.max(t, 0), 1);
+    const x = drive.from.x + (drive.to.x - drive.from.x) * k;
+    const z = drive.from.z + (drive.to.z - drive.from.z) * k;
+    rideTaxi.position.set(x, options.heightAt(x, z), z);
+    rideTaxi.rotation.y = drive.heading;
+  }
+
+  function cancel(): void {
+    ride.cancel();
+    view.hidePicker();
+    listen(false);
+  }
+
+  function drop(): void {
+    const destination = ride.destination;
+    if (!destination) return;
+    const road = roadAt(options.roads, destination.x, destination.z, TAXI.destinationRoadM);
+    // Face the place from the kerb: the camera looks from the road to the arrival point.
+    const from = road ? { x: road.x, z: road.z } : { x: destination.x, z: destination.z + 1 };
+    const yaw = Math.atan2(from.x - destination.x, from.z - destination.z);
+    options.place(destination.x, destination.z, yaw);
+    options.addMinutes(TAXI.rideMinutes);
+    if (road) {
+      const stop = { x: road.x, z: road.z };
+      drive = {
+        from: stop,
+        to: along(stop, { x: road.dx, z: road.dz }, TAXI.leaveM),
+        heading: Math.atan2(road.dx, road.dz),
+      };
+      placeTaxi(0);
+      rideTaxi.visible = true;
+    } else {
+      drive = null;
+      rideTaxi.visible = false;
+    }
+    save.rides += 1;
+    writeSave();
+  }
+
+  function onKeyDown(event: KeyboardEvent): void {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const phase = ride.phase;
+    if (phase === 'picking') {
+      if (event.code === 'Escape' || event.code === TAXI.callKey) cancel();
+      else if (event.code.startsWith('Digit')) choose(Number(event.code.slice(5)) - 1);
+      else return;
+    } else if (phase === 'ride' && event.code === 'Space') {
+      ride.skip();
+    } else if (phase !== 'idle' && phase !== 'leaving') {
+      // The world input does not see keys while the taxi runs.
+      if (event.code !== 'Space' && event.code !== 'Escape') return;
+    } else {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+  }
+  let listening = false;
+  function listen(on: boolean): void {
+    if (typeof window === 'undefined' || on === listening) return;
+    listening = on;
+    if (on) window.addEventListener('keydown', onKeyDown, true);
+    else window.removeEventListener('keydown', onKeyDown, true);
+  }
+  const onCallKey = (event: KeyboardEvent): void => {
+    if (event.code !== TAXI.callKey || event.repeat) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (ride.phase === 'idle') callQueued = true;
+  };
+  if (typeof window !== 'undefined') window.addEventListener('keydown', onCallKey);
+
+  function lineOfRide(): { speaker: string; text: string } {
+    if (save.rides === 0) return TAXI_LINES.first;
+    return TAXI_LINES.rides[(save.rides - 1) % TAXI_LINES.rides.length];
+  }
+
+  function update(dt: number, at: TaxiPoint, interact: boolean): boolean {
+    player = { x: at.x, z: at.z };
+    if (ride.phase === 'idle') {
+      if (visit(save, reachable, at, TAXI.visitM)) writeSave();
+      nearRank = ranks.some((r) => Math.hypot(r.x - at.x, r.z - at.z) <= TAXI.rankReachM);
+      const asked = callQueued || (interact && nearRank && !options.riding());
+      callQueued = false;
+      if (asked && !options.blocked()) return call() === null;
+      return false;
+    }
+    callQueued = false;
+    if (ride.phase === 'picking') return true;
+    const firstRide = save.rides === 0;
+    for (const event of ride.step(dt)) {
+      if (event.type === 'black') {
+        const line = lineOfRide();
+        options.say(line.speaker, line.text);
+        view.setCaption(`Taxi · ${ride.destination?.name ?? ''}`, TAXI_UI.ride);
+        rideTaxi.visible = false;
+      } else if (event.type === 'drop') {
+        drop();
+        view.setCaption(null);
+        if (firstRide) options.say(TAXI_LINES.firstAfter.speaker, TAXI_LINES.firstAfter.text);
+      } else if (event.type === 'gone') {
+        rideTaxi.visible = false;
+        drive = null;
+        listen(false);
+      }
+    }
+    if (ride.phase === 'waiting') placeTaxi(ride.phaseS / TAXI.waitS);
+    if (ride.phase === 'leaving') placeTaxi(ride.phaseS / TAXI.leaveS);
+    view.setBlack(ride.black);
+    return holds(ride.phase);
+  }
+
+  const debug: TaxiDebugApi = {
+    state(): TaxiDebugState {
+      const list = ride.phase === 'picking' ? destinations : listFor(player);
+      return {
+        phase: ride.phase,
+        destinations: list.map((d) => ({ name: d.name, tag: d.tag, nr: d.nr })),
+        destination: ride.destination?.name ?? null,
+        known: [...save.known],
+        rides: save.rides,
+        ranks: ranks.map((r) => ({ ...r })),
+        last: lastRefusal,
+      };
+    },
+    call,
+    choose,
+    skip: () => ride.skip(),
+    know(nr: number): void {
+      if (!save.known.includes(nr)) {
+        save.known.push(nr);
+        writeSave();
+      }
+    },
+  };
+
+  return {
+    update,
+    prompt(): string | null {
+      if (ride.phase !== 'idle') return null;
+      return nearRank && !options.riding() ? TAXI_UI.rankPrompt : null;
+    },
+    get active(): boolean {
+      return holds(ride.phase);
+    },
+    know: (nr) => debug.know(nr),
+    debug,
+    dispose(): void {
+      listen(false);
+      if (typeof window !== 'undefined') window.removeEventListener('keydown', onCallKey);
+      view.dispose();
+      parkedMesh.removeFromParent();
+      parkedMesh.dispose();
+      rankSigns.dispose();
+      rideTaxi.removeFromParent();
+      geometry.dispose();
+      material.dispose();
+    },
+  };
+}

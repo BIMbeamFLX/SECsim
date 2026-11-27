@@ -11,6 +11,7 @@ import type { StoryState } from './objectives';
 import type { AvatarInfo } from './player/avatar';
 import type { OrbitView, PhotoPose } from './player/camera';
 import type { TalksDebugApi } from './talks'; // talks hook
+import type { TaxiDebugApi } from './taxi'; // flow hook
 import { isMenuTab, type MenuState, type MenuTab } from './ui/menu';
 import type { ScooterDebugApi } from './vehicles';
 
@@ -68,6 +69,8 @@ export interface DebugApi {
    * skip(), builder(on?), close(), reset(). ?talk=pitch|money opens one after the intro.
    */
   talks: TalksDebugApi;
+  /** The taxi (flow hook): state(), call(), choose(i), skip(), know(nr). */
+  taxi: TaxiDebugApi;
   /**
    * FLX600 (flx600 hook): state(), eager(on) skips chance, cooldown and caps, reset() forgets
    * fired quips, muted(), setMuted(on).
@@ -229,6 +232,7 @@ export function installDebugApi(game: Game, intro?: IntroDebugApi): DebugApi {
     lockin: game.lockin,
     mesh: game.mesh, // mesh hook
     talks: game.talks, // talks hook
+    taxi: game.taxi, // flow hook
     flx: {
       state: () => game.flx.debug.state(),
       eager: (on) => game.flx.debug.eager(on !== false),

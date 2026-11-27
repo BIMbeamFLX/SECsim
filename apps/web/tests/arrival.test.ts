@@ -139,13 +139,11 @@ describe.skipIf(!hasWorld)('arrival handover in the baked world', () => {
     });
   });
 
-  it('starts on Avenida Santiago Menor at the east edge, facing into the bay', () => {
+  it('starts on the seafront, Avenida do Mar, facing west towards the old town', () => {
     const { scooter } = handover;
-    expect(Math.hypot(scooter.x - 2200, scooter.z - 938)).toBeLessThan(5);
-    const east = world.meta.size_m.x / 2;
-    expect(east - scooter.x).toBeGreaterThan(100);
-    expect(scooter.y).toBeGreaterThan(75);
-    expect(scooter.y).toBeLessThan(95);
+    expect(Math.hypot(scooter.x - 612, scooter.z - 1118)).toBeLessThan(5);
+    expect(scooter.y).toBeGreaterThan(0);
+    expect(scooter.y).toBeLessThan(25);
     expect(Math.sin(scooter.heading)).toBeLessThan(-0.95);
     const roads = JSON.parse(readFileSync(join(REAL_WORLD_DIR, 'roads.json'), 'utf8')) as {
       roads: { name?: string; points: [number, number][] }[];
@@ -155,7 +153,7 @@ describe.skipIf(!hasWorld)('arrival handover in the baked world', () => {
         road.name !== undefined &&
         road.points.some(([x, z]) => Math.hypot(x - scooter.x, z - scooter.z) < 25),
     );
-    expect(near?.name).toBe('Avenida Santiago Menor');
+    expect(near?.name).toBe('Avenida do Mar e das Comunidades Madeirenses');
   });
 
   it('puts trailer and blocker behind the scooter and the goal at the flat', () => {
@@ -164,8 +162,9 @@ describe.skipIf(!hasWorld)('arrival handover in the baked world', () => {
     expect(blocker.x).toBeGreaterThan(scooter.x + 50);
     expect(goal.nr).toBe(3);
     const distance = Math.hypot(goal.x - scooter.x, goal.z - scooter.z);
-    expect(distance).toBeGreaterThan(2000);
-    expect(distance).toBeLessThan(2400);
+    // A short first ride (docs/FIRST-HOUR.md 4.1): about 0.8 km by road, 0.65 km straight.
+    expect(distance).toBeGreaterThan(500);
+    expect(distance).toBeLessThan(800);
   });
 
   it('frames scooter, trailer and goal in the first playable view', () => {
