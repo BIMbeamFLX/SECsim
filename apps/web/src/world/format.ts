@@ -81,6 +81,8 @@ export interface Road {
   bridge: boolean;
   tunnel: boolean;
   points: Vec2[];
+  /** 1: drive only along the points, -1: only against them; absent: both ways. */
+  oneway?: number;
 }
 
 /** roads.json */

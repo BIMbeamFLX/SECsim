@@ -798,6 +798,81 @@ until its last line is over; `tests/story-camera.test.ts` checks that every spea
 and the player beside Gigi or Pablo, is in frame. While a beat plays the prompt line shows no
 talk hint (`story.talkHint`) and the talk key does nothing (`canTalk` of the NPC system).
 
+## Navigation (`src/navigation`)
+
+Felix, 2026-11-26: on the scooter in the Old Town the player got lost. The active objective
+gets a route along the real streets, a guide in the world, the next turn in the goal chip,
+and Gigi in the trailer calls the turns.
+
+- `graph.ts`: every vertex of `roads.json` is a node (OSM ways meet in shared vertices, merged
+  within 5 cm). Two modes with a cost factor per metre by highway kind (`KIND_COST`): `ride`
+  (streets; pedestrian zones only at 2.2x, no footways, paths or steps; `oneway` respected) and
+  `foot` (everything, the expressway at 3x). Tunnels are closed in both (the heightfield has no
+  holes). Adjacency is built for both modes at load as compressed rows; a 32 m grid of segments
+  snaps. `mainNetwork(mode)` marks the largest connected network, so snapping can skip small
+  islands (a mapped courtyard). `penaliseRide` adds metres to the scooter cost of single streets.
+- `route.ts`: A* from the player to the goal, both snapped to the nearest open road within 60
+  m, the route ending with a straight leg to the goal itself. The goal tries up to six streets
+  within 25 m more than the nearest (each extra metre costs 2 m of route), so a one-way leading
+  away does not force a detour round the block. No route: try again snapped to the main network
+  only, and on the scooter ignoring one-way marks (`ignoresOneway`) as the last try. On the
+  scooter, leaving the snapped road backwards (also riding to the next junction and straight
+  back) costs a U-turn of 70 m plus 7 m per m/s, so at speed a reroute goes on where it can.
+  The search arrays are reused (generation stamps), no garbage per reroute. Manoeuvres are junctions (3 or more streets) where the route turns more than
+  35 degrees, measured 12 m before and after (slight under 60, sharp from 135), merged within 14
+  m, plus the arrival; each knows the street it turns into. Bay world, airport handover to the
+  flat: 2.5 km, built in about 100 ms, searched in under 60 ms.
+- `navigator.ts`: follows the player along the route (nearest stretch from the last progress,
+  90 m ahead), reroutes after 1.2 s more than 16 m off on the scooter (10 m on foot) or at once
+  beyond 45 m, at most every 2.5 s; a reroute within 40 m of a manoeuvre is a missed turn.
+  Turn calls come 7 s ahead, within 60 to 120 m (two turns within 45 m together); riding
+  against the route over 2.5 m/s for 2.2 s is the wrong way; the last 45 m are the arrival.
+  A route that starts behind the scooter, or riding the wrong way, sets `turnAround` (event
+  `turn-around`, chip "Turn around") until the scooter faces the route again; no turn calls
+  meanwhile, and riding on is a recalc, not another missed turn. `version` counts the routes;
+  `replan()` plans again quietly (`route` reason `better`).
+- `guide.ts`: a chevron 10 m ahead along the route (5 m on foot; on the scooter up to 5 m more
+  with speed), 1.7 m up, pointing at the route 7 m beyond itself, tilted towards the camera
+  (`chevronPose`). It leans into the next turn from 30 m (or 2.6 s at speed) before the corner,
+  so a turn reads at 60 km/h; it never floats within 5 m of the rider or behind him; when
+  turning around it floats ahead of the scooter and points back, and the line is off; and a route line on the road from 3 to 60 m
+  ahead (2 m samples, 1.2 m wide, lifted 0.22 m, fading at both ends) with a generated chevron
+  texture. Unlit and not tone mapped, so it reads the same by day and night; depth-tested, no
+  shadows, two draw calls; the line is rewritten at most 15 times a second (about 30
+  `groundBelow` rays each). Both meshes stay in the scene with an empty draw range when off, so
+  their programs link in the warm-up. The menu's Settings switch the line off
+  (`secsim.nav.routeLine.v1`); the chevron stays.
+- `voice.ts` and `lines.data.ts`: every word (Felix edits there). Turn calls name a landmark at
+  the junction first (world places within 90 m, OSM features such as churches within 45 m),
+  else the street, else plainly; event lines for missed turns, the wrong way, reroutes and the
+  arrival (goal-specific first). Lines never repeat twice in a row and unused ones come first.
+  One queue for the subtitle box: calls (3) and events (2) cut what shows; story ride lines
+  (1.5) and banter (1) wait. A turn call lets a running exchange finish while the turn is more
+  than 45 m and 4 s away, then says the distance as it is then; an urgent call cuts the
+  exchange, and a cut question takes its answer along. Once Gigi's line shows the builder
+  answers within 1.5 s or not at all. Every route line carries
+  a check: a call, miss, wrong-way or recalc line about an old route is dropped, events go stale
+  after 3 s. A landmark is named at most twice a ride and not within three calls; a line with
+  `kinds` only fits those turns ("Left means left" after a missed left). Banter: every 20 to 30 s of riding an exchange,
+  Gigi first and the builder (`YOU`) answering, never twice on one ride, and only when no turn
+  call is due before it ends (time to the call at the recent peak speed, at least 9 m/s), and
+  only while the scooter really goes somewhere (forward, 14 m in the last 4 s). The stage of the banter grows with the rides done with Gigi
+  (`secsim.nav.rides.v1`, `VOICE.stageByRide`): the newbie gets a little less noob. Gigi talks
+  only from the trailer hitched behind the ridden scooter; on foot the guide stays and he is
+  quiet.
+- Props on the route: every new scooter route has its streets probed for props on the centre
+  line (`PhysicsWorld.blockedAt`, a 0.5 m ball 0.65 m over the terrain every 2.5 m, none within
+  2 m of a junction; cafe sets, parked vehicles, bins, stalls, walls and buildings count, the
+  ground the scooter rides on does not),
+  120 queries a frame, each street once. A blocked street costs 400 m more on the scooter and the route
+  is planned again round it where it can.
+- `index.ts` wires it: the game passes the objective (`story.objective()` now carries `id` and
+  `label`), the HUD chip gets the route length left, the next manoeuvre ("Left in 80 m") and a
+  needle that points along the route (`aim`, 25 m ahead). The story's own ride lines go through
+  the same queue (`rideVoice`); they wait while a turn is within 160 m or the trailer is
+  unhitched. Debug: `__secsim.nav.state()`, `nav.path(step)`,
+  `nav.routeLine(on?)`, `nav.rides(n)`.
+
 ## Minigames and collectibles (`src/minigames`, `src/collectibles`)
 
 Table tennis is a stylised canvas overlay over the dimmed world (`minigames/pingpong/view.ts`);

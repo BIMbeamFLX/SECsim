@@ -111,7 +111,9 @@ describe('beats and ride lines', () => {
     expect(due(320, 2000)).toEqual(['uptime']);
     expect(due(320, 2000, ['uptime'])).toEqual([]);
     expect(due(1000, 1200, ['uptime'])).toEqual(['stairs']);
-    expect(due(2000, 200, ['uptime', 'stairs'])).toEqual(['door']);
+    // The door line waits until the flat is the next thing, not 365 m and a junction away.
+    expect(due(2000, 300, ['uptime', 'stairs'])).toEqual([]);
+    expect(due(2000, 120, ['uptime', 'stairs'])).toEqual(['door']);
     expect(dueRideLines(RIDE_LINES, 'go-to-cowork', new Set(), { travelledM: 9e3, toTargetM: 0 }))
       .toEqual([]);
   });

@@ -55,6 +55,11 @@ export interface StoryPorts {
   suppressLabels(nrs: readonly number[]): void;
   load(): string | null;
   save(id: string): void;
+  /**
+   * Optional: hand a ride line to the navigation's voice, which says it between Gigi's turn
+   * calls; false means "not now" and the line stays due. Without it the line is said at once.
+   */
+  rideVoice?(speaker: string, text: string): boolean;
 }
 
 /** Player state per frame. */
@@ -76,6 +81,18 @@ export interface StoryState {
   shot: ShotSubject | null;
 }
 
+/** The active objective as the HUD and the navigation see it. */
+export interface StoryObjective {
+  id: string;
+  /** Name plate of the goal, e.g. "Your flat". */
+  label: string;
+  text: string;
+  /** Straight-line distance to the target, metres; NaN while it is unknown. */
+  distanceM: number;
+  x?: number;
+  z?: number;
+}
+
 /** The running story. */
 export interface StoryDirector {
   /** The intro handover set the first goal: Gigi rides in the trailer, flatmates are inside. */
@@ -89,7 +106,7 @@ export interface StoryDirector {
   standGigi(spot: GroundPoint & { facing: number }): void;
   update(dt: number, player: StoryPlayer, cinematic: boolean): void;
   /** Active objective with its distance, for the HUD; null if none. */
-  objective(): { text: string; distanceM: number; x?: number; z?: number } | null;
+  objective(): StoryObjective | null;
   /** Hint line for the HUD prompt slot, or null. */
   prompt(): string | null;
   /** Subject the camera should frame now, or null: the player owns the view. */
@@ -306,21 +323,26 @@ export function createStoryDirector(
           const toTargetM = Math.hypot(at.x - target.x, at.z - target.z);
           const due = dueRideLines(content.rideLines, def.id, played, { travelledM, toTargetM });
           if (due.length > 0) {
-            played.add(due[0].id);
-            say(due[0].speaker, due[0].text);
-            lineGapS = STORY.rideLineGapS;
+            const line = due[0];
+            const taken = ports.rideVoice ? ports.rideVoice(line.speaker, line.text) : true;
+            if (taken) {
+              played.add(line.id);
+              if (!ports.rideVoice) say(line.speaker, line.text);
+              lineGapS = STORY.rideLineGapS;
+            }
           }
         }
         handle(chain.update(player, target));
       }
       if (chain.phase === 'beat') playBeat(dt);
     },
-    objective(): { text: string; distanceM: number; x?: number; z?: number } | null {
+    objective(): StoryObjective | null {
       const def = chain.active;
       if (chain.phase !== 'active' || !def) return null;
       const target = resolve(def.target);
       const distanceM = target ? Math.hypot(player.x - target.x, player.z - target.z) : NaN;
-      return { text: def.text, distanceM, x: target?.x, z: target?.z };
+      return { id: def.id, label: def.label, text: def.text, distanceM, x: target?.x,
+        z: target?.z };
     },
     prompt: () => hintText,
     shot: () => shot,

@@ -107,6 +107,9 @@ export interface MenuSettings {
   /** FLX600's quips ("FLX, no."); a missing entry hides the row. */
   flxMuted?: () => boolean;
   setFlxMuted?: (muted: boolean) => void;
+  /** The route line on the road ahead (the chevron stays either way). */
+  routeLine?: () => boolean;
+  setRouteLine?: (on: boolean) => void;
   stats: () => boolean;
   setStats: (shown: boolean) => void;
 }
@@ -413,6 +416,19 @@ function settingsPage(settings: MenuSettings): { page: HTMLElement; refresh: () 
     const flx = onOff(flxMuted, setFlxMuted);
     refreshers.push(flx.refresh);
     page.append(settingRow('sound-off', FLX.mute.label, FLX.mute.hint, flx.control));
+  }
+  const { routeLine, setRouteLine } = settings;
+  if (routeLine && setRouteLine) {
+    const route = onOff(routeLine, setRouteLine);
+    refreshers.push(route.refresh);
+    page.append(
+      settingRow(
+        'goal',
+        'Route line',
+        'Arrows on the road ahead towards the goal. The floating arrow stays.',
+        route.control,
+      ),
+    );
   }
   const stats = onOff(settings.stats, settings.setStats);
   refreshers.push(stats.refresh);

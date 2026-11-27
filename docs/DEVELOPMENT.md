@@ -145,6 +145,12 @@ in front then, for example `tailscale serve` on the box.
 Branch `feat/walkable-bay`. The playable snapshot runs on http://localhost:5231
 (`G:\Github\_secsim-snapshot`, `vite preview`).
 
+Round 21 (2026-11-26) brought navigation on rides (`apps/web/ARCHITECTURE.md`, Navigation):
+a route along the real streets (A*, scooter or foot, one-way streets from the next bake on), a
+floating chevron and a route line (switch in Settings), "Left in 80 m" in the goal chip, and
+Gigi calling the turns from the trailer with ride banter in between; every word in
+`apps/web/src/navigation/lines.data.ts`.
+
 Round 11 (2026-11-26) brought:
 
 - **Labels:** place and goal labels are depth-tested and fade out whole when a building or the

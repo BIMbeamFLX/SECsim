@@ -11,7 +11,12 @@ import { createSightState, type SightPoint, type SightTest, stepSight } from '..
 import type { WorldData } from '../world/format';
 import { setSuppressedMarkerLabels } from '../world/layers/markers';
 import { SHOT, STORY } from './data';
-import { createStoryDirector, type StoryDirector, type StoryState } from './director';
+import {
+  createStoryDirector,
+  type StoryDirector,
+  type StoryObjective,
+  type StoryState,
+} from './director';
 import { createFlatDoor } from './door';
 import {
   type GroundPoint,
@@ -23,7 +28,7 @@ import {
 } from './logic';
 import { type CompactHud, createStoryView } from './view';
 
-export type { StoryState } from './director';
+export type { StoryObjective, StoryState } from './director';
 export type { ShotPose } from './logic';
 
 /** What the story needs from the game. */
@@ -49,6 +54,8 @@ export interface StoryOptions {
   sightBlocked?: SightTest;
   /** True while the HUD is hidden: the goal label hides with the other world labels. */
   labelsHidden?(): boolean;
+  /** Hand ride lines to the navigation's voice (see StoryPorts.rideVoice). */
+  rideVoice?(speaker: string, text: string): boolean;
 }
 
 /** Player state the game passes each frame. */
@@ -64,8 +71,12 @@ export interface Story {
   /** Hooks of the arrival handover (src/cinematic/scenes/arrival/target.ts). */
   readonly arrival: Pick<StoryDirector, 'beginRide' | 'beginPlay' | 'hint' | 'say' | 'standGigi'>;
   update(dt: number, frame: StoryFrame): void;
-  /** Active objective for the HUD, or null. */
-  objective(): { text: string; distanceM: number; x?: number; z?: number } | null;
+  /** Active objective for the HUD and the navigation, or null. */
+  objective(): StoryObjective | null;
+  /** Show a line in the subtitle box for these seconds (the navigation's voice). */
+  sayFor(speaker: string, text: string, seconds: number): void;
+  /** Seconds the subtitle box still shows its line; 0 when empty. */
+  speakingS(): number;
   /** Hint line for the HUD prompt slot, or null. */
   prompt(): string | null;
   /** Talk hint to show next to the prompt: none while a beat plays (the cast speaks). */
@@ -168,6 +179,7 @@ export function createStory(options: StoryOptions): Story {
       hide: hideBeacon,
     },
     suppressLabels: (nrs) => setSuppressedMarkerLabels(scene, nrs),
+    ...(options.rideVoice ? { rideVoice: options.rideVoice } : {}),
     load(): string | null {
       try {
         return storage?.getItem(STORY.storageKey) ?? null;
@@ -208,6 +220,8 @@ export function createStory(options: StoryOptions): Story {
       }
     },
     objective: () => director.objective(),
+    sayFor: (speaker, text, seconds) => view.say(speaker, text, seconds),
+    speakingS: () => view.speakingS(),
     prompt: () => director.prompt(),
     talkHint: (hint) => (director.scripted() ? null : hint),
     scripted: () => director.scripted(),

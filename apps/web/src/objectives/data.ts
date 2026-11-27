@@ -188,7 +188,8 @@ export const RIDE_LINES: readonly RideLine[] = [
     speaker: 'GIGI',
     // needs Gigi's release
     text: 'Slow down. Our flat is the one with the door. They all have doors. Slow down anyway.',
-    trigger: { withinM: 330 },
+    // Close enough that the flat is the next thing, not a bend and a junction away.
+    trigger: { withinM: 140 },
   },
 ];
 

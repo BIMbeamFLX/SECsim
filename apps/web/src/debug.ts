@@ -6,6 +6,7 @@ import type { LockinDebugApi } from './lockin';
 import type { MeshDebugApi } from './mesh'; // mesh hook
 import type { BenchDebugApi } from './bench'; // bench hook
 import type { PingPongDebugApi } from './minigames';
+import type { NavigationState } from './navigation';
 import { type PasserInfo, passersbyParam } from './npc/passersby';
 import type { NpcInfo } from './npc/system';
 import type { StoryState } from './objectives';
@@ -100,6 +101,17 @@ export interface DebugApi {
   bench: BenchDebugApi;
   /** Objectives: state() and complete(id), e.g. complete('play-match'). */
   story: { state(): StoryState; complete(id: string): boolean };
+  /**
+   * Navigation: state() (route, next manoeuvre, lines said, guide), routeLine(on?) reads or
+   * sets the route line, rides(n) sets the rides done with Gigi (the banter stage).
+   */
+  nav: {
+    state(): NavigationState;
+    routeLine(on?: boolean): boolean;
+    rides(count: number): void;
+    /** The route as points every stepM metres. */
+    path(stepM?: number): { x: number; z: number }[];
+  };
   /** What a layer reports about itself, e.g. layerInfo('props')[0].data.tableTennis. */
   layerInfo(name: string): LayerInfo[];
   /** All NPCs with position and horizontal distance to the player, metres. */
@@ -267,6 +279,15 @@ export function installDebugApi(game: Game, intro?: IntroDebugApi): DebugApi {
     story: {
       state: () => game.story.state(),
       complete: (id) => game.story.complete(String(id)),
+    },
+    nav: {
+      state: () => game.navigation.state(),
+      routeLine(on?: boolean): boolean {
+        if (typeof on === 'boolean') game.navigation.routeLine = on;
+        return game.navigation.routeLine;
+      },
+      rides: (count) => game.navigation.setRides(Number(count)),
+      path: (stepM) => game.navigation.path(stepM === undefined ? undefined : Number(stepM)),
     },
     layerInfo: (name) => game.layerInfo(String(name)),
     npcs: () => game.npcs(),

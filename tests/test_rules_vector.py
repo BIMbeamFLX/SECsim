@@ -150,6 +150,29 @@ def test_build_roads_clips_and_tags():
     assert by_id["w6"]["tunnel"] is True
     assert len(areas) == 1 and areas[0]["kind"] == "pedestrian"
     assert stats["skipped_kind"] == 1 and stats["discarded_outside_or_degenerate"] == 1
+    assert all("oneway" not in r for r in roads)
+
+
+def test_build_roads_marks_one_way_streets():
+    elements = [
+        way(1, [(0, 0), (50, 0)], highway="residential", oneway="yes"),
+        way(2, [(0, 10), (50, 10)], highway="residential", oneway="-1"),
+        way(3, [(0, 20), (50, 20)], highway="tertiary", junction="roundabout"),
+        way(4, [(0, 30), (50, 30)], highway="tertiary", junction="roundabout", oneway="no"),
+        way(5, [(0, 40), (50, 40)], highway="residential"),
+    ]
+    roads, _, stats = vector.build_roads(elements, PROJ, FRAME)
+    by_id = {r["id"]: r.get("oneway") for r in roads}
+    assert by_id == {"w1": 1, "w2": -1, "w3": 1, "w4": None, "w5": None}
+    assert stats["oneway"] == 3
+
+
+def test_road_oneway_values():
+    assert vector.road_oneway({"oneway": "true"}) == 1
+    assert vector.road_oneway({"oneway": "reverse"}) == -1
+    assert vector.road_oneway({"oneway": "alternating"}) == 0
+    assert vector.road_oneway({"highway": "motorway"}) == 1
+    assert vector.road_oneway({}) == 0
 
 
 def test_build_features_sorts_elements():

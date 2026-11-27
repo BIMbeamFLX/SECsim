@@ -24,6 +24,7 @@ import { type BenchDebugApi, createBench } from './bench'; // bench hook
 import { createLockin, LOCKIN_PROMPT, type LockinDebugApi } from './lockin';
 import { createMesh, type MeshDebugApi } from './mesh'; // mesh hook
 import { createMinigames, PINGPONG_PROMPT, type PingPongDebugApi } from './minigames';
+import { createNavigation, type Navigation } from './navigation';
 import { asTablePose } from './minigames/table';
 import { NPCS } from './npc/data'; // talks hook
 import { createPassersby, type PasserInfo } from './npc/passersby';
@@ -86,7 +87,7 @@ import {
   retainPrograms,
 } from './render/warmup';
 import { howtoNeeded, howtoOpen, openHowtoCard } from './ui/howto';
-import { createHud, joinHints } from './ui/hud';
+import { createHud, type HudState, joinHints } from './ui/hud';
 import type { MenuState, MenuTab } from './ui/menu';
 import { type LoadProgress, stepShare, yieldToPaint } from './ui/progress';
 import { createRng } from './util/random';
@@ -243,6 +244,8 @@ export interface Game {
   readonly flx: Flx; // flx600 hook
   /** Debug access to Bench Day, the W5 radio bench (src/bench). */
   readonly bench: BenchDebugApi; // bench hook
+  /** Route, guide and Gigi's turn calls (src/navigation): state(), routeLine, setRides(n). */
+  readonly navigation: Navigation;
   getState(): GameState;
   /** Main pass triangles and draw calls per layer by distance from the camera (slow). */
   distanceStats(bandsM?: readonly number[], objects?: number): Record<string, DistanceStats>;
@@ -505,6 +508,10 @@ export async function createGame(
         : {}),
       flxMuted: () => flx.muted, // flx600 hook
       setFlxMuted: (muted) => flx.setMuted(muted),
+      routeLine: () => navigation.routeLine,
+      setRouteLine: (on) => {
+        navigation.routeLine = on;
+      },
     },
     stats: options.stats,
     // The Games tab starts the antenna game's guided first run again.
@@ -621,6 +628,25 @@ export async function createGame(
     guide: (pose) => rig.setGuide(pose),
     sightBlocked: (from, to) => physics.sightBlocked(from, to, SIGHT_MARGIN_M),
     labelsHidden: () => ctx.labelsHidden === true,
+    // Gigi's ride lines wait behind his turn calls (src/navigation).
+    rideVoice: (speaker, text) => navigation.rideLine(speaker, text),
+  });
+  // Route to the goal along the streets, the chevron and route line, Gigi calling the turns.
+  // Built before the shader warm-up, so its two programs link with the scene.
+  const navigation = createNavigation({
+    scene,
+    roads: data.roads,
+    places: markedPlaces,
+    pois: data.features.pois,
+    groundAt: (x, z, yHint) => physics.groundBelow(x, z, yHint, { reachM: 6 }),
+    say: (speaker, text, seconds) => story.sayFor(speaker, text, seconds),
+    speakingS: () => story.speakingS(),
+    // A prop, wall or building on the road centre at scooter height: routes go round it.
+    obstacleAt: (x, z) => physics.blockedAt(x, ctx.heightAt(x, z) + 0.65, z, 0.5),
+    random: (() => {
+      const rng = ctx.rng('navigation');
+      return () => rng.next();
+    })(),
   });
   const arrival = createArrivalTarget({
     scene,
@@ -1058,6 +1084,21 @@ export async function createGame(
     return rebuilding;
   }
 
+  /** The story's objective for the HUD, with the route's distance, next turn and aim. */
+  function routedObjective(): HudState['objective'] {
+    const objective = story.objective();
+    if (!objective) return null;
+    const chip = navigation.chip();
+    if (!chip) return objective;
+    return {
+      ...objective,
+      distanceM: chip.remainingM,
+      next: chip.next,
+      nextKind: chip.kind,
+      aim: chip.aim,
+    };
+  }
+
   function frame(now: number): void {
     if (!running) return;
     const rawDt = (now - last) / 1000;
@@ -1158,6 +1199,24 @@ export async function createGame(
     passersby?.update(dt);
     arrival.update(dt, subject());
     story.update(dt, { ...subject(), riding: vehicles.riding, cinematic: cinematic !== null });
+    const goal = story.objective();
+    const mover = subject();
+    navigation.update(dt, {
+      x: mover.x,
+      y: mover.y,
+      z: mover.z,
+      heading: mover.heading,
+      speed: mover.speed,
+      riding: vehicles.riding,
+      goal:
+        goal && typeof goal.x === 'number' && typeof goal.z === 'number'
+          ? { id: goal.id, label: goal.label, x: goal.x, z: goal.z }
+          : null,
+      // Gigi talks only from a trailer that hangs behind the ridden scooter (hitched, not parked).
+      gigiAboard: story.state().gigiInTrailer && vehicles.towPose()?.hitched === true,
+      visible: cinematic === null && !story.scripted() && !hudHidden,
+      daylight: ctx.env.daylight,
+    });
     mesh.update(dt, subject()); // mesh hook
     updateRadio(dt);
     const followed = subject();
@@ -1194,7 +1253,7 @@ export async function createGame(
         story.talkHint(npcs.hint()),
       ),
       // The antenna game's guided run points the goal chip at its step first.
-      objective: mesh.objective() ?? story.objective(),
+      objective: mesh.objective() ?? routedObjective(),
       heading: rig.forward(),
     });
     requestAnimationFrame(frame);
@@ -1244,6 +1303,7 @@ export async function createGame(
     talks: talks.debug, // talks hook
     flx, // flx600 hook
     bench: bench.debug, // bench hook
+    navigation,
     cinematicHost: () => cinematicHost,
     distanceStats,
     getState(): GameState {
@@ -1345,6 +1405,7 @@ export async function createGame(
       post.dispose();
       input.dispose();
       arrival.dispose();
+      navigation.dispose();
       story.dispose();
       npcs.dispose();
       radio?.dispose();
