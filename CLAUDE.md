@@ -1,6 +1,7 @@
 # CLAUDE.md — SEC Simulator
 
 Read `README.md` and `docs/DEVELOPMENT.md` first, then `docs/CONCEPT.md` and `docs/PRIOR-WORK.md`.
+For story, look and text, follow `docs/STORY-BIBLE.md`, `docs/DESIGN-GUIDE.md` and `docs/WRITING-GUIDE.md` (open questions: `docs/DESIGN-QUESTIONS.md`); CLAUDE.md wins where they differ.
 
 ## What this is
 
