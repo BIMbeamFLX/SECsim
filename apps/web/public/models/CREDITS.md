@@ -82,6 +82,7 @@ a real person. Pablo is a placeholder host without likeness.
 | `assets/models/cast/workers-locals/office_cardigan.glb` | knit-ribbed jacket | intro desk worker |
 | `assets/models/cast/workers-locals/office_blazer.glb` | blazer suit | intro desk worker, passer-by |
 | `assets/models/cast/workers-locals/office_knit.glb` | grey knit pullover | intro desk worker |
+| `assets/models/cast/workers-locals/office_bun.glb` | grey knit pullover, hair in a bun | intro desk worker |
 | `assets/models/cast/workers-locals/fisherman.glb` | fisherman, cap, grey beard | passer-by |
 | `assets/models/cast/workers-locals/market_woman.glb` | Madeiran striped skirt | passer-by |
 | `assets/models/cast/workers-locals/elder_black.glb` | elderly lady in black | passer-by |

@@ -7,11 +7,14 @@
  * anchors for the lettering, and the zine and calendar pages are DOM.
  */
 import {
+  BoxGeometry,
   Color,
   DirectionalLight,
+  Group,
   HemisphereLight,
   InstancedMesh,
   Matrix4,
+  Mesh,
   type MeshBasicMaterial,
   MeshStandardMaterial,
   PCFShadowMap,
@@ -19,6 +22,7 @@ import {
   PMREMGenerator,
   Scene,
   type Texture,
+  TorusGeometry,
   Vector3,
   type WebGLRenderer,
   type WebGLRenderTarget,
@@ -41,7 +45,7 @@ import { type Figure, loadBuilder, loadCastFigure, loadFigure } from './office/f
 // both were grey tinted copies of the player's hooded figure.
 import { rainUniforms } from './office/glass';
 import { createGreyGentlemen, type GreyGentlemen } from './office/grey';
-import { boxAt, instances, type Place, placeMatrix } from './office/kit';
+import { instances, type Place, placeMatrix } from './office/kit';
 import {
   BADGE,
   badgeState,
@@ -99,6 +103,50 @@ export type { CinematicContext } from './office/contract';
 export const OFFICE_EXPOSURE = 0.9;
 
 const LEAF_COUNT = 14;
+/**
+ * The colleague's scarf (s05b), metres: a chunky knitted loop around the collar, one end down
+ * the chest and one down the back, so the hero of the panel is the man with the scarf from
+ * behind too (the box loop of the first round hid under his collar; audit 2026-11-26).
+ */
+export const SCARF = {
+  ringM: 0.1,
+  thickM: 0.04,
+  dropM: 0.06,
+  endM: 0.32,
+  widthM: 0.11,
+} as const;
+
+/** The scarf, around the neck at the origin, the figure looking to +z. */
+function scarfMesh(): Group {
+  const wool = new MeshStandardMaterial({ color: 0x34363a, roughness: 1 });
+  const stripe = new MeshStandardMaterial({ color: 0xb9b6b0, roughness: 1 });
+  const group = new Group();
+  group.name = 'office-scarf';
+  const ring = new Mesh(new TorusGeometry(SCARF.ringM, SCARF.thickM, 8, 18), wool);
+  ring.rotation.x = Math.PI / 2 + 0.25;
+  ring.scale.set(1.12, 1, 1);
+  group.add(ring);
+  // The two ends: one hangs down the chest a little to one side, one down the back.
+  for (const [z, x, tilt, len] of [
+    [0.1, 0.05, 0.12, SCARF.endM * 0.8],
+    [-0.13, -0.04, -0.3, SCARF.endM],
+  ] as const) {
+    const end = new Group();
+    end.position.set(x, -0.02, z);
+    end.rotation.x = tilt;
+    const cloth = new Mesh(new BoxGeometry(SCARF.widthM, len, 0.026), wool);
+    cloth.position.y = -len / 2;
+    const band = new Mesh(new BoxGeometry(SCARF.widthM + 0.004, 0.02, 0.03), stripe);
+    band.position.y = -len + 0.05;
+    end.add(cloth, band);
+    group.add(end);
+  }
+  group.traverse((child) => {
+    child.castShadow = true;
+  });
+  return group;
+}
+
 /**
  * Colleagues nearest the player's desk drawn as seated cast figures typing (the others stay
  * grey busts), by quality tier. Their hip joint sits at the chair height the player's does.
@@ -472,15 +520,11 @@ export function createOfficeSet(): OfficeSet {
         scarf.update(0);
         const neck = scarf.model.joints.head?.getWorldPosition(new Vector3());
         if (neck) {
-          const wool = new MeshStandardMaterial({ color: 0x3c3e41, roughness: 1 });
-          // Sized for the cast figure's shoulders (the hooded figure was slimmer).
-          const loop = new InstancedMesh(boxAt(0.24, 0.07, 0.21), wool, 2);
-          loop.setMatrixAt(0, placeMatrix({ x: neck.x, y: neck.y - 0.09, z: neck.z }, m));
-          const tail: Place = { x: neck.x + 0.05, y: neck.y - 0.3, z: neck.z - 0.07 };
-          loop.setMatrixAt(1, placeMatrix({ ...tail, sy: 3.2, sx: 0.4 }, m));
-          loop.name = 'office-scarf';
-          loop.castShadow = true;
-          parts.root.add(loop);
+          const knit = scarfMesh();
+          knit.position.set(neck.x, neck.y - SCARF.dropM, neck.z);
+          // The seated cast figures look to -z of their seat yaw (seatOf).
+          knit.rotation.y = seat.yaw + Math.PI;
+          parts.root.add(knit);
         }
       }
       workerResults.forEach((result, k) => {

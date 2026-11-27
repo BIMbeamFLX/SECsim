@@ -50,6 +50,8 @@ export const CAST = {
   ),
   office_blazer: member('workers-locals', 'office_blazer', 1.7, 'office', 'blazer suit'),
   office_knit: member('workers-locals', 'office_knit', 1.66, 'office', 'grey knit pullover'),
+  office_bun: member('workers-locals', 'office_bun', 1.66, 'office',
+    'grey knit pullover, hair in a bun'),
   office_scarf: member('workers-locals', 'office_scarf', 1.76, 'office',
     'grey shirt, the scarf colleague'),
   fisherman: member('workers-locals', 'fisherman', 1.7, 'local', 'fisherman, cap, beard'),
@@ -71,13 +73,17 @@ export const CAST = {
 /** Id of a cast figure. */
 export type CastId = keyof typeof CAST;
 
-/** Office workers of the intro, in the order the desks near the player take them. */
+/**
+ * Office workers of the intro, in the order the desks near the player take them. Only one of
+ * them wears the long braid: the knit pullover sits there with her hair in a bun
+ * (`office_bun`), so the foreground of s03 does not show the same braid twice.
+ */
 export const OFFICE_CAST: readonly CastId[] = [
   'office_shirt',
   'office_blouse',
   'office_cardigan',
-  'office_knit',
   'office_blazer',
+  'office_bun',
 ];
 
 /**
