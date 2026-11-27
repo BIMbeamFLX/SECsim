@@ -1,7 +1,7 @@
 import type { WorldMeta } from '../../format';
 import { BARREIRINHA } from './sites';
 import type { Detail } from './facade';
-import { drape, type GroundAt } from './furniture';
+import { type GroundAt } from './furniture';
 import { hash01, type MeshBuilder, type V3 } from './geometry';
 
 /** Lower the surveyed bathing enclosure in the decoded terrain, keeping its upper footway. */
@@ -27,10 +27,31 @@ export function gradeBarreirinhaBaths(meta: WorldMeta, heights: Float32Array): v
 
 /** Basalt face, sea-level sun deck and the stair down its eastern flank. */
 export function bathingPlatform(b: MeshBuilder, ground: GroundAt, detail: Detail): void {
-  const apron: [number, number][] = [
-    [1633,1141], [1669,1141], [1678,1147], [1661,1156], [1637,1155], [1629,1151],
+  // Sweep the deck between its surveyed edges. Each row ends on the outline, including
+  // the oblique seaward lip where square terrain patches used to jut out over the beach.
+  const sections = [
+    [1141, 1633, 1669], [1147, 1630.6, 1678], [1151, 1629, 1670.44],
+    [1155, 1637, 1662.89], [1156, 1661, 1661],
   ];
-  drape(b, 'wall', apron, detail === 'full' ? 2 : 4, ground, () => 0xe6dbca);
+  const deckPoint = (x: number, z: number): V3 => [x, ground(x, z) + 0.09, z];
+  for (let i = 1; i < sections.length; i++) {
+    const [z0, left0, right0] = sections[i - 1];
+    const [z1, left1, right1] = sections[i];
+    const rows = Math.ceil(z1 - z0), cols = Math.ceil(Math.max(right0 - left0, right1 - left1) / 1.5);
+    const at = (row: number, col: number): V3 => {
+      const t = row / rows, u = col / cols;
+      const left = left0 + (left1 - left0) * t, right = right0 + (right1 - right0) * t;
+      return deckPoint(left + (right - left) * u, z0 + (z1 - z0) * t);
+    };
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        const edge = col === 0 || col === cols - 1 || i === sections.length - 1;
+        const colour = edge ? 0x484647 : 0xd6cbbc;
+        b.quad(edge ? 'stone' : 'wall', at(row,col), at(row+1,col),
+          at(row+1,col+1), at(row,col+1), colour);
+      }
+    }
+  }
   // Irregular ledges rise from the apron to the upper path. Sample the same ground as physics.
   const brow = (x: number) => 1125 + Math.max(0, 1648 - x) * 0.22;
   const ledge = (i: number, j: number): V3 => {
@@ -38,7 +59,7 @@ export function bathingPlatform(b: MeshBuilder, ground: GroundAt, detail: Detail
     const z = brow(x) + j * 3.25 + hash01(i, j) * 0.6;
     return [x, ground(x, z) + 0.25 + hash01(j, i, 4) * 0.55, z];
   };
-  const stone = [0x453f3b, 0x60564c, 0x50494a, 0x6a5d54];
+  const stone = [0x373638, 0x4c4745, 0x414044, 0x57504b];
   for (let i = 0; i < 14; i++) {
     for (let j = 0; j < 4; j++) {
       const a = ledge(i,j), c = ledge(i+1,j+1);
@@ -61,8 +82,11 @@ export function bathingPlatform(b: MeshBuilder, ground: GroundAt, detail: Detail
   // The stair follows the graded hillside; treads stay close to the walkable surface.
   for (let i = 0; i < 43; i++) {
     const z = 1123.5 + i * 0.56;
-    const y = ground(1677, z);
-    b.aabox('paving', 1675.9, y - 0.33, z, 2.2, 0.41, 0.56, 0xd2cbc0);
+    const top = Math.max(ground(1675.9,z), ground(1678.1,z), ground(1677,z+0.56)) + 0.08;
+    const base = Math.min(top - 0.24, ground(1677,z+0.56) - 0.15);
+    b.aabox('paint', 1675.9, base, z, 2.2, top - base, 0.48, 0x484649);
+    // A rubbed leading edge catches the light when looking down towards the water.
+    b.aabox('paint', 1675.9, base, z+0.48, 2.2, top - base, 0.08, 0x77736d);
     if (i % 3 === 0 && i < 42) {
       const next = Math.min(42, i + 3) * 0.56 + 1123.5;
       const h = ground(1678, z);

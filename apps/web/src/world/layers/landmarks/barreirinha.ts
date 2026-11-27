@@ -86,17 +86,18 @@ export function barFloor(groundAt: GroundAt): number {
 
 /** Stone arch of segments over an opening centred at s, springing at y. */
 function arch(b: MeshBuilder, f: Frame, s: number, y: number, radius: number, tint: number): void {
-  const n = 6;
-  for (let i = 0; i < n; i += 1) {
-    const a0 = Math.PI - (i / n) * Math.PI;
-    const a1 = Math.PI - ((i + 1) / n) * Math.PI;
-    const p0 = [s + Math.cos(a0) * radius, y + Math.sin(a0) * radius];
-    const p1 = [s + Math.cos(a1) * radius, y + Math.sin(a1) * radius];
-    const sMin = Math.min(p0[0], p1[0]) - 0.12;
-    const sMax = Math.max(p0[0], p1[0]) + 0.12;
-    const yMin = Math.min(p0[1], p1[1]) - 0.05;
-    const yMax = Math.max(p0[1], p1[1]) + 0.22;
-    frameBox(b, f, 'stone', sMin, sMax, yMin, yMax, 0, 0.12, tint);
+  const blocks = 9;
+  const point = (angle: number, r: number, depth: number) =>
+    framePoint(f, s + Math.cos(angle) * r, y + Math.sin(angle) * r, depth);
+  const inside = framePoint(f, s, y, -1);
+  for (let i = 0; i < blocks; i++) {
+    const a = i * Math.PI / blocks, end = (i + 1) * Math.PI / blocks;
+    const outer = radius + (i === 4 ? 0.29 : 0.22);
+    const depth = i === 4 ? 0.18 : 0.14;
+    b.facingOut('stone', [point(a,radius,depth), point(end,radius,depth),
+      point(end,outer,depth), point(a,outer,depth)], inside, tint);
+    b.facingOut('stone', [point(a,radius,0), point(end,radius,0),
+      point(end,radius,depth), point(a,radius,depth)], point((a+end)/2,outer,0), tint);
   }
 }
 
