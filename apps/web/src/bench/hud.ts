@@ -63,8 +63,9 @@ export function pingsDone(pingS: number): number {
   return Math.min(Math.floor((pingS / FEEL.pingRoundS.value) * all), all);
 }
 
-/** Text of the progress chip for a state. */
-export function chipText(state: BenchState): string {
+/** Text of the progress chip; the world HUD adds the lab-bench tag to a running file. */
+export function chipText(state: BenchState, tagged = true): string {
+  const tag = tagged ? fill(UI.chip.tag) : '';
   const values = { pct: Math.floor(progress(state) * 100), min: minutesLeft(state) };
   switch (state.step) {
     case 'antenna':
@@ -79,8 +80,8 @@ export function chipText(state: BenchState): string {
       if (isDry(state)) return fill(UI.chip.dry, { min: minutesToRefill(state) });
       if (!measuredHere(state.lanes.link)) return fill(UI.chip.notMeasured);
       if (state.rekeyS > 0) return UI.chip.rekey;
-      if (state.file === 'deck') return fill(UI.chip.deck, values);
-      if (state.file === 'menu') return fill(UI.chip.menu, values);
+      if (state.file === 'deck') return fill(UI.chip.deck, values) + tag;
+      if (state.file === 'menu') return fill(UI.chip.menu, values) + tag;
       return UI.chip.session;
     case 'ssh':
       return UI.chip.ssh;

@@ -44,6 +44,8 @@ export interface BenchPorts {
   blocked(): boolean;
   /** Query string; default the page's. */
   search?: string;
+  /** Wall clock in ms; default performance.now. The bench's timers are honest real time. */
+  now?: () => number;
 }
 
 /** Snapshot for tests and the debug API. */
@@ -153,6 +155,12 @@ const GATE_KEYS = new Set(['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight']);
 const SAVE_EVERY_S = 2;
 /** Away from an open crawl longer than this: the feed reports the percent on return. */
 const AWAY_S = 4;
+/**
+ * Longest real step of one frame, seconds. The engine clamps its dt for physics; the bench
+ * uses the wall clock instead, so a slow frame rate does not stretch the honest timers, and a
+ * pause (menu, cinematic) costs at most this much.
+ */
+const WALL_CAP_S = 0.25;
 /** Seconds between redraws of the overlay without new input. */
 const RENDER_EVERY_S = 1 / 12;
 
@@ -267,6 +275,11 @@ export function createBench(ports: BenchPorts): Bench {
   let dirty = true;
   let renderS = 0;
   const held = new Set<string>();
+  const now = ports.now ?? (() => performance.now());
+  let lastWall: number | null = null;
+  // The chip is rebuilt only when the state or the blocked flag changed.
+  let chipState: BenchState | null = null;
+  let chipBlocked = false;
 
   function save(force = false): void {
     const text = JSON.stringify(toSave(state));
@@ -425,6 +438,7 @@ export function createBench(ports: BenchPorts): Bench {
     if (state.step === 'done') hear([spoken('L18')]);
     awayS = 0;
     hud.set(null);
+    chipState = null;
     render();
     return true;
   }
@@ -439,6 +453,7 @@ export function createBench(ports: BenchPorts): Bench {
     window.removeEventListener('blur', onBlur);
     view.dispose();
     view = null;
+    chipState = null;
   }
 
   function render(): void {
@@ -468,6 +483,8 @@ export function createBench(ports: BenchPorts): Bench {
     state = out.state;
     hear(out.lines);
     saveS += dt;
+    // The mesh feed belongs to the crawl, also when the crawl ends on its own.
+    if (state.step !== before && before === 'crawl') feed = [];
     if (state.step !== before || saveS > SAVE_EVERY_S) {
       saveS = 0;
       save();
@@ -475,7 +492,10 @@ export function createBench(ports: BenchPorts): Bench {
   }
 
   function update(dt: number, player: { x: number; z: number }, interact: boolean, riding: boolean): boolean {
-    const step = Math.max(dt, 0);
+    const wall = now();
+    const wallS = lastWall === null ? dt : (wall - lastWall) / 1000;
+    lastWall = wall;
+    const step = Math.min(Math.max(dt, wallS, 0), WALL_CAP_S);
     if (!view) {
       near = !riding && nearBench(player.x, player.z);
       if (runsAlone(state)) {
@@ -483,8 +503,15 @@ export function createBench(ports: BenchPorts): Bench {
         advance(step);
       }
       const started = state.step !== 'antenna' && state.step !== 'done';
-      hud.set(started && !ports.blocked() ? chipText(state) : null);
-      if (interact && near && !ports.blocked()) {
+      let blocked: boolean | null = null;
+      const isBlocked = (): boolean => (blocked ??= ports.blocked());
+      if (!started) hud.set(null);
+      else if (state !== chipState || isBlocked() !== chipBlocked) {
+        chipState = state;
+        chipBlocked = isBlocked();
+        hud.set(chipBlocked ? null : chipText(state));
+      }
+      if (interact && near && !isBlocked()) {
         open();
         return true;
       }
@@ -570,6 +597,7 @@ export function createBench(ports: BenchPorts): Bench {
       if (index >= 5) s.ssh = 'done';
       state = s;
       lines = [];
+      feed = [];
       if (s.step === 'ssh') hear([spoken('sys.sshLogin')]);
       if (s.step === 'hundred') hear([spoken('L11'), spoken('L12')]);
       if (s.step === 'card') hear([spoken('L17')]);

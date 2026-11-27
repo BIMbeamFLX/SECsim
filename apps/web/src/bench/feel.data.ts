@@ -39,8 +39,15 @@ export const FEEL = {
   autoHandshakeS: tune(10, 's', 'the hands find each other by themselves'),
   idleTypeS: tune(8, 's', 'uptime types itself'),
   typeCharS: tune(0.07, 's', 'auto-typing speed'),
+  exitStampS: tune(2.5, 's', 'the exit 0 stamp stays on the terminal before the Hundred'),
   uptimeDays: tune(3, 'days', "board R's uptime"),
   shadrachAfterWrong: tune(2, 'tries', 'wrong stickers before Shadrach fills the card'),
+
+  // Room gags while the files crawl: share of the file at which each line plays, in order.
+  banter: {
+    menu: tune([0.12, 0.3, 0.48, 0.66, 0.84] as const, 'share of the menu', 'one gag about every 30 s'),
+    deck: tune([0.18, 0.34, 0.7, 0.88] as const, 'share of the deck', 'around the rekey and the standup'),
+  },
 
   // The Hundred.
   gate: {
@@ -48,7 +55,7 @@ export const FEEL = {
     windowU: tune(10, 'needle units', 'half width of the green window'),
     trimRateU: tune(32, 'units per s', 'how fast a held key turns one trim'),
     stepBaseU: tune(4, 'units', 'drift step of each arrow at packet 21'),
-    stepGrowU: tune(0.23, 'units per packet', 'the boards warm up'),
+    stepGrowU: tune(0.25, 'units per packet', 'the boards warm up; fair bot passes about 5 % at 60 and 144 Hz'),
     warnS: tune(1.2, 's', 'every event shows this long before it hits'),
     holds: tune(5, 'holds', 'Space skips one beat; at most this many per run'),
     eventFrom: tune(24, 'beat', 'first beat an event may hit'),

@@ -148,7 +148,7 @@
 
 .bn-fine {
   fill: #555;
-  font-size: 7px;
+  font-size: 9px;
   text-anchor: end !important;
 }
 
@@ -244,6 +244,20 @@
   color: #ffd0d0;
 }
 
+.bn-honest {
+  margin: 2px 0 6px;
+  padding: 3px 8px;
+  border-left: 3px solid #7dff8a;
+  color: #c9ffd8;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.bn-honest.is-off {
+  border-left-color: #f7931a;
+  color: #ffd28a;
+}
+
 .bn-status.is-good {
   background: rgb(63 191 106 / 25%);
   color: #c9ffd8;
@@ -333,6 +347,19 @@
 
 .bn-packets i.is-bad {
   background: #e5484d;
+}
+
+.bn-exit {
+  display: inline-block;
+  margin: 8px 0;
+  padding: 4px 14px;
+  border: 3px solid #7dff8a;
+  border-radius: 6px;
+  color: #7dff8a;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 26px;
+  font-weight: 900;
+  transform: rotate(-4deg);
 }
 
 .bn-sticker {

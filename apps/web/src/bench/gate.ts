@@ -2,7 +2,9 @@
  * The Hundred: the strict 2.4 GHz gate as a pure, seeded minigame (docs/FIPS-RADIO-MISSION.md,
  * section 5.4). One packet per beat; the needle is the sum of the sender's and the receiver's
  * frequency error and must stay in the green window. Packets up to the measured clean run
- * (bench.data.ts fips24.passed) never drift and never meet an event, so they always pass.
+ * (bench.data.ts fips24.passed) never drift and never meet an event, so they always pass: the
+ * trims and holds are locked while the boards are cold, so fiddling cannot fail them either.
+ * The run steps on a fixed tick, so a 30, 60 or 144 Hz screen plays the same gate.
  */
 import { BENCH } from '../mesh/bench.data';
 import { createRng, type Rng } from '../util/random';
@@ -13,11 +15,16 @@ const G = FEEL.gate;
 /** Packets of the gate and of the clean run, from felix-bot's data. */
 export const GATE_PACKETS = BENCH['fips24.gatePackets'].value;
 export const FREE_PACKETS = BENCH['fips24.passed'].value;
+/** Fixed simulation tick of the gate, seconds; input is applied per tick. */
+export const GATE_TICK_S = 1 / 60;
 
 /** Why a packet failed. */
 export type GateCause = 'sender' | 'receiver' | GateEventKind;
 
-/** Input of one frame: trims in -1..1 (keys give -1, 0 or 1), hold asks to skip this beat. */
+/**
+ * Input of one frame: trims in -1..1 (keys give -1, 0 or 1), hold asks to skip a beat. A
+ * positive trim swings that arrow to the right, the way the key points.
+ */
 export interface GateInput {
   sender: number;
   receiver: number;
@@ -50,6 +57,8 @@ export interface GateOver {
   cause: GateCause | null;
   /** How far the needle was out of the window, units; 0 for events. */
   outBy: number;
+  /** The blamed arrow was pushed out by the player's own trim, not by its drift. */
+  trimmed: boolean;
 }
 
 /** State of one run. */
@@ -63,6 +72,10 @@ export interface GateState {
   holdsLeft: number;
   /** The current beat is held. */
   holding: boolean;
+  /** Space was pressed during a warning: the event's first beat is held when it comes. */
+  armed: boolean;
+  /** Seconds not yet spent on a whole tick. */
+  acc: number;
   sender: Arrow;
   receiver: Arrow;
   events: GateEvent[];
@@ -103,6 +116,8 @@ export function createGate(seed: string, microwaveOff = false): GateState {
     sent: 0,
     holdsLeft: G.holds.value,
     holding: false,
+    armed: false,
+    acc: 0,
     sender: arrow(),
     receiver: arrow(),
     events,
@@ -133,9 +148,26 @@ export function warningNow(state: GateState): GateEvent | null {
   );
 }
 
+/** True while the packet being sent belongs to the clean run: no drift, no events, no input. */
+export function coldBoards(state: GateState): boolean {
+  return state.sent < FREE_PACKETS;
+}
+
+/** Sum of the event beats of a run: what the holds would have to cover. */
+export function eventBeats(state: GateState): number {
+  return state.events.reduce((sum, e) => sum + e.beats, 0);
+}
+
 function startBeat(state: GateState, rng: Rng): void {
   state.t = 0;
   state.holding = false;
+  if (state.armed && eventAt(state, state.beat)) {
+    state.armed = false;
+    if (state.holdsLeft > 0) {
+      state.holding = true;
+      state.holdsLeft -= 1;
+    }
+  }
   const warm = state.sent - FREE_PACKETS;
   for (const arrow of [state.sender, state.receiver]) {
     arrow.from = arrow.drift;
@@ -155,9 +187,13 @@ function startBeat(state: GateState, rng: Rng): void {
 function finishBeat(state: GateState): void {
   if (state.holding) return;
   const packet = state.sent + 1;
+  if (packet <= FREE_PACKETS) {
+    state.sent = packet;
+    return;
+  }
   const hit = eventAt(state, state.beat);
   if (hit) {
-    state.over = { passed: false, sent: state.sent, packet, cause: hit.kind, outBy: 0 };
+    state.over = { passed: false, sent: state.sent, packet, cause: hit.kind, outBy: 0, trimmed: false };
     return;
   }
   const n = needle(state);
@@ -167,12 +203,30 @@ function finishBeat(state: GateState): void {
     const errR = state.receiver.drift - state.receiver.trim;
     // The arrow that pushed the needle out further gets the blame.
     const cause: GateCause = Math.sign(errS) === Math.sign(n) && Math.abs(errS) >= Math.abs(errR) ? 'sender' : 'receiver';
-    state.over = { passed: false, sent: state.sent, packet, cause, outBy: Math.max(Math.ceil(Math.abs(n) - window), 1) };
+    const arrow = cause === 'sender' ? state.sender : state.receiver;
+    const err = cause === 'sender' ? errS : errR;
+    // Drift alone would have left the arrow nearer the middle: the trim pushed it out.
+    const trimmed = Math.abs(err) > Math.abs(arrow.drift) + 1e-9;
+    state.over = { passed: false, sent: state.sent, packet, cause, outBy: Math.max(Math.ceil(Math.abs(n) - window), 1), trimmed };
     return;
   }
   state.sent = packet;
   if (state.sent >= GATE_PACKETS) {
-    state.over = { passed: true, sent: state.sent, packet: null, cause: null, outBy: 0 };
+    state.over = { passed: true, sent: state.sent, packet: null, cause: null, outBy: 0, trimmed: false };
+  }
+}
+
+/** Space: hold the beat an event hits, arm the hold during a warning, else skip a clean beat. */
+function pressHold(state: GateState): void {
+  if (coldBoards(state) || state.holding || state.holdsLeft <= 0) return;
+  if (eventAt(state, state.beat)) {
+    state.holding = true;
+    state.holdsLeft -= 1;
+  } else if (warningNow(state)) {
+    state.armed = true;
+  } else {
+    state.holding = true;
+    state.holdsLeft -= 1;
   }
 }
 
@@ -187,19 +241,20 @@ export function stepGate(state: GateState, input: GateInput, dtS: number, rng: R
     receiver: { ...state.receiver },
   };
   if (next.over) return next;
-  let left = Math.max(dtS, 0);
   const beatS = G.beatS.value;
-  if (next.beat === 0 && next.t === 0) startBeat(next, rng);
-  while (left > 0 && !next.over) {
-    const step = Math.min(left, beatS - next.t, 1 / 60);
-    left -= step;
-    if (input.hold && !next.holding && next.holdsLeft > 0) {
-      next.holding = true;
-      next.holdsLeft -= 1;
+  if (next.beat === 0 && next.t === 0 && next.acc === 0) startBeat(next, rng);
+  // A press counts once per frame, whether or not this frame ends on a tick.
+  if (input.hold) pressHold(next);
+  next.acc += Math.max(dtS, 0);
+  while (next.acc >= GATE_TICK_S - 1e-9 && !next.over) {
+    next.acc -= GATE_TICK_S;
+    const step = GATE_TICK_S;
+    if (!coldBoards(next)) {
+      // The key swings its arrow the way it points: D or right turns it clockwise.
+      const rate = G.trimRateU.value * step;
+      next.sender.trim -= clamp(input.sender, -1, 1) * rate;
+      next.receiver.trim -= clamp(input.receiver, -1, 1) * rate;
     }
-    const rate = G.trimRateU.value * step;
-    next.sender.trim += clamp(input.sender, -1, 1) * rate;
-    next.receiver.trim += clamp(input.receiver, -1, 1) * rate;
     next.t += step;
     const share = Math.min(next.t / RAMP_S, 1);
     for (const arrow of [next.sender, next.receiver]) arrow.drift = arrow.from + (arrow.to - arrow.from) * share;
@@ -210,6 +265,7 @@ export function stepGate(state: GateState, input: GateInput, dtS: number, rng: R
       startBeat(next, rng);
     }
   }
+  if (next.acc < 0) next.acc = 0;
   return next;
 }
 
@@ -223,22 +279,23 @@ export function gateRng(seed: string): Rng {
 }
 
 /**
- * The fairness bot of the tests: it sees the arrows reactionS late, trims perfectly towards
+ * The fairness bot of the tests: it sees the arrows reactionS late on the gate clock, trims perfectly towards
  * what it saw and holds every beat an event warning covers, while holds last.
  */
 export function createGateBot(reactionS: number = G.botReactionS.value): (state: GateState, dtS: number) => GateInput {
+  // The bot lives on the gate's own tick clock, so its eyes are the same on every screen.
   const seen: { at: number; s: number; r: number }[] = [];
-  let clock = 0;
   return (state, dtS) => {
-    clock += dtS;
-    seen.push({ at: clock, s: state.sender.drift, r: state.receiver.drift });
-    while (seen.length > 1 && seen[1].at <= clock - reactionS) seen.shift();
+    const clock = state.beat * G.beatS.value + state.t;
+    if (seen.length === 0 || seen[seen.length - 1].at < clock - 1e-9) seen.push({ at: clock, s: state.sender.drift, r: state.receiver.drift });
+    while (seen.length > 1 && seen[1].at <= clock - reactionS + 1e-9) seen.shift();
     const view = seen[0];
-    const rate = Math.max(G.trimRateU.value * dtS, 1e-9);
+    // Trim moves against the key: to bring trim up to the drift it saw, the bot presses minus.
+    const rate = Math.max(G.trimRateU.value * Math.max(dtS, GATE_TICK_S), 1e-9);
     const sees = clock >= reactionS;
     return {
-      sender: sees ? clamp((view.s - state.sender.trim) / rate, -1, 1) : 0,
-      receiver: sees ? clamp((view.r - state.receiver.trim) / rate, -1, 1) : 0,
+      sender: sees ? clamp(-(view.s - state.sender.trim) / rate, -1, 1) : 0,
+      receiver: sees ? clamp(-(view.r - state.receiver.trim) / rate, -1, 1) : 0,
       // Every event is warned at least warnS ahead, far longer than the reaction.
       hold: eventAt(state, state.beat) !== null,
     };
@@ -255,7 +312,7 @@ export function playGate(
   const rng = gateRng(seed);
   let state = createGate(seed, options.microwaveOff ?? false);
   for (let i = 0; i < 200000 && !state.over; i += 1) state = stepGate(state, player(state, dt), dt, rng);
-  return state.over ?? { passed: false, sent: state.sent, packet: state.sent + 1, cause: 'sender', outBy: 0 };
+  return state.over ?? { passed: false, sent: state.sent, packet: state.sent + 1, cause: 'sender', outBy: 0, trimmed: false };
 }
 
 /** Idle input: no trim, no hold. */

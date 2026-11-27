@@ -9,7 +9,7 @@
  */
 import { BENCH, BENCH_DAY, type BenchKey, type Claim, type ClaimRow } from '../mesh/bench.data';
 import { RULES } from '../mesh/rules.data';
-import { FEEL } from './feel.data';
+import { FEEL, GATE_EVENTS } from './feel.data';
 
 /** Who speaks a line; null is the room. */
 export type Speaker = 'BitBlitBoi' | 'LGTM' | 'Franchovy' | 'Shadrach' | 'BrainOrb' | 'Gigi' | 'Avó Lurdes';
@@ -33,16 +33,24 @@ const [MENU_B, DECK_B] = BENCH['fips868.httpSizesB'].value;
 const benchPct = RULES['airtime.busyBandPct'].value;
 const islandPct = RULES['airtime.dutyCyclePct'].value;
 const windowS = BENCH['rules.windowS'].value;
+const rateMbps = BENCH['fips868.rateMbps'].value;
+const gatePackets = BENCH['fips24.gatePackets'].value;
+const freePackets = BENCH['fips24.passed'].value;
 
 /** Values every template may use, all from the data files. */
 export const VALUES: Readonly<Record<string, string | number>> = {
-  rate: BENCH['fips868.rateMbps'].value,
+  rate: rateMbps,
+  kbps: Math.round(rateMbps * 1000 * 10) / 10,
+  deckMin: Math.round((DECK_B * 8) / (rateMbps * 1e6) / 60),
+  times: Math.round((gatePackets / freePackets) * 10) / 10,
+  next: freePackets + 1,
+  mw: GATE_EVENTS.microwave.beats,
   date: BENCH_DAY,
   freq: BENCH['fips868.freqMHz'].value,
   band868: BENCH['fips868.bandLabel'].value,
   band24: BENCH['fips24.bandLabel'].value,
-  gate: BENCH['fips24.gatePackets'].value,
-  free: BENCH['fips24.passed'].value,
+  gate: gatePackets,
+  free: freePackets,
   variant: BENCH['fips24.variantB'].value,
   raw: BENCH['fips24.rawAirMbps'].value,
   island: Math.round(BENCH['rules.islandMHz'].value * 10) / 10,
@@ -80,26 +88,28 @@ export const VALUES: Readonly<Record<string, string | number>> = {
 
 /** Every line by id. */
 export const LINES = {
-  // Section 8, as written.
+  // Section 8. Numbers the data holds are {key} placeholders, so felix-bot's correction
+  // changes data only; the words around them are as written.
   L1: say('BitBlitBoi', 'Antenna first, then power. A radio without one shouts into its own face.'),
   L2: say('LGTM', 'I powered both boards to save time. Time saved: zero. Antennas attached: zero.'),
-  L3: say('BitBlitBoi', "Fifty out, fifty back, zero lost. It works. Don't ask how fast."),
-  L4: say('Franchovy', 'At seven kilobits I can bake bread before the menu arrives. I will bake bread.'),
-  L5: say('LGTM', 'Ran the Hundred. Twenty of twenty, five times. Rounding to a hundred. LGTM.'),
-  L6: say('BitBlitBoi', 'Twenty five times is not a hundred. It is twenty with confidence.'),
+  L3: say('BitBlitBoi', "{ping} out, {ping} back, {loss} lost. It works. Don't ask how fast."),
+  L4: say('Franchovy', 'At {kbps} kilobits I can bake bread before the menu arrives. I will bake bread.'),
+  L5: say('LGTM', 'Ran the Hundred. {free} of {free}, {times} times. Rounding to {gate}. LGTM.'),
+  L6: say('BitBlitBoi', '{free}, {times} times, is not {gate}. It is {free} with confidence.'),
   L7: say('BitBlitBoi', 'It changed keys mid-file and did not drop a byte. I need to sit down.'),
   L8: say('LGTM', "I lent my agents the bench radio. They spent the hour's airtime saying hello."),
   L9: say('BitBlitBoi', 'Chat goes to the island lane. The link stays where felix-bot measured it.'),
-  L10: say('Shadrach', 'Thirty-six seconds an hour. Back in my day we called that broadband.'),
+  L10: say('Shadrach', '{benchBudget} seconds an hour. Back in my day we called that broadband.'),
   L11: say('LGTM', 'My code comment says the receiver tolerates drift. I wrote it with confidence.'),
   L12: say('BitBlitBoi', "The receiver's error spends the same budget. It is not spared. It is half of it."),
   L13: say('BitBlitBoi', 'You cannot LGTM physics. Delete that.'),
-  L14: say('Shadrach', 'Twenty clean is a demo. A hundred clean is a promise. Not yet.'),
+  L14: say('Shadrach', '{free} clean is a demo. {gate} clean is a promise. Not yet.'),
   L15: say('Franchovy', 'You typed uptime and it answered. People cry at weddings for less.'),
-  L16: say('BrainOrb', 'Load average fourteen. Those are my agents. They are all very busy saying hello.'),
+  'L15.auto': say('Franchovy', 'Uptime typed itself and it answered. You did not even have to be here.'),
+  L16: say('BrainOrb', 'Load average {agents}. Those are my agents. They are all very busy saying hello.'),
   L17: say('Gigi', 'If it works slowly on stage, it works. If it is fast on a slide, it is a slide.'),
   L18: say('Gigi', "Write 'not yet' on the card. 'Not yet' is a promise you can keep."),
-  L19: say('Avó Lurdes', 'Fourteen robots said hello on my lunch channel. Nobody said hello to me.'),
+  L19: say('Avó Lurdes', '{agents} robots said hello on my lunch channel. Nobody said hello to me.'),
   L20: say('Avó Lurdes', 'My letters to Venezuela took three weeks. You are crying about minutes?'),
   L21: say('Shadrach', 'A USB stick on a scooter. The oldest network. Never had a duty cycle.'),
   L22: say('BrainOrb', 'More speaking time is not more proof. LGTM, write that on your forehead.'),
@@ -107,14 +117,24 @@ export const LINES = {
   L23: say('Shadrach', 'It listens on one band and talks on another. Like me at standups.'),
   L24: say('Franchovy', 'One burst a day, only in sunshine. The balloon and I share a work ethic.'),
   L25: say('BitBlitBoi', 'Up and down in one burst. The last metre of table took longer.'),
-  'feed.L19': feed('Avó Lurdes', 'Fourteen robots said hello on my lunch channel. Nobody said hello to me.'),
+  'feed.L19': feed('Avó Lurdes', '{agents} robots said hello on my lunch channel. Nobody said hello to me.'),
   'feed.L20': feed('Avó Lurdes', 'My letters to Venezuela took three weeks. You are crying about minutes?'),
 
   // Captions of the room.
   'cap.racoodni': cap('Racoodni sits on the window ledge with your spare antenna. No raccoons on Madeira.'),
   'cap.cat': cap('The cat lies on the router. A packet says hello to the cat.'),
-  'cap.walk': cap('Racoodni takes the 2.4 GHz box for a walk. Gate result: unchanged.'),
+  'cap.walk': cap('Racoodni takes the {band24} box for a walk. Gate result: unchanged.'),
   'cap.pablo': cap('Next door Pablo counts the pings out loud. Nobody asked him to.'),
+
+  // Room gags while the files crawl (feel.data.ts banter says when).
+  'wait.menu.1': say('BitBlitBoi', 'Every byte arrives, in order, on time. Just very far apart. Like trams at night.'),
+  'wait.menu.2': say('BrainOrb', 'LGTM wants to speed it up with more agents. I said no. He spawned one to argue.'),
+  'wait.menu.3': say('Shadrach', 'My first modem screamed while it worked. This one suffers in silence. Respect.'),
+  'wait.menu.4': say('Franchovy', 'The bread is in the oven. The menu is still in the air. The bread is winning.'),
+  'wait.deck.0': say('Gigi', 'Slow and true beats fast and made up. Somebody put that on a mug.'),
+  'wait.deck.1': say('LGTM', 'Proposal: we compress the deck. BitBlitBoi says it is already compressed. And sad.'),
+  'wait.deck.2': say('BitBlitBoi', 'Past the rekey, past the standup, still crawling. Nobody breathe on the antenna.'),
+  'wait.deck.3': say('Shadrach', 'Nearly there. I keep copies of files that took longer. Most of them are menus.'),
 
   // Step 1 to 3.
   'sys.antennaOn': sys('Click. Antenna on.'),
@@ -129,7 +149,7 @@ export const LINES = {
 
   // Step 4, the crawl and the hourglass.
   'sys.menuDone': sys('{menuB} bytes. Exact. {status}.'),
-  'sys.deckDone': sys('{deckB} bytes. Exact. {status}. Twenty minutes of your life, well spent.'),
+  'sys.deckDone': sys('{deckB} bytes. Exact. {status}. {deckMin} minutes of your life, well spent.'),
   'sys.rekey': sys('Keys changed. Nobody noticed. That is the point.'),
   'sys.secondPing': sys('Second round: {ping} out, {ping} back, {loss} lost. The new keys work.'),
   'sys.dry': sys('Out of air. The law says: wait. Back in {min} min.'),
@@ -164,6 +184,7 @@ export const LINES = {
   'sys.whiteboard': sys('To the whiteboard. Three rows, three stickers each.'),
   'sys.gateDrift': sys('Packet {packet}. Needle out by {by}. Cause: {side}.'),
   'sys.gateFail': sys('{sent} of {gate}. Same as the real bench: not yet.'),
+  'sys.askMicrowave': say('BitBlitBoi', 'Out of holds. The microwave alone eats {mw} beats. Press O, ask Franchovy nicely.'),
   'sys.gamePass': sys('{gate} of {gate}. In a game. The real bench is still red.'),
   'cause.microwave': sys("Packet {packet}. Microwave. Nobody's fault. Franchovy's fault."),
   'cause.cat': sys('Packet {packet}. The cat rolled over on the router. The cat feels no guilt.'),
@@ -198,6 +219,12 @@ export const LINES = {
   'plea.sprint-planner': say('LGTM', 'Sprint-Planner had a slide for this. With a roadmap. Of hellos.'),
 } as const satisfies Record<string, LineDef>;
 
+/** Room gags in the order feel.data.ts banter plays them; same length as its shares. */
+export const BANTER = {
+  menu: ['cap.cat', 'wait.menu.1', 'wait.menu.2', 'wait.menu.3', 'wait.menu.4'],
+  deck: ['wait.deck.0', 'wait.deck.1', 'wait.deck.2', 'wait.deck.3'],
+} as const satisfies Record<'menu' | 'deck', readonly (keyof typeof LINES)[]>;
+
 /** Id of a line. */
 export type LineId = keyof typeof LINES;
 
@@ -227,8 +254,8 @@ export const UI = {
   kicker: 'W5 Wednesday · Slow and Proven',
   title: 'Bench Day',
   leave: 'Esc: walk the cowork, the bench keeps running',
-  beanbag: 'Beanbag: skip the bench',
-  sleep: 'Beanbag: sleep on it',
+  beanbag: 'Z · Beanbag: skip the bench',
+  sleep: 'Z · Beanbag: sleep on it',
   boards: { L: 'Board L', R: 'Board R' },
   credit: 'Two radio boards from the hardware programme. Measured by felix-bot, {date}.',
   steps: {
@@ -276,6 +303,8 @@ export const UI = {
     ping: 'Ping round: {done} of {ping}',
     menu: 'Menu {pct} %, about {min} min',
     deck: 'Deck {pct} %, about {min} min',
+    /** Appended to the menu and deck chips in the world HUD: the claim never travels untagged. */
+    tag: ' · lab bench, {rate} Mb/s',
     rekey: 'Keys changing',
     dry: 'Out of air. Back in {min} min',
     waiting: 'Waiting out the hour: {min} min',
@@ -302,7 +331,11 @@ export const UI = {
   },
   gate: {
     rules: 'Send {gate}. One error and the gate fails. Real bench today: {free} of {free}, the gate of {gate} fails.',
-    keys: 'A / D trims the sender · ← / → trims the receiver · Space holds one beat',
+    keys: 'A / D swings the sender arrow left / right · ← / → the receiver · Space holds a beat',
+    aim: 'Arrow leans right? Press left. Keep the needle in the green.',
+    cold: 'Packets 1 to {free}: cold boards, no drift. Trims and holds wake up at {next}.',
+    noise: 'Noise this run: {beats} beats. Holds: {holds}.',
+    tooMuch: 'More noise than holds. Before the next run, O asks Franchovy to kill the microwave.',
     holds: 'Holds left: {holds}',
     packet: 'Packet {packet} of {gate}',
     seed: 'Seed {seed}',
@@ -318,7 +351,7 @@ export const UI = {
     },
     sender: 'sender',
     receiver: 'receiver',
-    certificate: 'Certificate: twenty times five equals one hundred. Signed, LGTM.',
+    certificate: 'Certificate: {free} times {times} equals {gate}. Signed, LGTM.',
   },
   terminal: {
     host: 'bench-l',
@@ -373,10 +406,11 @@ export const UI = {
       { label: 'FIPS source code', url: 'https://github.com/jmcorgan/fips' },
       { label: 'Meshtastic', url: 'https://meshtastic.org' },
     ],
-    // Read live 2026-11-26 (github.com/jmcorgan/fips README): "not yet stable"; transports UDP,
-    // TCP, Ethernet, Tor, Nym, BLE; no LoRa or serial named, not even as planned.
+    // Read live 2026-11-26 (github.com/jmcorgan/fips README): "not yet stable"; "UDP, TCP,
+    // Ethernet, Tor, Nym, and Bluetooth (BLE L2CAP) ship today"; no LoRa, serial or planned
+    // transport named. Bluetooth is a radio, so the note names the missing radio exactly.
     linkNote:
-      'Upstream: not yet stable; ships UDP, TCP, Ethernet, Tor, Nym and Bluetooth. Radio is not an upstream transport; this bench result is felix-bot\'s.',
+      'Upstream: not yet stable; ships UDP, TCP, Ethernet, Tor, Nym and Bluetooth (BLE L2CAP). No LoRa or sub-GHz radio transport upstream; this bench result is felix-bot\'s.',
     pending: 'pending felix-bot confirmation',
   },
   view: {
@@ -386,6 +420,8 @@ export const UI = {
     arrived: 'arrived, exact',
     waiting: 'waiting',
     crawling: '{pct} %, about {min} min',
+    benchTag: 'Measured here · lab bench, {rate} Mb/s · two boards on one table',
+    notMeasuredTag: 'Not measured on this lane: no running claim here',
     linkLine: 'Link {link} s · standup {chat} s · the link is on {band} MHz',
     antennaL: 'Antenna on board L',
     antennaR: 'Antenna on board R',
@@ -402,6 +438,8 @@ export const UI = {
     cardKeys: '↑ / ↓ picks a row, 1 to 3 sticks. Or click.',
     needle: 'needle = sender + receiver',
     hold: 'HOLD',
+    armed: 'hold armed',
+    noHolds: 'no holds left',
     notebookClose: 'N or Esc: close the notebook',
     spare: 'spare inside',
     router: 'router, cat',

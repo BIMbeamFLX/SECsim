@@ -8,7 +8,7 @@ import { BENCH, type Claim, claimOf, CLAIM_ROWS, type ClaimRow } from '../mesh/b
 import { RULES } from '../mesh/rules.data';
 import { AGENT_IDS, FEEL } from './feel.data';
 import { createGate, FREE_PACKETS, GATE_PACKETS, type GateInput, type GateOver, gateRng, type GateState, stepGate } from './gate';
-import { type LineId, type SpokenLine, spoken } from './lines.data';
+import { BANTER, type LineId, type SpokenLine, spoken } from './lines.data';
 
 /** The seven steps, then done. */
 export type Step = 'antenna' | 'handshake' | 'ping' | 'crawl' | 'ssh' | 'hundred' | 'card' | 'done';
@@ -64,6 +64,8 @@ export interface BenchState {
   rekeyed: boolean;
   rekeyS: number;
   secondPing: boolean;
+  /** Room gags of the current file already past. */
+  banter: number;
   standup: boolean;
   /** Bench clock when the hourglass ran dry, or null. */
   dryAt: number | null;
@@ -229,10 +231,19 @@ export function demandS(state: Pick<BenchState, 'lanes' | 'muted' | 'standup' | 
   return link + chat;
 }
 
-/** True if the link's lane cannot carry this hour's plan: board R falls silent. */
+/** A lane of board R that cannot carry this hour's plan, or null. */
+export function dryLane(state: BenchState): Lane | null {
+  if (state.hourRolled || !state.standup) return null;
+  const lanes: Lane[] = [state.lanes.link, state.lanes.link === 'bench' ? 'island' : 'bench'];
+  return lanes.find((lane) => demandS(state, lane) > budgetS(lane) + 1e-9) ?? null;
+}
+
+/**
+ * True if any lane of board R is over its budget: the law silences the transmitter, so the
+ * deck stops too. Moving the link away from an over-full lane does not dodge the rule.
+ */
 export function isDry(state: BenchState): boolean {
-  if (state.hourRolled || !state.standup) return false;
-  return demandS(state, state.lanes.link) > budgetS(state.lanes.link) + 1e-9;
+  return dryLane(state) !== null;
 }
 
 /** Whole minutes until the hour rolls over, counted from the first transmission. */
@@ -278,6 +289,7 @@ export function createBench(): BenchState {
     rekeyed: false,
     rekeyS: 0,
     secondPing: false,
+    banter: 0,
     standup: false,
     dryAt: null,
     waitS: null,
@@ -495,10 +507,12 @@ function crawl(state: BenchState, action: BenchAction, lines: SpokenLine[]): Out
       if (state.file === null && !state.menuDone) {
         state.file = 'menu';
         state.bytes = 0;
+        state.banter = 0;
         say(lines, 'L4');
       } else if (state.file === null && state.menuDone) {
         state.file = 'deck';
         state.bytes = 0;
+        state.banter = 0;
         say(lines, 'feed.L20');
       }
       return out();
@@ -575,7 +589,7 @@ function ssh(state: BenchState, action: BenchAction, lines: SpokenLine[]): Outco
   return out();
 }
 
-function runCommand(state: BenchState, lines: SpokenLine[]): void {
+function runCommand(state: BenchState, lines: SpokenLine[], auto = false): void {
   const typed = state.typed.trim();
   state.typed = '';
   state.idleS = 0;
@@ -585,16 +599,17 @@ function runCommand(state: BenchState, lines: SpokenLine[]): void {
       return;
     }
     state.ssh = 'uptime';
-    say(lines, 'sys.uptime', 'L16', 'L15');
+    // Franchovy only praises the typing if the player typed.
+    say(lines, 'sys.uptime', 'L16', auto ? 'L15.auto' : 'L15');
   } else if (state.ssh === 'uptime') {
     if (typed !== 'exit') {
       say(lines, typed === '' ? 'sys.emptyCommand' : 'sys.notFound');
       return;
     }
     state.ssh = 'done';
+    state.sshS = 0;
     spend(state, state.lanes.link, airtimeS(FEEL.sshBytes.value));
     say(lines, 'sys.exit0');
-    go(state, 'hundred', lines);
   }
 }
 
@@ -734,6 +749,10 @@ function endGate(state: BenchState, over: GateOver, lines: SpokenLine[]): void {
     lines.push(spoken(over.cause === 'sender' || over.cause === 'receiver' ? 'sys.gateDrift' : `cause.${over.cause}` as LineId, values));
     lines.push(spoken('sys.gateFail', values));
     say(lines, 'L14');
+    // Out of holds against the noise: the way out is the microwave, and someone says so.
+    const drift = over.cause === 'sender' || over.cause === 'receiver';
+    if (!drift && !state.microwaveAsked && (state.gate?.holdsLeft ?? 0) === 0) say(lines, 'sys.askMicrowave');
+    if (state.gateRuns === 2) say(lines, 'cap.walk');
   }
 }
 
@@ -745,7 +764,7 @@ export function gateValues(over: GateOver): Record<string, string | number> {
     sent: over.sent,
     gate: GATE_PACKETS,
     free: FREE_PACKETS,
-    side: over.cause === 'sender' ? 'sender drift' : 'receiver drift',
+    side: `${over.trimmed ? 'your own ' : ''}${over.cause === 'sender' ? 'sender' : 'receiver'} ${over.trimmed ? 'trim' : 'drift'}`,
   };
 }
 
@@ -803,6 +822,7 @@ function crawlTick(state: BenchState, step: number, lines: SpokenLine[]): void {
   state.bytes = Math.min(state.bytes + RATE_BPS * shown, total);
   state.clockS += shown;
   spend(state, state.lanes.link, airtimeS(state.bytes - before));
+  banter(state, lines);
   if (state.file === 'deck' && !state.rekeyed && state.bytes >= total * FEEL.standupAt.value) {
     state.rekeyed = true;
     state.rekeyS = FEEL.rekeyPauseS.value;
@@ -821,6 +841,20 @@ function crawlTick(state: BenchState, step: number, lines: SpokenLine[]): void {
   }
 }
 
+/** The room gag whose share of the file just passed; after a resume only the newest one. */
+function banter(state: BenchState, lines: SpokenLine[]): void {
+  if (!state.file) return;
+  const shares = FEEL.banter[state.file].value;
+  const ids = BANTER[state.file];
+  const share = state.bytes / fileBytes(state.file);
+  let due: LineId | null = null;
+  while (state.banter < shares.length && share >= shares[state.banter]) {
+    due = ids[state.banter] ?? null;
+    state.banter += 1;
+  }
+  if (due) say(lines, due);
+}
+
 function sshTick(state: BenchState, step: number, lines: SpokenLine[]): void {
   if (state.ssh === 'login') {
     state.sshS += step;
@@ -830,6 +864,12 @@ function sshTick(state: BenchState, step: number, lines: SpokenLine[]): void {
       state.idleS = 0;
       say(lines, 'sys.sshIn');
     }
+    return;
+  }
+  if (state.ssh === 'done') {
+    // The stamp lands and stays a moment; then the 2.4 GHz box.
+    state.sshS += step;
+    if (state.sshS >= FEEL.exitStampS.value) go(state, 'hundred', lines);
     return;
   }
   const want = expectedCommand(state.ssh);
@@ -843,7 +883,7 @@ function sshTick(state: BenchState, step: number, lines: SpokenLine[]): void {
     if (state.typed === want) {
       used(state, 'autoType');
       state.idleS = 0;
-      runCommand(state, lines);
+      runCommand(state, lines, true);
     }
   }
 }

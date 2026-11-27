@@ -156,7 +156,8 @@ says: wait. Back in 11 min." Three fixes:
 **Trap: move the FIPS link itself to the island lane.** More airtime, but not measured there. The
 bench writes "FIPS on 869.5: not measured" and stops calling the link running. It does not run
 slower; it just loses its claim. One move back fixes it. Lesson: "More speaking time is not more
-proof."
+proof." The trap is no fix: if the standup still overfills the bench lane, board R stays silent
+wherever the link is, because the hourglass counts every lane of the transmitter (round 17b).
 
 ### 5.4 The Hundred (2.4 GHz gate)
 
@@ -168,11 +169,12 @@ gate of 100 fails."
 
 - 100 beats, one 511-byte packet [M] per beat. Beat `gate.beatS` 0.6 s [P]: a run is about 60 s.
 - **Two arrows, one needle.** The arrow over board L is the sender's frequency error, the arrow
-  over R the receiver's. The needle is their sum and must stay in the green window. `A`/`D` trims
-  the sender, `←`/`→` the receiver. In the first run LGTM's code comment "RX tolerates" shows on
+  over R the receiver's. The needle is their sum and must stay in the green window. `A`/`D` swings
+  the sender arrow left or right, the way the key points; `←`/`→` the receiver. In the first run LGTM's code comment "RX tolerates" shows on
   screen and BitBlitBoi strikes it out (lines L11, L12).
-- **Packets 1 to 20:** zero drift, no events. They always pass, even idle. This matches the
-  measured 20/20.
+- **Packets 1 to 20:** zero drift, no events. They always pass, even idle and even while the
+  player fiddles: the trims and holds stay locked on the cold boards. This matches the measured
+  20/20.
 - **Packets 21 to 100:** both arrows drift as a seeded random walk with growing step (the boards
   warm up). Telegraphed events, each visible at least 1.0 s before it hits:
   - Franchovy's microwave (2.4 GHz noise, "ding" warning, 3 beats). Microwave ovens near 2.45 GHz
@@ -180,14 +182,17 @@ gate of 100 fails."
   - The cat shifts on the router (Wi-Fi lights flicker, 2 beats).
   - The Bluetooth speaker plays the soundtrack (1 beat).
   - LGTM "optimises" the trim (the needle jumps, 1 beat).
-- **Hold:** `Space` skips one beat without sending. Not an error. At most 5 holds per run.
+- **Hold:** `Space` skips one beat without sending. Not an error. At most 5 holds per run. Space
+  during a warning arms the hold for the event's first beat instead of spending it early. The
+  microwave, the cat and the speaker together need 6 beats; the panel says so and points at `O`.
 - A packet outside the window, or sent into an event, fails. The run stops and names the packet and
   cause: "Packet 37. Needle out by 12. Cause: receiver drift." / "Packet 58. Microwave. Nobody's
   fault. Franchovy's fault."
 - The microwave can be asked off once. Events drop but do not vanish: "The neighbours have Wi-Fi."
 - **Fairness target (vitest):** a bot with 250 ms reaction and perfect trim passes 1 to 20 always,
   reaches 50 in at least 50 % of 1000 seeds, passes 100 in 2 to 8 %. A pass is possible and rare.
-  The seed is shown on the receipt.
+  The seed is shown on the receipt. The gate steps on a fixed 60 Hz tick, so 60, 120 and 144 Hz
+  screens play the same gate (tested); at 30 Hz it is harder but still reaches 50.
 - **Pass ending:** "100 of 100. In a game. The real bench is still red." Sticker "Passed the game,
   not the hardware". The claim card still wants "not yet" for 2.4 GHz.
 - **Fail ending:** "41 of 100. Same as the real bench: not yet."
@@ -285,7 +290,9 @@ warehouse, no return address, an unreadable manual, one sticker. Inside: a mesh 
 ## 8 Dialogue
 
 At most 90 characters each, no "crypto", "blockchain", NIP or BOLT numbers, no combat or captivity
-words, no "hop". Lines go to the subtitle panel by speaker name; no NPC models needed.
+words, no "hop". Lines go to the subtitle panel by speaker name; no NPC models needed. In code,
+every number the data holds (50, 7, 20, 100, 36, 14, 20 min) is a `{key}` placeholder, so the
+lines below show as numerals in the game and follow felix-bot's corrections (round 17b).
 
 | Id | Speaker, trigger | Line |
 | --- | --- | --- |
@@ -381,8 +388,9 @@ re-check "not yet stable" and the transport list (`GAME-DESIGN.md`: "mechanics o
 FIPS text").
 
 Checked live 2026-11-26 (round 17): the README says "The protocol and APIs are not yet stable"
-(v0.6.0-dev, release v0.5.2, MIT) and lists UDP, TCP, Ethernet, Tor, Nym and BLE as shipping. It
-names no LoRa or serial transport, not even as planned. The earlier draft's "radio transports as
+(v0.6.0-dev, release v0.5.2, MIT) and lists "UDP, TCP, Ethernet, Tor, Nym, and Bluetooth (BLE
+L2CAP)" as shipping. Bluetooth is a radio; what is missing is LoRa or any sub-GHz radio. It names
+no serial or planned transport either. The earlier draft's "radio transports as
 planned" was wrong and is corrected above and in `bench/lines.data.ts`.
 
 Built in round 17 (branch `r17/bench`): Part A as section 11 says. Deviations: the bench stands

@@ -8,7 +8,7 @@
 import './bench.css';
 import { BENCH, type Claim, CLAIM_ROWS, type ClaimRow, groupPending } from '../mesh/bench.data';
 import { AGENT_IDS, FEEL } from './feel.data';
-import { eventAt, FREE_PACKETS, GATE_PACKETS, needle, warningNow } from './gate';
+import { coldBoards, eventAt, eventBeats, FREE_PACKETS, GATE_PACKETS, needle, warningNow } from './gate';
 import { chipText, NOTEBOOK_GROUPS, notebookRows, pingsDone } from './hud';
 import { fill, rowLabel, type SpokenLine, spoken, STICKERS, UI } from './lines.data';
 import {
@@ -185,11 +185,14 @@ function gateScene(model: ViewModel): string {
   const parts: string[] = [];
   // The poster on the wall: big number, fine print, the sticky note after the first run. Both
   // halves come from one string, so the number never travels without its fine print.
-  const [big, fine] = fill(UI.poster.claim).split(' (');
+  const poster = fill(UI.poster.claim);
+  const cut = poster.indexOf(' (');
+  const big = cut < 0 ? poster : poster.slice(0, cut);
+  const fine = cut < 0 ? '' : poster.slice(cut + 2).replace(/\)$/, '');
   const [stickyA, stickyB] = UI.poster.sticky.replace(/^Sticky note: /, '').replace(/\.$/, '').split(', ');
-  parts.push(`<g transform="translate(380 58)"><rect x="-120" y="-26" width="240" height="52" rx="4" fill="#fff8e0" stroke="#d8c58a"/>
+  parts.push(`<g transform="translate(380 58)"><rect x="-120" y="-26" width="240" height="62" rx="4" fill="#fff8e0" stroke="#d8c58a"/>
     <text x="0" y="-6" class="bn-poster">${esc(fill(UI.poster.band))}</text><text x="0" y="16" class="bn-poster-big">${esc(big)}</text>
-    <text x="118" y="22" class="bn-fine">${esc(fine)}</text>
+    <text x="114" y="31" class="bn-fine">${esc(fine)}</text>
     ${s.gateRuns > 1 || s.lastGate ? `<g transform="translate(96 -30) rotate(8)"><rect x="-64" y="-12" width="128" height="30" fill="#ffe66b"/><text x="0" y="0" class="bn-note">${esc(stickyA)},</text><text x="0" y="12" class="bn-note">${esc(stickyB)}</text></g>` : ''}</g>`);
   if (!g) return parts.join('');
   const errS = g.sender.drift - g.sender.trim;
@@ -215,7 +218,8 @@ function gateScene(model: ViewModel): string {
   const warn = warningNow(g);
   if (warn) {
     const hit = eventAt(g, g.beat) !== null;
-    parts.push(`<g transform="translate(380 172)"><rect x="-150" y="-14" width="300" height="24" rx="6" fill="${hit ? '#e5484d' : '#f7931a'}"/><text y="3" class="bn-warn">${esc(UI.gate.warn[warn.kind])}${hit ? ` · ${esc(UI.view.hold)}` : ''}</text></g>`);
+    const note = g.holding ? UI.view.hold : g.armed ? UI.view.armed : g.holdsLeft === 0 ? UI.view.noHolds : hit ? UI.view.hold : '';
+    parts.push(`<g transform="translate(380 172)"><rect x="-170" y="-14" width="340" height="24" rx="6" fill="${hit ? '#e5484d' : '#f7931a'}"/><text y="3" class="bn-warn">${esc(UI.gate.warn[warn.kind])}${note ? ` · ${esc(note)}` : ''}</text></g>`);
   }
   return parts.join('');
 }
@@ -283,10 +287,11 @@ function crawlPanel(state: BenchState): string {
     ? fill(UI.chip.dry, { min: minutesToRefill(state) })
     : !measuredHere(state.lanes.link)
       ? fill(UI.chip.notMeasured)
-      : chipText(state);
+      : chipText(state, false);
   return `<div class="bn-side">
     ${bar('menu', fill(UI.view.menuFile))}${bar('deck', fill(UI.view.deckFile))}
     <p class="bn-status ${isDry(state) ? 'is-bad' : ''}">${esc(status)}</p>
+    <p class="bn-honest ${measuredHere(state.lanes.link) ? '' : 'is-off'}">${esc(fill(measuredHere(state.lanes.link) ? UI.view.benchTag : UI.view.notMeasuredTag))}</p>
     <h4>${esc(UI.hourglass.title)}</h4>${hourglass(state, 'bench')}${hourglass(state, 'island')}${agentsRow(state)}
     <p class="bn-dim">${esc(fill(UI.view.linkLine, { link: linkTotalS().toFixed(1), chat: chatS(state.muted).toFixed(1), band: laneBand(state.lanes.link) }))}</p>
   </div>`;
@@ -305,8 +310,10 @@ function terminal(state: BenchState, timeS: number): string {
     if (state.ssh === 'uptime') rows.push(prompt + state.typed + cursor);
   }
   if (state.ssh === 'done') rows.push(`${prompt}exit`, t.logout);
-  return `<div class="bn-side"><pre class="bn-terminal">${esc(rows.join('\n'))}</pre>
-    <p class="bn-dim">${esc(fill(UI.view.terminal))}</p></div>`;
+  const stamp = state.ssh === 'done' ? `<p class="bn-exit">${esc(spoken('sys.exit0').text)}</p>` : '';
+  // After exit the typing hint is stale; the stamp stands alone.
+  const hint = state.ssh === 'done' ? '' : `<p class="bn-dim">${esc(fill(UI.view.terminal))}</p>`;
+  return `<div class="bn-side"><pre class="bn-terminal">${esc(rows.join('\n'))}</pre>${stamp}${hint}</div>`;
 }
 
 function gatePanel(state: BenchState): string {
@@ -320,7 +327,11 @@ function gatePanel(state: BenchState): string {
   return `<div class="bn-side">
     <p>${esc(fill(UI.gate.rules))}</p>
     <p class="bn-dim">${esc(UI.gate.keys)}</p>
+    <p class="bn-dim">${esc(UI.gate.aim)}</p>
     ${g ? `<p><b>${esc(fill(UI.gate.packet, { packet: Math.min(g.sent + 1, GATE_PACKETS) }))}</b> · ${esc(fill(UI.gate.holds, { holds: g.holdsLeft }))}</p>` : ''}
+    ${g && !g.over && coldBoards(g) ? `<p class="bn-dim">${esc(fill(UI.gate.cold))}</p>` : ''}
+    ${g ? `<p class="bn-dim">${esc(fill(UI.gate.noise, { beats: eventBeats(g), holds: FEEL.gate.holds.value }))}</p>` : ''}
+    ${g && !state.microwaveAsked && eventBeats(g) > FEEL.gate.holds.value ? `<p class="bn-status is-bad">${esc(UI.gate.tooMuch)}</p>` : ''}
     ${packetsRow(state)}
     ${result}
     ${g ? `<p class="bn-dim">${esc(fill(UI.gate.seed, { seed: g.seed }))}${state.microwaveAsked ? ` · ${esc(UI.view.microwaveOff)}` : ''}</p>` : ''}

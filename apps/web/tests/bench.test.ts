@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { FEEL } from '../src/bench/feel.data';
-import { createGateBot, FREE_PACKETS, IDLE, playGate } from '../src/bench/gate';
+import { createGate, createGateBot, eventAt, FREE_PACKETS, type GateInput, gateRng, IDLE, playGate, stepGate, warningNow } from '../src/bench/gate';
 import { chipText, NOTEBOOK_GROUPS, notebookRows } from '../src/bench/hud';
-import { fill, LINES, NOTEBOOK_WORDS, spoken, UI } from '../src/bench/lines.data';
+import { BANTER, fill, LINES, NOTEBOOK_WORDS, spoken, UI, VALUES } from '../src/bench/lines.data';
 import {
   actionsFor,
   budgetS,
@@ -128,6 +128,13 @@ describe('bench: the hourglass', () => {
     expect(n).toBe(8);
   });
 
+  it('the trap is no fix: an over-full bench lane silences board R wherever the link is', () => {
+    const s = { ...createBench(), standup: true, lanes: { link: 'island' as const, chat: 'bench' as const }, muted: 0 };
+    expect(isDry(s)).toBe(true);
+    expect(isDry({ ...s, lanes: { link: 'island', chat: 'island' } })).toBe(false);
+    expect(isDry({ ...s, muted: FEEL.agents.value })).toBe(false);
+  });
+
   it('4 the link on the island lane is not measured and never shows running', () => {
     expect(measuredHere('bench')).toBe(true);
     expect(measuredHere('island')).toBe(false);
@@ -161,6 +168,104 @@ describe('bench: the Hundred', () => {
     expect(reach50 / N).toBeGreaterThanOrEqual(0.5);
     expect(pass / N).toBeGreaterThanOrEqual(0.02);
     expect(pass / N).toBeLessThanOrEqual(0.08);
+  });
+
+  it('the gate is the same on fast screens and stays reachable on slow ones', () => {
+    const rates = (hz: number, n: number) => {
+      let reach50 = 0;
+      let pass = 0;
+      for (let i = 0; i < n; i += 1) {
+        const bot = playGate(`t${i}`, createGateBot(0.25), { dtS: 1 / hz });
+        if (bot.sent >= 50) reach50 += 1;
+        if (bot.passed) pass += 1;
+      }
+      return { reach50: reach50 / n, pass: pass / n };
+    };
+    for (const hz of [120, 144]) {
+      const r = rates(hz, 800);
+      expect(r.reach50, `${hz} Hz`).toBeGreaterThanOrEqual(0.5);
+      expect(r.pass, `${hz} Hz`).toBeGreaterThanOrEqual(0.02);
+      expect(r.pass, `${hz} Hz`).toBeLessThanOrEqual(0.08);
+    }
+    // 30 Hz is harder (one input per two ticks) but far from hopeless.
+    expect(rates(30, 500).reach50).toBeGreaterThanOrEqual(0.5);
+    // The gap is only the bot's own sampling: half a frame more latency. With it taken out,
+    // 30 Hz plays the same gate.
+    let pass30 = 0;
+    for (let i = 0; i < 800; i += 1) if (playGate(`t${i}`, createGateBot(0.25 - 1 / 60), { dtS: 1 / 30 }).passed) pass30 += 1;
+    expect(pass30 / 800).toBeGreaterThanOrEqual(0.02);
+    expect(pass30 / 800).toBeLessThanOrEqual(0.08);
+  });
+
+  it('fiddling cannot fail the clean run; the key swings its arrow its way', () => {
+    // Hold D for the first 1.2 s, then mash both axes for the rest of the clean run.
+    const mash = (state: { beat: number; t: number }): GateInput => {
+      const at = state.beat * FEEL.gate.beatS.value + state.t;
+      if (at < 1.2) return { sender: 1, receiver: 0, hold: false };
+      return { sender: Math.sin(at * 7) > 0 ? 1 : -1, receiver: Math.cos(at * 5) > 0 ? -1 : 1, hold: Math.floor(at * 3) % 4 === 0 };
+    };
+    for (let i = 0; i < 200; i += 1) {
+      const over = playGate(`f${i}`, (state) => (state.sent < FREE_PACKETS ? mash(state) : IDLE), { dtS: 1 / 60 });
+      expect(over.sent, `f${i}`).toBeGreaterThanOrEqual(FREE_PACKETS);
+    }
+    // Once the boards are warm, D swings the sender arrow to the right (positive error).
+    const rng = gateRng('dir');
+    let g = createGate('dir');
+    g = { ...g, sent: FREE_PACKETS };
+    g = stepGate(g, { sender: 1, receiver: -1, hold: false }, 0.1, rng);
+    expect(g.sender.drift - g.sender.trim).toBeGreaterThan(g.sender.drift);
+    expect(g.receiver.drift - g.receiver.trim).toBeLessThan(g.receiver.drift);
+    // Oversteering is blamed on the player's trim, not on drift.
+    let o = createGate('over');
+    o = { ...o, sent: FREE_PACKETS };
+    const orng = gateRng('over');
+    while (!o.over) o = stepGate(o, { sender: 1, receiver: 0, hold: false }, 1 / 60, orng);
+    expect(o.over.cause).toBe('sender');
+    expect(o.over.trimmed).toBe(true);
+    const text = spoken('sys.gateDrift', { packet: 1, by: 1, side: 'your own sender trim' }).text;
+    expect(text).toMatch(/your own sender trim/);
+  });
+
+  it('Space during a warning arms the hold instead of spending it on a clean beat', () => {
+    const rng = gateRng('arm');
+    let g = createGate('arm');
+    const first = g.events[0];
+    // Run idle with perfect trims up to the first warning.
+    while (!g.over && !warningNow(g)) {
+      g = stepGate(g, IDLE, 1 / 60, rng);
+      g.sender.trim = g.sender.drift;
+      g.receiver.trim = g.receiver.drift;
+    }
+    expect(g.over).toBeNull();
+    expect(eventAt(g, g.beat)).toBeNull();
+    const holds = g.holdsLeft;
+    g = stepGate(g, { sender: 0, receiver: 0, hold: true }, 1 / 60, rng);
+    expect(g.holdsLeft).toBe(holds);
+    expect(g.armed).toBe(true);
+    while (!g.over && g.beat < first.beat) {
+      g = stepGate(g, IDLE, 1 / 60, rng);
+      g.sender.trim = g.sender.drift;
+      g.receiver.trim = g.receiver.drift;
+    }
+    expect(g.over).toBeNull();
+    expect(g.holding).toBe(true);
+    expect(g.holdsLeft).toBe(holds - 1);
+  });
+
+  it('a seed that needs more holds than it has points at the microwave', () => {
+    let seen = 0;
+    for (let i = 0; i < 400 && seen === 0; i += 1) {
+      const g = createGate(`m${i}`);
+      const beats = g.events.reduce((sum, e) => sum + e.beats, 0);
+      if (beats <= FEEL.gate.holds.value) continue;
+      seen += 1;
+      // Without the microwave the same seed fits the holds.
+      const off = createGate(`m${i}`, true);
+      expect(off.events.reduce((sum, e) => sum + e.beats, 0)).toBeLessThanOrEqual(FEEL.gate.holds.value);
+    }
+    expect(seen).toBe(1);
+    expect(fill(UI.gate.tooMuch)).toMatch(/\bO\b/);
+    expect(spoken('sys.askMicrowave').text).toMatch(/Press O/);
   });
 
   it('a seed replays the same run', () => {
@@ -202,9 +307,70 @@ describe('bench: honesty and house words', () => {
     for (const s of strings) expect(s, s).not.toMatch(banned);
   });
 
+  it('the crawl tags its running claim with where and how fast it was measured', () => {
+    let s = run(atCrawl(), { type: 'send' }, 5);
+    for (const text of [chipText(s), fill(UI.view.benchTag)]) {
+      expect(text).toContain('lab bench');
+      expect(text).toContain(String(BENCH['fips868.rateMbps'].value));
+    }
+    s = run(s, transferS(128 * KIB), { type: 'send' }, 5);
+    expect(chipText(s)).toMatch(/^Deck .*lab bench/);
+  });
+
+  it('numbers the data holds are never spelled out in a line', () => {
+    const spelled = /\b(zero|one|two|five|seven|fourteen|twenty|thirty|thirty-six|fifty|hundred)\b/i;
+    const dataLines = ['L3', 'L4', 'L5', 'L6', 'L10', 'L14', 'L16', 'L19', 'feed.L19', 'sys.deckDone'] as const;
+    // 'The Hundred' is the name of the gate, not a count.
+    for (const id of dataLines) expect(LINES[id].text.replace('the Hundred', ''), id).not.toMatch(spelled);
+    expect(UI.gate.certificate).not.toMatch(spelled);
+    expect(VALUES.deckMin).toBe(Math.round(transferS(BENCH['fips868.httpSizesB'].value[1]) / 60));
+    expect(spoken('L4').text).toContain(`${BENCH['fips868.rateMbps'].value * 1000} kilobits`);
+  });
+
+  it('waiting is never silent: every room gag of the crawl plays once', () => {
+    expect(BANTER.menu.length).toBe(FEEL.banter.menu.value.length);
+    expect(BANTER.deck.length).toBe(FEEL.banter.deck.value.length);
+    let s = reduce(atCrawl(), { type: 'send' }).state;
+    const heard: string[] = [];
+    for (let t = 0; t < transferS(128 * KIB) + 1; t += 0.25) {
+      const out = tick(s, 0.25);
+      s = out.state;
+      heard.push(...out.lines.map((l) => l.id));
+    }
+    for (const id of BANTER.menu) expect(heard.filter((h) => h === id)).toHaveLength(1);
+    s = run(s, { type: 'send' }, 40, { type: 'chatLane', lane: 'island' });
+    const deck: string[] = [];
+    for (let t = 0; t < 40 && s.step === 'crawl'; t += 0.25) {
+      const out = tick(s, 0.25);
+      s = out.state;
+      deck.push(...out.lines.map((l) => l.id));
+    }
+    expect(deck).toContain('wait.deck.3');
+  });
+
+  it('Franchovy praises typing only when the player typed', () => {
+    let s = run(atCrawl(), { type: 'beanbag' }, FEEL.sshS.value + 1);
+    expect(s.ssh).toBe('prompt');
+    const lines = (st: BenchState, secs: number): string[] => {
+      const ids: string[] = [];
+      for (let t = 0; t < secs; t += 0.25) {
+        const out = tick(st, 0.25);
+        st = out.state;
+        ids.push(...out.lines.map((l) => l.id));
+      }
+      return ids;
+    };
+    const auto = lines(s, FEEL.idleTypeS.value + 2);
+    expect(auto).toContain('L15.auto');
+    expect(auto).not.toContain('L15');
+    for (const c of 'uptime') s = reduce(s, { type: 'key', char: c }).state;
+    const typed = reduce(s, { type: 'enter' }).lines.map((l) => l.id);
+    expect(typed).toContain('L15');
+  });
+
   it('9 every line fits 90 characters', () => {
     for (const id of Object.keys(LINES) as (keyof typeof LINES)[]) {
-      const text = spoken(id, { min: 59, pct: 99, packet: 100, by: 99, sent: 100, side: 'receiver drift' }).text;
+      const text = spoken(id, { min: 59, pct: 99, packet: 100, by: 99, sent: 100, side: 'your own receiver trim' }).text;
       expect(text.length, `${id}: ${text}`).toBeLessThanOrEqual(90);
     }
   });
@@ -249,7 +415,7 @@ describe('bench: every path reaches the claim card', () => {
     expect(s.step).toBe('crawl');
     s = run(s, { type: 'sneakernet' }, FEEL.sneakernetS.value + 1);
     expect(s.footFile).toBe(true);
-    s = run(s, FEEL.sshS.value + 1, FEEL.idleTypeS.value + 2, FEEL.idleTypeS.value + 2);
+    s = run(s, FEEL.sshS.value + 1, FEEL.idleTypeS.value + 2, FEEL.idleTypeS.value + 2, FEEL.exitStampS.value + 0.5);
     expect(s.step).toBe('hundred');
     s = run(s, { type: 'certificate' }, { type: 'logOffer' }, { type: 'shipProven' });
     expect(s.step).toBe('card');
@@ -281,7 +447,10 @@ describe('bench: every path reaches the claim card', () => {
     for (const c of 'uptime') s = reduce(s, { type: 'key', char: c }).state;
     s = run(s, { type: 'enter' });
     for (const c of 'exit') s = reduce(s, { type: 'key', char: c }).state;
-    s = run(s, { type: 'enter' }, { type: 'gate' }, 90, { type: 'whiteboard' });
+    s = run(s, { type: 'enter' });
+    expect(s.ssh).toBe('done');
+    expect(s.step).toBe('ssh');
+    s = run(s, FEEL.exitStampS.value + 0.5, { type: 'gate' }, 90, { type: 'whiteboard' });
     expect(s.step).toBe('card');
     s = run(
       s,
