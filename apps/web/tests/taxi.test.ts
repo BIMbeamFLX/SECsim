@@ -1,0 +1,171 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { TAXI, TAXI_LINES } from '../src/taxi/data';
+import {
+  createRide,
+  type DestinationInput,
+  parseTaxiSave,
+  refusal,
+  type TaxiPlace,
+  taxiDestinations,
+  visit,
+} from '../src/taxi/logic';
+import { createTaxiGeometry, TAXI_SIZE } from '../src/taxi/model';
+
+const FLAT: TaxiPlace = { nr: 3, name: 'Flat', x: 0, z: 890 };
+const COWORK: TaxiPlace = { nr: 2, name: 'Coworking', x: 174, z: 733 };
+const BAR: TaxiPlace = { nr: 5, name: 'Barreirinha', x: 1640, z: 1080 };
+const LIDO: TaxiPlace = { nr: 9, name: 'Lido', x: -1800, z: 1300 };
+
+function input(extra: Partial<DestinationInput> = {}): DestinationInput {
+  return {
+    goal: null,
+    known: [FLAT, COWORK, BAR, LIDO],
+    home: FLAT,
+    here: { x: 600, z: 1100 },
+    hereM: TAXI.hereM,
+    max: TAXI.maxDestinations,
+    ...extra,
+  };
+}
+
+describe('taxi destinations', () => {
+  it('puts the current goal first, then known places by distance, home last', () => {
+    const list = taxiDestinations(input({ goal: { ...COWORK, name: 'Cowork' } }));
+    expect(list.map((d) => [d.name, d.tag])).toEqual([
+      ['Cowork', 'goal'],
+      ['Barreirinha', null],
+      ['Lido', null],
+      ['Flat', 'home'],
+    ]);
+  });
+
+  it('never offers where the player stands, nor a place twice', () => {
+    const list = taxiDestinations(input({ here: { x: 170, z: 735 }, goal: COWORK }));
+    expect(list.some((d) => d.nr === 2)).toBe(false);
+    const names = list.map((d) => d.name);
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  it('keeps a seat for home when the list is full and knows nothing unknown', () => {
+    const many = Array.from({ length: 12 }, (_, i) => ({
+      nr: 100 + i,
+      name: `Place ${i}`,
+      x: 1000 + i * 100,
+      z: 0,
+    }));
+    const list = taxiDestinations(input({ known: [FLAT, ...many], max: 7 }));
+    expect(list).toHaveLength(7);
+    expect(list.at(-1)?.tag).toBe('home');
+    expect(taxiDestinations(input({ known: [], home: null }))).toEqual([]);
+  });
+
+  it('offers a goal without a location number, e.g. Mapsky in the courtyard', () => {
+    const goal = { nr: null, name: 'Mapsky', x: 161.5, z: 739.4 };
+    const list = taxiDestinations(input({ goal, known: [], home: FLAT }));
+    expect(list.map((d) => d.name)).toEqual(['Mapsky', 'Flat']);
+  });
+});
+
+describe('what the taxi knows', () => {
+  it('learns places the player visited, once, and survives bad storage', () => {
+    const save = parseTaxiSave(null);
+    expect(visit(save, [FLAT, COWORK], { x: 10, z: 890 }, TAXI.visitM)).toBe(true);
+    expect(visit(save, [FLAT, COWORK], { x: 10, z: 890 }, TAXI.visitM)).toBe(false);
+    expect(save.known).toEqual([3]);
+    const back = parseTaxiSave(JSON.stringify({ ...save, rides: 2 }));
+    expect(back).toEqual({ known: [3], rides: 2 });
+    expect(parseTaxiSave('{"known":[1,1,"x"],"rides":-3}')).toEqual({ known: [1], rides: 0 });
+    expect(parseTaxiSave('nope')).toEqual({ known: [], rides: 0 });
+  });
+
+  it('refuses with a reason: locked first, then busy, scooter, stairs, nowhere', () => {
+    const ok = { unlocked: true, riding: false, busy: false, roadNear: true, destinations: 2 };
+    expect(refusal(ok)).toBeNull();
+    expect(refusal({ ...ok, unlocked: false, riding: true })).toBe('locked');
+    expect(refusal({ ...ok, busy: true })).toBe('busy');
+    expect(refusal({ ...ok, riding: true })).toBe('riding');
+    expect(refusal({ ...ok, roadNear: false })).toBe('noRoad');
+    expect(refusal({ ...ok, destinations: 0 })).toBe('nowhere');
+    for (const key of ['locked', 'riding', 'noRoad', 'busy', 'nowhere'] as const) {
+      expect(TAXI_LINES[key].length).toBeGreaterThan(3);
+    }
+  });
+});
+
+describe('the ride', () => {
+  const timing = { waitS: 4, fadeS: 0.5, rideS: 2.5, leaveS: 3 };
+
+  it('waits, fades out, rides, drops, fades in and leaves; Space skips the ride', () => {
+    const ride = createRide(timing);
+    expect(ride.choose({ ...COWORK, tag: null })).toBe(false);
+    expect(ride.pick()).toBe(true);
+    expect(ride.pick()).toBe(false);
+    expect(ride.choose({ ...COWORK, tag: 'goal' })).toBe(true);
+    const events: string[] = [];
+    let t = 0;
+    const run = (seconds: number): void => {
+      for (let s = 0; s < seconds; s += 0.05) {
+        t += 0.05;
+        for (const event of ride.step(0.05)) events.push(event.type);
+      }
+    };
+    run(4.1);
+    expect(events).toEqual(['pulled-up']);
+    run(0.6);
+    expect(ride.phase).toBe('ride');
+    expect(ride.black).toBe(1);
+    ride.skip();
+    run(0.1);
+    expect(events).toEqual(['pulled-up', 'black', 'drop']);
+    run(0.6);
+    expect(ride.black).toBe(0);
+    run(3.1);
+    expect(events).toEqual(['pulled-up', 'black', 'drop', 'clear', 'gone']);
+    expect(ride.phase).toBe('idle');
+    expect(ride.destination).toBeNull();
+    // Wait plus fades plus the skipped cut: well under ten seconds of the player's time.
+    expect(t).toBeLessThan(10);
+  });
+
+  it('can be cancelled in the picker', () => {
+    const ride = createRide(timing);
+    ride.pick();
+    ride.cancel();
+    expect(ride.phase).toBe('idle');
+    expect(ride.step(1)).toEqual([]);
+  });
+});
+
+describe('the taxi model and its hooks', () => {
+  it('stays low poly: one geometry with vertex colours, a few hundred triangles', () => {
+    const geometry = createTaxiGeometry();
+    const triangles = geometry.getAttribute('position').count / 3;
+    expect(triangles).toBeGreaterThan(80);
+    expect(triangles).toBeLessThan(400);
+    expect(geometry.getAttribute('color')).toBeDefined();
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox;
+    const length = (box?.max.z ?? 0) - (box?.min.z ?? 0);
+    expect(length).toBeGreaterThanOrEqual(TAXI_SIZE.lengthM);
+    expect(length).toBeLessThan(TAXI_SIZE.lengthM + 0.1);
+    expect(box?.min.y ?? -1).toBeGreaterThanOrEqual(-1e-6);
+  });
+
+  it('uses a free call key and marks every hook in game.ts', () => {
+    const src = (path: string): string =>
+      readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
+    const files = ['game.ts', 'mesh/index.ts', 'lockin/index.ts', 'talks/index.ts',
+      'player/input.ts', 'ui/controls.ts', 'vehicles/config.ts', 'npc/data.ts'];
+    for (const file of files) {
+      expect(src(file).includes(`'${TAXI.callKey}'`), file).toBe(false);
+    }
+    // The taxi's calls in the frame loop, the prompt line and the menu carry the mark.
+    const game = src('game.ts');
+    const calls = game
+      .split('\n')
+      .filter((line) => /\btaxi\.(update|prompt|active|dispose|debug)\b/.test(line));
+    expect(calls.length).toBeGreaterThan(4);
+    for (const line of calls) expect(line, line).toContain('// flow hook');
+  });
+});

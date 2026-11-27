@@ -30,6 +30,13 @@ only NIP-07/NIP-46 or a throwaway game key. Real people only with opt-in.
 
 ## 3 Opening sequence
 
+**First hour as built (round 26, Felix 2026-11-26 "playful, short, guardrailed").** The cinematic
+intro replaces beats 0 to 3; then a guided chain with one goal at a time (docs/FIRST-HOUR.md):
+ride 0.8 km from the seafront to the flat, a 15 s move-in (the scooter stays parked), the first
+taxi ride to the cowork (Gigi pays), Pablo's welcome match to 5 that must be won (the coffee
+hand after two losses, LGTM after three), Mapsky's pitch, the week 1 lock-in, then free time.
+Words are explained in week 1, not in the intro. The beats below stay the long-term plan.
+
 Target 12 min, every beat skippable. Beats 0 to 2 are greyscale, colour returns at touchdown
 (from `CONCEPT.md`).
 

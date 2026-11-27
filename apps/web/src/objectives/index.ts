@@ -46,6 +46,8 @@ export interface StoryOptions {
   spot(name: string): GroundPoint | null;
   /** Take Gigi out of the trailer; where he can stand, or null without a trailer. */
   dropPassenger(): GroundPoint | null;
+  /** Get the player off the scooter at the flat (it stays parked there). */
+  park?(): void;
   /** Default window.localStorage; null keeps no progress. */
   storage?: Storage | null;
   /** Hand a story shot to the camera, or null to give the view back to the player. */
@@ -56,12 +58,20 @@ export interface StoryOptions {
   labelsHidden?(): boolean;
   /** Hand ride lines to the navigation's voice (see StoryPorts.rideVoice). */
   rideVoice?(speaker: string, text: string): boolean;
+  /** Leash lines into the same queue (see StoryPorts.guardVoice). */
+  guardVoice?(speaker: string, text: string): boolean;
+  /** Route length left to the objective's goal (see StoryPorts.routeM). */
+  routeM?(objectiveId: string): number | null;
+  /** "Back on track" on the route (see StoryPorts.respawnAt). */
+  respawnAt?(objectiveId: string, beforeM: number): (GroundPoint & { yaw: number }) | null;
 }
 
 /** Player state the game passes each frame. */
 export interface StoryFrame extends GroundPoint {
   speed: number;
   riding: boolean;
+  /** Forward input, -1..1, for the stuck test of the guard. */
+  throttle?: number;
   /** True while a cinematic owns the view. */
   cinematic: boolean;
 }
@@ -77,6 +87,16 @@ export interface Story {
   sayFor(speaker: string, text: string, seconds: number): void;
   /** Seconds the subtitle box still shows its line; 0 when empty. */
   speakingS(): number;
+  /** True once the objective id has been reached (or a later one runs). */
+  passed(id: string): boolean;
+  /** A leash line asked the camera to look at this point; null once read. */
+  takeTurn(): GroundPoint | null;
+  /** "Back on track" is on offer: the spot, facing the goal; null otherwise. */
+  lost(): (GroundPoint & { yaw: number }) | null;
+  /** The player took "back on track". */
+  respawned(): void;
+  /** Skip the rest of a playing beat (Space). */
+  skipBeat(): boolean;
   /** Hint line for the HUD prompt slot, or null. */
   prompt(): string | null;
   /** Talk hint to show next to the prompt: none while a beat plays (the cast speaks). */
@@ -166,6 +186,7 @@ export function createStory(options: StoryOptions): Story {
     arrivalOf: options.arrivalOf,
     spot: options.spot,
     dropPassenger: options.dropPassenger,
+    park: options.park,
     door: { spot: doorSpot, open: () => door.open() },
     beacon: {
       show(def, at): void {
@@ -180,6 +201,9 @@ export function createStory(options: StoryOptions): Story {
     },
     suppressLabels: (nrs) => setSuppressedMarkerLabels(scene, nrs),
     ...(options.rideVoice ? { rideVoice: options.rideVoice } : {}),
+    ...(options.guardVoice ? { guardVoice: options.guardVoice } : {}),
+    ...(options.routeM ? { routeM: options.routeM } : {}),
+    ...(options.respawnAt ? { respawnAt: options.respawnAt } : {}),
     load(): string | null {
       try {
         return storage?.getItem(STORY.storageKey) ?? null;
@@ -195,6 +219,14 @@ export function createStory(options: StoryOptions): Story {
       }
     },
   });
+
+  // Space skips the rest of a story beat; a beat never holds the player for long.
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (event.code !== 'Space' || event.repeat || !director.scripted()) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (director.skipBeat()) event.preventDefault();
+  };
+  if (typeof window !== 'undefined') window.addEventListener('keydown', onKeyDown);
 
   return {
     arrival: director,
@@ -222,12 +254,18 @@ export function createStory(options: StoryOptions): Story {
     objective: () => director.objective(),
     sayFor: (speaker, text, seconds) => view.say(speaker, text, seconds),
     speakingS: () => view.speakingS(),
+    passed: (id) => director.passed(id),
+    takeTurn: () => director.takeTurn(),
+    lost: () => director.lost(),
+    respawned: () => director.respawned(),
+    skipBeat: () => director.skipBeat(),
     prompt: () => director.prompt(),
     talkHint: (hint) => (director.scripted() ? null : hint),
     scripted: () => director.scripted(),
     complete: (id) => director.complete(id),
     state: () => director.state(),
     dispose(): void {
+      if (typeof window !== 'undefined') window.removeEventListener('keydown', onKeyDown);
       if (guiding) options.guide?.(null);
       hideBeacon();
       setSuppressedMarkerLabels(scene, []);

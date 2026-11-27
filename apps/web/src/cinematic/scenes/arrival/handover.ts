@@ -1,7 +1,9 @@
 /**
  * End of the intro and start of play (storyboard docs/INTRO.md section 5): the player sits on
- * the scooter on Avenida Santiago Menor at the east edge of the bay, Gigi rides in the trailer,
- * the goal beacon stands over the flat. Skip lands in exactly this state. Pure functions.
+ * the scooter on the seafront, Avenida do Mar, about 0.8 km by road before the flat (moved
+ * from Avenida Santiago Menor, 2.4 km, to shorten the start; docs/FIRST-HOUR.md 4.1), Gigi
+ * rides in the trailer, the goal beacon stands over the flat. Skip lands in exactly this
+ * state. Pure functions.
  */
 import { CONFIG } from '../../../config';
 import { lineText } from '../../script/text';
@@ -13,7 +15,7 @@ import type { Road, WorldLocation } from '../../../world/format';
 /** Tunables of the handover. */
 export const HANDOVER = {
   /** Wanted spawn, local metres; snapped onto the nearest road for vehicles. */
-  spawnHint: { x: 2200, z: 938 },
+  spawnHint: { x: 612, z: 1118 },
   /** Road kinds the scooter may start on. */
   roadKinds: ['trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential'],
   searchRadiusM: 40,
@@ -23,7 +25,7 @@ export const HANDOVER = {
   /** Solar hours (the game clock): golden light at the arrival. */
   hours: 17.5,
   /** Follow view: yaw offset from straight behind, elevation and orbit distance (no bias). */
-  viewSideRad: 0.4,
+  viewSideRad: -0.45,
   viewPitchRad: 0.3,
   viewDistanceM: 6.2,
   hint: lineText('arrival.s27.hint'),

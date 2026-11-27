@@ -46,6 +46,8 @@ export interface TalksOptions {
   setLines(id: string, lines: readonly string[]): unknown;
   /** True while no talk may be offered, e.g. during a story beat or with the menu open. */
   blocked(): boolean;
+  /** False keeps a talk off the E offer, e.g. week 2's talk during week 1; default all. */
+  allow?(id: TalkId): boolean;
 }
 
 /** Snapshot for the debug API. */
@@ -231,6 +233,7 @@ export function createTalks(options: TalksOptions): Talks {
   function update(dt: number, player: GroundPoint, interact: boolean, riding: boolean): boolean {
     if (mode === 'closed') {
       offer = offerAt(save, player, options.mapskyAt(), riding, options.blocked());
+      if (offer && options.allow && !options.allow(offer)) offer = null;
       if (interact && offer) {
         open(offer);
         return true;

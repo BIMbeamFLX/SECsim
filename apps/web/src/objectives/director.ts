@@ -2,10 +2,11 @@
  * The story director: runs the objective chain, plays beats and ride lines and moves the NPCs.
  * Everything it touches comes in through ports, so the whole flow runs in node tests.
  */
-import { BEATS, ITEMS, OBJECTIVES, RIDE_LINES, STORY } from './data';
+import { BEATS, GUARD, GUARD_LINES, ITEMS, OBJECTIVES, RIDE_LINES, STORY } from './data';
 import {
   type BeatDef,
   type ChainEvent,
+  createGuardState,
   createObjectiveChain,
   dueRideLines,
   type GroundPoint,
@@ -14,8 +15,10 @@ import {
   type ObjectiveDef,
   type ObjectiveTarget,
   parseStoredObjective,
+  respawnPoint,
   type RideLine,
   type ShotSubject,
+  stepGuard,
   stepsBetween,
   type WallSpot,
 } from './logic';
@@ -48,6 +51,8 @@ export interface StoryPorts {
   spot(name: string): GroundPoint | null;
   /** Take Gigi out of the trailer; where he can stand, or null without a trailer. */
   dropPassenger(): GroundPoint | null;
+  /** Get the player off the scooter (it stays parked); optional. */
+  park?(): void;
   /** The flat's door, if a wall for it was found. */
   door: { readonly spot: WallSpot | null; open(): void };
   beacon: { show(def: ObjectiveDef, at: GroundPoint): void; hide(): void };
@@ -60,12 +65,23 @@ export interface StoryPorts {
    * calls; false means "not now" and the line stays due. Without it the line is said at once.
    */
   rideVoice?(speaker: string, text: string): boolean;
+  /**
+   * Optional: hand a leash line to the same queue (the navigation's voice); false means it was
+   * dropped because Gigi just said as much. Without it the line is said at once.
+   */
+  guardVoice?(speaker: string, text: string): boolean;
+  /** Optional: route length left to the objective's goal, metres, or null without a route. */
+  routeM?(objectiveId: string): number | null;
+  /** Optional: where "back on track" lands on the route, beforeM short of the goal. */
+  respawnAt?(objectiveId: string, beforeM: number): (GroundPoint & { yaw: number }) | null;
 }
 
 /** Player state per frame. */
 export interface StoryPlayer extends GroundPoint {
   speed: number;
   riding: boolean;
+  /** Throttle or forward input, -1..1; the guard reads it to tell a stuck scooter. */
+  throttle?: number;
 }
 
 /** State of the story for the debug API and tests. */
@@ -81,7 +97,7 @@ export interface StoryState {
   shot: ShotSubject | null;
 }
 
-/** The active objective as the HUD and the navigation see it. */
+/** The active objective as the HUD, the navigation and the taxi see it. */
 export interface StoryObjective {
   id: string;
   /** Name plate of the goal, e.g. "Your flat". */
@@ -107,6 +123,16 @@ export interface StoryDirector {
   update(dt: number, player: StoryPlayer, cinematic: boolean): void;
   /** Active objective with its distance, for the HUD; null if none. */
   objective(): StoryObjective | null;
+  /** True once the objective id has been reached (or a later one runs). */
+  passed(id: string): boolean;
+  /** Skip the rest of a playing beat: its actions run, its lines are dropped. */
+  skipBeat(): boolean;
+  /** A leash line asked the camera to look at this point; null once read. */
+  takeTurn(): GroundPoint | null;
+  /** "Back on track" is on offer: where it would put the player, facing the goal. */
+  lost(): (GroundPoint & { yaw: number }) | null;
+  /** The player took "back on track": the leash restarts from there. */
+  respawned(): void;
   /** Hint line for the HUD prompt slot, or null. */
   prompt(): string | null;
   /** Subject the camera should frame now, or null: the player owns the view. */
@@ -158,6 +184,13 @@ export function createStoryDirector(
   let beaconAt: GroundPoint | null = null;
   let beaconFor: string | null = null;
   let shot: ShotSubject | null = null;
+  let guard = createGuardState();
+  /** What the guard measured with: the route left, or the straight line while there is none. */
+  let guardMetric: 'route' | 'line' | null = null;
+  let lostAt: (GroundPoint & { yaw: number }) | null = null;
+  let turnTo: GroundPoint | null = null;
+  const order = content.objectives.map((def) => def.id);
+  let reachedIndex = -1;
 
   placeFlatmates();
 
@@ -177,6 +210,8 @@ export function createStoryDirector(
   function resolve(target: ObjectiveTarget): GroundPoint | null {
     if (target.kind === 'location') return ports.arrivalOf(target.nr);
     if (target.kind === 'spot') return ports.spot(target.name);
+    if (target.kind === 'point') return { x: target.x, z: target.z };
+    if (target.kind === 'none') return null;
     return ports.npcs.position(target.id);
   }
 
@@ -191,10 +226,18 @@ export function createStoryDirector(
       if (event.type === 'start') {
         const def = chain.active;
         travelledM = 0;
+        guard = createGuardState();
+        guardMetric = null;
+        lostAt = null;
+        turnTo = null;
+        reachedIndex = Math.max(reachedIndex, order.indexOf(event.id) - 1);
         beaconAt = null;
         beaconFor = null;
         ports.save(event.id);
         ports.suppressLabels(def?.target.kind === 'location' ? [def.target.nr] : []);
+      } else if (event.type === 'reach') {
+        reachedIndex = Math.max(reachedIndex, order.indexOf(event.id));
+        lostAt = null;
       } else if (event.type === 'beat') {
         beatT = 0;
         ports.beacon.hide();
@@ -226,6 +269,8 @@ export function createStoryDirector(
       gigiInTrailer = false;
       flags.add('gigi-dropped');
       flags.add('gigi-away');
+    } else if (action === 'park') {
+      ports.park?.();
     } else if (action === 'door-open') {
       ports.door.open();
       for (const id of FLATMATES) ports.npcs.setHidden(id, false);
@@ -251,6 +296,45 @@ export function createStoryDirector(
       if (step.speaker !== undefined && step.text !== undefined) say(step.speaker, step.text);
     }
     if (beatT >= beat.endS) handle(chain.beatDone());
+  }
+
+  /** Leash line, camera turn and "back on track" for the active objective. */
+  function updateGuard(dt: number, def: ObjectiveDef, target: GroundPoint | null, at: StoryPlayer):
+    void {
+    if (!def.leash || !target) {
+      lostAt = null;
+      return;
+    }
+    // Along the route where there is one, so a street that bends away is not wandering off.
+    const routed = ports.routeM?.(def.id) ?? null;
+    const metric = routed === null ? 'line' : 'route';
+    if (metric !== guardMetric) {
+      // Route and crow differ: a switch measures afresh, or the leash would jump.
+      guard.startM = Number.NaN;
+      guardMetric = metric;
+    }
+    const distanceM = routed ?? Math.hypot(at.x - target.x, at.z - target.z);
+    const step = stepGuard(guard, GUARD, dt, {
+      distanceM,
+      speed: at.speed,
+      throttle: at.throttle ?? 0,
+      riding: at.riding,
+    });
+    if (step.line) {
+      const pool = GUARD_LINES[def.leash] ?? [];
+      const line = pool[(guard.lines - 1) % Math.max(pool.length, 1)];
+      // One queue with Gigi's calls and banter: the leash waits its turn, never talks over him.
+      if (line) {
+        if (ports.guardVoice) ports.guardVoice(line.speaker, line.text);
+        else say(line.speaker, line.text);
+      }
+      turnTo = { x: target.x, z: target.z };
+    }
+    // On the route where there is one (a road, not a roof or the sea), else on the straight line.
+    lostAt = step.lost
+      ? (ports.respawnAt?.(def.id, GUARD.respawnBeforeM) ??
+        respawnPoint(target, at, GUARD.respawnBeforeM))
+      : null;
   }
 
   function updateBeacon(def: ObjectiveDef, target: GroundPoint | null): void {
@@ -305,8 +389,8 @@ export function createStoryDirector(
         calmS = cinematic ? 0 : calmS + dt;
         if (calmS < STORY.autoStartS) return;
         const stored = parseStoredObjective(ports.load(), [...STORY.resumable, DONE]);
-        if (stored === DONE) begun = true;
-        else startAt(stored ?? STORY.resumeDefault);
+        // The chain never ends empty: an old "done" resumes in free time.
+        startAt(stored === DONE ? STORY.last : (stored ?? STORY.resumeDefault));
       }
       const step = Math.hypot(at.x - lastX, at.z - lastZ);
       if (Number.isFinite(step) && step < TELEPORT_M) travelledM += step;
@@ -332,6 +416,7 @@ export function createStoryDirector(
             }
           }
         }
+        updateGuard(dt, def, target, at);
         handle(chain.update(player, target));
       }
       if (chain.phase === 'beat') playBeat(dt);
@@ -344,7 +429,31 @@ export function createStoryDirector(
       return { id: def.id, label: def.label, text: def.text, distanceM, x: target?.x,
         z: target?.z };
     },
-    prompt: () => hintText,
+    passed: (id) => {
+      const index = order.indexOf(id);
+      return index >= 0 && index <= reachedIndex;
+    },
+    skipBeat(): boolean {
+      const beat = chain.beat === null ? undefined : beats.get(chain.beat);
+      if (chain.phase !== 'beat' || !beat) return false;
+      for (const step of stepsBetween(beat, beatT, Infinity, flags)) {
+        if (step.action !== undefined) runAction(step.action);
+      }
+      handle(chain.beatDone());
+      return true;
+    },
+    takeTurn(): GroundPoint | null {
+      const at = turnTo;
+      turnTo = null;
+      return at;
+    },
+    lost: () => lostAt,
+    respawned(): void {
+      guard = createGuardState();
+      guardMetric = null;
+      lostAt = null;
+    },
+    prompt: () => hintText ?? (lostAt ? GUARD.respawnPrompt : null),
     shot: () => shot,
     scripted: () => chain.phase === 'beat',
     complete(id: string): boolean {

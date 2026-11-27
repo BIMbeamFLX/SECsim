@@ -117,6 +117,20 @@ export interface Navigation {
   chip(): NavigationChip | null;
   /** A story ride line (Gigi from the trailer) waits its turn behind calls; true when queued. */
   rideLine(speaker: string, text: string): boolean;
+  /**
+   * A story line that is not a ride line (the guard's leash, docs/FIRST-HOUR.md 4.4) joins the
+   * same queue, on foot too; false when Gigi just said the same thing (turn round, wrong way).
+   */
+  storyLine(speaker: string, text: string): boolean;
+  /** Route length left to this goal, metres; null while there is no route for it. */
+  remainingM(goalId: string): number | null;
+  /**
+   * The point beforeM short of the goal on its route, with the camera yaw that looks along the
+   * route towards the goal; null without a route for it. "Back on track" lands there.
+   */
+  pointBefore(goalId: string, beforeM: number): (NavPoint & { yaw: number }) | null;
+  /** The player was moved (back on track, taxi): plan afresh, quietly, from the new spot. */
+  jumped(): void;
   routeLine: boolean;
   setRides(count: number): void;
   /** The route as points every stepM metres (debug and QA autopilot); empty without a route. */
@@ -475,6 +489,34 @@ export function createNavigation(options: NavigationOptions): Navigation {
       if (g.next && g.next.kind !== 'arrive' && g.nextM < VOICE.storyClearM) return false;
       speak('story', text, 1.5, undefined, speaker, 8);
       return true;
+    },
+    storyLine(speaker: string, text: string): boolean {
+      // Gigi has just said it from the trailer: the leash would only repeat him.
+      if (aboard && sinceTurnS < VOICE.wrongAfterTurnS) return false;
+      speak('guard', text, 1.6, undefined, speaker, 6);
+      return true;
+    },
+    remainingM(id: string): number | null {
+      const g = lastGuidance;
+      return g.route && goalId === id ? g.remainingM : null;
+    },
+    pointBefore(id: string, beforeM: number): (NavPoint & { yaw: number }) | null {
+      const route = lastGuidance.route;
+      if (!route || goalId !== id) return null;
+      const s = Math.max(route.length - Math.max(beforeM, 0), 0);
+      const at = pointAt(route, s);
+      const ahead = pointAt(route, Math.min(s + 3, route.length));
+      const dx = ahead.x - at.x;
+      const dz = ahead.z - at.z;
+      // Camera yaw whose forward is (dx, dz): forward = (-sin yaw, -cos yaw).
+      const yaw = Math.hypot(dx, dz) > 1e-6 ? Math.atan2(-dx, -dz) : 0;
+      return { x: at.x, z: at.z, yaw };
+    },
+    jumped(): void {
+      navigator.reset();
+      voice.drop((line) => ROUTE_TAGS.has(line.tag ?? ''));
+      trail.length = 0;
+      lastGuidance = navigator.guidance();
     },
     get routeLine(): boolean {
       return routeLine;

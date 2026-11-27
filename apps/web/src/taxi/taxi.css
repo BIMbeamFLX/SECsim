@@ -1,0 +1,70 @@
+/* The taxi's destination picker and the ride cut; tokens from style.css (:root). */
+.taxi-picker {
+  left: 50%;
+  top: 50%;
+  min-width: 280px;
+  max-width: min(420px, calc(100vw - 32px));
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+}
+
+.taxi-title {
+  margin: 0 0 6px;
+  color: var(--ui-orange);
+  font-size: var(--ui-fs-l);
+  font-weight: 700;
+}
+
+.taxi-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.taxi-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: var(--ui-radius-s);
+  cursor: pointer;
+}
+
+.taxi-item:hover,
+.taxi-item.is-goal {
+  background: var(--ui-orange-soft);
+}
+
+.taxi-tag {
+  margin-left: auto;
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-xs);
+  text-transform: uppercase;
+}
+
+.taxi-keys {
+  margin-top: 6px;
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-xs);
+}
+
+.taxi-black {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.taxi-caption {
+  left: 50%;
+  top: 40%;
+  transform: translateX(-50%);
+  text-align: center;
+}
+
+.taxi-caption b {
+  display: block;
+  color: var(--ui-orange);
+  font-size: var(--ui-fs-l);
+}

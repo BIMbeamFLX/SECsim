@@ -191,7 +191,7 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
       { keys: [], text: 'Its jam matches the icing below. Every passenger adds the same biscuit to their copy.' },
       { keys: ['Click'], text: 'The neighbour offers a shiny gold one. Press it if you dare, and watch the cabin.' },
     ],
-    idea: 'Each block fits the one before. A fake fits nothing, and everybody holds a copy to check.',
+    idea: 'Each biscuit fits the one before. A fake fits nothing, and everybody holds a copy to check.',
     diagram: { swap: 'gold', copies: 'copies' },
     controls: [
       { keys: ['Click'], label: 'Drop a biscuit, take the gold one' },

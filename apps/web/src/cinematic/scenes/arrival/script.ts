@@ -27,7 +27,7 @@ export const ARRIVAL_SHOTS: readonly ArrivalShot[] = [
   { nr: 24, startS: 21, durationS: 6, place: 'Forecourt', world: false },
   { nr: 25, startS: 27, durationS: 10, place: 'Coast road', world: false },
   { nr: 26, startS: 37, durationS: 6, place: 'Funchal east edge', world: true },
-  { nr: 27, startS: 43, durationS: 4, place: 'Avenida Santiago Menor', world: true },
+  { nr: 27, startS: 43, durationS: 4, place: 'Avenida do Mar', world: true },
 ];
 
 /** End of the set shots: from here the bay world is on screen. */

@@ -291,8 +291,8 @@ export const LINES = [
     text: 'Sender: yo. Seal: genuine.',
     note: 's08b Seal: genuine: phone screen text.' },
   { key: 'office.s08b.cap', type: 'caption', speaker: null,
-    text: 'npub: a public key. A seal anyone can check.',
-    note: 's08b Seal: genuine: narrator box.' },
+    text: 'A seal? On a note? Who does that?',
+    note: 's08b Seal: genuine: narrator box. A question, no definition: npub is explained in week 1 (lock-in KEY wall).' },
   { key: 'phone.s08b.ticket', type: 'phone', speaker: null, mode: 'glance',
     text: 'ticket · Madeira',
     note: 's08b Seal: genuine: phone screen text.' },
@@ -484,7 +484,7 @@ export const LINES = [
     text: "Nobody knows. Don't trust the author. Verify the math.",
     note: 'zine page Z4 2008: zine page text.' },
   { key: 'zine.z4.margin', type: 'sign', speaker: null, mode: 'glance',
-    text: "sats: bitcoin's small change",
+    text: 'tiny coins. ask on Monday.',
     note: "zine page Z4 2008: the neighbour's margin note; explains the sats of s19 for "
           + 'newcomers.' },
 
@@ -493,13 +493,13 @@ export const LINES = [
     text: '2020: Nostr. Same trick, for voices.',
     note: 'zine page Z5 2020: zine page text.' },
   { key: 'zine.z5.rule', type: 'zine', speaker: null, mode: 'with-previous',
-    text: 'Your name is a key. Relays only pass notes on.',
+    text: 'No boss. No bank. Just notes.',
     note: 'zine page Z5 2020: zine page text. Keeps LZ3 for players who skip chapter 4 with N.' },
   { key: 'zine.z5.colours', type: 'sign', speaker: null, mode: 'glance',
     text: 'orange = money · purple = voices',
     note: "zine page Z5 2020: the neighbour's margin note: the two colours of the culture." },
   { key: 'zine.z5.small', type: 'zine', speaker: null, mode: 'glance',
-    text: 'Notes and Other Stuff Transmitted by Relays',
+    text: '(it is an acronym. of course it is.)',
     note: 'zine page Z5 2020: zine page text. The expansion of the name, small print (from the '
           + 'protocol README).' },
 
@@ -538,7 +538,7 @@ export const LINES = [
     text: 'And Bitcoin?',
     note: 's13 Thinner slices: speech balloon.' },
   { key: 'cabin.s13.fixed', type: 'balloon', speaker: 'NEIGHBOUR',
-    text: 'Twenty-one million. Ever. Nobody can print more.',
+    text: 'Twenty-one million. Ever. The tin says so.',
     note: "s13 Thinner slices: speech balloon. Writer's note: the cap is a rule every node "
           + 'checks; the supply ends just below 21 million.' },
 
@@ -558,10 +558,10 @@ export const LINES = [
     note: 'mg3 STACK! (pre-roll): subtitle. The OG corrects himself, never the player (INTRO '
           + 'rule; GAME-DESIGN.md:331). The camera swings into the aisle: the cabin holds copies.' },
   { key: 'mg3.ledger', type: 'sign', speaker: null, mode: 'glance',
-    text: 'A PAGE OF PAYMENTS',
-    note: 'mg3 STACK! (play): HUD tag on the hovering biscuit until the first one lands: the '
-          + 'tower is a shared ledger (jury 2026-11-22). A tag, not a pre-roll caption, since '
-          + 'Felix cut the slow start (2026-11-26, "less is more").' },
+    text: 'THE WHY COMES THURSDAY',
+    note: 'mg3 STACK! (play): HUD tag on the hovering biscuit until the first one lands. A tag, '
+          + 'not a pre-roll caption, since Felix cut the slow start (2026-11-26, "less is '
+          + 'more"); it primes, it does not define: the ledger is explained in week 1.' },
   { key: 'mg3.hint.keys', type: 'hint', speaker: null, mode: 'glance',
     text: 'Click / tap / Enter',
     note: 'mg3 STACK! (play): the keys in the HUD key-hint chip, before the verb.' },
@@ -632,9 +632,9 @@ export const LINES = [
     note: 'mg3r STACK! (result): big HUD title when the copy is passed forward. The only time '
           + 'the phrase is shown big in the intro.' },
   { key: 'mg3.result.say', type: 'balloon', speaker: 'NEIGHBOUR', mode: 'glance',
-    text: "That's Bitcoin. Each block fits the one before, and everyone keeps a copy.",
-    note: "mg3r STACK! (result): subtitle over the rebuilt tower. Biscuit becomes 'block' here "
-          + "on purpose. Writer's note: in reality nodes reject the fake block; nothing "
+    text: 'Why did nobody take his gold biscuit?',
+    note: 'mg3r STACK! (result): subtitle over the rebuilt tower. A question, no definition: '
+          + "the block is explained in week 1 (Felix 2026-11-26). Writer's note: in reality nodes reject the fake block; nothing "
           + 'collapses, and the true chain simply carries on. Strictly only the first joint '
           + 'breaks; everything above is invalid because it builds on it.' },
   // s14a · Roll your own
@@ -643,11 +643,11 @@ export const LINES = [
     note: "s14a Roll your own: speech balloon. The only form of the 'not your keys' motto in the "
           + 'intro (biscuit variant).' },
   { key: 'cabin.s14a.stone', type: 'label', speaker: null,
-    text: 'STONE = your secret key. Keep it.',
+    text: 'STONE: keep it. Never lend it.',
     note: "s14a Roll your own: handwritten label with a pointer line to the seal stone (Felix, "
           + "2026-11-26: a stone engraved '600 000 000 000' and 'www.600.wtf', art/stone.ts)." },
   { key: 'cabin.s14a.seal', type: 'label', speaker: null, mode: 'with-previous',
-    text: 'SEAL = your npub. Show it.',
+    text: 'PRINT: show it to anyone.',
     note: 's14a Roll your own: handwritten label with a pointer line.' },
 
   // mg4 · SEAL! (play)
@@ -715,7 +715,7 @@ export const LINES = [
     text: 'Refused once. Faked once. Delivered anyway.',
     note: 'mg4r SEAL! (result): narrator box.' },
   { key: 'mg4.result.say', type: 'balloon', speaker: 'NEIGHBOUR',
-    text: "That's Nostr. Same kind of key as Bitcoin, for words.",
+    text: 'Seal held. The faker sulks.',
     note: "mg4r SEAL! (result): speech balloon. 'Same kind of key', never 'the same key' (key "
           + 'reuse would be an anti-pattern).' },
 
@@ -934,7 +934,7 @@ export const LINES = [
 
   // s27 · Handover
   { key: 'arrival.s27.flat', type: 'subtitle', speaker: 'GIGI',
-    text: 'Your flat is down there. Mind the trailer.',
+    text: 'Flat is up in the old town. Mind the trailer.',
     note: 's27 Handover: game subtitle after the handover.' },
   { key: 'arrival.s27.hint', type: 'hint', speaker: null, mode: 'glance',
     text: 'W A S D to ride',
@@ -943,7 +943,7 @@ export const LINES = [
     text: 'Your flat',
     note: 's27 Handover: name on the goal beacon over the flat (the game draws it).' },
   { key: 'arrival.s27.blocker', type: 'subtitle', speaker: 'GIGI',
-    text: 'Funchal is the other way.',
+    text: 'The flat is the other way. The arrow knows.',
     note: 'After the handover: Gigi, when the player rides away from the bay (soft blocker).' },
 
   // ===== Holds of the world shots ============================================================

@@ -160,17 +160,18 @@ describe('reading time where the jury ran out of it', () => {
     expect(shot('s11c').cues[0].key).toBe('cabin.s11b.metoo');
   });
 
-  it('says what the biscuits are before the first one lands, and names the relays', () => {
+  it('primes the biscuits before the first one lands, and shows the relays', () => {
     // A tag on the hovering biscuit (stack-view.ts), not a pre-roll caption: Felix cut the slow
     // start on 2026-11-26.
     const tag = shot('mg3').cues.find((cue) => cue.key === 'mg3.ledger');
     expect(tag?.prop).toBe(true);
-    expect(line('mg3.ledger').text).toMatch(/PAYMENTS/);
+    // Felix 2026-11-26: the words get explained in week 1, the intro only shows them.
+    expect(line('mg3.ledger').text).not.toMatch(/payments|ledger|block/i);
     const relay = shot('mg4').cues.find((cue) => cue.key === 'mg4.route.relay');
     expect(relay?.prop).toBe(true);
     expect(line('mg4.route.relay').text).toBe('RELAY');
     expect(line('zine.z5.colours').text).toMatch(/orange.*purple/);
-    expect(line('zine.z4.margin').text).toMatch(/sats/);
+    expect(line('zine.z4.margin').text).not.toMatch(/small change/);
   });
 });
 
@@ -251,8 +252,8 @@ describe('?comic=0 keeps every lesson (jury T-M3)', () => {
     expect(gm?.text).toContain('gm!');
     expect(gm?.text).toContain("It's 4 pm.");
     const stone = subtitleAt(timeline, at('s14a', 'cabin.s14a.stone'), false);
-    expect(stone?.text).toContain('STONE = your secret key. Keep it.');
-    expect(stone?.text).toContain('SEAL = your npub. Show it.');
+    expect(stone?.text).toContain('STONE: keep it. Never lend it.');
+    expect(stone?.text).toContain('PRINT: show it to anyone.');
     // Zine words stay on their pages, which ?comic=0 shows as DOM: no double subtitle.
     expect(subtitleAt(timeline, at('z1', 'zine.z1.text'), false)).toBeNull();
     expect(shot('z1').panels?.some((panel) => panel.content === 'dom')).toBe(true);

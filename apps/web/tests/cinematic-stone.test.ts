@@ -27,7 +27,8 @@ describe('the seal stone (Felix, 2026-11-26)', () => {
 
   it('turns every ring wording into stone wording', () => {
     for (const entry of LINES) expect(entry.text, entry.key).not.toMatch(/\bring\b|signet/i);
-    expect(lineText('cabin.s14a.stone')).toBe('STONE = your secret key. Keep it.');
+    // The label shows the stone; "secret key" is explained in week 1 (Felix 2026-11-26).
+    expect(lineText('cabin.s14a.stone')).toBe('STONE: keep it. Never lend it.');
     expect(lineText('mg4.bank')).toMatch(/^Lend us your stone\?/);
     const keys = INTRO_SHOTS.flatMap((shot) => [
       ...(shot.text ?? []).map((cue) =>

@@ -148,6 +148,8 @@ export interface MatchOptions {
   seed?: string;
   /** Who serves first; default the player. */
   firstServer?: Side;
+  /** Pablo's play instead of the difficulty's profile, e.g. the story's welcome match. */
+  profile?: AiProfile;
 }
 
 /** A running match. */
@@ -236,7 +238,7 @@ export function botInput(state: Readonly<MatchState>, aim = 0.4): MatchInput {
 /** Start a match: the first server holds the ball. */
 export function createMatch(options: MatchOptions): Match {
   const rng: Rng = createRng(options.seed ?? 'pingpong');
-  const ai = AI[options.difficulty];
+  const ai = options.profile ?? AI[options.difficulty];
   const first = options.firstServer ?? 'player';
   const pointsToWin = Math.max(1, Math.round(options.pointsToWin ?? RULES.pointsToWin));
   const halfW = TABLE.widthM / 2;

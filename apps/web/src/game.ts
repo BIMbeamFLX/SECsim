@@ -25,6 +25,7 @@ import { createLockin, LOCKIN_PROMPT, type LockinDebugApi } from './lockin';
 import { createMesh, type MeshDebugApi } from './mesh'; // mesh hook
 import { createMinigames, PINGPONG_PROMPT, type PingPongDebugApi } from './minigames';
 import { createNavigation, type Navigation } from './navigation';
+import { findRoute } from './navigation/route';
 import { asTablePose } from './minigames/table';
 import { NPCS } from './npc/data'; // talks hook
 import { createPassersby, type PasserInfo } from './npc/passersby';
@@ -32,7 +33,8 @@ import { createFlx, type Flx, type FlxShot } from './npc/flx'; // flx600 hook
 import { FLX } from './npc/flx.data';
 import { createNpcSystem, type NpcInfo } from './npc/system';
 import { createStory, type Story } from './objectives';
-import { viewYawAwayFrom } from './objectives/logic';
+import { GUARD, OBJECTIVES } from './objectives/data'; // flow hook
+import { easeYaw, viewYawAwayFrom } from './objectives/logic';
 import { createPhysicsWorld, initRapier } from './physics/world';
 import { type AvatarInfo, createBuilderAvatar } from './player/avatar';
 import { showHudWarning } from './player/avatar/warning';
@@ -74,6 +76,9 @@ import { setDetailTier, setDrawingHeightPx } from './render/screenLod';
 import { setBuildingLayers } from './render/slices';
 import { textures } from './render/textures';
 import { createTalks, type TalksDebugApi, talkParam } from './talks'; // talks hook
+import { createTaxi, type TaxiDebugApi } from './taxi'; // flow hook
+import { LOCKIN_REWARD } from './lockin'; // flow hook
+import { PINGPONG_REWARD } from './minigames'; // flow hook
 import { MAPSKY_NPC } from './talks/mapsky.data'; // talks hook
 import {
   compileObjectAsync,
@@ -246,6 +251,8 @@ export interface Game {
   readonly bench: BenchDebugApi; // bench hook
   /** Route, guide and Gigi's turn calls (src/navigation): state(), routeLine, setRides(n). */
   readonly navigation: Navigation;
+  /** The taxi (src/taxi): state(), call(), choose(i), skip(), know(nr). */
+  readonly taxi: TaxiDebugApi; // flow hook
   getState(): GameState;
   /** Main pass triangles and draw calls per layer by distance from the camera (slow). */
   distanceStats(bandsM?: readonly number[], objects?: number): Record<string, DistanceStats>;
@@ -490,6 +497,7 @@ export async function createGame(
       hudHidden ||
       minigames.active ||
       lockin.active ||
+      taxi.active || // flow hook
       talks.active || // talks hook
       bench.active || // bench hook
       howtoOpen(),
@@ -624,12 +632,21 @@ export async function createGame(
       return typeof at?.x === 'number' && typeof at.z === 'number' ? { x: at.x, z: at.z } : null;
     },
     dropPassenger: () => arrival.dropPassenger(),
+    // flow hook: after the move-in the scooter stays at the flat; the cowork is a taxi away.
+    park: () => {
+      if (vehicles.riding) vehicles.toggle();
+    },
     // Beats frame the speaker; look or move input hands the view straight back.
     guide: (pose) => rig.setGuide(pose),
     sightBlocked: (from, to) => physics.sightBlocked(from, to, SIGHT_MARGIN_M),
     labelsHidden: () => ctx.labelsHidden === true,
     // Gigi's ride lines wait behind his turn calls (src/navigation).
     rideVoice: (speaker, text) => navigation.rideLine(speaker, text),
+    // flow hook: the guard's leash shares that queue, measures along the route and puts "back on
+    // track" on it, so the guard and the reroute agree on where the goal is.
+    guardVoice: (speaker, text) => navigation.storyLine(speaker, text),
+    routeM: (id) => navigation.remainingM(id),
+    respawnAt: (id, beforeM) => navigation.pointBefore(id, beforeM),
   });
   // Route to the goal along the streets, the chevron and route line, Gigi calling the turns.
   // Built before the shader warm-up, so its two programs link with the scene.
@@ -676,9 +693,12 @@ export async function createGame(
       return asTablePose(root?.userData.tableTennis);
     },
     award: (id) => shelf.award(id),
-    // Any finished match counts for "Play a match", won or lost.
+    // flow hook: while "Beat Pablo once" runs, the table plays the welcome match; only a win
+    // ends it (after three losses BrainOrb's agent LGTM wins it for you). syncStory completes
+    // the objective once the table is closed, so Pablo's lines are not under the overlay.
+    welcome: () =>
+      story.objective()?.id === 'play-match' && !shelf.owned().includes(PINGPONG_REWARD),
     onMatchEnd: (won) => {
-      story.complete('play-match');
       // flx600 hook: the table's overlay covers the subtitles; he speaks once the player leaves.
       flxAfterTable = flx.moment(won ? 'tt-win' : 'tt-loss', { near: nearFlx() }) ?? flxAfterTable;
     },
@@ -707,6 +727,8 @@ export async function createGame(
     },
     setLines: (id, lines) => npcs.setLines(id, lines),
     blocked: () => story.scripted() || hud.menuOpen,
+    // flow hook: the money talk belongs to week 2; week 1 offers only the pitch.
+    allow: (id) => id !== 'money',
   });
   /** ?talk=pitch|money opens that talk on the first free frame. */
   let pendingTalk = talkParam(window.location.search); // talks hook
@@ -737,6 +759,7 @@ export async function createGame(
       lockin.active ||
       talks.active ||
       bench.active || // bench hook
+      taxi.active || // flow hook
       hud.menuOpen ||
       howtoOpen(),
     // The antenna how-to card waits until no story beat speaks.
@@ -757,6 +780,106 @@ export async function createGame(
       ]);
     },
   });
+  // flow hook: the taxi (src/taxi) between places the player knows; P or E at a rank sign.
+  const taxi = createTaxi({
+    scene,
+    container: hudContainer,
+    roads: data.roads,
+    heightAt: ctx.heightAt,
+    places: data.locations.map((location) => ({
+      nr: location.nr,
+      name: location.name,
+      ...arrivalAt(location),
+    })),
+    goal: () => {
+      const goal = story.objective();
+      if (!goal || typeof goal.x !== 'number' || typeof goal.z !== 'number') return null;
+      const target = OBJECTIVES.find((def) => def.id === goal.id)?.target;
+      const nr = target?.kind === 'location' ? target.nr : null;
+      return { nr, name: goal.label, x: goal.x, z: goal.z };
+    },
+    unlocked: () => story.passed('ride-to-flat'),
+    blocked: () =>
+      cinematic !== null ||
+      minigames.active ||
+      lockin.active ||
+      talks.active ||
+      bench.active || // bench hook
+      hud.menuOpen ||
+      howtoOpen() ||
+      story.scripted(),
+    riding: () => vehicles.riding,
+    place: (x, z, yaw) => {
+      if (vehicles.riding || !player.teleport(x, z)) return false;
+      rig.setView({ yaw });
+      navigation.jumped();
+      return true;
+    },
+    addMinutes: (minutes) => game.setTime(ctx.time.hours + minutes / 60),
+    say: (speaker, text) => story.arrival.say(speaker, text),
+    notice: (text) => story.arrival.hint(text, 3.5),
+    // flow hook: pull up and drive off along the navigation's scooter streets.
+    route: (from, to) => findRoute(navigation.graph, { from, to, mode: 'ride' })?.points ?? null,
+  });
+  /** flow hook: Backspace takes "back on track" while the story offers it. */
+  let respawnQueued = false;
+  const onRespawnKey = (event: KeyboardEvent): void => {
+    if (event.code === GUARD.respawnKey && !event.repeat && story.lost()) respawnQueued = true;
+  };
+  window.addEventListener('keydown', onRespawnKey);
+  /** flow hook: the leash's camera turn: yaw target, seconds left; look input cancels it. */
+  let turn: { yaw: number; leftS: number } | null = null;
+  let lookIdleS = 0;
+  let storySyncS = 0;
+  /** flow hook: the mesh's Bay channel chip, feed and prompt stay quiet until the radio is won. */
+  let meshQuiet = true;
+  /** flow hook: progress made elsewhere (or before a reload) ends the matching objective. */
+  function syncStory(dt: number): void {
+    storySyncS -= dt;
+    if (storySyncS > 0) return;
+    storySyncS = 0.5;
+    const goal = story.objective()?.id;
+    const owned = shelf.owned();
+    if (goal === 'play-match' && owned.includes(PINGPONG_REWARD) && !minigames.active) {
+      story.complete('play-match');
+    }
+    if (goal === 'hear-pitch') {
+      const { save } = talks.debug.state();
+      if (save.seen.pitch || save.skipped.pitch) story.complete('hear-pitch');
+    }
+    if (goal === 'lock-in' && owned.includes(LOCKIN_REWARD)) story.complete('lock-in');
+    if (story.passed('ride-to-flat')) taxi.know(3);
+    if (story.passed('go-to-cowork')) taxi.know(2);
+  }
+  /** flow hook: "back on track" and the leash's gentle camera turn. */
+  function updateGuard(dt: number, looking: boolean): void {
+    const lost = story.lost();
+    if (respawnQueued && lost) {
+      const moved = vehicles.riding ? vehicles.teleportRider(lost.x, lost.z) : player.teleport(
+        lost.x, lost.z);
+      if (moved) {
+        rig.setView({ yaw: lost.yaw });
+        story.respawned();
+        navigation.jumped();
+      }
+    }
+    respawnQueued = false;
+    lookIdleS = looking ? 0 : lookIdleS + dt;
+    const at = story.takeTurn();
+    if (at && !vehicles.riding) {
+      const from = subject();
+      turn = { yaw: Math.atan2(-(at.x - from.x), -(at.z - from.z)), leftS: GUARD.turnS };
+    }
+    if (!turn) return;
+    if (looking || vehicles.riding) {
+      turn = null;
+      return;
+    }
+    if (lookIdleS < GUARD.calmS) return;
+    rig.yaw = easeYaw(rig.yaw, turn.yaw, Math.min(dt / Math.max(turn.leftS, dt), 1));
+    turn.leftS -= dt;
+    if (turn.leftS <= 0) turn = null;
+  }
   // WEB5 FM on the scooter and the theme under the menu; no music on foot (src/audio).
   const radio = theme ? createRadio(hudContainer, theme, safeStorage()) : null;
   /** Someone speaks on screen: a subtitle of the story, an NPC line, a fresh feed line. */
@@ -1137,8 +1260,9 @@ export async function createGame(
       !vehicles.riding
     ) {
       // Before the first play of a game its how-to card: E opens the card, the card the game.
+      // flow hook: no card at the table while a story beat plays (Pablo asks first).
       const gated =
-        minigames.prompt() === PINGPONG_PROMPT
+        minigames.prompt() === PINGPONG_PROMPT && !story.scripted()
           ? 'pingpong'
           : lockin.prompt() === LOCKIN_PROMPT
             ? 'lockin'
@@ -1160,11 +1284,14 @@ export async function createGame(
       talks.debug.start(pendingTalk);
       pendingTalk = null;
     }
+    // flow hook: no table prompt and no E at the table while a story beat plays (Pablo asks first).
+    const storyInteract = raw.interact && (minigames.active || !story.scripted());
     const busy =
       !cinematic &&
       // bench hook: first, so its crawl keeps ticking while a match is played.
       (bench.update(dt, subject(), raw.interact, vehicles.riding) ||
-        minigames.update(dt, subject(), raw.interact, vehicles.riding, vehicles.nearestScooterM()) ||
+        taxi.update(dt, subject(), raw.interact) || // flow hook
+        minigames.update(dt, subject(), storyInteract, vehicles.riding, vehicles.nearestScooterM()) ||
         lockin.update(dt, subject(), raw.interact, vehicles.riding) ||
         talks.update(dt, subject(), raw.interact, vehicles.riding)); // talks hook
     // The shelf toast and badge would cover the lock-in and its Friday show; hold them.
@@ -1198,7 +1325,17 @@ export async function createGame(
     }
     passersby?.update(dt);
     arrival.update(dt, subject());
-    story.update(dt, { ...subject(), riding: vehicles.riding, cinematic: cinematic !== null });
+    story.update(dt, {
+      ...subject(),
+      riding: vehicles.riding,
+      cinematic: cinematic !== null,
+      throttle: state.moveY, // flow hook
+    });
+    // flow hook: one goal at a time; the Bay channel chip and feed wait for the radio (Pablo).
+    meshQuiet = !story.passed('play-match');
+    for (const node of hudContainer.querySelectorAll<HTMLElement>('.mesh-chip, .mesh-feed')) {
+      node.style.display = meshQuiet ? 'none' : '';
+    }
     const goal = story.objective();
     const mover = subject();
     navigation.update(dt, {
@@ -1217,6 +1354,10 @@ export async function createGame(
       visible: cinematic === null && !story.scripted() && !hudHidden,
       daylight: ctx.env.daylight,
     });
+    if (!cinematic) {
+      syncStory(dt); // flow hook
+      updateGuard(dt, raw.lookX !== 0 || raw.lookY !== 0); // flow hook
+    }
     mesh.update(dt, subject()); // mesh hook
     updateRadio(dt);
     const followed = subject();
@@ -1243,17 +1384,18 @@ export async function createGame(
       // One prompt line: what E does here, then whom T talks to (nobody while a beat plays).
       prompt: joinHints(
         // mesh hook: last, so it never takes the line from the scooter or the story.
-        minigames.prompt() ??
+        (story.scripted() ? null : minigames.prompt()) ?? // flow hook
           lockin.prompt() ??
           talks.prompt() ?? // talks hook
           bench.prompt() ?? // bench hook
+          taxi.prompt() ?? // flow hook
           vehicleHud.prompt ??
           story.prompt() ??
-          mesh.prompt(),
+          (meshQuiet ? null : mesh.prompt()), // flow hook
         story.talkHint(npcs.hint()),
       ),
       // The antenna game's guided run points the goal chip at its step first.
-      objective: mesh.objective() ?? routedObjective(),
+      objective: (meshQuiet ? null : mesh.objective()) ?? routedObjective(), // flow hook
       heading: rig.forward(),
     });
     requestAnimationFrame(frame);
@@ -1304,6 +1446,7 @@ export async function createGame(
     flx, // flx600 hook
     bench: bench.debug, // bench hook
     navigation,
+    taxi: taxi.debug, // flow hook
     cinematicHost: () => cinematicHost,
     distanceStats,
     getState(): GameState {
@@ -1413,6 +1556,8 @@ export async function createGame(
       minigames.dispose();
       lockin.dispose();
       talks.dispose(); // talks hook
+      taxi.dispose(); // flow hook
+      window.removeEventListener('keydown', onRespawnKey); // flow hook
       mesh.dispose(); // mesh hook
       bench.dispose(); // bench hook
       shelf.dispose();
