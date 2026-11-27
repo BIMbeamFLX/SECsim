@@ -77,13 +77,12 @@ import {
   findAnchorage,
   findQuayBerth,
   PROCEDURAL_SHIP_SHAPE,
-  realShipShape,
   SHIP,
   type ShipBerth,
   shipFlagAnchor,
   shipHullPoints,
 } from './harbour/ship';
-import { loadPropAssets, type PropAsset, type PropName } from './props/library';
+import { loadPropFolder, loadPropAssets, type PropAsset, type PropName } from './props/library';
 import { loadFeatureExtras } from './sea/extras';
 import { buildShelter, SHELTER, shelterAt } from './sea/shelter';
 import {
@@ -124,7 +123,7 @@ export const REAL_DETAIL: Record<
 const SHIP_SWELL_GAIN = { berthed: 0.22, anchored: 0.45 } as const;
 
 /** Prop sets the harbour draws when they are present. */
-const HARBOUR_PROPS: readonly PropName[] = ['ship', ...Object.values(BOAT_PROPS)];
+const HARBOUR_PROPS = Object.values(BOAT_PROPS);
 
 function geometryFromPier(arrays: PierArrays): BufferGeometry {
   const geometry = new BufferGeometry();
@@ -745,15 +744,20 @@ export function createHarbourLayer(): Layer {
         textureSize: ctx.settings.textureSize,
         anisotropy: ctx.settings.anisotropy,
       });
-      assets = await loadPropAssets(HARBOUR_PROPS, {
+      const propOptions = {
         baseUrl: ctx.assetBaseUrl,
         quality: ctx.quality,
         anisotropy: ctx.settings.anisotropy,
-      });
+      };
+      const [boatsAtHarbour, shipAsset] = await Promise.all([
+        loadPropAssets(HARBOUR_PROPS, propOptions),
+        loadPropFolder(`${ctx.assetBaseUrl}models/world/funchal-carrack/`, propOptions),
+      ]);
+      assets = boatsAtHarbour;
+      if (shipAsset) assets.set('ship', shipAsset);
       const keepClear: { x: number; z: number; radius: number }[] = [];
       const harbour = ctx.data.locations.find((location) => location.nr === HARBOUR_LOCATION_NR);
-      const shipAsset = assets.get('ship');
-      const shape = shipAsset ? realShipShape(shipAsset) : PROCEDURAL_SHIP_SHAPE;
+      const shape = shipAsset ? { foreM: 17, aftM: 15.2, beamM: 9.5 } : PROCEDURAL_SHIP_SHAPE;
       const wind = ctx.weather.windDirection;
       let berth: ShipBerth | null = null;
       for (const search of BERTH_SEARCHES) {
