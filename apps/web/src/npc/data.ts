@@ -69,7 +69,7 @@ export const NPCS: readonly NpcDef[] = [
       'Need a quick answer? Ask me. Need a 40-minute answer? Ask literally anyone else.',
       'Monday is the Walk, then the barbecue. Somebody always explains relays to a goat.',
       "Table tennis is mandatory. It's the only thing here with a central authority. Me.",
-      'Web 3 was a token. Web 4 was a waitlist. Web 5 is whatever works when the Wi-Fi dies.',
+      'web3 was a token. web4 was a waitlist. web5 is whatever works when the Wi-Fi dies.',
     ],
   },
   {

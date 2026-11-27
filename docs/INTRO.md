@@ -57,7 +57,7 @@ headless, ANGLE d3d11, 1280×720, preview build 9a62678 on :5231) is cited as fr
    only; `Space` is never taken by a minigame (it is the skip hold). Touch comes later.
 6. **Humour hits the situation, never the player.** Nobody corrects the player's words, nobody
    laughs at a newcomer. The OG neighbour corrects himself (the b-word jar). The cohort laughs
-   at itself (cables, laptops, AI agents, web 5), never at outsiders or real conditions of real
+   at itself (cables, laptops, AI agents, web5), never at outsiders or real conditions of real
    people; the words "autistic" and "psychosis" never appear, the behaviour shows instead.
 7. **A comic in the office, the game's subtitle box after it.** Chapter 1: speech balloons
    anchored at the speakers, thought balloons, jagged PA balloons for announcements, caption
@@ -102,7 +102,7 @@ headless, ANGLE d3d11, 1280×720, preview build 9a62678 on :5231) is cited as fr
     style; nothing from the 2025 film.
 14. **Satire and brands.** Invented names only: the Time-Savings Bank (never abbreviated "TSB",
     no logo), "Time Futures" without a ticker. No real company, bank, token, airline or logo. The
-    plane keeps its invented tail mark; the scooter is "the orange Bitcoin scooter". "web 5" is
+    plane keeps its invented tail mark; the scooter is "the orange Bitcoin scooter". "web5" is
     the cohort's joke, lowercase, never a product.
 15. **No violence, no flying, nothing from week 6.** The player is a passenger in a cutscene and
     never flies. No submarine, no balloons (not even orange party balloons), no tycoon. The
@@ -745,7 +745,7 @@ verb card, no input, no how-to-play, and the line "Come to Madeira, it said. One
     - `zine.z5.rule` ZINE: "Your name is a key. Relays only pass notes on." — Keeps LZ3 for players who skip chapter 4 with N.
     - `zine.z5.small` ZINE (glance): "Notes and Other Stuff Transmitted by Relays" — The expansion of the name, small print (from the protocol README).
   - **Z6 Your turn** (5.4 s). A flag made of a key and a pencil; a sticker collage; a 1990s 'under construction' stripe; a margin note.
-    - `zine.z6.text` ZINE: "Side effects: hyperfocus, too many AI agents, building web 5."
+    - `zine.z6.text` ZINE: "Side effects: hyperfocus, too many AI agents, building web5."
     - `zine.z6.stamp` ZINE: "YOUR TURN."
     - `zine.z6.margin` SIGN (glance): "(we don't talk about web 4)"
 - **Sound:** Page turns (FLIP), the cabin bed muffled.
@@ -1537,7 +1537,7 @@ still carry. Also noted: laughs, skips, the minigames played, perceived length.
 | Learning is optional | Chapter skip, auto-solving minigames, defaults; the field guide (`s09b`) carries LZ1 even when chapter 3 is skipped; zine viewer later. |
 | Principle over protocol | Everyday pictures (pizza, biscuits, stone and seal, napkins); no NIP or BOLT numbers, no field names. |
 | Satire with invented names | Time-Savings Bank, Time Futures, no tickers, no real banks or tokens. |
-| Vibe (self-irony, never mocking others) | 14 cables, two laptops, AI agents, web 5, hyperfocus at the biscuit tower; no labels for real conditions. |
+| Vibe (self-irony, never mocking others) | 14 cables, two laptops, AI agents, web5, hyperfocus at the biscuit tower; no labels for real conditions. |
 | Timechain, never "crypto"; English | Rule 1.11; the jar gag teaches the word without correcting the player. |
 | No violence, no flying, mobility | Passenger only; the forger is a hand with a pen; no fights. |
 | Real people only by opt-in | Only Gigi; documents instead of names; neighbour and Grey Gentlemen invented. |
@@ -1575,7 +1575,7 @@ still carry. Also noted: laughs, skips, the minigames played, perceived length.
 6. **Speakers.** In `s15` a passenger asks "Is that a pirate ship?" and the neighbour answers (v1
    had it the other way round), because the alumnus knows the ship ("Ours."). In `s19` the player
    asks "Do we clap?". Fine?
-7. **Names to check before release.** "Time-Savings Bank" (never "TSB"), "Time Futures", "web 5"
+7. **Names to check before release.** "Time-Savings Bank" (never "TSB"), "Time Futures", "web5"
    (Web5 was the name of a 2022 project by a large company; we keep it lowercase as the cohort
    joke).
 8. **Zine art.** AI raster in one style curated by you, Blender line art, or your own drawings?

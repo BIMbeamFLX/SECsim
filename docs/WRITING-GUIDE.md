@@ -1,6 +1,7 @@
 # SEC Simulator: Writing Guide
 
-Draft, 2026-11-27. For any agent, writer or artist who puts words into the game: dialogue,
+Draft, 2026-11-27; updated the same day to Felix's design answers (`CLAUDE.md`, "Design answers
+(Felix, 2026-11-27)", cited as `DA`). For any agent, writer or artist who puts words into the game: dialogue,
 subtitles, feed lines, signs, cards, talks, radio, item notes. Read with `CLAUDE.md` (binding).
 Where an older doc disagrees with `CLAUDE.md`, `CLAUDE.md` wins.
 
@@ -18,7 +19,7 @@ All paths are relative to `G:\Github\SECsim`. `src/` means `apps/web/src/`, `tes
 
 ## 1 The voice in one paragraph
 
-A sitcom about a crew of cypherpunk pirates who build "web 5" on Madeira and laugh at
+A sitcom about a crew of cypherpunk pirates who build "web5" on Madeira and laugh at
 themselves first. Short sentences. A setup, a turn, out. Nerdy precision used as a punchline
 ("Six decimals is eleven centimetres. Five decimals is a guess with confidence."). Crude when
 it is funny, never when it is just loud. Everything rude points at what people *do* or *sell*:
@@ -28,7 +29,10 @@ work better when no single power controls them.
 
 - Funny first, nerd and artist jokes, a life sim that teaches (**DECIDED**, `CLAUDE.md` l.52).
 - "We are cypherpunk pirates and fucking funny and autistic with ai psychosis building web 5."
-  Self-ironic (**DECIDED**, Vibe, l.51, Felix 2026-11-21).
+  Self-ironic (**DECIDED**, Vibe, l.51, Felix 2026-11-21). Felix's quote keeps its spelling; the
+  house spelling is "web5" (**DECIDED**, `DA` spellings, 2026-11-27).
+- Gigi and Pablo lead the cohort and joke, but subtly. Never jokes about individuals; cliché
+  jokes and puns are welcome (**DECIDED**, `DA` tone, 2026-11-27).
 - "We are not politically correct ... see old GTA, we are San Andreas." Rude, crude, swearing,
   parody radio and ads, nothing sacred (**DECIDED**, l.51, Felix 2026-11-26).
 - Playful, short, less is more; one clear next step (**DECIDED**, l.45, Felix 2026-11-26).
@@ -64,12 +68,12 @@ Write inside that line. A pirate here **takes locks off things**, never things o
 | The crew | the 21 participants | DECIDED (l.49) |
 | The port | the cowork (and its courtyard) | DECIDED (l.49) |
 | The voyage | the six weeks | DECIDED (l.49) |
-| The ship | the pirate ship, in play from W1; working name "The Jolly Router" (`src/mesh/lines.data.ts`, `hulls`), "not final" | IN GAME, name open |
+| The ship | the pirate ship *Zarco's Drift*, in play from W1 (`src/mesh/lines.data.ts` `hulls`, `ship.ts` `SHIP_PLAQUE`); repaired and pimped in the first weeks as missions (SB §3.3) | DECIDED (`DA` ship, 2026-11-27), IN GAME |
 | The captain's hat | a different participant each week; the player in W6 | DECIDED (l.55) |
-| The old empire's treasury | the Time-Savings Bank (from *Momo*) | PROPOSAL (workflow brief; not in CLAUDE.md, Felix to confirm) |
-| Its tax collectors | the grey gentlemen | PROPOSAL (same) |
-| A letter of marque you issue yourself | your key and seal (the seal stone, "600 000 000 000") | PROPOSAL (same); stone DECIDED (l.43) |
-| Flags and codes | signatures, the flag, hidden notes (two flags are built today: orange without a skull in the intro and zine, black with an orange B in the world `harbour/flag.ts`; Felix picks one) | PROPOSAL |
+| The old empire's treasury | the Time-Savings Bank (from *Momo*) | DECIDED (`DA` pirate pictures, 2026-11-27) |
+| Its tax collectors | the grey gentlemen | DECIDED (same) |
+| A letter of marque you issue yourself | your key and seal (the seal stone, "600 000 000 000") | DECIDED (same); stone DECIDED (l.43) |
+| Flags and codes | signatures, the flag (the cohort's logo from soveng.com on black, `harbour/flag.ts`; the Bitcoin B may appear at locations), hidden notes | flag DECIDED (`DA` flag); the rest PROPOSAL |
 | Plunder | knowledge, copies, open data, returned to the commons | canon (2.1) |
 | Cannons | water cannons only | DESIGN DOC (`docs/GAME-DESIGN.md:25` pillars, `docs/CONCEPT.md:42`: "cannons shoot water"); follows DECIDED l.13 |
 
@@ -78,7 +82,8 @@ Write inside that line. A pirate here **takes locks off things**, never things o
 Allowed and encouraged (sea talk as comedy, not as threat): crew, port, deck, aboard, ashore,
 drop anchor, weigh anchor, captain, logbook, chart, flag, code, letter of marque, mutiny (of AI
 agents), treasure map (of 24 words), smuggle (a copy), pirate copy, bounty (a bug bounty),
-shanty, rum (a label used as a config file), parrot, eyepatch, Jolly Router.
+shanty, rum (a label used as a config file), parrot, eyepatch, letter of marque, "Zarco's Drift"
+(the ship).
 
 In game today: "Drop anchor. Everybody ashore. That's mostly me." (Gigi, `src/objectives/data.ts`),
 "See you on deck." (`src/cinematic/script/lines.ts`, s19b), "My fourteen agents formed a crew.
@@ -106,6 +111,15 @@ note. Verified for this guide:
 Zarco, Porto Santo and Columbus, and the wine and sugar trade, are sourced in the lore bible
 (STORY-BIBLE.md §1.1, H1-H4, H8); take facts from there, never from memory.
 
+**Slavery on Madeira** (**DECIDED** that it is named, `DA` dark history, 2026-11-27): there were
+slaves on Madeira once (sugar boom, SB H3). Felix's framing: today the time thieves keep that
+servitude out of sight through inflation. Wording (Claude's reading, **to be confirmed** by
+Felix): state the history plainly and seriously, in one sentence, with its source; never a joke,
+never a pun, never equate it one-to-one with inflation. The bridge is the empire's method: "The
+empire learned to take without chains." Not fine: "Inflation is slavery.", any line that makes
+the enslaved the punchline, any line in a comic voice (FLX600, LGTM). The 1617 abductions (SB
+H7) follow the same rule.
+
 Rule (**PROPOSAL**): the 1566 raid was real violence against real people. The cohort is the
 *opposite* of Montluc, never his heir. Fine: "Last time pirates came to Funchal they took the
 silver. We brought a mesh." Not fine: any joke that makes the sack, its dead or the churches
@@ -126,14 +140,17 @@ the punchline. Also kept out: Mapsky must not use Madeira sugar or the captainci
    general, wrong for the individual" (**DECIDED**, l.51, Felix 2026-11-26). Tourists (towel at
    6 am, sunburn day one, cruise herd, socks in sandals), coders, bitcoiners, shitcoiners,
    bureaucrats, tech bros, influencers, nomads, radio hams, ourselves.
-5. **Where it stops** (Claude's reading in `CLAUDE.md` l.51, *still to be confirmed by Felix*):
+5. **Never jokes about individuals** (**DECIDED**, `DA` tone, 2026-11-27); cliché jokes and puns
+   are welcome. **Where else it stops** (Claude's reading in `CLAUDE.md` l.51, *still to be
+   confirmed by Felix*):
    no jokes on ethnicity, indigenous peoples, minorities, religion, disability, gender or
    sexuality; no slurs; no real private persons; no violence; no sexual content
    (`src/npc/flx.data.ts` header). The behaviour shows, the label never: the words "autistic"
    and "psychosis" never appear in player text (`docs/INTRO.md` rule 6, `tests/cinematic-lines.test.ts`).
 6. **Celebrities never by name or likeness**; invent a pun name ("Olando Rinaldo", "Rudi
    Ransom") (`CLAUDE.md` l.92).
-7. **Swearing is seasoning.** In game today almost all of it is FLX600's. PROPOSAL: never put
+7. **Swearing is seasoning.** In game today almost all of it is FLX600's. Gigi and Pablo joke,
+   but subtly (**DECIDED**, `DA` tone). PROPOSAL: never put
    swearing in a real person's mouth (Gigi, Pablo, Jin) without their release; at most one swear
    word per line.
 8. **A wrong try is a scene, not a punishment**: one sentence on why, pointing at the tool,
@@ -218,7 +235,9 @@ slide with `confidence: 'high' | 'medium'` (`src/talks/mapsky.data.ts`). Real li
 | **Timechain** | always, capitalised, instead of blockchain | DECIDED, `CLAUDE.md` l.87 |
 | Bitcoin | never "crypto" | DECIDED, l.87 |
 | the b-word | "blockchain" appears only as the jar gag: the OG starts "It's basically a bl—", BEEEP, a biscuit in the B-WORD JAR, "Old habit. Timechain." The word itself is never written out. | IN GAME, `src/cinematic/script/lines.ts` mg3; `docs/GAME-DESIGN.md` §8 (jar: 1 sat per b-word or "crypto") |
-| web 5 / Web 5 | the cohort's own joke, never a product. Intro writes it lowercase (`docs/INTRO.md` rule 14); NPC lines write "Web 5" (Pablo). PROPOSAL: lowercase "web 5" in prose, "WEB5 FM" only as the radio's name. | DECIDED joke status, l.51 |
+| **web5** | one word, lowercase, the cohort's own joke, never a product; "WEB5 FM" is the radio's name; "web3", "web4" in the same pattern. Never "web 5" or "Web 5" (`tests/canon.test.ts`) | DECIDED, `DA` spellings, 2026-11-27 |
+| **NGU** | the house spelling of "number go up" outside the intro ("{place} is on air. NGU.", `src/mesh/lines.data.ts`). The long form stays banned in the intro and is kept out of `src/` by `tests/canon.test.ts` | DECIDED, `DA` spellings, 2026-11-27 |
+| Zarco's Drift | the ship's name; on the plaque in capitals | DECIDED, `DA` ship, 2026-11-27 |
 | FIPS | "Free Internetworking Peering System"; in the cohort "Fuck IPs" (FLX: "Fuck IPs. Also fuck MAC addresses, DNS ..."). Real project, MIT, https://fips.network. Today it peers encrypted over IP, Ethernet, BLE, Tor. Its radio transport is only planned upstream: **never** show or say FIPS running over LoRa or the balloons. The mesh and the balloons carry Meshtastic/LoRa. | DECIDED, l.20, l.73 |
 | gm | the first word of every node and of the cohort. Sincere, not ironic (Gigi canon: "I say GM like I mean it"). | IN GAME, `src/mesh/lines.data.ts` |
 | Time-Savings Bank | full name always, never "TSB", no logo | IN GAME, `docs/INTRO.md` rule 14 |
@@ -386,10 +405,11 @@ principle, visibly.
 Don't: let it be right about a principle; make it menacing (it is a joke on us and our agents,
 not "AI doom"); give it a body (no model).
 
-### Franchovy (roster; flatmate, Old Town flat; chef, note taker, LLM doubter)
+### Franchovy (roster; flatmate, Old Town flat; cook, note taker, LLM doubter)
 
 Canon: "Chef that cooks stuff up sometimes", note taker, LLM doubter, Minecraft, "doesn't give a
-crap if you make fun of his beliefs". Barbecue chef is an assumption until Felix confirms (l.59).
+crap if you make fun of his beliefs". He is **not** the barbecue chef (**DECIDED**, `DA` chef,
+2026-11-27); he cooks in the flat and helps at the grill.
 
 In game (`src/npc/data.ts`, `src/objectives/data.ts`):
 - "Your agent says the steak is done. Your agent has never eaten."
@@ -457,13 +477,14 @@ hands over the firmware key in week 6. **"Further details come from Felix; do no
 them."** No lines exist; this guide gives no sample lines and no voice. His name never appears
 in player text before week 6 (`tests/talks.test.ts` bans `\bRudi\b`). Open questions in §13.
 
-### The Chinese cohort member (PROPOSAL for name and role; diversity DECIDED)
+### Qiao Lan, "Bowline" (invented; sailing master; DECIDED)
 
 **DECIDED** (l.50, Felix 2026-11-27): the cohort is diverse; among the participants is a Chinese
-woman, a full member with her own role, skills and jokes. Claude's reading in l.50: never the
-butt of the China device storyline, never its explainer by default; invented unless Felix names a
-real, opted-in person. Her name, role, want, flaw and running gag are a PROPOSAL in the lore
-bible; this guide does not fix them.
+woman, a full member with her own role, skills and jokes. **DECIDED** (`DA` Qiao Lan,
+2026-11-27): she is Qiao Lan, "Bowline", from Qingdao, sailing master and keeper of the log; she
+used to design the Time-Savings Bank's **wallet** (never "the bank app"); she is captain in week
+4. Claude's reading in l.50: never the butt of the China device storyline, never its explainer by
+default. Want, flaw and running gags: SB §4.10.
 
 Voice rules for whoever writes her (PROPOSAL):
 - Her jokes come from her role and her running gag, the same way as everyone else's.
@@ -474,10 +495,27 @@ Voice rules for whoever writes her (PROPOSAL):
 - She can be the butt of a joke about her own behaviour (the helm she won't hand over, her
   checklists, the log), exactly as BrainOrb or FLX600 are.
 
+### Zé Espetada, the barbecue chef (invented local; PROPOSAL, chef DECIDED)
+
+**DECIDED** (`DA` chef, 2026-11-27): the barbecue chef is a new local Madeiran character. Name,
+role and voice are a PROPOSAL in SB §4.18: José Freitas, called Zé Espetada after his laurel-stick
+skewers. No lines exist in the game yet.
+
+Proposed lines:
+- "Laurel stick, salt, fire. Version one. Never needed an update."
+- "You want the recipe? Watch me. Then it is yours. Nobody can take it back."
+- "Smoke on the hill means food. Oldest network on the island."
+
+Do: warm, dry, few words; the host and the expert; jokes about the job (fire, smoke, the tally
+stick, "Does it cook?"); real dish names in Portuguese (espetada, bolo do caco, milho frito,
+lapas); "cash, sats or a story" as his red-thread line.
+Don't: phonetic accent, broken English, "lazy island" or "poor local" jokes, the local as the
+punchline, folklore costume; jokes about being Madeiran come only from him, about himself.
+
 ### Pablo and Jin (short)
 
-Pablo: placeholder host without likeness until his opt-in (l.54); fiction, never quotes; brisk
-rules-and-table-tennis voice ("Table tennis is mandatory. It's the only thing here with a central
+Pablo: placeholder host without likeness until his opt-in (l.54); fiction, never quotes; jokes,
+but subtly (**DECIDED**, `DA` tone); brisk rules-and-table-tennis voice ("Table tennis is mandatory. It's the only thing here with a central
 authority. Me."). Jin: roster organiser, not in the world yet (`FLX_ABSENT`); appears in the
 Mapsky talk ("One fan. Write that down. That is the whole risk register.").
 
@@ -635,15 +673,14 @@ How to change a line:
 
 ## 12 Inconsistencies found while writing this (for Felix or the next pass)
 
-1. **"Number go up"** is banned in the intro (`tests/cinematic-lines.test.ts`) but used in the
-   mesh feed ("{place} is on air. Number go up.", `src/mesh/lines.data.ts`). Either the ban is
-   intro-only by design or the feed line should change.
+1. **"Number go up"**: **DECIDED 2026-11-27** (`DA` spellings): the house spelling is "NGU"; the
+   mesh feed says "{place} is on air. NGU."; the long form stays banned in the intro.
 2. **"TSB"**: `docs/INTRO.md` rule 14 says never abbreviate the Time-Savings Bank; the lock-in
    speaker is "AGENT TSB/21/b" (`src/lockin/rooms/w1.ts`).
 3. **"timechain" lowercase** in a DJ line ("Just the timechain and this one song.",
    `src/audio/theme.data.ts`); the house word is "Timechain".
-4. **"Web 5" vs "web 5"**: intro rule says lowercase; Pablo's line and the radio write "Web 5" /
-   "WEB5".
+4. **"Web 5" vs "web 5"**: **DECIDED 2026-11-27** (`DA` spellings): "web5" everywhere; the radio
+   stays "WEB5 FM". Fixed in `src/npc/data.ts`, `src/cinematic/script/lines.ts`, `ship.ts`.
 5. **Intro rule 6 vs the Vibe decision**: `docs/INTRO.md` rule 6 still says "never at outsiders";
    `CLAUDE.md` l.51 (2026-11-26) widened it to invented outsiders and whole professions. CLAUDE.md
    wins; INTRO.md should be updated.
@@ -654,16 +691,17 @@ How to change a line:
 
 ## 13 Open questions for Felix
 
-Felix answers the merged short list in `QUESTIONS.md`. Duplicates of SB §9 are dropped here:
-tone limits (SB Q19), ship's name (SB Q1), the Chinese member (SB Q7), Rudi Ransom (SB Q14), the
-chef (SB Q17). Writing-only questions:
+Felix answered the merged short list in `docs/DESIGN-QUESTIONS.md` on 2026-11-27 (`DA`).
+Answered questions are marked **DECIDED 2026-11-27**. Duplicates of SB §9 are dropped here: tone
+limits (SB Q19), ship's name (SB Q1), the Chinese member (SB Q7), Rudi Ransom (SB Q14), the chef
+(SB Q17). Writing-only questions:
 
-1. Pirate frame mappings (Time-Savings Bank = old empire's treasury, grey gentlemen = its tax
-   collectors, key and seal = a letter of marque you issue yourself), from the workflow brief:
-   yes?
+1. Pirate frame mappings. **DECIDED 2026-11-27:** yes, all three (§2.2).
 2. May lines mention the 1566 sack at all, and only as contrast ("they took silver, we brought a
-   mesh")?
-3. May real people (Gigi, Pablo, Jin) swear in fiction, with their release?
+   mesh")? (Slavery: **DECIDED 2026-11-27** that it is named; the wording in §2.4 waits for your
+   confirmation.)
+3. May real people (Gigi, Pablo, Jin) swear in fiction, with their release? (Tone: **DECIDED
+   2026-11-27** that Gigi and Pablo joke subtly and nobody jokes about individuals.)
 4. Avó Lurdes: a few Portuguese words allowed (obrigada, bolo), or strictly English?
-5. "web 5" spelling: lowercase everywhere, or "Web 5" in dialogue?
+5. Spelling. **DECIDED 2026-11-27:** "web5" and "NGU".
 6. The six inconsistencies in §12: which side wins in each?

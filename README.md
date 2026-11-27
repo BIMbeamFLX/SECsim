@@ -5,7 +5,7 @@
 A life simulator about the cohort: you land in Funchal, Gigi picks you up with a scooter, you
 move into a flat in the Old Town, and then you ship on Friday, walk on Monday and play table
 tennis in between. Along the way you pick up how Bitcoin, Nostr, napplets and mesh networks
-work. No violence. Cypherpunk pirates building web 5. A rap soundtrack is planned.
+work. No violence. Cypherpunk pirates building web5. A rap soundtrack is planned.
 
 ![Funchal marina on the orange scooter](docs/img/readme/harbour.jpg)
 

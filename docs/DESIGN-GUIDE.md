@@ -1,6 +1,7 @@
 # SEC Simulator: Visual Design Guide
 
-Draft, 2026-11-27. For agents and artists new to the project. Read with `CLAUDE.md` (binding),
+Draft, 2026-11-27; updated the same day to Felix's design answers (`CLAUDE.md`, "Design answers
+(Felix, 2026-11-27)", cited as `DA`). For agents and artists new to the project. Read with `CLAUDE.md` (binding),
 `docs/INTRO.md` section 6 (comic), `docs/ASSETS.md` (sources, licences) and
 `apps/web/src/config.ts` (budgets).
 
@@ -24,9 +25,9 @@ textures, **DECIDED**, `CLAUDE.md` l.34). One accent rules everything: Bitcoin o
 `#F7931A`, the colour of money you hold yourself, on the scooter, the goal beam, the seal stone
 and the HUD. The old world that wants your time and your money is grey: the grey office, the
 grey gentlemen, the Time-Savings Bank. The cohort are cypherpunk pirates (**DECIDED**,
-`CLAUDE.md` l.49): their port is an old cowork full of cables and screens, their ship flies a
-flag with no skull (two versions exist today, see §2.3; Felix picks one). Funny, crude, never
-violent.
+`CLAUDE.md` l.49): their port is an old cowork full of cables and screens, their ship *Zarco's Drift*
+flies the cohort's logo, a ship mark with no skull (**DECIDED**, `DA` flag, §2.3). Funny, crude,
+never violent.
 
 ### Three references by feel (no copying of assets, names, logos or layouts)
 
@@ -86,13 +87,15 @@ violent.
 | Scooter rider legs | `#27364f` | ESTABLISHED (`vehicles/index.ts`) | Rider limb stand-in |
 | Scooter rider arms / brand | `#f7931a` | ESTABLISHED (`vehicles/index.ts`, `vehicles/logo.ts`) | Orange |
 | Lock-in room | ink `#1b1510`, paper `#fbf6e9`, ok `#2f9e4f`, fail `#c0392b` | ESTABLISHED (`lockin/lockin.css`) | Demo Day room UI only |
-| Pirate flag, world | black cloth, orange Bitcoin B where a skull would be | ESTABLISHED (`world/layers/harbour/flag.ts:2,60`) | The ship's flag in the open world |
-| Pirate flag, intro and zine | orange, no skull | ESTABLISHED (`cinematic/art/insets.ts:32`, `cinematic/zine/pages.ts:82`, `docs/INTRO.md` s15, Z3) | Inconsistent with the world flag; Felix picks one (QUESTIONS.md) |
+| Pirate flag, world | black cloth, the cohort's logo (Sovereign Engineering ship mark) in orange `#f7931a` | DECIDED (`DA` flag, 2026-11-27), ESTABLISHED (`world/layers/harbour/flag.ts`, paths in `world/soveng-logo.ts`) | The ship's flag; the same mark on the cowork signs (`world/layers/landmarks/signs.ts`). The Bitcoin B may still appear at locations |
+| Pirate flag, intro and zine | orange, no skull | ESTABLISHED (`cinematic/art/insets.ts:32`, `cinematic/zine/pages.ts:82`, `docs/INTRO.md` s15, Z3) | Open: still the older flag; switch to the logo flag in an intro round |
 
 ### 2.4 Colour meaning (PROPOSAL, follows DECIDED red thread `CLAUDE.md` l.15)
 
+- **Canon colours win** (DECIDED, `DA` port dressing, 2026-11-27): roster figures keep their
+  canon colours, orange included, over every rule in this section.
 - **Orange = money and keys you hold yourself.** Scooter, seal stone, goal beam, collectibles
-  glow, the ship's B, sats in a minigame. One orange thing per frame should be the thing the
+  glow, the logo on the ship's flag, sats in a minigame. One orange thing per frame should be the thing the
   player acts on next.
 - **Grey = the old empire.** Grey gentlemen's suits, bowler hats and cigars, Time-Savings Bank
   signage, fake shitcoin booths. Desaturated, never orange. A grey thing in the colourful world
@@ -189,7 +192,7 @@ has no PBR set: generate the pattern ourselves (ASSETS.md gap list).
 - **Flats** (DECIDED, l.38): Old Town flat with inner courtyard; harbour flat by the sea with a
   roof terrace.
 
-### 5.4 Pirate port dressing (PROPOSAL, built on DECIDED lore `CLAUDE.md` l.49)
+### 5.4 Pirate port dressing (DECIDED `DA` port dressing, 2026-11-27; details PROPOSAL)
 
 Madeira was an Atlantic waypoint since the 15th century (found 1418/1419, settled from about
 1420 to 1425 under Zarco, Teixeira and Perestrelo, see SB H1-H2; sugar then wine trade; Columbus bought sugar there in 1478 and married
@@ -198,7 +201,7 @@ was sacked by French corsairs under Bertrand de Montluc in October 1566
 ([Elucidário Madeirense](https://elucidariomadeirense.pt/en/articles/3270)), and was linked to
 Lisbon by submarine telegraph on 26 September 1874 (Brazilian Submarine Telegraph Company,
 [Elucidário Madeirense](https://elucidariomadeirense.pt/en/articles/615); page 404 on 2026-11-27,
-see SB H10). Visual translation:
+see SB H10). Felix accepted the dressing in the cowork (2026-11-27). Visual translation:
 
 - **The cowork as the port:** a hand-painted voyage chart on the courtyard wall (W1 to W5 as
   islands of a sea chart; W6 a torn-off corner, **INTERNAL**: the torn piece shows the
@@ -207,9 +210,14 @@ see SB H10). Visual translation:
 - **Cable-station joke:** a brass "Telegraph 1874" plaque next to the cowork router; cables
   run from it like ship's rigging. The old cable is the first network on the island; the mesh is
   the next one.
-- **Letters of marque you issue yourself:** the seal stone (§8) stamps an orange wax seal on
+- **The cohort's logo:** the Sovereign Engineering ship mark from soveng.com on the ship's flag
+  and the cowork signs (DECIDED, `DA` flag). Drawn from vector paths in code, in the game palette.
+  Brand not public yet (`CLAUDE.md` Caution).
+- **The Bitcoin B at locations** (DECIDED, `DA` flag): may appear as a painted mark, a sticker or
+  a sign at places (for example the poncha board, the scooter), never instead of the logo flag.
+- **Letters of marque you issue yourself** (DECIDED, `DA` pirate pictures): the seal stone (§8) stamps an orange wax seal on
   each Demo Day certificate; a framed wall of them grows in the annex.
-- **The old empire's treasury:** the Time-Savings Bank branch is grey, glass and granite, the
+- **The old empire's treasury** (DECIDED, `DA` pirate pictures): the Time-Savings Bank branch is grey, glass and granite, the
   only building in the Old Town with no colour and no plants; its tax collectors (grey
   gentlemen) carry ledgers, not weapons.
 - **Never:** cannons that fire projectiles, swords, guns, skull-and-bones over people, a
@@ -252,15 +260,19 @@ see SB H10). Visual translation:
   Shadrach, Salt Monster, Farmer, handpacker, BitBlitBoi, Jin, Megatron (Megatron usable per l.56; GAME-DESIGN §10's
   "verify" is older; his canon model is a static, unrigged Meshy GLB). Gigi in his green suit
   (l.54).
-- **BitBlitBoi 3D approval (open, Felix):** his canon `publication` note approves 2D only ("3D
-  and additional views remain unapproved"), but his rigged 3D model is in the build
-  (`assets/models/roster/bitblitboi.glb`, on the quay in `npc/data.ts`). Felix confirms the 3D use. Pablo: no
-  likeness until his opt-in (placeholder `cast/cohort-flat/pablo.glb`).
-- **Diverse cohort** (l.50, Felix 2026-11-27), among them a Chinese woman, invented unless Felix
-  names a real opted-in person. Her name and role live in the lore bible as a PROPOSAL.
+- **BitBlitBoi 3D approval** (DECIDED, `DA`, 2026-11-27): he has approved his 3D model
+  (`assets/models/roster/bitblitboi.glb`, on the quay in `npc/data.ts`). Pablo: no likeness until
+  his opt-in (placeholder `cast/cohort-flat/pablo.glb`).
+- **Diverse cohort** (l.50, Felix 2026-11-27), among them a Chinese woman: Qiao Lan, "Bowline",
+  sailing master from Qingdao, invented, accepted (DECIDED, `DA` Qiao Lan); SB §4.10.
+- **The rest of the 21 and the captains** (DECIDED, `DA` the 21): from the 600 avatars and the
+  Street of SEC roster, each with opt-in.
+- **The barbecue chef** (DECIDED, `DA` chef): a new local Madeiran character. PROPOSAL (SB §4.18):
+  Zé Espetada, apron, rolled sleeves, a laurel sprig behind the ear, no orange; dressed as the
+  island's host and grill master, never as a folklore costume.
 - **Mapsky** (l.58): invented; today the stand-in `office_suit` (grey suit, glasses).
-- **Rudi Ransom** (l.55): invented, no real likeness. Visual details come from Felix; do not
-  design him yet (open question).
+- **Rudi Ransom** (l.55): invented, no real likeness. Nothing is designed until Felix delivers
+  details (DECIDED, `DA` Rudi, 2026-11-27).
 
 ### 6.2 Avatar style
 
@@ -271,7 +283,7 @@ see SB H10). Visual translation:
   (`uv run python -m tools.assets.own --check`).
 - **ESTABLISHED, the builder figure:** `assets/models/roster/builder-wrap.glb`, the player
   figure: the hood fabric pulled over the face as a wrap, only the eyes glow through one slit
-  (Felix, 2026-11-27, round 19b; built by `char_builder_wrap.py` on `builder.glb`, whose face
+  (**DECIDED**, Felix, 2026-11-27, round 19b; built by `char_builder_wrap.py` on `builder.glb`, whose face
   `char_fix_builder.py` repaired, eye glow 12). Heaviest figure: 15.3k triangles. Open: a light
   version (`docs/INTRO.md` end).
 - **ESTABLISHED, extras:** CC0 MakeHuman/Quaternius figures (`cast/workers-locals/*.glb`, crowd
@@ -282,7 +294,7 @@ see SB H10). Visual translation:
   belongs to money and the player's goal), except where Street of SEC canon gives orange (roster
   figures keep their canon look: BrainOrb's tricorn trim, Franchovy the orange fox), flat-ish albedo with baked AO, no photo textures.
 - **Faces (PROPOSAL):** readable at 5 m: big eyes, clear brows, mouth shapes for 3 visemes at
-  most. No uncanny realism. Eye glow is the builder's signature only.
+  most. No uncanny realism. Eye glow is the builder's signature only (inside the face wrap).
 
 ### 6.3 Diversity and cliché rules for the look (PROPOSAL, from DECIDED Vibe l.51 and l.50)
 
@@ -340,7 +352,7 @@ for the low tier (step 5 of the asset pipeline writes 512 px copies).
 | Skateboard, kick scooter, "gecko mode" climbing | DECIDED (l.41), not built | No trademarked hero names. Climbing is not flying |
 | Taxi (fast travel) | DECIDED soon (l.45), not built | PROPOSAL: Madeira-style yellow taxi with a blue stripe (ASSETS.md need), invented company name, low-poly |
 | Boats | ESTABLISHED in harbour (`world/layers/harbour/fleet.ts`, `boats.ts`) | Fishing boats, motorboat, dinghy from ASSETS.md; sailable boats later |
-| Pirate ship (three-master, 36 m) | DECIDED, in play from week 1 (l.55), replaces the yacht (l.18); ESTABLISHED `harbour/ship.ts` (Poly Haven Dutch Ship Medium or built from code) | Flag: black with the orange B in the world, orange without a skull in the intro and zine (Felix picks one). Working name *The Jolly Router* (`ship.ts:41`, not final). PROPOSAL: orange trim on the gunwale, water cannons as brass hoses |
+| Pirate ship *Zarco's Drift* (three-master, 36 m) | DECIDED, in play from week 1 (l.55), replaces the yacht (l.18); name DECIDED (`DA` ship, 2026-11-27); ESTABLISHED `harbour/ship.ts` (Poly Haven Dutch Ship Medium or built from code) | Flag: the cohort's logo in orange on black (`flag.ts`). DECIDED: repaired and pimped in the first weeks as missions (SB §3.3): it starts as a patched wreck and gains canvas, flag, stern grill, masthead antenna and dressing step by step. PROPOSAL: orange trim on the gunwale, water cannons as brass hoses, the plaque "ZARCO'S DRIFT · est. last Tuesday · now running web5.2" (`SHIP_PLAQUE`) |
 | Submarine | DECIDED, **INTERNAL** week 6 (l.55) | Old, still runs, balloon launch station inside. Do not show before W6 |
 | Drones, balloons | DECIDED as devices only, the player never flies (l.18, l.73) | Orange weather balloons (**INTERNAL** W6) |
 | No flying vehicle for the player, ever | DECIDED | |
@@ -512,6 +524,8 @@ Per-layer triangle shares (low / medium / high) for the layers an artist touches
 | Bitaxe collectible: real shape, no logo, card links to the official project page | Logo decal on the mesh, affiliate link |
 | Tourist extra with socks in sandals and a sunburn | A nationality signalled by costume or accent |
 | The Chinese cohort member dressed by her role, joking about her own running gag | Her standing next to the China device as its explainer |
+| The barbecue chef as the expert host at his grill | The chef as a folklore costume or the butt of a local joke |
+| The cohort's logo on the ship's flag and the cowork signs | Hotlinking the logo or showing it in public material before the brand is cleared |
 | Real 3D bedroom after the office, subtitles in `.hud-say` | Comic balloons or halftone over the island |
 | Igreja do Socorro from the OSM footprint, details after a CC photo, own textures | Photo of the church as a texture |
 | Night: emissive windows, moon rim on the figure | A new point light per lamp |
@@ -528,7 +542,8 @@ Per-layer triangle shares (low / medium / high) for the layers an artist touches
 3. **Licence:** CC0, CC BY 4.0 or self-built; source URL and author recorded in the manifest.
    Meshy only after Felix's yes.
 4. **People:** real person? Opt-in on Street of SEC confirmed? Celebrity likeness? (never)
-5. **Content:** no weapons, no violence, no real brand or logo, satire on invented targets only.
+5. **Content:** no weapons, no violence, no real brand or logo (exception: the cohort's own
+   logo, approved by Felix, `docs/ASSETS.md`), satire on invented targets only.
 6. **Look:** stylised, simple textures; palette per §2; orange only if it is money, key or goal.
 7. **Scale:** real-world metres; a 1.75 m figure next to it for the check.
 8. **Budget:** triangles and texture size per tier (§6.4, §12.3); one material where possible.
@@ -544,21 +559,23 @@ Per-layer triangle shares (low / medium / high) for the layers an artist touches
 
 ## 15 Open questions for Felix
 
-Felix answers the merged short list in `QUESTIONS.md`. Duplicates point to the master copy in
-SB §9: Q7 (Rudi) = SB Q14, Q8 (Chinese member) = SB Q7, Q9 (600 avatars) = SB Q12. Q3 also
-covers canon orange on roster figures (§6.2).
+Felix answered the merged short list in `docs/DESIGN-QUESTIONS.md` on 2026-11-27 (`DA`).
+Answered questions are marked **DECIDED 2026-11-27**. Duplicates point to the master copy in SB
+§9: Q7 (Rudi) = SB Q14, Q8 (Chinese member) = SB Q7, Q9 (600 avatars) = SB Q12.
 
 1. Fortaleza de São Tiago: paint it yellow-ochre as in reality (to be checked on photos) or keep
    the town palette?
-2. Pirate port dressing (§5.4: voyage chart, signal-flag bunting, telegraph plaque, framed
-   seals): yes, or which parts?
-3. Colour meaning (§2.4): orange only for money, keys and goal; grey only for the old empire.
-   Does Mapsky's grey-suit stand-in then clash with the grey gentlemen?
+2. Pirate port dressing (§5.4). **DECIDED 2026-11-27:** in, all parts.
+3. Colour meaning (§2.4). **DECIDED 2026-11-27:** canon colours of roster figures (orange
+   included) win. Still open: does Mapsky's grey-suit stand-in clash with the grey gentlemen?
 4. Character budgets per tier (§6.4) and the light builder figure: accept the numbers?
 5. Taxi look: Madeira-style yellow with a blue stripe, invented company name?
-6. Pirate ship trim and water cannons: orange gunwale trim and brass hoses, yes?
-7. Rudi Ransom's look: all details from you; nothing designed yet.
-8. The Chinese cohort member: an invented character, or a real opted-in person you will name?
-9. 600.wtf avatars: which of the 30 concepts may become cohort members (GAME-DESIGN §10 still
-   says "not usable"; `CLAUDE.md` l.61 says usable)?
+6. Pirate ship trim and water cannons: orange gunwale trim and brass hoses, yes? (Name and flag
+   **DECIDED 2026-11-27**: *Zarco's Drift*, the cohort's logo.)
+7. Rudi Ransom's look. **DECIDED 2026-11-27:** nothing is designed until you deliver details.
+8. The Chinese cohort member. **DECIDED 2026-11-27:** invented, Qiao Lan.
+9. 600.wtf avatars. **DECIDED 2026-11-27:** they and the roster fill the 21, with opt-in. Which
+   of the 30 concepts is still open.
 10. Radio ads on WEB5 FM: voiced, text only, or both?
+11. The barbecue chef's look and name (SB §4.18, proposal Zé Espetada).
+12. The intro inset and the zine still show the old orange flag: switch them to the logo flag?

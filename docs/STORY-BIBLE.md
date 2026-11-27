@@ -2,7 +2,8 @@
 
 Draft 2026-11-27, written for agents and artists who have never seen the project. Docs only.
 Source repo: `G:\Github\SECsim`, branch `feat/walkable-bay` (HEAD `dfb1e27`), read-only.
-`CLAUDE.md` wins over every other file, this one included.
+`CLAUDE.md` wins over every other file, this one included. Updated 2026-11-27 to Felix's
+answers to the design questions (`DA` below); §9 marks each answered question DECIDED.
 
 ## 0 How to read this file
 
@@ -22,7 +23,8 @@ name or public material (`docs/MESH-GAMEPLAY.md` §14 has a test for this).
 
 Paths: `C:` = `CLAUDE.md`. `src/` = `apps/web/src/`. `GD` = `docs/GAME-DESIGN.md`. `DD` =
 `docs/DEMO-DAY.md`. `MG` = `docs/MESH-GAMEPLAY.md`. `FH` = the round 26 first-hour audit
-(`scratchpad\r26\FIRST-HOUR.md`, not in the repo).
+(`scratchpad\r26\FIRST-HOUR.md`, not in the repo). `DA` = the bullet "Design answers (Felix,
+2026-11-27)" in `CLAUDE.md`, cited by its topic (for example `DA` ship).
 
 ### 0.1 Hard rules (DECIDED unless a rule says otherwise)
 
@@ -45,11 +47,14 @@ Paths: `C:` = `CLAUDE.md`. `src/` = `apps/web/src/`. `GD` = `docs/GAME-DESIGN.md
 8. **Satire hits invented targets** (C:48): fictional banks, tokens and projects only.
 9. **English everywhere** (C:86). Say "Timechain", never "blockchain". Never call Bitcoin
    "crypto".
-10. **Vibe** (C:51): San Andreas, rude, crude and self-ironic. Claude's reading of where it
-    stops (not yet confirmed by Felix): punch at what people do and sell, not at who they are.
-    No jokes on ethnicity, indigenous peoples, minorities, religion, disability, gender or
-    sexuality. No slurs, no real private persons. Clichés about behaviour are fine, the way a
-    group tells them about itself.
+10. **Vibe** (C:51): San Andreas, rude, crude and self-ironic. **[DECIDED]** (`DA` tone,
+    2026-11-27): never jokes about individuals; cliché jokes and puns are welcome; Gigi and
+    Pablo lead the cohort and joke, but subtly. Claude's reading of the rest (not yet confirmed):
+    punch at what people do and sell, not at who they are. No jokes on ethnicity, indigenous
+    peoples, minorities, religion, disability, gender or sexuality. No slurs, no real private
+    persons. Clichés about behaviour are fine, the way a group tells them about itself.
+11. **House spellings** [DECIDED] (`DA` spellings, 2026-11-27): "web5" (one word) and "NGU".
+    `apps/web/tests/canon.test.ts` keeps "web 5" and "number go up" out of `src/`.
 
 ---
 
@@ -97,10 +102,15 @@ material out of Mapsky's mouth. Rule **[PROPOSAL]**: the captaincies and sugar b
 talk and the Builder notebook. Only Felix's talk tells them in full. Other scenes may point at
 them in one line.
 
-**Tone line [PROPOSAL, F]:** H3 (enslaved labour) and H7 (the 1617 abductions) are never joke
-material. They appear at most as one plain sentence in the notebook or in Felix's talk. H5 (the
-1566 sack) is not re-enacted. The game uses it only as the counter-example of what this crew is
-not.
+**Dark history [DECIDED]** (`DA` dark history, 2026-11-27): there were slaves on Madeira once
+(H3). Felix's framing: today the time thieves keep that servitude out of sight through
+inflation. **Claude's reading for the text [PROPOSAL, F, to be confirmed]:** real historical
+slavery is stated plainly and seriously, in one sentence, never joked about and never equated
+one-to-one with inflation. The bridge is the empire's method, not the victims' suffering: "The
+empire learned to take without chains." H7 (the 1617 abductions) is handled the same way. H5
+(the 1566 sack) is not re-enacted; the game uses it only as the counter-example of what this
+crew is not. Where it appears: one plain notebook sentence and Felix's talk; the bridge line at
+most once in the main path (proposal: Shadrach, W1).
 
 ### 1.2 From history to myth
 
@@ -123,9 +133,9 @@ the cohort tells itself, and where the player meets it.
 
 | Symbol | Status | Description |
 | --- | --- | --- |
-| **The flag** | **[BUILT, inconsistent]** two flags exist today | (a) Intro and zine flag: orange, **no skull** (`src/cinematic/art/insets.ts:32`, `src/cinematic/zine/pages.ts:82`, `docs/INTRO.md` s15, Z3); in the zine one small boat among many flies it. (b) World flag: black cloth with an orange Bitcoin B (`src/world/layers/harbour/flag.ts:2,60`). Orange is `--ui-orange #f7931a` (`src/ui/hud.css`). Which one wins is Felix's call (§9 Q2). Never bones or weapons. |
-| **The ship** | **[DECIDED]** pirate ship in play from week 1, replaces the yacht (C:18, C:55) · **[BUILT]** three-master at the marina mole (`src/world/layers/harbour/ship.ts`) | **[BUILT]** working name *The Jolly Router* (`ship.ts:41` plaque "THE JOLLY ROUTER · est. last Tuesday · now running Web 5.2", `src/mesh/lines.data.ts:336`); [F] not final, `ship.ts:40` says "Felix decides". Alternatives [PROPOSAL]: *Vinho da Roda*, *Round Voyage*, *Zarco's Drift*, *Unclaimed*, *The Second Copy*. |
-| **Letter of marque** | **[PROPOSAL]** built on the decided seal stone | Historically a government licence to raid. The crew's version is **issued by yourself**: your seal. Nobody signs it for you. Line: "A letter of marque, signed by nobody but you. The old empire hated those." |
+| **The flag** | **[DECIDED]** (`DA` flag, 2026-11-27) · **[BUILT]** world flag | The cohort's logo, the Sovereign Engineering mark from soveng.com (a ship from the bow, two sails, a pennant, a bolt in the hull, a ring and two wave bars), in orange `#f7931a` on black cloth (`src/world/layers/harbour/flag.ts`, paths in `src/world/soveng-logo.ts`). The same mark hangs on the cowork signs. The Bitcoin B may still appear at locations. Open: the intro inset and the zine still show the older orange flag without a skull (`src/cinematic/art/insets.ts:32`, `src/cinematic/zine/pages.ts:82`). The brand is not public yet (C: Caution). Never bones or weapons. |
+| **The ship** | **[DECIDED]** pirate ship in play from week 1, replaces the yacht (C:18, C:55); name **Zarco's Drift** (`DA` ship, 2026-11-27) · **[BUILT]** three-master at the marina mole (`src/world/layers/harbour/ship.ts`) | Plaque "ZARCO'S DRIFT · est. last Tuesday · now running web5.2" (`ship.ts`, `SHIP_PLAQUE`), hull name in `src/mesh/lines.data.ts`. The name ties to H1: the crew drifted here like Zarco. **[DECIDED]** it is repaired and pimped in the first weeks, and those repairs are missions (§3.3). |
+| **Letter of marque** | **[DECIDED]** (`DA` pirate pictures, 2026-11-27) built on the decided seal stone | Historically a government licence to raid. The crew's version is **issued by yourself**: your seal. Nobody signs it for you. Line: "A letter of marque, signed by nobody but you. The old empire hated those." |
 | **The seal stone** | **[DECIDED]** Felix, 2026-11-26 (C:43) | A stone engraved on the outside with "600 000 000 000" and "www.600.wtf". The stamp face on the other side carries the key pattern the player rolled with the die. "Never lend the stone." It is the player's letter of marque. |
 | **The pirate code** | Lines 1-3 **[CANON]** wording (paraphrased from `canon-lore.json`); lines 4-5 and the list itself **[PROPOSAL]** | Painted on the courtyard wall, five lines: 1. Raid systems, never people. 2. Bring the cargo back to the commons. 3. No captain owns the street. 4. Your seal, your word: sign what you say. 5. Keep a copy. |
 | **Codes** | **[PROPOSAL]** | The crew's slang. "gm" works at any hour [BUILT, intro `s11b`]. "Ours." [BUILT, `s15`] answers "Whose is that?". "Fair winds" ends a Demo Day [BUILT as design, `DD` §7]. "Arr" only on the result card [BUILT as design, `DD` §7.10]. Flag signal: an orange flag on a roof means "node here". |
@@ -139,7 +149,9 @@ were introduced in the intro (C:43). The zine's field guide says it outright [BU
 page are "They 'save' your time.", "They print more money.", "They read your postcards." and
 "They hold the off switch."
 
-**[PROPOSAL]** The pirate reading:
+**[DECIDED]** (`DA` pirate pictures, 2026-11-27) The pirate reading: the bank is the treasury,
+the grey gentlemen are its tax collectors, the seal stone is a self-issued letter of marque. The
+details below stay [PROPOSAL].
 
 - **The Time-Savings Bank is the old empire's treasury.** It does not conquer. It "saves" for
   you, prints for itself and keeps the only ledger. Its branch numbers come from the intro
@@ -236,14 +248,33 @@ no single power controls them.*
   You cannot sail it yet (`README.md` status).
 - **[BUILT as design]** The best mesh station in the fleet, with a 25 m mast and a generator
   (`docs/MESH-BALLOONS.md`). Stage 3 of the mesh puts its mast to work as a moving node (`MG` §6).
-- **[PROPOSAL]** Running joke: the ship sails from week 1 (C:55), but badly: it circles the bay,
-  takes the wrong tack, and LGTM steers it into the same buoy twice ("We build web 5 on a ship
+- **[DECIDED]** (`DA` ship, 2026-11-27) Name: **Zarco's Drift**. The ship must first be repaired
+  and pimped in the first weeks, and those repairs are missions.
+- **[PROPOSAL]** Running joke: once patched, the ship sails, but badly: it circles the bay,
+  takes the wrong tack, and LGTM steers it into the same buoy twice ("We build web5 on a ship
   that only turns left."). The only crew member who can actually sail is Qiao Lan (§4.10); with
   her at the helm it goes straight. W5 (stage 3) is the first **long** voyage along the coast,
   not the first departure. Vinho da roda is the ship's motto: what comes back from the round
   voyage is better.
 - **[PROPOSAL]** On deck: one water cannon per side (the W5 barbecue minigame, `GD` §11), a
-  hammock row, a galley grill, a mast with an orange flag and an antenna.
+  hammock row, a galley grill, a mast with the cohort's flag and an antenna.
+
+**Repair and pimp missions [PROPOSAL, F].** Each is short (C:45), never blocks progress on a
+lesson (C:40) and teaches its week by doing. The ship is a wreck at the mole when the player
+arrives ("Is that a pirate ship?" "Ours." "It floats?" "Mostly.").
+
+| # | Week | Mission | What the player does | Principle, everyday picture |
+| --- | --- | --- | --- | --- |
+| R1 | W1 | **Bilge Day** | Pump the hull dry with a hand pump (rhythm minigame, solves itself after a while); Honeybadger finds the old generator | none (warm-up, no lesson) |
+| R2 | W1 | **Whose Boat?** | A grey "repossessed" tag of the Time-Savings Bank hangs on the gangway. The crew signs the new log with their seal stones; the tag gets "Unclaimed." | Your seal is your letter of marque; signing |
+| R3 | W1-W2 | **New Canvas** | Buy sailcloth and rope at the chandlery and the Market Hall; pay in sats; a change mistake feeds Senhor Miner's chain | Money you hold yourself |
+| R4 | W2 | **Hoist the Colours** | Paint the logo flag with Franchovy and hoist it; the harbour board refuses to list the name, so the crew posts the name as signed notes on many boards | Your key is your name; many relays |
+| R5 | W3 | **Galley Upgrade** | Fit the grill at the stern with the barbecue chef (§4.18); the galley order list runs as a small napplet in the crew's host | A borrowed sail: an app that borrows your identity |
+| R6 | W4 | **Masthead Node** | Haul an antenna up the 25 m mast; Qiao Lan ties it off with the netting knot | The ship becomes a mesh station (`MG` §6) |
+| R7 | W4-W5 | **Pimp My Ship** | Optional dressing: water cannons (the W5 barbecue), hammocks, orange trim, the "est. last Tuesday" plaque, the log desk | none (fun, collectible-style) |
+
+After R4 the ship sails the bay, badly; W5 is the first long voyage (§5.5). R5 wording follows
+the live NIP-5D and NAP read (C global rules), like every W3 line.
 
 ---
 
@@ -265,7 +296,8 @@ are proposals. Gigi's lines need his release, always.
 | Honeybadger, Salt Monster, Farmer, handpacker, SECrab | roster nyms | roster (C:56) | rigged GLBs (SECrab static) |
 | Megatron | roster nym | usable (C:56); `GD` §10's "verify against live roster" is older | canon model is a **static, unrigged** Meshy GLB |
 | Mapsky | invented (C:58) | not needed | stand-in `office_suit` |
-| **Qiao Lan** | **invented [PROPOSAL]** | not needed unless Felix names a real opted-in person | none yet |
+| **Qiao Lan** | invented, **[DECIDED]** accepted (`DA` Qiao Lan, 2026-11-27) | not needed | none yet |
+| **The barbecue chef** | invented local (Madeiran); **[DECIDED]** that he exists (`DA` chef); sheet §4.18 [PROPOSAL] | not needed | none yet |
 | Rudi Ransom | invented (C:55), INTERNAL | not needed | none |
 | Avó Lurdes, Racoodni, the cat, locals | invented | not needed | partly cast figures |
 | 600 avatars | Felix's art (C:61); many show real handles | **each real person needs opt-in** | concepts in the `create-600billion-characters` skill |
@@ -287,6 +319,7 @@ person's mouth without their release (from WG).
 - **Want [PROPOSAL]:** every newcomer leaves able to explain one idea in one sentence.
 - **Flaw [PROPOSAL]:** a terrible navigator ("You drive, I navigate. I am a terrible navigator.
   That is why we have maps.", `GD` §3). His node at 87 % sync matters more than his luggage.
+- **Tone [DECIDED]** (`DA` tone): Gigi leads the cohort and jokes, but subtly.
 - **Running gags:** "gm" at every hour [BUILT, `src/npc/data.ts`]. The node that never falls off
   anything: "Priorities." (`GD` §8). The npub sign three metres wide.
 - **Relationships:** the player's first friend; Pablo's co-host; teases Mapsky gently ("Can I run
@@ -312,7 +345,8 @@ person's mouth without their release (from WG).
   authority. Me." [BUILT, `npc/data.ts`]
 - **Voice:**
   - "Need a quick answer? Ask me. Need a 40-minute answer? Ask literally anyone else." [BUILT]
-  - "Web 3 was a token. Web 4 was a waitlist. Web 5 is whatever works when the Wi-Fi dies." [BUILT]
+  - "web3 was a token. web4 was a waitlist. web5 is whatever works when the Wi-Fi dies." [BUILT]
+- **Tone [DECIDED]** (`DA` tone): Pablo leads the cohort and jokes, but subtly.
 - **Rule:** keep his lines generic until Felix confirms his opt-in. No real biography. Want and
   flaw apply to the placeholder only; replace them when Pablo opts in.
 
@@ -354,10 +388,11 @@ person's mouth without their release (from WG).
 - **Look:** transparent orb, visible brain, one eye, black eyepatch, tricorn with orange trim
   (canon `visualAnchors`).
 
-### 4.5 Franchovy, the chef
+### 4.5 Franchovy, the flat's cook
 
-- **Status:** flatmate, Old Town (C:57). Opt-in: roster. The barbecue chef is an assumption until
-  Felix confirms (C:59).
+- **Status:** flatmate, Old Town (C:57). Opt-in: roster. **[DECIDED]** (`DA` chef, 2026-11-27):
+  he is **not** the barbecue chef; that is a new local character (§4.18). Franchovy cooks in the
+  flat and helps at the grill.
 - **Role:** cooks, takes notes by hand, doubts every LLM. Canon: half Japanese, half European;
   orange fox in a white T-shirt and tricorn; Minecraft addict.
 - **Want [PROPOSAL]:** one barbecue where the headcount is right.
@@ -371,9 +406,8 @@ person's mouth without their release (from WG).
 ### 4.6 BitBlitBoi, the debugger
 
 - **Status:** flatmate, harbour (C:57). Opt-in: roster (canon publication note: 2D approved; "3D
-  and additional views remain unapproved"). [F] His rigged 3D model is already in the build
-  (`assets/models/roster/bitblitboi.glb`, on the quay in `src/npc/data.ts`); canon approves 2D
-  only, so Felix confirms the 3D use.
+  and additional views remain unapproved"). **[DECIDED]** (`DA`, 2026-11-27): BitBlitBoi has
+  approved his 3D model (`assets/models/roster/bitblitboi.glb`, on the quay in `src/npc/data.ts`).
 - **Role:** the "why" hint tier and "Bit, do it" (`DD` §5). Tests every spell twice.
 - **Want [PROPOSAL]:** find the smallest change that makes it work.
 - **Flaw:** two runs minimum, even for a sandwich.
@@ -433,24 +467,25 @@ person's mouth without their release (from WG).
 - **Pirate role [PROPOSAL]:** he wants to be the crew's chart room and its only chart. Arc: by
   W5 he keeps a paper copy "for the ship". He never fully admits it.
 
-### 4.10 Qiao Lan, sailing master (NEW, PROPOSAL)
+### 4.10 Qiao Lan, sailing master
 
 **[DECIDED]** that she exists: "among them is a Chinese woman" (Felix, 2026-11-27, C:50).
-**[PROPOSAL]** everything below: the name, the role and the details. She is invented, unless
-Felix names a real, opted-in person, who would then replace this sheet.
+**[DECIDED]** (`DA` Qiao Lan, 2026-11-27): Qiao Lan, "Bowline", from Qingdao, sailing master,
+keeper of the log, is accepted; she used to design the Time-Savings Bank's **wallet** (there is
+no "bank app"); she is captain in week 4. The details below stay [PROPOSAL] unless a line says
+otherwise.
 
 - **Name:** Qiao Lan (family name Qiao, given name Lan). Cohort handle: **Bowline**.
-  [F] Felix checks the name.
 - **From:** Qingdao, a sailing city on the Yellow Sea (it hosted the 2008 Olympic sailing
   events). She grew up racing dinghies.
-- **Day job before the drift:** UX designer for the app of the **Time-Savings Bank**, the old
-  empire's international treasury from the intro (C:43). Not Banco Lentíssimo, which is the slow
-  island bank, and not a bank of any country. She designed its "Are you sure?" dialog and has
-  regretted it since. Her drift story: "I made
-  people ask permission to see their own money. 400 million times a day. Then I quit."
+- **Day job before the drift:** designer of the **wallet** of the **Time-Savings Bank** (there is
+  no "bank app", `DA` Qiao Lan), the old empire's international treasury from the intro (C:43).
+  Not Banco Lentíssimo, which is the slow island bank, and not a bank of any country. She
+  designed the wallet's "Are you sure?" dialog and has regretted it since. Her drift story: "I
+  made people ask permission to see their own money. 400 million times a day. Then I quit."
 - **Role in the crew:**
   1. **Sailing master.** She is the only member of a "pirate" cohort who can actually sail. The
-     ship sails from W1 (C:55), badly whenever she is not at the helm. She takes it on its first
+     ship is repaired in the first weeks (§3.3), then sails badly whenever she is not at the helm. She takes it on its first
      long voyage in W5 (stage 3) and teaches the player the helm.
   2. **Wallet and interface designer.** Her Demo Day projects make the week's principle usable by
      a grandmother.
@@ -477,7 +512,7 @@ Felix names a real, opted-in person, who would then replace this sheet.
       The rope just carries it." (address and transport)
   - **"Knots, not nodes."** She corrects people who say one when they mean the other, and in W4
     has to admit it is both.
-  - **The log.** "Log, day 3. The crew owns a ship. The ship only turns left. Morale: web 5."
+  - **The log.** "Log, day 3. The crew owns a ship. The ship only turns left. Morale: web5."
     Her log entries can serve as the Daily Digest headline.
   - **LGTM knots.** Anything LGTM ties falls open. Her verdict: "LGTM knot. Looks good. Holds
     nothing."
@@ -487,8 +522,8 @@ Felix names a real, opted-in person, who would then replace this sheet.
   - Mapsky: both are navigators. She keeps her own paper charts, which irritates him. Her line:
     "One chart is a single point of failure. I carry three." By W5 she trades him a chart for a
     tile server's worth of pride.
-  - Franchovy: galley rivalry. He wants to grill on deck, she forbids open fire near the sails,
-    and they settle on the grill at the stern.
+  - Franchovy and the barbecue chef (§4.18): galley rivalry. They want to grill on deck, she
+    forbids open fire near the sails, and they settle on the grill at the stern (mission R5).
   - Gigi: he is the terrible navigator, she navigates.
   - Avó Lurdes: two women who have run networks without asking anyone. Lurdes feeds her cake.
 - **Voice:** dry, exact, short. Sailing words used plainly (helm, berth, windward). Deadpan.
@@ -497,9 +532,9 @@ Felix names a real, opted-in person, who would then replace this sheet.
   - "You call it a pirate ship. I call it a boat nobody here can sail. Hand me the helm."
 - **Where she appears:** Monday Walks (knot of the week), the W2 barbecue at the Lido, the ship at
   the marina as her base. Proposal: she lives aboard, which gives the ship a resident and a light
-  in the cabin at night. W5 stage 3 as sailing master on the first long voyage. Captain of one week (proposal: W4, see
-  §4.15). Demo Day projects: W1 "a coffee wallet with one button", W3 "a napplet my grandmother
-  can open".
+  in the cabin at night. W5 stage 3 as sailing master on the first long voyage. Captain of week 4
+  [DECIDED, `DA` Qiao Lan] (§4.15). Demo Day projects: W1 "a coffee wallet with one button", W3
+  "a napplet my grandmother can open".
 - **Guardrails (binding for every writer, [PROPOSAL] until Felix confirms):**
   - **Never the butt of the China device storyline, and never its default explainer** (C:50). When
     the parcel arrives, BitBlitBoi, Shadrach and LGTM carry the lines. She gets at most one line,
@@ -578,14 +613,16 @@ Meshy GLB.
   There is no single fixed Captain character. The player becomes captain in week 6.
 - **[BUILT as design]** The captain does logistics, not ideas: "Demo Day Friday at two. Bring
   adapters." (`DD` §2). The W1 captain is a "she" with a known key pattern (`DD` §4.2).
+- **[DECIDED]** (`DA` the 21, 2026-11-27): the captains and the rest of the 21 come from the 600
+  avatars and the Street of SEC roster, each with opt-in.
 - **[PROPOSAL]** Captain slate for Felix to fill or change:
 
 | Week | Captain (proposal) | Why |
 | --- | --- | --- |
-| W1 | an open roster slot, female per `DD` (for example a 600 avatar with opt-in, or Felix's choice) | Her signed orders are the KEY puzzle. Not Qiao Lan (§4.10). |
+| W1 | an open slot, female per `DD`: a 600 avatar or a roster figure with opt-in | Her signed orders are the KEY puzzle. Not Qiao Lan (§4.10). |
 | W2 | handpacker | Nostr roamer; relays |
 | W3 | BitBlitBoi or Honeybadger | Tools and hosts |
-| W4 | Qiao Lan | Mesh as a net of knots; "Let the signal out"; the peaks |
+| W4 | Qiao Lan **[DECIDED]** (`DA` Qiao Lan) | Mesh as a net of knots; "Let the signal out"; the peaks |
 | W5 | Jin is an organiser, not a participant, so: Farmer or Salt Monster | Island, coast, water |
 | W6 | **the player** [DECIDED] | INTERNAL finale |
 
@@ -600,9 +637,10 @@ Meshy GLB.
   avatar in the style of www.600.wtf. Felix wrote those characters, and the
   `create-600billion-characters` skill holds 30 full-body concepts. Avatars of real people still
   need their opt-in.
-- **[PROPOSAL]** Use 600 avatars to fill the cohort up to 21, after opt-in, one at a time. Until
-  then, fill the courtyard with roster figures and unnamed silhouettes (Demo Day already uses "21
-  flat comic silhouettes", `DD` §7).
+- **[DECIDED]** (`DA` the 21, 2026-11-27): the rest of the 21 and the captains come from the 600
+  avatars and the Street of SEC roster, each with opt-in. No further invented cohort members.
+  Until each opt-in arrives, fill the courtyard with roster figures and unnamed silhouettes (Demo
+  Day already uses "21 flat comic silhouettes", `DD` §7).
 - **[BUILT]** Extras and locals come from `src/npc/cast.ts` (fisherman, market woman, elderly
   lady in black, tourist in a straw hat, waiter, jogger) and `src/npc/passersby.ts`.
 - **Tourist behaviour clichés** are allowed and light (C:51): a towel on the sunbed at 6 am,
@@ -627,11 +665,47 @@ Meshy GLB.
   decrypts and checks the firmware, and inside are the data for the meeting with the submarine.
 - Throughout weeks 1 to 5 the player keeps receiving cryptic messages from him that hint toward
   week 6.
-- **Further details come from Felix. This bible invents nothing about him.** His questions are in
-  §9.
+- **Further details come from Felix. This bible invents nothing about him** ([DECIDED], `DA`
+  Rudi, 2026-11-27). His questions are in §9. The W5 submarine photo is dropped as a spoiler.
 
 The joke is the gadget and the supply chain, never Chinese people: no accents, no caricature,
 no fake broken English, no real brand (C:55).
+
+### 4.18 Zé Espetada, the barbecue chef (NEW, PROPOSAL)
+
+**[DECIDED]** (`DA` chef, 2026-11-27): the barbecue chef is a new character, a local Madeiran.
+Everything below is **[PROPOSAL, F]**: Felix checks name, role and voice.
+
+- **Name:** José Freitas, called **Zé Espetada** by the whole lane after the dish he is proud of
+  (espetada: beef on bay-laurel skewers over a wood fire). The nickname is the pun; he chose it.
+  Invented, no real person.
+- **Role:** runs both barbecues: Monday after the Walk (outdoors, wherever the Walk ends) and
+  Friday after Demo Day in the covered courtyard (C:39, C:53). Owns the grill, the fire and the
+  headcount. Franchovy is his sous-chef and his favourite argument partner.
+- **Food (real, named right):** espetada on laurel sticks, bolo do caco with garlic butter, milho
+  frito, lapas (limpets) with lemon, passion-fruit poncha for those who earned it. Portuguese
+  only for dish names and a greeting; never phonetic accent spelling.
+- **Want:** 21 plates, nobody hungry, nobody late. **Flaw:** refuses every app; the order list is
+  a row of notches on a laurel stick, and it is always right.
+- **Running gags:** "Smoke on the hill means food": his grill smoke is the oldest broadcast on
+  the island, and the cohort's mesh keeps losing to it. He takes "cash, sats or a story; no
+  cards: the card machine takes a cut and a week" (the red thread, C:15). Every new gadget gets
+  one look and one question: "Does it cook?"
+- **Relationships:** Franchovy (two doubters, one of models and one of apps; they agree on salt);
+  Avó Lurdes (she sends cake, he sends skewers: the lane's real network); Qiao Lan (the stern
+  grill treaty, R5); FLX600 (Zé never laughs at his timing, which makes it worse).
+- **Voice:** warm, dry, few words, the island's host. Jokes about the job (fire, smoke, laurel,
+  the tally stick), never about being Madeiran.
+  - "Laurel stick, salt, fire. Version one. Never needed an update."
+  - "You want the recipe? Watch me. Then it is yours. Nobody can take it back."
+  - "Smoke on the hill means food. Oldest network on the island."
+- **Guardrails:** he is the expert and the host, never the comic local. No "lazy island", no
+  "poor local", no tourist-trap jokes about him; the tourist clichés belong to tourists (C:51).
+  His island knowledge is respected and right. Look: apron, rolled sleeves, a laurel sprig behind
+  the ear; no orange (orange is money and keys). Model: none yet; a cast figure or a 600-style
+  avatar later.
+- **Appears:** every barbecue; the R5 galley mission; a skewer stand near the Market Hall in the
+  open world.
 
 ---
 
@@ -663,7 +737,7 @@ no fake broken English, no real brand (C:55).
 | Principle, everyday picture | Your own key opens your box; a book everyone keeps a copy of; coins nobody can reprint ("Printing money bakes no pizza. It just cuts your slice thinner.", intro `s13`) | [BUILT as design] `DD` §4, intro |
 | Pirate frame | Your seal is your letter of marque. Nobody issues it, so nobody can revoke it. | [PROPOSAL] |
 | Monday Walk | Levada above Monte. The Levada Channel lesson: Lightning as water between terraces (Farmer hosts) | [BUILT as design] `GD` §7; host [PROPOSAL] |
-| Barbecue | Mountain-bike downhill from Monte; Franchovy at the grill names the demo idea ("What if the machine brewed only for honest coins?") | `GD` §6, `DD` §2 |
+| Barbecue | Mountain-bike downhill from Monte; Zé at the grill (§4.18); Franchovy names the demo idea ("What if the machine brewed only for honest coins?") | `GD` §6, `DD` §2 |
 | Talks (Tue) | Mapsky's pitch "MAPSKY. One map." [BUILT, `talks/mapsky.data.ts`]; BrainOrb "Everyone's AI setup" with LGTM (`DD` §2); optional: Felix's "History of Maps" (`docs/HISTORY-OF-MAPS-TALK.md`) | built / design |
 | Mesh stage | Cowork scale. The pocket radio is won at table tennis [BUILT, collectible `meshtastic`]. One lonely antenna on the roof: "It talks. Nobody answers. Relatable." First Light (four places on the Bay channel) [BUILT] | `MG` §7, §15 |
 | Demo Day room | "Proof of Coffee": KEY, LEDGER, COINS, then Brew | [BUILT] `src/lockin/rooms/w1.ts`, `DD` §4 |
@@ -731,7 +805,7 @@ no fake broken English, no real brand (C:55).
 | Talks | `«open»` (proposal: Jin on "culture not cult" and many small lights) | [PROPOSAL] |
 | Mesh stage | Stage 3: boat and pirate ship (M7 "The Seagull Has Root"), M8 "Reach the Ship, Not the Berth"; Friday: the internet plug is pulled, one orange **test balloon** lights every string and drifts off ("test balloon", one line, explains nothing) | `MG` §8, §14 |
 | Demo Day room | "Unplug the internet" (the unplugging is an assumption, C Assumptions) | `DD` §8 |
-| Cryptic message | A photo of a submarine tower in a bay. Text `«FELIX»` | `GD` §14 · [PROPOSAL, spoiler risk, F]: it shows the W6 vehicle in W5; Rudi-adjacent, so text and image are Felix's call |
+| Cryptic message | Text `«FELIX»`. The submarine-tower photo is **dropped** as a spoiler | [DECIDED] `DA` Rudi, 2026-11-27 |
 | INTERNAL | The 2.4 GHz sender fails its gate; the parcel from Rudi Ransom arrives; it works, and nobody can read it. The week ends on the question "Do we trust a box we cannot read?" | C:55 |
 | Emotional beat | Trust and doubt. The first long voyage, Qiao Lan at the helm and the crew on deck; later, a separate scene, the parcel nobody can read. Staging per §4.10 guardrails: the parcel scene opens with the whole crew, and Qiao Lan is not the first speaker. | [PROPOSAL] |
 | Open world | The ship sails the coast; Racoodni returns the 21 balls | design |
@@ -759,7 +833,7 @@ are [PROPOSAL].
 | 1:15 to 1:30 | Move-in, about 12 s: key ("Self-custody starts at home." [BUILT]), BrainOrb, Gigi | "Drop anchor. Everybody ashore. That's mostly me." [BUILT, `objectives/data.ts`] |
 | 1:30 to 2:30 | Walk to the cowork behind Gigi (scooter stays) | The pirate code on the courtyard wall, shown, not read out |
 | 2:30 to 2:45 | Pablo, two lines, then he asks for a match | "Every week a new captain. This week: not you. Yet." [BUILT] |
-| 2:45 to ~6:00 | Welcome match: first to 7, win by 2 [BUILT, `src/minigames/pingpong/logic.ts:51`], must be won; `FH` proposes first to 5 for this match [PROPOSAL, needs a code change]; after the third loss LGTM "wins" it for you. The lobby card exists (`pingpong/view.ts:376`) | Commentary from FLX600 (bad timing) [BUILT pool] |
+| 2:45 to ~6:00 | Welcome match: played to 3 [DECIDED, `DA` match, 2026-11-27; the code still says first to 7 win by 2, `src/minigames/pingpong/logic.ts:51`, round 26 changes it], must be won; after the third loss LGTM "wins" it for you. The lobby card exists (`pingpong/view.ts:376`) | Commentary from FLX600 (bad timing) [BUILT pool] |
 | ~6:00 | Reward: the pocket radio; taxi unlocked ("Winners take taxis." [PROPOSAL, `FH` §4]) | The radio is "the crew's first cannon. It fires gm." [PROPOSAL] |
 | 6:30 to ~10:00 | Mapsky's pitch (W1) | — |
 | ~10:00 to ~30:00 | Lock-in W1 "Proof of Coffee": words get explained here (`FH` §5) | The grey gentleman packs up: "We will be back. With a better offer." [BUILT as design] |
@@ -822,7 +896,8 @@ tested that" as a good answer. `DD` §8: no lock-in room in W6.
   `src/mesh/lines.data.ts`, `src/lockin/rooms/w1.ts`. Tests lint banned words
   (`apps/web/tests/objectives.test.ts`) and combat words.
 - **Colour language:** orange `#f7931a` is your own time and money (`src/ui/hud.css`
-  `--ui-orange`); roster figures keep their canon orange (tricorn trim, Franchovy the fox). Grey is the old empire. Purple appears with Nostr (zine Z5). After the office,
+  `--ui-orange`); roster figures keep their canon colours, orange included (tricorn trim,
+  Franchovy the fox): canon colours win over palette rules [DECIDED, `DA` port dressing]. Grey is the old empire. Purple appears with Nostr (zine Z5). After the office,
   everything is real 3D in the game look; the comic treatment belongs to chapter 1 only (C:43).
 - **Pirate look, non-military** (canon `visualAnchors`): tricorns with orange trim, eyepatches,
   sashes with circuit patterns, rope, lanterns, antennas instead of muskets, water cannons
@@ -840,35 +915,39 @@ tested that" as a good answer. `DD` §8: no lock-in room in W6.
 
 ## 9 Open story questions for Felix
 
-The short list Felix answers is `QUESTIONS.md` (at most 15, with Claude's recommended answers).
-This section keeps the full detail; DG §15 and WG §13 point here.
+The short list Felix answered is `docs/DESIGN-QUESTIONS.md`. His answers of 2026-11-27 are in
+`CLAUDE.md` ("Design answers", `DA`). Answered questions are marked **DECIDED 2026-11-27**; the
+rest stay open. DG §15 and WG §13 point here.
 
-1. **The ship's name:** keep the working name *The Jolly Router* (`ship.ts:41`,
-   `mesh/lines.data.ts:336`), or one of *Vinho da Roda*, *Round Voyage*, *Zarco's Drift*,
-   *Unclaimed*, *The Second Copy*?
-2. **The flag:** two are built. Orange without a skull (intro, zine) or black with an orange B
-   (world `flag.ts`)? Which one wins?
+1. **The ship's name.** **DECIDED 2026-11-27:** *Zarco's Drift*; built in `ship.ts` and
+   `mesh/lines.data.ts`. The ship is repaired and pimped in the first weeks as missions (§3.3).
+2. **The flag.** **DECIDED 2026-11-27:** the cohort's logo from soveng.com; built on the world
+   flag and the cowork signs. Open: the intro inset and the zine still show the older orange
+   flag.
 3. **The pirate code:** are the five lines in §1.3 right? Should the code be painted on the
    courtyard wall?
-4. **History in the game:** may the myth use the 1566 sack (as "Montluc's Mistake", one line, no
+4. **History in the game** (partly answered by Q5): may the myth use the 1566 sack (as "Montluc's Mistake", one line, no
    scene), the fort's irony, the 1874 cable and *vinho da roda*? The captaincies and sugar stay in
    your History of Maps talk: yes?
-5. **Enslaved labour (H3) and the 1617 abductions (H7):** leave them out of the game entirely, or
-   one plain sentence in the notebook?
+5. **Enslaved labour (H3) and the 1617 abductions (H7).** **DECIDED 2026-11-27:** slavery on
+   Madeira is named; Felix's framing links it to inflation as hidden servitude. Claude's careful
+   wording in §1.1 ("the empire learned to take without chains") waits for Felix's confirmation.
 6. **Porto Santo:** a playable patch or voyage target for the ship (Qiao Lan's want), or only a
    horizon silhouette?
-7. **The Chinese crew member:** is Qiao Lan ("Bowline", sailing master from Qingdao, ex-designer
-   of the Time-Savings Bank app) right? Or do you name a real, opted-in person? Name, role and city to confirm.
-8. **Her captain week:** W4 as proposed? And who is the W1 captain (female in `DD`)?
+7. **The Chinese crew member.** **DECIDED 2026-11-27:** Qiao Lan accepted; she designed the
+   Time-Savings Bank's wallet (no bank app).
+8. **Her captain week.** **DECIDED 2026-11-27:** W4. Still open: the W1 captain (female in `DD`).
 9. **Does she live aboard the ship?**
 10. **Knot of the week:** a one-line barbecue toast plus a Builder note, with a minigame only in
     W4, as now proposed?
-11. **Captain slate** for W2, W3 and W5 (§4.15).
-12. **The rest of the 21:** which 600 avatars (with opt-in) or which invented members fill the
-    cohort?
+11. **Captain slate** for W2, W3 and W5 (§4.15). **DECIDED 2026-11-27** that they come from the
+    600 avatars and the roster with opt-in; the names are open.
+12. **The rest of the 21.** **DECIDED 2026-11-27:** 600 avatars and the Street of SEC roster, with
+    opt-in. Which ones is open.
 13. **Sender of the intro note:** the note is from "yo" (`lines.ts:280`, your decision of
     2026-11-26). Is "yo" Rudi Ransom, someone in the cohort, or nobody ever revealed?
-14. **Rudi Ransom:** what are the text and form of the cryptic messages W1 to W5? Do the per-week
+14. **Rudi Ransom.** **DECIDED 2026-11-27:** nothing is written until Felix delivers details; the
+    W5 submarine photo is dropped. Still open: what are the text and form of the cryptic messages W1 to W5? Do the per-week
     mechanics in `GD` §14 stand? What is his voice, look and backstory? How does he meet the
     crew? Why did he send the device? How is his arrival "with the submarine" ordered against the
     firmware that holds "the data for the meeting with the submarine": is the firmware first and
@@ -876,12 +955,14 @@ This section keeps the full detail; DG §15 and WG §13 point here.
 15. **The China device:** what does it look like, how does it arrive (post office, customs,
     Racoodni?), and who opens it?
 16. **The 2.4 GHz gate in W5:** which mission or scene holds it?
-17. **The barbecue chef:** is Franchovy confirmed (C:59)?
+17. **The barbecue chef.** **DECIDED 2026-11-27:** a new local Madeiran character, not
+    Franchovy. Open: Felix checks the proposal Zé Espetada (§4.18).
 18. **Pablo's opt-in:** any news? Until then his lines stay generic.
-19. **Tone limits:** Claude's reading of the Vibe limits (§0.1, rule 10) is still unconfirmed.
+19. **Tone limits.** **DECIDED 2026-11-27:** never jokes about individuals; clichés and puns are
+    welcome; Gigi and Pablo joke subtly. The rest of Claude's reading (§0.1, rule 10) is open.
 20. **Monday Walk locations** for W2 and W3, and talks for W3 to W5 (proposals in §5).
 21. **"Maps"** stays never explained: confirmed, including in the pirate lore?
-22. **BitBlitBoi's 3D model:** may it stay in the game, when his canon approval covers 2D only?
-23. **The welcome match:** first to 7 win by 2 (as built), or first to 5 (`FH` plan)?
-24. **The ship before W5:** sails from W1 but badly (circles, wrong tack) until Qiao Lan takes
-    the helm, with W5 as the first long voyage: right?
+22. **BitBlitBoi's 3D model.** **DECIDED 2026-11-27:** he approved it.
+23. **The welcome match.** **DECIDED 2026-11-27:** played to 3 (code change in round 26).
+24. **The ship before W5.** **DECIDED 2026-11-27:** first repaired and pimped in the first weeks
+    as missions (§3.3 outlines R1 to R7 as a proposal); W5 stays the first long voyage.

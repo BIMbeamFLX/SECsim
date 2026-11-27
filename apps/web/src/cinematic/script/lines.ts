@@ -505,7 +505,7 @@ export const LINES = [
 
   // zine Z6 · Your turn
   { key: 'zine.z6.text', type: 'zine', speaker: null,
-    text: 'Side effects: hyperfocus, too many AI agents, building web 5.',
+    text: 'Side effects: hyperfocus, too many AI agents, building web5.',
     note: 'zine page Z6 Your turn: zine page text.' },
   { key: 'zine.z6.stamp', type: 'zine', speaker: null, mode: 'with-previous',
     text: 'YOUR TURN.',
