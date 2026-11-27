@@ -1,4 +1,5 @@
 import { Landcover } from './format';
+import avenidaHeights from './avenida-do-mar-heights.json';
 import fortShoreHeights from './fort-shore-heights.json';
 import beachHeights from './beach-heights.json';
 import { gradeBarreirinhaBaths } from './layers/landmarks/baths';
@@ -390,6 +391,8 @@ export async function loadWorld(
   const heights = decodeHeights(heightBuffer, meta);
   const landcover = decodeLandcover(landcoverBuffer, meta);
   if (meta.grid.cols === 587 && meta.grid.rows === 747 && present.has('w1571749618')) {
+    // Level the two waterfront lanes and blend their first uphill junction into the terrain.
+    for (const [index, height] of avenidaHeights) heights[index] = height;
     for (const [index, height] of beachHeights) heights[index] = height;
     for (const [index, height] of fortShoreHeights) {
       if (height < 0) landcover[index] = Landcover.Sea;

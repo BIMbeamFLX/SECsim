@@ -1,3 +1,5 @@
+import { createRoadIndex } from '../../../vehicles/roadIndex';
+import flatRideRoads from '../../flat-ride-roads.json';
 import { pointInRing } from '../../footprints';
 import type { WorldData } from '../../format';
 import { heightAt, isInside, isSea, slopeAt, type HeightGrid } from '../../heightfield';
@@ -7,23 +9,34 @@ import { Occ, Zone, type Occupancy } from './occupancy';
 import type { PlantSet } from './placement';
 import type { PlantModel } from './plants';
 
+const rideRoadIds = new Set<string>(flatRideRoads);
 const trees = new Set(['palm', 'banana', 'laurel', 'jacaranda', 'eucalyptus', 'pine', 'dragon', 'cypress']);
 
 /** Re-site trees after asset substitution, using the crown envelope across all mesh LODs. */
-export function clearTreeCrowns(plants: PlantSet, models: PlantModel[], data: Pick<WorldData, 'buildings' | 'locations'>,
+export function clearTreeCrowns(plants: PlantSet, models: PlantModel[], data: Pick<WorldData, 'buildings' | 'locations' | 'roads'>,
   grid: HeightGrid, occupancy: Occupancy): void {
+  const rideRoads = createRoadIndex(data.roads.filter(road => rideRoadIds.has(String(road.id))));
   const shapes = data.buildings.map((b, i) => makeCutShape(Float64Array.from(b.ring.flat()), i));
   const buildings = new CutIndex(shapes);
   const channels = new CutIndex(grid.channelCuts ?? []);
   const probe = makeCutShape(new Float64Array(), -1);
   const radii = models.map(m => {
-    if (!trees.has(m.species)) return 0;
+    if (!trees.has(m.species)) return null;
+    const byHeight: number[] = [];
     let radius = 0;
     for (const lod of m.lods) {
       const pos = lod.getAttribute('position');
-      for (let i = 0; i < pos.count; i++) radius = Math.max(radius, Math.hypot(pos.getX(i), pos.getZ(i)));
+      for (let i = 0; i < pos.count; i++) {
+        const radial = Math.hypot(pos.getX(i), pos.getZ(i));
+        const band = Math.max(0, Math.floor(pos.getY(i)));
+        byHeight[band] = Math.max(byHeight[band] ?? 0, radial);
+        radius = Math.max(radius, radial);
+      }
     }
-    return radius;
+    for (let band = 0; band < byHeight.length; band++) {
+      byHeight[band] = Math.max(byHeight[band] ?? 0, byHeight[band - 1] ?? 0);
+    }
+    return { radius, byHeight };
   });
 
   function overlaps(x: number, z: number, radius: number): boolean {
@@ -46,8 +59,11 @@ export function clearTreeCrowns(plants: PlantSet, models: PlantModel[], data: Pi
     const reach = radii[plants.model[i]];
     if (!reach) continue;
     const x = plants.x[i], z = plants.z[i];
-    const radius = reach * plants.scale[i] + 0.65; // Wind motion and facade relief.
-    if (!overlaps(x, z, radius)) continue;
+    const radius = reach.radius * plants.scale[i] + 0.65; // Wind motion and facade relief.
+    // Keep trunks and low branches out of the lane. High palm fronds can shade the ride.
+    const band = Math.min(reach.byHeight.length - 1, Math.floor(4.5 / plants.scaleY[i]));
+    const laneMargin = Math.max(0.4, (reach.byHeight[band] ?? 0) * plants.scale[i]) + 0.5;
+    if (!overlaps(x, z, radius) && !rideRoads.isRoad(x, z, laneMargin)) continue;
     search: for (let d = 1.5; d <= 220; d += 1.5) {
       const steps = Math.ceil(Math.PI * d);
       for (let k = 0; k < steps; k++) {
@@ -56,7 +72,7 @@ export function clearTreeCrowns(plants: PlantSet, models: PlantModel[], data: Pi
         if (stems.has(cell(px, pz)) || !isInside(grid, px, pz, 2) || isSea(grid, px, pz)) continue;
         const zone = occupancy.zoneAt(px, pz);
         if (zone === Zone.Bare || zone === Zone.Seating || occupancy.at(px, pz) & (Occ.Road | Occ.Path | Occ.Building)) continue;
-        if (slopeAt(grid, px, pz) > 1.05 || overlaps(px, pz, radius)) continue;
+        if (rideRoads.isRoad(px, pz, laneMargin) || slopeAt(grid, px, pz) > 1.05 || overlaps(px, pz, radius)) continue;
         probe.minX = probe.maxX = px; probe.minZ = probe.maxZ = pz;
         if (channels.above(probe).length || data.locations.some(l => Math.hypot(px-l.x, pz-l.z) < 14)) continue;
         plants.x[i] = px;

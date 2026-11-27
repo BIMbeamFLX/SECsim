@@ -54,6 +54,19 @@ describe.skipIf(!hasWorld)('baked real world', () => {
     expect(-zNorth * 2).toBeCloseTo(world.meta.size_m.z, 2);
   });
 
+  it('keeps the waterfront lanes level through the uphill turn to the flat', () => {
+    // Survey stations on the avenue and junction, with unit vectors across the carriageway.
+    for (const [x, z, nx, nz] of [
+      [562.5, 1125.2, 0.151, 0.989], [528.9, 1130.3, 0.151, 0.989],
+      [369.2, 1166.9, 0.380, 0.925], [354.6, 1173.3, 0.402, 0.915],
+      [331.9, 1171.1, -0.486, 0.874],
+    ]) {
+      const left = heightAt(grid, x - 3 * nx, z - 3 * nz);
+      const right = heightAt(grid, x + 3 * nx, z + 3 * nz);
+      expect(Math.abs(left - right)).toBeLessThan(0.2);
+    }
+  });
+
   it('keeps sea below 0 and land at 0.5 m or higher, with no unknown class ids', () => {
     let wrongSea = 0;
     let wrongLand = 0;
