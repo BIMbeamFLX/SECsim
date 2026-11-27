@@ -2,7 +2,7 @@
 
 2026-11-27. Merged from STORY-BIBLE.md §9 (SB), DESIGN-GUIDE.md §15 (DG), WRITING-GUIDE.md §13
 (WG) and CHECK.md §8. Each line: the question, then **Claude's proposal**. Detail sits in the
-source section. Nothing here is decided until Felix answers.
+source section. Felix answered all 15 on 2026-11-27; the answers are in CLAUDE.md ("Design answers") and win over the proposals below.
 
 ## Story
 
