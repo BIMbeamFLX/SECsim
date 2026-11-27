@@ -327,7 +327,7 @@ export const BEATS: readonly BeatDef[] = [
       {
         atS: 5,
         speaker: 'PABLO',
-        text: "Winners take taxis: P, anywhere you've been.",
+        text: 'Food first. The grill is right there. P takes you home later.',
       },
       { atS: 8.9, look: 'free' },
     ],

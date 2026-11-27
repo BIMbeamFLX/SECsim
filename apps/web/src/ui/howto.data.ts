@@ -99,11 +99,11 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
   },
   pingpong: {
     title: 'Table tennis with Pablo',
-    where: 'The table in the cowork courtyard',
+    where: 'The folding table at the Câmara de Lobos barbecue (later: the cowork courtyard)',
     icon: 'spark',
-    goal: 'Win to 7 (by two) by making Pablo miss. Mandatory, obviously.',
+    goal: 'First match: first to 3, win by 2. Later matches go to 7. Mandatory, obviously.',
     steps: [
-      { keys: ['1', '2', '3'], text: 'Pick how hard Pablo plays: chill, cohort or Demo Day.' },
+      { keys: ['1', '2', '3'], text: 'Rematches only: pick how hard Pablo plays (chill, cohort, Demo Day).' },
       { keys: ['Space'], text: 'Serve. Wait too long and you serve anyway.' },
       {
         keys: ['A', 'D'],
