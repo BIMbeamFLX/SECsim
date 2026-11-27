@@ -371,10 +371,27 @@ for the low tier (step 5 of the asset pipeline writes 512 px copies).
 | `--ui-fs-l` | 16 px | Panel titles, speaker names |
 | `--ui-fs-xl` | 24 px | Menu title, card headline |
 
-Body font `system-ui`. Display font `Bangers` (OFL) for titles and minigame verbs only. Comic
-Neue, Special Elite, Patrick Hand stay in the office, zine and handwriting
-(`docs/INTRO.md` 6.5), self-hosted in `apps/web/public/fonts/`. `font-variant-numeric:
-tabular-nums` for numbers. No brand fonts.
+Type (ESTABLISHED, round 28; Felix 2026-11-27: "find a better font for menus etc."):
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `--ui-font` | Inter, then `system-ui` | Body, chips, key caps, subtitles, toasts, numbers |
+| `--ui-font-display` | Archivo, then `Arial Black` | Menu title, card titles, minigame verbs, stamps |
+| `--ui-display-weight` | 800 | Every display rule |
+| `--ui-display-stretch` | 125 % (expanded) | Every display rule, set after any `font` shorthand |
+| `--ui-font-mono` | `ui-monospace`, Consolas | Terminals and wall clocks inside minigames only |
+
+Both faces SIL OFL 1.1, Latin subset, self-hosted below the asset base through
+`tools/assets/fonts.json` (`docs/ASSETS.md`, UI fonts), preloaded, `font-display: swap`.
+Why: Inter stays clear at 11 to 16 px over bright walls and night scenes and has tabular
+figures; Archivo expanded black reads like a loud parody poster, the San Andreas side of the
+cypherpunk pirates, without being a comic face. Canvas labels in the world (name tags, place
+labels, mesh signs) use `UI_FONT_STACK` from `apps/web/src/fonts.ts`. Rejected in the contact
+sheet: Chakra Petch, Oxanium (generic sci-fi), Space Grotesk, Rubik (too soft for titles),
+Barlow Condensed (narrow at 12 px). Pirata One stays an option for a sparing pirate accent;
+not shipped. `font-variant-numeric: tabular-nums` for numbers (on every `.hud-panel`). The
+intro office keeps its comic lettering (Bangers, Comic Neue, Special Elite, Patrick Hand;
+`docs/INTRO.md` 6.5, `apps/web/public/fonts/README.md`). No brand fonts.
 
 ### 9.3 Key hints and chips
 
@@ -401,7 +418,7 @@ island"). It has rules and keys but no guided first run. The template below exte
 
 PROPOSAL layout (one `.hud-panel` card, `--ui-panel-solid`, max 420 px wide):
 
-1. Verb in Bangers, orange, 24 px: **SERVE!**
+1. Verb in the display face (Archivo expanded), orange, 24 px: **SERVE!**
 2. One line goal: "First to 7, win by 2. Win once." (matches `pingpong/logic.ts:51`)
 3. Up to three key rows with `.ui-key`: `[A][D] move`, `[Space] hit`.
 4. One picture (icon-xl or a 3-frame strip) of the core move.

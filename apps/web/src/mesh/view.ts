@@ -37,6 +37,7 @@ import { FEEL } from './feel.data';
 import type { NodeStatus } from './network';
 import { RULES } from './rules.data';
 import type { SightState, Vec3 } from './sight';
+import { UI_FONT_STACK } from '../fonts';
 
 /** One antenna to draw. */
 export interface NodeDraw {
@@ -131,7 +132,7 @@ const BOX_CAP = SLOT.static + FEEL.nodeCap * 6 + 2 + 40 + 2 * 12;
 const SEGMENT_CAP = FEEL.stringCap * 4;
 const PREVIEW_CAP = 160;
 const FLASH_CAP = 48;
-const SIGN_FONT = '600 34px system-ui, sans-serif';
+const SIGN_FONT = `600 34px ${UI_FONT_STACK}`;
 /** Sign atlas: one row per sign slot. */
 const SIGN_ATLAS_PX = 1024;
 const SIGN_ROW_PX = 80;

@@ -5,6 +5,7 @@ import { startIntro } from './cinematic';
 import { safeStorage } from './collectibles/store';
 import { CONFIG } from './config';
 import { installDebugApi, parseUrlOptions } from './debug';
+import { installUiFonts, within } from './fonts';
 import { createGame } from './game';
 import { autoStartTier } from './render/autoQuality';
 import { detectGpu } from './render/gpu';
@@ -20,6 +21,8 @@ function requireElement<T extends HTMLElement>(id: string): T {
 
 async function start(): Promise<void> {
   const overlay = requireElement<HTMLDivElement>('overlay');
+  // Inter and Archivo, preloaded from the asset base; the system font stands in until then.
+  const fonts = installUiFonts(document, ASSET_BASE);
   const params = new URLSearchParams(window.location.search);
   const options = parseUrlOptions(window.location.search);
   // The address wins, then the tier chosen in the menu. With neither the game decides: it
@@ -44,6 +47,8 @@ async function start(): Promise<void> {
   if (intro) overlay.classList.add('hidden');
   try {
     const data = await loadWorld(worldBaseUrl(window.location.search, ASSET_BASE));
+    // Name tags and place labels are drawn once onto canvases: give the fonts a moment first.
+    await within(fonts, 1500);
     const game = await createGame(
       requireElement<HTMLCanvasElement>('scene'),
       requireElement<HTMLDivElement>('hud'),

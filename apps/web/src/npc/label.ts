@@ -1,4 +1,5 @@
 import { CanvasTexture, LinearFilter, Sprite, SpriteMaterial, SRGBColorSpace } from 'three';
+import { UI_FONT_STACK } from '../fonts';
 
 /** Look of a text sprite. */
 export interface TextStyle {
@@ -20,7 +21,7 @@ export interface TextSprite {
 
 const FONT_PX = 44;
 const PAD_PX = 18;
-const FONT = `600 ${FONT_PX}px system-ui, "Segoe UI", sans-serif`;
+const FONT = `600 ${FONT_PX}px ${UI_FONT_STACK}`;
 
 /** Break text into lines of at most maxChars characters at word boundaries. */
 export function wrapText(text: string, maxChars: number): string[] {

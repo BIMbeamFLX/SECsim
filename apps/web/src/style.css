@@ -27,8 +27,18 @@
   --ui-fs-m: 14px;
   --ui-fs-l: 16px;
   --ui-fs-xl: 24px;
-  --ui-font: system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --ui-font-display: 'Bangers', 'Comic Neue', 'Trebuchet MS', system-ui, sans-serif;
+  /*
+   * Type (src/fonts.ts, tools/assets/fonts.json): Inter for everything you read, Archivo
+   * expanded and heavy for titles and verbs. Both fall back to the system font until loaded.
+   * A display rule sets font-family, then font-weight and font-stretch from these tokens
+   * (after any font shorthand, which resets font-stretch).
+   */
+  --ui-font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --ui-font-display: 'Archivo', 'Arial Black', system-ui, sans-serif;
+  --ui-display-weight: 800;
+  --ui-display-stretch: 125%;
+  /* Terminals and wall clocks inside minigames: the system monospace, no shipped file. */
+  --ui-font-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
   /* Icon sizes (src/ui/icons.ts): in key caps, in text, on chips, on cards. */
   --ui-icon-s: 14px;
   --ui-icon-m: 20px;

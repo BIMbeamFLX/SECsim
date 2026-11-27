@@ -1,5 +1,9 @@
 # Fonts of the intro comic
 
+The menus and the HUD use Inter and Archivo, built by `tools/assets/fonts.json` into the
+gitignored `public/assets/fonts/` (`docs/ASSETS.md`, UI fonts). This folder is only for the
+intro office's comic lettering below.
+
 Status 2026-11-22: **not downloaded yet.** Fetching the files needs Felix's yes. Until they are
 here, the lettering (`src/cinematic/engine/lettering.css`) uses installed copies of the same
 fonts if present and otherwise the generic families `cursive`, `fantasy` and `monospace`; no

@@ -109,7 +109,9 @@
   color: var(--ui-ink);
   font-family: var(--ui-font-display);
   font-size: var(--ui-fs-xl);
-  letter-spacing: 0.04em;
+  font-weight: var(--ui-display-weight);
+  font-stretch: var(--ui-display-stretch);
+  letter-spacing: 0.02em;
   text-align: center;
   transform: rotate(-4deg);
   animation: mesh-stamp 0.45s cubic-bezier(0.2, 1.6, 0.4, 1);
@@ -119,6 +121,8 @@
   display: block;
   font-family: var(--ui-font);
   font-size: var(--ui-fs-s);
+  font-weight: 600;
+  font-stretch: 100%;
   letter-spacing: 0;
 }
 
@@ -158,8 +162,9 @@
   margin: 0;
   font-family: var(--ui-font-display);
   font-size: var(--ui-fs-xl);
-  font-weight: 400;
-  letter-spacing: 0.03em;
+  font-weight: var(--ui-display-weight);
+  font-stretch: var(--ui-display-stretch);
+  letter-spacing: 0.01em;
 }
 
 .mesh-card h3 {
@@ -214,6 +219,8 @@
   color: var(--ui-ink);
   font-family: var(--ui-font-display);
   font-size: var(--ui-fs-l);
+  font-weight: var(--ui-display-weight);
+  font-stretch: var(--ui-display-stretch);
   transform: rotate(-2deg);
 }
 

@@ -12,7 +12,7 @@ const G = '#d6d8dd';
 const svg = (body: string): string =>
   `<svg viewBox="0 0 200 150" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" ` +
   `fill="none" stroke="${K}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ` +
-  `font-family="system-ui, sans-serif">${body}</svg>`;
+  `font-family="Inter, system-ui, sans-serif">${body}</svg>`;
 
 const pin = (x: number, y: number, s: number, fill: string): string =>
   `<path d="M${x} ${y + 22 * s} C${x - 14 * s} ${y + 4 * s} ${x - 14 * s} ${y - 14 * s} ${x} ` +
