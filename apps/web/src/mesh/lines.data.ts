@@ -251,7 +251,7 @@ export const LINES = {
     refilled: 'The crate is full again. Nobody asks how.',
     trailerRefilled: 'Trailer crate refilled at the cowork.',
     capped: 'That is a lot of antennas. The bay is full. Pick one up first.',
-    placeOnAir: '{place} is on air. Number go up.',
+    placeOnAir: '{place} is on air. NGU.',
     placeLost: '{place} went dark. Number go sideways.',
     gatewayAnswered: 'The cowork antenna has talked to itself for weeks. Now somebody answers.',
     numbers: '{node}: {distance} m, elbow room {clearance}',
@@ -340,7 +340,7 @@ export const LINES = {
   },
   /** Hulls that carry a node on the water (mesh/boats.ts); the ship's name is not final. */
   hulls: {
-    'pirate-ship': { name: 'The Jolly Router', note: 'Tallest mast in the fleet, and already moored in the harbour.' },
+    'pirate-ship': { name: "Zarco's Drift", note: 'Tallest mast in the fleet, and already moored in the harbour.' },
     sail: { name: 'Charter sloop', note: 'A good mast for its size, but a sailing boat hates to sit still.' },
     motor: { name: 'Motor cruiser', note: 'Fast and thirsty: it gets there first and cannot stay long.' },
     fishing: { name: 'Fishing boat', note: 'The cheapest node on the water, with the shortest reach.' },
