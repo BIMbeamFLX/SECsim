@@ -52,10 +52,10 @@
   margin: 0;
   color: var(--ui-text);
   font-family: var(--ui-font-display);
-  font-size: var(--ui-fs-xl);
+  font-size: calc(var(--ui-fs-xl) * var(--ui-display-scale));
   font-weight: var(--ui-display-weight);
   font-stretch: var(--ui-display-stretch);
-  letter-spacing: 0.01em;
+  letter-spacing: var(--ui-display-tracking);
 }
 
 .howto-goal {
@@ -242,8 +242,9 @@
 
 .howto-diagram .hd-big {
   fill: var(--ui-orange);
-  font: var(--ui-display-weight) 26px var(--ui-font-display);
+  font: var(--ui-display-weight) calc(26px * var(--ui-display-scale)) var(--ui-font-display);
   font-stretch: var(--ui-display-stretch);
+  letter-spacing: var(--ui-display-tracking);
   text-anchor: middle;
 }
 

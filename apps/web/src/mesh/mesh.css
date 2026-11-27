@@ -108,10 +108,10 @@
   box-shadow: var(--ui-shadow);
   color: var(--ui-ink);
   font-family: var(--ui-font-display);
-  font-size: var(--ui-fs-xl);
+  font-size: calc(var(--ui-fs-xl) * var(--ui-display-scale));
   font-weight: var(--ui-display-weight);
   font-stretch: var(--ui-display-stretch);
-  letter-spacing: 0.02em;
+  letter-spacing: var(--ui-display-tracking);
   text-align: center;
   transform: rotate(-4deg);
   animation: mesh-stamp 0.45s cubic-bezier(0.2, 1.6, 0.4, 1);
@@ -161,10 +161,10 @@
 .mesh-card h2 {
   margin: 0;
   font-family: var(--ui-font-display);
-  font-size: var(--ui-fs-xl);
+  font-size: calc(var(--ui-fs-xl) * var(--ui-display-scale));
   font-weight: var(--ui-display-weight);
   font-stretch: var(--ui-display-stretch);
-  letter-spacing: 0.01em;
+  letter-spacing: var(--ui-display-tracking);
 }
 
 .mesh-card h3 {
@@ -218,9 +218,10 @@
   background: var(--ui-paper);
   color: var(--ui-ink);
   font-family: var(--ui-font-display);
-  font-size: var(--ui-fs-l);
+  font-size: calc(var(--ui-fs-l) * var(--ui-display-scale));
   font-weight: var(--ui-display-weight);
   font-stretch: var(--ui-display-stretch);
+  letter-spacing: var(--ui-display-tracking);
   transform: rotate(-2deg);
 }
 

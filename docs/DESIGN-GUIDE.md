@@ -390,16 +390,19 @@ Type (ESTABLISHED, round 28; Felix 2026-11-27: "find a better font for menus etc
 | Token | Value | Use |
 | --- | --- | --- |
 | `--ui-font` | Inter, then `system-ui` | Body, chips, key caps, subtitles, toasts, numbers |
-| `--ui-font-display` | Archivo, then `Arial Black` | Menu title, card titles, minigame verbs, stamps |
-| `--ui-display-weight` | 800 | Every display rule |
-| `--ui-display-stretch` | 125 % (expanded) | Every display rule, set after any `font` shorthand |
+| `--ui-font-display` | Chakra Petch Bold, then `Arial Black` | Menu title, card titles, minigame verbs, stamps |
+| `--ui-display-weight` | 700 | Every display rule |
+| `--ui-display-stretch` | 100 % | Every display rule, set after any `font` shorthand |
+| `--ui-display-tracking` | 0.03 em | Every display rule (stamps keep their own wider spacing) |
+| `--ui-display-scale` | 1.08 | Multiplies the display size where a rule sets one |
 | `--ui-font-mono` | `ui-monospace`, Consolas | Terminals and wall clocks inside minigames only |
 
 Both faces SIL OFL 1.1, Latin subset, self-hosted below the asset base through
 `tools/assets/fonts.json` (`docs/ASSETS.md`, UI fonts), preloaded, `font-display: swap`.
 Why: Inter stays clear at 11 to 16 px over bright walls and night scenes and has tabular
-figures; Archivo expanded black reads like a loud parody poster, the San Andreas side of the
-cypherpunk pirates, without being a comic face. Canvas labels in the world (name tags, place
+figures; Chakra Petch Bold (round 29, Felix 2026-11-27: variant A, replaces Archivo) has
+squared, cut corners that read like a terminal or a ship's stencil, the cypherpunk side of the
+pirates, without being a comic face. Canvas labels in the world (name tags, place
 labels, mesh signs) use `UI_FONT_STACK` from `apps/web/src/fonts.ts`. Rejected in the contact
 sheet: Chakra Petch, Oxanium (generic sci-fi), Space Grotesk, Rubik (too soft for titles),
 Barlow Condensed (narrow at 12 px). Pirata One stays an option for a sparing pirate accent;
@@ -432,7 +435,7 @@ island"). It has rules and keys but no guided first run. The template below exte
 
 PROPOSAL layout (one `.hud-panel` card, `--ui-panel-solid`, max 420 px wide):
 
-1. Verb in the display face (Archivo expanded), orange, 24 px: **SERVE!**
+1. Verb in the display face (Chakra Petch Bold), orange, 24 px: **SERVE!**
 2. One line goal: "First to 7, win by 2. Win once." (matches `pingpong/logic.ts:51`)
 3. Up to three key rows with `.ui-key`: `[A][D] move`, `[Space] hit`.
 4. One picture (icon-xl or a 3-frame strip) of the core move.

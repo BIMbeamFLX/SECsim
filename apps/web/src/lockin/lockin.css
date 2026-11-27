@@ -153,8 +153,9 @@
 }
 
 .li-svg-big {
-  font: var(--ui-display-weight) 64px var(--ui-font-display);
+  font: var(--ui-display-weight) calc(64px * var(--ui-display-scale)) var(--ui-font-display);
   font-stretch: var(--ui-display-stretch);
+  letter-spacing: var(--ui-display-tracking);
   fill: var(--ink);
 }
 
@@ -483,7 +484,7 @@
   border: 6px solid #fff;
   background: #111;
   color: #fff;
-  font: var(--ui-display-weight) clamp(28px, 5vw, 64px) var(--ui-font-display);
+  font: var(--ui-display-weight) calc(clamp(28px, 5vw, 64px) * var(--ui-display-scale)) var(--ui-font-display);
   font-stretch: var(--ui-display-stretch);
   letter-spacing: 0.08em;
   transform: rotate(-1.5deg);
@@ -518,7 +519,7 @@
 }
 
 .li-screen-title {
-  font: var(--ui-display-weight) 44px var(--ui-font-display);
+  font: var(--ui-display-weight) calc(44px * var(--ui-display-scale)) var(--ui-font-display);
   font-stretch: var(--ui-display-stretch);
   letter-spacing: 0.06em;
 }
@@ -529,8 +530,9 @@
   padding: 8px 22px;
   border: 7px double var(--red);
   color: var(--red);
-  font: var(--ui-display-weight) 54px var(--ui-font-display);
+  font: var(--ui-display-weight) calc(54px * var(--ui-display-scale)) var(--ui-font-display);
   font-stretch: var(--ui-display-stretch);
+  letter-spacing: var(--ui-display-tracking);
   transform: rotate(-6deg);
 }
 

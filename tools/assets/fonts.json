@@ -40,42 +40,33 @@
   ]
  },
  {
-  "asset": "archivo",
-  "family": "Archivo",
-  "title": "Archivo 2.001",
-  "author": "The Archivo Project Authors (Omnibus-Type)",
-  "author_url": "https://github.com/Omnibus-Type/Archivo",
-  "page_url": "https://www.omnibus-type.com/fonts/archivo/",
-  "source_url": "https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/ofl/archivo/Archivo%5Bwdth%2Cwght%5D.ttf",
+  "asset": "chakrapetch",
+  "family": "Chakra Petch",
+  "title": "Chakra Petch 1.000 Bold",
+  "author": "The Chakra Petch Project Authors (Cadson Demak)",
+  "author_url": "https://github.com/m4rc1e/Chakra-Petch",
+  "page_url": "https://fonts.google.com/specimen/Chakra+Petch",
+  "source_url": "https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/ofl/chakrapetch/ChakraPetch-Bold.ttf",
   "license": "OFL-1.1",
   "license_url": "https://openfontlicense.org/open-font-license-official-text/",
-  "license_source_url": "https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/ofl/archivo/OFL.txt",
-  "source_path": "assets-incoming/fonts/archivo/Archivo[wdth,wght].ttf",
-  "source_bytes": 658596,
-  "source_sha256": "0e094a7d3c7c4c25cf1310c4b30014f1dae9332220b1c2c88f4fa996f0b05053",
-  "license_path": "assets-incoming/fonts/archivo/OFL.txt",
-  "license_sha256": "108b4e57c9c796d3d38d0428ca7ee39de47ad93187302718d9b2d8864b9b716b",
-  "axes": {
-   "wdth": [
-    100,
-    125
-   ],
-   "wght": [
-    600,
-    900
-   ]
-  },
-  "used_as": "Display face, expanded and heavy: menu title, card titles, minigame verbs",
+  "license_source_url": "https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/ofl/chakrapetch/OFL.txt",
+  "source_path": "assets-incoming/fonts/chakrapetch/ChakraPetch-Bold.ttf",
+  "source_bytes": 78384,
+  "source_sha256": "65fbf76d95651697275e19db4d717c0e95a789ddd3476478b05292104db278a0",
+  "license_path": "assets-incoming/fonts/chakrapetch/OFL.txt",
+  "license_sha256": "13831d02389d917d22fcfa6c79f98f8acbf61d230add0e73a4d4dc5f3bfb9e56",
+  "axes": {},
+  "used_as": "Display face, squared and bold: menu title, card titles, minigame verbs",
   "outputs": [
    {
-    "path": "apps/web/public/assets/fonts/archivo-latin.woff2",
-    "bytes": 53668,
-    "sha256": "573a4bb1f46615e15dd49be4ba1a4929a25f6df7aae01fda6e56aebd3f583b95"
+    "path": "apps/web/public/assets/fonts/chakrapetch-latin.woff2",
+    "bytes": 10904,
+    "sha256": "f980ec6daa18945173e6f89f4f624fa8ca35a182f85923b546ccb0ffce11dfea"
    },
    {
-    "path": "apps/web/public/assets/fonts/OFL-archivo.txt",
-    "bytes": 4388,
-    "sha256": "108b4e57c9c796d3d38d0428ca7ee39de47ad93187302718d9b2d8864b9b716b"
+    "path": "apps/web/public/assets/fonts/OFL-chakrapetch.txt",
+    "bytes": 4396,
+    "sha256": "13831d02389d917d22fcfa6c79f98f8acbf61d230add0e73a4d4dc5f3bfb9e56"
    }
   ]
  }

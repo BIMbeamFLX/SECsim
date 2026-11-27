@@ -1,6 +1,6 @@
 # Fonts of the intro comic
 
-The menus and the HUD use Inter and Archivo, built by `tools/assets/fonts.json` into the
+The menus and the HUD use Inter and Chakra Petch, built by `tools/assets/fonts.json` into the
 gitignored `public/assets/fonts/` (`docs/ASSETS.md`, UI fonts). This folder is only for the
 intro office's comic lettering below.
 

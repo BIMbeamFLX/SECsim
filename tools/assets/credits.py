@@ -588,10 +588,18 @@ def music_entries(tracks: list[dict[str, Any]]) -> list[dict[str, str]]:
     return out
 
 
+def _font_axes(axes: dict[str, list[float]]) -> str:
+    """Credit text for the axis ranges a face keeps; a static face has none."""
+    if not axes:
+        return "a static weight (no variation axes)"
+    spans = ", ".join(f"{tag} {lo:g} to {hi:g}" for tag, (lo, hi) in axes.items())
+    return f"variation axes limited to {spans}"
+
+
 # What the game changed in each font of tools/assets/fonts.json.
 FONT_CHANGES = (
     "Cut to Latin (Western Europe, typographic punctuation, euro and bitcoin signs, arrows), "
-    "variation axes limited to {axes}, shipped as woff2 with the licence text next to it. "
+    "{axes}, shipped as woff2 with the licence text next to it. "
     "Source: github.com/google/fonts."
 )
 
@@ -609,9 +617,7 @@ def font_entries(faces: list[dict[str, Any]]) -> list[dict[str, str]]:
             "license_url": str(face["license_url"]),
             "source": str(face["page_url"]),
             "used_as": str(face["used_as"]),
-            "changes": FONT_CHANGES.format(
-                axes=", ".join(f"{tag} {lo:g} to {hi:g}" for tag, (lo, hi) in face["axes"].items())
-            ),
+            "changes": FONT_CHANGES.format(axes=_font_axes(face["axes"])),
         }
         for face in faces
     ]
