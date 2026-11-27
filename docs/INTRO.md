@@ -497,6 +497,60 @@ office.
 - **Build:** Seal on the cover = the phone glyph (same seed).
 - **Accept:** Glyph identical to s08; caption readable.
 
+#### Office set dressing (round 23, 2026-11-26)
+
+Felix (2026-11-26): "the office can use a bit of asset design too." Code
+`apps/web/src/cinematic/scenes/office/dressing.ts`; placements in `DRESSING` and the second hand
+in `clockSeconds` (`office/layout.ts`); texts `office.dress.*` in `script/lines.ts`. Procedural,
+no asset file, no Meshy credits. People, figures, faces, poses and minigames are untouched (rounds
+20 and 22).
+
+- **What each camera sees.** `s01`/`s02` (aisle): partition posts and kick strips, pedestals,
+  quarter-turned carpet tiles, troffer louvres, air diffusers; the bank's banner "EVERY MINUTE
+  COUNTS. / WE COUNT THEM." hung from the ceiling over the aisle (2.3 x 0.5 m, its own 1024 px
+  texture, readable from the aisle camera); "LUNCH IS A LOAN." in large type on the third pillar;
+  the water cooler in the aisle by that pillar (taps, drip tray, cup tube, a bin of crumpled cups,
+  the note "WATER BREAK · 90 seconds. The bank is counting."); a dying plant at the end of the
+  aisle and low lateral cabinets under the north windows. `s03`: the clock's second hand jumps
+  once a second and hits twelve with the 09:00 jump (TICK); upright binders and small dying
+  plants on the desks read in the wide panel. `s05`: cold ash trays on the meeting table, a coat
+  stand with a bowler hat, "IDLE HANDS EARN NO INTEREST." next to the whiteboard. `s05b`: the
+  scarf colleague's desk is the hero desk (binders, a tray stack with loose paper, three sticky
+  notes). Every desk has a cable loop on the floor and a cable drooping under the top; desks
+  carry a phone, a tray stack or binders, pen cups, memos, sticky notes, mice. `s07`/`s08`/`mg1`:
+  the player's desk gets a paper stack with a clip by the monitor, a pen, two coffee rings and two
+  sticky notes on the monitor's edge, all east of the phone (the flowers grow west of it).
+  `s08b`/`s09` insert: the printer as hero prop (scanner lid, control panel, paper drawers, vents,
+  paper boxes, two crumpled jams), the note "PRINTER · Waiting is idle time. Please wait
+  faster.", two tall filing cabinets with an ash tray, "TIME SAVED IS TIME BANKED." over it.
+  `s09`: the Grey Gentlemen's hat rack between that poster and the nearest Grey Gentleman: a
+  shelf on two triangular brackets that reach its front edge, a bowler on it, and two bowlers
+  sitting on the hooks of the board below; kitchen fronts, microwave, the coffee machine with its
+  carafe and "Out of order. Since forever." `s05c`: the note "PIZZA MONDAY · One slice per head.
+  Heads are counted." also lies flat on the counter right of the box, inside the top shot.
+- **Dying plants.** Stems rise a little, arch over and hang below their own peak; leaves hang limp
+  off them and from every tip, one stem is snapped, fallen leaves lie round the pot.
+- **Chairs.** On medium and low the 45 colleague chairs are a task chair built in code (five-star
+  base, gas lift, seat, tilted back, armrests; 236 triangles, clean edges for the ink) instead of
+  the 1 781-triangle model; high keeps the model, and the player's own chair (s09 spin) always
+  does. Colleague chairs and small unnamed set pieces (kitchen, lift, frames, rails) cast no
+  shadow.
+- **Comic look.** Flat grey values, clean boxes, lathes and tubes for the depth ink; posters and
+  notes are ink on paper. No orange: the phone, the hour flowers and the zine keep it alone.
+- **Cost** (Chrome headless, ANGLE d3d11, 1600x900, colour and shadow pass, per panel). The set
+  (everything but the people) went from about 195 000 to 48 000 to 53 000 triangles on medium
+  (`s05` 65 → 47 calls, 194 851 → 47 879 triangles; `s08b` 69 → 51, 195 025 → 50 893) and
+  from about 100 000 to 31 000 to 36 000 on low (32 to 45 calls). The colour pass of the set draws 34
+  to 38 calls. The whole frame stays above 60 000 / 40 because of the people: the cast figures,
+  busts and Grey Gentlemen draw about 282 000 triangles in 41 calls per panel on medium (96 000
+  in 17 on low); they belong to round 20 and were not touched. During `s01` the frame also
+  renders the Madeira world once in the background (about 340 calls, 480 000 triangles, world
+  code, before and after this round). Measured with `office.mjs`/`breakdown.mjs` of round 23.
+- **Kept.** Cameras, timing, texts, the phone, the flowers, `PRINTER` and the zine path, the switch
+  and the badge are unchanged; tests in `tests/cinematic-office.test.ts` keep the dressing out of
+  the phone's and the zine's space, the cooler out of the desks and the s03 Grey Gentlemen, and
+  check that the counter note, the banner and the cooler are inside their cameras.
+
 ### Chapter 2 · PACKING (act 2)
 
 #### The bedroom set (round 15, 2026-11-26)
@@ -1347,7 +1401,7 @@ rebuild (`ARRIVAL_START_S`, `arrival/script.ts:7`).
 | --- | --- | --- | --- |
 | Grey Gentleman | `builder.glb` variant, grey and faceless; bowler, briefcase and a cigar rolled from a calendar page made procedurally; fade parameter | no new model file | Book description only, our style |
 | Neighbour v2 | `builder.glb` variant: orange hoodie tint, small purple ostrich patch (own drawing), paper pirate hat folded from an old zine, biscuit tin, sticker laptop ("14 agents running", "web 5"), T-shirt print | textures < 100 KB | Resembles no real person; not the week 6 tycoon |
-| Office props | Boxes and canvas textures (plaque, poster, haze planes, switch, monitor pages, pizza in one draw call, roller cutter, printer, zine object, badge reader, scarf) | ≤ 200 KB | The office stays the first set; `builder.glb` (2.12 MB) already exceeds the v1 office budget of 2 MB |
+| Office props | Boxes and canvas textures (plaque, poster, haze planes, switch, monitor pages, pizza in one draw call, roller cutter, printer, zine object, badge reader, scarf); round 23 set dressing in `office/dressing.ts` (7 merged meshes plus one 1024 px poster atlas) | ≤ 200 KB | The office stays the first set; `builder.glb` (2.12 MB) already exceeds the v1 office budget of 2 MB |
 | Minigame and insert art | 2D canvas drawings in ink style (cards, hour flowers, clock inset, biscuits with notches and five copy trays, die, seal stone, napkins, three route strips, hands, key ring) | in code, ≤ 300 KB if raster | Deterministic, no physics |
 | Zine pages | 8 raster pages, one style (9.3) | ≤ 1.5 MB WebP | Text overlaid live from `lines.ts` |
 | Magnifier insets | Drawn ship for `s15` and `s26b` | ≤ 150 KB | No second live render |
@@ -1546,6 +1600,7 @@ look and the polish of the transitions. All three are in (branch `feat/intro-v2`
 | --- | --- |
 | Text file `script/lines.ts`, quote slots `script/quotes.ts`, reading rule `script/reading.ts`, wrap limits `script/layout.ts`, timing `script/text.ts` | Built (A1). Every intro word is in `lines.ts`: the lines of sections 4 and 5, the overlay and viewer words, the signs of the sets (office, packing, forecourt, trailer, the goal and Gigi's blocker line after the handover). A test scans every intro source for sentence literals. A shot whose text grows grows with it. |
 | Looks (2026-11-26) | Changed: the comic is the office only and lighter, the bridge `t10` drains it, everything after is real 3D; see 13.2. The rows below describe the state of 2026-11-22 where they speak of the comic after the office, the world stage or the dissolve. |
+| Office set dressing `scenes/office/dressing.ts` (2026-11-26) | Built (round 23, fixed the same round): see "Office set dressing" before chapter 2. The set is under 60 000 triangles per panel on medium and low. Open: the whole frame stays above budget because of the people (round 20, about 282 000 triangles on medium); the world's background render during `s01` is world code. |
 | Comic pass `engine/comic.ts` | Built (A2): ink from depth (silhouettes, creases from depth-rebuilt normals) and luminance, 3 tone steps (4 on high), halftone in the darker steps, paper grain, palettes per act, `keepOrange`, `uComic`. Low tier: no depth texture, luminance edges only. `?comic=0` keeps the v1 grade. |
 | Pages and panels `engine/page.ts` | Built (A3, C): page margin, ink frames, gutters, WIDE, FULL, SPLASH, round panels (squared for every rect), strips, panels that appear in turn, stills captured once per shot, DOM panels, panel looks `soft` (the blurred cabin behind the zine) and `thought` (a thought cloud), kept panels (`keep`/`from`: the s05c pizza in s13's thought balloon; a drawn fallback after a jump), leaving-page transitions (cut, slide, grow, break, turn; a match crossfades; reduced motion: crossfade), also from a studio page into a world shot. At most two live panels per frame. |
 | Lettering `engine/lettering.ts` | Built (A4): balloon, thought, PA, muffled, whisper, napkin, caption (with a pointer line when it has an anchor, "Unclaimed."), quote with source, sound words, labels, DOM signs; anchors projected per panel (on the world stage through the viewport), DOM anchors of pages (the zine's pumpkin), faces kept free, balloons keep off framed insets over their panel; one polite live region. |

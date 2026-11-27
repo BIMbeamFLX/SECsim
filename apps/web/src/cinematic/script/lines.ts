@@ -956,6 +956,35 @@ export const LINES = [
   { key: 'office.lift.floor', type: 'sign', speaker: null, mode: 'glance',
     text: '4',
     note: 'Office: floor number in the lift display (s09b counts down from it).' },
+  { key: 'office.dress.bank', type: 'sign', speaker: null, mode: 'glance',
+    text: 'TIME-SAVINGS BANK',
+    note: "Office set dressing: the invented bank's name at the foot of its posters." },
+  { key: 'office.dress.poster.banked', type: 'sign', speaker: null, mode: 'glance',
+    text: 'TIME SAVED IS TIME BANKED.',
+    note: 'Office set dressing: bank poster on the wall over the printer (s08b, s09).' },
+  { key: 'office.dress.poster.count', type: 'sign', speaker: null, mode: 'glance',
+    text: 'EVERY MINUTE COUNTS. WE COUNT THEM.',
+    note: "Office set dressing: the bank's banner over the main aisle (s01, s02); one sentence "
+          + 'per line.' },
+  { key: 'office.dress.poster.pillar', type: 'sign', speaker: null, mode: 'glance',
+    text: 'LUNCH IS A LOAN.',
+    note: 'Office set dressing: bank poster on the third pillar, above the water cooler (s01, '
+          + 's02); short, so it reads from the aisle.' },
+  { key: 'office.dress.cooler', type: 'sign', speaker: null, mode: 'glance',
+    text: 'WATER BREAK · 90 seconds. The bank is counting.',
+    note: 'Office set dressing: laminated note taped to the water cooler in the aisle (s02); the '
+          + 'first part is the heading.' },
+  { key: 'office.dress.poster.idle', type: 'sign', speaker: null, mode: 'glance',
+    text: 'IDLE HANDS EARN NO INTEREST.',
+    note: 'Office set dressing: bank poster in the meeting room next to the whiteboard (s05).' },
+  { key: 'office.dress.printer', type: 'sign', speaker: null, mode: 'glance',
+    text: 'PRINTER · Waiting is idle time. Please wait faster.',
+    note: 'Office set dressing: note taped to the wall over the printer (s08b); the first part '
+          + 'is the heading.' },
+  { key: 'office.dress.pizza', type: 'sign', speaker: null, mode: 'glance',
+    text: 'PIZZA MONDAY · One slice per head. Heads are counted.',
+    note: 'Office set dressing: note on the kitchen cabinet over the pizza and a copy on the '
+          + 'counter next to the box (s05c); the first part is the heading.' },
 
   // ===== Overlay: start screen, buttons, holds ================================================
   { key: 'ui.gate.title', type: 'ui', speaker: null, mode: 'glance',
