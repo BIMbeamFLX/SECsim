@@ -711,6 +711,25 @@ on); carrying an antenna adds one 128-byte upload per frame for its two swaying 
 - No sound was heard in the headless run (audio is muted there); the synth needs ears.
 - Touch, the map, Racoodni, power, airtime and missions are out of the slice (section 12).
 
+### Explained first (round 25)
+
+Felix (2026-11-26): "I don't understand the antenna game. We must explain all games first."
+
+- **How-to card** (`ui/howto.data.ts`, entry `mesh`): after the player's first few steps and a
+  quiet story moment, one card: the goal, E / hold Q / release Q, and a looping picture of two
+  antennas joined by an orange string and a red one stopped by a hill. K skips it for OGs.
+- **Guided first run** (`mesh/tutorial.ts`, lines `MESH_GUIDE` in `ui/howto.data.ts`): starts
+  on "Got it" and moves on only when the player does the step: walk to the crate (the goal
+  chip points there, the crate beacon glows), E, stand under the cowork roof, hold Q 1.2 s,
+  release ("On air!"), a deliberate failure in the street behind the cowork
+  (`FIRST_LIGHT.probes.tourFail`, 24 m north of the crate: with the roof node up a stake there
+  and 3 m around hears nothing), hold X to pick it up, then the goal. Gigi or BitBlitBoi says
+  one line per step in the coach panel (top centre). K skips at any step; the step survives a
+  reload (`secsim.mesh.tour.v1`); the menu's Games tab starts it again.
+- **The chip's next line** (`nextStepText` in `mesh/hud.ts`) now says what to do at every
+  moment: walk to the crate, press E, carry it under a roof and hold Q, orange / yellow / red
+  while aiming (with what to do about it), R for a fallen antenna, places still dark.
+
 ---
 
 ## 16 How felix-bot plugs in

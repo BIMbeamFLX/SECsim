@@ -21,9 +21,9 @@ import { createCollectibleShelf } from './collectibles/shelf';
 import { safeStorage } from './collectibles/store';
 import { CONFIG, type Quality } from './config';
 import { type BenchDebugApi, createBench } from './bench'; // bench hook
-import { createLockin, type LockinDebugApi } from './lockin';
+import { createLockin, LOCKIN_PROMPT, type LockinDebugApi } from './lockin';
 import { createMesh, type MeshDebugApi } from './mesh'; // mesh hook
-import { createMinigames, type PingPongDebugApi } from './minigames';
+import { createMinigames, PINGPONG_PROMPT, type PingPongDebugApi } from './minigames';
 import { asTablePose } from './minigames/table';
 import { NPCS } from './npc/data'; // talks hook
 import { createPassersby, type PasserInfo } from './npc/passersby';
@@ -85,6 +85,7 @@ import {
   precompileScene,
   retainPrograms,
 } from './render/warmup';
+import { howtoNeeded, howtoOpen, openHowtoCard } from './ui/howto';
 import { createHud, joinHints } from './ui/hud';
 import type { MenuState, MenuTab } from './ui/menu';
 import { type LoadProgress, stepShare, yieldToPaint } from './ui/progress';
@@ -487,7 +488,8 @@ export async function createGame(
       minigames.active ||
       lockin.active ||
       talks.active || // talks hook
-      bench.active, // bench hook
+      bench.active || // bench hook
+      howtoOpen(),
     settings: {
       quality: () => ctx.quality,
       setQuality: (quality) => game.setQuality(quality),
@@ -505,6 +507,11 @@ export async function createGame(
       setFlxMuted: (muted) => flx.setMuted(muted),
     },
     stats: options.stats,
+    // The Games tab starts the antenna game's guided first run again.
+    onGuide: () => {
+      hud.closeMenu();
+      mesh.guide();
+    },
   });
   const npcs = createNpcSystem({
     scene,
@@ -704,9 +711,14 @@ export async function createGame(
       lockin.active ||
       talks.active ||
       bench.active || // bench hook
-      hud.menuOpen,
+      hud.menuOpen ||
+      howtoOpen(),
+    // The antenna how-to card waits until no story beat speaks.
+    quiet: () => !story.scripted(),
     hidden: () => cinematic !== null,
     viewForward: () => rig.forward(),
+    // The aim shot: the camera steps aside so the preview line is on screen (round 25).
+    frame: (pose) => rig.setGuide(pose),
     // flx600 hook: his line and its answer in the Bay channel feed.
     onMoment: (id, sayAt) => {
       const shot = flx.moment(id as Parameters<Flx['moment']>[0], { channel: 'feed' });
@@ -741,6 +753,8 @@ export async function createGame(
   if (options.photo) rig.setPhoto(options.photo);
   const viewDirection = new Vector3();
   let cinematic: CinematicControl | null = null;
+  /** A how-to card closed with play: replay the E that opened it next frame. */
+  let howtoReplay = false;
   /** Location markers stay off after the intro until the player rides off. */
   let markersHidden = false;
   let hudHidden = false;
@@ -1057,8 +1071,8 @@ export async function createGame(
       return;
     }
 
-    if (hud.menuOpen) {
-      // The menu pauses the island: the last view stays, keys and time stand still.
+    if (hud.menuOpen || howtoOpen()) {
+      // The menu and a how-to card pause the island: the last view stays, keys and time stand still.
       input.consume();
       vehicles.setKeysEnabled(false);
       post.render(0);
@@ -1067,7 +1081,37 @@ export async function createGame(
       return;
     }
 
-    const raw = input.consume();
+    let raw = input.consume();
+    if (howtoReplay) {
+      // A how-to card closed with play: the E that opened it reaches its game now.
+      raw = { ...raw, interact: true };
+      howtoReplay = false;
+    }
+    if (
+      raw.interact &&
+      !cinematic &&
+      !minigames.active &&
+      !lockin.active &&
+      !talks.active &&
+      !vehicles.riding
+    ) {
+      // Before the first play of a game its how-to card: E opens the card, the card the game.
+      const gated =
+        minigames.prompt() === PINGPONG_PROMPT
+          ? 'pingpong'
+          : lockin.prompt() === LOCKIN_PROMPT
+            ? 'lockin'
+            : null;
+      if (gated && howtoNeeded(gated)) {
+        openHowtoCard(gated, {
+          container: hudContainer,
+          onClose: (choice) => {
+            howtoReplay = choice !== 'close';
+          },
+        });
+        raw = { ...raw, interact: false };
+      }
+    }
     // talks hook: ?talk= waits for the first frame without the intro.
     if (pendingTalk && !cinematic) {
       talks.debug.start(pendingTalk);
@@ -1147,7 +1191,8 @@ export async function createGame(
           mesh.prompt(),
         story.talkHint(npcs.hint()),
       ),
-      objective: story.objective(),
+      // The antenna game's guided run points the goal chip at its step first.
+      objective: mesh.objective() ?? story.objective(),
       heading: rig.forward(),
     });
     requestAnimationFrame(frame);

@@ -14,6 +14,7 @@ import {
 import {
   createMenu,
   keyCaps,
+  type MenuOptions,
   type MenuSettings,
   type MenuState,
   type MenuTab,
@@ -75,6 +76,8 @@ export interface HudOptions {
   settings?: Omit<MenuSettings, 'stats' | 'setStats'>;
   /** Show FPS and altitude from the start (?debug=1); default: the remembered switch. */
   stats?: boolean;
+  /** The Games tab's "guided first run again" (the antenna game). */
+  onGuide?: MenuOptions['onGuide'];
 }
 
 /** Keys the HUD listens to. */
@@ -242,6 +245,7 @@ export function createHud(
   stats.hidden = !statsShown;
   const blocked = (): boolean => options.menuBlocked?.() === true;
   const menu = createMenu(container, {
+    onGuide: options.onGuide,
     creditsUrl,
     attribution: creditLine(data),
     settings: {

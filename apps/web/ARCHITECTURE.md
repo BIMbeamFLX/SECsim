@@ -600,6 +600,21 @@ and toast and the warnings use the same tokens.
   `public/licenses/icons.txt`. The packages are not dependencies: no icon font, no CDN, about
   8 kB in the bundle. The comic drawings of the lock-in (`lockin/art.ts`, item glyphs in
   `lockin/view.ts`) are scene art and stay their own.
+- **How-to cards** (`ui/howto.ts`, texts in `ui/howto.data.ts`, state in `ui/howto-state.ts`,
+  pictures in `ui/howto-diagrams.ts`; Felix, 2026-11-26: "We must explain all games first."):
+  before the first play of each game one card: goal sentence, three numbered steps with key
+  caps, a tiny looping picture of the idea. Enter, Space, E or "Got it" plays on; K ("Skip,
+  OG") turns every card off; Esc closes (counts as seen). The card's key listener registers
+  when the module loads, so it runs before every game's and owns the keys while open; the
+  world pauses like under the menu. Table tennis and the lock-in: E opens the card, the card
+  replays that E to the game (`game.ts`). The antenna game: the card waits for a few steps
+  and a quiet story beat, "Got it" starts the guided first run (`mesh/tutorial.ts`). The intro:
+  at the start of a wired play shot (`cinematic/engine/howto-gate.ts`) the card freezes the
+  film clock until it closes. Stored in `secsim.howto.v1`; `?howto=0` turns cards off for
+  automation. Entries with `wired: false` (STACK!, SEAL!, Bench Day) are data until their
+  rounds wire them. The menu's **Games** tab lists every game and reopens its card inline
+  (never marks it seen), turns cards on or off, resets them, and restarts the guided run. The
+  Controls tab builds each game's group from the same `controls` data.
 - **Attribution**: the play screen keeps the small "© OpenStreetMap contributors" chip (ODbL
   asks for a visible notice wherever the map shows); a click opens Credits, which holds the
   full line of `meta.sources`, the link to openstreetmap.org/copyright and `credits.json`.

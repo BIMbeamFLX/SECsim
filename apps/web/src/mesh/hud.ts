@@ -7,7 +7,7 @@ import './mesh.css';
 import { icon } from '../ui/icons';
 import { hudSlot } from '../ui/slots';
 import { FEEL } from './feel.data';
-import { nodeCount } from './explain';
+import { nodeCount, placeCount } from './explain';
 import { fill, LINES } from './lines.data';
 import type { NetState } from './network';
 import { type Confidence, type RealismId, RULE_KEYS, type RuleKey, RULES, STAGE_NOW } from './rules.data';
@@ -69,6 +69,41 @@ export function chipText(state: Pick<NetState, 'placesOnAir' | 'targets' | 'plan
     par: state.par,
   };
   return fill(done ? LINES.chip.done : LINES.chip.progress, values);
+}
+
+/** What the line under the chip knows about this moment. */
+export interface NextContext {
+  done: boolean;
+  carrying: boolean;
+  planted: number;
+  /** Places still dark. */
+  placesLeft: number;
+  aiming: boolean;
+  /** Best string of the preview while aiming, or null. */
+  preview: 'good' | 'shaky' | 'none' | null;
+  /** At a crate with antennas, hands empty. */
+  atCrate: boolean;
+  /** Name of a free perch the player stands under, or null. */
+  perch: string | null;
+  /** Next to an antenna that fell over. */
+  flipped: boolean;
+}
+
+/** The next step under the chip, in plain words, for every moment of the loop. */
+export function nextStepText(c: NextContext): string {
+  const next = LINES.chip.next;
+  if (c.aiming) {
+    if (!c.carrying) return next.surveying;
+    if (c.preview === 'good') return next.good;
+    if (c.preview === 'shaky') return next.shaky;
+    return next.blocked;
+  }
+  if (c.flipped) return next.flipped;
+  if (c.done) return next.free;
+  if (c.carrying) return c.perch ? fill(next.aimPerch, { perch: c.perch }) : next.aim;
+  if (c.atCrate) return next.take;
+  if (c.planted === 0) return next.crate;
+  return fill(next.places, { places: placeCount(c.placesLeft) });
 }
 
 /** What the survey card shows. */

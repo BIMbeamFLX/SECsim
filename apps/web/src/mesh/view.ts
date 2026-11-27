@@ -48,11 +48,14 @@ export interface NodeDraw {
   onPerch: boolean;
 }
 
-/** One string between two points; riser is the neutral helper line from the feet to a perch. */
+/**
+ * One string between two points; riser is the neutral helper line from the feet to a perch, cut
+ * the dashed red rest of a broken string, from where it is blocked to where it wanted to go.
+ */
 export interface StringDraw {
   from: Vec3;
   to: Vec3;
-  state: SightState | 'riser';
+  state: SightState | 'riser' | 'cut';
 }
 
 /** A free perch. */
@@ -102,6 +105,8 @@ export interface MeshView {
   setStrings(strings: readonly StringDraw[]): void;
   setPerches(perches: readonly PerchDraw[]): void;
   setCrates(crates: readonly CrateDraw[]): void;
+  /** A light beam over a spot on the ground (the guided run's next stop); null hides it. */
+  setSpot(at: Vec3 | null): void;
   setPreview(ghost: GhostDraw | null, strings: readonly StringDraw[]): void;
   setSigns(signs: readonly SignDraw[]): void;
   /** The antenna on the carrier's back; null hides it. */
@@ -132,7 +137,7 @@ const SIGN_ATLAS_PX = 1024;
 const SIGN_ROW_PX = 80;
 const SIGN_GAP_PX = 4;
 /** Screen height of a sign, as the old sprite scale. */
-const SIGN_SIZE = 0.045;
+const SIGN_SIZE = 0.056;
 /** Floats per box matrix and per box colour. */
 const MATRIX_FLOATS = 16;
 const COLOUR_FLOATS = 3;
@@ -387,11 +392,12 @@ function lineSet(capacity: number, widthPx: number, xray = false): {
           }
           continue;
         }
-        if (segment.state !== 'shaky') {
+        if (segment.state !== 'shaky' && segment.state !== 'cut') {
           push(from, to, segment.state === 'good' ? FEEL.colours.good : FEEL.colours.none);
           continue;
         }
-        // A shaky string is drawn as dashes.
+        // A shaky string is drawn as dashes; so is the cut rest of a broken one, in red.
+        const tone = segment.state === 'cut' ? FEEL.colours.none : FEEL.colours.shaky;
         const dashes = FEEL.shakyDashes;
         for (let i = 0; i < dashes; i += 1) {
           const t0 = i / dashes;
@@ -399,7 +405,7 @@ function lineSet(capacity: number, widthPx: number, xray = false): {
           push(
             { x: from.x + (to.x - from.x) * t0, y: from.y + (to.y - from.y) * t0, z: from.z + (to.z - from.z) * t0 },
             { x: from.x + (to.x - from.x) * t1, y: from.y + (to.y - from.y) * t1, z: from.z + (to.z - from.z) * t1 },
-            FEEL.colours.shaky,
+            tone,
           );
         }
       }
@@ -451,8 +457,11 @@ export function createMeshView(scene: Scene): MeshView {
 
   const strings = lineSet(SEGMENT_CAP, FEEL.stringPx);
   strings.mesh.name = 'mesh-strings';
-  const preview = lineSet(PREVIEW_CAP, FEEL.previewPx);
+  // The preview draws through roofs and walls: from the street or under a roof the line it
+  // shows is the whole lesson, and the follow camera rarely sees the roof it runs over.
+  const preview = lineSet(PREVIEW_CAP, FEEL.previewPx, true);
   preview.mesh.name = 'mesh-preview';
+  preview.mesh.renderOrder = 10;
   const flashSet = lineSet(FLASH_CAP, FEEL.flashPx, true);
   flashSet.mesh.name = 'mesh-flash';
   flashSet.mesh.renderOrder = 10;
@@ -511,11 +520,14 @@ export function createMeshView(scene: Scene): MeshView {
     vertexShader: SIGN_VERTEX,
     fragmentShader: SIGN_FRAGMENT,
     transparent: true,
-    depthTest: true,
+    // A why-not sign stands where a string is blocked, often inside the wall that blocks it:
+    // it draws on top, or the player never reads it.
+    depthTest: false,
     depthWrite: false,
   });
   const signMesh = new Mesh(signGeometry, signMaterial);
   signMesh.name = 'mesh-signs';
+  signMesh.renderOrder = 11;
   signMesh.frustumCulled = false;
   signMesh.visible = false;
   root.add(signMesh);
@@ -587,6 +599,8 @@ export function createMeshView(scene: Scene): MeshView {
 
   let lastNodes: readonly NodeDraw[] = [];
   let beacons: Vec3[] = [];
+  /** A beam over a spot on the ground the guided run sends the player to. */
+  let spot: Vec3 | null = null;
 
   /** Halo and beacon of every node on air, then the crate beacon. */
   function writeGlows(): void {
@@ -606,7 +620,7 @@ export function createMeshView(scene: Scene): MeshView {
       put(node.tip.x, node.tip.y, node.tip.z, halo, 0.04);
       put(node.tip.x, node.tip.y + FEEL.beaconM / 2, node.tip.z, FEEL.beaconWidthM, FEEL.beaconM);
     }
-    for (const at of beacons.slice(0, 1)) {
+    for (const at of [...beacons, ...(spot ? [spot] : [])].slice(0, 1)) {
       put(at.x, at.y + FEEL.crateBeaconM / 2, at.z, FEEL.crateBeaconWidthM, FEEL.crateBeaconM);
     }
     discs.count = glow;
@@ -638,6 +652,11 @@ export function createMeshView(scene: Scene): MeshView {
         ];
       });
       flushStatic();
+    },
+    setSpot(at): void {
+      if (at === spot || (at && spot && at.x === spot.x && at.y === spot.y && at.z === spot.z)) return;
+      spot = at ? { ...at } : null;
+      writeGlows();
     },
     setCrates(crates): void {
       crateList = crates.flatMap(crateBoxes);
