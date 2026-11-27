@@ -48,7 +48,7 @@ describe('how-to state', () => {
   });
 
   it('the menu turns cards back on and resets them', () => {
-    let state = closeHowto(closeHowto(emptyHowto(), 'mesh', 'play'), 'pack', 'skip');
+    let state = closeHowto(closeHowto(emptyHowto(), 'mesh', 'play'), 'decline', 'skip');
     state = setHowtoOn(state, true);
     expect(needsHowto(state, 'mesh')).toBe(false);
     expect(needsHowto(state, 'catch')).toBe(true);
@@ -98,7 +98,7 @@ describe('how-to data', () => {
 
   it('the six live games are wired; STACK!, SEAL! and Bench Day are data for now', () => {
     const wired = HOWTO_IDS.filter((id) => HOWTO[id].wired);
-    expect(wired.sort()).toEqual(['catch', 'decline', 'lockin', 'mesh', 'pack', 'pingpong']);
+    expect(wired.sort()).toEqual(['bench', 'catch', 'decline', 'lockin', 'mesh', 'pingpong', 'seal']);
   });
 
   it('SEAL! talks about the seal stone, and the intro cards leave the terms for week 1', () => {
@@ -182,9 +182,9 @@ describe('the intro shows a card at its play shot', () => {
   });
 
   it('never for a setup or result shot, a game not loaded, or one not wired yet', () => {
-    const setup = { id: 's1', minigame: { id: 'pack' as const, role: 'setup' as const } };
+    const setup = { id: 's1', minigame: { id: 'decline' as const, role: 'setup' as const } };
     expect(introHowtoDue(setup, { loaded, asked: new Set(), due: due([]) })).toBeNull();
-    const play = { id: 'mg2', minigame: { id: 'pack' as const, role: 'play' as const } };
+    const play = { id: 'mg5', minigame: { id: 'catch' as const, role: 'play' as const } };
     expect(introHowtoDue(play, { loaded: () => false, asked: new Set(), due: due([]) })).toBeNull();
     const stack = { id: 'mg3', minigame: { id: 'stack' as const, role: 'play' as const } };
     expect(introHowtoDue(stack, { loaded, asked: new Set(), due: due([]) })).toBeNull();

@@ -15,7 +15,6 @@ export type HowtoId =
   | 'pingpong'
   | 'lockin'
   | 'decline'
-  | 'pack'
   | 'catch'
   | 'stack'
   | 'seal'
@@ -64,7 +63,6 @@ export const HOWTO_IDS: readonly HowtoId[] = [
   'lockin',
   'bench',
   'decline',
-  'pack',
   'stack',
   'seal',
   'catch',
@@ -162,7 +160,7 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
       { keys: ['Z'], label: 'The beanbag shortcut' },
       { keys: ['Esc'], label: 'Leave the bench (the crawl keeps going)' },
     ],
-    wired: false,
+    wired: true,
   },
   decline: {
     title: 'DECLINE!',
@@ -179,26 +177,6 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
     controls: [
       { keys: ['Click'], label: 'Decline a card' },
       { keys: ['Enter'], label: 'Decline the oldest card' },
-    ],
-    wired: true,
-    intro: true,
-  },
-  pack: {
-    title: 'PACK!',
-    where: 'The bedroom, intro',
-    icon: 'stack',
-    goal: 'Fit your life into one suitcase. The case has a fixed size, your keys stay with you.',
-    steps: [
-      { keys: ['Drag'], text: 'Drag a thing from the bed into the suitcase.' },
-      { keys: ['Click'], text: 'Or click it: it jumps into the first free place.' },
-      { keys: ['Enter'], text: 'Enter packs the next one. Idle? A helping hand packs for you.' },
-    ],
-    idea: 'Some things you do not check in. Your keys travel in your pocket.',
-    diagram: { case: 'case', keys: 'keys: pocket' },
-    controls: [
-      { keys: ['Drag'], label: 'Drag a thing into the case' },
-      { keys: ['Click'], label: 'Put a thing in the first free place' },
-      { keys: ['Enter'], label: 'Pack the next thing' },
     ],
     wired: true,
     intro: true,
@@ -238,7 +216,7 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
       { keys: ['Click'], label: 'Roll, seal' },
       { keys: ['Enter'], label: 'The same as a click' },
     ],
-    wired: false,
+    wired: true,
     intro: true,
   },
   catch: {

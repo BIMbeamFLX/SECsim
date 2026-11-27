@@ -1101,7 +1101,9 @@ export async function createGame(
           ? 'pingpong'
           : lockin.prompt() === LOCKIN_PROMPT
             ? 'lockin'
-            : null;
+            : bench.prompt() !== null
+              ? 'bench' // bench hook
+              : null;
       if (gated && howtoNeeded(gated)) {
         openHowtoCard(gated, {
           container: hudContainer,

@@ -119,28 +119,6 @@ function decline(l: Readonly<Record<string, string>>): string {
   );
 }
 
-function pack(l: Readonly<Record<string, string>>): string {
-  const cells: string[] = [];
-  for (let c = 0; c < 6; c += 1) {
-    for (let r = 0; r < 4; r += 1) {
-      cells.push(`<rect class="hd-cell" x="${20 + c * 18}" y="${16 + r * 18}" width="18" height="18"/>`);
-    }
-  }
-  const block = (x: number, y: number, w: number, h: number, delay: number): string =>
-    `<rect class="hd-pop hd-block" x="${x}" y="${y}" width="${w}" height="${h}" rx="2" data-at="${delay}"/>`;
-  return (
-    cells.join('') +
-    '<rect class="hd-case" x="18" y="14" width="112" height="76" rx="5"/>' +
-    block(22, 18, 32, 14, 0.3) +
-    block(58, 18, 32, 14, 0.8) +
-    block(22, 36, 14, 32, 1.3) +
-    block(94, 36, 32, 32, 1.8) +
-    `<text class="hd-label is-dim" x="74" y="106">${esc(l.case ?? '')}</text>` +
-    '<g class="hd-move-hop"><circle class="hd-ink hd-key" cx="0" cy="0" r="6"/>' +
-    '<path class="hd-ink" d="M6 0h12M14 0v5M18 0v4"/></g>' +
-    sign(192, 96, l.keys ?? '', 'good', 2.6)
-  );
-}
 
 function stack(l: Readonly<Record<string, string>>): string {
   const tower = (x: number, cls: string): string =>
@@ -188,7 +166,6 @@ const DRAW: Record<DiagramId, (labels: Readonly<Record<string, string>>) => stri
   lockin,
   bench,
   decline,
-  pack,
   stack,
   seal,
   catch: catchKey,
