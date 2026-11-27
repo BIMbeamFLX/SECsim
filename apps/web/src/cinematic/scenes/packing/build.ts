@@ -3,7 +3,7 @@
  * of the flight. Everything is procedural and deterministic, baked into a few layers
  * (batch.ts): `matte` (walls, floor, cloth), `satin` (wood, plastic, the suitcase shell),
  * `glow` (unlit: the view outside, lamp shade, screens) and the moving parts of the suitcase
- * (`lid`, `tape`, the v1 contents). No DOM, no renderer: tests build it as it is.
+ * (`lid`, `tape` and the five things of PACK!). No DOM, no renderer: tests build it as it is.
  *
  * Detail goes where a camera of shots.ts looks: the window wall, the head wall, the bed and
  * what stands round it. The fourth wall is behind the cameras; the door wall is seen edge-on.
@@ -42,9 +42,12 @@ import {
   RUG,
   SCREEN,
   SOCKET,
+  TAG_ANTENNA,
+  TAG_BAT,
+  TAG_CABLES,
   veneerWindow,
 } from './atlas';
-import { Batch, type Paint, place } from './batch';
+import { Batch, type Paint, place, type Rect } from './batch';
 import {
   BED,
   BED_TOP_M,
@@ -55,6 +58,8 @@ import {
   floorOcclusion,
   LAMP,
   LID_HEIGHT_M,
+  PACK_ITEMS,
+  PACK_REST,
   ROOM,
   sheetOcclusion,
   smoothstep,
@@ -62,7 +67,7 @@ import {
 } from './layout';
 
 /** Layers of the set; each becomes one mesh. */
-export const LAYERS = ['matte', 'satin', 'glow', 'lid', 'tape', 'items0', 'items1'] as const;
+export const LAYERS = ['matte', 'satin', 'glow', 'lid', 'tape', ...PACK_ITEMS] as const;
 export type Layer = (typeof LAYERS)[number];
 
 /** The built set: one geometry per layer (null if a layer is empty) and its triangle counts. */
@@ -443,7 +448,7 @@ export function buildBedroom(quality: Quality): BedroomGeometry {
     box(matte, [0.5, 0.15, 0.36], [-0.35, 0.085, 0.52], { color: 0x857f76, shade: () => 0.6 });
   }
 
-  // --- The suitcase: an open shell on the bed. The lid, the tape and the v1 contents move.
+  // --- The suitcase: an open shell on the bed. The lid, the tape and the things of PACK! move.
   {
     const { length: L, depth: D, height: Hc } = CASE;
     const t = CASE_WALL_M;
@@ -524,7 +529,7 @@ export function buildBedroom(quality: Quality): BedroomGeometry {
       place(0, 0.01, D / 2));
     box(lid, [L - 2 * t, 0.003, D - 2 * t], [0, Hl - 0.014, D / 2], { color: 0x3a3f47 });
 
-    // mg2r: grey tape round the closed case and a cable end that sticks out like a tail.
+    // End of s10: grey tape round the closed case and a cable end that sticks out like a tail.
     const tape = batches.tape;
     tape.within(shell, () => {
       const band: Paint = { color: 0xa3a6aa };
@@ -541,31 +546,60 @@ export function buildBedroom(quality: Quality): BedroomGeometry {
       ]);
       tape.add(new TubeGeometry(curve, 24, 0.007, 6, false), { color: 0x1d1f22 });
       box(tape, [0.022, 0.012, 0.03], [L / 2 + 0.165, Hc - 0.155, 0.262], { color: 0xdedede }, 0.5);
+      // The bat's handle out of the seam at the front (as on the belt, arrival/extras.ts).
+      box(tape, [0.03, 0.02, 0.1], [-0.28, Hc + 0.004, D / 2 + 0.035], { color: 0xd9b98a }, 0.35);
     });
 
-    // v1 jump cuts (kept for any shot without its own pose): shirt and laptop, then the rest.
-    const first = batches.items0;
-    const second = batches.items1;
-    first.within(shell, () => {
-      soft(first, [0.42, 0.04, 0.34], 0.015, [-0.12, 0.04, 0.02], { color: 0x6f9fd0 }, 0.08);
-      box(first, [0.34, 0.022, 0.24], [0.14, 0.071, -0.02], { color: 0x2b2d31 }, -0.06);
-    });
-    second.within(shell, () => {
-      box(second, [0.34, 0.022, 0.24], [0.1, 0.101, 0.04], { color: 0x3b3e44 }, 0.18);
-      box(second, [0.09, 0.002, 0.09], [0.18, 0.114, 0.08], { color: 0xb9dcae }, 0.38);
+    // PACK!: the things thrown into the case, each in its own frame (centre, y up), so the set
+    // can fly, spin and squash them (layout.ts PACK_REST, PACK_TIMES).
+    /** A tag propped up on a thing, upright for the camera at the foot of the bed. */
+    const tag = (batch: Batch, tex: Rect, w: number, at: [number, number, number], yaw: number) =>
+      batch.add(new PlaneGeometry(w, w * (tex.h / tex.w)).rotateX(-Math.PI / 2 + 0.75),
+        { tex, shade: () => 1 }, place(at[0], at[1], at[2], -yaw));
+    {
+      const laptop = batches.laptop;
+      // The one laptop: silver, a dark seam where the lid closes.
+      soft(laptop, [0.34, 0.022, 0.24], 0.006, [0, 0, 0], { color: 0xa9adb4 });
+      box(laptop, [0.3, 0.002, 0.004], [0, 0.003, 0.121], { color: 0x3a3c40 });
+    }
+    {
+      const second = batches.laptop2;
+      soft(second, [0.34, 0.022, 0.24], 0.006, [0, 0, 0], { color: 0x56606e });
+      // The sticky note of the second laptop: just in case.
+      box(second, [0.08, 0.002, 0.08], [0.09, 0.0115, 0.05], { color: 0xd9e6a0 }, 0.38);
+    }
+    {
+      const cables = batches.cables;
       for (let i = 0; i < 6; i += 1) {
         const knot = new TorusKnotGeometry(
-          0.06, 0.004, low ? 16 : 32, low ? 3 : 5, 2 + (i % 3), 3 + (i % 4));
-        const x = -0.17 + rng.range(-0.08, 0.08);
-        const z = 0.03 + rng.range(-0.06, 0.06);
-        second.add(knot, { color: i % 3 === 0 ? 0xf2f2f2 : 0x1d1f22 },
-          place(x, 0.12 + i * 0.008, z, i, i * 2));
+          0.085, 0.005, low ? 16 : 28, low ? 3 : 4, 2 + (i % 3), 3 + (i % 4));
+        cables.add(knot, { color: i % 3 === 0 ? 0xf2f2f2 : 0x1d1f22 },
+          place(rng.range(-0.04, 0.04), rng.range(-0.03, 0.03), rng.range(-0.04, 0.04), i, i * 2));
       }
-      for (let i = 0; i < 5; i += 1) {
-        box(second, [0.06, 0.045, 0.05], [0.27, 0.0825 + i * 0.045, 0.12], { color: 0xf0f0ee },
-          i * 0.5);
+      for (let i = 0; i < 3; i += 1) {
+        box(cables, [0.035, 0.014, 0.022], [0.09 - i * 0.07, 0.06 + i * 0.02, 0.09 - i * 0.05],
+          { color: 0xdedede }, i * 0.9);
       }
-    });
+      tag(cables, TAG_CABLES, 0.075, [0.02, 0.11, 0.1], PACK_REST.cables.yaw);
+    }
+    {
+      const bat = batches.bat;
+      const rubber: Paint = { color: 0xa8282c };
+      bat.add(new CylinderGeometry(0.075, 0.075, 0.012, low ? 14 : 24), rubber);
+      bat.add(new CylinderGeometry(0.076, 0.076, 0.005, low ? 14 : 24), { color: 0xd9b98a });
+      box(bat, [0.1, 0.022, 0.03], [0.12, 0, 0], { color: 0xd9b98a });
+      tag(bat, TAG_BAT, 0.16, [0.02, 0.035, -0.02], PACK_REST.bat.yaw);
+    }
+    {
+      const antenna = batches.antenna;
+      const black: Paint = { color: 0x1d1f22 };
+      antenna.add(new CylinderGeometry(0.005, 0.009, 0.8, 6).rotateZ(Math.PI / 2), black,
+        place(0.04, 0, 0));
+      antenna.add(new CylinderGeometry(0.017, 0.017, 0.08, 10).rotateZ(Math.PI / 2), black,
+        place(-0.4, 0, 0));
+      antenna.add(new SphereGeometry(0.01, 8, 6), black, place(0.44, 0, 0));
+      tag(antenna, TAG_ANTENNA, 0.15, [0.05, 0.03, 0.03], PACK_REST.antenna.yaw);
+    }
   }
 
   // --- Bedside table: lamp, the phone on its charger, alarm clock, a book.

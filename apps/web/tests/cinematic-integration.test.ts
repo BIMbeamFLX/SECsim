@@ -13,7 +13,6 @@ import type { HandoverTarget } from '../src/cinematic/scenes/arrival/handover';
 import { mergeStaticMeshes } from '../src/cinematic/scenes/arrival/merge';
 import { arrivalHooks, arrivalPlan, isArrivalHost } from '../src/cinematic/scenes/arrival/plan';
 import { arrivalActTime } from '../src/cinematic/scenes/arrival/script';
-import { packingCut } from '../src/cinematic/scenes/packing';
 import { variantsOf } from '../src/cinematic/script/text';
 import { INTRO_SHOTS } from '../src/cinematic/shots';
 import type { Road, WorldLocation } from '../src/world/format';
@@ -112,10 +111,6 @@ describe('intro integration', () => {
       if (shot.scene === 'cabin') expect(shot.stage).toBe('studio');
       if (shot.scene === 'arrival') expect(shot.stage).toBe('world');
     }
-  });
-
-  it('cuts the packing shot into four jumps', () => {
-    expect([0, 1.9, 2, 3.9, 4, 5.9, 6, 7.9].map(packingCut)).toEqual([0, 0, 1, 1, 2, 2, 3, 3]);
   });
 
   it('merges static meshes by material and keeps moving parts', () => {

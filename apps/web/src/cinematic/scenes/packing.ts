@@ -6,16 +6,16 @@
  * a creased sheet and the duvet kicked to the foot, bedside lamp and charging phone, a desk
  * with the laptop still open, the clothes for the trip on the chair, a wardrobe, posters.
  * Cool light falls in through the window (the one shadow-casting light), the bedside lamp
- * answers warm. In t10 the camera pushes in from the door, in s10 it cranes up over the bed to
- * the top view of PACK! (mg2), where the game draws the things in 2D over the frozen picture,
- * into a grid that matches the case (anchors CASE_A and CASE_B). In mg2r the player sits on the
- * closed lid, tape round it, a cable end sticking out like a tail. The v1 jump cuts
- * (packingCut) stay for any other shot. Own small scene, studio stage.
+ * answers warm. In t10 the camera pushes in from the door; s10 is PACK! as a short animation
+ * (Felix 2026-11-26, no input): one laptop, the knot of fourteen cables, a second laptop, the
+ * MANDATORY bat and the antenna FOR LATER fly into the case, the lid will not close, the
+ * player drops onto it, tape goes round, a cable end sticks out like a tail. Clock and poses:
+ * packing/layout.ts (PACK_TIMES, packingPose). Own small scene, studio stage.
  *
- * The room is procedural (packing/build.ts) and needs no asset file but the figure of mg2r;
- * without it the shot plays with the taped case alone. Everything static is baked into three
- * meshes that share one atlas texture (packing/atlas.ts), so the set stays far inside its
- * budget (packing/layout.ts PACKING_BUDGET). Frame and measures: packing/layout.ts.
+ * The room is procedural (packing/build.ts) and needs no asset file but the player's figure;
+ * without it the case closes alone. Everything static is baked into three meshes that share
+ * one atlas texture (packing/atlas.ts), each moving thing is one more mesh, so the set stays
+ * far inside its budget (packing/layout.ts PACKING_BUDGET). Frame and measures: layout.ts.
  */
 import {
   Color,
@@ -42,6 +42,7 @@ import {
   caseCorners,
   LAMP,
   LID_HEIGHT_M,
+  PACK_ITEMS,
   PACKING_EXPOSURE,
   packingPose,
   ROOM,
@@ -54,7 +55,6 @@ export {
   caseCorners,
   PACKING_EXPOSURE,
   type PackingPose,
-  packingCut,
   packingPose,
   ROOM,
   sitSpot,
@@ -90,6 +90,8 @@ export function createScene(): CinematicScene {
   let sit: SitPose | null = null;
   let ctx: CinematicContext | null = null;
   let sitting = false;
+  /** Where the figure sits on the closed lid (y of its origin). */
+  let seatY = 0;
 
   function build(context: CinematicContext): void {
     const quality = context.quality;
@@ -112,8 +114,11 @@ export function createScene(): CinematicScene {
       glow,
       lid: satin,
       tape: matte,
-      items0: satin,
-      items1: satin,
+      laptop: satin,
+      cables: satin,
+      laptop2: satin,
+      bat: satin,
+      antenna: satin,
     };
     const room = buildBedroom(quality);
     for (const [layer, geometry] of Object.entries(room.layers) as [Layer, typeof room.layers.matte][]) {
@@ -165,9 +170,20 @@ export function createScene(): CinematicScene {
   function pose(shotId: string, t: number): void {
     const look = packingPose(shotId, t);
     if (meshes.lid) meshes.lid.rotation.x = -look.lid;
-    if (meshes.items0) meshes.items0.visible = look.items >= 0;
-    if (meshes.items1) meshes.items1.visible = look.items >= 1;
-    if (figure) figure.object.visible = look.sitting;
+    for (const id of PACK_ITEMS) {
+      const mesh = meshes[id];
+      const item = look.items[id];
+      if (!mesh) continue;
+      mesh.visible = item.shown;
+      if (!item.shown) continue;
+      mesh.position.set(item.x, item.y, item.z);
+      mesh.rotation.set(item.pitch, item.yaw, item.roll, 'YXZ');
+      mesh.scale.set(item.scale, item.scale * item.squash, item.scale);
+    }
+    if (figure) {
+      figure.object.visible = look.sitting;
+      figure.object.position.y = seatY + look.drop;
+    }
     if (meshes.tape) meshes.tape.visible = look.taped;
     sitting = look.sitting;
   }
@@ -187,13 +203,14 @@ export function createScene(): CinematicScene {
         // lower legs down in front of the case (not through its lid).
         const top = BED_TOP_M + CASE.height + LID_HEIGHT_M;
         const seat = sitSpot();
-        figure.object.position.set(seat.x, top - figure.hipHeightM + 0.02, seat.z);
+        seatY = top - figure.hipHeightM + 0.02;
+        figure.object.position.set(seat.x, seatY, seat.z);
         figure.object.rotation.y = seat.yaw;
         figure.object.visible = false;
         root.add(figure.object);
         sit = createSitPose(figure, context.reducedMotion);
       } catch {
-        // No figure file (a fresh clone): the taped case plays the result alone.
+        // No figure file (a fresh clone): the lid closes and the tape goes round alone.
         figure = null;
         sit = null;
       }

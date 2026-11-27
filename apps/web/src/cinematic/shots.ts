@@ -455,15 +455,13 @@ const CHAPTER_1: readonly ShotSpec[] = [
   },
 ];
 
-/** Top-down over the bed and the open suitcase (packing set; -z is up on screen). */
-const PACKING_TOP = {
-  kind: 'spline',
-  path: [[0.15, 2.75, -0.07]],
-  look: [0.15, 0.6, -0.08],
-  fov: 42,
-} as const;
+/** PACK! up close: the open case from the foot of the bed, the things land in it (s10). */
+const PACK_CLOSE = { position: [0.72, 1.62, 1.6], look: [0.1, 0.55, 0.02], fov: 40 } as const;
 
-/** Where the bridge's push-in ends and the crane of s10 starts: the bedroom from its door. */
+/** The player on the closed lid, from the foot end: window and head wall behind (s10). */
+const PACK_SIT = { position: [1.5, 1.45, 2.55], look: [0.15, 0.92, 0.12], fov: 40 } as const;
+
+/** Where the bridge's push-in ends and s10 starts: the bedroom from its door. */
 const BEDROOM_NEAR = { position: [1.0, 1.5, 2.95], look: [0.1, 0.72, 0], fov: 42 } as const;
 
 /** Seconds of the page turn before the bridge's drain: the zine cover swings away first. */
@@ -505,97 +503,63 @@ const BRIDGE: ShotSpec = {
   music: 'INTRO_LIFT',
 };
 
-/** Chapter 2 · PACKING: one laptop, PACK!, and sitting on the lid (act 2). */
+/**
+ * Chapter 2 · PACKING (act 2): PACK! as a short animation, no input (Felix 2026-11-26, "just
+ * animate it through"). From the door the camera closes in on the open case while one laptop,
+ * the knot of 14 cables (SPROING), a second laptop, the MANDATORY bat and the antenna FOR LATER
+ * fly in; the lid slams on the antenna and bounces back; the camera backs off, the player drops
+ * onto the lid (KA-CHUNK!), the tape goes round (RRRIP). The clock is PACK_TIMES of
+ * scenes/packing/layout.ts; the sound times below follow it (tests check both).
+ */
 const CHAPTER_2: readonly ShotSpec[] = [
   {
     id: 's10',
     nr: 10,
     chapter: 2,
-    durationS: 4.2,
+    durationS: 5,
     scene: 'packing',
     stage: 'studio',
-    place: 'Bedroom, the open suitcase',
-    // The crane: from the door up over the bed to the top view PACK! is played in.
+    place: 'Bedroom: PACK!',
     camera: {
       kind: 'keys',
       keys: [
         { at: 0, ...BEDROOM_NEAR },
-        // First round to the foot of the bed, then straight up: no roll on the way to the top.
-        { at: 1.5, position: [0.15, 1.9, 2.45], look: [0.15, 0.62, 0], fov: 42, ease: 'inQuad' },
+        { at: 1.1, ...PACK_CLOSE, ease: 'smooth' },
         {
-          at: 3.4,
-          position: PACKING_TOP.path[0],
-          look: PACKING_TOP.look,
-          fov: PACKING_TOP.fov,
-          ease: 'outQuad',
+          at: 2.8,
+          position: [0.66, 1.58, 1.52],
+          look: [0.08, 0.55, 0.02],
+          fov: 40,
+          ease: 'linear',
         },
-        { at: 4.2, position: PACKING_TOP.path[0], look: PACKING_TOP.look, fov: PACKING_TOP.fov },
+        { at: 3.35, ...PACK_SIT, ease: 'inOutQuad' },
+        { at: 5, position: [1.44, 1.43, 2.45], look: PACK_SIT.look, fov: 40, ease: 'linear' },
       ],
     },
     saturation: 0.1,
     palette: 'pack',
     keepOrange: true,
     panels: FULL,
-    text: [{ key: 'pack.s10.cap', place: 'top-left' }],
-    ambience: 'none',
-  },
-  {
-    id: 'mg2',
-    nr: 10,
-    chapter: 2,
-    durationS: 11.5,
-    scene: 'packing',
-    stage: 'studio',
-    place: 'PACK!',
-    kind: 'play',
-    minigame: { id: 'pack', role: 'play' },
-    camera: PACKING_TOP,
-    saturation: 0.1,
-    palette: 'pack',
-    keepOrange: true,
-    panels: [{ id: 'main', rect: 'full', content: 'still' }],
-    textAt: 0,
     text: [
-      { key: 'mg2.verb', place: 'top-left' },
-      { key: 'mg2.cap.keys', byGame: true, place: 'bottom-left' },
-      // Drawn by the game (minigames/pack-view.ts): tags and sound words.
-      { key: 'mg2.tag.laptop2', prop: true },
-      { key: 'mg2.tag.cables', prop: true },
-      { key: 'mg2.tag.bat', prop: true },
-      { key: 'mg2.tag.badge', prop: true },
-      { key: 'mg2.tag.antenna', prop: true },
-      { key: 'mg2.sfx.knot', prop: true },
-      { key: 'mg2.sfx.keys', prop: true },
-      { key: 'mg2.sfx.bin', prop: true },
-      { key: 'mg2.sfx.note', prop: true },
-      { key: 'mg2.sfx.lid', prop: true },
-    ],
-  },
-  {
-    id: 'mg2r',
-    nr: 10,
-    chapter: 2,
-    durationS: 3,
-    scene: 'packing',
-    stage: 'studio',
-    place: 'PACK! result: sitting on the lid',
-    kind: 'result',
-    minigame: { id: 'pack', role: 'result' },
-    camera: { kind: 'spline', path: [[1.5, 1.45, 2.55]], look: [0.15, 0.92, 0.12], fov: 40 },
-    saturation: 0.1,
-    palette: 'pack',
-    keepOrange: true,
-    panels: FULL,
-    textAt: 0.5,
-    text: [
-      { key: 'mg2.sfx.sit', at: 0.2, pos: [0.36, 0.22] },
-      { key: 'mg2.result', place: 'top-left' },
-      { key: 'mg2.sfx.tape', at: 1.2, pos: [0.7, 0.62] },
+      // On the things themselves (packing/atlas.ts paints them).
+      { key: 'pack.tag.cables', prop: true },
+      { key: 'pack.tag.bat', prop: true },
+      { key: 'pack.tag.antenna', prop: true },
+      { key: 'pack.sfx.knot', at: 1.2, pos: [0.62, 0.34] },
+      { key: 'pack.sfx.sit', at: 3.65, pos: [0.36, 0.22] },
+      { key: 'pack.sfx.tape', at: 4.15, pos: [0.7, 0.62] },
     ],
     sfx: [
-      { at: 0.2, name: 'chunk' },
-      { at: 1.2, name: 'rip' },
+      { at: 0.8, name: 'tok' },
+      { at: 1.2, name: 'sproing' },
+      { at: 1.65, name: 'tok' },
+      { at: 2.1, name: 'plink' },
+      { at: 2.8, name: 'click' },
+      { at: 3.12, name: 'boing' },
+      { at: 3.65, name: 'chunk' },
+      { at: 4.15, name: 'rip' },
     ],
+    ambience: 'none',
     out: 'slide',
   },
 ];

@@ -39,7 +39,7 @@ export const DEFAULT_RESULTS: Readonly<IntroResults> = {
   played: [],
 };
 
-const GAMES: readonly MinigameId[] = ['decline', 'pack', 'stack', 'seal', 'catch'];
+const GAMES: readonly MinigameId[] = ['decline', 'stack', 'seal', 'catch'];
 
 /** Whole number in [min, max], else the fallback. */
 function intIn(value: unknown, min: number, max: number, fallback: number): number {
