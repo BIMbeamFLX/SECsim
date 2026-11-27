@@ -5,6 +5,10 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { buildRoadGraph } from '../src/navigation/graph';
+import { findRoute } from '../src/navigation/route';
+import { applyLandmarkSites } from '../src/world/layers/landmarks/sites';
+import { planRoads } from '../src/world/layers/roads/network';
 import { CONFIG } from '../src/config';
 import { createFootprintIndex } from '../src/world/footprints';
 import type { Vec2, WorldData } from '../src/world/format';
@@ -65,6 +69,36 @@ describe.skipIf(!hasWorld)('baked real world', () => {
       const right = heightAt(grid, x + 3 * nx, z + 3 * nz);
       expect(Math.abs(left - right)).toBeLessThan(0.2);
     }
+  });
+
+  it('routes the scooter into the cowork courtyard with clearance around Santa Clara', () => {
+    const access = world.roads.find(road => road.id === 'cowork-courtyard')!;
+    const entrance = world.roads.find(road => road.id === 'w432996640')!.points[0];
+    expect(access.points[0]).toEqual(entrance);
+    const [x, z] = access.points[access.points.length - 1];
+    const route = findRoute(buildRoadGraph(world.roads), {
+      from: { x: 3.3, z: 891.3 }, to: { x, z }, mode: 'ride',
+    });
+    expect(route?.points.some(p => Math.hypot(p.x - x, p.z - z) < 3)).toBe(true);
+    const site = { buildings: [...world.buildings], locations: world.locations };
+    applyLandmarkSites(site);
+    const walls = createFootprintIndex(site.buildings);
+    for (let i = 1; i < access.points.length; i++) {
+      const [ax, az] = access.points[i - 1], [bx, bz] = access.points[i];
+      const steps = Math.ceil(Math.hypot(bx - ax, bz - az));
+      for (let k = 0; k <= steps; k++) {
+        expect(walls.blocks(ax + (bx - ax) * k / steps, az + (bz - az) * k / steps,
+          access.width_m / 2 + 0.25)).toBe(false);
+      }
+    }
+  });
+
+  it('keeps the Via 25 de Abril bore underground below Rua das Cruzes', () => {
+    const tunnel = world.roads.find(road => road.id === 'w110400116')!;
+    const [plan] = planRoads([tunnel], (x, z) => heightAt(grid, x, z));
+    expect(plan.mode).toBe('tunnel');
+    expect([...plan.hidden].every(Boolean)).toBe(true);
+    expect(plan.portals.map(portal => portal.at)).toEqual([0, plan.length]);
   });
 
   it('keeps sea below 0 and land at 0.5 m or higher, with no unknown class ids', () => {

@@ -1,4 +1,5 @@
 import { createRoadIndex } from '../../../vehicles/roadIndex';
+import { COWORK_RIDE_WAYS } from '../../cowork-arrival';
 import flatRideRoads from '../../flat-ride-roads.json';
 import { pointInRing } from '../../footprints';
 import type { WorldData } from '../../format';
@@ -9,7 +10,7 @@ import { Occ, Zone, type Occupancy } from './occupancy';
 import type { PlantSet } from './placement';
 import type { PlantModel } from './plants';
 
-const rideRoadIds = new Set<string>(flatRideRoads);
+const rideRoadIds = new Set<string>([...flatRideRoads, ...COWORK_RIDE_WAYS]);
 const trees = new Set(['palm', 'banana', 'laurel', 'jacaranda', 'eucalyptus', 'pine', 'dragon', 'cypress']);
 
 /** Re-site trees after asset substitution, using the crown envelope across all mesh LODs. */

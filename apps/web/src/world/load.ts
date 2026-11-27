@@ -1,3 +1,4 @@
+import { addCoworkAccess } from './cowork-arrival';
 import { Landcover } from './format';
 import avenidaHeights from './avenida-do-mar-heights.json';
 import fortShoreHeights from './fort-shore-heights.json';
@@ -400,6 +401,9 @@ export async function loadWorld(
       heights[index] = height < 0 ? height : Math.max(0.5, height);
     }
   }
+  const streetNetwork = validateRoads(roads);
+  const places = validateLocations(locations);
+  addCoworkAccess(streetNetwork, places);
   if (present.has('w373280748') && present.has('w202171703')) gradeBarreirinhaBaths(meta, heights);
   return {
     meta,
@@ -407,8 +411,8 @@ export async function loadWorld(
     landcover,
     roadmask: decodeRoadmask(roadmaskBuffer, meta),
     buildings: outlines.filter(b => !redundant.has(String(b.id))),
-    roads: validateRoads(roads),
+    roads: streetNetwork,
     features: validateFeatures(features),
-    locations: validateLocations(locations),
+    locations: places,
   };
 }

@@ -497,6 +497,7 @@ export async function createGame(
   function arrivalAt(location: WorldLocation): { x: number; z: number } {
     return placeArrival(grid, data.roads, placeGround, location, isBlocked);
   }
+  const coworkGate = data.roads.find(road => road.id === 'cowork-courtyard')?.points.at(-1);
   const spawnLocation = findLocation(data.locations, CONFIG.player.spawnLocationNr);
   const spawn = spawnLocation ? arrivalAt(spawnLocation) : { x: 0, z: 0 };
   const piers = createPierIndex(planWorldPiers(data, grid), (x, z) => heightAt(grid, x, z));
@@ -1477,6 +1478,8 @@ export async function createGame(
       node.style.display = meshQuiet ? 'none' : '';
     }
     const goal = story.objective();
+    // Ride through the SEC gate. The story marker is deeper inside, beyond the house wall.
+    const gate = goal?.id === 'go-to-cowork' ? coworkGate : null;
     const mover = subject();
     navigation.update(dt, {
       x: mover.x,
@@ -1489,7 +1492,7 @@ export async function createGame(
       // player gets at the handover, so Gigi never opens with "the goal is behind us".
       goal:
         cinematic === null && goal && typeof goal.x === 'number' && typeof goal.z === 'number'
-          ? { id: goal.id, label: goal.label, x: goal.x, z: goal.z }
+          ? { id: goal.id, label: goal.label, x: gate?.[0] ?? goal.x, z: gate?.[1] ?? goal.z }
           : null,
       // Gigi talks only from a trailer that hangs behind the ridden scooter (hitched, not parked).
       gigiAboard:

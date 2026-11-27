@@ -414,6 +414,14 @@ function tunnelInterval(
   coverM: number,
 ): { from: number; to: number; portals: Portal[] } {
   const total = plan.length;
+  // Via 25 de Abril passes below Rua das Cruzes. Its mapped ends are the mouths;
+  // the surface DEM between them also contains the hillside street and its cuttings.
+  if (plan.road.id === 'w110400116') {
+    const portals: Portal[] = [];
+    if (plan.startOpen) portals.push({ at: 0, into: 1 });
+    if (plan.endOpen) portals.push({ at: total, into: -1 });
+    return { from: 0, to: total, portals };
+  }
   const count = Math.max(2, Math.ceil(total / 2));
   let first = -1;
   let last = -1;

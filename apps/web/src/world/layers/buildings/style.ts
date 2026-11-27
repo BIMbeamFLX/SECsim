@@ -57,6 +57,8 @@ export const Flag = {
   Fort: 1024,
   /** Socle of basalt rubble instead of dressed blocks. */
   Rubble: 2048,
+  /** Stepped tile dado and glazed coping below limewashed upper walls. */
+  TileDado: 4096,
 } as const;
 
 /** Named buildings that get their own treatment. */
@@ -560,6 +562,15 @@ export function styleBuilding(
     style.age = 0.35;
     style.roof = TILE_NEW;
     style.flags &= ~Flag.RoofB;
+  }
+  if (building.id === 'w1034547117') {
+    // Long frontage at the Rua da Carreira turn: one tiled base unifies its stepped bays.
+    style.wall = [232, 218, 188];
+    style.accent = SHUTTER_GREEN;
+    style.flags &= ~(Flag.Shops | Flag.Azulejo);
+    style.flags |= Flag.TileDado | Flag.Shutters | Flag.BasaltSocle;
+    style.awnings = false;
+    style.cornice = true;
   }
   return style;
 }
