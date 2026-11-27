@@ -1,5 +1,7 @@
 # W1 "Proof of Coffee": the heist route
 
+Route proposal. For the playable campaign, [the locked screenplay detail](DREHBUCH-DETAIL.md) and [W1 design](design/W1.md) take precedence. The timed delivery rules are a standalone prototype.
+
 A one-page spec for the part that is missing. `docs/DEMO-DAY.md` section 4 already describes the
 room: four walls, the machine with three lamps, the three boxes, the press, the grey desk. That
 room is good and stays exactly as written. What this page adds is **how the player gets to it and

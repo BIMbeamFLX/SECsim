@@ -56,7 +56,7 @@ export interface RunInput {
   readonly brake: number;
   /** Steering -1..1, positive right. Only matters for the wobble, not the route distance. */
   readonly steer: number;
-  /** Space: hop off briefly. Keeps the bike but stops the clock for a moment. */
+  /** Space: hop off briefly. Pauses the bike while the clock runs. */
   readonly hop: boolean;
   /** E: plant the antenna at the customer in reach. */
   readonly plant: boolean;
@@ -115,7 +115,7 @@ export const REACH_M = 25;
 export function latePayFactor(lateByS: number): number {
   if (lateByS <= 0) return 1;
   // Half pay at 30 s late, nothing at 90 s: late is a discount, not a punishment.
-  return Math.max(0, 1 - lateByS / 90);
+  return lateByS <= 30 ? 1 - lateByS / 60 : Math.max(0, (90 - lateByS) / 120);
 }
 
 /** Pay for one customer, rounded to the money unit. */
@@ -188,6 +188,14 @@ export function stepRun(
 ): RunState {
   if (state.end !== null) return state;
   state.t += dt;
+  if (state.t >= job.clockS) {
+    for (const customer of state.customers) {
+      if (!customer.done) state.events.push({ at: state.t, kind: 'missed', customer: customer.id });
+    }
+    state.end = 'late';
+    state.events.push({ at: state.t, kind: 'end', end: 'late', paid: state.paidTotal });
+    return state;
+  }
 
   if (input.hop && state.hopS <= 0) {
     state.hopS = 0.4;
@@ -200,7 +208,7 @@ export function stepRun(
 
   const grade = (ground.heightAt(state.s + 10) - ground.heightAt(state.s)) / 10;
   const loss = Math.max(0, grade) * 10 * GRADE_LOSS_PER_TENTH;
-  const target = Math.max(0, job.topSpeedMps * input.throttle - loss);
+  const target = Math.max(0, job.topSpeedMps * input.throttle * (1 - input.brake) - loss);
   const grip = input.brake > 0 ? job.gripMps : job.gripMps * 0.4;
   const wobble = (rng.next() - 0.5) * 0.2 * Math.abs(input.steer);
   state.v = Math.max(0, Math.min(job.topSpeedMps, state.v + (target - state.v) * Math.min(1, dt * grip) + wobble));
@@ -208,7 +216,7 @@ export function stepRun(
 
   // Handing over: whoever the rider is standing at, not whoever is next in the list.
   const here = customerInReach(state, job);
-  if (here !== null && input.plant) {
+  if (here !== null && input.plant && state.load > 0) {
     const idx = job.customers.indexOf(here);
     const cs = state.customers[idx];
     if (!cs.done) {
@@ -228,15 +236,7 @@ export function stepRun(
   if (all) {
     state.end = 'delivered';
     state.events.push({ at: state.t, kind: 'end', end: 'delivered', paid: state.paidTotal });
-  } else if (state.t > job.clockS) {
-    // Past the clock: everyone left is marked missed, and the run ends late rather than failed.
-    for (let i = 0; i < job.customers.length; i += 1) {
-      if (!state.customers[i].done) {
-        state.events.push({ at: state.t, kind: 'missed', customer: job.customers[i].id });
-      }
-    }
-    state.end = 'late';
-    state.events.push({ at: state.t, kind: 'end', end: 'late', paid: state.paidTotal });
+
   }
   return state;
 }

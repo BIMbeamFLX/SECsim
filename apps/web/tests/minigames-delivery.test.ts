@@ -60,7 +60,8 @@ describe('latePayFactor', () => {
   it('pays in full up to the patience, then fades out by 90 s', () => {
     expect(latePayFactor(0)).toBe(1);
     expect(latePayFactor(-5)).toBe(1);
-    expect(latePayFactor(45)).toBeCloseTo(0.5, 2);
+    expect(latePayFactor(30)).toBe(0.5);
+    expect(latePayFactor(45)).toBe(0.375);
     expect(latePayFactor(90)).toBe(0);
     expect(latePayFactor(500)).toBe(0);
   });
@@ -163,6 +164,18 @@ describe('reaching a customer', () => {
 });
 
 describe('ending', () => {
+  it('expires during a hop and rejects handovers with an empty trailer', () => {
+    const j = job({ clockS: 1 });
+    const state = startRun(j, 0);
+    state.s = j.customers[0].atM;
+    stepRun(state, j, PLANT, 0.5, FLAT, createRng(1));
+    expect(state.customers[0].done).toBe(false);
+    state.hopS = 0.3;
+    stepRun(state, j, PLANT, 0.5, FLAT, createRng(1));
+    expect(state.end).toBe('late');
+    expect(state.paidTotal).toBe(0);
+  });
+
   it('ends delivered when every customer is served', () => {
     const j = job({ customers: [{ id: 'a', atM: 20, patienceS: 60, pay: 10, lineKey: 'a' }] });
     const state = rideTo(startRun(j, 1), j, 20);
