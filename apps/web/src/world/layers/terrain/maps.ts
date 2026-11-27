@@ -1,3 +1,4 @@
+import { pointInRing } from '../../footprints';
 /**
  * Per-node maps the terrain shader reads: land cover weights, building density and relief.
  * Pure typed-array code without three or the DOM, so it runs in tests.
@@ -299,6 +300,18 @@ export function buildTerrainMaps(
       relief[o + 1] = -dhdz / length;
       relief[o + 2] = Math.min(Math.max(cavity * CAVITY_GAIN, -1), 1) * plane[node];
       relief[o + 3] = plane[node];
+    }
+  }
+  // Rasterise the mapped cobble beaches into the unused blue zoning channel.
+  for (const area of grid.beaches ?? []) {
+    const xs = area.ring.map(p => p[0]), zs = area.ring.map(p => p[1]);
+    const c0 = Math.max(0, Math.floor((Math.min(...xs) + grid.sizeX / 2) / grid.cellX));
+    const c1 = Math.min(cols-1, Math.ceil((Math.max(...xs) + grid.sizeX / 2) / grid.cellX));
+    const r0 = Math.max(0, Math.floor((Math.min(...zs) + grid.sizeZ / 2) / grid.cellZ));
+    const r1 = Math.min(rows-1, Math.ceil((Math.max(...zs) + grid.sizeZ / 2) / grid.cellZ));
+    for (let r=r0; r<=r1; r++) for (let c=c0; c<=c1; c++) {
+      const x=c*grid.cellX-grid.sizeX/2, z=r*grid.cellZ-grid.sizeZ/2;
+      if (pointInRing(area.ring,x,z)) splatC[(r*cols+c)*4+2] = 255;
     }
   }
   return { cols, rows, splatA, splatB, splatC, relief };

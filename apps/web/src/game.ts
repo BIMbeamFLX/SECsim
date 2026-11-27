@@ -1,3 +1,4 @@
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {
   ACESFilmicToneMapping,
   Color,
@@ -357,12 +358,29 @@ export async function createGame(
     console.warn('Funchal river models unavailable', error);
     return null;
   });
+  const coast = data.buildings.some(b => b.id === 'w1571749618')
+    ? await new GLTFLoader().loadAsync((options.appBaseUrl ?? './') + 'models/world/zona-velha-coast.glb')
+      .catch(error => { console.warn('Waterfront artwork unavailable', error); return null; })
+    : null;
+  const passageMeshes: {vertices: Float32Array; indices: Uint32Array}[] = [];
+  coast?.scene.traverse(node => {
+    if (!node.name.startsWith('SOLID')) return;
+    node.traverse(part => {
+      const mesh = part as Mesh;
+      if (!mesh.isMesh) return;
+      const positions = mesh.geometry.getAttribute('position');
+      const indices = mesh.geometry.index;
+      passageMeshes.push({ vertices: Float32Array.from(positions.array), indices: indices
+        ? Uint32Array.from(indices.array) : Uint32Array.from({ length: positions.count }, (_, i) => i) });
+    });
+  });
   const physics = createPhysicsWorld(
     grid,
     data.buildings,
     buildPierColliders(data, grid),
     data.roads,
     river,
+    passageMeshes,
   );
 
   const renderer = new WebGLRenderer({
@@ -384,6 +402,12 @@ export async function createGame(
 
   const scene = new Scene();
   if (river) scene.add(river.root);
+  if (coast) {
+    scene.add(coast.scene);
+    // The painted palace mesh uses the same survey as its collision footprint.
+    const palace = data.buildings.find(b => b.id === 'w490985447');
+    if (palace) palace.kind = 'landmark';
+  }
   const camera = new PerspectiveCamera(
     CONFIG.camera.fovDeg,
     1,
@@ -1585,6 +1609,15 @@ export async function createGame(
       avatar.dispose();
       player.dispose();
       river?.dispose();
+      coast?.scene.traverse(node => {
+        const mesh = node as Mesh;
+        if (!mesh.isMesh) return;
+        mesh.geometry.dispose();
+        for (const material of [mesh.material].flat()) {
+          (material as import('three').MeshStandardMaterial).map?.dispose();
+          material.dispose();
+        }
+      });
       physics.dispose();
       textures.dispose();
       renderer.dispose();

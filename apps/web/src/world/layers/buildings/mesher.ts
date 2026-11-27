@@ -1,3 +1,4 @@
+import { passageWall } from '../../waterfront-passages';
 /**
  * Building geometry in four detail levels. Pure: plain arrays in, plain arrays out.
  * Walls stand exactly on the outline and reach from footprint.baseY to footprint.roofY, the
@@ -283,6 +284,14 @@ function emitWalls(w: Writer, plan: BuildingPlan, detail: Detail, topY: number):
         const layout = planWall(plan.style, plan.seed32, ringIndex * 1000 + i, length, false);
         layout.balcony = 0;
         w.layout(layout);
+      }
+      const gap = passageWall(plan.building.id,a,b,w.groundAt);
+      if (gap) {
+        const outward: Vec3 = [-dz,0,dx];
+        w.wall(a,gap.left,baseY,topY,Surface.Wall,tint,outward);
+        w.wall(gap.right,b,baseY,topY,Surface.Wall,tint,outward);
+        if (gap.lintel < topY) w.wall(gap.left,gap.right,gap.lintel,topY,Surface.Wall,tint,outward);
+        continue;
       }
       const groundA = w.groundAt(a[0], a[1]);
       const groundB = w.groundAt(b[0], b[1]);

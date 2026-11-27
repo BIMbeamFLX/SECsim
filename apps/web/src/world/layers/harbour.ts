@@ -687,7 +687,7 @@ export function createHarbourLayer(): Layer {
         concrete: surfaceMaterial(concrete, 0xcad1ee),
         wall: surfaceMaterial(concrete, 0xa39f96),
         wood: surfaceMaterial(ctx.textures.get('wood'), 0xc9b596),
-        rock: surfaceMaterial(ctx.textures.get('basalt_rock'), 0x9a9690, true),
+        rock: surfaceMaterial(ctx.textures.get('basalt_rock'), 0x868786, true),
       };
       addStructures(ctx, chunks, planned, materials);
       const boulderMaterial = surfaceMaterial(ctx.textures.get('basalt_rock'), 0x8d8882, true);
@@ -713,7 +713,7 @@ export function createHarbourLayer(): Layer {
       addAprons(ctx, chunks, aprons, materials.rock);
       addArmour(ctx, chunks, plans, aprons, boulderMaterial, unitMaterial);
       addPosts(ctx, chunks, plans, index);
-      const quayWall = surfaceMaterial(ctx.textures.get('basalt_rock'), 0xd6d0c6);
+      const quayWall = surfaceMaterial(ctx.textures.get('basalt_rock'), 0x969593);
       addQuays(ctx, chunks, planned, materials.concrete, quayWall, aprons.length > 0);
 
       const sea = ctx.data.meta.sea_level_m;

@@ -70,6 +70,11 @@ async function start(): Promise<void> {
         theme,
       },
     );
+    if (data.roads.some(road => road.id === 'w1475010060')) {
+      const walk = new URLSearchParams(window.location.search).get('walk');
+      if (walk === 'waterfront') game.teleportTo(-328.64, 1532.61);
+      if (walk === 'harbour-tunnel') game.teleportTo(-55, 1756.26);
+    }
     if (options.hideHud) game.hideHud(true);
     installDebugApi(game, intro?.api);
     intro?.attachWorld(game.cinematicHost());

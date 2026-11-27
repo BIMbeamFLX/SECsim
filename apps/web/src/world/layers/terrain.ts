@@ -70,14 +70,22 @@ function* planTilesInSteps(
   care: TerrainCare,
 ): Generator<void, PlannedTile[]> {
   const tiles: PlannedTile[] = [];
+  // Beaches carry small grounded boats and real stones. Preserve their ground profile across tiers.
+  const beachNodes = new Set(grid.beaches?.flatMap(area => area.ring.map(([x,z]) => {
+    const c = Math.floor((x+grid.sizeX/2) / grid.cellX / BAY_TILE_CELLS);
+    const r = Math.floor((z+grid.sizeZ/2) / grid.cellZ / BAY_TILE_CELLS);
+    return chunkKey(c,r);
+  })));
   for (const rect of terrainTileRects(grid, BAY_TILE_CELLS)) {
-    const base = buildTerrainTileArrays(grid, rect, stride, 0);
+    const beach = beachNodes.has(chunkKey(rect.col0/BAY_TILE_CELLS, rect.row0/BAY_TILE_CELLS));
+    const tileStride = beach ? 1 : stride;
+    const base = buildTerrainTileArrays(grid, rect, tileStride, 0);
     const levels = adaptiveTileLevels(
       grid,
       rect,
       base,
-      stride,
-      LOD_TARGET_ERRORS_M,
+      tileStride,
+      beach ? [0.06, 0.14] : LOD_TARGET_ERRORS_M,
       simplifyToError,
       care,
     );

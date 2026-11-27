@@ -1,3 +1,4 @@
+import beachHeights from './beach-heights.json';
 import { gradeBarreirinhaBaths } from './layers/landmarks/baths';
 import type {
   Building,
@@ -385,6 +386,9 @@ export async function loadWorld(
   const coastalBattery = outlines.find(b => b.id === 'w1571749618');
   if (coastalBattery) coastalBattery.height_m = 7.5;
   const heights = decodeHeights(heightBuffer, meta);
+  if (meta.grid.cols === 587 && meta.grid.rows === 747 && present.has('w1571749618')) {
+    for (const [index, height] of beachHeights) heights[index] = height;
+  }
   if (present.has('w373280748') && present.has('w202171703')) gradeBarreirinhaBaths(meta, heights);
   return {
     meta,

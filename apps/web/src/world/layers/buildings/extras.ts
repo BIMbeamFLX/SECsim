@@ -1,3 +1,4 @@
+import { passageWall } from '../../waterfront-passages';
 /**
  * Decoration on top of the massing: balconies, balcony bands of hotels, awnings, cornices,
  * things on roofs and the special parts of landmarks. Pure; all of it is without collision.
@@ -677,6 +678,7 @@ export function emitSaoTiago(w: Writer, plan: BuildingPlan, detail: Detail): voi
     if (pointInRing(ring,(a[0]+b[0])/2+nx*0.12,(a[1]+b[1])/2+nz*0.12)) { nx=-nx; nz=-nz; }
     const face = (p: Vec2, spread: number, h: number): Vec3 =>
       [p[0]+nx*spread,h,p[1]+nz*spread];
+    if (passageWall(plan.building.id,a,b,w.groundAt)) continue;
     const ga=w.groundAt(...a), gb=w.groundAt(...b);
     w.face([face(a,0.86,ga-0.6),face(b,0.86,gb-0.6),face(b,0.05,gb+1.32),face(a,0.05,ga+1.32)],
       [0,0,len,0,len,2,0,2],Surface.Plain,[95,85,75],[nx,0,nz]);

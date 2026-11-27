@@ -126,6 +126,7 @@ export function createPhysicsWorld(
   piers: readonly PierCollider[] = [],
   roads: readonly Road[] = [],
   river?: { ground: HeightGrid; surfaces: { vertices: Float32Array; indices: Uint32Array }[] } | null,
+  scenery: {vertices: Float32Array; indices: Uint32Array}[] = [],
 ): PhysicsWorld {
   const world = new RAPIER.World({ x: 0, y: -CONFIG.player.gravityMps2, z: 0 });
   const terrainCollider = world.createCollider(terrainColliderDesc(river?.ground ?? grid));
@@ -149,7 +150,7 @@ export function createPhysicsWorld(
   const inBuilding = (x: number, z: number): boolean =>
     footprints.blocks(x, z, WALL_BUILDING_MARGIN_M);
   const wallColliders = buildWallColliders(roads, groundAt, inBuilding).map(trimesh);
-  const riverColliders = river?.surfaces.map(trimesh) ?? [];
+  const riverColliders = [...(river?.surfaces ?? []), ...scenery].map(trimesh);
   world.step();
   const decks = new Set<number>([...pierColliders, ...bridgeColliders, ...riverColliders].map((c) => c.handle));
   const steps = new Set<number>(stairColliders.map((c) => c.handle));

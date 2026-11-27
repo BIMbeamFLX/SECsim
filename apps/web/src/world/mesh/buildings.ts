@@ -1,3 +1,4 @@
+import { passageWall } from '../waterfront-passages';
 /**
  * Building solids from footprints: one merged mesh for rendering, wall tiles for physics.
  * The approach (flat roof cap, one independent quad per wall edge, one ground reference per
@@ -216,11 +217,16 @@ export function buildWallTiles(
       for (let i = 0; i < ring.length; i += 1) {
         const a = ring[i];
         const b = ring[(i + 1) % ring.length];
-        const base = tile.vertices.length / 3;
-        tile.vertices.push(
-          a[0], baseY, a[1], b[0], baseY, b[1], b[0], roofY, b[1], a[0], roofY, a[1],
-        );
-        tile.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+        const gap = passageWall(building.id, a, b, groundAt);
+        const panels: [Vec2,Vec2,number][] = gap ? [
+          [a,gap.left,baseY],[gap.left,gap.right,gap.lintel],[gap.right,b,baseY],
+        ] : [[a,b,baseY]];
+        for (const [p,q,low] of panels) {
+          if (low >= roofY || Math.hypot(q[0]-p[0],q[1]-p[1]) < 0.001) continue;
+          const base = tile.vertices.length / 3;
+          tile.vertices.push(p[0],low,p[1], q[0],low,q[1], q[0],roofY,q[1], p[0],roofY,p[1]);
+          tile.indices.push(base,base+1,base+2,base,base+2,base+3);
+        }
       }
     }
   }
