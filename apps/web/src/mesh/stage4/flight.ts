@@ -259,8 +259,8 @@ export function boatCostAgainstSummitM(
 }
 
 /**
- * Energy in the supercapacitor bank, joules: 0.5 C (V^2 - Vcut^2). With the cutoff unknown (0)
- * this is an upper bound; the programme's bank gives 24.1 J.
+ * Energy in the supercapacitor bank, joules: 0.5 C (V^2 - Vcut^2). The bank holds 24.1 J when
+ * fully charged; what the payload can use is 14.0 J, because the LDO drops out at 3.5 V.
  */
 export function storageEnergyJ(
   capacitanceF = R['power.capacitanceF'].value,
@@ -270,8 +270,64 @@ export function storageEnergyJ(
   return 0.5 * capacitanceF * (voltageV * voltageV - cutoffV * cutoffV);
 }
 
-/** Whether a balloon is transmitting at a solar time in hours: by day only, by design. */
-export function transmitsAt(solarHours: number): boolean {
+/**
+ * Solar declination, degrees, for a day of year (Cooper's approximation, ±0.5°).
+ */
+export function solarDeclinationDeg(dayOfYear: number): number {
+  return 23.44 * Math.sin(((360 / 365) * (284 + dayOfYear) * Math.PI) / 180);
+}
+
+/**
+ * Sunrise, sunset and day length in solar hours for a latitude and day of year. Uses the
+ * geometric sunrise (sun centre on the horizon), so it is the daylight a solar array can see,
+ * not the clock time. Madeira at 32.65° N spans 9.8 h in December and 14.2 h in June.
+ */
+export function daylightWindow(
+  latitudeDeg: number,
+  dayOfYear: number,
+): { sunriseH: number; sunsetH: number; hours: number } {
+  const lat = (latitudeDeg * Math.PI) / 180;
+  const dec = (solarDeclinationDeg(dayOfYear) * Math.PI) / 180;
+  const c = -Math.tan(lat) * Math.tan(dec);
+  if (c <= -1) return { sunriseH: 0, sunsetH: 24, hours: 24 };
+  if (c >= 1) return { sunriseH: 12, sunsetH: 12, hours: 0 };
+  const H = (Math.acos(c) * 180) / Math.PI;
+  const sunriseH = 12 - H / 15;
+  return { sunriseH, sunsetH: 12 + H / 15, hours: (2 * H) / 15 };
+}
+
+/**
+ * Whether a balloon is transmitting at a solar time in hours: by day only, by design, and only
+ * while the sun is high enough that the array carries the PA (ADR-036: no TX in shadow or at
+ * low illumination). The window follows the season, so it is 12.4 h in June and 8.3 h in
+ * November at Madeira's latitude. The fixed 06:00-20:00 block it replaces was 14.0 h all year, so
+ * it was never right: 2.1 h too long at the equinox, 4.2 h too long at the winter solstice, and
+ * against this threshold 1.6 h too long in June and 5.7 h too long in November.
+ */
+export function transmitsAt(
+  solarHours: number,
+  latitudeDeg = R['site.latitudeDeg'].value,
+  dayOfYear = R['site.dayOfYear'].value,
+): boolean {
   if (!R['tx.daylightOnly'].value) return true;
-  return solarHours >= R['tx.dayStartH'].value && solarHours < R['tx.dayEndH'].value;
+  const elevation = sunElevationDeg(solarHours, latitudeDeg, dayOfYear);
+  return elevation >= R['tx.sunElevationMinDeg'].value;
+}
+
+/**
+ * Solar elevation in degrees at a solar time and day of year. Solar time already carries the
+ * hour angle, so noon is the sun's meridian crossing.
+ */
+export function sunElevationDeg(
+  solarHours: number,
+  latitudeDeg: number,
+  dayOfYear: number,
+): number {
+  const lat = (latitudeDeg * Math.PI) / 180;
+  const dec = (solarDeclinationDeg(dayOfYear) * Math.PI) / 180;
+  const hourAngle = ((solarHours - 12) * 15 * Math.PI) / 180;
+  const sinElev =
+    Math.sin(lat) * Math.sin(dec) +
+    Math.cos(lat) * Math.cos(dec) * Math.cos(hourAngle);
+  return (Math.asin(Math.max(-1, Math.min(1, sinElev))) * 180) / Math.PI;
 }

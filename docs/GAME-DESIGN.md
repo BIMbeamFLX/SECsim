@@ -417,6 +417,7 @@ with opt-in; every line for a real person is fiction and needs that person's rel
 | Megatron | Cohort member | unclear | Only indirect (generated roster); verify against live roster | rigged GLB | no, until verified |
 | Mapsky | Cohort member; best map person on the island, wants one central map app; W1 pitch, W2 talk "X Marks the Money" (`docs/MAPSKY.md`) | no (invented, Felix 2026-11-26) | not needed | cast stand-in `office_suit` (grey suit, glasses), in the cowork courtyard | yes |
 | Invented NPCs | Relay operator, poncha host, DJ David Clanker, fishmonger, grandmother, trade-off philosopher, Racoodni, the cat | no | not needed | none | yes, once modelled |
+| Rudi Ransom | Week 6 arrival with the submarine; week 1–5 cryptic messages | no (invented) | not needed; pun on ransomware, no real likeness | none | week 6 only, secret from players before then |
 
 Not usable: generic humans in PalaceOfCulture (licence unconfirmed, contain combat clips), the
 600 Billion crew (different world, no SEC opt-in), `flx` (SEC08; no SEC 3D, FLX600 covers Felix),

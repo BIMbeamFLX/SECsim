@@ -18,7 +18,11 @@ brand font is named.
 
 When the files are added (INTRO.md section 6.5):
 
-1. Convert each `.ttf` to a Latin-subset `woff2` (about 150 KB together, assumption) and put it
+0. **The subset must keep Latin-1.** Several names in the game carry diacritics — the Momo quote
+   in `src/cinematic/script/quotes.ts` has "genügt" — so a plain ASCII "Latin" subset would drop
+   `ü`, `ö`, `ä` and `ß` and render them as blanks. Keep at least U+00C0–U+00FF. Verify by loading
+   the woff2 and checking that `ü` has a nonzero glyph, not by trusting the subsetter's label.
+1. Convert each `.ttf` to a Latin-subset `woff2` (about 150 KB together, assumption) and put them
    here as `bangers.woff2`, `comic-neue-400.woff2`, `comic-neue-700.woff2`,
    `special-elite.woff2`, `patrick-hand.woff2`.
 2. Copy the licence file of each folder next to it (`OFL-bangers.txt`, `OFL-comicneue.txt`,

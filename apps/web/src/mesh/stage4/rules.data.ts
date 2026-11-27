@@ -44,15 +44,45 @@ export const STAGE4_RULES = {
   'power.capacitanceF': rule(1.65, 'F', `2 x AVX SCC 3.3 F 2.7 V in series; ${POWER}`, 'felix-bot'),
   'power.voltageV': rule(5.4, 'V', `2 x 2.7 V in series; ${POWER}`, 'felix-bot'),
   'power.cutoffV': rule(
-    0,
+    3.5,
     'V',
-    'regulator cutoff unknown; 0 makes the stored energy an upper bound; asked felix-bot (PR #4 reply)',
-    'placeholder',
-    'usable energy is 0.5 C (V^2 - Vcut^2)',
+    `usable energy to LDO dropout, Vmin 3.5 V as assumed in ${POWER}, POWER-BUDGET-V9-D2BE.md; ` +
+      'a documented assumption, not a measurement. 0 V is not a cutoff: it would report the ' +
+      'ideal bank energy and overstate what the payload can use by 72 % (24.1 J against 14.0 J)',
+    'felix-bot',
+    'usable energy is 0.5 C (V^2 - Vcut^2); 3.45 V (TPS7A02 dropout) differs by 0.3 J',
   ),
   'tx.daylightOnly': rule(true, 'flag', `firmware sends by day and sleeps at night; ${POWER}`, 'felix-bot'),
-  'tx.dayStartH': rule(6, 'h solar time', 'hard 06:00 from PR #1 transmitsAt(); felix-bot to give the real threshold'),
-  'tx.dayEndH': rule(20, 'h solar time', 'hard 20:00 from PR #1 transmitsAt(); felix-bot to give the real threshold'),
+  // Replaces the fixed 06:00-20:00 block of PR #1. That block was 14.0 h every day of the year,
+  // so it was never right: 2.1 h too long at the equinox, 4.2 h too long at the winter solstice,
+  // and against this threshold 1.6 h too long in June and 5.7 h too long in November.
+  // ADR-036 forbids TX "in shadow or at low illumination", and what the array sees is solar
+  // elevation, not the clock: at 32.65 N the window is 12.4 h in June and 8.3 h in November.
+  'tx.sunElevationMinDeg': rule(
+    10,
+    'deg',
+    `ADR-036: no TX in shadow or at low illumination; 10 deg solar elevation; ${POWER}`,
+    'felix-bot',
+    'at this threshold the daylight TX window is 12.4 h at the June solstice and 8.3 h in November',
+  ),
+  // The latitude and the day the flight model assumes when a caller does not name them. Both were
+  // literals inside transmitsAt(); a number that decides whether the payload is on air belongs in
+  // this file, where it can be corrected without touching code (Felix, PR #8 review).
+  'site.latitudeDeg': rule(
+    32.65,
+    'deg',
+    'felix-bot 2026-11-27 (PR #8 review): Funchal, the only site the game plays; used as the ' +
+      'solar default when a caller names none. Was a literal 32.65 inside transmitsAt().',
+    'felix-bot',
+  ),
+  'site.dayOfYear': rule(
+    172,
+    'day',
+    'felix-bot 2026-11-27 (PR #8 review): 21 June, the summer solstice: the best case, so a plan ' +
+      'built on it cannot be optimistic by accident. Pass a real date for a real flight. Was a ' +
+      'literal 172 inside transmitsAt().',
+    'felix-bot',
+  ),
   'link.designPointM': rule(300000, 'm', 'conservative balloon link of the programme; felix-bot PR #1', 'felix-bot'),
   // Not range.peak (the 25 km ground hop of stages 1 to 3): a relay in which the balloon carries
   // the far horizon. felix-bot PR #1 review: 400 to 600 km; summit to summit the 4/3-earth line
