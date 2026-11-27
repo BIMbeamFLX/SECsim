@@ -111,6 +111,9 @@ export interface NavigationState {
   events: string[];
 }
 
+/** Seconds after Gigi boards in which a "turn round" line is not said (the pose settles). */
+export const SETTLE_S = 1.5;
+
 /** The navigation as the game sees it. */
 export interface Navigation {
   update(dt: number, frame: NavigationFrame): void;
@@ -218,6 +221,11 @@ export function createNavigation(options: NavigationOptions): Navigation {
   const landmarkMemory = createLandmarkMemory();
   /** Seconds since the last turn-around line. */
   let sinceTurnS = Infinity;
+  /**
+   * Seconds since Gigi got aboard. The handover stages rider and scooter over a frame or two,
+   * and a route planned from that pose may seem to start behind: no "turn round" line then.
+   */
+  let sinceBoardS = Infinity;
   /** Where the scooter was, sampled, for "really going somewhere" (no banter while stuck). */
   const trail: { x: number; z: number; t: number }[] = [];
   let clock = 0;
@@ -343,6 +351,7 @@ export function createNavigation(options: NavigationOptions): Navigation {
         refresh: () => refillCall(parts, Math.max(leftM(), 10)),
       });
     } else if (event.type === 'turn-around') {
+      if (sinceBoardS < SETTLE_S) return;
       sinceTurnS = 0;
       speak('turn-around', eventLine('turn-around', { id: goalId, label: goalLabel }, eventMemory,
         random), 3, undefined, SPEAKERS.gigi, VOICE.eventWaitS,
@@ -424,7 +433,10 @@ export function createNavigation(options: NavigationOptions): Navigation {
       goalLabel = frame.goal?.label ?? null;
       const nowAboard = frame.gigiAboard && frame.riding;
       aboard = nowAboard;
-      if (frame.gigiAboard && !gigiWas) startRide();
+      if (frame.gigiAboard && !gigiWas) {
+        startRide();
+        sinceBoardS = 0;
+      }
       // Gigi gets off (the story drops him at the flat): one more ride done, and he is quiet.
       if (!frame.gigiAboard && gigiWas) {
         endRide();
@@ -433,6 +445,7 @@ export function createNavigation(options: NavigationOptions): Navigation {
       gigiWas = frame.gigiAboard;
       clock += dt;
       sinceTurnS += dt;
+      sinceBoardS += dt;
       trail.push({ x: frame.x, z: frame.z, t: clock });
       while (trail.length > 2 && clock - trail[1].t >= VOICE.banterWindowS) trail.shift();
       peakMps = Math.max(Math.abs(frame.speed), peakMps - dt * 0.5);

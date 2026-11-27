@@ -60,8 +60,6 @@ export interface StoryOptions {
   rideVoice?(speaker: string, text: string): boolean;
   /** Leash lines into the same queue (see StoryPorts.guardVoice). */
   guardVoice?(speaker: string, text: string): boolean;
-  /** Route length left to the objective's goal (see StoryPorts.routeM). */
-  routeM?(objectiveId: string): number | null;
   /** "Back on track" on the route (see StoryPorts.respawnAt). */
   respawnAt?(objectiveId: string, beforeM: number): (GroundPoint & { yaw: number }) | null;
 }
@@ -202,7 +200,6 @@ export function createStory(options: StoryOptions): Story {
     suppressLabels: (nrs) => setSuppressedMarkerLabels(scene, nrs),
     ...(options.rideVoice ? { rideVoice: options.rideVoice } : {}),
     ...(options.guardVoice ? { guardVoice: options.guardVoice } : {}),
-    ...(options.routeM ? { routeM: options.routeM } : {}),
     ...(options.respawnAt ? { respawnAt: options.respawnAt } : {}),
     load(): string | null {
       try {

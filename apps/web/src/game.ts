@@ -642,10 +642,9 @@ export async function createGame(
     labelsHidden: () => ctx.labelsHidden === true,
     // Gigi's ride lines wait behind his turn calls (src/navigation).
     rideVoice: (speaker, text) => navigation.rideLine(speaker, text),
-    // flow hook: the guard's leash shares that queue, measures along the route and puts "back on
-    // track" on it, so the guard and the reroute agree on where the goal is.
+    // flow hook: the guard's leash shares that queue and puts "back on track" on the route, so
+    // the guard and the reroute agree on where the goal is.
     guardVoice: (speaker, text) => navigation.storyLine(speaker, text),
-    routeM: (id) => navigation.remainingM(id),
     respawnAt: (id, beforeM) => navigation.pointBefore(id, beforeM),
   });
   // Route to the goal along the streets, the chevron and route line, Gigi calling the turns.
@@ -739,6 +738,13 @@ export async function createGame(
     blocked: () => cinematic !== null || minigames.active || lockin.active || talks.active || hud.menuOpen,
   });
   // mesh hook: antennas, strings and the Bay channel (src/mesh); ?mesh=0 leaves it out.
+  /** flow hook: the mesh's Bay channel chip, feed and prompt stay quiet until the radio is won. */
+  let meshQuiet = true;
+  /**
+   * flow hook: the antenna game's card, guided run and keys wait for free time (after the
+   * lock-in), so its run never takes the goal chip from the story's next step.
+   */
+  let meshHeld = true;
   const mesh = createMesh({
     grid,
     buildings: data.buildings,
@@ -760,6 +766,7 @@ export async function createGame(
       talks.active ||
       bench.active || // bench hook
       taxi.active || // flow hook
+      meshHeld || // flow hook: no card, tour or keys before free time
       hud.menuOpen ||
       howtoOpen(),
     // The antenna how-to card waits until no story beat speaks.
@@ -831,8 +838,6 @@ export async function createGame(
   let turn: { yaw: number; leftS: number } | null = null;
   let lookIdleS = 0;
   let storySyncS = 0;
-  /** flow hook: the mesh's Bay channel chip, feed and prompt stay quiet until the radio is won. */
-  let meshQuiet = true;
   /** flow hook: progress made elsewhere (or before a reload) ends the matching objective. */
   function syncStory(dt: number): void {
     storySyncS -= dt;
@@ -1333,6 +1338,7 @@ export async function createGame(
     });
     // flow hook: one goal at a time; the Bay channel chip and feed wait for the radio (Pablo).
     meshQuiet = !story.passed('play-match');
+    meshHeld = !story.passed('lock-in');
     for (const node of hudContainer.querySelectorAll<HTMLElement>('.mesh-chip, .mesh-feed')) {
       node.style.display = meshQuiet ? 'none' : '';
     }
@@ -1345,12 +1351,17 @@ export async function createGame(
       heading: mover.heading,
       speed: mover.speed,
       riding: vehicles.riding,
+      // No route while the intro stages the scooter: the first one is planned from the pose the
+      // player gets at the handover, so Gigi never opens with "the goal is behind us".
       goal:
-        goal && typeof goal.x === 'number' && typeof goal.z === 'number'
+        cinematic === null && goal && typeof goal.x === 'number' && typeof goal.z === 'number'
           ? { id: goal.id, label: goal.label, x: goal.x, z: goal.z }
           : null,
       // Gigi talks only from a trailer that hangs behind the ridden scooter (hitched, not parked).
-      gigiAboard: story.state().gigiInTrailer && vehicles.towPose()?.hitched === true,
+      gigiAboard:
+        cinematic === null &&
+        story.state().gigiInTrailer &&
+        vehicles.towPose()?.hitched === true,
       visible: cinematic === null && !story.scripted() && !hudHidden,
       daylight: ctx.env.daylight,
     });
@@ -1391,11 +1402,11 @@ export async function createGame(
           taxi.prompt() ?? // flow hook
           vehicleHud.prompt ??
           story.prompt() ??
-          (meshQuiet ? null : mesh.prompt()), // flow hook
+          (meshHeld ? null : mesh.prompt()), // flow hook
         story.talkHint(npcs.hint()),
       ),
       // The antenna game's guided run points the goal chip at its step first.
-      objective: (meshQuiet ? null : mesh.objective()) ?? routedObjective(), // flow hook
+      objective: (meshHeld ? null : mesh.objective()) ?? routedObjective(), // flow hook
       heading: rig.forward(),
     });
     requestAnimationFrame(frame);

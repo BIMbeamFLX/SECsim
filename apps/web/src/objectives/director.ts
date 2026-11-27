@@ -70,8 +70,6 @@ export interface StoryPorts {
    * dropped because Gigi just said as much. Without it the line is said at once.
    */
   guardVoice?(speaker: string, text: string): boolean;
-  /** Optional: route length left to the objective's goal, metres, or null without a route. */
-  routeM?(objectiveId: string): number | null;
   /** Optional: where "back on track" lands on the route, beforeM short of the goal. */
   respawnAt?(objectiveId: string, beforeM: number): (GroundPoint & { yaw: number }) | null;
 }
@@ -185,8 +183,6 @@ export function createStoryDirector(
   let beaconFor: string | null = null;
   let shot: ShotSubject | null = null;
   let guard = createGuardState();
-  /** What the guard measured with: the route left, or the straight line while there is none. */
-  let guardMetric: 'route' | 'line' | null = null;
   let lostAt: (GroundPoint & { yaw: number }) | null = null;
   let turnTo: GroundPoint | null = null;
   const order = content.objectives.map((def) => def.id);
@@ -227,7 +223,6 @@ export function createStoryDirector(
         const def = chain.active;
         travelledM = 0;
         guard = createGuardState();
-        guardMetric = null;
         lostAt = null;
         turnTo = null;
         reachedIndex = Math.max(reachedIndex, order.indexOf(event.id) - 1);
@@ -305,15 +300,10 @@ export function createStoryDirector(
       lostAt = null;
       return;
     }
-    // Along the route where there is one, so a street that bends away is not wandering off.
-    const routed = ports.routeM?.(def.id) ?? null;
-    const metric = routed === null ? 'line' : 'route';
-    if (metric !== guardMetric) {
-      // Route and crow differ: a switch measures afresh, or the leash would jump.
-      guard.startM = Number.NaN;
-      guardMetric = metric;
-    }
-    const distanceM = routed ?? Math.hypot(at.x - target.x, at.z - target.z);
+    // The straight line, not the route left: a replan (a U-turn avoided on the spot) makes the
+    // route longer without the player going anywhere, and the leash must not take that for
+    // wandering off. The navigation's own lines cover the route.
+    const distanceM = Math.hypot(at.x - target.x, at.z - target.z);
     const step = stepGuard(guard, GUARD, dt, {
       distanceM,
       speed: at.speed,
@@ -450,7 +440,6 @@ export function createStoryDirector(
     lost: () => lostAt,
     respawned(): void {
       guard = createGuardState();
-      guardMetric = null;
       lostAt = null;
     },
     prompt: () => hintText ?? (lostAt ? GUARD.respawnPrompt : null),

@@ -80,6 +80,17 @@ describe('the navigation as the guard sees it', () => {
     expect(nav.remainingM('g') as number).toBeLessThan(80);
   });
 
+  it('says no "turn round" while the handover pose settles', () => {
+    const { said, tick } = makeNav();
+    // Gigi boards with the scooter staged facing away; a frame later it faces the route.
+    tick(0.1, { x: 1000, z: 0, heading: -Math.PI / 2, riding: true, gigiAboard: true });
+    for (let i = 0; i < 20; i += 1) {
+      tick(0.1, { x: 1000 + i * 0.5, z: 0, heading: Math.PI / 2, speed: 5, riding: true,
+        gigiAboard: true });
+    }
+    expect(said.some((line) => /behind|turn/i.test(line.text))).toBe(false);
+  });
+
   it('drops the leash line while Gigi has just said "turn round" from the trailer', () => {
     const { nav, said, tick } = makeNav();
     // Riding west, away from the goal: the route starts behind the scooter.
@@ -94,7 +105,7 @@ describe('the navigation as the guard sees it', () => {
 });
 
 /** A small story world: ride-to-flat done, the cowork 2 km down the road. */
-function storyWorld(routeM: { value: number | null }) {
+function storyWorld() {
   const said: string[] = [];
   const queued: string[] = [];
   const stored = { value: 'go-to-cowork' as string | null };
@@ -121,13 +132,12 @@ function storyWorld(routeM: { value: number | null }) {
       queued.push(`${speaker}: ${text}`);
       return true;
     },
-    routeM: () => routeM.value,
     respawnAt: (_id, beforeM) => ({ x: 2000, z: 150 - beforeM, yaw: Math.PI }),
   };
   return { ports, said, queued };
 }
 
-describe('the guard with a route', () => {
+describe('the guard with the navigation', () => {
   const run = (story: ReturnType<typeof createStoryDirector>, seconds: number,
     at: { x: number; z: number }): void => {
     for (let t = 0; t < seconds; t += 0.1) {
@@ -135,39 +145,30 @@ describe('the guard with a route', () => {
     }
   };
 
-  it('measures along the route, queues its line and lands "back on track" on the route', () => {
-    const routeM = { value: null as number | null };
-    const world = storyWorld(routeM);
+  it('queues its leash line and lands "back on track" on the route', () => {
+    const world = storyWorld();
     const story = createStoryDirector(world.ports);
     run(story, 1, { x: 0, z: 0 });
     expect(story.state().objective).toBe('go-to-cowork');
-    // The route appears: 2050 m by road. Walking it straight does not pull the leash.
-    routeM.value = 2050;
-    run(story, 0.5, { x: 0, z: 0 });
-    routeM.value = 1900;
-    run(story, 0.5, { x: 150, z: 0 });
-    expect(world.queued).toHaveLength(0);
-    // Off the route the reroute is longer: past the leash, one line, into the queue.
-    routeM.value = 1900 + GUARD.leashM + 20;
-    run(story, 0.5, { x: 150, z: -300 });
+    // Wandering off west, past the leash: one line, into the queue, not said directly.
+    run(story, 0.5, { x: -(GUARD.leashM + 20), z: 0 });
     expect(world.queued).toHaveLength(1);
     expect(world.said.some((line) => world.queued.includes(line))).toBe(false);
     // Far off: "back on track" on the route, not on the crow's line.
-    routeM.value = 1900 + GUARD.lostM + 20;
-    run(story, 0.2, { x: 150, z: -900 });
+    run(story, 0.2, { x: -(GUARD.lostM + 20), z: 0 });
     expect(story.lost()).toEqual({ x: 2000, z: 150 - GUARD.respawnBeforeM, yaw: Math.PI });
   });
 
-  it('does not take the jump from crow to route for wandering off', () => {
-    const routeM = { value: null as number | null };
-    const world = storyWorld(routeM);
-    const story = createStoryDirector(world.ports);
-    run(story, 1, { x: 1990, z: -300 });
-    // Straight line about 450 m; the route by road is much longer, and that is no wandering.
-    routeM.value = 450 + GUARD.lostM + 50;
-    run(story, 0.5, { x: 1990, z: -300 });
-    expect(world.queued).toHaveLength(0);
-    expect(story.lost()).toBeNull();
+  it('keeps the straight line when there is no route: "back on track" falls back to it', () => {
+    const world = storyWorld();
+    const ports: StoryPorts = { ...world.ports, respawnAt: () => null };
+    const story = createStoryDirector(ports);
+    run(story, 1, { x: 0, z: 0 });
+    run(story, 0.2, { x: -(GUARD.lostM + 20), z: 0 });
+    const lost = story.lost();
+    expect(Math.hypot((lost?.x ?? 0) - 2000, (lost?.z ?? 0) - 150)).toBeCloseTo(
+      GUARD.respawnBeforeM,
+    );
   });
 });
 

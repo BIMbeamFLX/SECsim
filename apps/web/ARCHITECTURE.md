@@ -895,15 +895,18 @@ flat. Places become known within 35 m of their arrival point (`secsim.taxi.v1`).
 
 ### Navigation and the short start together (integration round, 2026-11-27)
 
-- One goal chip: the antenna game's guided step first (only once the radio is won), then the
-  story objective with the route's distance left, next manoeuvre and street-following needle.
+- One goal chip: the story objective with the route's distance left, next manoeuvre and
+  street-following needle. The Bay channel chip and feed show once the radio is won; the
+  antenna game's card, guided run and keys wait for free time (after the lock-in), then its
+  guided step takes the chip.
+- No route while the intro stages the scooter, and no "turn round" line in the first 1.5 s
+  after Gigi boards (`SETTLE_S`): the handover pose settles over a frame or two.
 - One subtitle queue: Gigi's turn calls, his banter, the story's ride lines (`rideVoice`) and the
   guard's leash lines (`guardVoice`, priority 1.6, on foot too) all go through the navigation's
   voice queue. A leash line is dropped when Gigi has just said "turn round" or "wrong way".
-- The guard measures along the route (`routeM`, `navigation.remainingM`) where there is one, so
-  a street that bends away is no wandering; a switch between route and straight line starts
-  the leash afresh. "Back on track" lands on the route 60 m short of the goal
-  (`navigation.pointBefore`), facing along it; after it and after a taxi drop
+- The guard's leash keeps the straight line (a replan that avoids a U-turn on the spot makes
+  the route longer without the player going anywhere). "Back on track" lands on the route 60 m
+  short of the goal (`navigation.pointBefore`), facing along it; after it and after a taxi drop
   `navigation.jumped()` plans afresh quietly, so the reroute does not call a missed turn.
 - The taxi pulls up and drives off along the scooter streets (`findRoute`, `pathEnd` and
   `pathStart` in `src/taxi/logic.ts`); without a usable route it keeps the straight segment.
