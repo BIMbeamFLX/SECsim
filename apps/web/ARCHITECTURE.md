@@ -769,10 +769,18 @@ than the table edge gets E before the table tennis table does.
 Data in `data.ts` (objectives, beats, ride lines, items); pure chain, beat and door maths in
 `logic.ts`; `director.ts` runs the flow through ports (NPCs, HUD, beacon, door, labels,
 storage) and is tested in node; `index.ts` wires it into the game (`game.story`). Progress is
-kept in `localStorage` `secsim.story.v1`; a start without the intro resumes at
-`go-to-cowork` or `play-match`. The intro handover calls `story.arrival` (beginRide,
-beginPlay, hint, say, standGigi). Another system ends an objective with
-`game.story.complete(id)`; the end of a table tennis match ends "Play a match".
+kept in `localStorage` `secsim.story.v1`. The chain (docs/FIRST-HOUR.md): ride to the flat,
+move-in (the scooter stays parked), go to the cowork (P: taxi), "Beat Pablo once", Mapsky's
+pitch, the lock-in, free time. Free time has no next and no target, so the chip is never
+empty; an old `done` resumes there, and every objective after the ride resumes. Another
+system ends an objective with `game.story.complete(id)`: a won welcome match ends
+`play-match`; `syncStory` in game.ts (a flow hook) ends `play-match`, `hear-pitch` and
+`lock-in` from the shelf and the talk save, also after a reload. Space skips the rest of a
+beat (`skipBeat`: actions run, lines are dropped). Guardrails (`GUARD`, `stepGuard`): a
+companion line once the goal is 250 m further than at the start of the objective, the camera
+turns to the goal after 2 s without look input, and beyond 600 m or a scooter stuck 6 s
+under throttle the prompt offers "Backspace: back on track" (60 m before the goal, facing it).
+The intro handover calls `story.arrival` (beginRide, beginPlay, hint, say, standGigi).
 Beat steps carry `look` (gigi, brainorb, franchovy, pablo, door, or free): the director keeps the
 subject, `storyShot` in `logic.ts` turns it into a pose (figures in a three-quarter view from
 the player's side, the flatmates and the door from the street) and the camera rig shows it.
@@ -781,6 +789,19 @@ backed off until both fit (`SHOT.pair*`). A look comes before a figure's first l
 until its last line is over; `tests/story-camera.test.ts` checks that every speaking figure,
 and the player beside Gigi or Pablo, is in frame. While a beat plays the prompt line shows no
 talk hint (`story.talkHint`) and the talk key does nothing (`canTalk` of the NPC system).
+
+## Taxi (`src/taxi`)
+
+Fast travel between places the player knows (docs/FIRST-HOUR.md 4.5). `data.ts` holds the
+tunables and lines, `logic.ts` the pure parts (destination list: the goal first, known places
+nearest first, home last; the save; the ride as a state machine), `model.ts` the taxi built in
+code (about 300 triangles, vertex colours, one geometry; the parked taxis at the two ranks are
+one InstancedMesh), `view.ts` the picker and the black of the cut. P anywhere or E at a rank
+sign (by the flat and the cowork) opens the picker; the taxi pulls up on the nearest taxi road
+within 40 m, the cut lasts 2.6 s (Space skips), the player steps out at the destination's
+arrival point facing it, the clock moves 15 minutes. No ride on the scooter, none before the
+flat. Places become known within 35 m of their arrival point (`secsim.taxi.v1`). Debug:
+`__secsim.taxi`.
 
 ## Minigames and collectibles (`src/minigames`, `src/collectibles`)
 

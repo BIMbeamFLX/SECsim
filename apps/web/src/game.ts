@@ -651,10 +651,11 @@ export async function createGame(
     },
     award: (id) => shelf.award(id),
     // flow hook: while "Beat Pablo once" runs, the table plays the welcome match; only a win
-    // ends it (after three losses BrainOrb's agent LGTM wins it for you).
-    welcome: () => story.objective()?.id === 'play-match',
+    // ends it (after three losses BrainOrb's agent LGTM wins it for you). syncStory completes
+    // the objective once the table is closed, so Pablo's lines are not under the overlay.
+    welcome: () =>
+      story.objective()?.id === 'play-match' && !shelf.owned().includes(PINGPONG_REWARD),
     onMatchEnd: (won) => {
-      if (won) story.complete('play-match'); // flow hook
       // flx600 hook: the table's overlay covers the subtitles; he speaks once the player leaves.
       flxAfterTable = flx.moment(won ? 'tt-win' : 'tt-loss', { near: nearFlx() }) ?? flxAfterTable;
     },
@@ -710,8 +711,7 @@ export async function createGame(
       talks.active ||
       taxi.active || // flow hook
       hud.menuOpen,
-    // flow hook: one goal at a time; the Bay channel waits until Pablo is beaten (the radio).
-    hidden: () => cinematic !== null || !story.passed('play-match'),
+    hidden: () => cinematic !== null,
     viewForward: () => rig.forward(),
     // flx600 hook: his line and its answer in the Bay channel feed.
     onMoment: (id, sayAt) => {
@@ -771,6 +771,8 @@ export async function createGame(
   let turn: { yaw: number; leftS: number } | null = null;
   let lookIdleS = 0;
   let storySyncS = 0;
+  /** flow hook: the mesh's Bay channel chip, feed and prompt stay quiet until the radio is won. */
+  let meshQuiet = true;
   /** flow hook: progress made elsewhere (or before a reload) ends the matching objective. */
   function syncStory(dt: number): void {
     storySyncS -= dt;
@@ -778,7 +780,9 @@ export async function createGame(
     storySyncS = 0.5;
     const goal = story.objective()?.id;
     const owned = shelf.owned();
-    if (goal === 'play-match' && owned.includes(PINGPONG_REWARD)) story.complete('play-match');
+    if (goal === 'play-match' && owned.includes(PINGPONG_REWARD) && !minigames.active) {
+      story.complete('play-match');
+    }
     if (goal === 'hear-pitch') {
       const { save } = talks.debug.state();
       if (save.seen.pitch || save.skipped.pitch) story.complete('hear-pitch');
@@ -1170,7 +1174,7 @@ export async function createGame(
       pendingTalk = null;
     }
     // flow hook: no table prompt and no E at the table while a story beat plays (Pablo asks first).
-    const storyInteract = raw.interact && !story.scripted();
+    const storyInteract = raw.interact && (minigames.active || !story.scripted());
     const busy =
       !cinematic &&
       (taxi.update(dt, subject(), raw.interact) || // flow hook
@@ -1215,6 +1219,11 @@ export async function createGame(
       cinematic: cinematic !== null,
       throttle: state.moveY, // flow hook
     });
+    // flow hook: one goal at a time; the Bay channel chip and feed wait for the radio (Pablo).
+    meshQuiet = !story.passed('play-match');
+    for (const node of hudContainer.querySelectorAll<HTMLElement>('.mesh-chip, .mesh-feed')) {
+      node.style.display = meshQuiet ? 'none' : '';
+    }
     if (!cinematic) {
       syncStory(dt); // flow hook
       updateGuard(dt, raw.lookX !== 0 || raw.lookY !== 0); // flow hook
@@ -1251,7 +1260,7 @@ export async function createGame(
           taxi.prompt() ?? // flow hook
           vehicleHud.prompt ??
           story.prompt() ??
-          mesh.prompt(),
+          (meshQuiet ? null : mesh.prompt()), // flow hook
         story.talkHint(npcs.hint()),
       ),
       objective: story.objective(),

@@ -83,7 +83,7 @@ export function welcomeNote(won: boolean, plan: WelcomePlan, lossesAfter: number
   if (won) return 'Pablo: "You are in. Winners take taxis." P calls one.';
   if (lossesAfter >= WELCOME.lgtmAfter) return 'BrainOrb: "LGTM can do this." Space lets it try.';
   if (lossesAfter >= WELCOME.coffeeAfter) return 'Pablo switches to his coffee hand. Space.';
-  return 'Close. Space for the rematch, Pablo is already serving.';
+  return 'Space for the rematch. Pablo is already serving.';
 }
 
 /** Parse the stored welcome losses; 0 for anything unreadable. */

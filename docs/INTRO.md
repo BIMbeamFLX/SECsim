@@ -1308,11 +1308,15 @@ video renders).
 Handover B of v1 stays (control passes at the Funchal town edge, never taken back;
 `scenes/arrival/plan.ts`). The end state is the v1 end state, also the target of every skip:
 
-- Player on the scooter on Avenida Santiago Menor, about x 2200, z 938 (local metres), facing
-  west, time 17:30, saturation 1, the normal game look. In frame: the orange scooter, Gigi in the
-  trailer pointing at the goal, the beacon over the flat (about 2.2 km west), Old Town and
-  harbour behind. One hint line ("W A S D to ride"); the goal line after 6 s.
-- Gigi's line "Your flat is down there. Mind the trailer." runs as a normal game subtitle.
+- Player on the scooter on the seafront, Avenida do Mar, about x 612, z 1118 (local metres),
+  facing west, time 17:30, saturation 1, the normal game look. In frame: the orange scooter,
+  Gigi in the trailer pointing at the goal, the beacon over the flat (about 0.8 km by road, 0.65
+  km straight; round 26 moved the start from Avenida Santiago Menor, 2.4 km, to shorten the
+  first ride, docs/FIRST-HOUR.md). One hint line ("W A S D to ride"); the goal line after 6 s.
+- Gigi's line "Flat is up in the old town. Mind the trailer." runs as a normal game subtitle.
+- Words (Felix 2026-11-26): the intro shows the seal stone, the biscuit tower and the
+  21,000,000 tin as pictures and jokes; it explains no term. npub, Timechain, block, 21 million,
+  sats and Nostr are named in week 1 (`lockin/rooms/w1.words.ts`, after each lock-in wall).
 - New in v2: the look is the game's long before this frame (since `s10`); `N` is swallowed for 1 s;
   the minigame results exist (played or default); the zine can be opened again later (the viewer
   `zine/viewer.ts`; until the game has a phone or notebook it opens through

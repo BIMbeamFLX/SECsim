@@ -328,7 +328,6 @@ export function createTaxi(options: TaxiOptions): Taxi {
     }
     callQueued = false;
     if (ride.phase === 'picking') return true;
-    const firstRide = save.rides === 0;
     for (const event of ride.step(dt)) {
       if (event.type === 'black') {
         const line = lineOfRide();
@@ -338,7 +337,6 @@ export function createTaxi(options: TaxiOptions): Taxi {
       } else if (event.type === 'drop') {
         drop();
         view.setCaption(null);
-        if (firstRide) options.say(TAXI_LINES.firstAfter.speaker, TAXI_LINES.firstAfter.text);
       } else if (event.type === 'gone') {
         rideTaxi.visible = false;
         drive = null;

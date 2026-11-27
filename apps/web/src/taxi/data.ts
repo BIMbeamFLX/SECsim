@@ -62,9 +62,8 @@ export const TAXI_LINES = {
   /** The first ride: Gigi pays. */
   first: {
     speaker: DRIVER,
-    text: 'First ride is free. The second too, if you explain Bitcoin in one sentence.',
+    text: 'First ride is free. Second too, if you explain Bitcoin in one sentence. Nobody has.',
   },
-  firstAfter: { speaker: DRIVER, text: 'Nobody ever managed. The cohort pays. In theory.' },
   /** Later rides, one per ride in turn. */
   rides: [
     { speaker: DRIVER, text: 'Cohort? You all ask me to verify the route. I am the route.' },
