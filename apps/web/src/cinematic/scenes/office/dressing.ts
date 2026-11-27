@@ -8,6 +8,7 @@
  * only; no orange (the script keeps orange for the phone, the flowers and the zine).
  */
 import {
+  BoxGeometry,
   type BufferGeometry,
   CanvasTexture,
   CatmullRomCurve3,
@@ -16,12 +17,15 @@ import {
   Group,
   IcosahedronGeometry,
   LatheGeometry,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   type MeshStandardMaterial as StandardMaterial,
   MeshStandardMaterial,
   type Object3D,
   PlaneGeometry,
+  Quaternion,
+  RingGeometry,
   Shape,
   ShapeGeometry,
   type Texture,
@@ -34,13 +38,16 @@ import { lineText } from '../../script/text';
 import { boxAt, merge, type Place, placeMatrix } from './kit';
 import {
   CLOCK,
+  COOLER,
   COUNTER_Y,
   DESK,
   DESK_X,
   deskPlaces,
   DRESSING,
   KITCHEN,
+  PIZZA,
   PLAYER_DESK,
+  SCARF_DESK,
   PRINTER,
   ROOM,
   ROW_Z,
@@ -81,6 +88,22 @@ class Kit {
   /** Box w, h, d standing on p (yaw about its centre). */
   box(bucket: Bucket, w: number, h: number, d: number, p: Place): void {
     this.add(bucket, boxAt(w, h, d), p);
+  }
+
+  /** Add a geometry placed by a full matrix. */
+  addMatrix(bucket: Bucket, geometry: BufferGeometry, m: Matrix4): void {
+    geometry.applyMatrix4(m);
+    this.parts[bucket].push(geometry);
+  }
+
+  /** Square bar of thickness t from a to b (brackets, hooks, chair legs). */
+  beam(bucket: Bucket, a: Vector3, b: Vector3, t: number): void {
+    const dir = new Vector3().subVectors(b, a);
+    const len = dir.length();
+    const g = new BoxGeometry(t, t, len);
+    const q = new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), dir.normalize());
+    const mid = new Vector3().addVectors(a, b).multiplyScalar(0.5);
+    this.addMatrix(bucket, g, new Matrix4().compose(mid, q, new Vector3(1, 1, 1)));
   }
 
   /** Upright cylinder standing on p. */
@@ -126,9 +149,39 @@ function cable(kit: Kit, points: Vector3[], radius = 0.0065): void {
   kit.parts.dark.push(new TubeGeometry(curve, 10, radius, 3, false));
 }
 
-/** Clutter, cables and pedestals at every desk; the player's desk gets only a mouse and cable. */
+/** Upright binders side by side towards +x, spines towards the chair, from (x, z). */
+function binders(kit: Kit, x: number, z: number, yaw: number, count: number, seed: string): void {
+  const rng = createRng(seed);
+  for (let k = 0; k < count; k += 1) {
+    const lean = k === count - 1 ? rng.range(0.15, 0.3) : rng.range(-0.03, 0.03);
+    kit.box(k % 2 === 0 ? 'grey' : 'metal', 0.065, rng.range(0.29, 0.32), 0.27, {
+      x: x + k * 0.07,
+      y: DESK.heightM,
+      z,
+      yaw,
+      roll: lean,
+    });
+  }
+}
+
+/** A loose stack of paper with a binder clip, yaw about its centre. */
+function paperStack(kit: Kit, x: number, z: number, yaw: number, sheets: number,
+  y: number = DESK.heightM): void {
+  for (let k = 0; k < sheets; k += 1) {
+    kit.box('paper', 0.21, 0.008, 0.297, {
+      x: x + (k % 2) * 0.008,
+      y: y + k * 0.008,
+      z: z - (k % 3) * 0.006,
+      yaw: yaw + (k - sheets / 2) * 0.05,
+    });
+  }
+  kit.box('dark', 0.05, 0.014, 0.03, { x, y: y + sheets * 0.008, z: z - 0.14, yaw });
+}
+
+/** Clutter, cables and pedestals at every desk; the player's desk is kept clear for the phone. */
 function desks(kit: Kit, quality: 'low' | 'medium' | 'high'): void {
   const rng = createRng('intro:office:dressing');
+  const plants: readonly number[] = DRESSING.deskPlants;
   deskPlaces().forEach((d, i) => {
     const yaw = d.side === 1 ? 0 : Math.PI;
     const at = (dx: number, dz: number): { x: number; z: number } => ({
@@ -140,23 +193,57 @@ function desks(kit: Kit, quality: 'low' | 'medium' | 'high'): void {
     kit.box('dark', 0.2, 0.003, 0.17, { ...mouse, y: DESK.heightM, yaw });
     kit.box('dark', 0.06, 0.025, 0.1, { ...mouse, y: DESK.heightM + 0.003, yaw: yaw + 0.15 });
     pedestal(kit, at(0.42, 0.33).x, at(0.42, 0.33).z, yaw);
-    // Monitor cable over the back edge, a loop on the floor, into the power strip.
+    // Cable mess: the monitor cable over the back edge, a loop on the floor in front of the
+    // pedestal, into a power strip; a second cable droops under the desk top.
     if (quality !== 'low') {
       const top = at(0.2, 0.06);
-      const floor = at(0.32, 0.12);
-      const strip = at(0.05, 0.22);
+      const floor = at(0.02, 0.5);
+      const strip = at(-0.2, 0.3);
       cable(kit, [
         new Vector3(top.x, DESK.heightM + 0.02, top.z),
-        new Vector3(top.x + 0.03, DESK.heightM - 0.2, top.z),
-        new Vector3(floor.x, 0.12, floor.z),
-        new Vector3(floor.x - 0.05, 0.008, floor.z + d.side * 0.08),
+        new Vector3(top.x + 0.03, DESK.heightM - 0.25, top.z),
+        new Vector3(floor.x + 0.1, 0.1, floor.z),
+        new Vector3(floor.x, 0.008, floor.z + d.side * 0.08),
+        new Vector3(floor.x - 0.15, 0.008, floor.z - d.side * 0.05),
         new Vector3(strip.x + 0.12, 0.012, strip.z),
-      ]);
+      ], 0.009);
+      const under = at(-0.3, 0.45);
+      cable(kit, [
+        new Vector3(under.x - 0.25, DESK.heightM - 0.04, under.z),
+        new Vector3(under.x, DESK.heightM - 0.3, under.z),
+        new Vector3(under.x + 0.25, DESK.heightM - 0.05, under.z),
+      ], 0.008);
       kit.box('dark', 0.28, 0.035, 0.06, { ...strip, y: 0, yaw: yaw + 0.3 });
     }
-    if (i === PLAYER_DESK) return;
+    if (i === PLAYER_DESK) {
+      // Kept clear of the phone and the flowers (west of it): paper by the monitor, a pen,
+      // coffee rings and two sticky notes on the monitor's edge.
+      const stack = at(-0.18, 0.14);
+      paperStack(kit, stack.x, stack.z, yaw + 0.25, 4);
+      const pen = at(-0.02, 0.36);
+      const penAt = { ...pen, y: DESK.heightM + 0.004, pitch: Math.PI / 2, yaw: yaw + 0.7 };
+      kit.cyl('dark', 0.004, 0.004, 0.14, penAt, 5);
+      // Two coffee rings next to the phone (s07, s08): the desk has seen better Mondays.
+      const ring = at(-0.27, 0.42);
+      for (const [dx, dz, r] of [[0, 0, 0.042], [0.035, 0.03, 0.04]] as const) {
+        const g = new RingGeometry(r - 0.006, r, 20);
+        g.rotateX(-Math.PI / 2);
+        kit.add('grey', g, { x: ring.x + dx, y: DESK.heightM + 0.001, z: ring.z + dz });
+      }
+      for (const [dy, roll] of [[0.44, 0.08], [0.37, -0.12]] as const) {
+        const n = at(-0.13, 0.17 - 0.021);
+        kit.add('paper', new PlaneGeometry(0.065, 0.065), {
+          ...n,
+          y: DESK.heightM + dy,
+          yaw: yaw + Math.PI,
+          roll,
+        });
+      }
+      return;
+    }
+    const hero = i === SCARF_DESK;
     // Pinned memo on the partition, left of the monitor.
-    if (rng.chance(0.7)) {
+    if (hero || rng.chance(0.7)) {
       const memo = at(-0.48 + rng.range(-0.08, 0.08), 0.033);
       kit.add('paper', new PlaneGeometry(0.21, 0.297), {
         ...memo,
@@ -165,18 +252,30 @@ function desks(kit: Kit, quality: 'low' | 'medium' | 'high'): void {
         roll: rng.range(-0.08, 0.08),
       });
     }
-    // Desk phone or a tray stack on the left; a pen cup on the right.
+    // Left: a desk phone, a tray stack, or upright binders against the partition.
     const left = at(-0.5, 0.27);
-    if (rng.chance(0.55)) {
+    const pick = hero ? 0.5 : rng.next();
+    if (pick < 0.35) {
       kit.box('dark', 0.18, 0.05, 0.2, { ...left, y: DESK.heightM, yaw, pitch: 0.12 });
       kit.box('dark', 0.05, 0.04, 0.19, { x: left.x - 0.06, y: DESK.heightM + 0.05, z: left.z, yaw });
-    } else {
+    } else if (pick < 0.65) {
       for (let k = 0; k < 2; k += 1) {
         kit.box('metal', 0.25, 0.06, 0.33, { ...left, y: DESK.heightM + k * 0.07, yaw });
         kit.box('paper', 0.21, 0.02, 0.29, { ...left, y: DESK.heightM + k * 0.07 + 0.01, yaw });
       }
+      if (hero) paperStack(kit, left.x, left.z, yaw + 0.35, 5, DESK.heightM + 0.13);
+    } else {
+      const b = at(-0.63, 0.18);
+      binders(kit, b.x, b.z, yaw, 3 + rng.int(3), `intro:office:binders:${i}`);
     }
-    if (rng.chance(0.6)) {
+    // Right: the scarf colleague's desk is the hero (s05b): binders, paper, three sticky notes.
+    if (hero) {
+      const b = at(0.5, 0.17);
+      binders(kit, b.x, b.z, yaw, 3, 'intro:office:binders:hero');
+    } else if (plants.includes(i)) {
+      const c = at(0.6, 0.16);
+      deadPlant(kit, c.x, DESK.heightM, c.z, 0.38, `intro:office:deskplant:${i}`);
+    } else if (rng.chance(0.6)) {
       const cup = at(0.6, 0.18);
       kit.cyl('grey', 0.035, 0.032, 0.1, { ...cup, y: DESK.heightM }, 8);
       for (let k = 0; k < 3; k += 1) {
@@ -189,11 +288,12 @@ function desks(kit: Kit, quality: 'low' | 'medium' | 'high'): void {
       }
     }
     // Sticky notes on the monitor bezel.
-    if (rng.chance(0.45)) {
+    const notes = hero ? 3 : rng.chance(0.45) ? 1 : 0;
+    for (let k = 0; k < notes; k += 1) {
       const note = at(0.4, 0.17 - 0.021);
       kit.add('paper', new PlaneGeometry(0.06, 0.06), {
         ...note,
-        y: DESK.heightM + 0.31,
+        y: DESK.heightM + 0.31 + k * 0.07,
         yaw: yaw + Math.PI,
         roll: rng.range(-0.25, 0.25),
       });
@@ -297,15 +397,24 @@ function kitchen(kit: Kit): void {
   // Microwave west of the pizza box.
   kit.box('light', 0.48, 0.28, 0.36, { x: x0 + 0.26, y: COUNTER_Y, z: wall - 0.24 });
   kit.box('dark', 0.3, 0.2, 0.006, { x: x0 + 0.21, y: COUNTER_Y + 0.04, z: wall - 0.42 });
-  // Water cooler: taps, drip tray, cup tube on its side, the bottle's collar.
-  const wx = KITCHEN.coolerX;
-  const front = wall - 0.3 - 0.165;
-  kit.box('dark', 0.2, 0.12, 0.02, { x: wx, y: 0.78, z: front });
-  kit.box('light', 0.03, 0.04, 0.05, { x: wx - 0.05, y: 0.83, z: front - 0.02 });
-  kit.box('light', 0.03, 0.04, 0.05, { x: wx + 0.05, y: 0.83, z: front - 0.02 });
-  kit.box('dark', 0.22, 0.02, 0.08, { x: wx, y: 0.6, z: front - 0.03 });
-  kit.cyl('light', 0.04, 0.04, 0.34, { x: wx + 0.2, y: 0.5, z: wall - 0.3 }, 10);
-  kit.cyl('dark', 0.07, 0.09, 0.05, { x: wx, y: 1.0, z: wall - 0.3 }, 14);
+  // Water cooler in the aisle: tap panel, taps, drip tray, the bottle's collar, a cup tube on
+  // its side, a bin of crumpled cups.
+  const { x: wx, z: wz } = COOLER;
+  const front = wz + 0.165;
+  kit.box('dark', 0.22, 0.14, 0.02, { x: wx, y: 0.76, z: front });
+  kit.box('light', 0.035, 0.045, 0.06, { x: wx - 0.055, y: 0.8, z: front + 0.025 });
+  kit.box('light', 0.035, 0.045, 0.06, { x: wx + 0.055, y: 0.8, z: front + 0.025 });
+  kit.box('dark', 0.24, 0.025, 0.09, { x: wx, y: 0.56, z: front + 0.035 });
+  kit.cyl('light', 0.04, 0.04, 0.34, { x: wx - 0.2, y: 0.55, z: wz }, 10);
+  kit.cyl('dark', 0.07, 0.09, 0.05, { x: wx, y: 1.0, z: wz }, 14);
+  kit.cyl('grey', 0.13, 0.11, 0.36, { x: wx + 0.33, y: 0, z: wz + 0.05 }, 12);
+  for (let k = 0; k < 3; k += 1) {
+    kit.add('paper', new IcosahedronGeometry(0.035, 0), {
+      x: wx + 0.3 + k * 0.03,
+      y: 0.37 + (k % 2) * 0.02,
+      z: wz + 0.03 + k * 0.02,
+    });
+  }
 }
 
 /** Bowler hat as a lathe: brim and crown, axis +y. */
@@ -327,21 +436,30 @@ function bowler(): BufferGeometry {
 
 /** The Grey Gentlemen's touches: hats on hooks, a coat stand with a hat, cold ash trays. */
 function greyTouches(kit: Kit): void {
-  // Shelf with two bowler hats sitting upright (a clear silhouette), coat hooks under it.
+  // Hat shelf on two triangular brackets, a hook board under it with two bowlers hanging on
+  // their hooks, and a third bowler upright on the shelf.
   const { x0, x1, y } = DRESSING.hatRail;
   const wall = ROOM.maxZ;
   const mid = (x0 + x1) / 2;
   kit.box('metal', x1 - x0, 0.022, 0.3, { x: mid, y, z: wall - 0.15 });
-  for (const dx of [-0.2, 0.2]) {
-    kit.box('metal', 0.02, 0.16, 0.025, { x: mid + dx, y: y - 0.16, z: wall - 0.0125 });
-    kit.box('metal', 0.02, 0.02, 0.24, { x: mid + dx, y: y - 0.16, z: wall - 0.12, pitch: 0.55 });
+  for (const bx of [x0 + 0.03, x1 - 0.03]) {
+    kit.box('metal', 0.02, 0.24, 0.02, { x: bx, y: y - 0.24, z: wall - 0.01 });
+    // Diagonal from the foot of the wall plate to the shelf's front underside.
+    const foot = new Vector3(bx, y - 0.23, wall - 0.02);
+    kit.beam('metal', foot, new Vector3(bx, y - 0.004, wall - 0.27), 0.02);
   }
-  for (let k = 0; k < 3; k += 1) {
-    const x = x0 + 0.08 + k * ((x1 - x0 - 0.16) / 2);
-    kit.box('metal', 0.012, 0.012, 0.08, { x, y: y - 0.12, z: wall - 0.04, pitch: -0.4 });
+  kit.box('dark', x1 - x0 - 0.08, 0.07, 0.02, { x: mid, y: y - 0.17, z: wall - 0.01 });
+  for (const [hx, tilt] of [[x0 + 0.15, 0.22], [x1 - 0.15, 0.3]] as const) {
+    // Hook: out and up from the board; the bowler sits on its tip, crown up, tipped forward.
+    const tip = new Vector3(hx, y - 0.09, wall - 0.17);
+    kit.beam('metal', new Vector3(hx, y - 0.14, wall - 0.02), tip, 0.016);
+    kit.addMatrix('grey', bowler(), new Matrix4().compose(
+      new Vector3(hx, tip.y - 0.1, tip.z),
+      new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -tilt),
+      new Vector3(1, 1, 1),
+    ));
   }
-  kit.add('grey', bowler(), { x: x0 + 0.13, y: y + 0.022, z: wall - 0.16, yaw: 0.4 });
-  kit.add('grey', bowler(), { x: x1 - 0.13, y: y + 0.022, z: wall - 0.15, yaw: -0.2, roll: 0.05 });
+  kit.add('grey', bowler(), { x: mid, y: y + 0.022, z: wall - 0.15, yaw: 0.4, roll: 0.03 });
   const s = DRESSING.coatStand;
   kit.cyl('metal', 0.018, 0.022, 1.78, { x: s.x, y: 0, z: s.z }, 8);
   for (let k = 0; k < 3; k += 1) {
@@ -365,46 +483,80 @@ function greyTouches(kit: Kit): void {
   }
 }
 
-/** A plant that gave up: pot, soil, bent stems, drooping leaves and a few on the floor. */
-function deadPlant(kit: Kit, x: number, z: number, scale: number, seed: string): void {
-  const rng = createRng(seed);
-  kit.cyl('grey', 0.17 * scale, 0.13 * scale, 0.34 * scale, { x, y: 0, z }, 12);
-  kit.cyl('dark', 0.16 * scale, 0.16 * scale, 0.01, { x, y: 0.31 * scale, z }, 12);
+/** Narrow leaf along +y, length l, half width w. */
+function leafShape(l: number, w: number): Shape {
   const leaf = new Shape();
   leaf.moveTo(0, 0);
-  leaf.quadraticCurveTo(0.045, 0.07, 0, 0.16);
-  leaf.quadraticCurveTo(-0.045, 0.07, 0, 0);
-  const stems = 4;
+  leaf.quadraticCurveTo(w, l * 0.4, 0, l);
+  leaf.quadraticCurveTo(-w, l * 0.4, 0, 0);
+  return leaf;
+}
+
+/**
+ * A plant that gave up: pot and soil, stems that rise a little and then arch over and hang
+ * below their own peak, limp leaves hanging off them, one stem snapped, fallen leaves around
+ * the pot. y is the floor (or desk) under the pot.
+ */
+function deadPlant(kit: Kit, x: number, y: number, z: number, scale: number, seed: string): void {
+  const rng = createRng(seed);
+  const potH = 0.34 * scale;
+  kit.cyl('grey', 0.17 * scale, 0.13 * scale, potH, { x, y, z }, 12);
+  kit.cyl('dark', 0.16 * scale, 0.16 * scale, 0.01, { x, y: y + potH - 0.03 * scale, z }, 12);
+  const leaf = leafShape(0.2 * scale, 0.035 * scale);
+  const down = new Vector3(0, -1, 0);
+  const up = new Vector3(0, 1, 0);
+  const stems = 5;
   for (let k = 0; k < stems; k += 1) {
-    const yaw = (k / stems) * Math.PI * 2 + rng.range(-0.4, 0.4);
-    const lean = rng.range(0.15, 0.45);
-    const h = rng.range(0.55, 0.9) * scale;
-    kit.cyl('plant', 0.006, 0.011, h, { x, y: 0.3 * scale, z, yaw, pitch: lean }, 4);
-    const leaves = 3 + rng.int(3);
+    const yaw = (k / stems) * Math.PI * 2 + rng.range(-0.35, 0.35);
+    const out = new Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+    const h = rng.range(0.42, 0.62) * scale;
+    const reach = rng.range(0.26, 0.4) * scale;
+    const snapped = k === 2;
+    const base = new Vector3(x, y + potH - 0.02 * scale, z);
+    const at = (r: number, v: number): Vector3 =>
+      base.clone().addScaledVector(out, r * reach).add(new Vector3(0, v * h, 0));
+    // Up, over the top, and down past the rim: the arch of a plant without water.
+    const points = snapped
+      ? [at(0, 0), at(0.08, 0.45), at(0.16, 0.62), at(0.34, 0.5), at(0.44, 0.08), at(0.46, -0.12)]
+      : [at(0, 0), at(0.1, 0.5), at(0.32, 0.8), at(0.62, 0.72), at(0.86, 0.38), at(0.95, 0.12)];
+    const curve = new CatmullRomCurve3(points);
+    kit.parts.plant.push(new TubeGeometry(curve, 10, 0.007 * scale, 3, false));
+    const leaves = 3 + rng.int(2);
     for (let n = 0; n < leaves; n += 1) {
-      const f = 0.35 + (n / leaves) * 0.6;
-      const tip = new Vector3(0, f * h, 0).applyMatrix4(
-        placeMatrix({ x, y: 0.3 * scale, z, yaw, pitch: lean }),
-      );
-      const g = new ShapeGeometry(leaf, 2);
-      kit.add('plant', g, {
-        x: tip.x,
-        y: tip.y,
-        z: tip.z,
-        yaw: yaw + rng.range(-1.2, 1.2),
-        pitch: Math.PI - rng.range(0.2, 0.7),
-        sx: scale,
-        sy: scale,
-      });
+      const t = 0.4 + (n / leaves) * 0.6;
+      const p = curve.getPointAt(t);
+      const tangent = curve.getTangentAt(t);
+      // Limp: mostly down, a little along the stem and out to one side.
+      const side = new Vector3().crossVectors(tangent, up).normalize();
+      const dir = tangent.clone().multiplyScalar(0.35)
+        .addScaledVector(down, 1)
+        .addScaledVector(side, (n % 2 === 0 ? 1 : -1) * rng.range(0.15, 0.45))
+        .normalize();
+      const q = new Quaternion().setFromUnitVectors(up, dir);
+      const twist = new Quaternion().setFromAxisAngle(dir, rng.range(0, Math.PI));
+      kit.addMatrix('plant', new ShapeGeometry(leaf, 3), new Matrix4().compose(
+        p,
+        twist.multiply(q),
+        new Vector3(1, rng.range(0.8, 1.15), 1),
+      ));
     }
+    // The last leaf hangs straight down from the tip.
+    kit.addMatrix('plant', new ShapeGeometry(leaf, 3), new Matrix4().compose(
+      curve.getPointAt(1),
+      new Quaternion().setFromUnitVectors(up, down),
+      new Vector3(1, 0.9, 1),
+    ));
   }
-  for (let k = 0; k < 4; k += 1) {
+  // Fallen leaves on the floor around the pot, some dried dark.
+  for (let k = 0; k < 5; k += 1) {
     const g = new ShapeGeometry(leaf, 2);
     g.rotateX(-Math.PI / 2);
-    kit.add('plant', g, {
-      x: x + rng.range(-0.45, 0.45),
-      y: 0.004,
-      z: z + rng.range(-0.4, 0.4),
+    const r = rng.range(0.2, 0.45) * scale;
+    const a = rng.range(0, Math.PI * 2);
+    kit.add(k % 2 === 0 ? 'grey' : 'plant', g, {
+      x: x + Math.sin(a) * r,
+      y: y + 0.004,
+      z: z + Math.cos(a) * r,
       yaw: rng.range(0, Math.PI * 2),
     });
   }
@@ -436,7 +588,7 @@ function troffer(): CanvasTexture {
 }
 
 /** Slots of the poster atlas (3 x 2, each 2:3). */
-const SLOT = { banked: 0, count: 1, idle: 2, printer: 3, pizza: 4, memo: 5 } as const;
+const SLOT = { banked: 0, pillar: 1, idle: 2, printer: 3, pizza: 4, cooler: 5 } as const;
 
 function slotRect(slot: number): { x: number; y: number; w: number; h: number } {
   return { x: (slot % 3) * 341, y: Math.floor(slot / 3) * 512, w: 341, h: 512 };
@@ -490,20 +642,24 @@ function icon(g: CanvasRenderingContext2D, kind: 'coin' | 'watch' | 'lock', cx: 
   }
 }
 
-/** One bank poster in a slot: black frame, ink icon, slogan, the bank's name small. */
+/**
+ * One bank poster in a slot: black frame, ink icon, slogan, the bank's name small. big: a
+ * short slogan in large type under a small icon, to read from across the floor.
+ */
 function bankPoster(g: CanvasRenderingContext2D, slot: number, key: string,
-  kind: 'coin' | 'watch' | 'lock'): void {
+  kind: 'coin' | 'watch' | 'lock', big = false): void {
   const { x, y, w, h } = slotRect(slot);
   g.fillStyle = '#1e2124';
   g.fillRect(x, y, w, h);
   g.fillStyle = '#e8e6df';
   g.fillRect(x + w * 0.06, y + h * 0.045, w * 0.88, h * 0.91);
-  icon(g, kind, x + w / 2, y + h * 0.3, w * 0.22);
+  icon(g, kind, x + w / 2, y + h * (big ? 0.2 : 0.3), w * (big ? 0.14 : 0.22));
   g.fillStyle = '#1e2124';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  wrapSign(lineText(key), 12).forEach((line, i) => {
-    fit(g, line, x + w / 2, y + h * (0.6 + i * 0.075), h * 0.058, 800, w * 0.8);
+  wrapSign(lineText(key), big ? 8 : 12).forEach((line, i) => {
+    if (big) fit(g, line, x + w / 2, y + h * (0.44 + i * 0.15), h * 0.12, 900, w * 0.78);
+    else fit(g, line, x + w / 2, y + h * (0.6 + i * 0.075), h * 0.058, 800, w * 0.8);
   });
   g.fillRect(x + w * 0.2, y + h * 0.86, w * 0.6, 2);
   fit(g, lineText('office.dress.bank'), x + w / 2, y + h * 0.9, h * 0.03, 600, w * 0.7);
@@ -527,19 +683,6 @@ function note(g: CanvasRenderingContext2D, slot: number, key: string): void {
   });
 }
 
-/** A memo without words: heading bar, lines and a little bar chart going sideways. */
-function memo(g: CanvasRenderingContext2D, slot: number): void {
-  const { x, y, w, h } = slotRect(slot);
-  g.fillStyle = '#e8e7e2';
-  g.fillRect(x, y, w, h);
-  g.fillStyle = '#4c5055';
-  g.fillRect(x + w * 0.1, y + h * 0.08, w * 0.5, h * 0.04);
-  g.fillStyle = '#8d9196';
-  for (let i = 0; i < 6; i += 1) g.fillRect(x + w * 0.1, y + h * (0.2 + i * 0.05), w * (0.8 - (i % 3) * 0.12), h * 0.014);
-  g.fillStyle = '#5d6166';
-  for (let i = 0; i < 5; i += 1) g.fillRect(x + w * (0.15 + i * 0.15), y + h * 0.86 - h * 0.18, w * 0.09, h * 0.18);
-}
-
 /** Poster and note atlas, 1024 x 1024 at most (half on low). */
 function atlas(scale: number): CanvasTexture {
   const p = paint(1024, 1024);
@@ -547,11 +690,11 @@ function atlas(scale: number): CanvasTexture {
   g.fillStyle = '#d9d9d5';
   g.fillRect(0, 0, 1024, 1024);
   bankPoster(g, SLOT.banked, 'office.dress.poster.banked', 'coin');
-  bankPoster(g, SLOT.count, 'office.dress.poster.count', 'watch');
+  bankPoster(g, SLOT.pillar, 'office.dress.poster.pillar', 'watch', true);
   bankPoster(g, SLOT.idle, 'office.dress.poster.idle', 'lock');
   note(g, SLOT.printer, 'office.dress.printer');
   note(g, SLOT.pizza, 'office.dress.pizza');
-  memo(g, SLOT.memo);
+  note(g, SLOT.cooler, 'office.dress.cooler');
   if (scale >= 1) return toTexture(p);
   const small = paint(512, 512);
   small.g.drawImage(p.canvas, 0, 0, 512, 512);
@@ -580,7 +723,7 @@ function posters(root: Group, textures: Texture[], scale: number): Mesh {
   };
   const { banked, count, idle } = DRESSING.posters;
   put(slotPlane(SLOT.banked, 0.5, 0.75), banked);
-  put(slotPlane(SLOT.count, 0.4, 0.6), count);
+  put(slotPlane(SLOT.pillar, 0.4, 0.6), count);
   put(slotPlane(SLOT.idle, 0.5, 0.75), idle);
   put(slotPlane(SLOT.printer, 0.21, 0.315), {
     x: PRINTER.x + 0.05,
@@ -596,10 +739,62 @@ function posters(root: Group, textures: Texture[], scale: number): Mesh {
     yaw: Math.PI,
     roll: -0.05,
   });
+  // The pizza note again, flat on the counter right of the box, inside the s05c top shot.
+  put(slotPlane(SLOT.pizza, 0.14, 0.21), {
+    x: PIZZA.x + 0.37,
+    y: COUNTER_Y + 0.002,
+    z: PIZZA.z + 0.12,
+    yaw: 0.07,
+    pitch: -Math.PI / 2,
+  });
+  // Laminated note on the water cooler's front.
+  put(slotPlane(SLOT.cooler, 0.12, 0.18), {
+    x: COOLER.x,
+    y: 0.34,
+    z: COOLER.z + 0.167,
+    roll: -0.04,
+  });
   const mesh = new Mesh(merge(parts), new MeshStandardMaterial({ map: tex, roughness: 0.75 }));
   mesh.name = 'office-dressing-posters';
   root.add(mesh);
   return mesh;
+}
+
+/**
+ * The bank's banner over the main aisle on two wires from the ceiling: one sentence per line,
+ * large enough to read from the aisle camera. Own texture (1024 x 224, half on low).
+ */
+function banner(kit: Kit, root: Group, textures: Texture[], scale: number): void {
+  const b = DRESSING.banner;
+  const W = Math.round(1024 * scale);
+  const H = Math.round(224 * scale);
+  const p = paint(W, H);
+  const { g } = p;
+  g.fillStyle = '#1e2124';
+  g.fillRect(0, 0, W, H);
+  g.fillStyle = '#e8e6df';
+  g.fillRect(W * 0.012, H * 0.055, W * 0.976, H * 0.89);
+  g.fillStyle = '#1e2124';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  const lines = lineText('office.dress.poster.count').split(/(?<=\.)\s+/);
+  lines.forEach((line, i) => {
+    fit(g, line, W / 2, H * (0.3 + i * 0.36), H * 0.3, 900, W * 0.9);
+  });
+  g.textAlign = 'right';
+  fit(g, lineText('office.dress.bank'), W * 0.975, H * 0.89, H * 0.075, 700, W * 0.3);
+  const tex = toTexture(p);
+  textures.push(tex);
+  const material = new MeshStandardMaterial({ map: tex, roughness: 0.8, side: DoubleSide });
+  const mesh = new Mesh(new PlaneGeometry(b.w, b.h), material);
+  mesh.position.set(b.x, b.y + b.h / 2, b.z);
+  mesh.name = 'office-dressing-banner';
+  root.add(mesh);
+  // Rod along the top edge and two wires up to the ceiling grid.
+  kit.box('dark', b.w + 0.06, 0.02, 0.02, { x: b.x, y: b.y + b.h, z: b.z });
+  for (const dx of [-b.w / 2 + 0.15, b.w / 2 - 0.15]) {
+    kit.box('dark', 0.006, ROOM.heightM - b.y - b.h, 0.006, { x: b.x + dx, y: b.y + b.h, z: b.z });
+  }
 }
 
 /** Second hand of the wall clock with its counterweight, pivot at the clock centre. */
@@ -622,6 +817,30 @@ function secondHand(root: Group): Object3D {
   g.name = 'office-clock-seconds';
   root.add(g);
   return g;
+}
+
+/**
+ * Low task chair for the 45 colleague desks (about 250 triangles, clean edges for the ink
+ * pass): five-star base on casters, gas lift, seat, tilted back on its stem, two armrests.
+ * Front towards +z like the chair model; the player's own chair keeps the model.
+ */
+export function taskChairGeometry(): BufferGeometry {
+  const kit = new Kit();
+  for (let k = 0; k < 5; k += 1) {
+    const a = (k / 5) * Math.PI * 2;
+    const end = new Vector3(Math.sin(a) * 0.3, 0.07, Math.cos(a) * 0.3);
+    kit.beam('dark', new Vector3(0, 0.09, 0), end, 0.04);
+    kit.box('dark', 0.05, 0.05, 0.05, { x: end.x, y: 0, z: end.z, yaw: a });
+  }
+  kit.cyl('dark', 0.03, 0.03, 0.34, { x: 0, y: 0.08, z: 0 }, 8);
+  kit.box('dark', 0.5, 0.08, 0.47, { x: 0, y: 0.42, z: 0.02 });
+  kit.box('dark', 0.06, 0.24, 0.035, { x: 0, y: 0.42, z: -0.235 });
+  kit.box('dark', 0.46, 0.5, 0.06, { x: 0, y: 0.6, z: -0.25, pitch: -0.12 });
+  for (const x of [-0.25, 0.25]) {
+    kit.box('dark', 0.03, 0.2, 0.04, { x, y: 0.46, z: -0.02 });
+    kit.box('dark', 0.065, 0.03, 0.25, { x, y: 0.66, z: 0.0 });
+  }
+  return merge(kit.parts.dark);
 }
 
 const MATERIALS: Record<Bucket, () => StandardMaterial> = {
@@ -655,9 +874,12 @@ export function buildDressing(
   printer(kit);
   kitchen(kit);
   greyTouches(kit);
-  DRESSING.plants.forEach((p, i) => deadPlant(kit, p.x, p.z, p.scale, `intro:office:plant:${i}`));
+  DRESSING.plants.forEach((p, i) => {
+    deadPlant(kit, p.x, 0, p.z, p.scale, `intro:office:plant:${i}`);
+  });
   ceiling(kit);
-  let meshes = 0;
+  banner(kit, root, textures, scale);
+  let meshes = 1;
   for (const bucket of Object.keys(kit.parts) as Bucket[]) {
     const list = kit.parts[bucket];
     if (list.length === 0) continue;

@@ -1,7 +1,9 @@
+import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { layoutPanels } from '../src/cinematic/engine/page';
 import { buildTimeline } from '../src/cinematic/engine/timeline';
 import { createOfficeSet } from '../src/cinematic/scenes/office';
+import { taskChairGeometry } from '../src/cinematic/scenes/office/dressing';
 import { seatedGeometry, standingGeometry } from '../src/cinematic/scenes/office/grey';
 import {
   CLOCK_JUMP_S,
@@ -13,6 +15,8 @@ import {
   clockSeconds,
   COLLEAGUE_COUNT,
   colleagues,
+  COOLER,
+  COUNTER_Y,
   DESK,
   deskPlaces,
   DRESSING,
@@ -29,6 +33,7 @@ import {
   OFFICE_CAMERA,
   OFFICE_SHOT_SECONDS,
   OFFICE_SHOTS,
+  PIZZA,
   PLAYER_DESK,
   PRINTER,
   phoneGlow,
@@ -202,6 +207,51 @@ describe('office set dressing', () => {
       expect(p.y - 0.375).toBeGreaterThan(DESK.heightM);
       expect(p.y + 0.375).toBeLessThan(ROOM.heightM);
     }
+  });
+});
+
+describe('office set dressing in frame', () => {
+  /** Normalised device coordinates of a point seen by an office camera key at time t. */
+  const ndc = (key: string, t: number, x: number, y: number, z: number): Vector3 => {
+    const c = cameraAt(key, t);
+    const cam = new PerspectiveCamera(c.fov, 16 / 9, 0.05, 50);
+    cam.position.set(...c.pos);
+    if (c.up) cam.up.set(...c.up);
+    cam.lookAt(...c.target);
+    cam.updateMatrixWorld();
+    return new Vector3(x, y, z).project(cam);
+  };
+  const inside = (p: Vector3, margin = 0.9): boolean =>
+    Math.abs(p.x) < margin && Math.abs(p.y) < margin && p.z < 1;
+
+  it('puts the pizza note on the counter inside the s05c top shot', () => {
+    expect(inside(ndc('s05c.main', 1, PIZZA.x + 0.37, COUNTER_Y, PIZZA.z + 0.12))).toBe(true);
+  });
+
+  it('shows the banner and the water cooler from the aisle camera (s01, s02)', () => {
+    const b = DRESSING.banner;
+    for (const [key, t] of [['s01', 1], ['s02', 0], ['s02', 5]] as const) {
+      expect(inside(ndc(key, t, b.x, b.y + b.h / 2, b.z)), `${key} banner`).toBe(true);
+      expect(inside(ndc(key, t, COOLER.x, 0.7, COOLER.z)), `${key} cooler`).toBe(true);
+    }
+  });
+
+  it('keeps the water cooler in the aisle, clear of desks and the Grey Gentlemen of s03', () => {
+    const east = deskPlaces().filter((d) => d.x > 0).map((d) => d.x);
+    const blockEast = Math.min(...east) - DESK.widthM / 2;
+    expect(COOLER.x + 0.2).toBeLessThan(blockEast);
+    for (const [x, z] of greyGentlemen('s03', 'floor')) {
+      expect(Math.hypot(x - COOLER.x, z - COOLER.z)).toBeGreaterThan(1);
+    }
+  });
+
+  it('draws the colleague task chair in under 300 triangles', () => {
+    const g = taskChairGeometry();
+    expect(g.attributes.position.count / 3).toBeLessThan(300);
+    g.computeBoundingBox();
+    expect(g.boundingBox?.max.y).toBeLessThan(1.2);
+    expect(g.boundingBox?.min.y).toBeGreaterThanOrEqual(-0.01);
+    g.dispose();
   });
 });
 

@@ -49,7 +49,12 @@ export const PILLARS = [
   { x: 0.95, z: -1.9 },
 ] as const;
 /** Kitchenette along the south wall, next to the lift. */
-export const KITCHEN = { coffeeX: -5.85, coolerX: -8.4, counterMinX: -7.7, counterMaxX: -5.4 };
+export const KITCHEN = { coffeeX: -5.85, counterMinX: -7.7, counterMaxX: -5.4 };
+/**
+ * Water cooler in the main aisle by the third pillar, front to the aisle camera (s01, s02):
+ * the classic meeting point, where nobody is allowed to meet.
+ */
+export const COOLER = { x: 0.5, z: -1.45 } as const;
 /** The counter top height, metres. */
 export const COUNTER_Y = 0.9;
 /** The plant that gave up, in its pot on the west window board. */
@@ -270,7 +275,7 @@ export const DRESSING = {
    * Hat shelf with the Grey Gentlemen's bowler hats on the south wall, framed in s09 between
    * the poster and the gentleman by the player's desk (not behind a head).
    */
-  hatRail: { x0: -2.36, x1: -1.86, y: 1.9 },
+  hatRail: { x0: -2.38, x1: -1.78, y: 1.92 },
   /** Coat stand with one bowler hat in the meeting room (s05). */
   coatStand: { x: 8.6, z: -1.85 },
   /** Ash trays with cold cigar stubs (never lit): meeting table, cabinet tops. */
@@ -280,12 +285,19 @@ export const DRESSING = {
     { x: 0.37, y: 1.32, z: 5.62 },
     { x: -3.4, y: 0.75, z: -5.75 },
   ],
-  /** Dying plants: end of the aisle by the north window, north-west corner, by the cooler. */
+  /** Dying plants: end of the aisle by the north window, north-west corner, kitchen corner. */
   plants: [
     { x: -0.75, z: -5.25, scale: 1.25 },
     { x: -9.35, z: -5.3, scale: 1.0 },
     { x: -9.2, z: 5.55, scale: 0.9 },
   ],
+  /**
+   * The bank's banner over the main aisle, hung from the ceiling north of the pillars: the
+   * one slogan large enough to read from the aisle camera (s01, s02).
+   */
+  banner: { x: -0.45, y: 2.08, z: -2.45, w: 2.3, h: 0.5 },
+  /** Desks with a small plant (giving up too) on the back corner, by desk index. */
+  deskPlants: [3, 9, 16, 30, 37],
   /** Posters of the bank: wall over the printer, third pillar, meeting room east wall. */
   posters: {
     banked: { x: -1.5, y: 1.47, z: ROOM.maxZ - 0.012, yaw: Math.PI },

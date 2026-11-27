@@ -37,7 +37,7 @@ import type {
 } from '../engine/types';
 import { buildOffice, disposeTree, type OfficeParts } from './office/build';
 import type { CinematicContext } from './office/contract';
-import { buildDressing, type OfficeDressing } from './office/dressing';
+import { buildDressing, type OfficeDressing, taskChairGeometry } from './office/dressing';
 import { type Figure, loadBuilder, loadCastFigure } from './office/figure';
 import { rainUniforms } from './office/glass';
 import { createGreyGentlemen, type GreyGentlemen } from './office/grey';
@@ -100,6 +100,9 @@ export type { CinematicContext } from './office/contract';
 export const OFFICE_EXPOSURE = 0.9;
 /** Chair model, shrunk from the CC0 Meshy community office chair. */
 export const OFFICE_CHAIR_URL = 'models/cinematic/office-chair.glb';
+/** Colour of the low colleague chairs: the model's grey fabric, flat. */
+const CHAIR_GREY = (): MeshStandardMaterial =>
+  new MeshStandardMaterial({ color: 0x46484c, roughness: 0.85 });
 
 const LEAF_COUNT = 14;
 /**
@@ -365,6 +368,12 @@ export function createOfficeSet(): OfficeSet {
     async load(context: CinematicContext): Promise<void> {
       ctx = context;
       parts = buildOffice(context.quality);
+      // Small unnamed set pieces (kitchen, lift, frames, rails) cast no shadow: 17 shadow
+      // draws for about 700 triangles that only land against walls or under the desks.
+      parts.root.traverse((o) => {
+        const m = o as Mesh;
+        if (m.isMesh && !(m as InstancedMesh).isInstancedMesh && !m.name) m.castShadow = false;
+      });
       scene.add(parts.root);
       props = buildProps(parts.root, context.quality);
       dressing = buildDressing(parts.root, context.quality, [
@@ -436,7 +445,13 @@ export function createOfficeSet(): OfficeSet {
           material.color.setRGB(0.55, 0.56, 0.58);
           material.roughness = Math.max(material.roughness, 0.6);
           material.metalness = 0;
-          chairs = instances(mesh.geometry, material, parts.chairSlots, 'office-chairs');
+          // The 45 colleague chairs: the model on high, a low task chair (about 250
+          // triangles instead of 1781) on medium and low; they cast no shadow, standing in the
+          // desk tops' shadow anyway. The player's chair always keeps the model.
+          chairs = context.quality === 'high'
+            ? instances(mesh.geometry, material, parts.chairSlots, 'office-chairs')
+            : instances(taskChairGeometry(), CHAIR_GREY(), parts.chairSlots, 'office-chairs');
+          chairs.castShadow = false;
           parts.root.add(chairs);
           const single = new InstancedMesh(mesh.geometry, material, 1);
           single.setMatrixAt(0, new Matrix4());
