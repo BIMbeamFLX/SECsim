@@ -385,5 +385,113 @@
     "license": "CC0-1.0",
     "bytes": 156328,
     "sha256": "09d9fb3f2e530d049ee98ae891135e029e36b3c8b80a73b4057620bf2a6f8fc1"
+  },
+  {
+    "asset": "elder_black-lod2",
+    "path": "apps/web/public/assets/models/cast/lod2/elder_black.glb",
+    "source": "own-build",
+    "origin": "lighter build (LOD2) of cast/workers-locals/elder_black.glb: glTF-Transform simplify --ratio 0.11 --error 0.01, meshopt (round 20)",
+    "license": "CC0-1.0",
+    "bytes": 167292,
+    "sha256": "2f58fa950972a83ed2a75c8783f73ec6182c71375c8be88e55d6ace8f57aad41"
+  },
+  {
+    "asset": "fisherman-lod2",
+    "path": "apps/web/public/assets/models/cast/lod2/fisherman.glb",
+    "source": "own-build",
+    "origin": "lighter build (LOD2) of cast/workers-locals/fisherman.glb: glTF-Transform simplify --ratio 0.11 --error 0.01, meshopt (round 20)",
+    "license": "CC0-1.0",
+    "bytes": 212112,
+    "sha256": "79fb7dc29785e321f09b748752989377eb615d2c007ca7b84c70413ff06c59fb"
+  },
+  {
+    "asset": "jogger-lod2",
+    "path": "apps/web/public/assets/models/cast/lod2/jogger.glb",
+    "source": "own-build",
+    "origin": "lighter build (LOD2) of cast/workers-locals/jogger.glb: glTF-Transform simplify --ratio 0.11 --error 0.01, meshopt (round 20)",
+    "license": "CC0-1.0",
+    "bytes": 192784,
+    "sha256": "c9d27d4c84c763ad000edcb4a1b52c17ad67d03b32681cb3a085db2c8744ff5e"
+  },
+  {
+    "asset": "market_woman-lod2",
+    "path": "apps/web/public/assets/models/cast/lod2/market_woman.glb",
+    "source": "own-build",
+    "origin": "lighter build (LOD2) of cast/workers-locals/market_woman.glb: glTF-Transform simplify --ratio 0.11 --error 0.01, meshopt (round 20)",
+    "license": "CC0-1.0",
+    "bytes": 169340,
+    "sha256": "88ede28773c31b797a00634c8f3c68f3ae46b6ea95bb8e7803d74f6bc4620009"
+  },
+  {
+    "asset": "office_blouse-lod2",
+    "path": "apps/web/public/assets/models/cast/lod2/office_blouse.glb",
+    "source": "own-build",
+    "origin": "lighter build (LOD2) of cast/workers-locals/office_blouse.glb: glTF-Transform simplify --ratio 0.11 --error 0.01, meshopt (round 20)",
+    "license": "CC0-1.0",
+    "bytes": 150308,
+    "sha256": "915ae693a2214d68811ecf79a14e83eda9bdc472003d89537d3f4c98362cce88"
+  },
+  {
+    "asset": "pax_dad-lod2",
+    "path": "apps/web/public/assets/models/cast/lod2/pax_dad.glb",
+    "source": "own-build",
+    "origin": "lighter build (LOD2) of cast/passengers/pax_dad.glb: glTF-Transform simplify --ratio 0.11 --error 0.01, meshopt (round 20)",
+    "license": "CC0-1.0",
+    "bytes": 152944,
+    "sha256": "512bbca1663a2e2bad7c3dfaad45d2481e7a050a407524c9eaa6cf48843c00bf"
+  },
+  {
+    "asset": "pax_grandpa-lod2",
+    "path": "apps/web/public/assets/models/cast/lod2/pax_grandpa.glb",
+    "source": "own-build",
+    "origin": "lighter build (LOD2) of cast/passengers/pax_grandpa.glb: glTF-Transform simplify --ratio 0.11 --error 0.01, meshopt (round 20)",
+    "license": "CC0-1.0",
+    "bytes": 208912,
+    "sha256": "f4054f04a6cfe2cbda18640977cc2f19dfcff905c52ac0ded95a0f3193402943"
+  },
+  {
+    "asset": "pax_student-lod2",
+    "path": "apps/web/public/assets/models/cast/lod2/pax_student.glb",
+    "source": "own-build",
+    "origin": "lighter build (LOD2) of cast/passengers/pax_student.glb: glTF-Transform simplify --ratio 0.11 --error 0.01, meshopt (round 20)",
+    "license": "CC0-1.0",
+    "bytes": 178992,
+    "sha256": "71a96f9254bcd68c441d291e899e50ebbe66ff5af667ce1ddc3b77d3356ca828"
+  },
+  {
+    "asset": "pax_traveller-lod2",
+    "path": "apps/web/public/assets/models/cast/lod2/pax_traveller.glb",
+    "source": "own-build",
+    "origin": "lighter build (LOD2) of cast/passengers/pax_traveller.glb: glTF-Transform simplify --ratio 0.11 --error 0.01, meshopt (round 20)",
+    "license": "CC0-1.0",
+    "bytes": 175564,
+    "sha256": "ca0d800fd9c19dbacffac262a7b7e88743a2d200aff7000e8828e4f00dd7cb44"
+  },
+  {
+    "asset": "tourist-lod2",
+    "path": "apps/web/public/assets/models/cast/lod2/tourist.glb",
+    "source": "own-build",
+    "origin": "lighter build (LOD2) of cast/workers-locals/tourist.glb: glTF-Transform simplify --ratio 0.11 --error 0.01, meshopt (round 20)",
+    "license": "CC0-1.0",
+    "bytes": 204404,
+    "sha256": "ba188c3ad41625c47cdf1f8f0a84ce308c1e11ac5adcd38de58769b54c61e98b"
+  },
+  {
+    "asset": "waiter-lod2",
+    "path": "apps/web/public/assets/models/cast/lod2/waiter.glb",
+    "source": "own-build",
+    "origin": "lighter build (LOD2) of cast/workers-locals/waiter.glb: glTF-Transform simplify --ratio 0.11 --error 0.01, meshopt (round 20)",
+    "license": "CC0-1.0",
+    "bytes": 168136,
+    "sha256": "9bf81e3617a41c7c8fb5ce9d6413abbfd61a792e91bbb4268812d712e4f95d06"
+  },
+  {
+    "asset": "gigi-1024",
+    "path": "apps/web/public/assets/models/roster/gigi.glb",
+    "source": "own-build",
+    "origin": "roster game build of Gigi (naped_snow blossom 4845f1f7..., 51,641 triangles, 1024 px): glTF-Transform simplify --ratio 0.5 --error 0.002, meshopt; textures kept at 1024 px (round 20)",
+    "license": "own asset of the project owner",
+    "bytes": 519148,
+    "sha256": "eef7be6c7b0b1908881516bc9c3622854f4dace21700482de7c997e708495845"
   }
 ]

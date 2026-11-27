@@ -11,7 +11,8 @@
  *
  * Round 20: the seats close to a camera (FACE_SEATS) take MakeHuman cast figures instead, with
  * real faces (brow, eyes, nose, mouth) on their own 1024 px atlas: light builds of about 3k
- * triangles (cast/lod), each person its own mesh so a camera draws only the faces it sees.
+ * triangles (cast/lod) next to the cameras and lighter ones of about 1.6k (cast/lod2) for the
+ * rest of the front rows, each person its own mesh so a camera draws only the faces it sees.
  * The crowd figures stay for the rows further back, where a face is a few pixels.
  */
 import {
@@ -34,7 +35,7 @@ import {
 } from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { type CastId, castLodFile } from '../../../npc/cast';
+import { type CastId, castLod2File, castLodFile } from '../../../npc/cast';
 import { createRng, hashInt } from '../../../util/random';
 import {
   checkFigureManifest,
@@ -74,43 +75,81 @@ export function seatedPassengers(quality: 'low' | 'medium' | 'high'): Passenger[
 export const CABIN_FIGURE_COUNT = { low: 8, medium: 8, high: 8 } as const;
 
 /**
- * Cast figures of the face seats, in the order of FACE_SEATS.high: every near seat has its own
- * person, so no face repeats close to a camera and no two neighbours look alike. A Madeira-bound
- * holiday crowd (the passengers set) and locals flying home; the office cast stays in the office.
+ * The cast figure of every seat in the front rows and around the two-shot: a Madeira-bound
+ * holiday crowd (the passengers set), locals flying home and one office worker on her way out.
+ * No two neighbours (same row, or the seat in front or behind) look alike, and the same person
+ * sits at least two rows from his twin.
  */
-export const FACE_FIGURES: readonly CastId[] = [
-  'pax_traveller',
-  'pax_dad',
-  'tourist',
-  'pax_student',
-  'market_woman',
-  'pax_grandpa',
-  'jogger',
-  'fisherman',
-  'elder_black',
-  'waiter',
-];
-
-/**
- * Seats ('row:col') that take a cast figure with a face, per tier, closest to a camera first:
- * rows 0 and 1 under the gate and clap cameras (s11, s19), row 5 and 4F behind the two-shot
- * (s11b, s13, s19b). Medium keeps the clap shot under 60k triangles; low keeps the crowd.
- */
-export const FACE_SEATS: Readonly<Record<'low' | 'medium' | 'high', readonly string[]>> = {
-  low: [],
-  medium: ['1:1', '1:2', '1:3', '5:1', '5:2'],
-  high: ['1:1', '1:2', '1:3', '0:2', '0:3', '5:1', '5:2', '5:0', '5:3', '4:5'],
+export const SEAT_FIGURES: Readonly<Record<string, CastId>> = {
+  '0:0': 'elder_black',
+  '0:2': 'pax_student',
+  '0:3': 'market_woman',
+  '0:4': 'fisherman',
+  '0:5': 'waiter',
+  '1:0': 'pax_grandpa',
+  '1:1': 'pax_traveller',
+  '1:2': 'pax_dad',
+  '1:3': 'tourist',
+  '1:4': 'jogger',
+  '1:5': 'office_blouse',
+  '2:3': 'fisherman',
+  '2:4': 'elder_black',
+  '2:5': 'pax_student',
+  '3:5': 'market_woman',
+  '4:5': 'waiter',
+  '5:0': 'fisherman',
+  '5:1': 'pax_grandpa',
+  '5:2': 'jogger',
+  '5:4': 'tourist',
+  '5:5': 'pax_dad',
 };
 
-/** The cast figure a face seat takes, or null for a crowd seat. */
+/** Level of a face seat: the light build (cast/lod) or the lighter one (cast/lod2). */
+export type FaceLevel = 'lod' | 'lod2';
+
+/** Face seats of one tier, by level. */
+export type FaceSeats = Readonly<Record<FaceLevel, readonly string[]>>;
+
+/**
+ * Seats ('row:col') that take a cast figure with a face, per tier and level. `lod` (about 3k
+ * triangles) where a camera comes within a metre or two: rows 0 and 1 under the gate and clap
+ * cameras (s11, s19), row 5 and 4F behind the two-shot (s11b, s13, s19b). `lod2` (about 1.6k)
+ * for the rest of the front rows, so no face in the near half of the cabin is a crowd block.
+ * Medium keeps the clap shot under 60k triangles; low (the iGPU start tier) takes lod2 only.
+ */
+export const FACE_SEATS: Readonly<Record<'low' | 'medium' | 'high', FaceSeats>> = {
+  low: {
+    lod: [],
+    lod2: ['0:2', '0:3', '1:1', '1:2', '1:3', '0:4', '1:4', '5:0', '5:1', '5:2', '4:5'],
+  },
+  medium: {
+    lod: ['0:2', '0:3', '0:4'],
+    lod2: ['0:0', '0:5', '1:0', '1:1', '1:2', '1:3', '1:4', '1:5', '2:3', '2:4', '2:5', '4:5',
+      '5:0', '5:1', '5:2'],
+  },
+  high: {
+    lod: ['0:0', '0:2', '0:3', '0:4', '0:5', '1:0', '1:1', '1:2', '1:3', '1:4', '1:5', '4:5',
+      '5:0', '5:1', '5:2'],
+    lod2: ['2:3', '2:4', '2:5', '3:5', '5:4', '5:5'],
+  },
+};
+
+/** The cast figure a seat takes, or null for a crowd seat. */
 export function faceFigureOf(seat: string): CastId | null {
-  const i = FACE_SEATS.high.indexOf(seat);
-  return i < 0 ? null : (FACE_FIGURES[i % FACE_FIGURES.length] ?? null);
+  return SEAT_FIGURES[seat] ?? null;
+}
+
+/** The level a tier gives a seat, or null for a crowd seat. */
+export function faceLevelOf(seats: FaceSeats, seat: string): FaceLevel | null {
+  if (faceFigureOf(seat) === null) return null;
+  if (seats.lod.includes(seat)) return 'lod';
+  return seats.lod2.includes(seat) ? 'lod2' : null;
 }
 
 /** One loaded cast figure for a face seat, ready to bake. */
 export interface FaceSource {
   id: CastId;
+  level: FaceLevel;
   scene: Object3D;
   mesh: SkinnedMesh;
   mixer: AnimationMixer;
@@ -124,15 +163,22 @@ export interface FaceSource {
 /** Load the cast figures of a tier's face seats; a missing file leaves its seat to the crowd. */
 export async function loadFaceSources(
   baseUrl: string,
-  seats: readonly string[],
+  seats: FaceSeats,
 ): Promise<FaceSource[]> {
-  const ids = [...new Set(seats.map(faceFigureOf).filter((id): id is CastId => id !== null))];
+  const wanted = new Map<string, { id: CastId; level: FaceLevel }>();
+  for (const level of ['lod', 'lod2'] as const) {
+    for (const seat of seats[level]) {
+      const id = faceFigureOf(seat);
+      if (id && faceLevelOf(seats, seat) === level) wanted.set(`${id}@${level}`, { id, level });
+    }
+  }
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
   const loaded = await Promise.all(
-    ids.map(async (id): Promise<FaceSource | null> => {
+    [...wanted.values()].map(async ({ id, level }): Promise<FaceSource | null> => {
       try {
-        const gltf = await loader.loadAsync(`${baseUrl}${castLodFile(id)}`);
+        const file = level === 'lod' ? castLodFile(id) : castLod2File(id);
+        const gltf = await loader.loadAsync(`${baseUrl}${file}`);
         const sit = gltf.animations.find((clip) => clip.name === 'sit');
         if (!sit) throw new Error('no sit clip');
         gltf.scene.updateMatrixWorld(true);
@@ -144,6 +190,7 @@ export async function loadFaceSources(
           | undefined;
         return {
           id,
+          level,
           scene: gltf.scene,
           mesh,
           mixer,
@@ -158,7 +205,7 @@ export async function loadFaceSources(
           },
         };
       } catch (error) {
-        console.warn(`cabin face ${id} skipped:`, error);
+        console.warn(`cabin face ${id} (${level}) skipped:`, error);
         return null;
       }
     }),
@@ -683,7 +730,7 @@ export function buildPassengers(
   list: readonly Passenger[],
   nearLod: boolean,
   faceSources: readonly FaceSource[] = [],
-  faceSeats: readonly string[] = [],
+  faceSeats: FaceSeats = { lod: [], lod2: [] },
 ): PassengerMesh {
   const uniforms = {
     uCabinTime: { value: 0 },
@@ -706,9 +753,10 @@ export function buildPassengers(
   let triangles = 0;
   const rng = createRng('intro:cabin:people');
   const faces: { seat: string; id: CastId; mesh: Mesh }[] = [];
-  const faceMaterials = new Map<CastId, MeshStandardMaterial>();
+  const faceMaterials = new Map<string, MeshStandardMaterial>();
   const faceMaterial = (source: FaceSource): MeshStandardMaterial => {
-    let m = faceMaterials.get(source.id);
+    const key = `${source.id}@${source.level}`;
+    let m = faceMaterials.get(key);
     if (!m) {
       m = new MeshStandardMaterial({ map: source.map, roughness: 0.8, metalness: 0,
         alphaTest: source.alphaTest, side: DoubleSide });
@@ -720,15 +768,17 @@ export function buildPassengers(
           .replace('#include <common>', MOTION_HEAD)
           .replace('#include <begin_vertex>', MOTION_BODY);
       };
-      faceMaterials.set(source.id, m);
+      faceMaterials.set(key, m);
     }
     return m;
   };
   const rows = new Map<number, { p: Passenger; n: number }[]>();
   list.forEach((p, n) => {
     const seat = `${p.row}:${p.col}`;
-    const id = faceSeats.includes(seat) ? faceFigureOf(seat) : null;
-    const source = id ? faceSources.find((f) => f.id === id) : undefined;
+    const id = faceFigureOf(seat);
+    const level = faceLevelOf(faceSeats, seat);
+    const source =
+      id && level ? faceSources.find((f) => f.id === id && f.level === level) : undefined;
     if (source) {
       const mesh = facePerson(source, p, rng.range(0, source.sitSeconds), faceMaterial(source));
       mesh.name = `cabin-face-${seat}-${source.id}`;

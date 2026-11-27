@@ -31,6 +31,7 @@ output, pinned by sha256 in `tools/assets/own.json` and installed with
 | --- | --- | --- | --- | --- |
 | `assets/models/roster/builder.glb` | Player figure "Builder" | Street-of-SEC avatar pipeline | own asset of the project owner | face repaired, see note |
 | `models/gigi.glb` | NPC "Gigi" | Street-of-SEC avatar pipeline | own asset of the project owner | none |
+| `assets/models/roster/gigi.glb` | Gigi in the intro close-ups | Street-of-SEC roster, game build (sha256 `4845f1f7…`) | own asset of the project owner | simplified to about 26k triangles, textures kept at 1024 px |
 | `assets/models/roster/brainorb.glb` | Flatmate "BrainOrb", Old Town flat | Street-of-SEC roster, game build (`naped_snow/local-models/blossom`, sha256 `9bf562a6…`) | own asset of the project owner | none; unrigged body, floats and bobs at runtime |
 | `assets/models/roster/franchovy.glb` | Flatmate "Franchovy", Old Town flat | Street-of-SEC roster, game build (sha256 `93db9863…`) | own asset of the project owner | none |
 | `assets/models/roster/bitblitboi.glb` | Flatmate "BitBlitBoi", harbour flat | Street-of-SEC roster, game build (sha256 `f5b7c39d…`) | own asset of the project owner | none |
@@ -94,6 +95,7 @@ a real person. Pablo is a placeholder host without likeness.
 | `assets/models/cast/passengers/pax_student.glb` | purple T-shirt, red ponytail, glasses | intro cabin passenger |
 | `assets/models/cast/passengers/pax_grandpa.glb` | older man, cream sweater, cap | intro cabin passenger |
 | `assets/models/cast/lod/*.glb` (18) | light builds (about 2.4k to 3.9k triangles, 1024 px) of the passengers, six locals and seven office workers | cabin seats close to a camera, office desks, airport bystanders |
+| `assets/models/cast/lod2/*.glb` (11) | lighter builds (about 1.2k to 2k triangles, 1024 px) of four passengers, six locals and `office_blouse` | cabin front rows a few metres from a camera |
 
 Licence: CC0 1.0 for every part. Sources, state 2026-11-22:
 

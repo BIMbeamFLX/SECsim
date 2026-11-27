@@ -3,7 +3,7 @@
  * Gigi seated and pointing towards the goal. The game calls update() once per frame.
  */
 import { type Object3D, Vector3 } from 'three';
-import { type CharacterAvatar, createCharacterAvatar } from '../../../player/avatar';
+import { type CharacterAvatar, createGigiAvatar } from '../../../player/avatar';
 import { createTrailerFollower, type TowPose } from '../../../vehicles/trailer';
 import { createTrailerModel, TRAILER_NODES, type TrailerModel } from '../../assets/trailer';
 import { createArmGestures } from './gesture';
@@ -50,11 +50,7 @@ export function createGameTrailer(options: GameTrailerOptions): GameTrailer {
   const model = createTrailerModel();
   options.parent.add(model.object);
   const follower = createTrailerFollower(model.object, options.heightAt, { wheels: model.wheels });
-  const gigi = createCharacterAvatar({
-    name: 'gigi',
-    url: `${options.baseUrl}models/gigi.glb`,
-    onError: options.onError,
-  });
+  const gigi = createGigiAvatar(options.baseUrl, options.onError);
   const arms = createArmGestures(gigi.object);
   const shoulder = new Vector3();
   const target = new Vector3();

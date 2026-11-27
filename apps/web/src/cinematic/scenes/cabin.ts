@@ -43,6 +43,7 @@ import type { Anchor, CinematicContext as EngineContext, SceneFactory } from '..
 import { lineText } from '../script/text';
 import { createZinePage, ZINE_PAGES, type ZinePage, type ZinePageId } from '../zine/pages';
 import { BUILDER_FILE } from '../../assets';
+import { simplifyGeometry, triangleCount } from '../../render/simplify';
 import { BISCUIT_MAX, buildCabin, type CabinParts } from './cabin/build';
 import {
   biscuitCount,
@@ -137,6 +138,13 @@ const NEIGHBOUR = CAST.pax_neighbour;
  * (cast/lod, about 2.6k triangles instead of 12k), which keeps the clap under 60k on medium.
  */
 const NEIGHBOUR_FAR_SHOTS: ReadonlySet<string> = new Set(['s19']);
+
+/**
+ * In the same shots the player sits four rows back, a few dozen pixels tall: on medium and low
+ * his meshes swap to a quarter of their triangles (index only, same skin and atlas), which pays
+ * for the faces of the front rows.
+ */
+const PLAYER_FAR = { ratio: 0.25, error: 0.02, minTriangles: 1500 } as const;
 
 /** Room the bounds of a seated figure keep for the head turn and the breathing, metres. */
 const FIGURE_BOUNDS_MARGIN_M = 0.15;
@@ -359,6 +367,9 @@ export function createCabinSet(): CabinSet {
   let neighbour: Figure | null = null;
   /** The neighbour's light build for the far shots; null when it did not load. */
   let neighbourFar: Figure | null = null;
+  /** The player's meshes with their far level (medium and low only). */
+  const playerFar: { mesh: Mesh; full: BufferGeometry; simple: BufferGeometry }[] = [];
+  let playerFarShown = false;
   let env: WebGLRenderTarget | null = null;
   let fixed: Texture | null = null;
   let provided: Texture | null = null;
@@ -617,6 +628,20 @@ export function createCabinSet(): CabinSet {
         player = p.value;
         seatFigure(player, parts.playerSeat);
         fitBounds(player);
+        if (context.quality !== 'high') {
+          player.object.traverse((node) => {
+            const mesh = node as Mesh;
+            if (!mesh.isMesh || Array.isArray(mesh.material)) return;
+            if (triangleCount(mesh.geometry) < PLAYER_FAR.minTriangles) return;
+            const full = mesh.geometry;
+            void simplifyGeometry(full, PLAYER_FAR).then(
+              (simple) => {
+                if (simple) playerFar.push({ mesh, full, simple });
+              },
+              () => undefined,
+            );
+          });
+        }
       }
       if (n.status === 'fulfilled') {
         neighbour = n.value;
@@ -688,9 +713,11 @@ export function createCabinSet(): CabinSet {
         }
       }
       if (standing) standing.object.visible = story.shot === 's19b';
+      playerFarShown = NEIGHBOUR_FAR_SHOTS.has(story.shot);
+      for (const d of playerFar) d.mesh.geometry = playerFarShown ? d.simple : d.full;
       refreshShadow(
         [player?.object.visible, neighbour?.object.visible, neighbourFar?.object.visible,
-          standing?.object.visible,
+          standing?.object.visible, playerFarShown,
           Math.round(parts.heroShade.scale.y * 10)].join('|'),
       );
     },
@@ -785,6 +812,11 @@ export function createCabinSet(): CabinSet {
     },
 
     dispose(): void {
+      for (const d of playerFar) {
+        d.mesh.geometry = d.full;
+        d.simple.dispose();
+      }
+      playerFar.length = 0;
       player?.dispose();
       neighbour?.dispose();
       neighbourFar?.dispose();

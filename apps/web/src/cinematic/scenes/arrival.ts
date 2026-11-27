@@ -27,7 +27,7 @@ import { CONFIG } from '../../config';
 import {
   type CharacterAvatar,
   createBuilderAvatar,
-  createCharacterAvatar,
+  createGigiAvatar,
 } from '../../player/avatar';
 import { turnTowards } from '../../player/avatar/locomotion';
 import type { PhotoPose } from '../../player/camera';
@@ -392,10 +392,7 @@ export function createArrivalScene(options: ArrivalSceneOptions = {}): ArrivalSc
   nodeBox.position.set(-0.06, 0.365, 0.02);
   nodeBox.rotation.y = 0.25;
   trailer.node(TRAILER_NODES.crate).add(nodeBox);
-  const gigi: CharacterAvatar = createCharacterAvatar({
-    name: 'gigi',
-    url: `${baseUrl}models/gigi.glb`,
-  });
+  const gigi: CharacterAvatar = createGigiAvatar(baseUrl);
   gigi.object.name = 'arrival-gigi';
   const builder: CharacterAvatar = createBuilderAvatar(baseUrl);
   builder.object.name = 'arrival-builder';

@@ -88,6 +88,14 @@ export function castLodFile(id: CastId): string {
   return `${CAST_DIR}lod/${id}.glb`;
 }
 
+/**
+ * Lighter build (about 1.2k to 2k triangles, same atlas, rig and clips) for the seats a camera
+ * sees at a few metres: a face that reads, at the cost of a crowd figure.
+ */
+export function castLod2File(id: CastId): string {
+  return `${CAST_DIR}lod2/${id}.glb`;
+}
+
 /** The cast figure of an id, or null. */
 export function castMember(id: string): CastMember | null {
   return Object.hasOwn(CAST, id) ? CAST[id as CastId] : null;

@@ -42,7 +42,11 @@ import {
   buildPassengers,
   CABIN_FIGURE_COUNT,
   CABIN_FIGURES,
+  FACE_SEATS,
+  faceFigureOf,
+  faceLevelOf,
   LOW_TIER_ROWS,
+  SEAT_FIGURES,
   mannequinPerson,
   motionBounds,
   PASSENGER_BLOCK_ROWS,
@@ -299,6 +303,34 @@ describe('cabin tiers', () => {
   it('loads every crowd figure on every tier, so faces do not repeat row after row', () => {
     for (const q of ['low', 'medium', 'high'] as const) {
       expect(CABIN_FIGURE_COUNT[q]).toBe(CABIN_FIGURES.length);
+    }
+  });
+
+  it('gives every face seat its own person, unlike its neighbours', () => {
+    const seats = new Set(passengers().map((p) => `${p.row}:${p.col}`));
+    for (const q of ['low', 'medium', 'high'] as const) {
+      const all = [...FACE_SEATS[q].lod, ...FACE_SEATS[q].lod2];
+      expect(new Set(all).size).toBe(all.length);
+      for (const seat of all) {
+        expect(seats.has(seat)).toBe(true);
+        expect(faceFigureOf(seat)).not.toBeNull();
+      }
+    }
+    // The near rows of the clap and gate shots: no crowd block on medium and high.
+    for (const seat of seats) {
+      if (Number(seat.split(':')[0]) > 1) continue;
+      expect(faceLevelOf(FACE_SEATS.medium, seat)).not.toBeNull();
+      expect(faceLevelOf(FACE_SEATS.high, seat)).toBe('lod');
+    }
+    const at = Object.entries(SEAT_FIGURES).map(([seat, id]) => {
+      const [row, col] = seat.split(':').map(Number);
+      return { row, col, id };
+    });
+    for (const a of at) {
+      for (const b of at) {
+        if (a === b || a.id !== b.id) continue;
+        expect(Math.abs(a.row - b.row)).toBeGreaterThanOrEqual(2);
+      }
     }
   });
 

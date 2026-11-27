@@ -24,3 +24,10 @@ export const ASSET_BASE = resolveAssetBase(
 export const ROSTER_DIR = 'assets/models/roster/';
 /** The player figure "Builder" (face repaired, eye glow 12), below the asset base. */
 export const BUILDER_FILE = `${ROSTER_DIR}builder.glb`;
+/**
+ * Gigi with 1024 px textures for the intro's close-ups (roster game build, about 26k triangles),
+ * below the asset base; the 512 px `models/gigi.glb` in git is the fallback.
+ */
+export const GIGI_FILE = `${ROSTER_DIR}gigi.glb`;
+/** Gigi in git (512 px), used where the asset folder is missing. */
+export const GIGI_FALLBACK_FILE = 'models/gigi.glb';

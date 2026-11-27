@@ -399,7 +399,7 @@ uv run python -m tools.assets.own --from <stage> <blossom dir>  # install missin
 ```
 
 A staging folder mirrors `apps/web/public/assets/` (`<stage>/models/cast/...`) or holds files
-named `<sha256>.glb`, as the roster folder does. 43 entries (2026-11-26):
+named `<sha256>.glb`, as the roster folder does. 55 entries (2026-11-27):
 
 | Path below `assets/models/` | Source | Licence |
 | --- | --- | --- |
@@ -411,6 +411,8 @@ named `<sha256>.glb`, as the roster folder does. 43 entries (2026-11-26):
 | `cast/workers-locals/*.glb` (13) | `char_workers_locals.py`: office workers, locals | CC0 1.0 (MakeHuman, Quaternius clips) |
 | `cast/passengers/*.glb` (5) | `char_workers_locals.py` (role passenger): cabin neighbour, four passengers | CC0 1.0 (MakeHuman, Quaternius clips) |
 | `cast/lod/*.glb` (18) | glTF-Transform simplify 0.22 of passengers, locals and office workers, 1024 px | CC0 1.0 |
+| `cast/lod2/*.glb` (11) | glTF-Transform simplify 0.11 of ten face seat figures and `office_blouse`, 1024 px | CC0 1.0 |
+| `roster/gigi.glb` | Gigi for the intro close-ups: roster game build (blossom `4845f1f7…`) simplify 0.5, textures kept at 1024 px; `models/gigi.glb` (512 px, in git) is the fallback | own asset of the project owner |
 
 Details per figure in `apps/web/public/models/CREDITS.md`.
 
@@ -487,11 +489,14 @@ has a MakeHuman face (brow, eyes, nose, mouth), CC0, built by `char_workers_loca
 - Cabin neighbour `cast/passengers/pax_neighbour.glb` (invented returning alumnus, open orange
   jacket, glasses, about 12k triangles) replaces the orange-tinted `builder.glb`; in the clap
   (`s19`) his light build `cast/lod/pax_neighbour.glb` stands in.
-- Cabin passengers: the seats close to a camera (`FACE_SEATS` in `cabin/people.ts`: 10 on high,
-  5 on medium, none on low) take a cast figure in its sit clip, light build from
-  `cast/lod/` (2.4k to 3.9k triangles, 1024 px atlas), each its own mesh; every near seat
-  has its own person (four new passengers and six locals). The Quaternius crowd keeps the rows
-  further back.
+- Cabin passengers: the front rows and the seats around the two-shot (`FACE_SEATS` and
+  `SEAT_FIGURES` in `cabin/people.ts`: 21 on high, 18 on medium, 11 on low) take a cast figure
+  in its sit clip, each its own mesh: the light build `cast/lod/` (2.4k to 3.9k triangles) within
+  a metre or two of a camera, the lighter `cast/lod2/` (1.2k to 2k, same 1024 px atlas)
+  further out. Neighbours never share a figure and twins sit at least two rows apart (four new
+  passengers, six locals, one office worker on her way out). The Quaternius crowd keeps the
+  rows from 6 back. On medium and low the player swaps to a quarter of his triangles in the
+  clap (`s19`), where he is a few dozen pixels tall, so the clap stays under 60k triangles.
 - Office: the manager (`s05`) is `office_suit`, the scarf colleague (`s05b`) the new
   `office_scarf`; both were grey tinted copies of `builder.glb`. The next desks out (8 on
   medium, 12 on high) and the two meeting attendees take light office builds (`cast/lod/`)
@@ -501,6 +506,8 @@ has a MakeHuman face (brow, eyes, nose, mouth), CC0, built by `char_workers_loca
 - Office chairs are built in code (`office/chair.ts`, about 600 triangles, flat colours)
   instead of the 1,781-triangle Meshy chair: the office frames lose more triangles than the new
   faces add.
+- Gigi in the intro (`createGigiAvatar`) loads `roster/gigi.glb` with 1024 px colour and
+  normal maps instead of 512 px; the game world keeps `models/gigi.glb`.
 - The paper pirate hat is folded in code (two printed flaps, brims, canvas print of an invented
   zine page) and sits on the measured crown of the head.
 

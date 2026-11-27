@@ -7,7 +7,7 @@ import {
   SphereGeometry,
   type Object3D,
 } from 'three';
-import { BUILDER_FILE } from '../assets';
+import { BUILDER_FILE, GIGI_FALLBACK_FILE, GIGI_FILE } from '../assets';
 import { CONFIG } from '../config';
 import { addDistanceCull, cullLod, isSimpleShown } from '../render/distanceCull';
 import { currentDetailTier } from '../render/screenLod';
@@ -308,5 +308,24 @@ export function createBuilderAvatar(
     name: 'builder',
     url: `${baseUrl}${BUILDER_FILE}`,
     onError,
+  });
+}
+
+/**
+ * Gigi for the intro: the 1024 px build from the asset folder, else the 512 px file in git, so
+ * a fresh clone without the asset folder still shows him.
+ */
+export function createGigiAvatar(
+  baseUrl = './',
+  onError?: (message: string) => void,
+): CharacterAvatar {
+  return createCharacterAvatar({
+    name: 'gigi',
+    url: `${baseUrl}${GIGI_FILE}`,
+    onError,
+    load: (url, heightM, fixes) =>
+      loadCharacterModel(url, heightM, fixes).catch(() =>
+        loadCharacterModel(`${baseUrl}${GIGI_FALLBACK_FILE}`, heightM, fixes),
+      ),
   });
 }
