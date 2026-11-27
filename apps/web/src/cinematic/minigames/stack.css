@@ -42,11 +42,12 @@
   z-index: 4;
 }
 
-/* Key hints: the HUD chip (keys, then the verb of the moment). */
+/* Key hints: the HUD chip (keys, then the verb of the moment), above the subtitle box so the
+   dare's whisper never covers SWAP. */
 .sk-hint {
   position: absolute;
   left: 50%;
-  bottom: calc(var(--ui-edge, 14px) + 7vh);
+  bottom: calc(var(--ui-edge, 14px) + 19vh);
   z-index: 4;
   display: flex;
   gap: 0.55em;
