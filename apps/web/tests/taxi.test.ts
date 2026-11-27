@@ -75,9 +75,9 @@ describe('what the taxi knows', () => {
     expect(visit(save, [FLAT, COWORK], { x: 10, z: 890 }, TAXI.visitM)).toBe(false);
     expect(save.known).toEqual([3]);
     const back = parseTaxiSave(JSON.stringify({ ...save, rides: 2 }));
-    expect(back).toEqual({ known: [3], rides: 2 });
-    expect(parseTaxiSave('{"known":[1,1,"x"],"rides":-3}')).toEqual({ known: [1], rides: 0 });
-    expect(parseTaxiSave('nope')).toEqual({ known: [], rides: 0 });
+    expect(back).toEqual({ known: [3], rides: 2, talked: false, paid: 0 });
+    expect(parseTaxiSave('{"known":[1,1,"x"],"rides":-3}')).toEqual({ known: [1], rides: 0, talked: false, paid: 0 });
+    expect(parseTaxiSave('nope')).toEqual({ known: [], rides: 0, talked: false, paid: 0 });
   });
 
   it('refuses with a reason: locked first, then busy, scooter, stairs, nowhere', () => {

@@ -33,6 +33,9 @@ import {
   createTaxiGeometry,
   createTaxiMaterial,
 } from './model';
+import { createTalk, type TalkMachine } from './talk';
+import { RIDE_PAID } from './talk.data';
+import { createTalkView } from './talk-view';
 import { createTaxiView } from './view';
 
 /** What the taxi needs from the game. */
@@ -63,6 +66,16 @@ export interface TaxiOptions {
   /** Short notice in the prompt line, e.g. why no taxi comes. */
   notice?(text: string): void;
   storage?: Storage | null;
+  /** Fare of a ride in sats (CONVINCE! comes first); 0 or absent: free. */
+  fareSats?: number;
+  /** Pay a fare from the wallet: paid, or Tó trusts the seal (never stuck). */
+  pay?(sats: number): 'paid' | 'trusted';
+  /** Lightning fee shown on the receipt, sats. */
+  feeSats?: number;
+  /** Open the CONVINCE! how-to card if it is due; true if it opened, then done() follows. */
+  howto?(done: () => void): boolean;
+  /** Item toast, e.g. "Unlocked: taxi (P)" after the first paid ride. */
+  toast?(title: string, note: string): void;
 }
 
 /** Snapshot for the debug API. */
@@ -74,6 +87,10 @@ export interface TaxiDebugState {
   rides: number;
   ranks: { x: number; z: number }[];
   last: TaxiRefusal | null;
+  talked: boolean;
+  paid: number;
+  /** CONVINCE!: off, the how-to card, or the talk running. */
+  talk: 'off' | 'card' | 'on';
 }
 
 /** Debug and test access, window.__secsim.taxi. */
@@ -86,6 +103,11 @@ export interface TaxiDebugApi {
   skip(): void;
   /** Mark a location number as known. */
   know(nr: number): void;
+  /** Start CONVINCE! at once (?talk=1), as if P was pressed before the first ride. */
+  talk(): boolean;
+  /** Answer the asked objection (0 to 2). */
+  answer(index: number): boolean;
+  sticker(): boolean;
 }
 
 /** The taxi of the running game. */
@@ -125,6 +147,9 @@ export function createTaxi(options: TaxiOptions): Taxi {
   const storage = options.storage === undefined ? defaultStorage() : options.storage;
   const save = parseTaxiSave(readSave());
   const view = createTaxiView(options.container);
+  const talkView = createTalkView(options.container);
+  let talk: TalkMachine | null = null;
+  let talkStage: 'off' | 'card' | 'on' = 'off';
   const ride = createRide({
     waitS: TAXI.waitS,
     fadeS: TAXI.fadeS,
@@ -228,10 +253,64 @@ export function createTaxi(options: TaxiOptions): Taxi {
     });
     if (reason) return refuse(reason);
     lastRefusal = null;
+    if (!save.talked) {
+      beginTalk();
+      return null;
+    }
+    openPicker();
+    return null;
+  }
+
+  function openPicker(): void {
     ride.pick();
     view.showPicker(destinations, (index) => choose(index));
     listen(true);
-    return null;
+  }
+
+  /** CONVINCE! before the first ride: the how-to card if due, then the talk. */
+  function beginTalk(): void {
+    talkStage = 'card';
+    const start = (): void => {
+      if (talkStage === 'off') return;
+      talk = createTalk();
+      talkStage = 'on';
+      talkView.show(
+        (index) => void talk?.answer(index),
+        () => void talk?.sticker(),
+      );
+      talkView.render(talk.state);
+      listen(true);
+    };
+    if (!options.howto?.(start)) start();
+  }
+
+  function endTalk(): void {
+    talk = null;
+    talkStage = 'off';
+    talkView.hide();
+    save.talked = true;
+    writeSave();
+    listen(false);
+    destinations = listFor(player);
+    if (destinations.length > 0) openPicker();
+  }
+
+  function payFare(): void {
+    const fare = options.fareSats ?? 0;
+    if (!save.talked || fare <= 0 || !options.pay) return;
+    const outcome = options.pay(fare);
+    save.paid += 1;
+    const text =
+      outcome === 'trusted'
+        ? RIDE_PAID.trusted
+        : RIDE_PAID.receipt
+            .replace('{sats}', fare.toLocaleString('en-US'))
+            .replace('{fee}', String(options.feeSats ?? 0));
+    options.notice?.(text);
+    if (save.paid === 1) {
+      options.say(TAXI_LINES.unlocked.speaker, TAXI_LINES.unlocked.text);
+      options.toast?.(RIDE_PAID.toastTitle, RIDE_PAID.toastNote);
+    }
   }
 
   function choose(index: number): boolean {
@@ -290,6 +369,7 @@ export function createTaxi(options: TaxiOptions): Taxi {
       drive = null;
       rideTaxi.visible = false;
     }
+    payFare();
     save.rides += 1;
     writeSave();
   }
@@ -297,7 +377,12 @@ export function createTaxi(options: TaxiOptions): Taxi {
   function onKeyDown(event: KeyboardEvent): void {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const phase = ride.phase;
-    if (phase === 'picking') {
+    if (talkStage === 'on' && talk) {
+      if (event.code.startsWith('Digit')) talk.answer(Number(event.code.slice(5)) - 1);
+      else if (event.code === 'Escape') talk.sticker();
+      else if (event.code === 'Space' || event.code === 'Enter') talk.next();
+      else return;
+    } else if (phase === 'picking') {
       if (event.code === 'Escape' || event.code === TAXI.callKey) cancel();
       else if (event.code.startsWith('Digit')) choose(Number(event.code.slice(5)) - 1);
       else return;
@@ -333,6 +418,14 @@ export function createTaxi(options: TaxiOptions): Taxi {
 
   function update(dt: number, at: TaxiPoint, interact: boolean): boolean {
     player = { x: at.x, z: at.z };
+    callQueued = callQueued && talkStage === 'off';
+    if (talkStage === 'card') return true;
+    if (talkStage === 'on' && talk) {
+      const events = talk.step(dt);
+      talkView.render(talk.state);
+      if (events.some((event) => event.type === 'done')) endTalk();
+      return true;
+    }
     if (ride.phase === 'idle') {
       if (visit(save, reachable, at, TAXI.visitM)) writeSave();
       nearRank = ranks.some((r) => Math.hypot(r.x - at.x, r.z - at.z) <= TAXI.rankReachM);
@@ -375,6 +468,9 @@ export function createTaxi(options: TaxiOptions): Taxi {
         rides: save.rides,
         ranks: ranks.map((r) => ({ ...r })),
         last: lastRefusal,
+        talked: save.talked,
+        paid: save.paid,
+        talk: talkStage,
       };
     },
     call,
@@ -386,16 +482,23 @@ export function createTaxi(options: TaxiOptions): Taxi {
         writeSave();
       }
     },
+    talk(): boolean {
+      if (talkStage !== 'off' || ride.phase !== 'idle') return false;
+      beginTalk();
+      return true;
+    },
+    answer: (index) => talk?.answer(index) ?? false,
+    sticker: () => talk?.sticker() ?? false,
   };
 
   return {
     update,
     prompt(): string | null {
-      if (ride.phase !== 'idle') return null;
+      if (talkStage !== 'off' || ride.phase !== 'idle') return null;
       return nearRank && !options.riding() ? TAXI_UI.rankPrompt : null;
     },
     get active(): boolean {
-      return holds(ride.phase);
+      return talkStage !== 'off' || holds(ride.phase);
     },
     know: (nr) => debug.know(nr),
     debug,
@@ -403,6 +506,7 @@ export function createTaxi(options: TaxiOptions): Taxi {
       listen(false);
       if (typeof window !== 'undefined') window.removeEventListener('keydown', onCallKey);
       view.dispose();
+      talkView.dispose();
       parkedMesh.removeFromParent();
       parkedMesh.dispose();
       rankSigns.dispose();

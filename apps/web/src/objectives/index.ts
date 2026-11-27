@@ -100,6 +100,8 @@ export interface Story {
   sayFor(speaker: string, text: string, seconds: number): void;
   /** Seconds the subtitle box still shows its line; 0 when empty. */
   speakingS(): number;
+  /** Show an item toast from outside the story, e.g. "Unlocked: taxi (P)" after the first ride. */
+  toast(title: string, note: string): void;
   /** True once the objective id has been reached (or a later one runs). */
   passed(id: string): boolean;
   /** A leash line asked the camera to look at this point; null once read. */
@@ -273,6 +275,7 @@ export function createStory(options: StoryOptions): Story {
     door: doorSpot,
     sayFor: (speaker, text, seconds) => view.say(speaker, text, seconds),
     speakingS: () => view.speakingS(),
+    toast: (title, note) => view.toast(title, note, STORY.toastS),
     passed: (id) => director.passed(id),
     takeTurn: () => director.takeTurn(),
     lost: () => director.lost(),

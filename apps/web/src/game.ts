@@ -80,6 +80,7 @@ import { createTalks, type TalksDebugApi, talkParam } from './talks'; // talks h
 import { createTaxi, type TaxiDebugApi } from './taxi'; // flow hook
 import { createWallet, type WalletDebugApi } from './wallet'; // wallet hook
 import { dayTally } from './wallet/logic'; // flat hook
+import { PRICES } from './wallet/prices.data'; // taxi talk hook
 import { createFlat, type FlatDebugApi } from './flat'; // flat hook
 import { LOCKIN_REWARD } from './lockin'; // flow hook
 import { PINGPONG_REWARD } from './minigames'; // flow hook
@@ -847,7 +848,18 @@ export async function createGame(
     notice: (text) => story.arrival.hint(text, 3.5),
     // flow hook: pull up and drive off along the navigation's scooter streets.
     route: (from, to) => findRoute(navigation.graph, { from, to, mode: 'ride' })?.points ?? null,
+    // taxi talk hook: CONVINCE! before the first ride, then fares in sats from the wallet.
+    fareSats: PRICES.taxiBay.value,
+    feeSats: PRICES.lightningFee.value,
+    pay: (sats) => wallet.pay('taxi', sats),
+    howto: (done) => {
+      if (!howtoNeeded('convince')) return false;
+      return openHowtoCard('convince', { container: hudContainer, onClose: () => done() });
+    },
+    toast: (title, note) => story.toast(title, note),
   });
+  /** ?talk=1 opens CONVINCE! on the first free frame (taxi talk hook). */
+  let pendingConvince = new URLSearchParams(window.location.search).get('talk') === '1';
   // wallet hook: the euro and sats strip and the swap overlay (src/wallet); ?wallet=1 shows the
   // strip, ?swap=kiosk|phone opens the swap on the first free frame.
   const wallet = createWallet({
@@ -1367,6 +1379,9 @@ export async function createGame(
       }
     }
     // talks hook: ?talk= waits for the first frame without the intro.
+    if (pendingConvince && !cinematic && !story.scripted()) {
+      pendingConvince = !taxi.debug.talk(); // taxi talk hook
+    }
     if (pendingTalk && !cinematic) {
       talks.debug.start(pendingTalk);
       pendingTalk = null;

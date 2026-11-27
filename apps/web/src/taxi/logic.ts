@@ -77,22 +77,31 @@ export interface TaxiSave {
   known: number[];
   /** Rides taken. */
   rides: number;
+  /** True once Senhor Tó said yes to sats (CONVINCE!); until then a call starts the talk. */
+  talked: boolean;
+  /** Rides paid in sats. */
+  paid: number;
+}
+
+function count(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.floor(value) : 0;
 }
 
 /** Parse the save; an empty one for anything unreadable. */
 export function parseTaxiSave(text: string | null): TaxiSave {
-  const empty: TaxiSave = { known: [], rides: 0 };
+  const empty: TaxiSave = { known: [], rides: 0, talked: false, paid: 0 };
   if (!text) return empty;
   try {
     const value = JSON.parse(text) as Partial<Record<keyof TaxiSave, unknown>>;
     const known = Array.isArray(value.known)
       ? [...new Set(value.known.filter((n): n is number => Number.isInteger(n)))]
       : [];
-    const rides =
-      typeof value.rides === 'number' && Number.isFinite(value.rides) && value.rides >= 0
-        ? Math.floor(value.rides)
-        : 0;
-    return { known, rides };
+    return {
+      known,
+      rides: count(value.rides),
+      talked: value.talked === true,
+      paid: count(value.paid),
+    };
   } catch {
     return empty;
   }
