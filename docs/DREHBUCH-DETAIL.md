@@ -23,7 +23,7 @@
 - **[Asmon]** Barks (Abschnitt D) bleiben Entwurf, bis Asmongold sie geprüft hat (im Chat gepostet).
 - **[GEKLÄRT]** „Thank you for your time.“ gehört nur dem Grauen Herrn (Asmongold).
 - **[OFFEN Lichtregime]** Das SicherPhone hat RGB-Streifen. In der Wurf-Szene sind sie aus, damit das Display die einzige Lichtquelle bleibt (steht im Prompt als „RGB strips dark“).
-- **[FELIX]** Rudis Look und Stimme, Optik der Box, Kapitän W1 und W6, Ort des U-Boot-Auftauchens, Zeitpunkt der Kuli-Szene und der BTC-Lessons-Szene, Ort der Kiffen-Mission in W4.
+- **[FELIX]** Rudis Look und Stimme, Optik der Box, Kapitän W1 und W6, Zeitpunkt der Kuli-Szene und der BTC-Lessons-Szene, Ort der Kiffen-Mission in W4.
 - **[FELIX]** Aussehen der Katze und der Spielfigur sind nirgends festgelegt. Hier steht ein Vorschlag, damit die Clips zusammenpassen.
 
 ---
@@ -734,32 +734,32 @@ Duration: 8 s.
 Style: stylised cinematic realism, slightly desaturated, 35mm film look, shallow depth of field, invented parody characters only, no real people, no logos, no readable text. Screen characters blank, text in post.
 ```
 
-#### W6-S3 · Das U-Boot taucht auf (CLIP W6, eigene Szene) · Ort [FELIX]
+#### W6-S3 · Das U-Boot taucht auf (CLIP W6, eigene Szene) · Vor der Ponta de São Lourenço
 [LICHTBLOCK Lichtregime] · Vorschlag: Mondlicht auf dem Wasser, dann Sonar-Pulsieren von unten (langsam, unter 3× pro Sekunde).
 
-**W6-S3-1 · 8 s · Totale** – Stille See, die Crew am Kai. Ton: „Listen to the water“, Sonar aus der Tiefe.
+**W6-S3-1 · 8 s · Totale** – Stille See vor der Landspitze. Nach der Fahrt ab Caniçal treibt dein Jetski mit abgestelltem Motor. Ton: „Listen to the water“, Sonar aus der Tiefe.
 ```
-Setting: the small fishing harbour of Câmara de Lobos, Madeira: colourful wooden fishing boats, a stone quay, dark cliffs behind, calm harbour basin water, at night under moonlight.
-Characters: invented crew members standing on the quay, backs to camera.
-Camera: wide, static, from behind the crew.
-Action: the water in the middle of the basin starts to ripple in slow pulses.
+Setting: open water off Ponta de São Lourenço, Madeira, the dark headland in silhouette, at night under moonlight.
+Characters: the rider seated on the stationary jet ski, back to camera.
+Camera: wide, static, from behind the rider.
+Action: the water ahead of the jet ski starts to ripple in slow pulses.
 Light: moonlight ~4100K as the only source, a soft pulse of light from below the water; no orange.
 Duration: 8 s.
 Style: stylised cinematic realism, slightly desaturated, 35mm film look, shallow depth of field, invented parody characters only, no real people, no logos, no readable text.
 ```
 **W6-S3-2 · 10 s · Totale, leichte Untersicht** – Ein kleines, altes U-Boot taucht auf, Wasser läuft von der Hülle.
 ```
-Setting: the small fishing harbour of Câmara de Lobos, Madeira: colourful wooden fishing boats, a stone quay, dark cliffs behind, calm harbour basin water, at night under moonlight.
+Setting: open water off Ponta de São Lourenço, Madeira, the dark headland in silhouette, at night under moonlight.
 Characters: a small weathered vintage submarine.
 Camera: wide, low angle at water level, static.
-Action: the submarine slowly surfaces in the middle of the basin, water pouring off its hull.
+Action: the submarine slowly surfaces ahead of the jet ski, water pouring off its hull.
 Light: moonlight ~4100K as the only source, wet highlights on the hull; no orange.
 Duration: 10 s.
 Style: stylised cinematic realism, slightly desaturated, 35mm film look, shallow depth of field, invented parody characters only, no real people, no logos, no readable text.
 ```
 **W6-S3-3 · 8 s · Halbtotale** – Die Luke öffnet sich, Rudi als Silhouette. Stimme: RUDI „Is the mesh up? Then listen to the water. I'm surfacing. Bring the box.“ (Look und Stimme [FELIX])
 ```
-Setting: the small fishing harbour of Câmara de Lobos, Madeira: colourful wooden fishing boats, a stone quay, dark cliffs behind, calm harbour basin water, a small submarine surfaced in the basin.
+Setting: open water off Ponta de São Lourenço, Madeira, the dark headland in silhouette, a small submarine on the surface.
 Characters: Rudi, a figure in total silhouette, face never shown, climbing out of the hatch.
 Camera: medium wide, static.
 Action: the hatch opens and Rudi climbs out and stands still on the deck.
@@ -870,7 +870,7 @@ Alle Zeilen (Stimme, Barks, Push-Texte, Digest) liegen pro Woche in einer Datei,
 
 ## E. Top-Szenen fürs Video
 
-**Ranking:** #1 W4 Handywurf · #2 W3 Friseurstuhl · #3 W2 Relay-Betreiber bannt seine Mutter · Reserve: W6 U-Boot (wartet auf Rudis Look und den Ort, beides [FELIX]).
+**Ranking:** #1 W4 Handywurf · #2 W3 Friseurstuhl · #3 W2 Relay-Betreiber bannt seine Mutter · Reserve: W6 U-Boot (wartet auf Rudis Look [FELIX]).
 
 ### Workflow: erst Standbild, dann Animation
 1. **Referenzblätter** (einmal pro Figur/Requisit, Grok Imagine Image): Senhor Sicher, SicherPhone, GrapheneOS-Handy, Hafen in der Blauen Stunde, Bankschalter mit Friseurstuhl, Relay-Betreiber, Mutter. Hintergrund neutral, Text „no text, no logo“. Das beste Bild jeweils behalten.
@@ -1075,5 +1075,11 @@ Verbindlich ist `docs/REVIEW.md` §9.11, hier die Folgen für Szenen und Shots.
 - **Drohne:** 60 s Akku, kein zusätzlicher Zeitdruck, nach einem Absturz sofortiger Neustart am letzten Node.
 - **W4, „Grass Roots“ (optional):** Halluzination mit einer Armee von SicherBots, die „Great question!“ rufen. Man weicht nur aus, es wird nicht geschossen.
 - **Freiwillige Fahrten:** Schlitten und Downhill-Bike, danach Gleitschirm vom eigenen Node-Gipfel, dann Jetski. Jede Fahrt dauert höchstens 60 s, Bestzeiten mit Geister-Replay über Nostr. Kart und Skaten sind gestrichen.
-- **Meer:** Der Meeres-Node steht auf einem Felsen in Küstennähe. In W6 bringt Tó dich nach Caniçal, von dort fährst du 1 km mit dem Jetski zum U-Boot (Ort noch offen für Felix, Vorschlag ist die Ponta de São Lourenço). Unter Wasser an der Wurfstelle aus W4 pulst schwach kaltblau „Sie haben 1 ungelesene Nachricht.“, höchstens einmal alle 2 s.
+- **Meer:** Der Meeres-Node steht auf einem Felsen in Küstennähe. In W6 bringt Tó dich nach Caniçal, von dort fährst du 1 km mit dem Jetski zum U-Boot vor der Ponta de São Lourenço. Unter Wasser an der Wurfstelle aus W4 pulst schwach kaltblau „Sie haben 1 ungelesene Nachricht.“, höchstens einmal alle 2 s.
 - **Tó:** Der Bus-Folgen-Gag dauert 30 s, und seine Sprüche müssen das Niveau von Lamars Roasts haben.
+
+### SEC-Anekdoten
+
+Die [sechs Anekdoten](SEC-ANECDOTES.md) sind optionale Begegnungen. In W1 stehen BitBlitBois Pilze am Fenster, in W2 öffnet Farmer den Controller. Salt Monsters elf Minuten am Pier sind in W3 unabhängig von den drei Abschnitten des Bank Runs spielbar. W4 hat zwei getrennte Begegnungen: Honeybadgers Rum-Etikett und handpackers Antenne an der Klippe. Der entscheidende Stoß der Billard-Revanche bleibt dem 80-GB-Update vorbehalten.
+
+In W6 endet die Nacht auf dem Pico do Arieiro mit dem aufgerichteten Mast und dem Blick nach Süden. Das U-Boot wird erst in W6-S3 vor der Ponta de São Lourenço sichtbar. Die für die Anekdoten geschriebenen Figurenzeilen sind Dialogentwürfe; für die Verwendung echter Personen gelten die Opt-in-Regeln.
