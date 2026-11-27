@@ -178,7 +178,10 @@ describe('lines.data.ts', () => {
     for (const name of [...files, 'mesh.css']) {
       const lines = read(name).split('\n');
       lines.forEach((line, i) => {
-        expect(banned.test(line), `${name}:${i + 1}: ${line.trim()}`).toBe(false);
+        // The bench facts hold the one W5 test balloon (docs/FIPS-RADIO-MISSION.md, 10.1);
+        // only that singular name is allowed there, "balloons" and the rest stay banned.
+        const seen = name === 'bench.data.ts' ? line.replace(/test ?balloon(?!s)/gi, '') : line;
+        expect(banned.test(seen), `${name}:${i + 1}: ${line.trim()}`).toBe(false);
       });
     }
   });

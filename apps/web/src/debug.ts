@@ -4,6 +4,7 @@ import { isQuality, type Quality } from './config';
 import type { Game, GameState, LayerInfo } from './game';
 import type { LockinDebugApi } from './lockin';
 import type { MeshDebugApi } from './mesh'; // mesh hook
+import type { BenchDebugApi } from './bench'; // bench hook
 import type { PingPongDebugApi } from './minigames';
 import { type PasserInfo, passersbyParam } from './npc/passersby';
 import type { NpcInfo } from './npc/system';
@@ -79,6 +80,11 @@ export interface DebugApi {
     muted(): boolean;
     setMuted(on: boolean): void;
   };
+  /**
+   * Bench Day (bench hook): start(), step(n), skipCrawl(), lane('link' | 'chat', lane), mute(n),
+   * gate(seed?, bot?), claim(row, sticker), act(id), state(), reset(). ?bench=0: { enabled: false }.
+   */
+  bench: BenchDebugApi;
   /** Objectives: state() and complete(id), e.g. complete('play-match'). */
   story: { state(): StoryState; complete(id: string): boolean };
   /** What a layer reports about itself, e.g. layerInfo('props')[0].data.tableTennis. */
@@ -236,6 +242,7 @@ export function installDebugApi(game: Game, intro?: IntroDebugApi): DebugApi {
       muted: () => game.flx.muted,
       setMuted: (on) => game.flx.setMuted(on !== false),
     },
+    bench: game.bench, // bench hook
     story: {
       state: () => game.story.state(),
       complete: (id) => game.story.complete(String(id)),

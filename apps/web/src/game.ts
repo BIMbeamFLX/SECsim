@@ -20,6 +20,7 @@ import { createArrivalTarget } from './cinematic/scenes/arrival/target';
 import { createCollectibleShelf } from './collectibles/shelf';
 import { safeStorage } from './collectibles/store';
 import { CONFIG, type Quality } from './config';
+import { type BenchDebugApi, createBench } from './bench'; // bench hook
 import { createLockin, type LockinDebugApi } from './lockin';
 import { createMesh, type MeshDebugApi } from './mesh'; // mesh hook
 import { createMinigames, type PingPongDebugApi } from './minigames';
@@ -239,6 +240,8 @@ export interface Game {
   readonly talks: TalksDebugApi; // talks hook
   /** FLX600's voice (src/npc/flx.ts): debug.eager(true) skips chance and cooldown. */
   readonly flx: Flx; // flx600 hook
+  /** Debug access to Bench Day, the W5 radio bench (src/bench). */
+  readonly bench: BenchDebugApi; // bench hook
   getState(): GameState;
   /** Main pass triangles and draw calls per layer by distance from the camera (slow). */
   distanceStats(bandsM?: readonly number[], objects?: number): Record<string, DistanceStats>;
@@ -483,7 +486,8 @@ export async function createGame(
       hudHidden ||
       minigames.active ||
       lockin.active ||
-      talks.active, // talks hook
+      talks.active || // talks hook
+      bench.active, // bench hook
     settings: {
       quality: () => ctx.quality,
       setQuality: (quality) => game.setQuality(quality),
@@ -673,6 +677,12 @@ export async function createGame(
   });
   /** ?talk=pitch|money opens that talk on the first free frame. */
   let pendingTalk = talkParam(window.location.search); // talks hook
+  // bench hook: Bench Day at the cowork's hacker corner (src/bench); ?bench=0 leaves it out.
+  const bench = createBench({
+    container: hudContainer,
+    say: (speaker, text) => story.arrival.say(speaker, text),
+    blocked: () => cinematic !== null || minigames.active || lockin.active || talks.active || hud.menuOpen,
+  });
   // mesh hook: antennas, strings and the Bay channel (src/mesh); ?mesh=0 leaves it out.
   const mesh = createMesh({
     grid,
@@ -689,7 +699,12 @@ export async function createGame(
       return off;
     },
     blocked: () =>
-      cinematic !== null || minigames.active || lockin.active || talks.active || hud.menuOpen,
+      cinematic !== null ||
+      minigames.active ||
+      lockin.active ||
+      talks.active ||
+      bench.active || // bench hook
+      hud.menuOpen,
     hidden: () => cinematic !== null,
     viewForward: () => rig.forward(),
     // flx600 hook: his line and its answer in the Bay channel feed.
@@ -1060,7 +1075,9 @@ export async function createGame(
     }
     const busy =
       !cinematic &&
-      (minigames.update(dt, subject(), raw.interact, vehicles.riding, vehicles.nearestScooterM()) ||
+      // bench hook: first, so its crawl keeps ticking while a match is played.
+      (bench.update(dt, subject(), raw.interact, vehicles.riding) ||
+        minigames.update(dt, subject(), raw.interact, vehicles.riding, vehicles.nearestScooterM()) ||
         lockin.update(dt, subject(), raw.interact, vehicles.riding) ||
         talks.update(dt, subject(), raw.interact, vehicles.riding)); // talks hook
     // The shelf toast and badge would cover the lock-in and its Friday show; hold them.
@@ -1124,6 +1141,7 @@ export async function createGame(
         minigames.prompt() ??
           lockin.prompt() ??
           talks.prompt() ?? // talks hook
+          bench.prompt() ?? // bench hook
           vehicleHud.prompt ??
           story.prompt() ??
           mesh.prompt(),
@@ -1178,6 +1196,7 @@ export async function createGame(
     mesh: mesh.debug, // mesh hook
     talks: talks.debug, // talks hook
     flx, // flx600 hook
+    bench: bench.debug, // bench hook
     cinematicHost: () => cinematicHost,
     distanceStats,
     getState(): GameState {
@@ -1287,6 +1306,7 @@ export async function createGame(
       lockin.dispose();
       talks.dispose(); // talks hook
       mesh.dispose(); // mesh hook
+      bench.dispose(); // bench hook
       shelf.dispose();
       hud.dispose();
       vehicles.dispose();
