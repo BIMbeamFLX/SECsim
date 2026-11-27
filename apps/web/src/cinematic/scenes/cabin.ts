@@ -219,6 +219,15 @@ export const PAPER_HAT = {
   brimM: 0.03,
   openM: 0.25,
   sinkM: 0.085,
+  /**
+   * Forward tip of the hat on the standing neighbour, radians, about the middle of its brim. s19b
+   * films him from below: level, the back brim showed under the front one beside his head and
+   * the front flap, leaning back, read as a flat disc over the hairline. Tipped forward, the
+   * front flap stands up to the camera, its brim on the forehead, and the back brim rises behind.
+   */
+  standTiltRad: (22 * Math.PI) / 180,
+  /** And a little forward on him, so the hair over his forehead stays under the front flap. */
+  standAheadM: 0.015,
 } as const;
 
 /** Print of the old zine the hat is folded from: toner text, a headline, orange highlighter. */
@@ -657,8 +666,14 @@ export function createCabinSet(): CabinSet {
       .addScaledVector(forward, crown.ahead)
       .addScaledVector(new Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), crown.side)
       .applyQuaternion(turn);
+    if (figure === standing) offset.addScaledVector(forward, PAPER_HAT.standAheadM);
     hat.position.add(offset);
     hat.quaternion.setFromAxisAngle(new Vector3(0, 1, 0), yaw).premultiply(turn);
+    // The hat's +z is the figure's front: a turn about its own x tips the front down.
+    if (figure === standing) {
+      hat.quaternion.multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0),
+        PAPER_HAT.standTiltRad));
+    }
   }
 
   /**
@@ -728,7 +743,9 @@ export function createCabinSet(): CabinSet {
         const passing = p === passer && pose.lidPass !== null;
         // Passed forward: after the pass her lid is the one under the rebuilt tower.
         if (p === passer && pose.onLid && story.shot === 'mg3r') continue;
-        const hold = copyHold(p, arms, row.lift);
+        // In the hands: the lid rises with them and never leaves the palms (a row's lift is a
+        // small push of the hands, not a lid floating over the heads).
+        const hold = copyHold(p, arms, row.lift, people?.hands.get(`${p.row}:${p.col}`));
         let at = { x: hold[0], y: hold[1], z: hold[2] };
         // A copy is smaller than the player's own tower, so the eye finds the one being built.
         let k = COPY_SCALE;

@@ -373,33 +373,48 @@ export function panelMoveAt(
 }
 
 /**
- * Where a passenger of rows 4 to 8 holds the tin lid with the copy: from the lap (arms 0) up
- * onto the top of the seat back in front (arms 0.6 and more: the hands reach forward), lifted by
- * `lift`. Seen from the front of the cabin, a lid at the chest hid behind that seat back (QA
- * round 22); resting on its top edge it is in plain view under the face. The figures face -z.
+ * Where a passenger of rows 4 to 8 holds the tin lid with the copy: on the palms, from the lap
+ * (arms 0) up in front of the chest (arms 1), the hands of the applause pose the cabin blends in
+ * with the same amount (people.ts setApplause). The seated people's own hands are measured per
+ * seat (PassengerMesh.hands); COPY_HOLD is the stand-in where a seat has none. A fixed height on
+ * top of the seat back in front no longer fit after round 20 sat the people lower: the lids met
+ * the faces and, lifted in mg3r, floated over the heads like hats. The figures face -z.
  */
 export const COPY_HOLD = {
-  lapY: 0.68,
-  lapAheadM: 0.24,
-  /** Top of the seat back in front: hinge 0.4 m + 0.745 m at 0.15 rad, plus the lid's rim. */
-  restY: 1.145,
-  /** That top edge lies 0.5 m ahead of the row's seat centre. */
-  restAheadM: 0.5,
-  /** Arm pose at which the lid reaches the seat back. */
-  restArms: 0.6,
+  lapY: 0.62,
+  lapAheadM: 0.2,
+  raisedY: 0.98,
+  raisedAheadM: 0.22,
+  /** From the middle of the palms to the underside of the lid. */
+  palmM: 0.02,
 } as const;
 
-/** Lid centre (its underside) of a holder at an arm pose. */
+/** Lid centre (its underside) of a holder at an arm pose, on `hands` when they are known. */
 export function copyHold(
   p: Pick<Passenger, 'row' | 'col' | 'size'>,
   arms: number,
   lift = 0,
+  hands?: {
+    lap: { x: number; y: number; z: number };
+    raised: { x: number; y: number; z: number };
+  },
 ): [number, number, number] {
-  const k = Math.min(Math.max(arms / COPY_HOLD.restArms, 0), 1);
-  const s = k * k * (3 - 2 * k);
-  const y = COPY_HOLD.lapY + (COPY_HOLD.restY - COPY_HOLD.lapY) * s + lift;
-  const ahead = COPY_HOLD.lapAheadM + (COPY_HOLD.restAheadM - COPY_HOLD.lapAheadM) * s;
-  return [SEAT_X[p.col], y, ROW_Z[p.row] - ahead];
+  const k = Math.min(Math.max(arms, 0), 1);
+  const lap = hands?.lap ?? {
+    x: SEAT_X[p.col],
+    y: COPY_HOLD.lapY,
+    z: ROW_Z[p.row] - COPY_HOLD.lapAheadM,
+  };
+  const up = hands?.raised ?? {
+    x: SEAT_X[p.col],
+    y: COPY_HOLD.raisedY,
+    z: ROW_Z[p.row] - COPY_HOLD.raisedAheadM,
+  };
+  return [
+    lap.x + (up.x - lap.x) * k,
+    lap.y + (up.y - lap.y) * k + COPY_HOLD.palmM + lift,
+    lap.z + (up.z - lap.z) * k,
+  ];
 }
 
 /** Passengers who hold a copy: rows 4 to 8 (the low tier seats fewer rows), at most 24. */

@@ -61,12 +61,22 @@ export const RED = 0xe0322b;
 const WHITE = 0xffffff;
 /** Size of a passenger's copy against the player's tower (the lid and its biscuits). */
 export const COPY_SCALE = 0.7;
+/**
+ * How far the cabin raises its hands with the copies while STACK plays (people.ts applause, 0 lap
+ * to 1 raised, in front of the chest). The lids ride on the hands (copyHold): lower than fully
+ * raised they stayed behind the seat backs in front once round 20 sat the people lower.
+ */
+export const COPY_ARMS = 1;
 /** Rows of the cabin that hold copies. */
 export const COPY_ROWS = [4, 5, 6, 7, 8] as const;
 /** Delay of a copy per row after a landing, seconds (rows 5 to 8 match STACK_ECHO_S). */
 export const COPY_DELAY_S = [0.05, 0.12, 0.19, 0.26, 0.33] as const;
-/** The b-word jar on the neighbour's tray, as an offset from the tower base (glass, metres). */
-export const JAR = { x: -0.135, z: -0.075, radiusM: 0.062, heightM: 0.13, dropM: 0.3 } as const;
+/**
+ * The b-word jar on the neighbour's tray, as an offset from the tower base (glass, metres): on
+ * the aisle side and at the back edge of the tray, towards the camera of mg3. At the window side
+ * and the front edge, the seat back of 3C hid it from the two-shot (only its label showed).
+ */
+export const JAR = { x: 0.16, z: 0.05, radiusM: 0.062, heightM: 0.13, dropM: 0.3 } as const;
 /** Local seconds of mg3 in which the biscuit drops into the jar (with the BEEEP). */
 export const JAR_DROP_S = [2.05, 2.45] as const;
 /** Biscuits in the rebuilt tower and in every copy at the end. */
@@ -449,7 +459,7 @@ function playPose(
     for (let i = 1; i < player.length; i += 1) player[i].x += 0.003 * i * inK;
   }
   // The cabin raises its lids with the copies while the camera swings into the aisle.
-  const arms = reduced ? (localS >= 3.4 ? 0.6 : 0) : 0.6 * smooth(2.6, 4.0, localS);
+  const arms = reduced ? (localS >= 3.4 ? COPY_ARMS : 0) : COPY_ARMS * smooth(2.6, 4.0, localS);
   return {
     player,
     extra,
@@ -474,11 +484,13 @@ function resultPose(
     const r = row - COPY_ROWS[0];
     const start = R.liftS + (reduced ? 0 : 0.12 * r);
     const up = reduced ? (localS >= R.liftS ? 1 : 0) : smooth(start, start + 0.5, localS);
-    return 0.12 * up * (1 - smooth(R.lowerS, R.lowerEndS, localS));
+    // A push of the hands, row after row: 12 cm lifted the lids off the palms and over the
+    // heads once round 20 sat the people lower.
+    return 0.03 * up * (1 - smooth(R.lowerS, R.lowerEndS, localS));
   };
   const all = Array.from({ length: STACK_FULL - STACK_BASE }, () => ({ at: -1 }));
-  const raise = reduced ? (localS >= R.liftS ? 1 : 0) : smooth(R.liftS, R.liftS + 0.5, localS);
-  const arms = (0.6 + 0.4 * raise) * (1 - smooth(R.lowerS, R.lowerEndS, localS));
+  // The hands stay raised from mg3 (COPY_ARMS) until the cabin lowers its lids.
+  const arms = COPY_ARMS * (1 - smooth(R.lowerS, R.lowerEndS, localS));
   const pass =
     localS >= R.passS && localS < R.passEndS
       ? reduced

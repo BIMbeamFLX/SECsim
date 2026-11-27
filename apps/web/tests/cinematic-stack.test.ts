@@ -19,6 +19,7 @@ import {
   BISCUIT,
   BISCUIT_H,
   cascadeStarts,
+  COPY_ARMS,
   DOUGH,
   GOLD,
   GOLD_DOUGH,
@@ -172,7 +173,7 @@ describe('STACK! in 3D (cabin/stack-pose.ts)', () => {
 
   it('lets the cabin raise its lids in the pre-roll and puts them on the holders', () => {
     expect(stackPose('mg3', 1, null, 5).arms).toBeCloseTo(0, 6);
-    expect(stackPose('mg3', 4.5, null, 5).arms).toBeCloseTo(0.6, 6);
+    expect(stackPose('mg3', 4.5, null, 5).arms).toBeCloseTo(COPY_ARMS, 6);
     const holders = copyHolders(seatedPassengers('medium'));
     expect(holders.length).toBeGreaterThanOrEqual(12);
     expect(holders.length).toBeLessThanOrEqual(24);
