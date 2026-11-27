@@ -43,10 +43,10 @@
   margin: 0;
   color: var(--ui-orange);
   font-family: var(--ui-font-display);
-  font-size: var(--ui-fs-xl);
+  font-size: calc(var(--ui-fs-xl) * var(--ui-display-scale));
   font-weight: var(--ui-display-weight);
   font-stretch: var(--ui-display-stretch);
-  letter-spacing: 0.02em;
+  letter-spacing: var(--ui-display-tracking);
   text-transform: uppercase;
 }
 

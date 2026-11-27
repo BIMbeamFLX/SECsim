@@ -382,9 +382,10 @@
 .bn-card h3 {
   margin: 0 0 8px;
   font-family: var(--ui-font-display);
-  font-size: 20px;
+  font-size: calc(20px * var(--ui-display-scale));
   font-weight: var(--ui-display-weight);
   font-stretch: var(--ui-display-stretch);
+  letter-spacing: var(--ui-display-tracking);
 }
 
 .bn-card .bn-status.is-good {

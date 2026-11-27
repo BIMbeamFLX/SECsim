@@ -26,9 +26,10 @@ describe('UI fonts', () => {
       if (!entry) continue;
       const woff2 = entry.outputs.find((out) => out.path.endsWith('.woff2'));
       expect(`apps/web/public/${face.file}`).toBe(woff2?.path);
-      const [lo, hi] = entry.axes.wght;
-      expect(face.weight).toBe(`${lo} ${hi}`);
-      const wdth = entry.axes.wdth;
+      const wght = (entry.axes as Record<string, number[] | undefined>).wght;
+      // A static face (Chakra Petch Bold) ships one weight.
+      expect(face.weight).toBe(wght ? `${wght[0]} ${wght[1]}` : '700');
+      const wdth = (entry.axes as Record<string, number[] | undefined>).wdth;
       expect(face.stretch).toBe(wdth ? `${wdth[0]}% ${wdth[1]}%` : '100%');
     }
   });
@@ -36,10 +37,10 @@ describe('UI fonts', () => {
   it('writes swap faces below the asset base, with the Latin range', () => {
     const css = fontFaceCss('https://cdn.example/secsim');
     expect(css).toContain("url('https://cdn.example/secsim/assets/fonts/inter-latin.woff2')");
-    expect(css).toContain("url('https://cdn.example/secsim/assets/fonts/archivo-latin.woff2')");
+    expect(css).toContain("url('https://cdn.example/secsim/assets/fonts/chakrapetch-latin.woff2')");
     expect(css.match(/font-display:swap/g)).toHaveLength(2);
     expect(css).toContain(`unicode-range:${UNICODE_RANGE}`);
-    expect(css).toContain('font-stretch:100% 125%');
+    expect(css).toContain('font-weight:700;font-stretch:100%');
   });
 
   it('covers umlauts, the times sign and the middle dot', () => {
@@ -53,7 +54,7 @@ describe('UI fonts', () => {
   it('keeps the system font as fallback in every stack', () => {
     const style = readFileSync(join(WEB, 'src/style.css'), 'utf8');
     expect(style).toMatch(/--ui-font: 'Inter', system-ui/);
-    expect(style).toMatch(/--ui-font-display: 'Archivo',[^;]*sans-serif;/);
+    expect(style).toMatch(/--ui-font-display: 'Chakra Petch',[^;]*sans-serif;/);
     expect(UI_FONT_STACK.startsWith('Inter, system-ui')).toBe(true);
   });
 
@@ -84,7 +85,7 @@ describe('UI fonts', () => {
     expect(credits).not.toBeNull();
     if (!credits) return;
     const section = creditSections(credits).find((entry) => entry.heading === 'Fonts');
-    expect(section?.lines.map((line) => line.title)).toEqual(['Inter 4.001', 'Archivo 2.001']);
+    expect(section?.lines.map((line) => line.title)).toEqual(['Inter 4.001', 'Chakra Petch 1.000 Bold']);
     expect(section?.lines.every((line) => line.license === 'SIL OFL 1.1')).toBe(true);
     expect(section?.lines.every((line) => line.titleUrl && line.licenseUrl)).toBe(true);
   });
@@ -92,7 +93,7 @@ describe('UI fonts', () => {
   it('ships the licence texts', () => {
     const text = readFileSync(join(WEB, 'public/licenses/fonts.txt'), 'utf8');
     expect(text).toContain('Inter Project Authors');
-    expect(text).toContain('Archivo Project Authors');
+    expect(text).toContain('Chakra Petch Project Authors');
     expect(text).toContain('SIL OPEN FONT LICENSE Version 1.1');
   });
 });

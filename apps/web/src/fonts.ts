@@ -1,11 +1,11 @@
 /**
- * UI type: Inter (body, chips, key caps, numbers) and Archivo (titles, verbs), both SIL OFL 1.1,
+ * UI type: Inter (body, chips, key caps, numbers) and Chakra Petch Bold (titles, verbs), SIL OFL 1.1,
  * self-hosted below the asset base (tools/assets/fonts.json builds the woff2 files). Without
  * the files every stack falls back to the system font, so nothing breaks offline or on a fresh
  * checkout. The intro office keeps its own comic lettering (cinematic/engine/lettering.css).
  */
 
-/** One self-hosted face: a variable font with the axis ranges the pipeline keeps. */
+/** One self-hosted face: a variable font with the axis ranges the pipeline keeps, or a static one. */
 export interface UiFontFace {
   family: string;
   /** Path below the asset base. */
@@ -23,10 +23,10 @@ export const UNICODE_RANGE =
 export const UI_FONTS: readonly UiFontFace[] = [
   { family: 'Inter', file: 'assets/fonts/inter-latin.woff2', weight: '400 800', stretch: '100%' },
   {
-    family: 'Archivo',
-    file: 'assets/fonts/archivo-latin.woff2',
-    weight: '600 900',
-    stretch: '100% 125%',
+    family: 'Chakra Petch',
+    file: 'assets/fonts/chakrapetch-latin.woff2',
+    weight: '700',
+    stretch: '100%',
   },
 ];
 
@@ -67,7 +67,7 @@ export function installUiFonts(doc: Document, assetBase: string): Promise<void> 
   doc.head.append(style);
   const set = doc.fonts as FontFaceSet | undefined;
   if (!set) return Promise.resolve();
-  return Promise.all([set.load("600 16px 'Inter'"), set.load("800 24px 'Archivo'")]).then(
+  return Promise.all([set.load("600 16px 'Inter'"), set.load("700 24px 'Chakra Petch'")]).then(
     () => undefined,
     () => undefined,
   );

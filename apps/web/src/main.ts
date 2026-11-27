@@ -21,7 +21,7 @@ function requireElement<T extends HTMLElement>(id: string): T {
 
 async function start(): Promise<void> {
   const overlay = requireElement<HTMLDivElement>('overlay');
-  // Inter and Archivo, preloaded from the asset base; the system font stands in until then.
+  // Inter and Chakra Petch, preloaded from the asset base; the system font stands in until then.
   const fonts = installUiFonts(document, ASSET_BASE);
   const params = new URLSearchParams(window.location.search);
   const options = parseUrlOptions(window.location.search);

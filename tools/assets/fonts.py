@@ -1,8 +1,8 @@
 """UI fonts: two open-licence faces, cut to Latin and shipped as woff2, listed in fonts.json.
 
-Inter is the UI face (body, chips, key caps, numbers), Archivo the display face (titles,
-verbs). The sources are pinned files of github.com/google/fonts; the game ships a Latin subset
-with only the axis ranges it uses, plus each font's licence text next to it.
+Inter is the UI face (body, chips, key caps, numbers), Chakra Petch Bold the display face
+(titles, verbs). The sources are pinned files of github.com/google/fonts; the game ships a Latin
+subset with only the axis ranges it uses (a static font has none), plus each licence text.
 
     uv run python -m tools.assets.fonts --fetch    download missing sources (pinned sums)
     uv run python -m tools.assets.fonts            build the woff2 files, compare with the pins
@@ -221,12 +221,13 @@ def subset_font(source: bytes, axes: dict[str, list[float]], unicodes: list[int]
     from fontTools.varLib import instancer
 
     font = TTFont(io.BytesIO(source), recalcTimestamp=False)
-    limits = {tag: (lo, hi) if lo != hi else lo for tag, (lo, hi) in axes.items()}
-    font = instancer.instantiateVariableFont(font, limits)
-    # Reload the instanced font: the subsetter cannot work on the instancer's lazy tables.
-    buffer = io.BytesIO()
-    font.save(buffer)
-    font = TTFont(io.BytesIO(buffer.getvalue()), recalcTimestamp=False)
+    if axes:
+        limits = {tag: (lo, hi) if lo != hi else lo for tag, (lo, hi) in axes.items()}
+        font = instancer.instantiateVariableFont(font, limits)
+        # Reload the instanced font: the subsetter cannot work on the instancer's lazy tables.
+        buffer = io.BytesIO()
+        font.save(buffer)
+        font = TTFont(io.BytesIO(buffer.getvalue()), recalcTimestamp=False)
     options = subset.Options()
     options.flavor = "woff2"
     options.layout_features = list(FEATURES)

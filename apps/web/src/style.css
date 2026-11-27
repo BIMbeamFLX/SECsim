@@ -28,15 +28,19 @@
   --ui-fs-l: 16px;
   --ui-fs-xl: 24px;
   /*
-   * Type (src/fonts.ts, tools/assets/fonts.json): Inter for everything you read, Archivo
-   * expanded and heavy for titles and verbs. Both fall back to the system font until loaded.
-   * A display rule sets font-family, then font-weight and font-stretch from these tokens
-   * (after any font shorthand, which resets font-stretch).
+   * Type (src/fonts.ts, tools/assets/fonts.json): Inter for everything you read, Chakra
+   * Petch Bold (squared, techy) for titles and verbs. Both fall back to the system font until
+   * loaded. A display rule sets font-family, then font-weight, font-stretch and letter-spacing
+   * from these tokens (after any font shorthand, which resets font-stretch). Chakra Petch is
+   * narrower and lighter than the old expanded face, so display text gets 8 % more size
+   * (--ui-display-scale, used where a rule sets its size) and a little open tracking.
    */
   --ui-font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --ui-font-display: 'Archivo', 'Arial Black', system-ui, sans-serif;
-  --ui-display-weight: 800;
-  --ui-display-stretch: 125%;
+  --ui-font-display: 'Chakra Petch', 'Arial Black', system-ui, sans-serif;
+  --ui-display-weight: 700;
+  --ui-display-stretch: 100%;
+  --ui-display-tracking: 0.03em;
+  --ui-display-scale: 1.08;
   /* Terminals and wall clocks inside minigames: the system monospace, no shipped file. */
   --ui-font-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
   /* Icon sizes (src/ui/icons.ts): in key caps, in text, on chips, on cards. */

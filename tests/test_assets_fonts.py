@@ -21,7 +21,7 @@ def test_committed_manifest_is_valid_and_pinned() -> None:
     """Two open-licence faces, each with one woff2 and its licence text, all pinned."""
     entries = fonts.load_fonts()
     assert fonts.validate_fonts(entries) == []
-    assert [entry["family"] for entry in entries] == ["Inter", "Archivo"]
+    assert [entry["family"] for entry in entries] == ["Inter", "Chakra Petch"]
     assert {entry["license"] for entry in entries} <= fonts.OPEN_LICENSES
 
 
@@ -106,9 +106,10 @@ def test_client_uses_the_same_unicode_range_and_files() -> None:
 def test_credits_name_each_font_with_its_licence() -> None:
     """Each face is credited with author, SIL OFL 1.1 and the axis ranges it ships."""
     entries = credits.font_entries(fonts.load_fonts())
-    assert [entry["title"] for entry in entries] == ["Inter 4.001", "Archivo 2.001"]
+    assert [entry["title"] for entry in entries] == ["Inter 4.001", "Chakra Petch 1.000 Bold"]
     assert all(entry["kind"] == "font" and entry["license"] == "SIL OFL 1.1" for entry in entries)
-    assert "wdth 100 to 125" in entries[1]["changes"]
+    assert "wght 400 to 800" in entries[0]["changes"]
+    assert "static weight" in entries[1]["changes"]
     committed = credits.json.loads(credits.OUTPUT.read_text(encoding="utf-8"))
     assert [a for a in committed["assets"] if a["kind"] == "font"] == entries
 
