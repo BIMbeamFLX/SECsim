@@ -144,6 +144,15 @@ function catchKey(l: Readonly<Record<string, string>>): string {
   );
 }
 
+function convince(l: Readonly<Record<string, string>>): string {
+  const word = l.sign ?? 'TAXI';
+  const letters = [...word]
+    .map((c, i) => `<text class="hd-ink" x="${84 + i * 24}" y="64">${esc(c)}</text>`)
+    .join('');
+  return '<rect class="hd-hand" x="72" y="40" width="104" height="34" rx="6"/>' + letters +
+    sign(124, 18, word, 'good', 2.1);
+}
+
 const DRAW: Record<DiagramId, (labels: Readonly<Record<string, string>>) => string> = {
   mesh,
   pingpong,
@@ -152,6 +161,7 @@ const DRAW: Record<DiagramId, (labels: Readonly<Record<string, string>>) => stri
   decline,
   seal,
   catch: catchKey,
+  convince,
 };
 
 /** The picture of a card as SVG markup. */

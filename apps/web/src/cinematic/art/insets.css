@@ -213,3 +213,64 @@
   stroke: #2b313d;
   stroke-opacity: 0.55;
 }
+
+/* The note from yo (s23): the seal on top, the words below in the UI face. */
+.ai-sender {
+  position: absolute;
+  top: 3%;
+  left: 0;
+  right: 0;
+  color: #f7931a;
+  font: 700 calc(var(--cin-u, 16px) * 1.1) / 1 var(--ui-font, system-ui, sans-serif);
+  text-align: center;
+}
+
+.ai-seal-top {
+  top: 22%;
+  width: 34%;
+}
+
+.ai-note-long {
+  top: 42%;
+  bottom: 4%;
+  padding: 0 8%;
+  font: 500 calc(var(--cin-u, 16px) * 0.95) / 1.3 var(--ui-font, system-ui, sans-serif);
+  text-align: left;
+}
+
+.ai-note-line + .ai-note-line {
+  margin-top: 0.6em;
+}
+
+/* The note on the scooter seat (s24): paper, a hand, a green stain. */
+.ai-seatnote {
+  background: #d9cfb8;
+}
+
+.ai-paper {
+  position: absolute;
+  inset: 7% 8%;
+  padding: 10% 9%;
+  background: #f4f0e6;
+  box-shadow: 0 0 0 2px #141414, 4px 5px 0 rgb(20 20 20 / 30%);
+  transform: rotate(-2deg);
+}
+
+.ai-hand {
+  color: #1d2a33;
+  font: 400 calc(var(--cin-u, 16px) * 1.15) / 1.25 var(--cin-font-balloon, cursive);
+}
+
+.ai-hand + .ai-hand {
+  margin-top: 0.7em;
+}
+
+.ai-stain {
+  position: absolute;
+  right: 9%;
+  bottom: 8%;
+  width: 14%;
+  aspect-ratio: 1;
+  border-radius: 46% 54% 50% 50%;
+  background: rgb(40 140 70 / 70%);
+}

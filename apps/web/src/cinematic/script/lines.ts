@@ -702,7 +702,11 @@ export const LINES = [
     text: 'Deck?',
     note: 's19b See you on deck: thought balloon.' },
 
-  // ===== Chapter 7 · PICKUP ========================================
+  // ===== Chapter 7 · ARRIVAL (arrival v3, docs/ARRIVAL-V3.md 3.1) ==========================
+  // Nobody picks the player up (Felix 2026-11-27): a sign with the seal that nobody holds, a
+  // note from yo, the swap at Dona Graça's kiosk (its words live in src/wallet/lines.data.ts),
+  // the scooter with a note on the seat, the coast road alone. Gigi's pickup lines moved to the
+  // Monday Walk and Tuesday's antenna run (ARRIVAL-V3.md 6.4).
 
   // s20 · Unclaimed
   { key: 'arrival.s20.sign.arrivals', type: 'sign', speaker: null, mode: 'glance',
@@ -735,131 +739,114 @@ export const LINES = [
     text: 'FSSSH',
     note: 's21 Doors: sound word drawn in the picture.' },
   { key: 'arrival.s21.cap', type: 'caption', speaker: null,
-    text: 'Madeira, 17:30. Nobody asks about the 5 pm.',
-    note: 's21 Doors: narrator box.' },
+    text: 'Sunday. Madeira, 17:30. Nobody asks about the 5 pm.',
+    note: 's21 Doors: narrator box; the day first (ARRIVAL-V3.md A2, D4: arrival on Sunday).' },
 
-  // s22 · The sign
+  // s22 · Nobody waits
   { key: 'arrival.s22.crate', type: 'sign', speaker: null, mode: 'glance',
     text: 'FOR LATER',
-    note: 's22 The sign: text on a prop, read at a glance.' },
+    note: 's22 Nobody waits: text on a prop, read at a glance.' },
   { key: 'arrival.s22.espresso', type: 'sign', speaker: null, mode: 'glance',
     text: 'ESPRESSO ON BOARD',
-    note: 's22 The sign: text on a prop, read at a glance.' },
+    note: 's22 Nobody waits: text on a prop, read at a glance.' },
   { key: 'arrival.s22.node', type: 'sign', speaker: null, mode: 'glance',
     text: 'node · 87 % synced',
-    note: 's22 The sign: text on a prop, read at a glance. GAME-DESIGN.md gag marked [F]: needs '
-          + "Felix's review." },
-  { key: 'arrival.s22.welcome', type: 'balloon', speaker: 'GIGI',
-    text: 'GM.',
-    note: 's22 The sign: speech balloon. Felix (2026-11-26): Gigi greets with GM first.' },
-  { key: 'arrival.s22.seal', type: 'balloon', speaker: 'GIGI',
-    text: 'Follow the white rabbit. The rabbit hole is deep.',
-    note: 's22 The sign: speech balloon. Variant after a skip of chapter 4 is not needed: the '
-          + "default result of mg4 also delivers 'gm'." },
+    note: 's22 Nobody waits: text on a prop, read at a glance. GAME-DESIGN.md gag marked [F]: '
+          + "needs Felix's review." },
+  { key: 'arrival.s22.bus', type: 'sign', speaker: null, mode: 'glance',
+    text: 'ALL OF MADEIRA · 4 H',
+    note: 's22 Nobody waits: the band on the tour bus (invented operator).' },
+  { key: 'arrival.s22.guide', type: 'balloon', speaker: 'GUIDE',
+    text: 'All of Madeira. Four hours. Go.',
+    note: 's22 Nobody waits: a tour guide (invented extra) herds a cruise group into the bus. '
+          + 'Tourist behaviour cliche (D13), never a nationality.' },
+  { key: 'arrival.s22.nobody', type: 'caption', speaker: null,
+    text: 'Nobody waits. Only a sign with your seal.',
+    note: 's22 Nobody waits: narrator box. The sign leans on the trailer; nobody holds it.' },
   { key: 'arrival.s22.sfx', type: 'sfx', speaker: null, mode: 'glance',
     text: 'KLING',
-    note: 's22 The sign: sound word drawn in the picture.' },
+    note: 's22 Nobody waits: sound word drawn in the picture.' },
 
-  // s23 · Essentials
-  { key: 'arrival.s23.cables', type: 'balloon', speaker: 'GIGI',
-    text: "Fourteen cables? You'll fit right in.",
-    note: 's23 Essentials: speech balloon.' },
-  { key: 'arrival.s23.essentials', type: 'balloon', speaker: 'GIGI',
-    text: 'Essentials first. Antennas are for later.',
-    note: 's23 Essentials: speech balloon.' },
-  { key: 'arrival.s23.ship', type: 'balloon', speaker: 'GIGI',
-    text: 'Friday is Demo Day. Ship something.',
-    note: 's23 Essentials: speech balloon.' },
+  // s23 · The note
+  { key: 'arrival.s23.sfx', type: 'sfx', speaker: null, mode: 'glance',
+    text: 'BZZZT',
+    note: 's23 The note: sound word drawn in the picture.' },
+  { key: 'arrival.s23.note', type: 'phone', speaker: null,
+    text: 'gm. Nobody picks you up. Pirates find their own way.',
+    note: 's23 The note: phone screen text, from yo, with the sender seal (ARRIVAL-V3.md 3.5).' },
+  { key: 'arrival.s23.note2', type: 'phone', speaker: null,
+    text: "Swap at the kiosk. Nobody here takes that card. Scooter's outside. Same seal.",
+    note: 's23 The note: second paragraph of the phone note (ARRIVAL-V3.md 3.5).' },
+  { key: 'arrival.s23.kiosk', type: 'sign', speaker: null, mode: 'glance',
+    text: 'SATS · STAMPS · SIM CARDS',
+    note: "s23 The note: the board on Dona Graça's kiosk (invented local business)." },
+  { key: 'arrival.s23.same', type: 'caption', speaker: null,
+    text: 'Same seal. No name.',
+    note: 's23 The note: narrator box, the callback to the invitation.' },
 
-  // mg5 · CATCH! (play)
-  { key: 'mg5.pre', type: 'balloon', speaker: 'GIGI', mode: 'pre',
-    text: 'You drive. I navigate.',
-    note: "mg5 CATCH! (play): speech balloon. Existing line. 'Never hand your keys to anyone. "
-          + "Except now.' stays at the flat key in the game (objectives/data.ts, move-in), so it "
-          + 'is not used twice.' },
-  { key: 'mg5.verb', type: 'verb', speaker: null, mode: 'glance',
-    text: 'CATCH!',
-    note: 'mg5 CATCH! (play): minigame verb in sound-word lettering.' },
-  { key: 'mg5.sfx.hit', type: 'sfx', speaker: null, mode: 'glance',
-    text: 'SNAP!',
-    note: 'mg5 CATCH! (play): sound word drawn in the picture.' },
-  { key: 'mg5.sfx.miss', type: 'sfx', speaker: null, mode: 'glance',
-    text: 'PLINK',
-    note: 'mg5 CATCH! (play): sound word drawn in the picture.' },
-  { key: 'mg5.miss', type: 'balloon', speaker: 'GIGI', mode: 'play',
-    text: 'Self-custody takes practice.',
-    note: 'mg5 CATCH! (play): speech balloon. Only after a miss, while the key is fished out of '
-          + 'the cup; the window closes >= 2.6 s before the shot ends.' },
+  // s24 · The scooter
+  { key: 'arrival.s24.seat', type: 'napkin', speaker: null,
+    text: 'Yours for six weeks. Orange, like everything good.',
+    note: 's24 The scooter: the note on the seat, unsigned, a green ink stain (ARRIVAL-V3.md '
+          + '3.5) [F].' },
+  { key: 'arrival.s24.seat2', type: 'napkin', speaker: null,
+    text: 'Trailer is for antennas. Not for people. Mostly.',
+    note: 's24 The scooter: second line of the seat note.' },
+  { key: 'arrival.s24.keys', type: 'caption', speaker: null,
+    text: 'Key in the ignition. Of course.',
+    note: 's24 The scooter: narrator box; the pickup gag of s20 ("of course") comes back.' },
 
-  // mg5r · CATCH! (result)
-  { key: 'mg5.result.fob', type: 'caption', speaker: null,
-    text: 'No hands. Island time.',
-    note: 'mg5r CATCH! (result): narrator box.' },
-  { key: 'arrival.s24.navigator', type: 'balloon', speaker: 'GIGI',
-    text: "I'm a terrible navigator.",
-    note: 'mg5r CATCH! (result): speech balloon.' },
-
-  // s25a · The other left
+  // s25a · Alone
   { key: 'arrival.s25a.sfx', type: 'sfx', speaker: null, mode: 'glance',
     text: 'VRRRM',
-    note: 's25a The other left: sound word drawn in the picture.' },
-  { key: 'arrival.s25a.left', type: 'balloon', speaker: 'GIGI',
-    text: 'Left. No. The other left.',
-    note: 's25a The other left: speech balloon.' },
-  { key: 'arrival.s25a.maps', type: 'balloon', speaker: 'GIGI',
-    text: 'That is why we have maps.',
-    note: "s25a The other left: speech balloon. Unexplained nod to the 'Maps' weeks "
-          + '(GAME-DESIGN.md §3); [F].' },
+    note: 's25a Alone: sound word drawn in the picture.' },
+  { key: 'arrival.s25a.alone', type: 'caption', speaker: null,
+    text: 'No driver. No guide. One orange scooter.',
+    note: 's25a Alone: narrator box. The player rides alone (D5).' },
 
-  // s25b · Arguing
-  { key: 'arrival.s25b.arguing', type: 'balloon', speaker: 'GIGI',
-    text: 'Last one in. The others are already arguing.',
-    note: 's25b Arguing: speech balloon.' },
-
-  // s25c · Much later
-  { key: 'arrival.s25c.sfx', type: 'sfx', speaker: null, mode: 'glance',
-    text: 'BONK — CLATTER',
-    note: 's25b/s25c Much later: sound word at the bump, where the antenna jumps out of the '
-          + 'crate (the side panel s25b); s25c shows it lying on the road in an insert.' },
-  { key: 'arrival.s25c.later', type: 'balloon', speaker: 'GIGI',
-    text: 'That one was for much later.',
-    note: 's25c Much later: speech balloon.' },
-  { key: 'arrival.s25c.priorities', type: 'balloon', speaker: 'GIGI',
-    text: 'Priorities.',
-    note: 's25c Much later: speech balloon. GAME-DESIGN.md node gag [F].' },
+  // s25c · The tunnel
+  { key: 'arrival.s25c.tunnel', type: 'caption', speaker: null,
+    text: 'Pirates find their own way. This one finds a tunnel.',
+    note: 's25c The tunnel: narrator box, the callback to the note.' },
 
   // s26 · Time is life
   { key: 'arrival.s26.sfx', type: 'sfx', speaker: null, mode: 'glance',
     text: 'FWOOSH',
     note: 's26 Time is life: sound word drawn in the picture.' },
 
-  // s26b · Same seal
-  { key: 'arrival.s26b.sfx', type: 'sfx', speaker: null, mode: 'glance',
-    text: 'BZZZT',
-    note: 's26b Same seal: sound word drawn in the picture.' },
-  { key: 'arrival.s26b.note', type: 'phone', speaker: null,
-    text: 'gm',
-    note: 's26b Same seal: phone screen text.' },
-  { key: 'arrival.s26b.same', type: 'caption', speaker: null,
-    text: 'Same seal. No name.',
-    note: 's26b Same seal: narrator box.' },
+  // s26b · Six weeks
   { key: 'arrival.s26b.cohort', type: 'caption', speaker: null,
     text: 'Six weeks. Twenty-one builders. One pirate ship.',
-    note: 's26b Same seal: narrator box.' },
+    note: 's26b Six weeks: narrator box.' },
 
   // s27 · Handover
-  { key: 'arrival.s27.flat', type: 'subtitle', speaker: 'GIGI',
-    text: 'Flat is up in the old town. Mind the trailer.',
-    note: 's27 Handover: game subtitle after the handover.' },
   { key: 'arrival.s27.hint', type: 'hint', speaker: null, mode: 'glance',
     text: 'W A S D to ride',
     note: 's27 Handover: gameplay hint.' },
   { key: 'arrival.s27.goal', type: 'sign', speaker: null, mode: 'glance',
     text: 'Your flat',
     note: 's27 Handover: name on the goal beacon over the flat (the game draws it).' },
-  { key: 'arrival.s27.blocker', type: 'subtitle', speaker: 'GIGI',
+  { key: 'arrival.s27.blocker', type: 'subtitle', speaker: 'YOU',
     text: 'The flat is the other way. The arrow knows.',
-    note: 'After the handover: Gigi, when the player rides away from the bay (soft blocker).' },
+    note: 'After the handover: the player, when riding away from the bay (soft blocker).' },
+
+  // ===== CATCH! (re-homed to the flat door, ARRIVAL-V3.md B2) ================================
+  // Drawn by the CATCH! view (minigames/catch-view.ts); Franchovy tosses the fob from the balcony.
+  { key: 'mg5.verb', type: 'verb', speaker: null, mode: 'glance',
+    text: 'CATCH!',
+    note: 'CATCH! (play): minigame verb in sound-word lettering.' },
+  { key: 'mg5.sfx.hit', type: 'sfx', speaker: null, mode: 'glance',
+    text: 'SNAP!',
+    note: 'CATCH! (play): sound word drawn in the picture.' },
+  { key: 'mg5.sfx.miss', type: 'sfx', speaker: null, mode: 'glance',
+    text: 'PLINK',
+    note: 'CATCH! (play): sound word drawn in the picture.' },
+  { key: 'mg5.miss', type: 'balloon', speaker: 'FRANCHOVY', mode: 'play',
+    text: 'Self-custody takes practice.',
+    note: "CATCH! (play): Franchovy's line after a miss (moved from Gigi, ARRIVAL-V3.md 6.4)." },
+  { key: 'mg5.result.fob', type: 'caption', speaker: null,
+    text: 'No hands. Island time.',
+    note: 'CATCH! (result): narrator box over the fob, a watch without hands.' },
 
   // ===== Holds of the world shots ============================================================
   { key: 'hold.tunnel', type: 'hold', speaker: null, mode: 'glance',

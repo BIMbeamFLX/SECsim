@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { TAXI, TAXI_LINES } from '../src/taxi/data';
+import { TAXI, TAXI_LINES, TAXI_UI } from '../src/taxi/data';
 import {
   createRide,
   type DestinationInput,
   parseTaxiSave,
+  pickerKeys,
   refusal,
   type TaxiPlace,
   taxiDestinations,
@@ -74,9 +75,9 @@ describe('what the taxi knows', () => {
     expect(visit(save, [FLAT, COWORK], { x: 10, z: 890 }, TAXI.visitM)).toBe(false);
     expect(save.known).toEqual([3]);
     const back = parseTaxiSave(JSON.stringify({ ...save, rides: 2 }));
-    expect(back).toEqual({ known: [3], rides: 2 });
-    expect(parseTaxiSave('{"known":[1,1,"x"],"rides":-3}')).toEqual({ known: [1], rides: 0 });
-    expect(parseTaxiSave('nope')).toEqual({ known: [], rides: 0 });
+    expect(back).toEqual({ known: [3], rides: 2, talked: false, paid: 0 });
+    expect(parseTaxiSave('{"known":[1,1,"x"],"rides":-3}')).toEqual({ known: [1], rides: 0, talked: false, paid: 0 });
+    expect(parseTaxiSave('nope')).toEqual({ known: [], rides: 0, talked: false, paid: 0 });
   });
 
   it('refuses with a reason: locked first, then busy, scooter, stairs, nowhere', () => {
@@ -167,5 +168,15 @@ describe('the taxi model and its hooks', () => {
       .filter((line) => /\btaxi\.(update|prompt|active|dispose|debug)\b/.test(line));
     expect(calls.length).toBeGreaterThan(4);
     for (const line of calls) expect(line, line).toContain('// flow hook');
+  });
+});
+
+describe('taxi picker keys', () => {
+  it('shows only the number keys that pick a place', () => {
+    expect(pickerKeys(1)).toBe('1');
+    expect(pickerKeys(3)).toBe('1–3');
+    expect(pickerKeys(0)).toBe('');
+    expect(TAXI_UI.keys).toContain('{keys}');
+    expect(TAXI_UI.keys.replace('{keys}', pickerKeys(1))).toBe('1 · pick   Esc · cancel');
   });
 });

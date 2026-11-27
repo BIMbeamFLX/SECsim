@@ -66,6 +66,7 @@ import {
   createCoastKit,
 } from './harbour/coastKit';
 import { BOAT_PROPS, BoatFleet, extendBoatMaterial } from './harbour/fleet';
+import { createShipAccess } from './harbour/boarding';
 import { createFlag, disposeFlag } from './harbour/flag';
 import { loadKit } from './harbour/kit';
 import {
@@ -323,6 +324,7 @@ export function createHarbourLayer(): Layer {
   let hull: { collider: RAPIER.Collider; physics: PhysicsWorld } | null = null;
   let shipSwell = 1;
   let shipYaw = 0;
+  let boarding: ReturnType<typeof createShipAccess> = null;
   let shipGain: number = SHIP_SWELL_GAIN.anchored;
   let flag: Mesh | null = null;
   let fleets: BoatFleet[] = [];
@@ -786,7 +788,9 @@ export function createHarbourLayer(): Layer {
         if (berth) keepClear.push(...berthDiscs(berth, shape));
         else keepClear.push({ x: place.x, z: place.z, radius: SHIP.swingRadiusM });
         const { rapier, world } = ctx.physics;
-        const desc = rapier.ColliderDesc.convexHull(shipHullPoints(shape));
+        boarding = berth && shipAsset ? createShipAccess(berth, sea, index, ctx.physics, shipAsset.lods[1]) : null;
+        if (boarding) ship.add(boarding.mesh);
+        const desc = boarding ? null : rapier.ColliderDesc.convexHull(shipHullPoints(shape));
         if (desc) {
           desc.setTranslation(place.x, sea, place.z);
           desc.setRotation({ x: 0, y: Math.sin(shipYaw / 2), z: 0, w: Math.cos(shipYaw / 2) });
@@ -853,6 +857,7 @@ export function createHarbourLayer(): Layer {
           fine.visible = near;
           coarse.visible = !near;
         }
+        if (boarding) return; // A ship secured to its boarding gangway stays on the deck collider.
         const slope = waveSlopeAt(x, z, t, FLOAT_WAVE_COUNT);
         const cos = Math.cos(shipYaw);
         const sin = Math.sin(shipYaw);
@@ -875,6 +880,8 @@ export function createHarbourLayer(): Layer {
       coast = null;
       armourMeshes.length = 0;
       quaySolid = null;
+      boarding?.release();
+      boarding = null;
       if (ship) disposeShip(ship);
       ship = null;
       if (hull) hull.physics.world.removeCollider(hull.collider, false);

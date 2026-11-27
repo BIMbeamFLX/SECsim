@@ -34,6 +34,7 @@ import { createFlx, type Flx, type FlxShot } from './npc/flx'; // flx600 hook
 import { FLX } from './npc/flx.data';
 import { createNpcSystem, type NpcInfo } from './npc/system';
 import { createStory, type Story } from './objectives';
+import { headingAlongView } from './objectives/logic';
 import { GUARD, OBJECTIVES } from './objectives/data'; // flow hook
 import { easeYaw, viewYawAwayFrom } from './objectives/logic';
 import { createPhysicsWorld, initRapier } from './physics/world';
@@ -78,6 +79,10 @@ import { setBuildingLayers } from './render/slices';
 import { textures } from './render/textures';
 import { createTalks, type TalksDebugApi, talkParam } from './talks'; // talks hook
 import { createTaxi, type TaxiDebugApi } from './taxi'; // flow hook
+import { createWallet, type WalletDebugApi } from './wallet'; // wallet hook
+import { dayTally } from './wallet/logic'; // flat hook
+import { PRICES } from './wallet/prices.data'; // taxi talk hook
+import { createFlat, type FlatDebugApi } from './flat'; // flat hook
 import { LOCKIN_REWARD } from './lockin'; // flow hook
 import { PINGPONG_REWARD } from './minigames'; // flow hook
 import { MAPSKY_NPC } from './talks/mapsky.data'; // talks hook
@@ -255,6 +260,10 @@ export interface Game {
   readonly navigation: Navigation;
   /** The taxi (src/taxi): state(), call(), choose(i), skip(), know(nr). */
   readonly taxi: TaxiDebugApi; // flow hook
+  /** The wallet (src/wallet): state(), show(), openSwap(via), press(), pay(what, sats). */
+  readonly wallet: WalletDebugApi; // wallet hook
+  /** Sunday evening at the flat (src/flat): CATCH! and the sleep card. */
+  readonly flat: FlatDebugApi; // flat hook
   getState(): GameState;
   /** Main pass triangles and draw calls per layer by distance from the camera (slow). */
   distanceStats(bandsM?: readonly number[], objects?: number): Record<string, DistanceStats>;
@@ -529,6 +538,8 @@ export async function createGame(
       minigames.active ||
       lockin.active ||
       taxi.active || // flow hook
+      wallet.active || // wallet hook
+      flat.active || // flat hook
       talks.active || // talks hook
       bench.active || // bench hook
       howtoOpen(),
@@ -677,6 +688,9 @@ export async function createGame(
     // the guard and the reroute agree on where the goal is.
     guardVoice: (speaker, text) => navigation.storyLine(speaker, text),
     respawnAt: (id, beforeM) => navigation.pointBefore(id, beforeM),
+    // flat hook: the sleep card and a reload on Sunday evening at the flat door.
+    act: (action) => flat.act(action), // flat hook
+    placePlayer: (x, z, yaw) => placeOnFoot(x, z, yaw),
   });
   // Route to the goal along the streets, the chevron and route line, Gigi calling the turns.
   // Built before the shader warm-up, so its two programs link with the scene.
@@ -711,6 +725,10 @@ export async function createGame(
     setLabelsHidden: (hidden) => {
       markersHidden = hidden;
       showMarkers();
+    },
+    // wallet hook: the swap at the kiosk is booked at the handover (played or skipped).
+    onPlay: () => {
+      wallet.arrive('sunday');
     },
     onError: warn,
   });
@@ -797,6 +815,7 @@ export async function createGame(
       talks.active ||
       bench.active || // bench hook
       taxi.active || // flow hook
+      wallet.active || // wallet hook
       meshHeld || // flow hook: no card, tour or keys before free time
       hud.menuOpen ||
       howtoOpen(),
@@ -843,6 +862,8 @@ export async function createGame(
       lockin.active ||
       talks.active ||
       bench.active || // bench hook
+      wallet.active || // wallet hook
+      flat.active || // flat hook
       hud.menuOpen ||
       howtoOpen() ||
       story.scripted(),
@@ -858,6 +879,74 @@ export async function createGame(
     notice: (text) => story.arrival.hint(text, 3.5),
     // flow hook: pull up and drive off along the navigation's scooter streets.
     route: (from, to) => findRoute(navigation.graph, { from, to, mode: 'ride' })?.points ?? null,
+    // taxi talk hook: CONVINCE! before the first ride, then fares in sats from the wallet.
+    fareSats: PRICES.taxiBay.value,
+    feeSats: PRICES.lightningFee.value,
+    pay: (sats) => wallet.pay('taxi', sats),
+    howto: (done) => {
+      if (!howtoNeeded('convince')) return false;
+      return openHowtoCard('convince', { container: hudContainer, onClose: () => done() });
+    },
+    toast: (title, note) => story.toast(title, note),
+  });
+  /** ?talk=1 opens CONVINCE! on the first free frame (taxi talk hook). */
+  let pendingConvince = new URLSearchParams(window.location.search).get('talk') === '1';
+  // wallet hook: the euro and sats strip and the swap overlay (src/wallet); ?wallet=1 shows the
+  // strip, ?swap=kiosk|phone opens the swap on the first free frame.
+  const wallet = createWallet({
+    container: hudContainer,
+    search: window.location.search,
+    // flat hook: the day card counts by the story's day.
+    day: () => story.day(),
+    blocked: () =>
+      cinematic !== null ||
+      minigames.active ||
+      lockin.active ||
+      talks.active ||
+      bench.active ||
+      taxi.active || // flow hook
+      hud.menuOpen ||
+      howtoOpen(),
+  });
+  /** flat hook: put the player on foot at (x, z), the camera at yaw. */
+  function placeOnFoot(x: number, z: number, yaw: number): void {
+    if (vehicles.riding) vehicles.toggle();
+    if (!player.teleport(x, z)) return;
+    rig.setView({ yaw });
+    navigation.jumped();
+  }
+  const handAt = new Vector3(); // flat hook
+  // flat hook: CATCH! at the door, the dinner table and the sleep card (src/flat).
+  const flat = createFlat({
+    scene,
+    container: hudContainer,
+    door: story.door,
+    heightAt: ctx.heightAt,
+    objective: () => story.objective()?.id ?? null,
+    blocked: () =>
+      cinematic !== null ||
+      vehicles.riding ||
+      story.scripted() ||
+      minigames.active ||
+      taxi.active || // flow hook
+      wallet.active || // wallet hook
+      hud.menuOpen ||
+      howtoOpen(),
+    day: () => story.day(),
+    tally: (day) => dayTally(wallet.state, day),
+    setTime: (hours) => game.setTime(hours),
+    placePlayer: (x, z, yaw) => placeOnFoot(x, z, yaw),
+    hand: () => {
+      const at = subject();
+      handAt.set(at.x, at.y + 1.05, at.z).project(camera);
+      if (handAt.z > 1) return null;
+      const box = hudContainer.getBoundingClientRect();
+      return { x: ((handAt.x + 1) / 2) * box.width, y: ((1 - handAt.y) / 2) * box.height };
+    },
+    say: (speaker, text) => story.arrival.say(speaker, text),
+    caught: () => {
+      story.complete('catch-key');
+    },
   });
   /** flow hook: Backspace takes "back on track" while the story offers it. */
   let respawnQueued = false;
@@ -891,8 +980,12 @@ export async function createGame(
   function updateGuard(dt: number, looking: boolean): void {
     const lost = story.lost();
     if (respawnQueued && lost) {
-      const moved = vehicles.riding ? vehicles.teleportRider(lost.x, lost.z) : player.teleport(
-        lost.x, lost.z);
+      // The camera yaw looks along the route (forward = -sin, -cos); the scooter faces it too,
+      // so "back on track" never lands the rider facing the way he came.
+      const heading = headingAlongView(lost.yaw);
+      const moved = vehicles.riding
+        ? vehicles.teleportRider(lost.x, lost.z, heading)
+        : player.teleport(lost.x, lost.z);
       if (moved) {
         rig.setView({ yaw: lost.yaw });
         story.respawned();
@@ -1293,6 +1386,7 @@ export async function createGame(
       !minigames.active &&
       !lockin.active &&
       !talks.active &&
+      !wallet.active && // wallet hook: E belongs to the swap overlay
       !vehicles.riding
     ) {
       // Before the first play of a game its how-to card: E opens the card, the card the game.
@@ -1316,6 +1410,9 @@ export async function createGame(
       }
     }
     // talks hook: ?talk= waits for the first frame without the intro.
+    if (pendingConvince && !cinematic && !story.scripted()) {
+      pendingConvince = !taxi.debug.talk(); // taxi talk hook
+    }
     if (pendingTalk && !cinematic) {
       talks.debug.start(pendingTalk);
       pendingTalk = null;
@@ -1325,14 +1422,18 @@ export async function createGame(
     const busy =
       !cinematic &&
       // bench hook: first, so its crawl keeps ticking while a match is played.
-      (bench.update(dt, subject(), raw.interact, vehicles.riding) ||
+      (        bench.update(dt, subject(), raw.interact, vehicles.riding) ||
+        flat.update(dt, raw.interact) || // flat hook
+        wallet.update(dt, raw.interact) || // wallet hook
         taxi.update(dt, subject(), raw.interact) || // flow hook
         minigames.update(dt, subject(), storyInteract, vehicles.riding, vehicles.nearestScooterM()) ||
         lockin.update(dt, subject(), raw.interact, vehicles.riding) ||
         talks.update(dt, subject(), raw.interact, vehicles.riding)); // talks hook
     // The shelf toast and badge would cover the lock-in and its Friday show; hold them.
     shelf.setHeld(lockin.active || talks.active); // talks hook
-    const state = cinematic || busy ? IDLE_INPUT : raw;
+    // flat hook: E at the bed ends Sunday; it never mounts the scooter parked at the door.
+    const used = !cinematic && !busy && raw.interact && !vehicles.riding && story.use();
+    const state = cinematic || busy || used ? IDLE_INPUT : raw;
     vehicles.setKeysEnabled(!cinematic && !busy);
     rig.applyInput(state.lookX, state.lookY, state.zoom);
     if (state.interact) vehicles.toggle();
@@ -1425,12 +1526,15 @@ export async function createGame(
       seaLevel: data.meta.sea_level_m,
       vehicleKmh: vehicleHud.kmh,
       // One prompt line: what E does here, then whom T talks to (nobody while a beat plays).
-      prompt: joinHints(
+      // wallet hook: the swap overlay has its own keys; no world prompt under it.
+      // flat hook: CATCH! and the sleep card show their own keys.
+      prompt: wallet.active || flat.active ? null : joinHints( // flat hook
         // mesh hook: last, so it never takes the line from the scooter or the story.
         (story.scripted() ? null : minigames.prompt()) ?? // flow hook
           lockin.prompt() ??
           talks.prompt() ?? // talks hook
           bench.prompt() ?? // bench hook
+          story.usePrompt() ?? // flat hook: "E: go to bed" before "E: ride"
           taxi.prompt() ?? // flow hook
           vehicleHud.prompt ??
           story.prompt() ??
@@ -1438,7 +1542,8 @@ export async function createGame(
         story.talkHint(npcs.hint()),
       ),
       // The antenna game's guided run points the goal chip at its step first.
-      objective: (meshHeld ? null : mesh.objective()) ?? routedObjective(), // flow hook
+      // flat hook: while a beat plays the chip already shows the next step (never empty).
+      objective: (meshHeld ? null : mesh.objective()) ?? routedObjective() ?? story.upcoming(),
       heading: rig.forward(),
     });
     requestAnimationFrame(frame);
@@ -1490,6 +1595,8 @@ export async function createGame(
     bench: bench.debug, // bench hook
     navigation,
     taxi: taxi.debug, // flow hook
+    wallet: wallet.debug, // wallet hook
+    flat: flat.debug, // flat hook
     cinematicHost: () => cinematicHost,
     distanceStats,
     getState(): GameState {
@@ -1600,6 +1707,8 @@ export async function createGame(
       lockin.dispose();
       talks.dispose(); // talks hook
       taxi.dispose(); // flow hook
+      wallet.dispose(); // wallet hook
+      flat.dispose(); // flat hook
       window.removeEventListener('keydown', onRespawnKey); // flow hook
       mesh.dispose(); // mesh hook
       bench.dispose(); // bench hook

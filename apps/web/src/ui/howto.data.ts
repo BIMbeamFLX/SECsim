@@ -17,7 +17,8 @@ export type HowtoId =
   | 'decline'
   | 'catch'
   | 'seal'
-  | 'bench';
+  | 'bench'
+  | 'convince';
 
 /** Which tiny picture of the core idea the card draws (ui/howto-diagrams.ts). */
 export type DiagramId = HowtoId;
@@ -64,6 +65,7 @@ export const HOWTO_IDS: readonly HowtoId[] = [
   'decline',
   'seal',
   'catch',
+  'convince',
 ];
 
 export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
@@ -95,11 +97,11 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
   },
   pingpong: {
     title: 'Table tennis with Pablo',
-    where: 'The table in the cowork courtyard',
+    where: 'The folding table at the Câmara de Lobos barbecue (later: the cowork courtyard)',
     icon: 'spark',
-    goal: 'Win to 7 (by two) by making Pablo miss. Mandatory, obviously.',
+    goal: 'First match: first to 3, win by 2. Later matches go to 7. Mandatory, obviously.',
     steps: [
-      { keys: ['1', '2', '3'], text: 'Pick how hard Pablo plays: chill, cohort or Demo Day.' },
+      { keys: ['1', '2', '3'], text: 'Rematches only: pick how hard Pablo plays (chill, cohort, Demo Day).' },
       { keys: ['Space'], text: 'Serve. Wait too long and you serve anyway.' },
       {
         keys: ['A', 'D'],
@@ -216,6 +218,25 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
     ],
     wired: true,
     intro: true,
+  },
+  convince: {
+    title: 'CONVINCE!',
+    where: 'The taxi rank, Monday',
+    icon: 'scooter',
+    goal: 'He takes card or cash. Talk him into sats.',
+    steps: [
+      { keys: [], text: 'Senhor Tó has three objections. Each one comes with three answers.' },
+      { keys: ['1', '2', '3'], text: 'Pick an answer. Everyday words light two letters of his TAXI sign.' },
+      { keys: ['Esc'], text: 'Or point at the sticker on his rear window. He says yes in the end.' },
+    ],
+    idea: 'Money that arrives whole, now, person to person.',
+    diagram: { sign: 'TAXI' },
+    controls: [
+      { keys: ['1', '2', '3'], label: 'Answer' },
+      { keys: ['Esc'], label: 'Point at the sticker' },
+      { keys: ['Space'], label: 'Next line' },
+    ],
+    wired: true,
   },
 };
 

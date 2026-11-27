@@ -83,7 +83,7 @@ export function welcomePlan(losses: number): WelcomePlan {
 /** Note on the result card of a welcome match. */
 export function welcomeNote(won: boolean, plan: WelcomePlan, lossesAfter: number): string {
   if (won && plan.lgtm) return 'LGTM won it. LGTM says it is yours. LGTM is often wrong.';
-  if (won) return 'Pablo: "You are in. Winners take taxis." P calls one.';
+  if (won) return 'Pablo: "You are in. Now eat." E at the grill, P for the taxi home.';
   if (lossesAfter >= WELCOME.lgtmAfter) return 'BrainOrb: "LGTM can do this." Space lets it try.';
   if (lossesAfter >= WELCOME.coffeeAfter) return 'Pablo switches to his coffee hand. Space.';
   return 'Space for the rematch. Pablo is already serving.';

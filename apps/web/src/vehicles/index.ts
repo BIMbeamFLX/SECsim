@@ -149,7 +149,7 @@ export interface Vehicles {
    */
   toggle(): boolean;
   /** Move the ridden scooter and its rider near (x, z); false on foot or without a free spot. */
-  teleportRider(x: number, z: number): boolean;
+  teleportRider(x: number, z: number, heading?: number): boolean;
   /** Seat the player on a scooter at (x, z) facing heading; mounts the nearest one first. */
   placeRider(x: number, z: number, heading: number): boolean;
   /**
@@ -866,8 +866,8 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
       braking = true;
       return true;
     },
-    teleportRider(x: number, z: number): boolean {
-      return ridden !== null && debug.teleportTo(x, z);
+    teleportRider(x: number, z: number, heading?: number): boolean {
+      return ridden !== null && debug.teleportTo(x, z, heading);
     },
     placeRider(x: number, z: number, heading: number): boolean {
       if (!ridden) mount(nearestScooter());

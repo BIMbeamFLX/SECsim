@@ -59,11 +59,10 @@ export const DRIVER = 'Senhor Tó';
 
 /** Lines of the taxi; the driver's are fiction, no likeness. */
 export const TAXI_LINES = {
-  /** The first ride: Gigi pays. */
-  first: {
-    speaker: DRIVER,
-    text: 'First ride is free. Second too, if you explain Bitcoin in one sentence. Nobody has.',
-  },
+  /** The first ride paid in sats, right after CONVINCE! (docs/ARRIVAL-V3.md C3). */
+  first: { speaker: DRIVER, text: "That's it? No 'card not read'? No Thursday?" },
+  /** At the drop of that first ride. */
+  unlocked: { speaker: DRIVER, text: "Taxi: P. Sats only. Don't tell my cousin." },
   /** Later rides, one per ride in turn. */
   rides: [
     { speaker: DRIVER, text: 'Cohort? You all ask me to verify the route. I am the route.' },
@@ -75,7 +74,7 @@ export const TAXI_LINES = {
   /** Why there is no ride right now. */
   riding: 'Taxis do not take scooters. Get off first (E).',
   noRoad: "Walk to the street. Taxis don't do stairs.",
-  locked: 'No taxi yet. Gigi has the number. Get to your flat first.',
+  locked: 'Taxis start Monday. Tonight the flat is the whole island.',
   busy: 'Not now.',
   nowhere: 'You know nowhere yet. Explore a bit, then call.',
 } as const;
@@ -85,7 +84,8 @@ export const TAXI_UI = {
   title: 'Taxi · where to?',
   goalTag: 'Goal',
   homeTag: 'Home',
-  keys: '1–7 · pick   Esc · cancel',
+  /** {keys} is "1" or "1–3": only the number keys that pick something. */
+  keys: '{keys} · pick   Esc · cancel',
   waiting: 'Your taxi is on its way',
   ride: 'Space · skip the ride',
   rankPrompt: 'E · call a taxi',

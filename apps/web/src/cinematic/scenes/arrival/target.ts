@@ -1,6 +1,6 @@
 /**
- * The game side of the arrival handover: trailer with Gigi behind the ridden scooter and the
- * soft blocker behind the start. Goal beacon, hint and lines go to the story
+ * The game side of the arrival handover: the trailer behind the ridden scooter (empty on the
+ * Sunday arrival, Gigi in it once he rides along) and the soft blocker behind the start. Goal beacon, hint and lines go to the story
  * (src/objectives), which runs the ride to the flat and what follows. The game builds it once
  * and calls update() every frame; the intro applies the handover to `target`.
  */
@@ -12,14 +12,12 @@ import { createGameTrailer, type GameTrailer } from './ingame';
 
 /** The story hooks the handover drives. */
 export interface ArrivalStory {
-  /** The first goal is set: start the ride to the flat with Gigi in the trailer. */
-  beginRide(): void;
+  /** The first goal is set: start the ride to the flat, with Gigi in the trailer or alone. */
+  beginRide(withGigi: boolean): void;
   /** Control is handed over. */
   beginPlay(): void;
   hint(text: string, seconds?: number): void;
   say(speaker: string, text: string): void;
-  /** Gigi stands beside the scooter instead (no trailer). */
-  standGigi(spot: { x: number; z: number; facing: number }): void;
 }
 
 /** What the arrival target needs from the game. */
@@ -39,6 +37,8 @@ export interface ArrivalTargetOptions {
   /** Hide or show the location labels, so the first frame shows only the goal. */
   setLabelsHidden(hidden: boolean): void;
   story: ArrivalStory;
+  /** Control passes to the player (natural end or skip); e.g. the wallet books the swap. */
+  onPlay?: () => void;
   onError?: (message: string) => void;
 }
 
@@ -67,6 +67,7 @@ export function createArrivalTarget(options: ArrivalTargetOptions): ArrivalTarge
   let blocker: ArrivalHandover['blocker'] | null = null;
   let insideBlocker = false;
   let start: { x: number; z: number } | null = null;
+  let passenger = false;
 
   const target: HandoverTarget = {
     setTime: (hours) => options.setTime(hours),
@@ -75,7 +76,8 @@ export function createArrivalTarget(options: ArrivalTargetOptions): ArrivalTarge
       options.setLabelsHidden(true);
       return options.placeRider(pose.x, pose.z, pose.heading);
     },
-    attachTrailer(): boolean {
+    attachTrailer(state): boolean {
+      passenger = state.passenger === 'gigi';
       if (!trailer) {
         trailer = createGameTrailer({
           parent: options.scene,
@@ -85,15 +87,14 @@ export function createArrivalTarget(options: ArrivalTargetOptions): ArrivalTarge
           onError: options.onError,
         });
       }
-      trailer.setPassenger(true);
-      options.setNpcHidden('gigi', true);
+      trailer.setPassenger(passenger);
+      if (passenger) options.setNpcHidden('gigi', true);
       return true;
     },
-    placeGigi: (spot) => story.standGigi(spot),
     setGoal(next): void {
       goal = next;
       trailer?.setPointAt(next);
-      story.beginRide();
+      story.beginRide(passenger);
     },
     setView: (view) => options.setView(view),
     photo: (pose) => options.photo(pose),
@@ -102,7 +103,10 @@ export function createArrivalTarget(options: ArrivalTargetOptions): ArrivalTarge
     addSoftBlocker(next): void {
       blocker = next;
     },
-    beginPlay: () => story.beginPlay(),
+    beginPlay(): void {
+      story.beginPlay();
+      options.onPlay?.();
+    },
   };
 
   return {
@@ -119,7 +123,7 @@ export function createArrivalTarget(options: ArrivalTargetOptions): ArrivalTarge
       }
       if (blocker) {
         const inside = Math.hypot(player.x - blocker.x, player.z - blocker.z) < blocker.radiusM;
-        if (inside && !insideBlocker) story.say('GIGI', blocker.line);
+        if (inside && !insideBlocker) story.say(blocker.speaker, blocker.line);
         insideBlocker = inside;
       }
     },

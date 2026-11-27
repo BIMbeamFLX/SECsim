@@ -1,6 +1,8 @@
 /**
- * The trailer with Gigi for the game after the handover: hitched behind the ridden scooter,
- * Gigi seated and pointing towards the goal. The game calls update() once per frame.
+ * The trailer for the game after the handover: hitched behind the ridden scooter, empty on the
+ * Sunday arrival; with Gigi seated and pointing towards the goal once he rides along (Tuesday's
+ * antenna run, docs/ARRIVAL-V3.md 6.5). Gigi's model loads only when he first sits in it. The
+ * game calls update() once per frame.
  */
 import { type Object3D, Vector3 } from 'three';
 import { type CharacterAvatar, createGigiAvatar } from '../../../player/avatar';
@@ -23,7 +25,8 @@ export interface GameTrailerOptions {
 /** Trailer plus passenger in the game. */
 export interface GameTrailer {
   readonly model: TrailerModel;
-  readonly gigi: CharacterAvatar;
+  /** Gigi, once he has sat in the trailer; null before. */
+  readonly gigi: CharacterAvatar | null;
   /** Follow the tow pose; speed (m/s) lowers the pointing arm while riding. */
   update(dt: number, tow: TowPose, speed: number): void;
   setPointAt(point: { x: number; z: number } | null): void;
@@ -50,23 +53,25 @@ export function createGameTrailer(options: GameTrailerOptions): GameTrailer {
   const model = createTrailerModel();
   options.parent.add(model.object);
   const follower = createTrailerFollower(model.object, options.heightAt, { wheels: model.wheels });
-  const gigi = createGigiAvatar(options.baseUrl, options.onError);
-  const arms = createArmGestures(gigi.object);
+  let gigi: CharacterAvatar | null = null;
+  let arms: ReturnType<typeof createArmGestures> | null = null;
   const shoulder = new Vector3();
   const target = new Vector3();
   let pointAt = options.pointAt ?? null;
   let placed = false;
   let weight = 0;
-  let seated = true;
+  let seated = false;
 
   return {
     model,
-    gigi,
+    get gigi(): CharacterAvatar | null {
+      return gigi;
+    },
     update(dt: number, tow: TowPose, speed: number): void {
       if (placed) follower.update(tow);
       else follower.place(tow);
       placed = true;
-      if (!seated) return;
+      if (!seated || !gigi || !arms) return;
       arms.restore();
       seatPassenger(model, gigi);
       gigi.tick(dt, 0);
@@ -84,15 +89,19 @@ export function createGameTrailer(options: GameTrailerOptions): GameTrailer {
     },
     setPassenger(next: boolean): void {
       seated = next;
-      gigi.object.visible = next;
-      if (!next) arms.restore();
+      if (next && !gigi) {
+        gigi = createGigiAvatar(options.baseUrl, options.onError);
+        arms = createArmGestures(gigi.object);
+      }
+      if (gigi) gigi.object.visible = next;
+      if (!next) arms?.restore();
     },
     get seated(): boolean {
       return seated;
     },
     dispose(): void {
-      arms.restore();
-      gigi.dispose();
+      arms?.restore();
+      gigi?.dispose();
       model.dispose();
     },
   };

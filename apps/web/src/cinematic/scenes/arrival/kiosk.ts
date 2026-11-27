@@ -1,0 +1,135 @@
+/**
+ * Props of the arrival v3 forecourt (docs/ARRIVAL-V3.md 3.1), built in code: Dona Graça's kiosk
+ * ("SATS · STAMPS · SIM CARDS", an invented local business), the tour bus that swallows a
+ * cruise group (invented, no real operator), the easel the seal sign leans on (nobody holds
+ * it) and the paper note on the scooter seat. Frame of each prop: y = 0 on the paving.
+ */
+import { BoxGeometry, CylinderGeometry, DoubleSide, Group, PlaneGeometry } from 'three';
+import type { Kit } from './kit';
+
+/** Size of the kiosk, metres: the counter faces -x. */
+export const KIOSK = { widthM: 1.5, depthM: 1.9, heightM: 2.35, counterY: 1.05 } as const;
+
+/** Size of the tour bus, metres: its nose points to -x, the door on the +z side. */
+export const TOUR_BUS = { lengthM: 11.5, widthM: 2.5, heightM: 3.2, doorX: -4.2 } as const;
+
+/** Paint a sign board: dark ground, orange text, centred. */
+function board(kit: Kit, text: string, width: number, height: number, ground = '#1d2a33') {
+  return kit.canvas(width, height, (g) => {
+    g.fillStyle = ground;
+    g.fillRect(0, 0, width, height);
+    g.fillStyle = '#f7931a';
+    g.font = `700 ${Math.round(height * 0.46)}px system-ui, sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(text, width / 2, height / 2 + 2, width - 24);
+  });
+}
+
+/** Dona Graça's kiosk: a booth with an orange awning, a counter window and a sign board. */
+export function createKiosk(kit: Kit, signText: string): Group {
+  const root = new Group();
+  root.name = 'arrival-kiosk';
+  const { widthM: w, depthM: d, heightM: h, counterY } = KIOSK;
+  const wall = kit.material({ color: 0x2f6f73, roughness: 0.7 });
+  const trim = kit.material({ color: 0xf2eee4, roughness: 0.6 });
+  const orange = kit.material({ color: 0xe8761c, roughness: 0.6, side: DoubleSide });
+  const dark = kit.material({ color: 0x20282e, roughness: 0.5 });
+  // Back half and the two sides; the front (-x) is open above the counter.
+  kit.mesh(root, new BoxGeometry(w * 0.55, h, d), wall, w * 0.225, h / 2, 0);
+  kit.mesh(root, new BoxGeometry(w * 0.45, counterY, d), wall, -w * 0.275, counterY / 2, 0);
+  for (const side of [-1, 1]) {
+    kit.mesh(root, new BoxGeometry(w * 0.45, h - counterY, 0.08), wall, -w * 0.275,
+      counterY + (h - counterY) / 2, side * (d / 2 - 0.04));
+  }
+  kit.mesh(root, new BoxGeometry(w + 0.1, 0.08, d + 0.1), trim, 0, h + 0.04, 0);
+  // Counter top and the dark inside.
+  kit.mesh(root, new BoxGeometry(0.5, 0.05, d - 0.1), trim, -w / 2 + 0.1, counterY + 0.025, 0);
+  kit.mesh(root, new PlaneGeometry(d - 0.16, h - counterY - 0.15).rotateY(-Math.PI / 2), dark,
+    -0.05, counterY + (h - counterY) / 2, 0);
+  // Awning over the window: a flat sheet 0.7 m out, tilted down to the front.
+  const awning = kit.mesh(root, new PlaneGeometry(0.7, d + 0.2).rotateX(-Math.PI / 2), orange,
+    -w / 2 - 0.32, h - 0.12, 0);
+  awning.rotation.z = 0.35;
+  // Sign board on the roof, facing -x.
+  const map = board(kit, signText, 512, 96);
+  kit.mesh(root, new PlaneGeometry(d, 0.36).rotateY(-Math.PI / 2),
+    kit.material({ color: 0xffffff, map, roughness: 0.6 }), -w / 2 - 0.01, h + 0.3, 0);
+  kit.mesh(root, new BoxGeometry(0.04, 0.4, d + 0.04), dark, -w / 2 + 0.02, h + 0.3, 0);
+  // A small card reader and a stack of postcards on the counter.
+  kit.mesh(root, new BoxGeometry(0.12, 0.04, 0.18), dark, -w / 2 + 0.2, counterY + 0.07, 0.4);
+  kit.mesh(root, new BoxGeometry(0.16, 0.06, 0.11), kit.material({ color: 0xd9c9a0 }),
+    -w / 2 + 0.22, counterY + 0.08, -0.45);
+  return root;
+}
+
+/** The tour bus: a white box with a teal band, dark windows, a door and four wheels. */
+export function createTourBus(kit: Kit, sideText: string): Group {
+  const root = new Group();
+  root.name = 'arrival-tour-bus';
+  const { lengthM: l, widthM: w, heightM: h, doorX } = TOUR_BUS;
+  const white = kit.material({ color: 0xf1f0ec, roughness: 0.45 });
+  const teal = kit.material({ color: 0x1f8a8a, roughness: 0.5 });
+  const glass = kit.material({ color: 0x1b2730, roughness: 0.15, metalness: 0.3 });
+  const tyre = kit.material({ color: 0x18191b, roughness: 0.9 });
+  kit.mesh(root, new BoxGeometry(l, h - 0.45, w), white, 0, 0.45 + (h - 0.45) / 2, 0);
+  kit.mesh(root, new BoxGeometry(l + 0.02, 0.32, w + 0.02), teal, 0, 1.05, 0);
+  for (const side of [-1, 1]) {
+    kit.mesh(root, new BoxGeometry(l - 1.2, 0.95, 0.02), glass, 0.3, 2.2, side * (w / 2 + 0.005));
+  }
+  kit.mesh(root, new BoxGeometry(0.02, 1.4, w - 0.3), glass, -l / 2 - 0.005, 2.0, 0);
+  // Door on the +z side, near the nose.
+  kit.mesh(root, new BoxGeometry(1.0, 2.3, 0.03), glass, doorX, 1.6, w / 2 + 0.01);
+  const map = board(kit, sideText, 512, 72, '#1f8a8a');
+  kit.mesh(root, new PlaneGeometry(4.2, 0.3), kit.material({ color: 0xffffff, map }),
+    1.6, 1.05, w / 2 + 0.02);
+  for (const x of [-l / 2 + 2.1, l / 2 - 2.4]) {
+    for (const side of [-1, 1]) {
+      const wheel = kit.mesh(root, new CylinderGeometry(0.5, 0.5, 0.3, 18).rotateX(Math.PI / 2),
+        tyre, x, 0.5, side * (w / 2 - 0.12));
+      wheel.castShadow = false;
+    }
+  }
+  return root;
+}
+
+/** A folding easel of thin wood: the seal sign leans on it at about 1.1 m, facing +z. */
+export function createEasel(kit: Kit): Group {
+  const root = new Group();
+  root.name = 'arrival-sign-easel';
+  const wood = kit.material({ color: 0x8a6a45, roughness: 0.85 });
+  for (const side of [-1, 1]) {
+    const leg = kit.mesh(root, new BoxGeometry(0.03, 1.2, 0.03), wood, side * 0.2, 0.58, 0);
+    leg.rotation.z = side * -0.12;
+  }
+  const back = kit.mesh(root, new BoxGeometry(0.03, 1.15, 0.03), wood, 0, 0.56, -0.2);
+  back.rotation.x = 0.35;
+  kit.mesh(root, new BoxGeometry(0.5, 0.025, 0.06), wood, 0, 0.9, 0.02);
+  return root;
+}
+
+/** The note on the scooter seat: a folded paper with a green ink stain. */
+export function createSeatNote(kit: Kit): Group {
+  const root = new Group();
+  root.name = 'arrival-seat-note';
+  const paper = kit.canvas(128, 96, (g) => {
+    g.fillStyle = '#f4f0e6';
+    g.fillRect(0, 0, 128, 96);
+    g.strokeStyle = '#3a3a3a';
+    g.lineWidth = 3;
+    for (let row = 0; row < 4; row += 1) {
+      g.beginPath();
+      g.moveTo(14, 22 + row * 16);
+      g.lineTo(14 + 90 - row * 14, 22 + row * 16);
+      g.stroke();
+    }
+    g.fillStyle = 'rgba(40, 140, 70, 0.75)';
+    g.beginPath();
+    g.arc(104, 74, 9, 0, Math.PI * 2);
+    g.fill();
+  });
+  const mesh = kit.mesh(root, new PlaneGeometry(0.15, 0.11).rotateX(-Math.PI / 2),
+    kit.material({ color: 0xffffff, map: paper, roughness: 0.9, side: DoubleSide }));
+  mesh.castShadow = false;
+  return root;
+}

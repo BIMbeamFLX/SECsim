@@ -2,8 +2,8 @@
  * Drawn insets of the comic (INTRO.md section 9.1): ink drawings in SVG for the small panels the
  * live renders do not cover, so no second 3D render runs. The pirate ship in the magnifier
  * (s15, s26b), the brochure and the safety card in the seat pocket (s11), the orange socks
- * (s19b), the seal on Gigi's sign and on the seal stone (s22), the phone in its holder
- * (s26b) and the doors that tear the page (s21). Words come from lines.ts as live DOM text.
+ * (s19b), the seal on the forecourt sign and on the seal stone (s22), the phone with yo's note
+ * (s23), the note on the scooter seat (s24) and the doors that tear the page (s21). Words come from lines.ts as live DOM text.
  */
 import './insets.css';
 import { SENDER_SEED, sealGlyph, sealSvg } from '../engine/glyph';
@@ -201,7 +201,7 @@ export function createSocks(reduced: boolean): HTMLElement {
   return root;
 }
 
-/** A cardboard sign with a seal (Gigi's sign in s22), in the player's purple. */
+/** A cardboard sign with a seal (the sign on the easel in s22), in the player's purple. */
 export function createSign(seed: string): HTMLElement {
   const root = el('ai ai-sign');
   drawing('ai-seal', root, sealSvg(sealGlyph(seed), PURPLE));
@@ -215,12 +215,28 @@ export function createStone(seed: string): HTMLElement {
   return root;
 }
 
-/** The phone in the scooter's holder: a note with the sender's seal, text from lines.ts. */
-export function createPhoneNote(): HTMLElement {
+/**
+ * The phone with a note from yo: the sender's seal on top, the note's paragraphs (line keys of
+ * lines.ts) below it (s23, arrival v3).
+ */
+export function createPhoneNote(keys: readonly string[] = ['arrival.s23.note']): HTMLElement {
   const root = el('ai ai-phone');
   const screen = el('ai-screen', root);
-  drawing('ai-seal ai-seal-sender', screen, sealSvg(sealGlyph(SENDER_SEED)));
-  el('ai-note', screen, lineText('arrival.s26b.note'));
+  el('ai-sender', screen, 'yo');
+  drawing('ai-seal ai-seal-sender ai-seal-top', screen, sealSvg(sealGlyph(SENDER_SEED)));
+  const body = el('ai-note ai-note-long', screen);
+  for (const key of keys) el('ai-note-line', body, lineText(key));
+  return root;
+}
+
+/** The paper note from the scooter seat, unsigned, with a green ink stain (s24). */
+export function createSeatNote(): HTMLElement {
+  const root = el('ai ai-seatnote');
+  const paper = el('ai-paper', root);
+  for (const key of ['arrival.s24.seat', 'arrival.s24.seat2']) {
+    el('ai-hand', paper, lineText(key));
+  }
+  el('ai-stain', paper);
   return root;
 }
 

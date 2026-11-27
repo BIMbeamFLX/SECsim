@@ -25,6 +25,7 @@ import {
   type ShotPose,
   type ShotStage,
   storyShot,
+  type WallSpot,
 } from './logic';
 import { type CompactHud, createStoryView } from './view';
 
@@ -62,6 +63,10 @@ export interface StoryOptions {
   guardVoice?(speaker: string, text: string): boolean;
   /** "Back on track" on the route (see StoryPorts.respawnAt). */
   respawnAt?(objectiveId: string, beforeM: number): (GroundPoint & { yaw: number }) | null;
+  /** Beat actions the game runs itself, e.g. the sleep card (see StoryPorts.act). */
+  act?(action: string): void;
+  /** Put the player on foot at the flat after a reload (see StoryPorts.placePlayer). */
+  placePlayer?(x: number, z: number, yaw: number): void;
 }
 
 /** Player state the game passes each frame. */
@@ -77,14 +82,26 @@ export interface StoryFrame extends GroundPoint {
 /** The story as the game and the intro handover see it. */
 export interface Story {
   /** Hooks of the arrival handover (src/cinematic/scenes/arrival/target.ts). */
-  readonly arrival: Pick<StoryDirector, 'beginRide' | 'beginPlay' | 'hint' | 'say' | 'standGigi'>;
+  readonly arrival: Pick<StoryDirector, 'beginRide' | 'beginPlay' | 'hint' | 'say'>;
   update(dt: number, frame: StoryFrame): void;
   /** Active objective for the HUD and the navigation, or null. */
   objective(): StoryObjective | null;
+  /** The next step while a beat plays, for the goal chip only (no distance), or null. */
+  upcoming(): StoryObjective | null;
+  /** E pressed: ends a "use" objective in range (the bed); false if nothing took it. */
+  use(): boolean;
+  /** What E does at a "use" objective in range, or null. */
+  usePrompt(): string | null;
+  /** Story day ("sunday", "monday"), or "". */
+  day(): string;
+  /** The flat's door on its wall, or null when no wall was found. */
+  readonly door: WallSpot | null;
   /** Show a line in the subtitle box for these seconds (the navigation's voice). */
   sayFor(speaker: string, text: string, seconds: number): void;
   /** Seconds the subtitle box still shows its line; 0 when empty. */
   speakingS(): number;
+  /** Show an item toast from outside the story, e.g. "Unlocked: taxi (P)" after the first ride. */
+  toast(title: string, note: string): void;
   /** True once the objective id has been reached (or a later one runs). */
   passed(id: string): boolean;
   /** A leash line asked the camera to look at this point; null once read. */
@@ -201,6 +218,8 @@ export function createStory(options: StoryOptions): Story {
     ...(options.rideVoice ? { rideVoice: options.rideVoice } : {}),
     ...(options.guardVoice ? { guardVoice: options.guardVoice } : {}),
     ...(options.respawnAt ? { respawnAt: options.respawnAt } : {}),
+    ...(options.act ? { act: options.act } : {}),
+    ...(options.placePlayer ? { placePlayer: options.placePlayer } : {}),
     load(): string | null {
       try {
         return storage?.getItem(STORY.storageKey) ?? null;
@@ -249,8 +268,14 @@ export function createStory(options: StoryOptions): Story {
       }
     },
     objective: () => director.objective(),
+    upcoming: () => director.upcoming(),
+    use: () => director.use(),
+    usePrompt: () => director.usePrompt(),
+    day: () => director.day(),
+    door: doorSpot,
     sayFor: (speaker, text, seconds) => view.say(speaker, text, seconds),
     speakingS: () => view.speakingS(),
+    toast: (title, note) => view.toast(title, note, STORY.toastS),
     passed: (id) => director.passed(id),
     takeTurn: () => director.takeTurn(),
     lost: () => director.lost(),

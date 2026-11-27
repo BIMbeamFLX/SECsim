@@ -42,7 +42,6 @@ function recordingTarget(calls: string[]): HandoverTarget {
       calls.push('trailer');
       return true;
     },
-    placeGigi: () => calls.push('gigi'),
     setGoal: () => calls.push('goal'),
     setView: () => calls.push('view'),
     photo: () => calls.push('photo'),
@@ -70,15 +69,14 @@ function arrivalHost(calls: string[]): WorldHost {
 }
 
 describe('intro integration', () => {
-  it('speaks every line of the pickup in the subtitle box, s27 included, with no comic', () => {
+  it('speaks every line of the arrival in the subtitle box, s27 silent, with no comic', () => {
     const timeline = buildTimeline(INTRO_SHOTS);
     const arrival = timeline.shots.filter((shot) => shot.scene === 'arrival');
     for (const shot of arrival) {
       if (shot.handover) {
         expect(isComicText(shot), shot.id).toBe(false);
-        expect(subtitleAt(timeline, shot.startS + 1)?.text).toBe(
-          'Flat is up in the old town. Mind the trailer.',
-        );
+        // Nobody picks the player up (arrival v3): no line at the handover, only the hint.
+        expect(subtitleAt(timeline, shot.startS + 1)).toBeNull();
         continue;
       }
       expect(isComicText(shot), shot.id).toBe(false);
@@ -154,6 +152,8 @@ describe('intro integration', () => {
     expect(calls).not.toContain('hint');
     calls.length = 0;
     expect(hooks.play(host, true)).toBe(true);
-    expect(calls).toEqual(expect.arrayContaining(['photo', 'hint', 'say']));
+    expect(calls).toEqual(expect.arrayContaining(['photo', 'hint']));
+    // Alone on Sunday: nobody says anything at the handover.
+    expect(calls).not.toContain('say');
   });
 });

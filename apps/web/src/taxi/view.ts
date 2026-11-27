@@ -1,7 +1,7 @@
 /** Screen side of the taxi: the destination picker, the black of the cut and its caption. */
 import './taxi.css';
 import { TAXI_UI } from './data';
-import type { Destination } from './logic';
+import { type Destination, pickerKeys } from './logic';
 
 /** The taxi's DOM. */
 export interface TaxiView {
@@ -49,7 +49,10 @@ export function createTaxiView(container: HTMLElement): TaxiView {
         }
         item.addEventListener('click', () => onPick(i));
       });
-      element('div', 'taxi-keys', picker).textContent = TAXI_UI.keys;
+      element('div', 'taxi-keys', picker).textContent = TAXI_UI.keys.replace(
+        '{keys}',
+        pickerKeys(destinations.length),
+      );
       picker.hidden = false;
     },
     hidePicker(): void {

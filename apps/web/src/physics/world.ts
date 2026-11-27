@@ -47,6 +47,8 @@ export interface PhysicsWorld {
   stairColliders: RAPIER.Collider[];
   /** Retaining walls and parapets along graded roads; identical to the roads layer. */
   wallColliders: RAPIER.Collider[];
+  /** Install a streamed walkable surface and return its unload callback. */
+  addWalkable(desc: RAPIER.ColliderDesc): () => void;
   /** Advance the simulation by dt seconds. */
   step(dt: number): void;
   /** Cast a camera ray (lamp posts left out); direction must be normalised. */
@@ -179,6 +181,19 @@ export function createPhysicsWorld(
     bridgeColliders,
     stairColliders,
     wallColliders,
+    addWalkable(desc) {
+      const collider = world.createCollider(desc);
+      const handle = collider.handle;
+      decks.add(handle);
+      solids.add(handle);
+      rideable.add(handle);
+      return () => {
+        decks.delete(handle);
+        solids.delete(handle);
+        rideable.delete(handle);
+        world.removeCollider(collider, false);
+      };
+    },
     step(dt: number): void {
       world.timestep = dt;
       world.step();

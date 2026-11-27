@@ -210,6 +210,36 @@ describe('ride banter in the game loop', () => {
     expect(you).toHaveLength(gigi.length);
   });
 
+  it('drops what waits in the voice queue when a story beat starts', () => {
+    const { nav, said, tick } = makeNav();
+    tick(0.1, { x: 10, speed: 10 });
+    expect(nav.storyLine('GIGI', 'Waiting one')).toBe(true);
+    expect(nav.storyLine('GIGI', 'Waiting two')).toBe(true);
+    // The beat starts in the same frame (the guide hides): nothing from the queue after it.
+    tick(0.1, { x: 11, speed: 10, visible: false });
+    const before = said.length;
+    for (let i = 0; i < 100; i += 1) tick(0.1, { x: 11, speed: 0, visible: false });
+    expect(said.length).toBe(before);
+    expect(said.map((s) => s.text)).not.toContain('Waiting two');
+  });
+
+  it('starts no banter once the arrive line for the goal was said', () => {
+    const { nav, said, tick } = makeNav();
+    // Ride up Cross Street to the goal at (2000, 150) and keep riding slowly past it.
+    let z = -200;
+    for (let i = 0; i < 85; i += 1) {
+      z += 4;
+      tick(0.1, { x: 2000, z, heading: 0, speed: 12 });
+    }
+    expect(nav.state().events).toContain('arrive');
+    const at = said.length;
+    for (let i = 0; i < 400; i += 1) {
+      tick(0.1, { x: 2000, z: 150 + (i % 20), heading: 0, speed: 4 });
+    }
+    const banter = said.slice(at).filter((s) => BANTER.some((b) => b.gigi === s.text));
+    expect(banter).toHaveLength(0);
+  });
+
   it('takes no story line from Gigi while the trailer is unhitched', () => {
     const { nav, tick } = makeNav();
     tick(0.1, { x: 10, speed: 10, gigiAboard: false });
