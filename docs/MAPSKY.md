@@ -1,7 +1,7 @@
 # Mapsky
 
 Felix's decision (2026-11-26): Mapsky is an invented cohort member, not based on a real person.
-He wants one central map app that beats all map apps, "Mapsky". In week 1 he gives a business
+He wants world peace through one central map app, "wepeace". In week 1 he gives a business
 pitch, in week 2 a funny talk, "X Marks the Money · Maps and Money". Weeks 1 and 2 are "Maps"
 in the game; the name is never explained.
 
@@ -22,7 +22,7 @@ that the talks run to the end.
 - Running gag: `mapsky-prod-1` goes down, the cohort's copies save him, he learns nothing and
   says thank you. Canon of where it lives: W1 in his flat (shares a strip with the kettle), W2
   "the cloud" (one building, one city), from W3 the cowork broom cupboard (life arc, later).
-- Product names (invented, collision check open): Mapsky, OneTile, Mapsky Pay, Mapsky People,
+- Product names (invented, collision check open): wepeace, OneTile, wepeace Pay, wepeace People,
   TrailPal, PinPop, RouteRoulette, NapNav. Cut: "WhereWolf", "Go-ish" (too close to real names).
 - Felix's "History of Maps" stays out: no Nebra disc, no Pope's line or "undefined league", no
   Mercator-as-filter roast, no John Snow, no "map looks back at you", no Madeira sugar or
@@ -49,12 +49,12 @@ board in the world), #19 orange discs (long, flat), #27 card game (not built, no
 "zoom three, one pixel" (Madeira is about 3.5 px at zoom 3; at zoom 1 it is under one pixel) and
 #22 "eleven churches" (unverified; now "dozens").
 
-## 2 Pitch, W1 Tuesday talks: "MAPSKY. One map." (8 slides)
+## 2 Pitch, W1 Tuesday talks: "wepeace. One map." (8 slides)
 
 `id: 'pitch'`, title card "MAPS · TUESDAY TALKS · THE ANNEX". Each slide: screen text, beats in
 order (speaker: line), Builder note (optional fold, fact and confidence).
 
-1. **MAPSKY. One map. For everyone. Forever.** *(Pre-seed. Deck v47.)*
+1. **wepeace. One map. For everyone. Forever.** *(Pre-seed. Deck v47.)*
    - Mapsky: "Good afternoon. I had 61 slides. I cut it to eight. It hurt."
    - Mapsky: "You are here. Not approximately. 32.648113, -16.908472."
    - Mapsky: "Six decimals is eleven centimetres. Five decimals is a guess with confidence."
@@ -63,7 +63,7 @@ order (speaker: line), Builder note (optional fold, fact and confidence).
      annex coordinate is fictional. Confidence: high.
 2. **THERE ARE 400 MAP APPS.** *(grid of invented icons: TrailPal, PinPop, RouteRoulette, NapNav)*
    - Mapsky: "Every map app shows a different café in the same place. A crime against coffee."
-   - Mapsky: "Problem: too many maps. Solution: one map. I checked the math. The math is very simple."
+   - Mapsky: "World peace needs one map app. I made it. It is called wepeace."
    - Gigi: "Four hundred and one, after this talk."
 3. **ONE SERVER.** *(one grey box, arrows from the whole planet into it)*
    - Mapsky: "One server. In one room. With one very good fan."
@@ -90,7 +90,7 @@ order (speaker: line), Builder note (optional fold, fact and confidence).
    - Franchovy: "Your map says my kitchen is a car park. Your map has never eaten here."
    - Mapsky: "It was a car park in 2019. I have a source."
    - Franchovy: "My source is a grill. Come Monday. Verify it."
-7. **MAPSKY PAY. "Where is your money? We know. You don't have to."** *(one pin: ALL OF IT)*
+7. **wepeace Pay. "Where is your money? We know. You don't have to."** *(one pin: ALL OF IT)*
    - Mapsky: "This morning I learned the Timechain. Very nice ledger. But who holds the map of it?"
    - Mapsky: "Me. I hold the map. You hold the coins. I tell you where they are. Division of labour."
    - Mapsky: "You keep the keys. I keep the coordinates of the keys. Totally different thing."
@@ -225,11 +225,11 @@ ANNEX". Offered after the pitch. Russian words: "Nu" (4), "Davai" (6).
      height marks time (genesis 2009-01-03); each full node checks every entry, so invalid ones
      are rejected. "Twenty thousand" is a joke round number, not a node count. Confidence: high.
 9. **NOSTR: A MAP OF PEOPLE** *(dots for people, lines for who follows whom, no centre)*
-   - Mapsky: "I wanted all people on one map. Mapsky People. Central, of course."
+   - Mapsky: "I wanted all people on one map. wepeace People. Central, of course."
    - Mapsky: "Then BrainOrb showed me Nostr. Every person draws their own corner of the map."
    - Mapsky: "Your key is your name. Your follows are your roads. Relays are just places to post."
    - Mapsky: "If one relay bans you, you post elsewhere. The map is still yours."
-   - Mapsky: "So: Mapsky People signs every pin with my key. Then nobody can fake one."
+   - Mapsky: "So: wepeace People signs every pin with my key. Then nobody can fake one."
    - BitBlitBoi: "Everyone signs their own. Anyone can check a pin without asking you."
    - Mapsky: "...That is a bug in my business model."
    - BrainOrb: "It's open. You can't invest. You can just use it."

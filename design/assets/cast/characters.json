@@ -1,0 +1,687 @@
+[
+  {
+    "id": "secrab",
+    "name": "SECrab",
+    "kind": "street-avatar",
+    "reference": "street/secrab.webp",
+    "source": "https://sec1.citadel-resources.com/assets.json",
+    "registryId": "secrab"
+  },
+  {
+    "id": "honeybadger",
+    "name": "Honeybadger",
+    "kind": "street-avatar",
+    "reference": "street/honeybadger.webp",
+    "source": "https://sec1.citadel-resources.com/assets.json",
+    "registryId": "honeybadger"
+  },
+  {
+    "id": "shadrach",
+    "name": "Shadrach",
+    "kind": "street-avatar",
+    "reference": "street/shadrach.webp",
+    "source": "https://sec1.citadel-resources.com/assets.json",
+    "registryId": "shadrach"
+  },
+  {
+    "id": "salt-monster",
+    "name": "Salt Monster",
+    "kind": "street-avatar",
+    "reference": "street/saltmonster.webp",
+    "source": "https://sec1.citadel-resources.com/assets.json",
+    "registryId": "saltmonster"
+  },
+  {
+    "id": "farmer",
+    "name": "Farmer",
+    "kind": "street-avatar",
+    "reference": "street/farmer.webp",
+    "source": "https://sec1.citadel-resources.com/assets.json",
+    "registryId": "farmer"
+  },
+  {
+    "id": "handpacker",
+    "name": "handpacker",
+    "kind": "street-avatar",
+    "reference": "street/handpacker.webp",
+    "source": "https://sec1.citadel-resources.com/assets.json",
+    "registryId": "handpacker"
+  },
+  {
+    "id": "franchovy",
+    "name": "Franchovy",
+    "kind": "street-avatar",
+    "reference": "street/franchovy.webp",
+    "source": "https://sec1.citadel-resources.com/assets.json",
+    "registryId": "franchovy"
+  },
+  {
+    "id": "flx600",
+    "name": "FLX600",
+    "kind": "street-avatar",
+    "reference": "street/flx600.webp",
+    "source": "https://sec1.citadel-resources.com/assets.json",
+    "registryId": "flx600"
+  },
+  {
+    "id": "brainorb",
+    "name": "BrainOrb",
+    "kind": "street-avatar",
+    "reference": "street/brainorb.webp",
+    "source": "https://sec1.citadel-resources.com/assets.json",
+    "registryId": "brainorb"
+  },
+  {
+    "id": "gigi",
+    "name": "Gigi",
+    "kind": "street-avatar",
+    "reference": "street/gigi.webp",
+    "source": "https://sec1.citadel-resources.com/assets.json",
+    "registryId": "gigi"
+  },
+  {
+    "id": "bitblitboi",
+    "name": "BitBlitBoi",
+    "kind": "street-avatar",
+    "reference": "street/bitblitboi.webp",
+    "source": "https://sec1.citadel-resources.com/assets.json",
+    "registryId": "bitblitboi"
+  },
+  {
+    "id": "jin",
+    "name": "Jin",
+    "kind": "street-avatar",
+    "reference": "street/jin.webp",
+    "source": "https://sec1.citadel-resources.com/assets.json",
+    "registryId": "jin"
+  },
+  {
+    "id": "megatron",
+    "name": "Megatron",
+    "kind": "street-avatar",
+    "reference": "street/megatron.webp",
+    "source": "https://sec1.citadel-resources.com/assets.json",
+    "registryId": "megatron"
+  },
+  {
+    "id": "aj",
+    "name": "AJ",
+    "kind": "600-fullbody",
+    "reference": "600/aj.webp",
+    "source": "create-600billion-characters/assets/fullbody/aj_concept.png",
+    "casting": "Design reference; confirm opt-in before casting a named real participant."
+  },
+  {
+    "id": "arbadacarba",
+    "name": "arbadacarba",
+    "kind": "600-fullbody",
+    "reference": "600/arbadacarba.webp",
+    "source": "create-600billion-characters/assets/fullbody/arbadacarba_concept.png",
+    "casting": "Design reference; confirm opt-in before casting a named real participant."
+  },
+  {
+    "id": "bam",
+    "name": "bam",
+    "kind": "600-fullbody",
+    "reference": "600/bam.webp",
+    "source": "create-600billion-characters/assets/fullbody/bam_concept.png",
+    "casting": "Design reference; confirm opt-in before casting a named real participant."
+  },
+  {
+    "id": "benarc",
+    "name": "benarc",
+    "kind": "600-fullbody",
+    "reference": "600/benarc.webp",
+    "source": "create-600billion-characters/assets/fullbody/benarc_concept.png",
+    "casting": "Design reference; confirm opt-in before casting a named real participant."
+  },
+  {
+    "id": "bk",
+    "name": "BK",
+    "kind": "600-fullbody",
+    "reference": "600/bk.webp",
+    "source": "create-600billion-characters/assets/fullbody/BK_concept.png",
+    "casting": "Design reference; confirm opt-in before casting a named real participant."
+  },
+  {
+    "id": "blackcoffee",
+    "name": "blackcoffee",
+    "kind": "600-fullbody",
+    "reference": "600/blackcoffee.webp",
+    "source": "create-600billion-characters/assets/fullbody/blackcoffee_concept.png",
+    "casting": "Design reference; confirm opt-in before casting a named real participant."
+  },
+  {
+    "id": "cuddy",
+    "name": "cuddy",
+    "kind": "600-fullbody",
+    "reference": "600/cuddy.webp",
+    "source": "create-600billion-characters/assets/fullbody/cuddy_concept.png",
+    "casting": "Design reference; confirm opt-in before casting a named real participant."
+  },
+  {
+    "id": "darren",
+    "name": "darren",
+    "kind": "600-fullbody",
+    "reference": "600/darren.webp",
+    "source": "create-600billion-characters/assets/fullbody/darren_concept.png",
+    "casting": "Design reference; confirm opt-in before casting a named real participant."
+  },
+  {
+    "id": "dni",
+    "name": "dni",
+    "kind": "600-fullbody",
+    "reference": "600/dni.webp",
+    "source": "create-600billion-characters/assets/fullbody/dni_concept.png",
+    "casting": "Design reference; confirm opt-in before casting a named real participant."
+  },
+  {
+    "id": "essex",
+    "name": "essex",
+    "kind": "600-fullbody",
+    "reference": "600/essex.webp",
+    "source": "create-600billion-characters/assets/fullbody/essex_concept.png",
+    "casting": "Design reference; confirm opt-in before casting a named real participant."
+  },
+  {
+    "id": "flx",
+    "name": "flx",
+    "kind": "600-fullbody",
+    "reference": "600/flx.webp",
+    "source": "create-600billion-characters/assets/fullbody/flx_concept.png",
+    "casting": "Design reference; confirm opt-in before casting a named real participant."
+  },
+  {
+    "id": "gadaj",
+    "name": "gadaj",
+    "kind": "600-fullbody",
+    "reference": "600/gadaj.webp",
+    "source": "create-600billion-characters/assets/fullbody/gadaj_concept.png",
+    "casting": "Design reference; confirm opt-in before casting a named real participant."
+  },
+  {
+    "id": "jedai",
+    "name": "jedai",
+    "kind": "600-fullbody",
+    "reference": "600/jedai.webp",
+    "source": "create-600billion-characters/assets/fullbody/jedai_concept.png",
+    "casting": "Design reference; confirm opt-in before casting a named real participant."
+  },
+  {
+    "id": "leon",
+    "name": "leon",
+    "kind": "600-fullbody",
+    "reference": "600/leon.webp",
+    "source": "create-600billion-characters/assets/fullbody/leon.png",
+    "casting": "Design reference; confirm opt-in before casting a named real participant."
+  },
+  {
+    "id": "longy",
+    "name": "longy",
+    "kind": "600-fullbody",
+    "reference": "600/longy.webp",
+    "source": "create-600billion-characters/assets/fullbody/longy_concept.png",
+    "casting": "Design reference; confirm opt-in before casting a named real participant."
+  },
+  {
+    "id": "madmunky",
+    "name": "madmunky",
+    "kind": "600-fullbody",
+    "reference": "600/madmunky.webp",
+    "source": "create-600billion-characters/assets/fullbody/madmunkey_concept.png",
+    "casting": "Design reference; confirm opt-in before casting a named real participant."
+  },
+  {
+    "id": "mhb",
+    "name": "mhb",
+    "kind": "600-fullbody",
+    "reference": "600/mhb.webp",
+    "source": "create-600billion-characters/assets/fullbody/mhb_comcept.png",
+    "casting": "Design reference; confirm opt-in before casting a named real participant."
+  },
+  {
+    "id": "michael1011",
+    "name": "michael1011",
+    "kind": "600-fullbody",
+    "reference": "600/michael1011.webp",
+    "source": "create-600billion-characters/assets/fullbody/michael1011_concept.png",
+    "casting": "Design reference; confirm opt-in before casting a named real participant."
+  },
+  {
+    "id": "morgs",
+    "name": "morgs",
+    "kind": "600-fullbody",
+    "reference": "600/morgs.webp",
+    "source": "create-600billion-characters/assets/fullbody/morgs_concept.png",
+    "casting": "Design reference; confirm opt-in before casting a named real participant."
+  },
+  {
+    "id": "mtoshi",
+    "name": "mtoshi",
+    "kind": "600-fullbody",
+    "reference": "600/mtoshi.webp",
+    "source": "create-600billion-characters/assets/fullbody/mtoshi.png",
+    "casting": "Design reference; confirm opt-in before casting a named real participant."
+  },
+  {
+    "id": "nc",
+    "name": "NC",
+    "kind": "600-fullbody",
+    "reference": "600/nc.webp",
+    "source": "create-600billion-characters/assets/fullbody/nc_concept.png",
+    "casting": "Design reference; confirm opt-in before casting a named real participant."
+  },
+  {
+    "id": "nind",
+    "name": "nind",
+    "kind": "600-fullbody",
+    "reference": "600/nind.webp",
+    "source": "create-600billion-characters/assets/fullbody/nind_concept.png",
+    "casting": "Design reference; confirm opt-in before casting a named real participant."
+  },
+  {
+    "id": "proton",
+    "name": "proton",
+    "kind": "600-fullbody",
+    "reference": "600/proton.webp",
+    "source": "create-600billion-characters/assets/fullbody/proton_concept.png",
+    "casting": "Design reference; confirm opt-in before casting a named real participant."
+  },
+  {
+    "id": "rootzoll",
+    "name": "rootzoll",
+    "kind": "600-fullbody",
+    "reference": "600/rootzoll.webp",
+    "source": "create-600billion-characters/assets/fullbody/rootzoll_concept.png",
+    "casting": "Design reference; confirm opt-in before casting a named real participant."
+  },
+  {
+    "id": "sat",
+    "name": "sat",
+    "kind": "600-fullbody",
+    "reference": "600/sat.webp",
+    "source": "create-600billion-characters/assets/fullbody/sat_concept.png",
+    "casting": "Design reference; confirm opt-in before casting a named real participant."
+  },
+  {
+    "id": "shillie",
+    "name": "shillie",
+    "kind": "600-fullbody",
+    "reference": "600/shillie.webp",
+    "source": "create-600billion-characters/assets/fullbody/shillie_concept.png",
+    "casting": "Design reference; confirm opt-in before casting a named real participant."
+  },
+  {
+    "id": "snick",
+    "name": "snick",
+    "kind": "600-fullbody",
+    "reference": "600/snick.webp",
+    "source": "create-600billion-characters/assets/fullbody/snick_concept.png",
+    "casting": "Design reference; confirm opt-in before casting a named real participant."
+  },
+  {
+    "id": "tal",
+    "name": "tal",
+    "kind": "600-fullbody",
+    "reference": "600/tal.webp",
+    "source": "create-600billion-characters/assets/fullbody/tal_concept.png",
+    "casting": "Design reference; confirm opt-in before casting a named real participant."
+  },
+  {
+    "id": "tobo",
+    "name": "tobo",
+    "kind": "600-fullbody",
+    "reference": "600/tobo.webp",
+    "source": "create-600billion-characters/assets/fullbody/tobo_concept.png",
+    "casting": "Design reference; confirm opt-in before casting a named real participant."
+  },
+  {
+    "id": "tonichina",
+    "name": "tonichina",
+    "kind": "600-fullbody",
+    "reference": "600/tonichina.webp",
+    "source": "create-600billion-characters/assets/fullbody/tonichina_concept.png",
+    "casting": "Design reference; confirm opt-in before casting a named real participant."
+  },
+  {
+    "id": "rudi-ransom",
+    "name": "Rudi Ransom",
+    "kind": "story-design",
+    "reference": "rudi-ransom.png",
+    "source": "docs/DREHBUCH-DETAIL.md",
+    "direction": "Approved visible face, orange camp shirt and petrol deck jacket.",
+    "status": "approved visual"
+  },
+  {
+    "id": "senhor-sicher",
+    "name": "Senhor Sicher",
+    "kind": "story-design",
+    "reference": "funchal-week-one.png",
+    "source": "docs/DREHBUCH-DETAIL.md",
+    "direction": "Grey suit, flat green tie, headset and a chained pen.",
+    "status": "concept"
+  },
+  {
+    "id": "dona-graca",
+    "name": "Dona Graça",
+    "kind": "story-design",
+    "reference": "funchal-week-one.png",
+    "source": "docs/DREHBUCH-DETAIL.md",
+    "direction": "Dark curls, flowered apron and long receipt.",
+    "status": "concept"
+  },
+  {
+    "id": "avo-lurdes",
+    "name": "Avó Lurdes",
+    "kind": "story-design",
+    "reference": "funchal-week-one.png",
+    "source": "docs/DREHBUCH-DETAIL.md",
+    "direction": "Grey bun, black cardigan, small gold earrings.",
+    "status": "concept"
+  },
+  {
+    "id": "qiao-lan",
+    "name": "Qiao Lan",
+    "kind": "story-role",
+    "reference": "bowline.png",
+    "source": "docs/STORY-BIBLE.md",
+    "direction": "Bowline always wears her rigid indigo mouth-and-nose communications mask and separate amber smart glasses. Orange cord loop, paper log and red seal.",
+    "status": "approved visual"
+  },
+  {
+    "id": "lgtm",
+    "name": "LGTM",
+    "kind": "story-role",
+    "reference": null,
+    "source": "docs/STORY-BIBLE.md",
+    "direction": "BrainOrb’s clanker."
+  },
+  {
+    "id": "mapsky",
+    "name": "Mapsky",
+    "kind": "story-role",
+    "reference": "mapsky.png",
+    "source": "docs/MAPSKY.md",
+    "direction": "Matte plum track jacket, contour embroidery, small map pin, charcoal trousers, white trainers. His app wepeace promises world peace through one map.",
+    "status": "approved visual"
+  },
+  {
+    "id": "pablo",
+    "name": "Pablo",
+    "kind": "story-role",
+    "reference": null,
+    "source": "docs/STORY-BIBLE.md",
+    "direction": "Use CAST.pablo, the invented host placeholder."
+  },
+  {
+    "id": "ze-espetada",
+    "name": "Zé Espetada",
+    "kind": "story-role",
+    "reference": null,
+    "source": "docs/STORY-BIBLE.md",
+    "direction": "Madeiran barbecue chef."
+  },
+  {
+    "id": "senhor-to",
+    "name": "Senhor Tó",
+    "kind": "story-role",
+    "reference": null,
+    "source": "docs/STORY-BIBLE.md",
+    "direction": "Taxi driver."
+  },
+  {
+    "id": "senhor-miner",
+    "name": "Senhor Miner",
+    "kind": "story-role",
+    "reference": null,
+    "source": "docs/STORY-BIBLE.md",
+    "direction": "Fishmonger with a gold chain."
+  },
+  {
+    "id": "dj-david-clanker",
+    "name": "DJ David Clanker",
+    "kind": "story-role",
+    "reference": null,
+    "source": "docs/STORY-BIBLE.md",
+    "direction": "DJ with a Lightning mixer."
+  },
+  {
+    "id": "racoodni",
+    "name": "Racoodni",
+    "kind": "story-role",
+    "reference": null,
+    "source": "docs/STORY-BIBLE.md",
+    "direction": "Raccoon at the bins."
+  },
+  {
+    "id": "sicherbot",
+    "name": "SicherBot",
+    "kind": "story-role",
+    "reference": null,
+    "source": "docs/STORY-BIBLE.md",
+    "direction": "Flat green counter screen with a smiling icon."
+  },
+  {
+    "id": "grey-gentleman",
+    "name": "Grey Gentleman",
+    "kind": "story-role",
+    "reference": null,
+    "source": "docs/STORY-BIBLE.md",
+    "direction": "Expressionless bank official in grey suit and hat."
+  },
+  {
+    "id": "maxi",
+    "name": "Maxi",
+    "kind": "story-role",
+    "reference": null,
+    "source": "docs/STORY-BIBLE.md",
+    "direction": "Backwards cap and cartoon moon shirt."
+  },
+  {
+    "id": "relay-operator",
+    "name": "Relay Operator",
+    "kind": "story-role",
+    "reference": null,
+    "source": "docs/STORY-BIBLE.md",
+    "direction": "Faded hoodie, headphones around his neck."
+  },
+  {
+    "id": "relay-operators-mother",
+    "name": "Relay Operator’s Mother",
+    "kind": "story-role",
+    "reference": null,
+    "source": "docs/STORY-BIBLE.md",
+    "direction": "Floral blouse and reading glasses."
+  },
+  {
+    "id": "cowork-cat",
+    "name": "Cowork Cat",
+    "kind": "story-role",
+    "reference": null,
+    "source": "docs/STORY-BIBLE.md",
+    "direction": "Router cat."
+  },
+  {
+    "id": "fortress-cat",
+    "name": "Fortress Cat",
+    "kind": "story-role",
+    "reference": null,
+    "source": "docs/STORY-BIBLE.md",
+    "direction": "Fortress wall perch host."
+  },
+  {
+    "id": "goat",
+    "name": "Goat",
+    "kind": "story-role",
+    "reference": null,
+    "source": "docs/STORY-BIBLE.md",
+    "direction": "Walk companion."
+  },
+  {
+    "id": "olando-rinaldo",
+    "name": "Olando Rinaldo",
+    "kind": "story-role",
+    "reference": null,
+    "source": "docs/STORY-BIBLE.md",
+    "direction": "Invented football star."
+  },
+  {
+    "id": "vasco-split",
+    "name": "Vasco Split",
+    "kind": "side-quest-proposal",
+    "reference": null,
+    "source": "docs/SIDE-QUESTS-AND-CHARACTERS.md"
+  },
+  {
+    "id": "celeste-fila",
+    "name": "Celeste Fila",
+    "kind": "side-quest-proposal",
+    "reference": null,
+    "source": "docs/SIDE-QUESTS-AND-CHARACTERS.md"
+  },
+  {
+    "id": "luz-frame",
+    "name": "Luz Frame",
+    "kind": "side-quest-proposal",
+    "reference": null,
+    "source": "docs/SIDE-QUESTS-AND-CHARACTERS.md"
+  },
+  {
+    "id": "isa-fita",
+    "name": "Isa Fita",
+    "kind": "side-quest-proposal",
+    "reference": null,
+    "source": "docs/SIDE-QUESTS-AND-CHARACTERS.md"
+  },
+  {
+    "id": "bea-foley",
+    "name": "Bea Foley",
+    "kind": "side-quest-proposal",
+    "reference": null,
+    "source": "docs/SIDE-QUESTS-AND-CHARACTERS.md"
+  },
+  {
+    "id": "teo-rodape",
+    "name": "Teo Rodapé",
+    "kind": "side-quest-proposal",
+    "reference": null,
+    "source": "docs/SIDE-QUESTS-AND-CHARACTERS.md"
+  },
+  {
+    "id": "mariela-freitas",
+    "name": "Mariela Freitas",
+    "kind": "side-quest-proposal",
+    "reference": null,
+    "source": "docs/FUNCHAL-AFTER-DARK.md"
+  },
+  {
+    "id": "ines-cortez",
+    "name": "Inés Cortez",
+    "kind": "side-quest-proposal",
+    "reference": null,
+    "source": "docs/FUNCHAL-AFTER-DARK.md"
+  },
+  {
+    "id": "vera-lins",
+    "name": "Vera Lins",
+    "kind": "side-quest-proposal",
+    "reference": null,
+    "source": "docs/FUNCHAL-AFTER-DARK.md"
+  },
+  {
+    "id": "michael-sailor",
+    "name": "Michael Sailor",
+    "kind": "cameo-proposal",
+    "reference": null,
+    "source": "docs/SCREENPLAY.md",
+    "weeks": "W2"
+  },
+  {
+    "id": "adam-front",
+    "name": "Adam Front",
+    "kind": "cameo-proposal",
+    "reference": null,
+    "source": "docs/SCREENPLAY.md",
+    "weeks": "W1"
+  },
+  {
+    "id": "btc-lessons",
+    "name": "BTC Lessons",
+    "kind": "cameo-proposal",
+    "reference": null,
+    "source": "docs/SCREENPLAY.md",
+    "weeks": "W1, W4, W6"
+  },
+  {
+    "id": "jack-doorsey",
+    "name": "Jack Doorsey",
+    "kind": "cameo-proposal",
+    "reference": null,
+    "source": "docs/SCREENPLAY.md",
+    "weeks": "W2"
+  },
+  {
+    "id": "matt-oddell",
+    "name": "Matt Oddell",
+    "kind": "cameo-proposal",
+    "reference": null,
+    "source": "docs/SCREENPLAY.md",
+    "weeks": "W4"
+  },
+  {
+    "id": "saif-the-dean",
+    "name": "Saif-the-Dean",
+    "kind": "cameo-proposal",
+    "reference": null,
+    "source": "docs/SCREENPLAY.md",
+    "weeks": "W1"
+  },
+  {
+    "id": "max-kaiser",
+    "name": "Max Kaiser",
+    "kind": "cameo-proposal",
+    "reference": null,
+    "source": "docs/SCREENPLAY.md",
+    "weeks": "W5"
+  },
+  {
+    "id": "jimmy-sung",
+    "name": "Jimmy Sung",
+    "kind": "cameo-proposal",
+    "reference": null,
+    "source": "docs/SCREENPLAY.md",
+    "weeks": "W3"
+  },
+  {
+    "id": "andreas-anotherpoulos",
+    "name": "Andreas Anotherpoulos",
+    "kind": "cameo-proposal",
+    "reference": null,
+    "source": "docs/SCREENPLAY.md",
+    "weeks": "W2"
+  },
+  {
+    "id": "peter-mccormick",
+    "name": "Peter McCormick",
+    "kind": "cameo-proposal",
+    "reference": null,
+    "source": "docs/SCREENPLAY.md",
+    "weeks": "W6"
+  },
+  {
+    "id": "blocktrainer-roman",
+    "name": "Blocktrainer-Roman",
+    "kind": "cameo-proposal",
+    "reference": null,
+    "source": "docs/SCREENPLAY.md",
+    "weeks": "W5"
+  },
+  {
+    "id": "protom",
+    "name": "protom",
+    "kind": "cohort-candidate",
+    "reference": null,
+    "source": "docs/SCREENPLAY.md",
+    "direction": "W3 candidate p. The 600 library lists proton; identity match unconfirmed."
+  }
+]

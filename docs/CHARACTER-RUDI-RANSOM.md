@@ -1,5 +1,10 @@
 # Rudi Ransom — the character card
 
+**Production art, 2026-11-27.** Felix approved the visible-face turnaround with John McAfee
+as a visual reference. Use the [approved character sheet](../design/assets/cast/rudi-ransom.png)
+for model work. This later art decision supersedes the earlier silhouette and likeness
+directions below. His dialogue and fictional biography keep their existing sources.
+
 **Status:** name decided by Felix (2026-11-26). Written down here so the name, the spelling and the
 no-likeness rule live in one place instead of only in `CLAUDE.md`.
 

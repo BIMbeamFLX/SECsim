@@ -96,11 +96,11 @@ const CARD = 'MAPS · TUESDAY TALKS · THE ANNEX';
 /** W1 Tuesday: the business pitch. */
 const PITCH: TalkDef = {
   id: 'pitch',
-  title: 'MAPSKY. One map.',
+  title: 'wepeace. One map.',
   card: CARD,
   slides: [
     {
-      screen: { title: 'MAPSKY. One map. For everyone. Forever.', sub: 'Pre-seed. Deck v47.', art: 'title' },
+      screen: { title: 'wepeace. One map. For everyone. Forever.', sub: 'Pre-seed. Deck v47.', art: 'title' },
       beats: [
         say(M, 'Good afternoon. I had 61 slides. I cut it to eight. It hurt.'),
         say(M, 'You are here. Not approximately. 32.648113, -16.908472.'),
@@ -118,7 +118,7 @@ const PITCH: TalkDef = {
       screen: { title: 'THERE ARE 400 MAP APPS.', sub: 'TrailPal · PinPop · RouteRoulette · NapNav', art: 'apps' },
       beats: [
         say(M, 'Every map app shows a different café in the same place. A crime against coffee.'),
-        say(M, 'Problem: too many maps. Solution: one map. I checked the math. The math is very simple.'),
+        say(M, 'World peace needs one map app. I made it. It is called wepeace.'),
         say('Gigi', 'Four hundred and one, after this talk.'),
       ],
     },
@@ -181,7 +181,7 @@ const PITCH: TalkDef = {
     },
     {
       screen: {
-        title: 'MAPSKY PAY',
+        title: 'wepeace Pay',
         sub: '"Where is your money? We know. You don\'t have to."',
         art: 'pay',
       },
@@ -277,7 +277,7 @@ const PITCH: TalkDef = {
         {
           speaker: M,
           text: 'This is very nice. Who is the central server now?',
-          screen: { title: 'MAPSKY. One map.', sub: 'Served from the room', art: 'mesh' },
+          screen: { title: 'wepeace. One map.', sub: 'Served from the room', art: 'mesh' },
         },
         say('BrainOrb', 'Nobody. That is the feature you just pitched against.'),
         say(M, 'Understood. One central map, on every device. Still one map. Central in my heart.'),
@@ -478,11 +478,11 @@ const MONEY: TalkDef = {
     {
       screen: { title: 'NOSTR: A MAP OF PEOPLE', sub: 'No centre', art: 'nostr' },
       beats: [
-        say(M, 'I wanted all people on one map. Mapsky People. Central, of course.'),
+        say(M, 'I wanted all people on one map. wepeace People. Central, of course.'),
         say(M, 'Then BrainOrb showed me Nostr. Every person draws their own corner of the map.'),
         say(M, 'Your key is your name. Your follows are your roads. Relays are just places to post.'),
         say(M, 'If one relay bans you, you post elsewhere. The map is still yours.'),
-        say(M, 'So: Mapsky People signs every pin with my key. Then nobody can fake one.'),
+        say(M, 'So: wepeace People signs every pin with my key. Then nobody can fake one.'),
         say('BitBlitBoi', 'Everyone signs their own. Anyone can check a pin without asking you.'),
         say(M, '...That is a bug in my business model.'),
         say('BrainOrb', "It's open. You can't invest. You can just use it."),

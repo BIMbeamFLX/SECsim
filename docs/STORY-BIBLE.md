@@ -454,7 +454,7 @@ person's mouth without their release (from WG).
 
 - **Status:** invented cohort member (C:58). Full sheet in `docs/MAPSKY.md`; strings in
   `src/talks/mapsky.data.ts`.
-- **Role:** the best map person on the island, wrong about servers. W1 pitch "MAPSKY. One map.",
+- **Role:** the best map person on the island, wrong about servers. W1 pitch "wepeace. One map.",
   W2 talk "X Marks the Money · Maps and Money". `mapsky-prod-1` goes down and the cohort's copies
   save him.
 - **Want:** one central map app. **Flaw:** the centralising reflex, six decimals, pitch-deck
@@ -738,7 +738,7 @@ Everything below is **[PROPOSAL, F]**: Felix checks name, role and voice.
 | Pirate frame | Your seal is your letter of marque. Nobody issues it, so nobody can revoke it. | [PROPOSAL] |
 | Monday Walk | Levada above Monte. The Levada Channel lesson: Lightning as water between terraces (Farmer hosts) | [BUILT as design] `GD` §7; host [PROPOSAL] |
 | Barbecue | Mountain-bike downhill from Monte; Zé at the grill (§4.18); Franchovy names the demo idea ("What if the machine brewed only for honest coins?") | `GD` §6, `DD` §2 |
-| Talks (Tue) | Mapsky's pitch "MAPSKY. One map." [BUILT, `talks/mapsky.data.ts`]; BrainOrb "Everyone's AI setup" with LGTM (`DD` §2); optional: Felix's "History of Maps" (`docs/HISTORY-OF-MAPS-TALK.md`) | built / design |
+| Talks (Tue) | Mapsky's pitch "wepeace. One map." [BUILT, `talks/mapsky.data.ts`]; BrainOrb "Everyone's AI setup" with LGTM (`DD` §2); optional: Felix's "History of Maps" (`docs/HISTORY-OF-MAPS-TALK.md`) | built / design |
 | Mesh stage | Cowork scale. The pocket radio is won at table tennis [BUILT, collectible `meshtastic`]. One lonely antenna on the roof: "It talks. Nobody answers. Relatable." First Light (four places on the Bay channel) [BUILT] | `MG` §7, §15 |
 | Demo Day room | "Proof of Coffee": KEY, LEDGER, COINS, then Brew | [BUILT] `src/lockin/rooms/w1.ts`, `DD` §4 |
 | Cryptic message | Two notes with an unknown pattern slide under the door after Brew, one of them forged; verify against his key. Text `«FELIX»` | `DD` §4.6, `GD` §14 |

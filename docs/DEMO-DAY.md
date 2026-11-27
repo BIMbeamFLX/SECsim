@@ -52,7 +52,7 @@ Thursday 21:14 all along. Their clocks run fast. It is their only product."
 | Day | Anchor | What it does for the room |
 | --- | --- | --- |
 | Mon | Walk, BBQ (`CLAUDE.md:38`) | Franchovy at the grill: "Twenty of us drink coffee here. What if the machine brewed only for honest coins?" You pick one of three silly names. The idea comes from island life, not the captain (F09:55), who does logistics (LOOP:32): "Demo Day Friday at two. Bring adapters." |
-| Tue | Talks (LOOP:19) | "Everyone's AI setup" (F01:114): BrainOrb shows LGTM. Optional foretaste: the forged "Mandatory Ping-Pong at 06:00" (`docs/GAME-DESIGN.md:229-245`); the room remembers: "Déjà vu. Red again?" Mapsky's talks in the annex (`docs/MAPSKY.md`): W1 his pitch "MAPSKY. One map.", W2 "X Marks the Money". |
+| Tue | Talks (LOOP:19) | "Everyone's AI setup" (F01:114): BrainOrb shows LGTM. Optional foretaste: the forged "Mandatory Ping-Pong at 06:00" (`docs/GAME-DESIGN.md:229-245`); the room remembers: "Déjà vu. Red again?" Mapsky's talks in the annex (`docs/MAPSKY.md`): W1 his pitch "wepeace. One map.", W2 "X Marks the Money". |
 | Wed | Workshop (LOOP:21) | BitBlitBoi: "Every block leans on the one before. I checked. Twice." At night: "PROOF OF COFFEE v0.3. Payments now handled by the Time-Savings Bank." |
 | Thu | Time off (LOOP:23) | The lock-in, open from 18:00. "Thursday: time off. The cowork is full at 23:00." Skipped: BitBlitBoi and Shadrach solve it overnight, Friday is a pyjama demo (`docs/GAME-DESIGN.md:136`). |
 | Fri | 14:00 annex, courtyard BBQ | The show (§7), handover, BBQ (LOOP:27-28). |

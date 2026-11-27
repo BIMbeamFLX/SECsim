@@ -536,7 +536,7 @@ Invented names already in use (reuse them before inventing more):
 | PonchaCoin | token from the promenade promoter | `docs/GAME-DESIGN.md` §8, `src/lockin/rooms/w1.ts` |
 | EfficiencyNet | the grey gentlemen's one-tower mesh | `docs/MESH-GAMEPLAY.md` §8 |
 | GreyBoard | one central noticeboard (W2 trap) | `docs/DEMO-DAY.md` §8 |
-| Mapsky, OneTile, Mapsky Pay, TrailPal, PinPop, RouteRoulette, NapNav | Mapsky's products and rivals | `docs/MAPSKY.md` §0 |
+| wepeace, OneTile, wepeace Pay, TrailPal, PinPop, RouteRoulette, NapNav | Mapsky's products and rivals | `docs/MAPSKY.md` §0 |
 | WEB5 FM | the radio | `src/audio/theme.data.ts` |
 | Rudi Ransom, Olando Rinaldo | pun names for tycoon and footballer types | `CLAUDE.md` l.55, l.92 |
 | Node McNodeface, Aunt Enna, Sir Pings-a-Lot, Works On My Hill | node names | `src/mesh/lines.data.ts` |
