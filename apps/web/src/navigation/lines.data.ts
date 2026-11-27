@@ -423,6 +423,14 @@ export const VOICE = {
   eventWaitS: 3,
   /** No wrong-way line this soon after a turn-around line, seconds. */
   wrongAfterTurnS: 10,
+  /**
+   * A turn call lets a running exchange finish while the turn is farther than this, metres, and
+   * this many seconds away; then it cuts in (with the distance as it is then).
+   */
+  callUrgentM: 45,
+  callUrgentS: 4,
+  /** A story ride line waits while a turn is closer than this, metres. */
+  storyClearM: 160,
   /** One landmark is named at most this often per ride, and not again within this many calls. */
   landmarkMaxPerRide: 2,
   landmarkRecentCalls: 3,

@@ -94,7 +94,7 @@ describe('route fallbacks and costs', () => {
       if (mx === 0 && mz > 100 && mz < 200) blocked.push(s);
     }
     graph.adjacency('ride');
-    graph.penaliseRide(blocked, 5);
+    graph.penaliseRide(blocked, 400);
     const round = findRoute(graph, { from, to, mode: 'ride', heading: Math.PI });
     expect(round?.points.some((p) => p.z === 0)).toBe(true);
     expect(round?.points.some((p) => p.z === 200)).toBe(false);
@@ -128,8 +128,14 @@ describe('turning around', () => {
     const at = pointAt(route, 30);
     const ahead = pointAt(route, 40);
     const heading = Math.atan2(at.x - ahead.x, at.z - ahead.z);
-    for (let i = 0; i < 30; i += 1) nav.update(0.1, { ...at, heading, speed: 6, mode: 'ride' }, goal);
+    for (let i = 0; i < 150; i += 1) nav.update(0.1, { ...at, heading, speed: 6, mode: 'ride' }, goal);
     expect(nav.guidance().turnAround).toBe(true);
+    // Turned round after a long wrong-way ride: back to normal at once, and it stays so.
+    const forward = heading + Math.PI;
+    for (let i = 0; i < 20; i += 1) {
+      nav.update(0.1, { ...at, heading: forward, speed: 6, mode: 'ride' }, goal);
+      expect(nav.guidance().turnAround).toBe(false);
+    }
   });
 
   it('counts route versions and replans quietly when asked', () => {

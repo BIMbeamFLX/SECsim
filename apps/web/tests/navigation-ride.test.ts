@@ -103,6 +103,43 @@ describe('voice queue fixes', () => {
     expect(shown[1].at - shown[0].at).toBeLessThan(2 + VOICE.gapS + VOICE.replyGapMaxS + 0.2);
   });
 
+  it('a call that can wait lets the exchange finish, then says the distance as it is then', () => {
+    const { shown, queue, step } = run();
+    let leftM = 110;
+    queue.push({ speaker: SPEAKERS.gigi, text: 'Q', priority: 1, group: 'x' });
+    queue.push({ speaker: SPEAKERS.builder, text: 'A', priority: 1, group: 'x' });
+    step(0.5);
+    queue.push({ speaker: SPEAKERS.gigi, text: 'Left in 110 m.', priority: 3,
+      urgent: () => leftM < 45, refresh: () => `Left in ${leftM} m.` });
+    leftM = 70;
+    step(8);
+    expect(shown.map((s) => s.text)).toEqual(['Q', 'A', 'Left in 70 m.']);
+  });
+
+  it('a story line finishes before a call that can wait', () => {
+    const { shown, queue, step } = run();
+    queue.push({ speaker: SPEAKERS.gigi, text: 'Slow down.', priority: 1.5 });
+    step(0.2);
+    queue.push({ speaker: SPEAKERS.gigi, text: 'call', priority: 3, urgent: () => false });
+    step(6);
+    expect(shown.map((s) => s.text)).toEqual(['Slow down.', 'call']);
+    expect(shown[1].at - shown[0].at).toBeGreaterThanOrEqual(2);
+  });
+
+  it('a call that becomes urgent cuts the exchange', () => {
+    const { shown, queue, step } = run();
+    let leftM = 60;
+    queue.push({ speaker: SPEAKERS.gigi, text: 'Q', priority: 1, group: 'x' });
+    queue.push({ speaker: SPEAKERS.builder, text: 'A', priority: 1, group: 'x' });
+    step(0.5);
+    queue.push({ speaker: SPEAKERS.gigi, text: 'call', priority: 3, urgent: () => leftM < 45,
+      refresh: () => `Left in ${leftM} m.` });
+    step(0.5);
+    leftM = 40;
+    step(8);
+    expect(shown.map((s) => s.text)).toEqual(['Q', 'Left in 40 m.']);
+  });
+
   it('an answer that would come late is dropped, not said out of context', () => {
     const { shown, queue, step } = run();
     queue.push({ speaker: SPEAKERS.gigi, text: 'Q', priority: 1, group: 'x' });
@@ -173,6 +210,24 @@ describe('ride banter in the game loop', () => {
     expect(you).toHaveLength(gigi.length);
   });
 
+  it('takes no story line from Gigi while the trailer is unhitched', () => {
+    const { nav, tick } = makeNav();
+    tick(0.1, { x: 10, speed: 10, gigiAboard: false });
+    expect(nav.rideLine('GIGI', 'Fun fact')).toBe(false);
+    tick(0.1, { x: 11, speed: 10, gigiAboard: true });
+    expect(nav.rideLine('GIGI', 'Fun fact')).toBe(true);
+  });
+
+  it('holds a story line while a turn is close', () => {
+    const { nav, tick } = makeNav();
+    // 100 m before the junction at x = 2000 on Long Road.
+    tick(0.1, { x: 1900, speed: 10 });
+    expect(nav.rideLine('GIGI', 'Slow down')).toBe(false);
+    const far = makeNav();
+    far.tick(0.1, { x: 1500, speed: 10 });
+    expect(far.nav.rideLine('GIGI', 'Slow down')).toBe(true);
+  });
+
   it('turn around: the chip says so', () => {
     const { nav, tick } = makeNav();
     // Heading west, away from the goal in the east, at speed.
@@ -189,6 +244,7 @@ describe('ride banter in the game loop', () => {
     const probe = nav.state().probe;
     expect(probe.pending).toBe(0);
     expect(probe.blocked).toBe(1);
-    expect(nav.graph.ridePenalty.some((p) => p > 1)).toBe(true);
+    expect(nav.graph.ridePenalty.some((p) => p > 0)).toBe(true);
+    expect(probe.at[0].x).toBeCloseTo(1025, -1);
   });
 });

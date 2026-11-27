@@ -13,7 +13,7 @@ import { callDistanceM, createNavigator, type Guidance, type NavEvent } from './
 import { type NavPoint, pointAt, type Route } from './route';
 import {
   banterStage,
-  callLine,
+  callLineParts,
   collectLandmarks,
   createBanterClock,
   createBanterDeck,
@@ -24,6 +24,7 @@ import {
   type Landmark,
   landmarkAt,
   type Random,
+  refillCall,
 } from './voice';
 
 export type { TravelMode } from './graph';
@@ -57,8 +58,8 @@ export const PROBE = {
   endM: 2,
   /** Samples per frame (each is one physics query). */
   perFrame: 120,
-  /** Cost factor of a street with a prop on its centre line, on the scooter. */
-  factor: 5,
+  /** Extra cost of a street with something on its centre line, on the scooter, metres. */
+  extraM: 400,
 } as const;
 
 /** Player and story state per frame. */
@@ -105,7 +106,7 @@ export interface NavigationState {
   said: { speaker: string; text: string; kind: string }[];
   turnAround: boolean;
   /** Streets checked for props on the centre line, and how many were blocked. */
-  probe: { checked: number; blocked: number; pending: number };
+  probe: { checked: number; blocked: number; pending: number; at: NavPoint[] };
   guide: { arrow: boolean; lineVertices: number; heading: number };
   events: string[];
 }
@@ -193,6 +194,8 @@ export function createNavigation(options: NavigationOptions): Navigation {
   let deck = createBanterDeck(stage, random);
   /** Gigi sat in the trailer last frame. */
   let gigiWas = false;
+  /** Gigi sits in the hitched trailer of the ridden scooter (last frame). */
+  let aboard = false;
   let routeLine = readKey(storage, VOICE.routeLineKey) !== '0';
   let mode: TravelMode = 'ride';
   let goalId: string | null = null;
@@ -206,6 +209,8 @@ export function createNavigation(options: NavigationOptions): Navigation {
   let clock = 0;
   /** Peak speed of the last seconds: the banter assumes the scooter may get that fast again. */
   let peakMps = 0;
+  /** Speed of the last frame, m/s. */
+  let speedNow = 0;
 
   // Props on the route: segments checked (true: blocked), the queue of segments to check.
   const probed = new Map<number, boolean>();
@@ -214,6 +219,7 @@ export function createNavigation(options: NavigationOptions): Navigation {
   let probeRoute: Route | null = null;
   let probeFound = false;
   let blockedCount = 0;
+  const blockedPoints: NavPoint[] = [];
 
   /** Segment of every stretch of the route between two graph nodes. */
   function routeSegments(route: Route): number[] {
@@ -265,7 +271,11 @@ export function createNavigation(options: NavigationOptions): Navigation {
         probed.set(seg, blocked);
         if (blocked) {
           blockedCount += 1;
-          graph.penaliseRide([seg], PROBE.factor);
+          graph.penaliseRide([seg], PROBE.extraM);
+          if (blockedPoints.length < 40) {
+            blockedPoints.push({ x: Math.round(ax + (bx - ax) * (probeAt.s - PROBE.stepM) / length),
+              z: Math.round(az + (bz - az) * (probeAt.s - PROBE.stepM) / length) });
+          }
           probeFound = true;
         }
         probeAt = { segment: -1, s: 0 };
@@ -303,11 +313,20 @@ export function createNavigation(options: NavigationOptions): Navigation {
       const found = landmarkAt(landmarks, event.manoeuvre)?.name ?? null;
       const landmark = landmarkMemory.pick(found);
       const at = event.manoeuvre.s;
-      speak('call', callLine(event.manoeuvre, event.distanceM, landmark, event.then,
-        callMemory, random), 3, undefined, SPEAKERS.gigi, undefined,
-      () => {
-        const g = navigator.guidance();
-        return sameRoute() && !g.turnAround && at - g.progressM > 8;
+      const parts = callLineParts(event.manoeuvre, event.distanceM, landmark, event.then,
+        callMemory, random);
+      if (!parts) return;
+      const leftM = (): number => at - navigator.guidance().progressM;
+      voice.push({
+        speaker: SPEAKERS.gigi,
+        text: parts.text,
+        priority: 3,
+        tag: 'call',
+        valid: () => sameRoute() && !navigator.guidance().turnAround && leftM() > 8,
+        // It lets a running exchange finish while there is time: about 4 s or 40 m.
+        urgent: () => leftM() < Math.max(VOICE.callUrgentM, Math.abs(speedNow) * VOICE.callUrgentS),
+        // Said later, it says the distance as it is then.
+        refresh: () => refillCall(parts, Math.max(leftM(), 10)),
       });
     } else if (event.type === 'turn-around') {
       sinceTurnS = 0;
@@ -390,6 +409,7 @@ export function createNavigation(options: NavigationOptions): Navigation {
       goalId = frame.goal?.id ?? null;
       goalLabel = frame.goal?.label ?? null;
       const nowAboard = frame.gigiAboard && frame.riding;
+      aboard = nowAboard;
       if (frame.gigiAboard && !gigiWas) startRide();
       // Gigi gets off (the story drops him at the flat): one more ride done, and he is quiet.
       if (!frame.gigiAboard && gigiWas) {
@@ -401,7 +421,8 @@ export function createNavigation(options: NavigationOptions): Navigation {
       sinceTurnS += dt;
       trail.push({ x: frame.x, z: frame.z, t: clock });
       while (trail.length > 2 && clock - trail[1].t >= VOICE.banterWindowS) trail.shift();
-      peakMps = Math.max(Math.abs(frame.speed), peakMps - dt * 1.5);
+      peakMps = Math.max(Math.abs(frame.speed), peakMps - dt * 0.5);
+      speedNow = frame.speed;
 
       const events = navigator.update(dt, { x: frame.x, z: frame.z, heading: frame.heading,
         speed: frame.speed, mode }, frame.goal);
@@ -447,7 +468,11 @@ export function createNavigation(options: NavigationOptions): Navigation {
       };
     },
     rideLine(speaker: string, text: string): boolean {
-      if (voice.busy) return false;
+      // Gigi's story lines come from the trailer too: none while it is unhitched (they wait).
+      if (voice.busy || !aboard) return false;
+      // Nor right before a turn: the story waits until the turn is called and taken.
+      const g = lastGuidance;
+      if (g.next && g.next.kind !== 'arrive' && g.nextM < VOICE.storyClearM) return false;
       speak('story', text, 1.5, undefined, speaker, 8);
       return true;
     },
@@ -492,7 +517,7 @@ export function createNavigation(options: NavigationOptions): Navigation {
         said: [...said],
         turnAround: g.turnAround,
         probe: { checked: probed.size, blocked: blockedCount,
-          pending: probeQueue.length + (probeAt.segment >= 0 ? 1 : 0) },
+          pending: probeQueue.length + (probeAt.segment >= 0 ? 1 : 0), at: [...blockedPoints] },
         guide: guide.state(),
         events: [...eventLog],
       };

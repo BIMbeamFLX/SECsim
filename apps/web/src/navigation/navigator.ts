@@ -250,7 +250,9 @@ export function createNavigator(graph: RoadGraph): Navigator {
       const along = alongRoute(r, player);
       const against = player.mode === 'ride' && along < -0.6 &&
         Math.abs(player.speed) > NAV.wrongWayMps;
-      wrongS = against ? wrongS + dt : Math.max(wrongS - dt * 2, 0);
+      // Capped, so a long wrong-way ride does not keep the state for seconds after turning.
+      wrongS = against ? Math.min(wrongS + dt, NAV.wrongWayS * 1.5)
+        : Math.max(wrongS - dt * 2, 0);
       if (wrongS >= NAV.wrongWayS && !wrongSaid) {
         wrongSaid = true;
         events.push({ type: 'wrong-way' });
@@ -259,7 +261,7 @@ export function createNavigator(graph: RoadGraph): Navigator {
       // The chip and the chevron say "turn around" until the scooter faces the route again.
       if (player.mode !== 'ride') turnAround = false;
       else if (turnAround && along > NAV.turnedCos) turnAround = false;
-      else if (!turnAround && wrongS >= NAV.wrongWayS) turnAround = true;
+      else if (!turnAround && against && wrongS >= NAV.wrongWayS) turnAround = true;
 
       // No turn calls while the route lies behind: they would be wrong until the U-turn.
       if (turnAround) return events;

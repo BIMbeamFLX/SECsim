@@ -552,8 +552,8 @@ export async function createGame(
     groundAt: (x, z, yHint) => physics.groundBelow(x, z, yHint, { reachM: 6 }),
     say: (speaker, text, seconds) => story.sayFor(speaker, text, seconds),
     speakingS: () => story.speakingS(),
-    // A prop on the road centre at scooter height: the route goes round it where it can.
-    obstacleAt: (x, z) => physics.propAt(x, ctx.heightAt(x, z) + 0.7, z, 0.55),
+    // A prop, wall or building on the road centre at scooter height: routes go round it.
+    obstacleAt: (x, z) => physics.blockedAt(x, ctx.heightAt(x, z) + 0.65, z, 0.5),
     random: (() => {
       const rng = ctx.rng('navigation');
       return () => rng.next();

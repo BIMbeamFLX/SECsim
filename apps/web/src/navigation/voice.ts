@@ -135,6 +135,23 @@ export function callLine(
   memory: LineMemory,
   random: Random,
 ): string | null {
+  return callLineParts(manoeuvre, distanceM, landmark, then, memory, random)?.text ?? null;
+}
+
+/** A call line said later: its text with the distance as it is then. */
+export function refillCall(parts: { template: string; vars: LineVars }, distanceM: number): string {
+  return fillLine(parts.template, { ...parts.vars, m: spokenDistance(distanceM) }) ?? '';
+}
+
+/** callLine with its template and values, so a call that waited can say the new distance. */
+export function callLineParts(
+  manoeuvre: Manoeuvre,
+  distanceM: number,
+  landmark: string | null,
+  then: Manoeuvre | undefined,
+  memory: LineMemory,
+  random: Random,
+): { text: string; template: string; vars: LineVars } | null {
   const words = TURN_WORDS[manoeuvre.kind];
   if (!words) return null;
   const vars: LineVars = {
@@ -148,8 +165,9 @@ export function callLine(
   if (then) {
     const second = TURN_WORDS[then.kind];
     if (second) {
-      const combo = pickLine(COMBO_CALLS, { ...vars, then: second.turn }, memory, random);
-      if (combo) return combo.text;
+      const comboVars = { ...vars, then: second.turn };
+      const combo = pickLine(COMBO_CALLS, comboVars, memory, random);
+      if (combo) return { text: combo.text, template: combo.line.text, vars: comboVars };
     }
   }
   const kindFits = (line: LineDef): boolean =>
@@ -166,7 +184,7 @@ export function callLine(
     // A special line only for some of the hairpins, so they do not all sound alike.
     if (accept === special && random() < 0.5) continue;
     const pick = pickLine(CALLS, vars, memory, random, accept);
-    if (pick) return pick.text;
+    if (pick) return { text: pick.text, template: pick.line.text, vars };
   }
   return null;
 }
@@ -294,6 +312,13 @@ export interface QueuedLine {
   tag?: string;
   /** Asked right before the line shows: false drops it (a call for a turn of an old route). */
   valid?: () => boolean;
+  /**
+   * A call that can let a running exchange finish (question and answer) until this says it
+   * must be said now; without it, a call or event cuts banter at once.
+   */
+  urgent?: () => boolean;
+  /** The text as it is right when the line shows (a call's distance after it waited). */
+  refresh?: () => string;
 }
 
 /** The subtitle queue of the navigation. */
@@ -322,12 +347,16 @@ export function createVoiceQueue(
   let gapS = 0;
   let queue: (QueuedLine & { waitedS: number; order: number; base: number })[] = [];
   let order = 0;
+  /** Group of the exchange under way (its answer may still wait). */
+  let openGroup: string | undefined;
 
   function show(line: QueuedLine): void {
-    const seconds = duration(line.text);
-    say(line.speaker, line.text, seconds, line.tag);
-    current = { ...line, leftS: seconds };
+    const text = line.refresh ? line.refresh() : line.text;
+    const seconds = duration(text);
+    say(line.speaker, text, seconds, line.tag);
+    current = { ...line, text, leftS: seconds };
     gapS = VOICE.gapS;
+    openGroup = line.group;
     // The rest of an exchange follows right away or not at all: only a turn call goes first.
     if (line.group !== undefined) {
       for (const item of queue) {
@@ -338,9 +367,27 @@ export function createVoiceQueue(
     }
   }
 
+  /** A waiting call that may still let the exchange finish. */
+  const patient = (item: QueuedLine): boolean => item.urgent !== undefined && !item.urgent();
+
   function nextQueued(): (typeof queue)[number] | undefined {
     queue.sort((a, b) => b.priority - a.priority || a.order - b.order);
+    // The answer of the exchange under way goes first while the calls before it can wait.
+    if (openGroup !== undefined) {
+      const answer = queue.findIndex((item) => item.group === openGroup);
+      if (answer > 0 && queue.slice(0, answer).every(patient)) {
+        return queue.splice(answer, 1)[0];
+      }
+    }
     return queue.shift();
+  }
+
+  /** Cut the line showing for this one; a cut question takes its answer along. */
+  function cutFor(line: QueuedLine): void {
+    const cut = current?.group;
+    if (cut !== undefined) queue = queue.filter((item) => item.group !== cut);
+    openGroup = undefined;
+    show(line);
   }
 
   /** Drop a line and the rest of its exchange. */
@@ -351,12 +398,11 @@ export function createVoiceQueue(
 
   return {
     push(line: QueuedLine): void {
-      // Only a call or an event cuts a line short; a story line waits like everyone else.
-      if (current && line.priority > current.priority && line.priority >= 2) {
-        // A call cuts banter short; the cut question's answer would make no sense alone.
-        const cut = current.group;
-        if (cut !== undefined) queue = queue.filter((item) => item.group !== cut);
-        show(line);
+      // Only a call or an event cuts a line short; a story line waits like everyone else. A
+      // call that is not urgent yet lets a running exchange or story line finish first.
+      if (current && line.priority > current.priority && line.priority >= 2 &&
+        !(current.priority < 2 && patient(line))) {
+        cutFor(line);
         return;
       }
       queue.push({ ...line, waitedS: 0, order: order++, base: line.priority });
@@ -371,6 +417,19 @@ export function createVoiceQueue(
           .map((item) => item.group ?? item),
       );
       queue = queue.filter((item) => !expired.has(item.group ?? item));
+      // A waiting call became urgent while banter or a story line runs: cut it now.
+      if (current && current.priority < 2) {
+        const urgent = queue
+          .filter((item) => item.urgent?.() === true && item.priority > (current?.priority ?? 0))
+          .sort((a, b) => b.priority - a.priority || a.order - b.order)[0];
+        if (urgent) {
+          queue = queue.filter((item) => item !== urgent);
+          if (!urgent.valid || urgent.valid()) {
+            cutFor(urgent);
+            return;
+          }
+        }
+      }
       if (current) {
         current.leftS -= dt;
         if (current.leftS > 0) return;
@@ -406,6 +465,7 @@ export function createVoiceQueue(
       current = null;
       queue = [];
       gapS = 0;
+      openGroup = undefined;
     },
   };
 }

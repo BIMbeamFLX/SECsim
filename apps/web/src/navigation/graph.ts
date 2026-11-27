@@ -105,10 +105,13 @@ export interface RoadGraph {
    * small islands beside it (a car park, a mapped courtyard), so snapping can skip them.
    */
   mainNetwork(mode: TravelMode): Uint8Array;
-  /** Extra cost factor per segment on the scooter (street props on the centre line); 1 is none. */
+  /**
+   * Extra cost per segment on the scooter, metres (something blocks its centre line); 0 is
+   * none. Metres, not a factor: a short blocked stretch must still cost a real detour.
+   */
   readonly ridePenalty: Float32Array;
-  /** Set the scooter penalty of segments and update the built arc costs in place. */
-  penaliseRide(segments: readonly number[], factor: number): void;
+  /** Set the scooter penalty of segments, metres, and update the built arc costs in place. */
+  penaliseRide(segments: readonly number[], extraM: number): void;
   /** Segments whose box lies within radiusM of (x, z), for snapping. */
   segmentsNear(x: number, z: number, radiusM: number): number[];
 }
@@ -187,9 +190,9 @@ export function buildRoadGraph(roads: readonly NavRoad[]): RoadGraph {
     return true;
   }
 
-  const ridePenalty = new Float32Array(a.length).fill(1);
+  const ridePenalty = new Float32Array(a.length);
   const costOf = (s: number, mode: TravelMode, factor: number): number =>
-    length[s] * factor * (mode === 'ride' ? ridePenalty[s] : 1);
+    length[s] * factor + (mode === 'ride' ? ridePenalty[s] : 0);
 
   const built = new Map<string, Adjacency>();
   function adjacency(mode: TravelMode, free = false): Adjacency {
@@ -271,8 +274,8 @@ export function buildRoadGraph(roads: readonly NavRoad[]): RoadGraph {
     return main;
   }
 
-  function penaliseRide(segments: readonly number[], factor: number): void {
-    for (const s of segments) if (s >= 0 && s < a.length) ridePenalty[s] = factor;
+  function penaliseRide(segments: readonly number[], extraM: number): void {
+    for (const s of segments) if (s >= 0 && s < a.length) ridePenalty[s] = extraM;
     for (const [cacheKey, built0] of built) {
       if (!cacheKey.startsWith('ride')) continue;
       for (let arc = 0; arc < built0.to.length; arc += 1) {

@@ -125,7 +125,9 @@ class Heap {
 /** Cost factor of a segment in a mode (with the scooter's prop penalty). */
 function factorOf(graph: RoadGraph, segment: number, mode: TravelMode): number {
   const kind = KIND_COST[mode][graph.roads[graph.segRoad[segment]].kind] ?? 1;
-  return mode === 'ride' ? kind * graph.ridePenalty[segment] : kind;
+  if (mode !== 'ride' || graph.ridePenalty[segment] === 0) return kind;
+  // The penalty spread over the segment, so part of it costs its share.
+  return kind + graph.ridePenalty[segment] / Math.max(graph.segLength[segment], 0.1);
 }
 
 /** Options of a route search. */
