@@ -81,19 +81,23 @@ export const OFFICE_CAST: readonly CastId[] = [
 ];
 
 /**
- * Light build of a cast figure for the seats close to the cabin cameras (about 2.4k to 3.9k
- * triangles, 1024 px atlas, same rig and clips): the full face, at a fraction of the cost.
+ * Build of a cast figure for the intro's close cameras (char_face_lod.mjs): head (face, hair,
+ * glasses, hat) and hands at full detail, skin under the clothes cut away, the clothes lighter.
+ * `near` about 3.6k to 5.7k triangles, `mid` 2.2k to 4.2k, `far` 1.9k to 3.9k; same 1024 px
+ * atlas, rig and clips as the full figure.
  */
-export function castLodFile(id: CastId): string {
-  return `${CAST_DIR}lod/${id}.glb`;
+export function castFaceFile(id: CastId, level: 'near' | 'mid' | 'far'): string {
+  return `${CAST_DIR}face/${level}/${id}.glb`;
 }
 
-/**
- * Lighter build (about 1.2k to 2k triangles, same atlas, rig and clips) for the seats a camera
- * sees at a few metres: a face that reads, at the cost of a crowd figure.
- */
+/** Light build of a cast figure (castFaceFile `mid`): office desks, the neighbour in the clap. */
+export function castLodFile(id: CastId): string {
+  return castFaceFile(id, 'mid');
+}
+
+/** Lighter build (castFaceFile `far`): people a camera sees at a few metres. */
 export function castLod2File(id: CastId): string {
-  return `${CAST_DIR}lod2/${id}.glb`;
+  return castFaceFile(id, 'far');
 }
 
 /** The cast figure of an id, or null. */

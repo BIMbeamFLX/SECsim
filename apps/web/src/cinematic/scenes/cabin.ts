@@ -77,11 +77,12 @@ import {
   WINDOW_VIEW,
   zineOnLap,
 } from './cabin/layout';
-import { CAST, castLodFile } from '../../npc/cast';
+import { CAST, castLod2File } from '../../npc/cast';
 import {
   buildPassengers,
   CABIN_FIGURE_COUNT,
-  FACE_SEATS,
+  FACE_LOD,
+  faceLevels,
   loadFaceSources,
   loadPassengerSources,
   type PassengerMesh,
@@ -135,7 +136,7 @@ export interface CabinSet extends CinematicSet {
 const NEIGHBOUR = CAST.pax_neighbour;
 /**
  * Shots that see the seated neighbour only from metres away: there he is his light build
- * (cast/lod, about 2.6k triangles instead of 12k), which keeps the clap under 60k on medium.
+ * (castLod2File, about 3.4k triangles instead of 12k), which keeps the clap under 60k on medium.
  */
 const NEIGHBOUR_FAR_SHOTS: ReadonlySet<string> = new Set(['s19']);
 
@@ -370,6 +371,8 @@ export function createCabinSet(): CabinSet {
   /** The player's meshes with their far level (medium and low only). */
   const playerFar: { mesh: Mesh; full: BufferGeometry; simple: BufferGeometry }[] = [];
   let playerFarShown = false;
+  /** Medium and low: the clap leaves out the player (see poseStory). */
+  let lowCost = false;
   let env: WebGLRenderTarget | null = null;
   let fixed: Texture | null = null;
   let provided: Texture | null = null;
@@ -539,6 +542,7 @@ export function createCabinSet(): CabinSet {
     async load(context: CinematicContext): Promise<void> {
       ctx = context;
       parts = buildCabin(plateTexture('apron'), context.quality);
+      lowCost = context.quality !== 'high';
       scene.add(parts.root);
       grey = createGreyGentlemen(1);
       parts.root.add(grey.seated);
@@ -599,23 +603,24 @@ export function createCabinSet(): CabinSet {
       // player's side of the armrest in the tray close-ups (s16, mg3).
       const sit = (hands: 'lap' | 'tray', kneeSpread?: number) =>
         (model: Parameters<typeof buildSitPose>[0]) => buildSitPose(model, { hands, kneeSpread });
-      const faceSeats = FACE_SEATS[context.quality];
       const [p, n, up, nFar, crowd, faced] = await Promise.allSettled([
         loadFigure(context.baseUrl, BUILDER_FILE, FIGURE_HEIGHT_M, sit('lap')),
         loadFigure(context.baseUrl, NEIGHBOUR.file, NEIGHBOUR.heightM, sit('tray', -0.12),
           undefined, 0.4),
         loadFigure(context.baseUrl, NEIGHBOUR.file, NEIGHBOUR.heightM, 'stand', undefined, 0.8),
-        loadFigure(context.baseUrl, castLodFile('pax_neighbour'), NEIGHBOUR.heightM,
+        loadFigure(context.baseUrl, castLod2File('pax_neighbour'), NEIGHBOUR.heightM,
           sit('tray', -0.12), undefined, 0.4),
         loadPassengerSources(context.baseUrl, CABIN_FIGURE_COUNT[context.quality]),
-        loadFaceSources(context.baseUrl, faceSeats),
+        loadFaceSources(context.baseUrl, faceLevels(context.quality)),
       ]);
       const sources = crowd.status === 'fulfilled' ? crowd.value : [];
       const faces = faced.status === 'fulfilled' ? faced.value : [];
-      // Full crowd meshes near the cameras on high only; the seats closest to a camera take
-      // cast figures with faces (people.ts FACE_SEATS): medium stays under 60k triangles.
+      // Full crowd meshes near the cameras on high only; the front rows and the seats around
+      // the two-shot take cast figures with faces, each a level of detail by its distance to the
+      // camera (people.ts FACE_LOD): medium stays under 60k triangles.
       const seated = seatedPassengers(context.quality);
-      people = buildPassengers(sources, seated, context.quality === 'high', faces, faceSeats);
+      people = buildPassengers(sources, seated, context.quality === 'high', faces,
+        FACE_LOD[context.quality]);
       for (const source of sources) source.dispose();
       for (const source of faces) source.dispose();
       parts.root.add(people.mesh);
@@ -690,7 +695,10 @@ export function createCabinSet(): CabinSet {
       poseProps(shot, t, wind.lean);
       poseStory();
       if (player) {
-        player.object.visible = playerVisible(shot) && !POV_SHOTS.has(story.shot);
+        // In the clap the player sits four rows back behind the seat backs, a few pixels of
+        // him at most: on medium and low he is not drawn there, which pays for the faces.
+        player.object.visible = playerVisible(shot) && !POV_SHOTS.has(story.shot) &&
+          !(lowCost && NEIGHBOUR_FAR_SHOTS.has(story.shot));
         // In the v2 shots of chapter 4 the player is awake and talks to the neighbour.
         const awake = { yaw: -0.35, roll: 0, pitch: 0.12 };
         const h = story.shot.length > 0 ? awake : playerHead(shot);

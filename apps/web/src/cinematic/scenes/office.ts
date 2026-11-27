@@ -105,7 +105,7 @@ const LEAF_COUNT = 14;
  */
 export const DESK_WORKERS = { low: 2, medium: 5, high: 5, hipM: 0.6, towardDeskM: 0.08 } as const;
 /**
- * The next colleagues out, and the two meeting attendees, as light cast builds (`cast/lod/`,
+ * The next colleagues out, and the two meeting attendees, as light cast builds (`cast/face/mid/`,
  * about 3k triangles, with faces) instead of faceless capsule busts (round 20). The busts stay
  * for the far desks, where the comic panel reads them as silhouettes.
  */

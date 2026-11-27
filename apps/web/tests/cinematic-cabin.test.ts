@@ -42,15 +42,16 @@ import {
   buildPassengers,
   CABIN_FIGURE_COUNT,
   CABIN_FIGURES,
-  FACE_SEATS,
+  FACE_LOD,
   faceFigureOf,
-  faceLevelOf,
+  faceLevels,
   LOW_TIER_ROWS,
-  SEAT_FIGURES,
   mannequinPerson,
   motionBounds,
   PASSENGER_BLOCK_ROWS,
+  SEAT_FIGURES,
   seatedPassengers,
+  seatHead,
 } from '../src/cinematic/scenes/cabin/people';
 import { cupRecess, SEAT_DIM } from '../src/cinematic/scenes/cabin/seats';
 import { BIN_UNDERSIDE_Y } from '../src/cinematic/scenes/cabin/shell';
@@ -308,19 +309,11 @@ describe('cabin tiers', () => {
 
   it('gives every face seat its own person, unlike its neighbours', () => {
     const seats = new Set(passengers().map((p) => `${p.row}:${p.col}`));
-    for (const q of ['low', 'medium', 'high'] as const) {
-      const all = [...FACE_SEATS[q].lod, ...FACE_SEATS[q].lod2];
-      expect(new Set(all).size).toBe(all.length);
-      for (const seat of all) {
-        expect(seats.has(seat)).toBe(true);
-        expect(faceFigureOf(seat)).not.toBeNull();
-      }
-    }
-    // The near rows of the clap and gate shots: no crowd block on medium and high.
+    for (const seat of Object.keys(SEAT_FIGURES)) expect(seats.has(seat)).toBe(true);
+    // The near rows of the clap and gate shots: every seat has a face.
     for (const seat of seats) {
       if (Number(seat.split(':')[0]) > 1) continue;
-      expect(faceLevelOf(FACE_SEATS.medium, seat)).not.toBeNull();
-      expect(faceLevelOf(FACE_SEATS.high, seat)).toBe('lod');
+      expect(faceFigureOf(seat)).not.toBeNull();
     }
     const at = Object.entries(SEAT_FIGURES).map(([seat, id]) => {
       const [row, col] = seat.split(':').map(Number);
@@ -332,6 +325,28 @@ describe('cabin tiers', () => {
         expect(Math.abs(a.row - b.row)).toBeGreaterThanOrEqual(2);
       }
     }
+  });
+
+  it('steps the faces down with distance, the low tier from the mid build', () => {
+    for (const q of ['low', 'medium', 'high'] as const) {
+      const steps = FACE_LOD[q];
+      expect(steps[0][1]).toBe(0);
+      for (let i = 1; i < steps.length; i += 1) expect(steps[i][1]).toBeGreaterThan(steps[i - 1][1]);
+      // A face where the clap's front rows sit (within about 2.2 m of its camera).
+      const firstCrowd = steps.find(([level]) => level === 'crowd');
+      expect(firstCrowd?.[1] ?? Infinity).toBeGreaterThan(2.5);
+    }
+    expect(faceLevels('low')).toEqual(['mid', 'far']);
+    expect(faceLevels('high')).not.toContain('crowd');
+  });
+
+  it('builds a level of detail per face seat, sharing one pose across its levels', () => {
+    const list = passengers();
+    const people = buildPassengers([], list, false, [], FACE_LOD.medium);
+    // Without the cast builds every seat stays in the crowd.
+    expect(people.faces).toHaveLength(0);
+    expect(seatHead(0, 0).y).toBeGreaterThan(1);
+    people.dispose();
   });
 
   it('keeps the sun shadow map within the 1024 px texture limit', () => {

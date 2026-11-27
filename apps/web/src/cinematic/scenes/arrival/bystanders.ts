@@ -1,7 +1,7 @@
 /**
  * People at the airport of the arrival (round 20): travellers waiting at the belt (s20) and
  * locals at the doors and the kerb (s21 to s23), so the player does not land on an empty
- * island. MakeHuman cast figures (CC0) in their lighter builds (`cast/lod2/`, about 1.2k to
+ * island. MakeHuman cast figures (CC0) in their lighter builds (`cast/face/far/`, about 1.7k to
  * 2k triangles, faces on the same 1024 px atlas; none comes closer than a few metres) playing
  * their idle clip. They stand clear of the walk of the player, Gigi, the scooter and the
  * trailer (MARK in arrival.ts); a missing file only leaves its spot empty.
