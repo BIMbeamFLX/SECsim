@@ -86,6 +86,8 @@ without baking.
 
 ## Want in?
 
+Start with the [SEC frens contributor guide](CONTRIBUTING.md) for a playable checkout, a map of the code and art, and an example change with its test.
+
 Bring your clankers. Good first targets:
 
 - **Mesh and radio reality check:** hardware, range, what goes wrong on a mountain.

@@ -184,8 +184,7 @@ has no PBR set: generate the pattern ourselves (ASSETS.md gap list).
   Old Town (DECIDED, l.36). History: gate inscription 1614, built to guard against pirates;
   military use until 1990; contemporary art museum 1992–2015
   ([Visit Madeira](https://www.visitmadeira.com/en/what-to-do/culture-passionates/heritage/monuments-and-architecture/fortress-of-sao-tiago/),
-  [Wikipedia](https://en.wikipedia.org/wiki/Fort_of_S%C3%A3o_Tiago)). Its colour (often described
-  as yellow) is unverified: check reference photos before painting it.
+  [Wikipedia](https://en.wikipedia.org/wiki/Fort_of_S%C3%A3o_Tiago)). The seaward photo shows an ochre upper fortress above a grey basalt battery and a narrow bathing ledge. Use the [landmark style sheet](../design/world/madeira-landmarks/style-sheet.pdf) and [agent catalogue](../design/world/madeira-landmarks/landmarks.json) for the visual hierarchy.
 - **Cowork** (DECIDED, l.53): beautiful old 4-storey building plus a 1-storey annex of double
   height (talks, Demo Day); covered inner courtyard in Latin American style; old-building charm
   with cyberpunk tech (routers, laptops, cables, screens). Fictional location (l.65).
