@@ -8,7 +8,9 @@ import {
   type BufferGeometry,
   CanvasTexture,
   CylinderGeometry,
+  DoubleSide,
   Group,
+  LatheGeometry,
   type Material,
   Mesh,
   MeshStandardMaterial,
@@ -18,7 +20,9 @@ import {
   SRGBColorSpace,
   type Texture,
   TorusGeometry,
+  Vector2,
 } from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { BITCOIN_ORANGE } from '../../vehicles/logo';
 import { TRAILER } from '../../vehicles/trailer';
 import { mergeStaticMeshes } from '../scenes/arrival/merge';
@@ -107,6 +111,7 @@ export function createTrailerModel(options: TrailerModelOptions = {}): TrailerMo
   const frame = mat(0x2b2d31, 0.55, 0.4);
   const rubber = mat(0x18181a, 0.9);
   const rim = mat(0xb9bec4, 0.35, 0.7);
+  rim.side = DoubleSide;
   const wood = mat(0xb4864f, 0.8);
   const woodDark = mat(0x8a6236, 0.85);
   const black = mat(0x141416, 0.5);
@@ -142,39 +147,94 @@ export function createTrailerModel(options: TrailerModelOptions = {}): TrailerMo
   const midZ = (bed.frontZ + bed.rearZ) / 2;
   const width = bed.halfWidthM * 2;
   const wall = 0.03;
-  add(root, box(width, 0.04, length), paint, 0, bed.floorY - 0.02, midZ);
-  add(root, box(width + 0.02, 0.06, length + 0.02), frame, 0, bed.floorY - 0.07, midZ);
+  /** A box with rounded edges: the bed reads as pressed sheet, not as blocks. */
+  const soft = (w: number, h: number, d: number, r = 0.012): BufferGeometry =>
+    new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2 - 1e-4, h / 2 - 1e-4, d / 2 - 1e-4));
+  add(root, box(width - 0.02, 0.04, length - 0.02), paint, 0, bed.floorY - 0.02, midZ);
+  // Floor planks: thin dark grooves across the bed.
+  for (let z = bed.rearZ + 0.17; z < bed.frontZ - 0.1; z += 0.17) {
+    add(root, box(width - 0.08, 0.004, 0.012), frame, 0, bed.floorY + 0.001, z);
+  }
+  add(root, soft(width + 0.02, 0.06, length + 0.02, 0.02), frame, 0, bed.floorY - 0.07, midZ);
   const sideY = bed.floorY + bed.sideHeightM / 2;
   for (const side of [-1, 1]) {
-    add(root, box(wall, bed.sideHeightM, length), paint, side * (bed.halfWidthM - wall / 2),
-      sideY, midZ);
-    add(root, box(wall + 0.005, 0.05, length), orange, side * (bed.halfWidthM - wall / 2),
-      bed.floorY + bed.sideHeightM - 0.06, midZ);
+    const x = side * (bed.halfWidthM - wall / 2);
+    add(root, soft(wall, bed.sideHeightM, length), paint, x, sideY, midZ);
+    // Swaged stiffening ribs and the orange stripe, a rolled top rail.
+    add(root, soft(wall + 0.008, 0.05, length - 0.06, 0.01), orange, x,
+      bed.floorY + bed.sideHeightM - 0.075, midZ);
+    for (const y of [0.07, 0.16]) {
+      add(root, soft(wall + 0.006, 0.02, length - 0.12, 0.008), paint, x, bed.floorY + y, midZ);
+    }
+    add(root, new CylinderGeometry(0.022, 0.022, length + 0.04, 10).rotateX(Math.PI / 2), paint,
+      x, bed.floorY + bed.sideHeightM, midZ);
   }
   for (const z of [bed.rearZ + wall / 2, bed.frontZ - wall / 2]) {
-    add(root, box(width, bed.sideHeightM, wall), paint, 0, sideY, z);
+    add(root, soft(width, bed.sideHeightM, wall), paint, 0, sideY, z);
+    add(root, new CylinderGeometry(0.022, 0.022, width + 0.04, 10).rotateZ(Math.PI / 2), paint,
+      0, bed.floorY + bed.sideHeightM, z);
+  }
+  // Corner posts and the drop-side hinges on the tail board.
+  for (const x of [-1, 1]) {
+    for (const z of [bed.rearZ, bed.frontZ]) {
+      add(root, soft(0.05, bed.sideHeightM + 0.03, 0.05, 0.015), frame, x * bed.halfWidthM,
+        sideY + 0.005, z);
+    }
+    add(root, new CylinderGeometry(0.012, 0.012, 0.08, 8).rotateZ(Math.PI / 2), steel,
+      x * (bed.halfWidthM - 0.14), bed.floorY + 0.01, bed.rearZ - 0.01);
   }
   for (const side of [-1, 1]) {
-    add(root, box(0.07, 0.04, 0.012), lamp, side * (bed.halfWidthM - 0.08), bed.floorY + 0.06,
-      bed.rearZ - 0.006);
+    add(root, soft(0.08, 0.05, 0.02, 0.008), frame, side * (bed.halfWidthM - 0.08),
+      bed.floorY + 0.06, bed.rearZ - 0.012);
+    add(root, soft(0.065, 0.035, 0.014, 0.006), lamp, side * (bed.halfWidthM - 0.08),
+      bed.floorY + 0.06, bed.rearZ - 0.02);
   }
 
   const wheels: Object3D[] = [];
   const axleY = TRAILER.wheelRadiusM;
+  const r = TRAILER.wheelRadiusM;
   add(root, new CylinderGeometry(0.025, 0.025, TRAILER.trackM, 8).rotateZ(Math.PI / 2), frame,
     0, axleY, 0);
+  // Tyre: flat tread, rounded shoulders, sidewall down to the bead (lathe about the axle).
+  const tyreProfile = [
+    [r - 0.085, -0.05], [r - 0.03, -0.058], [r - 0.008, -0.05], [r, -0.03], [r, 0.03],
+    [r - 0.008, 0.05], [r - 0.03, 0.058], [r - 0.085, 0.05],
+  ].map(([a, b]) => new Vector2(a, b));
+  // Pressed steel rim: lip, dished face, hub.
+  const rimProfile = [
+    [r - 0.08, -0.05], [r - 0.075, -0.042], [r - 0.09, -0.03], [0.07, -0.02], [0.05, -0.045],
+    [0.035, -0.05], [0.001, -0.05],
+  ].map(([a, b]) => new Vector2(a, b));
   for (const side of [-1, 1]) {
     const pivot = new Object3D();
     pivot.name = side > 0 ? TRAILER_NODES.wheelLeft : TRAILER_NODES.wheelRight;
     pivot.position.set((side * TRAILER.trackM) / 2, axleY, 0);
     root.add(pivot);
-    const tyre = new TorusGeometry(TRAILER.wheelRadiusM - 0.05, 0.05, 10, 24).rotateY(Math.PI / 2);
-    add(pivot, tyre, rubber, 0, 0, 0);
-    add(pivot, new CylinderGeometry(0.11, 0.11, 0.07, 16).rotateZ(Math.PI / 2), rim, 0, 0, 0);
-    add(pivot, box(0.075, 0.05, 0.05), frame, 0, 0.07, 0);
+    const outward = (g: BufferGeometry): BufferGeometry =>
+      g.rotateZ(side > 0 ? Math.PI / 2 : -Math.PI / 2);
+    add(pivot, outward(new LatheGeometry(tyreProfile, 28)), rubber, 0, 0, 0);
+    add(pivot, outward(new LatheGeometry(rimProfile, 24)), rim, 0, 0, 0);
+    // Four wheel nuts round the hub, so the spin reads.
+    for (let k = 0; k < 4; k += 1) {
+      const a = (k / 4) * Math.PI * 2;
+      add(pivot, new CylinderGeometry(0.009, 0.009, 0.02, 6).rotateZ(Math.PI / 2), frame,
+        side * 0.052, Math.cos(a) * 0.045, Math.sin(a) * 0.045);
+    }
+    add(pivot, box(0.075, 0.05, 0.05), frame, -side * 0.02, 0.07, 0);
     wheels.push(pivot);
-    const guard = new CylinderGeometry(0.25, 0.25, 0.13, 18, 1, true, 0, Math.PI);
-    add(root, guard.rotateZ(Math.PI / 2), orange, (side * TRAILER.trackM) / 2, axleY, 0);
+    // Mudguard with a rolled edge, on two stays.
+    const gx = (side * TRAILER.trackM) / 2;
+    const guard = new CylinderGeometry(0.26, 0.26, 0.14, 24, 1, true, 0, Math.PI);
+    add(root, guard.rotateZ(Math.PI / 2), orange, gx, axleY, 0);
+    for (const edge of [-1, 1]) {
+      const lip = new TorusGeometry(0.26, 0.008, 6, 24, Math.PI).rotateY(Math.PI / 2);
+      add(root, lip, orange, gx + edge * 0.07, axleY, 0);
+    }
+    for (const z of [-0.18, 0.18]) {
+      add(root, box(0.02, 0.12, 0.02), frame, gx - side * 0.05, bed.floorY - 0.12, z);
+    }
+    // Leaf spring under the bed.
+    add(root, soft(0.05, 0.03, 0.6, 0.012), frame, side * 0.42, axleY + 0.04, 0);
   }
 
   const hitchZ = TRAILER.drawbarM;

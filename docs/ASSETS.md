@@ -508,6 +508,11 @@ has a MakeHuman face (brow, eyes, nose, mouth), CC0, built by `char_workers_loca
   faces add.
 - Gigi in the intro (`createGigiAvatar`) loads `roster/gigi.glb` with 1024 px colour and
   normal maps instead of 512 px; the game world keeps `models/gigi.glb`.
+- Arrival props built in code: the trailer has a pressed-steel bed (rounded edges, ribs, rolled
+  top rail, corner posts, plank grooves), lathe-turned tyres and rims with wheel nuts, mudguards
+  with a rolled edge and leaf springs; the suitcase a moulded shell with corner caps, spinner
+  wheels and a carry handle; the baggage carousel (`s20`) rubber plates (canvas pattern), a
+  stainless lip, a bumper and a kick base, with two trolleys by the wall.
 - The paper pirate hat is folded in code (two printed flaps, brims, canvas print of an invented
   zine page) and sits on the measured crown of the head.
 

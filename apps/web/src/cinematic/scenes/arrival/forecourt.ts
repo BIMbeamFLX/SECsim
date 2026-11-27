@@ -5,6 +5,7 @@
  */
 import {
   BoxGeometry,
+  type BufferGeometry,
   CylinderGeometry,
   DoubleSide,
   Group,
@@ -13,6 +14,8 @@ import {
   type MeshStandardMaterial,
   type Object3D,
   PlaneGeometry,
+  RepeatWrapping,
+  TorusGeometry,
 } from 'three';
 import { getTextureSet } from '../../../render/textures';
 import type { Rng } from '../../../util/random';
@@ -261,17 +264,88 @@ export function createForecourt(kit: Kit, rng: Rng): ForecourtSet {
   const beltGroup = new Group();
   beltGroup.position.set(belt.x, 0, belt.z);
   root.add(beltGroup);
-  kit.mesh(beltGroup, new BoxGeometry(belt.halfM * 2, belt.topY - 0.06, belt.radiusM * 2 - 0.5),
-    steel, 0, (belt.topY - 0.06) / 2, 0);
+  // Carousel: brushed steel skirt on a black kick base, overlapping rubber plates (a canvas
+  // pattern, metres along the belt), a stainless lip and a rubber bumper round the edge.
+  const plates = kit.canvas(256, 64, (ctx) => {
+    ctx.fillStyle = '#3a3c40';
+    ctx.fillRect(0, 0, 256, 64);
+    for (let x = 0; x < 256; x += 32) {
+      const g = ctx.createLinearGradient(x, 0, x + 32, 0);
+      g.addColorStop(0, '#26272a');
+      g.addColorStop(0.2, '#4a4d52');
+      g.addColorStop(1, '#383a3e');
+      ctx.fillStyle = g;
+      ctx.fillRect(x, 0, 32, 64);
+      ctx.fillStyle = '#121314';
+      ctx.fillRect(x, 0, 2, 64);
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.05)';
+    for (let y = 6; y < 64; y += 9) ctx.fillRect(0, y, 256, 1);
+  });
+  if (plates) {
+    plates.wrapS = RepeatWrapping;
+    plates.wrapT = RepeatWrapping;
+  }
+  const plateMat = plates
+    ? kit.material({ map: plates, roughness: 0.75 })
+    : rubber;
+  /** UVs scaled so one texture repeat covers 2 m of belt (eight plates of 0.25 m). */
+  const metresUv = <T extends BufferGeometry>(g: T, u: number, v: number): T => {
+    const uv = g.getAttribute('uv');
+    for (let i = 0; i < uv.count; i += 1) uv.setXY(i, uv.getX(i) * u, uv.getY(i) * v);
+    return g;
+  };
+  const kick = kit.material({ color: 0x15161a, roughness: 0.7 });
+  kit.mesh(beltGroup, new BoxGeometry(belt.halfM * 2, 0.08, belt.radiusM * 2 + 0.44), kick, 0,
+    0.04, 0);
+  kit.mesh(beltGroup, new BoxGeometry(belt.halfM * 2, belt.topY - 0.14, belt.radiusM * 2 - 0.5),
+    steel, 0, 0.08 + (belt.topY - 0.14) / 2, 0);
+  const lipR = belt.radiusM + 0.25;
   for (const side of [-1, 1]) {
-    kit.mesh(beltGroup, new BoxGeometry(belt.halfM * 2, 0.04, 0.7), rubber, 0, belt.topY - 0.02,
-      side * (belt.radiusM - 0.1));
-    const turn = kit.mesh(beltGroup, new CylinderGeometry(belt.radiusM + 0.25, belt.radiusM + 0.25,
-      belt.topY, 24, 1, false, side > 0 ? 0 : Math.PI, Math.PI), steel, side * belt.halfM,
-      belt.topY / 2, 0);
+    // Straight run: skirt panels with seams, plates, lip and bumper.
+    kit.mesh(beltGroup, new BoxGeometry(belt.halfM * 2, belt.topY - 0.1, 0.04), steel, 0,
+      0.08 + (belt.topY - 0.1) / 2 - 0.02, side * (lipR - 0.02));
+    for (let x = -belt.halfM + 1.1; x < belt.halfM; x += 1.1) {
+      kit.mesh(beltGroup, new BoxGeometry(0.01, belt.topY - 0.14, 0.006), frame, x,
+        0.08 + (belt.topY - 0.14) / 2, side * (lipR + 0.002));
+    }
+    kit.mesh(beltGroup, metresUv(new PlaneGeometry(belt.halfM * 2, 0.7).rotateX(-Math.PI / 2),
+      belt.halfM, 1), plateMat, 0, belt.topY, side * (belt.radiusM - 0.1));
+    kit.mesh(beltGroup, new CylinderGeometry(0.03, 0.03, belt.halfM * 2, 10)
+      .rotateZ(Math.PI / 2), steel, 0, belt.topY - 0.01, side * lipR);
+    kit.mesh(beltGroup, new CylinderGeometry(0.035, 0.035, belt.halfM * 2, 10)
+      .rotateZ(Math.PI / 2), kick, 0, 0.12, side * (lipR + 0.01));
+    // Turns.
+    const start = side > 0 ? 0 : Math.PI;
+    const turn = kit.mesh(beltGroup, new CylinderGeometry(lipR, lipR, belt.topY - 0.08, 32, 1,
+      true, start, Math.PI), steel, side * belt.halfM, 0.08 + (belt.topY - 0.08) / 2, 0);
     turn.castShadow = true;
-    kit.mesh(beltGroup, new CylinderGeometry(belt.radiusM + 0.24, belt.radiusM + 0.24, 0.04, 24,
-      1, false, side > 0 ? 0 : Math.PI, Math.PI), rubber, side * belt.halfM, belt.topY, 0);
+    kit.mesh(beltGroup, new CylinderGeometry(lipR + 0.02, lipR + 0.02, 0.08, 32, 1, true, start,
+      Math.PI), kick, side * belt.halfM, 0.04, 0);
+    kit.mesh(beltGroup, new CylinderGeometry(lipR - 0.01, lipR - 0.01, 0.02, 32, 1, false,
+      start, Math.PI), plateMat, side * belt.halfM, belt.topY - 0.01, 0);
+    const lip = new TorusGeometry(lipR, 0.03, 8, 32, Math.PI).rotateX(-Math.PI / 2)
+      .rotateY(side > 0 ? -Math.PI / 2 : Math.PI / 2);
+    kit.mesh(beltGroup, lip, steel, side * belt.halfM, belt.topY - 0.01, 0);
+  }
+  // Two baggage trolleys parked by the wall.
+  for (const [k, tx] of [[0, -2.2], [1, -1.4]] as const) {
+    const trolley = new Group();
+    trolley.position.set(belt.x + tx, 0, belt.z + belt.radiusM + 2.4 + k * 0.1);
+    trolley.rotation.y = 0.2 + k * 0.08;
+    root.add(trolley);
+    kit.mesh(trolley, new BoxGeometry(0.55, 0.03, 0.85), frame, 0, 0.3, 0);
+    kit.mesh(trolley, new BoxGeometry(0.55, 0.5, 0.03), frame, 0, 0.55, -0.42);
+    for (const x of [-0.26, 0.26]) {
+      kit.mesh(trolley, new CylinderGeometry(0.015, 0.015, 1, 6), steel, x, 0.75, -0.44)
+        .rotation.x = -0.15;
+      for (const z of [-0.35, 0.35]) {
+        kit.mesh(trolley, new CylinderGeometry(0.07, 0.07, 0.04, 12).rotateZ(Math.PI / 2), kick,
+          x, 0.07, z);
+      }
+    }
+    kit.mesh(trolley, new CylinderGeometry(0.02, 0.02, 0.6, 8).rotateZ(Math.PI / 2), kick, 0,
+      1.22, -0.52);
   }
   const beltSign = kit.canvas(512, 160, (ctx) => {
     ctx.fillStyle = '#23272d';
