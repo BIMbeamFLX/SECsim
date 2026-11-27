@@ -285,6 +285,10 @@ export function createMesh(ports: MeshPorts): Mesh {
     const beforeNote = tour.note;
     tour = reduceTutor(tour, event);
     if (tour.step === before && tour.note === beforeNote) return;
+    // The red antenna of the deliberate failure: the camera steps back so its broken string
+    // and its sign are in the picture; the next step hands the view back.
+    if (tour.step === 'pickup' && before !== 'pickup') frameFailure();
+    else if (before === 'pickup' && !aiming) unframe();
     if (!tutorActive(tour)) {
       coach.farewell(tour.skipped ? GUIDE_UI.skipped : GUIDE_UI.done);
       tour = null;
@@ -780,7 +784,7 @@ export function createMesh(ports: MeshPorts): Mesh {
       const sign = signFor(cause, signSpot(tip, item.sight.blockAt as Vec3));
       if (sign) previewSigns.push(sign);
     }
-    frameAim(tip, perch !== null, working[0]?.toTip ?? failed[0]?.sight.blockAt ?? null);
+    frameAim(tip, perch !== null, working[0]?.toTip ?? failed[0]?.toTip ?? null);
     view.setPreview(
       { tip, baseY: mount.groundY, foot: perch ? source.origin() : null, empty: hands.stock() === 0 },
       drawn,
@@ -846,6 +850,15 @@ export function createMesh(ports: MeshPorts): Mesh {
     };
     ports.frame({ eye, look });
     framed = true;
+  }
+
+  /** Frame the red antenna of the tour's failure and the string it wanted. */
+  function frameFailure(): void {
+    const node = tourFailed ? net.nodes.find((item) => item.id === tourFailed?.id) : undefined;
+    if (!node) return;
+    const tip = { x: node.x, y: node.y, z: node.z };
+    const fail = net.failsOf(node.id)[0];
+    frameAim(tip, true, fail ? (net.tipOf(fail.to) as Vec3 | null) : null);
   }
 
   function unframe(): void {
