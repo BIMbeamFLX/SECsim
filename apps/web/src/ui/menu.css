@@ -44,7 +44,9 @@
   color: var(--ui-orange);
   font-family: var(--ui-font-display);
   font-size: var(--ui-fs-xl);
-  letter-spacing: 0.06em;
+  font-weight: var(--ui-display-weight);
+  font-stretch: var(--ui-display-stretch);
+  letter-spacing: 0.02em;
   text-transform: uppercase;
 }
 

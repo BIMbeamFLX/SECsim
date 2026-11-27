@@ -29,9 +29,10 @@ import {
 import { markerGround } from '../../player/shore';
 import type { Layer, WorldContext } from '../context';
 import { placeMarker } from './landmarks/places';
+import { UI_FONT_STACK } from '../../fonts';
 
 const MARKER_COLOUR = 0xf7931a;
-const LABEL_FONT = '600 44px system-ui, -apple-system, "Segoe UI", sans-serif';
+const LABEL_FONT = `600 44px ${UI_FONT_STACK}`;
 const LABEL_SCREEN_HEIGHT = 0.045;
 const RING_SEGMENTS = 48;
 /** Gap kept between two name plates on screen, in NDC units. */

@@ -72,6 +72,7 @@ const HEADINGS = {
   data: 'Map data',
   attribution: 'Models with attribution (CC BY 4.0), modified',
   icons: 'Icons',
+  fonts: 'Fonts',
   cc0: 'Public domain (CC0 1.0)',
   other: 'Other',
 } as const;
@@ -94,7 +95,7 @@ export function parseCredits(value: unknown): CreditsFile | null {
   return doc as unknown as CreditsFile;
 }
 
-/** Group the credits for display: map data, attribution-required assets, icons, the rest, CC0. */
+/** Group the credits: map data, attribution-required assets, icons, fonts, the rest, CC0. */
 export function creditSections(file: CreditsFile): CreditSection[] {
   const data = file.data.map(
     (entry): CreditLine => ({
@@ -108,9 +109,10 @@ export function creditSections(file: CreditsFile): CreditSection[] {
     }),
   );
   const music: CreditLine[] = [];
-  const groups: Record<'attribution' | 'icons' | 'cc0' | 'other', CreditLine[]> = {
+  const groups: Record<'attribution' | 'icons' | 'fonts' | 'cc0' | 'other', CreditLine[]> = {
     attribution: [],
     icons: [],
+    fonts: [],
     cc0: [],
     other: [],
   };
@@ -133,7 +135,9 @@ export function creditSections(file: CreditsFile): CreditSection[] {
     const group =
       asset.kind === 'icons'
         ? 'icons'
-        : /^CC BY/i.test(license)
+        : asset.kind === 'font'
+          ? 'fonts'
+          : /^CC BY/i.test(license)
           ? 'attribution'
           : /^CC0/i.test(license)
             ? 'cc0'
@@ -153,6 +157,7 @@ export function creditSections(file: CreditsFile): CreditSection[] {
     { heading: HEADINGS.data, lines: data },
     { heading: HEADINGS.attribution, lines: groups.attribution },
     { heading: HEADINGS.icons, lines: groups.icons },
+    { heading: HEADINGS.fonts, lines: groups.fonts },
     { heading: HEADINGS.other, lines: groups.other },
     { heading: HEADINGS.cc0, lines: groups.cc0 },
   ].filter((section) => section.lines.length > 0);

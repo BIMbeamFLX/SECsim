@@ -53,8 +53,9 @@
   color: var(--ui-text);
   font-family: var(--ui-font-display);
   font-size: var(--ui-fs-xl);
-  font-weight: 400;
-  letter-spacing: 0.04em;
+  font-weight: var(--ui-display-weight);
+  font-stretch: var(--ui-display-stretch);
+  letter-spacing: 0.01em;
 }
 
 .howto-goal {
@@ -241,7 +242,8 @@
 
 .howto-diagram .hd-big {
   fill: var(--ui-orange);
-  font: 400 26px var(--ui-font-display);
+  font: var(--ui-display-weight) 26px var(--ui-font-display);
+  font-stretch: var(--ui-display-stretch);
   text-anchor: middle;
 }
 

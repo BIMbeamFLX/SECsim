@@ -137,7 +137,10 @@
 
 .pp-title {
   margin: 0 0 8px;
+  font-family: var(--ui-font-display);
   font-size: 22px;
+  font-weight: var(--ui-display-weight);
+  font-stretch: var(--ui-display-stretch);
 }
 
 .pp-text {

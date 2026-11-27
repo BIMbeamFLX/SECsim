@@ -455,6 +455,32 @@ for podcast and music apps (value for value), so the stream fits; the local copy
 distributed only with the artist's consent. Open: confirm with Wavlake or Zaza before a public
 release, and whether a zap button (the feed's value split) may go next to the link.
 
+### UI fonts (`tools/assets/fonts.json`, 2026-11-27)
+
+Felix (2026-11-27): "find a better font for menus etc." Two faces, both SIL OFL 1.1, chosen
+from eight pairs in a contact sheet (round 28): **Inter** 4.001 (The Inter Project Authors) for
+everything you read, **Archivo** 2.001 (Omnibus-Type) expanded and heavy for titles and verbs.
+Sources are pinned files of github.com/google/fonts at commit `5026800714d0...`, kept in
+`assets-incoming/fonts/` (never shipped). The game ships below `apps/web/public/assets/fonts/`:
+
+| File | Axes kept | Bytes |
+| --- | --- | --- |
+| `inter-latin.woff2` | opsz 14 to 32, wght 400 to 800 | 54 268 |
+| `archivo-latin.woff2` | wdth 100 to 125, wght 600 to 900 | 53 668 |
+| `OFL-inter.txt`, `OFL-archivo.txt` | licence texts | |
+
+Cut to Latin (`U+0020-007E, U+00A0-017F`, typographic punctuation, euro and bitcoin signs,
+arrows, a few marks; the range is `UNICODE_RANGE` in `tools/assets/fonts.py` and
+`apps/web/src/fonts.ts`), deterministic (a rebuild gives the same sums). The client preloads
+both from the asset base and declares them with `font-display: swap`; without the files every
+stack falls back to the system font. Licence texts also in `apps/web/public/licenses/fonts.txt`.
+
+```bash
+uv run python -m tools.assets.fonts --fetch --root G:/Github/SECsim   # download the sources
+uv run python -m tools.assets.fonts --check --root G:/Github/SECsim   # verify the files
+uv run python -m tools.assets.fonts --pin --root G:/Github/SECsim     # build and pin
+```
+
 ### Intro bedroom (procedural, no files; 2026-11-26)
 
 The bedroom of the intro (`apps/web/src/cinematic/scenes/packing/`) uses no downloaded asset.

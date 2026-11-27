@@ -27,6 +27,8 @@
   background: var(--ui-paper);
   box-shadow: 0 2px 0 rgb(0 0 0 / 60%);
   color: var(--ui-ink);
+  /* A <kbd>: without this the browser would set it in monospace. */
+  font-family: var(--ui-font);
   font-size: var(--ui-fs-s);
   font-weight: 700;
   line-height: 1.35;

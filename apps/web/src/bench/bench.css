@@ -124,7 +124,7 @@
 
 .bn-term {
   fill: #7dff8a;
-  font-family: ui-monospace, Consolas, monospace;
+  font-family: var(--ui-font-mono);
   font-size: 11px;
 }
 
@@ -154,7 +154,7 @@
 
 .bn-code {
   fill: #ffb3b3;
-  font-family: ui-monospace, Consolas, monospace;
+  font-family: var(--ui-font-mono);
   font-size: 13px;
 }
 
@@ -320,7 +320,7 @@
   border-radius: 6px;
   background: #050a07;
   color: #7dff8a;
-  font-family: ui-monospace, Consolas, monospace;
+  font-family: var(--ui-font-mono);
   font-size: 14px;
   white-space: pre-wrap;
 }
@@ -356,7 +356,7 @@
   border: 3px solid #7dff8a;
   border-radius: 6px;
   color: #7dff8a;
-  font-family: ui-monospace, Consolas, monospace;
+  font-family: var(--ui-font-mono);
   font-size: 26px;
   font-weight: 900;
   transform: rotate(-4deg);
@@ -381,7 +381,10 @@
 
 .bn-card h3 {
   margin: 0 0 8px;
+  font-family: var(--ui-font-display);
   font-size: 20px;
+  font-weight: var(--ui-display-weight);
+  font-stretch: var(--ui-display-stretch);
 }
 
 .bn-card .bn-status.is-good {

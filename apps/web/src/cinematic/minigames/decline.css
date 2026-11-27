@@ -41,7 +41,7 @@
 }
 
 .dc-title {
-  font: 700 calc(var(--dc-u) * 0.85) / 1 system-ui, sans-serif;
+  font: 700 calc(var(--dc-u) * 0.85) / 1 var(--ui-font, system-ui, sans-serif);
 }
 
 .dc-from {
@@ -66,7 +66,7 @@
 .dc-time {
   width: 11%;
   flex: none;
-  font: 400 calc(var(--dc-u) * 0.85) / 1 ui-monospace, monospace;
+  font: 400 calc(var(--dc-u) * 0.85) / 1 var(--ui-font-mono, monospace);
   color: #4a4844;
 }
 
@@ -121,7 +121,7 @@
   border-radius: 50%;
   background: #f7931a;
   color: #141414;
-  font: 700 calc(var(--dc-u) * 0.8) / 1 system-ui, sans-serif;
+  font: 700 calc(var(--dc-u) * 0.8) / 1 var(--ui-font, system-ui, sans-serif);
   transition: transform 0.12s ease-out;
 }
 
