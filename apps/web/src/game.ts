@@ -354,7 +354,7 @@ export async function createGame(
   applyLandmarkSites(data);
   const grid = gridFromWorld(data);
   const river = await loadSantaLuzia(data, grid, options.appBaseUrl ?? './').catch(error => {
-    console.warn('Santa Luzia model unavailable', error);
+    console.warn('Funchal river models unavailable', error);
     return null;
   });
   const physics = createPhysicsWorld(
@@ -1383,7 +1383,7 @@ export async function createGame(
     rig.update(dt, { x: followed.x + shift.x, y: followed.y + shift.y, z: followed.z + shift.z });
     if (cinematic?.camera) followCinematic(cinematic.camera);
     updateFocus();
-    river?.mixer.update(dt);
+    river?.update(dt);
     for (const layer of layers) layer.update?.(dt, ctx);
 
     if (lateMaterials?.update()) lateMaterials = null;

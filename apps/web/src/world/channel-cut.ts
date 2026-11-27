@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry } from 'three';
-import { makeCutShape, type CutShape } from './layers/roads/cut';
+import { CutIndex, makeCutShape, type CutShape } from './layers/roads/cut';
 
 /** Paired left and right bank coordinates, in the game's x/z frame. */
 export type BankSection = [number, number, number, number];
@@ -52,6 +52,8 @@ export function cutChannel(geometry: BufferGeometry, cuts?: CutShape[]): BufferG
     c.maxZ >= bounds.min.z && c.minZ <= bounds.max.z);
   if (!nearby.length) return geometry;
 
+  const spatial = nearby.length > 24 ? new CutIndex(nearby) : null;
+  const query = makeCutShape(new Float64Array(0), -1);
   const pos = geometry.getAttribute('position');
   const attrs = Object.entries(geometry.attributes);
   const extra = attrs.map(() => [] as number[]);
@@ -67,7 +69,9 @@ export function cutChannel(geometry: BufferGeometry, cuts?: CutShape[]): BufferG
     let pieces = [tri];
     const x0 = Math.min(ax, ax+bx, ax+cx), x1 = Math.max(ax, ax+bx, ax+cx);
     const z0 = Math.min(az, az+bz, az+cz), z1 = Math.max(az, az+bz, az+cz);
-    for (const cut of nearby) {
+    query.minX = x0; query.maxX = x1;
+    query.minZ = z0; query.maxZ = z1;
+    for (const cut of spatial ? spatial.above(query) : nearby) {
       if (cut.maxX < x0 || cut.minX > x1 || cut.maxZ < z0 || cut.minZ > z1) continue;
       pieces = pieces.flatMap(p => subtractBank(p, cut));
     }

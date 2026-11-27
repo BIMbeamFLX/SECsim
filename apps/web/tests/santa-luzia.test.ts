@@ -28,7 +28,20 @@ it('cuts a vertical terrain skirt without leaving a curtain across the stream', 
 it('keeps a walkable bridge and a separate streambed at both mapped crossings', async () => {
   const bytes = await readFile(new URL('../public/models/world/santa-luzia.glb', import.meta.url));
   const gltf = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '');
-  const loader = vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue(gltf);
+  const network = await readFile(new URL('../public/models/world/funchal-rivers.glb', import.meta.url));
+  const length = network.readUInt32LE(12);
+  const doc = JSON.parse(network.subarray(20, 20 + length).toString());
+  // Headless geometry test: the browser test exercises the embedded masonry texture.
+  for (const material of doc.materials) delete material.pbrMetallicRoughness.baseColorTexture;
+  const header = Buffer.from(JSON.stringify(doc));
+  const padded = Buffer.alloc(Math.ceil(header.length / 4) * 4, 0x20);
+  header.copy(padded);
+  const stripped = Buffer.concat([network.subarray(0, 20), padded, network.subarray(20 + length)]);
+  stripped.writeUInt32LE(stripped.length, 8);
+  stripped.writeUInt32LE(padded.length, 12);
+  const channels = await new GLTFLoader().parseAsync(Uint8Array.from(stripped).buffer, '');
+  const loader = vi.spyOn(GLTFLoader.prototype, 'loadAsync')
+    .mockResolvedValueOnce(gltf).mockResolvedValueOnce(channels);
   const roads: Road[] = [
     { id: 'w110233700', kind: 'secondary_link', width_m: 6.4, tunnel: false, bridge: true,
       points: [[712.68,802.52],[715.17,802.55],[719.55,800.42],[721.21,798.55],[722.71,794.78]] },
@@ -36,9 +49,16 @@ it('keeps a walkable bridge and a separate streambed at both mapped crossings', 
       points: [[744.73,847.37],[750.97,843.13],[754.81,840.35]] },
   ];
   try {
-    const grid = makeGrid(251, 251, 8, 8, (_x, z) => 27.67 - .035 * (z-784));
+    const grid = makeGrid(601, 501, 8, 8, (_x, z) => 27.67 - .035 * (z-784));
     const reach = await loadSantaLuzia({ roads }, grid, './');
     expect(reach).toBeTruthy();
+    const survey = channels.scene.children.find(o => o.userData.channels)!.userData;
+    expect(survey.channels).toHaveLength(7); // Santa Luzia continues on either side of the original asset.
+    expect(survey.bridges).toContain('w79576544'); // Ponte do Bom Jesus, upstream of the original reach.
+    const mouths = survey.channels.map((sections: number[][]) => sections.at(-1)!);
+    for (const [x, z] of [[944,1123], [346,1333], [2143,1160], [-691,1752], [1280,1220]]) {
+      expect(mouths.some((m: number[]) => Math.hypot((m[0]+m[2])/2-x, (m[1]+m[3])/2-z) < 20)).toBe(true);
+    }
     await initRapier();
     const physics = createPhysicsWorld(grid, [], [], roads, reach);
     try {

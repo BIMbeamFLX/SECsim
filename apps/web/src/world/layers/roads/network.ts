@@ -498,9 +498,13 @@ export function planRoads(
       : members.map((p) => raws[p.index]);
     const results = solveChains(lines, groundAt);
     const best = maxByComponent(results, measure);
+    // A mapped crossing can span several connected OSM ways. Preserve the deck at their
+    // shared nodes, even when the original terrain raster hides the water beneath one way.
+    const channelComponents = new Set(results.filter((_, i) => members[i].road.channelBridge)
+      .map(result => result.component));
     members.forEach((plan, i) => {
       const result = results[i];
-      if (!plan.road.channelBridge && (best.get(result.component) ?? -Infinity) < threshold) return;
+      if (!channelComponents.has(result.component) && (best.get(result.component) ?? -Infinity) < threshold) return;
       if (isBridge) decks.set(plan.index, lines[i]);
       plan.mode = mode;
       plan.startY = result.startY;
