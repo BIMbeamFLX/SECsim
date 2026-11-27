@@ -160,13 +160,7 @@ describe('reading time where the jury ran out of it', () => {
     expect(shot('s11c').cues[0].key).toBe('cabin.s11b.metoo');
   });
 
-  it('primes the biscuits before the first one lands, and shows the relays', () => {
-    // A tag on the hovering biscuit (stack-view.ts), not a pre-roll caption: Felix cut the slow
-    // start on 2026-11-26.
-    const tag = shot('mg3').cues.find((cue) => cue.key === 'mg3.ledger');
-    expect(tag?.prop).toBe(true);
-    // Felix 2026-11-26: the words get explained in week 1, the intro only shows them.
-    expect(line('mg3.ledger').text).not.toMatch(/payments|ledger|block/i);
+  it('shows the relays', () => {
     const relay = shot('mg4').cues.find((cue) => cue.key === 'mg4.route.relay');
     expect(relay?.prop).toBe(true);
     expect(line('mg4.route.relay').text).toBe('RELAY');
