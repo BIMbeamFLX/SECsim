@@ -254,8 +254,10 @@ shares with a 2 m mast are Ruivo 15.1 %, Paúl da Serra 10.1 %, Arieiro 8.4 %; t
 
 `transmitsAt()` is false while the sun is below `tx.sunElevationMinDeg` (10° solar elevation),
 which follows the season rather than a fixed block: the window is 12.4 h in June and 8.3 h in
-November at Madeira's latitude. The earlier 06:00–20:00 rule was right only at the equinox and
-2 h too long in winter. 13.95 J is one burst; storing a night's worth would cost mass the balloon
+November at Madeira's latitude. The earlier 06:00–20:00 rule was 14.0 h every day of the year, so it
+was never right anywhere: it runs 2.1 h long at the equinox (11.9 h of daylight), 3.7 h long on
+26 November and 4.2 h long at the winter solstice (9.9 h). Measured against the 10° window the array
+actually needs, it overshoots by 1.6 h in June and 5.7 h in November. 13.95 J is one burst; storing a night's worth would cost mass the balloon
 does not have. The player watches a track go quiet at dusk. It is the feature.
 
 ## Mechanics proposed by felix-bot (for Felix to decide)

@@ -46,8 +46,10 @@ fake broken English, no real brand.
 
 ## Handle
 
-For the cryptic messages, `@ransomware` — he never explains it. No umlaut in a chat string keeps
-it out of the font subset and out of any encoding question.
+**Proposal, not decided.** For the cryptic messages, `@ransomware` — he never explains it. No umlaut
+in a chat string keeps it out of the font subset and out of any encoding question. Felix has not
+chosen this; `CLAUDE.md` says the details of the character come from him, so this line is a
+suggestion to accept or replace, and no text may depend on it until he does.
 
 ## What this card does not decide
 

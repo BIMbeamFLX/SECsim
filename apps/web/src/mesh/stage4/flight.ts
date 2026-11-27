@@ -300,12 +300,14 @@ export function daylightWindow(
  * Whether a balloon is transmitting at a solar time in hours: by day only, by design, and only
  * while the sun is high enough that the array carries the PA (ADR-036: no TX in shadow or at
  * low illumination). The window follows the season, so it is 12.4 h in June and 8.3 h in
- * November at Madeira's latitude; a fixed 06:00-20:00 block would be 2 h too long in winter.
+ * November at Madeira's latitude. The fixed 06:00-20:00 block it replaces was 14.0 h all year, so
+ * it was never right: 2.1 h too long at the equinox, 4.2 h too long at the winter solstice, and
+ * against this threshold 1.6 h too long in June and 5.7 h too long in November.
  */
 export function transmitsAt(
   solarHours: number,
-  latitudeDeg = 32.65,
-  dayOfYear = 172,
+  latitudeDeg = R['site.latitudeDeg'].value,
+  dayOfYear = R['site.dayOfYear'].value,
 ): boolean {
   if (!R['tx.daylightOnly'].value) return true;
   const elevation = sunElevationDeg(solarHours, latitudeDeg, dayOfYear);
