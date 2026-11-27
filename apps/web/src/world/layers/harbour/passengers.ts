@@ -78,4 +78,3 @@ export function passengerTraffic() {
     dispose() {for(const v of visitors){v.obj.removeFromParent();v.obj.geometry.dispose();v.obj.material.dispose();}},
   };
 }
-

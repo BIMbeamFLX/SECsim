@@ -2,8 +2,8 @@
 
 **Six weeks of Sovereign Engineering on an open 3D Madeira. In your browser. No download.**
 
-A life simulator about the cohort: you land in Funchal, Gigi picks you up with a scooter, you
-move into a flat in the Old Town, and then you ship on Friday, walk on Monday and play table
+A life simulator about the cohort: you land in Funchal on Sunday, find a scooter and a note,
+and move into a flat in the Old Town. From there you ship on Friday, walk on Monday and play table
 tennis in between. Along the way you pick up how Bitcoin, Nostr, napplets and mesh networks
 work. No violence. Cypherpunk pirates building web5. A rap soundtrack is planned.
 
