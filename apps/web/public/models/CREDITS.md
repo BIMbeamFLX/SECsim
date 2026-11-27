@@ -29,7 +29,8 @@ output, pinned by sha256 in `tools/assets/own.json` and installed with
 
 | File | Figure | Source | License | Changes |
 | --- | --- | --- | --- | --- |
-| `assets/models/roster/builder.glb` | Player figure "Builder" | Street-of-SEC avatar pipeline | own asset of the project owner | face repaired, see note |
+| `assets/models/roster/builder-wrap.glb` | Player figure "Builder" | Street-of-SEC avatar pipeline | own asset of the project owner | fabric face wrap, see note |
+| `assets/models/roster/builder.glb` | source of `builder-wrap.glb` (old void face) | Street-of-SEC avatar pipeline | own asset of the project owner | face repaired, see note |
 | `models/gigi.glb` | NPC "Gigi" | Street-of-SEC avatar pipeline | own asset of the project owner | none |
 | `assets/models/roster/brainorb.glb` | Flatmate "BrainOrb", Old Town flat | Street-of-SEC roster, game build (`naped_snow/local-models/blossom`, sha256 `9bf562a6…`) | own asset of the project owner | none; unrigged body, floats and bobs at runtime |
 | `assets/models/roster/franchovy.glb` | Flatmate "Franchovy", Old Town flat | Street-of-SEC roster, game build (sha256 `93db9863…`) | own asset of the project owner | none |
@@ -50,6 +51,13 @@ fills the collar with a fabric tube, replaces the flat face disc with a void tha
 hood (`Builder_HoodVoid`), lays the eyes onto it (`Builder_Glow_L/R`) and raises their glow
 from 8 to 12 (eye strength 12: Felix has not chosen between the variants yet). Skeleton, clips
 and texture are unchanged.
+
+Note on `builder-wrap.glb`, state 2026-11-27: the player figure's face, chosen by Felix (round
+19b). `tools/blender/char_builder_wrap.py` reads `builder.glb` (above, unchanged) and pulls the
+hood fabric over the face as a wrap: a lower part over nose, mouth and throat, a brow band, and
+one slit where only the eyes glow. The wrap's texture is the mean hood colour, so a body tint
+recolours it with the hood. The old fabric neck tube goes, the collar and hood rim are smoothed.
+Skeleton, clips, eyes and the body texture are unchanged; meshopt by `asset_meshopt.mjs --file`.
 
 Pablo, host of the cohort, has no opt-in yet. His figure is an invented cast figure
 (`assets/models/cast/cohort-flat/pablo.glb`, below) with no likeness of the person. Replace it once he opts in.

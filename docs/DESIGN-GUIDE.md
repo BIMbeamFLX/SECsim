@@ -269,8 +269,10 @@ see SB H10). Visual translation:
   CLAUDE.md says 0.7 to 1.5 MB). BrainOrb and SECrab are unrigged bodies (orb floats and bobs;
   crab static with one idle clip). Install via `tools/assets/own.json`
   (`uv run python -m tools.assets.own --check`).
-- **ESTABLISHED, the builder figure:** `assets/models/roster/builder.glb`, the player figure, face
-  repaired by `char_fix_builder.py`, eye glow 12. Heaviest figure: 13.7k triangles. Open: a light
+- **ESTABLISHED, the builder figure:** `assets/models/roster/builder-wrap.glb`, the player
+  figure: the hood fabric pulled over the face as a wrap, only the eyes glow through one slit
+  (Felix, 2026-11-27, round 19b; built by `char_builder_wrap.py` on `builder.glb`, whose face
+  `char_fix_builder.py` repaired, eye glow 12). Heaviest figure: 15.3k triangles. Open: a light
   version (`docs/INTRO.md` end).
 - **ESTABLISHED, extras:** CC0 MakeHuman/Quaternius figures (`cast/workers-locals/*.glb`, crowd
   `tee_m`, `blouse_f`, … about 110 KB each, lod0 and lod1).

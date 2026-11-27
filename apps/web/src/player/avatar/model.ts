@@ -166,7 +166,7 @@ export function applyDepthFix(mesh: Mesh, fix: DepthFix): void {
   position.needsUpdate = true;
 }
 
-/** Bytes of each character file, fetched once: player, NPCs and intro share builder.glb. */
+/** Bytes of each character file, fetched once: player, NPCs and intro share the Builder file. */
 const fileCache = new Map<string, Promise<ArrayBuffer>>();
 
 /** The bytes of a character file; every figure built from the same URL shares one download. */

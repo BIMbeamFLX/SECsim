@@ -399,11 +399,12 @@ uv run python -m tools.assets.own --from <stage> <blossom dir>  # install missin
 ```
 
 A staging folder mirrors `apps/web/public/assets/` (`<stage>/models/cast/...`) or holds files
-named `<sha256>.glb`, as the roster folder does. 19 entries (2026-11-26):
+named `<sha256>.glb`, as the roster folder does. 20 entries (2026-11-27):
 
 | Path below `assets/models/` | Source | Licence |
 | --- | --- | --- |
-| `roster/builder.glb` | player figure, face repaired by `char_fix_builder.py`, eye glow 12 | own asset of the project owner |
+| `roster/builder-wrap.glb` | player figure: fabric face wrap by `char_builder_wrap.py` on `builder.glb`, meshopt by `asset_meshopt.mjs --file` | own asset of the project owner |
+| `roster/builder.glb` | source of the wrap: face repaired by `char_fix_builder.py`, eye glow 12 | own asset of the project owner |
 | `roster/brainorb.glb`, `franchovy.glb` | roster, Old Town flatmates | own asset of the project owner |
 | `roster/bitblitboi.glb`, `shadrach.glb` | roster, harbour flatmates | own asset of the project owner |
 | `roster/flx600.glb` | roster, FLX600 in the cowork courtyard (2026-11-26) | own asset of the project owner |
@@ -461,7 +462,7 @@ Room, furniture, suitcase and props are built in code (`build.ts`); wood grain, 
 wallpaper, duvet check, rug, posters, calendar, postcards, laptop screen and the view outside
 are painted on one canvas atlas (`atlas.ts`, 1024 px, 512 px on the low tier). Every motif is
 invented: no brand, logo or real place. The only file it loads is the player figure
-`roster/builder.glb` (above) for the end of `s10`; without it the case closes alone. The only
+`roster/builder-wrap.glb` (above) for the end of `s10`; without it the case closes alone. The only
 lettering is the three PACK! tags ("14", MANDATORY, FOR LATER), words from `lines.ts`. Nothing
 to add to `credits.json`.
 
@@ -474,9 +475,9 @@ figures already in the pipeline and in the credits (`crowd/tee_m`, `blouse_f`, `
 `jacket_f`, `elder_m`, `tee_f`, `suit_m`, `sundress_f`; CC0 1.0, Quaternius via Poly Pizza),
 seated with their own `sit` clip; every tier loads all eight (about 110 KB each, lod0 for the rig
 and the clip, lod1 for the light mesh), so faces do not repeat row after row. Player and
-neighbour are `roster/builder.glb` with a seat pose built on the rig (`sit.ts`). Without the
+neighbour are `roster/builder-wrap.glb` with a seat pose built on the rig (`sit.ts`). Without the
 crowd files the seats take mannequins built in code, with the same applause poses; without
-`builder.glb` the figures are left out, as before.
+`builder-wrap.glb` the figures are left out, as before.
 
 ### Intro office dressing (round 23, 2026-11-26)
 
