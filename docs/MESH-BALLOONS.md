@@ -253,7 +253,7 @@ shares with a 2 m mast are Ruivo 15.1 %, Paúl da Serra 10.1 %, Arieiro 8.4 %; t
 ## Night
 
 `transmitsAt()` is false outside the daylight window (`tx.daylightOnly`, `tx.dayStartH`,
-`tx.dayEndH`; 06:00 to 20:00 solar time until felix-bot gives the real threshold). 24 J is one
+`tx.dayEndH`; 06:00 to 20:00 solar time until felix-bot gives the real threshold). 13.95 J is one
 burst; storing a night's worth would cost mass the balloon does not have. The player watches a
 track go quiet at dusk. It is the feature.
 
