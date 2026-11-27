@@ -17,11 +17,15 @@
   display: block;
 }
 
+.ai-lens img {
+  object-fit: cover;
+}
+
 .ai-lens .ai-glare {
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: radial-gradient(circle at 30% 26%, rgb(255 255 255 / 55%) 0 9%, transparent 26%);
+  background: radial-gradient(circle at 30% 26%, rgb(255 255 255 / 24%) 0 9%, transparent 26%);
 }
 
 .ai-window {

@@ -246,6 +246,8 @@ export interface PanelSpec {
   content?: PanelContent;
   /** Seconds into the shot when the panel appears (a strip reveals left to right). */
   appear?: number;
+  /** World inset cut point, in seconds from the start of the shot. */
+  until?: number;
   /** Still panels: seconds into the shot of the moment that is captured; default 0. */
   stillAt?: number;
   /** No ink frame (splash pages). */

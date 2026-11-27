@@ -43,6 +43,9 @@ function nearSpawn(back: number, side: number, y: number): [number, number, numb
   return [SPAWN.x - fx * back - fz * side, y, SPAWN.z - fz * back + fx * side];
 }
 
+/** Cut from the approaching plane to the berthed carrack, in shot-local seconds. */
+export const SHIP_REVEAL_S = 4.4;
+
 /**
  * World views rendered once the world is loaded, behind the studio shots or the hold before
  * shot 12: Funchal from the sea (shot 15), the airport
@@ -988,7 +991,7 @@ const CHAPTER_5: readonly ShotSpec[] = [
     panels: [
       { id: 'main', rect: 'full' },
       // The ship in the spyglass, bottom right.
-      { id: 'lens', rect: [0.75, 0.48, 0.23, 0.5], shape: 'round', content: 'dom', appear: 1.6 },
+      { id: 'lens', rect: [0.75, 0.48, 0.23, 0.5], shape: 'round', content: 'dom', appear: 1.6, until: SHIP_REVEAL_S },
     ],
     textAt: 1.8,
     text: ['sky.s15.ask', 'sky.s15.normal', 'sky.s15.ours'],

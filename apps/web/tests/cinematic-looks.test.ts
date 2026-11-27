@@ -257,6 +257,9 @@ describe('real pages (engine/page.ts)', () => {
   it('keeps insets where the shot put them', () => {
     const lens = layoutReal(shot('s15').panels, 1600, 900).find((box) => box.id === 'lens');
     expect(lens?.shape).toBe('round');
+    const spyglass = shot('s15').panels?.find(panel => panel.id === 'lens');
+    expect(spyglass?.until).toBeGreaterThan(spyglass?.appear ?? 0);
+    expect(spyglass?.until).toBeLessThan(shot('s15').durationS);
     expect(lens?.rect.width).toBeCloseTo(lens?.rect.height ?? 0, 6);
     const seal = layoutReal(shot('mg4r').panels, 1600, 900).find((box) => box.id === 'seal');
     expect(seal).toEqual(layoutPanels(shot('mg4r').panels, 1600, 900).find((b) => b.id === 'seal'));

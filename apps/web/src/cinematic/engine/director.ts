@@ -1255,7 +1255,8 @@ export function createIntro(options: IntroOptions): Intro {
     const boxes =
       shot.minigame?.role === 'play'
         ? []
-        : layoutReal(shot.panels, window.innerWidth, window.innerHeight).filter(
+        : layoutReal(shot.panels?.filter(panel => panel.until === undefined || localS < panel.until),
+            window.innerWidth, window.innerHeight).filter(
             (box) => box.content === 'dom',
           );
     if (boxes.length === 0) {

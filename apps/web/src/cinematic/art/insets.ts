@@ -1,7 +1,7 @@
 /**
  * Drawn insets of the comic (INTRO.md section 9.1): ink drawings in SVG for the small panels the
- * live renders do not cover, so no second 3D render runs. The pirate ship in the magnifier
- * (s15, s26b), the brochure and the safety card in the seat pocket (s11), the orange socks
+ * live renders do not cover, so no second 3D render runs. The magnifier uses a game still of the carrack (s15).
+ * The brochure and the safety card in the seat pocket (s11), the orange socks
  * (s19b), the seal on the forecourt sign and on the seal stone (s22), the phone with yo's note
  * (s23), the note on the scooter seat (s24) and the doors that tear the page (s21). Words come from lines.ts as live DOM text.
  */
@@ -27,49 +27,6 @@ function drawing(className: string, parent: HTMLElement, svg: string): HTMLDivEl
   const node = el(className, parent);
   node.innerHTML = svg;
   return node;
-}
-
-/** The three-master at the quay: orange flag without a skull, furled sails, rigging. */
-export function shipSvg(): string {
-  const masts = [120, 200, 280]
-    .map((x, i) => {
-      const top = 40 + i * 6;
-      return (
-        `<path d="M${x} 178V${top}" stroke="${INK}" stroke-width="5"/>` +
-        [0, 1, 2]
-          .map((k) => {
-            const y = top + 22 + k * 34;
-            const w = 34 - k * 4 + (i === 1 ? 6 : 0);
-            return `<path d="M${x - w} ${y}h${2 * w}" stroke="${INK}" stroke-width="4"/>` +
-              `<path d="M${x - w + 4} ${y + 2}q${w - 4} 12 ${2 * w - 8} 0" fill="${PAPER}" ` +
-              `stroke="${INK}" stroke-width="2.5"/>`;
-          })
-          .join('')
-      );
-    })
-    .join('');
-  return (
-    '<svg viewBox="0 0 400 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
-    `<rect width="400" height="260" fill="#8ec5e8"/>` +
-    `<path d="M0 214H400V260H0z" fill="#1f6fa8"/>` +
-    `<path d="M0 222q25-6 50 0t50 0 50 0 50 0 50 0 50 0 50 0 50 0" fill="none" ` +
-    'stroke="#e9f4fb" stroke-width="3" opacity=".7"/>' +
-    `<path d="M300 196h100v24H300z" fill="#b9b6af" stroke="${INK}" stroke-width="3"/>` +
-    `<path d="M300 200h100M318 196v24M352 196v24M386 196v24" stroke="${INK}" stroke-width="1.5"/>` +
-    `<path d="M56 178h300l-28 40H92z" fill="#6b4a2f" stroke="${INK}" stroke-width="4"/>` +
-    `<path d="M64 190h284" stroke="${ORANGE}" stroke-width="5"/>` +
-    [100, 140, 180, 220, 260, 300]
-      .map((x) => `<circle cx="${x}" cy="203" r="5" fill="${INK}"/>`)
-      .join('') +
-    `<path d="M356 178l30-22" stroke="${INK}" stroke-width="4"/>` +
-    `<path d="M120 50L386 156M280 52L60 178M200 40L356 178" stroke="${INK}" stroke-width="1.4" ` +
-    'opacity=".7"/>' +
-    masts +
-    `<path d="M200 46l38 10-38 10z" fill="${ORANGE}" stroke="${INK}" stroke-width="2.5"/>` +
-    `<ellipse cx="200" cy="130" rx="190" ry="128" fill="none" stroke="#fff" stroke-width="10" ` +
-    'opacity=".35"/>' +
-    '</svg>'
-  );
 }
 
 /**
@@ -122,10 +79,14 @@ export function createWindowSpeakers(): HTMLElement {
   return root;
 }
 
-/** The ship inside a round magnifier inset (s15, s26b). */
+/** The bow seen through the passenger’s spyglass before the cut to the live ship. */
 export function createLens(): HTMLElement {
   const root = el('ai ai-lens');
-  drawing('ai-art', root, shipSvg());
+  const bow = document.createElement('img');
+  bow.className = 'ai-art';
+  bow.alt = '';
+  bow.src = new URL('./carrack-bow.webp', import.meta.url).href;
+  root.append(bow);
   el('ai-glare', root);
   return root;
 }
