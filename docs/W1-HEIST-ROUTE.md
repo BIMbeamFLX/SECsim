@@ -20,6 +20,12 @@ Three rules for everything below:
 
 Places from `data/locations.json`, so the spec sits on the map that exists.
 
+**Arrival (Felix, 2026-11-27):** the player lands on Sunday, alone. A scooter with a note waits at
+the airport instead of Gigi; the flatmates are met first and Gigi turns up on the Monday Walk (by
+e-scooter, from the beach through the seaside tunnel to Câmara de Lobos, a white rabbit leading).
+Nothing on this route depends on the old pickup, and Leg 1 is the first time the player meets
+Franchovy, which is now also the first time they meet anyone from the cohort.
+
 - **Coworking** — where the week starts and where every leg returns.
 - **Barreirinha Bar Café** — Franchovy at the grill, Monday after the Walk.
 - **Market Hall** — the coffee. The only reason a heist needs a market.
@@ -33,11 +39,21 @@ Places from `data/locations.json`, so the spec sits on the map that exists.
 ### Leg 1 · Monday, after the barbecue · Coworking → Barreirinha (walk, 90 s)
 
 Franchovy hands over a paper slip: *"Twenty of us drink coffee here. What if the machine brewed
-only for honest coins? Bring me a bag Monday night, and prove it."* The walk down to the bar is
-short and downhill. **On the way:** the cohort is carrying tables back inside, and one of them
-drops a stack of cups. Nobody is asked to help; if the player does, they get a cup that turns up
-again on Friday in the room, on the machine, as a joke. That is the only optional thing on the
-route and it costs 6 seconds.
+only for honest coins? Bring me a bag Monday night, and prove it."* **The slip is an object.** It
+goes into the inventory and it stays there until Friday: the player can look at it, and it is the
+first thing the game lets them carry, which is what makes every later errand legible.
+
+The walk down to the bar is short and downhill. **On the way:** the cohort is carrying tables back
+inside, and one of them drops a stack of cups. Nobody is asked to help; if the player does, they get
+a cup that turns up again on Friday in the room, on the machine, as a joke. That is the only
+optional thing on the route and it costs 6 seconds.
+
+**And on the way, the first time the game says someone is watching.** At the corner before the bar
+a grey gentleman in a grey suit is handing out flyers for the Time-Savings Bank: *"Save time. We
+keep it safe."* As the player passes, he does not offer a flyer. He takes a photograph. No dialogue
+box, no sound cue beyond the shutter, no character turns to comment, and the player is not asked to
+do anything about it. Three weeks later it means something. It is the cheapest thing in the whole
+week and it is the one that stays.
 
 ### Leg 2 · Tuesday morning · Coworking → Market Hall (scooter, 2 min)
 
@@ -48,7 +64,13 @@ if it does, the vendor gives another bag and says something rude about tourists.
 costs 15 seconds, not a retry.
 
 **At the market:** the vendor only sells to someone with a fob. The player shows it. *"Ah. One of
-the ones with the keys."* The bag is 1 kg and goes in the cargo box. **What lies here:** the
+the ones with the keys."* The bag is 1 kg and goes in the cargo box.
+
+**A parcel nobody ordered.** The scooter's cargo box already holds something when the week starts:
+a small parcel, addressed to nobody, in handwriting the player will not recognise for five weeks.
+The player cannot open it and the game does not comment. It is the week 5 device, and putting it in
+the box on day two is cheaper than any cutscene in week 5. **Cut this first** if the finale should
+stay quieter. **What lies here:** the
 vendor's own coin slip is taped to the till, and it is the first place the player sees that other
 people's money is a slip of paper with a stamp on it, not a number in an app.
 
@@ -69,6 +91,18 @@ brings him a coffee, which they now can, because they have the coffee. **Both ro
 
 The taxi exists for this leg. The player flags it outside the cowork; the driver is an invented
 character with opinions and is the only voice in the game that talks over a fade.
+
+**How a ride is paid, decided by Felix: only sats.** On Madeira in this game there is no card and no
+cash; the fare is in sats and every ride is a Lightning payment. That is why the driver is the only
+character who argues about money on a route: he takes euros, he has always taken euros, his card
+machine works, and the player's money does not fit in it. **The first ride is a conversation, not a
+transaction:** the driver wants to know what a sat is, whether it is a coin, who prints it, and what
+happens when his bank is shut. The player answers by paying, not by explaining: one tap, the fare is
+settled, and the driver looks at his own phone for a full second longer than he needs to. **After
+that first time he takes sats without a word**, which is the loudest thing the game says all week
+about money that settles without a bank in the middle. If the player has nothing to pay with, the
+ride still happens and the driver says *"You owe me one. Like everybody in this town."* — a debt, not
+a lock-out, exactly as `DEMO-DAY.md` asks for lessons that never hard-block.
 
 **On the way (this is the whole point of the leg):** the taxi passes the bank branch, and the
 driver gives the week's thesis in four sentences, unprompted, because he has been driving the
@@ -91,6 +125,20 @@ week's puzzle for.
 
 **What lies here:** nothing needed. That is deliberate. A week without one place that asks
 nothing is a week that feels like a checklist.
+
+## Carrying: what the player is holding
+
+Felix decided: **an object really travels.** The slip Monday, the coffee bag Tuesday, the adapters
+Wednesday, the bank ticket Thursday. They sit in inventory slots and can be looked at; the door to
+the room on Friday is the transition, and what the player is carrying walks in with them.
+
+That one rule is what makes the legs feel like errands instead of fast travel. It also sets a hard
+budget: **five slots at most**, which is what `DEMO-DAY.md` 4 already assumes. Nothing on this route
+may add a sixth item, and no leg may need an item it does not hand you.
+
+Two things the inventory must never do: lose an object on a spill (the coffee bag is replaced, the
+slip is not), and gate the room on an object being present (`DEMO-DAY.md` 4 substitutes every leg,
+see below).
 
 ## Friday: the room
 
@@ -119,10 +167,16 @@ Mon 90 s walk · Tue 2 min scooter · Wed 3 min scooter · Thu 4 min taxi + 40 s
 reward**. The room itself is 15 to 22 minutes per `DEMO-DAY.md`. Travel is not the cost of the
 week; it is 40 % of it, and every leg pays for itself.
 
+The first taxi ride is 30 seconds longer than later ones because of the sats argument. It is the
+only place on the route where the game spends time on money instead of on movement, and it is
+deliberate: the argument is the lesson, and it happens where the player cannot walk away.
+
 ## What this needs from the code, when someone builds it
 
 - A **taxi** flag point and a ride: fade, four lines of driver dialogue, arrival. No route
-  simulation.
+  simulation. Fares are sats-only and the first ride carries the argument; after it, it is a tap.
+- **An inventory** of at most five slots with objects that survive a leg and walk into the room.
+  This is the one system the whole route hangs on, and it is what the W1 room already needs.
 - **Cargo** on the scooter: one box, one item, spill is a timer not a fail.
 - **Four items** with inventory slots: coffee bag, adapters, bank ticket, cup.
 - **One optional leg** that gates on the other four and grants nothing but a view.
