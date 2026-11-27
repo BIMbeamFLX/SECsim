@@ -334,7 +334,7 @@ Gigi's lines need his release [F]. Pablo stays a placeholder host. No real compa
 12. Grey gentleman: "Why wait for three hops? EfficiencyNet delivers in one. Terms apply.
     Maintenance applies. We apply."
 13. Relay operator: "This radio may talk one per cent of the time. Unlike the cohort."
-14. Chip when it rises: "Number go up." When Racoodni steals one: "Number go sideways."
+14. Chip when it rises: "NGU." When Racoodni steals one: "Number go sideways."
 15. The jar, mesh edition: anyone who asks "how many bars do you have?" pays 1 sat. "A mesh has
     no bars. It has friends."
 16. Cowork whiteboard: "DAYS SINCE SOMEONE POWERED A RADIO WITHOUT ITS ANTENNA: 0". Next to it

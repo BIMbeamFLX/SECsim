@@ -493,6 +493,28 @@ code on medium and low (`taskChairGeometry`, 236 triangles); the player's chair,
 on high, stay the CC0 Meshy community chair already credited. Nothing to add to `credits.json`;
 no Meshy credits used.
 
+### Cohort logo on the ship's flag and the cowork signs (round 28, 2026-11-27)
+
+No file and no download in the build. The flag of *Zarco's Drift*
+(`apps/web/src/world/layers/harbour/flag.ts`) and the cowork signs
+(`apps/web/src/world/layers/landmarks/signs.ts`) draw the cohort's logo on a canvas from vector
+paths in `apps/web/src/world/soveng-logo.ts`: orange `#f7931a` on black cloth, black on the
+orange roof sign, orange on the black gate sign.
+
+- **What it is:** the **Sovereign Engineering logo** (a ship from the bow, two sails, a pennant,
+  a bolt in the hull, a ring and two wave bars), transcribed from the brandmark SVG on
+  https://soveng.com (`/assets/brandmark-DDoO0FtR.svg`, viewBox 350.0407 x 405.535, read
+  2026-11-27). Not hotlinked; nothing is fetched at runtime.
+- **Rights:** used with Felix's approval (`CLAUDE.md`, "Design answers", 2026-11-27: "Flag and
+  logo: the cohort's logo from https://soveng.com"). It is not an open licence: the logo is the
+  brand's, not CC0, and it is not credited in `credits.json` as a free asset.
+- **Not public yet:** the Sovereign Engineering brand is not cleared for public material until
+  the clarification with Gigi (`CLAUDE.md`, Caution). No public build, screenshot or trailer with
+  the logo before then. If the brand is not cleared, replace the paths in `soveng-logo.ts`; flag
+  and signs follow.
+- **Open:** the intro inset (`cinematic/art/insets.ts`) and the zine (`cinematic/zine/pages.ts`)
+  still draw the older orange flag without a skull.
+
 ## Asset round 1 (2026-11-22)
 
 Six groups of built models in `apps/web/public/assets/models/<group>/<set>/` (git-ignored,
