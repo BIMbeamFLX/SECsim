@@ -16,7 +16,6 @@ export type HowtoId =
   | 'lockin'
   | 'decline'
   | 'catch'
-  | 'stack'
   | 'seal'
   | 'bench';
 
@@ -63,7 +62,6 @@ export const HOWTO_IDS: readonly HowtoId[] = [
   'lockin',
   'bench',
   'decline',
-  'stack',
   'seal',
   'catch',
 ];
@@ -177,25 +175,6 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
     controls: [
       { keys: ['Click'], label: 'Decline a card' },
       { keys: ['Enter'], label: 'Decline the oldest card' },
-    ],
-    wired: true,
-    intro: true,
-  },
-  stack: {
-    title: 'STACK!',
-    where: 'The plane, intro',
-    icon: 'stack',
-    goal: 'Add biscuits to the tower on the beat. The whole cabin builds the same tower with you.',
-    steps: [
-      { keys: ['Click'], text: 'Click (or Enter) when the orange ring closes: the biscuit drops on the tower.' },
-      { keys: [], text: 'Its jam matches the icing below. Every passenger adds the same biscuit to their copy.' },
-      { keys: ['Click'], text: 'The neighbour offers a shiny gold one. Press it if you dare, and watch the cabin.' },
-    ],
-    idea: 'Each biscuit fits the one before. A fake fits nothing, and everybody holds a copy to check.',
-    diagram: { swap: 'gold', copies: 'copies' },
-    controls: [
-      { keys: ['Click'], label: 'Drop a biscuit, take the gold one' },
-      { keys: ['Enter'], label: 'The same as a click' },
     ],
     wired: true,
     intro: true,

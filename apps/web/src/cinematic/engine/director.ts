@@ -424,7 +424,6 @@ export function createIntro(options: IntroOptions): Intro {
       prompt: () => core.prompt(),
       rng: (seedName) => createRng(`cinematic:${entry.id}:${seedName}`),
       results: () => minigames?.results ?? DEFAULT_RESULTS,
-      game: (id) => minigames?.state(id) ?? null,
     };
   }
 

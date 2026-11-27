@@ -47,11 +47,6 @@ export interface MinigameHost {
   update(shot: TimedShot, localS: number, input: FrameInput): boolean;
   /** Keys of the byGame lines to show now (a result shot's from its game's resultLines). */
   lines(shot: TimedShot): ReadonlySet<string>;
-  /**
-   * State of a game for the set to draw: the running session's (play shot), else the final
-   * state once it has one, else null.
-   */
-  state(id: MinigameId): Readonly<GameStateBase> | null;
   /** Enter: true if a running game took it. */
   enter(): boolean;
   /** The playhead left a shot: ends its game with the reason ('seek' drops it unscored). */
@@ -318,11 +313,6 @@ export function createMinigameHost(
         return new Set();
       }
       return new Set(entry.def.rules.lines(session.state));
-    },
-    state(id): Readonly<GameStateBase> | null {
-      const entry = games.get(id);
-      if (!entry) return null;
-      return entry.session?.state ?? entry.final;
     },
     enter(): boolean {
       if (!active) return false;

@@ -14,8 +14,6 @@ import {
   BufferGeometry,
   CylinderGeometry,
   DirectionalLight,
-  Euler,
-  Group,
   DoubleSide,
   HalfFloatType,
   HemisphereLight,
@@ -46,23 +44,15 @@ import type { Anchor, CinematicContext as EngineContext, SceneFactory } from '..
 import { lineText } from '../script/text';
 import { createZinePage, ZINE_PAGES, type ZinePage, type ZinePageId } from '../zine/pages';
 import { BUILDER_FILE } from '../../assets';
-import type { StackState } from '../minigames/stack';
 import { simplifyGeometry, triangleCount } from '../../render/simplify';
-import { BISCUIT_LAYERS, BISCUIT_MAX, buildCabin, type CabinParts, LID_MAX } from './cabin/build';
+import { buildCabin, type CabinParts } from './cabin/build';
 import {
-  biscuitCount,
   bowlerOnSeat,
   CABIN_CAMERA,
   CABIN_PANEL_CAMERA,
-  CABIN_PANEL_MOVES,
   CABIN_SHOTS,
   clapEnvelope,
-  copyHold,
-  copyHolders,
   crosswind,
-  lidPasser,
-  type Passenger,
-  panelMoveAt,
   GREY_SEAT,
   greyPassenger,
   handsUp,
@@ -82,7 +72,6 @@ import {
   SEAT_X,
   SPEAKER_GRILLE,
   shadeOpen,
-  storyBiscuits,
   storyShade,
   WINDOW_VIEW,
   zineOnLap,
@@ -99,20 +88,6 @@ import {
   seatedPassengers,
 } from './cabin/people';
 import { paintPlate } from './cabin/plates';
-import {
-  arcPoint,
-  BISCUIT,
-  BISCUIT_H,
-  type BiscuitPose,
-  DOUGH,
-  icingOf,
-  JAR,
-  LID_M,
-  COPY_SCALE,
-  STACK_FULL,
-  type StackPose,
-  stackPose,
-} from './cabin/stack-pose';
 import { buildSitPose } from './cabin/sit';
 import { windowViewProvider } from './cabin/window';
 import { disposeTree } from './office/build';
@@ -142,28 +117,13 @@ export interface CabinSet extends CinematicSet {
   /** Fixed view outside the window (wins over a registered provider); null to release it. */
   setWindowView(texture: Texture | null): void;
   /**
-   * The intro v2 shot being filmed (its id and local time), the rebuilt tower's height, the
-   * invitations declined in the office (the paler the Grey Gentleman in 2C) and the state of
-   * STACK (the game the cabin films in 3D), if it runs or ran.
+   * The intro v2 shot being filmed (its id and local time) and the invitations declined in the
+   * office (the paler the Grey Gentleman in 2C).
    */
-  setStory(
-    shotId: string,
-    t: number,
-    towerHeight: number,
-    declined?: number,
-    game?: Readonly<StackState> | null,
-  ): void;
-  /** Camera of a v2 panel ('shot.panel') at a local time, posed, or null for the v1 camera. */
-  panelCamera(
-    shotId: string,
-    panelId: string,
-    aspect: number,
-    localS?: number,
-  ): PerspectiveCamera | null;
-  /**
-   * Head or prop for lettering: NEIGHBOUR, NEIGHBOUR_CHEST, PLAYER, GRILLE, BROCHURE, and the
-   * STACK props STACK_HELD, STACK_TOP, STACK_BASE, STACK_GOLD.
-   */
+  setStory(shotId: string, t: number, declined?: number): void;
+  /** Camera of a v2 panel ('shot.panel'), posed, or null for the v1 camera. */
+  panelCamera(shotId: string, panelId: string, aspect: number): PerspectiveCamera | null;
+  /** Head or prop for lettering: NEIGHBOUR, NEIGHBOUR_CHEST, PLAYER, GRILLE, BROCHURE. */
   anchor(id: string): Anchor | null;
 }
 
@@ -371,7 +331,7 @@ function crownLift(figure: Figure): { lift: number; side: number; ahead: number 
   return { lift: top - at.y, side: mid(along(left)), ahead: mid(along(fwd)) };
 }
 
-/** The neighbour's orange biscuit tin with its label (lines.ts). */
+/** The neighbour's orange biscuit tin with its label (lines.ts): the cap gag of s13. */
 function biscuitTin(): Mesh {
   const canvas = typeof document === 'undefined' ? null : document.createElement('canvas');
   let map: Texture | null = null;
@@ -399,33 +359,6 @@ function biscuitTin(): Mesh {
   return mesh;
 }
 
-/** The b-word jar (STACK pre-roll): a glass with a grey lid; the biscuit inside is an instance. */
-function bWordJar(): Group {
-  const group = new Group();
-  group.name = 'cabin-bword-jar';
-  const glass = new Mesh(
-    new CylinderGeometry(JAR.radiusM, JAR.radiusM, JAR.heightM, 24, 1, true),
-    new MeshStandardMaterial({
-      color: 0xdcebf5,
-      roughness: 0.08,
-      metalness: 0,
-      transparent: true,
-      opacity: 0.28,
-      depthWrite: false,
-    }),
-  );
-  glass.position.y = JAR.heightM / 2;
-  glass.renderOrder = 2;
-  const lid = new Mesh(
-    new CylinderGeometry(JAR.radiusM * 0.92, JAR.radiusM * 0.92, 0.018, 24),
-    new MeshStandardMaterial({ color: 0x85827c, roughness: 0.5, metalness: 0.4 }),
-  );
-  lid.position.set(JAR.radiusM * 0.9, JAR.heightM * 0.35, 0);
-  lid.rotation.z = Math.PI / 2.4;
-  group.add(glass, lid);
-  return group;
-}
-
 /**
  * Put a camera where the passenger in the hero window seat looks out. planeWorld is the world
  * matrix of the plane in the approach scene, in the cabin frame: x starboard, y up, nose -z.
@@ -440,12 +373,6 @@ export function placeWindowCamera(camera: PerspectiveCamera, planeWorld: Matrix4
   camera.fov = WINDOW_VIEW.fovDeg;
   camera.aspect = WINDOW_VIEW.aspect;
   camera.updateProjectionMatrix();
-}
-
-/** Smooth 0..1. */
-function smoothK(x: number): number {
-  const k = Math.min(Math.max(x, 0), 1);
-  return k * k * (3 - 2 * k);
 }
 
 function poseCamera(camera: PerspectiveCamera, move: CameraMove, t: number): void {
@@ -488,32 +415,7 @@ export function createCabinSet(): CabinSet {
   let target: WebGLRenderTarget | null = null;
   const plates = new Map<Plate, Texture>();
   const cursor = { shot: 11, t: 0 };
-  const story: {
-    shot: string;
-    t: number;
-    tower: number;
-    declined: number;
-    game: Readonly<StackState> | null;
-  } = { shot: '', t: 0, tower: 10, declined: 0, game: null };
-  /** STACK in 3D this frame (cabin/stack-pose.ts); anchors read it. */
-  let stack: StackPose | null = null;
-  /** Passengers who hold a copy of the tower, and the one who passes hers forward. */
-  let holders: Passenger[] = [];
-  let passer: Passenger | null = null;
-  const turn = new Euler();
-  const spin = new Quaternion();
-  const place = new Matrix4();
-  const layer = new Matrix4();
-  const spot = new Vector3();
-  const one = new Vector3(1, 1, 1);
-  const size = new Vector3(1, 1, 1);
-  const still = new Quaternion();
-  /**
-   * Lids are drawn at 70 % of their mesh (0.21 m under the player's tower): a full 0.30 m lid
-   * reached into the neighbour's hands on the tray (s16, QA round 22 fix).
-   */
-  const LID_DRAW = 0.7;
-  const tint = new Color();
+  const story = { shot: '', t: 0, declined: 0 };
   let grey: GreyGentlemen | null = null;
   let people: PassengerMesh | null = null;
   /** What the sun's shadow map was last drawn for. */
@@ -521,7 +423,6 @@ export function createCabinSet(): CabinSet {
   let leftBehind: Mesh | null = null;
   let lapZine: Mesh | null = null;
   let tin: Mesh | null = null;
-  let jar: Group | null = null;
   let hat: Mesh | null = null;
   let standing: Figure | null = null;
   /** Top of the head over the head joint per figure, for the hat (crownLift). */
@@ -598,10 +499,7 @@ export function createCabinSet(): CabinSet {
   }
 
   function posePassengers(shot: number, t: number): void {
-    // STACK: the whole cabin raises its lids together (the copy wave runs in the towers).
-    const arms = stack?.arms ?? null;
-    if (arms !== null) people?.setApplause(arms, 0, t);
-    else people?.setApplause(handsUp(shot, t), clapEnvelope(shot, t), t);
+    people?.setApplause(handsUp(shot, t), clapEnvelope(shot, t), t);
   }
 
   /**
@@ -609,7 +507,7 @@ export function createCabinSet(): CabinSet {
    * where, the shade), not at every cut and never on a timer: a redraw nearly doubles the cost
    * of its frame on an integrated GPU. The sun's colour and strength change per shot without a
    * redraw (the map holds depth only). What moves inside a shot throws no shadow: the crowd
-   * (people.ts), the biscuit tower and the cups that lean in the crosswind.
+   * (people.ts) and the cups that lean in the crosswind.
    */
   function refreshShadow(key: string): void {
     if (!sun.castShadow || key === shadowKey) return;
@@ -628,10 +526,7 @@ export function createCabinSet(): CabinSet {
     }
     if (leftBehind) leftBehind.visible = bowlerOnSeat(id);
     if (lapZine) lapZine.visible = zineOnLap(id);
-    // STACK films the tower from the aisle side, where the tin stands: it is put away then.
-    const stacking = id === 'mg3' || id === 'mg3r';
-    if (tin) tin.visible = id.length > 0 && !zineOnLap(id) && !stacking;
-    if (jar) jar.visible = id === 'mg3';
+    if (tin) tin.visible = id.length > 0 && !zineOnLap(id);
   }
 
   /** The paper hat sits on the neighbour who is on screen, seated or standing. */
@@ -676,108 +571,13 @@ export function createCabinSet(): CabinSet {
     }
   }
 
-  /**
-   * Write one biscuit (jam, dough, icing) at a world point with its turn, at a scale (the
-   * cabin's copies are smaller than the player's tower); returns the next slot.
-   */
-  function putBiscuit(
-    slot: number,
-    at: { x: number; y: number; z: number },
-    b: Pick<BiscuitPose, 'roll' | 'yaw' | 'jam' | 'icing' | 'dough'>,
-    scale = 1,
-  ): number {
-    if (!parts || slot + 3 > BISCUIT_LAYERS) return slot;
-    const { biscuits } = parts;
-    turn.set(0, b.yaw, b.roll, 'YXZ');
-    spin.setFromEuler(turn);
-    place.compose(spot.set(at.x, at.y, at.z), spin, scale === 1 ? one : size.setScalar(scale));
-    const layers = [
-      [0, BISCUIT.jamM, b.jam],
-      [BISCUIT.jamM, BISCUIT.doughM, b.dough ?? DOUGH],
-      [BISCUIT.jamM + BISCUIT.doughM, BISCUIT.icingM, b.icing],
-    ] as const;
-    for (const [y0, h, colour] of layers) {
-      layer.makeScale(BISCUIT.widthM, h, BISCUIT.widthM).setPosition(0, y0, 0);
-      biscuits.setMatrixAt(slot, m.multiplyMatrices(place, layer));
-      biscuits.setColorAt(slot, tint.setHex(colour));
-      slot += 1;
-    }
-    return slot;
-  }
-
-  function poseProps(shot: number, t: number, lean: number): void {
+  function poseProps(lean: number): void {
     if (!parts) return;
-    const { cups, biscuits, lids, biscuitBase: base } = parts;
+    const { cups } = parts;
     parts.cupBase.forEach((c, i) => {
       cups.setMatrixAt(i, placeMatrix({ ...c, roll: lean }, m));
     });
     cups.instanceMatrix.needsUpdate = true;
-    const v2 = storyBiscuits(story.shot, story.t, story.tower);
-    const later = shot > 13 ? story.tower : null;
-    const count = Math.min(v2 ?? later ?? biscuitCount(shot, t), BISCUIT_MAX);
-    const own = parts.ownCup;
-    const pose = stackPose(story.shot || 'v1', story.t, story.game, count, {
-      reduced: ctx?.reducedMotion ?? false,
-      lean: story.shot === 's16' ? lean : 0,
-      cup: { x: own.x - base.x, y: 0.074, z: own.z - base.z },
-    });
-    stack = pose;
-    let slot = 0;
-    let lid = 0;
-    // The tower sways with the gust but never falls: the one stable thing on board.
-    const sway = (y: number): number => -Math.sin(lean * 1.2) * y * 0.6;
-    for (const b of [...pose.player, ...pose.extra]) {
-      slot = putBiscuit(slot, { x: base.x + b.x + sway(b.y), y: base.y + b.y, z: base.z + b.z }, b);
-    }
-    if (pose.onLid) {
-      lids.setMatrixAt(lid, m.compose(spot.set(base.x + sway(0), base.y, base.z), still,
-        size.set(LID_DRAW, 1, LID_DRAW)));
-      lid += 1;
-    }
-    // The cabin's copies: a lid with the same tower in every holder's hands.
-    const arms = pose.arms ?? 0;
-    if (pose.copies.length > 0 && arms > 0.02) {
-      for (const p of holders) {
-        const row = pose.copies.find((item) => item.row === p.row);
-        if (!row) continue;
-        const passing = p === passer && pose.lidPass !== null;
-        // Passed forward: after the pass her lid is the one under the rebuilt tower.
-        if (p === passer && pose.onLid && story.shot === 'mg3r') continue;
-        // In the hands: the lid rises with them and never leaves the palms (a row's lift is a
-        // small push of the hands, not a lid floating over the heads).
-        const hold = copyHold(p, arms, row.lift, people?.hands.get(`${p.row}:${p.col}`));
-        let at = { x: hold[0], y: hold[1], z: hold[2] };
-        // A copy is smaller than the player's own tower, so the eye finds the one being built.
-        let k = COPY_SCALE;
-        if (passing) {
-          const to = { x: base.x, y: base.y, z: base.z };
-          const pass = smoothK(pose.lidPass ?? 0);
-          at = arcPoint(at, to, pass, 0.25);
-          k = COPY_SCALE + (1 - COPY_SCALE) * pass;
-        }
-        if (lid < LID_MAX) {
-          lids.setMatrixAt(lid, m.compose(spot.set(at.x, at.y, at.z), still,
-            size.set(k * LID_DRAW, k, k * LID_DRAW)));
-          lid += 1;
-        }
-        const n = passing ? STACK_FULL : row.count;
-        for (let i = 0; i < n; i += 1) {
-          const hop = i === n - 1 && !passing ? 0.012 * row.hop : 0;
-          const y = at.y + (LID_M + i * BISCUIT_H) * k + hop;
-          slot = putBiscuit(slot, { x: at.x, y, z: at.z }, {
-            roll: 0,
-            yaw: 0,
-            jam: i === 0 ? DOUGH : icingOf(i - 1),
-            icing: icingOf(i),
-          }, k);
-        }
-      }
-    }
-    biscuits.count = slot;
-    biscuits.instanceMatrix.needsUpdate = true;
-    if (biscuits.instanceColor) biscuits.instanceColor.needsUpdate = true;
-    lids.count = lid;
-    lids.instanceMatrix.needsUpdate = true;
   }
 
   const set: CabinSet = {
@@ -813,14 +613,10 @@ export function createCabinSet(): CabinSet {
       lapZine.rotation.set(-0.5, 0.25, 0);
       parts.root.add(lapZine);
       tin = biscuitTin();
-      tin.position.set(parts.biscuitBase.x + 0.13, parts.biscuitBase.y + 0.0375,
-        parts.biscuitBase.z - 0.02);
+      tin.position.set(parts.trayBase.x + 0.13, parts.trayBase.y + 0.0375,
+        parts.trayBase.z - 0.02);
       tin.visible = false;
       parts.root.add(tin);
-      jar = bWordJar();
-      jar.position.set(parts.biscuitBase.x + JAR.x, parts.biscuitBase.y, parts.biscuitBase.z + JAR.z);
-      jar.visible = false;
-      parts.root.add(jar);
       hat = paperHat();
       hat.visible = false;
       parts.root.add(hat);
@@ -852,7 +648,7 @@ export function createCabinSet(): CabinSet {
       }
       scene.add(hemi, sun, sun.target);
       // The neighbour keeps his knees close together: spread, the inner one showed on the
-      // player's side of the armrest in the tray close-ups (s16, mg3).
+      // player's side of the armrest in the tray close-ups (s16, s14a).
       const sit = (hands: 'lap' | 'tray', kneeSpread?: number) =>
         (model: Parameters<typeof buildSitPose>[0]) => buildSitPose(model, { hands, kneeSpread });
       const [p, n, up, nFar, crowd, faced] = await Promise.allSettled([
@@ -871,8 +667,6 @@ export function createCabinSet(): CabinSet {
       // the two-shot take cast figures with faces, each a level of detail by its distance to the
       // camera (people.ts FACE_LOD): medium stays under 60k triangles.
       const seated = seatedPassengers(context.quality);
-      holders = copyHolders(seated);
-      passer = lidPasser(holders);
       people = buildPassengers(sources, seated, context.quality === 'high', faces,
         FACE_LOD[context.quality]);
       for (const source of sources) source.dispose();
@@ -945,7 +739,7 @@ export function createCabinSet(): CabinSet {
       applyView(shot, t);
       const shade = storyShade(story.shot, story.t) ?? shadeOpen(shot, t);
       parts.heroShade.scale.y = Math.max(0.03, 1 - shade);
-      poseProps(shot, t, wind.lean);
+      poseProps(wind.lean);
       posePassengers(shot, t);
       poseStory();
       if (player) {
@@ -1008,32 +802,16 @@ export function createCabinSet(): CabinSet {
       applyView(cursor.shot, cursor.t);
     },
 
-    setStory(
-      shotId: string,
-      t: number,
-      towerHeight: number,
-      declined = 0,
-      game: Readonly<StackState> | null = null,
-    ): void {
+    setStory(shotId: string, t: number, declined = 0): void {
       const v2 = Object.keys(CABIN_PANEL_CAMERA).some((key) => key.startsWith(`${shotId}.`));
       story.shot = v2 ? shotId : '';
       story.t = t;
-      story.tower = towerHeight;
       story.declined = declined;
-      story.game = game;
     },
 
-    panelCamera(
-      shotId: string,
-      panelId: string,
-      aspect: number,
-      localS = 0,
-    ): PerspectiveCamera | null {
+    panelCamera(shotId: string, panelId: string, aspect: number): PerspectiveCamera | null {
       const key = `${shotId}.${panelId}`;
-      const moves = CABIN_PANEL_MOVES[key];
-      const pose = moves
-        ? panelMoveAt(moves, localS, ctx?.reducedMotion ?? false)
-        : CABIN_PANEL_CAMERA[key];
+      const pose = CABIN_PANEL_CAMERA[key];
       if (!pose) return null;
       let cam = panelCameras.get(key);
       if (!cam) {
@@ -1080,21 +858,6 @@ export function createCabinSet(): CabinSet {
         const chest = at.position.clone().add(new Vector3(0.02, -0.42, -0.12));
         return { position: chest, radiusM: 0.05 };
       }
-      if (id.startsWith('STACK_') && stack && parts) {
-        const base = parts.biscuitBase;
-        const at =
-          id === 'STACK_HELD' ? stack.held
-            : id === 'STACK_GOLD' ? stack.gold
-              : id === 'STACK_TOP' ? stack.top
-                : id === 'STACK_BASE' ? { x: 0, y: 0, z: 0 }
-                  : id === 'STACK_JAR' ? { x: JAR.x, y: JAR.heightM, z: JAR.z }
-                    : null;
-        if (!at) return null;
-        return {
-          position: new Vector3(base.x + at.x, base.y + at.y, base.z + at.z),
-          radiusM: BISCUIT.widthM / 2,
-        };
-      }
       if (id === 'BROCHURE') {
         const x = SEAT_X[GREY_SEAT.col];
         const z = ROW_Z[GREY_SEAT.row] - 0.32;
@@ -1124,7 +887,6 @@ export function createCabinSet(): CabinSet {
       leftBehind = null;
       lapZine = null;
       tin = null;
-      jar = null;
       hat = null;
       // Uniform textures are not freed by disposeTree: a fixed view stays with its owner.
       if (parts) disposeTree(parts.root, [...plates.values()]);
@@ -1152,8 +914,6 @@ const CABIN_FACES: Readonly<Record<string, readonly string[]>> = {
   's11c.main': ['PLAYER', 'NEIGHBOUR'],
   's13.main': ['PLAYER', 'NEIGHBOUR'],
   'mg4r.cabin': ['PLAYER', 'NEIGHBOUR'],
-  'mg3.main': ['NEIGHBOUR'],
-  'mg3r.main': ['NEIGHBOUR'],
   's19.main': ['PLAYER', 'NEIGHBOUR'],
   's19b.top': ['NEIGHBOUR'],
 };
@@ -1165,7 +925,7 @@ function isZinePage(id: string): id is ZinePageId {
 
 /**
  * Engine entry: the cabin as a studio CinematicScene. The v1 shots (11, 14, 16, 19) pose by
- * storyboard number; the v2 pages of chapter 4 (s13, STACK, s14a, SEAL) by shot id and panel.
+ * storyboard number; the v2 pages of chapter 4 (s13, s14a, SEAL) by shot id and panel.
  */
 export const createScene: SceneFactory = () => {
   const set = createCabinSet();
@@ -1192,14 +952,11 @@ export const createScene: SceneFactory = () => {
     update(timeS: number, dt: number): void {
       if (ctx) {
         const { shot, localS } = ctx.locate(timeS);
-        const results = ctx.results();
-        const game = (ctx.game?.('stack') ?? null) as Readonly<StackState> | null;
-        set.setStory(shot.id, localS, results.towerHeight, results.declined, game);
+        set.setStory(shot.id, localS, ctx.results().declined);
       }
       base.update(timeS, dt);
     },
-    panelCamera: (shotId, panelId, localS, aspect) =>
-      set.panelCamera(shotId, panelId, aspect, localS),
+    panelCamera: (shotId, panelId, _localS, aspect) => set.panelCamera(shotId, panelId, aspect),
     anchor: (id) => set.anchor(id),
     faces: (shotId, panelId) => CABIN_FACES[`${shotId}.${panelId}`] ?? [],
     page(shotId, panelId, localS): HTMLElement | null {

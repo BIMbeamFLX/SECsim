@@ -19,7 +19,6 @@ import {
   loweredTrays,
 } from '../src/cinematic/scenes/cabin/build';
 import {
-  biscuitCount,
   CABIN_CAMERA,
   CABIN_SHOT_SECONDS,
   CABIN_SHOTS,
@@ -93,11 +92,9 @@ describe('cabin layout', () => {
     }
   });
 
-  it('opens the shade in shot 14 and grows the biscuit tower in shot 13', () => {
+  it('opens the shade in shot 14', () => {
     expect(shadeOpen(14, 0)).toBe(0);
     expect(shadeOpen(14, CABIN_SHOT_SECONDS[14])).toBe(1);
-    expect(biscuitCount(13, 0)).toBeLessThan(biscuitCount(13, 5));
-    expect(biscuitCount(19, 0)).toBe(biscuitCount(16, 2));
   });
 
   it('shakes only in shot 16 and never with reduced motion; claps only in 19', () => {
@@ -147,10 +144,8 @@ describe('cabin geometry', () => {
     parts.root.traverse((o) => {
       if ((o as Mesh).isMesh) meshes += 1;
     });
-    // Room, self-lit strips, side glass, hero glass, hero shade, cups, biscuits, and the tin
-    // lids of STACK's copies (one draw for all of them).
-    expect(meshes).toBe(8);
-    expect(parts.root.getObjectByName('cabin-lids')).toBeTruthy();
+    // Room, self-lit strips, side glass, hero glass, hero shade and cups.
+    expect(meshes).toBe(6);
     expect(parts.root.getObjectByName('cabin-room')).toBeTruthy();
     expect(parts.atlas).toBeNull();
     disposeTree(parts.root, []);
@@ -177,14 +172,14 @@ describe('cabin geometry', () => {
     }
   });
 
-  it('puts the biscuits and the player cup on the lowered tray of row 4', () => {
+  it('puts the biscuit tin and the player cup on the lowered trays of row 4', () => {
     const parts = buildCabin(new Texture());
     const trayZ = ROW_Z[PLAYER_ROW] - SEAT.trayAheadM;
-    for (const at of [parts.biscuitBase, parts.cupBase[parts.cupBase.length - 1]]) {
+    for (const at of [parts.trayBase, parts.cupBase[parts.cupBase.length - 1]]) {
       expect(at.y).toBeCloseTo(SEAT_DIM.trayTopY, 6);
       expect(Math.abs(at.z - trayZ)).toBeLessThan(SEAT_DIM.trayDepth / 2);
     }
-    expect(Math.abs(parts.biscuitBase.x - SEAT_X[1])).toBeLessThan(SEAT_DIM.trayWidth / 2);
+    expect(Math.abs(parts.trayBase.x - SEAT_X[1])).toBeLessThan(SEAT_DIM.trayWidth / 2);
     expect(loweredTrays().has(`${PLAYER_ROW}:0`)).toBe(true);
     expect(loweredTrays().has(`${PLAYER_ROW}:1`)).toBe(true);
   });
@@ -376,7 +371,6 @@ describe('cabin applause and props', () => {
   it('throws no shadow from the props that move within a shot', () => {
     const parts = buildCabin(new Texture());
     expect(parts.cups.castShadow).toBe(false);
-    expect(parts.biscuits.castShadow).toBe(false);
     expect(parts.root.getObjectByName('cabin-room')?.castShadow).toBe(true);
     disposeTree(parts.root, []);
   });

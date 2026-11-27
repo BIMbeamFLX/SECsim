@@ -224,14 +224,6 @@ export interface BakedPerson {
   hip: Vector3;
   /** Top of the head, metres. */
   topY: number;
-  /** Middle of the two palms in the sit clip (lap) and with raised hands, figure space. */
-  hands: Hands;
-}
-
-/** Where a person's hands are: on the lap, and raised in front of the chest. */
-export interface Hands {
-  lap: Vector3;
-  raised: Vector3;
 }
 
 function firstSkinned(root: Object3D): SkinnedMesh {
@@ -354,9 +346,6 @@ export const APPLAUSE = {
   pole: [0.35, -1, -0.05] as const,
 } as const;
 
-/** From the wrist joint to the middle of the palm, metres. */
-const PALM_M = 0.07;
-
 function skinnedPositions(mesh: SkinnedMesh): Float32Array {
   const count = mesh.geometry.attributes.position.count;
   const out = new Float32Array(count * 3);
@@ -381,7 +370,7 @@ export function bakePerson(
   seed: number,
 ): BakedPerson {
   const mesh = source[lod];
-  const { position, up, clap, hip, topY, hands } = posePerson(
+  const { position, up, clap, hip, topY } = posePerson(
     source.scene,
     mesh,
     source.near,
@@ -402,7 +391,7 @@ export function bakePerson(
     color[i * 3 + 1] = (vertexColor ? vertexColor.getY(i) : 1) * tint[1];
     color[i * 3 + 2] = (vertexColor ? vertexColor.getZ(i) : 1) * tint[2];
   }
-  return { position, up, clap, color, index: indicesOf(geometry), hip, topY, hands };
+  return { position, up, clap, color, index: indicesOf(geometry), hip, topY };
 }
 
 function indicesOf(geometry: BufferGeometry): number[] {
@@ -534,20 +523,7 @@ function posePerson(
     source.scene.updateMatrixWorld(true);
     return skinnedPositions(mesh);
   };
-  // The palms: a hand's length past the wrist along the forearm, the middle of the two.
-  const palms = (fallback: Vector3): Vector3 => {
-    if (limbs.length === 0) return fallback;
-    const sum = new Vector3();
-    for (const arm of limbs) {
-      const wrist = arm.hand.getWorldPosition(new Vector3());
-      const along = wrist.clone().sub(arm.lower.getWorldPosition(new Vector3())).normalize();
-      sum.add(wrist.addScaledVector(along, PALM_M));
-    }
-    return sum.multiplyScalar(1 / limbs.length);
-  };
-  const lapHands = palms(new Vector3(hip.x, hip.y + 0.1, hip.z + 0.28));
   const raised = poseHands(APPLAUSE.raised);
-  const raisedHands = palms(new Vector3(hip.x, chest.y - 0.02, chest.z + 0.3));
   const together = poseHands(APPLAUSE.together);
   for (const saved of rig) saved.bone.quaternion.copy(saved.quaternion);
   source.scene.updateMatrixWorld(true);
@@ -559,7 +535,7 @@ function posePerson(
     clap[i] = together[i] - raised[i];
     if (i % 3 === 1) topY = Math.max(topY, position[i]);
   }
-  return { position, up, clap, hip, topY, hands: { lap: lapHands, raised: raisedHands } };
+  return { position, up, clap, hip, topY };
 }
 
 const SKIN_TONES = [0xf1d3b8, 0xe6bc98, 0xd39f7a, 0xb47b57, 0x8d5a3b, 0x5f3b26] as const;
@@ -620,11 +596,6 @@ export function mannequinPerson(seed: number): BakedPerson {
     index: index ? Array.from(index.array as ArrayLike<number>) : [],
     hip: new Vector3(0, hipY, 0),
     topY: hipY + 0.69 + 0.125,
-    // The hand tubes of mannequinMesh, plus half a tip.
-    hands: {
-      lap: new Vector3(0, hipY + 0.1, 0.3),
-      raised: new Vector3(0, hipY + 0.445, 0.285),
-    },
   };
   rest.dispose();
   raised.dispose();
@@ -715,11 +686,6 @@ export interface PassengerMesh extends PassengerMotion {
   count: number;
   /** The people with faces (cast figures), one level of detail each, and their seat. */
   faces: { seat: string; id: CastId; lod: LOD }[];
-  /**
-   * Hands of every seated person by seat ('row:col'), cabin space: on the lap and raised (the
-   * applause pose that setApplause blends in), so a prop held there moves with the hands.
-   */
-  hands: Map<string, Hands>;
   /** Free the shared material (disposeTree frees the geometry). */
   dispose(): void;
 }
@@ -797,19 +763,6 @@ export function buildPassengers(
   let triangles = 0;
   const rng = createRng('intro:cabin:people');
   const faces: { seat: string; id: CastId; lod: LOD }[] = [];
-  const hands = new Map<string, Hands>();
-  /** A person's hands from figure space onto its seat, as its vertices are placed. */
-  const seatHands = (p: Passenger, person: Pick<BakedPerson, 'hands' | 'hip'>, scale: number,
-    baseY: number, origin: Vector3): void => {
-    const seat = `${p.row}:${p.col}`;
-    if (hands.has(seat)) return;
-    const place = (v: Vector3): Vector3 => new Vector3(
-      SEAT_X[p.col] - (v.x - person.hip.x) * scale,
-      baseY + origin.y + v.y * scale,
-      ROW_Z[p.row] + HIP_BACK_M - (v.z - person.hip.z) * scale,
-    );
-    hands.set(seat, { lap: place(person.hands.lap), raised: place(person.hands.raised) });
-  };
   const faceMaterials = new Map<string, MeshStandardMaterial>();
   const faceMaterial = (source: FaceSource): MeshStandardMaterial => {
     const key = `${source.id}@${source.level}`;
@@ -849,7 +802,6 @@ export function buildPassengers(
     const seatZ = ROW_Z[p.row] + HIP_BACK_M - origin.z;
     const baseY = SEAT.panY - CUSHION_SINK_M - seatHeight * scale - origin.y;
     const span = Math.max(person.topY - person.hip.y, 0.1);
-    seatHands(p, person, scale, baseY, origin);
     for (let i = 0; i < person.position.length; i += 3) {
       // Figure space looks to +z; the seats look to -z. Scale about the hip on the cushion.
       const fx = (person.position[i] - person.hip.x) * scale;
@@ -888,8 +840,7 @@ export function buildPassengers(
           mesh = new Mesh(crowdGeometry(crowdPerson(p, n, anchor)), material);
         } else {
           const source = faceSources.find((f) => f.id === id && f.level === level) as FaceSource;
-          mesh = facePerson(source, p, clip * source.sitSeconds, faceMaterial(source), anchor,
-            seatHands);
+          mesh = facePerson(source, p, clip * source.sitSeconds, faceMaterial(source), anchor);
         }
         mesh.name = `cabin-face-${seat}-${id}-${level}`;
         mesh.castShadow = false;
@@ -932,7 +883,6 @@ export function buildPassengers(
     fromFiles: sources.length > 0,
     count: list.length,
     faces,
-    hands,
     setTime(clock: number): void {
       uniforms.uCabinTime.value = clock;
     },
@@ -984,14 +934,11 @@ function facePerson(
   clipS: number,
   material: MeshStandardMaterial,
   origin: Vector3,
-  onHands?: (p: Passenger, person: BakedFace, scale: number, baseY: number,
-    origin: Vector3) => void,
 ): Mesh {
   const person = bakeFace(source, clipS);
   const seatX = SEAT_X[p.col] - origin.x;
   const seatZ = ROW_Z[p.row] + HIP_BACK_M - origin.z;
   const baseY = SEAT.panY - CUSHION_SINK_M - person.seatY - origin.y;
-  onHands?.(p, person, 1, baseY, origin);
   const span = Math.max(person.topY - person.hip.y, 0.1);
   const n = person.position.length;
   const positions = new Float32Array(n);

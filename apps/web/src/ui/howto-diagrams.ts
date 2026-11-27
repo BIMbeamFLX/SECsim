@@ -120,22 +120,6 @@ function decline(l: Readonly<Record<string, string>>): string {
 }
 
 
-function stack(l: Readonly<Record<string, string>>): string {
-  const tower = (x: number, cls: string): string =>
-    [0, 1, 2, 3, 4]
-      .map((i) => `<rect class="${cls}" x="${x}" y="${88 - i * 14}" width="40" height="12" rx="3"/>`)
-      .join('');
-  return (
-    '<path class="hd-ground" d="M10 100H230"/>' +
-    `<g class="hd-move-topple">${tower(40, 'hd-biscuit')}</g>` +
-    `<rect class="hd-pop hd-orange-fill" x="40" y="88" width="40" height="12" rx="3" data-at="1.2"/>` +
-    sign(60, 18, l.swap ?? '', 'bad', 1.2) +
-    tower(140, 'hd-biscuit is-copy') +
-    tower(188, 'hd-biscuit is-copy') +
-    `<text class="hd-label is-dim" x="184" y="18">${esc(l.copies ?? '')}</text>`
-  );
-}
-
 function seal(l: Readonly<Record<string, string>>): string {
   const napkin = (x: number, word: string, broken: boolean, delay: number): string =>
     `<rect class="hd-note" x="${x}" y="22" width="70" height="66" rx="4"/>` +
@@ -166,7 +150,6 @@ const DRAW: Record<DiagramId, (labels: Readonly<Record<string, string>>) => stri
   lockin,
   bench,
   decline,
-  stack,
   seal,
   catch: catchKey,
 };

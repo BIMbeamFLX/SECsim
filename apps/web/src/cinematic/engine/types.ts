@@ -82,7 +82,7 @@ export type SfxName =
   | 'clatter';
 
 /** Ids of the intro minigames (INTRO.md section 5). */
-export type MinigameId = 'decline' | 'stack' | 'seal' | 'catch';
+export type MinigameId = 'decline' | 'seal' | 'catch';
 
 /**
  * The minigame a shot belongs to: 'play' takes input and ends early once solved, 'result' shows
@@ -515,11 +515,6 @@ export interface CinematicContext {
   rng(seedName: string): Rng;
   /** Minigame results of this play so far (defaults until a game ends). */
   results(): Readonly<IntroResults>;
-  /**
-   * State of a minigame for the set to draw: the running game in its play shot, the final
-   * state after it, null before (the cabin films STACK in 3D from it). Optional for tests.
-   */
-  game?(id: MinigameId): unknown;
 }
 
 /** A set of the intro (office, packing, cabin, approach, arrival). */

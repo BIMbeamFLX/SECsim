@@ -542,101 +542,6 @@ export const LINES = [
     note: "s13 Thinner slices: speech balloon. Writer's note: the cap is a rule every node "
           + 'checks; the supply ends just below 21 million.' },
 
-  // mg3 · STACK! (play) · v2 (round 22): stack on the beat, the cabin copies, cheat, NOPE.
-  { key: 'mg3.pre.b', type: 'balloon', speaker: 'NEIGHBOUR', mode: 'pre',
-    text: "It's basically a bl—",
-    note: 'mg3 STACK! (pre-roll): subtitle. The BEEEP cuts him off.' },
-  { key: 'mg3.pre.beep', type: 'sfx', speaker: null, mode: 'glance',
-    text: 'BEEEP',
-    note: 'mg3 STACK! (pre-roll): HUD sound word by the neighbour; a biscuit drops into the jar.' },
-  { key: 'mg3.pre.jar', type: 'sign', speaker: null, mode: 'glance',
-    text: 'B-WORD JAR',
-    note: 'mg3 STACK! (pre-roll): HUD tag on the glass jar on his tray. The only place the '
-          + 'b-word appears.' },
-  { key: 'mg3.pre.habit', type: 'balloon', speaker: 'NEIGHBOUR', mode: 'pre',
-    text: 'Old habit. Timechain.',
-    note: 'mg3 STACK! (pre-roll): subtitle. The OG corrects himself, never the player (INTRO '
-          + 'rule; GAME-DESIGN.md:331). The camera swings into the aisle: the cabin holds copies.' },
-  { key: 'mg3.ledger', type: 'sign', speaker: null, mode: 'glance',
-    text: 'THE WHY COMES THURSDAY',
-    note: 'mg3 STACK! (play): HUD tag on the hovering biscuit until the first one lands. A tag, '
-          + 'not a pre-roll caption, since Felix cut the slow start (2026-11-26, "less is '
-          + 'more"); it primes, it does not define: the ledger is explained in week 1.' },
-  { key: 'mg3.hint.keys', type: 'hint', speaker: null, mode: 'glance',
-    text: 'Click / tap / Enter',
-    note: 'mg3 STACK! (play): the keys in the HUD key-hint chip, before the verb.' },
-  { key: 'mg3.hint.stack', type: 'hint', speaker: null, mode: 'glance',
-    text: 'Stack',
-    note: 'mg3 STACK! (play): verb of the key-hint chip until the first landing (and for 3 s).' },
-  { key: 'mg3.label', type: 'sign', speaker: null, mode: 'glance',
-    text: 'TIMECHAIN',
-    note: 'mg3 STACK! (play): HUD tag under the tower.' },
-  { key: 'mg3.entry', type: 'sign', speaker: null, mode: 'glance',
-    text: '4A → 4B: 2 peanuts',
-    note: 'mg3 STACK! (play): HUD tag on the first biscuit for 1.5 s after it lands: a biscuit '
-          + 'is a payment.' },
-  { key: 'mg3.grade.perfect', type: 'sfx', speaker: null, mode: 'glance',
-    text: 'PERFECT',
-    note: 'mg3 STACK! (play): HUD sound word by the tower when a drop hits the beat; a streak '
-          + 'adds "×n". The tower stays straight.' },
-  { key: 'mg3.grade.good', type: 'sfx', speaker: null, mode: 'glance',
-    text: 'GOOD',
-    note: 'mg3 STACK! (play): HUD sound word for a drop a little off the beat.' },
-  { key: 'mg3.grade.ok', type: 'sfx', speaker: null, mode: 'glance',
-    text: 'WONKY',
-    note: 'mg3 STACK! (play): HUD sound word for a drop far off the beat; it lands crooked and '
-          + 'the tower leans. Never a fail.' },
-  { key: 'mg3.sfx.first', type: 'sfx', speaker: null, mode: 'glance',
-    text: 'TICK. TOCK. NEXT BLOCK.',
-    note: 'mg3 STACK! (play): HUD sound word over the tower, first landing only.' },
-  { key: 'mg3.dare', type: 'whisper', speaker: 'NEIGHBOUR', mode: 'play',
-    text: 'Psst. Pay yourself.',
-    note: 'mg3 STACK! (play): subtitle, whispered, while he holds out the gold biscuit. Open for '
-          + 'Felix: or "Now cheat. Swap the bottom one."' },
-  { key: 'mg3.hint.swap', type: 'hint', speaker: null, mode: 'glance',
-    text: 'Swap',
-    note: 'mg3 STACK! (play): verb of the key-hint chip during the dare.' },
-  { key: 'mg3.entry.gold', type: 'sign', speaker: null, mode: 'glance',
-    text: '4B → 4A: 999 peanuts',
-    note: 'mg3 STACK! (play): HUD tag on the gold biscuit: the fake pays the player 999 peanuts '
-          + '(s13: "Nobody can print more").' },
-
-  // mg3r · STACK! (result)
-  { key: 'mg3.b.reply', type: 'balloon', speaker: 'NEIGHBOUR', mode: 'glance',
-    text: 'Worth a try.',
-    note: 'mg3r STACK! (result): subtitle while his tower slides, only when the neighbour swapped '
-          + '(idle, skip or timeout). Timed by the game (stack.ts STACK_RESULT_LINES).' },
-  { key: 'mg3.cabin.nope', type: 'sfx', speaker: null, mode: 'glance',
-    text: 'NOPE.',
-    note: 'mg3r STACK! (result): big HUD title while the whole cabin lifts its copies.' },
-  { key: 'mg3.gag.0', type: 'balloon', speaker: 'PASSENGER', mode: 'glance',
-    text: 'Mine says two peanuts.',
-    note: 'mg3r STACK! (result): one of six seeded gag lines of the cabin after NOPE.' },
-  { key: 'mg3.gag.1', type: 'balloon', speaker: 'PASSENGER', mode: 'glance',
-    text: 'Row eight also says two.',
-    note: 'mg3r STACK! (result): seeded gag line.' },
-  { key: 'mg3.gag.2', type: 'balloon', speaker: 'PASSENGER', mode: 'glance',
-    text: 'Let me compare. ... Nope.',
-    note: 'mg3r STACK! (result): seeded gag line.' },
-  { key: 'mg3.gag.3', type: 'balloon', speaker: 'PASSENGER', mode: 'glance',
-    text: 'I ate one. Still says two.',
-    note: 'mg3r STACK! (result): seeded gag line, a kid.' },
-  { key: 'mg3.gag.4', type: 'balloon', speaker: 'PASSENGER', mode: 'glance',
-    text: 'Wha? Nope.',
-    note: 'mg3r STACK! (result): seeded gag line, just woken up.' },
-  { key: 'mg3.gag.5', type: 'balloon', speaker: 'PASSENGER', mode: 'glance',
-    text: "Can't see. Assuming nope.",
-    note: 'mg3r STACK! (result): seeded gag line, back row.' },
-  { key: 'mg3.result.verify', type: 'sfx', speaker: null, mode: 'glance',
-    text: "DON'T TRUST. VERIFY.",
-    note: 'mg3r STACK! (result): big HUD title when the copy is passed forward. The only time '
-          + 'the phrase is shown big in the intro.' },
-  { key: 'mg3.result.say', type: 'balloon', speaker: 'NEIGHBOUR', mode: 'glance',
-    text: 'Why did nobody take his gold biscuit?',
-    note: 'mg3r STACK! (result): subtitle over the rebuilt tower. A question, no definition: '
-          + "the block is explained in week 1 (Felix 2026-11-26). Writer's note: in reality nodes reject the fake block; nothing "
-          + 'collapses, and the true chain simply carries on. Strictly only the first joint '
-          + 'breaks; everything above is invalid because it builds on it.' },
   // s14a · Roll your own
   { key: 'cabin.s14a.roll', type: 'balloon', speaker: 'NEIGHBOUR',
     text: 'Not your keys, not your cookies. Roll your own.',
@@ -723,9 +628,10 @@ export const LINES = [
 
   // s14 · Local time
   { key: 'cabin.s14.upright', type: 'pa', speaker: 'ATTENDANT',
-    text: 'Please return your Timechain to the upright position.',
+    text: 'Please return your seat to the upright position. Yes, 4B too.',
     note: 's14 Local time: announcement balloon, jagged, tail to the speaker grille. Spoken over '
-          + 'the closed shade, before it opens; the neighbour straightens his tower.' },
+          + 'the closed shade, before it opens. (Until 2026-11-27 it said "your Timechain" after '
+          + 'the STACK! tower; the Timechain is now taught in week 1.)' },
   { key: 'cabin.s14.sfx.shade', type: 'sfx', speaker: null, mode: 'glance',
     text: 'SHHK',
     note: 's14 Local time: sound word drawn in the picture.' },
