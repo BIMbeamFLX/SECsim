@@ -22,6 +22,8 @@ const trees = new Set(['palm', 'banana', 'laurel', 'jacaranda', 'eucalyptus', 'p
 export function clearTreeCrowns(plants: PlantSet, models: PlantModel[], data: Pick<WorldData, 'buildings' | 'locations' | 'roads'>,
   grid: HeightGrid, occupancy: Occupancy): void {
   const rideRoads = createRoadIndex(data.roads.filter(road => rideRoadIds.has(String(road.id))));
+  const promenade = createRoadIndex(data.roads.filter(road => road.name === 'Promenade do Funchal' &&
+    road.points.every(([x]) => x >= 510 && x <= 1465)));
   const shapes = data.buildings.map((b, i) => makeCutShape(Float64Array.from(b.ring.flat()), i));
   const buildings = new CutIndex(shapes);
   const channels = new CutIndex(grid.channelCuts ?? []);
@@ -69,7 +71,9 @@ export function clearTreeCrowns(plants: PlantSet, models: PlantModel[], data: Pi
     // Keep trunks and low branches out of the lane. High palm fronds can shade the ride.
     const band = Math.min(reach.byHeight.length - 1, Math.floor(4.5 / plants.scaleY[i]));
     const laneMargin = Math.max(0.4, (reach.byHeight[band] ?? 0) * plants.scale[i]) + 0.5;
-    if (!overlaps(x, z, radius) && !rideRoads.isRoad(x, z, laneMargin)) continue;
+    const headBand = Math.min(reach.byHeight.length - 1, Math.floor(2.6 / plants.scaleY[i]));
+    const headroom = (reach.byHeight[headBand] ?? 0) * plants.scale[i] + 0.45;
+    if (!overlaps(x, z, radius) && !rideRoads.isRoad(x, z, laneMargin) && !promenade.isRoad(x, z, headroom)) continue;
     search: for (let d = 1.5; d <= 220; d += 1.5) {
       const steps = Math.ceil(Math.PI * d);
       for (let k = 0; k < steps; k++) {
@@ -78,7 +82,7 @@ export function clearTreeCrowns(plants: PlantSet, models: PlantModel[], data: Pi
         if (stems.has(cell(px, pz)) || !isInside(grid, px, pz, 2) || isSea(grid, px, pz)) continue;
         const zone = occupancy.zoneAt(px, pz);
         if (zone === Zone.Bare || zone === Zone.Seating || occupancy.at(px, pz) & (Occ.Road | Occ.Path | Occ.Building)) continue;
-        if (rideRoads.isRoad(px, pz, laneMargin) || slopeAt(grid, px, pz) > 1.05 || overlaps(px, pz, radius)) continue;
+        if (promenade.isRoad(px, pz, headroom) || rideRoads.isRoad(px, pz, laneMargin) || slopeAt(grid, px, pz) > 1.05 || overlaps(px, pz, radius)) continue;
         probe.minX = probe.maxX = px; probe.minZ = probe.maxZ = pz;
         if (channels.above(probe).length || data.locations.some(l => Math.hypot(px-l.x, pz-l.z) < 14)) continue;
         plants.x[i] = px;

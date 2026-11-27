@@ -1,5 +1,7 @@
 import { addCoworkAccess } from './cowork-arrival';
 import { Landcover } from './format';
+import promenadeHeights from './promenade-heights.json';
+import { straightenPromenade } from './promenade';
 import marinaHeights from './marina-approach-heights.json';
 import avenidaHeights from './avenida-do-mar-heights.json';
 import fortShoreHeights from './fort-shore-heights.json';
@@ -397,6 +399,7 @@ export async function loadWorld(
     for (const [index, height] of avenidaHeights) heights[index] = height;
     // Keep the service ramp sloping towards the marina with a level wheel track.
     for (const [index, height] of marinaHeights) heights[index] = height;
+    for (const [index, height] of promenadeHeights) heights[index] = height;
     for (const [index, height] of beachHeights) heights[index] = height;
     for (const [index, height] of fortShoreHeights) {
       if (height < 0) landcover[index] = Landcover.Sea;
@@ -405,6 +408,7 @@ export async function loadWorld(
     }
   }
   const streetNetwork = validateRoads(roads);
+  straightenPromenade(streetNetwork);
   const places = validateLocations(locations);
   addCoworkAccess(streetNetwork, places);
   if (present.has('w373280748') && present.has('w202171703')) gradeBarreirinhaBaths(meta, heights);

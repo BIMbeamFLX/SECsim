@@ -14,6 +14,7 @@ import { createFootprintIndex } from '../src/world/footprints';
 import type { Vec2, WorldData } from '../src/world/format';
 import { Landcover } from '../src/world/format';
 import { gridFromWorld, heightAt, isWalkable, type HeightGrid } from '../src/world/heightfield';
+import promenadeWalls from '../src/world/promenade-walls.json';
 import { loadWorld } from '../src/world/load';
 import { ringAreaFromAbove } from '../src/world/mesh/buildings';
 import { lonLatToLocal } from '../src/world/projection';
@@ -56,6 +57,16 @@ describe.skipIf(!hasWorld)('baked real world', () => {
     );
     expect(xEast * 2).toBeCloseTo(world.meta.size_m.x, 2);
     expect(-zNorth * 2).toBeCloseTo(world.meta.size_m.z, 2);
+  });
+
+  it('keeps the beach walk level and its pier and stair entrances open', () => {
+    for (const [x, z] of [[993, 1126], [1009, 1126], [1093, 1126], [1205, 1126.4]]) {
+      expect(Math.abs(heightAt(grid, x, z - 1.5) - heightAt(grid, x, z + 1.5))).toBeLessThan(0.15);
+    }
+    for (const x of [1046.7, 1131.14, 1142.68, 1154.11]) {
+      expect(promenadeWalls.some(([ax, , bx]) => Math.min(ax, bx) < x + 1.8 &&
+        Math.max(ax, bx) > x - 1.8)).toBe(false);
+    }
   });
 
   it('keeps both sides of the marina ramp at the same grade', () => {
