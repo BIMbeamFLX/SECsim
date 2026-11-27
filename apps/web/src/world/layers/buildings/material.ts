@@ -519,6 +519,9 @@ export function createBuildingFadeMaterials(base: MeshStandardMaterial): {
   const side = (name: string, sign: number): [MeshStandardMaterial, IUniform<Vector2>] => {
     const fade = { value: new Vector2(0, sign) };
     const material = base.clone();
+    // MeshStandardMaterial.copy resets defines to { STANDARD }: without SEC_FACADE_LITE the
+    // low tier's copies (no normal map) would compile the full shader and fail on normalMap.
+    material.defines = { ...base.defines };
     material.name = name;
     material.onBeforeCompile = (shader, renderer) => {
       try {
