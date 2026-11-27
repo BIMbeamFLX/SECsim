@@ -427,7 +427,8 @@ export function styleBuilding(
   if (kind === 'construction' || kind === 'grandstand' || kind === 'parking') wall = ROOF_LIGHT;
   if (station) wall = mix(GREY, WHITE, 0.55);
   if (landmark === 'market') wall = MARKET_CREAM;
-  if (landmark === 'fort') wall = /Tiago/i.test(building.name ?? '') ? FORT_YELLOW : SAND;
+  if (landmark === 'fort') wall = building.id === 'w165551867' ? [67, 65, 66] :
+    /Tiago/i.test(building.name ?? '') ? FORT_YELLOW : SAND;
   const wallTag = parseColourTag(building.colour);
   if (wallTag && landmark === 'none') wall = wallTag;
 

@@ -1,3 +1,6 @@
+import { prepareFunchalForts } from './world/layers/landmarks/funchalForts';
+import { createMadeiraDetails } from './world/layers/madeiraDetails';
+import { createFortLifts } from './world/layers/landmarks/fortLifts';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {
   ACESFilmicToneMapping,
@@ -371,21 +374,11 @@ export async function createGame(
     ? await new GLTFLoader().loadAsync((options.appBaseUrl ?? './') + 'models/world/zona-velha-coast.glb')
       .catch(error => { console.warn('Waterfront artwork unavailable', error); return null; })
     : null;
-  const passageMeshes: {vertices: Float32Array; indices: Uint32Array}[] = [];
-  coast?.scene.traverse(node => {
-    if (!node.name.startsWith('SOLID')) return;
-    node.traverse(part => {
-      const mesh = part as Mesh;
-      if (!mesh.isMesh) return;
-      const positions = mesh.geometry.getAttribute('position');
-      const indices = mesh.geometry.index;
-      passageMeshes.push({ vertices: Float32Array.from(positions.array), indices: indices
-        ? Uint32Array.from(indices.array) : Uint32Array.from({ length: positions.count }, (_, i) => i) });
-    });
-  });
+  const { forts, passageMeshes, collisionBuildings } = await prepareFunchalForts(
+    data, grid, coast, options.appBaseUrl ?? './');
   const physics = createPhysicsWorld(
     grid,
-    data.buildings,
+    collisionBuildings,
     buildPierColliders(data, grid),
     data.roads,
     river,
@@ -508,6 +501,13 @@ export async function createGame(
   const spawn = spawnLocation ? arrivalAt(spawnLocation) : { x: 0, z: 0 };
   const piers = createPierIndex(planWorldPiers(data, grid), (x, z) => heightAt(grid, x, z));
   const player = createPlayerController(physics, grid, spawn.x, spawn.z, isBlocked, piers);
+  const streetDetails = data.buildings.some(b => b.id === 'w1571749618')
+    ? await createMadeiraDetails(options.appBaseUrl ?? './', (x, z) => heightAt(grid, x, z), physics)
+      .catch(error => { console.warn('Street details unavailable', error); return null; })
+    : null;
+  if (streetDetails) scene.add(streetDetails.root);
+  const lifts = forts ? createFortLifts(physics, player, (x, z) => heightAt(grid, x, z)) : null;
+  if (forts && lifts) { scene.add(forts.scene, lifts.root); }
   const warn = (message: string): void => showHudWarning(hudContainer, message);
   const theme = options.theme ?? null;
   const avatar = createBuilderAvatar(assetBase, warn);
@@ -1436,7 +1436,9 @@ export async function createGame(
     const state = cinematic || busy || used ? IDLE_INPUT : raw;
     vehicles.setKeysEnabled(!cinematic && !busy);
     rig.applyInput(state.lookX, state.lookY, state.zoom);
-    if (state.interact) vehicles.toggle();
+    const liftAvailable = !vehicles.riding && !cinematic && !busy && lifts?.prompt();
+    const onLift = lifts?.update(dt, !!liftAvailable && state.interact);
+    if (state.interact && !liftAvailable && !onLift) vehicles.toggle();
     const forward = rig.forward();
     const moveX = forward.x * state.moveY - forward.z * state.moveX;
     const moveZ = forward.z * state.moveY + forward.x * state.moveX;
@@ -1444,7 +1446,7 @@ export async function createGame(
     if (dt > 0) {
       if (vehicles.riding) {
         vehicles.drive(dt, { throttle: state.moveY, steer: state.moveX, boost: state.sprint });
-      } else {
+      } else if (!onLift) {
         player.update(dt, { x: moveX / length, z: moveZ / length, sprint: state.sprint });
       }
       physics.step(dt);
@@ -1536,6 +1538,7 @@ export async function createGame(
           bench.prompt() ?? // bench hook
           story.usePrompt() ?? // flat hook: "E: go to bed" before "E: ride"
           taxi.prompt() ?? // flow hook
+          (!vehicles.riding ? lifts?.prompt() : null) ??
           vehicleHud.prompt ??
           story.prompt() ??
           (meshHeld ? null : mesh.prompt()), // flow hook
@@ -1718,7 +1721,9 @@ export async function createGame(
       avatar.dispose();
       player.dispose();
       river?.dispose();
-      coast?.scene.traverse(node => {
+      streetDetails?.dispose();
+      lifts?.dispose();
+      for (const art of [coast, forts]) art?.scene.traverse(node => {
         const mesh = node as Mesh;
         if (!mesh.isMesh) return;
         mesh.geometry.dispose();
