@@ -98,6 +98,7 @@ import type {
   TimedShot,
   ScoreLogEntry,
   SfxName,
+  SfxOptions,
   WarmView,
   WorldHost,
 } from './types';
@@ -423,6 +424,7 @@ export function createIntro(options: IntroOptions): Intro {
       prompt: () => core.prompt(),
       rng: (seedName) => createRng(`cinematic:${entry.id}:${seedName}`),
       results: () => minigames?.results ?? DEFAULT_RESULTS,
+      game: (id) => minigames?.state(id) ?? null,
     };
   }
 
@@ -1072,9 +1074,9 @@ export function createIntro(options: IntroOptions): Intro {
   }
 
   /** A one-shot sound; the theme dips under it. */
-  function playSound(name: SfxName): void {
+  function playSound(name: SfxName, opts?: SfxOptions): void {
     if (!ambience) return;
-    ambience.play(name);
+    ambience.play(name, opts);
     if (!muted) theme?.sfx();
   }
 
@@ -1201,7 +1203,9 @@ export function createIntro(options: IntroOptions): Intro {
     }
     for (const cue of shot.sfx ?? []) {
       const at = cue.at === 'end' ? shot.durationS - 0.05 : cue.at;
-      if (at > sfxLocal && at <= localS) playSound(cue.name);
+      if (at > sfxLocal && at <= localS) {
+        playSound(cue.name, { semitones: cue.semitones, gain: cue.gain });
+      }
     }
     sfxLocal = localS;
   }
@@ -1613,7 +1617,7 @@ export function createIntro(options: IntroOptions): Intro {
     keeps.clear();
     minigames = createMinigameHost(overlay.stage, registry, {
       reducedMotion,
-      play: (name) => playSound(name),
+      play: (name, opts) => playSound(name, opts),
       rng: (name) => createRng(`cinematic:${name}`),
     });
     if (!gamesLoaded) {

@@ -142,8 +142,10 @@ describe('cabin geometry', () => {
     parts.root.traverse((o) => {
       if ((o as Mesh).isMesh) meshes += 1;
     });
-    // Room, self-lit strips, side glass, hero glass, hero shade, cups, biscuits.
-    expect(meshes).toBe(7);
+    // Room, self-lit strips, side glass, hero glass, hero shade, cups, biscuits, and the tin
+    // lids of STACK's copies (one draw for all of them).
+    expect(meshes).toBe(8);
+    expect(parts.root.getObjectByName('cabin-lids')).toBeTruthy();
     expect(parts.root.getObjectByName('cabin-room')).toBeTruthy();
     expect(parts.atlas).toBeNull();
     disposeTree(parts.root, []);

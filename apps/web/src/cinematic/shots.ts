@@ -12,7 +12,15 @@
  * shots use the local world frame: x east, z south. A set can replace any track with
  * CinematicScene.track() or pose its own cameras per panel; the tracks here are the fallback.
  */
-import type { HandoverSpec, PanelSpec, ShotSpec, TextCue, WarmView } from './engine/types';
+import type {
+  HandoverSpec,
+  PanelSpec,
+  SfxCue,
+  ShotSpec,
+  TextCue,
+  WarmView,
+} from './engine/types';
+import { cascadeStarts } from './scenes/cabin/stack-pose';
 import { READING } from './script/reading';
 import { lineText, pageReadS } from './script/text';
 
@@ -572,13 +580,16 @@ const CABIN_TRACK = {
   fov: 46,
 } as const;
 
-/** STACK!: the tray close up above, the trays of the row behind as five small panels. */
-const STACK_PAGE: readonly PanelSpec[] = [
-  { id: 'main', rect: [0, 0, 1, 0.71], content: 'still' },
-  ...['c1', 'c2', 'c3', 'c4', 'c5'].map(
-    (id, i): PanelSpec => ({ id, rect: [i * 0.2025, 0.74, 0.19, 0.26], content: 'dom' }),
-  ),
-];
+/**
+ * STACK! v2: one live panel over the whole screen (as mg4r); the cabin films the game in 3D
+ * from its state and the view lays the HUD on top (ring, tags, key hints).
+ */
+const STACK_PAGE: readonly PanelSpec[] = [{ id: 'main', rect: 'full' }];
+
+/** Ten clicks of the rebuilt tower: fast, quiet, the tk of s14 ahead of time. */
+function clicks(from: number, every: number, gain = 1): SfxCue[] {
+  return Array.from({ length: 10 }, (_, i): SfxCue => ({ at: from + i * every, name: 'click', gain }));
+}
 
 /** SEAL!: the tray above, the three routes of the napkin below. */
 const SEAL_PAGE: readonly PanelSpec[] = [
@@ -843,7 +854,8 @@ const CHAPTER_4: readonly ShotSpec[] = [
     id: 'mg3',
     nr: 13,
     chapter: 4,
-    durationS: 17,
+    // Pre-roll (its reading chain, about 4.5 s) plus the 10 s play window (stack.ts).
+    durationS: 14.5,
     scene: 'cabin',
     stage: 'studio',
     place: 'STACK!',
@@ -854,27 +866,30 @@ const CHAPTER_4: readonly ShotSpec[] = [
     palette: 'flight',
     panels: STACK_PAGE,
     text: [
-      // Pre-roll: the BEEEP cuts the first balloon; both are gone when the biscuit swings.
+      // Pre-roll: the BEEEP cuts the first line; the camera swings into the aisle on the habit.
       { key: 'mg3.pre.b', panel: 'main', until: 2.3 },
       { pause: 0.4 },
+      { key: 'mg3.pre.habit', panel: 'main', until: 4.7 },
+      { key: 'mg3.dare', byGame: true, panel: 'main' },
+      // Drawn by the game over the 3D cabin (minigames/stack-view.ts): HUD tags and chips.
       { key: 'mg3.pre.beep', prop: true },
       { key: 'mg3.pre.jar', prop: true },
-      { key: 'mg3.pre.habit', panel: 'main', until: 4.7 },
-      { key: 'mg3.pre.ledger', panel: 'main', place: 'bottom-left', until: 7.55 },
-      { key: 'mg3.verb', byGame: true, panel: 'main', place: 'top-left' },
-      { key: 'mg3.verb2', byGame: true, panel: 'main', place: 'top-left' },
-      { key: 'mg3.cheat', byGame: true, panel: 'main' },
-      { key: 'mg3.miss', byGame: true, panel: 'main' },
-      // Drawn by the game (minigames/stack-view.ts).
-      { key: 'cabin.s13.tin', prop: true },
       { key: 'mg3.label', prop: true },
+      { key: 'mg3.ledger', prop: true },
+      { key: 'mg3.grade.perfect', prop: true },
+      { key: 'mg3.grade.good', prop: true },
+      { key: 'mg3.grade.ok', prop: true },
       { key: 'mg3.entry', prop: true },
-      { key: 'mg3.entry.2', prop: true },
       { key: 'mg3.sfx.first', prop: true },
-      { key: 'mg3.sfx.drop', prop: true },
-      { key: 'mg3.sfx.swap', prop: true },
+      { key: 'mg3.entry.gold', prop: true },
+      { key: 'mg3.hint.keys', prop: true },
+      { key: 'mg3.hint.stack', prop: true },
+      { key: 'mg3.hint.swap', prop: true },
     ],
-    sfx: [{ at: 2.05, name: 'beep' }],
+    sfx: [
+      { at: 2.05, name: 'beep' },
+      { at: 2.45, name: 'plink' },
+    ],
   },
   {
     id: 'mg3r',
@@ -883,23 +898,38 @@ const CHAPTER_4: readonly ShotSpec[] = [
     durationS: 10.75,
     scene: 'cabin',
     stage: 'studio',
-    place: 'STACK! result: verify',
+    place: 'STACK! result: NOPE.',
     kind: 'result',
     minigame: { id: 'stack', role: 'result' },
     camera: CABIN_TRACK,
     saturation: 0.7,
     palette: 'flight',
     panels: STACK_PAGE,
+    // Timed by the game from the final state (stack.ts STACK_RESULT_LINES): who cheated decides
+    // the reply, the seed decides the gag. The titles are the view's (stack-view.ts).
     text: [
-      { key: 'mg3.sfx.crunch', prop: true },
-      { key: 'mg3.copy.a', panel: 'c2' },
-      { key: 'mg3.copy.b', panel: 'c4' },
-      { key: 'mg3.result.verify', panel: 'page', pos: [0.5, 0.36] },
-      { key: 'mg3.result.say', panel: 'main' },
+      { key: 'mg3.b.reply', byGame: true, panel: 'main', at: 0.8 },
+      { key: 'mg3.gag.0', byGame: true, panel: 'main', at: 2.55 },
+      { key: 'mg3.gag.1', byGame: true, panel: 'main', at: 2.55 },
+      { key: 'mg3.gag.2', byGame: true, panel: 'main', at: 2.55 },
+      { key: 'mg3.gag.3', byGame: true, panel: 'main', at: 2.55 },
+      { key: 'mg3.gag.4', byGame: true, panel: 'main', at: 2.55 },
+      { key: 'mg3.gag.5', byGame: true, panel: 'main', at: 2.55 },
+      { key: 'mg3.result.say', byGame: true, panel: 'main', at: 5.0 },
+      { key: 'mg3.entry.gold', prop: true },
+      { key: 'mg3.cabin.nope', prop: true },
+      { key: 'mg3.result.verify', prop: true },
     ],
-    sfx: [{ at: 0.1, name: 'crunch' }],
-  },
-  {
+    sfx: [
+      { at: 0.02, name: 'buzz' },
+      // The cascade: nine clicks, a semitone up each, faster and faster (stack-pose.ts).
+      ...cascadeStarts(false).map((at, i): SfxCue => ({ at, name: 'click', semitones: i })),
+      { at: 2.1, name: 'plink' },
+      { at: 2.35, name: 'nope' },
+      ...clicks(5.62, 0.04),
+      { at: 6.05, name: 'chime' },
+    ],
+  },  {
     id: 's14a',
     nr: 13,
     chapter: 4,
@@ -1007,7 +1037,9 @@ const CHAPTER_5: readonly ShotSpec[] = [
       { key: 'cabin.s14.pa', anchor: 'GRILLE', until: 8.05 },
       { key: 'cabin.s14.sfx.beat', at: 8.2, panel: 'page', pos: [0.84, 0.86] },
     ],
-    sfx: [{ at: 4.45, name: 'whoosh' }],
+    // Under the closed shade the cabin straightens its copies: ten quiet clicks at the end of
+    // "upright position", straight into the tk · tk · tss of the island beat.
+    sfx: [...clicks(3.7, 0.05, 0.3), { at: 4.45, name: 'whoosh' }],
     out: 'grow',
   },
   {
