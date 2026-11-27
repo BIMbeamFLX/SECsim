@@ -293,30 +293,47 @@ function dolly(key: CameraKey, metres: number): CameraKey {
 
 /**
  * STACK from the aisle between rows 3 and 4 (3C to 3E stay free), looking aft-left: the tower
- * on 4B's tray big in the foreground, the neighbour behind it, and the cabin of rows 5 to 8
- * facing the camera with its copies on the seat backs. A camera in front of row 3 never saw the
- * tray: it sits right behind 3B's seat back (QA round 22).
+ * on 4B's tray, the neighbour behind it, and the cabin of rows 5 to 8 facing the camera with
+ * its copies on the seat backs. A camera in front of row 3 never saw the tray: it sits right
+ * behind 3B's seat back (QA round 22). The pre-roll shows the cabin with it; the play moves in.
  */
 const AISLE_BACK: CameraKey = {
   pos: [0.27, 1.38, trayZ - 0.08],
   target: [-1.35, 0.92, ROW_Z[5] + 0.2],
   fov: 72,
 };
-/** STACK close on the tower from 4C (empty), behind 3B's seat back: the joints read here. */
+/**
+ * STACK while the player stacks: closer, from the aisle edge of 4C. The player's tower is the
+ * biggest thing in the frame (about a quarter of its height at ten biscuits, QA round 22 fix),
+ * the copies of rows 5 to 8 stay in view above the neighbour's shoulder.
+ */
+const AISLE_PLAY: CameraKey = {
+  pos: [-0.1, 1.38, trayZ - 0.08],
+  target: [-0.95, 0.86, trayZ + 0.69],
+  fov: 62,
+};
+/**
+ * STACK close on the tower from above 4C (empty), in front of the neighbour's hands: the right
+ * hand rests below the tower in the picture, the left one behind it, so no sleeve crosses the
+ * joints (QA round 22: from beside the tray his right sleeve cut through the tower).
+ */
 const TOWER_CLOSE: CameraKey = {
-  pos: [-0.55, 1.08, trayZ + 0.09],
-  target: [SEAT_X[1] - 0.04, SEAT.trayY + 0.12, trayZ - 0.01],
-  fov: 46,
+  pos: [-0.48, 1.25, trayZ - 0.02],
+  target: [SEAT_X[1] - 0.04, SEAT.trayY + 0.11, trayZ + 0.02],
+  fov: 42,
 };
 
 /** Moving panel cameras by 'shot.panel' (STACK); other panels keep CABIN_PANEL_CAMERA. */
 export const CABIN_PANEL_MOVES: Readonly<Record<string, readonly PanelMove[]>> = {
   'mg3.main': [
     { at: 0, key: TWO_SHOT },
-    { at: 2.7, key: TWO_SHOT },
-    { at: 4.2, key: AISLE_BACK },
-    { at: STACK_PRE_S, key: AISLE_BACK },
-    { at: STACK_PRE_S + 10, key: dolly(AISLE_BACK, 0.25), ease: 'linear' },
+    { at: 2.6, key: TWO_SHOT },
+    // "Old habit. Timechain.": the camera swings into the aisle, the cabin holds its copies.
+    { at: 3.6, key: AISLE_BACK },
+    { at: STACK_PRE_S - 0.2, key: AISLE_BACK },
+    // In onto the player's tower before the first beat.
+    { at: STACK_PRE_S + 0.7, key: AISLE_PLAY },
+    { at: STACK_PRE_S + 10, key: dolly(AISLE_PLAY, 0.12), ease: 'linear' },
   ],
   'mg3r.main': [
     { at: 0, key: TOWER_CLOSE },
@@ -325,7 +342,7 @@ export const CABIN_PANEL_MOVES: Readonly<Record<string, readonly PanelMove[]>> =
     { at: 4.6, key: dolly(AISLE_BACK, -0.4) },
     // Back in over the rebuilt tower while the neighbour names it (a TWO-SHOT hid the tray).
     { at: 5.6, key: dolly(AISLE_BACK, -0.4) },
-    { at: 7.6, key: dolly(AISLE_BACK, 0.15) },
+    { at: 7.6, key: AISLE_PLAY },
   ],
 };
 

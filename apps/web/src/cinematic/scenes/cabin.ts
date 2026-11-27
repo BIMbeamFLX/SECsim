@@ -100,6 +100,7 @@ import {
   icingOf,
   JAR,
   LID_M,
+  COPY_SCALE,
   STACK_FULL,
   type StackPose,
   stackPose,
@@ -344,6 +345,13 @@ export function createCabinSet(): CabinSet {
   const layer = new Matrix4();
   const spot = new Vector3();
   const one = new Vector3(1, 1, 1);
+  const size = new Vector3(1, 1, 1);
+  const still = new Quaternion();
+  /**
+   * Lids are drawn at 70 % of their mesh (0.21 m under the player's tower): a full 0.30 m lid
+   * reached into the neighbour's hands on the tray (s16, QA round 22 fix).
+   */
+  const LID_DRAW = 0.7;
   const tint = new Color();
   let grey: GreyGentlemen | null = null;
   let people: PassengerMesh | null = null;
@@ -477,20 +485,24 @@ export function createCabinSet(): CabinSet {
     hat.rotation.set(0, yaw, 0.05);
   }
 
-  /** Write one biscuit (jam, dough, icing) at a world point with its turn; returns the next slot. */
+  /**
+   * Write one biscuit (jam, dough, icing) at a world point with its turn, at a scale (the
+   * cabin's copies are smaller than the player's tower); returns the next slot.
+   */
   function putBiscuit(
     slot: number,
     at: { x: number; y: number; z: number },
-    b: Pick<BiscuitPose, 'roll' | 'yaw' | 'jam' | 'icing'>,
+    b: Pick<BiscuitPose, 'roll' | 'yaw' | 'jam' | 'icing' | 'dough'>,
+    scale = 1,
   ): number {
     if (!parts || slot + 3 > BISCUIT_LAYERS) return slot;
     const { biscuits } = parts;
     turn.set(0, b.yaw, b.roll, 'YXZ');
     spin.setFromEuler(turn);
-    place.compose(spot.set(at.x, at.y, at.z), spin, one);
+    place.compose(spot.set(at.x, at.y, at.z), spin, scale === 1 ? one : size.setScalar(scale));
     const layers = [
       [0, BISCUIT.jamM, b.jam],
-      [BISCUIT.jamM, BISCUIT.doughM, DOUGH],
+      [BISCUIT.jamM, BISCUIT.doughM, b.dough ?? DOUGH],
       [BISCUIT.jamM + BISCUIT.doughM, BISCUIT.icingM, b.icing],
     ] as const;
     for (const [y0, h, colour] of layers) {
@@ -527,7 +539,8 @@ export function createCabinSet(): CabinSet {
       slot = putBiscuit(slot, { x: base.x + b.x + sway(b.y), y: base.y + b.y, z: base.z + b.z }, b);
     }
     if (pose.onLid) {
-      lids.setMatrixAt(lid, m.makeTranslation(base.x + sway(0), base.y, base.z));
+      lids.setMatrixAt(lid, m.compose(spot.set(base.x + sway(0), base.y, base.z), still,
+        size.set(LID_DRAW, 1, LID_DRAW)));
       lid += 1;
     }
     // The cabin's copies: a lid with the same tower in every holder's hands.
@@ -539,25 +552,31 @@ export function createCabinSet(): CabinSet {
         const passing = p === passer && pose.lidPass !== null;
         // Passed forward: after the pass her lid is the one under the rebuilt tower.
         if (p === passer && pose.onLid && story.shot === 'mg3r') continue;
-        const hold = copyHold(p, arms, row.lift);        let at = { x: hold[0], y: hold[1], z: hold[2] };
+        const hold = copyHold(p, arms, row.lift);
+        let at = { x: hold[0], y: hold[1], z: hold[2] };
+        // A copy is smaller than the player's own tower, so the eye finds the one being built.
+        let k = COPY_SCALE;
         if (passing) {
           const to = { x: base.x, y: base.y, z: base.z };
-          at = arcPoint(at, to, smoothK(pose.lidPass ?? 0), 0.25);
+          const pass = smoothK(pose.lidPass ?? 0);
+          at = arcPoint(at, to, pass, 0.25);
+          k = COPY_SCALE + (1 - COPY_SCALE) * pass;
         }
         if (lid < LID_MAX) {
-          lids.setMatrixAt(lid, m.makeTranslation(at.x, at.y, at.z));
+          lids.setMatrixAt(lid, m.compose(spot.set(at.x, at.y, at.z), still,
+            size.set(k * LID_DRAW, k, k * LID_DRAW)));
           lid += 1;
         }
         const n = passing ? STACK_FULL : row.count;
         for (let i = 0; i < n; i += 1) {
           const hop = i === n - 1 && !passing ? 0.012 * row.hop : 0;
-          const y = at.y + LID_M + i * BISCUIT_H + hop;
+          const y = at.y + (LID_M + i * BISCUIT_H) * k + hop;
           slot = putBiscuit(slot, { x: at.x, y, z: at.z }, {
             roll: 0,
-            yaw: (i % 3) * 0.35,
+            yaw: 0,
             jam: i === 0 ? DOUGH : icingOf(i - 1),
             icing: icingOf(i),
-          });
+          }, k);
         }
       }
     }

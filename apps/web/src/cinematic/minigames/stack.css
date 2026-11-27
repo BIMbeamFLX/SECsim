@@ -33,13 +33,30 @@
 }
 
 .mg-stack .sk-gold.mg-tag {
-  border-color: #d4af37;
-  color: #f3d97a;
+  border-color: #ffcc33;
+  color: #ffd95e;
 }
 
 .sk-first,
-.sk-beep {
+.sk-beep,
+.sk-grade {
   z-index: 4;
+}
+
+/* The grade word of a landing: it floats up from the top of the tower and fades. */
+.mg-stack .sk-grade {
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+}
+
+.mg-stack .sk-grade-perfect {
+  color: #ffffff;
+  text-shadow: 0 0 10px rgb(247 147 26 / 90%), 0 2px 0 rgb(0 0 0 / 70%);
+}
+
+.mg-stack .sk-grade-ok {
+  color: #ff9a8a;
+  transform: translate(-50%, -50%) rotate(-8deg);
 }
 
 /* Key hints: the HUD chip (keys, then the verb of the moment), above the subtitle box so the

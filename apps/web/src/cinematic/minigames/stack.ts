@@ -2,8 +2,10 @@
  * STACK! v2 (mg3, INTRO.md section 5.2), pure rules. Five biscuits stand on the tray and the
  * whole cabin holds a copy of the same tower on a tin lid. A biscuit hovers over the top and an
  * orange ring closes on it on the beat; one click, tap or Enter drops it. Every press lands
- * (no miss state): on the beat is 'perfect' and steps the sound up a semitone, a bit off is
- * 'good', far off is 'ok' and lands a little crooked. Each landing is copied by the cabin, row
+ * (no miss state): on the beat is 'perfect', straight on top, and steps the sound up a semitone;
+ * a bit off is 'good' and sits a little off centre; far off is 'ok' and lands clearly crooked,
+ * on the side of the miss (late: one way, early: the other). Off-beat drops add up, so a sloppy
+ * tower leans and a run on the beat stands straight: that is what a second run can master. Each landing is copied by the cabin, row
  * by row (the echo events). After five landings the neighbour whispers the dare and holds out a
  * gold biscuit; a press swaps it in at the bottom (the player cheats), or after a while he does
  * it himself. The play ends on the swap; the result shot lets the tower slide apart while the
@@ -45,6 +47,9 @@ export const STACK_WINDOW_S = 10;
 export const STACK_ECHO_S = [0.12, 0.19, 0.26, 0.33] as const;
 /** Gag lines of the cabin in the result (mg3.gag.0 to mg3.gag.5). */
 export const STACK_GAGS = 6;
+/** Sideways offset of a 'good' and an 'ok' drop from the biscuit below, metres. */
+export const STACK_GOOD_DX = 0.007;
+export const STACK_OK_DX = 0.018;
 /** Highest semitone step of the landing sound. */
 export const STACK_MAX_SEMITONES = 7;
 
@@ -56,7 +61,7 @@ export interface Landed {
   /** Play seconds it landed. */
   at: number;
   grade: StackGrade;
-  /** Sideways offset in metres: 0, or about 6 mm for an 'ok' drop. */
+  /** Sideways offset from the biscuit below, metres: 0 on the beat, signed by early or late. */
   dx: number;
 }
 
@@ -102,9 +107,14 @@ export function nearestBeat(t: number, reduced: boolean): number {
   return Math.max(0, Math.round((t - STACK_FIRST_BEAT_S) / beatS(reduced)));
 }
 
+/** Seconds a press at play time t is off its nearest beat (negative: early). */
+export function offBeat(t: number, reduced: boolean): number {
+  return t - beatAt(nearestBeat(t, reduced), reduced);
+}
+
 /** Grade of a press at play time t by its distance to the nearest beat. */
 export function gradeAt(t: number, reduced: boolean): StackGrade {
-  const off = Math.abs(t - beatAt(nearestBeat(t, reduced), reduced));
+  const off = Math.abs(offBeat(t, reduced));
   if (off <= STACK_PERFECT_S) return 'perfect';
   if (off <= STACK_GOOD_S) return 'good';
   return 'ok';
@@ -116,8 +126,9 @@ function lastLanding(state: StackState): number | null {
 }
 
 function startFall(state: StackState, grade: StackGrade): void {
-  const side = state.tower.length % 2 === 0 ? 1 : -1;
-  state.falling = { at: state.t, grade, dx: grade === 'ok' ? side * 0.006 : 0 };
+  const side = offBeat(state.t, state.reduced) < 0 ? -1 : 1;
+  const dx = grade === 'ok' ? STACK_OK_DX : grade === 'good' ? STACK_GOOD_DX : 0;
+  state.falling = { at: state.t, grade, dx: dx === 0 ? 0 : side * dx };
   emit(state, 'drop', grade);
 }
 
@@ -159,9 +170,12 @@ function swap(state: StackState, cheater: 'player' | 'neighbour'): void {
   emit(state, 'swap', cheater);
 }
 
-/** Play seconds of the neighbour's own swap: dare + 3 s, but always inside the window. */
+/**
+ * Play seconds of the neighbour's own swap: dare + 3 s, but with a second to spare inside the
+ * window (reduced motion, with its slower beat, reaches the dare last).
+ */
 export function autoSwapAt(dareAt: number): number {
-  return Math.min(dareAt + STACK_AUTO_SWAP_S, STACK_WINDOW_S - STACK_SWAP_S - 0.2);
+  return Math.min(dareAt + STACK_AUTO_SWAP_S, STACK_WINDOW_S - STACK_SWAP_S - 0.5);
 }
 
 /** The rules of STACK. */

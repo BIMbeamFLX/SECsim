@@ -47,6 +47,7 @@ import {
   STACK_FALL_S,
   STACK_GAGS,
   STACK_RULES,
+  STACK_OK_DX,
   STACK_WINDOW_S,
   type StackState,
   stackResultLines,
@@ -293,9 +294,10 @@ describe('STACK! (mg3)', () => {
   /** Shot seconds of beat k. */
   const beat = (k: number, reduced = false): number => pre + beatAt(k, reduced);
 
-  it('keeps its pre-roll (the b-word jar, the ledger) and takes no input before it', () => {
-    expect(pre).toBeGreaterThan(7);
-    expect(pre).toBeLessThan(8);
+  it('keeps its pre-roll short (the b-word jar gag only) and takes no input before it', () => {
+    // Felix 2026-11-26: the start was too tedious. The spec's 4.5 s pre-roll.
+    expect(pre).toBeGreaterThan(4);
+    expect(pre).toBeLessThanOrEqual(4.6);
     const state = play(STACK_RULES, 'mg3', [tap(1), { atS: 2, input: press('enter') }]).state;
     expect(state.inputs).toBe(0);
   });
@@ -312,6 +314,8 @@ describe('STACK! (mg3)', () => {
     // Reduced motion (slower beat) still ends inside the window.
     const slow = play(STACK_RULES, 'mg3', [], { reducedMotion: true });
     expect(slow.phase).toBe('done');
+    // With a second to spare: his swap never waits for the last moment of the window.
+    expect((slow.state as StackState).swapAt ?? 99).toBeLessThanOrEqual(STACK_WINDOW_S - 1.1 + 1e-6);
   });
 
   it('grades a run on the beat perfect, with a rising streak in the landings', () => {
@@ -322,12 +326,17 @@ describe('STACK! (mg3)', () => {
     expect(lands).toEqual(['perfect:1', 'perfect:2', 'perfect:3', 'perfect:4', 'perfect:5']);
   });
 
-  it('lands an off-beat press too (grade ok); nothing ever blocks the game', () => {
-    const script = [tap(beat(1) + 0.3)];
-    const state = play(STACK_RULES, 'mg3', script).state as StackState;
-    expect(state.tower[0].grade).toBe('ok');
-    expect(Math.abs(state.tower[0].dx)).toBeCloseTo(0.006, 6);
-    expect(state.doneAt).not.toBeNull();
+  it('lands an off-beat press too (grade ok), crooked on the side of the miss', () => {
+    const late = play(STACK_RULES, 'mg3', [tap(beat(1) + 0.28)]).state as StackState;
+    expect(late.tower[0].grade).toBe('ok');
+    expect(late.tower[0].dx).toBeCloseTo(STACK_OK_DX, 6);
+    expect(late.doneAt).not.toBeNull();
+    const early = play(STACK_RULES, 'mg3', [tap(beat(2) - 0.28)]).state as StackState;
+    expect(early.tower[0].grade).toBe('ok');
+    expect(early.tower[0].dx).toBeCloseTo(-STACK_OK_DX, 6);
+    // On the beat it stays straight.
+    const onBeat = play(STACK_RULES, 'mg3', [tap(beat(1) + 0.01)]).state as StackState;
+    expect(onBeat.tower[0].dx).toBe(0);
   });
 
   it('ignores presses while a biscuit falls: ten in half a second give one landing', () => {

@@ -16,10 +16,12 @@ import {
 import { seatedPassengers } from '../src/cinematic/scenes/cabin/people';
 import {
   arcPoint,
+  BISCUIT,
   BISCUIT_H,
   cascadeStarts,
   DOUGH,
   GOLD,
+  GOLD_DOUGH,
   ICING,
   RED,
   slideS,
@@ -54,13 +56,33 @@ describe('STACK! in 3D (cabin/stack-pose.ts)', () => {
     expect(preRollS(shot('mg3'))).toBeCloseTo(STACK_PRE_S, 2);
   });
 
-  it('gives ten joint colours: orange first, no two neighbours equal, the same every call', () => {
+  it('gives ten joint colours in a fixed order, round and round, never gold', () => {
     const colours = stackColours();
     expect(colours).toHaveLength(10);
-    expect(colours[0]).toBe(0);
-    for (let i = 1; i < colours.length; i += 1) expect(colours[i]).not.toBe(colours[i - 1]);
+    // Each colour is the next of the order: the ramp a newcomer reads as "fits the one below".
+    for (let i = 1; i < colours.length; i += 1) {
+      expect(colours[i]).toBe((colours[i - 1] + 1) % ICING.length);
+    }
     expect(stackColours()).toEqual(colours);
     expect(ICING).not.toContain(GOLD);
+    // Bitcoin orange tops the five of s13.
+    expect(ICING[colours[4]]).toBe(0xf7931a);
+  });
+
+  it('makes a joint thick enough to read (10 mm band of jam on icing)', () => {
+    expect(BISCUIT.jamM + BISCUIT.icingM).toBeGreaterThanOrEqual(0.01);
+    expect(BISCUIT_H).toBeCloseTo(0.02, 6);
+  });
+
+  it('leans a sloppy tower and keeps one on the beat straight', () => {
+    const pre = preRollS(shot('mg3'));
+    const beat = (k: number) => 0.9 + k * 0.6;
+    const straight = stateAt(4, [beat(1) + 0.01, beat(3) + 0.01]);
+    const sloppy = stateAt(4, [beat(1) + 0.28, beat(3) + 0.28]);
+    const top = (s: StackState) => stackPose('mg3', pre + s.t, s, 5).player[6];
+    expect(top(straight).x).toBe(0);
+    expect(top(straight).roll).toBe(0);
+    expect(top(sloppy).x).toBeGreaterThan(0.03);
   });
 
   it('fits every joint: the jam of each biscuit is the icing of the one below', () => {
@@ -97,6 +119,7 @@ describe('STACK! in 3D (cabin/stack-pose.ts)', () => {
     expect(atDare.extra.some((b) => b.icing === GOLD)).toBe(true);
     const after = stackPose('mg3', STACK_PRE_S + dare.t, dare, 5);
     expect(after.player[0].icing).toBe(GOLD);
+    expect(after.player[0].dough).toBe(GOLD_DOUGH);
     expect(after.player[1].jam).not.toBe(GOLD);
   });
 
@@ -109,12 +132,18 @@ describe('STACK! in 3D (cabin/stack-pose.ts)', () => {
     expect(stackPose('mg3r', 0, null, 10).player[0].icing).toBe(GOLD);
     const red = stackPose('mg3r', 0.25, null, 10);
     expect(red.player[1].jam).toBe(RED);
-    expect(red.player[0].icing).toBe(RED);
+    // The fake stays gold all through the cascade, with its tag: the one the player swapped.
+    for (const t of [0.25, 0.8, 1.6]) {
+      const pose = stackPose('mg3r', t, null, 10);
+      expect(pose.player[0].icing).toBe(GOLD);
+      expect(pose.gold).not.toBeNull();
+    }
+    expect(stackPose('mg3r', 3, null, 10).gold).toBeNull();
     // The joints above are not red yet: they go one by one.
     expect(red.player[5].jam).not.toBe(RED);
     // Mid cascade the lower ones have left the tower, the top ones still stand on it.
     const mid = stackPose('mg3r', 1.0, null, 10);
-    expect(Math.abs(mid.player[1].x)).toBeGreaterThan(0.05);
+    expect(Math.hypot(mid.player[1].x, mid.player[1].z)).toBeGreaterThan(0.05);
     expect(mid.player[9].x).toBe(0);
     expect(mid.player[9].y).toBeLessThan(9 * BISCUIT_H);
     // The lid passes forward in 4.6 to 5.6 s; after it the tower fits again, on the lid.

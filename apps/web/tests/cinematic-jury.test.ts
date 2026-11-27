@@ -160,10 +160,12 @@ describe('reading time where the jury ran out of it', () => {
     expect(shot('s11c').cues[0].key).toBe('cabin.s11b.metoo');
   });
 
-  it('says what the biscuits are before the first one swings, and names the relays', () => {
-    const pre = shot('mg3').cues.find((cue) => cue.key === 'mg3.pre.ledger');
-    expect(pre?.phase).toBe('pre');
-    expect(line('mg3.pre.ledger').text).toMatch(/payments/);
+  it('says what the biscuits are before the first one lands, and names the relays', () => {
+    // A tag on the hovering biscuit (stack-view.ts), not a pre-roll caption: Felix cut the slow
+    // start on 2026-11-26.
+    const tag = shot('mg3').cues.find((cue) => cue.key === 'mg3.ledger');
+    expect(tag?.prop).toBe(true);
+    expect(line('mg3.ledger').text).toMatch(/PAYMENTS/);
     const relay = shot('mg4').cues.find((cue) => cue.key === 'mg4.route.relay');
     expect(relay?.prop).toBe(true);
     expect(line('mg4.route.relay').text).toBe('RELAY');

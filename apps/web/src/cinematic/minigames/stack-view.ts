@@ -2,8 +2,10 @@
  * STACK! v2 view: thin DOM over the live 3D cabin (the cabin set draws the tower, the copies
  * and the gold fake from the game state, scenes/cabin/stack-pose.ts). Here only what the HUD
  * shows: one hit target over the whole panel, the orange beat ring on the hovering biscuit, tags
- * on the props (TIMECHAIN, the payment, the gold one's 999 peanuts, the B-WORD JAR), the key
- * hints, and in the result the big HUD titles NOPE. and DON'T TRUST. VERIFY. Words from lines.ts.
+ * on the props (TIMECHAIN, the page of payments, the payment, the gold one's 999 peanuts, also
+ * over the fake while the tower breaks, the B-WORD JAR), a grade word per landing (PERFECT ×n,
+ * GOOD, WONKY), the key hints, and in the result the big HUD titles NOPE. and DON'T TRUST.
+ * VERIFY. Words from lines.ts.
  */
 import './stack.css';
 import { lineText } from '../script/text';
@@ -27,6 +29,10 @@ const SVG = 'http://www.w3.org/2000/svg';
 export const STACK_TITLES = { nope: [2.3, 4.5], verify: [5.0, 8.4] } as const;
 /** Seconds of the mg3 pre-roll beats drawn here: the BEEEP and the jar's tag. */
 const PRE = { beep: [2.0, 2.9], jar: [1.9, 4.6] } as const;
+/** Seconds a grade word stays after a landing. */
+const GRADE_S = 0.7;
+/** Seconds into mg3r the gold one keeps its tag while the tower breaks over it. */
+const RESULT_GOLD_S = 2.0;
 
 /** Build the STACK! view. */
 export function createStackView(
@@ -46,6 +52,8 @@ export function createStackView(
   ring.append(circle);
   root.append(ring);
   const label = el('span', 'mg-tag sk-tag sk-label', root, lineText('mg3.label'));
+  const ledger = el('span', 'mg-tag sk-tag', root, lineText('mg3.ledger'));
+  const grade = el('span', 'mg-sfx sk-grade', root, '');
   const entry = el('span', 'mg-tag sk-tag', root, lineText('mg3.entry'));
   const gold = el('span', 'mg-tag sk-tag sk-gold', root, lineText('mg3.entry.gold'));
   const jar = el('span', 'mg-tag sk-tag', root, lineText('mg3.pre.jar'));
@@ -56,7 +64,9 @@ export function createStackView(
   const verb = el('span', 'sk-verb', hint, '');
   const nope = el('div', 'sk-title sk-nope', root, lineText('mg3.cabin.nope'));
   const verify = el('div', 'sk-title sk-verify', root, lineText('mg3.result.verify'));
-  for (const node of [label, entry, gold, jar, first, beep, nope, verify, hint]) show(node, false);
+  for (const node of [label, ledger, grade, entry, gold, jar, first, beep, nope, verify, hint]) {
+    show(node, false);
+  }
   let shownVerb = '';
 
   /** Put a node at a projected anchor, offset in pixels; hides it without one. */
@@ -109,7 +119,25 @@ export function createStackView(
       const fresh = landed !== null && t - landed < 1.5;
       at(entry, frame.project('STACK_TOP'), 60, 0, playing && fresh && state.phase === 'stack');
       at(first, frame.project('STACK_TOP'), 0, -48, playing && landed !== null && t - landed < 1.2);
-      at(gold, frame.project('STACK_GOLD'), -40, -30, playing && state.phase === 'dare');
+      // Until the first one lands, the hovering biscuit says what a biscuit is.
+      at(ledger, frame.project('STACK_HELD'), -150, -10, playing && state.phase === 'stack' &&
+        state.tower.length === 0);
+      // A grade word per landing: the skill a second run can master (a straight tower).
+      const last = state.tower[state.tower.length - 1] ?? null;
+      const graded = playing && last !== null && last.grade !== 'auto' && t - last.at < GRADE_S;
+      if (graded && last) {
+        const word = lineText(`mg3.grade.${last.grade}`);
+        const text = last.grade === 'perfect' && state.streak > 1 ? `${word} ×${state.streak}` : word;
+        if (grade.textContent !== text) grade.textContent = text;
+        flag(grade, 'sk-grade-perfect', last.grade === 'perfect');
+        flag(grade, 'sk-grade-ok', last.grade === 'ok');
+      }
+      // Left of the top, below the first landing's TICK. TOCK. line; it floats up a little.
+      const rise = 24 * Math.min((t - (last?.at ?? t)) / GRADE_S, 1);
+      at(grade, frame.project('STACK_TOP'), -110, 8 - rise, graded);
+      const inDare = playing && state.phase === 'dare';
+      const breaking = role === 'result' && local < RESULT_GOLD_S;
+      at(gold, frame.project('STACK_GOLD'), breaking ? 80 : -40, breaking ? 0 : -30, inDare || breaking);
       // Key hints: the HUD chip with the keys and the verb of the moment.
       const keys = role === 'play' ? STACK_RULES.lines(state) : [];
       const hintKey = keys.find((key) => key.startsWith('mg3.hint.')) ?? null;

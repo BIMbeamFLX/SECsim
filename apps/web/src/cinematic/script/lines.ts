@@ -557,10 +557,11 @@ export const LINES = [
     text: 'Old habit. Timechain.',
     note: 'mg3 STACK! (pre-roll): subtitle. The OG corrects himself, never the player (INTRO '
           + 'rule; GAME-DESIGN.md:331). The camera swings into the aisle: the cabin holds copies.' },
-  { key: 'mg3.pre.ledger', type: 'caption', speaker: null, mode: 'pre',
-    text: 'Each biscuit is a page of payments.',
-    note: 'mg3 STACK! (pre-roll): caption over the cabin holding its towers, before the first '
-          + 'biscuit hovers: the tower is a shared ledger (jury 2026-11-22).' },
+  { key: 'mg3.ledger', type: 'sign', speaker: null, mode: 'glance',
+    text: 'A PAGE OF PAYMENTS',
+    note: 'mg3 STACK! (play): HUD tag on the hovering biscuit until the first one lands: the '
+          + 'tower is a shared ledger (jury 2026-11-22). A tag, not a pre-roll caption, since '
+          + 'Felix cut the slow start (2026-11-26, "less is more").' },
   { key: 'mg3.hint.keys', type: 'hint', speaker: null, mode: 'glance',
     text: 'Click / tap / Enter',
     note: 'mg3 STACK! (play): the keys in the HUD key-hint chip, before the verb.' },
@@ -574,6 +575,17 @@ export const LINES = [
     text: '4A → 4B: 2 peanuts',
     note: 'mg3 STACK! (play): HUD tag on the first biscuit for 1.5 s after it lands: a biscuit '
           + 'is a payment.' },
+  { key: 'mg3.grade.perfect', type: 'sfx', speaker: null, mode: 'glance',
+    text: 'PERFECT',
+    note: 'mg3 STACK! (play): HUD sound word by the tower when a drop hits the beat; a streak '
+          + 'adds "×n". The tower stays straight.' },
+  { key: 'mg3.grade.good', type: 'sfx', speaker: null, mode: 'glance',
+    text: 'GOOD',
+    note: 'mg3 STACK! (play): HUD sound word for a drop a little off the beat.' },
+  { key: 'mg3.grade.ok', type: 'sfx', speaker: null, mode: 'glance',
+    text: 'WONKY',
+    note: 'mg3 STACK! (play): HUD sound word for a drop far off the beat; it lands crooked and '
+          + 'the tower leans. Never a fail.' },
   { key: 'mg3.sfx.first', type: 'sfx', speaker: null, mode: 'glance',
     text: 'TICK. TOCK. NEXT BLOCK.',
     note: 'mg3 STACK! (play): HUD sound word over the tower, first landing only.' },

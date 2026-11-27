@@ -2,14 +2,16 @@
  * STACK! v2 in 3D, pure (INTRO.md, mg3 and mg3r): where every biscuit of the player's tower,
  * the hovering one, the gold fake and the cabin's copies are at a shot time, and their colours.
  * Each biscuit is three layers: jam on the bottom in the colour of the icing below, dough, and
- * its own icing on top, so every joint is one colour band; the gold fake breaks the pattern.
+ * its own icing on top, so every joint is one thick colour band. The icings run in a fixed
+ * colour order (teal, blue, purple, pink, orange, again), so the tower reads as a ramp in which
+ * every piece fits the one below; the all-gold fake breaks it at the bottom, against teal.
  * Positions are offsets in metres from the tower base on the neighbour's tray. No Three.js,
  * so the tests check every time of the shot plan.
  */
-import { createRng } from '../../../util/random';
 import {
   STACK_BASE,
   STACK_FALL_S,
+  STACK_OK_DX,
   STACK_SWAP_S,
   type StackState,
 } from '../../minigames/stack';
@@ -19,7 +21,7 @@ import { smooth } from '../office/layout';
  * Seconds of the mg3 pre-roll (the reading chain of its pre lines, script/text.ts preRollS);
  * a test keeps the two equal. The camera and the cabin's arms are timed from it.
  */
-export const STACK_PRE_S = 7.47;
+export const STACK_PRE_S = 4.48;
 /** Local seconds of the mg3r beats (shot plan). */
 export const STACK_RESULT = {
   /** The joint over the gold one flashes red. */
@@ -37,19 +39,28 @@ export const STACK_RESULT = {
   lowerEndS: 7.2,
 } as const;
 
-/** One biscuit, 2.2 times real size (a cartoon scale): jam, dough and icing, metres. */
-export const BISCUIT = { widthM: 0.11, jamM: 0.003, doughM: 0.014, icingM: 0.003 } as const;
+/**
+ * One biscuit, 2.2 times real size (a cartoon scale): jam, dough and icing, metres. Jam and
+ * icing are thick so a joint (icing below plus jam above) is a 10 mm band that reads at 720p.
+ */
+export const BISCUIT = { widthM: 0.11, jamM: 0.005, doughM: 0.01, icingM: 0.005 } as const;
 /** Height of one biscuit. */
 export const BISCUIT_H = BISCUIT.jamM + BISCUIT.doughM + BISCUIT.icingM;
 /** Thickness of a tin lid under a tower. */
 export const LID_M = 0.008;
-/** Icing colours: orange first, then teal, purple, yellow, pink, mint. */
-export const ICING = [0xf7931a, 0x22b8b0, 0x8a5cf0, 0xf2c84b, 0xf06aa8, 0x8fe3b0] as const;
-/** The fake's icing, reserved for it. */
-export const GOLD = 0xd4af37;
+/**
+ * Icing colours in their order on the tower, bottom up: teal, blue, purple, pink, orange.
+ * No yellow: it would read as the gold fake. Bitcoin orange tops the five of s13.
+ */
+export const ICING = [0x1fb5a8, 0x3f7cf2, 0x8a5cf0, 0xf06aa8, 0xf7931a] as const;
+/** The fake: gold all through (icing, dough and jam), reserved for it. */
+export const GOLD = 0xffcc33;
+export const GOLD_DOUGH = 0xd9a520;
 export const DOUGH = 0xc8975a;
 export const RED = 0xe0322b;
 const WHITE = 0xffffff;
+/** Size of a passenger's copy against the player's tower (the lid and its biscuits). */
+export const COPY_SCALE = 0.7;
 /** Rows of the cabin that hold copies. */
 export const COPY_ROWS = [4, 5, 6, 7, 8] as const;
 /** Delay of a copy per row after a landing, seconds (rows 5 to 8 match STACK_ECHO_S). */
@@ -61,15 +72,9 @@ export const JAR_DROP_S = [2.05, 2.45] as const;
 /** Biscuits in the rebuilt tower and in every copy at the end. */
 export const STACK_FULL = 10;
 
-/** Ten joint colours (indices into ICING), the same on every call: orange first, no repeats. */
+/** Ten joint colours (indices into ICING): the fixed order, round and round, bottom up. */
 export function stackColours(): number[] {
-  const rng = createRng('intro:stack:joints');
-  const out = [0];
-  while (out.length < STACK_FULL) {
-    const pick = rng.int(ICING.length);
-    if (pick !== out[out.length - 1]) out.push(pick);
-  }
-  return out;
+  return Array.from({ length: STACK_FULL }, (_, i) => i % ICING.length);
 }
 
 const COLOURS = stackColours();
@@ -105,6 +110,8 @@ export interface BiscuitPose {
   /** Colour of the jam layer (dough on a bottom biscuit). */
   jam: number;
   icing: number;
+  /** Colour of the dough layer, if not plain dough (the gold fake). */
+  dough?: number;
 }
 
 /** The cabin's copies of one row. */
@@ -150,6 +157,7 @@ export interface PoseOptions {
 
 const DEFAULT_CUP = { x: -0.36, y: 0.074, z: 0.06 };
 
+
 /** A point on an arc from a to b at k, raised by `height` in the middle. */
 export function arcPoint(
   a: { x: number; y: number; z: number },
@@ -172,10 +180,15 @@ function trueTower(n: number, lift = 0): BiscuitPose[] {
     y: lift + i * BISCUIT_H,
     z: 0,
     roll: 0,
-    yaw: (i % 3) * 0.35,
+    yaw: 0,
     jam: i === 0 ? DOUGH : icingOf(i - 1),
     icing: icingOf(i),
   }));
+}
+
+/** The gold fake as a biscuit at a point: gold all through. */
+function goldBiscuit(at: { x: number; y: number; z: number }, roll: number, yaw: number): BiscuitPose {
+  return { ...at, roll, yaw, jam: GOLD_DOUGH, dough: GOLD_DOUGH, icing: GOLD };
 }
 
 /** Flash a joint (the jam of biscuit i and the icing of biscuit i - 1) towards a colour. */
@@ -231,19 +244,26 @@ export function slideS(reduced: boolean): number {
   return reduced ? 0.8 : 0.3;
 }
 
-/** Where slid biscuit i comes to rest: alternating heaps either side, the last in the cup. */
+/**
+ * Where slid biscuit i comes to rest: two heaps away from the aisle cameras (towards the seat
+ * back and towards the window), so the gold one at the bottom stays in view; the last one lands
+ * in the cup.
+ */
 function heapSpot(i: number, cup: { x: number; y: number; z: number }): BiscuitPose {
   if (i === STACK_FULL - 1) {
     return { x: cup.x, y: cup.y, z: cup.z, roll: 0.5, yaw: 0.3, jam: 0, icing: 0 };
   }
-  const side = i % 2 === 0 ? 1 : -1;
+  const front = i % 2 === 1;
   const level = Math.floor((i - 1) / 2);
+  const out = 0.08 + 0.012 * level;
+  const jitter = (((i * 37) % 5) - 2) * 0.008;
   return {
-    x: side * (0.078 + 0.012 * level),
+    x: front ? jitter : -out,
     y: level * BISCUIT_H * 0.7,
-    z: (((i * 37) % 5) - 2) * 0.012,
-    roll: side * (0.22 + 0.04 * level),
-    yaw: i * 0.7,
+    z: front ? -out : jitter,
+    roll: (front ? 1 : -1) * (0.22 + 0.04 * level),
+    // A quarter turn tips the front heap towards the seat back instead of sideways.
+    yaw: (front ? Math.PI / 2 : 0) + 0.12 * i,
     jam: 0,
     icing: 0,
   };
@@ -267,14 +287,14 @@ function resultTower(localS: number, reduced: boolean, cup: PoseOptions['cup']):
     return { player: tower, rebuilt: true };
   }
   const tower = trueTower(STACK_FULL);
-  tower[0].icing = GOLD;
+  tower[0] = goldBiscuit({ x: 0, y: 0, z: 0 }, 0, 0);
   const starts = cascadeStarts(reduced);
   const slide = slideS(reduced);
   const spot = cup ?? DEFAULT_CUP;
-  // The joint over the gold one flashes red first; then each joint goes red before it slides.
-  // The gold icing turns back to gold once its neighbour has slid off: the fake stays in view.
-  tintJoint(tower, 1, RED, smooth(0, 0.15, localS));
-  tower[0].icing = mixHex(GOLD, RED, smooth(0, 0.15, localS) * (1 - smooth(0.7, 1.0, localS)));
+  // The jam over the gold one flashes red first (the gold stays gold: the fake is the one the
+  // player swapped in, so it must keep its colour); then each joint goes red before it slides.
+  const firstRed = smooth(0, 0.15, localS);
+  tower[1].jam = mixHex(tower[1].jam, RED, firstRed);
   let gone = 0;
   for (let i = 1; i < STACK_FULL; i += 1) {
     const start = starts[i - 1];
@@ -343,6 +363,12 @@ export function stackPose(
   };
 }
 
+/** Sideways tilt of a landed biscuit by how far off the beat it was. */
+function tiltOf(item: { grade: string; dx: number }): number {
+  if (item.dx === 0) return 0;
+  return Math.sign(item.dx) * (Math.abs(item.dx) >= STACK_OK_DX ? 0.07 : 0.025);
+}
+
 function playPose(
   localS: number,
   game: Readonly<StackState> | null,
@@ -356,13 +382,20 @@ function playPose(
   const landed = state?.tower ?? [];
   const n = STACK_BASE + landed.length;
   const player = trueTower(n);
-  // Landed ones: a flash of the joint by grade, an 'ok' one sits a little off and crooked.
+  // Landed ones: a flash of the joint by grade. Off-beat ones sit off the one below and tilt,
+  // and the offsets add up: a sloppy run leans, a run on the beat stands straight.
+  let lean = 0;
   landed.forEach((item, j) => {
     const i = STACK_BASE + j;
-    player[i].x = item.dx;
-    if (item.grade === 'ok') player[i].roll = item.dx > 0 ? 0.04 : -0.04;
+    lean += item.dx;
+    player[i].x = lean;
+    player[i].roll = tiltOf(item);
     const since = p - item.at;
     if (since >= 0 && since < 0.3) tintJoint(player, i, WHITE, flashOf(item.grade) * (1 - since / 0.3));
+    // An off-beat landing wobbles for a moment.
+    if (item.grade === 'ok' && !reduced && since >= 0 && since < 0.5) {
+      player[i].roll += 0.06 * Math.sin(since * 30) * (1 - since / 0.5);
+    }
   });
   const extra: BiscuitPose[] = [];
   let held: StackPose['held'] = null;
@@ -377,8 +410,8 @@ function playPose(
       const k = Math.min(Math.max((p - fall.at) / STACK_FALL_S, 0), 1);
       y = topY + hover * (1 - k * k);
     }
-    const x = fall?.dx ?? 0;
-    extra.push({ x, y, z: 0, roll: 0, yaw: (n % 3) * 0.35, jam: icingOf(n - 1), icing: icingOf(n) });
+    const x = lean + (fall?.dx ?? 0);
+    extra.push({ x, y, z: 0, roll: 0, yaw: 0, jam: icingOf(n - 1), icing: icingOf(n) });
     held = { x, y: y + BISCUIT_H / 2, z: 0 };
   }
   // Pre-roll gag: "It's basically a bl-", BEEEP, a biscuit into the b-word jar (and it stays).
@@ -389,12 +422,13 @@ function playPose(
   }
   const dareAt = state?.dareAt ?? null;
   const swapAt = state?.swapAt ?? null;
-  // The neighbour holds the gold one out beside the tower, on the aisle side (in view).
-  const beside = { x: 0.14, y: 0.09, z: -0.02 };
+  // The neighbour holds the gold one out beside the tower, towards the seat back: in the aisle
+  // camera it hangs to the right of the tower, not in front of the bottom one that wiggles.
+  const beside = { x: 0.03, y: 0.09, z: -0.15 };
   if (phase === 'dare' && dareAt !== null) {
     // The gold one hovers beside the tower and sparkles; the bottom one wiggles.
     const bob = reduced ? 0 : 0.005 * Math.sin(p * 6);
-    extra.push({ ...beside, y: beside.y + bob, roll: 0.1, yaw: 0.2, jam: DOUGH, icing: GOLD });
+    extra.push(goldBiscuit({ ...beside, y: beside.y + bob }, 0.1, 0.2));
     gold = { x: beside.x, y: beside.y + bob + BISCUIT_H / 2, z: beside.z };
     if (!reduced) player[0].yaw = 0.08 * Math.sin((p - dareAt) * 18);
   }
@@ -409,12 +443,13 @@ function playPose(
       extra.push({ ...old, ...at, roll: out * 2.5, yaw: out * 3 });
     }
     const at = arcPoint(beside, { x: 0, y: 0, z: 0 }, inK, 0.005);
-    player[0] = { ...old, ...at, jam: DOUGH, icing: GOLD };
+    player[0] = goldBiscuit(at, 0, 0);
+    gold = { x: at.x, y: at.y + BISCUIT_H / 2, z: at.z };
     // The tower stands on it, crooked.
     for (let i = 1; i < player.length; i += 1) player[i].x += 0.003 * i * inK;
   }
   // The cabin raises its lids with the copies while the camera swings into the aisle.
-  const arms = reduced ? (localS >= 3.5 ? 0.6 : 0) : 0.6 * smooth(2.8, 4.2, localS);
+  const arms = reduced ? (localS >= 3.4 ? 0.6 : 0) : 0.6 * smooth(2.6, 4.0, localS);
   return {
     player,
     extra,
@@ -450,11 +485,13 @@ function resultPose(
         ? 1
         : (localS - R.passS) / (R.passEndS - R.passS)
       : null;
+  // The fake keeps its tag while the tower breaks over it (the one the player swapped in).
+  const fake = !rebuilt && localS < R.cascadeEndS ? player[0] : null;
   return {
     player,
     extra: [],
     held: null,
-    gold: null,
+    gold: fake ? { x: fake.x, y: fake.y + BISCUIT_H / 2, z: fake.z } : null,
     top: { x: 0, y: (rebuilt ? LID_M : 0) + STACK_FULL * BISCUIT_H, z: 0 },
     onLid: rebuilt,
     copies: copiesAt(all, 0, true, lift),
