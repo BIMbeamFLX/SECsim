@@ -101,6 +101,7 @@ import { SCOOTER } from './vehicles/config';
 import type { Layer, WorldContext } from './world/context';
 import { createFootprintIndex } from './world/footprints';
 import type { Road, WorldData, WorldLocation } from './world/format';
+import { loadSantaLuzia } from './world/santa-luzia';
 import { gridFromWorld, heightAt } from './world/heightfield';
 import { createLayers } from './world/layers';
 import { landmarkPointLights } from './world/layers/landmarks';
@@ -352,11 +353,16 @@ export async function createGame(
   // Landmark footprints replace their OSM buildings before anything reads the outlines.
   applyLandmarkSites(data);
   const grid = gridFromWorld(data);
+  const river = await loadSantaLuzia(data, grid, options.appBaseUrl ?? './').catch(error => {
+    console.warn('Santa Luzia model unavailable', error);
+    return null;
+  });
   const physics = createPhysicsWorld(
     grid,
     data.buildings,
     buildPierColliders(data, grid),
     data.roads,
+    river,
   );
 
   const renderer = new WebGLRenderer({
@@ -377,6 +383,7 @@ export async function createGame(
   const integrated = gpu.gpu === 'integrated' || gpu.gpu === 'software';
 
   const scene = new Scene();
+  if (river) scene.add(river.root);
   const camera = new PerspectiveCamera(
     CONFIG.camera.fovDeg,
     1,
@@ -1376,6 +1383,7 @@ export async function createGame(
     rig.update(dt, { x: followed.x + shift.x, y: followed.y + shift.y, z: followed.z + shift.z });
     if (cinematic?.camera) followCinematic(cinematic.camera);
     updateFocus();
+    river?.mixer.update(dt);
     for (const layer of layers) layer.update?.(dt, ctx);
 
     if (lateMaterials?.update()) lateMaterials = null;
@@ -1576,6 +1584,7 @@ export async function createGame(
       vehicles.dispose();
       avatar.dispose();
       player.dispose();
+      river?.dispose();
       physics.dispose();
       textures.dispose();
       renderer.dispose();

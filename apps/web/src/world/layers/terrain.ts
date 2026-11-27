@@ -12,6 +12,7 @@ import {
   Sphere,
   Vector3,
 } from 'three';
+import { cutChannel } from '../channel-cut';
 import { CONFIG } from '../../config';
 import { batchedTriangles, type MeshBatches } from '../../render/batch';
 import { drawingHeightPx, steadyViewScale, viewScale } from '../../render/screenLod';
@@ -120,6 +121,7 @@ function tileGeometry(
   geometry.setAttribute('position', new BufferAttribute(arrays.positions, 3));
   geometry.setAttribute('normal', new BufferAttribute(arrays.normals, 3));
   geometry.setIndex(new BufferAttribute(arrays.indices, 1));
+  cutChannel(geometry, grid.channelCuts);
   const x0 = -grid.sizeX / 2 + rect.col0 * grid.cellX;
   const z0 = -grid.sizeZ / 2 + rect.row0 * grid.cellZ;
   geometry.boundingBox = new Box3(

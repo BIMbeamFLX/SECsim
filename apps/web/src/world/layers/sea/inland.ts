@@ -15,6 +15,7 @@ import {
   type Texture,
   Vector2,
 } from 'three';
+import { cutChannel } from '../../channel-cut';
 import { ChunkGroup, chunkCoord, chunkKey } from '../../chunks';
 import type { WorldContext } from '../../context';
 import type { Vec2 } from '../../format';
@@ -326,12 +327,12 @@ export async function createInlandWater(
   const stone = new MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 });
   for (const [key, bucket] of buckets) {
     if (bucket.water.indices.length > 0) {
-      const mesh = new Mesh(toGeometry(bucket.water), still.material);
+      const mesh = new Mesh(cutChannel(toGeometry(bucket.water), ctx.grid.channelCuts), still.material);
       mesh.renderOrder = 2;
       chunks.add(`water:${key}`, mesh, { maxDistance: ctx.settings.lod.midM * 2.5 });
     }
     if (bucket.solid.indices.length > 0) {
-      const mesh = new Mesh(toGeometry(bucket.solid), stone);
+      const mesh = new Mesh(cutChannel(toGeometry(bucket.solid), ctx.grid.channelCuts), stone);
       mesh.receiveShadow = true;
       chunks.add(`stone:${key}`, mesh, { maxDistance: ctx.settings.lod.midM * 1.5 });
     }

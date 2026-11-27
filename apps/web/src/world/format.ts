@@ -79,6 +79,8 @@ export interface Road {
   width_m: number;
   surface?: string;
   bridge: boolean;
+  /** A modelled channel below the road is deeper than the source height raster. */
+  channelBridge?: boolean;
   tunnel: boolean;
   points: Vec2[];
   /** 1: drive only along the points, -1: only against them; absent: both ways. */

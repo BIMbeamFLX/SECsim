@@ -125,9 +125,10 @@ export function createPhysicsWorld(
   buildings: readonly Building[],
   piers: readonly PierCollider[] = [],
   roads: readonly Road[] = [],
+  river?: { ground: HeightGrid; surfaces: { vertices: Float32Array; indices: Uint32Array }[] } | null,
 ): PhysicsWorld {
   const world = new RAPIER.World({ x: 0, y: -CONFIG.player.gravityMps2, z: 0 });
-  const terrainCollider = world.createCollider(terrainColliderDesc(grid));
+  const terrainCollider = world.createCollider(terrainColliderDesc(river?.ground ?? grid));
 
   const tiles = buildWallTiles(
     buildings,
@@ -148,9 +149,9 @@ export function createPhysicsWorld(
   const inBuilding = (x: number, z: number): boolean =>
     footprints.blocks(x, z, WALL_BUILDING_MARGIN_M);
   const wallColliders = buildWallColliders(roads, groundAt, inBuilding).map(trimesh);
+  const riverColliders = river?.surfaces.map(trimesh) ?? [];
   world.step();
-
-  const decks = new Set<number>([...pierColliders, ...bridgeColliders].map((c) => c.handle));
+  const decks = new Set<number>([...pierColliders, ...bridgeColliders, ...riverColliders].map((c) => c.handle));
   const steps = new Set<number>(stairColliders.map((c) => c.handle));
   const groundFlags =
     RAPIER.QueryFilterFlags.EXCLUDE_SENSORS |
@@ -208,7 +209,7 @@ export function createPhysicsWorld(
         undefined, undefined, isBlocker) !== null;
     },
     groundBelow(x: number, z: number, yHint?: number, query: GroundQuery = {}): number {
-      const terrain = heightAt(grid, x, z);
+      const terrain = heightAt(river?.ground ?? grid, x, z);
       const top =
         yHint === undefined || !Number.isFinite(yHint)
           ? terrain + GROUND_CEILING_M

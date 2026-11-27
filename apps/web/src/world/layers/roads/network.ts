@@ -500,7 +500,7 @@ export function planRoads(
     const best = maxByComponent(results, measure);
     members.forEach((plan, i) => {
       const result = results[i];
-      if ((best.get(result.component) ?? -Infinity) < threshold) return;
+      if (!plan.road.channelBridge && (best.get(result.component) ?? -Infinity) < threshold) return;
       if (isBridge) decks.set(plan.index, lines[i]);
       plan.mode = mode;
       plan.startY = result.startY;

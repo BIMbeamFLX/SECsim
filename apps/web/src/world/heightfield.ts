@@ -6,6 +6,7 @@ import { Landcover, type WorldData } from './format';
  * Row 0 is the north edge (z = -sizeZ / 2), column 0 the west edge (x = -sizeX / 2).
  */
 export interface HeightGrid {
+  channelCuts?: import('./layers/roads/cut').CutShape[];
   cols: number;
   rows: number;
   cellX: number;
