@@ -1,0 +1,70 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { dirFetch, REAL_WORLD_DIR } from './helpers';
+import { loadWorld } from '../src/world/load';
+import { gridFromWorld, heightAt } from '../src/world/heightfield';
+import { createPierIndex, planWorldPiers } from '../src/world/mesh/piers';
+import { describe, expect, it } from 'vitest';
+import { passengerTraffic } from '../src/world/layers/harbour/passengers';
+
+describe('scheduled harbour visitors', () => {
+  it('brings both hulls to a stationary berth, then takes them back out of view', () => {
+    const traffic = passengerTraffic();
+    try {
+      for (const [index, period, offset] of [[0,1080,200],[1,1080,740]]) {
+        const ship = traffic.ships[index];
+        const time = (phase: number) => period * (1 + phase) - offset;
+        traffic.update(time(.02), 0);
+        const entrance = ship.position.clone();
+        traffic.update(time(.4), 0);
+        const berth = ship.position.clone();
+        expect(berth.distanceTo(entrance)).toBeGreaterThan(500);
+        traffic.update(time(.54), 0);
+        expect(ship.position.distanceTo(berth)).toBeLessThan(.01);
+        traffic.update(time(.8), 0);
+        expect(ship.position.x).toBeGreaterThan(berth.x + 500);
+        traffic.update(time(.96), 0);
+        expect(ship.visible).toBe(false);
+      }
+    } finally { traffic.dispose(); }
+  });
+});
+
+it.skipIf(!existsSync(join(REAL_WORLD_DIR, 'meta.json')))('keeps both approaches in open water', async () => {
+  const data = await loadWorld('real:/', dirFetch(REAL_WORLD_DIR, 'real:/'));
+  const grid = gridFromWorld(data);
+  const piers = createPierIndex(planWorldPiers(data, grid), (x,z) => heightAt(grid,x,z));
+  const traffic = passengerTraffic();
+  try {
+    for (let t = 0; t < 1080; t += 3) {
+      traffic.update(t,0);
+      const [ferry, cruise] = traffic.ships;
+      if (ferry.visible && cruise.visible) {
+        const boxes = [ferry, cruise].map((ship, i) => {
+          const yaw = ship.rotation.y;
+          return { x: ship.position.x, z: ship.position.z, halfLength: i ? 65 : 37,
+            halfBeam: i ? 11 : 8, forward: [Math.sin(yaw), Math.cos(yaw)],
+            right: [Math.cos(yaw), -Math.sin(yaw)] };
+        });
+        const [a, b] = boxes;
+        const separate = [a.forward, a.right, b.forward, b.right].some(([x,z]) => {
+          const radii = boxes.reduce((sum, box) => sum +
+            box.halfLength * Math.abs(x*box.forward[0]+z*box.forward[1]) +
+            box.halfBeam * Math.abs(x*box.right[0]+z*box.right[1]), 0);
+          return Math.abs(x*(a.x-b.x)+z*(a.z-b.z)) > radii;
+        });
+        expect(separate, 'clear hulls at '+t+' seconds').toBe(true);
+      }
+      for (const [i, ship] of traffic.ships.entries()) {
+        if (!ship.visible || ship.position.x > grid.sizeX / 2 - 75) continue;
+        const c = Math.cos(ship.rotation.y), s = Math.sin(ship.rotation.y);
+        const half = i === 0 ? 34 : 62, beam = i === 0 ? 6 : 9;
+        for (const along of [-half, 0, half]) for (const across of [-beam,beam]) {
+          const x=ship.position.x+along*s+across*c, z=ship.position.z+along*c-across*s;
+          expect(!piers.contains(x,z) && heightAt(grid,x,z)<-2,
+            ship.name+' at '+t+' seconds ('+x.toFixed(1)+', '+z.toFixed(1)+')').toBe(true);
+        }
+      }
+    }
+  } finally { traffic.dispose(); }
+});

@@ -66,6 +66,7 @@ import {
   createCoastKit,
 } from './harbour/coastKit';
 import { BOAT_PROPS, BoatFleet, extendBoatMaterial } from './harbour/fleet';
+import { passengerTraffic } from './harbour/passengers';
 import { createShipAccess } from './harbour/boarding';
 import { createFlag, disposeFlag } from './harbour/flag';
 import { loadKit } from './harbour/kit';
@@ -324,6 +325,7 @@ export function createHarbourLayer(): Layer {
   let hull: { collider: RAPIER.Collider; physics: PhysicsWorld } | null = null;
   let shipSwell = 1;
   let shipYaw = 0;
+  let passengers: ReturnType<typeof passengerTraffic> | null = null;
   let boarding: ReturnType<typeof createShipAccess> = null;
   let shipGain: number = SHIP_SWELL_GAIN.anchored;
   let flag: Mesh | null = null;
@@ -831,11 +833,17 @@ export function createHarbourLayer(): Layer {
         root.add(coast.yachts.object);
       }
 
+      if (ctx.data.buildings.some(b => b.id === 'w165551867')) {
+        passengers = passengerTraffic();
+        root.add(...passengers.ships);
+        passengers.update(ctx.time.elapsed, sea);
+      }
       ctx.scene.add(root);
     },
     update(_dt: number, ctx: WorldContext): void {
       if (!chunks) return;
       time.value = ctx.time.elapsed;
+      passengers?.update(time.value, ctx.data.meta.sea_level_m);
       foamLight.value = 0.02 + 0.78 * ctx.env.daylight;
       projection.multiplyMatrices(ctx.camera.projectionMatrix, ctx.camera.matrixWorldInverse);
       frustum.setFromProjectionMatrix(projection);
@@ -880,6 +888,8 @@ export function createHarbourLayer(): Layer {
       coast = null;
       armourMeshes.length = 0;
       quaySolid = null;
+      passengers?.dispose();
+      passengers = null;
       boarding?.release();
       boarding = null;
       if (ship) disposeShip(ship);
