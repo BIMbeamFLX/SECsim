@@ -7,6 +7,10 @@
 // decoded bytes equal the input. Each encoded view is decoded again and compared before the
 // file is written. The manifest of every set gets the new sizes and hashes; the target folder
 // gets an index manifest.json listing the sets.
+//
+//   node tools/blender/asset_meshopt.mjs --file <in.glb> <out.glb>
+//
+// encodes one file the same way (e.g. a figure from char_builder_wrap.py) and prints its hash.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -280,6 +284,18 @@ function sha256(bytes) {
 }
 
 async function main() {
+  if (process.argv[2] === '--file') {
+    const [src, dst] = process.argv.slice(3);
+    if (!src || !dst) {
+      console.error('usage: node asset_meshopt.mjs --file <in.glb> <out.glb>');
+      process.exit(2);
+    }
+    const { encoder, decoder } = await loadMeshopt();
+    const { bytes, before } = compress(readFileSync(src), encoder, decoder);
+    writeFileSync(dst, bytes);
+    console.log(`${dst}: ${before} -> ${bytes.length} bytes, sha256 ${sha256(bytes)}`);
+    return;
+  }
   const [stage, target] = process.argv.slice(2);
   if (!stage || !target) {
     console.error('usage: node asset_meshopt.mjs <staging folder> <target folder>');

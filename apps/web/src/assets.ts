@@ -22,5 +22,8 @@ export const ASSET_BASE = resolveAssetBase(
 
 /** Roster figures and the player figure, installed by tools/assets/own.json. */
 export const ROSTER_DIR = 'assets/models/roster/';
-/** The player figure "Builder" (face repaired, eye glow 12), below the asset base. */
-export const BUILDER_FILE = `${ROSTER_DIR}builder.glb`;
+/**
+ * The player figure "Builder" with the fabric face wrap (char_builder_wrap.py), below the asset
+ * base. Its source, roster/builder.glb with the old void face, stays installed.
+ */
+export const BUILDER_FILE = `${ROSTER_DIR}builder-wrap.glb`;

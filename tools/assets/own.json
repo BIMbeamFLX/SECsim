@@ -153,6 +153,15 @@
     "sha256": "d5936070efc7f51fe6c64219e0ae2be6ba4007ddcb703157b1de221253074da4"
   },
   {
+    "asset": "builder-wrap",
+    "path": "apps/web/public/assets/models/roster/builder-wrap.glb",
+    "source": "own-build",
+    "origin": "fabric face wrap (v8) on roster/builder.glb (sha256 d5936070...) by tools/blender/char_builder_wrap.py, meshopt by tools/blender/asset_meshopt.mjs --file; the player figure since round 28",
+    "license": "own asset of the project owner",
+    "bytes": 2083788,
+    "sha256": "5cb0d0b1187a21d80ff68804f5fef64c6b362a1cb709e8f9f250454f11eaad2f"
+  },
+  {
     "asset": "franchovy",
     "path": "apps/web/public/assets/models/roster/franchovy.glb",
     "source": "roster",

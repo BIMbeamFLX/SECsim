@@ -367,8 +367,9 @@ BUNDLED: list[dict[str, str]] = [
         "license": "own assets of the project owner",
         "source": "",
         "used_as": "Player figure, NPC Gigi, and NPC Pablo as a stand-in",
-        "changes": "Pablo is the Builder file recoloured at runtime, a placeholder with no "
-        "likeness until he opts in; otherwise none.",
+        "changes": "The Builder's face is a fabric wrap with glowing eyes, built on the file by "
+        "tools/blender/char_builder_wrap.py. Pablo is the Builder file recoloured at runtime, a "
+        "placeholder with no likeness until he opts in; otherwise none.",
     },
 ]
 
