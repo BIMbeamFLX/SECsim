@@ -58,6 +58,16 @@ describe.skipIf(!hasWorld)('baked real world', () => {
     expect(-zNorth * 2).toBeCloseTo(world.meta.size_m.z, 2);
   });
 
+  it('keeps both sides of the marina ramp at the same grade', () => {
+    for (const [x, z, nx, nz] of [
+      [320.75, 1188.61, 0.657, 0.754], [319.18, 1200.09, 0.997, 0.073],
+      [323.07, 1215.10, 0.891, -0.455], [329.84, 1229.60, 0.917, -0.399],
+    ]) {
+      expect(Math.abs(heightAt(grid, x - nx * 3, z - nz * 3) -
+        heightAt(grid, x + nx * 3, z + nz * 3))).toBeLessThan(0.2);
+    }
+  });
+
   it('keeps the waterfront lanes level through the uphill turn to the flat', () => {
     // Survey stations on the avenue and junction, with unit vectors across the carriageway.
     for (const [x, z, nx, nz] of [

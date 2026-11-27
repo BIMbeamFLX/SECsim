@@ -572,5 +572,12 @@ export function styleBuilding(
     style.awnings = false;
     style.cornice = true;
   }
+  if (building.id === 'w1493919683') {
+    // Flush window bays keep the narrow downhill turn clear of projecting balcony bands.
+    style.bands = false;
+    style.awnings = false;
+    style.wall = [219, 208, 187];
+    style.trim = TRIM_WHITE;
+  }
   return style;
 }

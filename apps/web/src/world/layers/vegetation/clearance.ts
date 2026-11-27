@@ -10,7 +10,12 @@ import { Occ, Zone, type Occupancy } from './occupancy';
 import type { PlantSet } from './placement';
 import type { PlantModel } from './plants';
 
-const rideRoadIds = new Set<string>([...flatRideRoads, ...COWORK_RIDE_WAYS]);
+// Santa Clara, Rua do Surdo and the public approach down to the marina.
+const harbourWays = [
+  'w27354418', 'w27354419', 'w1466019476', 'w116851859', 'w204126614', 'w54753783',
+  'w166623141', 'w560521887', 'w117194813', 'w1475098526', 'w385504492', 'w385504493',
+];
+const rideRoadIds = new Set<string>([...flatRideRoads, ...COWORK_RIDE_WAYS, ...harbourWays]);
 const trees = new Set(['palm', 'banana', 'laurel', 'jacaranda', 'eucalyptus', 'pine', 'dragon', 'cypress']);
 
 /** Re-site trees after asset substitution, using the crown envelope across all mesh LODs. */

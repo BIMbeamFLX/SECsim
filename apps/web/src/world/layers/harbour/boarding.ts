@@ -9,7 +9,7 @@ const BOARD = [rgb('#68513b'), rgb('#5e4938'), rgb('#624d3c')];
 const ROPE = rgb('#9d8964');
 
 /** A slatted gangway. The boards share a continuous top plane across their seams. */
-function gangway(model: ModelBuilder, start: V3, end: V3, width: number): void {
+function gangway(model: ModelBuilder, start: V3, end: V3, width: number, quayEntrance = false): void {
   const dx = end[0] - start[0], dz = end[2] - start[2];
   const length = Math.hypot(dx, dz);
   const point = (t: number, side: number, lift = 0): V3 => [
@@ -22,7 +22,7 @@ function gangway(model: ModelBuilder, start: V3, end: V3, width: number): void {
   for (let i = 0; i < boards; i++) {
     const a = i / boards, b = (i + 1) / boards;
     model.quad(point(a, -half), point(b, -half), point(b, half), point(a, half),
-      [0, 1, 0], BOARD[i % BOARD.length]);
+      [0, 1, 0], quayEntrance && i < 2 ? rgb('#aa8c62') : BOARD[i % BOARD.length]);
   }
   for (const side of [-half, half]) {
     model.tube(point(0, side, -0.08), point(1, side, -0.08), 0.1, 0.1, 6, BOARD[1]);
@@ -53,7 +53,7 @@ export function createShipAccess(
       if (pier === null) continue;
       const y = Math.max(pier, physics.groundBelow(wx, wz)) - sea;
       if (Math.abs(y - 3.55) > (d - 3.9) * 0.48) continue;
-      gangway(model, [x, y + 0.035, z], [sign * 3.9, 3.62, z], 1.74);
+      gangway(model, [x, y + 0.035, z], [sign * 3.9, 3.62, z], 1.74, true);
       side = sign;
       break;
     }

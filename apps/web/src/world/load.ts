@@ -1,5 +1,6 @@
 import { addCoworkAccess } from './cowork-arrival';
 import { Landcover } from './format';
+import marinaHeights from './marina-approach-heights.json';
 import avenidaHeights from './avenida-do-mar-heights.json';
 import fortShoreHeights from './fort-shore-heights.json';
 import beachHeights from './beach-heights.json';
@@ -394,6 +395,8 @@ export async function loadWorld(
   if (meta.grid.cols === 587 && meta.grid.rows === 747 && present.has('w1571749618')) {
     // Level the two waterfront lanes and blend their first uphill junction into the terrain.
     for (const [index, height] of avenidaHeights) heights[index] = height;
+    // Keep the service ramp sloping towards the marina with a level wheel track.
+    for (const [index, height] of marinaHeights) heights[index] = height;
     for (const [index, height] of beachHeights) heights[index] = height;
     for (const [index, height] of fortShoreHeights) {
       if (height < 0) landcover[index] = Landcover.Sea;
