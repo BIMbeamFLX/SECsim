@@ -221,6 +221,10 @@ export function createTrailerModel(options: TrailerModelOptions = {}): TrailerMo
         side * 0.052, Math.cos(a) * 0.045, Math.sin(a) * 0.045);
     }
     add(pivot, box(0.075, 0.05, 0.05), frame, -side * 0.02, 0.07, 0);
+    mergeStaticMeshes(pivot, (geometry) => {
+      geometries.push(geometry);
+      return geometry;
+    });
     wheels.push(pivot);
     // Mudguard with a rolled edge, on two stays.
     const gx = (side * TRAILER.trackM) / 2;

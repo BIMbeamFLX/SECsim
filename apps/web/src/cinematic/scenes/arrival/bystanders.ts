@@ -1,12 +1,13 @@
 /**
  * People at the airport of the arrival (round 20): travellers waiting at the belt (s20) and
  * locals at the doors and the kerb (s21 to s23), so the player does not land on an empty
- * island. MakeHuman cast figures (CC0) in their light builds (`cast/lod/`, about 3k triangles,
- * with faces) playing their idle clip. They stand clear of the walk of the player, Gigi, the
- * scooter and the trailer (MARK in arrival.ts); a missing file only leaves its spot empty.
+ * island. MakeHuman cast figures (CC0) in their lighter builds (`cast/lod2/`, about 1.2k to
+ * 2k triangles, faces on the same 1024 px atlas; none comes closer than a few metres) playing
+ * their idle clip. They stand clear of the walk of the player, Gigi, the scooter and the
+ * trailer (MARK in arrival.ts); a missing file only leaves its spot empty.
  */
 import { type Group } from 'three';
-import { CAST, type CastId, castLodFile } from '../../../npc/cast';
+import { CAST, type CastId, castLod2File } from '../../../npc/cast';
 import { type Figure, loadFigure } from '../office/figure';
 
 /** One person: figure, spot in the forecourt frame (x, z) and facing yaw. */
@@ -43,7 +44,7 @@ export interface Bystanders {
 export async function loadBystanders(baseUrl: string, parent: Group): Promise<Bystanders> {
   const loaded = await Promise.allSettled(
     BYSTANDERS.map((b, i) =>
-      loadFigure(baseUrl, castLodFile(b.id), CAST[b.id].heightM, 'stand', undefined, i * 0.9),
+      loadFigure(baseUrl, castLod2File(b.id), CAST[b.id].heightM, 'stand', undefined, i * 0.9),
     ),
   );
   const figures: Figure[] = [];

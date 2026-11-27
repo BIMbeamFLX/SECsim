@@ -19,6 +19,7 @@ import { createBeamMesh } from '../../../render/beam';
 import type { Rng } from '../../../util/random';
 import { BITCOIN_ORANGE } from '../../../vehicles/logo';
 import type { Kit } from './kit';
+import { mergeStaticMeshes } from './merge';
 
 /** Hard-shell suitcase held shut with tape; origin at the bottom centre, +z is the front. */
 export interface Suitcase {
@@ -85,6 +86,9 @@ export function createSuitcase(kit: Kit): Suitcase {
     kit.mesh(handle, new CylinderGeometry(0.008, 0.008, 0.5, 6), dark, x, -0.22, 0);
   }
   kit.mesh(handle, new BoxGeometry(0.3, 0.03, 0.03), dark, 0, 0.03, 0);
+  // One draw call per material for the shell, caps and wheels; the handle slides.
+  handle.userData.keep = true;
+  mergeStaticMeshes(object, (geometry) => kit.track(geometry));
   return {
     object,
     setHandle(out: number): void {
