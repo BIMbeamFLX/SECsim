@@ -22,6 +22,7 @@ import {
   MeshStandardMaterial,
   PerspectiveCamera,
   PMREMGenerator,
+  Quaternion,
   Scene,
   Shape,
   ShapeGeometry,
@@ -167,8 +168,20 @@ function fitBounds(figure: Figure): void {
   });
 }
 
-/** Size of the folded paper hat, metres: tip to tip, crest height, brim band, crown opening. */
-export const PAPER_HAT = { spanM: 0.32, crestM: 0.13, brimM: 0.028, openM: 0.19 } as const;
+/**
+ * Size of the folded paper hat, metres: tip to tip, crest height, brim band, crown opening
+ * (front to back at the brim), and how far the brim sits below the top of the hair. The opening
+ * clears a head with hair (about 0.22 m front to back) at the top of the forehead, and the
+ * crests meet about 0.16 m above the brim, over the top of the hair, so the flaps no longer cut
+ * into the hair as white shards and stand up like a bicorne (audit 2026-11-26, s11b to s19b).
+ */
+export const PAPER_HAT = {
+  spanM: 0.34,
+  crestM: 0.2,
+  brimM: 0.03,
+  openM: 0.25,
+  sinkM: 0.085,
+} as const;
 
 /** Print of the old zine the hat is folded from: toner text, a headline, orange highlighter. */
 function hatPrint(): Texture | null {
@@ -228,7 +241,9 @@ function paperHat(): Mesh {
   brim.lineTo(half * 0.78, brimM);
   brim.quadraticCurveTo(0, brimM * 1.25, -half * 0.78, brimM);
   const parts: BufferGeometry[] = [];
-  const lean = Math.atan2(openM / 2, crestM);
+  // Leaned so the two crests meet over the head (the flap is crestM long): with atan2 they
+  // stopped centimetres apart and read as two loose sheets.
+  const lean = Math.asin(Math.min(openM / 2 / crestM, 1));
   for (const side of [-1, 1] as const) {
     const f = new ShapeGeometry(flap, 10);
     // rotateX turns +y towards +z: the flap on +z leans back over the head with -lean.
@@ -273,26 +288,40 @@ function paperHat(): Mesh {
 }
 
 /**
- * Height of the top of a posed figure's head above its head joint, metres: the hat sits on the
- * hair, not on a fixed offset (the old 0.2 m floated over the cast heads).
+ * Top of a posed figure's head over its head joint, metres: `lift` up, and where the middle of
+ * the top of the hair is (`side` to the figure's left, `ahead` to its front). The hat sits on
+ * that middle, not on the joint (which is at the neck: a hat centred there sat on the face and
+ * buried its back flap in the hair).
  */
-function crownLift(figure: Figure): number {
+function crownLift(figure: Figure): { lift: number; side: number; ahead: number } {
   const head = figure.model.joints.head;
-  if (!head) return 0.2;
+  if (!head) return { lift: 0.2, side: 0, ahead: 0.03 };
   figure.object.updateMatrixWorld(true);
   const at = head.getWorldPosition(new Vector3());
+  const points: Vector3[] = [];
   let top = at.y;
-  const v = new Vector3();
   figure.object.traverse((child) => {
     const mesh = child as SkinnedMesh;
     if (!mesh.isSkinnedMesh) return;
     const count = mesh.geometry.attributes.position.count;
     for (let i = 0; i < count; i += 1) {
-      mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld);
-      if (Math.hypot(v.x - at.x, v.z - at.z) < 0.1 && v.y > top) top = v.y;
+      const v = mesh.getVertexPosition(i, new Vector3()).applyMatrix4(mesh.matrixWorld);
+      if (Math.hypot(v.x - at.x, v.z - at.z) < 0.14 && v.y > at.y) {
+        points.push(v);
+        top = Math.max(top, v.y);
+      }
     }
   });
-  return top - at.y;
+  // The middle of the head at brim height: halfway between its front and back, left and right.
+  const brimY = top - PAPER_HAT.sinkM;
+  const brim = points.filter((v) => Math.abs(v.y - brimY) < 0.02);
+  if (brim.length === 0) return { lift: top - at.y, side: 0, ahead: 0.03 };
+  const yaw = figure.object.rotation.y;
+  const fwd = new Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+  const left = new Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+  const along = (axis: Vector3) => brim.map((v) => v.clone().sub(at).dot(axis));
+  const mid = (list: number[]) => (Math.min(...list) + Math.max(...list)) / 2;
+  return { lift: top - at.y, side: mid(along(left)), ahead: mid(along(fwd)) };
 }
 
 /** The neighbour's orange biscuit tin with its label (lines.ts). */
@@ -389,10 +418,14 @@ export function createCabinSet(): CabinSet {
   let tin: Mesh | null = null;
   let hat: Mesh | null = null;
   let standing: Figure | null = null;
-  /** Top of the head above the head joint per figure, for the hat. */
-  const crowns = new Map<Figure, number>();
-  /** Extra yaw of the seated neighbour's head this frame (the hat turns with it). */
-  let neighbourYaw = 0;
+  /** Top of the head over the head joint per figure, for the hat (crownLift). */
+  const crowns = new Map<Figure, { lift: number; side: number; ahead: number }>();
+  const measureCrown = (figure: Figure): void => {
+    crowns.set(figure, crownLift(figure));
+  };
+  /** The seated neighbour's head turn this frame (setHeadTurn): the hat turns, rolls and nods
+   * with it, so it never cuts into the hair. */
+  let neighbourTurn = { yaw: 0, roll: 0, pitch: 0 };
   const panelCameras = new Map<string, PerspectiveCamera>();
   let clock = 0;
   const hemi = new HemisphereLight(0xeef2f8, 0xb3aa9a, 0.9);
@@ -501,15 +534,28 @@ export function createCabinSet(): CabinSet {
     const head = figure?.model.joints.head;
     hat.visible = !!head && story.shot.length > 0;
     if (!head || !figure || !hat.visible) return;
+    figure.object.updateMatrixWorld(true);
     head.getWorldPosition(hat.position);
     parts?.root.worldToLocal(hat.position);
-    const yaw = figure.object.rotation.y + (figure === standing ? 0 : neighbourYaw);
-    // On top of the hood, a little towards the face (the head joint sits at the neck).
-    hat.position.x += Math.sin(yaw) * 0.045;
-    hat.position.z += Math.cos(yaw) * 0.045;
-    // Its crown opening rests a little into the hair.
-    hat.position.y += (crowns.get(figure) ?? 0.2) - 0.085;
-    hat.rotation.set(0, yaw, 0.05);
+    // The head turn as figure.ts applies it to the head joint: yaw about up, roll about the
+    // figure's forward, nod about its right.
+    const yaw = figure.object.rotation.y;
+    const h = figure === standing ? { yaw: 0, roll: 0, pitch: 0 } : neighbourTurn;
+    const up = new Vector3(0, 1, 0);
+    const forward = new Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+    const right = new Vector3().crossVectors(up, forward).normalize();
+    const turn = new Quaternion().setFromAxisAngle(up, h.yaw)
+      .multiply(new Quaternion().setFromAxisAngle(forward, h.roll))
+      .multiply(new Quaternion().setFromAxisAngle(right, h.pitch));
+    // On top of the hair, a little towards the face (the head joint sits at the neck); the brim
+    // rests just below the top of the hair, the crown open over it.
+    const crown = crowns.get(figure) ?? { lift: 0.2, side: 0, ahead: 0.03 };
+    const offset = new Vector3(0, crown.lift - PAPER_HAT.sinkM, 0)
+      .addScaledVector(forward, crown.ahead)
+      .addScaledVector(new Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), crown.side)
+      .applyQuaternion(turn);
+    hat.position.add(offset);
+    hat.quaternion.setFromAxisAngle(new Vector3(0, 1, 0), yaw).premultiply(turn);
   }
 
   function poseProps(shot: number, t: number, lean: number): void {
@@ -652,22 +698,22 @@ export function createCabinSet(): CabinSet {
         neighbour = n.value;
         seatFigure(neighbour, parts.neighbourSeat);
         fitBounds(neighbour);
-        crowns.set(neighbour, crownLift(neighbour));
+        measureCrown(neighbour);
       }
       if (nFar.status === 'fulfilled') {
         neighbourFar = nFar.value;
         seatFigure(neighbourFar, parts.neighbourSeat);
         fitBounds(neighbourFar);
-        crowns.set(neighbourFar, crownLift(neighbourFar));
+        measureCrown(neighbourFar);
         neighbourFar.object.visible = false;
       }
       if (up.status === 'fulfilled') {
         // s19b: he stands in the aisle beside row 4, facing the player at the window.
         standing = up.value;
         standing.update(0);
-        crowns.set(standing, crownLift(standing));
         standing.object.position.set(-0.14, 0, ROW_Z[4] - 0.04);
         standing.object.rotation.y = -Math.PI / 2;
+        measureCrown(standing);
         standing.object.visible = false;
         parts.root.add(standing.object);
       }
@@ -712,7 +758,7 @@ export function createCabinSet(): CabinSet {
         const h = v2 && story.shot.startsWith('s11') ? { yaw: 0.3, roll: 0, pitch: 0.05 }
           : neighbourHead(shot, t);
         neighbour.setHeadTurn(h.yaw, h.roll, h.pitch);
-        neighbourYaw = h.yaw;
+        neighbourTurn = h;
         if (neighbourFar) {
           const far = NEIGHBOUR_FAR_SHOTS.has(story.shot) && neighbour.object.visible;
           neighbourFar.object.visible = far;
