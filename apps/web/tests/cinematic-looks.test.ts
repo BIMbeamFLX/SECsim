@@ -128,7 +128,7 @@ describe('the bridge out of the office', () => {
     expect(drainMask(1 + DRAIN_WOBBLE, 1)).toBe(0);
   });
 
-  it('films the bridge and the first real shot as a room: a push-in, then a crane to PACK!', () => {
+  it('films the bridge and the first real shot as a room: a push-in, then in to the case', () => {
     const push = bridge.camera;
     expect(push?.kind).toBe('keys');
     if (push?.kind !== 'keys') return;
@@ -139,10 +139,11 @@ describe('the bridge out of the office', () => {
     const crane = shot('s10').camera;
     expect(crane?.kind).toBe('keys');
     if (crane?.kind !== 'keys') return;
+    // s10 picks the picture up where the bridge leaves it and starts from rest.
     expect(crane.keys[0].position).toEqual(to.position);
-    const top = shot('mg2').camera;
-    if (top?.kind !== 'spline') throw new Error('PACK! is filmed from a locked-off top view');
-    expect(crane.keys[crane.keys.length - 1].position).toEqual(top.path[0]);
+    expect(crane.keys[0].look).toEqual(to.look);
+    expect(crane.keys[0].fov).toBe(to.fov);
+    expect(crane.keys[1].ease).toBe('smooth');
   });
 
   it('drains monotonically and never runs backwards', () => {
@@ -315,7 +316,8 @@ describe('real pages (engine/page.ts)', () => {
     expect(leavingTransition(shot('z1'))).toBe('turn');
     expect(leavingTransition(shot('s13'))).toBe('crossfade');
     expect(leavingTransition(shot('s16'))).toBe('crossfade');
-    expect(leavingTransition(shot('s10'))).toBe('cut');
+    expect(leavingTransition(shot('t10'))).toBe('cut');
+    expect(leavingTransition(shot('s10'))).toBe('crossfade');
     for (const item of timeline.shots.filter((s) => !isComicShot(s) && s.kind !== 'page')) {
       expect(['cut', 'crossfade'], item.id).toContain(leavingTransition(item));
     }
@@ -324,11 +326,10 @@ describe('real pages (engine/page.ts)', () => {
 
 describe('words after the office', () => {
   it('puts captions and speech into the subtitle box with the speaker named', () => {
-    const cap = shot('s10').cues.find((cue) => cue.key === 'pack.s10.cap');
-    expect(subtitleAt(timeline, shot('s10').startS + (cap?.atS ?? 0) + 0.1)).toEqual({
-      speaker: null,
-      text: cap?.text,
-    });
+    const cap = shot('s11').cues.find((cue) => cue.key === 'cabin.s11.pilot.1');
+    expect(subtitleAt(timeline, shot('s11').startS + (cap?.atS ?? 0) + 0.1)?.text).toBe(cap?.text);
+    // PACK! (s10) says nothing: its words are sound words and tags on the things.
+    for (const t of [0.5, 2, 4.5]) expect(subtitleAt(timeline, shot('s10').startS + t)).toBeNull();
     const gigi = shot('s23').cues.find((cue) => cue.key === 'arrival.s23.cables');
     const said = subtitleAt(timeline, shot('s23').startS + (gigi?.atS ?? 0) + 0.1);
     expect(said?.speaker).toBe('GIGI');

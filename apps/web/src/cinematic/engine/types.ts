@@ -82,7 +82,7 @@ export type SfxName =
   | 'clatter';
 
 /** Ids of the intro minigames (INTRO.md section 5). */
-export type MinigameId = 'decline' | 'pack' | 'stack' | 'seal' | 'catch';
+export type MinigameId = 'decline' | 'stack' | 'seal' | 'catch';
 
 /**
  * The minigame a shot belongs to: 'play' takes input and ends early once solved, 'result' shows

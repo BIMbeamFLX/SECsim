@@ -675,9 +675,9 @@ minigames sit in their places; the handover is a cut inside the same look.
   insets). Quote slots and lines whose slot is filled show their source below their words
   (`lineCredit` in `script/text.ts`), also on signs, holds and zine pages; a line with `yieldsTo`
   gives way once its slot is filled.
-- Minigames (`minigames/`, INTRO.md section 5): DECLINE! (`mg1`), PACK! (`mg2`), STACK!
-  (`mg3`), SEAL! (`mg4`), CATCH! (`mg5`), each a pure rules module (`<game>.ts`: `init`, `step`
-  on capped frame time with plain inputs, `done`, `finish` along the automatic path, `result`,
+- Minigames (`minigames/`, INTRO.md section 5): DECLINE! (`mg1`), STACK! (`mg3`), SEAL!
+  (`mg4`), CATCH! (`mg5`); PACK! is an animation of the packing set in `s10`, no game. Each
+  a pure rules module (`<game>.ts`: `init`, `step` on capped frame time with plain inputs, `done`, `finish` along the automatic path, `result`,
   `defaultResult`, the byGame `lines`; tested in Node) and a DOM view (`<game>-view.ts`, ink as
   inline SVG, words from `lines.ts`). A play shot (`kind: 'play'`, `minigame.role`) runs its
   game in `session.ts` (pre-roll without input, play, done) and the frame (`frame.ts`) routes
@@ -711,7 +711,8 @@ minigames sit in their places; the handover is a cut inside the same look.
   (`scenes/office/layout.ts`; a camera per panel, no fallback camera), with the Grey Gentlemen
   as procedural silhouettes (`office/grey.ts`), the v2 props (`office/props.ts`) and the DOM
   pages of the field guide and the zine cover (`office/pages.ts`). `packing` poses by shot id
-  and gives the inner corners of the suitcase (`CASE_A`, `CASE_B`) for PACK!'s grid. `cabin`
+  (PACK! runs on the clock `PACK_TIMES` of `packing/layout.ts`) and gives the inner corners of
+  the suitcase (`CASE_A`, `CASE_B`) for the drain of `t10`. `cabin`
   poses light, plates and crowd by storyboard number and films every v2 page by shot and panel
   (`CABIN_PANEL_CAMERA`): the gate with a paler Grey Gentleman in 2C (`office/grey.ts`, fading
   with the declined cards, an outline in the crosswind, then only his bowler on the seat), the

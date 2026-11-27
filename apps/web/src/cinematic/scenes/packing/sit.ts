@@ -1,5 +1,5 @@
 /**
- * The player on the closed suitcase (mg2r): the seated pose of the figure reaches for a
+ * The player on the closed suitcase (end of s10): the seated pose of the figure reaches for a
  * handlebar; here the hands come down to rest on the knees, and the figure breathes and looks
  * about a little. Applied after the figure's own update, from the remembered clip pose, so it
  * never adds up from frame to frame.

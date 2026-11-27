@@ -140,7 +140,7 @@ export function leavingTransition(
 }
 
 /**
- * True if a shot can run with the minigames loaded or not: their code (five games with views
+ * True if a shot can run with the minigames loaded or not: their code (four games with views
  * and styles) loads after the first page, so it is not part of the entry bundle (jury: the
  * entry chunk passed 1.5 MB), and a minigame shot waits for it like a set.
  */

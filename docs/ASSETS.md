@@ -460,8 +460,9 @@ The bedroom of the intro (`apps/web/src/cinematic/scenes/packing/`) uses no down
 Room, furniture, suitcase and props are built in code (`build.ts`); wood grain, woodchip
 wallpaper, duvet check, rug, posters, calendar, postcards, laptop screen and the view outside
 are painted on one canvas atlas (`atlas.ts`, 1024 px, 512 px on the low tier). Every motif is
-invented: no brand, logo, lettering or real place. The only file it loads is the player figure
-`roster/builder.glb` (above) for `mg2r`; without it the taped case plays the shot alone. Nothing
+invented: no brand, logo or real place. The only file it loads is the player figure
+`roster/builder.glb` (above) for the end of `s10`; without it the case closes alone. The only
+lettering is the three PACK! tags ("14", MANDATORY, FOR LATER), words from `lines.ts`. Nothing
 to add to `credits.json`.
 
 ### Intro cabin (round 15, 2026-11-26)

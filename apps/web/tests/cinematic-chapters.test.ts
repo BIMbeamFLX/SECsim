@@ -254,7 +254,7 @@ describe('music and the sound chain', () => {
   it('starts the island beat at the window and keeps it to the handover', () => {
     expect(musicAt(timeline, 0)).toBeNull();
     expect(musicAt(timeline, shot('s05').index)).toBe('INTRO_GREY');
-    expect(musicAt(timeline, shot('mg2').index)).toBe('INTRO_LIFT');
+    expect(musicAt(timeline, shot('s10').index)).toBe('INTRO_LIFT');
     for (const item of timeline.shots.filter((s) => s.index >= shot('s14').index)) {
       expect(musicAt(timeline, item.index), item.id).toBe('INTRO_ISLAND');
     }
