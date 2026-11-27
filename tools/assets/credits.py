@@ -12,7 +12,7 @@ from typing import Any
 
 from tools.bake.bake import SOURCES
 
-from . import catalog, fetch, music, sketchfab
+from . import catalog, fetch, fonts, music, sketchfab
 
 log = logging.getLogger("assets.credits")
 
@@ -587,13 +587,43 @@ def music_entries(tracks: list[dict[str, Any]]) -> list[dict[str, str]]:
     return out
 
 
+# What the game changed in each font of tools/assets/fonts.json.
+FONT_CHANGES = (
+    "Cut to Latin (Western Europe, typographic punctuation, euro and bitcoin signs, arrows), "
+    "variation axes limited to {axes}, shipped as woff2 with the licence text next to it. "
+    "Source: github.com/google/fonts."
+)
+
+
+def font_entries(faces: list[dict[str, Any]]) -> list[dict[str, str]]:
+    """One credit per UI font, with its licence (SIL OFL 1.1 or Apache 2.0)."""
+    names = {"OFL-1.1": "SIL OFL 1.1", "Apache-2.0": "Apache 2.0"}
+    return [
+        {
+            "kind": "font",
+            "title": str(face["title"]),
+            "author": str(face["author"]),
+            "author_url": str(face["author_url"]),
+            "license": names[str(face["license"])],
+            "license_url": str(face["license_url"]),
+            "source": str(face["page_url"]),
+            "used_as": str(face["used_as"]),
+            "changes": FONT_CHANGES.format(
+                axes=", ".join(f"{tag} {lo:g} to {hi:g}" for tag, (lo, hi) in face["axes"].items())
+            ),
+        }
+        for face in faces
+    ]
+
+
 def build_credits(
     manifest: list[dict[str, Any]],
     records: list[dict[str, Any]],
     icons: dict[str, Any] | None = None,
     tracks: list[dict[str, Any]] | None = None,
+    faces: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Assemble the credits document: map data, music, attribution-required assets, CC0 assets."""
+    """Assemble the credits document: map data, music, attributed assets, fonts, CC0 assets."""
     data = [
         {
             "title": source["name"],
@@ -617,6 +647,7 @@ def build_credits(
             *music_entries(tracks if tracks is not None else music.load_music()),
             *sketchfab_entries(records),
             *icon_entries(icons if icons is not None else load_icon_manifest()),
+            *font_entries(faces if faces is not None else fonts.load_fonts()),
             *BUNDLED,
             *DRAWN_AFTER,
             *MANUAL_CC0,

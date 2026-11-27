@@ -1,0 +1,82 @@
+[
+ {
+  "asset": "inter",
+  "family": "Inter",
+  "title": "Inter 4.001",
+  "author": "The Inter Project Authors",
+  "author_url": "https://github.com/rsms/inter",
+  "page_url": "https://rsms.me/inter/",
+  "source_url": "https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf",
+  "license": "OFL-1.1",
+  "license_url": "https://openfontlicense.org/open-font-license-official-text/",
+  "license_source_url": "https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/ofl/inter/OFL.txt",
+  "source_path": "assets-incoming/fonts/inter/Inter[opsz,wght].ttf",
+  "source_bytes": 876576,
+  "source_sha256": "29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031",
+  "license_path": "assets-incoming/fonts/inter/OFL.txt",
+  "license_sha256": "5b9321a4298cfeb6b34354164a1c3afc3db114569984c502b9b35d988fd58c57",
+  "axes": {
+   "opsz": [
+    14,
+    32
+   ],
+   "wght": [
+    400,
+    800
+   ]
+  },
+  "used_as": "UI face: body text, chips, key caps, subtitles, toasts and numbers (tabular figures for speed, distance and timers)",
+  "outputs": [
+   {
+    "path": "apps/web/public/assets/fonts/inter-latin.woff2",
+    "bytes": 54268,
+    "sha256": "7a65573abd16addf2ac7554aa9dd4a2160e76a1e2260dcb1b5fc011b869bfd07"
+   },
+   {
+    "path": "apps/web/public/assets/fonts/OFL-inter.txt",
+    "bytes": 4377,
+    "sha256": "5b9321a4298cfeb6b34354164a1c3afc3db114569984c502b9b35d988fd58c57"
+   }
+  ]
+ },
+ {
+  "asset": "archivo",
+  "family": "Archivo",
+  "title": "Archivo 2.001",
+  "author": "The Archivo Project Authors (Omnibus-Type)",
+  "author_url": "https://github.com/Omnibus-Type/Archivo",
+  "page_url": "https://www.omnibus-type.com/fonts/archivo/",
+  "source_url": "https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/ofl/archivo/Archivo%5Bwdth%2Cwght%5D.ttf",
+  "license": "OFL-1.1",
+  "license_url": "https://openfontlicense.org/open-font-license-official-text/",
+  "license_source_url": "https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/ofl/archivo/OFL.txt",
+  "source_path": "assets-incoming/fonts/archivo/Archivo[wdth,wght].ttf",
+  "source_bytes": 658596,
+  "source_sha256": "0e094a7d3c7c4c25cf1310c4b30014f1dae9332220b1c2c88f4fa996f0b05053",
+  "license_path": "assets-incoming/fonts/archivo/OFL.txt",
+  "license_sha256": "108b4e57c9c796d3d38d0428ca7ee39de47ad93187302718d9b2d8864b9b716b",
+  "axes": {
+   "wdth": [
+    100,
+    125
+   ],
+   "wght": [
+    600,
+    900
+   ]
+  },
+  "used_as": "Display face, expanded and heavy: menu title, card titles, minigame verbs",
+  "outputs": [
+   {
+    "path": "apps/web/public/assets/fonts/archivo-latin.woff2",
+    "bytes": 53668,
+    "sha256": "573a4bb1f46615e15dd49be4ba1a4929a25f6df7aae01fda6e56aebd3f583b95"
+   },
+   {
+    "path": "apps/web/public/assets/fonts/OFL-archivo.txt",
+    "bytes": 4388,
+    "sha256": "108b4e57c9c796d3d38d0428ca7ee39de47ad93187302718d9b2d8864b9b716b"
+   }
+  ]
+ }
+]

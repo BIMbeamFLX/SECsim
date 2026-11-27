@@ -274,6 +274,28 @@
    "changes": "2 icons inlined as SVG, drawn in the colour of the text around them: cell-tower-duotone, hard-drives-duotone."
   },
   {
+   "kind": "font",
+   "title": "Inter 4.001",
+   "author": "The Inter Project Authors",
+   "author_url": "https://github.com/rsms/inter",
+   "license": "SIL OFL 1.1",
+   "license_url": "https://openfontlicense.org/open-font-license-official-text/",
+   "source": "https://rsms.me/inter/",
+   "used_as": "UI face: body text, chips, key caps, subtitles, toasts and numbers (tabular figures for speed, distance and timers)",
+   "changes": "Cut to Latin (Western Europe, typographic punctuation, euro and bitcoin signs, arrows), variation axes limited to opsz 14 to 32, wght 400 to 800, shipped as woff2 with the licence text next to it. Source: github.com/google/fonts."
+  },
+  {
+   "kind": "font",
+   "title": "Archivo 2.001",
+   "author": "The Archivo Project Authors (Omnibus-Type)",
+   "author_url": "https://github.com/Omnibus-Type/Archivo",
+   "license": "SIL OFL 1.1",
+   "license_url": "https://openfontlicense.org/open-font-license-official-text/",
+   "source": "https://www.omnibus-type.com/fonts/archivo/",
+   "used_as": "Display face, expanded and heavy: menu title, card titles, minigame verbs",
+   "changes": "Cut to Latin (Western Europe, typographic punctuation, euro and bitcoin signs, arrows), variation axes limited to wdth 100 to 125, wght 600 to 900, shipped as woff2 with the licence text next to it. Source: github.com/google/fonts."
+  },
+  {
    "kind": "model",
    "title": "Scooter",
    "author": "Alex (Meshy community)",
