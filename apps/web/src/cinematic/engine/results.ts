@@ -1,7 +1,7 @@
 /**
  * Results of the intro minigames (INTRO.md section 5.2): what the player did, played or by
  * default. Kept per play in memory for the sets that call back to a game (paler Grey Gentlemen,
- * the tower, the seal on Gigi's sign), and stored once under their own key for the game later,
+ * the seal on Gigi's sign), and stored once under their own key for the game later,
  * never in the story store. Every storage access is guarded: without storage the defaults hold.
  */
 import type { StorageLike } from './storage';
@@ -17,8 +17,6 @@ export const PLAYER_DEFAULT_SEED = 'secsim:intro:player:default';
 export interface IntroResults {
   /** DECLINE: invitations declined, 0..8; kept minutes are 30 per card. */
   declined: number;
-  /** STACK: biscuits in the rebuilt tower. */
-  towerHeight: number;
   /** SEAL: seed of the player's seal glyph (a picture of a key, never key material). */
   glyphSeed: string;
   /** SEAL: the sealed gm reached the cockpit (the window route always delivers). */
@@ -32,14 +30,13 @@ export interface IntroResults {
 /** Results of a play in which no minigame was played (a skip, chapter jumps). */
 export const DEFAULT_RESULTS: Readonly<IntroResults> = {
   declined: 0,
-  towerHeight: 10,
   glyphSeed: PLAYER_DEFAULT_SEED,
   gmDelivered: true,
   caught: true,
   played: [],
 };
 
-const GAMES: readonly MinigameId[] = ['decline', 'stack', 'seal', 'catch'];
+const GAMES: readonly MinigameId[] = ['decline', 'seal', 'catch'];
 
 /** Whole number in [min, max], else the fallback. */
 function intIn(value: unknown, min: number, max: number, fallback: number): number {
@@ -65,7 +62,6 @@ export function parseResults(raw: string | null): IntroResults {
     : [];
   return {
     declined: intIn(data.declined, 0, 8, DEFAULT_RESULTS.declined),
-    towerHeight: intIn(data.towerHeight, 1, 12, DEFAULT_RESULTS.towerHeight),
     glyphSeed:
       typeof seed === 'string' && seed.length > 0 && seed.length <= 80
         ? seed

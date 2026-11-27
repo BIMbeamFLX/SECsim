@@ -1,11 +1,10 @@
 /**
  * Static geometry of the cabin set. The whole room (shell.ts, seats.ts) is one mesh with one
  * painted atlas and occlusion in its vertex colours, plus one self-lit mesh for light strips and
- * signs; the window glass, the hero shade, cups and biscuits are the only other draws. The
+ * signs; the window glass, the hero shade and the cups are the only other draws. The
  * passengers are added by the set once their figures are loaded (people.ts).
  */
 import {
-  BoxGeometry,
   CircleGeometry,
   CylinderGeometry,
   DoubleSide,
@@ -59,13 +58,8 @@ export interface CabinParts {
   strips: MeshBasicMaterial;
   cups: InstancedMesh;
   cupBase: Place[];
-  /** Biscuit layers (jam, dough, icing per biscuit), coloured per instance. */
-  biscuits: InstancedMesh;
-  /** Tin lids of the cabin's copies (STACK). */
-  lids: InstancedMesh;
-  biscuitBase: { x: number; y: number; z: number };
-  /** The player's own cup on the tray (the coffee the cascade's last biscuit lands in). */
-  ownCup: { x: number; y: number; z: number };
+  /** The neighbour's tray top, where his biscuit tin stands. */
+  trayBase: { x: number; y: number; z: number };
   playerSeat: { x: number; y: number; z: number };
   neighbourSeat: { x: number; y: number; z: number };
   /** The painted atlas, or null without a DOM. */
@@ -73,18 +67,6 @@ export interface CabinParts {
   /** Triangles of the static parts, for the budget. */
   triangles: { room: number; glow: number; props: number };
 }
-
-/** Biscuits the player's tower can hold. */
-export const BISCUIT_MAX = 12;
-/**
- * Biscuits drawn at most (STACK): the player's 12, the hovering, gold and flying ones, 24
- * copies of 10 and the tower on the passed lid; each is three instances.
- */
-export const BISCUIT_SLOTS = BISCUIT_MAX + 3 + 24 * 10 + 10;
-/** Instances of the biscuit mesh (three layers per biscuit). */
-export const BISCUIT_LAYERS = BISCUIT_SLOTS * 3;
-/** Tin lids: 24 holders, the one under the rebuilt tower. */
-export const LID_MAX = 25;
 
 /** Rows whose seats are modelled in full, per tier (the others get the light seat). */
 export const HERO_ROWS: Readonly<Record<CabinQuality, readonly number[]>> = {
@@ -185,10 +167,10 @@ function glazing(
   return { hero, side, heroShade };
 }
 
-/** Cups with coffee on the lowered trays, and the biscuit tower's instances. */
+/** Cups with coffee on the lowered trays. */
 function props(
   root: Group,
-): Pick<CabinParts, 'cups' | 'cupBase' | 'biscuits' | 'lids' | 'biscuitBase' | 'ownCup'> & {
+): Pick<CabinParts, 'cups' | 'cupBase' | 'trayBase'> & {
   triangles: number;
 } {
   const rng = createRng('intro:cabin:colours');
@@ -227,45 +209,15 @@ function props(
   cups.name = 'cabin-cups';
   // Instances lean with the crosswind: a cached bounding sphere would cull them.
   cups.frustumCulled = false;
-  // Cups and biscuits move inside a shot, the shadow map is drawn between shots: no shadow.
+  // Cups move inside a shot, the shadow map is drawn between shots: no shadow.
   cups.castShadow = false;
   cups.receiveShadow = true;
-  // Every biscuit is three layers of one unit box (jam, dough, icing); the instance colour does
-  // the work, so the joints of the tower, the gold fake and the cabin's copies are one draw.
-  const unit = new BoxGeometry(1, 1, 1);
-  unit.translate(0, 0.5, 0);
-  const biscuits = new InstancedMesh(
-    unit,
-    new MeshStandardMaterial({ color: 0xffffff, roughness: 0.75 }),
-    BISCUIT_LAYERS,
-  );
-  biscuits.name = 'cabin-biscuits';
-  biscuits.frustumCulled = false;
-  biscuits.castShadow = false;
-  biscuits.receiveShadow = true;
-  biscuits.count = 0;
-  // The tin lids the cabin holds its copies on (STACK), plus the one passed forward.
-  const lidGeometry = new CylinderGeometry(0.15, 0.15, 0.008, 24);
-  lidGeometry.translate(0, 0.004, 0);
-  const lids = new InstancedMesh(
-    lidGeometry,
-    new MeshStandardMaterial({ color: 0xf7931a, roughness: 0.35, metalness: 0.55 }),
-    LID_MAX,
-  );
-  lids.name = 'cabin-lids';
-  lids.frustumCulled = false;
-  lids.castShadow = false;
-  lids.receiveShadow = true;
-  lids.count = 0;
-  root.add(cups, biscuits, lids);
+  root.add(cups);
   return {
     cups,
     cupBase,
-    biscuits,
-    lids,
-    biscuitBase: { x: SEAT_X[1] - 0.04, y: top, z: pz + 0.02 },
-    ownCup: { x: own.x, y: top, z: own.z },
-    triangles: cup.triangleCount * cupBase.length + 12 * BISCUIT_LAYERS + 96 * LID_MAX,
+    trayBase: { x: SEAT_X[1] - 0.04, y: top, z: pz + 0.02 },
+    triangles: cup.triangleCount * cupBase.length,
   };
 }
 
@@ -303,10 +255,7 @@ export function buildCabin(view: Texture, quality: CabinQuality = 'medium'): Cab
     strips,
     cups: p.cups,
     cupBase: p.cupBase,
-    biscuits: p.biscuits,
-    lids: p.lids,
-    biscuitBase: p.biscuitBase,
-    ownCup: p.ownCup,
+    trayBase: p.trayBase,
     playerSeat: { x: SEAT_X[0], y: SEAT.panY + 0.03, z: rz + 0.04 },
     neighbourSeat: { x: SEAT_X[1], y: SEAT.panY + 0.03, z: rz + 0.04 },
     atlas,

@@ -318,16 +318,6 @@
   opacity: 0.85;
 }
 
-.howto-diagram .hd-biscuit {
-  fill: #c9925a;
-  stroke: var(--ui-ink);
-  stroke-width: 1.2;
-}
-
-.howto-diagram .hd-biscuit.is-copy {
-  opacity: 0.55;
-}
-
 .howto-diagram .hd-seal {
   fill: #8a5bd6;
   stroke: var(--ui-ink);
@@ -416,12 +406,6 @@
   animation: hd-hop 4.8s ease-in-out both;
 }
 
-.howto-diagram.is-run .hd-move-topple {
-  animation: hd-topple 4.8s ease-in both;
-  transform-box: fill-box;
-  transform-origin: bottom left;
-}
-
 .howto-diagram.is-run .hd-move-throw {
   animation: hd-throw 4.8s ease-out both;
 }
@@ -478,13 +462,6 @@
   55% { transform: translate(140px, 20px); }
   75% { transform: translate(190px, 64px); }
   100% { transform: translate(190px, 64px); }
-}
-
-@keyframes hd-topple {
-  0% { transform: rotate(0deg); }
-  35% { transform: rotate(0deg); }
-  60% { transform: rotate(-14deg) translateX(-6px); }
-  100% { transform: rotate(-14deg) translateX(-6px); }
 }
 
 @keyframes hd-throw {

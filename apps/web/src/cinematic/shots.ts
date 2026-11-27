@@ -15,12 +15,10 @@
 import type {
   HandoverSpec,
   PanelSpec,
-  SfxCue,
   ShotSpec,
   TextCue,
   WarmView,
 } from './engine/types';
-import { cascadeStarts } from './scenes/cabin/stack-pose';
 import { READING } from './script/reading';
 import { lineText, pageReadS } from './script/text';
 
@@ -592,17 +590,6 @@ const CABIN_TRACK = {
   fov: 46,
 } as const;
 
-/**
- * STACK! v2: one live panel over the whole screen (as mg4r); the cabin films the game in 3D
- * from its state and the view lays the HUD on top (ring, tags, key hints).
- */
-const STACK_PAGE: readonly PanelSpec[] = [{ id: 'main', rect: 'full' }];
-
-/** Ten clicks of the rebuilt tower: fast, quiet, the tk of s14 ahead of time. */
-function clicks(from: number, every: number, gain = 1): SfxCue[] {
-  return Array.from({ length: 10 }, (_, i): SfxCue => ({ at: from + i * every, name: 'click', gain }));
-}
-
 /** SEAL!: the tray above, the three routes of the napkin below. */
 const SEAL_PAGE: readonly PanelSpec[] = [
   { id: 'main', rect: [0, 0, 1, 0.6], content: 'still' },
@@ -808,7 +795,7 @@ const CHAPTER_3: readonly ShotSpec[] = [
   zinePage('z6', ['zine.z6.text', 'zine.z6.stamp', { key: 'zine.z6.margin', prop: true }], 'match'),
 ];
 
-/** Chapter 4 · SEAT 4A: above the grey, thinner slices, STACK!, SEAL! (act 2). */
+/** Chapter 4 · SEAT 4A: above the grey, thinner slices, SEAL! (act 2). */
 const CHAPTER_4: readonly ShotSpec[] = [
   {
     id: 's12',
@@ -863,85 +850,6 @@ const CHAPTER_4: readonly ShotSpec[] = [
     out: 'grow',
   },
   {
-    id: 'mg3',
-    nr: 13,
-    chapter: 4,
-    // Pre-roll (its reading chain, about 4.5 s) plus the 10 s play window (stack.ts).
-    durationS: 14.5,
-    scene: 'cabin',
-    stage: 'studio',
-    place: 'STACK!',
-    kind: 'play',
-    minigame: { id: 'stack', role: 'play' },
-    camera: CABIN_TRACK,
-    saturation: 0.7,
-    palette: 'flight',
-    panels: STACK_PAGE,
-    text: [
-      // Pre-roll: the BEEEP cuts the first line; the camera swings into the aisle on the habit.
-      { key: 'mg3.pre.b', panel: 'main', until: 2.3 },
-      { pause: 0.4 },
-      { key: 'mg3.pre.habit', panel: 'main', until: 4.7 },
-      { key: 'mg3.dare', byGame: true, panel: 'main' },
-      // Drawn by the game over the 3D cabin (minigames/stack-view.ts): HUD tags and chips.
-      { key: 'mg3.pre.beep', prop: true },
-      { key: 'mg3.pre.jar', prop: true },
-      { key: 'mg3.label', prop: true },
-      { key: 'mg3.ledger', prop: true },
-      { key: 'mg3.grade.perfect', prop: true },
-      { key: 'mg3.grade.good', prop: true },
-      { key: 'mg3.grade.ok', prop: true },
-      { key: 'mg3.entry', prop: true },
-      { key: 'mg3.sfx.first', prop: true },
-      { key: 'mg3.entry.gold', prop: true },
-      { key: 'mg3.hint.keys', prop: true },
-      { key: 'mg3.hint.stack', prop: true },
-      { key: 'mg3.hint.swap', prop: true },
-    ],
-    sfx: [
-      { at: 2.05, name: 'beep' },
-      { at: 2.45, name: 'plink' },
-    ],
-  },
-  {
-    id: 'mg3r',
-    nr: 13,
-    chapter: 4,
-    durationS: 10.75,
-    scene: 'cabin',
-    stage: 'studio',
-    place: 'STACK! result: NOPE.',
-    kind: 'result',
-    minigame: { id: 'stack', role: 'result' },
-    camera: CABIN_TRACK,
-    saturation: 0.7,
-    palette: 'flight',
-    panels: STACK_PAGE,
-    // Timed by the game from the final state (stack.ts STACK_RESULT_LINES): who cheated decides
-    // the reply, the seed decides the gag. The titles are the view's (stack-view.ts).
-    text: [
-      { key: 'mg3.b.reply', byGame: true, panel: 'main', at: 0.8 },
-      { key: 'mg3.gag.0', byGame: true, panel: 'main', at: 2.55 },
-      { key: 'mg3.gag.1', byGame: true, panel: 'main', at: 2.55 },
-      { key: 'mg3.gag.2', byGame: true, panel: 'main', at: 2.55 },
-      { key: 'mg3.gag.3', byGame: true, panel: 'main', at: 2.55 },
-      { key: 'mg3.gag.4', byGame: true, panel: 'main', at: 2.55 },
-      { key: 'mg3.gag.5', byGame: true, panel: 'main', at: 2.55 },
-      { key: 'mg3.result.say', byGame: true, panel: 'main', at: 5.0 },
-      { key: 'mg3.entry.gold', prop: true },
-      { key: 'mg3.cabin.nope', prop: true },
-      { key: 'mg3.result.verify', prop: true },
-    ],
-    sfx: [
-      { at: 0.02, name: 'buzz' },
-      // The cascade: nine clicks, a semitone up each, faster and faster (stack-pose.ts).
-      ...cascadeStarts(false).map((at, i): SfxCue => ({ at, name: 'click', semitones: i })),
-      { at: 2.1, name: 'plink' },
-      { at: 2.35, name: 'nope' },
-      ...clicks(5.62, 0.04),
-      { at: 6.05, name: 'chime' },
-    ],
-  },  {
     id: 's14a',
     nr: 13,
     chapter: 4,
@@ -1049,9 +957,7 @@ const CHAPTER_5: readonly ShotSpec[] = [
       { key: 'cabin.s14.pa', anchor: 'GRILLE', until: 8.05 },
       { key: 'cabin.s14.sfx.beat', at: 8.2, panel: 'page', pos: [0.84, 0.86] },
     ],
-    // Under the closed shade the cabin straightens its copies: ten quiet clicks at the end of
-    // "upright position", straight into the tk · tk · tss of the island beat.
-    sfx: [...clicks(3.7, 0.05, 0.3), { at: 4.45, name: 'whoosh' }],
+    sfx: [{ at: 4.45, name: 'whoosh' }],
     out: 'grow',
   },
   {
@@ -1104,7 +1010,7 @@ const CHAPTER_6: readonly ShotSpec[] = [
     saturation: 1,
     palette: 'madeira',
     ambience: 'cabin',
-    // One camera from the player's eyes: the own cup and the neighbour's tower, leaning.
+    // One camera from the player's eyes: the own cup and the cabin, leaning.
     panels: FULL,
     text: [
       { key: 'cabin.s16.sfx', at: 0.6, panel: 'page', pos: [0.5, 0.12] },
