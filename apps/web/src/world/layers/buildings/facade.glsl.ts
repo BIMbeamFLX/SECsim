@@ -65,12 +65,16 @@ vec3 secAzulejo(vec2 p, float px) {
   vec2 t = fract(cell) - 0.5;
   float d = abs(t.x) + abs(t.y);
   float c = length(t);
-  float blue = max(step(0.43, d), step(abs(c - 0.2), 0.045));
-  blue = max(blue, step(c, 0.07));
-  float grout = step(0.47, max(abs(t.x), abs(t.y)));
-  vec3 col = mix(vec3(0.86, 0.87, 0.85), vec3(0.09, 0.19, 0.42), blue);
-  col = mix(col, vec3(0.55, 0.54, 0.5), grout);
-  return mix(col, vec3(0.5, 0.56, 0.66), smoothstep(0.25, 0.9, px / 0.14));
+  // Filter the fine cobalt lines before a tile falls below four screen pixels.
+  float fw = clamp(px / 0.14, 0.008, 0.25);
+  float diamond = smoothstep(0.43 - fw, 0.43 + fw, d);
+  float ring = 1.0 - smoothstep(0.045 - fw, 0.045 + fw, abs(c - 0.2));
+  float blue = max(diamond, max(ring, 1.0 - smoothstep(0.07 - fw, 0.07 + fw, c)));
+  float grout = smoothstep(0.47 - fw, 0.47 + fw, max(abs(t.x), abs(t.y)));
+  vec3 chalk = vec3(0.84, 0.84, 0.77);
+  vec3 cobalt = vec3(0.12, 0.24, 0.40);
+  vec3 col = mix(mix(chalk, cobalt, blue), vec3(0.55, 0.55, 0.51), grout);
+  return mix(col, mix(chalk, cobalt, 0.68), smoothstep(0.07, 0.27, px / 0.14));
 }
 
 void secPlaster(float along, float y, float seed, float age, vec3 tint) {
@@ -180,7 +184,15 @@ void secWall(float along, float y, vec2 fw) {
   vec2 tilt = vec2(0.0);
   bool sunny = secSt.z > 0.03;
 
-  if (azulejo) {
+  bool tileDado = (flags & 4096) != 0;
+  if (tileDado) {
+    float top = floor(ground * 2.0) * 0.5 + 2.3;
+    float tiled = 1.0 - smoothstep(top - fw.y, top + fw.y, y);
+    vec3 tile = secAzulejo(vec2(along, y) * 0.67, px * 0.67);
+    float coping = secSpan(y, top - 0.12, top, fw.y);
+    col = mix(col, mix(tile, vec3(0.045, 0.11, 0.20), coping), tiled);
+    smooth_ = 0.42 * tiled;
+  } else if (azulejo) {
     col = secAzulejo(vec2(along, y), px) * (0.9 + 0.2 * secWearNoise(vec2(along, y) * 0.7));
     smooth_ = 0.7;
   }

@@ -15,7 +15,7 @@
 
 .sl-keyring,
 .sl-die,
-.sl-ring,
+.sl-stone,
 .sl-pad,
 .sl-print,
 .sl-hand {
@@ -25,7 +25,7 @@
 
 .sl-keyring svg,
 .sl-die svg,
-.sl-ring svg,
+.sl-stone > svg,
 .sl-pad svg,
 .sl-print-seal svg,
 .sl-hand svg,
@@ -52,12 +52,12 @@
   filter: drop-shadow(0 3px 4px rgb(0 0 0 / 35%));
 }
 
-.sl-ring {
-  left: 33%;
-  top: 50%;
-  width: 10%;
-  aspect-ratio: 1;
-  filter: drop-shadow(0 3px 4px rgb(0 0 0 / 35%));
+/* The seal stone: wider than the old ring so its engravings read in the close-up. */
+.sl-stone {
+  left: 31%;
+  top: 43%;
+  width: 14%;
+  aspect-ratio: 160 / 140;
 }
 
 .sl-pad {
@@ -160,7 +160,7 @@
 }
 
 .sl-bank-from {
-  font: 700 calc(var(--cin-u, 16px) * 0.7) / 1 system-ui, sans-serif;
+  font: 700 calc(var(--cin-u, 16px) * 0.7) / 1 var(--ui-font, system-ui, sans-serif);
   color: #4a4844;
 }
 
@@ -170,7 +170,7 @@
   border: 2px solid #141414;
   background: #efebe3;
   color: #141414;
-  font: 700 calc(var(--cin-u, 16px) * 0.9) / 1.2 system-ui, sans-serif;
+  font: 700 calc(var(--cin-u, 16px) * 0.9) / 1.2 var(--ui-font, system-ui, sans-serif);
   pointer-events: none;
 }
 
@@ -236,7 +236,7 @@
   right: 6%;
   top: 46%;
   z-index: 3;
-  font: 700 calc(var(--cin-u, 16px) * 2.6) / 1 system-ui, sans-serif;
+  font: 700 calc(var(--cin-u, 16px) * 2.6) / 1 var(--ui-font, system-ui, sans-serif);
   color: #c63a2e;
 }
 
@@ -334,7 +334,7 @@
   position: absolute;
   right: 8%;
   bottom: 10%;
-  font: 700 calc(var(--cin-u, 16px) * 6) / 1 system-ui, sans-serif;
+  font: 700 calc(var(--cin-u, 16px) * 6) / 1 var(--ui-font, system-ui, sans-serif);
   color: #f7931a;
   -webkit-text-stroke: 3px #141414;
 }

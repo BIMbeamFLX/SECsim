@@ -57,6 +57,8 @@ export const Flag = {
   Fort: 1024,
   /** Socle of basalt rubble instead of dressed blocks. */
   Rubble: 2048,
+  /** Stepped tile dado and glazed coping below limewashed upper walls. */
+  TileDado: 4096,
 } as const;
 
 /** Named buildings that get their own treatment. */
@@ -427,7 +429,8 @@ export function styleBuilding(
   if (kind === 'construction' || kind === 'grandstand' || kind === 'parking') wall = ROOF_LIGHT;
   if (station) wall = mix(GREY, WHITE, 0.55);
   if (landmark === 'market') wall = MARKET_CREAM;
-  if (landmark === 'fort') wall = /Tiago/i.test(building.name ?? '') ? FORT_YELLOW : SAND;
+  if (landmark === 'fort') wall = building.id === 'w165551867' ? [67, 65, 66] :
+    /Tiago/i.test(building.name ?? '') ? FORT_YELLOW : SAND;
   const wallTag = parseColourTag(building.colour);
   if (wallTag && landmark === 'none') wall = wallTag;
 
@@ -559,6 +562,22 @@ export function styleBuilding(
     style.age = 0.35;
     style.roof = TILE_NEW;
     style.flags &= ~Flag.RoofB;
+  }
+  if (building.id === 'w1034547117') {
+    // Long frontage at the Rua da Carreira turn: one tiled base unifies its stepped bays.
+    style.wall = [232, 218, 188];
+    style.accent = SHUTTER_GREEN;
+    style.flags &= ~(Flag.Shops | Flag.Azulejo);
+    style.flags |= Flag.TileDado | Flag.Shutters | Flag.BasaltSocle;
+    style.awnings = false;
+    style.cornice = true;
+  }
+  if (building.id === 'w1493919683') {
+    // Flush window bays keep the narrow downhill turn clear of projecting balcony bands.
+    style.bands = false;
+    style.awnings = false;
+    style.wall = [219, 208, 187];
+    style.trim = TRIM_WHITE;
   }
   return style;
 }

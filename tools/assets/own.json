@@ -81,6 +81,15 @@
     "sha256": "02b695cd16eaf5964f410ed674956122323cfbb532e059bd2716a971a984c04e"
   },
   {
+    "asset": "office_bun",
+    "path": "apps/web/public/assets/models/cast/workers-locals/office_bun.glb",
+    "source": "own-build",
+    "origin": "tools/blender/char_workers_locals.py (office_knit with the bun hair, round 20 fix), clips tools/blender/char_clip_tune.py, packed tools/blender/char_pack.py --px 1024",
+    "license": "CC0-1.0",
+    "bytes": 302528,
+    "sha256": "133abd03e3568da137754ca4367913a8591c955e547e5cf77fd992791c5ffe8d"
+  },
+  {
     "asset": "office_shirt",
     "path": "apps/web/public/assets/models/cast/workers-locals/office_shirt.glb",
     "source": "own-build",
@@ -135,6 +144,15 @@
     "sha256": "9bf562a69deb8db760e2572a4e010670cf6128360c12952d59c25c2ef9026f9d"
   },
   {
+    "asset": "flx600",
+    "path": "apps/web/public/assets/models/roster/flx600.glb",
+    "source": "roster",
+    "origin": "Street-of-SEC roster game build, naped_snow/local-models/blossom/<sha256>.glb (id 'flx600' in game-models.json)",
+    "license": "own asset of the project owner",
+    "bytes": 1066156,
+    "sha256": "69d67e70fe7fd3a00a1b9592a8a165b0c3434df98930cc20d67c10cb4a5b57cf"
+  },
+  {
     "asset": "builder",
     "path": "apps/web/public/assets/models/roster/builder.glb",
     "source": "own-build",
@@ -142,6 +160,15 @@
     "license": "own asset of the project owner",
     "bytes": 2112124,
     "sha256": "d5936070efc7f51fe6c64219e0ae2be6ba4007ddcb703157b1de221253074da4"
+  },
+  {
+    "asset": "builder-wrap",
+    "path": "apps/web/public/assets/models/roster/builder-wrap.glb",
+    "source": "own-build",
+    "origin": "fabric face wrap (v8) on roster/builder.glb (sha256 d5936070...) by tools/blender/char_builder_wrap.py, meshopt by tools/blender/asset_meshopt.mjs --file; the player figure since round 28",
+    "license": "own asset of the project owner",
+    "bytes": 2083788,
+    "sha256": "5cb0d0b1187a21d80ff68804f5fef64c6b362a1cb709e8f9f250454f11eaad2f"
   },
   {
     "asset": "franchovy",
@@ -160,5 +187,581 @@
     "license": "own asset of the project owner",
     "bytes": 912040,
     "sha256": "1122c9e821cb0b5d1119fa4bdbb969dfc578d93c24fcc20330fd406ae4f9a87e"
+  },
+  {
+    "asset": "office_scarf",
+    "path": "apps/web/public/assets/models/cast/workers-locals/office_scarf.glb",
+    "source": "own-build",
+    "origin": "tools/blender/char_workers_locals.py, clips tools/blender/char_clip_tune.py, packed tools/blender/char_pack.py",
+    "license": "CC0-1.0",
+    "bytes": 252152,
+    "sha256": "90b437601fbf7cfd0f2c392f1390516e814dc4dff9b3a6a8abab9d3e31f74abe"
+  },
+  {
+    "asset": "pax_neighbour",
+    "path": "apps/web/public/assets/models/cast/passengers/pax_neighbour.glb",
+    "source": "own-build",
+    "origin": "tools/blender/char_workers_locals.py, clips tools/blender/char_clip_tune.py, packed tools/blender/char_pack.py",
+    "license": "CC0-1.0",
+    "bytes": 284396,
+    "sha256": "aca856cfa70762e74acb80d81312eaa788f719a0665efaaba151dc1d2857c6a4"
+  },
+  {
+    "asset": "pax_traveller",
+    "path": "apps/web/public/assets/models/cast/passengers/pax_traveller.glb",
+    "source": "own-build",
+    "origin": "tools/blender/char_workers_locals.py, clips tools/blender/char_clip_tune.py, packed tools/blender/char_pack.py",
+    "license": "CC0-1.0",
+    "bytes": 285212,
+    "sha256": "d74395c46bf272060c08f388a40e5a8e4c821ccc675553d0ebb1a5b5ab7dbb80"
+  },
+  {
+    "asset": "pax_dad",
+    "path": "apps/web/public/assets/models/cast/passengers/pax_dad.glb",
+    "source": "own-build",
+    "origin": "tools/blender/char_workers_locals.py, clips tools/blender/char_clip_tune.py, packed tools/blender/char_pack.py",
+    "license": "CC0-1.0",
+    "bytes": 267924,
+    "sha256": "6e09321a8ca899a04c344e06225ae0481246e20f43f47fc3838ceb299a1a9b2a"
+  },
+  {
+    "asset": "pax_student",
+    "path": "apps/web/public/assets/models/cast/passengers/pax_student.glb",
+    "source": "own-build",
+    "origin": "tools/blender/char_workers_locals.py, clips tools/blender/char_clip_tune.py, packed tools/blender/char_pack.py",
+    "license": "CC0-1.0",
+    "bytes": 319180,
+    "sha256": "01e4ab50d85c68afad7cdd8075d41db67292379a004c3eb2692df26b50285030"
+  },
+  {
+    "asset": "pax_grandpa",
+    "path": "apps/web/public/assets/models/cast/passengers/pax_grandpa.glb",
+    "source": "own-build",
+    "origin": "tools/blender/char_workers_locals.py, clips tools/blender/char_clip_tune.py, packed tools/blender/char_pack.py",
+    "license": "CC0-1.0",
+    "bytes": 327576,
+    "sha256": "2e99c1dc4b6938f443aafffe56180750608d48fbcd1b295bf27191de897b48f2"
+  },
+  {
+    "asset": "gigi-1024",
+    "path": "apps/web/public/assets/models/roster/gigi.glb",
+    "source": "own-build",
+    "origin": "roster game build of Gigi (naped_snow blossom 4845f1f7..., 51,641 triangles, 1024 px): glTF-Transform simplify --ratio 0.5 --error 0.002, meshopt; textures kept at 1024 px (round 20)",
+    "license": "own asset of the project owner",
+    "bytes": 519148,
+    "sha256": "eef7be6c7b0b1908881516bc9c3622854f4dace21700482de7c997e708495845"
+  },
+  {
+    "asset": "elder_black-face-near",
+    "path": "apps/web/public/assets/models/cast/face/near/elder_black.glb",
+    "source": "own-build",
+    "origin": "face build (near) of cast/workers-locals/elder_black.glb: tools/blender/char_face_lod.mjs --body 0.12 --head-error 0.0015 --body-error 0.006 --skin-error 0.002, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 176036,
+    "sha256": "5ad6eb6a1d60cd651384ffde6856d9146eb2d5d129f4ec93ef00cf57f626c533"
+  },
+  {
+    "asset": "fisherman-face-near",
+    "path": "apps/web/public/assets/models/cast/face/near/fisherman.glb",
+    "source": "own-build",
+    "origin": "face build (near) of cast/workers-locals/fisherman.glb: tools/blender/char_face_lod.mjs --body 0.12 --head-error 0.0015 --body-error 0.006 --skin-error 0.002 --hat, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 214792,
+    "sha256": "5a6f2e849a4f194f9c56ebf840bb94a837f2cbc4746c8a7dc50f873d7cdd3479"
+  },
+  {
+    "asset": "jogger-face-near",
+    "path": "apps/web/public/assets/models/cast/face/near/jogger.glb",
+    "source": "own-build",
+    "origin": "face build (near) of cast/workers-locals/jogger.glb: tools/blender/char_face_lod.mjs --body 0.12 --head-error 0.0015 --body-error 0.006 --skin-error 0.002, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 185728,
+    "sha256": "66f52774eee1f25c2a10f3ee48c6fdd62df0bb1763629547ba749dc62251cc12"
+  },
+  {
+    "asset": "market_woman-face-near",
+    "path": "apps/web/public/assets/models/cast/face/near/market_woman.glb",
+    "source": "own-build",
+    "origin": "face build (near) of cast/workers-locals/market_woman.glb: tools/blender/char_face_lod.mjs --body 0.12 --head-error 0.0015 --body-error 0.006 --skin-error 0.002, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 183608,
+    "sha256": "2d6fd47c969de50f9bbd8345e0c934ab4c061566a553431c9658b742b1293224"
+  },
+  {
+    "asset": "office_blazer-face-near",
+    "path": "apps/web/public/assets/models/cast/face/near/office_blazer.glb",
+    "source": "own-build",
+    "origin": "face build (near) of cast/workers-locals/office_blazer.glb: tools/blender/char_face_lod.mjs --body 0.12 --head-error 0.0015 --body-error 0.006 --skin-error 0.002, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 192180,
+    "sha256": "4d9256487ba52b3d68cabe0e9444925ba4d8d2289abbc1c99579614d31b4f636"
+  },
+  {
+    "asset": "office_blouse-face-near",
+    "path": "apps/web/public/assets/models/cast/face/near/office_blouse.glb",
+    "source": "own-build",
+    "origin": "face build (near) of cast/workers-locals/office_blouse.glb: tools/blender/char_face_lod.mjs --body 0.12 --head-error 0.0015 --body-error 0.006 --skin-error 0.002, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 190708,
+    "sha256": "68950072c1cd66a46ccb372552eef01b71ff8d77bc882e586e48b7bd03d33a37"
+  },
+  {
+    "asset": "office_cardigan-face-near",
+    "path": "apps/web/public/assets/models/cast/face/near/office_cardigan.glb",
+    "source": "own-build",
+    "origin": "face build (near) of cast/workers-locals/office_cardigan.glb: tools/blender/char_face_lod.mjs --body 0.12 --head-error 0.0015 --body-error 0.006 --skin-error 0.002, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 181540,
+    "sha256": "7be765cc3b9368dd194deeaadd5daaec490f2c6935f5f141d14f13e646f96e28"
+  },
+  {
+    "asset": "office_knit-face-near",
+    "path": "apps/web/public/assets/models/cast/face/near/office_knit.glb",
+    "source": "own-build",
+    "origin": "face build (near) of cast/workers-locals/office_knit.glb: tools/blender/char_face_lod.mjs --body 0.12 --head-error 0.0015 --body-error 0.006 --skin-error 0.002, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 214524,
+    "sha256": "81356f89b9ed3de0bfd8010be8fc5a2f9b199dc72e9cde12dc3fbe4229e43908"
+  },
+  {
+    "asset": "office_scarf-face-near",
+    "path": "apps/web/public/assets/models/cast/face/near/office_scarf.glb",
+    "source": "own-build",
+    "origin": "face build (near) of cast/workers-locals/office_scarf.glb: tools/blender/char_face_lod.mjs --body 0.12 --head-error 0.0015 --body-error 0.006 --skin-error 0.002, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 149712,
+    "sha256": "2973dda2ddbf2c65dabaacc93dfad6cb0ac6120ebfeaaef151263ab503d7e0d1"
+  },
+  {
+    "asset": "office_shirt-face-near",
+    "path": "apps/web/public/assets/models/cast/face/near/office_shirt.glb",
+    "source": "own-build",
+    "origin": "face build (near) of cast/workers-locals/office_shirt.glb: tools/blender/char_face_lod.mjs --body 0.12 --head-error 0.0015 --body-error 0.006 --skin-error 0.002, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 161340,
+    "sha256": "e3b453a8d1c9d5037988d20f217c9ca0f1e9f20869f330b59a053fff4199d4b3"
+  },
+  {
+    "asset": "office_suit-face-near",
+    "path": "apps/web/public/assets/models/cast/face/near/office_suit.glb",
+    "source": "own-build",
+    "origin": "face build (near) of cast/workers-locals/office_suit.glb: tools/blender/char_face_lod.mjs --body 0.12 --head-error 0.0015 --body-error 0.006 --skin-error 0.002, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 159828,
+    "sha256": "97402d7b23e80590827ef379d1d83a31686f1303e4c46d4aa044528b7458ccf1"
+  },
+  {
+    "asset": "pax_dad-face-near",
+    "path": "apps/web/public/assets/models/cast/face/near/pax_dad.glb",
+    "source": "own-build",
+    "origin": "face build (near) of cast/passengers/pax_dad.glb: tools/blender/char_face_lod.mjs --body 0.12 --head-error 0.0015 --body-error 0.006 --skin-error 0.002, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 162604,
+    "sha256": "496e84fb68cd1f2318929d7a3f336cf16b05b06e4185d66a4caa1b609fe9d8c4"
+  },
+  {
+    "asset": "pax_grandpa-face-near",
+    "path": "apps/web/public/assets/models/cast/face/near/pax_grandpa.glb",
+    "source": "own-build",
+    "origin": "face build (near) of cast/passengers/pax_grandpa.glb: tools/blender/char_face_lod.mjs --body 0.12 --head-error 0.0015 --body-error 0.006 --skin-error 0.002 --hat, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 211492,
+    "sha256": "f367f42dec20aea9059c2ee598c65c92879506ee709aed70569a652c740b44bd"
+  },
+  {
+    "asset": "pax_neighbour-face-near",
+    "path": "apps/web/public/assets/models/cast/face/near/pax_neighbour.glb",
+    "source": "own-build",
+    "origin": "face build (near) of cast/passengers/pax_neighbour.glb: tools/blender/char_face_lod.mjs --body 0.12 --head-error 0.0015 --body-error 0.006 --skin-error 0.002, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 191804,
+    "sha256": "dd55950a106fa94a9c93a257aea116c6fe1ae9e531ef621381f85844559a41d8"
+  },
+  {
+    "asset": "pax_student-face-near",
+    "path": "apps/web/public/assets/models/cast/face/near/pax_student.glb",
+    "source": "own-build",
+    "origin": "face build (near) of cast/passengers/pax_student.glb: tools/blender/char_face_lod.mjs --body 0.12 --head-error 0.0015 --body-error 0.006 --skin-error 0.002, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 204300,
+    "sha256": "334120024fe5d62c9bcd3c7e52ad163babca97f9d34e2681addc931a8495d2e9"
+  },
+  {
+    "asset": "pax_traveller-face-near",
+    "path": "apps/web/public/assets/models/cast/face/near/pax_traveller.glb",
+    "source": "own-build",
+    "origin": "face build (near) of cast/passengers/pax_traveller.glb: tools/blender/char_face_lod.mjs --body 0.12 --head-error 0.0015 --body-error 0.006 --skin-error 0.002, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 194796,
+    "sha256": "3b2d94ea34df2b1ecff386d11a49b904fb6a0c82294ab3126d79f25ac71c6993"
+  },
+  {
+    "asset": "tourist-face-near",
+    "path": "apps/web/public/assets/models/cast/face/near/tourist.glb",
+    "source": "own-build",
+    "origin": "face build (near) of cast/workers-locals/tourist.glb: tools/blender/char_face_lod.mjs --body 0.12 --head-error 0.0015 --body-error 0.006 --skin-error 0.002 --hat, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 201912,
+    "sha256": "2a551b5ca92157256994a55c280cf5e0def55be7dc76c830ec6064eda601980b"
+  },
+  {
+    "asset": "waiter-face-near",
+    "path": "apps/web/public/assets/models/cast/face/near/waiter.glb",
+    "source": "own-build",
+    "origin": "face build (near) of cast/workers-locals/waiter.glb: tools/blender/char_face_lod.mjs --body 0.12 --head-error 0.0015 --body-error 0.006 --skin-error 0.002, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 176768,
+    "sha256": "723137d607419cbe510d224e19ee17fb5b8b34e6a3282adc18441d5a0cc0f506"
+  },
+  {
+    "asset": "elder_black-face-mid",
+    "path": "apps/web/public/assets/models/cast/face/mid/elder_black.glb",
+    "source": "own-build",
+    "origin": "face build (mid) of cast/workers-locals/elder_black.glb: tools/blender/char_face_lod.mjs --body 0.04 --head-error 0.004 --body-error 0.015 --skin-error 0.008 --hand-error 0.002, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 161988,
+    "sha256": "31d3afdc8ab3adf2f4cb1f68a8dd89bbbc87056c14e2c533bd9c81c18be34ab5"
+  },
+  {
+    "asset": "fisherman-face-mid",
+    "path": "apps/web/public/assets/models/cast/face/mid/fisherman.glb",
+    "source": "own-build",
+    "origin": "face build (mid) of cast/workers-locals/fisherman.glb: tools/blender/char_face_lod.mjs --body 0.04 --head-error 0.004 --body-error 0.015 --skin-error 0.008 --hand-error 0.002 --hat, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 201480,
+    "sha256": "e741399812e27777c303a354529a4301c02cf6f679396d02a850cff8df6890bb"
+  },
+  {
+    "asset": "jogger-face-mid",
+    "path": "apps/web/public/assets/models/cast/face/mid/jogger.glb",
+    "source": "own-build",
+    "origin": "face build (mid) of cast/workers-locals/jogger.glb: tools/blender/char_face_lod.mjs --body 0.04 --head-error 0.004 --body-error 0.015 --skin-error 0.008 --hand-error 0.002, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 173376,
+    "sha256": "8f00c1fcc7fda20caaad0d145e30351cc68644920ff731162facc153dae8d42b"
+  },
+  {
+    "asset": "market_woman-face-mid",
+    "path": "apps/web/public/assets/models/cast/face/mid/market_woman.glb",
+    "source": "own-build",
+    "origin": "face build (mid) of cast/workers-locals/market_woman.glb: tools/blender/char_face_lod.mjs --body 0.04 --head-error 0.004 --body-error 0.015 --skin-error 0.008 --hand-error 0.002, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 172076,
+    "sha256": "68c43e8a8305aff7c80bebbc186319d95d688d431cc9756f33a3d5d7903d4eb7"
+  },
+  {
+    "asset": "office_blazer-face-mid",
+    "path": "apps/web/public/assets/models/cast/face/mid/office_blazer.glb",
+    "source": "own-build",
+    "origin": "face build (mid) of cast/workers-locals/office_blazer.glb: tools/blender/char_face_lod.mjs --body 0.04 --head-error 0.004 --body-error 0.015 --skin-error 0.008 --hand-error 0.002, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 179588,
+    "sha256": "585d019f06cb7260b601beed7266957856b4f5d2ed01c8f66063e232f880c666"
+  },
+  {
+    "asset": "office_blouse-face-mid",
+    "path": "apps/web/public/assets/models/cast/face/mid/office_blouse.glb",
+    "source": "own-build",
+    "origin": "face build (mid) of cast/workers-locals/office_blouse.glb: tools/blender/char_face_lod.mjs --body 0.04 --head-error 0.004 --body-error 0.015 --skin-error 0.008 --hand-error 0.002, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 178064,
+    "sha256": "82643ba8e89dfe270d69c1dec238560ba587e7a404de6a40a14dcd67aec7832d"
+  },
+  {
+    "asset": "office_cardigan-face-mid",
+    "path": "apps/web/public/assets/models/cast/face/mid/office_cardigan.glb",
+    "source": "own-build",
+    "origin": "face build (mid) of cast/workers-locals/office_cardigan.glb: tools/blender/char_face_lod.mjs --body 0.04 --head-error 0.004 --body-error 0.015 --skin-error 0.008 --hand-error 0.002, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 171168,
+    "sha256": "05b7dac7c64955fc638d9d92e315a8bc99ded1874fa8b5933e2d4379bca485e5"
+  },
+  {
+    "asset": "office_knit-face-mid",
+    "path": "apps/web/public/assets/models/cast/face/mid/office_knit.glb",
+    "source": "own-build",
+    "origin": "face build (mid) of cast/workers-locals/office_knit.glb: tools/blender/char_face_lod.mjs --body 0.04 --head-error 0.004 --body-error 0.015 --skin-error 0.008 --hand-error 0.002, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 201064,
+    "sha256": "551beb1e08d5191d90eba01ab0b8a740dc7e9b2ce601893c85e5fbbdcee7d7b5"
+  },
+  {
+    "asset": "office_scarf-face-mid",
+    "path": "apps/web/public/assets/models/cast/face/mid/office_scarf.glb",
+    "source": "own-build",
+    "origin": "face build (mid) of cast/workers-locals/office_scarf.glb: tools/blender/char_face_lod.mjs --body 0.04 --head-error 0.004 --body-error 0.015 --skin-error 0.008 --hand-error 0.002, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 137160,
+    "sha256": "79244590ffd71262e413587e92814b132f9c23963162a260750b48e4197b3896"
+  },
+  {
+    "asset": "office_shirt-face-mid",
+    "path": "apps/web/public/assets/models/cast/face/mid/office_shirt.glb",
+    "source": "own-build",
+    "origin": "face build (mid) of cast/workers-locals/office_shirt.glb: tools/blender/char_face_lod.mjs --body 0.04 --head-error 0.004 --body-error 0.015 --skin-error 0.008 --hand-error 0.002, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 148012,
+    "sha256": "b1e08eb99a7a131cbfce0c2d59fac44478ccbf39dee585ace765ce274a93fc4c"
+  },
+  {
+    "asset": "office_suit-face-mid",
+    "path": "apps/web/public/assets/models/cast/face/mid/office_suit.glb",
+    "source": "own-build",
+    "origin": "face build (mid) of cast/workers-locals/office_suit.glb: tools/blender/char_face_lod.mjs --body 0.04 --head-error 0.004 --body-error 0.015 --skin-error 0.008 --hand-error 0.002, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 149180,
+    "sha256": "547bfe104e87f5c85808584ecfdaf09bb93c508db757caadbe182e7a7e4f851f"
+  },
+  {
+    "asset": "pax_dad-face-mid",
+    "path": "apps/web/public/assets/models/cast/face/mid/pax_dad.glb",
+    "source": "own-build",
+    "origin": "face build (mid) of cast/passengers/pax_dad.glb: tools/blender/char_face_lod.mjs --body 0.04 --head-error 0.004 --body-error 0.015 --skin-error 0.008 --hand-error 0.002, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 152828,
+    "sha256": "d928bf6c8cf0642c7bbac54430986a7ba3f78c8c17dc10c1ea89b5c0250876b4"
+  },
+  {
+    "asset": "pax_grandpa-face-mid",
+    "path": "apps/web/public/assets/models/cast/face/mid/pax_grandpa.glb",
+    "source": "own-build",
+    "origin": "face build (mid) of cast/passengers/pax_grandpa.glb: tools/blender/char_face_lod.mjs --body 0.04 --head-error 0.004 --body-error 0.015 --skin-error 0.008 --hand-error 0.002 --hat, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 200672,
+    "sha256": "6cd3de95e21b0bdf96b18a0635aed154ab28317e270a9f0ce0272333f343e3f7"
+  },
+  {
+    "asset": "pax_neighbour-face-mid",
+    "path": "apps/web/public/assets/models/cast/face/mid/pax_neighbour.glb",
+    "source": "own-build",
+    "origin": "face build (mid) of cast/passengers/pax_neighbour.glb: tools/blender/char_face_lod.mjs --body 0.04 --head-error 0.004 --body-error 0.015 --skin-error 0.008 --hand-error 0.002, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 180364,
+    "sha256": "efcde664ac4dd766d706e3343997616214e9ce9e3215a9c67c4237f22f687df6"
+  },
+  {
+    "asset": "pax_student-face-mid",
+    "path": "apps/web/public/assets/models/cast/face/mid/pax_student.glb",
+    "source": "own-build",
+    "origin": "face build (mid) of cast/passengers/pax_student.glb: tools/blender/char_face_lod.mjs --body 0.04 --head-error 0.004 --body-error 0.015 --skin-error 0.008 --hand-error 0.002, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 191724,
+    "sha256": "6ec9a5ae42d650bc431f11c5c9d90005c161cbb33bb9ee64cddfe26b64a1bf83"
+  },
+  {
+    "asset": "pax_traveller-face-mid",
+    "path": "apps/web/public/assets/models/cast/face/mid/pax_traveller.glb",
+    "source": "own-build",
+    "origin": "face build (mid) of cast/passengers/pax_traveller.glb: tools/blender/char_face_lod.mjs --body 0.04 --head-error 0.004 --body-error 0.015 --skin-error 0.008 --hand-error 0.002, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 180440,
+    "sha256": "d6a4fbfa71baab2748795fd7026fef54c87fb2d50e9f900cb91d6d84219c2177"
+  },
+  {
+    "asset": "tourist-face-mid",
+    "path": "apps/web/public/assets/models/cast/face/mid/tourist.glb",
+    "source": "own-build",
+    "origin": "face build (mid) of cast/workers-locals/tourist.glb: tools/blender/char_face_lod.mjs --body 0.04 --head-error 0.004 --body-error 0.015 --skin-error 0.008 --hand-error 0.002 --hat, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 191232,
+    "sha256": "ee1e3be9053d6511745df509e0ba37a002b4b11de9668f57b4590ad1886af4dc"
+  },
+  {
+    "asset": "waiter-face-mid",
+    "path": "apps/web/public/assets/models/cast/face/mid/waiter.glb",
+    "source": "own-build",
+    "origin": "face build (mid) of cast/workers-locals/waiter.glb: tools/blender/char_face_lod.mjs --body 0.04 --head-error 0.004 --body-error 0.015 --skin-error 0.008 --hand-error 0.002, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 165412,
+    "sha256": "95ef1df048d9b2467e743ea0b812b3522e2c058f7956abbb659a426ecbeb1f3a"
+  },
+  {
+    "asset": "elder_black-face-far",
+    "path": "apps/web/public/assets/models/cast/face/far/elder_black.glb",
+    "source": "own-build",
+    "origin": "face build (far) of cast/workers-locals/elder_black.glb: tools/blender/char_face_lod.mjs --body 0.02 --head-error 0.005 --body-error 0.025 --skin-error 0.015 --hand-error 0.003 --face-error 0.0008, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 158440,
+    "sha256": "819747f59cb59a90a8773b2528af6f400da08f9e65575bb05a4f4d13a1ca9406"
+  },
+  {
+    "asset": "fisherman-face-far",
+    "path": "apps/web/public/assets/models/cast/face/far/fisherman.glb",
+    "source": "own-build",
+    "origin": "face build (far) of cast/workers-locals/fisherman.glb: tools/blender/char_face_lod.mjs --body 0.02 --head-error 0.005 --body-error 0.025 --skin-error 0.015 --hand-error 0.003 --face-error 0.0008 --hat, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 197476,
+    "sha256": "fcc963f9d7f9f57134ad266e6e5dfd6c3217692467c6fec0bbdcfe31615e791f"
+  },
+  {
+    "asset": "jogger-face-far",
+    "path": "apps/web/public/assets/models/cast/face/far/jogger.glb",
+    "source": "own-build",
+    "origin": "face build (far) of cast/workers-locals/jogger.glb: tools/blender/char_face_lod.mjs --body 0.02 --head-error 0.005 --body-error 0.025 --skin-error 0.015 --hand-error 0.003 --face-error 0.0008, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 169228,
+    "sha256": "748d9ef4f3f74aedfb2cca6f3117609f49ebfca90ccaf924fb216a24d7670ad1"
+  },
+  {
+    "asset": "market_woman-face-far",
+    "path": "apps/web/public/assets/models/cast/face/far/market_woman.glb",
+    "source": "own-build",
+    "origin": "face build (far) of cast/workers-locals/market_woman.glb: tools/blender/char_face_lod.mjs --body 0.02 --head-error 0.005 --body-error 0.025 --skin-error 0.015 --hand-error 0.003 --face-error 0.0008, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 168588,
+    "sha256": "35d2cb7fb630f2cd6e2a1fb7699f5f910c6bcf5ed0b9b74bfb7507f6212f7a9a"
+  },
+  {
+    "asset": "office_blazer-face-far",
+    "path": "apps/web/public/assets/models/cast/face/far/office_blazer.glb",
+    "source": "own-build",
+    "origin": "face build (far) of cast/workers-locals/office_blazer.glb: tools/blender/char_face_lod.mjs --body 0.02 --head-error 0.005 --body-error 0.025 --skin-error 0.015 --hand-error 0.003 --face-error 0.0008, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 175772,
+    "sha256": "3c8c0a52417d060e1e940483465078854ccb70631504e407b231192c89773ef0"
+  },
+  {
+    "asset": "office_blouse-face-far",
+    "path": "apps/web/public/assets/models/cast/face/far/office_blouse.glb",
+    "source": "own-build",
+    "origin": "face build (far) of cast/workers-locals/office_blouse.glb: tools/blender/char_face_lod.mjs --body 0.02 --head-error 0.005 --body-error 0.025 --skin-error 0.015 --hand-error 0.003 --face-error 0.0008, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 173540,
+    "sha256": "c6054f4cd564a2d566394c42672297b5041935b88ea3666faa37c42457c07640"
+  },
+  {
+    "asset": "office_cardigan-face-far",
+    "path": "apps/web/public/assets/models/cast/face/far/office_cardigan.glb",
+    "source": "own-build",
+    "origin": "face build (far) of cast/workers-locals/office_cardigan.glb: tools/blender/char_face_lod.mjs --body 0.02 --head-error 0.005 --body-error 0.025 --skin-error 0.015 --hand-error 0.003 --face-error 0.0008, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 167408,
+    "sha256": "873ec014011997392273af2f7dfb27e4037011008733fc9518d42bda8bb84f52"
+  },
+  {
+    "asset": "office_knit-face-far",
+    "path": "apps/web/public/assets/models/cast/face/far/office_knit.glb",
+    "source": "own-build",
+    "origin": "face build (far) of cast/workers-locals/office_knit.glb: tools/blender/char_face_lod.mjs --body 0.02 --head-error 0.005 --body-error 0.025 --skin-error 0.015 --hand-error 0.003 --face-error 0.0008, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 196840,
+    "sha256": "db386d17618a1a3aa468768e750d7bb6e0ecdd56216eaef4931ddb6944d7c239"
+  },
+  {
+    "asset": "office_scarf-face-far",
+    "path": "apps/web/public/assets/models/cast/face/far/office_scarf.glb",
+    "source": "own-build",
+    "origin": "face build (far) of cast/workers-locals/office_scarf.glb: tools/blender/char_face_lod.mjs --body 0.02 --head-error 0.005 --body-error 0.025 --skin-error 0.015 --hand-error 0.003 --face-error 0.0008, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 133472,
+    "sha256": "902f59a209a28269ed11e0b9c973dd51a7b7fd977e024fbd08f890c2b7345f91"
+  },
+  {
+    "asset": "office_shirt-face-far",
+    "path": "apps/web/public/assets/models/cast/face/far/office_shirt.glb",
+    "source": "own-build",
+    "origin": "face build (far) of cast/workers-locals/office_shirt.glb: tools/blender/char_face_lod.mjs --body 0.02 --head-error 0.005 --body-error 0.025 --skin-error 0.015 --hand-error 0.003 --face-error 0.0008, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 143732,
+    "sha256": "72c29e2801e97920319afcc305efc4dac7610eb24d1da2c0b2a0077423fc71f4"
+  },
+  {
+    "asset": "office_suit-face-far",
+    "path": "apps/web/public/assets/models/cast/face/far/office_suit.glb",
+    "source": "own-build",
+    "origin": "face build (far) of cast/workers-locals/office_suit.glb: tools/blender/char_face_lod.mjs --body 0.02 --head-error 0.005 --body-error 0.025 --skin-error 0.015 --hand-error 0.003 --face-error 0.0008, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 145756,
+    "sha256": "e77cd082330036bd65254bcae66179e30b78ce34265f51608646e1dac5f91c4d"
+  },
+  {
+    "asset": "pax_dad-face-far",
+    "path": "apps/web/public/assets/models/cast/face/far/pax_dad.glb",
+    "source": "own-build",
+    "origin": "face build (far) of cast/passengers/pax_dad.glb: tools/blender/char_face_lod.mjs --body 0.02 --head-error 0.005 --body-error 0.025 --skin-error 0.015 --hand-error 0.003 --face-error 0.0008, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 149412,
+    "sha256": "4e4a55ce0f44838df18a2abeb539cef54c65bae8591b2f9d6a0c3a23f7a60d9d"
+  },
+  {
+    "asset": "pax_grandpa-face-far",
+    "path": "apps/web/public/assets/models/cast/face/far/pax_grandpa.glb",
+    "source": "own-build",
+    "origin": "face build (far) of cast/passengers/pax_grandpa.glb: tools/blender/char_face_lod.mjs --body 0.02 --head-error 0.005 --body-error 0.025 --skin-error 0.015 --hand-error 0.003 --face-error 0.0008 --hat, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 197312,
+    "sha256": "22d64f0173abcf65781f0a22a9b94e1cf82c4d4a66cf7fc2b67260ddfe56c065"
+  },
+  {
+    "asset": "pax_neighbour-face-far",
+    "path": "apps/web/public/assets/models/cast/face/far/pax_neighbour.glb",
+    "source": "own-build",
+    "origin": "face build (far) of cast/passengers/pax_neighbour.glb: tools/blender/char_face_lod.mjs --body 0.02 --head-error 0.005 --body-error 0.025 --skin-error 0.015 --hand-error 0.003 --face-error 0.0008, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 176412,
+    "sha256": "4f52142d08fe967f70290ff165bd094b893fa0c3c3c2e9b8c373ba17451bd60e"
+  },
+  {
+    "asset": "pax_student-face-far",
+    "path": "apps/web/public/assets/models/cast/face/far/pax_student.glb",
+    "source": "own-build",
+    "origin": "face build (far) of cast/passengers/pax_student.glb: tools/blender/char_face_lod.mjs --body 0.02 --head-error 0.005 --body-error 0.025 --skin-error 0.015 --hand-error 0.003 --face-error 0.0008, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 187764,
+    "sha256": "b2a4b35e2428e74dcf18ca31bc92cd0b096fc9cb3408eaa3d41634edaa7849d4"
+  },
+  {
+    "asset": "pax_traveller-face-far",
+    "path": "apps/web/public/assets/models/cast/face/far/pax_traveller.glb",
+    "source": "own-build",
+    "origin": "face build (far) of cast/passengers/pax_traveller.glb: tools/blender/char_face_lod.mjs --body 0.02 --head-error 0.005 --body-error 0.025 --skin-error 0.015 --hand-error 0.003 --face-error 0.0008, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 176728,
+    "sha256": "8c28bb42474c3d667e08bb3228cf45058eb21d6bec2c66ae6578c4102d61ea9f"
+  },
+  {
+    "asset": "tourist-face-far",
+    "path": "apps/web/public/assets/models/cast/face/far/tourist.glb",
+    "source": "own-build",
+    "origin": "face build (far) of cast/workers-locals/tourist.glb: tools/blender/char_face_lod.mjs --body 0.02 --head-error 0.005 --body-error 0.025 --skin-error 0.015 --hand-error 0.003 --face-error 0.0008 --hat, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 187660,
+    "sha256": "185dbc4b10b524e575a6e0df5445a2763384ed2cbcf69d23bc610075e052129b"
+  },
+  {
+    "asset": "waiter-face-far",
+    "path": "apps/web/public/assets/models/cast/face/far/waiter.glb",
+    "source": "own-build",
+    "origin": "face build (far) of cast/workers-locals/waiter.glb: tools/blender/char_face_lod.mjs --body 0.02 --head-error 0.005 --body-error 0.025 --skin-error 0.015 --hand-error 0.003 --face-error 0.0008, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 161660,
+    "sha256": "c55ab1db7a23db0ba1e21675d169b8c851e52a786a4cdeb80052d5e4e70206b8"
+  },
+  {
+    "asset": "office_bun-face-near",
+    "path": "apps/web/public/assets/models/cast/face/near/office_bun.glb",
+    "source": "own-build",
+    "origin": "face build (near) of cast/workers-locals/office_bun.glb: tools/blender/char_face_lod.mjs --body 0.12 --head-error 0.0015 --body-error 0.006 --skin-error 0.002, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 189704,
+    "sha256": "8e2ca30e1fabcb7e0ce7ecfd12a7f2409af574947bfcd7baed9100eead8cd540"
+  },
+  {
+    "asset": "office_bun-face-mid",
+    "path": "apps/web/public/assets/models/cast/face/mid/office_bun.glb",
+    "source": "own-build",
+    "origin": "face build (mid) of cast/workers-locals/office_bun.glb: tools/blender/char_face_lod.mjs --body 0.04 --head-error 0.004 --body-error 0.015 --skin-error 0.008 --hand-error 0.002, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 177548,
+    "sha256": "954a76fc9238e403c180d853eec22f15d08620bb341872df95c84c1b8587c7b1"
+  },
+  {
+    "asset": "office_bun-face-far",
+    "path": "apps/web/public/assets/models/cast/face/far/office_bun.glb",
+    "source": "own-build",
+    "origin": "face build (far) of cast/workers-locals/office_bun.glb: tools/blender/char_face_lod.mjs --body 0.02 --head-error 0.005 --body-error 0.025 --skin-error 0.015 --hand-error 0.003 --face-error 0.0008, then glTF-Transform optimize --compress meshopt --texture-compress false --simplify false (round 20 fix)",
+    "license": "CC0-1.0",
+    "bytes": 173960,
+    "sha256": "017de1409fc3689c6763907c55329dde501c626f36b2ccb2eaf8c1f11debe141"
   }
 ]

@@ -13,7 +13,6 @@ import type { HandoverTarget } from '../src/cinematic/scenes/arrival/handover';
 import { mergeStaticMeshes } from '../src/cinematic/scenes/arrival/merge';
 import { arrivalHooks, arrivalPlan, isArrivalHost } from '../src/cinematic/scenes/arrival/plan';
 import { arrivalActTime } from '../src/cinematic/scenes/arrival/script';
-import { packingCut } from '../src/cinematic/scenes/packing';
 import { variantsOf } from '../src/cinematic/script/text';
 import { INTRO_SHOTS } from '../src/cinematic/shots';
 import type { Road, WorldLocation } from '../src/world/format';
@@ -43,7 +42,6 @@ function recordingTarget(calls: string[]): HandoverTarget {
       calls.push('trailer');
       return true;
     },
-    placeGigi: () => calls.push('gigi'),
     setGoal: () => calls.push('goal'),
     setView: () => calls.push('view'),
     photo: () => calls.push('photo'),
@@ -58,8 +56,8 @@ function arrivalHost(calls: string[]): WorldHost {
     kind: 'secondary',
     name: 'Test avenue',
     points: [
-      [2400, 938],
-      [2000, 938],
+      [812, 1117.7],
+      [412, 1117.7],
     ],
   } as Road;
   const goal = { nr: 3, name: 'Flat', x: 300, z: 900 } as WorldLocation;
@@ -71,15 +69,14 @@ function arrivalHost(calls: string[]): WorldHost {
 }
 
 describe('intro integration', () => {
-  it('speaks every line of the pickup in the subtitle box, s27 included, with no comic', () => {
+  it('speaks every line of the arrival in the subtitle box, s27 silent, with no comic', () => {
     const timeline = buildTimeline(INTRO_SHOTS);
     const arrival = timeline.shots.filter((shot) => shot.scene === 'arrival');
     for (const shot of arrival) {
       if (shot.handover) {
         expect(isComicText(shot), shot.id).toBe(false);
-        expect(subtitleAt(timeline, shot.startS + 1)?.text).toBe(
-          'Your flat is down there. Mind the trailer.',
-        );
+        // Nobody picks the player up (arrival v3): no line at the handover, only the hint.
+        expect(subtitleAt(timeline, shot.startS + 1)).toBeNull();
         continue;
       }
       expect(isComicText(shot), shot.id).toBe(false);
@@ -112,10 +109,6 @@ describe('intro integration', () => {
       if (shot.scene === 'cabin') expect(shot.stage).toBe('studio');
       if (shot.scene === 'arrival') expect(shot.stage).toBe('world');
     }
-  });
-
-  it('cuts the packing shot into four jumps', () => {
-    expect([0, 1.9, 2, 3.9, 4, 5.9, 6, 7.9].map(packingCut)).toEqual([0, 0, 1, 1, 2, 2, 3, 3]);
   });
 
   it('merges static meshes by material and keeps moving parts', () => {
@@ -159,6 +152,8 @@ describe('intro integration', () => {
     expect(calls).not.toContain('hint');
     calls.length = 0;
     expect(hooks.play(host, true)).toBe(true);
-    expect(calls).toEqual(expect.arrayContaining(['photo', 'hint', 'say']));
+    expect(calls).toEqual(expect.arrayContaining(['photo', 'hint']));
+    // Alone on Sunday: nobody says anything at the handover.
+    expect(calls).not.toContain('say');
   });
 });

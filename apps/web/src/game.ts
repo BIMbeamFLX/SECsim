@@ -1,3 +1,7 @@
+import { prepareFunchalForts } from './world/layers/landmarks/funchalForts';
+import { createMadeiraDetails } from './world/layers/madeiraDetails';
+import { createFortLifts } from './world/layers/landmarks/fortLifts';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {
   ACESFilmicToneMapping,
   Color,
@@ -13,18 +17,29 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
+import { createRadio } from './audio/radio';
+import type { ThemePlayer } from './audio/theme';
 import type { HandoverTarget } from './cinematic/scenes/arrival/handover';
 import { createArrivalTarget } from './cinematic/scenes/arrival/target';
 import { createCollectibleShelf } from './collectibles/shelf';
+import { safeStorage } from './collectibles/store';
 import { CONFIG, type Quality } from './config';
-import { createLockin, type LockinDebugApi } from './lockin';
+import { type BenchDebugApi, createBench } from './bench'; // bench hook
+import { createLockin, LOCKIN_PROMPT, type LockinDebugApi } from './lockin';
 import { createMesh, type MeshDebugApi } from './mesh'; // mesh hook
-import { createMinigames, type PingPongDebugApi } from './minigames';
+import { createMinigames, PINGPONG_PROMPT, type PingPongDebugApi } from './minigames';
+import { createNavigation, type Navigation } from './navigation';
+import { findRoute } from './navigation/route';
 import { asTablePose } from './minigames/table';
+import { NPCS } from './npc/data'; // talks hook
 import { createPassersby, type PasserInfo } from './npc/passersby';
+import { createFlx, type Flx, type FlxShot } from './npc/flx'; // flx600 hook
+import { FLX } from './npc/flx.data';
 import { createNpcSystem, type NpcInfo } from './npc/system';
 import { createStory, type Story } from './objectives';
-import { viewYawAwayFrom } from './objectives/logic';
+import { headingAlongView } from './objectives/logic';
+import { GUARD, OBJECTIVES } from './objectives/data'; // flow hook
+import { easeYaw, viewYawAwayFrom } from './objectives/logic';
 import { createPhysicsWorld, initRapier } from './physics/world';
 import { type AvatarInfo, createBuilderAvatar } from './player/avatar';
 import { showHudWarning } from './player/avatar/warning';
@@ -65,6 +80,15 @@ import {
 import { setDetailTier, setDrawingHeightPx } from './render/screenLod';
 import { setBuildingLayers } from './render/slices';
 import { textures } from './render/textures';
+import { createTalks, type TalksDebugApi, talkParam } from './talks'; // talks hook
+import { createTaxi, type TaxiDebugApi } from './taxi'; // flow hook
+import { createWallet, type WalletDebugApi } from './wallet'; // wallet hook
+import { dayTally } from './wallet/logic'; // flat hook
+import { PRICES } from './wallet/prices.data'; // taxi talk hook
+import { createFlat, type FlatDebugApi } from './flat'; // flat hook
+import { LOCKIN_REWARD } from './lockin'; // flow hook
+import { PINGPONG_REWARD } from './minigames'; // flow hook
+import { MAPSKY_NPC } from './talks/mapsky.data'; // talks hook
 import {
   compileObjectAsync,
   compileScene,
@@ -76,7 +100,8 @@ import {
   precompileScene,
   retainPrograms,
 } from './render/warmup';
-import { createHud, joinHints } from './ui/hud';
+import { howtoNeeded, howtoOpen, openHowtoCard } from './ui/howto';
+import { createHud, type HudState, joinHints } from './ui/hud';
 import type { MenuState, MenuTab } from './ui/menu';
 import { type LoadProgress, stepShare, yieldToPaint } from './ui/progress';
 import { createRng } from './util/random';
@@ -85,6 +110,7 @@ import { SCOOTER } from './vehicles/config';
 import type { Layer, WorldContext } from './world/context';
 import { createFootprintIndex } from './world/footprints';
 import type { Road, WorldData, WorldLocation } from './world/format';
+import { loadSantaLuzia } from './world/santa-luzia';
 import { gridFromWorld, heightAt } from './world/heightfield';
 import { createLayers } from './world/layers';
 import { landmarkPointLights } from './world/layers/landmarks';
@@ -177,6 +203,8 @@ export interface GameOptions {
   onAutoTier?: (quality: Quality) => void;
   /** Render scale while the automatic quality is off (?scale=0.75), 0.5..1; default 1. */
   renderScale?: number;
+  /** The theme player (src/audio): under the pause menu and on the scooter radio. */
+  theme?: ThemePlayer | null;
 }
 
 /** The game's view while a cinematic plays in the world (src/cinematic). */
@@ -225,6 +253,20 @@ export interface Game {
   readonly lockin: LockinDebugApi;
   /** Debug access to the mesh gameplay (src/mesh). */
   readonly mesh: MeshDebugApi; // mesh hook
+  /** Debug access to Mapsky's talks (src/talks). */
+  readonly talks: TalksDebugApi; // talks hook
+  /** FLX600's voice (src/npc/flx.ts): debug.eager(true) skips chance and cooldown. */
+  readonly flx: Flx; // flx600 hook
+  /** Debug access to Bench Day, the W5 radio bench (src/bench). */
+  readonly bench: BenchDebugApi; // bench hook
+  /** Route, guide and Gigi's turn calls (src/navigation): state(), routeLine, setRides(n). */
+  readonly navigation: Navigation;
+  /** The taxi (src/taxi): state(), call(), choose(i), skip(), know(nr). */
+  readonly taxi: TaxiDebugApi; // flow hook
+  /** The wallet (src/wallet): state(), show(), openSwap(via), press(), pay(what, sats). */
+  readonly wallet: WalletDebugApi; // wallet hook
+  /** Sunday evening at the flat (src/flat): CATCH! and the sleep card. */
+  readonly flat: FlatDebugApi; // flat hook
   getState(): GameState;
   /** Main pass triangles and draw calls per layer by distance from the camera (slow). */
   distanceStats(bandsM?: readonly number[], objects?: number): Record<string, DistanceStats>;
@@ -324,11 +366,23 @@ export async function createGame(
   // Landmark footprints replace their OSM buildings before anything reads the outlines.
   applyLandmarkSites(data);
   const grid = gridFromWorld(data);
+  const river = await loadSantaLuzia(data, grid, options.appBaseUrl ?? './').catch(error => {
+    console.warn('Funchal river models unavailable', error);
+    return null;
+  });
+  const coast = data.buildings.some(b => b.id === 'w1571749618')
+    ? await new GLTFLoader().loadAsync((options.appBaseUrl ?? './') + 'models/world/zona-velha-coast.glb')
+      .catch(error => { console.warn('Waterfront artwork unavailable', error); return null; })
+    : null;
+  const { forts, passageMeshes, collisionBuildings } = await prepareFunchalForts(
+    data, grid, coast, options.appBaseUrl ?? './');
   const physics = createPhysicsWorld(
     grid,
-    data.buildings,
+    collisionBuildings,
     buildPierColliders(data, grid),
     data.roads,
+    river,
+    passageMeshes,
   );
 
   const renderer = new WebGLRenderer({
@@ -349,6 +403,13 @@ export async function createGame(
   const integrated = gpu.gpu === 'integrated' || gpu.gpu === 'software';
 
   const scene = new Scene();
+  if (river) scene.add(river.root);
+  if (coast) {
+    scene.add(coast.scene);
+    // The painted palace mesh uses the same survey as its collision footprint.
+    const palace = data.buildings.find(b => b.id === 'w490985447');
+    if (palace) palace.kind = 'landmark';
+  }
   const camera = new PerspectiveCamera(
     CONFIG.camera.fovDeg,
     1,
@@ -436,11 +497,20 @@ export async function createGame(
   function arrivalAt(location: WorldLocation): { x: number; z: number } {
     return placeArrival(grid, data.roads, placeGround, location, isBlocked);
   }
+  const coworkGate = data.roads.find(road => road.id === 'cowork-courtyard')?.points.at(-1);
   const spawnLocation = findLocation(data.locations, CONFIG.player.spawnLocationNr);
   const spawn = spawnLocation ? arrivalAt(spawnLocation) : { x: 0, z: 0 };
   const piers = createPierIndex(planWorldPiers(data, grid), (x, z) => heightAt(grid, x, z));
   const player = createPlayerController(physics, grid, spawn.x, spawn.z, isBlocked, piers);
+  const streetDetails = data.buildings.some(b => b.id === 'w1571749618')
+    ? await createMadeiraDetails(options.appBaseUrl ?? './', (x, z) => heightAt(grid, x, z), physics)
+      .catch(error => { console.warn('Street details unavailable', error); return null; })
+    : null;
+  if (streetDetails) scene.add(streetDetails.root);
+  const lifts = forts ? createFortLifts(physics, player, (x, z) => heightAt(grid, x, z)) : null;
+  if (forts && lifts) { scene.add(forts.scene, lifts.root); }
   const warn = (message: string): void => showHudWarning(hudContainer, message);
+  const theme = options.theme ?? null;
   const avatar = createBuilderAvatar(assetBase, warn);
   scene.add(avatar.object);
   const rig = createCameraRig(camera, physics, grid, player.collider, scene, data.buildings);
@@ -450,13 +520,30 @@ export async function createGame(
   const hudData = { ...data, locations: markedPlaces };
   /** False until the world stands: the menu stays shut while the intro covers the loading. */
   let ready = false;
+  // flx600 hook: FLX600's voice; ?flx=0 mutes him. canSpeak reads the story and menu later.
+  let flxCanSpeak = (): boolean => false;
+  const flx = createFlx({
+    search: typeof window === 'undefined' ? '' : window.location.search,
+    rng: ctx.rng('flx600'),
+    canSpeak: () => flxCanSpeak(),
+  });
   const hud = createHud(hudContainer, hudData, `${options.appBaseUrl ?? assetBase}credits.json`, {
     onSkipHour: () => {
       if (!cinematic) game.setTime(ctx.time.hours + 1);
     },
     // Esc belongs to the intro, the table and the lock-in while they run.
     menuBlocked: () =>
-      !ready || cinematic !== null || hudHidden || minigames.active || lockin.active,
+      !ready ||
+      cinematic !== null ||
+      hudHidden ||
+      minigames.active ||
+      lockin.active ||
+      taxi.active || // flow hook
+      wallet.active || // wallet hook
+      flat.active || // flat hook
+      talks.active || // talks hook
+      bench.active || // bench hook
+      howtoOpen(),
     settings: {
       quality: () => ctx.quality,
       setQuality: (quality) => game.setQuality(quality),
@@ -464,8 +551,25 @@ export async function createGame(
       setAutoQuality: (on) => game.setAutoQuality(on),
       sfxMuted: () => minigames.muted,
       setSfxMuted: (muted) => minigames.setMuted(muted),
+      ...(theme
+        ? {
+            music: () => theme.settings,
+            setMusic: (value: { on: boolean; volume: number }) => theme.setSettings(value),
+          }
+        : {}),
+      flxMuted: () => flx.muted, // flx600 hook
+      setFlxMuted: (muted) => flx.setMuted(muted),
+      routeLine: () => navigation.routeLine,
+      setRouteLine: (on) => {
+        navigation.routeLine = on;
+      },
     },
     stats: options.stats,
+    // The Games tab starts the antenna game's guided first run again.
+    onGuide: () => {
+      hud.closeMenu();
+      mesh.guide();
+    },
   });
   const npcs = createNpcSystem({
     scene,
@@ -478,12 +582,55 @@ export async function createGame(
       return location ? arrivalAt(location) : null;
     },
     nearestFree: (x, z) => nearestWalkable(grid, x, z, undefined, isBlocked),
+    // talks hook: Mapsky joins from src/talks, so npc/data.ts stays untouched.
+    defs: [...NPCS, MAPSKY_NPC],
     onError: warn,
     labelsHidden: () => ctx.labelsHidden === true,
     ownHint: false,
     // While a story beat plays the cast speaks: T opens no bubble (no hint shows either).
     canTalk: () => !story.scripted() && !hud.menuOpen,
+    // flx600 hook: his talk lines come with a reaction in the subtitles.
+    dialogFor: (def) =>
+      def.id === 'flx600'
+        ? flx.dialog(
+            (shot) => sayFlxReaction(shot),
+            () => nearFlx(),
+          )
+        : null,
   });
+  /** flx600 hook: a table tennis quip waiting for the table to close. */
+  let flxAfterTable: FlxShot | null = null;
+  /** flx600 hook: names of the figures within FLX.timing.presentM of FLX600. */
+  function nearFlx(): string[] {
+    const all = npcs.list();
+    const me = all.find((npc) => npc.id === 'flx600');
+    if (!me) return [];
+    return all
+      .filter((npc) => npc.id !== 'flx600' && npc.visible)
+      .map((npc) => ({ npc, d: Math.hypot(npc.x - me.x, npc.z - me.z) }))
+      .filter((item) => item.d <= FLX.timing.presentM)
+      .sort((p, q) => p.d - q.d)
+      .map((item) => NPCS.find((def) => def.id === item.npc.id)?.name ?? item.npc.id);
+  }
+  /** flx600 hook: counts his lines; a reaction still waiting when the next line comes is dropped. */
+  let flxLineNr = 0;
+  /** flx600 hook: the reaction to a talk line, in the subtitles after reactS. */
+  function sayFlxReaction(shot: FlxShot): void {
+    const nr = ++flxLineNr;
+    const { reaction } = shot;
+    if (!reaction) return;
+    flx.later(shot.reactS, () => {
+      if (nr === flxLineNr) story.arrival.say(reaction.by, reaction.text);
+    });
+  }
+  /** flx600 hook: an unprompted quip and its reaction in the subtitles. */
+  function sayFlx(shot: FlxShot | null): void {
+    if (!shot) return;
+    flx.later(shot.delayS, () => {
+      story.arrival.say(FLX.name, shot.line);
+      sayFlxReaction(shot);
+    });
+  }
   const passersby =
     options.passersby === false
       ? null
@@ -528,10 +675,40 @@ export async function createGame(
       return typeof at?.x === 'number' && typeof at.z === 'number' ? { x: at.x, z: at.z } : null;
     },
     dropPassenger: () => arrival.dropPassenger(),
+    // flow hook: after the move-in the scooter stays at the flat; the cowork is a taxi away.
+    park: () => {
+      if (vehicles.riding) vehicles.toggle();
+    },
     // Beats frame the speaker; look or move input hands the view straight back.
     guide: (pose) => rig.setGuide(pose),
     sightBlocked: (from, to) => physics.sightBlocked(from, to, SIGHT_MARGIN_M),
     labelsHidden: () => ctx.labelsHidden === true,
+    // Gigi's ride lines wait behind his turn calls (src/navigation).
+    rideVoice: (speaker, text) => navigation.rideLine(speaker, text),
+    // flow hook: the guard's leash shares that queue and puts "back on track" on the route, so
+    // the guard and the reroute agree on where the goal is.
+    guardVoice: (speaker, text) => navigation.storyLine(speaker, text),
+    respawnAt: (id, beforeM) => navigation.pointBefore(id, beforeM),
+    // flat hook: the sleep card and a reload on Sunday evening at the flat door.
+    act: (action) => flat.act(action), // flat hook
+    placePlayer: (x, z, yaw) => placeOnFoot(x, z, yaw),
+  });
+  // Route to the goal along the streets, the chevron and route line, Gigi calling the turns.
+  // Built before the shader warm-up, so its two programs link with the scene.
+  const navigation = createNavigation({
+    scene,
+    roads: data.roads,
+    places: markedPlaces,
+    pois: data.features.pois,
+    groundAt: (x, z, yHint) => physics.groundBelow(x, z, yHint, { reachM: 6 }),
+    say: (speaker, text, seconds) => story.sayFor(speaker, text, seconds),
+    speakingS: () => story.speakingS(),
+    // A prop, wall or building on the road centre at scooter height: routes go round it.
+    obstacleAt: (x, z) => physics.blockedAt(x, ctx.heightAt(x, z) + 0.65, z, 0.5),
+    random: (() => {
+      const rng = ctx.rng('navigation');
+      return () => rng.next();
+    })(),
   });
   const arrival = createArrivalTarget({
     scene,
@@ -550,6 +727,10 @@ export async function createGame(
       markersHidden = hidden;
       showMarkers();
     },
+    // wallet hook: the swap at the kiosk is booked at the handover (played or skipped).
+    onPlay: () => {
+      wallet.arrive('sunday');
+    },
     onError: warn,
   });
   // Table tennis at the cowork table; a first win fills the HUD shelf (src/minigames).
@@ -561,8 +742,15 @@ export async function createGame(
       return asTablePose(root?.userData.tableTennis);
     },
     award: (id) => shelf.award(id),
-    // Any finished match counts for "Play a match", won or lost.
-    onMatchEnd: () => story.complete('play-match'),
+    // flow hook: while "Beat Pablo once" runs, the table plays the welcome match; only a win
+    // ends it (after three losses BrainOrb's agent LGTM wins it for you). syncStory completes
+    // the objective once the table is closed, so Pablo's lines are not under the overlay.
+    welcome: () =>
+      story.objective()?.id === 'play-match' && !shelf.owned().includes(PINGPONG_REWARD),
+    onMatchEnd: (won) => {
+      // flx600 hook: the table's overlay covers the subtitles; he speaks once the player leaves.
+      flxAfterTable = flx.moment(won ? 'tt-win' : 'tt-loss', { near: nearFlx() }) ?? flxAfterTable;
+    },
     // Pablo's farewell after Esc goes to the subtitles, the prompt line keeps the E hint.
     say: (speaker, text) => story.arrival.say(speaker, text),
   });
@@ -571,8 +759,42 @@ export async function createGame(
     container: hudContainer,
     award: (id) => shelf.award(id),
     setTime: (hours) => game.setTime(hours),
+    // flx600 hook: his line and its answer join the room's lines.
+    moment: (id) => {
+      const shot = flx.moment(id as Parameters<Flx['moment']>[0], { channel: 'lockin' });
+      if (!shot) return null;
+      const said = [{ speaker: FLX.name, text: shot.line }];
+      return shot.reaction ? [...said, { speaker: shot.reaction.by, text: shot.reaction.text }] : said;
+    },
+  });
+  // talks hook: E near Mapsky in the courtyard opens his pitch, then his talk (src/talks).
+  const talks = createTalks({
+    container: hudContainer,
+    mapskyAt: () => {
+      const at = npcs.list().find((npc) => npc.id === MAPSKY_NPC.id);
+      return at?.visible ? { x: at.x, z: at.z } : null;
+    },
+    setLines: (id, lines) => npcs.setLines(id, lines),
+    blocked: () => story.scripted() || hud.menuOpen,
+    // flow hook: the money talk belongs to week 2; week 1 offers only the pitch.
+    allow: (id) => id !== 'money',
+  });
+  /** ?talk=pitch|money opens that talk on the first free frame. */
+  let pendingTalk = talkParam(window.location.search); // talks hook
+  // bench hook: Bench Day at the cowork's hacker corner (src/bench); ?bench=0 leaves it out.
+  const bench = createBench({
+    container: hudContainer,
+    say: (speaker, text) => story.arrival.say(speaker, text),
+    blocked: () => cinematic !== null || minigames.active || lockin.active || talks.active || hud.menuOpen,
   });
   // mesh hook: antennas, strings and the Bay channel (src/mesh); ?mesh=0 leaves it out.
+  /** flow hook: the mesh's Bay channel chip, feed and prompt stay quiet until the radio is won. */
+  let meshQuiet = true;
+  /**
+   * flow hook: the antenna game's card, guided run and keys wait for free time (after the
+   * lock-in), so its run never takes the goal chip from the story's next step.
+   */
+  let meshHeld = true;
   const mesh = createMesh({
     grid,
     buildings: data.buildings,
@@ -581,14 +803,237 @@ export async function createGame(
     riding: () => vehicles.riding,
     scooterM: () => vehicles.nearestScooterM(),
     trailerPose: () => vehicles.towPose(),
-    muted: () => minigames.muted,
-    blocked: () => cinematic !== null || minigames.active || lockin.active || hud.menuOpen,
+    // Every mesh sound asks muted() just before it plays: the theme dips under it.
+    muted: () => {
+      const off = minigames.muted;
+      if (!off) theme?.sfx();
+      return off;
+    },
+    blocked: () =>
+      cinematic !== null ||
+      minigames.active ||
+      lockin.active ||
+      talks.active ||
+      bench.active || // bench hook
+      taxi.active || // flow hook
+      wallet.active || // wallet hook
+      meshHeld || // flow hook: no card, tour or keys before free time
+      hud.menuOpen ||
+      howtoOpen(),
+    // The antenna how-to card waits until no story beat speaks.
+    quiet: () => !story.scripted(),
     hidden: () => cinematic !== null,
     viewForward: () => rig.forward(),
+    // The aim shot: the camera steps aside so the preview line is on screen (round 25).
+    frame: (pose) => rig.setGuide(pose),
+    // flx600 hook: his line and its answer in the Bay channel feed.
+    onMoment: (id, sayAt) => {
+      const shot = flx.moment(id as Parameters<Flx['moment']>[0], { channel: 'feed' });
+      if (!shot) return;
+      // One entry pair: the plant's own lines (gm, on air) never land between quip and answer.
+      const { reaction } = shot;
+      sayAt(shot.delayS, [
+        { who: FLX.name, hops: null, text: shot.line },
+        ...(reaction ? [{ who: reaction.by, hops: null, text: reaction.text }] : []),
+      ]);
+    },
   });
+  // flow hook: the taxi (src/taxi) between places the player knows; P or E at a rank sign.
+  const taxi = createTaxi({
+    scene,
+    container: hudContainer,
+    roads: data.roads,
+    heightAt: ctx.heightAt,
+    places: data.locations.map((location) => ({
+      nr: location.nr,
+      name: location.name,
+      ...arrivalAt(location),
+    })),
+    goal: () => {
+      const goal = story.objective();
+      if (!goal || typeof goal.x !== 'number' || typeof goal.z !== 'number') return null;
+      const target = OBJECTIVES.find((def) => def.id === goal.id)?.target;
+      const nr = target?.kind === 'location' ? target.nr : null;
+      return { nr, name: goal.label, x: goal.x, z: goal.z };
+    },
+    unlocked: () => story.passed('ride-to-flat'),
+    blocked: () =>
+      cinematic !== null ||
+      minigames.active ||
+      lockin.active ||
+      talks.active ||
+      bench.active || // bench hook
+      wallet.active || // wallet hook
+      flat.active || // flat hook
+      hud.menuOpen ||
+      howtoOpen() ||
+      story.scripted(),
+    riding: () => vehicles.riding,
+    place: (x, z, yaw) => {
+      if (vehicles.riding || !player.teleport(x, z)) return false;
+      rig.setView({ yaw });
+      navigation.jumped();
+      return true;
+    },
+    addMinutes: (minutes) => game.setTime(ctx.time.hours + minutes / 60),
+    say: (speaker, text) => story.arrival.say(speaker, text),
+    notice: (text) => story.arrival.hint(text, 3.5),
+    // flow hook: pull up and drive off along the navigation's scooter streets.
+    route: (from, to) => findRoute(navigation.graph, { from, to, mode: 'ride' })?.points ?? null,
+    // taxi talk hook: CONVINCE! before the first ride, then fares in sats from the wallet.
+    fareSats: PRICES.taxiBay.value,
+    feeSats: PRICES.lightningFee.value,
+    pay: (sats) => wallet.pay('taxi', sats),
+    howto: (done) => {
+      if (!howtoNeeded('convince')) return false;
+      return openHowtoCard('convince', { container: hudContainer, onClose: () => done() });
+    },
+    toast: (title, note) => story.toast(title, note),
+  });
+  /** ?talk=1 opens CONVINCE! on the first free frame (taxi talk hook). */
+  let pendingConvince = new URLSearchParams(window.location.search).get('talk') === '1';
+  // wallet hook: the euro and sats strip and the swap overlay (src/wallet); ?wallet=1 shows the
+  // strip, ?swap=kiosk|phone opens the swap on the first free frame.
+  const wallet = createWallet({
+    container: hudContainer,
+    search: window.location.search,
+    // flat hook: the day card counts by the story's day.
+    day: () => story.day(),
+    blocked: () =>
+      cinematic !== null ||
+      minigames.active ||
+      lockin.active ||
+      talks.active ||
+      bench.active ||
+      taxi.active || // flow hook
+      hud.menuOpen ||
+      howtoOpen(),
+  });
+  /** flat hook: put the player on foot at (x, z), the camera at yaw. */
+  function placeOnFoot(x: number, z: number, yaw: number): void {
+    if (vehicles.riding) vehicles.toggle();
+    if (!player.teleport(x, z)) return;
+    rig.setView({ yaw });
+    navigation.jumped();
+  }
+  const handAt = new Vector3(); // flat hook
+  // flat hook: CATCH! at the door, the dinner table and the sleep card (src/flat).
+  const flat = createFlat({
+    scene,
+    container: hudContainer,
+    door: story.door,
+    heightAt: ctx.heightAt,
+    objective: () => story.objective()?.id ?? null,
+    blocked: () =>
+      cinematic !== null ||
+      vehicles.riding ||
+      story.scripted() ||
+      minigames.active ||
+      taxi.active || // flow hook
+      wallet.active || // wallet hook
+      hud.menuOpen ||
+      howtoOpen(),
+    day: () => story.day(),
+    tally: (day) => dayTally(wallet.state, day),
+    setTime: (hours) => game.setTime(hours),
+    placePlayer: (x, z, yaw) => placeOnFoot(x, z, yaw),
+    hand: () => {
+      const at = subject();
+      handAt.set(at.x, at.y + 1.05, at.z).project(camera);
+      if (handAt.z > 1) return null;
+      const box = hudContainer.getBoundingClientRect();
+      return { x: ((handAt.x + 1) / 2) * box.width, y: ((1 - handAt.y) / 2) * box.height };
+    },
+    say: (speaker, text) => story.arrival.say(speaker, text),
+    caught: () => {
+      story.complete('catch-key');
+    },
+  });
+  /** flow hook: Backspace takes "back on track" while the story offers it. */
+  let respawnQueued = false;
+  const onRespawnKey = (event: KeyboardEvent): void => {
+    if (event.code === GUARD.respawnKey && !event.repeat && story.lost()) respawnQueued = true;
+  };
+  window.addEventListener('keydown', onRespawnKey);
+  /** flow hook: the leash's camera turn: yaw target, seconds left; look input cancels it. */
+  let turn: { yaw: number; leftS: number } | null = null;
+  let lookIdleS = 0;
+  let storySyncS = 0;
+  /** flow hook: progress made elsewhere (or before a reload) ends the matching objective. */
+  function syncStory(dt: number): void {
+    storySyncS -= dt;
+    if (storySyncS > 0) return;
+    storySyncS = 0.5;
+    const goal = story.objective()?.id;
+    const owned = shelf.owned();
+    if (goal === 'play-match' && owned.includes(PINGPONG_REWARD) && !minigames.active) {
+      story.complete('play-match');
+    }
+    if (goal === 'hear-pitch') {
+      const { save } = talks.debug.state();
+      if (save.seen.pitch || save.skipped.pitch) story.complete('hear-pitch');
+    }
+    if (goal === 'lock-in' && owned.includes(LOCKIN_REWARD)) story.complete('lock-in');
+    if (story.passed('ride-to-flat')) taxi.know(3);
+    if (story.passed('go-to-cowork')) taxi.know(2);
+  }
+  /** flow hook: "back on track" and the leash's gentle camera turn. */
+  function updateGuard(dt: number, looking: boolean): void {
+    const lost = story.lost();
+    if (respawnQueued && lost) {
+      // The camera yaw looks along the route (forward = -sin, -cos); the scooter faces it too,
+      // so "back on track" never lands the rider facing the way he came.
+      const heading = headingAlongView(lost.yaw);
+      const moved = vehicles.riding
+        ? vehicles.teleportRider(lost.x, lost.z, heading)
+        : player.teleport(lost.x, lost.z);
+      if (moved) {
+        rig.setView({ yaw: lost.yaw });
+        story.respawned();
+        navigation.jumped();
+      }
+    }
+    respawnQueued = false;
+    lookIdleS = looking ? 0 : lookIdleS + dt;
+    const at = story.takeTurn();
+    if (at && !vehicles.riding) {
+      const from = subject();
+      turn = { yaw: Math.atan2(-(at.x - from.x), -(at.z - from.z)), leftS: GUARD.turnS };
+    }
+    if (!turn) return;
+    if (looking || vehicles.riding) {
+      turn = null;
+      return;
+    }
+    if (lookIdleS < GUARD.calmS) return;
+    rig.yaw = easeYaw(rig.yaw, turn.yaw, Math.min(dt / Math.max(turn.leftS, dt), 1));
+    turn.leftS -= dt;
+    if (turn.leftS <= 0) turn = null;
+  }
+  // WEB5 FM on the scooter and the theme under the menu; no music on foot (src/audio).
+  const radio = theme ? createRadio(hudContainer, theme, safeStorage()) : null;
+  /** Someone speaks on screen: a subtitle of the story, an NPC line, a fresh feed line. */
+  function speaking(): boolean {
+    if (npcs.speaking()) return true;
+    return (
+      hudContainer.querySelector('.hud-say:not([hidden]), .mesh-feed-line:not(.is-old)') !== null
+    );
+  }
+  function updateRadio(dt: number): void {
+    radio?.update(dt, {
+      riding: vehicles.riding,
+      menuOpen: hud.menuOpen,
+      cinematic: cinematic !== null,
+      speech: speaking(),
+      scene: minigames.active || lockin.active,
+    });
+  }
+  flxCanSpeak = () => cinematic === null && !story.scripted() && !hud.menuOpen; // flx600 hook
   if (options.photo) rig.setPhoto(options.photo);
   const viewDirection = new Vector3();
   let cinematic: CinematicControl | null = null;
+  /** A how-to card closed with play: replay the E that opened it next frame. */
+  let howtoReplay = false;
   /** Location markers stay off after the intro until the player rides off. */
   let markersHidden = false;
   let hudHidden = false;
@@ -892,6 +1337,21 @@ export async function createGame(
     return rebuilding;
   }
 
+  /** The story's objective for the HUD, with the route's distance, next turn and aim. */
+  function routedObjective(): HudState['objective'] {
+    const objective = story.objective();
+    if (!objective) return null;
+    const chip = navigation.chip();
+    if (!chip) return objective;
+    return {
+      ...objective,
+      distanceM: chip.remainingM,
+      next: chip.next,
+      nextKind: chip.kind,
+      aim: chip.aim,
+    };
+  }
+
   function frame(now: number): void {
     if (!running) return;
     const rawDt = (now - last) / 1000;
@@ -905,26 +1365,81 @@ export async function createGame(
       return;
     }
 
-    if (hud.menuOpen) {
-      // The menu pauses the island: the last view stays, keys and time stand still.
+    if (hud.menuOpen || howtoOpen()) {
+      // The menu and a how-to card pause the island: the last view stays, keys and time stand still.
       input.consume();
       vehicles.setKeysEnabled(false);
       post.render(0);
+      updateRadio(dt);
       requestAnimationFrame(frame);
       return;
     }
 
-    const raw = input.consume();
+    let raw = input.consume();
+    if (howtoReplay) {
+      // A how-to card closed with play: the E that opened it reaches its game now.
+      raw = { ...raw, interact: true };
+      howtoReplay = false;
+    }
+    if (
+      raw.interact &&
+      !cinematic &&
+      !minigames.active &&
+      !lockin.active &&
+      !talks.active &&
+      !wallet.active && // wallet hook: E belongs to the swap overlay
+      !vehicles.riding
+    ) {
+      // Before the first play of a game its how-to card: E opens the card, the card the game.
+      // flow hook: no card at the table while a story beat plays (Pablo asks first).
+      const gated =
+        minigames.prompt() === PINGPONG_PROMPT && !story.scripted()
+          ? 'pingpong'
+          : lockin.prompt() === LOCKIN_PROMPT
+            ? 'lockin'
+            : bench.prompt() !== null
+              ? 'bench' // bench hook
+              : null;
+      if (gated && howtoNeeded(gated)) {
+        openHowtoCard(gated, {
+          container: hudContainer,
+          onClose: (choice) => {
+            howtoReplay = choice !== 'close';
+          },
+        });
+        raw = { ...raw, interact: false };
+      }
+    }
+    // talks hook: ?talk= waits for the first frame without the intro.
+    if (pendingConvince && !cinematic && !story.scripted()) {
+      pendingConvince = !taxi.debug.talk(); // flow hook: taxi talk
+    }
+    if (pendingTalk && !cinematic) {
+      talks.debug.start(pendingTalk);
+      pendingTalk = null;
+    }
+    // flow hook: no table prompt and no E at the table while a story beat plays (Pablo asks first).
+    const storyInteract = raw.interact && (minigames.active || !story.scripted());
     const busy =
       !cinematic &&
-      (minigames.update(dt, subject(), raw.interact, vehicles.riding, vehicles.nearestScooterM()) ||
-        lockin.update(dt, subject(), raw.interact, vehicles.riding));
+      // bench hook: first, so its crawl keeps ticking while a match is played.
+      (        bench.update(dt, subject(), raw.interact, vehicles.riding) ||
+        flat.update(dt, raw.interact) || // flat hook
+        wallet.update(dt, raw.interact) || // wallet hook
+        taxi.update(dt, subject(), raw.interact) || // flow hook
+        minigames.update(dt, subject(), storyInteract, vehicles.riding, vehicles.nearestScooterM()) ||
+        lockin.update(dt, subject(), raw.interact, vehicles.riding) ||
+        talks.update(dt, subject(), raw.interact, vehicles.riding)); // talks hook
     // The shelf toast and badge would cover the lock-in and its Friday show; hold them.
-    shelf.setHeld(lockin.active);
-    const state = cinematic || busy ? IDLE_INPUT : raw;
+    shelf.setHeld(lockin.active || talks.active); // talks hook
+    // flat hook: E at the bed ends Sunday; it never mounts the scooter parked at the door.
+    const used = !cinematic && !busy && raw.interact && !vehicles.riding && story.use();
+    const state = cinematic || busy || used ? IDLE_INPUT : raw;
     vehicles.setKeysEnabled(!cinematic && !busy);
     rig.applyInput(state.lookX, state.lookY, state.zoom);
-    if (state.interact) vehicles.toggle();
+    const liftAvailable = !vehicles.riding && !cinematic && !busy && lifts?.prompt();
+    const onLift = lifts?.update(dt, !!liftAvailable && state.interact);
+    if (state.interact && !liftAvailable && !onLift) vehicles.toggle();
     const forward = rig.forward();
     const moveX = forward.x * state.moveY - forward.z * state.moveX;
     const moveZ = forward.z * state.moveY + forward.x * state.moveX;
@@ -932,7 +1447,7 @@ export async function createGame(
     if (dt > 0) {
       if (vehicles.riding) {
         vehicles.drive(dt, { throttle: state.moveY, steer: state.moveX, boost: state.sprint });
-      } else {
+      } else if (!onLift) {
         player.update(dt, { x: moveX / length, z: moveZ / length, sprint: state.sprint });
       }
       physics.step(dt);
@@ -943,15 +1458,62 @@ export async function createGame(
     avatar.update(dt, { ...subject() });
     vehicles.update(dt, rig, state.lookX !== 0 || state.lookY !== 0);
     npcs.update(dt, subject());
+    flx.update(dt); // flx600 hook
+    if (flxAfterTable && !minigames.active) {
+      sayFlx(flxAfterTable);
+      flxAfterTable = null;
+    }
     passersby?.update(dt);
     arrival.update(dt, subject());
-    story.update(dt, { ...subject(), riding: vehicles.riding, cinematic: cinematic !== null });
+    story.update(dt, {
+      ...subject(),
+      riding: vehicles.riding,
+      cinematic: cinematic !== null,
+      throttle: state.moveY, // flow hook
+    });
+    // flow hook: one goal at a time; the Bay channel chip and feed wait for the radio (Pablo).
+    meshQuiet = !story.passed('play-match');
+    meshHeld = !story.passed('lock-in');
+    for (const node of hudContainer.querySelectorAll<HTMLElement>('.mesh-chip, .mesh-feed')) {
+      node.style.display = meshQuiet ? 'none' : '';
+    }
+    const goal = story.objective();
+    // Ride through the SEC gate. The story marker is deeper inside, beyond the house wall.
+    const gate = goal?.id === 'go-to-cowork' ? coworkGate : null;
+    const mover = subject();
+    navigation.update(dt, {
+      x: mover.x,
+      y: mover.y,
+      z: mover.z,
+      heading: mover.heading,
+      speed: mover.speed,
+      riding: vehicles.riding,
+      // No route while the intro stages the scooter: the first one is planned from the pose the
+      // player gets at the handover, so Gigi never opens with "the goal is behind us".
+      goal:
+        cinematic === null && goal && typeof goal.x === 'number' && typeof goal.z === 'number'
+          ? { id: goal.id, label: goal.label, x: gate?.[0] ?? goal.x, z: gate?.[1] ?? goal.z }
+          : null,
+      // Gigi talks only from a trailer that hangs behind the ridden scooter (hitched, not parked).
+      gigiAboard:
+        cinematic === null &&
+        story.state().gigiInTrailer &&
+        vehicles.towPose()?.hitched === true,
+      visible: cinematic === null && !story.scripted() && !hudHidden,
+      daylight: ctx.env.daylight,
+    });
+    if (!cinematic) {
+      syncStory(dt); // flow hook
+      updateGuard(dt, raw.lookX !== 0 || raw.lookY !== 0); // flow hook
+    }
     mesh.update(dt, subject()); // mesh hook
+    updateRadio(dt);
     const followed = subject();
     const shift = vehicles.viewOffset();
     rig.update(dt, { x: followed.x + shift.x, y: followed.y + shift.y, z: followed.z + shift.z });
     if (cinematic?.camera) followCinematic(cinematic.camera);
     updateFocus();
+    river?.update(dt);
     for (const layer of layers) layer.update?.(dt, ctx);
 
     if (lateMaterials?.update()) lateMaterials = null;
@@ -969,16 +1531,25 @@ export async function createGame(
       seaLevel: data.meta.sea_level_m,
       vehicleKmh: vehicleHud.kmh,
       // One prompt line: what E does here, then whom T talks to (nobody while a beat plays).
-      prompt: joinHints(
+      // wallet hook: the swap overlay has its own keys; no world prompt under it.
+      // flat hook: CATCH! and the sleep card show their own keys.
+      prompt: wallet.active || flat.active ? null : joinHints( // flat hook
         // mesh hook: last, so it never takes the line from the scooter or the story.
-        minigames.prompt() ??
+        (story.scripted() ? null : minigames.prompt()) ?? // flow hook
           lockin.prompt() ??
+          talks.prompt() ?? // talks hook
+          bench.prompt() ?? // bench hook
+          story.usePrompt() ?? // flat hook: "E: go to bed" before "E: ride"
+          taxi.prompt() ?? // flow hook
+          (!vehicles.riding ? lifts?.prompt() : null) ??
           vehicleHud.prompt ??
           story.prompt() ??
-          mesh.prompt(),
+          (meshHeld ? null : mesh.prompt()), // flow hook
         story.talkHint(npcs.hint()),
       ),
-      objective: story.objective(),
+      // The antenna game's guided run points the goal chip at its step first.
+      // flat hook: while a beat plays the chip already shows the next step (never empty).
+      objective: (meshHeld ? null : mesh.objective()) ?? routedObjective() ?? story.upcoming(),
       heading: rig.forward(),
     });
     requestAnimationFrame(frame);
@@ -1025,6 +1596,13 @@ export async function createGame(
     pingpong: minigames.debug,
     lockin: lockin.debug,
     mesh: mesh.debug, // mesh hook
+    talks: talks.debug, // talks hook
+    flx, // flx600 hook
+    bench: bench.debug, // bench hook
+    navigation,
+    taxi: taxi.debug, // flow hook
+    wallet: wallet.debug, // wallet hook
+    flat: flat.debug, // flat hook
     cinematicHost: () => cinematicHost,
     distanceStats,
     getState(): GameState {
@@ -1126,17 +1704,37 @@ export async function createGame(
       post.dispose();
       input.dispose();
       arrival.dispose();
+      navigation.dispose();
       story.dispose();
       npcs.dispose();
+      radio?.dispose();
       passersby?.dispose();
       minigames.dispose();
       lockin.dispose();
+      talks.dispose(); // talks hook
+      taxi.dispose(); // flow hook
+      wallet.dispose(); // wallet hook
+      flat.dispose(); // flat hook
+      window.removeEventListener('keydown', onRespawnKey); // flow hook
       mesh.dispose(); // mesh hook
+      bench.dispose(); // bench hook
       shelf.dispose();
       hud.dispose();
       vehicles.dispose();
       avatar.dispose();
       player.dispose();
+      river?.dispose();
+      streetDetails?.dispose();
+      lifts?.dispose();
+      for (const art of [coast, forts]) art?.scene.traverse(node => {
+        const mesh = node as Mesh;
+        if (!mesh.isMesh) return;
+        mesh.geometry.dispose();
+        for (const material of [mesh.material].flat()) {
+          (material as import('three').MeshStandardMaterial).map?.dispose();
+          material.dispose();
+        }
+      });
       physics.dispose();
       textures.dispose();
       renderer.dispose();

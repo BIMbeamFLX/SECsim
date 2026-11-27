@@ -146,6 +146,16 @@ export function buildBridge(
       0,
       (direction * (plan.line[seg + 1][1] - plan.line[seg][1])) / length,
     ];
+    // A shallow bearing spans the joint between independently triangulated decks.
+    // Give it a small overlap on each side so an exact seam ray also finds the roadway.
+    if (plan.road.channelBridge && !(i === 0 ? plan.startOpen : plan.endOpen)) {
+      const edge = (side: number, along: number): Vec3 => {
+        const p = at(i, side * profile.half, -0.018);
+        return [p[0] + facing[0] * along, p[1], p[2] + facing[2] * along];
+      };
+      builder.quadFacing(edge(-1, -0.14), edge(1, -0.14), edge(1, 0.14), edge(-1, 0.14),
+        UP, ROADWAY);
+    }
     const d = -profile.depth;
     builder.quadFacing(at(i, outer, d), at(i, -outer, d), at(i, -outer, 0), at(i, outer, 0),
       facing, CONCRETE_SHADE);

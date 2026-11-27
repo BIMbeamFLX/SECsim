@@ -20,6 +20,7 @@ import {
   type Point3,
   type ShotStage,
   type ShotSubject,
+  doorOffset,
   storyShot,
   type WallSpot,
 } from '../src/objectives/logic';
@@ -35,6 +36,8 @@ const SPEAKERS: Readonly<Record<string, ShotSubject>> = {
   PABLO: 'pablo',
 };
 const HEAD_M = 1.6;
+/** The Lido (place 9), where Monday starts. */
+const LIDO = { x: 320, z: 640 };
 
 /** A camera at a story shot, as the rig shows it once the blend is done. */
 function shotCamera(eye: Point3, look: Point3): PerspectiveCamera {
@@ -80,7 +83,8 @@ function storyWorld(arrival: GroundPoint) {
       toast: () => undefined,
       setCompact: () => undefined,
     },
-    arrivalOf: (nr) => (nr === 3 ? arrival : nr === 2 ? { x: 174, z: 733 } : null),
+    arrivalOf: (nr) =>
+      nr === 3 ? arrival : nr === 2 ? { x: 174, z: 733 } : nr === 9 ? LIDO : null,
     spot: () => ({ x: 178, z: 728 }),
     dropPassenger: () => ({ x: arrival.x + 1.3, z: arrival.z }),
     door: { spot: door, open: () => undefined },
@@ -97,7 +101,7 @@ function storyWorld(arrival: GroundPoint) {
     door: { ...door, y: 40 },
     player: { x: 0, z: 0 },
   };
-  return { ports, where, said, clock, stage };
+  return { ports, where, said, clock, stage, door };
 }
 
 /**
@@ -130,7 +134,20 @@ function checkSpeakersInFrame(arrival: GroundPoint): number {
       .toBe(true);
     checked += 1;
   };
-  for (let t = 0; t < 25; t += dt) step(arrival);
+  // Sunday at the flat: the door, CATCH! (the game ends it), move-in, dinner, the bed.
+  for (let t = 0; t < 5; t += dt) step(arrival);
+  expect(story.state().objective).toBe('catch-key');
+  expect(story.complete('catch-key')).toBe(true);
+  for (let t = 0; t < 16; t += dt) step(arrival);
+  expect(story.state().objective).toBe('dinner');
+  const table = doorOffset(world.door, STORY.tableFrontM, STORY.tableSideM);
+  for (let t = 0; t < 16; t += dt) step(table);
+  expect(story.state().objective).toBe('sleep');
+  step(doorOffset(world.door, 1.2));
+  expect(story.use()).toBe(true);
+  for (let t = 0; t < 8; t += dt) step(doorOffset(world.door, 4));
+  expect(story.state().objective).toBe('walk-lido');
+  for (let t = 0; t < 6; t += dt) step(LIDO);
   expect(story.state().objective).toBe('go-to-cowork');
   const cowork = { x: 172, z: 737 };
   for (let t = 0; t < 20; t += dt) step(cowork);
@@ -176,6 +193,8 @@ describe('story shots', () => {
     for (const beat of BEATS) {
       const lines = beat.steps.filter((step) => step.text !== undefined);
       const last = lines.at(-1);
+      // A beat without lines (the sleep card) holds no speaker.
+      if (!last) continue;
       const free = beat.steps.find((step) => step.look === 'free')?.atS ?? beat.endS;
       expect(last && last.atS + lineSeconds(last.text ?? ''), beat.id).toBeLessThanOrEqual(free);
       for (const step of lines) {

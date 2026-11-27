@@ -27,6 +27,7 @@ import {
   wallOf,
 } from './engine';
 import { HELP, type Line, SHOW, T } from './rooms/w1';
+import { W1_WORDS } from './rooms/w1.words'; // flow hook
 import {
   advanceShow,
   createShow,
@@ -171,6 +172,12 @@ export interface LockinOptions {
   award(id: string): boolean;
   /** Set the sky's time of day, hours. */
   setTime(hours: number): void;
+  /**
+   * flx600 hook: a moment of the room or the show ('lockin-box', 'lockin-key', 'lockin-ledger',
+   * 'lockin-coins', 'show-glitch', 'show-extra', 'show-question'); the lines returned are added
+   * after the room's own, so FLX600 never cuts into an instruction.
+   */
+  moment?(id: string): Line[] | null;
 }
 
 /** Snapshot for the debug API. */
@@ -311,6 +318,18 @@ export function createLockin(options: LockinOptions): Lockin {
     if (step.changed) log.push(action);
     if (log.length > MAX_LOG) log = log.slice(-MAX_LOG);
     lines = step.lines;
+    // flx600 hook: the box opening and each solved lamp are FLX600's cue.
+    const cues: string[] = [];
+    if (!before.box && room.box) cues.push('lockin-box');
+    for (const p of ['key', 'ledger', 'coins'] as const) {
+      if (before.solved[p] === null && room.solved[p] !== null) cues.push(`lockin-${p}`);
+    }
+    // flow hook: week 1 names the words the intro only showed (rooms/w1.words.ts).
+    for (const p of PUZZLES) {
+      if (before.solved[p] !== null || room.solved[p] === null) continue;
+      lines = [...lines, ...(W1_WORDS[p] ?? [])];
+    }
+    for (const cue of cues) lines = [...lines, ...(options.moment?.(cue) ?? [])];
     const lit = (s: RoomState): number => PUZZLES.filter((p) => s.solved[p] !== null).length;
     // Any progress the rules can read restarts the three quiet minutes before Shadrach's toast.
     if (lit(room) !== lit(before) || stateKey(room) !== stateKey(before)) calmS = 0;
@@ -376,6 +395,11 @@ export function createLockin(options: LockinOptions): Lockin {
       return;
     }
     if (next.step === 'result' && show.step !== 'result') said = [...said, ...SHOW.handover];
+    // flx600 hook: the glitch, the second glitch and the question are FLX600's cue.
+    const cue = { glitch: 'show-glitch', extra: 'show-extra', question: 'show-question' } as const;
+    if (next.step !== show.step && next.step in cue) {
+      said = [...said, ...(options.moment?.(cue[next.step as keyof typeof cue]) ?? [])];
+    }
     show = next;
     dirty = true;
   }

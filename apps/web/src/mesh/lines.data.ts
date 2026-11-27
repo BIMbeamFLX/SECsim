@@ -184,6 +184,13 @@ export const LINES = {
         'Too far. Line of sight, not line of hope.',
       ],
     },
+    horizon: {
+      sign: 'The Earth.',
+      say: [
+        'The planet is in the way. Round, as advertised. Go higher.',
+        "BitBlitBoi: \"It is not the antenna. It is never the antenna. ... It was the antenna.\" And if it was the horizon, no antenna would have helped.",
+      ],
+    },
     skim: {
       sign: null,
       say: [
@@ -244,20 +251,27 @@ export const LINES = {
     refilled: 'The crate is full again. Nobody asks how.',
     trailerRefilled: 'Trailer crate refilled at the cowork.',
     capped: 'That is a lot of antennas. The bay is full. Pick one up first.',
-    placeOnAir: '{place} is on air. Number go up.',
+    placeOnAir: '{place} is on air. NGU.',
     placeLost: '{place} went dark. Number go sideways.',
     gatewayAnswered: 'The cowork antenna has talked to itself for weeks. Now somebody answers.',
     numbers: '{node}: {distance} m, elbow room {clearance}',
   },
   chip: {
-    progress: '{channel}: {onAir} of {places} on air · {nodes} · par {par}',
+    progress: '{channel}: {onAir} of {places} places on air · {nodes} · par {par}',
     done: '{channel}: on air · {nodes} · par {par}',
     carrying: 'carrying 1',
     /** The next step under the chip; the chip opens the survey card. */
     next: {
-      crate: 'Next: an antenna from the crate in the cowork courtyard',
-      aim: 'Next: carry it somewhere high, hold Q',
-      places: 'Next: {places} still dark · Tab: survey card',
+      crate: 'Next: walk to the antenna crate in the cowork courtyard',
+      take: 'Next: press E, take an antenna',
+      aim: 'Next: hold Q to aim. Higher sees further: stand below a diamond on a roof',
+      aimPerch: 'Next: hold Q to aim at the {perch}',
+      good: 'Orange: they see each other. Let go of Q to plant',
+      shaky: 'Yellow: shaky, but it works. Let go of Q, or go higher',
+      blocked: 'Red: something blocks, the sign says what. Move, or R for a taller mast',
+      surveying: 'Just looking. E at the crate gets an antenna to plant',
+      flipped: 'Next: R turns it the right way up',
+      places: 'Next: {places} still dark. Take another antenna, plant it where an orange line reaches',
       free: 'Free build · Tab: survey card',
     },
   },
@@ -326,7 +340,7 @@ export const LINES = {
   },
   /** Hulls that carry a node on the water (mesh/boats.ts); the ship's name is not final. */
   hulls: {
-    'pirate-ship': { name: 'The Jolly Router', note: 'Tallest mast in the fleet, and already moored in the harbour.' },
+    'pirate-ship': { name: "Zarco's Drift", note: 'Tallest mast in the fleet, and already moored in the harbour.' },
     sail: { name: 'Charter sloop', note: 'A good mast for its size, but a sailing boat hates to sit still.' },
     motor: { name: 'Motor cruiser', note: 'Fast and thirsty: it gets there first and cannot stay long.' },
     fishing: { name: 'Fishing boat', note: 'The cheapest node on the water, with the shortest reach.' },

@@ -18,7 +18,7 @@ export interface ArrivalWorldHost extends WorldHost {
   readonly handoverTarget: HandoverTarget;
 }
 
-/** True if the host can take the arrival handover (trailer, goal, Gigi). */
+/** True if the host can take the arrival handover (scooter, trailer, goal). */
 export function isArrivalHost(host: WorldHost): host is ArrivalWorldHost {
   const candidate = host as Partial<ArrivalWorldHost>;
   return candidate.data !== undefined && candidate.handoverTarget !== undefined;
@@ -62,7 +62,7 @@ export function arrivalHooks(): HandoverHooks {
       const plan = arrivalPlan(host);
       if (!plan || !isArrivalHost(host)) return false;
       const target = host.handoverTarget;
-      // On a natural end the intro overlay shows the hint and Gigi's line itself.
+      // On a natural end the intro overlay shows the hint itself.
       const quiet: HandoverTarget = { ...target, showHint: () => {}, say: () => {} };
       try {
         startPlay(skipped ? target : quiet, plan);

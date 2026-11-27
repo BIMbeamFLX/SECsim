@@ -219,7 +219,8 @@ describe('intro shot list', () => {
     expect(last.letterbox).toBe(false);
     const staged = timeline.shots.find((s) => s.stageRider) as TimedShot;
     expect(staged.startS).toBeLessThan(last.startS);
-    expect(INTRO_HANDOVER.heading).toBeCloseTo(-Math.PI / 2);
+    // Westwards along the seafront, towards the flat in the old town.
+    expect(Math.sin(INTRO_HANDOVER.heading)).toBeLessThan(-0.95);
   });
 
   it('ends the shot before the handover on the follow camera pose', () => {
@@ -227,8 +228,13 @@ describe('intro shot list', () => {
     const track = before.camera;
     expect(track?.kind).toBe('keys');
     const pose = evaluateTrack(track!, before.durationS, before.durationS);
-    expect(pose.position.x - pose.look.x).toBeGreaterThan(5);
-    expect(Math.abs(pose.position.z - INTRO_HANDOVER.z)).toBeLessThan(1);
+    // Straight behind the scooter: along the back of its heading, not beside it.
+    const backX = -Math.sin(INTRO_HANDOVER.heading);
+    const backZ = -Math.cos(INTRO_HANDOVER.heading);
+    const dx = pose.position.x - pose.look.x;
+    const dz = pose.position.z - pose.look.z;
+    expect(dx * backX + dz * backZ).toBeGreaterThan(5);
+    expect(Math.abs(dx * backZ - dz * backX)).toBeLessThan(1);
   });
 
   it('jumps from any shot to the first shot of the next chapter, none from the last', () => {

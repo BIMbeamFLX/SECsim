@@ -1,7 +1,7 @@
 /**
  * Static geometry of the cabin set. The whole room (shell.ts, seats.ts) is one mesh with one
  * painted atlas and occlusion in its vertex colours, plus one self-lit mesh for light strips and
- * signs; the window glass, the hero shade, cups and biscuits are the only other draws. The
+ * signs; the window glass, the hero shade and the cups are the only other draws. The
  * passengers are added by the set once their figures are loaded (people.ts).
  */
 import {
@@ -21,7 +21,7 @@ import {
 } from 'three';
 import { createRng } from '../../../util/random';
 import { createRainGlass, type ViewPlane } from '../office/glass';
-import { boxAt, type Place } from '../office/kit';
+import type { Place } from '../office/kit';
 import { paintAtlas, subUv } from './atlas';
 import {
   LINER,
@@ -58,8 +58,8 @@ export interface CabinParts {
   strips: MeshBasicMaterial;
   cups: InstancedMesh;
   cupBase: Place[];
-  biscuits: InstancedMesh;
-  biscuitBase: { x: number; y: number; z: number };
+  /** The neighbour's tray top, where his biscuit tin stands. */
+  trayBase: { x: number; y: number; z: number };
   playerSeat: { x: number; y: number; z: number };
   neighbourSeat: { x: number; y: number; z: number };
   /** The painted atlas, or null without a DOM. */
@@ -67,9 +67,6 @@ export interface CabinParts {
   /** Triangles of the static parts, for the budget. */
   triangles: { room: number; glow: number; props: number };
 }
-
-/** Number of biscuits the tower can hold. */
-export const BISCUIT_MAX = 12;
 
 /** Rows whose seats are modelled in full, per tier (the others get the light seat). */
 export const HERO_ROWS: Readonly<Record<CabinQuality, readonly number[]>> = {
@@ -170,8 +167,10 @@ function glazing(
   return { hero, side, heroShade };
 }
 
-/** Cups with coffee on the lowered trays, and the biscuit tower's instances. */
-function props(root: Group): Pick<CabinParts, 'cups' | 'cupBase' | 'biscuits' | 'biscuitBase'> & {
+/** Cups with coffee on the lowered trays. */
+function props(
+  root: Group,
+): Pick<CabinParts, 'cups' | 'cupBase' | 'trayBase'> & {
   triangles: number;
 } {
   const rng = createRng('intro:cabin:colours');
@@ -210,25 +209,15 @@ function props(root: Group): Pick<CabinParts, 'cups' | 'cupBase' | 'biscuits' | 
   cups.name = 'cabin-cups';
   // Instances lean with the crosswind: a cached bounding sphere would cull them.
   cups.frustumCulled = false;
-  // Cups and biscuits move inside a shot, the shadow map is drawn between shots: no shadow.
+  // Cups move inside a shot, the shadow map is drawn between shots: no shadow.
   cups.castShadow = false;
   cups.receiveShadow = true;
-  const biscuits = new InstancedMesh(
-    boxAt(0.05, 0.009, 0.05),
-    new MeshStandardMaterial({ color: 0xc8975a, roughness: 0.8 }),
-    BISCUIT_MAX,
-  );
-  biscuits.name = 'cabin-biscuits';
-  biscuits.frustumCulled = false;
-  biscuits.castShadow = false;
-  biscuits.receiveShadow = true;
-  root.add(cups, biscuits);
+  root.add(cups);
   return {
     cups,
     cupBase,
-    biscuits,
-    biscuitBase: { x: SEAT_X[1] - 0.04, y: top, z: pz + 0.02 },
-    triangles: cup.triangleCount * cupBase.length + 12 * BISCUIT_MAX,
+    trayBase: { x: SEAT_X[1] - 0.04, y: top, z: pz + 0.02 },
+    triangles: cup.triangleCount * cupBase.length,
   };
 }
 
@@ -266,8 +255,7 @@ export function buildCabin(view: Texture, quality: CabinQuality = 'medium'): Cab
     strips,
     cups: p.cups,
     cupBase: p.cupBase,
-    biscuits: p.biscuits,
-    biscuitBase: p.biscuitBase,
+    trayBase: p.trayBase,
     playerSeat: { x: SEAT_X[0], y: SEAT.panY + 0.03, z: rz + 0.04 },
     neighbourSeat: { x: SEAT_X[1], y: SEAT.panY + 0.03, z: rz + 0.04 },
     atlas,

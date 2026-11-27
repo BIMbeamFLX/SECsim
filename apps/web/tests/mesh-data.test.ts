@@ -178,7 +178,10 @@ describe('lines.data.ts', () => {
     for (const name of [...files, 'mesh.css']) {
       const lines = read(name).split('\n');
       lines.forEach((line, i) => {
-        expect(banned.test(line), `${name}:${i + 1}: ${line.trim()}`).toBe(false);
+        // The bench facts hold the one W5 test balloon (docs/FIPS-RADIO-MISSION.md, 10.1);
+        // only that singular name is allowed there, "balloons" and the rest stay banned.
+        const seen = name === 'bench.data.ts' ? line.replace(/test ?balloon(?!s)/gi, '') : line;
+        expect(banned.test(seen), `${name}:${i + 1}: ${line.trim()}`).toBe(false);
       });
     }
   });
@@ -220,9 +223,9 @@ describe('lines.data.ts', () => {
     expect(fill('{a} of {b}', { a: 2, b: 4 })).toBe('2 of 4');
     expect(fill('{a} {missing}', { a: 'x' })).toBe('x {missing}');
     const state = { placesOnAir: 2, targets: [1, 2, 3, 4].map((n) => ({ id: String(n), onAir: n < 3 })), planted: 5, par: 5 };
-    expect(chipText(state, false)).toBe('Bay channel: 2 of 4 on air · 5 nodes · par 5');
+    expect(chipText(state, false)).toBe('Bay channel: 2 of 4 places on air · 5 nodes · par 5');
     expect(chipText(state, true)).toBe('Bay channel: on air · 5 nodes · par 5');
-    expect(chipText({ ...state, planted: 1 }, false)).toBe('Bay channel: 2 of 4 on air · 1 node · par 5');
+    expect(chipText({ ...state, planted: 1 }, false)).toBe('Bay channel: 2 of 4 places on air · 1 node · par 5');
   });
 });
 

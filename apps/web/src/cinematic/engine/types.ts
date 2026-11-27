@@ -82,7 +82,7 @@ export type SfxName =
   | 'clatter';
 
 /** Ids of the intro minigames (INTRO.md section 5). */
-export type MinigameId = 'decline' | 'pack' | 'stack' | 'seal' | 'catch';
+export type MinigameId = 'decline' | 'seal' | 'catch' | 'swap';
 
 /**
  * The minigame a shot belongs to: 'play' takes input and ends early once solved, 'result' shows
@@ -98,6 +98,16 @@ export interface SfxCue {
   /** Seconds into the shot, or 'end' for the shot's last frame. */
   at: number | 'end';
   name: SfxName;
+  /** Pitch shift in semitones; 0 by default. */
+  semitones?: number;
+  /** Gain factor; 1 by default. */
+  gain?: number;
+}
+
+/** Pitch and level of a one-shot sound. */
+export interface SfxOptions {
+  semitones?: number;
+  gain?: number;
 }
 
 /** Colour scheme of the comic pass per act (INTRO.md section 6.2). */
@@ -236,6 +246,8 @@ export interface PanelSpec {
   content?: PanelContent;
   /** Seconds into the shot when the panel appears (a strip reveals left to right). */
   appear?: number;
+  /** World inset cut point, in seconds from the start of the shot. */
+  until?: number;
   /** Still panels: seconds into the shot of the moment that is captured; default 0. */
   stillAt?: number;
   /** No ink frame (splash pages). */
@@ -582,6 +594,8 @@ export interface IntroState {
   /** Ids of sets replaced by a placeholder (none registered or init failed). */
   placeholders: string[];
   muted: boolean;
+  /** The theme: where it plays from, its position and gain; null without a player. */
+  music: { source: string | null; positionS: number; gain: number; cue: number } | null;
   /** True while the comic pass draws the studio stage (false with ?comic=0). */
   comic: boolean;
   /** Strength of the comic look now: the studio comic pass (0 on every real shot). */
@@ -616,6 +630,26 @@ export interface GameStatus {
 }
 
 /** window.__secsim.intro */
+/** One line of the score log (IntroDebugApi.musicLog). */
+export interface ScoreLogEntry {
+  kind: 'cue' | 'seek' | 'sample' | 'end';
+  /** Seconds since the intro started (wall clock). */
+  atS: number;
+  /** Timeline time and shot. */
+  timeS: number;
+  shot: string;
+  /** Track position, seconds. */
+  trackS: number;
+  /** Effective music gain at the output. */
+  gain: number;
+  lowpassHz: number;
+  duck: number;
+  source: string | null;
+  /** Cue number and note, for kind 'cue'. */
+  cue?: number;
+  note?: string;
+}
+
 export interface IntroDebugApi {
   /** Start now (skips the start screen); restarts if already played. */
   play(): boolean;
@@ -627,6 +661,11 @@ export interface IntroDebugApi {
   nextChapter(): boolean;
   /** Start of a shot on the timeline in seconds, or null for an unknown id. */
   shotStart(id: string): number | null;
+  /**
+   * The score log of this run: every cue applied (with the track position before and after) and
+   * the music gain sampled each SCORE_SAMPLE_S, with shot and timeline time. Empty without theme.
+   */
+  musicLog(): ScoreLogEntry[];
   /** Open the zine of the gate (all pages, the field guide last) as a viewer; false without DOM. */
   zine(): boolean;
   state(): IntroState;

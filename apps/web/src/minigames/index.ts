@@ -27,6 +27,7 @@ import {
   type Side,
 } from './pingpong/logic';
 import { createPingPongView, type PingPongView } from './pingpong/view';
+import { parseWelcome, WELCOME, type WelcomePlan, welcomeNote, welcomePlan } from './pingpong/welcome';
 import { canReachTable, distanceToTable, type TablePose } from './table';
 
 /** What the minigames need from the game. */
@@ -38,7 +39,12 @@ export interface MinigamesOptions {
   /** Give a collectible; true if it is new. */
   award(id: string): boolean;
   /** Called when a match ends; won is true for a player win. */
-  onMatchEnd?(won: boolean): void;
+  onMatchEnd?(won: boolean, info?: { welcome: boolean; lgtm: boolean }): void;
+  /**
+   * True while the story wants the welcome match (src/minigames/pingpong/welcome.ts): E at the
+   * table starts it at once, without the lobby, and a rematch stays a welcome match.
+   */
+  welcome?(): boolean;
   /** Start muted (?audio=0); default: the remembered switch. */
   muted?: boolean;
   /**
@@ -79,6 +85,8 @@ export interface PingPongDebugState {
   muted: boolean;
   record: { wins: number; losses: number };
   autoplay: boolean;
+  /** The story's welcome match: losses so far and whether the running match is one. */
+  welcome: { losses: number; running: boolean; lgtm: boolean };
 }
 
 /** Debug and test access, window.__secsim.pingpong. */
@@ -88,6 +96,8 @@ export interface PingPongDebugApi {
   open(): boolean;
   /** Start a match at once; default the remembered difficulty. */
   start(difficulty?: Difficulty): boolean;
+  /** Start the story's welcome match at once (as E at the table does while the story asks). */
+  welcome(): boolean;
   /** Let a bot play the player's side. */
   autoplay(on?: boolean): void;
   /** End the running match with this winner. */
@@ -183,6 +193,9 @@ export function createMinigames(options: MinigamesOptions): Minigames {
   let leaveQueued = false;
   let nearTable = false;
   const held = new Set<string>();
+  /** Welcome match: the plan of the running one (null for a normal match) and the losses. */
+  let welcomeLosses = parseWelcome(readStored(WELCOME.storageKey));
+  let welcoming: WelcomePlan | null = null;
 
   function save(): void {
     writeStored(PINGPONG_KEY, JSON.stringify(saved));
@@ -246,6 +259,7 @@ export function createMinigames(options: MinigamesOptions): Minigames {
   function start(difficulty: Difficulty = saved.difficulty): boolean {
     if (phase === 'closed' && !open()) return false;
     matches += 1;
+    welcoming = null;
     match = createMatch({
       difficulty,
       seed: `pingpong:${matches}`,
@@ -255,6 +269,36 @@ export function createMinigames(options: MinigamesOptions): Minigames {
     view?.hideCards();
     say(startKey(difficulty));
     return true;
+  }
+
+  /** The welcome match: no lobby, the player serves, Pablo per welcomePlan. */
+  function startWelcome(): boolean {
+    if (phase === 'closed' && !open()) return false;
+    matches += 1;
+    const plan = welcomePlan(welcomeLosses);
+    welcoming = plan;
+    match = createMatch({
+      difficulty: 'chill',
+      profile: plan.profile,
+      pointsToWin: plan.pointsToWin,
+      seed: `pingpong:welcome:${welcomeLosses}`,
+      firstServer: 'player',
+    });
+    phase = 'serve';
+    view?.hideCards();
+    const [first] = plan.intro;
+    if (first) {
+      subtitle = first;
+      subtitleS = SUBTITLE_S + 1;
+      view?.setSubtitle(first);
+    }
+    return true;
+  }
+
+  /** Start what the table offers now: the welcome match while the story asks, else this one. */
+  function startNext(difficulty: Difficulty): void {
+    if (options.welcome?.()) startWelcome();
+    else start(difficulty);
   }
 
   function close(): void {
@@ -304,7 +348,7 @@ export function createMinigames(options: MinigamesOptions): Minigames {
   }
 
   function input(): MatchInput {
-    if (autoplay && match) return botInput(match.state);
+    if ((autoplay || welcoming?.lgtm) && match) return botInput(match.state);
     let move = 0;
     for (const code of held) {
       if (MOVE_LEFT.has(code)) move -= 1;
@@ -345,8 +389,13 @@ export function createMinigames(options: MinigamesOptions): Minigames {
     if (won) saved.wins += 1;
     else saved.losses += 1;
     save();
+    const plan = welcoming;
+    if (plan && !won) {
+      welcomeLosses += 1;
+      writeStored(WELCOME.storageKey, String(welcomeLosses));
+    }
     const fresh = won && options.award(PINGPONG_REWARD);
-    options.onMatchEnd?.(won);
+    options.onMatchEnd?.(won, { welcome: plan !== null, lgtm: plan?.lgtm === true });
     sfx.play(won ? 'win' : 'lose');
     say(won ? (fresh ? 'youWin' : 'rewardAgain') : 'youLose');
     const { score, longestRally } = match.state;
@@ -355,6 +404,7 @@ export function createMinigames(options: MinigamesOptions): Minigames {
       score: `${score.player} : ${score.pablo}`,
       longestRally,
       reward: fresh ? 'Meshtastic radio' : null,
+      note: plan ? welcomeNote(won, plan, welcomeLosses) : undefined,
     });
   }
 
@@ -377,6 +427,7 @@ export function createMinigames(options: MinigamesOptions): Minigames {
       if (interact && nearTable) {
         open();
         sfx.play('click');
+        if (options.welcome?.()) startWelcome();
         return true;
       }
       return false;
@@ -388,7 +439,9 @@ export function createMinigames(options: MinigamesOptions): Minigames {
     }
     if (startQueued || (interact && phase === 'lobby')) {
       startQueued = false;
-      if (phase === 'lobby' || phase === 'over') start(match?.state.difficulty ?? saved.difficulty);
+      if (phase === 'lobby' || phase === 'over') {
+        startNext(match?.state.difficulty ?? saved.difficulty);
+      }
     }
     subtitleS = Math.max(subtitleS - dt, 0);
     if (subtitleS === 0 && subtitle) {
@@ -424,9 +477,15 @@ export function createMinigames(options: MinigamesOptions): Minigames {
         muted: sfx.muted,
         record: { wins: saved.wins, losses: saved.losses },
         autoplay,
+        welcome: {
+          losses: welcomeLosses,
+          running: welcoming !== null,
+          lgtm: welcoming?.lgtm === true,
+        },
       };
     },
     open,
+    welcome: () => startWelcome(),
     start: (difficulty) => {
       const known = DIFFICULTIES.find((d) => d === difficulty);
       if (difficulty !== undefined && !known) return false;

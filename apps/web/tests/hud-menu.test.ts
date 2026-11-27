@@ -50,7 +50,7 @@ describe('key hints', () => {
     expect(keyHints(false).length).toBeLessThanOrEqual(5);
     expect(keyHints(true).length).toBeLessThanOrEqual(5);
     const all = controlGroups().flatMap((group) => group.hints.flatMap((hint) => hint.keys));
-    for (const key of ['W', 'Shift', 'E', 'T', 'G', 'L', 'Wheel', 'Esc', 'H', 'C', 'N', 'M']) {
+    for (const key of ['W', 'Shift', 'E', 'T', 'G', 'L', 'Wheel', 'Esc', 'H', 'C', 'N', 'M', 'V']) {
       expect(all).toContain(key);
     }
   });
@@ -108,8 +108,8 @@ describe('debug readout', () => {
 describe('menu', () => {
   const closed: MenuState = { open: false, tab: 'controls' };
 
-  it('has Controls, Settings and Credits', () => {
-    expect(MENU_TABS.map((tab) => tab.id)).toEqual(['controls', 'settings', 'credits']);
+  it('has Controls, Games, Settings and Credits', () => {
+    expect(MENU_TABS.map((tab) => tab.id)).toEqual(['controls', 'games', 'settings', 'credits']);
     expect(isMenuTab('credits')).toBe(true);
     expect(isMenuTab('cheats')).toBe(false);
   });

@@ -1,0 +1,644 @@
+/* How-to cards, the Games tab bodies and the coach of a guided run. Tokens live in style.css. */
+.howto-root {
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(rgb(244 236 219 / 5%) 1px, transparent 1.5px) 0 0 / 7px 7px,
+    rgb(6 9 14 / 55%);
+  backdrop-filter: blur(3px);
+  pointer-events: auto;
+  font: var(--ui-fs-m) / 1.4 var(--ui-font);
+  text-align: left;
+  white-space: normal;
+}
+
+.howto-card.hud-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(700px, 94vw);
+  max-height: 92vh;
+  padding: 16px 20px 14px;
+  border: 2px solid var(--ui-paper);
+  border-radius: 14px;
+  background: var(--ui-panel-solid);
+  box-shadow:
+    6px 6px 0 rgb(0 0 0 / 70%),
+    0 24px 60px rgb(0 0 0 / 45%);
+  overflow: auto;
+  animation: howto-in 0.22s ease-out;
+}
+
+.howto-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  color: var(--ui-orange);
+}
+
+.howto-kicker {
+  color: var(--ui-orange);
+  font-size: var(--ui-fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.howto-title {
+  margin: 0;
+  color: var(--ui-text);
+  font-family: var(--ui-font-display);
+  font-size: calc(var(--ui-fs-xl) * var(--ui-display-scale));
+  font-weight: var(--ui-display-weight);
+  font-stretch: var(--ui-display-stretch);
+  letter-spacing: var(--ui-display-tracking);
+}
+
+.howto-goal {
+  margin: 0;
+  font-size: var(--ui-fs-l);
+  font-weight: 600;
+}
+
+.howto-row {
+  display: grid;
+  grid-template-columns: 1fr minmax(200px, 250px);
+  gap: 16px;
+  align-items: start;
+}
+
+.howto-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.howto-steps li {
+  display: grid;
+  grid-template-columns: 24px auto 1fr;
+  gap: 8px;
+  align-items: start;
+}
+
+.howto-n {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--ui-orange);
+  color: var(--ui-ink);
+  font-size: var(--ui-fs-s);
+  font-weight: 800;
+}
+
+.howto-keys {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  min-width: 26px;
+  padding-top: 1px;
+  color: var(--ui-orange);
+}
+
+.howto-text {
+  line-height: 1.4;
+}
+
+.howto-figure {
+  margin: 0;
+  padding: 8px;
+  border: 1.5px solid var(--ui-line);
+  border-radius: var(--ui-radius);
+  background: var(--ui-raised);
+}
+
+.howto-figure figcaption {
+  margin-top: 6px;
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-s);
+}
+
+.howto-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 10px;
+  border-top: 1.5px solid var(--ui-line);
+}
+
+.howto-note {
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-s);
+}
+
+.howto-note-film {
+  display: block;
+  margin-top: 2px;
+  color: var(--ui-text);
+}
+
+.howto-buttons {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.howto-buttons .ui-button {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.ui-button.is-primary .ui-key {
+  border-color: var(--ui-ink);
+}
+
+/* The picture. */
+.howto-diagram {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.howto-diagram .hd-ink,
+.howto-diagram .hd-ground,
+.howto-diagram .hd-crack {
+  fill: none;
+  stroke: var(--ui-paper);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.howto-diagram .hd-ground {
+  stroke: var(--ui-dim);
+  stroke-width: 2.5;
+}
+
+.howto-diagram .hd-thin {
+  stroke-width: 1.4;
+  opacity: 0.7;
+}
+
+.howto-diagram .hd-ink-white {
+  fill: none;
+  stroke: var(--ui-ink);
+  stroke-linecap: round;
+  stroke-width: 2.2;
+}
+
+.howto-diagram .hd-orange-fill {
+  fill: var(--ui-orange);
+}
+
+.howto-diagram .hd-bad-fill {
+  fill: var(--ui-bad, #e5484d);
+}
+
+.howto-diagram .hd-good,
+.howto-diagram .hd-bad {
+  fill: none;
+  stroke-linecap: round;
+  stroke-width: 3.5;
+}
+
+.howto-diagram .hd-good {
+  stroke: var(--ui-orange);
+}
+
+.howto-diagram .hd-bad {
+  stroke: var(--ui-bad, #e5484d);
+}
+
+.howto-diagram .hd-label {
+  fill: var(--ui-ink);
+  font: 700 10.5px var(--ui-font);
+  text-anchor: middle;
+}
+
+.howto-diagram .hd-label.is-on-red {
+  fill: var(--ui-paper);
+}
+
+.howto-diagram .hd-label.is-dim {
+  fill: var(--ui-dim);
+  font-weight: 600;
+}
+
+.howto-diagram .hd-label.is-ink {
+  fill: var(--ui-ink);
+}
+
+.howto-diagram .hd-big {
+  fill: var(--ui-orange);
+  font: var(--ui-display-weight) calc(26px * var(--ui-display-scale)) var(--ui-font-display);
+  font-stretch: var(--ui-display-stretch);
+  letter-spacing: var(--ui-display-tracking);
+  text-anchor: middle;
+}
+
+.howto-diagram .hd-sign-good {
+  fill: var(--ui-orange);
+  stroke: var(--ui-ink);
+  stroke-width: 1.5;
+}
+
+.howto-diagram .hd-sign-bad {
+  fill: var(--ui-bad, #e5484d);
+  stroke: var(--ui-ink);
+  stroke-width: 1.5;
+}
+
+.howto-diagram .hd-table {
+  fill: rgb(40 110 90 / 55%);
+  stroke: var(--ui-paper);
+  stroke-width: 2;
+}
+
+.howto-diagram .hd-paddle {
+  fill: var(--ui-orange);
+}
+
+.howto-diagram .hd-paddle.is-pablo {
+  fill: var(--ui-paper);
+}
+
+.howto-diagram .hd-ball {
+  fill: var(--ui-paper);
+}
+
+.howto-diagram .hd-note {
+  fill: var(--ui-paper);
+  stroke: var(--ui-ink);
+  stroke-width: 1.5;
+}
+
+.howto-diagram .hd-lamp,
+.howto-diagram .hd-cell {
+  fill: none;
+  stroke: var(--ui-line);
+  stroke-width: 1.2;
+}
+
+.howto-diagram .hd-lamp {
+  stroke: var(--ui-dim);
+  stroke-width: 2;
+}
+
+.howto-diagram .hd-case {
+  fill: none;
+  stroke: var(--ui-paper);
+  stroke-width: 2.5;
+}
+
+.howto-diagram .hd-block {
+  fill: var(--ui-orange-soft);
+  stroke: var(--ui-orange);
+  stroke-width: 1.5;
+}
+
+.howto-diagram .hd-radio {
+  fill: var(--ui-raised);
+  stroke: var(--ui-paper);
+  stroke-width: 2;
+}
+
+.howto-diagram .hd-petal {
+  fill: var(--ui-orange);
+  opacity: 0.85;
+}
+
+.howto-diagram .hd-seal {
+  fill: #8a5bd6;
+  stroke: var(--ui-ink);
+  stroke-width: 1.5;
+}
+
+.howto-diagram .hd-crack {
+  stroke: var(--ui-paper);
+  stroke-width: 2.4;
+}
+
+.howto-diagram .hd-hand {
+  fill: var(--ui-raised);
+  stroke: var(--ui-paper);
+  stroke-width: 2;
+}
+
+.howto-diagram .hd-ring {
+  fill: none;
+  stroke: var(--ui-orange);
+  stroke-width: 3;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.howto-diagram .hd-key {
+  fill: var(--ui-orange);
+}
+
+.howto-diagram .hd-dash {
+  stroke-dasharray: 0.04 0.03;
+}
+
+/* Timed parts: a sign pops, a string draws. */
+.howto-diagram [data-at].hd-pop,
+.howto-diagram g[data-at] {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0.6);
+  transition:
+    opacity 0.22s ease-out,
+    transform 0.28s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+.howto-diagram [data-at].is-on {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.howto-diagram path[data-at].hd-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 0.8s ease-out;
+}
+
+.howto-diagram path[data-at].hd-draw.hd-dash {
+  stroke-dasharray: 0.04 0.03;
+  stroke-dashoffset: 0;
+  opacity: 0;
+  transition: opacity 0.4s ease-out;
+}
+
+.howto-diagram path[data-at].hd-draw.hd-dash.is-on {
+  opacity: 1;
+}
+
+.howto-diagram path[data-at].hd-draw.is-on {
+  stroke-dashoffset: 0;
+}
+
+/* Moves: one loop each, restarted with the loop (howto.ts). */
+.howto-diagram.is-run .hd-move-ping {
+  animation: hd-ping 4.8s ease-in-out both;
+}
+
+.howto-diagram.is-run .hd-move-crawl {
+  animation: hd-crawl 4.8s linear both;
+}
+
+.howto-diagram.is-run .hd-move-slide {
+  animation: hd-slide 4.8s ease-out both;
+}
+
+.howto-diagram.is-run .hd-move-hop {
+  animation: hd-hop 4.8s ease-in-out both;
+}
+
+.howto-diagram.is-run .hd-move-throw {
+  animation: hd-throw 4.8s ease-out both;
+}
+
+.howto-diagram.is-run .hd-shrink {
+  animation: hd-shrink 4.8s linear both;
+}
+
+.howto-diagram .hd-move-ping {
+  transform: translate(162px, 18px);
+}
+
+.howto-diagram .hd-move-crawl {
+  transform: translate(190px, 52px);
+}
+
+.howto-diagram .hd-move-hop {
+  transform: translate(190px, 60px);
+}
+
+.howto-diagram .hd-move-throw {
+  transform: translate(170px, 62px);
+}
+
+.howto-diagram .hd-shrink {
+  transform: scale(0.4);
+}
+
+@keyframes hd-ping {
+  0% { transform: translate(110px, 92px); }
+  12% { transform: translate(124px, 92px); }
+  45% { transform: translate(162px, 18px); }
+  100% { transform: translate(162px, 18px); }
+}
+
+@keyframes hd-crawl {
+  0% { transform: translate(50px, 52px); opacity: 0; }
+  8% { opacity: 1; }
+  85% { transform: translate(190px, 52px); opacity: 1; }
+  100% { transform: translate(190px, 52px); opacity: 1; }
+}
+
+@keyframes hd-slide {
+  0% { transform: translateX(-30px); opacity: 0; }
+  15% { transform: translateX(0); opacity: 1; }
+  30% { transform: translateX(0); opacity: 1; }
+  38% { transform: translateX(0) scale(0.9); opacity: 0.45; }
+  100% { transform: translateX(0) scale(0.9); opacity: 0.45; }
+}
+
+@keyframes hd-hop {
+  0% { transform: translate(60px, 60px); }
+  35% { transform: translate(60px, 60px); }
+  55% { transform: translate(140px, 20px); }
+  75% { transform: translate(190px, 64px); }
+  100% { transform: translate(190px, 64px); }
+}
+
+@keyframes hd-throw {
+  0% { transform: translate(20px, 90px); }
+  45% { transform: translate(110px, 30px); }
+  62% { transform: translate(170px, 62px); }
+  100% { transform: translate(170px, 62px); }
+}
+
+@keyframes hd-shrink {
+  0% { transform: scale(1); }
+  60% { transform: scale(0.4); }
+  100% { transform: scale(0.4); }
+}
+
+@keyframes howto-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+/* The coach of a guided first run, under the top edge. */
+.howto-coach.hud-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 100%;
+  padding: 10px 16px 8px;
+  border-top: 3px solid var(--ui-orange);
+}
+
+.howto-coach[hidden] {
+  display: none;
+}
+
+.howto-coach.is-bump {
+  animation: howto-in 0.25s ease-out;
+}
+
+.howto-coach-head {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.howto-coach-who {
+  padding: 0 8px;
+  border: 1.5px solid var(--ui-ink);
+  border-radius: 4px;
+  background: var(--ui-orange);
+  color: var(--ui-ink);
+  font-size: var(--ui-fs-xs);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1.6;
+  text-transform: uppercase;
+}
+
+.howto-coach-step {
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.howto-coach-line {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: var(--ui-fs-l);
+  font-weight: 600;
+}
+
+.howto-coach-keys {
+  display: inline-flex;
+  flex: none;
+  gap: 3px;
+  animation: howto-pulse 1.2s ease-in-out infinite;
+}
+
+.howto-coach-note {
+  color: var(--ui-warn);
+  font-size: var(--ui-fs-s);
+}
+
+.howto-coach-foot {
+  display: flex;
+  gap: 14px;
+  justify-content: flex-end;
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-xs);
+}
+
+@keyframes howto-pulse {
+  0%,
+  100% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+}
+
+/* Games tab of the menu. */
+.games-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.games-item {
+  border: 1.5px solid var(--ui-line);
+  border-radius: var(--ui-radius);
+  background: var(--ui-raised);
+}
+
+.games-item > summary {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: var(--ui-touch);
+  padding: 6px 12px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.games-item > summary::-webkit-details-marker {
+  display: none;
+}
+
+.games-item > summary .ui-icon {
+  flex: none;
+  color: var(--ui-orange);
+}
+
+.games-item[open] {
+  border-color: var(--ui-orange);
+}
+
+.games-name {
+  font-weight: 700;
+}
+
+.games-where {
+  margin-left: auto;
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-s);
+}
+
+.games-soon {
+  padding: 0 6px;
+  border: 1px solid var(--ui-line);
+  border-radius: 4px;
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-xs);
+}
+
+.games-item .howto-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 14px 12px;
+}
+
+.games-extra {
+  display: flex;
+  gap: 8px;
+  padding: 0 14px 12px;
+}
+
+@media (width <= 620px) {
+  .howto-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .howto-card.hud-panel,
+  .howto-coach.is-bump,
+  .howto-coach-keys {
+    animation: none;
+  }
+}

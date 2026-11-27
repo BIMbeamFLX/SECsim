@@ -1,3 +1,12 @@
+import { addCoworkAccess } from './cowork-arrival';
+import { Landcover } from './format';
+import promenadeHeights from './promenade-heights.json';
+import { straightenPromenade } from './promenade';
+import marinaHeights from './marina-approach-heights.json';
+import avenidaHeights from './avenida-do-mar-heights.json';
+import fortShoreHeights from './fort-shore-heights.json';
+import beachHeights from './beach-heights.json';
+import { gradeBarreirinhaBaths } from './layers/landmarks/baths';
 import type {
   Building,
   FeatureArea,
@@ -216,6 +225,8 @@ export function validateRoads(value: unknown): Road[] {
       bridge: asBoolean(o.bridge, `${path}.bridge`),
       tunnel: asBoolean(o.tunnel, `${path}.tunnel`),
       points: asLine(o.points, `${path}.points`),
+      // Extra field: 1 or -1 marks a one-way street; anything else counts as both ways.
+      ...(o.oneway === 1 || o.oneway === -1 ? { oneway: o.oneway } : {}),
     };
   });
 }
@@ -369,14 +380,46 @@ export async function loadWorld(
       fetchJson(fetchImpl, `${baseUrl}features.json`),
       fetchJson(fetchImpl, `${baseUrl}locations.json`),
     ]);
+  const outlines = validateBuildings(buildings);
+  // The stadium's six surveyed stands also have coincident default-height shells.
+  const standPairs = [
+    ['w622333750', 'w623174590'], ['w622333751', 'w623519194'],
+    ['w622333752', 'w623519195'], ['w622333753', 'w623519196'],
+    ['w622333754', 'w623519197'], ['w622828291', 'w623519198'],
+  ];
+  const present = new Set(outlines.map(b => b.id));
+  const redundant = new Set(standPairs.filter(([stand]) => present.has(stand)).map(pair => pair[1]));
+  // The recorded 14 m describes the upper work. The coastal battery is the lower tier.
+  const coastalBattery = outlines.find(b => b.id === 'w1571749618');
+  if (coastalBattery) coastalBattery.height_m = 7.5;
+  const heights = decodeHeights(heightBuffer, meta);
+  const landcover = decodeLandcover(landcoverBuffer, meta);
+  if (meta.grid.cols === 587 && meta.grid.rows === 747 && present.has('w1571749618')) {
+    // Level the two waterfront lanes and blend their first uphill junction into the terrain.
+    for (const [index, height] of avenidaHeights) heights[index] = height;
+    // Keep the service ramp sloping towards the marina with a level wheel track.
+    for (const [index, height] of marinaHeights) heights[index] = height;
+    for (const [index, height] of promenadeHeights) heights[index] = height;
+    for (const [index, height] of beachHeights) heights[index] = height;
+    for (const [index, height] of fortShoreHeights) {
+      if (height < 0) landcover[index] = Landcover.Sea;
+      else if (landcover[index] === Landcover.Sea) landcover[index] = Landcover.Sand;
+      heights[index] = height < 0 ? height : Math.max(0.5, height);
+    }
+  }
+  const streetNetwork = validateRoads(roads);
+  straightenPromenade(streetNetwork);
+  const places = validateLocations(locations);
+  addCoworkAccess(streetNetwork, places);
+  if (present.has('w373280748') && present.has('w202171703')) gradeBarreirinhaBaths(meta, heights);
   return {
     meta,
-    heights: decodeHeights(heightBuffer, meta),
-    landcover: decodeLandcover(landcoverBuffer, meta),
+    heights,
+    landcover,
     roadmask: decodeRoadmask(roadmaskBuffer, meta),
-    buildings: validateBuildings(buildings),
-    roads: validateRoads(roads),
+    buildings: outlines.filter(b => !redundant.has(String(b.id))),
+    roads: streetNetwork,
     features: validateFeatures(features),
-    locations: validateLocations(locations),
+    locations: places,
   };
 }

@@ -107,8 +107,22 @@ export interface MinigameDef<S extends GameStateBase, R> {
   variant?(results: Readonly<IntroResults>): string | null;
   /** Template values of the result shot's lines. */
   values?(results: Readonly<IntroResults>): Readonly<Record<string, string>>;
-  /** Sound of an event, if any. */
-  sound(event: GameEvent): SfxName | null;
+  /** Sound of an event, if any: a name, or a name pitched by semitones and scaled in gain. */
+  sound(event: GameEvent): SfxName | SfxPlay | null;
+  /**
+   * Keys of the byGame lines of a result shot at its local time, from the final state (a result
+   * whose words depend on how the play went, e.g. who cheated). None without it.
+   */
+  resultLines?(final: S, localS: number): readonly string[];
+}
+
+/** A one-shot sound with its pitch and level (engine/audio.ts). */
+export interface SfxPlay {
+  name: SfxName;
+  /** Pitch shift in semitones (frequency times 2^(n/12)); 0 by default. */
+  semitones?: number;
+  /** Gain factor; 1 by default. */
+  gain?: number;
 }
 
 /** Append an event to a state and return it. */

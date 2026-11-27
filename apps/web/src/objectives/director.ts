@@ -2,11 +2,13 @@
  * The story director: runs the objective chain, plays beats and ride lines and moves the NPCs.
  * Everything it touches comes in through ports, so the whole flow runs in node tests.
  */
-import { BEATS, ITEMS, OBJECTIVES, RIDE_LINES, STORY } from './data';
+import { BEATS, GUARD, GUARD_LINES, ITEMS, OBJECTIVES, RIDE_LINES, STORY } from './data';
 import {
   type BeatDef,
   type ChainEvent,
+  createGuardState,
   createObjectiveChain,
+  doorOffset,
   dueRideLines,
   type GroundPoint,
   lineSeconds,
@@ -14,8 +16,10 @@ import {
   type ObjectiveDef,
   type ObjectiveTarget,
   parseStoredObjective,
+  respawnPoint,
   type RideLine,
   type ShotSubject,
+  stepGuard,
   stepsBetween,
   type WallSpot,
 } from './logic';
@@ -48,6 +52,8 @@ export interface StoryPorts {
   spot(name: string): GroundPoint | null;
   /** Take Gigi out of the trailer; where he can stand, or null without a trailer. */
   dropPassenger(): GroundPoint | null;
+  /** Get the player off the scooter (it stays parked); optional. */
+  park?(): void;
   /** The flat's door, if a wall for it was found. */
   door: { readonly spot: WallSpot | null; open(): void };
   beacon: { show(def: ObjectiveDef, at: GroundPoint): void; hide(): void };
@@ -55,12 +61,30 @@ export interface StoryPorts {
   suppressLabels(nrs: readonly number[]): void;
   load(): string | null;
   save(id: string): void;
+  /**
+   * Optional: hand a ride line to the navigation's voice, which says it between Gigi's turn
+   * calls; false means "not now" and the line stays due. Without it the line is said at once.
+   */
+  rideVoice?(speaker: string, text: string): boolean;
+  /**
+   * Optional: hand a leash line to the same queue (the navigation's voice); false means it was
+   * dropped because Gigi just said as much. Without it the line is said at once.
+   */
+  guardVoice?(speaker: string, text: string): boolean;
+  /** Optional: where "back on track" lands on the route, beforeM short of the goal. */
+  respawnAt?(objectiveId: string, beforeM: number): (GroundPoint & { yaw: number }) | null;
+  /** Optional: a beat action the game runs itself ("sleep", "wake"); unknown ones are ignored. */
+  act?(action: string): void;
+  /** Optional: put the player on foot here, the camera at this yaw; a reload at the flat. */
+  placePlayer?(x: number, z: number, yaw: number): void;
 }
 
 /** Player state per frame. */
 export interface StoryPlayer extends GroundPoint {
   speed: number;
   riding: boolean;
+  /** Throttle or forward input, -1..1; the guard reads it to tell a stuck scooter. */
+  throttle?: number;
 }
 
 /** State of the story for the debug API and tests. */
@@ -74,22 +98,58 @@ export interface StoryState {
   gigiInTrailer: boolean;
   /** Subject the camera frames during a beat, or null while the player owns the view. */
   shot: ShotSubject | null;
+  /** Story day ("sunday", "monday"), or "" before the first dated objective. */
+  day: string;
+}
+
+/** The active objective as the HUD, the navigation and the taxi see it. */
+export interface StoryObjective {
+  id: string;
+  /** Name plate of the goal, e.g. "Your flat". */
+  label: string;
+  text: string;
+  /** Straight-line distance to the target, metres; NaN while it is unknown. */
+  distanceM: number;
+  x?: number;
+  z?: number;
 }
 
 /** The running story. */
 export interface StoryDirector {
-  /** The intro handover set the first goal: Gigi rides in the trailer, flatmates are inside. */
-  beginRide(): void;
+  /**
+   * The intro handover set the first goal, the ride to the flat; flatmates are inside. On the
+   * Sunday arrival the player rides alone (withGigi false); Gigi in the trailer is for later.
+   */
+  beginRide(withGigi?: boolean): void;
   /** Control is handed over: the HUD starts compact. */
   beginPlay(): void;
   /** Show a hint line (e.g. the controls) for a few seconds. */
   hint(text: string, seconds?: number): void;
   say(speaker: string, text: string): void;
-  /** Gigi stands beside the scooter instead of riding in the trailer. */
-  standGigi(spot: GroundPoint & { facing: number }): void;
   update(dt: number, player: StoryPlayer, cinematic: boolean): void;
   /** Active objective with its distance, for the HUD; null if none. */
-  objective(): { text: string; distanceM: number; x?: number; z?: number } | null;
+  objective(): StoryObjective | null;
+  /**
+   * The goal chip's next step while a beat plays (the objective after it, no distance), so the
+   * chip is never empty; null when an objective is active or nothing follows.
+   */
+  upcoming(): StoryObjective | null;
+  /** E pressed: ends a "use" objective (the bed) in range; false if nothing took it. */
+  use(): boolean;
+  /** What E does at a "use" objective in range ("E: go to bed"), or null. */
+  usePrompt(): string | null;
+  /** Story day ("sunday", "monday"), or "" before the first dated objective. */
+  day(): string;
+  /** True once the objective id has been reached (or a later one runs). */
+  passed(id: string): boolean;
+  /** Skip the rest of a playing beat: its actions run, its lines are dropped. */
+  skipBeat(): boolean;
+  /** A leash line asked the camera to look at this point; null once read. */
+  takeTurn(): GroundPoint | null;
+  /** "Back on track" is on offer: where it would put the player, facing the goal. */
+  lost(): (GroundPoint & { yaw: number }) | null;
+  /** The player took "back on track": the leash restarts from there. */
+  respawned(): void;
   /** Hint line for the HUD prompt slot, or null. */
   prompt(): string | null;
   /** Subject the camera should frame now, or null: the player owns the view. */
@@ -114,6 +174,8 @@ const DEFAULT_CONTENT: StoryContent = {
   rideLines: RIDE_LINES,
 };
 const FLATMATES = ['brainorb', 'franchovy'] as const;
+/** Sides of the dinner table the flatmates take, radians from the door's normal. */
+const SEATS = [-Math.PI / 2, Math.PI / 2] as const;
 /** Steps longer than this between frames are teleports, not travel, metres. */
 const TELEPORT_M = 60;
 const DONE = 'done';
@@ -141,6 +203,13 @@ export function createStoryDirector(
   let beaconAt: GroundPoint | null = null;
   let beaconFor: string | null = null;
   let shot: ShotSubject | null = null;
+  let guard = createGuardState();
+  let lostAt: (GroundPoint & { yaw: number }) | null = null;
+  let turnTo: GroundPoint | null = null;
+  const order = content.objectives.map((def) => def.id);
+  let reachedIndex = -1;
+  let day = '';
+  const defs = new Map(content.objectives.map((def) => [def.id, def]));
 
   placeFlatmates();
 
@@ -160,6 +229,12 @@ export function createStoryDirector(
   function resolve(target: ObjectiveTarget): GroundPoint | null {
     if (target.kind === 'location') return ports.arrivalOf(target.nr);
     if (target.kind === 'spot') return ports.spot(target.name);
+    if (target.kind === 'point') return { x: target.x, z: target.z };
+    if (target.kind === 'door') {
+      const door = ports.door.spot;
+      return door ? doorOffset(door, target.frontM, target.sideM) : null;
+    }
+    if (target.kind === 'none') return null;
     return ports.npcs.position(target.id);
   }
 
@@ -174,10 +249,18 @@ export function createStoryDirector(
       if (event.type === 'start') {
         const def = chain.active;
         travelledM = 0;
+        guard = createGuardState();
+        lostAt = null;
+        turnTo = null;
+        reachedIndex = Math.max(reachedIndex, order.indexOf(event.id) - 1);
+        if (def?.day !== undefined) day = def.day;
         beaconAt = null;
         beaconFor = null;
         ports.save(event.id);
         ports.suppressLabels(def?.target.kind === 'location' ? [def.target.nr] : []);
+      } else if (event.type === 'reach') {
+        reachedIndex = Math.max(reachedIndex, order.indexOf(event.id));
+        lostAt = null;
       } else if (event.type === 'beat') {
         beatT = 0;
         ports.beacon.hide();
@@ -196,6 +279,37 @@ export function createStoryDirector(
     handle(chain.start(id));
   }
 
+  /** A reload on Sunday evening: the player starts in front of the door, facing it. */
+  function resumeAt(id: string): void {
+    startAt(id);
+    const door = ports.door.spot;
+    if (!defs.get(id)?.resumeAtDoor || !door) return;
+    const at = doorOffset(door, STORY.resumeFrontM);
+    ports.placePlayer?.(at.x, at.z, door.yaw);
+    for (const mate of FLATMATES) ports.npcs.setHidden(mate, false);
+    if (id !== 'catch-key') toTable();
+  }
+
+  /** The flatmates take their places at the dinner table. */
+  function toTable(): void {
+    const door = ports.door.spot;
+    if (!door) return;
+    const table = doorOffset(door, STORY.tableFrontM, STORY.tableSideM);
+    FLATMATES.forEach((id, i) => {
+      const yaw = door.yaw + SEATS[i];
+      const x = table.x + Math.sin(yaw) * STORY.tableSeatM;
+      const z = table.z + Math.cos(yaw) * STORY.tableSeatM;
+      ports.npcs.moveTo(id, x, z, Math.atan2(table.x - x, table.z - z));
+    });
+  }
+
+  /** Distance from the player to the active objective's target, metres; NaN without one. */
+  function toTarget(): number {
+    const def = chain.active;
+    const target = def ? resolve(def.target) : null;
+    return target ? Math.hypot(player.x - target.x, player.z - target.z) : Number.NaN;
+  }
+
   function beside(point: GroundPoint): GroundPoint {
     return { x: point.x + STORY.gigiSideM, z: point.z };
   }
@@ -209,14 +323,19 @@ export function createStoryDirector(
       gigiInTrailer = false;
       flags.add('gigi-dropped');
       flags.add('gigi-away');
+    } else if (action === 'park') {
+      ports.park?.();
     } else if (action === 'door-open') {
       ports.door.open();
       for (const id of FLATMATES) ports.npcs.setHidden(id, false);
     } else if (action === 'details-on') {
       ports.ui.setCompact(false, 0);
+    } else if (action === 'to-table') {
+      toTable();
     } else {
       const item = ITEMS[action];
       if (item) ports.ui.toast(item.title, item.note, STORY.toastS);
+      else ports.act?.(action);
     }
   }
 
@@ -234,6 +353,40 @@ export function createStoryDirector(
       if (step.speaker !== undefined && step.text !== undefined) say(step.speaker, step.text);
     }
     if (beatT >= beat.endS) handle(chain.beatDone());
+  }
+
+  /** Leash line, camera turn and "back on track" for the active objective. */
+  function updateGuard(dt: number, def: ObjectiveDef, target: GroundPoint | null, at: StoryPlayer):
+    void {
+    if (!def.leash || !target) {
+      lostAt = null;
+      return;
+    }
+    // The straight line, not the route left: a replan (a U-turn avoided on the spot) makes the
+    // route longer without the player going anywhere, and the leash must not take that for
+    // wandering off. The navigation's own lines cover the route.
+    const distanceM = Math.hypot(at.x - target.x, at.z - target.z);
+    const step = stepGuard(guard, GUARD, dt, {
+      distanceM,
+      speed: at.speed,
+      throttle: at.throttle ?? 0,
+      riding: at.riding,
+    });
+    if (step.line) {
+      const pool = GUARD_LINES[def.leash] ?? [];
+      const line = pool[(guard.lines - 1) % Math.max(pool.length, 1)];
+      // One queue with Gigi's calls and banter: the leash waits its turn, never talks over him.
+      if (line) {
+        if (ports.guardVoice) ports.guardVoice(line.speaker, line.text);
+        else say(line.speaker, line.text);
+      }
+      turnTo = { x: target.x, z: target.z };
+    }
+    // On the route where there is one (a road, not a roof or the sea), else on the straight line.
+    lostAt = step.lost
+      ? (ports.respawnAt?.(def.id, GUARD.respawnBeforeM) ??
+        respawnPoint(target, at, GUARD.respawnBeforeM))
+      : null;
   }
 
   function updateBeacon(def: ObjectiveDef, target: GroundPoint | null): void {
@@ -254,10 +407,10 @@ export function createStoryDirector(
   }
 
   return {
-    beginRide(): void {
+    beginRide(withGigi = false): void {
       flags.clear();
       played.clear();
-      gigiInTrailer = true;
+      gigiInTrailer = withGigi;
       for (const id of FLATMATES) ports.npcs.setHidden(id, true);
       startAt('ride-to-flat');
     },
@@ -269,12 +422,6 @@ export function createStoryDirector(
       hintS = seconds;
     },
     say,
-    standGigi(spot): void {
-      ports.npcs.moveTo('gigi', spot.x, spot.z, spot.facing);
-      ports.npcs.setHidden('gigi', false);
-      gigiInTrailer = false;
-      flags.add('gigi-away');
-    },
     update(dt: number, at: StoryPlayer, cinematic: boolean): void {
       player.x = at.x;
       player.z = at.z;
@@ -287,9 +434,11 @@ export function createStoryDirector(
       if (!begun) {
         calmS = cinematic ? 0 : calmS + dt;
         if (calmS < STORY.autoStartS) return;
-        const stored = parseStoredObjective(ports.load(), [...STORY.resumable, DONE]);
-        if (stored === DONE) begun = true;
-        else startAt(stored ?? STORY.resumeDefault);
+        const known = [...STORY.resumable, ...Object.keys(STORY.resumeAs), DONE];
+        const stored = parseStoredObjective(ports.load(), known);
+        const id = stored === null ? null : (STORY.resumeAs[stored] ?? stored);
+        // The chain never ends empty: an old "done" resumes in free time.
+        resumeAt(id === DONE ? STORY.last : (id ?? STORY.resumeDefault));
       }
       const step = Math.hypot(at.x - lastX, at.z - lastZ);
       if (Number.isFinite(step) && step < TELEPORT_M) travelledM += step;
@@ -306,23 +455,70 @@ export function createStoryDirector(
           const toTargetM = Math.hypot(at.x - target.x, at.z - target.z);
           const due = dueRideLines(content.rideLines, def.id, played, { travelledM, toTargetM });
           if (due.length > 0) {
-            played.add(due[0].id);
-            say(due[0].speaker, due[0].text);
-            lineGapS = STORY.rideLineGapS;
+            const line = due[0];
+            const taken = ports.rideVoice ? ports.rideVoice(line.speaker, line.text) : true;
+            if (taken) {
+              played.add(line.id);
+              if (!ports.rideVoice) say(line.speaker, line.text);
+              lineGapS = STORY.rideLineGapS;
+            }
           }
         }
+        updateGuard(dt, def, target, at);
         handle(chain.update(player, target));
       }
       if (chain.phase === 'beat') playBeat(dt);
     },
-    objective(): { text: string; distanceM: number; x?: number; z?: number } | null {
+    objective(): StoryObjective | null {
       const def = chain.active;
       if (chain.phase !== 'active' || !def) return null;
       const target = resolve(def.target);
       const distanceM = target ? Math.hypot(player.x - target.x, player.z - target.z) : NaN;
-      return { text: def.text, distanceM, x: target?.x, z: target?.z };
+      return { id: def.id, label: def.label, text: def.text, distanceM, x: target?.x,
+        z: target?.z };
     },
-    prompt: () => hintText,
+    upcoming(): StoryObjective | null {
+      const next = chain.next === null ? undefined : defs.get(chain.next);
+      if (!next) return null;
+      return { id: next.id, label: next.label, text: next.text, distanceM: Number.NaN };
+    },
+    use(): boolean {
+      const def = chain.active;
+      if (chain.phase !== 'active' || def?.useM === undefined) return false;
+      if (!(toTarget() <= def.useM)) return false;
+      handle(chain.complete(def.id));
+      return true;
+    },
+    day: () => day,
+    passed: (id) => {
+      const index = order.indexOf(id);
+      return index >= 0 && index <= reachedIndex;
+    },
+    skipBeat(): boolean {
+      const beat = chain.beat === null ? undefined : beats.get(chain.beat);
+      if (chain.phase !== 'beat' || !beat) return false;
+      for (const step of stepsBetween(beat, beatT, Infinity, flags)) {
+        if (step.action !== undefined) runAction(step.action);
+      }
+      handle(chain.beatDone());
+      return true;
+    },
+    takeTurn(): GroundPoint | null {
+      const at = turnTo;
+      turnTo = null;
+      return at;
+    },
+    lost: () => lostAt,
+    respawned(): void {
+      guard = createGuardState();
+      lostAt = null;
+    },
+    prompt: () => hintText ?? (lostAt ? GUARD.respawnPrompt : null),
+    usePrompt(): string | null {
+      const def = chain.active;
+      const near = chain.phase === 'active' && def?.useM !== undefined && toTarget() <= def.useM;
+      return near ? (def?.usePrompt ?? null) : null;
+    },
     shot: () => shot,
     scripted: () => chain.phase === 'beat',
     complete(id: string): boolean {
@@ -339,6 +535,7 @@ export function createStoryDirector(
         travelledM,
         gigiInTrailer,
         shot,
+        day,
       };
     },
   };

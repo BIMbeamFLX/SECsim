@@ -251,17 +251,21 @@ export function tuftsAround(
           variant,
         });
       } else {
+        // Neighbouring tufts share the same growth and dryness at meadow scale.
+        const meadow = kind === 'grass' || kind === 'park';
+        const patch = meadow ? Math.sin(x * 0.34 + Math.sin(z * 0.21)) * Math.cos(z * 0.41) : 0;
+        const meadowHeight = meadow ? 1.23 + 0.38 * patch : 1;
         const warm = (((k >>> 16) & 255) / 255 - 0.5) * 0.16;
         out.push({
           x,
           y: y - 0.03,
           z,
-          scale: 0.7 + 0.9 * size,
+          scale: (0.7 + 0.9 * size) * meadowHeight,
           rot,
           colour: [
-            ground.colour[0] * light * (1 + warm),
+            ground.colour[0] * light * (1 + warm + 0.13 * patch),
             ground.colour[1] * light,
-            ground.colour[2] * light * (1 - warm),
+            ground.colour[2] * light * (1 - warm - 0.08 * patch),
           ],
           kind: 'grass',
           variant,

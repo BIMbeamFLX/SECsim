@@ -37,8 +37,8 @@ export const SHIP = {
 } as const;
 
 /** Plaque text for the mast; not drawn yet (needs a sign on the ship). */
-// [F] Felix decides: the ship's name.
-export const SHIP_PLAQUE = 'THE JOLLY ROUTER · est. last Tuesday · now running Web 5.2';
+// Name decided by Felix, 2026-11-27.
+export const SHIP_PLAQUE = "ZARCO'S DRIFT · est. last Tuesday · now running web5.2";
 
 const TAR = rgb('#2a221c');
 const OAK = rgb('#6b4a2c');

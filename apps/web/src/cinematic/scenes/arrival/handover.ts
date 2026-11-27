@@ -1,7 +1,10 @@
 /**
  * End of the intro and start of play (storyboard docs/INTRO.md section 5): the player sits on
- * the scooter on Avenida Santiago Menor at the east edge of the bay, Gigi rides in the trailer,
- * the goal beacon stands over the flat. Skip lands in exactly this state. Pure functions.
+ * the scooter on the seafront, Avenida do Mar, about 0.8 km by road before the flat (moved
+ * from Avenida Santiago Menor, 2.4 km, to shorten the start; docs/FIRST-HOUR.md 4.1), the
+ * empty trailer behind it, the goal beacon over the flat. The player rides alone (arrival v3,
+ * docs/ARRIVAL-V3.md A8): no passenger, no line, only the hint and the route guide. Skip lands
+ * in exactly this state. Pure functions.
  */
 import { CONFIG } from '../../../config';
 import { lineText } from '../../script/text';
@@ -13,7 +16,7 @@ import type { Road, WorldLocation } from '../../../world/format';
 /** Tunables of the handover. */
 export const HANDOVER = {
   /** Wanted spawn, local metres; snapped onto the nearest road for vehicles. */
-  spawnHint: { x: 2200, z: 938 },
+  spawnHint: { x: 612, z: 1118 },
   /** Road kinds the scooter may start on. */
   roadKinds: ['trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential'],
   searchRadiusM: 40,
@@ -23,31 +26,28 @@ export const HANDOVER = {
   /** Solar hours (the game clock): golden light at the arrival. */
   hours: 17.5,
   /** Follow view: yaw offset from straight behind, elevation and orbit distance (no bias). */
-  viewSideRad: 0.4,
+  viewSideRad: -0.45,
   viewPitchRad: 0.3,
   viewDistanceM: 6.2,
   hint: lineText('arrival.s27.hint'),
-  line: { speaker: 'GIGI', text: lineText('arrival.s27.flat') },
-  /** Soft blocker behind the start: turn back before the bay edge. */
-  blocker: { backM: 90, radiusM: 45, line: lineText('arrival.s27.blocker') },
-  /** Where Gigi stands if a game cannot seat him in the trailer: beside the scooter. */
-  gigiSideM: 1.6,
+  /** Soft blocker behind the start: turn back before the bay edge; the player thinks it. */
+  blocker: { backM: 90, radiusM: 45, speaker: 'YOU', line: lineText('arrival.s27.blocker') },
 } as const;
 
 /** Everything the game needs to start play after the intro. */
 export interface ArrivalHandover {
   /** The ridden scooter and the player on it. */
   scooter: TowPose & { mounted: true };
-  trailer: TrailerState & { passenger: 'gigi' };
-  /** Gigi as a standing NPC beside the scooter, for games without a trailer seat. */
-  gigiStanding: { x: number; z: number; facing: number };
+  /** The trailer behind it; nobody rides in it on Sunday (Gigi rides along on Tuesday). */
+  trailer: TrailerState & { passenger: 'gigi' | null };
   goal: { nr: number; x: number; y: number; z: number; label: string };
   hours: number;
   /** Follow camera orbit for the first playable frame. */
   view: Required<OrbitView>;
   hint: string;
-  line: { speaker: string; text: string };
-  blocker: { x: number; z: number; radiusM: number; line: string };
+  /** A first line after the handover, or null (Sunday: the player is alone). */
+  line: { speaker: string; text: string } | null;
+  blocker: { x: number; z: number; radiusM: number; speaker: string; line: string };
 }
 
 /** What arrivalHandover reads from the world. */
@@ -110,17 +110,12 @@ export function arrivalHandover(world: HandoverWorld): ArrivalHandover {
     heading,
     mounted: true as const,
   };
-  const trailer = { ...straightBehind(scooter), passenger: 'gigi' as const };
-  const rightX = -Math.cos(heading);
-  const rightZ = Math.sin(heading);
-  const gigiX = scooter.x + rightX * HANDOVER.gigiSideM;
-  const gigiZ = scooter.z + rightZ * HANDOVER.gigiSideM;
+  const trailer = { ...straightBehind(scooter), passenger: null as 'gigi' | null };
   const backX = -Math.sin(heading);
   const backZ = -Math.cos(heading);
   return {
     scooter,
     trailer,
-    gigiStanding: { x: gigiX, z: gigiZ, facing: Math.atan2(scooter.x - gigiX, scooter.z - gigiZ) },
     goal: {
       nr: goalLocation.nr,
       x: goalLocation.x,
@@ -135,11 +130,12 @@ export function arrivalHandover(world: HandoverWorld): ArrivalHandover {
       distance: HANDOVER.viewDistanceM,
     },
     hint: HANDOVER.hint,
-    line: { ...HANDOVER.line },
+    line: null,
     blocker: {
       x: scooter.x + backX * HANDOVER.blocker.backM,
       z: scooter.z + backZ * HANDOVER.blocker.backM,
       radiusM: HANDOVER.blocker.radiusM,
+      speaker: HANDOVER.blocker.speaker,
       line: HANDOVER.blocker.line,
     },
   };
@@ -212,10 +208,8 @@ export interface HandoverTarget {
   setTime(hours: number): void;
   /** Seat the player on a scooter at the pose; false if that is not possible. */
   mountScooterAt(pose: TowPose): boolean;
-  /** Hitch the trailer behind the ridden scooter, with Gigi seated in it. */
+  /** Hitch the trailer behind the ridden scooter (empty on Sunday). */
   attachTrailer(state: ArrivalHandover['trailer']): boolean;
-  /** Fallback when no trailer could be attached: Gigi stands beside the scooter. */
-  placeGigi(spot: ArrivalHandover['gigiStanding']): void;
   setGoal(goal: ArrivalHandover['goal']): void;
   setView(view: Required<OrbitView>): void;
   /** Release a detached camera; null follows the player. */
@@ -231,17 +225,17 @@ export interface HandoverTarget {
 export function applyHandoverWorld(target: HandoverTarget, handover: ArrivalHandover): void {
   target.setTime(handover.hours);
   target.mountScooterAt(handover.scooter);
-  if (!target.attachTrailer(handover.trailer)) target.placeGigi(handover.gigiStanding);
+  target.attachTrailer(handover.trailer);
   target.setGoal(handover.goal);
   target.addSoftBlocker(handover.blocker);
   target.setView(handover.view);
 }
 
-/** Hand control over (shot 27, or right after a skip): free camera off, one hint, one line. */
+/** Hand control over (shot 27, or right after a skip): free camera off, one hint, a line if any. */
 export function startPlay(target: HandoverTarget, handover: ArrivalHandover): void {
   target.photo(null);
   target.setView(handover.view);
   target.beginPlay?.();
   target.showHint(handover.hint);
-  target.say(handover.line.speaker, handover.line.text);
+  if (handover.line) target.say(handover.line.speaker, handover.line.text);
 }

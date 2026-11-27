@@ -30,17 +30,6 @@ import {
   LUNCH_CARD,
 } from '../src/cinematic/minigames/decline';
 import {
-  firstFit,
-  overCase,
-  PACK_COLS,
-  PACK_FIRST_IDLE_S,
-  PACK_ORDER,
-  PACK_ROWS,
-  PACK_RULES,
-  PACK_SIZE,
-  type PackState,
-} from '../src/cinematic/minigames/pack';
-import {
   bankIn,
   SEAL_BANK_READ_S,
   SEAL_RULES,
@@ -51,29 +40,24 @@ import {
 import { MINIGAMES } from '../src/cinematic/minigames/index';
 import { createSession, runSession } from '../src/cinematic/minigames/session';
 import {
-  STACK_AUTO_SWAP_S,
-  STACK_BASE,
-  STACK_DARE_S,
-  STACK_RULES,
-  type StackState,
-  swing,
-  swingX,
-} from '../src/cinematic/minigames/stack';
-import { storyBiscuits } from '../src/cinematic/scenes/cabin/layout';
-import {
   deskFlowers,
   deskPlaces,
   flowerSpots,
   greyFade,
   PLAYER_DESK,
 } from '../src/cinematic/scenes/office/layout';
-import { CASE, caseCorners, packingPose } from '../src/cinematic/scenes/packing';
 import type {
   GameStateBase,
   MinigameInput,
   MinigameRules,
 } from '../src/cinematic/minigames/types';
 import { line } from '../src/cinematic/script/lines';
+import {
+  SWAP_RULES,
+  SWAP_WINDOW_S,
+  type SwapState,
+} from '../src/cinematic/minigames/swap';
+import { SWAP_TIMING } from '../src/wallet/prices.data';
 import { readingShare } from '../src/cinematic/script/reading';
 import { lineText, preRollS } from '../src/cinematic/script/text';
 import { INTRO_SHOTS } from '../src/cinematic/shots';
@@ -91,15 +75,18 @@ const hover = (target: string): MinigameInput => ({ kind: 'hover', target });
 /** Run a game of a play shot from its start with inputs at shot seconds. */
 function play<S extends GameStateBase, R>(
   rules: MinigameRules<S, R>,
-  shotId: string,
+  shotId: string | { id: string; durationS: number; preRollS: number },
   script: { atS: number; input: MinigameInput }[] = [],
   options: { reducedMotion?: boolean; fps?: number; seed?: string } = {},
 ) {
-  const shot = shotOf(shotId);
-  return runSession(rules, createRng(options.seed ?? `test:${shotId}`), {
+  const spec =
+    typeof shotId === 'string'
+      ? { id: shotId, durationS: shotOf(shotId).durationS, preRollS: preRollS(shotOf(shotId)) }
+      : shotId;
+  return runSession(rules, createRng(options.seed ?? `test:${spec.id}`), {
     reducedMotion: options.reducedMotion,
-    preRollS: preRollS(shot),
-    untilS: shot.durationS,
+    preRollS: spec.preRollS,
+    untilS: spec.durationS,
     fps: options.fps,
     script,
   });
@@ -115,23 +102,22 @@ describe('minigame results store', () => {
     expect(parseResults('not json')).toEqual(DEFAULT_RESULTS);
     expect(parseResults('[1,2]')).toEqual(DEFAULT_RESULTS);
     const odd = parseResults(
-      JSON.stringify({ declined: 99, towerHeight: 0, glyphSeed: '', caught: 'yes', played: ['x'] }),
+      JSON.stringify({ declined: 99, glyphSeed: '', caught: 'yes', played: ['x'] }),
     );
     expect(odd).toEqual(DEFAULT_RESULTS);
     const good = parseResults(
       JSON.stringify({
         declined: 3,
-        towerHeight: 7,
         glyphSeed: 'secsim:intro:player:42',
         gmDelivered: true,
         caught: false,
-        played: ['stack', 'decline'],
+        played: ['seal', 'stack', 'decline'],
       }),
     );
     expect(good.declined).toBe(3);
-    expect(good.towerHeight).toBe(7);
     expect(good.caught).toBe(false);
-    expect(good.played).toEqual(['decline', 'stack']);
+    // A stored 'stack' from before the biscuit game was cut (2026-11-27) is dropped.
+    expect(good.played).toEqual(['decline', 'seal']);
   });
 
   it('survives storage that is missing or throws, and round-trips through its own key', () => {
@@ -295,235 +281,6 @@ describe('DECLINE! (mg1)', () => {
   });
 });
 
-describe('PACK! (mg2)', () => {
-  const shot = shotOf('mg2');
-  const items = (state: PackState) => new Map(state.items.map((item) => [item.id, item]));
-
-  it('packs everything by itself when nobody plays, lid gag and caption included', () => {
-    const session = play(PACK_RULES, 'mg2');
-    const state = session.state as PackState;
-    expect(session.phase).toBe('done');
-    expect(state.t).toBeLessThan(shot.durationS - 0.1);
-    const byId = items(state);
-    expect(byId.get('keys')?.fate).toBe('pocket');
-    expect(byId.get('antenna')?.fate).toBe('door');
-    for (const id of ['laptop', 'laptop2', 'shirt', 'cables', 'adapter', 'bat'] as const) {
-      expect(byId.get(id)?.fate, id).toBe('case');
-      expect(byId.get(id)?.auto, id).toBe(true);
-    }
-    const kinds = state.events.map((event) => event.kind);
-    expect(kinds).toEqual(expect.arrayContaining(['sproing', 'boing', 'bonk', 'slap', 'lid']));
-    // The keys line stays up for its reading time before the play ends.
-    const badge = state.badgeAt ?? 99;
-    expect(state.doneAt ?? 0).toBeGreaterThanOrEqual(badge + 2.47);
-    // A newcomer may look at the bed first: no help before the first idle threshold.
-    const first = Math.min(...state.items.map((entry) => entry.at));
-    expect(first).toBeGreaterThanOrEqual(PACK_FIRST_IDLE_S - 0.02);
-  });
-
-  it('never takes the thing the player reaches for, and the antenna counts over the case', () => {
-    // The player holds the laptop from 3 s and drops it late: the hand leaves it alone.
-    const script: { atS: number; input: MinigameInput }[] = [
-      { atS: 3, input: hover('item:laptop') },
-      { atS: 8.6, input: { kind: 'drop', target: 'item:laptop', x: 0.5, y: 0.5 } },
-    ];
-    const state = play(PACK_RULES, 'mg2', script).state as PackState;
-    const laptop = items(state).get('laptop');
-    expect(laptop?.auto).toBe(false);
-    expect(laptop?.fate).toBe('case');
-    // Held by its middle, the seven cells of the antenna start left of the case: still a SLAP.
-    expect(overCase('antenna', -3, 1)).toBe(true);
-    expect(overCase('antenna', -8, 1)).toBe(false);
-    const antenna = play(PACK_RULES, 'mg2', [
-      { atS: 0.5, input: { kind: 'drop', target: 'item:antenna', x: -2.6, y: 1.4 } },
-    ]).state as PackState;
-    expect(items(antenna).get('antenna')?.fate).toBe('door');
-    expect(antenna.events.some((event) => event.kind === 'slap')).toBe(true);
-    expect(antenna.events.some((event) => event.kind === 'return')).toBe(false);
-  });
-
-  it('is playable with Enter only and fills the 6 x 4 case exactly, nothing squeezed', () => {
-    const script = PACK_ORDER.map((_, i) => ({ atS: 0.2 + i * 0.3, input: press('enter') }));
-    const state = play(PACK_RULES, 'mg2', script).state as PackState;
-    const cells = state.items
-      .filter((item) => item.fate === 'case')
-      .reduce((sum, item) => sum + PACK_SIZE[item.id].w * PACK_SIZE[item.id].h, 0);
-    expect(cells).toBe(PACK_COLS * PACK_ROWS);
-    expect(state.items.some((item) => item.squeezed)).toBe(false);
-    expect(state.items.every((item) => !item.auto)).toBe(true);
-    expect(firstFit(state, 1, 1)).toBeNull();
-  });
-
-  it('is playable with the mouse only: a click packs, a drop places near the cell', () => {
-    const script: { atS: number; input: MinigameInput }[] = [
-      { atS: 0.3, input: { kind: 'drop', target: 'item:laptop', x: 3.4, y: 2.2 } },
-      { atS: 0.6, input: { kind: 'drop', target: 'item:bat', x: 9, y: 1 } },
-      { atS: 0.9, input: press('item:keys') },
-      { atS: 1.2, input: press('item:antenna') },
-      { atS: 1.5, input: press('item:shirt') },
-    ];
-    const state = play(PACK_RULES, 'mg2', script).state as PackState;
-    const byId = items(state);
-    expect([byId.get('laptop')?.col, byId.get('laptop')?.row]).toEqual([3, 2]);
-    expect(byId.get('laptop')?.auto).toBe(false);
-    expect(state.events.find((event) => event.kind === 'return')?.target).toBe('bat');
-    expect(byId.get('keys')?.auto).toBe(false);
-    expect(byId.get('antenna')?.fate).toBe('door');
-    expect(state.inputs).toBe(4);
-  });
-
-  it('never fails: a thing that fits nowhere goes on top, and the lid still tries', () => {
-    const drops = [
-      ['shirt', 2, 1],
-      ['laptop', 0, 0],
-      ['laptop2', 3, 2],
-      ['cables', 0, 2],
-      ['adapter', 5, 0],
-    ] as const;
-    const script = drops.map(([id, x, y], i) => ({
-      atS: 0.2 + i * 0.25,
-      input: { kind: 'drop', target: `item:${id}`, x, y } as MinigameInput,
-    }));
-    const session = play(PACK_RULES, 'mg2', script);
-    const state = session.state as PackState;
-    expect(state.items.some((item) => item.squeezed)).toBe(true);
-    expect(session.phase).toBe('done');
-    expect(PACK_RULES.result(state)).toEqual({ packed: true });
-  });
-
-  it('shows an empty open case under the game and the taped case in the result', () => {
-    for (const id of ['s10', 'mg2']) {
-      const pose = packingPose(id, 1);
-      expect(pose.items, id).toBe(-1);
-      expect(pose.lid, id).toBeGreaterThan(Math.PI * 0.9);
-      expect(pose.sitting || pose.taped, id).toBe(false);
-    }
-    expect(packingPose('mg2r', 0.1).sitting).toBe(false);
-    const end = packingPose('mg2r', 2);
-    expect(end.sitting && end.taped).toBe(true);
-    expect(end.lid).toBeLessThan(0.1);
-    const { a, b } = caseCorners();
-    // The grid's cells come out nearly square: 6 across the length, 4 across the depth.
-    const cellX = (b[0] - a[0]) / PACK_COLS;
-    const cellZ = (b[2] - a[2]) / PACK_ROWS;
-    expect(Math.abs(cellX / cellZ - 1)).toBeLessThan(0.05);
-    expect(b[0] - a[0]).toBeLessThan(CASE.length);
-  });
-
-  it('ignores Space and arrows and runs the same with the same inputs', () => {
-    const noise = [
-      { atS: 0.2, input: press('space') },
-      { atS: 0.3, input: press('ArrowRight') },
-    ];
-    const quiet = play(PACK_RULES, 'mg2', noise).state as PackState;
-    expect(quiet.inputs).toBe(0);
-    const script = [0.4, 0.9, 1.3].map((atS) => ({ atS, input: press('enter') }));
-    expect(trace(play(PACK_RULES, 'mg2', script).state)).toEqual(
-      trace(play(PACK_RULES, 'mg2', script).state),
-    );
-  });
-});
-
-describe('STACK! (mg3)', () => {
-  const shot = shotOf('mg3');
-  const pre = preRollS(shot);
-
-  it('has a pre-roll of about 7.5 s: the b-word jar, the ledger line, no input before it', () => {
-    expect(pre).toBeGreaterThan(7);
-    expect(pre).toBeLessThan(8);
-    const state = play(STACK_RULES, 'mg3', [{ atS: 1, input: press('enter') }]).state;
-    expect(state.inputs).toBe(0);
-  });
-
-  it('stacks by itself when nobody plays: the hand drops, dares and swaps before the end', () => {
-    const session = play(STACK_RULES, 'mg3');
-    const state = session.state as StackState;
-    expect(session.phase).toBe('done');
-    expect(state.t).toBeLessThan(shot.durationS - pre);
-    expect(state.swapAuto).toBe(true);
-    expect(state.dareAt).toBeCloseTo(STACK_DARE_S, 1);
-    expect(state.swapAt).toBeCloseTo(STACK_AUTO_SWAP_S, 1);
-    expect(state.tower.length).toBeGreaterThan(STACK_BASE);
-    expect(state.tower.every((biscuit) => biscuit.auto)).toBe(true);
-    expect(STACK_RULES.result(state).towerHeight).toBe(state.tower.length);
-  });
-
-  it('lands a well-timed drop on the notch and drops a wild one into the coffee', () => {
-    const session = createSession(STACK_RULES, createRng('test:mg3'), false, pre);
-    let t = 0;
-    const until = (ok: () => boolean): void => {
-      for (let i = 0; i < 2000 && !ok(); i += 1) {
-        t += 1 / 120;
-        session.advance(t, []);
-      }
-    };
-    const state = (): StackState => session.state as StackState;
-    const near = (x: number): boolean =>
-      state().phase === 'stack' &&
-      !state().falling &&
-      state().t >= state().swingAt &&
-      Math.abs(swingX(state(), state().t) - x) < 0.04;
-    until(() => near(0));
-    session.advance((t += 1 / 120), [press('drop')]);
-    until(() => state().falling === null && state().dropped === 1);
-    expect(state().tower.length).toBe(STACK_BASE + 1);
-    until(() => near(swing(false).amplitude * 0.98));
-    session.advance((t += 1 / 120), [press('enter')]);
-    until(() => state().misses === 1);
-    expect(STACK_RULES.lines(state())).toContain('mg3.miss');
-    expect(state().tower.length).toBe(STACK_BASE + 1);
-    expect(state().events.map((event) => event.kind)).toEqual(
-      expect.arrayContaining(['drop', 'first', 'miss']),
-    );
-  });
-
-  it('dares after five drops; Enter swaps the bottom biscuit and ends the play', () => {
-    const script: { atS: number; input: MinigameInput }[] = [];
-    // Drops right after each biscuit comes in; reduced motion keeps every one on the tower.
-    for (let i = 0; i < 5; i += 1) {
-      script.push({ atS: pre + 0.3 + i * 0.7, input: press('enter') });
-    }
-    script.push({ atS: pre + 4.2, input: press('enter') });
-    const session = play(STACK_RULES, 'mg3', script, { reducedMotion: true });
-    const state = session.state as StackState;
-    expect(state.misses).toBe(0);
-    expect(state.dropped).toBe(5);
-    expect(state.dareAt).not.toBeNull();
-    expect(state.dareAt ?? 99).toBeLessThan(STACK_DARE_S);
-    expect(state.swapAuto).toBe(false);
-    expect(session.phase).toBe('done');
-    expect(STACK_RULES.result(state).towerHeight).toBe(STACK_BASE + 5);
-  });
-
-  it('keeps the swing small and slow with reduced motion, so every drop lands', () => {
-    const state = STACK_RULES.init(createRng('x'), true);
-    for (let t = 0; t < 5; t += 0.05) expect(Math.abs(swingX(state, t))).toBeLessThanOrEqual(0.6);
-    expect(swing(true).periodS).toBeGreaterThan(swing(false).periodS);
-  });
-
-  it('shows one verb per beat, the dare while it waits and the miss line only after a miss', () => {
-    const state = STACK_RULES.init(createRng('x'), false);
-    expect(STACK_RULES.lines(state)).toEqual(['mg3.verb']);
-    state.phase = 'dare';
-    expect(STACK_RULES.lines(state)).toEqual(['mg3.verb2', 'mg3.cheat']);
-    state.missAt = state.t;
-    expect(STACK_RULES.lines(state)).toContain('mg3.miss');
-  });
-
-  it('ignores a swap click before the dare and Space at any time; same inputs, same run', () => {
-    const script = [
-      { atS: pre + 0.5, input: press('swap') },
-      { atS: pre + 0.6, input: press('space') },
-    ];
-    const state = play(STACK_RULES, 'mg3', script).state as StackState;
-    expect(state.swapAuto).toBe(true);
-    const drops = [0.4, 1.1, 1.9].map((t) => ({ atS: pre + t, input: press('enter') }));
-    expect(trace(play(STACK_RULES, 'mg3', drops).state)).toEqual(
-      trace(play(STACK_RULES, 'mg3', drops).state),
-    );
-  });
-});
-
 describe('SEAL! (mg4)', () => {
   const shot = shotOf('mg4');
 
@@ -619,15 +376,15 @@ describe('SEAL! (mg4)', () => {
   });
 });
 
-describe('CATCH! (mg5)', () => {
-  const shot = shotOf('mg5');
-  const pre = preRollS(shot);
+describe('CATCH! (re-homed to the flat door)', () => {
+  // CATCH! left the airport (arrival v3); its play shot at the flat comes with the move-in.
+  // Until then the rules run on the shape they had: 8 s with a 2.2 s pre-roll.
+  const shot = { id: 'catch', durationS: 8, preRollS: 2.2 };
+  const pre = shot.preRollS;
   const at = (playS: number) => pre + playS;
 
-  it('opens after Gigi line and catches by itself at the end of the window', () => {
-    expect(pre).toBeGreaterThan(2);
-    expect(pre).toBeLessThan(2.4);
-    const session = play(CATCH_RULES, 'mg5');
+  it('opens after the pre-roll and catches by itself at the end of the window', () => {
+    const session = play(CATCH_RULES, shot);
     const state = session.state as CatchState;
     expect(session.phase).toBe('done');
     expect(state.byPlayer).toBe(false);
@@ -639,18 +396,18 @@ describe('CATCH! (mg5)', () => {
   it('snaps inside the window (0.4 s, 0.7 s with reduced motion) and misses before it', () => {
     expect(catchWindowS(false)).toBeGreaterThanOrEqual(0.4);
     expect(catchWindowS(true)).toBeGreaterThanOrEqual(0.7);
-    const hit = play(CATCH_RULES, 'mg5', [
+    const hit = play(CATCH_RULES, shot, [
       { atS: at(CATCH_FLIGHT_S - 0.4), input: press('catch') },
     ]).state as CatchState;
     expect(hit.byPlayer).toBe(true);
     expect(hit.events.map((event) => event.kind)).toContain('snap');
-    const early = play(CATCH_RULES, 'mg5', [
+    const early = play(CATCH_RULES, shot, [
       { atS: at(CATCH_FLIGHT_S - 0.6), input: press('enter') },
     ]).state as CatchState;
     expect(CATCH_RULES.result(early)).toEqual({ caught: false });
     const reduced = play(
       CATCH_RULES,
-      'mg5',
+      shot,
       [{ atS: at(CATCH_FLIGHT_S - 0.7), input: press('enter') }],
       { reducedMotion: true },
     ).state as CatchState;
@@ -661,7 +418,7 @@ describe('CATCH! (mg5)', () => {
 
   it('keeps the espresso line up for its reading time, and the window ends 2.6 s early', () => {
     expect(pre + CATCH_FLIGHT_S).toBeLessThanOrEqual(shot.durationS - 2.6 + 1e-9);
-    const session = play(CATCH_RULES, 'mg5', [{ atS: at(0.3), input: press('catch') }]);
+    const session = play(CATCH_RULES, shot, [{ atS: at(0.3), input: press('catch') }]);
     const state = session.state as CatchState;
     expect(state.phase).toBe('missed');
     expect(session.phase).toBe('done');
@@ -673,7 +430,7 @@ describe('CATCH! (mg5)', () => {
   });
 
   it('ignores Space and input in the pre-roll; a skip catches by default', () => {
-    const state = play(CATCH_RULES, 'mg5', [
+    const state = play(CATCH_RULES, shot, [
       { atS: 0.5, input: press('enter') },
       { atS: at(0.5), input: press('space') },
     ]).state as CatchState;
@@ -699,13 +456,46 @@ describe('results back into the sets', () => {
     }
   });
 
-  it('pales the Grey Gentlemen with every no, and stacks the rebuilt tower in the cabin', () => {
+  it('pales the Grey Gentlemen with every no', () => {
     expect(greyFade('s09', 8)).toBeGreaterThan(greyFade('s09', 0));
     expect(greyFade('s09', 8)).toBeLessThanOrEqual(0.8);
-    expect(storyBiscuits('mg3', 1, 7)).toBe(0);
-    expect(storyBiscuits('s14a', 1, 7)).toBe(7);
-    expect(storyBiscuits('s13', 0, 7)).toBeLessThan(storyBiscuits('s13', 10, 7) ?? 0);
-    expect(storyBiscuits('s11', 0, 7)).toBeNull();
+  });
+});
+
+describe('SWAP (the kiosk, arrival v3)', () => {
+  const shot = shotOf('swap');
+
+  it('plays by itself: swaps after the idle wait, shows the receipt and closes', () => {
+    const session = play(SWAP_RULES, 'swap');
+    const state = session.state as SwapState;
+    expect(session.phase).toBe('done');
+    expect(state.byPlayer).toBe(false);
+    expect(state.events.map((event) => event.kind)).toEqual(['receipt', 'done', 'closed']);
+    expect(state.events[0].at).toBeCloseTo(SWAP_TIMING.idleS, 1);
+    expect(SWAP_RULES.result(state)).toEqual({ swapped: true });
+    expect(state.wallet.sats).toBe(100_000);
+    expect(state.wallet.eurCents).toBe(228_104);
+    expect(state.t).toBeLessThanOrEqual(shot.durationS);
+  });
+
+  it('swaps on E (Enter) or a click at once and ends early', () => {
+    const quick = play(SWAP_RULES, 'swap', [{ atS: 0.5, input: press('swap') }])
+      .state as SwapState;
+    expect(quick.byPlayer).toBe(true);
+    expect(quick.events[0]).toMatchObject({ kind: 'receipt' });
+    expect(quick.events[0].at).toBeLessThan(0.6);
+    const enter = play(SWAP_RULES, 'swap', [{ atS: 0.5, input: press('enter') }])
+      .state as SwapState;
+    expect(enter.byPlayer).toBe(true);
+    expect(enter.doneAt ?? 99).toBeLessThan(SWAP_WINDOW_S - SWAP_TIMING.idleS + 1);
+  });
+
+  it('a skip still books the swap: the sats are there either way', () => {
+    const state = SWAP_RULES.finish(SWAP_RULES.init(createRng('x'), false));
+    expect(SWAP_RULES.done(state)).toBe(true);
+    expect(SWAP_RULES.result(state)).toEqual({ swapped: true });
+    expect(SWAP_RULES.defaultResult).toEqual({ swapped: true });
+    expect(state.wallet.log.filter((entry) => entry.kind === 'swap')).toHaveLength(1);
   });
 });
 
@@ -715,10 +505,8 @@ describe('minigame shots', () => {
   it('registers a game for every minigame shot, its window filling the play shot', () => {
     expect(plays.map((shot) => shot.minigame?.id)).toEqual([
       'decline',
-      'pack',
-      'stack',
       'seal',
-      'catch',
+      'swap',
     ]);
     for (const shot of plays) {
       const game = MINIGAMES[shot.minigame?.id ?? 'decline'];
@@ -756,23 +544,23 @@ describe('minigame shots', () => {
         ...shotOf('mg1').cues,
         {
           ...shotOf('mg1').cues[0],
-          key: 'mg2.cap.keys',
+          key: 'mg4.issued',
           type: 'caption',
-          text: lineText('mg2.cap.keys'),
+          text: lineText('mg4.issued'),
           byGame: true,
           glance: true,
         },
       ],
     };
-    expect(cuesAt(shot, 1, null).map((cue) => cue.key)).not.toContain('mg2.cap.keys');
-    expect(cuesAt(shot, 1, null, new Set(['mg2.cap.keys'])).map((cue) => cue.key)).toContain(
-      'mg2.cap.keys',
+    expect(cuesAt(shot, 1, null).map((cue) => cue.key)).not.toContain('mg4.issued');
+    expect(cuesAt(shot, 1, null, new Set(['mg4.issued'])).map((cue) => cue.key)).toContain(
+      'mg4.issued',
     );
     const single = buildTimeline([{ ...INTRO_SHOTS[0], textStyle: 'subtitle', id: 'x' }]);
     const fake: TimedShot = { ...single.shots[0], cues: shot.cues };
     const lone = { ...single, shots: [fake] };
-    expect(subtitleAt(lone, 1, false, null, new Set(['mg2.cap.keys']))?.text).toBe(
-      lineText('mg2.cap.keys'),
+    expect(subtitleAt(lone, 1, false, null, new Set(['mg4.issued']))?.text).toBe(
+      lineText('mg4.issued'),
     );
   });
 });

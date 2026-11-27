@@ -1,0 +1,78 @@
+import { readFile } from 'node:fs/promises';
+import { BufferAttribute, BufferGeometry } from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { expect, it, vi } from 'vitest';
+import { createPhysicsWorld, initRapier } from '../src/physics/world';
+import { bankCuts, cutChannel } from '../src/world/channel-cut';
+import type { Road } from '../src/world/format';
+import { loadSantaLuzia } from '../src/world/santa-luzia';
+import { makeGrid } from './helpers';
+
+it('cuts a vertical terrain skirt without leaving a curtain across the stream', () => {
+  const mesh = new BufferGeometry();
+  mesh.setAttribute('position', new BufferAttribute(new Float32Array([
+    -3, 1, 0, 3, 1, 0, -3, -2, 0, 3, -2, 0,
+  ]), 3));
+  mesh.setIndex([0, 1, 2, 2, 1, 3]);
+  cutChannel(mesh, bankCuts([[-1, -1, 1, -1], [-1, 1, 1, 1]]));
+  const p = mesh.getAttribute('position');
+  let area = 0;
+  for (let i = 0; i < mesh.index!.count; i += 3) {
+    const [a, b, c] = [0, 1, 2].map(k => mesh.index!.getX(i + k));
+    area += Math.abs((p.getX(b)-p.getX(a))*(p.getY(c)-p.getY(a)) -
+      (p.getY(b)-p.getY(a))*(p.getX(c)-p.getX(a))) / 2;
+  }
+  expect(area).toBeCloseTo(12);
+});
+
+it('keeps a walkable bridge and a separate streambed at both mapped crossings', async () => {
+  const bytes = await readFile(new URL('../public/models/world/santa-luzia.glb', import.meta.url));
+  const gltf = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '');
+  const network = await readFile(new URL('../public/models/world/funchal-rivers.glb', import.meta.url));
+  const length = network.readUInt32LE(12);
+  const doc = JSON.parse(network.subarray(20, 20 + length).toString());
+  // Headless geometry test: the browser test exercises the embedded masonry texture.
+  for (const material of doc.materials) delete material.pbrMetallicRoughness.baseColorTexture;
+  const header = Buffer.from(JSON.stringify(doc));
+  const padded = Buffer.alloc(Math.ceil(header.length / 4) * 4, 0x20);
+  header.copy(padded);
+  const stripped = Buffer.concat([network.subarray(0, 20), padded, network.subarray(20 + length)]);
+  stripped.writeUInt32LE(stripped.length, 8);
+  stripped.writeUInt32LE(padded.length, 12);
+  const channels = await new GLTFLoader().parseAsync(Uint8Array.from(stripped).buffer, '');
+  const loader = vi.spyOn(GLTFLoader.prototype, 'loadAsync')
+    .mockResolvedValueOnce(gltf).mockResolvedValueOnce(channels);
+  const roads: Road[] = [
+    { id: 'w110233700', kind: 'secondary_link', width_m: 6.4, tunnel: false, bridge: true,
+      points: [[712.68,802.52],[715.17,802.55],[719.55,800.42],[721.21,798.55],[722.71,794.78]] },
+    { id: 'w110233698', kind: 'secondary_link', width_m: 3.2, tunnel: false, bridge: true,
+      points: [[744.73,847.37],[750.97,843.13],[754.81,840.35]] },
+  ];
+  try {
+    const grid = makeGrid(601, 501, 8, 8, (_x, z) => 27.67 - .035 * (z-784));
+    const reach = await loadSantaLuzia({ roads }, grid, './');
+    expect(reach).toBeTruthy();
+    const survey = channels.scene.children.find(o => o.userData.channels)!.userData;
+    expect(survey.channels).toHaveLength(7); // Santa Luzia continues on either side of the original asset.
+    expect(survey.bridges).toContain('w79576544'); // Ponte do Bom Jesus, upstream of the original reach.
+    const mouths = survey.channels.map((sections: number[][]) => sections.at(-1)!);
+    for (const [x, z] of [[944,1123], [346,1333], [2143,1160], [-691,1752], [1280,1220]]) {
+      expect(mouths.some((m: number[]) => Math.hypot((m[0]+m[2])/2-x, (m[1]+m[3])/2-z) < 20)).toBe(true);
+    }
+    await initRapier();
+    const physics = createPhysicsWorld(grid, [], [], roads, reach);
+    try {
+      for (const [x,z] of [[718.535,800.914], [749.792,843.93]]) {
+        const deck = physics.groundBelow(x,z);
+        const bed = physics.groundBelow(x,z,deck-3);
+        expect(deck-bed).toBeGreaterThan(3.5);
+        expect(deck-bed).toBeLessThan(5);
+      }
+    } finally {
+      physics.dispose();
+      reach!.dispose();
+    }
+  } finally {
+    loader.mockRestore();
+  }
+});

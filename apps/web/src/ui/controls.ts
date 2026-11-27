@@ -1,5 +1,7 @@
 /** Every key of the game in one place: the short hints on screen and the full list in the menu. */
+import { RADIO } from '../audio/theme.data';
 import { TRAILER_KEY_LABEL } from '../vehicles/config';
+import { HOWTO, HOWTO_IDS, type HowtoId } from './howto.data';
 import type { IconName } from './icons';
 
 /** One control: the key caps to press and what they do. */
@@ -31,10 +33,10 @@ export const UI_KEYS = {
 export function keyHints(riding: boolean): KeyHint[] {
   const move: KeyHint[] = riding
     ? [
-        { keys: ['W', 'S'], label: 'throttle, brake' },
-        { keys: ['A', 'D'], label: 'steer' },
+        { keys: ['W', 'A', 'S', 'D'], label: 'ride and steer' },
         { keys: ['Shift'], label: 'boost' },
         { keys: [TRAILER_KEY_LABEL], label: 'trailer' },
+        { keys: [RADIO.keyLabel], label: 'radio' },
       ]
     : [
         { keys: ['W', 'A', 'S', 'D'], label: 'walk' },
@@ -68,21 +70,11 @@ export function controlGroups(): ControlGroup[] {
         { keys: ['Shift'], label: 'Boost' },
         { keys: ['E'], label: 'Get off' },
         { keys: [TRAILER_KEY_LABEL], label: 'Hitch or drop the trailer' },
+        { keys: [RADIO.keyLabel], label: `Radio ${RADIO.station} on or off` },
       ],
     },
-    // mesh hook: the antenna keys of src/mesh.
-    {
-      heading: 'Antennas',
-      icon: 'tech-meshtastic',
-      hints: [
-        { keys: ['E'], label: 'Take an antenna at a crate' },
-        { keys: ['Q'], label: 'Hold to see what it would hear, release to plant' },
-        { keys: ['R'], label: 'Add a mast section, or turn a fallen antenna upright' },
-        { keys: ['X'], label: 'Hold to pick an antenna up again' },
-        { keys: ['B'], label: 'Say gm on the channel' },
-        { keys: ['Tab'], label: 'Survey card and Builder notebook' },
-      ],
-    },
+    // mesh hook: the antenna keys of src/mesh, from the how-to data like every game below.
+    gameGroup('mesh', 'Antennas'),
     {
       heading: 'Camera',
       icon: 'camera',
@@ -103,7 +95,43 @@ export function controlGroups(): ControlGroup[] {
         { keys: ['M'], label: 'Sound on or off (at the table)' },
       ],
     },
+    {
+      heading: 'How-to cards',
+      icon: 'spark',
+      hints: [
+        { keys: ['Enter'], label: 'Got it, play (Space and E too)' },
+        { keys: ['K'], label: 'Skip: I am an OG (every card, and the guided run)' },
+        { keys: ['Esc'], label: 'Close the card' },
+      ],
+    },
+    ...HOWTO_IDS.filter((id) => id !== 'mesh' && !HOWTO[id].intro).map((id) =>
+      gameGroup(id, HOWTO[id].wired ? undefined : `${HOWTO[id].title} (coming soon)`),
+    ),
+    {
+      heading: 'Intro',
+      icon: 'camera',
+      hints: [
+        { keys: ['Click'], label: 'Play the intro games (Enter works too)' },
+        ...HOWTO_IDS.filter((id) => HOWTO[id].intro).map((id) => ({
+          keys: [...HOWTO[id].controls[0].keys],
+          label: `${HOWTO[id].title} ${HOWTO[id].controls[0].label.toLowerCase()}`,
+        })),
+        { keys: ['N'], label: 'Next chapter' },
+        { keys: ['Space'], label: 'Hold to skip the intro' },
+        { keys: [UI_KEYS.menuLabel], label: 'Skip the intro' },
+      ],
+    },
   ];
+}
+
+/** The Controls group of a game, from its how-to data. */
+export function gameGroup(id: HowtoId, heading?: string): ControlGroup {
+  const entry = HOWTO[id];
+  return {
+    heading: heading ?? entry.title,
+    icon: entry.icon,
+    hints: entry.controls.map((control) => ({ keys: [...control.keys], label: control.label })),
+  };
 }
 
 /** A hint line split into its key and its text; key is null for a plain sentence. */

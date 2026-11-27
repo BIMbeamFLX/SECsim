@@ -47,6 +47,8 @@ export interface PhysicsWorld {
   stairColliders: RAPIER.Collider[];
   /** Retaining walls and parapets along graded roads; identical to the roads layer. */
   wallColliders: RAPIER.Collider[];
+  /** Install a streamed walkable surface and return its unload callback. */
+  addWalkable(desc: RAPIER.ColliderDesc): () => void;
   /** Advance the simulation by dt seconds. */
   step(dt: number): void;
   /** Cast a camera ray (lamp posts left out); direction must be normalised. */
@@ -77,6 +79,13 @@ export interface PhysicsWorld {
    * spots can be stood on although the ground below is water.
    */
   onStructure(x: number, z: number, yHint?: number, query?: GroundQuery): boolean;
+  /**
+   * Whether something the scooter would hit overlaps a ball of radiusM at (x, y, z): props
+   * (street furniture, parked vehicles, stalls), walls and buildings. The ground the scooter
+   * rides on (terrain, decks, stairs), sensors and moving bodies never count. For the
+   * navigation's check of the scooter's route.
+   */
+  blockedAt(x: number, y: number, z: number, radiusM: number): boolean;
   /** Release all WASM resources. */
   dispose(): void;
 }
@@ -118,9 +127,11 @@ export function createPhysicsWorld(
   buildings: readonly Building[],
   piers: readonly PierCollider[] = [],
   roads: readonly Road[] = [],
+  river?: { ground: HeightGrid; surfaces: { vertices: Float32Array; indices: Uint32Array }[] } | null,
+  scenery: {vertices: Float32Array; indices: Uint32Array}[] = [],
 ): PhysicsWorld {
   const world = new RAPIER.World({ x: 0, y: -CONFIG.player.gravityMps2, z: 0 });
-  const terrainCollider = world.createCollider(terrainColliderDesc(grid));
+  const terrainCollider = world.createCollider(terrainColliderDesc(river?.ground ?? grid));
 
   const tiles = buildWallTiles(
     buildings,
@@ -141,9 +152,9 @@ export function createPhysicsWorld(
   const inBuilding = (x: number, z: number): boolean =>
     footprints.blocks(x, z, WALL_BUILDING_MARGIN_M);
   const wallColliders = buildWallColliders(roads, groundAt, inBuilding).map(trimesh);
+  const riverColliders = [...(river?.surfaces ?? []), ...scenery].map(trimesh);
   world.step();
-
-  const decks = new Set<number>([...pierColliders, ...bridgeColliders].map((c) => c.handle));
+  const decks = new Set<number>([...pierColliders, ...bridgeColliders, ...riverColliders].map((c) => c.handle));
   const steps = new Set<number>(stairColliders.map((c) => c.handle));
   const groundFlags =
     RAPIER.QueryFilterFlags.EXCLUDE_SENSORS |
@@ -156,6 +167,10 @@ export function createPhysicsWorld(
   for (const handle of decks) solids.add(handle);
   const solid = (c: RAPIER.Collider): boolean => solids.has(c.handle);
   const deckGround = (c: RAPIER.Collider): boolean => decks.has(c.handle);
+  const rideable = new Set<number>([terrainCollider.handle, ...decks, ...steps]);
+  const isBlocker = (c: RAPIER.Collider): boolean => !rideable.has(c.handle);
+  const probeBalls = new Map<number, RAPIER.Ball>();
+  const noTurn = { x: 0, y: 0, z: 0, w: 1 };
 
   const physics: PhysicsWorld = {
     rapier: RAPIER,
@@ -166,6 +181,19 @@ export function createPhysicsWorld(
     bridgeColliders,
     stairColliders,
     wallColliders,
+    addWalkable(desc) {
+      const collider = world.createCollider(desc);
+      const handle = collider.handle;
+      decks.add(handle);
+      solids.add(handle);
+      rideable.add(handle);
+      return () => {
+        decks.delete(handle);
+        solids.delete(handle);
+        rideable.delete(handle);
+        world.removeCollider(collider, false);
+      };
+    },
     step(dt: number): void {
       world.timestep = dt;
       world.step();
@@ -187,8 +215,17 @@ export function createPhysicsWorld(
         world.castRay(ray, reach, true, undefined, undefined, undefined, undefined, solid) !== null
       );
     },
+    blockedAt(x: number, y: number, z: number, radiusM: number): boolean {
+      let ball = probeBalls.get(radiusM);
+      if (!ball) {
+        ball = new RAPIER.Ball(radiusM);
+        probeBalls.set(radiusM, ball);
+      }
+      return world.intersectionWithShape({ x, y, z }, noTurn, ball, groundFlags, undefined,
+        undefined, undefined, isBlocker) !== null;
+    },
     groundBelow(x: number, z: number, yHint?: number, query: GroundQuery = {}): number {
-      const terrain = heightAt(grid, x, z);
+      const terrain = heightAt(river?.ground ?? grid, x, z);
       const top =
         yHint === undefined || !Number.isFinite(yHint)
           ? terrain + GROUND_CEILING_M

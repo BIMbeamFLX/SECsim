@@ -43,8 +43,10 @@
   margin: 0;
   color: var(--ui-orange);
   font-family: var(--ui-font-display);
-  font-size: var(--ui-fs-xl);
-  letter-spacing: 0.06em;
+  font-size: calc(var(--ui-fs-xl) * var(--ui-display-scale));
+  font-weight: var(--ui-display-weight);
+  font-stretch: var(--ui-display-stretch);
+  letter-spacing: var(--ui-display-tracking);
   text-transform: uppercase;
 }
 
@@ -236,4 +238,27 @@
   .menu-tab {
     padding: 0 10px;
   }
+}
+
+/* Music volume: a range slider with its value. */
+.menu-slider {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.menu-slider input {
+  width: 160px;
+  accent-color: var(--ui-orange);
+}
+
+.menu-slider-value {
+  min-width: 3.5em;
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-s);
+  text-align: right;
+}
+
+.credits-support {
+  font-size: var(--ui-fs-s);
 }

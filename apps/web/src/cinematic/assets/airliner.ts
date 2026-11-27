@@ -9,12 +9,12 @@
  * axis halfway along the body. Three detail levels in one LOD object.
  */
 import {
-  BoxGeometry,
   BufferAttribute,
   BufferGeometry,
   CanvasTexture,
   Color,
   CylinderGeometry,
+  ExtrudeGeometry,
   Group,
   LatheGeometry,
   LOD,
@@ -23,6 +23,7 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   type Object3D,
+  Shape,
   SphereGeometry,
   SRGBColorSpace,
   type Texture,
@@ -359,6 +360,78 @@ function nacelleGeometry(detail: Detail): BufferGeometry {
   return geometry;
 }
 
+/**
+ * Side profile of the pylon (z back from the inlet, y up from the engine axis), metres: it sits
+ * on the top of the nacelle, follows it back to the exhaust and sweeps up into the underside of
+ * the wing (about 1.4 m above the axis there), with a curved leading edge. The old one was a
+ * 4 m box standing proud of the wing's leading edge (audit 2026-11-26, s18).
+ */
+const PYLON = {
+  base: [[0.9, 0.98], [2.4, 0.96], [3.6, 0.86], [4.35, 0.62]] as const,
+  top: [[5.7, 1.5], [2.9, 1.5]] as const,
+  nose: [1.35, 1.32] as const,
+  widthM: 0.26,
+  bevelM: 0.05,
+} as const;
+
+function pylonGeometry(): BufferGeometry {
+  const shape = new Shape();
+  const [first, ...rest] = PYLON.base;
+  shape.moveTo(first[0], first[1]);
+  for (const [z, y] of rest) shape.lineTo(z, y);
+  for (const [z, y] of PYLON.top) shape.lineTo(z, y);
+  shape.quadraticCurveTo(PYLON.nose[0], PYLON.nose[1], first[0], first[1]);
+  const geometry = new ExtrudeGeometry(shape, {
+    depth: PYLON.widthM - 2 * PYLON.bevelM,
+    bevelEnabled: true,
+    bevelThickness: PYLON.bevelM,
+    bevelSize: PYLON.bevelM * 0.6,
+    bevelSegments: 2,
+    curveSegments: 8,
+  });
+  // Shape x is the engine's z, its y is up; the extrusion becomes the width across x.
+  geometry.rotateY(-Math.PI / 2);
+  geometry.translate((PYLON.widthM - 2 * PYLON.bevelM) / 2, 0, 0);
+  return geometry;
+}
+
+/**
+ * A tyre turned on the lathe: rounded shoulders, the sidewall stepping in to the rim, axis
+ * along x. Plain cylinders read as wooden discs at 3 m (s18).
+ */
+function tyreGeometry(radiusM: number, widthM: number, segments: number): BufferGeometry {
+  const w = widthM / 2;
+  const profile = [
+    [radiusM * 0.62, -w * 0.9],
+    [radiusM * 0.8, -w],
+    [radiusM * 0.95, -w * 0.92],
+    [radiusM, -w * 0.6],
+    [radiusM, w * 0.6],
+    [radiusM * 0.95, w * 0.92],
+    [radiusM * 0.8, w],
+    [radiusM * 0.62, w * 0.9],
+  ].map(([r, y]) => new Vector2(r, y));
+  return new LatheGeometry(profile, segments).rotateZ(Math.PI / 2);
+}
+
+/** The wheel inside a tyre: a dished rim, the hub and its cap. */
+function rimGeometry(radiusM: number, widthM: number, segments: number): BufferGeometry {
+  const w = widthM / 2;
+  const profile = [
+    [0.001, -w * 0.55],
+    [radiusM * 0.22, -w * 0.55],
+    [radiusM * 0.26, -w * 0.7],
+    [radiusM * 0.5, -w * 0.62],
+    [radiusM * 0.64, -w * 0.9],
+    [radiusM * 0.64, w * 0.9],
+    [radiusM * 0.5, w * 0.62],
+    [radiusM * 0.26, w * 0.7],
+    [radiusM * 0.22, w * 0.55],
+    [0.001, w * 0.55],
+  ].map(([r, y]) => new Vector2(r, y));
+  return new LatheGeometry(profile, segments).rotateZ(Math.PI / 2);
+}
+
 /** Engine centre, right side; the left one is mirrored. */
 const ENGINE_CENTRE = new Vector3(5.75, -2.25, -4.7);
 
@@ -556,18 +629,12 @@ function gearLeg(
     materials.metal,
   );
   wheels.add(axle);
+  const tyreShape = tyreGeometry(wheelRadiusM, 0.36, segments * 2);
+  const rimShape = rimGeometry(wheelRadiusM, 0.36, segments * 2);
   for (const side of [-1, 1]) {
-    const tyre = new Mesh(
-      new CylinderGeometry(wheelRadiusM, wheelRadiusM, 0.36, segments * 2).rotateZ(Math.PI / 2),
-      materials.tyre,
-    );
+    const tyre = new Mesh(tyreShape, materials.tyre);
     tyre.position.x = (side * wheelGapM) / 2;
-    const hub = new Mesh(
-      new CylinderGeometry(wheelRadiusM * 0.5, wheelRadiusM * 0.5, 0.38, segments).rotateZ(
-        Math.PI / 2,
-      ),
-      materials.metal,
-    );
+    const hub = new Mesh(rimShape, materials.metal);
     hub.position.x = tyre.position.x;
     wheels.add(tyre, hub);
   }
@@ -609,6 +676,7 @@ function buildLevel(detail: Detail, m: Materials): Level {
     add(part, m.fin, 'fin');
   }
   const nacelle = nacelleGeometry(detail);
+  const pylonShape = pylonGeometry();
   for (const side of [1, -1]) {
     const engine = new Group();
     engine.position.set(ENGINE_CENTRE.x * side, ENGINE_CENTRE.y, ENGINE_CENTRE.z);
@@ -627,9 +695,10 @@ function buildLevel(detail: Detail, m: Materials): Level {
     const exhaust = new Mesh(new CylinderGeometry(0.3, 0.52, 0.9, detail.lathe), m.dark);
     exhaust.rotation.x = Math.PI / 2;
     exhaust.position.z = 4.5;
-    // Pylon: a thin blade from the top of the nacelle back under the wing.
-    const pylon = new Mesh(new BoxGeometry(0.3, 0.5, 4.0), m.wing);
-    pylon.position.set(0, 1.05, 2.6);
+    // Pylon: a blade from the top of the nacelle up into the underside of the wing.
+    const pylon = new Mesh(pylonShape, m.wing);
+    pylon.name = 'pylon';
+    pylon.castShadow = true;
     engine.add(shell, fan, spinner, exhaust, pylon);
     root.add(engine);
   }

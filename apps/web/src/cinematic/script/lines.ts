@@ -270,16 +270,15 @@ export const LINES = [
 
   // s08 · The note
   { key: 'phone.s08.from', type: 'phone', speaker: null,
-    text: 'New note from an unknown npub',
+    text: 'New note from yo',
     note: 's08 The note: phone screen text.' },
   { key: 'phone.s08.seal', type: 'sign', speaker: null, mode: 'glance',
     text: '…c0ffee',
     note: 's08 The note: text on a prop, read at a glance. Seal glyph from a fixed throwaway '
           + 'seed; name open (question 1).' },
   { key: 'phone.s08.text', type: 'phone', speaker: null,
-    text: 'Six weeks on Madeira. Build things nobody can switch off. '
-      + 'Bring a laptop and an opinion.',
-    note: 's08 The note: phone screen text.' },
+    text: 'yoyo, you are in, yo. come to madeira.',
+    note: 's08 The note: phone screen text. Felix (2026-11-26): the sender is "yo".' },
   { key: 'phone.s08.button', type: 'sign', speaker: null, mode: 'glance',
     text: "I'm in",
     note: 's08 The note: text on a prop, read at a glance.' },
@@ -289,11 +288,11 @@ export const LINES = [
 
   // s08b · Seal: genuine
   { key: 'phone.s08b.seal', type: 'phone', speaker: null,
-    text: 'Sender: unknown. Seal: genuine.',
+    text: 'Sender: yo. Seal: genuine.',
     note: 's08b Seal: genuine: phone screen text.' },
   { key: 'office.s08b.cap', type: 'caption', speaker: null,
-    text: 'npub: a public key. A seal anyone can check.',
-    note: 's08b Seal: genuine: narrator box.' },
+    text: 'A seal? On a note? Who does that?',
+    note: 's08b Seal: genuine: narrator box. A question, no definition: npub is explained in week 1 (lock-in KEY wall).' },
   { key: 'phone.s08b.ticket', type: 'phone', speaker: null, mode: 'glance',
     text: 'ticket · Madeira',
     note: 's08b Seal: genuine: phone screen text.' },
@@ -357,59 +356,25 @@ export const LINES = [
 
   // ===== Chapter 2 · PACKING ========================================
 
-  // s10 · One laptop
-  { key: 'pack.s10.cap', type: 'caption', speaker: null,
-    text: 'Bring a laptop, it said. One laptop.',
-    note: 's10 One laptop: narrator box.' },
-
-  // mg2 · PACK! (play)
-  { key: 'mg2.verb', type: 'verb', speaker: null, mode: 'glance',
-    text: 'PACK!',
-    note: 'mg2 PACK! (play): minigame verb in sound-word lettering.' },
-  { key: 'mg2.tag.laptop2', type: 'sign', speaker: null, mode: 'glance',
-    text: 'just in case',
-    note: 'mg2 PACK! (play): text on a prop, read at a glance.' },
-  { key: 'mg2.tag.cables', type: 'sign', speaker: null, mode: 'glance',
+  // s10 · PACK! (an animation, no input; no caption: Felix 2026-11-26)
+  { key: 'pack.tag.cables', type: 'sign', speaker: null, mode: 'glance',
     text: '14',
-    note: 'mg2 PACK! (play): text on a prop, read at a glance.' },
-  { key: 'mg2.tag.bat', type: 'sign', speaker: null, mode: 'glance',
+    note: 's10 PACK!: tag on the knot of cables, painted on the prop.' },
+  { key: 'pack.tag.bat', type: 'sign', speaker: null, mode: 'glance',
     text: 'MANDATORY',
-    note: 'mg2 PACK! (play): text on a prop, read at a glance.' },
-  { key: 'mg2.tag.badge', type: 'sign', speaker: null, mode: 'glance',
-    text: '384',
-    note: 'mg2 PACK! (play): text on a prop, read at a glance.' },
-  { key: 'mg2.tag.antenna', type: 'sign', speaker: null, mode: 'glance',
+    note: 's10 PACK!: tag on the table tennis bat, painted on the prop.' },
+  { key: 'pack.tag.antenna', type: 'sign', speaker: null, mode: 'glance',
     text: 'FOR LATER',
-    note: 'mg2 PACK! (play): text on a prop, read at a glance.' },
-  { key: 'mg2.cap.keys', type: 'caption', speaker: null, mode: 'play',
-    text: "Some things you don't check in.",
-    note: 'mg2 PACK! (play): narrator box.' },
-  { key: 'mg2.sfx.knot', type: 'sfx', speaker: null, mode: 'glance',
+    note: 's10 PACK!: tag on the antenna, painted on the prop.' },
+  { key: 'pack.sfx.knot', type: 'sfx', speaker: null, mode: 'glance',
     text: 'SPROING',
-    note: 'mg2 PACK! (play): sound word drawn in the picture.' },
-  { key: 'mg2.sfx.keys', type: 'sfx', speaker: null, mode: 'glance',
-    text: 'BOING',
-    note: 'mg2 PACK! (play): sound word drawn in the picture.' },
-  { key: 'mg2.sfx.bin', type: 'sfx', speaker: null, mode: 'glance',
-    text: 'BONK',
-    note: 'mg2 PACK! (play): sound word drawn in the picture.' },
-  { key: 'mg2.sfx.note', type: 'sfx', speaker: null, mode: 'glance',
-    text: 'SLAP',
-    note: 'mg2 PACK! (play): sound word drawn in the picture.' },
-  { key: 'mg2.sfx.lid', type: 'sfx', speaker: null, mode: 'glance',
-    text: 'KA-CHUNK… NOPE.',
-    note: 'mg2 PACK! (play): sound word drawn in the picture.' },
-
-  // mg2r · PACK! (result)
-  { key: 'mg2.result', type: 'caption', speaker: null,
-    text: 'Close enough.',
-    note: 'mg2r PACK! (result): narrator box.' },
-  { key: 'mg2.sfx.sit', type: 'sfx', speaker: null, mode: 'glance',
+    note: 's10 PACK!: sound word where the knot of cables springs open.' },
+  { key: 'pack.sfx.sit', type: 'sfx', speaker: null, mode: 'glance',
     text: 'KA-CHUNK!',
-    note: 'mg2r PACK! (result): sound word drawn in the picture.' },
-  { key: 'mg2.sfx.tape', type: 'sfx', speaker: null, mode: 'glance',
+    note: 's10 PACK!: sound word where the player lands on the lid.' },
+  { key: 'pack.sfx.tape', type: 'sfx', speaker: null, mode: 'glance',
     text: 'RRRIP',
-    note: 'mg2r PACK! (result): sound word drawn in the picture.' },
+    note: 's10 PACK!: sound word where the tape goes round.' },
 
   // ===== Chapter 3 · THE GATE ========================================
 
@@ -519,7 +484,7 @@ export const LINES = [
     text: "Nobody knows. Don't trust the author. Verify the math.",
     note: 'zine page Z4 2008: zine page text.' },
   { key: 'zine.z4.margin', type: 'sign', speaker: null, mode: 'glance',
-    text: "sats: bitcoin's small change",
+    text: 'tiny coins. ask on Monday.',
     note: "zine page Z4 2008: the neighbour's margin note; explains the sats of s19 for "
           + 'newcomers.' },
 
@@ -528,19 +493,19 @@ export const LINES = [
     text: '2020: Nostr. Same trick, for voices.',
     note: 'zine page Z5 2020: zine page text.' },
   { key: 'zine.z5.rule', type: 'zine', speaker: null, mode: 'with-previous',
-    text: 'Your name is a key. Relays only pass notes on.',
+    text: 'No boss. No bank. Just notes.',
     note: 'zine page Z5 2020: zine page text. Keeps LZ3 for players who skip chapter 4 with N.' },
   { key: 'zine.z5.colours', type: 'sign', speaker: null, mode: 'glance',
     text: 'orange = money · purple = voices',
     note: "zine page Z5 2020: the neighbour's margin note: the two colours of the culture." },
   { key: 'zine.z5.small', type: 'zine', speaker: null, mode: 'glance',
-    text: 'Notes and Other Stuff Transmitted by Relays',
+    text: '(it is an acronym. of course it is.)',
     note: 'zine page Z5 2020: zine page text. The expansion of the name, small print (from the '
           + 'protocol README).' },
 
   // zine Z6 · Your turn
   { key: 'zine.z6.text', type: 'zine', speaker: null,
-    text: 'Side effects: hyperfocus, too many AI agents, building web 5.',
+    text: 'Side effects: hyperfocus, too many AI agents, building web5.',
     note: 'zine page Z6 Your turn: zine page text.' },
   { key: 'zine.z6.stamp', type: 'zine', speaker: null, mode: 'with-previous',
     text: 'YOUR TURN.',
@@ -573,89 +538,21 @@ export const LINES = [
     text: 'And Bitcoin?',
     note: 's13 Thinner slices: speech balloon.' },
   { key: 'cabin.s13.fixed', type: 'balloon', speaker: 'NEIGHBOUR',
-    text: 'Twenty-one million. Ever. Nobody can print more.',
+    text: 'Twenty-one million. Ever. The tin says so.',
     note: "s13 Thinner slices: speech balloon. Writer's note: the cap is a rule every node "
           + 'checks; the supply ends just below 21 million.' },
-
-  // mg3 · STACK! (play)
-  { key: 'mg3.pre.b', type: 'balloon', speaker: 'NEIGHBOUR', mode: 'pre',
-    text: "It's basically a bl—",
-    note: 'mg3 STACK! (play): speech balloon.' },
-  { key: 'mg3.pre.beep', type: 'sfx', speaker: null, mode: 'glance',
-    text: 'BEEEP',
-    note: 'mg3 STACK! (play): sound word drawn in the picture.' },
-  { key: 'mg3.pre.jar', type: 'sign', speaker: null, mode: 'glance',
-    text: 'B-WORD JAR',
-    note: 'mg3 STACK! (play): text on a prop, read at a glance.' },
-  { key: 'mg3.pre.habit', type: 'balloon', speaker: 'NEIGHBOUR', mode: 'pre',
-    text: 'Old habit. Timechain.',
-    note: 'mg3 STACK! (play): speech balloon. The OG corrects himself, never the player (INTRO '
-          + 'rule; GAME-DESIGN.md:331).' },
-  { key: 'mg3.pre.ledger', type: 'caption', speaker: null, mode: 'pre',
-    text: 'Each biscuit is a page of payments.',
-    note: 'mg3 STACK! (pre-roll): narrator box over the tray before the first biscuit swings: the '
-          + 'tower is a shared ledger (jury 2026-11-22: the payments were only a 12 px tag).' },
-  { key: 'mg3.verb', type: 'verb', speaker: null, mode: 'glance',
-    text: 'STACK!',
-    note: 'mg3 STACK! (play): minigame verb in sound-word lettering.' },
-  { key: 'mg3.label', type: 'sign', speaker: null, mode: 'glance',
-    text: 'TIMECHAIN',
-    note: 'mg3 STACK! (play): text on a prop, read at a glance.' },
-  { key: 'mg3.entry', type: 'sign', speaker: null, mode: 'glance',
-    text: '4A → 4B: 2 peanuts',
-    note: 'mg3 STACK! (play): a payment written on a biscuit of the tower.' },
-  { key: 'mg3.entry.2', type: 'sign', speaker: null, mode: 'glance',
-    text: '4B → 6F: 1 biscuit',
-    note: 'mg3 STACK! (play): a second payment, lower in the tower.' },
-  { key: 'mg3.sfx.first', type: 'sfx', speaker: null, mode: 'glance',
-    text: 'TICK. TOCK. NEXT BLOCK.',
-    note: 'mg3 STACK! (play): sound word drawn in the picture.' },
-  { key: 'mg3.sfx.drop', type: 'sfx', speaker: null, mode: 'glance',
-    text: 'TOK',
-    note: 'mg3 STACK! (play): sound word drawn in the picture.' },
-  { key: 'mg3.miss', type: 'balloon', speaker: 'NEIGHBOUR', mode: 'glance',
-    text: 'Stale. Still delicious.',
-    note: 'mg3 STACK! (play): speech balloon. Only on a miss.' },
-  { key: 'mg3.cheat', type: 'balloon', speaker: 'NEIGHBOUR', mode: 'play',
-    text: 'Now cheat. Swap the bottom one.',
-    note: 'mg3 STACK! (play): speech balloon.' },
-  { key: 'mg3.verb2', type: 'verb', speaker: null, mode: 'glance',
-    text: 'SWAP?',
-    note: 'mg3 STACK! (play): minigame verb in sound-word lettering.' },
-  { key: 'mg3.sfx.swap', type: 'sfx', speaker: null, mode: 'glance',
-    text: 'SWAP',
-    note: 'mg3 STACK! (play): sound word drawn in the picture.' },
-
-  // mg3r · STACK! (result)
-  { key: 'mg3.sfx.crunch', type: 'sfx', speaker: null, mode: 'glance',
-    text: 'CRUNCH',
-    note: 'mg3r STACK! (result): sound word drawn in the picture.' },
-  { key: 'mg3.copy.a', type: 'balloon', speaker: 'PASSENGER A',
-    text: 'Mine says otherwise.',
-    note: 'mg3r STACK! (result): speech balloon.' },
-  { key: 'mg3.copy.b', type: 'balloon', speaker: 'PASSENGER B', mode: 'with-previous',
-    text: 'Mine too.',
-    note: 'mg3r STACK! (result): speech balloon.' },
-  { key: 'mg3.result.verify', type: 'sfx', speaker: null,
-    text: "DON'T TRUST. VERIFY.",
-    note: 'mg3r STACK! (result): sound word drawn in the picture. The only time the phrase is '
-          + 'shown big in the intro.' },
-  { key: 'mg3.result.say', type: 'balloon', speaker: 'NEIGHBOUR',
-    text: "That's Bitcoin. Each block sits on the last, and everyone keeps a copy.",
-    note: "mg3r STACK! (result): speech balloon. Biscuit becomes 'block' here on purpose. "
-          + "Writer's note: in reality nodes reject the fake block; nothing collapses, and the "
-          + 'true chain simply carries on.' },
 
   // s14a · Roll your own
   { key: 'cabin.s14a.roll', type: 'balloon', speaker: 'NEIGHBOUR',
     text: 'Not your keys, not your cookies. Roll your own.',
     note: "s14a Roll your own: speech balloon. The only form of the 'not your keys' motto in the "
           + 'intro (biscuit variant).' },
-  { key: 'cabin.s14a.ring', type: 'label', speaker: null,
-    text: 'RING = your secret key. Keep it.',
-    note: 's14a Roll your own: handwritten label with a pointer line.' },
+  { key: 'cabin.s14a.stone', type: 'label', speaker: null,
+    text: 'STONE: keep it. Never lend it.',
+    note: "s14a Roll your own: handwritten label with a pointer line to the seal stone (Felix, "
+          + "2026-11-26: a stone engraved '600 000 000 000' and 'www.600.wtf', art/stone.ts)." },
   { key: 'cabin.s14a.seal', type: 'label', speaker: null, mode: 'with-previous',
-    text: 'SEAL = your npub. Show it.',
+    text: 'PRINT: show it to anyone.',
     note: 's14a Roll your own: handwritten label with a pointer line.' },
 
   // mg4 · SEAL! (play)
@@ -669,8 +566,9 @@ export const LINES = [
     text: 'Nobody issued it.',
     note: 'mg4 SEAL! (play): narrator box.' },
   { key: 'mg4.bank', type: 'napkin', speaker: null, mode: 'play',
-    text: 'Lend us your ring? Just to verify you.',
-    note: 'mg4 SEAL! (play): handwritten napkin.' },
+    text: 'Lend us your stone? Just to verify.',
+    note: 'mg4 SEAL! (play): handwritten napkin. The bank asks for the seal stone; never lend it. '
+          + 'At most 38 characters, so its reading time stays within SEAL_BANK_READ_S.' },
   { key: 'mg4.bank.from', type: 'sign', speaker: null, mode: 'glance',
     text: '— Time-Savings Bank',
     note: 'mg4 SEAL! (play): text on a prop, read at a glance.' },
@@ -722,7 +620,7 @@ export const LINES = [
     text: 'Refused once. Faked once. Delivered anyway.',
     note: 'mg4r SEAL! (result): narrator box.' },
   { key: 'mg4.result.say', type: 'balloon', speaker: 'NEIGHBOUR',
-    text: "That's Nostr. Same kind of key as Bitcoin, for words.",
+    text: 'Seal held. The faker sulks.',
     note: "mg4r SEAL! (result): speech balloon. 'Same kind of key', never 'the same key' (key "
           + 'reuse would be an anti-pattern).' },
 
@@ -730,9 +628,10 @@ export const LINES = [
 
   // s14 · Local time
   { key: 'cabin.s14.upright', type: 'pa', speaker: 'ATTENDANT',
-    text: 'Please return your Timechain to the upright position.',
+    text: 'Please return your seat to the upright position. Yes, 4B too.',
     note: 's14 Local time: announcement balloon, jagged, tail to the speaker grille. Spoken over '
-          + 'the closed shade, before it opens; the neighbour straightens his tower.' },
+          + 'the closed shade, before it opens. (Until 2026-11-27 it said "your Timechain" after '
+          + 'the STACK! tower; the Timechain is now taught in week 1.)' },
   { key: 'cabin.s14.sfx.shade', type: 'sfx', speaker: null, mode: 'glance',
     text: 'SHHK',
     note: 's14 Local time: sound word drawn in the picture.' },
@@ -803,7 +702,11 @@ export const LINES = [
     text: 'Deck?',
     note: 's19b See you on deck: thought balloon.' },
 
-  // ===== Chapter 7 · PICKUP ========================================
+  // ===== Chapter 7 · ARRIVAL (arrival v3, docs/ARRIVAL-V3.md 3.1) ==========================
+  // Nobody picks the player up (Felix 2026-11-27): a sign with the seal that nobody holds, a
+  // note from yo, the swap at Dona Graça's kiosk (its words live in src/wallet/lines.data.ts),
+  // the scooter with a note on the seat, the coast road alone. Gigi's pickup lines moved to the
+  // Monday Walk and Tuesday's antenna run (ARRIVAL-V3.md 6.4).
 
   // s20 · Unclaimed
   { key: 'arrival.s20.sign.arrivals', type: 'sign', speaker: null, mode: 'glance',
@@ -812,6 +715,15 @@ export const LINES = [
   { key: 'arrival.s20.sign.belt', type: 'sign', speaker: null, mode: 'glance',
     text: 'Baggage',
     note: 's20 Unclaimed: the sign over the belt, next to its number 3.' },
+  { key: 'arrival.s20.sign.welcome', type: 'sign', speaker: null, mode: 'glance',
+    text: 'Welcome to Madeira',
+    note: 's20 Unclaimed: poster on the back wall of the baggage hall.' },
+  { key: 'arrival.s20.sign.bank', type: 'sign', speaker: null, mode: 'glance',
+    text: 'Time-Savings Bank',
+    note: 's20 Unclaimed: lit ad on the back wall; the invented bank of chapter 1 is here too.' },
+  { key: 'arrival.s20.sign.bankline', type: 'sign', speaker: null, mode: 'glance',
+    text: 'We saved you a seat.',
+    note: 's20 Unclaimed: the line under the bank ad.' },
   { key: 'arrival.s20.sfx', type: 'sfx', speaker: null, mode: 'glance',
     text: 'CLONK… CLONK…',
     note: 's20 Unclaimed: sound word drawn in the picture.' },
@@ -827,131 +739,114 @@ export const LINES = [
     text: 'FSSSH',
     note: 's21 Doors: sound word drawn in the picture.' },
   { key: 'arrival.s21.cap', type: 'caption', speaker: null,
-    text: 'Madeira, 17:30. Nobody asks about the 5 pm.',
-    note: 's21 Doors: narrator box.' },
+    text: 'Sunday. Madeira, 17:30. Nobody asks about the 5 pm.',
+    note: 's21 Doors: narrator box; the day first (ARRIVAL-V3.md A2, D4: arrival on Sunday).' },
 
-  // s22 · The sign
+  // s22 · Nobody waits
   { key: 'arrival.s22.crate', type: 'sign', speaker: null, mode: 'glance',
     text: 'FOR LATER',
-    note: 's22 The sign: text on a prop, read at a glance.' },
+    note: 's22 Nobody waits: text on a prop, read at a glance.' },
   { key: 'arrival.s22.espresso', type: 'sign', speaker: null, mode: 'glance',
     text: 'ESPRESSO ON BOARD',
-    note: 's22 The sign: text on a prop, read at a glance.' },
+    note: 's22 Nobody waits: text on a prop, read at a glance.' },
   { key: 'arrival.s22.node', type: 'sign', speaker: null, mode: 'glance',
     text: 'node · 87 % synced',
-    note: 's22 The sign: text on a prop, read at a glance. GAME-DESIGN.md gag marked [F]: needs '
-          + "Felix's review." },
-  { key: 'arrival.s22.welcome', type: 'balloon', speaker: 'GIGI',
-    text: 'There you are. Welcome to Madeira.',
-    note: 's22 The sign: speech balloon.' },
-  { key: 'arrival.s22.seal', type: 'balloon', speaker: 'GIGI',
-    text: 'Got your gm. Never seen your face. Knew your seal.',
-    note: 's22 The sign: speech balloon. Variant after a skip of chapter 4 is not needed: the '
-          + "default result of mg4 also delivers 'gm'." },
+    note: 's22 Nobody waits: text on a prop, read at a glance. GAME-DESIGN.md gag marked [F]: '
+          + "needs Felix's review." },
+  { key: 'arrival.s22.bus', type: 'sign', speaker: null, mode: 'glance',
+    text: 'ALL OF MADEIRA · 4 H',
+    note: 's22 Nobody waits: the band on the tour bus (invented operator).' },
+  { key: 'arrival.s22.guide', type: 'balloon', speaker: 'GUIDE',
+    text: 'All of Madeira. Four hours. Go.',
+    note: 's22 Nobody waits: a tour guide (invented extra) herds a cruise group into the bus. '
+          + 'Tourist behaviour cliche (D13), never a nationality.' },
+  { key: 'arrival.s22.nobody', type: 'caption', speaker: null,
+    text: 'Nobody waits. Only a sign with your seal.',
+    note: 's22 Nobody waits: narrator box. The sign leans on the trailer; nobody holds it.' },
   { key: 'arrival.s22.sfx', type: 'sfx', speaker: null, mode: 'glance',
     text: 'KLING',
-    note: 's22 The sign: sound word drawn in the picture.' },
+    note: 's22 Nobody waits: sound word drawn in the picture.' },
 
-  // s23 · Essentials
-  { key: 'arrival.s23.cables', type: 'balloon', speaker: 'GIGI',
-    text: "Fourteen cables? You'll fit right in.",
-    note: 's23 Essentials: speech balloon.' },
-  { key: 'arrival.s23.essentials', type: 'balloon', speaker: 'GIGI',
-    text: 'Essentials first. Antennas are for later.',
-    note: 's23 Essentials: speech balloon.' },
-  { key: 'arrival.s23.ship', type: 'balloon', speaker: 'GIGI',
-    text: 'Friday is Demo Day. Ship something.',
-    note: 's23 Essentials: speech balloon.' },
+  // s23 · The note
+  { key: 'arrival.s23.sfx', type: 'sfx', speaker: null, mode: 'glance',
+    text: 'BZZZT',
+    note: 's23 The note: sound word drawn in the picture.' },
+  { key: 'arrival.s23.note', type: 'phone', speaker: null,
+    text: 'gm. Nobody picks you up. Pirates find their own way.',
+    note: 's23 The note: phone screen text, from yo, with the sender seal (ARRIVAL-V3.md 3.5).' },
+  { key: 'arrival.s23.note2', type: 'phone', speaker: null,
+    text: "Swap at the kiosk. Nobody here takes that card. Scooter's outside. Same seal.",
+    note: 's23 The note: second paragraph of the phone note (ARRIVAL-V3.md 3.5).' },
+  { key: 'arrival.s23.kiosk', type: 'sign', speaker: null, mode: 'glance',
+    text: 'SATS · STAMPS · SIM CARDS',
+    note: "s23 The note: the board on Dona Graça's kiosk (invented local business)." },
+  { key: 'arrival.s23.same', type: 'caption', speaker: null,
+    text: 'Same seal. No name.',
+    note: 's23 The note: narrator box, the callback to the invitation.' },
 
-  // mg5 · CATCH! (play)
-  { key: 'mg5.pre', type: 'balloon', speaker: 'GIGI', mode: 'pre',
-    text: 'You drive. I navigate.',
-    note: "mg5 CATCH! (play): speech balloon. Existing line. 'Never hand your keys to anyone. "
-          + "Except now.' stays at the flat key in the game (objectives/data.ts, move-in), so it "
-          + 'is not used twice.' },
-  { key: 'mg5.verb', type: 'verb', speaker: null, mode: 'glance',
-    text: 'CATCH!',
-    note: 'mg5 CATCH! (play): minigame verb in sound-word lettering.' },
-  { key: 'mg5.sfx.hit', type: 'sfx', speaker: null, mode: 'glance',
-    text: 'SNAP!',
-    note: 'mg5 CATCH! (play): sound word drawn in the picture.' },
-  { key: 'mg5.sfx.miss', type: 'sfx', speaker: null, mode: 'glance',
-    text: 'PLINK',
-    note: 'mg5 CATCH! (play): sound word drawn in the picture.' },
-  { key: 'mg5.miss', type: 'balloon', speaker: 'GIGI', mode: 'play',
-    text: 'Self-custody takes practice.',
-    note: 'mg5 CATCH! (play): speech balloon. Only after a miss, while the key is fished out of '
-          + 'the cup; the window closes >= 2.6 s before the shot ends.' },
+  // s24 · The scooter
+  { key: 'arrival.s24.seat', type: 'napkin', speaker: null,
+    text: 'Yours for six weeks. Orange, like everything good.',
+    note: 's24 The scooter: the note on the seat, unsigned, a green ink stain (ARRIVAL-V3.md '
+          + '3.5) [F].' },
+  { key: 'arrival.s24.seat2', type: 'napkin', speaker: null,
+    text: 'Trailer is for antennas. Not for people. Mostly.',
+    note: 's24 The scooter: second line of the seat note.' },
+  { key: 'arrival.s24.keys', type: 'caption', speaker: null,
+    text: 'Key in the ignition. Of course.',
+    note: 's24 The scooter: narrator box; the pickup gag of s20 ("of course") comes back.' },
 
-  // mg5r · CATCH! (result)
-  { key: 'mg5.result.fob', type: 'caption', speaker: null,
-    text: 'No hands. Island time.',
-    note: 'mg5r CATCH! (result): narrator box.' },
-  { key: 'arrival.s24.navigator', type: 'balloon', speaker: 'GIGI',
-    text: "I'm a terrible navigator.",
-    note: 'mg5r CATCH! (result): speech balloon.' },
-
-  // s25a · The other left
+  // s25a · Alone
   { key: 'arrival.s25a.sfx', type: 'sfx', speaker: null, mode: 'glance',
     text: 'VRRRM',
-    note: 's25a The other left: sound word drawn in the picture.' },
-  { key: 'arrival.s25a.left', type: 'balloon', speaker: 'GIGI',
-    text: 'Left. No. The other left.',
-    note: 's25a The other left: speech balloon.' },
-  { key: 'arrival.s25a.maps', type: 'balloon', speaker: 'GIGI',
-    text: 'That is why we have maps.',
-    note: "s25a The other left: speech balloon. Unexplained nod to the 'Maps' weeks "
-          + '(GAME-DESIGN.md §3); [F].' },
+    note: 's25a Alone: sound word drawn in the picture.' },
+  { key: 'arrival.s25a.alone', type: 'caption', speaker: null,
+    text: 'No driver. No guide. One orange scooter.',
+    note: 's25a Alone: narrator box. The player rides alone (D5).' },
 
-  // s25b · Arguing
-  { key: 'arrival.s25b.arguing', type: 'balloon', speaker: 'GIGI',
-    text: 'Last one in. The others are already arguing.',
-    note: 's25b Arguing: speech balloon.' },
-
-  // s25c · Much later
-  { key: 'arrival.s25c.sfx', type: 'sfx', speaker: null, mode: 'glance',
-    text: 'BONK — CLATTER',
-    note: 's25b/s25c Much later: sound word at the bump, where the antenna jumps out of the '
-          + 'crate (the side panel s25b); s25c shows it lying on the road in an insert.' },
-  { key: 'arrival.s25c.later', type: 'balloon', speaker: 'GIGI',
-    text: 'That one was for much later.',
-    note: 's25c Much later: speech balloon.' },
-  { key: 'arrival.s25c.priorities', type: 'balloon', speaker: 'GIGI',
-    text: 'Priorities.',
-    note: 's25c Much later: speech balloon. GAME-DESIGN.md node gag [F].' },
+  // s25c · The tunnel
+  { key: 'arrival.s25c.tunnel', type: 'caption', speaker: null,
+    text: 'Pirates find their own way. This one finds a tunnel.',
+    note: 's25c The tunnel: narrator box, the callback to the note.' },
 
   // s26 · Time is life
   { key: 'arrival.s26.sfx', type: 'sfx', speaker: null, mode: 'glance',
     text: 'FWOOSH',
     note: 's26 Time is life: sound word drawn in the picture.' },
 
-  // s26b · Same seal
-  { key: 'arrival.s26b.sfx', type: 'sfx', speaker: null, mode: 'glance',
-    text: 'BZZZT',
-    note: 's26b Same seal: sound word drawn in the picture.' },
-  { key: 'arrival.s26b.note', type: 'phone', speaker: null,
-    text: 'gm',
-    note: 's26b Same seal: phone screen text.' },
-  { key: 'arrival.s26b.same', type: 'caption', speaker: null,
-    text: 'Same seal. No name.',
-    note: 's26b Same seal: narrator box.' },
+  // s26b · Six weeks
   { key: 'arrival.s26b.cohort', type: 'caption', speaker: null,
     text: 'Six weeks. Twenty-one builders. One pirate ship.',
-    note: 's26b Same seal: narrator box.' },
+    note: 's26b Six weeks: narrator box.' },
 
   // s27 · Handover
-  { key: 'arrival.s27.flat', type: 'subtitle', speaker: 'GIGI',
-    text: 'Your flat is down there. Mind the trailer.',
-    note: 's27 Handover: game subtitle after the handover.' },
   { key: 'arrival.s27.hint', type: 'hint', speaker: null, mode: 'glance',
     text: 'W A S D to ride',
     note: 's27 Handover: gameplay hint.' },
   { key: 'arrival.s27.goal', type: 'sign', speaker: null, mode: 'glance',
     text: 'Your flat',
     note: 's27 Handover: name on the goal beacon over the flat (the game draws it).' },
-  { key: 'arrival.s27.blocker', type: 'subtitle', speaker: 'GIGI',
-    text: 'Funchal is the other way.',
-    note: 'After the handover: Gigi, when the player rides away from the bay (soft blocker).' },
+  { key: 'arrival.s27.blocker', type: 'subtitle', speaker: 'YOU',
+    text: 'The flat is the other way. The arrow knows.',
+    note: 'After the handover: the player, when riding away from the bay (soft blocker).' },
+
+  // ===== CATCH! (re-homed to the flat door, ARRIVAL-V3.md B2) ================================
+  // Drawn by the CATCH! view (minigames/catch-view.ts); Franchovy tosses the fob from the balcony.
+  { key: 'mg5.verb', type: 'verb', speaker: null, mode: 'glance',
+    text: 'CATCH!',
+    note: 'CATCH! (play): minigame verb in sound-word lettering.' },
+  { key: 'mg5.sfx.hit', type: 'sfx', speaker: null, mode: 'glance',
+    text: 'SNAP!',
+    note: 'CATCH! (play): sound word drawn in the picture.' },
+  { key: 'mg5.sfx.miss', type: 'sfx', speaker: null, mode: 'glance',
+    text: 'PLINK',
+    note: 'CATCH! (play): sound word drawn in the picture.' },
+  { key: 'mg5.miss', type: 'balloon', speaker: 'FRANCHOVY', mode: 'play',
+    text: 'Self-custody takes practice.',
+    note: "CATCH! (play): Franchovy's line after a miss (moved from Gigi, ARRIVAL-V3.md 6.4)." },
+  { key: 'mg5.result.fob', type: 'caption', speaker: null,
+    text: 'No hands. Island time.',
+    note: 'CATCH! (result): narrator box over the fob, a watch without hands.' },
 
   // ===== Holds of the world shots ============================================================
   { key: 'hold.tunnel', type: 'hold', speaker: null, mode: 'glance',
@@ -989,6 +884,35 @@ export const LINES = [
   { key: 'office.lift.floor', type: 'sign', speaker: null, mode: 'glance',
     text: '4',
     note: 'Office: floor number in the lift display (s09b counts down from it).' },
+  { key: 'office.dress.bank', type: 'sign', speaker: null, mode: 'glance',
+    text: 'TIME-SAVINGS BANK',
+    note: "Office set dressing: the invented bank's name at the foot of its posters." },
+  { key: 'office.dress.poster.banked', type: 'sign', speaker: null, mode: 'glance',
+    text: 'TIME SAVED IS TIME BANKED.',
+    note: 'Office set dressing: bank poster on the wall over the printer (s08b, s09).' },
+  { key: 'office.dress.poster.count', type: 'sign', speaker: null, mode: 'glance',
+    text: 'EVERY MINUTE COUNTS. WE COUNT THEM.',
+    note: "Office set dressing: the bank's banner over the main aisle (s01, s02); one sentence "
+          + 'per line.' },
+  { key: 'office.dress.poster.pillar', type: 'sign', speaker: null, mode: 'glance',
+    text: 'LUNCH IS A LOAN.',
+    note: 'Office set dressing: bank poster on the third pillar, above the water cooler (s01, '
+          + 's02); short, so it reads from the aisle.' },
+  { key: 'office.dress.cooler', type: 'sign', speaker: null, mode: 'glance',
+    text: 'WATER BREAK · 90 seconds. The bank is counting.',
+    note: 'Office set dressing: laminated note taped to the water cooler in the aisle (s02); the '
+          + 'first part is the heading.' },
+  { key: 'office.dress.poster.idle', type: 'sign', speaker: null, mode: 'glance',
+    text: 'IDLE HANDS EARN NO INTEREST.',
+    note: 'Office set dressing: bank poster in the meeting room next to the whiteboard (s05).' },
+  { key: 'office.dress.printer', type: 'sign', speaker: null, mode: 'glance',
+    text: 'PRINTER · Waiting is idle time. Please wait faster.',
+    note: 'Office set dressing: note taped to the wall over the printer (s08b); the first part '
+          + 'is the heading.' },
+  { key: 'office.dress.pizza', type: 'sign', speaker: null, mode: 'glance',
+    text: 'PIZZA MONDAY · One slice per head. Heads are counted.',
+    note: 'Office set dressing: note on the kitchen cabinet over the pizza and a copy on the '
+          + 'counter next to the box (s05c); the first part is the heading.' },
 
   // ===== Overlay: start screen, buttons, holds ================================================
   { key: 'ui.gate.title', type: 'ui', speaker: null, mode: 'glance',

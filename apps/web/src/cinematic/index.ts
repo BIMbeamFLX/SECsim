@@ -14,11 +14,13 @@
  * x -2.6, z 3 with the phone at about (-3.05, 0.74, 3.05); kitchenette along the south wall
  * west of the lift. Packing: bed centred at the origin, suitcase top about 0.5 m high.
  */
+import type { ThemePlayer } from '../audio/theme';
 import type { Quality } from '../config';
 import { createIntro, type Intro } from './engine/director';
 import { comicEnabled, safeStorage, shouldPlayIntro } from './engine/storage';
 import type { IntroDebugApi, SceneFactory } from './engine/types';
 import { arrivalHooks } from './scenes/arrival/plan';
+import { INTRO_SCORE } from './score';
 import { INTRO_HANDOVER, INTRO_SHOTS, INTRO_WARM_VIEWS } from './shots';
 
 export { createIntro, type Intro, type IntroOptions } from './engine/director';
@@ -41,6 +43,7 @@ export type {
   ShotSpec,
   WorldHost,
 } from './engine/types';
+export { INTRO_SCORE } from './score';
 export { INTRO_HANDOVER, INTRO_SHOTS } from './shots';
 
 interface SceneModule {
@@ -88,6 +91,8 @@ export interface StartIntroOptions {
   assetBaseUrl: string;
   quality: Quality;
   container?: HTMLElement;
+  /** The game's theme player; it scores the intro (cinematic/score.ts). */
+  theme?: ThemePlayer | null;
 }
 
 /** Decide whether the intro plays and start it (start screen first); null if it does not. */
@@ -116,6 +121,8 @@ export async function startIntro(options: StartIntroOptions): Promise<Intro | nu
     muted: params.get('audio') === '0',
     reducedMotion,
     comic: comicEnabled(options.search),
+    theme: options.theme ?? null,
+    score: INTRO_SCORE,
   });
   intro.start();
   // QA handle before the game has loaded (window.__secsim.intro only exists after it).

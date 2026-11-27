@@ -1,0 +1,156 @@
+/* The taxi's destination picker and the ride cut; tokens from style.css (:root). */
+.taxi-picker {
+  left: 50%;
+  top: 50%;
+  min-width: 280px;
+  max-width: min(420px, calc(100vw - 32px));
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+}
+
+.taxi-title {
+  margin: 0 0 6px;
+  color: var(--ui-orange);
+  font-size: var(--ui-fs-l);
+  font-weight: 700;
+}
+
+.taxi-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.taxi-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: var(--ui-radius-s);
+  cursor: pointer;
+}
+
+.taxi-item:hover,
+.taxi-item.is-goal {
+  background: var(--ui-orange-soft);
+}
+
+.taxi-tag {
+  margin-left: auto;
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-xs);
+  text-transform: uppercase;
+}
+
+.taxi-keys {
+  margin-top: 6px;
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-xs);
+}
+
+.taxi-black {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.taxi-caption {
+  left: 50%;
+  top: 40%;
+  transform: translateX(-50%);
+  text-align: center;
+}
+
+.taxi-caption b {
+  display: block;
+  color: var(--ui-orange);
+  font-size: var(--ui-fs-l);
+}
+
+/* CONVINCE!: the taxi talk, low in the middle like the subtitle box. */
+.taxi-talk {
+  left: 50%;
+  bottom: 18%;
+  width: min(560px, calc(100vw - 32px));
+  transform: translateX(-50%);
+  pointer-events: auto;
+}
+
+.taxi-talk-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.taxi-talk-title {
+  color: var(--ui-orange);
+  font-family: var(--ui-font-display);
+  font-size: var(--ui-fs-l);
+  font-weight: var(--ui-display-weight);
+}
+
+.taxi-talk-sign {
+  display: flex;
+  gap: 2px;
+  padding: 2px 6px;
+  border-radius: var(--ui-radius-s);
+  background: #2a2a2a;
+}
+
+.taxi-talk-letter {
+  width: 1.1em;
+  color: rgb(255 241 196 / 22%);
+  font-family: var(--ui-font-display);
+  font-weight: 800;
+  text-align: center;
+  transition: color 0.25s, text-shadow 0.25s;
+}
+
+.taxi-talk-letter.is-lit {
+  color: #fff1c4;
+  text-shadow: 0 0 6px #f2c418, 0 0 14px #f2c418;
+}
+
+.taxi-talk-timer {
+  margin-left: auto;
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-xs);
+}
+
+.taxi-talk-speaker {
+  color: var(--ui-orange);
+  font-size: var(--ui-fs-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.taxi-talk-text {
+  min-height: 2.6em;
+  font-size: var(--ui-fs-m);
+}
+
+.taxi-talk-answers {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.taxi-talk-answers .ui-button {
+  width: 100%;
+  text-align: left;
+}
+
+.taxi-talk-sticker {
+  margin-top: 6px;
+}
+
+.taxi-talk-keys {
+  margin-top: 6px;
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-xs);
+}

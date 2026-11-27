@@ -32,6 +32,7 @@ import { boxAt, boxBetween, instances, merge, type Place, scaleUv } from './kit'
 import {
   CLOCK,
   colleagues,
+  COOLER,
   DESK,
   DESK_X,
   deskPlaces,
@@ -100,6 +101,8 @@ export interface OfficeParts {
   colleagueBase: ColleagueBase[];
   /** Head positions of the two meeting attendees (s05), for balloons and faces. */
   meetingHeads: Vector3[];
+  /** Indices of the two meeting attendees in colleagueBase. */
+  meetingIndices: number[];
   /** Floor places of every chair except the player's. */
   chairSlots: Place[];
   /** Textures not reachable through the scene graph. */
@@ -447,7 +450,7 @@ function meetingRoom(root: Group, scale: number): { paint: Paint; texture: Canva
   return { paint: wb, texture };
 }
 
-/** Kitchenette next to the lift, coffee machine with its sign, water cooler. */
+/** Kitchenette next to the lift, coffee machine with its sign; the water cooler in the aisle. */
 function kitchen(root: Group, textures: Texture[], scale: number): void {
   const z = ROOM.maxZ;
   const counter = merge([
@@ -468,13 +471,13 @@ function kitchen(root: Group, textures: Texture[], scale: number): void {
   label.position.set(KITCHEN.coffeeX, 1.17, z - 0.515);
   label.rotation.set(0, Math.PI, 0.07);
   root.add(label);
-  const coolerBody = boxAt(0.32, 1.0, 0.32, KITCHEN.coolerX, 0, z - 0.3);
+  const coolerBody = boxAt(0.32, 1.0, 0.32, COOLER.x, 0, COOLER.z);
   add(root, new Mesh(coolerBody, new MeshStandardMaterial({ color: 0xc8c8c6, roughness: 0.5 })));
   const bottle = new Mesh(
     new CylinderGeometry(0.13, 0.13, 0.42, 20),
     new MeshStandardMaterial({ color: 0x9fc2d6, roughness: 0.1, transparent: true, opacity: 0.6 }),
   );
-  bottle.position.set(KITCHEN.coolerX, 1.21, z - 0.3);
+  bottle.position.set(COOLER.x, 1.21, COOLER.z);
   root.add(bottle);
 }
 
@@ -747,6 +750,9 @@ export function buildOffice(quality: 'low' | 'medium' | 'high'): OfficeParts {
     managerSpot: { x: MEETING.maxX - 0.7, z: cz + 0.8, yaw: -Math.PI / 2 - 0.45 },
     colleagueBase: crowd.base,
     meetingHeads: crowd.meetingHeads,
+    meetingIndices: crowd.meetingHeads.map(
+      (_, i) => crowd.base.length - crowd.meetingHeads.length + i,
+    ),
     chairSlots: [
       ...furn.chairSlots,
       { x: 6.9, y: 0, z: cz + 0.8, yaw: Math.PI },

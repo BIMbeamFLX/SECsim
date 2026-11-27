@@ -399,17 +399,91 @@ uv run python -m tools.assets.own --from <stage> <blossom dir>  # install missin
 ```
 
 A staging folder mirrors `apps/web/public/assets/` (`<stage>/models/cast/...`) or holds files
-named `<sha256>.glb`, as the roster folder does. 18 entries (2026-11-22):
+named `<sha256>.glb`, as the roster folder does. 55 entries (2026-11-27):
 
 | Path below `assets/models/` | Source | Licence |
 | --- | --- | --- |
-| `roster/builder.glb` | player figure, face repaired by `char_fix_builder.py`, eye glow 12 | own asset of the project owner |
+| `roster/builder-wrap.glb` | player figure: fabric face wrap by `char_builder_wrap.py` on `builder.glb`, meshopt by `asset_meshopt.mjs --file` | own asset of the project owner |
+| `roster/builder.glb` | source of the wrap: face repaired by `char_fix_builder.py`, eye glow 12 | own asset of the project owner |
 | `roster/brainorb.glb`, `franchovy.glb` | roster, Old Town flatmates | own asset of the project owner |
 | `roster/bitblitboi.glb`, `shadrach.glb` | roster, harbour flatmates | own asset of the project owner |
+| `roster/flx600.glb` | roster, FLX600 in the cowork courtyard (2026-11-26) | own asset of the project owner |
 | `cast/cohort-flat/pablo.glb` | `char_cohort_flat.py`, host placeholder | CC0 1.0 (MakeHuman, Quaternius clips) |
-| `cast/workers-locals/*.glb` (12) | `char_workers_locals.py`: office workers, locals | CC0 1.0 (MakeHuman, Quaternius clips) |
+| `cast/workers-locals/*.glb` (13) | `char_workers_locals.py`: office workers, locals | CC0 1.0 (MakeHuman, Quaternius clips) |
+| `cast/passengers/*.glb` (5) | `char_workers_locals.py` (role passenger): cabin neighbour, four passengers | CC0 1.0 (MakeHuman, Quaternius clips) |
+| `cast/face/{near,mid,far}/*.glb` (3 x 18) | `char_face_lod.mjs` builds of passengers, locals and office workers: head and hands kept, hidden skin cut, clothes lighter; 1024 px | CC0 1.0 |
+| `roster/gigi.glb` | Gigi for the intro close-ups: roster game build (blossom `4845f1f7…`) simplify 0.5, textures kept at 1024 px; `models/gigi.glb` (512 px, in git) is the fallback | own asset of the project owner |
 
 Details per figure in `apps/web/public/models/CREDITS.md`.
+
+### Music (`tools/assets/music.json`, 2026-11-26)
+
+The game's theme, "WEBFIVEFOURTHREETWOONE" by Zazawowow (album WEBFIVE), used with the
+artist's consent (SEC alumni), not under a public licence. The game streams it directly from
+Wavlake: `https://op3.dev/e,pg=12bef951-.../https://d12wklypp119aj.cloudfront.net/track/3504d80b-....mp3`
+(OP3 counts the play and answers 302 to CloudFront; both send `Access-Control-Allow-Origin: *`,
+CloudFront `Accept-Ranges: bytes`, so the element streams and feeds WebAudio). Track page with
+the "Listen and support on Wavlake" link (credits, radio chip):
+https://wavlake.com/track/3504d80b-b4bf-4196-923b-7ed8b60caec9. The URLs live in one data entry,
+`apps/web/src/audio/theme.data.ts`; the manifest repeats them for the record.
+
+The local copy is only the fallback (offline, CDN down, a napplet without network) and the
+source of intro video renders; a fallback play never counts as a stream. Built from the pinned
+source (`assets-incoming/wavlake/webfive/WEBFIVEFOURTHREETWOONE.mp3`, MP3 128 kbps 48 kHz,
+249.68 s, 6 041 903 bytes, sha256 `18e46575...daf09`, -13.4 LUFS integrated):
+
+| Copy below `apps/web/public/assets/` | Codec | Bytes | Loudness |
+| --- | --- | --- | --- |
+| `audio/theme/webfivefourthreetwoone.ogg` | Opus 128 kbps | 4 293 937 | -16.0 LUFS |
+| `audio/theme/webfivefourthreetwoone.mp3` | MP3 160 kbps | 4 994 900 | -16.4 LUFS |
+
+Two-pass linear `loudnorm` to -16 LUFS (true peak -1.5 dBTP), tags and the embedded cover art
+removed (`-map 0:a:0 -map_metadata -1 -vn`), bit-exact (a rebuild gives the same sums). The stream
+plays 2.6 dB lower so both sources sit at the same level.
+
+```bash
+uv run python -m tools.assets.music --check --root G:/Github/SECsim   # verify the copies
+uv run python -m tools.assets.music --pin --root G:/Github/SECsim     # build and pin
+```
+
+Wavlake's terms (Terms of Service, docs.wavlake.com/terms-of-service, effective 2023-03-31,
+read 2026-11-26) say nothing about embedding, streaming in third-party apps or RSS. Section 7
+forbids copying, distributing or scraping "the Service" and access "through any technology or
+means other than those provided or authorized by the Service"; section 6 covers third-party
+providers. Checked 2026-11-26: the stream URL is exactly the `<enclosure>` of the album's
+public RSS feed, https://wavlake.com/feed/music/ed6c75e5-e469-4f52-b073-a18b237dadae (length
+6 041 903, the size of our source; the feed also carries a `podcast:value` Lightning split for
+"WEBFIVE via Wavlake"). Our reading: playing the feed's enclosure is the route Wavlake provides
+for podcast and music apps (value for value), so the stream fits; the local copy is
+distributed only with the artist's consent. Open: confirm with Wavlake or Zaza before a public
+release, and whether a zap button (the feed's value split) may go next to the link.
+
+### UI fonts (`tools/assets/fonts.json`, 2026-11-27)
+
+Felix (2026-11-27): "find a better font for menus etc." Two faces, both SIL OFL 1.1, chosen
+from eight pairs in a contact sheet (round 28): **Inter** 4.001 (The Inter Project Authors) for
+everything you read, **Chakra Petch** 1.000 Bold (Cadson Demak; static, no axes) for titles and
+verbs. Round 29 (Felix, 2026-11-27, variant A of round 28): Chakra Petch replaces Archivo.
+Sources are pinned files of github.com/google/fonts at commit `5026800714d0...`, kept in
+`assets-incoming/fonts/` (never shipped). The game ships below `apps/web/public/assets/fonts/`:
+
+| File | Axes kept | Bytes |
+| --- | --- | --- |
+| `inter-latin.woff2` | opsz 14 to 32, wght 400 to 800 | 54 268 |
+| `chakrapetch-latin.woff2` | none (static Bold, 700) | 10 904 |
+| `OFL-inter.txt`, `OFL-chakrapetch.txt` | licence texts | |
+
+Cut to Latin (`U+0020-007E, U+00A0-017F`, typographic punctuation, euro and bitcoin signs,
+arrows, a few marks; the range is `UNICODE_RANGE` in `tools/assets/fonts.py` and
+`apps/web/src/fonts.ts`), deterministic (a rebuild gives the same sums). The client preloads
+both from the asset base and declares them with `font-display: swap`; without the files every
+stack falls back to the system font. Licence texts also in `apps/web/public/licenses/fonts.txt`.
+
+```bash
+uv run python -m tools.assets.fonts --fetch --root G:/Github/SECsim   # download the sources
+uv run python -m tools.assets.fonts --check --root G:/Github/SECsim   # verify the files
+uv run python -m tools.assets.fonts --pin --root G:/Github/SECsim     # build and pin
+```
 
 ### Intro bedroom (procedural, no files; 2026-11-26)
 
@@ -417,8 +491,9 @@ The bedroom of the intro (`apps/web/src/cinematic/scenes/packing/`) uses no down
 Room, furniture, suitcase and props are built in code (`build.ts`); wood grain, woodchip
 wallpaper, duvet check, rug, posters, calendar, postcards, laptop screen and the view outside
 are painted on one canvas atlas (`atlas.ts`, 1024 px, 512 px on the low tier). Every motif is
-invented: no brand, logo, lettering or real place. The only file it loads is the player figure
-`roster/builder.glb` (above) for `mg2r`; without it the taped case plays the shot alone. Nothing
+invented: no brand, logo or real place. The only file it loads is the player figure
+`roster/builder-wrap.glb` (above) for the end of `s10`; without it the case closes alone. The only
+lettering is the three PACK! tags ("14", MANDATORY, FOR LATER), words from `lines.ts`. Nothing
 to add to `credits.json`.
 
 ### Intro cabin (round 15, 2026-11-26)
@@ -429,10 +504,95 @@ signs, safety card; invented motifs, no airline or maker logos). Passengers reus
 figures already in the pipeline and in the credits (`crowd/tee_m`, `blouse_f`, `shirt_m`,
 `jacket_f`, `elder_m`, `tee_f`, `suit_m`, `sundress_f`; CC0 1.0, Quaternius via Poly Pizza),
 seated with their own `sit` clip; every tier loads all eight (about 110 KB each, lod0 for the rig
-and the clip, lod1 for the light mesh), so faces do not repeat row after row. Player and
-neighbour are `roster/builder.glb` with a seat pose built on the rig (`sit.ts`). Without the
-crowd files the seats take mannequins built in code, with the same applause poses; without
-`builder.glb` the figures are left out, as before.
+and the clip, lod1 for the light mesh), so faces do not repeat row after row. The player is
+`roster/builder-wrap.glb` and the neighbour the cast figure `pax_neighbour` (round 20), each with a
+seat pose built on the rig (`sit.ts`). Without the crowd files the seats take mannequins built in
+code, with the same applause poses; without their files the two figures are left out, as before.
+
+### Intro office dressing (round 23, 2026-11-26)
+
+No new files and no downloads. The set dressing of the grey office
+(`apps/web/src/cinematic/scenes/office/dressing.ts`) is built in code: partition trim, desk
+clutter, cables, pedestals, filing cabinets, printer details, kitchen fronts, water cooler,
+dying plants, bowler hats (lathe), ash trays, ceiling diffusers, troffer louvres (128 x 256 px
+canvas) and the clock's second hand. The three Time-Savings Bank posters and the three taped notes
+(printer, pizza, water cooler) share one canvas atlas (1024 px, 512 px on low); the aisle banner
+has its own canvas (1024 x 224 px, half on low). Slogans are invented, from `script/lines.ts`
+(`office.dress.*`); the bank is fictional, no brand, logo or real lettering. The carpet texture
+(`screens.ts`) now lays quarter-turned tiles. The 45 colleague chairs are a task chair built in
+code on medium and low (`taskChairGeometry`, 236 triangles); the player's chair, and all chairs
+on high, stay the CC0 Meshy community chair already credited. Nothing to add to `credits.json`;
+no Meshy credits used.
+
+### Cohort logo on the ship's flag and the cowork signs (round 28, 2026-11-27)
+
+No file and no download in the build. The flag of *Zarco's Drift*
+(`apps/web/src/world/layers/harbour/flag.ts`) and the cowork signs
+(`apps/web/src/world/layers/landmarks/signs.ts`) draw the cohort's logo on a canvas from vector
+paths in `apps/web/src/world/soveng-logo.ts`: orange `#f7931a` on black cloth, black on the
+orange roof sign, orange on the black gate sign.
+
+- **What it is:** the **Sovereign Engineering logo** (a ship from the bow, two sails, a pennant,
+  a bolt in the hull, a ring and two wave bars), transcribed from the brandmark SVG on
+  https://soveng.com (`/assets/brandmark-DDoO0FtR.svg`, viewBox 350.0407 x 405.535, read
+  2026-11-27). Not hotlinked; nothing is fetched at runtime.
+- **Rights:** used with Felix's approval (`CLAUDE.md`, "Design answers", 2026-11-27: "Flag and
+  logo: the cohort's logo from https://soveng.com"). It is not an open licence: the logo is the
+  brand's, not CC0, and it is not credited in `credits.json` as a free asset.
+- **Not public yet:** the Sovereign Engineering brand is not cleared for public material until
+  the clarification with Gigi (`CLAUDE.md`, Caution). No public build, screenshot or trailer with
+  the logo before then. If the brand is not cleared, replace the paths in `soveng-logo.ts`; flag
+  and signs follow.
+- **Open:** the intro inset (`cinematic/art/insets.ts`) and the zine (`cinematic/zine/pages.ts`)
+  still draw the older orange flag without a skull.
+
+### Intro faces (round 20, 2026-11-26)
+
+Felix: "there are no faces in the whole plane". Every person the intro camera comes close to now
+has a MakeHuman face (brow, eyes, nose, mouth), CC0, built by `char_workers_locals.py`:
+
+- Cabin neighbour `cast/passengers/pax_neighbour.glb` (invented returning alumnus, open orange
+  jacket, glasses, about 12k triangles) replaces the orange-tinted `builder.glb`; in the clap
+  (`s19`) his far build `cast/face/far/pax_neighbour.glb` stands in.
+- Cabin passengers: the front rows and the seats around the two-shot (`FACE_SEATS` and
+  `SEAT_FIGURES` in `cabin/people.ts`: 21 on high, 18 on medium, 11 on low) take a cast figure
+  in its sit clip as a level of detail (`FACE_LOD`): `cast/face/near/` (3.7k to 6k triangles)
+  within about 1.2 m of the camera, `mid` (2.2k to 4.5k) and `far` (1.7k to 4k) further out, and
+  on medium and low the seat's crowd figure beyond about 2.85 m. The clap (`s19`) measures 59.5k
+  triangles on medium and 50.1k on low. Neighbours never share a figure and twins sit at least two rows apart (four new
+  passengers, six locals, one office worker on her way out). The Quaternius crowd keeps the
+  rows from 6 back. On medium and low the player swaps to a quarter of his triangles in the
+  clap (`s19`), where he is a few dozen pixels tall, so the clap stays under 60k triangles.
+- Office: the manager (`s05`) is `office_suit`, the scarf colleague (`s05b`) the new
+  `office_scarf`; both were grey tinted copies of `builder.glb`. The next desks out (8 on
+  medium, 12 on high) and the two meeting attendees take light office builds (`cast/face/mid/`)
+  instead of capsule busts; the far desks keep the busts.
+- Airport (`arrival/bystanders.ts`): three passengers wait at the belt (`s20`), four locals
+  stand at the doors and the kerb (`s21` to `s23`), lighter builds (`cast/face/far/`) in their
+  idle clip.
+- Office chairs are built in code (`office/chair.ts`, about 600 triangles, flat colours)
+  instead of the 1,781-triangle Meshy chair: the office frames lose more triangles than the new
+  faces add.
+- Gigi in the intro (`createGigiAvatar`) loads `roster/gigi.glb` with 1024 px colour and
+  normal maps instead of 512 px; the game world keeps `models/gigi.glb`.
+- Arrival props built in code: the trailer has a pressed-steel bed (rounded edges, ribs, rolled
+  top rail, corner posts, plank grooves), lathe-turned tyres and rims with wheel nuts, mudguards
+  with a rolled edge and leaf springs; the suitcase a moulded shell with corner caps, spinner
+  wheels and a carry handle; the baggage carousel (`s20`) rubber plates (canvas pattern), a
+  stainless lip, a bumper and a kick base, with two trolleys by the wall.
+- The paper pirate hat is folded in code (two printed flaps, brims, canvas print of an invented
+  zine page) and sits on the measured crown of the head.
+
+Rebuild: `char_workers_locals.py --only pax_neighbour,pax_traveller,pax_dad,pax_student,pax_grandpa,office_scarf`,
+then `char_pack.py --px 1024`; the face builds with `node tools/blender/char_face_lod.mjs <full.glb>
+<out.glb>` (`near`: `--body 0.12 --head-error 0.0015 --body-error 0.006 --skin-error 0.002`;
+`mid`: `--body 0.04 --head-error 0.004 --body-error 0.015 --skin-error 0.008 --hand-error 0.002`;
+`far`: `--body 0.02 --head-error 0.005 --body-error 0.025 --skin-error 0.015 --hand-error 0.003
+--face-error 0.0008`; `--hat` for `tourist`, `fisherman`, `pax_grandpa`) and `optimize --compress
+meshopt --texture-compress false --simplify false`. The plain simplify of the first round melted
+the faces, tore the hair and let skin poke through the clothes: the tool keeps face, eyes, brows,
+glasses and hands, cuts skin a garment hides, sinks the scalp under the hair and simplifies skin,
+clothes and hair each on their own. Install with `tools.assets.own`.
 
 ## Asset round 1 (2026-11-22)
 

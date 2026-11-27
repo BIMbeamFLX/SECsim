@@ -5,7 +5,7 @@
  * crossfades between beds, can be muted.
  */
 import { createRng, type Rng } from '../../util/random';
-import type { AmbienceName, MusicCue, SfxName } from './types';
+import type { AmbienceName, MusicCue, SfxName, SfxOptions } from './types';
 
 /** Overall level; the beds are meant to sit under dialogue and the later music. */
 const MASTER_GAIN = 0.22;
@@ -38,8 +38,11 @@ export interface Ambience {
   unlock(): void;
   setBed(name: AmbienceName): void;
   setMuted(muted: boolean): void;
-  /** Play a one-shot sound now (tick, buzz, chime ...); silent before unlock() or muted. */
-  play(name: SfxName): void;
+  /**
+   * Play a one-shot sound now (tick, buzz, chime ...), optionally pitched by semitones and
+   * scaled in gain; silent before unlock() or muted.
+   */
+  play(name: SfxName, options?: SfxOptions): void;
   /** Start a music cue (null: none); the beds keep running under it. */
   setMusic(cue: MusicCue | null): void;
   /** Schedule one-off sounds such as gull calls. */
@@ -148,8 +151,15 @@ function buildBed(
   };
 }
 
-/** Create the ambience; it stays silent until unlock(). */
-export function createAmbience(startMuted = false): Ambience {
+/** A context and node the ambience plays into instead of its own (the theme's output). */
+export type SharedOutput = () => { context: AudioContext; node: AudioNode } | null;
+
+/**
+ * Create the ambience; it stays silent until unlock(). With shared, it plays through that
+ * context and node (the theme player's bus, so one recording holds every intro sound).
+ */
+export function createAmbience(startMuted = false, shared?: SharedOutput): Ambience {
+  let own = true;
   const rng = createRng('cinematic:audio');
   let context: AudioContext | null = null;
   let master: GainNode | null = null;
@@ -163,6 +173,9 @@ export function createAmbience(startMuted = false): Ambience {
   /** Audio clock time and number of the next eighth note of the beat. */
   let beatAt = 0;
   let eighth = 0;
+  /** Pitch and level factors of the one-shot being scheduled (1 for everything else). */
+  let pitch = 1;
+  let level = 1;
 
   function apply(): void {
     if (!context || !master || !white || !brown) return;
@@ -206,10 +219,10 @@ export function createAmbience(startMuted = false): Ambience {
     if (!context || !master) return;
     const osc = context.createOscillator();
     osc.type = type;
-    osc.frequency.setValueAtTime(hz, at);
-    if (toHz) osc.frequency.exponentialRampToValueAtTime(toHz, at + decay);
+    osc.frequency.setValueAtTime(hz * pitch, at);
+    if (toHz) osc.frequency.exponentialRampToValueAtTime(toHz * pitch, at + decay);
     const gain = context.createGain();
-    env(gain, at, peak * SFX_GAIN, 0.004, decay);
+    env(gain, at, peak * SFX_GAIN * level, 0.004, decay);
     osc.connect(gain).connect(master);
     osc.start(at);
     osc.stop(at + decay + 0.05);
@@ -223,10 +236,10 @@ export function createAmbience(startMuted = false): Ambience {
     source.buffer = white;
     const filter = context.createBiquadFilter();
     filter.type = type;
-    filter.frequency.setValueAtTime(hz, at);
-    if (toHz) filter.frequency.exponentialRampToValueAtTime(toHz, at + decay);
+    filter.frequency.setValueAtTime(hz * pitch, at);
+    if (toHz) filter.frequency.exponentialRampToValueAtTime(toHz * pitch, at + decay);
     const gain = context.createGain();
-    env(gain, at, peak * SFX_GAIN, 0.003, decay);
+    env(gain, at, peak * SFX_GAIN * level, 0.003, decay);
     source.connect(filter).connect(gain).connect(master);
     source.start(at, rng.range(0, 2));
     source.stop(at + decay + 0.05);
@@ -397,12 +410,17 @@ export function createAmbience(startMuted = false): Ambience {
     get muted(): boolean {
       return muted;
     },
-    play(name: SfxName): void {
+    play(name: SfxName, options?: SfxOptions): void {
       if (!context || !master || muted) return;
+      pitch = 2 ** ((options?.semitones ?? 0) / 12);
+      level = Math.max(options?.gain ?? 1, 0.0002);
       try {
         oneShot(name);
       } catch {
         // A sound that cannot be scheduled (closed context) is simply skipped.
+      } finally {
+        pitch = 1;
+        level = 1;
       }
     },
     unlock(): void {
@@ -411,17 +429,23 @@ export function createAmbience(startMuted = false): Ambience {
         void context.resume().catch(() => undefined);
         return;
       }
-      const Ctor = window.AudioContext;
-      if (!Ctor) return;
-      try {
-        context = new Ctor();
-      } catch {
-        context = null;
-        return;
+      const outside = shared?.() ?? null;
+      if (outside) {
+        context = outside.context;
+        own = false;
+      } else {
+        const Ctor = window.AudioContext;
+        if (!Ctor) return;
+        try {
+          context = new Ctor();
+        } catch {
+          context = null;
+          return;
+        }
       }
       master = context.createGain();
       master.gain.value = muted ? 0 : MASTER_GAIN;
-      master.connect(context.destination);
+      master.connect(outside ? outside.node : context.destination);
       white = noiseBuffer(context, rng.fork('white'), false);
       brown = noiseBuffer(context, rng.fork('brown'), true);
       apply();
@@ -454,7 +478,8 @@ export function createAmbience(startMuted = false): Ambience {
     dispose(): void {
       for (const bed of beds.values()) bed.stop();
       beds.clear();
-      if (context) void context.close().catch(() => undefined);
+      if (context && own) void context.close().catch(() => undefined);
+      else master?.disconnect();
       context = null;
       master = null;
     },

@@ -12,18 +12,39 @@
  * shots use the local world frame: x east, z south. A set can replace any track with
  * CinematicScene.track() or pose its own cameras per panel; the tracks here are the fallback.
  */
-import type { HandoverSpec, PanelSpec, ShotSpec, TextCue, WarmView } from './engine/types';
+import type {
+  HandoverSpec,
+  PanelSpec,
+  ShotSpec,
+  TextCue,
+  WarmView,
+} from './engine/types';
 import { READING } from './script/reading';
 import { lineText, pageReadS } from './script/text';
 
-/** First playable second (INTRO.md section 7), also the target of a skip. */
+/**
+ * First playable second (INTRO.md section 7), also the target of a skip: on the seafront,
+ * Avenida do Mar, about 0.8 km by road before the flat (Felix 2026-11-26: "avoid long walking
+ * and riding"; docs/FIRST-HOUR.md 4.1). Equal to HANDOVER.spawnHint snapped onto the road.
+ */
+const SPAWN = { x: 612, z: 1117.7, heading: -1.427 } as const;
 export const INTRO_HANDOVER: HandoverSpec = {
-  x: 2200,
-  z: 938,
-  heading: -Math.PI / 2,
+  x: SPAWN.x,
+  z: SPAWN.z,
+  heading: SPAWN.heading,
   hours: 17.5,
-  view: { yaw: Math.PI / 2, pitch: 0.3, distance: 7 },
+  view: { yaw: SPAWN.heading + Math.PI - 0.45, pitch: 0.3, distance: 7 },
 };
+
+/** A point near the spawn: back metres behind the scooter, side to its right, y as given. */
+function nearSpawn(back: number, side: number, y: number): [number, number, number] {
+  const fx = Math.sin(SPAWN.heading);
+  const fz = Math.cos(SPAWN.heading);
+  return [SPAWN.x - fx * back - fz * side, y, SPAWN.z - fz * back + fx * side];
+}
+
+/** Cut from the approaching plane to the berthed carrack, in shot-local seconds. */
+export const SHIP_REVEAL_S = 4.4;
 
 /**
  * World views rendered once the world is loaded, behind the studio shots or the hold before
@@ -34,10 +55,10 @@ export const INTRO_HANDOVER: HandoverSpec = {
  */
 export const INTRO_WARM_VIEWS: readonly WarmView[] = [
   { position: [1400, 4, 3600], look: [700, 250, 1400], fov: 30 },
-  { position: [2240, 120, 960], look: [1300, 40, 900], fov: 50 },
+  { position: nearSpawn(40, -22, 40), look: nearSpawn(-900, 0, 20), fov: 50 },
   { position: [7725, 60, -275], look: [7025, 40, -975], fov: 55 },
   { position: [4350, 110, 1790], look: [4250, 70, 1690], fov: 50 },
-  { position: [2209, 89, 940], look: [2100, 80, 930], fov: 50 },
+  { position: nearSpawn(9, -2, 8), look: nearSpawn(-100, 0, 4), fov: 50 },
 ];
 
 /** Studio shots of the office own their cameras (scenes/office/layout.ts); this is a stand-in. */
@@ -455,15 +476,13 @@ const CHAPTER_1: readonly ShotSpec[] = [
   },
 ];
 
-/** Top-down over the bed and the open suitcase (packing set; -z is up on screen). */
-const PACKING_TOP = {
-  kind: 'spline',
-  path: [[0.15, 2.75, -0.07]],
-  look: [0.15, 0.6, -0.08],
-  fov: 42,
-} as const;
+/** PACK! up close: the open case from the foot of the bed, the things land in it (s10). */
+const PACK_CLOSE = { position: [0.72, 1.62, 1.6], look: [0.1, 0.55, 0.02], fov: 40 } as const;
 
-/** Where the bridge's push-in ends and the crane of s10 starts: the bedroom from its door. */
+/** The player on the closed lid, from the foot end: window and head wall behind (s10). */
+const PACK_SIT = { position: [1.5, 1.45, 2.55], look: [0.15, 0.92, 0.12], fov: 40 } as const;
+
+/** Where the bridge's push-in ends and s10 starts: the bedroom from its door. */
 const BEDROOM_NEAR = { position: [1.0, 1.5, 2.95], look: [0.1, 0.72, 0], fov: 42 } as const;
 
 /** Seconds of the page turn before the bridge's drain: the zine cover swings away first. */
@@ -505,97 +524,63 @@ const BRIDGE: ShotSpec = {
   music: 'INTRO_LIFT',
 };
 
-/** Chapter 2 · PACKING: one laptop, PACK!, and sitting on the lid (act 2). */
+/**
+ * Chapter 2 · PACKING (act 2): PACK! as a short animation, no input (Felix 2026-11-26, "just
+ * animate it through"). From the door the camera closes in on the open case while one laptop,
+ * the knot of 14 cables (SPROING), a second laptop, the MANDATORY bat and the antenna FOR LATER
+ * fly in; the lid slams on the antenna and bounces back; the camera backs off, the player drops
+ * onto the lid (KA-CHUNK!), the tape goes round (RRRIP). The clock is PACK_TIMES of
+ * scenes/packing/layout.ts; the sound times below follow it (tests check both).
+ */
 const CHAPTER_2: readonly ShotSpec[] = [
   {
     id: 's10',
     nr: 10,
     chapter: 2,
-    durationS: 4.2,
+    durationS: 5,
     scene: 'packing',
     stage: 'studio',
-    place: 'Bedroom, the open suitcase',
-    // The crane: from the door up over the bed to the top view PACK! is played in.
+    place: 'Bedroom: PACK!',
     camera: {
       kind: 'keys',
       keys: [
         { at: 0, ...BEDROOM_NEAR },
-        // First round to the foot of the bed, then straight up: no roll on the way to the top.
-        { at: 1.5, position: [0.15, 1.9, 2.45], look: [0.15, 0.62, 0], fov: 42, ease: 'inQuad' },
+        { at: 1.1, ...PACK_CLOSE, ease: 'smooth' },
         {
-          at: 3.4,
-          position: PACKING_TOP.path[0],
-          look: PACKING_TOP.look,
-          fov: PACKING_TOP.fov,
-          ease: 'outQuad',
+          at: 2.8,
+          position: [0.66, 1.58, 1.52],
+          look: [0.08, 0.55, 0.02],
+          fov: 40,
+          ease: 'linear',
         },
-        { at: 4.2, position: PACKING_TOP.path[0], look: PACKING_TOP.look, fov: PACKING_TOP.fov },
+        { at: 3.35, ...PACK_SIT, ease: 'inOutQuad' },
+        { at: 5, position: [1.44, 1.43, 2.45], look: PACK_SIT.look, fov: 40, ease: 'linear' },
       ],
     },
     saturation: 0.1,
     palette: 'pack',
     keepOrange: true,
     panels: FULL,
-    text: [{ key: 'pack.s10.cap', place: 'top-left' }],
-    ambience: 'none',
-  },
-  {
-    id: 'mg2',
-    nr: 10,
-    chapter: 2,
-    durationS: 11.5,
-    scene: 'packing',
-    stage: 'studio',
-    place: 'PACK!',
-    kind: 'play',
-    minigame: { id: 'pack', role: 'play' },
-    camera: PACKING_TOP,
-    saturation: 0.1,
-    palette: 'pack',
-    keepOrange: true,
-    panels: [{ id: 'main', rect: 'full', content: 'still' }],
-    textAt: 0,
     text: [
-      { key: 'mg2.verb', place: 'top-left' },
-      { key: 'mg2.cap.keys', byGame: true, place: 'bottom-left' },
-      // Drawn by the game (minigames/pack-view.ts): tags and sound words.
-      { key: 'mg2.tag.laptop2', prop: true },
-      { key: 'mg2.tag.cables', prop: true },
-      { key: 'mg2.tag.bat', prop: true },
-      { key: 'mg2.tag.badge', prop: true },
-      { key: 'mg2.tag.antenna', prop: true },
-      { key: 'mg2.sfx.knot', prop: true },
-      { key: 'mg2.sfx.keys', prop: true },
-      { key: 'mg2.sfx.bin', prop: true },
-      { key: 'mg2.sfx.note', prop: true },
-      { key: 'mg2.sfx.lid', prop: true },
-    ],
-  },
-  {
-    id: 'mg2r',
-    nr: 10,
-    chapter: 2,
-    durationS: 3,
-    scene: 'packing',
-    stage: 'studio',
-    place: 'PACK! result: sitting on the lid',
-    kind: 'result',
-    minigame: { id: 'pack', role: 'result' },
-    camera: { kind: 'spline', path: [[1.5, 1.45, 2.55]], look: [0.15, 0.92, 0.12], fov: 40 },
-    saturation: 0.1,
-    palette: 'pack',
-    keepOrange: true,
-    panels: FULL,
-    textAt: 0.5,
-    text: [
-      { key: 'mg2.sfx.sit', at: 0.2, pos: [0.36, 0.22] },
-      { key: 'mg2.result', place: 'top-left' },
-      { key: 'mg2.sfx.tape', at: 1.2, pos: [0.7, 0.62] },
+      // On the things themselves (packing/atlas.ts paints them).
+      { key: 'pack.tag.cables', prop: true },
+      { key: 'pack.tag.bat', prop: true },
+      { key: 'pack.tag.antenna', prop: true },
+      { key: 'pack.sfx.knot', at: 1.2, pos: [0.62, 0.34] },
+      { key: 'pack.sfx.sit', at: 3.65, pos: [0.36, 0.22] },
+      { key: 'pack.sfx.tape', at: 4.15, pos: [0.7, 0.62] },
     ],
     sfx: [
-      { at: 0.2, name: 'chunk' },
-      { at: 1.2, name: 'rip' },
+      { at: 0.8, name: 'tok' },
+      { at: 1.2, name: 'sproing' },
+      { at: 1.65, name: 'tok' },
+      { at: 2.1, name: 'plink' },
+      { at: 2.8, name: 'click' },
+      { at: 3.12, name: 'boing' },
+      { at: 3.65, name: 'chunk' },
+      { at: 4.15, name: 'rip' },
     ],
+    ambience: 'none',
     out: 'slide',
   },
 ];
@@ -608,14 +593,6 @@ const CABIN_TRACK = {
   fov: 46,
 } as const;
 
-/** STACK!: the tray close up above, the trays of the row behind as five small panels. */
-const STACK_PAGE: readonly PanelSpec[] = [
-  { id: 'main', rect: [0, 0, 1, 0.71], content: 'still' },
-  ...['c1', 'c2', 'c3', 'c4', 'c5'].map(
-    (id, i): PanelSpec => ({ id, rect: [i * 0.2025, 0.74, 0.19, 0.26], content: 'dom' }),
-  ),
-];
-
 /** SEAL!: the tray above, the three routes of the napkin below. */
 const SEAL_PAGE: readonly PanelSpec[] = [
   { id: 'main', rect: [0, 0, 1, 0.6], content: 'still' },
@@ -624,8 +601,8 @@ const SEAL_PAGE: readonly PanelSpec[] = [
   ),
 ];
 
-/** The arrival set films the key toss with its own camera; this track is a stand-in. */
-const KEY_TOSS = {
+/** The arrival set films the forecourt with its own camera; this track is a stand-in. */
+const SET_CAMERA = {
   kind: 'spline',
   path: [
     [12466, 60, -4446],
@@ -821,7 +798,7 @@ const CHAPTER_3: readonly ShotSpec[] = [
   zinePage('z6', ['zine.z6.text', 'zine.z6.stamp', { key: 'zine.z6.margin', prop: true }], 'match'),
 ];
 
-/** Chapter 4 · SEAT 4A: above the grey, thinner slices, STACK!, SEAL! (act 2). */
+/** Chapter 4 · SEAT 4A: above the grey, thinner slices, SEAL! (act 2). */
 const CHAPTER_4: readonly ShotSpec[] = [
   {
     id: 's12',
@@ -876,66 +853,6 @@ const CHAPTER_4: readonly ShotSpec[] = [
     out: 'grow',
   },
   {
-    id: 'mg3',
-    nr: 13,
-    chapter: 4,
-    durationS: 17,
-    scene: 'cabin',
-    stage: 'studio',
-    place: 'STACK!',
-    kind: 'play',
-    minigame: { id: 'stack', role: 'play' },
-    camera: CABIN_TRACK,
-    saturation: 0.7,
-    palette: 'flight',
-    panels: STACK_PAGE,
-    text: [
-      // Pre-roll: the BEEEP cuts the first balloon; both are gone when the biscuit swings.
-      { key: 'mg3.pre.b', panel: 'main', until: 2.3 },
-      { pause: 0.4 },
-      { key: 'mg3.pre.beep', prop: true },
-      { key: 'mg3.pre.jar', prop: true },
-      { key: 'mg3.pre.habit', panel: 'main', until: 4.7 },
-      { key: 'mg3.pre.ledger', panel: 'main', place: 'bottom-left', until: 7.55 },
-      { key: 'mg3.verb', byGame: true, panel: 'main', place: 'top-left' },
-      { key: 'mg3.verb2', byGame: true, panel: 'main', place: 'top-left' },
-      { key: 'mg3.cheat', byGame: true, panel: 'main' },
-      { key: 'mg3.miss', byGame: true, panel: 'main' },
-      // Drawn by the game (minigames/stack-view.ts).
-      { key: 'cabin.s13.tin', prop: true },
-      { key: 'mg3.label', prop: true },
-      { key: 'mg3.entry', prop: true },
-      { key: 'mg3.entry.2', prop: true },
-      { key: 'mg3.sfx.first', prop: true },
-      { key: 'mg3.sfx.drop', prop: true },
-      { key: 'mg3.sfx.swap', prop: true },
-    ],
-    sfx: [{ at: 2.05, name: 'beep' }],
-  },
-  {
-    id: 'mg3r',
-    nr: 13,
-    chapter: 4,
-    durationS: 10.75,
-    scene: 'cabin',
-    stage: 'studio',
-    place: 'STACK! result: verify',
-    kind: 'result',
-    minigame: { id: 'stack', role: 'result' },
-    camera: CABIN_TRACK,
-    saturation: 0.7,
-    palette: 'flight',
-    panels: STACK_PAGE,
-    text: [
-      { key: 'mg3.sfx.crunch', prop: true },
-      { key: 'mg3.copy.a', panel: 'c2' },
-      { key: 'mg3.copy.b', panel: 'c4' },
-      { key: 'mg3.result.verify', panel: 'page', pos: [0.5, 0.36] },
-      { key: 'mg3.result.say', panel: 'main' },
-    ],
-    sfx: [{ at: 0.1, name: 'crunch' }],
-  },
-  {
     id: 's14a',
     nr: 13,
     chapter: 4,
@@ -952,7 +869,7 @@ const CHAPTER_4: readonly ShotSpec[] = [
     panels: SEAL_PAGE,
     text: [
       'cabin.s14a.roll',
-      { key: 'cabin.s14a.ring', anchor: 'RING' },
+      { key: 'cabin.s14a.stone', anchor: 'STONE' },
       { key: 'cabin.s14a.seal', anchor: 'PRINT' },
     ],
   },
@@ -1074,7 +991,7 @@ const CHAPTER_5: readonly ShotSpec[] = [
     panels: [
       { id: 'main', rect: 'full' },
       // The ship in the spyglass, bottom right.
-      { id: 'lens', rect: [0.75, 0.48, 0.23, 0.5], shape: 'round', content: 'dom', appear: 1.6 },
+      { id: 'lens', rect: [0.75, 0.48, 0.23, 0.5], shape: 'round', content: 'dom', appear: 1.6, until: SHIP_REVEAL_S },
     ],
     textAt: 1.8,
     text: ['sky.s15.ask', 'sky.s15.normal', 'sky.s15.ours'],
@@ -1096,7 +1013,7 @@ const CHAPTER_6: readonly ShotSpec[] = [
     saturation: 1,
     palette: 'madeira',
     ambience: 'cabin',
-    // One camera from the player's eyes: the own cup and the neighbour's tower, leaning.
+    // One camera from the player's eyes: the own cup and the cabin, leaning.
     panels: FULL,
     text: [
       { key: 'cabin.s16.sfx', at: 0.6, panel: 'page', pos: [0.5, 0.12] },
@@ -1209,7 +1126,11 @@ function pickup(spec: Omit<ShotSpec, 'chapter' | 'scene' | 'stage' | 'saturation
   };
 }
 
-/** Chapter 7 · PICKUP: unclaimed, the doors, the sign, CATCH!, the coast, the bay (act 3). */
+/**
+ * Chapter 7 · ARRIVAL (arrival v3, docs/ARRIVAL-V3.md 3.1): unclaimed, the doors on a Sunday,
+ * nobody waits but a sign with the seal, the note from yo, the swap at Dona Graça's kiosk
+ * (play), the scooter with a note on the seat, the coast road alone, the bay, the handover.
+ */
 const CHAPTER_7: readonly ShotSpec[] = [
   pickup({
     id: 's20',
@@ -1233,8 +1154,8 @@ const CHAPTER_7: readonly ShotSpec[] = [
   pickup({
     id: 's21',
     nr: 21,
-    durationS: 4.5,
-    place: 'Terminal doors',
+    durationS: 5,
+    place: 'Terminal doors: Sunday',
     camera: {
       kind: 'spline',
       path: [
@@ -1248,16 +1169,16 @@ const CHAPTER_7: readonly ShotSpec[] = [
     panels: FULL,
     textAt: 0.9,
     text: [
-      { key: 'arrival.s21.sfx', at: 1.45, panel: 'page', pos: [0.5, 0.4] },
+      { key: 'arrival.s21.sfx', at: 1.6, panel: 'page', pos: [0.5, 0.4] },
       { key: 'arrival.s21.cap', place: 'bottom-left' },
     ],
-    sfx: [{ at: 1.45, name: 'doors' }],
+    sfx: [{ at: 1.6, name: 'doors' }],
   }),
   pickup({
     id: 's22',
     nr: 22,
     durationS: 8.5,
-    place: 'Forecourt: the sign',
+    place: 'Forecourt: nobody waits',
     camera: {
       kind: 'spline',
       path: [
@@ -1271,16 +1192,18 @@ const CHAPTER_7: readonly ShotSpec[] = [
       { id: 'main', rect: 'full' },
       // Left and clear of the subtitle box.
       { id: 'sign', rect: [0.02, 0.1, 0.2, 0.37], content: 'dom', appear: 5.4 },
-      { id: 'ring', rect: [0.02, 0.5, 0.2, 0.37], content: 'dom', appear: 5.7 },
+      { id: 'stone', rect: [0.02, 0.5, 0.2, 0.37], content: 'dom', appear: 5.7 },
     ],
-    textAt: 0.6,
+    textAt: 0.4,
     text: [
       // On the trailer (assets/trailer.ts, arrival/extras.ts).
       { key: 'arrival.s22.crate', prop: true },
       { key: 'arrival.s22.espresso', prop: true },
       { key: 'arrival.s22.node', prop: true },
-      'arrival.s22.welcome',
-      'arrival.s22.seal',
+      // On the tour bus and the kiosk (arrival/kiosk.ts).
+      { key: 'arrival.s22.bus', prop: true },
+      'arrival.s22.guide',
+      'arrival.s22.nobody',
       { key: 'arrival.s22.sfx', at: 5.4, pos: [0.12, 0.12] },
     ],
     sfx: [{ at: 5.4, name: 'kling' }],
@@ -1288,46 +1211,60 @@ const CHAPTER_7: readonly ShotSpec[] = [
   pickup({
     id: 's23',
     nr: 23,
-    durationS: 10,
-    place: 'Forecourt: essentials',
+    durationS: 6,
+    place: 'Forecourt: the note',
     camera: { kind: 'spline', path: [[12468, 60, -4448]], look: [12478, 59, -4440], fov: 40 },
-    panels: FULL,
-    text: ['arrival.s23.cables', 'arrival.s23.essentials', 'arrival.s23.ship'],
-  }),
-  pickup({
-    id: 'mg5',
-    nr: 24,
-    durationS: 8,
-    place: 'CATCH!',
-    kind: 'play',
-    minigame: { id: 'catch', role: 'play' },
-    camera: KEY_TOSS,
-    textAt: 0.33,
-    text: [
-      // Gone when the key flies: during play at most one short line is on screen.
-      { key: 'mg5.pre', until: 2.4 },
-      { key: 'mg5.verb', byGame: true, place: 'top-left' },
-      { key: 'mg5.miss', byGame: true },
-      // Drawn by the game (minigames/catch-view.ts).
-      { key: 'mg5.sfx.hit', prop: true },
-      { key: 'mg5.sfx.miss', prop: true },
+    panels: [
+      { id: 'main', rect: 'full' },
+      { id: 'phone', rect: [0.03, 0.3, 0.2, 0.62], content: 'dom', appear: 0.2 },
     ],
+    textAt: 0.4,
+    text: [
+      { key: 'arrival.s23.sfx', at: 0.25, pos: [0.12, 0.32] },
+      // On the phone (art/insets.ts).
+      { key: 'arrival.s23.note', prop: true },
+      { key: 'arrival.s23.note2', prop: true },
+      { key: 'arrival.s23.kiosk', prop: true },
+      { key: 'arrival.s23.same', place: 'top-left' },
+    ],
+    sfx: [{ at: 0.25, name: 'phone' }],
   }),
   pickup({
-    id: 'mg5r',
+    id: 'swap',
     nr: 24,
-    durationS: 5,
-    place: 'CATCH! result: island time',
+    // The play window of minigames/swap.ts: the idle wait, the receipt and the toast.
+    durationS: 13.5,
+    place: "Dona Graça's kiosk: the swap",
+    kind: 'play',
+    minigame: { id: 'swap', role: 'play' },
+    camera: SET_CAMERA,
+  }),
+  pickup({
+    id: 's24',
+    nr: 24,
+    durationS: 7,
+    place: 'Forecourt: the scooter',
+    // The swap's result shot: the sats are in, the strip is gone, the scooter waits.
     kind: 'result',
-    minigame: { id: 'catch', role: 'result' },
-    camera: KEY_TOSS,
-    text: [{ key: 'mg5.result.fob', place: 'bottom-left' }, 'arrival.s24.navigator'],
+    minigame: { id: 'swap', role: 'result' },
+    camera: SET_CAMERA,
+    panels: [
+      { id: 'main', rect: 'full' },
+      { id: 'note', rect: [0.03, 0.12, 0.22, 0.42], content: 'dom', appear: 1.4 },
+    ],
+    textAt: 1.4,
+    text: [
+      // On the seat note (art/insets.ts).
+      { key: 'arrival.s24.seat', prop: true },
+      { key: 'arrival.s24.seat2', prop: true },
+      { key: 'arrival.s24.keys', place: 'top-left' },
+    ],
   }),
   pickup({
     id: 's25a',
     nr: 25,
     durationS: 5.5,
-    place: 'Coast road, the other left',
+    place: 'Coast road, alone',
     camera: {
       kind: 'spline',
       path: [
@@ -1338,18 +1275,14 @@ const CHAPTER_7: readonly ShotSpec[] = [
       fov: 45,
     },
     panels: [{ id: 'main', rect: 'wide' }],
-    text: [
-      { key: 'arrival.s25a.sfx', at: 0.3, pos: [0.18, 0.78] },
-      'arrival.s25a.left',
-      'arrival.s25a.maps',
-    ],
+    text: [{ key: 'arrival.s25a.sfx', at: 0.3, pos: [0.18, 0.78] }, 'arrival.s25a.alone'],
     sfx: [{ at: 0.3, name: 'engine' }],
   }),
   pickup({
     id: 's25b',
     nr: 25,
     durationS: 4,
-    place: 'Coast road, arguing',
+    place: 'Coast road, the cliffs',
     camera: {
       kind: 'spline',
       path: [
@@ -1364,18 +1297,12 @@ const CHAPTER_7: readonly ShotSpec[] = [
       ease: 'linear',
     },
     panels: [{ id: 'main', rect: 'wide' }],
-    text: [
-      'arrival.s25b.arguing',
-      // The bump: an antenna jumps out of the crate (arrival/script.ts, act 31.86).
-      { key: 'arrival.s25c.sfx', at: 1.57, pos: [0.36, 0.74] },
-    ],
-    sfx: [{ at: 1.57, name: 'clatter' }],
   }),
   pickup({
     id: 's25c',
     nr: 25,
     durationS: 5,
-    place: 'Coast road, much later',
+    place: 'Coast road, the tunnel',
     camera: {
       kind: 'spline',
       path: [
@@ -1387,7 +1314,7 @@ const CHAPTER_7: readonly ShotSpec[] = [
       ease: 'linear',
     },
     panels: [{ id: 'main', rect: 'wide' }],
-    text: ['arrival.s25c.later', 'arrival.s25c.priorities'],
+    text: ['arrival.s25c.tunnel'],
     // Into the tunnel: the picture goes dark, and s26 comes up out of the dark again.
     fadeOut: { color: 'black', seconds: 0.6 },
   }),
@@ -1400,8 +1327,14 @@ const CHAPTER_7: readonly ShotSpec[] = [
       kind: 'keys',
       heights: 'ground',
       keys: [
-        { at: 0, position: [2300, 28, 960], look: [2180, 6, 935], fov: 55 },
-        { at: 8, position: [2214, 5, 940], look: [2198, 1.2, 938], fov: 50, ease: 'outCubic' },
+        { at: 0, position: nearSpawn(100, -22, 28), look: nearSpawn(-20, 3, 6), fov: 55 },
+        {
+          at: 8,
+          position: nearSpawn(14, -2, 5),
+          look: nearSpawn(-2, 0, 1.2),
+          fov: 50,
+          ease: 'outCubic',
+        },
       ],
     },
     // Out of the tunnel the eyes adapt: up from black over 1.4 s, no white flash.
@@ -1420,29 +1353,20 @@ const CHAPTER_7: readonly ShotSpec[] = [
   pickup({
     id: 's26b',
     nr: 26,
-    durationS: 8.5,
-    place: 'Funchal bay: same seal',
+    durationS: 6,
+    place: 'Funchal bay: six weeks',
     camera: {
       kind: 'keys',
       heights: 'ground',
       keys: [
-        { at: 0, position: [2214, 5, 940], look: [2198, 1.2, 938], fov: 50 },
-        { at: 8.5, position: [2209, 3.25, 938], look: [2200, 1.15, 938], fov: 50 },
+        { at: 0, position: nearSpawn(14, -2, 5), look: nearSpawn(-2, 0, 1.2), fov: 50 },
+        { at: 6, position: nearSpawn(9, 0, 3.25), look: nearSpawn(0, 0, 1.15), fov: 50 },
       ],
     },
-    // Already the game look: the insets fade out and s27 starts without a cut or a dissolve.
-    panels: [
-      { id: 'main', rect: 'splash', borderless: true },
-      { id: 'phone', rect: [0.03, 0.4, 0.19, 0.55], content: 'dom', appear: 0.2 },
-      { id: 'lens', rect: [0.77, 0.46, 0.21, 0.5], shape: 'round', content: 'dom', appear: 0.7 },
-    ],
-    text: [
-      { key: 'arrival.s26b.sfx', at: 0.25, pos: [0.12, 0.42] },
-      { key: 'arrival.s26b.note', prop: true },
-      { key: 'arrival.s26b.same', place: 'top-left' },
-      { key: 'arrival.s26b.cohort', place: 'top-left' },
-    ],
-    sfx: [{ at: 0.25, name: 'phone' }],
+    // Already the game look: s27 starts without a cut or a dissolve.
+    panels: [{ id: 'main', rect: 'splash', borderless: true }],
+    textAt: 0.4,
+    text: [{ key: 'arrival.s26b.cohort', place: 'top-left' }],
   }),
   {
     id: 's27',
@@ -1451,13 +1375,12 @@ const CHAPTER_7: readonly ShotSpec[] = [
     durationS: 4,
     scene: 'arrival',
     stage: 'world',
-    place: 'Avenida Santiago Menor',
+    place: 'Avenida do Mar',
     camera: null,
     saturation: 1,
     letterbox: false,
     handover: true,
     hint: 'arrival.s27.hint',
-    text: [{ key: 'arrival.s27.flat', at: 0.3, for: 3.5 }],
   },
 ];
 

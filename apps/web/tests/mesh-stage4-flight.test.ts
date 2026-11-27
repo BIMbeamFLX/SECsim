@@ -14,6 +14,7 @@ import {
   ascentMinutes,
   boatCostAgainstSummitM,
   classifyLink,
+  daylightWindow,
   descentHours,
   envelope,
   evaluateChain,
@@ -24,6 +25,7 @@ import {
   relaySpanM,
   type Station,
   storageEnergyJ,
+  sunElevationDeg,
   transmitsAt,
 } from '../src/mesh/stage4/flight';
 import { RULES } from '../src/mesh/rules.data';
@@ -229,15 +231,37 @@ describe('chains: N balloons need N + 1 ground ends', () => {
 });
 
 describe('power', () => {
-  it('holds at most 24.1 J in the supercapacitor bank (cutoff unknown)', () => {
-    expect(storageEnergyJ()).toBeCloseTo(24.06, 2);
-    expect(storageEnergyJ(1.65, 5.4, 2.7)).toBeLessThan(storageEnergyJ());
+  it('holds 24.1 J, of which 13.95 J are usable above the LDO dropout', () => {
+    expect(storageEnergyJ()).toBeCloseTo(13.95, 2);
+    expect(storageEnergyJ(1.65, 5.4, 0)).toBeCloseTo(24.06, 2);
+    // A lower cutoff claims more usable energy: 2.7 V gives 18.0 J, which the LDO cannot deliver.
+    expect(storageEnergyJ(1.65, 5.4, 2.7)).toBeGreaterThan(storageEnergyJ());
   });
 
-  it('transmits by day and sleeps at night, from the data file', () => {
+  it('does not report the ideal bank energy as usable', () => {
+    // 24.1 J is what the bank holds; 0 V as a cutoff would claim all of it reaches the load.
+    expect(storageEnergyJ()).toBeLessThan(0.72 * storageEnergyJ(1.65, 5.4, 0));
+  });
+
+  it('transmits by day and sleeps at night, from the sun not the clock', () => {
     expect(transmitsAt(12)).toBe(true);
-    expect(transmitsAt(STAGE4_RULES['tx.dayStartH'].value)).toBe(true);
-    expect(transmitsAt(STAGE4_RULES['tx.dayStartH'].value - 0.1)).toBe(false);
-    expect(transmitsAt(STAGE4_RULES['tx.dayEndH'].value)).toBe(false);
+    expect(transmitsAt(2)).toBe(false);
+    expect(transmitsAt(23)).toBe(false);
+  });
+
+  it('widens the TX window in summer and narrows it in winter', () => {
+    const june = daylightWindow(32.65, 172); // 21 June
+    const december = daylightWindow(32.65, 355); // 21 December
+    expect(june.hours).toBeGreaterThan(14);
+    expect(december.hours).toBeLessThan(10);
+    expect(june.sunriseH).toBeLessThan(december.sunriseH);
+  });
+
+  it('closes the window at dawn and dusk on an equinox day', () => {
+    // 20 March: sunrise 06:00, sunset 18:00 solar time, and 10 deg elevation is about 07:00.
+    expect(sunElevationDeg(12, 32.65, 79)).toBeGreaterThan(55);
+    expect(transmitsAt(6.5, 32.65, 79)).toBe(false);
+    expect(transmitsAt(12, 32.65, 79)).toBe(true);
+    expect(transmitsAt(17.5, 32.65, 79)).toBe(false);
   });
 });

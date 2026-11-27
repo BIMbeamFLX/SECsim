@@ -1,0 +1,73 @@
+[
+ {
+  "asset": "inter",
+  "family": "Inter",
+  "title": "Inter 4.001",
+  "author": "The Inter Project Authors",
+  "author_url": "https://github.com/rsms/inter",
+  "page_url": "https://rsms.me/inter/",
+  "source_url": "https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf",
+  "license": "OFL-1.1",
+  "license_url": "https://openfontlicense.org/open-font-license-official-text/",
+  "license_source_url": "https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/ofl/inter/OFL.txt",
+  "source_path": "assets-incoming/fonts/inter/Inter[opsz,wght].ttf",
+  "source_bytes": 876576,
+  "source_sha256": "29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031",
+  "license_path": "assets-incoming/fonts/inter/OFL.txt",
+  "license_sha256": "5b9321a4298cfeb6b34354164a1c3afc3db114569984c502b9b35d988fd58c57",
+  "axes": {
+   "opsz": [
+    14,
+    32
+   ],
+   "wght": [
+    400,
+    800
+   ]
+  },
+  "used_as": "UI face: body text, chips, key caps, subtitles, toasts and numbers (tabular figures for speed, distance and timers)",
+  "outputs": [
+   {
+    "path": "apps/web/public/assets/fonts/inter-latin.woff2",
+    "bytes": 54268,
+    "sha256": "7a65573abd16addf2ac7554aa9dd4a2160e76a1e2260dcb1b5fc011b869bfd07"
+   },
+   {
+    "path": "apps/web/public/assets/fonts/OFL-inter.txt",
+    "bytes": 4377,
+    "sha256": "5b9321a4298cfeb6b34354164a1c3afc3db114569984c502b9b35d988fd58c57"
+   }
+  ]
+ },
+ {
+  "asset": "chakrapetch",
+  "family": "Chakra Petch",
+  "title": "Chakra Petch 1.000 Bold",
+  "author": "The Chakra Petch Project Authors (Cadson Demak)",
+  "author_url": "https://github.com/m4rc1e/Chakra-Petch",
+  "page_url": "https://fonts.google.com/specimen/Chakra+Petch",
+  "source_url": "https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/ofl/chakrapetch/ChakraPetch-Bold.ttf",
+  "license": "OFL-1.1",
+  "license_url": "https://openfontlicense.org/open-font-license-official-text/",
+  "license_source_url": "https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/ofl/chakrapetch/OFL.txt",
+  "source_path": "assets-incoming/fonts/chakrapetch/ChakraPetch-Bold.ttf",
+  "source_bytes": 78384,
+  "source_sha256": "65fbf76d95651697275e19db4d717c0e95a789ddd3476478b05292104db278a0",
+  "license_path": "assets-incoming/fonts/chakrapetch/OFL.txt",
+  "license_sha256": "13831d02389d917d22fcfa6c79f98f8acbf61d230add0e73a4d4dc5f3bfb9e56",
+  "axes": {},
+  "used_as": "Display face, squared and bold: menu title, card titles, minigame verbs",
+  "outputs": [
+   {
+    "path": "apps/web/public/assets/fonts/chakrapetch-latin.woff2",
+    "bytes": 10904,
+    "sha256": "f980ec6daa18945173e6f89f4f624fa8ca35a182f85923b546ccb0ffce11dfea"
+   },
+   {
+    "path": "apps/web/public/assets/fonts/OFL-chakrapetch.txt",
+    "bytes": 4396,
+    "sha256": "13831d02389d917d22fcfa6c79f98f8acbf61d230add0e73a4d4dc5f3bfb9e56"
+   }
+  ]
+ }
+]

@@ -414,6 +414,14 @@ function tunnelInterval(
   coverM: number,
 ): { from: number; to: number; portals: Portal[] } {
   const total = plan.length;
+  // Via 25 de Abril passes below Rua das Cruzes. Its mapped ends are the mouths;
+  // the surface DEM between them also contains the hillside street and its cuttings.
+  if (plan.road.id === 'w110400116') {
+    const portals: Portal[] = [];
+    if (plan.startOpen) portals.push({ at: 0, into: 1 });
+    if (plan.endOpen) portals.push({ at: total, into: -1 });
+    return { from: 0, to: total, portals };
+  }
   const count = Math.max(2, Math.ceil(total / 2));
   let first = -1;
   let last = -1;
@@ -498,9 +506,13 @@ export function planRoads(
       : members.map((p) => raws[p.index]);
     const results = solveChains(lines, groundAt);
     const best = maxByComponent(results, measure);
+    // A mapped crossing can span several connected OSM ways. Preserve the deck at their
+    // shared nodes, even when the original terrain raster hides the water beneath one way.
+    const channelComponents = new Set(results.filter((_, i) => members[i].road.channelBridge)
+      .map(result => result.component));
     members.forEach((plan, i) => {
       const result = results[i];
-      if ((best.get(result.component) ?? -Infinity) < threshold) return;
+      if (!channelComponents.has(result.component) && (best.get(result.component) ?? -Infinity) < threshold) return;
       if (isBridge) decks.set(plan.index, lines[i]);
       plan.mode = mode;
       plan.startY = result.startY;

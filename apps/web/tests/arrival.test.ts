@@ -19,15 +19,17 @@ import {
   ARRIVAL_WORLD_S,
   arrivalActRate,
   arrivalActTime,
-  CATCH_ACT,
+  COAST_START_S,
   DOORS_OPEN,
+  KIOSK_END_S,
   doorsOpenAt,
   fadeAt,
   shotAt,
   shotTimeOfAct,
 } from '../src/cinematic/scenes/arrival/script';
-import { coastScooterX, samplePath } from '../src/cinematic/scenes/arrival';
+import { busOffsetX, coastScooterX, samplePath } from '../src/cinematic/scenes/arrival';
 import { buildTimeline, locate } from '../src/cinematic/engine/timeline';
+import { LINE_BY_KEY } from '../src/cinematic/script/lines';
 import { INTRO_SHOTS } from '../src/cinematic/shots';
 import { CONFIG } from '../src/config';
 import type { WorldData } from '../src/world/format';
@@ -75,16 +77,40 @@ describe('arrival script', () => {
     // The dissolve ends on the first playable act second; the handover shot plays it.
     const before = arrival[arrival.length - 2];
     expect(arrivalActTime(before.id, before.durationS)).toBe(ARRIVAL_PLAYABLE_S);
-    // The key toss: Gigi's line, the slow throw ending in the hand, the result to the road.
-    expect(arrivalActTime('mg5', 0)).toBe(21);
-    expect(arrivalActTime('mg5', 5.4)).toBe(24);
-    expect(arrivalActTime('mg5r', 5)).toBe(27);
-    expect(CATCH_ACT.mg5r[0][1]).toBe(CATCH_ACT.mg5[CATCH_ACT.mg5.length - 1][1]);
-    expect(arrivalActRate('s23', 8)).toBeLessThan(0.1);
+    // The swap: the walk to the kiosk, then the act holds while it plays; a swap that ends
+    // early lands on the scooter shot's first knot without a jump of more than a second.
+    expect(arrivalActTime('swap', 0)).toBe(19);
+    expect(arrivalActRate('swap', 8)).toBeLessThan(0.1);
+    const swapEnd = ARRIVAL_ACT.swap[ARRIVAL_ACT.swap.length - 1][1];
+    expect(KIOSK_END_S - swapEnd).toBeGreaterThanOrEqual(0);
+    expect(KIOSK_END_S - arrivalActTime('swap', 2)).toBeLessThan(1.2);
+    expect(arrivalActTime('s24', 0)).toBe(KIOSK_END_S);
+    expect(arrivalActTime('s24', 7)).toBe(COAST_START_S);
     expect(arrivalActRate('s20', 2)).toBeCloseTo(1, 9);
   });
 
-  it('fires the beats of the act at their cues: doors in s21, the antenna in s25b', () => {
+  it('has no CATCH! and no Gigi at the airport: nobody picks the player up (arrival v3)', () => {
+    const chapter7 = INTRO_SHOTS.filter((item) => item.chapter === 7);
+    expect(chapter7.some((item) => item.minigame?.id === 'catch')).toBe(false);
+    expect(chapter7.find((item) => item.minigame?.role === 'play')?.minigame?.id).toBe('swap');
+    const keys = chapter7.flatMap((item) =>
+      (item.text ?? []).flatMap((cue) =>
+        typeof cue === 'string' ? [cue] : 'pause' in cue ? [] : [cue.key],
+      ),
+    );
+    const speakers = keys.map((key) => LINE_BY_KEY.get(key)?.speaker ?? null);
+    expect(speakers).not.toContain('GIGI');
+    expect(LINE_BY_KEY.get('arrival.s21.cap')?.text.startsWith('Sunday.')).toBe(true);
+    expect(keys).toContain('arrival.s23.note');
+  });
+
+  it('lets the tour bus wait, then pull away to the left', () => {
+    expect(busOffsetX(10)).toBeCloseTo(0, 9);
+    expect(busOffsetX(14)).toBeLessThan(-1);
+    expect(busOffsetX(16)).toBeLessThan(busOffsetX(14));
+  });
+
+  it('fires the beats of the act at their cues: doors in s21, the bump in s25b', () => {
     const shot = (id: string) => INTRO_SHOTS.find((item) => item.id === id);
     const doors = shotTimeOfAct('s21', DOORS_OPEN.atS) ?? -1;
     const fsssh = shot('s21')?.sfx?.find((cue) => cue.name === 'doors')?.at;
@@ -93,9 +119,9 @@ describe('arrival script', () => {
     expect(doorsOpenAt(DOORS_OPEN.atS + DOORS_OPEN.forS)).toBe(1);
     const bumpAct = 27 + (coastScooterX(27) - COAST.bumpX) / 14;
     const bump = shotTimeOfAct('s25b', bumpAct) ?? -1;
-    const clatter = shot('s25b')?.sfx?.find((cue) => cue.name === 'clatter')?.at;
+    // The bump is felt in the side shot; the antenna stays in its crate until Tuesday.
     expect(bump).toBeGreaterThan(0);
-    expect(Math.abs((clatter as number) - bump)).toBeLessThanOrEqual(0.1);
+    expect(shot('s25b')?.sfx ?? []).toEqual([]);
   });
 
   it('fades to black into the tunnel and flashes white out of it', () => {
@@ -105,7 +131,7 @@ describe('arrival script', () => {
     expect(fadeAt(ARRIVAL_WORLD_S + 1)).toEqual({ black: 0, white: 0 });
   });
 
-  it('drives the coast road into the tunnel and drops the antenna in the side shot', () => {
+  it('drives the coast road into the tunnel over the bump in the side shot', () => {
     expect(coastScooterX(36.6)).toBeLessThanOrEqual(COAST.portalX + 1);
     expect(coastScooterX(36.2)).toBeGreaterThan(COAST.portalX);
     const bumpT = 27 + (coastScooterX(27) - COAST.bumpX) / 14;
@@ -139,13 +165,11 @@ describe.skipIf(!hasWorld)('arrival handover in the baked world', () => {
     });
   });
 
-  it('starts on Avenida Santiago Menor at the east edge, facing into the bay', () => {
+  it('starts on the seafront, Avenida do Mar, facing west towards the old town', () => {
     const { scooter } = handover;
-    expect(Math.hypot(scooter.x - 2200, scooter.z - 938)).toBeLessThan(5);
-    const east = world.meta.size_m.x / 2;
-    expect(east - scooter.x).toBeGreaterThan(100);
-    expect(scooter.y).toBeGreaterThan(75);
-    expect(scooter.y).toBeLessThan(95);
+    expect(Math.hypot(scooter.x - 612, scooter.z - 1118)).toBeLessThan(5);
+    expect(scooter.y).toBeGreaterThan(0);
+    expect(scooter.y).toBeLessThan(25);
     expect(Math.sin(scooter.heading)).toBeLessThan(-0.95);
     const roads = JSON.parse(readFileSync(join(REAL_WORLD_DIR, 'roads.json'), 'utf8')) as {
       roads: { name?: string; points: [number, number][] }[];
@@ -155,17 +179,22 @@ describe.skipIf(!hasWorld)('arrival handover in the baked world', () => {
         road.name !== undefined &&
         road.points.some(([x, z]) => Math.hypot(x - scooter.x, z - scooter.z) < 25),
     );
-    expect(near?.name).toBe('Avenida Santiago Menor');
+    expect(near?.name).toBe('Avenida do Mar e das Comunidades Madeirenses');
   });
 
-  it('puts trailer and blocker behind the scooter and the goal at the flat', () => {
+  it('puts the empty trailer and the blocker behind the scooter and the goal at the flat', () => {
     const { scooter, trailer, blocker, goal } = handover;
+    // Nobody rides along on Sunday, and no line is said at the handover (arrival v3, A8).
+    expect(trailer.passenger).toBeNull();
+    expect(handover.line).toBeNull();
+    expect(blocker.speaker).toBe('YOU');
     expect(trailer.x).toBeGreaterThan(scooter.x + 2);
     expect(blocker.x).toBeGreaterThan(scooter.x + 50);
     expect(goal.nr).toBe(3);
     const distance = Math.hypot(goal.x - scooter.x, goal.z - scooter.z);
-    expect(distance).toBeGreaterThan(2000);
-    expect(distance).toBeLessThan(2400);
+    // A short first ride (docs/FIRST-HOUR.md 4.1): about 0.8 km by road, 0.65 km straight.
+    expect(distance).toBeGreaterThan(500);
+    expect(distance).toBeLessThan(800);
   });
 
   it('frames scooter, trailer and goal in the first playable view', () => {
@@ -205,9 +234,8 @@ describe.skipIf(!hasWorld)('arrival handover in the baked world', () => {
       },
       attachTrailer: () => {
         calls.push('trailer');
-        return false;
+        return true;
       },
-      placeGigi: () => calls.push('gigi standing'),
       setGoal: (goal) => calls.push(`goal ${goal.nr}`),
       setView: () => calls.push('view'),
       photo: (pose) => calls.push(`photo ${pose === null ? 'off' : 'on'}`),
@@ -221,14 +249,12 @@ describe.skipIf(!hasWorld)('arrival handover in the baked world', () => {
       'time 17.5',
       'mount',
       'trailer',
-      'gigi standing',
       'goal 3',
       'blocker',
       'view',
       'photo off',
       'view',
       'hint W A S D to ride',
-      'say GIGI',
     ]);
   });
 });

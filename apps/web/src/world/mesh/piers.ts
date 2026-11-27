@@ -918,7 +918,18 @@ export function quaySiteOf(plans: readonly PierPlan[], grid: HeightGrid, aprons 
     );
   const nearApron = (x: number, z: number): boolean =>
     apronEdges.some(([a, b]) => distanceToSegment(x, z, a, b) <= margin);
+  const coastalCuts = grid.channelCuts?.filter(c =>
+    heightAt(grid, (c.minX + c.maxX) / 2, (c.minZ + c.maxZ) / 2) < grid.seaLevel + 15);
+  const beaches = grid.beaches?.map(({ ring }) => {
+    const x = ring.map(p => p[0]), z = ring.map(p => p[1]);
+    return { ring, x0: Math.min(...x)-grid.cellX, x1: Math.max(...x)+grid.cellX,
+      z0: Math.min(...z)-grid.cellZ, z1: Math.max(...z)+grid.cellZ };
+  });
   const covered = (x: number, z: number): boolean =>
+    !!beaches?.some(b => x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 &&
+      (pointInRing(b.ring,x,z) || distanceToRing(b.ring,x,z) < grid.cellX)) ||
+    !!coastalCuts?.some(c => x >= c.minX - grid.cellX * 2 && x <= c.maxX + grid.cellX * 2 &&
+      z >= c.minZ - grid.cellZ * 2 && z <= c.maxZ + grid.cellZ * 2) ||
     solid.some(
       (plan) =>
         x >= plan.minX &&

@@ -21,14 +21,29 @@ import {
   freshSentence,
   gmLine,
   nodeName,
-  placeCount,
   reactions,
   sentenceOf,
   signOf,
   whyOf,
 } from './explain';
 import { FEEL, MESH_NUMBERS_KEY, MESH_SAVE_KEY } from './feel.data';
-import { type CardModel, chipText, createMeshHud } from './hud';
+import { type CardModel, chipText, createMeshHud, nextStepText } from './hud';
+import { type CoachModel, createCoach, howtoGate, howtoNeeded, howtoOpen } from '../ui/howto';
+import { GUIDE_NEXT, GUIDE_UI, MESH_GUIDE } from '../ui/howto.data';
+import {
+  reduceTutor,
+  startTutor,
+  type TutorEvent,
+  type TutorState,
+  type TutorStep,
+  TUTOR_READ_S,
+  TUTOR_STEPS,
+  tutorActive,
+  tutorAllowsPickup,
+  tutorNext,
+  tutorNumber,
+  tutorTarget,
+} from './tutorial';
 import { fill, LINES, type WhyId } from './lines.data';
 import { linkRules, realismFromSearch } from './link';
 import {
@@ -78,8 +93,21 @@ export interface MeshPorts {
   hidden?(): boolean;
   /** Where the camera looks, flat unit vector; a stake goes in that way, off the camera. */
   viewForward?(): { x: number; z: number };
+  /** False while a story beat speaks: the how-to card waits for quiet. Default true. */
+  quiet?(): boolean;
+  /**
+   * Ask the camera for a shot (eye and look-at point) while the player aims, so the preview line
+   * is on screen; null hands the view back. Moving or looking around breaks it at once.
+   */
+  frame?(pose: { eye: Vec3; look: Vec3 } | null): void;
   /** Query string; default the page's. */
   search?: string;
+  /**
+   * flx600 hook: a moment of the hole (a why-not, the first message, a long link, a place on
+   * air, a perch). The game asks FLX600 and puts his line and its answer in the feed via sayAt;
+   * the entries of one call land together, so no system line splits a quip from its answer.
+   */
+  onMoment?(id: string, sayAt: (delayS: number, entries: readonly FeedEntry[]) => void): void;
 }
 
 /** Result of a debug plant. */
@@ -111,6 +139,12 @@ export interface MeshDebugState extends NetState {
   /** Realism preset of the mesh. */
   preset: RealismId;
   view: MeshViewStats;
+  /** The line under the chip. */
+  next: string;
+  /** Step of the guided first run, or null when it does not run. */
+  tour: TutorStep | null;
+  /** What the coach says now, or null. */
+  coach: string | null;
 }
 
 /** Debug and test access, window.__secsim.mesh. */
@@ -134,6 +168,8 @@ export interface MeshDebugApi {
   state(): MeshDebugState | { enabled: false };
   /** Remove every node, forget the save. */
   reset(): void;
+  /** The guided first run: start it, skip it, Enter on a read step; returns where it stands. */
+  tour(action?: 'start' | 'skip' | 'next'): TutorState | null;
 }
 
 /** The mesh gameplay of the running game. */
@@ -142,6 +178,10 @@ export interface Mesh {
   update(dt: number, subject: MeshSubject): void;
   /** HUD hint, or null; the last term of the game's prompt chain. */
   prompt(): string | null;
+  /** Target of the guided run's step for the goal chip, or null. */
+  objective(): { text: string; distanceM: number; x: number; z: number } | null;
+  /** Start the guided first run again (the menu's Games tab). */
+  guide(): void;
   readonly debug: MeshDebugApi;
   dispose(): void;
 }
@@ -154,7 +194,10 @@ export function meshEnabled(search: string): boolean {
 const DISABLED: Mesh = {
   update: () => undefined,
   prompt: () => null,
+  objective: () => null,
+  guide: () => undefined,
   debug: {
+    tour: () => null,
     start: () => ({ enabled: false }),
     plant: () => null,
     plantAt: () => null,
@@ -169,6 +212,16 @@ const DISABLED: Mesh = {
   },
   dispose: () => undefined,
 };
+
+/** Storage key of the guided first run's step; empty when it does not run. */
+export const MESH_TOUR_KEY = 'secsim.mesh.tour.v1';
+
+/** A stored step of the guided run, resumed at its start; null for none. */
+export function parseTour(text: string | null): TutorState | null {
+  const steps: readonly string[] = TUTOR_STEPS.filter((step) => step !== 'done');
+  if (!text || !steps.includes(text)) return null;
+  return { ...startTutor(), step: text as TutorStep };
+}
 
 const SIGN_KINDS: Partial<Record<WhyId, SignDraw['kind']>> = {
   hill: 'hill',
@@ -209,6 +262,47 @@ export function createMesh(ports: MeshPorts): Mesh {
   let done = saved.done;
   let sticker: Sticker | null = saved.sticker;
   const memory = createMemory(saved.fired);
+
+  // The guided first run: its step survives a reload, the coach says one line per step.
+  const coach = createCoach(ports.container);
+  let tour: TutorState | null = parseTour(readStored(MESH_TOUR_KEY));
+  /** The how-to card shows once, before the first antenna of a new player. */
+  let cardDue = !saved.done && howtoNeeded('mesh', search);
+  let previewBest: 'good' | 'shaky' | 'none' | null = null;
+  /** The antenna of the tour's on-air step and the red one of its failure, for the goal chip. */
+  let tourOnAir: string | null = null;
+  let tourFailed: { id: string; sign: string | null } | null = null;
+  /** True while the aim shot holds the camera. */
+  let framed = false;
+  /** Where the camera looked when Q went down; the stake goes that way. */
+  let aimForward: { x: number; z: number } | null = null;
+  function storeTour(): void {
+    writeStored(MESH_TOUR_KEY, tour && tutorActive(tour) ? tour.step : '');
+  }
+  function tourEvent(event: TutorEvent): void {
+    if (!tour || !tutorActive(tour)) return;
+    const before = tour.step;
+    const beforeNote = tour.note;
+    tour = reduceTutor(tour, event);
+    if (tour.step === before && tour.note === beforeNote) return;
+    // The red antenna of the deliberate failure: the camera steps back so its broken string
+    // and its sign are in the picture; the next step hands the view back.
+    if (tour.step === 'pickup' && before !== 'pickup') frameFailure();
+    else if (before === 'pickup' && !aiming) unframe();
+    if (!tutorActive(tour)) {
+      coach.farewell(tour.skipped ? GUIDE_UI.skipped : GUIDE_UI.done);
+      tour = null;
+    }
+    storeTour();
+    refreshView();
+  }
+  function startTour(): void {
+    tour = startTutor();
+    tourOnAir = null;
+    tourFailed = null;
+    storeTour();
+    refreshView();
+  }
 
   const pose: MeshSubject = { x: hole.crateAt.x, y: 0, z: hole.crateAt.z, speed: 0, heading: 0 };
   let hasPose = false;
@@ -274,6 +368,15 @@ export function createMesh(ports: MeshPorts): Mesh {
     return true;
   }
 
+  /** flx600 hook: report a moment; FLX600's entries land in the feed together after the delay. */
+  function moment(id: string): void {
+    ports.onMoment?.(id, (delayS, entries) =>
+      later(delayS, () => {
+        for (const entry of entries) say(entry);
+      }),
+    );
+  }
+
   function persist(): void {
     const save: Saved = {
       ...emptySave(hole.id),
@@ -318,26 +421,54 @@ export function createMesh(ports: MeshPorts): Mesh {
         })),
     );
     // The crate glows until the first antenna stands: that is where the loop starts.
-    const beacon = !done && state.planted === 0 && hands.stock() === 0;
+    // The guided run lights it again whenever its step is "get an antenna".
+    const tourCrate = tour !== null && tutorTarget(tour, hands.stock() > 0) === 'crate';
+    const beacon = (!done && state.planted === 0 && hands.stock() === 0) || tourCrate;
     view.setCrates([{ at: coworkAt, stock: cowork.stock(), beacon }]);
-    hud.setChip(chipText(state, done), nextStep(state), done, hands.stock() > 0);
+    // The guided run's next stop on the ground gets a beam: the roof's foot, the failure lane.
+    const stop = tour !== null && tutorActive(tour) ? tutorTarget(tour, hands.stock() > 0) : null;
+    const stopAt = stop === 'roof' || stop === 'lane' ? tourSpot() : null;
+    view.setSpot(stopAt ? { x: stopAt.x, y: groundAt(stopAt.x, stopAt.z), z: stopAt.z } : null);
+    updateChip(state);
     promptDirty = true;
     scanAt = null;
   }
 
-  /** The next step under the chip, in a few words. */
+  function updateChip(state: NetState = net.state()): void {
+    hud.setChip(chipText(state, done), nextStep(state), done, hands.stock() > 0);
+  }
+
+  /** The next step under the chip, in plain words, for this moment. */
   function nextStep(state: NetState): string {
-    const next = LINES.chip.next;
-    if (done) return next.free;
-    if (hands.stock() > 0) return next.aim;
-    if (state.planted === 0) return next.crate;
-    return fill(next.places, { places: placeCount(state.targets.length - state.placesOnAir) });
+    const guided = tour && !aiming ? tutorNext(tour, hands.stock() > 0) : null;
+    if (guided) return GUIDE_NEXT[guided];
+    const perch = near.perch && !perchTaken(near.perch) ? perchName(near.perch) : null;
+    return nextStepText({
+      done,
+      carrying: hands.stock() > 0,
+      planted: state.planted,
+      placesLeft: state.targets.length - state.placesOnAir,
+      aiming,
+      preview: aiming ? previewBest : null,
+      atCrate: near.crate !== null && near.crate.stock() > 0 && hands.stock() === 0,
+      perch,
+      flipped: near.node?.flipped === true,
+    });
   }
 
   function signFor(why: WhyId, at: Vec3): SignDraw | null {
     const text = signOf(why);
     const kind = SIGN_KINDS[why];
     return text && kind ? { at, text, kind } : null;
+  }
+
+  /**
+   * Where the sign of a break stands: at the break when it is far enough to read on its own,
+   * over the antenna when the wall is right next to it (a sign inside that wall says nothing).
+   */
+  function signSpot(tip: Vec3, blockAt: Vec3): Vec3 {
+    if (Math.hypot(blockAt.x - tip.x, blockAt.z - tip.z) >= FEEL.signNearM) return blockAt;
+    return { x: tip.x, y: tip.y + FEEL.signOverM, z: tip.z };
   }
 
   function summary(result: PlantResult, sentence: string | null): DebugPlant {
@@ -414,6 +545,12 @@ export function createMesh(ports: MeshPorts): Mesh {
     const lines = reactions(result, memory, net.hopsOf(result.node.id));
     if (turned) say({ who: null, hops: null, text: fill(LINES.feed.turned, { node: nodeName(result.node) }) });
     for (const line of lines) say(line);
+    // flx600 hook: one moment per plant, the most specific first; flx.ts drops what it skips.
+    if (why === 'low' || why === 'hill') moment('mesh-why-height');
+    else if (why === 'cloud' || why === 'ship') moment(`mesh-why-${why}`);
+    if (result.status === 'onAir' && net.hopsOf(result.node.id) === 1) moment('mesh-first-msg');
+    for (const place of result.newPlaces) moment(`mesh-join-${place}`);
+    if (result.links.some((link) => link.distanceM > 1000)) moment('mesh-long-link');
     const sentence = why ? lines[0]?.text ?? sentenceOf(why) : null;
     if (sentence) lastWhy = sentence;
     if (numbers && result.links.length > 0) {
@@ -441,15 +578,28 @@ export function createMesh(ports: MeshPorts): Mesh {
       const word = LINES.signs[result.status as keyof typeof LINES.signs];
       if (word) postSigns.push({ at: signAt, text: word, kind: 'note' });
     }
+    let signText: string | null = null;
     if (why) {
-      const above = { x: tip.x, y: tip.y + 0.4, z: tip.z };
-      const blockedAt = result.why && (why === 'hill' || why === 'roof' || why === 'far') ? result.why.blockAt : above;
-      const sign = signFor(why, blockedAt);
-      if (sign) postSigns.push(sign);
-      // The broken string stays visible as long as its sign.
-      if (result.why && sign && blockedAt !== above) {
-        view.setPreview(null, [{ from: tip, to: result.why.blockAt, state: 'none' }]);
+      const above = { x: tip.x, y: tip.y + FEEL.signOverM, z: tip.z };
+      const broke = result.why && (why === 'hill' || why === 'roof' || why === 'far') ? result.why : null;
+      const sign = signFor(why, broke ? signSpot(tip, broke.blockAt) : above);
+      if (sign) {
+        postSigns.push(sign);
+        signText = sign.text;
       }
+      // The broken string stays visible as long as its sign: red up to the break, dashed on
+      // to the antenna it wanted to reach.
+      if (broke && sign) {
+        const wanted = net.tipOf(broke.to);
+        view.setPreview(null, [
+          { from: tip, to: broke.blockAt, state: 'none' },
+          ...(wanted ? [{ from: broke.blockAt, to: wanted as Vec3, state: 'cut' as const }] : []),
+        ]);
+      }
+    }
+    if (tour && tutorActive(tour)) {
+      if (result.status === 'onAir' && tourOnAir === null) tourOnAir = result.node.id;
+      if (tour.step === 'fail' && result.status !== 'onAir') tourFailed = { id: result.node.id, sign: signText };
     }
     postSignsLeft = postSigns.length > 0 ? FEEL.signS : 0;
     view.setSigns(postSigns);
@@ -482,7 +632,9 @@ export function createMesh(ports: MeshPorts): Mesh {
       return null;
     }
     carrier?.take();
-    return afterChange(result, false);
+    const summary = afterChange(result, false);
+    tourEvent({ type: 'plant', onAir: result.status === 'onAir' });
+    return summary;
   }
 
   function pickUp(id: string): boolean {
@@ -504,6 +656,7 @@ export function createMesh(ports: MeshPorts): Mesh {
     view.setPreview(null, []);
     refreshView();
     persist();
+    tourEvent({ type: 'pickup' });
     return true;
   }
 
@@ -585,7 +738,8 @@ export function createMesh(ports: MeshPorts): Mesh {
     if (perch) return { point: { x: perch.x, z: perch.z, perchId: perch.id }, perch };
     // A stake goes in a step ahead, the way the camera looks, so it never stands between the
     // camera and the figure; against a wall or a step it stays at the feet.
-    const ahead = ports.viewForward?.() ?? { x: Math.sin(pose.heading), z: Math.cos(pose.heading) };
+    // The view of the moment Q went down: the aim shot turns the camera, not the stake.
+    const ahead = aimForward ?? ports.viewForward?.() ?? { x: Math.sin(pose.heading), z: Math.cos(pose.heading) };
     const x = pose.x + ahead.x * FEEL.stakeAheadM;
     const z = pose.z + ahead.z * FEEL.stakeAheadM;
     const onTerrain = Math.abs(pose.y - groundAt(pose.x, pose.z)) < FEEL.onTerrainM;
@@ -614,18 +768,23 @@ export function createMesh(ports: MeshPorts): Mesh {
               return Math.hypot(at.x - tip.x, at.z - tip.z) <= FEEL.previewBreakM;
             })
             .slice(0, 1);
-    const drawn: StringDraw[] = [...working, ...failed].map((item) => ({
-      from: tip,
-      to: item.sight.state === 'none' && item.sight.blockAt ? item.sight.blockAt : item.toTip,
-      state: item.sight.state,
-    }));
+    const drawn: StringDraw[] = [...working, ...failed].flatMap((item): StringDraw[] => {
+      if (item.sight.state === 'none' && item.sight.blockAt) {
+        return [
+          { from: tip, to: item.sight.blockAt, state: 'none' },
+          { from: item.sight.blockAt, to: item.toTip, state: 'cut' },
+        ];
+      }
+      return [{ from: tip, to: item.toTip, state: item.sight.state }];
+    });
     previewSigns = [];
     for (const item of failed) {
       const cause = item.sight.cause;
       if (cause !== 'hill' && cause !== 'roof' && cause !== 'far') continue;
-      const sign = signFor(cause, item.sight.blockAt as Vec3);
+      const sign = signFor(cause, signSpot(tip, item.sight.blockAt as Vec3));
       if (sign) previewSigns.push(sign);
     }
+    frameAim(tip, perch !== null, working[0]?.toTip ?? failed[0]?.toTip ?? null);
     view.setPreview(
       { tip, baseY: mount.groundY, foot: perch ? source.origin() : null, empty: hands.stock() === 0 },
       drawn,
@@ -637,6 +796,8 @@ export function createMesh(ports: MeshPorts): Mesh {
         ? 0.5
         : 0;
     audio.aim(true, best);
+    previewBest = best === 1 ? 'good' : best === 0.5 ? 'shaky' : 'none';
+    updateChip();
     // One everyday sentence when the answer changes, not one per tick.
     const cause = best === 0 ? (broken[0]?.sight.cause ?? null) : null;
     const told = cause === 'hill' || cause === 'roof' || cause === 'far' ? cause : null;
@@ -651,9 +812,65 @@ export function createMesh(ports: MeshPorts): Mesh {
     previewClock = 0;
   }
 
+  /**
+   * While aiming at a perch or in the guided run, the camera steps to the side and looks at the
+   * new antenna and its best string, so the line is on screen (Felix got lost: from the follow
+   * camera under a roof nothing orange shows). Other aims keep the player's own view.
+   */
+  function frameAim(tip: Vec3, onPerch: boolean, other: Vec3 | null): void {
+    if (!ports.frame || (!onPerch && !(tour && tutorActive(tour)))) return;
+    const toward = other ?? tip;
+    const ahead = ports.viewForward?.() ?? { x: Math.sin(pose.heading), z: Math.cos(pose.heading) };
+    let dx = toward.x - tip.x;
+    let dz = toward.z - tip.z;
+    const length = Math.hypot(dx, dz);
+    const reach = Math.min(length, FEEL.aimShotReachM);
+    if (length > 1e-3) {
+      dx /= length;
+      dz /= length;
+    } else {
+      dx = ahead.x;
+      dz = ahead.z;
+    }
+    const rise = length > 1e-3 ? ((toward.y - tip.y) * reach) / length : 0;
+    const end = { x: tip.x + dx * reach, y: tip.y + rise, z: tip.z + dz * reach };
+    const look = { x: (tip.x + end.x) / 2, y: (tip.y + end.y) / 2, z: (tip.z + end.z) / 2 };
+    // Across the string, on the side the camera already is: behind the player.
+    let nx = -dz;
+    let nz = dx;
+    if (nx * -ahead.x + nz * -ahead.z < 0) {
+      nx = -nx;
+      nz = -nz;
+    }
+    const away = Math.max(FEEL.aimShotM, reach * 0.9);
+    const eye = {
+      x: look.x + nx * away,
+      y: pose.y + FEEL.aimShotUpM + (look.y - pose.y) * 0.35,
+      z: look.z + nz * away,
+    };
+    ports.frame({ eye, look });
+    framed = true;
+  }
+
+  /** Frame the red antenna of the tour's failure and the string it wanted. */
+  function frameFailure(): void {
+    const node = tourFailed ? net.nodes.find((item) => item.id === tourFailed?.id) : undefined;
+    if (!node) return;
+    const tip = { x: node.x, y: node.y, z: node.z };
+    const fail = net.failsOf(node.id)[0];
+    frameAim(tip, true, fail ? (net.tipOf(fail.to) as Vec3 | null) : null);
+  }
+
+  function unframe(): void {
+    if (!framed) return;
+    framed = false;
+    ports.frame?.(null);
+  }
+
   function startAim(): void {
     if (aiming) return;
     aiming = true;
+    aimForward = ports.viewForward?.() ?? null;
     previewTold = null;
     postSigns = [];
     postSignsLeft = 0;
@@ -665,13 +882,20 @@ export function createMesh(ports: MeshPorts): Mesh {
   function endAim(plant: boolean): void {
     if (!aiming) return;
     aiming = false;
+    const forward = aimForward;
+    aimForward = null;
+    previewBest = null;
     audio.aim(false);
+    unframe();
     previewSigns = [];
     view.setPreview(null, []);
     view.setSigns([]);
     promptDirty = true;
+    updateChip();
     if (!plant || hands.stock() === 0 || !hands.canRelease()) return;
+    aimForward = forward;
     const { point, perch } = aimPoint();
+    aimForward = null;
     plantNode(point, perch ? 0 : sections, hands, source.speed() > FEEL.flipSpeedMps);
   }
 
@@ -716,10 +940,12 @@ export function createMesh(ports: MeshPorts): Mesh {
     }
     near = { crate, perch, node };
     promptDirty = true;
+    updateChip();
     // The first visit to a perch asks its host; the host always says yes, in their own way.
     if (perch && firstTime(`host:${perch.id}`)) {
       const ask = LINES.perches[perch.id as keyof typeof LINES.perches]?.ask;
       if (ask) say({ who: null, hops: null, text: ask });
+      if (perch.id === 'lurdes-balcony') moment('mesh-perch-lurdes'); // flx600 hook
       persist();
     }
   }
@@ -732,6 +958,7 @@ export function createMesh(ports: MeshPorts): Mesh {
     const p = LINES.prompt;
     const nodeLabel = near.node ? nodeName(near.node, net.statusOf(near.node.id) === 'bakery') : '';
     if (holdS >= 0 && near.node) return fill(p.pickupHold, { node: nodeLabel });
+    const pickable = tutorAllowsPickup(tour);
     if (aiming) {
       if (hands.stock() === 0) return p.surveying;
       const perch = near.perch && !perchTaken(near.perch) ? near.perch : null;
@@ -744,12 +971,12 @@ export function createMesh(ports: MeshPorts): Mesh {
       const template = near.crate.id === 'trailer' ? p.takeTrailer : p.take;
       return fill(template, { left: near.crate.stock() });
     }
-    if (near.node?.flipped) return fill(p.turn, { node: nodeLabel });
+    if (near.node?.flipped && pickable) return fill(p.turn, { node: nodeLabel });
     if (hands.stock() > 0) {
       if (near.perch && !perchTaken(near.perch)) return fill(p.aimPerch, { perch: perchName(near.perch) });
       return p.aim;
     }
-    if (near.node) return fill(p.pickup, { node: nodeLabel });
+    if (near.node && pickable) return fill(p.pickup, { node: nodeLabel });
     if (near.perch && !perchTaken(near.perch)) return p.survey;
     // Until the player has opened the survey card once, the free prompt line points to it.
     if (!memory.fired.includes('card-opened')) return p.card;
@@ -758,7 +985,85 @@ export function createMesh(ports: MeshPorts): Mesh {
 
   // --- keys -----------------------------------------------------------------------------
 
-  const playing = (): boolean => hasPose && !ports.blocked() && onFoot();
+  const playing = (): boolean => hasPose && !ports.blocked() && !howtoOpen() && onFoot();
+
+  /** The coach's line of the guided run's step, or null. */
+  function coachModel(): CoachModel | null {
+    if (!tour || !tutorActive(tour)) return null;
+    const line = MESH_GUIDE[tour.step as keyof typeof MESH_GUIDE];
+    if (!line) return null;
+    const { n, total } = tutorNumber(tour.step);
+    const sign = tour.step === 'pickup' && tourFailed?.sign ? fill(GUIDE_UI.signSays, { sign: tourFailed.sign }) : null;
+    return {
+      who: line.who,
+      text: fill(line.text, { places: hole.targets.length, par: hole.par, names: placeNames() }),
+      keys: line.keys,
+      step: n,
+      total,
+      note: tour.note ? GUIDE_UI[tour.note] : sign,
+      next: TUTOR_READ_S[tour.step] !== undefined,
+    };
+  }
+
+  /** The four places, named: "Cathedral, Market Hall, Barreirinha and Monte". */
+  function placeNames(): string {
+    const names = hole.targets.map((target) => LINES.targets[target.id as keyof typeof LINES.targets] ?? target.id);
+    if (names.length < 2) return names[0] ?? '';
+    return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  }
+
+  /** Where the step of the guided run happens, with the goal chip's words; null outside it. */
+  function tourSpot(): { text: string; x: number; z: number } | null {
+    if (!tour || !tutorActive(tour)) return null;
+    const target = tutorTarget(tour, hands.stock() > 0);
+    const roof = hole.perches.find((perch) => perch.id === 'cowork-roof');
+    const nodeAt = (id: string | null): { x: number; z: number } | null => {
+      const node = id ? net.nodes.find((item) => item.id === id) : undefined;
+      if (!node) return null;
+      const host = node.perchId ? hole.perches.find((perch) => perch.id === node.perchId) : null;
+      return host ? host.foot : { x: node.x, z: node.z };
+    };
+    switch (target) {
+      case 'crate':
+        return { text: GUIDE_UI.crateTarget, ...hole.crateAt };
+      case 'roof':
+        return roof ? { text: GUIDE_UI.roofTarget, ...roof.foot } : null;
+      case 'lane':
+        return { text: GUIDE_UI.laneTarget, ...(hole.probes.tourFail ?? hole.crateAt) };
+      case 'onair': {
+        const at = nodeAt(tourOnAir) ?? roof?.foot ?? null;
+        return at ? { text: GUIDE_UI.onAirTarget, x: at.x, z: at.z } : null;
+      }
+      case 'stake': {
+        const at = nodeAt(tourFailed?.id ?? null) ?? hole.probes.tourFail ?? null;
+        return at ? { text: GUIDE_UI.stakeTarget, x: at.x, z: at.z } : null;
+      }
+      case 'place': {
+        const dark = net.state().targets.filter((item) => !item.onAir).map((item) => item.id);
+        let best: { id: string; x: number; z: number } | null = null;
+        let bestD = Infinity;
+        for (const item of hole.targets) {
+          const d = Math.hypot(item.x - pose.x, item.z - pose.z);
+          if (dark.includes(item.id) && d < bestD) {
+            best = item;
+            bestD = d;
+          }
+        }
+        if (!best) return null;
+        return { text: LINES.targets[best.id as keyof typeof LINES.targets] ?? best.id, x: best.x, z: best.z };
+      }
+      default:
+        return null;
+    }
+  }
+
+  /** The goal chip during the guided run: where the step happens. */
+  function tourObjective(): { text: string; distanceM: number; x: number; z: number } | null {
+    if (!hasPose) return null;
+    const spot = tourSpot();
+    if (!spot) return null;
+    return { text: spot.text, distanceM: Math.hypot(spot.x - pose.x, spot.z - pose.z), x: spot.x, z: spot.z };
+  }
   const typing = (event: KeyboardEvent): boolean => {
     const target = event.target as HTMLElement | null;
     return target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA';
@@ -779,6 +1084,20 @@ export function createMesh(ports: MeshPorts): Mesh {
         swallow(event);
       }
       return;
+    }
+    // The tour's keys work on the scooter too: the coach shows "K: skip the tour" there.
+    if (hasPose && !ports.blocked() && !howtoOpen() && tour && tutorActive(tour) && !event.repeat) {
+      if (event.code === 'KeyK') {
+        tourEvent({ type: 'skip' });
+        swallow(event);
+        return;
+      }
+      const enter = event.code === 'Enter' || event.code === 'NumpadEnter';
+      if (enter && TUTOR_READ_S[tour.step] !== undefined) {
+        tourEvent({ type: 'next' });
+        swallow(event);
+        return;
+      }
     }
     if (!playing()) return;
     if (event.code === 'Tab') {
@@ -816,7 +1135,7 @@ export function createMesh(ports: MeshPorts): Mesh {
         }
         return;
       case 'KeyX':
-        if (!aiming && near.node) {
+        if (!aiming && near.node && tutorAllowsPickup(tour)) {
           holdS = 0;
           promptDirty = true;
         }
@@ -907,20 +1226,47 @@ export function createMesh(ports: MeshPorts): Mesh {
         if (holdS >= 0) holdS = -1;
         if (promptText !== null) promptDirty = true;
       } else {
-        // The brief waits for the first steps of the player's own, so a greeting does not
-        // swallow it.
-        if (!introSaid) {
+        // The how-to card and the brief wait for the first steps of the player's own, so a
+        // greeting does not swallow them; the card also waits for a quiet moment of the story.
+        if (!introSaid || cardDue) {
           introFrom ??= { x: pose.x, z: pose.z };
           if (Math.hypot(pose.x - introFrom.x, pose.z - introFrom.z) > FEEL.introAfterM) {
-            introSaid = true;
-            if (firstTime('intro')) {
-              say({ who: null, hops: null, text: LINES.hole['first-light'].intro });
-              persist();
+            if (cardDue && (ports.quiet?.() ?? true)) {
+              cardDue = false;
+              // Got it or Esc: the guided run starts (K skips it at any step). Only "Skip all
+              // cards (OG)" leaves it out.
+              const shown = howtoGate('mesh', ports.container, (choice) => {
+                if (choice === 'play' || choice === 'close') startTour();
+              });
+              // Cards turned off (an OG skip in the intro, say): one line says where the run is.
+              if (!shown && !tour && firstTime('tour-off-hint')) {
+                coach.farewell(GUIDE_UI.offHint);
+                persist();
+              }
+            }
+            if (!introSaid && !cardDue) {
+              introSaid = true;
+              if (firstTime('intro')) {
+                say({ who: null, hops: null, text: LINES.hole['first-light'].intro });
+                persist();
+              }
             }
           }
         }
         // Idle cost: this one distance check.
         if (!scanAt || Math.hypot(pose.x - scanAt.x, pose.z - scanAt.z) > 0.5) scan();
+        if (tour) {
+          tourEvent({
+            type: 'tick',
+            dt,
+            facts: {
+              nearCrate: near.crate !== null && near.crate.stock() > 0,
+              carrying: hands.stock() > 0,
+              nearRoof: near.perch?.id === 'cowork-roof',
+              aiming,
+            },
+          });
+        }
         if (aiming) {
           previewClock += dt;
           const moved = previewAt ? Math.hypot(pose.x - previewAt.x, pose.z - previewAt.z) : Infinity;
@@ -941,8 +1287,14 @@ export function createMesh(ports: MeshPorts): Mesh {
         promptText = buildPrompt();
         promptDirty = false;
       }
+      coach.update(dt);
+      coach.show(hasPose && !ports.blocked() && !howtoOpen() && ports.hidden?.() !== true ? coachModel() : null);
     },
     prompt: () => promptText,
+    objective: () => tourObjective(),
+    guide(): void {
+      startTour();
+    },
     debug: {
       start(): MeshDebugState {
         if (hands.stock() === 0) hands.put(1);
@@ -989,7 +1341,16 @@ export function createMesh(ports: MeshPorts): Mesh {
           numbers,
           preset,
           view: view.stats(),
+          next: nextStep(net.state()),
+          tour: tour && tutorActive(tour) ? tour.step : null,
+          coach: coach.text,
         };
+      },
+      tour(action): TutorState | null {
+        if (action === 'start') startTour();
+        else if (action === 'skip') tourEvent({ type: 'skip' });
+        else if (action === 'next') tourEvent({ type: 'next' });
+        return tour ? { ...tour } : null;
       },
       reset(): void {
         net.reset();
@@ -1008,6 +1369,8 @@ export function createMesh(ports: MeshPorts): Mesh {
         view.setSigns([]);
         view.setPreview(null, []);
         view.setDots([]);
+        tour = null;
+        storeTour();
         refreshView();
         persist();
       },
@@ -1017,6 +1380,7 @@ export function createMesh(ports: MeshPorts): Mesh {
       window.removeEventListener('keyup', onKeyUp, true);
       window.removeEventListener('blur', onBlur);
       audio.dispose();
+      coach.dispose();
       hud.dispose();
       view.dispose();
     },

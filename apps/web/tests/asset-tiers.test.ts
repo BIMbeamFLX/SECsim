@@ -113,8 +113,9 @@ describe('credits', () => {
     const file = parseCredits(JSON.parse(readFileSync('public/credits.json', 'utf8')));
     expect(file).not.toBeNull();
     if (!file) return;
-    const osm = creditSections(file)[0].lines[0];
-    expect(osm.licenseUrl).toBe('https://opendatacommons.org/licenses/odbl/1-0/');
+    const data = creditSections(file).find((section) => section.heading === 'Map data');
+    const osm = data?.lines[0];
+    expect(osm?.licenseUrl).toBe('https://opendatacommons.org/licenses/odbl/1-0/');
   });
 });
 

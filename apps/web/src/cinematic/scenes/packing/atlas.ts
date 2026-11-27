@@ -1,9 +1,11 @@
 /**
  * The bedroom's one texture: wood grain, woodchip wallpaper, cloth, the rug, the posters and
  * the other pictures of the room, painted on a canvas (1024 px, 512 px on the low tier). All
- * motifs are invented: no brand, no real place, no lettering. Nothing here is saturated orange;
- * that colour belongs to the suitcase alone (the bridge keeps it while the room is grey).
+ * motifs are invented: no brand, no real place. The only lettering is the three tags of PACK!
+ * (their words are lines in script/lines.ts). Nothing here is saturated orange; that colour
+ * belongs to the suitcase alone (the bridge keeps it while the room is grey).
  */
+import { lineText } from '../../script/text';
 import { createRng } from '../../../util/random';
 import { ATLAS_UNITS, type Rect, WHITE } from './batch';
 
@@ -34,6 +36,10 @@ export const MESH: Rect = { x: 520, y: 584, w: 160, h: 92 };
 export const OUTSIDE: Rect = { x: 0, y: 680, w: 512, h: 340 };
 /** Veneer of the furniture: one figured sheet without seams; a part maps to a window of it. */
 export const VENEER: Rect = { x: 516, y: 680, w: 504, h: 160 };
+/** The tags of PACK!: "14" on the cables, MANDATORY on the bat, FOR LATER on the antenna. */
+export const TAG_CABLES: Rect = { x: 520, y: 846, w: 96, h: 48 };
+export const TAG_BAT: Rect = { x: 620, y: 846, w: 200, h: 48 };
+export const TAG_ANTENNA: Rect = { x: 824, y: 846, w: 196, h: 48 };
 
 /** Every rectangle of the atlas by name (tests check that none overlap). */
 export const ATLAS_RECTS: Readonly<Record<string, Rect>> = {
@@ -58,6 +64,9 @@ export const ATLAS_RECTS: Readonly<Record<string, Rect>> = {
   MESH,
   OUTSIDE,
   VENEER,
+  TAG_CABLES,
+  TAG_BAT,
+  TAG_ANTENNA,
 };
 
 /** A window of one grain strip: strip index and where along it (0..1), half a strip long. */
@@ -673,6 +682,38 @@ function paintOutside(g: G): void {
   });
 }
 
+/** A paper tag with a hole and its word in thick ink, the word shrunk to fit. */
+function paintTag(g: G, r: Rect, key: string, paper: string): void {
+  inside(g, r, () => {
+    g.fillStyle = paper;
+    g.fillRect(0, 0, r.w, r.h);
+    g.strokeStyle = 'rgba(40, 36, 30, 0.55)';
+    g.lineWidth = 2;
+    g.strokeRect(1.5, 1.5, r.w - 3, r.h - 3);
+    g.fillStyle = 'rgb(60, 56, 50)';
+    g.beginPath();
+    g.arc(10, r.h / 2, 3.5, 0, Math.PI * 2);
+    g.fill();
+    const word = lineText(key);
+    const room = r.w - 30;
+    let size = 34;
+    g.font = `900 ${size}px Impact, "Arial Black", sans-serif`;
+    const width = g.measureText(word).width;
+    if (width > room) size = Math.floor((size * room) / width);
+    g.font = `900 ${size}px Impact, "Arial Black", sans-serif`;
+    g.fillStyle = 'rgb(22, 20, 18)';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(word, 20 + room / 2, r.h / 2 + 1);
+  });
+}
+
+function paintTags(g: G): void {
+  paintTag(g, TAG_CABLES, 'pack.tag.cables', 'rgb(238, 230, 208)');
+  paintTag(g, TAG_BAT, 'pack.tag.bat', 'rgb(238, 230, 208)');
+  paintTag(g, TAG_ANTENNA, 'pack.tag.antenna', 'rgb(236, 224, 150)');
+}
+
 /** Paint the whole atlas into g, which is px texels across. */
 export function paintAtlas(g: CanvasRenderingContext2D, px: number): void {
   g.save();
@@ -692,5 +733,6 @@ export function paintAtlas(g: CanvasRenderingContext2D, px: number): void {
   paintPosters(g);
   paintDesk(g);
   paintOutside(g);
+  paintTags(g);
   g.restore();
 }

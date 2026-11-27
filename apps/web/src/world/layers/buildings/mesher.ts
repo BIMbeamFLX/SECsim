@@ -1,3 +1,4 @@
+import { passageWall } from '../../waterfront-passages';
 /**
  * Building geometry in four detail levels. Pure: plain arrays in, plain arrays out.
  * Walls stand exactly on the outline and reach from footprint.baseY to footprint.roofY, the
@@ -16,6 +17,7 @@ import {
   emitCollector,
   emitCornice,
   emitGuardTowers,
+  emitSaoTiago,
   emitPediment,
   emitRoofUse,
   emitSpireTower,
@@ -90,6 +92,8 @@ export interface BuildingPlan {
   cap: number[] | null;
   /** Opening layout per edge of the outline. */
   layouts: WallLayout[];
+  /** Height already faced by another building on this directed edge. */
+  facedTo?: Map<number, number>;
   /** Edge of the outline with the main front, -1 for none. */
   front: number;
 }
@@ -230,6 +234,18 @@ export function planBuilding(
  * balconies on party walls. Call once after planning the whole world.
  */
 export function linkNeighbours(plans: readonly BuildingPlan[]): void {
+  // A mapped complex may have distinct roofs over the same outward-facing wall.
+  // Work upwards from the lowest foundation so each exposed vertical band has one owner.
+  const topped = new Map<string, number>();
+  for (const plan of [...plans].sort((a, b) => a.footprint.baseY - b.footprint.baseY)) {
+    plan.outline.forEach((start, i, ring) => {
+      const end = ring[(i + 1) % ring.length];
+      const key = `${start[0]},${start[1]}>${end[0]},${end[1]}`;
+      const previous = topped.get(key) ?? -Infinity;
+      if (previous > plan.footprint.baseY) (plan.facedTo ??= new Map()).set(i, previous);
+      topped.set(key, Math.max(previous, plan.footprint.roofY));
+    });
+  }
   const shared = findSharedWalls(plans);
   plans.forEach((plan, index) => {
     if (shared[index].some((value) => value)) plan.layouts = planLayouts(plan, shared[index]);
@@ -249,7 +265,7 @@ function isCorner(ring: readonly Vec2[], i: number): boolean {
 }
 
 function emitWalls(w: Writer, plan: BuildingPlan, detail: Detail, topY: number): void {
-  const { holes, baseY } = plan.footprint;
+  const { holes } = plan.footprint;
   const tint = plan.style.wall;
   [plan.outline, ...holes].forEach((ring, ringIndex) => {
     for (let i = 0; i < ring.length; i += 1) {
@@ -259,6 +275,8 @@ function emitWalls(w: Writer, plan: BuildingPlan, detail: Detail, topY: number):
       const dz = b[1] - a[1];
       const length = Math.hypot(dx, dz);
       if (length < 1e-6) continue;
+      const baseY = (ringIndex === 0 ? plan.facedTo?.get(i) : undefined) ?? plan.footprint.baseY;
+      if (baseY >= topY) continue;
       w.corners = (isCorner(ring, i) ? 1 : 0) + (isCorner(ring, (i + 1) % ring.length) ? 2 : 0);
       if (ringIndex === 0) {
         w.layout(plan.layouts[i] ?? null, hasBalconyGeometry(plan, i, detail));
@@ -266,6 +284,14 @@ function emitWalls(w: Writer, plan: BuildingPlan, detail: Detail, topY: number):
         const layout = planWall(plan.style, plan.seed32, ringIndex * 1000 + i, length, false);
         layout.balcony = 0;
         w.layout(layout);
+      }
+      const gap = passageWall(plan.building.id,a,b,w.groundAt);
+      if (gap) {
+        const outward: Vec3 = [-dz,0,dx];
+        w.wall(a,gap.left,baseY,topY,Surface.Wall,tint,outward);
+        w.wall(gap.right,b,baseY,topY,Surface.Wall,tint,outward);
+        if (gap.lintel < topY) w.wall(gap.left,gap.right,gap.lintel,topY,Surface.Wall,tint,outward);
+        continue;
       }
       const groundA = w.groundAt(a[0], a[1]);
       const groundB = w.groundAt(b[0], b[1]);
@@ -755,6 +781,7 @@ function emitFar(w: Writer, plan: BuildingPlan): void {
 function emitBuilding(w: Writer, plan: BuildingPlan, detail: Detail): void {
   if (detail === 3) {
     emitFar(w, plan);
+    if (plan.building.id === 'w1571749618') emitSaoTiago(w, plan, detail);
     return;
   }
   const style = plan.style;
@@ -769,7 +796,7 @@ function emitBuilding(w: Writer, plan: BuildingPlan, detail: Detail): void {
     if (detail === 0) {
       emitParapet(w, plan);
       const clutter = style.facade === Facade.Modern || style.facade === Facade.Hotel;
-      if (clutter || (!tiledFlat && ringArea(plan.footprint.outer) > 160)) emitRoofClutter(w, plan);
+      if (plan.building.id !== 'w1571749618' && (clutter || (!tiledFlat && ringArea(plan.footprint.outer) > 160))) emitRoofClutter(w, plan);
       emitRoofUse(w, plan);
     }
   } else if (plan.roofKind === 'perimeter') {
@@ -795,6 +822,7 @@ function emitBuilding(w: Writer, plan: BuildingPlan, detail: Detail): void {
   if (style.towers > 0) emitTowers(w, plan);
   const gabled = plan.rects.length === 1 && plan.rects[0] === plan.box;
   if (style.facade === Facade.Church && detail !== 2 && !gabled) emitPediment(w, plan);
+  if (plan.building.id === 'w1571749618') emitSaoTiago(w, plan, detail);
   if (style.landmark === 'fort' && detail !== 2) emitGuardTowers(w, plan);
   if (detail !== 2) emitBands(w, plan, detail === 0);
   if (detail === 0) {

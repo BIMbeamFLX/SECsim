@@ -5,11 +5,16 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { buildRoadGraph } from '../src/navigation/graph';
+import { findRoute } from '../src/navigation/route';
+import { applyLandmarkSites } from '../src/world/layers/landmarks/sites';
+import { planRoads } from '../src/world/layers/roads/network';
 import { CONFIG } from '../src/config';
 import { createFootprintIndex } from '../src/world/footprints';
 import type { Vec2, WorldData } from '../src/world/format';
 import { Landcover } from '../src/world/format';
 import { gridFromWorld, heightAt, isWalkable, type HeightGrid } from '../src/world/heightfield';
+import promenadeWalls from '../src/world/promenade-walls.json';
 import { loadWorld } from '../src/world/load';
 import { ringAreaFromAbove } from '../src/world/mesh/buildings';
 import { lonLatToLocal } from '../src/world/projection';
@@ -52,6 +57,69 @@ describe.skipIf(!hasWorld)('baked real world', () => {
     );
     expect(xEast * 2).toBeCloseTo(world.meta.size_m.x, 2);
     expect(-zNorth * 2).toBeCloseTo(world.meta.size_m.z, 2);
+  });
+
+  it('keeps the beach walk level and its pier and stair entrances open', () => {
+    for (const [x, z] of [[993, 1126], [1009, 1126], [1093, 1126], [1205, 1126.4]]) {
+      expect(Math.abs(heightAt(grid, x, z - 1.5) - heightAt(grid, x, z + 1.5))).toBeLessThan(0.15);
+    }
+    for (const x of [1046.7, 1131.14, 1142.68, 1154.11]) {
+      expect(promenadeWalls.some(([ax, , bx]) => Math.min(ax, bx) < x + 1.8 &&
+        Math.max(ax, bx) > x - 1.8)).toBe(false);
+    }
+  });
+
+  it('keeps both sides of the marina ramp at the same grade', () => {
+    for (const [x, z, nx, nz] of [
+      [320.75, 1188.61, 0.657, 0.754], [319.18, 1200.09, 0.997, 0.073],
+      [323.07, 1215.10, 0.891, -0.455], [329.84, 1229.60, 0.917, -0.399],
+    ]) {
+      expect(Math.abs(heightAt(grid, x - nx * 3, z - nz * 3) -
+        heightAt(grid, x + nx * 3, z + nz * 3))).toBeLessThan(0.2);
+    }
+  });
+
+  it('keeps the waterfront lanes level through the uphill turn to the flat', () => {
+    // Survey stations on the avenue and junction, with unit vectors across the carriageway.
+    for (const [x, z, nx, nz] of [
+      [562.5, 1125.2, 0.151, 0.989], [528.9, 1130.3, 0.151, 0.989],
+      [369.2, 1166.9, 0.380, 0.925], [354.6, 1173.3, 0.402, 0.915],
+      [331.9, 1171.1, -0.486, 0.874],
+    ]) {
+      const left = heightAt(grid, x - 3 * nx, z - 3 * nz);
+      const right = heightAt(grid, x + 3 * nx, z + 3 * nz);
+      expect(Math.abs(left - right)).toBeLessThan(0.2);
+    }
+  });
+
+  it('routes the scooter into the cowork courtyard with clearance around Santa Clara', () => {
+    const access = world.roads.find(road => road.id === 'cowork-courtyard')!;
+    const entrance = world.roads.find(road => road.id === 'w432996640')!.points[0];
+    expect(access.points[0]).toEqual(entrance);
+    const [x, z] = access.points[access.points.length - 1];
+    const route = findRoute(buildRoadGraph(world.roads), {
+      from: { x: 3.3, z: 891.3 }, to: { x, z }, mode: 'ride',
+    });
+    expect(route?.points.some(p => Math.hypot(p.x - x, p.z - z) < 3)).toBe(true);
+    const site = { buildings: [...world.buildings], locations: world.locations };
+    applyLandmarkSites(site);
+    const walls = createFootprintIndex(site.buildings);
+    for (let i = 1; i < access.points.length; i++) {
+      const [ax, az] = access.points[i - 1], [bx, bz] = access.points[i];
+      const steps = Math.ceil(Math.hypot(bx - ax, bz - az));
+      for (let k = 0; k <= steps; k++) {
+        expect(walls.blocks(ax + (bx - ax) * k / steps, az + (bz - az) * k / steps,
+          access.width_m / 2 + 0.25)).toBe(false);
+      }
+    }
+  });
+
+  it('keeps the Via 25 de Abril bore underground below Rua das Cruzes', () => {
+    const tunnel = world.roads.find(road => road.id === 'w110400116')!;
+    const [plan] = planRoads([tunnel], (x, z) => heightAt(grid, x, z));
+    expect(plan.mode).toBe('tunnel');
+    expect([...plan.hidden].every(Boolean)).toBe(true);
+    expect(plan.portals.map(portal => portal.at)).toEqual([0, plan.length]);
   });
 
   it('keeps sea below 0 and land at 0.5 m or higher, with no unknown class ids', () => {

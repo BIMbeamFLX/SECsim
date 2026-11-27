@@ -1,8 +1,11 @@
 import './style.css';
 import { ASSET_BASE } from './assets';
+import { createTheme, themeSource } from './audio/theme';
 import { startIntro } from './cinematic';
+import { safeStorage } from './collectibles/store';
 import { CONFIG } from './config';
 import { installDebugApi, parseUrlOptions } from './debug';
+import { installUiFonts, within } from './fonts';
 import { createGame } from './game';
 import { autoStartTier } from './render/autoQuality';
 import { detectGpu } from './render/gpu';
@@ -18,6 +21,8 @@ function requireElement<T extends HTMLElement>(id: string): T {
 
 async function start(): Promise<void> {
   const overlay = requireElement<HTMLDivElement>('overlay');
+  // Inter and Chakra Petch, preloaded from the asset base; the system font stands in until then.
+  const fonts = installUiFonts(document, ASSET_BASE);
   const params = new URLSearchParams(window.location.search);
   const options = parseUrlOptions(window.location.search);
   // The address wins, then the tier chosen in the menu. With neither the game decides: it
@@ -25,14 +30,25 @@ async function start(): Promise<void> {
   const manual = options.autoQuality ? null : (options.quality ?? storedQuality());
   const gpu = detectGpu().gpu;
   const quality = manual ?? autoStartTier(gpu, storedAutoTier(), CONFIG.defaultQuality);
+  // The theme streams from Wavlake once a key or click unlocks the sound (src/audio).
+  const theme = createTheme({
+    assetBaseUrl: ASSET_BASE,
+    storage: safeStorage(),
+    source: themeSource(window.location.search),
+    muted: params.get('audio') === '0',
+  });
+  (window as unknown as { __secsimTheme?: unknown }).__secsimTheme = theme;
   const intro = await startIntro({
     search: window.location.search,
     assetBaseUrl: ASSET_BASE,
     quality,
+    theme,
   }).catch(() => null);
   if (intro) overlay.classList.add('hidden');
   try {
     const data = await loadWorld(worldBaseUrl(window.location.search, ASSET_BASE));
+    // Name tags and place labels are drawn once onto canvases: give the fonts a moment first.
+    await within(fonts, 1500);
     const game = await createGame(
       requireElement<HTMLCanvasElement>('scene'),
       requireElement<HTMLDivElement>('hud'),
@@ -51,8 +67,14 @@ async function start(): Promise<void> {
         autoQuality: manual === null,
         renderScale: options.renderScale ?? undefined,
         onAutoTier: (tier) => storeAutoTier(`${gpu}:${tier}`),
+        theme,
       },
     );
+    if (data.roads.some(road => road.id === 'w1475010060')) {
+      const walk = new URLSearchParams(window.location.search).get('walk');
+      if (walk === 'waterfront') game.teleportTo(-328.64, 1532.61);
+      if (walk === 'harbour-tunnel') game.teleportTo(-55, 1756.26);
+    }
     if (options.hideHud) game.hideHud(true);
     installDebugApi(game, intro?.api);
     intro?.attachWorld(game.cinematicHost());

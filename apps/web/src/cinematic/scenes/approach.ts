@@ -15,6 +15,7 @@
 import {
   CanvasTexture,
   MathUtils,
+  type Object3D,
   PerspectiveCamera,
   Sprite,
   SpriteMaterial,
@@ -22,6 +23,7 @@ import {
   type Texture,
   Vector3,
 } from 'three';
+import { SHIP_REVEAL_S } from '../shots';
 import { textures } from '../../render/textures';
 import { islandControl, type IslandControl } from '../../world/layers/backdrop/switch';
 import { createLens, createWindowSpeakers, WINDOW_ART, WINDOW_HEADS } from '../art/insets';
@@ -131,6 +133,7 @@ export function createScene(): CinematicScene {
   let collageFrame: boolean | null = null;
   const smokeJitter: { x: number; y: number; z: number; w: number }[] = [];
   let current: FlightPose | null = null;
+  let carrack: Object3D | undefined;
   let lens: HTMLElement | null = null;
   /** The window inset with the two speakers (s12, s15). */
   let speakers: HTMLElement | null = null;
@@ -160,6 +163,17 @@ export function createScene(): CinematicScene {
         break;
       }
       case 's15': {
+        // Cut on the passenger's question. Frame the actual berth even if its yaw changes.
+        if (localS >= SHIP_REVEAL_S) {
+          carrack ??= ctx?.stageScene.getObjectByName('three-master');
+          if (carrack) {
+            const t = MathUtils.smoothstep(localS, SHIP_REVEAL_S, 8.5);
+            carrack.localToWorld(shot.position.set(-39 + 5 * t, 9 + t, 40 - 4 * t));
+            carrack.localToWorld(shot.look.set(0, 12, 0));
+            shot.fov = 43;
+            break;
+          }
+        }
         // Long lens from a boat 3 km out, level with the sea: the plane small against the
         // town, the harbour along the lower edge.
         const middle = flight.poseForShot('s15', 5);
@@ -406,6 +420,7 @@ export function createScene(): CinematicScene {
       panelId === 'window' ? Object.keys(WINDOW_HEADS) : [],
     dispose(): void {
       disposed = true;
+      carrack = undefined;
       lens?.remove();
       lens = null;
       speakers?.remove();

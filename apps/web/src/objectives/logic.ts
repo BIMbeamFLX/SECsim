@@ -9,11 +9,18 @@ export interface GroundPoint {
   z: number;
 }
 
-/** Where an objective points: a location (its arrival point), an NPC or a named layer spot. */
+/**
+ * Where an objective points: a location (its arrival point), an NPC, a named layer spot, a
+ * fixed point, or nothing (free time).
+ */
 export type ObjectiveTarget =
   | { kind: 'location'; nr: number }
   | { kind: 'npc'; id: string }
-  | { kind: 'spot'; name: string };
+  | { kind: 'spot'; name: string }
+  | { kind: 'point'; x: number; z: number }
+  /** In front of the flat's door: frontM out along its normal, sideM along the wall. */
+  | { kind: 'door'; frontM: number; sideM?: number }
+  | { kind: 'none' };
 
 /** One objective, as data. */
 export interface ObjectiveDef {
@@ -34,6 +41,18 @@ export interface ObjectiveDef {
   ringM: number;
   /** Column height of the beacon, metres. */
   beaconM: number;
+  /** Companion whose lines keep the player on track (GUARD_LINES); none: no leash. */
+  leash?: string;
+  /**
+   * Ended by E within useM of the target (e.g. the bed), not by walking in; usePrompt is the
+   * hint line there ("E: go to bed").
+   */
+  useM?: number;
+  usePrompt?: string;
+  /** Story day of the objective ("sunday", "monday"): the wallet's day card counts by it. */
+  day?: string;
+  /** After a reload the player starts in front of the flat's door (a Sunday evening goal). */
+  resumeAtDoor?: boolean;
 }
 
 /** One step of a beat: a line, an action, or both, at a time from the start of the beat. */
@@ -92,6 +111,8 @@ export interface ObjectiveChain {
   readonly active: ObjectiveDef | null;
   /** Id of the beat being played, or null. */
   readonly beat: string | null;
+  /** Objective that follows the playing beat, or null. */
+  readonly next: string | null;
   /** Start at an objective id (also restarts a running chain); empty for an unknown id. */
   start(id: string): ChainEvent[];
   /** Test the player against the target point of the active objective. */
@@ -149,6 +170,9 @@ export function createObjectiveChain(defs: readonly ObjectiveDef[]): ObjectiveCh
     },
     get beat(): string | null {
       return beat;
+    },
+    get next(): string | null {
+      return phase === 'beat' && pendingNext !== undefined ? pendingNext : null;
     },
     start,
     update(player: ChainPlayer, target: GroundPoint | null): ChainEvent[] {
@@ -261,6 +285,13 @@ export function nearestWallSpot(
     }
   }
   return best;
+}
+
+/** A point frontM out from the door along its normal and sideM along the wall. */
+export function doorOffset(door: WallSpot, frontM: number, sideM = 0): GroundPoint {
+  const fx = Math.sin(door.yaw);
+  const fz = Math.cos(door.yaw);
+  return { x: door.x + fx * frontM - fz * sideM, z: door.z + fz * frontM + fx * sideM };
 }
 
 /** Camera yaw whose forward direction points from `away` through `from` (see camera rig). */
@@ -414,4 +445,98 @@ function pairShot(
     if (worst <= framing.pairHalfRad) break;
   }
   return { eye, look };
+}
+
+/** Guardrail state of one objective (docs/FIRST-HOUR.md 4.4). */
+export interface GuardState {
+  /** Distance to the goal when the objective started, metres; NaN until known. */
+  startM: number;
+  /** Seconds until the next leash line may play. */
+  gapS: number;
+  /** Seconds the scooter has sat still under throttle. */
+  stuckS: number;
+  /** Leash lines played in this objective. */
+  lines: number;
+}
+
+/** Tunables the guard reads (GUARD in data.ts). */
+export interface GuardRules {
+  leashM: number;
+  lostM: number;
+  stuckS: number;
+  stuckMps: number;
+  lineGapS: number;
+}
+
+/** What the guard decides for one frame. */
+export interface GuardStep {
+  /** Play the next leash line (and turn the camera to the goal). */
+  line: boolean;
+  /** Offer "back on track". */
+  lost: boolean;
+}
+
+/** A fresh guard for a new objective. */
+export function createGuardState(): GuardState {
+  return { startM: Number.NaN, gapS: 0, stuckS: 0, lines: 0 };
+}
+
+/**
+ * One frame of the guard: a line when the goal is leashM further away than at the start, "back
+ * on track" beyond lostM or after stuckS stuck under throttle. Mutates state.
+ */
+export function stepGuard(
+  state: GuardState,
+  rules: GuardRules,
+  dt: number,
+  frame: { distanceM: number; speed: number; throttle: number; riding: boolean },
+): GuardStep {
+  if (!Number.isFinite(frame.distanceM)) return { line: false, lost: false };
+  if (!Number.isFinite(state.startM)) state.startM = frame.distanceM;
+  // Getting closer than the start moves the leash along: wandering is measured from the best.
+  state.startM = Math.min(state.startM, Math.max(frame.distanceM, 0));
+  state.gapS = Math.max(state.gapS - dt, 0);
+  const pushing = Math.abs(frame.throttle) > 0.1;
+  const stuck = frame.riding && pushing && Math.abs(frame.speed) < rules.stuckMps;
+  state.stuckS = stuck ? state.stuckS + dt : 0;
+  const over = frame.distanceM - state.startM;
+  let line = false;
+  if (over > rules.leashM && state.gapS <= 0) {
+    line = true;
+    state.gapS = rules.lineGapS;
+    state.lines += 1;
+  }
+  return { line, lost: over > rules.lostM || state.stuckS >= rules.stuckS };
+}
+
+/** Where "back on track" puts the player: beforeM short of the goal, on the way from here. */
+export function respawnPoint(
+  goal: GroundPoint,
+  from: GroundPoint,
+  beforeM: number,
+): GroundPoint & { yaw: number } {
+  const dx = from.x - goal.x;
+  const dz = from.z - goal.z;
+  const length = Math.hypot(dx, dz);
+  const ux = length > 1e-6 ? dx / length : 0;
+  const uz = length > 1e-6 ? dz / length : 1;
+  const m = Math.min(beforeM, length);
+  const x = goal.x + ux * m;
+  const z = goal.z + uz * m;
+  // Camera yaw whose forward points from the spot to the goal (see viewYawAwayFrom).
+  return { x, z, yaw: Math.atan2(ux, uz) };
+}
+
+/** Camera yaw from yaw towards target yaw by share t (0..1), the short way round. */
+export function easeYaw(yaw: number, target: number, t: number): number {
+  const turn = Math.atan2(Math.sin(target - yaw), Math.cos(target - yaw));
+  return yaw + turn * Math.min(Math.max(t, 0), 1);
+}
+
+/**
+ * Heading (atan2 of the forward x, z) of a figure or scooter that looks where a camera yaw
+ * looks: forward is (-sin yaw, -cos yaw). "Back on track" turns the scooter this way.
+ */
+export function headingAlongView(yaw: number): number {
+  return Math.atan2(-Math.sin(yaw), -Math.cos(yaw));
 }

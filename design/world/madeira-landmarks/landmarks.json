@@ -1,0 +1,245 @@
+{
+  "schema_version": 1,
+  "scope": "Madeira main island. A production shortlist for SECsim, curated for recognition and reuse.",
+  "units": "metres",
+  "axes": {
+    "x": "east",
+    "y": "up",
+    "z": "south"
+  },
+  "canonical_design": "docs/DESIGN-GUIDE.md",
+  "palette_srgb": {
+    "basalt": "#3A3A3C",
+    "white_render": "#F4F1EA",
+    "ochre_render": "#E2B85A",
+    "red_tiles": "#B5512E",
+    "green_shutters": "#2F5D3A",
+    "bitcoin_orange": "#F7931A"
+  },
+  "groups_in_priority_order": [
+    "harbour",
+    "city",
+    "coast",
+    "uplands"
+  ],
+  "status_key": {
+    "playable_model": "Authored scene in the Funchal game world",
+    "existing_landmark": "Existing client landmark treatment",
+    "art_target": "Modelling brief; does not claim a finished asset"
+  },
+  "workflow": [
+    "Check the repo for an existing footprint, mesh, material and collision surface.",
+    "Compare a shore-level photograph and an elevated reference; record viewpoint and source.",
+    "Generate a style study, then block out the real silhouette in metres.",
+    "Model edges, openings and traversable surfaces. Paint joints, mineral grain and weathering.",
+    "Share geometry and materials, add a distant silhouette, and measure the layer on low quality.",
+    "Walk the route both ways, check passages, then photograph the same view in the game."
+  ],
+  "reuse": {
+    "grass": "Instance the existing tuft meshes near the player. Vary height and dry tips in patches. Use terrain colour farther away.",
+    "stone": "Use basalt for wet ledges, plinths and corners. Reuse a tileable texture for mortar and chipped faces.",
+    "town": "Preserve white render, red roof masses and street openings. Put model detail near doors, lookouts and route decisions.",
+    "brand": "Use Bitcoin orange on cohort marks and the pirate ship sails. Natural ochre is for architecture."
+  },
+  "landmarks": [
+    {
+      "id": "sao_tiago",
+      "name": "Fortaleza de São Tiago",
+      "area": "Funchal",
+      "group": "harbour",
+      "status": "playable_model",
+      "recognition": "Low grey sea battery and bathing ledge; two ochre courts rise behind it.",
+      "model": "Build the bastions as separate masses. Keep the sea rocks, open arcade, tile roofs and black quoins.",
+      "verify": "From offshore, the grey battery sits below the yellow parapets.",
+      "reference": "https://visitmadeira.com/en/what-to-do/culture-passionates/heritage/monuments-and-architecture/fortress-of-sao-tiago/"
+    },
+    {
+      "id": "molhe",
+      "name": "Forte de Nossa Senhora da Conceição",
+      "area": "Funchal",
+      "group": "harbour",
+      "status": "playable_model",
+      "recognition": "Dark islet fort capped by a white volume and a low glass pavilion.",
+      "model": "Use one stone course texture, a recessed glass band and narrow lift uprights.",
+      "verify": "The dark base and modern pavilion read separately from the ferry.",
+      "reference": "https://ninidesigncentre.com/en/home-en/"
+    },
+    {
+      "id": "socorro",
+      "name": "Largo do Socorro & Barreirinha",
+      "area": "Funchal",
+      "group": "harbour",
+      "status": "playable_model",
+      "recognition": "Church belfry above the bathing platform; Jackson rests on the seaward parapet.",
+      "model": "Give the basalt cat a pale muzzle and one paw over the edge. Model arches as openings.",
+      "verify": "Look from the upper square and along the coast at pedestrian eye height.",
+      "reference": "https://www.madeiraislandnews.com/2024/12/jackson-the-cat-immortalised-in-barreirinha.html"
+    },
+    {
+      "id": "se",
+      "name": "Sé do Funchal",
+      "area": "Funchal",
+      "group": "city",
+      "status": "existing_landmark",
+      "recognition": "White nave and a single dark bell tower above low red roofs.",
+      "model": "Keep the nave, portal and tower as distinct masses; simplify the surrounding blocks.",
+      "verify": "The tower is visible from adjoining streets.",
+      "reference": "https://visitmadeira.com/en/what-to-do/culture-passionates/heritage/monuments-and-architecture/funchal-cathedral/"
+    },
+    {
+      "id": "mercado",
+      "name": "Mercado dos Lavradores",
+      "area": "Funchal",
+      "group": "city",
+      "status": "existing_landmark",
+      "recognition": "Strong symmetrical frontage, tile panels and a central courtyard.",
+      "model": "Concentrate painted detail at the entry. Repeat simple stall modules around the court.",
+      "verify": "The doorway and courtyard lead the player through the building.",
+      "reference": "https://visitmadeira.com/en/what-to-do/culture-passionates/heritage/monuments-and-architecture/mercado-dos-lavradores/"
+    },
+    {
+      "id": "monte",
+      "name": "Monte Palace Madeira",
+      "area": "Monte",
+      "group": "city",
+      "status": "art_target",
+      "recognition": "Stepped gardens, still water and ornamental pavilions against a wooded slope.",
+      "model": "Use terraces, one water plane and grouped tree crowns. Keep pavilion eaves legible.",
+      "verify": "Water, garden levels and pavilion read in one view.",
+      "reference": "https://visitmadeira.com/en/what-to-do/tourist-entertainment-associates/monte-palace-madeira/"
+    },
+    {
+      "id": "camara_lobos",
+      "name": "Baía de Câmara de Lobos",
+      "area": "South coast",
+      "group": "coast",
+      "status": "art_target",
+      "recognition": "A sheltered working cove of small fishing boats below white houses.",
+      "model": "Vary the hull paint on a shared fishing boat; cluster the boats inside the cove.",
+      "verify": "The curve of the bay remains visible between the boats.",
+      "reference": "https://visitmadeira.com/en/where-to-go/madeira/south-coast/camara-de-lobos/camara-de-lobos-bay/"
+    },
+    {
+      "id": "cabo_girao",
+      "name": "Cabo Girão",
+      "area": "South coast",
+      "group": "coast",
+      "status": "art_target",
+      "recognition": "A sheer wall drops from the lookout to cultivated strips by the sea.",
+      "model": "Build the cliff profile in broad planes and reserve transparency for the viewing deck.",
+      "verify": "The view down shows the narrow strip at the foot of the cliff.",
+      "reference": "https://visitmadeira.com/en/where-to-go/madeira/south-coast/camara-de-lobos/cabo-girao/"
+    },
+    {
+      "id": "porto_moniz",
+      "name": "Piscinas Naturais do Porto Moniz",
+      "area": "Northwest",
+      "group": "coast",
+      "status": "art_target",
+      "recognition": "Irregular black lava encloses calm pools beside the open Atlantic.",
+      "model": "Share one rough rock kit; change the water surface between sheltered and exposed areas.",
+      "verify": "Distinct enclosed pools can be counted in silhouette.",
+      "reference": "https://visitmadeira.com/en/where-to-go/madeira/north-coast/porto-moniz/natural-pools-of-porto-moniz/"
+    },
+    {
+      "id": "seixal",
+      "name": "Praia do Seixal",
+      "area": "North coast",
+      "group": "coast",
+      "status": "art_target",
+      "recognition": "A black sand crescent beneath a high green cliff.",
+      "model": "Use one curved shore, a wet sand band and large vegetation masses on the cliff.",
+      "verify": "The dark beach and green headland are visible together.",
+      "reference": "https://visitmadeira.com/en/where-to-go/madeira/north-coast/porto-moniz/seixal-beach/"
+    },
+    {
+      "id": "sao_lourenco",
+      "name": "Ponta de São Lourenço",
+      "area": "East peninsula",
+      "group": "coast",
+      "status": "art_target",
+      "recognition": "Long exposed headlands, dry ochre rock and repeated sea notches.",
+      "model": "Model the ridge contour first. Use contrasting strata and sparse low grass.",
+      "verify": "Each headland separates from the one behind it.",
+      "reference": "https://visitmadeira.com/en/what-to-do/nature-seekers/activities/hiking/pr-8-vereda-da-ponta-de-sao-lourenco/"
+    },
+    {
+      "id": "santana",
+      "name": "Casas de Santana",
+      "area": "Northeast",
+      "group": "uplands",
+      "status": "art_target",
+      "recognition": "Steep thatch reaching almost to the ground frames a small triangular façade.",
+      "model": "Use a thick thatch edge, white front and coloured joinery.",
+      "verify": "The triangle reads before the paintwork.",
+      "reference": "https://visitmadeira.com/en/where-to-go/madeira/north-coast/santana/casas-de-santana/"
+    },
+    {
+      "id": "fanal",
+      "name": "Fanal",
+      "area": "Northwest plateau",
+      "group": "uplands",
+      "status": "art_target",
+      "recognition": "Isolated gnarled laurel crowns stand over open grass in mist.",
+      "model": "Prioritise twisting trunks, crown gaps and staggered depth. Reuse grass instances.",
+      "verify": "A foreground tree keeps its outline against the mist.",
+      "reference": "https://visitmadeira.com/en/what-to-do/nature-seekers/laurissilva-forest/fanal/"
+    },
+    {
+      "id": "rabacal",
+      "name": "Rabaçal · Levada das 25 Fontes",
+      "area": "Western uplands",
+      "group": "uplands",
+      "status": "art_target",
+      "recognition": "A narrow levada follows a wooded contour to trickling falls and a dark pool.",
+      "model": "Keep water in the channel. Model the path edge and use a few falls on the rock face.",
+      "verify": "At walking height the path, water and retaining edge stay distinct.",
+      "reference": "https://visitmadeira.com/en/what-to-do/nature-seekers/activities/hiking/pr-6-levada-das-25-fontes"
+    },
+    {
+      "id": "ruivo",
+      "name": "Pico Ruivo",
+      "area": "Central massif",
+      "group": "uplands",
+      "status": "art_target",
+      "recognition": "Rugged summit ridges rise above the cloud layer.",
+      "model": "Use a strong skyline, stepped trail and two or three rock planes per outcrop.",
+      "verify": "The summit silhouette remains clear as clouds cross below.",
+      "reference": "https://visitmadeira.com/en/where-to-go/madeira/north-coast/santana/pico-ruivo/"
+    }
+  ],
+  "art_references": [
+    {
+      "site": "sao_tiago",
+      "view": "west waterfront",
+      "photo": "https://patrimonios.pt/en/forte-de-sao-tiago-funchal/",
+      "credit": "Coeli, public domain, via Wikimedia Commons",
+      "style_study": "sao-tiago-study.jpg",
+      "tool": "ImageGen",
+      "brief": "Preserve stepped ochre bastions, dark volcanic corners, domed sentry turrets, shuttered windows and terracotta hip roofs. Simplify to matte architectural volumes."
+    },
+    {
+      "site": "sao_tiago",
+      "view": "seaward, looking towards the old town",
+      "photo": "https://visitmadeira.com/media/rapds2us/forte-de-sao-tiago0008-francisco-correia.jpg",
+      "credit": "Francisco Correia / Visit Madeira",
+      "style_study": "sao-tiago-seaward-study.jpg",
+      "tool": "ImageGen",
+      "brief": "Keep the low grey battery, narrow bathing ledge, staggered ochre courts, white church, turquoise baths and rocks in their photographed relationships."
+    },
+    {
+      "site": "molhe",
+      "view": "from across the harbour",
+      "photo": "https://commons.wikimedia.org/wiki/File:0_Festung_Nossa_Senhora_da_Concei%C3%A7%C3%A3o_Design_Centre_Nini_Andrade_Silva_Funchal_Madeira.jpg",
+      "style_study": "molhe-study.jpg",
+      "tool": "ImageGen",
+      "brief": "Isolate the basalt islet, high masonry terraces, white blocks, dark lift and glass rooftop pavilion."
+    },
+    {
+      "site": "socorro",
+      "subject": "Jackson the cat",
+      "photo": "https://www.madeiraislandnews.com/2024/12/jackson-the-cat-immortalised-in-barreirinha.html",
+      "placement": "Upper lookout wall, approximate position. Model the reclining basalt body, pale muzzle and overhanging paw."
+    }
+  ]
+}

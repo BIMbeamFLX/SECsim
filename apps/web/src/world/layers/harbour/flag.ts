@@ -1,5 +1,6 @@
 /**
- * The ship's flag: black cloth with a Bitcoin B where a skull would be, waving in the wind.
+ * The ship's flag: black cloth with the cohort's logo (the Sovereign Engineering ship, see
+ * ../../soveng-logo.ts) in Bitcoin orange where a skull would be, waving in the wind.
  * Geometry and motion are procedural; the emblem is drawn on a canvas.
  */
 import {
@@ -13,6 +14,7 @@ import {
   SRGBColorSpace,
 } from 'three';
 import { extendMaterial, insertAfter, replaceChunk } from '../../../render/shader';
+import { drawSovengLogo } from '../../soveng-logo';
 
 /** Size of the flag, metres. */
 export const FLAG = { widthM: 4.6, heightM: 2.9 } as const;
@@ -57,7 +59,7 @@ export function buildFlagGeometry(
   return geometry;
 }
 
-/** Black flag with an orange Bitcoin B; null where no canvas is available. */
+/** Black flag with the cohort's logo in orange; null where no canvas is available. */
 export function drawFlagTexture(): CanvasTexture | null {
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
@@ -67,17 +69,7 @@ export function drawFlagTexture(): CanvasTexture | null {
   if (!context) return null;
   context.fillStyle = '#0c0c0e';
   context.fillRect(0, 0, canvas.width, canvas.height);
-  context.translate(canvas.width / 2, canvas.height / 2);
-  context.rotate(0.24);
-  context.fillStyle = '#f7931a';
-  context.font = 'bold 236px Arial, Helvetica, sans-serif';
-  context.textAlign = 'center';
-  context.textBaseline = 'middle';
-  context.fillText('B', 6, 10);
-  for (const x of [-40, 2]) {
-    context.fillRect(x, -118, 22, 44);
-    context.fillRect(x, 78, 22, 44);
-  }
+  drawSovengLogo(context, canvas.width / 2, canvas.height / 2, 264, '#f7931a');
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   texture.anisotropy = 4;

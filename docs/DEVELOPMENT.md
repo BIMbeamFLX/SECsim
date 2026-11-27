@@ -103,6 +103,21 @@ corepack pnpm dev                                          # http://localhost:51
   (`tools/assets/own.json`). `VITE_ASSET_BASE=<url>` builds a client that loads them from an
   asset server instead of `public/` (`apps/web/ARCHITECTURE.md`, Asset base).
 
+## Preview link
+
+The playtest build is self-hosted (Felix, 2026-11-26: on our own box, tried locally first, no
+login). `apps/web/scripts/serve-private.mjs` serves a built `dist/` with the right types for
+`.wasm` and `.glb`, gzip for text, long caching for hashed assets and `noindex`.
+
+```bash
+corepack pnpm --filter @secsim/web build           # writes apps/web/dist (about 395 MB)
+node apps/web/scripts/serve-private.mjs apps/web/dist 8090
+```
+
+It binds to 127.0.0.1 by default and serves without a login. Setting `SECSIM_USER` and
+`SECSIM_PASS` (at least 12 characters) turns on a login; Basic Auth sends it in clear, so put TLS
+in front then, for example `tailscale serve` on the box.
+
 ## What is here
 
 | Path | Content | State |
@@ -129,6 +144,12 @@ corepack pnpm dev                                          # http://localhost:51
 
 Branch `feat/walkable-bay`. The playable snapshot runs on http://localhost:5231
 (`G:\Github\_secsim-snapshot`, `vite preview`).
+
+Round 21 (2026-11-26) brought navigation on rides (`apps/web/ARCHITECTURE.md`, Navigation):
+a route along the real streets (A*, scooter or foot, one-way streets from the next bake on), a
+floating chevron and a route line (switch in Settings), "Left in 80 m" in the goal chip, and
+Gigi calling the turns from the trailer with ride banter in between; every word in
+`apps/web/src/navigation/lines.data.ts`.
 
 Round 11 (2026-11-26) brought:
 

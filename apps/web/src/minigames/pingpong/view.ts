@@ -34,6 +34,8 @@ export interface ResultInfo {
   longestRally: number;
   /** Name of the item won, if the win gave a new one. */
   reward: string | null;
+  /** One line under the score, e.g. the welcome match's next step. */
+  note?: string;
 }
 
 /** The view of one session at the table. */
@@ -401,6 +403,7 @@ export function createPingPongView(container: HTMLElement, handlers: ViewHandler
         element('p', 'pp-reward', card).textContent =
           `New in your tech stack: ${result.reward}. Find it bottom left.`;
       }
+      if (result.note) element('p', 'pp-small', card).textContent = result.note;
       const row = element('div', 'pp-row', card);
       button(row, 'Space · Rematch', handlers.onRematch);
       button(row, 'E · Back to the island', handlers.onLeave);

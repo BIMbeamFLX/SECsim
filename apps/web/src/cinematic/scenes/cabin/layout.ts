@@ -214,7 +214,7 @@ export const CABIN_CAMERA: Record<number, CameraMove> = {
 };
 
 const trayZ = rz - SEAT.trayAheadM;
-/** The player's own view down onto the tray (STACK, SEAL); the player figure is hidden. */
+/** The player's own view down onto the tray (SEAL); the player figure is hidden. */
 const TRAY_CLOSE: CameraKey = {
   pos: [-1.3, 1.22, rz + 0.06],
   target: [-1.22, SEAT.trayY, trayZ - 0.04],
@@ -223,8 +223,6 @@ const TRAY_CLOSE: CameraKey = {
 
 /** v2 shots filmed from the player's eyes: the player figure is not drawn. */
 export const POV_SHOTS: ReadonlySet<string> = new Set([
-  'mg3',
-  'mg3r',
   's14a',
   'mg4',
   's14',
@@ -257,14 +255,12 @@ export const CABIN_PANEL_CAMERA: Readonly<Record<string, CameraKey>> = {
     ['z0', 'z1', 'z2', 'z3', 'z4', 'z5', 'z6'].map((id) => [`${id}.bg`, TWO_SHOT]),
   ),
   's13.main': TWO_SHOT,
-  'mg3.main': TRAY_CLOSE,
-  'mg3r.main': TRAY_CLOSE,
   's14a.main': TRAY_CLOSE,
   'mg4.main': TRAY_CLOSE,
   'mg4r.cabin': TWO_SHOT,
   // Chapter 5: the window as a round panel.
   's14.window': { ...pov, fov: 46 },
-  // Chapter 6 from the player's eyes: the own cup and the neighbour's tower in one picture; the
+  // Chapter 6 from the player's eyes: the own cup and the neighbour's tray in one picture; the
   // clap; 2C empty.
   's16.main': { pos: [-1.3, 1.2, rz + 0.06], target: [-1.24, 0.74, -0.52], fov: 60 },
   's19.main': { pos: [0.1, 1.72, -3.95], target: [-0.1, 0.95, 4.0], fov: 54 },
@@ -317,17 +313,6 @@ export function storyShade(shotId: string, t: number): number | null {
 /** Where the ceiling speaker of row 4 sits: tails of the pilot's announcements point there. */
 export const SPEAKER_GRILLE: readonly [number, number, number] = [-0.72, 2.02, rz - 0.42];
 
-/**
- * Biscuits on the neighbour's tray in a shot: the tower grows in s13, is drawn in 2D during
- * STACK (none in 3D) and stands at the rebuilt height from then on.
- */
-export function storyBiscuits(shotId: string, t: number, towerHeight: number): number | null {
-  if (shotId === 's13') return 3 + Math.floor(7 * smooth(0, 9, t));
-  if (shotId === 'mg3' || shotId === 'mg3r') return 0;
-  if (shotId === 's14a' || shotId === 'mg4' || shotId === 'mg4r') return towerHeight;
-  return null;
-}
-
 /** Hero window shade: 1 open, 0 closed. Shot 14 slides it up. */
 export function shadeOpen(shot: number, t: number): number {
   if (shot === 13) return 0.35;
@@ -361,14 +346,7 @@ export function moodAt(shot: number): { sun: number; ambient: number; warm: numb
   return { sun: 1.8, ambient: 0.95, warm: 0.5 };
 }
 
-/** Biscuits in the neighbour's tower. */
-export function biscuitCount(shot: number, t: number): number {
-  if (shot < 13) return 0;
-  if (shot === 13) return 3 + Math.floor(7 * smooth(0, 4.6, t));
-  return 10;
-}
-
-/** Crosswind bank in shot 16: lean of cups and tower (radians) and camera shake (metres). */
+/** Crosswind bank in shot 16: lean of the cups (radians) and camera shake (metres). */
 export function crosswind(shot: number, t: number, reducedMotion = false): {
   lean: number;
   shakeX: number;
@@ -408,7 +386,7 @@ export function playerHead(shot: number): { yaw: number; roll: number; pitch: nu
   return { yaw: 0, roll: 0, pitch: 0 };
 }
 
-/** Neighbour head pose: down at the biscuits, then turning to the player in 19. */
+/** Neighbour head pose: down at his tray, then turning to the player in 19. */
 export function neighbourHead(
   shot: number,
   t: number,

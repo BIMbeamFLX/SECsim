@@ -45,6 +45,8 @@ export interface PlayerController {
    * Place the player on the ground at the walkable point nearest to (x, z): on the highest
    * deck there, or with yHint on the surface nearest below that height (physics.groundBelow).
    */
+  /** Keep the feet on a moving lift cab. */
+  carryTo(x: number, y: number, z: number): void;
   teleport(x: number, z: number, yHint?: number): boolean;
   dispose(): void;
 }
@@ -96,6 +98,10 @@ export function createPlayerController(
       physics.groundBelow(px, pz, yHint),
       piers?.surfaceAt(px, pz) ?? -Infinity,
     );
+    carry(px, ground, pz);
+  }
+
+  function carry(px: number, ground: number, pz: number): void {
     body.setTranslation({ x: px, y: ground + centreOffset, z: pz }, true);
     body.setNextKinematicTranslation({ x: px, y: ground + centreOffset, z: pz });
     state.x = px;
@@ -161,6 +167,7 @@ export function createPlayerController(
       state.z = nextZ;
       state.onGround = grounded;
     },
+    carryTo: carry,
     teleport(tx: number, tz: number, yHint?: number): boolean {
       if (!Number.isFinite(tx) || !Number.isFinite(tz)) return false;
       const target = nearestWalkable(grid, tx, tz, undefined, isBlocked, onPierAt(yHint));

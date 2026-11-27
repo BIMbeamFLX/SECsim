@@ -8,6 +8,12 @@
  * changes, so moving hands would leave stale shadows, and the crowd would double the cost of a
  * redraw. Without the files (a fresh clone) the same seats take a mannequin built in code, with
  * the same poses.
+ *
+ * Round 20: the seats of the front rows and around the two-shot (SEAT_FIGURES) take MakeHuman
+ * cast figures instead, with real faces (brow, eyes, nose, mouth) on their own 1024 px atlas.
+ * Each is a level of detail (FACE_LOD) over builds that keep head and hands whole and lighten
+ * only the clothed body (cast/face/near, mid, far; char_face_lod.mjs), so every camera draws a
+ * face as fine as its distance needs. The crowd figures stay for the rows further back.
  */
 import {
   AnimationMixer,
@@ -15,7 +21,9 @@ import {
   Box3,
   BufferAttribute,
   BufferGeometry,
+  DoubleSide,
   Group,
+  LOD,
   Mesh,
   MeshStandardMaterial,
   type Object3D,
@@ -23,10 +31,12 @@ import {
   Skeleton,
   SkinnedMesh,
   Sphere,
+  type Texture,
   Vector3,
 } from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { type CastId, castFaceFile } from '../../../npc/cast';
 import { createRng, hashInt } from '../../../util/random';
 import {
   checkFigureManifest,
@@ -64,6 +74,132 @@ export function seatedPassengers(quality: 'low' | 'medium' | 'high'): Passenger[
  * same faces repeated row after row in the clap shot.
  */
 export const CABIN_FIGURE_COUNT = { low: 8, medium: 8, high: 8 } as const;
+
+/**
+ * The cast figure of every seat in the front rows and around the two-shot: a Madeira-bound
+ * holiday crowd (the passengers set), locals flying home and two office workers on their way out.
+ * No two neighbours (same row, or the seat in front or behind) look alike, and the same person
+ * sits at least two rows from his twin.
+ */
+export const SEAT_FIGURES: Readonly<Record<string, CastId>> = {
+  '0:0': 'elder_black',
+  '0:2': 'office_cardigan',
+  '0:3': 'market_woman',
+  '0:4': 'fisherman',
+  '0:5': 'waiter',
+  '1:0': 'pax_grandpa',
+  '1:1': 'pax_traveller',
+  '1:2': 'pax_dad',
+  '1:3': 'tourist',
+  '1:4': 'jogger',
+  '1:5': 'office_shirt',
+  '2:3': 'fisherman',
+  '2:4': 'elder_black',
+  '2:5': 'office_scarf',
+  '3:5': 'market_woman',
+  '4:5': 'waiter',
+  '5:0': 'fisherman',
+  '5:1': 'pax_grandpa',
+  '5:2': 'jogger',
+  '5:4': 'tourist',
+  '5:5': 'pax_dad',
+};
+
+/** Build of a cast figure (`castFaceFile`): head and hands at full detail, lighter bodies. */
+export type FaceLevel = 'near' | 'mid' | 'far';
+
+/** One step of a face seat's level of detail: from this distance on (metres, camera to head). */
+export type FaceStep = readonly [FaceLevel | 'crowd', number];
+
+/**
+ * Level of detail of the face seats per tier, by the distance of the camera to the seated head:
+ * `near` (about 3.6k to 4.8k triangles) within a metre or so, `mid` (2.2k to 3.3k) and `far`
+ * (1.9k to 3k) further out, and on medium and low the seat's crowd figure (about 450) where a
+ * face is a few pixels (rows 4 and 5 from the front of the clap). Every camera picks its own
+ * level, so the two-shot sees row 5 with faces while the clap draws it as crowd. Medium keeps
+ * the clap (s19) under 60k triangles; low, the iGPU start tier, starts at `mid`.
+ */
+export const FACE_LOD: Readonly<Record<'low' | 'medium' | 'high', readonly FaceStep[]>> = {
+  low: [['mid', 0], ['far', 1.3], ['crowd', 2.85]],
+  medium: [['near', 0], ['mid', 1.2], ['far', 1.75], ['crowd', 2.85]],
+  high: [['near', 0], ['mid', 1.8], ['far', 2.8]],
+};
+
+/** The cast figure a seat takes, or null for a crowd seat. */
+export function faceFigureOf(seat: string): CastId | null {
+  return SEAT_FIGURES[seat] ?? null;
+}
+
+/** The cast builds a tier loads. */
+export function faceLevels(quality: 'low' | 'medium' | 'high'): FaceLevel[] {
+  return FACE_LOD[quality].flatMap(([level]) => (level === 'crowd' ? [] : [level]));
+}
+
+/** Where a seated head is, the anchor of a face seat's level of detail (cabin space). */
+export function seatHead(row: number, col: number): Vector3 {
+  return new Vector3(SEAT_X[col], SEAT.panY + 0.68, ROW_Z[row] + HIP_BACK_M + 0.04);
+}
+
+/** One loaded cast figure for a face seat, ready to bake. */
+export interface FaceSource {
+  id: CastId;
+  level: FaceLevel;
+  scene: Object3D;
+  mesh: SkinnedMesh;
+  mixer: AnimationMixer;
+  sitSeconds: number;
+  map: Texture | null;
+  /** Cut-out of the atlas (hair, lashes, glasses), as the file's material has it. */
+  alphaTest: number;
+  dispose(): void;
+}
+
+/** Load the cast builds of the face seats; a missing file leaves its level to the next one. */
+export async function loadFaceSources(
+  baseUrl: string,
+  levels: readonly FaceLevel[],
+  ids: readonly CastId[] = [...new Set(Object.values(SEAT_FIGURES))],
+): Promise<FaceSource[]> {
+  const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  const wanted = ids.flatMap((id) => levels.map((level) => ({ id, level })));
+  const loaded = await Promise.all(
+    wanted.map(async ({ id, level }): Promise<FaceSource | null> => {
+      try {
+        const gltf = await loader.loadAsync(`${baseUrl}${castFaceFile(id, level)}`);
+        const sit = gltf.animations.find((clip) => clip.name === 'sit');
+        if (!sit) throw new Error('no sit clip');
+        gltf.scene.updateMatrixWorld(true);
+        const mesh = firstSkinned(gltf.scene);
+        const mixer = new AnimationMixer(gltf.scene);
+        mixer.clipAction(sit).play();
+        const material = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as
+          | MeshStandardMaterial
+          | undefined;
+        return {
+          id,
+          level,
+          scene: gltf.scene,
+          mesh,
+          mixer,
+          sitSeconds: sit.duration,
+          map: material?.map ?? null,
+          alphaTest: material?.alphaTest ?? 0,
+          dispose(): void {
+            mixer.stopAllAction();
+            mesh.geometry.dispose();
+            // The atlas lives on in the baked people's material.
+            material?.dispose();
+          },
+        };
+      } catch (error) {
+        console.warn(`cabin face ${id} (${level}) skipped:`, error);
+        return null;
+      }
+    }),
+  );
+  return loaded.filter((source): source is FaceSource => source !== null);
+}
 
 /** One loaded crowd figure, ready to bake. */
 export interface PassengerSource {
@@ -185,9 +321,11 @@ function arms(
 ): { upper: Object3D; lower: Object3D; hand: Object3D; out: number }[] {
   const list: { upper: Object3D; lower: Object3D; hand: Object3D; out: number }[] = [];
   for (const side of ['l', 'r']) {
-    const upper = findBone(root, new RegExp(`^upperarm${side}$`));
-    const lower = findBone(root, new RegExp(`^lowerarm${side}$`));
-    const hand = findBone(root, new RegExp(`^(wrist|palm|hand)${side}$`));
+    // Crowd rig (upperarm_l) or cast rig (LeftArm, LeftForeArm, LeftHand).
+    const full = side === 'l' ? 'left' : 'right';
+    const upper = findBone(root, new RegExp(`^(upperarm${side}|${full}arm)$`));
+    const lower = findBone(root, new RegExp(`^(lowerarm${side}|${full}forearm)$`));
+    const hand = findBone(root, new RegExp(`^((wrist|palm|hand)${side}|${full}hand)$`));
     if (!upper || !lower || !hand) continue;
     const x = upper.getWorldPosition(new Vector3()).x - hipX;
     list.push({ upper, lower, hand, out: Math.sign(x) || (side === 'l' ? 1 : -1) });
@@ -232,8 +370,120 @@ export function bakePerson(
   seed: number,
 ): BakedPerson {
   const mesh = source[lod];
-  source.mixer.setTime(clipS % source.sitSeconds);
-  source.scene.updateMatrixWorld(true);
+  const { position, up, clap, hip, topY } = posePerson(
+    source.scene,
+    mesh,
+    source.near,
+    source.mixer,
+    clipS % source.sitSeconds,
+  );
+  const geometry = mesh.geometry;
+  const tints = pickTints(source.manifest, seed);
+  const byRegion: Rgb[] = [[1, 1, 1], tints.top, tints.bottom, tints.skin];
+  const count = geometry.attributes.position.count;
+  const color = new Float32Array(count * 3);
+  const vertexColor = geometry.attributes.color;
+  const region = geometry.attributes._region;
+  for (let i = 0; i < count; i += 1) {
+    const slot = region ? Math.min(Math.max(Math.round(region.getX(i) * 4), 0), 3) : 0;
+    const tint = byRegion[slot];
+    color[i * 3] = (vertexColor ? vertexColor.getX(i) : 1) * tint[0];
+    color[i * 3 + 1] = (vertexColor ? vertexColor.getY(i) : 1) * tint[1];
+    color[i * 3 + 2] = (vertexColor ? vertexColor.getZ(i) : 1) * tint[2];
+  }
+  return { position, up, clap, color, index: indicesOf(geometry), hip, topY };
+}
+
+function indicesOf(geometry: BufferGeometry): number[] {
+  const index = geometry.getIndex();
+  const count = geometry.attributes.position.count;
+  return index
+    ? Array.from({ length: index.count }, (_, i) => index.getX(i))
+    : Array.from({ length: count }, (_, i) => i);
+}
+
+/** How far the cast passengers raise the chin out of the sit clip, radians (14 degrees). */
+export const FACE_LIFT_RAD = (14 * Math.PI) / 180;
+
+/** A cast person baked in figure space, with texture coordinates instead of colours. */
+export interface BakedFace extends Omit<BakedPerson, 'color'> {
+  uv: Float32Array;
+  /** Height of the seat under the figure (lowest point of the seated hips), metres. */
+  seatY: number;
+}
+
+/** Bake a cast figure of a face seat in its sit clip at `clipS`, with the applause poses. */
+export function bakeFace(source: FaceSource, clipS: number): BakedFace {
+  const pose = posePerson(
+    source.scene,
+    source.mesh,
+    source.mesh,
+    source.mixer,
+    clipS % source.sitSeconds,
+    FACE_LIFT_RAD,
+  );
+  const uvAttr = source.mesh.geometry.attributes.uv;
+  const count = source.mesh.geometry.attributes.position.count;
+  const uv = new Float32Array(count * 2);
+  if (uvAttr) {
+    for (let i = 0; i < count; i += 1) {
+      uv[i * 2] = uvAttr.getX(i);
+      uv[i * 2 + 1] = uvAttr.getY(i);
+    }
+  }
+  return {
+    ...pose,
+    uv,
+    index: indicesOf(source.mesh.geometry),
+    seatY: seatHeight(pose.position, pose.hip),
+  };
+}
+
+/**
+ * Seat height of a seated figure: the lowest skin of the hips, read around the hip joint (the
+ * thighs reach forwards, +z; the feet stand far below and in front).
+ */
+export function seatHeight(position: Float32Array, hip: Vector3): number {
+  let low = hip.y;
+  for (let i = 0; i < position.length; i += 3) {
+    const dx = Math.abs(position[i] - hip.x);
+    const dz = position[i + 2] - hip.z;
+    const y = position[i + 1];
+    if (dx < 0.16 && dz > -0.15 && dz < 0.12 && y < low && y > hip.y - 0.3) low = y;
+  }
+  return low;
+}
+
+/**
+ * A figure posed in its sit clip at `clipS`, plus offsets to the two applause poses. `rest` is
+ * the mesh whose skeleton holds the bind pose (the wrists take its straight hands).
+ */
+function posePerson(
+  scene: Object3D,
+  mesh: SkinnedMesh,
+  rest: SkinnedMesh,
+  mixer: AnimationMixer,
+  clipS: number,
+  liftRad = 0,
+): Omit<BakedPerson, 'color' | 'index'> {
+  const source = { scene, near: rest };
+  mixer.setTime(clipS);
+  scene.updateMatrixWorld(true);
+  if (liftRad !== 0) {
+    // Raise the chin: the sit clip looks down into the lap, and from the cameras above the
+    // front rows the lids then closed over the eyes. Turned about the figure's own x axis
+    // (figure space looks to +z), shared by neck and head.
+    const turn = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -liftRad / 2);
+    for (const pattern of [/^neck$/, /^head$/]) {
+      const bone = findBone(scene, pattern);
+      if (!bone?.parent) continue;
+      const parent = bone.parent.getWorldQuaternion(new Quaternion());
+      const world = bone.getWorldQuaternion(new Quaternion()).premultiply(turn);
+      bone.quaternion.copy(parent.invert().multiply(world));
+      bone.updateMatrixWorld(true);
+    }
+    scene.updateMatrixWorld(true);
+  }
   const position = skinnedPositions(mesh);
   const hipBone = findBone(source.scene, /^hips$/);
   const hip = hipBone ? hipBone.getWorldPosition(new Vector3()) : new Vector3(0, 0.55, 0);
@@ -285,25 +535,7 @@ export function bakePerson(
     clap[i] = together[i] - raised[i];
     if (i % 3 === 1) topY = Math.max(topY, position[i]);
   }
-  const geometry = mesh.geometry;
-  const tints = pickTints(source.manifest, seed);
-  const byRegion: Rgb[] = [[1, 1, 1], tints.top, tints.bottom, tints.skin];
-  const count = geometry.attributes.position.count;
-  const color = new Float32Array(count * 3);
-  const vertexColor = geometry.attributes.color;
-  const region = geometry.attributes._region;
-  for (let i = 0; i < count; i += 1) {
-    const slot = region ? Math.min(Math.max(Math.round(region.getX(i) * 4), 0), 3) : 0;
-    const tint = byRegion[slot];
-    color[i * 3] = (vertexColor ? vertexColor.getX(i) : 1) * tint[0];
-    color[i * 3 + 1] = (vertexColor ? vertexColor.getY(i) : 1) * tint[1];
-    color[i * 3 + 2] = (vertexColor ? vertexColor.getZ(i) : 1) * tint[2];
-  }
-  const index = geometry.getIndex();
-  const indices = index
-    ? Array.from({ length: index.count }, (_, i) => index.getX(i))
-    : Array.from({ length: count }, (_, i) => i);
-  return { position, up, clap, color, index: indices, hip, topY };
+  return { position, up, clap, hip, topY };
 }
 
 const SKIN_TONES = [0xf1d3b8, 0xe6bc98, 0xd39f7a, 0xb47b57, 0x8d5a3b, 0x5f3b26] as const;
@@ -452,12 +684,21 @@ export interface PassengerMesh extends PassengerMotion {
   fromFiles: boolean;
   /** People seated. */
   count: number;
+  /** The people with faces (cast figures), one level of detail each, and their seat. */
+  faces: { seat: string; id: CastId; lod: LOD }[];
   /** Free the shared material (disposeTree frees the geometry). */
   dispose(): void;
 }
 
 /** How far the hip joint sits behind the seat centre, and above the cushion, metres. */
 const HIP_BACK_M = 0.08;
+/**
+ * How far a passenger sinks into the cushion, metres, and the largest scale of a crowd figure
+ * (1.78 m tall): taller, or sitting on top of the cushion, the shoulders rose above the seat
+ * backs and the heads above the headrests (audit 2026-11-26, s11 and s19).
+ */
+export const CUSHION_SINK_M = 0.035;
+export const CROWD_SCALE_MAX = 0.95;
 
 /**
  * Rows per passenger block; each side of the aisle is its own block. A block is one draw call
@@ -490,12 +731,16 @@ transformed += aUp * uCabinUp + aClap * cabinClap;`;
 
 /**
  * Seat the passengers of `list`: baked crowd figures when `sources` has any, else mannequins.
- * `nearLod` gives the people close to a camera the full mesh (never on the low tier).
+ * `nearLod` gives the people close to a camera the full mesh (never on the low tier). The seats
+ * of SEAT_FIGURES take their cast figure from `faceSources` instead, as a level of detail by
+ * `faceLod` (FACE_LOD of the tier); without its builds a seat stays in the crowd.
  */
 export function buildPassengers(
   sources: readonly PassengerSource[],
   list: readonly Passenger[],
   nearLod: boolean,
+  faceSources: readonly FaceSource[] = [],
+  faceLod: readonly FaceStep[] = [],
 ): PassengerMesh {
   const uniforms = {
     uCabinTime: { value: 0 },
@@ -517,67 +762,119 @@ export function buildPassengers(
   const blocks: Mesh[] = [];
   let triangles = 0;
   const rng = createRng('intro:cabin:people');
+  const faces: { seat: string; id: CastId; lod: LOD }[] = [];
+  const faceMaterials = new Map<string, MeshStandardMaterial>();
+  const faceMaterial = (source: FaceSource): MeshStandardMaterial => {
+    const key = `${source.id}@${source.level}`;
+    let m = faceMaterials.get(key);
+    if (!m) {
+      m = new MeshStandardMaterial({ map: source.map, roughness: 0.8, metalness: 0,
+        alphaTest: source.alphaTest, side: DoubleSide });
+      m.name = `cabin-face-${source.id}`;
+      m.customProgramCacheKey = () => 'cabin-passengers-face';
+      m.onBeforeCompile = (shader) => {
+        Object.assign(shader.uniforms, uniforms);
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', MOTION_HEAD)
+          .replace('#include <begin_vertex>', MOTION_BODY);
+      };
+      faceMaterials.set(key, m);
+    }
+    return m;
+  };
+  /** One crowd person on its seat, in cabin space less `origin`. */
+  const crowdPerson = (p: Passenger, n: number, origin: Vector3): CrowdArrays => {
+    const seed = hashInt(p.row * 31 + p.col * 7 + 1009);
+    let person: BakedPerson;
+    let seatHeight = 0.44;
+    if (sources.length > 0) {
+      const source = sources[(p.figure + n) % sources.length];
+      seatHeight = source.manifest.seat?.height_m ?? 0.44;
+      person = bakePerson(source, nearLod && p.near ? 'near' : 'far',
+        rng.range(0, source.sitSeconds), seed);
+    } else {
+      person = mannequinPerson(seed);
+      seatHeight = 0.45;
+    }
+    const out = emptyArrays();
+    const scale = CROWD_SCALE_MAX - 0.05 * (1 - (p.size - 0.92) / 0.16);
+    const seatX = SEAT_X[p.col] - origin.x;
+    const seatZ = ROW_Z[p.row] + HIP_BACK_M - origin.z;
+    const baseY = SEAT.panY - CUSHION_SINK_M - seatHeight * scale - origin.y;
+    const span = Math.max(person.topY - person.hip.y, 0.1);
+    for (let i = 0; i < person.position.length; i += 3) {
+      // Figure space looks to +z; the seats look to -z. Scale about the hip on the cushion.
+      const fx = (person.position[i] - person.hip.x) * scale;
+      const fy = person.position[i + 1] * scale;
+      const fz = (person.position[i + 2] - person.hip.z) * scale;
+      out.positions.push(seatX - fx, baseY + fy, seatZ - fz);
+      out.ups.push(-person.up[i] * scale, person.up[i + 1] * scale, -person.up[i + 2] * scale);
+      out.claps.push(-person.clap[i] * scale, person.clap[i + 1] * scale,
+        -person.clap[i + 2] * scale);
+      out.colors.push(person.color[i], person.color[i + 1], person.color[i + 2]);
+      // Sway grows from the hips to the head; legs and feet stay put.
+      const weight = Math.min(Math.max((person.position[i + 1] - person.hip.y) / span, 0), 1);
+      out.persons.push(p.phase, weight);
+    }
+    for (let i = 0; i < person.index.length; i += 1) out.indices.push(person.index[i]);
+    return out;
+  };
   const rows = new Map<number, { p: Passenger; n: number }[]>();
   list.forEach((p, n) => {
+    const seat = `${p.row}:${p.col}`;
+    const id = faceFigureOf(seat);
+    const steps = id
+      ? faceLod.filter(([level]) =>
+        level === 'crowd' || faceSources.some((f) => f.id === id && f.level === level))
+      : [];
+    if (id && steps.some(([level]) => level !== 'crowd')) {
+      // One pose for every level, so a switch never moves the person.
+      const clip = rng.next();
+      const anchor = seatHead(p.row, p.col);
+      const lod = new LOD();
+      lod.name = `cabin-face-${seat}-${id}`;
+      lod.position.copy(anchor);
+      steps.forEach(([level, from], k) => {
+        let mesh: Mesh;
+        if (level === 'crowd') {
+          mesh = new Mesh(crowdGeometry(crowdPerson(p, n, anchor)), material);
+        } else {
+          const source = faceSources.find((f) => f.id === id && f.level === level) as FaceSource;
+          mesh = facePerson(source, p, clip * source.sitSeconds, faceMaterial(source), anchor);
+        }
+        mesh.name = `cabin-face-${seat}-${id}-${level}`;
+        mesh.castShadow = false;
+        mesh.receiveShadow = true;
+        // A little hysteresis: a camera on a level boundary does not flicker between two.
+        lod.addLevel(mesh, from, k === 0 ? 0 : 0.04);
+        if (k === 0) triangles += (mesh.geometry.index?.count ?? 0) / 3;
+      });
+      group.add(lod);
+      faces.push({ seat, id, lod });
+      return;
+    }
     // Blocks of three rows on one side of the aisle (seats 0 to 2 port, 3 to 5 starboard).
     const block = Math.floor(p.row / PASSENGER_BLOCK_ROWS) * 2 + (p.col < 3 ? 0 : 1);
     if (!rows.has(block)) rows.set(block, []);
     rows.get(block)?.push({ p, n });
   });
   for (const [block, seated] of [...rows.entries()].sort((a, b) => a[0] - b[0])) {
-    const positions: number[] = [];
-    const ups: number[] = [];
-    const claps: number[] = [];
-    const colors: number[] = [];
-    const persons: number[] = [];
-    const indices: number[] = [];
+    const all = emptyArrays();
     for (const { p, n } of seated) {
-      const seed = hashInt(p.row * 31 + p.col * 7 + 1009);
-      let person: BakedPerson;
-      let seatHeight = 0.44;
-      if (sources.length > 0) {
-        const source = sources[(p.figure + n) % sources.length];
-        seatHeight = source.manifest.seat?.height_m ?? 0.44;
-        person = bakePerson(source, nearLod && p.near ? 'near' : 'far',
-          rng.range(0, source.sitSeconds), seed);
-      } else {
-        person = mannequinPerson(seed);
-        seatHeight = 0.45;
+      const one = crowdPerson(p, n, new Vector3());
+      const first = all.positions.length / 3;
+      for (const key of ['positions', 'ups', 'claps', 'colors', 'persons'] as const) {
+        for (const v of one[key]) all[key].push(v);
       }
-      const first = positions.length / 3;
-      const scale = 0.96 + 0.08 * ((p.size - 0.92) / 0.16);
-      const seatX = SEAT_X[p.col];
-      const seatZ = ROW_Z[p.row] + HIP_BACK_M;
-      const baseY = SEAT.panY - seatHeight * scale;
-      const span = Math.max(person.topY - person.hip.y, 0.1);
-      for (let i = 0; i < person.position.length; i += 3) {
-        // Figure space looks to +z; the seats look to -z. Scale about the hip on the cushion.
-        const fx = (person.position[i] - person.hip.x) * scale;
-        const fy = person.position[i + 1] * scale;
-        const fz = (person.position[i + 2] - person.hip.z) * scale;
-        positions.push(seatX - fx, baseY + fy, seatZ - fz);
-        ups.push(-person.up[i] * scale, person.up[i + 1] * scale, -person.up[i + 2] * scale);
-        claps.push(-person.clap[i] * scale, person.clap[i + 1] * scale,
-          -person.clap[i + 2] * scale);
-        colors.push(person.color[i], person.color[i + 1], person.color[i + 2]);
-        // Sway grows from the hips to the head; legs and feet stay put.
-        const weight = Math.min(Math.max((person.position[i + 1] - person.hip.y) / span, 0), 1);
-        persons.push(p.phase, weight);
-      }
-      for (let i = 0; i < person.index.length; i += 1) indices.push(first + person.index[i]);
+      for (const i of one.indices) all.indices.push(first + i);
     }
-    const geometry = geometryOf(positions, colors, indices);
-    geometry.setAttribute('aUp', new BufferAttribute(new Float32Array(ups), 3));
-    geometry.setAttribute('aClap', new BufferAttribute(new Float32Array(claps), 3));
-    geometry.setAttribute('aPerson', new BufferAttribute(new Float32Array(persons), 2));
-    geometry.boundingSphere = motionBounds(positions, ups, claps);
-    const mesh = new Mesh(geometry, material);
+    const mesh = new Mesh(crowdGeometry(all), material);
     mesh.name = `cabin-passengers-${block}`;
     mesh.castShadow = false;
     mesh.receiveShadow = true;
     group.add(mesh);
     blocks.push(mesh);
-    triangles += indices.length / 3;
+    triangles += all.indices.length / 3;
   }
   return {
     mesh: group,
@@ -585,6 +882,7 @@ export function buildPassengers(
     triangles,
     fromFiles: sources.length > 0,
     count: list.length,
+    faces,
     setTime(clock: number): void {
       uniforms.uCabinTime.value = clock;
     },
@@ -595,8 +893,93 @@ export function buildPassengers(
     },
     dispose(): void {
       material.dispose();
+      for (const m of faceMaterials.values()) {
+        m.map?.dispose();
+        m.dispose();
+      }
     },
   };
+}
+
+/** Vertex streams of baked crowd people. */
+interface CrowdArrays {
+  positions: number[];
+  ups: number[];
+  claps: number[];
+  colors: number[];
+  persons: number[];
+  indices: number[];
+}
+
+function emptyArrays(): CrowdArrays {
+  return { positions: [], ups: [], claps: [], colors: [], persons: [], indices: [] };
+}
+
+function crowdGeometry(a: CrowdArrays): BufferGeometry {
+  const geometry = geometryOf(a.positions, a.colors, a.indices);
+  geometry.setAttribute('aUp', new BufferAttribute(new Float32Array(a.ups), 3));
+  geometry.setAttribute('aClap', new BufferAttribute(new Float32Array(a.claps), 3));
+  geometry.setAttribute('aPerson', new BufferAttribute(new Float32Array(a.persons), 2));
+  geometry.boundingSphere = motionBounds(a.positions, a.ups, a.claps);
+  return geometry;
+}
+
+/**
+ * One cast person on a seat: a static mesh in cabin space less `origin` (its level of detail
+ * sits there) with the same motion as the crowd.
+ */
+function facePerson(
+  source: FaceSource,
+  p: Passenger,
+  clipS: number,
+  material: MeshStandardMaterial,
+  origin: Vector3,
+): Mesh {
+  const person = bakeFace(source, clipS);
+  const seatX = SEAT_X[p.col] - origin.x;
+  const seatZ = ROW_Z[p.row] + HIP_BACK_M - origin.z;
+  const baseY = SEAT.panY - CUSHION_SINK_M - person.seatY - origin.y;
+  const span = Math.max(person.topY - person.hip.y, 0.1);
+  const n = person.position.length;
+  const positions = new Float32Array(n);
+  const ups = new Float32Array(n);
+  const claps = new Float32Array(n);
+  const persons = new Float32Array((n / 3) * 2);
+  for (let i = 0; i < n; i += 3) {
+    // Figure space looks to +z; the seats look to -z.
+    positions[i] = seatX - (person.position[i] - person.hip.x);
+    positions[i + 1] = baseY + person.position[i + 1];
+    positions[i + 2] = seatZ - (person.position[i + 2] - person.hip.z);
+    ups[i] = -person.up[i];
+    ups[i + 1] = person.up[i + 1];
+    ups[i + 2] = -person.up[i + 2];
+    claps[i] = -person.clap[i];
+    claps[i + 1] = person.clap[i + 1];
+    claps[i + 2] = -person.clap[i + 2];
+    const weight = Math.min(Math.max((person.position[i + 1] - person.hip.y) / span, 0), 1);
+    persons[(i / 3) * 2] = p.phase;
+    persons[(i / 3) * 2 + 1] = weight;
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new BufferAttribute(person.uv, 2));
+  geometry.setAttribute('aUp', new BufferAttribute(ups, 3));
+  geometry.setAttribute('aClap', new BufferAttribute(claps, 3));
+  geometry.setAttribute('aPerson', new BufferAttribute(persons, 2));
+  const big = n / 3 > 65535;
+  geometry.setIndex(
+    new BufferAttribute(
+      big ? new Uint32Array(person.index) : new Uint16Array(person.index as number[]),
+      1,
+    ),
+  );
+  geometry.setAttribute('normal', new BufferAttribute(smoothNormals(positions, person.index), 3));
+  geometry.boundingSphere = motionBounds(Array.from(positions), Array.from(ups),
+    Array.from(claps));
+  const mesh = new Mesh(geometry, material);
+  mesh.castShadow = false;
+  mesh.receiveShadow = true;
+  return mesh;
 }
 
 /** Sphere around every pose the shader can reach: seated, hands up, hands together, swaying. */
@@ -631,4 +1014,51 @@ function geometryOf(positions: number[], colors: number[], indices: number[]): B
   geometry.computeVertexNormals();
   geometry.computeBoundingSphere();
   return geometry;
+}
+/**
+ * Vertex normals averaged over every vertex at the same place: the atlas splits the skin at its
+ * UV seams, and per-vertex normals would draw those seams as creases across the face.
+ */
+export function smoothNormals(positions: Float32Array, index: ArrayLike<number>): Float32Array {
+  const count = positions.length / 3;
+  const key = (i: number): string =>
+    `${Math.round(positions[i * 3] * 2e4)},${Math.round(positions[i * 3 + 1] * 2e4)},` +
+    `${Math.round(positions[i * 3 + 2] * 2e4)}`;
+  const slot = new Map<string, number>();
+  const of = new Int32Array(count);
+  for (let i = 0; i < count; i += 1) {
+    const k = key(i);
+    let s = slot.get(k);
+    if (s === undefined) {
+      s = slot.size;
+      slot.set(k, s);
+    }
+    of[i] = s;
+  }
+  const sum = new Float32Array(slot.size * 3);
+  const a = new Vector3();
+  const b = new Vector3();
+  const c = new Vector3();
+  for (let t = 0; t + 2 < index.length; t += 3) {
+    const i0 = index[t];
+    const i1 = index[t + 1];
+    const i2 = index[t + 2];
+    a.fromArray(positions, i0 * 3);
+    b.fromArray(positions, i1 * 3).sub(a);
+    c.fromArray(positions, i2 * 3).sub(a);
+    b.cross(c);
+    for (const i of [i0, i1, i2]) {
+      sum[of[i] * 3] += b.x;
+      sum[of[i] * 3 + 1] += b.y;
+      sum[of[i] * 3 + 2] += b.z;
+    }
+  }
+  const out = new Float32Array(count * 3);
+  for (let i = 0; i < count; i += 1) {
+    a.fromArray(sum, of[i] * 3).normalize();
+    out[i * 3] = a.x;
+    out[i * 3 + 1] = a.y;
+    out[i * 3 + 2] = a.z;
+  }
+  return out;
 }

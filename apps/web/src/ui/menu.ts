@@ -2,15 +2,20 @@
  * The pause menu over the play screen: Controls, Settings, Credits and data sources. Esc or
  * the menu button opens it; the island stands still while it is open.
  */
+import { FLX } from '../npc/flx.data';
 import './menu.css';
 import { readStored, writeStored } from '../collectibles/store';
 import { isQuality, type Quality } from '../config';
 import { controlGroups, UI_KEYS } from './controls';
 import { createCreditsBody, linkedText } from './credits';
+import { howtoBody, readHowto, writeHowto } from './howto';
+import { HOWTO, HOWTO_IDS, HOWTO_UI, type HowtoId } from './howto.data';
+import { resetHowto, setHowtoOn } from './howto-state';
 import { icon, type IconName } from './icons';
+import { KEY_ICONS, keyCaps } from './keycaps';
 
 /** Pages of the menu. */
-export type MenuTab = 'controls' | 'settings' | 'credits';
+export type MenuTab = 'controls' | 'games' | 'settings' | 'credits';
 
 /** Whether the menu is open and which page it shows. */
 export interface MenuState {
@@ -28,6 +33,7 @@ export type MenuAction =
 
 export const MENU_TABS: readonly { id: MenuTab; label: string; icon: IconName }[] = [
   { id: 'controls', label: 'Controls', icon: 'controls' },
+  { id: 'games', label: 'Games', icon: 'spark' },
   { id: 'settings', label: 'Settings', icon: 'settings' },
   { id: 'credits', label: 'Credits & data sources', icon: 'credits' },
 ];
@@ -95,6 +101,15 @@ export interface MenuSettings {
   setAutoQuality?: (on: boolean) => void;
   sfxMuted?: () => boolean;
   setSfxMuted?: (muted: boolean) => void;
+  /** The theme: on or off and its volume 0..1; a missing entry hides both rows. */
+  music?: () => { on: boolean; volume: number };
+  setMusic?: (value: { on: boolean; volume: number }) => void;
+  /** FLX600's quips ("FLX, no."); a missing entry hides the row. */
+  flxMuted?: () => boolean;
+  setFlxMuted?: (muted: boolean) => void;
+  /** The route line on the road ahead (the chevron stays either way). */
+  routeLine?: () => boolean;
+  setRouteLine?: (on: boolean) => void;
   stats: () => boolean;
   setStats: (shown: boolean) => void;
 }
@@ -108,6 +123,8 @@ export interface MenuOptions {
   settings: MenuSettings;
   /** Called after the menu opened or closed. */
   onToggle?: (open: boolean) => void;
+  /** Start a game's guided first run again (Games tab); a missing entry hides the button. */
+  onGuide?: (id: HowtoId) => void;
 }
 
 /** The menu of the running game. */
@@ -134,21 +151,7 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-/** Key caps that carry an icon next to their word. */
-export const KEY_ICONS: Readonly<Record<string, IconName>> = {
-  Shift: 'key-shift',
-  Drag: 'mouse',
-  Wheel: 'mouse',
-};
-
-/** Key caps for a control, e.g. W A S D. */
-export function keyCaps(keys: readonly string[]): HTMLElement[] {
-  return keys.map((key) => {
-    const cap = el('kbd', 'ui-key', key);
-    if (Object.hasOwn(KEY_ICONS, key)) cap.prepend(icon(KEY_ICONS[key], { size: 's' }));
-    return cap;
-  });
-}
+export { KEY_ICONS, keyCaps };
 
 function button(label: string, className = 'ui-button', lead?: IconName): HTMLButtonElement {
   const node = el('button', className, label);
@@ -174,6 +177,68 @@ function controlsPage(): HTMLElement {
     page.append(section);
   }
   return page;
+}
+
+/**
+ * Games page: every game with its how-to card to read again (a row opens it inline), the
+ * switch for the cards and "Show all again". Reading a card here never marks it seen.
+ */
+function gamesPage(onGuide?: (id: HowtoId) => void): { page: HTMLElement; refresh: () => void } {
+  const page = el('div', 'menu-page');
+  page.append(el('p', 'menu-row-note', HOWTO_UI.gamesLead));
+  const list = el('div', 'games-list');
+  const stops = new Map<HTMLDetailsElement, () => void>();
+  for (const id of HOWTO_IDS) {
+    const entry = HOWTO[id];
+    const item = el('details', 'games-item');
+    item.dataset.game = id;
+    const summary = el('summary', '');
+    summary.append(icon(entry.icon), el('span', 'games-name', entry.title));
+    if (!entry.wired) summary.append(el('span', 'games-soon', HOWTO_UI.soon));
+    summary.append(el('span', 'games-where', entry.where));
+    item.append(summary);
+    item.addEventListener('toggle', () => {
+      stops.get(item)?.();
+      stops.delete(item);
+      item.querySelector('.howto-body')?.remove();
+      item.querySelector('.games-extra')?.remove();
+      if (!item.open) return;
+      const { element, stop } = howtoBody(id);
+      item.append(element);
+      stops.set(item, stop);
+      if (id === 'mesh' && onGuide) {
+        const extra = el('div', 'games-extra');
+        const again = button(HOWTO_UI.replay, 'ui-button', 'resume');
+        again.addEventListener('click', () => onGuide(id));
+        extra.append(again);
+        item.append(extra);
+      }
+    });
+    list.append(item);
+  }
+  page.append(list);
+  const cards = onOff(
+    () => !readHowto().off,
+    (on) => writeHowto(setHowtoOn(readHowto(), on)),
+  );
+  page.append(settingRow('spark', HOWTO_UI.cardsRow, HOWTO_UI.cardsNote, cards.control));
+  const resetNote = el('div', 'menu-row-note', HOWTO_UI.resetNote);
+  const reset = button(HOWTO_UI.reset);
+  reset.addEventListener('click', () => {
+    writeHowto(resetHowto());
+    resetNote.textContent = HOWTO_UI.resetDone;
+    cards.refresh();
+  });
+  const row = settingRow('resume', HOWTO_UI.resetRow, '', reset);
+  row.querySelector('.menu-row-note')?.replaceWith(resetNote);
+  page.append(row);
+  return {
+    page,
+    refresh: () => {
+      cards.refresh();
+      resetNote.textContent = HOWTO_UI.resetNote;
+    },
+  };
 }
 
 function settingRow(
@@ -212,6 +277,33 @@ function onOff(
     refresh();
   });
   control.append(on, off);
+  return { control, refresh };
+}
+
+/** A volume slider 0..100 %; returns the control and a function that redraws it. */
+function volumeSlider(
+  read: () => number,
+  write: (volume: number) => void,
+): { control: HTMLElement; refresh: () => void } {
+  const control = el('label', 'menu-slider');
+  const input = el('input', '');
+  input.type = 'range';
+  input.min = '0';
+  input.max = '100';
+  input.step = '5';
+  input.setAttribute('aria-label', 'Music volume');
+  const value = el('span', 'menu-slider-value');
+  const refresh = (): void => {
+    const percent = Math.round(read() * 100);
+    input.value = String(percent);
+    value.textContent = `${percent} %`;
+  };
+  input.addEventListener('input', () => {
+    write(Number(input.value) / 100);
+    refresh();
+  });
+  control.append(input, value);
+  refresh();
   return { control, refresh };
 }
 
@@ -293,6 +385,51 @@ function settingsPage(settings: MenuSettings): { page: HTMLElement; refresh: () 
       ),
     );
   }
+  const { music, setMusic } = settings;
+  if (music && setMusic) {
+    const toggle = onOff(
+      () => music().on,
+      (on) => setMusic({ ...music(), on }),
+    );
+    refreshers.push(toggle.refresh);
+    page.append(
+      settingRow(
+        'sound-on',
+        'Music',
+        'The theme, WEBFIVEFOURTHREETWOONE by Zazawowow: under this menu and on the scooter ' +
+          'radio. On foot the island plays its own sound.',
+        toggle.control,
+      ),
+    );
+    const slider = volumeSlider(
+      () => music().volume,
+      (volume) => setMusic({ ...music(), volume }),
+    );
+    refreshers.push(slider.refresh);
+    page.append(
+      settingRow('sound-on', 'Music volume', 'Sound effects keep their own level.', slider.control),
+    );
+  }
+  const { flxMuted, setFlxMuted } = settings;
+  if (flxMuted && setFlxMuted) {
+    // On means "FLX, no." is said: he is muted.
+    const flx = onOff(flxMuted, setFlxMuted);
+    refreshers.push(flx.refresh);
+    page.append(settingRow('sound-off', FLX.mute.label, FLX.mute.hint, flx.control));
+  }
+  const { routeLine, setRouteLine } = settings;
+  if (routeLine && setRouteLine) {
+    const route = onOff(routeLine, setRouteLine);
+    refreshers.push(route.refresh);
+    page.append(
+      settingRow(
+        'goal',
+        'Route line',
+        'Arrows on the road ahead towards the goal. The floating arrow stays.',
+        route.control,
+      ),
+    );
+  }
   const stats = onOff(settings.stats, settings.setStats);
   refreshers.push(stats.refresh);
   page.append(
@@ -325,6 +462,7 @@ export function createMenu(container: HTMLElement, options: MenuOptions): Menu {
   const body = el('div', 'menu-body');
 
   const settings = settingsPage(options.settings);
+  const games = gamesPage(options.onGuide);
   const credits = createCreditsBody(options.creditsUrl);
   const creditsPage = el('div', 'menu-page');
   const attribution = el('p', 'menu-attribution');
@@ -332,6 +470,7 @@ export function createMenu(container: HTMLElement, options: MenuOptions): Menu {
   creditsPage.append(el('h3', '', 'Map data attribution'), attribution, credits.element);
   const pages: Record<MenuTab, HTMLElement> = {
     controls: controlsPage(),
+    games: games.page,
     settings: settings.page,
     credits: creditsPage,
   };
@@ -371,6 +510,7 @@ export function createMenu(container: HTMLElement, options: MenuOptions): Menu {
     if (!state.open) return;
     if (state.tab === 'credits') credits.load();
     if (state.tab === 'settings') settings.refresh();
+    if (state.tab === 'games') games.refresh();
   }
 
   function dispatch(action: MenuAction): void {

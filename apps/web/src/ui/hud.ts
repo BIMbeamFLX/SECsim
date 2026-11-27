@@ -14,6 +14,7 @@ import {
 import {
   createMenu,
   keyCaps,
+  type MenuOptions,
   type MenuSettings,
   type MenuState,
   type MenuTab,
@@ -40,8 +41,20 @@ export interface HudState {
   vehicleKmh?: number | null;
   /** Hint shown at the bottom centre, e.g. "E: ride scooter". */
   prompt?: string | null;
-  /** Active objective; replaces the nearest place in the goal chip. x, z: where it is. */
-  objective?: { text: string; distanceM: number; x?: number; z?: number } | null;
+  /**
+   * Active objective; replaces the nearest place in the goal chip. x, z: where it is. With a
+   * route: `next` is the next manoeuvre ("Left in 80 m", its kind in `nextKind`), `aim` a point on
+   * the route ahead that the needle points at, and distanceM the route length left.
+   */
+  objective?: {
+    text: string;
+    distanceM: number;
+    x?: number;
+    z?: number;
+    next?: string | null;
+    nextKind?: string | null;
+    aim?: GroundPoint | null;
+  } | null;
   /** Horizontal view direction of the camera (unit vector); turns the compass needle. */
   heading?: GroundPoint | null;
 }
@@ -75,6 +88,8 @@ export interface HudOptions {
   settings?: Omit<MenuSettings, 'stats' | 'setStats'>;
   /** Show FPS and altitude from the start (?debug=1); default: the remembered switch. */
   stats?: boolean;
+  /** The Games tab's "guided first run again" (the antenna game). */
+  onGuide?: MenuOptions['onGuide'];
 }
 
 /** Keys the HUD listens to. */
@@ -129,6 +144,17 @@ export interface GoalChip {
   distance: string | null;
   /** Where the needle points, or null (then it rests pointing up). */
   target: GroundPoint | null;
+  /** Next manoeuvre of the route, e.g. "Left in 80 m", and its kind; null without a route. */
+  next: string | null;
+  nextKind: string | null;
+}
+
+/** Icon of a manoeuvre kind in the goal chip. */
+export function manoeuvreIcon(kind: string | null): 'left' | 'right' | 'found' | 'up' | 'down' {
+  if (kind === null) return 'up';
+  if (kind === 'arrive') return 'found';
+  if (kind === 'u-turn') return 'down';
+  return kind.endsWith('left') ? 'left' : 'right';
 }
 
 /** The goal chip: the active objective, otherwise the nearest place; null without either. */
@@ -139,11 +165,15 @@ export function goalChip(
   const objective = state.objective;
   if (objective) {
     const hasTarget = typeof objective.x === 'number' && typeof objective.z === 'number';
+    const target = hasTarget ? { x: objective.x as number, z: objective.z as number } : null;
     return {
       label: 'Goal',
       text: objective.text,
       distance: Number.isFinite(objective.distanceM) ? formatDistance(objective.distanceM) : null,
-      target: hasTarget ? { x: objective.x as number, z: objective.z as number } : null,
+      // With a route the needle follows the streets, not the crow.
+      target: objective.aim ?? target,
+      next: objective.next ?? null,
+      nextKind: objective.next ? (objective.nextKind ?? null) : null,
     };
   }
   if (!nearest) return null;
@@ -152,6 +182,8 @@ export function goalChip(
     text: `${nearest.location.nr} · ${nearest.location.name}`,
     distance: formatDistance(nearest.distance),
     target: { x: nearest.location.x, z: nearest.location.z },
+    next: null,
+    nextKind: null,
   };
 }
 
@@ -214,6 +246,10 @@ export function createHud(
   const goalLine = el('div', 'hud-goal-text', goalBody);
   const goalText = el('span', '', goalLine);
   const goalDistance = el('span', 'hud-goal-distance', goalLine);
+  // The next manoeuvre of the route: "Left in 80 m" with a turn icon.
+  const goalNext = el('div', 'hud-goal-next', goalBody);
+  goalNext.hidden = true;
+  let shownNextKind: string | null | undefined;
   const speed = el('div', 'hud-panel hud-speed', topLeft);
   speed.append(icon('speed', { lead: true }));
   const speedValue = el('span', '', speed);
@@ -242,6 +278,7 @@ export function createHud(
   stats.hidden = !statsShown;
   const blocked = (): boolean => options.menuBlocked?.() === true;
   const menu = createMenu(container, {
+    onGuide: options.onGuide,
     creditsUrl,
     attribution: creditLine(data),
     settings: {
@@ -341,6 +378,15 @@ export function createHud(
         goalLabel.textContent = chip.label;
         goalText.textContent = chip.text;
         goalDistance.textContent = chip.distance ?? '';
+        goalNext.hidden = chip.next === null;
+        if (chip.next !== null) {
+          if (chip.nextKind !== shownNextKind) {
+            shownNextKind = chip.nextKind;
+            goalNext.replaceChildren(icon(manoeuvreIcon(chip.nextKind), { size: 's', lead: true }),
+              el('span', ''));
+          }
+          (goalNext.lastElementChild as HTMLElement).textContent = chip.next;
+        }
         const degrees =
           chip.target && state.heading ? needleDeg(state, chip.target, state.heading) : 0;
         needle.style.transform = `rotate(${degrees.toFixed(1)}deg)`;

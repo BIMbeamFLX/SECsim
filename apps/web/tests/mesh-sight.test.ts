@@ -48,6 +48,25 @@ describe('fresnelRadiusM', () => {
 });
 
 describe('sightBetween', () => {
+  it('blocks a link past both radio horizons, before reach or terrain (felix-bot)', () => {
+    const far = 500_000;
+    const sea = end(0, 3, 0, 1e9);
+    const round: SightRules = { ...rules, earthBulge: true };
+    // A 12 km balloon sees about 452 km, a 3 m mast about 7 km: 459 km in all, so 500 km fails.
+    const sight = sightBetween(end(0, 12_000, 0, 1e9), end(far, 3, 0, 1e9), flat, round);
+    expect(sight.state).toBe('none');
+    expect(sight.cause).toBe('horizon');
+    // Two 3 m masts 20 km apart are below each other's horizon too (about 14 km together).
+    expect(sightBetween(sea, end(20_000, 3, 0, 1e9), flat, round).cause).toBe('horizon');
+    // The flat sea of the play preset does not apply it.
+    expect(sightBetween(sea, end(20_000, 3, 0, 1e9), flat, rules).cause).not.toBe('horizon');
+  });
+
+  it('does not let the horizon touch links on the island', () => {
+    const sight = sightBetween(end(0, 30), end(1000, 30), flat, { ...rules, earthBulge: true });
+    expect(sight.cause).not.toBe('horizon');
+  });
+
   it('links two high antennas over flat ground', () => {
     const sight = sightBetween(end(0, 30), end(1000, 30), flat, rules);
     expect(sight.state).toBe('good');
@@ -277,7 +296,7 @@ describe('radioHorizonM (from felix-bot PRs #1 to #5)', () => {
     const past = sightBetween(end(0, h, 0, 1e9), end(span * 1.02, h, 0, 1e9), sea, bulge);
     expect(inside.state).not.toBe('none');
     expect(past.state).toBe('none');
-    expect(past.cause).toBe('hill');
+    expect(past.cause).toBe('horizon');
   });
 
   it('reports the free room in Fresnel radii for the link budget', () => {

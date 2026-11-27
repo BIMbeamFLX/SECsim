@@ -1,3 +1,4 @@
+import { passageWall } from '../../waterfront-passages';
 /**
  * Decoration on top of the massing: balconies, balcony bands of hotels, awnings, cornices,
  * things on roofs and the special parts of landmarks. Pure; all of it is without collision.
@@ -640,5 +641,55 @@ export function emitGuardTowers(w: Writer, plan: BuildingPlan): void {
     emitPrism(w, box.x, box.z, radius, y0 - 2.6, top, Surface.Plain, plan.style.wall, null, trim);
     const capR = radius + 0.12;
     emitPrism(w, box.x, box.z, capR, top, top + 0.16, Surface.Plain, trim, top + 1.25, trim);
+  }
+}
+
+/** São Tiago's stepped upper work and the battered plinth of the sea battery. */
+export function emitSaoTiago(w: Writer, plan: BuildingPlan, detail: Detail): void {
+  const y = plan.footprint.roofY;
+  const ochre = plan.style.wall;
+  const coping: Rgb = [221, 181, 91];
+  const court: Rgb = [173, 151, 120];
+  const upper: Vec2[] = [[1500,1125],[1528,1137],[1542,1128],[1545,1141],
+    [1555,1146],[1541,1150],[1523,1147],[1500,1135]];
+  const triangles = [[0,1,7],[1,6,7],[1,5,6],[1,3,5],[1,2,3],[3,4,5]];
+  for (const tri of triangles) {
+    w.face(tri.map(i => [upper[i][0],y+4.5,upper[i][1]]), [0,0,1,0,1,1],
+      Surface.Plain, court, UP);
+  }
+  for (let i = 0; i < upper.length; i++) {
+    const a = upper[i], b = upper[(i+1)%upper.length];
+    const dx = b[0]-a[0], dz = b[1]-a[1], length = Math.hypot(dx,dz);
+    w.wall(a,b,y-0.05,y+4.5,Surface.Plain,ochre,[dz/length,0,-dx/length]);
+    const sections = Math.max(1,Math.round(length/4.8));
+    for (let j = 0; j < sections; j++) {
+      const t = (j+0.5)/sections;
+      w.box({cx:a[0]+dx*t,cz:a[1]+dz*t,ux:dx/length,uz:dz/length,
+        halfL:length/sections/2-0.32,halfW:0.4}, y+4.5,y+5.36,Surface.Plain,ochre,Surface.Plain,coping);
+    }
+  }
+  if (detail === 3) return;
+  const ring = plan.outline;
+  for (let i=0; i<ring.length; i++) {
+    const a = ring[i], b = ring[(i+1)%ring.length];
+    const dx=b[0]-a[0], dz=b[1]-a[1], len=Math.hypot(dx,dz);
+    if (len<4) continue;
+    let nx=-dz/len, nz=dx/len;
+    if (pointInRing(ring,(a[0]+b[0])/2+nx*0.12,(a[1]+b[1])/2+nz*0.12)) { nx=-nx; nz=-nz; }
+    const face = (p: Vec2, spread: number, h: number): Vec3 =>
+      [p[0]+nx*spread,h,p[1]+nz*spread];
+    if (passageWall(plan.building.id,a,b,w.groundAt)) continue;
+    const ga=w.groundAt(...a), gb=w.groundAt(...b);
+    w.face([face(a,0.86,ga-0.6),face(b,0.86,gb-0.6),face(b,0.05,gb+1.32),face(a,0.05,ga+1.32)],
+      [0,0,len,0,len,2,0,2],Surface.Plain,[95,85,75],[nx,0,nz]);
+    const band = {cx:(a[0]+b[0])/2,cz:(a[1]+b[1])/2,ux:dx/len,uz:dz/len,halfL:len/2,halfW:0.2};
+    w.box(band,y-1.18,y-0.97,Surface.Plain,coping,Surface.Plain,coping);
+    if (detail === 2) continue;
+    const bays = Math.floor(len/4.8);
+    for (let j=0;j<bays;j++) {
+      const t=(j+0.5)/bays;
+      w.box({...band,cx:a[0]+dx*t,cz:a[1]+dz*t,halfL:len/bays*0.36,halfW:0.38},
+        y+0.26,y+1.04,Surface.Plain,ochre,Surface.Plain,coping);
+    }
   }
 }

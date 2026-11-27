@@ -11,7 +11,12 @@ import { createSightState, type SightPoint, type SightTest, stepSight } from '..
 import type { WorldData } from '../world/format';
 import { setSuppressedMarkerLabels } from '../world/layers/markers';
 import { SHOT, STORY } from './data';
-import { createStoryDirector, type StoryDirector, type StoryState } from './director';
+import {
+  createStoryDirector,
+  type StoryDirector,
+  type StoryObjective,
+  type StoryState,
+} from './director';
 import { createFlatDoor } from './door';
 import {
   type GroundPoint,
@@ -20,10 +25,11 @@ import {
   type ShotPose,
   type ShotStage,
   storyShot,
+  type WallSpot,
 } from './logic';
 import { type CompactHud, createStoryView } from './view';
 
-export type { StoryState } from './director';
+export type { StoryObjective, StoryState } from './director';
 export type { ShotPose } from './logic';
 
 /** What the story needs from the game. */
@@ -41,6 +47,8 @@ export interface StoryOptions {
   spot(name: string): GroundPoint | null;
   /** Take Gigi out of the trailer; where he can stand, or null without a trailer. */
   dropPassenger(): GroundPoint | null;
+  /** Get the player off the scooter at the flat (it stays parked there). */
+  park?(): void;
   /** Default window.localStorage; null keeps no progress. */
   storage?: Storage | null;
   /** Hand a story shot to the camera, or null to give the view back to the player. */
@@ -49,12 +57,24 @@ export interface StoryOptions {
   sightBlocked?: SightTest;
   /** True while the HUD is hidden: the goal label hides with the other world labels. */
   labelsHidden?(): boolean;
+  /** Hand ride lines to the navigation's voice (see StoryPorts.rideVoice). */
+  rideVoice?(speaker: string, text: string): boolean;
+  /** Leash lines into the same queue (see StoryPorts.guardVoice). */
+  guardVoice?(speaker: string, text: string): boolean;
+  /** "Back on track" on the route (see StoryPorts.respawnAt). */
+  respawnAt?(objectiveId: string, beforeM: number): (GroundPoint & { yaw: number }) | null;
+  /** Beat actions the game runs itself, e.g. the sleep card (see StoryPorts.act). */
+  act?(action: string): void;
+  /** Put the player on foot at the flat after a reload (see StoryPorts.placePlayer). */
+  placePlayer?(x: number, z: number, yaw: number): void;
 }
 
 /** Player state the game passes each frame. */
 export interface StoryFrame extends GroundPoint {
   speed: number;
   riding: boolean;
+  /** Forward input, -1..1, for the stuck test of the guard. */
+  throttle?: number;
   /** True while a cinematic owns the view. */
   cinematic: boolean;
 }
@@ -62,10 +82,36 @@ export interface StoryFrame extends GroundPoint {
 /** The story as the game and the intro handover see it. */
 export interface Story {
   /** Hooks of the arrival handover (src/cinematic/scenes/arrival/target.ts). */
-  readonly arrival: Pick<StoryDirector, 'beginRide' | 'beginPlay' | 'hint' | 'say' | 'standGigi'>;
+  readonly arrival: Pick<StoryDirector, 'beginRide' | 'beginPlay' | 'hint' | 'say'>;
   update(dt: number, frame: StoryFrame): void;
-  /** Active objective for the HUD, or null. */
-  objective(): { text: string; distanceM: number; x?: number; z?: number } | null;
+  /** Active objective for the HUD and the navigation, or null. */
+  objective(): StoryObjective | null;
+  /** The next step while a beat plays, for the goal chip only (no distance), or null. */
+  upcoming(): StoryObjective | null;
+  /** E pressed: ends a "use" objective in range (the bed); false if nothing took it. */
+  use(): boolean;
+  /** What E does at a "use" objective in range, or null. */
+  usePrompt(): string | null;
+  /** Story day ("sunday", "monday"), or "". */
+  day(): string;
+  /** The flat's door on its wall, or null when no wall was found. */
+  readonly door: WallSpot | null;
+  /** Show a line in the subtitle box for these seconds (the navigation's voice). */
+  sayFor(speaker: string, text: string, seconds: number): void;
+  /** Seconds the subtitle box still shows its line; 0 when empty. */
+  speakingS(): number;
+  /** Show an item toast from outside the story, e.g. "Unlocked: taxi (P)" after the first ride. */
+  toast(title: string, note: string): void;
+  /** True once the objective id has been reached (or a later one runs). */
+  passed(id: string): boolean;
+  /** A leash line asked the camera to look at this point; null once read. */
+  takeTurn(): GroundPoint | null;
+  /** "Back on track" is on offer: the spot, facing the goal; null otherwise. */
+  lost(): (GroundPoint & { yaw: number }) | null;
+  /** The player took "back on track". */
+  respawned(): void;
+  /** Skip the rest of a playing beat (Space). */
+  skipBeat(): boolean;
   /** Hint line for the HUD prompt slot, or null. */
   prompt(): string | null;
   /** Talk hint to show next to the prompt: none while a beat plays (the cast speaks). */
@@ -155,6 +201,7 @@ export function createStory(options: StoryOptions): Story {
     arrivalOf: options.arrivalOf,
     spot: options.spot,
     dropPassenger: options.dropPassenger,
+    park: options.park,
     door: { spot: doorSpot, open: () => door.open() },
     beacon: {
       show(def, at): void {
@@ -168,6 +215,11 @@ export function createStory(options: StoryOptions): Story {
       hide: hideBeacon,
     },
     suppressLabels: (nrs) => setSuppressedMarkerLabels(scene, nrs),
+    ...(options.rideVoice ? { rideVoice: options.rideVoice } : {}),
+    ...(options.guardVoice ? { guardVoice: options.guardVoice } : {}),
+    ...(options.respawnAt ? { respawnAt: options.respawnAt } : {}),
+    ...(options.act ? { act: options.act } : {}),
+    ...(options.placePlayer ? { placePlayer: options.placePlayer } : {}),
     load(): string | null {
       try {
         return storage?.getItem(STORY.storageKey) ?? null;
@@ -183,6 +235,14 @@ export function createStory(options: StoryOptions): Story {
       }
     },
   });
+
+  // Space skips the rest of a story beat; a beat never holds the player for long.
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (event.code !== 'Space' || event.repeat || !director.scripted()) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (director.skipBeat()) event.preventDefault();
+  };
+  if (typeof window !== 'undefined') window.addEventListener('keydown', onKeyDown);
 
   return {
     arrival: director,
@@ -208,12 +268,26 @@ export function createStory(options: StoryOptions): Story {
       }
     },
     objective: () => director.objective(),
+    upcoming: () => director.upcoming(),
+    use: () => director.use(),
+    usePrompt: () => director.usePrompt(),
+    day: () => director.day(),
+    door: doorSpot,
+    sayFor: (speaker, text, seconds) => view.say(speaker, text, seconds),
+    speakingS: () => view.speakingS(),
+    toast: (title, note) => view.toast(title, note, STORY.toastS),
+    passed: (id) => director.passed(id),
+    takeTurn: () => director.takeTurn(),
+    lost: () => director.lost(),
+    respawned: () => director.respawned(),
+    skipBeat: () => director.skipBeat(),
     prompt: () => director.prompt(),
     talkHint: (hint) => (director.scripted() ? null : hint),
     scripted: () => director.scripted(),
     complete: (id) => director.complete(id),
     state: () => director.state(),
     dispose(): void {
+      if (typeof window !== 'undefined') window.removeEventListener('keydown', onKeyDown);
       if (guiding) options.guide?.(null);
       hideBeacon();
       setSuppressedMarkerLabels(scene, []);

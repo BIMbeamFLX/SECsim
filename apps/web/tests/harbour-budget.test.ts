@@ -54,8 +54,8 @@ interface Manifest {
   size_m: { y: number };
 }
 
-function manifest(name: string): Manifest {
-  return JSON.parse(readFileSync(join(PROPS_DIR, name, 'manifest.json'), 'utf8')) as Manifest;
+function manifest(name: string, dir = PROPS_DIR): Manifest {
+  return JSON.parse(readFileSync(join(dir, name, 'manifest.json'), 'utf8')) as Manifest;
 }
 
 /** Stand-in texture registry: no images, the repeat is all the harbour reads. */
@@ -140,7 +140,7 @@ async function measure(
     const boat = /^boats-(\w+)-fine$/.exec(node.name);
     if (node.name === 'three-master') {
       const at = node.position.distanceTo(camera.position);
-      const lods = manifest('ship').triangles;
+      const lods = manifest('funchal-carrack', join(REAL_WORLD_DIR, '..', 'models', 'world')).triangles;
       ship = at < real.shipNearM ? lods.lod0 : lods.lod1;
       for (const part of node.children) if (part.name !== 'ship-flag') hidden.push(part);
     } else if (boat && node instanceof InstancedMesh) {

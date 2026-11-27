@@ -66,6 +66,8 @@ import {
   createCoastKit,
 } from './harbour/coastKit';
 import { BOAT_PROPS, BoatFleet, extendBoatMaterial } from './harbour/fleet';
+import { passengerTraffic } from './harbour/passengers';
+import { createShipAccess } from './harbour/boarding';
 import { createFlag, disposeFlag } from './harbour/flag';
 import { loadKit } from './harbour/kit';
 import {
@@ -77,13 +79,12 @@ import {
   findAnchorage,
   findQuayBerth,
   PROCEDURAL_SHIP_SHAPE,
-  realShipShape,
   SHIP,
   type ShipBerth,
   shipFlagAnchor,
   shipHullPoints,
 } from './harbour/ship';
-import { loadPropAssets, type PropAsset, type PropName } from './props/library';
+import { loadPropFolder, loadPropAssets, type PropAsset, type PropName } from './props/library';
 import { loadFeatureExtras } from './sea/extras';
 import { buildShelter, SHELTER, shelterAt } from './sea/shelter';
 import {
@@ -124,7 +125,7 @@ export const REAL_DETAIL: Record<
 const SHIP_SWELL_GAIN = { berthed: 0.22, anchored: 0.45 } as const;
 
 /** Prop sets the harbour draws when they are present. */
-const HARBOUR_PROPS: readonly PropName[] = ['ship', ...Object.values(BOAT_PROPS)];
+const HARBOUR_PROPS = Object.values(BOAT_PROPS);
 
 function geometryFromPier(arrays: PierArrays): BufferGeometry {
   const geometry = new BufferGeometry();
@@ -324,6 +325,8 @@ export function createHarbourLayer(): Layer {
   let hull: { collider: RAPIER.Collider; physics: PhysicsWorld } | null = null;
   let shipSwell = 1;
   let shipYaw = 0;
+  let passengers: ReturnType<typeof passengerTraffic> | null = null;
+  let boarding: ReturnType<typeof createShipAccess> = null;
   let shipGain: number = SHIP_SWELL_GAIN.anchored;
   let flag: Mesh | null = null;
   let fleets: BoatFleet[] = [];
@@ -687,7 +690,7 @@ export function createHarbourLayer(): Layer {
         concrete: surfaceMaterial(concrete, 0xcad1ee),
         wall: surfaceMaterial(concrete, 0xa39f96),
         wood: surfaceMaterial(ctx.textures.get('wood'), 0xc9b596),
-        rock: surfaceMaterial(ctx.textures.get('basalt_rock'), 0x9a9690, true),
+        rock: surfaceMaterial(ctx.textures.get('basalt_rock'), 0x868786, true),
       };
       addStructures(ctx, chunks, planned, materials);
       const boulderMaterial = surfaceMaterial(ctx.textures.get('basalt_rock'), 0x8d8882, true);
@@ -713,7 +716,7 @@ export function createHarbourLayer(): Layer {
       addAprons(ctx, chunks, aprons, materials.rock);
       addArmour(ctx, chunks, plans, aprons, boulderMaterial, unitMaterial);
       addPosts(ctx, chunks, plans, index);
-      const quayWall = surfaceMaterial(ctx.textures.get('basalt_rock'), 0xd6d0c6);
+      const quayWall = surfaceMaterial(ctx.textures.get('basalt_rock'), 0x969593);
       addQuays(ctx, chunks, planned, materials.concrete, quayWall, aprons.length > 0);
 
       const sea = ctx.data.meta.sea_level_m;
@@ -745,15 +748,20 @@ export function createHarbourLayer(): Layer {
         textureSize: ctx.settings.textureSize,
         anisotropy: ctx.settings.anisotropy,
       });
-      assets = await loadPropAssets(HARBOUR_PROPS, {
+      const propOptions = {
         baseUrl: ctx.assetBaseUrl,
         quality: ctx.quality,
         anisotropy: ctx.settings.anisotropy,
-      });
+      };
+      const [boatsAtHarbour, shipAsset] = await Promise.all([
+        loadPropAssets(HARBOUR_PROPS, propOptions),
+        loadPropFolder(`${ctx.assetBaseUrl}models/world/funchal-carrack/`, propOptions),
+      ]);
+      assets = boatsAtHarbour;
+      if (shipAsset) assets.set('ship', shipAsset);
       const keepClear: { x: number; z: number; radius: number }[] = [];
       const harbour = ctx.data.locations.find((location) => location.nr === HARBOUR_LOCATION_NR);
-      const shipAsset = assets.get('ship');
-      const shape = shipAsset ? realShipShape(shipAsset) : PROCEDURAL_SHIP_SHAPE;
+      const shape = shipAsset ? { foreM: 17, aftM: 15.2, beamM: 9.5 } : PROCEDURAL_SHIP_SHAPE;
       const wind = ctx.weather.windDirection;
       let berth: ShipBerth | null = null;
       for (const search of BERTH_SEARCHES) {
@@ -782,7 +790,9 @@ export function createHarbourLayer(): Layer {
         if (berth) keepClear.push(...berthDiscs(berth, shape));
         else keepClear.push({ x: place.x, z: place.z, radius: SHIP.swingRadiusM });
         const { rapier, world } = ctx.physics;
-        const desc = rapier.ColliderDesc.convexHull(shipHullPoints(shape));
+        boarding = berth && shipAsset ? createShipAccess(berth, sea, index, ctx.physics, shipAsset.lods[1]) : null;
+        if (boarding) ship.add(boarding.mesh);
+        const desc = boarding ? null : rapier.ColliderDesc.convexHull(shipHullPoints(shape));
         if (desc) {
           desc.setTranslation(place.x, sea, place.z);
           desc.setRotation({ x: 0, y: Math.sin(shipYaw / 2), z: 0, w: Math.cos(shipYaw / 2) });
@@ -823,11 +833,17 @@ export function createHarbourLayer(): Layer {
         root.add(coast.yachts.object);
       }
 
+      if (ctx.data.buildings.some(b => b.id === 'w165551867')) {
+        passengers = passengerTraffic();
+        root.add(...passengers.ships);
+        passengers.update(ctx.time.elapsed, sea);
+      }
       ctx.scene.add(root);
     },
     update(_dt: number, ctx: WorldContext): void {
       if (!chunks) return;
       time.value = ctx.time.elapsed;
+      passengers?.update(time.value, ctx.data.meta.sea_level_m);
       foamLight.value = 0.02 + 0.78 * ctx.env.daylight;
       projection.multiplyMatrices(ctx.camera.projectionMatrix, ctx.camera.matrixWorldInverse);
       frustum.setFromProjectionMatrix(projection);
@@ -849,6 +865,7 @@ export function createHarbourLayer(): Layer {
           fine.visible = near;
           coarse.visible = !near;
         }
+        if (boarding) return; // A ship secured to its boarding gangway stays on the deck collider.
         const slope = waveSlopeAt(x, z, t, FLOAT_WAVE_COUNT);
         const cos = Math.cos(shipYaw);
         const sin = Math.sin(shipYaw);
@@ -871,6 +888,10 @@ export function createHarbourLayer(): Layer {
       coast = null;
       armourMeshes.length = 0;
       quaySolid = null;
+      passengers?.dispose();
+      passengers = null;
+      boarding?.release();
+      boarding = null;
       if (ship) disposeShip(ship);
       ship = null;
       if (hull) hull.physics.world.removeCollider(hull.collider, false);

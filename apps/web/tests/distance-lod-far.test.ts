@@ -7,7 +7,7 @@
  */
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { Frustum, Matrix4, PerspectiveCamera, Sphere, Vector3 } from 'three';
+import { Frustum, Matrix4, PerspectiveCamera, Sphere, Texture, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { CONFIG, type Quality } from '../src/config';
 import { AVATAR } from '../src/player/avatar/settings';
@@ -36,6 +36,7 @@ import {
   isFarMassingShown,
 } from '../src/world/layers/buildings';
 import {
+  applyBuildingTextures,
   createBuildingFadeMaterials,
   createBuildingMaterial,
   type BuildingTextures,
@@ -331,6 +332,32 @@ describe('cross-fade of the massing levels', () => {
     material.dispose();
     fade.appear.dispose();
     fade.leave.dispose();
+  });
+
+  it('compiles both sides with the defines and normal map of the base on every tier', () => {
+    const normalMap = new Texture();
+    const set = { map: null, normalMap, roughnessMap: null, repeatMeters: 2 };
+    const sets = { wall: set, stone: set, roof: set, roofB: set } as unknown as BuildingTextures;
+    for (const lite of [false, true]) {
+      const { material, uniforms } = createBuildingMaterial(sets, lite);
+      const fade = createBuildingFadeMaterials(material);
+      // A texture refresh (buildings layer update) must keep the pairing as well.
+      for (const side of [material, fade.appear, fade.leave]) {
+        applyBuildingTextures(side, uniforms, sets);
+      }
+      for (const side of [fade.appear, fade.leave]) {
+        expect(side.defines).toEqual(material.defines);
+        expect(side.defines).not.toBe(material.defines);
+        expect(side.normalMap).toBe(material.normalMap);
+        // The shader reads normalMap unless SEC_FACADE_LITE is set; three declares it only
+        // with a normal map on the material.
+        expect('SEC_FACADE_LITE' in (side.defines ?? {})).toBe(side.normalMap === null);
+      }
+      expect('SEC_FACADE_LITE' in (material.defines ?? {})).toBe(lite);
+      material.dispose();
+      fade.appear.dispose();
+      fade.leave.dispose();
+    }
   });
 });
 

@@ -562,7 +562,9 @@ Shader helpers: `render/noise.glsl.ts` (hash, noise, fbm, triplanar), `render/sh
 - `?debug=1` shows FPS, altitude and speed in the HUD (also a switch in the menu).
 - `?mesh=0` leaves the mesh gameplay out: no scene object, no key listener, no HUD part.
 - `?intro=1` forces the intro, `?intro=0` never plays it, `?introgate=0` skips its start screen,
-  `?audio=0` starts it muted. `photo`, `layers`, `hud`, `world`, `time` and WebDriver skip it.
+  `?audio=0` starts it muted (and the theme stays off). `photo`, `layers`, `hud`, `world`,
+  `time` and WebDriver skip it.
+- `?theme=local` plays the theme from the local copy only, never the Wavlake stream.
 
 ## HUD and menu (`src/ui`)
 
@@ -598,6 +600,21 @@ and toast and the warnings use the same tokens.
   `public/licenses/icons.txt`. The packages are not dependencies: no icon font, no CDN, about
   8 kB in the bundle. The comic drawings of the lock-in (`lockin/art.ts`, item glyphs in
   `lockin/view.ts`) are scene art and stay their own.
+- **How-to cards** (`ui/howto.ts`, texts in `ui/howto.data.ts`, state in `ui/howto-state.ts`,
+  pictures in `ui/howto-diagrams.ts`; Felix, 2026-11-26: "We must explain all games first."):
+  before the first play of each game one card: goal sentence, three numbered steps with key
+  caps, a tiny looping picture of the idea. Enter, Space, E or "Got it" plays on; K ("Skip,
+  OG") turns every card off; Esc closes (counts as seen). The card's key listener registers
+  when the module loads, so it runs before every game's and owns the keys while open; the
+  world pauses like under the menu. Table tennis and the lock-in: E opens the card, the card
+  replays that E to the game (`game.ts`). The antenna game: the card waits for a few steps
+  and a quiet story beat, "Got it" starts the guided first run (`mesh/tutorial.ts`). The intro:
+  at the start of a wired play shot (`cinematic/engine/howto-gate.ts`) the card freezes the
+  film clock until it closes. Stored in `secsim.howto.v1`; `?howto=0` turns cards off for
+  automation. Entries with `wired: false` (STACK!, SEAL!, Bench Day) are data until their
+  rounds wire them. The menu's **Games** tab lists every game and reopens its card inline
+  (never marks it seen), turns cards on or off, resets them, and restarts the guided run. The
+  Controls tab builds each game's group from the same `controls` data.
 - **Attribution**: the play screen keeps the small "© OpenStreetMap contributors" chip (ODbL
   asks for a visible notice wherever the map shows); a click opens Credits, which holds the
   full line of `meta.sources`, the link to openstreetmap.org/copyright and `credits.json`.
@@ -673,9 +690,9 @@ minigames sit in their places; the handover is a cut inside the same look.
   insets). Quote slots and lines whose slot is filled show their source below their words
   (`lineCredit` in `script/text.ts`), also on signs, holds and zine pages; a line with `yieldsTo`
   gives way once its slot is filled.
-- Minigames (`minigames/`, INTRO.md section 5): DECLINE! (`mg1`), PACK! (`mg2`), STACK!
-  (`mg3`), SEAL! (`mg4`), CATCH! (`mg5`), each a pure rules module (`<game>.ts`: `init`, `step`
-  on capped frame time with plain inputs, `done`, `finish` along the automatic path, `result`,
+- Minigames (`minigames/`, INTRO.md section 5): DECLINE! (`mg1`), STACK! (`mg3`), SEAL!
+  (`mg4`), CATCH! (`mg5`); PACK! is an animation of the packing set in `s10`, no game. Each
+  a pure rules module (`<game>.ts`: `init`, `step` on capped frame time with plain inputs, `done`, `finish` along the automatic path, `result`,
   `defaultResult`, the byGame `lines`; tested in Node) and a DOM view (`<game>-view.ts`, ink as
   inline SVG, words from `lines.ts`). A play shot (`kind: 'play'`, `minigame.role`) runs its
   game in `session.ts` (pre-roll without input, play, done) and the frame (`frame.ts`) routes
@@ -709,7 +726,8 @@ minigames sit in their places; the handover is a cut inside the same look.
   (`scenes/office/layout.ts`; a camera per panel, no fallback camera), with the Grey Gentlemen
   as procedural silhouettes (`office/grey.ts`), the v2 props (`office/props.ts`) and the DOM
   pages of the field guide and the zine cover (`office/pages.ts`). `packing` poses by shot id
-  and gives the inner corners of the suitcase (`CASE_A`, `CASE_B`) for PACK!'s grid. `cabin`
+  (PACK! runs on the clock `PACK_TIMES` of `packing/layout.ts`) and gives the inner corners of
+  the suitcase (`CASE_A`, `CASE_B`) for the drain of `t10`. `cabin`
   poses light, plates and crowd by storyboard number and films every v2 page by shot and panel
   (`CABIN_PANEL_CAMERA`): the gate with a paler Grey Gentleman in 2C (`office/grey.ts`, fading
   with the declined cards, an outline in the crosswind, then only his bowler on the seat), the
@@ -727,10 +745,11 @@ minigames sit in their places; the handover is a cut inside the same look.
   the drawing's own coordinates (`pages.ts`), and a viewer for later (`viewer.ts`, opened by
   `__secsim.intro.zine()`). Drawn insets of the comic (`art/insets.ts`): the ship in the
   magnifier, the brochure and the safety card, the socks, the sign and the
-  ring, the phone, the doors that tear the page.
-- Sound: one-shots per shot (`sfx`), beds per set (`ambience`) and a placeholder music cue
-  (`music`: `INTRO_ISLAND` plays the office tick as the hi-hat of a slow beat from the window
-  of `s14` to the end), all procedural in `engine/audio.ts`.
+  seal stone, the phone, the doors that tear the page.
+- Sound: one-shots per shot (`sfx`) and beds per set (`ambience`), procedural in
+  `engine/audio.ts`, played into the theme's context. The score is the game's theme
+  (`score.ts` cues, `engine/score.ts` logic, `docs/INTRO.md` 6.8); only without a playable
+  theme the placeholder cue `INTRO_ISLAND` (the office tick as hi-hat) plays as before.
 - Island switch (`scenes/approach/island.ts`, Felix 2026-11-20): up to shot 15 the backdrop shows
   the real island; from shot 16 (a cabin shot in the base turn, studio stage; the world draws
   only the prewarm of `s17` behind it, as on the zine cover `z0`) it shows the collage, and
@@ -766,10 +785,18 @@ than the table edge gets E before the table tennis table does.
 Data in `data.ts` (objectives, beats, ride lines, items); pure chain, beat and door maths in
 `logic.ts`; `director.ts` runs the flow through ports (NPCs, HUD, beacon, door, labels,
 storage) and is tested in node; `index.ts` wires it into the game (`game.story`). Progress is
-kept in `localStorage` `secsim.story.v1`; a start without the intro resumes at
-`go-to-cowork` or `play-match`. The intro handover calls `story.arrival` (beginRide,
-beginPlay, hint, say, standGigi). Another system ends an objective with
-`game.story.complete(id)`; the end of a table tennis match ends "Play a match".
+kept in `localStorage` `secsim.story.v1`. The chain (docs/FIRST-HOUR.md): ride to the flat,
+move-in (the scooter stays parked), go to the cowork (P: taxi), "Beat Pablo once", Mapsky's
+pitch, the lock-in, free time. Free time has no next and no target, so the chip is never
+empty; an old `done` resumes there, and every objective after the ride resumes. Another
+system ends an objective with `game.story.complete(id)`: a won welcome match ends
+`play-match`; `syncStory` in game.ts (a flow hook) ends `play-match`, `hear-pitch` and
+`lock-in` from the shelf and the talk save, also after a reload. Space skips the rest of a
+beat (`skipBeat`: actions run, lines are dropped). Guardrails (`GUARD`, `stepGuard`): a
+companion line once the goal is 250 m further than at the start of the objective, the camera
+turns to the goal after 2 s without look input, and beyond 600 m or a scooter stuck 6 s
+under throttle the prompt offers "Backspace: back on track" (60 m before the goal, facing it).
+The intro handover calls `story.arrival` (beginRide, beginPlay, hint, say, standGigi).
 Beat steps carry `look` (gigi, brainorb, franchovy, pablo, door, or free): the director keeps the
 subject, `storyShot` in `logic.ts` turns it into a pose (figures in a three-quarter view from
 the player's side, the flatmates and the door from the street) and the camera rig shows it.
@@ -778,6 +805,113 @@ backed off until both fit (`SHOT.pair*`). A look comes before a figure's first l
 until its last line is over; `tests/story-camera.test.ts` checks that every speaking figure,
 and the player beside Gigi or Pablo, is in frame. While a beat plays the prompt line shows no
 talk hint (`story.talkHint`) and the talk key does nothing (`canTalk` of the NPC system).
+
+## Navigation (`src/navigation`)
+
+Felix, 2026-11-26: on the scooter in the Old Town the player got lost. The active objective
+gets a route along the real streets, a guide in the world, the next turn in the goal chip,
+and Gigi in the trailer calls the turns.
+
+- `graph.ts`: every vertex of `roads.json` is a node (OSM ways meet in shared vertices, merged
+  within 5 cm). Two modes with a cost factor per metre by highway kind (`KIND_COST`): `ride`
+  (streets; pedestrian zones only at 2.2x, no footways, paths or steps; `oneway` respected) and
+  `foot` (everything, the expressway at 3x). Tunnels are closed in both (the heightfield has no
+  holes). Adjacency is built for both modes at load as compressed rows; a 32 m grid of segments
+  snaps. `mainNetwork(mode)` marks the largest connected network, so snapping can skip small
+  islands (a mapped courtyard). `penaliseRide` adds metres to the scooter cost of single streets.
+- `route.ts`: A* from the player to the goal, both snapped to the nearest open road within 60
+  m, the route ending with a straight leg to the goal itself. The goal tries up to six streets
+  within 25 m more than the nearest (each extra metre costs 2 m of route), so a one-way leading
+  away does not force a detour round the block. No route: try again snapped to the main network
+  only, and on the scooter ignoring one-way marks (`ignoresOneway`) as the last try. On the
+  scooter, leaving the snapped road backwards (also riding to the next junction and straight
+  back) costs a U-turn of 70 m plus 7 m per m/s, so at speed a reroute goes on where it can.
+  The search arrays are reused (generation stamps), no garbage per reroute. Manoeuvres are junctions (3 or more streets) where the route turns more than
+  35 degrees, measured 12 m before and after (slight under 60, sharp from 135), merged within 14
+  m, plus the arrival; each knows the street it turns into. Bay world, airport handover to the
+  flat: 2.5 km, built in about 100 ms, searched in under 60 ms.
+- `navigator.ts`: follows the player along the route (nearest stretch from the last progress,
+  90 m ahead), reroutes after 1.2 s more than 16 m off on the scooter (10 m on foot) or at once
+  beyond 45 m, at most every 2.5 s; a reroute within 40 m of a manoeuvre is a missed turn.
+  Turn calls come 7 s ahead, within 60 to 120 m (two turns within 45 m together); riding
+  against the route over 2.5 m/s for 2.2 s is the wrong way; the last 45 m are the arrival.
+  A route that starts behind the scooter, or riding the wrong way, sets `turnAround` (event
+  `turn-around`, chip "Turn around") until the scooter faces the route again; no turn calls
+  meanwhile, and riding on is a recalc, not another missed turn. `version` counts the routes;
+  `replan()` plans again quietly (`route` reason `better`).
+- `guide.ts`: a chevron 10 m ahead along the route (5 m on foot; on the scooter up to 5 m more
+  with speed), 1.7 m up, pointing at the route 7 m beyond itself, tilted towards the camera
+  (`chevronPose`). It leans into the next turn from 30 m (or 2.6 s at speed) before the corner,
+  so a turn reads at 60 km/h; it never floats within 5 m of the rider or behind him; when
+  turning around it floats ahead of the scooter and points back, and the line is off; and a route line on the road from 3 to 60 m
+  ahead (2 m samples, 1.2 m wide, lifted 0.22 m, fading at both ends) with a generated chevron
+  texture. Unlit and not tone mapped, so it reads the same by day and night; depth-tested, no
+  shadows, two draw calls; the line is rewritten at most 15 times a second (about 30
+  `groundBelow` rays each). Both meshes stay in the scene with an empty draw range when off, so
+  their programs link in the warm-up. The menu's Settings switch the line off
+  (`secsim.nav.routeLine.v1`); the chevron stays.
+- `voice.ts` and `lines.data.ts`: every word (Felix edits there). Turn calls name a landmark at
+  the junction first (world places within 90 m, OSM features such as churches within 45 m),
+  else the street, else plainly; event lines for missed turns, the wrong way, reroutes and the
+  arrival (goal-specific first). Lines never repeat twice in a row and unused ones come first.
+  One queue for the subtitle box: calls (3) and events (2) cut what shows; story ride lines
+  (1.5) and banter (1) wait. A turn call lets a running exchange finish while the turn is more
+  than 45 m and 4 s away, then says the distance as it is then; an urgent call cuts the
+  exchange, and a cut question takes its answer along. Once Gigi's line shows the builder
+  answers within 1.5 s or not at all. Every route line carries
+  a check: a call, miss, wrong-way or recalc line about an old route is dropped, events go stale
+  after 3 s. A landmark is named at most twice a ride and not within three calls; a line with
+  `kinds` only fits those turns ("Left means left" after a missed left). Banter: every 20 to 30 s of riding an exchange,
+  Gigi first and the builder (`YOU`) answering, never twice on one ride, and only when no turn
+  call is due before it ends (time to the call at the recent peak speed, at least 9 m/s), and
+  only while the scooter really goes somewhere (forward, 14 m in the last 4 s). The stage of the banter grows with the rides done with Gigi
+  (`secsim.nav.rides.v1`, `VOICE.stageByRide`): the newbie gets a little less noob. Gigi talks
+  only from the trailer hitched behind the ridden scooter; on foot the guide stays and he is
+  quiet.
+- Props on the route: every new scooter route has its streets probed for props on the centre
+  line (`PhysicsWorld.blockedAt`, a 0.5 m ball 0.65 m over the terrain every 2.5 m, none within
+  2 m of a junction; cafe sets, parked vehicles, bins, stalls, walls and buildings count, the
+  ground the scooter rides on does not),
+  120 queries a frame, each street once. A blocked street costs 400 m more on the scooter and the route
+  is planned again round it where it can.
+- `index.ts` wires it: the game passes the objective (`story.objective()` now carries `id` and
+  `label`), the HUD chip gets the route length left, the next manoeuvre ("Left in 80 m") and a
+  needle that points along the route (`aim`, 25 m ahead). The story's own ride lines go through
+  the same queue (`rideVoice`); they wait while a turn is within 160 m or the trailer is
+  unhitched. Debug: `__secsim.nav.state()`, `nav.path(step)`,
+  `nav.routeLine(on?)`, `nav.rides(n)`.
+## Taxi (`src/taxi`)
+
+Fast travel between places the player knows (docs/FIRST-HOUR.md 4.5). `data.ts` holds the
+tunables and lines, `logic.ts` the pure parts (destination list: the goal first, known places
+nearest first, home last; the save; the ride as a state machine), `model.ts` the taxi built in
+code (about 300 triangles, vertex colours, one geometry; the parked taxis at the two ranks are
+one InstancedMesh), `view.ts` the picker and the black of the cut. P anywhere or E at a rank
+sign (by the flat and the cowork) opens the picker; the taxi pulls up on the nearest taxi road
+within 40 m, the cut lasts 2.6 s (Space skips), the player steps out at the destination's
+arrival point facing it, the clock moves 15 minutes. No ride on the scooter, none before the
+flat. Places become known within 35 m of their arrival point (`secsim.taxi.v1`). Debug:
+`__secsim.taxi`.
+
+### Navigation and the short start together (integration round, 2026-11-27)
+
+- One goal chip: the story objective with the route's distance left, next manoeuvre and
+  street-following needle. The Bay channel chip and feed show once the radio is won; the
+  antenna game's card, guided run and keys wait for free time (after the lock-in), then its
+  guided step takes the chip.
+- No route while the intro stages the scooter, and no "turn round" line in the first 1.5 s
+  after Gigi boards (`SETTLE_S`): the handover pose settles over a frame or two.
+- One subtitle queue: Gigi's turn calls, his banter, the story's ride lines (`rideVoice`) and the
+  guard's leash lines (`guardVoice`, priority 1.6, on foot too) all go through the navigation's
+  voice queue. A leash line is dropped when Gigi has just said "turn round" or "wrong way".
+- The guard's leash keeps the straight line (a replan that avoids a U-turn on the spot makes
+  the route longer without the player going anywhere). "Back on track" lands on the route 60 m
+  short of the goal (`navigation.pointBefore`), facing along it; after it and after a taxi drop
+  `navigation.jumped()` plans afresh quietly, so the reroute does not call a missed turn.
+- The taxi pulls up and drives off along the scooter streets (`findRoute`, `pathEnd` and
+  `pathStart` in `src/taxi/logic.ts`); without a usable route it keeps the straight segment.
+- How-to cards still gate the table (the welcome match too), never during a story beat.
+- The welcome match is played to 3, win by 2 (Felix, 2026-11-27).
 
 ## Minigames and collectibles (`src/minigames`, `src/collectibles`)
 
@@ -819,3 +953,20 @@ capture-phase key listener that swallows every key but modifier combinations, th
 `secsim.lockin.v1` (the action log, replayed), the brew (node collectible, `setTime(14)`) and
 the BBQ (`setTime(18.5)`). `tests/lockin.test.ts` searches every state breadth first and checks
 that each can still finish alone.
+
+## Music (`src/audio`)
+
+The game's theme, "WEBFIVEFOURTHREETWOONE" by Zazawowow (`theme.data.ts`: URLs, levels, fades,
+the radio). `theme.ts` is one player for the whole game, created in `main.ts` and shared by the
+intro and the game: an `<audio crossorigin="anonymous">` element streamed from Wavlake through
+the OP3 counter (the local copy below the asset base only when the stream fails or times out),
+into WebAudio (stream trim, low-pass, level, duck, music volume, a bus the intro's procedural
+sounds share). Nothing loads before the first key or click. Places claim the music by priority:
+the intro (`cinematic/score.ts`), the pause menu (quiet), the scooter radio. `radio.ts` is WEB5
+FM: on while riding, `V` toggles it (remembered), off air with a DJ line between plays (a new
+stream play counts for the artist), 20 s of quiet after the intro hands over on the scooter, no
+music on foot. Speech (story subtitles, NPC bubbles, fresh mesh feed lines) ducks it; mesh
+sounds dip it (they ask the mute switch just before playing); table tennis and the lock-in hold
+it down. Settings: Music on or off and its volume (`secsim.music.on.v1`,
+`secsim.music.volume.v1`), separate from the sound effects switch. Debug:
+`window.__secsimTheme.debug()`, `__secsim.intro.musicLog()`.

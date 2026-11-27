@@ -326,6 +326,9 @@ float secCoastal = smoothstep(30.0, 8.0, secH + (secMid - 0.5) * 14.0);
 secM[SEC_L_COAST] = secRock * secCoastal;
 secM[SEC_L_BASALT] = secRock - secM[SEC_L_COAST];
 float secRockW = secRock;
+float secBeach = smoothstep(0.02, 0.80, texture2D(secSplatC,secUv).b);
+for (int i=0; i<SEC_N; i++) secM[i] *= 1.0-secBeach;
+secM[SEC_L_PEBBLE] += secBeach;
 float secPavedW = secM[SEC_L_PAVED] + secM[SEC_L_SETTS] + secM[SEC_L_CALCADA];
 
 vec3 secAlb = vec3(0.0);
@@ -517,6 +520,33 @@ if (secBay.z > 0.0) {
     BdGround secBd = bdGround(secP, secN, secFoot, 0.0);
     secAlb = mix(secAlb, secBd.colour, secToBd * 0.92);
   }
+}
+// Volcanic cobbles dry to graphite; the wave-washed band stays cooler and darker.
+if (secBeach > 0.002) {
+  vec2 stones = secXZ * vec2(6.8, 8.2);
+  vec2 baseCell = floor(stones), local = fract(stones);
+  float relief = 0.0;
+  float charcoal = 0.021 + 0.017 * secFine;
+  for (int j=-1; j<=1; j++) for (int i=-1; i<=1; i++) {
+    vec2 offset = vec2(float(i),float(j)), cell = baseCell + offset;
+    float grain = secNoise2(cell * 5.17 + 31.0);
+    float turn = 3.14 * secNoise2(cell * 3.31);
+    vec2 delta = local - offset - vec2(0.30 + 0.37*grain,
+      0.34 + 0.32*secNoise2(cell*4.7+8.0));
+    delta.x -= (mod(cell.y,2.0)-0.5)*0.25;
+    vec2 stone = mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*delta
+      / vec2(0.51+0.15*grain, 0.41+0.12*secNoise2(cell*2.7));
+    float dome = sqrt(max(0.0,1.0-dot(stone,stone)));
+    if (dome > relief) {
+      relief = dome;
+      float lit = clamp(dome*0.80 - 0.34*delta.x - 0.39*delta.y,0.0,1.0);
+      charcoal = (0.024 + 0.054*grain + 0.025*grain*grain) * (0.34+0.88*lit);
+    }
+  }
+  charcoal=mix(charcoal,0.044,smoothstep(0.025,0.16,secFoot));
+  float dry=smoothstep(0.15,1.65,secH);
+  secAlb=mix(secAlb,vec3(0.97,1.0,1.025)*charcoal*mix(0.52,1.0,dry),secBeach);
+  secRough=mix(secRough,mix(0.35,0.86,dry),secBeach);
 }
 diffuseColor.rgb = secAlb;
 `;

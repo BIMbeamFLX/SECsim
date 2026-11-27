@@ -14,10 +14,12 @@ import {
   SpriteMaterial,
   TorusGeometry,
 } from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { createBeamMesh } from '../../../render/beam';
 import type { Rng } from '../../../util/random';
 import { BITCOIN_ORANGE } from '../../../vehicles/logo';
 import type { Kit } from './kit';
+import { mergeStaticMeshes } from './merge';
 
 /** Hard-shell suitcase held shut with tape; origin at the bottom centre, +z is the front. */
 export interface Suitcase {
@@ -38,18 +40,34 @@ export function createSuitcase(kit: Kit): Suitcase {
   const dark = kit.material({ color: 0x1d1f22, roughness: 0.6 });
   const tape = kit.material({ color: 0xa9adb2, roughness: 0.75, metalness: 0.25 });
   const wheelY = 0.035;
-  kit.mesh(object, new BoxGeometry(width, height - wheelY, depth), shell, 0,
-    wheelY + (height - wheelY) / 2, 0);
+  const bodyH = height - wheelY;
+  const midY = wheelY + bodyH / 2;
+  // Moulded shell: rounded edges, two halves with a zip seam, raised ribs and corner caps.
+  kit.mesh(object, new RoundedBoxGeometry(width, bodyH, depth, 3, 0.045), shell, 0, midY, 0);
   for (const x of [-0.12, 0, 0.12]) {
-    kit.mesh(object, new BoxGeometry(0.02, height - 0.12, depth + 0.006), shell, x,
-      wheelY + (height - wheelY) / 2, 0);
+    for (const z of [-1, 1]) {
+      kit.mesh(object, new RoundedBoxGeometry(0.03, bodyH - 0.1, 0.012, 2, 0.005), shell, x,
+        midY, z * (depth / 2 + 0.002));
+    }
   }
-  kit.mesh(object, new BoxGeometry(width + 0.006, 0.02, depth + 0.006), dark, 0,
-    wheelY + (height - wheelY) / 2, 0);
+  kit.mesh(object, new RoundedBoxGeometry(width + 0.006, 0.018, depth + 0.006, 2, 0.008), dark,
+    0, midY, 0);
+  for (const x of [-1, 1]) {
+    for (const y of [wheelY + 0.03, height - 0.03]) {
+      for (const z of [-1, 1]) {
+        kit.mesh(object, new RoundedBoxGeometry(0.07, 0.07, 0.07, 2, 0.022), dark,
+          x * (width / 2 - 0.025), y, z * (depth / 2 - 0.025));
+      }
+    }
+  }
+  // Spinner wheels in their housings, a carry handle on top.
   for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
-    kit.mesh(object, new CylinderGeometry(0.025, 0.025, 0.02, 10).rotateZ(Math.PI / 2), dark,
+    kit.mesh(object, new CylinderGeometry(0.025, 0.025, 0.02, 14).rotateZ(Math.PI / 2), dark,
       x * (width / 2 - 0.04), wheelY - 0.01, z * (depth / 2 - 0.04));
+    kit.mesh(object, new RoundedBoxGeometry(0.05, 0.03, 0.05, 2, 0.01), dark,
+      x * (width / 2 - 0.04), wheelY + 0.012, z * (depth / 2 - 0.04));
   }
+  kit.mesh(object, new TorusGeometry(0.06, 0.012, 6, 14, Math.PI), dark, 0, height + 0.002, 0);
   // Tape: two bands around the waist, one over the top, wrinkled ends.
   for (const y of [0.24, 0.47]) {
     kit.mesh(object, new BoxGeometry(width + 0.012, 0.05, depth + 0.012), tape, 0, y, 0)
@@ -68,6 +86,9 @@ export function createSuitcase(kit: Kit): Suitcase {
     kit.mesh(handle, new CylinderGeometry(0.008, 0.008, 0.5, 6), dark, x, -0.22, 0);
   }
   kit.mesh(handle, new BoxGeometry(0.3, 0.03, 0.03), dark, 0, 0.03, 0);
+  // One draw call per material for the shell, caps and wheels; the handle slides.
+  handle.userData.keep = true;
+  mergeStaticMeshes(object, (geometry) => kit.track(geometry));
   return {
     object,
     setHandle(out: number): void {

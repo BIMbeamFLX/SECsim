@@ -11,7 +11,7 @@ balloons, sound words, paper or the comic pass, section 13.2 says what is on scr
 
 Status 2026-11-22. Script and shot list of the opening cinematic, version 2 (v1: 2:45, 27 shots,
 no lessons; see the git history of this file). All three sections of the build are done: the
-comic toolkit and the office act (A), the five minigames (B), the gate, the zine, the flight, the
+comic toolkit and the office act (A), the minigames (B; PACK! an animation since 2026-11-26), the gate, the zine, the flight, the
 touchdown, the pickup and the dissolve into the game (C), and the fixes of the two juries
 (section 13.1); section 13 lists what was built and where it differs from this script. Briefs by Felix in `CLAUDE.md` ("Opening as a
 cinematic", "Intro v2", "Learning is optional", "Principle over protocol", "Satire", "Vibe")
@@ -53,11 +53,11 @@ headless, ANGLE d3d11, 1280×720, preview build 9a62678 on :5231) is cited as fr
    after its timeout and never fails hard. Nothing the game needs later exists only in the intro:
    the zine stays readable after the intro (section 7), the player's seal is a throwaway glyph
    the game makes anyway, the Demo Day rule also comes from Pablo (`objectives/data.ts:143`).
-5. **Interaction.** One prompt (the phone's "I'm in") and five minigames. Mouse and `Enter`
+5. **Interaction.** One prompt (the phone's "I'm in") and four minigames (PACK! is animated). Mouse and `Enter`
    only; `Space` is never taken by a minigame (it is the skip hold). Touch comes later.
 6. **Humour hits the situation, never the player.** Nobody corrects the player's words, nobody
-   laughs at a newcomer. The OG neighbour corrects himself (the b-word jar). The cohort laughs
-   at itself (cables, laptops, AI agents, web 5), never at outsiders or real conditions of real
+   laughs at a newcomer. The cohort laughs
+   at itself (cables, laptops, AI agents, web5), never at outsiders or real conditions of real
    people; the words "autistic" and "psychosis" never appear, the behaviour shows instead.
 7. **A comic in the office, the game's subtitle box after it.** Chapter 1: speech balloons
    anchored at the speakers, thought balloons, jagged PA balloons for announcements, caption
@@ -88,7 +88,7 @@ headless, ANGLE d3d11, 1280×720, preview build 9a62678 on :5231) is cited as fr
 11. **Words.** "Timechain", never "blockchain"; Bitcoin is never "crypto", and no intro text
     contains the letters "crypto" at all (the test checks substrings). No NIP or BOLT numbers,
     no field names, no hex. "npub" and "Timechain" are translated where they first appear
-    (`s08b`, `mg3`). Everything in the game and in this file is English.
+    (`s08b`). Everything in the game and in this file is English.
 12. **Real people.** Only Gigi appears (opt-in on Street of SEC); all his lines are fiction and
     need his release. Pablo and Jin do not appear. No real person as a figure or likeness: no
     Satoshi, no cypherpunk founder, no author of Nostr. The zine names documents and years
@@ -102,7 +102,7 @@ headless, ANGLE d3d11, 1280×720, preview build 9a62678 on :5231) is cited as fr
     style; nothing from the 2025 film.
 14. **Satire and brands.** Invented names only: the Time-Savings Bank (never abbreviated "TSB",
     no logo), "Time Futures" without a ticker. No real company, bank, token, airline or logo. The
-    plane keeps its invented tail mark; the scooter is "the orange Bitcoin scooter". "web 5" is
+    plane keeps its invented tail mark; the scooter is "the orange Bitcoin scooter". "web5" is
     the cohort's joke, lowercase, never a product.
 15. **No violence, no flying, nothing from week 6.** The player is a passenger in a cutscene and
     never flies. No submarine, no balloons (not even orange party balloons), no tycoon. The
@@ -127,8 +127,8 @@ headless, ANGLE d3d11, 1280×720, preview build 9a62678 on :5231) is cited as fr
 | Act | Chapters | Starts (max timeline) | Ends on the question |
 | --- | --- | --- | --- |
 | 1 Grey | 1 FLOOR 4 | 0:00 | "No name. Just a seal. Who sent it?" (`s09c`) |
-| 2 Departure | 2 PACKING, 3 THE GATE, 4 SEAT 4A, 5 APPROACH | 1:36 (2), 1:52 (3), 2:58 (4), 4:11 (5) | "Is that a pirate ship?" / "Ours." (`s15`) |
-| 3 Arrival | 6 TOUCHDOWN, 7 PICKUP | 4:30 (6), 4:58 (7) | Into the game: the antennas, Friday's Demo Day, the ship, the sender (`s25c` to `s27`) |
+| 2 Departure | 2 PACKING, 3 THE GATE, 4 SEAT 4A, 5 APPROACH | 1:48 (2), 1:56 (3), 3:30 (4), 4:47 (5) | "Is that a pirate ship?" / "Ours." (`s15`) |
+| 3 Arrival | 6 TOUCHDOWN, 7 PICKUP | 5:06 (6), 5:34 (7) | Into the game: the antennas, Friday's Demo Day, the ship, the sender (`s25c` to `s27`) |
 
 1. **Grey.** A riddle on black paper: something everyone has, nobody can make more of, and someone
    is stealing. Floor 4 is Branch 384 of the Time-Savings Bank. At 09:00 three Grey Gentlemen
@@ -138,15 +138,14 @@ headless, ANGLE d3d11, 1280×720, preview build 9a62678 on :5231) is cited as fr
    note from an unknown npub, sealed but nameless. "I'm in." The printer pushes out a zine with
    the same seal. The badge is switched off, the lift doors close, and the zine's back cover is
    a field guide: the Grey Gentlemen are habits, not people.
-2. **Departure.** Packing (PACK): fourteen cables, two laptops, a bat marked MANDATORY, an antenna
-   FOR LATER; the keys stay in the pocket. At the gate the plane waits "for permission to
+2. **Departure.** Packing (PACK!, a few seconds of animation): one laptop, fourteen cables, a
+   second laptop, a bat marked MANDATORY, an antenna FOR LATER; the player sits on the lid. At the gate the plane waits "for permission to
    leave". A returning alumnus drops into seat 4B ("gm!"), got the same note, and reads the
    zine with the player: "PEOPLE WHO DIDN'T ASK" (1992, 1993, closed middlemen, Halloween 2008,
-   2020). Permission comes; "Cute." Above the clouds colour returns. Biscuits teach the
-   Timechain (STACK), a die and a signet ring teach Nostr (SEAL); a napkin "gm" reaches the
+   2020). Permission comes; "Cute." Above the clouds colour returns. A die and a seal stone teach Nostr (SEAL); a napkin "gm" reaches the
    cockpit although one route refuses it and one forges it. The shade opens on the Atlantic and
    Madeira in full colour. A pirate ship in the harbour? "Ours."
-3. **Arrival.** Crosswind; the tower holds; the last Grey Gentleman is an outline. Touchdown,
+3. **Arrival.** Crosswind; the cups lean; the last Grey Gentleman is an outline. Touchdown,
    applause, a bowler on an empty seat. "See you on deck." The orange suitcase comes last, a
    bowler circles the belt, unclaimed. The doors open into warm light. Gigi holds a sign with
    the player's seal: he got the gm from the plane. Key toss (CATCH), the coast road, an
@@ -159,22 +158,22 @@ headless, ANGLE d3d11, 1280×720, preview build 9a62678 on :5231) is cited as fr
 
 | Motif | Act 1 Grey | Act 2 Departure | Act 3 Arrival |
 | --- | --- | --- | --- |
-| Time and the clock | Riddle (`c00`); 08:59 → 09:00 TICK (`s03`); invitations eat half-hours (`mg1`); 17:00 (`s09`) | A clock ticks in the flat (`s10`); every biscuit lands with the office TICK pitched up, "TICK. TOCK. NEXT BLOCK." (`mg3`); "Local time: yours." and the tick as hi-hat (`s14`) | "Madeira, 17:30. Nobody asks about the 5 pm." (`s21`); key fob is a watch without hands (`mg5r`); Q1 answers the riddle (`s26`) |
+| Time and the clock | Riddle (`c00`); 08:59 → 09:00 TICK (`s03`); invitations eat half-hours (`mg1`); 17:00 (`s09`) | A clock ticks in the flat (`s10`); every biscuit lands on the beat with the office TICK pitched up, "TICK. TOCK. NEXT BLOCK." (`mg3`); "Local time: yours." and the tick as hi-hat (`s14`) | "Madeira, 17:30. Nobody asks about the 5 pm." (`s21`); key fob is a watch without hands (`mg5r`); Q1 answers the riddle (`s26`) |
 | Orange as your own time | Only colour: phone glow, hour flowers, the seal (`s07`, `s08`) | Orange suitcase (`s10`), tail mark (`s12`), tin "21,000,000 · EVER" (`s13`) | Orange suitcase on the belt (`s20`), orange scooter (`s22`), the seal on the phone (`s26b`) |
 | The unknown seal (npub) | Note "unknown npub", "Sender: unknown. Seal: genuine." (`s08`, `s08b`); same seal on the zine (`s09c`) | "Unknown npub? Me too." (`s11b`); zine cover seal; the player rolls a seal of their own (`mg4`) | Gigi's sign shows the player's seal (`s22`); "Same seal. No name." (`s26b`) |
-| Keys | "BADGE 384 · DEACTIVATED" (`s09`) | Keys stay out of the suitcase: "Some things you don't check in." (`mg2`); "Not your keys, not your cookies." (`s14a`); "Nobody issued it." (`mg4`) | The scooter key caught by yourself (`mg5`) |
+| Keys | "BADGE 384 · DEACTIVATED" (`s09`) | "Not your keys, not your cookies." (`s14a`); "Nobody issued it." (`mg4`) | The scooter key caught by yourself (`mg5`) |
 | The Grey Gentlemen fade | Haze (`s02`), three in the lift (`s03`), ledger (`s05`), paler with every decline (`mg1`, `s09`) | Paler in seat 2C (`s11`); their bank napkin flicked away (`mg4`) | An outline (`s16`); bowler and cigar on the seat (`s19`); a bowler on the belt: "Unclaimed." (`s20`) |
 | Pizza (printed money) | 64 see-through slices (`s05c`) | "Printing money bakes no pizza. It just cuts your slice thinner." (`s13`) | — |
 | Permission | — | "We're waiting for permission to leave." → "Permission? Ha. Story time." (`s11c`) → "PEOPLE WHO DIDN'T ASK" → "Good news: we have permission." "Cute." (`s12`) | — |
 | Boats and the ship | — | "One bridge can be closed. A thousand boats can't." (Z3); "Is that a pirate ship?" "Ours." (`s15`) | "See you on deck." (`s19b`); "One pirate ship." (`s26b`) |
-| Antenna | — | "FOR LATER" leans by the door (`mg2`) | Gigi's crate "FOR LATER" (`s22`); "Antennas are for later." (`s23`); "That one was for much later." (`s25c`) |
-| Cables and laptops | "Bring a laptop and an opinion." (`s08`) | "Bring a laptop, it said. One laptop." (`s10`); 14 cables, a second laptop (`mg2`) | Cable tail on the suitcase (`s20`); "Fourteen cables? You'll fit right in." and "Friday is Demo Day. Ship something." (`s23`) |
+| Antenna | — | "FOR LATER" goes in last, corner to corner (`s10`) | Gigi's crate "FOR LATER" (`s22`); "Antennas are for later." (`s23`); "That one was for much later." (`s25c`) |
+| Cables and laptops | "Bring a laptop and an opinion." (`s08`) | One laptop, then 14 cables and a second laptop (`s10`) | Cable tail on the suitcase (`s20`); "Fourteen cables? You'll fit right in." and "Friday is Demo Day. Ship something." (`s23`) |
 | gm | — | Learnt: "gm!" "It's 4 pm." "gm is a state of mind." (`s11b`); sealed and sent (`mg4`); "Cockpit says gm, row four." (`mg4r`) | Received by Gigi (`s22`); "gm" from the same seal (`s26b`) |
 | Arguing | — | "1992: a mailing list. Codes, privacy, arguing." (Z1) | "Last one in. The others are already arguing." (`s25b`) |
 | Cold to warm | Scarf, cold draught, grey haze (`s03`, `s05b`) | Rain at the gate, sun above the clouds (`s11`, `s12`) | Heat shimmer and palms at the doors (`s21`) |
 | Doors | Lift doors close into black (`s09`) | — | Terminal doors tear the panel open into light (`s21`) |
 | Round shapes | The clock (`s03`) | The cabin window as a round panel (`s14`) | The round bay (`s26`) |
-| Sound chain | TICK; printer KA-CHUNK (`s08b`); BZZZT (`s07`) | Lid KA-CHUNK (`mg2r`); seal KA-THUNK (`mg4`); TOK per biscuit (`mg3`) | Key SNAP (`mg5`); BZZZT again (`s26b`); engine VRRRM (`s25a`) |
+| Sound chain | TICK; printer KA-CHUNK (`s08b`); BZZZT (`s07`) | Lid KA-CHUNK (`s10`); seal KA-THUNK (`mg4`); TOK per biscuit, a semitone up per perfect hit (`mg3`); ten clicks of the rebuilt tower (`mg3r`, again under the shade in `s14`) | Key SNAP (`mg5`); BZZZT again (`s26b`); engine VRRRM (`s25a`) |
 
 ### 3.2 Setup and payoff
 
@@ -184,14 +183,13 @@ headless, ANGLE d3d11, 1280×720, preview build 9a62678 on :5231) is cited as fr
 | Pizza in 64 slices (`s05c`) | Thought balloon and "Printing money bakes no pizza." (`s13`) |
 | Voice switched off at the wall (`s05b`) | "Build things nobody can switch off." (`s08`); the napkin arrives anyway (`mg4r`) |
 | "BADGE 384 · DEACTIVATED" (`s09`) | "Nobody issued it." (`mg4`) |
-| Private ledger of the bank (`s05`), "They read your postcards." (`s09b`) | "Private isn't secret." (Z2); everyone keeps a copy of the stack (`mg3r`) |
+| Private ledger of the bank (`s05`), "They read your postcards." (`s09b`) | "Private isn't secret." (Z2) |
 | Seal on note and zine (`s08`, `s09c`) | Gigi's sign, "Same seal. No name." (`s22`, `s26b`) |
 | "waiting for permission" (`s11c`) | "Good news: we have permission." "Cute." (`s12`) |
-| Bank brochure in seat 2C (`s11`) | Bank napkin "Lend us your ring?" flicked away (`mg4`) |
-| Biscuit tower (`mg3`) | Holds in the crosswind (`s16`) |
+| Bank brochure in seat 2C (`s11`) | Bank napkin "Lend us your stone?" flicked away (`mg4`) |
 | Grey Gentlemen in the lift (`s03`) | A lone bowler on the belt: "Unclaimed." (`s20`) |
-| Antenna "FOR LATER" (`mg2`) | Falls off "for much later" (`s25c`); week 4 in the game |
-| Bat "MANDATORY" (`mg2`) | Pablo: "table tennis is mandatory" and the first goal "Play a match" (`objectives/data.ts:77-78, 143`) |
+| Antenna "FOR LATER" (`s10`) | Falls off "for much later" (`s25c`); week 4 in the game |
+| Bat "MANDATORY" (`s10`) | Pablo: "table tennis is mandatory" and the first goal "Play a match" (`objectives/data.ts:77-78, 143`) |
 | "gm" learnt (`s11b`) | Gigi got it; the sender says it back (`s22`, `s26b`) |
 | The office printer KA-CHUNK (`s08b`) | Suitcase lid, seal stamp, key SNAP (sound chain) |
 
@@ -234,20 +232,22 @@ repeats the checks in Vitest (section 13).
 | Ch | Chapter | Act | Starts (max) | Max (as built) | Typical (planned) |
 | --- | --- | --- | --- | --- | --- |
 | 1 | FLOOR 4 | 1 | 0:00 | 107.7 s | about 100 s |
-| 2 | PACKING | 2 | 1:48 | 21.0 s | about 18 s |
-| 3 | THE GATE | 2 | 2:09 | 93.4 s | about 75 s |
-| 4 | SEAT 4A | 2 | 3:42 | 77.8 s | about 70 s |
-| 5 | APPROACH | 2 | 5:00 | 18.5 s | 18.5 s |
-| 6 | TOUCHDOWN | 3 | 5:18 | 28.5 s | 28.5 s |
-| 7 | PICKUP | 3 | 5:47 | 76.0 s | about 74 s |
-| | **Total** | | | **7:03** (422.8 s) | **about 6:23** |
+| 2 | PACKING | 2 | 1:48 | 8.6 s | 8.6 s |
+| 3 | THE GATE | 2 | 1:56 | 93.4 s | about 75 s |
+| 4 | SEAT 4A | 2 | 3:30 | 77.8 s | about 70 s |
+| 5 | APPROACH | 2 | 4:47 | 18.5 s | 18.5 s |
+| 6 | TOUCHDOWN | 3 | 5:06 | 28.5 s | 28.5 s |
+| 7 | PICKUP | 3 | 5:34 | 76.0 s | about 74 s |
+| | **Total** | | | **6:50** (410.4 s) | **about 6:14** |
 
 The table is the built timeline (`buildTimeline(INTRO_SHOTS)`): a shot whose words need longer than
 planned grows (rule 10), so a few shots run a little longer than their entries below say (section
 13). First playable moment (mg1) starts at 0:46 on the maximal timeline. OG fast path (chapters 3
-and 4 skipped with N, other minigames played quickly): about 4:13. Handover at 6:59 (max). The
-table is the timeline of 2026-11-26 (the bridge `t10` adds 3 s to chapter 2); the start times in
-the entries below are those of 2026-11-22, 3 s earlier from `s10` on. The entries are the
+and 4 skipped with N, other minigames played quickly): about 4:13 before PACK! became an
+animation, a few seconds less now. Handover at 6:46 (max). The table is the timeline of
+2026-11-27 (the bridge `t10` adds 3.6 s to chapter 2, PACK! as a 5 s animation in `s10` replaces
+the 18.7 s of `s10`, `mg2` and `mg2r`); the start times in the entries below are those of
+2026-11-22 up to chapter 2 and not updated after it. The entries are the
 script; section 13.1 lists the shots the juries changed, section 13.2 the look after the
 office.
 
@@ -300,7 +300,7 @@ office.
 - **Timing:** text needs 4.3 s of 5 s.
 - **Sound:** Rain on glass under the hum.
 - **Teaches:** The Time-Savings Bank sells saved time like a savings product (gag, Momo tribute).
-- **Bridge:** Ceiling haze (s02 to s09) → cloud deck (s12). Branch 384 → badge 384 (s09, mg2).
+- **Bridge:** Ceiling haze (s02 to s09) → cloud deck (s12). Branch 384 → badge 384 (s09).
 - **Out:** CUT on shape: the round clock face.
 - **Build:** Plaque and poster via sign() like pillarSign (office/build.ts:512-529), texts from lines.ts. Haze: two transparent planes under the ceiling with a density per shot.
 - **Accept:** Plaque and poster each in frame >= 2.5 s; caption readable; no Grey Gentleman in the panel that shows the plaque.
@@ -444,7 +444,7 @@ office.
 - **Timing:** text needs 6.7 s of 7 s.
 - **Sound:** Printer KA-CHUNK (one-shot).
 - **Teaches:** Nostr in one picture: sender unknown, seal genuine; the signature proves the key, not the person (LZ3). 'npub' is translated where it first appears.
-- **Bridge:** Printer KA-CHUNK → suitcase lid (mg2r) → seal stamp KA-THUNK (mg4) → key SNAP (mg5).
+- **Bridge:** Printer KA-CHUNK → suitcase lid (s10) → seal stamp KA-THUNK (mg4) → key SNAP (mg5).
 - **Out:** CUT to the wide shot of the floor.
 - **Build:** Second phone screen without a button (overlay, a few lines); the test 'one prompt' becomes 'prompt screens'. Printer prop with the zine object (orange cover).
 - **Accept:** Caption readable; no button on this screen; chips readable.
@@ -495,6 +495,60 @@ office.
 - **Build:** Seal on the cover = the phone glyph (same seed).
 - **Accept:** Glyph identical to s08; caption readable.
 
+#### Office set dressing (round 23, 2026-11-26)
+
+Felix (2026-11-26): "the office can use a bit of asset design too." Code
+`apps/web/src/cinematic/scenes/office/dressing.ts`; placements in `DRESSING` and the second hand
+in `clockSeconds` (`office/layout.ts`); texts `office.dress.*` in `script/lines.ts`. Procedural,
+no asset file, no Meshy credits. People, figures, faces, poses and minigames are untouched (rounds
+20 and 22).
+
+- **What each camera sees.** `s01`/`s02` (aisle): partition posts and kick strips, pedestals,
+  quarter-turned carpet tiles, troffer louvres, air diffusers; the bank's banner "EVERY MINUTE
+  COUNTS. / WE COUNT THEM." hung from the ceiling over the aisle (2.3 x 0.5 m, its own 1024 px
+  texture, readable from the aisle camera); "LUNCH IS A LOAN." in large type on the third pillar;
+  the water cooler in the aisle by that pillar (taps, drip tray, cup tube, a bin of crumpled cups,
+  the note "WATER BREAK · 90 seconds. The bank is counting."); a dying plant at the end of the
+  aisle and low lateral cabinets under the north windows. `s03`: the clock's second hand jumps
+  once a second and hits twelve with the 09:00 jump (TICK); upright binders and small dying
+  plants on the desks read in the wide panel. `s05`: cold ash trays on the meeting table, a coat
+  stand with a bowler hat, "IDLE HANDS EARN NO INTEREST." next to the whiteboard. `s05b`: the
+  scarf colleague's desk is the hero desk (binders, a tray stack with loose paper, three sticky
+  notes). Every desk has a cable loop on the floor and a cable drooping under the top; desks
+  carry a phone, a tray stack or binders, pen cups, memos, sticky notes, mice. `s07`/`s08`/`mg1`:
+  the player's desk gets a paper stack with a clip by the monitor, a pen, two coffee rings and two
+  sticky notes on the monitor's edge, all east of the phone (the flowers grow west of it).
+  `s08b`/`s09` insert: the printer as hero prop (scanner lid, control panel, paper drawers, vents,
+  paper boxes, two crumpled jams), the note "PRINTER · Waiting is idle time. Please wait
+  faster.", two tall filing cabinets with an ash tray, "TIME SAVED IS TIME BANKED." over it.
+  `s09`: the Grey Gentlemen's hat rack between that poster and the nearest Grey Gentleman: a
+  shelf on two triangular brackets that reach its front edge, a bowler on it, and two bowlers
+  sitting on the hooks of the board below; kitchen fronts, microwave, the coffee machine with its
+  carafe and "Out of order. Since forever." `s05c`: the note "PIZZA MONDAY · One slice per head.
+  Heads are counted." also lies flat on the counter right of the box, inside the top shot.
+- **Dying plants.** Stems rise a little, arch over and hang below their own peak; leaves hang limp
+  off them and from every tip, one stem is snapped, fallen leaves lie round the pot.
+- **Chairs.** On medium and low the 45 colleague chairs are a task chair built in code (five-star
+  base, gas lift, seat, tilted back, armrests; 236 triangles, clean edges for the ink) instead of
+  the 1 781-triangle model; high keeps the model, and the player's own chair (s09 spin) always
+  does. Colleague chairs and small unnamed set pieces (kitchen, lift, frames, rails) cast no
+  shadow.
+- **Comic look.** Flat grey values, clean boxes, lathes and tubes for the depth ink; posters and
+  notes are ink on paper. No orange: the phone, the hour flowers and the zine keep it alone.
+- **Cost** (Chrome headless, ANGLE d3d11, 1600x900, colour and shadow pass, per panel). The set
+  (everything but the people) went from about 195 000 to 48 000 to 53 000 triangles on medium
+  (`s05` 65 → 47 calls, 194 851 → 47 879 triangles; `s08b` 69 → 51, 195 025 → 50 893) and
+  from about 100 000 to 31 000 to 36 000 on low (32 to 45 calls). The colour pass of the set draws 34
+  to 38 calls. The whole frame stays above 60 000 / 40 because of the people: the cast figures,
+  busts and Grey Gentlemen draw about 282 000 triangles in 41 calls per panel on medium (96 000
+  in 17 on low); they belong to round 20 and were not touched. During `s01` the frame also
+  renders the Madeira world once in the background (about 340 calls, 480 000 triangles, world
+  code, before and after this round). Measured with `office.mjs`/`breakdown.mjs` of round 23.
+- **Kept.** Cameras, timing, texts, the phone, the flowers, `PRINTER` and the zine path, the switch
+  and the badge are unchanged; tests in `tests/cinematic-office.test.ts` keep the dressing out of
+  the phone's and the zine's space, the cooler out of the desks and the s03 Grey Gentlemen, and
+  check that the counter note, the banner and the cooler are inside their cameras.
+
 ### Chapter 2 · PACKING (act 2)
 
 #### The bedroom set (round 15, 2026-11-26)
@@ -502,13 +556,13 @@ office.
 The player's small grey flat at twenty to six on the day of the flight: lived in, a bit sad.
 Code `apps/web/src/cinematic/scenes/packing/` (`layout.ts` measures, `build.ts` geometry,
 `atlas.ts` the one texture, `batch.ts` the batching, `sit.ts` the seated pose); procedural, no
-asset file but the player figure of `mg2r`.
+asset file but the player figure at the end of `s10`.
 
 - **What the cameras see.** `t10` and `s10` start at the door (`BEDROOM_NEAR`): window wall,
-  head wall, bed, bedside table, desk and chair. `s10` cranes over the foot of the bed to the top
-  view (`PACKING_TOP`, also `mg2`): bed, case, duvet, rug edge and the floor round it. `mg2r`
-  looks from the foot end at the player on the case, window and head wall behind. The fourth wall
-  and the ceiling are never seen and not built; the door wall is seen edge-on.
+  head wall, bed, bedside table, desk and chair. `s10` closes in on the open case from the foot
+  of the bed (`PACK_CLOSE`) while the things fly in, then backs off to the foot end
+  (`PACK_SIT`): the player on the case, window and head wall behind. The fourth wall and the
+  ceiling are never seen and not built; the door wall is seen edge-on.
 - **Room.** Woodchip walls with baked occlusion towards floor, corners and furniture; boards with
   grain; skirting; window with reveal, frame, sill, radiator, curtains on a rod and the blocks
   across the street under a dawn sky (a few windows lit); door with frame and handle; wall
@@ -530,7 +584,7 @@ asset file but the player figure of `mg2r`.
 - **Cost** (Chrome headless, ANGLE d3d11, 1600x900; studio stats of the director, shadow pass
   and plain pass included):
 
-  | Tier | Set alone | `mg2r` with the figure | Triangles built (all layers) |
+  | Tier | Set alone | End of `s10` with the figure | Triangles built (all layers) |
   | --- | --- | --- | --- |
   | low | 5 calls, 4 201 triangles | 10 calls, 18 270 | 5 220 (no shadow map) |
   | medium | 8 calls, 25 045 | 18 calls, 53 183 | 15 004 |
@@ -538,11 +592,12 @@ asset file but the player figure of `mg2r`.
 
   Budget per set (`PACKING_BUDGET`): 60 000 triangles and 40 calls on medium and high, 40 000 and
   24 on low; `tests/cinematic-bedroom.test.ts` checks it. Everything static is merged into seven
-  meshes (`matte`, `satin`, `glow` and the moving `lid`, `tape`, `items0`, `items1`) that share
-  one atlas; `mg2` is a still and draws nothing per frame.
-- **Kept.** Cameras, timing, text, `CASE`, `caseCorners` (anchors `CASE_A`, `CASE_B` of the
-  PACK! grid and the drain), `sitSpot` and `packingPose` are unchanged, so the bridge, the grid
-  of PACK! and `mg2r` line up as before.
+  meshes (`matte`, `satin`, `glow` and the moving `lid`, `tape`), plus one mesh per thing of
+  PACK! (`laptop`, `cables`, `laptop2`, `bat`, `antenna`), all on one atlas. The cost rows above
+  are of round 15 and not measured again; the budget test covers all layers.
+- **Kept.** `CASE`, `caseCorners` (anchors `CASE_A`, `CASE_B` of the drain), `sitSpot` and
+  `BEDROOM_NEAR`, so the bridge lines up as before; `packingPose` now also poses the five things,
+  the fall onto the lid and its bounce.
 
 #### `t10` The grey drains away · 1:48 · 3.6 s · packing (studio, the bridge)
 
@@ -554,11 +609,11 @@ asset file but the player figure of `mg2r`.
   grey wash, the dots and the paper grain are gone and the room stands in real 3D, lit by the
   cool light before sunrise through the window and the warm bedside lamp; the edge carries a faint warm rim, no flash. In the second
   half the panel grows out of its paper margin to the full screen. The last frame is the first
-  frame of `s10`, which cranes up over the bed to the top view PACK! is played in.
+  frame of `s10`, where PACK! starts.
 - **Text:** none.
 - **Timing:** 1 s turn and look, 2.3 s drain (smooth), 0.3 s tail. `N` and `Esc` skip it like
   any shot. Reduced motion: the whole picture cross-fades instead of the moving edge.
-- **Sound:** WHOOSH at 1 s; the cue `INTRO_LIFT` starts here, with the colour.
+- **Sound:** WHOOSH at 1 s; the score's drop (track 98 s) lands on it and the low-pass of the office opens (6.8).
 - **Bridge:** orange as your own time: the only colour of the grey world is where the colour of
   the real one starts. The orange zine cover turns onto the orange suitcase.
 - **Out:** CUT into `s10`, same camera, same picture.
@@ -569,59 +624,49 @@ asset file but the player figure of `mg2r`.
 - **Accept:** First frame grey with an orange suitcase; last frame identical to `s10`; no frame
   brighter than the real picture plus the rim.
 
-#### `s10` One laptop · 1:36 · 4.2 s · packing (studio)
+#### `s10` PACK! · 1:51 · 5 s · packing (studio)
 
-- **Picture:** Real 3D in the game look, before sunrise. The camera starts at the door
-  (`BEDROOM_NEAR`, the last frame of `t10`), rounds to the foot of the bed by 1.5 s and cranes
-  straight up to the top view `PACKING_TOP` by 3.4 s: bed, the open orange case, the duvet at the
-  foot, rug edge and floor. Full colour; the orange case is the strongest colour in the room.
-- **Text** (key, kind, speaker: verbatim):
-  - `pack.s10.cap` CAPTION: "Bring a laptop, it said. One laptop."
-- **Timing:** text needs 3.4 s of 4.2 s.
-- **Sound:** Bed 'none', a clock ticks somewhere in the flat.
-- **Teaches:** Self-irony starts.
-- **Bridge:** 'Bring a laptop and an opinion.' (s08) → the packing list.
-- **Out:** The frame glows orange: the panel becomes playable.
-- **Build:** shots.ts camera keys; the set is `scenes/packing/` (see "The bedroom set" above).
-  `saturation` and `keepOrange` on the shot only act in the comic pass, which is off after the
-  drain of `t10`. The case stays empty (`packingPose`) so the 2D pieces of `mg2` fill it.
-- **Accept:** Real 3D in full colour, no grey; last frame equal to the top view of `mg2`;
-  caption readable.
+Felix (2026-11-26, after "less is more"): PACK! is no longer played, it is animated through: no
+verb card, no input, no how-to-play, and the line "Come to Madeira, it said. One laptop." is gone
+(no replacement). This shot replaces `s10` (4.2 s), `mg2` (11.5 s) and `mg2r` (3 s).
 
-#### `mg2` PACK! (play) · 1:39 · max 10 s, typical 8 s · packing (frozen panel) + 2D
-
-- **Picture:** INTERACTIVE PANEL: the top-down view freezes; the suitcase becomes a 6 × 4 grid; around it on the bed, drawn in 2D: a laptop; a second laptop with a sticky note; a shirt; a knot of cables with a tag; an adapter tower; a table tennis bat with a tag; a keyring with the house key and a grey badge; an antenna. Drag an item into the grid, or click it and it jumps into the next free cell; Enter packs the next item. The cable knot springs open and takes four cells. The keyring hops back out: the badge drops into the bin, the keys go into the player's pocket, with the one caption. The antenna is too long: a sticky note slaps onto it and it leans by the door. At 8 s the lid tries to close.
-- **Text** (key, kind, speaker: verbatim):
-  - `mg2.verb` VERB (glance): "PACK!"
-  - `mg2.tag.laptop2` SIGN (glance): "just in case"
-  - `mg2.tag.cables` SIGN (glance): "14"
-  - `mg2.tag.bat` SIGN (glance): "MANDATORY"
-  - `mg2.tag.badge` SIGN (glance): "384"
-  - `mg2.tag.antenna` SIGN (glance): "FOR LATER"
-  - `mg2.cap.keys` CAPTION (during play): "Some things you don't check in."
-  - `mg2.sfx.knot` SFX (glance): "SPROING"
-  - `mg2.sfx.keys` SFX (glance): "BOING"
-  - `mg2.sfx.bin` SFX (glance): "BONK"
-  - `mg2.sfx.note` SFX (glance): "SLAP"
-  - `mg2.sfx.lid` SFX (glance): "KA-CHUNK… NOPE."
-- **Timing:** pre-roll 0.0 s, reading share during play 25% (target <= 45 %).
-- **Teaches:** Self-irony of the cohort (two laptops, 14 cables). Your keys stay with you (a first, light self-custody). Setups: antenna FOR LATER, bat MANDATORY.
-- **Bridge:** Antenna → Gigi's crate (s22) → 'for much later' (s25c). Bat → 'table tennis is mandatory' (Pablo, objectives/data.ts:143) and the first goal 'Play a match'. Cables → s20 and 'Fourteen cables?' (s23). Badge 384 into the bin.
-- **Build:** minigames/pack.ts: canvas 2D over the frozen panel, snap to grid, no falling blocks. packingCut (packing.ts:30-37) only for the final sit. Auto: after 2 s idle one item every 1.2 s.
-- **Accept:** All 8 items placed by the end; the caption shows once; playable with the mouse only and with Enter only.
-
-#### `mg2r` PACK! (result) · 1:49 · 3 s · packing (studio)
-
-- **Picture:** The player sits on the lid; tape goes round it; a cable end sticks out like a tail.
-- **Text** (key, kind, speaker: verbatim):
-  - `mg2.result` CAPTION: "Close enough."
-  - `mg2.sfx.sit` SFX (glance): "KA-CHUNK!"
-  - `mg2.sfx.tape` SFX (glance): "RRRIP"
-- **Timing:** text needs 2.1 s of 3 s.
-- **Teaches:** Gag.
-- **Out:** The tape strip wipes across the page; RRRIP turns into the engine hum.
-- **Build:** Existing sit pose; tape and cable tail as props, reused in s20.
-- **Accept:** Lid shut by sitting, cable end visible.
+- **Picture:** Real 3D in the game look, before sunrise. From the door (`BEDROOM_NEAR`, the last
+  frame of `t10`) the camera closes in on the open orange case by 1.1 s and drifts. The things
+  are thrown in from the right, one after another, each with a small squash where it lands: one
+  laptop (0.5 s), the knot of cables tagged "14" that springs open in the case (1.2 s, SPROING),
+  a second laptop with a sticky note, the bat tagged MANDATORY, and last the antenna tagged FOR
+  LATER, too long, landing over both rims and swivelling into the diagonal. The lid slams on it
+  and bounces back (3.1 s). The camera backs off to the foot end; the player drops onto the lid
+  and presses it shut (3.65 s, KA-CHUNK!), the tape goes round (4.15 s, RRRIP), a cable end
+  sticks out like a tail and the bat's handle out of the seam.
+- **Text** (key, kind: verbatim):
+  - `pack.tag.cables` SIGN on the prop: "14"
+  - `pack.tag.bat` SIGN on the prop: "MANDATORY"
+  - `pack.tag.antenna` SIGN on the prop: "FOR LATER"
+  - `pack.sfx.knot` SFX at 1.2 s: "SPROING"
+  - `pack.sfx.sit` SFX at 3.65 s: "KA-CHUNK!"
+  - `pack.sfx.tape` SFX at 4.15 s: "RRRIP"
+  The sound words are heard, not lettered (real 3D after the bridge, principle 7); the tags
+  are painted on the things and read in the picture.
+- **Timing:** 5 s, no caption. The clock is `PACK_TIMES` (`scenes/packing/layout.ts`): flights
+  0.5 to 2.5 s, swivel 2.6 to 2.8 s, slam 2.95 s, bounce 3.12 s, drop 3.4 to 3.65 s, tape 4.15 s.
+- **Sound:** TOK, SPROING, TOK, PLINK, CLICK of the lid, BOING of the bounce, CHUNK, RIP (`sfx`
+  of the shot, on the same clock). Bed 'none'.
+- **Teaches:** Gag and self-irony of the cohort (two laptops, 14 cables). Setups: antenna FOR
+  LATER, bat MANDATORY.
+- **Bridge:** Antenna → Gigi's crate (s22) → 'for much later' (s25c). Bat → 'table tennis is
+  mandatory' (Pablo, objectives/data.ts:143) and the first goal 'Play a match'. Cables → s20 and
+  'Fourteen cables?' (s23). Tape and cable tail → the belt (s20).
+- **Out:** CROSSFADE into `s11` (the shot's `out: 'slide'`, which a real shot runs as a
+  dissolve, as `mg2r` did).
+- **Build:** `packingPose('s10', t)` poses the lid, the five things (one mesh each,
+  `packing/build.ts`), the player's fall and the tape; the tags are painted on the atlas
+  (`TAG_CABLES`, `TAG_BAT`, `TAG_ANTENNA`), their words from `lines.ts`. Without the figure file
+  the lid shuts alone. `tests/cinematic-bedroom.test.ts` checks the clock, the order, that every
+  thing lands inside the case and that the sound words sit on their moments.
+- **Accept:** 4 to 6 s; no input and no caption; first frame equal to the last of `t10`; every
+  thing readable as it lands; lid shut by the player; tape, cable tail and bat handle visible at
+  the cut.
 
 ### Chapter 3 · THE GATE (act 2)
 
@@ -655,7 +700,7 @@ asset file but the player figure of `mg2r`.
 - **Timing:** text needs 6.3 s of 6.5 s.
 - **Teaches:** Culture: gm at any hour (beat 1 of 3). Cohort hook: someone else got the same note.
 - **Out:** CUT to the two-shot.
-- **Build:** Neighbour v2: builder.glb variant with props (hoodie tint, patch decal, paper hat, tin, stickers); neighbourVisible keyed by shot id (cabin/layout.ts:233-235); the seated pose exists.
+- **Build:** Neighbour v2: since round 20 his own MakeHuman cast figure with a face (`cast/passengers/pax_neighbour.glb`, open orange jacket, glasses), with props (paper hat, tin); neighbourVisible keyed by shot id (cabin/layout.ts:233-235); the seated pose exists.
 - **Accept:** The ellipsis reads as 'he sat down' without walking; the neighbour resembles no real person.
 
 #### `s11c` Permission · 2:06 · 7 s · cabin (studio, at the gate)
@@ -698,7 +743,7 @@ asset file but the player figure of `mg2r`.
     - `zine.z5.rule` ZINE: "Your name is a key. Relays only pass notes on." — Keeps LZ3 for players who skip chapter 4 with N.
     - `zine.z5.small` ZINE (glance): "Notes and Other Stuff Transmitted by Relays" — The expansion of the name, small print (from the protocol README).
   - **Z6 Your turn** (5.4 s). A flag made of a key and a pencil; a sticker collage; a 1990s 'under construction' stripe; a margin note.
-    - `zine.z6.text` ZINE: "Side effects: hyperfocus, too many AI agents, building web 5."
+    - `zine.z6.text` ZINE: "Side effects: hyperfocus, too many AI agents, building web5."
     - `zine.z6.stamp` ZINE: "YOUR TURN."
     - `zine.z6.margin` SIGN (glance): "(we don't talk about web 4)"
 - **Sound:** Page turns (FLIP), the cabin bed muffled.
@@ -740,68 +785,33 @@ asset file but the player figure of `mg2r`.
 - **Build:** CABIN_CAMERA entry for this id; thought balloon with the stored still; head anchor.
 - **Accept:** Thought balloon shows the pizza still; tower and faces free; three lines readable.
 
-#### `mg3` STACK! (play) · 3:14 · max 14 s, typical 11.5 s · cabin (frozen panel) + 2D
+#### `mg3` / `mg3r` STACK! · removed 2026-11-27
 
-- **Picture:** INTERACTIVE PAGE. Big panel: the tray close up (frozen panel, biscuits in 2D). Below it a STRIP of five small panels: the trays of the row behind, each holding the same tower. Pre-roll, input off: the neighbour starts a sentence and gets beeped, drops a biscuit into a jar and says the right word, then pushes the tin over to the player. Play: a biscuit swings over the player's tray (pendulum; reduced motion: slow and small); click or Enter drops it. Every biscuit carries a scribbled entry and an orange notch that fits the notch of the biscuit below; every drop also lands on the five copies. A miss drops into the neighbour's coffee and he eats it. After five biscuits, or at 9 s, the neighbour dares the player to cheat and the bottom biscuit glows: click it to swap it for a shiny one (second verb). The play ends on the swap; the consequence plays in the result.
-- **Text** (key, kind, speaker: verbatim):
-  - `mg3.pre.b` BALLOON NEIGHBOUR (pre-roll): "It's basically a bl—"
-  - *beat, 0.4 s: BEEEP, a biscuit into the jar*
-  - `mg3.pre.beep` SFX (glance): "BEEEP"
-  - `mg3.pre.jar` SIGN (glance): "B-WORD JAR"
-  - `mg3.pre.habit` BALLOON NEIGHBOUR (pre-roll): "Old habit. Timechain." — The OG corrects himself, never the player (INTRO rule; GAME-DESIGN.md:331).
-  - `mg3.verb` VERB (glance): "STACK!"
-  - `mg3.label` SIGN (glance): "TIMECHAIN"
-  - `mg3.entry` SIGN (glance): "4A → 4B: 2 peanuts"
-  - `mg3.sfx.first` SFX (glance): "TICK. TOCK. NEXT BLOCK."
-  - `mg3.sfx.drop` SFX (glance): "TOK"
-  - `mg3.miss` BALLOON NEIGHBOUR (glance): "Stale. Still delicious." — Only on a miss.
-  - `mg3.cheat` BALLOON NEIGHBOUR (during play): "Now cheat. Swap the bottom one."
-  - `mg3.verb2` VERB (glance): "SWAP?"
-  - `mg3.sfx.swap` SFX (glance): "SWAP"
-- **Timing:** pre-roll 4.5 s, reading share during play 26% (target <= 45 %).
-- **Sound:** Each drop a TOK that is the office TICK, pitched up; the first drop is followed by a soft DING.
-- **Teaches:** LZ2 by doing: each block sits on the last and fits its notch (fingerprint); change an old one and everything after it breaks; everyone keeps a copy, so a fake is caught by recounting (LZ4: don't trust, verify).
-- **Bridge:** Office TICK → 'TICK. TOCK. NEXT BLOCK.' → hi-hat in s14. The tower survives the crosswind (s16).
-- **Build:** minigames/stack.ts: canvas 2D, deterministic pendulum, an overhang rule instead of physics. The 3D tower hides while it runs (biscuitCount 0), 10 afterwards; BISCUIT_MAX 12 is enough. Auto: after 3 s idle the neighbour drops one every 2.5 s; at 11.5 s his hand does the swap. The tin label '21,000,000 · EVER' stays in frame.
-- **Accept:** Reading share of the play part <= 45 %; the swap always exposes the fake on all five copies; no physics engine.
-
-#### `mg3r` STACK! (result) · 3:28 · 10.75 s · cabin (frozen panel) + 2D
-
-- **Picture:** The notches above the swapped biscuit no longer fit and the player's tower slides apart (CRUNCH). In the strip the five copies still show the old tower; two passengers hold theirs up. The neighbour rebuilds the tower from a copy; then big lettering across the page.
-- **Text** (key, kind, speaker: verbatim):
-  - `mg3.sfx.crunch` SFX (glance): "CRUNCH"
-  - `mg3.copy.a` BALLOON PASSENGER A: "Mine says otherwise."
-  - `mg3.copy.b` BALLOON PASSENGER B (with the line before): "Mine too."
-  - `mg3.result.verify` SFX: "DON'T TRUST. VERIFY." — The only time the phrase is shown big in the intro.
-  - `mg3.result.say` BALLOON NEIGHBOUR: "That's Bitcoin. Each block sits on the last, and everyone keeps a copy." — Biscuit becomes 'block' here on purpose. Writer's note: in reality nodes reject the fake block; nothing collapses, and the true chain simply carries on.
-- **Timing:** text needs 10.6 s of 10.75 s.
-- **Teaches:** Names the principle the player just did.
-- **Out:** CUT to the player's tray.
-- **Build:** Fixed duration; text from lines.ts.
-- **Accept:** All lines readable; the copies show the true tower before the neighbour speaks; 'That's Bitcoin' appears while the rebuilt tower is in frame.
+- **Removed** (Felix, 2026-11-27: "wir lassen das kekse minispiel raus das check nichtmal ich"): the biscuit minigame, its result shot, the passengers' copy towers on tin lids, the lid passing, the b-word jar and the tower of 10 are gone. `s13` cuts straight to `s14a`. The neighbour keeps his paper hat and his biscuit tin (the cap gag of `s13`).
+- **Week 1:** the idea that everyone keeps a copy of the Timechain is taught in week 1, not in the intro.
 
 #### `s14a` Roll your own · 3:39 · 9 s · cabin (studio)
 
-- **Picture:** Close-up of the player's tray: the keyring from packing; the neighbour slides over a die, a blank signet ring and an ink pad. Two ink labels appear on the ring and on a sample print.
+- **Picture:** Close-up of the player's tray: the keyring from packing; the neighbour slides over a die, a seal stone engraved "600 000 000 000" and "www.600.wtf" (Felix, 2026-11-26) with a blank polished stamp face, and an ink pad. Two ink labels appear on the stone and on a sample print.
 - **Text** (key, kind, speaker: verbatim):
   - `cabin.s14a.roll` BALLOON NEIGHBOUR: "Not your keys, not your cookies. Roll your own." — The only form of the 'not your keys' motto in the intro (biscuit variant).
-  - `cabin.s14a.ring` LABEL: "RING = your secret key. Keep it."
+  - `cabin.s14a.stone` LABEL: "STONE = your secret key. Keep it."
   - `cabin.s14a.seal` LABEL (with the line before): "SEAL = your npub. Show it."
 - **Timing:** text needs 8.9 s of 9 s.
 - **Teaches:** LZ3: the key pair, labelled before the action.
-- **Bridge:** Keys stayed in the pocket (mg2) → now one you make yourself.
+- **Bridge:** The badge someone else issued (s09) → now a key you make yourself.
 - **Out:** The frame glows orange.
 - **Build:** Two labels as lettering items anchored to props; text from lines.ts.
 - **Accept:** Both labels readable before input starts.
 
 #### `mg4` SEAL! (play) · 3:48 · max 11.5 s, typical 9.5 s · cabin (frozen panel) + 2D
 
-- **Picture:** INTERACTIVE PAGE: top, the tray (frozen panel, 2D props); bottom, a STRIP of three routes drawn in 2D: the aisle with the trolley, the middle seats, the window seats, each with hands. First verb: click the die; the ring gets a unique purple pattern (from a throwaway seed); the neighbour politely looks away. A napkin on bank letterhead slides over from seat 2C with an OK box; the neighbour flicks it away (clicking OK: his hand slaps it away, same gag). Second verb: click the napkin 'gm': a purple seal. It splits into three copies that travel the three routes: the trolley stops one; in the middle a hand writes on one and it comes back as 'gn' with a cracked seal; at the window hands pass it forward to the cockpit door, check mark. The attendant at the trolley wears a name tag.
+- **Picture:** INTERACTIVE PAGE: top, the tray (frozen panel, 2D props); bottom, a STRIP of three routes drawn in 2D: the aisle with the trolley, the middle seats, the window seats, each with hands. First verb: click the die; the stamp face of the stone gets a unique purple pattern (from a throwaway seed); the engravings stay readable; the neighbour politely looks away. A napkin on bank letterhead slides over from seat 2C with an OK box; the neighbour flicks it away (clicking OK: his hand slaps it away, same gag). Second verb: click the napkin 'gm': a purple seal. It splits into three copies that travel the three routes: the trolley stops one; in the middle a hand writes on one and it comes back as 'gn' with a cracked seal; at the window hands pass it forward to the cockpit door, check mark. The attendant at the trolley wears a name tag.
 - **Text** (key, kind, speaker: verbatim):
   - `mg4.verb.roll` VERB (glance): "ROLL!"
   - `mg4.sfx.dice` SFX (glance): "KLAKKLAKKLAK"
   - `mg4.issued` CAPTION (during play): "Nobody issued it."
-  - `mg4.bank` NAPKIN (during play): "Lend us your ring? Just to verify you."
+  - `mg4.bank` NAPKIN (during play): "Lend us your stone? Just to verify." (at most 38 characters, so the napkin keeps its 2.95 s reading time)
   - `mg4.bank.from` SIGN (glance): "— Time-Savings Bank"
   - `mg4.sfx.nope` SFX (glance): "NOPE."
   - `mg4.verb.seal` VERB (glance): "SEAL!"
@@ -814,7 +824,7 @@ asset file but the player figure of `mg2r`.
   - `mg4.tag` SIGN (glance): "M. HORA" — Momo easter egg on the attendant's name tag; never explained.
 - **Timing:** pre-roll 0.0 s, reading share during play 39% (target <= 45 %).
 - **Sound:** Dice rattle, a heavy stamp, paper whoosh along three paths.
-- **Teaches:** LZ3 by doing: your name is a key pair you make yourself; you seal your note; hands (relays) only pass it on; one can refuse, a change breaks the seal; never lend the ring.
+- **Teaches:** LZ3 by doing: your name is a key pair you make yourself; you seal your note; hands (relays) only pass it on; one can refuse, a change breaks the seal; never lend the stone.
 - **Bridge:** BADGE 384 DEACTIVATED (s09) → 'Nobody issued it.' The VOICE switch (s05b) → the note arrives anyway.
 - **Build:** minigames/seal.ts: 2D only, deterministic routes; the window route always delivers. Glyph from a throwaway seed stored as secsim.intro.results.v1.glyph (default glyph after a skip). No real key is generated, no secret is typed. Auto: after 3 s idle the neighbour's hand rolls and stamps.
 - **Accept:** Reading share of the play part <= 45 %; one verb per beat; clicking OK on the napkin gives the same gag as ignoring it.
@@ -838,12 +848,12 @@ asset file but the player figure of `mg2r`.
 
 - **Picture:** IRIS: a round panel whose frame is the cabin window (shape rhyme with the clock in s03). The shade slides up: deep blue Atlantic, the Desertas, then the green island with the white town (painted plate, now in comic style). S 0.7 → 1: the palette tips into full warm colour; halftone stays only in the shadows. The office TICK returns as a small coloured beat.
 - **Text** (key, kind, speaker: verbatim):
-  - `cabin.s14.upright` PA ATTENDANT: "Please return your Timechain to the upright position." — Spoken over the closed shade, before it opens; the neighbour straightens his tower.
+  - `cabin.s14.upright` PA ATTENDANT: "Please return your seat to the upright position. Yes, 4B too." — Spoken over the closed shade, before it opens; the line runs straight into the tk · tk · tss.
   - `cabin.s14.sfx.shade` SFX (glance): "SHHK"
   - `cabin.s14.pa` PA PILOT: "We begin our descent. Local time: yours."
   - `cabin.s14.sfx.beat` SFX (glance): "tk · tk · tss"
 - **Timing:** text needs 7.8 s of 8.5 s.
-- **Sound:** INTRO_ISLAND starts; its hi-hat is the office tick.
+- **Sound:** The score returns (track 209.5 s, 6.8); without the theme INTRO_ISLAND starts, its hi-hat the office tick.
 - **Teaches:** Momo bridge: here your time is yours.
 - **Bridge:** Clock (s03) → window → bay (s26).
 - **Out:** GROW: the round window opens into a wide panel over the sea.
@@ -869,12 +879,11 @@ asset file but the player figure of `mg2r`.
 
 #### `s16` Crosswind · 4:27 · 5 s · cabin (studio)
 
-- **Picture:** SPLIT, both panels tilted 6° (reduced motion: straight): left, the cups lean; right, the rebuilt biscuit tower sways and holds. In seat 2C only an outline of the Grey Gentleman is left, holding on to his bowler. The island switch to the collage stays hidden here; behind the studio canvas the world draws the view of s17 (pre-warm).
+- **Picture:** SPLIT, both panels tilted 6° (reduced motion: straight): left, the cups lean; right, the neighbour's tray with his biscuit tin. In seat 2C only an outline of the Grey Gentleman is left, holding on to his bowler. The island switch to the collage stays hidden here; behind the studio canvas the world draws the view of s17 (pre-warm).
 - **Text** (key, kind, speaker: verbatim):
   - `cabin.s16.sfx` SFX (glance): "WHOOOSH"
   - `cabin.s16.pa` PA PILOT: "Bit of wind. Please hold on to your coffee."
 - **Timing:** text needs 4.4 s of 5 s.
-- **Teaches:** Payoff: a chain stacked right holds.
 - **Out:** MATCH: the leaning cups become the leaning runway columns.
 - **Build:** crosswind() exists (cabin/layout.ts:189-200); tilt via CSS; select the collage at the start of s16 and warm the s17 view (approach.ts:334-335 selects it only in update today).
 - **Accept:** Stall at the cut s16 → s17 <= 0.5 s (run 2: 6.7 s).
@@ -960,7 +969,7 @@ asset file but the player figure of `mg2r`.
 
 #### `s22` The sign · 5:05 · 8.5 s · arrival (world, forecourt)
 
-- **Picture:** WIDE dolly reveal: Gigi in his green suit leans on the orange scooter and holds a cardboard sign with the player's purple seal, no name. On the trailer: the crate of antennas, the espresso sign, and a fridge box under three straps whose display shows a node at 87 %. Then a SPLIT: left the seal on the sign, right the same pattern on the player's ring.
+- **Picture:** WIDE dolly reveal: Gigi in his green suit leans on the orange scooter and holds a cardboard sign with the player's purple seal, no name. On the trailer: the crate of antennas, the espresso sign, and a fridge box under three straps whose display shows a node at 87 %. Then a SPLIT: left the seal on the sign, right the same pattern on the stamp face of the player's seal stone, its engravings "600 000 000 000" and "www.600.wtf" readable.
 - **Text** (key, kind, speaker: verbatim):
   - `arrival.s22.crate` SIGN (glance): "FOR LATER"
   - `arrival.s22.espresso` SIGN (glance): "ESPRESSO ON BOARD"
@@ -973,7 +982,7 @@ asset file but the player figure of `mg2r`.
 - **Bridge:** Napkin 'gm' (mg4) → Gigi got it. The player's seal (mg4) → his sign.
 - **Out:** CUT to the two-shot at the trailer.
 - **Build:** Sign prop with the glyph from the results store (default glyph after a skip); Gigi hold pose by joint overrides; node box prop.
-- **Accept:** Sign glyph equals the ring glyph; both Gigi lines readable.
+- **Accept:** Sign glyph equals the stone glyph; both Gigi lines readable.
 
 #### `s23` Essentials · 5:14 · 10 s · arrival (world, forecourt)
 
@@ -984,7 +993,7 @@ asset file but the player figure of `mg2r`.
   - `arrival.s23.ship` BALLOON GIGI: "Friday is Demo Day. Ship something."
 - **Timing:** text needs 9.8 s of 10 s.
 - **Teaches:** Hook into the game: Demo Day on Friday. Self-irony.
-- **Bridge:** Two laptops (mg2) → 'Ship something.' Antenna (mg2) → 'for later'. Cables (mg2) → 'Fourteen cables?'
+- **Bridge:** Two laptops (s10) → 'Ship something.' Antenna (s10) → 'for later'. Cables (s10) → 'Fourteen cables?'
 - **Out:** The picture freezes into tall slow-motion panels.
 - **Build:** Existing loading arc (arrival.ts:570-594) on shot-local time; cable tail and bat handle as small props on the suitcase.
 - **Accept:** Three lines readable; cable tail and bat handle visible.
@@ -1121,21 +1130,24 @@ asset file but the player figure of `mg2r`.
   no extra 3D render; deterministic through `ctx.rng`; the rules are pure functions testable in
   Node. Reduced motion has its own variant per game.
 
-### 5.2 The five minigames
+### 5.2 The four minigames
 
-| | DECLINE (`mg1`) | PACK (`mg2`) | STACK (`mg3`) | SEAL (`mg4`) | CATCH (`mg5`) |
-| --- | --- | --- | --- | --- | --- |
-| Where | Office, afternoon | Bedroom, night | Cabin, after take-off | Cabin, cruise | Forecourt |
-| Verb | DECLINE! | PACK! | STACK!, then SWAP? | ROLL!, then SEAL! | CATCH! |
-| Controls | Click the small orange ✕ of a card, or `Enter` (declines the top card) | Drag an item into the grid, or click it (it jumps to the next free cell), or `Enter` (packs the next item) | Click or `Enter` drops the swinging biscuit; click the glowing bottom biscuit (or `Enter`) to swap it | Click the die (or `Enter`), then click the napkin (or `Enter`) | Click or `Enter` while the key is inside the shrinking ring |
-| Principle | Your time is yours; it is taken in small pieces called "saved"; saying no keeps it (Momo) | Some things you don't check in: your keys stay with you (light self-custody); the case has a fixed size | Each block sits on the last and fits its notch; change an old one and everything after it breaks; everyone keeps a copy, so a fake is caught (don't trust, verify) | Your name is a key pair you make yourself (ring = secret key, seal = npub); you seal your own note; hands (relays) only pass it on; one can refuse, a change breaks the seal, another delivers; never lend the ring | You hold your own key |
-| Funny failure | Accept everything: the clock jumps, the haze thickens, "Accepted. Accepted. Accepted."; the lunch card's ✕ dodges the cursor once | The cable knot springs open over four cells; the lid will not close ("KA-CHUNK… NOPE."), so the player sits on it: "Close enough." | A miss lands in the neighbour's coffee and he eats it: "Stale. Still delicious."; the swap makes the tower slide apart, then the copies rebuild it | Clicking "OK" on the bank's napkin gives the same gag as ignoring it (the neighbour's hand slaps it away); the trolley refuses, a forger's "gn" cracks a seal | Too early or too late: PLINK into Gigi's espresso, "Self-custody takes practice." |
-| Auto-solution | An untouched card accepts itself after 2.2 s; all 8 cards resolve within 12 s | After 2 s idle one item every 1.2 s | After 3 s idle the neighbour drops a biscuit every 2.5 s; at 11.5 s his hand swaps | After 3 s idle the neighbour's hand rolls and stamps; the window route always delivers | The player catches at the end of the window, as in v1 |
-| Length (play + result) | max 12 s (typical 9.5) + 4 s | max 10 s (typical 8) + 3 s | 4.5 s pre-roll inside max 14 s (typical 11.5) + 10.75 s | max 11.5 s (typical 9.5) + 10.5 s, set up by `s14a` (9 s) | 2.2 s pre-roll inside max 8 s (typical 6.5) + 5 s |
-| Text share during play | 0 % | 25 % | 26 % | 39 % | 39 % |
-| Result (default) | Declined cards n = 0..8, kept minutes = 30 × n (default 0) | Fixed: 14 cables, bat, antenna by the door, keys in the pocket, badge in the bin | Tower height (default 10) | Seal glyph from a throwaway seed (default glyph), "gm" delivered | Hit or miss (default hit) |
-| Comes back | Grey Gentlemen paler in `s09` and `s11`; n orange hour flowers on the flat's windowsill (assumption) | Cable tail and bat handle at the belt (`s20`, `s23`); "Play a match"; antennas in week 4 | The tower survives the crosswind (`s16`); a barbecue callback (assumption) | Gigi's sign (`s22`); later the player's seal on fridge notes (GAME-DESIGN §8) | After a miss a coffee stain until Monday, the running gag of GAME-DESIGN §8 (assumption) |
-| Reduced motion | The ✕ never dodges; a "mandatory" stamp instead | Items snap without bounce | Slow, small pendulum | No tilt; routes as crossfading panels | Bigger, slower ring, hit window ≥ 700 ms (else ≥ 400 ms) |
+PACK! (`mg2`, `mg2r`) was the fifth until Felix cut it to an animation on 2026-11-26 ("just
+animate it through", after "less is more"): no verb, no input, no how-to-play; see `s10`.
+
+| | DECLINE (`mg1`) | STACK (`mg3`, removed 2026-11-27) | SEAL (`mg4`) | CATCH (`mg5`) |
+| --- | --- | --- | --- | --- |
+| Where | Office, afternoon | Cabin, after take-off | Cabin, cruise | Forecourt |
+| Verb | DECLINE! | Stack, then Swap (HUD key hint) | ROLL!, then SEAL! | CATCH! |
+| Controls | Click the small orange ✕ of a card, or `Enter` (declines the top card) | One input: a click or tap anywhere, or `Enter`, drops the hovering biscuit on the beat; in the dare the same input swaps the gold one in | Click the die (or `Enter`), then click the napkin (or `Enter`) | Click or `Enter` while the key is inside the shrinking ring |
+| Principle | Your time is yours; it is taken in small pieces called "saved"; saying no keeps it (Momo) | Each block fits the one before (one colour band per joint); change an old one and everything after it breaks; everyone keeps a copy, so a fake is caught by comparing (don't trust, verify) | Your name is a key pair you make yourself (stone = secret key, seal = npub); you seal your own note; hands (relays) only pass it on; one can refuse, a change breaks the seal, another delivers; never lend the stone | You hold your own key |
+| Funny failure | Accept everything: the clock jumps, the haze thickens, "Accepted. Accepted. Accepted."; the lunch card's ✕ dodges the cursor once | No miss state: an off-beat drop lands crooked; the swap makes the tower slide apart, the whole cabin holds up its copies ("NOPE."), and the neighbour shrugs "Worth a try." if he cheated himself | Clicking "OK" on the bank's napkin gives the same gag as ignoring it (the neighbour's hand slaps it away); the trolley refuses, a forger's "gn" cracks a seal | Too early or too late: PLINK into Gigi's espresso, "Self-custody takes practice." |
+| Auto-solution | An untouched card accepts itself after 2.2 s; all 8 cards resolve within 12 s | After 2 s idle the neighbour drops on every beat; 3 s after the dare he swaps himself | After 3 s idle the neighbour's hand rolls and stamps; the window route always delivers | The player catches at the end of the window, as in v1 |
+| Length (play + result) | max 12 s (typical 9.5) + 4 s | 4.5 s pre-roll + max 10 s (typical 8.5) + 10.75 s | max 11.5 s (typical 9.5) + 10.5 s, set up by `s14a` (9 s) | 2.2 s pre-roll inside max 8 s (typical 6.5) + 5 s |
+| Text share during play | 0 % | 15 % | 39 % | 39 % |
+| Result (default) | Declined cards n = 0..8, kept minutes = 30 × n (default 0) | Tower height (always 10, rebuilt); perfect hits and who cheated stay in the final state | Seal glyph from a throwaway seed (default glyph), "gm" delivered | Hit or miss (default hit) |
+| Comes back | Grey Gentlemen paler in `s09` and `s11`; n orange hour flowers on the flat's windowsill (assumption) | The ten clicks under the shade (`s14`); the tower survives the crosswind, its joints flash at the steepest lean (`s16`); the raised hands return as the clap (`s19`); a barbecue callback (assumption) | Gigi's sign (`s22`); later the player's seal on fridge notes (GAME-DESIGN §8) | After a miss a coffee stain until Monday, the running gag of GAME-DESIGN §8 (assumption) |
+| Reduced motion | The ✕ never dodges; a "mandatory" stamp instead | Slower beat (0.85 s), a fading dot instead of the ring, no hop, cuts instead of camera moves, the cascade flat in 0.8 s | No tilt; routes as crossfading panels | Bigger, slower ring, hit window ≥ 700 ms (else ≥ 400 ms) |
 
 ## 6 Comic style
 
@@ -1261,16 +1273,62 @@ spyglass) fade out before the cut. The game renders exactly as with `?intro=0` b
 the handover; HUD and menu appear as in round 9 (`Esc` skips during the intro and opens the menu
 only after the handover).
 
+### 6.8 Score: the theme (2026-11-26)
+
+The score is the game's theme, "WEBFIVEFOURTHREETWOONE" by Zazawowow (album WEBFIVE, Wavlake),
+in the game with the artist's consent (SEC alumni). It streams directly from Wavlake through
+the OP3 play counter, so every play counts for the artist; the local copy (`docs/ASSETS.md`,
+Music) plays only when the stream fails, and never counts as a stream. Player:
+`apps/web/src/audio/theme.ts` (one `<audio crossorigin="anonymous">` element into WebAudio:
+stream trim, low-pass, level, duck, music volume). Cues: `apps/web/src/cinematic/score.ts`,
+logic `engine/score.ts`, applied by the director.
+
+The track is 4:09, the intro about 7 minutes, so the track plays in two parts, never as a loop.
+Track times come from its energy curve (half-second RMS of the source): bass breaks at 21 to
+22 s, the hardest hit at 98 s, a breakdown 119 to 126 s, bass back at 212 s, the final section
+from 238 s, a hard end at 248.5 s.
+
+| Cue | Shot | Track | Level | Why |
+| --- | --- | --- | --- | --- |
+| 1 | `s02` + 0.7 s | 0 s | 0.5, low-pass 650 Hz | The grey office hears the theme through the wall |
+| 2 | `s09c` (sync) | 93.5 s | 0.62, low-pass 1100 Hz | The wall gets thinner; waits at the phone and the zine page let the track run ahead (5.7 s in the headless run), the sync hides under the page turn and the muffle |
+| 3 | `t10` (sync) | 97 s | 0.95, open | The hit at 98 s lands on the WHOOSH of the bridge into 3D |
+| 4 | `s11` | runs on | 0.6 | Boarding; the breakdown meets the gate |
+| 5 | `z0` | | 0 over 4 s | The zine is read in quiet; the cabin games keep their own sounds |
+| 6 | `s14` (sync) | 209.5 s | 0.8 | Local time: bass returns as the island shows |
+| 7 | `s15` | runs on | 0.95 | A pirate ship? |
+| 8 | `s16` (sync) | 228 s | 0.95 | Crosswind: a hold over the island let the track run ahead (13 s in the headless run, it ended before the touchdown); the cut into the cabin hides the sync |
+| 9 | `s18` (sync) | 238 s | 1 | Touchdown on the final section |
+| 10 | `s19` + 3.5 s | | 0 over 3.5 s | Out before the hard end; arrival and handover are quiet |
+
+Without holds the audible sync cues stay continuous (cue 1 reaches 93.5 s at `s09c` and 97 s at `t10`). After the silent cabin sequence, `s14` resets the track to 209.5 s before the window fade-in. Between cues the track runs on its own
+clock, so a hold (loading, a slow reader) delays the story, not the music; a sync cue seeks the
+track back onto the story when it drifted more than 1.2 s (a 0.18 s dip hides the jump).
+Moving forward (play, a solved game, a turned page, `N`) crosses the cues in order, so a chapter
+skip into chapter 2 lands on the drop and one into chapter 5 on the window cue; a move back
+places the track where the timeline says. `Esc` and the skip button fade it out over 1.6 s.
+
+The music ducks to 0.55 while a subtitle or comic text is on screen and to 0.7 for 0.45 s after
+each sound word or minigame sound. The intro's sound switch and `?audio=0` silence it; the
+menu's Music switch and volume apply too. Nothing loads before the "Press any key" gate. With
+no playable source (no stream, no copy) the intro plays as before, with its placeholder cues
+(`INTRO_ISLAND`, the office tick as hi-hat). `?theme=local` plays only the copy (offline QA,
+video renders).
+
 ## 7 Handover and first playable second
 
 Handover B of v1 stays (control passes at the Funchal town edge, never taken back;
 `scenes/arrival/plan.ts`). The end state is the v1 end state, also the target of every skip:
 
-- Player on the scooter on Avenida Santiago Menor, about x 2200, z 938 (local metres), facing
-  west, time 17:30, saturation 1, the normal game look. In frame: the orange scooter, Gigi in the
-  trailer pointing at the goal, the beacon over the flat (about 2.2 km west), Old Town and
-  harbour behind. One hint line ("W A S D to ride"); the goal line after 6 s.
-- Gigi's line "Your flat is down there. Mind the trailer." runs as a normal game subtitle.
+- Player on the scooter on the seafront, Avenida do Mar, about x 612, z 1118 (local metres),
+  facing west, time 17:30, saturation 1, the normal game look. In frame: the orange scooter,
+  Gigi in the trailer pointing at the goal, the beacon over the flat (about 0.8 km by road, 0.65
+  km straight; round 26 moved the start from Avenida Santiago Menor, 2.4 km, to shorten the
+  first ride, docs/FIRST-HOUR.md). One hint line ("W A S D to ride"); the goal line after 6 s.
+- Gigi's line "Flat is up in the old town. Mind the trailer." runs as a normal game subtitle.
+- Words (Felix 2026-11-26): the intro shows the seal stone, the biscuit tower and the
+  21,000,000 tin as pictures and jokes; it explains no term. npub, Timechain, block, 21 million,
+  sats and Nostr are named in week 1 (`lockin/rooms/w1.words.ts`, after each lock-in wall).
 - New in v2: the look is the game's long before this frame (since `s10`); `N` is swallowed for 1 s;
   the minigame results exist (played or default); the zine can be opened again later (the viewer
   `zine/viewer.ts`; until the game has a phone or notebook it opens through
@@ -1288,8 +1346,8 @@ Handover B of v1 stays (control passes at the Funchal town edge, never taken bac
 | --- | --- | --- |
 | `card` (new) | studio, DOM only | The riddle page `c00`; stays visible, frozen, under any later hold. No 3D, no `waitAll`. |
 | `office` | studio | Comic pass; three Grey Gentlemen (fade parameter); plaque, poster, ceiling haze; ledger; wall switch "VOICE" and the balloon's off state; monitor pages suspended, IT notice, calendar, auto reply; pizza and roller cutter (still for `s13`); printer and zine; badge reader; scarf colleague; lift interior; split and strip panels; camera table keyed by shot id; flash limit in shot 1; lift cue relative to the shot end. |
-| `packing` | studio | `keepOrange`; props hidden while `mg2` draws; final sit; tape and cable tail. |
-| `cabin` | studio | Neighbour v2 and his ellipsis in `s11b`; grey passenger in 2C with fade; bowler and cigar insert; speaker-grille anchor; tray close-up camera; brochure and safety-card insert; biscuits drawn in 2D during `mg3`, 3D tower of 10 after; standing pose (`s19b`); camera table keyed by shot id; route fallbacks for new cabin ids. Round 15: a real single-aisle interior and seated crowd figures (13.3). |
+| `packing` | studio | `keepOrange`; PACK! animated in 3D (`s10`, no input): the things fly in, the lid says nope, the player drops onto it; tape, cable tail and bat handle. |
+| `cabin` | studio | Neighbour v2 and his ellipsis in `s11b`; grey passenger in 2C with fade; bowler and cigar insert; speaker-grille anchor; tray close-up camera; brochure and safety-card insert; STACK removed 2026-11-27; standing pose (`s19b`); camera table keyed by shot id; route fallbacks for new cabin ids. Round 15: a real single-aisle interior and seated crowd figures (13.3). |
 | `zine` (new) | studio, DOM pages over the blurred cabin | Pages `z0` to `z6` as shots with click-advance; back cover reused in `s09b`; viewer exported for later. |
 | `approach` | world | Balloon anchors on the airliner; the collage chosen at the start of `s16`, the `s17` view pre-warmed; magnifier art for `s15`. |
 | `arrival` | world | Act time from the timeline, beats on shot-local time; orange suitcase with tape, cable tail and bat handle; bowler on the belt; DOM frame break at the doors; Gigi's sign with the player's glyph; node box [F]; antenna insert; watch fob insert; `mg5` ring; quote and dissolve in `s26`/`s26b`. |
@@ -1308,15 +1366,15 @@ rebuild (`ARRIVAL_START_S`, `arrival/script.ts:7`).
 | Asset | Route | Budget | Note |
 | --- | --- | --- | --- |
 | Grey Gentleman | `builder.glb` variant, grey and faceless; bowler, briefcase and a cigar rolled from a calendar page made procedurally; fade parameter | no new model file | Book description only, our style |
-| Neighbour v2 | `builder.glb` variant: orange hoodie tint, small purple ostrich patch (own drawing), paper pirate hat folded from an old zine, biscuit tin, sticker laptop ("14 agents running", "web 5"), T-shirt print | textures < 100 KB | Resembles no real person; not the week 6 tycoon |
-| Office props | Boxes and canvas textures (plaque, poster, haze planes, switch, monitor pages, pizza in one draw call, roller cutter, printer, zine object, badge reader, scarf) | ≤ 200 KB | The office stays the first set; `builder.glb` (2.12 MB) already exceeds the v1 office budget of 2 MB |
-| Minigame and insert art | 2D canvas drawings in ink style (cards, hour flowers, clock inset, packing items, biscuits with notches and five copy trays, die, ring, napkins, three route strips, hands, key ring) | in code, ≤ 300 KB if raster | Deterministic, no physics |
+| Neighbour v2 | Cast figure `pax_neighbour` (round 20; before: `builder.glb` tinted): orange jacket, small purple ostrich patch (own drawing), paper pirate hat folded from an old zine, biscuit tin, sticker laptop ("14 agents running", "web 5"), T-shirt print | textures < 100 KB | Resembles no real person; not the week 6 tycoon |
+| Office props | Boxes and canvas textures (plaque, poster, haze planes, switch, monitor pages, pizza in one draw call, roller cutter, printer, zine object, badge reader, scarf); round 23 set dressing in `office/dressing.ts` (7 merged meshes plus one 1024 px poster atlas) | ≤ 200 KB | The office stays the first set; `builder.glb` (2.12 MB) already exceeds the v1 office budget of 2 MB |
+| Minigame and insert art | 2D canvas drawings in ink style (cards, hour flowers, clock inset, biscuits with notches and five copy trays, die, seal stone, napkins, three route strips, hands, key ring) | in code, ≤ 300 KB if raster | Deterministic, no physics |
 | Zine pages | 8 raster pages, one style (9.3) | ≤ 1.5 MB WebP | Text overlaid live from `lines.ts` |
 | Magnifier insets | Drawn ship for `s15` and `s26b` | ≤ 150 KB | No second live render |
 | Arrival props | Suitcase `0x4f6f8f` → `0xd8742a` with tape, cable tail, bat handle; bowler on the belt; cardboard sign (canvas glyph); node box [F]; antenna insert; watch fob | small | `arrival/props.ts` only after round 5 has committed |
 | Paper texture | Procedural; optional CC0 texture (ambientCG, Poly Haven) | ≤ 200 KB | |
 | Fonts | 6.5 | about 150 KB | |
-| Sound | Procedural one-shots after `gull()` (`audio.ts:150-165`); cues stay placeholders until the rap cue | code | Mute and `?audio=0` stay |
+| Sound | Procedural one-shots after `gull()` (`audio.ts:150-165`); the score is the theme (6.8), the placeholder cues play only without it | code, stream | Mute and `?audio=0` stay |
 | Optional | A tortoise whose shell shows "START" (nod to the last word "Ende" on Kassiopeia's shell), roadside in `s27` | ≤ 300 KB | Question 11 |
 
 ### 9.2 Quote slots
@@ -1371,7 +1429,7 @@ stronger), the Genesis-block headline (names a real newspaper; rule 1.14).
 | Momo: the Grey Gentlemen, the Time-Savings Bank, hour flowers, Master Hora, a watch without hands as Ende's starting idea | office, `mg1`, name tag "M. HORA", key fob | research report with sources (Thienemann press kit 2023, de.wikipedia, Seinsche) |
 
 Simplifications, each marked in its writer's note and true at its own level: the 21 million
-"Ever"; the biscuit tower that falls (real nodes reject a fake block, nothing collapses); ring and
+"Ever"; the biscuit tower that falls (real nodes reject a fake block, nothing collapses); stone and
 seal for secret key and npub; hands for relays; the pizza for printing money.
 
 ## 10 Tests, measuring points and acceptance
@@ -1436,9 +1494,9 @@ still carry. Also noted: laughs, skips, the minigames played, perceived length.
 | Opening as a cinematic (grey job → airport → Gigi → own scooter → flat) | Kept beat for beat; handover B unchanged. |
 | Intro v2: Momo, cypherpunk story before take-off, bridges, comic, minigames, one text file | Grey Gentlemen and Q1 plus four Momo slots; the zine at the gate before take-off; section 3; section 6; section 5; `lines.ts`. |
 | Learning is optional | Chapter skip, auto-solving minigames, defaults; the field guide (`s09b`) carries LZ1 even when chapter 3 is skipped; zine viewer later. |
-| Principle over protocol | Everyday pictures (pizza, biscuits, ring and seal, napkins); no NIP or BOLT numbers, no field names. |
+| Principle over protocol | Everyday pictures (pizza, biscuits, stone and seal, napkins); no NIP or BOLT numbers, no field names. |
 | Satire with invented names | Time-Savings Bank, Time Futures, no tickers, no real banks or tokens. |
-| Vibe (self-irony, never mocking others) | 14 cables, two laptops, AI agents, web 5, hyperfocus at the biscuit tower; no labels for real conditions. |
+| Vibe (self-irony, never mocking others) | 14 cables, two laptops, AI agents, web5, hyperfocus at the biscuit tower; no labels for real conditions. |
 | Timechain, never "crypto"; English | Rule 1.11; the jar gag teaches the word without correcting the player. |
 | No violence, no flying, mobility | Passenger only; the forger is a hand with a pen; no fights. |
 | Real people only by opt-in | Only Gigi; documents instead of names; neighbour and Grey Gentlemen invented. |
@@ -1476,7 +1534,7 @@ still carry. Also noted: laughs, skips, the minigames played, perceived length.
 6. **Speakers.** In `s15` a passenger asks "Is that a pirate ship?" and the neighbour answers (v1
    had it the other way round), because the alumnus knows the ship ("Ours."). In `s19` the player
    asks "Do we clap?". Fine?
-7. **Names to check before release.** "Time-Savings Bank" (never "TSB"), "Time Futures", "web 5"
+7. **Names to check before release.** "Time-Savings Bank" (never "TSB"), "Time Futures", "web5"
    (Web5 was the name of a 2022 project by a large company; we keep it lowercase as the cohort
    joke).
 8. **Zine art.** AI raster in one style curated by you, Blender line art, or your own drawings?
@@ -1488,7 +1546,7 @@ still carry. Also noted: laughs, skips, the minigames played, perceived length.
    5 s); fold the labels of `s14a` into `mg4` (about 5 s, text share of `mg4` rises to about 45 %);
    drop the pizza pair `s05c` and its payoff balloon in `s13` (about 10 s, loses the money picture
    of act 1).
-10. **The b-word jar.** The OG slips himself ("It's basically a bl—", BEEEP, "Old habit.
+10. **The b-word jar** (removed 2026-11-27 with STACK!). The OG slips himself ("It's basically a bl—", BEEEP, "Old habit.
     Timechain."). Tone fine (GAME-DESIGN §14 question 9)?
 11. **Easter egg.** A tortoise by the road whose shell shows "START" at the handover: yes?
 12. **Real history.** The zine shows only documents and years (1992, 1993, the closed shops of
@@ -1508,6 +1566,7 @@ look and the polish of the transitions. All three are in (branch `feat/intro-v2`
 | --- | --- |
 | Text file `script/lines.ts`, quote slots `script/quotes.ts`, reading rule `script/reading.ts`, wrap limits `script/layout.ts`, timing `script/text.ts` | Built (A1). Every intro word is in `lines.ts`: the lines of sections 4 and 5, the overlay and viewer words, the signs of the sets (office, packing, forecourt, trailer, the goal and Gigi's blocker line after the handover). A test scans every intro source for sentence literals. A shot whose text grows grows with it. |
 | Looks (2026-11-26) | Changed: the comic is the office only and lighter, the bridge `t10` drains it, everything after is real 3D; see 13.2. The rows below describe the state of 2026-11-22 where they speak of the comic after the office, the world stage or the dissolve. |
+| Office set dressing `scenes/office/dressing.ts` (2026-11-26) | Built (round 23, fixed the same round): see "Office set dressing" before chapter 2. The set is under 60 000 triangles per panel on medium and low. Open: the whole frame stays above budget because of the people (round 20, about 282 000 triangles on medium); the world's background render during `s01` is world code. |
 | Comic pass `engine/comic.ts` | Built (A2): ink from depth (silhouettes, creases from depth-rebuilt normals) and luminance, 3 tone steps (4 on high), halftone in the darker steps, paper grain, palettes per act, `keepOrange`, `uComic`. Low tier: no depth texture, luminance edges only. `?comic=0` keeps the v1 grade. |
 | Pages and panels `engine/page.ts` | Built (A3, C): page margin, ink frames, gutters, WIDE, FULL, SPLASH, round panels (squared for every rect), strips, panels that appear in turn, stills captured once per shot, DOM panels, panel looks `soft` (the blurred cabin behind the zine) and `thought` (a thought cloud), kept panels (`keep`/`from`: the s05c pizza in s13's thought balloon; a drawn fallback after a jump), leaving-page transitions (cut, slide, grow, break, turn; a match crossfades; reduced motion: crossfade), also from a studio page into a world shot. At most two live panels per frame. |
 | Lettering `engine/lettering.ts` | Built (A4): balloon, thought, PA, muffled, whisper, napkin, caption (with a pointer line when it has an anchor, "Unclaimed."), quote with source, sound words, labels, DOM signs; anchors projected per panel (on the world stage through the viewport), DOM anchors of pages (the zine's pumpkin), faces kept free, balloons keep off framed insets over their panel; one polite live region. |
@@ -1516,11 +1575,11 @@ look and the polish of the transitions. All three are in (branch `feat/intro-v2`
 | Fonts | Prepared, not downloaded (A5): the lettering asks for Bangers, Comic Neue, Special Elite and Patrick Hand first and falls back to the generic families. The four files need Felix's yes to be fetched (`apps/web/public/fonts/README.md`). The trailer labels and runway numbers no longer name brand fonts. |
 | Chapters, keys, holds, the card, sound | Built (A6 to A8, C): `N` and "next ▸", `Esc`, holding `Space`, the skip button; zine pages turn on a click, the right arrow or `Enter`, the left arrow goes back; holds keep the last studio page; procedural one-shots (C adds engine, screech, applause, doors, kling, clatter) and the placeholder cue `INTRO_ISLAND` from the window of `s14` on (the office tick as the hi-hat of a slow beat); `INTRO_GREY` and `INTRO_LIFT` stay bed switches. |
 | Office act `c00` to `s09c` (A9) | Built, simplifications as listed in section A: procedural Grey Gentlemen without hat bands, the field guide and the cover as SVG ink. `s05c` now keeps its pizza panel for `s13`. |
-| Minigames (B1 to B7) | Built: the frame and DECLINE!, PACK!, STACK!, SEAL!, CATCH! as written in section B; results into the sets (hour flowers, paler Grey Gentlemen in the office and in 2C, the rebuilt tower, the player's seal on Gigi's sign). |
+| Minigames (B1 to B7) | Built: the frame and DECLINE!, STACK! (removed 2026-11-27), SEAL!, CATCH! as written in section B (PACK! was built too and became a 3D animation in `s10` on 2026-11-26); results into the sets (hour flowers, paler Grey Gentlemen in the office and in 2C, the rebuilt tower, the player's seal on Gigi's sign). |
 | Chapter 3 · THE GATE (C2) | Built: `s11` high over row 1 past the Grey Gentleman in 2C (paler with every declined card) reading the bank's brochure (its cover a DOM sign), the seat pocket's product page and safety card as drawn insets, PA tails to the grille; `s11b` the ellipsis (the left panel is captured before he sits there) with "gm!", the thought "It's 4 pm." and the T-shirt print; `s11c` the two-shot. Zine `z0` to `z6` as click-advance pages over the soft cabin: ink SVG drawings (paper bags instead of faces, closed shop doors with years only, an island with one bridge and many boats, the pumpkin, the noticeboards with the sealed note, the flag of a key and a pencil), words live from `lines.ts` in the drawing's coordinates, the neighbour's thumb on the edge, purple only from Z5; 44.98 s on auto-turn. The viewer (`zine/viewer.ts`) shows the pages and the field guide again. |
 | Chapters 4 and 5 · SEAT 4A, APPROACH (C3) | Built: `s12` comic-lite with the PA balloon from the cockpit and "Cute." from a window (`PLANE_ANCHORS`); `s13` the thought cloud with the pizza; `s14` the window as a round panel, the shade shut over the first announcement and open for the last 2 s without balloons, the island beat; `s15` a wide panel and a magnifier with the three-master (orange flag, no skull). |
-| Chapter 6 · TOUCHDOWN (C3) | Built: `s16` two panels from the player's eyes, tilted ±6° (none under reduced motion), the cups lean, the tower sways, the Grey Gentleman an outline; behind the studio canvas the world draws the opening view of `s17` (the collage is chosen at the start of `s16`); `s17` a tall panel, `s18` a narrow one; `s19` the clap with the bowler and cigar on 2C as an insert; `s19b` the neighbour standing in the aisle (a second, standing figure) and his orange socks walking off (drawn). |
-| Chapter 7 · PICKUP (C1, C4) | Built: the act time comes from one table of knots per shot (`ARRIVAL_ACT`); the orange suitcase with tape, a cable tail and the bat's handle (`arrival/extras.ts` dresses the v1 suitcase; `props.ts` unchanged), a lone bowler on the belt with the "Unclaimed." pointer; `s21` the doors tear the page (paper slabs part with the doors, `doorsOpenAt`) with a warm burst; `s22` Gigi holds a cardboard sign with the player's seal (from SEAL!, the default after a skip), then the sign and the ring side by side; the node box on the crate [F]; `s23` the three lines over the loading; `mg5`, `mg5r` as in B; `s25a` to `s25c`; `s26` Momo's quote over the bay; `s26b` the phone with the sender's seal and "gm", the magnifier, the captions, the dissolve. |
+| Chapter 6 · TOUCHDOWN (C3) | Built: `s16` two panels from the player's eyes, tilted ±6° (none under reduced motion), the cups lean, the Grey Gentleman an outline; behind the studio canvas the world draws the opening view of `s17` (the collage is chosen at the start of `s16`); `s17` a tall panel, `s18` a narrow one; `s19` the clap with the bowler and cigar on 2C as an insert; `s19b` the neighbour standing in the aisle (a second, standing figure) and his orange socks walking off (drawn). |
+| Chapter 7 · PICKUP (C1, C4) | Built: the act time comes from one table of knots per shot (`ARRIVAL_ACT`); the orange suitcase with tape, a cable tail and the bat's handle (`arrival/extras.ts` dresses the v1 suitcase; `props.ts` unchanged), a lone bowler on the belt with the "Unclaimed." pointer; `s21` the doors tear the page (paper slabs part with the doors, `doorsOpenAt`) with a warm burst; `s22` Gigi holds a cardboard sign with the player's seal (from SEAL!, the default after a skip), then the sign and the seal stone side by side; the node box on the crate [F]; `s23` the three lines over the loading; `mg5`, `mg5r` as in B; `s25a` to `s25c`; `s26` Momo's quote over the bay; `s26b` the phone with the sender's seal and "gm", the magnifier, the captions, the dissolve. |
 
 Deviations from section 4, on purpose:
 
@@ -1575,7 +1634,7 @@ Every high and medium finding is fixed; low ones where cheap. Commits on `feat/i
 | --- | --- |
 | `N` while the world loads threw in the HUD; `Enter` after a click on "next ▸" jumped a second chapter; `Space` held through a lost focus | The intro stops its own keys at the window (`introOwnsKey`), a mouse press leaves no focus on a button (Tab keeps its `Enter`), the hold starts over on blur. |
 | SEAL! stamped 0.6 s after its verb for a player who ignored the bank | The hand waits 2.8 s into the SEAL! beat; `mg4` runs 13.5 s. |
-| PACK!'s hand took every thing a newcomer reached for after 2 s; the antenna held by its middle bounced back | First help after 4 s, then 2.5 s; the hand never takes the hovered or dragged thing; any part over the case counts (the antenna gets its note); `mg2` runs 11.5 s. |
+| PACK!'s hand took every thing a newcomer reached for after 2 s; the antenna held by its middle bounced back | First help after 4 s, then 2.5 s; the hand never takes the hovered or dragged thing; any part over the case counts (the antenna gets its note); `mg2` runs 11.5 s. Superseded 2026-11-26: PACK! is an animation in `s10`. |
 | DECLINE! accepted the first cards of a player who looked first | The first two cards wait 3.5 s, the lunch card 1.8 s after its cross hopped. `mg1r` keeps the day readable (declined cards struck through) for 2.5 s before its line, 6.5 s. |
 | `s11`: 339 characters in 7.7 s | The seat pocket is a page of its own (`s11p`, click to turn, 10.4 s for its words). |
 | `s08b`: the npub definition shared its seconds | It stands alone 4.5 s; the chips and the printer follow (`s08b` 10 s). |
@@ -1615,11 +1674,11 @@ Fix round of the same day (after the look review):
 
 Open after this round:
 
-- Minigames keep their drawn 2D pieces (cards, grid, biscuits, napkins, the ring) over the 3D
+- Minigames keep their drawn 2D pieces (cards, grid, biscuits, napkins, the seal stone) over the 3D
   picture: game pieces in the HUD, not 3D objects. Turning them into 3D needs models and new
   input code per game.
 - Drawn insets that stay 2D pictures in thin frames: the brochure and safety card (`s11p`), the
-  ship in the spyglass (`s15`, `s26b`), Gigi's sign and the ring (`s22`), the watch fob
+  ship in the spyglass (`s15`, `s26b`), Gigi's sign and the seal stone (`s22`), the watch fob
   (`mg5r`), the phone (`s26b`). The ship needs a second render of the harbour's real three-master
   (a long-lens still), which the world host does not offer yet.
 - The zine pages (`z0` to `z6`) and the seat pocket stay printed pages over the blurred cabin.

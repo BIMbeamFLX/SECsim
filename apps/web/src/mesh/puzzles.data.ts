@@ -211,6 +211,10 @@ export const FIRST_LIGHT: Hole = {
   probes: {
     // In the ravine east of Monte: the ridge hides the church and the whole bay.
     shoulder: { x: 1700, z: -2100 },
+    // The street behind the cowork, 24 m north of the crate: with the cowork roof on air a stake
+    // here and 3 m around hears nothing (roofs in the way), so the guided run breaks one on
+    // purpose here. Checked in the game (r25): the figure can stand there.
+    tourFail: { x: 172.2, z: 702.2 },
   },
 };
 

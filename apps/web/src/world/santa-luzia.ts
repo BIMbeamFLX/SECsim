@@ -1,0 +1,144 @@
+import { AnimationMixer, BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial, type Object3D } from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { extendMaterial, insertAfter } from '../render/shader';
+import { bankCuts, cutChannel, type BankSection } from './channel-cut';
+import type { WorldData } from './format';
+import type { HeightGrid } from './heightfield';
+import type { CutShape } from './layers/roads/cut';
+import { buildTerrainTileArrays } from './mesh/terrain';
+
+interface Surface {
+  vertices: Float32Array;
+  indices: Uint32Array;
+}
+
+function surface(geometry: BufferGeometry): Surface {
+  return { vertices: Float32Array.from(geometry.attributes.position.array),
+    indices: Uint32Array.from(geometry.index!.array) };
+}
+
+/** Sink only the raster nodes touched by channels. Restore the surrounding original triangles. */
+function excavate(grid: HeightGrid, cuts: CutShape[], surfaces: Surface[]): HeightGrid {
+  const heights = grid.heights.slice();
+  const tiles = new Set<number>();
+  const tileSize = 8;
+  const tileCols = Math.ceil((grid.cols - 1) / tileSize);
+  const col = (x: number) => (x + grid.sizeX / 2) / grid.cellX;
+  const row = (z: number) => (z + grid.sizeZ / 2) / grid.cellZ;
+  for (const cut of cuts) {
+    const c0 = Math.max(0, Math.floor(col(cut.minX)));
+    const c1 = Math.min(grid.cols - 1, Math.ceil(col(cut.maxX)));
+    const r0 = Math.max(0, Math.floor(row(cut.minZ)));
+    const r1 = Math.min(grid.rows - 1, Math.ceil(row(cut.maxZ)));
+    for (let r = r0; r <= r1; r++) {
+      for (let c = c0; c <= c1; c++) {
+        const index = r * grid.cols + c;
+        heights[index] = Math.min(grid.heights[index] - 12, grid.seaLevel - 3);
+      }
+    }
+    for (let r = Math.max(0, r0 - 1) >> 3; r <= Math.min(grid.rows - 2, r1) >> 3; r++) {
+      for (let c = Math.max(0, c0 - 1) >> 3; c <= Math.min(grid.cols - 2, c1) >> 3; c++) {
+        tiles.add(r * tileCols + c);
+      }
+    }
+  }
+  for (const tile of tiles) {
+    const col0 = (tile % tileCols) * tileSize;
+    const row0 = Math.floor(tile / tileCols) * tileSize;
+    const rect = { col0, row0, cols: Math.min(tileSize, grid.cols - 1 - col0),
+      rows: Math.min(tileSize, grid.rows - 1 - row0) };
+    const original = buildTerrainTileArrays(grid, rect, 1, 0);
+    const infill = new BufferGeometry();
+    infill.setAttribute('position', new BufferAttribute(original.positions, 3));
+    infill.setIndex(new BufferAttribute(original.indices, 1));
+    cutChannel(infill, cuts);
+    if (infill.index!.count) surfaces.push(surface(infill));
+    infill.dispose();
+  }
+  return { ...grid, heights };
+}
+
+function collectCollision(proxy: Object3D, surfaces: Surface[]): void {
+  proxy.visible = false;
+  proxy.traverse(o => {
+    if (!(o instanceof Mesh)) return;
+    const geometry = o.geometry.clone().applyMatrix4(o.matrixWorld);
+    surfaces.push(surface(geometry));
+    geometry.dispose();
+  });
+}
+
+/** River UVs are measured in metres downstream, including bends and covered passages. */
+function animateFlow(material: MeshStandardMaterial, clock: { value: number }): void {
+  material.depthWrite = false;
+  extendMaterial(material, {
+    key: 'ribeira-current', uniforms: { uRiverSeconds: clock },
+    edit(shader) {
+      shader.vertexShader = insertAfter(shader.vertexShader, 'common', 'varying vec2 riverUV;');
+      shader.vertexShader = insertAfter(shader.vertexShader, 'begin_vertex', 'riverUV = uv;');
+      shader.fragmentShader = insertAfter(shader.fragmentShader, 'common',
+        'varying vec2 riverUV; uniform float uRiverSeconds;');
+      shader.fragmentShader = insertAfter(shader.fragmentShader, 'color_fragment', `
+        float along = riverUV.y - uRiverSeconds * 1.25;
+        float crest = sin(along * 3.8 + 1.2 * sin(riverUV.x * 3.0 + along * 0.8));
+        float streak = smoothstep(0.81, 1.0, crest) * smoothstep(0.1, 0.95,
+          sin(riverUV.x * 5.1 - along * 0.83));
+        diffuseColor.rgb += vec3(0.13, 0.20, 0.18) * streak;
+      `);
+    },
+  });
+}
+
+export async function loadSantaLuzia(data: Pick<WorldData, 'roads'>, grid: HeightGrid, appBase: string) {
+  if (!data.roads.some(r => r.id === 'w110233700' && r.bridge) ||
+      !data.roads.some(r => r.id === 'w110233698' && r.bridge)) return null;
+  const loader = new GLTFLoader();
+  const [original, network] = await Promise.all(['santa-luzia', 'funchal-rivers'].map(
+    name => loader.loadAsync(appBase + 'models/world/' + name + '.glb')));
+  const root = new Group();
+  root.name = 'Ribeiras do Funchal';
+  const core = original.scene;
+  const survey = core.children.find(o => o.userData.banks_xz)?.userData;
+  const routes = network.scene.children.find(o => o.userData.channels)?.userData;
+  if (!survey || !routes) throw new Error('Missing Funchal river survey');
+  core.position.fromArray(survey.world_origin_x_y_z);
+  root.add(core, network.scene);
+  root.updateMatrixWorld(true);
+  const proxy = core.getObjectByName('COL_channel');
+  if (!proxy) throw new Error('Missing Santa Luzia collision surface');
+  const surfaces: Surface[] = [];
+  collectCollision(proxy, surfaces);
+  const clock = { value: 0 };
+  const materials = new Set<MeshStandardMaterial>();
+  const proxies: Object3D[] = [];
+  network.scene.traverse(o => { if (o.userData.riverCollision) proxies.push(o); });
+  for (const o of proxies) collectCollision(o, surfaces);
+  root.traverse(o => {
+    if (!(o instanceof Mesh)) return;
+    o.receiveShadow = true;
+    for (const m of [o.material].flat()) {
+      if (m.name === 'flow' && !materials.has(m)) animateFlow(m, clock);
+      materials.add(m);
+    }
+  });
+  const cuts = [survey.banks_xz, ...routes.channels].flatMap((s: BankSection[]) => bankCuts(s));
+  const ground = excavate(grid, cuts, surfaces);
+  const crossings = new Set(['w110233700', 'w1270645214', 'w110233698', 'w1429088032',
+    'w1429088034', 'w1429088046', ...routes.bridges]);
+  for (const road of data.roads) {
+    if (road.bridge && crossings.has(String(road.id))) road.channelBridge = true;
+  }
+  grid.channelCuts = cuts;
+  const mixer = new AnimationMixer(core);
+  for (const clip of original.animations) mixer.clipAction(clip).play();
+  return { root, ground, surfaces,
+    update(dt: number): void { clock.value += dt; mixer.update(dt); },
+    dispose(): void {
+      mixer.stopAllAction();
+      mixer.uncacheRoot(core);
+      root.traverse(o => { if (o instanceof Mesh) o.geometry.dispose(); });
+      for (const m of materials) { m.map?.dispose(); m.dispose(); }
+      root.removeFromParent();
+    },
+  };
+}

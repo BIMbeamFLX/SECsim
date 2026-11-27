@@ -22,5 +22,15 @@ export const ASSET_BASE = resolveAssetBase(
 
 /** Roster figures and the player figure, installed by tools/assets/own.json. */
 export const ROSTER_DIR = 'assets/models/roster/';
-/** The player figure "Builder" (face repaired, eye glow 12), below the asset base. */
-export const BUILDER_FILE = `${ROSTER_DIR}builder.glb`;
+/**
+ * The player figure "Builder" with the fabric face wrap (char_builder_wrap.py), below the asset
+ * base. Its source, roster/builder.glb with the old void face, stays installed.
+ */
+export const BUILDER_FILE = `${ROSTER_DIR}builder-wrap.glb`;
+/**
+ * Gigi with 1024 px textures for the intro's close-ups (roster game build, about 26k triangles),
+ * below the asset base; the 512 px `models/gigi.glb` in git is the fallback.
+ */
+export const GIGI_FILE = `${ROSTER_DIR}gigi.glb`;
+/** Gigi in git (512 px), used where the asset folder is missing. */
+export const GIGI_FALLBACK_FILE = 'models/gigi.glb';

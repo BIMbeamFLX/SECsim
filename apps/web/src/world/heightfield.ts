@@ -6,6 +6,8 @@ import { Landcover, type WorldData } from './format';
  * Row 0 is the north edge (z = -sizeZ / 2), column 0 the west edge (x = -sizeX / 2).
  */
 export interface HeightGrid {
+  beaches?: WorldData['features']['areas'];
+  channelCuts?: import('./layers/roads/cut').CutShape[];
   cols: number;
   rows: number;
   cellX: number;
@@ -39,6 +41,7 @@ export function gridFromWorld(data: WorldData): HeightGrid {
     sizeX: size.x,
     sizeZ: size.z,
     heights: data.heights,
+    beaches: data.features.areas.filter(a => a.kind === 'shingle'),
     landcover: data.landcover,
     roadmask: data.roadmask,
     seaLevel,

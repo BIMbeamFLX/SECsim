@@ -21,6 +21,17 @@
  ],
  "assets": [
   {
+   "kind": "music",
+   "title": "WEBFIVEFOURTHREETWOONE",
+   "author": "Zazawowow",
+   "license": "Used with the artist's consent",
+   "source": "https://wavlake.com/track/3504d80b-b4bf-4196-923b-7ed8b60caec9",
+   "support_url": "https://wavlake.com/track/3504d80b-b4bf-4196-923b-7ed8b60caec9",
+   "support_label": "Listen and support on Wavlake",
+   "used_as": "Music: the theme of the game. The score of the intro, quietly under the pause menu, and WEB5 FM on the scooter radio",
+   "changes": "From the album WEBFIVE, used with the artist's consent (SEC alumni), not a public licence. Streamed directly from Wavlake through its OP3 play counter, so every play counts for the artist. Only when the stream fails, a local copy plays: loudness normalised to -16 LUFS, cover art and tags removed, Opus with an MP3 fallback."
+  },
+  {
    "kind": "model",
    "title": "1 seagull",
    "author": "vicente betoret ferrero",
@@ -263,6 +274,28 @@
    "changes": "2 icons inlined as SVG, drawn in the colour of the text around them: cell-tower-duotone, hard-drives-duotone."
   },
   {
+   "kind": "font",
+   "title": "Inter 4.001",
+   "author": "The Inter Project Authors",
+   "author_url": "https://github.com/rsms/inter",
+   "license": "SIL OFL 1.1",
+   "license_url": "https://openfontlicense.org/open-font-license-official-text/",
+   "source": "https://rsms.me/inter/",
+   "used_as": "UI face: body text, chips, key caps, subtitles, toasts and numbers (tabular figures for speed, distance and timers)",
+   "changes": "Cut to Latin (Western Europe, typographic punctuation, euro and bitcoin signs, arrows), variation axes limited to opsz 14 to 32, wght 400 to 800, shipped as woff2 with the licence text next to it. Source: github.com/google/fonts."
+  },
+  {
+   "kind": "font",
+   "title": "Chakra Petch 1.000 Bold",
+   "author": "The Chakra Petch Project Authors (Cadson Demak)",
+   "author_url": "https://github.com/m4rc1e/Chakra-Petch",
+   "license": "SIL OFL 1.1",
+   "license_url": "https://openfontlicense.org/open-font-license-official-text/",
+   "source": "https://fonts.google.com/specimen/Chakra+Petch",
+   "used_as": "Display face, squared and bold: menu title, card titles, minigame verbs",
+   "changes": "Cut to Latin (Western Europe, typographic punctuation, euro and bitcoin signs, arrows), a static weight (no variation axes), shipped as woff2 with the licence text next to it. Source: github.com/google/fonts."
+  },
+  {
    "kind": "model",
    "title": "Scooter",
    "author": "Alex (Meshy community)",
@@ -279,7 +312,17 @@
    "license": "own assets of the project owner",
    "source": "",
    "used_as": "Player figure, NPC Gigi, and NPC Pablo as a stand-in",
-   "changes": "Pablo is the Builder file recoloured at runtime, a placeholder with no likeness until he opts in; otherwise none."
+   "changes": "The Builder's face is a fabric wrap with glowing eyes, built on the file by tools/blender/char_builder_wrap.py. Pablo is the Builder file recoloured at runtime, a placeholder with no likeness until he opts in; otherwise none."
+  },
+  {
+   "kind": "design",
+   "title": "Seal stone '600 000 000 000'",
+   "author": "www.600.wtf",
+   "author_url": "https://www.600.wtf",
+   "license": "drawn in code, no third-party file",
+   "source": "https://www.600.wtf",
+   "used_as": "The seal stone of the SEAL! minigame and of Gigi's sign in the intro",
+   "changes": "Drawn as a stylised SVG (apps/web/src/cinematic/art/stone.ts) after the project owner's description: a hand-sized stone engraved '600 000 000 000' and 'www.600.wtf'; its stamp face carries the seal the player rolls."
   },
   {
    "kind": "model",

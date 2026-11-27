@@ -19,7 +19,6 @@ import {
   loweredTrays,
 } from '../src/cinematic/scenes/cabin/build';
 import {
-  biscuitCount,
   CABIN_CAMERA,
   CABIN_SHOT_SECONDS,
   CABIN_SHOTS,
@@ -42,11 +41,16 @@ import {
   buildPassengers,
   CABIN_FIGURE_COUNT,
   CABIN_FIGURES,
+  FACE_LOD,
+  faceFigureOf,
+  faceLevels,
   LOW_TIER_ROWS,
   mannequinPerson,
   motionBounds,
   PASSENGER_BLOCK_ROWS,
+  SEAT_FIGURES,
   seatedPassengers,
+  seatHead,
 } from '../src/cinematic/scenes/cabin/people';
 import { cupRecess, SEAT_DIM } from '../src/cinematic/scenes/cabin/seats';
 import { BIN_UNDERSIDE_Y } from '../src/cinematic/scenes/cabin/shell';
@@ -88,11 +92,9 @@ describe('cabin layout', () => {
     }
   });
 
-  it('opens the shade in shot 14 and grows the biscuit tower in shot 13', () => {
+  it('opens the shade in shot 14', () => {
     expect(shadeOpen(14, 0)).toBe(0);
     expect(shadeOpen(14, CABIN_SHOT_SECONDS[14])).toBe(1);
-    expect(biscuitCount(13, 0)).toBeLessThan(biscuitCount(13, 5));
-    expect(biscuitCount(19, 0)).toBe(biscuitCount(16, 2));
   });
 
   it('shakes only in shot 16 and never with reduced motion; claps only in 19', () => {
@@ -142,8 +144,8 @@ describe('cabin geometry', () => {
     parts.root.traverse((o) => {
       if ((o as Mesh).isMesh) meshes += 1;
     });
-    // Room, self-lit strips, side glass, hero glass, hero shade, cups, biscuits.
-    expect(meshes).toBe(7);
+    // Room, self-lit strips, side glass, hero glass, hero shade and cups.
+    expect(meshes).toBe(6);
     expect(parts.root.getObjectByName('cabin-room')).toBeTruthy();
     expect(parts.atlas).toBeNull();
     disposeTree(parts.root, []);
@@ -170,14 +172,14 @@ describe('cabin geometry', () => {
     }
   });
 
-  it('puts the biscuits and the player cup on the lowered tray of row 4', () => {
+  it('puts the biscuit tin and the player cup on the lowered trays of row 4', () => {
     const parts = buildCabin(new Texture());
     const trayZ = ROW_Z[PLAYER_ROW] - SEAT.trayAheadM;
-    for (const at of [parts.biscuitBase, parts.cupBase[parts.cupBase.length - 1]]) {
+    for (const at of [parts.trayBase, parts.cupBase[parts.cupBase.length - 1]]) {
       expect(at.y).toBeCloseTo(SEAT_DIM.trayTopY, 6);
       expect(Math.abs(at.z - trayZ)).toBeLessThan(SEAT_DIM.trayDepth / 2);
     }
-    expect(Math.abs(parts.biscuitBase.x - SEAT_X[1])).toBeLessThan(SEAT_DIM.trayWidth / 2);
+    expect(Math.abs(parts.trayBase.x - SEAT_X[1])).toBeLessThan(SEAT_DIM.trayWidth / 2);
     expect(loweredTrays().has(`${PLAYER_ROW}:0`)).toBe(true);
     expect(loweredTrays().has(`${PLAYER_ROW}:1`)).toBe(true);
   });
@@ -302,6 +304,48 @@ describe('cabin tiers', () => {
     }
   });
 
+  it('gives every face seat its own person, unlike its neighbours', () => {
+    const seats = new Set(passengers().map((p) => `${p.row}:${p.col}`));
+    for (const seat of Object.keys(SEAT_FIGURES)) expect(seats.has(seat)).toBe(true);
+    // The near rows of the clap and gate shots: every seat has a face.
+    for (const seat of seats) {
+      if (Number(seat.split(':')[0]) > 1) continue;
+      expect(faceFigureOf(seat)).not.toBeNull();
+    }
+    const at = Object.entries(SEAT_FIGURES).map(([seat, id]) => {
+      const [row, col] = seat.split(':').map(Number);
+      return { row, col, id };
+    });
+    for (const a of at) {
+      for (const b of at) {
+        if (a === b || a.id !== b.id) continue;
+        expect(Math.abs(a.row - b.row)).toBeGreaterThanOrEqual(2);
+      }
+    }
+  });
+
+  it('steps the faces down with distance, the low tier from the mid build', () => {
+    for (const q of ['low', 'medium', 'high'] as const) {
+      const steps = FACE_LOD[q];
+      expect(steps[0][1]).toBe(0);
+      for (let i = 1; i < steps.length; i += 1) expect(steps[i][1]).toBeGreaterThan(steps[i - 1][1]);
+      // A face where the clap's front rows sit (within about 2.2 m of its camera).
+      const firstCrowd = steps.find(([level]) => level === 'crowd');
+      expect(firstCrowd?.[1] ?? Infinity).toBeGreaterThan(2.5);
+    }
+    expect(faceLevels('low')).toEqual(['mid', 'far']);
+    expect(faceLevels('high')).not.toContain('crowd');
+  });
+
+  it('builds a level of detail per face seat, sharing one pose across its levels', () => {
+    const list = passengers();
+    const people = buildPassengers([], list, false, [], FACE_LOD.medium);
+    // Without the cast builds every seat stays in the crowd.
+    expect(people.faces).toHaveLength(0);
+    expect(seatHead(0, 0).y).toBeGreaterThan(1);
+    people.dispose();
+  });
+
   it('keeps the sun shadow map within the 1024 px texture limit', () => {
     expect(CABIN_SHADOW_MAP_PX).toBeLessThanOrEqual(1024);
   });
@@ -327,7 +371,6 @@ describe('cabin applause and props', () => {
   it('throws no shadow from the props that move within a shot', () => {
     const parts = buildCabin(new Texture());
     expect(parts.cups.castShadow).toBe(false);
-    expect(parts.biscuits.castShadow).toBe(false);
     expect(parts.root.getObjectByName('cabin-room')?.castShadow).toBe(true);
     disposeTree(parts.root, []);
   });
