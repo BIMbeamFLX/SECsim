@@ -371,12 +371,21 @@ export async function loadWorld(
       fetchJson(fetchImpl, `${baseUrl}features.json`),
       fetchJson(fetchImpl, `${baseUrl}locations.json`),
     ]);
+  const outlines = validateBuildings(buildings);
+  // The stadium's six surveyed stands also have coincident default-height shells.
+  const standPairs = [
+    ['w622333750', 'w623174590'], ['w622333751', 'w623519194'],
+    ['w622333752', 'w623519195'], ['w622333753', 'w623519196'],
+    ['w622333754', 'w623519197'], ['w622828291', 'w623519198'],
+  ];
+  const present = new Set(outlines.map(b => b.id));
+  const redundant = new Set(standPairs.filter(([stand]) => present.has(stand)).map(pair => pair[1]));
   return {
     meta,
     heights: decodeHeights(heightBuffer, meta),
     landcover: decodeLandcover(landcoverBuffer, meta),
     roadmask: decodeRoadmask(roadmaskBuffer, meta),
-    buildings: validateBuildings(buildings),
+    buildings: outlines.filter(b => !redundant.has(String(b.id))),
     roads: validateRoads(roads),
     features: validateFeatures(features),
     locations: validateLocations(locations),

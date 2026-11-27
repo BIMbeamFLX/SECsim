@@ -308,3 +308,12 @@ describe('building layer helpers', () => {
     expect(sets.roofB.repeatMeters).toBeGreaterThan(0);
   });
 });
+
+it('retains the upper storeys where two shells face outwards on the same edge', () => {
+  const small = plan(house('lower', rectangle(0, 0, 12, 8), { height_m: 5 }));
+  const tall = plan(house('upper', rectangle(0, 0, 12, 14), { height_m: 15 }));
+  linkNeighbours([small, tall]);
+  expect([...tall.facedTo!.values()]).toEqual([small.footprint.roofY]);
+  expect(tall.footprint.roofY).toBeGreaterThan(small.footprint.roofY);
+  expect(small.facedTo).toBeUndefined();
+});

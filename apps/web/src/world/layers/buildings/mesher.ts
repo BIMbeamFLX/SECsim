@@ -90,6 +90,8 @@ export interface BuildingPlan {
   cap: number[] | null;
   /** Opening layout per edge of the outline. */
   layouts: WallLayout[];
+  /** Height already faced by another building on this directed edge. */
+  facedTo?: Map<number, number>;
   /** Edge of the outline with the main front, -1 for none. */
   front: number;
 }
@@ -230,6 +232,18 @@ export function planBuilding(
  * balconies on party walls. Call once after planning the whole world.
  */
 export function linkNeighbours(plans: readonly BuildingPlan[]): void {
+  // A mapped complex may have distinct roofs over the same outward-facing wall.
+  // Work upwards from the lowest foundation so each exposed vertical band has one owner.
+  const topped = new Map<string, number>();
+  for (const plan of [...plans].sort((a, b) => a.footprint.baseY - b.footprint.baseY)) {
+    plan.outline.forEach((start, i, ring) => {
+      const end = ring[(i + 1) % ring.length];
+      const key = `${start[0]},${start[1]}>${end[0]},${end[1]}`;
+      const previous = topped.get(key) ?? -Infinity;
+      if (previous > plan.footprint.baseY) (plan.facedTo ??= new Map()).set(i, previous);
+      topped.set(key, Math.max(previous, plan.footprint.roofY));
+    });
+  }
   const shared = findSharedWalls(plans);
   plans.forEach((plan, index) => {
     if (shared[index].some((value) => value)) plan.layouts = planLayouts(plan, shared[index]);
@@ -249,7 +263,7 @@ function isCorner(ring: readonly Vec2[], i: number): boolean {
 }
 
 function emitWalls(w: Writer, plan: BuildingPlan, detail: Detail, topY: number): void {
-  const { holes, baseY } = plan.footprint;
+  const { holes } = plan.footprint;
   const tint = plan.style.wall;
   [plan.outline, ...holes].forEach((ring, ringIndex) => {
     for (let i = 0; i < ring.length; i += 1) {
@@ -259,6 +273,8 @@ function emitWalls(w: Writer, plan: BuildingPlan, detail: Detail, topY: number):
       const dz = b[1] - a[1];
       const length = Math.hypot(dx, dz);
       if (length < 1e-6) continue;
+      const baseY = (ringIndex === 0 ? plan.facedTo?.get(i) : undefined) ?? plan.footprint.baseY;
+      if (baseY >= topY) continue;
       w.corners = (isCorner(ring, i) ? 1 : 0) + (isCorner(ring, (i + 1) % ring.length) ? 2 : 0);
       if (ringIndex === 0) {
         w.layout(plan.layouts[i] ?? null, hasBalconyGeometry(plan, i, detail));

@@ -35,6 +35,7 @@ import {
 } from './vegetation/impostor';
 import { createFoliageMaterial, createFoliageUniforms } from './vegetation/material';
 import { createBuiltUpSampler, createVergeSampler } from './terrain/maps';
+import { clearTreeCrowns } from './vegetation/clearance';
 import { occupancyOf } from './vegetation/occupancy';
 import {
   countBySpecies,
@@ -185,6 +186,8 @@ export function createVegetationLayer(): Layer {
         plants.scaleY[i] *= swap.scale[from];
         plants.model[i] = swap.canonical[from];
       }
+
+      clearTreeCrowns(plants, models, ctx.data, ctx.grid, occupancyOf(ctx.data));
 
       impostors = bakeImpostors(ctx.renderer, models, atlas, settings.impostorCellPx);
       const plantMaterial = createFoliageMaterial(atlas, uniforms, 'plant');
