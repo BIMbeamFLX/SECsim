@@ -77,6 +77,7 @@ import { setBuildingLayers } from './render/slices';
 import { textures } from './render/textures';
 import { createTalks, type TalksDebugApi, talkParam } from './talks'; // talks hook
 import { createTaxi, type TaxiDebugApi } from './taxi'; // flow hook
+import { createWallet, type WalletDebugApi } from './wallet'; // wallet hook
 import { LOCKIN_REWARD } from './lockin'; // flow hook
 import { PINGPONG_REWARD } from './minigames'; // flow hook
 import { MAPSKY_NPC } from './talks/mapsky.data'; // talks hook
@@ -253,6 +254,8 @@ export interface Game {
   readonly navigation: Navigation;
   /** The taxi (src/taxi): state(), call(), choose(i), skip(), know(nr). */
   readonly taxi: TaxiDebugApi; // flow hook
+  /** The wallet (src/wallet): state(), show(), openSwap(via), press(), pay(what, sats). */
+  readonly wallet: WalletDebugApi; // wallet hook
   getState(): GameState;
   /** Main pass triangles and draw calls per layer by distance from the camera (slow). */
   distanceStats(bandsM?: readonly number[], objects?: number): Record<string, DistanceStats>;
@@ -498,6 +501,7 @@ export async function createGame(
       minigames.active ||
       lockin.active ||
       taxi.active || // flow hook
+      wallet.active || // wallet hook
       talks.active || // talks hook
       bench.active || // bench hook
       howtoOpen(),
@@ -766,6 +770,7 @@ export async function createGame(
       talks.active ||
       bench.active || // bench hook
       taxi.active || // flow hook
+      wallet.active || // wallet hook
       meshHeld || // flow hook: no card, tour or keys before free time
       hud.menuOpen ||
       howtoOpen(),
@@ -812,6 +817,7 @@ export async function createGame(
       lockin.active ||
       talks.active ||
       bench.active || // bench hook
+      wallet.active || // wallet hook
       hud.menuOpen ||
       howtoOpen() ||
       story.scripted(),
@@ -827,6 +833,21 @@ export async function createGame(
     notice: (text) => story.arrival.hint(text, 3.5),
     // flow hook: pull up and drive off along the navigation's scooter streets.
     route: (from, to) => findRoute(navigation.graph, { from, to, mode: 'ride' })?.points ?? null,
+  });
+  // wallet hook: the euro and sats strip and the swap overlay (src/wallet); ?wallet=1 shows the
+  // strip, ?swap=kiosk|phone opens the swap on the first free frame.
+  const wallet = createWallet({
+    container: hudContainer,
+    search: window.location.search,
+    blocked: () =>
+      cinematic !== null ||
+      minigames.active ||
+      lockin.active ||
+      talks.active ||
+      bench.active ||
+      taxi.active || // flow hook
+      hud.menuOpen ||
+      howtoOpen(),
   });
   /** flow hook: Backspace takes "back on track" while the story offers it. */
   let respawnQueued = false;
@@ -1262,6 +1283,7 @@ export async function createGame(
       !minigames.active &&
       !lockin.active &&
       !talks.active &&
+      !wallet.active && // wallet hook: E belongs to the swap overlay
       !vehicles.riding
     ) {
       // Before the first play of a game its how-to card: E opens the card, the card the game.
@@ -1295,6 +1317,7 @@ export async function createGame(
       !cinematic &&
       // bench hook: first, so its crawl keeps ticking while a match is played.
       (bench.update(dt, subject(), raw.interact, vehicles.riding) ||
+        wallet.update(dt, raw.interact) || // wallet hook
         taxi.update(dt, subject(), raw.interact) || // flow hook
         minigames.update(dt, subject(), storyInteract, vehicles.riding, vehicles.nearestScooterM()) ||
         lockin.update(dt, subject(), raw.interact, vehicles.riding) ||
@@ -1393,7 +1416,8 @@ export async function createGame(
       seaLevel: data.meta.sea_level_m,
       vehicleKmh: vehicleHud.kmh,
       // One prompt line: what E does here, then whom T talks to (nobody while a beat plays).
-      prompt: joinHints(
+      // wallet hook: the swap overlay has its own keys; no world prompt under it.
+      prompt: wallet.active ? null : joinHints(
         // mesh hook: last, so it never takes the line from the scooter or the story.
         (story.scripted() ? null : minigames.prompt()) ?? // flow hook
           lockin.prompt() ??
@@ -1458,6 +1482,7 @@ export async function createGame(
     bench: bench.debug, // bench hook
     navigation,
     taxi: taxi.debug, // flow hook
+    wallet: wallet.debug, // wallet hook
     cinematicHost: () => cinematicHost,
     distanceStats,
     getState(): GameState {
@@ -1568,6 +1593,7 @@ export async function createGame(
       lockin.dispose();
       talks.dispose(); // talks hook
       taxi.dispose(); // flow hook
+      wallet.dispose(); // wallet hook
       window.removeEventListener('keydown', onRespawnKey); // flow hook
       mesh.dispose(); // mesh hook
       bench.dispose(); // bench hook

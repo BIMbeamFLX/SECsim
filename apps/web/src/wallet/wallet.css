@@ -1,0 +1,178 @@
+/* The wallet strip and the swap overlay; tokens from style.css (:root). */
+.wallet-strip {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  padding: 5px 12px;
+  font-size: var(--ui-fs-s);
+  white-space: nowrap;
+}
+
+.wallet-strip[hidden],
+.wallet-swap[hidden] {
+  display: none;
+}
+
+.wallet-eur {
+  color: var(--ui-dim);
+}
+
+.wallet-dot {
+  color: var(--ui-dim);
+}
+
+.wallet-sats {
+  color: var(--ui-orange);
+  font-weight: 700;
+}
+
+.wallet-strip.is-pulse {
+  animation: wallet-pulse 0.9s ease-out;
+}
+
+@keyframes wallet-pulse {
+  0% {
+    border-color: var(--ui-orange);
+    box-shadow: 0 0 0 3px var(--ui-orange-soft), var(--ui-shadow);
+  }
+
+  100% {
+    border-color: var(--ui-line);
+  }
+}
+
+.wallet-swap {
+  top: 50%;
+  left: 50%;
+  width: min(380px, calc(100vw - 32px));
+  padding: 16px 18px 12px;
+  border-top: 3px solid var(--ui-orange);
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  text-align: center;
+}
+
+.wallet-swap-speaker {
+  display: inline-block;
+  padding: 0 8px;
+  border: 1.5px solid var(--ui-ink);
+  border-radius: 4px;
+  background: var(--ui-orange);
+  color: var(--ui-ink);
+  font-size: var(--ui-fs-xs);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1.6;
+  text-transform: uppercase;
+}
+
+.wallet-swap-title {
+  margin: 8px 0 4px;
+  font-family: var(--ui-font-display);
+  font-size: var(--ui-fs-l);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.wallet-swap-line {
+  margin: 8px 0 12px;
+  font-size: var(--ui-fs-l);
+}
+
+.wallet-swap-button {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  min-height: var(--ui-touch);
+  padding: 6px 18px;
+  border: 1.5px solid var(--ui-ink);
+  border-radius: var(--ui-radius-s);
+  background: var(--ui-orange);
+  box-shadow: 0 2px 0 rgb(0 0 0 / 60%);
+  color: var(--ui-ink);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 800;
+}
+
+.wallet-swap-idle {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 10px;
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-xs);
+}
+
+.wallet-swap-track {
+  overflow: hidden;
+  width: 72px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--ui-raised);
+}
+
+.wallet-swap-bar {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--ui-orange);
+}
+
+/* The bank's receipt: grey paper, the only grey thing after the office. */
+.wallet-receipt {
+  padding: 12px 14px 10px;
+  border-radius: var(--ui-radius-s);
+  background: #d9d6cf;
+  color: #22252b;
+  font-family: var(--ui-font-mono);
+  font-size: var(--ui-fs-s);
+  text-align: left;
+}
+
+.wallet-receipt-head {
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed #777;
+  font-weight: 700;
+  text-align: center;
+}
+
+.wallet-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wallet-row.is-total {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px dashed #777;
+  font-weight: 700;
+}
+
+.wallet-receipt-thanks {
+  margin-top: 8px;
+  font-style: italic;
+  text-align: center;
+}
+
+.wallet-swap-plus {
+  color: var(--ui-orange);
+  font-family: var(--ui-font-display);
+  font-size: var(--ui-fs-xl);
+  font-weight: 800;
+}
+
+.wallet-swap-note {
+  margin-bottom: 10px;
+  color: var(--ui-dim);
+}
+
+.wallet-swap-keys {
+  margin-top: 10px;
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-xs);
+}

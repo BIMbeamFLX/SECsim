@@ -17,6 +17,7 @@ import type { HowtoId } from './ui/howto.data';
 import { type HowtoChoice, type HowtoState, isHowtoId, resetHowto } from './ui/howto-state';
 import type { TalksDebugApi } from './talks'; // talks hook
 import type { TaxiDebugApi } from './taxi'; // flow hook
+import type { WalletDebugApi } from './wallet'; // wallet hook
 import { isMenuTab, type MenuState, type MenuTab } from './ui/menu';
 import type { ScooterDebugApi } from './vehicles';
 
@@ -86,6 +87,8 @@ export interface DebugApi {
   talks: TalksDebugApi;
   /** The taxi (flow hook): state(), call(), choose(i), skip(), know(nr). */
   taxi: TaxiDebugApi;
+  /** The wallet (wallet hook): state(), show(on?), openSwap(via), press(), skip(), pay(), reset(). */
+  wallet: WalletDebugApi;
   /**
    * FLX600 (flx600 hook): state(), eager(on) skips chance, cooldown and caps, reset() forgets
    * fired quips, muted(), setMuted(on).
@@ -272,6 +275,7 @@ export function installDebugApi(game: Game, intro?: IntroDebugApi): DebugApi {
     },
     talks: game.talks, // talks hook
     taxi: game.taxi, // flow hook
+    wallet: game.wallet, // wallet hook
     flx: {
       state: () => game.flx.debug.state(),
       eager: (on) => game.flx.debug.eager(on !== false),
