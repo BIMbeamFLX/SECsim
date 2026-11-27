@@ -768,6 +768,7 @@ Everything below is **[PROPOSAL, F]**: Felix checks name, role and voice.
 | --- | --- | --- |
 | Principle | Small apps run inside a host and borrow your identity instead of owning it. **Wording only after reading NIP-5D and the NAP text live** (C global rules; `DD` §8 gates). | `GD` §7 |
 | Pirate frame | A borrowed sail: it catches your wind but does not own the ship. | [PROPOSAL, F after the spec read] |
+| Napplets in the game | The game itself is not a napplet. Single minigames become napplets (Felix, 2026-11-27), so the week can point at real ones the player already played. Which minigames: open. | [DECIDED] / open |
 | Monday Walk | `«open»` (proposal: Câmara de Lobos harbour, a fishing village where every boat uses the same harbour without owning it) | [PROPOSAL] |
 | Barbecue | TBD (`GD` §6) | open |
 | Talks | `«open»` | open |

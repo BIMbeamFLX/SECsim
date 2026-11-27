@@ -6,7 +6,7 @@ For story, look and text, follow `docs/STORY-BIBLE.md`, `docs/DESIGN-GUIDE.md` a
 ## What this is
 
 Browser game, a life simulator about the Sovereign Engineering Cohort (SEC) on Madeira.
-Delivered as a napplet (Nappelin). In dictation Felix called it "Sack Simulator"; he means SEC.
+A normal web app; its minigames become napplets (see "Napplet" below). In dictation Felix called it "Sack Simulator"; he means SEC.
 
 ## Fixed decisions by Felix
 
@@ -90,7 +90,7 @@ Delivered as a napplet (Nappelin). In dictation Felix called it "Sack Simulator"
 - **Location 5 is the Barreirinha Bar Café** (OSM way 202171703) next to Igreja do Socorro (way 167240961), Largo do Socorro. Key location: model bar, church, viewpoint and the beach complex below at the highest detail of all places.
 - **Cowork and flat:** fictional, at a plausible spot in the centre.
 - **Deadline:** own goal, walkable bay by about 2026-12-04.
-- **Napplet:** a normal web app first, the napplet shell once the bay is walkable.
+- **Napplet (Felix, 2026-11-27, replaces "the napplet shell once the bay is walkable"):** the game itself is not shipped as a napplet ("das bringt es da nicht"); single minigames become napplets instead. Napplet work follows the spec rules (spec read live first).
 - **Data sources:** as much data as allowed, including Overture with its Google share. The limit is the licence, not the origin. Google 3D Tiles stay disallowed per `docs/RESEARCH.md`.
 - **Name and brand:** Felix says the name may be used. Clarification with Gigi is open (Claude's reading: Felix clarifies it himself).
 - **Vehicle (2026-11-20):** the motorbike is an orange Bitcoin scooter in Vespa style. Search for finished models before generating new ones. Essential items and assets are made with Meshy.
