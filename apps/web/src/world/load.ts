@@ -1,3 +1,4 @@
+import { gradeBarreirinhaBaths } from './layers/landmarks/baths';
 import type {
   Building,
   FeatureArea,
@@ -380,9 +381,14 @@ export async function loadWorld(
   ];
   const present = new Set(outlines.map(b => b.id));
   const redundant = new Set(standPairs.filter(([stand]) => present.has(stand)).map(pair => pair[1]));
+  // The recorded 14 m describes the upper work. The coastal battery is the lower tier.
+  const coastalBattery = outlines.find(b => b.id === 'w1571749618');
+  if (coastalBattery) coastalBattery.height_m = 7.5;
+  const heights = decodeHeights(heightBuffer, meta);
+  if (present.has('w373280748') && present.has('w202171703')) gradeBarreirinhaBaths(meta, heights);
   return {
     meta,
-    heights: decodeHeights(heightBuffer, meta),
+    heights,
     landcover: decodeLandcover(landcoverBuffer, meta),
     roadmask: decodeRoadmask(roadmaskBuffer, meta),
     buildings: outlines.filter(b => !redundant.has(String(b.id))),

@@ -16,6 +16,7 @@ import {
   emitCollector,
   emitCornice,
   emitGuardTowers,
+  emitSaoTiago,
   emitPediment,
   emitRoofUse,
   emitSpireTower,
@@ -771,6 +772,7 @@ function emitFar(w: Writer, plan: BuildingPlan): void {
 function emitBuilding(w: Writer, plan: BuildingPlan, detail: Detail): void {
   if (detail === 3) {
     emitFar(w, plan);
+    if (plan.building.id === 'w1571749618') emitSaoTiago(w, plan, detail);
     return;
   }
   const style = plan.style;
@@ -785,7 +787,7 @@ function emitBuilding(w: Writer, plan: BuildingPlan, detail: Detail): void {
     if (detail === 0) {
       emitParapet(w, plan);
       const clutter = style.facade === Facade.Modern || style.facade === Facade.Hotel;
-      if (clutter || (!tiledFlat && ringArea(plan.footprint.outer) > 160)) emitRoofClutter(w, plan);
+      if (plan.building.id !== 'w1571749618' && (clutter || (!tiledFlat && ringArea(plan.footprint.outer) > 160))) emitRoofClutter(w, plan);
       emitRoofUse(w, plan);
     }
   } else if (plan.roofKind === 'perimeter') {
@@ -811,6 +813,7 @@ function emitBuilding(w: Writer, plan: BuildingPlan, detail: Detail): void {
   if (style.towers > 0) emitTowers(w, plan);
   const gabled = plan.rects.length === 1 && plan.rects[0] === plan.box;
   if (style.facade === Facade.Church && detail !== 2 && !gabled) emitPediment(w, plan);
+  if (plan.building.id === 'w1571749618') emitSaoTiago(w, plan, detail);
   if (style.landmark === 'fort' && detail !== 2) emitGuardTowers(w, plan);
   if (detail !== 2) emitBands(w, plan, detail === 0);
   if (detail === 0) {

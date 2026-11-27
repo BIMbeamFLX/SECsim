@@ -100,6 +100,7 @@ export const BARREIRINHA = {
     [1651.6, 1091.58],
   ] as Vec2[],
   /** Calçada square in front of the church. */
+  baths: { x0: 1641, x1: 1668, z0: 1135, z1: 1141 },
   largo: { x0: 1608.5, x1: 1641, z0: 1101.4, z1: 1111.5 },
   /** Bar terrace above the beach, between the street and the footway. */
   terrace: { x0: 1648.5, x1: 1673.5, z0: 1110.8, z1: 1116.8 },
@@ -123,9 +124,10 @@ export const LANDMARK_SITES: readonly LandmarkSite[] = [
     id: 'barreirinha',
     locationNr: 5,
     anchor: [1656.07, 1098.0],
-    replaces: ['w167240961', 'w202171703'],
+    replaces: ['w167240961', 'w202171703', 'w373280748'],
     footprints: [
       { id: 'landmark:igreja-do-socorro', ring: [...BARREIRINHA.church], heightM: 13 },
+      { id: 'landmark:barreirinha-baths', ring: rectRing(BARREIRINHA.baths), heightM: 3.9 },
       { id: 'landmark:barreirinha-bar', ring: [...BARREIRINHA.bar], heightM: 7 },
     ],
     clearings: [rectRing(BARREIRINHA.largo), rectRing(BARREIRINHA.terrace)],

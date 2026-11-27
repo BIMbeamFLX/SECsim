@@ -77,9 +77,9 @@ export function createSignTexture(): CanvasTexture | null {
   text(g, 'COWORK', r.x + 790, r.y + r.h / 2 + 4, 92, '#f3ead8');
 
   r = region('bar');
-  g.fillStyle = '#21452f';
+  g.fillStyle = '#303335';
   g.fillRect(r.x, r.y, r.w, r.h);
-  text(g, 'BAR  ·  CAFÉ  ·  PONCHA', r.x + r.w / 2, r.y + r.h / 2 + 3, 46, '#f6ecd2');
+  text(g, 'BARREIRINHA   BAR CAFÉ', r.x + r.w / 2, r.y + r.h / 2 + 3, 46, '#f6ecd2');
 
   r = region('talks');
   g.fillStyle = '#101418';

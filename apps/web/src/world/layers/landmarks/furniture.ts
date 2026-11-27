@@ -119,7 +119,7 @@ export function parasolTable(
   const chairs = detail === 'full' ? 4 : 2;
   for (let i = 0; i < chairs; i += 1) {
     const a = (i / chairs) * Math.PI * 2 + 0.4;
-    chair(b, x + Math.cos(a) * 0.78, z + Math.sin(a) * 0.78, y, a + Math.PI, 0x3f6f5a);
+    chair(b, x + Math.cos(a) * 0.78, z + Math.sin(a) * 0.78, y, a + Math.PI, 0x453c34);
   }
   if (detail === 'full') {
     for (let i = 0; i < 6; i += 1) {

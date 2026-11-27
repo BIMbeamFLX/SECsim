@@ -105,6 +105,7 @@ describe('landmark sites', () => {
     const barreirinha = LANDMARK_SITES.find((s) => s.id === 'barreirinha');
     expect(barreirinha?.footprints.map((f) => f.ring)).toEqual([
       BARREIRINHA.church,
+      [[1668,1135],[1641,1135],[1641,1141],[1668,1141]],
       BARREIRINHA.bar,
     ]);
   });
@@ -216,6 +217,18 @@ describe.skipIf(!hasWorld)('landmarks in the baked world', () => {
   beforeAll(async () => {
     world = await loadWorld('real:/', dirFetch(REAL_WORLD_DIR, 'real:/'));
     grid = gridFromWorld(world);
+  });
+
+  it('keeps the bathing platform below the upper footway with a downhill stair run', () => {
+    const deck = heightAt(grid, 1650, 1148);
+    expect(deck).toBeCloseTo(2.25, 1);
+    expect(heightAt(grid, 1650, 1118) - deck).toBeGreaterThan(10);
+    let previous = heightAt(grid, 1677, 1124);
+    for (let z = 1125; z <= 1147; z++) {
+      const tread = heightAt(grid, 1677, z);
+      expect(tread).toBeLessThanOrEqual(previous + 0.02);
+      previous = tread;
+    }
   });
 
   it('finds both sites and the two OSM outlines they replace', () => {

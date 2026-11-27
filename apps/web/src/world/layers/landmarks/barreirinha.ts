@@ -2,6 +2,7 @@
  * Barreirinha (place 5): the bar café and the Igreja do Socorro on their OSM outlines, the
  * Largo do Socorro paved in calçada and the bar terrace with parasols facing the sea.
  */
+import { bathingPlatform } from './baths';
 import type { Vec2 } from '../../format';
 import { centroid, facade, gableRoof, hipRoof, type Detail, type Palette } from './facade';
 import {
@@ -36,9 +37,9 @@ const CHURCH: Palette = {
 };
 
 const BAR: Palette = {
-  wall: 0xf0c76a,
+  wall: 0xf2d897,
   stone: 0x3b3938,
-  shutter: 0x2f6b4a,
+  shutter: 0x9b4938,
   door: 0x6a4024,
   railing: 0x1f2422,
   roof: 0xb24f35,
@@ -50,8 +51,8 @@ const CALCADA_WHITE = 0xf3efe6;
 const CALCADA_BLACK = 0x46464a;
 const BULBS = [0xffd38a, 0xffb86b, 0xfff0c8] as const;
 const CANOPIES = [
-  [0xf08a24, 0xf7efe0],
-  [0x2f6b4a, 0xf7efe0],
+  [0xf4ebd9, 0xfff7e6],
+  [0xe7dbc1, 0xf6efdf],
 ] as const;
 
 /** Tower edge length and height above the church floor, metres. */
@@ -288,6 +289,11 @@ function bar(b: MeshBuilder, groundAt: GroundAt, detail: Detail): void {
   facade(b, { ...common, frame: frameOf(ring[1], ring[2], inside), ground: 'blank',
     blank: [[0, 99]], pilasters: false });
   hipRoof(b, ring, levels[2], 0.5, 0.5, BAR.roof);
+  // Retractable canvas shades the street-side doors, leaving the sign visible above.
+  const awning = (s: number, d: number) => framePoint(front, s, floor + 2.91 - d * 0.18, d);
+  b.quad('paint', awning(0.48, 0.08), awning(0.48, 1.52),
+    awning(front.length - 0.48, 1.52), awning(front.length - 0.48, 0.08), 0xe7ca83);
+  frameBox(b, front, 'paint', 0.48, front.length - 0.48, floor + 2.48, floor + 2.64, 1.47, 1.53, 0xe4c174);
   // Sign band over the ground floor.
   const y0 = floor + 2.98;
   const y1 = y0 + 0.55;
@@ -332,25 +338,19 @@ function terrace(b: MeshBuilder, groundAt: GroundAt, detail: Detail): void {
   const { x0, x1, z0, z1 } = BARREIRINHA.terrace;
   if (detail !== 'far') {
     const cell = detail === 'full' ? 1 : 2;
-    drape(b, 'paint', rectangle(x0, z0, x1, z1), cell, groundAt, (x, z) =>
-      (Math.floor(x / cell) + Math.floor(z / cell)) % 2 === 0 ? 0xc06d45 : 0xd9b48f,
+    drape(b, 'paving', rectangle(x0, z0, x1, z1), cell, groundAt, (x, z) =>
+      Math.abs(z - z1 + 1.2 + 0.35 * Math.sin(x * 0.45)) < 0.5 ? 0x575353 : 0xe6dfcd,
     );
   }
   // Balustrade along the sea side, in segments that follow the ground.
   const segment = 2.5;
-  const pillars: V3[] = [];
+  const rail = 0x548991;
   for (let x = x0; x < x1 - 1e-6; x += segment) {
     const xe = Math.min(x + segment, x1);
-    const y = Math.min(groundAt(x, z1), groundAt(xe, z1));
-    b.aabox('wall', x, y - 0.4, z1 - 0.25, xe - x, 1.35, 0.25, 0xf3efe6);
-    if (detail !== 'far') b.aabox('stone', x - 0.02, y + 0.95, z1 - 0.3, xe - x + 0.04, 0.1, 0.35,
-      0x3b3938);
-  }
-  for (let x = x0; x <= x1 + 1e-6; x += 5) {
-    const y = groundAt(x, z1);
-    b.aabox('stone', x - 0.25, y - 0.4, z1 - 0.38, 0.5, 1.6, 0.5, 0x3b3938);
-    pillars.push([x, y + 1.35, z1 - 0.13]);
-    if (detail !== 'far') b.blob('glow', x, y + 1.42, z1 - 0.13, 0.14, 0.2, 0.14, 0xffc56e);
+    const y = groundAt(x,z1), ye = groundAt(xe,z1);
+    b.box('wall', [x,y-0.25,z1-0.32], [xe-x,ye-y,0], [0,0.79,0], [0,0,0.32], 0xe4ddd0);
+    b.box('paint', [x,y+1.04,z1-0.2], [xe-x,ye-y,0], [0,0.065,0], [0,0,0.065], rail);
+    b.aabox('paint', x,y+0.54,z1-0.2,0.07,0.53,0.07,rail);
   }
   // Five parasols east of the terrace tree (a mapped tree stands at its west end).
   for (let i = 0; i < 5; i += 1) {
@@ -358,10 +358,6 @@ function terrace(b: MeshBuilder, groundAt: GroundAt, detail: Detail): void {
     parasolTable(b, x, (z0 + z1) / 2 - 0.2, groundAt, CANOPIES[i % 2], detail);
   }
   if (detail === 'far') return;
-  for (let i = 0; i + 1 < pillars.length; i += 1) {
-    stringLights(b, pillars[i], pillars[i + 1], 0.35, detail === 'full' ? 0.6 : 1.2, BULBS,
-      detail);
-  }
   // Poncha board at the street end of the terrace.
   const px = x0 + 0.2;
   const pz = z0 + 0.7;
@@ -400,4 +396,5 @@ export function buildBarreirinha(b: MeshBuilder, groundAt: GroundAt, detail: Det
   largo(b, groundAt, detail);
   terrace(b, groundAt, detail);
   streetLights(b, groundAt, detail);
+  bathingPlatform(b, groundAt, detail);
 }
