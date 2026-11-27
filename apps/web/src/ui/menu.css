@@ -262,3 +262,14 @@
 .credits-support {
   font-size: var(--ui-fs-s);
 }
+.levada-body { padding: 0 1rem 0.75rem; }
+.levada-body button { margin: 0.2rem; }
+.levada-beds { display: flex; gap: 0.4rem; margin: 0.6rem 0; align-items: start; }
+.levada-beds > div { flex: 1; text-align: center; }
+.levada-beds > div:nth-child(2) { margin-top: 0.4rem; }
+.levada-beds > div:nth-child(3) { margin-top: 0.8rem; }
+.levada-beds strong {
+  display: grid; place-items: center; height: 2.4rem; color: white;
+  background: linear-gradient(to top, #206c78 var(--fill), #323d38 var(--fill));
+  border: 2px solid #596458; border-radius: 2px 2px 8px 8px;
+}

@@ -3,6 +3,7 @@
  * the menu button opens it; the island stands still while it is open.
  */
 import { FLX } from '../npc/flx.data';
+import { createLevada } from '../minigames/levada';
 import './menu.css';
 import { readStored, writeStored } from '../collectibles/store';
 import { isQuality, type Quality } from '../config';
@@ -187,6 +188,7 @@ function gamesPage(onGuide?: (id: HowtoId) => void): { page: HTMLElement; refres
   const page = el('div', 'menu-page');
   page.append(el('p', 'menu-row-note', HOWTO_UI.gamesLead));
   const list = el('div', 'games-list');
+  list.append(createLevada());
   const stops = new Map<HTMLDetailsElement, () => void>();
   for (const id of HOWTO_IDS) {
     const entry = HOWTO[id];
