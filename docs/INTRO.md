@@ -702,7 +702,7 @@ verb card, no input, no how-to-play, and the line "Come to Madeira, it said. One
 - **Timing:** text needs 6.3 s of 6.5 s.
 - **Teaches:** Culture: gm at any hour (beat 1 of 3). Cohort hook: someone else got the same note.
 - **Out:** CUT to the two-shot.
-- **Build:** Neighbour v2: builder.glb variant with props (hoodie tint, patch decal, paper hat, tin, stickers); neighbourVisible keyed by shot id (cabin/layout.ts:233-235); the seated pose exists.
+- **Build:** Neighbour v2: since round 20 his own MakeHuman cast figure with a face (`cast/passengers/pax_neighbour.glb`, open orange jacket, glasses), with props (paper hat, tin); neighbourVisible keyed by shot id (cabin/layout.ts:233-235); the seated pose exists.
 - **Accept:** The ellipsis reads as 'he sat down' without walking; the neighbour resembles no real person.
 
 #### `s11c` Permission · 2:06 · 7 s · cabin (studio, at the gate)
@@ -1407,9 +1407,9 @@ rebuild (`ARRIVAL_START_S`, `arrival/script.ts:7`).
 | Asset | Route | Budget | Note |
 | --- | --- | --- | --- |
 | Grey Gentleman | `builder.glb` variant, grey and faceless; bowler, briefcase and a cigar rolled from a calendar page made procedurally; fade parameter | no new model file | Book description only, our style |
-| Neighbour v2 | `builder.glb` variant: orange hoodie tint, small purple ostrich patch (own drawing), paper pirate hat folded from an old zine, biscuit tin, sticker laptop ("14 agents running", "web 5"), T-shirt print | textures < 100 KB | Resembles no real person; not the week 6 tycoon |
+| Neighbour v2 | Cast figure `pax_neighbour` (round 20; before: `builder.glb` tinted): orange jacket, small purple ostrich patch (own drawing), paper pirate hat folded from an old zine, biscuit tin, sticker laptop ("14 agents running", "web 5"), T-shirt print | textures < 100 KB | Resembles no real person; not the week 6 tycoon |
 | Office props | Boxes and canvas textures (plaque, poster, haze planes, switch, monitor pages, pizza in one draw call, roller cutter, printer, zine object, badge reader, scarf); round 23 set dressing in `office/dressing.ts` (7 merged meshes plus one 1024 px poster atlas) | ≤ 200 KB | The office stays the first set; `builder.glb` (2.12 MB) already exceeds the v1 office budget of 2 MB |
-| Minigame and insert art | 2D canvas drawings in ink style (cards, hour flowers, clock inset, die, seal stone, napkins, three route strips, hands, key ring) | in code, ≤ 300 KB if raster | Deterministic, no physics |
+| Minigame and insert art | 2D canvas drawings in ink style (cards, hour flowers, clock inset, biscuits with notches and five copy trays, die, seal stone, napkins, three route strips, hands, key ring) | in code, ≤ 300 KB if raster | Deterministic, no physics |
 | Zine pages | 8 raster pages, one style (9.3) | ≤ 1.5 MB WebP | Text overlaid live from `lines.ts` |
 | Magnifier insets | Drawn ship for `s15` and `s26b` | ≤ 150 KB | No second live render |
 | Arrival props | Suitcase `0x4f6f8f` → `0xd8742a` with tape, cable tail, bat handle; bowler on the belt; cardboard sign (canvas glyph); node box [F]; antenna insert; watch fob | small | `arrival/props.ts` only after round 5 has committed |

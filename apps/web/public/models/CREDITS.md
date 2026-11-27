@@ -32,6 +32,7 @@ output, pinned by sha256 in `tools/assets/own.json` and installed with
 | `assets/models/roster/builder-wrap.glb` | Player figure "Builder" | Street-of-SEC avatar pipeline | own asset of the project owner | fabric face wrap, see note |
 | `assets/models/roster/builder.glb` | source of `builder-wrap.glb` (old void face) | Street-of-SEC avatar pipeline | own asset of the project owner | face repaired, see note |
 | `models/gigi.glb` | NPC "Gigi" | Street-of-SEC avatar pipeline | own asset of the project owner | none |
+| `assets/models/roster/gigi.glb` | Gigi in the intro close-ups | Street-of-SEC roster, game build (sha256 `4845f1f7…`) | own asset of the project owner | simplified to about 26k triangles, textures kept at 1024 px |
 | `assets/models/roster/brainorb.glb` | Flatmate "BrainOrb", Old Town flat | Street-of-SEC roster, game build (`naped_snow/local-models/blossom`, sha256 `9bf562a6…`) | own asset of the project owner | none; unrigged body, floats and bobs at runtime |
 | `assets/models/roster/franchovy.glb` | Flatmate "Franchovy", Old Town flat | Street-of-SEC roster, game build (sha256 `93db9863…`) | own asset of the project owner | none |
 | `assets/models/roster/bitblitboi.glb` | Flatmate "BitBlitBoi", harbour flat | Street-of-SEC roster, game build (sha256 `f5b7c39d…`) | own asset of the project owner | none |
@@ -71,6 +72,9 @@ Pablo, host of the cohort, has no opt-in yet. His figure is an invented cast fig
 The licence was read from the download manifest (`assets-incoming/meshy-community/manifest.json`),
 not checked again on the page.
 
+Since round 20 (2026-11-26) the office builds its chairs in code (`office/chair.ts`); this file is
+no longer loaded by the intro.
+
 ## Cast (`assets/models/cast/`)
 
 Rigged figures of the cast register `src/npc/cast.ts`: 24 game joints, clips idle, walk, run,
@@ -80,18 +84,27 @@ a real person. Pablo is a placeholder host without likeness.
 | File | Figure | Used as |
 | --- | --- | --- |
 | `assets/models/cast/cohort-flat/pablo.glb` | Pablo, host placeholder, no likeness | NPC at the coworking |
-| `assets/models/cast/workers-locals/office_suit.glb` | grey suit, glasses | built, not used yet (the intro keeps its grey Builder manager) |
+| `assets/models/cast/workers-locals/office_suit.glb` | grey suit, glasses | intro meeting-room manager (s05) |
 | `assets/models/cast/workers-locals/office_shirt.glb` | light blue shirt | intro desk worker, passer-by |
 | `assets/models/cast/workers-locals/office_blouse.glb` | striped blouse | intro desk worker |
 | `assets/models/cast/workers-locals/office_cardigan.glb` | knit-ribbed jacket | intro desk worker |
 | `assets/models/cast/workers-locals/office_blazer.glb` | blazer suit | intro desk worker, passer-by |
 | `assets/models/cast/workers-locals/office_knit.glb` | grey knit pullover | intro desk worker |
+| `assets/models/cast/workers-locals/office_bun.glb` | grey knit pullover, hair in a bun | intro desk worker |
 | `assets/models/cast/workers-locals/fisherman.glb` | fisherman, cap, grey beard | passer-by |
 | `assets/models/cast/workers-locals/market_woman.glb` | Madeiran striped skirt | passer-by |
 | `assets/models/cast/workers-locals/elder_black.glb` | elderly lady in black | passer-by |
 | `assets/models/cast/workers-locals/tourist.glb` | tourist, straw hat | passer-by |
 | `assets/models/cast/workers-locals/waiter.glb` | waiter, white jacket | passer-by |
 | `assets/models/cast/workers-locals/jogger.glb` | jogger | passer-by |
+| `assets/models/cast/workers-locals/office_scarf.glb` | grey shirt | intro scarf colleague (s05b), round 20 |
+| `assets/models/cast/passengers/pax_neighbour.glb` | open orange jacket, glasses; invented alumnus | intro cabin neighbour, round 20 |
+| `assets/models/cast/passengers/pax_traveller.glb` | yellow dress, bob | intro cabin passenger |
+| `assets/models/cast/passengers/pax_dad.glb` | polo shirt | intro cabin passenger |
+| `assets/models/cast/passengers/pax_student.glb` | purple T-shirt, red ponytail, glasses | intro cabin passenger |
+| `assets/models/cast/passengers/pax_grandpa.glb` | older man, cream sweater, cap | intro cabin passenger |
+| `assets/models/cast/lod/*.glb` (18) | light builds (about 2.4k to 3.9k triangles, 1024 px) of the passengers, six locals and seven office workers | cabin seats close to a camera, office desks, airport bystanders |
+| `assets/models/cast/lod2/*.glb` (11) | lighter builds (about 1.2k to 2k triangles, 1024 px) of four passengers, six locals and `office_blouse` | cabin front rows a few metres from a camera, airport bystanders |
 
 Licence: CC0 1.0 for every part. Sources, state 2026-11-22:
 

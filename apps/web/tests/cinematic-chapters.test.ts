@@ -291,6 +291,9 @@ describe('the texts of chapters 3 to 7', () => {
     const drawn = new Set([
       'arrival.s20.sign.arrivals',
       'arrival.s20.sign.belt',
+      'arrival.s20.sign.welcome',
+      'arrival.s20.sign.bank',
+      'arrival.s20.sign.bankline',
       'arrival.s27.goal',
       'arrival.s27.blocker',
     ]);

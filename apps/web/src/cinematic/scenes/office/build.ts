@@ -101,6 +101,8 @@ export interface OfficeParts {
   colleagueBase: ColleagueBase[];
   /** Head positions of the two meeting attendees (s05), for balloons and faces. */
   meetingHeads: Vector3[];
+  /** Indices of the two meeting attendees in colleagueBase. */
+  meetingIndices: number[];
   /** Floor places of every chair except the player's. */
   chairSlots: Place[];
   /** Textures not reachable through the scene graph. */
@@ -748,6 +750,9 @@ export function buildOffice(quality: 'low' | 'medium' | 'high'): OfficeParts {
     managerSpot: { x: MEETING.maxX - 0.7, z: cz + 0.8, yaw: -Math.PI / 2 - 0.45 },
     colleagueBase: crowd.base,
     meetingHeads: crowd.meetingHeads,
+    meetingIndices: crowd.meetingHeads.map(
+      (_, i) => crowd.base.length - crowd.meetingHeads.length + i,
+    ),
     chairSlots: [
       ...furn.chairSlots,
       { x: 6.9, y: 0, z: cz + 0.8, yaw: Math.PI },

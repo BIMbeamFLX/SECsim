@@ -7,12 +7,14 @@
  * anchors for the lettering, and the zine and calendar pages are DOM.
  */
 import {
+  BoxGeometry,
   Color,
   DirectionalLight,
+  Group,
   HemisphereLight,
   InstancedMesh,
   Matrix4,
-  type Mesh,
+  Mesh,
   type MeshBasicMaterial,
   MeshStandardMaterial,
   PCFShadowMap,
@@ -20,13 +22,13 @@ import {
   PMREMGenerator,
   Scene,
   type Texture,
+  TorusGeometry,
   Vector3,
   type WebGLRenderer,
   type WebGLRenderTarget,
 } from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { CAST, OFFICE_CAST } from '../../npc/cast';
+import { CAST, castLodFile, OFFICE_CAST } from '../../npc/cast';
 import { createRng, hash2 } from '../../util/random';
 import type {
   Anchor,
@@ -36,12 +38,15 @@ import type {
   TimedShot,
 } from '../engine/types';
 import { buildOffice, disposeTree, type OfficeParts } from './office/build';
+import { officeChairGeometry } from './office/chair';
 import type { CinematicContext } from './office/contract';
-import { buildDressing, type OfficeDressing, taskChairGeometry } from './office/dressing';
-import { type Figure, loadBuilder, loadCastFigure } from './office/figure';
+import { buildDressing, type OfficeDressing } from './office/dressing';
+import { type Figure, loadBuilder, loadCastFigure, loadFigure } from './office/figure';
+// Round 20: manager and scarf colleague are cast figures with faces (MakeHuman CC0); until then
+// both were grey tinted copies of the player's hooded figure.
 import { rainUniforms } from './office/glass';
 import { createGreyGentlemen, type GreyGentlemen } from './office/grey';
-import { boxAt, instances, type Place, placeMatrix } from './office/kit';
+import { instances, type Place, placeMatrix } from './office/kit';
 import {
   BADGE,
   badgeState,
@@ -98,18 +103,63 @@ export type { CinematicContext } from './office/contract';
 
 /** Exposure the office is lit for. */
 export const OFFICE_EXPOSURE = 0.9;
-/** Chair model, shrunk from the CC0 Meshy community office chair. */
-export const OFFICE_CHAIR_URL = 'models/cinematic/office-chair.glb';
-/** Colour of the low colleague chairs: the model's grey fabric, flat. */
-const CHAIR_GREY = (): MeshStandardMaterial =>
-  new MeshStandardMaterial({ color: 0x46484c, roughness: 0.85 });
 
 const LEAF_COUNT = 14;
+/**
+ * The colleague's scarf (s05b), metres: a chunky knitted loop around the collar, one end down
+ * the chest and one down the back, so the hero of the panel is the man with the scarf from
+ * behind too (the box loop of the first round hid under his collar; audit 2026-11-26).
+ */
+export const SCARF = {
+  ringM: 0.1,
+  thickM: 0.04,
+  dropM: 0.06,
+  endM: 0.32,
+  widthM: 0.11,
+} as const;
+
+/** The scarf, around the neck at the origin, the figure looking to +z. */
+function scarfMesh(): Group {
+  const wool = new MeshStandardMaterial({ color: 0x34363a, roughness: 1 });
+  const stripe = new MeshStandardMaterial({ color: 0xb9b6b0, roughness: 1 });
+  const group = new Group();
+  group.name = 'office-scarf';
+  const ring = new Mesh(new TorusGeometry(SCARF.ringM, SCARF.thickM, 8, 18), wool);
+  ring.rotation.x = Math.PI / 2 + 0.25;
+  ring.scale.set(1.12, 1, 1);
+  group.add(ring);
+  // The two ends: one hangs down the chest a little to one side, one down the back.
+  for (const [z, x, tilt, len] of [
+    [0.1, 0.05, 0.12, SCARF.endM * 0.8],
+    [-0.13, -0.04, -0.3, SCARF.endM],
+  ] as const) {
+    const end = new Group();
+    end.position.set(x, -0.02, z);
+    end.rotation.x = tilt;
+    const cloth = new Mesh(new BoxGeometry(SCARF.widthM, len, 0.026), wool);
+    cloth.position.y = -len / 2;
+    const band = new Mesh(new BoxGeometry(SCARF.widthM + 0.004, 0.02, 0.03), stripe);
+    band.position.y = -len + 0.05;
+    end.add(cloth, band);
+    group.add(end);
+  }
+  group.traverse((child) => {
+    child.castShadow = true;
+  });
+  return group;
+}
+
 /**
  * Colleagues nearest the player's desk drawn as seated cast figures typing (the others stay
  * grey busts), by quality tier. Their hip joint sits at the chair height the player's does.
  */
 export const DESK_WORKERS = { low: 2, medium: 5, high: 5, hipM: 0.6, towardDeskM: 0.08 } as const;
+/**
+ * The next colleagues out, and the two meeting attendees, as light cast builds (`cast/face/mid/`,
+ * about 3k triangles, with faces) instead of faceless capsule busts (round 20). The busts stay
+ * for the far desks, where the comic panel reads them as silhouettes.
+ */
+export const DESK_LOD_WORKERS = { low: 0, medium: 8, high: 12 } as const;
 /** Light intensities at full level. */
 const HEMI = 0.55;
 const SUN = 1.3;
@@ -423,48 +473,39 @@ export function createOfficeSet(): OfficeSet {
       );
       scarfWork = parts.scarfScreen.map;
 
-      const seats = nearestColleagues(DESK_WORKERS[context.quality]);
-      const [chairResult, playerResult, managerResult, scarfResult, ...workerResults] =
+      const full = DESK_WORKERS[context.quality];
+      const near = nearestColleagues(full + DESK_LOD_WORKERS[context.quality]);
+      const attendees = context.quality === 'low' ? [] : parts.meetingIndices;
+      const seats = [...near, ...attendees];
+      const idAt = (k: number) => OFFICE_CAST[k % OFFICE_CAST.length];
+      const memberAt = (k: number) => CAST[idAt(k)];
+      const [playerResult, managerResult, scarfResult, ...workerResults] =
         await Promise.allSettled([
-          new GLTFLoader().loadAsync(`${context.baseUrl}${OFFICE_CHAIR_URL}`),
           loadBuilder(context.baseUrl, true),
-          loadBuilder(context.baseUrl, false, { body: [0.4, 0.41, 0.44], glow: 0x1a1a1a }, 0.7),
-          loadBuilder(context.baseUrl, true, { body: [0.62, 0.62, 0.64], glow: 0x2a2a2a }),
+          loadCastFigure(context.baseUrl, CAST.office_suit, 'stand', 0.7),
+          loadCastFigure(context.baseUrl, CAST.office_scarf, 'sit', 1.3),
           ...seats.map((_, k) =>
-            loadCastFigure(context.baseUrl, CAST[OFFICE_CAST[k % OFFICE_CAST.length]], 'sit', k),
+            k < full
+              ? loadCastFigure(context.baseUrl, memberAt(k), 'sit', k)
+              : loadFigure(context.baseUrl, castLodFile(idAt(k + 2)), memberAt(k + 2).heightM,
+                'sit', undefined, k),
           ),
         ]);
-      if (chairResult.status === 'fulfilled') {
-        let source: Mesh | null = null;
-        chairResult.value.scene.traverse((o) => {
-          if ((o as Mesh).isMesh && !source) source = o as Mesh;
-        });
-        const mesh = source as Mesh | null;
-        if (mesh) {
-          const material = mesh.material as MeshStandardMaterial;
-          material.color.setRGB(0.55, 0.56, 0.58);
-          material.roughness = Math.max(material.roughness, 0.6);
-          material.metalness = 0;
-          // The 45 colleague chairs: the model on high, a low task chair (about 250
-          // triangles instead of 1781) on medium and low; they cast no shadow, standing in the
-          // desk tops' shadow anyway. The player's chair always keeps the model.
-          chairs = context.quality === 'high'
-            ? instances(mesh.geometry, material, parts.chairSlots, 'office-chairs')
-            : instances(taskChairGeometry(), CHAIR_GREY(), parts.chairSlots, 'office-chairs');
-          chairs.castShadow = false;
-          parts.root.add(chairs);
-          const single = new InstancedMesh(mesh.geometry, material, 1);
-          single.setMatrixAt(0, new Matrix4());
-          single.castShadow = true;
-          single.receiveShadow = true;
-          single.name = 'office-chair-player';
-          parts.playerChair.add(single);
-        }
-      } else {
-        // Fallback chair: seat and back boxes, so the floor never looks empty.
-        const greyBox = new MeshStandardMaterial({ color: 0x3a3c3f, roughness: 0.8 });
-        chairs = instances(boxAt(0.5, 0.5, 0.5), greyBox, parts.chairSlots, 'office-chairs-fb');
+      {
+        // Round 20: the chair is built in code (office/chair.ts, about 600 triangles, flat
+        // colours) instead of the 1,781-triangle Meshy chair with its blotchy texture.
+        const geometry = officeChairGeometry();
+        const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.75,
+          metalness: 0 });
+        material.name = 'office-chair';
+        chairs = instances(geometry, material, parts.chairSlots, 'office-chairs');
         parts.root.add(chairs);
+        const single = new InstancedMesh(geometry, material, 1);
+        single.setMatrixAt(0, new Matrix4());
+        single.castShadow = true;
+        single.receiveShadow = true;
+        single.name = 'office-chair-player';
+        parts.playerChair.add(single);
       }
       if (playerResult.status === 'fulfilled') {
         player = playerResult.value;
@@ -483,20 +524,20 @@ export function createOfficeSet(): OfficeSet {
       if (scarfResult.status === 'fulfilled') {
         scarf = scarfResult.value;
         const seat = seatOf(deskPlaces()[SCARF_DESK]);
-        scarf.object.position.set(seat.x, 0.5 - scarf.hipHeightM + 0.1, seat.z - 0.02);
+        // Hips over the seat point, as the desk workers sit (seatWorker).
+        const hip = scarf.hip.clone().applyAxisAngle(new Vector3(0, 1, 0), seat.yaw);
+        scarf.object.position.set(seat.x - hip.x, DESK_WORKERS.hipM - scarf.hipHeightM,
+          seat.z - 0.02 - hip.z);
         scarf.object.rotation.y = seat.yaw;
         parts.root.add(scarf.object);
         scarf.update(0);
         const neck = scarf.model.joints.head?.getWorldPosition(new Vector3());
         if (neck) {
-          const wool = new MeshStandardMaterial({ color: 0x3c3e41, roughness: 1 });
-          const loop = new InstancedMesh(boxAt(0.2, 0.06, 0.16), wool, 2);
-          loop.setMatrixAt(0, placeMatrix({ x: neck.x, y: neck.y - 0.13, z: neck.z }, m));
-          const tail: Place = { x: neck.x + 0.05, y: neck.y - 0.3, z: neck.z - 0.07 };
-          loop.setMatrixAt(1, placeMatrix({ ...tail, sy: 3.2, sx: 0.4 }, m));
-          loop.name = 'office-scarf';
-          loop.castShadow = true;
-          parts.root.add(loop);
+          const knit = scarfMesh();
+          knit.position.set(neck.x, neck.y - SCARF.dropM, neck.z);
+          // The seated cast figures look to -z of their seat yaw (seatOf).
+          knit.rotation.y = seat.yaw + Math.PI;
+          parts.root.add(knit);
         }
       }
       workerResults.forEach((result, k) => {

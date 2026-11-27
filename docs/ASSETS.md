@@ -399,7 +399,7 @@ uv run python -m tools.assets.own --from <stage> <blossom dir>  # install missin
 ```
 
 A staging folder mirrors `apps/web/public/assets/` (`<stage>/models/cast/...`) or holds files
-named `<sha256>.glb`, as the roster folder does. 20 entries (2026-11-27):
+named `<sha256>.glb`, as the roster folder does. 55 entries (2026-11-27):
 
 | Path below `assets/models/` | Source | Licence |
 | --- | --- | --- |
@@ -409,7 +409,10 @@ named `<sha256>.glb`, as the roster folder does. 20 entries (2026-11-27):
 | `roster/bitblitboi.glb`, `shadrach.glb` | roster, harbour flatmates | own asset of the project owner |
 | `roster/flx600.glb` | roster, FLX600 in the cowork courtyard (2026-11-26) | own asset of the project owner |
 | `cast/cohort-flat/pablo.glb` | `char_cohort_flat.py`, host placeholder | CC0 1.0 (MakeHuman, Quaternius clips) |
-| `cast/workers-locals/*.glb` (12) | `char_workers_locals.py`: office workers, locals | CC0 1.0 (MakeHuman, Quaternius clips) |
+| `cast/workers-locals/*.glb` (13) | `char_workers_locals.py`: office workers, locals | CC0 1.0 (MakeHuman, Quaternius clips) |
+| `cast/passengers/*.glb` (5) | `char_workers_locals.py` (role passenger): cabin neighbour, four passengers | CC0 1.0 (MakeHuman, Quaternius clips) |
+| `cast/face/{near,mid,far}/*.glb` (3 x 18) | `char_face_lod.mjs` builds of passengers, locals and office workers: head and hands kept, hidden skin cut, clothes lighter; 1024 px | CC0 1.0 |
+| `roster/gigi.glb` | Gigi for the intro close-ups: roster game build (blossom `4845f1f7…`) simplify 0.5, textures kept at 1024 px; `models/gigi.glb` (512 px, in git) is the fallback | own asset of the project owner |
 
 Details per figure in `apps/web/public/models/CREDITS.md`.
 
@@ -500,10 +503,10 @@ signs, safety card; invented motifs, no airline or maker logos). Passengers reus
 figures already in the pipeline and in the credits (`crowd/tee_m`, `blouse_f`, `shirt_m`,
 `jacket_f`, `elder_m`, `tee_f`, `suit_m`, `sundress_f`; CC0 1.0, Quaternius via Poly Pizza),
 seated with their own `sit` clip; every tier loads all eight (about 110 KB each, lod0 for the rig
-and the clip, lod1 for the light mesh), so faces do not repeat row after row. Player and
-neighbour are `roster/builder-wrap.glb` with a seat pose built on the rig (`sit.ts`). Without the
-crowd files the seats take mannequins built in code, with the same applause poses; without
-`builder-wrap.glb` the figures are left out, as before.
+and the clip, lod1 for the light mesh), so faces do not repeat row after row. The player is
+`roster/builder-wrap.glb` and the neighbour the cast figure `pax_neighbour` (round 20), each with a
+seat pose built on the rig (`sit.ts`). Without the crowd files the seats take mannequins built in
+code, with the same applause poses; without their files the two figures are left out, as before.
 
 ### Intro office dressing (round 23, 2026-11-26)
 
@@ -541,6 +544,54 @@ orange roof sign, orange on the black gate sign.
   and signs follow.
 - **Open:** the intro inset (`cinematic/art/insets.ts`) and the zine (`cinematic/zine/pages.ts`)
   still draw the older orange flag without a skull.
+
+### Intro faces (round 20, 2026-11-26)
+
+Felix: "there are no faces in the whole plane". Every person the intro camera comes close to now
+has a MakeHuman face (brow, eyes, nose, mouth), CC0, built by `char_workers_locals.py`:
+
+- Cabin neighbour `cast/passengers/pax_neighbour.glb` (invented returning alumnus, open orange
+  jacket, glasses, about 12k triangles) replaces the orange-tinted `builder.glb`; in the clap
+  (`s19`) his far build `cast/face/far/pax_neighbour.glb` stands in.
+- Cabin passengers: the front rows and the seats around the two-shot (`FACE_SEATS` and
+  `SEAT_FIGURES` in `cabin/people.ts`: 21 on high, 18 on medium, 11 on low) take a cast figure
+  in its sit clip as a level of detail (`FACE_LOD`): `cast/face/near/` (3.7k to 6k triangles)
+  within about 1.2 m of the camera, `mid` (2.2k to 4.5k) and `far` (1.7k to 4k) further out, and
+  on medium and low the seat's crowd figure beyond about 2.85 m. The clap (`s19`) measures 59.5k
+  triangles on medium and 50.1k on low. Neighbours never share a figure and twins sit at least two rows apart (four new
+  passengers, six locals, one office worker on her way out). The Quaternius crowd keeps the
+  rows from 6 back. On medium and low the player swaps to a quarter of his triangles in the
+  clap (`s19`), where he is a few dozen pixels tall, so the clap stays under 60k triangles.
+- Office: the manager (`s05`) is `office_suit`, the scarf colleague (`s05b`) the new
+  `office_scarf`; both were grey tinted copies of `builder.glb`. The next desks out (8 on
+  medium, 12 on high) and the two meeting attendees take light office builds (`cast/face/mid/`)
+  instead of capsule busts; the far desks keep the busts.
+- Airport (`arrival/bystanders.ts`): three passengers wait at the belt (`s20`), four locals
+  stand at the doors and the kerb (`s21` to `s23`), lighter builds (`cast/face/far/`) in their
+  idle clip.
+- Office chairs are built in code (`office/chair.ts`, about 600 triangles, flat colours)
+  instead of the 1,781-triangle Meshy chair: the office frames lose more triangles than the new
+  faces add.
+- Gigi in the intro (`createGigiAvatar`) loads `roster/gigi.glb` with 1024 px colour and
+  normal maps instead of 512 px; the game world keeps `models/gigi.glb`.
+- Arrival props built in code: the trailer has a pressed-steel bed (rounded edges, ribs, rolled
+  top rail, corner posts, plank grooves), lathe-turned tyres and rims with wheel nuts, mudguards
+  with a rolled edge and leaf springs; the suitcase a moulded shell with corner caps, spinner
+  wheels and a carry handle; the baggage carousel (`s20`) rubber plates (canvas pattern), a
+  stainless lip, a bumper and a kick base, with two trolleys by the wall.
+- The paper pirate hat is folded in code (two printed flaps, brims, canvas print of an invented
+  zine page) and sits on the measured crown of the head.
+
+Rebuild: `char_workers_locals.py --only pax_neighbour,pax_traveller,pax_dad,pax_student,pax_grandpa,office_scarf`,
+then `char_pack.py --px 1024`; the face builds with `node tools/blender/char_face_lod.mjs <full.glb>
+<out.glb>` (`near`: `--body 0.12 --head-error 0.0015 --body-error 0.006 --skin-error 0.002`;
+`mid`: `--body 0.04 --head-error 0.004 --body-error 0.015 --skin-error 0.008 --hand-error 0.002`;
+`far`: `--body 0.02 --head-error 0.005 --body-error 0.025 --skin-error 0.015 --hand-error 0.003
+--face-error 0.0008`; `--hat` for `tourist`, `fisherman`, `pax_grandpa`) and `optimize --compress
+meshopt --texture-compress false --simplify false`. The plain simplify of the first round melted
+the faces, tore the hair and let skin poke through the clothes: the tool keeps face, eyes, brows,
+glasses and hands, cuts skin a garment hides, sinks the scalp under the hair and simplifies skin,
+clothes and hair each on their own. Install with `tools.assets.own`.
 
 ## Asset round 1 (2026-11-22)
 
