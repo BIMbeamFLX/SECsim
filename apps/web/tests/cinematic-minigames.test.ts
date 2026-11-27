@@ -66,6 +66,12 @@ import type {
   MinigameRules,
 } from '../src/cinematic/minigames/types';
 import { line } from '../src/cinematic/script/lines';
+import {
+  SWAP_RULES,
+  SWAP_WINDOW_S,
+  type SwapState,
+} from '../src/cinematic/minigames/swap';
+import { SWAP_TIMING } from '../src/wallet/prices.data';
 import { readingShare } from '../src/cinematic/script/reading';
 import { lineText, preRollS } from '../src/cinematic/script/text';
 import { INTRO_SHOTS } from '../src/cinematic/shots';
@@ -83,15 +89,18 @@ const hover = (target: string): MinigameInput => ({ kind: 'hover', target });
 /** Run a game of a play shot from its start with inputs at shot seconds. */
 function play<S extends GameStateBase, R>(
   rules: MinigameRules<S, R>,
-  shotId: string,
+  shotId: string | { id: string; durationS: number; preRollS: number },
   script: { atS: number; input: MinigameInput }[] = [],
   options: { reducedMotion?: boolean; fps?: number; seed?: string } = {},
 ) {
-  const shot = shotOf(shotId);
-  return runSession(rules, createRng(options.seed ?? `test:${shotId}`), {
+  const spec =
+    typeof shotId === 'string'
+      ? { id: shotId, durationS: shotOf(shotId).durationS, preRollS: preRollS(shotOf(shotId)) }
+      : shotId;
+  return runSession(rules, createRng(options.seed ?? `test:${spec.id}`), {
     reducedMotion: options.reducedMotion,
-    preRollS: preRollS(shot),
-    untilS: shot.durationS,
+    preRollS: spec.preRollS,
+    untilS: spec.durationS,
     fps: options.fps,
     script,
   });
@@ -516,15 +525,15 @@ describe('SEAL! (mg4)', () => {
   });
 });
 
-describe('CATCH! (mg5)', () => {
-  const shot = shotOf('mg5');
-  const pre = preRollS(shot);
+describe('CATCH! (re-homed to the flat door)', () => {
+  // CATCH! left the airport (arrival v3); its play shot at the flat comes with the move-in.
+  // Until then the rules run on the shape they had: 8 s with a 2.2 s pre-roll.
+  const shot = { id: 'catch', durationS: 8, preRollS: 2.2 };
+  const pre = shot.preRollS;
   const at = (playS: number) => pre + playS;
 
-  it('opens after Gigi line and catches by itself at the end of the window', () => {
-    expect(pre).toBeGreaterThan(2);
-    expect(pre).toBeLessThan(2.4);
-    const session = play(CATCH_RULES, 'mg5');
+  it('opens after the pre-roll and catches by itself at the end of the window', () => {
+    const session = play(CATCH_RULES, shot);
     const state = session.state as CatchState;
     expect(session.phase).toBe('done');
     expect(state.byPlayer).toBe(false);
@@ -536,18 +545,18 @@ describe('CATCH! (mg5)', () => {
   it('snaps inside the window (0.4 s, 0.7 s with reduced motion) and misses before it', () => {
     expect(catchWindowS(false)).toBeGreaterThanOrEqual(0.4);
     expect(catchWindowS(true)).toBeGreaterThanOrEqual(0.7);
-    const hit = play(CATCH_RULES, 'mg5', [
+    const hit = play(CATCH_RULES, shot, [
       { atS: at(CATCH_FLIGHT_S - 0.4), input: press('catch') },
     ]).state as CatchState;
     expect(hit.byPlayer).toBe(true);
     expect(hit.events.map((event) => event.kind)).toContain('snap');
-    const early = play(CATCH_RULES, 'mg5', [
+    const early = play(CATCH_RULES, shot, [
       { atS: at(CATCH_FLIGHT_S - 0.6), input: press('enter') },
     ]).state as CatchState;
     expect(CATCH_RULES.result(early)).toEqual({ caught: false });
     const reduced = play(
       CATCH_RULES,
-      'mg5',
+      shot,
       [{ atS: at(CATCH_FLIGHT_S - 0.7), input: press('enter') }],
       { reducedMotion: true },
     ).state as CatchState;
@@ -558,7 +567,7 @@ describe('CATCH! (mg5)', () => {
 
   it('keeps the espresso line up for its reading time, and the window ends 2.6 s early', () => {
     expect(pre + CATCH_FLIGHT_S).toBeLessThanOrEqual(shot.durationS - 2.6 + 1e-9);
-    const session = play(CATCH_RULES, 'mg5', [{ atS: at(0.3), input: press('catch') }]);
+    const session = play(CATCH_RULES, shot, [{ atS: at(0.3), input: press('catch') }]);
     const state = session.state as CatchState;
     expect(state.phase).toBe('missed');
     expect(session.phase).toBe('done');
@@ -570,7 +579,7 @@ describe('CATCH! (mg5)', () => {
   });
 
   it('ignores Space and input in the pre-roll; a skip catches by default', () => {
-    const state = play(CATCH_RULES, 'mg5', [
+    const state = play(CATCH_RULES, shot, [
       { atS: 0.5, input: press('enter') },
       { atS: at(0.5), input: press('space') },
     ]).state as CatchState;
@@ -606,6 +615,43 @@ describe('results back into the sets', () => {
   });
 });
 
+describe('SWAP (the kiosk, arrival v3)', () => {
+  const shot = shotOf('swap');
+
+  it('plays by itself: swaps after the idle wait, shows the receipt and closes', () => {
+    const session = play(SWAP_RULES, 'swap');
+    const state = session.state as SwapState;
+    expect(session.phase).toBe('done');
+    expect(state.byPlayer).toBe(false);
+    expect(state.events.map((event) => event.kind)).toEqual(['receipt', 'done', 'closed']);
+    expect(state.events[0].at).toBeCloseTo(SWAP_TIMING.idleS, 1);
+    expect(SWAP_RULES.result(state)).toEqual({ swapped: true });
+    expect(state.wallet.sats).toBe(100_000);
+    expect(state.wallet.eurCents).toBe(228_104);
+    expect(state.t).toBeLessThanOrEqual(shot.durationS);
+  });
+
+  it('swaps on E (Enter) or a click at once and ends early', () => {
+    const quick = play(SWAP_RULES, 'swap', [{ atS: 0.5, input: press('swap') }])
+      .state as SwapState;
+    expect(quick.byPlayer).toBe(true);
+    expect(quick.events[0]).toMatchObject({ kind: 'receipt' });
+    expect(quick.events[0].at).toBeLessThan(0.6);
+    const enter = play(SWAP_RULES, 'swap', [{ atS: 0.5, input: press('enter') }])
+      .state as SwapState;
+    expect(enter.byPlayer).toBe(true);
+    expect(enter.doneAt ?? 99).toBeLessThan(SWAP_WINDOW_S - SWAP_TIMING.idleS + 1);
+  });
+
+  it('a skip still books the swap: the sats are there either way', () => {
+    const state = SWAP_RULES.finish(SWAP_RULES.init(createRng('x'), false));
+    expect(SWAP_RULES.done(state)).toBe(true);
+    expect(SWAP_RULES.result(state)).toEqual({ swapped: true });
+    expect(SWAP_RULES.defaultResult).toEqual({ swapped: true });
+    expect(state.wallet.log.filter((entry) => entry.kind === 'swap')).toHaveLength(1);
+  });
+});
+
 describe('minigame shots', () => {
   const plays = timeline.shots.filter((shot) => shot.kind === 'play');
 
@@ -614,7 +660,7 @@ describe('minigame shots', () => {
       'decline',
       'stack',
       'seal',
-      'catch',
+      'swap',
     ]);
     for (const shot of plays) {
       const game = MINIGAMES[shot.minigame?.id ?? 'decline'];

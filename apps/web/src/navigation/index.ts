@@ -233,6 +233,10 @@ export function createNavigation(options: NavigationOptions): Navigation {
   let peakMps = 0;
   /** Speed of the last frame, m/s. */
   let speedNow = 0;
+  /** The guide could show last frame (no beat running). */
+  let visibleWas = true;
+  /** Goal whose arrive line was said: no banter after it, the goal is the next thing. */
+  let arrivedFor: string | null = null;
 
   // Props on the route: segments checked (true: blocked), the queue of segments to check.
   const probed = new Map<number, boolean>();
@@ -369,6 +373,9 @@ export function createNavigation(options: NavigationOptions): Navigation {
       speak(event.type, eventLine(event.type, { id: goalId, label: goalLabel }, eventMemory,
         random, kind), 2, undefined, SPEAKERS.gigi, VOICE.eventWaitS, sameRoute);
     } else if (event.type === 'arrive') {
+      // The goal is here: an exchange still waiting would only run into the story beat.
+      arrivedFor = goalId;
+      voice.drop((line) => line.tag === 'banter');
       speak('arrive', eventLine('arrive', { id: goalId, label: goalLabel }, eventMemory,
         random), 2, undefined, SPEAKERS.gigi, 6);
     }
@@ -401,7 +408,7 @@ export function createNavigation(options: NavigationOptions): Navigation {
     if (!banterClock.tick(dt, moving)) return;
     if (!moving || voice.busy || options.speakingS() > 0) return;
     const g = lastGuidance;
-    if (g.turnAround) return;
+    if (g.turnAround || (goalId !== null && arrivedFor === goalId)) return;
     // The scooter may speed up during the exchange: assume the recent peak, at least a floor.
     const speed = Math.max(Math.abs(frame.speed), peakMps, VOICE.banterSpeedFloorMps);
     const exchange = deck.draw();
@@ -428,7 +435,12 @@ export function createNavigation(options: NavigationOptions): Navigation {
       if (frame.goal?.id !== goalId) {
         navigator.reset();
         eventMemory.last = null;
+        arrivedFor = null;
       }
+      // A story beat starts (the guide hides): whatever waits in the voice queue would talk
+      // over it or come after it out of place, so it goes.
+      if (visibleWas && !frame.visible) voice.clear();
+      visibleWas = frame.visible;
       goalId = frame.goal?.id ?? null;
       goalLabel = frame.goal?.label ?? null;
       const nowAboard = frame.gigiAboard && frame.riding;

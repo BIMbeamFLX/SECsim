@@ -336,10 +336,10 @@ describe('words after the office', () => {
     expect(subtitleAt(timeline, shot('s11').startS + (cap?.atS ?? 0) + 0.1)?.text).toBe(cap?.text);
     // PACK! (s10) says nothing: its words are sound words and tags on the things.
     for (const t of [0.5, 2, 4.5]) expect(subtitleAt(timeline, shot('s10').startS + t)).toBeNull();
-    const gigi = shot('s23').cues.find((cue) => cue.key === 'arrival.s23.cables');
-    const said = subtitleAt(timeline, shot('s23').startS + (gigi?.atS ?? 0) + 0.1);
-    expect(said?.speaker).toBe('GIGI');
-    expect(said?.text).toBe(gigi?.text);
+    const guide = shot('s22').cues.find((cue) => cue.key === 'arrival.s22.guide');
+    const said = subtitleAt(timeline, shot('s22').startS + (guide?.atS ?? 0) + 0.1);
+    expect(said?.speaker).toBe('GUIDE');
+    expect(said?.text).toBe(guide?.text);
     // The office keeps its lettering: no subtitle there.
     expect(subtitleAt(timeline, shot('s05').startS + 2)).toBeNull();
   });

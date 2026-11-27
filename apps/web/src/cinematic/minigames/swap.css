@@ -1,0 +1,21 @@
+/* SWAP over the forecourt: the game's wallet panels inside the intro's minigame layer. */
+.mg-swap {
+  font-family: var(--ui-font, system-ui, sans-serif);
+  pointer-events: none;
+}
+
+.mg-swap .wallet-strip {
+  top: 16px;
+  right: 16px;
+}
+
+.mg-swap .wallet-swap {
+  top: 50%;
+  left: 30%;
+}
+
+@media (max-width: 720px) {
+  .mg-swap .wallet-swap {
+    left: 50%;
+  }
+}

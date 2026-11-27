@@ -48,6 +48,11 @@ export interface SwapReceipt {
 /** How a payment in sats ended: paid, or the seller trusted the seal (never stuck). */
 export type PayOutcome = 'paid' | 'trusted';
 
+/** True once the wallet holds a swap (the arrival's, at the latest). */
+export function hasSwapped(state: WalletState): boolean {
+  return state.log.some((entry) => entry.kind === 'swap');
+}
+
 /** A fresh wallet: the last salary on the card, no sats. */
 export function createWalletState(salaryEur: number = PRICES.salary.value): WalletState {
   return { eurCents: Math.round(salaryEur * 100), sats: 0, log: [] };

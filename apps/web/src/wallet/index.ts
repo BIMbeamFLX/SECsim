@@ -7,6 +7,7 @@
  */
 import {
   CLOSED_FLOW,
+  hasSwapped,
   createWalletState,
   openSwap,
   type PayOutcome,
@@ -14,13 +15,16 @@ import {
   pay,
   receive,
   stepSwap,
+  swap,
   type SwapFlow,
   type SwapVia,
   type WalletState,
 } from './logic';
 import { createWalletView } from './view';
 
-export { PRICES } from './prices.data';
+import { PRICES } from './prices.data';
+
+export { PRICES };
 export { TRUST_LINE } from './lines.data';
 
 const SAVE_KEY = 'secsim.wallet.v1';
@@ -60,6 +64,12 @@ export interface Wallet {
   readonly state: WalletState;
   showStrip(visible: boolean): void;
   openSwap(via?: SwapVia): boolean;
+  /**
+   * The intro's handover: the swap at Dona Graça's kiosk happened in the intro (or was
+   * skipped), so book it here once if the wallet has none, and show the strip. Returns true if
+   * it booked the swap now.
+   */
+  arrive(day: string): boolean;
   pay(what: string, sats: number): PayOutcome;
   readonly debug: WalletDebugApi;
   dispose(): void;
@@ -106,7 +116,8 @@ export function createWallet(options: WalletOptions): Wallet {
   let press = false;
   let skip = false;
   view.drawStrip(wallet);
-  view.showStrip(hooks.strip);
+  // After the arrival the strip stays: a reload shows it again.
+  view.showStrip(hooks.strip || hasSwapped(wallet));
 
   const set = (next: WalletState): void => {
     if (next === wallet) return;
@@ -169,6 +180,12 @@ export function createWallet(options: WalletOptions): Wallet {
     },
     showStrip: (visible) => view.showStrip(visible),
     openSwap: open,
+    arrive(day: string): boolean {
+      view.showStrip(true);
+      if (hasSwapped(wallet)) return false;
+      set(swap(wallet, PRICES.swap.value, day, 'kiosk').state);
+      return true;
+    },
     pay: payNow,
     debug: {
       state: () => ({ ...wallet, stripShown: view.stripShown, swap: flow.phase }),

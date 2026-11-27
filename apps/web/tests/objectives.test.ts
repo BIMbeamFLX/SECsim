@@ -21,6 +21,7 @@ import {
   nearestWallSpot,
   type ObjectiveDef,
   parseStoredObjective,
+  headingAlongView,
   respawnPoint,
   stepGuard,
   stepsBetween,
@@ -461,7 +462,8 @@ describe('story director', () => {
     world.hidden.set('gigi', true);
     story.beginRide();
     story.beginPlay();
-    expect(story.state()).toMatchObject({ objective: 'ride-to-flat', gigiInTrailer: true });
+    // Alone on Sunday (arrival v3): nobody in the trailer.
+    expect(story.state()).toMatchObject({ objective: 'ride-to-flat', gigiInTrailer: false });
     expect(world.hidden.get('brainorb')).toBe(true);
     expect(world.hidden.get('franchovy')).toBe(true);
     expect(world.log).toContain('compact true');
@@ -473,11 +475,11 @@ describe('story director', () => {
     expect(story.objective()?.text).toBe('Ride to your flat');
     expect(story.passed('ride-to-flat')).toBe(false);
 
-    // The ride: x falls by 10 m per tick at 16 m/s; Gigi talks three times on the way.
+    // The ride: x falls by 10 m per tick at 16 m/s; alone, nobody talks from the trailer.
     for (let x = 612; x > 20; x -= 10) {
       story.update(0.9, { x, z: 900, speed: 16, riding: true }, false);
     }
-    expect(world.said.filter((line) => line.startsWith('GIGI')).length).toBe(3);
+    expect(world.said.filter((line) => line.startsWith('GIGI')).length).toBe(0);
     expect(story.state().objective).toBe('ride-to-flat');
 
     // Rolling through the goal does not count; stopping does.
@@ -488,11 +490,11 @@ describe('story director', () => {
     expect(story.passed('ride-to-flat')).toBe(true);
     // The cast speaks: no "T: talk to Gigi" next to BrainOrb's lines.
     expect(story.scripted()).toBe(true);
-    expect(world.hidden.get('gigi')).toBe(false);
-    expect(world.seated).toBe(false);
-    expect(world.where.get('gigi')).toEqual({ x: 3, z: 892 });
+    // Gigi is not at the flat on Sunday: he stays hidden where the handover put him.
+    expect(world.hidden.get('gigi')).toBe(true);
+    expect(world.where.get('gigi')).not.toEqual({ x: 3, z: 892 });
     expect(world.beacon).toBeNull();
-    expect(story.shot()).toBe('gigi');
+    expect(story.shot()).toBe('door');
     run(story, 15, { x: 5, z: 892, speed: 0, riding: false });
     expect(story.shot()).toBeNull();
     expect(world.log).toContain('toast New item: flat key');
@@ -500,7 +502,8 @@ describe('story director', () => {
     expect(world.hidden.get('brainorb')).toBe(false);
     expect(world.hidden.get('franchovy')).toBe(false);
     expect(world.said.some((line) => line.startsWith('BRAINORB: '))).toBe(true);
-    expect(world.said.some((line) => /P: taxi/.test(line))).toBe(true);
+    expect(world.said.some((line) => line.startsWith('LGTM: '))).toBe(true);
+    expect(world.said.some((line) => line.startsWith('GIGI'))).toBe(false);
     expect(world.log).toContain('compact false');
     expect(story.state().objective).toBe('go-to-cowork');
     expect(story.scripted()).toBe(false);
@@ -508,10 +511,9 @@ describe('story director', () => {
     expect(world.suppressed).toEqual([2]);
     expect(story.objective()).toMatchObject({ id: 'go-to-cowork', label: 'Cowork' });
 
-    // Walking off: Gigi takes his shortcut home to the cowork once out of sight.
+    // Walking off: Gigi was never dropped at the flat, so nobody is sent home.
     run(story, 0.2, { x: 120, z: 800, speed: 4, riding: false });
-    expect(world.log).toContain('home gigi');
-    expect(world.hidden.get('gigi')).toBe(false);
+    expect(world.log).not.toContain('home gigi');
 
     // At the cowork Pablo takes over and points at the table.
     run(story, 0.2, { x: 174, z: 736, speed: 3, riding: false });
@@ -696,5 +698,28 @@ describe('hud prompt line', () => {
     );
     expect(joinHints(null, 'T: talk to Gigi')).toBe('T: talk to Gigi');
     expect(joinHints('', null)).toBeNull();
+  });
+});
+
+describe('ride alone (arrival v3)', () => {
+  it("keeps the first ride on track with the player's own thoughts, not Gigi", () => {
+    const ride = OBJECTIVES.find((item) => item.id === 'ride-to-flat');
+    expect(ride?.leash).toBe('self');
+    expect(GUARD_LINES.self.length).toBeGreaterThan(0);
+    for (const line of GUARD_LINES.self) expect(line.speaker).toBe('YOU');
+    const moveIn = BEATS.find((beat) => beat.id === 'move-in');
+    expect(moveIn?.steps.some((step) => step.action === 'gigi-off')).toBe(false);
+    expect(moveIn?.steps.some((step) => step.speaker === 'GIGI')).toBe(false);
+  });
+
+  it('turns the scooter along the route on "back on track" (heading from the view yaw)', () => {
+    // The yaw respawnPoint gives looks from the spot to the goal; the heading must too.
+    const spot = respawnPoint({ x: 0, z: 0 }, { x: 0, z: 100 }, 60);
+    const heading = headingAlongView(spot.yaw);
+    // From (0, 60) towards the goal at the origin: forward is -z.
+    expect(Math.sin(heading)).toBeCloseTo(0, 9);
+    expect(Math.cos(heading)).toBeCloseTo(-1, 9);
+    const east = headingAlongView(respawnPoint({ x: 100, z: 0 }, { x: 0, z: 0 }, 60).yaw);
+    expect(Math.sin(east)).toBeCloseTo(1, 9);
   });
 });

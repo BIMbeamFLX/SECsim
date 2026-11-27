@@ -109,15 +109,16 @@ export interface StoryObjective {
 
 /** The running story. */
 export interface StoryDirector {
-  /** The intro handover set the first goal: Gigi rides in the trailer, flatmates are inside. */
-  beginRide(): void;
+  /**
+   * The intro handover set the first goal, the ride to the flat; flatmates are inside. On the
+   * Sunday arrival the player rides alone (withGigi false); Gigi in the trailer is for later.
+   */
+  beginRide(withGigi?: boolean): void;
   /** Control is handed over: the HUD starts compact. */
   beginPlay(): void;
   /** Show a hint line (e.g. the controls) for a few seconds. */
   hint(text: string, seconds?: number): void;
   say(speaker: string, text: string): void;
-  /** Gigi stands beside the scooter instead of riding in the trailer. */
-  standGigi(spot: GroundPoint & { facing: number }): void;
   update(dt: number, player: StoryPlayer, cinematic: boolean): void;
   /** Active objective with its distance, for the HUD; null if none. */
   objective(): StoryObjective | null;
@@ -345,10 +346,10 @@ export function createStoryDirector(
   }
 
   return {
-    beginRide(): void {
+    beginRide(withGigi = false): void {
       flags.clear();
       played.clear();
-      gigiInTrailer = true;
+      gigiInTrailer = withGigi;
       for (const id of FLATMATES) ports.npcs.setHidden(id, true);
       startAt('ride-to-flat');
     },
@@ -360,12 +361,6 @@ export function createStoryDirector(
       hintS = seconds;
     },
     say,
-    standGigi(spot): void {
-      ports.npcs.moveTo('gigi', spot.x, spot.z, spot.facing);
-      ports.npcs.setHidden('gigi', false);
-      gigiInTrailer = false;
-      flags.add('gigi-away');
-    },
     update(dt: number, at: StoryPlayer, cinematic: boolean): void {
       player.x = at.x;
       player.z = at.z;

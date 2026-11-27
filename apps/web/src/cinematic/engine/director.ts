@@ -1541,6 +1541,12 @@ export function createIntro(options: IntroOptions): Intro {
       if (!event.repeat) turnPage(event.code === 'ArrowRight' ? 1 : -1);
     } else if (event.code === 'KeyN') {
       if (!event.repeat) nextChapter();
+    } else if (event.code === 'KeyE') {
+      // E is the game's interact key: a running minigame that shows "E" takes it like Enter.
+      if (!event.repeat && minigames?.enter()) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
     }
   }
 

@@ -611,8 +611,8 @@ const SEAL_PAGE: readonly PanelSpec[] = [
   ),
 ];
 
-/** The arrival set films the key toss with its own camera; this track is a stand-in. */
-const KEY_TOSS = {
+/** The arrival set films the forecourt with its own camera; this track is a stand-in. */
+const SET_CAMERA = {
   kind: 'spline',
   path: [
     [12466, 60, -4446],
@@ -1217,7 +1217,11 @@ function pickup(spec: Omit<ShotSpec, 'chapter' | 'scene' | 'stage' | 'saturation
   };
 }
 
-/** Chapter 7 · PICKUP: unclaimed, the doors, the sign, CATCH!, the coast, the bay (act 3). */
+/**
+ * Chapter 7 · ARRIVAL (arrival v3, docs/ARRIVAL-V3.md 3.1): unclaimed, the doors on a Sunday,
+ * nobody waits but a sign with the seal, the note from yo, the swap at Dona Graça's kiosk
+ * (play), the scooter with a note on the seat, the coast road alone, the bay, the handover.
+ */
 const CHAPTER_7: readonly ShotSpec[] = [
   pickup({
     id: 's20',
@@ -1241,8 +1245,8 @@ const CHAPTER_7: readonly ShotSpec[] = [
   pickup({
     id: 's21',
     nr: 21,
-    durationS: 4.5,
-    place: 'Terminal doors',
+    durationS: 5,
+    place: 'Terminal doors: Sunday',
     camera: {
       kind: 'spline',
       path: [
@@ -1256,16 +1260,16 @@ const CHAPTER_7: readonly ShotSpec[] = [
     panels: FULL,
     textAt: 0.9,
     text: [
-      { key: 'arrival.s21.sfx', at: 1.45, panel: 'page', pos: [0.5, 0.4] },
+      { key: 'arrival.s21.sfx', at: 1.6, panel: 'page', pos: [0.5, 0.4] },
       { key: 'arrival.s21.cap', place: 'bottom-left' },
     ],
-    sfx: [{ at: 1.45, name: 'doors' }],
+    sfx: [{ at: 1.6, name: 'doors' }],
   }),
   pickup({
     id: 's22',
     nr: 22,
     durationS: 8.5,
-    place: 'Forecourt: the sign',
+    place: 'Forecourt: nobody waits',
     camera: {
       kind: 'spline',
       path: [
@@ -1281,14 +1285,16 @@ const CHAPTER_7: readonly ShotSpec[] = [
       { id: 'sign', rect: [0.02, 0.1, 0.2, 0.37], content: 'dom', appear: 5.4 },
       { id: 'stone', rect: [0.02, 0.5, 0.2, 0.37], content: 'dom', appear: 5.7 },
     ],
-    textAt: 0.6,
+    textAt: 0.4,
     text: [
       // On the trailer (assets/trailer.ts, arrival/extras.ts).
       { key: 'arrival.s22.crate', prop: true },
       { key: 'arrival.s22.espresso', prop: true },
       { key: 'arrival.s22.node', prop: true },
-      'arrival.s22.welcome',
-      'arrival.s22.seal',
+      // On the tour bus and the kiosk (arrival/kiosk.ts).
+      { key: 'arrival.s22.bus', prop: true },
+      'arrival.s22.guide',
+      'arrival.s22.nobody',
       { key: 'arrival.s22.sfx', at: 5.4, pos: [0.12, 0.12] },
     ],
     sfx: [{ at: 5.4, name: 'kling' }],
@@ -1296,46 +1302,60 @@ const CHAPTER_7: readonly ShotSpec[] = [
   pickup({
     id: 's23',
     nr: 23,
-    durationS: 10,
-    place: 'Forecourt: essentials',
+    durationS: 6,
+    place: 'Forecourt: the note',
     camera: { kind: 'spline', path: [[12468, 60, -4448]], look: [12478, 59, -4440], fov: 40 },
-    panels: FULL,
-    text: ['arrival.s23.cables', 'arrival.s23.essentials', 'arrival.s23.ship'],
-  }),
-  pickup({
-    id: 'mg5',
-    nr: 24,
-    durationS: 8,
-    place: 'CATCH!',
-    kind: 'play',
-    minigame: { id: 'catch', role: 'play' },
-    camera: KEY_TOSS,
-    textAt: 0.33,
-    text: [
-      // Gone when the key flies: during play at most one short line is on screen.
-      { key: 'mg5.pre', until: 2.4 },
-      { key: 'mg5.verb', byGame: true, place: 'top-left' },
-      { key: 'mg5.miss', byGame: true },
-      // Drawn by the game (minigames/catch-view.ts).
-      { key: 'mg5.sfx.hit', prop: true },
-      { key: 'mg5.sfx.miss', prop: true },
+    panels: [
+      { id: 'main', rect: 'full' },
+      { id: 'phone', rect: [0.03, 0.3, 0.2, 0.62], content: 'dom', appear: 0.2 },
     ],
+    textAt: 0.4,
+    text: [
+      { key: 'arrival.s23.sfx', at: 0.25, pos: [0.12, 0.32] },
+      // On the phone (art/insets.ts).
+      { key: 'arrival.s23.note', prop: true },
+      { key: 'arrival.s23.note2', prop: true },
+      { key: 'arrival.s23.kiosk', prop: true },
+      { key: 'arrival.s23.same', place: 'top-left' },
+    ],
+    sfx: [{ at: 0.25, name: 'phone' }],
   }),
   pickup({
-    id: 'mg5r',
+    id: 'swap',
     nr: 24,
-    durationS: 5,
-    place: 'CATCH! result: island time',
+    // The play window of minigames/swap.ts: the idle wait, the receipt and the toast.
+    durationS: 13.5,
+    place: "Dona Graça's kiosk: the swap",
+    kind: 'play',
+    minigame: { id: 'swap', role: 'play' },
+    camera: SET_CAMERA,
+  }),
+  pickup({
+    id: 's24',
+    nr: 24,
+    durationS: 7,
+    place: 'Forecourt: the scooter',
+    // The swap's result shot: the sats are in, the strip is gone, the scooter waits.
     kind: 'result',
-    minigame: { id: 'catch', role: 'result' },
-    camera: KEY_TOSS,
-    text: [{ key: 'mg5.result.fob', place: 'bottom-left' }, 'arrival.s24.navigator'],
+    minigame: { id: 'swap', role: 'result' },
+    camera: SET_CAMERA,
+    panels: [
+      { id: 'main', rect: 'full' },
+      { id: 'note', rect: [0.03, 0.12, 0.22, 0.42], content: 'dom', appear: 1.4 },
+    ],
+    textAt: 1.4,
+    text: [
+      // On the seat note (art/insets.ts).
+      { key: 'arrival.s24.seat', prop: true },
+      { key: 'arrival.s24.seat2', prop: true },
+      { key: 'arrival.s24.keys', place: 'top-left' },
+    ],
   }),
   pickup({
     id: 's25a',
     nr: 25,
     durationS: 5.5,
-    place: 'Coast road, the other left',
+    place: 'Coast road, alone',
     camera: {
       kind: 'spline',
       path: [
@@ -1346,18 +1366,14 @@ const CHAPTER_7: readonly ShotSpec[] = [
       fov: 45,
     },
     panels: [{ id: 'main', rect: 'wide' }],
-    text: [
-      { key: 'arrival.s25a.sfx', at: 0.3, pos: [0.18, 0.78] },
-      'arrival.s25a.left',
-      'arrival.s25a.maps',
-    ],
+    text: [{ key: 'arrival.s25a.sfx', at: 0.3, pos: [0.18, 0.78] }, 'arrival.s25a.alone'],
     sfx: [{ at: 0.3, name: 'engine' }],
   }),
   pickup({
     id: 's25b',
     nr: 25,
     durationS: 4,
-    place: 'Coast road, arguing',
+    place: 'Coast road, the cliffs',
     camera: {
       kind: 'spline',
       path: [
@@ -1372,18 +1388,12 @@ const CHAPTER_7: readonly ShotSpec[] = [
       ease: 'linear',
     },
     panels: [{ id: 'main', rect: 'wide' }],
-    text: [
-      'arrival.s25b.arguing',
-      // The bump: an antenna jumps out of the crate (arrival/script.ts, act 31.86).
-      { key: 'arrival.s25c.sfx', at: 1.57, pos: [0.36, 0.74] },
-    ],
-    sfx: [{ at: 1.57, name: 'clatter' }],
   }),
   pickup({
     id: 's25c',
     nr: 25,
     durationS: 5,
-    place: 'Coast road, much later',
+    place: 'Coast road, the tunnel',
     camera: {
       kind: 'spline',
       path: [
@@ -1395,7 +1405,7 @@ const CHAPTER_7: readonly ShotSpec[] = [
       ease: 'linear',
     },
     panels: [{ id: 'main', rect: 'wide' }],
-    text: ['arrival.s25c.later', 'arrival.s25c.priorities'],
+    text: ['arrival.s25c.tunnel'],
     // Into the tunnel: the picture goes dark, and s26 comes up out of the dark again.
     fadeOut: { color: 'black', seconds: 0.6 },
   }),
@@ -1434,29 +1444,20 @@ const CHAPTER_7: readonly ShotSpec[] = [
   pickup({
     id: 's26b',
     nr: 26,
-    durationS: 8.5,
-    place: 'Funchal bay: same seal',
+    durationS: 6,
+    place: 'Funchal bay: six weeks',
     camera: {
       kind: 'keys',
       heights: 'ground',
       keys: [
         { at: 0, position: nearSpawn(14, -2, 5), look: nearSpawn(-2, 0, 1.2), fov: 50 },
-        { at: 8.5, position: nearSpawn(9, 0, 3.25), look: nearSpawn(0, 0, 1.15), fov: 50 },
+        { at: 6, position: nearSpawn(9, 0, 3.25), look: nearSpawn(0, 0, 1.15), fov: 50 },
       ],
     },
-    // Already the game look: the insets fade out and s27 starts without a cut or a dissolve.
-    panels: [
-      { id: 'main', rect: 'splash', borderless: true },
-      { id: 'phone', rect: [0.03, 0.4, 0.19, 0.55], content: 'dom', appear: 0.2 },
-      { id: 'lens', rect: [0.77, 0.46, 0.21, 0.5], shape: 'round', content: 'dom', appear: 0.7 },
-    ],
-    text: [
-      { key: 'arrival.s26b.sfx', at: 0.25, pos: [0.12, 0.42] },
-      { key: 'arrival.s26b.note', prop: true },
-      { key: 'arrival.s26b.same', place: 'top-left' },
-      { key: 'arrival.s26b.cohort', place: 'top-left' },
-    ],
-    sfx: [{ at: 0.25, name: 'phone' }],
+    // Already the game look: s27 starts without a cut or a dissolve.
+    panels: [{ id: 'main', rect: 'splash', borderless: true }],
+    textAt: 0.4,
+    text: [{ key: 'arrival.s26b.cohort', place: 'top-left' }],
   }),
   {
     id: 's27',
@@ -1471,7 +1472,6 @@ const CHAPTER_7: readonly ShotSpec[] = [
     letterbox: false,
     handover: true,
     hint: 'arrival.s27.hint',
-    text: [{ key: 'arrival.s27.flat', at: 0.3, for: 3.5 }],
   },
 ];
 

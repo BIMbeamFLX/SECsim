@@ -77,7 +77,7 @@ export interface StoryFrame extends GroundPoint {
 /** The story as the game and the intro handover see it. */
 export interface Story {
   /** Hooks of the arrival handover (src/cinematic/scenes/arrival/target.ts). */
-  readonly arrival: Pick<StoryDirector, 'beginRide' | 'beginPlay' | 'hint' | 'say' | 'standGigi'>;
+  readonly arrival: Pick<StoryDirector, 'beginRide' | 'beginPlay' | 'hint' | 'say'>;
   update(dt: number, frame: StoryFrame): void;
   /** Active objective for the HUD and the navigation, or null. */
   objective(): StoryObjective | null;

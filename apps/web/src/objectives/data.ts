@@ -1,7 +1,8 @@
 /**
- * The first hour after the intro, as data: ride to the flat, move in, go to the cowork (or take
- * the taxi), beat Pablo once, hear Mapsky's pitch, the week 1 lock-in, then free time. Change
- * the story here, not in the system (CLAUDE.md, "Playful, short, guardrailed").
+ * The first hour after the intro, as data: ride to the flat alone (arrival v3: nobody picks you
+ * up, docs/ARRIVAL-V3.md A8), move in, go to the cowork (or take the taxi), beat Pablo once,
+ * hear Mapsky's pitch, the week 1 lock-in, then free time. Change the story here, not in the
+ * system (CLAUDE.md, "Playful, short, guardrailed").
  *
  * Gigi's lines are fiction, not quotes; each one is marked and needs Gigi's release. Pablo is a
  * placeholder host without likeness. The flatmates BrainOrb and Franchovy are Street of SEC
@@ -69,7 +70,8 @@ export const OBJECTIVES: readonly ObjectiveDef[] = [
     next: 'go-to-cowork',
     ringM: 6,
     beaconM: 220,
-    leash: 'gigi',
+    // Alone on Sunday: the player's own thoughts keep the ride on track.
+    leash: 'self',
   },
   {
     id: 'go-to-cowork',
@@ -138,33 +140,25 @@ export const BEATS: readonly BeatDef[] = [
     // The camera frames each speaker (look) and hands the view back after the last line. A
     // look comes a moment before a figure's first line, so the camera is there when it speaks.
     id: 'move-in',
-    endS: 14.7,
+    endS: 14.9,
     steps: [
-      { atS: 0, action: 'gigi-off', look: 'gigi' },
       // The scooter and the trailer stay at the flat: the next way is on foot or by taxi.
-      { atS: 0.2, action: 'park' },
+      { atS: 0, action: 'park', look: 'door' },
+      { atS: 0.4, action: 'door-open' },
+      // Franchovy hands over the fob; CATCH! moves here next (docs/ARRIVAL-V3.md B2).
+      { atS: 0.6, action: 'key', look: 'franchovy', speaker: 'FRANCHOVY', text: 'Catch.' },
       {
-        atS: 0.4,
-        action: 'key',
-        speaker: 'GIGI',
-        // needs Gigi's release
-        text: 'Your key. Never hand your keys to anyone. Except now.',
-      },
-      { atS: 4.8, action: 'door-open', look: 'door' },
-      {
-        atS: 5.2,
+        atS: 3.3,
         look: 'brainorb',
         speaker: 'BRAINORB',
         text: 'New flatmate! My 14 AI agents voted you in. 13 to 1. One is jealous.',
       },
       {
-        atS: 10.4,
-        look: 'gigi',
-        speaker: 'GIGI',
-        // needs Gigi's release
-        text: "Cowork's up the hill. P: taxi. First ride's on me.",
+        atS: 8.6,
+        speaker: 'LGTM',
+        text: "Never hand your keys to anyone. Except me. I'm basically anyone.",
       },
-      { atS: 14.6, action: 'details-on', look: 'free' },
+      { atS: 14.8, action: 'details-on', look: 'free' },
     ],
   },
   {
@@ -234,6 +228,12 @@ export const GUARD = {
 
 /** What each companion says when the player wanders off; Gigi's lines need his release. */
 export const GUARD_LINES: Readonly<Record<string, readonly { speaker: string; text: string }[]>> = {
+  // Riding alone (the Sunday arrival): the player thinks it.
+  self: [
+    { speaker: 'YOU', text: "That's the airport road. I just came from there." },
+    { speaker: 'YOU', text: 'The arrow points the other way. The arrow has been right so far.' },
+  ],
+  // For Tuesday's antenna run with Gigi in the trailer (docs/ARRIVAL-V3.md 6.4).
   gigi: [
     {
       speaker: 'GIGI',
@@ -256,7 +256,11 @@ export const GUARD_LINES: Readonly<Record<string, readonly { speaker: string; te
   ],
 };
 
-/** Gigi's lines from the trailer on the way to the flat; all need Gigi's release. */
+/**
+ * Gigi's lines from the trailer on the way to the flat; all need Gigi's release. They play only
+ * with Gigi in the trailer, so not on the Sunday arrival (alone); they move to Tuesday's
+ * antenna run (docs/ARRIVAL-V3.md 6.4).
+ */
 export const RIDE_LINES: readonly RideLine[] = [
   {
     id: 'uptime',

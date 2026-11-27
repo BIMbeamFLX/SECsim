@@ -85,7 +85,8 @@ export const TAXI_UI = {
   title: 'Taxi · where to?',
   goalTag: 'Goal',
   homeTag: 'Home',
-  keys: '1–7 · pick   Esc · cancel',
+  /** {keys} is "1" or "1–3": only the number keys that pick something. */
+  keys: '{keys} · pick   Esc · cancel',
   waiting: 'Your taxi is on its way',
   ride: 'Space · skip the ride',
   rankPrompt: 'E · call a taxi',

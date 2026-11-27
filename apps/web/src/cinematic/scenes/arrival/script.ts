@@ -1,11 +1,11 @@
 /**
- * Act 4 of the intro as data (docs/INTRO.md chapter 7). The choreography of the arrival sets
- * runs on act seconds (the v1 storyboard shots 20 to 27 below); every timeline shot of the
- * chapter maps its own local time onto act time through knots (ARRIVAL_ACT), so the act timing
- * lives in this one table: a longer shot slows or holds the act, a shot that ends early (the
- * key toss) lands on the next shot's first knot, and beats fire at shot-local times derived
- * from it (the doors in s21, the antenna in s25b). Words of the act are lettered from lines.ts
- * by the shots themselves.
+ * Act 4 of the intro as data (docs/INTRO.md chapter 7, arrival v3 in docs/ARRIVAL-V3.md 3.1).
+ * The choreography of the arrival sets runs on act seconds (the storyboard shots 20 to 27
+ * below); every timeline shot of the chapter maps its own local time onto act time through
+ * knots (ARRIVAL_ACT), so the act timing lives in this one table: a longer shot slows or holds
+ * the act, a shot that ends early (the swap) lands on the next shot's first knot, and beats
+ * fire at shot-local times derived from it (the doors in s21). Words of the act are lettered
+ * from lines.ts by the shots themselves.
  */
 
 /** One storyboard shot of the act's choreography. */
@@ -22,14 +22,16 @@ export interface ArrivalShot {
 export const ARRIVAL_SHOTS: readonly ArrivalShot[] = [
   { nr: 20, startS: 0, durationS: 5, place: 'Baggage hall', world: false },
   { nr: 21, startS: 5, durationS: 4, place: 'Terminal exit', world: false },
-  { nr: 22, startS: 9, durationS: 7, place: 'Forecourt', world: false },
-  { nr: 23, startS: 16, durationS: 5, place: 'Forecourt', world: false },
-  { nr: 24, startS: 21, durationS: 6, place: 'Forecourt', world: false },
+  { nr: 22, startS: 9, durationS: 7, place: 'Forecourt: nobody waits', world: false },
+  { nr: 23, startS: 16, durationS: 3, place: 'Forecourt: the note', world: false },
+  { nr: 24, startS: 19, durationS: 8, place: 'Kiosk and scooter', world: false },
   { nr: 25, startS: 27, durationS: 10, place: 'Coast road', world: false },
   { nr: 26, startS: 37, durationS: 6, place: 'Funchal east edge', world: true },
   { nr: 27, startS: 43, durationS: 4, place: 'Avenida do Mar', world: true },
 ];
 
+/** Start of the coast road: from here the scooter rides. */
+export const COAST_START_S = 27;
 /** End of the set shots: from here the bay world is on screen. */
 export const ARRIVAL_WORLD_S = 37;
 /** First playable frame (shot 27). */
@@ -38,6 +40,8 @@ export const ARRIVAL_PLAYABLE_S = 43;
 export const ARRIVAL_END_S = 47;
 /** Act time at which the terminal doors start to open, and how long they take. */
 export const DOORS_OPEN = { atS: 6.3, forS: 0.8 } as const;
+/** Act time of the cut from the kiosk to the scooter (inside storyboard shot 24). */
+export const KIOSK_END_S = 21.5;
 
 /** Knots [shot seconds, act seconds] of one timeline shot. */
 type Knots = readonly (readonly [number, number])[];
@@ -45,14 +49,13 @@ type Knots = readonly (readonly [number, number])[];
 /**
  * Act time of every timeline shot of chapter 7, as knots [shot seconds, act seconds]:
  *
- * - s20 belt, s21 doors, s22 the sign while the player walks out (a little slower than v1);
- * - s23: Gigi lifts the case during the first line, pats the espresso machine during the
- *   second, then holds with the key in his hand for "Ship something.";
- * - mg5 (CATCH!): Gigi's line (act 21 to 22), the slow throw ending in the hand at the end of
- *   the hit window, a hold while a miss line is read; mg5r runs to the coast road;
+ * - s20 belt, s21 doors, s22 the forecourt while the player walks out and the tour bus leaves;
+ * - s23: the note on the phone, the player stands;
+ * - swap (play): the walk to the kiosk, then the act holds while the swap plays; a swap that
+ *   ends early lands on the first knot of s24;
+ * - s24: case into the trailer, the note on the seat, on the scooter;
  * - s25a to s25c: the three cuts of the coast road, each inside its camera's act range;
- * - s26, s26b: the crane down to the follow camera, slow over the quote and the insets, so
- *   the dissolve ends on the follow camera pose; s27 plays.
+ * - s26, s26b: the crane down to the follow camera; s27 plays.
  */
 export const ARRIVAL_ACT: Readonly<Record<string, Knots>> = {
   s20: [
@@ -61,7 +64,7 @@ export const ARRIVAL_ACT: Readonly<Record<string, Knots>> = {
   ],
   s21: [
     [0, 5],
-    [4.5, 9],
+    [5, 9],
   ],
   s22: [
     [0, 9],
@@ -69,21 +72,16 @@ export const ARRIVAL_ACT: Readonly<Record<string, Knots>> = {
   ],
   s23: [
     [0, 16],
-    [1, 16.6],
-    [3.4, 18.7],
-    [4.4, 19.2],
-    [6.6, 20.9],
-    [10, 21],
+    [6, 19],
   ],
-  mg5: [
-    [0, 21],
-    [2.2, 22],
-    [5.4, 24],
-    [8, 24.3],
+  swap: [
+    [0, 19],
+    [1.6, 20.4],
+    [13.5, 21.4],
   ],
-  mg5r: [
-    [0, 24.3],
-    [5, 27],
+  s24: [
+    [0, KIOSK_END_S],
+    [7, COAST_START_S],
   ],
   s25a: [
     [0, 27],
@@ -103,18 +101,12 @@ export const ARRIVAL_ACT: Readonly<Record<string, Knots>> = {
   ],
   s26b: [
     [0, 41.2],
-    [8.5, 43],
+    [6, 43],
   ],
   s27: [
     [0, 43],
     [4, 47],
   ],
-};
-
-/** The key toss shots of ARRIVAL_ACT, as section B named them. */
-export const CATCH_ACT: Readonly<Record<'mg5' | 'mg5r', Knots>> = {
-  mg5: ARRIVAL_ACT.mg5,
-  mg5r: ARRIVAL_ACT.mg5r,
 };
 
 /** Piecewise linear value at x through knots, clamped at the ends. */

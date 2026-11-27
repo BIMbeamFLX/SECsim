@@ -7,6 +7,7 @@ import { DECLINE_GAME } from './decline-view';
 import type { MinigameRegistry } from './frame';
 import { SEAL_GAME } from './seal-view';
 import { STACK_GAME } from './stack-view';
+import { SWAP_GAME } from './swap-view';
 
 /** Every minigame of the intro. */
 export const MINIGAMES: MinigameRegistry = {
@@ -14,4 +15,5 @@ export const MINIGAMES: MinigameRegistry = {
   stack: STACK_GAME,
   seal: SEAL_GAME,
   catch: CATCH_GAME,
+  swap: SWAP_GAME,
 };

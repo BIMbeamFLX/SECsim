@@ -287,12 +287,17 @@ describe('the texts of chapters 3 to 7', () => {
       ]),
     );
     // Lines drawn by sets or shown after the handover: the signs of the forecourt, the goal,
-    // Gigi's soft blocker line.
+    // the soft blocker line, and CATCH!, re-homed to the flat door (docs/ARRIVAL-V3.md B2).
     const drawn = new Set([
       'arrival.s20.sign.arrivals',
       'arrival.s20.sign.belt',
       'arrival.s27.goal',
       'arrival.s27.blocker',
+      'mg5.verb',
+      'mg5.sfx.hit',
+      'mg5.sfx.miss',
+      'mg5.miss',
+      'mg5.result.fob',
     ]);
     const chapters = LINES.filter((item) =>
       /^(cabin\.s1|zine\.z|sky\.|arrival\.|mg5\.)/.test(item.key),

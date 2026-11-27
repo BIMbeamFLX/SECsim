@@ -268,3 +268,19 @@ describe('voice queue', () => {
     expect(queue.busy).toBe(false);
   });
 });
+
+describe('stage 0 banter primes, never defines (terms wait for week 1)', () => {
+  it('names a term at most as a hook, never says what it is', () => {
+    const term = /\b(seed|timechain|keys?|miners?|nostr|zaps?|lightning|self-custody|wallet|node|blocks?|protocol)\b/i;
+    const defines = /\b(is|are|means|holds|carr(y|ies)|make|get paid|do)\b/i;
+    for (const exchange of BANTER.filter((item) => item.stage === 0)) {
+      for (const sentence of exchange.gigi.split(/[.?!:]/)) {
+        const hit = sentence.match(term);
+        if (!hit || hit.index === undefined) continue;
+        // A definition puts the term first and a defining verb after it ("A node is ...").
+        const after = sentence.slice(hit.index + hit[0].length);
+        expect(defines.test(after), `${exchange.id}: ${sentence}`).toBe(false);
+      }
+    }
+  });
+});

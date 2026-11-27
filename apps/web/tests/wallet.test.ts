@@ -8,6 +8,7 @@ import {
   dayTally,
   formatEur,
   formatSats,
+  hasSwapped,
   openSwap,
   parseWalletSave,
   pay,
@@ -249,5 +250,16 @@ describe('dev hooks and lines', () => {
       expect(text.length, text).toBeLessThanOrEqual(100);
       expect(text, text).not.toMatch(/crypto|blockchain/i);
     }
+  });
+});
+
+describe('the arrival swap', () => {
+  it('knows when the wallet already holds a swap (the intro books it once)', () => {
+    const fresh = createWalletState();
+    expect(hasSwapped(fresh)).toBe(false);
+    const after = swap(fresh, PRICES.swap.value, 'sunday', 'kiosk').state;
+    expect(hasSwapped(after)).toBe(true);
+    expect(after.sats).toBe(100_000);
+    expect(after.eurCents).toBe(228_104);
   });
 });

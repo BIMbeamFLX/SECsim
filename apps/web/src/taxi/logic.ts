@@ -315,3 +315,10 @@ export function poseOnPath(
 export function usablePath(points: readonly TaxiPoint[] | null, m: number): boolean {
   return points !== null && points.length >= 2 && pathLength(points) >= m * 0.8;
 }
+
+/** The number keys of a picker with count places: "1", "1–3"; empty without places. */
+export function pickerKeys(count: number): string {
+  const n = Math.max(0, Math.floor(count));
+  if (n === 0) return '';
+  return n === 1 ? '1' : `1–${n}`;
+}

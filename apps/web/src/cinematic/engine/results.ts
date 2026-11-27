@@ -23,7 +23,7 @@ export interface IntroResults {
   glyphSeed: string;
   /** SEAL: the sealed gm reached the cockpit (the window route always delivers). */
   gmDelivered: boolean;
-  /** CATCH: the scooter key was caught on the first try. */
+  /** CATCH: the flat fob was caught on the first try (re-homed to the flat door). */
   caught: boolean;
   /** Games the player played (the others hold their defaults). */
   played: readonly MinigameId[];
@@ -39,7 +39,7 @@ export const DEFAULT_RESULTS: Readonly<IntroResults> = {
   played: [],
 };
 
-const GAMES: readonly MinigameId[] = ['decline', 'stack', 'seal', 'catch'];
+const GAMES: readonly MinigameId[] = ['decline', 'stack', 'seal', 'catch', 'swap'];
 
 /** Whole number in [min, max], else the fallback. */
 function intIn(value: unknown, min: number, max: number, fallback: number): number {

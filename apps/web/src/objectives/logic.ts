@@ -508,3 +508,11 @@ export function easeYaw(yaw: number, target: number, t: number): number {
   const turn = Math.atan2(Math.sin(target - yaw), Math.cos(target - yaw));
   return yaw + turn * Math.min(Math.max(t, 0), 1);
 }
+
+/**
+ * Heading (atan2 of the forward x, z) of a figure or scooter that looks where a camera yaw
+ * looks: forward is (-sin yaw, -cos yaw). "Back on track" turns the scooter this way.
+ */
+export function headingAlongView(yaw: number): number {
+  return Math.atan2(-Math.sin(yaw), -Math.cos(yaw));
+}

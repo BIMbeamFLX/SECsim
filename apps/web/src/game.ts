@@ -33,6 +33,7 @@ import { createFlx, type Flx, type FlxShot } from './npc/flx'; // flx600 hook
 import { FLX } from './npc/flx.data';
 import { createNpcSystem, type NpcInfo } from './npc/system';
 import { createStory, type Story } from './objectives';
+import { headingAlongView } from './objectives/logic';
 import { GUARD, OBJECTIVES } from './objectives/data'; // flow hook
 import { easeYaw, viewYawAwayFrom } from './objectives/logic';
 import { createPhysicsWorld, initRapier } from './physics/world';
@@ -685,6 +686,10 @@ export async function createGame(
       markersHidden = hidden;
       showMarkers();
     },
+    // wallet hook: the swap at the kiosk is booked at the handover (played or skipped).
+    onPlay: () => {
+      wallet.arrive('sunday');
+    },
     onError: warn,
   });
   // Table tennis at the cowork table; a first win fills the HUD shelf (src/minigames).
@@ -881,8 +886,12 @@ export async function createGame(
   function updateGuard(dt: number, looking: boolean): void {
     const lost = story.lost();
     if (respawnQueued && lost) {
-      const moved = vehicles.riding ? vehicles.teleportRider(lost.x, lost.z) : player.teleport(
-        lost.x, lost.z);
+      // The camera yaw looks along the route (forward = -sin, -cos); the scooter faces it too,
+      // so "back on track" never lands the rider facing the way he came.
+      const heading = headingAlongView(lost.yaw);
+      const moved = vehicles.riding
+        ? vehicles.teleportRider(lost.x, lost.z, heading)
+        : player.teleport(lost.x, lost.z);
       if (moved) {
         rig.setView({ yaw: lost.yaw });
         story.respawned();
