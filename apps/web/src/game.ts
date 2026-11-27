@@ -79,6 +79,8 @@ import { textures } from './render/textures';
 import { createTalks, type TalksDebugApi, talkParam } from './talks'; // talks hook
 import { createTaxi, type TaxiDebugApi } from './taxi'; // flow hook
 import { createWallet, type WalletDebugApi } from './wallet'; // wallet hook
+import { dayTally } from './wallet/logic'; // flat hook
+import { createFlat, type FlatDebugApi } from './flat'; // flat hook
 import { LOCKIN_REWARD } from './lockin'; // flow hook
 import { PINGPONG_REWARD } from './minigames'; // flow hook
 import { MAPSKY_NPC } from './talks/mapsky.data'; // talks hook
@@ -257,6 +259,8 @@ export interface Game {
   readonly taxi: TaxiDebugApi; // flow hook
   /** The wallet (src/wallet): state(), show(), openSwap(via), press(), pay(what, sats). */
   readonly wallet: WalletDebugApi; // wallet hook
+  /** Sunday evening at the flat (src/flat): CATCH! and the sleep card. */
+  readonly flat: FlatDebugApi; // flat hook
   getState(): GameState;
   /** Main pass triangles and draw calls per layer by distance from the camera (slow). */
   distanceStats(bandsM?: readonly number[], objects?: number): Record<string, DistanceStats>;
@@ -503,6 +507,7 @@ export async function createGame(
       lockin.active ||
       taxi.active || // flow hook
       wallet.active || // wallet hook
+      flat.active || // flat hook
       talks.active || // talks hook
       bench.active || // bench hook
       howtoOpen(),
@@ -651,6 +656,9 @@ export async function createGame(
     // the guard and the reroute agree on where the goal is.
     guardVoice: (speaker, text) => navigation.storyLine(speaker, text),
     respawnAt: (id, beforeM) => navigation.pointBefore(id, beforeM),
+    // flat hook: the sleep card and a reload on Sunday evening at the flat door.
+    act: (action) => flat.act(action), // flat hook
+    placePlayer: (x, z, yaw) => placeOnFoot(x, z, yaw),
   });
   // Route to the goal along the streets, the chevron and route line, Gigi calling the turns.
   // Built before the shader warm-up, so its two programs link with the scene.
@@ -823,6 +831,7 @@ export async function createGame(
       talks.active ||
       bench.active || // bench hook
       wallet.active || // wallet hook
+      flat.active || // flat hook
       hud.menuOpen ||
       howtoOpen() ||
       story.scripted(),
@@ -844,6 +853,8 @@ export async function createGame(
   const wallet = createWallet({
     container: hudContainer,
     search: window.location.search,
+    // flat hook: the day card counts by the story's day.
+    day: () => story.day(),
     blocked: () =>
       cinematic !== null ||
       minigames.active ||
@@ -853,6 +864,46 @@ export async function createGame(
       taxi.active || // flow hook
       hud.menuOpen ||
       howtoOpen(),
+  });
+  /** flat hook: put the player on foot at (x, z), the camera at yaw. */
+  function placeOnFoot(x: number, z: number, yaw: number): void {
+    if (vehicles.riding) vehicles.toggle();
+    if (!player.teleport(x, z)) return;
+    rig.setView({ yaw });
+    navigation.jumped();
+  }
+  const handAt = new Vector3(); // flat hook
+  // flat hook: CATCH! at the door, the dinner table and the sleep card (src/flat).
+  const flat = createFlat({
+    scene,
+    container: hudContainer,
+    door: story.door,
+    heightAt: ctx.heightAt,
+    objective: () => story.objective()?.id ?? null,
+    blocked: () =>
+      cinematic !== null ||
+      vehicles.riding ||
+      story.scripted() ||
+      minigames.active ||
+      taxi.active || // flow hook
+      wallet.active || // wallet hook
+      hud.menuOpen ||
+      howtoOpen(),
+    day: () => story.day(),
+    tally: (day) => dayTally(wallet.state, day),
+    setTime: (hours) => game.setTime(hours),
+    placePlayer: (x, z, yaw) => placeOnFoot(x, z, yaw),
+    hand: () => {
+      const at = subject();
+      handAt.set(at.x, at.y + 1.05, at.z).project(camera);
+      if (handAt.z > 1) return null;
+      const box = hudContainer.getBoundingClientRect();
+      return { x: ((handAt.x + 1) / 2) * box.width, y: ((1 - handAt.y) / 2) * box.height };
+    },
+    say: (speaker, text) => story.arrival.say(speaker, text),
+    caught: () => {
+      story.complete('catch-key');
+    },
   });
   /** flow hook: Backspace takes "back on track" while the story offers it. */
   let respawnQueued = false;
@@ -1325,7 +1376,8 @@ export async function createGame(
     const busy =
       !cinematic &&
       // bench hook: first, so its crawl keeps ticking while a match is played.
-      (bench.update(dt, subject(), raw.interact, vehicles.riding) ||
+      (        bench.update(dt, subject(), raw.interact, vehicles.riding) ||
+        flat.update(dt, raw.interact) || // flat hook
         wallet.update(dt, raw.interact) || // wallet hook
         taxi.update(dt, subject(), raw.interact) || // flow hook
         minigames.update(dt, subject(), storyInteract, vehicles.riding, vehicles.nearestScooterM()) ||
@@ -1333,7 +1385,9 @@ export async function createGame(
         talks.update(dt, subject(), raw.interact, vehicles.riding)); // talks hook
     // The shelf toast and badge would cover the lock-in and its Friday show; hold them.
     shelf.setHeld(lockin.active || talks.active); // talks hook
-    const state = cinematic || busy ? IDLE_INPUT : raw;
+    // flat hook: E at the bed ends Sunday; it never mounts the scooter parked at the door.
+    const used = !cinematic && !busy && raw.interact && !vehicles.riding && story.use();
+    const state = cinematic || busy || used ? IDLE_INPUT : raw;
     vehicles.setKeysEnabled(!cinematic && !busy);
     rig.applyInput(state.lookX, state.lookY, state.zoom);
     if (state.interact) vehicles.toggle();
@@ -1426,12 +1480,14 @@ export async function createGame(
       vehicleKmh: vehicleHud.kmh,
       // One prompt line: what E does here, then whom T talks to (nobody while a beat plays).
       // wallet hook: the swap overlay has its own keys; no world prompt under it.
-      prompt: wallet.active ? null : joinHints(
+      // flat hook: CATCH! and the sleep card show their own keys.
+      prompt: wallet.active || flat.active ? null : joinHints( // flat hook
         // mesh hook: last, so it never takes the line from the scooter or the story.
         (story.scripted() ? null : minigames.prompt()) ?? // flow hook
           lockin.prompt() ??
           talks.prompt() ?? // talks hook
           bench.prompt() ?? // bench hook
+          story.usePrompt() ?? // flat hook: "E: go to bed" before "E: ride"
           taxi.prompt() ?? // flow hook
           vehicleHud.prompt ??
           story.prompt() ??
@@ -1439,7 +1495,8 @@ export async function createGame(
         story.talkHint(npcs.hint()),
       ),
       // The antenna game's guided run points the goal chip at its step first.
-      objective: (meshHeld ? null : mesh.objective()) ?? routedObjective(), // flow hook
+      // flat hook: while a beat plays the chip already shows the next step (never empty).
+      objective: (meshHeld ? null : mesh.objective()) ?? routedObjective() ?? story.upcoming(),
       heading: rig.forward(),
     });
     requestAnimationFrame(frame);
@@ -1492,6 +1549,7 @@ export async function createGame(
     navigation,
     taxi: taxi.debug, // flow hook
     wallet: wallet.debug, // wallet hook
+    flat: flat.debug, // flat hook
     cinematicHost: () => cinematicHost,
     distanceStats,
     getState(): GameState {
@@ -1603,6 +1661,7 @@ export async function createGame(
       talks.dispose(); // talks hook
       taxi.dispose(); // flow hook
       wallet.dispose(); // wallet hook
+      flat.dispose(); // flat hook
       window.removeEventListener('keydown', onRespawnKey); // flow hook
       mesh.dispose(); // mesh hook
       bench.dispose(); // bench hook

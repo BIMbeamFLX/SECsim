@@ -14,6 +14,7 @@ import { createFlatDoor } from '../src/objectives/door';
 import {
   createGuardState,
   createObjectiveChain,
+  doorOffset,
   dueRideLines,
   easeYaw,
   type GroundPoint,
@@ -162,6 +163,10 @@ describe('story content', () => {
   it('chains the objectives in story order with existing beats', () => {
     expect(OBJECTIVES.map((def) => def.id)).toEqual([
       'ride-to-flat',
+      'catch-key',
+      'dinner',
+      'sleep',
+      'walk-lido',
       'go-to-cowork',
       'play-match',
       'hear-pitch',
@@ -359,7 +364,12 @@ function fakeWorld() {
   let doorOpen = false;
   let beacon: string | null = null;
   let suppressed: readonly number[] = [];
-  const arrivals: Record<number, GroundPoint> = { 2: { x: 174, z: 733 }, 3: { x: 0, z: 890 } };
+  const arrivals: Record<number, GroundPoint> = {
+    2: { x: 174, z: 733 },
+    3: { x: 0, z: 890 },
+    9: { x: 300, z: 700 },
+  };
+  const placed: GroundPoint[] = [];
   const ports: StoryPorts = {
     npcs: {
       setHidden: (id, value) => {
@@ -411,9 +421,14 @@ function fakeWorld() {
     save: (id) => {
       stored.value = id;
     },
+    act: (action) => log.push(`act ${action}`),
+    placePlayer: (x, z) => {
+      placed.push({ x, z });
+    },
   };
   return {
     ports,
+    placed,
     hidden,
     where,
     log,
@@ -455,7 +470,7 @@ describe('story director', () => {
       .toBeCloseTo(STORY.flatmateApartM);
   });
 
-  it('runs ride, move-in, cowork, Pablo, pitch, lock-in and free time in order', () => {
+  it('runs ride, Sunday at the flat, Monday, cowork, Pablo, pitch, lock-in and free time', () => {
     const world = fakeWorld();
     const story = createStoryDirector(world.ports);
     // Handover: the intro stages the ride while the cinematic still runs.
@@ -486,25 +501,80 @@ describe('story director', () => {
     run(story, 0.5, { x: 5, z: 892, speed: 9, riding: true });
     expect(story.state().beat).toBeNull();
     run(story, 0.3, { x: 5, z: 892, speed: 0.3, riding: true });
-    expect(story.state().beat).toBe('move-in');
+    expect(story.state().beat).toBe('at-door');
     expect(story.passed('ride-to-flat')).toBe(true);
-    // The cast speaks: no "T: talk to Gigi" next to BrainOrb's lines.
+    expect(story.day()).toBe('sunday');
+    // The cast speaks: no "T: talk to Gigi" next to the lines.
     expect(story.scripted()).toBe(true);
+    // The chip already names the next step while the beat plays.
+    expect(story.objective()).toBeNull();
+    expect(story.upcoming()?.text).toMatch(/^Catch the fob/);
     // Gigi is not at the flat on Sunday: he stays hidden where the handover put him.
     expect(world.hidden.get('gigi')).toBe(true);
     expect(world.where.get('gigi')).not.toEqual({ x: 3, z: 892 });
     expect(world.beacon).toBeNull();
     expect(story.shot()).toBe('door');
-    run(story, 15, { x: 5, z: 892, speed: 0, riding: false });
-    expect(story.shot()).toBeNull();
-    expect(world.log).toContain('toast New item: flat key');
+    run(story, 4, { x: 5, z: 892, speed: 0, riding: false });
     expect(world.doorOpen).toBe(true);
     expect(world.hidden.get('brainorb')).toBe(false);
     expect(world.hidden.get('franchovy')).toBe(false);
+    expect(world.said.some((line) => line.startsWith('FRANCHOVY: '))).toBe(true);
+
+    // CATCH! (src/flat) ends the catch objective; then the move-in.
+    expect(story.state().objective).toBe('catch-key');
+    expect(story.upcoming()).toBeNull();
+    expect(story.complete('catch-key')).toBe(true);
+    expect(story.state().beat).toBe('move-in');
+    run(story, 15, { x: 5, z: 892, speed: 0, riding: false });
+    expect(story.shot()).toBeNull();
+    expect(world.log).toContain('toast New item: flat key');
     expect(world.said.some((line) => line.startsWith('BRAINORB: '))).toBe(true);
     expect(world.said.some((line) => line.startsWith('LGTM: '))).toBe(true);
     expect(world.said.some((line) => line.startsWith('GIGI'))).toBe(false);
     expect(world.log).toContain('compact false');
+
+    // Dinner at the table outside the door; the flatmates are there already.
+    expect(story.state().objective).toBe('dinner');
+    expect(world.beacon).toBe('Dinner');
+    const door = world.ports.door.spot;
+    if (!door) throw new Error('no door');
+    const table = doorOffset(door, STORY.tableFrontM, STORY.tableSideM);
+    for (const id of ['brainorb', 'franchovy']) {
+      const at = world.where.get(id);
+      expect(Math.hypot((at?.x ?? 0) - table.x, (at?.z ?? 0) - table.z), id)
+        .toBeCloseTo(STORY.tableSeatM);
+    }
+    expect(story.objective()?.distanceM).toBeGreaterThan(5);
+    run(story, 0.2, { ...table, speed: 0, riding: false });
+    expect(story.state().beat).toBe('dinner');
+    run(story, 15, { ...table, speed: 0, riding: false });
+    expect(world.said.some((line) => line.includes('Cruise ship Tuesday'))).toBe(true);
+    expect(world.said.some((line) => line.includes('Walk tomorrow. Lido'))).toBe(true);
+
+    // The bed: E only works at the door, and walking up does not end the day by itself.
+    expect(story.state().objective).toBe('sleep');
+    expect(story.usePrompt()).toBeNull();
+    expect(story.use()).toBe(false);
+    const bed = doorOffset(door, 1.2);
+    run(story, 1, { ...bed, speed: 0, riding: false });
+    expect(story.state().objective).toBe('sleep');
+    expect(story.usePrompt()).toBe('E: go to bed');
+    expect(story.use()).toBe(true);
+    expect(story.state().beat).toBe('sleep');
+    expect(world.log).not.toContain('act sleep');
+    run(story, 0.2, { ...bed, speed: 0, riding: false });
+    expect(world.log).toContain('act sleep');
+    expect(story.upcoming()?.text).toBe('Walk at the Lido · 16:30');
+    run(story, 8, { ...bed, speed: 0, riding: false });
+    expect(world.log).toContain('act wake');
+
+    // Monday: the Lido first (the Walk comes later), then the cowork.
+    expect(story.state().objective).toBe('walk-lido');
+    expect(story.day()).toBe('monday');
+    expect(world.beacon).toBe('Lido');
+    run(story, 0.2, { x: 300, z: 700, speed: 0, riding: false });
+    expect(story.state().beat).toBe('lido-early');
+    run(story, 5.2, { x: 300, z: 700, speed: 0, riding: false });
     expect(story.state().objective).toBe('go-to-cowork');
     expect(story.scripted()).toBe(false);
     expect(world.beacon).toBe('Cowork');
@@ -577,11 +647,31 @@ describe('story director', () => {
     expect(finished.state().objective).toBe('free-time');
     expect(finished.objective()?.text).toMatch(/^Free time/);
 
+    // A reload during the ride or on Sunday evening starts in front of the flat's door.
     const early = fakeWorld();
     early.stored.value = 'ride-to-flat';
     const restarted = createStoryDirector(early.ports);
     run(restarted, 1, { x: 0, z: 0, speed: 0, riding: false });
-    expect(restarted.state().objective).toBe('go-to-cowork');
+    expect(restarted.state().objective).toBe('catch-key');
+    expect(early.placed).toHaveLength(1);
+    expect(early.placed[0].z).toBeCloseTo(885 - STORY.resumeFrontM);
+    expect(early.hidden.get('franchovy')).toBe(false);
+    for (const id of ['dinner', 'sleep']) {
+      const evening = fakeWorld();
+      evening.stored.value = id;
+      const resumed = createStoryDirector(evening.ports);
+      run(resumed, 1, { x: 0, z: 0, speed: 0, riding: false });
+      expect(resumed.state().objective, id).toBe(id);
+      expect(resumed.day(), id).toBe('sunday');
+      expect(evening.placed, id).toHaveLength(1);
+    }
+    // Monday resumes where it was, without a jump to the flat.
+    const monday = fakeWorld();
+    monday.stored.value = 'walk-lido';
+    const lido = createStoryDirector(monday.ports);
+    run(lido, 1, { x: 0, z: 0, speed: 0, riding: false });
+    expect(lido.state().objective).toBe('walk-lido');
+    expect(monday.placed).toHaveLength(0);
   });
 
   it('skips the rest of a beat with its actions, without its lines', () => {
@@ -590,15 +680,30 @@ describe('story director', () => {
     story.beginRide();
     run(story, 0.2, { x: 612, z: 1118, speed: 0, riding: true });
     run(story, 0.3, { x: 5, z: 892, speed: 0, riding: true });
-    expect(story.state().beat).toBe('move-in');
-    run(story, 0.6, { x: 5, z: 892, speed: 0, riding: false });
+    expect(story.state().beat).toBe('at-door');
+    run(story, 0.2, { x: 5, z: 892, speed: 0, riding: false });
     const said = world.said.length;
     expect(story.skipBeat()).toBe(true);
     expect(world.doorOpen).toBe(true);
-    expect(world.log).toContain('compact false');
     expect(world.said.length).toBe(said);
-    expect(story.state().objective).toBe('go-to-cowork');
+    expect(story.state().objective).toBe('catch-key');
     expect(story.skipBeat()).toBe(false);
+    story.complete('catch-key');
+    run(story, 0.6, { x: 5, z: 892, speed: 0, riding: false });
+    expect(story.skipBeat()).toBe(true);
+    expect(world.log).toContain('compact false');
+    expect(world.log).toContain('toast New item: flat key');
+    expect(story.state().objective).toBe('dinner');
+    // The sleep card's "wake" runs on a skip too, so Space never leaves the screen dark.
+    const night = fakeWorld();
+    night.stored.value = 'sleep';
+    const bed = createStoryDirector(night.ports);
+    run(bed, 1, { x: 1, z: 884, speed: 0, riding: false });
+    expect(bed.use()).toBe(true);
+    run(bed, 0.2, { x: 1, z: 884, speed: 0, riding: false });
+    expect(bed.skipBeat()).toBe(true);
+    expect(night.log).toContain('act wake');
+    expect(bed.state().objective).toBe('walk-lido');
   });
 
   it('keeps the player on track: one line past the leash, back on track when lost', () => {
@@ -707,9 +812,12 @@ describe('ride alone (arrival v3)', () => {
     expect(ride?.leash).toBe('self');
     expect(GUARD_LINES.self.length).toBeGreaterThan(0);
     for (const line of GUARD_LINES.self) expect(line.speaker).toBe('YOU');
-    const moveIn = BEATS.find((beat) => beat.id === 'move-in');
-    expect(moveIn?.steps.some((step) => step.action === 'gigi-off')).toBe(false);
-    expect(moveIn?.steps.some((step) => step.speaker === 'GIGI')).toBe(false);
+    for (const id of ['at-door', 'move-in', 'dinner', 'sleep']) {
+      const beat = BEATS.find((item) => item.id === id);
+      expect(beat, id).toBeDefined();
+      expect(beat?.steps.some((step) => step.action === 'gigi-off'), id).toBe(false);
+      expect(beat?.steps.some((step) => step.speaker === 'GIGI'), id).toBe(false);
+    }
   });
 
   it('turns the scooter along the route on "back on track" (heading from the view yaw)', () => {

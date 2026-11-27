@@ -1,0 +1,72 @@
+/* Sunday evening at the flat: CATCH! over the world and the sleep card. HUD tokens (style.css). */
+.flat-catch {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  cursor: crosshair;
+  pointer-events: auto;
+}
+
+.flat-catch[hidden],
+.flat-catch-hint[hidden],
+.flat-catch-word[hidden],
+.flat-sleep[hidden] {
+  display: none;
+}
+
+.flat-catch-hint {
+  gap: 10px;
+  align-items: center;
+}
+
+.flat-catch-word {
+  position: absolute;
+  transform: translate(-50%, -100%) rotate(-6deg);
+  color: var(--ui-orange);
+  font-family: var(--ui-font-display, var(--ui-font));
+  font-size: clamp(28px, 5vh, 46px);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-shadow: 0 2px 0 var(--ui-ink), 0 0 12px rgb(0 0 0 / 55%);
+  pointer-events: none;
+}
+
+.flat-catch-word.is-miss {
+  color: var(--ui-text);
+}
+
+.flat-sleep {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(6 8 14 / 94%);
+  pointer-events: auto;
+}
+
+.flat-sleep-card {
+  position: static;
+  min-width: min(420px, 100%);
+  max-width: 560px;
+  padding: 18px 24px;
+  border-top: 3px solid var(--ui-orange);
+  text-align: center;
+}
+
+.flat-sleep-day {
+  margin-bottom: 8px;
+  color: var(--ui-orange);
+  font-family: var(--ui-font-display, var(--ui-font));
+  font-size: var(--ui-fs-l);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.flat-sleep-row {
+  color: var(--ui-text);
+  font-size: var(--ui-fs-m);
+  line-height: 1.6;
+}

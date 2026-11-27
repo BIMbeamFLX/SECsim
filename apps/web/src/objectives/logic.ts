@@ -18,6 +18,8 @@ export type ObjectiveTarget =
   | { kind: 'npc'; id: string }
   | { kind: 'spot'; name: string }
   | { kind: 'point'; x: number; z: number }
+  /** In front of the flat's door: frontM out along its normal, sideM along the wall. */
+  | { kind: 'door'; frontM: number; sideM?: number }
   | { kind: 'none' };
 
 /** One objective, as data. */
@@ -41,6 +43,16 @@ export interface ObjectiveDef {
   beaconM: number;
   /** Companion whose lines keep the player on track (GUARD_LINES); none: no leash. */
   leash?: string;
+  /**
+   * Ended by E within useM of the target (e.g. the bed), not by walking in; usePrompt is the
+   * hint line there ("E: go to bed").
+   */
+  useM?: number;
+  usePrompt?: string;
+  /** Story day of the objective ("sunday", "monday"): the wallet's day card counts by it. */
+  day?: string;
+  /** After a reload the player starts in front of the flat's door (a Sunday evening goal). */
+  resumeAtDoor?: boolean;
 }
 
 /** One step of a beat: a line, an action, or both, at a time from the start of the beat. */
@@ -99,6 +111,8 @@ export interface ObjectiveChain {
   readonly active: ObjectiveDef | null;
   /** Id of the beat being played, or null. */
   readonly beat: string | null;
+  /** Objective that follows the playing beat, or null. */
+  readonly next: string | null;
   /** Start at an objective id (also restarts a running chain); empty for an unknown id. */
   start(id: string): ChainEvent[];
   /** Test the player against the target point of the active objective. */
@@ -156,6 +170,9 @@ export function createObjectiveChain(defs: readonly ObjectiveDef[]): ObjectiveCh
     },
     get beat(): string | null {
       return beat;
+    },
+    get next(): string | null {
+      return phase === 'beat' && pendingNext !== undefined ? pendingNext : null;
     },
     start,
     update(player: ChainPlayer, target: GroundPoint | null): ChainEvent[] {
@@ -268,6 +285,13 @@ export function nearestWallSpot(
     }
   }
   return best;
+}
+
+/** A point frontM out from the door along its normal and sideM along the wall. */
+export function doorOffset(door: WallSpot, frontM: number, sideM = 0): GroundPoint {
+  const fx = Math.sin(door.yaw);
+  const fz = Math.cos(door.yaw);
+  return { x: door.x + fx * frontM - fz * sideM, z: door.z + fz * frontM + fx * sideM };
 }
 
 /** Camera yaw whose forward direction points from `away` through `from` (see camera rig). */

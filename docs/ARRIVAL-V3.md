@@ -111,6 +111,15 @@ readable, `CLAUDE.md` "Night").
 | B5 | ~3:03 | 6 s | **Tomorrow.** BrainOrb: "Walk tomorrow. Lido beach, half past four. Gigi says half four. Gigi means half four." | — | "Sleep · E at the bed" |
 | B6 | ~3:10 | 10 s | **Sleep** and the Sunday day card (4.5). The clock jumps to Monday 15:45: "Monday. You slept till noon. Island time." | E | "Walk at the Lido · 16:30" |
 
+Built (step 3, `src/flat/`, `objectives/data.ts`): B1 to B6 as objectives `catch-key`, `dinner`,
+`sleep` with beats `at-door`, `move-in`, `dinner`, `sleep`. Differences from the table, until
+the flat has an interior: Franchovy throws from the door, not the balcony; dinner is at a table
+built in code in front of the door; the bed is E at the door. CATCH! shows a hint for 1.2 s
+before the throw and never fails. While a beat plays the goal chip already shows the next step.
+A reload on Sunday evening starts in front of the door. Until V3-5 the Monday chip
+"Walk at the Lido · 16:30" sends the player on to the cowork (beat `lido-early`). Headless play:
+door to Monday in about 50 s.
+
 ### 3.3 Monday: taxi, Lido, e-scooter Walk, barbecue (about 7 min guided)
 
 | # | Time | Len | Beat | Player does | Chip / status |

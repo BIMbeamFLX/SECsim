@@ -9,7 +9,8 @@ import type { PingPongDebugApi } from './minigames';
 import type { NavigationState } from './navigation';
 import { type PasserInfo, passersbyParam } from './npc/passersby';
 import type { NpcInfo } from './npc/system';
-import type { StoryState } from './objectives';
+import type { StoryObjective, StoryState } from './objectives';
+import type { FlatDebugApi } from './flat'; // flat hook
 import type { AvatarInfo } from './player/avatar';
 import type { OrbitView, PhotoPose } from './player/camera';
 import { closeHowtoCard, openHowtoCard, openHowtoId, readHowto, writeHowto } from './ui/howto';
@@ -105,8 +106,20 @@ export interface DebugApi {
    * gate(seed?, bot?), claim(row, sticker), act(id), state(), reset(). ?bench=0: { enabled: false }.
    */
   bench: BenchDebugApi;
-  /** Objectives: state() and complete(id), e.g. complete('play-match'). */
-  story: { state(): StoryState; complete(id: string): boolean };
+  /**
+   * Objectives: state(), complete(id) (e.g. complete('play-match')), objective() and the chip's
+   * upcoming() step, use() (E at the bed), ride() (restart the Sunday ride to the flat).
+   */
+  story: {
+    state(): StoryState;
+    complete(id: string): boolean;
+    objective(): StoryObjective | null;
+    upcoming(): StoryObjective | null;
+    use(): boolean;
+    ride(): void;
+  };
+  /** Sunday evening at the flat (flat hook): state() of CATCH! and the sleep card, press(). */
+  flat: FlatDebugApi;
   /**
    * Navigation: state() (route, next manoeuvre, lines said, guide), routeLine(on?) reads or
    * sets the route line, rides(n) sets the rides done with Gigi (the banter stage).
@@ -287,7 +300,12 @@ export function installDebugApi(game: Game, intro?: IntroDebugApi): DebugApi {
     story: {
       state: () => game.story.state(),
       complete: (id) => game.story.complete(String(id)),
+      objective: () => game.story.objective(),
+      upcoming: () => game.story.upcoming(),
+      use: () => game.story.use(),
+      ride: () => game.story.arrival.beginRide(false),
     },
+    flat: game.flat, // flat hook
     nav: {
       state: () => game.navigation.state(),
       routeLine(on?: boolean): boolean {
