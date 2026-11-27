@@ -72,7 +72,7 @@ Four loops, each teaching a real constraint:
    (`mesh/coverage.ts`).
 2. **Airspace**: the release is in controlled airspace near the island; it needs coordination.
 3. **The fill**: choose a payload, accept the float altitude it buys, watch the reach change.
-4. **The night**: the balloon goes dark at dusk, because it has 24 joules and one burst.
+4. **The night**: the balloon goes dark at dusk, because the assumed cutoff leaves 13.95 J usable for one burst.
 
 ## Flight physics
 
