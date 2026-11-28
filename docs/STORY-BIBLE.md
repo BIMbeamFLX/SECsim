@@ -612,14 +612,14 @@ Meshy GLB.
 - **[DECIDED]** (C:55) A different participant is captain each week, so 6 of 21 over the cohort.
   There is no single fixed Captain character. The player becomes captain in week 6.
 - **[BUILT as design]** The captain does logistics, not ideas: "Demo Day Friday at two. Bring
-  adapters." (`DD` §2). The W1 captain is a "she" with a known key pattern (`DD` §4.2).
+  adapters." (`DD` §2). Gigi is the W1 captain with a known key pattern (`DD` §4.2).
 - **[DECIDED]** (`DA` the 21, 2026-11-27): the captains and the rest of the 21 come from the 600
   avatars and the Street of SEC roster, each with opt-in.
 - **[PROPOSAL]** Captain slate for Felix to fill or change:
 
 | Week | Captain (proposal) | Why |
 | --- | --- | --- |
-| W1 | an open slot, female per `DD`: a 600 avatar or a roster figure with opt-in | Her signed orders are the KEY puzzle. Not Qiao Lan (§4.10). |
+| W1 | Gigi (confirmed by Felix) | His signed orders are the KEY puzzle. Not Qiao Lan (§4.10). |
 | W2 | handpacker | Nostr roamer; relays |
 | W3 | BitBlitBoi or Honeybadger | Tools and hosts |
 | W4 | Qiao Lan **[DECIDED]** (`DA` Qiao Lan) | Mesh as a net of knots; "Let the signal out"; the peaks |
@@ -937,7 +937,7 @@ rest stay open. DG §15 and WG §13 point here.
    horizon silhouette?
 7. **The Chinese crew member.** **DECIDED 2026-11-27:** Qiao Lan accepted; she designed the
    Time-Savings Bank's wallet (no bank app).
-8. **Her captain week.** **DECIDED 2026-11-27:** W4. Still open: the W1 captain (female in `DD`).
+8. **Her captain week.** **DECIDED 2026-11-27:** W4. W1 is Gigi (Felix, 2026-11-28).
 9. **Does she live aboard the ship?**
 10. **Knot of the week:** a one-line barbecue toast plus a Builder note, with a minigame only in
     W4, as now proposed?

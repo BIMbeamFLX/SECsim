@@ -44,21 +44,21 @@
   const retry = message => () => { el('feedback').textContent = message; };
   function workshop() {
     show(wed, 'One machine. Two empty chairs.',
-      'Friday’s demo has to pour a real coffee. BitBlitBoi slides two test slips under the press. Shadrach needs a second pair of hands to file the café’s copy.',
+      'The whole cohort squeezes into the cowork. Captain Gigi pins up Friday’s coffee order. Pablo sets the press beside BitBlitBoi. Jin passes the café copy down the table to Shadrach.',
       'FRIDAY DEMO ORDER\n1 coffee, paid from the crew book', [
         ['Pull up a chair at BitBlitBoi’s press', press],
         ['Help Shadrach file the café copy', archive]
       ]);
   }
   function press() {
-    show(wed, 'The spare test slip', 'The first slip is labelled. Stamp the spare and check what one changed letter does.',
+    show(wed, 'The spare test slip', 'Pablo steadies the press. The first slip is labelled. Stamp the spare and check what one changed letter does.',
       'Hello   0605\nHallo   ____', [
         ['Copy 0605 from the first slip', retry('The press stamps 3523. Hold the two slips together. The second letter changed.')],
         ['Run “Hallo” through the press', () => ready('BitBlitBoi', 'Hello   0605\nHallo   3523', pressThursday)]
       ]);
   }
   function archive() {
-    show(wed, 'The café’s copy', 'Shadrach holds the folder open. File the crew entry so someone can check the book tomorrow.',
+    show(wed, 'The café’s copy', 'Jin hands you the page. Shadrach holds the folder open. File the crew entry so someone can check the book tomorrow.',
       'CREW BOOK · PAGE 3\nNew coins: 3 to BrainOrb.', [
         ['File the slip paying BrainOrb', () => ready('Shadrach', 'CAFÉ COPY · PAGE 3\nNew coins: 3 to BrainOrb.', archiveThursday)],
         ['File the slip paying the bank', retry('Same amount. Different owner. Check the name in the crew book.')]

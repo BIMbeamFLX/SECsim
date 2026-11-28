@@ -246,7 +246,8 @@ ANNEX". Offered after the pitch. Russian words: "Nu" (4), "Davai" (6).
    - Mapsky: "Questions?"
    - Gigi: "Who is hosting the answer?"
    - Mapsky: "...Shadrach."
-   - (The room goes to the courtyard. Mapsky stays and reads the ODbL a fifth time.)
+   - Mapsky: "You can keep the copies. All pins still need my signature."
+   - (Gigi removes Mapsky from the group. The map stays up on Shadrach’s laptop.)
 
 ## 4 Daily lines (25)
 

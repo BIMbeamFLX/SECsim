@@ -224,7 +224,11 @@ describe('talk engine', () => {
       expect(state.done).toBe('seen');
       expect(lines.length).toBeGreaterThan(20);
     }
-    expect(playThrough('money').lines.at(-2)).toBe('...Shadrach.');
+    expect(playThrough('money').lines.slice(-3)).toEqual([
+      '...Shadrach.',
+      'You can keep the copies. All pins still need my signature.',
+      '(Gigi removes Mapsky from the group. The map stays up on Shadrach’s laptop.)',
+    ]);
   });
 
   it('walks beats, then slides', () => {

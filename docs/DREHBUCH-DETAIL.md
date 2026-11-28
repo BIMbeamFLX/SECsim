@@ -23,7 +23,7 @@
 - **[Asmon]** Barks (Abschnitt D) bleiben Entwurf, bis Asmongold sie geprüft hat (im Chat gepostet).
 - **[GEKLÄRT]** „Thank you for your time.“ gehört nur dem Grauen Herrn (Asmongold).
 - **[OFFEN Lichtregime]** Das SicherPhone hat RGB-Streifen. In der Wurf-Szene sind sie aus, damit das Display die einzige Lichtquelle bleibt (steht im Prompt als „RGB strips dark“).
-- **[FELIX]** Rudis Look und Stimme, Optik der Box, Kapitän W1 und W6, Zeitpunkt der Kuli-Szene und der BTC-Lessons-Szene, Ort der Kiffen-Mission in W4.
+- **[FELIX]** Rudis Look und Stimme, Optik der Box, Kapitän W6, Zeitpunkt der Kuli-Szene und der BTC-Lessons-Szene, Ort der Kiffen-Mission in W4.
 - **[FELIX]** Aussehen der Katze und der Spielfigur sind nirgends festgelegt. Hier steht ein Vorschlag, damit die Clips zusammenpassen.
 
 ---
@@ -261,6 +261,8 @@ Keine Video-Shots, gespielt im Spiel. Levada-Licht: grüner Waldschatten, Wasser
 
 ---
 
+**W1-Mittwoch:** Gigi ist Kapitän. Beim Pitch ist die ganze Kohorte da. Pablo betreut die Presse, Jin legt die Kopie des Crew-Buchs bereit.
+
 ### W2 · Maps: Nostr
 Gefühl: Das Grau sickert zurück, aber dein Name bleibt deiner. Clip: Relay-Betreiber bannt seine Mutter. Keine Stimm-Szene, der Relay-Betreiber hat nur Barks.
 
@@ -329,6 +331,8 @@ Light: first the single standby LED, then warm 2700K laptop screens; one source 
 Duration: 8 s.
 Style: stylised cinematic realism, slightly desaturated, 35mm film look, shallow depth of field, invented parody characters only, no real people, no logos, no readable text.
 ```
+
+Nach dem Talk bleibt Mapsky dabei, alle Pins selbst zu signieren. Gigi streicht ihn aus der Gruppe. Die Karte auf Shadrachs Laptop bleibt offen.
 
 #### W2-S3 · Lido, Tischtennis, der Bann (CLIP W2)
 Siehe Top-Szene #3 (Abschnitt E), dort komplett mit 4 Shots.

@@ -118,7 +118,7 @@ ChatGPT kommt nicht an das Laufwerk G:. Deshalb diese Dateien mitschicken: `docs
 
 ## 8. Offen bei Felix
 
-- Captains für W1 und W6 (derzeit Platzhalter [FELIX])
+- Captain W1: Gigi. Captain W6: [FELIX].
 - Welche der 30 Mitglieder von 600.wtf Frauen sind
 - Toni China und die China-Kiste
 - Opt-ins der echten Personen
