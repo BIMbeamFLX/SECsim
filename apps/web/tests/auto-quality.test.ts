@@ -198,6 +198,25 @@ describe('render scale controller', () => {
     expect(state.upHoldS).toBeLessThanOrEqual(AUTO_QUALITY.upHoldS * 4);
   });
 
+  it('reduces integrated GPU load when every third frame misses the budget', () => {
+    const config = autoQualityFor('integrated');
+    let state = createAutoQualityState(1, config);
+    for (let i = 0; i < 240; i++) {
+      const frameMs = i % 3 === 0 ? 25 : 16.7;
+      state = stepAutoQuality(state, { frameMs }, config).state;
+    }
+    expect(state.scale).toBeLessThan(1);
+  });
+
+  it('keeps integrated GPU sharpness through isolated slow frames', () => {
+    const config = autoQualityFor('integrated');
+    let state = createAutoQualityState(1, config);
+    for (let i = 0; i < 240; i++) {
+      state = stepAutoQuality(state, { frameMs: i % 16 === 0 ? 32 : 16.7 }, config).state;
+    }
+    expect(state.scale).toBe(1);
+  });
+
   it('ignores hitches and empty samples', () => {
     let state = createAutoQualityState(1);
     for (let i = 0; i < 200; i++) state = stepAutoQuality(state, { frameMs: 8 }).state;
