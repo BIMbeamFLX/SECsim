@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Proof of Coffee · W1 workshop</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; min-height: 100svh; display: grid; place-items: center; padding: 1rem;
+    background: #242521; color: #f2ebdc; font: 1.1rem/1.5 system-ui, sans-serif }
+  main { width: min(100%, 38rem); padding: clamp(1.2rem, 5vw, 3rem); border: 1px solid #767468;
+    border-top: .35rem solid #cdc1a2; background: #30312b; box-shadow: 0 1rem 3rem #171813 }
+  small { color: #d1c7af; letter-spacing: .09em; text-transform: uppercase }
+  h1 { margin: .75rem 0; font: bold clamp(2rem, 6vw, 3rem)/1.12 Georgia, serif }
+  pre { white-space: pre-wrap; background: #e7dfc9; color: #25241e; padding: 1rem;
+    font: 1rem/1.6 ui-monospace, monospace; border-left: .25rem solid #aca189 }
+  button { width: 100%; text-align: left; color: inherit; background: #414239; border: 1px solid #898978;
+    border-radius: .25rem; font: inherit; padding: .7rem 1rem; margin: .25rem 0; cursor: pointer }
+  button:hover, button:focus-visible { background: #55564a; outline: 2px solid #e3d8bb }
+  #feedback { margin-bottom: 0 }
+</style>
+<main>
+  <small id="when"></small><h1 id="title" tabindex="-1"></h1><p id="scene"></p>
+  <pre id="prop"></pre><div id="choices"></div><p id="feedback" role="status"></p>
+</main>
+<script>
+  const el = id => document.getElementById(id);
+  const wed = 'Wednesday · Cowork workshop';
+  const thu = 'Thursday · Proof of Coffee';
+
+  function show(day, title, scene, prop, choices) {
+    el('when').textContent = day;
+    el('title').textContent = title;
+    el('scene').textContent = scene;
+    el('prop').textContent = prop;
+    el('feedback').textContent = '';
+    el('choices').replaceChildren(...choices.map(([label, action]) => {
+      const button = document.createElement('button');
+      button.textContent = label;
+      button.onclick = action;
+      return button;
+    }));
+    el('title').focus();
+  }
+  const retry = message => () => { el('feedback').textContent = message; };
+  function workshop() {
+    show(wed, 'One machine. Two empty chairs.',
+      'Friday’s demo has to pour a real coffee. BitBlitBoi slides two test slips under the press. Shadrach needs a second pair of hands to file the café’s copy.',
+      'FRIDAY DEMO ORDER\n1 coffee, paid from the crew book', [
+        ['Pull up a chair at BitBlitBoi’s press', press],
+        ['Help Shadrach file the café copy', archive]
+      ]);
+  }
+  function press() {
+    show(wed, 'The spare test slip', 'The first slip is labelled. Stamp the spare and check what one changed letter does.',
+      'Hello   0605\nHallo   ____', [
+        ['Copy 0605 from the first slip', retry('The press stamps 3523. Hold the two slips together. The second letter changed.')],
+        ['Run “Hallo” through the press', () => ready('BitBlitBoi', 'Hello   0605\nHallo   3523', pressThursday)]
+      ]);
+  }
+  function archive() {
+    show(wed, 'The café’s copy', 'Shadrach holds the folder open. File the crew entry so someone can check the book tomorrow.',
+      'CREW BOOK · PAGE 3\nNew coins: 3 to BrainOrb.', [
+        ['File the slip paying BrainOrb', () => ready('Shadrach', 'CAFÉ COPY · PAGE 3\nNew coins: 3 to BrainOrb.', archiveThursday)],
+        ['File the slip paying the bank', retry('Same amount. Different owner. Check the name in the crew book.')]
+      ]);
+  }
+  function ready(name, prop, next) {
+    show(wed, 'Ready for tomorrow', name + ' puts your work beside the coffee machine.', prop,
+      [['Return for Thursday’s lock-in', next]]);
+  }
+  function pressThursday() {
+    show(thu, 'Two slips by the grinder', 'The ledger lamp stays dark. BitBlitBoi sets yesterday’s test beside two prints of page 3. What should the crew check?',
+      'BOOK     5333\nCAFÉ     6143', [
+        ['Check who received the coins on page 3', () => finish('BitBlitBoi')],
+        ['Count the three coins again', retry('Both pages issue three. Yesterday even one changed letter gave a different print.')]
+      ]);
+  }
+  function archiveThursday() {
+    show(thu, 'Someone swapped a page', 'The ledger lamp stays dark. Shadrach hands you the folder you filled yesterday. Which page belongs in the book?',
+      'IN THE BOOK   3 to the Time-Savings Bank\nCAFÉ COPY     3 to BrainOrb', [
+        ['Keep the page paying the bank', retry('Your filed copy names BrainOrb. The amount matches, the owner does not.')],
+        ['Restore the page from the café copy', () => finish('Shadrach')]
+      ]);
+  }
+  function finish(name) {
+    show(thu, 'Page 3 is back.', 'You and ' + name + ' fit the café copy into the book. The crew presses the page. The ledger lamp comes on.',
+      'LEDGER   ● MATCH', [['Try the other chair', workshop]]);
+  }
+  workshop();
+</script>
+</html>
