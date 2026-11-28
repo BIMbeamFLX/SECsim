@@ -8,6 +8,7 @@
 import { BufferGeometry, Color, Float32BufferAttribute, Mesh } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { dressVehicleRear } from './rearDetails';
 import { VEHICLE_KINDS, type Rgb, type VehicleKind, type VehicleShape } from './placement';
 
 /** Folder of the vehicle sets below the app base URL. */
@@ -179,7 +180,11 @@ export async function loadVehicleAssets(baseUrl: string): Promise<VehicleAsset[]
         const [lod0, lod1, lod2] = await Promise.all(
           VEHICLE_LODS.map((file) => loadLevel(loader, `${folder}${name}/${file}`)),
         );
-        const lods: [BufferGeometry, BufferGeometry, BufferGeometry] = [lod0, lod1, lod2];
+        const lods: [BufferGeometry, BufferGeometry, BufferGeometry] = [
+          dressVehicleRear(lod0, manifest.name),
+          lod1,
+          lod2,
+        ];
         return {
           manifest,
           lods,

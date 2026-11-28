@@ -514,7 +514,7 @@ export function createBuildingsLayer(): Layer {
         }
       }
 
-      view = steadyViewScale(view, viewScale(drawingHeightPx(ctx.renderer), ctx.camera.fov));
+      view = steadyViewScale(view, viewScale(drawingHeightPx(ctx.renderer, ctx.renderScale), ctx.camera.fov));
       if (fadeProgress >= 0) fadeProgress += dt / FAR_FADE_S;
       const fadeDone = fadeProgress >= 1;
       const eye = ctx.camera.position;

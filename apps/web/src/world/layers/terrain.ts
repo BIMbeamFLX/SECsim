@@ -342,7 +342,7 @@ export function createTerrainLayer(): Layer {
       }
       // Solve the scale for this frame before the tiles switch, so a turn never overshoots.
       // The level distances hold the error in pixels: they follow the viewport and the lens.
-      view = steadyViewScale(view, viewScale(drawingHeightPx(ctx.renderer), camera.fov));
+      view = steadyViewScale(view, viewScale(drawingHeightPx(ctx.renderer, ctx.renderScale), camera.fov));
       const target = budget * BUDGET_TARGET;
       const now = solveLodScale(inView, target, MIN_LOD_SCALE, undefined, undefined, view);
       const later = solveLodScale(inAhead, target, MIN_LOD_SCALE, undefined, undefined, view);

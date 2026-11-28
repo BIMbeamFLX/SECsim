@@ -78,7 +78,7 @@ import {
   type DistanceStats,
   type RenderStats,
 } from './render/stats';
-import { setDetailTier, setDrawingHeightPx } from './render/screenLod';
+import { drawingHeightPx, setDetailTier, setDrawingHeightPx } from './render/screenLod';
 import { setBuildingLayers } from './render/slices';
 import { textures } from './render/textures';
 import { createTalks, type TalksDebugApi, talkParam } from './talks'; // talks hook
@@ -489,7 +489,7 @@ export async function createGame(
       ),
     );
     renderer.setSize(width, height, false);
-    setDrawingHeightPx(renderer.domElement.height);
+    setDrawingHeightPx(drawingHeightPx(renderer, ctx.renderScale));
     setDetailTier(ctx.quality);
     camera.aspect = width / Math.max(height, 1);
     camera.updateProjectionMatrix();
@@ -831,7 +831,7 @@ export async function createGame(
   });
   // mesh hook: antennas, strings and the Bay channel (src/mesh); ?mesh=0 leaves it out.
   /** flow hook: the mesh's Bay channel chip, feed and prompt stay quiet until the radio is won. */
-  let meshQuiet = true;
+  let meshQuiet: boolean | undefined;
   /**
    * flow hook: the antenna game's card, guided run and keys wait for free time (after the
    * lock-in), so its run never takes the goal chip from the story's next step.
@@ -1188,9 +1188,14 @@ export async function createGame(
   const freshAutoState = (): AutoQualityState =>
     auto ? createAutoQualityState(startScale(), autoConfig) : createAutoQualityState(fixedScale);
   let autoState = freshAutoState();
+  function applySceneScale(): void {
+    post.setRenderScale(autoState.scale);
+    ctx.renderScale = post.renderScale;
+    setDrawingHeightPx(drawingHeightPx(renderer, ctx.renderScale));
+  }
   /** Tiers the automatic quality left because they were too slow here. */
   const tooSlow = new Set<Quality>();
-  post.setRenderScale(autoState.scale);
+  applySceneScale();
 
   /** Materials under the roots of the named layers, or of all other layers (except true). */
   function layerMaterials(names: ReadonlySet<string>, except: boolean): Set<Material> {
@@ -1330,7 +1335,7 @@ export async function createGame(
   function adaptQuality(frameMs: number): void {
     const step = stepAutoQuality(autoState, { frameMs }, autoConfig);
     autoState = step.state;
-    if (step.scaleChanged) post.setRenderScale(autoState.scale);
+    if (step.scaleChanged) applySceneScale();
     if (!step.tier) return;
     const next = nextAutoTier(ctx.quality, step.tier, tooSlow);
     if (!next) return;
@@ -1370,7 +1375,7 @@ export async function createGame(
         post.dispose();
         post = createPostPipeline(renderer, scene, camera, postTier(quality));
         autoState = freshAutoState();
-        post.setRenderScale(autoState.scale);
+        applySceneScale();
         await warmUp();
       } finally {
         paused = false;
@@ -1535,10 +1540,13 @@ export async function createGame(
       throttle: state.moveY, // flow hook
     });
     // flow hook: one goal at a time; the Bay channel chip and feed wait for the radio (Pablo).
-    meshQuiet = !story.passed('play-match');
+    const hideChannel = !story.passed('play-match');
     meshHeld = !story.passed('lock-in');
-    for (const node of hudContainer.querySelectorAll<HTMLElement>('.mesh-chip, .mesh-feed')) {
-      node.style.display = meshQuiet ? 'none' : '';
+    if (meshQuiet !== hideChannel) {
+      meshQuiet = hideChannel;
+      for (const node of hudContainer.querySelectorAll<HTMLElement>('.mesh-chip, .mesh-feed')) {
+        node.style.display = hideChannel ? 'none' : '';
+      }
     }
     const goal = story.objective();
     // Ride through the SEC gate. The story marker is deeper inside, beyond the house wall.
@@ -1766,7 +1774,7 @@ export async function createGame(
       auto = on;
       tooSlow.clear();
       autoState = freshAutoState();
-      post.setRenderScale(autoState.scale);
+      applySceneScale();
     },
     prepareQuality,
     layerInfo(name: string): LayerInfo[] {

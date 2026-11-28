@@ -1,7 +1,7 @@
 /**
  * Instanced scatter renderer: many items of a few models, each model with up to three detail
- * levels. Every frame the instance buffers are refilled with what is near and in view, so the
- * detail level is chosen per item, not per chunk, and draw calls stay constant.
+ * levels. Visibility and detail are chosen per item each frame. Only slots whose item changed
+ * need a new transform and colour.
  */
 import {
   DynamicDrawUsage,
@@ -175,6 +175,25 @@ interface Pool {
   capacity: number;
   triangles: number;
   used: number;
+  /** Sorted item at each packed GPU slot; -1 means the slot has never been written. */
+  members: Int32Array;
+  firstChanged: number;
+  lastChanged: number;
+}
+
+/** Keep outstanding writes when more than one update runs before the renderer consumes them. */
+function markChanged(attribute: InstancedBufferAttribute, first: number, last: number): void {
+  const start = first * attribute.itemSize;
+  const end = (last + 1) * attribute.itemSize;
+  const pending = attribute.updateRanges[0];
+  if (pending) {
+    const previousEnd = pending.start + pending.count;
+    pending.start = Math.min(pending.start, start);
+    pending.count = Math.max(previousEnd, end) - pending.start;
+  } else {
+    attribute.addUpdateRange(start, end - start);
+  }
+  attribute.needsUpdate = true;
 }
 
 /** Scene node that draws scattered items with per item level of detail. */
@@ -238,6 +257,9 @@ export class Scatter {
           capacity,
           triangles: (geometry.index?.count ?? geometry.attributes.position.count) / 3,
           used: 0,
+          members: new Int32Array(capacity).fill(-1),
+          firstChanged: capacity,
+          lastChanged: -1,
         });
       }
     });
@@ -246,7 +268,12 @@ export class Scatter {
   /** Refill the instance buffers for a view. Returns the triangles submitted. */
   update(view: ScatterView): number {
     const { items, index, models, pools } = this;
-    for (const pool of pools) if (pool) pool.used = 0;
+    for (const pool of pools) {
+      if (!pool) continue;
+      pool.used = 0;
+      pool.firstChanged = pool.capacity;
+      pool.lastChanged = -1;
+    }
     let farMax = 0;
     for (const model of models) farMax = Math.max(farMax, model.farM);
     farMax *= view.lodScale;
@@ -304,7 +331,12 @@ export class Scatter {
           }
           const pool = pools[items.model[i] * MAX_LODS + lod];
           if (!pool || pool.used >= pool.capacity) continue;
-          const o = pool.used * 16;
+          const slot = pool.used++;
+          if (pool.members[slot] === i) continue;
+          pool.members[slot] = i;
+          pool.firstChanged = Math.min(pool.firstChanged, slot);
+          pool.lastChanged = slot;
+          const o = slot * 16;
           const m = pool.matrices;
           const s = items.scale[i];
           m[o] = s * this.cos[i];
@@ -323,11 +355,10 @@ export class Scatter {
           m[o + 13] = items.y[i];
           m[o + 14] = items.z[i];
           m[o + 15] = 1;
-          const c = pool.used * 3;
+          const c = slot * 3;
           pool.colours[c] = items.tint[i * 3];
           pool.colours[c + 1] = items.tint[i * 3 + 1];
           pool.colours[c + 2] = items.tint[i * 3 + 2];
-          pool.used += 1;
         }
       }
     }
@@ -340,13 +371,9 @@ export class Scatter {
       mesh.count = pool.used;
       mesh.visible = pool.used > 0;
       if (pool.used === 0) return;
-      mesh.instanceMatrix.clearUpdateRanges();
-      mesh.instanceMatrix.addUpdateRange(0, pool.used * 16);
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) {
-        mesh.instanceColor.clearUpdateRanges();
-        mesh.instanceColor.addUpdateRange(0, pool.used * 3);
-        mesh.instanceColor.needsUpdate = true;
+      if (pool.lastChanged >= 0) {
+        markChanged(mesh.instanceMatrix, pool.firstChanged, pool.lastChanged);
+        if (mesh.instanceColor) markChanged(mesh.instanceColor, pool.firstChanged, pool.lastChanged);
       }
       this.triangles += pool.used * pool.triangles;
       this.instances[slot % MAX_LODS === 0 ? 0 : 1] += pool.used;

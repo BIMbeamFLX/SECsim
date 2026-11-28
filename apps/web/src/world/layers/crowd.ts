@@ -227,8 +227,8 @@ export function createCrowdLayer(): Layer {
   const frustum = new Frustum();
   const projection = new Matrix4();
   const sphere = new Sphere();
-  const scratch = new Float64Array(4);
-  const ahead = new Float64Array(4);
+  const scratch = new Float64Array(2);
+  const ahead = new Float64Array(2);
   const people: Person[] = [];
   const tintCache = new Map<number, ReturnType<typeof pickTints>>();
 
@@ -450,11 +450,11 @@ export function createCrowdLayer(): Layer {
           if (!slot) {
             if (cloned >= CLONES_PER_FRAME) continue;
             slot = createSlot(figures[person.figure], person.figure);
-            root.add(slot.root);
             slots.push(slot);
             cloned += 1;
           }
           if (slot.owner >= 0) owners.delete(slot.owner);
+          if (!slot.root.parent) root.add(slot.root);
           slot.owner = person.key;
           owners.set(person.key, slot);
           const tints = tintsOf(person);
@@ -489,7 +489,10 @@ export function createCrowdLayer(): Layer {
       for (const slot of slots) {
         if (taken.has(slot)) continue;
         slot.root.visible = false;
-        if (slot.owner >= 0) owners.delete(slot.owner);
+        if (slot.owner >= 0) {
+          owners.delete(slot.owner);
+          slot.root.removeFromParent();
+        }
         slot.owner = -1;
       }
 

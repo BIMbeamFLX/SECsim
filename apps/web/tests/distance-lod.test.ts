@@ -103,6 +103,7 @@ describe('sizes on screen', () => {
 
   it('reads the drawing buffer and falls back to the reference height', () => {
     expect(drawingHeightPx({ domElement: { height: 1299 } })).toBe(1299);
+    expect(drawingHeightPx({ domElement: { height: 1299 } }, .5)).toBe(650);
     expect(drawingHeightPx({})).toBe(heightPx);
     expect(drawingHeightPx({ domElement: { height: 0 } })).toBe(heightPx);
     const before = currentDrawingHeightPx();

@@ -1,5 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { BoxGeometry, Float32BufferAttribute, InterleavedBuffer, InterleavedBufferAttribute } from 'three';
+import { dressVehicleRear } from '../src/world/layers/traffic/rearDetails';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { HANDOVER } from '../src/cinematic/scenes/arrival/handover';
 import { CONFIG, LAYER_NAMES } from '../src/config';
@@ -100,6 +102,29 @@ describe('vehicle manifests', () => {
       .toBeNull();
     expect(parseVehicleIndex({ vehicles: ['taxi', '../x', 3] })).toEqual(['taxi']);
     expect(parseVehicleIndex(null)).toEqual([]);
+  });
+});
+
+describe('parked vehicle hero fittings', () => {
+  it('retains meshopt attributes and merges opaque fittings into a single draw', () => {
+    const body = new BoxGeometry(1.95, 2.2, 4.9).translate(0, 1.1, 0);
+    const count = body.getAttribute('position').count;
+    body.setAttribute('color', new InterleavedBufferAttribute(
+      new InterleavedBuffer(new Uint16Array(count * 4).fill(65535), 4), 4, 0, true,
+    ));
+    body.setAttribute('aPaint', new Float32BufferAttribute(new Float32Array(count).fill(1), 1));
+    body.setAttribute('aGlow', new Float32BufferAttribute(new Float32Array(count), 1));
+    expect(dressVehicleRear(body, 'truck_box')).toBe(body);
+    expect(dressVehicleRear(body, 'scooter_parked')).toBe(body);
+    const dressed = dressVehicleRear(body, 'van');
+    expect(dressed.groups).toHaveLength(0);
+    expect(dressed.getAttribute('position').count).toBeGreaterThan(count);
+    expect(dressed.getAttribute('color').array).toBeInstanceOf(Uint16Array);
+    expect(dressed.getAttribute('color').getW(count)).toBe(1);
+    expect(dressed.getAttribute('aPaint').getX(count - 1)).toBe(1);
+    expect(dressed.getAttribute('aPaint').getX(count)).toBe(0);
+    expect(dressed.index!.count - body.index!.count).toBeLessThan(450);
+    dressed.dispose();
   });
 });
 

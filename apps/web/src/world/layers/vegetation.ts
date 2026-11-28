@@ -302,7 +302,7 @@ export function createVegetationLayer(): Layer {
         shadowRadiusM: Math.min(ctx.settings.shadowRangeM, settings.nearM),
         lodScale,
       });
-      view = steadyViewScale(view, viewScale(drawingHeightPx(ctx.renderer), ctx.camera.fov));
+      view = steadyViewScale(view, viewScale(drawingHeightPx(ctx.renderer, ctx.renderScale), ctx.camera.fov));
       const far = field.update(
         ctx.camera.position,
         settings.midM * lodScale,

@@ -390,14 +390,21 @@ void main() {
 }
 `;
 
-/** Copies the scene and removes NaN, negative and extreme values that would poison the bloom. */
+/** Both standalone bloom and the AO composite need a finite HDR input. */
+const SAFE_HDR = /* glsl */ `
+vec4 secSceneColour(sampler2D source, vec2 uv) {
+  vec3 colour = texture2D(source, uv).rgb;
+  if (any(isnan(colour)) || any(isinf(colour))) colour = vec3(0.0);
+  return vec4(clamp(colour, vec3(0.0), vec3(${MAX_SCENE_VALUE.toFixed(1)})), 1.0);
+}
+`;
+
 const COPY_FRAGMENT = /* glsl */ `
+${SAFE_HDR}
 uniform sampler2D tDiffuse;
 varying vec2 vUv;
 void main() {
-  vec3 colour = texture2D(tDiffuse, vUv).rgb;
-  if (any(isnan(colour)) || any(isinf(colour))) colour = vec3(0.0);
-  gl_FragColor = vec4(min(vec3(${MAX_SCENE_VALUE.toFixed(1)}), max(vec3(0.0), colour)), 1.0);
+  gl_FragColor = secSceneColour(tDiffuse, vUv);
 }
 `;
 
@@ -461,6 +468,7 @@ void main() {
 /** Blurs the occlusion along surfaces and multiplies it into the scene, less where it is lit. */
 const OCCLUSION_BLEND_FRAGMENT = /* glsl */ `
 ${DEPTH_GLSL}
+${SAFE_HDR}
 uniform sampler2D tDiffuse;
 uniform sampler2D tOcclusion;
 uniform vec2 uOcclusionTexel;
@@ -468,7 +476,7 @@ uniform float uRange;
 uniform float uExposure;
 varying vec2 vUv;
 void main() {
-  vec4 colour = texture2D(tDiffuse, vUv);
+  vec4 colour = secSceneColour(tDiffuse, vUv);
   float z = secViewZ(vUv);
   if (z >= uRange) {
     gl_FragColor = colour;
@@ -564,6 +572,7 @@ class OcclusionPass extends Pass {
   private readonly quad: FullScreenQuad;
 
   constructor(
+    sceneTexture: Texture,
     depth: DepthTexture,
     private readonly camera: PerspectiveCamera,
     settings: AmbientOcclusionSettings,
@@ -607,7 +616,7 @@ class OcclusionPass extends Pass {
       defines,
       uniforms: {
         ...shared,
-        tDiffuse: { value: null },
+        tDiffuse: { value: sceneTexture },
         tOcclusion: { value: this.target.texture },
         uOcclusionTexel: { value: new Vector2(1, 1) },
         uExposure: { value: 1 },
@@ -632,13 +641,11 @@ class OcclusionPass extends Pass {
   override render(
     renderer: WebGLRenderer,
     writeBuffer: WebGLRenderTarget,
-    readBuffer: WebGLRenderTarget,
   ): void {
     const projection = this.camera.projectionMatrix.elements;
     const uniforms = this.occlusion.uniforms;
     uniforms.uNearFar.value.set(this.camera.near, this.camera.far);
     uniforms.uProj.value.set(1 / projection[0], 1 / projection[5]);
-    this.blend.uniforms.tDiffuse.value = readBuffer.texture;
     this.blend.uniforms.uExposure.value = renderer.toneMappingExposure;
     this.quad.material = this.occlusion;
     renderer.setRenderTarget(this.target);
@@ -811,7 +818,11 @@ export function createPostPipeline(
   composer.addPass(scenePass);
   if (occlusion && perspective && scenePass.depth) {
     const reversed = renderer.capabilities.reversedDepthBuffer === true;
-    composer.addPass(new OcclusionPass(scenePass.depth, perspective, occlusion, reversed));
+    scenePass.direct = true;
+    scenePass.needsSwap = false;
+    composer.addPass(
+      new OcclusionPass(scenePass.texture, scenePass.depth, perspective, occlusion, reversed),
+    );
   }
   let bloom: UnrealBloomPass | null = null;
   if (resolved.bloom) {

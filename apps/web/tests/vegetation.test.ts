@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BufferGeometry, Float32BufferAttribute, type Texture } from 'three';
+import { BoxGeometry, BufferGeometry, Float32BufferAttribute, Frustum, InstancedMesh, MeshBasicMaterial, Vector3, type Texture } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { toSeed } from '../src/util/random';
 import type { WorldData } from '../src/world/format';
@@ -55,7 +55,7 @@ import {
   buildPlantModels,
   modelIndex,
 } from '../src/world/layers/vegetation/plants';
-import { pickLod, sortIntoCells } from '../src/world/layers/vegetation/scatter';
+import { Scatter, pickLod, sortIntoCells } from '../src/world/layers/vegetation/scatter';
 import { VEGETATION_SETTINGS } from '../src/world/layers/vegetation/settings';
 import { loadWorld } from '../src/world/load';
 import { REAL_WORLD_DIR, dirFetch, makeGrid } from './helpers';
@@ -139,6 +139,20 @@ describe('plant models', () => {
     expect(models[modelIndex('jacaranda', 2)].species).toBe('jacaranda');
     expect(models[modelIndex('jacaranda', 2)].variant).toBe(2);
     expect(modelIndex('palm', 4)).toBe(1);
+  });
+
+  it('keeps the jacaranda canopy open to the sky at both detail levels', () => {
+    for (const model of models.filter((plant) => plant.species === 'jacaranda')) {
+      for (const geometry of model.lods) {
+        const uv = geometry.getAttribute('uv');
+        const tiles = new Set<number>();
+        for (let i = 0; i < uv.count; i++) {
+          tiles.add(Math.floor(uv.getY(i) * ATLAS_GRID) * ATLAS_GRID + Math.floor(uv.getX(i) * ATLAS_GRID));
+        }
+        expect(tiles.has(Tile.Solid)).toBe(false);
+        expect(tiles.has(Tile.Flowers)).toBe(true);
+      }
+    }
   });
 
   it('keeps both detail levels inside their triangle budgets', () => {
@@ -306,6 +320,50 @@ describe('species selection', () => {
 });
 
 describe('scatter helpers', () => {
+  it('reuses packed slots until the visible or shadow member actually changes', () => {
+    const geometry = new BoxGeometry();
+    const material = new MeshBasicMaterial();
+    const scatter = new Scatter({
+      count: 2, x: new Float32Array([0, 20]), y: new Float32Array(2), z: new Float32Array(2),
+      model: new Uint16Array(2), scale: new Float32Array([1, 2]), scaleY: new Float32Array([1, 1]),
+      rot: new Float32Array(2), tint: new Float32Array([1, 0, 0, 0, 1, 0]),
+    }, [{ lods: [geometry, geometry], nearM: 8, farM: 35 }], material,
+    { name: 'fixture', cellSize: 2, capacity: [2], castShadow: true, marginM: 0 });
+    const [near, far] = scatter.object.children as InstancedMesh[];
+    const view = { camera: new Vector3(), focus: new Vector3(), frustum: new Frustum(),
+      shadowRadiusM: 5, lodScale: 1 };
+    // Show both trees in different LOD pools.
+    view.frustum.planes.forEach(plane => plane.constant = 100);
+    scatter.update(view);
+    const versions = () => [near.instanceMatrix.version, near.instanceColor!.version,
+      far.instanceMatrix.version, far.instanceColor!.version];
+    expect(versions()).toEqual([1, 1, 1, 1]);
+    view.camera.x = 1;
+    scatter.update(view);
+    expect(versions()).toEqual([1, 1, 1, 1]);
+    // The counts stay equal while the two trees exchange pools.
+    view.camera.x = 20;
+    scatter.update(view);
+    expect(versions()).toEqual([2, 2, 2, 2]);
+    expect(near.instanceMatrix.array[12]).toBe(20);
+    expect(Array.from(near.instanceColor!.array.slice(0, 3))).toEqual([0, 1, 0]);
+    // Offscreen focus keeps only its shadow caster; hiding/reusing a slot needs no upload.
+    view.frustum.planes[0].constant = -100;
+    view.focus.x = 20;
+    scatter.update(view);
+    expect([near.count, far.count]).toEqual([1, 0]);
+    view.focus.x = 100;
+    scatter.update(view);
+    expect(near.visible).toBe(false);
+    view.focus.x = 20;
+    scatter.update(view);
+    expect(near.visible).toBe(true);
+    expect(versions()).toEqual([2, 2, 2, 2]);
+    scatter.dispose();
+    geometry.dispose();
+    material.dispose();
+  });
+
   it('sorts items into cells and keeps every item', () => {
     const count = 200;
     const items = {

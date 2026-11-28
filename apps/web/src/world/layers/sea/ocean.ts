@@ -16,6 +16,7 @@ import {
 import { NOISE_GLSL } from '../../../render/noise.glsl';
 import { DEPTH_GLSL } from './depth';
 import { SHELTER } from './shelter';
+import { WATERFRONT_GLSL } from './waterfront';
 import { FULL_SWELL_DEPTH_M, SHORE_SWELL, wavesGlsl } from './waves';
 
 /** Shape of the polar grid. */
@@ -103,6 +104,8 @@ export interface WaterMaterialOptions {
   normalMap: Texture;
   /** Depth texture of the world; ocean mode only. */
   depthMap?: Texture;
+  /** Authored waterfront elevations, medium and high tiers only. */
+  waterfront?: Texture | null;
   /** World size (x, z) in metres and grid size (cols, rows) of the depth texture. */
   depthGrid?: Vector4;
   /** Grid shape, to leave out waves the mesh cannot resolve; ocean mode only. */
@@ -153,8 +156,9 @@ void main() {
     float spacing = r < inner
       ? max(uGridShape.y, r * 6.2832 / uGridShape.z)
       : r * max(0.1, 6.2832 / uGridShape.z);
-    float depth = secSeaDepth(world.xz);
-    float swell = ${SWELL_GLSL} * (1.0 - ${CALM_SWELL_CUT} * secSeaShelter(world.xz));
+    vec2 profile = secSeaProfile(world.xz);
+    float depth = profile.x;
+    float swell = ${SWELL_GLSL} * (1.0 - ${CALM_SWELL_CUT} * profile.y);
     world.xyz += secWaveDisplace(world.xz, uTime, spacing) * swell;
   #else
     vTint = color;
@@ -193,6 +197,10 @@ ${wavesGlsl()}
 varying vec3 vTint;
 #endif
 
+#ifdef SEC_WATERFRONT
+${WATERFRONT_GLSL}
+#endif
+
 vec3 secSky(vec3 dir) {
   #ifdef SEC_ENV_CUBE
     return textureLod(uEnvMap, dir, 0.0).rgb;
@@ -210,8 +218,9 @@ void main() {
   vec3 V = toEye / dist;
 
   #ifdef SEC_OCEAN
-    float depth = secSeaDepth(vWorld.xz);
-    float shelter = secSeaShelter(vWorld.xz);
+    vec2 profile = secSeaProfile(vWorld.xz);
+    float depth = profile.x;
+    float shelter = profile.y;
     float swell = ${SWELL_GLSL} * (1.0 - ${CALM_SWELL_CUT} * shelter);
     vec2 slope = secWaveSlope(vWorld.xz, uTime, dist) * swell;
     float rippleGain = mix(0.45, 1.0, swell) * (1.0 - 0.35 * shelter);
@@ -241,8 +250,11 @@ void main() {
   vec3 skyDir = R;
   skyDir.y = abs(skyDir.y) + mix(0.04, 0.22, far);
   vec3 sky = secSky(normalize(skyDir));
+  #ifdef SEC_WATERFRONT
+    sky = secWaterfront(sky, V, R, shelter);
+  #endif
 
-  float through = 1.0 - exp(-max(depth, 0.0) * mix(0.3, 0.6, shelter));
+  float through = 1.0 - exp(-max(depth, 0.0) * mix(0.46, 0.69, shelter));
   vec3 shallow = mix(uShallow, uHarbour, shelter);
   vec3 body = mix(shallow, uDeep, through) * uLight;
   float facing = max(N.x * uSunDir.x + N.z * uSunDir.z, 0.0);
@@ -268,13 +280,15 @@ void main() {
     alpha = 1.0 - (1.0 - fresnel) * see * 0.75;
     if (depth < 2.0 && dist < 2500.0) {
       float lapping = 0.5 + 0.5 * sin(uTime * 0.8 + secNoise2(vWorld.xz * 0.07) * 6.2832);
-      float reach = 0.22 + 0.5 * lapping;
+      float reach = 0.16 + 0.56 * lapping;
       float band = 1.0 - smoothstep(0.0, reach, depth);
       float cells = secNoise2(vWorld.xz * 1.3 + drift * 9.0) * 0.55
         + secNoise2(vWorld.xz * 4.1 - drift * 14.0) * 0.45;
-      float foam = smoothstep(0.75 - band * 0.7, 0.95 - band * 0.5, cells + band * 0.3) * band;
-      float edge = 1.0 - smoothstep(0.0, 0.07, depth);
-      foam = clamp(max(foam * 0.85, edge * 0.7) * smoothstep(-0.12, 0.02, depth), 0.0, 1.0);
+      // A narrow moving lip and scattered bubbles dissolve behind it on the basalt shelf.
+      float lip = 1.0 - smoothstep(0.02, 0.16, abs(depth - reach * 0.56));
+      float bubbles = smoothstep(0.38, 0.73, cells + 0.12 * r3.x);
+      float foam = max(lip * bubbles, band * bubbles * (0.28 + 0.48 * lapping));
+      foam *= smoothstep(-0.12, 0.02, depth);
       foam *= 1.0 - 0.85 * shelter;
       vec3 foamColour = vec3(0.9, 0.94, 0.95) * (uLight * 0.6 + 0.02);
       colour = mix(colour, foamColour, foam);
@@ -294,9 +308,9 @@ void main() {
 
 const ZENITH_DAY = new Color(0.07, 0.2, 0.52);
 const ZENITH_NIGHT = new Color(0.006, 0.01, 0.026);
-const SHALLOW = new Color(0.05, 0.5, 0.47);
+const SHALLOW = new Color(0.033, 0.205, 0.222);
 /** Shallow colour inside a marina: darker and greener than the open bay. */
-const HARBOUR = new Color(0.03, 0.22, 0.2);
+const HARBOUR = new Color(0.026, 0.115, 0.12);
 const DEEP = new Color(0.004, 0.036, 0.11);
 
 /** Create the water material for the ocean or for still water on land. */
@@ -304,6 +318,7 @@ export function createWaterMaterial(options: WaterMaterialOptions): WaterMateria
   const ocean = options.mode === 'ocean';
   const grid = options.grid;
   const baseDefines: Record<string, string> = ocean ? { SEC_OCEAN: '' } : {};
+  if (ocean && options.waterfront) baseDefines.SEC_WATERFRONT = '';
   const uniforms = UniformsUtils.merge([
     UniformsLib.fog,
     {
@@ -327,6 +342,13 @@ export function createWaterMaterial(options: WaterMaterialOptions): WaterMateria
   uniforms.uSecDepthMap = { value: options.depthMap ?? null };
   uniforms.uSecDepthGrid = { value: options.depthGrid ?? new Vector4(1, 1, 2, 2) };
   uniforms.uEnvMap = { value: null };
+  if (options.waterfront) {
+    uniforms.uWaterfront = { value: options.waterfront };
+    uniforms.uRefOrigin = { value: new Vector3() };
+    uniforms.uRefAxis = { value: new Vector4() };
+    uniforms.uRefFrame = { value: new Vector4() };
+    uniforms.uRefWeight = { value: 0 };
+  }
 
   const material = new ShaderMaterial({
     name: ocean ? 'ocean' : 'still-water',

@@ -178,11 +178,13 @@ export function pointOnPath(path: WalkPath, s: number, out: Float64Array): Float
   const z0 = points[lo * 2 + 1];
   const x1 = points[hi * 2];
   const z1 = points[hi * 2 + 1];
-  const len = Math.hypot(x1 - x0, z1 - z0) || 1;
   out[0] = x0 + (x1 - x0) * t;
   out[1] = z0 + (z1 - z0) * t;
-  out[2] = (x1 - x0) / len;
-  out[3] = (z1 - z0) / len;
+  if (out.length >= 4) {
+    const len = Math.hypot(x1 - x0, z1 - z0) || 1;
+    out[2] = (x1 - x0) / len;
+    out[3] = (z1 - z0) / len;
+  }
   return out;
 }
 

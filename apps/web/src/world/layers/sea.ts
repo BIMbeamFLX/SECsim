@@ -3,6 +3,8 @@ import {
   Color,
   Group,
   Mesh,
+  SRGBColorSpace,
+  TextureLoader,
   type ShaderMaterial,
   type Texture,
   Vector3,
@@ -15,6 +17,7 @@ import { planWorldPiers } from '../mesh/piers';
 import { createDepthTexture } from './sea/depth';
 import { createInlandWater, type InlandWater } from './sea/inland';
 import { buildShelter } from './sea/shelter';
+import { trackWaterfront } from './sea/waterfront';
 import {
   createOceanGeometry,
   createWaterMaterial,
@@ -93,6 +96,8 @@ export function createSeaLayer(): Layer {
   const oceanDir = new Vector3();
   let oceanMaterial: WaterMaterial | null = null;
   let depthMap: Texture | null = null;
+  let waterfront: Texture | null = null;
+  let updateReflection: ReturnType<typeof trackWaterfront> | null = null;
   let inland: InlandWater | null = null;
   let light: WaterLightState | null = null;
 
@@ -105,10 +110,17 @@ export function createSeaLayer(): Layer {
       const shelter = buildShelter(ctx.grid, planWorldPiers(ctx.data, ctx.grid));
       depthMap = createDepthTexture(ctx.grid, shelter);
       const grid = OCEAN_GRID[ctx.quality];
+      if (ctx.quality !== 'low') {
+        waterfront = await new TextureLoader().loadAsync(
+          ctx.assetBaseUrl + 'models/world/waterfront-reflections.webp',
+        ).catch(() => null);
+        if (waterfront) waterfront.colorSpace = SRGBColorSpace;
+      }
       oceanMaterial = createWaterMaterial({
         mode: 'ocean',
         normalMap: ripples,
         depthMap,
+        waterfront,
         depthGrid: new Vector4(ctx.grid.sizeX, ctx.grid.sizeZ, ctx.grid.cols, ctx.grid.rows),
         grid,
       });
@@ -142,7 +154,7 @@ export function createSeaLayer(): Layer {
       });
       ctx.scene.add(root);
     },
-    update(_dt: number, ctx: WorldContext): void {
+    update(dt: number, ctx: WorldContext): void {
       if (!ocean || !oceanMaterial || !light) return;
       waterLightState(ctx, light);
       ocean.position.x = ctx.camera.position.x;
@@ -164,6 +176,11 @@ export function createSeaLayer(): Layer {
       if (range) ocean.geometry.setDrawRange(range.start, range.count);
       else ocean.geometry.setDrawRange(0, oceanOffsets[OCEAN_SECTORS]);
       oceanMaterial.update(light);
+      // Shader warm-up uses dt=0 before the harbour exists. Bind its berth on the first live frame.
+      if (waterfront && dt > 0) {
+        updateReflection ??= trackWaterfront(ctx.scene, oceanMaterial.material);
+        updateReflection(ctx.camera, ocean.position.y);
+      }
       inland?.update(light, ctx.camera);
     },
     dispose(): void {
@@ -171,11 +188,14 @@ export function createSeaLayer(): Layer {
       ocean?.geometry.dispose();
       (ocean?.material as ShaderMaterial | undefined)?.dispose();
       depthMap?.dispose();
+      waterfront?.dispose();
       inland?.dispose();
       root = null;
       ocean = null;
       oceanMaterial = null;
       depthMap = null;
+      waterfront = null;
+      updateReflection = null;
       inland = null;
       light = null;
     },

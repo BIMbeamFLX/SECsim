@@ -103,8 +103,8 @@ const PLACEMENTS = new WeakMap<object, Map<string, TrafficPlacement>>();
 export function createVehicleMaterial(glow: IUniform<number> | null): MeshStandardMaterial {
   const material = new MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.5,
-    metalness: 0.1,
+    roughness: 0.84,
+    metalness: 0.04,
     side: DoubleSide,
   });
   material.name = glow ? 'traffic-lit' : 'traffic';
@@ -112,27 +112,28 @@ export function createVehicleMaterial(glow: IUniform<number> | null): MeshStanda
     key: glow ? 'sec-traffic-lit' : 'sec-traffic',
     uniforms: { uSecGlow: glow ?? { value: 0 } },
     edit(shader) {
+      // The paint and light channels survive meshopt. The packed window swatch
+      // is shared by all vehicle sources, including buses with fixed paint.
+      const finish = 'varying vec3 vVehicleFinish;';
       shader.vertexShader = insertAfter(
-        insertAfter(
-          shader.vertexShader,
-          'common',
-          'attribute float aPaint;\nattribute float aGlow;\nvarying float vSecGlow;',
-        ),
+        insertAfter(shader.vertexShader, 'common',
+          'attribute float aPaint;\nattribute float aGlow;\n' + finish),
         'color_vertex',
-        `vSecGlow = aGlow;
+        `float glazing = 0.0;
+#ifdef USE_COLOR
+  glazing = 1.0 - step(0.008, distance(color.rgb, vec3(.022,.030,.038)));
+#endif
+vVehicleFinish = vec3(aPaint, glazing, aGlow);
 #if ( defined( USE_COLOR ) || defined( USE_COLOR_ALPHA ) ) && defined( USE_INSTANCING_COLOR )
-  vColor.rgb = color.rgb * mix( vec3( 1.0 ), instanceColor.rgb, aPaint );
+  vColor.rgb = color.rgb * mix(vec3(1.0), instanceColor.rgb, aPaint);
 #endif`,
       );
-      shader.fragmentShader = insertAfter(
-        insertAfter(
-          shader.fragmentShader,
-          'common',
-          'uniform float uSecGlow;\nvarying float vSecGlow;',
-        ),
-        'emissivemap_fragment',
-        'totalEmissiveRadiance += diffuseColor.rgb * ( vSecGlow * uSecGlow );',
-      );
+      let fragment = insertAfter(shader.fragmentShader, 'common', 'uniform float uSecGlow;\n' + finish);
+      fragment = insertAfter(fragment, 'roughnessmap_fragment', `
+        roughnessFactor = mix(roughnessFactor, .32, vVehicleFinish.x);
+        roughnessFactor = mix(roughnessFactor, .13, max(vVehicleFinish.y, vVehicleFinish.z));`);
+      shader.fragmentShader = insertAfter(fragment, 'emissivemap_fragment',
+        'totalEmissiveRadiance += diffuseColor.rgb * (vVehicleFinish.z * uSecGlow);');
     },
   });
 }

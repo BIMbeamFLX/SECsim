@@ -157,10 +157,23 @@ function shownWithin(node: Object3D, root: Object3D): boolean {
   return true;
 }
 
+/** Hidden LOD trees keep their scene membership for queries and resource disposal.
+ * Recompute their world transform on the first render after they become visible. */
+class ChunkRoot extends Group {
+  override updateMatrixWorld(force = false): void {
+    const propagate = force || this.matrixAutoUpdate || this.matrixWorldNeedsUpdate;
+    this.updateWorldMatrix(false, false, force);
+    for (const child of this.children) {
+      if (child.visible) child.updateMatrixWorld(propagate);
+      else if (propagate) child.matrixWorldNeedsUpdate = true;
+    }
+  }
+}
+
 /** Scene graph node that owns chunks and switches their detail levels by camera distance. */
 export class ChunkGroup {
   /** Add this to the scene. */
-  readonly object = new Group();
+  readonly object = new ChunkRoot();
   readonly chunks: Chunk[] = [];
   private readonly hysteresis: number;
   private readonly cullMarginM: number;

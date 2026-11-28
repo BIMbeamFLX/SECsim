@@ -36,8 +36,9 @@ describe('pillarStrength', () => {
     }
   });
 
-  it('reaches no farther than across the bay', () => {
-    expect(cfg.pillarGoneM).toBeLessThanOrEqual(2000);
+  it('keeps passive entrance lights below an ordinary roof and out of the bay panorama', () => {
+    expect(cfg.pillarHeightM).toBeLessThan(5);
+    expect(pillarStrength(450, cfg)).toBe(0);
     expect(cfg.pillarFarM).toBeGreaterThan(cfg.pillarShowM);
   });
 });

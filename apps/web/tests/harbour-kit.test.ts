@@ -5,7 +5,10 @@
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BufferAttribute, BufferGeometry, Matrix4, Quaternion, Vector3 } from 'three';
+import {
+  BufferAttribute, BufferGeometry, Color, Frustum, InstancedMesh, Matrix4,
+  MeshStandardMaterial, Quaternion, Vector3,
+} from 'three';
 import { describe, expect, it } from 'vitest';
 import { CONFIG, type Quality } from '../src/config';
 import { createRng } from '../src/util/random';
@@ -30,7 +33,7 @@ import {
   QUAY_PROPS,
   roadBlocker,
 } from '../src/world/layers/harbour/coast';
-import { KIT_DETAIL } from '../src/world/layers/harbour/coastKit';
+import { CoastKitPool, KIT_DETAIL } from '../src/world/layers/harbour/coastKit';
 import {
   flattenGeometry,
   KIT_NAMES,
@@ -162,6 +165,48 @@ describe('quantized geometry', () => {
 });
 
 describe('armour looks and levels', () => {
+  it('retains static slots and their tints, including across visibility and buoy motion', () => {
+    const part = { geometry: new BufferGeometry(), material: new MeshStandardMaterial() };
+    const asset = { manifest: parseKitManifest(manifest())!, lods: [[part]], dispose() {} };
+    const items = [0, 10].map((x, i) => ({
+      set: 0, matrix: new Matrix4().makeTranslation(x, 0, 0),
+      colour: new Color(i, 0, 1 - i), radius: 1,
+    }));
+    const pool = new CoastKitPool('test', [asset], items, { maxCount: [1], maxM: [30] }, false);
+    const mesh = pool.object.children[0] as InstancedMesh;
+    const frustum = new Frustum();
+    for (const plane of frustum.planes) plane.setComponents(1, 0, 0, 1000);
+    const camera = new Vector3();
+    pool.update(camera, frustum);
+    const version = mesh.instanceMatrix.version;
+    const tint = mesh.instanceColor!.version;
+    pool.update(camera, frustum);
+    pool.update(camera.set(1, 0, 0), frustum);
+    expect(mesh.instanceMatrix.version).toBe(version);
+    expect(mesh.instanceColor!.version).toBe(tint);
+
+    // Same camera, frustum changes: replace slot zero with the second item and its tint.
+    frustum.planes[0].constant = -6;
+    pool.update(camera, frustum);
+    expect(mesh.instanceMatrix.array[12]).toBe(10);
+    expect(mesh.instanceColor!.array[0]).toBe(1);
+    const redTint = mesh.instanceColor!.version;
+    pool.setMatrix(1, new Matrix4().makeTranslation(10, 2, 0));
+    pool.update(camera, frustum);
+    expect(mesh.instanceMatrix.array[13]).toBe(2);
+    expect(mesh.instanceColor!.version).toBe(redTint);
+    pool.update(camera.set(150, 0, 0), frustum);
+    expect(mesh.visible).toBe(false);
+    pool.setMatrix(1, new Matrix4().makeTranslation(10, 3, 0));
+    pool.update(camera, frustum);
+    expect(pool.update(camera.set(10, 0, 0), frustum)).toBe(600);
+    expect(mesh.visible).toBe(true);
+    expect(mesh.instanceMatrix.array[13]).toBe(3);
+    pool.dispose();
+    part.geometry.dispose();
+    part.material.dispose();
+  });
+
   it('picks every rock variant and scales within the range', () => {
     const variants = new Set<number>();
     for (let i = 0; i < 200; i += 1) {

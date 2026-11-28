@@ -34,7 +34,7 @@ vec3 secRoom(vec2 pc, vec2 lo, vec2 hi, float depth, float id) {
   return flatPaint * mix(0.75, 0.45, clamp((pc.y - lo.y) / max(hi.y - lo.y, 0.1), 0.0, 1.0));
   #else
   vec3 d = vec3(-secVt.xy, max(secVt.z, 0.05));
-  vec2 dir = sign(d.xy) * max(abs(d.xy), vec2(1e-4));
+  vec2 dir = mix(vec2(-1.0), vec2(1.0), step(0.0, d.xy)) * max(abs(d.xy), vec2(1e-4));
   vec2 edge = mix(lo, hi, step(0.0, dir));
   vec2 t2 = (edge - pc) / dir;
   float tz = depth / d.z;
@@ -84,14 +84,16 @@ void secPlaster(float along, float y, float seed, float age, vec3 tint) {
   vec3 mean = max(textureLod(uWallMap, vec2(0.5), 12.0).rgb, vec3(0.05));
   vec3 rel = clamp(tex / mean, 0.0, 1.6);
   #ifdef SEC_FACADE_LITE
-  secAlbedo = tint * rel * 0.94;
+  // Broad overlapping limewash passes remain visible when normal/ORM maps are disabled.
+  float wash = secNoise2(vec2(along * 0.22 + seed, y * 0.39));
+  secAlbedo = tint * rel * mix(vec3(0.82, 0.80, 0.77), vec3(1.03, 1.025, 1.0), wash);
   secRough = 0.9;
   secMapN = vec3(0.0, 0.0, 1.0);
   #else
   vec3 orm = texture2D(uWallOrm, puv).rgb;
   vec3 col = tint * rel * mix(1.0, orm.r, 0.6);
   float blotch = secWearFbm(vec2(along * 0.31 + seed, y * 0.31));
-  col *= 1.0 - age * 0.08 * smoothstep(0.42, 0.8, blotch);
+  col *= mix(vec3(1.04, 1.03, 1.01), vec3(0.91, 0.89, 0.86), blotch * (0.55 + 0.45 * age));
   col *= 1.0 + 0.05 * (secWearNoise(vec2(along * 0.9 + seed, y * 0.9)) - 0.5);
   float run = 0.65 * secWearNoise(vec2(along * 1.7 + seed, y * 0.11)) +
     0.35 * secWearNoise(vec2(along * 4.3 + seed, y * 0.2));
@@ -323,9 +325,16 @@ void secWall(float along, float y, vec2 fw) {
     vec2 fhi = hi + vec2(fr, fr + 0.03);
     float open = secRectP(p, lo, hi, fw, period);
     float frame = secRectP(p, flo, fhi, fw, period);
+    float sillLip = 0.0;
     if (!door && !balcony) {
-      frame = max(frame, secRect(p, vec2(flo.x - 0.07, flo.y - 0.02), vec2(fhi.x + 0.07,
-        flo.y + 0.07), fw) * detail);
+      vec2 sillLo = vec2(flo.x - 0.08, flo.y - 0.055);
+      vec2 sillHi = vec2(fhi.x + 0.08, flo.y + 0.075);
+      sillLip = secRect(p, sillLo, sillHi, fw) * detail;
+      frame = max(frame, sillLip);
+      // A handspan of basalt projects beyond the render. Sun follows actual solar azimuth.
+      ao *= 1.0 - 0.32 * secRect(p, sillLo - vec2(0.0, 0.10), sillHi, fw + 0.06) * detail;
+      if (sunny) sunOcc *= 1.0 - 0.65 * secRect(p + secShade(0.14), sillLo, sillHi, fw + 0.035) *
+        (1.0 - sillLip) * detail;
     }
     if (shop) {
       float signBand = secRect(p, vec2(lo.x, hi.y + 0.26), vec2(hi.x, hi.y + 0.7), fw) * detail;
@@ -341,6 +350,8 @@ void secWall(float along, float y, vec2 fw) {
       sunOcc *= 1.0 - 0.8 * secRect(ps, flo, fhi, fw) * (1.0 - frame) * detail;
     }
     col = mix(col, trimCol, frame);
+    float bevel = secSpan(cy, flo.y + 0.025, flo.y + 0.075, fw.y);
+    col *= 1.0 + sillLip * (0.22 * bevel - 0.10 * (1.0 - bevel));
     float under = secSpan(cx, lo.x, hi.x, fw.x) * step(cy, flo.y);
     under *= exp(-max(flo.y - cy, 0.0) * 1.4);
     col = mix(col, col * vec3(0.4, 0.39, 0.35),
@@ -417,7 +428,11 @@ void secWall(float along, float y, vec2 fw) {
       vec2 pane = floor(vec2(step(0.0, pg.x), q.y * rows)) + wid;
       tilt += (secHash22(pane) - 0.5) * 0.05 * detail;
     }
-    inner *= 1.0 - 0.4 * smoothstep(0.22, 0.0, hi.y - pg.y) * detail;
+    // The lintel and jambs exclude part of the sky from the glass and paint beneath them.
+    float jamb = min(pg.x - lo.x, hi.x - pg.x);
+    float headShade = 1.0 - smoothstep(0.0, 0.27, hi.y - pg.y);
+    float sideShade = 1.0 - smoothstep(0.0, 0.105, jamb);
+    inner *= 1.0 - (0.40 * headShade + 0.18 * sideShade) * detail;
     col = mix(col, inner, gl);
     col = mix(col, trimCol * 0.8, reveal);
     glass = gl * isGlass;
@@ -495,7 +510,12 @@ void secWall(float along, float y, vec2 fw) {
       float bars = secSpan(abs(fract(pg.x / 1.3 + 0.5) - 0.5) * 1.3, 0.0, 0.03, fw.x);
       float sash = max(rim, bars) * detail;
       vec3 room = secRoom(pg, roomLo, roomHi, 6.0, wr * 91.0);
-      col = mix(col, mix(room * 0.22, metal, sash), gl);
+      // Recessed shopfront roller shades sit behind the transom, above eye height.
+      float transom = secSpan(pg.y, hi.y - 0.55, hi.y - 0.50, fw.y) * detail;
+      sash = max(sash, transom);
+      float shade = smoothstep(hi.y - 0.35 - 0.4 * wr, hi.y - 0.30 - 0.4 * wr, pg.y);
+      vec3 backing = mix(room * 0.22, vec3(0.23, 0.21, 0.16), shade * detail);
+      col = mix(col, mix(backing, metal, sash), gl);
       col = mix(col, wall * 0.6, open * (1.0 - inG));
       glass = gl * (1.0 - sash);
       smooth_ = gl;
@@ -516,10 +536,13 @@ void secWall(float along, float y, vec2 fw) {
       float sash = max(rim, mull) * detail;
       vec2 pc = pg + secInto(0.1 * detail);
       float qx = (pc.x - lo.x) / (hi.x - lo.x);
-      float curtain = wr2 < 0.55 ? step(qx, 0.2 + 0.6 * wr3) * 0.8 : 0.0;
-      if (wr2 > 0.88) curtain = 0.9;
-      float folds = 0.84 + 0.16 * sin(qx * bw * 50.0 + wr * 20.0);
-      vec3 cloth = vec3(0.86, 0.85, 0.8) * folds;
+      float clothX = wr2 < 0.5 ? qx : 1.0 - qx;
+      float hem = 0.12 + 0.47 * wr3 + 0.045 * q.y * q.y;
+      float edge = max(fw.x / (hi.x - lo.x), 0.005);
+      float curtain = (1.0 - smoothstep(hem - edge, hem + edge, clothX)) * detail;
+      float folds = 0.79 + 0.21 * sin(pc.x * 21.0 + wr * 20.0)
+        * (1.0 - smoothstep(0.04, 0.13, fw.x));
+      vec3 cloth = mix(vec3(0.76, 0.68, 0.51), vec3(0.83, 0.85, 0.80), wr2) * folds;
       vec3 room = secRoom(pg, roomLo, roomHi, 4.0, wr * 77.0);
       vec3 inner = mix(mix(room * 0.12, cloth * 0.5, curtain), metal, sash);
       vec3 glow = warm * lit * mix(room * 1.1, cloth * 0.7, curtain) * (1.0 - sash);
@@ -531,8 +554,14 @@ void secWall(float along, float y, vec2 fw) {
       sunOcc = mix(sunOcc, 0.45, reveal);
       if (!geo) {
         float guard = secSpan(cy, 0.0, 1.05, fw.y) * open;
-        vec3 guardCol = facade == 2 ? vec3(0.2, 0.3, 0.32) : wall * 0.85;
-        col = mix(col, guardCol, guard * (facade == 2 ? 0.7 : 1.0));
+        // Keep the room and reveal visible through the balcony panel. The exposed edge
+        // catches more green than the face of laminated glass.
+        float joint = secSpan(abs(cx), 0.0, 0.022, fw.x) * detail;
+        vec3 guardCol = facade == 2
+          ? col * vec3(0.72, 0.87, 0.85) + vec3(0.027, 0.054, 0.055)
+            + joint * vec3(0.04, 0.09, 0.075)
+          : wall * 0.85;
+        col = mix(col, guardCol, guard);
         col = mix(col, vec3(0.5), secSpan(cy, 1.0, 1.06, fw.y) * open * detail);
         glow *= 1.0 - guard * 0.5;
         glass = max(glass * (1.0 - guard), facade == 2 ? guard * 0.8 : 0.0);

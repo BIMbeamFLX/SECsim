@@ -58,6 +58,8 @@ export interface WorldContext {
   scene: Scene;
   camera: PerspectiveCamera;
   renderer: WebGLRenderer;
+  /** Scene target scale before the final pass resolves into the canvas. */
+  renderScale?: number;
   physics: PhysicsWorld;
   data: WorldData;
   /** Sampling grid behind heightAt, for the pure helpers in heightfield.ts. */

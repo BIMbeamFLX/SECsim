@@ -10,7 +10,7 @@ import {
   PerspectiveCamera,
   Vector3,
 } from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   ChunkGroup,
   chunkCoord,
@@ -22,6 +22,22 @@ import {
 } from '../src/world/chunks';
 
 describe('chunk helpers', () => {
+  it('skips inactive transforms and catches up after a parent move on the first visible frame', () => {
+    const group = new ChunkGroup();
+    const mesh = new Group();
+    const child = new Group();
+    mesh.add(child);
+    const update = vi.spyOn(child, 'updateMatrixWorld');
+    group.add('tile', mesh, { bounds: new Box3(new Vector3(), new Vector3(1,1,1)), maxDistance: 20 });
+    group.object.position.x = 14;
+    group.object.updateMatrixWorld();
+    expect(update).not.toHaveBeenCalled();
+    group.update(new Vector3());
+    group.object.updateMatrixWorld();
+    expect(child.matrixWorld.elements[12]).toBe(14);
+    expect(update).toHaveBeenCalledOnce();
+  });
+
   it('maps points to chunks, also for negative coordinates', () => {
     expect(chunkCoord(0, 0)).toEqual({ cx: 0, cz: 0 });
     expect(chunkCoord(255.9, 256)).toEqual({ cx: 0, cz: 1 });

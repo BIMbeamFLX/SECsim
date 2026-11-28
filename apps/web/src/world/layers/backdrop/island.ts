@@ -669,7 +669,7 @@ export function buildIsland(ctx: WorldContext, input: IslandInput): BackdropIsla
       }
       houseView = steadyViewScale(
         houseView,
-        viewScale(drawingHeightPx(world.renderer), world.camera.fov),
+        viewScale(drawingHeightPx(world.renderer, world.renderScale), world.camera.fov),
       );
       updateHouseLevels(suburb, eye, HOUSE_FAR_M * houseView);
       if (roads) {

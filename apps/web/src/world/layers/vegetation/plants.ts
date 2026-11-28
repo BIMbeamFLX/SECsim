@@ -439,8 +439,8 @@ function laurel(variant: number, lod: PlantLod): Built {
 function jacaranda(variant: number, lod: PlantLod): Built {
   const size = [1, 1.2, 0.8][variant];
   const bloom = [0.62, 0.5, 0.75][variant];
-  const violet = [rgb(0x8363c9), rgb(0x7652bd), rgb(0x9478d6)][variant];
-  const leaf = rgb(0x6a9a42);
+  const violet = [rgb(0x997fc4), rgb(0x8f72b4), rgb(0xb19ad4)][variant];
+  const leaf = rgb(0x66874f);
   return tree(
     {
       seed: `vegetation:jacaranda:${variant}`,
@@ -454,21 +454,22 @@ function jacaranda(variant: number, lod: PlantLod): Built {
       lean: 0.5,
       sway: 0.2,
       crown: {
-        clusters: 30,
+        clusters: 35,
         cards: 3,
         cardSize: 2 * size,
         foliage: [
           { tile: Tile.Fine, colour: leaf, share: 1 - bloom },
+          { tile: Tile.Dense, colour: shade(leaf, 0.78), share: 0.16 },
           { tile: Tile.Flowers, colour: violet, share: bloom * 0.7 },
           { tile: Tile.Flowers, colour: mixRgb(violet, WHITE, 0.25), share: bloom, outer: true },
         ],
-        shell: [0.55, 1],
-        bottomCut: -0.3,
+        shell: [0.41, 1],
+        bottomCut: -0.48,
         mode: 'random',
         flutter: 0.07,
-        core: { colour: shade(mixRgb(violet, leaf, 0.3), 0.85), scale: 0.4 },
+        // An open crown shows branches and patches of sky from the pavement.
       },
-      crownFar: { clusters: 9, cards: 2, cardSize: 3.8 * size },
+      crownFar: { clusters: 12, cards: 3, cardSize: 3.4 * size },
     },
     lod,
   );

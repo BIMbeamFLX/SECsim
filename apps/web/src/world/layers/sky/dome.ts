@@ -169,8 +169,8 @@ vec4 secClouds(vec3 dir, vec3 sky) {
   float distance_ = -b + sqrt(b * b + 2.0 * planet * layer + layer * layer);
   vec2 position = dir.xz * distance_;
   vec2 uv = position / 2600.0 + uCloudOffset;
-  float north = smoothstep(2000.0, -14000.0, position.y);
-  float cover = clamp(uCloudCover * (0.6 + 0.9 * north), 0.0, 1.0);
+  float north = 1.0 - smoothstep(-14000.0, 2000.0, position.y);
+  float cover = clamp(uCloudCover * (0.42 + 0.95 * north), 0.0, 1.0);
   float threshold = mix(0.72, 0.3, cover);
   float density = smoothstep(threshold, threshold + 0.13, secCloudField(uv));
   if (density <= 0.001) return vec4(0.0);
@@ -182,8 +182,9 @@ vec4 secClouds(vec3 dir, vec3 sky) {
   #endif
   float lit = exp(-2.2 * towards) * (0.55 + 0.45 * (1.0 - density));
   float forward = pow(max(dot(dir, uKeyDir), 0.0), 10.0) * (1.0 - density * 0.7);
-  vec3 colour = uCloudLight * (0.4 + 0.8 * lit + 1.6 * forward)
-    + uCloudAmbient * (1.0 - 0.35 * density);
+  // The dense base picks up skylight while the thin sunward edge catches the key.
+  vec3 colour = uCloudLight * (0.23 + 1.02 * lit + 1.8 * forward)
+    + uCloudAmbient * (1.07 - 0.27 * density);
   float haze = 1.0 - exp(-distance_ / 45000.0);
   colour = mix(colour, sky, haze);
   float alpha = density * exp(-distance_ / 120000.0) * smoothstep(0.004, 0.05, dir.y);
@@ -195,7 +196,7 @@ vec4 secCirrus(vec3 dir, vec3 sky) {
   float distance_ = 9000.0 / (dir.y + 0.05);
   vec2 uv = dir.xz * distance_ / 9000.0 + uCloudOffset * 0.35;
   float streaks = secFbm2(vec2(uv.x * 0.5 + uv.y * 0.25, uv.y * 1.6 - uv.x * 0.3));
-  float alpha = smoothstep(0.56, 0.86, streaks) * 0.2 * smoothstep(0.02, 0.2, dir.y);
+  float alpha = smoothstep(0.6, 0.86, streaks) * 0.13 * smoothstep(0.02, 0.2, dir.y);
   alpha *= clamp(0.4 + uCloudCover * 1.5, 0.0, 1.0);
   vec3 colour = uCloudLight * 0.8 + uCloudAmbient * 0.8;
   return vec4(mix(colour, sky, 0.3), alpha);
@@ -235,7 +236,7 @@ void main() {
   if (uHdriGolden.z > 0.0) colour += secHdri(uHdriGoldenMap, dir, uHdriGolden);
   #endif
   if (dir.y < 0.0) {
-    float below = smoothstep(0.0, -0.12, dir.y);
+    float below = smoothstep(0.0, 0.12, -dir.y);
     colour = mix(colour, uGround, below * mix(0.35, 1.0, uEnv));
   }
   gl_FragColor = vec4(colour, 1.0);

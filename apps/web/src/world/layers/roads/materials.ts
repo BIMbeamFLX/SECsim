@@ -34,7 +34,8 @@ const SURFACE_LOOK: Record<SurfaceId, SurfaceLook> = {
   // Madeira lanes are laid in dark basalt setts: grey, a step below the limestone calçada, not
   // the sandy brown a brightened scan gives (it read as a dirt track between the fans).
   cobble: { tint: [1.12, 1.14, 1.2], contrast: 0.95, grey: 0.82 },
-  asphalt: { tint: [1, 1, 1], contrast: 1, grey: 0 },
+  // Faded charcoal with a little aggregate colour. The raw scan repeats a deep brown crack.
+  asphalt: { tint: [0.53, 0.58, 0.65], contrast: 0.78, grey: 0.34 },
 };
 
 /** Mean colours (linear RGB) used when a texture cannot be read back, e.g. file textures. */
