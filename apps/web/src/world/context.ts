@@ -53,6 +53,8 @@ export interface Weather {
 
 /** Everything a layer may use. Layers must not keep state outside of what they create. */
 export interface WorldContext {
+  /** Current story chapter, including the free-roam state after the last mission. */
+  chapter?: () => number;
   scene: Scene;
   camera: PerspectiveCamera;
   renderer: WebGLRenderer;

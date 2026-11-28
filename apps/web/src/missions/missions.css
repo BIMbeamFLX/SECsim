@@ -1,0 +1,20 @@
+.mission-page > button, .mission-controls button, .mission-buoys button {
+  display: block;
+  margin: .45rem 0;
+  width: 100%;
+}
+.mission-page small { color: var(--ui-dim); }
+.mission-page h3 { font-size: var(--ui-fs-l); text-transform: none; }
+.mission-field { padding: .75rem; background: var(--ui-raised); border-radius: 8px; }
+.mission-field svg, .mission-controls input { display: block; width: 100%; }
+.mission-field code, .mission-controls .mission-digest { overflow-wrap: anywhere; white-space: normal; }
+.mission-controls .mission-digest { font-family: monospace; text-align: left; }
+.mission-hand { display: grid; grid-template-columns: repeat(3,1fr); gap: .4rem; }
+.mission-page button[aria-pressed="true"] { outline: 2px solid var(--ui-orange); }
+.mission-page button:disabled { opacity: .5; }
+.mission-page [hidden] { display: none; }
+.mission-guests { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .65rem; }
+.mission-guests span { padding: .2rem .5rem; border: 1px dashed var(--ui-line); }
+.mission-guests .is-delivered { border: 1px solid #b080ec; color: #d9b6ff; }
+.mission-guests .is-delivered::before { content: "✓ "; }
+.mission-field .mission-stream { stroke-dasharray: 3 5; }

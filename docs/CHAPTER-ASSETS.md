@@ -1,0 +1,28 @@
+# SECsim chapter locations and cast
+
+Start in Funchal. Open the phone with **Esc**, choose **Weekly missions**, and select an unlocked week. **Visit indoor locations** opens that week's rooms. **Visit island locations** opens its outdoor route. Each outdoor stop has its own walkable bounds. The offshore passage supports steering the jet ski. Use **Back to mission** to return to the week.
+
+The cowork, FIAT LUX, bank alley, Lido, harbour bar and waterfront walk also use the main Funchal map. Seven street entrances open the rooms available at that address and point in the story. The doors lead back to the street where the player entered. Outlying mountain and coastal visits use separate scenes.
+
+| Week | Places and objects to look for |
+| --- | --- |
+| 1 | At the cowork, Gigi captains a group of 21 including the player. Pablo works the hand press and Jin files the café copy. Inspect the courtyard notices, the flat and the two bedside messages. Outside, lift the Monte sluice and find the boats at Câmara de Lobos. Sicher offers the pen at the bank. |
+| 2 | Return a ball at the Lido and watch what the relay operator does when his mother posts an invitation. Carry a signed packet from the hatch to the harbour flat. Visit the pneumatic post, mount the rooftop node and open Farmer's four irrigation panels. Plant his seed at home or take the optional cliff jump and water fight. Gigi removes Mapsky from the group when he insists on signing every pin. |
+| 3 | FIAT LUX has an ATM slip, a chained pen and a barber chair. The bank run has three checkpoints including the payout. Photograph the parcel and cash in the alley. Visit the cellar, server room, guest rooms, bare flat and harbour card table. The wicker sled is in Monte. |
+| 4 | The harbour bar has a billiards rematch and the handset replacement. The basin, ship mast, coastal node, cliff, night ridge and Pico Ruivo each have an outdoor stop. Indoors, find Honeybadger's repair bench, the signal gallery and Avó's balcony. Revisit the alley with the replacement phone. |
+| 5 | Board at berth seven, operate the deck monitor, visit the solar installation and balloon station, and receive the keys and 21 balls. The kitchen, registry, router, sensor window and parcel bench carry the blackout indoors. |
+| 6 | Lead the waterfront walk with the crew. Visit the night summit, submerged handset, Caniçal launch, offshore rendezvous, tether station and Palace threshold. The balloon lands in the harbour or beside the courtyard cat according to the ticket the crew chose. At the workbench and window desk, inspect the wallet and start the simulated relay. |
+
+## Editing a location
+
+| Authoritative file | Responsibility |
+| --- | --- |
+| `apps/web/src/interiors/rooms.ts` | Room IDs, weeks, finishes and interactive stations. |
+| `apps/web/src/interiors/doors.ts` | Physical doorway and room assignments on the Funchal bake. |
+| `apps/web/src/world/expeditions/view.ts` | Ordered weekly outdoor routes, controls and transitions. Site geometry and interactions live beside it. |
+| `apps/web/src/world/layers/props/cityStory.ts` | Chapter-specific props, placement, facing and collision in Funchal. |
+| `apps/web/src/missions/bayOutings.ts` | Cowork team choice, bank photo and crew walk on the shared map. |
+| `tools/assets/story_figures.py` | Rebuild the standing models of Rudi, Bowline, Mapsky, Senhor Sicher, Dona Graça and Avó from the cast sheets with `uv run --script tools/assets/story_figures.py`. |
+| `tools/assets/own.json` | Optional roster assets, source locations and checksums. Availability depends on the local asset installation. |
+
+Keep dialogue and approval markers in their original story files. Use invented stand-ins for real people awaiting a likeness approval. The simulated photo receipts and relay belong to the game.

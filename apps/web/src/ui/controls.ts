@@ -20,6 +20,7 @@ export interface ControlGroup {
 /** Keys the HUD and the menu listen to. */
 export const UI_KEYS = {
   menu: 'Escape',
+  map: 'KeyM',
   menuLabel: 'Esc',
   credits: 'KeyC',
   creditsLabel: 'C',
@@ -45,7 +46,7 @@ export function keyHints(riding: boolean): KeyHint[] {
         // mesh hook: the survey card is where a new player finds the antenna loop.
         { keys: ['Tab'], label: 'antennas' },
       ];
-  return [...move, { keys: [UI_KEYS.menuLabel], label: 'menu' }];
+  return [...move, { keys: [UI_KEYS.menuLabel], label: 'phone' }];
 }
 
 /** The complete list of controls, grouped for the menu. */
@@ -88,7 +89,8 @@ export function controlGroups(): ControlGroup[] {
       heading: 'Everywhere',
       icon: 'everywhere',
       hints: [
-        { keys: [UI_KEYS.menuLabel], label: 'Menu (pauses the island)' },
+        { keys: [UI_KEYS.menuLabel], label: 'Take out or put away the phone' },
+        { keys: ['M'], label: 'Open or close the wepeace map in the world' },
         { keys: [UI_KEYS.hintsLabel], label: 'Show or hide the key hints' },
         { keys: [UI_KEYS.creditsLabel], label: 'Credits and data sources' },
         { keys: [UI_KEYS.skipHourLabel], label: 'Hyperfocus: skip one hour' },

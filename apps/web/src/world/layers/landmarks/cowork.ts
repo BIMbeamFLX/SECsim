@@ -9,6 +9,7 @@ import { drape, longTable, plant, stringLights, type GroundAt } from './furnitur
 import { frameBox, frameOf, framePoint, hash01, type MeshBuilder, type V3 } from './geometry';
 import { SIGN_UV } from './signs';
 import { COWORK, rectRing, type Rect } from './sites';
+import { coffeeMachine, ledgerPress } from './coffeeWorkshop';
 
 const HOUSE: Palette = {
   wall: 0xe9b9a0,
@@ -231,6 +232,9 @@ function courtyard(b: MeshBuilder, groundAt: GroundAt, detail: Detail): void {
   const { x0, x1, z0, z1 } = COWORK.pergola;
   longTable(b, 152, 160, 734.6, groundAt, detail);
   longTable(b, 152, 160, 738.6, groundAt, detail);
+  const tableTop = (z: number) => Math.max(groundAt(152, z), groundAt(160, z)) + 0.78;
+  coffeeMachine(b, 154.8, tableTop(734.6), 734.6);
+  ledgerPress(b, 155.2, tableTop(738.6), 738.6);
   grill(b, groundAt);
   const plants: [number, number, number, number | null][] = [
     [148.3, 730.6, 1.1, 0xd23c8c],

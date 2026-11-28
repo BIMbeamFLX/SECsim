@@ -109,18 +109,18 @@ describe('menu', () => {
   const closed: MenuState = { open: false, tab: 'controls' };
 
   it('has Controls, Games, Settings and Credits', () => {
-    expect(MENU_TABS.map((tab) => tab.id)).toEqual(['controls', 'games', 'settings', 'credits']);
+    expect(MENU_TABS.map((tab) => tab.id)).toEqual(['map', 'missions', 'controls', 'games', 'settings', 'credits']);
     expect(isMenuTab('credits')).toBe(true);
     expect(isMenuTab('cheats')).toBe(false);
   });
 
-  it('opens and closes with Esc and reopens on the last page', () => {
+  it('takes out the phone on its home screen and closes any app with Esc', () => {
     const open = menuReducer(closed, { type: 'toggle' });
-    expect(open).toEqual({ open: true, tab: 'controls' });
+    expect(open).toEqual({ open: true, tab: 'home' });
     const settings = menuReducer(open, { type: 'show', tab: 'settings' });
     const shut = menuReducer(settings, { type: 'toggle' });
     expect(shut).toEqual({ open: false, tab: 'settings' });
-    expect(menuReducer(shut, { type: 'toggle' })).toEqual({ open: true, tab: 'settings' });
+    expect(menuReducer(shut, { type: 'toggle' })).toEqual({ open: true, tab: 'home' });
     expect(menuReducer(settings, { type: 'close' }).open).toBe(false);
   });
 

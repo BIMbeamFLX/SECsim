@@ -1,3 +1,6 @@
+import { createPhoneMap } from './phone-map';
+import type { InteriorEntrance } from '../interiors/doors';
+import { createMissionProgress, type MissionProgress } from '../missions/progress';
 import './hud.css';
 import { readStored, writeStored } from '../collectibles/store';
 import type { WorldData, WorldLocation } from '../world/format';
@@ -71,6 +74,7 @@ export interface Hud {
   setCompact(compact: boolean, quietS?: number): void;
   /** Open the menu on a page (default: the last one); false while it is blocked. */
   openMenu(tab?: MenuTab): boolean;
+  enterInterior(entrance: InteriorEntrance): boolean;
   closeMenu(): void;
   /** True while the menu is open: the game stands still. */
   readonly menuOpen: boolean;
@@ -80,6 +84,8 @@ export interface Hud {
 
 /** Optional behaviour of the HUD. */
 export interface HudOptions {
+  missionProgress?: MissionProgress;
+  onOuting?: MenuOptions['onOuting'];
   /** Called on the clock key (N): move the time of day on by one hour. */
   onSkipHour?: () => void;
   /** True while the menu must stay closed: intro, minigame, lock-in, hidden HUD. */
@@ -261,8 +267,8 @@ export function createHud(
 
   const menuButton = el('button', 'hud-panel hud-menu-button', topRight);
   menuButton.type = 'button';
-  menuButton.title = `Menu (${UI_KEYS.menuLabel})`;
-  menuButton.setAttribute('aria-label', 'Menu');
+  menuButton.title = `SicherPhone (${UI_KEYS.menuLabel})`;
+  menuButton.setAttribute('aria-label', 'Open phone');
   menuButton.append(icon('menu', { size: 'l' }));
   const hints = el('div', 'hud-panel hud-hints', topRight);
 
@@ -277,7 +283,12 @@ export function createHud(
   let statsShown = options.stats ?? readStored(STATS_KEY) === '1';
   stats.hidden = !statsShown;
   const blocked = (): boolean => options.menuBlocked?.() === true;
+  let mapPosition = { x: 0, z: 0 };
   const menu = createMenu(container, {
+    progress: options.missionProgress ?? createMissionProgress(),
+    onOuting: options.onOuting,
+    hasVenue: nr => data.locations.some(place => place.nr === nr),
+    map: createPhoneMap(data, () => mapPosition),
     onGuide: options.onGuide,
     creditsUrl,
     attribution: creditLine(data),
@@ -333,6 +344,11 @@ export function createHud(
     if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.code === UI_KEYS.menu) {
       if (menu.state.open || !blocked()) menu.dispatch({ type: 'toggle' });
+    } else if (event.code === UI_KEYS.map) {
+      if (!menu.state.open && blocked()) return;
+      event.preventDefault();
+      menu.dispatch(menu.state.open && menu.state.tab === 'map'
+        ? { type: 'close' } : { type: 'show', tab: 'map' });
     } else if (event.code === UI_KEYS.credits) {
       if (menu.state.open || !blocked()) menu.dispatch({ type: 'credits' });
     } else if (menu.state.open) {
@@ -346,6 +362,7 @@ export function createHud(
 
   return {
     update(state: HudState): void {
+      mapPosition = state;
       const text = state.prompt ?? '';
       if (text !== shownPrompt) {
         shownPrompt = text;
@@ -419,6 +436,11 @@ export function createHud(
     openMenu(tab?: MenuTab): boolean {
       if (blocked() && !menu.state.open) return false;
       menu.dispatch({ type: 'show', tab: tab ?? menu.state.tab });
+      return true;
+    },
+    enterInterior(entrance): boolean {
+      if (blocked() || menu.state.open) return false;
+      menu.enterInterior(entrance);
       return true;
     },
     closeMenu(): void {

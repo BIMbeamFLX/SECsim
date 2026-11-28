@@ -98,7 +98,7 @@ describe('how-to data', () => {
 
   it('the live games are wired; SEAL! and Bench Day are data for now', () => {
     const wired = HOWTO_IDS.filter((id) => HOWTO[id].wired);
-    expect(wired.sort()).toEqual(['bench', 'catch', 'convince', 'decline', 'lockin', 'mesh', 'pingpong', 'seal']);
+    expect(wired.sort()).toEqual(['bench', 'catch', 'convince', 'decline', 'levada', 'lockin', 'mesh', 'pingpong', 'seal']);
   });
 
   it('SEAL! talks about the seal stone, and the intro cards leave the terms for week 1', () => {

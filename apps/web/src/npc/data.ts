@@ -36,6 +36,28 @@ export const NPC = {
  */
 export const NPCS: readonly NpcDef[] = [
   {
+    id: 'jin',
+    name: 'Jin',
+    model: `${ROSTER_DIR}jin.glb`,
+    heightM: 1.76,
+    placeNr: 2,
+    offsetX: -5.1,
+    offsetZ: 1.6,
+    facing: 0.9,
+    lines: ['One fan. Write that down. That is the whole risk register.'],
+  },
+  {
+    id: 'secrab',
+    name: 'SECrab',
+    model: `${ROSTER_DIR}secrab.glb`,
+    heightM: 0.48,
+    placeNr: 2,
+    offsetX: -4.8,
+    offsetZ: 3.5,
+    facing: 1.2,
+    lines: ['Not related to OpenClaw. Please stop asking.'],
+  },
+  {
     id: 'gigi',
     name: 'Gigi',
     model: 'models/gigi.glb',

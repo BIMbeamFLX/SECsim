@@ -26,6 +26,7 @@ import { safeStorage } from './collectibles/store';
 import { CONFIG, type Quality } from './config';
 import { type BenchDebugApi, createBench } from './bench'; // bench hook
 import { createLockin, LOCKIN_PROMPT, type LockinDebugApi } from './lockin';
+import { availableEntrance, locateInteriorDoors, mountDoorPlaques } from './interiors/doors';
 import { createMesh, type MeshDebugApi } from './mesh'; // mesh hook
 import { createMinigames, PINGPONG_PROMPT, type PingPongDebugApi } from './minigames';
 import { createNavigation, type Navigation } from './navigation';
@@ -83,6 +84,11 @@ import { textures } from './render/textures';
 import { createTalks, type TalksDebugApi, talkParam } from './talks'; // talks hook
 import { createTaxi, type TaxiDebugApi } from './taxi'; // flow hook
 import { createWallet, type WalletDebugApi } from './wallet'; // wallet hook
+import { createMissionProgress, VENUES } from './missions/progress';
+import { BANK_PHOTO, CITY_APPROACHES, hasCityStory } from './world/layers/props/cityStory';
+import { mountWorkshopCohort } from './missions/workshopCohort';
+import { createBayOutings, OUTING_START } from './missions/bayOutings';
+import { MISSIONS } from './missions/rules';
 import { dayTally } from './wallet/logic'; // flat hook
 import { PRICES } from './wallet/prices.data'; // taxi talk hook
 import { createFlat, type FlatDebugApi } from './flat'; // flat hook
@@ -111,7 +117,7 @@ import type { Layer, WorldContext } from './world/context';
 import { createFootprintIndex } from './world/footprints';
 import type { Road, WorldData, WorldLocation } from './world/format';
 import { loadSantaLuzia } from './world/santa-luzia';
-import { gridFromWorld, heightAt } from './world/heightfield';
+import { gridFromWorld, heightAt, isWalkable } from './world/heightfield';
 import { createLayers } from './world/layers';
 import { landmarkPointLights } from './world/layers/landmarks';
 import { placeMarker } from './world/layers/landmarks/places';
@@ -429,7 +435,9 @@ export async function createGame(
   const windTo = MathUtils.degToRad(CONFIG.weather.windFromDeg + 180);
   const startHours = options.hours ?? CONFIG.time.startHours;
 
+  const missionProgress = createMissionProgress();
   const ctx: WorldContext = {
+    chapter: () => Math.min(6, missionProgress.done + 1),
     scene,
     camera,
     renderer,
@@ -517,9 +525,17 @@ export async function createGame(
   const input = createInput(canvas, () => !hud.menuOpen);
   // The HUD names the nearest place by the distance to its marker, not to its OSM point.
   const markedPlaces = data.locations.map((l) => ({ ...l, ...placeMarker(l, placeGround) }));
+  const cityVenues = hasCityStory(data.locations);
+  const weeklyVenues = VENUES.map((nr, index) => {
+    if (cityVenues && index === 1) return CITY_APPROACHES.lido;
+    if (cityVenues && index === 2) return CITY_APPROACHES.bank;
+    if (cityVenues && index === 3) return CITY_APPROACHES.harbourBar;
+    return markedPlaces.find(p => p.nr === nr);
+  });
   const hudData = { ...data, locations: markedPlaces };
   /** False until the world stands: the menu stays shut while the intro covers the loading. */
   let ready = false;
+  let prePhotoHour: number | undefined;
   // flx600 hook: FLX600's voice; ?flx=0 mutes him. canSpeak reads the story and menu later.
   let flxCanSpeak = (): boolean => false;
   const flx = createFlx({
@@ -528,6 +544,20 @@ export async function createGame(
     canSpeak: () => flxCanSpeak(),
   });
   const hud = createHud(hudContainer, hudData, `${options.appBaseUrl ?? assetBase}credits.json`, {
+    missionProgress,
+    onOuting: cityVenues ? kind => {
+      const p = OUTING_START[kind];
+      if (vehicles.riding) vehicles.toggle();
+      if (player.teleport(p.x,p.z)) {
+        if(kind==='photo' && prePhotoHour===undefined) {
+          prePhotoHour=ctx.time.hours;
+          game.setTime(19.75);
+        }
+        const look = kind === 'photo' ? BANK_PHOTO.table : kind === 'walk' ? {x:1365.68,z:1129.02} : {x:155.1,z:739.9};
+        rig.setView({yaw:viewYawAwayFrom(look,p), ...(kind==='photo' ? {pitch:0.39} : {})});
+        outings.start(kind);
+      }
+    } : undefined,
     onSkipHour: () => {
       if (!cinematic) game.setTime(ctx.time.hours + 1);
     },
@@ -598,6 +628,14 @@ export async function createGame(
           )
         : null,
   });
+  const photoSubject = new Vector3();
+  const outings = createBayOutings(npcs, () => {
+    const y = ctx.heightAt(BANK_PHOTO.table.x, BANK_PHOTO.table.z);
+    return [BANK_PHOTO.parcel, BANK_PHOTO.cash].every(([x,z])=>{
+      photoSubject.set(x, y+0.9,z).project(camera);
+      return Math.abs(photoSubject.x)<0.86 && Math.abs(photoSubject.y)<0.86 && Math.abs(photoSubject.z)<1;
+    });
+  }, () => missionProgress.hasReplacementPhone, () => mountWorkshopCohort(scene, ctx.heightAt));
   /** flx600 hook: a table tennis quip waiting for the table to close. */
   let flxAfterTable: FlxShot | null = null;
   /** flx600 hook: names of the figures within FLX.timing.presentM of FLX600. */
@@ -693,6 +731,10 @@ export async function createGame(
     act: (action) => flat.act(action), // flat hook
     placePlayer: (x, z, yaw) => placeOnFoot(x, z, yaw),
   });
+  const roomDoors = locateInteriorDoors(data.buildings, story.door,
+    (x, z) => isWalkable(grid, x, z) && !isBlocked(x, z));
+  const doorPlaques = mountDoorPlaques(roomDoors, ctx.heightAt);
+  scene.add(doorPlaques.root);
   // Route to the goal along the streets, the chevron and route line, Gigi calling the turns.
   // Built before the shader warm-up, so its two programs link with the scene.
   const navigation = createNavigation({
@@ -777,7 +819,7 @@ export async function createGame(
     setLines: (id, lines) => npcs.setLines(id, lines),
     blocked: () => story.scripted() || hud.menuOpen,
     // flow hook: the money talk belongs to week 2; week 1 offers only the pitch.
-    allow: (id) => id !== 'money',
+    allow: (id) => id !== 'money' || missionProgress.done >= 1,
   });
   /** ?talk=pitch|money opens that talk on the first free frame. */
   let pendingTalk = talkParam(window.location.search); // talks hook
@@ -1419,6 +1461,9 @@ export async function createGame(
       pendingTalk = null;
     }
     // flow hook: no table prompt and no E at the table while a story beat plays (Pablo asks first).
+    outings.update(subject());
+    const outingUsed = !cinematic && !story.scripted() && raw.interact && outings.use();
+    if (outingUsed) raw.interact = false;
     const storyInteract = raw.interact && (minigames.active || !story.scripted());
     const busy =
       !cinematic &&
@@ -1434,7 +1479,25 @@ export async function createGame(
     shelf.setHeld(lockin.active || talks.active); // talks hook
     // flat hook: E at the bed ends Sunday; it never mounts the scooter parked at the door.
     const used = !cinematic && !busy && raw.interact && !vehicles.riding && story.use();
-    const state = cinematic || busy || used ? IDLE_INPUT : raw;
+    const nextWeek = missionProgress.done;
+    const week = missionProgress.tracked ??
+      (story.passed('lock-in') && nextWeek < MISSIONS.length ? nextWeek : null);
+    const venue = week === null ? null : weeklyVenues[week];
+    const distance = venue ? Math.hypot(subject().x - venue.x, subject().z - venue.z) : Infinity;
+    const atMission = week !== null && distance <= 12 && !cinematic && !busy &&
+      !story.scripted() && !vehicles.riding && !lifts?.prompt() && !vehicles.hud().prompt;
+    const entrance = !cinematic && !busy && !story.scripted() && !vehicles.riding &&
+      !story.usePrompt() && !vehicles.hud().prompt && !lifts?.prompt() && !outings.prompt &&
+      !(atMission && missionProgress.tracked !== null && distance < 2.5)
+      ? availableEntrance(roomDoors, subject(), nextWeek) : null;
+    let enteredMission = false;
+    if (entrance && !used && raw.interact) {
+      enteredMission = hud.enterInterior(entrance);
+    } else if (atMission && week !== null && !used && raw.interact) {
+      missionProgress.track(week);
+      enteredMission = hud.openMenu('missions');
+    }
+    const state = cinematic || busy || used || enteredMission ? IDLE_INPUT : raw;
     vehicles.setKeysEnabled(!cinematic && !busy);
     rig.applyInput(state.lookX, state.lookY, state.zoom);
     const liftAvailable = !vehicles.riding && !cinematic && !busy && lifts?.prompt();
@@ -1511,6 +1574,17 @@ export async function createGame(
     const followed = subject();
     const shift = vehicles.viewOffset();
     rig.update(dt, { x: followed.x + shift.x, y: followed.y + shift.y, z: followed.z + shift.z });
+    const cameraPhone = outings.active === 'photo' && !cinematic;
+    if (!cameraPhone && prePhotoHour!==undefined) {
+      game.setTime(prePhotoHour);
+      prePhotoHour=undefined;
+    }
+    if (cameraPhone) {
+      const forward=rig.forward();
+      camera.position.set(followed.x,followed.y+1.62,followed.z);
+      camera.lookAt(followed.x+forward.x, camera.position.y-Math.tan(rig.pitch), followed.z+forward.z);
+      camera.updateMatrixWorld();
+    }
     if (cinematic?.camera) followCinematic(cinematic.camera);
     updateFocus();
     river?.update(dt);
@@ -1519,7 +1593,10 @@ export async function createGame(
     if (lateMaterials?.update()) lateMaterials = null;
     if (!paused && (!cinematic || cinematic.render)) {
       // Programs still linking stall single frames; the scale waits until the scene is whole.
+      const showAvatar=avatar.object.visible;
+      if(cameraPhone) avatar.object.visible=false;
       post.render(dt);
+      avatar.object.visible=showAvatar;
       if (auto && post.enabled && !lateMaterials) adaptQuality(rawDt * 1000);
     }
     drawCalls = renderer.info.render.calls;
@@ -1535,7 +1612,7 @@ export async function createGame(
       // flat hook: CATCH! and the sleep card show their own keys.
       prompt: wallet.active || flat.active ? null : joinHints( // flat hook
         // mesh hook: last, so it never takes the line from the scooter or the story.
-        (story.scripted() ? null : minigames.prompt()) ?? // flow hook
+        (story.scripted() ? null : outings.prompt ?? minigames.prompt()) ?? // flow hook
           lockin.prompt() ??
           talks.prompt() ?? // talks hook
           bench.prompt() ?? // bench hook
@@ -1543,13 +1620,17 @@ export async function createGame(
           taxi.prompt() ?? // flow hook
           (!vehicles.riding ? lifts?.prompt() : null) ??
           vehicleHud.prompt ??
+          (entrance ? 'E: enter ' + entrance.name : null) ??
+          (atMission ? 'E: open weekly mission' : null) ??
           story.prompt() ??
           (meshHeld ? null : mesh.prompt()), // flow hook
         story.talkHint(npcs.hint()),
       ),
       // The antenna game's guided run points the goal chip at its step first.
       // flat hook: while a beat plays the chip already shows the next step (never empty).
-      objective: (meshHeld ? null : mesh.objective()) ?? routedObjective() ?? story.upcoming(),
+      objective: venue && week !== null && missionProgress.tracked !== null
+        ? { text: `W${week + 1} · ${MISSIONS[week].title}`, x: venue.x, z: venue.z, distanceM: distance }
+        : (meshHeld ? null : mesh.objective()) ?? routedObjective() ?? story.upcoming(),
       heading: rig.forward(),
     });
     requestAnimationFrame(frame);
@@ -1706,6 +1787,7 @@ export async function createGame(
       arrival.dispose();
       navigation.dispose();
       story.dispose();
+      outings.finish();
       npcs.dispose();
       radio?.dispose();
       passersby?.dispose();
@@ -1726,6 +1808,7 @@ export async function createGame(
       river?.dispose();
       streetDetails?.dispose();
       lifts?.dispose();
+      doorPlaques.dispose();
       for (const art of [coast, forts]) art?.scene.traverse(node => {
         const mesh = node as Mesh;
         if (!mesh.isMesh) return;

@@ -154,6 +154,11 @@ function convince(l: Readonly<Record<string, string>>): string {
 }
 
 const DRAW: Record<DiagramId, (labels: Readonly<Record<string, string>>) => string> = {
+  levada: () =>
+    '<path class="hd-ink" d="M20 25v24h60V35m10 18v22h60V60m12 17v22h60V81"/>' +
+    '<path class="hd-good" d="M24 41h52"/>' +
+    '<path class="hd-good hd-draw" pathLength="1" data-at="0.4" d="M72 40q23 0 28 27h45"/>' +
+    '<path class="hd-good hd-draw" pathLength="1" data-at="1.7" d="M143 66q17 0 29 25h45"/>',
   mesh,
   pingpong,
   lockin,

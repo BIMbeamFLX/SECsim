@@ -29,6 +29,7 @@ export interface NpcInfo {
   loaded: boolean;
   /** False while the story hides the figure (e.g. Gigi in the trailer). */
   visible: boolean;
+  facing?: number;
   /** Line currently in the speech bubble, or null. */
   line: string | null;
 }
@@ -148,7 +149,7 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
     root.position.set(point.x, y, point.z);
     const figure = createCharacterAvatar({
       name: def.id,
-      url: `${baseUrl}${def.model}`,
+      url: `${def.appModel ? import.meta.env.BASE_URL : baseUrl}${def.model}`,
       heightM: body,
       tint: def.tint,
       depthFixes: def.depthFixes,
@@ -315,6 +316,7 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
         distance: Math.hypot(player.x - npc.x, player.z - npc.z),
         loaded: npc.figure.info().loaded,
         visible: !npc.hidden,
+        facing: npc.facing,
         line: npc.dialog.current,
       }));
     },

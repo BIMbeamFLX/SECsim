@@ -1,0 +1,15 @@
+.chapter-interior > button { display: block; margin: .5rem 0; }
+.chapter-interior [hidden] { display: none; }
+.interior-stage {
+  width: 100%; height: clamp(180px, 37vh, 340px); overflow: hidden; border-radius: .5rem;
+  background: radial-gradient(ellipse at 55% 68%, #46463b, #262b2b 56%, #181c1e);
+}
+.interior-stage canvas { display: block; width: 100%; height: 100%; touch-action: manipulation; }
+.interior-stage canvas:focus-visible { outline: 2px solid var(--ui-paper); outline-offset: -3px; }
+.interior-stations { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: .65rem; }
+.chapter-interior [role="status"] { min-height: 2.5em; margin: .55rem 0; }
+.interior-encounter article { border-inline-start: 3px solid #707c80; padding: .5rem .75rem; margin: .5rem 0; background: #24292c; }
+.interior-encounter button { margin: .35rem .3rem .2rem 0; }
+.interior-encounter article button:first-of-type { display: block; }
+.interior-encounter [data-seal="valid"] { border-color: #ff9926; }
+.interior-encounter p:empty { display: none; }

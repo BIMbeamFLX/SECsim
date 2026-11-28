@@ -11,6 +11,7 @@ import type { IconName } from './icons';
 
 /** Id of a game that explains itself. */
 export type HowtoId =
+  | 'levada'
   | 'mesh'
   | 'pingpong'
   | 'lockin'
@@ -58,6 +59,7 @@ export interface HowtoEntry {
 
 /** Every game, in the order of the Games tab. */
 export const HOWTO_IDS: readonly HowtoId[] = [
+  'levada',
   'mesh',
   'pingpong',
   'lockin',
@@ -69,6 +71,19 @@ export const HOWTO_IDS: readonly HowtoId[] = [
 ];
 
 export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
+  levada: {
+    title: 'The levada', where: 'SicherPhone · Games', icon: 'goal',
+    goal: 'Leave one measure of water on each terrace.',
+    steps: [
+      { keys: [], text: 'Open a sluice to send one measure downhill.' },
+      { keys: [], text: 'Watch which terrace gains water.' },
+      { keys: [], text: 'Too much at the bottom? Refill the spring and try again.' },
+    ],
+    idea: 'An empty terrace has nothing to send.',
+    diagram: {},
+    controls: [{ keys: ['Enter'], label: 'Open the selected sluice' }],
+    wired: true,
+  },
   mesh: {
     title: 'First Light: antennas',
     where: 'The bay, from the cowork courtyard',

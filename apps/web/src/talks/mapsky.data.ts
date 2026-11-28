@@ -6,7 +6,6 @@
  * per scene, only nu, davai, konechno; no accent spelling. Gigi's lines are fiction and need his
  * release, as all his lines. Weeks 1 and 2 are "Maps": the name is never explained.
  */
-import { CAST } from '../npc/cast';
 import type { NpcDef } from '../npc/logic';
 
 /** The two talks, in the order they are offered. */
@@ -697,8 +696,9 @@ export function poolLines(pool: PoolId): string[] {
 export const MAPSKY_NPC: NpcDef = {
   id: 'mapsky',
   name: 'Mapsky',
-  model: CAST.office_suit.file,
-  heightM: CAST.office_suit.heightM,
+  model: 'models/story/mapsky.glb',
+  appModel: true,
+  heightM: 1.79,
   x: 161.5,
   z: 739.4,
   facing: -Math.PI / 2,

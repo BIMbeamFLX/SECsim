@@ -782,7 +782,7 @@ describe('HUD goal chip', () => {
     expect(labels(true)).toContain('steer');
     expect(labels(true)).not.toContain('walk');
     expect(labels(false)).toContain('walk');
-    expect(labels(false)).toContain('menu');
+    expect(labels(false)).toContain('phone');
   });
 });
 

@@ -5,6 +5,7 @@
  * lock-in takes the input, like the minigames.
  */
 import { readStored, writeStored } from '../collectibles/store';
+import { workshopPartner } from '../missions/bayOutings';
 import { COWORK } from '../world/layers/landmarks/sites';
 import {
   type Action,
@@ -559,6 +560,12 @@ export function createLockin(options: LockinOptions): Lockin {
     calmS = 0;
     again = 0;
     lines = log.length === 0 ? [...T.open] : [T.back];
+    if (!log.length) {
+      const partner = workshopPartner();
+      if (partner) lines.push({speaker:null,text: partner === 'pablo'
+        ? 'Pablo has set your Wednesday test slip beside the press.'
+        : 'Jin has brought the café copy you filed on Wednesday.'});
+    }
     if (room.brewed) startShow();
     else {
       mode = title ? 'title' : 'room';

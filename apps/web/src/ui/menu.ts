@@ -4,19 +4,22 @@
  */
 import { FLX } from '../npc/flx.data';
 import { createLevada } from '../minigames/levada';
+import { createMissions } from '../missions/page';
+import type { InteriorEntrance } from '../interiors/doors';
+import type { MissionProgress } from '../missions/progress';
 import './menu.css';
 import { readStored, writeStored } from '../collectibles/store';
 import { isQuality, type Quality } from '../config';
 import { controlGroups, UI_KEYS } from './controls';
 import { createCreditsBody, linkedText } from './credits';
-import { howtoBody, readHowto, writeHowto } from './howto';
+import { howtoBody, howtoNeeded, openHowtoCard, readHowto, writeHowto } from './howto';
 import { HOWTO, HOWTO_IDS, HOWTO_UI, type HowtoId } from './howto.data';
 import { resetHowto, setHowtoOn } from './howto-state';
 import { icon, type IconName } from './icons';
 import { KEY_ICONS, keyCaps } from './keycaps';
 
 /** Pages of the menu. */
-export type MenuTab = 'controls' | 'games' | 'settings' | 'credits';
+export type MenuTab = 'home' | 'missions' | 'map' | 'controls' | 'games' | 'settings' | 'credits';
 
 /** Whether the menu is open and which page it shows. */
 export interface MenuState {
@@ -33,6 +36,8 @@ export type MenuAction =
   | { type: 'credits' };
 
 export const MENU_TABS: readonly { id: MenuTab; label: string; icon: IconName }[] = [
+  { id: 'map', label: 'wepeace Map', icon: 'found' },
+  { id: 'missions', label: 'Missions', icon: 'goal' },
   { id: 'controls', label: 'Controls', icon: 'controls' },
   { id: 'games', label: 'Games', icon: 'spark' },
   { id: 'settings', label: 'Settings', icon: 'settings' },
@@ -41,14 +46,14 @@ export const MENU_TABS: readonly { id: MenuTab; label: string; icon: IconName }[
 
 /** True for the name of a menu page. */
 export function isMenuTab(value: unknown): value is MenuTab {
-  return MENU_TABS.some((tab) => tab.id === value);
+  return value === 'home' || MENU_TABS.some((tab) => tab.id === value);
 }
 
-/** The menu after an action; it reopens on the page it was left on. */
+/** Esc pockets the phone from any app and brings it back on its launcher. */
 export function menuReducer(state: MenuState, action: MenuAction): MenuState {
   switch (action.type) {
     case 'toggle':
-      return { ...state, open: !state.open };
+      return state.open ? { ...state, open: false } : { open: true, tab: 'home' };
     case 'close':
       return { ...state, open: false };
     case 'show':
@@ -117,6 +122,10 @@ export interface MenuSettings {
 
 /** How to build the menu. */
 export interface MenuOptions {
+  progress: MissionProgress;
+  onOuting?: (kind: import('../missions/bayOutings').BayOuting) => void;
+  hasVenue(nr: number): boolean;
+  map: { page: HTMLElement; refresh(): void };
   /** Address of credits.json. */
   creditsUrl: string;
   /** The complete attribution line of the map data. */
@@ -131,6 +140,7 @@ export interface MenuOptions {
 /** The menu of the running game. */
 export interface Menu {
   readonly state: MenuState;
+  enterInterior(entrance: InteriorEntrance): void;
   dispatch(action: MenuAction): void;
   dispose(): void;
 }
@@ -184,13 +194,16 @@ function controlsPage(): HTMLElement {
  * Games page: every game with its how-to card to read again (a row opens it inline), the
  * switch for the cards and "Show all again". Reading a card here never marks it seen.
  */
-function gamesPage(onGuide?: (id: HowtoId) => void): { page: HTMLElement; refresh: () => void } {
+function gamesPage(container: HTMLElement, onGuide?: (id: HowtoId) => void): { page: HTMLElement; refresh: () => void } {
   const page = el('div', 'menu-page');
   page.append(el('p', 'menu-row-note', HOWTO_UI.gamesLead));
   const list = el('div', 'games-list');
-  list.append(createLevada());
+  list.append(createLevada((replay) => {
+    if (replay || howtoNeeded('levada')) openHowtoCard('levada', { container, reopen: replay });
+  }));
   const stops = new Map<HTMLDetailsElement, () => void>();
   for (const id of HOWTO_IDS) {
+    if (id === 'levada') continue;
     const entry = HOWTO[id];
     const item = el('details', 'games-item');
     item.dataset.game = id;
@@ -452,48 +465,58 @@ export function createMenu(container: HTMLElement, options: MenuOptions): Menu {
   const panel = el('div', 'menu-panel');
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-modal', 'true');
-  panel.setAttribute('aria-label', 'Game menu');
+  panel.setAttribute('aria-label', 'SicherPhone');
 
   const head = el('div', 'menu-head');
   const paused = el('span', 'menu-sub', 'Paused');
   paused.prepend(icon('pause', { size: 's', lead: true }));
-  head.append(el('h2', 'menu-title', 'SEC Simulator'), paused);
+  head.append(el('h2', 'menu-title', 'SicherPhone'), paused);
 
   const tabs = el('div', 'menu-tabs');
-  tabs.setAttribute('role', 'tablist');
+  tabs.setAttribute('aria-label', 'Phone apps');
   const body = el('div', 'menu-body');
 
   const settings = settingsPage(options.settings);
-  const games = gamesPage(options.onGuide);
+  const games = gamesPage(container, options.onGuide);
+  const missions = createMissions(options.progress, week => {
+    options.progress.track(week);
+    dispatch({ type: 'close' });
+  }, options.hasVenue, options.onOuting ? kind => {
+    dispatch({type:'close'});
+    options.onOuting?.(kind);
+  } : undefined, () => refreshPhone());
   const credits = createCreditsBody(options.creditsUrl);
   const creditsPage = el('div', 'menu-page');
   const attribution = el('p', 'menu-attribution');
   attribution.append(...linkedText(options.attribution));
   creditsPage.append(el('h3', '', 'Map data attribution'), attribution, credits.element);
   const pages: Record<MenuTab, HTMLElement> = {
+    home: tabs,
+    map: options.map.page,
+    missions: missions.page,
     controls: controlsPage(),
     games: games.page,
     settings: settings.page,
     credits: creditsPage,
   };
-  const tabButtons = MENU_TABS.map(({ id, label, icon: lead }) => {
+  MENU_TABS.forEach(({ id, label, icon: lead }) => {
     const node = button(label, 'menu-tab', lead);
-    node.setAttribute('role', 'tab');
     node.dataset.tab = id;
     node.addEventListener('click', () => dispatch({ type: 'show', tab: id }));
     tabs.append(node);
-    pages[id].setAttribute('role', 'tabpanel');
     pages[id].dataset.page = id;
     body.append(pages[id]);
-    return { id, node };
   });
 
   const foot = el('div', 'menu-foot');
-  const resume = button(`Resume (${UI_KEYS.menuLabel})`, 'ui-button is-primary', 'resume');
+  const home = button('Apps', 'ui-button', 'stack');
+  home.addEventListener('click', () => dispatch({ type: 'show', tab: 'home' }));
+  const resume = button(`Put away (${UI_KEYS.menuLabel})`, 'ui-button is-primary', 'resume');
   resume.addEventListener('click', () => dispatch({ type: 'close' }));
-  foot.append(el('span', '', 'Progress is saved in this browser.'), resume);
+  foot.append(home, resume);
 
-  panel.append(head, tabs, body, foot);
+  body.prepend(tabs);
+  panel.append(head, body, foot);
   root.append(panel);
   container.append(root);
   // A click on the dimmed island closes the menu; clicks inside the panel stay there.
@@ -501,15 +524,28 @@ export function createMenu(container: HTMLElement, options: MenuOptions): Menu {
     if (event.target === root) dispatch({ type: 'close' });
   });
 
-  let state: MenuState = { open: false, tab: 'controls' };
+  let state: MenuState = { open: false, tab: 'home' };
+  function refreshPhone() {
+    const replacement = options.progress.hasReplacementPhone;
+    const name = replacement ? 'GrapheneOS' : 'SicherPhone';
+    panel.dataset.phone = replacement ? 'graphene' : 'sicher';
+    panel.setAttribute('aria-label', name);
+    const title = head.querySelector('h2');
+    if (title) title.textContent = name;
+  }
 
   function render(): void {
+    refreshPhone();
+    if (!state.open || state.tab !== 'missions') missions.hide();
     root.hidden = !state.open;
-    for (const { id, node } of tabButtons) {
-      node.setAttribute('aria-selected', String(id === state.tab));
+    tabs.hidden = state.tab !== 'home';
+    home.hidden = state.tab === 'home';
+    for (const { id } of MENU_TABS) {
       pages[id].hidden = id !== state.tab;
     }
     if (!state.open) return;
+    if (state.tab === 'missions') missions.arrive();
+    if (state.tab === 'map') options.map.refresh();
     if (state.tab === 'credits') credits.load();
     if (state.tab === 'settings') settings.refresh();
     if (state.tab === 'games') games.refresh();
@@ -523,6 +559,10 @@ export function createMenu(container: HTMLElement, options: MenuOptions): Menu {
     state = next;
     render();
     if (turned) body.scrollTop = 0;
+    if (state.open && (turned || toggled)) {
+      const target = pages[state.tab].querySelector<HTMLElement>('button, select, summary, a[href]');
+      (target ?? home).focus({ preventScroll: true });
+    }
     if (!toggled) return;
     if (state.open) {
       if (document.pointerLockElement) document.exitPointerLock();
@@ -538,8 +578,13 @@ export function createMenu(container: HTMLElement, options: MenuOptions): Menu {
     get state(): MenuState {
       return state;
     },
+    enterInterior(entrance) {
+      dispatch({type: 'show', tab: 'missions'});
+      missions.enter(entrance, () => dispatch({type: 'close'}));
+    },
     dispatch,
     dispose(): void {
+      missions.hide();
       root.remove();
     },
   };

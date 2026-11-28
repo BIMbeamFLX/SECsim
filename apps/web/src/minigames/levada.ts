@@ -11,7 +11,7 @@ export function pour(levels: Terraces, gate: 0 | 1): Terraces {
 }
 
 /** Replayable W1 phone exercise, hosted in the Games tab while the island is paused. */
-export function createLevada(): HTMLDetailsElement {
+export function createLevada(showGuide: (replay: boolean) => void, onComplete?: () => void): HTMLDetailsElement {
   const game = document.createElement('details');
   game.className = 'games-item levada';
   const title = document.createElement('summary');
@@ -60,9 +60,16 @@ export function createLevada(): HTMLDetailsElement {
       meters[i].style.setProperty('--fill', `${amount / 3 * 100}%`);
     });
     gates.forEach((button) => { button.disabled = done; });
+    if (done) onComplete?.();
     status.textContent = done ? 'Coffee watered. The bank is still on hold.' : message;
   }
-  body.append(goal, beds, ...gates, reset, status);
+  const help = document.createElement('button');
+  help.type = 'button';
+  help.className = 'ui-button';
+  help.textContent = 'How to play';
+  help.onclick = () => showGuide(true);
+  game.addEventListener('toggle', () => { if (game.open) showGuide(false); });
+  body.append(goal, beds, ...gates, reset, status, help);
   game.append(title, body);
   draw('The spring is full.');
   return game;

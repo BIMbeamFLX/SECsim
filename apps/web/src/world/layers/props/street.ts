@@ -191,6 +191,7 @@ export interface StreetInput {
   seed: number;
   /** Items placed before (lamps, benches, cafe sets): the street props keep clear of them. */
   taken?: ScatterItems;
+  reserved?: (x: number, z: number, radius: number) => boolean;
   /** Ponds, pools and river beds, and the centre lines of streams: nothing stands in them. */
   water?: readonly FeatureWater[];
   waterways?: readonly FeatureWaterway[];
@@ -366,6 +367,7 @@ export function placeStreetProps(input: StreetInput): StreetPlacement {
   function put(draft: Draft, mask = Occ.Building | Occ.Road): boolean {
     if (!allowed(draft.model)) return false;
     const r = CLEAR[draft.model];
+    if (input.reserved?.(draft.x, draft.z, r)) return false;
     if (draft.y === undefined && !ground(draft.x, draft.z, mask, r)) return false;
     if (!room(draft.x, draft.z, r)) return false;
     drafts.push(draft);

@@ -79,7 +79,7 @@ import {
   KIOSK_END_S,
   shotAt,
 } from './arrival/script';
-import { type Figure, loadCastFigure } from './office/figure';
+import { type Figure, loadCastFigure, loadFigure } from './office/figure';
 
 export { ARRIVAL_END_S, ARRIVAL_PLAYABLE_S, ARRIVAL_SHOTS, ARRIVAL_WORLD_S };
 
@@ -506,7 +506,7 @@ export function createArrivalScene(options: ArrivalSceneOptions = {}): ArrivalSc
       if (disposed) people.dispose();
       else bystanders = people;
     }),
-    optional(loadCastFigure(baseUrl, CAST.market_woman, 'stand', 1)).then((figure) => {
+    optional(loadFigure(import.meta.env.BASE_URL, 'models/story/graca.glb', 1.61, 'stand')).then((figure) => {
       graca = figure ? keepFigure(figure) : null;
     }),
     ...TOURISTS.map((_, i) =>
