@@ -172,7 +172,14 @@
 .mg-layer .mg-world-frame {
   inset: var(--ui-edge, 14px);
   border-radius: var(--ui-radius, 10px);
-  box-shadow: 0 0 0 1.5px rgb(247 147 26 / 70%);
+  border: 1px solid var(--ui-copper);
+  background:
+    linear-gradient(var(--ui-orange), var(--ui-orange)) left top / 24px 2px,
+    linear-gradient(var(--ui-orange), var(--ui-orange)) left top / 2px 24px,
+    linear-gradient(var(--ui-orange), var(--ui-orange)) right bottom / 24px 2px,
+    linear-gradient(var(--ui-orange), var(--ui-orange)) right bottom / 2px 24px;
+  background-repeat: no-repeat;
+  box-shadow: none;
   animation: none;
 }
 

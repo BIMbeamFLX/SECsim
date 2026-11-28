@@ -17,10 +17,11 @@ import { howtoBody, howtoNeeded, openHowtoCard, readHowto, writeHowto } from './
 import { HOWTO, HOWTO_IDS, HOWTO_UI, type HowtoId } from './howto.data';
 import { resetHowto, setHowtoOn } from './howto-state';
 import { icon, type IconName } from './icons';
+import { phoneAppIcon, type PhoneAppId } from './phoneAppIcons';
 import { KEY_ICONS, keyCaps } from './keycaps';
 
 /** Pages of the menu. */
-export type MenuTab = 'avatar' | 'home' | 'missions' | 'map' | 'controls' | 'games' | 'settings' | 'credits';
+export type MenuTab = 'avatar' | 'home' | PhoneAppId;
 
 /** Whether the menu is open and which page it shows. */
 export interface MenuState {
@@ -36,13 +37,13 @@ export type MenuAction =
   /** The credits key: open on Credits, or close if Credits already shows. */
   | { type: 'credits' };
 
-export const MENU_TABS: readonly { id: MenuTab; label: string; icon: IconName }[] = [
-  { id: 'map', label: 'wepeace Map', icon: 'found' },
-  { id: 'missions', label: 'Missions', icon: 'goal' },
-  { id: 'controls', label: 'Controls', icon: 'controls' },
-  { id: 'games', label: 'Games', icon: 'spark' },
-  { id: 'settings', label: 'Settings', icon: 'settings' },
-  { id: 'credits', label: 'Credits & data sources', icon: 'credits' },
+export const MENU_TABS: readonly { id: PhoneAppId; label: string }[] = [
+  { id: 'map', label: 'wepeace Map' },
+  { id: 'missions', label: 'Missions' },
+  { id: 'controls', label: 'Controls' },
+  { id: 'games', label: 'Games' },
+  { id: 'settings', label: 'Settings' },
+  { id: 'credits', label: 'Credits & data sources' },
 ];
 
 /** True for the name of a menu page. */
@@ -502,9 +503,15 @@ export function createMenu(container: HTMLElement, options: MenuOptions): Menu {
     settings: settings.page,
     credits: creditsPage,
   };
-  MENU_TABS.forEach(({ id, label, icon: lead }) => {
-    const node = button(label, 'menu-tab', lead);
+  MENU_TABS.forEach(({ id, label }) => {
+    const node = button(label, 'menu-tab');
+    node.insertAdjacentHTML('afterbegin', phoneAppIcon(id));
     node.dataset.tab = id;
+    // Touch browsers may defer :active until the synthetic click, after the app opens.
+    node.addEventListener('pointerdown', (event) => {
+      if (event.pointerType !== 'mouse') node.toggleAttribute('data-pressed', true);
+    });
+    node.addEventListener('lostpointercapture', () => node.removeAttribute('data-pressed'));
     node.addEventListener('click', () => dispatch({ type: 'show', tab: id }));
     tabs.append(node);
     pages[id].dataset.page = id;

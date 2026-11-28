@@ -12,7 +12,7 @@
   position: absolute;
   z-index: 1;
   inset: 0;
-  background: radial-gradient(ellipse at 50% 55%, rgb(8 14 24 / 80%), rgb(8 14 24 / 96%));
+  background: #292922 url('./pingpong/courtyard.svg') center / cover no-repeat;
   pointer-events: auto;
   user-select: none;
   cursor: none;
@@ -39,12 +39,12 @@
 .pp-board {
   position: absolute;
   top: 14px;
-  left: 50%;
-  padding: 6px 16px;
-  transform: translateX(-50%);
+  left: max(14px, env(safe-area-inset-left));
+  padding: 6px 12px;
+  border-left: 3px solid var(--ui-orange);
   border-radius: 8px;
-  background: rgb(8 14 24 / 70%);
-  text-align: center;
+  background: var(--ui-ink);
+  text-align: left;
   font-variant-numeric: tabular-nums;
 }
 
@@ -101,7 +101,7 @@
   padding: 6px 14px;
   border: 1px solid rgb(242 244 247 / 45%);
   border-radius: 6px;
-  background: rgb(8 14 24 / 70%);
+  background: var(--ui-ink);
   color: inherit;
   font: inherit;
   cursor: pointer;

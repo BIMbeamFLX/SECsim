@@ -3,6 +3,13 @@ import { howtoNeeded, openHowtoCard } from '../ui/howto';
 import { bankShot, BUOYS, CARD_HAND, CREW_HASH, liveBuoy, openParcel, PRINT_PRICES } from './rules';
 import { readStored, writeStored } from '../collectibles/store';
 
+import levadaPlate from './plates/levada.svg?raw';
+import lidoPlate from './plates/lido.svg?raw';
+import bankPlate from './plates/bank.svg?raw';
+import poolPlate from './plates/pool.svg?raw';
+import harbourPlate from './plates/harbour.svg?raw';
+import parcelPlate from './plates/parcel.svg?raw';
+
 export function node<K extends keyof HTMLElementTagNameMap>(tag: K, text = '') {
   const element = document.createElement(tag);
   element.textContent = text;
@@ -24,12 +31,35 @@ interface Stage {
   finish(): void;
 }
 
+function plate(art: string, stage?: string, label?: string) {
+  const frame = node('div');
+  frame.className = 'mission-plate';
+  frame.innerHTML = art;
+  if (stage) {
+    for (const scene of frame.querySelectorAll<SVGGElement>('[data-stage]')) {
+      if (scene.dataset.stage !== stage) scene.remove();
+    }
+  }
+  if (label) frame.querySelector('svg')!.setAttribute('aria-label',label);
+  return frame;
+}
+
 function water({ field, finish }: Stage) {
   const game = createLevada((replay) => {
     const container = field.closest<HTMLElement>('.menu-root')?.parentElement;
     if (container && (replay || howtoNeeded('levada')))
       openHowtoCard('levada', { container, reopen: replay });
   }, finish);
+  const section = plate(levadaPlate);
+  const beds = game.querySelector('.levada-beds')!;
+  beds.before(section);
+  const labels = [...beds.querySelectorAll('strong')];
+  const reservoirs = [...section.querySelectorAll<SVGRectElement>('[data-water]')];
+  const showWater = () => reservoirs.forEach((water,i) => {
+    water.style.transform = `scaleY(${Number(labels[i].textContent)/3})`;
+  });
+  showWater();
+  game.addEventListener('click',showWater);
   field.append(game);
   game.open = true;
 }
@@ -37,11 +67,9 @@ function water({ field, finish }: Stage) {
 function relay({ field, controls, tell, finish }: Stage) {
   // Play the final return of the match. The operator camps one side of the table.
   const title = node('strong', 'Match point · Lido');
-  const table = node('div');
-  table.innerHTML =
-    '<svg viewBox="0 0 300 120" role="img" aria-label="Table seen from above. The operator guards the right side."><rect x="30" y="7" width="240" height="106" rx="3" fill="#285a57" stroke="#e5e3d9" stroke-width="2"/><path d="M150 8v104 M30 60h240" stroke="#e5e3d9"/><path d="M26 60h248" stroke="#222c30" stroke-width="3"/><rect x="203" y="8" width="37" height="8" rx="4" fill="#e6d6a2"/><rect x="131" y="106" width="38" height="8" rx="4" fill="#b66958"/><circle cx="160" cy="99" r="4" fill="#fff"/></svg>';
+  const table = plate(lidoPlate);
   field.append(title, table);
-  const ball = table.querySelector('circle')!;
+  const ball = table.querySelector<SVGCircleElement>('[data-ball]')!;
   function returnBall(left: boolean) {
     const x = left ? 69 : 217;
     const y = left ? 18 : 88;
@@ -133,6 +161,7 @@ export function cards({ field, controls, tell, finish }: Stage) {
       tile.setAttribute('aria-pressed', String(selected.has(i)));
       draw();
     });
+    tile.dataset.pips = String(value);
     tile.setAttribute('aria-label', `Card ${i + 1}: ${value} pips`);
     tile.setAttribute('aria-pressed', 'false');
     hand.append(tile);
@@ -196,7 +225,10 @@ function bankRun({ field, controls, tell, finish }: Stage) {
   ];
   function draw() {
     const desk = desks[step];
-    field.replaceChildren(node('strong', desk.title), node('p', desk.paper));
+    const receipt = node('p', desk.paper);
+    receipt.className = 'mission-slip';
+    const views = ['statement','barber','payout'];
+    field.replaceChildren(node('strong', desk.title),plate(bankPlate,views[step],desk.paper),receipt);
     tell(desk.brief);
     controls.replaceChildren(
       ...desk.options.map((label, i) =>
@@ -221,7 +253,7 @@ function bankRun({ field, controls, tell, finish }: Stage) {
     draw();
     return;
   }
-  field.replaceChildren(node('blockquote', 'Danke für Ihre Spende an die Stabilität.'));
+  field.replaceChildren(plate(bankPlate,'atm','ATM dispensing an empty withdrawal slip.'),node('blockquote', 'Danke für Ihre Spende an die Stabilität.'));
   tell('Leider kein Bargeld verfügbar');
   const plan = button('Plan the withdrawal', draw);
   plan.disabled = true;
@@ -243,10 +275,9 @@ function pool({ field, controls, tell, finish }: Stage) {
   angle.value = '50';
   angle.setAttribute('aria-label', 'Cue slope');
   label.append(setting, angle);
-  field.innerHTML =
-    '<svg viewBox="0 0 300 120" role="img" aria-label="Pool table, cue ball at left, receiver midway along right cushion"><rect x="4" y="4" width="292" height="112" rx="7" fill="#195145" stroke="#876f50" stroke-width="8"/><path d="M288 47v18" stroke="#ffde78" stroke-width="7"/><polyline fill="none" stroke="#d7d1af" stroke-dasharray="3 4"/><circle cx="12" cy="70" r="5" fill="#fff"/></svg>';
-  const path = field.querySelector('polyline')!,
-    ball = field.querySelector('circle')!;
+  field.replaceChildren(plate(poolPlate));
+  const path = field.querySelector<SVGPolylineElement>('[data-line]')!,
+    ball = field.querySelector<SVGCircleElement>('[data-ball]')!;
   const aim = () => {
     const shot = bankShot(Number(angle.value));
     path.setAttribute('points', shot.points.map((p) => p.join(',')).join(' '));
@@ -304,19 +335,10 @@ function unplug({ field, controls, tell, finish }: Stage) {
   let aimed = 0;
   const counter = node('strong'),
     lanes = node('div');
-  const bay = node('div');
-  bay.innerHTML =
-    '<svg viewBox="0 0 300 105" role="img" aria-label="Deck hose aimed across the water"><rect width="300" height="105" rx="8" fill="#163d50"/><path d="M0 94H300M0 83H300" stroke="#417881" stroke-dasharray="18 7"/><g fill="#b9e4ce"></g><path d="M122 88h56l-9 10h-38z" fill="#d7b189"/><path class="mission-stream" fill="none" stroke="#d2f7ff" stroke-width="4"/></svg>';
-  const markers = bay.querySelector('g')!;
-  const stream = bay.querySelector('.mission-stream')!;
+  const bay = plate(harbourPlate);
+  const markers = bay.querySelector('[data-markers]')!;
+  const stream = bay.querySelector<SVGPathElement>('.mission-stream')!;
   const markerX = [48, 148, 250];
-  markerX.forEach((x, i) => {
-    const buoy = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-    buoy.setAttribute('cx', String(x));
-    buoy.setAttribute('cy', String(48 - 10 * i));
-    buoy.setAttribute('r', '6');
-    markers.append(buoy);
-  });
   lanes.className = 'mission-buoys';
   const targets = BUOYS.map((name, index) => {
     const buoy = button(name, () => {
@@ -329,9 +351,13 @@ function unplug({ field, controls, tell, finish }: Stage) {
   function draw() {
     counter.textContent = `Ship acknowledgements: ${deliveries} / 3`;
     targets.forEach((target, i) => {
-      target.textContent = `${BUOYS[i]} · ${liveBuoy(deliveries, i) ? 'live' : 'offline'}`;
+      const status = liveBuoy(deliveries,i) ? 'live' : 'offline';
+      target.replaceChildren(node('span', BUOYS[i]),node('small',status));
+      target.setAttribute('aria-label',`${BUOYS[i]} · ${status}`);
       target.setAttribute('aria-pressed', String(i === aimed));
-      markers.children[i].setAttribute('fill', liveBuoy(deliveries, i) ? '#a8e7c6' : '#788386');
+      const light = markers.children[i];
+      light.setAttribute('data-live', String(liveBuoy(deliveries,i)));
+      light.setAttribute('data-aimed', String(i === aimed));
     });
     stream.setAttribute(
       'd',
@@ -366,6 +392,7 @@ function unplug({ field, controls, tell, finish }: Stage) {
 function parcel({ field, controls, tell, finish }: Stage) {
   field.append(
     node('strong', 'Wallet assistant'),
+    plate(parcelPlate,'wallet','The wallet assistant is asking for seed words.'),
     node('p', '“Just your seed phrase, real quick.”'),
   );
   controls.append(
@@ -373,13 +400,15 @@ function parcel({ field, controls, tell, finish }: Stage) {
       tell('This file needs a parcel key. Wallet words stay private.'),
     ),
     button('Refuse request', () => {
-      field.replaceChildren(node('strong', 'Sealed firmware · crew workbench'));
+      field.replaceChildren(node('strong', 'Sealed firmware · crew workbench'),
+        plate(parcelPlate,'sealed','A sealed firmware parcel beside its separate brass key.'));
       const decrypt = button('Use parcel key', async () => {
         decrypt.disabled = true;
         try {
           const hash = await openParcel();
           field.replaceChildren(
             node('strong', 'Shadrach’s signed copy'),
+            plate(parcelPlate,'proof','A signed paper copy beside the firmware board.'),
             node('code', CREW_HASH),
             node('p', 'Pick the file whose complete fingerprint matches.'),
           );

@@ -1,12 +1,14 @@
 /*
  * UI tokens: one palette, one font scale and one panel look for the HUD, the menu, the shelf
- * and every prompt. Ink-dark panels with a paper line and Bitcoin orange as the only accent,
- * after the intro comic.
+ * and every prompt. Basalt cases and copper rules frame paper text. Orange marks action;
+ * the mesh receiver uses phosphor for live signals.
  */
 :root {
-  --ui-ink: #0d1017;
-  --ui-panel: rgb(13 16 23 / 80%);
-  --ui-panel-solid: #121722;
+  --ui-ink: #171816;
+  --ui-copper: #bd8459;
+  --ui-phosphor: #84e8a6;
+  --ui-panel: rgb(27 28 25 / 90%);
+  --ui-panel-solid: #20211e;
   --ui-raised: rgb(244 236 219 / 8%);
   --ui-line: rgb(244 236 219 / 24%);
   --ui-paper: #f4ecdb;
@@ -16,8 +18,8 @@
   --ui-orange-soft: rgb(247 147 26 / 16%);
   --ui-link: #9fc5ff;
   --ui-warn: #ffd27a;
-  --ui-radius: 10px;
-  --ui-radius-s: 6px;
+  --ui-radius: 6px;
+  --ui-radius-s: 4px;
   --ui-gap: 8px;
   --ui-edge: 14px;
   --ui-shadow: 0 2px 0 rgb(0 0 0 / 55%), 0 10px 26px rgb(0 0 0 / 30%);

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="16" viewBox="0 0 72 16" fill="none" stroke="#785b42" stroke-width=".8">
+  <defs>
+    <path id="wave" d="M-36 8Q-27 -4 -18 8T0 8T18 8T36 8T54 8T72 8T90 8T108 8"/>
+  </defs>
+  <use href="#wave"/><use href="#wave" x="4"/><use href="#wave" x="8"/>
+  <use href="#wave" x="12"/><path d="M0 1h72M0 15h72" stroke-width=".65"/>
+</svg>

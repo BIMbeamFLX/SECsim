@@ -39,9 +39,11 @@ export function createTableProjection(width: number, height: number): TableProje
   const span = CAMERA_UP_M * (inv(FIT_NEAR_Y) - inv(FIT_FAR_Y));
   const focal = ((FIT_NEAR_SHARE - FIT_FAR_SHARE) * height) / span;
   // The view must not be wider than the canvas either.
-  const widthFocal = (width * 0.62) / ((RULES.reachM + 0.3) * 2 * inv(FIT_NEAR_Y));
+  const widthFocal = (width * .96) / ((RULES.reachM + RULES.paddleHalfM) * 2 * inv(-RULES.paddleLineM));
   const f = Math.min(focal, widthFocal);
-  const horizon = FIT_NEAR_SHARE * height - CAMERA_UP_M * f * inv(FIT_NEAR_Y);
+  // Centre the fitted playfield even when a tall phone limits it by width.
+  const centreY = height * (FIT_NEAR_SHARE + FIT_FAR_SHARE) / 2;
+  const horizon = centreY - CAMERA_UP_M * f * (inv(FIT_NEAR_Y) + inv(FIT_FAR_Y)) / 2;
   const cx = width / 2;
   return {
     width,

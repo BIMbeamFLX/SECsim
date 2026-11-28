@@ -40,3 +40,21 @@ register the identity, its body and its matching illustration together.
 Keep dialogue and approval markers in their original story files. Give fictional portrayals
 their own recurring design when a real likeness is pending. The simulated photo receipts and
 relay belong to the game.
+
+## The field ledger
+
+SECsim's screens are instruments carried through Funchal. Use dark basalt for the case,
+warm paper for the information and copper for etched edges. In a phone icon, keep the
+identifying object clear at 32 pixels. The map folds, the paddle strikes and the radio receives.
+Use orange for the player's current choice and phosphor green for live network activity.
+Keep Nostr violet with Nostr content.
+
+Express the Austrian economics influence through choices the player can see. The bank receipt
+shows the amount, each fee and the total in one aligned column. A stock of antennas can run
+out. A working link changes which places receive traffic. Make those differences visible
+using the simulated quantities. Keep character dialogue and authored prices in their source files.
+
+Build motion around an event. A stroke follows contact, a receipt feeds out once, and the
+mesh receiver clocks the prefix of the message it just received. Keep a readable resting
+state, and respect reduced motion for interface transitions. Keep portrait crops specific to
+the original face, mask or chassis. The crop recipe lives in tools/assets/participant_portraits.py.

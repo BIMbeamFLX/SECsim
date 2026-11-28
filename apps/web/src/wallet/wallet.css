@@ -176,3 +176,23 @@
   color: var(--ui-dim);
   font-size: var(--ui-fs-xs);
 }
+
+.wallet-receipt {
+  border-inline: 1px solid #8b8478;
+  background: url('./receipt-engraving.svg') repeat-x left 6px / 72px 12px, #d9d6cf;
+  padding-top: 23px;
+}
+.wallet-row { align-items: baseline; }
+.wallet-amount {
+  padding-left: .7em;
+  border-left: 1px solid #aaa296;
+  font-variant-numeric: tabular-nums;
+}
+.wallet-row.is-total { border-top: 3px double #746f68; }
+@media (prefers-reduced-motion: no-preference) {
+  .wallet-receipt { animation: wallet-print .26s ease-out both; }
+  @keyframes wallet-print {
+    from { clip-path: inset(0 0 85%); }
+    to { clip-path: inset(0); }
+  }
+}

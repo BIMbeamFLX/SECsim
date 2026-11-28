@@ -276,7 +276,8 @@
 .menu-panel {
   width: min(410px, 96vw); height: min(730px, 94dvh);
   grid-template-rows: auto minmax(0, 1fr) auto;
-  border: 5px solid #bc9860; border-radius: 32px;
+  grid-template-columns: minmax(0, 1fr);
+  border: 4px solid #a47b58; border-radius: 30px;
   box-shadow: inset 0 0 0 2px #16171e, 0 0 0 2px #463729, 0 24px 65px #080912aa;
 }
 .menu-root:not([hidden]) .menu-panel { animation: phone-lift 200ms ease-out; }
@@ -287,9 +288,71 @@
 .menu-head { align-items: center; justify-content: space-between; padding: 20px 20px 12px; border-bottom: 1px solid var(--ui-line); }
 .menu-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 0; border: 0; }
 .menu-tabs[hidden], .menu-foot button[hidden] { display: none; }
-.menu-tab { display: grid; place-content: center; justify-items: center; gap: 8px; min-height: 88px; padding: 8px; border: 1px solid var(--ui-line); border-radius: 16px; background: var(--ui-raised); color: var(--ui-text); }
-.menu-tab svg { width: 25px; height: 25px; color: var(--ui-orange); }
-.menu-tab:focus-visible { outline: 2px solid var(--ui-orange); }
+.menu-panel:has(.menu-tabs:not([hidden])) .menu-body {
+  background:
+    linear-gradient(90deg, transparent 12px, #b88d611c 12px 13px, transparent 13px),
+    repeating-linear-gradient(0deg, transparent 0 25px, #d8bf9110 25px 26px),
+    #191c1e;
+}
+.menu-tab {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 7px;
+  min-height: 96px;
+  margin: 0;
+  padding: 9px;
+  border: 1px solid #675647;
+  border-radius: 6px;
+  background: linear-gradient(155deg, #343330, #252627);
+  box-shadow: inset 0 1px #ddc49b20, 0 2px 1px #101110;
+  color: #fff3da;
+  font-weight: 600;
+}
+.phone-app-icon {
+  width: 38px;
+  height: 38px;
+  color: inherit;
+  pointer-events: none;
+}
+.phone-app-icon .app-wash { fill: currentColor; fill-opacity: .12; stroke: currentColor; }
+.phone-app-icon .app-dot { fill: #d1a57d; stroke: none; }
+.phone-app-icon .app-detail { stroke: #d1a57d; stroke-width: 2.8; }
+.menu-tab:is(:hover, :active, :focus-visible) {
+  color: var(--ui-orange);
+  border-color: currentColor;
+}
+.menu-tab:is(:hover, :active, :focus-visible) .app-detail { stroke: currentColor; }
+.menu-tab:is(:hover, :active, :focus-visible) .app-dot { fill: currentColor; }
+.menu-tab:focus-visible { outline: 2px solid var(--ui-orange); outline-offset: 2px; }
+.phone-app-icon .app-knob { fill: #343330; }
+@media (prefers-reduced-motion: no-preference) {
+  .menu-tab:is(:focus-visible, :active, [data-pressed]) .app-trace {
+    stroke-dasharray: 1;
+    animation: app-route-ink 260ms ease-out;
+  }
+  .menu-tab:is(:focus-visible, :active, [data-pressed]) .app-plunger {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: app-button-press 210ms ease-out;
+  }
+  .menu-tab:is(:focus-visible, :active, [data-pressed]) .app-ball { animation: app-paddle-bounce 320ms ease-out; }
+  .menu-tab:is(:focus-visible, :active, [data-pressed]) .app-fader { animation: app-adjust-fader 280ms ease-in-out; }
+  .menu-tab:is(:focus-visible, :active, [data-pressed]) .app-leaf {
+    transform-origin: 20px 20px;
+    animation: app-leaf-through 290ms ease-in-out;
+  }
+}
+@keyframes app-route-ink { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes app-button-press { 40% { transform: scale(.55); } }
+@keyframes app-paddle-bounce { 45% { transform: translate(-4px, -8px); } }
+@keyframes app-adjust-fader { 50% { transform: translateY(-7px); } }
+@keyframes app-leaf-through { 48% { transform: scaleX(.42) skewY(-9deg); } }
+@media (forced-colors: active) {
+  .phone-app-icon .app-dot { fill: currentColor; }
+  .phone-app-icon .app-knob { fill: Canvas; }
+  .phone-app-icon .app-detail { stroke: currentColor; }
+}
 .menu-foot { justify-content: flex-end; }
 .phone-map canvas { display: block; width: 100%; height: auto; border-radius: 10px; margin-top: 10px; }
 .phone-map > div { display: flex; gap: 6px; }
@@ -303,8 +366,7 @@
   border-color: #66676b;
   box-shadow: inset 0 0 0 2px #222328, 0 20px 55px #0c0b12a6;
 }
-.menu-panel[data-phone="graphene"] .menu-title,
-.menu-panel[data-phone="graphene"] .menu-tab svg { color: #c4bad3; }
+.menu-panel[data-phone="graphene"] .menu-title { color: var(--ui-text); }
 .menu-panel:has(.exp-visit, .interior-stage) {
   width: min(1080px, 98vw);
   height: min(920px, 98dvh);
@@ -343,5 +405,7 @@
 @media (width <= 420px) {
   .menu-head:has(.phone-identity:not([hidden])) { gap: 6px; padding-inline: 12px; }
   .menu-head:has(.phone-identity:not([hidden])) .menu-sub { font-size: 0; }
+  .menu-head:has(.phone-identity:not([hidden])) .menu-title { font-size: clamp(17px, 5.6vw, 23px); }
+  .menu-body { padding-inline: 16px; }
   .phone-identity { margin-inline-start: auto; white-space: nowrap; }
 }

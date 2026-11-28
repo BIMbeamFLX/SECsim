@@ -5,6 +5,7 @@ import { COLLECTIBLES } from '../src/collectibles/data';
 import { controlGroups } from '../src/ui/controls';
 import { creditSections, parseCredits } from '../src/ui/credits';
 import { ICON_NAMES, type IconName, iconSource, iconSvg, isIconName } from '../src/ui/icons';
+import { phoneAppIcon } from '../src/ui/phoneAppIcons';
 import { ICON_DATA } from '../src/ui/icons.data';
 import { KEY_ICONS, MENU_TABS } from '../src/ui/menu';
 
@@ -45,13 +46,23 @@ function askedInCode(): Map<string, string> {
 describe('icon registry', () => {
   it('has every icon the interface asks for', () => {
     const asked = askedInCode();
-    for (const tab of MENU_TABS) asked.set(tab.icon, 'MENU_TABS');
     for (const group of controlGroups()) asked.set(group.icon, 'controlGroups');
     for (const name of Object.values(KEY_ICONS)) asked.set(name, 'KEY_ICONS');
     for (const item of COLLECTIBLES) asked.set(item.icon, `collectible ${item.id}`);
     expect(asked.size).toBeGreaterThan(20);
     const missing = [...asked].filter(([name]) => !isIconName(name));
     expect(missing).toEqual([]);
+  });
+
+  it('gives every labelled phone app a distinct decorative mark', () => {
+    const marks = MENU_TABS.map(({ id, label }) => {
+      expect(label.trim()).not.toBe('');
+      const mark = phoneAppIcon(id);
+      expect(mark).toContain('aria-hidden="true" focusable="false"');
+      expect(mark).toContain('viewBox="0 0 40 40"');
+      return mark.slice(mark.indexOf('><') + 1);
+    });
+    expect(new Set(marks).size).toBe(MENU_TABS.length);
   });
 
   it('carries no icon nobody asks for', () => {

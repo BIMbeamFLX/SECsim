@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 108" role="img" aria-label="Bank counter paperwork.">
+  <defs>
+    <pattern id="bank-hatch" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M-1 1l2-2m-2 7 7-7m-2 7 2-2" fill="none" stroke="#243033" opacity=".36" stroke-width=".65"/></pattern>
+  </defs>
+  <rect width="340" height="108" rx="4" fill="#e9dec4"/>
+<path d="M3 90h334M10 94h318" fill="none" stroke="#8d816a"/>
+<g data-stage="atm">
+ <path d="M62 9h216v80H62z" fill="#55615b" stroke="#313a37" stroke-width="2"/>
+ <path d="M65 12h210v74H65z" fill="url(#bank-hatch)"/>
+ <path d="M84 22h99v47H84z" fill="#293f40" stroke="#d6c9a7"/><path d="M95 36h63m-63 7h43" stroke="#aab7a0" stroke-width="2"/>
+ <path d="M199 23h55v8h-55z" fill="#303833"/><path d="M205 28h41v41l-4-2-3 3-4-2-4 2-4-2-4 2-4-2-4 2-4-2-4 1z" fill="#f1e6cc"/>
+ <path d="M211 37h28m-28 6h17m-17 9h26m-26 4h22" stroke="#827760" stroke-width="1.2"/>
+ <path d="M113 76h49" stroke="#d09159" stroke-width="3"/>
+</g>
+<g data-stage="statement">
+ <path d="m87 28 95-15 14 66-95 16z" fill="#c5b79a" stroke="#6c6453"/>
+ <path d="m93 34 39-7m-38 12 26-5m-23 23 19-3m-18 9 28-5" stroke="#8d7f63"/>
+ <path d="M137 15h99v75h-99z" fill="#c7b99a"/>
+ <path d="M133 12h99v75h-99z" fill="#f6ecd2" stroke="#514e40" stroke-width="1.4"/>
+ <path d="M137 16h91v67h-91z" fill="none" stroke="#b9aa88" stroke-width=".8"/>
+ <path d="M207 21h15v10h-15z" fill="url(#bank-hatch)" stroke="#91866a" stroke-width=".7"/>
+ <path d="M144 23h52m-52 7h31m-31 9h78m-74 0v36m47-36v36m-52-29h78m-78 8h78m-78 8h78m-78 8h78" fill="none" stroke="#9b917a"/>
+ <path d="m151 77 6-5 1 5 6-5 1 4 13-4" fill="none" stroke="#4f5950"/>
+ <g transform="rotate(-13 220 71)" stroke="#b3683d" fill="none"><rect x="199" y="63" width="42" height="16" rx="1" stroke-width="2"/><path d="M205 71h9l3 3 5-7h11" stroke-width="1.4"/></g>
+</g>
+<g data-stage="barber">
+ <path d="m166 18 66 6-6 62-68-8z" fill="#f8ebce" stroke="#716650"/>
+ <path d="m175 29 43 4m-44 5 33 3m-34 9 44 4m-45 5 29 3" stroke="#a49779"/>
+ <g fill="none" stroke="#424b47" stroke-width="2.6"><ellipse cx="112" cy="67" rx="8" ry="13" transform="rotate(-23 112 67)"/><ellipse cx="135" cy="66" rx="8" ry="13" transform="rotate(22 135 66)"/><path d="m116 56 31-41-23 38-10 9m18-7-31-40 22 37 10 11"/></g>
+ <circle cx="124" cy="48" r="2.8" fill="#bd7c48"/>
+</g>
+<g data-stage="payout">
+ <path d="m70 40 98-17 9 53-98 17z" fill="#bda98a" stroke="#5d5848"/><path d="m70 40 55 19 43-36" fill="none" stroke="#6b624d"/>
+ <path d="m79 43 75-14m-72 47 36-6" stroke="#a99472" stroke-width=".8"/>
+ <path d="M146 36h117v52H146z" fill="#b9a684"/>
+ <path d="M143 33h118v53H143z" fill="#e3c99d" stroke="#5d5848" stroke-width="1.5"/>
+ <path d="m143 33 60 34 58-34m-118 53 40-29m78 29-38-29" fill="none" stroke="#847459" stroke-width="1.2"/>
+ <path d="m147 37 56 33 54-32m-109 43 32-22m74 22-28-21" fill="none" stroke="#9a8664" stroke-dasharray="2 2" stroke-width=".7"/>
+ <circle cx="203" cy="64" r="9" fill="#ae683c"/><path d="m199 64 3 3 6-7" fill="none" stroke="#f0d6ad" stroke-width="1.6"/>
+</g>
+</svg>

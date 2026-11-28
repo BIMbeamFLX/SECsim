@@ -152,6 +152,22 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+/** One column per UTF-8 byte. The high bit is at the top of the receiver display. */
+function packetTrace(text: string): HTMLSpanElement {
+  const trace = el('span', 'mesh-packet-trace');
+  trace.setAttribute('aria-hidden', 'true');
+  for (const [index, byte] of new TextEncoder().encode(text).slice(0, 12).entries()) {
+    const column = el('span', '', trace);
+    column.style.setProperty('--clock', index + '');
+    for (let bit = 7; bit >= 0; bit--) {
+      const pixel = el('i', '', column);
+      if (byte & (1 << bit)) pixel.className = 'on';
+    }
+    el('b', '', column, byte.toString(16).padStart(2, '0').toUpperCase());
+  }
+  return trace;
+}
+
 /** Build the mesh HUD inside the game's HUD container. */
 export function createMeshHud(
   container: HTMLElement,
@@ -182,11 +198,13 @@ export function createMeshHud(
   const lines: { node: HTMLElement; age: number }[] = [];
   const log: string[] = [];
   let lastChip = '';
+  let lastPacket = '';
 
   function renderCard(model: CardModel): void {
     card.replaceChildren();
     const hole = LINES.hole[model.holeId];
-    el('div', 'mesh-card-kicker', card, LINES.card.kicker);
+    const channel = el('div', 'mesh-card-kicker', card, LINES.card.kicker);
+    if (lastPacket) channel.append(packetTrace(lastPacket));
     const title = el('h2', '', card, hole.title);
     title.prepend(icon('tech-meshtastic', { size: 'l', lead: true }));
     el('p', '', card, hole.brief);
@@ -266,6 +284,15 @@ export function createMeshHud(
       log.push(text);
       if (log.length > 40) log.shift();
       const node = el('div', npc ? 'mesh-feed-line is-npc' : 'mesh-feed-line', feedBox, text);
+      if (!npc) {
+        lastPacket = text;
+        node.prepend(packetTrace(text));
+        const channel = card.querySelector('.mesh-card-kicker');
+        if (!card.hidden && channel) {
+          channel.querySelector('.mesh-packet-trace')?.remove();
+          channel.append(packetTrace(text));
+        }
+      }
       lines.push({ node, age: 0 });
       while (lines.length > FEEL.feedLines) lines.shift()?.node.remove();
     },

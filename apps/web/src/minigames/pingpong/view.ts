@@ -4,6 +4,7 @@
  * says; owns no rules.
  */
 import '../minigames.css';
+import pabloFigure from './pablo-forehand.webp?url';
 import { icon } from '../../ui/icons';
 import type { Line } from './commentary';
 import { ballHeight, type Difficulty, DIFFICULTIES, type MatchState, RULES, TABLE } from './logic';
@@ -68,11 +69,6 @@ const COLORS = {
   ball: '#f7931a',
   shadow: 'rgba(0, 0, 0, 0.35)',
   floor: 'rgba(255, 214, 160, 0.16)',
-  // Pablo is a placeholder host without likeness: sand jacket, dark hood, pale blue eyes,
-  // as his stand-in figure in the world.
-  pabloBody: '#8a6a48',
-  pabloHead: '#26231f',
-  pabloEyes: '#9fe6ff',
 } as const;
 
 function element<K extends keyof HTMLElementTagNameMap>(
@@ -117,6 +113,8 @@ export function createPingPongView(container: HTMLElement, handlers: ViewHandler
   const card = element('div', 'pp-card', root);
   card.hidden = true;
   const ctx = canvas.getContext('2d');
+  const opponent = document.createElement('img');
+  opponent.src = pabloFigure;
   let projection: TableProjection = createTableProjection(1, 1);
   let shownScore = '';
 
@@ -248,48 +246,34 @@ export function createPingPongView(container: HTMLElement, handlers: ViewHandler
       ],
       COLORS.net,
     );
+    ctx.strokeStyle = 'rgba(230, 220, 192, .40)';
+    for (let i = 0; i <= 36; i++) {
+      const x = w * (2 * i / 36 - 1);
+      segment([x, 0, 0], [x, 0, TABLE.netM], .002);
+    }
+    for (const height of [.25, .5, .75]) {
+      segment([-w, 0, TABLE.netM * height], [w, 0, TABLE.netM * height], .002);
+    }
     ctx.strokeStyle = COLORS.netTop;
     segment([-w, 0, TABLE.netM], [w, 0, TABLE.netM], 0.012);
   }
 
-  function drawPablo(state: Readonly<MatchState>): void {
-    if (!ctx) return;
-    const y = RULES.paddleLineM + 0.35;
-    const x = state.pablo.x * 0.85;
-    const hip = projection.toScreen(x, y, -0.2);
-    const shoulder = projection.toScreen(x, y, 0.55);
-    const s = shoulder.scale;
-    ctx.fillStyle = COLORS.pabloBody;
-    ctx.beginPath();
-    ctx.moveTo(hip.x - 0.17 * s, hip.y);
-    ctx.lineTo(shoulder.x - 0.22 * s, shoulder.y);
-    ctx.quadraticCurveTo(shoulder.x, shoulder.y - 0.08 * s, shoulder.x + 0.22 * s, shoulder.y);
-    ctx.lineTo(hip.x + 0.17 * s, hip.y);
-    ctx.closePath();
-    ctx.fill();
-    const head = projection.toScreen(x, y, 0.72);
-    ctx.fillStyle = COLORS.pabloHead;
-    ctx.strokeStyle = COLORS.pabloBody;
-    ctx.lineWidth = Math.max(0.012 * s, 1);
-    ctx.beginPath();
-    ctx.arc(head.x, head.y, 0.11 * s, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = COLORS.pabloEyes;
-    for (const side of [-1, 1]) {
-      ctx.beginPath();
-      ctx.arc(head.x + side * 0.04 * s, head.y - 0.01 * s, 0.016 * s, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    // Arm towards his paddle.
-    const paddle = projection.toScreen(state.pablo.x, RULES.paddleLineM, 0.18);
-    ctx.strokeStyle = COLORS.pabloBody;
-    ctx.lineCap = 'round';
-    ctx.lineWidth = 0.06 * s;
-    ctx.beginPath();
-    ctx.moveTo(shoulder.x + 0.16 * s, shoulder.y + 0.04 * s);
-    ctx.lineTo(paddle.x, paddle.y);
-    ctx.stroke();
+  // Six poses rendered from the courtyard rig. Register the racket grip to the
+  // playable paddle, so the ball and the actor agree at contact on every viewport.
+  const grip = [[98,132], [110,128], [123,124], [136,119], [148,115], [159,110]];
+  function drawPablo(state: Readonly<MatchState>, hit: number): void {
+    if (!ctx || !opponent.complete || !opponent.naturalWidth) return;
+    const paddle = projection.toScreen(state.pablo.x, RULES.paddleLineM, .18);
+    const frame = Math.round(5 * Math.sin(hit * Math.PI));
+    const unit = projection.toScreen(0, RULES.paddleLineM + .35).scale * 1.98 / 400;
+    const [gx, gy] = grip[frame];
+    const handleEnd = RULES.paddleHalfM * paddle.scale * .62 * 1.7;
+    ctx.save();
+    ctx.translate(paddle.x, paddle.y + handleEnd);
+    if (state.difficulty === 'chill') ctx.scale(-1, 1);
+    ctx.drawImage(opponent, frame * 320, 0, 320, 400, -gx * unit, -gy * unit,
+      320 * unit, 400 * unit);
+    ctx.restore();
   }
 
   function drawPaddle(x: number, y: number, flash: number, near: boolean): void {
@@ -433,7 +417,7 @@ export function createPingPongView(container: HTMLElement, handlers: ViewHandler
       if (!ctx) return;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       drawFloor();
-      drawPablo(state);
+      drawPablo(state, state.ball.vy < 0 ? flash : 0);
       drawTable();
       const playerFlash = state.ball.vy > 0 ? flash : 0;
       const pabloFlash = state.ball.vy < 0 ? flash : 0;

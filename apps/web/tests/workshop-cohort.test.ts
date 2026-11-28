@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Group, Mesh, MeshBasicMaterial } from 'three';
+import { Group, Mesh, MeshLambertMaterial } from 'three';
 import { sixHundredPortrait } from '../src/npc/participantPortraits';
 import { createBayOutings } from '../src/missions/bayOutings';
 import { mountWorkshopCohort } from '../src/missions/workshopCohort';
@@ -12,14 +12,17 @@ describe('Wednesday team choice', () => {
     const seated = scene.getObjectByName('Six seated nyms')!;
     const cards = seated.getObjectByName('Tabletop art prints')!;
     expect(cards.children).toHaveLength(6);
+    expect(seated.getObjectByName('Bench contact shadows')).toBeInstanceOf(Mesh);
     const places = [[152.8,733.75],[155.5,733.75],[158.3,733.75],
       [152.8,737.75],[157.1,739.45],[159.3,739.45]];
-    const bodies = seated.children.filter(c => c instanceof Mesh);
+    const bodies = seated.children.filter((c): c is Mesh => c instanceof Mesh && !c.name);
     expect(bodies).toHaveLength(6);
     for (const [i,figure] of bodies.entries()) {
       expect(figure.name).toBe('');
+      expect(figure.receiveShadow).toBe(true);
+      expect(Math.abs(cards.children[i].position.x-figure.position.x)).toBeGreaterThan(.5);
       expect(figure.position.toArray()).toEqual([places[i][0],2,places[i][1]]);
-      expect((figure.material as MeshBasicMaterial).alphaTest).toBeGreaterThan(0);
+      expect((figure.material as MeshLambertMaterial).alphaTest).toBeGreaterThan(0);
       const pos = figure.geometry.getAttribute('position');
       const uv = figure.geometry.getAttribute('uv');
       expect(uv.getY(0)).toBe(1);

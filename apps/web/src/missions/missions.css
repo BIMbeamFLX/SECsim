@@ -18,3 +18,73 @@
 .mission-guests .is-delivered { border: 1px solid #b080ec; color: #d9b6ff; }
 .mission-guests .is-delivered::before { content: "✓ "; }
 .mission-field .mission-stream { stroke-dasharray: 3 5; }
+
+/* Engraved illustrations share a paper ground with the receipts and court markings. */
+.mission-plate {
+  margin-block: .45rem .65rem;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #e7ddc4;
+}
+.mission-field .mission-plate svg {
+  display: block;
+  width: 100%;
+  max-height: clamp(7rem, 26dvh, 15rem);
+}
+.mission-plate [data-water] {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  transition: transform 240ms ease-out;
+}
+.mission-field .levada-beds { margin-block: .2rem .65rem; align-items: stretch; }
+.mission-field .levada-beds > div { margin-top: 0; }
+.mission-field .levada-beds strong {
+  display: inline;
+  height: auto;
+  margin-left: .35rem;
+  color: #e7ba82;
+  font-variant-numeric: tabular-nums;
+  background: none;
+  border: 0;
+}
+.mission-slip, .mission-field blockquote {
+  margin: .45rem 0 .15rem;
+  padding: .3rem .65rem;
+  border-inline-start: 2px solid #ba8855;
+}
+.mission-buoys { display: flex; gap: .35rem; }
+.mission-buoys button { flex: 1; min-width: 0; line-height: 1.15; }
+.mission-buoys button small {
+  display: block;
+  margin-top: .12rem;
+  color: inherit;
+  font-size: .76em;
+  text-transform: none;
+}
+.mission-plate [data-live] circle { fill: #687978; stroke: #303f40; }
+.mission-plate [data-live="true"] circle { fill: #eee5c8; }
+.mission-plate [data-aimed="true"] circle { stroke: #ef964e; stroke-width: 2.5; }
+.mission-plate [data-live] path { fill: none; stroke: #222e2f; stroke-width: 2; }
+.mission-plate [data-live="true"] path { display: none; }
+.mission-hand .ui-button {
+  min-height: 3.2rem;
+  border: 1px solid #a7987b;
+  border-radius: 4px;
+  color: #303937;
+  background: #efdfbe;
+  font-variant-numeric: tabular-nums;
+}
+.mission-hand .ui-button::after {
+  content: "";
+  display: block;
+  height: .45rem;
+  margin: .2rem auto 0;
+  width: .55rem;
+  background: radial-gradient(circle, #b96d38 44%, transparent 47%) 0 0 / .55rem .45rem repeat-x;
+}
+.mission-hand .ui-button[data-pips="2"]::after { width: 1.1rem; }
+.mission-hand .ui-button[data-pips="3"]::after { width: 1.65rem; }
+.mission-plate + code { display: block; letter-spacing: .035em; }
+@media (prefers-reduced-motion: reduce) {
+  .mission-plate [data-water] { transition: none; }
+}

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 118" role="img" aria-label="Levada cross-section. Two sluice gates connect the spring, garden and coffee terraces.">
+  <defs>
+    <pattern id="levada-hatch" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M-1 1l2-2m-2 7 7-7m-2 7 2-2" fill="none" stroke="#243033" opacity=".36" stroke-width=".65"/></pattern>
+  </defs>
+  <rect width="360" height="118" rx="4" fill="#e7ddc4"/>
+<g fill="none" stroke="#a79b82" stroke-width=".7"><path d="M0 27 22 16l12 3L53 8l23 7 13-3 31 17 23-2 14 9 24-11 28 5 14-6 41 17 24-2 35 13 37-8M0 32 22 21l17 4 16-12 28 10 11-3 33 17 19-3 13 10 25-12 31 5 12-5 37 17 24-3 39 11 32-7"/></g>
+<path d="M0 34h26v22h65V34h17v21h28v20h64V54h18v20h24v21h68V75h50v43H0Z" fill="#8e9383" stroke="#293333" stroke-width="2"/>
+<path d="M0 34h26v22h65V34h17v21h28v20h64V54h18v20h24v21h68V75h50v43H0Z" fill="url(#levada-hatch)"/>
+<g stroke="#515a50" stroke-width=".85" fill="none"><path d="M0 70h88l13 4h33m-132 8h38l8 5h58l8-4h52m-123 24h47l26-10h78l20 6h61m-84 8h65l15-5h89M29 61h58m51 20h60m46 20h64"/></g>
+<g fill="#40828a">
+  <rect data-water="" x="28" y="34" width="61" height="21"/><rect data-water="" x="138" y="54" width="60" height="20"/><rect data-water="" x="244" y="75" width="64" height="19"/>
+</g>
+<g fill="none" stroke="#a7572c" stroke-width="2"><path d="M96 29v23m-6-23h12M207 49v23m-6-23h12"/></g>
+<g fill="#e7ddc4" stroke="#615344" stroke-width="1.2"><circle cx="96" cy="23" r="6"/><circle cx="207" cy="43" r="6"/><path d="M90 23h12m-6-6v12m105 14h12m-6-6v12"/></g>
+<g stroke="#465c4d" stroke-width="1.2" fill="#738361"><path d="M150 53q3-13-6-20 12 2 11 14 5-13 13-11-7 6-10 16m11 0q3-12-3-18 10 4 8 12 7-9 12-9-4 9-11 15M324 74q-2-18 4-33m-3 18q-12-2-13-11 12 0 13 11m1-6q5-11 16-11-4 10-16 11m-1 10q8-9 16-7-6 8-16 7"/></g>
+<g fill="#b76333"><circle cx="326" cy="58" r="2.4"/><circle cx="329" cy="61" r="2.2"/></g>
+</svg>

@@ -215,6 +215,10 @@ describe('table tennis view and table', () => {
       expect(near.y).toBeLessThan(h);
       expect(far.y).toBeGreaterThan(0);
       expect(near.y).toBeGreaterThan(far.y);
+      if (h > w) {
+        expect((near.y + far.y) / 2).toBeLessThan(.6 * h);
+        expect(p.toScreen(TABLE.widthM / 2, -TABLE.lengthM / 2).x - w / 2).toBeGreaterThan(.20 * w);
+      }
       const edge = p.toScreen(RULES.reachM, -RULES.paddleLineM);
       expect(edge.x).toBeLessThan(w);
       const x = 0.37;
