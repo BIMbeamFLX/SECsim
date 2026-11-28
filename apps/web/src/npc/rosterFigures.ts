@@ -2,7 +2,7 @@ import { Box3, Group, Quaternion, Vector3, type Bone, type Object3D } from 'thre
 import { ASSET_BASE, ROSTER_DIR } from '../assets';
 import { createTextSprite } from './label';
 import { participantPortrait } from './participantPortraits';
-import { Builder } from '../interiors/kit';
+import { makeCastIllustration } from './castIllustration';
 import { createAnimator } from '../player/avatar/animator';
 import { loadCharacterModel, type CharacterModel } from '../player/avatar/model';
 
@@ -68,7 +68,8 @@ export function mountRosterFigure(parent: Object3D, at: RosterPlacement, draw?: 
   parent.add(anchor);
   let closed = false;
   let loaded: CharacterModel | undefined;
-  let standIn: ReturnType<Builder['build']> | undefined;
+  const illustration = makeCastIllustration(at.id, at.heightM, at.maxWidthM, draw);
+  if (illustration) anchor.add(illustration.object);
   let animator: ReturnType<typeof createAnimator> | undefined;
   const badge = at.displayName && typeof document !== 'undefined'
     ? createTextSprite(at.displayName, {
@@ -85,7 +86,7 @@ export function mountRosterFigure(parent: Object3D, at: RosterPlacement, draw?: 
     loaded?.object.removeFromParent();
     animator?.dispose();
     loaded?.dispose();
-    standIn?.dispose();
+    illustration?.dispose();
     badge?.dispose();
     anchor.removeFromParent();
   }
@@ -97,6 +98,7 @@ export function mountRosterFigure(parent: Object3D, at: RosterPlacement, draw?: 
           model.dispose();
           return;
         }
+        illustration?.dispose();
         loaded = model;
         if (at.handstand) invertOnHands(model);
         else {
@@ -111,27 +113,7 @@ export function mountRosterFigure(parent: Object3D, at: RosterPlacement, draw?: 
         anchor.add(model.object);
         draw?.();
       },
-      () => {
-        if (closed) return;
-        // Clean installations can stage the role with a hooded, anonymous crew figure.
-        const b = new Builder();
-        const fabric = 0x414d56, hood = 0x283741;
-        b.part('ball',0,1.04,0,0.47,0.7,0.31,fabric);
-        b.part('ball',0,1.55,0,0.34,0.37,0.32,hood);
-        b.box(0,1.57,0.15,0.23,0.07,0.033,0xb5bcb2);
-        for (const side of [-1,1]) {
-          b.box(side*0.113,0.4,0,0.16,0.8,0.19,hood);
-          b.box(side*0.26,at.handstand ? 1.46 : 0.99,0,0.13,at.handstand ? 0.9 : 0.58,0.15,fabric);
-        }
-        standIn=b.build();
-        if(at.handstand) {
-          standIn.root.rotation.z=Math.PI;
-          standIn.root.position.y=1.91;
-        }
-        anchor.scale.setScalar(at.heightM/(at.handstand ? 1.91 : 1.735));
-        anchor.add(standIn.root);
-        draw?.();
-      },
+      () => { /* The actor's bundled artwork stays in place. */ },
     );
   }
   return dispose;

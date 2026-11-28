@@ -9,7 +9,7 @@ export function hasHomePlanter(id: string) {
 
 /** Cutaway with a continuous aisle, colour-batched surfaces and a clear view into each station. */
 export function buildInterior(room: Interior, activated: ReadonlySet<Prop> = new Set(),
-  dressing: { planted?: boolean; maxiLooksUp?: boolean } = {}) {
+  dressing: { planted?: boolean } = {}) {
   const b = new Builder();
   b.box(0, -.15, 0, 6.4, .29, 4.25, dark);
   const tile = room.finish === 'tile', wood = room.finish === 'timber', stone = room.finish === 'basalt';
@@ -82,37 +82,14 @@ export function buildInterior(room: Interior, activated: ReadonlySet<Prop> = new
       b.box(x, 2.08, -1.30, .46, .61, .025, [pale, blue, clay][i], .035);
   }
   if (room.id === 'avo-kitchen' || room.id === 'avo-balcony') {
-    // The Maxi's backwards cap, moon-print shirt and gilded phone are fixed in W4–W5.
-    const x = 2.79, z = -1.08, skin = 0xbb8f72, shirt = 0x2e3133;
-    const search = room.id === 'avo-kitchen';
-    for (const side of [-1, 1]) {
-      b.box(x + side * .099, .43, z, .16, .8, .20, ink);
-      b.box(x + side * .099, .08, z + .03, .17, .11, .29, dark);
-      b.box(x + side * .235, 1.20, z + .02, .13, .33, .17, shirt, side * .08);
-      if (search) {
-        b.box(x + side * .145, .80, z + .084, .16, .12, .047, dark, side * .21);
-        b.part('box', x + side * .216, .973, z + .093, .097, .22, .12, skin, -side * .36, -.28);
-        b.part('ball', x + side * .174, .856, z + .143, .111, .125, .078, skin);
-      } else b.box(x + side * .245, .98, z + .055, .10, .24, .13, skin);
-    }
-    b.box(x, 1.1, z, .43, .58, .23, shirt);
-    b.part('ball', x - .07, 1.23, z + .121, .12, .12, .015, pale);
-    b.part('ball', x - .042, 1.248, z + .130, .10, .10, .013, shirt);
-    const turn = search && dressing.maxiLooksUp;
-    b.part('ball', x, 1.55, z, .29, .39, .28, skin);
-    b.part('ball', x, 1.69, z, .31, .19, .31, blue);
-    b.part('box', x + (turn ? .15 : 0), 1.66, z - (turn ? .08 : .175),
-      .27, .038, .23, blue, 0, 0, turn ? -.98 : 0);
-    b.part('ball', x - (turn ? .118 : 0), 1.52, z + (turn ? .08 : .143),
-      .057, .071, .055, skin);
-    for (const dx of [-.055,.055]) b.part('ball', x + (turn ? -.075 : 0) + dx, search && !turn ? 1.51 : 1.56,
-      z + (turn ? .092 : .131), .034, .031, .022, ink);
-    if (search) {
+    // The gold-plated SicherPhone goes dark in the kitchen.
+    if (room.id === 'avo-kitchen') {
       b.box(2.22, .931, -1.12, .132, .035, .215, brass);
       b.box(2.22, .951, -1.12, .110, .014, .185, dark);
     } else {
-      b.box(x - .238, .94, z + .14, .12, .21, .033, brass);
-      b.box(x - .238, .94, z + .164, .098, .176, .014, blue);
+      b.box(2.73, .96, -1.72, .65, .07, .38, oak);
+      b.box(2.73, 1.010, -1.70, .132, .035, .215, brass);
+      b.box(2.73, 1.033, -1.70, .11, .014, .185, blue);
     }
     if (room.id === 'avo-kitchen') {
       for (let i = 0; i < 4; i++) b.tube(.99 + (i % 2) * .085, .909 + .015 * Math.floor(i / 2),
@@ -124,13 +101,6 @@ export function buildInterior(room: Interior, activated: ReadonlySet<Prop> = new
     b.tube(2.77, .34, -.87, .54, .68, 0x69797a);
     b.tube(2.77, .66, -.87, .58, .07, metal);
     b.tube(2.77, .70, -.87, .49, .014, dark);
-    b.part('ball', 2.75, .79, -.85, .42, .39, .37, 0x77726a);
-    b.part('ball', 2.73, 1.00, -.77, .35, .30, .30, 0x807a70);
-    for (const side of [-1, 1]) {
-      b.part('cone', 2.73 + .125 * side, 1.15, -.80, .11, .14, .11, dark);
-      b.part('ball', 2.73 + .070 * side, 1.01, -.635, .13, .076, .045, dark);
-    }
-    b.part('ball', 2.73, .967, -.612, .13, .09, .08, pale);
     b.part('tube', 2.69, .87, -.66, .055, .25, .055, pale, 1.27);
   }
   room.stations.forEach(({ prop }, i) => {

@@ -10,7 +10,9 @@ from PIL import Image
 MODELS = Path(__file__).resolve().parents[1] / "apps/web/public/models/story"
 
 
-@pytest.mark.parametrize("name", ["rudi", "bowline", "mapsky", "sicher", "graca", "avo"])
+@pytest.mark.parametrize(
+    "name", ["rudi", "bowline", "mapsky", "sicher", "graca", "avo", "maxi", "senhor-to", "racoodni"]
+)
 def test_story_figure_ships_with_its_painted_surface(name: str) -> None:
     data = (MODELS / f"{name}.glb").read_bytes()
     magic, version, total, meta_length, chunk = struct.unpack_from("<4s4I", data)
@@ -26,7 +28,8 @@ def test_story_figure_ships_with_its_painted_surface(name: str) -> None:
         assert np.isfinite(floats).all()
         if key == "POSITION":
             vertices = floats.reshape(-1, 3)
-            assert 1.45 < vertices[:, 1].max() < 1.9
+            minimum, maximum = (0.44, 0.5) if name == "racoodni" else (1.45, 1.9)
+            assert minimum < vertices[:, 1].max() < maximum
             assert abs(vertices[:, 1].min()) < 0.04
             assert 0.12 < vertices[:, 2].max() - vertices[:, 2].min() < 0.8
             assert 500 < len(vertices) // 3 <= 1700

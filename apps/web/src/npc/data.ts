@@ -29,8 +29,8 @@ export const NPC = {
 } as const;
 
 /**
- * All NPCs of the world. Gigi's lines are fiction, not quotes, and need his release. Pablo is a
- * placeholder host without likeness (opt-in open). BrainOrb, Franchovy, BitBlitBoi and Shadrach
+ * All NPCs of the world. Gigi's lines are fiction, not quotes, and need his release. Pablo is an
+ * invented host without likeness (opt-in open). BrainOrb, Franchovy, BitBlitBoi and Shadrach
  * are Street of SEC roster characters (opt-in by registration); their lines are fiction in their
  * canon voice.
  */
@@ -80,6 +80,7 @@ export const NPCS: readonly NpcDef[] = [
     id: 'pablo',
     name: 'Pablo',
     model: CAST.pablo.file,
+    appModel: true,
     heightM: CAST.pablo.heightM,
     placeNr: 2,
     // Uphill of the arrival point, clear of the scooter's parking ring on the +x side.

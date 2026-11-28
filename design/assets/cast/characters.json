@@ -411,7 +411,7 @@
     "kind": "story-role",
     "reference": null,
     "source": "docs/STORY-BIBLE.md",
-    "direction": "Use CAST.pablo, the invented host placeholder."
+    "direction": "Fictional cowork host without likeness. Coffee-cup bib in dark teal, terracotta neckerchief, striped service towel and a table-tennis paddle at his belt."
   },
   {
     "id": "ze-espetada",
@@ -425,7 +425,7 @@
     "id": "senhor-to",
     "name": "Senhor Tó",
     "kind": "story-role",
-    "reference": null,
+    "reference": "chapter-locals.webp",
     "source": "docs/STORY-BIBLE.md",
     "direction": "Taxi driver."
   },
@@ -449,7 +449,7 @@
     "id": "racoodni",
     "name": "Racoodni",
     "kind": "story-role",
-    "reference": null,
+    "reference": "chapter-locals.webp",
     "source": "docs/STORY-BIBLE.md",
     "direction": "Raccoon at the bins."
   },
@@ -473,7 +473,7 @@
     "id": "maxi",
     "name": "Maxi",
     "kind": "story-role",
-    "reference": null,
+    "reference": "chapter-locals.webp",
     "source": "docs/STORY-BIBLE.md",
     "direction": "Backwards cap and cartoon moon shirt."
   },

@@ -150,6 +150,7 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
     root.position.set(point.x, y, point.z);
     const figure = createCharacterAvatar({
       name: def.id,
+      storyActor: true,
       url: `${def.appModel ? import.meta.env.BASE_URL : baseUrl}${def.model}`,
       heightM: body,
       tint: def.tint,

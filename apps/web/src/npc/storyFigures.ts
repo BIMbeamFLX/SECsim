@@ -1,7 +1,14 @@
-import { Group, Mesh, MeshStandardMaterial, Scene } from 'three';
+import { Group, Mesh, MeshStandardMaterial, Scene, type Object3D } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { makeCastIllustration } from './castIllustration';
 
-export type StoryFigure = 'rudi' | 'bowline' | 'mapsky' | 'sicher' | 'graca' | 'avo';
+export type StoryFigure = 'rudi' | 'bowline' | 'mapsky' | 'sicher' | 'graca' | 'avo'
+  | 'maxi' | 'senhor-to' | 'racoodni';
+
+const HEIGHTS: Record<StoryFigure, number> = {
+  rudi: 1.78, bowline: 1.68, mapsky: 1.79, sicher: 1.75, graca: 1.61, avo: 1.51,
+  maxi: 1.74, 'senhor-to': 1.70, racoodni: 0.47,
+};
 
 /** Place the foot origin immediately; the chapter owns the loaded geometry and textures. */
 export function addStoryFigure(world: Group, id: StoryFigure, x: number, y: number, z: number,
@@ -29,6 +36,18 @@ export function addStoryFigure(world: Group, id: StoryFigure, x: number, y: numb
         mat.dispose();
       }
     });
+  }, undefined, () => {
+    const owners: Object3D[] = [anchor];
+    anchor.traverseAncestors(parent => owners.push(parent));
+    if (!owners.some(parent => parent instanceof Scene)) return;
+    const illustration = makeCastIllustration(id, HEIGHTS[id], undefined, onLoad);
+    if (!illustration) return;
+    anchor.add(illustration.object);
+    function release() {
+      for (const owner of owners) owner.removeEventListener('removed', release);
+      illustration?.dispose();
+    }
+    for (const owner of owners) owner.addEventListener('removed', release);
   });
   return anchor;
 }

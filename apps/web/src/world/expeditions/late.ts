@@ -1,4 +1,5 @@
 import { BufferGeometry, Float32BufferAttribute, Group, Points, PointsMaterial } from 'three';
+import { addStoryFigure } from '../../npc/storyFigures';
 import { createShip, shipDeckHeight, shipFlagAnchor } from '../layers/harbour/ship';
 import { Kit } from './kit';
 import { cloudBank, ocean } from './atmosphere';
@@ -347,7 +348,7 @@ const canical: ExpeditionSite = {
   detail: 'Tó drops you by the water. The jet ski is on the outside of the quay.',
   sky: 0x435268,
   night: true,
-  spawn: [0, 11],
+  spawn: [0, 12.9],
   bounds: [-2.3, 2.3, -13, 13],
   stops: [
     {
@@ -374,6 +375,7 @@ const canical: ExpeditionSite = {
     car.box(0, 1.03, -0.15, 1.55, 0.53, 2.1, 0x6e858c);
     car.box(0, 1.38, -0.15, 0.65, 0.18, 0.26, 0xdccc78);
     world.add(taxi);
+    addStoryFigure(world, 'senhor-to', -1.78, 0, 10.12, .76);
     for (const x of [-10, -13]) fishingBoat(k, x, 0, -1.12, 0x7d7976);
     k.box(-10, 2.1, 12, 6, 5.8, 8, 0xb4b5a6);
     k.box(-10, 5.2, 12, 6.6, 0.43, 8.5, 0x726256);

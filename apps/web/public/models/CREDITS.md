@@ -61,7 +61,9 @@ recolours it with the hood. The old fabric neck tube goes, the collar and hood r
 Skeleton, clips, eyes and the body texture are unchanged; meshopt by `asset_meshopt.mjs --file`.
 
 Pablo, host of the cohort, has no opt-in yet. His figure is an invented cast figure
-(`assets/models/cast/cohort-flat/pablo.glb`, below) with no likeness of the person. Replace it once he opts in.
+with no likeness of the person. The bundled `models/story/pablo.glb` dresses the CC0 cast source
+with an original apron, scarf, paddle and service towel made by `tools/assets/pablo_host.py`.
+The in-game portrait was rendered from this dressed model.
 
 ## Intro
 
@@ -79,11 +81,11 @@ no longer loaded by the intro.
 
 Rigged figures of the cast register `src/npc/cast.ts`: 24 game joints, clips idle, walk, run,
 sit and talk, one texture atlas as WebP, meshopt. Every figure is invented. None is modelled on
-a real person. Pablo is a placeholder host without likeness.
+a real person. Pablo uses the fictional host design described above.
 
 | File | Figure | Used as |
 | --- | --- | --- |
-| `assets/models/cast/cohort-flat/pablo.glb` | Pablo, host placeholder, no likeness | NPC at the coworking |
+| `assets/models/cast/cohort-flat/pablo.glb` | Pablo, invented cowork host | Rigged source for the bundled cowork host |
 | `assets/models/cast/workers-locals/office_suit.glb` | grey suit, glasses | intro meeting-room manager (s05) |
 | `assets/models/cast/workers-locals/office_shirt.glb` | light blue shirt | intro desk worker, passer-by |
 | `assets/models/cast/workers-locals/office_blouse.glb` | striped blouse | intro desk worker |

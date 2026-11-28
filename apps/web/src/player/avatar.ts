@@ -9,6 +9,7 @@ import {
 } from 'three';
 import { BUILDER_FILE, GIGI_FALLBACK_FILE, GIGI_FILE } from '../assets';
 import { CONFIG } from '../config';
+import { makeCastIllustration } from '../npc/castIllustration';
 import { addDistanceCull, cullLod, isSimpleShown } from '../render/distanceCull';
 import { currentDetailTier } from '../render/screenLod';
 import { simplifyGeometry, triangleCount } from '../render/simplify';
@@ -120,6 +121,8 @@ export interface AvatarInfo {
 
 /** Options of createCharacterAvatar. */
 export interface CharacterAvatarOptions {
+  /** Named story actors use their registered art during model loading or pack outages. */
+  storyActor?: boolean;
   /** Short model name for the debug API. */
   name: string;
   /** URL of the rigged glTF file with idle, walk and run clips. */
@@ -158,9 +161,13 @@ export function createCharacterAvatar(options: CharacterAvatarOptions): Characte
   root.name = 'avatar';
   root.rotation.y = Math.PI;
   const body = addDistanceCull(root, AVATAR.cullDistanceM);
-  let placeholder: Avatar | null = createPlaceholderAvatar();
-  placeholder.object.rotation.y = 0;
-  body.add(placeholder.object);
+  let placeholder: Avatar | null = options.storyActor
+    ? makeCastIllustration(options.name, options.heightM ?? CONFIG.player.heightM)
+    : createPlaceholderAvatar();
+  if (placeholder) {
+    placeholder.object.rotation.y = 0;
+    body.add(placeholder.object);
+  }
   let model: CharacterModel | null = null;
   let animator: Animator | null = null;
   let stance: AvatarStance = 'stand';
@@ -269,7 +276,8 @@ export function createCharacterAvatar(options: CharacterAvatarOptions): Characte
     info(): AvatarInfo {
       const state = animator?.info();
       return {
-        model: model ? options.name : 'placeholder',
+        model: model ? options.name : options.storyActor && placeholder
+          ? `${options.name} (illustration)` : 'placeholder',
         clip: state?.clip ?? 'none',
         loaded: model !== null,
         failed,
@@ -306,6 +314,7 @@ export function createBuilderAvatar(
 ): CharacterAvatar {
   return createCharacterAvatar({
     name: 'builder',
+    storyActor: true,
     url: `${baseUrl}${BUILDER_FILE}`,
     onError,
   });
@@ -321,6 +330,7 @@ export function createGigiAvatar(
 ): CharacterAvatar {
   return createCharacterAvatar({
     name: 'gigi',
+    storyActor: true,
     url: `${baseUrl}${GIGI_FILE}`,
     onError,
     load: (url, heightM, fixes) =>

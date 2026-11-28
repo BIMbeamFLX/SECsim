@@ -1,44 +1,39 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Box3, Group, InstancedMesh, Matrix4, Vector3 } from 'three';
+import { Group, Mesh, MeshBasicMaterial } from 'three';
 import { sixHundredPortrait } from '../src/npc/participantPortraits';
 import { createBayOutings } from '../src/missions/bayOutings';
 import { mountWorkshopCohort } from '../src/missions/workshopCohort';
 import type { NpcSystem } from '../src/npc/system';
 
 describe('Wednesday team choice', () => {
-  it('gives each bench place a distinct costume silhouette in four shared draws', () => {
+  it('seats six anonymous full-body cutouts on the benches with feet on the courtyard', () => {
     const scene = new Group();
-    const release = mountWorkshopCohort(scene, () => 0);
+    const release = mountWorkshopCohort(scene, () => 2);
     const seated = scene.getObjectByName('Six seated nyms')!;
-    const places = [[152.8,733.75],[155.5,733.75],[158.3,733.75],
-      [152.8,737.75],[157.1,739.45],[159.3,739.45]];
-    const bounds = places.map(() => new Box3());
-    const transform = new Matrix4(), centre = new Vector3();
     const cards = seated.getObjectByName('Tabletop art prints')!;
     expect(cards.children).toHaveLength(6);
-    expect(cards.children.every(card => !card.name && card.position.y > .78)).toBe(true);
-    const printUrls = ['bam','darren','sat','madmunky','blackcoffee','snick'].map(sixHundredPortrait);
-    expect(new Set(printUrls).size).toBe(6);
-    expect(printUrls.every(Boolean)).toBe(true);
-    const batches = seated.children.filter(c=>c instanceof InstancedMesh);
-    expect(batches).toHaveLength(4);
-    for (const mesh of batches) {
-      expect(mesh).toBeInstanceOf(InstancedMesh);
-      const batch = mesh as InstancedMesh;
-      batch.geometry.computeBoundingBox();
-      for (let i=0; i<batch.count; i++) {
-        batch.getMatrixAt(i,transform);
-        centre.setFromMatrixPosition(transform);
-        const place=places.findIndex(([x,z])=>Math.hypot(centre.x-x,centre.z-z)<.72);
-        expect(place).toBeGreaterThanOrEqual(0);
-        bounds[place].union(batch.geometry.boundingBox!.clone().applyMatrix4(transform));
-      }
+    const places = [[152.8,733.75],[155.5,733.75],[158.3,733.75],
+      [152.8,737.75],[157.1,739.45],[159.3,739.45]];
+    const bodies = seated.children.filter(c => c instanceof Mesh);
+    expect(bodies).toHaveLength(6);
+    for (const [i,figure] of bodies.entries()) {
+      expect(figure.name).toBe('');
+      expect(figure.position.toArray()).toEqual([places[i][0],2,places[i][1]]);
+      expect((figure.material as MeshBasicMaterial).alphaTest).toBeGreaterThan(0);
+      const pos = figure.geometry.getAttribute('position');
+      const uv = figure.geometry.getAttribute('uv');
+      expect(uv.getY(0)).toBe(1);
+      expect(uv.getY(uv.count-1)).toBe(0);
+      expect(pos.getY(2)).toBeCloseTo(.52);
+      expect(pos.getZ(2)).toBeCloseTo(0);
+      expect(pos.getY(pos.count-1)).toBeCloseTo(0,1);
+      expect(pos.getZ(pos.count-1)).toBeCloseTo(i<4 ? .43 : -.43);
     }
-    expect(bounds[1].max.y).toBeGreaterThan(1.72); // the two long ears clear the other hats
-    expect(bounds[4].max.y).toBeGreaterThan(bounds[2].max.y); // swept crest over round helmet
-    expect(bounds[5].min.x-places[5][0]).toBeLessThan(-.45); // the striped tail clears the coat
-    expect(new Set(bounds.map(b=>Math.round(b.max.y*100))).size).toBe(6);
+    const urls = ['bam','darren','sat','madmunky','blackcoffee','snick'].map(sixHundredPortrait);
+    expect(new Set(urls).size).toBe(6);
+    expect(urls.every(Boolean)).toBe(true);
     release();
+    expect(seated.children).toHaveLength(0);
   });
 
   it('joins the player with fourteen named participants and six anonymous bench seats', () => {

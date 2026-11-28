@@ -14,3 +14,5 @@ and still needs artwork. Art approval and permission to cast a named participant
 The Street portraits derive from the registered avatar images. The 600 full-body references
 derive from the bundled character library. The register preserves each source filename or
 registry key so an artist can return to the original.
+
+The [chapter locals sheet](chapter-locals.webp) is generated production art following the written character register. From top to bottom it shows Maxi, Senhor Tó and Racoodni. Each row supplies the front, side and back for its textured chapter model.

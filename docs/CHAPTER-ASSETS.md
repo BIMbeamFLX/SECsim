@@ -22,7 +22,7 @@ The cowork, FIAT LUX, bank alley, Lido, harbour bar and waterfront walk also use
 | `apps/web/src/world/expeditions/view.ts` | Ordered weekly outdoor routes, controls and transitions. Site geometry and interactions live beside it. |
 | `apps/web/src/world/layers/props/cityStory.ts` | Chapter-specific props, placement, facing and collision in Funchal. |
 | `apps/web/src/missions/bayOutings.ts` | Cowork team choice, bank photo and crew walk on the shared map. |
-| `tools/assets/story_figures.py` | Rebuild the standing models of Rudi, Bowline, Mapsky, Senhor Sicher, Dona Graça and Avó from the cast sheets with `uv run --script tools/assets/story_figures.py`. |
+| `tools/assets/story_figures.py` | Rebuild the standing story models from their cast sheets, including Maxi, Senhor Tó and Racoodni, with `uv run --script tools/assets/story_figures.py`. |
 | `tools/assets/own.json` | Optional roster assets, source locations and checksums. Availability depends on the local asset installation. |
 | `apps/web/src/npc/participantPortraits.ts` | Maps participant IDs to their illustrated badges and exposes the 30 original 600.wtf avatars for the phone's player portrait picker. |
 
@@ -32,4 +32,11 @@ participants use their own registered illustrations. Mapsky and Bowline use thei
 sheets. Pablo's badge is a render of the game's fictional host. Selecting 600 artwork as a player
 avatar changes the local player's profile and does not rename any cast member.
 
-Keep dialogue and approval markers in their original story files. Use invented stand-ins for real people awaiting a likeness approval. The simulated photo receipts and relay belong to the game.
+The Wednesday benches use the six original 600 full-body illustrations. A named world actor
+uses their own foot-anchored illustration while its model loads, and keeps it if the model
+request fails. The art is bundled in `apps/web/src/npc/cutouts/`. For a new speaking role,
+register the identity, its body and its matching illustration together.
+
+Keep dialogue and approval markers in their original story files. Give fictional portrayals
+their own recurring design when a real likeness is pending. The simulated photo receipts and
+relay belong to the game.

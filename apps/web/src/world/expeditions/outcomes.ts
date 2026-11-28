@@ -1,4 +1,5 @@
 import { Group } from 'three';
+import { addStoryFigure } from '../../npc/storyFigures';
 import { mountRosterFigure } from '../../npc/rosterFigures';
 import { Kit } from './kit';
 import type { ExpeditionSite } from './types';
@@ -79,6 +80,7 @@ export const handover: ExpeditionSite = {
       for (const z of [-5.15, -2.85]) k.box(x, 0.37, z, 0.08, 0.74, 0.08, 0x474b46);
     k.box(3.35, 0.87, -4, 1.6, 0.18, 0.035, 0xc3c2b3);
     k.ellipsoid(3.65, 0.88, -3.1, 0.26, 0.14, 0.24, 0x7a6b5e);
+    addStoryFigure(world, 'racoodni', 3.69, .775, -4.72, -.79);
     for (let i = 0; i < 21; i++) {
       const ball = k.ellipsoid(
         2.86 + (i % 4) * 0.13,

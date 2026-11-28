@@ -25,6 +25,22 @@ ART = ROOT / "design/assets/cast"
 DEST = ROOT / "apps/web/public/models/story"
 # Front, side and rear bounds in the art sheet's 500-unit-wide drawing space.
 FIGURES = {
+    # The alpha-matted local cast uses the sheet's natural pixel coordinates.
+    "maxi": (
+        "chapter-locals.webp",
+        1.74,
+        [(134, 3, 290, 466), (571, 3, 669, 465), (965, 3, 1118, 465)],
+    ),
+    "senhor-to": (
+        "chapter-locals.webp",
+        1.70,
+        [(139, 473, 296, 982), (568, 473, 701, 978), (963, 474, 1117, 980)],
+    ),
+    "racoodni": (
+        "chapter-locals.webp",
+        0.47,
+        [(121, 994, 295, 1246), (415, 1002, 826, 1240), (969, 994, 1130, 1245)],
+    ),
     "rudi": ("rudi-ransom", 1.78, [(142, 32, 209, 246), (221, 32, 267, 246), (283, 32, 349, 246)]),
     "bowline": ("bowline", 1.68, [(206, 4, 277, 211), (297, 4, 344, 211), (363, 4, 427, 211)]),
     "mapsky": ("mapsky", 1.79, [(313, 7, 356, 137), (380, 7, 413, 137), (437, 7, 481, 137)]),
@@ -101,19 +117,27 @@ def front_mask(image: np.ndarray, name: str) -> np.ndarray:
 def build_figure(name: str) -> None:
     """Reconstruct a rounded standing volume and bake the three views into its UVs."""
     sheet, height, crops = FIGURES[name]
-    source = Image.open(ART / f"{sheet}.png").convert("RGB")
-    scale = source.width / 500
+    alpha_sheet = sheet.endswith(".webp")
+    source = Image.open(ART / (sheet if alpha_sheet else f"{sheet}.png"))
+    source = source.convert("RGBA" if alpha_sheet else "RGB")
+    scale = 1 if alpha_sheet else source.width / 500
     panels = [
         source.crop(tuple(round(v * scale) for v in r)).resize((192, 512), Image.Resampling.LANCZOS)
         for r in crops
     ]
-    mask = front_mask(np.asarray(panels[0]), name)
+    mask = (
+        (np.asarray(panels[0].getchannel("A")) > 128).astype("uint8")
+        if alpha_sheet
+        else front_mask(np.asarray(panels[0]), name)
+    )
     # Extend cloth colour under the silhouette seam to keep mipmaps free of paper fringes.
     views_rgb = []
     side_mask = mask
     for i, img in enumerate(panels):
-        rgb = np.asarray(img)
-        if i == 0:
+        rgb = np.asarray(img.convert("RGB"))
+        if alpha_sheet:
+            inside = np.asarray(img.getchannel("A")) > 160
+        elif i == 0:
             inside = cv2.erode(mask, np.ones((5, 5), np.uint8)) > 0
         else:
             paper = np.median(rgb[:24, :8], axis=(0, 1))

@@ -1,7 +1,7 @@
 import {
-  BoxGeometry, CircleGeometry, DirectionalLight, Group, HemisphereLight, Mesh,
-  MeshBasicMaterial, MeshStandardMaterial, OrthographicCamera, Plane, PointLight, Raycaster,
-  Scene, SphereGeometry, Vector2, Vector3, WebGLRenderer,
+  CircleGeometry, DirectionalLight, Group, HemisphereLight, Mesh,
+  MeshBasicMaterial, OrthographicCamera, Plane, PointLight, Raycaster,
+  Scene, Vector2, Vector3, WebGLRenderer,
 } from 'three';
 import { readStored } from '../collectibles/store';
 import { buildInterior } from './models';
@@ -40,29 +40,21 @@ export function createInteriorView(host: HTMLElement, room: Interior, inspect: (
   }
   scene.add(lamp);
   const activated = new Set<Prop>();
-  let maxiLooksUp = false, lookTimer = 0;
-  const build = () => buildInterior(room, activated, { planted: readStored('secsim.farmer.seed') === 'planted', maxiLooksUp });
+  let lookTimer = 0;
+  const build = () => buildInterior(room, activated, { planted: readStored('secsim.farmer.seed') === 'planted' });
   let model = build();
   scene.add(model.root);
-  const player = new Group(), fallback = new Group(), coat = new MeshStandardMaterial({color: 0x405e62});
-  const skin = new MeshStandardMaterial({color: 0xad8671});
-  const torso = new Mesh(new BoxGeometry(.31, .52, .22), coat);
-  const head = new Mesh(new SphereGeometry(.13, 12, 8), skin);
+  const player = new Group();
   const foot = new Mesh(new CircleGeometry(.22, 24),
     new MeshBasicMaterial({color: 0x474337, opacity: .44, transparent: true, depthWrite: false}));
-  const legGeo = new BoxGeometry(.11, .34, .15), trousers = new MeshStandardMaterial({color: 0x353d41});
-  for (const x of [-.085, .085]) {
-    const leg = new Mesh(legGeo, trousers); leg.position.set(x, .18, 0); fallback.add(leg);
-  }
-  torso.position.y = .60; head.position.y = .98; foot.rotation.x = -Math.PI / 2; foot.position.y = .016;
-  fallback.add(torso, head); fallback.scale.setScalar(1.44);
-  player.add(fallback, foot); player.position.z = 1.28; scene.add(player);
+  foot.rotation.x = -Math.PI / 2; foot.position.y = .016;
+  player.add(foot); player.position.z = 1.28; scene.add(player);
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let target = aislePosition(0, 1.28), inspectOnArrival: number | null = null;
   let frame = 0, then = 0, closed = false;
   const draw = () => renderer.render(scene, camera);
-  const releaseCast = addInteriorCast(scene, room.id, draw);
-  const avatar = loadInteriorPlayer(player, fallback, draw);
+  const cast = addInteriorCast(scene, room.id, draw);
+  const avatar = loadInteriorPlayer(player, draw);
   function resize() {
     const width = host.clientWidth, height = host.clientHeight;
     if (!width || !height) return;
@@ -92,7 +84,7 @@ export function createInteriorView(host: HTMLElement, room: Interior, inspect: (
       refresh();
       if (prop === 'candle') {
         lamp.intensity = 2.1;
-        lookTimer = window.setTimeout(() => { maxiLooksUp = true; refresh(); }, 1250);
+        lookTimer = window.setTimeout(() => { cast.lookAtAvo(); draw(); }, 1250);
       }
       if (prop === 'relay-board') lamp.intensity = .075;
     }
@@ -156,9 +148,9 @@ export function createInteriorView(host: HTMLElement, room: Interior, inspect: (
   };
   return { visit, overview, refresh, dispose() {
     closed = true; clearTimeout(lookTimer); cancelAnimationFrame(frame); resizeObserver.disconnect();
-    releaseCast(); avatar.dispose();
-    model.dispose(); torso.geometry.dispose(); head.geometry.dispose(); foot.geometry.dispose();
-    legGeo.dispose(); coat.dispose(); skin.dispose(); trousers.dispose(); foot.material.dispose();
+    cast.dispose(); avatar.dispose();
+    model.dispose(); foot.geometry.dispose();
+    foot.material.dispose();
     lamp.dispose(); windowLight.dispose(); renderer.dispose(); renderer.forceContextLoss(); canvas.remove();
   } };
 }
