@@ -1,5 +1,7 @@
 import { Box3, Group, Quaternion, Vector3, type Bone, type Object3D } from 'three';
 import { ASSET_BASE, ROSTER_DIR } from '../assets';
+import { createTextSprite } from './label';
+import { participantPortrait } from './participantPortraits';
 import { Builder } from '../interiors/kit';
 import { createAnimator } from '../player/avatar/animator';
 import { loadCharacterModel, type CharacterModel } from '../player/avatar/model';
@@ -20,6 +22,7 @@ export type RosterId =
 
 export interface RosterPlacement {
   id: RosterId;
+  displayName?: string;
   x: number;
   y: number;
   z: number;
@@ -67,6 +70,14 @@ export function mountRosterFigure(parent: Object3D, at: RosterPlacement, draw?: 
   let loaded: CharacterModel | undefined;
   let standIn: ReturnType<Builder['build']> | undefined;
   let animator: ReturnType<typeof createAnimator> | undefined;
+  const badge = at.displayName && typeof document !== 'undefined'
+    ? createTextSprite(at.displayName, {
+      lineHeightM: 0.085, color: '#ffffff', background: 'rgb(8 14 24 / 70%)', maxChars: 24,
+    }, participantPortrait(at.id)) : undefined;
+  if (badge) {
+    badge.sprite.position.y = at.heightM + 0.08;
+    anchor.add(badge.sprite);
+  }
   function dispose() {
     if (closed) return;
     closed = true;
@@ -75,6 +86,7 @@ export function mountRosterFigure(parent: Object3D, at: RosterPlacement, draw?: 
     animator?.dispose();
     loaded?.dispose();
     standIn?.dispose();
+    badge?.dispose();
     anchor.removeFromParent();
   }
   anchor.addEventListener('removed', dispose);

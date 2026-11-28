@@ -2,6 +2,7 @@
  * The pause menu over the play screen: Controls, Settings, Credits and data sources. Esc or
  * the menu button opens it; the island stands still while it is open.
  */
+import { createPlayerPortrait } from './playerPortrait';
 import { FLX } from '../npc/flx.data';
 import { createLevada } from '../minigames/levada';
 import { createMissions } from '../missions/page';
@@ -19,7 +20,7 @@ import { icon, type IconName } from './icons';
 import { KEY_ICONS, keyCaps } from './keycaps';
 
 /** Pages of the menu. */
-export type MenuTab = 'home' | 'missions' | 'map' | 'controls' | 'games' | 'settings' | 'credits';
+export type MenuTab = 'avatar' | 'home' | 'missions' | 'map' | 'controls' | 'games' | 'settings' | 'credits';
 
 /** Whether the menu is open and which page it shows. */
 export interface MenuState {
@@ -46,7 +47,7 @@ export const MENU_TABS: readonly { id: MenuTab; label: string; icon: IconName }[
 
 /** True for the name of a menu page. */
 export function isMenuTab(value: unknown): value is MenuTab {
-  return value === 'home' || MENU_TABS.some((tab) => tab.id === value);
+  return value === 'avatar' || value === 'home' || MENU_TABS.some((tab) => tab.id === value);
 }
 
 /** Esc pockets the phone from any app and brings it back on its launcher. */
@@ -470,7 +471,8 @@ export function createMenu(container: HTMLElement, options: MenuOptions): Menu {
   const head = el('div', 'menu-head');
   const paused = el('span', 'menu-sub', 'Paused');
   paused.prepend(icon('pause', { size: 's', lead: true }));
-  head.append(el('h2', 'menu-title', 'SicherPhone'), paused);
+  const portrait = createPlayerPortrait(() => dispatch({ type: 'show', tab: 'avatar' }));
+  head.append(el('h2', 'menu-title', 'SicherPhone'), portrait.button, paused);
 
   const tabs = el('div', 'menu-tabs');
   tabs.setAttribute('aria-label', 'Phone apps');
@@ -492,6 +494,7 @@ export function createMenu(container: HTMLElement, options: MenuOptions): Menu {
   creditsPage.append(el('h3', '', 'Map data attribution'), attribution, credits.element);
   const pages: Record<MenuTab, HTMLElement> = {
     home: tabs,
+    avatar: portrait.page,
     map: options.map.page,
     missions: missions.page,
     controls: controlsPage(),
@@ -515,7 +518,7 @@ export function createMenu(container: HTMLElement, options: MenuOptions): Menu {
   resume.addEventListener('click', () => dispatch({ type: 'close' }));
   foot.append(home, resume);
 
-  body.prepend(tabs);
+  body.prepend(tabs, portrait.page);
   panel.append(head, body, foot);
   root.append(panel);
   container.append(root);
@@ -539,6 +542,9 @@ export function createMenu(container: HTMLElement, options: MenuOptions): Menu {
     if (!state.open || state.tab !== 'missions') missions.hide();
     root.hidden = !state.open;
     tabs.hidden = state.tab !== 'home';
+    portrait.button.hidden = state.tab !== 'home';
+    portrait.page.hidden = state.tab !== 'avatar';
+    if (state.open && state.tab === 'avatar') portrait.show();
     home.hidden = state.tab === 'home';
     for (const { id } of MENU_TABS) {
       pages[id].hidden = id !== state.tab;
@@ -560,7 +566,10 @@ export function createMenu(container: HTMLElement, options: MenuOptions): Menu {
     render();
     if (turned) body.scrollTop = 0;
     if (state.open && (turned || toggled)) {
-      const target = pages[state.tab].querySelector<HTMLElement>('button, select, summary, a[href]');
+      const page = pages[state.tab];
+      const target = state.tab === 'avatar'
+        ? page.querySelector<HTMLInputElement>('input:checked') ?? page.querySelector('input')
+        : page.querySelector<HTMLElement>('button, select, summary, a[href]');
       (target ?? home).focus({ preventScroll: true });
     }
     if (!toggled) return;

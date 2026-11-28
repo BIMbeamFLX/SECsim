@@ -24,5 +24,12 @@ The cowork, FIAT LUX, bank alley, Lido, harbour bar and waterfront walk also use
 | `apps/web/src/missions/bayOutings.ts` | Cowork team choice, bank photo and crew walk on the shared map. |
 | `tools/assets/story_figures.py` | Rebuild the standing models of Rudi, Bowline, Mapsky, Senhor Sicher, Dona Graça and Avó from the cast sheets with `uv run --script tools/assets/story_figures.py`. |
 | `tools/assets/own.json` | Optional roster assets, source locations and checksums. Availability depends on the local asset installation. |
+| `apps/web/src/npc/participantPortraits.ts` | Maps participant IDs to their illustrated badges and exposes the 30 original 600.wtf avatars for the phone's player portrait picker. |
+
+The small square portraits in `apps/web/src/npc/portraits/` are derived from the entries in
+`design/assets/cast/characters.json`. FLX600 uses the 600 library's `flx` artwork. The Street
+participants use their own registered illustrations. Mapsky and Bowline use their approved cast
+sheets. Pablo's badge is a render of the game's fictional host. Selecting 600 artwork as a player
+avatar changes the local player's profile and does not rename any cast member.
 
 Keep dialogue and approval markers in their original story files. Use invented stand-ins for real people awaiting a likeness approval. The simulated photo receipts and relay belong to the game.

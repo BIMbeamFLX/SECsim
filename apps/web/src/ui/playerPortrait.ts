@@ -1,0 +1,76 @@
+import { readStored, safeStorage, writeStored, type StorageLike } from '../collectibles/store';
+import { SIX_HUNDRED_AVATARS, sixHundredPortrait } from '../npc/participantPortraits';
+
+export const PLAYER_PORTRAIT_KEY = 'secsim.player.portrait.v1';
+
+/** Keep an explicitly chosen participant portrait in this browser. */
+export function playerPortraitPreference(storage: StorageLike | null = safeStorage()) {
+  const saved = readStored(PLAYER_PORTRAIT_KEY, storage);
+  let selected = saved && SIX_HUNDRED_AVATARS.includes(saved) ? saved : null;
+  return {
+    get id() { return selected; },
+    choose(id: string) {
+      if (!SIX_HUNDRED_AVATARS.includes(id)) return;
+      selected = id;
+      writeStored(PLAYER_PORTRAIT_KEY, id, storage);
+    },
+  };
+}
+
+/** The launcher's portrait button and its keyboard- and touch-accessible picker. */
+export function createPlayerPortrait(open: () => void) {
+  const preference = playerPortraitPreference();
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'phone-identity';
+  button.setAttribute('aria-label', 'Change your player avatar');
+  const current = document.createElement('img');
+  current.alt = ''; current.width = current.height = 36;
+  const initial = document.createElement('span');
+  initial.className = 'portrait-initial'; initial.textContent = 'B'; initial.setAttribute('aria-hidden', 'true');
+  const caption = document.createElement('span');
+  caption.textContent = 'Your avatar';
+  button.append(initial, current, caption);
+  button.onclick = open;
+  function refresh() {
+    const url = preference.id ? sixHundredPortrait(preference.id) : undefined;
+    initial.hidden = !!url; current.hidden = !url;
+    if (url) current.src = url;
+  }
+  refresh();
+
+  const page = document.createElement('section');
+  page.className = 'menu-page portrait-page';
+  const choices = document.createElement('fieldset');
+  const legend = document.createElement('legend');
+  legend.textContent = 'Choose your 600.wtf avatar';
+  choices.append(legend);
+  const grid = document.createElement('div');
+  grid.className = 'portrait-grid'; choices.append(grid); page.append(choices);
+  // Keep the world's movement handler from cancelling native radio-group navigation.
+  grid.addEventListener('keydown', event => {
+    if (event.key.startsWith('Arrow')) event.stopPropagation();
+  });
+
+  function show() {
+    if (grid.childElementCount) return;
+    for (const [index, id] of SIX_HUNDRED_AVATARS.entries()) {
+      const url = sixHundredPortrait(id);
+      if (!url) continue;
+      const tile = document.createElement('label'), radio = document.createElement('input');
+      radio.type = 'radio'; radio.name = 'secsim-player-portrait'; radio.value = id;
+      radio.checked = id === preference.id;
+      const title = id.replace(/[-_]+/g, ' ');
+      radio.setAttribute('aria-label', 'Avatar ' + (index + 1) + ' · ' + title);
+      tile.title = title;
+      const art = document.createElement('img');
+      art.src = url; art.alt = ''; art.loading = 'lazy'; art.decoding = 'async';
+      art.width = art.height = 72;
+      const tick = document.createElement('span');
+      tick.className = 'portrait-check'; tick.textContent = '✓'; tick.setAttribute('aria-hidden', 'true');
+      radio.onchange = () => { if (radio.checked) { preference.choose(id); refresh(); } };
+      tile.append(radio, art, tick); grid.append(tile);
+    }
+  }
+  return { page, button, show };
+}

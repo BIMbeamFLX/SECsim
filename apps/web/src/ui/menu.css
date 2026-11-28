@@ -318,3 +318,30 @@
   .menu-panel { height: 98dvh; }
   .menu-head, .menu-foot { padding: 4px 16px; }
 }
+.phone-identity {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 6px;
+  border: 0; border-radius: 6px; background: transparent; color: var(--ui-text);
+  font: inherit; font-size: var(--ui-fs-s); cursor: pointer;
+}
+.phone-identity[hidden] { display: none; }
+.phone-identity img { object-fit: cover; border-radius: 50%; }
+.phone-identity:focus-visible { outline: 2px solid var(--ui-orange); }
+.portrait-page fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.portrait-page legend { margin-bottom: 12px; font-weight: bold; }
+.portrait-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(66px, 1fr)); gap: 8px; }
+.portrait-grid label { position: relative; display: block; aspect-ratio: 1; cursor: pointer; }
+.portrait-grid input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.portrait-grid img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 8px; }
+.portrait-grid input:checked + img { outline: 3px solid var(--ui-orange); outline-offset: -3px; }
+.portrait-grid input:focus-visible + img { outline: 3px dashed white; outline-offset: 1px; }
+.portrait-check { display: none; position: absolute; right: 0; bottom: 0; padding: 1px 5px;
+  background: var(--ui-orange); color: #17181a; border-radius: 6px 0; pointer-events: none; }
+.portrait-grid input:checked ~ .portrait-check { display: block; }
+.portrait-initial { display: grid; place-items: center; width: 36px; height: 36px;
+  border-radius: 50%; background: var(--ui-raised); color: var(--ui-orange); font-weight: bold; }
+.phone-identity [hidden] { display: none; }
+@media (width <= 420px) {
+  .menu-head:has(.phone-identity:not([hidden])) { gap: 6px; padding-inline: 12px; }
+  .menu-head:has(.phone-identity:not([hidden])) .menu-sub { font-size: 0; }
+  .phone-identity { margin-inline-start: auto; white-space: nowrap; }
+}

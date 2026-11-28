@@ -6,6 +6,7 @@ import { type CharacterAvatar, createCharacterAvatar } from '../player/avatar';
 import { turnTowards } from '../player/avatar/locomotion';
 import { NPC, NPCS } from './data';
 import { createTextSprite, type TextSprite } from './label';
+import { participantPortrait } from './participantPortraits';
 import {
   createDialog,
   type Dialog,
@@ -160,7 +161,7 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
     figure.object.rotation.y = def.facing + (def.modelYawRad ?? 0);
     figure.object.position.y = hover;
     root.add(figure.object);
-    const nameTag = createTextSprite(def.name, NAME_STYLE);
+    const nameTag = createTextSprite(def.name, NAME_STYLE, participantPortrait(def.id));
     nameTag.sprite.position.y = height + NPC.nameGapM;
     const bubble = createTextSprite('', BUBBLE_STYLE);
     bubble.sprite.position.y = nameTag.sprite.position.y + nameTag.sprite.scale.y + 0.06;
