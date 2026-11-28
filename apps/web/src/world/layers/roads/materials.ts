@@ -140,6 +140,7 @@ float secLine(float d, float halfWidth, float aa) {
 const SURFACE_FRAGMENT_COLOUR = /* glsl */ `
 float secPaint = 0.0;
 float secFlat = 0.0;
+float secBasaltInlay = 0.0;
 if (distance(cameraPosition, vSecPos) >= secFarStart) discard;
 {
   vec2 secP = vSecPos.xz;
@@ -215,6 +216,17 @@ if (distance(cameraPosition, vSecPos) >= secFarStart) discard;
     diffuseColor.rgb = mix(diffuseColor.rgb, stone, kerb);
     diffuseColor.rgb *= 1.0 - 0.55 * secLine(d - 0.185, 0.014, secAa);
     diffuseColor.rgb *= 1.0 - 0.22 * (1.0 - smoothstep(0.17, 0.6, d)) * step(0.17, d);
+    // A basalt wave set into limestone along broad avenue kerbs. Its 4.5 m repeat
+    // divides the road's 99 m UV wrap. Both colours retain the paving's own stone faces.
+    if (secHalf >= 3.15 && d > 0.18 && d < 1.45) {
+      float wave = 0.86 + 0.31 * cos(secAlong * 1.3962634);
+      float aa = secAa + secAaAlong * 0.44;
+      float inlay = secLine(d - wave, 0.18, aa);
+      float border = secLine(d - 0.31, 0.06, secAa);
+      vec3 basalt = diffuseColor.rgb * vec3(0.095, 0.105, 0.125);
+      secBasaltInlay = max(inlay, border);
+      diffuseColor.rgb = mix(diffuseColor.rgb, basalt, secBasaltInlay);
+    }
     secFlat = kerb;
   }
   if (secSurface == ${SURFACES.indexOf('cobble')} && secHalf > 1.3) {
@@ -235,6 +247,8 @@ const SURFACE_FRAGMENT_NORMAL = /* glsl */ `
 
 const SURFACE_FRAGMENT_ROUGHNESS = /* glsl */ `
 roughnessFactor = mix(roughnessFactor, 0.55, secPaint);
+// Split basalt setts scatter the low sun; keep the dark pattern visible against polished stone.
+roughnessFactor = mix(roughnessFactor, max(roughnessFactor, 0.86), secBasaltInlay);
 `;
 
 interface SurfaceOptions {

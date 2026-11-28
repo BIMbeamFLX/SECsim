@@ -6,6 +6,8 @@ The [game capture](promenade-ride.webm) follows a scooter under the jacarandas, 
 
 Keep the silhouette readable from the opposite quay. The black sails and orange Bitcoin mark identify the crew. Yellow stone and dark basalt identify São Tiago. The violet in the street comes from flowering trees. Give these cues time on screen. Wind moves along the crowns, and ripples break up the silhouettes reflected in the harbour.
 
+On the broad avenues, a 36 cm basalt wave follows the limestone pavement. It follows the road around bends and catches less glare than the surrounding pale stones. [Avenida do Mar from the same camera, before and after](avenida-calcada.jpg).
+
 ## Ride measurements
 
 Chrome on Windows, production build, HUD enabled, 1920 × 1080 viewport. Each route has four seconds to settle, followed by twelve seconds of scooter input. FPS is measured from animation frame intervals. The 95th percentile includes slow frames during travel. The separate video capture is encoded at up to 30 FPS.
@@ -25,3 +27,9 @@ Scene scale is the final linear resolution relative to the viewport. Auto can ch
 uv run tools/measure_rides.py http://127.0.0.1:4173 --prefer-discrete --quality high
 uv run tools/measure_rides.py http://127.0.0.1:4173 --quality auto
 ```
+
+## Integrated GPU follow-up
+
+Auto now tracks the 80th percentile of recent frame times on integrated graphics. On a repeat run with the paving enabled, the promenade averaged 60.3 FPS, the centre 61.2 and the evening route 62.3. Their p95 frame times were 20.8, 20.8 and 16.9 ms respectively. All three completed on the first attempt. The city still has frames outside the 16.7 ms budget.
+
+A ten-second camera pan from the carrack's stern across the waterfront also exercised the harbour lights. At 20:00 and 23:15 the RTX 4080 Laptop averaged 104.5 and 107.3 FPS on High at native 1080p (p95 of 12.6 and 12.5 ms). Intel UHD in Auto averaged 62.2 and 61.4 FPS (p95 of 20.8 and 16.9 ms). The camera began at world position (480.83, 10.74, 1333.81) and turned through 1.5 radians with a 70° field of view.
