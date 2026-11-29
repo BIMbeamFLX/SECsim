@@ -45,6 +45,28 @@ describe('scheduled harbour visitors', () => {
     } finally { traffic.dispose(); }
     expect(wake.hull.z).toBe(0);
   });
+  it('leaves the propeller wash where the stern passed on the turn into the berth', () => {
+    const wake = createPassengerWake();
+    const traffic = passengerTraffic(wake);
+    try {
+      const time = 880 + 177;
+      traffic.update(time, 0);
+      const trail = wake.sternTrail.clone();
+      const halfHull = wake.hull.x / 2;
+      let x = wake.pose.x, z = wake.pose.y, distance = 0, samples = 0;
+      for (let i = 1; i <= 2000 && samples < 2; i++) {
+        traffic.update(time - 0.02 * i, 0);
+        distance += Math.hypot(wake.pose.x - x, wake.pose.y - z);
+        x = wake.pose.x; z = wake.pose.y;
+        if (distance < halfHull * (samples + 1)) continue;
+        const dx = trail.getComponent(2 * samples) - (x - halfHull * wake.pose.z);
+        const dz = trail.getComponent(2 * samples + 1) - (z - halfHull * wake.pose.w);
+        expect(Math.hypot(dx, dz)).toBeLessThan(1);
+        samples++;
+      }
+      expect(samples).toBe(2);
+    } finally { traffic.dispose(); }
+  });
   it('brings both hulls to a stationary berth, then takes them back out of view', () => {
     const traffic = passengerTraffic();
     try {

@@ -2,7 +2,7 @@ import { Vector4, type Scene } from 'three';
 
 /** The ferry and liner use the harbour entrance at different times. */
 export function createPassengerWake() {
-  return { pose: new Vector4(), hull: new Vector4() };
+  return { pose: new Vector4(), hull: new Vector4(), sternTrail: new Vector4() };
 }
 
 const wakes = new WeakMap<Scene, ReturnType<typeof createPassengerWake>>();
@@ -19,21 +19,36 @@ export function passengerWakeFor(scene: Scene) {
 export const PASSENGER_WAKE_GLSL = /* glsl */ `
 uniform vec4 uPassengerPose; // xz origin and forward direction
 uniform vec4 uPassengerHull; // length, beam and wake strength
+uniform vec4 uPassengerSternTrail; // two previous stern positions, halfway and farthest aft
+float sternWash(vec2 world, vec2 start, vec2 end, float progress, float beam, float feather) {
+  vec2 segment = end - start;
+  float fraction = clamp(dot(world - start, segment) / max(dot(segment, segment), 0.001), 0.0, 1.0);
+  float along = progress + 0.25 * fraction;
+  float distanceM = length(world - start - segment * fraction);
+  return (1.0 - smoothstep(0.06, 0.34 + 0.15 * along, distanceM / beam + feather))
+    * (1.0 - smoothstep(0.0, 1.0, along));
+}
 float passengerFoam(vec2 world, vec2 ripple) {
   float strength = uPassengerHull.z;
   if (strength <= 0.001) return 0.0;
   vec2 delta = world - uPassengerPose.xy;
   float lengthM = uPassengerHull.x, beam = uPassengerHull.y;
+  if (dot(delta, delta) > 2.56 * lengthM * lengthM) return 0.0;
   float aft = 0.49 - dot(delta, uPassengerPose.zw) / lengthM;
-  if (aft <= 0.0 || aft >= 2.0) return 0.0;
   float across = abs(dot(delta, vec2(uPassengerPose.w, -uPassengerPose.z))) / beam;
-  if (across > 1.6) return 0.0;
   float feather = ripple.x * 0.055 + ripple.y * 0.035;
-  float crest = 0.05 + sqrt(aft) * 0.56 + aft * 0.28;
+  float crest = 0.05 + sqrt(max(aft, 0.0)) * 0.56 + aft * 0.28;
   float bow = 1.0 - smoothstep(0.02, 0.12, abs(across - crest + feather));
   bow *= smoothstep(0.0, 0.09, aft) * (1.0 - smoothstep(0.60, 1.9, aft));
-  float wash = smoothstep(0.91, 1.02, aft) * (1.0 - smoothstep(1.0, 2.0, aft));
-  wash *= 1.0 - smoothstep(0.04, 0.30 + 0.16 * aft, across + feather);
+  vec2 stern = uPassengerPose.xy - uPassengerPose.zw * (0.5 * lengthM);
+  // Subdivide the quadratic through all three stern positions so the wash rounds the bend.
+  vec2 mid = uPassengerSternTrail.xy, tail = uPassengerSternTrail.zw;
+  vec2 bend = 0.25 * (mid - 0.5 * (stern + tail));
+  vec2 first = 0.5 * (stern + mid) + bend, last = 0.5 * (mid + tail) + bend;
+  float wash = max(max(sternWash(world, stern, first, 0.0, beam, feather),
+    sternWash(world, first, mid, 0.25, beam, feather)),
+    max(sternWash(world, mid, last, 0.5, beam, feather),
+    sternWash(world, last, tail, 0.75, beam, feather)));
   float cover = max(bow, wash);
   if (cover <= 0.0) return 0.0;
   float broken = secNoise2(world * 0.33 + ripple * 0.7);

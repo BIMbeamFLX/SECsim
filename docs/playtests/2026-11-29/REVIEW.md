@@ -1365,3 +1365,7 @@ At 21:30 near Barreirinha, the [matched eye-level crops](cafe-window-night.jpg) 
 ## Quay reflections from the stern
 
 A night sweep from the three-master sampled 24 headings at 15-degree intervals. Previously, nearby bulbs beside the camera could take all six reflection slots ahead of lamps across the marina. Ranking the projected reflection centres restored six on-screen centres in the north-facing view (previously one) and six at 15 degrees (previously three). The [matched marina crops](quay-reflections-from-deck.jpg) show the added broken light on the water at 15 degrees. Ten-second deck pans at native 1920 × 1080 High on the RTX 4080 Laptop GPU averaged 128.2 FPS at blue hour and 128.7 FPS at night, with p95 intervals of 8.5 and 8.2 ms.
+
+## Propeller wash on the harbour turn
+
+The ferry and liner now leave propeller foam along their stern track. The ocean material uses the stern positions from half and one hull length earlier on the route, with the existing speed fade towards the berth. A regression test independently sampled the ferry's stern during the approach. The [matched aerial views](ferry-turning-wake.jpg) use the same timetable instant, 173 seconds into the ferry cycle. A ten-second browser replay of the turn averaged 129.1 FPS at native 1080p on High (RTX 4080 Laptop GPU), with an 8.9 ms maximum frame interval.

@@ -78,6 +78,7 @@ export function passengerTraffic(wake = createPassengerWake(), liner?: PropAsset
     return {obj,routeIn,routeOut,period:1080,offset:cruise?740:200,length,beam};
   });
   const p = new Vector3(), t = new Vector3();
+  const earlier = new Vector3(), heading = new Vector3();
   return {
     ships:visitors.map(v=>v.obj),
     update(seconds:number,sea:number) {
@@ -98,6 +99,16 @@ export function passengerTraffic(wake = createPassengerWake(), liner?: PropAsset
           const speed = rate * route.getLength() / (v.period * (outbound ? .17 : .18));
           wake.pose.set(p.x, p.z, t.x, t.z);
           wake.hull.set(v.length, v.beam, Math.min(speed / 8, 1), 0);
+          const halfHull = v.length * 0.5;
+          const step = halfHull / route.getLength();
+          for (let i = 1; i <= 2; i++) {
+            const at = Math.max(0, u - i * step);
+            route.getPointAt(at, earlier);
+            route.getTangentAt(at, heading);
+            earlier.addScaledVector(heading, -halfHull);
+            wake.sternTrail.setComponent(2 * i - 2, earlier.x);
+            wake.sternTrail.setComponent(2 * i - 1, earlier.z);
+          }
         }
       }
     },
