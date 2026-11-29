@@ -1357,3 +1357,7 @@ The [paired street detail](zebra-paint-wear.jpg) shows the Avenida do Mar crossi
 From a fixed camera overlooking the east Avenida do Mar crossing, track the same skinned walker through both ends of its path. Its horizontal position jumped 0.421 m in a single frame at both reversals. The signed walking direction also reversed the lateral lane offset. Using the path tangent for placement and the travel direction for facing reduced the two frame-to-frame movements to 0.0012 m and 0.0051 m in a repeat of the 2,800-frame observation.
 
 A second replay tracked the same walker after rounding the turn. Each reversal covered 180 degrees over 0.83 seconds (109 and 110 measured angular steps). The largest change between consecutive frames was 2.79 degrees. A regression test checks both path ends at 60 Hz, including the slowdown and return to walking speed.
+
+## Café window at night
+
+At 21:30 near Barreirinha, the [matched eye-level crops](cafe-window-night.jpg) show the bottle labels and highlights, timber door casing and framed coastal print at two depths behind the mullion. These details use the existing façade material. The five-second close view at native 3787 × 1921, High, on the RTX 4080 Laptop GPU averaged 128.5 FPS, with a maximum animation-frame interval of 9.1 ms. Three repeat rides at the Avenida do Mar crossing stayed below 9.1 ms.

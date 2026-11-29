@@ -49,7 +49,7 @@ vec2 secShade(float height) {
 }
 
 /** Colour of the room seen through a window at pc; the room spans lo..hi and is depth deep. */
-vec3 secRoom(vec2 pc, vec2 lo, vec2 hi, float depth, float id) {
+vec3 secRoom(vec2 pc, vec2 lo, vec2 hi, float depth, float id, vec2 footprint) {
   #ifdef SEC_FACADE_LITE
   // One wall colour per room, darker towards the top: no ray into the room.
   vec3 flatPaint = mix(vec3(0.8, 0.74, 0.62), vec3(0.62, 0.7, 0.74), secHash12(vec2(id, 3.1)));
@@ -68,10 +68,22 @@ vec3 secRoom(vec2 pc, vec2 lo, vec2 hi, float depth, float id) {
   vec3 col;
   if (t >= tz) {
     vec2 b = (hit.xy - lo) / (hi - lo);
-    float door = step(abs(b.x - 0.25 - 0.5 * pick), 0.13) * step(b.y, 0.74);
-    float frame = step(abs(b.x - 0.72 + 0.4 * pick), 0.1) * step(abs(b.y - 0.55), 0.12);
-    col = mix(paint, vec3(0.3, 0.21, 0.14), door * 0.85);
-    col = mix(col, vec3(0.2, 0.25, 0.3), frame * (1.0 - door));
+    vec2 aa = max(footprint / (hi - lo), vec2(0.001));
+    vec2 door = b - vec2(mix(0.24, 0.76, step(0.5, pick)), 0.0);
+    float casing = secRect(door, vec2(-0.14, -1.0), vec2(0.14, 0.75), aa);
+    float leaf = secRect(door, vec2(-0.126, -1.0), vec2(0.126, 0.735), aa);
+    col = mix(paint, vec3(0.21, 0.135, 0.08), casing);
+    col = mix(col, vec3(0.37, 0.255, 0.17), leaf);
+    // A matted coastal print hangs opposite the door on the rear wall.
+    vec2 art = b - vec2(mix(0.72, 0.28, step(0.5, pick)), 0.55);
+    float frame = secRect(art, vec2(-0.145, -0.115), vec2(0.145, 0.115), aa);
+    float mat = secRect(art, vec2(-0.137, -0.107), vec2(0.137, 0.107), aa);
+    float paper = secRect(art, vec2(-0.117, -0.087), vec2(0.117, 0.087), aa);
+    float ridge = 0.045 - abs(art.x + 0.08) * 0.64;
+    vec3 ink = mix(vec3(0.13, 0.28, 0.27), vec3(0.75, 0.62, 0.45),
+      smoothstep(ridge - aa.y, ridge + aa.y, art.y));
+    ink = mix(vec3(0.19, 0.40, 0.53), ink, smoothstep(-0.038 - aa.y, -0.038 + aa.y, art.y));
+    col = mix(mix(mix(col, vec3(0.21, 0.14, 0.09), frame), vec3(0.83, 0.8, 0.71), mat), ink, paper);
   } else if (t2.x < t2.y) {
     col = paint * 0.8;
   } else {
@@ -423,7 +435,7 @@ void secWall(float along, float y, vec2 fw) {
       float rim = 1.0 - secRect(pg, lo + 0.05, hi - 0.05, fw);
       float bars = secSpan(abs(fract(pg.x / 1.35 + 0.5) - 0.5) * 1.35, 0.0, 0.025, fw.x);
       float sash = max(rim, bars) * detail;
-      vec3 room = secRoom(pg, roomLo, roomHi, 5.0, wr * 91.0);
+      vec3 room = secRoom(pg, roomLo, roomHi, 5.0, wr * 91.0, fw);
       // A timber counter behind the glass slides past the mullions as the player walks.
       vec2 display = pg + secInto(0.32 * detail);
       float counterY = 1.08;
@@ -445,6 +457,14 @@ void secWall(float along, float y, vec2 fw) {
         vec2 art = display - vec2((wr3 - 0.5) * ww, counterY + 0.58);
         stockMask = secRect(art, vec2(-0.31, -0.24), vec2(0.31, 0.24), fw);
         stockTint = mix(vec3(0.12), accent, secRect(art, vec2(-0.28, -0.21), vec2(0.28, 0.21), fw));
+      } else {
+        float bx = (fract(slot) - 0.5) / 3.0;
+        float belly = clamp(1.0 - abs(bx) / width, 0.0, 1.0);
+        float label = secSpan(display.y, counterY + 0.05, top - 0.13, fw.y)
+          * secSpan(bx, -0.062, 0.057, fw.x);
+        stockTint *= 0.45 + 0.75 * belly;
+        stockTint = mix(stockTint, vec3(0.78, 0.68, 0.48) * (0.65 + 0.35 * belly), label);
+        stockTint += vec3(0.24) * secSpan(bx, -width * 0.68, -width * 0.50, fw.x);
       }
       vec2 lamp = (display - vec2((wr2 - 0.5) * ww, hi.y)) * vec2(1.25, 0.72);
       room *= mix(1.0, 0.38 + 0.78 / (1.0 + dot(lamp, lamp)), detail);
@@ -481,7 +501,7 @@ void secWall(float along, float y, vec2 fw) {
       }
       float folds = 0.82 + 0.18 * sin(qc.x * ww * 55.0 + wr * 20.0);
       vec3 cloth = mix(vec3(0.86, 0.84, 0.78), vec3(0.8, 0.7, 0.55), step(0.85, wr3)) * folds;
-      vec3 room = secRoom(pg, roomLo, roomHi, 3.4, wr * 77.0);
+      vec3 room = secRoom(pg, roomLo, roomHi, 3.4, wr * 77.0, fw);
       vec3 behind = mix(room * 0.12, cloth * 0.5, curtain);
       inner = mix(behind, sashCol, sash);
       isGlass = 1.0 - sash;
@@ -570,7 +590,7 @@ void secWall(float along, float y, vec2 fw) {
       float rim = 1.0 - secRect(pg, lo + 0.05, hi - 0.05, fw);
       float bars = secSpan(abs(fract(pg.x / 1.3 + 0.5) - 0.5) * 1.3, 0.0, 0.03, fw.x);
       float sash = max(rim, bars) * detail;
-      vec3 room = secRoom(pg, roomLo, roomHi, 6.0, wr * 91.0);
+      vec3 room = secRoom(pg, roomLo, roomHi, 6.0, wr * 91.0, fw);
       // Recessed shopfront roller shades sit behind the transom, above eye height.
       float transom = secSpan(pg.y, hi.y - 0.55, hi.y - 0.50, fw.y) * detail;
       sash = max(sash, transom);
@@ -604,7 +624,7 @@ void secWall(float along, float y, vec2 fw) {
       float folds = 0.79 + 0.21 * sin(pc.x * 21.0 + wr * 20.0)
         * (1.0 - smoothstep(0.04, 0.13, fw.x));
       vec3 cloth = mix(vec3(0.76, 0.68, 0.51), vec3(0.83, 0.85, 0.80), wr2) * folds;
-      vec3 room = secRoom(pg, roomLo, roomHi, 4.0, wr * 77.0);
+      vec3 room = secRoom(pg, roomLo, roomHi, 4.0, wr * 77.0, fw);
       vec3 inner = mix(mix(room * 0.12, cloth * 0.5, curtain), metal, sash);
       vec3 glow = warm * lit * mix(room * 1.1, cloth * 0.7, curtain) * (1.0 - sash);
       col = mix(col, inner, gl);
@@ -647,7 +667,7 @@ void secWall(float along, float y, vec2 fw) {
       ) * detail;
       float blind = step(wr2, 0.6) * step(1.0 - 0.85 * wr3, q.y);
       float slats = 0.85 + 0.15 * step(0.5, fract(pg.y * 18.0));
-      vec3 room = secRoom(pg, roomLo, roomHi, 4.0, wr * 77.0);
+      vec3 room = secRoom(pg, roomLo, roomHi, 4.0, wr * 77.0, fw);
       vec3 inner = mix(room * 0.12, vec3(0.74, 0.73, 0.7) * mix(1.0, slats, detail), blind);
       inner = mix(inner, metal, sash);
       col = mix(col, inner, gl);
