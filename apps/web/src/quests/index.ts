@@ -9,12 +9,12 @@
  * a list of actions out. createQuests() only applies them. goalChip() is the pure rule of the
  * one goal the HUD shows.
  */
-import { WELCOME } from '../minigames/pingpong/welcome';
 import { VENUES } from '../missions/progress';
 import { OBJECTIVES, STORY } from '../objectives/data';
 import type { ChainPhase, GroundPoint } from '../objectives/logic';
-import { cursor, finishStep, isDemoDay, venueWeek } from './log';
+import { cursor, finishStep, isDemoDay, questFinished, venueWeek } from './log';
 import { chipText } from './logbook';
+import { QUESTS } from './quests.data';
 import type { QuestStore } from './store';
 import type { Ending, How, QuestDef, QuestState, Week } from './types';
 
@@ -31,7 +31,7 @@ export interface Facts {
   talk(id: 'pitch' | 'money'): How | null;
   /** True while the table tennis table is open: its reward counts once the table is closed. */
   tableOpen(): boolean;
-  /** True if the quest's shortcut did it for the player (LGTM won the welcome match). */
+  /** True if the quest's shortcut really did it for the player (LGTM won the welcome match). */
   shortcut(quest: QuestDef): boolean;
   /** Shows the lock-in has played. */
   shows(): number;
@@ -121,6 +121,23 @@ export function decide(
   const target = at?.director ? at.step : STORY.last;
   if (activeAt >= 0 && ORDER.indexOf(target) > activeAt) actions.push({ type: 'jump', id: target });
   return actions;
+}
+
+/**
+ * Rewards of finished quests that are not on the shelf: a quest a cheat (or an old save) ended
+ * still hands out what it gives, as a played one does. Each id once, in quest order.
+ */
+export function owedRewards(
+  state: QuestState,
+  owned: readonly string[],
+  quests: readonly QuestDef[] = QUESTS,
+): string[] {
+  const owed = quests.flatMap((quest) =>
+    quest.reward !== undefined && questFinished(state, quest) && !owned.includes(quest.reward)
+      ? [quest.reward]
+      : [],
+  );
+  return [...new Set(owed)];
 }
 
 /**
@@ -254,7 +271,11 @@ export interface QuestsOptions {
     /** Calls back when an objective starts; without it the log follows at the next sync. */
     onStart?(listener: (id: string) => void): void;
   };
-  shelf: { owned(): readonly string[] };
+  shelf: {
+    owned(): readonly string[];
+    /** Put a collectible on the shelf; true if it is new there. */
+    award(id: string): boolean;
+  };
   talks: {
     debug: {
       state(): {
@@ -267,7 +288,7 @@ export interface QuestsOptions {
   };
   minigames: {
     readonly active: boolean;
-    debug: { state(): { welcome: { losses: number } } };
+    debug: { state(): { welcome: { lgtmWon: boolean } } };
   };
   lockin: { debug: { state(): { shows: number } } };
   /** Where the Demo Day of a week is played in this world, or null if it has no such place. */
@@ -338,10 +359,10 @@ export function createQuests(options: QuestsOptions): Quests {
       return save.seen[id] ? 'played' : save.skipped[id] ? 'heard' : null;
     },
     tableOpen: () => options.minigames.active,
-    // The welcome match LGTM plays after three losses; the losses stay stored after the win.
+    // Only a welcome match LGTM played and won: three losses alone, a cheat or an old save
+    // never write its line.
     shortcut: (quest) =>
-      quest.opens === 'pingpong' &&
-      options.minigames.debug.state().welcome.losses >= WELCOME.lgtmAfter,
+      quest.opens === 'pingpong' && options.minigames.debug.state().welcome.lgtmWon,
     shows: () => options.lockin.debug.state().shows,
   };
 
@@ -365,6 +386,8 @@ export function createQuests(options: QuestsOptions): Quests {
       else if (action.type === 'finish') store.finish(action.step, action.how);
       else story.jump(action.id);
     }
+    // A cheated quest gives its reward too; a played one has it on the shelf already.
+    for (const id of owedRewards(store.state, options.shelf.owned())) options.shelf.award(id);
   }
 
   /**

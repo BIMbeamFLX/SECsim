@@ -96,6 +96,7 @@ describe('the quest log with the story director', () => {
     game.play(1.2, AT.cowork);
     expectInStep(game, 'play-match');
     game.facts.losses = 3;
+    game.facts.lgtmWon = true;
     game.facts.owned.push('meshtastic');
     game.play(0.6, AT.cowork);
     game.endBeat(AT.cowork);
@@ -123,6 +124,30 @@ describe('the quest log with the story director', () => {
     old.play(1.2, AT.cowork);
     expect(stamp(old.store.state, 'welcome-match')).toBe('heard');
     expect(line(old.store.state)).toBeNull();
+    // Three stored losses alone are no proof: a win LGTM did not play is the player's own.
+    const own = startGame(memory({ [STORY.storageKey]: 'play-match' }));
+    own.play(1.2, AT.cowork);
+    own.facts.losses = 3;
+    own.facts.owned.push('meshtastic');
+    own.play(0.6, AT.cowork);
+    own.endBeat(AT.cowork);
+    expect(stamp(own.store.state, 'welcome-match')).toBe('played');
+    expect(line(own.store.state)).toBeNull();
+  });
+
+  it('hands out the reward of a quest a cheat finished', () => {
+    const game = startGame(memory({ [STORY.storageKey]: 'play-match' }));
+    game.play(1.2, AT.cowork);
+    expect(game.facts.owned).toEqual([]);
+    game.quests.debug.finishQuest();
+    game.play(0.6, AT.cowork);
+    expect(game.facts.owned).toEqual(['meshtastic']);
+    // The pitch has no reward; the lock-in gives the node, once.
+    game.quests.debug.finishQuest();
+    game.play(0.6, AT.cowork);
+    game.quests.debug.finishQuest();
+    game.play(1.2, AT.cowork);
+    expect(game.facts.owned).toEqual(['meshtastic', 'bitcoin-node']);
   });
 
   it('resumes inside each of the seven beats at the step the story saved', () => {

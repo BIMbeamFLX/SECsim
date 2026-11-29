@@ -87,8 +87,11 @@ export interface PingPongDebugState {
   muted: boolean;
   record: { wins: number; losses: number };
   autoplay: boolean;
-  /** The story's welcome match: losses so far and whether the running match is one. */
-  welcome: { losses: number; running: boolean; lgtm: boolean };
+  /**
+   * The story's welcome match: losses so far, whether the running match is one and LGTM plays
+   * it, and whether LGTM won one in this session (only then the log writes its line).
+   */
+  welcome: { losses: number; running: boolean; lgtm: boolean; lgtmWon: boolean };
 }
 
 /** Debug and test access, window.__secsim.pingpong. */
@@ -198,6 +201,8 @@ export function createMinigames(options: MinigamesOptions): Minigames {
   /** Welcome match: the plan of the running one (null for a normal match) and the losses. */
   let welcomeLosses = parseWelcome(readStored(WELCOME.storageKey));
   let welcoming: WelcomePlan | null = null;
+  /** LGTM played a welcome match for the player and won it, in this session. */
+  let lgtmWon = false;
 
   function save(): void {
     writeStored(PINGPONG_KEY, JSON.stringify(saved));
@@ -400,6 +405,7 @@ export function createMinigames(options: MinigamesOptions): Minigames {
     else saved.losses += 1;
     save();
     const plan = welcoming;
+    if (plan?.lgtm && won) lgtmWon = true;
     if (plan && !won) {
       welcomeLosses += 1;
       writeStored(WELCOME.storageKey, String(welcomeLosses));
@@ -492,6 +498,7 @@ export function createMinigames(options: MinigamesOptions): Minigames {
           losses: welcomeLosses,
           running: welcoming !== null,
           lgtm: welcoming?.lgtm === true,
+          lgtmWon,
         },
       };
     },

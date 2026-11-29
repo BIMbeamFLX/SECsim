@@ -56,6 +56,8 @@ export interface WorldFacts {
   tableOpen: boolean;
   /** Welcome matches lost. */
   losses: number;
+  /** LGTM played a welcome match and won it in this session. */
+  lgtmWon: boolean;
   /** Shows of the lock-in. */
   shows: number;
 }
@@ -111,11 +113,25 @@ export function startGame(storage: Memory, withLog = true): TestGame {
     save: (id) => storage.setItem(STORY.storageKey, id),
   };
   const director = createStoryDirector(ports);
-  const facts: WorldFacts = { owned: [], pitch: null, tableOpen: false, losses: 0, shows: 0 };
+  const facts: WorldFacts = {
+    owned: [],
+    pitch: null,
+    tableOpen: false,
+    losses: 0,
+    lgtmWon: false,
+    shows: 0,
+  };
   const quests = createQuests({
     store,
     story: director,
-    shelf: { owned: () => facts.owned },
+    shelf: {
+      owned: () => facts.owned,
+      award: (id) => {
+        if (facts.owned.includes(id)) return false;
+        facts.owned.push(id);
+        return true;
+      },
+    },
     talks: {
       debug: {
         state: () => ({
@@ -130,7 +146,7 @@ export function startGame(storage: Memory, withLog = true): TestGame {
       get active() {
         return facts.tableOpen;
       },
-      debug: { state: () => ({ welcome: { losses: facts.losses } }) },
+      debug: { state: () => ({ welcome: { lgtmWon: facts.lgtmWon } }) },
     },
     lockin: { debug: { state: () => ({ shows: facts.shows }) } },
     venue: () => null,

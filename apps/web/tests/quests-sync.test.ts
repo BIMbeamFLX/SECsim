@@ -13,6 +13,7 @@ import {
   type Facts,
   type GoalChip,
   goalChip,
+  owedRewards,
   shownLog,
   venueGoal,
   venueNr,
@@ -366,5 +367,16 @@ describe('the goal chip', () => {
       distanceM: Number.NaN,
     });
     expect(chip(logAt('play-match'), { ...quiet, routed: null, objective: null })).toBeNull();
+  });
+});
+
+describe('owed rewards', () => {
+  it('lists the rewards of finished quests that are not on the shelf, once each', () => {
+    expect(owedRewards(EMPTY_LOG, [])).toEqual([]);
+    expect(owedRewards(logAt('hear-pitch'), [])).toEqual(['meshtastic']);
+    expect(owedRewards(logAt('hear-pitch'), ['meshtastic'])).toEqual([]);
+    expect(owedRewards(logAt('demo-w1'), [])).toEqual(['meshtastic', 'bitcoin-node']);
+    // A quest still open owes nothing: the radio comes with the won match, not before.
+    expect(owedRewards(logAt('play-match'), [])).toEqual([]);
   });
 });
