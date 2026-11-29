@@ -1547,7 +1547,9 @@ export async function createGame(
     rig.applyInput(state.lookX, state.lookY, state.zoom);
     const liftAvailable = !vehicles.riding && !cinematic && !busy && lifts?.prompt();
     const onLift = lifts?.update(dt, !!liftAvailable && state.interact);
-    if (state.interact && !liftAvailable && !onLift) vehicles.toggle();
+    // flat hook: one press, one action. While a beat plays (the fob just caught, a scene) E
+    // never mounts or leaves the scooter parked beside the player.
+    if (state.interact && !liftAvailable && !onLift && !story.scripted()) vehicles.toggle();
     const forward = rig.forward();
     const moveX = forward.x * state.moveY - forward.z * state.moveX;
     const moveZ = forward.z * state.moveY + forward.x * state.moveX;
@@ -1700,7 +1702,7 @@ export async function createGame(
           story.usePrompt() ?? // flat hook: "E: go to bed" before "E: ride"
           taxi.prompt() ?? // flow hook
           (!vehicles.riding ? lifts?.prompt() : null) ??
-          vehicleHud.prompt ??
+          (story.scripted() ? null : vehicleHud.prompt) ?? // flat hook: no ride prompt in a beat
           (entrance ? 'E: enter ' + entrance.name : null) ??
           (atMission ? LOGBOOK.venuePrompt : null) ?? // quest hook: Demo Day words
           story.prompt() ??
