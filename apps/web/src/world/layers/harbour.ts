@@ -69,6 +69,7 @@ import {
 } from './harbour/coastKit';
 import { BOAT_PROPS, BoatFleet, extendBoatMaterial } from './harbour/fleet';
 import { passengerTraffic } from './harbour/passengers';
+import { ModelBuilder, rgb } from './harbour/model';
 import { createShipAccess } from './harbour/boarding';
 import { createFlag, disposeFlag } from './harbour/flag';
 import { loadKit } from './harbour/kit';
@@ -743,6 +744,28 @@ export function createHarbourLayer(): Layer {
       addAprons(ctx, chunks, aprons, materials.rock);
       addArmour(ctx, chunks, plans, aprons, boulderMaterial, unitMaterial);
       addPosts(ctx, chunks, plans, index);
+      if (ctx.data.buildings.some(b => b.id === 'w165551867')) {
+        const lamps = new ModelBuilder();
+        const steel = rgb('#737b7a'), housing = rgb('#3f4748'), lens = rgb('#dcdbce');
+        // Twin floodlight heads along the working quay in front of Forte do Ilhéu.
+        for (const [x, z] of [[-76, 1741], [-9, 1730], [46, 1720]]) {
+          const base = index.surfaceAt(x, z);
+          if (base === null) continue;
+          const top = base + 10.8;
+          lamps.tube([x, base, z], [x, top, z], .17, .10, 8, steel);
+          for (const side of [-1, 1]) {
+            const tip = x + side * .92;
+            lamps.tube([x, top - .24, z], [tip, top, z], .08, .07, 6, steel);
+            lamps.box(tip, top, z, .83, .25, .62, housing);
+            lamps.box(tip, top - .045, z, .70, .045, .49, lens);
+          }
+        }
+        if (lamps.triangleCount) {
+          const fixtures = new Mesh(lamps.geometry(), new MeshStandardMaterial({ vertexColors: true }));
+          fixtures.name = 'molhe-quay-floodlights';
+          chunks.add(fixtures.name, fixtures, { maxDistance: ctx.settings.lod.farM });
+        }
+      }
       const quayWall = surfaceMaterial(ctx.textures.get('cobble_basalt'), 0xdce6f3);
       addQuays(ctx, chunks, planned, materials.concrete, quayWall, aprons.length > 0);
 

@@ -557,6 +557,13 @@ describe.skipIf(!hasWorld)('placement in the baked world', () => {
     grid = gridFromWorld(world);
   });
 
+  it('keeps the surveyed working quay in front of Forte do Ilhéu bare', () => {
+    const occupancy = occupancyOf(world);
+    for (const [x, z] of [[-76, 1741], [-9, 1730], [46, 1720]]) {
+      expect(occupancy.zoneAt(x, z)).toBe(Zone.Bare);
+    }
+  });
+
   it('places a plausible mix inside the medium budget', () => {
     const settings = VEGETATION_SETTINGS.medium;
     const occupancy = occupancyOf(world);
