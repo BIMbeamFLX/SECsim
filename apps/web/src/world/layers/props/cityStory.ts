@@ -17,8 +17,9 @@ import type { WorldContext } from '../../context';
 import type { Vec2, WorldLocation } from '../../format';
 import { MeshBuilder } from '../landmarks/geometry';
 import { drape } from '../landmarks/furniture';
-import type { PropBox } from './posts';
+import type { LampPost, PropBox } from './posts';
 import { lidoLocal } from './lidoLocals';
+import { buildZarco, ZARCO_STEPS } from './zarco';
 
 type CityContext = Pick<WorldContext, 'data' | 'heightAt' | 'time' | 'chapter'> &
   Partial<Pick<WorldContext, 'focus'>>;
@@ -32,7 +33,7 @@ export const CITY_APPROACHES = {
 } as const;
 
 type Asset =
-  'branch' | 'parcel' | 'billiards' | 'cards' | 'pingPong' | 'board' | 'plaque' | 'bench';
+  'branch' | 'parcel' | 'billiards' | 'cards' | 'pingPong' | 'board' | 'plaque' | 'bench' | 'zarco';
 interface Placement {
   id: string;
   asset: Asset;
@@ -45,6 +46,15 @@ interface Placement {
 }
 
 export const CITY_PROPS: readonly Placement[] = [
+  {
+    id: 'zarco-monument',
+    asset: 'zarco',
+    // OSM node 689469805, projected into the Funchal bake.
+    x: 494.24,
+    z: 1007.51,
+    yaw: .21,
+    solid: [2.20, 4.20, 2.20, 0, 0],
+  },
   {
     id: 'fiat-lux',
     asset: 'branch',
@@ -183,6 +193,10 @@ function furniture(p: Placement, label: Label, week: number): MeshBuilder {
         box(x * (w / 2 - 0.14), -0.22, z * (d / 2 - 0.14), 0.12, h + 0.11, 0.12, legs);
   }
   switch (p.asset) {
+    case 'zarco':
+      buildZarco(b);
+      label('JOÃO GONÇALVES ZARCO', 0, 3.93, .869, 1.54, .25, '#a7a398', '#353c35');
+      break;
     case 'branch':
       box(0, -0.22, 0.05, 5.4, 2.89, 0.24, basalt);
       box(0, 2.24, 0.28, 5.55, 0.49, 0.59, dark);
@@ -475,7 +489,9 @@ function makePlacement(ctx: CityContext, p: Placement, shared: MeshStandardMater
     g.fillText(text, 256, 49, 485);
     const texture = new CanvasTexture(canvas);
     texture.colorSpace = SRGBColorSpace;
-    const mat = new MeshBasicMaterial({ map: texture });
+    const mat = p.asset === 'zarco'
+      ? new MeshStandardMaterial({ map: texture, roughness: 0.92 })
+      : new MeshBasicMaterial({ map: texture });
     const plate = new Mesh(new PlaneGeometry(width, height), mat);
     plate.name = text;
     plate.position.set(x, y, z);
@@ -602,6 +618,7 @@ export function createCityStory(ctx: CityContext) {
   const root = new Group();
   root.name = 'funchal-city-story';
   const solids: PropBox[] = [];
+  const steps: LampPost[] = [];
   const shared = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
   const dynamic = new Map<Placement, Group>();
   const readWeek = () => Math.max(1, Math.min(6, ctx.chapter?.() ?? 1));
@@ -615,6 +632,10 @@ export function createCityStory(ctx: CityContext) {
     for (const p of CITY_PROPS) {
       const g = makePlacement(ctx, p, shared, week);
       root.add(g);
+      if (p.asset === 'zarco') {
+        for (const step of ZARCO_STEPS)
+          steps.push({ ...step, x: p.x, z: p.z, y: g.position.y + step.y });
+      }
       if (['branch', 'cards', 'parcel', 'pingPong', 'bench'].includes(p.asset)) dynamic.set(p, g);
       const [w, h, d, sx, sz] = p.solid;
       const [x, z] = transformPoint(p, sx, sz);
@@ -629,6 +650,7 @@ export function createCityStory(ctx: CityContext) {
   return {
     root,
     solids,
+    steps,
     update() {
       const next = readWeek();
       if (next !== week) {

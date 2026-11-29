@@ -446,6 +446,7 @@ export function createPropsLayer(): Layer {
       cityStory = createCityStory(ctx);
       root.add(cityStory.root);
       posts.colliders.push(...createBoxColliders(rapier, world, cityStory.solids));
+      posts.colliders.push(...createPostColliders(rapier, world, cityStory.steps));
     },
     update(dt: number, ctx: WorldContext): void {
       if (!scatter || !glowPoints) return;

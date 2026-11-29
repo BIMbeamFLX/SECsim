@@ -93,6 +93,11 @@ describe.skipIf(!existsSync(join(REAL_WORLD_DIR, 'meta.json')))('Funchal story f
       'lido-terrace-and-landing',
     ]);
     expect(scene.solids).toHaveLength(CITY_PROPS.length);
+    const monument = scene.root.getObjectByName('zarco-monument')!;
+    expect(monument.position.x).toBeCloseTo(494.24);
+    expect(monument.position.z).toBeCloseTo(1007.51);
+    expect(scene.steps.map(step => step.radiusM)).toEqual([2.35, 2.06, 1.68]);
+    expect(scene.steps.every(step => step.x === monument.position.x && step.z === monument.position.z)).toBe(true);
     for (const { x, z } of Object.values(CITY_APPROACHES)) {
       expect(isWalkable(grid, x, z)).toBe(true);
       expect(data.buildings.some((b) => pointInRing(b.ring, x, z))).toBe(false);
