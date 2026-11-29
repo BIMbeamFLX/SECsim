@@ -5,7 +5,7 @@
  * takes the paddle and wins it for you. Pure, no DOM.
  */
 import type { Line } from './commentary';
-import type { AiProfile } from './logic';
+import { type AiProfile, RULES } from './logic';
 
 /**
  * Pablo in the welcome match: between Chill and Cohort. Simulated to 3, win by 2 (400 matches
@@ -78,6 +78,15 @@ export function welcomePlan(losses: number): WelcomePlan {
     lgtm,
     intro,
   };
+}
+
+/** Rule line of the lobby card: the welcome rule while that match is pending. */
+export function lobbyRule(welcomePending: boolean): string {
+  return welcomePending
+    ? `Welcome match: first to ${WELCOME.pointsToWin}, win by ${RULES.winBy}. Win it and Pablo ` +
+        'hands over something for your tech stack.'
+    : `First to ${RULES.pointsToWin}, win by ${RULES.winBy}. Win once and Pablo hands over ` +
+        'something for your tech stack.';
 }
 
 /** Note on the result card of a welcome match. */

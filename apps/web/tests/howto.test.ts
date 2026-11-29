@@ -87,6 +87,18 @@ describe('how-to data', () => {
     }
   });
 
+  it('the table tennis card says where the match is and what its first serve does', () => {
+    const card = HOWTO.pingpong;
+    expect(card.where).toMatch(/cowork courtyard/);
+    expect(JSON.stringify(card)).not.toMatch(/later:|Câmara de Lobos/i);
+    expect(card.goal).toMatch(/first to 3, win by 2/);
+    expect(card.goal).not.toMatch(/7/);
+    expect(card.steps[0].keys).toEqual(['Space']);
+    expect(card.steps[0].text).toMatch(/first serve waits/);
+    // The rematch rule comes last: the first match has no levels to pick.
+    expect(card.steps[2].text).toMatch(/^Rematches go to 7/);
+  });
+
   it('every key a step names is one of the game controls', () => {
     for (const id of HOWTO_IDS) {
       const keys = new Set(HOWTO[id].controls.flatMap((control) => control.keys));

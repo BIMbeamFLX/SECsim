@@ -9,6 +9,7 @@ import { icon } from '../../ui/icons';
 import type { Line } from './commentary';
 import { ballHeight, type Difficulty, DIFFICULTIES, type MatchState, RULES, TABLE } from './logic';
 import { createTableProjection, type TableProjection } from './projection';
+import { lobbyRule } from './welcome';
 
 /** Labels of the difficulties. */
 export const DIFFICULTY_LABEL: Record<Difficulty, string> = {
@@ -42,7 +43,12 @@ export interface ResultInfo {
 /** The view of one session at the table. */
 export interface PingPongView {
   readonly root: HTMLElement;
-  showLobby(selected: Difficulty, record: { wins: number; losses: number }): void;
+  /** welcome: the story's welcome match is pending, so the card states its rule and no levels. */
+  showLobby(
+    selected: Difficulty,
+    record: { wins: number; losses: number },
+    welcome?: boolean,
+  ): void;
   showResult(result: ResultInfo): void;
   hideCards(): void;
   setSubtitle(line: Line | null): void;
@@ -373,22 +379,22 @@ export function createPingPongView(container: HTMLElement, handlers: ViewHandler
 
   return {
     root,
-    showLobby(selected, record): void {
+    showLobby(selected, record, welcome = false): void {
       card.replaceChildren();
       element('h2', 'pp-title', card).textContent = 'Mandatory Fun: table tennis vs Pablo';
-      element('p', 'pp-text', card).textContent =
-        `First to ${RULES.pointsToWin}, win by ${RULES.winBy}. Win once and Pablo hands over ` +
-        'something for your tech stack.';
-      const row = element('div', 'pp-row', card);
-      DIFFICULTIES.forEach((difficulty, i) => {
-        const node = button(row, `${i + 1} · ${DIFFICULTY_LABEL[difficulty]}`, () =>
-          handlers.onPick(difficulty),
-        );
-        if (difficulty === selected) node.classList.add('pp-selected');
-      });
+      element('p', 'pp-text', card).textContent = lobbyRule(welcome);
+      if (!welcome) {
+        const row = element('div', 'pp-row', card);
+        DIFFICULTIES.forEach((difficulty, i) => {
+          const node = button(row, `${i + 1} · ${DIFFICULTY_LABEL[difficulty]}`, () =>
+            handlers.onPick(difficulty),
+          );
+          if (difficulty === selected) node.classList.add('pp-selected');
+        });
+      }
       const total = record.wins + record.losses;
       element('p', 'pp-small', card).textContent =
-        total > 0
+        total > 0 && !welcome
           ? `Your record against Pablo: ${record.wins} won, ${record.losses} lost.`
           : 'Space: start · Esc: back to the island';
       card.hidden = false;
@@ -430,6 +436,7 @@ export function createPingPongView(container: HTMLElement, handlers: ViewHandler
     draw(state, flash): void {
       fit();
       setBoard(state);
+      root.classList.toggle('pp-waiting', state.phase === 'serve' && state.waiting);
       if (!ctx) return;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       drawFloor();

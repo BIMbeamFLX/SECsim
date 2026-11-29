@@ -8,6 +8,7 @@ import {
 } from '../src/minigames/pingpong/logic';
 import {
   COFFEE_AI,
+  lobbyRule,
   parseWelcome,
   WELCOME,
   WELCOME_AI,
@@ -135,6 +136,25 @@ describe('the welcome match against Pablo', () => {
     expect(welcomeNote(false, welcomePlan(0), 1)).toMatch(/rematch/i);
     expect(welcomeNote(false, welcomePlan(1), 2)).toMatch(/coffee/i);
     expect(welcomeNote(false, welcomePlan(2), 3)).toMatch(/LGTM/);
+  });
+
+  it('states its own rule in the lobby while it is pending, the rematch rule after', () => {
+    expect(lobbyRule(true)).toMatch(/first to 3, win by 2/);
+    expect(lobbyRule(true)).not.toMatch(/7/);
+    expect(lobbyRule(false)).toMatch(new RegExp(`^First to ${RULES.pointsToWin}, win by 2`));
+  });
+
+  it('does not serve at a player who is still reading', () => {
+    const match = createMatch({
+      difficulty: 'chill',
+      profile: WELCOME_AI,
+      pointsToWin: WELCOME.pointsToWin,
+      firstServer: 'player',
+    });
+    const idle: MatchInput = { move: 0, targetX: null, serve: false };
+    for (let t = 0; t < 120; t += 1 / 60) expect(match.step(1 / 60, idle)).toEqual([]);
+    expect(match.state.phase).toBe('serve');
+    expect(match.state.score).toEqual({ player: 0, pablo: 0 });
   });
 
   it('reads stored losses defensively', () => {

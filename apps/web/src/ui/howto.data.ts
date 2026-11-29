@@ -112,16 +112,16 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
   },
   pingpong: {
     title: 'Table tennis with Pablo',
-    where: 'The folding table at the Câmara de Lobos barbecue (later: the cowork courtyard)',
+    where: 'The table in the cowork courtyard',
     icon: 'spark',
-    goal: 'First match: first to 3, win by 2. Later matches go to 7. Mandatory, obviously.',
+    goal: 'First match: first to 3, win by 2. Mandatory, obviously.',
     steps: [
-      { keys: ['1', '2', '3'], text: 'Rematches only: pick how hard Pablo plays (chill, cohort, Demo Day).' },
-      { keys: ['Space'], text: 'Serve. Wait too long and you serve anyway.' },
+      { keys: ['Space'], text: 'Serve. The first serve waits for you. Later, wait too long and you serve anyway.' },
       {
         keys: ['A', 'D'],
         text: 'Move under the ball (or use the mouse). Hit it with the paddle edge to angle it away from him.',
       },
+      { keys: ['1', '2', '3'], text: 'Rematches go to 7. Pick how hard Pablo plays (chill, cohort, Demo Day).' },
     ],
     idea: 'The edge of the paddle sends the ball wide. Pablo hates wide.',
     diagram: { you: 'you', pablo: 'Pablo' },

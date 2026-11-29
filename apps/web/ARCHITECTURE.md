@@ -919,7 +919,9 @@ flat. Places become known within 35 m of their arrival point (`secsim.taxi.v1`).
 
 Table tennis is a stylised canvas overlay over the dimmed world (`minigames/pingpong/view.ts`);
 rules, ball and Pablo's play are pure and deterministic in `pingpong/logic.ts`. E within
-`TABLE_REACH_M` of the table opens the lobby; while it is open the world input idles. Sounds are
+`TABLE_REACH_M` of the table opens the lobby; while it is open the world input idles. The first
+serve of a match waits for the player's first input (`MatchState.waiting`), so nobody is served
+at while still reading; later serves come by themselves. Sounds are
 procedural WebAudio (`minigames/audio.ts`). A first win adds the Meshtastic radio to the HUD
 shelf (`collectibles/shelf.ts`). Storage: `secsim.collectibles.v1`, `secsim.pingpong.v1`,
 `secsim.sfx.muted.v1`, every access guarded.
