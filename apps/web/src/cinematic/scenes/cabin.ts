@@ -10,11 +10,9 @@ import {
   BoxGeometry,
   CanvasTexture,
   Color,
-  BufferAttribute,
   BufferGeometry,
   CylinderGeometry,
   DirectionalLight,
-  DoubleSide,
   HalfFloatType,
   HemisphereLight,
   Matrix4,
@@ -22,10 +20,7 @@ import {
   MeshStandardMaterial,
   PerspectiveCamera,
   PMREMGenerator,
-  Quaternion,
   Scene,
-  Shape,
-  ShapeGeometry,
   type SkinnedMesh,
   SRGBColorSpace,
   type Texture,
@@ -46,6 +41,7 @@ import { createZinePage, ZINE_PAGES, type ZinePage, type ZinePageId } from '../z
 import { BUILDER_FILE } from '../../assets';
 import { simplifyGeometry, triangleCount } from '../../render/simplify';
 import { buildCabin, type CabinParts } from './cabin/build';
+import { paperHatMaterial, wearPaperHat } from './cabin/hat';
 import {
   bowlerOnSeat,
   CABIN_CAMERA,
@@ -166,171 +162,6 @@ function fitBounds(figure: Figure): void {
   });
 }
 
-/**
- * Size of the folded paper hat, metres: tip to tip, crest height, brim band, crown opening
- * (front to back at the brim), and how far the brim sits below the top of the hair. The opening
- * clears a head with hair (about 0.22 m front to back) at the top of the forehead, and the
- * crests meet about 0.16 m above the brim, over the top of the hair, so the flaps no longer cut
- * into the hair as white shards and stand up like a bicorne (audit 2026-11-26, s11b to s19b).
- */
-export const PAPER_HAT = {
-  spanM: 0.34,
-  crestM: 0.2,
-  brimM: 0.03,
-  openM: 0.25,
-  sinkM: 0.085,
-  /**
-   * Forward tip of the hat on the standing neighbour, radians, about the middle of its brim. s19b
-   * films him from below: level, the back brim showed under the front one beside his head and
-   * the front flap, leaning back, read as a flat disc over the hairline. Tipped forward, the
-   * front flap stands up to the camera, its brim on the forehead, and the back brim rises behind.
-   */
-  standTiltRad: (22 * Math.PI) / 180,
-  /** And a little forward on him, so the hair over his forehead stays under the front flap. */
-  standAheadM: 0.015,
-} as const;
-
-/** Print of the old zine the hat is folded from: toner text, a headline, orange highlighter. */
-function hatPrint(): Texture | null {
-  if (typeof document === 'undefined') return null;
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 128;
-  const g = canvas.getContext('2d');
-  if (!g) return null;
-  g.fillStyle = '#ede7d7';
-  g.fillRect(0, 0, 256, 128);
-  // Toner grain.
-  for (let i = 0; i < 900; i += 1) {
-    const x = (i * 97) % 256;
-    const y = (i * 61 + (i >> 3) * 7) % 128;
-    g.fillStyle = `rgba(40,36,30,${0.04 + ((i * 13) % 7) * 0.012})`;
-    g.fillRect(x, y, 1, 1);
-  }
-  g.fillStyle = '#f7931a';
-  g.globalAlpha = 0.55;
-  g.fillRect(30, 50, 120, 11);
-  g.globalAlpha = 1;
-  g.fillStyle = '#1d1b18';
-  g.fillRect(24, 26, 96, 12);
-  // Columns of text lines, ragged right.
-  for (let col = 0; col < 2; col += 1) {
-    for (let row = 0; row < 7; row += 1) {
-      const w = 92 - ((row * 37 + col * 23) % 30);
-      g.fillStyle = 'rgba(30,28,24,0.78)';
-      g.fillRect(20 + col * 118, 52 + row * 9, w, 3);
-    }
-  }
-  // The fold of the brim.
-  g.fillStyle = 'rgba(60,52,40,0.35)';
-  g.fillRect(0, 110, 256, 2);
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  return texture;
-}
-
-/**
- * The paper pirate hat folded from an old zine: a bicorne, points left and right. Two printed
- * flaps with a curved crest lean together over the head, each with its brim folded up outside;
- * the crown is open underneath so it sits on the hair. About 120 triangles, one canvas print.
- */
-function paperHat(): Mesh {
-  const { spanM, crestM, brimM, openM } = PAPER_HAT;
-  const half = spanM / 2;
-  const flap = new Shape();
-  flap.moveTo(-half, 0);
-  flap.lineTo(half, 0);
-  flap.bezierCurveTo(half * 0.55, crestM * 0.35, half * 0.35, crestM, 0, crestM);
-  flap.bezierCurveTo(-half * 0.35, crestM, -half * 0.55, crestM * 0.35, -half, 0);
-  const brim = new Shape();
-  brim.moveTo(-half * 0.92, 0);
-  brim.lineTo(half * 0.92, 0);
-  brim.lineTo(half * 0.78, brimM);
-  brim.quadraticCurveTo(0, brimM * 1.25, -half * 0.78, brimM);
-  const parts: BufferGeometry[] = [];
-  // Leaned so the two crests meet over the head (the flap is crestM long): with atan2 they
-  // stopped centimetres apart and read as two loose sheets.
-  const lean = Math.asin(Math.min(openM / 2 / crestM, 1));
-  for (const side of [-1, 1] as const) {
-    const f = new ShapeGeometry(flap, 10);
-    // rotateX turns +y towards +z: the flap on +z leans back over the head with -lean.
-    f.rotateX(-side * lean);
-    f.translate(0, 0, side * openM / 2);
-    parts.push(f);
-    const b = new ShapeGeometry(brim, 4);
-    b.rotateX(-side * lean * 0.4);
-    b.translate(0, 0.004, side * (openM / 2 + 0.008));
-    parts.push(b);
-  }
-  // One geometry: positions, normals and a print UV from the flat shape coordinates.
-  const position: number[] = [];
-  const uv: number[] = [];
-  const index: number[] = [];
-  for (const part of parts) {
-    const first = position.length / 3;
-    const pos = part.getAttribute('position');
-    const flat = part.getAttribute('uv');
-    for (let i = 0; i < pos.count; i += 1) {
-      position.push(pos.getX(i), pos.getY(i), pos.getZ(i));
-      uv.push((flat.getX(i) + half) / spanM, flat.getY(i) / crestM);
-    }
-    const idx = part.getIndex();
-    if (idx) for (let i = 0; i < idx.count; i += 1) index.push(first + idx.getX(i));
-    part.dispose();
-  }
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new BufferAttribute(new Float32Array(position), 3));
-  geometry.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
-  geometry.setIndex(index);
-  geometry.computeVertexNormals();
-  const map = hatPrint();
-  const mesh = new Mesh(
-    geometry,
-    new MeshStandardMaterial({ color: map ? 0xffffff : 0xe9e4d8, map, roughness: 0.92,
-      side: DoubleSide }),
-  );
-  mesh.name = 'cabin-paper-hat';
-  mesh.castShadow = true;
-  return mesh;
-}
-
-/**
- * Top of a posed figure's head over its head joint, metres: `lift` up, and where the middle of
- * the top of the hair is (`side` to the figure's left, `ahead` to its front). The hat sits on
- * that middle, not on the joint (which is at the neck: a hat centred there sat on the face and
- * buried its back flap in the hair).
- */
-function crownLift(figure: Figure): { lift: number; side: number; ahead: number } {
-  const head = figure.model.joints.head;
-  if (!head) return { lift: 0.2, side: 0, ahead: 0.03 };
-  figure.object.updateMatrixWorld(true);
-  const at = head.getWorldPosition(new Vector3());
-  const points: Vector3[] = [];
-  let top = at.y;
-  figure.object.traverse((child) => {
-    const mesh = child as SkinnedMesh;
-    if (!mesh.isSkinnedMesh) return;
-    const count = mesh.geometry.attributes.position.count;
-    for (let i = 0; i < count; i += 1) {
-      const v = mesh.getVertexPosition(i, new Vector3()).applyMatrix4(mesh.matrixWorld);
-      if (Math.hypot(v.x - at.x, v.z - at.z) < 0.14 && v.y > at.y) {
-        points.push(v);
-        top = Math.max(top, v.y);
-      }
-    }
-  });
-  // The middle of the head at brim height: halfway between its front and back, left and right.
-  const brimY = top - PAPER_HAT.sinkM;
-  const brim = points.filter((v) => Math.abs(v.y - brimY) < 0.02);
-  if (brim.length === 0) return { lift: top - at.y, side: 0, ahead: 0.03 };
-  const yaw = figure.object.rotation.y;
-  const fwd = new Vector3(Math.sin(yaw), 0, Math.cos(yaw));
-  const left = new Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-  const along = (axis: Vector3) => brim.map((v) => v.clone().sub(at).dot(axis));
-  const mid = (list: number[]) => (Math.min(...list) + Math.max(...list)) / 2;
-  return { lift: top - at.y, side: mid(along(left)), ahead: mid(along(fwd)) };
-}
-
 /** The neighbour's orange biscuit tin with its label (lines.ts): the cap gag of s13. */
 function biscuitTin(): Mesh {
   const canvas = typeof document === 'undefined' ? null : document.createElement('canvas');
@@ -423,16 +254,16 @@ export function createCabinSet(): CabinSet {
   let leftBehind: Mesh | null = null;
   let lapZine: Mesh | null = null;
   let tin: Mesh | null = null;
-  let hat: Mesh | null = null;
+  /** The paper hats, one fitted to each build of the neighbour (cabin/hat.ts). */
+  const hats: Mesh[] = [];
+  let hatMaterial: MeshStandardMaterial | null = null;
   let standing: Figure | null = null;
-  /** Top of the head over the head joint per figure, for the hat (crownLift). */
-  const crowns = new Map<Figure, { lift: number; side: number; ahead: number }>();
-  const measureCrown = (figure: Figure): void => {
-    crowns.set(figure, crownLift(figure));
+  /** Fit a paper hat to a posed build of the neighbour and put it on his head. */
+  const wearHat = (figure: Figure): void => {
+    hatMaterial ??= paperHatMaterial();
+    const hat = wearPaperHat(figure, hatMaterial);
+    if (hat) hats.push(hat);
   };
-  /** The seated neighbour's head turn this frame (setHeadTurn): the hat turns, rolls and nods
-   * with it, so it never cuts into the hair. */
-  let neighbourTurn = { yaw: 0, roll: 0, pitch: 0 };
   const panelCameras = new Map<string, PerspectiveCamera>();
   let clock = 0;
   const hemi = new HemisphereLight(0xeef2f8, 0xb3aa9a, 0.9);
@@ -529,48 +360,6 @@ export function createCabinSet(): CabinSet {
     if (tin) tin.visible = id.length > 0 && !zineOnLap(id);
   }
 
-  /** The paper hat sits on the neighbour who is on screen, seated or standing. */
-  function placeHat(): void {
-    if (!hat) return;
-    const seated = neighbour?.object.visible
-      ? neighbour
-      : neighbourFar?.object.visible
-        ? neighbourFar
-        : null;
-    const figure = standing?.object.visible ? standing : seated;
-    const head = figure?.model.joints.head;
-    hat.visible = !!head && story.shot.length > 0;
-    if (!head || !figure || !hat.visible) return;
-    figure.object.updateMatrixWorld(true);
-    head.getWorldPosition(hat.position);
-    parts?.root.worldToLocal(hat.position);
-    // The head turn as figure.ts applies it to the head joint: yaw about up, roll about the
-    // figure's forward, nod about its right.
-    const yaw = figure.object.rotation.y;
-    const h = figure === standing ? { yaw: 0, roll: 0, pitch: 0 } : neighbourTurn;
-    const up = new Vector3(0, 1, 0);
-    const forward = new Vector3(Math.sin(yaw), 0, Math.cos(yaw));
-    const right = new Vector3().crossVectors(up, forward).normalize();
-    const turn = new Quaternion().setFromAxisAngle(up, h.yaw)
-      .multiply(new Quaternion().setFromAxisAngle(forward, h.roll))
-      .multiply(new Quaternion().setFromAxisAngle(right, h.pitch));
-    // On top of the hair, a little towards the face (the head joint sits at the neck); the brim
-    // rests just below the top of the hair, the crown open over it.
-    const crown = crowns.get(figure) ?? { lift: 0.2, side: 0, ahead: 0.03 };
-    const offset = new Vector3(0, crown.lift - PAPER_HAT.sinkM, 0)
-      .addScaledVector(forward, crown.ahead)
-      .addScaledVector(new Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), crown.side)
-      .applyQuaternion(turn);
-    if (figure === standing) offset.addScaledVector(forward, PAPER_HAT.standAheadM);
-    hat.position.add(offset);
-    hat.quaternion.setFromAxisAngle(new Vector3(0, 1, 0), yaw).premultiply(turn);
-    // The hat's +z is the figure's front: a turn about its own x tips the front down.
-    if (figure === standing) {
-      hat.quaternion.multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0),
-        PAPER_HAT.standTiltRad));
-    }
-  }
-
   function poseProps(lean: number): void {
     if (!parts) return;
     const { cups } = parts;
@@ -617,9 +406,6 @@ export function createCabinSet(): CabinSet {
         parts.trayBase.z - 0.02);
       tin.visible = false;
       parts.root.add(tin);
-      hat = paperHat();
-      hat.visible = false;
-      parts.root.add(hat);
       const pmrem = new PMREMGenerator(context.renderer);
       const room = new RoomEnvironment();
       env = pmrem.fromScene(room, 0.04);
@@ -700,13 +486,13 @@ export function createCabinSet(): CabinSet {
         neighbour = n.value;
         seatFigure(neighbour, parts.neighbourSeat);
         fitBounds(neighbour);
-        measureCrown(neighbour);
+        wearHat(neighbour);
       }
       if (nFar.status === 'fulfilled') {
         neighbourFar = nFar.value;
         seatFigure(neighbourFar, parts.neighbourSeat);
         fitBounds(neighbourFar);
-        measureCrown(neighbourFar);
+        wearHat(neighbourFar);
         neighbourFar.object.visible = false;
       }
       if (up.status === 'fulfilled') {
@@ -715,7 +501,7 @@ export function createCabinSet(): CabinSet {
         standing.update(0);
         standing.object.position.set(-0.14, 0, ROW_Z[4] - 0.04);
         standing.object.rotation.y = -Math.PI / 2;
-        measureCrown(standing);
+        wearHat(standing);
         standing.object.visible = false;
         parts.root.add(standing.object);
       }
@@ -760,7 +546,6 @@ export function createCabinSet(): CabinSet {
         const h = v2 && story.shot.startsWith('s11') ? { yaw: 0.3, roll: 0, pitch: 0.05 }
           : neighbourHead(shot, t);
         neighbour.setHeadTurn(h.yaw, h.roll, h.pitch);
-        neighbourTurn = h;
         if (neighbourFar) {
           const far = NEIGHBOUR_FAR_SHOTS.has(story.shot) && neighbour.object.visible;
           neighbourFar.object.visible = far;
@@ -769,6 +554,8 @@ export function createCabinSet(): CabinSet {
         }
       }
       if (standing) standing.object.visible = story.shot === 's19b';
+      // The hat is a gag of the v2 shots; it rides on whichever build is on screen.
+      for (const hat of hats) hat.visible = story.shot.length > 0;
       playerFarShown = NEIGHBOUR_FAR_SHOTS.has(story.shot);
       for (const d of playerFar) d.mesh.geometry = playerFarShown ? d.simple : d.full;
       refreshShadow(
@@ -788,7 +575,6 @@ export function createCabinSet(): CabinSet {
       neighbour?.update(dt);
       if (neighbourFar?.object.visible) neighbourFar.update(dt);
       if (standing?.object.visible) standing.update(dt);
-      placeHat();
       drawOutside();
     },
 
@@ -887,7 +673,11 @@ export function createCabinSet(): CabinSet {
       leftBehind = null;
       lapZine = null;
       tin = null;
-      hat = null;
+      for (const hat of hats) hat.geometry.dispose();
+      hats.length = 0;
+      hatMaterial?.map?.dispose();
+      hatMaterial?.dispose();
+      hatMaterial = null;
       // Uniform textures are not freed by disposeTree: a fixed view stays with its owner.
       if (parts) disposeTree(parts.root, [...plates.values()]);
       plates.clear();
