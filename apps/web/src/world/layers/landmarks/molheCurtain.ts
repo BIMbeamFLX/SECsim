@@ -33,19 +33,24 @@ export function dressMolheCurtain(scene: Object3D): void {
   buttress.name = 'SOLID_MolheButtress';
 
   const outcrop = new ModelBuilder();
-  const sections = [[-24, 1.3, .4], [-22, 5.5, 1.4], [-19.6, 8.8, 2.4],
-    [-17.2, 8, 2.2], [-15.4, 9.7, 2.7], [-12.8, 7.5, 1.7], [-10.5, 3.4, 1.1]];
-  const colours = ['#605852', '#776c60', '#514d4a', '#6e675c', '#57514c'];
+  // The exposed shoulder climbs towards the east, with a broken ledge at mid-height.
+  const sections = [[-25, .3, .2], [-24, 2.7, .7], [-22.8, 4.1, 1.2], [-21, 4.4, 1.6],
+    [-20.3, 5.6, 1.3], [-18.6, 6.1, 1.9], [-17.4, 7.7, 1.6], [-16.2, 8.1, 2.1],
+    [-15.3, 9.5, 2.4], [-14, 9.3, 1.9], [-12.8, 8.7, 1.6], [-11.6, 6.9, 1.2],
+    [-10.7, 4.5, 1], [-9.6, 3.9, .7], [-8.8, .2, .2]];
+  const colours = ['#44413e', '#47443f', '#49453f', '#504a42', '#474440'];
   const ribs = sections.map(([x, h, depth]) => [
-    point(x, .05, depth + .7), point(x + .45, h * .50, depth + .3),
-    point(x, h, .55), point(x, h + .25, -1.8),
+    point(x, .05, depth + .7), point(x + .16, h * .37, depth + .48),
+    point(x - .12, h * .46, depth + .12), point(x + .08, h * .71, depth),
+    point(x, h, .36), point(x, h + .14, -1.8),
   ]);
   for (let i = 1; i < ribs.length; i++) {
-    for (let j = 0; j < 3; j++) {
+    for (let j = 0; j < ribs[i].length - 1; j++) {
       const p = ribs[i - 1], q = ribs[i];
-      const facing: V3 = j === 2 ? [0, 1, 0] : [0, 0, -1];
-      outcrop.triangle(p[j], q[j], p[j+1], facing, rgb(colours[(i+j)%5]));
-      outcrop.triangle(p[j+1], q[j], q[j+1], facing, rgb(colours[(i+j+1)%5]));
+      const facing: V3 = j === p.length - 2 ? [0, 1, 0] : [0, 0, -1];
+      const tone = rgb(colours[(i + j) % colours.length]);
+      outcrop.triangle(p[j], q[j], p[j+1], facing, tone);
+      outcrop.triangle(p[j+1], q[j], q[j+1], facing, tone);
     }
   }
   const rockFinish = extendMaterial(basalt.clone(), {
