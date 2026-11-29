@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { BufferAttribute, BufferGeometry, Mesh, MeshStandardMaterial, PerspectiveCamera, Raycaster, Texture, Vector2, type Material } from 'three';
+import { BatchedMesh, BufferAttribute, BufferGeometry, Mesh, MeshStandardMaterial, PerspectiveCamera, Raycaster, Texture, Vector2, type Material } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { expect, it, vi } from 'vitest';
 import { createPhysicsWorld, initRapier } from '../src/physics/world';
@@ -73,6 +73,13 @@ it('keeps a walkable bridge and a separate streambed at both mapped crossings', 
     const crossfall = heightAt(grid, 728.5, 831.5) - heightAt(grid, 731.2, 828.7);
     expect(Math.abs(crossfall)).toBeLessThan(0.15);
     const apron = channels.scene.getObjectByName('Bank_landings') as Mesh;
+    const masonry = new Set<string>();
+    channels.scene.traverseVisible(node => {
+      if (!(node instanceof BatchedMesh)) return;
+      expect(node.instanceCount).toBeGreaterThan(1);
+      masonry.add((node.material as Material).name);
+    });
+    expect(masonry).toEqual(new Set(['basalt', 'cap', 'cover']));
     const apronCollider = channels.scene.getObjectByName('Bank_landing_collision') as Mesh;
     expect(apron.geometry).toBe(apronCollider.geometry);
     const positions = apron.geometry.getAttribute('position');

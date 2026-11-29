@@ -1,6 +1,7 @@
 import { AnimationMixer, BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial, Raycaster, type Object3D } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { batchMeshes } from '../render/batch';
 import { extendMaterial, insertAfter } from '../render/shader';
 import type { TextureSet } from '../render/textures';
 import { bankCuts, cutChannel, type BankSection } from './channel-cut';
@@ -321,6 +322,13 @@ export async function loadSantaLuzia(data: Pick<WorldData, 'roads'>, grid: Heigh
     parent.remove(...stones);
     parent.add(wall);
   }
+  const masonry: Mesh[] = [];
+  network.scene.traverseVisible(node => {
+    if (node instanceof Mesh && node !== landings && ['basalt', 'cap', 'cover'].includes(node.material.name)) {
+      masonry.push(node);
+    }
+  });
+  const banksBatch = batchMeshes(masonry, network.scene, 'riverbank');
   // Both surveys have fixed local transforms. The water animates through morph weights and UVs.
   for (const surveyRoot of root.children) {
     surveyRoot.traverse(node => {
@@ -366,7 +374,10 @@ export async function loadSantaLuzia(data: Pick<WorldData, 'roads'>, grid: Heigh
     dispose(): void {
       mixer.stopAllAction();
       mixer.uncacheRoot(core);
-      root.traverse(o => { if (o instanceof Mesh) o.geometry.dispose(); });
+      const geometries = new Set([...banksBatch.batched].map(mesh => mesh.geometry));
+      banksBatch.dispose();
+      root.traverse(o => { if (o instanceof Mesh) geometries.add(o.geometry); });
+      for (const geometry of geometries) geometry.dispose();
       for (const map of embeddedMaps) map?.dispose();
       for (const m of materials) m.dispose();
       root.removeFromParent();
