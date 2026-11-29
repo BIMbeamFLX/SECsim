@@ -977,3 +977,11 @@ Chrome ran build `652bcf8` at 1920 × 1080, native High, on the RTX 4080 Laptop 
 A separate drive counted main-camera submissions across 53 sampled frames. Vegetation averaged 79 draws and 388,358 triangles per frame, followed by buildings at 177,715 triangles and the hillside backdrop at 126,579. A third drive split vegetation by model. The adult Canary palm averaged 141,772 triangles across its three levels, including 40,352 at its coarsest mesh level. The young palm added 54,885 across its two nearest levels alone.
 
 These counts identify the Canary palm as a candidate for a controlled geometry or visibility comparison. They measure submitted triangles. Per-species GPU cost and the impact on palm silhouettes and shadows require a separate comparison.
+
+## Direct shadow timing on Arriaga
+
+On build `17b4b48`, a 157.6 m ride at native 1080p High on the RTX 4080 Laptop sampled every fifth sun-atlas refresh until 48 samples completed. WebGL elapsed-time queries enclosed `renderer.shadowMap.render`, with CPU wall time and renderer counters captured for the same call. Both cascades are included. The median refresh took 4.87 ms GPU and 3.40 ms CPU, with 254 draws and 967,963 submitted triangles. At p95 it took 9.08 ms GPU and 4.20 ms CPU. The CPU and GPU work overlap. Cached frames are excluded.
+
+At the stationary Arriaga start, 36 paired renders averaged 381,514 vegetation triangles, 249,955 building triangles and 76,466 scooter triangles per shadow refresh. Alternating the order of two full-scene renders gave median GPU differences of 4.79 ms for refresh-first pairs and 0.04 ms for reuse-first pairs. Use the direct shadow query above when attributing GPU time.
+
+An experiment enabled frustum culling for the visible instanced vegetation, traffic and prop caster pools, using freshly computed instance bounds expanded by 14 m for wind. The promenade, centre and Arriaga starts respectively submitted 70, 34 and 60 caster draws for these pools with either setting. All three same-pose framebuffer captures matched exactly. Rebuilding these bounds provided no draw reduction at the tested locations.
