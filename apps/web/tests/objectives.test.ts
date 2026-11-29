@@ -824,6 +824,40 @@ describe('story director', () => {
     expect(next.beacon).toBe('Mapsky');
   });
 
+  it('jumps off the Sunday ride into the state the skipped steps would have left', () => {
+    const world = fakeWorld();
+    const story = createStoryDirector(world.ports);
+    story.beginRide(true);
+    run(story, 0.5, { x: 500, z: 500, speed: 5, riding: true });
+    expect(world.hidden.get('brainorb')).toBe(true);
+    expect(story.state()).toMatchObject({ objective: 'ride-to-flat', gigiInTrailer: true });
+    expect(story.day()).toBe('sunday');
+    world.log.length = 0;
+    expect(story.jump('free-time')).toBe(true);
+    // The flatmates are home at the table, Gigi is off the trailer, and it is Monday.
+    expect(world.hidden.get('brainorb')).toBe(false);
+    expect(world.hidden.get('franchovy')).toBe(false);
+    expect(world.log).toEqual(['move brainorb', 'move franchovy', 'home gigi']);
+    const table = doorOffset(world.ports.door.spot!, STORY.tableFrontM, STORY.tableSideM);
+    const orb = world.where.get('brainorb') ?? { x: 0, z: 0 };
+    expect(Math.hypot(orb.x - table.x, orb.z - table.z)).toBeCloseTo(STORY.tableSeatM);
+    expect(world.seated).toBe(false);
+    expect(world.hidden.get('gigi')).toBe(false);
+    expect(story.state().gigiInTrailer).toBe(false);
+    expect(story.day()).toBe('monday');
+
+    // A jump to the fob keeps Sunday and leaves the flatmates at the door.
+    const next = fakeWorld();
+    const sunday = createStoryDirector(next.ports);
+    sunday.beginRide();
+    run(sunday, 0.5, { x: 500, z: 500, speed: 5, riding: true });
+    next.log.length = 0;
+    expect(sunday.jump('catch-key')).toBe(true);
+    expect(next.hidden.get('brainorb')).toBe(false);
+    expect(next.log).toEqual([]);
+    expect(sunday.day()).toBe('sunday');
+  });
+
   it('refuses a jump to an unknown id, while idle, in a beat and backwards', () => {
     const world = fakeWorld();
     world.stored.value = 'hear-pitch';

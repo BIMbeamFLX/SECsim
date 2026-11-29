@@ -549,6 +549,17 @@ export function createStoryDirector(
       // Nothing jumps before the start, in a beat or backwards; an unknown id never starts.
       if (to < 0 || !begun || chain.phase !== 'active' || to <= from) return false;
       ports.beacon.hide();
+      // What the skipped steps would have set, as a resume sets it: the flatmates are home,
+      // nobody rides in the trailer, and it is the day of the last step that names one.
+      for (const mate of FLATMATES) ports.npcs.setHidden(mate, false);
+      if (id !== 'catch-key') toTable();
+      if (gigiInTrailer) {
+        gigiInTrailer = false;
+        ports.dropPassenger();
+        ports.npcs.setHidden('gigi', false);
+        ports.npcs.home('gigi');
+      }
+      for (const def of content.objectives.slice(0, to + 1)) day = def.day ?? day;
       startAt(id);
       return true;
     },
