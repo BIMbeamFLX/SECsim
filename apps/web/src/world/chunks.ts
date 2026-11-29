@@ -129,22 +129,23 @@ export function selectLevel(
   maxDistances: readonly number[],
   current = -1,
   hysteresis = 0,
+  scale = 1,
 ): number {
   let wanted = -1;
   for (let i = 0; i < maxDistances.length; i += 1) {
-    if (distance < maxDistances[i]) {
+    if (distance < maxDistances[i] * scale) {
       wanted = i;
       break;
     }
   }
   if (wanted === current || hysteresis <= 0) return wanted;
   if (current >= 0 && current < maxDistances.length) {
-    const upper = maxDistances[current] * (1 + hysteresis);
-    const lower = current > 0 ? maxDistances[current - 1] * (1 - hysteresis) : 0;
+    const upper = maxDistances[current] * scale * (1 + hysteresis);
+    const lower = current > 0 ? maxDistances[current - 1] * scale * (1 - hysteresis) : 0;
     if (distance < upper && distance >= lower) return current;
   } else if (current === -1 && maxDistances.length > 0) {
     const last = maxDistances.length - 1;
-    if (distance >= maxDistances[last] * (1 - hysteresis)) return -1;
+    if (distance >= maxDistances[last] * scale * (1 - hysteresis)) return -1;
   }
   return wanted;
 }
@@ -245,12 +246,11 @@ export class ChunkGroup {
     for (const chunk of this.chunks) {
       chunk.box.clampPoint(cameraPosition, this.closest);
       chunk.distance = this.closest.distanceTo(cameraPosition);
-      distances.length = 0;
+      if (distances.length !== chunk.levels.length) distances.length = chunk.levels.length;
       for (let i = 0; i < chunk.levels.length; i += 1) {
-        const base = this.overrides.get(i) ?? chunk.levels[i].maxDistance;
-        distances.push(base * this.distanceScale);
+        distances[i] = this.overrides.get(i) ?? chunk.levels[i].maxDistance;
       }
-      let level = selectLevel(chunk.distance, distances, chunk.active, this.hysteresis);
+      let level = selectLevel(chunk.distance, distances, chunk.active, this.hysteresis, this.distanceScale);
       if (level >= 0 && frustum) {
         this.cullBox.copy(chunk.box).expandByScalar(this.cullMarginM);
         if (!frustum.intersectsBox(this.cullBox)) level = -1;
