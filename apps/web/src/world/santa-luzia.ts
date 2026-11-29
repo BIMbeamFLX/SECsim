@@ -12,6 +12,55 @@ interface Surface {
   indices: Uint32Array;
 }
 
+/** Close exposed steps between gravel strips, including the confluence of two channel meshes. */
+function closeGravelSteps(beds: BufferGeometry[]): void {
+  const lowest = new Map<string, number>();
+  const strips = beds.map(geometry => {
+    const pos = geometry.getAttribute('position');
+    const keys = Array.from({ length: pos.count }, (_, i) => {
+      const key = pos.getX(i) + '/' + pos.getZ(i);
+      lowest.set(key, Math.min(lowest.get(key) ?? Infinity, pos.getY(i)));
+      return key;
+    });
+    return { geometry, pos, keys };
+  });
+  for (const { geometry, pos, keys } of strips) {
+    const normal = geometry.getAttribute('normal'), uv = geometry.getAttribute('uv');
+    const indices = Array.from(geometry.index!.array);
+    const edges = new Map<string, [number, number]>();
+    const points = keys.map((key, i) => key + '/' + pos.getY(i));
+    for (let t = 0; t < indices.length; t += 3) {
+      for (let j = 0; j < 3; j++) {
+        const a = indices[t + j], b = indices[t + (j + 1) % 3];
+        const key = points[a] < points[b] ? points[a] + ':' + points[b] : points[b] + ':' + points[a];
+        if (!edges.delete(key)) edges.set(key, [a, b]);
+      }
+    }
+    const positions = Array.from(pos.array), normals = Array.from(normal.array), uvs = Array.from(uv.array);
+    for (const [a, b] of edges.values()) {
+      const ya = pos.getY(a), yb = pos.getY(b);
+      const lowA = lowest.get(keys[a])!, lowB = lowest.get(keys[b])!;
+      if (ya - lowA < 0.001 && yb - lowB < 0.001) continue;
+      const ax = pos.getX(a), az = pos.getZ(a), bx = pos.getX(b), bz = pos.getZ(b);
+      const span = Math.hypot(bx - ax, bz - az);
+      if (span === 0) continue;
+      const base = positions.length / 3;
+      positions.push(ax, ya, az, ax, lowA, az, bx, yb, bz, bx, lowB, bz);
+      for (let j = 0; j < 4; j++) normals.push((bz - az) / span, 0, (ax - bx) / span);
+      uvs.push(0, ya, 0, lowA, span, yb, span, lowB);
+      if (ya > lowA) indices.push(base, base + 2, base + 1);
+      if (yb > lowB) indices.push(base + 2, base + 3, base + 1);
+    }
+    if (positions.length === pos.array.length) continue;
+    geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
+    geometry.setAttribute('normal', new BufferAttribute(new Float32Array(normals), 3));
+    geometry.setAttribute('uv', new BufferAttribute(new Float32Array(uvs), 2));
+    geometry.setIndex(indices);
+    geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
+  }
+}
+
 function surface(geometry: BufferGeometry): Surface {
   return { vertices: Float32Array.from(geometry.attributes.position.array),
     indices: Uint32Array.from(geometry.index!.array) };
@@ -125,10 +174,12 @@ export async function loadSantaLuzia(data: Pick<WorldData, 'roads'>, grid: Heigh
   const proxies: Object3D[] = [];
   network.scene.traverse(o => { if (o.userData.riverCollision) proxies.push(o); });
   for (const o of proxies) collectCollision(o, surfaces);
+  const beds = new Set<BufferGeometry>();
   const waterSheets = new Set(['flow', 'Água corrente · 58%', 'Reflexo de corrente']);
   root.traverse(o => {
     if (!(o instanceof Mesh)) return;
     o.receiveShadow = true;
+    if (o.material.name === 'gravel') beds.add(o.geometry);
     for (const m of [o.material].flat()) {
       if (materials.has(m)) continue;
       // The current and its highlights are open sheets. A single draw shows either face.
@@ -137,6 +188,7 @@ export async function loadSantaLuzia(data: Pick<WorldData, 'roads'>, grid: Heigh
       materials.add(m);
     }
   });
+  closeGravelSteps([...beds]);
   const cuts = [survey.banks_xz, ...routes.channels].flatMap((s: BankSection[]) => bankCuts(s));
   const ground = excavate(grid, cuts, surfaces);
   const crossings = new Set(['w110233700', 'w1270645214', 'w110233698', 'w1429088032',

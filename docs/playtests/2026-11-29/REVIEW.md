@@ -569,3 +569,17 @@ draws and 56 shadow draws in the sampled frame, compared with 26 and 59 before.
 Chrome on the RTX 4080 Laptop GPU averaged 53.4 FPS (27.7 ms p95) over a subsequent
 12-second sample at native 1080p High. The draw traces cover one frame per build.
 The timing is a single run and does not isolate the effect of batching.
+
+## Exposed gravel steps at the Santa Luzia confluence
+
+Two bright strips were visible through the shallow water. Rays through the longer
+strip missed the gravel between shelves with matching plan edges 30 cm apart in
+height. At the shorter strip the two rivers meet. The loader now fills exposed
+vertical steps down to the adjoining shelf using the existing gravel material.
+Two regression rays from the production camera now hit gravel above sea level.
+
+[Matched detail crops, before on the left](riverbed-steps.jpg). The long bright strip
+disappeared. A thin bright edge remains at the confluence. Of 447 originally bright
+pixels near the short strip, 79 remained above 155 in all three colour channels.
+The same native 1080p High view measured only 4.3 FPS over 12 seconds (451 ms p95)
+in this run. This was not a paired timing test.

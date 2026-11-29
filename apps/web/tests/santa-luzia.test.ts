@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { BufferAttribute, BufferGeometry, Mesh, type Material } from 'three';
+import { BufferAttribute, BufferGeometry, Mesh, PerspectiveCamera, Raycaster, Vector2, type Material } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { expect, it, vi } from 'vitest';
 import { createPhysicsWorld, initRapier } from '../src/physics/world';
@@ -52,6 +52,20 @@ it('keeps a walkable bridge and a separate streambed at both mapped crossings', 
     const grid = makeGrid(601, 501, 8, 8, (_x, z) => 27.67 - .035 * (z-784));
     const reach = await loadSantaLuzia({ roads }, grid, './');
     expect(reach).toBeTruthy();
+    // Sightlines through the two exposed gravel steps at Praça da Autonomia.
+    const camera = new PerspectiveCamera(62, 16 / 9, 0.1, 10000);
+    camera.position.set(923, 28, 1093);
+    camera.lookAt(939, 2, 1113);
+    camera.updateMatrixWorld();
+    const beds: Mesh[] = [];
+    reach!.root.traverseVisible(node => {
+      if (node instanceof Mesh && node.material.name === 'gravel') beds.push(node);
+    });
+    const ray = new Raycaster();
+    for (const [x, y] of [[559.5, 975.5], [551.5, 785.5]]) {
+      ray.setFromCamera(new Vector2(x / 960 - 1, 1 - y / 540), camera);
+      expect(ray.intersectObjects(beds, false)[0]?.point.y).toBeGreaterThan(0);
+    }
     const waterSheets = new Set<string>();
     reach!.root.traverse(node => {
       if (!(node instanceof Mesh)) return;
