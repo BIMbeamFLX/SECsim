@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BoxGeometry, BufferGeometry, Float32BufferAttribute, Frustum, InstancedMesh, MeshBasicMaterial, Vector3, type Texture } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { bankCuts } from '../src/world/channel-cut';
 import { toSeed } from '../src/util/random';
 import type { WorldData } from '../src/world/format';
 import { gridFromWorld, heightAt, isSea, type HeightGrid } from '../src/world/heightfield';
@@ -488,6 +489,22 @@ describe('placement on a synthetic slope', () => {
       expect(plants.scale[i]).toBeGreaterThan(0.5);
     }
     expect(onRoad).toBeLessThanOrEqual(1);
+  });
+
+  it('clears roots inside diagonal river banks while keeping plants on adjacent land', () => {
+    const channelGrid = { ...grid, channelCuts: bankCuts([[-30, -35, -30, -25], [30, 25, 30, 35]]) };
+    const trees: [number, number][] = [[15, 15], [15, 25]];
+    const baseline = placePlants({ ...input, trees });
+    const placed = placePlants({ ...input, grid: channelGrid, trees });
+    const has = (set: typeof placed, x: number, z: number) =>
+      Array.from(set.x).some((v, i) => v === x && set.z[i] === z);
+    expect(has(baseline, 15, 15)).toBe(true);
+    expect(has(placed, 15, 15)).toBe(false);
+    expect(has(placed, 15, 25)).toBe(true);
+    const inBed = ({ x, z }: { x: number; z: number }) =>
+      Math.abs(x) < 30 && Math.abs(z - x) < 5;
+    expect(tuftsAround(grid, occupancy, 0, 10, 50, 0.6, 3, 50000).some(inBed)).toBe(true);
+    expect(tuftsAround(channelGrid, occupancy, 0, 10, 50, 0.6, 3, 50000).some(inBed)).toBe(false);
   });
 
   it('keeps clearings free of scattered plants but keeps mapped trees there', () => {

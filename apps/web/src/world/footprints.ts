@@ -1,10 +1,10 @@
 import type { Building, Vec2 } from './format';
 
-/** Spatial lookup answering whether a point lies inside any building outline. */
+/** Spatial lookup for polygon outlines, including building footprints and river sections. */
 export interface FootprintIndex {
-  /** True if (x, z) is inside a building's outer ring (courtyards count as inside). */
+  /** True if (x, z) is inside an outer ring (courtyards count as inside). */
   contains(x: number, z: number): boolean;
-  /** True if (x, z) or any point clearance metres around it is inside a building. */
+  /** True if (x, z) or any point clearance metres around it is inside an outline. */
   blocks(x: number, z: number, clearance: number): boolean;
 }
 
@@ -19,16 +19,18 @@ export function pointInRing(ring: readonly Vec2[], x: number, z: number): boolea
   return inside;
 }
 
-/** Index building outlines in square buckets of cellM metres. */
-export function createFootprintIndex(buildings: readonly Building[], cellM = 32): FootprintIndex {
+/** Index outlines in square buckets of cellM metres. */
+export function createFootprintIndex<T extends Pick<Building, 'ring'>>(
+  outlines: readonly T[], cellM = 32,
+): FootprintIndex {
   const buckets = new Map<string, Vec2[][]>();
-  for (const building of buildings) {
-    if (building.ring.length < 3) continue;
+  for (const { ring } of outlines) {
+    if (ring.length < 3) continue;
     let minX = Infinity;
     let maxX = -Infinity;
     let minZ = Infinity;
     let maxZ = -Infinity;
-    for (const [x, z] of building.ring) {
+    for (const [x, z] of ring) {
       minX = Math.min(minX, x);
       maxX = Math.max(maxX, x);
       minZ = Math.min(minZ, z);
@@ -38,8 +40,8 @@ export function createFootprintIndex(buildings: readonly Building[], cellM = 32)
       for (let cz = Math.floor(minZ / cellM); cz <= Math.floor(maxZ / cellM); cz += 1) {
         const key = `${cx}:${cz}`;
         const bucket = buckets.get(key);
-        if (bucket) bucket.push(building.ring);
-        else buckets.set(key, [building.ring]);
+        if (bucket) bucket.push(ring);
+        else buckets.set(key, [ring]);
       }
     }
   }

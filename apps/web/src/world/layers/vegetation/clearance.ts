@@ -1,3 +1,4 @@
+import { channelFootprint } from '../../channel-cut';
 import { createRoadIndex } from '../../../vehicles/roadIndex';
 import { COWORK_RIDE_WAYS } from '../../cowork-arrival';
 import flatRideRoads from '../../flat-ride-roads.json';
@@ -28,7 +29,7 @@ export function clearTreeCrowns(plants: PlantSet, models: PlantModel[], data: Pi
     (road.name === 'Promenade do Funchal' && road.points.every(([x]) => x >= 510 && x <= 1465))));
   const shapes = data.buildings.map((b, i) => makeCutShape(Float64Array.from(b.ring.flat()), i));
   const buildings = new CutIndex(shapes);
-  const channels = new CutIndex(grid.channelCuts ?? []);
+  const channels = channelFootprint(grid.channelCuts);
   const probe = makeCutShape(new Float64Array(), -1);
   const radii = models.map(m => {
     if (!trees.has(m.species)) return null;
@@ -85,8 +86,7 @@ export function clearTreeCrowns(plants: PlantSet, models: PlantModel[], data: Pi
         const zone = occupancy.zoneAt(px, pz);
         if (zone === Zone.Bare || zone === Zone.Seating || occupancy.at(px, pz) & (Occ.Road | Occ.Path | Occ.Building)) continue;
         if (promenade.isRoad(px, pz, headroom) || rideRoads.isRoad(px, pz, laneMargin) || slopeAt(grid, px, pz) > 1.05 || overlaps(px, pz, radius)) continue;
-        probe.minX = probe.maxX = px; probe.minZ = probe.maxZ = pz;
-        if (channels.above(probe).length || data.locations.some(l => Math.hypot(px-l.x, pz-l.z) < 14)) continue;
+        if (channels?.contains(px, pz) || data.locations.some(l => Math.hypot(px-l.x, pz-l.z) < 14)) continue;
         plants.x[i] = px;
         plants.z[i] = pz;
         plants.y[i] += heightAt(grid, px, pz) - heightAt(grid, x, z);

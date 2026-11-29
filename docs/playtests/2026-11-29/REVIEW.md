@@ -538,3 +538,12 @@ A keyboard walkthrough crossed 26.4 m to the east landing on the central pedestr
 span. Walking sideways from its centre stopped 2.51 m away at the guard.
 The completed crossing at native 1080p High averaged 39.9 FPS (28.0 ms p95);
 an earlier cold 12-second attempt covered 18.9 m and averaged 9.7 FPS.
+
+## Vegetation inside the river cut
+
+A camera over Praça da Autonomia showed two clusters of foliage suspended above the
+bed. Hiding the vegetation layer removed them. Tree, shrub and ground-cover placement
+now tests the root position against the same paired banks used to cut the terrain.
+A relocation also checks the polygon on bends, allowing dry land beside diagonal
+channel sections. A fresh production build cleared the foliage in the same camera.
+[Riverbed detail, before on the left](riverbed-vegetation.jpg).

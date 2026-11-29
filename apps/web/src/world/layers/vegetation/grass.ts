@@ -3,6 +3,7 @@
  * forest floor and blossoms in parks. Everything sits on a fixed lattice, so a tuft is always
  * at the same spot no matter from where the player arrives.
  */
+import { channelFootprint } from '../../channel-cut';
 import {
   DynamicDrawUsage,
   Group,
@@ -194,6 +195,7 @@ export function tuftsAround(
   verge?: (x: number, z: number) => number,
 ): Tuft[] {
   const out: Tuft[] = [];
+  const channels = channelFootprint(grid.channelCuts);
   const i0 = Math.floor((cx - radius) / spacing);
   const i1 = Math.ceil((cx + radius) / spacing);
   const j0 = Math.floor((cz - radius) / spacing);
@@ -213,6 +215,7 @@ export function tuftsAround(
       if (((h >>> 20) & 1023) / 1023 >= ground.chance) continue;
       const clearance = kind === 'urban' ? URBAN_TUFT_CLEARANCE_M : 0;
       if (occupancy.blocked(x, z, Occ.Road | Occ.Path | Occ.Building, clearance)) continue;
+      if (channels?.contains(x, z)) continue;
       const y = heightAt(grid, x, z);
       if (y < grid.seaLevel + 0.4) continue;
       if (isPavedGround(cover, y - grid.seaLevel, builtUp ? builtUp(x, z) : 0,

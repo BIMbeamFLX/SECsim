@@ -2,6 +2,7 @@
  * Deterministic plant placement: mapped trees first, then scatter by land cover, mapped areas
  * and elevation. Nothing lands on roads, in buildings or in the sea. Pure, no three.
  */
+import { channelFootprint } from '../../channel-cut';
 import { fbm2, hash2i, hashInt } from '../../../util/random';
 import { Landcover, type Vec2 } from '../../format';
 import {
@@ -287,6 +288,7 @@ export function placePlants(input: PlacementInput): PlantSet {
 export function* placePlantsInSteps(input: PlacementInput): Generator<void, PlantSet> {
   const { grid, occupancy: occ, seed } = input;
   const drafts: Draft[] = [];
+  const channels = channelFootprint(grid.channelCuts);
   const spacingScale = 1 / Math.sqrt(Math.max(input.density, 0.05));
   const halfX = grid.sizeX / 2;
   const halfZ = grid.sizeZ / 2;
@@ -312,6 +314,7 @@ export function* placePlantsInSteps(input: PlacementInput): Generator<void, Plan
     keep: boolean,
     rot?: number,
   ): void {
+    if (channels?.contains(x, z)) return;
     if (channel !== MAPPED_CHANNEL && inClearing(x, z)) return;
     const big = LARGE.has(species);
     const spread = big ? 0.22 : 0.3;
