@@ -1351,3 +1351,7 @@ Frame pacing through the same mounted approach and dismount was measured in Chro
 ## Crossing paint in the wheel paths
 
 The [paired street detail](zebra-paint-wear.jpg) shows the Avenida do Mar crossing from a fixed camera before and after tyre wear was applied to the paint. The asphalt grain shows through in the wheel paths. Three mounted approaches through dismount at native 3787 × 1921 on High (RTX 4080 Laptop GPU) recorded 2,175 animation-frame intervals, with a maximum of 9.1 ms.
+
+## Waterfront pedestrian turnarounds
+
+From a fixed camera overlooking the east Avenida do Mar crossing, track the same skinned walker through both ends of its path. Its horizontal position jumped 0.421 m in a single frame at both reversals. The signed walking direction also reversed the lateral lane offset. Using the path tangent for placement and the travel direction for facing reduced the two frame-to-frame movements to 0.0012 m and 0.0051 m in a repeat of the 2,800-frame observation.

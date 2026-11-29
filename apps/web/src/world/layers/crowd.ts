@@ -362,15 +362,15 @@ export function createCrowdLayer(): Layer {
           const reach = farM + Math.abs(walker.lane) + AVOID_M;
           if (cx * cx + cz * cz > reach * reach) continue;
           const dir = pingpongDirection(travelled, path.length);
-          let fx = centre[2] * dir;
-          let fz = centre[3] * dir;
+          let fx = centre[2];
+          let fz = centre[3];
           const segment = centre[4];
           // The smoothed heading equals the segment tangent until a corner enters the span.
           if (s - 0.8 < path.along[segment] || s + 0.8 > path.along[segment + 1]) {
             pointOnPath(path, s - 0.8, scratch);
             pointOnPath(path, s + 0.8, ahead);
-            fx = (ahead[0] - scratch[0]) * dir;
-            fz = (ahead[1] - scratch[1]) * dir;
+            fx = ahead[0] - scratch[0];
+            fz = ahead[1] - scratch[1];
             const length = Math.hypot(fx, fz) || 1;
             fx /= length;
             fz /= length;
@@ -395,7 +395,7 @@ export function createCrowdLayer(): Layer {
               x,
               y: ctx.heightAt(x, z) + 0.02,
               z,
-              yaw: Math.atan2(fx, fz),
+              yaw: Math.atan2(fx * dir, fz * dir),
               distance: 0,
               pose: 'walk',
               phase: (travelled / stride) % 1,
