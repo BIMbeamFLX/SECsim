@@ -87,6 +87,14 @@ describe.skipIf(!hasWorld)('baked real world', () => {
     }
   });
 
+  it('follows the Arriaga survey and preserves both São Paulo bridge landings', () => {
+    expect(Math.abs(heightAt(grid, 441.36, 1013.71) - 12.064)).toBeLessThan(.35);
+    // The bare-earth survey contains the stream bed below the playable bridge.
+    for (const [x, z, deck] of [[-285.53, 860.08, 61.16], [-295.03, 869.76, 60.37]]) {
+      expect(Math.abs(heightAt(grid, x, z) - deck)).toBeLessThan(.1);
+    }
+  });
+
   it('keeps the waterfront lanes level through the uphill turn to the flat', () => {
     // Survey stations on the avenue and junction, with unit vectors across the carriageway.
     for (const [x, z, nx, nz] of [
