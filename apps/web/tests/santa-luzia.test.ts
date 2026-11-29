@@ -57,6 +57,7 @@ it('keeps a walkable bridge and a separate streambed at both mapped crossings', 
       if (node instanceof Mesh) bankMaterials.add(node.material.name);
     });
     expect(bankMaterials.has('Passeio')).toBe(false);
+    expect(bankMaterials.has('Reflexo de corrente')).toBe(false);
     expect(bankMaterials.has('Laje de coroamento')).toBe(true);
     // Sightlines through the two exposed gravel steps at Praça da Autonomia.
     const camera = new PerspectiveCamera(62, 16 / 9, 0.1, 10000);
@@ -91,7 +92,7 @@ it('keeps a walkable bridge and a separate streambed at both mapped crossings', 
         if (material.transparent && material.forceSinglePass) waterSheets.add(material.name);
       }
     });
-    expect(waterSheets).toEqual(new Set(['flow', 'Água corrente · 58%', 'Reflexo de corrente']));
+    expect(waterSheets).toEqual(new Set(['flow', 'Água corrente · 58%']));
     const survey = channels.scene.children.find(o => o.userData.channels)!.userData;
     expect(survey.channels).toHaveLength(7); // Santa Luzia continues on either side of the original asset.
     expect(survey.bridges).toContain('w79576544'); // Ponte do Bom Jesus, upstream of the original reach.

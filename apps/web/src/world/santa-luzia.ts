@@ -186,9 +186,11 @@ export async function loadSantaLuzia(data: Pick<WorldData, 'roads'>, grid: Heigh
   const routes = network.scene.children.find(o => o.userData.channels)?.userData;
   if (!survey || !routes) throw new Error('Missing Funchal river survey');
   core.position.fromArray(survey.world_origin_x_y_z);
-  // The mapped streets on both banks supply the paving at road grade.
+  // The mapped streets supply the paving, and the water shader supplies moving reflections.
   core.traverse(node => {
-    if (node instanceof Mesh && node.material.name === 'Passeio') node.visible = false;
+    if (node instanceof Mesh && ['Passeio', 'Reflexo de corrente'].includes(node.material.name)) {
+      node.visible = false;
+    }
   });
   root.add(core, network.scene);
   root.updateMatrixWorld(true);
@@ -201,15 +203,16 @@ export async function loadSantaLuzia(data: Pick<WorldData, 'roads'>, grid: Heigh
   const proxies: Object3D[] = [];
   network.scene.traverse(o => { if (o.userData.riverCollision) proxies.push(o); });
   for (const o of proxies) collectCollision(o, surfaces);
-  const waterSheets = new Set(['flow', 'Água corrente · 58%', 'Reflexo de corrente']);
+  const waterSheets = new Set(['flow', 'Água corrente · 58%']);
   root.traverse(o => {
     if (!(o instanceof Mesh)) return;
     o.receiveShadow = true;
     for (const m of [o.material].flat()) {
       if (materials.has(m)) continue;
-      // The current and its highlights are open sheets. A single draw shows either face.
-      if (waterSheets.has(m.name)) m.forceSinglePass = true;
-      if (m.name === 'flow' || m.name === 'Água corrente · 58%') animateFlow(m, clock);
+      if (waterSheets.has(m.name)) {
+        m.forceSinglePass = true;
+        animateFlow(m, clock);
+      }
       materials.add(m);
     }
   });
@@ -252,7 +255,9 @@ export async function loadSantaLuzia(data: Pick<WorldData, 'roads'>, grid: Heigh
   const embeddedMaps = new Set([...materials].map(m => m.map));
   let gravelRepeatM = 1; // The baked bed and the shelf faces both have metre UVs.
   const mixer = new AnimationMixer(core);
-  for (const clip of original.animations) mixer.clipAction(clip).play();
+  for (const clip of original.animations) {
+    if (!clip.name.startsWith('Reflexos ')) mixer.clipAction(clip).play();
+  }
   return { root, ground, surfaces,
     setBedTexture(set: Pick<TextureSet, 'map' | 'normalMap' | 'roughnessMap' | 'repeatMeters'>): void {
       if (gravelRepeatM !== set.repeatMeters) {
