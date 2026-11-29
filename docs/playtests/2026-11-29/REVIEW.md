@@ -1164,3 +1164,9 @@ Chrome, RTX 4080 Laptop GPU (D3D11), native 3787 × 1921, High, pixel ratio and 
 On the promenade the medium-detail adult trunk stretched a narrow strip of its bark photo vertically. The plant builder now maps the full tile between each pair of trunk rings and mirrors alternate courses. This changes UVs on the adult and young Canary palms. The meshes still contain 7394 / 2736 / 832 and 7322 / 2720 / 820 triangles respectively. All six rebuilt GLBs include the existing copyright credit. The regression checks the vertical UV span of every trunk triangle at each level.
 
 [Same promenade palm before and after, medium mesh held at close range](canary-palm-bark.jpg). The camera was 3.6 m horizontally from the trunk at (510.44, 1126.72). A separate ride using normal detail selection covered 128.3 m at 1920 × 1080 High, averaging 143.8 FPS with a 7.0 ms p95 browser frame interval.
+
+## Laurel canopy from the promenade
+
+From pavement height beside the laurel at (500.68, 1117.86), its opaque inner mesh exposed a dark, flat underside around the fork. All three laurel variants now distribute textured leaf clusters into that space and lower around the branches. The close mesh uses eight fewer triangles per tree, and the simplified mesh uses fourteen fewer. Both still use the shared plant atlas and instanced material. [Same tree at 16:00 before and after](laurel-canopy.jpg).
+
+A subsequent 128.4 m promenade ride at native 1920 × 1080 High averaged 142.6 FPS with a 7.1 ms p95 interval. Chrome reported no page or shader errors. The 41 vegetation tests, web typecheck and production build passed.

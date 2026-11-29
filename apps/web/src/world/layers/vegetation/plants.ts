@@ -416,7 +416,7 @@ function laurel(variant: number, lod: PlantLod): Built {
       lean: 0.25,
       sway: 0.16,
       crown: {
-        clusters: Math.round(30 * wide),
+        clusters: Math.round(30 * wide) + 6,
         cards: 4,
         cardSize: 1.9 * size,
         foliage: [
@@ -424,13 +424,12 @@ function laurel(variant: number, lod: PlantLod): Built {
           { tile: Tile.Dense, colour: shade(leaf, 0.9), share: 2 },
           { tile: Tile.Broadleaf, colour: mixRgb(leaf, rgb(0x7a9a3a), 0.5), share: 1, outer: true },
         ],
-        shell: [0.62, 1],
-        bottomCut: -0.55,
+        shell: [0.40, 1],
+        bottomCut: -0.78,
         mode: 'random',
         flutter: 0.05,
-        core: { colour: shade(leaf, 0.62), scale: 0.74 },
       },
-      crownFar: { clusters: 9, cards: 2, cardSize: 3.9 * size },
+      crownFar: { clusters: 13, cards: 3, cardSize: 3.6 * size },
     },
     lod,
   );
