@@ -257,6 +257,10 @@ export function createCrowdLayer(): Layer {
       root.name = 'crowd';
       ctx.scene.add(root);
       if (figures.length === 0) return;
+      // Include the shared skinned shader in scene warm-up before the first walker appears.
+      const firstSlot = createSlot(figures[0], 0);
+      slots.push(firstSlot);
+      root.add(firstSlot.root);
       const seats = [...seatsFromProps(ctx.scene), ...landmarkSeats(ctx.data.locations)];
       const planKey = `${settings.density}|${figures.length}|${seats.length}`;
       let byKey = PLANS.get(ctx.data);

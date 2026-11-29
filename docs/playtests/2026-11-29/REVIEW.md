@@ -174,3 +174,14 @@ A separate 6.5-second walk beside the square at 1080p on Intel UHD Auto averaged
 The display sits 32 cm behind the glass in the existing facade shader. Merchandise follows the painted sign. Cafés and bars have bottle silhouettes, bakeries have loaves, and art shops have a framed work. The display uses no extra meshes or texture reads. [Same café and camera at 18:48, before on the left](cafe-display.jpg).
 
 The café rendered without page or shader errors on Auto and High. A separate 6.5-second walk by the square at 1080p on Intel UHD Auto averaged 77.7 FPS, p95 16.7 ms.
+
+## First animated pedestrian on the fort walk
+
+At 18:48, 450 ms after spawning by the fort, hold forward and follow the ten waypoints through Largo do Socorro to the baths. Frame intervals were recorded continuously in Chrome at 1080p, Intel UHD Auto. The capture ended with the player grounded on the bathing platform. No screenshots were taken during timing.
+
+| Full walk | Frames | Mean FPS | p95 | p99 | Longest frame |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Before crowd warm-up | 2,691 | 65.3 | 20.6 ms | 20.9 ms | 195.8 ms |
+| With one pooled pedestrian prepared during loading | 2,766 | 67.1 | 16.8 ms | 20.9 ms | 95.9 ms |
+
+Both captures had two frames over 33.4 ms, all on the first leg. Separate WebGL traces of that leg found 112 ms waiting on the crowd-person program and 54 ms on a skinned shadow program before the change. With the pooled figure prepared, only the shadow program exceeded the 5 ms trace threshold (20 ms). A facade shader experiment did not improve the first-leg hitch and was discarded. These measurements cover the tested route and GPU.
