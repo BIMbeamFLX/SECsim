@@ -124,7 +124,11 @@ export interface DebugApi {
   /**
    * The quest log (src/quests): state() (finished, heard, cheated, cursor, week, weeksDone),
    * finishQuest() and jumpToWeek(n) (cheats; the director follows at the next sync), newGame()
-   * (moves the save into secsim.backup.v1 and reloads).
+   * (moves the save into secsim.backup.v1 and reloads; the log is shut from the call until the
+   * page has reloaded). For test scripts: after newGame() the game starts on Sunday. Where the
+   * intro plays (a plain address) that is the intro; where it is suppressed (?intro=0, any dev
+   * parameter, automation) it is the flat door with the fob as the goal, while a fresh profile
+   * on the same address starts on Monday at the cowork.
    */
   quests: QuestsDebugApi;
   /** Sunday evening at the flat (flat hook): state() of CATCH! and the sleep card, press(). */
