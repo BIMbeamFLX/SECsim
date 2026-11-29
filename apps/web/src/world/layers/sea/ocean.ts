@@ -222,6 +222,13 @@ vec3 secSky(vec3 dir) {
   #endif
 }
 
+#ifdef SEC_OCEAN
+float secShoreBubbles(vec2 p, vec2 drift, float ripple) {
+  float cells = secNoise2(p * 1.3 + drift * 9.0) * 0.55 + secNoise2(p * 4.1 - drift * 14.0) * 0.45;
+  return smoothstep(0.38, 0.73, cells + 0.12 * ripple);
+}
+#endif
+
 void main() {
   vec3 toEye = cameraPosition - vWorld;
   float dist = length(toEye);
@@ -292,15 +299,20 @@ void main() {
   #ifdef SEC_OCEAN
     float see = exp(-max(depth, 0.0) * 2.4);
     alpha = 1.0 - (1.0 - fresnel) * see * 0.75;
+    vec2 shoreDx = dFdx(vWorld.xz);
+    vec2 shoreDy = dFdy(vWorld.xz);
     if (depth < 2.0 && dist < 2500.0) {
       float lapping = 0.5 + 0.5 * sin(uTime * 0.8 + secNoise2(vWorld.xz * 0.07) * 6.2832);
       float reach = 0.16 + 0.56 * lapping;
       float band = 1.0 - smoothstep(0.0, reach, depth);
-      float cells = secNoise2(vWorld.xz * 1.3 + drift * 9.0) * 0.55
-        + secNoise2(vWorld.xz * 4.1 - drift * 14.0) * 0.45;
-      // A narrow moving lip and scattered bubbles dissolve behind it on the basalt shelf.
+      // Four stratified positions cover a long, narrow pixel when looking across the water.
+      vec2 u = 0.375 * shoreDx + 0.125 * shoreDy;
+      vec2 v = 0.125 * shoreDx - 0.375 * shoreDy;
+      float bubbles = 0.25 * (secShoreBubbles(vWorld.xz + u, drift, r3.x)
+        + secShoreBubbles(vWorld.xz - u, drift, r3.x)
+        + secShoreBubbles(vWorld.xz + v, drift, r3.x)
+        + secShoreBubbles(vWorld.xz - v, drift, r3.x));
       float lip = 1.0 - smoothstep(0.02, 0.16, abs(depth - reach * 0.56));
-      float bubbles = smoothstep(0.38, 0.73, cells + 0.12 * r3.x);
       float foam = max(lip * bubbles, band * bubbles * (0.28 + 0.48 * lapping));
       foam *= smoothstep(-0.12, 0.02, depth);
       foam *= 1.0 - 0.85 * shelter;

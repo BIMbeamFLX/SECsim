@@ -1535,3 +1535,9 @@ The final pass filters five HDR samples. Operating on the complement of compress
 | City street at 22:00 | 1.336 ms | 1.240 ms | 269 | 1 |
 
 Each pixel comparison graded the same scene texture with both programs. Two ten-second traversals of the second offshore leg in the rebuilt client averaged 64.2 and 64.5 FPS on Intel UHD at fixed Low scale 0.55. Their p95 intervals were 22.3 and 21.6 ms. No shader or page errors were reported. Separate trials interpolating sample coordinates or packing the scene into a 32-bit HDR target did not reduce median GPU time on this adapter.
+
+### Shore foam viewed along the basalt shelf
+
+The moving foam lip samples bubble coverage at four positions across each shoreline pixel. The positions follow the projected footprint on the water, including its long axis at grazing angles. The [enlarged crops from Barreirinha](barreirinha-shore-foam.png) show the previous single sample, the new filter and a 64-sample reference, from left to right.
+
+On Intel UHD, five camera positions and wave phases per approach were rendered at fixed Low scale 0.65. The reference integrated only bubble coverage over an 8 × 8 grid in each pixel. Summed absolute RGB error against it fell by 77.6% from deck height near São Tiago, 79.9% off the beach and 92.4% off the baths. Median GPU time for the ocean draw changed from 0.395 to 0.396 ms at deck height and from 0.269 to 0.309 ms at the baths. A separate ten-second moving view of the baths on Auto at 1920 × 1080 averaged 65.5 FPS with a 16.5 ms p95 interval. No shader or page errors occurred in these checks.
