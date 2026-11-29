@@ -5,7 +5,7 @@ import { createPlaceholderAvatar } from '../src/player/avatar';
 import { createPlayerController, type PlayerController } from '../src/player/controller';
 import { createInput } from '../src/player/input';
 import { createRng } from '../src/util/random';
-import { createVehicles, type Vehicles } from '../src/vehicles';
+import { createVehicles, type Vehicles, type VehiclesOptions } from '../src/vehicles';
 import { SCOOTER } from '../src/vehicles/config';
 import { createWheelGeometry, isWheelTriangle, keepFacing } from '../src/vehicles/model';
 import { createScooter } from '../src/vehicles/scooter';
@@ -49,7 +49,7 @@ interface World {
 }
 
 /** Flat world with one house; the model file is missing, so the box model stands in. */
-async function createWorld(spawnX = 0, spawnZ = 0): Promise<World> {
+async function createWorld(spawnX = 0, spawnZ = 0, arrivalParking?: VehiclesOptions['arrivalParking']): Promise<World> {
   const grid = makeGrid(41, 41, 8, 8, () => 5);
   const physics = createPhysicsWorld(grid, [house]);
   const player = createPlayerController(physics, grid, spawnX, spawnZ, inHouse);
@@ -65,6 +65,7 @@ async function createWorld(spawnX = 0, spawnZ = 0): Promise<World> {
     isBlocked: inHouse,
     modelUrl: 'missing:/scooter.glb',
     spawn: { x: spawnX, z: spawnZ },
+    arrivalParking,
     rng: createRng('vehicles-test'),
   });
   const camera = { yaw: 0, bias: { distanceM: 0, targetHeightM: 0, pitchRad: 0, fovDeg: 0 } };
@@ -81,6 +82,21 @@ async function createWorld(spawnX = 0, spawnZ = 0): Promise<World> {
     },
   };
 }
+
+it('uses the authored bay when clear and finds free parking if it is occupied', async () => {
+  for (const z of [10, 20]) {
+    const bay = { x: 0, z, heading: -Math.PI / 2 };
+    const world = await createWorld(0, 0, bay);
+    try {
+      const parked = world.vehicles.debug.getState();
+      if (z === 10) expect(parked).toMatchObject(bay);
+      else expect(inHouse(parked.x, parked.z)).toBe(false);
+    } finally {
+      world.vehicles.dispose();
+      world.physics.dispose();
+    }
+  }
+});
 
 describe('scooter against a wall', () => {
   it('stops in front of the house and loses its speed', () => {

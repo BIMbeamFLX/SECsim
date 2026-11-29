@@ -699,6 +699,10 @@ export async function createGame(
     isBlocked,
     modelUrl: `${assetBase}${SCOOTER.modelPath}`,
     spawn,
+    // Leave the table-tennis corner free. The scooter faces the lane back to the south gate.
+    arrivalParking: spawnLocation?.nr === 2 && coworkGate
+      ? { x: coworkGate[0] + 3.6, z: coworkGate[1], heading: -Math.PI / 2 }
+      : undefined,
     rng: ctx.rng('vehicles'),
   });
   /** Who the camera, the HUD and the shadows follow: the rider or the walking figure. */

@@ -193,6 +193,8 @@ export interface VehiclesOptions {
   trailerKey?: boolean;
   /** Where the figure starts. */
   spawn: { x: number; z: number };
+  /** Authored parking bay at the arrival landmark. */
+  arrivalParking?: Spot;
   rng: Rng;
 }
 
@@ -310,7 +312,9 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
     return point && { ...point, heading: roadHeading(point.x, point.z) };
   }
 
-  const first = parkingSpot(options.spawn.x, options.spawn.z, SCOOTER.park.spawnMinM);
+  const bay = options.arrivalParking;
+  const first = bay && isFree(bay.x, bay.z) && !roads.isRoad(bay.x, bay.z, SCOOTER.park.clearanceM)
+    ? bay : parkingSpot(options.spawn.x, options.spawn.z, SCOOTER.park.spawnMinM);
   if (!first) throw new Error('No accessible scooter parking near the arrival point');
   const spots = [first];
   for (const nr of SCOOTER.park.locationNrs) {

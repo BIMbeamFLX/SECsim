@@ -706,3 +706,16 @@ The far grass pool around the same player position fell from 1,049 to 969 tufts.
 This records the local visual result; it does not measure a frame-time improvement.
 
 [Before and after at the same promenade bed](promenade-bed-edge.jpg).
+
+## Cowork courtyard scooter
+
+The free-roam scooter previously spawned beside the table-tennis table. Its new
+bay sits beside the south-gate access lane, parallel to the house. The nearer
+axle centre is 1.63 m beyond the end of the mapped carriageway, including the
+road half-width. The normal building and road clearance checks still apply.
+
+In a fresh production game the scooter was on the ground, unmounted, and off
+the road. From a standing position 1.6 m beside it, the regular E interaction
+mounted it. The marina and cathedral fleet positions were also inspected.
+
+[Parked scooter facing the cowork gate](cowork-scooter-bay.jpg).
