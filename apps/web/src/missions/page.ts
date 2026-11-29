@@ -1,38 +1,49 @@
+/**
+ * The phone's Logbook app. Its home is the crew logbook (src/quests/logbook-view.ts): a book to
+ * read, with no row to press. The page also hosts what opens over it: the phone game of a week
+ * (opened by E at its venue in the world), the rooms behind a door, the island scenes and the
+ * card table. Closing the phone always returns to the logbook.
+ */
 import { button, cards, GAMES, node } from './games';
 import { type MissionProgress, VENUES } from './progress';
 import { MISSIONS } from './rules';
-import { readStored } from '../collectibles/store';
+import { logbookModel } from '../quests/logbook';
+import { LOGBOOK } from '../quests/logbook.data';
+import { renderLogbook } from '../quests/logbook-view';
 import type { Week } from '../world/expeditions/types';
 import type { InteriorEntrance } from '../interiors/doors';
 import './missions.css';
 
+/**
+ * Build the Logbook app over the weeks of this game. `hasVenue` says whether the world has the
+ * place with that location number; `onProgress` runs after a phone game has ended.
+ */
 export function createMissions(
   progress: MissionProgress,
-  trackVenue: (week: number) => void,
   hasVenue: (nr: number) => boolean,
-  outing?: (kind: import('./bayOutings').BayOuting) => void,
   onProgress?: () => void,
 ) {
   const page = node('section');
   page.className = 'menu-page mission-page';
   let stopVisit: (() => void) | undefined;
   let activeVisit: HTMLElement | null = null;
-  function leaveVisit() {
+  function leaveVisit(): void {
     activeVisit = null;
     stopVisit?.();
     stopVisit = undefined;
   }
+  /** Open the rooms (or, outdoors, the island scenes) of a week; `exit` replaces the way back. */
   async function visit(
     index: number,
     outdoors: boolean,
     entrance?: InteriorEntrance,
     exit?: () => void,
-  ) {
+  ): Promise<void> {
     leaveVisit();
     const host = node('div', 'Opening location…');
     page.replaceChildren(host);
     activeVisit = host;
-    const back = exit ?? (() => brief(index));
+    const back = exit ?? list;
     try {
       const week = (index + 1) as Week;
       if (outdoors) {
@@ -51,76 +62,45 @@ export function createMissions(
         host.replaceChildren(node('p', 'The location could not be opened.'), button('Back', back));
     }
   }
-  function list() {
+  /** Show the crew logbook as the log stands now. */
+  function list(): void {
     leaveVisit();
-    const title = node('h3', 'Weekly missions');
-    const count = node('p', `${progress.done} of ${MISSIONS.length} complete`);
-    page.replaceChildren(title, count);
-    MISSIONS.forEach((mission, week) => {
-      const prefix = week < progress.done ? '✓ ' : '';
-      const item = button(`${prefix}W${week + 1} · ${mission.title}`, () => brief(week));
-      item.disabled = week > progress.done;
-      page.append(item);
+    const venue = progress.quests.venueWeek();
+    const placed = venue === null || hasVenue(VENUES[venue]);
+    renderLogbook(page, logbookModel(progress.quests.state, placed));
+  }
+  /** The card table of the harbour bar. */
+  function cardTable(): void {
+    leaveVisit();
+    const field = node('div'),
+      controls = node('div'),
+      status = node('p');
+    status.setAttribute('role', 'status');
+    page.replaceChildren(
+      node('h3', 'The printing table'),
+      field,
+      controls,
+      status,
+      button(LOGBOOK.back, list),
+    );
+    cards({
+      field,
+      controls,
+      tell: (message) => {
+        status.textContent = message;
+      },
+      finish: () => {
+        controls.replaceChildren();
+        status.textContent = 'Two coffees. The second one took twice as many cards.';
+      },
     });
   }
-  function brief(week: number) {
+  /**
+   * Run the phone game of week index + 1. Finishing it ends that week's Demo Day only if that
+   * is the current goal; `cheated` then marks the week in the log.
+   */
+  function play(week: number, cheated: boolean): void {
     leaveVisit();
-    const m = MISSIONS[week];
-    page.replaceChildren(
-      node('small', `W${week + 1} · ${m.place}`),
-      node('h3', m.title),
-      node('p', m.brief),
-      button('Play mission', () => play(week)),
-      button('Visit indoor locations', () => void visit(week, false)),
-      button('Visit island locations', () => void visit(week, true)),
-    );
-    if (outing && week === 0)
-      page.append(button('Join Wednesday’s crew at the cowork', () => outing('workshop')));
-    if (outing && (week === 2 || week === 3)) {
-      page.append(button('Photograph the bank handoff', () => outing('photo')));
-      if (readStored('secsim.bank-photo.relay') === 'retained') {
-        page.append(node('p', 'As long as one relay keeps it, it stays.'));
-      }
-    }
-    if (week === 2)
-      page.append(
-        button('Play cards at the harbour bar', () => {
-          const field = node('div'),
-            controls = node('div'),
-            status = node('p');
-          status.setAttribute('role', 'status');
-          page.replaceChildren(
-            node('h3', 'The printing table'),
-            field,
-            controls,
-            status,
-            button('Back', () => brief(week)),
-          );
-          cards({
-            field,
-            controls,
-            tell: (message) => {
-              status.textContent = message;
-            },
-            finish: () => {
-              controls.replaceChildren();
-              status.textContent = 'Two coffees. The second one took twice as many cards.';
-            },
-          });
-        }),
-      );
-    if (outing && week === 5) page.append(button('Lead the waterfront walk', () => outing('walk')));
-    if (progress.tracked === week)
-      page.append(
-        button('Stop tracking', () => {
-          progress.track(null);
-          brief(week);
-        }),
-      );
-    else if (hasVenue(VENUES[week])) page.append(button('Track location', () => trackVenue(week)));
-    page.append(button('All weeks', list));
-  }
-  function play(week: number) {
     const m = MISSIONS[week];
     const field = node('div'),
       controls = node('div'),
@@ -128,6 +108,7 @@ export function createMissions(
     field.className = 'mission-field';
     controls.className = 'mission-controls';
     status.setAttribute('role', 'status');
+    const back = button(LOGBOOK.back, list);
     page.replaceChildren(
       node('small', `W${week + 1} · ${m.place}`),
       node('h3', m.title),
@@ -135,7 +116,7 @@ export function createMissions(
       field,
       controls,
       status,
-      button('All weeks', list),
+      back,
     );
     GAMES[week]({
       field,
@@ -144,7 +125,7 @@ export function createMissions(
         status.textContent = message;
       },
       finish: () => {
-        progress.finish(week);
+        progress.finish(week, cheated);
         onProgress?.();
         field.inert = true;
         controls.hidden = true;
@@ -157,28 +138,36 @@ export function createMissions(
             node('p', 'Shadrach’s laptop is still serving the map.'),
           );
         }
-        const next = week + 1;
-        const proceed =
-          next < MISSIONS.length
-            ? button(`Continue to W${next + 1}`, () => brief(next))
-            : button('Finish campaign', list);
-        status.after(proceed);
-        proceed.focus({ preventScroll: true });
+        back.focus({ preventScroll: true });
       },
     });
   }
   list();
   return {
     page,
-    enter(entrance: InteriorEntrance, exit: () => void) {
+    /** A door in the world: open the rooms of the current week; `exit` closes the phone. */
+    enter(entrance: InteriorEntrance, exit: () => void): void {
       void visit(Math.min(progress.done, MISSIONS.length - 1), false, entrance, exit);
     },
-    hide() {
-      if (activeVisit) list();
+    /** The phone was closed or shows another app: back to the logbook. */
+    hide(): void {
+      list();
     },
-    arrive() {
+    /**
+     * The app is shown. Only E at the venue of the current Demo Day has set the tracking: then
+     * that week's game starts. Anywhere else the app is the logbook, as the log stands now.
+     */
+    arrive(): void {
       const week = progress.tracked;
-      if (week !== null) brief(week);
+      progress.track(null);
+      if (week !== null && week === progress.quests.venueWeek()) play(week, false);
+      else list();
     },
+    play,
+    /** Open the rooms or the island scenes of week index + 1; the way back is the logbook. */
+    visit(index: number, outdoors: boolean): void {
+      void visit(index, outdoors);
+    },
+    cardTable,
   };
 }

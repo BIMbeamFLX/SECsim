@@ -88,3 +88,40 @@
 @media (prefers-reduced-motion: reduce) {
   .mission-plate [data-water] { transition: none; }
 }
+
+/* The crew logbook: a book to read. This week's chain, the stamped log, the six weeks. */
+.mission-page .logbook-title { margin-bottom: 0; }
+.logbook-week { margin: 0 0 .6rem; color: var(--ui-dim); }
+.mission-page .logbook-head {
+  margin: 1rem 0 .35rem;
+  color: var(--ui-orange);
+  font-size: var(--ui-fs-xs);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.logbook-list { margin: 0; padding: 0; list-style: none; }
+.logbook-row { padding: .45rem .6rem; border-bottom: 1px solid var(--ui-line); }
+.logbook-line { display: flex; gap: .5rem; align-items: baseline; }
+.logbook-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.logbook-note { margin: .15rem 0 0; color: var(--ui-dim); font-size: var(--ui-fs-s); }
+.logbook-stamp {
+  padding: .05rem .45rem;
+  border: 1.5px solid currentColor;
+  border-radius: var(--ui-radius-s);
+  color: var(--ui-phosphor);
+  font-family: var(--ui-font-display);
+  font-size: var(--ui-fs-xs);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: rotate(-2deg);
+}
+.logbook-stamp[data-stamp="heard"] { color: var(--ui-copper); }
+.logbook-row[data-status="now"] {
+  border-inline-start: 3px solid var(--ui-orange);
+  background: var(--ui-orange-soft);
+  font-weight: 600;
+}
+.logbook-row[data-status="now"] .logbook-note { font-weight: 400; color: var(--ui-text); }
+.logbook-row[data-status="later"], .logbook-row[data-done="false"] { color: var(--ui-dim); }
+.logbook-row[data-done="true"] .logbook-name::before { content: "✓ "; color: var(--ui-phosphor); }

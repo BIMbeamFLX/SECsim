@@ -40,7 +40,7 @@ export type MenuAction =
 
 export const MENU_TABS: readonly { id: PhoneAppId; label: string }[] = [
   { id: 'map', label: 'wepeace Map' },
-  { id: 'missions', label: 'Missions' },
+  { id: 'missions', label: 'Logbook' },
   { id: 'controls', label: 'Controls' },
   { id: 'games', label: 'Games' },
   { id: 'settings', label: 'Settings' },
@@ -126,7 +126,9 @@ export interface MenuSettings {
 /** How to build the menu. */
 export interface MenuOptions {
   progress: MissionProgress;
+  /** Start an outing in the world. The logbook offers none; the Cheats section will. */
   onOuting?: (kind: import('../missions/bayOutings').BayOuting) => void;
+  /** True if the world has the place with this location number (a Demo Day's venue). */
   hasVenue(nr: number): boolean;
   map: { page: HTMLElement; refresh(): void };
   /** Address of credits.json. */
@@ -488,13 +490,7 @@ export function createMenu(container: HTMLElement, options: MenuOptions): Menu {
 
   const settings = settingsPage(options.settings, options.progress.quests);
   const games = gamesPage(container, options.onGuide);
-  const missions = createMissions(options.progress, week => {
-    options.progress.track(week);
-    dispatch({ type: 'close' });
-  }, options.hasVenue, options.onOuting ? kind => {
-    dispatch({type:'close'});
-    options.onOuting?.(kind);
-  } : undefined, () => refreshPhone());
+  const missions = createMissions(options.progress, options.hasVenue, () => refreshPhone());
   const credits = createCreditsBody(options.creditsUrl);
   const creditsPage = el('div', 'menu-page');
   const attribution = el('p', 'menu-attribution');

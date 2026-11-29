@@ -844,6 +844,17 @@ finished Demo Days, so `chapter()`, the talk gate, the door filter and the repla
 phone read the same progress as the story. A phone game ends a week only if that week's
 Demo Day is the current step; the levada game ends none.
 
+The phone's Logbook app (tab id `missions`, `missions/page.ts`) is the crew logbook:
+`logbook.ts` is the pure model (this week's main chain as done, now or later; one stamped
+line per finished quest in the order they ended, "Got it" or "Heard", with the parrot on
+the Demo Day of a cheated week; the six weeks, the week 6 title reading "???" until five
+weeks are done), `logbook-view.ts` draws it and `logbook.data.ts` holds its texts. No row is
+a button. A week ends in the world: E at the venue of the current Demo Day
+(`quests.venueWeek()`) opens that week's phone game in the app, and the taxi knows the
+venue's place (`quests.venueNr()`). Week 1 ends at the annex wall with the show. Closing the
+phone always returns the app to the logbook. In a world without the venue's place the
+current row says so.
+
 "New game" (bottom of the phone's Settings, `cheats-view.ts`) asks once, appends every
 progress value to `secsim.backup.v1` (the newest three backups are kept), removes the
 progress keys, writes an empty log and reloads; settings stay. If the backup cannot be

@@ -1,0 +1,271 @@
+/**
+ * The crew logbook as a model (src/quests/logbook.ts): this week's chain, one stamped line per
+ * finished quest and the six weeks. Pure: a log in, rows out.
+ */
+import { describe, expect, it } from 'vitest';
+import { MISSIONS } from '../src/missions/rules';
+import { OBJECTIVES } from '../src/objectives/data';
+import {
+  cheatFinishQuest,
+  cheatJumpToWeek,
+  cursor,
+  EMPTY_LOG,
+  finishStep,
+} from '../src/quests/log';
+import { chipText, logbookModel } from '../src/quests/logbook';
+import { LOGBOOK } from '../src/quests/logbook.data';
+import { migrate } from '../src/quests/migrate';
+import { QUESTS } from '../src/quests/quests.data';
+import type { How, QuestState } from '../src/quests/types';
+
+/** The log of a save: the story at this step, this many weeks on the old counter. */
+function logOf(storyId: string, counter = 0): QuestState {
+  const state = migrate(storyId, counter);
+  if (!state) throw new Error(`no log for ${storyId}`);
+  return state;
+}
+
+/** End the current step, whatever it is. */
+function step(state: QuestState, how: How = 'played'): QuestState {
+  const at = cursor(state);
+  if (!at) throw new Error('nothing left to finish');
+  return finishStep(state, at.step, how);
+}
+
+const text = (id: string): string => OBJECTIVES.find((def) => def.id === id)?.text ?? '';
+
+describe('this week', () => {
+  it('lists the main quests of the current week: done, now, later', () => {
+    const model = logbookModel(logOf('go-to-cowork'), true);
+    expect(model.week).toBe(1);
+    expect(model.chain.map((row) => `${row.status}:${row.title}`)).toEqual([
+      'done:Sunday',
+      'done:Walk at the Lido',
+      'now:Beat Pablo once',
+      "later:Hear Mapsky's pitch",
+      'later:Lock in: your demo',
+      'later:Demo Day',
+    ]);
+    const stamps = model.chain.map((row) => row.stamp);
+    expect(stamps).toEqual(['played', 'played', null, null, null, null]);
+  });
+
+  it('gives the current quest the text of its current step, and no other row a text', () => {
+    const model = logbookModel(logOf('go-to-cowork'), true);
+    expect(model.chain.map((row) => row.text)).toEqual([
+      null,
+      null,
+      text('go-to-cowork'),
+      null,
+      null,
+      null,
+    ]);
+    expect(logbookModel(logOf('dinner'), true).chain[0]).toMatchObject({
+      status: 'now',
+      title: 'Sunday',
+      text: text('dinner'),
+    });
+    expect(logbookModel(EMPTY_LOG, true).chain[0]).toMatchObject({
+      status: 'now',
+      text: text('ride-to-flat'),
+    });
+  });
+
+  it('stamps a skipped quest as heard', () => {
+    // A start without a save begins at the cowork: Sunday and the Walk were never played.
+    const model = logbookModel(logOf('junk', 1), true);
+    expect(model.chain.slice(0, 2).map((row) => row.stamp)).toEqual(['heard', 'heard']);
+  });
+
+  it('names a Demo Day as the chip does', () => {
+    const friday = logbookModel(logOf('free-time'), true);
+    expect(friday.week).toBe(1);
+    expect(friday.chain[friday.chain.length - 1]).toMatchObject({
+      status: 'now',
+      title: 'Demo Day',
+      text: 'W1 · Demo Day',
+      note: null,
+    });
+    const lido = logbookModel(logOf('free-time', 1), true);
+    expect(lido.week).toBe(2);
+    expect(lido.chain).toEqual([
+      {
+        id: 'demo-w2',
+        title: MISSIONS[1].title,
+        status: 'now',
+        stamp: null,
+        text: `W2 · ${MISSIONS[1].title}`,
+        note: null,
+      },
+    ]);
+  });
+
+  it('says so when the world has no place for the Demo Day', () => {
+    const lido = logbookModel(logOf('free-time', 1), false);
+    expect(lido.chain[0].note).toBe(LOGBOOK.noVenue);
+    // Only the current row carries the note, and only for a Demo Day.
+    const monday = logbookModel(logOf('go-to-cowork'), false);
+    expect(monday.chain.every((row) => row.note === null)).toBe(true);
+    const done = logbookModel(logOf('free-time', 6), false);
+    expect(done.chain.every((row) => row.note === null)).toBe(true);
+  });
+
+  it('shows the last week, all done, once every week has ended', () => {
+    const model = logbookModel(logOf('free-time', 6), true);
+    expect(model.week).toBe(6);
+    expect(model.chain).toEqual([
+      {
+        id: 'demo-w6',
+        title: MISSIONS[5].title,
+        status: 'done',
+        stamp: 'played',
+        text: null,
+        note: null,
+      },
+    ]);
+  });
+});
+
+describe('the log', () => {
+  it('is empty on a new game and takes one line per finished quest', () => {
+    expect(logbookModel(EMPTY_LOG, true).log).toEqual([]);
+    // Sunday is four steps: no line before the last one ends.
+    expect(logbookModel(logOf('sleep'), true).log).toEqual([]);
+    expect(logbookModel(logOf('walk-lido'), true).log).toEqual([
+      {
+        id: 'sunday',
+        line: 'W1 · Sunday',
+        stamp: 'played',
+        parrot: false,
+        understand: null,
+        shortcut: null,
+      },
+    ]);
+  });
+
+  it('keeps the order in which the quests ended, and only ever grows', () => {
+    let state = EMPTY_LOG;
+    let before: string[] = [];
+    while (cursor(state)) {
+      state = step(state);
+      const lines = logbookModel(state, true).log.map((row) => row.line);
+      expect(lines.slice(0, before.length)).toEqual(before);
+      before = lines;
+    }
+    expect(before).toEqual(QUESTS.map((quest) => `W${quest.week} · ${quest.title}`));
+  });
+
+  it('follows the stored order, not the data order', () => {
+    const base = logOf('free-time', 2);
+    const turned: QuestState = { ...base, finished: [...base.finished].reverse() };
+    const ids = logbookModel(turned, true).log.map((row) => row.id);
+    expect(ids[0]).toBe('demo-w2');
+    expect(ids[ids.length - 1]).toBe('sunday');
+  });
+
+  it('logs what the week taught where the code has a sentence', () => {
+    const log = logbookModel(logOf('free-time', 3), true).log;
+    expect(log.find((row) => row.id === 'demo-w2')?.understand).toBe(MISSIONS[1].result);
+    expect(log.find((row) => row.id === 'demo-w3')?.understand).toBe(MISSIONS[2].result);
+    expect(log.find((row) => row.id === 'demo-w1')?.understand).toBeNull();
+    expect(log.find((row) => row.id === 'sunday')?.understand).toBeNull();
+  });
+
+  it('adds the line of who did it only to a heard quest with a shortcut', () => {
+    const played = logbookModel(logOf('hear-pitch'), true).log;
+    expect(played.find((row) => row.id === 'welcome-match')).toMatchObject({
+      stamp: 'played',
+      shortcut: null,
+    });
+    const state = step(logOf('play-match'), 'heard');
+    const heard = logbookModel(state, true).log.find((row) => row.id === 'welcome-match');
+    expect(heard).toMatchObject({ stamp: 'heard', shortcut: QUESTS[2].shortcut?.line });
+    expect(heard?.shortcut).toMatch(/LGTM/);
+    // Heard without a shortcut in the data: the stamp alone.
+    const sunday = logbookModel(logOf('junk', 1), true).log.find((row) => row.id === 'sunday');
+    expect(sunday).toMatchObject({ stamp: 'heard', shortcut: null });
+  });
+
+  it('puts the parrot on the Demo Day of a cheated week only', () => {
+    const cheated = cheatFinishQuest(logOf('free-time', 1));
+    const log = logbookModel(cheated, true).log;
+    expect(log.filter((row) => row.parrot).map((row) => row.id)).toEqual(['demo-w2']);
+    expect(log.find((row) => row.id === 'demo-w2')?.stamp).toBe('heard');
+    // Migrated weeks carry none.
+    expect(logbookModel(logOf('free-time', 6), true).log.some((row) => row.parrot)).toBe(false);
+  });
+
+  it('ignores unknown ids in a stored list', () => {
+    const base = logOf('walk-lido');
+    const odd: QuestState = { ...base, finished: ['from-the-future', ...base.finished] };
+    expect(logbookModel(odd, true).log.map((row) => row.id)).toEqual(['sunday']);
+  });
+});
+
+describe('the weeks', () => {
+  it('lists six weeks with the titles of their Demo Days', () => {
+    const weeks = logbookModel(EMPTY_LOG, true).weeks;
+    expect(weeks.map((row) => row.week)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(weeks.slice(0, 5).map((row) => row.line)).toEqual([
+      'W1 · Demo Day',
+      ...[1, 2, 3, 4].map((index) => `W${index + 1} · ${MISSIONS[index].title}`),
+    ]);
+    expect(weeks.every((row) => !row.done && !row.parrot)).toBe(true);
+  });
+
+  it('hides the week 6 title until week 6, and only that one', () => {
+    for (let done = 0; done <= 6; done += 1) {
+      const weeks = logbookModel(logOf('free-time', done), true).weeks;
+      const hidden = done < 5;
+      expect(weeks[5].line, `${done} weeks done`).toBe(
+        hidden ? `W6 · ${LOGBOOK.hidden}` : `W6 · ${MISSIONS[5].title}`,
+      );
+      expect(weeks[5].hidden).toBe(hidden);
+      for (const row of weeks.slice(0, 5)) {
+        expect(row.hidden).toBe(false);
+        expect(row.line).not.toContain(LOGBOOK.hidden);
+      }
+    }
+  });
+
+  it('never shows the week 6 title anywhere on the page before week 6', () => {
+    const week5 = cheatJumpToWeek(EMPTY_LOG, 5);
+    const early = [EMPTY_LOG, logOf('lock-in'), logOf('free-time', 4), week5];
+    for (const state of early) {
+      for (const hasVenue of [true, false]) {
+        const page = JSON.stringify(logbookModel(state, hasVenue));
+        expect(page).not.toContain(MISSIONS[5].title);
+        expect(page).not.toContain(MISSIONS[5].result);
+      }
+    }
+    const week6 = JSON.stringify(logbookModel(cheatJumpToWeek(EMPTY_LOG, 6), true));
+    expect(week6).toContain(MISSIONS[5].title);
+  });
+
+  it('ticks the weeks that are done and marks the cheated ones', () => {
+    const weeks = logbookModel(cheatJumpToWeek(logOf('free-time', 1), 4), true).weeks;
+    expect(weeks.map((row) => row.done)).toEqual([true, true, true, false, false, false]);
+    expect(weeks.map((row) => row.parrot)).toEqual([false, true, true, false, false, false]);
+  });
+});
+
+describe('texts', () => {
+  it('fills the chip pattern', () => {
+    expect(chipText(QUESTS[QUESTS.length - 1])).toBe(`W6 · ${MISSIONS[5].title}`);
+    expect(chipText(QUESTS[5])).toBe('W1 · Demo Day');
+  });
+
+  it('keeps every line short, and the house words', () => {
+    const lines: string[] = [];
+    const collect = (value: unknown): void => {
+      if (typeof value === 'string') lines.push(value);
+      else if (value && typeof value === 'object') Object.values(value).forEach(collect);
+    };
+    collect(LOGBOOK);
+    expect(lines.length).toBeGreaterThan(10);
+    for (const line of lines) {
+      expect(line.length, line).toBeLessThanOrEqual(100);
+      expect(line.toLowerCase(), line).not.toMatch(/blockchain|crypto/);
+    }
+  });
+});

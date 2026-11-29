@@ -1022,6 +1022,9 @@ export async function createGame(
     quests.sync();
     if (story.passed('ride-to-flat')) taxi.know(3);
     if (story.passed('go-to-cowork')) taxi.know(2);
+    // The taxi knows the place of the current Demo Day (weeks 2 to 6): the Lido is 2.4 km away.
+    const venueNr = quests.venueNr();
+    if (venueNr !== null) taxi.know(venueNr);
   }
   /** flow hook: "back on track" and the leash's gentle camera turn. */
   function updateGuard(dt: number, looking: boolean): void {
@@ -1508,15 +1511,15 @@ export async function createGame(
     // flat hook: E at the bed ends Sunday; it never mounts the scooter parked at the door.
     const used = !cinematic && !busy && raw.interact && !vehicles.riding && story.use();
     const nextWeek = missionProgress.done;
-    const week = missionProgress.tracked ??
-      (story.passed('lock-in') && nextWeek < MISSIONS.length ? nextWeek : null);
+    // The phone game of the current Demo Day opens only at its venue in the world.
+    const week = quests.venueWeek();
     const venue = week === null ? null : weeklyVenues[week];
     const distance = venue ? Math.hypot(subject().x - venue.x, subject().z - venue.z) : Infinity;
     const atMission = week !== null && distance <= 12 && !cinematic && !busy &&
       !story.scripted() && !vehicles.riding && !lifts?.prompt() && !vehicles.hud().prompt;
     const entrance = !cinematic && !busy && !story.scripted() && !vehicles.riding &&
       !story.usePrompt() && !vehicles.hud().prompt && !lifts?.prompt() && !outings.prompt &&
-      !(atMission && missionProgress.tracked !== null && distance < 2.5)
+      !(atMission && distance < 2.5)
       ? availableEntrance(roomDoors, subject(), nextWeek) : null;
     let enteredMission = false;
     if (entrance && !used && raw.interact) {
@@ -1524,6 +1527,8 @@ export async function createGame(
     } else if (atMission && week !== null && !used && raw.interact) {
       missionProgress.track(week);
       enteredMission = hud.openMenu('missions');
+      // Tracked only for a phone that really opened: anywhere else the app is the logbook.
+      if (!enteredMission) missionProgress.track(null);
     }
     const state = cinematic || busy || used || enteredMission ? IDLE_INPUT : raw;
     vehicles.setKeysEnabled(!cinematic && !busy);

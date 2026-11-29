@@ -114,6 +114,10 @@ describe('menu', () => {
     expect(isMenuTab('cheats')).toBe(false);
   });
 
+  it('calls the app of the weeks the Logbook; its id stays', () => {
+    expect(MENU_TABS.find((tab) => tab.id === 'missions')?.label).toBe('Logbook');
+  });
+
   it('takes out the phone on its home screen and closes any app with Esc', () => {
     const open = menuReducer(closed, { type: 'toggle' });
     expect(open).toEqual({ open: true, tab: 'home' });

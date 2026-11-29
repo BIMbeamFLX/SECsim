@@ -1,0 +1,131 @@
+/**
+ * The crew logbook as a model, pure: what the phone's Logbook app shows for a quest log. Three
+ * parts: this week's main chain, one stamped line per finished quest (nothing is ever removed or
+ * reordered: the log has no eraser) and the six weeks. The view is logbook-view.ts.
+ */
+import { OBJECTIVES } from '../objectives/data';
+import { cursor, isDemoDay, questFinished, stamp, week, weeksDone } from './log';
+import { LOGBOOK } from './logbook.data';
+import { QUESTS } from './quests.data';
+import type { How, QuestDef, QuestState } from './types';
+
+/** The week whose title stays hidden until the weeks before it are done. */
+const HIDDEN_WEEK = 6;
+
+/** HUD line of every step the story director runs. */
+const STEP_TEXT: ReadonlyMap<string, string> = new Map(OBJECTIVES.map((def) => [def.id, def.text]));
+
+/** One main quest of the current week. */
+export interface ChainRow {
+  id: string;
+  title: string;
+  status: 'done' | 'now' | 'later';
+  /** How a done quest ended; null while it is open. */
+  stamp: How | null;
+  /** The current step of the current quest: the story's line, or the chip line of a Demo Day. */
+  text: string | null;
+  /** Set on the current Demo Day when the world has no place for it. */
+  note: string | null;
+}
+
+/** One finished quest. */
+export interface LogRow {
+  id: string;
+  /** "W1 · Sunday". */
+  line: string;
+  stamp: How;
+  /** True for the Demo Day of a week a cheat ended. */
+  parrot: boolean;
+  /** What the quest taught, where the code has a sentence. */
+  understand: string | null;
+  /** The line of who did it for the player, on a heard quest with a shortcut. */
+  shortcut: string | null;
+}
+
+/** One of the six weeks. */
+export interface WeekRow {
+  week: number;
+  /** "W2 · The Lido ban"; the title of a hidden week reads "???". */
+  line: string;
+  done: boolean;
+  parrot: boolean;
+  hidden: boolean;
+}
+
+/** Everything the Logbook app shows. */
+export interface LogbookModel {
+  /** The week of the current goal; the last week once every quest is finished. */
+  week: number;
+  chain: ChainRow[];
+  log: LogRow[];
+  weeks: WeekRow[];
+}
+
+/** "W2 · The Lido ban": a quest's line in the log, and the goal chip of a Demo Day. */
+export function chipText(quest: QuestDef, title: string = quest.title): string {
+  return LOGBOOK.chip.replace('{n}', String(quest.week)).replace('{title}', () => title);
+}
+
+/** Position in the stored list at which the quest's last step ended. */
+function endedAt(state: QuestState, quest: QuestDef): number {
+  return Math.max(...quest.steps.map((step) => state.finished.indexOf(step)));
+}
+
+/**
+ * The logbook of a quest log. `hasVenue` says whether the world has a place for the current
+ * Demo Day; without one the row says where it can be played instead.
+ */
+export function logbookModel(
+  state: QuestState,
+  hasVenue: boolean,
+  quests: readonly QuestDef[] = QUESTS,
+): LogbookModel {
+  const at = cursor(state, quests);
+  const now = week(state, quests);
+  const done = weeksDone(state, quests);
+  const main = quests.filter((quest) => quest.kind === 'main');
+
+  const chain = main
+    .filter((quest) => quest.week === now)
+    .map((quest): ChainRow => {
+      const ended = stamp(state, quest.id, quests);
+      const current = at?.quest.id === quest.id;
+      const demo = isDemoDay(quest);
+      return {
+        id: quest.id,
+        title: quest.title,
+        status: ended ? 'done' : current ? 'now' : 'later',
+        stamp: ended,
+        text: !at || !current ? null : demo ? chipText(quest) : (STEP_TEXT.get(at.step) ?? null),
+        note: current && demo && !hasVenue ? LOGBOOK.noVenue : null,
+      };
+    });
+
+  const log = quests
+    .filter((quest) => questFinished(state, quest))
+    .sort((a, b) => endedAt(state, a) - endedAt(state, b))
+    .map((quest): LogRow => {
+      const how = stamp(state, quest.id, quests) ?? 'played';
+      return {
+        id: quest.id,
+        line: chipText(quest),
+        stamp: how,
+        parrot: isDemoDay(quest) && state.cheated.includes(quest.week),
+        understand: quest.understand ?? null,
+        shortcut: how === 'heard' ? (quest.shortcut?.line ?? null) : null,
+      };
+    });
+
+  const weeks = main.filter(isDemoDay).map((quest): WeekRow => {
+    const hidden = quest.week === HIDDEN_WEEK && done < HIDDEN_WEEK - 1;
+    return {
+      week: quest.week,
+      line: chipText(quest, hidden ? LOGBOOK.hidden : quest.title),
+      done: quest.week <= done,
+      parrot: state.cheated.includes(quest.week),
+      hidden,
+    };
+  });
+
+  return { week: now, chain, log, weeks };
+}
