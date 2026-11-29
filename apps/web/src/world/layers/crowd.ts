@@ -30,7 +30,7 @@ import {
 } from './crowd/impostor';
 import { impostorColumn, loadCrowdLibrary, pickTints, type CrowdFigure } from './crowd/library';
 import {
-  cellKey,
+  createCrowdQuery,
   densityShare,
   indexPlan,
   pingpong,
@@ -220,7 +220,7 @@ export function createCrowdLayer(): Layer {
   let root: Group | null = null;
   let figures: CrowdFigure[] = [];
   let plan: CrowdPlan | null = null;
-  let cells: CrowdCells | null = null;
+  let query: ReturnType<typeof createCrowdQuery> | null = null;
   let batches: ImpostorBatch[] = [];
   let slots: Slot[] = [];
   let elapsed = 0;
@@ -295,7 +295,7 @@ export function createCrowdLayer(): Layer {
         byKey.set(planKey, cached);
       }
       plan = cached.plan;
-      cells = cached.cells;
+      query = createCrowdQuery(cached.cells);
       batches = figures.map((figure) => {
         const batch = createImpostorBatch(
           figure.manifest.name,
@@ -314,7 +314,7 @@ export function createCrowdLayer(): Layer {
       };
     },
     update(dt: number, ctx: WorldContext): void {
-      if (!root || !plan || !cells || figures.length === 0) return;
+      if (!root || !plan || !query || figures.length === 0) return;
       const settings = CROWD_SETTINGS[ctx.quality];
       elapsed += Math.min(dt, CONFIG.render.maxFrameDtS);
       const camera = ctx.camera.position;
@@ -346,101 +346,91 @@ export function createCrowdLayer(): Layer {
         people.push(person);
       };
 
-      const minCx = Math.floor((camera.x - farM) / CELL_M);
-      const maxCx = Math.floor((camera.x + farM) / CELL_M);
-      const minCz = Math.floor((camera.z - farM) / CELL_M);
-      const maxCz = Math.floor((camera.z + farM) / CELL_M);
-      const seenWalkers = new Set<number>();
       const walkerBase = 0;
       const sitterBase = plan.walkers.length;
       const standerBase = sitterBase + plan.sitters.length;
-      for (let cx = minCx; cx <= maxCx; cx += 1) {
-        for (let cz = minCz; cz <= maxCz; cz += 1) {
-          const key = cellKey(cx, cz);
-          for (const i of cells.walkers.get(key) ?? []) {
-            if (seenWalkers.has(i)) continue;
-            seenWalkers.add(i);
-            const walker = plan.walkers[i];
-            if (walker.figure < 0) continue;
-            const path = plan.paths[walker.path];
-            const travelled = walker.s0 + walker.speedMps * elapsed;
-            const s = pingpong(travelled, path.length);
-            pointOnPath(path, s, centre);
-            const cx = centre[0] - camera.x;
-            const cz = centre[1] - camera.z;
-            const reach = farM + Math.abs(walker.lane) + AVOID_M;
-            if (cx * cx + cz * cz > reach * reach) continue;
-            const dir = pingpongDirection(travelled, path.length);
-            let fx = centre[2] * dir;
-            let fz = centre[3] * dir;
-            const segment = centre[4];
-            // The smoothed heading equals the segment tangent until a corner enters the span.
-            if (s - 0.8 < path.along[segment] || s + 0.8 > path.along[segment + 1]) {
-              pointOnPath(path, s - 0.8, scratch);
-              pointOnPath(path, s + 0.8, ahead);
-              fx = (ahead[0] - scratch[0]) * dir;
-              fz = (ahead[1] - scratch[1]) * dir;
-              const length = Math.hypot(fx, fz) || 1;
-              fx /= length;
-              fz /= length;
-            }
-            let x = centre[0] - fz * walker.lane;
-            let z = centre[1] + fx * walker.lane;
-            const px = x - player.x;
-            const pz = z - player.z;
-            const near = Math.hypot(px, pz);
-            if (near < AVOID_M) {
-              // Step aside, away from the player, across the walking direction.
-              const side = px * -fz + pz * fx >= 0 ? 1 : -1;
-              x += -fz * side * (AVOID_M - near);
-              z += fx * side * (AVOID_M - near);
-            }
-            const manifest = figures[walker.figure].manifest;
-            const stride = manifest.walk_speed_mps * manifest.clips.walk.seconds;
-            consider(
-              {
-                key: walkerBase + i,
-                figure: walker.figure,
-                x,
-                y: ctx.heightAt(x, z) + 0.02,
-                z,
-                yaw: Math.atan2(fx, fz),
-                distance: 0,
-                pose: 'walk',
-                phase: (travelled / stride) % 1,
-                rate: walker.speedMps / manifest.walk_speed_mps,
-                tint: walker.tint,
-                scale: SCALE_RANGE[0] + walker.keep * (SCALE_RANGE[1] - SCALE_RANGE[0]),
-              },
-              walker.keep,
-            );
+      for (const cell of query(camera.x, camera.z, farM)) {
+        for (const i of cell.walkers) {
+          const walker = plan.walkers[i];
+          if (walker.figure < 0) continue;
+          const path = plan.paths[walker.path];
+          const travelled = walker.s0 + walker.speedMps * elapsed;
+          const s = pingpong(travelled, path.length);
+          pointOnPath(path, s, centre);
+          const cx = centre[0] - camera.x;
+          const cz = centre[1] - camera.z;
+          const reach = farM + Math.abs(walker.lane) + AVOID_M;
+          if (cx * cx + cz * cz > reach * reach) continue;
+          const dir = pingpongDirection(travelled, path.length);
+          let fx = centre[2] * dir;
+          let fz = centre[3] * dir;
+          const segment = centre[4];
+          // The smoothed heading equals the segment tangent until a corner enters the span.
+          if (s - 0.8 < path.along[segment] || s + 0.8 > path.along[segment + 1]) {
+            pointOnPath(path, s - 0.8, scratch);
+            pointOnPath(path, s + 0.8, ahead);
+            fx = (ahead[0] - scratch[0]) * dir;
+            fz = (ahead[1] - scratch[1]) * dir;
+            const length = Math.hypot(fx, fz) || 1;
+            fx /= length;
+            fz /= length;
           }
-          for (const i of cells.sitters.get(key) ?? []) {
-            const sitter = plan.sitters[i];
-            const seat = figures[sitter.figure].manifest.seat;
-            if (!seat) continue;
-            const [px, , pz] = seat.point;
-            const c = Math.cos(sitter.yaw);
-            const s = Math.sin(sitter.yaw);
-            const x = sitter.x - (px * c + pz * s);
-            const z = sitter.z - (-px * s + pz * c);
-            consider(
-              { key: sitterBase + i, figure: sitter.figure, x, y: ctx.heightAt(x, z), z,
-                yaw: sitter.yaw, distance: 0, pose: 'sit', phase: sitter.keep, rate: 1,
-                tint: sitter.tint, scale: 1 },
-              sitter.keep,
-            );
+          let x = centre[0] - fz * walker.lane;
+          let z = centre[1] + fx * walker.lane;
+          const px = x - player.x;
+          const pz = z - player.z;
+          const near = Math.hypot(px, pz);
+          if (near < AVOID_M) {
+            // Step aside, away from the player, across the walking direction.
+            const side = px * -fz + pz * fx >= 0 ? 1 : -1;
+            x += -fz * side * (AVOID_M - near);
+            z += fx * side * (AVOID_M - near);
           }
-          for (const i of cells.standers.get(key) ?? []) {
-            const stander = plan.standers[i];
-            consider(
-              { key: standerBase + i, figure: stander.figure, x: stander.x,
-                y: ctx.heightAt(stander.x, stander.z), z: stander.z, yaw: stander.yaw,
-                distance: 0, pose: stander.wave ? 'wave' : 'idle', phase: stander.keep,
-                rate: 1, tint: stander.tint, scale: 0.97 + stander.keep * 0.06 },
-              stander.keep,
-            );
-          }
+          const manifest = figures[walker.figure].manifest;
+          const stride = manifest.walk_speed_mps * manifest.clips.walk.seconds;
+          consider(
+            {
+              key: walkerBase + i,
+              figure: walker.figure,
+              x,
+              y: ctx.heightAt(x, z) + 0.02,
+              z,
+              yaw: Math.atan2(fx, fz),
+              distance: 0,
+              pose: 'walk',
+              phase: (travelled / stride) % 1,
+              rate: walker.speedMps / manifest.walk_speed_mps,
+              tint: walker.tint,
+              scale: SCALE_RANGE[0] + walker.keep * (SCALE_RANGE[1] - SCALE_RANGE[0]),
+            },
+            walker.keep,
+          );
+        }
+        for (const i of cell.sitters) {
+          const sitter = plan.sitters[i];
+          const seat = figures[sitter.figure].manifest.seat;
+          if (!seat) continue;
+          const [px, , pz] = seat.point;
+          const c = Math.cos(sitter.yaw);
+          const s = Math.sin(sitter.yaw);
+          const x = sitter.x - (px * c + pz * s);
+          const z = sitter.z - (-px * s + pz * c);
+          consider(
+            { key: sitterBase + i, figure: sitter.figure, x, y: ctx.heightAt(x, z), z,
+              yaw: sitter.yaw, distance: 0, pose: 'sit', phase: sitter.keep, rate: 1,
+              tint: sitter.tint, scale: 1 },
+            sitter.keep,
+          );
+        }
+        for (const i of cell.standers) {
+          const stander = plan.standers[i];
+          consider(
+            { key: standerBase + i, figure: stander.figure, x: stander.x,
+              y: ctx.heightAt(stander.x, stander.z), z: stander.z, yaw: stander.yaw,
+              distance: 0, pose: stander.wave ? 'wave' : 'idle', phase: stander.keep,
+              rate: 1, tint: stander.tint, scale: 0.97 + stander.keep * 0.06 },
+            stander.keep,
+          );
         }
       }
       people.sort((a, b) => a.distance - b.distance);
@@ -544,7 +534,7 @@ export function createCrowdLayer(): Layer {
       batches = [];
       figures = [];
       plan = null;
-      cells = null;
+      query = null;
       owners.clear();
       hidden.clear();
       tintCache.clear();

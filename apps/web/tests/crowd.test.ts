@@ -19,6 +19,8 @@ import {
   type FigureManifest,
 } from '../src/world/layers/crowd/library';
 import {
+  cellKey,
+  createCrowdQuery,
   densityShare,
   indexPlan,
   pingpong,
@@ -201,6 +203,21 @@ describe('crowd placement on a synthetic town', () => {
 });
 
 describe('crowd motion', () => {
+  it('reuses the candidate cells and emits a crossing walker once in traversal order', () => {
+    const west = cellKey(-1, 0), east = cellKey(0, 0);
+    const query = createCrowdQuery({
+      cellM: 64, walkers: new Map([[west, [1, 2]], [east, [2, 3]]]),
+      sitters: new Map([[east, [0]]]), standers: new Map([[west, [1]]]),
+    });
+    const both = query(0, 20, 10);
+    expect(both).toEqual([
+      { walkers: [1, 2], sitters: [], standers: [1] },
+      { walkers: [3], sitters: [0], standers: [] },
+    ]);
+    expect(query(1, 21, 10)).toBe(both);
+    expect(query(12, 21, 10)).toEqual([{ walkers: [2, 3], sitters: [0], standers: [] }]);
+    expect(query(12, 21, 16)).toEqual(both);
+  });
   it('walks back and forth inside the path', () => {
     expect(pingpong(3, 10)).toBe(3);
     expect(pingpong(13, 10)).toBe(7);

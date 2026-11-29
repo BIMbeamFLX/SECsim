@@ -458,3 +458,37 @@ export function indexPlan(plan: CrowdPlan, cellM: number): CrowdCells {
   );
   return { cellM, walkers, sitters, standers };
 }
+
+/** Cache the ordered candidates until an edge of the camera's search square crosses a cell. */
+export function createCrowdQuery(cells: CrowdCells) {
+  type Candidates = { walkers: number[]; sitters: number[]; standers: number[] };
+  let result: Candidates[] = [];
+  let left = NaN, right = NaN, top = NaN, bottom = NaN;
+  return (x: number, z: number, radius: number): readonly Candidates[] => {
+    const minX = Math.floor((x - radius) / cells.cellM), maxX = Math.floor((x + radius) / cells.cellM);
+    const minZ = Math.floor((z - radius) / cells.cellM), maxZ = Math.floor((z + radius) / cells.cellM);
+    if (minX === left && maxX === right && minZ === top && maxZ === bottom) return result;
+    left = minX;
+    right = maxX;
+    top = minZ;
+    bottom = maxZ;
+    result = [];
+    const seen = new Set<number>();
+    for (let cx = left; cx <= right; cx++) {
+      for (let cz = top; cz <= bottom; cz++) {
+        const key = cellKey(cx, cz);
+        const walkers: number[] = [];
+        for (const id of cells.walkers.get(key) ?? []) {
+          if (seen.has(id)) continue;
+          seen.add(id);
+          walkers.push(id);
+        }
+        const sitters = cells.sitters.get(key), standers = cells.standers.get(key);
+        if (walkers.length || sitters || standers) {
+          result.push({ walkers, sitters: sitters ?? [], standers: standers ?? [] });
+        }
+      }
+    }
+    return result;
+  };
+}
