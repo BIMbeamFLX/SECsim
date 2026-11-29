@@ -412,7 +412,7 @@ export function applyBuildingTextures(
 /**
  * Create the shared building material and the uniforms to animate it. lite (the low tier)
  * compiles the cheap facade: one texture read per wall or roof pixel, flat weathering, no
- * normal maps, no rooms behind the glass, the sky colour instead of the environment mirror.
+ * normal maps, projected room backs and sky colour in the glass.
  * About a third of the full shader's cost per pixel on an integrated GPU.
  */
 export function createBuildingMaterial(

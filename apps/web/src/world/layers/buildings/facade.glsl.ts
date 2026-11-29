@@ -20,7 +20,7 @@ const signRows = signs.flatMap(word => Array.from({ length: 9 }, (_, row) => {
 /**
  * Wall shading; needs the declarations of material.ts in front of it. With SEC_FACADE_LITE
  * (the low tier) the weathering noise is flat (secWearNoise, secWearFbm), walls read one
- * texture, peeled plaster, fortress rock and the rooms behind the glass are left out: on
+ * texture, interiors use a projected rear wall, peeled plaster and fortress rock are left out: on
  * D3D every branch with a texture read runs for every pixel, so these are compiled away.
  */
 export const FACADE_GLSL = /* glsl */ `
@@ -51,9 +51,15 @@ vec2 secShade(float height) {
 /** Colour of the room seen through a window at pc; the room spans lo..hi and is depth deep. */
 vec3 secRoom(vec2 pc, vec2 lo, vec2 hi, float depth, float id, vec2 footprint) {
   #ifdef SEC_FACADE_LITE
-  // One wall colour per room, darker towards the top: no ray into the room.
-  vec3 flatPaint = mix(vec3(0.8, 0.74, 0.62), vec3(0.62, 0.7, 0.74), secHash12(vec2(id, 3.1)));
-  return flatPaint * mix(0.75, 0.45, clamp((pc.y - lo.y) / max(hi.y - lo.y, 0.1), 0.0, 1.0));
+  float pick = secHash12(vec2(id, 3.1));
+  vec3 paint = mix(vec3(0.8, 0.74, 0.62), vec3(0.62, 0.7, 0.74), pick);
+  vec2 rear = (pc + secInto(depth) - lo) / (hi - lo);
+  vec2 aa = max(footprint / (hi - lo), vec2(0.001));
+  float back = secRect(rear, vec2(0.0), vec2(1.0), aa);
+  float doorX = mix(0.24, 0.76, step(0.5, pick));
+  float leaf = secRect(rear, vec2(doorX - 0.14, 0.0), vec2(doorX + 0.14, 0.75), aa);
+  vec3 side = paint * mix(0.75, 0.45, clamp((pc.y - lo.y) / (hi.y - lo.y), 0.0, 1.0));
+  return mix(side, mix(paint, vec3(0.37, 0.255, 0.17), leaf) * 0.4, back);
   #else
   vec3 d = vec3(-secVt.xy, max(secVt.z, 0.05));
   vec2 dir = mix(vec2(-1.0), vec2(1.0), step(0.0, d.xy)) * max(abs(d.xy), vec2(1e-4));
@@ -467,9 +473,9 @@ void secWall(float along, float y, vec2 fw) {
         stockTint += vec3(0.24) * secSpan(bx, -width * 0.68, -width * 0.50, fw.x);
       }
       vec2 lamp = (display - vec2((wr2 - 0.5) * ww, hi.y)) * vec2(1.25, 0.72);
+      room = mix(room, vec3(0.085, 0.046, 0.024), counter * detail);
+      room = mix(room, stockTint * 0.55, stockMask * detail);
       room *= mix(1.0, 0.38 + 0.78 / (1.0 + dot(lamp, lamp)), detail);
-      room *= mix(vec3(1.0), vec3(0.16, 0.10, 0.065), counter * detail);
-      room *= mix(vec3(1.0), stockTint, stockMask * detail);
       float shopLit = step(wr, uLit * 2.3);
       inner = mix(room * 0.24, vec3(0.05), sash);
       isGlass = 1.0 - sash;

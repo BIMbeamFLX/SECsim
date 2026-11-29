@@ -1459,3 +1459,7 @@ A production browser traversal crossed both distance thresholds of a 1,404-house
 The [matched 22:00 views from the quay](hillside-windows-at-night.jpg) compare the previous hillside on the left with the filtered window emission on the right. As the projected window spacing falls below one pixel, each wall retains the mean light from its glazed area and occupied rooms. Roofs and exposed foundations receive no window emission. At zero occupancy the shader also turns off the small set of houses whose random seed evaluates to exactly zero.
 
 The two direct scene captures at 1920 × 1080 differed in 5,516 pixels at 22:00 and eight at 14:00. A ten-second night pan on Intel UHD Auto at the same viewport averaged 77.6 FPS with a 14.0 ms p95 interval.
+
+## Street-level shop windows on Low
+
+The [matched crops from Barreirinha](low-shop-depth.jpg) show the previous window on the left and the projected back wall and doorway on the right. The counter and bottles occlude the room behind them. Chrome rendered the cafe and street views on Intel UHD at 1920 × 1080, Low, fixed scale 1, at 19:48 game time without shader or page errors. These still captures verify appearance only.
