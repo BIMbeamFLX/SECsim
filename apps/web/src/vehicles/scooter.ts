@@ -93,6 +93,12 @@ export function createScooter(
   const rearWheel = object.getObjectByName(SCOOTER_NODES.rearWheel);
   const stand = object.getObjectByName(SCOOTER_NODES.stand);
   const steerRotation = new Quaternion();
+  // Fixed offsets still inherit world motion from the scooter and steering pivots.
+  object.traverse(node => {
+    if (node === object || node === steerNode || node === frontWheel || node === rearWheel) return;
+    node.updateMatrix();
+    node.matrixAutoUpdate = false;
+  });
 
   const body = world.createRigidBody(rapier.RigidBodyDesc.kinematicPositionBased());
   const collider = world.createCollider(rapier.ColliderDesc.ball(cfg.radiusM), body);
