@@ -985,3 +985,16 @@ On build `17b4b48`, a 157.6 m ride at native 1080p High on the RTX 4080 Laptop s
 At the stationary Arriaga start, 36 paired renders averaged 381,514 vegetation triangles, 249,955 building triangles and 76,466 scooter triangles per shadow refresh. Alternating the order of two full-scene renders gave median GPU differences of 4.79 ms for refresh-first pairs and 0.04 ms for reuse-first pairs. Use the direct shadow query above when attributing GPU time.
 
 An experiment enabled frustum culling for the visible instanced vegetation, traffic and prop caster pools, using freshly computed instance bounds expanded by 14 m for wind. The promenade, centre and Arriaga starts respectively submitted 70, 34 and 60 caster draws for these pools with either setting. All three same-pose framebuffer captures matched exactly. Rebuilding these bounds provided no draw reduction at the tested locations.
+
+## Arriaga multisampling comparison
+
+Build `a1e9a64` ran four twelve-second scooter rides in one Chrome session on the RTX 4080 Laptop GPU at native 1920 × 1080, High, 17:00 game time. Between rides the probe reset the scooter, heading and orbit, changed the multisample count on the scene render target and allowed 1.8 seconds to settle. The driver reported support for 8, 4, 2 and 1 samples on RGBA16F.
+
+| Run | MSAA | Travel (m) | Mean FPS | Frame interval p95 (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 8× | 157.2 | 44.28 | 27.9 |
+| 2 | 2× | 157.5 | 47.56 | 27.8 |
+| 3 | 2× | 157.6 | 46.78 | 27.8 |
+| 4 | 8× | 153.5 | 46.47 | 27.8 |
+
+The 2× captures show more stair-stepping on the long diagonal cornice of the white building. Reducing MSAA did little for the slowest frames on this route. High retains 8×. Traffic and pedestrians continued to move during the four runs.
