@@ -120,6 +120,31 @@ export function venueNr(state: QuestState): number | null {
   return index === null ? null : (VENUES[index] ?? null);
 }
 
+/** Where the taxi sets the player down for a Demo Day, named as the goal chip names it. */
+export interface VenueGoal {
+  nr: number;
+  name: string;
+  x: number;
+  z: number;
+}
+
+/**
+ * The taxi's goal once the story has none: the place where the current Demo Day is played
+ * (weeks 2 to 6). The taxi drives to the venue itself, so a venue off the road (the bank, the
+ * harbour bar) is a ride too. Null in week 1, at the end and in a world without that place.
+ */
+export function venueGoal(
+  state: QuestState,
+  venue: (week: Week) => GroundPoint | null,
+): VenueGoal | null {
+  const at = cursor(state);
+  const nr = venueNr(state);
+  const place = at && nr !== null ? venue(at.quest.week) : null;
+  return at && nr !== null && place
+    ? { nr, name: chipText(at.quest), x: place.x, z: place.z }
+    : null;
+}
+
 /** The goal chip of the HUD: a line, the distance, where it is and, on a route, the next turn. */
 export interface GoalChip {
   text: string;
@@ -261,6 +286,8 @@ export interface Quests {
   venueWeek(): number | null;
   /** Location number of the place of the current Demo Day (weeks 2 to 6), else null. */
   venueNr(): number | null;
+  /** The taxi's goal while the story has none: the venue of the current Demo Day, or null. */
+  taxiGoal(): VenueGoal | null;
   readonly debug: QuestsDebugApi;
 }
 
@@ -331,6 +358,7 @@ export function createQuests(options: QuestsOptions): Quests {
     },
     venueWeek: () => store.venueWeek(),
     venueNr: () => venueNr(store.state),
+    taxiGoal: () => venueGoal(store.state, options.venue),
     debug: {
       state,
       finishQuest(): QuestsDebugState {

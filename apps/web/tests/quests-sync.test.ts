@@ -13,6 +13,7 @@ import {
   type Facts,
   type GoalChip,
   goalChip,
+  venueGoal,
   venueNr,
 } from '../src/quests';
 import { EMPTY_LOG } from '../src/quests/log';
@@ -215,6 +216,21 @@ describe('the venue of the current Demo Day', () => {
     }
     expect(venueNr(logAt('demo-w2'))).toBe(9);
     expect(venueNr(migrate('free-time', 6) ?? EMPTY_LOG)).toBeNull();
+  });
+
+  it('gives the taxi the venue itself as its goal, also off the road', () => {
+    const bank = { x: 574.6, z: 1104.35 };
+    const bar = { x: 320, z: 1268.6 };
+    const city = (week: Week): { x: number; z: number } | null =>
+      week === 3 ? bank : week === 4 ? bar : null;
+    const third = { nr: 4, name: 'W3 · The bank run', ...bank };
+    expect(venueGoal(logAt('demo-w3'), city)).toEqual(third);
+    expect(venueGoal(logAt('demo-w4'), city)).toEqual({ nr: 4, name: 'W4 · Bank shot', ...bar });
+    // No place in this world, week 1 and the end: the taxi has no goal of the log's.
+    expect(venueGoal(logAt('demo-w5'), city)).toBeNull();
+    expect(venueGoal(logAt('demo-w1'), () => bank)).toBeNull();
+    expect(venueGoal(logAt('play-match'), () => bank)).toBeNull();
+    expect(venueGoal(migrate('free-time', 6) ?? EMPTY_LOG, () => bank)).toBeNull();
   });
 });
 

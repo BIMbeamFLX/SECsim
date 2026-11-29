@@ -906,7 +906,10 @@ export async function createGame(
     })),
     goal: () => {
       const goal = story.objective();
-      if (!goal || typeof goal.x !== 'number' || typeof goal.z !== 'number') return null;
+      // quest hook: after the story chain the taxi drives to the venue of the Demo Day.
+      if (!goal || typeof goal.x !== 'number' || typeof goal.z !== 'number') {
+        return quests.taxiGoal();
+      }
       const target = OBJECTIVES.find((def) => def.id === goal.id)?.target;
       const nr = target?.kind === 'location' ? target.nr : null;
       return { nr, name: goal.label, x: goal.x, z: goal.z };
