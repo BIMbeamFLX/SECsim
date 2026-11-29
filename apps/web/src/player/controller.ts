@@ -13,6 +13,8 @@ import { nearestWalkable, restrictToLand, type BlockedTest } from './shore';
 export interface WalkableStructures {
   contains(x: number, z: number): boolean;
   surfaceAt(x: number, z: number): number | null;
+  /** The structure at (x, z): rubble (breakwater, groyne) can lie under the water. */
+  planAt(x: number, z: number): { readonly kind: string } | null;
 }
 
 /** Desired movement for one frame, in world space. */
@@ -86,10 +88,16 @@ export function createPlayerController(
    * is out in the sea and its slope dips below the surface on the way there (the strip along
    * the south-east side of the Funchal harbour quay), so that part is sea, like low ground
    * (CONFIG.shore.minLandHeightM): the shore lock stops the figure at the waterline.
+   * Only rubble: on the very outline of a pontoon or jetty the ray down misses the collider,
+   * and that edge is still pier.
    */
-  const awash = (px: number, pz: number, yHint?: number): boolean =>
-    (piers?.contains(px, pz) ?? false) &&
-    physics.groundBelow(px, pz, yHint) < grid.seaLevel + CONFIG.shore.minLandHeightM;
+  const awash = (px: number, pz: number, yHint?: number): boolean => {
+    const kind = piers?.planAt(px, pz)?.kind;
+    return (
+      (kind === 'breakwater' || kind === 'groyne') &&
+      physics.groundBelow(px, pz, yHint) < grid.seaLevel + CONFIG.shore.minLandHeightM
+    );
+  };
   /** Piers, pontoons and bridge decks that carry the figure over water, seen from its feet. */
   const onPier = (px: number, pz: number): boolean =>
     !awash(px, pz, state.y) &&

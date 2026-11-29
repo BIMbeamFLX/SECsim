@@ -1,6 +1,7 @@
 /**
  * Everything in the game is English (CLAUDE.md, "Language and terms"; WRITING-GUIDE.md 5.2).
- * Scans the string literals of every source file for umlauts, sharp s and common German words.
+ * Scans the string literals of every source file and stylesheet, and index.html, for umlauts,
+ * sharp s, common German words and the endings of German nouns.
  * Portuguese place names and signs pass, because none of their letters or words are listed.
  */
 import { readdirSync, readFileSync } from 'node:fs';
@@ -8,18 +9,30 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const SRC = join(import.meta.dirname, '../src');
+const PAGE = join(import.meta.dirname, '../index.html');
 
 /** Letters only German uses among the languages of the game. */
 const GERMAN_LETTERS = /[äöüÄÖÜßẞ]/u;
 
 /** German words that are not English, Portuguese or one of Mapsky's Russian words. */
 const GERMAN_WORDS = [
-  'aber', 'alles', 'auch', 'auf', 'bargeld', 'bitte', 'bleibt', 'danke', 'dass', 'ein', 'eine',
-  'einem', 'einen', 'einer', 'entfernt', 'erfahrung', 'gesehen', 'grund', 'haben', 'hallo', 'hier',
-  'ich', 'ihre', 'immer', 'inhalt', 'ist', 'jetzt', 'kann', 'kein', 'keine', 'leider', 'nicht',
-  'nichts', 'noch', 'nur', 'oder', 'sehr', 'sind', 'solange', 'spende', 'suche', 'technisch', 'und',
-  'vertrauen', 'weil', 'wenn', 'wir', 'wird', 'zum', 'zur',
+  'aber', 'alles', 'auch', 'auf', 'ausgang', 'bargeld', 'bitte', 'bleibt', 'danke', 'dass', 'ein',
+  'eine', 'einem', 'einen', 'einer', 'eingang', 'entfernt', 'erfahrung', 'geschlossen', 'gesehen',
+  'grund', 'haben', 'hallo', 'hier', 'ich', 'ihre', 'immer', 'inhalt', 'ist', 'jetzt', 'kann',
+  'kasse', 'kein', 'keine', 'konto', 'leider', 'nicht', 'nichts', 'noch', 'nur', 'oder', 'paket',
+  'sehr', 'sind', 'solange', 'spende', 'suche', 'technisch', 'und', 'vertrauen', 'weil', 'wenn',
+  'wir', 'wird', 'zeit', 'zum', 'zur',
 ];
+
+/**
+ * Endings of German nouns, also before the linking s of a compound. A sign in the world is
+ * often one noun with no stop-word beside it ("Rettungspaket", "Sicherheit").
+ */
+const GERMAN_ENDINGS =
+  /(?<![\p{L}\p{N}_-])\p{L}{3,}(?:ung(?:en|s\p{L}+)?|[hk]eit|schaft|paket)(?![\p{L}\p{N}_-])/giu;
+
+/** English words that end like a German noun. */
+const ENGLISH_ENDINGS = ['fahrenheit', 'hamstrung', 'overhung', 'sprung', 'strung', 'unsung'];
 
 /** Justified exceptions. Without `words` the whole file is exempt, otherwise only those words. */
 const ALLOWED: readonly { file: string; words?: readonly string[]; reason: string }[] = [
@@ -51,12 +64,12 @@ const ALLOWED: readonly { file: string; words?: readonly string[]; reason: strin
   },
 ];
 
-/** Every TypeScript file under a folder. */
+/** Every TypeScript file and stylesheet under a folder. */
 function sources(folder: string): string[] {
   return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
     const path = join(folder, entry.name);
     if (entry.isDirectory()) return sources(path);
-    return entry.name.endsWith('.ts') ? [path] : [];
+    return /\.(ts|css)$/.test(entry.name) ? [path] : [];
   });
 }
 
@@ -116,7 +129,7 @@ function stringLiterals(code: string): string[] {
   return found;
 }
 
-/** The German found in one text: listed letters or whole words; empty when it is clean. */
+/** The German found in one text: listed letters, words or endings; empty when it is clean. */
 function germanIn(text: string): string[] {
   const hits: string[] = [];
   const letter = GERMAN_LETTERS.exec(text);
@@ -125,6 +138,9 @@ function germanIn(text: string): string[] {
     if (new RegExp(`(?<![\\p{L}\\p{N}_-])${word}(?![\\p{L}\\p{N}_-])`, 'iu').test(text)) {
       hits.push(word);
     }
+  }
+  for (const [noun] of text.matchAll(GERMAN_ENDINGS)) {
+    if (!ENGLISH_ENDINGS.includes(noun.toLowerCase())) hits.push(noun);
   }
   return hits;
 }
@@ -143,6 +159,12 @@ describe('no German text', () => {
     expect(germanIn('Sorry, no cash available')).toEqual([]);
   });
 
+  it('spots a sign that is one German noun', () => {
+    expect(germanIn('Rettungspaket')).toEqual(['Rettungspaket']);
+    expect(germanIn('Sicherheit · Achtung')).toEqual(['Sicherheit', 'Achtung']);
+    expect(germanIn('Bailout package · young lungs · sprung · 451 Fahrenheit')).toEqual([]);
+  });
+
   it('keeps every string literal in src English', () => {
     const hits: string[] = [];
     for (const path of sources(SRC)) {
@@ -157,6 +179,10 @@ describe('no German text', () => {
       }
     }
     expect(hits).toEqual([]);
+  });
+
+  it('keeps the page around the game English', () => {
+    expect(germanIn(readFileSync(PAGE, 'utf8'))).toEqual([]);
   });
 
   it('gives every exception a reason and a file that still needs it', () => {

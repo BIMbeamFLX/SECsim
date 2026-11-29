@@ -2,9 +2,13 @@
  * Harbour access: gangways from the quay to the pontoons, decks that sit on the ground they
  * touch, jetties only over water, the ship as an obstacle and calm water in the marina.
  */
-import { beforeAll, describe, expect, it } from 'vitest';
+import { Scene } from 'three';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createPhysicsWorld, initRapier, type PhysicsWorld } from '../src/physics/world';
+import { createPlaceholderAvatar } from '../src/player/avatar';
 import { createPlayerController } from '../src/player/controller';
+import { createRng } from '../src/util/random';
+import { createVehicles } from '../src/vehicles';
 import type { Vec2 } from '../src/world/format';
 import { heightAt, type HeightGrid } from '../src/world/heightfield';
 import { buildDepthPixels } from '../src/world/layers/sea/depth';
@@ -251,6 +255,93 @@ describe('rubble at the waterline', () => {
     expect(player.teleport(0, 6)).toBe(true);
     expect(player.state.z).toBeCloseTo(6, 6);
     expect(player.state.y).toBeGreaterThan(QUAY.harbourTopM - 0.1);
+    player.dispose();
+    physics.dispose();
+  });
+
+  it('stops a scooter on the mound before it dips under the water, and its teleport', async () => {
+    vi.stubGlobal('document', {
+      createElement: () => ({ width: 0, height: 0, getContext: () => null }),
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const physics = physicsFor(moleGrid, plans);
+    const index = createPierIndex(plans, (x, z) => heightAt(moleGrid, x, z));
+    const player = createPlayerController(physics, moleGrid, 0, 0, undefined, index);
+    const vehicles = await createVehicles({
+      scene: new Scene(),
+      physics,
+      grid: moleGrid,
+      roads: [],
+      locations: [],
+      player,
+      avatar: createPlaceholderAvatar(),
+      isBlocked: () => false,
+      modelUrl: 'missing:/scooter.glb',
+      spawn: { x: 0, z: 0 },
+      rng: createRng('rubble-waterline'),
+    });
+    const camera = { yaw: 0, bias: { distanceM: 0, targetHeightM: 0, pitchRad: 0, fovDeg: 0 } };
+    expect(vehicles.debug.mount()).toBe(true);
+    // On the seaward slope of the mound, 4.5 m from its outline; heading 0 looks out to sea.
+    expect(vehicles.debug.teleportTo(0, outlineZ - 4.5, 0)).toBe(true);
+    expect(vehicles.debug.getState().z).toBeCloseTo(outlineZ - 4.5, 6);
+    vehicles.debug.drive({ throttle: 1, steer: 0, boost: false });
+    for (let i = 0; i < 60 * 6; i += 1) {
+      vehicles.drive(1 / 60, { throttle: 0, steer: 0, boost: false });
+      physics.step(1 / 60);
+      vehicles.update(1 / 60, camera, false);
+      expect(vehicles.debug.getState().y).toBeGreaterThan(moleGrid.seaLevel);
+    }
+    expect(vehicles.debug.getState().z).toBeGreaterThan(outlineZ - 4);
+    expect(vehicles.debug.getState().z).toBeLessThan(outlineZ - 1);
+    vehicles.debug.drive(null);
+    expect(vehicles.debug.teleportTo(0, outlineZ - 1.5, 0)).toBe(true);
+    expect(vehicles.debug.getState().y).toBeGreaterThan(moleGrid.seaLevel);
+    vehicles.dispose();
+    player.dispose();
+    physics.dispose();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+});
+
+describe('the outline of a pontoon', () => {
+  /** Askew to the axes, so that a ray down the very edge misses the collider on some edges. */
+  const plans = planPiers(
+    [
+      {
+        kind: 'pier',
+        line: [
+          [0, -6],
+          [25, 60],
+        ],
+        width_m: 3,
+      },
+    ],
+    quayGrid,
+  );
+  const pontoon = plans.find((plan) => plan.kind === 'pontoon')!;
+
+  beforeAll(async () => {
+    await initRapier();
+  });
+
+  it('stays pier for a teleport where the ray down the very edge misses the collider', () => {
+    const physics = physicsFor(quayGrid, plans);
+    const index = createPierIndex(plans, (x, z) => heightAt(quayGrid, x, z));
+    const player = createPlayerController(physics, quayGrid, 0, -30, undefined, index);
+    const edges = pontoon.ring
+      .map(([x, z], i): Vec2 => {
+        const [nextX, nextZ] = pontoon.ring[(i + 1) % pontoon.ring.length];
+        return [(x + nextX) / 2, (z + nextZ) / 2];
+      })
+      .filter(([x, z]) => index.contains(x, z) && physics.groundBelow(x, z) < quayGrid.seaLevel);
+    expect(edges.length).toBeGreaterThan(0);
+    for (const [x, z] of edges) {
+      expect(player.teleport(x, z)).toBe(true);
+      expect(Math.hypot(player.state.x - x, player.state.z - z)).toBeLessThan(1e-6);
+      expect(player.state.y).toBeCloseTo(PIER.pontoonTopM, 5);
+    }
     player.dispose();
     physics.dispose();
   });
