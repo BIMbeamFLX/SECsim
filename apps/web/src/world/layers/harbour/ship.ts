@@ -286,6 +286,22 @@ export function createRealShip(asset: PropAsset): Group {
     level.name = lod === 0 ? 'fine' : 'coarse';
     level.visible = lod === 1;
     for (const part of parts) {
+      // Both sail LODs share this material. Broad folds catch the light across the black
+      // panels; the orange paint follows the same folds with a gentler change in value.
+      if (part.material.name === 'Black sailcloth with Bitcoin orange') {
+        part.material.onBeforeCompile = (shader) => {
+          shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', `
+            #include <color_vertex>
+            #ifdef USE_COLOR
+              float fold = cos(position.x * 2.05 + 0.019 * position.x * position.y
+                + 0.75 * sin(position.y * 0.4 + position.z * 0.17));
+              float crest = smoothstep(-0.7, 0.95, fold);
+              float paint = smoothstep(0.15, 0.65, vColor.r);
+              vColor.rgb *= mix(0.70 + 2.5 * crest, 0.83 + 0.17 * crest, paint);
+            #endif
+          `);
+        };
+      }
       const mesh = new Mesh(part.geometry, part.material);
       mesh.castShadow = true;
       mesh.receiveShadow = true;

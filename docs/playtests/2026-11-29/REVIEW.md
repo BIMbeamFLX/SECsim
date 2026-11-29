@@ -106,3 +106,9 @@ With the same camera, viewport and fixed render scale as the shadow test, a brow
 | 18,000 | 57.2 / 60.0 / 60.4 | 20.9 / 20.7 / 16.8 |
 
 In samples with 338 draw calls, frame totals were about 588,192 triangles at both higher budgets and 571,187 at the lowest. The gross hillside outline and harbour landmarks look similar in the [paired crops, shipped above and 18,000 below](harbour-lod.jpg). Lowering the global budget did not consistently bring frame time within 16.7 ms here. The shipped terrain setting stays in place.
+
+## Black sailcloth
+
+The carrack's two painted square sails now pick up broad folds across the dark panels. The material uses ship-local vertex positions on both model levels. Orange lettering follows the same pattern at lower contrast. The change uses the existing mesh and material pass. [Fixed-camera comparison at the harbour, earlier cloth on the left](carrack-cloth.jpg).
+
+In Chrome at 1920 × 1080 on Intel UHD Auto, the intro played through the spyglass, the live ship reveal and the following shot without page or shader errors. The live ship segment averaged 58.0 FPS across 238 frames, with p95 at 20.9 ms.
