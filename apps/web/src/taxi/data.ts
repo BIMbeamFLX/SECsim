@@ -98,7 +98,8 @@ export const TAXI_UI = {
   keys: '{keys} · pick   Esc · cancel',
   waiting: 'Your taxi is on its way',
   ride: 'Space · skip the ride',
-  rankPrompt: 'E · call a taxi',
+  /** Names P too: the goal chip says "P: taxi" for the same step (one key in both texts). */
+  rankPrompt: 'E or P · call a taxi',
   callPrompt: 'P · taxi',
   /** Goal chip and route label after "Walk to the street": the way to the nearest pickup spot. */
   streetChip: 'Walk to the street · P: taxi',

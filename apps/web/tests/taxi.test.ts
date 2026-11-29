@@ -131,6 +131,8 @@ describe('taxi pickup', () => {
     expect(TAXI_UI.streetChip).toContain(`${TAXI.callLabel}: taxi`);
     expect(TAXI_UI.streetChip).toMatch(/street/);
     expect(TAXI_LINES.noRoad).toMatch(/street/);
+    // At a rank the prompt names the chip's key as well, so one step has one key in both.
+    expect(TAXI_UI.rankPrompt).toContain(`${TAXI.callLabel} · call a taxi`);
   });
 });
 
