@@ -311,3 +311,9 @@ A terrain shader trial bypassed land-cover shading for seabed deeper than six me
 In the daylight stern pan at fixed scale 0.60, trial pier grouping at 96 or 64 metres split the wooden structures into more draw calls and saved few concrete triangles. The original grouping stays in use. Joining consecutive straight, level kerb segments in the render mesh reduced the two visible concrete pier draws from 7,202 to 5,410 triangles. The walkable solids keep their terrain subdivisions. A regression test covers both the continuous rim of a level deck and an opening where its edge meets higher ground. [Same camera crop, earlier on the left](pier-kerbs.jpg).
 
 Two six-second sweeps on Intel UHD Low averaged 60.4 and 60.6 FPS (p95 20.8 and 16.9 ms). The baseline with original geometry averaged 60.0 and 61.1 FPS. The reduction is in geometry cost; the frame-time results overlap.
+
+## Passenger traffic at the harbour entrance
+
+The water shader now draws a bow wave and broken propeller wash scaled to the moving visitor’s beam, length and speed. The effect fades as the visitor slows into its berth. The side windows are single exposed panes, bringing the ferry to 804 triangles and the liner to 1,392. [Inbound ferry with the carrack on the waterfront behind it](ferry-wake.jpg).
+
+For the browser capture, both schedules were advanced to the approach by changing their offsets in the test response. A 4.5-second shot following the ferry on Intel UHD at 1920 × 1080, Low and fixed render scale 0.60, averaged 56.3 FPS with 20.9 ms p95. Chrome reported no page or shader errors. The schedule test exercises the wake for each visitor on approach, slowdown, stop and departure.

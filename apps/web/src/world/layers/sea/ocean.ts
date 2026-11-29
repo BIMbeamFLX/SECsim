@@ -17,6 +17,7 @@ import { NOISE_GLSL } from '../../../render/noise.glsl';
 import { DEPTH_GLSL } from './depth';
 import { SHELTER } from './shelter';
 import { WATERFRONT_GLSL } from './waterfront';
+import { PASSENGER_WAKE_GLSL, type createPassengerWake } from './passengerWake';
 import { QUAY_GLINTS, QUAY_LIGHT_GLSL } from './quayLights';
 import { FULL_SWELL_DEPTH_M, SHORE_SWELL, wavesGlsl } from './waves';
 
@@ -101,6 +102,7 @@ export function createOceanGeometry(options: OceanGridOptions): BufferGeometry {
 export interface WaterMaterialOptions {
   /** 'ocean': waves, depth colour, foam. 'still': flat water tinted by vertex colour. */
   mode: 'ocean' | 'still';
+  wake?: ReturnType<typeof createPassengerWake>;
   /** Tangent space ripple normals, tiling. */
   normalMap: Texture;
   /** Depth texture of the world; ocean mode only. */
@@ -192,6 +194,9 @@ uniform float uLight;
 uniform sampler2D uRipples;
 varying vec3 vWorld;
 ${NOISE_GLSL}
+#ifdef SEC_PASSENGER_WAKE
+${PASSENGER_WAKE_GLSL}
+#endif
 #ifdef SEC_OCEAN
 ${DEPTH_GLSL}
 ${wavesGlsl()}
@@ -304,6 +309,10 @@ void main() {
       alpha = max(alpha, foam);
     }
     alpha *= smoothstep(-0.25, -0.05, depth);
+    #ifdef SEC_PASSENGER_WAKE
+      float wakeFoam = passengerFoam(vWorld.xz, r1.xy + 0.5 * r3.yx);
+      colour = mix(colour, vec3(0.78, 0.91, 0.91) * uLight, wakeFoam);
+    #endif
   #else
     alpha = 0.96;
   #endif
@@ -329,6 +338,7 @@ export function createWaterMaterial(options: WaterMaterialOptions): WaterMateria
   const baseDefines: Record<string, string> = ocean ? { SEC_OCEAN: '' } : {};
   if (ocean && options.waterfront) baseDefines.SEC_WATERFRONT = '';
   if (ocean && options.quayLights) baseDefines.SEC_QUAY_LIGHTS = '';
+  if (ocean && options.wake) baseDefines.SEC_PASSENGER_WAKE = '';
   const uniforms = UniformsUtils.merge([
     UniformsLib.fog,
     {
@@ -349,6 +359,10 @@ export function createWaterMaterial(options: WaterMaterialOptions): WaterMateria
     },
   ]);
   uniforms.uRipples = { value: options.normalMap };
+  if (options.wake) {
+    uniforms.uPassengerPose = { value: options.wake.pose };
+    uniforms.uPassengerHull = { value: options.wake.hull };
+  }
   uniforms.uSecDepthMap = { value: options.depthMap ?? null };
   uniforms.uSecDepthGrid = { value: options.depthGrid ?? new Vector4(1, 1, 2, 2) };
   uniforms.uEnvMap = { value: null };

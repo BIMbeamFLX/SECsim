@@ -18,6 +18,7 @@ import { createDepthTexture } from './sea/depth';
 import { createInlandWater, type InlandWater } from './sea/inland';
 import { buildShelter } from './sea/shelter';
 import { trackWaterfront } from './sea/waterfront';
+import { passengerWakeFor } from './sea/passengerWake';
 import { trackQuayLights } from './sea/quayLights';
 import {
   createOceanGeometry,
@@ -120,6 +121,7 @@ export function createSeaLayer(): Layer {
       }
       oceanMaterial = createWaterMaterial({
         mode: 'ocean',
+        wake: passengerWakeFor(ctx.scene),
         normalMap: ripples,
         depthMap,
         waterfront,

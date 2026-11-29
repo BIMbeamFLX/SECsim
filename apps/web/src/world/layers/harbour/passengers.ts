@@ -1,11 +1,12 @@
 import { CatmullRomCurve3, DoubleSide, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import { ModelBuilder, rgb, type HullSpec } from './model';
+import { createPassengerWake } from '../sea/passengerWake';
 
 const WHITE = rgb('#e7e7df'), NAVY = rgb('#293d56'), GLASS = rgb('#435c6a');
 const TIMBER = rgb('#aa8a67'), ORANGE = rgb('#e17d3c');
 
-function vessel(cruise: boolean) {
-  const m = new ModelBuilder(), l = cruise ? 128 : 72, b = cruise ? 20 : 13.8;
+function vessel(cruise: boolean, l: number, b: number) {
+  const m = new ModelBuilder();
   const freeboard = cruise ? 6 : 4.4;
   const hull: HullSpec = {
     length: l, beam: b, draft: 3.5, freeboard, sheerBow: 1.45, sheerStern: .1,
@@ -22,7 +23,10 @@ function vessel(cruise: boolean) {
     m.box(0,y,-2,width,2.42,length,WHITE);
     for (const side of [-1,1]) {
       for (let j=1; j<Math.floor(length/2.6); j++) {
-        m.box(side*width*.5,y+.73,-2-length*.5+j*2.6,.07,1.05,1.83,GLASS);
+        const x = side * (width * .5 + .035);
+        const z = -2 - length * .5 + j * 2.6;
+        m.quad([x,y+.73,z-.915], [x,y+.73,z+.915], [x,y+1.78,z+.915],
+          [x,y+1.78,z-.915], [side,0,0], GLASS);
       }
     }
     m.box(0,y+2.29,-2,width+.48,.19,length+.55,WHITE);
@@ -49,7 +53,7 @@ function track(points: number[][]) {
 }
 
 /** Each visitor approaches through the eastern entrance, turns, berths, then clears the mole. */
-export function passengerTraffic() {
+export function passengerTraffic(wake = createPassengerWake()) {
   const visitors = [false,true].map(cruise => {
     const x = cruise ? 445 : 165, z = cruise ? 1587 : 1638;
     const turn = cruise ? [[x+40,z-135],[x-85,z-108],[x-103,z-47],[x-63,z-9]]
@@ -57,12 +61,14 @@ export function passengerTraffic() {
     const routeIn=track([[2500,cruise?1910:1770],[1230,1554],[810,1525],...turn,[x,z]]);
     const exitLane = cruise ? [[600,1588],[815,1570]] : [[315,1621],[540,1620],[815,1605]];
     const routeOut=track([[x,z],[x+55,z-2],...exitLane,[1260,1610],[2500,cruise?1860:2050]]);
-    return {obj:vessel(cruise),routeIn,routeOut,period:1080,offset:cruise?740:200};
+    const length = cruise ? 128 : 72, beam = cruise ? 20 : 13.8;
+    return {obj:vessel(cruise,length,beam),routeIn,routeOut,period:1080,offset:cruise?740:200,length,beam};
   });
   const p = new Vector3(), t = new Vector3();
   return {
     ships:visitors.map(v=>v.obj),
     update(seconds:number,sea:number) {
+      wake.hull.z = 0;
       for (const v of visitors) {
         const phase=(seconds+v.offset)%v.period/v.period;
         v.obj.visible=phase<.87;
@@ -73,8 +79,15 @@ export function passengerTraffic() {
         route.getPointAt(u,p); route.getTangentAt(u,t);
         v.obj.position.set(p.x,sea,p.z);
         v.obj.rotation.y=Math.atan2(t.x,t.z);
+        // Derivative of the eased arc-length progress, converted to metres per second.
+        const rate = outbound ? f * (4 - 3 * f) : (1 - f) * (1 + 3 * f);
+        if (rate > 0) {
+          const speed = rate * route.getLength() / (v.period * (outbound ? .17 : .18));
+          wake.pose.set(p.x, p.z, t.x, t.z);
+          wake.hull.set(v.length, v.beam, Math.min(speed / 8, 1), 0);
+        }
       }
     },
-    dispose() {for(const v of visitors){v.obj.removeFromParent();v.obj.geometry.dispose();v.obj.material.dispose();}},
+    dispose() {wake.hull.z = 0; for(const v of visitors){v.obj.removeFromParent();v.obj.geometry.dispose();v.obj.material.dispose();}},
   };
 }

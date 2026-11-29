@@ -24,6 +24,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { CONFIG, type Quality } from '../../config';
 import type { PhysicsWorld } from '../../physics/world';
 import { NOISE_GLSL } from '../../render/noise.glsl';
+import { passengerWakeFor } from './sea/passengerWake';
 import { extendMaterial, insertAfter } from '../../render/shader';
 import type { TextureSet } from '../../render/textures';
 import type { Rng } from '../../util/random';
@@ -860,7 +861,7 @@ export function createHarbourLayer(): Layer {
       }
 
       if (ctx.data.buildings.some(b => b.id === 'w165551867')) {
-        passengers = passengerTraffic();
+        passengers = passengerTraffic(passengerWakeFor(ctx.scene));
         root.add(...passengers.ships);
         passengers.update(ctx.time.elapsed, sea);
       }

@@ -6,8 +6,29 @@ import { gridFromWorld, heightAt } from '../src/world/heightfield';
 import { createPierIndex, planWorldPiers } from '../src/world/mesh/piers';
 import { describe, expect, it } from 'vitest';
 import { passengerTraffic } from '../src/world/layers/harbour/passengers';
+import { createPassengerWake } from '../src/world/layers/sea/passengerWake';
 
 describe('scheduled harbour visitors', () => {
+  it('fades the moving ship’s wake as it berths and builds it again on departure', () => {
+    const wake = createPassengerWake();
+    const traffic = passengerTraffic(wake);
+    try {
+      for (const [i, offset] of [200, 740].entries()) {
+        const sample = (phase: number) => {
+          traffic.update(1080 * (1 + phase) - offset, 0);
+          return wake.hull.z;
+        };
+        expect(sample(.12)).toBeGreaterThan(.5);
+        expect(wake.pose.x).toBe(traffic.ships[i].position.x);
+        expect(wake.pose.z).toBeCloseTo(Math.sin(traffic.ships[i].rotation.y));
+        expect(sample(.179)).toBeLessThan(.1);
+        expect(sample(.19)).toBe(0);
+        expect(sample(.701)).toBeLessThan(.1);
+        expect(sample(.77)).toBeGreaterThan(.5);
+      }
+    } finally { traffic.dispose(); }
+    expect(wake.hull.z).toBe(0);
+  });
   it('brings both hulls to a stationary berth, then takes them back out of view', () => {
     const traffic = passengerTraffic();
     try {
