@@ -1,6 +1,7 @@
 import type { Mesh, MeshStandardMaterial, Object3D, Texture } from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { extendMaterial, insertAfter } from '../../../render/shader';
+import { NOISE_GLSL } from '../../../render/noise.glsl';
 import { CONFIG } from '../../../config';
 import type { WorldData } from '../../format';
 import { heightAt, type HeightGrid } from '../../heightfield';
@@ -8,8 +9,8 @@ import { prepareFootprint } from '../../mesh/buildings';
 import { dressMolheCurtain } from './molheCurtain';
 import { buildTiagoShore } from './tiagoShore';
 
-/** Give the palace plinth the same dressed basalt as the waterfront vaults. */
-function finishPalacePlinth(mesh: Mesh, scene: Object3D): void {
+/** Dressed basalt at the foot of the palace, and mineral wash on its curved ramparts. */
+function finishPalaceWalls(mesh: Mesh, scene: Object3D): void {
   let stone: Texture | undefined;
   scene.getObjectByName('SOLID_arcade_0')?.traverse(node => {
     const material = (node as Mesh).material as MeshStandardMaterial | undefined;
@@ -17,21 +18,32 @@ function finishPalacePlinth(mesh: Mesh, scene: Object3D): void {
   });
   if (!stone || Array.isArray(mesh.material)) return;
   mesh.material = extendMaterial(mesh.material.clone(), {
-    key: 'palace-basalt-plinth',
+    key: 'palace-basalt-and-limewash',
     uniforms: { palaceStone: { value: stone } },
     edit(shader) {
-      shader.vertexShader = insertAfter(shader.vertexShader, 'common', 'varying vec3 plinth;');
+      const varyings = 'varying vec3 plinth; varying vec4 palaceWash;';
+      shader.vertexShader = insertAfter(shader.vertexShader, 'common', varyings);
       shader.vertexShader = insertAfter(shader.vertexShader, 'begin_vertex', `
         float along = abs(normal.z) > abs(normal.x) ? position.x : position.z;
         plinth = vec3(along / 3.6, -position.y / 1.8,
           float(position.y < 23.0 && abs(color.r - 0.13) < 0.001));
+        palaceWash = vec4(position, float(abs(color.r - 0.79) < 0.001 && abs(normal.y) < 0.2));
       `);
       shader.fragmentShader = insertAfter(shader.fragmentShader, 'common',
-        'uniform sampler2D palaceStone; varying vec3 plinth;');
+        `uniform sampler2D palaceStone; ${varyings} ${NOISE_GLSL}`);
       shader.fragmentShader = insertAfter(shader.fragmentShader, 'color_fragment', `
         if (plinth.z > 0.5) {
           vec3 stone = texture2D(palaceStone, plinth.xy).rgb;
           diffuseColor.rgb *= vec3(0.22) + 20.0 * stone;
+        } else if (palaceWash.w > 0.5) {
+          vec3 p = palaceWash.xyz;
+          float wash = secNoise3(p * vec3(0.46, 0.72, 0.46));
+          float weather = secNoise3(p * vec3(1.65, 0.38, 1.65));
+          float fleck = secNoise3(p * 58.0) - 0.5;
+          float pixel = max(length(dFdx(p)), length(dFdy(p)));
+          float grain = fleck * (1.0 - smoothstep(0.004, 0.020, pixel));
+          diffuseColor.rgb *= mix(vec3(0.84, 0.82, 0.79), vec3(1.09, 1.08, 1.06), wash)
+            * (0.96 + 0.08 * weather + 0.21 * grain);
         }
       `);
     },
@@ -69,7 +81,7 @@ export function groundPalace(data: WorldData, grid: HeightGrid, coast: GLTF | nu
   position.needsUpdate = true;
   mesh.geometry.computeBoundingBox();
   mesh.geometry.computeBoundingSphere();
-  finishPalacePlinth(mesh, coast.scene);
+  finishPalaceWalls(mesh, coast.scene);
   building.kind = 'landmark';
   // Fourteen surveyed corners of the Baluarte Joanino are also on the palace ring.
   const bastion = data.buildings.find(b => b.id === 'w1571895529');

@@ -1170,3 +1170,9 @@ On the promenade the medium-detail adult trunk stretched a narrow strip of its b
 From pavement height beside the laurel at (500.68, 1117.86), its opaque inner mesh exposed a dark, flat underside around the fork. All three laurel variants now distribute textured leaf clusters into that space and lower around the branches. The close mesh uses eight fewer triangles per tree, and the simplified mesh uses fourteen fewer. Both still use the shared plant atlas and instanced material. [Same tree at 16:00 before and after](laurel-canopy.jpg).
 
 A subsequent 128.4 m promenade ride at native 1920 × 1080 High averaged 142.6 FPS with a 7.1 ms p95 interval. Chrome reported no page or shader errors. The 41 vegetation tests, web typecheck and production build passed.
+
+## São Lourenço limewash from the promenade
+
+At the east corner of the palace the painted wall above the basalt base filled much of the pedestrian view with a uniform colour. The existing palace material now shades the upright limewashed faces with mineral colour variation, elongated weathering and fine plaster grain. The grain fades with its screen footprint. Sampling in the mesh's three-dimensional coordinates carries the finish around the curved bastion. This uses the existing mesh and draw submission.
+
+[Same palace corner at 15:00, before and after](palace-limewash.jpg). The game also rendered the westward wall view with no shader or page errors. A separate 128.4 m promenade ride on native 1920 × 1080 High averaged 143.7 FPS with a 7.1 ms p95 browser frame interval.
