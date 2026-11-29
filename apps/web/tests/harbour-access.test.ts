@@ -35,7 +35,8 @@ function physicsFor(grid: HeightGrid, plans: readonly PierPlan[]): PhysicsWorld 
   const colliders = plans.map((plan) =>
     pierColliderFromSolid(buildPierSolid(plan, groundAt, grid)),
   );
-  colliders.push({ key: 'quay', ...quayCollider(buildQuays(quaySiteOf(plans, grid))) });
+  const quay = quayCollider(buildQuays(quaySiteOf(plans, grid)));
+  if (quay.indices.length > 0) colliders.push({ key: 'quay', ...quay });
   const physics = createPhysicsWorld(grid, [], colliders);
   physics.step(1 / 60);
   return physics;
@@ -198,6 +199,59 @@ describe('ship hull', () => {
     expect(side?.distance ?? 99).toBeLessThan(20 - half * 0.55);
     const above = physics.castRay({ x: 0, y: 20, z: 0 }, { x: 0, y: -1, z: 0 }, 40);
     expect(above).not.toBeNull();
+    physics.dispose();
+  });
+});
+
+describe('rubble at the waterline', () => {
+  /** A mole: a quay-level plateau 24 m wide along x, 3 m of water on both sides. */
+  const moleGrid = makeGrid(61, 41, 8, 8, (x, z) =>
+    Math.abs(z) <= 12 && Math.abs(x) <= 160 ? QUAY.harbourTopM : -3,
+  );
+  /** Breakwater along the seaward (south, +z) edge; its outline lies out in the water. */
+  const outlineZ = 17;
+  const plans = planPiers(
+    [
+      {
+        kind: 'breakwater',
+        ring: [
+          [-100, 4],
+          [100, 4],
+          [100, outlineZ],
+          [-100, outlineZ],
+        ],
+      },
+    ],
+    moleGrid,
+  );
+
+  beforeAll(async () => {
+    await initRapier();
+  });
+
+  it('stops a walker on the mound before it dips under the water', () => {
+    for (const x of [-40, 0, 25]) {
+      // The mound is under water for its last metres to the outline: 20 s of pushing on.
+      const end = walk(moleGrid, plans, [x, 0], [x, 60], 20);
+      expect(end.z, `walk at x ${x}`).toBeGreaterThan(9);
+      expect(end.z, `walk at x ${x}`).toBeLessThan(outlineZ - 1);
+      expect(end.y, `walk at x ${x}`).toBeGreaterThan(moleGrid.seaLevel);
+    }
+  });
+
+  it('moves a teleport off the submerged foot of the mound', () => {
+    const physics = physicsFor(moleGrid, plans);
+    const index = createPierIndex(plans, (x, z) => heightAt(moleGrid, x, z));
+    expect(index.contains(0, outlineZ - 0.5)).toBe(true);
+    expect(index.surfaceAt(0, outlineZ - 0.5)).toBeLessThan(moleGrid.seaLevel);
+    const player = createPlayerController(physics, moleGrid, 0, 0, undefined, index);
+    expect(player.teleport(0, outlineZ - 0.5)).toBe(true);
+    expect(player.state.z).toBeLessThan(outlineZ - 1);
+    expect(player.state.y).toBeGreaterThan(moleGrid.seaLevel);
+    expect(player.teleport(0, 6)).toBe(true);
+    expect(player.state.z).toBeCloseTo(6, 6);
+    expect(player.state.y).toBeGreaterThan(QUAY.harbourTopM - 0.1);
+    player.dispose();
     physics.dispose();
   });
 });

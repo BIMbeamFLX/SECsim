@@ -81,14 +81,25 @@ export function createPlayerController(
   character.setApplyImpulsesToDynamicBodies(false);
 
   const state: PlayerState = { x, y: 0, z, speed: 0, heading: 0, onGround: true };
+  /**
+   * Whether the pier structure at (px, pz) lies under the water. The outline of a rubble mound
+   * is out in the sea and its slope dips below the surface on the way there (the strip along
+   * the south-east side of the Funchal harbour quay), so that part is sea, like low ground
+   * (CONFIG.shore.minLandHeightM): the shore lock stops the figure at the waterline.
+   */
+  const awash = (px: number, pz: number, yHint?: number): boolean =>
+    (piers?.contains(px, pz) ?? false) &&
+    physics.groundBelow(px, pz, yHint) < grid.seaLevel + CONFIG.shore.minLandHeightM;
   /** Piers, pontoons and bridge decks that carry the figure over water, seen from its feet. */
   const onPier = (px: number, pz: number): boolean =>
-    (piers?.contains(px, pz) ?? false) || physics.onStructure(px, pz, state.y);
+    !awash(px, pz, state.y) &&
+    ((piers?.contains(px, pz) ?? false) || physics.onStructure(px, pz, state.y));
   /** The same for a teleport: the highest structure, or the one nearest below yHint. */
   const onPierAt =
     (yHint?: number) =>
     (px: number, pz: number): boolean =>
-      (piers?.contains(px, pz) ?? false) || physics.onStructure(px, pz, yHint);
+      !awash(px, pz, yHint) &&
+      ((piers?.contains(px, pz) ?? false) || physics.onStructure(px, pz, yHint));
   let velocityX = 0;
   let velocityZ = 0;
   let velocityY = 0;
@@ -141,9 +152,15 @@ export function createPlayerController(
       const allowed = idle
         ? { dx: 0, dz: 0 }
         : restrictToLand(grid, from.x, from.z, moved.x, moved.z, onPier);
+      // A slide down a slope that is held back (standing still, or the shore lock at the
+      // waterline of a rubble mound) must not go on straight down through the slope.
+      const held =
+        state.onGround &&
+        moved.y < 0 &&
+        Math.hypot(moved.x - allowed.dx, moved.z - allowed.dz) > 1e-5;
       let nextX = from.x + allowed.dx;
       let nextZ = from.z + allowed.dz;
-      let nextY = from.y + moved.y;
+      let nextY = from.y + (held ? 0 : moved.y);
       let grounded = character.computedGrounded();
 
       if (!Number.isFinite(nextX + nextY + nextZ)) {

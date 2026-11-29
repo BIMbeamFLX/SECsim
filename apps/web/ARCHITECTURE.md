@@ -315,6 +315,8 @@ not flip levels. Every switch has a hysteresis band.
 - sea and harbour: `layers/sea/waves.ts` (`waveHeightAt`, `wavesGlsl`) is for everything that
   floats. Piers are planned in `world/mesh/piers.ts`; the same solids are rendered, collide
   (`physics.pierColliders`) and are walkable over water (`createPierIndex` in the controller).
+  A rubble mound is sea where it lies under the water (below `CONFIG.shore.minLandHeightM`):
+  the shore lock stops a figure at its waterline, not at its outline out in the sea.
   Quays (`world/mesh/quay.ts`): a vertical face on the waterline and a flat cap over the
   terrain slope behind it, 2.2 m next to marinas (equal to `quay_top_m` in
   `tools/bake/harbour.py`) and 1.25 m along the town; where the cap would end above lower land,

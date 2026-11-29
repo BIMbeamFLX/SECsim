@@ -143,6 +143,32 @@ describe.skipIf(!hasWorld)('harbour of the baked world', () => {
     }
   }, 60000);
 
+  it('stops a walker at the waterline off the east end of the harbour quay', () => {
+    // East of the harbour arrival point the quay ends over the rubble of its breakwater, whose
+    // outline lies out in the water at x 519: the figure used to wade out to it.
+    const quay = { x: 500, z: 1310 };
+    const sea = { x: 519, z: 1310 };
+    expect(isWalkable(grid, quay.x, quay.z)).toBe(true);
+    expect(isWalkable(grid, sea.x, sea.z)).toBe(false);
+    expect(index.contains(sea.x, sea.z)).toBe(true);
+    const player = createPlayerController(physics, grid, 462, 1310, undefined, index);
+    for (let i = 0; i < 60 * 14; i += 1) {
+      player.update(1 / 60, { x: 1, z: 0, sprint: true });
+      physics.step(1 / 60);
+      expect(player.state.y).toBeGreaterThan(grid.seaLevel);
+    }
+    expect(player.state.x).toBeGreaterThan(quay.x);
+    expect(player.state.x).toBeLessThan(sea.x - 2);
+    expect(player.teleport(sea.x, sea.z)).toBe(true);
+    expect(Math.hypot(player.state.x - sea.x, player.state.z - sea.z)).toBeGreaterThan(2);
+    expect(player.state.y).toBeGreaterThan(grid.seaLevel);
+    expect(player.teleport(quay.x, quay.z)).toBe(true);
+    expect(player.state.x).toBeCloseTo(quay.x, 6);
+    expect(player.state.z).toBeCloseTo(quay.z, 6);
+    expect(player.state.y).toBeGreaterThan(2);
+    player.dispose();
+  });
+
   it('places a figure on the quay cap, never inside the wall', () => {
     const caps = planQuayCaps(quaySiteOf(plans, grid));
     let checked = 0;
