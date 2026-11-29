@@ -55,6 +55,20 @@ it('keeps a walkable bridge and a separate streambed at both mapped crossings', 
     const grid = gridFromWorld(world);
     const reach = await loadSantaLuzia({ roads }, grid, './');
     expect(reach).toBeTruthy();
+    for (const asset of [gltf, channels]) {
+      for (const clip of asset.animations) {
+        for (const track of clip.tracks) expect(track.name).toContain('.morphTargetInfluences');
+      }
+    }
+    const animated: Mesh[] = [];
+    gltf.scene.traverseVisible(node => {
+      if (node instanceof Mesh && node.morphTargetInfluences?.length) animated.push(node);
+    });
+    expect(animated).toHaveLength(1);
+    const weights = [...animated[0].morphTargetInfluences!];
+    reach!.update(0.37);
+    expect(animated[0].morphTargetInfluences).not.toEqual(weights);
+    expect(animated[0].matrixAutoUpdate).toBe(false);
     // Cross the pavement from the carriageway to the wall at its former deepest dip.
     const crossfall = heightAt(grid, 728.5, 831.5) - heightAt(grid, 731.2, 828.7);
     expect(Math.abs(crossfall)).toBeLessThan(0.15);

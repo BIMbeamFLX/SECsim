@@ -321,6 +321,13 @@ export async function loadSantaLuzia(data: Pick<WorldData, 'roads'>, grid: Heigh
     parent.remove(...stones);
     parent.add(wall);
   }
+  // Both surveys have fixed local transforms. The water animates through morph weights and UVs.
+  for (const surveyRoot of root.children) {
+    surveyRoot.traverse(node => {
+      node.updateMatrix();
+      node.matrixAutoUpdate = false;
+    });
+  }
   let gravelRepeatM = 1; // The baked bed and the shelf faces both have metre UVs.
   const mixer = new AnimationMixer(core);
   for (const clip of original.animations) {
