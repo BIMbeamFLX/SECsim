@@ -6,7 +6,7 @@
  */
 import { OBJECTIVES } from '../objectives/data';
 import { QUESTS } from './quests.data';
-import type { Cursor, How, QuestDef, QuestState } from './types';
+import type { Cursor, Ending, How, QuestDef, QuestState } from './types';
 
 /** A log with nothing in it. */
 export const EMPTY_LOG: QuestState = { finished: [], heard: [], cheated: [] };
@@ -32,21 +32,26 @@ function openSteps(state: QuestState, quest: QuestDef): string[] {
   return quest.steps.filter((step) => !state.finished.includes(step));
 }
 
-/** A new state with the steps appended; `heard` marks them skipped, `weeks` as cheated. */
+/**
+ * A new state with the steps appended: skipped unless `how` is played, done by the quest's
+ * shortcut if it says so, and `weeks` as cheated.
+ */
 function append(
   state: QuestState,
   steps: readonly string[],
-  heard: boolean,
+  how: Ending,
   weeks: readonly number[] = [],
 ): QuestState {
   const fresh = steps.filter((step) => !state.finished.includes(step));
   const cheated = weeks.filter((entry) => !state.cheated.includes(entry));
   if (fresh.length === 0 && cheated.length === 0) return state;
-  const skipped = heard ? fresh.filter((step) => !state.heard.includes(step)) : [];
+  const skipped = how === 'played' ? [] : fresh.filter((step) => !state.heard.includes(step));
+  const shortcut = [...(state.shortcut ?? []), ...(how === 'shortcut' ? fresh : [])];
   return {
     finished: [...state.finished, ...fresh],
     heard: [...state.heard, ...skipped],
     cheated: [...state.cheated, ...cheated],
+    ...(shortcut.length > 0 ? { shortcut } : {}),
   };
 }
 
@@ -96,12 +101,12 @@ export function venueWeek(state: QuestState, quests: readonly QuestDef[] = QUEST
 export function finishStep(
   state: QuestState,
   stepId: string,
-  how: How,
+  how: Ending,
   quests: readonly QuestDef[] = QUESTS,
 ): QuestState {
   const at = cursor(state, quests);
   if (!at || at.step !== stepId) return state;
-  return append(state, [stepId], how === 'heard');
+  return append(state, [stepId], how);
 }
 
 /** Cheat: the open steps of the current quest become heard; a Demo Day marks its week. */
@@ -112,7 +117,7 @@ export function cheatFinishQuest(
   const at = cursor(state, quests);
   if (!at) return state;
   const weeks = isDemoDay(at.quest) ? [at.quest.week] : [];
-  return append(state, openSteps(state, at.quest), true, weeks);
+  return append(state, openSteps(state, at.quest), 'heard', weeks);
 }
 
 /** Cheat: every open main step of the weeks before `n` becomes heard. Only forward. */
@@ -131,7 +136,12 @@ export function cheatJumpToWeek(
     steps.push(...open);
     if (isDemoDay(quest)) weeks.push(quest.week);
   }
-  return append(state, steps, true, weeks);
+  return append(state, steps, 'heard', weeks);
+}
+
+/** True if the quest's shortcut did one of its steps: only then the log shows its line. */
+export function byShortcut(state: QuestState, quest: QuestDef): boolean {
+  return quest.steps.some((step) => state.shortcut?.includes(step) === true);
 }
 
 /** How a finished quest ended, by its last step; null while it is open or unknown. */

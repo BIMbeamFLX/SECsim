@@ -62,6 +62,7 @@ export interface WorldFacts {
 
 /** One running game over a storage. */
 export interface TestGame {
+  storage: Memory;
   store: QuestStore;
   director: StoryDirector;
   quests: Quests;
@@ -146,6 +147,7 @@ export function startGame(storage: Memory, withLog = true): TestGame {
     }
   }
   return {
+    storage,
     store,
     director,
     quests,

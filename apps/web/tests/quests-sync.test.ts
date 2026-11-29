@@ -110,6 +110,11 @@ describe('the director to the log', () => {
     ]);
     const lgtm = facts({ shortcut: (quest) => quest.id === 'welcome-match' });
     expect(decide(logAt('play-match'), lgtm, active('hear-pitch'), seenAll)).toEqual<Action[]>([
+      { type: 'finish', step: 'play-match', how: 'shortcut' },
+    ]);
+    // A match the director never ran in this session is heard, whatever the losses say.
+    const resumed = new Set(['hear-pitch']);
+    expect(decide(logAt('play-match'), lgtm, active('hear-pitch'), resumed)).toEqual<Action[]>([
       { type: 'finish', step: 'play-match', how: 'heard' },
     ]);
     // LGTM plays the match, not the way to the cowork.

@@ -14,7 +14,7 @@ import type { ChainPhase, GroundPoint } from '../objectives/logic';
 import { cursor, finishStep, isDemoDay, venueWeek } from './log';
 import { chipText } from './logbook';
 import type { QuestStore } from './store';
-import type { How, QuestDef, QuestState, Week } from './types';
+import type { Ending, How, QuestDef, QuestState, Week } from './types';
 
 export { createQuestStore, type QuestStore } from './store';
 
@@ -47,7 +47,7 @@ export type Action =
   /** A signal ended the active objective: the director plays its beat and moves on. */
   | { type: 'complete'; id: string }
   /** The log takes a step as ended. */
-  | { type: 'finish'; step: string; how: How }
+  | { type: 'finish'; step: string; how: Ending }
   /** The log is ahead (a cheat, a migrated week): the director starts this objective. */
   | { type: 'jump'; id: string };
 
@@ -65,12 +65,18 @@ function signalled(quest: QuestDef, facts: Facts): boolean {
 }
 
 /** How a step the director has left ended. */
-function howEnded(quest: QuestDef, step: string, facts: Facts, seen: ReadonlySet<string>): How {
+function howEnded(
+  quest: QuestDef,
+  step: string,
+  facts: Facts,
+  seen: ReadonlySet<string>,
+): Ending {
   // A resume or a jump went past it: the player never did it in this session.
   if (!seen.has(step)) return 'heard';
   if (!isLast(quest, step)) return 'played';
   if (quest.endsOn.kind === 'talk' && facts.talk(quest.endsOn.id) === 'heard') return 'heard';
-  return quest.shortcut !== undefined && facts.shortcut(quest) ? 'heard' : 'played';
+  // Only here the shortcut is known to have run: a cheat or an old save never logs its line.
+  return quest.shortcut !== undefined && facts.shortcut(quest) ? 'shortcut' : 'played';
 }
 
 /**

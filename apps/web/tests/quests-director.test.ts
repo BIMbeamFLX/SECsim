@@ -6,7 +6,9 @@
 import { describe, expect, it } from 'vitest';
 import { STORY } from '../src/objectives/data';
 import { stamp } from '../src/quests/log';
+import { logbookModel } from '../src/quests/logbook';
 import { COUNTER_KEY, QUESTS_KEY } from '../src/quests/saves.data';
+import type { QuestState } from '../src/quests/types';
 import { AT, memory, type Memory, STAGES, startGame, type TestGame } from './quests-world';
 
 const NINE = [
@@ -100,6 +102,27 @@ describe('the quest log with the story director', () => {
     expectInStep(game, 'hear-pitch');
     expect(stamp(game.store.state, 'welcome-match')).toBe('heard');
     expect(game.store.state.heard).toEqual(['play-match']);
+    expect(game.store.state.shortcut).toEqual(['play-match']);
+    const line = (state: QuestState): string | null =>
+      logbookModel(state, true).log.find((row) => row.id === 'welcome-match')?.shortcut ?? null;
+    expect(line(game.store.state)).toMatch(/LGTM won it/);
+    // The line survives a reload.
+    expect(line(startGame(game.storage).store.state)).toMatch(/LGTM won it/);
+
+    // A cheat ends the match without LGTM, even after three losses: no line.
+    const cheat = startGame(memory({ [STORY.storageKey]: 'play-match' }));
+    cheat.play(1.2, AT.cowork);
+    cheat.facts.losses = 3;
+    cheat.quests.debug.finishQuest();
+    cheat.play(0.6, AT.cowork);
+    expect(stamp(cheat.store.state, 'welcome-match')).toBe('heard');
+    expect(line(cheat.store.state)).toBeNull();
+    // Nor does a click-through save that never played it.
+    const old = startGame(memory({ [STORY.storageKey]: 'play-match', [COUNTER_KEY]: '3' }));
+    old.facts.losses = 3;
+    old.play(1.2, AT.cowork);
+    expect(stamp(old.store.state, 'welcome-match')).toBe('heard');
+    expect(line(old.store.state)).toBeNull();
   });
 
   it('resumes inside each of the seven beats at the step the story saved', () => {

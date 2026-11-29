@@ -16,7 +16,7 @@ import { chipText, logbookModel } from '../src/quests/logbook';
 import { LOGBOOK } from '../src/quests/logbook.data';
 import { migrate } from '../src/quests/migrate';
 import { QUESTS } from '../src/quests/quests.data';
-import type { How, QuestState } from '../src/quests/types';
+import type { Ending, QuestState } from '../src/quests/types';
 
 /** The log of a save: the story at this step, this many weeks on the old counter. */
 function logOf(storyId: string, counter = 0): QuestState {
@@ -26,7 +26,7 @@ function logOf(storyId: string, counter = 0): QuestState {
 }
 
 /** End the current step, whatever it is. */
-function step(state: QuestState, how: How = 'played'): QuestState {
+function step(state: QuestState, how: Ending = 'played'): QuestState {
   const at = cursor(state);
   if (!at) throw new Error('nothing left to finish');
   return finishStep(state, at.step, how);
@@ -171,16 +171,20 @@ describe('the log', () => {
     expect(log.find((row) => row.id === 'sunday')?.understand).toBeNull();
   });
 
-  it('adds the line of who did it only to a heard quest with a shortcut', () => {
-    const played = logbookModel(logOf('hear-pitch'), true).log;
-    expect(played.find((row) => row.id === 'welcome-match')).toMatchObject({
-      stamp: 'played',
+  it('adds the line of who did it only where the shortcut really ran', () => {
+    const match = (state: QuestState) =>
+      logbookModel(state, true).log.find((row) => row.id === 'welcome-match');
+    expect(match(logOf('hear-pitch'))).toMatchObject({ stamp: 'played', shortcut: null });
+    const lgtm = match(step(logOf('play-match'), 'shortcut'));
+    expect(lgtm).toMatchObject({ stamp: 'heard', shortcut: QUESTS[2].shortcut?.line });
+    expect(lgtm?.shortcut).toMatch(/LGTM/);
+    // Heard for any other reason (a cheat, a click-through save, a resume): the stamp alone.
+    expect(match(step(logOf('play-match'), 'heard'))).toMatchObject({
+      stamp: 'heard',
       shortcut: null,
     });
-    const state = step(logOf('play-match'), 'heard');
-    const heard = logbookModel(state, true).log.find((row) => row.id === 'welcome-match');
-    expect(heard).toMatchObject({ stamp: 'heard', shortcut: QUESTS[2].shortcut?.line });
-    expect(heard?.shortcut).toMatch(/LGTM/);
+    expect(match(cheatFinishQuest(logOf('go-to-cowork')))?.shortcut).toBeNull();
+    expect(match(logOf('play-match', 3))).toMatchObject({ stamp: 'heard', shortcut: null });
     // Heard without a shortcut in the data: the stamp alone.
     const sunday = logbookModel(logOf('junk', 1), true).log.find((row) => row.id === 'sunday');
     expect(sunday).toMatchObject({ stamp: 'heard', shortcut: null });

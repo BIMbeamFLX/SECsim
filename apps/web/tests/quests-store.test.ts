@@ -195,6 +195,25 @@ describe('the quest store', () => {
     expect(store.weeksDone()).toBe(6);
   });
 
+  it('stores which step a shortcut did, and keeps it through a merge', () => {
+    const storage = memory({ [STORY.storageKey]: 'play-match' });
+    const store = createQuestStore(storage, reload);
+    const other = createQuestStore(storage, reload);
+    expect(store.finish('play-match', 'shortcut')).toBe(true);
+    expect(stored(storage)).toMatchObject({ heard: ['play-match'], shortcut: ['play-match'] });
+    expect(other.finish('play-match', 'heard')).toBe(true);
+    expect(other.state.shortcut).toEqual(['play-match']);
+    expect(createQuestStore(storage, reload).state.shortcut).toEqual(['play-match']);
+    // A log without the list reads as before, and writes none.
+    const plain = parseQuests(text(['a']));
+    expect(plain.kind === 'ok' && 'shortcut' in plain.state).toBe(false);
+    expect(storage.data.get(QUESTS_KEY)).toContain('"shortcut":["play-match"]');
+    expect(text(['a'])).not.toContain('shortcut');
+    expect(parseQuests('{"v":1,"finished":["a"],"shortcut":["a",3]}')).toMatchObject({
+      state: { shortcut: ['a'] },
+    });
+  });
+
   it('passes both cheats through and stores their parrots', () => {
     const storage = memory();
     const store = createQuestStore(storage, reload);

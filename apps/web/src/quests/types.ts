@@ -55,10 +55,15 @@ export interface QuestState {
   heard: readonly string[];
   /** Weeks whose Demo Day a cheat ended. */
   cheated: readonly number[];
+  /** Subset of heard: the quest's shortcut did the step. Absent while there is none. */
+  shortcut?: readonly string[];
 }
 
 /** How a step ended: the player did it, or it was done or skipped for them. */
 export type How = 'played' | 'heard';
+
+/** How a step is ended: as `How`, or heard because the quest's shortcut did it. */
+export type Ending = How | 'shortcut';
 
 /** The one current goal: derived from the finished list, never stored. */
 export interface Cursor {

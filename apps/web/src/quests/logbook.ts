@@ -4,7 +4,7 @@
  * reordered: the log has no eraser) and the six weeks. The view is logbook-view.ts.
  */
 import { OBJECTIVES } from '../objectives/data';
-import { cursor, isDemoDay, questFinished, stamp, week, weeksDone } from './log';
+import { byShortcut, cursor, isDemoDay, questFinished, stamp, week, weeksDone } from './log';
 import { LOGBOOK } from './logbook.data';
 import { QUESTS } from './quests.data';
 import type { How, QuestDef, QuestState } from './types';
@@ -38,7 +38,7 @@ export interface LogRow {
   parrot: boolean;
   /** What the quest taught, where the code has a sentence. */
   understand: string | null;
-  /** The line of who did it for the player, on a heard quest with a shortcut. */
+  /** The line of who did it for the player, where the quest's shortcut really ran. */
   shortcut: string | null;
 }
 
@@ -112,7 +112,7 @@ export function logbookModel(
         stamp: how,
         parrot: isDemoDay(quest) && state.cheated.includes(quest.week),
         understand: quest.understand ?? null,
-        shortcut: how === 'heard' ? (quest.shortcut?.line ?? null) : null,
+        shortcut: byShortcut(state, quest) ? (quest.shortcut?.line ?? null) : null,
       };
     });
 

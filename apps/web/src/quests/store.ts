@@ -28,7 +28,7 @@ import {
 } from './log';
 import { migrate, parseCounter } from './migrate';
 import { BACKUP_KEY, BACKUPS_KEPT, COUNTER_KEY, PROGRESS_KEYS, QUESTS_KEY } from './saves.data';
-import type { Cursor, How, QuestState } from './types';
+import type { Cursor, Ending, QuestState } from './types';
 
 /** Version of the stored log. */
 const VERSION = 1;
@@ -73,17 +73,19 @@ export function parseQuests(text: string | null): StoredQuests {
     return { kind: 'junk' };
   }
   if (typeof value !== 'object' || value === null) return { kind: 'junk' };
-  const { v, n, finished, heard, cheated } = value as Record<string, unknown>;
+  const { v, n, finished, heard, cheated, shortcut } = value as Record<string, unknown>;
   if (typeof v === 'number' && v > VERSION) return { kind: 'newer' };
   if (v !== VERSION || !Array.isArray(finished)) return { kind: 'junk' };
   const isId = (entry: unknown): entry is string => typeof entry === 'string';
   const isWeek = (entry: unknown): entry is number => Number.isInteger(entry);
+  const done = entries(shortcut, isId);
   return {
     kind: 'ok',
     state: {
       finished: entries(finished, isId),
       heard: entries(heard, isId),
       cheated: entries(cheated, isWeek),
+      ...(done.length > 0 ? { shortcut: done } : {}),
     },
     n: typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : 0,
   };
@@ -91,13 +93,15 @@ export function parseQuests(text: string | null): StoredQuests {
 
 /** The stored text of a log; the start-over number is written once a new game was started. */
 function serialise(state: QuestState, n: number): string {
-  const { finished, heard, cheated } = state;
-  return JSON.stringify({ v: VERSION, ...(n > 0 ? { n } : {}), finished, heard, cheated });
+  const { finished, heard, cheated, shortcut } = state;
+  const lists = { finished, heard, cheated, ...(shortcut?.length ? { shortcut } : {}) };
+  return JSON.stringify({ v: VERSION, ...(n > 0 ? { n } : {}), ...lists });
 }
 
 /** True for a log with nothing in it. */
 function blank(state: QuestState): boolean {
-  return state.finished.length + state.heard.length + state.cheated.length === 0;
+  const { finished, heard, cheated, shortcut } = state;
+  return finished.length + heard.length + cheated.length + (shortcut?.length ?? 0) === 0;
 }
 
 /** Tells the store when another tab has written the quests key. */
@@ -118,10 +122,12 @@ function union<T>(first: readonly T[], second: readonly T[]): T[] {
 
 /** The stored log and the one in memory as one: stored entries first, nothing dropped. */
 function merge(stored: QuestState, memory: QuestState): QuestState {
+  const shortcut = union(stored.shortcut ?? [], memory.shortcut ?? []);
   return {
     finished: union(stored.finished, memory.finished),
     heard: union(stored.heard, memory.heard),
     cheated: union(stored.cheated, memory.cheated),
+    ...(shortcut.length > 0 ? { shortcut } : {}),
   };
 }
 
@@ -157,7 +163,7 @@ export interface QuestStore {
   /** 0-based index of the phone game that ends the current Demo Day, else null. */
   venueWeek(): number | null;
   /** End the current step; false if `stepId` is not the current step. */
-  finish(stepId: string, how: How): boolean;
+  finish(stepId: string, how: Ending): boolean;
   /** Cheat: end the current quest as heard. */
   cheatFinishQuest(): void;
   /** Cheat: end every open main step of the weeks before `n` as heard. */
