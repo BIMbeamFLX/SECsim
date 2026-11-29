@@ -23,7 +23,6 @@ function rotateWorld(joint: Object3D, rotation: Quaternion): void {
     worldRotation.premultiply(parentRotation);
   }
   joint.quaternion.copy(worldRotation).normalize();
-  joint.updateWorldMatrix(false, true);
 }
 
 /**
@@ -36,10 +35,11 @@ export function reachTwoJoints(
   end: Object3D,
   target: Vector3,
 ): void {
-  upper.updateWorldMatrix(true, true);
-  upper.getWorldPosition(upperPosition);
-  middle.getWorldPosition(middlePosition);
-  end.getWorldPosition(endPosition);
+  // Updating the tip also updates the full chain, including any intermediate twist bones.
+  end.updateWorldMatrix(true, false);
+  upperPosition.setFromMatrixPosition(upper.matrixWorld);
+  middlePosition.setFromMatrixPosition(middle.matrixWorld);
+  endPosition.setFromMatrixPosition(end.matrixWorld);
   const upperLength = upperPosition.distanceTo(middlePosition);
   const lowerLength = middlePosition.distanceTo(endPosition);
   if (!(upperLength > 1e-6) || !(lowerLength > 1e-6)) return;
@@ -63,6 +63,7 @@ export function reachTwoJoints(
   toEnd.copy(endPosition).sub(upperPosition).normalize();
   toTarget.copy(target).sub(upperPosition).normalize();
   rotateWorld(upper, swing.setFromUnitVectors(toEnd, toTarget));
+  upper.updateWorldMatrix(false, true);
 }
 
 /** Holds a rider's limbs on a scooter; create one per figure. */
@@ -115,9 +116,10 @@ export function createRiderRig(figure: Object3D): RiderRig {
     }
     target.set(0, lift, -back);
     anchor.localToWorld(target);
-    end.getWorldQuaternion(footRotation);
+    const isFoot = limb === LEGS[0][0] || limb === LEGS[1][0];
+    if (isFoot) end.getWorldQuaternion(footRotation);
     reachTwoJoints(upper, middle, end, target);
-    if (limb === LEGS[0][0] || limb === LEGS[1][0]) {
+    if (isFoot) {
       end.parent?.getWorldQuaternion(parentRotation).invert();
       end.quaternion.copy(parentRotation.multiply(footRotation)).normalize();
     }
@@ -127,7 +129,6 @@ export function createRiderRig(figure: Object3D): RiderRig {
     apply(scooter: Object3D): void {
       if (!findRig()) return;
       const cfg = SCOOTER.rider;
-      scooter.updateWorldMatrix(true, true);
       for (const [limb, node] of LEGS) {
         reach(limb, scooter.getObjectByName(node), cfg.ankleHeightM, 0);
       }
