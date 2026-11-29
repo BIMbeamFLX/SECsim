@@ -58,6 +58,18 @@ it('keeps a walkable bridge and a separate streambed at both mapped crossings', 
     // Cross the pavement from the carriageway to the wall at its former deepest dip.
     const crossfall = heightAt(grid, 728.5, 831.5) - heightAt(grid, 731.2, 828.7);
     expect(Math.abs(crossfall)).toBeLessThan(0.15);
+    const apron = channels.scene.getObjectByName('Bank_landings') as Mesh;
+    const apronCollider = channels.scene.getObjectByName('Bank_landing_collision') as Mesh;
+    expect(apron.geometry).toBe(apronCollider.geometry);
+    const positions = apron.geometry.getAttribute('position');
+    const edge: number[] = [];
+    for (let i = 0; i < positions.count; i++) {
+      if (Math.hypot(positions.getX(i) - 732.06, positions.getZ(i) - 829.97) < 0.02) {
+        edge.push(positions.getY(i));
+      }
+    }
+    expect(Math.max(...edge)).toBeCloseTo(heightAt(grid, 732.06, 829.97) - 0.05, 2);
+    expect(Math.max(...edge) - Math.min(...edge)).toBeCloseTo(0.38, 2);
     const bankMaterials = new Set<string>();
     gltf.scene.traverseVisible(node => {
       if (node instanceof Mesh) bankMaterials.add(node.material.name);

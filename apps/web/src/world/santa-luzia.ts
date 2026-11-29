@@ -4,7 +4,7 @@ import { extendMaterial, insertAfter } from '../render/shader';
 import type { TextureSet } from '../render/textures';
 import { bankCuts, cutChannel, type BankSection } from './channel-cut';
 import type { WorldData } from './format';
-import type { HeightGrid } from './heightfield';
+import { heightAt, type HeightGrid } from './heightfield';
 import type { CutShape } from './layers/roads/cut';
 import { buildTerrainTileArrays } from './mesh/terrain';
 
@@ -87,6 +87,31 @@ function closeGravelSteps(beds: Mesh[]): void {
 function surface(geometry: BufferGeometry): Surface {
   return { vertices: Float32Array.from(geometry.attributes.position.array),
     indices: Uint32Array.from(geometry.index!.array) };
+}
+
+/** Fit the landing apron to the corrected banks without thinning its vertical edge. */
+function fitBettencourtLanding(geometry: BufferGeometry, grid: HeightGrid): void {
+  const position = geometry.getAttribute('position');
+  const columns = new Map<string, number[]>();
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i), z = position.getZ(i);
+    // One terrain cell around the four adjusted samples between the two bridges.
+    if (x < 719.7 || x > 751.7 || z < 800.4 || z > 840.4) continue;
+    const key = x + '/' + z;
+    const column = columns.get(key);
+    if (column) column.push(i);
+    else columns.set(key, [i]);
+  }
+  for (const indices of columns.values()) {
+    const first = indices[0];
+    const top = Math.max(...indices.map(i => position.getY(i)));
+    const lift = heightAt(grid, position.getX(first), position.getZ(first)) - 0.05 - top;
+    if (lift < 0.01) continue;
+    for (const i of indices) position.setY(i, position.getY(i) + lift);
+  }
+  geometry.computeVertexNormals();
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
 }
 
 /** Sink only the raster nodes touched by channels. Restore the surrounding original triangles. */
@@ -201,6 +226,9 @@ export async function loadSantaLuzia(data: Pick<WorldData, 'roads'>, grid: Heigh
   const clock = { value: 0 };
   const materials = new Set<MeshStandardMaterial>();
   const proxies: Object3D[] = [];
+  // The landing and its collision proxy reference the same GLB geometry.
+  const landings = network.scene.getObjectByName('Bank_landings');
+  if (landings instanceof Mesh) fitBettencourtLanding(landings.geometry, grid);
   network.scene.traverse(o => { if (o.userData.riverCollision) proxies.push(o); });
   for (const o of proxies) collectCollision(o, surfaces);
   const waterSheets = new Set(['flow', 'Água corrente · 58%']);
