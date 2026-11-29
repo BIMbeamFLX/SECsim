@@ -268,7 +268,7 @@ export const HELP = {
       cohort('Check all three against his card. Clip the green one to your slip. Stamp it.'),
     ],
     bitblitboi: bit('Checked all three, twice. D rings green. Clipped. Stamp it, then the slot.'),
-    bitStamp: bit('You checked D yourself. Stamp it with your fob, then the slot.'),
+    bitStamp: bit('D is checked. Stamp it with your fob, then the slot.'),
     bitPush: bit('All yours. I just push it into the slot.'),
     clanker: null,
   },

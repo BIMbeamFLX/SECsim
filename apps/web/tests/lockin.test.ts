@@ -652,6 +652,8 @@ describe('lock-in help from the state', () => {
     expect(pushed.state.bitHelped.key).toBe(false);
     const unstamped = reduce(checkedD(), { type: 'bitblitboi', puzzle: 'key' });
     expect(unstamped.lines[0]).toBe(HELP.key.bitStamp);
+    // The same line follows his own check, so it never says the player checked D.
+    expect(HELP.key.bitStamp.text).not.toMatch(/yourself/);
     expect(unstamped.state.bitHelped.key).toBe(false);
     expect(unstamped.state.clip).toBe('d');
   });
