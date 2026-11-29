@@ -1045,3 +1045,19 @@ On the RTX 4080 Laptop, ten bloom intermediates on native High now use R11F_G11F
 Two comparisons rendered an unchanged promenade scene through each format in the same browser task. At 17:00 the mean absolute channel differences were 0.022, 0.022 and 0.042 on a 0–255 scale. At 19:30 they were 0.256, 0.199 and 0.204. The largest channel difference in either comparison was 5. Rendering the packed frame twice produced identical pixels both times.
 
 A four-ride comparison ran the original, packed, packed and original formats in that order at native High. The mean rates were 41.4, 43.4, 42.7 and 43.6 FPS. Each ride covered 144–155 m rounded, with at least 1.76 m sampled road clearance. The p95 intervals were 27.9–28.0 ms for both formats. This session ran slower than the earlier wide-viewport benchmark. The repeatable benefit here is the reduction in bloom storage.
+
+## Promenade performance with a shared GPU
+
+Build `8626c66`, native High, 1920 × 1080, Chrome on the RTX 4080 Laptop. NVIDIA telemetry sampled the entire adapter at 500 ms intervals, including eight seconds before launching the benchmark browser and eight seconds after closing it. Chrome DevTools supplied the renderer main-thread task duration for each twelve-second ride. Background applications continued running throughout.
+
+| Phase | Samples | Median GPU utilization | Median power | Mean FPS | p95 interval | Main-thread task time per frame |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Before launch | 16 | 42.5% | 93.5 W | — | — | — |
+| Ride 1, 148.1 m | 23 | 58% | 108.1 W | 39.8 | 27.9 ms | 25.3 ms |
+| Ride 2, 148.7 m | 24 | 59.5% | 109.7 W | 41.8 | 27.9 ms | 24.0 ms |
+| Ride 3, 148.2 m | 23 | 57% | 108.8 W | 40.5 | 27.9 ms | 24.8 ms |
+| After exit | 15 | 43% | 94.1 W | — | — | — |
+
+All windows reported a median graphics clock of 2655 MHz. No sample flagged hardware thermal slowdown or software power capping. Adapter utilization before and after the benchmark rules out attributing the full ride utilization to this game. Other sessions lack these matching baseline windows, so their FPS differences cannot be assigned to a particular background workload.
+
+A separate CPU profile on the same route captured 321 ms of self time in Three.js draw submission, 259 ms in its program and uniform setup under that call, and 170 ms in the game's crowd update. Profiling adds overhead. These samples identify the draw submission paths and crowd update for further isolation. Main-thread task duration includes time in browser and graphics calls.
