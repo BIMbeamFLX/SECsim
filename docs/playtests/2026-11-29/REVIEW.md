@@ -1300,3 +1300,9 @@ At a fixed hillside camera the dashed rows remained visible with the instanced h
 The kerb placement sampled road height at four points, but the parked body and its solid box only turned about the vertical. On a sloped street one axle could float while the other sank into the asphalt. Parked vehicles now take their pitch and roll from both axes of their footprint. Their three mesh levels, shadows and physics boxes share the rigid pose. It is calculated when placing the vehicles.
 
 [Same parked sedan and camera before and after](parked-car-grade.jpg). The car near (475, 1003) sits on a longitudinal grade of about 4.8 percent. Tests project the four base corners onto a sloped plane in opposite parking directions and check the physics box against the rendered pose. A 144.2 m promenade ride on native 1920 × 1080 High averaged 127.6 FPS with a p95 frame interval of 8.5 ms. No shader or page errors were reported.
+
+## Parked vehicles at marked pedestrian crossings
+
+The green sedan near (475, 1003) had its rear axle over a zebra crossing. Parking now reuses the rendered road plans to reserve the painted segments and their sidewalk approaches in the vehicle footprint index. This also checks vehicles whose centres fall outside the markings but whose ends overlap them.
+
+[Same crossing and camera before and after](parking-crossing.jpg). The production build left the crossing open. A 122.5 m promenade scooter ride at native 1920 × 1080 High averaged 128.6 FPS, with a p95 interval of 8.5 ms. The browser reported no page or shader errors.

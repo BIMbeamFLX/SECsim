@@ -17,6 +17,7 @@ import type { Layer, WorldContext } from '../context';
 import { createFootprintIndex } from '../footprints';
 import { heightAt, type HeightGrid } from '../heightfield';
 import { POST_GROUP_BIT } from './props/posts';
+import { plannedNetwork } from './roads';
 import { lampsOn } from './sky/lighting';
 import { loadVehicleAssets, shapeOf, type VehicleAsset } from './traffic/library';
 import {
@@ -221,6 +222,7 @@ export function createTrafficLayer(): Layer {
         placement = placeTraffic({
           grid: ctx.grid,
           roads: ctx.data.roads,
+          roadPlans: plannedNetwork(ctx).plans,
           pois: ctx.data.features.pois,
           locations: ctx.data.locations,
           footprints: createFootprintIndex(ctx.data.buildings),

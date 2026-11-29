@@ -11,6 +11,7 @@ import { hashInt } from '../../../util/random';
 import type { FootprintIndex } from '../../footprints';
 import type { FeaturePoi, Road, Vec2, WorldLocation } from '../../format';
 import { heightAt, isInside, isSea, type HeightGrid } from '../../heightfield';
+import { MARK_ZEBRA, planRoads, type RoadPlan } from '../roads/network';
 import { isVehicleRoad } from '../vegetation/occupancy';
 import type { ScatterItems } from '../vegetation/scatter';
 
@@ -71,6 +72,8 @@ export interface TrafficPlacement {
 export interface TrafficInput {
   grid: HeightGrid;
   roads: readonly Road[];
+  /** The renderer's prepared road plans when available. */
+  roadPlans?: readonly RoadPlan[];
   pois: readonly FeaturePoi[];
   locations: readonly WorldLocation[];
   /** Building outlines; no part of a vehicle may stand inside one. */
@@ -402,6 +405,21 @@ export function placeTraffic(input: TrafficInput): TrafficPlacement {
   }
   const centre = input.locations.find((l) => l.nr === TRAFFIC.centreLocationNr) ?? { x: 0, z: 0 };
   const taken = new FootprintHash();
+  const plans = input.roadPlans ?? planRoads(input.roads, (x, z) => heightAt(grid, x, z));
+  for (const plan of plans) {
+    for (let i = 0; i < plan.marked.length; i++) {
+      if (plan.marked[i] !== MARK_ZEBRA || plan.hidden[i]) continue;
+      const [ax, az] = plan.line[i];
+      const [bx, bz] = plan.line[i + 1];
+      const length = Math.hypot(bx - ax, bz - az);
+      if (length === 0) continue;
+      taken.add({
+        x: (ax + bx) / 2, z: (az + bz) / 2,
+        dx: (bx - ax) / length, dz: (bz - az) / length,
+        halfL: length / 2, halfW: plan.style.widthM / 2 + plan.style.sidewalkM,
+      });
+    }
+  }
   const candidates: Candidate[] = [];
 
   /** Ground height under a footprint, or null where it may not stand. */

@@ -232,7 +232,7 @@ interface PlannedNetwork {
 const NETWORKS = new WeakMap<object, PlannedNetwork>();
 
 /** Plan the road network once per world; later calls reuse it. */
-function plannedNetwork(ctx: WorldContext): PlannedNetwork {
+export function plannedNetwork(ctx: WorldContext): PlannedNetwork {
   const cached = NETWORKS.get(ctx.data);
   if (cached) return cached;
   const { oldTown } = worldZones(ctx.data.meta.origin);

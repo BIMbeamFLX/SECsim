@@ -276,6 +276,26 @@ describe('traffic placement in a synthetic town', () => {
   const placement = placeTraffic(input);
   const indices = Array.from({ length: placement.items.count }, (_, i) => i);
 
+  it('keeps the whole parked body outside a painted footpath crossing', () => {
+    const street = road(1, 'residential', 7, [[-100, 0], [100, 0]]);
+    const options = { ...input, roads: [street], pois: [], locations: [], fill: 1 };
+    const original = placeTraffic(options);
+    const i = original.boxes.findIndex((box) => Math.abs(box.x) < 50);
+    expect(i).toBeGreaterThanOrEqual(0);
+    const car = printOf(original, i);
+    const x = car.x + car.halfL;
+    const crossing = { x, z: 0, dx: 1, dz: 0, halfL: 1.6, halfW: 3.5 };
+    expect(footprintsOverlap(car, crossing)).toBe(true);
+    const marked = placeTraffic({ ...options, roads: [
+      road(1, 'residential', 7, [[-100, 0], [x, 0], [100, 0]]),
+      road(2, 'footway', 2, [[x, -9], [x, 0], [x, 9]]),
+    ] });
+    expect(marked.boxes.length).toBeGreaterThan(0);
+    for (let n = 0; n < marked.items.count; n++) {
+      expect(footprintsOverlap(printOf(marked, n), crossing)).toBe(false);
+    }
+  });
+
   it('is deterministic and gives every vehicle a box', () => {
     const again = placeTraffic(input);
     expect(Array.from(again.items.x)).toEqual(Array.from(placement.items.x));
