@@ -33,6 +33,8 @@ function step(state: QuestState, how: Ending = 'played'): QuestState {
 }
 
 const text = (id: string): string => OBJECTIVES.find((def) => def.id === id)?.text ?? '';
+/** A world that has the venue of every Demo Day. */
+const model = (state: QuestState): ReturnType<typeof logbookModel> => logbookModel(state, true);
 
 describe('this week', () => {
   it('lists the main quests of the current week: done, now, later', () => {
@@ -77,16 +79,31 @@ describe('this week', () => {
     expect(model.chain.slice(0, 2).map((row) => row.stamp)).toEqual(['heard', 'heard']);
   });
 
-  it('names a Demo Day as the chip does', () => {
-    const friday = logbookModel(logOf('free-time'), true);
+  it('never repeats the title under the current row', () => {
+    // The match and the pitch have one step, named like the quest: the title says it all.
+    expect(model(logOf('play-match')).chain[2]).toMatchObject({ status: 'now', text: null });
+    expect(model(logOf('hear-pitch')).chain[3]).toMatchObject({ status: 'now', text: null });
+    // The Walk is a taxi ride from the flat: the row says so, as the goal chip does.
+    const walk = model(logOf('walk-lido')).chain[1];
+    expect(walk).toMatchObject({ status: 'now', title: 'Walk at the Lido' });
+    expect(walk.text).toBe('Taxi to the Lido · P');
+    for (const state of [EMPTY_LOG, logOf('sleep'), logOf('lock-in'), logOf('free-time', 3)]) {
+      for (const row of model(state).chain) {
+        if (row.text !== null) expect(row.text.startsWith(row.title), row.id).toBe(false);
+      }
+    }
+  });
+
+  it('says under the current Demo Day how to get to it', () => {
+    const friday = model(logOf('free-time'));
     expect(friday.week).toBe(1);
     expect(friday.chain[friday.chain.length - 1]).toMatchObject({
       status: 'now',
       title: 'Demo Day',
-      text: 'W1 · Demo Day',
-      note: null,
+      text: null,
+      note: LOGBOOK.demoDay,
     });
-    const lido = logbookModel(logOf('free-time', 1), true);
+    const lido = model(logOf('free-time', 1));
     expect(lido.week).toBe(2);
     expect(lido.chain).toEqual([
       {
@@ -94,10 +111,12 @@ describe('this week', () => {
         title: MISSIONS[1].title,
         status: 'now',
         stamp: null,
-        text: `W2 · ${MISSIONS[1].title}`,
-        note: null,
+        text: null,
+        note: LOGBOOK.demoDay,
       },
     ]);
+    // A Demo Day that is still ahead carries no line.
+    expect(model(logOf('lock-in')).chain[5]).toMatchObject({ status: 'later', note: null });
   });
 
   it('says so when the world has no place for the Demo Day', () => {

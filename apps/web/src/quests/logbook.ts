@@ -12,8 +12,13 @@ import type { How, QuestDef, QuestState } from './types';
 /** The week whose title stays hidden until the weeks before it are done. */
 export const HIDDEN_WEEK = 6;
 
-/** HUD line of every step the story director runs. */
-const STEP_TEXT: ReadonlyMap<string, string> = new Map(OBJECTIVES.map((def) => [def.id, def.text]));
+/**
+ * The line of every step the story director runs: the taxi line where the step is a ride (the
+ * goal chip says "Taxi to the Lido · P" from the flat, not the name of the walk).
+ */
+const STEP_TEXT: ReadonlyMap<string, string> = new Map(
+  OBJECTIVES.map((def) => [def.id, def.taxi?.text ?? def.text]),
+);
 
 /** One main quest of the current week. */
 export interface ChainRow {
@@ -22,9 +27,9 @@ export interface ChainRow {
   status: 'done' | 'now' | 'later';
   /** How a done quest ended; null while it is open. */
   stamp: How | null;
-  /** The current step of the current quest: the story's line, or the chip line of a Demo Day. */
+  /** The current step of the current quest, unless it only repeats the title; else null. */
   text: string | null;
-  /** Set on the current Demo Day when the world has no place for it. */
+  /** On the current Demo Day: how to get there, or that the world has no place for it. */
   note: string | null;
 }
 
@@ -91,13 +96,14 @@ export function logbookModel(
       const ended = stamp(state, quest.id, quests);
       const current = at?.quest.id === quest.id;
       const demo = isDemoDay(quest);
+      const line = at && current && !demo ? (STEP_TEXT.get(at.step) ?? null) : null;
       return {
         id: quest.id,
         title: quest.title,
         status: ended ? 'done' : current ? 'now' : 'later',
         stamp: ended,
-        text: !at || !current ? null : demo ? chipText(quest) : (STEP_TEXT.get(at.step) ?? null),
-        note: current && demo && !hasVenue ? LOGBOOK.noVenue : null,
+        text: line !== null && line.startsWith(quest.title) ? null : line,
+        note: current && demo ? (hasVenue ? LOGBOOK.demoDay : LOGBOOK.noVenue) : null,
       };
     });
 

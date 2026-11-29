@@ -48,10 +48,7 @@ function chainRow(row: ChainRow): HTMLElement {
   item.dataset.status = row.status;
   if (row.status === 'now') item.setAttribute('aria-current', 'step');
   item.append(head(row.title, ...(row.stamp ? [stampOf(row.stamp)] : [])));
-  // A step that only repeats the quest's title ("W2 · The Lido ban") adds nothing to the row.
-  if (row.text !== null && !row.text.endsWith(row.title)) {
-    item.append(el('p', 'logbook-note', row.text));
-  }
+  if (row.text !== null) item.append(el('p', 'logbook-note', row.text));
   if (row.note !== null) item.append(el('p', 'logbook-note', row.note));
   return item;
 }

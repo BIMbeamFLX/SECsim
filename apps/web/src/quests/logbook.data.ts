@@ -21,6 +21,8 @@ export const LOGBOOK = {
   back: 'Back to the logbook',
   /** One line per quest and week, and the goal chip of a Demo Day. */
   chip: 'W{n} · {title}',
+  /** Under the current Demo Day: how to get to it and start it. */
+  demoDay: 'Follow the goal chip. P calls the taxi. E at the spot.',
   /** The world has no place for the current Demo Day. */
   noVenue: 'No venue in this world. Settings · Cheats.',
   /** "New game": the save is moved into a backup (BACKUPS_KEPT in saves.data.ts), not deleted. */
