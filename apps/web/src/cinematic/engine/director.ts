@@ -301,6 +301,7 @@ export function createIntro(options: IntroOptions): Intro {
   let riderStaged = false;
   let spaceHeldS: number | null = null;
   let seeked = false;
+  let instructionFrameAt: number | null = null;
   let muted = options.muted ?? false;
   let lastFilter = '';
   let saturationNow = 1;
@@ -548,6 +549,7 @@ export function createIntro(options: IntroOptions): Intro {
   }
 
   function resize(): void {
+    instructionFrameAt = null;
     if (!renderer) return;
     const width = window.innerWidth;
     const height = window.innerHeight;
@@ -1466,7 +1468,13 @@ export function createIntro(options: IntroOptions): Intro {
       }
     }
     if (host && stageRiderS !== null && core.timeS >= stageRiderS) stageRider();
-    present(howtoOpen() ? 0 : dt);
+    // The how-to owns its animated example. Keep the ready scene behind it on the canvas.
+    const instructions = howtoOpen();
+    if (!instructions || seeked || instructionFrameAt !== core.timeS) {
+      present(instructions ? 0 : dt);
+      instructionFrameAt = instructions && core.phase === 'playing' &&
+        sets.get(core.shot.scene)?.status === 'ready' ? core.timeS : null;
+    }
     stepScore(dt);
     ambience?.update(dt);
     requestAnimationFrame(frame);
@@ -1691,6 +1699,7 @@ export function createIntro(options: IntroOptions): Intro {
     window.addEventListener('keyup', onKeyUp, true);
     window.addEventListener('pointerdown', onPointer, true);
     window.addEventListener('resize', resize);
+    overlay.canvas.addEventListener('webglcontextrestored', resize);
     window.addEventListener('blur', releaseSpace);
     document.addEventListener('visibilitychange', onVisibility);
     running = true;
@@ -1705,6 +1714,7 @@ export function createIntro(options: IntroOptions): Intro {
     window.removeEventListener('keyup', onKeyUp, true);
     window.removeEventListener('pointerdown', onPointer, true);
     window.removeEventListener('resize', resize);
+    overlay?.canvas.removeEventListener('webglcontextrestored', resize);
     window.removeEventListener('blur', releaseSpace);
     document.removeEventListener('visibilitychange', onVisibility);
     disposeSets();

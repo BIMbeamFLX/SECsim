@@ -476,7 +476,9 @@ export async function createGame(
   }
   updateEnv();
 
+  let pauseFrameDrawn = false;
   function resize(): void {
+    pauseFrameDrawn = false;
     const width = canvas.clientWidth || window.innerWidth;
     const height = canvas.clientHeight || window.innerHeight;
     renderer.setPixelRatio(
@@ -496,6 +498,7 @@ export async function createGame(
   }
   resize();
   window.addEventListener('resize', resize);
+  canvas.addEventListener('webglcontextrestored', resize);
 
   const footprints = createFootprintIndex(data.buildings);
   const isBlocked = (x: number, z: number): boolean =>
@@ -1189,6 +1192,7 @@ export async function createGame(
     auto ? createAutoQualityState(startScale(), autoConfig) : createAutoQualityState(fixedScale);
   let autoState = freshAutoState();
   function applySceneScale(): void {
+    pauseFrameDrawn = false;
     post.setRenderScale(autoState.scale);
     ctx.renderScale = post.renderScale;
     setDrawingHeightPx(drawingHeightPx(renderer, ctx.renderScale));
@@ -1416,12 +1420,16 @@ export async function createGame(
       // The menu and a how-to card pause the island: the last view stays, keys and time stand still.
       input.consume();
       vehicles.setKeysEnabled(false);
-      post.render(0);
+      if (!pauseFrameDrawn) {
+        post.render(0);
+        pauseFrameDrawn = true;
+      }
       updateRadio(dt);
       requestAnimationFrame(frame);
       return;
     }
 
+    pauseFrameDrawn = false;
     let raw = input.consume();
     if (howtoReplay) {
       // A how-to card closed with play: the E that opened it reaches its game now.
@@ -1790,6 +1798,7 @@ export async function createGame(
       running = false;
       dropPrepared();
       window.removeEventListener('resize', resize);
+      canvas.removeEventListener('webglcontextrestored', resize);
       for (const layer of layers) layer.dispose();
       layers = [];
       post.dispose();

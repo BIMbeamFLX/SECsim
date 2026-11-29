@@ -77,3 +77,9 @@ A six-second, 12-metre camera move along the street started at (1140, 20.05, 983
 At the sardine door the crowd lane crossed a row of front-in scooters. Scooters on pedestrian ways now park lengthwise on the cafe side, outside the mapped walking width. The existing footprint and grade checks still reject unsuitable spaces. The same placement supplies the rendered scooters and their colliders. [Same pedestrian-height view before and after](cafe-parking.jpg).
 
 Three captures 1.8 seconds apart followed a walker coming past the red scooter. A repeat of the 12-metre camera move averaged 64.7 FPS on Intel UHD Auto at 1080p (p95 16.8 ms). A placement regression test checks both the heading and the inner edge of the scooter footprint on a five-metre pedestrian street.
+
+## Phone and instruction overlays
+
+Chrome at 1080p on Intel UHD Auto submitted 236 Three.js render calls during a two-second pause behind the phone. The first intro minigame instruction card submitted 156 during the same interval. After retaining the paused canvas, both intervals registered zero render calls. This counts calls to WebGLRenderer.render, including post-processing passes. It does not measure active-play FPS or power consumption.
+
+Escape opened and closed the phone. During the instruction card the film clock stayed fixed while the diagram advanced. Resizing the viewport with either overlay open redrew the background. Enter dismissed the card, the film clock advanced and the renderer resumed.
