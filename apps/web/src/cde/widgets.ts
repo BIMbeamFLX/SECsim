@@ -5,16 +5,21 @@
  *   place; it lands in the lore file via `submit`. Pass the repo-relative path (REPO_PATH in
  *   sources.ts) and the exact text as the game uses it.
  * - `boardPanel(ref)` / `boardBadge(ref)`: todos, points to discuss and notes about one thing.
- *   Refs: `mission:<n>`, `npc:<id>`, `asset:<path>`, `place:<nr>`, `doc:<path>#<heading>`.
+ *   Refs: story unit refs (`week:<n>`, `obj:<id>`, ...; story.ts), `npc:<id>`, `asset:<path>`,
+ *   `place:<nr>`, `doc:<path>#<heading>`, `canon:<line>`.
  * - `sourceLink(file, line)`: a `path:line` chip that copies itself to the clipboard.
+ * - `voiceMark`, `personChips`, `loadPlaces` + `placeLabel`: one look and one wording for the
+ *   voice state of a line, links to characters, and place names across views.
  *
  * Widgets keep their own state while edited; main re-renders the view after a change once no
  * input inside it has focus.
  */
 import {
-  boardItem, findString, getIndex, pending, submit, type BoardItem, type LoreString,
+  GAME, boardItem, findString, getIndex, pending, submit, type BoardItem, type LoreString,
+  type VoiceFile,
 } from './api';
 import { h } from './dom';
+import { href } from './router';
 
 /** Is there a queued (not yet exported) change that set this string? */
 function isPending(file: string, s: LoreString): boolean {
@@ -67,7 +72,8 @@ export function editable(file: string, s: LoreString): HTMLElement {
       area.readOnly = true;
       error.textContent = '';
       try {
-        await submit({ type: 'string', file, line: s.line, old: s.text, text });
+        const base = getIndex().lore.find((f) => f.file === file)?.hash;
+        await submit({ type: 'string', file, line: s.line, old: s.text, text, base });
         s = findString(file, text) ?? { ...s, text };
         failedText = null;
         done = true;
@@ -182,6 +188,73 @@ export function boardBadge(ref: string): HTMLElement | null {
     class: 'cde-badge cde-badge--count',
     text: String(open),
     title: `${open} open board item${open === 1 ? '' : 's'}`,
+  });
+}
+
+/**
+ * Voice state of a spoken line, the same mark in every view: [VOICED] with the recording's
+ * path as title, or [NO VOICE] with the path where the recording belongs.
+ */
+export function voiceMark(voice: VoiceFile | null, expected: string): HTMLElement {
+  return h('span', {
+    class: voice ? 'cde-badge cde-badge--ok cde-voice' : 'cde-badge cde-badge--warn cde-voice',
+    text: voice ? 'voiced' : 'no voice',
+    title: voice ? `Recorded: ${voice.path}` : `Missing: ${expected}`,
+  });
+}
+
+/**
+ * Links to characters, the same chips in every view. `names` maps id to display name; ids in
+ * `at` stand at the place without speaking (dashed); ids in `named` are named in the texts
+ * without speaking (dashed). Clicks do not reach a row behind.
+ */
+export function personChips(ids: readonly string[], names: ReadonlyMap<string, string>,
+  at: readonly string[] = [], named: readonly string[] = []): HTMLElement | null {
+  const mentioned = named.filter((id) => !at.includes(id));
+  if (!ids.length && !at.length && !mentioned.length) return null;
+  const chip = (id: string, title: string, dashed: boolean) => h('a', {
+    class: dashed ? 'cde-chip cde-chip--at' : 'cde-chip', href: href('npcs', id),
+    text: names.get(id) ?? id, title, onclick: (e: MouseEvent) => e.stopPropagation(),
+  });
+  return h('span', { class: 'cde-chips' },
+    ids.map((id) => chip(id, 'Speaks in it', false)),
+    at.length ? h('span', { class: 'cde-muted', text: 'at this place:' }) : null,
+    at.map((id) => chip(id, 'Stands at this place', true)),
+    mentioned.length ? h('span', { class: 'cde-muted', text: 'named:' }) : null,
+    mentioned.map((id) => chip(id, 'Named in its texts, does not speak', true)));
+}
+
+let placesOnce: Promise<Map<number, string>> | null = null;
+
+/** Place names by nr from the game's world/locations.json; empty when it does not load. */
+export function loadPlaces(): Promise<Map<number, string>> {
+  placesOnce ??= (async () => {
+    try {
+      const res = await fetch(`${GAME}world/locations.json`, { cache: 'no-store' });
+      if (!res.ok) return new Map();
+      const file = (await res.json()) as { locations?: { nr: number; name: string }[] };
+      return new Map((file.locations ?? []).map((l) => [l.nr, l.name]));
+    } catch {
+      return new Map();
+    }
+  })();
+  return placesOnce;
+}
+
+/** '5 Barreirinha Bar Café', or 'place 5' when the name is not known (yet). */
+export function placeLabel(nr: number, places: ReadonlyMap<number, string> | null): string {
+  const name = places?.get(nr);
+  return name ? `${nr} ${name}` : `place ${nr}`;
+}
+
+/** `file:line` link to that line in the lore view (#/lore/file/<path>/<line>). */
+export function loreLink(file: string, line?: number): HTMLElement {
+  const short = file.replace(/^apps\/web\/src\//, '');
+  return h('a', {
+    class: 'cde-source cde-mono', href: href('lore', 'file', ...file.split('/'),
+      ...(line ? [String(line)] : [])),
+    text: line ? `${short}:${line}` : short, title: `Open in Lore: ${file}`,
+    onclick: (e: MouseEvent) => e.stopPropagation(),
   });
 }
 

@@ -49,6 +49,8 @@
  *   .cde-edit           editable lore text (widgets.editable); .cde-edit-wrap, .cde-edit-dot
  *                       pending mark, .cde-edit-area textarea, .cde-edit-error inline error
  *   .cde-source         path:line chip (widgets.sourceLink)
+ *   .cde-chips .cde-chip(--at)   people chips (widgets.personChips)
+ *   .cde-voice          voice mark badge (widgets.voiceMark)
  *   .cde-board .cde-board-list .cde-board-item(--open --done) .cde-board-text .cde-board-form
  *   .cde-error          error panel
  * Motion (cursor blink, scanlines) is off under prefers-reduced-motion.
@@ -130,7 +132,8 @@ body {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  min-width: 900px;
+  /* A 900 px window minus its frame and scrollbar still fits without sideways scroll. */
+  min-width: 820px;
   gap: 6px;
   padding: 6px var(--ui-edge) 0;
 }
@@ -671,6 +674,37 @@ body {
 .cde-source:hover {
   color: var(--ui-text);
   border-color: var(--cde-line);
+}
+
+/* People chips (widgets.personChips). */
+.cde-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+a.cde-chip {
+  padding: 0 6px;
+  font: var(--ui-fs-xs) / 1.6 var(--ui-font-mono);
+  color: var(--ui-text);
+  text-decoration: none;
+  border: 1px solid var(--cde-line);
+}
+
+a.cde-chip:hover {
+  color: var(--ui-orange);
+  border-color: var(--ui-orange);
+}
+
+a.cde-chip--at {
+  color: var(--ui-dim);
+  border-style: dashed;
+}
+
+/* Voice mark (widgets.voiceMark): never wraps inside the brackets. */
+.cde-voice {
+  white-space: nowrap;
 }
 
 .cde-error {

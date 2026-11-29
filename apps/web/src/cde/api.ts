@@ -11,17 +11,20 @@
  * - Hosted (dist/cde, writable false): `submit` queues the change in localStorage and applies
  *   it to the in-memory index (board items, lore strings; doc texts via `fileText`). The
  *   header offers Export (cde-changes.json for `node scripts/cde.ts apply`) and Clear.
+ * - A string change carries `base`, the LoreFile.hash of the index it was made on; `submit`
+ *   fills it in when the caller leaves it out. A second queued edit of one string folds into
+ *   the first.
  * - URLs: `./__cde/...` for the CDE's own data, `GAME + path` for the game's files
  *   (assets/, models/, world*, credits.json, the game page).
  */
 import type {
   AssetFile, BoardItem, CdeIndex, Change, DocInfo, GitInfo, GlbInfo, LoreFile, LoreString,
-  ModuleInfo,
+  MediaFile, MediaIndex, ModuleInfo, VideoFile, VoiceFile,
 } from '../../scripts/cde';
 
 export type {
   AssetFile, BoardItem, CdeIndex, Change, DocInfo, GitInfo, GlbInfo, LoreFile, LoreString,
-  ModuleInfo,
+  MediaFile, MediaIndex, ModuleInfo, VideoFile, VoiceFile,
 };
 
 /** URL prefix of the game's files: the dev server serves them at '/', the build sits in cde/. */
@@ -115,8 +118,21 @@ function applyLocal(target: CdeIndex, change: Change): void {
   }
 }
 
-/** Queue a change; doc edits of one file keep the first base, board edits of one id collapse. */
+/**
+ * Queue a change; doc edits of one file keep the first base, board edits of one id collapse,
+ * and a second edit of a string folds into the first, so the export names the text on disk.
+ */
 function enqueue(change: Change): void {
+  if (change.type === 'string') {
+    const prior = queue.find((c) => c.type === 'string' && c.file === change.file
+      && c.line === change.line && c.text === change.old);
+    if (prior && prior.type === 'string') {
+      queue = change.text === prior.old
+        ? queue.filter((c) => c !== prior)
+        : queue.map((c) => (c === prior ? { ...prior, text: change.text } : c));
+      return;
+    }
+  }
   if (change.type === 'doc') {
     const prior = queue.find((c) => c.type === 'doc' && c.file === change.file);
     if (prior && prior.type === 'doc') {
@@ -133,6 +149,12 @@ function enqueue(change: Change): void {
 /** Apply a change: POST it (local) or queue it (hosted). Throws the server's message. */
 export async function submit(change: Change): Promise<void> {
   const target = getIndex();
+  if (change.type === 'string' && change.base === undefined) {
+    // The file as this index saw it; the server refuses a repeated text against another one.
+    const file = change.file;
+    const base = target.lore.find((f) => f.file === file)?.hash;
+    if (base !== undefined) change = { ...change, base };
+  }
   if (target.writable) {
     const res = await fetch('./__cde/change', {
       method: 'POST',

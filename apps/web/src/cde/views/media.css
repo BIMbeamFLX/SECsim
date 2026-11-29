@@ -1,0 +1,217 @@
+/* Media view: voice-over and video work list. Shared look in cde.css. */
+
+.cde-media-panel {
+  min-width: 0;
+}
+
+/* Wide tables scroll inside their panel, not the page. */
+.cde-media-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.cde-media-consent {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  font-size: var(--ui-fs-xs);
+}
+
+.cde-media-name {
+  white-space: nowrap;
+}
+
+.cde-media-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ui-gap);
+  align-items: start;
+}
+
+@media (width < 1500px) {
+  .cde-media-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.cde-media-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: var(--ui-gap);
+  margin-bottom: var(--ui-gap);
+}
+
+.cde-media-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cde-media-stat__num {
+  font: var(--ui-display-weight) var(--ui-fs-xl) / 1.1 var(--ui-font-display);
+  letter-spacing: var(--ui-display-tracking);
+}
+
+.cde-media-rule {
+  margin: 0 0 var(--ui-gap);
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-xs);
+  overflow-wrap: anywhere;
+}
+
+.cde-media-export {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cde-media-num {
+  text-align: right !important;
+}
+
+.cde-media-click {
+  cursor: pointer;
+}
+
+.cde-media-cov {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.cde-media-bar {
+  display: inline-block;
+  width: 80px;
+  height: 7px;
+  background: var(--ui-raised);
+  border: 1px solid var(--cde-line);
+}
+
+.cde-media-bar__fill {
+  display: block;
+  height: 100%;
+  background: var(--ui-copper);
+}
+
+.cde-media-bar__fill.is-full {
+  background: var(--ui-phosphor);
+}
+
+.cde-media-path {
+  overflow-wrap: anywhere;
+  font-size: var(--ui-fs-xs);
+}
+
+/* Breaks only at the <wbr> after each '/'. */
+.cde-media-path--slash {
+  flex-basis: 100%;
+  overflow-wrap: normal;
+}
+
+.cde-media-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-width: 200px;
+}
+
+.cde-media-audio {
+  height: 28px;
+  max-width: 260px;
+}
+
+.cde-media-video {
+  display: block;
+  width: 240px;
+  max-width: 100%;
+  background: var(--cde-bg);
+  border: 1px solid var(--cde-line);
+}
+
+.cde-media-videos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-gap);
+}
+
+.cde-media-fig {
+  margin: 0;
+}
+
+.cde-media-units {
+  display: flex;
+  flex-direction: column;
+  max-width: 220px;
+}
+
+.cde-media-units a {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cde-media-text {
+  min-width: 260px;
+}
+
+/* The source chip sits under the text, flush left. */
+.cde-media-text .cde-source {
+  margin-top: 2px;
+  padding-left: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* Narrow screens: the line table fits without sideways scroll. */
+@media (width < 1100px) {
+  .cde-media-text {
+    min-width: 200px;
+  }
+
+  .cde-media-units {
+    max-width: 140px;
+  }
+
+  .cde-media-audio {
+    max-width: 200px;
+  }
+}
+
+.cde-media-unitsel {
+  max-width: 280px;
+}
+
+.cde-media-h {
+  margin: 0 !important;
+}
+
+.cde-media-ideas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cde-media-ideas li {
+  padding: 3px 0;
+  border-bottom: 1px solid rgb(244 236 219 / 10%);
+}
+
+/* Video tables of all groups share one column grid. */
+.cde-media-vtable {
+  table-layout: fixed;
+  min-width: 640px;
+}
+
+.cde-media-vtable th:nth-child(1) {
+  width: 28%;
+}
+
+.cde-media-vtable th:nth-child(2) {
+  width: 36%;
+}
+
+.cde-media-vtable td {
+  overflow-wrap: anywhere;
+}

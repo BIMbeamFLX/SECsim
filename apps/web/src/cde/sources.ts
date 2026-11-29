@@ -84,8 +84,11 @@ export function loadGame(): Promise<Game> {
   return game;
 }
 
-/** Where a named character comes from: an NPC def, a roster file, a story file. */
-export type PersonSource = 'npc' | 'roster' | 'story';
+/**
+ * Where a named character comes from: an NPC def, a roster file, a story file, or only a row of
+ * people.data.ts (a named character without a model or def).
+ */
+export type PersonSource = 'npc' | 'roster' | 'story' | 'listed';
 
 /** A named character of the game. */
 export interface Person {
@@ -93,7 +96,7 @@ export interface Person {
   name: string;
   /** The model file in the index, or null when the asset folder lacks it. */
   model: AssetFile | null;
-  /** Path below the asset base: the NPC's model, else the roster or story file. */
+  /** Path below the asset base: the NPC's model, else the roster or story file; '' for none. */
   modelPath: string;
   def: NpcDef | null;
   source: PersonSource[];
@@ -104,8 +107,9 @@ const ROSTER_DIR = 'assets/models/roster/';
 const STORY_DIR = 'models/story/';
 
 /**
- * Named characters: NPCS and MAPSKY_NPC, every roster GLB (not builder*), every story GLB,
- * united by id. An NPC whose own model file is missing falls back to its roster/story file.
+ * Named characters: NPCS and MAPSKY_NPC, every roster GLB (not builder*), every story GLB and
+ * every row of PEOPLE, united by id. An NPC whose own model file is missing falls back to its
+ * roster/story file; a PEOPLE row with neither is 'listed' with no model.
  */
 export function people(game: Game, index: CdeIndex): Person[] {
   const byPath = new Map(index.assets.map((a) => [a.path, a]));
@@ -139,5 +143,6 @@ export function people(game: Game, index: CdeIndex): Person[] {
     if (dir === ROSTER_DIR && !base.startsWith('builder')) add(base, 'roster', asset.path, null);
     else if (dir === STORY_DIR) add(base, 'story', asset.path, null);
   }
+  for (const id of Object.keys(PEOPLE)) if (!found.has(id)) add(id, 'listed', '', null);
   return [...found.values()].sort((a, b) => a.name.localeCompare(b.name));
 }

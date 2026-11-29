@@ -1,0 +1,310 @@
+/* CDE view 'missions': story timeline with code and idea lanes. Shared classes in cde.css. */
+
+.cde-mis-rule {
+  margin: 0 0 2px;
+  font: 600 var(--ui-fs-m) / 1.5 var(--ui-font-mono);
+  color: var(--ui-paper);
+}
+
+.cde-mis-intro,
+.cde-mis-stats {
+  margin: 0 0 4px;
+  font-size: var(--ui-fs-s);
+}
+
+.cde-mis-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 6px 0;
+  background: var(--ui-panel-solid);
+  border-bottom: 1px solid var(--cde-line);
+}
+
+.cde-mis-toolbar input[type='search'] {
+  min-width: 180px;
+}
+
+.cde-mis-check {
+  font-size: var(--ui-fs-s);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cde-mis-check input {
+  accent-color: var(--ui-orange);
+}
+
+.cde-mis-group {
+  margin: 14px 0 6px;
+}
+
+.cde-mis-group__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--cde-line);
+  font-size: var(--ui-fs-s);
+}
+
+.cde-mis-group__name {
+  margin: 0;
+  color: var(--ui-orange);
+}
+
+.cde-mis-group__n {
+  padding-right: 4px;
+  margin-left: auto;
+}
+
+.cde-mis-lanes {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(220px, 2fr);
+  gap: var(--ui-edge);
+  margin-top: 6px;
+}
+
+.cde-mis-lane {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cde-mis-lane--ideas {
+  padding-left: var(--ui-gap);
+  border-left: 1px dashed var(--cde-line);
+}
+
+.cde-mis-lane__title {
+  font: 600 var(--ui-fs-xs) / 1.5 var(--ui-font-mono);
+  letter-spacing: 0.06em;
+  color: var(--ui-copper);
+}
+
+/* Unit card */
+.cde-mis-unit {
+  padding: 6px 10px;
+  scroll-margin-top: 52px;
+}
+
+.cde-mis-unit.is-route {
+  border-color: var(--ui-orange);
+}
+
+.cde-mis-unit__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  min-width: 0;
+}
+
+.cde-mis-unit__toggle {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  color: var(--ui-text);
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  font: 600 var(--ui-fs-m) / 1.4 var(--ui-font);
+}
+
+.cde-mis-unit__toggle:hover .cde-mis-unit__title {
+  color: var(--ui-orange);
+}
+
+.cde-mis-unit__toggle:focus-visible {
+  outline: 1px solid var(--cde-focus);
+}
+
+.cde-mis-unit a.cde-mis-ref {
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-xs);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 45%;
+  text-decoration: none;
+}
+
+.cde-mis-unit a.cde-mis-ref:hover {
+  color: var(--ui-orange);
+}
+
+.cde-mis-unit__meta {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 10px;
+  font-size: var(--ui-fs-xs);
+}
+
+.cde-mis-place {
+  color: var(--ui-link);
+}
+
+.cde-mis-counts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  color: var(--ui-dim);
+}
+
+.cde-mis-voice {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cde-mis-voice__bar {
+  display: inline-block;
+  width: 48px;
+  height: 5px;
+  background: var(--ui-raised);
+  border: 1px solid var(--cde-line);
+}
+
+.cde-mis-voice__fill {
+  display: block;
+  height: 100%;
+  background: var(--ui-phosphor);
+}
+
+/* Expanded body: the screenplay */
+.cde-mis-body {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgb(244 236 219 / 10%);
+}
+
+.cde-mis-body h4 {
+  margin: 10px 0 4px;
+  font: 600 var(--ui-fs-xs) / 1.5 var(--ui-font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ui-copper);
+}
+
+.cde-mis-summary {
+  margin: 0 0 6px;
+}
+
+.cde-mis-script {
+  display: grid;
+  grid-template-columns: minmax(70px, max-content) minmax(0, 1fr) max-content;
+  gap: 4px 12px;
+  align-items: baseline;
+  max-width: 100ch;
+}
+
+.cde-mis-line {
+  display: contents;
+}
+
+.cde-mis-speaker {
+  font: 600 var(--ui-fs-xs) / 1.6 var(--ui-font-mono);
+  letter-spacing: 0.06em;
+  color: var(--ui-copper);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.cde-mis-line--caption .cde-mis-speaker {
+  color: var(--ui-dim);
+}
+
+.cde-mis-line--caption .cde-mis-text {
+  font-style: italic;
+  color: var(--ui-dim);
+}
+
+.cde-mis-fixed {
+  white-space: pre-wrap;
+  cursor: help;
+}
+
+.cde-mis-videos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-gap);
+}
+
+.cde-mis-videos figure {
+  margin: 0;
+}
+
+.cde-mis-videos video {
+  display: block;
+  width: 320px;
+  max-width: 100%;
+  background: var(--cde-bg);
+}
+
+.cde-mis-tests {
+  margin: 0;
+  padding-left: 1.2em;
+  font-size: var(--ui-fs-xs);
+  columns: 2 220px;
+}
+
+/* Idea lane */
+.cde-mis-ideas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cde-mis-idea {
+  padding: 3px 0;
+  border-bottom: 1px solid rgb(244 236 219 / 8%);
+  font-size: var(--ui-fs-s);
+}
+
+.cde-mis-idea__head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.cde-mis-idea a.cde-mis-idea__link {
+  flex: 1;
+  min-width: 0;
+  color: var(--ui-text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.cde-mis-idea a.cde-mis-idea__link:hover {
+  color: var(--ui-orange);
+}
+
+.cde-mis-rate {
+  margin: 4px 0 4px 10px;
+  padding-left: 8px;
+  border-left: 2px solid var(--ui-orange);
+}
+
+.cde-mis-rate .cde-board-form {
+  flex-wrap: wrap;
+}
+
+@media (width < 760px) {
+  .cde-mis-lanes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cde-mis-lane--ideas {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
