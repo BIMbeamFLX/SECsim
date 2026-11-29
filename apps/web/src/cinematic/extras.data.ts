@@ -7,9 +7,11 @@
 export const EXTRAS = {
   /**
    * The greys of the extras, sRGB. Close together so a crowd stays one style, apart enough
-   * that neighbours in a row read as two people. Each figure takes one by its key.
+   * that neighbours in a row read as two people. Each figure takes one by its key. A step
+   * darker than the cabin walls and headrests, and a touch cool, so the warm light of the
+   * baggage hall does not turn them taupe against its walls.
    */
-  greys: [0x8e8e8c, 0x9e9e9c, 0x7f7f7d],
+  greys: [0x7c7e84, 0x878990, 0x707278],
   /** Matte: no sheen on cloth or skin. */
   roughness: 0.9,
   metalness: 0,
