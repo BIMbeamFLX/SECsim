@@ -310,7 +310,7 @@ export function createCoach(container: HTMLElement): Coach {
   return {
     show(model): void {
       if (!model) {
-        if (byeS <= 0) panel.hidden = true;
+        if (byeS <= 0 && !panel.hidden) panel.hidden = true;
         key = '';
         shown = byeS > 0 ? shown : null;
         return;
@@ -325,7 +325,7 @@ export function createCoach(container: HTMLElement): Coach {
         panel.classList.add('is-bump');
       }
       shown = model.text;
-      panel.hidden = false;
+      if (panel.hidden) panel.hidden = false;
     },
     farewell(text): void {
       panel.replaceChildren();

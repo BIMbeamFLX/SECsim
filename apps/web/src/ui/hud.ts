@@ -213,6 +213,10 @@ export function statsLine(state: Pick<HudState, 'fps' | 'y' | 'seaLevel' | 'spee
   return `${Math.round(state.fps)} FPS · ${altitude} m · ${state.speed.toFixed(1)} m/s`;
 }
 
+function updateText(node: Element, text: string): void {
+  if (node.textContent !== text) node.textContent = text;
+}
+
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   className: string,
@@ -392,9 +396,9 @@ export function createHud(
       const chip = goalChip(state, nearest);
       goal.hidden = chip === null || now < quietUntil;
       if (chip) {
-        goalLabel.textContent = chip.label;
-        goalText.textContent = chip.text;
-        goalDistance.textContent = chip.distance ?? '';
+        updateText(goalLabel, chip.label);
+        updateText(goalText, chip.text);
+        updateText(goalDistance, chip.distance ?? '');
         goalNext.hidden = chip.next === null;
         if (chip.next !== null) {
           if (chip.nextKind !== shownNextKind) {
@@ -402,15 +406,15 @@ export function createHud(
             goalNext.replaceChildren(icon(manoeuvreIcon(chip.nextKind), { size: 's', lead: true }),
               el('span', ''));
           }
-          (goalNext.lastElementChild as HTMLElement).textContent = chip.next;
+          updateText(goalNext.lastElementChild!, chip.next);
         }
         const degrees =
           chip.target && state.heading ? needleDeg(state, chip.target, state.heading) : 0;
         needle.style.transform = `rotate(${degrees.toFixed(1)}deg)`;
       }
       speed.hidden = !riding;
-      if (riding) speedValue.textContent = String(Math.round(state.vehicleKmh as number));
-      if (statsShown) statsText.textContent = statsLine(state);
+      if (riding) updateText(speedValue, String(Math.round(state.vehicleKmh as number)));
+      if (statsShown) updateText(statsText, statsLine(state));
     },
     toggleCredits(open?: boolean): void {
       if (open === undefined) menu.dispatch({ type: 'credits' });
