@@ -1482,3 +1482,13 @@ At fixed Low scale 1, GPU timer queries compared the previous flat room with the
 The residential facade shader uses its filtered opening coverage to skip the interior when the opening occupies none of the pixel. Recessed shutter slats and individual panes now perturb the lighting normal in proportion to their visible coverage.
 
 On Intel UHD, alternating the original and revised materials at fixed Low scale 1 reduced median main-building GPU draw time from 9.01 to 8.45 ms at the cafe and from 12.02 to 11.43 ms on the street (127 original and 130 revised frames per view). Direct scene comparisons at 1577 × 887 showed zero pixels with a rounded luminance difference on Low. On High, 11,870 pixels at the cafe and 17,165 on the street changed, all by less than eight luminance levels out of 255. Both tiers rendered without a shader or page error.
+
+### Repeated rides and offshore approach
+
+On build 60c3c39, Chrome on Intel UHD Auto at 1920 × 1080 rode the four routes twice in a single session, repeating the routes in reverse order. Each ride covered 144–155 m. The promenade averaged 71.0 and 70.5 FPS, the centre 77.1 and 74.2, Arriaga 73.0 and 72.8, and the evening promenade 71.4 and 72.6. Seven rides had p95 intervals of 14.0–14.1 ms. The second daytime promenade ride had a 20.7 ms p95.
+
+The same session then followed the coast from deck height towards São Tiago. The four ten-second legs averaged 71.8, 66.7, 69.7 and 73.3 FPS. On the second leg from (535, 1665) to (845, 1470), 105 of 667 intervals exceeded 16.7 ms. That leg is the clearest remaining pacing issue in this run.
+
+### Shopfront roller shades after dark
+
+The [paired street crops at 21:00](shopfront-evening-shade.jpg) show the same windows with the previous and revised interior emission. The fabric now takes diffuse light across the covered part of the glass. In a simultaneous-state Low shader comparison the street view changed in 7,498 pixels of rounded luminance. The control view of the Barreirinha cafe was identical in RGB. Both views rendered without a shader or page error.

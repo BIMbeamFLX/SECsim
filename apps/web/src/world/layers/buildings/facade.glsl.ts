@@ -603,12 +603,15 @@ void secWall(float along, float y, vec2 fw) {
       float transom = secSpan(pg.y, hi.y - 0.55, hi.y - 0.50, fw.y) * detail;
       sash = max(sash, transom);
       float shade = smoothstep(hi.y - 0.35 - 0.4 * wr, hi.y - 0.30 - 0.4 * wr, pg.y);
-      vec3 backing = mix(room * 0.22, vec3(0.23, 0.21, 0.16), shade * detail);
+      shade *= detail;
+      vec3 fabric = vec3(0.23, 0.21, 0.16);
+      vec3 backing = mix(room * 0.22, fabric, shade);
       col = mix(col, mix(backing, metal, sash), gl);
       col = mix(col, wall * 0.6, open * (1.0 - inG));
       glass = gl * (1.0 - sash);
       smooth_ = gl;
-      emissive += room * vec3(1.0, 0.9, 0.75) * step(wr, uLit * 2.0) * gl * (1.0 - sash) * 0.4;
+      vec3 glow = mix(room, fabric * 0.45, shade);
+      emissive += glow * vec3(1.0, 0.9, 0.75) * step(wr, uLit * 2.0) * gl * (1.0 - sash) * 0.4;
       sunOcc = mix(sunOcc, secSunThrough(pg, lo, hi, depth, fw), gl * detail);
     } else if (loggia) {
       vec2 lo = vec2(-0.5 * bw + 0.14, 0.02);
