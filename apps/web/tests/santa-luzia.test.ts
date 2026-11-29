@@ -6,7 +6,9 @@ import { createPhysicsWorld, initRapier } from '../src/physics/world';
 import { bankCuts, cutChannel } from '../src/world/channel-cut';
 import type { Road } from '../src/world/format';
 import { loadSantaLuzia } from '../src/world/santa-luzia';
-import { makeGrid } from './helpers';
+import { gridFromWorld, heightAt } from '../src/world/heightfield';
+import { loadWorld } from '../src/world/load';
+import { dirFetch, REAL_WORLD_DIR } from './helpers';
 
 it('cuts a vertical terrain skirt without leaving a curtain across the stream', () => {
   const mesh = new BufferGeometry();
@@ -49,9 +51,13 @@ it('keeps a walkable bridge and a separate streambed at both mapped crossings', 
       points: [[744.73,847.37],[750.97,843.13],[754.81,840.35]] },
   ];
   try {
-    const grid = makeGrid(601, 501, 8, 8, (_x, z) => 27.67 - .035 * (z-784));
+    const world = await loadWorld('real:/', dirFetch(REAL_WORLD_DIR, 'real:/'));
+    const grid = gridFromWorld(world);
     const reach = await loadSantaLuzia({ roads }, grid, './');
     expect(reach).toBeTruthy();
+    // Cross the pavement from the carriageway to the wall at its former deepest dip.
+    const crossfall = heightAt(grid, 728.5, 831.5) - heightAt(grid, 731.2, 828.7);
+    expect(Math.abs(crossfall)).toBeLessThan(0.15);
     const bankMaterials = new Set<string>();
     gltf.scene.traverseVisible(node => {
       if (node instanceof Mesh) bankMaterials.add(node.material.name);
@@ -105,7 +111,8 @@ it('keeps a walkable bridge and a separate streambed at both mapped crossings', 
     try {
       for (const [x,z] of [[718.535,800.914], [749.792,843.93]]) {
         const deck = physics.groundBelow(x,z);
-        const bed = physics.groundBelow(x,z,deck-3);
+        // Start the downward ray below the bridge, clear of its underside.
+        const bed = physics.groundBelow(x, z, deck - 3, { reachM: 0 });
         expect(deck-bed).toBeGreaterThan(3.5);
         expect(deck-bed).toBeLessThan(5);
       }

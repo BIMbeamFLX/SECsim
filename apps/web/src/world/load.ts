@@ -411,6 +411,11 @@ export async function loadWorld(
     for (const [index, centimetres, percent] of avenidaSurvey) {
       heights[index] += (centimetres / 100 - heights[index]) * (percent / 100);
     }
+    // Four samples between Nau Sem Rumo and Bettencourt include the bed in the street grade.
+    // Bring them up to the modelled bank paving before the river mesh cuts its separate channel.
+    for (const [index, grade] of [[278622, 26.7], [279209, 26.5], [279797, 26.2], [280385, 25.9]]) {
+      heights[index] = Math.max(heights[index], grade);
+    }
     meta.sources.push({
       name: 'Madeira terrain model (2 m)',
       attribution: 'Direção Regional do Ordenamento do Território da Madeira',
