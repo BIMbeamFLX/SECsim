@@ -26,9 +26,11 @@ import { passengers } from '../src/cinematic/scenes/cabin/layout';
 import {
   buildPassengers,
   faceFigureOf,
+  regionTints,
   SEAT_FIGURES,
 } from '../src/cinematic/scenes/cabin/people';
 import { LINES } from '../src/cinematic/script/lines';
+import type { FigureManifest } from '../src/world/layers/crowd/library';
 
 /** A textured, cut-out figure stand-in: one quad, like a cast file's atlas mesh. */
 function texturedFigure(): { root: Group; mesh: Mesh; texture: Texture; material: Standard } {
@@ -136,6 +138,15 @@ describe('intro grey extras', () => {
     expect(f.mesh.material).toBe(f.material);
     expect(dressExtra(f.root, 'tourist')).toBe(true);
     expect(f.mesh.material).not.toBe(f.material);
+  });
+
+  it('tints a grey crowd figure in its grey, its hair and shoes a step darker', () => {
+    const grey = greyRgb(EXTRAS.greys[0]);
+    // A grey extra ignores the figure's palettes: no manifest needed.
+    const [fixed, top, bottom, skin] = regionTints({} as FigureManifest, 7, grey);
+    for (const region of [top, bottom, skin]) expect(region).toEqual(grey);
+    expect(fixed).toEqual(grey.map((v) => v * EXTRAS.fixedShade));
+    expect(EXTRAS.fixedShade).toBeLessThan(1);
   });
 
   it('paints every seated passenger in one of the greys, unless the seat speaks', () => {

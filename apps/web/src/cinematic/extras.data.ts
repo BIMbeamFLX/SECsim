@@ -12,6 +12,12 @@ export const EXTRAS = {
    * baggage hall does not turn them taupe against its walls.
    */
   greys: [0x7c7e84, 0x878990, 0x707278],
+  /**
+   * Linear factor on the grey for the untinted part of a cabin crowd figure (the 'fixed' region
+   * of crowd/library.ts: hair, shoes, eyes). Its hair is faceted geometry, not cut-out cards;
+   * in the body's grey it read as crumpled foil, a darker grey reads as hair.
+   */
+  fixedShade: 0.45,
   /** Matte: no sheen on cloth or skin. */
   roughness: 0.9,
   metalness: 0,
