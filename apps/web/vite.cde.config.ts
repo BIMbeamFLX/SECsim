@@ -4,12 +4,13 @@
  * dist/cde/ next to the game build. CDE_PUBLIC points at another asset folder (e.g. the main
  * checkout's public/ from a worktree without the git-ignored assets).
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join, resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import {
-  applyChange, buildIndex, defaultOptions, isLoreFile, type CdeIndex, type Change,
+  applyChange, buildIndex, defaultOptions, isLoreFile, normalizePath, repoFile, storyOf,
+  storyServer, type CdeIndex, type Change,
 } from './scripts/cde';
 import { rapierWasmFile } from './scripts/rapier-wasm';
 
@@ -20,9 +21,18 @@ const CACHE_MS = 2000;
 /** A file the CDE wrote within this time triggers no page reload, milliseconds. */
 const QUIET_MS = 5000;
 
-/** Is `path` a safe repo-relative path (no '..', not absolute, forward slashes)? */
-function safePath(path: string): boolean {
-  return path.length > 0 && !path.split('/').includes('..') && !/^[\\/]|^[A-Za-z]:|\\/.test(path);
+/** Largest change body the server reads, bytes. */
+const MAX_BODY = 2 << 20;
+
+const MEDIA_TYPES: Record<string, string> = {
+  ogg: 'audio/ogg', opus: 'audio/ogg', mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4',
+  webm: 'video/webm', mp4: 'video/mp4', mov: 'video/quicktime',
+};
+
+/** Content type of a media file by its extension. */
+function mediaType(path: string): string {
+  return MEDIA_TYPES[path.slice(path.lastIndexOf('.') + 1).toLowerCase()]
+    ?? 'application/octet-stream';
 }
 
 /** Send a JSON body with a status. */
@@ -33,24 +43,49 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.end(JSON.stringify(body));
 }
 
-/** The whole request body as text. */
-function readBody(req: IncomingMessage): Promise<string> {
+/** A change POST: JSON, and from this server's own origin when the browser names one. */
+function isOwnPost(req: IncomingMessage): boolean {
+  const type = (req.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase();
+  if (type !== 'application/json') return false;
+  const origin = req.headers.origin;
+  if (origin === undefined) return true;
+  try {
+    const url = new URL(origin);
+    return /^https?:$/.test(url.protocol) && url.host === req.headers.host;
+  } catch {
+    return false;
+  }
+}
+
+/** The whole request body as text; null when it is larger than `limit` bytes. */
+function readBody(req: IncomingMessage, limit: number): Promise<string | null> {
   return new Promise((done, fail) => {
-    let text = '';
-    req.setEncoding('utf8');
-    req.on('data', (chunk: string) => (text += chunk));
-    req.on('end', () => done(text));
+    const chunks: Buffer[] = [];
+    let size = 0;
+    req.on('data', (chunk: Buffer) => {
+      size += chunk.length;
+      if (size <= limit) chunks.push(chunk);
+    });
+    req.on('end', () => done(size > limit ? null : Buffer.concat(chunks).toString('utf8')));
     req.on('error', fail);
   });
 }
 
-/** Dev endpoints and build output of the CDE: index.json, file/<path>, change. */
+/** Dev endpoints and build output of the CDE: index.json, story.json, file/<path>, change. */
 function cdePlugin(): Plugin {
   let repo = '';
   let publicDir = '';
   let cache: { at: number; index: CdeIndex } | null = null;
   /** Files the CDE wrote, by absolute path with forward slashes, and when. */
   const written = new Map<string, number>();
+
+  /** Absolute path of a repo media file (media.other, not public) of the index, else null. */
+  const repoMedia = (built: CdeIndex, asked: string): string | null => {
+    const file = normalizePath(asked);
+    const listed = file !== null && file === asked
+      && built.media.other.some((m) => m.where !== 'public' && m.path === file);
+    return listed ? repoFile(repo, file) : null;
+  };
 
   const index = (writable: boolean): CdeIndex =>
     buildIndex({ ...defaultOptions(), repo, publicDir, writable });
@@ -83,21 +118,38 @@ function cdePlugin(): Plugin {
             if (req.method === 'GET' && rest === 'index.json') {
               return sendJson(res, 200, cachedIndex());
             }
+            if (req.method === 'GET' && rest === 'story.json') {
+              return sendJson(res, 200, await storyOf(cachedIndex(), server));
+            }
             if (req.method === 'GET' && rest.startsWith('file/')) {
-              const file = rest.slice('file/'.length);
-              const listed = cachedIndex().docs.some((d) => d.path === file) || isLoreFile(file);
-              const full = join(repo, file);
-              if (!safePath(file) || !listed || !existsSync(full)) {
-                return sendJson(res, 404, { error: `Not served: ${file}` });
-              }
+              const asked = rest.slice('file/'.length);
+              const file = normalizePath(asked);
+              const listed = file !== null && file === asked
+                && (cachedIndex().docs.some((d) => d.path === file) || isLoreFile(file));
+              const full = listed ? repoFile(repo, file) : null;
+              if (!full) return sendJson(res, 404, { error: `Not served: ${asked}` });
               res.setHeader('Content-Type', 'text/plain; charset=utf-8');
               res.setHeader('Cache-Control', 'no-store');
               return res.end(readFileSync(full, 'utf8'));
             }
+            if (req.method === 'GET' && rest.startsWith('media/')) {
+              const asked = rest.slice('media/'.length);
+              const full = repoMedia(cachedIndex(), asked);
+              if (!full) return sendJson(res, 404, { error: `Not served: ${asked}` });
+              res.setHeader('Content-Type', mediaType(asked));
+              res.setHeader('Cache-Control', 'no-store');
+              return res.end(readFileSync(full));
+            }
             if (req.method === 'POST' && rest === 'change') {
+              if (!isOwnPost(req)) {
+                req.resume();
+                return sendJson(res, 403, { error: 'Change refused: JSON from this page only' });
+              }
               let change: Change;
               try {
-                change = JSON.parse(await readBody(req)) as Change;
+                const body = await readBody(req, MAX_BODY);
+                if (body === null) return sendJson(res, 413, { error: 'Change body over 2 MB' });
+                change = JSON.parse(body) as Change;
               } catch {
                 return sendJson(res, 400, { error: 'Body is not JSON' });
               }
@@ -122,19 +174,34 @@ function cdePlugin(): Plugin {
       const at = written.get(file.replace(/\\/g, '/'));
       if (at !== undefined && Date.now() - at < QUIET_MS) return [];
     },
-    generateBundle(_options, bundle) {
+    async generateBundle(_options, bundle) {
       const page = bundle['cde.html'];
       if (page && page.type === 'asset') {
         delete bundle['cde.html'];
         this.emitFile({ type: 'asset', fileName: 'index.html', source: page.source });
       }
       const built = index(false);
-      this.emitFile({ type: 'asset', fileName: '__cde/index.json', source: JSON.stringify(built) });
+      const json = JSON.stringify(built);
+      this.emitFile({ type: 'asset', fileName: '__cde/index.json', source: json });
+      const loader = await storyServer(resolve(repo, 'apps/web'));
+      try {
+        const story = JSON.stringify(await storyOf(built, loader));
+        this.emitFile({ type: 'asset', fileName: '__cde/story.json', source: story });
+      } finally {
+        await loader.close();
+      }
       for (const doc of built.docs) {
         this.emitFile({
           type: 'asset',
           fileName: `__cde/file/${doc.path}`,
           source: readFileSync(join(repo, doc.path), 'utf8'),
+        });
+      }
+      for (const m of built.media.other) {
+        const full = repoMedia(built, m.path);
+        if (!full) continue;
+        this.emitFile({
+          type: 'asset', fileName: `__cde/media/${m.path}`, source: readFileSync(full),
         });
       }
     },
