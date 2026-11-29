@@ -969,3 +969,11 @@ Production build at `b6a59fe`, Chrome, 1920 × 1080, RTX 4080 Laptop. Each row c
 Only the evening Auto ride met the 16.7 ms budget at p95. Median GPU utilization was 28–43% across the measured windows. At the same median clock of 2670 MHz, the High rides still varied from 54.5 to 65.2 FPS. Clock speed alone does not explain the route differences. The runs include traffic and streaming and do not isolate the basalt batching change.
 
 The JSON ride report exposes `startEpochMs` and `endEpochMs` for the first and last measured animation frames. Matching the 500 ms GPU samples to these timestamps excludes loading, warm-up and screenshot capture. Each accepted ride contained 23 or 24 GPU samples.
+
+## Arriaga render costs after the rider update
+
+Chrome ran build `652bcf8` at 1920 × 1080, native High, on the RTX 4080 Laptop GPU. A twelve-second drive covered 157.5 m. WebGL elapsed-time queries sampled every ninth frame for fifteen seconds, including three seconds at the end of the ride. The world pass took 11.37 ms median and 23.64 ms p95 on the GPU across 95 samples. Its renderer call took 12.2 ms median and 13.8 ms p95 on the CPU. CPU and GPU times overlap. The final grading pass took 0.06 ms median on the GPU and each bloom pass took at most 0.02 ms median.
+
+A separate drive counted main-camera submissions across 53 sampled frames. Vegetation averaged 79 draws and 388,358 triangles per frame, followed by buildings at 177,715 triangles and the hillside backdrop at 126,579. A third drive split vegetation by model. The adult Canary palm averaged 141,772 triangles across its three levels, including 40,352 at its coarsest mesh level. The young palm added 54,885 across its two nearest levels alone.
+
+These counts identify the Canary palm as a candidate for a controlled geometry or visibility comparison. They measure submitted triangles. Per-species GPU cost and the impact on palm silhouettes and shadows require a separate comparison.
