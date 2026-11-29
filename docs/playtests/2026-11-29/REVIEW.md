@@ -1158,3 +1158,9 @@ Chrome, RTX 4080 Laptop GPU (D3D11), native 3787 × 1921, High, pixel ratio and 
 | centre | 133.6 / 140.3 | 13.9 / 7.1 | 13.9 | 145.2 | 1.85 |
 | arriaga | 119.3 / 132.7 | 13.9 / 13.9 | 14.0 | 157.3 | 1.22 |
 | evening | 139.0 / 119.8 | 7.1 / 13.9 | 14.0 | 142.0 | 1.76 |
+
+## Canary palm bark across mesh detail levels
+
+On the promenade the medium-detail adult trunk stretched a narrow strip of its bark photo vertically. The plant builder now maps the full tile between each pair of trunk rings and mirrors alternate courses. This changes UVs on the adult and young Canary palms. The meshes still contain 7394 / 2736 / 832 and 7322 / 2720 / 820 triangles respectively. All six rebuilt GLBs include the existing copyright credit. The regression checks the vertical UV span of every trunk triangle at each level.
+
+[Same promenade palm before and after, medium mesh held at close range](canary-palm-bark.jpg). The camera was 3.6 m horizontally from the trunk at (510.44, 1126.72). A separate ride using normal detail selection covered 128.3 m at 1920 × 1080 High, averaging 143.8 FPS with a 7.0 ms p95 browser frame interval.

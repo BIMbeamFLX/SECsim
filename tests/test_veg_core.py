@@ -159,6 +159,9 @@ def test_trunk_reaches_below_ground_and_keeps_uvs_inside_its_rectangle():
         assert soup.pos[:, 2].max() == pytest.approx(6.0, abs=1e-4)
         assert soup.uv.min() >= rect.x / core.ATLAS_PX
         assert soup.uv.max() <= (rect.x + rect.w) / core.ATLAS_PX
+        # Every side triangle must span the bark tile vertically, including coarse levels.
+        v_spans = np.ptp(soup.uv[:, 1].reshape(-1, 3), axis=1)
+        np.testing.assert_allclose(v_spans, (rect.h - 1) / core.ATLAS_PX)
     assert core.trunk_soup(trunk, rect, 0).triangles > core.trunk_soup(trunk, rect, 2).triangles
 
 
