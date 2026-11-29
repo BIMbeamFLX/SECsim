@@ -1377,3 +1377,7 @@ The [matched approach and berth views](ferry-upper-deck.jpg) show the glazed whe
 ## Passenger ferry after dusk
 
 From quay height at 22:00, [the same berthed ferry before and after](ferry-cabins-at-night.jpg) shows warm groups of passenger windows and a dimmer wheelhouse. The daylight cycle controls the window emission. The complete boat remains one mesh with 2,326 triangles. A ten-second nighttime replay of the harbour turn at native 1080p High on an RTX 4080 Laptop GPU averaged 128.8 FPS with a maximum 9.0 ms browser frame interval.
+
+## Visiting cruise liner after dusk
+
+The [22:00 quayside comparison](liner-cabins-at-night.jpg) shows the liner's lit passenger decks against Funchal. The existing albedo maps distinguish the blue glazing from the white hull. The bridge, portholes, promenade and cabin rows use different light levels driven by the daylight cycle. A second browser check beyond 290 m on Low confirmed that LOD1 was active and shared the five window materials with LOD0. A ten-second night approach replay at native 1080p High on the RTX 4080 Laptop GPU averaged 129.3 FPS, with a maximum frame interval of 8.8 ms.

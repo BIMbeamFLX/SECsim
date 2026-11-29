@@ -129,7 +129,35 @@ function track(points: number[][]) {
   return new CatmullRomCurve3(points.map(([x,z])=>new Vector3(x,0,z)),false,'centripetal');
 }
 
-function cruiseLiner(asset: PropAsset): LOD {
+function cruiseLiner(asset: PropAsset, cabinLights: { value: number }): LOD {
+  // The packed asset shares each named material between its two levels of detail.
+  const brightness: Record<string, number> = {
+    'Bridge front windows in white frame': 0.045,
+    'White hull with portholes': 0.18,
+    'Promenade glazing': 0.32,
+    'Balcony cabin fronts': 0.52,
+    'White deckhouse with windows': 0.42,
+  };
+  for (const { material } of asset.lods[0]) {
+    const level = brightness[material.name];
+    if (!level || !material.map) continue;
+    extendMaterial(material, {
+      key: 'liner-window-glow',
+      uniforms: { uCabinLights: cabinLights, uDeckGlow: { value: level } },
+      edit(shader) {
+        shader.fragmentShader = insertAfter(shader.fragmentShader, 'common',
+          'uniform float uCabinLights; uniform float uDeckGlow;');
+        shader.fragmentShader = insertAfter(shader.fragmentShader, 'emissivemap_fragment', `
+          // Blue glass and white paint are already filtered together in the albedo mipmaps.
+          float pane = clamp((sampledDiffuseColor.b - sampledDiffuseColor.r) * 17.0, 0.0, 1.0);
+          vec2 cabin = floor(vMapUv);
+          float pick = fract(sin(dot(cabin, vec2(12.9898, 78.233))) * 4375.5453);
+          float occupancy = smoothstep(0.22, 0.44, pick) * (0.55 + 0.45 * pick);
+          totalEmissiveRadiance += vec3(1.0, 0.68, 0.40) * pane * occupancy * uDeckGlow * uCabinLights;
+        `);
+      },
+    });
+  }
   const ship = new LOD();
   ship.name = 'visiting-cruise-ship';
   asset.lods.forEach((parts, index) => {
@@ -151,7 +179,7 @@ export function passengerTraffic(wake = createPassengerWake(), liner?: PropAsset
     const exitLane = cruise ? [[600,1588],[815,1570]] : [[315,1621],[540,1620],[815,1605]];
     const routeOut=track([[x,z],[x+55,z-2],...exitLane,[1260,1610],[2500,cruise?1860:2050]]);
     const length = cruise ? 128 : 72, beam = cruise ? 20 : 13.8;
-    const obj = cruise && liner ? cruiseLiner(liner) : vessel(cruise,length,beam,cabinLights);
+    const obj = cruise && liner ? cruiseLiner(liner,cabinLights) : vessel(cruise,length,beam,cabinLights);
     return {obj,routeIn,routeOut,period:1080,offset:cruise?740:200,length,beam};
   });
   const p = new Vector3(), t = new Vector3();
