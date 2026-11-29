@@ -438,3 +438,10 @@ describe('talk overlay helpers', () => {
     }
   });
 });
+
+describe('the Monday pitch', () => {
+  it('sends nobody to a grill or another day: it plays before the first barbecue', () => {
+    const said = JSON.stringify(TALKS.pitch.slides);
+    expect(said).not.toMatch(/grill|Come Monday/i);
+  });
+});

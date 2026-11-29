@@ -175,7 +175,8 @@ const PITCH: TalkDef = {
         say(M, 'Premium feature: the shortest route. Free users get the scenic route. Always.'),
         say('Franchovy', 'Your map says my kitchen is a car park. Your map has never eaten here.'),
         say(M, 'It was a car park in 2019. I have a source.'),
-        say('Franchovy', 'My source is a grill. Come Monday. Verify it.'),
+        // The pitch plays on Monday before any grill: no day, no barbecue as a false lead.
+        say('Franchovy', 'My source is a kitchen. Come eat. Verify it.'),
       ],
     },
     {
