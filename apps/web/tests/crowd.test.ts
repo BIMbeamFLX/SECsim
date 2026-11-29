@@ -28,6 +28,7 @@ import {
   PLACE_CLEARING_M,
   planCrowd,
   pointOnPath,
+  sampleWalkerTurn,
   type CrowdInput,
 } from '../src/world/layers/crowd/placement';
 import { landmarkSeats } from '../src/world/layers/crowd/seats';
@@ -218,6 +219,27 @@ describe('crowd motion', () => {
     expect(query(12, 21, 10)).toEqual([{ walkers: [2, 3], sitters: [0], standers: [] }]);
     expect(query(12, 21, 16)).toEqual(both);
   });
+  it('pivots continuously at both ends and reaches walking speed again', () => {
+    const pose = { s: 0, yaw: 0 };
+    for (const end of [10, 20]) {
+      sampleWalkerTurn(end - 0.5, 10, 1, pose);
+      let last = { ...pose };
+      let rotation = 0;
+      for (let frame = 1; frame <= 60; frame++) {
+        sampleWalkerTurn(end - 0.5 + frame / 60, 10, 1, pose);
+        const step = Math.abs(pose.s - last.s);
+        const angle = Math.atan2(Math.sin(pose.yaw - last.yaw), Math.cos(pose.yaw - last.yaw));
+        expect(Math.abs(angle)).toBeLessThan(0.1);
+        expect(step).toBeLessThanOrEqual(1 / 60 + 1e-9);
+        if (frame === 30) expect(step).toBeLessThan(0.001);
+        if (frame === 60) expect(step).toBeCloseTo(1 / 60, 6);
+        rotation += angle;
+        last = { ...pose };
+      }
+      expect(rotation).toBeCloseTo(Math.PI, 6);
+    }
+  });
+
   it('walks back and forth inside the path', () => {
     expect(pingpong(3, 10)).toBe(3);
     expect(pingpong(13, 10)).toBe(7);

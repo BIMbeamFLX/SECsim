@@ -33,8 +33,7 @@ import {
   createCrowdQuery,
   densityShare,
   indexPlan,
-  pingpong,
-  pingpongDirection,
+  sampleWalkerTurn,
   planCrowd,
   pointOnPath,
   type CrowdCells,
@@ -233,6 +232,7 @@ export function createCrowdLayer(): Layer {
   const ahead = new Float64Array(2);
   // Centre, unit tangent, and segment index returned by pointOnPath.
   const centre = new Float64Array(5);
+  const turn = { s: 0, yaw: 0 };
   const people: Person[] = [];
   const tintCache = new Map<number, ReturnType<typeof pickTints>>();
 
@@ -355,13 +355,13 @@ export function createCrowdLayer(): Layer {
           if (walker.figure < 0) continue;
           const path = plan.paths[walker.path];
           const travelled = walker.s0 + walker.speedMps * elapsed;
-          const s = pingpong(travelled, path.length);
+          sampleWalkerTurn(travelled, path.length, walker.speedMps, turn);
+          const s = turn.s;
           pointOnPath(path, s, centre);
           const cx = centre[0] - camera.x;
           const cz = centre[1] - camera.z;
           const reach = farM + Math.abs(walker.lane) + AVOID_M;
           if (cx * cx + cz * cz > reach * reach) continue;
-          const dir = pingpongDirection(travelled, path.length);
           let fx = centre[2];
           let fz = centre[3];
           const segment = centre[4];
@@ -395,7 +395,7 @@ export function createCrowdLayer(): Layer {
               x,
               y: ctx.heightAt(x, z) + 0.02,
               z,
-              yaw: Math.atan2(fx * dir, fz * dir),
+              yaw: Math.atan2(fx, fz) + turn.yaw,
               distance: 0,
               pose: 'walk',
               phase: (travelled / stride) % 1,

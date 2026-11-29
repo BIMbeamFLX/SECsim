@@ -1355,3 +1355,5 @@ The [paired street detail](zebra-paint-wear.jpg) shows the Avenida do Mar crossi
 ## Waterfront pedestrian turnarounds
 
 From a fixed camera overlooking the east Avenida do Mar crossing, track the same skinned walker through both ends of its path. Its horizontal position jumped 0.421 m in a single frame at both reversals. The signed walking direction also reversed the lateral lane offset. Using the path tangent for placement and the travel direction for facing reduced the two frame-to-frame movements to 0.0012 m and 0.0051 m in a repeat of the 2,800-frame observation.
+
+A second replay tracked the same walker after rounding the turn. Each reversal covered 180 degrees over 0.83 seconds (109 and 110 measured angular steps). The largest change between consecutive frames was 2.79 degrees. A regression test checks both path ends at 60 Hz, including the slowdown and return to walking speed.

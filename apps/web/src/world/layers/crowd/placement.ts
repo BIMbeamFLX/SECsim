@@ -154,6 +154,26 @@ export function pingpongDirection(distance: number, length: number): number {
   return d <= length ? 1 : -1;
 }
 
+/** Walk a path back and forth, slowing to a pivot over the last half step. */
+export function sampleWalkerTurn(
+  travelled: number, length: number, speedMps: number, out: { s: number; yaw: number },
+): void {
+  const s = pingpong(travelled, length);
+  const dir = pingpongDirection(travelled, length);
+  out.s = s;
+  out.yaw = dir > 0 ? 0 : Math.PI;
+  const span = Math.min(0.42 * speedMps, length / 2);
+  const remaining = Math.min(s, length - s);
+  if (remaining >= span) return;
+  const atStart = s < length / 2;
+  const u = remaining / span;
+  // Integral of a linear deceleration: speed reaches zero when the feet pivot.
+  const inset = 0.5 * span * (1 - u) ** 2;
+  out.s += atStart ? inset : -inset;
+  const phase = (1 + (atStart ? dir : -dir) * u) / 2;
+  out.yaw = (atStart ? Math.PI : 0) + Math.PI * phase * phase * (3 - 2 * phase);
+}
+
 /** Share of walkers out at a daylight level (0 night .. 1 day): 0.3 at night, 1 by day. */
 export function densityShare(daylight: number): number {
   const t = Math.min(Math.max((daylight - 0.1) / 0.5, 0), 1);
