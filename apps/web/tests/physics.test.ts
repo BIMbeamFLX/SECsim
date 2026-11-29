@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createPhysicsWorld, initRapier, toRapierHeights } from '../src/physics/world';
 import { createPlayerController } from '../src/player/controller';
 import type { Building } from '../src/world/format';
@@ -8,6 +8,31 @@ import { createRandom, FIXTURE_BASE, fixtureFetch, makeGrid } from './helpers';
 
 beforeAll(async () => {
   await initRapier();
+});
+
+it('reconciles tear-created parts only while the world contains soft bodies', () => {
+  const physics = createPhysicsWorld(makeGrid(9, 9, 4, 4, () => 0), []);
+  const { world, rapier } = physics;
+  const map = vi.spyOn(world, 'mapNewSoftBodies');
+  try {
+    const box = world.createRigidBody(rapier.RigidBodyDesc.dynamic().setTranslation(0, 8, 0));
+    world.createCollider(rapier.ColliderDesc.ball(0.5), box);
+    physics.step(1 / 60);
+    expect(box.translation().y).toBeLessThan(8);
+    expect(map).not.toHaveBeenCalled();
+    const rope = world.createSoftBody(rapier.SoftBodyDesc.rope(
+      { x: 2, y: 3, z: 0 }, { x: 2, y: 5, z: 0 }, 5,
+    ));
+    map.mockClear();
+    physics.step(1 / 60);
+    expect(map).toHaveBeenCalledOnce();
+    world.removeSoftBody(rope);
+    map.mockClear();
+    physics.step(1 / 60);
+    expect(map).not.toHaveBeenCalled();
+  } finally {
+    physics.dispose();
+  }
 });
 
 describe('terrain heightfield collider', () => {

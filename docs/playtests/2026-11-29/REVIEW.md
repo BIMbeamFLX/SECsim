@@ -352,3 +352,31 @@ These measurements establish the storage saving; they do not isolate a frame-rat
 
 A separate allocation check observed a 960 × 540 RG16F texture and returned WebGL error
 code zero. [Final view towards São Tiago](harbour-route-east.jpg).
+
+## Rigid-body physics on the harbour route
+
+A Chrome CPU profile of the 26-second route attributed 4.32 seconds of sampled main-thread
+time to Rapier's soft-body topology reconciliation, including its children. Funchal had no
+soft bodies. The physics wrapper now runs the same public simulation pipeline directly in
+that case. A world containing a soft body uses Rapier's full step, which registers pieces
+created by tearing. The regression test adds and removes a rope around two rigid-only steps.
+
+At the harbour fort, both code paths ran in the same High-tier browser session with 14,996
+colliders. The test alternated old/new/new/old, discarded the first 50 timings for each,
+and timed only the physics step.
+
+| Physics step | Samples | Mean | p95 |
+| --- | ---: | ---: | ---: |
+| Rapier world step | 701 | 1.86 ms | 2.20 ms |
+| Rigid-only pipeline | 700 | 0.06 ms | 0.10 ms |
+
+The matching camera route profile contained zero samples in topology reconciliation after
+the change. The four segments averaged 136, 143, 113 and 101 FPS, respectively, with p95
+frame intervals of 13.7, 7.1, 14.0 and 14.0 ms. Eight intervals exceeded 33 ms. Chrome used
+the RTX 4080 Laptop GPU at native 1920 × 1080. The alternating physics measurement isolates
+the CPU saving more reliably than the two separate camera runs.
+
+The production-build scooter test drove 102 m on the promenade, 89 m through the centre and
+141 m at dusk. The twelve-second rides averaged 47.6, 53.6 and 47.2 FPS with p95 browser
+frame intervals of 27.8, 27.7 and 27.8 ms. At the ends of the rides the renderer reported
+699–776 draw calls and 1.65–1.82 million triangles. [Evening ride](rigid-evening-ride.jpg).

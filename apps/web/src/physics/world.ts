@@ -196,7 +196,17 @@ export function createPhysicsWorld(
     },
     step(dt: number): void {
       world.timestep = dt;
-      world.step();
+      if (world.softBodies.len() > 0) {
+        world.step();
+      } else {
+        // World.step also reconciles every JS collider wrapper for pieces created by tears.
+        // With rigid bodies alone the engine cannot generate pieces during the step.
+        world.physicsPipeline.step(
+          world.gravity, world.integrationParameters, world.islands, world.broadPhase,
+          world.narrowPhase, world.bodies, world.colliders, world.softBodies,
+          world.impulseJoints, world.multibodyJoints, world.ccdSolver,
+        );
+      }
     },
     castRay(origin, direction, maxDistance, exclude): RayHit | null {
       const ray = new RAPIER.Ray(origin, direction);
