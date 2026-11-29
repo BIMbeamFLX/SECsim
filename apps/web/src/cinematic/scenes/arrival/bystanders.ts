@@ -4,10 +4,12 @@
  * island. MakeHuman cast figures (CC0) in their lighter builds (`cast/face/far/`, about 1.7k to
  * 2k triangles, faces on the same 1024 px atlas; none comes closer than a few metres) playing
  * their idle clip. They stand clear of the walk of the player, Gigi, the scooter and the
- * trailer (MARK in arrival.ts); a missing file only leaves its spot empty.
+ * trailer (MARK in arrival.ts); a missing file only leaves its spot empty. None of them speaks,
+ * so all are grey extras (cinematic/extras.ts).
  */
 import { type Group } from 'three';
 import { CAST, type CastId, castLod2File } from '../../../npc/cast';
+import { dressExtra } from '../../extras';
 import { type Figure, loadFigure } from '../office/figure';
 
 /** One person: figure, spot in the forecourt frame (x, z) and facing yaw. */
@@ -55,6 +57,7 @@ export async function loadBystanders(baseUrl: string, parent: Group): Promise<By
     figure.object.position.set(spot.x, 0, spot.z);
     figure.object.rotation.y = spot.yaw;
     figure.object.name = `arrival-bystander-${spot.id}`;
+    dressExtra(figure.object, spot.id, `bystander:${i}`);
     parent.add(figure.object);
     figures.push(figure);
   });

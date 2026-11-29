@@ -1,0 +1,202 @@
+/**
+ * Grey extras of the intro (extras.data.ts): every figure after the office that never speaks
+ * is drawn in one matte grey instead of its texture atlas. Silhouette and animation stay; the
+ * atlas is read once for its cut-out (lashes, brows, loose hair strands drop out, as they did
+ * through the alpha test) and then freed. One shared material per grey value.
+ */
+import {
+  type BufferGeometry,
+  Color,
+  DoubleSide,
+  type Material,
+  type Mesh,
+  MeshStandardMaterial,
+  type Object3D,
+  type Texture,
+} from 'three';
+import { hashString } from '../util/random';
+import { EXTRAS, KEEP_COLOUR, SPEAKER_FIGURES } from './extras.data';
+import { LINES } from './script/lines';
+
+/** Opacity of the atlas at a texture coordinate, 0 to 1. */
+export type AlphaAt = (u: number, v: number) => number;
+
+/** Figure ids that speak in the intro, from the speakers of the given lines. */
+export function speakingFigures(
+  lines: readonly { speaker: string | null }[] = LINES,
+): Set<string> {
+  const out = new Set<string>();
+  for (const line of lines) {
+    if (!line.speaker) continue;
+    for (const figure of SPEAKER_FIGURES[line.speaker] ?? []) out.add(figure);
+  }
+  return out;
+}
+
+const SPEAKING = speakingFigures();
+
+/** Whether an intro figure keeps its colours: it speaks, or is named in KEEP_COLOUR. */
+export function keepsColour(figure: string): boolean {
+  return SPEAKING.has(figure) || KEEP_COLOUR.includes(figure);
+}
+
+/** The grey (sRGB hex) of an extra, fixed by its key. */
+export function extraGrey(key: string): number {
+  return EXTRAS.greys[hashString(key) % EXTRAS.greys.length];
+}
+
+/** A grey as linear RGB, as vertex colours want it. */
+export function greyRgb(hex: number): [number, number, number] {
+  const c = new Color(hex);
+  return [c.r, c.g, c.b];
+}
+
+const materials = new Map<number, MeshStandardMaterial>();
+/** The same materials as a set; a figure's dispose may free one, three builds it again. */
+const shared = new Set<Material>();
+
+/** The shared matte material of one grey (double-sided like the files' atlas material). */
+export function extraMaterial(hex: number): MeshStandardMaterial {
+  let material = materials.get(hex);
+  if (!material) {
+    material = new MeshStandardMaterial({
+      color: hex,
+      roughness: EXTRAS.roughness,
+      metalness: EXTRAS.metalness,
+      side: DoubleSide,
+    });
+    material.name = `intro-extra-${hex.toString(16)}`;
+    materials.set(hex, material);
+    shared.add(material);
+  }
+  return material;
+}
+
+/**
+ * Triangles of `index` whose cover in the atlas is opaque: of seven samples (corners, edge
+ * middles, centre) at least `minShare` reach `cut`. Without an index every three vertices are
+ * one triangle.
+ */
+export function opaqueTriangles(
+  index: ArrayLike<number> | null,
+  vertexCount: number,
+  uv: ArrayLike<number>,
+  alphaAt: AlphaAt,
+  minShare: number = EXTRAS.opaqueShareMin,
+  cut: number = EXTRAS.alphaCut,
+): number[] {
+  const at = (k: number): number => (index ? index[k] : k);
+  const count = index ? index.length : vertexCount;
+  const kept: number[] = [];
+  const weights = [
+    [1, 0, 0], [0, 1, 0], [0, 0, 1],
+    [0.5, 0.5, 0], [0, 0.5, 0.5], [0.5, 0, 0.5],
+    [1 / 3, 1 / 3, 1 / 3],
+  ];
+  for (let t = 0; t + 2 < count; t += 3) {
+    const a = at(t);
+    const b = at(t + 1);
+    const c = at(t + 2);
+    let opaque = 0;
+    for (const [wa, wb, wc] of weights) {
+      const u = uv[a * 2] * wa + uv[b * 2] * wb + uv[c * 2] * wc;
+      const v = uv[a * 2 + 1] * wa + uv[b * 2 + 1] * wb + uv[c * 2 + 1] * wc;
+      if (alphaAt(u, v) >= cut) opaque += 1;
+    }
+    if (opaque / weights.length >= minShare) kept.push(a, b, c);
+  }
+  return kept;
+}
+
+/** Read the alpha of a loaded texture (nearest, wrapped); null without a DOM or an image. */
+export function alphaSampler(texture: Texture | null | undefined): AlphaAt | null {
+  const image = texture?.image as CanvasImageSource | undefined;
+  if (!texture || !image || typeof document === 'undefined') return null;
+  const size = EXTRAS.alphaReadPx;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const g = canvas.getContext('2d', { willReadFrequently: true });
+  if (!g) return null;
+  try {
+    g.drawImage(image, 0, 0, size, size);
+  } catch {
+    return null;
+  }
+  const data = g.getImageData(0, 0, size, size).data;
+  const flip = texture.flipY;
+  return (u: number, v: number): number => {
+    const x = Math.min(Math.floor((u - Math.floor(u)) * size), size - 1);
+    const fv = v - Math.floor(v);
+    const y = Math.min(Math.floor((flip ? 1 - fv : fv) * size), size - 1);
+    return data[(y * size + x) * 4 + 3] / 255;
+  };
+}
+
+/** Keep only the opaque triangles of a geometry, read against an atlas. */
+export function cutToAtlas(geometry: BufferGeometry, alphaAt: AlphaAt): void {
+  const attribute = geometry.getAttribute('uv');
+  if (!attribute) return;
+  // Read through the attribute: the files store quantised (normalised integer) coordinates.
+  const uv = new Float32Array(attribute.count * 2);
+  for (let i = 0; i < attribute.count; i += 1) {
+    uv[i * 2] = attribute.getX(i);
+    uv[i * 2 + 1] = attribute.getY(i);
+  }
+  const index = geometry.getIndex();
+  const position = geometry.getAttribute('position');
+  const kept = opaqueTriangles(index ? index.array : null, position.count, uv, alphaAt);
+  geometry.setIndex(kept);
+}
+
+/** Free a texture and its decoded image. */
+export function freeTexture(texture: Texture): void {
+  texture.dispose();
+  (texture.image as { close?: () => void } | null)?.close?.();
+}
+
+function texturesOf(material: Material): Texture[] {
+  return Object.values(material).filter(
+    (value): value is Texture => (value as Texture | null)?.isTexture === true,
+  );
+}
+
+/**
+ * Draw a loaded figure as a grey extra: cut its atlas cards, put the shared grey material of
+ * `key` on every mesh and free the replaced materials and textures.
+ */
+export function greyFigure(object: Object3D, key: string): void {
+  const grey = extraMaterial(extraGrey(key));
+  const old = new Set<Material>();
+  object.traverse((node) => {
+    const mesh = node as Mesh;
+    if (!mesh.isMesh) return;
+    const list = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const material of list) old.add(material);
+    if (Array.isArray(mesh.material)) {
+      mesh.material = list.map(() => grey);
+      return;
+    }
+    const standard = mesh.material as MeshStandardMaterial;
+    if (standard.map && (standard.alphaTest > 0 || standard.transparent)) {
+      const alphaAt = alphaSampler(standard.map);
+      if (alphaAt) cutToAtlas(mesh.geometry, alphaAt);
+    }
+    mesh.material = grey;
+    mesh.userData.introExtra = true;
+  });
+  const textures = new Set<Texture>();
+  for (const material of old) {
+    if (shared.has(material)) continue;
+    for (const texture of texturesOf(material)) textures.add(texture);
+    material.dispose();
+  }
+  for (const texture of textures) freeTexture(texture);
+}
+
+/** Grey a figure unless it keeps its colour; true when it went grey. */
+export function dressExtra(object: Object3D, figure: string, key: string = figure): boolean {
+  if (keepsColour(figure)) return false;
+  greyFigure(object, key);
+  return true;
+}

@@ -1,0 +1,51 @@
+/**
+ * Grey extras of the intro (Felix, 2026-11-29: "alle Leute einfach grau machen im Intro außer
+ * die was reden"). After the office every human figure that never speaks is drawn in one matte
+ * neutral grey: the people who still live on the Time-Savings Bank's clock. Who keeps colour
+ * comes from the speakers of script/lines.ts through SPEAKER_FIGURES; values here only.
+ */
+export const EXTRAS = {
+  /**
+   * The greys of the extras, sRGB. Close together so a crowd stays one style, apart enough
+   * that neighbours in a row read as two people. Each figure takes one by its key.
+   */
+  greys: [0x8e8e8c, 0x9e9e9c, 0x7f7f7d],
+  /** Matte: no sheen on cloth or skin. */
+  roughness: 0.9,
+  metalness: 0,
+  /**
+   * Share of a triangle's samples (corners, edge middles, centre) that must be opaque in the
+   * figure's atlas for the triangle to stay. Cut-out cards (lashes, brows, loose hair strands)
+   * fall below it and go; without the atlas a grey card would show as a solid sheet.
+   */
+  opaqueShareMin: 0.5,
+  /** Atlas alpha from which a sample counts as opaque (the files cut at 0.5). */
+  alphaCut: 0.5,
+  /** Edge of the reduced atlas copy read for the cut, pixels. */
+  alphaReadPx: 512,
+} as const;
+
+/**
+ * Intro figures that speak, by the speaker names of script/lines.ts. An empty list is a voice
+ * with no 3D figure (a PA announcement, a drawn inset, a zine page, a minigame or the office,
+ * which stays as it is). Every speaker of lines.ts must be listed here (a test checks it).
+ */
+export const SPEAKER_FIGURES: Readonly<Record<string, readonly string[]>> = {
+  PLAYER: ['builder'],
+  YOU: ['builder'],
+  NEIGHBOUR: ['pax_neighbour'],
+  /** The tour guide of s22: the last of the cruise group by the bus (arrival.ts TOURISTS). */
+  GUIDE: ['cruise-guide'],
+  PILOT: [],
+  ATTENDANT: [],
+  /** s15: a face in the drawn window inset (art/insets.ts), no seat figure. */
+  PASSENGER: [],
+  PUMPKIN: [],
+  FRANCHOVY: [],
+  MANAGER: [],
+  COLLEAGUE: [],
+  SCARF: [],
+};
+
+/** Figures that keep their colour without a line: Dona Graça at her kiosk (the swap game). */
+export const KEEP_COLOUR: readonly string[] = ['graca'];

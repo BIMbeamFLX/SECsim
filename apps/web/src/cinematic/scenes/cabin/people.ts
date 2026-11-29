@@ -14,6 +14,10 @@
  * Each is a level of detail (FACE_LOD) over builds that keep head and hands whole and lighten
  * only the clothed body (cast/face/near, mid, far; char_face_lod.mjs), so every camera draws a
  * face as fine as its distance needs. The crowd figures stay for the rows further back.
+ *
+ * Round 2026-11-29: nobody on these seats speaks, so every passenger is a grey extra
+ * (cinematic/extras.ts): crowd seats take one grey as vertex colour, face seats lose their atlas
+ * (its cut-out cards are cut from the mesh first) and take the shared grey of their figure.
  */
 import {
   AnimationMixer,
@@ -38,6 +42,15 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { type CastId, castFaceFile } from '../../../npc/cast';
 import { createRng, hashInt } from '../../../util/random';
+import {
+  alphaSampler,
+  cutToAtlas,
+  extraGrey,
+  freeTexture,
+  greyRgb,
+  keepsColour,
+} from '../../extras';
+import { EXTRAS } from '../../extras.data';
 import {
   checkFigureManifest,
   CROWD_DIR,
@@ -176,6 +189,16 @@ export async function loadFaceSources(
         const material = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as
           | MeshStandardMaterial
           | undefined;
+        let map = material?.map ?? null;
+        let alphaTest = material?.alphaTest ?? 0;
+        if (map && !keepsColour(id)) {
+          // A grey extra: cut the atlas cards out of the mesh, then the atlas is not needed.
+          const alphaAt = alphaSampler(map);
+          if (alphaAt) cutToAtlas(mesh.geometry, alphaAt);
+          freeTexture(map);
+          map = null;
+          alphaTest = 0;
+        }
         return {
           id,
           level,
@@ -183,8 +206,8 @@ export async function loadFaceSources(
           mesh,
           mixer,
           sitSeconds: sit.duration,
-          map: material?.map ?? null,
-          alphaTest: material?.alphaTest ?? 0,
+          map,
+          alphaTest,
           dispose(): void {
             mixer.stopAllAction();
             mesh.geometry.dispose();
@@ -768,8 +791,11 @@ export function buildPassengers(
     const key = `${source.id}@${source.level}`;
     let m = faceMaterials.get(key);
     if (!m) {
-      m = new MeshStandardMaterial({ map: source.map, roughness: 0.8, metalness: 0,
-        alphaTest: source.alphaTest, side: DoubleSide });
+      m = source.map
+        ? new MeshStandardMaterial({ map: source.map, roughness: 0.8, metalness: 0,
+          alphaTest: source.alphaTest, side: DoubleSide })
+        : new MeshStandardMaterial({ color: extraGrey(source.id), roughness: EXTRAS.roughness,
+          metalness: EXTRAS.metalness, side: DoubleSide });
       m.name = `cabin-face-${source.id}`;
       m.customProgramCacheKey = () => 'cabin-passengers-face';
       m.onBeforeCompile = (shader) => {
@@ -796,6 +822,9 @@ export function buildPassengers(
       person = mannequinPerson(seed);
       seatHeight = 0.45;
     }
+    // A face seat's crowd level takes its figure's grey, so a level switch keeps the shade.
+    const seat = `${p.row}:${p.col}`;
+    paintGrey(person.color, greyRgb(extraGrey(faceFigureOf(seat) ?? `seat:${seat}`)));
     const out = emptyArrays();
     const scale = CROWD_SCALE_MAX - 0.05 * (1 - (p.size - 0.92) / 0.16);
     const seatX = SEAT_X[p.col] - origin.x;
@@ -899,6 +928,15 @@ export function buildPassengers(
       }
     },
   };
+}
+
+/** Paint every vertex of a baked person in one grey (linear RGB): a grey extra. */
+export function paintGrey(color: Float32Array, rgb: readonly [number, number, number]): void {
+  for (let i = 0; i < color.length; i += 3) {
+    color[i] = rgb[0];
+    color[i + 1] = rgb[1];
+    color[i + 2] = rgb[2];
+  }
 }
 
 /** Vertex streams of baked crowd people. */
