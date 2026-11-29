@@ -209,3 +209,9 @@ The dusk walk from the fort reached all ten waypoints and finished on the bathin
 From sea level east of the baths, the steep bank beside the stair now shows broken, slanting seams and changes of tone from charcoal to weathered basalt. The terrain shader restricts these to steep, exposed coastal rock and fades the joints as the screen footprint grows. Distant pebble beaches now use their existing mean colour directly once individual stones are fully filtered out. Neither change adds triangles or texture reads. [Matched crops from the water, earlier above](barreirinha-lava.jpg).
 
 A ten-second moving-camera pass at 16:00 on 1080p Intel UHD Auto averaged 63.8 FPS with a 16.8 ms p95. Auto finished at render scale 0.65. This measurement covers the offshore view only.
+
+## São Tiago from the water
+
+The central sea battery now uses the same ochre limewash as the upper terraces. A narrow basalt belt defines the parapet and the projecting ends retain their stone finish. The finish follows the contrast visible in the [Arquipélagos waterfront photograph](https://www.arquipelagos.pt/imagem/fortaleza-de-sao-tiago-jeronimo-jorge-1611-a-1614-e-outros-santa-maria-maior-funchal-ilha-da-madeira/). [Matched game-camera crops, earlier above](tiago-sea-battery.jpg).
+
+The change reassigns 62 existing triangles, adding one material group on the curtain. A High-tier playtest registered the original 5,208 indices across the two groups and the lift descended from the upper terrace after an E press. A separate ten-second offshore camera pass at 1080p on Intel UHD Auto averaged 60.9 FPS with a 20.8 ms p95, ending at render scale 0.60. Neither run reported a page or shader error.
