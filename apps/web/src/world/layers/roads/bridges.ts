@@ -85,11 +85,15 @@ function isJoined(plan: RoadPlan, i: number, side: number): boolean {
 
 // The three pedestrian crossings beside Praça da Autonomia, from land to sea.
 const MOUTH_FOOTBRIDGES = new Set(['w453765531', 'w448147009', 'w448326456']);
+// Carriageway and two adjoining pavements of Ponte do Bettencourt.
+const BETTENCOURT_DECKS = new Set(['w110233698', 'w1429088032', 'w1429088034']);
+const BETTENCOURT_IRON: Rgb = [0.13, 0.15, 0.15];
 const RAIL_METAL: Rgb = [0.27, 0.40, 0.41];
 const RAIL_KERB_M = 0.16;
 
 /** Open pedestrian guard with a continuous handrail and two lower rails. */
-function addGuard(builder: MeshBuilder, start: Vec3, end: Vec3, height: number, last: boolean): void {
+function addGuard(builder: MeshBuilder, start: Vec3, end: Vec3, height: number, last: boolean,
+  metal: Rgb): void {
   const dx = end[0] - start[0], dz = end[2] - start[2];
   const length = Math.hypot(dx, dz);
   if (length < 0.01) return;
@@ -103,17 +107,17 @@ function addGuard(builder: MeshBuilder, start: Vec3, end: Vec3, height: number, 
     const c = corner(end, -radius, top), d = corner(start, -radius, top);
     const e = corner(start, radius, bottom), f = corner(end, radius, bottom);
     const g = corner(end, -radius, bottom), h = corner(start, -radius, bottom);
-    builder.quadFacing(a, b, c, d, UP, RAIL_METAL);
-    builder.quadFacing(e, f, g, h, DOWN, RAIL_METAL);
-    builder.quadFacing(a, b, f, e, [tz, 0, -tx], RAIL_METAL);
-    builder.quadFacing(d, c, g, h, [-tz, 0, tx], RAIL_METAL);
+    builder.quadFacing(a, b, c, d, UP, metal);
+    builder.quadFacing(e, f, g, h, DOWN, metal);
+    builder.quadFacing(a, b, f, e, [tz, 0, -tx], metal);
+    builder.quadFacing(d, c, g, h, [-tz, 0, tx], metal);
   }
   const bays = Math.ceil(length / 1.8);
   for (let post = 0; post < bays + Number(last); post++) {
     const t = post / bays;
     const y = start[1] + (end[1] - start[1]) * t;
     builder.pillar(start[0] + dx * t, start[2] + dz * t, tx, tz, 0.035, 0.035,
-      y + RAIL_KERB_M, y + height, RAIL_METAL);
+      y + RAIL_KERB_M, y + height, metal);
   }
 }
 
@@ -127,7 +131,9 @@ export function buildBridge(
 ): void {
   if (plan.mode !== 'bridge' || plan.line.length < 2) return;
   const profile = deckProfile(plan);
-  const openGuard = purpose === 'render' && MOUTH_FOOTBRIDGES.has(String(plan.road.id));
+  const id = String(plan.road.id);
+  const bettencourt = BETTENCOURT_DECKS.has(id);
+  const openGuard = purpose === 'render' && (bettencourt || MOUTH_FOOTBRIDGES.has(id));
   const wallHeight = openGuard ? RAIL_KERB_M : profile.parapet;
   const normals = mitreNormals(plan.line);
   const outer = profile.half + profile.wall;
@@ -170,7 +176,7 @@ export function buildBridge(
       if (openGuard) {
         const axis = (a + b) / 2;
         addGuard(builder, at(i, axis, 0), at(j, axis, 0), profile.parapet,
-          j === count - 1 || isJoined(plan, j, side));
+          j === count - 1 || isJoined(plan, j, side), bettencourt ? BETTENCOURT_IRON : RAIL_METAL);
       }
       builder.quadFacing(at(i, a, 0), at(j, a, 0), at(j, a, h), at(i, a, h), inward,
         CONCRETE_SHADE, CONCRETE);
