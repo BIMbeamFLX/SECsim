@@ -1463,3 +1463,16 @@ The two direct scene captures at 1920 × 1080 differed in 5,516 pixels at 22:00 
 ## Street-level shop windows on Low
 
 The [matched crops from Barreirinha](low-shop-depth.jpg) show the previous window on the left and the projected back wall and doorway on the right. The counter and bottles occlude the room behind them. Chrome rendered the cafe and street views on Intel UHD at 1920 × 1080, Low, fixed scale 1, at 19:48 game time without shader or page errors. These still captures verify appearance only.
+
+### Frame pacing with the projected rooms
+
+On build fca0c48, Chrome used Intel UHD Graphics (0xA788) with D3D11 and a 1920 × 1080 viewport on Auto. Each row is one 12-second mounted ride after four seconds at its start point. All four passed the road clearance check on the first attempt.
+
+| Ride | Distance | Mean FPS | p95 interval | Frames over 16.7 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Promenade | 160 m | 71.6 | 14.1 ms | 3.7% |
+| Rua 5 de Outubro | 156 m | 81.7 | 14.0 ms | 2.0% |
+| Arriaga | 154 m | 71.4 | 14.1 ms | 3.6% |
+| Evening promenade | 137 m | 71.4 | 14.1 ms | 3.5% |
+
+At fixed Low scale 1, GPU timer queries compared the previous flat room with the projected room at the same two camera positions used for the visual check. Both variants used the current opaque counter. The median summed building draw time increased from 8.78 to 8.94 ms at the cafe and from 11.78 to 12.01 ms on the street. Each pose supplied 127 complete flat-room samples and 130 projected-room samples, alternating in five-frame blocks. These timings cover the main building material, while the ride intervals above include the whole scene and adaptive resolution.
