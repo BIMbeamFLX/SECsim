@@ -1,7 +1,7 @@
 import { CatmullRomCurve3, DoubleSide, Group, LOD, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import type { PropAsset } from '../props/library';
 import { ModelBuilder, rgb, type HullSpec } from './model';
-import { createPassengerWake } from '../sea/passengerWake';
+import { createPassengerWake, updateWashBounds } from '../sea/passengerWake';
 import { extendMaterial, insertAfter } from '../../../render/shader';
 import { lampsOn } from '../sky/lighting';
 
@@ -216,6 +216,7 @@ export function passengerTraffic(wake = createPassengerWake(), liner?: PropAsset
             wake.sternTrail.setComponent(2 * i - 2, earlier.x);
             wake.sternTrail.setComponent(2 * i - 1, earlier.z);
           }
+          updateWashBounds(wake);
         }
       }
     },

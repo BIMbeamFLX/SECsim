@@ -1426,3 +1426,18 @@ During a ten-second daylight approach at native 1920 × 1080 High, the RTX 4080 
 The [matched waterline crops](liner-bow-foam.jpg) show the previous approach on the left and the new bow wave on the right, 135 seconds into the visit. Intersections of the packed hull triangles with the sea plane put the stem about 61 m forward of the origin and the full waterline half-beam near 9.6 m. A narrow foam edge now follows that curve, with an intermittent second crest spreading away from the bow. Both fade with the ship's speed. At the berth the browser showed the wake switching to the departing ferry's own profile.
 
 A ten-second daylight approach at native 1920 × 1080 High averaged 141.8 FPS on the RTX 4080 Laptop GPU with a longest frame interval of 69.5 ms. At the same viewport on Intel UHD Auto the approach averaged 68.4 FPS with a 20.8 ms p95 interval and a 34.7 ms maximum.
+
+## Passenger wake GPU bounds
+
+The ocean skips the four stern-segment distance calculations outside the padded bounds of the stern track. Water outside both that area and the bow-wave envelope skips the foam calculation. The stern bound includes the control point of the quadratic through the three stern positions and enough padding for the largest ripple displacement.
+
+On Intel UHD at a 1920 × 1080 viewport, fixed Low, scene scale 0.75, alternating bounded and unconditional shaders gave the following median ocean draw times. The camera looked down over the moving stern at the same timetable instant for each shader. Direct scene RGB captures matched pixel for pixel in all four comparisons.
+
+| Vessel and elapsed visit time | Unconditional | Bounded |
+| --- | ---: | ---: |
+| Liner, 135 s | 1.482 ms | 1.203 ms |
+| Liner, 173 s | 1.441 ms | 1.345 ms |
+| Ferry, 135 s | 1.176 ms | 0.949 ms |
+| Ferry, 173 s | 1.468 ms | 1.311 ms |
+
+The ten-second liner approach on Intel UHD Auto averaged 69.2 FPS with a 20.8 ms p95 frame interval and a 41.6 ms maximum.

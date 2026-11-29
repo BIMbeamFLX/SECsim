@@ -6,11 +6,29 @@ import { gridFromWorld, heightAt } from '../src/world/heightfield';
 import { createPierIndex, planWorldPiers } from '../src/world/mesh/piers';
 import { describe, expect, it } from 'vitest';
 import { passengerTraffic } from '../src/world/layers/harbour/passengers';
-import { createPassengerWake } from '../src/world/layers/sea/passengerWake';
+import { createPassengerWake, updateWashBounds } from '../src/world/layers/sea/passengerWake';
 import { parsePropManifest } from '../src/world/layers/props/library';
 import { Mesh, ShaderLib } from 'three';
 
 describe('scheduled harbour visitors', () => {
+  it('keeps the outer foam inside the wash bounds as the track bends past a sampled stern', () => {
+    const wake = createPassengerWake();
+    // Stern at (0, 0), mid at (20, 1), tail at (24, 20). The bend briefly goes south of z=0.
+    wake.pose.set(0, 36, 0, 1);
+    wake.hull.set(72, 14, 1, 0);
+    wake.sternTrail.set(20, 1, 24, 20);
+    updateWashBounds(wake);
+    const bounds = wake.washBounds, radius = 14 * (0.49 + 0.135);
+    for (let i = 0; i <= 40; i++) {
+      const t = i / 40;
+      const x = 20 * 4 * t * (1 - t) + 24 * t * (2 * t - 1);
+      const z = 4 * t * (1 - t) + 20 * t * (2 * t - 1);
+      expect(x - radius).toBeGreaterThanOrEqual(bounds.x);
+      expect(z - radius).toBeGreaterThanOrEqual(bounds.y);
+      expect(x + radius).toBeLessThanOrEqual(bounds.z);
+      expect(z + radius).toBeLessThanOrEqual(bounds.w);
+    }
+  });
   it('fits the bow foam to the packed liner and clears the profile for the next ferry', () => {
     const path = join(process.cwd(), 'public/models/world/funchal-liner/manifest.json');
     const manifest = parsePropManifest(JSON.parse(readFileSync(path, 'utf8')));

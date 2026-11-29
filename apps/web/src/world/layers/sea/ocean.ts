@@ -363,6 +363,7 @@ export function createWaterMaterial(options: WaterMaterialOptions): WaterMateria
     uniforms.uPassengerPose = { value: options.wake.pose };
     uniforms.uPassengerHull = { value: options.wake.hull };
     uniforms.uPassengerSternTrail = { value: options.wake.sternTrail };
+    uniforms.uPassengerWashBounds = { value: options.wake.washBounds };
   }
   uniforms.uSecDepthMap = { value: options.depthMap ?? null };
   uniforms.uSecDepthGrid = { value: options.depthGrid ?? new Vector4(1, 1, 2, 2) };
