@@ -149,6 +149,25 @@ export function dressVehicleRear(body: BufferGeometry, name: string): BufferGeom
     }
   };
   plate(y, z);
+  if (name === 'taxi') {
+    face = 1;
+    plate(.345, 2.257);
+    // The nose slopes back above the plate and creases along the centreline.
+    const nose = (h: number, x: number) => 2.258 - (h - .49) * .39 - Math.abs(x) * .027;
+    const glass = (h: number, x: number) => .897 - (h - .85) * 1.57
+      - Math.abs(x) * .012 - Math.max(0, Math.abs(x) - .45) * .29;
+    for (const side of [-1, 1]) {
+      const inner = side * .014, outer = side * .322;
+      const left = Math.min(inner, outer), right = Math.max(inner, outer);
+      panel(left, .493, right, .579, nose, 0x323738);
+      for (const h of [.517, .549]) {
+        panel(left, h, right, h + .009, (y, x) => nose(y, x) + .003, 0x879093);
+      }
+      const pivot = side * .31;
+      stroke([pivot - .12, .856], [pivot + .05, .874], .012, glass, 0x282e31);
+      stroke([pivot - .18, .872], [pivot + .20, .894], .018, glass, 0x33383a);
+    }
+  }
   if (name === 'car_hatch' || name === 'car_sedan') {
     face = 1;
     // The panes share a rake, but the hatch cowl sits higher and its side facets start sooner.
