@@ -412,12 +412,7 @@ export async function createGame(
 
   const scene = new Scene();
   if (river) scene.add(river.root);
-  if (coast) {
-    scene.add(coast.scene);
-    // The painted palace mesh uses the same survey as its collision footprint.
-    const palace = data.buildings.find(b => b.id === 'w490985447');
-    if (palace) palace.kind = 'landmark';
-  }
+  if (coast) scene.add(coast.scene);
   const camera = new PerspectiveCamera(
     CONFIG.camera.fovDeg,
     1,

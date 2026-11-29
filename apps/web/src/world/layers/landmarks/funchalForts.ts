@@ -1,10 +1,48 @@
 import type { Mesh, Object3D } from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { extendMaterial, insertAfter } from '../../../render/shader';
+import { CONFIG } from '../../../config';
 import type { WorldData } from '../../format';
 import { heightAt, type HeightGrid } from '../../heightfield';
+import { prepareFootprint } from '../../mesh/buildings';
 import { dressMolheCurtain } from './molheCurtain';
 import { buildTiagoShore } from './tiagoShore';
+
+/** The painted palace was baked against the waterfront elevation before road grading. */
+export function groundPalace(data: WorldData, grid: HeightGrid, coast: GLTF | null): void {
+  const mesh = coast?.scene.getObjectByName('Palacio_de_Sao_Lourenco') as Mesh | undefined;
+  const building = data.buildings.find(b => b.id === 'w490985447');
+  if (!mesh?.isMesh || !building) return;
+  const ground = (x: number, z: number) => heightAt(grid, x, z);
+  const footprint = prepareFootprint(building, ground, CONFIG.physics.foundationM);
+  if (!footprint) return;
+  // The flat eave is at 33.581 m in the GLB. The corner towers rise above that line.
+  mesh.position.y = footprint.roofY - 33.58052;
+  const position = mesh.geometry.getAttribute('position');
+  // Below 23 m the asset contains its wall feet and basalt plinth. Move each vertical
+  // section as a unit where the rigid placement would leave it hanging over the pavement.
+  const feet = new Map<string, number>();
+  for (let i = 0; i < position.count; i++) {
+    const y = position.getY(i);
+    if (y >= 23) continue;
+    const key = `${position.getX(i)},${position.getZ(i)}`;
+    feet.set(key, Math.min(y, feet.get(key) ?? y));
+  }
+  for (let i = 0; i < position.count; i++) {
+    const y = position.getY(i);
+    if (y >= 23) continue;
+    const x = position.getX(i), z = position.getZ(i);
+    const bottom = feet.get(`${x},${z}`)! + mesh.position.y;
+    position.setY(i, y + Math.min(0, ground(x, z) - CONFIG.physics.foundationM - bottom));
+  }
+  position.needsUpdate = true;
+  mesh.geometry.computeBoundingBox();
+  mesh.geometry.computeBoundingSphere();
+  building.kind = 'landmark';
+  // Fourteen surveyed corners of the Baluarte Joanino are also on the palace ring.
+  const bastion = data.buildings.find(b => b.id === 'w1571895529');
+  if (bastion) bastion.kind = 'landmark';
+}
 
 /** Transverse expansion joints follow the three runs of the seaside concrete walk. */
 function finishTiagoApron(scene: Object3D): void {
@@ -101,6 +139,7 @@ function paintTiagoBattery(scene: Object3D, lampLevel: { value: number }): void 
 
 /** Install the surveyed fort shells and collect the walkable surfaces in both waterfront art sets. */
 export async function prepareFunchalForts(data: WorldData, grid: HeightGrid, coast: GLTF | null, base: string) {
+  groundPalace(data, grid, coast);
   const forts = data.buildings.some(b => b.id === 'w1571749618')
     ? await new GLTFLoader().loadAsync(base + 'models/world/funchal-forts.glb')
       .catch(error => { console.warn('Fort terraces unavailable', error); return null; })
