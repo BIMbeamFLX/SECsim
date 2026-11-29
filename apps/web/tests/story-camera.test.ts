@@ -27,6 +27,7 @@ import {
 import { createPhysicsWorld, initRapier, type PhysicsWorld } from '../src/physics/world';
 import { createCameraRig, GUIDE, guideWeight } from '../src/player/camera';
 import { createRoofProbe, roofVolume, ROOF_LIMITS } from '../src/player/occlusion';
+import { heightAt } from '../src/world/heightfield';
 import { makeGrid } from './helpers';
 
 const SPEAKERS: Readonly<Record<string, ShotSubject>> = {
@@ -248,6 +249,34 @@ describe('story shots', () => {
 });
 
 describe('guided camera', () => {
+  it('keeps the ultrawide camera corners above a sloping terrace when riding past it', async () => {
+    await initRapier();
+    const grid = makeGrid(81, 81, 1, 1, (x, z) =>
+      12 + 0.12 * z + Math.min(5, Math.max(0, 2 * (x + z * 0.4 - 2))),
+    );
+    const world = createPhysicsWorld(grid, []);
+    try {
+      const player = world.world.createCollider(world.rapier.ColliderDesc.ball(0.3));
+      world.step(1 / 60);
+      const camera = new PerspectiveCamera(50, 3787 / 1921, CONFIG.camera.nearM, CONFIG.camera.farM);
+      const rig = createCameraRig(camera, world, grid, player);
+      rig.setView({ pitch: -0.15, distance: 30 });
+      for (let frame = 0; frame <= 120; frame++) {
+        const z = -6 + frame * 0.1;
+        rig.update(1 / 60, { x: -1, y: heightAt(grid, -1, z), z });
+        camera.updateMatrixWorld();
+        for (const x of [-1, 1]) {
+          for (const y of [-1, 1]) {
+            const corner = new Vector3(x, y, -1).unproject(camera);
+            expect(corner.y).toBeGreaterThan(heightAt(grid, corner.x, corner.z));
+          }
+        }
+      }
+    } finally {
+      world.dispose();
+    }
+  });
+
   it('keeps the near plane outside a wall alongside the scooter orbit', async () => {
     await initRapier();
     const grid = makeGrid(41, 41, 10, 10, () => 0);
@@ -432,5 +461,19 @@ describe('roof volumes', () => {
     const pulled = camera.position.distanceTo(new Vector3(0, CONFIG.camera.targetHeightM, 0));
     expect(open).toBeCloseTo(CONFIG.camera.distanceInitialM);
     expect(pulled).toBeLessThan(open - 2);
+  });
+
+  it('keeps the near corner clear of an eave parallel to the orbit', () => {
+    const grid = makeGrid(21, 21, 2, 2, () => 0);
+    const physics = { castRay: () => null } as unknown as PhysicsWorld;
+    const camera = new PerspectiveCamera(50, 2, CONFIG.camera.nearM, 100);
+    const building = { id: 1, ring: [[0.7, 2], [5, 2], [5, 10], [0.7, 10]] as [number, number][],
+      height_m: 5, kind: 'house' };
+    const rig = createCameraRig(camera, physics, grid, {} as RAPIER.Collider, undefined, [building]);
+    rig.setView({ pitch: 0, distance: 7 });
+    rig.update(1 / 60, { x: 0, y: 3.5, z: 0 });
+    camera.updateMatrixWorld();
+    const corner = new Vector3(1, -1, -1).unproject(camera);
+    expect(corner.z).toBeLessThan(2 - ROOF_LIMITS.overhangM);
   });
 });

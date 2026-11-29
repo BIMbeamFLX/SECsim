@@ -447,11 +447,12 @@ export function underRoof(volume: RoofVolume, x: number, z: number, reach: numbe
 
 /** Finds where a ray first enters a roof volume. */
 export interface RoofProbe {
-  /** Distance along the unit direction at which the ray enters a roof, or null. */
+  /** Distance along the unit direction to a roof, allowing for the camera's optional radius. */
   firstHit(
     origin: { x: number; y: number; z: number },
     dir: { x: number; y: number; z: number },
     length: number,
+    radius?: number,
   ): number | null;
   /** Horizontal distance from (x, z) to the nearest facade; exact up to FACADE_SEARCH_M. */
   facadeGap(x: number, z: number): number;
@@ -466,20 +467,28 @@ export function createRoofProbe(volumes: readonly RoofVolume[], cellM = 16, step
   const cells = new Map<number, RoofVolume[]>();
   const key = (cx: number, cz: number): number => (cx + 32768) * 65536 + (cz + 32768);
   // Cells get each building with a margin, so facadeGap sees walls just across a cell edge.
-  const m = FACADE_SEARCH_M;
   const cell = (value: number): number => Math.floor(value / cellM);
-  for (const volume of volumes) {
-    for (let cx = cell(volume.minX - m); cx <= cell(volume.maxX + m); cx++) {
-      for (let cz = cell(volume.minZ - m); cz <= cell(volume.maxZ + m); cz++) {
-        const list = cells.get(key(cx, cz));
-        if (list) list.push(volume);
-        else cells.set(key(cx, cz), [volume]);
+  let margin = FACADE_SEARCH_M;
+  function indexVolumes(): void {
+    cells.clear();
+    for (const volume of volumes) {
+      for (let cx = cell(volume.minX - margin); cx <= cell(volume.maxX + margin); cx++) {
+        for (let cz = cell(volume.minZ - margin); cz <= cell(volume.maxZ + margin); cz++) {
+          const list = cells.get(key(cx, cz));
+          if (list) list.push(volume);
+          else cells.set(key(cx, cz), [volume]);
+        }
       }
     }
   }
-  const reach = ROOF_LIMITS.overhangM;
+  indexVolumes();
   return {
-    firstHit(origin, dir, length): number | null {
+    firstHit(origin, dir, length, radius = 0): number | null {
+      if (radius > margin) {
+        margin = Math.ceil(radius);
+        indexVolumes();
+      }
+      const reach = ROOF_LIMITS.overhangM + radius;
       for (let s = 0; s <= length; s += stepM) {
         const x = origin.x + dir.x * s;
         const y = origin.y + dir.y * s;
@@ -487,8 +496,9 @@ export function createRoofProbe(volumes: readonly RoofVolume[], cellM = 16, step
         const list = cells.get(key(Math.floor(x / cellM), Math.floor(z / cellM)));
         if (!list) continue;
         for (const v of list) {
-          if (y < v.bottomY || y > v.topY) continue;
-          if (x < v.minX || x > v.maxX || z < v.minZ || z > v.maxZ) continue;
+          if (y < v.bottomY - radius || y > v.topY + radius) continue;
+          if (x < v.minX - radius || x > v.maxX + radius ||
+              z < v.minZ - radius || z > v.maxZ + radius) continue;
           if (underRoof(v, x, z, reach)) return s;
         }
       }

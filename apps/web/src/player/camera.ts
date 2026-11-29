@@ -219,7 +219,7 @@ export function createCameraRig(
     const reach = length + cfg.clearanceM;
     const hit = physics.castRay(origin, direction, reach, exclude, radius);
     if (hit) free = Math.min(free, hit.distance - Math.max(0, cfg.clearanceM - radius));
-    const roof = roofs ? roofs.firstHit(origin, direction, reach) : null;
+    const roof = roofs ? roofs.firstHit(origin, direction, reach, radius) : null;
     if (roof !== null) free = Math.min(free, roof - cfg.clearanceM);
     return free;
   }
