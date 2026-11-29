@@ -14,6 +14,7 @@ import {
   type Object3D,
   type Texture,
 } from 'three';
+import { releaseMaterials } from '../player/avatar/model';
 import { hashString } from '../util/random';
 import { EXTRAS, KEEP_COLOUR, SPEAKER_FIGURES } from './extras.data';
 import { LINES } from './script/lines';
@@ -52,8 +53,6 @@ export function greyRgb(hex: number): [number, number, number] {
 }
 
 const materials = new Map<number, MeshStandardMaterial>();
-/** The same materials as a set; a figure's dispose may free one, three builds it again. */
-const shared = new Set<Material>();
 
 /** The shared matte material of one grey (double-sided like the files' atlas material). */
 export function extraMaterial(hex: number): MeshStandardMaterial {
@@ -66,8 +65,9 @@ export function extraMaterial(hex: number): MeshStandardMaterial {
       side: DoubleSide,
     });
     material.name = `intro-extra-${hex.toString(16)}`;
+    // Many figures wear it: their dispose leaves it alone (avatar/model.ts releaseMaterials).
+    material.userData.shared = true;
     materials.set(hex, material);
-    shared.add(material);
   }
   return material;
 }
@@ -198,12 +198,6 @@ export function freeTexture(texture: Texture): void {
   (texture.image as { close?: () => void } | null)?.close?.();
 }
 
-function texturesOf(material: Material): Texture[] {
-  return Object.values(material).filter(
-    (value): value is Texture => (value as Texture | null)?.isTexture === true,
-  );
-}
-
 /**
  * Draw a loaded figure as a grey extra: cut its atlas cards, put the shared grey material of
  * `key` on every mesh and free the replaced materials and textures.
@@ -225,13 +219,7 @@ export function greyFigure(object: Object3D, key: string): void {
     mesh.material = Array.isArray(mesh.material) ? list.map(() => grey) : grey;
     mesh.userData.introExtra = true;
   });
-  const textures = new Set<Texture>();
-  for (const material of old) {
-    if (shared.has(material)) continue;
-    for (const texture of texturesOf(material)) textures.add(texture);
-    material.dispose();
-  }
-  for (const texture of textures) freeTexture(texture);
+  releaseMaterials(old);
 }
 
 /** Grey a figure unless it keeps its colour; true when it went grey. */

@@ -32,6 +32,7 @@ import {
   SEAT_FIGURES,
 } from '../src/cinematic/scenes/cabin/people';
 import { LINES } from '../src/cinematic/script/lines';
+import { releaseMaterials } from '../src/player/avatar/model';
 import type { FigureManifest } from '../src/world/layers/crowd/library';
 
 /** A textured, cut-out figure stand-in: one quad, like a cast file's atlas mesh. */
@@ -166,6 +167,16 @@ describe('intro grey extras', () => {
     expect(material.color.getHex()).toBe(new Color(extraGrey('same')).getHex());
     expect(material.roughness).toBe(EXTRAS.roughness);
     expect(freed).toBe(2);
+  });
+
+  it('keeps the shared grey alive when a grey figure is disposed', () => {
+    const grey = extraMaterial(extraGrey('kept'));
+    const own = new Standard({ map: new Texture() });
+    const freed: string[] = [];
+    grey.addEventListener('dispose', () => freed.push('grey'));
+    own.addEventListener('dispose', () => freed.push('own'));
+    releaseMaterials([grey, own]);
+    expect(freed).toEqual(['own']);
   });
 
   it('leaves a speaking figure as it is', () => {
