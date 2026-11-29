@@ -1447,3 +1447,9 @@ The ten-second liner approach on Intel UHD Auto averaged 69.2 FPS with a 20.8 ms
 The [matched waterfront crops](hillside-roofs-from-quay.jpg) show the former backdrop on the left and the revised hillside on the right. Four triangles form the roof of each far house. Their peak uses the same instance height as its more detailed roof, and the eaves still meet the walls. The exposed footing below the ground floor takes a darker basalt colour on steep slopes. Each far house uses 12 triangles, up from 10. Near houses use 14 and the house cells retain their original draw count.
 
 A ten-second sweep from the quay across the hillside at 16:00 averaged 73.9 FPS on Intel UHD Auto at a 1920 × 1080 viewport, with a 14.1 ms p95 frame interval. The comparison crop is enlarged to make the change in the distant skyline visible.
+
+## Hillside roof transitions
+
+As the camera moves away, detailed ridge ends now converge on the distant roof peak. The blend finishes by the distance at which a returning cell can switch back to its detailed geometry. Both meshes keep the same eaves and wall faces.
+
+A production browser traversal crossed both distance thresholds of a 1,404-house cell with a 1,428 m view-adjusted reference distance. The cell switched to the distant mesh at 1.10 times that distance and back at 0.90. In separate fixed-camera RGB comparisons, rendering the previous detailed ridges instead of the distant mesh in the far cells changed 632 pixels from the quay and 28 from the waterfront. With the ridge blend both comparisons were pixel-identical. A ten-second hillside pan on Intel UHD Auto at a 1920 × 1080 viewport averaged 71.8 FPS with a 14.1 ms p95 frame interval.

@@ -446,19 +446,19 @@ export function updateHouseLevels(meshes: readonly InstancedMesh[], eye: Vector3
  * Material of the houses: wall colour per instance, roof colour from the attribute aRoof.
  * lit is the share of houses with lit windows, shared with the island material.
  */
-export function createHouseMaterial(lit: IUniform<number>): MeshLambertMaterial {
+export function createHouseMaterial(lit: IUniform<number>, farM = { value: HOUSE_FAR_M }): MeshLambertMaterial {
   // Flat shading takes the normals from the moved faces, not from the unit mesh.
   const material = new MeshLambertMaterial({ flatShading: true });
   const fog = farFogFragment();
   return extendMaterial(material, {
-    key: 'backdrop-houses-8',
-    uniforms: { uBdLit: lit },
+    key: 'backdrop-houses-9',
+    uniforms: { uBdLit: lit, uBdHouseFarM: farM },
     edit(shader) {
       shader.vertexShader = insertAfter(
         shader.vertexShader,
         'common',
         'attribute float aPart;\nattribute vec3 aRoof;\nattribute vec3 aShape;\n' +
-          'uniform float uBdLit;\nvarying vec3 vBdHouse;\nvarying vec4 vBdFacade;',
+          'uniform float uBdLit;\nuniform float uBdHouseFarM;\nvarying vec3 vBdHouse;\nvarying vec4 vBdFacade;',
       );
       shader.vertexShader = insertAfter(
         shader.vertexShader,
@@ -466,6 +466,14 @@ export function createHouseMaterial(lit: IUniform<number>): MeshLambertMaterial 
         /* glsl */ `
 if (position.y > 1.1) {
   transformed.x = sign(position.x) * aShape.x;
+  #ifdef USE_INSTANCING
+    if (position.x != 0.0) {
+      // Match the far peak before the cell can switch in either direction.
+      vec3 offset = (modelMatrix * instanceMatrix)[3].xyz - cameraPosition;
+      float range = uBdHouseFarM * uBdHouseFarM;
+      transformed.x *= 1.0 - smoothstep(0.49 * range, ${((1 - HOUSE_FAR_BAND) ** 2).toFixed(6)} * range, dot(offset, offset));
+    }
+  #endif
   transformed.y = 1.0 + aShape.y;
 }
 `,
@@ -535,10 +543,14 @@ totalEmissiveRadiance += vec3(1.0, 0.62, 0.3) * (0.32 + 0.38 * room)
  * out of view are culled and far cells draw the far house (updateHouseLevels). All share one
  * material; the two geometries of a cell share its instance attributes.
  */
-export function createHouses(houses: Float32Array, lit: IUniform<number>): InstancedMesh[] {
+export function createHouses(
+  houses: Float32Array,
+  lit: IUniform<number>,
+  farM?: IUniform<number>,
+): InstancedMesh[] {
   const geometry = createHouseGeometry();
   const farGeometry = createHouseGeometry(true);
-  const material = createHouseMaterial(lit);
+  const material = createHouseMaterial(lit, farM);
   const matrix = new Matrix4();
   const position = new Vector3();
   const rotation = new Quaternion();

@@ -600,7 +600,8 @@ export function buildIsland(ctx: WorldContext, input: IslandInput): BackdropIsla
   const apronMesh = new Mesh(own(geometryOf(apron.positions, apron.indices)), material);
   apronMesh.name = `backdrop-${kind}-apron`;
   add(apronMesh, RENDER_ORDER.island);
-  const suburb: InstancedMesh[] = createHouses(houses, uniforms.uBdLit);
+  const houseFarM = { value: HOUSE_FAR_M };
+  const suburb: InstancedMesh[] = createHouses(houses, uniforms.uBdLit, houseFarM);
   /** Factor of the view on HOUSE_FAR_M, 1 in the reference view. */
   let houseView = 0;
   const clumpDir = new Vector3();
@@ -681,7 +682,8 @@ export function buildIsland(ctx: WorldContext, input: IslandInput): BackdropIsla
         houseView,
         viewScale(drawingHeightPx(world.renderer, world.renderScale), world.camera.fov),
       );
-      updateHouseLevels(suburb, eye, HOUSE_FAR_M * houseView);
+      houseFarM.value = HOUSE_FAR_M * houseView;
+      updateHouseLevels(suburb, eye, houseFarM.value);
       if (roads) {
         world.camera.updateMatrixWorld();
         roadFrustum.setFromProjectionMatrix(

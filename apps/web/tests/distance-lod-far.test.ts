@@ -514,6 +514,24 @@ describe('houses of the distant island', () => {
     expect(cells.reduce((sum, cell) => sum + cell.length, 0)).toBe(houses.length);
   });
 
+  it('matches the far roof once both detailed ridge ends meet at its peak', () => {
+    function triangles(far: boolean): string[] {
+      const geometry = createHouseGeometry(far);
+      const position = geometry.getAttribute('position');
+      const result: string[] = [];
+      for (let i = 0; i < position.count; i += 3) {
+        const face = [i, i + 1, i + 2].map(j => {
+          const y = position.getY(j);
+          return [y > 1 ? 0 : position.getX(j), y, position.getZ(j)].join(',');
+        });
+        if (new Set(face).size === 3) result.push(face.sort().join('|'));
+      }
+      geometry.dispose();
+      return result.sort();
+    }
+    expect(triangles(false)).toEqual(triangles(true));
+  });
+
   it('gives far cells the far house and near cells the full one, with a band', () => {
     const meshes = createHouses(houses, { value: 0 });
     expect(meshes).toHaveLength(3);
