@@ -162,3 +162,9 @@ A separate ten-second descent under normal movement at 1080p on Intel UHD Auto a
 The previous poncha board showed bare wood from the Largo. Its lettering lay inside the board and faced inward. A folding board now has separate outward-facing chalk surfaces on the east and west. The café awning has a cream and ochre striped underside and a matching valance. Both changes reuse the existing material batches. [Street-level comparison, earlier on the left](barreirinha-cafe.jpg).
 
 The board was checked from both approaches at 16:00. A separate 6.5-second walk using forward input along the frontage covered 25.7 m in the 1080p Intel UHD Auto run and averaged 67.9 FPS (p95 16.8 ms). The avatar finished grounded and the browser reported no shader or page errors.
+
+## Socorro at dusk
+
+Three mapped streets and paths at Largo do Socorro now use the pedestrian crown-clearance rule during vegetation placement. Upper branches can still shade the walk. At 18:48 the avatar walked all ten route waypoints from the fort approach to the bathing platform and finished grounded at 2.19 m. [Actual follow-camera view at the turn onto the Largo](socorro-dusk.jpg).
+
+A separate 6.5-second walk beside the square at 1080p on Intel UHD Auto averaged 76.8 FPS, p95 16.7 ms. The camera can still pass behind a trunk when steering off the mapped route towards the corner facade. The frame-time sample covers the square only.

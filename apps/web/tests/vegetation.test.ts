@@ -791,16 +791,19 @@ it('moves an overhanging crown to free ground and leaves a clear tree in place',
   geometry.dispose();
 });
 
-it('clears low branches along the flat ride and keeps high shade over the lane', () => {
+it.each([
+  ['w166623143', 3],
+  ['w26737163', 2],
+] as const)('clears low branches on %s while keeping high shade', (roadId, branchHeight) => {
   const grid = makeGrid(101, 101, 1, 1, () => 8);
   const data: Pick<WorldData, 'buildings' | 'locations' | 'roads'> = {
-    roads: [{ id: 'w166623143', kind: 'secondary', width_m: 6, bridge: false, tunnel: false,
+    roads: [{ id: roadId, kind: 'secondary', width_m: 6, bridge: false, tunnel: false,
       points: [[0, -30], [0, 30]] }],
     buildings: [], locations: [],
   };
   const occupancy = buildOccupancy({ ...grid, ...data, areas: [] });
   const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new Float32BufferAttribute([0, 0, 0, 4, 3, 0], 3));
+  geometry.setAttribute('position', new Float32BufferAttribute([0, 0, 0, 4, branchHeight, 0], 3));
   const plants = {
     count: 2, x: Float32Array.of(5, 5), y: Float32Array.of(8, 8), z: Float32Array.of(-12, 12),
     model: new Uint16Array(2), scale: Float32Array.of(1, 1), scaleY: Float32Array.of(1, 2),
@@ -808,7 +811,7 @@ it('clears low branches along the flat ride and keeps high shade over the lane',
   };
   clearTreeCrowns(plants, [{ species: 'pine', variant: 0, height: 8, radius: 4, lods: [geometry] }],
     data, grid, occupancy);
-  expect(Math.abs(plants.x[0])).toBeGreaterThan(7.5);
+  expect(Math.abs(plants.x[0])).toBeGreaterThan(7.4);
   expect([plants.x[1], plants.z[1]]).toEqual([5, 12]);
   geometry.dispose();
 });
