@@ -32,6 +32,7 @@ export const PROGRESS_KEYS = [
   'secsim.mesh.v1',
   'secsim.mesh.tour.v1',
   'secsim.bench.v1',
+  'secsim.bench.announced.v1',
   'secsim.harbour-courier.v1',
   'secsim.bank-run.counter.v1',
   'secsim.bank-photo.relay',
