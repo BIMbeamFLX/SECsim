@@ -29,6 +29,12 @@ describe('weekly missions', () => {
     const store = createQuestStore(storage, reload);
     const progress = createMissionProgress(store);
     expect(progress.quests).toBe(store);
+    // The logbook draws the stored log unless the game shows it another.
+    expect(progress.log).toBe(store.state);
+    const view = { ...store.state, finished: [...store.state.finished, 'demo-w1'] };
+    const other = createMissionProgress(store);
+    other.showLog(() => view);
+    expect(other.log).toBe(view);
     expect(VENUES.length).toBe(MISSIONS.length);
     // No phone game closes a week ahead, and the levada game ends no week at all.
     progress.finish(5);

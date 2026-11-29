@@ -5,6 +5,7 @@
  * quest store.
  */
 import type { QuestStore } from '../quests/store';
+import type { QuestState } from '../quests/types';
 
 /** The W1 terrace simulation runs on the phone at the cowork, within the playable bay. */
 export const VENUES = [2, 9, 4, 4, 4, 2] as const;
@@ -15,6 +16,7 @@ const REPLACEMENT_PHONE_WEEK = 4;
 /** The weeks over the quest log of this game; there is one store, so it has no default. */
 export function createMissionProgress(store: QuestStore) {
   let tracked: number | null = null;
+  let shown: (() => QuestState) | null = null;
   return {
     /** Demo Days finished from week 1 without a gap. */
     get done() {
@@ -44,6 +46,14 @@ export function createMissionProgress(store: QuestStore) {
     },
     /** The quest log behind the weeks. */
     quests: store,
+    /** The log as the logbook draws it: the stored one, unless the game shows another. */
+    get log(): QuestState {
+      return shown?.() ?? store.state;
+    },
+    /** Let the game say what the logbook draws (a running beat's step shown as done). */
+    showLog(source: () => QuestState) {
+      shown = source;
+    },
   };
 }
 export type MissionProgress = ReturnType<typeof createMissionProgress>;

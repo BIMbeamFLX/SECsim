@@ -184,6 +184,23 @@ describe('the quest log with the story director', () => {
     expect(stamp(again.store.state, 'sunday')).toBeNull();
   });
 
+  it('shows the logbook the won match as done while its beat still plays', () => {
+    const game = startGame(memory({ [STORY.storageKey]: 'play-match' }));
+    game.play(1.2, AT.cowork);
+    game.facts.owned.push('meshtastic');
+    game.play(0.6, AT.cowork);
+    expect(game.director.state().beat).toBe('won');
+    // The log holds the match until the beat ends; the logbook already moves on, as the chip.
+    expect(game.store.cursor()?.step).toBe('play-match');
+    const page = logbookModel(game.quests.shown(), true);
+    expect(page.chain[0]).toMatchObject({ status: 'now', title: "Hear Mapsky's pitch" });
+    expect(page.log[page.log.length - 1]).toMatchObject({ id: 'welcome-match', stamp: 'played' });
+    expect(game.store.cursor()?.step).toBe('play-match');
+    game.endBeat(AT.cowork);
+    expect(game.quests.shown()).toBe(game.store.state);
+    expect(game.store.cursor()?.step).toBe('hear-pitch');
+  });
+
   it('keeps the stamp of a won match through a reload right after the win', () => {
     const storage = memory({ [STORY.storageKey]: 'play-match' });
     const game = startGame(storage);
@@ -202,7 +219,7 @@ describe('the quest log with the story director', () => {
     expect(stamp(again.store.state, 'welcome-match')).toBe('played');
   });
 
-  it('never resumes before the story own save, and logs what it then skips as heard', () => {
+  it("never resumes before the story's own save, and logs what it then skips as heard", () => {
     // A log that is behind the story's id: its last write was lost, or an older build played on.
     const storage = memory({
       [QUESTS_KEY]: JSON.stringify({ v: 1, finished: NINE.slice(0, 2), heard: [], cheated: [] }),

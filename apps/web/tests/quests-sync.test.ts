@@ -13,6 +13,7 @@ import {
   type Facts,
   type GoalChip,
   goalChip,
+  shownLog,
   venueGoal,
   venueNr,
 } from '../src/quests';
@@ -210,6 +211,39 @@ describe('the show of the lock-in', () => {
     const game = facts();
     decide(logAt('demo-w1'), game, active('free-time'), seenAll);
     expect(game.roomReads).toBe(1);
+  });
+});
+
+describe('the log the logbook draws', () => {
+  const beat = (id: string | null): DirectorAt & { beat: string | null } => ({
+    phase: 'beat',
+    objective: null,
+    beat: id,
+  });
+
+  it('shows the step a running beat ends as done, without changing the log', () => {
+    const state = logAt('play-match');
+    const shown = shownLog(state, facts(), beat('won'), seenAll);
+    expect(shown.finished).toEqual([...state.finished, 'play-match']);
+    expect(shown.heard).toEqual([]);
+    expect(state.finished).not.toContain('play-match');
+    // It is stamped as the log will stamp it: LGTM's win is heard, with its line.
+    const lgtm = facts({ shortcut: (quest) => quest.id === 'welcome-match' });
+    expect(shownLog(state, lgtm, beat('won'), seenAll)).toMatchObject({
+      heard: ['play-match'],
+      shortcut: ['play-match'],
+    });
+  });
+
+  it('is the log itself outside a beat and where the beat is not the current step', () => {
+    const state = logAt('play-match');
+    expect(shownLog(state, facts(), { ...active('play-match'), beat: null }, seenAll)).toBe(state);
+    expect(shownLog(state, facts(), { phase: 'idle', objective: null, beat: null }, seenAll))
+      .toBe(state);
+    // A beat of another step (the log is behind or ahead) shows nothing early.
+    expect(shownLog(state, facts(), beat('pablo'), seenAll)).toBe(state);
+    expect(shownLog(state, facts(), beat('no-such-beat'), seenAll)).toBe(state);
+    expect(shownLog(logAt('demo-w2'), facts(), beat('won'), seenAll)).toEqual(logAt('demo-w2'));
   });
 });
 

@@ -7,6 +7,7 @@
 import { button, cards, GAMES, node } from './games';
 import { type MissionProgress, VENUES } from './progress';
 import { MISSIONS } from './rules';
+import { venueWeek } from '../quests/log';
 import { logbookModel } from '../quests/logbook';
 import { LOGBOOK } from '../quests/logbook.data';
 import { renderLogbook } from '../quests/logbook-view';
@@ -65,9 +66,10 @@ export function createMissions(
   /** Show the crew logbook as the log stands now. */
   function list(): void {
     leaveVisit();
-    const venue = progress.quests.venueWeek();
+    const log = progress.log;
+    const venue = venueWeek(log);
     const placed = venue === null || hasVenue(VENUES[venue]);
-    renderLogbook(page, logbookModel(progress.quests.state, placed));
+    renderLogbook(page, logbookModel(log, placed));
   }
   /** The card table of the harbour bar. */
   function cardTable(): void {

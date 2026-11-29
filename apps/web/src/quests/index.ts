@@ -123,6 +123,24 @@ export function decide(
   return actions;
 }
 
+/**
+ * The log as the logbook draws it. While a beat plays, the step that beat ends counts as done
+ * already: the goal chip names the next step by then, and the phone pauses the beat for as
+ * long as it is open. The log itself takes the step only when the beat has ended (rule 2 of
+ * decide), so this state is never stored.
+ */
+export function shownLog(
+  state: QuestState,
+  facts: Facts,
+  director: DirectorAt & { beat: string | null },
+  seen: ReadonlySet<string>,
+): QuestState {
+  const at = cursor(state);
+  if (director.phase !== 'beat' || !at?.director) return state;
+  if (ORDER.indexOf(at.step) !== directorIndex(director)) return state;
+  return finishStep(state, at.step, howEnded(at.quest, at.step, facts, seen));
+}
+
 /** Location number of the place where the current Demo Day is played (weeks 2 to 6), or null. */
 export function venueNr(state: QuestState): number | null {
   const index = venueWeek(state);
@@ -299,6 +317,8 @@ export interface Quests {
   venueNr(): number | null;
   /** The taxi's goal while the story has none: the venue of the current Demo Day, or null. */
   taxiGoal(): VenueGoal | null;
+  /** The log as the logbook draws it: during a beat the step it ends is shown as done. */
+  shown(): QuestState;
   readonly debug: QuestsDebugApi;
 }
 
@@ -385,6 +405,11 @@ export function createQuests(options: QuestsOptions): Quests {
     venueWeek: () => store.venueWeek(),
     venueNr: () => venueNr(store.state),
     taxiGoal: () => venueGoal(store.state, options.venue),
+    shown(): QuestState {
+      const director = story.state();
+      observe(directorIndex(director));
+      return shownLog(store.state, facts, director, seen);
+    },
     debug: {
       state,
       finishQuest(): QuestsDebugState {

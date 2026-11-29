@@ -1019,6 +1019,8 @@ export async function createGame(
   let storySyncS = 0;
   const quests = createQuests({ store: questStore, story, shelf, talks, minigames, lockin,
     venue: (week) => weeklyVenues[week - 1] ?? null });
+  // quest hook: during a beat the logbook shows the step that beat ends as done, as the chip.
+  missionProgress.showLog(() => quests.shown());
   /** flow hook: progress made elsewhere (or before a reload) ends the matching quest step. */
   function syncStory(dt: number): void {
     storySyncS -= dt;
