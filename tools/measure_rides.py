@@ -42,6 +42,9 @@ SAMPLE = """async (trackRoad) => {
   let previous = await new Promise(requestAnimationFrame);
   const since = previous;
   let lastSample = since;
+  // This westbound carriageway is monotone in x. Aim along the same lane through its bends.
+  const promenade = Array.isArray(trackRoad) ? trackRoad : null;
+  let segment = 0;
   if (trackRoad) trace.push([start.x, start.z]);
   game.scooter.drive({throttle: .85});
   try {
@@ -52,6 +55,16 @@ SAMPLE = """async (trackRoad) => {
         if (trackRoad && now - lastSample >= 200) {
           const p = game.scooter.getState();
           trace.push([p.x, p.z]);
+          if (promenade && p.x < 401) {
+            const aimX = p.x - 10;
+            while (segment + 2 < promenade.length && promenade[segment + 1][0] > aimX) segment++;
+            const [ax, az] = promenade[segment], [bx, bz] = promenade[segment + 1];
+            const aimZ = az + (bz - az) * (aimX - ax) / (bx - ax) + 1;
+            const error = p.heading - Math.atan2(aimX - p.x, aimZ - p.z);
+            const correction = 1.5 * Math.atan2(Math.sin(error), Math.cos(error));
+            const steer = Math.max(-1, Math.min(1, correction));
+            game.scooter.drive({throttle: .85, steer});
+          }
           lastSample = now;
         }
         if (now - since >= 12000) done();
@@ -129,6 +142,9 @@ def main() -> None:
         promenade = [
             r for r in roads if r["id"] in {"w167023049", "w316457938", "w166623131", "w166623137"}
         ]
+        promenade_path = sorted(
+            {tuple(p) for road in promenade for p in road["points"]}, reverse=True
+        )
         mapped_routes = {
             "promenade": promenade,
             "evening": promenade,
@@ -147,7 +163,9 @@ def main() -> None:
             for attempt in range(1, 3):
                 page.evaluate(PLACE, [x, z, heading, hour])
                 page.wait_for_timeout(4000)
-                result = page.evaluate(SAMPLE, carriageway is not None)
+                result = page.evaluate(
+                    SAMPLE, promenade_path if carriageway is promenade else carriageway is not None
+                )
                 trace = result.pop("trace")
                 result["attempts"] = attempt
                 if carriageway is not None:
@@ -157,7 +175,7 @@ def main() -> None:
                         continue
                 if name == "arriaga" and result["endSpeedMps"] < 1:
                     continue
-                if result["travelM"] >= 4:
+                if result["travelM"] >= (100 if carriageway is promenade else 4):
                     break
             else:
                 detail = (
