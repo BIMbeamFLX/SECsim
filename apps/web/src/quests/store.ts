@@ -159,6 +159,8 @@ export function createQuestStore(
   let memoryOnly = false;
   /** The unreadable text that is already in the backup. */
   let backedUp: string | null = null;
+  /** True from "New game" until the page has reloaded: the game still runs, the log is shut. */
+  let closed = false;
 
   /** Append one entry to the backups and keep the newest ones; false if the write failed. */
   function backup(keys: Record<string, string>): boolean {
@@ -178,6 +180,7 @@ export function createQuestStore(
 
   /** Rule 3: raise the old counter to the weeks done; never lower it. */
   function mirror(): void {
+    if (closed) return;
     const done = weeksDone(state);
     if (done > parseCounter(readStored(COUNTER_KEY, storage))) {
       writeStored(COUNTER_KEY, String(done), storage);
@@ -219,7 +222,8 @@ export function createQuestStore(
 
   /** Apply a change of the pure log; true if it changed anything. */
   function apply(next: QuestState): boolean {
-    if (next === state) return false;
+    // After "New game" the frame loop runs on until the reload and must not log its old story.
+    if (closed || next === state) return false;
     commit(next);
     return true;
   }
@@ -264,7 +268,7 @@ export function createQuestStore(
       // An empty log, so the next start is not pristine: it resumes on Sunday.
       state = EMPTY_LOG;
       pristine = false;
-      memoryOnly = false;
+      closed = true;
       writeStored(QUESTS_KEY, serialise(state), storage);
       // Every module still holds its old save in memory and would write it back.
       reload();

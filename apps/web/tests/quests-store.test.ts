@@ -350,6 +350,22 @@ describe('New game', () => {
     expect(next.weeksDone()).toBe(0);
   });
 
+  it('shuts the log until the page has reloaded', () => {
+    const storage = memory(fullSave());
+    const store = createQuestStore(storage, reload);
+    expect(store.newGame()).toBe(true);
+    // The frame loop runs on until the reload: its old story must not come back.
+    expect(store.finish('ride-to-flat', 'played')).toBe(false);
+    store.cheatFinishQuest();
+    store.cheatJumpToWeek(4);
+    expect(store.state.finished).toEqual([]);
+    expect(storage.data.get(QUESTS_KEY)).toBe(text([]));
+    expect(storage.data.has(COUNTER_KEY)).toBe(false);
+    // The reload opens it again.
+    const next = createQuestStore(storage, reload);
+    expect(next.finish('ride-to-flat', 'played')).toBe(true);
+  });
+
   it('backs up only what is there', () => {
     const storage = memory({ [STORY.storageKey]: 'dinner', 'secsim.music.on.v1': '1' });
     const store = createQuestStore(storage, reload, () => 5);

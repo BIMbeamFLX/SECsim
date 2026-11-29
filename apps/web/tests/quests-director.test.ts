@@ -214,6 +214,24 @@ describe('the quest log with the story director', () => {
     expect(again.store.cursor()?.step).toBe('demo-w3');
   });
 
+  it('keeps the log empty after New game while the old game still runs', () => {
+    const storage = memory({ [STORY.storageKey]: 'hear-pitch' });
+    const game = startGame(storage);
+    game.play(1.2, AT.cowork);
+    expectInStep(game, 'hear-pitch');
+    expect(game.quests.debug.newGame()).toBe(true);
+    const empty = storage.getItem(QUESTS_KEY);
+    expect(JSON.parse(empty ?? '')).toMatchObject({ finished: [] });
+    // The page has not unloaded yet: the director still runs the pitch, the sync still beats.
+    game.play(0.6, AT.cowork);
+    expect(storage.getItem(QUESTS_KEY)).toBe(empty);
+    expect(storage.getItem(COUNTER_KEY)).toBeNull();
+    // The reload starts on Sunday, at the flat door.
+    const again = startGame(storage);
+    again.play(1.2, AT.nowhere);
+    expectInStep(again, 'catch-key');
+  });
+
   it('lets the director follow a cheated quest, also inside a beat', () => {
     const game = startGame(memory({ [STORY.storageKey]: 'hear-pitch' }));
     game.play(1.2, AT.cowork);
