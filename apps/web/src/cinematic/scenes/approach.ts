@@ -126,6 +126,7 @@ export function createScene(): CinematicScene {
   let control: IslandControl | null = null;
   /** Set by dispose: a build still awaiting its loads must undo itself (early skip). */
   let disposed = false;
+  let patchLoad: AbortController | null = null;
   /** Airport offset from the real into the collage frame; (0, 0) without a collage. */
   let offsetX = 0;
   let offsetZ = 0;
@@ -276,13 +277,16 @@ export function createScene(): CinematicScene {
     ctx = context;
     const world = context.world;
     if (!world) throw new Error('approach: needs the world stage');
+    patchLoad = new AbortController();
     patch = await loadAirportPatch({
+      signal: patchLoad.signal,
       baseUrl: context.assetBaseUrl,
       renderer: context.renderer,
       textures,
       quality: context.quality,
       rng: context.rng('airport'),
     });
+    patchLoad = null;
     if (disposed) {
       patch.dispose();
       patch = null;
@@ -348,6 +352,7 @@ export function createScene(): CinematicScene {
       try {
         await build(context);
       } catch (error) {
+        if (disposed) return;
         failed = true;
         for (const resolve of settling.splice(0)) resolve(null);
         throw error;
@@ -420,6 +425,9 @@ export function createScene(): CinematicScene {
       panelId === 'window' ? Object.keys(WINDOW_HEADS) : [],
     dispose(): void {
       disposed = true;
+      patchLoad?.abort();
+      patchLoad = null;
+      for (const resolve of settling.splice(0)) resolve(null);
       carrack = undefined;
       lens?.remove();
       lens = null;

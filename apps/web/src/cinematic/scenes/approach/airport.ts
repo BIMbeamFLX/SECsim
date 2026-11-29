@@ -106,6 +106,7 @@ export interface RunwayFrame {
 export interface AirportPatchOptions {
   /** App base URL with a trailing slash. */
   baseUrl: string;
+  signal?: AbortSignal;
   renderer: WebGLRenderer;
   textures: TextureRegistry;
   quality: Quality;
@@ -227,12 +228,13 @@ function numberTexture(text: string): Texture | null {
 export async function loadAirportPatch(options: AirportPatchOptions): Promise<AirportPatch> {
   const base = `${options.baseUrl}${AIRPORT_DIR}`;
   const [world, airportJson] = await Promise.all([
-    loadWorld(base),
-    fetch(`${base}airport.json`).then((r) => {
+    loadWorld(base, url => fetch(url, { signal: options.signal })),
+    fetch(`${base}airport.json`, { signal: options.signal }).then((r) => {
       if (!r.ok) throw new Error(`airport.json: HTTP ${r.status}`);
       return r.json() as Promise<unknown>;
     }),
   ]);
+  options.signal?.throwIfAborted();
   return buildAirportPatch(world, parseAirport(airportJson), options);
 }
 

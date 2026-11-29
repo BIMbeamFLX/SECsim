@@ -449,6 +449,7 @@ export function createIntro(options: IntroOptions): Intro {
     entry.status = 'loading';
     entry.root.visible = false;
     const fallback = (): void => {
+      if (sets.get(entry.id) !== entry) return;
       try {
         entry.scene.dispose();
       } catch {
@@ -463,7 +464,7 @@ export function createIntro(options: IntroOptions): Intro {
     };
     entry.scene
       .init(ctx)
-      .then(() => warmUp(entry, ctx.renderer))
+      .then(() => sets.get(entry.id) === entry ? warmUp(entry, ctx.renderer) : undefined)
       .then(() => {
         entry.status = 'ready';
       })

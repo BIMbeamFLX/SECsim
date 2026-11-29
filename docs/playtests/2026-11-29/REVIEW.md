@@ -250,3 +250,9 @@ From the usual apartment arrival point on the production build, holding W for 1.
 Both visits now show the three place settings named in the station text. The first apartment includes the phone by the lamp and a shallow view of terracotta roofs through the sash. The daylight cutaways use a single 512 px directional shadow map when the view redraws. The furnishings stay within four instanced geometry batches. [Apartment overview, earlier on the left](apartment-cutaway.jpg).
 
 The production playtest walked to the flat, entered with E, selected the room, inspected both stations and left the interior. Six consecutive walks between the stations recorded 609 intervals between room render calls over 4.90 seconds. The individual walks had p95 intervals between 12.5 and 14.5 ms. These measure movement in the cutaway, which renders on demand while the open world is paused.
+
+## Skipping the airport set at the scooter handover
+
+A 158.3 ms departure frame coincided with a 154.7 ms promise callback in the world loader after the intro had been skipped. The airport set was still fetching its separate bake and could build the patch before noticing disposal. Skipping now aborts those fetches, checks cancellation before mesh construction, and prevents a disposed set from starting a shader warm-up or fallback.
+
+In the subsequent full 822 m handover-to-door drive the largest interval was 50 ms (previous full ride 170.8 ms). The route took 109.8 seconds and averaged 62.8 FPS, with a 20.7 ms p95 and 20.9 ms p99. The automatic Intel UHD tier ended at render scale 0.65 in both full rides. There were still 17 intervals above 25.01 ms, versus 11 previously. The result isolates the large handover stall; this pair of runs does not establish a reduction in the smaller hitches.
