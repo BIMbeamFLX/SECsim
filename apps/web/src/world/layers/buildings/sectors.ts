@@ -27,6 +27,9 @@ export const SEGMENT_ORDER: readonly number[] = (() => {
 const UPRIGHT_EPS = 1e-3;
 /** Cosine margin of the facing test: a wall this close to edge-on is still drawn. */
 const FACING_MARGIN = 0.02;
+const SECTOR_STEP = (2 * Math.PI) / WALL_SECTORS;
+const FACING_ARC = Math.acos(-FACING_MARGIN);
+const ALL_WALLS = (1 << WALL_SECTORS) - 1;
 
 /** An index sorted by wall sector. */
 export interface SectorIndex {
@@ -102,22 +105,17 @@ export function sectorIndex(positions: Float32Array, indices: Uint32Array): Sect
  * Upright walls only, so the camera height does not matter.
  */
 export function facingSectors(rect: GroundRect, x: number, z: number): number {
-  const all = (1 << WALL_SECTORS) - 1;
-  if (x >= rect.minX && x <= rect.maxX && z >= rect.minZ && z <= rect.maxZ) return all;
-  const step = (2 * Math.PI) / WALL_SECTORS;
+  if (x >= rect.minX && x <= rect.maxX && z >= rect.minZ && z <= rect.maxZ) return ALL_WALLS;
   let mask = 0;
   for (const px of [rect.minX, rect.maxX]) {
     for (const pz of [rect.minZ, rect.maxZ]) {
-      const towards = Math.atan2(z - pz, x - px);
-      for (let k = 0; k < WALL_SECTORS; k += 1) {
-        if (mask & (1 << k)) continue;
-        // Largest cosine between the direction to the camera and a normal of the sector.
-        const from = k * step;
-        const offset = (((towards - from) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
-        const best =
-          offset <= step ? 1 : Math.max(Math.cos(offset), Math.cos(offset - step));
-        if (best > -FACING_MARGIN) mask |= 1 << k;
-      }
+      // Every normal that can face this corner lies on one continuous arc.
+      // Start on a positive turn so the sector run only needs wrapping at its upper end.
+      const towards = Math.atan2(z - pz, x - px) + 2 * Math.PI;
+      const first = Math.floor((towards - FACING_ARC) / SECTOR_STEP);
+      const end = Math.ceil((towards + FACING_ARC) / SECTOR_STEP);
+      const run = ((1 << (end - first)) - 1) << (first % WALL_SECTORS);
+      mask |= (run | (run >>> WALL_SECTORS)) & ALL_WALLS;
     }
   }
   return mask;
