@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createWaterMaterial } from '../src/world/layers/sea/ocean';
 import { specularFoot, trackQuayLights } from '../src/world/layers/sea/quayLights';
 
-function fixture(positions = [0, 5, 0, 25, 80, 0, 0, 4, 100]) {
+function fixture(positions = [0, 5, 0, 25, 80, 0, 0, 4, 100], limit?: number) {
   const scene = new Scene();
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
@@ -15,7 +15,7 @@ function fixture(positions = [0, 5, 0, 25, 80, 0, 0, 4, 100]) {
   const material = createWaterMaterial({ mode: 'ocean', normalMap: new Texture(), quayLights: true }).material;
   const camera = new PerspectiveCamera();
   camera.position.set(0, 10, 30); camera.lookAt(0, 5, 0);
-  const update = trackQuayLights(scene, material, 0, (_x, z) => z < 40 ? -5 : 12);
+  const update = trackQuayLights(scene, material, 0, (_x, z) => z < 40 ? -5 : 12, limit);
   return { update, camera, u: material.uniforms, bulbs };
 }
 
@@ -38,7 +38,22 @@ describe('quay lights', () => {
     expect(u.uQuayFoot.value.some((foot: { x: number }) => foot.x === 0)).toBe(true);
   });
 
-  it('omits the trails for day, hidden bulbs, open ocean and the low-tier material', () => {
+  it('keeps a finite reflection directly beneath the camera', () => {
+    const { update, camera, u } = fixture([0, 5, 30]);
+    update(camera, 0, 1);
+    expect(u.uQuayCount.value).toBe(1);
+    expect(Math.abs(u.uQuayFoot.value[0].w)).toBeCloseTo(1 / 1.1);
+    expect(u.uQuayTrail.value[0].x).toBeCloseTo(1 / 3);
+  });
+
+  it('limits the low tier to three ranked reflections', () => {
+    const positions = Array.from({ length: 6 }, (_, i) => [0, 5, -i * 4]).flat();
+    const { update, camera, u } = fixture(positions, 3);
+    update(camera, 0, 1);
+    expect(u.uQuayCount.value).toBe(3);
+  });
+
+  it('omits the trails for day, hidden bulbs, open ocean and materials without quay lights', () => {
     const { update, camera, u, bulbs } = fixture();
     update(camera, 1, 1);
     expect(u.uQuayCount.value).toBe(0);

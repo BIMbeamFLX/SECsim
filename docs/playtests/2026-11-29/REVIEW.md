@@ -1555,3 +1555,9 @@ The ocean and inland water now use the sky's lunar direction. The lit fraction, 
 A production Chrome check sampled the sky and ocean uniforms at every whole hour of the game day. All 24 direction pairs matched, and the ocean's moonlight was zero at every sample with the moon below −0.02 in vertical direction. The [02:00 view from the water](moon-over-water.jpg) shows the reflection aligned with the low moon. The check reported no page or shader errors.
 
 Before the lunar change, two full 40-second deck-height passes on build cb15d62 covered the harbour approach through São Tiago on Intel UHD Auto at a 1920 × 1080 viewport. Across the eight ten-second legs the mean ranged from 65.5 to 70.8 FPS. The second leg recorded the most intervals above 16.7 ms on both passes (33 of 655 and 28 of 707). The longest individual interval was 59.4 ms on the first leg of the repeat.
+
+### Marina lamp reflections on Low
+
+Up to three nearby quay lamps cast broken reflections on Low, selected from the same bulb positions and colours as the higher tiers. The projected trail stays finite when the eye passes directly above a bulb. The [matched 23:15 stern crops](low-marina-lamps.jpg) show the previous water on the left and the revised reflections on the right.
+
+In Chrome on Intel UHD at fixed Low scale 0.65, the median ocean draw at night took 0.157 ms with the old shader and 0.161 ms with three lights. By day the selected count fell to zero. On the final build, two ten-second camera pans from the stern at a 1920 × 1080 viewport on Auto averaged 71.5 FPS at blue hour and 70.0 FPS at night. Both had a 16.3 ms p95 interval. Neither pan reported a page or shader error.

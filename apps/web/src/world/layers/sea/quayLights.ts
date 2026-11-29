@@ -23,6 +23,7 @@ export function specularFoot(eyeHeight: number, lampHeight: number): number {
 /** Bind to the very same bulb vertices and colours that the street-prop layer draws at night. */
 export function trackQuayLights(
   scene: Scene, material: ShaderMaterial, sea: number, heightAt: (x: number, z: number) => number,
+  limit = QUAY_GLINTS,
 ) {
   const bulbs = scene.getObjectByName('props-lamp-glow') as Points | undefined;
   const source = bulbs?.geometry.getAttribute('position');
@@ -51,7 +52,7 @@ export function trackQuayLights(
       for (const lamp of candidates) {
         const dx = lamp.x - eye.x, dz = lamp.z - eye.z;
         const distance = Math.hypot(dx, dz);
-        if (distance < REACH_M && dx * forward.x + dz * forward.z > -0.2 * distance) {
+        if (distance < REACH_M && dx * forward.x + dz * forward.z >= -0.2 * distance) {
           // Rank the reflection on the water. A nearby bulb beside the ship can otherwise
           // displace a visible lamp across the basin. Trails just beyond the edge still count.
           const t = specularFoot(eye.y - sea, lamp.y);
@@ -63,18 +64,20 @@ export function trackQuayLights(
         }
       }
       selected.sort((a, b) => a.priorityDistance - b.priorityDistance);
-      selected.length = Math.min(selected.length, QUAY_GLINTS);
+      selected.length = Math.min(selected.length, limit, QUAY_GLINTS);
     }
     u.uQuayCount.value = selected.length;
     selected.forEach((lamp, i) => {
       const dx = lamp.x - eye.x, dz = lamp.z - eye.z;
-      const distance = Math.max(1, Math.hypot(dx, dz));
+      const distance = Math.hypot(dx, dz);
+      const dirX = distance === 0 ? 1 : dx / distance;
+      const dirZ = distance === 0 ? 0 : dz / distance;
       const t = specularFoot(eye.y - sea, lamp.y);
       // Angular spread of the wave slopes widens a glint and stretches it toward the observer.
-      const lateral = distance * (1.1 + distance * 0.045);
-      const along = distance * (3.0 + distance * 0.38);
-      u.uQuayFoot.value[i].set(eye.x + dx * t, eye.z + dz * t, dz / lateral, -dx / lateral);
-      u.uQuayTrail.value[i].set(dx / along, dz / along,
+      const lateral = 1.1 + distance * 0.045;
+      const along = 3.0 + distance * 0.38;
+      u.uQuayFoot.value[i].set(eye.x + dx * t, eye.z + dz * t, dirZ / lateral, -dirX / lateral);
+      u.uQuayTrail.value[i].set(dirX / along, dirZ / along,
         power * Math.max(0, 1 - distance / REACH_M), lamp.warmth);
     });
   };
@@ -94,6 +97,7 @@ vec3 secQuayGlints(vec2 water, vec2 ripple, float depth) {
     float across = dot(delta, uQuayFoot[i].zw);
     float along = dot(delta, uQuayTrail[i].xy);
     float envelope = max(0.0, 1.0 - across * across - along * along);
+    if (envelope == 0.0) continue;
     float facet = smoothstep(-0.12, 0.42, ripple.x + ripple.y * 0.45 + along * 0.23);
     vec3 tint = mix(vec3(1.0, 0.69, 0.34), vec3(1.0, 0.46, 0.15), uQuayTrail[i].w);
     light += tint * uQuayTrail[i].z * envelope * envelope * (0.018 + 0.46 * facet * facet);

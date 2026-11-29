@@ -127,7 +127,7 @@ export function createSeaLayer(): Layer {
         normalMap: ripples,
         depthMap,
         waterfront,
-        quayLights: ctx.quality !== 'low',
+        quayLights: true,
         depthGrid: new Vector4(ctx.grid.sizeX, ctx.grid.sizeZ, ctx.grid.cols, ctx.grid.rows),
         grid,
       });
@@ -190,8 +190,11 @@ export function createSeaLayer(): Layer {
         updateReflection ??= trackWaterfront(ctx.scene, oceanMaterial.material);
         updateReflection(ctx.camera, ocean.position.y);
       }
-      if (ctx.quality !== 'low' && dt > 0) {
-        updateQuayLights ??= trackQuayLights(ctx.scene, oceanMaterial.material, ocean.position.y, ctx.heightAt);
+      if (dt > 0) {
+        updateQuayLights ??= trackQuayLights(
+          ctx.scene, oceanMaterial.material, ocean.position.y, ctx.heightAt,
+          ctx.quality === 'low' ? 3 : undefined,
+        );
         updateQuayLights(ctx.camera, ctx.env.daylight, ctx.time.elapsed);
       }
       inland?.update(light, ctx.camera);
