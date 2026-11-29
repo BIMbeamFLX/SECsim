@@ -62,7 +62,7 @@ it('keeps a walkable bridge and a separate streambed at both mapped crossings', 
       if (node instanceof Mesh && node.material.name === 'gravel') beds.push(node);
     });
     const ray = new Raycaster();
-    for (const [x, y] of [[559.5, 975.5], [551.5, 785.5]]) {
+    for (const [x, y] of [[559.5, 975.5], [551.5, 785.5], [582.5, 775.5], [529.5, 797.5]]) {
       ray.setFromCamera(new Vector2(x / 960 - 1, 1 - y / 540), camera);
       expect(ray.intersectObjects(beds, false)[0]?.point.y).toBeGreaterThan(0);
     }

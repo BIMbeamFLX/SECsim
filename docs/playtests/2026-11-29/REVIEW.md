@@ -583,3 +583,26 @@ disappeared. A thin bright edge remains at the confluence. Of 447 originally bri
 pixels near the short strip, 79 remained above 155 in all three colour channels.
 The same native 1080p High view measured only 4.3 FPS over 12 seconds (451 ms p95)
 in this run. This was not a paired timing test.
+
+## Santa Luzia and João Gomes confluence
+
+A clipped edge from one stream ends inside a triangle of the other stream. Looking
+up the height at shared vertices alone left a bright opening below the bridge. During
+loading, overlapping gravel meshes now sample the adjoining bed at each shelf vertex.
+The added faces end at the lower gravel surface. Four camera rays exercise both seams.
+In the same crop, the 79 remaining bright pixels along the short seam fell to zero.
+[Confluence detail, previous repair on the left](river-confluence.jpg).
+
+To check the earlier 4.3 FPS reading, the previous build alternated the index ranges
+of the seven gravel meshes in one warmed Chrome session. The original gravel stayed
+visible throughout. Four 12-second samples (sides on, off, off, on) averaged 89.9,
+86.2, 78.7 and 37.3 FPS. The earlier low result did not recur. Frame delivery varied
+even with the same geometry.
+
+The completed confluence at 1920 × 1080 High on the RTX 4080 Laptop GPU averaged
+68 FPS over 12 seconds, with a 21 ms p95 interval. A separate short run interleaved
+both index ranges in four-frame blocks. GPU timer queries covered each visible gravel
+draw in the perspective camera. The median draw took 0.0205 ms without sides
+(57 samples) and 0.0215 ms with sides (54 samples). The three visible bed meshes were
+the same in both modes. Both modes had a 14 ms p95 browser frame interval in this
+short run. The GPU timings exclude other materials, post-processing and presentation.

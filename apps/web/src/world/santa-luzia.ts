@@ -1,4 +1,4 @@
-import { AnimationMixer, BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial, type Object3D } from 'three';
+import { AnimationMixer, BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial, Raycaster, type Object3D } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { extendMaterial, insertAfter } from '../render/shader';
 import { bankCuts, cutChannel, type BankSection } from './channel-cut';
@@ -13,17 +13,39 @@ interface Surface {
 }
 
 /** Close exposed steps between gravel strips, including the confluence of two channel meshes. */
-function closeGravelSteps(beds: BufferGeometry[]): void {
+function closeGravelSteps(beds: Mesh[]): void {
   const lowest = new Map<string, number>();
-  const strips = beds.map(geometry => {
+  const strips = beds.map(mesh => {
+    const geometry = mesh.geometry;
     const pos = geometry.getAttribute('position');
     const keys = Array.from({ length: pos.count }, (_, i) => {
       const key = pos.getX(i) + '/' + pos.getZ(i);
       lowest.set(key, Math.min(lowest.get(key) ?? Infinity, pos.getY(i)));
       return key;
     });
-    return { geometry, pos, keys };
+    geometry.computeBoundingBox();
+    return { mesh, geometry, pos, keys };
   });
+  // At a confluence, a clipped shelf can end inside another bed's triangle. Both
+  // strips use the survey's world coordinates. Sample the original beds before adding walls.
+  const probe = new Raycaster();
+  probe.ray.direction.set(0, 1, 0);
+  for (const strip of strips) {
+    for (const other of strips) {
+      const bounds = other.geometry.boundingBox!;
+      if (strip === other || !strip.geometry.boundingBox!.intersectsBox(bounds)) continue;
+      const sampled = new Set<string>();
+      const { min, max } = bounds;
+      strip.keys.forEach((key, i) => {
+        const x = strip.pos.getX(i), z = strip.pos.getZ(i);
+        if (x < min.x || x > max.x || z < min.z || z > max.z || sampled.has(key)) return;
+        sampled.add(key);
+        probe.ray.origin.set(x, min.y - 1, z);
+        const hit = probe.intersectObject(other.mesh, false)[0];
+        if (hit) lowest.set(key, Math.min(lowest.get(key)!, hit.point.y));
+      });
+    }
+  }
   for (const { geometry, pos, keys } of strips) {
     const normal = geometry.getAttribute('normal'), uv = geometry.getAttribute('uv');
     const indices = Array.from(geometry.index!.array);
@@ -174,12 +196,10 @@ export async function loadSantaLuzia(data: Pick<WorldData, 'roads'>, grid: Heigh
   const proxies: Object3D[] = [];
   network.scene.traverse(o => { if (o.userData.riverCollision) proxies.push(o); });
   for (const o of proxies) collectCollision(o, surfaces);
-  const beds = new Set<BufferGeometry>();
   const waterSheets = new Set(['flow', 'Água corrente · 58%', 'Reflexo de corrente']);
   root.traverse(o => {
     if (!(o instanceof Mesh)) return;
     o.receiveShadow = true;
-    if (o.material.name === 'gravel') beds.add(o.geometry);
     for (const m of [o.material].flat()) {
       if (materials.has(m)) continue;
       // The current and its highlights are open sheets. A single draw shows either face.
@@ -188,7 +208,11 @@ export async function loadSantaLuzia(data: Pick<WorldData, 'roads'>, grid: Heigh
       materials.add(m);
     }
   });
-  closeGravelSteps([...beds]);
+  const beds: Mesh[] = [];
+  network.scene.traverseVisible(o => {
+    if (o instanceof Mesh && o.material.name === 'gravel') beds.push(o);
+  });
+  closeGravelSteps(beds);
   const cuts = [survey.banks_xz, ...routes.channels].flatMap((s: BankSection[]) => bankCuts(s));
   const ground = excavate(grid, cuts, surfaces);
   const crossings = new Set(['w110233700', 'w1270645214', 'w110233698', 'w1429088032',
