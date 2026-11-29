@@ -1,7 +1,7 @@
 import { addCoworkAccess } from './cowork-arrival';
 import { Landcover } from './format';
 import promenadeHeights from './promenade-heights.json';
-import { straightenPromenade } from './promenade';
+import { gradePalaceWalk, straightenPromenade } from './promenade';
 import marinaHeights from './marina-approach-heights.json';
 import avenidaHeights from './avenida-do-mar-heights.json';
 import avenidaSurvey from './avenida-survey.json';
@@ -411,6 +411,7 @@ export async function loadWorld(
     for (const [index, centimetres, percent] of avenidaSurvey) {
       heights[index] += (centimetres / 100 - heights[index]) * (percent / 100);
     }
+    if (present.has('w490985447')) gradePalaceWalk(meta, heights);
     // Four samples between Nau Sem Rumo and Bettencourt include the bed in the street grade.
     // Bring them up to the modelled bank paving before the river mesh cuts its separate channel.
     for (const [index, grade] of [[278622, 26.7], [279209, 26.5], [279797, 26.2], [280385, 25.9]]) {

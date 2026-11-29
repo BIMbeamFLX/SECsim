@@ -9,6 +9,25 @@ import { loadWorld } from '../src/world/load';
 import { dirFetch, REAL_WORLD_DIR } from './helpers';
 
 describe('the harbour walk', () => {
+  it('keeps the Fontes de João Dinis path continuous up to Avenida Zarco', async () => {
+    const world = await loadWorld('real:/', dirFetch(REAL_WORLD_DIR, 'real:/'));
+    const grid = gridFromWorld(world);
+    const path = world.roads.find(road => road.id === 'w167023136')!;
+    let steepest = 0;
+    for (let i = 1; i < path.points.length; i++) {
+      const [x, z] = path.points[i - 1], [endX, endZ] = path.points[i];
+      const length = Math.hypot(endX - x, endZ - z);
+      const steps = Math.ceil(length);
+      let last = heightAt(grid, x, z);
+      for (let j = 1; j <= steps; j++) {
+        const t = j / steps;
+        const y = heightAt(grid, x + (endX - x) * t, z + (endZ - z) * t);
+        steepest = Math.max(steepest, Math.abs(y - last) / (length / steps));
+        last = y;
+      }
+    }
+    expect(steepest).toBeLessThan(0.07);
+  });
   it('meets the graded seaward pavement with a single painted palace and bastion', async () => {
     const world = await loadWorld('real:/', dirFetch(REAL_WORLD_DIR, 'real:/'));
     const grid = gridFromWorld(world);

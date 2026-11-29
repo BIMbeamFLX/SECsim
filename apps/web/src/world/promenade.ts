@@ -1,4 +1,25 @@
-import type { Road, Vec2 } from './format';
+import type { Road, Vec2, WorldMeta } from './format';
+
+/** Fit the paved palace approach between the Avenida do Mar kerb and the inland grade. */
+export function gradePalaceWalk(meta: WorldMeta, heights: Float32Array): void {
+  const { cols, cell_x_m: dx, cell_z_m: dz } = meta.grid;
+  const west = -meta.size_m.x / 2, north = -meta.size_m.z / 2;
+  for (let col = Math.ceil((382 - west) / dx); west + col * dx < 581; col++) {
+    const x = west + col * dx;
+    // The surveyed avenue bends at Zarco. Anchor on the first grid row inside its north kerb.
+    const avenueZ = 1121.23 + (520.94 - x) * (x < 520.94 ? 0.208 : 0.106);
+    const kerb = Math.ceil((avenueZ - 3.2 - north) / dz);
+    const inland = kerb - 5;
+    const low = heights[kerb * cols + col], high = heights[inland * cols + col];
+    const shoulder = Math.min(1, (x - 382) / 20, (581 - x) / 24);
+    for (let row = inland + 1; row < kerb; row++) {
+      const t = (kerb - row) / (kerb - inland);
+      const grade = low + (high - low) * t;
+      const i = row * cols + col;
+      heights[i] += (grade - heights[i]) * shoulder;
+    }
+  }
+}
 
 /** Align the upper beach walk and carry intersecting streets' shared nodes with it. */
 export function straightenPromenade(roads: Road[]): void {
