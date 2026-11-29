@@ -18,6 +18,7 @@ import { createDepthTexture } from './sea/depth';
 import { createInlandWater, type InlandWater } from './sea/inland';
 import { buildShelter } from './sea/shelter';
 import { trackWaterfront } from './sea/waterfront';
+import { trackQuayLights } from './sea/quayLights';
 import {
   createOceanGeometry,
   createWaterMaterial,
@@ -98,6 +99,7 @@ export function createSeaLayer(): Layer {
   let depthMap: Texture | null = null;
   let waterfront: Texture | null = null;
   let updateReflection: ReturnType<typeof trackWaterfront> | null = null;
+  let updateQuayLights: ReturnType<typeof trackQuayLights> | null = null;
   let inland: InlandWater | null = null;
   let light: WaterLightState | null = null;
 
@@ -121,6 +123,7 @@ export function createSeaLayer(): Layer {
         normalMap: ripples,
         depthMap,
         waterfront,
+        quayLights: ctx.quality !== 'low',
         depthGrid: new Vector4(ctx.grid.sizeX, ctx.grid.sizeZ, ctx.grid.cols, ctx.grid.rows),
         grid,
       });
@@ -181,6 +184,10 @@ export function createSeaLayer(): Layer {
         updateReflection ??= trackWaterfront(ctx.scene, oceanMaterial.material);
         updateReflection(ctx.camera, ocean.position.y);
       }
+      if (ctx.quality !== 'low' && dt > 0) {
+        updateQuayLights ??= trackQuayLights(ctx.scene, oceanMaterial.material, ocean.position.y, ctx.heightAt);
+        updateQuayLights(ctx.camera, ctx.env.daylight, ctx.time.elapsed);
+      }
       inland?.update(light, ctx.camera);
     },
     dispose(): void {
@@ -196,6 +203,7 @@ export function createSeaLayer(): Layer {
       depthMap = null;
       waterfront = null;
       updateReflection = null;
+      updateQuayLights = null;
       inland = null;
       light = null;
     },

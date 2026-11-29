@@ -64,6 +64,7 @@ uniform vec3 uKeyDir;
 uniform float uEnv;
 uniform vec3 uGround;
 uniform vec3 uCityGlow;
+uniform vec2 uCityBearing;
 #ifdef SEC_ENV
 uniform float uFillGain;
 uniform float uFillWhiten;
@@ -77,7 +78,7 @@ ${NOISE_GLSL}
 
 vec3 secSky(vec3 dir) {
   float elevation = asin(clamp(dir.y, 0.0, 1.0));
-  float v = sqrt(elevation / (0.5 * SEC_PI));
+  float v = sqrt(max(elevation, 0.0) / (0.5 * SEC_PI));
   vec2 flat_ = normalize(dir.xz + vec2(1e-6, 0.0));
   vec2 sun = normalize(uSunDir.xz + vec2(1e-6, 0.0));
   float azimuth = acos(clamp(dot(flat_, sun), -1.0, 1.0)) / SEC_PI;
@@ -89,8 +90,8 @@ vec3 secSky(vec3 dir) {
   float pm = 0.1193662 * ((1.0 - g * g) * (1.0 + c * c))
     / ((2.0 + g * g) * pow(1.0 + g * g - 2.0 * g * c, 1.5)) + ${MULTI_SCATTER.toFixed(4)};
   vec3 night = mix(uNightHorizon, uNightZenith, pow(clamp(dir.y, 0.0, 1.0), 0.45));
-  float inland = 0.65 + 0.35 * clamp(-flat_.y, 0.0, 1.0);
-  night += uCityGlow * inland * exp(-max(dir.y, 0.0) * 7.0);
+  float town = 0.5 + 0.5 * dot(flat_, uCityBearing);
+  night += uCityGlow * town * town * exp(-max(dir.y, 0.0) * 5.0);
   return uSunE * (rayleigh * pr + mie * min(pm, 6.0)) + night;
 }
 
@@ -293,6 +294,7 @@ export interface SkyUniforms {
   ground: Color;
   /** Warm glow of the town's lights low in the night sky. */
   cityGlow: Color;
+  cityBearing: Vector2;
   /** Factor on the sky in the environment pass only. */
   fillGain: { value: number };
   /** Pull of the environment sky towards grey, 0..1. */
@@ -338,6 +340,7 @@ export function createSkyDome(quality: Quality): SkyDome {
     keyDir: new Vector3(0, 1, 0),
     ground: new Color(0, 0, 0),
     cityGlow: new Color(0, 0, 0),
+    cityBearing: new Vector2(),
     fillGain: { value: 1 },
     fillWhiten: { value: 0 },
     hdriDayMap: { value: null },
@@ -368,6 +371,7 @@ export function createSkyDome(quality: Quality): SkyDome {
       uEnv: { value: env ? 1 : 0 },
       uGround: { value: values.ground },
       uCityGlow: { value: values.cityGlow },
+      uCityBearing: { value: values.cityBearing },
       uFillGain: values.fillGain,
       uFillWhiten: values.fillWhiten,
       uHdriDayMap: values.hdriDayMap,

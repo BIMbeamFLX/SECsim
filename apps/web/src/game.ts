@@ -1533,10 +1533,13 @@ export async function createGame(
     }
     passersby?.update(dt);
     arrival.update(dt, subject());
+    const cameraPhone = outings.active === 'photo' && !cinematic;
+    const hideWaypoint = hudHidden || cameraPhone;
     story.update(dt, {
       ...subject(),
       riding: vehicles.riding,
       cinematic: cinematic !== null,
+      hideWaypoint,
       throttle: state.moveY, // flow hook
     });
     // flow hook: one goal at a time; the Bay channel chip and feed wait for the radio (Pablo).
@@ -1570,7 +1573,7 @@ export async function createGame(
         cinematic === null &&
         story.state().gigiInTrailer &&
         vehicles.towPose()?.hitched === true,
-      visible: cinematic === null && !story.scripted() && !hudHidden,
+      visible: cinematic === null && !story.scripted() && !hideWaypoint,
       daylight: ctx.env.daylight,
     });
     if (!cinematic) {
@@ -1582,7 +1585,6 @@ export async function createGame(
     const followed = subject();
     const shift = vehicles.viewOffset();
     rig.update(dt, { x: followed.x + shift.x, y: followed.y + shift.y, z: followed.z + shift.z });
-    const cameraPhone = outings.active === 'photo' && !cinematic;
     if (!cameraPhone && prePhotoHour!==undefined) {
       game.setTime(prePhotoHour);
       prePhotoHour=undefined;

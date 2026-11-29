@@ -17,6 +17,7 @@ import { NOISE_GLSL } from '../../../render/noise.glsl';
 import { DEPTH_GLSL } from './depth';
 import { SHELTER } from './shelter';
 import { WATERFRONT_GLSL } from './waterfront';
+import { QUAY_GLINTS, QUAY_LIGHT_GLSL } from './quayLights';
 import { FULL_SWELL_DEPTH_M, SHORE_SWELL, wavesGlsl } from './waves';
 
 /** Shape of the polar grid. */
@@ -106,6 +107,7 @@ export interface WaterMaterialOptions {
   depthMap?: Texture;
   /** Authored waterfront elevations, medium and high tiers only. */
   waterfront?: Texture | null;
+  quayLights?: boolean;
   /** World size (x, z) in metres and grid size (cols, rows) of the depth texture. */
   depthGrid?: Vector4;
   /** Grid shape, to leave out waves the mesh cannot resolve; ocean mode only. */
@@ -200,6 +202,9 @@ varying vec3 vTint;
 #ifdef SEC_WATERFRONT
 ${WATERFRONT_GLSL}
 #endif
+#ifdef SEC_QUAY_LIGHTS
+${QUAY_LIGHT_GLSL}
+#endif
 
 vec3 secSky(vec3 dir) {
   #ifdef SEC_ENV_CUBE
@@ -250,8 +255,9 @@ void main() {
   vec3 skyDir = R;
   skyDir.y = abs(skyDir.y) + mix(0.04, 0.22, far);
   vec3 sky = secSky(normalize(skyDir));
+  float waterfrontOcclusion = 0.0;
   #ifdef SEC_WATERFRONT
-    sky = secWaterfront(sky, V, R, shelter);
+    sky = secWaterfront(sky, V, R, shelter, waterfrontOcclusion);
   #endif
 
   float through = 1.0 - exp(-max(depth, 0.0) * mix(0.46, 0.69, shelter));
@@ -265,6 +271,9 @@ void main() {
   #endif
 
   vec3 colour = mix(body, sky, fresnel);
+  #ifdef SEC_QUAY_LIGHTS
+    colour += secQuayGlints(vWorld.xz, r1.xy + 0.45 * r2.yx, depth) * (1.0 - waterfrontOcclusion);
+  #endif
 
   float shine = mix(420.0, 70.0, far);
   float sunHit = max(dot(R, uSunDir), 0.0);
@@ -319,6 +328,7 @@ export function createWaterMaterial(options: WaterMaterialOptions): WaterMateria
   const grid = options.grid;
   const baseDefines: Record<string, string> = ocean ? { SEC_OCEAN: '' } : {};
   if (ocean && options.waterfront) baseDefines.SEC_WATERFRONT = '';
+  if (ocean && options.quayLights) baseDefines.SEC_QUAY_LIGHTS = '';
   const uniforms = UniformsUtils.merge([
     UniformsLib.fog,
     {
@@ -342,6 +352,11 @@ export function createWaterMaterial(options: WaterMaterialOptions): WaterMateria
   uniforms.uSecDepthMap = { value: options.depthMap ?? null };
   uniforms.uSecDepthGrid = { value: options.depthGrid ?? new Vector4(1, 1, 2, 2) };
   uniforms.uEnvMap = { value: null };
+  if (options.quayLights) {
+    uniforms.uQuayCount = { value: 0 };
+    uniforms.uQuayFoot = { value: Array.from({ length: QUAY_GLINTS }, () => new Vector4()) };
+    uniforms.uQuayTrail = { value: Array.from({ length: QUAY_GLINTS }, () => new Vector4()) };
+  }
   if (options.waterfront) {
     uniforms.uWaterfront = { value: options.waterfront };
     uniforms.uRefOrigin = { value: new Vector3() };

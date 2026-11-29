@@ -699,7 +699,7 @@ export function buildIsland(ctx: WorldContext, input: IslandInput): BackdropIsla
       const night = 1 - Math.min(Math.max((world.env.daylight - 0.05) / 0.35, 0), 1);
       if (lights) {
         lights.uNight.value = night;
-        lights.uPixel.value = world.renderer.getPixelRatio();
+        lights.uPixel.value = world.renderer.getPixelRatio() * (world.renderScale ?? 1);
       }
       if (sheet) {
         sheet.update(world.camera.position.y, cloudShareAt(world.time.hours));

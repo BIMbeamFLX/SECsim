@@ -33,3 +33,9 @@ uv run tools/measure_rides.py http://127.0.0.1:4173 --quality auto
 Auto now tracks the 80th percentile of recent frame times on integrated graphics. On a repeat run with the paving enabled, the promenade averaged 60.3 FPS, the centre 61.2 and the evening route 62.3. Their p95 frame times were 20.8, 20.8 and 16.9 ms respectively. All three completed on the first attempt. The city still has frames outside the 16.7 ms budget.
 
 A ten-second camera pan from the carrack's stern across the waterfront also exercised the harbour lights. At 20:00 and 23:15 the RTX 4080 Laptop averaged 104.5 and 107.3 FPS on High at native 1080p (p95 of 12.6 and 12.5 ms). Intel UHD in Auto averaged 62.2 and 61.4 FPS (p95 of 20.8 and 16.9 ms). The camera began at world position (480.83, 10.74, 1333.81) and turned through 1.5 radians with a 70° field of view.
+
+## After dark
+
+From the water, amber skyglow marks the cathedral quarter and falls away toward the Atlantic. On Medium and High, nearby quay lamps cast broken trails on the waves. The carrack's reflected hull masks lamps behind it. [Waterfront before and after, from two viewpoints](quay-lights.jpg).
+
+With the revised lighting, the same 20:00 and 23:15 pans averaged 100.2 and 103.0 FPS on the RTX (p95 12.6 ms for both). Intel UHD in Auto used Low, with skyglow and distant hillside lights, and averaged 62.8 and 63.0 FPS (p95 16.9 and 16.8 ms). A separate same-camera check verified that hiding the HUD removes the coworking objective beam and restoring it brings the beam and label back.

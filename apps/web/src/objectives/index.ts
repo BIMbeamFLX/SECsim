@@ -77,6 +77,8 @@ export interface StoryFrame extends GroundPoint {
   throttle?: number;
   /** True while a cinematic owns the view. */
   cinematic: boolean;
+  /** Hide the in-world waypoint when composing a photograph or capturing without the HUD. */
+  hideWaypoint?: boolean;
 }
 
 /** The story as the game and the intro handover see it. */
@@ -253,6 +255,8 @@ export function createStory(options: StoryOptions): Story {
       view.update(dt);
       door.update(dt);
       if (beacon) {
+        beacon.object.visible = !frame.hideWaypoint;
+        if (!beacon.object.visible) return;
         const { x, y, z } = beacon.object.position;
         plateAt.x = x;
         plateAt.y = y + beacon.plateHeightM;

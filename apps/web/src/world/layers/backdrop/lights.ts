@@ -57,7 +57,7 @@ export function placeLights(
         const ground = options.groundAt(x, z);
         if (ground < 0.5) continue;
         const size = Math.min(0.6 + 0.25 * count, 1.8);
-        out.push(x, ground + 5, z, size, random() < 0.7 ? 1 : 0.3);
+        out.push(x, ground + 5, z, size, 0.15 + 0.55 * random());
       }
     }
   }
@@ -109,12 +109,13 @@ varying vec3 vColour;
 void main() {
   vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
   float range = -mvPosition.z;
-  gl_PointSize = clamp(aSize * 2600.0 / max(range, 1.0), 1.0, 3.5) * uPixel;
-  // Far points stay bright as a sub-pixel light would: energy over the 1 px they cover.
-  float energy = clamp(aSize * 2600.0 / max(range, 1.0), 0.25, 1.0);
-  vec3 sodium = vec3(1.0, 0.55, 0.2);
-  vec3 white = vec3(1.0, 0.86, 0.66);
-  vColour = mix(white, sodium, aWarm) * uNight * energy * 3.2;
+  float diameter = min(aSize * 2600.0 / max(range, 1.0), 3.5) * uPixel;
+  gl_PointSize = max(1.0, diameter);
+  // Below one scene pixel the rasterizer still draws a full point. Preserve its lit area.
+  float energy = min(1.0, diameter * diameter);
+  vec3 sodium = vec3(1.0, 0.36, 0.075);
+  vec3 white = vec3(0.92, 0.78, 0.56);
+  vColour = mix(white, sodium, aWarm) * uNight * energy * mix(1.05, 1.65, aWarm);
   gl_Position = projectionMatrix * mvPosition;
   ${FAR_CLAMP_GLSL}
   #include <fog_vertex>

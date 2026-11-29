@@ -463,7 +463,12 @@ describe('collage night lights', () => {
       expect(out).toBeGreaterThanOrEqual(LIGHT_BAY_CLEARANCE_M);
       // No lamp inside the tunnel between its portals.
       if (z === 0 && x > 2130 && x < 2170) throw new Error('lamp in the tunnel');
-      if (x >= 2000) lamps += 1;
+      if (x >= 2000) {
+        lamps += 1;
+        expect(lights[o + 4]).toBe(1);
+      } else {
+        expect(lights[o + 4]).toBeLessThan(0.71);
+      }
     }
     expect(lamps).toBeGreaterThan(0);
     // The first cell lies inside the bay clearance, the second is empty: two cells are lit.
