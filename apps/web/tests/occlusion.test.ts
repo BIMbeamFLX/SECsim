@@ -93,6 +93,14 @@ describe('createSoftOccluderProbe', () => {
     expect(hit ?? 0).toBeLessThan(3.5);
   });
 
+  it('detects a frond entering diagonally beside the lens', () => {
+    const group = root('vegetation', box(0.16, 0.39, 1.89, 6.5));
+    const probe = createSoftOccluderProbe(() => [group], PROBE);
+    const hit = probe.nearestHit(target, new Vector3(0, 1.5, 7));
+    expect(hit).not.toBeNull();
+    expect(hit!).toBeGreaterThan(6);
+  });
+
   it('ignores meshes beside the view and hidden meshes', () => {
     const aside = box(1, 6, 2, 3);
     const hidden = box(2, 0, 2.5, 3.5);

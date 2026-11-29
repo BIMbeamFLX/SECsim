@@ -24,7 +24,7 @@ import {
   storyShot,
   type WallSpot,
 } from '../src/objectives/logic';
-import type { PhysicsWorld } from '../src/physics/world';
+import { createPhysicsWorld, initRapier, type PhysicsWorld } from '../src/physics/world';
 import { createCameraRig, GUIDE, guideWeight } from '../src/player/camera';
 import { createRoofProbe, roofVolume, ROOF_LIMITS } from '../src/player/occlusion';
 import { makeGrid } from './helpers';
@@ -248,6 +248,36 @@ describe('story shots', () => {
 });
 
 describe('guided camera', () => {
+  it('keeps the near plane outside a wall alongside the scooter orbit', async () => {
+    await initRapier();
+    const grid = makeGrid(41, 41, 10, 10, () => 0);
+    const world = createPhysicsWorld(grid, []);
+    try {
+      const wall = world.world.createCollider(
+        world.rapier.ColliderDesc.cuboid(1, 3, 5).setTranslation(1.18, 3, 7),
+      );
+      const player = world.world.createCollider(world.rapier.ColliderDesc.ball(0.3));
+      world.step(1 / 60);
+      const camera = new PerspectiveCamera(50, 2, CONFIG.camera.nearM, CONFIG.camera.farM);
+      const rig = createCameraRig(camera, world, grid, player);
+      rig.setView({ pitch: 0, distance: 7 });
+      for (const distanceM of [2.2, 0]) {
+        rig.bias.distanceM = distanceM;
+        for (let frame = 0; frame < 90; frame++) {
+          rig.update(1 / 60, { x: 0, y: 0, z: -frame / 90 });
+          camera.updateMatrixWorld();
+          const corner = new Vector3(1, -1, -1).unproject(camera);
+          expect(wall.containsPoint(corner)).toBe(false);
+        }
+      }
+      for (let frame = 0; frame < 120; frame++) {
+        rig.update(1 / 60, { x: -3, y: 0, z: 0 });
+      }
+      expect(camera.position.z).toBeCloseTo(7, 2);
+    } finally {
+      world.dispose();
+    }
+  });
   const grid = makeGrid(41, 41, 10, 10, () => 0);
   const physics = { castRay: () => null } as unknown as PhysicsWorld;
   const exclude = {} as RAPIER.Collider;

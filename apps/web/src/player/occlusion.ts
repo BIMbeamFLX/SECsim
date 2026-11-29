@@ -50,18 +50,22 @@ export function segmentNear(
 export interface SoftOccluderProbe {
   /**
    * Distance from target towards camera at which the first soft occluder starts, or null.
-   * The rays fan out from target to camera and to four points radiusM around it.
+   * The rays fan out from target to camera and to a ring of points radiusM around it.
    */
   nearestHit(target: Vector3, camera: Vector3): number | null;
 }
 
-/** Ray directions from the target: to the camera and to four points around it. */
+/** Ray directions from the target to the eye and the surrounding clearance ring. */
 const FAN: readonly (readonly [number, number])[] = [
   [0, 0],
   [1, 0],
   [-1, 0],
   [0, 1],
   [0, -1],
+  [Math.SQRT1_2, Math.SQRT1_2],
+  [Math.SQRT1_2, -Math.SQRT1_2],
+  [-Math.SQRT1_2, Math.SQRT1_2],
+  [-Math.SQRT1_2, -Math.SQRT1_2],
 ];
 
 /** Smallest instance scale assumed; larger geometry is skipped without visiting instances. */

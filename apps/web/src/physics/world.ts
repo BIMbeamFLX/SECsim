@@ -51,12 +51,13 @@ export interface PhysicsWorld {
   addWalkable(desc: RAPIER.ColliderDesc): () => void;
   /** Advance the simulation by dt seconds. */
   step(dt: number): void;
-  /** Cast a camera ray (lamp posts left out); direction must be normalised. */
+  /** Sweep a camera ray or ball (radius in metres); direction must be normalised. */
   castRay(
     origin: { x: number; y: number; z: number },
     direction: { x: number; y: number; z: number },
     maxDistance: number,
     exclude?: RAPIER.Collider,
+    radius?: number,
   ): RayHit | null;
   /**
    * Whether the static world (terrain, buildings, decks, bridges, walls) blocks the straight
@@ -171,6 +172,7 @@ export function createPhysicsWorld(
   const isBlocker = (c: RAPIER.Collider): boolean => !rideable.has(c.handle);
   const probeBalls = new Map<number, RAPIER.Ball>();
   const noTurn = { x: 0, y: 0, z: 0, w: 1 };
+  const cameraBall = new RAPIER.Ball(1);
 
   const physics: PhysicsWorld = {
     rapier: RAPIER,
@@ -208,7 +210,13 @@ export function createPhysicsWorld(
         );
       }
     },
-    castRay(origin, direction, maxDistance, exclude): RayHit | null {
+    castRay(origin, direction, maxDistance, exclude, radius = 0): RayHit | null {
+      if (radius > 0) {
+        cameraBall.radius = radius;
+        const hit = world.castShape(origin, noTurn, direction, cameraBall, 0, maxDistance,
+          true, groundFlags, CAMERA_RAY_GROUPS, exclude);
+        return hit ? { distance: hit.time_of_impact } : null;
+      }
       const ray = new RAPIER.Ray(origin, direction);
       const hit = world.castRay(ray, maxDistance, true, undefined, CAMERA_RAY_GROUPS, exclude);
       return hit ? { distance: hit.timeOfImpact } : null;

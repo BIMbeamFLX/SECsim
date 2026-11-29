@@ -214,11 +214,11 @@ export function createCameraRig(
   const ray = new Vector3();
 
   /** Free distance from origin along a unit direction, up to length: walls and roofs. */
-  function freeDistance(origin: Vector3, direction: Vector3, length: number): number {
+  function freeDistance(origin: Vector3, direction: Vector3, length: number, radius = 0): number {
     let free = length;
     const reach = length + cfg.clearanceM;
-    const hit = physics.castRay(origin, direction, reach, exclude);
-    if (hit) free = Math.min(free, hit.distance - cfg.clearanceM);
+    const hit = physics.castRay(origin, direction, reach, exclude, radius);
+    if (hit) free = Math.min(free, hit.distance - Math.max(0, cfg.clearanceM - radius));
     const roof = roofs ? roofs.firstHit(origin, direction, reach) : null;
     if (roof !== null) free = Math.min(free, roof - cfg.clearanceM);
     return free;
@@ -367,7 +367,10 @@ export function createCameraRig(
       const cosPitch = Math.cos(pitch);
       offset.set(Math.sin(rig.yaw) * cosPitch, Math.sin(pitch), Math.cos(rig.yaw) * cosPitch);
 
-      let allowed = Math.max(freeDistance(target, offset, wanted), 0.4);
+      // The near-plane corners can cross a parallel wall while the centre ray stays clear.
+      const projection = camera.projectionMatrix.elements;
+      const radius = camera.near * Math.hypot(1, 1 / projection[0], 1 / projection[5]);
+      let allowed = Math.max(freeDistance(target, offset, wanted, radius), 0.4);
       const pressed = allowed < wanted - 0.25 && guideProgress < 0.5;
       if (pressed) allowed = clearOfFacade(allowed);
       if (probe) {
