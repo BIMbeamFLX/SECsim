@@ -156,16 +156,18 @@ export interface VenueGoal {
 }
 
 /**
- * The taxi's goal once the story has none: the place where the current Demo Day is played
- * (weeks 2 to 6). The taxi drives to the venue itself, so a venue off the road (the bank, the
- * harbour bar) is a ride too. Null in week 1, at the end and in a world without that place.
+ * The taxi's goal once the story has none: the place where the current Demo Day is played, in
+ * week 1 the cowork of the lock-in's show. The taxi drives to the venue itself, so a venue off
+ * the road (the bank, the harbour bar) is a ride too. Null at the end and in a world without
+ * that place.
  */
 export function venueGoal(
   state: QuestState,
   venue: (week: Week) => GroundPoint | null,
 ): VenueGoal | null {
   const at = cursor(state);
-  const nr = venueNr(state);
+  const show = at !== null && isDemoDay(at.quest) && at.quest.endsOn.kind === 'show';
+  const nr = show && at ? (VENUES[at.quest.week - 1] ?? null) : venueNr(state);
   const place = at && nr !== null ? venue(at.quest.week) : null;
   return at && nr !== null && place
     ? { nr, name: chipText(at.quest), x: place.x, z: place.z }
