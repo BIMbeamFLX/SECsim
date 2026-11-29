@@ -322,7 +322,7 @@ export const BEATS: readonly BeatDef[] = [
   },
   {
     id: 'won',
-    endS: 9.9,
+    endS: 10.6,
     steps: [
       // No taxi toast here: the first ride already unlocked it ("Sats only").
       { atS: 0, look: 'pablo' },
@@ -336,7 +336,7 @@ export const BEATS: readonly BeatDef[] = [
         speaker: 'PABLO',
         text: 'Mapsky waits by the annex. Follow the arrow, E at Mapsky. Bring patience.',
       },
-      { atS: 9.8, look: 'free' },
+      { atS: 10.5, look: 'free' },
     ],
   },
 ];
