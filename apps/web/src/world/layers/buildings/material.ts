@@ -175,8 +175,9 @@ void secRoof(int surface) {
     vec2 slab = abs(fract(vSecUv / 0.3) - 0.5);
     float px = max(fwidth(vSecUv.x), fwidth(vSecUv.y)) / 0.3;
     float joint = smoothstep(0.5 - px - 0.03, 0.5, max(slab.x, slab.y));
-    col *= 1.0 - 0.35 * tiled * joint * (1.0 - smoothstep(0.3, 1.0, px));
-    col *= 1.0 + 0.16 * tiled * (secHash12(floor(vSecUv / 0.3)) - 0.5);
+    float tileDetail = tiled * (1.0 - smoothstep(0.3, 1.0, px));
+    col *= 1.0 - 0.35 * tileDetail * joint;
+    col *= 1.0 + 0.16 * tileDetail * (secHash12(floor(vSecUv / 0.3)) - 0.5);
     secAlbedo = col;
     secRough = 0.92;
     #ifdef SEC_FACADE_LITE

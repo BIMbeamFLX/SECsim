@@ -1507,3 +1507,9 @@ At one-quarter and three-quarters of the second leg, the camera faced inland fro
 | Ocean | 0.39 | 0.38 |
 
 Two terrain variants were compared against the original shader in alternating five-frame blocks (126 control and 130 variant samples per pose). Restricting the flat-material loop to sand and pebbles at full sea coverage increased terrain draw time by about 0.04 ms at both poses. A constant-bound arithmetic blend for distant layers using mean colours increased it by 0.17 ms at both. Both trials were removed. The fixed-view profiles identify expensive draws, but do not assign individual missed frames on a moving route to those draws.
+
+### Tiled roof terraces at distance
+
+The 30 cm roof tiles used to retain independent colour tints even when multiple tiles projected into one pixel. Their colour variation now fades to its mean using the same pixel footprint as their joints. The [matched rooftop crops](terrace-tile-filter.png) show the original on the left and the filtered material on the right at twice the captured size.
+
+A production Chrome comparison at 16:00 on Intel UHD, Low, fixed scale 1 captured both shaders at the same instant. In the elevated city view, 67,827 of 1,398,799 pixels changed in rounded luminance, all by less than eight levels out of 255. The second offshore leg at its three-quarter point was identical in RGB. The shader produced no page or compilation errors. These fixed views check the visual effect, not the frame rate of a moving ship.
