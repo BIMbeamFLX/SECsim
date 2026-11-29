@@ -166,6 +166,11 @@ export interface StoryDirector {
   complete(id: string): boolean;
   /** Start a later objective from outside (a cheat, a migrated week); false if refused. */
   jump(id: string): boolean;
+  /**
+   * Call back each time an objective starts, right after its id is saved (one listener: the
+   * quest log). The listener must not move the story.
+   */
+  onStart(listener: (id: string) => void): void;
   state(): StoryState;
 }
 
@@ -217,6 +222,7 @@ export function createStoryDirector(
   const order = content.objectives.map((def) => def.id);
   let reachedIndex = -1;
   let day = '';
+  let started: ((id: string) => void) | null = null;
   const defs = new Map(content.objectives.map((def) => [def.id, def]));
 
   placeFlatmates();
@@ -266,6 +272,7 @@ export function createStoryDirector(
         beaconFor = null;
         ports.save(event.id);
         ports.suppressLabels(def?.target.kind === 'location' ? [def.target.nr] : []);
+        started?.(event.id);
       } else if (event.type === 'reach') {
         reachedIndex = Math.max(reachedIndex, order.indexOf(event.id));
         lostAt = null;
@@ -562,6 +569,9 @@ export function createStoryDirector(
       for (const def of content.objectives.slice(0, to + 1)) day = def.day ?? day;
       startAt(id);
       return true;
+    },
+    onStart(listener: (id: string) => void): void {
+      started = listener;
     },
     state(): StoryState {
       return {

@@ -134,6 +134,8 @@ export interface Story {
   complete(id: string): boolean;
   /** Start a later objective from outside (the quest log is ahead); false if refused. */
   jump(id: string): boolean;
+  /** Call back each time an objective starts, right after its id is saved (the quest log). */
+  onStart(listener: (id: string) => void): void;
   state(): StoryState;
   dispose(): void;
 }
@@ -318,6 +320,7 @@ export function createStory(options: StoryOptions): Story {
     scripted: () => director.scripted(),
     complete: (id) => director.complete(id),
     jump: (id) => director.jump(id),
+    onStart: (listener) => director.onStart(listener),
     state: () => director.state(),
     dispose(): void {
       if (typeof window !== 'undefined') window.removeEventListener('keydown', onKeyDown);

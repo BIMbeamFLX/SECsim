@@ -157,26 +157,63 @@ describe('the quest log with the story director', () => {
     });
   });
 
-  it('never resumes before its own save: a reload before the first sync of a step', () => {
+  it('takes a step the moment the story saves the next one: a reload right then', () => {
     const storage = memory();
     const game = afterIntro(storage);
     for (const stage of STAGES.slice(0, 2)) {
       stage.reach(game);
       game.endBeat(stage.at);
     }
-    // Dinner ends and the bed is the goal, but the log has not synced yet.
+    // Dinner ends and the bed is the goal; no sync has run since.
     STAGES[2].reach(game);
     while (game.director.state().phase === 'beat') {
       game.director.update(0.1, { ...AT.table, speed: 0, riding: false }, false);
     }
     expect(game.director.state().objective).toBe('sleep');
     expect(storage.getItem(STORY.storageKey)).toBe('sleep');
-    expect(game.store.cursor()?.step).toBe('dinner');
+    // The log took dinner in the same tick, as played.
+    expect(game.store.cursor()?.step).toBe('sleep');
+    expect(JSON.parse(storage.getItem(QUESTS_KEY) ?? '')).toMatchObject({
+      finished: NINE.slice(0, 3),
+      heard: [],
+    });
     const again = startGame(storage);
     again.play(1.2, AT.nowhere);
     expectInStep(again, 'sleep');
-    // The log lost its note that dinner was played: a step left before this session is heard.
-    expect(again.store.state.heard).toEqual(['dinner']);
+    expect(again.store.state.heard).toEqual([]);
+    expect(stamp(again.store.state, 'sunday')).toBeNull();
+  });
+
+  it('keeps the stamp of a won match through a reload right after the win', () => {
+    const storage = memory({ [STORY.storageKey]: 'play-match' });
+    const game = startGame(storage);
+    game.play(1.2, AT.cowork);
+    expectInStep(game, 'play-match');
+    game.facts.owned.push('meshtastic');
+    game.play(0.6, AT.cowork);
+    expect(game.director.state().beat).toBe('won');
+    // The beat ends and the pitch is saved; the page reloads before the next sync.
+    const frame = { ...AT.cowork, speed: 0, riding: false };
+    while (game.director.state().phase === 'beat') game.director.update(0.1, frame, false);
+    expect(storage.getItem(STORY.storageKey)).toBe('hear-pitch');
+    const again = startGame(storage);
+    again.play(1.2, AT.cowork);
+    expectInStep(again, 'hear-pitch');
+    expect(stamp(again.store.state, 'welcome-match')).toBe('played');
+  });
+
+  it('never resumes before the story own save, and logs what it then skips as heard', () => {
+    // A log that is behind the story's id: its last write was lost, or an older build played on.
+    const storage = memory({
+      [QUESTS_KEY]: JSON.stringify({ v: 1, finished: NINE.slice(0, 2), heard: [], cheated: [] }),
+      [STORY.storageKey]: 'sleep',
+    });
+    const game = startGame(storage);
+    expect(game.store.cursor()?.step).toBe('dinner');
+    game.play(1.2, AT.nowhere);
+    expectInStep(game, 'sleep');
+    // Nobody saw dinner in this session.
+    expect(game.store.state.heard).toEqual(['dinner']);
   });
 
   it('counts a step as played that came and went between two syncs', () => {

@@ -1,7 +1,9 @@
 /**
  * The quest log in the game: it keeps the log (store.ts) and the story director in step. The
  * director stays the engine of the active step (target, beacon, leash, beat); the log says which
- * step is the current one and remembers what ended. The game calls sync() on its 0.5 s beat.
+ * step is the current one and remembers what ended. The game calls sync() on its 0.5 s beat,
+ * and the director calls back when an objective starts, so the log takes the step it left in
+ * the same tick as the story's own save.
  *
  * decide() is the pure part: the log, the facts of the game and where the director stands in,
  * a list of actions out. createQuests() only applies them. goalChip() is the pure rule of the
@@ -85,8 +87,9 @@ function howEnded(
  * 1. A signal ends the director's active objective, if it is the current step and the last of
  *    its quest.
  * 2. Only while an objective is active: the log finishes every current step before it. So the
- *    log takes a step exactly when the director has saved the next one, and a reload inside a
- *    beat replays that step as before the log existed.
+ *    log takes a step exactly when the director has saved the next one (follow() runs this part
+ *    at that very moment), and a reload inside a beat replays that step as before the log
+ *    existed.
  * 3. The show of the lock-in ends the Demo Day of week 1; the room is read only at that step.
  * 4. Only while an objective is active: a log that is ahead moves the director, never back.
  */
@@ -228,6 +231,8 @@ export interface QuestsOptions {
     state(): DirectorAt & { beat: string | null };
     complete(id: string): boolean;
     jump(id: string): boolean;
+    /** Calls back when an objective starts; without it the log follows at the next sync. */
+    onStart?(listener: (id: string) => void): void;
   };
   shelf: { owned(): readonly string[] };
   talks: {
@@ -339,6 +344,21 @@ export function createQuests(options: QuestsOptions): Quests {
       else story.jump(action.id);
     }
   }
+
+  /**
+   * The director has just started an objective and saved its id: the log takes the steps
+   * before it now, while it still knows how they ended. A reload in the next half second would
+   * otherwise resume past a step the log never took, and stamp it "Heard". Only the log is
+   * written here: this runs inside the director, which must not be moved from in there.
+   */
+  function follow(): void {
+    const director = story.state();
+    observe(directorIndex(director));
+    for (const action of decide(store.state, facts, director, seen)) {
+      if (action.type === 'finish') store.finish(action.step, action.how);
+    }
+  }
+  story.onStart?.(follow);
 
   function state(): QuestsDebugState {
     const at = store.cursor();
