@@ -1361,3 +1361,7 @@ A second replay tracked the same walker after rounding the turn. Each reversal c
 ## Café window at night
 
 At 21:30 near Barreirinha, the [matched eye-level crops](cafe-window-night.jpg) show the bottle labels and highlights, timber door casing and framed coastal print at two depths behind the mullion. These details use the existing façade material. The five-second close view at native 3787 × 1921, High, on the RTX 4080 Laptop GPU averaged 128.5 FPS, with a maximum animation-frame interval of 9.1 ms. Three repeat rides at the Avenida do Mar crossing stayed below 9.1 ms.
+
+## Quay reflections from the stern
+
+A night sweep from the three-master sampled 24 headings at 15-degree intervals. Previously, nearby bulbs beside the camera could take all six reflection slots ahead of lamps across the marina. Ranking the projected reflection centres restored six on-screen centres in the north-facing view (previously one) and six at 15 degrees (previously three). The [matched marina crops](quay-reflections-from-deck.jpg) show the added broken light on the water at 15 degrees. Ten-second deck pans at native 1920 × 1080 High on the RTX 4080 Laptop GPU averaged 128.2 FPS at blue hour and 128.7 FPS at night, with p95 intervals of 8.5 and 8.2 ms.

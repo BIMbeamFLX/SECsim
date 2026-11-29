@@ -3,11 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { createWaterMaterial } from '../src/world/layers/sea/ocean';
 import { specularFoot, trackQuayLights } from '../src/world/layers/sea/quayLights';
 
-function fixture() {
+function fixture(positions = [0, 5, 0, 25, 80, 0, 0, 4, 100]) {
   const scene = new Scene();
   const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new Float32BufferAttribute([0, 5, 0, 25, 80, 0, 0, 4, 100], 3));
-  geometry.setAttribute('color', new Float32BufferAttribute([1, 0.6, 0.2, 1, 1, 1, 1, 1, 1], 3));
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new Float32BufferAttribute(positions.map((_, i) =>
+    [1, 0.6, 0.2][i % 3]), 3));
   const bulbs = new Points(geometry);
   bulbs.name = 'props-lamp-glow';
   scene.add(bulbs);
@@ -27,6 +28,14 @@ describe('quay lights', () => {
     expect(u.uQuayFoot.value[0].x).toBe(0);
     expect(u.uQuayFoot.value[0].y).toBeCloseTo(10);
     expect(u.uQuayTrail.value[0].w).toBeCloseTo(0.8);
+  });
+
+  it('keeps the trail across the basin when six nearer lamps are off screen', () => {
+    const besideShip = Array.from({ length: 6 }, (_, i) => [12 + i, 5, 26]).flat();
+    const { update, camera, u } = fixture([...besideShip, 0, 5, -40]);
+    update(camera, 0, 1);
+    expect(u.uQuayCount.value).toBe(6);
+    expect(u.uQuayFoot.value.some((foot: { x: number }) => foot.x === 0)).toBe(true);
   });
 
   it('omits the trails for day, hidden bulbs, open ocean and the low-tier material', () => {

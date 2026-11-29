@@ -12,7 +12,7 @@ interface Lamp {
   y: number;
   z: number;
   warmth: number;
-  distance: number;
+  priorityDistance: number;
 }
 
 /** A bulb and the eye see each other in a flat mirror at this fraction of their ground separation. */
@@ -32,10 +32,11 @@ export function trackQuayLights(
     const x = source.getX(i), y = source.getY(i) - sea, z = source.getZ(i);
     if (y <= 0 || y > 18) continue;
     if (!SEA_PROBES.some(([dx, dz]) => heightAt(x + dx, z + dz) < sea - 0.12)) continue;
-    candidates.push({ x, y, z, warmth: 1 - colour.getZ(i), distance: 0 });
+    candidates.push({ x, y, z, warmth: 1 - colour.getZ(i), priorityDistance: 0 });
   }
   const selected: Lamp[] = [];
   const forward = new Vector3();
+  const projected = new Vector3();
   let nextPick = 0;
   return (camera: Camera, daylight: number, elapsed: number): void => {
     const u = material.uniforms;
@@ -49,12 +50,19 @@ export function trackQuayLights(
       camera.getWorldDirection(forward);
       for (const lamp of candidates) {
         const dx = lamp.x - eye.x, dz = lamp.z - eye.z;
-        lamp.distance = Math.hypot(dx, dz);
-        if (lamp.distance < REACH_M && dx * forward.x + dz * forward.z > -0.2 * lamp.distance) {
+        const distance = Math.hypot(dx, dz);
+        if (distance < REACH_M && dx * forward.x + dz * forward.z > -0.2 * distance) {
+          // Rank the reflection on the water. A nearby bulb beside the ship can otherwise
+          // displace a visible lamp across the basin. Trails just beyond the edge still count.
+          const t = specularFoot(eye.y - sea, lamp.y);
+          projected.set(eye.x + dx * t, sea, eye.z + dz * t).project(camera);
+          const outside = Math.abs(projected.z) > 1 ? 2
+            : Math.max(0, Math.abs(projected.x) - 1, Math.abs(projected.y) - 1);
+          lamp.priorityDistance = distance + REACH_M * outside;
           selected.push(lamp);
         }
       }
-      selected.sort((a, b) => a.distance - b.distance);
+      selected.sort((a, b) => a.priorityDistance - b.priorityDistance);
       selected.length = Math.min(selected.length, QUAY_GLINTS);
     }
     u.uQuayCount.value = selected.length;
