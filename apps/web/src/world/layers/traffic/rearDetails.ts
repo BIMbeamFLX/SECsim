@@ -149,6 +149,21 @@ export function dressVehicleRear(body: BufferGeometry, name: string): BufferGeom
     }
   };
   plate(y, z);
+  if (name === 'car_coupe') {
+    face = 1;
+    plate(.352, 2.124);
+    // Each half of the grille follows the shallow ridge along the bonnet centreline.
+    const nose = (h: number, x: number) =>
+      2.108 - (h - .49) * .425 - Math.abs(x) * .039;
+    for (const side of [-1, 1]) {
+      const left = side < 0 ? -.32 : .008;
+      const right = side < 0 ? -.008 : .32;
+      quad([[left * .9, .473], [right * .9, .473], [right, .553], [left, .553]], nose, 0x262c30);
+      for (const h of [.495, .523]) {
+        panel(left * .93, h, right * .93, h + .006, (y, x) => nose(y, x) + .003, 0x758087);
+      }
+    }
+  }
   if (name === 'taxi') {
     face = 1;
     plate(.345, 2.257);
