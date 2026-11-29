@@ -2,8 +2,10 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { TAXI, TAXI_LINES, TAXI_UI } from '../src/taxi/data';
 import {
+  atLastDrop,
   createRide,
   type DestinationInput,
+  nearestPickup,
   parseTaxiSave,
   pickerKeys,
   refusal,
@@ -94,6 +96,44 @@ describe('what the taxi knows', () => {
   });
 });
 
+describe('taxi pickup', () => {
+  const reach = { roadM: TAXI.pickupRoadM, dropM: TAXI.dropPickupM };
+  // The Lido's arrival point lies further from the road than a pickup allows.
+  const road = { x: LIDO.x, z: LIDO.z - (TAXI.pickupRoadM + 15) };
+
+  it('picks up where it last dropped the player, also without a road in pickup reach', () => {
+    const ok = { unlocked: true, riding: false, busy: false, destinations: 2 };
+    const steps = { x: LIDO.x + 10, z: LIDO.z + 10 };
+    expect(atLastDrop(steps, null, TAXI.dropPickupM)).toBe(false);
+    expect(refusal({ ...ok, roadNear: atLastDrop(steps, null, TAXI.dropPickupM) })).toBe('noRoad');
+    expect(atLastDrop(steps, LIDO, TAXI.dropPickupM)).toBe(true);
+    expect(refusal({ ...ok, roadNear: atLastDrop(steps, LIDO, TAXI.dropPickupM) })).toBeNull();
+    // Walked off: the drop-off no longer counts, the road rule decides again.
+    const pool = { x: LIDO.x, z: LIDO.z + TAXI.dropPickupM + 1 };
+    expect(atLastDrop(pool, LIDO, TAXI.dropPickupM)).toBe(false);
+  });
+
+  it('points a refused call at the nearest pickup spot: the street or the last drop-off', () => {
+    const pool = { x: LIDO.x, z: LIDO.z + 120 };
+    expect(nearestPickup(pool, null, null, reach)).toBeNull();
+    expect(nearestPickup(pool, road, null, reach)).toEqual({ ...road, reachM: TAXI.pickupRoadM });
+    // The drop-off is nearer than the street behind it.
+    expect(nearestPickup(pool, road, LIDO, reach)).toEqual({
+      x: LIDO.x,
+      z: LIDO.z,
+      reachM: TAXI.dropPickupM,
+    });
+    // Up the hill the street is nearer than the drop-off.
+    const hill = { x: LIDO.x, z: LIDO.z - 200 };
+    expect(nearestPickup(hill, road, LIDO, reach)?.z).toBe(road.z);
+    expect(TAXI.pickupSearchM).toBeGreaterThan(TAXI.pickupRoadM);
+    // The chip names the step and the call key, as the refusal line names the street.
+    expect(TAXI_UI.streetChip).toContain(`${TAXI.callLabel}: taxi`);
+    expect(TAXI_UI.streetChip).toMatch(/street/);
+    expect(TAXI_LINES.noRoad).toMatch(/street/);
+  });
+});
+
 describe('the ride', () => {
   const timing = { waitS: 4, fadeS: 0.5, rideS: 2.5, leaveS: 3 };
 
@@ -181,6 +221,8 @@ describe('the taxi model and its hooks', () => {
       .filter((line) => /\btaxi\.(update|prompt|active|dispose|debug)\b/.test(line));
     expect(calls.length).toBeGreaterThan(4);
     for (const line of calls) expect(line, line).toContain('// flow hook');
+    // The game shows the way to the pickup spot on the chip and the route.
+    expect(game.match(/taxi\.pickupGuide\(\)/g)?.length).toBe(2);
   });
 });
 

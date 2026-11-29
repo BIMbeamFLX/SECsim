@@ -85,6 +85,7 @@ import { setBuildingLayers } from './render/slices';
 import { textures } from './render/textures';
 import { createTalks, type TalksDebugApi, talkParam } from './talks'; // talks hook
 import { createTaxi, type TaxiDebugApi } from './taxi'; // flow hook
+import { TAXI_UI } from './taxi/data'; // flow hook
 import { createWallet, type WalletDebugApi } from './wallet'; // wallet hook
 import { createMissionProgress, VENUES } from './missions/progress';
 import { BANK_PHOTO, CITY_APPROACHES, hasCityStory } from './world/layers/props/cityStory';
@@ -1395,10 +1396,22 @@ export async function createGame(
 
   /** The story's objective for the HUD, with the route's distance, next turn and aim. */
   function routedObjective(): HudState['objective'] {
-    const objective = story.objective();
+    const goal = story.objective();
+    // After a refused taxi call the chip leads to the street, the nearest pickup spot.
+    const street = taxi.pickupGuide(); // flow hook
+    const at = subject();
+    const objective: HudState['objective'] = street
+      ? {
+          text: TAXI_UI.streetChip,
+          distanceM: Math.hypot(at.x - street.x, at.z - street.z),
+          x: street.x,
+          z: street.z,
+        }
+      : goal;
     if (!objective) return null;
     const chip = navigation.chip();
-    if (!chip) return objective;
+    // flow hook: a goal the taxi drives to (ObjectiveDef.taxi) shows no turns on foot.
+    if (!chip || (!street && goal?.byTaxi)) return objective;
     return {
       ...objective,
       distanceM: chip.remainingM,
@@ -1567,6 +1580,8 @@ export async function createGame(
     const goal = story.objective();
     // Ride through the SEC gate. The story marker is deeper inside, beyond the house wall.
     const gate = goal?.id === 'go-to-cowork' ? coworkGate : null;
+    // After a refused taxi call the route leads to the street first.
+    const street = cinematic === null ? taxi.pickupGuide() : null; // flow hook
     const mover = subject();
     navigation.update(dt, {
       x: mover.x,
@@ -1577,8 +1592,9 @@ export async function createGame(
       riding: vehicles.riding,
       // No route while the intro stages the scooter: the first one is planned from the pose the
       // player gets at the handover, so Gigi never opens with "the goal is behind us".
-      goal:
-        cinematic === null && goal && typeof goal.x === 'number' && typeof goal.z === 'number'
+      goal: street
+        ? { id: 'taxi-pickup', label: TAXI_UI.streetLabel, x: street.x, z: street.z }
+        : cinematic === null && goal && typeof goal.x === 'number' && typeof goal.z === 'number'
           ? { id: goal.id, label: goal.label, x: gate?.[0] ?? goal.x, z: gate?.[1] ?? goal.z }
           : null,
       // Gigi talks only from a trailer that hangs behind the ridden scooter (hitched, not parked).
@@ -1586,7 +1602,12 @@ export async function createGame(
         cinematic === null &&
         story.state().gigiInTrailer &&
         vehicles.towPose()?.hitched === true,
-      visible: cinematic === null && !story.scripted() && !hideWaypoint,
+      // flow hook: no way on foot is drawn to a goal the taxi drives to (ObjectiveDef.taxi).
+      visible:
+        cinematic === null &&
+        !story.scripted() &&
+        !hideWaypoint &&
+        (street !== null || goal?.byTaxi !== true),
       daylight: ctx.env.daylight,
     });
     if (!cinematic) {

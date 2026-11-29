@@ -253,6 +253,33 @@ export function refusal(state: {
   return null;
 }
 
+/** True where the taxi last set the player down: it found the way in once, so it comes again. */
+export function atLastDrop(at: TaxiPoint, drop: TaxiPoint | null, withinM: number): boolean {
+  return drop !== null && Math.hypot(at.x - drop.x, at.z - drop.z) <= withinM;
+}
+
+/** A spot a taxi can stop at; a call is answered within reachM of it, metres. */
+export interface PickupSpot extends TaxiPoint {
+  reachM: number;
+}
+
+/**
+ * Where to walk after "no road here": the nearer of the nearest taxi road and the last
+ * drop-off, each with the distance from which a call works; null when neither is known.
+ */
+export function nearestPickup(
+  at: TaxiPoint,
+  road: TaxiPoint | null,
+  drop: TaxiPoint | null,
+  reach: { roadM: number; dropM: number },
+): PickupSpot | null {
+  const spots: PickupSpot[] = [];
+  if (road) spots.push({ x: road.x, z: road.z, reachM: reach.roadM });
+  if (drop) spots.push({ x: drop.x, z: drop.z, reachM: reach.dropM });
+  const away = (spot: PickupSpot): number => Math.hypot(spot.x - at.x, spot.z - at.z) - spot.reachM;
+  return spots.sort((a, b) => away(a) - away(b))[0] ?? null;
+}
+
 /** Point a length along a road from p in the direction (dx, dz), metres. */
 export function along(p: TaxiPoint, dir: TaxiPoint, m: number): TaxiPoint {
   return { x: p.x + dir.x * m, z: p.z + dir.z * m };

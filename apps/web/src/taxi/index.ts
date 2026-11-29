@@ -11,11 +11,14 @@ import type { Road } from '../world/format';
 import { TAXI, TAXI_LINES, TAXI_UI } from './data';
 import {
   along,
+  atLastDrop,
   createRide,
   type Destination,
+  nearestPickup,
   parseTaxiSave,
   pathEnd,
   pathStart,
+  type PickupSpot,
   poseOnPath,
   refusal,
   type RidePhase,
@@ -87,6 +90,8 @@ export interface TaxiDebugState {
   rides: number;
   ranks: { x: number; z: number }[];
   last: TaxiRefusal | null;
+  /** Where a refused call points the player: the nearest pickup spot, or null. */
+  guide: { x: number; z: number } | null;
   talked: boolean;
   paid: number;
   /** CONVINCE!: off, the how-to card, or the talk running. */
@@ -116,6 +121,11 @@ export interface Taxi {
   update(dt: number, player: TaxiPoint, interact: boolean): boolean;
   /** Hint while nothing runs, e.g. at a rank sign; null if none. */
   prompt(): string | null;
+  /**
+   * After a call refused for want of a road: the nearest spot a taxi can stop at, for the goal
+   * chip and the route, until the player is there (or a while has passed); else null.
+   */
+  pickupGuide(): TaxiPoint | null;
   readonly active: boolean;
   /** Mark a place as known (the story names the flat and the cowork). */
   know(nr: number): void;
@@ -197,6 +207,11 @@ export function createTaxi(options: TaxiOptions): Taxi {
   let drive: TaxiPoint[] | null = null;
   /** Where the taxi picked the player up: it drives off back that way. */
   let pickup: TaxiPoint | null = null;
+  /** Where the taxi last set the player down: a call there is always answered. */
+  let lastDrop: TaxiPoint | null = null;
+  /** After "no road here": the nearest pickup spot, and the seconds it is still shown. */
+  let guide: PickupSpot | null = null;
+  let guideS = 0;
   let callQueued = false;
 
   function readSave(): string | null {
@@ -233,8 +248,24 @@ export function createTaxi(options: TaxiOptions): Taxi {
     });
   }
 
+  /** The road a taxi stops on for a pickup here: one nearby, else the last drop-off's. */
+  function pickupRoad(at: TaxiPoint): ReturnType<typeof roadAt> {
+    const near = roadAt(options.roads, at.x, at.z, TAXI.pickupRoadM);
+    if (near || !lastDrop || !atLastDrop(at, lastDrop, TAXI.dropPickupM)) return near;
+    return roadAt(options.roads, lastDrop.x, lastDrop.z, TAXI.destinationRoadM);
+  }
+
   function refuse(reason: TaxiRefusal): TaxiRefusal {
     lastRefusal = reason;
+    if (reason === 'noRoad') {
+      // Say where the street is: the goal chip and the route lead to the nearest pickup spot.
+      const road = roadAt(options.roads, player.x, player.z, TAXI.pickupSearchM);
+      guide = nearestPickup(player, road, lastDrop, {
+        roadM: TAXI.pickupRoadM,
+        dropM: TAXI.dropPickupM,
+      });
+      guideS = TAXI.pickupGuideS;
+    }
     const text = TAXI_LINES[reason];
     if (options.notice) options.notice(text);
     else options.say('TAXI', text);
@@ -248,11 +279,13 @@ export function createTaxi(options: TaxiOptions): Taxi {
       unlocked: options.unlocked() || save.rides > 0,
       riding: options.riding(),
       busy: options.blocked(),
-      roadNear: roadAt(options.roads, player.x, player.z, TAXI.pickupRoadM) !== null,
+      roadNear:
+        pickupRoad(player) !== null || atLastDrop(player, lastDrop, TAXI.dropPickupM),
       destinations: destinations.length,
     });
     if (reason) return refuse(reason);
     lastRefusal = null;
+    guide = null;
     if (!save.talked) {
       beginTalk();
       return null;
@@ -317,7 +350,7 @@ export function createTaxi(options: TaxiOptions): Taxi {
     const destination = destinations[index];
     if (!destination || !ride.choose(destination)) return false;
     view.hidePicker();
-    const road = roadAt(options.roads, player.x, player.z, TAXI.pickupRoadM);
+    const road = pickupRoad(player);
     if (road) {
       const stop = { x: road.x, z: road.z };
       pickup = stop;
@@ -355,6 +388,7 @@ export function createTaxi(options: TaxiOptions): Taxi {
     const from = road ? { x: road.x, z: road.z } : { x: destination.x, z: destination.z + 1 };
     const yaw = Math.atan2(from.x - destination.x, from.z - destination.z);
     options.place(destination.x, destination.z, yaw);
+    lastDrop = { x: destination.x, z: destination.z };
     options.addMinutes(TAXI.rideMinutes);
     if (road) {
       const stop = { x: road.x, z: road.z };
@@ -418,6 +452,11 @@ export function createTaxi(options: TaxiOptions): Taxi {
 
   function update(dt: number, at: TaxiPoint, interact: boolean): boolean {
     player = { x: at.x, z: at.z };
+    if (guide) {
+      guideS -= dt;
+      const there = Math.hypot(at.x - guide.x, at.z - guide.z) <= guide.reachM;
+      if (there || guideS <= 0 || options.riding()) guide = null;
+    }
     callQueued = callQueued && talkStage === 'off';
     if (talkStage === 'card') return true;
     if (talkStage === 'on' && talk) {
@@ -468,6 +507,7 @@ export function createTaxi(options: TaxiOptions): Taxi {
         rides: save.rides,
         ranks: ranks.map((r) => ({ ...r })),
         last: lastRefusal,
+        guide: guide ? { x: guide.x, z: guide.z } : null,
         talked: save.talked,
         paid: save.paid,
         talk: talkStage,
@@ -497,6 +537,7 @@ export function createTaxi(options: TaxiOptions): Taxi {
       if (talkStage !== 'off' || ride.phase !== 'idle') return null;
       return nearRank && !options.riding() ? TAXI_UI.rankPrompt : null;
     },
+    pickupGuide: () => guide,
     get active(): boolean {
       return talkStage !== 'off' || holds(ride.phase);
     },

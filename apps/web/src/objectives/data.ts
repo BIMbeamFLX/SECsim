@@ -141,6 +141,9 @@ export const OBJECTIVES: readonly ObjectiveDef[] = [
     // Monday. Until the Walk is built (docs/ARRIVAL-V3.md V3-5) the Lido sends you to the cowork.
     id: 'walk-lido',
     text: 'Walk at the Lido · 16:30',
+    // From the flat it is a taxi ride, not a 2.7 km walk (CLAUDE.md, "avoid long walking"): the
+    // chip names the call key (TAXI.callLabel) until the Lido is a short walk away.
+    taxi: { text: 'Taxi to the Lido · P', beyondM: 300 },
     label: 'Lido',
     target: { kind: 'location', nr: 9 },
     reachM: 30,

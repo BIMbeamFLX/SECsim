@@ -18,6 +18,16 @@ export const TAXI = {
   approachM: 32,
   /** A pickup needs a rideable road this close, metres. */
   pickupRoadM: 40,
+  /**
+   * A pickup always works this close to the taxi's last drop-off, metres: where it set the
+   * player down it can fetch them again, also where the arrival point lies further than
+   * pickupRoadM from the road (the Lido). Game-feel number, chosen to match pickupRoadM.
+   */
+  dropPickupM: 40,
+  /** A refused call looks for the nearest pickup spot within this distance, metres. */
+  pickupSearchM: 1000,
+  /** The way to that spot stays on the goal chip and the route this long, seconds. */
+  pickupGuideS: 120,
   /** Fade to black and back, seconds. */
   fadeS: 0.45,
   /** The cut between pickup and drop, seconds; Space skips it. */
@@ -90,6 +100,9 @@ export const TAXI_UI = {
   ride: 'Space · skip the ride',
   rankPrompt: 'E · call a taxi',
   callPrompt: 'P · taxi',
+  /** Goal chip and route label after "Walk to the street": the way to the nearest pickup spot. */
+  streetChip: 'Walk to the street · P: taxi',
+  streetLabel: 'Street',
   sign: 'TAXI',
   /** Invented plate text; no real registration format. */
   plate: 'SEC-21-TX',
