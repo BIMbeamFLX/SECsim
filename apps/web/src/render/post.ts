@@ -20,6 +20,7 @@ import {
   NeutralToneMapping,
   type PerspectiveCamera,
   RawShaderMaterial,
+  RGFormat,
   ReinhardToneMapping,
   type Scene,
   ShaderChunk,
@@ -583,6 +584,8 @@ class OcclusionPass extends Pass {
     super();
     this.target = new WebGLRenderTarget(1, 1, {
       type: HalfFloatType,
+      // The bilateral blend reads only occlusion and view-space depth.
+      format: RGFormat,
       depthBuffer: false,
       magFilter: NearestFilter,
       minFilter: NearestFilter,

@@ -317,3 +317,38 @@ Two six-second sweeps on Intel UHD Low averaged 60.4 and 60.6 FPS (p95 20.8 and 
 The water shader now draws a bow wave and broken propeller wash scaled to the moving visitor’s beam, length and speed. The effect fades as the visitor slows into its berth. The side windows are single exposed panes, bringing the ferry to 804 triangles and the liner to 1,392. [Inbound ferry with the carrack on the waterfront behind it](ferry-wake.jpg).
 
 For the browser capture, both schedules were advanced to the approach by changing their offsets in the test response. A 4.5-second shot following the ferry on Intel UHD at 1920 × 1080, Low and fixed render scale 0.60, averaged 56.3 FPS with 20.9 ms p95. Chrome reported no page or shader errors. The schedule test exercises the wake for each visitor on approach, slowdown, stop and departure.
+
+## Continuous harbour camera route
+
+Chrome with ANGLE D3D11 on the RTX 4080 Laptop GPU, High, 1920 × 1080, device pixel ratio 1.
+Each lap interpolated between five positions at 6.5 seconds per leg with a 48° lens.
+The camera started at the harbour fort, passed the cruise berth, then turned towards São Tiago.
+The in-game hour started at 15 and the test shifted the ship schedules to their berth intervals.
+
+| Camera x, y, z | Look at x, y, z |
+| --- | --- |
+| −11, 7, 1672 | −30, 8, 1755 |
+| 115, 12, 1570 | 220, 8, 1650 |
+| 460, 16, 1470 | 455, 11, 1600 |
+| 780, 11, 1485 | 790, 12, 1220 |
+| 1350, 9, 1300 | 1520, 10, 1148 |
+
+The sampler counted at most one completed world render per browser animation interval.
+Each row contains three consecutive laps in one browser session. The last column covers
+the range of p95 frame intervals across the four legs of all three laps.
+
+| Configuration | Lap 1 FPS | Lap 2 FPS | Lap 3 FPS | Leg p95 range |
+| --- | ---: | ---: | ---: | ---: |
+| Original AO buffer, native | 51.9 | 55.0 | 55.0 | 29.3–49.9 ms |
+| Original AO buffer, 75% render scale | 55.8 | 43.1 | 33.3 | 33.1–145.8 ms |
+| Two-channel AO buffer, native, GPU timing enabled | 103.0 | 49.1 | 38.2 | 8.4–87.7 ms |
+
+The half-resolution target stores occlusion and depth as two half floats. At 960 × 540 this
+saves 2,073,600 bytes of colour attachment storage. The scene shader and depth-aware blend
+retain their sampling patterns. Sampled GPU p95 for the main scene draw was 7.9, 8.8 and
+9.7 ms in the three instrumented laps. That scope excludes post-processing and presentation.
+Frame delivery varied considerably between laps, including at the lower resolution.
+These measurements establish the storage saving; they do not isolate a frame-rate gain.
+
+A separate allocation check observed a 960 × 540 RG16F texture and returned WebGL error
+code zero. [Final view towards São Tiago](harbour-route-east.jpg).
