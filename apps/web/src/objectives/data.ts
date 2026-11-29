@@ -138,12 +138,13 @@ export const OBJECTIVES: readonly ObjectiveDef[] = [
     resumeAtDoor: true,
   },
   {
-    // Monday. Until the Walk is built (docs/ARRIVAL-V3.md V3-5) the Lido sends you to the cowork.
+    // Monday. Until the Walk is built (docs/ARRIVAL-V3.md V3-5) the Lido sends you to the cowork,
+    // so the goal says what happens there: a meeting, not the Walk.
     id: 'walk-lido',
-    text: 'Walk at the Lido · 16:30',
     // From the flat it is a taxi ride, not a 2.7 km walk (CLAUDE.md, "avoid long walking"): the
-    // chip names the call key (TAXI.callLabel) until the Lido is a short walk away.
-    taxi: { text: 'Taxi to the Lido · P', beyondM: 300 },
+    // chip names the call key (TAXI.callLabel), and on foot no walking route is drawn.
+    text: 'Meet at the Lido · P: taxi',
+    taxi: { beyondM: 300 },
     label: 'Lido',
     target: { kind: 'location', nr: 9 },
     reachM: 30,
@@ -157,6 +158,8 @@ export const OBJECTIVES: readonly ObjectiveDef[] = [
   {
     id: 'go-to-cowork',
     text: 'Go to the cowork · P: taxi',
+    // About 3 km from the Lido: a taxi ride like the first leg, no walking route on foot.
+    taxi: { beyondM: 300 },
     label: 'Cowork',
     target: { kind: 'location', nr: 2 },
     reachM: 18,

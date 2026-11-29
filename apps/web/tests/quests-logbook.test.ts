@@ -47,7 +47,7 @@ describe('this week', () => {
       'later:Demo Day',
     ]);
     // What is finished stands in the log, not here: no quest is listed twice.
-    expect(monday.log.map((row) => row.line)).toEqual(['W1 · Sunday', 'W1 · Walk at the Lido']);
+    expect(monday.log.map((row) => row.line)).toEqual(['W1 · Sunday', 'W1 · Meet at the Lido']);
     for (const state of [EMPTY_LOG, logOf('sleep'), logOf('lock-in'), logOf('free-time', 3)]) {
       const page = model(state);
       const logged = page.log.map((row) => row.id);
@@ -87,10 +87,9 @@ describe('this week', () => {
     // The match and the pitch have one step, named like the quest: the title says it all.
     expect(model(logOf('play-match')).chain[0]).toMatchObject({ status: 'now', text: null });
     expect(model(logOf('hear-pitch')).chain[0]).toMatchObject({ status: 'now', text: null });
-    // The Walk is a taxi ride from the flat: the row says so, as the goal chip does.
+    // The Lido is named for what happens there until the Walk is built, as on the goal chip.
     const walk = model(logOf('walk-lido')).chain[0];
-    expect(walk).toMatchObject({ status: 'now', title: 'Walk at the Lido' });
-    expect(walk.text).toBe('Taxi to the Lido · P');
+    expect(walk).toMatchObject({ status: 'now', title: 'Meet at the Lido', text: null });
     for (const state of [EMPTY_LOG, logOf('sleep'), logOf('lock-in'), logOf('free-time', 3)]) {
       for (const row of model(state).chain) {
         if (row.text !== null) expect(row.text.startsWith(row.title), row.id).toBe(false);

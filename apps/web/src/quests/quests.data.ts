@@ -47,7 +47,8 @@ export const QUESTS: readonly QuestDef[] = [
     kind: 'main',
     // BrainOrb names the Walk at dinner.
     giver: 'brainorb',
-    title: 'Walk at the Lido',
+    // Named for what happens there until the Walk is built; the id stays, so saves stay valid.
+    title: 'Meet at the Lido',
     steps: ['walk-lido'],
     endsOn: { kind: 'step' },
   },

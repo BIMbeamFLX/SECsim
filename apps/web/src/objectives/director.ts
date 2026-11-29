@@ -496,9 +496,9 @@ export function createStoryDirector(
       if (chain.phase !== 'active' || !def) return null;
       const target = resolve(def.target);
       const distanceM = target ? Math.hypot(player.x - target.x, player.z - target.z) : NaN;
-      // A goal the taxi drives to: on foot and far away, the chip names the taxi as the step.
-      const taxi = def.taxi && !player.riding && distanceM > def.taxi.beyondM ? def.taxi : null;
-      return { id: def.id, label: def.label, text: taxi?.text ?? def.text, distanceM,
+      // A goal the taxi drives to: on foot and far away the taxi is the step, no way on foot.
+      const taxi = def.taxi && !player.riding && distanceM > def.taxi.beyondM;
+      return { id: def.id, label: def.label, text: def.text, distanceM,
         x: target?.x, z: target?.z, ...(taxi ? { byTaxi: true } : {}) };
     },
     upcoming(): StoryObjective | null {

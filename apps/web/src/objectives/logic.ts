@@ -54,11 +54,11 @@ export interface ObjectiveDef {
   /** After a reload the player starts in front of the flat's door (a Sunday evening goal). */
   resumeAtDoor?: boolean;
   /**
-   * A goal the taxi takes the player to: on foot and further than beyondM from it, metres, the
-   * chip shows this text (it names the call key) and no way on foot is drawn. Nearer, or on the
-   * scooter, the goal reads and guides as usual.
+   * A goal the taxi takes the player to: on foot and further than beyondM from it, metres, no
+   * way on foot is drawn (the text names the call key, the same on foot, on the scooter and in
+   * the beat before). Nearer, or on the scooter, the goal guides as usual.
    */
-  taxi?: { text: string; beyondM: number };
+  taxi?: { beyondM: number };
 }
 
 /** One step of a beat: a line, an action, or both, at a time from the start of the beat. */

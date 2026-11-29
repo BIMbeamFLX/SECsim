@@ -13,12 +13,9 @@ import type { How, QuestDef, QuestState } from './types';
 /** The week whose title stays hidden until the weeks before it are done. */
 export const HIDDEN_WEEK = 6;
 
-/**
- * The line of every step the story director runs: the taxi line where the step is a ride (the
- * goal chip says "Taxi to the Lido · P" from the flat, not the name of the walk).
- */
+/** The line of every step the story director runs, as the goal chip says it. */
 const STEP_TEXT: ReadonlyMap<string, string> = new Map(
-  OBJECTIVES.map((def) => [def.id, def.taxi?.text ?? def.text]),
+  OBJECTIVES.map((def) => [def.id, def.text]),
 );
 
 /** One open main quest of the current week: the current goal, or one still ahead. */

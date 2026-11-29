@@ -582,7 +582,8 @@ describe('story director', () => {
     expect(world.log).not.toContain('act sleep');
     run(story, 0.2, { ...bed, speed: 0, riding: false });
     expect(world.log).toContain('act sleep');
-    expect(story.upcoming()?.text).toBe('Walk at the Lido · 16:30');
+    // During the sleep beat the chip shows Monday's goal with the same words as on Monday.
+    expect(story.upcoming()?.text).toBe('Meet at the Lido · P: taxi');
     run(story, 8, { ...bed, speed: 0, riding: false });
     expect(world.log).toContain('act wake');
 
@@ -697,7 +698,7 @@ describe('story director', () => {
     expect(monday.placed).toHaveLength(0);
   });
 
-  it('names the taxi as the Monday step while the Lido is far, the Walk once it is near', () => {
+  it('names the taxi on the Monday chip, and draws no walking route while the Lido is far', () => {
     const world = fakeWorld();
     world.stored.value = 'walk-lido';
     const story = createStoryDirector(world.ports);
@@ -705,28 +706,30 @@ describe('story director', () => {
     const beyondM = def?.taxi?.beyondM ?? 0;
     expect(beyondM).toBeGreaterThan(def?.reachM ?? Infinity);
     // At the flat, on foot: the chip names the taxi and its call key, no way on foot.
+    const chip = 'Meet at the Lido · P: taxi';
     run(story, 1, { x: 0, z: 890, speed: 0, riding: false });
-    expect(story.objective()).toMatchObject({
-      id: 'walk-lido',
-      text: 'Taxi to the Lido · P',
-      byTaxi: true,
-      x: 300,
-      z: 700,
-    });
-    expect(story.objective()?.text.endsWith(` · ${TAXI.callLabel}`)).toBe(true);
-    // On the scooter the route is the step again.
+    expect(story.objective()).toMatchObject({ id: 'walk-lido', text: chip, byTaxi: true, x: 300,
+      z: 700 });
+    expect(story.objective()?.text).toContain(`${TAXI.callLabel}: taxi`);
+    // On the scooter the route is the step again; the words stay the same.
     run(story, 0.1, { x: 0, z: 890, speed: 5, riding: true });
-    expect(story.objective()?.text).toBe('Walk at the Lido · 16:30');
+    expect(story.objective()?.text).toBe(chip);
     expect(story.objective()?.byTaxi).toBeUndefined();
-    // After the ride (a short walk left) the goal reads as before, then the Lido takes over.
+    // After the ride (a short walk left) the route is back, then the Lido takes over.
     run(story, 0.1, { x: 300, z: 700 + beyondM - 20, speed: 0, riding: false });
-    expect(story.objective()).toMatchObject({ id: 'walk-lido', text: 'Walk at the Lido · 16:30' });
+    expect(story.objective()).toMatchObject({ id: 'walk-lido', text: chip });
     expect(story.objective()?.byTaxi).toBeUndefined();
     run(story, 0.2, { x: 300, z: 705, speed: 0, riding: false });
     expect(story.state().beat).toBe('lido-early');
-    // Only this goal sends the player to the taxi that way.
+    // The second Monday leg is a ride too: far off on foot the chip names the taxi, no route.
+    run(story, 5.2, { x: 300, z: 705, speed: 0, riding: false });
+    expect(story.state().objective).toBe('go-to-cowork');
+    run(story, 0.1, { x: 300, z: 1300, speed: 0, riding: false });
+    expect(story.objective()).toMatchObject({ id: 'go-to-cowork', byTaxi: true });
+    expect(story.objective()?.text).toContain(`${TAXI.callLabel}: taxi`);
+    // Only the two Monday legs send the player to the taxi that way.
     expect(OBJECTIVES.filter((item) => item.taxi !== undefined).map((item) => item.id))
-      .toEqual(['walk-lido']);
+      .toEqual(['walk-lido', 'go-to-cowork']);
   });
 
   it('skips the rest of a beat with its actions, without its lines', () => {
