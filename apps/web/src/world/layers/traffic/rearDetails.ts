@@ -171,6 +171,11 @@ export function dressVehicleRear(body: BufferGeometry, name: string): BufferGeom
     const nose = (h: number, x: number) => 2.258 - (h - .49) * .39 - Math.abs(x) * .027;
     const glass = (h: number, x: number) => .897 - (h - .85) * 1.57
       - Math.abs(x) * .012 - Math.max(0, Math.abs(x) - .45) * .29;
+    // The inside mirror seen through the opaque pane. Follow the steeper upper glass.
+    const upperGlass = (h: number) => .348 - (h - 1.16) * 1.94;
+    panel(-.012, 1.158, .012, 1.199, upperGlass, 0x50606a);
+    quad([[-.090, 1.112], [.090, 1.112], [.105, 1.158], [-.105, 1.158]],
+      upperGlass, 0x37444c);
     for (const side of [-1, 1]) {
       const inner = side * .014, outer = side * .322;
       const left = Math.min(inner, outer), right = Math.max(inner, outer);

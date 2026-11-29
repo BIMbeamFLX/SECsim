@@ -1115,3 +1115,9 @@ Gameplay scooters cast their body shadow from the existing simplified body index
 At the Avenida Arriaga start in native 1920 × 1080 High on the RTX 4080 Laptop, 96 sampled shadow refreshes alternated between the regular body and the simplified caster in four-sample blocks (A/B/B/A). The median whole-shadow submission fell from 820,206 to 800,888 triangles. Median GPU time was 2.98 ms and 3.01 ms respectively; the change establishes a geometry reduction, with no measured speedup there. The stationary world images matched pixel for pixel at this shaded location.
 
 A separate orthographic render isolated the body outlines in a 256 × 256 viewport. Across five light directions including grazing side, oblique and overhead views, foreground-mask intersection over union ranged from 97.2% to 98.3%. An uninstrumented 155.4 m Arriaga ride averaged 67.0 FPS with a 20.9 ms p95 frame interval.
+
+## Glazing on the Avenida Arriaga taxi rank
+
+The traffic taxis use a cool upper pane and a dark dashboard edge across all three detail levels. Existing packed vertex colours carry the tint. Two quads in the nearest level suggest the inside mirror and stem through the windscreen. They share the body draw. The glass treatment matched 183, 30 and 24 vertices respectively in the shipped detail levels.
+
+[Matched rank views, earlier on the left and revised on the right](rank-taxi-glass.jpg). Both views used the same vehicle near (310.58, 1071.65), the same camera and 15:00 lighting. A separate 155.4 m scooter run on Avenida Arriaga averaged 66.0 FPS at native 1920 × 1080 High, with a 20.9 ms p95 frame interval and no reported page or shader errors.
