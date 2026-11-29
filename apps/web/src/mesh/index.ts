@@ -27,7 +27,14 @@ import {
   whyOf,
 } from './explain';
 import { FEEL, MESH_NUMBERS_KEY, MESH_SAVE_KEY } from './feel.data';
-import { type CardModel, chipText, createMeshHud, nextStepText } from './hud';
+import {
+  type CardModel,
+  chipNextText,
+  chipText,
+  createMeshHud,
+  type NextContext,
+  type NextShow,
+} from './hud';
 import { type CoachModel, createCoach, howtoGate, howtoNeeded, howtoOpen } from '../ui/howto';
 import { GUIDE_NEXT, GUIDE_UI, MESH_GUIDE } from '../ui/howto.data';
 import {
@@ -95,6 +102,11 @@ export interface MeshPorts {
   viewForward?(): { x: number; z: number };
   /** False while a story beat speaks: the how-to card waits for quiet. Default true. */
   quiet?(): boolean;
+  /**
+   * Which "Next:" lines the chip shows under its status: 'none' while the game is held, 'play'
+   * while the goal chip names another goal, else 'all' (the default). The survey card keeps all.
+   */
+  next?(): NextShow;
   /**
    * Ask the camera for a shot (eye and look-at point) while the player aims, so the preview line
    * is on screen; null hands the view back. Moving or looking around breaks it at once.
@@ -435,15 +447,16 @@ export function createMesh(ports: MeshPorts): Mesh {
   }
 
   function updateChip(state: NetState = net.state()): void {
-    hud.setChip(chipText(state, done), nextStep(state), done, hands.stock() > 0);
+    const next = nextStep(state, ports.next?.() ?? 'all');
+    hud.setChip(chipText(state, done), next, done, hands.stock() > 0);
   }
 
-  /** The next step under the chip, in plain words, for this moment. */
-  function nextStep(state: NetState): string {
+  /** The next step in plain words for this moment: all of it on the card, `show` on the chip. */
+  function nextStep(state: NetState, show: NextShow = 'all'): string {
     const guided = tour && !aiming ? tutorNext(tour, hands.stock() > 0) : null;
-    if (guided) return GUIDE_NEXT[guided];
+    if (guided) return show === 'none' ? '' : GUIDE_NEXT[guided];
     const perch = near.perch && !perchTaken(near.perch) ? perchName(near.perch) : null;
-    return nextStepText({
+    const context: NextContext = {
       done,
       carrying: hands.stock() > 0,
       planted: state.planted,
@@ -453,7 +466,8 @@ export function createMesh(ports: MeshPorts): Mesh {
       atCrate: near.crate !== null && near.crate.stock() > 0 && hands.stock() === 0,
       perch,
       flipped: near.node?.flipped === true,
-    });
+    };
+    return chipNextText(context, show);
   }
 
   function signFor(why: WhyId, at: Vec3): SignDraw | null {

@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { introHowtoDue } from '../src/cinematic/engine/howto-gate';
-import { nextStepText, type NextContext } from '../src/mesh/hud';
+import { chipNextText, nextStepText, type NextContext } from '../src/mesh/hud';
 import { controlGroups } from '../src/ui/controls';
 import { diagramSvg } from '../src/ui/howto-diagrams';
 import { GUIDE_NEXT, GUIDE_UI, HOWTO, HOWTO_IDS, HOWTO_UI, type HowtoId, MESH_GUIDE } from '../src/ui/howto.data';
@@ -245,5 +245,24 @@ describe('the chip says what to do next', () => {
     expect(say({ planted: 2, placesLeft: 1 })).toMatch(/1 place still dark/);
     expect(say({ flipped: true, planted: 1 })).toMatch(/R turns it/);
     expect(say({ done: true })).toMatch(/Free build/);
+  });
+
+  it('names no second goal under the chip while a quest is on the goal chip', () => {
+    const chip = (patch: Partial<NextContext>, show: 'all' | 'play' | 'none'): string =>
+      chipNextText({ ...base, ...patch }, show);
+    // The lines that lead to the game from elsewhere stay silent.
+    expect(chip({}, 'play')).toBe('');
+    expect(chip({ planted: 2, placesLeft: 3 }, 'play')).toBe('');
+    // A move in play keeps its hint.
+    expect(chip({ atCrate: true }, 'play')).toMatch(/press E/i);
+    expect(chip({ carrying: true }, 'play')).toMatch(/hold Q/i);
+    expect(chip({ aiming: true }, 'play')).toMatch(/Just looking/);
+    expect(chip({ flipped: true, planted: 1 }, 'play')).toMatch(/R turns it/);
+    expect(chip({ done: true }, 'play')).toMatch(/Free build/);
+    // Held, the box is a status line only; with no quest left it guides again.
+    for (const patch of [{}, { atCrate: true }, { carrying: true }]) {
+      expect(chip(patch, 'none')).toBe('');
+      expect(chip(patch, 'all')).toBe(say(patch));
+    }
   });
 });

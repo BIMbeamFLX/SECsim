@@ -874,6 +874,9 @@ export async function createGame(
       howtoOpen(),
     // The antenna how-to card waits until no story beat speaks.
     quiet: () => !story.scripted(),
+    // quest hook: one goal. The channel box names no next step of its own while it is held,
+    // and none that leads away from the quest on the goal chip.
+    next: () => (meshHeld ? 'none' : questStore.cursor() ? 'play' : 'all'),
     hidden: () => cinematic !== null,
     viewForward: () => rig.forward(),
     // The aim shot: the camera steps aside so the preview line is on screen (round 25).
