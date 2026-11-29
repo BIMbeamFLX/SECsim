@@ -763,3 +763,30 @@ only the WebGL grass uploads between full arrays and occupied ranges. In order,
 full / range / range / full averaged 114.0 / 97.4 / 61.8 / 52.9 FPS. Their p95
 intervals were 14.0 / 14.1 / 21.0 / 27.8 ms. Each ride covered 80.5 m. Both
 upload modes slowed in the later runs. The cause of this drift remains open.
+
+## Avenida Arriaga route and GPU telemetry
+
+The previous benchmark repeatedly reached the same parked car after 80.5 m
+and ended at zero speed. In a production comparison the upstream start covered
+153.3 m in 12 seconds, finished at 11.4 m/s, and retained 1.22 m of clearance
+inside the mapped carriageway at the sampled positions. The benchmark now
+checks the entire sampled trace against way w54753782 and requires at least
+1 m/s at the endpoint on this route. Distances and FPS from the two starts
+describe different journeys.
+
+[Previous and revised ride endpoints](arriaga-ride-path.jpg).
+
+Four repeats on the previous alignment averaged 77.1, 74.6, 83.9 and 84.5 FPS.
+For the first three, GPU telemetry sampled every 500 ms reported median graphics
+clocks of 1,815, 1,830 and 1,965 MHz, median utilization of 36–37%, and a
+maximum temperature of 64 °C. None of the 71 complete samples reported thermal
+slowdown or a software power cap. The telemetry logger retained only one complete
+sample from the fourth ride. The earlier progressive slowdown did not recur in
+this session. Its cause remains undetermined.
+
+In the eight-ride production benchmark at native 1080p High on the RTX 4080 Laptop, the two revised Arriaga runs measured as follows.
+
+| Pass | FPS | p95 ms | Over 16.7 ms | Travel | Minimum road clearance | End speed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| arriaga | 124.4 | 13.9 | 0.2% | 153.5 m | 1.22 m | 11.7 m/s |
+| arriaga-repeat | 134.3 | 13.8 | 0.1% | 157.3 m | 1.22 m | 16.0 m/s |

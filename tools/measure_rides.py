@@ -17,7 +17,7 @@ from playwright.sync_api import sync_playwright
 RIDES = (
     ("promenade", 485.67, 1138.24, -1.445, 17),
     ("centre", 658.95, 734.94, 0.6204, 13),  # Rua 5 de Outubro, towards the waterfront.
-    ("arriaga", 377, 1041, 2.03, 17),
+    ("arriaga", 304, 1078.6, 2.025, 17),
     ("evening", 485.67, 1138.24, -1.445, 19),
 )
 
@@ -64,7 +64,8 @@ SAMPLE = """async (trackRoad) => {
   }
   const end = game.scooter.getState(), scene = game.getState();
   if (trackRoad) trace.push([end.x, end.z]);
-  return {times, trace, travelM: Math.hypot(start.x - end.x, start.z - end.z),
+  return {times, trace, endSpeedMps: end.speed,
+          travelM: Math.hypot(start.x - end.x, start.z - end.z),
           drawCalls: scene.drawCalls, triangles: scene.triangles, render: scene.render};
 }"""
 
@@ -75,7 +76,7 @@ def road_clearance(trace: list[list[float]], roads: list[dict]) -> float:
         (a, b, road["width_m"] / 2) for road in roads for a, b in pairwise(road["points"]) if a != b
     ]
     if not segments:
-        raise ValueError("Missing city-centre carriageway in world/roads.json")
+        raise ValueError("Missing ride carriageway in world/roads.json")
     minimum = math.inf
     for x, z in trace:
         clearance = -math.inf
@@ -125,32 +126,40 @@ def main() -> None:
         )
         page.wait_for_function("!!window.__secsim?.scooter", timeout=120000)
         roads = page.request.get(f"{args.url.rstrip('/')}/world/roads.json").json()["roads"]
-        centre_road = [
-            r for r in roads if r.get("name") == "Rua 5 de Outubro" and r["kind"] == "secondary"
-        ]
+        mapped_routes = {
+            "centre": [
+                r for r in roads if r.get("name") == "Rua 5 de Outubro" and r["kind"] == "secondary"
+            ],
+            "arriaga": [r for r in roads if r["id"] == "w54753782"],
+        }
         report = {}
         itinerary = [(ride, "") for ride in RIDES]
         if args.return_pass:
             itinerary.extend((ride, "-repeat") for ride in reversed(RIDES))
         for (name, x, z, heading, hour), suffix in itinerary:
             # A pedestrian or car may block a launch. Only score a moving ride.
-            centre = name == "centre"
+            carriageway = mapped_routes.get(name)
             for attempt in range(1, 3):
                 page.evaluate(PLACE, [x, z, heading, hour])
                 page.wait_for_timeout(4000)
-                result = page.evaluate(SAMPLE, centre)
+                result = page.evaluate(SAMPLE, carriageway is not None)
                 trace = result.pop("trace")
                 result["attempts"] = attempt
-                if centre:
-                    clearance = road_clearance(trace, centre_road)
+                if carriageway is not None:
+                    clearance = road_clearance(trace, carriageway)
                     result["minRoadClearanceM"] = round(clearance, 2)
                     if clearance < 0:
                         continue
+                if name == "arriaga" and result["endSpeedMps"] < 1:
+                    continue
                 if result["travelM"] >= 4:
                     break
             else:
-                detail = f"{result['travelM']:.1f} m travelled"
-                if centre:
+                detail = (
+                    f"{result['travelM']:.1f} m travelled, "
+                    f"ending at {result['endSpeedMps']:.1f} m/s"
+                )
+                if carriageway is not None:
                     detail += f", {result['minRoadClearanceM']} m road clearance"
                 raise RuntimeError(f"{name}: no valid ride after {attempt} attempts ({detail})")
             times = sorted(result.pop("times"))
