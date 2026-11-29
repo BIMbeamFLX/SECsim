@@ -434,6 +434,7 @@ export async function createGame(
   textures.setDefaultQuality(initialQuality);
   progress('textures', 0.1);
   await textures.loadOverrides(`${assetBase}${CONFIG.world.textureDir}`);
+  river?.setBedTexture(textures.get('pebbles'));
   const windTo = MathUtils.degToRad(CONFIG.weather.windFromDeg + 180);
   const startHours = options.hours ?? CONFIG.time.startHours;
 
@@ -1378,6 +1379,7 @@ export async function createGame(
         dropPrepared();
         for (const layer of old) layer.dispose();
         textures.setDefaultQuality(quality);
+        river?.setBedTexture(textures.get('pebbles'));
         textures.releaseExcept(quality);
         resize();
         await buildLayers();

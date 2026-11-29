@@ -606,3 +606,17 @@ draw in the perspective camera. The median draw took 0.0205 ms without sides
 (57 samples) and 0.0215 ms with sides (54 samples). The three visible bed meshes were
 the same in both modes. Both modes had a 14 ms p95 browser frame interval in this
 short run. The GPU timings exclude other materials, post-processing and presentation.
+
+## Volcanic gravel in the Funchal river network
+
+The seven network bed sections use the same CC0 pebble scan as the coast, with
+a charcoal tint and a 1.5 m texture repeat. Light picks out individual stones on the
+dry shelves beside the green current. The existing gravel meshes carry the colour,
+normal and roughness maps. Switching the running game from High to Low replaced all
+three 2048-pixel maps with their 512-pixel versions. The shared texture registry
+owns those maps. [Channel and bridge views, before on the left](river-basalt-bed.jpg).
+
+At native 1920 × 1080 High on the RTX 4080 Laptop GPU, the ten-second fixed channel
+view averaged 75.0 FPS before and 59.5 FPS after, with p95 intervals of 20.8 and
+20.9 ms respectively. These are separate browser runs. The difference in averages
+requires a paired material comparison to attribute it to the texture change.

@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { BufferAttribute, BufferGeometry, Mesh, PerspectiveCamera, Raycaster, Vector2, type Material } from 'three';
+import { BufferAttribute, BufferGeometry, Mesh, MeshStandardMaterial, PerspectiveCamera, Raycaster, Texture, Vector2, type Material } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { expect, it, vi } from 'vitest';
 import { createPhysicsWorld, initRapier } from '../src/physics/world';
@@ -62,6 +62,18 @@ it('keeps a walkable bridge and a separate streambed at both mapped crossings', 
       if (node instanceof Mesh && node.material.name === 'gravel') beds.push(node);
     });
     const ray = new Raycaster();
+    const pebbleSet = () => ({ map: new Texture(), roughnessMap: new Texture(), normalMap: new Texture(), repeatMeters: 1.5 });
+    const low = pebbleSet(), high = pebbleSet();
+    const disposeMap = vi.spyOn(high.map, 'dispose');
+    const bedUv = beds[0].geometry.getAttribute('uv');
+    const initialU = bedUv.getX(0);
+    reach!.setBedTexture(low);
+    reach!.setBedTexture(high);
+    expect(bedUv.getX(0)).toBeCloseTo(initialU / high.repeatMeters);
+    for (const bed of beds) {
+      expect(bed.material).toBeInstanceOf(MeshStandardMaterial);
+      expect((bed.material as MeshStandardMaterial).map).toBe(high.map);
+    }
     for (const [x, y] of [[559.5, 975.5], [551.5, 785.5], [582.5, 775.5], [529.5, 797.5]]) {
       ray.setFromCamera(new Vector2(x / 960 - 1, 1 - y / 540), camera);
       expect(ray.intersectObjects(beds, false)[0]?.point.y).toBeGreaterThan(0);
@@ -93,6 +105,12 @@ it('keeps a walkable bridge and a separate streambed at both mapped crossings', 
     } finally {
       physics.dispose();
       reach!.dispose();
+      expect(disposeMap).not.toHaveBeenCalled();
+      for (const set of [low, high]) {
+        set.map.dispose();
+        set.normalMap.dispose();
+        set.roughnessMap.dispose();
+      }
     }
   } finally {
     loader.mockRestore();

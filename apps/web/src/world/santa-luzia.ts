@@ -1,6 +1,7 @@
 import { AnimationMixer, BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial, Raycaster, type Object3D } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { extendMaterial, insertAfter } from '../render/shader';
+import type { TextureSet } from '../render/textures';
 import { bankCuts, cutChannel, type BankSection } from './channel-cut';
 import type { WorldData } from './format';
 import type { HeightGrid } from './heightfield';
@@ -221,15 +222,37 @@ export async function loadSantaLuzia(data: Pick<WorldData, 'roads'>, grid: Heigh
     if (road.bridge && crossings.has(String(road.id))) road.channelBridge = true;
   }
   grid.channelCuts = cuts;
+  const gravel = [...materials].find(m => m.name === 'gravel');
+  const embeddedMaps = new Set([...materials].map(m => m.map));
+  let gravelRepeatM = 1; // The baked bed and the shelf faces both have metre UVs.
   const mixer = new AnimationMixer(core);
   for (const clip of original.animations) mixer.clipAction(clip).play();
   return { root, ground, surfaces,
+    setBedTexture(set: Pick<TextureSet, 'map' | 'normalMap' | 'roughnessMap' | 'repeatMeters'>): void {
+      if (!gravel) return;
+      if (gravelRepeatM !== set.repeatMeters) {
+        const scale = gravelRepeatM / set.repeatMeters;
+        for (const geometry of new Set(beds.map(bed => bed.geometry))) {
+          const uv = geometry.getAttribute('uv');
+          for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * scale, uv.getY(i) * scale);
+          uv.needsUpdate = true;
+        }
+        gravelRepeatM = set.repeatMeters;
+      }
+      gravel.map = set.map;
+      gravel.normalMap = set.normalMap;
+      gravel.normalScale.setScalar(0.55);
+      gravel.roughnessMap = set.roughnessMap;
+      gravel.color.setRGB(0.32, 0.36, 0.46);
+      gravel.needsUpdate = true;
+    },
     update(dt: number): void { clock.value += dt; mixer.update(dt); },
     dispose(): void {
       mixer.stopAllAction();
       mixer.uncacheRoot(core);
       root.traverse(o => { if (o instanceof Mesh) o.geometry.dispose(); });
-      for (const m of materials) { m.map?.dispose(); m.dispose(); }
+      for (const map of embeddedMaps) map?.dispose();
+      for (const m of materials) m.dispose();
       root.removeFromParent();
     },
   };
