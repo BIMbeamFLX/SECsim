@@ -998,3 +998,16 @@ Build `a1e9a64` ran four twelve-second scooter rides in one Chrome session on th
 | 4 | 8× | 153.5 | 46.47 | 27.8 |
 
 The 2× captures show more stair-stepping on the long diagonal cornice of the white building. Reducing MSAA did little for the slowest frames on this route. High retains 8×. Traffic and pedestrians continued to move during the four runs.
+
+## Sun atlas at 30 and 45 Hz on Arriaga
+
+Build `4925a6d`, native High, 1920 × 1080, RTX 4080 Laptop. Four twelve-second rides used the same start, heading, throttle and local hour in one Chrome session. The probe changed only the target shadow update period. Camera cuts and lighting changes could still force an immediate refresh. A main-scene pre-render hook counted requested atlas refreshes.
+
+| Shadow target | Refreshes/s | Travel (m) | Mean FPS | Frame interval p95 (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| 45 Hz | 43.3 | 157.3 | 48.8 | 27.8 |
+| 30 Hz | 30.1 | 155.1 | 49.3 | 27.8 |
+| 30 Hz | 29.9 | 157.3 | 47.1 | 27.8 |
+| 45 Hz | 42.3 | 157.6 | 44.9 | 27.8 |
+
+During a steering input at 30 Hz, the probe rendered the same scene and camera twice, once with the cached atlas and once with an immediate refresh. Mean absolute differences in the raw RGB channels were 0.27, 0.26 and 0.08 on a 0–255 scale. Palm shadows differed locally. A single image pair measures spatial differences only. The 30 Hz setting saved about 13 atlas refreshes per second, but both 30 Hz ride averages overlapped the variation between the controls or were within 0.5 FPS of a control. High keeps its 45 Hz cadence.
