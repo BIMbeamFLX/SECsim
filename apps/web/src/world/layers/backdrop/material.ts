@@ -510,7 +510,8 @@ BdSurface bdSurface(vec3 p) {
   vec2 nxz = relief.rb * 2.0 - 1.0;
   vec3 n = vec3(nxz.x, sqrt(max(1.0 - dot(nxz, nxz), 0.01)), nxz.y);
   float h = p.y;
-  float footprint = sqrt(length(dFdx(p.xz)) * length(dFdy(p.xz)));
+  vec2 dx = dFdx(p.xz), dy = dFdy(p.xz);
+  float footprint = sqrt(length(dx) * length(dy));
   float fromBay = length(max(abs(p.xz) - uBdBay.xy, 0.0));
   // The detail below fades in like the landcover, so the seam keeps the terrain's look.
   float detailOn = smoothstep(${COVER_FADE_M.start.toFixed(1)}, ${COVER_FADE_M.full.toFixed(1)},
@@ -588,17 +589,26 @@ BdSurface bdSurface(vec3 p) {
     ${TOWN_TINT_FADE_M.full.toFixed(1)}, fromBay);
   c = mix(c, ${glslColour(P.urban)} * (0.8 + 0.4 * nFine), min(density * 0.6, 0.32) * townTint);
   vec2 cell = p.xz / HOUSE_CELL_M;
+  // Stagger neighbouring rows so the houses do not align in long columns.
+  cell.x += fract(floor(cell.y) * 0.618034);
   vec2 id = floor(cell);
   vec2 rnd = secHash22(id);
   vec2 shape = secHash22(id + 17.0);
-  vec2 q = abs(fract(cell) - 0.5 - (shape - 0.5) * 0.3) - (0.17 + 0.16 * shape.yx);
+  vec2 local = fract(cell) - 0.5 - (shape - 0.5) * 0.3;
+  vec2 halfSize = 0.17 + 0.16 * shape.yx;
+  vec2 q = abs(local) - halfSize;
   float px = footprint / HOUSE_CELL_M;
   float house = step(rnd.x, density) * (1.0 - smoothstep(-px, px, max(q.x, q.y)));
-  float blur = smoothstep(0.2, 0.8, px);
-  float cover = mix(house, density * 0.36, blur) * smoothstep(uBdBay.z, uBdBay.w, fromBay);
+  // At a grazing angle the painted roof collapses to a stripe. Blend to its
+  // average area (mean width and depth are each half a cell).
+  float pixelAspect = abs(dx.x * dy.y - dx.y * dy.x) /
+    max(max(dot(dx, dx), dot(dy, dy)), 1e-6);
+  float blur = max(smoothstep(0.2, 0.8, px), 1.0 - smoothstep(0.10, 0.46, pixelAspect));
+  float cover = mix(house, density * 0.25, blur) * smoothstep(uBdBay.z, uBdBay.w, fromBay);
   vec3 tiles = mix(${glslColour(P.roof)}, ${glslColour(P.roofDark)}, shape.y);
   tiles = mix(tiles, ${glslColour(P.roofGrey)}, step(0.86, rnd.y));
-  float lit = step(0.0, q.y + 0.07) * (1.0 - blur);
+  // One visible facade along the south eave of a painted roof.
+  float lit = smoothstep(-px, px, local.y - halfSize.y + 0.12);
   vec3 houseColour = mix(tiles * (0.85 + 0.3 * shape.x), ${glslColour(P.wall)},
     mix(lit, 0.3, blur));
   c = mix(c, houseColour, cover);
