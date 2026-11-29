@@ -4,11 +4,13 @@
  */
 import {
   BoxGeometry,
+  type BufferGeometry,
   CylinderGeometry,
   Group,
   Mesh,
   MeshStandardMaterial,
 } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /** The table set; dispose() frees its geometry and materials. */
 export interface DinnerTable {
@@ -23,39 +25,33 @@ export function createDinnerTable(): DinnerTable {
   const wood = new MeshStandardMaterial({ color: 0x8a5a36, roughness: 0.8 });
   const plate = new MeshStandardMaterial({ color: 0xf1ece2, roughness: 0.5 });
   const pot = new MeshStandardMaterial({ color: 0xf7931a, roughness: 0.45, metalness: 0.2 });
-  const geometries = [
-    new BoxGeometry(1.3, 0.05, 0.8),
-    new BoxGeometry(0.05, 0.72, 0.05),
-    new CylinderGeometry(0.12, 0.11, 0.015, 20),
-    new CylinderGeometry(0.15, 0.13, 0.16, 20),
-    new CylinderGeometry(0.17, 0.17, 0.04, 16),
-    new CylinderGeometry(0.03, 0.03, 0.44, 8),
+  const timber: BufferGeometry[] = [new BoxGeometry(1.3, 0.05, 0.8).translate(0, 0.745, 0)];
+  for (const x of [-0.6, 0.6]) for (const z of [-0.35, 0.35]) {
+    timber.push(new BoxGeometry(0.05, 0.72, 0.05).translate(x, 0.36, z));
+  }
+  // Two stools at the short ends, where the flatmates stand.
+  for (const sx of [-1.05, 1.05]) {
+    timber.push(new CylinderGeometry(0.17, 0.17, 0.04, 16).translate(sx, 0.46, 0));
+    timber.push(new CylinderGeometry(0.03, 0.03, 0.44, 8).translate(sx, 0.22, 0));
+  }
+  const dishes = [[-0.4, 0.18], [0.4, 0.18], [0, -0.22]].map(([x, z]) =>
+    new CylinderGeometry(0.12, 0.11, 0.015, 20).translate(x, 0.78, z));
+  const meshes = [
+    new Mesh(mergeGeometries(timber), wood),
+    new Mesh(mergeGeometries(dishes), plate),
+    new Mesh(new CylinderGeometry(0.15, 0.13, 0.16, 20).translate(0, 0.85, 0.12), pot),
   ];
-  const [top, leg, dish, potBody, seat, stoolLeg] = geometries;
-  const add = (geometry: BoxGeometry | CylinderGeometry, material: MeshStandardMaterial,
-    x: number, y: number, z: number): void => {
-    const mesh = new Mesh(geometry, material);
-    mesh.position.set(x, y, z);
+  for (const part of [...timber, ...dishes]) part.dispose();
+  for (const mesh of meshes) {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     object.add(mesh);
-  };
-  add(top, wood, 0, 0.745, 0);
-  for (const sx of [-0.6, 0.6]) for (const sz of [-0.35, 0.35]) add(leg, wood, sx, 0.36, sz);
-  add(dish, plate, -0.4, 0.78, 0.18);
-  add(dish, plate, 0.4, 0.78, 0.18);
-  add(dish, plate, 0, 0.78, -0.22);
-  add(potBody, pot, 0, 0.85, 0.12);
-  // Two stools at the short ends, where the flatmates stand.
-  for (const sx of [-1.05, 1.05]) {
-    add(seat, wood, sx, 0.46, 0);
-    add(stoolLeg, wood, sx, 0.22, 0);
   }
   return {
     object,
     dispose(): void {
       object.removeFromParent();
-      for (const geometry of geometries) geometry.dispose();
+      for (const mesh of meshes) mesh.geometry.dispose();
       wood.dispose();
       plate.dispose();
       pot.dispose();
