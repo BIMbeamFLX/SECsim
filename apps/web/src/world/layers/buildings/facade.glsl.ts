@@ -4,6 +4,30 @@
  * parallax: the glass sits behind the wall plane, a room behind the glass.
  */
 
+// Five-column enamel sign lettering. Row zero is the bottom in the facade UV frame.
+const signGlyphs: Record<string, readonly string[]> = {
+  A: ['01110', '10001', '10001', '11111', '10001', '10001', '10001'],
+  B: ['11110', '10001', '10001', '11110', '10001', '10001', '11110'],
+  C: ['01111', '10000', '10000', '10000', '10000', '10000', '01111'],
+  E: ['11111', '10000', '10000', '11110', '10000', '10000', '11111'],
+  F: ['11111', '10000', '10000', '11110', '10000', '10000', '10000'],
+  O: ['01110', '10001', '10001', '10001', '10001', '10001', '01110'],
+  P: ['11110', '10001', '10001', '11110', '10000', '10000', '10000'],
+  R: ['11110', '10001', '10001', '11110', '10100', '10010', '10001'],
+  T: ['11111', '00100', '00100', '00100', '00100', '00100', '00100'],
+};
+
+const signs = ['CAFÉ', 'PÃO', 'BAR', 'ARTE'];
+const signRows = signs.flatMap(word => Array.from({ length: 9 }, (_, row) => {
+  const bits = Array.from(word, letter => {
+    if (row < 7) return signGlyphs[letter.normalize('NFD')[0]][6 - row];
+    if (letter === 'É') return row === 8 ? '00010' : '00100';
+    if (letter === 'Ã') return row === 8 ? '01001' : '10110';
+    return '00000';
+  }).join('0');
+  return parseInt(Array.from(bits).reverse().join(''), 2);
+}));
+
 /**
  * Wall shading; needs the declarations of material.ts in front of it. With SEC_FACADE_LITE
  * (the low tier) the weathering noise is flat (secWearNoise, secWearFbm), walls read one
@@ -11,6 +35,15 @@
  * D3D every branch with a texture read runs for every pixel, so these are compiled away.
  */
 export const FACADE_GLSL = /* glsl */ `
+const int secSignRows[36] = int[36](${signRows.join(', ')});
+float secSignInk(int word, vec2 uv, vec2 footprint) {
+  if (uv.x < 0.0 || uv.x >= 23.0 || uv.y < 0.0 || uv.y >= 9.0) return 0.0;
+  ivec2 cell = ivec2(floor(uv));
+  int row = secSignRows[word * 9 + cell.y];
+  float bit = float((row >> cell.x) & 1);
+  return bit * (1.0 - smoothstep(0.45, 1.75, max(footprint.x, footprint.y)));
+}
+
 /** Offset on a plane depth metres behind the wall as seen through the wall plane. */
 vec2 secInto(float depth) {
   return -secVt.xy / max(secVt.z, 0.2) * depth;
@@ -336,14 +369,21 @@ void secWall(float along, float y, vec2 fw) {
       if (sunny) sunOcc *= 1.0 - 0.65 * secRect(p + secShade(0.14), sillLo, sillHi, fw + 0.035) *
         (1.0 - sillLip) * detail;
     }
-    if (shop) {
-      float signBand = secRect(p, vec2(lo.x, hi.y + 0.26), vec2(hi.x, hi.y + 0.7), fw) * detail;
-      vec3 board = wr2 < 0.5 ? mix(accent, vec3(0.06), 0.4) : vec3(0.84, 0.82, 0.76);
-      vec2 lc = vec2((cx - lo.x) * 6.0, 0.0);
-      float letters = step(0.3, secHash12(floor(lc) + wid)) * step(0.16, fract(lc.x)) *
-        step(abs(cy - hi.y - 0.48), 0.09) * step(abs(cx), 0.5 * ww - 0.3);
-      vec3 ink = wr2 < 0.5 ? vec3(0.86, 0.8, 0.6) : mix(accent, vec3(0.05), 0.5);
-      col = mix(col, mix(board, ink, letters), signBand);
+    float signBay = floor((bays - 1.0) * 0.5);
+    if (signBay == doorBay) signBay = mod(signBay + 1.0, bays);
+    if (shop && bi == signBay && cy > hi.y + 0.2 && cy < hi.y + 0.78) {
+      int word = min(3, int(r3 * 4.0));
+      float width = word == 1 || word == 2 ? 17.0 : 23.0;
+      float unit = min(0.043, (ww - 0.18) / (width + 3.0));
+      vec2 centre = vec2(cx, cy - hi.y - 0.49);
+      vec2 extent = unit * vec2(width * 0.5 + 1.6, 6.0);
+      float board = secRect(centre, -extent, extent, fw) * detail;
+      vec3 enamel = word == 0 ? vec3(0.23, 0.045, 0.028) : mix(accent, vec3(0.045), 0.35);
+      vec2 uv = centre / unit + vec2(width * 0.5, 4.5);
+      float ink = secSignInk(word, uv, fw / unit);
+      vec2 rim = extent - vec2(0.024);
+      float edge = 1.0 - secRect(centre, -rim, rim, fw);
+      col = mix(col, mix(enamel, vec3(0.91, 0.80, 0.56), max(ink, 0.65 * edge)), board);
     }
     if (sunny) {
       vec2 ps = p + secShade(0.045);

@@ -65,3 +65,9 @@ Two repeat Chrome runs at 1080p on Intel UHD Auto averaged 57.3 and 57.8 FPS on 
 On Low, the coarser terrain grid cut across the quay behind the carrack. At five sample pixels the first ray hit was the bank, ahead of the stone face. Building shore tiles from the full height samples put masonry or pier rock first at all five points. The quay uses laid basalt with a darker tidal band. [Ship reveal before and after](quay-contour.jpg) and [water-level view in free play](quay-waterline.jpg).
 
 One Intel UHD Auto run at 1080p averaged 60.1 FPS on the revised ship reveal (p95 20.9 ms). The earlier geometry-only trial averaged 57.9 FPS with the same p95. Both figures describe a short shot with variable frame times.
+
+## Rua de Santa Maria
+
+The sardine door already marked the street. The green boards over the neighbouring shop windows used to show random bars. Traditional shop frontages now carry one enamel sign with a Portuguese trade label. The four designs share the facade material and the lettering fades when its strokes become too small to resolve. [Pedestrian-height game capture beside the sardine door](rua-santa-maria.jpg).
+
+A six-second, 12-metre camera move along the street started at (1140, 20.05, 983.5) at 15:00 with a 62° lens. At 1920 × 1080 in Chrome, Intel UHD Auto averaged 66.5 FPS (p95 16.8 ms) and RTX 4080 Laptop High averaged 144.4 FPS (p95 8.4 ms). Both runs completed without page or shader errors.
