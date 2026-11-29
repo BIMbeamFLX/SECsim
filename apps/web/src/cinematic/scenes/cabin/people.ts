@@ -15,9 +15,10 @@
  * only the clothed body (cast/face/near, mid, far; char_face_lod.mjs), so every camera draws a
  * face as fine as its distance needs. The crowd figures stay for the rows further back.
  *
- * Round 2026-11-29: nobody on these seats speaks, so every passenger is a grey extra
- * (cinematic/extras.ts): crowd seats take one grey as vertex colour, face seats lose their atlas
- * (its cut-out cards are cut from the mesh first) and take the shared grey of their figure.
+ * Round 2026-11-29: the passengers are grey extras (cinematic/extras.ts): crowd seats take one
+ * grey as vertex colour, face seats lose their atlas (its cut-out cards are cut from the mesh
+ * first) and take the grey of their figure. A seat whose figure speaks in the intro (the scarf
+ * colleague of the office) keeps its colours.
  */
 import {
   AnimationMixer,
@@ -822,9 +823,13 @@ export function buildPassengers(
       person = mannequinPerson(seed);
       seatHeight = 0.45;
     }
-    // A face seat's crowd level takes its figure's grey, so a level switch keeps the shade.
+    // A face seat's crowd level takes its figure's grey, so a level switch keeps the shade; a
+    // seat whose figure speaks keeps its colours on every level.
     const seat = `${p.row}:${p.col}`;
-    paintGrey(person.color, greyRgb(extraGrey(faceFigureOf(seat) ?? `seat:${seat}`)));
+    const figure = faceFigureOf(seat);
+    if (!figure || !keepsColour(figure)) {
+      paintGrey(person.color, greyRgb(extraGrey(figure ?? `seat:${seat}`)));
+    }
     const out = emptyArrays();
     const scale = CROWD_SCALE_MAX - 0.05 * (1 - (p.size - 0.92) / 0.16);
     const seatX = SEAT_X[p.col] - origin.x;

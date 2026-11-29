@@ -26,9 +26,9 @@ export const EXTRAS = {
 } as const;
 
 /**
- * Intro figures that speak, by the speaker names of script/lines.ts. An empty list is a voice
- * with no 3D figure (a PA announcement, a drawn inset, a zine page, a minigame or the office,
- * which stays as it is). Every speaker of lines.ts must be listed here (a test checks it).
+ * The cast figure each speaker of script/lines.ts is, for speakers drawn as a figure; office
+ * speakers too, since some office figures fly with the player (cabin SEAT_FIGURES). A speaker
+ * with no fixed figure is in VOICE_ONLY instead; a test checks every speaker is in one of them.
  */
 export const SPEAKER_FIGURES: Readonly<Record<string, readonly string[]>> = {
   PLAYER: ['builder'],
@@ -36,15 +36,20 @@ export const SPEAKER_FIGURES: Readonly<Record<string, readonly string[]>> = {
   NEIGHBOUR: ['pax_neighbour'],
   /** The tour guide of s22: the last of the cruise group by the bus (arrival.ts TOURISTS). */
   GUIDE: ['cruise-guide'],
-  PILOT: [],
-  ATTENDANT: [],
-  /** s15: a face in the drawn window inset (art/insets.ts), no seat figure. */
-  PASSENGER: [],
-  PUMPKIN: [],
-  FRANCHOVY: [],
-  MANAGER: [],
-  COLLEAGUE: [],
-  SCARF: [],
+  /** The manager of s05 (office.ts). */
+  MANAGER: ['office_suit'],
+  /** The scarf colleague of s05b (office.ts); she sits in the cabin too (seat 2:5). */
+  SCARF: ['office_scarf'],
+};
+
+/** Speakers with no fixed figure to keep in colour, and why. */
+export const VOICE_ONLY: Readonly<Record<string, string>> = {
+  PILOT: 'a PA announcement',
+  ATTENDANT: 'a PA announcement',
+  PASSENGER: 's15: a face in the drawn window inset (art/insets.ts), no seat figure',
+  PUMPKIN: 'a zine page',
+  FRANCHOVY: 'a minigame card',
+  COLLEAGUE: 'an office meeting attendee whose figure changes with the tier (office.ts idAt)',
 };
 
 /** Figures that keep their colour without a line: Dona Graça at her kiosk (the swap game). */

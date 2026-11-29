@@ -20,9 +20,14 @@ import {
   opaqueTriangles,
   speakingFigures,
 } from '../src/cinematic/extras';
-import { EXTRAS, KEEP_COLOUR, SPEAKER_FIGURES } from '../src/cinematic/extras.data';
+import { EXTRAS, KEEP_COLOUR, SPEAKER_FIGURES, VOICE_ONLY } from '../src/cinematic/extras.data';
+import { BYSTANDERS } from '../src/cinematic/scenes/arrival/bystanders';
 import { passengers } from '../src/cinematic/scenes/cabin/layout';
-import { buildPassengers, SEAT_FIGURES } from '../src/cinematic/scenes/cabin/people';
+import {
+  buildPassengers,
+  faceFigureOf,
+  SEAT_FIGURES,
+} from '../src/cinematic/scenes/cabin/people';
 import { LINES } from '../src/cinematic/script/lines';
 
 /** A textured, cut-out figure stand-in: one quad, like a cast file's atlas mesh. */
@@ -40,20 +45,32 @@ function texturedFigure(): { root: Group; mesh: Mesh; texture: Texture; material
 }
 
 describe('intro grey extras', () => {
-  it('names a figure (or none) for every speaker of the intro lines', () => {
+  it('names the figure of every speaker, or says why it has none', () => {
     const speakers = new Set(LINES.flatMap((line) => (line.speaker ? [line.speaker] : [])));
-    for (const speaker of speakers) expect(SPEAKER_FIGURES[speaker], speaker).toBeDefined();
+    const named = Object.keys(SPEAKER_FIGURES);
+    const voices = Object.keys(VOICE_ONLY);
+    expect([...named, ...voices].sort()).toEqual([...speakers].sort());
+    for (const speaker of named) {
+      expect(SPEAKER_FIGURES[speaker].length, speaker).toBeGreaterThan(0);
+    }
+    for (const speaker of voices) expect(VOICE_ONLY[speaker].length, speaker).toBeGreaterThan(0);
   });
 
   it('keeps colour on the speakers and Dona Graça, greys everyone else', () => {
-    const speaking = speakingFigures();
-    expect([...speaking].sort()).toEqual(['builder', 'cruise-guide', 'pax_neighbour']);
     for (const id of ['builder', 'pax_neighbour', 'cruise-guide', ...KEEP_COLOUR]) {
       expect(keepsColour(id), id).toBe(true);
     }
-    for (const id of new Set([...Object.values(SEAT_FIGURES), 'tourist', 'waiter'])) {
-      expect(keepsColour(id), id).toBe(false);
-    }
+    // Office speakers that fly with the player: the scarf colleague sits on seat 2:5.
+    expect(keepsColour('office_suit')).toBe(true);
+    expect(keepsColour('office_scarf')).toBe(true);
+    const speaking = speakingFigures();
+    const afterOffice = new Set<string>([
+      ...Object.values(SEAT_FIGURES),
+      ...BYSTANDERS.map((b) => b.id),
+      'tourist',
+    ]);
+    for (const id of afterOffice) expect(keepsColour(id), id).toBe(speaking.has(id));
+    expect([...afterOffice].filter((id) => !keepsColour(id)).length).toBeGreaterThan(10);
     // A figure counts only through a line: without the guide's line the guide is an extra.
     const noGuide = LINES.filter((line) => line.speaker !== 'GUIDE');
     expect(speakingFigures(noGuide).has('cruise-guide')).toBe(false);
@@ -121,17 +138,29 @@ describe('intro grey extras', () => {
     expect(f.mesh.material).not.toBe(f.material);
   });
 
-  it('paints every seated passenger in one of the greys', () => {
-    const people = buildPassengers([], passengers(), false);
+  it('paints every seated passenger in one of the greys, unless the seat speaks', () => {
+    const seats = passengers();
+    const people = buildPassengers([], seats, false);
     const greys = EXTRAS.greys.map(greyRgb);
+    const isGrey = (rgb: number[]): boolean =>
+      greys.some((g) => g.every((v, k) => Math.abs(v - rgb[k]) < 1e-6));
+    const speaking = seats.filter((p) => {
+      const id = faceFigureOf(`${p.row}:${p.col}`);
+      return id !== null && keepsColour(id);
+    });
+    expect(speaking.map((p) => `${p.row}:${p.col}`)).toContain('2:5');
+    let grey = 0;
+    let colour = 0;
     for (const block of people.blocks) {
       const color = block.geometry.getAttribute('color');
       for (let i = 0; i < color.count; i += 1) {
-        const rgb = [color.getX(i), color.getY(i), color.getZ(i)];
-        const match = greys.some((g) => g.every((v, k) => Math.abs(v - rgb[k]) < 1e-6));
-        expect(match).toBe(true);
+        if (isGrey([color.getX(i), color.getY(i), color.getZ(i)])) grey += 1;
+        else colour += 1;
       }
     }
+    // One mannequin per speaking seat keeps its colours; everyone else is grey.
+    expect(grey).toBeGreaterThan(colour * 10);
+    expect(colour).toBeGreaterThan(0);
     people.dispose();
   });
 });
