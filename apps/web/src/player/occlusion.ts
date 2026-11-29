@@ -185,7 +185,7 @@ export function createSoftOccluderProbe(
   }
 
   function visit(object: Object3D): void {
-    if (!(object instanceof Mesh)) return;
+    if (!(object instanceof Mesh) || !object.layers.isEnabled(0)) return;
     const triangles = prepare(object.geometry);
     if (object instanceof InstancedMesh) testInstances(object, triangles);
     else testPlacement(object, object.matrixWorld, triangles);

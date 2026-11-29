@@ -15,6 +15,9 @@ import {
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import type { Quality } from '../config';
 
+/** Sun-only geometry, excluded from the normal world camera on layer zero. */
+export const SUN_CASTER_LAYER = 1;
+
 /** Shadow budget of one quality tier. */
 export interface ShadowTier {
   /** Edge length of one cascade in texels; the atlas is twice as wide. */
@@ -160,6 +163,7 @@ export function createSunShadows(
   const light = new SunLight(0xffffff, 0);
   light.name = 'sun-cascades';
   light.castShadow = true;
+  light.shadow.camera.layers.enable(SUN_CASTER_LAYER);
   const maxSize = Math.floor(renderer.capabilities.maxTextureSize / 2);
   const mapSize = Math.min(tier.mapSize, maxSize);
   light.shadow.mapSize.set(mapSize, mapSize);

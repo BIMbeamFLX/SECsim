@@ -329,9 +329,14 @@ describe('scatter helpers', () => {
       count: 2, x: new Float32Array([0, 20]), y: new Float32Array(2), z: new Float32Array(2),
       model: new Uint16Array(2), scale: new Float32Array([1, 2]), scaleY: new Float32Array([1, 1]),
       rot: new Float32Array(2), tint: new Float32Array([1, 0, 0, 0, 1, 0]),
-    }, [{ lods: [geometry, geometry], nearM: 8, farM: 35 }], material,
+    }, [{ lods: [geometry, geometry], nearM: 8, farM: 35, nearShadowGeometry: geometry }], material,
     { name: 'fixture', cellSize: 32, capacity: [2], castShadow: true, marginM: 0 });
     const [near, far] = scatter.object.children as InstancedMesh[];
+    const caster = near.children[0] as InstancedMesh;
+    expect(caster.instanceMatrix).toBe(near.instanceMatrix);
+    expect(caster.castShadow).toBe(true);
+    expect(caster.layers.isEnabled(0)).toBe(false);
+    expect(near.castShadow).toBe(false);
     const view = { camera: new Vector3(), focus: new Vector3(), frustum: new Frustum(),
       shadowRadiusM: 5, lodScale: 1 };
     // Show both trees in different LOD pools.
@@ -379,9 +384,11 @@ describe('scatter helpers', () => {
     view.camera.x = 0;
     scatter.update(view);
     expect([near.count, far.count]).toEqual([0, 1]);
+    expect(caster.count).toBe(0);
     view.focus.x = 0;
     scatter.update(view);
     expect([near.count, far.count]).toEqual([1, 1]);
+    expect(caster.count).toBe(1);
     scatter.dispose();
     geometry.dispose();
     material.dispose();

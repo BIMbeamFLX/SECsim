@@ -14,6 +14,7 @@ import {
   type BufferGeometry,
   type Material,
 } from 'three';
+import { SUN_CASTER_LAYER } from '../../../render/shadows';
 
 /** Items to scatter, as parallel arrays. */
 export interface ScatterItems {
@@ -41,6 +42,8 @@ export interface ScatterModel {
   material?: Material;
   /** Number of levels that cast shadows, from the nearest; default 1. */
   shadowLods?: number;
+  /** Optional cheaper caster for the closest visible detail level. */
+  nearShadowGeometry?: BufferGeometry;
   /** Items beyond this are not drawn, metres. */
   farM: number;
 }
@@ -170,6 +173,7 @@ export interface ScatterView {
 
 interface Pool {
   mesh: InstancedMesh;
+  caster?: InstancedMesh;
   /** Rotation-independent horizontal offset folded into the sphere radius. */
   radius: number;
   centreY: number;
@@ -254,6 +258,17 @@ export class Scatter {
         mesh.instanceColor.setUsage(DynamicDrawUsage);
         mesh.frustumCulled = false;
         mesh.castShadow = options.castShadow && lod < (model.shadowLods ?? 1);
+        let caster: InstancedMesh | undefined;
+        if (mesh.castShadow && lod === 0 && model.nearShadowGeometry) {
+          caster = new InstancedMesh(model.nearShadowGeometry, mesh.material, 0);
+          caster.instanceMatrix = mesh.instanceMatrix;
+          caster.layers.set(SUN_CASTER_LAYER);
+          caster.castShadow = true;
+          caster.frustumCulled = false;
+          caster.matrixAutoUpdate = false;
+          mesh.castShadow = false;
+          mesh.add(caster);
+        }
         mesh.receiveShadow = true;
         mesh.count = 0;
         mesh.visible = false;
@@ -262,6 +277,7 @@ export class Scatter {
         const bounds = geometry.boundingSphere!;
         this.pools.push({
           mesh,
+          caster,
           radius: bounds.radius + Math.hypot(bounds.center.x, bounds.center.z),
           centreY: bounds.center.y,
           matrices: mesh.instanceMatrix.array as Float32Array,
@@ -367,7 +383,7 @@ export class Scatter {
           if (!visible) {
             const sx = items.x[i] - fx;
             const sz = items.z[i] - fz;
-            if (!pool.mesh.castShadow || sx * sx + sz * sz > shadowSq) continue;
+            if ((!pool.mesh.castShadow && !pool.caster) || sx * sx + sz * sz > shadowSq) continue;
           }
           const slot = pool.used++;
           if (pool.members[slot] === i) continue;
@@ -407,6 +423,7 @@ export class Scatter {
       if (!pool) return;
       const mesh = pool.mesh;
       mesh.count = pool.used;
+      if (pool.caster) pool.caster.count = pool.used;
       mesh.visible = pool.used > 0;
       if (pool.used === 0) return;
       if (pool.lastChanged >= 0) {
@@ -421,7 +438,10 @@ export class Scatter {
 
   /** Remove from the scene and free the instance buffers; geometries stay with their owner. */
   dispose(): void {
-    for (const pool of this.pools) pool?.mesh.dispose();
+    for (const pool of this.pools) {
+      pool?.caster?.dispose();
+      pool?.mesh.dispose();
+    }
     this.object.removeFromParent();
     this.object.clear();
     this.pools.length = 0;
