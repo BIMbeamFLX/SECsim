@@ -144,6 +144,17 @@ export function alphaSampler(texture: Texture | null | undefined): AlphaAt | nul
 
 /** Keep only the opaque triangles of a geometry, read against an atlas. */
 export function cutToAtlas(geometry: BufferGeometry, alphaAt: AlphaAt): void {
+  cutGroupsToAtlas(geometry, () => alphaAt);
+}
+
+/**
+ * Keep only the opaque triangles of each material group, read against that group's atlas
+ * (`alphaOf` its material index; null keeps the group whole). No groups: one group, index 0.
+ */
+export function cutGroupsToAtlas(
+  geometry: BufferGeometry,
+  alphaOf: (materialIndex: number) => AlphaAt | null,
+): void {
   const attribute = geometry.getAttribute('uv');
   if (!attribute) return;
   // Read through the attribute: the files store quantised (normalised integer) coordinates.
@@ -153,9 +164,32 @@ export function cutToAtlas(geometry: BufferGeometry, alphaAt: AlphaAt): void {
     uv[i * 2 + 1] = attribute.getY(i);
   }
   const index = geometry.getIndex();
-  const position = geometry.getAttribute('position');
-  const kept = opaqueTriangles(index ? index.array : null, position.count, uv, alphaAt);
+  const count = index ? index.count : geometry.getAttribute('position').count;
+  const groups = geometry.groups.length > 0
+    ? geometry.groups
+    : [{ start: 0, count, materialIndex: 0 }];
+  const kept: number[] = [];
+  const cut: { start: number; count: number; materialIndex: number }[] = [];
+  for (const group of groups) {
+    const end = Math.min(group.start + group.count, count);
+    const slice: number[] = [];
+    for (let k = group.start; k < end; k += 1) slice.push(index ? index.getX(k) : k);
+    const alphaAt = alphaOf(group.materialIndex ?? 0);
+    const out = alphaAt ? opaqueTriangles(slice, slice.length, uv, alphaAt) : slice;
+    cut.push({ start: kept.length, count: out.length, materialIndex: group.materialIndex ?? 0 });
+    kept.push(...out);
+  }
   geometry.setIndex(kept);
+  if (geometry.groups.length === 0) return;
+  geometry.clearGroups();
+  for (const group of cut) geometry.addGroup(group.start, group.count, group.materialIndex);
+}
+
+/** The atlas reader of a material whose map is cut out (alpha test or blending), else null. */
+function cutOut(material: Material): AlphaAt | null {
+  const standard = material as MeshStandardMaterial;
+  if (!standard.map || !(standard.alphaTest > 0 || standard.transparent)) return null;
+  return alphaSampler(standard.map);
 }
 
 /** Free a texture and its decoded image. */
@@ -182,16 +216,13 @@ export function greyFigure(object: Object3D, key: string): void {
     if (!mesh.isMesh) return;
     const list = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
     for (const material of list) old.add(material);
-    if (Array.isArray(mesh.material)) {
-      mesh.material = list.map(() => grey);
-      return;
+    const readers = list.map(cutOut);
+    if (readers.some((reader) => reader !== null)) {
+      // One material draws every group; an array draws group by group.
+      const many = Array.isArray(mesh.material);
+      cutGroupsToAtlas(mesh.geometry, (i) => readers[many ? i : 0] ?? null);
     }
-    const standard = mesh.material as MeshStandardMaterial;
-    if (standard.map && (standard.alphaTest > 0 || standard.transparent)) {
-      const alphaAt = alphaSampler(standard.map);
-      if (alphaAt) cutToAtlas(mesh.geometry, alphaAt);
-    }
-    mesh.material = grey;
+    mesh.material = Array.isArray(mesh.material) ? list.map(() => grey) : grey;
     mesh.userData.introExtra = true;
   });
   const textures = new Set<Texture>();

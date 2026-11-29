@@ -10,6 +10,7 @@ import {
 } from 'three';
 import { describe, expect, it } from 'vitest';
 import {
+  cutGroupsToAtlas,
   cutToAtlas,
   dressExtra,
   extraGrey,
@@ -115,6 +116,32 @@ describe('intro grey extras', () => {
     geometry.setAttribute('uv', new BufferAttribute(new Uint16Array(uv), 2, true));
     cutToAtlas(geometry, (u) => (u < 0.5 ? 1 : 0));
     expect(Array.from(geometry.getIndex()?.array ?? [])).toEqual([0, 1, 2]);
+  });
+
+  it('cuts each material group against its own atlas and keeps the groups', () => {
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new BufferAttribute(new Float32Array(36), 3));
+    // Group 0: a left-half and a right-half card; group 1: a right-half body with no atlas.
+    const uv = [0, 0, 0.4, 0, 0, 0.4, 0.6, 0, 1, 0, 1, 0.4, 0.6, 0, 1, 0, 1, 0.4, 0, 0, 0, 0, 0, 0];
+    geometry.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
+    geometry.setIndex([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    geometry.addGroup(0, 6, 0);
+    geometry.addGroup(6, 3, 1);
+    cutGroupsToAtlas(geometry, (i) => (i === 0 ? (u: number) => (u < 0.5 ? 1 : 0) : null));
+    expect(Array.from(geometry.getIndex()?.array ?? [])).toEqual([0, 1, 2, 6, 7, 8]);
+    expect(geometry.groups.map((g) => [g.start, g.count, g.materialIndex])).toEqual([
+      [0, 3, 0],
+      [3, 3, 1],
+    ]);
+  });
+
+  it('greys every material of a multi-material figure and marks it', () => {
+    const a = texturedFigure();
+    a.mesh.material = [a.material, new Standard({ color: 0x00ff00 })];
+    greyFigure(a.root, 'many');
+    const list = a.mesh.material as MeshStandardMaterial[];
+    expect(list.every((m) => m === extraMaterial(extraGrey('many')))).toBe(true);
+    expect(a.mesh.userData.introExtra).toBe(true);
   });
 
   it('ends an extra with one shared grey and no texture maps, and frees the old ones', () => {
