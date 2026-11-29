@@ -1318,3 +1318,16 @@ Measured both axle centres and the four outer hub faces on the packed sedan. Six
 The ordinary calçada kerb and basalt wave ran across the pedestrian entrance. Sidewalk segments at painted zebra crossings now carry the same crossing flag as the carriageway. The pavement material shows a flush threshold and a 60 cm ochre warning strip. The studs blend into the strip colour at distance. This uses the existing road mesh and physics.
 
 [Matched views at the previously blocked crossing](crossing-landings.jpg). On native 1920 × 1080 High the player walked from (477.15, 999.25) across the marked road to (481.09, 1017.75). Over that 4.8-second walk the browser averaged 129.6 FPS, p95 8.3 ms, maximum interval 15.1 ms. No page or shader errors were reported.
+
+## Combined street and camera regression run
+
+The complete web suite passed 2,039 tests in 152 files in the current working tree at cbb501e. After the suite exited, Chrome ran four twelve-second mounted routes in the production build with a 3787 × 1921 viewport, High at fixed 90 percent scene scale on the discrete RTX 4080 Laptop GPU. All four rides stayed on the sampled carriageway and completed at the first attempt.
+
+| Ride | Frames | Mean FPS | p95 (ms) | Maximum (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Promenade, afternoon | 1,552 | 129.3 | 8.5 | 16.2 |
+| Rua 5 de Outubro | 1,550 | 129.1 | 8.4 | 15.4 |
+| Avenida Arriaga | 1,546 | 128.8 | 8.5 | 15.9 |
+| Promenade, evening | 1,552 | 129.3 | 8.4 | 9.1 |
+
+All 6,200 animation-frame intervals stayed below 16.67 ms. The runs sampled about 550 m in total. The [four endpoint views](street-regression-rides.jpg) show the rider, scooter and road. This is a regression check on one machine and three streets, including a second lighting condition on the promenade.
