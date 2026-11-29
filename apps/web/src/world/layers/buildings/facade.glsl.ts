@@ -317,6 +317,14 @@ void secWall(float along, float y, vec2 fw) {
   bool groundFloor = fi > levels - 1.5;
   bool doorOk = abs(groundMean - floorY) < 0.9;
 
+  // The story door occupies an entire ground-floor opening, including its painted shutters.
+  if (groundFloor && bays >= 1.0 && abs(y - uFlatEntrance.y) < fh + 1.0) {
+    float width = (len - 2.0 * margin) / bays;
+    float offset = (fract((along - margin) / width) - 0.5) * width;
+    vec2 centre = vSecWorldPos.xz - offset * vec2(vSecWorldNormal.z, -vSecWorldNormal.x);
+    if (distance(centre, uFlatEntrance.xz) < min(1.2, width * 0.5)) bays = 0.0;
+  }
+
   if (facade == 0 && inFloors && bays >= 1.0) {
     float bw = (len - 2.0 * margin) / bays;
     float bi = clamp(floor((along - margin) / bw), 0.0, bays - 1.0);

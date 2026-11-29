@@ -238,3 +238,9 @@ On the full 822 m ride with automatic quality, the first 100 m p99 dropped from 
 The parked rank and moving taxi share a tapered sedan body, rear lamps and a continuous blue waist stripe. The cabin has sloped front and rear glass and a divided side window. Each vehicle has 380 triangles (previously 280), within the existing 400-triangle budget. The two parked taxis still share one instanced mesh. [Apartment rank comparison, earlier on the left](taxi-silhouette.jpg).
 
 An eight-second moving-camera pass around the apartment taxi at 16:00 averaged 62.4 FPS with a 20.8 ms p95 on Intel UHD Auto at a 1920 × 1080 viewport. The render scale ended at 0.70. No browser or shader errors were reported.
+
+## Finding the apartment door
+
+At the Old Town flat the location ring was centred 0.44 m from the parked taxi, while the physical entrance was nearly 9 m away. Place arrival now faces the physical door, the label follows that door and the separate ground circle is omitted when the entrance exists. The facade reserves its ground-floor bay for the door. The enamel plaque is over the lintel and the lamp is beside the jamb. [Matched street-level crops, earlier on the left](apartment-entrance.jpg).
+
+From the usual apartment arrival point on the production build, holding W for 1.3 seconds covered 4.9 m and brought up “E enter Old Town flat” alongside the nearby NPC talk prompt. The player finished grounded. No browser or shader errors were reported.

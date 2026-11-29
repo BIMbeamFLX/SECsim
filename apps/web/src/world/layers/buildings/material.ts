@@ -30,6 +30,8 @@ import { Surface } from './style';
 export interface BuildingUniforms {
   /** Share of windows that are lit, 0..1. */
   uLit: IUniform<number>;
+  /** Position of the authored apartment entrance in this bake. */
+  uFlatEntrance: IUniform<Vector3>;
   /** Sky colour mirrored in window glass when there is no environment map, linear. */
   uSky: IUniform<Color>;
   /** Direction to the sun in world space; a zero y disables painted shadows. */
@@ -89,6 +91,7 @@ uniform sampler2D uRoofBMap;
 uniform sampler2D uRoofBNormal;
 uniform vec4 uScale;
 uniform float uLit;
+uniform vec3 uFlatEntrance;
 uniform vec3 uSky;
 uniform vec3 uSunDir;
 uniform vec2 uFade;
@@ -423,6 +426,7 @@ export function createBuildingMaterial(
 } {
   const uniforms: BuildingUniforms = {
     uLit: { value: 0 },
+    uFlatEntrance: { value: new Vector3(0, -1e5, 0) },
     uSky: { value: new Color(0.5, 0.65, 0.8) },
     uSunDir: { value: new Vector3(0, 1, 0) },
     uScale: { value: new Vector4(1, 1, 1, 1) },

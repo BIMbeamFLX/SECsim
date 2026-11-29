@@ -1766,8 +1766,9 @@ export async function createGame(
       const location = findLocation(data.locations, nameOrNr);
       if (!location) return false;
       const target = placeArrival(grid, data.roads, placeGround, location, isBlocked);
-      // Face the place: its marker, or the view its anchor picks (the ship at the marina).
-      rig.setView({ yaw: viewYawAwayFrom(target.look, target) });
+      // At home the entrance is placed against the available facade in this world bake.
+      const look = location.nr === 3 && story.door ? story.door : target.look;
+      rig.setView({ yaw: viewYawAwayFrom(look, target) });
       if (vehicles.riding) return vehicles.teleportRider(target.x, target.z);
       return player.teleport(target.x, target.z);
     },

@@ -46,7 +46,9 @@ export function createFlatDoor(openS: number): FlatDoor {
   }
   box(kit, object, [width + 0.32, 0.18, 0.2], [0, height + 0.09, 0.1], stone);
   box(kit, object, [width + 0.4, 0.12, 0.4], [0, 0.06, 0.2], stone);
-  box(kit, object, [0.18, 0.24, 0.14], [0, height + 0.42, 0.1], lamp);
+  const lampX = -width / 2 - 0.36;
+  box(kit, object, [0.18, 0.24, 0.14], [lampX, height - 0.12, 0.1], lamp);
+  box(kit, object, [0.23, 0.045, 0.19], [lampX, height + 0.02, 0.1], stone);
   box(kit, object, [0.14, 0.18, 0.08], [width / 2 + 0.36, 1.25, 0.04], keyBox);
 
   const hinge = new Group();

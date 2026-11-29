@@ -318,9 +318,14 @@ export function createMarkersLayer(): Layer {
 
       const placeGround = markerGround(ctx.grid, ctx.data.buildings, ctx.data.features.trees);
       const bases: { x: number; y: number; z: number }[] = [];
+      const ringCentres: { x: number; z: number }[] = [];
+      const flatDoor = ctx.scene.getObjectByName('flat-door');
       locations.forEach((location) => {
         // The OSM point may lie inside the building it names or in the water: stand in front.
-        const axis = placeMarker(location, placeGround);
+        // The apartment has a modelled entrance. Its old ground circle enclosed the taxi rank.
+        const entrance = location.nr === 3 ? flatDoor : undefined;
+        const axis = entrance?.position ?? placeMarker(location, placeGround);
+        if (!entrance) ringCentres.push(axis);
         const ground = ctx.heightAt(axis.x, axis.z);
         bases.push({ x: axis.x, y: ground, z: axis.z });
         axes.push(axis);
@@ -355,7 +360,7 @@ export function createMarkersLayer(): Layer {
       group.add(pillars);
 
       ring = new Mesh(
-        buildRingGeometry(axes, ctx.heightAt, cfg.ringRadiusM, cfg.ringWidthM, cfg.ringLiftM),
+        buildRingGeometry(ringCentres, ctx.heightAt, cfg.ringRadiusM, cfg.ringWidthM, cfg.ringLiftM),
         new MeshBasicMaterial({
           color: new Color(MARKER_COLOUR),
           vertexColors: true,

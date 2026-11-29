@@ -79,8 +79,10 @@ export function mountDoorPlaques(doors: readonly Door[], ground: (x: number, z: 
     ctx.font = 'bold 39px Georgia, serif'; ctx.fillText(name, 192, 65, 340);
     const texture = new CanvasTexture(canvas); texture.colorSpace = SRGBColorSpace;
     const mat = new MeshBasicMaterial({map: texture}); surfaces.push(mat);
-    const plaque = new Mesh(geometry, mat), p = doorOffset(wall, .18, -.76);
-    plaque.name = name; plaque.position.set(p.x, ground(at.x, at.z) + 1.77, p.z);
+    const home = name === HOME.name;
+    const plaque = new Mesh(geometry, mat), p = doorOffset(wall, .18, home ? 0 : -.76);
+    plaque.name = name;
+    plaque.position.set(p.x, ground(home ? wall.x : at.x, home ? wall.z : at.z) + (home ? 2.7 : 1.77), p.z);
     plaque.rotation.y = wall.yaw; root.add(plaque);
   }
   return { root, dispose() {

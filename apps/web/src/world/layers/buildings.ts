@@ -407,6 +407,8 @@ export function createBuildingsLayer(): Layer {
       material = created.material;
       depthMaterial = createBuildingDepthMaterial();
       uniforms = created.uniforms;
+      const entrance = ctx.scene.getObjectByName('flat-door');
+      if (entrance) entrance.getWorldPosition(uniforms.uFlatEntrance.value);
       fade = createBuildingFadeMaterials(material);
       fadeProgress = -1;
       view = 0;
