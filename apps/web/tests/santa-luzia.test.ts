@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { BufferAttribute, BufferGeometry } from 'three';
+import { BufferAttribute, BufferGeometry, Mesh, type Material } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { expect, it, vi } from 'vitest';
 import { createPhysicsWorld, initRapier } from '../src/physics/world';
@@ -52,6 +52,14 @@ it('keeps a walkable bridge and a separate streambed at both mapped crossings', 
     const grid = makeGrid(601, 501, 8, 8, (_x, z) => 27.67 - .035 * (z-784));
     const reach = await loadSantaLuzia({ roads }, grid, './');
     expect(reach).toBeTruthy();
+    const waterSheets = new Set<string>();
+    reach!.root.traverse(node => {
+      if (!(node instanceof Mesh)) return;
+      for (const material of [node.material].flat() as Material[]) {
+        if (material.transparent && material.forceSinglePass) waterSheets.add(material.name);
+      }
+    });
+    expect(waterSheets).toEqual(new Set(['flow', 'Água corrente · 58%', 'Reflexo de corrente']));
     const survey = channels.scene.children.find(o => o.userData.channels)!.userData;
     expect(survey.channels).toHaveLength(7); // Santa Luzia continues on either side of the original asset.
     expect(survey.bridges).toContain('w79576544'); // Ponte do Bom Jesus, upstream of the original reach.

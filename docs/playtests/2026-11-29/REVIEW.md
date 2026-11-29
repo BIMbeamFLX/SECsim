@@ -502,3 +502,23 @@ It reduced path vertices from 268,381 to 55,983. Sampling each path at one-metre
 intervals found a maximum positional difference below 0.28 mm. In an isolated motion
 loop over all walkers for 24 ticks, the median of three warmed passes fell from
 142.8 to 87.4 ms. Those timings cover position and heading calculation only.
+
+## Arriaga water draw calls
+
+A 12-frame draw trace at the end of the 80 m scooter ride on Avenida Arriaga found
+the river currents and their highlights issuing separate front- and back-face draws.
+Rendering both sides of these open sheets in one pass reduced the river models'
+camera submissions from 61 to 49. A separate trial batched the opaque pool coping
+and banks. Despite fewer draws, the combined change was slower in the matched rides,
+so the stone batching was discarded.
+
+At the river mouth, two renders of the same frozen camera and animation state matched
+pixel for pixel with the original two-pass and new single-pass materials at 1920 × 1080.
+Hiding the river surfaces changed 80,865 pixels in the control capture.
+[In-game view of the mouth](river-mouth-render.jpg).
+
+With only the river change enabled, the same warmed Chrome world alternated the sheet
+materials over four 12-second rides (single, double, double, single). At 1080p High
+on the RTX 4080 Laptop GPU, the single-pass runs averaged 37.8 and 37.4 FPS, both
+34.8 ms p95. The double-pass runs averaged 37.9 and 39.3 FPS with 34.7 and 28.0 ms
+p95. The trace proves fewer submissions, while these rides show no frame-rate gain.

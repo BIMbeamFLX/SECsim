@@ -113,11 +113,15 @@ export async function loadSantaLuzia(data: Pick<WorldData, 'roads'>, grid: Heigh
   const proxies: Object3D[] = [];
   network.scene.traverse(o => { if (o.userData.riverCollision) proxies.push(o); });
   for (const o of proxies) collectCollision(o, surfaces);
+  const waterSheets = new Set(['flow', 'Água corrente · 58%', 'Reflexo de corrente']);
   root.traverse(o => {
     if (!(o instanceof Mesh)) return;
     o.receiveShadow = true;
     for (const m of [o.material].flat()) {
-      if (m.name === 'flow' && !materials.has(m)) animateFlow(m, clock);
+      if (materials.has(m)) continue;
+      // The current and its highlights are open sheets. A single draw shows either face.
+      if (waterSheets.has(m.name)) m.forceSinglePass = true;
+      if (m.name === 'flow') animateFlow(m, clock);
       materials.add(m);
     }
   });
