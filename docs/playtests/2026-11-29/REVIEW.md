@@ -1492,3 +1492,18 @@ The same session then followed the coast from deck height towards São Tiago. Th
 ### Shopfront roller shades after dark
 
 The [paired street crops at 21:00](shopfront-evening-shade.jpg) show the same windows with the previous and revised interior emission. The fabric now takes diffuse light across the covered part of the glass. In a simultaneous-state Low shader comparison the street view changed in 7,498 pixels of rounded luminance. The control view of the Barreirinha cafe was identical in RGB. Both views rendered without a shader or page error.
+
+### GPU cost looking inland from the second offshore leg
+
+At one-quarter and three-quarters of the second leg, the camera faced inland from deck height at 16:00. Chrome used Intel UHD, Low, fixed scene scale 0.65, and a 1920 × 1080 viewport. Disjoint timer queries sampled 16 frames per stationary pose. The table reports median summed draw time per material in milliseconds.
+
+| Material | First pose | Second pose |
+| --- | ---: | ---: |
+| Terrain | 4.89 | 4.32 |
+| Buildings | 4.51 | 4.40 |
+| Backdrop collage | 1.36 | 1.33 |
+| Final post-processing | 1.33 | 1.34 |
+| Sky | 0.63 | 0.62 |
+| Ocean | 0.39 | 0.38 |
+
+Two terrain variants were compared against the original shader in alternating five-frame blocks (126 control and 130 variant samples per pose). Restricting the flat-material loop to sand and pebbles at full sea coverage increased terrain draw time by about 0.04 ms at both poses. A constant-bound arithmetic blend for distant layers using mean colours increased it by 0.17 ms at both. Both trials were removed. The fixed-view profiles identify expensive draws, but do not assign individual missed frames on a moving route to those draws.
