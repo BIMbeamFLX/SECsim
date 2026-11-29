@@ -1,4 +1,4 @@
-import { BufferGeometry, Float32BufferAttribute, Group, Points, PointsMaterial } from 'three';
+import { BufferGeometry, Float32BufferAttribute, Group, Points, PointsMaterial, Vector3 } from 'three';
 import { addStoryFigure } from '../../npc/storyFigures';
 import { createShip, shipDeckHeight, shipFlagAnchor } from '../layers/harbour/ship';
 import { Kit } from './kit';
@@ -277,8 +277,7 @@ const summit: ExpeditionSite = {
       label: 'Raise the field mast',
       result: 'The ridge is quiet.',
       activate(world) {
-        const target = world.getObjectByName('field-mast');
-        if (target) target.rotation.z = 0;
+        world.userData.raiseStarted = world.userData.elapsed ?? 0;
       },
     },
   ],
@@ -308,13 +307,35 @@ const summit: ExpeditionSite = {
         k.beam(mid, [x, y + 0.8, z], 0.023, 0x938774);
       }
     }
-    k.pole(2.9, 0.16, -9, 0.47, 0.32, 0x68615b);
+    const baseY = surface('arieiro', 2.9, -9);
+    k.pole(2.9, baseY + 0.16, -9, 0.47, 0.32, 0x68615b);
     const g = new Group();
     g.name = 'field-mast';
-    g.position.set(2.9, 0.32, -9);
-    g.rotation.z = -1.48;
-    mast(new Kit(g), 0, 0, 4.8);
+    g.position.set(2.9, baseY + 0.32, -9);
+    const mastHeight = 4.8;
+    mast(new Kit(g), 0, 0, mastHeight, false);
     world.add(g);
+    const stays = [-1, 1].map(side => {
+      const x = g.position.x + side * 1.3, z = g.position.z - 1.8;
+      const y = surface('arieiro', x, z);
+      k.pole(x, y, z, 0.055, 0.28, iron);
+      const wire = k.pole(x, y, z, 0.016, 1, 0x899397);
+      wire.name = 'mast-stay-' + side;
+      return { anchor: new Vector3(x, y + 0.11, z), wire };
+    });
+    const collar = new Vector3(), delta = new Vector3(), up = new Vector3(0, 1, 0);
+    const setDeployment = (progress: number) => {
+      g.rotation.z = -1.48 * (1 - progress);
+      collar.set(0, mastHeight * 0.72, 0).applyQuaternion(g.quaternion).add(g.position);
+      for (const { anchor, wire } of stays) {
+        delta.subVectors(collar, anchor);
+        wire.position.copy(anchor).addScaledVector(delta, 0.5);
+        wire.scale.y = delta.length();
+        wire.quaternion.setFromUnitVectors(up, delta.normalize());
+      }
+    };
+    setDeployment(0);
+    world.userData.setDeployment = setDeployment;
     // Two seated, unnamed hikers share the ridge. Their headlamps are off.
     for (const [i, side] of [-1, 1].entries()) {
       const x = -3.7 + side * 0.64,
@@ -340,6 +361,13 @@ const summit: ExpeditionSite = {
         );
       }
     }
+  },
+  update(world, elapsed, reducedMotion) {
+    const start = world.userData.raiseStarted;
+    if (start === undefined) return;
+    const t = reducedMotion ? 1 : Math.min(1, Math.max(0, (elapsed - start) / 1.2));
+    world.userData.setDeployment(t * t * (3 - 2 * t));
+    if (t === 1) delete world.userData.raiseStarted;
   },
 };
 const canical: ExpeditionSite = {

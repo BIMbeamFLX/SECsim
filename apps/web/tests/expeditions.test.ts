@@ -1,10 +1,33 @@
-import { Group } from 'three';
+import { Group, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { chapterSites, walk } from '../src/world/expeditions/view';
 import { elevation, surface } from '../src/world/expeditions/terrain';
 import type { Week } from '../src/world/expeditions/types';
 
 describe('island visits', () => {
+  it('keeps both mast stays on their stakes through the summit deployment', () => {
+    const site = chapterSites(6).find(s => s.id === 'pico-arieiro')!;
+    for (const reducedMotion of [false, true]) {
+      const world = new Group();
+      site.build(world);
+      const mast = world.getObjectByName('field-mast')!;
+      site.stops[0].activate!(world);
+      for (const time of [0, 0.6, 1.3]) {
+        site.update!(world, time, reducedMotion);
+        if (reducedMotion || time > 1.2) expect(mast.rotation.z).toBeCloseTo(0);
+        else expect(mast.rotation.z).toBeCloseTo(time ? -0.74 : -1.48);
+        const collar = mast.localToWorld(new Vector3(0, 4.8 * 0.72, 0));
+        for (const side of [-1, 1]) {
+          const stay = world.getObjectByName('mast-stay-' + side)!;
+          const foot = stay.localToWorld(new Vector3(0, -0.5, 0));
+          expect(foot.x).toBeCloseTo(mast.position.x + side * 1.3);
+          expect(foot.z).toBeCloseTo(mast.position.z - 1.8);
+          expect(foot.y).toBeCloseTo(surface('arieiro', foot.x, foot.z) + 0.11);
+          expect(stay.localToWorld(new Vector3(0, 0.5, 0)).distanceTo(collar)).toBeLessThan(1e-6);
+        }
+      }
+    }
+  });
   it('lets the player surface before throwing water back and keeps a reduced-motion view', () => {
     const site = chapterSites(2).find((s) => s.id === 'lido-waterfight')!;
     const world = new Group();

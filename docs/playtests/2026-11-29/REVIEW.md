@@ -1176,3 +1176,9 @@ A subsequent 128.4 m promenade ride at native 1920 × 1080 High averaged 142.6 F
 At the east corner of the palace the painted wall above the basalt base filled much of the pedestrian view with a uniform colour. The existing palace material now shades the upright limewashed faces with mineral colour variation, elongated weathering and fine plaster grain. The grain fades with its screen footprint. Sampling in the mesh's three-dimensional coordinates carries the finish around the curved bastion. This uses the existing mesh and draw submission.
 
 [Same palace corner at 15:00, before and after](palace-limewash.jpg). The game also rendered the westward wall view with no shader or page errors. A separate 128.4 m promenade ride on native 1920 × 1080 High averaged 143.7 FPS with a 7.1 ms p95 browser frame interval.
+
+## Pico do Arieiro field mast
+
+Entered through the W6 mission menu, walked from the ridge entrance and raised the mast with E. Both guys follow the rotating mast collar and end at steel stakes seated on the sampled scree. Reduced motion deploys the mast on the next update. The quiet interval begins on interaction in both modes.
+
+At High on a 1920 × 1080 desktop with the expedition canvas at 1032 × 626, the walk and deployment averaged 143 FPS across 733 frame intervals, with p95 at 7.1 ms. The deployed view submitted 19 draws and 84,504 triangles. Before the change the same walk averaged 143 FPS, with p95 at 7.1 ms and 17 draws at the stop. These measurements cover the embedded expedition. [In-game view after deployment](arieiro-field-mast.png)

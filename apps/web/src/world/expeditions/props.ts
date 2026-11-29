@@ -40,12 +40,13 @@ export function bailoutYacht(world: Group) {
 }
 
 /** Guyed field mast with a weather case, dipole and two independent feed lines. */
-export function mast(k: Kit, x: number, z: number, height: number) {
+export function mast(k: Kit, x: number, z: number, height: number, fixedGuys = true) {
   k.pole(x, height / 2, z, 0.11, height, steel);
   k.beam([x - 0.95, height, z], [x + 0.95, height, z], 0.045, steel);
   k.box(x + 0.25, 0.62, z, 0.5, 0.8, 0.35, 0x767968);
   for (const direction of [-1, 1]) {
-    k.beam([x, height * 0.72, z], [x + direction * 1.3, 0, z - 1.8], 0.016, 0x899397);
+    if (fixedGuys)
+      k.beam([x, height * 0.72, z], [x + direction * 1.3, 0, z - 1.8], 0.016, 0x899397);
     k.beam([x + direction * 0.2, 0.8, z], [x + direction * 0.1, height - 0.16, z], 0.024, rubber);
   }
 }
