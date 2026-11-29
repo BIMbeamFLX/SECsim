@@ -16,6 +16,7 @@ import {
   blurBinomial,
   blurBox,
   buildTerrainMaps,
+  createVergeSampler,
   noLawnShare,
 } from '../src/world/layers/terrain/maps';
 import type { WorldZones } from '../src/world/zones';
@@ -47,6 +48,12 @@ function faceNormal(mesh: TileArrays, triangle: number): [number, number, number
 }
 
 describe('terrain tiles', () => {
+  it('interpolates the paving on either side of a road verge', () => {
+    const grid = makeGrid(2, 2, 8, 8, () => 5);
+    const sample = createVergeSampler({ ...grid, roadmask: new Uint8Array([0, 255, 0, 255]) });
+    expect(sample(0, 0)).toBe(0.5);
+    expect(sample(-2, 0)).toBe(0.25);
+  });
   it('cuts the grid into tiles that cover every cell exactly once', () => {
     const grid = makeGrid(151, 75, 8, 8, bumpy);
     const rects = terrainTileRects(grid, 64);

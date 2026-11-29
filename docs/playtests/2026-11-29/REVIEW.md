@@ -689,3 +689,20 @@ establish a repeatable frame-rate gain. The garden screenshot shows a separate
 placement issue where some tufts extend into the paving near the lawn edge.
 
 [Ground cover by the promenade in the production build](promenade-grass.jpg).
+
+## Promenade planting bed
+
+Hiding the road layer left the stray grass over visible calçada. Hiding the
+terrain removed that paving. Two samples disagreed at the verge. The terrain
+interpolated paving coverage between nodes, while the grass interpolated raw
+grading weights before converting them to coverage. The terrain shader also
+displaced its cover-map lookup by several metres at quay level.
+
+The grass now interpolates verge coverage in the same order as the terrain.
+The shader anchors the cover boundary below 8 m above sea level, blending back
+to the full displacement by 18 m. The fixed afternoon camera shows the formerly
+paved strip around the yellow flowers as lawn, with the crossing footpath clear.
+The far grass pool around the same player position fell from 1,049 to 969 tufts.
+This records the local visual result; it does not measure a frame-time improvement.
+
+[Before and after at the same promenade bed](promenade-bed-edge.jpg).

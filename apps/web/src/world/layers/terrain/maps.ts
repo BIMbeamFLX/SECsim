@@ -202,8 +202,9 @@ export function createBuiltUpSampler(
 export function createVergeSampler(grid: HeightGrid): (x: number, z: number) => number {
   const mask = grid.roadmask;
   if (!mask) return () => 0;
-  const weight = shareSampler(grid, mask, 1 / 255);
-  return (x, z) => vergeCover(weight(x, z));
+  // The shader interpolates classified texels, not the raw grading weights.
+  const cover = mask.map(weight => Math.round(255 * vergeCover(weight / 255)));
+  return shareSampler(grid, cover, 1 / 255);
 }
 
 function smoothstep(edge0: number, edge1: number, value: number): number {

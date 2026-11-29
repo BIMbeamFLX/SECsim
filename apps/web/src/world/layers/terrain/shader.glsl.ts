@@ -158,7 +158,9 @@ float secMacro = secFbm2(secXZ * 0.0032 + 11.0);
 float secMid = secFbm2(secXZ * 0.027 + 3.7);
 float secFine = secNoise2(secXZ * 0.33 + 19.0);
 vec2 secWarp = vec2(secNoise2(secXZ * 0.055 + 5.1), secNoise2(secXZ * 0.055 + 41.3)) - 0.5;
-vec2 secUvW = secUv + (secWarp * 14.0 + (secFine - 0.5) * 2.0) * secMapXform.xy;
+// Anchor quay paving to the surveyed ground. Inland, break up coarse cover boundaries.
+vec2 secUvW = secUv + (secWarp * 14.0 + (secFine - 0.5) * 2.0) * secMapXform.xy
+  * smoothstep(8.0, 18.0, secH);
 vec4 secA = texture2D(secSplatA, secUvW);
 vec4 secB = texture2D(secSplatB, secUvW);
 vec4 secZone = texture2D(secSplatC, secUvW);
