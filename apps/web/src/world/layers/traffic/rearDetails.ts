@@ -13,6 +13,7 @@ const MOUNTS: Record<string, readonly [height: number, z: number, registration: 
   car_suv: [0.75, -2.154, 'AC26CA'],
   taxi: [0.58, -2.226, 'AC28CB'],
   van: [0.94, -2.367, 'AC29CE'],
+  truck_box: [0.62, -3.214, 'AC32BE'],
 };
 
 type Point = readonly [number, number];
@@ -72,14 +73,22 @@ export function dressVehicleRear(body: BufferGeometry, name: string): BufferGeom
     glows: number[] = [],
     indices: number[] = [];
   const colour = new Color();
+  let face = -1;
+  let sideFace = false;
+  const normalX: number[] = [], normalZ: number[] = [];
+
   const quad = (corners: readonly Point[], depth: Depth, hex: number, glow = 0) => {
     const first = glows.length;
     colour.setHex(hex);
     for (const [x, h] of corners) {
-      positions.push(-x, h, typeof depth === 'number' ? depth : depth(h));
+      const offset = typeof depth === 'number' ? depth : depth(h);
+      if (sideFace) positions.push(offset, h, -face * x);
+      else positions.push(face * x, h, offset);
       colours.push(colour.r, colour.g, colour.b, 1);
       glows.push(glow);
     }
+    normalX.push(sideFace ? face : 0);
+    normalZ.push(sideFace ? 0 : face);
     indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
   };
   const panel = (
@@ -121,22 +130,25 @@ export function dressVehicleRear(body: BufferGeometry, name: string): BufferGeom
   };
 
   // Reflective 520 × 110 mm plate on a rubber mounting surround, with blue country strip.
-  panel(-0.27, y - 0.064, 0.27, y + 0.064, z, 0x282b2b);
-  panel(-0.26, y - 0.055, 0.26, y + 0.055, z - 0.002, 0xe6e3d5);
-  panel(-0.26, y - 0.055, -0.213, y + 0.055, z - 0.004, 0x244c8b);
-  for (let i = 0; i < registration.length; i++) {
-    const x = -0.188 + i * 0.058 + Math.floor(i / 2) * 0.031;
-    for (const segment of LETTERS[registration[i]]) {
-      const [a, b] = STROKES[segment];
-      stroke(
-        [x + a[0] * 0.031, y - 0.033 + a[1] * 0.066],
-        [x + b[0] * 0.031, y - 0.033 + b[1] * 0.066],
-        0.008,
-        z - 0.005,
-        0x222723,
-      );
+  const plate = (y: number, z: number) => {
+    panel(-0.27, y - 0.064, 0.27, y + 0.064, z, 0x282b2b);
+    panel(-0.26, y - 0.055, 0.26, y + 0.055, z + face * 0.002, 0xe6e3d5);
+    panel(-0.26, y - 0.055, -0.213, y + 0.055, z + face * 0.004, 0x244c8b);
+    for (let i = 0; i < registration.length; i++) {
+      const x = -0.188 + i * 0.058 + Math.floor(i / 2) * 0.031;
+      for (const segment of LETTERS[registration[i]]) {
+        const [a, b] = STROKES[segment];
+        stroke(
+          [x + a[0] * 0.031, y - 0.033 + a[1] * 0.066],
+          [x + b[0] * 0.031, y - 0.033 + b[1] * 0.066],
+          0.008,
+          z + face * 0.005,
+          0x222723,
+        );
+      }
     }
-  }
+  };
+  plate(y, z);
   if (name === 'van') {
     // The source has a blank white plate projecting from the lower bumper. Its mounting
     // pad stays on the bumper; the legible registration now sits on the tailgate.
@@ -172,6 +184,67 @@ export function dressVehicleRear(body: BufferGeometry, name: string): BufferGeom
     }
   }
 
+  if (name === 'truck_box') {
+    const gasket = 0x393f42, alloy = 0xa6a8a3;
+    // Two flush door skins replace the coarse corrugated shutter behind the lock rods.
+    panel(-.815, .936, -.013, 2.757, -3.202, 0xb3b7b4);
+    panel(.013, .936, .815, 2.757, -3.202, 0xb3b7b4);
+    panel(-0.016, 0.94, 0.016, 2.76, -3.204, gasket);
+    for (const side of [-1, 1]) {
+      const rod = side * 0.38;
+      panel(rod - .016, .99, rod + .016, 2.73, -3.211, alloy);
+      for (const h of [1.11, 1.81, 2.61]) {
+        panel(rod - .05, h, rod + .05, h + .05, -3.214, gasket);
+        const hinge = side * .76;
+        panel(hinge - .09, h, hinge + .09, h + .043, -3.207, alloy);
+      }
+      panel(rod - .105, 1.28, rod + .105, 1.321, -3.218, gasket);
+      const lamp = side * .81;
+      panel(lamp - .127, .76, lamp + .127, .899, -3.205, gasket);
+      panel(lamp - .107, .78, lamp + .041, .879, -3.209, 0xb73331);
+      panel(lamp + .05, .78, lamp + .106, .879, -3.209, 0xd58b32);
+    }
+    face = 1;
+    // Recess the two thick blank number-plate blocks into the bumpers.
+    const pos = body.getAttribute('position'), tint = body.getAttribute('color');
+    for (let i = 0; i < pos.count; i++) {
+      const depth = pos.getZ(i);
+      if (Math.abs(depth) < 3.195 || Math.abs(pos.getX(i)) > .265 || pos.getY(i) > .792) continue;
+      const centre = depth > 0 ? .45 : .62;
+      pos.setY(i, centre + (pos.getY(i) - centre) * .4);
+      pos.setZ(i, Math.sign(depth) * (3.196 + (Math.abs(depth) - 3.196) * .10));
+      tint.setXYZ(i, .06, .064, .061);
+    }
+    plate(.45, 3.214);
+    // The bonnet ends at z=3.10 m. Fit the grille and headlight lenses to its upright face.
+    panel(-.40, .947, .40, 1.24, 3.106, gasket);
+    for (const h of [.985, 1.052, 1.119, 1.186]) {
+      panel(-.371, h, .371, h + .015, 3.110, alloy);
+    }
+    const windscreen = (h: number) => 2.285 - (h - 1.479) * .440 + .012;
+    for (const side of [-1, 1]) {
+      const lamp = side * .615;
+      panel(lamp - .185, 1.115, lamp + .185, 1.28, 3.106, gasket);
+      panel(lamp - .157, 1.132, lamp + .157, 1.262, 3.111, 0xd5d8ce);
+      const outer = side * .747;
+      panel(outer - .018, 1.132, outer + .018, 1.262, 3.115, 0xde953e);
+      const arm = side * .32;
+      stroke([arm - .16, 1.50], [arm + .04, 1.55], .018, windscreen, gasket);
+      stroke([arm - .19, 1.53], [arm + .21, 1.57], .024, windscreen, gasket);
+    }
+    // Aluminium edge rails and short amber reflectors run the length of the cargo box.
+    sideFace = true;
+    for (const side of [-1, 1]) {
+      face = side;
+      const left = side === 1 ? -.92 : -3.14;
+      const right = side === 1 ? 3.14 : .92;
+      for (const h of [.98, 2.81]) panel(left, h, right, h + .04, side * .979, alloy);
+      for (const x of [left + .12, (left + right) / 2, right - .12]) {
+        panel(x - .06, 1.035, x + .06, 1.075, side * .981, 0xec9838);
+      }
+    }
+  }
+
   const detail = new BufferGeometry();
   // Match source packing (including normalized integer colours and normals) for one draw batch.
   for (const [key, attr] of Object.entries(body.attributes)) {
@@ -184,7 +257,7 @@ export function dressVehicleRear(body: BufferGeometry, name: string): BufferGeom
     for (let i = 0; i < glows.length; i++) {
       if (key === 'position')
         out.setXYZ(i, positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]);
-      if (key === 'normal') out.setXYZ(i, 0, 0, -1);
+      if (key === 'normal') out.setXYZ(i, normalX[i >> 2], 0, normalZ[i >> 2]);
       if (key === 'color') {
         out.setXYZ(i, colours[i * 4], colours[i * 4 + 1], colours[i * 4 + 2]);
         if (attr.itemSize === 4) out.setW(i, 1);

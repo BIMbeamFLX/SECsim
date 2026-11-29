@@ -380,3 +380,21 @@ The production-build scooter test drove 102 m on the promenade, 89 m through the
 141 m at dusk. The twelve-second rides averaged 47.6, 53.6 and 47.2 FPS with p95 browser
 frame intervals of 27.8, 27.7 and 27.8 ms. At the ends of the rides the renderer reported
 699–776 draw calls and 1.65–1.82 million triangles. [Evening ride](rigid-evening-ride.jpg).
+
+## Delivery truck on the promenade
+
+The nearest traffic detail level now carries a grille, windscreen wipers, fitted lights,
+side rails, rear-door hardware and matching registration plates on the Kenney box truck.
+The fittings share its indexed geometry and existing paint material. The two distant
+levels keep their original geometry. Across the parked fleet the window swatch now picks
+up a cool tint according to the angle of the reflected sky direction.
+
+[Same parked truck before (left) and after (right), from both ends](promenade-delivery-truck.jpg).
+Both captures used the High production build at 1920 × 1080 and game hour 15, with the truck
+at (555.57, 14.54, 1119.17). The web test also checks that the front plate clears the outer
+corners of the original bumper block.
+
+On the RTX 4080 Laptop GPU the three twelve-second scooter runs at native 1080p High
+averaged 79.6 FPS on the promenade, 95.9 through the centre and 60.7 at dusk. Their
+p95 frame intervals were 20.8, 14.0 and 21.0 ms. The rides cover different distances
+and include other traffic and scenery, so they do not isolate the cost of the truck.

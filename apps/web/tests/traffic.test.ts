@@ -114,7 +114,18 @@ describe('parked vehicle hero fittings', () => {
     ));
     body.setAttribute('aPaint', new Float32BufferAttribute(new Float32Array(count).fill(1), 1));
     body.setAttribute('aGlow', new Float32BufferAttribute(new Float32Array(count), 1));
-    expect(dressVehicleRear(body, 'truck_box')).toBe(body);
+    const truckBody = body.clone();
+    // Outer vertices of Kenney's octagonal front plate holder.
+    truckBody.getAttribute('position').setXYZ(0, .2625, .3697, 3.3);
+    const truck = dressVehicleRear(truckBody, 'truck_box');
+    expect(truck.groups).toHaveLength(0);
+    const position = truck.getAttribute('position'), normal = truck.getAttribute('normal');
+    expect(position.getZ(0)).toBeLessThan(3.214);
+    const front = Array.from({ length: position.count - count }, (_, i) => count + i)
+      .filter(i => position.getZ(i) > 3);
+    expect(front.length).toBeGreaterThan(0);
+    expect(front.every(i => normal.getZ(i) === 1)).toBe(true);
+    truck.dispose();
     expect(dressVehicleRear(body, 'scooter_parked')).toBe(body);
     const dressed = dressVehicleRear(body, 'van');
     expect(dressed.groups).toHaveLength(0);
