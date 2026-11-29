@@ -876,3 +876,20 @@ RTX 4080 Laptop. They covered 154.5 and 153.2 m, averaged 88.0 and 84.9 FPS,
 and both had a 20.9 ms p95 interval. 12.2% and 15.0% of intervals exceeded
 16.7 ms. Two more rides on the same GPU with Auto ended at Medium and render
 scale 1. They averaged 120.0 and 121.8 FPS with 14.0 and 13.9 ms p95 intervals.
+
+## Fixed photo views and static instance selection
+
+At eight camera positions on Avenida Arriaga and the promenade, the instance
+matrix and color hashes and triangle counts matched the previous build for all
+nine vegetation, prop and traffic groups. Across the groups, repeating an
+identical selection took 0.082–0.181 ms per view before caching and at most
+0.002 ms afterwards (80 repetitions per position, browser timer precision).
+
+In the production build with counters, each group reused its selection in all
+398 fixed photo frames. None reused it during 424 idle on-foot frames or 1,638
+scooter frames. The saving applies to the fixed camera in this sample.
+
+Two uninstrumented 12-second Avenida Arriaga rides at native 1080p High on the
+RTX 4080 Laptop covered 155.2 and 154.9 m. They averaged 93.1 and 82.5 FPS,
+with p95 frame intervals of 20.8 and 20.9 ms. Respectively 7.6% and 17.2% of
+intervals exceeded 16.7 ms. These rides still miss the 60 FPS frame budget.

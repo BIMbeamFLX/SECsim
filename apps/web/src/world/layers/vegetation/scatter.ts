@@ -5,14 +5,14 @@
  */
 import {
   DynamicDrawUsage,
+  Frustum,
   Group,
   InstancedBufferAttribute,
   InstancedMesh,
   Sphere,
+  Vector3,
   type BufferGeometry,
-  type Frustum,
   type Material,
-  type Vector3,
 } from 'three';
 
 /** Items to scatter, as parallel arrays. */
@@ -206,6 +206,11 @@ export class Scatter {
   private readonly cos: Float32Array;
   private readonly sin: Float32Array;
   private readonly sphere = new Sphere();
+  private readonly lastCamera = new Vector3();
+  private readonly lastFocus = new Vector3();
+  private readonly lastFrustum = new Frustum();
+  private lastLodScale = NaN;
+  private lastShadowRadius = NaN;
   /** Triangles submitted by the last update. */
   triangles = 0;
   /** Instances submitted by the last update: nearest level, all simplified levels. */
@@ -267,6 +272,16 @@ export class Scatter {
 
   /** Refill the instance buffers for a view. Returns the triangles submitted. */
   update(view: ScatterView): number {
+    if (this.lastCamera.equals(view.camera) && this.lastFocus.equals(view.focus) &&
+      this.lastLodScale === view.lodScale && this.lastShadowRadius === view.shadowRadiusM &&
+      this.lastFrustum.planes.every((plane, i) => plane.equals(view.frustum.planes[i]))) {
+      return this.triangles;
+    }
+    this.lastCamera.copy(view.camera);
+    this.lastFocus.copy(view.focus);
+    this.lastFrustum.copy(view.frustum);
+    this.lastLodScale = view.lodScale;
+    this.lastShadowRadius = view.shadowRadiusM;
     const { items, index, models, pools } = this;
     for (const pool of pools) {
       if (!pool) continue;

@@ -340,6 +340,12 @@ describe('scatter helpers', () => {
     const versions = () => [near.instanceMatrix.version, near.instanceColor!.version,
       far.instanceMatrix.version, far.instanceColor!.version];
     expect(versions()).toEqual([1, 1, 1, 1]);
+    view.lodScale = 0.4;
+    scatter.update(view);
+    expect([near.count, far.count]).toEqual([1, 0]);
+    view.lodScale = 1;
+    scatter.update(view);
+    expect([near.count, far.count]).toEqual([1, 1]);
     view.camera.x = 1;
     scatter.update(view);
     expect(versions()).toEqual([1, 1, 1, 1]);
@@ -354,6 +360,13 @@ describe('scatter helpers', () => {
     view.focus.x = 20;
     scatter.update(view);
     expect([near.count, far.count]).toEqual([1, 0]);
+    view.shadowRadiusM = 0;
+    view.focus.x = 19;
+    scatter.update(view);
+    expect(near.visible).toBe(false);
+    view.shadowRadiusM = 5;
+    scatter.update(view);
+    expect(near.visible).toBe(true);
     view.focus.x = 100;
     scatter.update(view);
     expect(near.visible).toBe(false);
