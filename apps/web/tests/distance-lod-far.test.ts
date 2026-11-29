@@ -429,6 +429,22 @@ describe('straightened far ribbons', () => {
 });
 
 describe('mid-range road surfaces', () => {
+  it('keeps the first position in a weld cell and preserves signed road seams', async () => {
+    await simplifierReady();
+    const positions = new Float32Array([
+      -2, 0, 0, 0, 0, 4, 3, 0, 0, -2.0008, 0, 0, -2.0012, 0, 0, -2, 0, 0,
+    ]);
+    const road = new Int16Array(24);
+    road[5 * 4] = -1;
+    const geometry = midGeometry(positions, new Int16Array(18), road,
+      new Uint32Array([0, 1, 2, 3, 1, 2, 4, 1, 2, 5, 1, 2]), new Sphere());
+    expect(Array.from(geometry.getAttribute('position').array)).toEqual([
+      ...positions.slice(0, 9), ...positions.slice(12),
+    ]);
+    expect(geometry.getAttribute('aRoad').getX(4)).toBe(-1);
+    geometry.dispose();
+  });
+
   it('merges the pieces cut along the terrain where the surface is even', async () => {
     await simplifierReady();
     // A flat ribbon of 20 pieces, each a quad with its own four vertices, as the cutter makes.

@@ -160,30 +160,47 @@ export function midGeometry(
   indices: Uint32Array,
   sphere: Sphere,
 ): BufferGeometry {
-  const remap = new Map<string, number>();
+  // The table stores one-based welded indices; zero denotes an unused slot. Keep it
+  // at most half full even when every referenced vertex has different road data.
+  const maxVertices = Math.min(positions.length / 3, indices.length);
+  const table = new Uint32Array(2 ** Math.ceil(Math.log2(Math.max(1, 2 * maxVertices))));
+  const mask = table.length - 1;
   const welded = new Uint32Array(indices.length);
   const from: number[] = [];
   for (let i = 0; i < indices.length; i += 1) {
     const v = indices[i];
-    const key =
-      `${Math.round(positions[v * 3] * 500)},${Math.round(positions[v * 3 + 1] * 500)},` +
-      `${Math.round(positions[v * 3 + 2] * 500)},${road[v * 4]},${road[v * 4 + 1]},` +
-      `${road[v * 4 + 2]},${road[v * 4 + 3]}`;
-    let id = remap.get(key);
-    if (id === undefined) {
-      id = from.length;
-      from.push(v);
-      remap.set(key, id);
+    const p = v * 3, r = v * 4;
+    const x = Math.round(positions[p] * 500);
+    const y = Math.round(positions[p + 1] * 500);
+    const z = Math.round(positions[p + 2] * 500);
+    let hash = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791);
+    hash ^= Math.imul((road[r] << 16) | (road[r + 1] & 0xffff), 16777619);
+    hash ^= (road[r + 2] << 16) | (road[r + 3] & 0xffff);
+    let slot = (hash ^ (hash >>> 16)) & mask;
+    while (table[slot]) {
+      const other = from[table[slot] - 1];
+      const q = other * 3, s = other * 4;
+      if (other === v || (Math.round(positions[q] * 500) === x &&
+          Math.round(positions[q + 1] * 500) === y && Math.round(positions[q + 2] * 500) === z &&
+          road[s] === road[r] && road[s + 1] === road[r + 1] &&
+          road[s + 2] === road[r + 2] && road[s + 3] === road[r + 3])) break;
+      slot = (slot + 1) & mask;
     }
-    welded[i] = id;
+    if (!table[slot]) {
+      from.push(v);
+      table[slot] = from.length;
+    }
+    welded[i] = table[slot] - 1;
   }
   const ownPositions = new Float32Array(from.length * 3);
   const ownNormals = new Int16Array(from.length * 3);
   const ownRoad = new Int16Array(from.length * 4);
   from.forEach((v, id) => {
-    ownPositions.set(positions.subarray(v * 3, v * 3 + 3), id * 3);
-    ownNormals.set(normals.subarray(v * 3, v * 3 + 3), id * 3);
-    ownRoad.set(road.subarray(v * 4, v * 4 + 4), id * 4);
+    for (let axis = 0; axis < 3; axis++) {
+      ownPositions[id * 3 + axis] = positions[v * 3 + axis];
+      ownNormals[id * 3 + axis] = normals[v * 3 + axis];
+    }
+    for (let k = 0; k < 4; k++) ownRoad[id * 4 + k] = road[v * 4 + k];
   });
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(ownPositions, 3));
