@@ -780,9 +780,11 @@ export function createHarbourLayer(): Layer {
         quality: ctx.quality,
         anisotropy: ctx.settings.anisotropy,
       };
-      const [boatsAtHarbour, shipAsset] = await Promise.all([
+      const hasPassengers = ctx.data.buildings.some(b => b.id === 'w165551867');
+      const [boatsAtHarbour, shipAsset, liner] = await Promise.all([
         loadPropAssets(HARBOUR_PROPS, propOptions),
         loadPropFolder(`${ctx.assetBaseUrl}models/world/funchal-carrack/`, propOptions),
+        hasPassengers ? loadPropFolder(`${ctx.assetBaseUrl}models/world/funchal-liner/`, propOptions) : null,
       ]);
       assets = boatsAtHarbour;
       if (shipAsset) assets.set('ship', shipAsset);
@@ -860,8 +862,8 @@ export function createHarbourLayer(): Layer {
         root.add(coast.yachts.object);
       }
 
-      if (ctx.data.buildings.some(b => b.id === 'w165551867')) {
-        passengers = passengerTraffic(passengerWakeFor(ctx.scene));
+      if (hasPassengers) {
+        passengers = passengerTraffic(passengerWakeFor(ctx.scene), liner);
         root.add(...passengers.ships);
         passengers.update(ctx.time.elapsed, sea);
       }

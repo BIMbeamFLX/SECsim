@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { dirFetch, REAL_WORLD_DIR } from './helpers';
 import { loadWorld } from '../src/world/load';
@@ -9,6 +9,22 @@ import { passengerTraffic } from '../src/world/layers/harbour/passengers';
 import { createPassengerWake } from '../src/world/layers/sea/passengerWake';
 
 describe('scheduled harbour visitors', () => {
+  it('ships two detail levels that fit the cruise berth and share the deck materials', () => {
+    const folder = join(process.cwd(), 'public/models/world/funchal-liner');
+    const manifest = JSON.parse(readFileSync(join(folder, 'manifest.json'), 'utf8'));
+    expect(manifest.size_m.z).toBeLessThanOrEqual(128);
+    expect(manifest.size_m.x).toBeCloseTo(20);
+    const levels = ['lod0', 'lod1'].map(level => {
+      const bytes = readFileSync(join(folder, level + '.glb'));
+      const gltf = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
+      const triangles = gltf.meshes[0].primitives.reduce(
+        (sum: number, part: { indices: number }) => sum + gltf.accessors[part.indices].count / 3, 0);
+      expect(triangles).toBe(manifest.triangles[level]);
+      return gltf.materials.map((material: { name: string }) => material.name);
+    });
+    expect(levels[1]).toEqual(levels[0]);
+    expect(manifest.triangles.lod1).toBeLessThan(manifest.triangles.lod0);
+  });
   it('fades the moving ship’s wake as it berths and builds it again on departure', () => {
     const wake = createPassengerWake();
     const traffic = passengerTraffic(wake);

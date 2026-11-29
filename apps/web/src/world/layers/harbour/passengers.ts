@@ -1,4 +1,5 @@
-import { CatmullRomCurve3, DoubleSide, Mesh, MeshStandardMaterial, Vector3 } from 'three';
+import { CatmullRomCurve3, DoubleSide, Group, LOD, Mesh, MeshStandardMaterial, Vector3 } from 'three';
+import type { PropAsset } from '../props/library';
 import { ModelBuilder, rgb, type HullSpec } from './model';
 import { createPassengerWake } from '../sea/passengerWake';
 
@@ -52,8 +53,19 @@ function track(points: number[][]) {
   return new CatmullRomCurve3(points.map(([x,z])=>new Vector3(x,0,z)),false,'centripetal');
 }
 
+function cruiseLiner(asset: PropAsset): LOD {
+  const ship = new LOD();
+  ship.name = 'visiting-cruise-ship';
+  asset.lods.forEach((parts, index) => {
+    const deck = new Group();
+    for (const part of parts) deck.add(new Mesh(part.geometry, part.material));
+    ship.addLevel(deck, index === 0 ? 0 : 200, 0.10);
+  });
+  return ship;
+}
+
 /** Each visitor approaches through the eastern entrance, turns, berths, then clears the mole. */
-export function passengerTraffic(wake = createPassengerWake()) {
+export function passengerTraffic(wake = createPassengerWake(), liner?: PropAsset | null) {
   const visitors = [false,true].map(cruise => {
     const x = cruise ? 445 : 165, z = cruise ? 1587 : 1638;
     const turn = cruise ? [[x+40,z-135],[x-85,z-108],[x-103,z-47],[x-63,z-9]]
@@ -62,7 +74,8 @@ export function passengerTraffic(wake = createPassengerWake()) {
     const exitLane = cruise ? [[600,1588],[815,1570]] : [[315,1621],[540,1620],[815,1605]];
     const routeOut=track([[x,z],[x+55,z-2],...exitLane,[1260,1610],[2500,cruise?1860:2050]]);
     const length = cruise ? 128 : 72, beam = cruise ? 20 : 13.8;
-    return {obj:vessel(cruise,length,beam),routeIn,routeOut,period:1080,offset:cruise?740:200,length,beam};
+    const obj = cruise && liner ? cruiseLiner(liner) : vessel(cruise,length,beam);
+    return {obj,routeIn,routeOut,period:1080,offset:cruise?740:200,length,beam};
   });
   const p = new Vector3(), t = new Vector3();
   return {
@@ -88,6 +101,16 @@ export function passengerTraffic(wake = createPassengerWake()) {
         }
       }
     },
-    dispose() {wake.hull.z = 0; for(const v of visitors){v.obj.removeFromParent();v.obj.geometry.dispose();v.obj.material.dispose();}},
+    dispose() {
+      wake.hull.z = 0;
+      for (const { obj } of visitors) {
+        obj.removeFromParent();
+        if (obj instanceof Mesh) {
+          obj.geometry.dispose();
+          obj.material.dispose();
+        }
+      }
+      liner?.dispose();
+    },
   };
 }

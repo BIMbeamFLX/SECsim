@@ -140,3 +140,10 @@ Licence: CC0 1.0 for every part. Sources, state 2026-11-22:
   stripes (Madeiran skirt) and straw painted; body and garment faces under other garments
   removed; accessories modelled in Blender (hoodie hood, cords and pocket, headphones, paint
   splashes, lanyard with a blank badge); one atlas per figure.
+
+## Visiting cruise liner
+
+Innerscene released [Cruise ship](https://www.innerscene.com/tools/library/3d-parts/cruise-ship-d142a65c)
+under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+The Funchal adaptation fits the scheduled harbour berth. Both detail levels share five tiled
+textures for the hull and passenger decks. The original download hash is in the model manifest.
