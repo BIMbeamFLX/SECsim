@@ -168,9 +168,10 @@ export function createScene(): CinematicScene {
           carrack ??= ctx?.stageScene.getObjectByName('three-master');
           if (carrack) {
             const t = MathUtils.smoothstep(localS, SHIP_REVEAL_S, 8.5);
-            carrack.localToWorld(shot.position.set(-39 + 5 * t, 9 + t, 40 - 4 * t));
-            carrack.localToWorld(shot.look.set(0, 12, 0));
-            shot.fov = 43;
+            // A water-side dolly keeps the sails against the sky and Funchal behind the hull.
+            carrack.localToWorld(shot.position.set(52 - 3 * t, 6 + t, 12 - 7 * t));
+            carrack.localToWorld(shot.look.set(0, 11, 0));
+            shot.fov = 46;
             break;
           }
         }

@@ -39,3 +39,9 @@ A ten-second camera pan from the carrack's stern across the waterfront also exer
 From the water, amber skyglow marks the cathedral quarter and falls away toward the Atlantic. On Medium and High, nearby quay lamps cast broken trails on the waves. The carrack's reflected hull masks lamps behind it. [Waterfront before and after, from two viewpoints](quay-lights.jpg).
 
 With the revised lighting, the same 20:00 and 23:15 pans averaged 100.2 and 103.0 FPS on the RTX (p95 12.6 ms for both). Intel UHD in Auto used Low, with skyglow and distant hillside lights, and averaged 62.8 and 63.0 FPS (p95 16.9 and 16.8 ms). A separate same-camera check verified that hiding the HUD removes the coworking objective beam and restoring it brings the beam and label back.
+
+## Intro ship reveal
+
+The camera cuts from the passenger's spyglass to a slow move alongside the carrack. Both orange sail marks read against the sky, with Funchal behind the hull. [Compare the quay-side and water-side shots](intro-carrack.jpg).
+
+A Chrome playthrough at 1920 × 1080 on Intel UHD (Auto) traversed 52 shots with the minigames, handed control to the player and covered 14.8 metres by scooter. No placeholders or page errors were reported. The live ship averaged 66.8 FPS (p95 16.8 ms) and the following cabin shot averaged 142.7 FPS (p95 12.5 ms). The preceding spyglass view averaged 47.2 FPS (p95 33.5 ms). These timings include screenshot capture.
