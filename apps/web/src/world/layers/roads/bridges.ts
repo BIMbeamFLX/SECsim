@@ -4,10 +4,11 @@
  */
 import type { Road } from '../../format';
 import { MeshBuilder, type Rgb, type Vec3 } from './builder';
-import { deckHeight, planRoads, type GroundAt, type PlanOptions, type RoadPlan } from './network';
+import { deckHeight, planRoads, ribbonEdges, type GroundAt, type PlanOptions, type RoadPlan } from './network';
 import { createOccupancy, type OccupancyTest } from './occupancy';
 import { mitreNormals, pointAt } from './path';
-import { DECK_MARGIN_M } from './surface';
+/** Distance between the carriageway edge and the bridge parapet, metres. */
+export const DECK_MARGIN_M = 0.35;
 
 /** Cross-section of a bridge deck, metres. */
 export interface DeckProfile {
@@ -121,6 +122,37 @@ function addGuard(builder: MeshBuilder, start: Vec3, end: Vec3, height: number, 
   }
 }
 
+/** Stitch two independently sampled deck edges. Keep every edge vertex so there are no
+ * gaps in either the visible slab or the triangle mesh the player walks on. */
+export function forEachDeckJoint(plan: RoadPlan, groundAt: GroundAt,
+  emit: (a: Vec3, b: Vec3, c: Vec3, pavementSegment: number) => void): void {
+  if (!plan.adjoiningDeck) return;
+  const { road, side } = plan.adjoiningDeck;
+  function edge(deck: RoadPlan, left: boolean, reverse: boolean) {
+    const edges = ribbonEdges(deck, DECK_MARGIN_M + deckProfile(deck).wall);
+    const samples = (left ? edges.left : edges.right).map(([x, z], i) => {
+      const centre = deck.line[i];
+      const y = deckHeight(deck, deck.cum[i], centre[0], centre[1], groundAt);
+      const t = deck.cum[i] / deck.length;
+      return { t: reverse ? 1 - t : t, point: [x, y, z] as Vec3 };
+    });
+    return reverse ? samples.reverse() : samples;
+  }
+  const pavement = edge(plan, false, side === -1);
+  const lane = edge(road, side === 1, false);
+  let p = 0, r = 0;
+  while (p + 1 < pavement.length || r + 1 < lane.length) {
+    const a = pavement[p].point, b = lane[r].point;
+    const segment = Math.min(p, pavement.length - 2);
+    const nextP = pavement[p + 1], nextR = lane[r + 1];
+    const c = nextP && (!nextR || nextP.t <= nextR.t)
+      ? pavement[++p].point : lane[++r].point;
+    const facesUp = (b[2] - a[2]) * (c[0] - a[0]) > (b[0] - a[0]) * (c[2] - a[2]);
+    const first = facesUp ? a : b, second = facesUp ? b : a;
+    emit(first, second, c, side === 1 ? segment : pavement.length - 2 - segment);
+  }
+}
+
 /** Add deck, parapets and piers of one bridge plan to the builder. */
 export function buildBridge(
   plan: RoadPlan,
@@ -217,6 +249,11 @@ export function buildBridge(
     }
   }
   addPiers(plan, profile, groundAt, builder, blocked);
+  forEachDeckJoint(plan, groundAt, (a, b, c) => {
+    builder.triangle(a, b, c, ROADWAY);
+    const underside = (v: Vec3): Vec3 => [v[0], v[1] - 0.4, v[2]];
+    builder.triangle(underside(b), underside(a), underside(c), SOFFIT);
+  });
 }
 
 /** Test for ground-level carriageways, used to keep piers off the roads below a bridge. */

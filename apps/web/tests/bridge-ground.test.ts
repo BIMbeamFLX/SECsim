@@ -108,6 +108,25 @@ describe('deck landings', () => {
 });
 
 describe('joining decks', () => {
+  it('keeps both Bettencourt pavements connected across the carriageway above the channel', () => {
+    const roads = [
+      road('secondary_link', 'w110233698', [[-80, 0], [80, 0]], { bridge: true, width_m: 3.2 }),
+      road('footway', 'w1429088032', [[-80, -7.5], [80, -7.5]], { bridge: true }),
+      road('footway', 'w1429088034', [[80, 5.6], [-80, 5.6]], { bridge: true }),
+    ];
+    const physics = createPhysicsWorld(valleyGrid, [], [], roads);
+    try {
+      const deck = physics.groundBelow(3, 0);
+      for (let z = -7.5; z <= 5.6; z += .1) expect(physics.groundBelow(3, z)).toBeCloseTo(deck, 2);
+      const ray = new physics.rapier.Ray({ x: 3, y: deck + .7, z: -7.5 }, { x: 0, y: 0, z: 1 });
+      expect(physics.world.castRay(ray, 13.1, true)).toBeNull();
+      expect(physics.world.castRay(ray, 16, true)).not.toBeNull();
+      expect(physics.groundBelow(3, 3, valley(3))).toBeLessThan(deck - 10);
+    } finally {
+      physics.dispose();
+    }
+  });
+
   it('drops the parapets between a slip road and the deck it runs along', () => {
     const roads: Road[] = [
       road('trunk', 'main', [[-80, 0], [80, 0]], { bridge: true }),

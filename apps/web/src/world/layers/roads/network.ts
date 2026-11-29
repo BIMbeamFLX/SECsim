@@ -47,6 +47,8 @@ export interface RoadPlan {
    * another deck joins at about the same level (slip roads merging). Absent if none does.
    */
   joined?: Uint8Array;
+  /** Carriageway sharing the slab with this mapped pavement at Ponte do Bettencourt. */
+  adjoiningDeck?: { road: RoadPlan; side: 1 | -1 };
   /** Draw priority 0..7 among roads of the same surface. */
   prio: number;
   /** Deck or tunnel floor height at both ends, metres (bridges and tunnels only). */
@@ -578,6 +580,20 @@ export function planRoads(
     setBounds(plan);
   }
   markJoins(plans, groundAt);
+  const bettencourt = plans.find(p => p.road.id === 'w110233698' && p.mode === 'bridge');
+  if (bettencourt) {
+    for (const [id, side] of [['w1429088032', 1], ['w1429088034', -1]] as const) {
+      const pavement = plans.find(p => p.road.id === id && p.mode === 'bridge');
+      if (!pavement) continue;
+      pavement.adjoiningDeck = { road: bettencourt, side };
+      // Both mapped footways run with the channel-facing edge on their left.
+      pavement.joined = new Uint8Array(pavement.line.length - 1).fill(2);
+      bettencourt.joined ??= new Uint8Array(bettencourt.line.length - 1);
+      for (let i = 0; i < bettencourt.joined.length; i++) {
+        bettencourt.joined[i] |= side === 1 ? 1 : 2;
+      }
+    }
+  }
   return plans;
 }
 

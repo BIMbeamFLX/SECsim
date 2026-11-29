@@ -3,6 +3,7 @@
  * exactly in the ground, plus the tops of bridge decks. Pure functions, no three dependency.
  */
 import { CutIndex, emitUncovered, makeCutShape, type CutShape } from './cut';
+import { DECK_MARGIN_M, forEachDeckJoint } from './bridges';
 import {
   clipToTerrain,
   drapeHeight,
@@ -76,8 +77,6 @@ export const SURFACE_LIFT_M = 0.015;
 export const SURFACE_STEP_M = 0.012;
 /** Extra lift per priority step within a surface, metres. */
 export const PRIORITY_STEP_M = 0.0015;
-/** Distance between the carriageway edge and the bridge parapet, metres. */
-export const DECK_MARGIN_M = 0.35;
 
 class Accumulator {
   readonly positions: number[] = [];
@@ -322,6 +321,17 @@ export function buildTileSurfaces(
       pushVertex(edges.left[i + 1][0], y1, edges.left[i + 1][1], nx, scale, nz);
       pushFan(first, 4);
     }
+    forEachDeckJoint(plan, groundAt, (a, b, c, segment) => {
+      const p = plan.line[segment], q = plan.line[segment + 1];
+      const col = cellColumn(drape, (p[0] + q[0]) / 2);
+      const row = cellRow(drape, (p[1] + q[1]) / 2);
+      if (col < range.c0 || col >= range.c1 || row < range.r0 || row >= range.r1) return;
+      setFrame(plan, segment);
+      frame.feature = packed;
+      const first = acc.positions.length / 3;
+      for (const [x, y, z] of [a, b, c]) pushVertex(x, y + frame.lift, z, 0, 1, 0);
+      pushFan(first, 3);
+    });
   }
 
   for (const index of members) {
