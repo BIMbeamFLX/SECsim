@@ -4,18 +4,7 @@
  * parallax: the glass sits behind the wall plane, a room behind the glass.
  */
 
-// Five-column enamel sign lettering. Row zero is the bottom in the facade UV frame.
-const signGlyphs: Record<string, readonly string[]> = {
-  A: ['01110', '10001', '10001', '11111', '10001', '10001', '10001'],
-  B: ['11110', '10001', '10001', '11110', '10001', '10001', '11110'],
-  C: ['01111', '10000', '10000', '10000', '10000', '10000', '01111'],
-  E: ['11111', '10000', '10000', '11110', '10000', '10000', '11111'],
-  F: ['11111', '10000', '10000', '11110', '10000', '10000', '10000'],
-  O: ['01110', '10001', '10001', '10001', '10001', '10001', '01110'],
-  P: ['11110', '10001', '10001', '11110', '10000', '10000', '10000'],
-  R: ['11110', '10001', '10001', '11110', '10100', '10010', '10001'],
-  T: ['11111', '00100', '00100', '00100', '00100', '00100', '00100'],
-};
+import { signGlyphs } from './signGlyphs';
 
 const signs = ['CAFÉ', 'PÃO', 'BAR', 'ARTE'];
 const signRows = signs.flatMap(word => Array.from({ length: 9 }, (_, row) => {

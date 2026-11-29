@@ -262,6 +262,21 @@ describe('landmarks', () => {
     expect(apse[front]).toEqual([0, -12]);
   });
 
+  it('keeps the Banco de Portugal corner pavilion in the distant skyline', () => {
+    const bank = plan(house('w165660978', rectangle(449, 1002, 35, 35),
+      { kind: 'public', height_m: 7, levels: 2 }));
+    expect(bank.style.flags & (Flag.Shops | Flag.Balconies)).toBe(0);
+    for (const level of [0, 1, 2, 3] as const) {
+      const mesh = buildBuildingMesh([bank], level, flat);
+      let peak = -Infinity;
+      for (let i = 0; i < mesh.positions.length; i += 3) {
+        if (Math.hypot(mesh.positions[i] - 478.8, mesh.positions[i + 2] - 993.28) < .5)
+          peak = Math.max(peak, mesh.positions[i + 1]);
+      }
+      expect(peak).toBeGreaterThan(bank.footprint.roofY + 10);
+    }
+  });
+
   it('roofs the market hall around its courtyard', () => {
     const market = plan(
       house('market', rectangle(0, 0, 60, 50), {
