@@ -3,6 +3,7 @@ import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { extendMaterial, insertAfter } from '../../../render/shader';
 import type { WorldData } from '../../format';
 import { heightAt, type HeightGrid } from '../../heightfield';
+import { dressMolheCurtain } from './molheCurtain';
 import { buildTiagoShore } from './tiagoShore';
 
 /** Transverse expansion joints follow the three runs of the seaside concrete walk. */
@@ -107,6 +108,7 @@ export async function prepareFunchalForts(data: WorldData, grid: HeightGrid, coa
   const fortLampLevel = { value: 0 };
   const memorial = forts?.scene.getObjectByName('JacksonAtSocorro');
   if (forts) {
+    dressMolheCurtain(forts.scene);
     finishTiagoApron(forts.scene);
     paintTiagoBattery(forts.scene, fortLampLevel);
     forts.scene.add(buildTiagoShore());
