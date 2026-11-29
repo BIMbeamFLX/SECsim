@@ -124,6 +124,23 @@ function snapLines(values: number[]): number[] {
   return lines;
 }
 
+/** A full box roof needs walls under its corners and along its eaves, including recessed bays. */
+export function fitsBoxRoof(ring: readonly Vec2[], box: RoofRect): boolean {
+  const toleranceM = 0.6;
+  for (const a of [-box.halfL, box.halfL]) {
+    for (const b of [-box.halfW, box.halfW]) {
+      const [cx, cz] = rectPoint(box, a, b);
+      if (!ring.some(([x, z]) => (x - cx) ** 2 + (z - cz) ** 2 <= toleranceM ** 2)) return false;
+    }
+  }
+  return ring.every(([x, z]) => {
+    const dx = x - box.cx, dz = z - box.cz;
+    const along = Math.abs(dx * box.ux + dz * box.uz);
+    const across = Math.abs(dz * box.ux - dx * box.uz);
+    return Math.min(box.halfL - along, box.halfW - across) <= toleranceM;
+  });
+}
+
 /**
  * Cover a footprint with up to four rectangles in the frame of its bounding box, largest
  * first. Each rectangle later carries its own hip roof; where they overlap the depth buffer
