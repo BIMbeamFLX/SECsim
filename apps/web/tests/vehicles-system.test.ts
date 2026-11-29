@@ -182,10 +182,16 @@ describe('getting on and off', () => {
     world.step(1.5);
     expect(Math.hypot(world.vehicles.viewOffset().x, world.vehicles.viewOffset().z)).toBe(0);
     expect(world.vehicles.teleportRider(40, 40)).toBe(true);
+    const ground = vi.spyOn(world.physics, 'groundBelow');
+    const pose = world.vehicles.riderPose();
+    expect(ground).not.toHaveBeenCalled();
     const rider = world.vehicles.riderState();
+    expect(ground).toHaveBeenCalledOnce();
+    expect(rider).toEqual({ ...pose, onGround: true });
     expect(rider?.x).toBeCloseTo(40, 0);
     expect(rider?.z).toBeCloseTo(40, 0);
     world.vehicles.debug.dismount();
+    expect(world.vehicles.riderPose()).toBeNull();
     expect(Math.hypot(world.player.state.x - 40, world.player.state.z - 40)).toBeLessThan(3);
     const leaving = world.vehicles.viewOffset();
     expect(Math.hypot(leaving.x, leaving.z)).toBeGreaterThan(0.5);

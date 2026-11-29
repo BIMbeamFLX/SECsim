@@ -141,7 +141,9 @@ export interface VehicleHud {
 export interface Vehicles {
   readonly riding: boolean;
   readonly debug: ScooterDebugApi;
-  /** Pose of the rider for camera, HUD and shadows; null on foot. */
+  /** Pose for navigation, interactions and framing; null on foot. */
+  riderPose(): Omit<PlayerState, 'onGround'> | null;
+  /** Current pose with a ground contact check for animation and debug reads. */
   riderState(): PlayerState | null;
   /**
    * Get on the scooter in reach, or off the ridden one; a fast scooter brakes first and the
@@ -629,6 +631,11 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
     return Math.abs(groundAt(x, z, y) - y) < SCOOTER.collision.groundContactM;
   }
 
+  function poseOf(scooter: Scooter): Omit<PlayerState, 'onGround'> {
+    const { x, y, z, speed, heading } = scooter.state;
+    return { x, y, z, speed: Math.abs(speed), heading };
+  }
+
   function nearestScooter(maxDistance = Infinity): Scooter | null {
     let best: Scooter | null = null;
     let bestDistance = maxDistance;
@@ -812,10 +819,11 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
       return ridden !== null;
     },
     debug,
+    riderPose() {
+      return ridden ? poseOf(ridden) : null;
+    },
     riderState(): PlayerState | null {
-      if (!ridden) return null;
-      const { x, y, z, speed, heading } = ridden.state;
-      return { x, y, z, speed: Math.abs(speed), heading, onGround: onGround(ridden) };
+      return ridden ? { ...poseOf(ridden), onGround: onGround(ridden) } : null;
     },
     toggle(): boolean {
       if (!ridden) return mount(nearestScooter(SCOOTER.rider.mountRadiusM));

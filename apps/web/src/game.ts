@@ -702,7 +702,8 @@ export async function createGame(
     rng: ctx.rng('vehicles'),
   });
   /** Who the camera, the HUD and the shadows follow: the rider or the walking figure. */
-  const subject = (): PlayerState => vehicles.riderState() ?? player.state;
+  const subject = () => vehicles.riderPose() ?? player.state;
+  const subjectState = (): PlayerState => vehicles.riderState() ?? player.state;
   const story = createStory({
     scene,
     camera,
@@ -1538,7 +1539,7 @@ export async function createGame(
 
     ctx.time.elapsed += dt;
     updateEnv();
-    avatar.update(dt, { ...subject() });
+    avatar.update(dt, { ...subjectState() });
     vehicles.update(dt, rig, state.lookX !== 0 || state.lookY !== 0);
     npcs.update(dt, subject());
     flx.update(dt); // flx600 hook
@@ -1729,7 +1730,7 @@ export async function createGame(
     cinematicHost: () => cinematicHost,
     distanceStats,
     getState(): GameState {
-      const { x, y, z, speed, onGround } = subject();
+      const { x, y, z, speed, onGround } = subjectState();
       return {
         x,
         y,

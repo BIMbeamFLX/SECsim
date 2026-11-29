@@ -620,3 +620,36 @@ At native 1920 × 1080 High on the RTX 4080 Laptop GPU, the ten-second fixed cha
 view averaged 75.0 FPS before and 59.5 FPS after, with p95 intervals of 20.8 and
 20.9 ms respectively. These are separate browser runs. The difference in averages
 requires a paired material comparison to attribute it to the texture change.
+
+The two gravel materials were subsequently alternated in five-frame blocks in one
+warmed Chrome session at native 1080p High. The original embedded texture was
+restored to its one-metre repeat. In the close channel camera, the combined mean
+GPU time of the three visible bed draws was 0.104 ms with the original material
+and 0.126 ms with the pebble maps. At the mouth it was 0.029 and 0.038 ms.
+Each draw had 40–41 valid timer samples per material in each view. Across the 120
+browser intervals per material, p95 was 14 ms for both materials in both views.
+
+## Scooter ground-contact checks in central Funchal
+
+Navigation, interactions, shadows and the HUD can read a rider's current position,
+heading and speed without asking physics for a ground contact. The avatar and game
+state inspection still request the full state. On a 12-second city-centre ride,
+a counter on the mounted full-state read recorded 10,951 calls in 727 animation
+intervals before, and 643 calls in 639 intervals after (15.1 versus 1.0 per frame).
+The scooter covered 89.5 and 87.8 m. Those two instrumented runs averaged 60.4
+and 53.2 FPS with p95 intervals of 20.9 and 27.8 ms. They establish fewer contact
+checks; whole-frame performance varied across runs.
+
+The standard four uninstrumented rides then ran on both builds at 1920 × 1080
+High on the RTX 4080 Laptop GPU. Each row is a single 12-second run per build.
+Traffic and travel distance varied. These results describe the routes and do not
+isolate an FPS gain from the contact change.
+
+| Ride | Previous FPS / p95 ms | Updated FPS / p95 ms | Updated travel |
+| --- | --- | --- | --- |
+| Promenade, 17:00 | 58.7 / 21.0 | 79.3 / 20.9 | 141 m |
+| City centre, 13:00 | 46.5 / 34.8 | 88.3 / 20.9 | 87 m |
+| Avenida Arriaga, 17:00 | 48.7 / 27.8 | 87.7 / 14.0 | 104 m |
+| Promenade, 19:00 | 56.1 / 27.8 | 106.7 / 13.9 | 139 m |
+
+[End of each ride on the updated build](scooter-rides.jpg).
