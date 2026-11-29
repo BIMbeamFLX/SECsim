@@ -27,7 +27,7 @@ import { NOISE_GLSL } from '../../../render/noise.glsl';
 import { extendMaterial, insertAfter, insertBefore, replaceChunk } from '../../../render/shader';
 import type { WorldContext } from '../../context';
 import { litWindowShare } from '../buildings';
-import { buildApron } from './apron';
+import { APRON_RINGS, buildApron } from './apron';
 import { cloudCover, placePuffs, rawHeight, type CloudParams } from './cloudfield';
 import { createCloudBank, createPuffAtlas, type CloudBank } from './clouds';
 import { createCloudSheet, SHEET_STEPS, sheetFade, type CloudSheet } from './cloudsheet';
@@ -39,6 +39,7 @@ import type { BackdropGrid, TownGrid } from './format';
 import { farFogFragment } from './haze';
 import {
   createHouses,
+  HOUSE,
   HOUSE_FAR_M,
   updateHouseLevels,
   type HouseLevels,
@@ -65,7 +66,7 @@ import {
 import { buildReliefPixels } from './relief';
 import { clumpKindAt, roadClearance } from './scatter';
 import { buildShadePixels, createHeightTexture, createShadeTexture } from './shade';
-import { prepareSurface, sampleBackdrop, type Bay } from './surface';
+import { distanceToBay, prepareSurface, sampleBackdrop, type Bay } from './surface';
 import { buildTiles, mergeTiles, planTiles, renderedHeight } from './tiles';
 
 /** Which island: the real Madeira of backdrop.json or the compact collage. */
@@ -538,6 +539,15 @@ export function buildIsland(ctx: WorldContext, input: IslandInput): BackdropIsla
     ? planWithRoads(input.roads, grid, surface, bay, budget, tier.localRank, tier.furniture)
     : null;
   const plan = planned ? planned.plan : planTiles(grid, surface, bay, budget);
+  // Beyond the bay apron the planned triangles are the visible ground. On a ridge their
+  // elevation can differ from the settlement raster by several storeys.
+  const apronReach = APRON_RINGS[APRON_RINGS.length - 1].distanceM;
+  for (let i = 0; i < houses.length; i += HOUSE_STRIDE) {
+    const x = houses[i + HOUSE.x], z = houses[i + HOUSE.z];
+    if (distanceToBay(bay, x, z) > apronReach) {
+      houses[i + HOUSE.y] = renderedHeight(grid, surface, plan, x, z);
+    }
+  }
   if (planned) {
     const arrays = planned.roads;
     if (arrays.indices.length > 0) {

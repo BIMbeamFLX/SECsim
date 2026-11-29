@@ -1194,3 +1194,11 @@ Played the W6 ridge approach and deployed the field mast in Chrome on High. The 
 The three summit sites now fan twelve blades from each root crown. Outer leaves lean farther towards the ground and each blade shades from a dark base to a straw-coloured tip. Both faces are visible from the winding path. Seeded clump positions and triangle counts match the previous build.
 
 [Matched detail from beside the W6 mast, original on the left](arieiro-trail-grass.jpg). Walking the approach and raising the mast in Chrome on High averaged 143.2 FPS at 1032 × 626 over 925 frame intervals, with p95 at 7.1 ms. The deployed view submitted 19 draws and 84,504 triangles. No shader or page errors were reported.
+
+## Distant houses on simplified slopes
+
+In the High collage island, an independent browser probe compared actual instance matrices to the indexed triangles of the drawn terrain blocks. It sampled the centre of each unique house more than 4,000 m along either world axis. Of 3,086 tested houses, 201 had their foundation bottom more than 25 cm above the ground and 111 had their wall top below ground. The largest air gap was 18.98 m at (4957.53, -342.60).
+
+The island builder now anchors houses beyond the bay apron to the selected terrain triangles after planning their detail level. Both reported counts fell to zero in the same sample. This checks the centre of the footprint. [Same view with the worst house at its original and corrected heights](hillside-house-grounding.jpg). [View towards Funchal from the water](funchal-from-water.jpg).
+
+A separate 128.3 m promenade ride at native 1920 × 1080 High averaged 141.9 FPS with a 7.1 ms p95 frame interval. The browser reported no shader or page errors.
