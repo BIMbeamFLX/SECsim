@@ -150,6 +150,8 @@ export interface Vehicles {
    * rider gets off once it is slow. False if nothing happened.
    */
   toggle(): boolean;
+  /** Pull off the street with the trailer for the scripted arrival, then get off. */
+  parkAtArrival(): void;
   /** Move the ridden scooter and its rider near (x, z); false on foot or without a free spot. */
   teleportRider(x: number, z: number, heading?: number): boolean;
   /** Seat the player on a scooter at (x, z) facing heading; mounts the nearest one first. */
@@ -837,6 +839,29 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
     },
     teleportRider(x: number, z: number, heading?: number): boolean {
       return ridden !== null && debug.teleportTo(x, z, heading);
+    },
+    parkAtArrival(): void {
+      const scooter = ridden;
+      if (!scooter) return;
+      const { x, y, z, heading } = scooter.state;
+      const towing = trailer?.scooter === scooter;
+      const blocksRoad = (state: TrailerState): boolean => {
+        const box = trailerBox(state);
+        return roads.isRoad(box.x, box.z, Math.hypot(box.halfLengthM, box.halfWidthM));
+      };
+      if (roads.isRoad(x, z, SCOOTER.park.clearanceM) || (trailer && towing && blocksRoad(trailer.state))) {
+        const facing = roads.nearest(x, z, 30)?.heading ?? heading;
+        const yaw = Math.cos(facing - heading) >= 0 ? facing : facing + Math.PI;
+        const bay = nearestWalkable(grid, x, z, 16, (px, pz) => {
+          if (roads.isRoad(px, pz, SCOOTER.park.clearanceM) || !isFree(px, pz)) return true;
+          if (Math.abs(groundAt(px, pz, y) - y) > SCOOTER.rider.dismountStepM ||
+              !scooter.hasClearLine(px, pz)) return true;
+          const behind = straightBehind({ x: px, y, z: pz, heading: yaw });
+          return towing && (blocksRoad(behind) || trailerBlocked(behind));
+        });
+        if (bay) debug.teleportTo(bay.x, bay.z, yaw);
+      }
+      dismount();
     },
     placeRider(x: number, z: number, heading: number): boolean {
       if (!ridden) mount(nearestScooter());

@@ -726,9 +726,7 @@ export async function createGame(
     },
     dropPassenger: () => arrival.dropPassenger(),
     // flow hook: after the move-in the scooter stays at the flat; the cowork is a taxi away.
-    park: () => {
-      if (vehicles.riding) vehicles.toggle();
-    },
+    park: () => vehicles.parkAtArrival(),
     // Beats frame the speaker; look or move input hands the view straight back.
     guide: (pose) => rig.setGuide(pose),
     sightBlocked: (from, to) => physics.sightBlocked(from, to, SIGHT_MARGIN_M),

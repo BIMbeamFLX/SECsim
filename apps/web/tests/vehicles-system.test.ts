@@ -49,11 +49,10 @@ interface World {
 }
 
 /** Flat world with one house; the model file is missing, so the box model stands in. */
-async function createWorld(spawnX = 0, spawnZ = 0, arrivalParking?: VehiclesOptions['arrivalParking']): Promise<World> {
+async function createWorld(spawnX = 0, spawnZ = 0, arrivalParking?: VehiclesOptions['arrivalParking'], roads: Road[] = []): Promise<World> {
   const grid = makeGrid(41, 41, 8, 8, () => 5);
   const physics = createPhysicsWorld(grid, [house]);
   const player = createPlayerController(physics, grid, spawnX, spawnZ, inHouse);
-  const roads: Road[] = [];
   const vehicles = await createVehicles({
     scene: new Scene(),
     physics,
@@ -137,6 +136,26 @@ describe('scooter against a wall', () => {
 });
 
 describe('getting on and off', () => {
+  it('parks the scooter and trailer outside the lane for the flat arrival', async () => {
+    const road: Road = { id: 1, kind: 'residential', width_m: 8, bridge: false,
+      tunnel: false, points: [[0, -120], [0, 0]] };
+    const world = await createWorld(0, -40, undefined, [road]);
+    try {
+      expect(world.vehicles.placeRider(0, -40, 0)).toBe(true);
+      world.vehicles.parkAtArrival();
+      expect(world.vehicles.riding).toBe(false);
+      const scooter = world.vehicles.debug.getState();
+      expect(Math.abs(scooter.x)).toBeGreaterThan(4 + SCOOTER.park.clearanceM);
+      const trailer = world.vehicles.debug.trailer?.();
+      expect(trailer?.hitched).toBe(true);
+      expect(Math.abs(trailer!.x)).toBeGreaterThan(5);
+      expect(trailer?.blocked).toBe(false);
+    } finally {
+      world.vehicles.dispose();
+      world.physics.dispose();
+    }
+  });
+
   it('ignores the key out of reach and mounts within reach', async () => {
     const world = await createWorld();
     const parked = world.vehicles.debug.getState();
