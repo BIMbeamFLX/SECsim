@@ -26,7 +26,14 @@ import {
   STEPS,
   tick,
 } from './logic';
-import { BENCH_KEY, hasProgress, parseBench, toSave } from './store';
+import {
+  announceDue,
+  BENCH_ANNOUNCED_KEY,
+  BENCH_KEY,
+  hasProgress,
+  parseBench,
+  toSave,
+} from './store';
 import { createBenchView, type BenchView, type Hint } from './view';
 
 /** Where the bench stands: the hacker corner, 9.4 m from the cowork point (survey r17). */
@@ -262,6 +269,8 @@ export function createBench(ports: BenchPorts): Bench {
 
   let state = parseBench(readStored(BENCH_KEY));
   const started = hasProgress(state);
+  /** The opening line of week 5 waits for the first frame the bench is open (week gate). */
+  let announce = announceDue(readStored(BENCH_ANNOUNCED_KEY), started);
   let view: BenchView | null = null;
   const hud = createBenchHud(ports.container);
   let near = false;
@@ -509,6 +518,11 @@ export function createBench(ports: BenchPorts): Bench {
       const started = state.step !== 'antenna' && state.step !== 'done';
       let blocked: boolean | null = null;
       const isBlocked = (): boolean => (blocked ??= ports.blocked());
+      if (announce && !isBlocked()) {
+        announce = false;
+        writeStored(BENCH_ANNOUNCED_KEY, '1');
+        ports.say(UI.announce.who, UI.announce.text);
+      }
       if (!started) hud.set(null);
       else if (state !== chipState || isBlocked() !== chipBlocked) {
         chipState = state;

@@ -5,7 +5,8 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { hasProgress as benchProgress, parseBench } from '../src/bench/store';
+import { UI as BENCH_UI } from '../src/bench/lines.data';
+import { announceDue, hasProgress as benchProgress, parseBench } from '../src/bench/store';
 import { emptySave, hasProgress as meshProgress, parseSave } from '../src/mesh/store';
 import { tutorShown } from '../src/mesh/tutorial';
 import { goalChip } from '../src/quests';
@@ -162,5 +163,19 @@ describe('the Tab key hint', () => {
     expect(tab(false)).toBe(false);
     expect(tab(true)).toBe(true);
     expect(keyHints(false).some((hint) => hint.keys.includes('Tab'))).toBe(true);
+  });
+});
+
+describe('the opening line of Bench Day', () => {
+  it('is said once, on the first open frame, and never to a save that played the bench', () => {
+    expect(announceDue(null, false)).toBe(true);
+    expect(announceDue('1', false)).toBe(false);
+    expect(announceDue(null, true)).toBe(false);
+    expect(BENCH_UI.announce.text).toMatch(/Bench Day/);
+    expect(BENCH_UI.announce.text.length).toBeLessThanOrEqual(100);
+    const bench = readFileSync(new URL('../src/bench/index.ts', import.meta.url), 'utf-8');
+    // The bench is blocked before week 5 (game.ts), so the line waits for the gate.
+    expect(bench).toContain('if (announce && !isBlocked()) {');
+    expect(bench).toContain("writeStored(BENCH_ANNOUNCED_KEY, '1');");
   });
 });
