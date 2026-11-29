@@ -12,6 +12,8 @@
     "build": "pnpm --filter @secsim/web build",
     "typecheck": "pnpm --filter @secsim/web typecheck",
     "test": "pnpm --filter @secsim/web test",
-    "fixture": "pnpm --filter @secsim/web fixture"
+    "fixture": "pnpm --filter @secsim/web fixture",
+    "cde": "pnpm --filter @secsim/web cde",
+    "cde:build": "pnpm --filter @secsim/web cde:build"
   }
 }
