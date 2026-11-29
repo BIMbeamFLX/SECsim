@@ -13,6 +13,7 @@ import {
   Mesh,
   MeshStandardMaterial,
 } from 'three';
+import { insertAfter } from '../../../render/shader';
 import { heightAt, isInside, type HeightGrid } from '../../heightfield';
 import { PIER, type PierIndex, type PierKind } from '../../mesh/piers';
 import type { PropAsset } from '../props/library';
@@ -299,6 +300,30 @@ export function createRealShip(asset: PropAsset): Group {
               float paint = smoothstep(0.15, 0.65, vColor.r);
               vColor.rgb *= mix(0.70 + 2.5 * crest, 0.83 + 0.17 * crest, paint);
             #endif
+          `);
+        };
+      }
+      if (part.material.name === 'Tar, oak and painted linen') {
+        part.material.onBeforeCompile = (shader) => {
+          shader.vertexShader = insertAfter(shader.vertexShader, 'common', 'varying vec3 deckBoard;');
+          shader.vertexShader = insertAfter(shader.vertexShader, 'begin_vertex', `
+            float deckHeight = min(abs(position.y - 3.6),
+              min(abs(position.y - 7.0), abs(position.y - 9.1)));
+            deckBoard = vec3(position.xz, float(normal.y > 0.98 && deckHeight < 0.012));
+          `);
+          shader.fragmentShader = insertAfter(shader.fragmentShader, 'common', 'varying vec3 deckBoard;');
+          shader.fragmentShader = insertAfter(shader.fragmentShader, 'color_fragment', `
+            vec2 board = deckBoard.xy / vec2(0.32, 3.75);
+            vec2 footprint = max(fwidth(board), vec2(0.001));
+            float row = floor(board.x);
+            board.y += fract(row * 0.382) + 0.17;
+            vec2 edge = 0.5 - abs(fract(board) - 0.5);
+            vec2 seam = 1.0 - smoothstep(vec2(0.0), vec2(0.023, 0.002) + footprint, edge);
+            float visible = 1.0 - smoothstep(0.10, 0.6, footprint.x);
+            float tone = fract(0.613 * row + 0.417 * floor(board.y));
+            vec3 oak = diffuseColor.rgb * (1.15 + tone * 0.45) + vec3(0.035, 0.019, 0.008);
+            oak *= 1.0 - 0.44 * max(seam.x, seam.y);
+            diffuseColor.rgb = mix(diffuseColor.rgb, oak, deckBoard.z * visible);
           `);
         };
       }
