@@ -1072,3 +1072,11 @@ Build `356d273`, native High, 1920 × 1080 on the RTX 4080 Laptop. In Chrome, a 
 | Elevated view inland from (520, 260, 1270) | 27 | 2565 | 1728 (67.4%) | 64 |
 
 The ride kept at least 1.76 m sampled carriageway clearance. Only two of the 65 distinct water meshes submitted along it passed a sample at any of the sampled poses. Six frames had no passing water draw. The fixed elevated view submitted 95 meshes each frame, 64 of which passed. These counts establish scope for view-dependent rejection at street level. Passing a sample measures neither its screen coverage nor a perceptible colour difference. Skipping draws on a later camera pose using these results alone can hide newly exposed water.
+
+## Testing the São Lourenço facade as a water occluder
+
+Build `cb27f4e`, native 1920 × 1080 High on the RTX 4080 Laptop. The coast GLB has a continuous seaward palace wall between (420.23, 1106.92) and (482.62, 1103.12). A browser probe projected each water bounding box onto a smaller rectangle inside the wall (x 421–482 m, world elevation 6–21 m). It tested all eight corners from the current camera, on the seaward side. Exact GPU visibility queries still ran on every tested draw.
+
+On a 154.1 m westbound ride the test identified 132 of 1695 sampled submissions as hidden. None of the 132 passed a GPU sample. The peak saving was 16 draws on one frame. On the last 14 of the 27 sampled frames this wall rejected nothing.
+
+Four moving trials with the late draw skip disabled, enabled, enabled and disabled averaged 64.1, 137.3, 86.2 and 62.3 FPS respectively. Distances varied between 126.2 and 154.7 m. A fixed scooter at (488, 1125) isolated the view in six four-second windows. The skip consistently removed 14 submissions per frame. Enabled rates of 72.4–73.6 FPS overlapped controls of 70.9–73.9 FPS, with p95 intervals of 20.7–20.8 ms in both cases. The moving trials alone overstate the evidence for an FPS improvement. A palace-specific draw hook remains experimental.
