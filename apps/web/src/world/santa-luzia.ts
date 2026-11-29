@@ -209,7 +209,7 @@ export async function loadSantaLuzia(data: Pick<WorldData, 'roads'>, grid: Heigh
       if (materials.has(m)) continue;
       // The current and its highlights are open sheets. A single draw shows either face.
       if (waterSheets.has(m.name)) m.forceSinglePass = true;
-      if (m.name === 'flow') animateFlow(m, clock);
+      if (m.name === 'flow' || m.name === 'Água corrente · 58%') animateFlow(m, clock);
       materials.add(m);
     }
   });
@@ -218,6 +218,27 @@ export async function loadSantaLuzia(data: Pick<WorldData, 'roads'>, grid: Heigh
     if (o instanceof Mesh && o.material.name === 'gravel') beds.push(o);
   });
   closeGravelSteps(beds);
+  // The original reach has animated positions but no texture coordinates.
+  // Project its horizontal metre grid onto the surveyed direction of travel.
+  const banks: BankSection[] = survey.banks_xz;
+  const first = banks[0], last = banks[banks.length - 1];
+  const dx = last[0] + last[2] - first[0] - first[2];
+  const dz = last[1] + last[3] - first[1] - first[3];
+  const span = Math.hypot(dx, dz);
+  core.traverseVisible(mesh => {
+    if (!(mesh instanceof Mesh)) return;
+    const name = mesh.material.name;
+    if (name !== 'Cascalho seco' && name !== 'Água corrente · 58%') return;
+    if (name === 'Cascalho seco') beds.push(mesh);
+    if (mesh.geometry.hasAttribute('uv')) return;
+    const pos = mesh.geometry.getAttribute('position');
+    const uv = new BufferAttribute(new Float32Array(pos.count * 2), 2);
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i);
+      uv.setXY(i, (x * dz - z * dx) / span, (x * dx + z * dz) / span);
+    }
+    mesh.geometry.setAttribute('uv', uv);
+  });
   const cuts = [survey.banks_xz, ...routes.channels].flatMap((s: BankSection[]) => bankCuts(s));
   const ground = excavate(grid, cuts, surfaces);
   const crossings = new Set(['w110233700', 'w1270645214', 'w110233698', 'w1429088032',
@@ -226,14 +247,13 @@ export async function loadSantaLuzia(data: Pick<WorldData, 'roads'>, grid: Heigh
     if (road.bridge && crossings.has(String(road.id))) road.channelBridge = true;
   }
   grid.channelCuts = cuts;
-  const gravel = [...materials].find(m => m.name === 'gravel');
+  const gravelMaterials = [...materials].filter(m => m.name === 'gravel' || m.name === 'Cascalho seco');
   const embeddedMaps = new Set([...materials].map(m => m.map));
   let gravelRepeatM = 1; // The baked bed and the shelf faces both have metre UVs.
   const mixer = new AnimationMixer(core);
   for (const clip of original.animations) mixer.clipAction(clip).play();
   return { root, ground, surfaces,
     setBedTexture(set: Pick<TextureSet, 'map' | 'normalMap' | 'roughnessMap' | 'repeatMeters'>): void {
-      if (!gravel) return;
       if (gravelRepeatM !== set.repeatMeters) {
         const scale = gravelRepeatM / set.repeatMeters;
         for (const geometry of new Set(beds.map(bed => bed.geometry))) {
@@ -243,12 +263,14 @@ export async function loadSantaLuzia(data: Pick<WorldData, 'roads'>, grid: Heigh
         }
         gravelRepeatM = set.repeatMeters;
       }
-      gravel.map = set.map;
-      gravel.normalMap = set.normalMap;
-      gravel.normalScale.setScalar(0.55);
-      gravel.roughnessMap = set.roughnessMap;
-      gravel.color.setRGB(0.32, 0.36, 0.46);
-      gravel.needsUpdate = true;
+      for (const gravel of gravelMaterials) {
+        gravel.map = set.map;
+        gravel.normalMap = set.normalMap;
+        gravel.normalScale.setScalar(0.55);
+        gravel.roughnessMap = set.roughnessMap;
+        gravel.color.setRGB(0.32, 0.36, 0.46);
+        gravel.needsUpdate = true;
+      }
     },
     update(dt: number): void { clock.value += dt; mixer.update(dt); },
     dispose(): void {
