@@ -118,6 +118,9 @@ It binds to 127.0.0.1 by default and serves without a login. Setting `SECSIM_USE
 `SECSIM_PASS` (at least 12 characters) turns on a login; Basic Auth sends it in clear, so put TLS
 in front then, for example `tailscale serve` on the box.
 
+The dev dashboard (CDE) can ride along: `corepack pnpm cde:build` after the game build adds a
+read-only copy at `/cde/` (`docs/CDE.md`).
+
 ## What is here
 
 | Path | Content | State |
@@ -137,6 +140,7 @@ in front then, for example `tailscale serve` on the box.
 | `tools/assets/` | Fetches CC0 assets, derives tier sizes, post-processes GLBs, writes the credits | Runs, tested |
 | `tools/blender/` | Builds props and plants from the downloaded sources (Blender 5.1) | Runs |
 | `apps/web/` | Three.js client: terrain, backdrop, sea, harbour, buildings, roads, vegetation, props, sky, physics, scooter, NPCs | Runs on desktop, no phone test |
+| `docs/CDE.md`, `apps/web/src/cde/` | Dev dashboard: map, missions, NPCs, assets, lore, media, open points, structure (`corepack pnpm cde`) | Runs, dev only |
 | `apps/web/public/models/` | Scooter and character files (committed), see `CREDITS.md` there | Scooter licence: page URL still missing |
 | `tools/mood.py` | Builds the moodsheet artboards and is the source of the JSON data | Ran in the cloud sandbox |
 
