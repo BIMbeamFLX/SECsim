@@ -4,7 +4,10 @@ import type { PhysicsWorld } from '../../../physics/world';
 import type { PlayerController } from '../../../player/controller';
 
 /** Stops coincide with the landings authored in funchal-forts.blend (world metres). */
-const SITES = [[1490.4, 1130, 15.2], [-28, 1738.2, 13.7]] as const;
+const SITES = [
+  { x: 1490.4, z: 1130, top: 15.2, cabinYaw: Math.PI / 2 },
+  { x: -28, z: 1738.2, top: 13.7, cabinYaw: 0 },
+] as const;
 
 export function createFortLifts(physics: PhysicsWorld, player: PlayerController, ground: (x: number, z: number) => number) {
   const root = new Group();
@@ -16,16 +19,27 @@ export function createFortLifts(physics: PhysicsWorld, player: PlayerController,
     for (const box of boxes) box.dispose();
     return new Mesh(geometry, material);
   }
-  const cars = SITES.map(([x, z, top]) => {
+  const cars = SITES.map(({ x, z, top, cabinYaw }) => {
     const base = physics.groundBelow(x, z, ground(x, z) + 1) + 0.08;
     const cabin = new Group();
     cabin.position.set(x, base, z);
+    // The open ends face the terrace walkway at each fort.
+    cabin.rotation.y = cabinYaw;
     root.add(cabin);
-    cabin.add(beams([
+    const frame = [
       new BoxGeometry(2.2, 0.15, 2.2).translate(0, -0.075, 0),
       new BoxGeometry(2.32, 0.16, 2.32).translate(0, 2.55, 0),
-    ], steel));
+    ];
     const uprights: BoxGeometry[] = [];
+    for (const side of [-1, 1]) {
+      frame.push(new BoxGeometry(.055, .22, 2).translate(side, .14, 0));
+      frame.push(new BoxGeometry(.045, .045, 2).translate(side, .53, 0));
+      for (const zOffset of [-.5, 0, .5]) {
+        frame.push(new BoxGeometry(.035, .78, .035).translate(side, .63, zOffset));
+      }
+      uprights.push(new BoxGeometry(.07, .055, 2.06).translate(side, 1.03, 0));
+    }
+    cabin.add(beams(frame, steel));
     const guides: BoxGeometry[] = [];
     for (const dx of [-1, 1]) for (const dz of [-1, 1]) {
       uprights.push(new BoxGeometry(.075, 2.5, .075).translate(dx, 1.25, dz));

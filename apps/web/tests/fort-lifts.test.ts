@@ -1,4 +1,4 @@
-import { Box3, Group, Mesh } from 'three';
+import { Box3, Group, Mesh, Raycaster, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { createPhysicsWorld, initRapier } from '../src/physics/world';
 import { createPlayerController } from '../src/player/controller';
@@ -17,6 +17,19 @@ it('carries the player and cabin together while the guide rails stay fixed', asy
     const fixed = new Box3().setFromObject(shaft);
     const floor = cabin.position.y;
     expect(cabin.children).toHaveLength(2);
+    lifts.root.updateMatrixWorld(true);
+    const cars = lifts.root.children.filter(node => node instanceof Group);
+    const exits = [new Vector3(1, 0, 0), new Vector3(0, 0, 1)];
+    for (const [i, car] of cars.entries()) {
+      const chest = car.position.clone().add(new Vector3(0, 1.03, 0));
+      const exit = exits[i];
+      const ray = new Raycaster(chest, exit, 0, 1.3);
+      expect(ray.intersectObject(car)).toHaveLength(0);
+      ray.ray.direction.negate();
+      expect(ray.intersectObject(car)).toHaveLength(0);
+      ray.ray.direction.set(exit.z, 0, exit.x);
+      expect(ray.intersectObject(car).length).toBeGreaterThan(0);
+    }
     expect(lifts.prompt()).toContain('up');
     lifts.update(0, true);
     for (let i = 0; i < 400; i++) lifts.update(1 / 60, false);
