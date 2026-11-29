@@ -71,6 +71,8 @@ function collectCollision(proxy: Object3D, surfaces: Surface[]): void {
 /** River UVs are measured in metres downstream, including bends and covered passages. */
 function animateFlow(material: MeshStandardMaterial, clock: { value: number }): void {
   material.depthWrite = false;
+  material.color.setRGB(0.035, 0.10, 0.092);
+  material.roughness = 0.23;
   extendMaterial(material, {
     key: 'ribeira-current', uniforms: { uRiverSeconds: clock },
     edit(shader) {
@@ -78,12 +80,22 @@ function animateFlow(material: MeshStandardMaterial, clock: { value: number }): 
       shader.vertexShader = insertAfter(shader.vertexShader, 'begin_vertex', 'riverUV = uv;');
       shader.fragmentShader = insertAfter(shader.fragmentShader, 'common',
         'varying vec2 riverUV; uniform float uRiverSeconds;');
-      shader.fragmentShader = insertAfter(shader.fragmentShader, 'color_fragment', `
-        float along = riverUV.y - uRiverSeconds * 1.25;
-        float crest = sin(along * 3.8 + 1.2 * sin(riverUV.x * 3.0 + along * 0.8));
-        float streak = smoothstep(0.81, 1.0, crest) * smoothstep(0.1, 0.95,
-          sin(riverUV.x * 5.1 - along * 0.83));
-        diffuseColor.rgb += vec3(0.13, 0.20, 0.18) * streak;
+      shader.fragmentShader = insertAfter(shader.fragmentShader, 'normal_fragment_maps', `
+        // Bank-aligned metre coordinates carry each ripple through bends. Fade frequencies
+        // smaller than a few pixels before they can sparkle in distant street views.
+        float downstream = riverUV.y - uRiverSeconds * 0.82;
+        float crossFlow = riverUV.x + 0.22 * sin(downstream * 0.93 + riverUV.x);
+        vec2 phase = vec2(10.4 * downstream + 2.7 * crossFlow,
+                          19.1 * downstream - 5.8 * crossFlow + uRiverSeconds * 1.6);
+        vec2 resolved = 1.0 - smoothstep(vec2(0.45), vec2(2.5), fwidth(phase));
+        vec2 slope = cos(phase) * resolved * vec2(0.009, 0.003);
+        vec3 acrossX = cross(dFdy(-vViewPosition), normal);
+        vec3 acrossY = cross(normal, dFdx(-vViewPosition));
+        float determinant = dot(dFdx(-vViewPosition), acrossX);
+        vec3 gradient = acrossX * dot(slope, dFdx(phase)) + acrossY * dot(slope, dFdy(phase));
+        normal = normalize(normal - sign(determinant) * gradient / max(abs(determinant), 1e-7));
+        float grazing = 1.0 - abs(dot(normal, normalize(vViewPosition)));
+        diffuseColor.a *= 0.70 + 0.28 * grazing * grazing;
       `);
     },
   });

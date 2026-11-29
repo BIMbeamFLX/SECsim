@@ -547,3 +547,15 @@ now tests the root position against the same paired banks used to cut the terrai
 A relocation also checks the polygon on bends, allowing dry land beside diagonal
 channel sections. A fresh production build cleared the foliage in the same camera.
 [Riverbed detail, before on the left](riverbed-vegetation.jpg).
+
+## Light on the river surface
+
+The current now changes the surface normals along the mapped banks. Afternoon light
+catches the crests, while the gravel remains visible through the shallows. Ripples
+fade as they become too small to resolve. The comparison uses the same camera and
+game time in each pair. [Channel and river mouth, before on the left](river-surface.jpg).
+
+Two warmed, fixed-camera samples in Chrome on an RTX 4080 Laptop GPU at native
+1920 × 1080 High each averaged 37.1 FPS over 12 seconds. The 95th-percentile frame
+interval was 35.1 ms in the channel and 76.1 ms at the mouth. These measurements
+cover the whole scene. They do not isolate the shader's cost.
