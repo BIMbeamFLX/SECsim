@@ -375,6 +375,17 @@ describe('road surfaces', () => {
   const drape = createDrapeGrid(hills, 1);
   const all = whole(drape.nx, drape.nz);
 
+  it('matches full-resolution paving in a coastal tile of a coarse road grid', () => {
+    const plans = planRoads([road('residential', [[-100, -35], [100, 50]])], hillAt);
+    const coarse = createDrapeGrid(hills, 2);
+    const local = createDrapeGrid(hills, 1, { col0: 10, row0: 10, cols: 20, rows: 20 });
+    const actual = buildTileSurfaces(plans, [0], coarse, { c0: 5, c1: 15, r0: 5, r1: 15 }, hillAt, local);
+    const reference = buildTileSurfaces(plans, [0], drape, { c0: 10, c1: 30, r0: 10, r1: 30 }, hillAt);
+    expect(actual.asphalt!.indices.length).toBeGreaterThan(0);
+    expect(actual.asphalt).toEqual(reference.asphalt);
+    expect(actual.calcada).toEqual(reference.calcada);
+  });
+
   it('lays ribbons into the terrain with a small lift and the full width', () => {
     const plans = planRoads([road('residential', [[-100, -60], [90, 70]], { width_m: 6 })], hillAt);
     const surfaces = buildTileSurfaces(plans, [0], drape, all, hillAt);

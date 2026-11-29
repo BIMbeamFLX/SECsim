@@ -197,3 +197,9 @@ The full dusk walk reached all ten waypoints, reporting 2,781 frames at 67.4 FPS
 At the east end of the café frontage (1676.4, 1106.1), four city-wide instance batches were still submitting 9,432 triangles of basalt props in the view towards the stairs. District bounds now exclude offscreen instances, and visible districts still share one draw per material/shape batch. At the same camera position the four draws disappeared. From the harbour, turning the camera from town to open sea reduced the six instance counts from [223, 45, 42, 17, 133, 133] to zero. Turning back restored all six counts.
 
 The full 1080p Intel UHD Auto dusk walk reached the bathing platform, averaging 66.0 FPS with a 16.8 ms p95 and a 75 ms maximum. The approach segment averaged 60.8 FPS (58.7 in the preceding full walk). Separate short approach runs varied between 60.6 and 62.6 FPS before and after, so these runs establish a submission reduction rather than a consistent frame-rate gain. No page or shader errors were reported.
+
+## Barreirinha carriageway
+
+On the low tier the waterfront terrain kept its original 8 m height samples, while the road followed a 16 m grid. The paved ground cut through the carriageway in triangular patches. Road tiles at the waterline and beaches now use the same sampling as their terrain. A local fine grid is allocated when building the road tile. Bridge deck ownership still uses the original tile index. [Fixed-camera daytime comparison, earlier on the left](barreirinha-carriageway.jpg).
+
+The dusk walk from the fort reached all ten waypoints and finished on the bathing platform. A separate 5.2-second walk along the repaired frontage on the final build covered 20.6 m, averaging 62.5 FPS at 1080p on Intel UHD Auto (p95 20.7 ms). No page or shader errors were reported.

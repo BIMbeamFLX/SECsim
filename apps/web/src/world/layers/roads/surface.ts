@@ -124,7 +124,10 @@ export function buildTileSurfaces(
   drape: DrapeGrid,
   range: CellRange,
   groundAt: GroundAt,
+  tileGround?: DrapeGrid,
 ): TileSurfaces {
+  const groundGrid = tileGround ?? drape;
+  const groundRange = tileGround ? { c0: 0, c1: tileGround.nx - 1, r0: 0, r1: tileGround.nz - 1 } : range;
   const accs = new Map<SurfaceId, Accumulator>();
   const minX = drape.xs[range.c0];
   const maxX = drape.xs[Math.min(range.c1, drape.nx - 1)];
@@ -170,9 +173,9 @@ export function buildTileSurfaces(
     for (let k = 0; k < count; k += 1) {
       const x = points[k * 2];
       const z = points[k * 2 + 1];
-      const ground = drapeHeight(drape, x, z);
+      const ground = drapeHeight(groundGrid, x, z);
       if (ground > seaY) above = true;
-      drapeNormal(drape, x, z, normal);
+      drapeNormal(groundGrid, x, z, normal);
       pushVertex(x, ground + frame.lift, z, normal[0], normal[1], normal[2]);
     }
     if (!above) {
@@ -283,7 +286,7 @@ export function buildTileSurfaces(
       setFrame(plan, item.segment);
       emitUncovered(item.shape, index, (points, count) => {
         for (let k = 0; k < count * 2; k += 1) piece[k] = points[k];
-        clipToTerrain(drape, piece, count, range, sink);
+        clipToTerrain(groundGrid, piece, count, groundRange, sink);
       });
     }
   }

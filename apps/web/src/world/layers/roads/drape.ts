@@ -4,6 +4,7 @@
  * No three dependency; everything here is a pure function of its arguments.
  */
 import type { HeightGrid } from '../../heightfield';
+import type { TileRect } from '../../mesh/terrain';
 
 /** The node grid the terrain mesh is rendered with (every stride-th node plus the last one). */
 export interface DrapeGrid {
@@ -42,9 +43,10 @@ function strideIndices(count: number, stride: number): number[] {
 }
 
 /** Build the drape grid for a terrain stride; node normals match buildTerrainArrays. */
-export function createDrapeGrid(grid: HeightGrid, stride = 1): DrapeGrid {
-  const cols = strideIndices(grid.cols, Math.max(1, Math.round(stride)));
-  const rows = strideIndices(grid.rows, Math.max(1, Math.round(stride)));
+export function createDrapeGrid(grid: HeightGrid, stride = 1, rect?: TileRect): DrapeGrid {
+  const step = Math.max(1, Math.round(stride));
+  const cols = rect ? strideIndices(rect.cols + 1, step).map(c => c + rect.col0) : strideIndices(grid.cols, step);
+  const rows = rect ? strideIndices(rect.rows + 1, step).map(r => r + rect.row0) : strideIndices(grid.rows, step);
   const nx = cols.length;
   const nz = rows.length;
   const xs = new Float64Array(nx);
@@ -74,7 +76,6 @@ export function createDrapeGrid(grid: HeightGrid, stride = 1): DrapeGrid {
       normals[o * 3 + 2] = -dhdz / length;
     }
   }
-  const step = Math.max(1, Math.round(stride));
   return {
     nx,
     nz,

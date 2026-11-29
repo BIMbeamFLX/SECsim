@@ -17,6 +17,7 @@ import type { Layer, WorldContext } from '../context';
 import { createFootprintIndex } from '../footprints';
 import { worldZones } from '../zones';
 import { geometryFromArrays } from '../mesh/geometry';
+import type { TileRect } from '../mesh/terrain';
 import { MeshBuilder } from './roads/builder';
 import { createDrapeGrid, type DrapeGrid } from './roads/drape';
 import {
@@ -32,6 +33,8 @@ import { buildStairRamp, buildSteps, createStairBlocker } from './roads/steps';
 import { SURFACES, type SurfaceId } from './roads/style';
 import { buildTileSurfaces, type SurfaceArrays, type TileSurfaces } from './roads/surface';
 import { indexTiles, type RoadTile } from './roads/tiles';
+import { BAY_TILE_CELLS } from './terrain/lod';
+import { beachTileKeys, terrainTileStride } from './terrain/sampling';
 import {
   buildWalls,
   createWallBlocker,
@@ -70,6 +73,7 @@ export const MID_ERROR_M = 0.12;
 
 interface TileState {
   tile: RoadTile;
+  shoreRect?: TileRect;
   chunk: Chunk;
   near: Group;
   mid: Group;
@@ -258,7 +262,8 @@ export function createRoadsLayer(): Layer {
   function buildTile(state: TileState, ctx: WorldContext): void {
     if (!drape || !materials) return;
     const { tile } = state;
-    const surfaces = buildTileSurfaces(plans, tile.members, drape, tile.range, ctx.heightAt);
+    const shoreGrid = state.shoreRect ? createDrapeGrid(ctx.grid, 1, state.shoreRect) : undefined;
+    const surfaces = buildTileSurfaces(plans, tile.members, drape, tile.range, ctx.heightAt, shoreGrid);
     const geometries = tileGeometries(surfaces);
     for (const surface of SURFACES) {
       const geometry = geometries.near[surface];
@@ -387,11 +392,30 @@ export function createRoadsLayer(): Layer {
       const tiles = new ChunkGroup({ name: 'roads-tiles', cullMarginM: 4 });
       chunks = tiles;
       root.add(tiles.object);
-      const tileCells = Math.max(1, Math.round(CONFIG.world.chunkSizeM / grid.stepX));
+      const stride = settings.terrainStride;
+      const beaches = beachTileKeys(ctx.grid);
+      const tileCells = stride > 1 ? BAY_TILE_CELLS / stride
+        : Math.max(1, Math.round(CONFIG.world.chunkSizeM / grid.stepX));
       states = indexTiles(plans, grid, tileCells).map((tile) => {
         const near = new Group();
         const mid = new Group();
         const { range } = tile;
+        let shoreRect: TileRect | undefined;
+        if (stride > 1) {
+          const col0 = range.c0 * stride, row0 = range.r0 * stride;
+          const rect = { col0, row0, cols: Math.min(range.c1 * stride, ctx.grid.cols - 1) - col0,
+            rows: Math.min(range.r1 * stride, ctx.grid.rows - 1) - row0 };
+          if (terrainTileStride(ctx.grid, rect, stride, beaches.has(tile.key)) === 1) {
+            shoreRect = rect;
+            for (let row = row0; row <= row0 + rect.rows; row++) {
+              for (let col = col0; col <= col0 + rect.cols; col++) {
+                const y = ctx.grid.heights[row * ctx.grid.cols + col];
+                tile.minY = Math.min(tile.minY, y);
+                tile.maxY = Math.max(tile.maxY, y);
+              }
+            }
+          }
+        }
         const bounds = new Box3(
           new Vector3(grid.xs[range.c0], tile.minY - 3, grid.zs[range.r0]),
           new Vector3(grid.xs[range.c1], tile.maxY + 3, grid.zs[range.r1]),
@@ -404,7 +428,7 @@ export function createRoadsLayer(): Layer {
           ],
           { bounds },
         );
-        return { tile, chunk, near, mid, built: false, lastSeen: 0 };
+        return { tile, shoreRect, chunk, near, mid, built: false, lastSeen: 0 };
       });
 
       const far = FAR_RIBBONS[ctx.quality];
