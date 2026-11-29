@@ -40,7 +40,7 @@ export interface LogRow {
   stamp: How;
   /** True for the Demo Day of a week a cheat ended. */
   parrot: boolean;
-  /** What the quest taught, where the code has a sentence. */
+  /** What the quest taught, where the code has a sentence and the player played it. */
   understand: string | null;
   /** The line of who did it for the player, where the quest's shortcut really ran. */
   shortcut: string | null;
@@ -115,7 +115,8 @@ export function logbookModel(
         line: chipText(quest),
         stamp: how,
         parrot: isDemoDay(quest) && state.cheated.includes(quest.week),
-        understand: quest.understand ?? null,
+        // A heard or cheated week taught nothing, and its result line would give the game away.
+        understand: how === 'played' ? (quest.understand ?? null) : null,
         shortcut: byShortcut(state, quest) ? (quest.shortcut?.line ?? null) : null,
       };
     });

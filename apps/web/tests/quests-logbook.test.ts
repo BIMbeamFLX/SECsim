@@ -183,6 +183,16 @@ describe('the log', () => {
     expect(log.find((row) => row.id === 'demo-w3')?.understand).toBe(MISSIONS[2].result);
     expect(log.find((row) => row.id === 'demo-w1')?.understand).toBeNull();
     expect(log.find((row) => row.id === 'sunday')?.understand).toBeNull();
+    // A week that was only heard (a cheat) logs no lesson: stamp and parrot alone.
+    const cheated = model(cheatJumpToWeek(logOf('free-time', 1), 4)).log;
+    for (const id of ['demo-w2', 'demo-w3']) {
+      expect(cheated.find((row) => row.id === id)).toMatchObject({
+        stamp: 'heard',
+        parrot: true,
+        understand: null,
+      });
+    }
+    expect(JSON.stringify(cheated)).not.toContain(MISSIONS[2].result);
   });
 
   it('adds the line of who did it only where the shortcut really ran', () => {
