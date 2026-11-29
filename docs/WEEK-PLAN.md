@@ -332,7 +332,7 @@ Rounds of about a day each; all [P]. The order follows what unblocks the most an
 7. **Cameos.** Ask each person first, or ship and remove on request? Is Jack Doorsey in (a tech tycoon, C:130)? May a figure get an invented act or gag (seven bounces, sats for holding the door, the pixelated figure, the laser-eye beacon, the life-jacket tutorial), or only signs and their own sourced lines? Faces or name plates?
 8. **Party missions.** The screenplay makes the poncha a mandatory Monday mission of W2; this plan makes it a side offer on Friday night. Main chain with a sober route that also completes it, or a pure side offer? Are the three loops right (never seal drunk, slow rally, paper is paper)? Who offers weed and LSD: an invented crew figure? Is an age mark of 16+ fine?
 9. **Small rulings, in or out:** euro figures after W1 as display gags only, every purchase in sats (C:69); later weeks as "???" in the log; the key ring and a note from R. every Friday; Pablo's built "Not you. Yet."; the phone thrown into the harbour and its replacement, the bank's name "FIAT LUX", the jet ski, the screenplay's extra endings, the place of the dark-history sentence, "History of Maps" after the roast in W2.
-10. **The 600 avatars, asked plainly.** The phone's portrait picker offers 30 avatars from 600.wtf and six of them sit as figures in the cowork (`docs/CHAPTER-ASSETS.md:27`, `:35`). Are they all characters you invented, or does any of them stand for a real person? A real person would have to say yes first (C:99).
+Answered on 2026-11-29 and no longer open: the 30 avatars from 600.wtf stay in the game with their nyms visible (Felix: "Namen bleiben"; recorded in `CLAUDE.md` on branch `fix/review-quick-fixes`).
 
 ## Appendix: cut and parked
 
