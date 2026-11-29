@@ -2,6 +2,7 @@ import {
   BoxGeometry,
   BufferGeometry,
   Color,
+  DoubleSide,
   Float32BufferAttribute,
   Group,
   InstancedMesh,
@@ -268,31 +269,35 @@ export function scree(world: Group, id: ReliefId, seed: number, basalt: MeshStan
     if (Math.abs(x) < 3.2) continue;
     const size = 0.11 + random() * 0.34;
     for (let blade = 0; blade < 12; blade++) {
-      const dx = x + (random() - 0.5) * size,
-        dz = z + (random() - 0.5) * size,
+      const angle = ((blade + random()) * Math.PI) / 6 + z,
+        radial = Math.sqrt(random()),
+        cos = Math.cos(angle), sin = Math.sin(angle);
+      const dx = x + cos * radial * size * 0.19,
+        dz = z + sin * radial * size * 0.19,
         y = surface(id, dx, dz);
-      const h = size * (0.47 + random()),
-        w = 0.025 + random() * 0.034;
+      const h = size * (0.7 + random() * 0.65 - 0.35 * radial),
+        w = size * (0.022 + random() * 0.032),
+        spread = size * (0.12 + 0.67 * radial);
       blades.push(
-        dx - w,
+        dx - sin * w,
         y - 0.025,
-        dz,
-        dx + w,
+        dz + cos * w,
+        dx + sin * w,
         y - 0.025,
-        dz,
-        dx + 0.06 + h * 0.37,
+        dz - cos * w,
+        dx + cos * spread + h * 0.22,
         y + h,
-        dz - 0.06,
+        dz + sin * spread,
       );
-      shade.setHex(random() > 0.5 ? 0x837b54 : 0x736a4d);
-      for (let v = 0; v < 3; v++) leafColors.push(shade.r, shade.g, shade.b);
+      shade.setHex(random() > 0.5 ? 0xab9962 : 0x958f59);
+      for (const light of [0.33, 0.33, 1]) leafColors.push(shade.r * light, shade.g * light, shade.b * light);
     }
   }
   const leaves = new BufferGeometry();
   leaves.setAttribute('position', new Float32BufferAttribute(blades, 3));
   leaves.setAttribute('color', new Float32BufferAttribute(leafColors, 3));
   leaves.computeVertexNormals();
-  world.add(new Mesh(leaves, new MeshStandardMaterial({ vertexColors: true })));
+  world.add(new Mesh(leaves, new MeshStandardMaterial({ vertexColors: true, side: DoubleSide })));
 }
 
 /** Oriented roof masses measured from the OSM footprints used in the main bay. */

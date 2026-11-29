@@ -1188,3 +1188,9 @@ At High on a 1920 × 1080 desktop with the expedition canvas at 1032 × 626, the
 Arieiro, Ruivo and the ridge use the ground material on loose basalt. The chips have a sloping toe and a steeper fracture face. The UVs are in metres so one stone can show several grains while a pebble shows a fraction of one. The terrain and scree share the texture, shader and material lifetime.
 
 Played the W6 ridge approach and deployed the field mast in Chrome on High. The 1032 × 626 expedition averaged 143 FPS across 926 frame intervals, p95 7.1 ms. The deployed scene still submitted 19 draws and 84,504 triangles. [Detail crops from the same group of rocks, original on the left](arieiro-basalt-comparison.jpg).
+
+## Grass along the alpine approach
+
+The three summit sites now fan twelve blades from each root crown. Outer leaves lean farther towards the ground and each blade shades from a dark base to a straw-coloured tip. Both faces are visible from the winding path. Seeded clump positions and triangle counts match the previous build.
+
+[Matched detail from beside the W6 mast, original on the left](arieiro-trail-grass.jpg). Walking the approach and raising the mast in Chrome on High averaged 143.2 FPS at 1032 × 626 over 925 frame intervals, with p95 at 7.1 ms. The deployed view submitted 19 draws and 84,504 triangles. No shader or page errors were reported.
