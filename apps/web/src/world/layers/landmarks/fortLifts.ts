@@ -1,4 +1,5 @@
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PhysicsWorld } from '../../../physics/world';
 import type { PlayerController } from '../../../player/controller';
 
@@ -10,23 +11,30 @@ export function createFortLifts(physics: PhysicsWorld, player: PlayerController,
   root.name = 'fort-lifts';
   const steel = new MeshStandardMaterial({ color: 0x464344, roughness: 0.78 });
   const brass = new MeshStandardMaterial({ color: 0xb48e52, roughness: 0.68 });
-  function beam(parent: Group, x: number, y: number, z: number, w: number, h: number, d: number,
-    material = steel): void {
-    const mesh = new Mesh(new BoxGeometry(w, h, d), material);
-    mesh.position.set(x, y, z);
-    parent.add(mesh);
+  function beams(boxes: BoxGeometry[], material: MeshStandardMaterial): Mesh {
+    const geometry = mergeGeometries(boxes)!;
+    for (const box of boxes) box.dispose();
+    return new Mesh(geometry, material);
   }
   const cars = SITES.map(([x, z, top]) => {
     const base = physics.groundBelow(x, z, ground(x, z) + 1) + 0.08;
     const cabin = new Group();
     cabin.position.set(x, base, z);
     root.add(cabin);
-    beam(cabin, 0, -0.075, 0, 2.2, 0.15, 2.2);
-    beam(cabin, 0, 2.55, 0, 2.32, 0.16, 2.32);
+    cabin.add(beams([
+      new BoxGeometry(2.2, 0.15, 2.2).translate(0, -0.075, 0),
+      new BoxGeometry(2.32, 0.16, 2.32).translate(0, 2.55, 0),
+    ], steel));
+    const uprights: BoxGeometry[] = [];
+    const guides: BoxGeometry[] = [];
     for (const dx of [-1, 1]) for (const dz of [-1, 1]) {
-      beam(cabin, dx, 1.25, dz, 0.075, 2.5, 0.075, brass);
-      beam(root, x+dx*1.23, (base+top+3)/2, z+dz*1.23, .12, top-base+3, .12);
+      uprights.push(new BoxGeometry(.075, 2.5, .075).translate(dx, 1.25, dz));
+      guides.push(new BoxGeometry(.12, top-base+3, .12).translate(dx*1.23, 0, dz*1.23));
     }
+    cabin.add(beams(uprights, brass));
+    const shaft = beams(guides, steel);
+    shaft.position.set(x, (base+top+3)/2, z);
+    root.add(shaft);
     // The lower landing stays in place even while the cab serves the other floor.
     const lower = physics.addWalkable(physics.rapier.ColliderDesc.cuboid(1.14,.05,1.14)
       .setTranslation(x,base-.05,z));
