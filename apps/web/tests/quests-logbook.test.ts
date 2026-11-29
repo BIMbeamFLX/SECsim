@@ -13,7 +13,7 @@ import {
   EMPTY_LOG,
   finishStep,
 } from '../src/quests/log';
-import { chipText, logbookModel, whereText } from '../src/quests/logbook';
+import { annexPrompt, chipText, logbookModel, whereText } from '../src/quests/logbook';
 import { LOGBOOK } from '../src/quests/logbook.data';
 import { migrate } from '../src/quests/migrate';
 import { QUESTS } from '../src/quests/quests.data';
@@ -324,5 +324,17 @@ describe('words at the venue', () => {
       readFileSync(new URL(file, import.meta.url), 'utf8'),
     );
     for (const source of sources) expect(source).not.toMatch(/weekly mission|Back to mission/);
+  });
+
+  it('says the Demo Day words at the annex once the lock-in is solved', () => {
+    const lockin = 'E · Lock-in: your demo';
+    const solved = migrate('free-time', 0);
+    const before = migrate('lock-in', 0);
+    if (!solved || !before) throw new Error('no log');
+    expect(annexPrompt(lockin, solved)).toBe(LOGBOOK.venuePrompt);
+    expect(annexPrompt(lockin, before)).toBe(lockin);
+    expect(annexPrompt(null, solved)).toBeNull();
+    const game = readFileSync(new URL('../src/game.ts', import.meta.url), 'utf8');
+    expect(game).toContain('annexPrompt(lockin.prompt(), questStore.state) ??');
   });
 });

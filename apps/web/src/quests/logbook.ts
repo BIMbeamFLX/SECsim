@@ -155,3 +155,11 @@ export function logbookModel(
 
   return { week: now, chain, log, weeks };
 }
+
+/**
+ * The lock-in's E prompt: once the week 1 Demo Day is the current step, the solved room is the
+ * demo, so the annex says the Demo Day words of every other venue (LOGBOOK.venuePrompt).
+ */
+export function annexPrompt(prompt: string | null, state: QuestState): string | null {
+  return prompt !== null && cursor(state)?.quest.id === 'demo-w1' ? LOGBOOK.venuePrompt : prompt;
+}

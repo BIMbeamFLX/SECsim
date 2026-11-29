@@ -90,6 +90,7 @@ import { createWallet, type WalletDebugApi } from './wallet'; // wallet hook
 import { createMissionProgress, VENUES } from './missions/progress';
 import { createQuests, createQuestStore, type QuestsDebugApi } from './quests';
 import { firstLightHeld, gameOpen } from './quests/gates';
+import { annexPrompt } from './quests/logbook';
 import { LOGBOOK } from './quests/logbook.data';
 import { BANK_PHOTO, CITY_APPROACHES, hasCityStory } from './world/layers/props/cityStory';
 import { mountWorkshopCohort } from './missions/workshopCohort';
@@ -1696,7 +1697,7 @@ export async function createGame(
       prompt: wallet.active || flat.active ? null : joinHints( // flat hook
         // mesh hook: last, so it never takes the line from the scooter or the story.
         (story.scripted() ? null : outings.prompt ?? minigames.prompt()) ?? // flow hook
-          lockin.prompt() ??
+          annexPrompt(lockin.prompt(), questStore.state) ?? // quest hook: Demo Day words
           talks.prompt() ?? // talks hook
           bench.prompt() ?? // bench hook
           story.usePrompt() ?? // flat hook: "E: go to bed" before "E: ride"
