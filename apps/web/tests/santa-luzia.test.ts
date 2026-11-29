@@ -52,6 +52,12 @@ it('keeps a walkable bridge and a separate streambed at both mapped crossings', 
     const grid = makeGrid(601, 501, 8, 8, (_x, z) => 27.67 - .035 * (z-784));
     const reach = await loadSantaLuzia({ roads }, grid, './');
     expect(reach).toBeTruthy();
+    const bankMaterials = new Set<string>();
+    gltf.scene.traverseVisible(node => {
+      if (node instanceof Mesh) bankMaterials.add(node.material.name);
+    });
+    expect(bankMaterials.has('Passeio')).toBe(false);
+    expect(bankMaterials.has('Laje de coroamento')).toBe(true);
     // Sightlines through the two exposed gravel steps at Praça da Autonomia.
     const camera = new PerspectiveCamera(62, 16 / 9, 0.1, 10000);
     camera.position.set(923, 28, 1093);

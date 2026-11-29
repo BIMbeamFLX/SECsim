@@ -186,6 +186,10 @@ export async function loadSantaLuzia(data: Pick<WorldData, 'roads'>, grid: Heigh
   const routes = network.scene.children.find(o => o.userData.channels)?.userData;
   if (!survey || !routes) throw new Error('Missing Funchal river survey');
   core.position.fromArray(survey.world_origin_x_y_z);
+  // The mapped streets on both banks supply the paving at road grade.
+  core.traverse(node => {
+    if (node instanceof Mesh && node.material.name === 'Passeio') node.visible = false;
+  });
   root.add(core, network.scene);
   root.updateMatrixWorld(true);
   const proxy = core.getObjectByName('COL_channel');

@@ -653,3 +653,24 @@ isolate an FPS gain from the contact change.
 | Promenade, 19:00 | 56.1 / 27.8 | 106.7 / 13.9 | 139 m |
 
 [End of each ride on the updated build](scooter-rides.jpg).
+
+## Santa Luzia bank and city-centre ride
+
+The original centre ride ended among café tables. The revised route follows Rua
+5 de Outubro. It checks the scooter centre against the mapped carriageway at
+both endpoints and throughout the ride. The 120 m run stayed at least 1.87 m
+inside the mapped road edge at the sampled positions.
+
+[Compare the ride endpoints](centre-ride-route.jpg).
+
+On the original river model, a pale bank strip crossed the street's painted
+edge. Both banks already have paving from the road renderer. The game now
+omits the duplicate strip. The same-camera comparison shows the asphalt edge,
+masonry cap and channel after the change.
+
+[Compare the bank from the production game](santa-luzia-bank-road.jpg).
+
+Before the visual fix, a native 1920 × 1080 High run on the RTX 4080 Laptop
+averaged 86.5 FPS in the centre (p95 frame interval 20.8 ms) and 49.8 FPS on
+the afternoon promenade (34.8 ms). These route measurements do not establish
+a performance change from hiding the strip.

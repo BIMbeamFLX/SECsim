@@ -8,6 +8,7 @@ import argparse
 import json
 import math
 import sys
+from itertools import pairwise
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -15,7 +16,7 @@ from playwright.sync_api import sync_playwright
 # Authored road coordinates, vehicle heading (radians), and local hour.
 RIDES = (
     ("promenade", 485.67, 1138.24, -1.445, 17),
-    ("centre", 624.61, 952.96, 2.0677, 13),
+    ("centre", 658.95, 734.94, 0.6204, 13),  # Rua 5 de Outubro, towards the waterfront.
     ("arriaga", 377, 1041, 2.03, 17),
     ("evening", 485.67, 1138.24, -1.445, 19),
 )
@@ -32,19 +33,27 @@ PLACE = """([x, z, heading, hour]) => {
   game.setView({yaw: heading + Math.PI, pitch: .20, distance: 7});
 }"""
 
-SAMPLE = """async () => {
+SAMPLE = """async (trackRoad) => {
   const game = window.__secsim;
   const start = game.scooter.getState();
   if (!start.mounted || document.hidden) throw Error('Expected a visible, mounted ride');
   const times = [];
+  const trace = [];
   let previous = await new Promise(requestAnimationFrame);
   const since = previous;
+  let lastSample = since;
+  if (trackRoad) trace.push([start.x, start.z]);
   game.scooter.drive({throttle: .85});
   try {
     await new Promise(done => {
       function record(now) {
         times.push(now - previous);
         previous = now;
+        if (trackRoad && now - lastSample >= 200) {
+          const p = game.scooter.getState();
+          trace.push([p.x, p.z]);
+          lastSample = now;
+        }
         if (now - since >= 12000) done();
         else requestAnimationFrame(record);
       }
@@ -54,9 +63,28 @@ SAMPLE = """async () => {
     game.scooter.drive(null);
   }
   const end = game.scooter.getState(), scene = game.getState();
-  return {times, travelM: Math.hypot(start.x - end.x, start.z - end.z),
+  if (trackRoad) trace.push([end.x, end.z]);
+  return {times, trace, travelM: Math.hypot(start.x - end.x, start.z - end.z),
           drawCalls: scene.drawCalls, triangles: scene.triangles, render: scene.render};
 }"""
+
+
+def road_clearance(trace: list[list[float]], roads: list[dict]) -> float:
+    """Return the smallest sampled clearance inside the mapped carriageway in metres."""
+    segments = [
+        (a, b, road["width_m"] / 2) for road in roads for a, b in pairwise(road["points"]) if a != b
+    ]
+    if not segments:
+        raise ValueError("Missing city-centre carriageway in world/roads.json")
+    minimum = math.inf
+    for x, z in trace:
+        clearance = -math.inf
+        for (ax, az), (bx, bz), radius in segments:
+            dx, dz = bx - ax, bz - az
+            t = max(0, min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)))
+            clearance = max(clearance, radius - math.hypot(x - ax - t * dx, z - az - t * dz))
+        minimum = min(minimum, clearance)
+    return minimum
 
 
 def main() -> None:
@@ -91,18 +119,32 @@ def main() -> None:
             wait_until="domcontentloaded",
         )
         page.wait_for_function("!!window.__secsim?.scooter", timeout=120000)
+        roads = page.request.get(f"{args.url.rstrip('/')}/world/roads.json").json()["roads"]
+        centre_road = [
+            r for r in roads if r.get("name") == "Rua 5 de Outubro" and r["kind"] == "secondary"
+        ]
         report = {}
         for name, x, z, heading, hour in RIDES:
             # A pedestrian or car may block a launch. Only score a moving ride.
+            centre = name == "centre"
             for attempt in range(1, 3):
                 page.evaluate(PLACE, [x, z, heading, hour])
                 page.wait_for_timeout(4000)
-                result = page.evaluate(SAMPLE)
+                result = page.evaluate(SAMPLE, centre)
+                trace = result.pop("trace")
                 result["attempts"] = attempt
+                if centre:
+                    clearance = road_clearance(trace, centre_road)
+                    result["minRoadClearanceM"] = round(clearance, 2)
+                    if clearance < 0:
+                        continue
                 if result["travelM"] >= 4:
                     break
             else:
-                raise RuntimeError(f"{name}: scooter did not travel through the scene")
+                detail = f"{result['travelM']:.1f} m travelled"
+                if centre:
+                    detail += f", {result['minRoadClearanceM']} m road clearance"
+                raise RuntimeError(f"{name}: no valid ride after {attempt} attempts ({detail})")
             times = sorted(result.pop("times"))
             report[name] = dict(
                 result,
