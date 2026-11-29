@@ -674,3 +674,18 @@ Before the visual fix, a native 1920 × 1080 High run on the RTX 4080 Laptop
 averaged 86.5 FPS in the centre (p95 frame interval 20.8 ms) and 49.8 FPS on
 the afternoon promenade (34.8 ms). These route measurements do not establish
 a performance change from hiding the strip.
+
+## Promenade grass at riding distance
+
+Grass beyond 12 m uses seven triangular blades per tuft. Wider roots compensate
+for the tapered silhouette. Close grass retains its curved blades. At the same
+promenade position the production renderer drew 1,049 distant tufts on both
+builds, using 7,343 triangles after the change and 22,029 before it.
+
+One 125 m afternoon ride on the revised build averaged 140.5 FPS, with a 7.1 ms
+p95 frame interval at native 1920 × 1080 High on the RTX 4080 Laptop. The
+fixed-view triangle counts isolate the grass change. The single ride does not
+establish a repeatable frame-rate gain. The garden screenshot shows a separate
+placement issue where some tufts extend into the paving near the lawn edge.
+
+[Ground cover by the promenade in the production build](promenade-grass.jpg).

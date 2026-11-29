@@ -616,7 +616,7 @@ describe('ground cover meshes', () => {
     const near = buildTuftGeometry(18);
     const far = buildTuftGeometry(7);
     expect(triangles(near)).toBe(18 * 3);
-    expect(triangles(far)).toBe(7 * 3);
+    expect(triangles(far)).toBe(7);
     expect(triangles(buildFlowerGeometry())).toBe(8);
     const position = near.getAttribute('position');
     const wind = near.getAttribute('aWind');

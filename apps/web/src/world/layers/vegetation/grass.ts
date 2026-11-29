@@ -33,7 +33,9 @@ export function buildTuftGeometry(blades = 12, seed = 'vegetation:tuft'): Buffer
   const rect = tileRect(Tile.Solid, 0.3);
   const u = (rect[0] + rect[2]) / 2;
   const v = (rect[1] + rect[3]) / 2;
-  const wide = blades < 10 ? 2.2 : 1;
+  const distant = blades < 10;
+  // A single triangle needs a broader base to cover the area of a bent blade.
+  const wide = distant ? 3.1 : 1;
   for (let i = 0; i < blades; i += 1) {
     const azimuth = (i / blades) * Math.PI * 2 + rng.range(-0.4, 0.4);
     const out: V3 = [Math.cos(azimuth), 0, Math.sin(azimuth)];
@@ -44,7 +46,6 @@ export function buildTuftGeometry(blades = 12, seed = 'vegetation:tuft'): Buffer
     const start = rng.range(0.0, 0.13);
     const width = rng.range(0.006, 0.011) * wide;
     const foot = mul(out, start);
-    const mid = add(foot, add(mul(out, lean * height * 0.35), [0, height * 0.55, 0]));
     const tip = add(foot, add(mul(out, lean * height), [0, height, 0]));
     const dry = rng.chance(0.18);
     const tone = rng.range(0.82, 1.12);
@@ -53,9 +54,14 @@ export function buildTuftGeometry(blades = 12, seed = 'vegetation:tuft'): Buffer
     const normal = unit(add([0, 1, 0], add(mul(out, 0.28), mul(cross(side, [0, 1, 0]), 0.1))));
     const a = b.vertex(add(foot, mul(side, -width)), normal, u, v, tint(0.55), 0);
     const c = b.vertex(add(foot, mul(side, width)), normal, u, v, tint(0.55), 0);
+    const f = b.vertex(tip, normal, u, v, tint(0.98), 0.05);
+    if (distant) {
+      b.tri(a, c, f);
+      continue;
+    }
+    const mid = add(foot, add(mul(out, lean * height * 0.35), [0, height * 0.55, 0]));
     const d = b.vertex(add(mid, mul(side, width * 0.8)), normal, u, v, tint(0.8), 0.015);
     const e = b.vertex(add(mid, mul(side, -width * 0.8)), normal, u, v, tint(0.8), 0.015);
-    const f = b.vertex(tip, normal, u, v, tint(0.98), 0.05);
     b.quad(a, c, d, e);
     b.tri(e, d, f);
   }
