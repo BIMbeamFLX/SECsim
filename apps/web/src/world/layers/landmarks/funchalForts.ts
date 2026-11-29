@@ -5,6 +5,41 @@ import type { WorldData } from '../../format';
 import { heightAt, type HeightGrid } from '../../heightfield';
 import { buildTiagoShore } from './tiagoShore';
 
+/** Transverse expansion joints follow the three runs of the seaside concrete walk. */
+function finishTiagoApron(scene: Object3D): void {
+  scene.getObjectByName('SOLID_TiagoTerraces')?.traverse(node => {
+    const mesh = node as Mesh;
+    if (!mesh.isMesh || Array.isArray(mesh.material) || mesh.material.name !== 'Architectural colour') return;
+    mesh.material = extendMaterial(mesh.material.clone(), {
+      key: 'tiago-seaside-concrete',
+      edit(shader) {
+        shader.vertexShader = insertAfter(shader.vertexShader, 'common', 'varying vec3 apron;');
+        shader.vertexShader = insertAfter(shader.vertexShader, 'begin_vertex', `
+          apron = vec3(position.xz, float(abs(position.y - 2.1) < 0.015 && normal.y > 0.99));
+        `);
+        shader.fragmentShader = insertAfter(shader.fragmentShader, 'common', 'varying vec3 apron;');
+        shader.fragmentShader = insertAfter(shader.fragmentShader, 'color_fragment', `
+          vec2 p = apron.xy - vec2(1538.0, 1176.0);
+          float run = p.x < 0.0 ? dot(p, normalize(vec2(26.0, 6.0))) :
+            dot(p, normalize(vec2(21.0, -8.0)));
+          if (p.x > 21.0) run = length(vec2(21.0, -8.0))
+            + dot(p - vec2(21.0, -8.0), normalize(vec2(16.6, -4.5)));
+          float joint = abs(fract(run / 3.8 + 0.5) - 0.5) * 3.8;
+          float width = max(fwidth(run), 0.001);
+          float groove = (1.0 - smoothstep(0.006, 0.014 + width, joint))
+            * min(1.0, 0.02 / width);
+          vec2 cell = floor(p * 58.0);
+          vec3 seed = fract(vec3(cell.xyx) * 0.1031);
+          seed += dot(seed, seed.yzx + 33.33);
+          float grit = fract((seed.x + seed.y) * seed.z) - 0.5;
+          float close = 1.0 - smoothstep(0.006, 0.024, max(fwidth(p.x), fwidth(p.y)));
+          diffuseColor.rgb *= mix(1.0, 0.94 - 0.48 * groove + 0.20 * grit * close, apron.z);
+        `);
+      },
+    });
+  });
+}
+
 /** Limewashed sea battery between São Tiago's three basalt corners. */
 function paintTiagoBattery(scene: Object3D, lampLevel: { value: number }): void {
   const upper = scene.getObjectByName('SOLID_TiagoTerraces');
@@ -72,6 +107,7 @@ export async function prepareFunchalForts(data: WorldData, grid: HeightGrid, coa
   const fortLampLevel = { value: 0 };
   const memorial = forts?.scene.getObjectByName('JacksonAtSocorro');
   if (forts) {
+    finishTiagoApron(forts.scene);
     paintTiagoBattery(forts.scene, fortLampLevel);
     forts.scene.add(buildTiagoShore());
   }
