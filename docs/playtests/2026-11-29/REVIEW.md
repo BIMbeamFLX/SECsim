@@ -112,3 +112,9 @@ In samples with 338 draw calls, frame totals were about 588,192 triangles at bot
 The carrack's two painted square sails now pick up broad folds across the dark panels. The material uses ship-local vertex positions on both model levels. Orange lettering follows the same pattern at lower contrast. The change uses the existing mesh and material pass. [Fixed-camera comparison at the harbour, earlier cloth on the left](carrack-cloth.jpg).
 
 In Chrome at 1920 × 1080 on Intel UHD Auto, the intro played through the spyglass, the live ship reveal and the following shot without page or shader errors. The live ship segment averaged 58.0 FPS across 238 frames, with p95 at 20.9 ms.
+
+## Reusing settled terrain visibility
+
+A fixed camera used to choose terrain levels and cull all tiles again on every update. The layer now reuses the previous result once both the selected levels and the distance scale converge. A changed camera pose, projection or drawing height makes the next update solve again.
+
+At the fixed harbour camera on Intel UHD, timing the terrain layer's update method in Chrome gave 124.2 ms total across 433 updates before the change and 1.4 ms across 438 afterwards. This measures CPU time in that method. Whole-frame p95 remained 20.8–20.9 ms. A follow-up moved the camera into the street and changed the viewport from 1920 × 1080 to 720 × 800. The solver ran again at both transitions and the visible terrain counts changed from 33,037 to 34,213 to 26,860 triangles. The browser reported no page or shader errors.
