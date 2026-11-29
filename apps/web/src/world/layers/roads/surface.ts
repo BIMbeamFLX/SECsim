@@ -35,7 +35,7 @@ export interface SurfaceArrays {
    * 1 / ROAD_UNITS_PER_M metres, distance along the road in 1 / ALONG_UNITS_PER_M metres
    * (wrapped every ALONG_WRAP_M), and feature + 8 * priority + 64 * surface index. On asphalt
    * the feature is the lane count (1..5), FEATURE_ZEBRA or FEATURE_WORN; on pavements 1 draws
-   * the kerb; 0 is plain.
+   * the kerb, FEATURE_ZEBRA the flush landing; 0 is plain.
    */
   road: Int16Array;
   /** Triangles of the base roads first, then the detail that is only drawn close up. */
@@ -344,7 +344,8 @@ export function buildTileSurfaces(
     // Stairs are solid flights (steps.ts); a paved ribbon below them would read as a ramp.
     if (plan.mode === 'steps') continue;
     if (plan.style.sidewalkM > 0) {
-      collectRibbon(plan, planRibbon(plan, plan.style.sidewalkM), 'calcada', () => 1, false, 0);
+      collectRibbon(plan, planRibbon(plan, plan.style.sidewalkM), 'calcada',
+        (segment) => plan.marked[segment] === MARK_ZEBRA ? FEATURE_ZEBRA : 1, false, 0);
     }
     collectRibbon(
       plan,

@@ -5,7 +5,7 @@ import { NOISE_GLSL, TRIPLANAR_GLSL } from '../../../render/noise.glsl';
 import { addWorldVaryings, extendMaterial, insertAfter } from '../../../render/shader';
 import type { TextureRegistry, TextureSet } from '../../../render/textures';
 import { SURFACES, type SurfaceId } from './style';
-import { ALONG_UNITS_PER_M, ROAD_UNITS_PER_M } from './surface';
+import { ALONG_UNITS_PER_M, FEATURE_ZEBRA, ROAD_UNITS_PER_M } from './surface';
 
 /** Texture set per ground surface. */
 export const SURFACE_TEXTURES: Record<SurfaceId, string> = {
@@ -207,7 +207,19 @@ if (distance(cameraPosition, vSecPos) >= secFarStart) discard;
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.72, 0.72, 0.68), secPaint);
     secFlat = secPaint * 0.7;
   }
-  if (secSurface == ${SURFACES.indexOf('calcada')} && secFeature > 0.5) {
+  if (secSurface == ${SURFACES.indexOf('calcada')} && secFeature == ${FEATURE_ZEBRA}.0) {
+    // A flush stone threshold and a warning strip at either end of the painted crossing.
+    float d = abs(secLat) - secHalf;
+    float pad = smoothstep(0.14 - secAa, 0.14 + secAa, d)
+      * (1.0 - smoothstep(0.74 - secAa, 0.74 + secAa, d));
+    vec2 studs = fract(vec2(secAlong, d) / 0.055) - 0.5;
+    float aa = max(secAa, secAaAlong) / 0.055;
+    float dome = 1.0 - smoothstep(0.22 - aa, 0.22 + aa, length(studs));
+    dome = mix(dome, 0.15, smoothstep(0.18, 0.65, aa));
+    vec3 clay = vec3(0.39, 0.255, 0.135) * (0.92 + 0.12 * secMid + 0.24 * dome);
+    diffuseColor.rgb = mix(diffuseColor.rgb, clay, pad);
+    secFlat = pad;
+  } else if (secSurface == ${SURFACES.indexOf('calcada')} && secFeature > 0.5) {
     float d = abs(secLat) - secHalf;
     float kerb = smoothstep(-secAa, secAa, d) * (1.0 - smoothstep(0.17 - secAa, 0.17 + secAa, d));
     float joint = secLine(fract(secAlong) - 0.5, 0.012, secAaAlong);

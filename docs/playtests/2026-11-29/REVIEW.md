@@ -1312,3 +1312,9 @@ The green sedan near (475, 1003) had its rear axle over a zebra crossing. Parkin
 Measured both axle centres and the four outer hub faces on the packed sedan. Six dark stamped openings and a slim metal edge now break up each solid silver disc. The new faces add 96 triangles to the near mesh and use its existing instanced material. The two distant detail levels retain their previous geometry.
 
 [Same wheel with the new faces hidden and visible](sedan-hubcaps.jpg). A 154 m Arriaga scooter ride on the production build at native 1920 × 1080 High averaged 128.4 FPS with a p95 frame interval of 8.5 ms. The browser reported no shader or page errors.
+
+## Flush pavement at the Arriaga crossing
+
+The ordinary calçada kerb and basalt wave ran across the pedestrian entrance. Sidewalk segments at painted zebra crossings now carry the same crossing flag as the carriageway. The pavement material shows a flush threshold and a 60 cm ochre warning strip. The studs blend into the strip colour at distance. This uses the existing road mesh and physics.
+
+[Matched views at the previously blocked crossing](crossing-landings.jpg). On native 1920 × 1080 High the player walked from (477.15, 999.25) across the marked road to (481.09, 1017.75). Over that 4.8-second walk the browser averaged 129.6 FPS, p95 8.3 ms, maximum interval 15.1 ms. No page or shader errors were reported.

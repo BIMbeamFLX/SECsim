@@ -366,6 +366,16 @@ describe('road plans', () => {
     expect(segmentFeature(main, 0)).toBe(2);
     expect(segmentFeature(plans[2], 1)).toBe(FEATURE_WORN);
     expect(segmentFeature(plans[1], 0)).toBe(0);
+    const pavement = buildTileSurfaces(plans, [0, 1, 2], createDrapeGrid(hills, 1),
+      whole(41, 41), hillAt).calcada!;
+    const sides = new Set<number>();
+    for (let i = 0; i < pavement.positions.length / 3; i++) {
+      if ((pavement.road[i * 4 + 3] & 7) !== FEATURE_ZEBRA) continue;
+      expect(Math.abs(pavement.positions[i * 3] + 20)).toBeLessThanOrEqual(1.601);
+      const lateral = pavement.positions[i * 3 + 2];
+      if (Math.abs(lateral) > main.style.widthM / 2) sides.add(Math.sign(lateral));
+    }
+    expect(sides).toEqual(new Set([-1, 1]));
   });
 
   it('is deterministic and skips degenerate ways', () => {
