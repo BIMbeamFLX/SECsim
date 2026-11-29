@@ -202,7 +202,15 @@ if (distance(cameraPosition, vSecPos) >= secFarStart) discard;
       }
       paint = max(edge, divider);
     }
-    float worn = mix(0.5, 1.0, secNoise2(secP * 1.7)) * mix(0.75, 1.0, secNoise2(secP * 9.0));
+    float grain = secNoise2(secP * 9.0);
+    float worn = mix(0.5, 1.0, secNoise2(secP * 1.7)) * mix(0.75, 1.0, grain);
+    if (zebra) {
+      // Tyres strip flecks of paint along their two paths. Average the flecks at distance.
+      float detail = 1.0 - smoothstep(0.025, 0.09, max(secAa, secAaAlong));
+      float aggregate = dot(diffuseColor.rgb, SEC_LUMA) / max(dot(secMean[secSurface], SEC_LUMA), 0.001);
+      float loss = mix(0.5, clamp(1.0 - aggregate * 0.6 + grain * 0.35, 0.0, 1.0), detail);
+      worn *= 1.0 - 0.6 * wheel * loss;
+    }
     secPaint = paint * worn;
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.72, 0.72, 0.68), secPaint);
     secFlat = secPaint * 0.7;

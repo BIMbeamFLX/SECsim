@@ -1347,3 +1347,7 @@ Frame pacing through the same mounted approach and dismount was measured in Chro
 | --- | ---: | ---: | --- | ---: | ---: | ---: |
 | 90% | 3 | 2,181 | 128.9–129.6 | 8.2 ms | 8.8 ms | 0 |
 | 100% | 3 | 2,176 | 128.4–129.0 | 8.5 ms | 9.1 ms | 0 |
+
+## Crossing paint in the wheel paths
+
+The [paired street detail](zebra-paint-wear.jpg) shows the Avenida do Mar crossing from a fixed camera before and after tyre wear was applied to the paint. The asphalt grain shows through in the wheel paths. Three mounted approaches through dismount at native 3787 × 1921 on High (RTX 4080 Laptop GPU) recorded 2,175 animation-frame intervals, with a maximum of 9.1 ms.
