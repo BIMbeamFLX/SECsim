@@ -60,7 +60,21 @@ export function buildInterior(room: Interior, activated: ReadonlySet<Prop> = new
   // Street shutter with sky and a sill, or the high basement vent.
   b.box(0, 1.82, -1.98, 1.24, .91, .10, oak);
   b.box(0, 1.82, -1.905, 1.12, .78, .06, stone ? 0x56585a : 0x9eafb0);
-  b.box(0, 1.82, -1.86, .055, .80, .05, pale); b.box(0, 1.43, -1.88, 1.38, .08, .29, pale);
+  const roofView = room.id === 'old-town-flat' || room.id === 'bare-flat';
+  if (roofView) {
+    // Shallow relief behind the sash: warm roofs against the cooler uphill houses.
+    for (const [x, width, top, tint] of [[-.36, .36, 1.89, 0xc5b7a3], [.04, .39, 1.95, 0xd9c9ac],
+      [.37, .29, 2.02, 0xc3b5a5]]) {
+      b.box(x, (1.44 + top) / 2, -1.864, width, top - 1.44, .012, tint);
+      b.box(x, top, -1.855, width, .043, .012, 0xac6852, .08);
+    }
+    for (const [x, width, top] of [[-.30, .48, 1.73], [.19, .47, 1.80]]) {
+      b.box(x, (1.44 + top) / 2, -1.844, width, top - 1.44, .012, pale);
+      b.box(x, top, -1.834, width, .065, .012, clay, -.09);
+      for (const side of [-1, 1]) b.box(x + side * .11, top - .11, -1.833, .043, .076, .012, ink);
+    }
+  }
+  b.box(0, 1.82, roofView ? -1.81 : -1.86, .055, .80, .05, pale); b.box(0, 1.43, -1.88, 1.38, .08, .29, pale);
   if (stone) for (let i = 0; i < 4; i++) b.box(0, 1.54 + i * .15, -1.84, 1.11, .05, .06, dark);
   if (hasHomePlanter(room.id)) {
     b.tube(-.37, 1.54, -1.80, .21, .18, clay);
@@ -95,6 +109,10 @@ export function buildInterior(room: Interior, activated: ReadonlySet<Prop> = new
       for (let i = 0; i < 4; i++) b.tube(.99 + (i % 2) * .085, .909 + .015 * Math.floor(i / 2),
         -1.49, .08, .012, brass);
     }
+  }
+  if (room.id === 'old-town-flat') {
+    b.box(2.15, .632, -1.36, .106, .018, .20, dark);
+    b.box(2.15, .644, -1.36, .088, .008, .165, blue);
   }
   if (room.id === 'tube-post') {
     // Racoodni is half inside the bin under the boards, a paper capsule in his paws.

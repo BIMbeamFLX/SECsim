@@ -58,6 +58,7 @@ export class Builder {
       for (const [i, { matrix, color }] of instances.entries()) {
         mesh.setMatrixAt(i, matrix); mesh.setColorAt(i, new Color(color));
       }
+      mesh.castShadow = mesh.receiveShadow = true;
       root.add(mesh);
     }
     return { root, dispose() {

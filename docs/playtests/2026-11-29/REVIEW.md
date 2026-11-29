@@ -244,3 +244,9 @@ An eight-second moving-camera pass around the apartment taxi at 16:00 averaged 6
 At the Old Town flat the location ring was centred 0.44 m from the parked taxi, while the physical entrance was nearly 9 m away. Place arrival now faces the physical door, the label follows that door and the separate ground circle is omitted when the entrance exists. The facade reserves its ground-floor bay for the door. The enamel plaque is over the lintel and the lamp is beside the jamb. [Matched street-level crops, earlier on the left](apartment-entrance.jpg).
 
 From the usual apartment arrival point on the production build, holding W for 1.3 seconds covered 4.9 m and brought up “E enter Old Town flat” alongside the nearby NPC talk prompt. The player finished grounded. No browser or shader errors were reported.
+
+## Franchovy’s table
+
+Both visits now show the three place settings named in the station text. The first apartment includes the phone by the lamp and a shallow view of terracotta roofs through the sash. The daylight cutaways use a single 512 px directional shadow map when the view redraws. The furnishings stay within four instanced geometry batches. [Apartment overview, earlier on the left](apartment-cutaway.jpg).
+
+The production playtest walked to the flat, entered with E, selected the room, inspected both stations and left the interior. Six consecutive walks between the stations recorded 609 intervals between room render calls over 4.90 seconds. The individual walks had p95 intervals between 12.5 and 14.5 ms. These measure movement in the cutaway, which renders on demand while the open world is paused.

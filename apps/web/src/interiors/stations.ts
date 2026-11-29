@@ -7,9 +7,12 @@ export function furnish(b: Builder, prop: Prop, active: boolean) {
     case 'dinner': case 'kitchen':
       b.table(); b.tube(0, 1.07, -.08, .55, .35, blue); b.tube(0, 1.26, -.08, .59, .06, metal);
       b.tube(0, 1.31, -.08, .09, .055, dark);
-      for (const x of [-.62, .62]) {
-        b.box(x * .51, 1.11, -.08, .16, .07, .09, dark);
-        b.tube(x, .913, .12, .35, .034, pale); b.cup(x, .935, .12);
+      for (const side of [-1, 1]) b.box(side * .32, 1.11, -.08, .16, .07, .09, dark);
+      const settings = prop === 'dinner' ? [[-.72, .15], [.72, .15], [.44, -.25]]
+        : [[-.62, .12], [.62, .12]];
+      for (const [x, z] of settings) {
+        b.tube(x, .913, z, .35, .034, pale);
+        b.cup(x + Math.sign(x) * .22, .90, z + .08);
       }
       if (prop === 'kitchen') {
         b.box(0, 1.82, -.51, 2, .09, .36, oak); b.screen(.35, 2.03, -.5, .5, .34, 0x141a1d);

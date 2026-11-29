@@ -23,6 +23,25 @@ describe('chapter interiors', () => {
     });
   }
 
+  it('sets three dinner plates in both visits to the apartment', () => {
+    const dinners = INTERIORS.filter(room => room.stations.some(station => station.prop === 'dinner'));
+    expect(dinners).toHaveLength(2);
+    for (const room of dinners) {
+      const model = buildInterior(room);
+      let plates = 0;
+      const matrix = new Matrix4();
+      for (const mesh of model.root.children) {
+        if (!(mesh instanceof InstancedMesh) || mesh.geometry.type !== 'CylinderGeometry') continue;
+        for (let i = 0; i < mesh.count; i++) {
+          mesh.getMatrixAt(i, matrix);
+          if (Math.abs(matrix.elements[0] - .35) < .001 && Math.abs(matrix.elements[13] - .913) < .001) plates++;
+        }
+      }
+      expect(plates).toBe(3);
+      model.dispose();
+    }
+  });
+
   it('keeps the visitor within the clear aisle on overshoot', () => {
     expect(aislePosition(6, -3)).toEqual({x: 2.7, z: -.18});
     expect(aislePosition(-6, 2)).toEqual({x: -2.7, z: 1.55});

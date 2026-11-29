@@ -21,9 +21,19 @@ export function createInteriorView(host: HTMLElement, room: Interior, inspect: (
   camera.position.set(2.8, 5.7, 9.5); camera.lookAt(0, 1.08, -.08);
   const dark = room.id === 'avo-kitchen' || room.id === 'relay-window' || room.id === 'friday-bedroom';
   const dawn = room.id === 'dawn-courtyard';
-  scene.add(new HemisphereLight(dawn ? 0xb4c9ee : 0xffedd3, 0x918276, dark ? .50 : 1.85));
+  scene.add(new HemisphereLight(dawn ? 0xb4c9ee : dark ? 0xffedd3 : 0xe2eaf3, 0x918276, dark ? .50 : 1.85));
   const windowLight = new DirectionalLight(dawn ? 0xffc99f : 0xffeed6, dark ? .13 : 1.6);
   windowLight.position.set(-3, 7, 3);
+  if (!dark) {
+    renderer.shadowMap.enabled = true;
+    windowLight.castShadow = true;
+    windowLight.shadow.mapSize.set(512, 512);
+    const shadow = windowLight.shadow.camera;
+    Object.assign(shadow, { left: -4.3, right: 4.3, top: 4, bottom: -4, near: 2, far: 16 });
+    shadow.updateProjectionMatrix();
+    windowLight.shadow.normalBias = .012;
+    windowLight.shadow.bias = -.0004;
+  }
   scene.add(windowLight);
   const lamp = new PointLight(0xffdeae, room.id === 'cowork-cellar' ? 11 : 0, 7, 2);
   lamp.position.set(STATION_X[1], room.id === 'cowork-cellar' ? 1.8 : 1.42, -1.30);
