@@ -136,6 +136,9 @@ describe('this week', () => {
         note: LOGBOOK.demoDay,
       },
     ]);
+    // From week 4 the antenna run may own the goal chip, so the line never points at it.
+    expect(LOGBOOK.demoDay).not.toMatch(/goal chip/i);
+    expect(LOGBOOK.demoDay).toMatch(/^P calls the taxi/);
     // A Demo Day that is still ahead carries no line.
     expect(model(logOf('lock-in')).chain[1]).toMatchObject({ status: 'later', note: null });
   });

@@ -39,8 +39,11 @@ export const LOGBOOK = {
   keys: { taxi: 'P: taxi', use: 'E there', walk: 'walk in' },
   /** The E prompt at the place of the current Demo Day. */
   venuePrompt: 'E: start Demo Day',
-  /** Under the current Demo Day: how to get to it and start it. */
-  demoDay: 'Follow the goal chip. P calls the taxi. E at the spot.',
+  /**
+   * Under the current Demo Day: how to get to it and start it. Never "follow the goal chip":
+   * from week 4 the antenna run may lead the chip (newcomer check 2).
+   */
+  demoDay: 'P calls the taxi there. E at the spot.',
   /** The world has no place for the current Demo Day. */
   noVenue: 'No venue in this world. Settings · Cheats.',
   /** "New game": the save is moved into a backup (BACKUPS_KEPT in saves.data.ts), not deleted. */
