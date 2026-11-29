@@ -1,6 +1,6 @@
 /** Types of the meshoptimizer simplifier shipped with three (no declarations upstream). */
 declare module 'three/examples/jsm/libs/meshopt_simplifier.module.js' {
-  export type SimplifyFlag = 'LockBorder' | 'Sparse' | 'ErrorAbsolute' | 'Prune';
+  export type SimplifyFlag = 'LockBorder' | 'Sparse' | 'ErrorAbsolute' | 'Prune' | 'Permissive';
   export const MeshoptSimplifier: {
     supported: boolean;
     ready: Promise<void>;

@@ -51,3 +51,11 @@ A Chrome playthrough at 1920 × 1080 on Intel UHD (Auto) traversed 52 shots with
 The boat now watches the approach from one kilometre offshore of the flight path. The camera pans with the aircraft, leaving the ridge and the circular ship inset below it. [Compare the same line of dialogue](coast-pass.jpg).
 
 In fresh Chrome sessions at 1080p, starting two seconds before the shot, the earlier Intel UHD Auto view averaged 57.1 FPS (p95 29.3 ms). The revised pass averaged 66.8 and 65.7 FPS (p95 20.8 and 20.9 ms). The following ship shot averaged 58.7 and 57.4 FPS, compared with 65.0 before. RTX 4080 Laptop on High averaged 134.9 FPS for the pass and 93.4 for the ship. Cold cut spikes remain on both GPUs. These targeted runs cover the cut and the return to the cabin.
+
+## Harbour draw costs
+
+The ship angle submitted about 198,000 building triangles. The facade selector now finds the continuous arc of visible wall directions at each corner of a city block. Against the previous selector, 32,768 camera positions around a test block produced identical masks. Twelve sweeps took 34–37 ms instead of 428–434 ms in Node on this machine.
+
+The distant scooter body in the same view submitted 2,379 triangles in place of 12,038. A runtime check moved the detail selector back to close range and verified the full index and shared UVs. The wheels, steering and rider have separate geometry.
+
+Two repeat Chrome runs at 1080p on Intel UHD Auto averaged 57.3 and 57.8 FPS on the ship (p95 20.9 ms in both). The preceding pass averaged 70.1 and 65.1 FPS. The reduced geometry and CPU cost are measurable; the ship frame time still exceeds the 16.7 ms budget.

@@ -26,7 +26,8 @@ import {
 import { DecalGeometry } from 'three/examples/jsm/geometries/DecalGeometry.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { addDistanceCull } from '../render/distanceCull';
+import { addDistanceCull, cullLod, isSimpleShown } from '../render/distanceCull';
+import { simplifyGeometry } from '../render/simplify';
 import { SCOOTER } from './config';
 import { BITCOIN_ORANGE, drawBitcoinLogo, drawPlate } from './logo';
 import { connectedComponents, partitionTriangles } from './split';
@@ -650,6 +651,13 @@ export async function loadScooterModel(url: string): Promise<ScooterModel> {
   }
   const decals = addDecals(root);
   disposables.push(...decals.disposables);
+  const body = root.getObjectByName(SCOOTER_NODES.body);
+  const fullBody = body instanceof Mesh ? body.geometry : null;
+  // All parked and ridden copies share these two index buffers and the same paint.
+  const distantBody = fullBody && error === null
+    ? await simplifyGeometry(fullBody, { ratio: 0.2, error: 0.008, permissive: true }).catch(() => null)
+    : null;
+  if (distantBody) disposables.push(distantBody);
 
   return {
     template: root,
@@ -662,6 +670,14 @@ export async function loadScooterModel(url: string): Promise<ScooterModel> {
     instantiate(): Group {
       const object = root.clone(true);
       addDistanceCull(object, SCOOTER.cullDistanceM);
+      const body = object.getObjectByName(SCOOTER_NODES.body);
+      const lod = cullLod(object);
+      if (lod && body instanceof Mesh && distantBody && fullBody) {
+        lod.sizeM = SCOOTER.lengthM;
+        lod.onScreenSize = (px) => {
+          body.geometry = isSimpleShown(px, 60, body.geometry === distantBody) ? distantBody : fullBody;
+        };
+      }
       return object;
     },
     dispose(): void {
