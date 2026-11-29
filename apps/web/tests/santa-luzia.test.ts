@@ -91,14 +91,21 @@ it('keeps a walkable bridge and a separate streambed at both mapped crossings', 
     const low = pebbleSet(), high = pebbleSet();
     reach!.setBasaltTexture(low);
     reach!.setBasaltTexture(high);
-    const stoneNames = new Set<string>();
+    const stoneTints = new Set<string>();
+    let wallCount = 0;
     gltf.scene.traverseVisible(node => {
       if (!(node instanceof Mesh) || !node.material.name.startsWith('Basalto ')) return;
       expect(node.geometry.getAttribute('uv').count).toBe(node.geometry.getAttribute('position').count);
       expect(node.material.normalMap).toBe(high.normalMap);
-      stoneNames.add(node.material.name);
+      if (node.name !== 'Santa Luzia basalt blocks') return;
+      wallCount++;
+      const tint = node.geometry.getAttribute('color');
+      for (let i = 0; i < tint.count; i++) {
+        stoneTints.add([tint.getX(i), tint.getY(i), tint.getZ(i)].join('/'));
+      }
     });
-    expect(stoneNames.size).toBe(8);
+    expect(wallCount).toBe(1);
+    expect(stoneTints.size).toBe(8);
     const disposeMap = vi.spyOn(high.map, 'dispose');
     const bedUv = beds[0].geometry.getAttribute('uv');
     const initialU = bedUv.getX(0);
