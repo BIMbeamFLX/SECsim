@@ -537,13 +537,13 @@ function makePlacement(ctx: CityContext, p: Placement, shared: MeshStandardMater
       asset.add(pen);
     }
     if (week === 3) {
-      // Printed paper drops below the slot; the original German line stays intact.
-      label('Danke für Ihre Spende', 1.63, 0.696, 0.697, 0.48, 0.095, '#ede5d5', '#302e28');
-      label('an die Stabilität.', 1.63, 0.604, 0.697, 0.48, 0.095, '#ede5d5', '#302e28');
+      // Printed paper drops below the slot.
+      label('Thank you for your', 1.63, 0.696, 0.697, 0.48, 0.095, '#ede5d5', '#302e28');
+      label('donation to stability.', 1.63, 0.604, 0.697, 0.48, 0.095, '#ede5d5', '#302e28');
       const slip = new Group();
       slip.name = 'atm-printed-slip';
       slip.position.set(1.63, 0.75, 0.697);
-      for (const text of ['Danke für Ihre Spende', 'an die Stabilität.']) {
+      for (const text of ['Thank you for your', 'donation to stability.']) {
         const plate = asset.getObjectByName(text);
         if (plate) {
           plate.position.sub(slip.position);
@@ -569,8 +569,8 @@ function makePlacement(ctx: CityContext, p: Placement, shared: MeshStandardMater
     card.name = 'cardboard-job-sign';
     card.position.set(0, feet, 1.55);
     asset.add(card);
-    label('Suche Job.', 0, feet + 1.1, 1.92, 0.67, 0.18, '#bba17b', '#342d26');
-    label('Erfahrung: Vertrauen.', 0, feet + 0.92, 1.92, 0.67, 0.15, '#bba17b', '#342d26');
+    label('Need a job.', 0, feet + 1.1, 1.92, 0.67, 0.18, '#bba17b', '#342d26');
+    label('Experience: trust.', 0, feet + 0.92, 1.92, 0.67, 0.15, '#bba17b', '#342d26');
   }
   if (p.asset === 'cards') {
     const glass = new Mesh(

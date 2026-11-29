@@ -35,7 +35,7 @@ describe('island visits', () => {
       expect(site.stops[1].ready!(world)).toBe(true);
       expect(world.getObjectByName('landing-courtyard')!.visible).toBe(!leveraged);
       expect(world.getObjectByName('basket-trader')!.visible).toBe(leveraged);
-      expect(site.stops[1].activate!(world)).toContain(leveraged ? 'Higher Low' : 'cat');
+      expect(site.stops[1].activate!(world)).toContain(leveraged ? 'higher low' : 'cat');
     }
   });
   it('grounds every chapter entrance and action inside its movement bounds', () => {

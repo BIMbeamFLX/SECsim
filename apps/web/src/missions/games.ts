@@ -253,8 +253,8 @@ function bankRun({ field, controls, tell, finish }: Stage) {
     draw();
     return;
   }
-  field.replaceChildren(plate(bankPlate,'atm','ATM dispensing an empty withdrawal slip.'),node('blockquote', 'Danke für Ihre Spende an die Stabilität.'));
-  tell('Leider kein Bargeld verfügbar');
+  field.replaceChildren(plate(bankPlate,'atm','ATM dispensing an empty withdrawal slip.'),node('blockquote', 'Thank you for your donation to stability.'));
+  tell('Sorry, no cash available');
   const plan = button('Plan the withdrawal', draw);
   plan.disabled = true;
   controls.replaceChildren(plan);

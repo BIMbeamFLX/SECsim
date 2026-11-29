@@ -79,7 +79,7 @@ export function createMissions(
     if (outing && (week === 2 || week === 3)) {
       page.append(button('Photograph the bank handoff', () => outing('photo')));
       if (readStored('secsim.bank-photo.relay') === 'retained') {
-        page.append(node('p', 'Solange ein Relay es hält, bleibt es.'));
+        page.append(node('p', 'As long as one relay keeps it, it stays.'));
       }
     }
     if (week === 2)

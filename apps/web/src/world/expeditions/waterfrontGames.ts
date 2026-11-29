@@ -224,7 +224,7 @@ export const balloonLanding: ExpeditionSite = {
       ready: (world) => since(world, 'release', world.userData.elapsed) >= 4.5,
       activate(world) {
         const wet = world.userData.landing === 'leverage';
-        return wet ? 'Technisch gesehen ein Higher Low.' : 'The courtyard cat barely looks up.';
+        return wet ? 'Technically a higher low.' : 'The courtyard cat barely looks up.';
       },
     },
   ],
