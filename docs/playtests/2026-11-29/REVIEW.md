@@ -118,3 +118,13 @@ In Chrome at 1920 × 1080 on Intel UHD Auto, the intro played through the spygla
 A fixed camera used to choose terrain levels and cull all tiles again on every update. The layer now reuses the previous result once both the selected levels and the distance scale converge. A changed camera pose, projection or drawing height makes the next update solve again.
 
 At the fixed harbour camera on Intel UHD, timing the terrain layer's update method in Chrome gave 124.2 ms total across 433 updates before the change and 1.4 ms across 438 afterwards. This measures CPU time in that method. Whole-frame p95 remained 20.8–20.9 ms. A follow-up moved the camera into the street and changed the viewport from 1920 × 1080 to 720 × 800. The solver ran again at both transitions and the visible terrain counts changed from 33,037 to 34,213 to 26,860 triangles. The browser reported no page or shader errors.
+
+## Harbour post-processing and depth resolve
+
+Low renders the scene with two MSAA samples. Its final colour grade and sharpening pass reads colour only. The scene target now resolves depth only for a following ambient occlusion pass. Depth testing and colour multisampling remain enabled.
+
+At the fixed 1080p harbour camera and 0.6 scene scale on Intel UHD, two three-second samples averaged 57.6 and 59.0 FPS before the change (p95 20.9 and 20.8 ms). Afterwards both averaged 62.7 FPS (p95 16.9 and 16.8 ms). A WebGL probe counted 435 blits carrying depth before the change. Afterwards all 469 blits carried colour only. The mean absolute pixel difference in a 1500 × 570 crop of the sails, rigging and skyline was under 0.04 of 255 per colour channel across the two captures.
+
+On RTX High at the same scale, the probe counted 1,029 blits carrying depth, as required by the ambient occlusion pass. Both tiers ran without page or shader errors. A separate Intel trial disabling MSAA altogether reached 65.7–65.9 FPS at 0.6, but the diagonal ropes broke into steps. The game retains edge smoothing.
+
+The moving intro check on Intel UHD Auto played from the spyglass through the ship and into the next shot. The live ship portion still averaged 58.0 FPS across 238 frames (p95 20.9 ms).

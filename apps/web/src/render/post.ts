@@ -524,6 +524,8 @@ class ScenePass extends Pass {
     this.target = new WebGLRenderTarget(1, 1, {
       type: HalfFloatType,
       samples,
+      // All tiers depth-test the scene. Only the occlusion pass reads its resolved depth.
+      resolveDepthBuffer: withDepth,
       ...(this.depth ? { depthTexture: this.depth } : {}),
     });
     this.target.texture.name = 'post-scene';
