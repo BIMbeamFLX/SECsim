@@ -1369,3 +1369,7 @@ A night sweep from the three-master sampled 24 headings at 15-degree intervals. 
 ## Propeller wash on the harbour turn
 
 The ferry and liner now leave propeller foam along their stern track. The ocean material uses the stern positions from half and one hull length earlier on the route, with the existing speed fade towards the berth. A regression test independently sampled the ferry's stern during the approach. The [matched aerial views](ferry-turning-wake.jpg) use the same timetable instant, 173 seconds into the ferry cycle. A ten-second browser replay of the turn averaged 129.1 FPS at native 1080p on High (RTX 4080 Laptop GPU), with an 8.9 ms maximum frame interval.
+
+## Ferry upper deck and bow
+
+The [matched approach and berth views](ferry-upper-deck.jpg) show the glazed wheelhouse, radar, six life-raft canisters and the rail following the rising bow. The aft passenger deck has four benches and the foredeck has two mooring bollards. The ferry renders as one mesh with 2,320 triangles. A ten-second replay of its harbour turn at native 1080p on High averaged 129.7 FPS, with an 8.8 ms maximum frame interval on the RTX 4080 Laptop GPU.

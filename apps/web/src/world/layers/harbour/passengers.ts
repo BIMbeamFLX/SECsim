@@ -6,6 +6,41 @@ import { createPassengerWake } from '../sea/passengerWake';
 const WHITE = rgb('#e7e7df'), NAVY = rgb('#293d56'), GLASS = rgb('#435c6a');
 const TIMBER = rgb('#aa8a67'), ORANGE = rgb('#e17d3c');
 
+/** Wheelhouse, emergency rafts and the open passenger deck of the 72 m ferry. */
+function ferryTopDeck(m: ModelBuilder, roof: number) {
+  // The wheelhouse glazing leans forward above a solid coaming.
+  const z = 16;
+  m.box(0, roof, z, 11.2, 0.95, 6.8, WHITE);
+  m.box(0, roof + 0.95, z, 11.2, 1.2, 6.8, GLASS, 0, { topShiftZ: 0.32 });
+  for (let i = -3; i <= 3; i++) {
+    m.box(i * 1.46, roof + 0.95, z + 3.41, 0.11, 1.2, 0.07, WHITE, 0, { topShiftZ: 0.32 });
+  }
+  m.box(0, roof + 2.15, z + 0.32, 11.8, 0.22, 7.3, WHITE);
+  m.tube([0, roof + 2.37, z], [0, roof + 5.7, z - 0.45], 0.24, 0.13, 8, WHITE);
+  m.box(0, roof + 5.68, z - 0.45, 3.5, 0.2, 0.36, NAVY);
+
+  // Canisters in cradles leave the centreline free between the bridge and funnel.
+  for (const side of [-1, 1]) {
+    const x = side * 4.6;
+    for (const station of [-4, 0, 4]) {
+      m.box(x, roof + 0.06, station, 1.0, 0.35, 1.55, NAVY);
+      m.tube([x, roof + 0.76, station - 1], [x, roof + 0.76, station + 1], 0.48, 0.48, 10, WHITE);
+      for (const band of [-0.55, 0.55]) {
+        m.tube([x, roof + 0.76, station + band - 0.06], [x, roof + 0.76, station + band + 0.06],
+          0.50, 0.50, 10, ORANGE, 0, false);
+      }
+    }
+  }
+  m.box(0, roof + 0.06, -21.4, 9.5, 0.18, 8.4, TIMBER);
+  for (const x of [-2.65, 2.65]) {
+    for (const row of [-23.4, -20.1]) {
+      m.box(x, roof + 0.24, row, 2.6, 0.36, 0.48, NAVY);
+      m.box(x, roof + 0.60, row, 3.0, 0.16, 0.72, WHITE);
+      m.box(x, roof + 0.75, row - 0.3, 3.0, 0.48, 0.12, WHITE);
+    }
+  }
+}
+
 function vessel(cruise: boolean, l: number, b: number) {
   const m = new ModelBuilder();
   const freeboard = cruise ? 6 : 4.4;
@@ -41,8 +76,26 @@ function vessel(cruise: boolean, l: number, b: number) {
       m.box(side*(b/2-.34),freeboard+3.1,-33+i*11,1.7,1.4,7.5,ORANGE,0,{topScaleZ:.82});
     }
   } else {
-    m.box(0,roof,-l*.32,b*.64,.35,l*.21,TIMBER);
-    m.tube([0,roof,12],[0,roof+5,11.5],.18,.1,6,WHITE);
+    ferryTopDeck(m, roof);
+    // Follow the rising sheer on the exposed foredeck, from the saloon to the stem.
+    for (const side of [-1, 1]) {
+      let previous = ModelBuilder.hullPoint(hull, 0.85, hull.profile.length - 1, side);
+      for (let i = 0; i <= 6; i++) {
+        const [x, y, z] = ModelBuilder.hullPoint(hull, 0.85 + i * 0.024, hull.profile.length - 1, side);
+        m.tube([x,y-0.12,z], [x,y+0.92,z], 0.06, 0.06, 5, WHITE);
+        if (i > 0) {
+          for (const height of [0.42, 0.92]) {
+            m.tube([previous[0],previous[1]+height,previous[2]], [x,y+height,z],
+              0.055, 0.055, 5, WHITE, 0, false);
+          }
+        }
+        previous = [x,y,z];
+      }
+      const [, y, z] = ModelBuilder.hullPoint(hull, 0.91, hull.profile.length - 1, side);
+      const x = side * 1.6;
+      m.tube([x,y-0.13,z], [x,y+0.7,z], 0.35, 0.29, 10, NAVY);
+      m.tube([x,y+0.69,z], [x,y+0.83,z], 0.4, 0.4, 10, NAVY);
+    }
   }
   const obj = new Mesh(m.geometry(), new MeshStandardMaterial({vertexColors:true,side:DoubleSide}));
   obj.name = cruise?'visiting-cruise-ship':'funchal-ferry';
