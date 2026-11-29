@@ -83,3 +83,14 @@ Three captures 1.8 seconds apart followed a walker coming past the red scooter. 
 Chrome at 1080p on Intel UHD Auto submitted 236 Three.js render calls during a two-second pause behind the phone. The first intro minigame instruction card submitted 156 during the same interval. After retaining the paused canvas, both intervals registered zero render calls. This counts calls to WebGLRenderer.render, including post-processing passes. It does not measure active-play FPS or power consumption.
 
 Escape opened and closed the phone. During the instruction card the film clock stayed fixed while the diagram advanced. Resizing the viewport with either overlay open redrew the background. Enter dismissed the card, the film clock advanced and the renderer resumed.
+
+## Harbour shadows at the carrack
+
+At 15:00 in freeplay, the camera stood at (481, 6, 1392) facing (468, 11, 1339) with a 46° lens. Chrome on Intel UHD used a 1920 × 1080 viewport, Low quality and a fixed 0.6 render scale. The runtime probe alternated three-second samples with normal shadow updates and with the current sun shadow map held. The ship, water and people continued animating.
+
+| Sun shadow updates | First sample FPS / p95 | Second sample FPS / p95 |
+| --- | --- | --- |
+| Normal | 56.8 / 20.9 ms | 59.1 / 20.8 ms |
+| Held | 59.5 / 20.8 ms | 60.9 / 16.9 ms |
+
+Holding the map leaves moving casters with stale shadows and still missed the frame budget in one sample. The game keeps the moving shadows. A separate layer isolation at the same camera reached 68.1 FPS (p95 16.8 ms) with terrain hidden. A draw trace also identified the terrain batch as the largest camera geometry submission by nominal geometry count. That count precedes per-object batch culling and does not measure GPU time. The next comparison should vary terrain LOD while keeping the coastline and ship in frame.
