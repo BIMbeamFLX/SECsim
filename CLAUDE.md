@@ -18,7 +18,7 @@ A normal web app; its minigames become napplets (see "Napplet" below). In dictat
 - **21 mission places** are built one by one in Blender; the rest is open world.
 - Mobility: **on foot, motorbike, boat, pirate ship.** No flying. The pirate ship replaces the yacht.
 - Week programme: W1 and W2 are called "Maps" (insider joke, never explained in the game); content is Bitcoin and Nostr basics. W3 Napplets, W4 Mesh, W5 FIPS, W6 secret finale.
-- Final mission: a FIPS mesh across the whole island. FIPS = "Free Internetworking Peering System", in the cohort "Fuck IPs".
+- Final mission: a FIPS mesh across the whole island. FIPS = "Free Internetworking Peering System", in the cohort "Fuck IPs". Felix (2026-11-29): "fips heißt fuck ips"; Claude's reading: wherever the game or our texts spell FIPS out, they say "Fuck IPs".
 - Order: **make the open world playable first**; that is the critical path. The story is scripted later.
 - Felix wants **3D assets**, not only moodsheets.
 
