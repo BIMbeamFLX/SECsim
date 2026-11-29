@@ -94,3 +94,15 @@ At 15:00 in freeplay, the camera stood at (481, 6, 1392) facing (468, 11, 1339) 
 | Held | 59.5 / 20.8 ms | 60.9 / 16.9 ms |
 
 Holding the map leaves moving casters with stale shadows and still missed the frame budget in one sample. The game keeps the moving shadows. A separate layer isolation at the same camera reached 68.1 FPS (p95 16.8 ms) with terrain hidden. A draw trace also identified the terrain batch as the largest camera geometry submission by nominal geometry count. That count precedes per-object batch culling and does not measure GPU time. The next comparison should vary terrain LOD while keeping the coastline and ship in frame.
+
+## Terrain budget from the harbour
+
+With the same camera, viewport and fixed render scale as the shadow test, a browser-only override set the Low terrain triangle budget before world loading. Each row contains three successive three-second samples from one load.
+
+| Budget | Average FPS per sample | p95 frame time (ms) |
+| --- | --- | --- |
+| 230,000 (shipped) | 57.8 / 58.8 / 59.3 | 20.9 / 20.9 / 20.8 |
+| 90,000 | 58.1 / 60.5 / 60.9 | 20.9 / 16.8 / 16.9 |
+| 18,000 | 57.2 / 60.0 / 60.4 | 20.9 / 20.7 / 16.8 |
+
+In samples with 338 draw calls, frame totals were about 588,192 triangles at both higher budgets and 571,187 at the lowest. The gross hillside outline and harbour landmarks look similar in the [paired crops, shipped above and 18,000 below](harbour-lod.jpg). Lowering the global budget did not consistently bring frame time within 16.7 ms here. The shipped terrain setting stays in place.
