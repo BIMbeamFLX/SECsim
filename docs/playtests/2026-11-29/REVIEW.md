@@ -1214,3 +1214,9 @@ Backdrop houses now derive window columns from facade width and storeys from wal
 A bright strip followed the wall behind the pitched eaves. The full mesh now seats all four eave corners directly on the wall corners and the distant single-plane roof meets the wall tops. The 14- and 10-triangle levels preserve the medium terrain budget. Regression checks cover the roof corners and far plane elevation.
 
 [Matched daytime detail, previous roof on the left](hillside-eaves.jpg). The game also rendered the night view and the approach from the water. A 122.5 m promenade ride at native 1920 × 1080 High averaged 140.3 FPS, p95 7.1 ms, without shader or page errors.
+
+## Seaward bank of the mole
+
+At the harbour entrance, ray samples hit a quay surface draped onto a face rising roughly 43 degrees near (303, 1724). Its slab joints extended down the embankment. The quay material now blends into the installed basalt texture on steep banks, with darker stone near the waterline. The slope mask excludes level paving and upright fittings. Two projections of the same texture interrupt the repeating rock pattern.
+
+[Matched in-game detail from the water, before and after](mole-seaward-bank.jpg). On native 1920 × 1080 High, the fixed view from 86 m offshore averaged 144.0 FPS across 359 browser frame intervals, p95 7.1 ms. Both the near and offshore views rendered without page or shader errors.

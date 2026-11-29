@@ -158,16 +158,19 @@ function surfaceMaterial(set: TextureSet, colour: number, flat = false): MeshSta
 }
 
 /** Cast slabs along the marina, with joints that fade below a pixel at long range. */
-function quayPaving(set: TextureSet): MeshStandardMaterial {
+function quayPaving(set: TextureSet, basalt: TextureSet): MeshStandardMaterial {
   return extendMaterial(surfaceMaterial(set, 0xcad1ee), {
-    key: 'quay-paving',
+    key: 'quay-paving-bank',
+    uniforms: { uBankRock: { value: basalt.map }, uRockTileM: { value: basalt.repeatMeters } },
     edit(shader) {
-      shader.vertexShader = insertAfter(shader.vertexShader, 'common', 'varying vec2 vSlab;');
+      shader.vertexShader = insertAfter(shader.vertexShader, 'common', 'varying vec3 vQuayMetres;');
       shader.vertexShader = insertAfter(shader.vertexShader, 'begin_vertex', `
-        vSlab = mat2(0.95, -0.31, 0.31, 0.95) * position.xz / vec2(4.2, 2.8);
+        vQuayMetres = position;
       `);
-      shader.fragmentShader = insertAfter(shader.fragmentShader, 'common', 'varying vec2 vSlab;');
+      shader.fragmentShader = insertAfter(shader.fragmentShader, 'common',
+        'varying vec3 vQuayMetres; uniform sampler2D uBankRock; uniform float uRockTileM;');
       shader.fragmentShader = insertAfter(shader.fragmentShader, 'color_fragment', `
+        vec2 vSlab = mat2(0.95, -0.31, 0.31, 0.95) * vQuayMetres.xz / vec2(4.2, 2.8);
         vec2 span = max(fwidth(vSlab), vec2(0.0001));
         vec2 cell = floor(vSlab);
         vec2 edge = 0.5 - abs(fract(vSlab) - 0.5);
@@ -177,6 +180,20 @@ function quayPaving(set: TextureSet): MeshStandardMaterial {
         float readable = 1.0 - smoothstep(0.08, 0.40, max(span.x, span.y));
         diffuseColor.rgb *= 1.0 + readable * (0.13 * (tone - 0.5)
           - 0.50 * max(joint.x, joint.y));
+        vec3 face = normalize(cross(dFdx(vQuayMetres), dFdy(vQuayMetres)));
+        float up = abs(face.y);
+        float bank = smoothstep(0.08, 0.32, up) * (1.0 - smoothstep(0.82, 0.93, up));
+        vec2 rockUV = vQuayMetres.xz / uRockTileM;
+        vec2 rockDx = dFdx(rockUV), rockDy = dFdy(rockUV);
+        if (bank > 0.0) {
+          vec3 rock = textureGrad(uBankRock, rockUV, rockDx, rockDy).rgb;
+          mat2 turn = mat2(0.65, -0.41, 0.41, 0.65);
+          vec3 crossing = textureGrad(uBankRock, turn * rockUV, turn * rockDx, turn * rockDy).rgb;
+          float band = sin(dot(vQuayMetres.xz, vec2(0.19, 0.37)) + 0.8 * vQuayMetres.y);
+          rock = mix(rock, crossing, smoothstep(-0.75, 0.75, band));
+          float dry = smoothstep(0.3, 1.6, vQuayMetres.y);
+          diffuseColor.rgb = mix(diffuseColor.rgb, rock * mix(0.40, 0.72, dry), bank);
+        }
       `);
     },
   });
@@ -716,7 +733,7 @@ export function createHarbourLayer(): Layer {
       const concrete = ctx.textures.get('concrete');
       const materials: Record<PierMaterial, Material> = {
         // Cool tint against the khaki texture: mole crowns, decks and quay caps read as grey.
-        concrete: quayPaving(concrete),
+        concrete: quayPaving(concrete, ctx.textures.get('basalt_rock')),
         wall: surfaceMaterial(concrete, 0xa39f96),
         wood: surfaceMaterial(ctx.textures.get('wood'), 0xc9b596),
         rock: surfaceMaterial(ctx.textures.get('basalt_rock'), 0x868786, true),
