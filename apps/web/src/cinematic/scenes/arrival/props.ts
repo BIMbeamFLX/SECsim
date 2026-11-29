@@ -213,7 +213,8 @@ export function beaconRangeFade(distanceM: number, heightM: number): number {
 }
 
 /** Build the goal beacon for a label; heightM is the column height, ringM the ring radius. */
-export function createBeacon(kit: Kit, label: string, heightM = 220, ringM = 6): Beacon {
+export function createBeacon(kit: Kit, label: string, heightM = 220, ringM = 6,
+  groundOffset: (x: number, z: number) => number = () => 0): Beacon {
   const object = new Group();
   object.name = 'goal-beacon';
   // The same soft light column as the place pillars, wider: warm orange, fading upward.
@@ -238,9 +239,14 @@ export function createBeacon(kit: Kit, label: string, heightM = 220, ringM = 6):
       fog: false,
     }),
   );
-  const ringWidth = Math.min(1, ringM * 0.12);
-  const ring = kit.mesh(object, new RingGeometry(ringM - ringWidth, ringM + ringWidth, 40)
-    .rotateX(-Math.PI / 2), ringMaterial, 0, Math.min(0.6, ringM * 0.1), 0);
+  const halfWidth = Math.min(0.075, ringM * 0.035);
+  const geometry = new RingGeometry(ringM - halfWidth, ringM + halfWidth, 40).rotateX(-Math.PI / 2);
+  const vertices = geometry.getAttribute('position');
+  for (let i = 0; i < vertices.count; i++) {
+    vertices.setY(i, groundOffset(vertices.getX(i), vertices.getZ(i)));
+  }
+  const ring = kit.mesh(object, geometry, ringMaterial, 0, 0.08, 0);
+  ring.name = 'goal-beacon-ring';
   ring.castShadow = false;
   ring.receiveShadow = false;
   const texture = kit.canvas(512, 112, (ctx) => {
@@ -294,7 +300,7 @@ export function createBeacon(kit: Kit, label: string, heightM = 220, ringM = 6):
         plate.material.opacity = range * plateStrength;
         plate.visible = plate.material.opacity > 0.01;
       }
-      ring.scale.setScalar(1 + 0.08 * Math.sin(elapsedS * 2.4));
+      ringMaterial.opacity = range * (0.63 + 0.12 * Math.sin(elapsedS * 2.4));
     },
   };
 }

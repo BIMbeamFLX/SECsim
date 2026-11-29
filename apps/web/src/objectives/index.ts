@@ -209,8 +209,10 @@ export function createStory(options: StoryOptions): Story {
       show(def, at): void {
         hideBeacon();
         beaconKit = createKit();
-        beacon = createBeacon(beaconKit, def.label, def.beaconM, def.ringM);
-        beacon.object.position.set(at.x, options.heightAt(at.x, at.z), at.z);
+        const ground = options.heightAt(at.x, at.z);
+        beacon = createBeacon(beaconKit, def.label, def.beaconM, def.ringM,
+          (x, z) => options.heightAt(at.x + x, at.z + z) - ground);
+        beacon.object.position.set(at.x, ground, at.z);
         beaconSight = createSightState();
         scene.add(beacon.object);
       },

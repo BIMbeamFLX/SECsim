@@ -314,6 +314,22 @@ describe('door and spawn helpers', () => {
     expect(town.object.children.every((child) => child.visible)).toBe(true);
   });
 
+  it('keeps the pulsing arrival line on the slope along its whole perimeter', () => {
+    const kit = createKit();
+    const slope = (x: number, z: number) => x * 0.12 - z * 0.24;
+    const beacon = createBeacon(kit, 'Cowork', 160, 6, slope);
+    const ring = beacon.object.getObjectByName('goal-beacon-ring') as Mesh;
+    beacon.update(0.5, 4);
+    ring.updateMatrix();
+    const points = ring.geometry.getAttribute('position');
+    for (let i = 0; i < points.count; i++) {
+      const x = points.getX(i) * ring.scale.x, z = points.getZ(i) * ring.scale.z;
+      expect(Math.abs(Math.hypot(x, z) - 6)).toBeLessThan(0.08);
+      expect(points.getY(i) * ring.scale.y + ring.position.y - slope(x, z)).toBeCloseTo(0.08);
+    }
+    kit.dispose();
+  });
+
   it('draws no goal label through walls: every beacon label is depth-tested', () => {
     const kit = { ...createKit(), canvas: () => new Texture() };
     for (const def of OBJECTIVES) {
