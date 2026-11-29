@@ -1107,3 +1107,11 @@ On build `64db88d`, four 12-second rides from the same westbound Avenida do Mar 
 At a fixed 19:00 view near (488, 1125), alternating frames used either the usual six street spotlights or zero intensity for those spots. Peak observed lamp intensity was 11.49 cd. GPU elapsed time for the world render had medians of 8.08 and 7.92 ms respectively (120 and 119 samples), and p95 values of 10.33 and 10.59 ms. This samples one camera pose and isolates only the illumination from these spots; bulb sprites, quay reflections and all other lights remained active.
 
 A separate 153.5 m evening ride sampled 170 frames with GPU timers around individual renderer calls. The world pass, including its shadow work, took 8.62 ms median and 11.07 ms p95. Ambient occlusion took 0.21 ms median, its blend took 0.08 ms, and the final grade took 0.12 ms. Each bloom draw took under 0.05 ms median. The measurements favour profiling world submissions and CPU frame spikes before reducing light or post-processing quality. They do not isolate browser presentation, CPU work or GPU operations outside those calls. Both sessions finished without reported shader or page errors.
+
+## Scooter body silhouette in the sun shadow
+
+Gameplay scooters cast their body shadow from the existing simplified body index buffer. The wheels, steering and stand keep their own casters. The arrival scene uses the regular model on its normal lighting layers.
+
+At the Avenida Arriaga start in native 1920 × 1080 High on the RTX 4080 Laptop, 96 sampled shadow refreshes alternated between the regular body and the simplified caster in four-sample blocks (A/B/B/A). The median whole-shadow submission fell from 820,206 to 800,888 triangles. Median GPU time was 2.98 ms and 3.01 ms respectively; the change establishes a geometry reduction, with no measured speedup there. The stationary world images matched pixel for pixel at this shaded location.
+
+A separate orthographic render isolated the body outlines in a 256 × 256 viewport. Across five light directions including grazing side, oblique and overhead views, foreground-mask intersection over union ranged from 97.2% to 98.3%. An uninstrumented 155.4 m Arriaga ride averaged 67.0 FPS with a 20.9 ms p95 frame interval.

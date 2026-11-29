@@ -86,8 +86,8 @@ export interface ScooterModel {
   readonly rearRadiusM: number;
   /** Number of decals that found their surface (four logos and the plate). */
   readonly decalCount: number;
-  /** A new scooter object sharing geometry and materials with the template. */
-  instantiate(): Group;
+  /** Clone the scooter, optionally using its lighter body on a dedicated shadow layer. */
+  instantiate(shadowLayer?: number): Group;
   dispose(): void;
 }
 
@@ -667,12 +667,20 @@ export async function loadScooterModel(url: string): Promise<ScooterModel> {
     frontRadiusM: layout.frontRadius,
     rearRadiusM: layout.rearRadius,
     decalCount: decals.count,
-    instantiate(): Group {
+    instantiate(shadowLayer?: number): Group {
       const object = root.clone(true);
       addDistanceCull(object, SCOOTER.cullDistanceM);
       const body = object.getObjectByName(SCOOTER_NODES.body);
       const lod = cullLod(object);
       if (lod && body instanceof Mesh && distantBody && fullBody) {
+        if (shadowLayer !== undefined) {
+          const caster = new Mesh(distantBody, body.material);
+          caster.name = 'scooter-body-shadow';
+          caster.layers.set(shadowLayer);
+          caster.castShadow = true;
+          body.castShadow = false;
+          body.add(caster);
+        }
         lod.sizeM = SCOOTER.lengthM;
         lod.onScreenSize = (px) => {
           body.geometry = isSimpleShown(px, 60, body.geometry === distantBody) ? distantBody : fullBody;

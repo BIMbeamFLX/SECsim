@@ -3,6 +3,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { Quaternion, type Group, type Object3D } from 'three';
 import type { PhysicsWorld } from '../physics/world';
 import { restrictToLand } from '../player/shore';
+import { SUN_CASTER_LAYER } from '../render/shadows';
 import type { HeightGrid } from '../world/heightfield';
 import { SCOOTER } from './config';
 import { wrapAngle } from './trailer';
@@ -85,7 +86,7 @@ export function createScooter(
   const drive = SCOOTER.drive;
   const centreOffset = cfg.radiusM + cfg.skinM;
 
-  const object = model.instantiate();
+  const object = model.instantiate(SUN_CASTER_LAYER);
   object.rotation.order = 'YXZ';
   const seat = object.getObjectByName(SCOOTER_NODES.seat) ?? object;
   const steerNode = object.getObjectByName(SCOOTER_NODES.steer);
