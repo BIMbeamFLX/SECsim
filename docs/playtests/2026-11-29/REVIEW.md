@@ -1099,3 +1099,11 @@ Detailed static plant geometry now divides each of its eight height bands into f
 The Arriaga queries that missed still had to rule out nearby crowns. These timings cover the camera query only.
 
 A separate production run used the standard 7 m orbit, native 1920 × 1080 High on the RTX 4080 Laptop, and no paired probes. Average FPS / p95 frame time was 68.7 / 20.9 ms on the daytime promenade, 85.9 / 14.7 ms in the centre, 69.7 / 20.8 ms on Arriaga, and 45.9 / 41.7 ms on the evening promenade. All four travelled 141–158 m inside their mapped carriageways on the first attempt. Evening rendering remains below the 60 FPS target in this run.
+
+## Evening promenade lighting and GPU timings
+
+On build `64db88d`, four 12-second rides from the same westbound Avenida do Mar start alternated the local hour in evening/day/day/evening order. Chrome used native 1920 × 1080 High on the RTX 4080 Laptop. At 19:00 the rides covered 144.6 and 153.7 m at 70.6 and 72.3 FPS. At 17:00 they covered 139.9 and 152.3 m at 72.2 and 70.3 FPS. The p95 frame interval was 20.7–20.8 ms in all four. This session did not reproduce the earlier 45.9 FPS evening average.
+
+At a fixed 19:00 view near (488, 1125), alternating frames used either the usual six street spotlights or zero intensity for those spots. Peak observed lamp intensity was 11.49 cd. GPU elapsed time for the world render had medians of 8.08 and 7.92 ms respectively (120 and 119 samples), and p95 values of 10.33 and 10.59 ms. This samples one camera pose and isolates only the illumination from these spots; bulb sprites, quay reflections and all other lights remained active.
+
+A separate 153.5 m evening ride sampled 170 frames with GPU timers around individual renderer calls. The world pass, including its shadow work, took 8.62 ms median and 11.07 ms p95. Ambient occlusion took 0.21 ms median, its blend took 0.08 ms, and the final grade took 0.12 ms. Each bloom draw took under 0.05 ms median. The measurements favour profiling world submissions and CPU frame spikes before reducing light or post-processing quality. They do not isolate browser presentation, CPU work or GPU operations outside those calls. Both sessions finished without reported shader or page errors.
