@@ -227,7 +227,8 @@ export function createTrafficLayer(): Layer {
       });
       scatter = new Scatter(placement.items, models, parked, {
         name: 'traffic-vehicles',
-        cellSize: 64,
+        // Cull long rows of parked cars in shorter sections at the edge of the view.
+        cellSize: 24,
         capacity: tier.capacity,
         castShadow: tier.shadows,
         marginM: 7,

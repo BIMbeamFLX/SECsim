@@ -852,3 +852,27 @@ Two 12-second Arriaga rides at native 1080p High on the RTX 4080 Laptop
 covered 153.9 and 154.7 m. They averaged 110.2 and 63.9 FPS with p95 frame
 intervals of 14.0 and 27.7 ms. Frames over 16.7 ms accounted for 3.3% and
 37.8%. These whole-route measurements do not isolate the wheel geometry.
+
+## Parked traffic at the edge of the camera
+
+The traffic layer now groups parked vehicles into 24 m spatial cells. Previously
+a 64 m cell could submit a whole line of cars after only its corner entered
+the camera view. The grid is used to select instances; it does not create
+a draw call per cell.
+
+Compared at eight fixed 1080p High camera poses on Arriaga and the promenade,
+the vehicle IDs and LODs intersecting the camera frustum matched across both
+cell sizes, as did the close shadow casters tested within 60 m. Summed across
+those poses, the instanced traffic meshes submitted 184,073 triangles with
+64 m cells and 169,200 with 24 m cells (8.1% fewer). Individual views submitted
+one to 28 fewer cars and zero to three fewer nonempty draw batches.
+
+The smaller cells cost some CPU time. In a fixed-view microbenchmark of 120
+successive selection calls per pose, median per-call time across the eight poses
+rose from 0.010 to 0.020 ms. These timings cover only traffic selection.
+
+After rebuilding, two 12-second Arriaga rides ran at native 1080p High on the
+RTX 4080 Laptop. They covered 154.5 and 153.2 m, averaged 88.0 and 84.9 FPS,
+and both had a 20.9 ms p95 interval. 12.2% and 15.0% of intervals exceeded
+16.7 ms. Two more rides on the same GPU with Auto ended at Medium and render
+scale 1. They averaged 120.0 and 121.8 FPS with 14.0 and 13.9 ms p95 intervals.
