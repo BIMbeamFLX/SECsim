@@ -252,6 +252,8 @@ export class Scatter {
         }
         const mesh = new InstancedMesh(geometry, model.material ?? material, capacity);
         mesh.name = `${options.name}-${m}-lod${lod}`;
+        // Scatter updates instance transforms only; the source triangles stay fixed.
+        mesh.userData.staticCameraBounds = true;
         mesh.instanceMatrix.setUsage(DynamicDrawUsage);
         const colours = new Float32Array(capacity * 3);
         mesh.instanceColor = new InstancedBufferAttribute(colours, 3);

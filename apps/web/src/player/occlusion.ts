@@ -3,7 +3,7 @@
  * to keep the camera on the player side of the obstruction.
  */
 import {
-  type Box3,
+  Box3,
   InstancedMesh,
   Matrix4,
   Mesh,
@@ -96,6 +96,27 @@ export function createSoftOccluderProbe(
   let reach = 0;
   let best: number | null = null;
 
+  // A tree's overall bounds contain the empty space below its crown. Group whole
+  // triangles by their lowest vertex so long trunk faces remain covered end to end.
+  function buildBands(geometry: BufferGeometry): Box3[] {
+    const bounds = geometry.boundingBox!;
+    const positions = geometry.getAttribute('position'), index = geometry.index;
+    const scale = 8 / (bounds.max.y - bounds.min.y || 1);
+    const bands = Array.from({ length: 8 }, () => new Box3());
+    const a = new Vector3(), b = new Vector3(), c = new Vector3();
+    const count = index?.count ?? positions.count;
+    for (let i = 0; i + 2 < count; i += 3) {
+      a.fromBufferAttribute(positions, index ? index.getX(i) : i);
+      b.fromBufferAttribute(positions, index ? index.getX(i + 1) : i + 1);
+      c.fromBufferAttribute(positions, index ? index.getX(i + 2) : i + 2);
+      const lowest = Math.min(a.y, b.y, c.y);
+      const band = Math.max(0, Math.min(7, Math.floor((lowest - bounds.min.y) * scale)));
+      bands[band].expandByPoint(a).expandByPoint(b).expandByPoint(c);
+    }
+    return bands.filter(band => !band.isEmpty());
+  }
+  const bandCache = new WeakMap<BufferGeometry, Box3[]>();
+
   function aim(target: Vector3, camera: Vector3): boolean {
     origin.copy(target);
     axis.subVectors(camera, target);
@@ -148,7 +169,20 @@ export function createSoftOccluderProbe(
     probe.geometry = mesh.geometry;
     probe.material = mesh.material;
     probe.matrixWorld.copy(matrix);
+    let bands: Box3[] | undefined;
+    if (mesh instanceof InstancedMesh && triangles >= 1000 && mesh.userData.staticCameraBounds) {
+      bands = bandCache.get(mesh.geometry);
+      if (!bands) {
+        bands = buildBands(mesh.geometry);
+        bandCache.set(mesh.geometry, bands);
+      }
+      inverse.copy(matrix).invert();
+    }
     for (const ray of rays) {
+      if (bands) {
+        localRay.set(origin, ray.dir).applyMatrix4(inverse);
+        if (!bands.some(box => localRay.intersectsBox(box))) continue;
+      }
       raycaster.set(origin, ray.dir);
       raycaster.far = ray.length;
       hits.length = 0;

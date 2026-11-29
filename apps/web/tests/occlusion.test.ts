@@ -50,6 +50,22 @@ describe('createSoftOccluderProbe', () => {
   const target = new Vector3(0, 1.5, 0);
   const camera = new Vector3(0, 3.5, 7);
 
+  it('keeps exact ray hits when filtering detailed instances by triangle bands', () => {
+    const geometry = new BoxGeometry(2, 2, 2, 12, 12, 12).translate(100, 0, 0);
+    const mesh = new InstancedMesh(geometry, material, 1);
+    mesh.setMatrixAt(0, new Matrix4().makeTranslation(-100, 2.5, 3.5));
+    const trees = root('vegetation', mesh);
+    const probe = createSoftOccluderProbe(() => [trees], PROBE);
+    const hit = probe.nearestHit(target, camera);
+    expect(hit).not.toBeNull();
+    mesh.userData.staticCameraBounds = true;
+    expect(probe.nearestHit(target, camera)).toBe(hit);
+    trees.position.x = 10000;
+    mesh.setMatrixAt(0, new Matrix4().makeTranslation(-10100, 2.5, 3.5));
+    trees.updateMatrixWorld(true);
+    expect(probe.nearestHit(target, camera)).toBe(hit);
+  });
+
   it('finds the entry of a crown between target and camera', () => {
     const crown = root('vegetation', box(2, 0, 2.5, 3.5));
     const probe = createSoftOccluderProbe(() => [crown], PROBE);
