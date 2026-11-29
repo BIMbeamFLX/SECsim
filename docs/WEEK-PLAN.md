@@ -20,10 +20,10 @@ This plan merges the fixed topic blocks (W1 Bitcoin and keys, W2 Nostr, W3 Nappl
 | Week | Topic [F 11-29] (C:82) | Captain | Learning game | Friday room | Barbecue stake [P] | Ship [P] | Mesh scale (C:93; weeks [P]) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | W1 | Bitcoin and keys | Gigi [F 11-29] | "Proof of Coffee" [B] | the game itself [B] | coffee for 21 | R1 Bilge Day, R2 Whose Boat? | cowork: the gateway on the pergola |
-| W2 | Nostr | open | "The Lido ban" [B phone] | "The pneumatic post" | the invitation | R3 New Canvas, R4 Hoist the Colours | first roof node |
-| W3 | Napplets | open | "The guest rooms" (new) | the game itself | orders while every card is locked | R5 Galley Upgrade | the district, one survey |
-| W4 | Mesh | Qiao Lan [F 11-27] | "First Light" [B] | "Let the signal out", short | the headcount for the cook on the peak | R6 Masthead Node | the city, then the ridge |
-| W5 | FIPS | open | a new first act (input needed); "Bench Day" [B] held in part (question 4) | "Unplug the internet" | provisions for a ship that moved (picture: input needed) | R7 Pimp My Ship, first long voyage | peaks and coast, one test balloon |
+| W2 | Nostr | Pablo [F 11-29] | "The Lido ban" [B phone] | "The pneumatic post" | the invitation | R3 New Canvas, R4 Hoist the Colours | first roof node |
+| W3 | Napplets | sandwich [F 11-29] | "The guest rooms" (new) | the game itself | orders while every card is locked | R5 Galley Upgrade | the district, one survey |
+| W4 | Mesh | Honeybadger [F 11-29] | "First Light" [B] | "Let the signal out", short | the headcount for the cook on the peak | R6 Masthead Node | the city, then the ridge |
+| W5 | FIPS | Johnatan [F 11-29] | a new first act (input needed); "Bench Day" [B] held in part (question 4) | "Unplug the internet" | provisions for a ship that moved (picture: input needed) | R7 Pimp My Ship, first long voyage | peaks and coast, one test balloon |
 | W6 | finale (internal) | the player [F 11-20] | "Check the box" [B phone] | none (DD:285) | the last round | the player at the helm | past the island |
 
 **Cameo rules, stated once** [F 11-29] (C:85): Bitcoin public figures are in. They meme themselves; never mocking them directly is mandatory; reality is enough. Details [P]: (1) only their own public statements, talks and memes, each with a source link and a date; no line "in the style of" a person; (2) pun names as in the screenplay's table (SP:204-216); (3) one data file `src/npc/cameos.data.ts`: game name, line, source URL, date, week, status; (4) removed on request: the row goes, the spot stays; (5) at most one cameo per scene, never a quest giver, never on the main chain; (6) a "featured spot" is something the player does next to the figure; the figure itself does nothing we invented; (7) a cameo spot is optional and never gates a main step. Whether a figure may get an invented act is question 7.
@@ -75,7 +75,7 @@ Lock-in on Thursday or in the first hour (flagged in `src/objectives/data.ts:193
 #### Topic block and the one principle
 Nostr [F 11-29] (C:82). Principle [P]: *your key is your name; a note you sealed is the same note on every board; no board owner can take your name.* Everyday picture: noticeboards (WG:214). The "Maps" pole [F 11-26] (C:16): who draws the map owns the land; verify, don't trust.
 #### Captain
-Open. [P] handpacker (SB:623), a roster figure and so opted in [F 11-20] (C:94). No real nym without opt-in (C:58, C:99).
+Pablo [F 11-29]. He is a placeholder host without likeness until his opt-in (C:92).
 #### Main quest chain
 | # · day | Quest · giver · place | Verb: what the player does | Ends when | What you now understand | Tag |
 | --- | --- | --- | --- | --- | --- |
@@ -111,7 +111,7 @@ Walk place. Captain. Does Mapsky leave the island or stay as a figure outside th
 #### Topic block and the one principle
 Napplets [F 11-29] (C:82). The game itself is not a napplet; single minigames become napplets [F 11-27] (C:105). What the live text says today (read 2026-11-29): a napplet is "a small, focused application that does one thing well" and "The shell composes napplets" (5D:13); napplets have no access to signing keys, and "All storage, signing, encryption, and relay access is proxied through the shell." (5D:43); the runtime computes a napplet's identity "from the napplet's own bytes" (5D:68); a napplet failing the signature or hash check "MUST be rejected" (5D:339); with a domain of its `R` set missing the shell "SHOULD reject the napplet or warn", and "Missing `O` domains MUST NOT by themselves prevent loading." (5D:240). Working principle [P], not final: *a small tool is a guest: it does one job, the house keeps the keys and checks the guest's label at the door.* "House" is a working word for what the spec calls the shell; this plan writes "shell", and "host" is out (5D:68: the runtime "MUST NOT accept it from a host"). The player word comes from the Napfather. Everyday picture (DD:279): guest boxes behind glass that speak only through a letter slot. **Principle, picture and every player sentence: input needed from the Napfather.** The spec is a draft and is read live again before any text is written (DD:283-284).
 #### Captain
-Open. [P] BitBlitBoi or Honeybadger (SB:624).
+sandwich [F 11-29]. A real person: he appears only with his opt-in (C:130); until then the captain is a placeholder figure.
 #### Main quest chain
 Every sentence in the fifth column is a draft for the claims file, `review: pending` (rule 9); "house" in them is a placeholder for the Napfather's player word for the shell.
 
@@ -150,7 +150,7 @@ Captain. Walk place. Which minigame becomes the first real napplet. Where the da
 #### Topic block and the one principle
 Mesh [F 11-29] (C:82); the carrier is Meshtastic/LoRa [F 11-26] (C:111). Principle [P]: *neighbours pass the note; there is no tower in the middle, so no single loss ends it.* Everyday picture: Avó Lurdes, who passes messages from balcony to balcony, and "friends passing a note" (WG:215). The rules in everyday words: MG:137-152.
 #### Captain
-Qiao Lan, "Bowline" [F 11-27] (C:54). She keeps the log, so the quest log is hers. She is never the butt or the default explainer of the parcel (C:51).
+Honeybadger [F 11-29], a roster figure (C:94); this replaces Qiao Lan as week 4 captain. The quest rows below still name Qiao Lan as giver: she stays sailing master and keeper of the log, so the quest log is hers, and which rows move to Honeybadger is decided when W4 is built [P]. She is never the butt or the default explainer of the parcel (C:51).
 #### Main quest chain
 | # · day | Quest · giver · place | Verb: what the player does | Ends when | What you now understand | Tag |
 | --- | --- | --- | --- | --- | --- |
@@ -186,7 +186,7 @@ The built W4 phone chain throws the bank phone into the harbour and hands out a 
 #### Topic block and the one principle
 FIPS, "Free Internetworking Peering System" (C:21). Fixed [F 11-26] (C:111): week 5 teaches FIPS through what it really does today (encrypted self-organising peering over IP, Ethernet, BLE, Tor); the game never shows FIPS running over LoRa or the balloons; the island mesh and the balloons carry Meshtastic/LoRa. Working principle [P], not final: *you reach a friend by who they are, not by where they sit* (MG:310, which demands "wording only from the live FIPS text"). As fact this plan holds only C:111's wording. Candidate picture (DD:281): a note to "Berth 7" reaches whoever is moored there now; a note to the ship reaches the ship. **Principle, picture, the transport sentence and every player line: input needed** from the cohort's FIPS explainer; the project text is read live again before anything is written (DD:284-285, FR:386-388).
 #### Captain
-Open. [P] Farmer or Salt Monster (SB:626).
+"Johnatan" [F 11-29] (Felix's spelling, to confirm): an OG programmer from the US, a classic boomer but really cool, who loves poncha. He needs an avatar, and as a real person his opt-in (C:130).
 #### Main quest chain
 | # · day | Quest · giver · place | Verb: what the player does | Ends when | What you now understand | Tag |
 | --- | --- | --- | --- | --- | --- |
@@ -325,7 +325,7 @@ Rounds of about a day each; all [P]. The order follows what unblocks the most an
 
 1. **Gates and ship.** "First Light" waits for W4 and "Bench Day" for W5; today both open in W1. Yes? C:53 has the ship repaired "in the first weeks": does the repair end with R4 in W2, with R5 to R7 as optional upgrades through W5, or must all of it be done by W3?
 2. **Friday rooms.** For W2, W3 and W5: light rooms from the existing interiors first, the full 20 min rooms after the playtest of W1 and W2? Or full rooms from the start?
-3. **Captains** for W2, W3, W5: handpacker; BitBlitBoi or Honeybadger; Farmer or Salt Monster?
+3. **Captains: answered** (Felix, 2026-11-29): W2 Pablo, W3 sandwich, W4 Honeybadger, W5 Johnatan, W6 the player. Still open: the opt-ins of Pablo, sandwich and Johnatan, the spelling of his name, and his avatar.
 4. **FIPS.** May "Bench Day" show FIPS running on 868 MHz between two boards on one table (FR:53)? Until you answer, only the failing 2.4 GHz gate (C:93) is on the main chain and the claim card stays off Friday's stage. Is "pull the plug" on Demo Day of W5 confirmed? Which wording replaces "FIPS mesh across the island" and "global FIPS network", now that the carrier is Meshtastic/LoRa?
 5. **Rudi and the parcel.** C:93 says "When Rudi Ransom appears in week 6 he hands over the key" and "The submarine arrives with" him, while the data for the meeting lie inside the box. Which comes first, and what is the scene? This plan writes none. How does "from China" show on the parcel (C:93: no real brand, the supply chain is the joke)? And: the meeting by ship, nobody boards a balloon, no sender named to the player in W5. Yes?
 6. **Experts.** Who are the Napfather, the FIPS explainer, the Nostr reviewer and the Blossom person, may we write to them, and do they appear as figures or as notebook credits?
