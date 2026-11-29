@@ -1476,3 +1476,9 @@ On build fca0c48, Chrome used Intel UHD Graphics (0xA788) with D3D11 and a 1920 
 | Evening promenade | 137 m | 71.4 | 14.1 ms | 3.5% |
 
 At fixed Low scale 1, GPU timer queries compared the previous flat room with the projected room at the same two camera positions used for the visual check. Both variants used the current opaque counter. The median summed building draw time increased from 8.78 to 8.94 ms at the cafe and from 11.78 to 12.01 ms on the street. Each pose supplied 127 complete flat-room samples and 130 projected-room samples, alternating in five-frame blocks. These timings cover the main building material, while the ride intervals above include the whole scene and adaptive resolution.
+
+### Window shading on opaque stucco
+
+The residential facade shader uses its filtered opening coverage to skip the interior when the opening occupies none of the pixel. Recessed shutter slats and individual panes now perturb the lighting normal in proportion to their visible coverage.
+
+On Intel UHD, alternating the original and revised materials at fixed Low scale 1 reduced median main-building GPU draw time from 9.01 to 8.45 ms at the cafe and from 12.02 to 11.43 ms on the street (127 original and 130 revised frames per view). Direct scene comparisons at 1577 × 887 showed zero pixels with a rounded luminance difference on Low. On High, 11,870 pixels at the cafe and 17,165 on the street changed, all by less than eight luminance levels out of 255. Both tiers rendered without a shader or page error.
