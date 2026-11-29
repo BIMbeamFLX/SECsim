@@ -7,12 +7,18 @@
  * them, so a caller can start early (after each layer) and wait once at the end.
  */
 import {
+  BackSide,
   type Camera,
+  DoubleSide,
+  FrontSide,
   Group,
   HalfFloatType,
+  type InstancedMesh,
   type Light,
   type Material,
   type Mesh,
+  MeshDepthMaterial,
+  type MeshStandardMaterial,
   type Object3D,
   PointLight,
   type Scene,
@@ -20,6 +26,7 @@ import {
   type SkinnedMesh,
   SpotLight,
   type Texture,
+  VSMShadowMap,
   WebGLRenderTarget,
   type WebGLRenderer,
 } from 'three';
@@ -336,6 +343,52 @@ export function retainPrograms(renderer: WebGLRenderer, kept: WeakSet<object>): 
   return added;
 }
 
+/** Link representative shadow casters with the same light counts and empty fog as the shadow pass. */
+function prepareShadowPrograms(renderer: WebGLRenderer, scene: Scene, camera: Camera): Set<Material> {
+  const lights = Object.create(scene) as Scene;
+  lights.fog = null;
+  lights.environment = null;
+  const reverseSide = [BackSide, FrontSide, DoubleSide] as const;
+  const casters = new Group();
+  const variants = new Set<string>();
+  scene.traverse(node => {
+    const mesh = node as InstancedMesh & SkinnedMesh;
+    if (!mesh.isMesh || !mesh.castShadow) return;
+    for (const source of [mesh.material].flat() as MeshStandardMaterial[]) {
+      let depth = mesh.customDepthMaterial;
+      if (!depth) {
+        // Cover the ordinary opaque caster path. Cutouts and displaced meshes have
+        // additional shadow settings of their own in WebGLShadowMap.
+        if (source.alphaTest || source.alphaMap || source.alphaToCoverage || source.displacementMap ||
+            source.clippingPlanes?.length || mesh.geometry.morphAttributes.position) continue;
+        const side = source.shadowSide ?? (renderer.shadowMap.type === VSMShadowMap
+          ? source.side : reverseSide[source.side]);
+        const key = [side, source.map?.channel ?? -1, !!mesh.isInstancedMesh,
+          !!mesh.instanceColor, !!mesh.isSkinnedMesh, !!mesh.geometry.attributes.tangent,
+          !!mesh.geometry.attributes.uv1, !!mesh.geometry.attributes.uv2].join('/');
+        if (variants.has(key)) continue;
+        variants.add(key);
+        const material = new MeshDepthMaterial({ side, map: source.map ?? null });
+        // Keep the link alive until its source leaves the world on a tier rebuild or exit.
+        const release = (): void => {
+          material.dispose();
+          source.removeEventListener('dispose', release);
+        };
+        source.addEventListener('dispose', release);
+        depth = material;
+      }
+      const caster = Object.create(mesh) as Mesh;
+      caster.children = [];
+      caster.parent = casters;
+      caster.material = depth;
+      casters.children.push(caster);
+    }
+  });
+  return casters.children.length
+    ? compileScene(renderer, casters, camera, true, { lightsFrom: lights })
+    : new Set();
+}
+
 /**
  * Compile the programs of all materials in the scene (see compileScene), upload their
  * textures while the programs link and wait until all are linked, or with defer until only
@@ -352,19 +405,7 @@ export async function precompileScene(
 ): Promise<{ compiled: number; linking: Material[] }> {
   const materials = compileScene(renderer, scene, camera, offscreen);
   if (renderer.shadowMap.enabled) {
-    // The shadow draw uses the world's lights but an empty scene for fog and environment.
-    const lights = Object.create(scene) as Scene;
-    lights.fog = null;
-    lights.environment = null;
-    scene.traverse(node => {
-      const mesh = node as SkinnedMesh;
-      if (!mesh.isSkinnedMesh || !mesh.castShadow || !mesh.customDepthMaterial) return;
-      const caster = Object.create(mesh) as SkinnedMesh;
-      caster.children = [];
-      caster.material = mesh.customDepthMaterial;
-      compileScene(renderer, caster, camera, true, { lightsFrom: lights });
-      materials.add(mesh.customDepthMaterial);
-    });
+    for (const depth of prepareShadowPrograms(renderer, scene, camera)) materials.add(depth);
   }
 
   const textures = new Set<Texture>();

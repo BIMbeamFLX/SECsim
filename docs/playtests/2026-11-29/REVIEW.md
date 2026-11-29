@@ -226,3 +226,9 @@ On the production build at b0b82e0, Chrome on Intel UHD completed the 822 m navi
 | First 100 m, 793 frames | 59.4 | 20.9 ms | 50.0 ms | 175 ms |
 
 Fourteen of the twenty frame intervals above 25.01 ms fell in the first 100 m. In a separate instrumented departure, first-use WebGL program-log reads took 40–48 ms each in six shadow draws. The materials were MeshDepthMaterial variants for instanced harbour lights, buoys, harbour chunks, the parked taxi and a further mesh named Mesh_0. The existing precompileScene shadow warm-up explicitly selects skinned meshes with custom depth materials. The trace identifies six recurring stalls. The cause of the single 175 ms interval remains unverified. [Regular gameplay camera at the first 100 m](harbour-departure.jpg).
+
+### Shadow programs at departure
+
+The loading pass now compiles representative opaque shadow casters, including colour-instanced buoys and the parked taxi. In the instrumented repeat of the first 100 m, no WebGL program-log read exceeded 2 ms during the ride. The same probe previously found six shadow draws with 40–48 ms reads.
+
+On the full 822 m ride with automatic quality, the first 100 m p99 dropped from 50 to 25 ms. The count of frames above 25.01 ms fell from 14 to 7 at departure and from 20 to 11 over the entire ride. The scooter reached the door in 110.8 seconds, averaging 62.1 FPS with a 20.8 ms p95. The largest interval was still 170.8 ms at the start (previously 175 ms). These are single runs per build and the ending render scales were 0.65 and 0.70 respectively.

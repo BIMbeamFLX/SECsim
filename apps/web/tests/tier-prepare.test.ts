@@ -3,7 +3,9 @@
  * lights, shader stages kept across a rebuild, and the terrain's program twin.
  */
 import {
+  BackSide,
   DataTexture,
+  InstancedMesh,
   Group,
   type Material,
   Mesh,
@@ -89,6 +91,25 @@ it.each([true, false])('prepares pooled figure depth when shadows are enabled (%
   );
   expect(figure.visible).toBe(false);
   expect(scene.children).toEqual([figure]);
+});
+
+it('prelinks shared opaque and instanced depth variants without changing the live casters', async () => {
+  const scene = new Scene();
+  const first = lambertMesh(), second = lambertMesh();
+  const instanced = new InstancedMesh(first.geometry, first.material, 2);
+  for (const mesh of [first, second, instanced]) {
+    mesh.castShadow = true;
+    scene.add(mesh);
+  }
+  const calls: CompileCall[] = [];
+  const renderer = Object.assign(recordingRenderer(scene, calls), {
+    shadowMap: { enabled: true }, properties: { get: () => ({}) }, info: { programs: [] },
+  });
+  await precompileScene(renderer, scene, new PerspectiveCamera(), false);
+  expect(calls[1].materials).toHaveLength(2);
+  expect(calls[1].materials.every(m => m instanceof MeshDepthMaterial && m.side === BackSide)).toBe(true);
+  expect(scene.children).toEqual([first, second, instanced]);
+  expect(first.customDepthMaterial).toBeUndefined();
 });
 
 describe('work in slices', () => {
