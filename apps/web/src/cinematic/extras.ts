@@ -108,7 +108,16 @@ export function opaqueTriangles(
   return kept;
 }
 
-/** Read the alpha of a loaded texture (nearest, wrapped); null without a DOM or an image. */
+/**
+ * Pixel column (or row) of a texture coordinate on an edge of `size` pixels, nearest: 0 to 1
+ * clamps, so a card on the far atlas edge reads its own last pixel; outside it wraps.
+ */
+export function texelOf(u: number, size: number): number {
+  const f = u >= 0 && u <= 1 ? u : u - Math.floor(u);
+  return Math.min(Math.floor(f * size), size - 1);
+}
+
+/** Read the alpha of a loaded texture (nearest); null without a DOM or an image. */
 export function alphaSampler(texture: Texture | null | undefined): AlphaAt | null {
   const image = texture?.image as CanvasImageSource | undefined;
   if (!texture || !image || typeof document === 'undefined') return null;
@@ -126,9 +135,9 @@ export function alphaSampler(texture: Texture | null | undefined): AlphaAt | nul
   const data = g.getImageData(0, 0, size, size).data;
   const flip = texture.flipY;
   return (u: number, v: number): number => {
-    const x = Math.min(Math.floor((u - Math.floor(u)) * size), size - 1);
-    const fv = v - Math.floor(v);
-    const y = Math.min(Math.floor((flip ? 1 - fv : fv) * size), size - 1);
+    const x = texelOf(u, size);
+    const row = texelOf(v, size);
+    const y = flip ? size - 1 - row : row;
     return data[(y * size + x) * 4 + 3] / 255;
   };
 }

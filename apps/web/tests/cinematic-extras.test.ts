@@ -19,6 +19,7 @@ import {
   keepsColour,
   opaqueTriangles,
   speakingFigures,
+  texelOf,
 } from '../src/cinematic/extras';
 import { EXTRAS, KEEP_COLOUR, SPEAKER_FIGURES, VOICE_ONLY } from '../src/cinematic/extras.data';
 import { BYSTANDERS } from '../src/cinematic/scenes/arrival/bystanders';
@@ -95,6 +96,14 @@ describe('intro grey extras', () => {
     expect(kept).toEqual([0, 1, 2]);
     // Without an index, every three vertices are one triangle.
     expect(opaqueTriangles(null, 6, uv, alphaAt)).toEqual([0, 1, 2]);
+  });
+
+  it('reads the atlas edge at its own last pixel, wraps outside', () => {
+    expect(texelOf(0, 512)).toBe(0);
+    expect(texelOf(1, 512)).toBe(511);
+    expect(texelOf(0.5, 512)).toBe(256);
+    expect(texelOf(1.25, 512)).toBe(128);
+    expect(texelOf(-0.25, 512)).toBe(384);
   });
 
   it('reads quantised texture coordinates as the files store them', () => {
