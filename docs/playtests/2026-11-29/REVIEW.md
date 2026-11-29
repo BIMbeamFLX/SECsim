@@ -191,3 +191,9 @@ Both captures had two frames over 33.4 ms, all on the first leg. Separate WebGL 
 A pooled pedestrian now supplies the skinned depth material during loading. The warm-up uses the shadow pass's render target format and lights, with fog and environment omitted. Two independent first-leg WebGL captures saw no program-info read over 5 ms after movement began. The preceding capture had shown a 20 ms read for the skinned depth program.
 
 The full dusk walk reached all ten waypoints, reporting 2,781 frames at 67.4 FPS, p95 16.8 ms and p99 20.9 ms. The longest frame was 66.6 ms (95.9 ms in the previous full walk). Two frames exceeded 33.4 ms, both in the first 125 ms. The approach to the bathing steps averaged 58.7 FPS in this run. No page or shader errors were reported.
+
+## Street-detail culling at the bathing approach
+
+At the east end of the café frontage (1676.4, 1106.1), four city-wide instance batches were still submitting 9,432 triangles of basalt props in the view towards the stairs. District bounds now exclude offscreen instances, and visible districts still share one draw per material/shape batch. At the same camera position the four draws disappeared. From the harbour, turning the camera from town to open sea reduced the six instance counts from [223, 45, 42, 17, 133, 133] to zero. Turning back restored all six counts.
+
+The full 1080p Intel UHD Auto dusk walk reached the bathing platform, averaging 66.0 FPS with a 16.8 ms p95 and a 75 ms maximum. The approach segment averaged 60.8 FPS (58.7 in the preceding full walk). Separate short approach runs varied between 60.6 and 62.6 FPS before and after, so these runs establish a submission reduction rather than a consistent frame-rate gain. No page or shader errors were reported.

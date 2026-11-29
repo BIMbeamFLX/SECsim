@@ -1625,6 +1625,7 @@ export async function createGame(
     }
     updateFocus();
     river?.update(dt);
+    streetDetails?.update(camera);
     for (const layer of layers) layer.update?.(dt, ctx);
 
     if (lateMaterials?.update()) lateMaterials = null;
