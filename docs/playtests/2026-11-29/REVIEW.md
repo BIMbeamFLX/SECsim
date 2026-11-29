@@ -1385,3 +1385,16 @@ The [22:00 quayside comparison](liner-cabins-at-night.jpg) shows the liner's lit
 ## Western berth retaining bank
 
 At (60, 6, 1529) the foreground ray hit the draped harbour paving over the terrain. Its steep faces now carry staggered basalt courses with slight tone differences between stones. Interpolated surface normals soften the transition into paving. The [matched water-side crops](west-berth-basalt.jpg) show the material change on the same geometry. A ten-second tracking shot along the bank at native 1080p High averaged 128.8 FPS with a 9.0 ms maximum frame interval on the RTX 4080 Laptop GPU.
+
+## Integrated graphics on the Avenida do Mar scooter crossing
+
+Chrome's active WebGL renderer identified the Intel UHD Graphics (0xA788), using D3D11. At a 1920 × 1080 viewport on Auto, four sessions ran in A/B/B/A order, three rides per session. Each ride started at (1074, 1103.65) at 14:00 with a 30 m camera orbit, crossed 25 m under throttle, and ended with a dismount. The comparison changed only the frame-time percentile used for automatic resolution. The figures below aggregate the recorded animation frame intervals for each setting.
+
+| Frame-time percentile driving Auto | Sampled intervals | Average FPS | p95 frame interval | Intervals over 20 ms | Mean scene scale |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 80th | 2188 | 64.8 | 22.5 ms | 6.95% | 0.82 |
+| 90th | 2275 | 67.4 | 16.6 ms | 3.12% | 0.79 |
+
+The integrated GPU uses the 90th percentile. The mean scene scale is relative to the pixel-budgeted render size, which was 0.822 times the viewport dimensions. This comparison measures a short daytime crossing. It does not establish sustained 60 FPS across Funchal. To repeat the longer ride benchmark on hybrid Windows systems, pass the adapter LUID from the current machine's Chrome GPU page and `--expect-gpu integrated` to `tools/measure_rides.py`.
+
+With the change in the production build, the four 12-second rides all finished inside the mapped roads on their first attempt. Average FPS / p95 interval was 71.6 / 20.6 ms on the daytime promenade, 74.0 / 14.1 ms in the centre, 70.8 / 14.2 ms on Arriaga, and 75.3 / 14.1 ms on the evening promenade. The hardware check rejected a separate run that requested discrete graphics while Chrome was using the Intel UHD.

@@ -164,7 +164,7 @@ export const AUTO_QUALITY: AutoQualityConfig = {
  * keep a sharper floor and check whether a smaller scene actually reduced frame time.
  */
 export function autoQualityFor(gpu: GpuClass): AutoQualityConfig {
-  if (gpu === 'integrated') return { ...AUTO_QUALITY, loadQuantile: 0.8 };
+  if (gpu === 'integrated') return { ...AUTO_QUALITY, loadQuantile: 0.9 };
   return gpu === 'discrete' ? { ...AUTO_QUALITY, minScale: 0.85, judgeDown: true } : AUTO_QUALITY;
 }
 

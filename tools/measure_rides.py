@@ -197,12 +197,27 @@ def main() -> None:
         help="Repeat the four rides in reverse order in the same session",
     )
     parser.add_argument("--screenshots", type=Path, help="Optional directory for final ride views")
-    parser.add_argument(
+    adapter = parser.add_mutually_exclusive_group()
+    adapter.add_argument(
         "--prefer-discrete",
         action="store_true",
         help="Ask Chrome for its high performance GPU on a hybrid laptop",
     )
+    adapter.add_argument("--adapter-luid", help="Windows GPU LUID from chrome://gpu, HIGH,LOW")
+    parser.add_argument(
+        "--expect-gpu",
+        choices=["integrated", "discrete", "software", "unknown"],
+        help="Abort before measuring if the game's active WebGL adapter has a different class",
+    )
     args = parser.parse_args()
+    if args.adapter_luid is not None:
+        words = args.adapter_luid.split(",")
+        if (
+            sys.platform != "win32"
+            or len(words) != 2
+            or not all(word.isascii() and word.isdecimal() for word in words)
+        ):
+            parser.error("--adapter-luid requires Windows and two comma-separated decimal words")
     if args.scale is not None and (args.quality == "auto" or not 0.5 <= args.scale <= 1):
         parser.error("--scale requires a fixed quality tier and a value from 0.5 to 1")
     scale_query = "" if args.scale is None else f"&scale={args.scale}"
@@ -210,7 +225,9 @@ def main() -> None:
         args.screenshots.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as playwright:
         switches = ["--force-high-performance-gpu"] if args.prefer_discrete else []
-        if args.prefer_discrete and sys.platform == "win32":
+        if args.adapter_luid:
+            switches.append(f"--use-adapter-luid={args.adapter_luid}")
+        if (args.prefer_discrete or args.adapter_luid) and sys.platform == "win32":
             switches.append("--use-angle=d3d11")
         browser = playwright.chromium.launch(channel="chrome", args=switches)
         page = browser.new_page(viewport={"width": args.width, "height": args.height})
@@ -224,6 +241,11 @@ def main() -> None:
             wait_until="domcontentloaded",
         )
         page.wait_for_function("!!window.__secsim?.scooter", timeout=120000)
+        render = page.evaluate("window.__secsim.getState().render")
+        if args.expect_gpu and render["gpu"] != args.expect_gpu:
+            raise RuntimeError(
+                f"Expected {args.expect_gpu} GPU, got {render['gpu']} ({render['gpuName']})"
+            )
         roads = page.request.get(f"{args.url.rstrip('/')}/world/roads.json").json()["roads"]
         promenade = [
             r for r in roads if r["id"] in {"w167023049", "w316457938", "w166623131", "w166623137"}
@@ -286,7 +308,12 @@ def main() -> None:
             )
             if args.screenshots:
                 page.screenshot(path=args.screenshots / f"{run_name}.jpg", quality=88)
-        output = {"viewport": [args.width, args.height], "rides": report}
+        output = {
+            "viewport": [args.width, args.height],
+            "gpu": render["gpu"],
+            "gpuName": render["gpuName"],
+            "rides": report,
+        }
         if args.include_coast:
             output["coast"] = measure_coast(page, args.screenshots)
         browser.close()

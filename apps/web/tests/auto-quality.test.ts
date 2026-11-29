@@ -210,11 +210,11 @@ describe('render scale controller', () => {
     expect(state.upHoldS).toBeLessThanOrEqual(AUTO_QUALITY.upHoldS * 4);
   });
 
-  it('reduces integrated GPU load when every third frame misses the budget', () => {
+  it.each([3, 7])('reduces integrated GPU load when one in %i frames misses the budget', (period) => {
     const config = autoQualityFor('integrated');
     let state = createAutoQualityState(1, config);
     for (let i = 0; i < 240; i++) {
-      const frameMs = i % 3 === 0 ? 25 : 16.7;
+      const frameMs = i % period === 0 ? 25 : 16.7;
       state = stepAutoQuality(state, { frameMs }, config).state;
     }
     expect(state.scale).toBeLessThan(1);
