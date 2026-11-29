@@ -1011,3 +1011,16 @@ Build `4925a6d`, native High, 1920 × 1080, RTX 4080 Laptop. Four twelve-second 
 | 45 Hz | 42.3 | 157.6 | 44.9 | 27.8 |
 
 During a steering input at 30 Hz, the probe rendered the same scene and camera twice, once with the cached atlas and once with an immediate refresh. Mean absolute differences in the raw RGB channels were 0.27, 0.26 and 0.08 on a 0–255 scale. Palm shadows differed locally. A single image pair measures spatial differences only. The 30 Hz setting saved about 13 atlas refreshes per second, but both 30 Hz ride averages overlapped the variation between the controls or were within 0.5 FPS of a control. High keeps its 45 Hz cadence.
+
+## Native High scooter rides after the foliage raycast changes
+
+Build `1c25d22`, Chrome on the RTX 4080 Laptop GPU, D3D11, 1920 × 1080. Four twelve-second rides ran in one warmed session with automatic quality disabled, render scale 1 and pixel ratio 1. Each passed the mapped road check on its first attempt. Times below are browser animation callback intervals.
+
+| Ride | Displacement (m) | Mean FPS | p95 (ms) | p99 (ms) | Frames over 16.7 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Promenade, 17:00 | 135.2 | 94.6 | 14.0 | 20.8 | 1.6% |
+| Rua 5 de Outubro, 13:00 | 148.1 | 112.6 | 13.9 | 14.0 | 0.1% |
+| Arriaga, 17:00 | 154.6 | 95.1 | 14.0 | 14.1 | 0.9% |
+| Promenade, 19:00 | 125.0 | 100.3 | 14.0 | 14.0 | 0.5% |
+
+An independent 157.3 m Arriaga ride counted 1,288 main-world draws into the 1920 × 1080 HDR scene target over 1,288 animation callbacks. The draw count checks that the benchmark was sampling a world that rendered every frame. It does not measure physical display presentation. These runs establish current throughput on one laptop. The earlier shadow and MSAA experiments used other builds and sessions, so the difference between those numbers and this table cannot be attributed to the raycast changes alone.
