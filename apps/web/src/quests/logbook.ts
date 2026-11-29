@@ -1,7 +1,8 @@
 /**
  * The crew logbook as a model, pure: what the phone's Logbook app shows for a quest log. Three
- * parts: this week's main chain, one stamped line per finished quest (nothing is ever removed or
- * reordered: the log has no eraser) and the six weeks. The view is logbook-view.ts.
+ * parts: the main quests of this week that are still open, the six weeks, and one stamped line
+ * per finished quest (nothing is ever removed or reordered: the log has no eraser). A quest is
+ * in one list only: open under "This week", then logged. The view is logbook-view.ts.
  */
 import { OBJECTIVES } from '../objectives/data';
 import { byShortcut, cursor, isDemoDay, questFinished, stamp, week, weeksDone } from './log';
@@ -20,13 +21,11 @@ const STEP_TEXT: ReadonlyMap<string, string> = new Map(
   OBJECTIVES.map((def) => [def.id, def.taxi?.text ?? def.text]),
 );
 
-/** One main quest of the current week. */
+/** One open main quest of the current week: the current goal, or one still ahead. */
 export interface ChainRow {
   id: string;
   title: string;
-  status: 'done' | 'now' | 'later';
-  /** How a done quest ended; null while it is open. */
-  stamp: How | null;
+  status: 'now' | 'later';
   /** The current step of the current quest, unless it only repeats the title; else null. */
   text: string | null;
   /** On the current Demo Day: how to get there, or that the world has no place for it. */
@@ -61,6 +60,7 @@ export interface WeekRow {
 export interface LogbookModel {
   /** The week of the current goal; the last week once every quest is finished. */
   week: number;
+  /** Empty once every quest is finished. */
   chain: ChainRow[];
   log: LogRow[];
   weeks: WeekRow[];
@@ -91,17 +91,15 @@ export function logbookModel(
   const main = quests.filter((quest) => quest.kind === 'main');
 
   const chain = main
-    .filter((quest) => quest.week === now)
+    .filter((quest) => quest.week === now && !questFinished(state, quest))
     .map((quest): ChainRow => {
-      const ended = stamp(state, quest.id, quests);
       const current = at?.quest.id === quest.id;
       const demo = isDemoDay(quest);
       const line = at && current && !demo ? (STEP_TEXT.get(at.step) ?? null) : null;
       return {
         id: quest.id,
         title: quest.title,
-        status: ended ? 'done' : current ? 'now' : 'later',
-        stamp: ended,
+        status: current ? 'now' : 'later',
         text: line !== null && line.startsWith(quest.title) ? null : line,
         note: current && demo ? (hasVenue ? LOGBOOK.demoDay : LOGBOOK.noVenue) : null,
       };

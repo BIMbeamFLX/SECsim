@@ -37,31 +37,32 @@ const text = (id: string): string => OBJECTIVES.find((def) => def.id === id)?.te
 const model = (state: QuestState): ReturnType<typeof logbookModel> => logbookModel(state, true);
 
 describe('this week', () => {
-  it('lists the main quests of the current week: done, now, later', () => {
-    const model = logbookModel(logOf('go-to-cowork'), true);
-    expect(model.week).toBe(1);
-    expect(model.chain.map((row) => `${row.status}:${row.title}`)).toEqual([
-      'done:Sunday',
-      'done:Walk at the Lido',
+  it('lists the open main quests of the current week: now, later', () => {
+    const monday = model(logOf('go-to-cowork'));
+    expect(monday.week).toBe(1);
+    expect(monday.chain.map((row) => `${row.status}:${row.title}`)).toEqual([
       'now:Beat Pablo once',
       "later:Hear Mapsky's pitch",
       'later:Lock in: your demo',
       'later:Demo Day',
     ]);
-    const stamps = model.chain.map((row) => row.stamp);
-    expect(stamps).toEqual(['played', 'played', null, null, null, null]);
+    // What is finished stands in the log, not here: no quest is listed twice.
+    expect(monday.log.map((row) => row.line)).toEqual(['W1 · Sunday', 'W1 · Walk at the Lido']);
+    for (const state of [EMPTY_LOG, logOf('sleep'), logOf('lock-in'), logOf('free-time', 3)]) {
+      const page = model(state);
+      const logged = page.log.map((row) => row.id);
+      for (const row of page.chain) expect(logged, row.id).not.toContain(row.id);
+      expect(page.chain[0]?.status).toBe('now');
+    }
+    // Sunday evening: the quest is open until its last step, the bed.
+    const sunday = model(logOf('sleep'));
+    expect(sunday.chain[0]).toMatchObject({ status: 'now', title: 'Sunday', text: text('sleep') });
+    expect(sunday.log).toEqual([]);
   });
 
   it('gives the current quest the text of its current step, and no other row a text', () => {
-    const model = logbookModel(logOf('go-to-cowork'), true);
-    expect(model.chain.map((row) => row.text)).toEqual([
-      null,
-      null,
-      text('go-to-cowork'),
-      null,
-      null,
-      null,
-    ]);
+    const monday = model(logOf('go-to-cowork'));
+    expect(monday.chain.map((row) => row.text)).toEqual([text('go-to-cowork'), null, null, null]);
     expect(logbookModel(logOf('dinner'), true).chain[0]).toMatchObject({
       status: 'now',
       title: 'Sunday',
@@ -75,16 +76,19 @@ describe('this week', () => {
 
   it('stamps a skipped quest as heard', () => {
     // A start without a save begins at the cowork: Sunday and the Walk were never played.
-    const model = logbookModel(logOf('junk', 1), true);
-    expect(model.chain.slice(0, 2).map((row) => row.stamp)).toEqual(['heard', 'heard']);
+    const start = model(logOf('junk', 1));
+    expect(start.log.slice(0, 2).map((row) => `${row.id}:${row.stamp}`)).toEqual([
+      'sunday:heard',
+      'walk:heard',
+    ]);
   });
 
   it('never repeats the title under the current row', () => {
     // The match and the pitch have one step, named like the quest: the title says it all.
-    expect(model(logOf('play-match')).chain[2]).toMatchObject({ status: 'now', text: null });
-    expect(model(logOf('hear-pitch')).chain[3]).toMatchObject({ status: 'now', text: null });
+    expect(model(logOf('play-match')).chain[0]).toMatchObject({ status: 'now', text: null });
+    expect(model(logOf('hear-pitch')).chain[0]).toMatchObject({ status: 'now', text: null });
     // The Walk is a taxi ride from the flat: the row says so, as the goal chip does.
-    const walk = model(logOf('walk-lido')).chain[1];
+    const walk = model(logOf('walk-lido')).chain[0];
     expect(walk).toMatchObject({ status: 'now', title: 'Walk at the Lido' });
     expect(walk.text).toBe('Taxi to the Lido · P');
     for (const state of [EMPTY_LOG, logOf('sleep'), logOf('lock-in'), logOf('free-time', 3)]) {
@@ -110,13 +114,12 @@ describe('this week', () => {
         id: 'demo-w2',
         title: MISSIONS[1].title,
         status: 'now',
-        stamp: null,
         text: null,
         note: LOGBOOK.demoDay,
       },
     ]);
     // A Demo Day that is still ahead carries no line.
-    expect(model(logOf('lock-in')).chain[5]).toMatchObject({ status: 'later', note: null });
+    expect(model(logOf('lock-in')).chain[1]).toMatchObject({ status: 'later', note: null });
   });
 
   it('says so when the world has no place for the Demo Day', () => {
@@ -129,19 +132,11 @@ describe('this week', () => {
     expect(done.chain.every((row) => row.note === null)).toBe(true);
   });
 
-  it('shows the last week, all done, once every week has ended', () => {
-    const model = logbookModel(logOf('free-time', 6), true);
-    expect(model.week).toBe(6);
-    expect(model.chain).toEqual([
-      {
-        id: 'demo-w6',
-        title: MISSIONS[5].title,
-        status: 'done',
-        stamp: 'played',
-        text: null,
-        note: null,
-      },
-    ]);
+  it('has nothing open once every week has ended', () => {
+    const end = model(logOf('free-time', 6));
+    expect(end.week).toBe(6);
+    expect(end.chain).toEqual([]);
+    expect(end.log[end.log.length - 1]).toMatchObject({ id: 'demo-w6', stamp: 'played' });
   });
 });
 

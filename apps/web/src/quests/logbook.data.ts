@@ -8,9 +8,13 @@ export const LOGBOOK = {
   /** {n} is the week of the current goal. */
   week: 'Week {n}',
   thisWeek: 'This week',
+  /** Under "This week" once nothing is open. */
+  ended: 'Nothing open. All six weeks are logged.',
   log: 'Logged',
   weeks: 'Weeks',
-  empty: 'Nothing logged yet.',
+  /** Says what the six rows are. */
+  weeksNote: 'Every week ends with its Demo Day.',
+  empty: 'Nothing yet. A quest is logged when it ends.',
   /** How a quest ended: the player did it, or it was done or skipped for them. */
   stamps: { played: 'Got it', heard: 'Heard' },
   /** Marks a week whose Demo Day a cheat ended; a glyph until a drawn icon exists. */

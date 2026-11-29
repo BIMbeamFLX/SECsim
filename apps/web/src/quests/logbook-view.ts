@@ -41,13 +41,13 @@ function head(name: string, ...marks: HTMLElement[]): HTMLElement {
   return line;
 }
 
-/** One quest of this week: done with its stamp, the current one with its step, or still ahead. */
+/** One open quest of this week: the current one with its step, or one still ahead. */
 function chainRow(row: ChainRow): HTMLElement {
   const item = el('li', 'logbook-row');
   item.dataset.quest = row.id;
   item.dataset.status = row.status;
   if (row.status === 'now') item.setAttribute('aria-current', 'step');
-  item.append(head(row.title, ...(row.stamp ? [stampOf(row.stamp)] : [])));
+  item.append(head(row.title));
   if (row.text !== null) item.append(el('p', 'logbook-note', row.text));
   if (row.note !== null) item.append(el('p', 'logbook-note', row.note));
   return item;
@@ -72,25 +72,40 @@ function weekRow(row: WeekRow): HTMLElement {
   return item;
 }
 
-/** A headed list of rows, or the line that stands for an empty one. */
-function section(title: string, name: string, rows: HTMLElement[], empty?: string): HTMLElement[] {
+/** A headed list of rows: `empty` stands for a list without rows, `note` is a line above it. */
+function section(
+  title: string,
+  name: string,
+  rows: HTMLElement[],
+  text: { empty?: string; note?: string } = {},
+): HTMLElement[] {
   const heading = el('h4', 'logbook-head', title);
-  if (rows.length === 0 && empty !== undefined) return [heading, el('p', 'logbook-note', empty)];
+  if (rows.length === 0 && text.empty !== undefined) {
+    return [heading, el('p', 'logbook-note', text.empty)];
+  }
   const list = el('ol', 'logbook-list');
   list.dataset.list = name;
   list.append(...rows);
-  return [heading, list];
+  return text.note === undefined
+    ? [heading, list]
+    : [heading, el('p', 'logbook-note', text.note), list];
 }
 
-/** Draw the logbook into the page, replacing what it showed. */
+/**
+ * Draw the logbook into the page, replacing what it showed: what is open, the six weeks (always
+ * six rows), then the log, which grows and so comes last.
+ */
 export function renderLogbook(page: HTMLElement, model: LogbookModel): void {
   const title = el('h3', 'logbook-title', LOGBOOK.title);
   const week = el('p', 'logbook-week', LOGBOOK.week.replace('{n}', String(model.week)));
+  const chain = model.chain.map(chainRow);
+  const weeks = model.weeks.map(weekRow);
+  const log = model.log.map(logRow);
   page.replaceChildren(
     title,
     week,
-    ...section(LOGBOOK.thisWeek, 'chain', model.chain.map(chainRow)),
-    ...section(LOGBOOK.log, 'log', model.log.map(logRow), LOGBOOK.empty),
-    ...section(LOGBOOK.weeks, 'weeks', model.weeks.map(weekRow)),
+    ...section(LOGBOOK.thisWeek, 'chain', chain, { empty: LOGBOOK.ended }),
+    ...section(LOGBOOK.weeks, 'weeks', weeks, { note: LOGBOOK.weeksNote }),
+    ...section(LOGBOOK.log, 'log', log, { empty: LOGBOOK.empty }),
   );
 }
