@@ -3,6 +3,7 @@ import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { extendMaterial, insertAfter } from '../../../render/shader';
 import type { WorldData } from '../../format';
 import { heightAt, type HeightGrid } from '../../heightfield';
+import { buildTiagoShore } from './tiagoShore';
 
 /** Limewashed sea battery between São Tiago's three basalt corners. */
 function paintTiagoBattery(scene: Object3D): void {
@@ -59,7 +60,10 @@ export async function prepareFunchalForts(data: WorldData, grid: HeightGrid, coa
       .catch(error => { console.warn('Fort terraces unavailable', error); return null; })
     : null;
   const memorial = forts?.scene.getObjectByName('JacksonAtSocorro');
-  if (forts) paintTiagoBattery(forts.scene);
+  if (forts) {
+    paintTiagoBattery(forts.scene);
+    forts.scene.add(buildTiagoShore());
+  }
   if (memorial) memorial.position.y = heightAt(grid, memorial.position.x, memorial.position.z);
   const fortIds = new Set(['w1571749618', 'w165551867', 'w746954604']);
   if (forts) for (const building of data.buildings) {
