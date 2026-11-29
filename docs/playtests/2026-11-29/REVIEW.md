@@ -156,3 +156,9 @@ The 43 treads now read as paired cut-basalt slabs. Their staggered joints and na
 The avatar started on Beco do Socorro by the fort at (1572.3, 1121.7), walked via Rua de Santa Maria and Largo do Socorro past the bar, turned seaward and descended to the platform at (1677.0, 1147.8). The browser test used normal forward input and steering after the initial spawn. The avatar reached all ten waypoints on foot and finished grounded at 2.21 m. No page or shader errors were reported.
 
 A separate ten-second descent under normal movement at 1080p on Intel UHD Auto averaged 77.3 FPS, with p95 at 16.7 ms.
+
+## Barreirinha Bar Café entrance
+
+The previous poncha board showed bare wood from the Largo. Its lettering lay inside the board and faced inward. A folding board now has separate outward-facing chalk surfaces on the east and west. The café awning has a cream and ochre striped underside and a matching valance. Both changes reuse the existing material batches. [Street-level comparison, earlier on the left](barreirinha-cafe.jpg).
+
+The board was checked from both approaches at 16:00. A separate 6.5-second walk using forward input along the frontage covered 25.7 m in the 1080p Intel UHD Auto run and averaged 67.9 FPS (p95 16.8 ms). The avatar finished grounded and the browser reported no shader or page errors.

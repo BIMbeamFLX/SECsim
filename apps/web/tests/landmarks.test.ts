@@ -166,6 +166,19 @@ describe('landmark geometry', () => {
     }
   });
 
+  it('faces the terrace chalkboard lettering out toward both street approaches', () => {
+    const { positions, normals } = buildSite(LANDMARK_SITES[1], slope, 'lite').arrays('sign');
+    const centreX = BARREIRINHA.terrace.x0 + 0.2;
+    const centreZ = BARREIRINHA.terrace.z0 + 0.7;
+    const sides = new Set<number>();
+    for (let i = 0; i < positions.length; i += 3) {
+      if (Math.abs(positions[i + 2] - centreZ) > 0.4) continue;
+      expect((positions[i] - centreX) * normals[i]).toBeGreaterThan(0);
+      sides.add(Math.sign(normals[i]));
+    }
+    expect(sides).toEqual(new Set([-1, 1]));
+  });
+
   it('lights windows at night only', () => {
     expect(nightShare(1)).toBe(0);
     expect(nightShare(0)).toBe(1);
