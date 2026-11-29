@@ -747,6 +747,7 @@ export function createHarbourLayer(): Layer {
       addPosts(ctx, chunks, plans, index);
       const quayWall = surfaceMaterial(ctx.textures.get('cobble_basalt'), 0xdce6f3);
       addQuays(ctx, chunks, planned, materials.concrete, quayWall, aprons.length > 0);
+      chunks.batch(mesh => mesh.name.startsWith('piers-') || mesh.name.startsWith('quay-'));
       if (ctx.data.buildings.some(b => b.id === 'w165551867')) {
         const fittings = new ModelBuilder();
         const steel = rgb('#737b7a'), housing = rgb('#3f4748'), lens = rgb('#dcdbce');

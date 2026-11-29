@@ -559,3 +559,13 @@ Two warmed, fixed-camera samples in Chrome on an RTX 4080 Laptop GPU at native
 1920 × 1080 High each averaged 37.1 FPS over 12 seconds. The 95th-percentile frame
 interval was 35.1 ms in the channel and 76.1 ms at the mouth. These measurements
 cover the whole scene. They do not isolate the shader's cost.
+
+## Harbour masonry submissions at the river mouth
+
+Pier and quay sections with a shared material now use the harbour chunk group's
+batching path. Geometry selection still follows the individual section's distance
+and visibility. At the fixed mouth camera, the harbour chunks submitted 21 camera
+draws and 56 shadow draws in the sampled frame, compared with 26 and 59 before.
+Chrome on the RTX 4080 Laptop GPU averaged 53.4 FPS (27.7 ms p95) over a subsequent
+12-second sample at native 1080p High. The draw traces cover one frame per build.
+The timing is a single run and does not isolate the effect of batching.

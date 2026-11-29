@@ -341,11 +341,14 @@ export class ChunkGroup {
    * all levels. Textures are not touched: they belong to the texture registry.
    */
   dispose(): void {
-    for (const set of this.batchSets) set.dispose();
+    const materials = new Set<Material>();
+    for (const set of this.batchSets) {
+      for (const batch of set.batches) materials.add(batch.material as Material);
+      set.dispose();
+    }
     this.batchSets.length = 0;
     this.levelMeshes.clear();
     const geometries = new Set<BufferGeometry>();
-    const materials = new Set<Material>();
     const instanced: InstancedMesh[] = [];
     this.object.traverse((node) => {
       const mesh = node as Object3D & {
