@@ -1139,3 +1139,9 @@ At 3787 × 1921 High, a 144.6 m promenade ride with a 30 m orbit included brakin
 In the same frontal view at the Old Town flat, the main camera submitted 12 door meshes before batching and seven after. Both renders contained all 144 door triangles. The paired screenshots showed the stone surround, lamp, green leaf, recessed panels and brass handle in their original positions. The stone pieces share one mesh in the frame and the two panels share one mesh on the moving hinge.
 
 A 127.2 m High 1080p promenade run with the change averaged 142.7 FPS with a 7.1 ms p95 frame interval and no page or shader errors. This standalone run measures the route on this machine. The controlled comparison establishes the draw-call saving only.
+
+## Cut basalt at the Old Town flat
+
+In the close-up used for the entrance benchmark, six cut stones on each jamb now expose narrow recessed joints. A projecting cap casts a fine shadow below the lintel. A brass lever sits on the moving leaf. The front camera submitted seven meshes and 312 triangles, compared with seven and 144 on the previous build. Chrome reported no page or shader errors. [Matched close-ups, earlier on the left](flat-basalt-entrance.jpg).
+
+The 129.3 m promenade ride averaged 142.0 FPS at 1920 × 1080 High, with a 7.1 ms p95 frame interval.
