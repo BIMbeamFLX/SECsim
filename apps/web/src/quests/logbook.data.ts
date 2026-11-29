@@ -14,6 +14,11 @@ export const LOGBOOK = {
   weeks: 'Weeks',
   /** Says what the six rows are. */
   weeksNote: 'Every week ends with its Demo Day.',
+  /** The side game a week opens (quests/gates.data.ts), under that week while it runs. */
+  side: {
+    4: 'Side goal: First Light. The antenna crate waits in the cowork courtyard.',
+    5: 'Side goal: Bench Day. The radio bench waits in the hacker corner.',
+  } as Readonly<Partial<Record<number, string>>>,
   empty: 'Nothing yet. A quest is logged when it ends.',
   /** How a quest ended: the player did it, or it was done or skipped for them. */
   stamps: { played: 'Got it', heard: 'Heard' },

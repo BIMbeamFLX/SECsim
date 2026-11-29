@@ -89,6 +89,7 @@ import { TAXI_UI } from './taxi/data'; // flow hook
 import { createWallet, type WalletDebugApi } from './wallet'; // wallet hook
 import { createMissionProgress, VENUES } from './missions/progress';
 import { createQuests, createQuestStore, type QuestsDebugApi } from './quests';
+import { firstLightHeld, gameOpen } from './quests/gates';
 import { BANK_PHOTO, CITY_APPROACHES, hasCityStory } from './world/layers/props/cityStory';
 import { mountWorkshopCohort } from './missions/workshopCohort';
 import { createBayOutings, OUTING_START } from './missions/bayOutings';
@@ -607,7 +608,7 @@ export async function createGame(
     // The Games tab starts the antenna game's guided first run again.
     onGuide: () => {
       hud.closeMenu();
-      mesh.guide();
+      if (!meshHeld) mesh.guide(); // quest hook: week gate
     },
   });
   const npcs = createNpcSystem({
@@ -837,7 +838,10 @@ export async function createGame(
   const bench = createBench({
     container: hudContainer,
     say: (speaker, text) => story.arrival.say(speaker, text),
-    blocked: () => cinematic !== null || minigames.active || lockin.active || talks.active || hud.menuOpen,
+    blocked: () => cinematic !== null || minigames.active || lockin.active || talks.active ||
+      hud.menuOpen ||
+      // quest hook: week gate. Bench Day opens in week 5; a save that played it keeps it.
+      !gameOpen('benchDay', questStore.week(), bench.started),
   });
   // mesh hook: antennas, strings and the Bay channel (src/mesh); ?mesh=0 leaves it out.
   /** flow hook: the mesh's Bay channel chip, feed and prompt stay quiet until the radio is won. */
@@ -1581,8 +1585,11 @@ export async function createGame(
       throttle: state.moveY, // flow hook
     });
     // flow hook: one goal at a time; the Bay channel chip and feed wait for the radio (Pablo).
-    const hideChannel = !story.passed('play-match');
-    meshHeld = !story.passed('lock-in');
+    // quest hook: week gate. First Light opens in week 4; a save that played it keeps it.
+    const meshWeek = questStore.week();
+    meshHeld = firstLightHeld(story.passed('lock-in'), meshWeek, mesh.started);
+    const hideChannel =
+      !story.passed('play-match') || !gameOpen('firstLight', meshWeek, mesh.started);
     if (meshQuiet !== hideChannel) {
       meshQuiet = hideChannel;
       for (const node of hudContainer.querySelectorAll<HTMLElement>('.mesh-chip, .mesh-feed')) {
@@ -1702,6 +1709,7 @@ export async function createGame(
       // The antenna game's guided run points the goal chip at its step first.
       // flat hook: while a beat plays the chip already shows the next step (never empty).
       // quest hook: one goal. After the story chain it names the current Demo Day.
+      antennas: !meshHeld, // quest hook: week gate
       objective: (meshHeld ? null : mesh.objective()) ??
         quests.chip(routedObjective(), subject(), muted, street !== null) ??
         story.upcoming(),

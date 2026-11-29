@@ -26,7 +26,7 @@ import {
   STEPS,
   tick,
 } from './logic';
-import { BENCH_KEY, parseBench, toSave } from './store';
+import { BENCH_KEY, hasProgress, parseBench, toSave } from './store';
 import { createBenchView, type BenchView, type Hint } from './view';
 
 /** Where the bench stands: the hacker corner, 9.4 m from the cowork point (survey r17). */
@@ -115,6 +115,8 @@ export interface Bench {
   /** HUD hint at the bench; null if none. */
   prompt(): string | null;
   readonly active: boolean;
+  /** True if the save held progress when the game loaded (week gates, quests/gates.ts). */
+  readonly started: boolean;
   readonly debug: BenchDebugApi;
   dispose(): void;
 }
@@ -134,6 +136,7 @@ const DISABLED: Bench = {
   update: () => false,
   prompt: () => null,
   active: false,
+  started: false,
   debug: {
     start: () => OFF,
     step: () => OFF,
@@ -258,6 +261,7 @@ export function createBench(ports: BenchPorts): Bench {
   if (!benchEnabled(search)) return DISABLED;
 
   let state = parseBench(readStored(BENCH_KEY));
+  const started = hasProgress(state);
   let view: BenchView | null = null;
   const hud = createBenchHud(ports.container);
   let near = false;
@@ -534,7 +538,7 @@ export function createBench(ports: BenchPorts): Bench {
       open: view !== null,
       step: state.step,
       chip: hud.text,
-      prompt: !view && near ? UI.prompt : null,
+      prompt: !view && near && !ports.blocked() ? UI.prompt : null,
       file: state.file,
       menuDone: state.menuDone,
       pct: Math.floor(progress(state) * 100),
@@ -658,6 +662,7 @@ export function createBench(ports: BenchPorts): Bench {
     get active(): boolean {
       return view !== null;
     },
+    started,
     debug,
     dispose(): void {
       close();

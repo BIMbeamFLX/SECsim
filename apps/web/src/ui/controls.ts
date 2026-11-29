@@ -30,8 +30,11 @@ export const UI_KEYS = {
   skipHourLabel: 'N',
 } as const;
 
-/** The few keys worth showing while playing: how to move right now, and where the rest is. */
-export function keyHints(riding: boolean): KeyHint[] {
+/**
+ * The few keys worth showing while playing: how to move right now, and where the rest is.
+ * `antennas` is false while First Light waits for its week (quests/gates.ts).
+ */
+export function keyHints(riding: boolean, antennas = true): KeyHint[] {
   const move: KeyHint[] = riding
     ? [
         { keys: ['W', 'A', 'S', 'D'], label: 'ride and steer' },
@@ -44,7 +47,7 @@ export function keyHints(riding: boolean): KeyHint[] {
         { keys: ['Shift'], label: 'sprint' },
         { keys: ['Drag'], label: 'look' },
         // mesh hook: the survey card is where a new player finds the antenna loop.
-        { keys: ['Tab'], label: 'antennas' },
+        ...(antennas ? [{ keys: ['Tab'], label: 'antennas' }] : []),
       ];
   return [...move, { keys: [UI_KEYS.menuLabel], label: 'phone' }];
 }

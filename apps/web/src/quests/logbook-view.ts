@@ -69,6 +69,7 @@ function weekRow(row: WeekRow): HTMLElement {
   item.dataset.week = String(row.week);
   item.dataset.done = String(row.done);
   item.append(head(row.line, ...(row.parrot ? [parrot()] : [])));
+  if (row.side !== null) item.append(el('p', 'logbook-note', row.side));
   return item;
 }
 

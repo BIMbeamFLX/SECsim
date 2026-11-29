@@ -65,7 +65,7 @@ import { FIRST_LIGHT, type Perch } from './puzzles.data';
 import { createRoofIndex } from './roofs';
 import { type RealismId, RULES } from './rules.data';
 import { type SightCause, sightRules, type Vec3 } from './sight';
-import { emptySave, parseSave, restoreNodes, type Saved, savedNodes, type Sticker } from './store';
+import { emptySave, hasProgress, parseSave, restoreNodes, type Saved, savedNodes, type Sticker } from './store';
 import { createMeshView, type MeshViewStats, type SignDraw, type StringDraw } from './view';
 
 /** Where the figure the camera follows is, as the game reports it. */
@@ -194,6 +194,8 @@ export interface Mesh {
   objective(): { text: string; distanceM: number; x: number; z: number } | null;
   /** Start the guided first run again (the menu's Games tab). */
   guide(): void;
+  /** True if the save held progress when the game loaded (week gates, quests/gates.ts). */
+  readonly started: boolean;
   readonly debug: MeshDebugApi;
   dispose(): void;
 }
@@ -208,6 +210,7 @@ const DISABLED: Mesh = {
   prompt: () => null,
   objective: () => null,
   guide: () => undefined,
+  started: false,
   debug: {
     tour: () => null,
     start: () => ({ enabled: false }),
@@ -278,6 +281,8 @@ export function createMesh(ports: MeshPorts): Mesh {
   // The guided first run: its step survives a reload, the coach says one line per step.
   const coach = createCoach(ports.container);
   let tour: TutorState | null = parseTour(readStored(MESH_TOUR_KEY));
+  /** A running guided run counts as progress too. */
+  const started = hasProgress(saved) || tour !== null;
   /** The how-to card shows once, before the first antenna of a new player. */
   let cardDue = !saved.done && howtoNeeded('mesh', search);
   let previewBest: 'good' | 'shaky' | 'none' | null = null;
@@ -1309,6 +1314,7 @@ export function createMesh(ports: MeshPorts): Mesh {
     guide(): void {
       startTour();
     },
+    started,
     debug: {
       start(): MeshDebugState {
         if (hands.stock() === 0) hands.put(1);

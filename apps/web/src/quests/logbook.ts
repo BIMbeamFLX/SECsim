@@ -54,6 +54,8 @@ export interface WeekRow {
   done: boolean;
   parrot: boolean;
   hidden: boolean;
+  /** The side game the week opens, while it is the current week; else null. */
+  side: string | null;
 }
 
 /** Everything the Logbook app shows. */
@@ -129,6 +131,7 @@ export function logbookModel(
       done: quest.week <= done,
       parrot: state.cheated.includes(quest.week),
       hidden,
+      side: quest.week === now && at !== null ? (LOGBOOK.side[quest.week] ?? null) : null,
     };
   });
 

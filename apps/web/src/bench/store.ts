@@ -123,3 +123,8 @@ export function parseBench(text: string | null): BenchState {
     return fresh;
   }
 }
+
+/** True if a state differs from a fresh bench: the player has sat down and done something. */
+export function hasProgress(state: BenchState): boolean {
+  return JSON.stringify(toSave(state)) !== JSON.stringify(toSave(createBench()));
+}

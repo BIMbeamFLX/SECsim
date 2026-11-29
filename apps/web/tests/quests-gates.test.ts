@@ -1,0 +1,135 @@
+/**
+ * Week gates (src/quests/gates.ts, CLAUDE.md "Week gates", Felix 2026-11-29): First Light opens
+ * in week 4, Bench Day in week 5; a save that already played one keeps it. Pure rule, the saves
+ * that count as progress, and the wiring in game.ts that keeps the goal chip on the quest.
+ */
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { hasProgress as benchProgress, parseBench } from '../src/bench/store';
+import { emptySave, hasProgress as meshProgress, parseSave } from '../src/mesh/store';
+import { goalChip } from '../src/quests';
+import { firstLightHeld, gameOpen } from '../src/quests/gates';
+import { GATE_WEEK } from '../src/quests/gates.data';
+import { week } from '../src/quests/log';
+import { logbookModel } from '../src/quests/logbook';
+import { migrate } from '../src/quests/migrate';
+import type { QuestState } from '../src/quests/types';
+import { keyHints } from '../src/ui/controls';
+
+/** The log of a save whose cursor stands at the Demo Day of this week. */
+function demoDay(n: number): QuestState {
+  const state = migrate('free-time', n - 1);
+  if (!state) throw new Error(`no log for week ${n}`);
+  return state;
+}
+
+describe('the week gate', () => {
+  it('opens First Light in week 4 and Bench Day in week 5, never earlier when fresh', () => {
+    expect(GATE_WEEK).toEqual({ firstLight: 4, benchDay: 5 });
+    for (let n = 1; n <= 6; n += 1) {
+      expect(gameOpen('firstLight', n, false), `week ${n}`).toBe(n >= 4);
+      expect(gameOpen('benchDay', n, false), `week ${n}`).toBe(n >= 5);
+    }
+  });
+
+  it('keeps a game open for a save that already has its progress', () => {
+    for (let n = 1; n <= 6; n += 1) {
+      expect(gameOpen('firstLight', n, true)).toBe(true);
+      expect(gameOpen('benchDay', n, true)).toBe(true);
+    }
+  });
+
+  it('holds First Light before the lock-in, and after it until week 4 without progress', () => {
+    expect(firstLightHeld(false, 4, true)).toBe(true);
+    expect(firstLightHeld(true, 1, false)).toBe(true);
+    expect(firstLightHeld(true, 3, false)).toBe(true);
+    expect(firstLightHeld(true, 4, false)).toBe(false);
+    // An old save: antennas planted in week 1 under the old rule.
+    expect(firstLightHeld(true, 1, true)).toBe(false);
+  });
+});
+
+describe('what counts as progress in a save', () => {
+  it('reads an antenna, a line, a carried antenna or a crate as First Light progress', () => {
+    const hole = 'first-light';
+    expect(meshProgress(emptySave(hole))).toBe(false);
+    expect(meshProgress(parseSave(null, hole))).toBe(false);
+    expect(meshProgress(parseSave('junk', hole))).toBe(false);
+    const old = (over: Record<string, unknown>): string =>
+      JSON.stringify({ ...emptySave(hole), ...over });
+    expect(meshProgress(parseSave(old({ nodes: [{ x: 140, z: 730, sections: 1 }] }), hole)))
+      .toBe(true);
+    expect(meshProgress(parseSave(old({ fired: ['intro'] }), hole))).toBe(true);
+    expect(meshProgress(parseSave(old({ hands: 1 }), hole))).toBe(true);
+    expect(meshProgress(parseSave(old({ stock: { cowork: 5 } }), hole))).toBe(true);
+    expect(meshProgress(parseSave(old({ done: true }), hole))).toBe(true);
+  });
+
+  it('reads any bench that differs from a fresh one as Bench Day progress', () => {
+    expect(benchProgress(parseBench(null))).toBe(false);
+    expect(benchProgress(parseBench('{"v":2}'))).toBe(false);
+    expect(benchProgress(parseBench(JSON.stringify({ v: 1, step: 'crawl' })))).toBe(true);
+    expect(benchProgress(parseBench(JSON.stringify({ v: 1, gateRuns: 2 })))).toBe(true);
+  });
+});
+
+describe('the goal chip after the week 1 lock-in', () => {
+  const where = {
+    routed: { text: 'Free time', distanceM: Number.NaN },
+    objective: 'free-time',
+    at: { x: 0, z: 0 },
+    muted: false,
+    street: false,
+  };
+  const antennaStep = { text: 'Antenna crate', distanceM: 20, x: 1, z: 1 };
+
+  it('shows the week 1 Demo Day, not the antenna run, for a fresh save', () => {
+    const log = demoDay(1);
+    expect(week(log)).toBe(1);
+    const held = firstLightHeld(true, week(log), false);
+    // The chain of game.ts: the mesh objective first, the quest chip next.
+    const chip = (held ? null : antennaStep) ?? goalChip(log, where, () => null);
+    expect(held).toBe(true);
+    expect(chip?.text).toMatch(/^W1 · /);
+  });
+
+  it('lets the antenna run take the chip from week 4 on', () => {
+    const log = demoDay(4);
+    expect(firstLightHeld(true, week(log), false)).toBe(false);
+  });
+
+  it('is wired so in game.ts: the gate decides chip, prompt, keys and bench', () => {
+    const game = readFileSync(new URL('../src/game.ts', import.meta.url), 'utf-8');
+    expect(game).toContain(
+      "meshHeld = firstLightHeld(story.passed('lock-in'), meshWeek, mesh.started);",
+    );
+    expect(game).toContain('const meshWeek = questStore.week();');
+    expect(game).toContain('objective: (meshHeld ? null : mesh.objective()) ??');
+    expect(game).toContain('(meshHeld ? null : mesh.prompt())');
+    expect(game).toContain('antennas: !meshHeld');
+    expect(game).toContain("!gameOpen('benchDay', questStore.week(), bench.started)");
+    expect(game).toContain("!gameOpen('firstLight', meshWeek, mesh.started)");
+  });
+});
+
+describe('the side goal of a gated week', () => {
+  it('names First Light under week 4 and Bench Day under week 5, while that week runs', () => {
+    const sides = (log: QuestState): (string | null)[] =>
+      logbookModel(log, true).weeks.map((row) => row.side);
+    expect(sides(demoDay(1)).every((side) => side === null)).toBe(true);
+    expect(sides(demoDay(4))[3]).toMatch(/First Light/);
+    expect(sides(demoDay(4)).filter((side) => side !== null)).toHaveLength(1);
+    expect(sides(demoDay(5))[4]).toMatch(/Bench Day/);
+    expect(sides(demoDay(5))[3]).toBeNull();
+  });
+});
+
+describe('the Tab key hint', () => {
+  it('names the antennas only once First Light is open', () => {
+    const tab = (antennas: boolean): boolean =>
+      keyHints(false, antennas).some((hint) => hint.keys.includes('Tab'));
+    expect(tab(false)).toBe(false);
+    expect(tab(true)).toBe(true);
+    expect(keyHints(false).some((hint) => hint.keys.includes('Tab'))).toBe(true);
+  });
+});
