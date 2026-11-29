@@ -464,8 +464,8 @@ export function createMesh(ports: MeshPorts): Mesh {
     });
     view.setCrates([{ at: coworkAt, stock: cowork.stock(), beacon }]);
     // The guided run's next stop on the ground gets a beam: the roof's foot, the failure lane.
-    const stop =
-      !heldShown && tour !== null && tutorActive(tour) ? tutorTarget(tour, hands.stock() > 0) : null;
+    const touring = !heldShown && tour !== null && tutorActive(tour);
+    const stop = touring && tour ? tutorTarget(tour, hands.stock() > 0) : null;
     const stopAt = stop === 'roof' || stop === 'lane' ? tourSpot() : null;
     view.setSpot(stopAt ? { x: stopAt.x, y: groundAt(stopAt.x, stopAt.z), z: stopAt.z } : null);
     updateChip(state);
