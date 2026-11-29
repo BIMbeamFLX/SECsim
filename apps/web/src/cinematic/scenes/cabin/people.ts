@@ -17,8 +17,8 @@
  *
  * Round 2026-11-29: the passengers are grey extras (cinematic/extras.ts): crowd seats take one
  * grey as vertex colour, face seats lose their atlas (its cut-out cards are cut from the mesh
- * first) and take the grey of their figure. A seat whose figure speaks in the intro (the scarf
- * colleague of the office) keeps its colours.
+ * first) and take the grey of their figure. Only a seat whose figure speaks in the cabin would
+ * keep its colours: the office colleagues who fly along are grey here.
  */
 import {
   AnimationMixer,
@@ -192,7 +192,7 @@ export async function loadFaceSources(
           | undefined;
         let map = material?.map ?? null;
         let alphaTest = material?.alphaTest ?? 0;
-        if (map && !keepsColour(id)) {
+        if (map && !keepsColour(id, 'cabin')) {
           // A grey extra: cut the atlas cards out of the mesh, then the atlas is not needed.
           const alphaAt = alphaSampler(map);
           if (alphaAt) cutToAtlas(mesh.geometry, alphaAt);
@@ -831,7 +831,7 @@ export function buildPassengers(
     // seat whose figure speaks keeps its colours on every level.
     const seat = `${p.row}:${p.col}`;
     const figure = faceFigureOf(seat);
-    const grey = figure && keepsColour(figure)
+    const grey = figure && keepsColour(figure, 'cabin')
       ? null
       : greyRgb(extraGrey(figure ?? `seat:${seat}`));
     let person: BakedPerson;

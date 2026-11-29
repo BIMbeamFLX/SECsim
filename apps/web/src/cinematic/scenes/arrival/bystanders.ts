@@ -57,7 +57,7 @@ export async function loadBystanders(baseUrl: string, parent: Group): Promise<By
     figure.object.position.set(spot.x, 0, spot.z);
     figure.object.rotation.y = spot.yaw;
     figure.object.name = `arrival-bystander-${spot.id}`;
-    dressExtra(figure.object, spot.id, `bystander:${i}`);
+    dressExtra(figure.object, spot.id, 'arrival', `bystander:${i}`);
     parent.add(figure.object);
     figures.push(figure);
   });

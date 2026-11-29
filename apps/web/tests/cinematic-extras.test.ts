@@ -32,6 +32,7 @@ import {
   SEAT_FIGURES,
 } from '../src/cinematic/scenes/cabin/people';
 import { LINES } from '../src/cinematic/script/lines';
+import { INTRO_SHOTS } from '../src/cinematic/shots';
 import { releaseMaterials } from '../src/player/avatar/model';
 import type { FigureManifest } from '../src/world/layers/crowd/library';
 
@@ -61,24 +62,44 @@ describe('intro grey extras', () => {
     for (const speaker of voices) expect(VOICE_ONLY[speaker].length, speaker).toBeGreaterThan(0);
   });
 
-  it('keeps colour on the speakers and Dona Graça, greys everyone else', () => {
-    for (const id of ['builder', 'pax_neighbour', 'cruise-guide', ...KEEP_COLOUR]) {
-      expect(keepsColour(id), id).toBe(true);
+  it('keeps colour only in the scenes where a figure speaks', () => {
+    // From the shots that cue each speaker's lines: the office colleagues speak in the office
+    // only, so on the plane they are grey extras like everyone else on the seats.
+    expect([...speakingFigures('cabin')].sort()).toEqual(['builder', 'pax_neighbour']);
+    // The player is never dressed as an extra; in the arrival only the guide speaks on screen.
+    expect([...speakingFigures('arrival')].sort()).toEqual(['cruise-guide']);
+    expect([...speakingFigures('office')].sort()).toEqual(['office_scarf', 'office_suit']);
+    for (const id of ['office_scarf', 'office_suit']) {
+      expect(keepsColour(id, 'office'), id).toBe(true);
+      expect(keepsColour(id, 'cabin'), id).toBe(false);
+      expect(keepsColour(id, 'arrival'), id).toBe(false);
     }
-    // Office speakers that fly with the player: the scarf colleague sits on seat 2:5.
-    expect(keepsColour('office_suit')).toBe(true);
-    expect(keepsColour('office_scarf')).toBe(true);
-    const speaking = speakingFigures();
-    const afterOffice = new Set<string>([
-      ...Object.values(SEAT_FIGURES),
-      ...BYSTANDERS.map((b) => b.id),
-      'tourist',
-    ]);
-    for (const id of afterOffice) expect(keepsColour(id), id).toBe(speaking.has(id));
-    expect([...afterOffice].filter((id) => !keepsColour(id)).length).toBeGreaterThan(10);
+    expect(keepsColour('pax_neighbour', 'cabin')).toBe(true);
+    expect(keepsColour('cruise-guide', 'arrival')).toBe(true);
+    expect(keepsColour('cruise-guide', 'cabin')).toBe(false);
+    for (const id of KEEP_COLOUR) expect(keepsColour(id, 'arrival'), id).toBe(true);
+    for (const id of new Set(Object.values(SEAT_FIGURES))) {
+      expect(keepsColour(id, 'cabin'), id).toBe(false);
+    }
+    for (const id of new Set([...BYSTANDERS.map((b) => b.id), 'tourist'])) {
+      expect(keepsColour(id, 'arrival'), id).toBe(false);
+    }
+  });
+
+  it('derives the speakers of a scene from the shots that cue their lines', () => {
+    // Every named figure has a line in some shot, or the derivation would miss it.
+    const scenes = new Set(INTRO_SHOTS.map((shot) => shot.scene));
+    const seen = new Set([...scenes].flatMap((scene) => [...speakingFigures(scene)]));
+    for (const figure of new Set(Object.values(SPEAKER_FIGURES).flat())) {
+      expect(seen.has(figure), figure).toBe(true);
+    }
+    // A line moved into a cabin shot would put its figure in colour there, and only there.
+    const scarf = [{ scene: 'cabin', text: ['office.s05b.scarf'] }];
+    expect(speakingFigures('cabin', scarf).has('office_scarf')).toBe(true);
+    expect(speakingFigures('arrival', scarf).size).toBe(0);
     // A figure counts only through a line: without the guide's line the guide is an extra.
     const noGuide = LINES.filter((line) => line.speaker !== 'GUIDE');
-    expect(speakingFigures(noGuide).has('cruise-guide')).toBe(false);
+    expect(speakingFigures('arrival', INTRO_SHOTS, noGuide).has('cruise-guide')).toBe(false);
   });
 
   it('picks a fixed grey of the data file per key', () => {
@@ -181,10 +202,14 @@ describe('intro grey extras', () => {
 
   it('leaves a speaking figure as it is', () => {
     const f = texturedFigure();
-    expect(dressExtra(f.root, 'pax_neighbour')).toBe(false);
+    expect(dressExtra(f.root, 'pax_neighbour', 'cabin')).toBe(false);
     expect(f.mesh.material).toBe(f.material);
-    expect(dressExtra(f.root, 'tourist')).toBe(true);
+    expect(dressExtra(f.root, 'tourist', 'arrival')).toBe(true);
     expect(f.mesh.material).not.toBe(f.material);
+    // An office speaker on the plane goes grey.
+    const scarf = texturedFigure();
+    expect(dressExtra(scarf.root, 'office_scarf', 'cabin')).toBe(true);
+    expect(scarf.mesh.material).not.toBe(scarf.material);
   });
 
   it('tints a grey crowd figure in its grey, its hair and shoes a step darker', () => {
@@ -196,7 +221,7 @@ describe('intro grey extras', () => {
     expect(EXTRAS.fixedShade).toBeLessThan(1);
   });
 
-  it('paints every seated passenger in one of the greys, unless the seat speaks', () => {
+  it('paints every seated passenger in one of the greys, the office colleagues too', () => {
     const seats = passengers();
     const people = buildPassengers([], seats, false);
     const greys = EXTRAS.greys.map(greyRgb);
@@ -204,9 +229,11 @@ describe('intro grey extras', () => {
       greys.some((g) => g.every((v, k) => Math.abs(v - rgb[k]) < 1e-6));
     const speaking = seats.filter((p) => {
       const id = faceFigureOf(`${p.row}:${p.col}`);
-      return id !== null && keepsColour(id);
+      return id !== null && keepsColour(id, 'cabin');
     });
-    expect(speaking.map((p) => `${p.row}:${p.col}`)).toContain('2:5');
+    // Seat 2:5 is the scarf colleague of the office: she has no line on the plane.
+    expect(faceFigureOf('2:5')).toBe('office_scarf');
+    expect(speaking).toEqual([]);
     let grey = 0;
     let colour = 0;
     for (const block of people.blocks) {
@@ -216,9 +243,9 @@ describe('intro grey extras', () => {
         else colour += 1;
       }
     }
-    // One mannequin per speaking seat keeps its colours; everyone else is grey.
-    expect(grey).toBeGreaterThan(colour * 10);
-    expect(colour).toBeGreaterThan(0);
+    // Nobody on the seats speaks: every vertex is one of the greys.
+    expect(grey).toBeGreaterThan(0);
+    expect(colour).toBe(0);
     people.dispose();
   });
 });

@@ -516,7 +516,7 @@ export function createArrivalScene(options: ArrivalSceneOptions = {}): ArrivalSc
     }),
     ...TOURISTS.map((spot, i) =>
       optional(loadCastFigure(baseUrl, CAST.tourist, 'stand', i + 2)).then((figure) => {
-        if (figure) dressExtra(figure.object, spot.figure, `cruise:${i}`);
+        if (figure) dressExtra(figure.object, spot.figure, 'arrival', `cruise:${i}`);
         tourists[i] = figure ? keepFigure(figure) : null;
       }),
     ),

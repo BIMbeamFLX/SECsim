@@ -1,8 +1,8 @@
 /**
- * Grey extras of the intro (extras.data.ts): every figure after the office that never speaks
- * is drawn in one matte grey instead of its texture atlas. Silhouette and animation stay; the
- * atlas is read once for its cut-out (lashes, brows, loose hair strands drop out, as they did
- * through the alpha test) and then freed. One shared material per grey value.
+ * Grey extras of the intro (extras.data.ts): every figure after the office that does not speak
+ * in its scene is drawn in one matte grey instead of its texture atlas. Silhouette and animation
+ * stay; the atlas is read once for its cut-out (lashes, brows, loose hair strands drop out, as
+ * they did through the alpha test) and then freed. One shared material per grey value.
  */
 import {
   type BufferGeometry,
@@ -16,29 +16,58 @@ import {
 } from 'three';
 import { releaseMaterials } from '../player/avatar/model';
 import { hashString } from '../util/random';
+import type { ShotSpec, TextCue } from './engine/types';
 import { EXTRAS, KEEP_COLOUR, SPEAKER_FIGURES } from './extras.data';
 import { LINES } from './script/lines';
+import { INTRO_SHOTS } from './shots';
 
 /** Opacity of the atlas at a texture coordinate, 0 to 1. */
 export type AlphaAt = (u: number, v: number) => number;
 
-/** Figure ids that speak in the intro, from the speakers of the given lines. */
+/** A shot as far as who speaks in it: its scene and the line keys it cues. */
+type SpokenShot = Pick<ShotSpec, 'scene' | 'text'>;
+
+/** The line key of a text cue, or null for a pause. */
+function cueKey(cue: TextCue): string | null {
+  if (typeof cue === 'string') return cue;
+  return 'key' in cue ? cue.key : null;
+}
+
+/**
+ * Figure ids that speak in one scene of the intro ('office', 'cabin', 'arrival'...): the cast
+ * figures of the speakers of every line cued in a shot of that scene (shots.ts).
+ */
 export function speakingFigures(
-  lines: readonly { speaker: string | null }[] = LINES,
+  scene: string,
+  shots: readonly SpokenShot[] = INTRO_SHOTS,
+  lines: readonly { key: string; speaker: string | null }[] = LINES,
 ): Set<string> {
+  const speakerOf = new Map(lines.map((l) => [l.key, l.speaker]));
   const out = new Set<string>();
-  for (const line of lines) {
-    if (!line.speaker) continue;
-    for (const figure of SPEAKER_FIGURES[line.speaker] ?? []) out.add(figure);
+  for (const shot of shots) {
+    if (shot.scene !== scene) continue;
+    for (const cue of shot.text ?? []) {
+      const key = cueKey(cue);
+      const speaker = key === null ? null : speakerOf.get(key);
+      for (const figure of (speaker && SPEAKER_FIGURES[speaker]) || []) out.add(figure);
+    }
   }
   return out;
 }
 
-const SPEAKING = speakingFigures();
+const speaking = new Map<string, Set<string>>();
 
-/** Whether an intro figure keeps its colours: it speaks, or is named in KEEP_COLOUR. */
-export function keepsColour(figure: string): boolean {
-  return SPEAKING.has(figure) || KEEP_COLOUR.includes(figure);
+/**
+ * Whether an intro figure keeps its colours in a scene (Felix, 2026-11-29: a figure is in
+ * colour only where it speaks): it speaks in that scene, or is named in KEEP_COLOUR.
+ */
+export function keepsColour(figure: string, scene: string): boolean {
+  let figures = speaking.get(scene);
+  if (!figures) {
+    figures = speakingFigures(scene);
+    speaking.set(scene, figures);
+  }
+  return figures.has(figure) || KEEP_COLOUR.includes(figure);
 }
 
 /** The grey (sRGB hex) of an extra, fixed by its key. */
@@ -222,9 +251,14 @@ export function greyFigure(object: Object3D, key: string): void {
   releaseMaterials(old);
 }
 
-/** Grey a figure unless it keeps its colour; true when it went grey. */
-export function dressExtra(object: Object3D, figure: string, key: string = figure): boolean {
-  if (keepsColour(figure)) return false;
+/** Grey a figure unless it keeps its colour in the scene; true when it went grey. */
+export function dressExtra(
+  object: Object3D,
+  figure: string,
+  scene: string,
+  key: string = figure,
+): boolean {
+  if (keepsColour(figure, scene)) return false;
   greyFigure(object, key);
   return true;
 }

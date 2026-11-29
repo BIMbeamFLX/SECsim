@@ -1,8 +1,9 @@
 /**
  * Grey extras of the intro (Felix, 2026-11-29: "alle Leute einfach grau machen im Intro außer
- * die was reden"). After the office every human figure that never speaks is drawn in one matte
- * neutral grey: the people who still live on the Time-Savings Bank's clock. Who keeps colour
- * comes from the speakers of script/lines.ts through SPEAKER_FIGURES; values here only.
+ * die was reden"). After the office every human figure that does not speak in its scene is drawn
+ * in one matte neutral grey: the people who still live on the Time-Savings Bank's clock. Who
+ * keeps colour comes from the speakers of script/lines.ts through SPEAKER_FIGURES and the scene
+ * of the shots that cue their lines; values here only.
  */
 export const EXTRAS = {
   /**
@@ -34,9 +35,10 @@ export const EXTRAS = {
 } as const;
 
 /**
- * The cast figure each speaker of script/lines.ts is, for speakers drawn as a figure; office
- * speakers too, since some office figures fly with the player (cabin SEAT_FIGURES). A speaker
- * with no fixed figure is in VOICE_ONLY instead; a test checks every speaker is in one of them.
+ * The cast figure each speaker of script/lines.ts is, for speakers drawn as a figure. A figure
+ * keeps its colour only in the scenes where its speaker has a line (extras.ts keepsColour), so
+ * the office speakers who fly with the player (cabin SEAT_FIGURES) are grey in the cabin. A
+ * speaker with no fixed figure is in VOICE_ONLY instead; a test checks every speaker is in one.
  */
 export const SPEAKER_FIGURES: Readonly<Record<string, readonly string[]>> = {
   PLAYER: ['builder'],
@@ -46,7 +48,7 @@ export const SPEAKER_FIGURES: Readonly<Record<string, readonly string[]>> = {
   GUIDE: ['cruise-guide'],
   /** The manager of s05 (office.ts). */
   MANAGER: ['office_suit'],
-  /** The scarf colleague of s05b (office.ts); she sits in the cabin too (seat 2:5). */
+  /** The scarf colleague of s05b (office.ts); in the cabin she is a grey extra (seat 2:5). */
   SCARF: ['office_scarf'],
 };
 
