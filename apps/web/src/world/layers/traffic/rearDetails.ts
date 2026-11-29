@@ -314,6 +314,31 @@ export function dressVehicleRear(body: BufferGeometry, name: string): BufferGeom
     }
   }
 
+  if (name === 'car_sedan') {
+    face = -1;
+    // The rear pane changes rake at the middle vertex row of the packed body.
+    const rearPane = (height: number, x: number) => {
+      const lower = height < .955;
+      const t = lower ? (height - .883) / .072 : (height - .955) / .151;
+      const centre = lower ? -1.441 + .173 * t : -1.268 + .348 * t;
+      const bend = lower ? .014 - .006 * t : .008 * (1 - t);
+      const edge = lower ? .048 - .019 * t : .029 * (1 - t);
+      const width = Math.abs(x);
+      return centre + bend * Math.min(width / .374, 1)
+        + (edge - bend) * Math.max(0, (width - .374) / .26) - .006;
+    };
+    for (let row = 0; row < 6; row++) {
+      const h = .912 + row * .032;
+      const edge = .62 - row * .016;
+      for (const [left, right] of [[-edge, -.374], [-.374, 0], [0, .374], [.374, edge]]) {
+        panel(left, h, right, h + .0018, rearPane, 0x645b53);
+      }
+    }
+    // The centre stop lamp is unlit on a parked vehicle.
+    panel(-.165, .885, .165, .904, rearPane, 0x25282a);
+    panel(-.145, .89, .145, .9, (h, x) => rearPane(h, x) - .003, 0x762824);
+  }
+
   const detail = new BufferGeometry();
   // Match source packing (including normalized integer colours and normals) for one draw batch.
   for (const [key, attr] of Object.entries(body.attributes)) {
