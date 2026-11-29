@@ -99,6 +99,8 @@ export interface HudOptions {
   stats?: boolean;
   /** The Games tab's "guided first run again" (the antenna game). */
   onGuide?: MenuOptions['onGuide'];
+  /** Games tab: the week a gated game opens in, else null. */
+  opensIn?: MenuOptions['opensIn'];
 }
 
 /** Keys the HUD listens to. */
@@ -293,6 +295,7 @@ export function createHud(
     hasVenue: nr => data.locations.some(place => place.nr === nr),
     map: createPhoneMap(data, () => mapPosition),
     onGuide: options.onGuide,
+    opensIn: options.opensIn,
     creditsUrl,
     attribution: creditLine(data),
     settings: {

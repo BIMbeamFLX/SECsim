@@ -89,7 +89,7 @@ import { TAXI_UI } from './taxi/data'; // flow hook
 import { createWallet, type WalletDebugApi } from './wallet'; // wallet hook
 import { createMissionProgress, VENUES } from './missions/progress';
 import { createQuests, createQuestStore, type QuestsDebugApi } from './quests';
-import { firstLightHeld, gameOpen } from './quests/gates';
+import { firstLightHeld, gameOpen, opensInWeek } from './quests/gates';
 import { annexPrompt } from './quests/logbook';
 import { LOGBOOK } from './quests/logbook.data';
 import { BANK_PHOTO, CITY_APPROACHES, hasCityStory } from './world/layers/props/cityStory';
@@ -612,6 +612,11 @@ export async function createGame(
       hud.closeMenu();
       if (!meshHeld) mesh.guide(); // quest hook: week gate
     },
+    // quest hook: week gate. The Games tab says when First Light and Bench Day open.
+    opensIn: (id) =>
+      id === 'mesh' ? opensInWeek('firstLight', questStore.week(), mesh.started)
+        : id === 'bench' ? opensInWeek('benchDay', questStore.week(), bench.started)
+          : null,
   });
   const npcs = createNpcSystem({
     scene,

@@ -273,6 +273,8 @@ export const HOWTO_UI = {
   reset: 'Show all again',
   resetDone: 'Done. Every card shows again.',
   soon: 'coming soon',
+  /** Under a game of the Games tab that waits for its week (quests/gates.ts). */
+  opensIn: 'Opens in week {n}',
   idea: 'The idea',
   controls: 'Keys',
   /** Under the steps, in the intro: the film waits. */

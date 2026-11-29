@@ -10,13 +10,14 @@ import { announceDue, hasProgress as benchProgress, parseBench } from '../src/be
 import { emptySave, hasProgress as meshProgress, parseSave } from '../src/mesh/store';
 import { tutorShown } from '../src/mesh/tutorial';
 import { goalChip } from '../src/quests';
-import { firstLightHeld, gameOpen } from '../src/quests/gates';
+import { firstLightHeld, gameOpen, opensInWeek } from '../src/quests/gates';
 import { GATE_WEEK } from '../src/quests/gates.data';
 import { cursor, week } from '../src/quests/log';
 import { logbookModel } from '../src/quests/logbook';
 import { migrate } from '../src/quests/migrate';
 import type { QuestState } from '../src/quests/types';
 import { keyHints } from '../src/ui/controls';
+import { HOWTO_UI } from '../src/ui/howto.data';
 
 /** The log of a save whose cursor stands at the Demo Day of this week. */
 function demoDay(n: number): QuestState {
@@ -177,5 +178,19 @@ describe('the opening line of Bench Day', () => {
     // The bench is blocked before week 5 (game.ts), so the line waits for the gate.
     expect(bench).toContain('if (announce && !isBlocked()) {');
     expect(bench).toContain("writeStored(BENCH_ANNOUNCED_KEY, '1');");
+  });
+});
+
+describe('the Games tab before a gate opens', () => {
+  it('says the week First Light and Bench Day open in, until they are open', () => {
+    expect(opensInWeek('firstLight', 1, false)).toBe(4);
+    expect(opensInWeek('benchDay', 1, false)).toBe(5);
+    expect(opensInWeek('benchDay', 4, false)).toBe(5);
+    expect(opensInWeek('firstLight', 4, false)).toBeNull();
+    expect(opensInWeek('firstLight', 1, true)).toBeNull();
+    expect(HOWTO_UI.opensIn.replace('{n}', '4')).toBe('Opens in week 4');
+    const game = readFileSync(new URL('../src/game.ts', import.meta.url), 'utf-8');
+    expect(game).toContain("opensInWeek('firstLight', questStore.week(), mesh.started)");
+    expect(game).toContain("opensInWeek('benchDay', questStore.week(), bench.started)");
   });
 });

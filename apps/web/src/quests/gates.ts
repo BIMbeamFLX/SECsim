@@ -13,6 +13,11 @@ export function gameOpen(game: GatedGame, week: number, progress: boolean): bool
   return progress || week >= GATE_WEEK[game];
 }
 
+/** The week a game opens in while it is still shut for this save, else null (Games tab). */
+export function opensInWeek(game: GatedGame, week: number, progress: boolean): number | null {
+  return gameOpen(game, week, progress) ? null : GATE_WEEK[game];
+}
+
 /**
  * True while First Light is held: before the lock-in (free time comes first) and, without
  * progress in the save, before its week. Held, it shows no card, chip, keys or Bay channel.

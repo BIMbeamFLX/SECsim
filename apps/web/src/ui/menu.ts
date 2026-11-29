@@ -140,6 +140,8 @@ export interface MenuOptions {
   onToggle?: (open: boolean) => void;
   /** Start a game's guided first run again (Games tab); a missing entry hides the button. */
   onGuide?: (id: HowtoId) => void;
+  /** The week a game opens in while it still waits for it, else null (quests/gates.ts). */
+  opensIn?: (id: HowtoId) => number | null;
 }
 
 /** The menu of the running game. */
@@ -199,7 +201,11 @@ function controlsPage(): HTMLElement {
  * Games page: every game with its how-to card to read again (a row opens it inline), the
  * switch for the cards and "Show all again". Reading a card here never marks it seen.
  */
-function gamesPage(container: HTMLElement, onGuide?: (id: HowtoId) => void): { page: HTMLElement; refresh: () => void } {
+function gamesPage(
+  container: HTMLElement,
+  onGuide?: (id: HowtoId) => void,
+  opensIn?: (id: HowtoId) => number | null,
+): { page: HTMLElement; refresh: () => void } {
   const page = el('div', 'menu-page');
   page.append(el('p', 'menu-row-note', HOWTO_UI.gamesLead));
   const list = el('div', 'games-list');
@@ -207,6 +213,15 @@ function gamesPage(container: HTMLElement, onGuide?: (id: HowtoId) => void): { p
     if (replay || howtoNeeded('levada')) openHowtoCard('levada', { container, reopen: replay });
   }));
   const stops = new Map<HTMLDetailsElement, () => void>();
+  /** The "Opens in week n" tags, redrawn whenever the tab opens. */
+  const waits = new Map<HowtoId, HTMLElement>();
+  const drawWaits = (): void => {
+    for (const [id, tag] of waits) {
+      const n = opensIn?.(id) ?? null;
+      tag.hidden = n === null;
+      tag.textContent = n === null ? '' : HOWTO_UI.opensIn.replace('{n}', String(n));
+    }
+  };
   for (const id of HOWTO_IDS) {
     if (id === 'levada') continue;
     const entry = HOWTO[id];
@@ -215,6 +230,12 @@ function gamesPage(container: HTMLElement, onGuide?: (id: HowtoId) => void): { p
     const summary = el('summary', '');
     summary.append(icon(entry.icon), el('span', 'games-name', entry.title));
     if (!entry.wired) summary.append(el('span', 'games-soon', HOWTO_UI.soon));
+    if (opensIn) {
+      const tag = el('span', 'games-soon');
+      tag.hidden = true;
+      waits.set(id, tag);
+      summary.append(tag);
+    }
     summary.append(el('span', 'games-where', entry.where));
     item.append(summary);
     item.addEventListener('toggle', () => {
@@ -226,7 +247,7 @@ function gamesPage(container: HTMLElement, onGuide?: (id: HowtoId) => void): { p
       const { element, stop } = howtoBody(id);
       item.append(element);
       stops.set(item, stop);
-      if (id === 'mesh' && onGuide) {
+      if (id === 'mesh' && onGuide && (opensIn?.(id) ?? null) === null) {
         const extra = el('div', 'games-extra');
         const again = button(HOWTO_UI.replay, 'ui-button', 'resume');
         again.addEventListener('click', () => onGuide(id));
@@ -255,6 +276,7 @@ function gamesPage(container: HTMLElement, onGuide?: (id: HowtoId) => void): { p
   return {
     page,
     refresh: () => {
+      drawWaits();
       cards.refresh();
       resetNote.textContent = HOWTO_UI.resetNote;
     },
@@ -490,7 +512,7 @@ export function createMenu(container: HTMLElement, options: MenuOptions): Menu {
   tabs.setAttribute('aria-label', 'Phone apps');
   const body = el('div', 'menu-body');
 
-  const games = gamesPage(container, options.onGuide);
+  const games = gamesPage(container, options.onGuide, options.opensIn);
   const missions = createMissions(options.progress, options.hasVenue, () => refreshPhone());
   /** The Logbook app as the host of what a cheat opens: shown first, then the game or visit. */
   const openMissions = (): void => dispatch({ type: 'show', tab: 'missions' });
