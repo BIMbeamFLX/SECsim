@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { BoxGeometry, Float32BufferAttribute, InterleavedBuffer, InterleavedBufferAttribute } from 'three';
+import { BoxGeometry, BufferGeometry, Float32BufferAttribute, InterleavedBuffer, InterleavedBufferAttribute } from 'three';
 import { dressVehicleRear } from '../src/world/layers/traffic/rearDetails';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { HANDOVER } from '../src/cinematic/scenes/arrival/handover';
@@ -12,6 +12,7 @@ import { TRAFFIC_TIERS } from '../src/world/layers/traffic';
 import {
   parseVehicleIndex,
   parseVehicleManifest,
+  shadeVehicleGlass,
   shapeOf,
 } from '../src/world/layers/traffic/library';
 import {
@@ -171,6 +172,22 @@ describe('parked vehicle hero fittings', () => {
 });
 
 describe('traffic helpers', () => {
+  it('keeps the same glass tint at the same height across detail levels', () => {
+    const levels = [1, 0.5].map(bottom => {
+      const geometry = new BufferGeometry();
+      const heights = [bottom, 1.5, 2, 3];
+      const glass = [0.022, 0.03, 0.038];
+      geometry.setAttribute('position', new Float32BufferAttribute(heights.flatMap(y => [0, y, 0]), 3));
+      geometry.setAttribute('color', new Float32BufferAttribute([...glass, ...glass, ...glass, 1, 0, 0], 3));
+      return geometry;
+    });
+    shadeVehicleGlass(levels);
+    const [fine, coarse] = levels.map(g => g.getAttribute('color'));
+    expect(coarse.getZ(1)).toBe(fine.getZ(1));
+    expect(fine.getZ(2)).toBeGreaterThan(fine.getZ(1));
+    expect(fine.getZ(1)).toBeGreaterThan(fine.getZ(0));
+    expect(coarse.getX(3)).toBe(1);
+  });
   it('tells overlapping footprints from neighbours in a parking row', () => {
     const a = { x: 0, z: 0, dx: 1, dz: 0, halfL: 2.2, halfW: 0.9 };
     expect(footprintsOverlap(a, { ...a, x: 4 })).toBe(true);

@@ -1121,3 +1121,9 @@ A separate orthographic render isolated the body outlines in a 256 × 256 viewpo
 The traffic taxis use a cool upper pane and a dark dashboard edge across all three detail levels. Existing packed vertex colours carry the tint. Two quads in the nearest level suggest the inside mirror and stem through the windscreen. They share the body draw. The glass treatment matched 183, 30 and 24 vertices respectively in the shipped detail levels.
 
 [Matched rank views, earlier on the left and revised on the right](rank-taxi-glass.jpg). Both views used the same vehicle near (310.58, 1071.65), the same camera and 15:00 lighting. A separate 155.4 m scooter run on Avenida Arriaga averaged 66.0 FPS at native 1920 × 1080 High, with a 20.9 ms p95 frame interval and no reported page or shader errors.
+
+## Traffic glazing at three viewing distances
+
+Nine packed vehicle models carry the dedicated glass swatch across their near, middle and far geometry. The coupe, hatchback, sedan, sports car, SUV, taxi, bus, box truck and van now use the detailed cabin's glass heights as a shared reference across the three levels. The tint is baked into the existing runtime colour buffer at load time. The parked scooter has no matching glass. Paint, wheels, geometry counts and material groups are unaffected.
+
+[Same parked coupe and camera before (left) and after (right)](traffic-coupe-glass.jpg). At the coupe near (421.86, 1017.68), three camera positions selected levels 0, 1 and 2 on the actual parked instance. Its levels contained 1,788, 300 and 20 triangles in both builds. A separate 154.6 m Arriaga scooter ride averaged 63.1 FPS on native 1920 × 1080 High, with 20.9 ms p95 and no reported shader or page errors.

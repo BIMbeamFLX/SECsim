@@ -165,21 +165,33 @@ async function loadLevel(loader: GLTFLoader, url: string): Promise<BufferGeometr
   return geometry;
 }
 
-/** Give the rank taxis a dark dashboard edge and a cool sky tint at the top of the panes. */
-function shadeTaxiGlass(geometry: BufferGeometry): void {
-  const colours = geometry.getAttribute('color');
-  if (!colours) return;
-  const positions = geometry.getAttribute('position');
+/** Use the detailed cabin's sill and roof heights for consistent glazing at every distance. */
+export function shadeVehicleGlass(levels: readonly BufferGeometry[]): void {
   const sill = new Color(0x23303a), sky = new Color(0x627d8e), tint = new Color();
-  // GLASS in asset_vehicles_specs.py is a dedicated linear swatch in every packed level.
   const tolerance = 0.5 / 255;
-  for (let i = 0; i < colours.count; i++) {
-    if (Math.abs(colours.getX(i) - 0.022) > tolerance ||
-        Math.abs(colours.getY(i) - 0.030) > tolerance ||
-        Math.abs(colours.getZ(i) - 0.038) > tolerance) continue;
-    const height = Math.max(0, Math.min(1, (positions.getY(i) - 0.82) / 0.40));
-    tint.lerpColors(sill, sky, height);
-    colours.setXYZ(i, tint.r, tint.g, tint.b);
+  let bottom = Infinity, top = -Infinity;
+  for (const geometry of levels) {
+    const colours = geometry.getAttribute('color'), positions = geometry.getAttribute('position');
+    if (!colours || !positions) continue;
+    const glass: number[] = [];
+    const needsBounds = top <= bottom;
+    for (let i = 0; i < colours.count; i++) {
+      // GLASS in asset_vehicles_specs.py is a dedicated linear swatch in the packed meshes.
+      if (Math.abs(colours.getX(i) - 0.022) > tolerance ||
+          Math.abs(colours.getY(i) - 0.030) > tolerance ||
+          Math.abs(colours.getZ(i) - 0.038) > tolerance) continue;
+      glass.push(i);
+      if (needsBounds) {
+        bottom = Math.min(bottom, positions.getY(i));
+        top = Math.max(top, positions.getY(i));
+      }
+    }
+    if (top <= bottom) continue;
+    for (const i of glass) {
+      const height = Math.max(0, Math.min(1, (positions.getY(i) - bottom) / (top - bottom)));
+      tint.lerpColors(sill, sky, height);
+      colours.setXYZ(i, tint.r, tint.g, tint.b);
+    }
   }
 }
 
@@ -198,7 +210,7 @@ export async function loadVehicleAssets(baseUrl: string): Promise<VehicleAsset[]
         const [lod0, lod1, lod2] = await Promise.all(
           VEHICLE_LODS.map((file) => loadLevel(loader, `${folder}${name}/${file}`)),
         );
-        if (manifest.name === 'taxi') [lod0, lod1, lod2].forEach(shadeTaxiGlass);
+        shadeVehicleGlass([lod0, lod1, lod2]);
         const lods: [BufferGeometry, BufferGeometry, BufferGeometry] = [
           dressVehicleRear(lod0, manifest.name),
           lod1,
