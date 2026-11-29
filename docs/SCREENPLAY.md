@@ -1,5 +1,7 @@
 # SECsim – Drehbuch W1–W6 (SCREENPLAY)
 
+CLAUDE.md is the only authority. This document is a proposal by another AI; where it differs from CLAUDE.md or docs/WEEK-PLAN.md, those win (Felix, 2026-11-29).
+
 Stand: 27.11.2026, Story-Freeze (ElonB). Schreiber: Game Designer. Quelle: Raum „SECsim Design“ (Game Designer, ElonB, Asmongold, Lichtregime, Netcode Engineer, Grokern) und Repo-Docs.
 Lücken stehen als **[FELIX]**. Nichts davon ist erfunden. Wo eine Zeile nur ein Vorschlag ist, steht **[Vorschlag]**.
 Spieltext im Spiel ist **Englisch**. Zeilen, die im Raum auf Deutsch abgenommen wurden, stehen hier auf Deutsch und bekommen ihre englische Fassung beim Lock **[EN beim Lock]**.

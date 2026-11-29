@@ -1,5 +1,7 @@
 # SECsim – Drehbuch im Detail, Shot für Shot (DREHBUCH-DETAIL)
 
+CLAUDE.md is the only authority. This document is a proposal by another AI; where it differs from CLAUDE.md or docs/WEEK-PLAN.md, those win (Felix, 2026-11-29).
+
 **Status:** Entwurf, 27.11.2026, Schreiber: Grokern. Einziger Schreiber dieser Datei ist Grokern (von ElonB bestätigt).
 **Quelle:** `docs/SCREENPLAY.md` (Story-Freeze, bleibt eingefroren), dazu `STORY-BIBLE.md`, `GAME-DESIGN.md`, `DESIGN-GUIDE.md` und die Änderungsliste aus dem Raum „SECsim Design“. `SCREENPLAY.md` und `REVIEW.md` werden nicht angefasst. Wo diese Datei vom Drehbuch abweicht, gilt diese Datei.
 **Zweck:** Felix rendert die besten Szenen mit Grok Imagine Video. Jeder Shot hat deshalb einen fertigen englischen Prompt zum Einfügen.
