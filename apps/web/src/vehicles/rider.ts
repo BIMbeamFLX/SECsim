@@ -14,13 +14,16 @@ const axis = new Vector3();
 const swing = new Quaternion();
 const worldRotation = new Quaternion();
 const parentRotation = new Quaternion();
+const translation = new Vector3();
+const scale = new Vector3();
 
-/** Turn a joint by a rotation given in world space. */
+/** Turn a joint in world space. The reach solver has already updated its chain. */
 function rotateWorld(joint: Object3D, rotation: Quaternion): void {
-  joint.getWorldQuaternion(worldRotation).premultiply(rotation);
+  joint.matrixWorld.decompose(translation, worldRotation, scale);
+  worldRotation.premultiply(rotation);
   if (joint.parent) {
-    joint.parent.getWorldQuaternion(parentRotation).invert();
-    worldRotation.premultiply(parentRotation);
+    joint.parent.matrixWorld.decompose(translation, parentRotation, scale);
+    worldRotation.premultiply(parentRotation.invert());
   }
   joint.quaternion.copy(worldRotation).normalize();
 }
@@ -120,8 +123,12 @@ export function createRiderRig(figure: Object3D): RiderRig {
     if (isFoot) end.getWorldQuaternion(footRotation);
     reachTwoJoints(upper, middle, end, target);
     if (isFoot) {
-      end.parent?.getWorldQuaternion(parentRotation).invert();
-      end.quaternion.copy(parentRotation.multiply(footRotation)).normalize();
+      if (end.parent) {
+        end.parent.matrixWorld.decompose(translation, parentRotation, scale);
+        end.quaternion.copy(parentRotation.invert().multiply(footRotation)).normalize();
+      } else {
+        end.quaternion.copy(footRotation);
+      }
     }
   }
 
