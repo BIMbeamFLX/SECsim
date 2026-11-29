@@ -163,12 +163,14 @@ function quayPaving(set: TextureSet, basalt: TextureSet): MeshStandardMaterial {
     key: 'quay-paving-bank',
     uniforms: { uBankRock: { value: basalt.map }, uRockTileM: { value: basalt.repeatMeters } },
     edit(shader) {
-      shader.vertexShader = insertAfter(shader.vertexShader, 'common', 'varying vec3 vQuayMetres;');
+      shader.vertexShader = insertAfter(shader.vertexShader, 'common',
+        'varying vec3 vQuayMetres; varying vec3 vQuayNormal;');
       shader.vertexShader = insertAfter(shader.vertexShader, 'begin_vertex', `
         vQuayMetres = position;
+        vQuayNormal = normal;
       `);
       shader.fragmentShader = insertAfter(shader.fragmentShader, 'common',
-        'varying vec3 vQuayMetres; uniform sampler2D uBankRock; uniform float uRockTileM;');
+        'varying vec3 vQuayMetres; varying vec3 vQuayNormal; uniform sampler2D uBankRock; uniform float uRockTileM;');
       shader.fragmentShader = insertAfter(shader.fragmentShader, 'color_fragment', `
         vec2 vSlab = mat2(0.95, -0.31, 0.31, 0.95) * vQuayMetres.xz / vec2(4.2, 2.8);
         vec2 span = max(fwidth(vSlab), vec2(0.0001));
@@ -180,11 +182,13 @@ function quayPaving(set: TextureSet, basalt: TextureSet): MeshStandardMaterial {
         float readable = 1.0 - smoothstep(0.08, 0.40, max(span.x, span.y));
         diffuseColor.rgb *= 1.0 + readable * (0.13 * (tone - 0.5)
           - 0.50 * max(joint.x, joint.y));
-        vec3 face = normalize(cross(dFdx(vQuayMetres), dFdy(vQuayMetres)));
-        float up = abs(face.y);
-        float bank = smoothstep(0.08, 0.32, up) * (1.0 - smoothstep(0.82, 0.93, up));
+        vec3 bankNormal = normalize(vQuayNormal);
+        float up = abs(bankNormal.y);
+        float bank = smoothstep(0.06, 0.22, up) * (1.0 - smoothstep(0.82, 0.97, up));
         vec2 rockUV = vQuayMetres.xz / uRockTileM;
         vec2 rockDx = dFdx(rockUV), rockDy = dFdy(rockUV);
+        vec2 aa = max(fwidth(vQuayMetres.xz / 0.95), vec2(0.001));
+        float wy = max(fwidth(vQuayMetres.y / 0.48), 0.001);
         if (bank > 0.0) {
           vec3 rock = textureGrad(uBankRock, rockUV, rockDx, rockDy).rgb;
           mat2 turn = mat2(0.65, -0.41, 0.41, 0.65);
@@ -192,7 +196,22 @@ function quayPaving(set: TextureSet, basalt: TextureSet): MeshStandardMaterial {
           float band = sin(dot(vQuayMetres.xz, vec2(0.19, 0.37)) + 0.8 * vQuayMetres.y);
           rock = mix(rock, crossing, smoothstep(-0.75, 0.75, band));
           float dry = smoothstep(0.3, 1.6, vQuayMetres.y);
-          diffuseColor.rgb = mix(diffuseColor.rgb, rock * mix(0.40, 0.72, dry), bank);
+          // Steep retaining banks have staggered beds of dressed basalt. Project vertically
+          // so horizontal water-side views retain the stone courses up the slope.
+          float row = vQuayMetres.y / 0.48;
+          vec2 along = vQuayMetres.xz / 0.95 + 0.5 * mod(floor(row), 2.0);
+          vec2 ends = 0.5 - abs(fract(along) - 0.5);
+          vec2 seams = (1.0 - smoothstep(vec2(0.0), aa + 0.028, ends)) * min(vec2(1.0), 0.045 / aa);
+          float bed = (1.0 - smoothstep(0.0, wy + 0.035, 0.5 - abs(fract(row) - 0.5))) * min(1.0, 0.06 / wy);
+          float axis = smoothstep(0.40, 0.75, abs(bankNormal.x));
+          float vertical = mix(seams.x, seams.y, axis);
+          vec2 blockTone = fract(floor(along) * 0.618 + floor(row) * 0.382);
+          float dressed = 1.0 - smoothstep(0.55, 0.83, up);
+          vec3 basaltColour = (rock * 0.78 + vec3(0.035, 0.038, 0.042)) * mix(0.58, 1.0, dry);
+          float blocks = (mix(blockTone.x, blockTone.y, axis) - 0.5)
+            * (1.0 - smoothstep(0.12, 0.45, max(wy, max(aa.x, aa.y))));
+          basaltColour *= 1.0 + (0.45 * blocks - 0.55 * max(bed, vertical)) * dressed;
+          diffuseColor.rgb = mix(diffuseColor.rgb, basaltColour, bank);
         }
       `);
     },

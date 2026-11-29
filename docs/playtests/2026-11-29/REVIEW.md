@@ -1381,3 +1381,7 @@ From quay height at 22:00, [the same berthed ferry before and after](ferry-cabin
 ## Visiting cruise liner after dusk
 
 The [22:00 quayside comparison](liner-cabins-at-night.jpg) shows the liner's lit passenger decks against Funchal. The existing albedo maps distinguish the blue glazing from the white hull. The bridge, portholes, promenade and cabin rows use different light levels driven by the daylight cycle. A second browser check beyond 290 m on Low confirmed that LOD1 was active and shared the five window materials with LOD0. A ten-second night approach replay at native 1080p High on the RTX 4080 Laptop GPU averaged 129.3 FPS, with a maximum frame interval of 8.8 ms.
+
+## Western berth retaining bank
+
+At (60, 6, 1529) the foreground ray hit the draped harbour paving over the terrain. Its steep faces now carry staggered basalt courses with slight tone differences between stones. Interpolated surface normals soften the transition into paving. The [matched water-side crops](west-berth-basalt.jpg) show the material change on the same geometry. A ten-second tracking shot along the bank at native 1080p High averaged 128.8 FPS with a 9.0 ms maximum frame interval on the RTX 4080 Laptop GPU.
