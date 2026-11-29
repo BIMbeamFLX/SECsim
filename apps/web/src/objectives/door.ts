@@ -4,6 +4,7 @@
  */
 import { BoxGeometry, Group, type Object3D } from 'three';
 import { createKit, type Kit } from '../cinematic/scenes/arrival/kit';
+import { mergeStaticMeshes } from '../cinematic/scenes/arrival/merge';
 import { BITCOIN_ORANGE } from '../vehicles/logo';
 
 /** Door size, metres. */
@@ -50,16 +51,18 @@ export function createFlatDoor(openS: number): FlatDoor {
   box(kit, object, [0.18, 0.24, 0.14], [lampX, height - 0.12, 0.1], lamp);
   box(kit, object, [0.23, 0.045, 0.19], [lampX, height + 0.02, 0.1], stone);
   box(kit, object, [0.14, 0.18, 0.08], [width / 2 + 0.36, 1.25, 0.04], keyBox);
+  mergeStaticMeshes(object, (geometry) => kit.track(geometry));
 
   const hinge = new Group();
   hinge.name = 'flat-door-leaf';
   hinge.position.set(-width / 2, 0.12, 0.1);
-  object.add(hinge);
   box(kit, hinge, [width, height - 0.12, 0.05], [width / 2, (height - 0.12) / 2, 0], paint);
   for (const y of [0.62, 1.5]) {
     box(kit, hinge, [width * 0.7, 0.62, 0.02], [width / 2, y, 0.03], panel);
   }
   box(kit, hinge, [0.03, 0.14, 0.05], [width - 0.12, 1.05, 0.05], brass);
+  mergeStaticMeshes(hinge, (geometry) => kit.track(geometry));
+  object.add(hinge);
 
   let openness = 0;
   let opening = false;

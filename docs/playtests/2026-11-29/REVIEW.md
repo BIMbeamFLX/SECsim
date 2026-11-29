@@ -1133,3 +1133,9 @@ Nine packed vehicle models carry the dedicated glass swatch across their near, m
 A loaded fisherman advanced 0.87 m while the camera was 600 m away. His bone pose changed on four of 60 sampled frames. After the camera moved to 5 m, it changed on all 30 sampled frames. A separate 155.4 m Arriaga ride at native 1920 × 1080 High averaged 67.1 FPS with a 20.9 ms p95 interval. The browser reported no page or shader errors.
 
 At 3787 × 1921 High, a 144.6 m promenade ride with a 30 m orbit included braking and dismounting. The main camera near distance remained 0.3 m in all 1,331 sampled renders. The final frame showed the rider, scooter, road and pavement, with palm fronds across the upper right. The exact location of the reported cut remains unknown.
+
+## Flat entrance draw calls
+
+In the same frontal view at the Old Town flat, the main camera submitted 12 door meshes before batching and seven after. Both renders contained all 144 door triangles. The paired screenshots showed the stone surround, lamp, green leaf, recessed panels and brass handle in their original positions. The stone pieces share one mesh in the frame and the two panels share one mesh on the moving hinge.
+
+A 127.2 m High 1080p promenade run with the change averaged 142.7 FPS with a 7.1 ms p95 frame interval and no page or shader errors. This standalone run measures the route on this machine. The controlled comparison establishes the draw-call saving only.
