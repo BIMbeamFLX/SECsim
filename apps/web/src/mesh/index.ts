@@ -38,6 +38,7 @@ import {
 import { type CoachModel, createCoach, howtoGate, howtoNeeded, howtoOpen } from '../ui/howto';
 import { GUIDE_NEXT, GUIDE_UI, MESH_GUIDE } from '../ui/howto.data';
 import {
+  crateBeacon,
   reduceTutor,
   startTutor,
   type TutorEvent,
@@ -97,6 +98,11 @@ export interface MeshPorts {
   muted(): boolean;
   /** True while a cinematic, a minigame, the lock-in or the menu has the keys. */
   blocked(): boolean;
+  /**
+   * True while the week gate holds First Light (a fresh save before week 4): the crate shows
+   * no goal beam and the guided run's ground spot stays dark. Default false.
+   */
+  held?(): boolean;
   /** True while the world shows a cinematic: the mesh objects hide. */
   hidden?(): boolean;
   /** Where the camera looks, flat unit vector; a stake goes in that way, off the camera. */
@@ -288,6 +294,8 @@ export function createMesh(ports: MeshPorts): Mesh {
   let cardDue = !saved.done && saved.nodes.length === 0 && howtoNeeded('mesh', search);
   /** True once the player picked the game this session: E at a crate or the Games tab. */
   let chosen = false;
+  /** The held state the crate beam was last drawn for; a change redraws it. */
+  let heldShown = false;
   /** The card, coach, goal chip and "Next:" line of the guided run may show now. */
   const tourShown = (): boolean => tutorShown(ports.next?.() ?? 'all', chosen);
   let previewBest: 'good' | 'shaky' | 'none' | null = null;
@@ -444,11 +452,20 @@ export function createMesh(ports: MeshPorts): Mesh {
     );
     // The crate glows until the first antenna stands: that is where the loop starts.
     // The guided run lights it again whenever its step is "get an antenna".
+    // While the week gate holds the game the crate is scenery: no beam (newcomer check 2).
+    heldShown = ports.held?.() === true;
     const tourCrate = tour !== null && tutorTarget(tour, hands.stock() > 0) === 'crate';
-    const beacon = (!done && state.planted === 0 && hands.stock() === 0) || tourCrate;
+    const beacon = crateBeacon({
+      held: heldShown,
+      done,
+      planted: state.planted,
+      carrying: hands.stock() > 0,
+      tourCrate,
+    });
     view.setCrates([{ at: coworkAt, stock: cowork.stock(), beacon }]);
     // The guided run's next stop on the ground gets a beam: the roof's foot, the failure lane.
-    const stop = tour !== null && tutorActive(tour) ? tutorTarget(tour, hands.stock() > 0) : null;
+    const stop =
+      !heldShown && tour !== null && tutorActive(tour) ? tutorTarget(tour, hands.stock() > 0) : null;
     const stopAt = stop === 'roof' || stop === 'lane' ? tourSpot() : null;
     view.setSpot(stopAt ? { x: stopAt.x, y: groundAt(stopAt.x, stopAt.z), z: stopAt.z } : null);
     updateChip(state);
@@ -1227,6 +1244,7 @@ export function createMesh(ports: MeshPorts): Mesh {
       hasPose = true;
       elapsed += dt;
       view.setVisible(ports.hidden?.() !== true);
+      if ((ports.held?.() === true) !== heldShown) refreshView(); // the week gate opened or shut
       view.update(dt, { width: window.innerWidth, height: window.innerHeight });
       hud.update(dt);
       updateGm(dt);

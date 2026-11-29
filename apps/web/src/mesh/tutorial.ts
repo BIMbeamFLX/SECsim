@@ -210,6 +210,29 @@ export function tutorShown(show: 'all' | 'play' | 'none', chosen: boolean): bool
   return chosen || show !== 'play';
 }
 
+/** What decides whether the antenna crate carries its tall goal beam. */
+export interface CrateBeaconFacts {
+  /** True while the week gate holds First Light (fresh save before week 4). */
+  held: boolean;
+  /** The hole is solved. */
+  done: boolean;
+  /** Antennas standing. */
+  planted: number;
+  /** True while the player carries an antenna. */
+  carrying: boolean;
+  /** True while the guided run's step is "get an antenna". */
+  tourCrate: boolean;
+}
+
+/**
+ * True if the crate glows as a goal: until the first antenna stands, or while the guided run
+ * asks for one. Never while the week gate holds the game: then the crate is only scenery.
+ */
+export function crateBeacon(f: CrateBeaconFacts): boolean {
+  if (f.held) return false;
+  return (!f.done && f.planted === 0 && !f.carrying) || f.tourCrate;
+}
+
 /**
  * True if X may pick an antenna up now: always outside the tour; inside it only where a step or
  * a correction asks for it, so the one good antenna is not offered back during the tour.

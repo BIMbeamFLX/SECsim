@@ -887,6 +887,8 @@ export async function createGame(
       meshHeld || // flow hook: no card, tour or keys before free time
       hud.menuOpen ||
       howtoOpen(),
+    // quest hook: week gate. No goal beam on the crate while First Light is held.
+    held: () => meshHeld,
     // The antenna how-to card waits until no story beat speaks.
     quiet: () => !story.scripted(),
     // quest hook: one goal. The channel box names no next step of its own while it is held,

@@ -9,7 +9,7 @@ import { UI as BENCH_UI } from '../src/bench/lines.data';
 import { announceDue, hasProgress as benchProgress, parseBench } from '../src/bench/store';
 import { emptySave, hasProgress as meshProgress, parseSave } from '../src/mesh/store';
 import { LINES as MESH_LINES } from '../src/mesh/lines.data';
-import { tutorShown } from '../src/mesh/tutorial';
+import { crateBeacon, tutorShown } from '../src/mesh/tutorial';
 import { goalChip } from '../src/quests';
 import { firstLightHeld, gameOpen, opensInWeek } from '../src/quests/gates';
 import { GATE_WEEK } from '../src/quests/gates.data';
@@ -143,6 +143,41 @@ describe('the goal chip after the week 1 lock-in', () => {
     expect(game).toContain('antennas: !meshHeld');
     expect(game).toContain("!gameOpen('benchDay', questStore.week(), bench.started)");
     expect(game).toContain("!gameOpen('firstLight', meshWeek, mesh.started)");
+  });
+});
+
+describe('the antenna crate beam', () => {
+  const fresh = { held: false, done: false, planted: 0, carrying: false, tourCrate: false };
+
+  it('never shows while the week gate holds First Light (newcomer check 2)', () => {
+    for (const tourCrate of [false, true]) {
+      expect(crateBeacon({ ...fresh, held: true, tourCrate })).toBe(false);
+    }
+    // Week 1 to 3 of a fresh save is held: the crate is scenery, not a goal.
+    for (const w of [1, 2, 3]) {
+      expect(crateBeacon({ ...fresh, held: firstLightHeld(true, w, false) })).toBe(false);
+    }
+  });
+
+  it('shows once First Light is open, until the first antenna stands', () => {
+    expect(crateBeacon({ ...fresh, held: firstLightHeld(true, 4, false) })).toBe(true);
+    // An old save with progress is never held: its beam rules stay as they were.
+    expect(crateBeacon({ ...fresh, held: firstLightHeld(true, 1, true) })).toBe(true);
+    expect(crateBeacon({ ...fresh, planted: 1 })).toBe(false);
+    expect(crateBeacon({ ...fresh, carrying: true })).toBe(false);
+    expect(crateBeacon({ ...fresh, planted: 1, tourCrate: true })).toBe(true);
+    expect(crateBeacon({ ...fresh, done: true })).toBe(false);
+  });
+
+  it('is wired so: the mesh reads the held port, game.ts passes the gate', () => {
+    const mesh = readFileSync(new URL('../src/mesh/index.ts', import.meta.url), 'utf-8');
+    expect(mesh).toContain('held?(): boolean;');
+    expect(mesh).toContain('heldShown = ports.held?.() === true;');
+    expect(mesh).toContain('held: heldShown,');
+    expect(mesh).toContain('if ((ports.held?.() === true) !== heldShown) refreshView();');
+    expect(mesh.match(/beacon = crateBeacon\(/g)).toHaveLength(1);
+    const game = readFileSync(new URL('../src/game.ts', import.meta.url), 'utf-8');
+    expect(game).toContain('held: () => meshHeld,');
   });
 });
 
