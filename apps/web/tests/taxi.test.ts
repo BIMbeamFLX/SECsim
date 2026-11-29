@@ -43,6 +43,19 @@ describe('taxi destinations', () => {
     ]);
   });
 
+  it('names a place the same in every list: the picker name wins over the world name', () => {
+    const names = TAXI_UI.placeNames;
+    const world = { ...COWORK, name: 'Coworking' };
+    // Monday: the story goal says "Cowork"; week 4: the known place from locations.json.
+    const monday = taxiDestinations(input({ goal: { ...COWORK, name: 'Cowork' }, names }));
+    const week4 = taxiDestinations(input({ goal: null, known: [world], names }));
+    expect(monday.find((d) => d.nr === 2)?.name).toBe('Cowork');
+    expect(week4.find((d) => d.nr === 2)?.name).toBe('Cowork');
+    expect(taxiDestinations(input({ goal: world, names }))[0].name).toBe('Cowork');
+    const src = readFileSync(new URL('../src/taxi/index.ts', import.meta.url), 'utf8');
+    expect(src).toContain('names: TAXI_UI.placeNames,');
+  });
+
   it('never offers where the player stands, nor a place twice', () => {
     const list = taxiDestinations(input({ here: { x: 170, z: 735 }, goal: COWORK }));
     expect(list.some((d) => d.nr === 2)).toBe(false);

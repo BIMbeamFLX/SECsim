@@ -245,6 +245,7 @@ export function createTaxi(options: TaxiOptions): Taxi {
       here: at,
       hereM: TAXI.hereM,
       max: TAXI.maxDestinations,
+      names: TAXI_UI.placeNames,
     });
   }
 

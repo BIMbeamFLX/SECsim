@@ -104,6 +104,8 @@ export const TAXI_UI = {
   /** Goal chip and route label after "Walk to the street": the way to the nearest pickup spot. */
   streetChip: 'Walk to the street · P: taxi',
   streetLabel: 'Street',
+  /** One name per place in every picker list, whatever list it comes from (newcomer check 2). */
+  placeNames: { 2: 'Cowork' } as Readonly<Record<number, string>>,
   sign: 'TAXI',
   /** Invented plate text; no real registration format. */
   plate: 'SEC-21-TX',

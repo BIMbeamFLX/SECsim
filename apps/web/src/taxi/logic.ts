@@ -34,6 +34,11 @@ export interface DestinationInput {
   /** Places nearer than this are left out, metres. */
   hereM: number;
   max: number;
+  /**
+   * Picker names by location number, over the world's own names (locations.json "Coworking"
+   * reads "Cowork" in every list, as the story calls it). Default none.
+   */
+  names?: Readonly<Record<number, string>>;
 }
 
 function far(place: TaxiPoint, here: TaxiPoint, hereM: number): boolean {
@@ -53,7 +58,8 @@ export function taxiDestinations(input: DestinationInput): Destination[] {
     const k = key(place);
     if (seen.has(k) || !far(place, input.here, input.hereM)) return;
     seen.add(k);
-    out.push({ ...place, tag });
+    const name = (place.nr !== null ? input.names?.[place.nr] : undefined) ?? place.name;
+    out.push({ ...place, name, tag });
   };
   if (input.goal) push(input.goal, 'goal');
   const homeNr = input.home?.nr ?? null;
