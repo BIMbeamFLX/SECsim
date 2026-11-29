@@ -169,6 +169,20 @@ export function cheatJumpToWeek(
   return append(state, steps, 'heard', weeks);
 }
 
+/** True if the quest that gives this reward ended heard (a cheat, a skip), not played. */
+export function rewardHeard(
+  state: QuestState,
+  reward: string,
+  quests: readonly QuestDef[] = QUESTS,
+): boolean {
+  return quests.some(
+    (quest) =>
+      quest.reward === reward &&
+      questFinished(state, quest) &&
+      quest.steps.some((step) => state.heard.includes(step)),
+  );
+}
+
 /** True if the quest's shortcut did one of its steps: only then the log shows its line. */
 export function byShortcut(state: QuestState, quest: QuestDef): boolean {
   return quest.steps.some((step) => state.shortcut?.includes(step) === true);

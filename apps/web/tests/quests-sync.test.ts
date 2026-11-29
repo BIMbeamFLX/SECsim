@@ -3,7 +3,9 @@
  * ends, which steps the log takes over from the director, and when the log moves the director;
  * and what the goal chip shows (goalChip). Pure: fake facts in, actions or a chip out.
  */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { FOUND_GIVEN } from '../src/collectibles/data';
 import { VENUES } from '../src/missions/progress';
 import {
   type Action,
@@ -18,7 +20,8 @@ import {
   venueGoal,
   venueNr,
 } from '../src/quests';
-import { EMPTY_LOG } from '../src/quests/log';
+import { EMPTY_LOG, rewardHeard } from '../src/quests/log';
+import { QUESTS } from '../src/quests/quests.data';
 import { migrate, STORY_STEPS } from '../src/quests/migrate';
 import type { QuestState, Week } from '../src/quests/types';
 
@@ -378,5 +381,22 @@ describe('owed rewards', () => {
     expect(owedRewards(logAt('demo-w1'), [])).toEqual(['meshtastic', 'bitcoin-node']);
     // A quest still open owes nothing: the radio comes with the won match, not before.
     expect(owedRewards(logAt('play-match'), [])).toEqual([]);
+  });
+});
+
+describe('the card of a handed-out reward', () => {
+  it('says the crew handed it over when its quest ended heard, not played', () => {
+    for (const id of ['meshtastic', 'bitcoin-node']) {
+      const quest = QUESTS.find((item) => item.reward === id);
+      if (!quest) throw new Error(`no quest gives ${id}`);
+      const played: QuestState = { ...EMPTY_LOG, finished: [...quest.steps] };
+      const cheated: QuestState = { ...played, heard: [...quest.steps] };
+      expect(rewardHeard(played, id)).toBe(false);
+      expect(rewardHeard(cheated, id)).toBe(true);
+      expect(rewardHeard(EMPTY_LOG, id)).toBe(false);
+    }
+    expect(FOUND_GIVEN).not.toMatch(/won|brewed/i);
+    const game = readFileSync(new URL('../src/game.ts', import.meta.url), 'utf8');
+    expect(game).toContain('rewardHeard(questStore.state, item.id) ? FOUND_GIVEN : item.foundAt');
   });
 });

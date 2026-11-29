@@ -41,6 +41,8 @@ function element<K extends keyof HTMLElementTagNameMap>(
 export function createCollectibleShelf(
   container: HTMLElement,
   store: CollectionStore = createCollectionStore(),
+  /** The card's "found" line; a quest log can name a handed-out reward neutrally. */
+  foundAt: (item: CollectibleDef) => string = (item) => item.foundAt,
 ): CollectibleShelf {
   const shelf = element('div', 'cl-shelf', container);
   shelf.setAttribute('aria-label', 'Your tech stack');
@@ -69,7 +71,7 @@ export function createCollectibleShelf(
     link.rel = 'noopener noreferrer';
     link.append(item.linkLabel, icon('link', { size: 's', trail: true }));
     const found = element('p', 'cl-card-found', card);
-    found.append(icon('found', { size: 's', lead: true }), item.foundAt);
+    found.append(icon('found', { size: 's', lead: true }), foundAt(item));
     const close = element('button', 'cl-card-close', card);
     close.type = 'button';
     close.append(icon('close', { size: 's', lead: true }), 'Close');

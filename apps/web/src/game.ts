@@ -22,6 +22,7 @@ import { createRadio } from './audio/radio';
 import type { ThemePlayer } from './audio/theme';
 import type { HandoverTarget } from './cinematic/scenes/arrival/handover';
 import { createArrivalTarget } from './cinematic/scenes/arrival/target';
+import { FOUND_GIVEN } from './collectibles/data';
 import { createCollectibleShelf } from './collectibles/shelf';
 import { safeStorage } from './collectibles/store';
 import { CONFIG, type Quality } from './config';
@@ -90,6 +91,7 @@ import { createWallet, type WalletDebugApi } from './wallet'; // wallet hook
 import { createMissionProgress, VENUES } from './missions/progress';
 import { createQuests, createQuestStore, type QuestsDebugApi } from './quests';
 import { firstLightHeld, gameOpen, opensInWeek } from './quests/gates';
+import { rewardHeard } from './quests/log';
 import { annexPrompt } from './quests/logbook';
 import { LOGBOOK } from './quests/logbook.data';
 import { BANK_PHOTO, CITY_APPROACHES, hasCityStory } from './world/layers/props/cityStory';
@@ -794,7 +796,9 @@ export async function createGame(
     onError: warn,
   });
   // Table tennis at the cowork table; a first win fills the HUD shelf (src/minigames).
-  const shelf = createCollectibleShelf(hudContainer);
+  // quest hook: a reward a cheat handed out says so on its card, not "won at table tennis".
+  const shelf = createCollectibleShelf(hudContainer, undefined, (item) =>
+    rewardHeard(questStore.state, item.id) ? FOUND_GIVEN : item.foundAt);
   const minigames = createMinigames({
     container: hudContainer,
     tablePose: () => {
