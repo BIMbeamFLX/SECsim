@@ -522,3 +522,19 @@ materials over four 12-second rides (single, double, double, single). At 1080p H
 on the RTX 4080 Laptop GPU, the single-pass runs averaged 37.8 and 37.4 FPS, both
 34.8 ms p95. The double-pass runs averaged 37.9 and 39.3 FPS with 34.7 and 28.0 ms
 p95. The trace proves fewer submissions, while these rides show no frame-rate gain.
+
+## Praça da Autonomia pedestrian crossings
+
+The three mapped pedestrian spans at the river mouth have open painted guards above
+a 16 cm concrete kerb. The handrail follows the deck grade above two lower rails.
+This is a visual interpretation of the metal guarding shown in the regional project
+photographs. The roadside deck and the guard collision envelopes retain their original
+dimensions. Rails are part of the existing structure mesh and use its material.
+
+[Regional project photographs](https://poseur.portugal2020.pt/media/39936/22apresenta%C3%A7%C3%A3o-maria-jo%C3%A3o-neves.pdf).
+[Game comparison from overhead and pedestrian height, before on the left](mouth-footbridges.jpg).
+
+A keyboard walkthrough crossed 26.4 m to the east landing on the central pedestrian
+span. Walking sideways from its centre stopped 2.51 m away at the guard.
+The completed crossing at native 1080p High averaged 39.9 FPS (28.0 ms p95);
+an earlier cold 12-second attempt covered 18.9 m and averaged 9.7 FPS.

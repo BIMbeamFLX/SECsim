@@ -602,6 +602,21 @@ describe('bridges and tunnels', () => {
     expect(kept.triangleCount).toBeLessThan(free.triangleCount);
   });
 
+  it('keeps a continuous collision guard behind the open waterfront handrails', () => {
+    const walk = road('pedestrian', [[0, 0], [25, 0]], { bridge: true, channelBridge: true, width_m: 5 });
+    const ground = () => 4;
+    const solid = buildBridgeColliders([walk], ground)[0];
+    for (const id of ['w453765531', 'w448147009', 'w448326456']) {
+      const mapped = { ...walk, id };
+      const collision = buildBridgeColliders([mapped], ground)[0];
+      expect(collision.vertices).toEqual(solid.vertices);
+      expect(collision.indices).toEqual(solid.indices);
+      const visible = new MeshBuilder();
+      buildBridge(planRoads([mapped], ground)[0], ground, visible);
+      expect(visible.triangleCount).toBeGreaterThan(collision.indices.length / 3);
+    }
+  });
+
   it('builds arched portals facing out of the hill', () => {
     const hill = (x: number): number => 50 + 25 * Math.exp(-((x / 40) ** 2));
     const [plan] = planRoads([road('secondary', [[-150, 0], [150, 0]], { tunnel: true })], hill);

@@ -1,6 +1,6 @@
 /**
  * Bridges and viaducts: a deck slab with parapets between the abutments and piers down to the
- * ground. The same triangles serve as render mesh and as collider. Pure functions.
+ * ground. Footbridge railings use a solid collision envelope. Pure functions.
  */
 import type { Road } from '../../format';
 import { MeshBuilder, type Rgb, type Vec3 } from './builder';
@@ -83,15 +83,52 @@ function isJoined(plan: RoadPlan, i: number, side: number): boolean {
   return ((plan.joined?.[i] ?? 0) & (side === 1 ? 1 : 2)) !== 0;
 }
 
+// The three pedestrian crossings beside Praça da Autonomia, from land to sea.
+const MOUTH_FOOTBRIDGES = new Set(['w453765531', 'w448147009', 'w448326456']);
+const RAIL_METAL: Rgb = [0.27, 0.40, 0.41];
+const RAIL_KERB_M = 0.16;
+
+/** Open pedestrian guard with a continuous handrail and two lower rails. */
+function addGuard(builder: MeshBuilder, start: Vec3, end: Vec3, height: number, last: boolean): void {
+  const dx = end[0] - start[0], dz = end[2] - start[2];
+  const length = Math.hypot(dx, dz);
+  if (length < 0.01) return;
+  const tx = dx / length, tz = dz / length;
+  const corner = (p: Vec3, side: number, y: number): Vec3 =>
+    [p[0] + tz * side, p[1] + y, p[2] - tx * side];
+  for (const top of [0.46, 0.76, height]) {
+    const radius = top === height ? 0.032 : 0.021;
+    const bottom = top - radius * 2;
+    const a = corner(start, radius, top), b = corner(end, radius, top);
+    const c = corner(end, -radius, top), d = corner(start, -radius, top);
+    const e = corner(start, radius, bottom), f = corner(end, radius, bottom);
+    const g = corner(end, -radius, bottom), h = corner(start, -radius, bottom);
+    builder.quadFacing(a, b, c, d, UP, RAIL_METAL);
+    builder.quadFacing(e, f, g, h, DOWN, RAIL_METAL);
+    builder.quadFacing(a, b, f, e, [tz, 0, -tx], RAIL_METAL);
+    builder.quadFacing(d, c, g, h, [-tz, 0, tx], RAIL_METAL);
+  }
+  const bays = Math.ceil(length / 1.8);
+  for (let post = 0; post < bays + Number(last); post++) {
+    const t = post / bays;
+    const y = start[1] + (end[1] - start[1]) * t;
+    builder.pillar(start[0] + dx * t, start[2] + dz * t, tx, tz, 0.035, 0.035,
+      y + RAIL_KERB_M, y + height, RAIL_METAL);
+  }
+}
+
 /** Add deck, parapets and piers of one bridge plan to the builder. */
 export function buildBridge(
   plan: RoadPlan,
   groundAt: GroundAt,
   builder: MeshBuilder,
   blocked?: OccupancyTest,
+  purpose: 'render' | 'collision' = 'render',
 ): void {
   if (plan.mode !== 'bridge' || plan.line.length < 2) return;
   const profile = deckProfile(plan);
+  const openGuard = purpose === 'render' && MOUTH_FOOTBRIDGES.has(String(plan.road.id));
+  const wallHeight = openGuard ? RAIL_KERB_M : profile.parapet;
   const normals = mitreNormals(plan.line);
   const outer = profile.half + profile.wall;
   const count = plan.line.length;
@@ -111,7 +148,7 @@ export function buildBridge(
     const j = i + 1;
     const left: Vec3 = [normals[i * 3], 0, normals[i * 3 + 1]];
     const right: Vec3 = [-left[0], 0, -left[2]];
-    const h = profile.parapet;
+    const h = wallHeight;
     const d = -profile.depth;
     builder.quadFacing(
       at(i, profile.half, 0), at(i, -profile.half, 0), at(j, -profile.half, 0),
@@ -129,6 +166,11 @@ export function buildBridge(
         builder.quadFacing(at(i, b, d), at(j, b, d), at(j, b, 0), at(i, b, 0), outward,
           CONCRETE_SHADE);
         continue;
+      }
+      if (openGuard) {
+        const axis = (a + b) / 2;
+        addGuard(builder, at(i, axis, 0), at(j, axis, 0), profile.parapet,
+          j === count - 1 || isJoined(plan, j, side));
       }
       builder.quadFacing(at(i, a, 0), at(j, a, 0), at(j, a, h), at(i, a, h), inward,
         CONCRETE_SHADE, CONCRETE);
@@ -163,7 +205,7 @@ export function buildBridge(
       if (isJoined(plan, seg, side)) continue;
       builder.quadFacing(
         at(i, side * profile.half, 0), at(i, side * outer, 0),
-        at(i, side * outer, profile.parapet), at(i, side * profile.half, profile.parapet),
+        at(i, side * outer, wallHeight), at(i, side * profile.half, wallHeight),
         facing, CONCRETE,
       );
     }
@@ -177,7 +219,7 @@ export function createPierBlocker(plans: readonly RoadPlan[]): OccupancyTest {
 }
 
 /**
- * Collider meshes of all bridges, identical to what the roads layer renders: deck, parapets
+ * Collider meshes of all bridges, including a continuous barrier across open railings: deck, parapets
  * and piers. Pass the same roads and ground function the layer uses.
  */
 export function buildBridgeColliders(
@@ -191,7 +233,7 @@ export function buildBridgeColliders(
   for (const plan of plans) {
     if (plan.mode !== 'bridge') continue;
     const builder = new MeshBuilder();
-    buildBridge(plan, groundAt, builder, blocked);
+    buildBridge(plan, groundAt, builder, blocked, 'collision');
     const arrays = builder.toArrays();
     if (arrays.indices.length === 0) continue;
     out.push({ id: plan.road.id, vertices: arrays.positions, indices: arrays.indices });
