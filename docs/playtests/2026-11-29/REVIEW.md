@@ -1220,3 +1220,22 @@ A bright strip followed the wall behind the pitched eaves. The full mesh now sea
 At the harbour entrance, ray samples hit a quay surface draped onto a face rising roughly 43 degrees near (303, 1724). Its slab joints extended down the embankment. The quay material now blends into the installed basalt texture on steep banks, with darker stone near the waterline. The slope mask excludes level paving and upright fittings. Two projections of the same texture interrupt the repeating rock pattern.
 
 [Matched in-game detail from the water, before and after](mole-seaward-bank.jpg). On native 1920 × 1080 High, the fixed view from 86 m offshore averaged 144.0 FPS across 359 browser frame intervals, p95 7.1 ms. Both the near and offshore views rendered without page or shader errors.
+
+## Moving coastal view from the mole to São Tiago
+
+A camera 8 m above the water followed a 1,378 m route at 16:00. Four ten-second legs run from the mole past the harbour and the waterfront to the yellow fort. This accelerated camera pass exercises scene streaming and distant detail while the shore moves through the frame. It uses the production photo camera. [Start, midpoint and finish](offshore-route.jpg).
+
+Native 3787 × 1921 High, Chrome on the discrete laptop GPU. Two consecutive runs in one session. Frame intervals include browser scheduling.
+
+| Leg | Mean FPS, first / repeat | p95 ms, first / repeat | Intervals above 16.7 ms, first / repeat |
+| --- | ---: | ---: | ---: |
+| 1 | 133.2 / 133.8 | 13.8 / 13.9 | 14 / 0 |
+| 2 | 116.5 / 126.7 | 13.9 / 13.9 | 9 / 0 |
+| 3 | 116.2 / 115.0 | 14.0 / 14.0 | 10 / 5 |
+| 4 | 121.1 / 120.5 | 13.9 / 14.0 | 10 / 2 |
+
+The longest interval on the first pass was 55.7 ms near (406, 1747). Leg 3 had its longest interval at (1162, 1369) on both runs, 27.9 ms each time. These timings locate a repeatable stall but do not distinguish CPU work from GPU work or presentation delay. No page or shader errors were reported.
+
+To run the coastal pass after the existing four scooter rides, serve the production build locally and run `uv run tools/measure_rides.py http://localhost:4173 --quality high --scale 1 --include-coast --prefer-discrete`. Add `--width 3787 --height 1921` for the wide viewport. The coast report records the worst interval and its endpoint coordinates for each leg.
+
+The native 1920 × 1080 High CLI run completed all four scooter rides at 143.2–143.9 FPS. The subsequent coast legs averaged 142.9–144.0 FPS, each with p95 of 7.1 ms. Two of 5,747 offshore frame intervals exceeded 16.7 ms, both on the last leg, with a maximum of 34.7 ms.

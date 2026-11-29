@@ -11,7 +11,7 @@ import sys
 from itertools import pairwise
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import Page, sync_playwright
 
 # Authored road coordinates, vehicle heading (radians), and local hour.
 RIDES = (
@@ -102,6 +102,76 @@ def road_clearance(trace: list[list[float]], roads: list[dict]) -> float:
     return minimum
 
 
+def measure_coast(page: Page, screenshots: Path | None) -> list[dict]:
+    """Fly a deck-height camera east for forty seconds and report each ten-second leg."""
+    # Eye X/Z and target X/Z. The last target is the sea face of Forte de São Tiago.
+    path = [
+        [300, 1815, 86, 1680],
+        [535, 1665, 475, 1150],
+        [845, 1470, 810, 1110],
+        [1190, 1360, 1140, 1120],
+        [1550, 1270, 1540, 1155],
+    ]
+    intervals = page.evaluate(
+        """async path => {
+          const game = window.__secsim;
+          function place([x,z,lookX,lookZ]) {
+            game.photo({x,y:8,z,lookX,lookY:7,lookZ,fov:54});
+          }
+          game.scooter.drive(null);
+          game.hideHud(true);
+          game.setTime(16);
+          place(path[0]);
+          await new Promise(resolve => setTimeout(resolve, 1600));
+          const legs = path.slice(1).map(() => ({ times: [], maxMs: 0 }));
+          let last = await new Promise(requestAnimationFrame);
+          const start = last;
+          await new Promise(done => requestAnimationFrame(function frame(now) {
+            const progress = (now - start) / 10000;
+            const leg = Math.min(legs.length - 1, Math.floor(progress));
+            const u = Math.min(1, progress - leg);
+            const pose = path[leg].map((v,i) => v + u * (path[leg+1][i] - v));
+            place(pose);
+            const dt = now - last;
+            const sample = legs[leg];
+            sample.times.push(dt);
+            if (dt > sample.maxMs) {
+              sample.maxMs = dt;
+              sample.worstAt = pose.slice(0, 2).map(Math.round);
+            }
+            last = now;
+            if (progress >= legs.length) done();
+            else requestAnimationFrame(frame);
+          }));
+          if (document.hidden) throw Error('Offshore route finished in a hidden tab');
+          return legs;
+        }""",
+        path,
+    )
+    if screenshots:
+        page.screenshot(path=screenshots / "coast-sao-tiago.jpg", quality=88)
+    report = []
+    for i, leg in enumerate(intervals):
+        times = leg["times"]
+        if not times:
+            raise RuntimeError(f"No frame was presented during offshore leg {i + 1}")
+        times.sort()
+        report.append(
+            {
+                "from": path[i][:2],
+                "to": path[i + 1][:2],
+                "frames": len(times),
+                "fps": round(1000 * len(times) / sum(times), 1),
+                "p95Ms": round(times[math.ceil(0.95 * len(times)) - 1], 2),
+                "p99Ms": round(times[math.ceil(0.99 * len(times)) - 1], 2),
+                "maxMs": round(times[-1], 2),
+                "worstAt": leg["worstAt"],
+                "over16_7Ms": sum(t > 16.7 for t in times),
+            }
+        )
+    return report
+
+
 def main() -> None:
     """Print a JSON report for a locally served production build."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -110,6 +180,9 @@ def main() -> None:
     parser.add_argument("--scale", type=float, help="Fixed scene render scale, from 0.5 to 1")
     parser.add_argument("--width", type=int, default=1920)
     parser.add_argument("--height", type=int, default=1080)
+    parser.add_argument(
+        "--include-coast", action="store_true", help="Follow the rides with a moving offshore view"
+    )
     parser.add_argument(
         "--return-pass",
         action="store_true",
@@ -201,8 +274,11 @@ def main() -> None:
             )
             if args.screenshots:
                 page.screenshot(path=args.screenshots / f"{run_name}.jpg", quality=88)
+        output = {"viewport": [args.width, args.height], "rides": report}
+        if args.include_coast:
+            output["coast"] = measure_coast(page, args.screenshots)
         browser.close()
-    print(json.dumps({"viewport": [args.width, args.height], "rides": report}, indent=2))
+    print(json.dumps(output, indent=2))
     if errors:
         raise RuntimeError(errors)
 
