@@ -249,15 +249,19 @@ export function createQuestStore(
       return at?.director ? at.step : RESUME_DONE;
     },
     newGame(): boolean {
-      // An unreadable or newer log counts as a save too: it is moved, never dropped.
-      if (state.finished.length > 0 || memoryOnly) {
-        const keys: Record<string, string> = {};
-        for (const key of PROGRESS_KEYS) {
-          const value = readStored(key, storage);
-          if (value !== null) keys[key] = value;
-        }
-        if (!backup(keys)) return false;
+      const keys: Record<string, string> = {};
+      for (const key of PROGRESS_KEYS) {
+        const value = readStored(key, storage);
+        if (value !== null) keys[key] = value;
       }
+      // Anything but an empty log is a save: a wallet on the first ride, a shelf behind a log
+      // that was lost, an unreadable or newer log. It is moved, never dropped.
+      const worth = Object.entries(keys).some(([key, value]) => {
+        if (key !== QUESTS_KEY) return true;
+        const log = parseQuests(value);
+        return log.kind !== 'ok' || serialise(log.state) !== serialise(EMPTY_LOG);
+      });
+      if ((worth || state.finished.length > 0) && !backup(keys)) return false;
       for (const key of PROGRESS_KEYS) {
         try {
           storage?.removeItem(key);

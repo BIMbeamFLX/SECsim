@@ -398,17 +398,54 @@ describe('New game', () => {
     expect(backups[1]!.at).toBe(9);
   });
 
-  it('skips the backup for an empty log', () => {
-    const storage = memory({ [STORY.storageKey]: 'ride-to-flat', 'secsim.howto.v1': '{}' });
-    const calls = vi.fn();
-    const store = createQuestStore(storage, calls);
+  it('skips the backup only when there is nothing to move', () => {
+    const seeds: Record<string, string>[] = [
+      {},
+      { [QUESTS_KEY]: text([]) },
+      { 'secsim.music.on.v1': '1' },
+    ];
+    for (const seed of seeds) {
+      const storage = memory(seed);
+      const calls = vi.fn();
+      expect(createQuestStore(storage, calls).newGame()).toBe(true);
+      expect(storage.data.has(BACKUP_KEY)).toBe(false);
+      expect(storage.data.get(QUESTS_KEY)).toBe(text([]));
+      expect(calls).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('backs up a save whose log is still empty: the first ride', () => {
+    const seed = {
+      [STORY.storageKey]: 'ride-to-flat',
+      'secsim.wallet.v1': '{"sats":100000}',
+      'secsim.intro.v2': 'seen',
+    };
+    const storage = memory(seed);
+    const store = createQuestStore(storage, reload, () => 8);
     expect(store.state.finished).toEqual([]);
     expect(store.newGame()).toBe(true);
-    expect(storage.data.has(BACKUP_KEY)).toBe(false);
-    expect(storage.data.has(STORY.storageKey)).toBe(false);
-    expect(storage.data.has('secsim.howto.v1')).toBe(false);
-    expect(storage.data.get(QUESTS_KEY)).toBe(text([]));
-    expect(calls).toHaveBeenCalledTimes(1);
+    expect(stored(storage, BACKUP_KEY)).toEqual([
+      { at: 8, keys: { ...seed, [QUESTS_KEY]: text([]) } },
+    ]);
+    for (const key of Object.keys(seed)) expect(storage.data.has(key), key).toBe(false);
+  });
+
+  it('backs up what lies behind a log that was lost', () => {
+    const seed = { [QUESTS_KEY]: 'junk', 'secsim.collectibles.v1': '["meshtastic"]' };
+    const storage = memory(seed, [BACKUP_KEY]);
+    const calls = vi.fn();
+    const store = createQuestStore(storage, calls);
+    // No room for the backup: the shelf stays where it is.
+    expect(store.newGame()).toBe(false);
+    expect(Object.fromEntries(storage.data)).toEqual(seed);
+    expect(calls).not.toHaveBeenCalled();
+    const roomy = memory(seed);
+    expect(createQuestStore(roomy, reload, () => 2).newGame()).toBe(true);
+    const backups = stored(roomy, BACKUP_KEY) as { at: number; keys: Record<string, string> }[];
+    expect(backups[backups.length - 1]).toEqual({
+      at: 2,
+      keys: { [QUESTS_KEY]: text([]), 'secsim.collectibles.v1': '["meshtastic"]' },
+    });
   });
 
   it('does nothing but return false when the backup cannot be written', () => {
