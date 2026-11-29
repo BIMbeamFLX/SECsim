@@ -105,11 +105,9 @@ const LATTICE_M = 16;
 const MAX_CHANCE = 0.5;
 const WALL_BELOW = 0.6;
 const ROOF_RISE = 0.42;
-const ROOF_OVERHANG = 0.56;
 const SLOPE_PROBE_M = 12;
-/** Rise over half the depth of pitched roofs, and the overhang of the eaves, metres. */
+/** Rise over half the depth of pitched roofs. */
 const ROOF_PITCH = 0.48;
-const EAVE_M = 0.45;
 
 /** Share of houses kept at a distance from the bay: none on the seam, all beyond the buffer. */
 export function bufferShare(distanceM: number): number {
@@ -322,9 +320,9 @@ type Point = readonly [number, number, number];
 /**
  * Unit house: walls from -0.5 to 0.5 in x and z and up to y = 1, reaching WALL_BELOW under
  * the ground line, with a hip roof whose ridge runs along x. Flat shaded; the attribute aPart
- * is 1 on the roof and 0 on the walls. The material moves ridge and eaves per instance (see
+ * is 1 on the roof and 0 on the walls. The material moves the ridge per instance (see
  * houseRoof), which turns the same mesh into a hip, gable or flat roof. With `far` the roof is
- * a single plane over the eaves that the material lifts to half the rise.
+ * a single plane seated on the wall tops.
  */
 export function createHouseGeometry(far = false): BufferGeometry {
   const positions: number[] = [];
@@ -351,16 +349,14 @@ export function createHouseGeometry(far = false): BufferGeometry {
   ];
   const foot = ring(0.5, -WALL_BELOW);
   const top = ring(0.5, 1);
-  const eave = ring(ROOF_OVERHANG, 0.97);
+  const eave = top;
   const ridgeWest: Point = [-0.2, 1 + ROOF_RISE, 0];
   const ridgeEast: Point = [0.2, 1 + ROOF_RISE, 0];
   for (let i = 0; i < 4; i += 1) {
     face(0, foot[i], foot[(i + 1) % 4], top[(i + 1) % 4], top[i]);
   }
   if (far) {
-    // 1.05 marks the plane for the material: above the wall top, below the ridge.
-    const plane = ring(ROOF_OVERHANG, 1.05);
-    face(1, plane[3], plane[2], plane[1], plane[0]);
+    face(1, eave[3], eave[2], eave[1], eave[0]);
   } else {
     face(1, eave[0], eave[1], ridgeEast, ridgeWest);
     face(1, eave[2], eave[3], ridgeWest, ridgeEast);
@@ -376,8 +372,8 @@ export function createHouseGeometry(far = false): BufferGeometry {
 
 /**
  * Roof of one house in unit space: half length of the ridge, rise of the ridge above the wall
- * top, and the half extent of the eaves. Rise and eaves follow the real size, so a tall narrow
- * house does not get a tall roof.
+ * top, and the half extent of the eaves. The rise follows the real size and the eaves
+ * meet the wall corners at both detail levels.
  */
 export function houseRoof(
   shape: number,
@@ -387,7 +383,7 @@ export function houseRoof(
 ): [number, number, number] {
   if (shape === HouseShape.Flat) return [0.5, 0.025, 0.5];
   const rise = Math.min((ROOF_PITCH * depth) / 2 / height, ROOF_RISE);
-  const eave = 0.5 + EAVE_M / Math.max(depth, 1);
+  const eave = 0.5;
   const ridge = shape === HouseShape.Gable ? eave : Math.max(0.5 - depth / 2 / width, 0.06);
   return [ridge, rise, eave];
 }
@@ -454,7 +450,7 @@ export function createHouseMaterial(lit: IUniform<number>): MeshLambertMaterial 
   const material = new MeshLambertMaterial({ flatShading: true });
   const fog = farFogFragment();
   return extendMaterial(material, {
-    key: 'backdrop-houses-5',
+    key: 'backdrop-houses-6',
     uniforms: { uBdLit: lit },
     edit(shader) {
       shader.vertexShader = insertAfter(
@@ -470,9 +466,6 @@ export function createHouseMaterial(lit: IUniform<number>): MeshLambertMaterial 
 if (position.y > 1.1) {
   transformed.x = sign(position.x) * aShape.x;
   transformed.y = 1.0 + aShape.y;
-} else if (aPart > 0.5) {
-  transformed.xz = sign(position.xz) * aShape.z;
-  if (position.y > 1.01) transformed.y = 1.0 + aShape.y * 0.5;
 }
 `,
       );

@@ -484,10 +484,9 @@ describe('houses of the distant island', () => {
     const position = far.getAttribute('position');
     const part = far.getAttribute('aPart');
     for (let i = 0; i < position.count; i += 1) {
-      // The roof plane sits between wall top and ridge: the material lifts it to half the rise.
+      // The roof and wall share an elevation even on a steep distant skyline.
       if (part.getX(i) > 0.5) {
-        expect(position.getY(i)).toBeGreaterThan(1.01);
-        expect(position.getY(i)).toBeLessThan(1.1);
+        expect(position.getY(i)).toBe(1);
       }
     }
   });
