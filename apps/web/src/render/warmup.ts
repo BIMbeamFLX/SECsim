@@ -360,10 +360,15 @@ function prepareShadowPrograms(renderer: WebGLRenderer, scene: Scene, camera: Ca
         // Cover the ordinary opaque caster path. Cutouts and displaced meshes have
         // additional shadow settings of their own in WebGLShadowMap.
         if (source.alphaTest || source.alphaMap || source.alphaToCoverage || source.displacementMap ||
-            source.clippingPlanes?.length || mesh.geometry.morphAttributes.position) continue;
+            source.clippingPlanes?.length) continue;
         const side = source.shadowSide ?? (renderer.shadowMap.type === VSMShadowMap
           ? source.side : reverseSide[source.side]);
+        // Morph target count and layout select a distinct depth program; the near harbour
+        // gulls also fetch the wing pose from a per-instance texture.
+        const morph = mesh.geometry.morphAttributes;
         const key = [side, source.map?.channel ?? -1, !!mesh.isInstancedMesh,
+          morph.position?.length ?? 0, morph.normal?.length ?? 0, morph.color?.length ?? 0,
+          !!mesh.morphTexture,
           !!mesh.instanceColor, !!mesh.isSkinnedMesh, !!mesh.geometry.attributes.tangent,
           !!mesh.geometry.attributes.uv1, !!mesh.geometry.attributes.uv2].join('/');
         if (variants.has(key)) continue;

@@ -1239,3 +1239,9 @@ The longest interval on the first pass was 55.7 ms near (406, 1747). Leg 3 had i
 To run the coastal pass after the existing four scooter rides, serve the production build locally and run `uv run tools/measure_rides.py http://localhost:4173 --quality high --scale 1 --include-coast --prefer-discrete`. Add `--width 3787 --height 1921` for the wide viewport. The coast report records the worst interval and its endpoint coordinates for each leg.
 
 The native 1920 × 1080 High CLI run completed all four scooter rides at 143.2–143.9 FPS. The subsequent coast legs averaged 142.9–144.0 FPS, each with p95 of 7.1 ms. Two of 5,747 offshore frame intervals exceeded 16.7 ms, both on the last leg, with a maximum of 34.7 ms.
+
+## First close gull shadow on the offshore route
+
+Shortened the native 3787 × 1921 High camera pass to x=1060–1190 on leg 3. On a fresh session the game callback took 33.6 ms when the first nearby gull entered the shadow pass. Of 57 CPU samples inside that callback, 39 landed in getProgramInfoLog through Three.js shadow rendering. Timing the draw directly identified harbour-gulls-lod0 at x=1157.5: 24.6 ms in the depth draw. Before the change, six passes produced a median GPU query of 8.52 ms and p95 of 9.23 ms. Lowering render scale to 0.75 reduced the median to 6.71 ms but left a 20.7 ms first-pass interval at the same location.
+
+The loading pass now distinguishes opaque casters by their morph target layout and instanced morph texture. The gull shadow still renders. In a fresh build session its first depth draw took 0.5 ms, also the maximum across 404 submissions. All 63 frame intervals at x=1155–1165 on two passes were at most 14.0 ms. The overall passes still peaked at 27.8 and 20.9 ms elsewhere. A separate CPU profile showed on-demand road surface tessellation and road mesh simplification near x=1089; that is a separate source of first-pass work. Timing probes were confined to the diagnostic browser sessions.

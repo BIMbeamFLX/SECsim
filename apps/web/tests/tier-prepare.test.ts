@@ -4,6 +4,7 @@
  */
 import {
   BackSide,
+  BoxGeometry,
   DataTexture,
   InstancedMesh,
   Group,
@@ -97,7 +98,13 @@ it('prelinks shared opaque and instanced depth variants without changing the liv
   const scene = new Scene();
   const first = lambertMesh(), second = lambertMesh();
   const instanced = new InstancedMesh(first.geometry, first.material, 2);
-  for (const mesh of [first, second, instanced]) {
+  const wings = new BoxGeometry();
+  wings.morphAttributes.position = [wings.attributes.position.clone()];
+  const flock = new InstancedMesh(wings, first.material, 2);
+  flock.setMorphAt(0, new Mesh(wings));
+  flock.count = 0;
+  flock.visible = false;
+  for (const mesh of [first, second, instanced, flock]) {
     mesh.castShadow = true;
     scene.add(mesh);
   }
@@ -106,9 +113,11 @@ it('prelinks shared opaque and instanced depth variants without changing the liv
     shadowMap: { enabled: true }, properties: { get: () => ({}) }, info: { programs: [] },
   });
   await precompileScene(renderer, scene, new PerspectiveCamera(), false);
-  expect(calls[1].materials).toHaveLength(2);
+  expect(calls[1].materials).toHaveLength(3);
+  const morphCaster = calls[1].object.children.find(node => (node as Mesh).geometry === wings);
+  expect((morphCaster as InstancedMesh).morphTexture).toBe(flock.morphTexture);
   expect(calls[1].materials.every(m => m instanceof MeshDepthMaterial && m.side === BackSide)).toBe(true);
-  expect(scene.children).toEqual([first, second, instanced]);
+  expect(scene.children).toEqual([first, second, instanced, flock]);
   expect(first.customDepthMaterial).toBeUndefined();
 });
 
