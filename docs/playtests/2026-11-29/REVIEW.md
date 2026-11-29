@@ -203,3 +203,9 @@ The full 1080p Intel UHD Auto dusk walk reached the bathing platform, averaging 
 On the low tier the waterfront terrain kept its original 8 m height samples, while the road followed a 16 m grid. The paved ground cut through the carriageway in triangular patches. Road tiles at the waterline and beaches now use the same sampling as their terrain. A local fine grid is allocated when building the road tile. Bridge deck ownership still uses the original tile index. [Fixed-camera daytime comparison, earlier on the left](barreirinha-carriageway.jpg).
 
 The dusk walk from the fort reached all ten waypoints and finished on the bathing platform. A separate 5.2-second walk along the repaired frontage on the final build covered 20.6 m, averaging 62.5 FPS at 1080p on Intel UHD Auto (p95 20.7 ms). No page or shader errors were reported.
+
+## Basalt faces from the water
+
+From sea level east of the baths, the steep bank beside the stair now shows broken, slanting seams and changes of tone from charcoal to weathered basalt. The terrain shader restricts these to steep, exposed coastal rock and fades the joints as the screen footprint grows. Distant pebble beaches now use their existing mean colour directly once individual stones are fully filtered out. Neither change adds triangles or texture reads. [Matched crops from the water, earlier above](barreirinha-lava.jpg).
+
+A ten-second moving-camera pass at 16:00 on 1080p Intel UHD Auto averaged 63.8 FPS with a 16.8 ms p95. Auto finished at render scale 0.65. This measurement covers the offshore view only.
