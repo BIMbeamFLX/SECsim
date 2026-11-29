@@ -17,6 +17,7 @@ import {
   PointLight,
   type Scene,
   type ShaderMaterial,
+  type SkinnedMesh,
   SpotLight,
   type Texture,
   WebGLRenderTarget,
@@ -350,6 +351,21 @@ export async function precompileScene(
   defer?: DeferOptions,
 ): Promise<{ compiled: number; linking: Material[] }> {
   const materials = compileScene(renderer, scene, camera, offscreen);
+  if (renderer.shadowMap.enabled) {
+    // The shadow draw uses the world's lights but an empty scene for fog and environment.
+    const lights = Object.create(scene) as Scene;
+    lights.fog = null;
+    lights.environment = null;
+    scene.traverse(node => {
+      const mesh = node as SkinnedMesh;
+      if (!mesh.isSkinnedMesh || !mesh.castShadow || !mesh.customDepthMaterial) return;
+      const caster = Object.create(mesh) as SkinnedMesh;
+      caster.children = [];
+      caster.material = mesh.customDepthMaterial;
+      compileScene(renderer, caster, camera, true, { lightsFrom: lights });
+      materials.add(mesh.customDepthMaterial);
+    });
+  }
 
   const textures = new Set<Texture>();
   for (const material of materials) {

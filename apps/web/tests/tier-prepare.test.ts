@@ -8,11 +8,13 @@ import {
   type Material,
   Mesh,
   MeshBasicMaterial,
+  MeshDepthMaterial,
   type Object3D,
   PerspectiveCamera,
   PointLight,
   Scene,
   ShaderMaterial,
+  SkinnedMesh,
   SpotLight,
   type WebGLRenderer,
 } from 'three';
@@ -24,6 +26,7 @@ import {
   keepShaderStages,
   lightFreeParts,
   precompileForLights,
+  precompileScene,
   unkeptShaderMeshes,
 } from '../src/render/warmup';
 import type { WorldContext } from '../src/world/context';
@@ -68,6 +71,25 @@ function recordingRenderer(scene: Scene, calls: CompileCall[]): WebGLRenderer {
 function lambertMesh(): Mesh {
   return new Mesh(undefined, new MeshBasicMaterial());
 }
+
+it.each([true, false])('prepares pooled figure depth when shadows are enabled (%s)', async enabled => {
+  const scene = new Scene();
+  const figure = new SkinnedMesh();
+  figure.visible = false;
+  figure.castShadow = true;
+  figure.customDepthMaterial = new MeshDepthMaterial();
+  scene.add(figure);
+  const calls: CompileCall[] = [];
+  const renderer = Object.assign(recordingRenderer(scene, calls), {
+    shadowMap: { enabled }, properties: { get: () => ({}) }, info: { programs: [] },
+  });
+  await precompileScene(renderer, scene, new PerspectiveCamera(), false);
+  expect(calls.flatMap(call => call.materials)).toEqual(
+    enabled ? [figure.material, figure.customDepthMaterial] : [figure.material],
+  );
+  expect(figure.visible).toBe(false);
+  expect(scene.children).toEqual([figure]);
+});
 
 describe('work in slices', () => {
   function* counter(steps: number): Generator<void, number> {

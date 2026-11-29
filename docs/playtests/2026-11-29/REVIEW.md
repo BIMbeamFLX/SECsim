@@ -185,3 +185,9 @@ At 18:48, 450 ms after spawning by the fort, hold forward and follow the ten way
 | With one pooled pedestrian prepared during loading | 2,766 | 67.1 | 16.8 ms | 20.9 ms | 95.9 ms |
 
 Both captures had two frames over 33.4 ms, all on the first leg. Separate WebGL traces of that leg found 112 ms waiting on the crowd-person program and 54 ms on a skinned shadow program before the change. With the pooled figure prepared, only the shadow program exceeded the 5 ms trace threshold (20 ms). A facade shader experiment did not improve the first-leg hitch and was discarded. These measurements cover the tested route and GPU.
+
+### First pedestrian shadow
+
+A pooled pedestrian now supplies the skinned depth material during loading. The warm-up uses the shadow pass's render target format and lights, with fog and environment omitted. Two independent first-leg WebGL captures saw no program-info read over 5 ms after movement began. The preceding capture had shown a 20 ms read for the skinned depth program.
+
+The full dusk walk reached all ten waypoints, reporting 2,781 frames at 67.4 FPS, p95 16.8 ms and p99 20.9 ms. The longest frame was 66.6 ms (95.9 ms in the previous full walk). Two frames exceeded 33.4 ms, both in the first 125 ms. The approach to the bathing steps averaged 58.7 FPS in this run. No page or shader errors were reported.

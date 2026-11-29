@@ -1,10 +1,12 @@
 import {
   type AnimationAction,
   AnimationMixer,
+  BackSide,
   type Bone,
   Frustum,
   Group,
   Matrix4,
+  MeshDepthMaterial,
   MeshStandardMaterial,
   type Object3D,
   Skeleton,
@@ -259,6 +261,7 @@ export function createCrowdLayer(): Layer {
       if (figures.length === 0) return;
       // Include the shared skinned shader in scene warm-up before the first walker appears.
       const firstSlot = createSlot(figures[0], 0);
+      firstSlot.near.customDepthMaterial = new MeshDepthMaterial({ side: BackSide });
       slots.push(firstSlot);
       root.add(firstSlot.root);
       const seats = [...seatsFromProps(ctx.scene), ...landmarkSeats(ctx.data.locations)];
@@ -518,6 +521,7 @@ export function createCrowdLayer(): Layer {
       for (const slot of slots) {
         slot.mixer.stopAllAction();
         slot.material.dispose();
+        slot.near.customDepthMaterial?.dispose();
         slot.root.removeFromParent();
       }
       for (const batch of batches) batch.dispose();
