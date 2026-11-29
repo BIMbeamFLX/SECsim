@@ -719,3 +719,41 @@ the road. From a standing position 1.6 m beside it, the regular E interaction
 mounted it. The marina and cathedral fleet positions were also inspected.
 
 [Parked scooter facing the cowork gate](cowork-scooter-bay.jpg).
+
+## Ground-cover transfers during movement
+
+Every three metres of player movement the grass field rebuilds its instance
+buffers. High quality reserves slots for dense meadows even when a promenade
+bed only fills a small part of them. The renderer now uploads the occupied
+matrix and colour ranges of each active pool.
+
+WebGL bufferSubData calls were measured in the production game at four
+successive positions along the promenade (z = 1153 m), after initial upload.
+Each position used eight transfers on both builds.
+
+| World x (m) | Far grass tufts on both builds | Previous bytes | Updated bytes |
+| --- | ---: | ---: | ---: |
+| 359 | 906 | 3,839,900 | 76,760 |
+| 353 | 808 | 3,839,900 | 68,552 |
+| 347 | 666 | 3,839,900 | 55,708 |
+| 341 | 464 | 3,839,900 | 38,380 |
+
+The ride tool's optional `--return-pass` repeats the same four rides in reverse
+order in one browser session. Each result includes the percentage of animation
+frame intervals over 16.7 ms. The 12-second rides use live traffic and can cover
+different distances between runs.
+
+Native 1920 × 1080 High, RTX 4080 Laptop GPU. Four routes in each order, before and after the upload change.
+
+| Ride | Previous FPS / p95 ms | Updated FPS / p95 ms | Updated intervals >16.7 ms | Updated travel |
+| --- | ---: | ---: | ---: | ---: |
+| promenade | 121.1 / 14 | 68.6 / 21 | 27.9% | 140 m |
+| centre | 128.0 / 13.9 | 90.7 / 20.8 | 6.8% | 120 m |
+| arriaga | 122.3 / 13.9 | 65.8 / 20.9 | 32.5% | 81 m |
+| evening | 84.2 / 20.9 | 68.0 / 20.9 | 30.6% | 142 m |
+| evening-repeat | 121.0 / 13.9 | 127.0 / 13.9 | 1.0% | 130 m |
+| arriaga-repeat | 113.0 / 14 | 54.3 / 27.9 | 50.0% | 81 m |
+| centre-repeat | 116.4 / 14 | 83.5 / 20.9 | 18.0% | 120 m |
+| promenade-repeat | 115.2 / 14 | 129.4 / 13.9 | 0.6% | 125 m |
+
+The WebGL measurements isolate the transfer reduction. The live rides measure the entire frame.

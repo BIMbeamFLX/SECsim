@@ -27,6 +27,7 @@ import { MeshBuilder, rgb } from '../src/world/layers/vegetation/builder';
 import {
   buildFlowerGeometry,
   buildTuftGeometry,
+  createTuftField,
   tuftsAround,
 } from '../src/world/layers/vegetation/grass';
 import {
@@ -489,6 +490,28 @@ describe('placement on a synthetic slope', () => {
       expect(plants.scale[i]).toBeGreaterThan(0.5);
     }
     expect(onRoad).toBeLessThanOrEqual(1);
+  });
+
+  it('uploads only occupied ground-cover slots when the field moves', () => {
+    const geometry = buildTuftGeometry(7);
+    const material = new MeshBasicMaterial();
+    const field = createTuftField(grid, occupancy, {
+      grass: [geometry, geometry], grassMaterial: material, flower: geometry, flowerMaterial: material, ferns: [],
+    }, 30, 1, 3);
+    field.update(0, 20);
+    const far = field.object.getObjectByName('tufts-grass-far') as InstancedMesh;
+    expect(far.count).toBeGreaterThan(0);
+    expect(far.count).toBeLessThan(far.instanceMatrix.count);
+    for (const attr of [far.instanceMatrix, far.instanceColor!]) {
+      expect(attr.updateRanges).toEqual([{ start: 0, count: far.count * attr.itemSize }]);
+    }
+    const version = far.instanceMatrix.version;
+    field.update(2000, 2000);
+    expect(far.count).toBe(0);
+    expect(far.instanceMatrix.version).toBe(version);
+    field.dispose();
+    geometry.dispose();
+    material.dispose();
   });
 
   it('clears roots inside diagonal river banks while keeping plants on adjacent land', () => {

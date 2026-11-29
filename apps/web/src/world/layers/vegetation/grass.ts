@@ -19,6 +19,7 @@ import { Tile, tileRect } from './atlas';
 import { MeshBuilder, add, cross, mul, rgb, unit, type Rgb, type V3 } from './builder';
 import { Occ, type Occupancy } from './occupancy';
 import { groundClass, type Ground } from './placement';
+import { markChanged } from './scatter';
 
 /** What grows at a lattice point. */
 export type CoverKind = 'grass' | 'fern' | 'flower';
@@ -427,8 +428,9 @@ export function createTuftField(
       for (const pool of pools) {
         pool.mesh.count = pool.used;
         pool.mesh.visible = pool.used > 0;
-        pool.mesh.instanceMatrix.needsUpdate = true;
-        if (pool.mesh.instanceColor) pool.mesh.instanceColor.needsUpdate = true;
+        if (pool.used === 0) continue;
+        markChanged(pool.mesh.instanceMatrix, 0, pool.used - 1);
+        if (pool.mesh.instanceColor) markChanged(pool.mesh.instanceColor, 0, pool.used - 1);
         field.triangles += pool.used * pool.triangles;
       }
     },

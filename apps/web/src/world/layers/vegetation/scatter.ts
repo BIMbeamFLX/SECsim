@@ -182,7 +182,7 @@ interface Pool {
 }
 
 /** Keep outstanding writes when more than one update runs before the renderer consumes them. */
-function markChanged(attribute: InstancedBufferAttribute, first: number, last: number): void {
+export function markChanged(attribute: InstancedBufferAttribute, first: number, last: number): void {
   const start = first * attribute.itemSize;
   const end = (last + 1) * attribute.itemSize;
   const pending = attribute.updateRanges[0];

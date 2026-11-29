@@ -94,6 +94,11 @@ def main() -> None:
     parser.add_argument("--quality", choices=["auto", "low", "medium", "high"], default="high")
     parser.add_argument("--width", type=int, default=1920)
     parser.add_argument("--height", type=int, default=1080)
+    parser.add_argument(
+        "--return-pass",
+        action="store_true",
+        help="Repeat the four rides in reverse order in the same session",
+    )
     parser.add_argument("--screenshots", type=Path, help="Optional directory for final ride views")
     parser.add_argument(
         "--prefer-discrete",
@@ -124,7 +129,10 @@ def main() -> None:
             r for r in roads if r.get("name") == "Rua 5 de Outubro" and r["kind"] == "secondary"
         ]
         report = {}
-        for name, x, z, heading, hour in RIDES:
+        itinerary = [(ride, "") for ride in RIDES]
+        if args.return_pass:
+            itinerary.extend((ride, "-repeat") for ride in reversed(RIDES))
+        for (name, x, z, heading, hour), suffix in itinerary:
             # A pedestrian or car may block a launch. Only score a moving ride.
             centre = name == "centre"
             for attempt in range(1, 3):
@@ -146,14 +154,16 @@ def main() -> None:
                     detail += f", {result['minRoadClearanceM']} m road clearance"
                 raise RuntimeError(f"{name}: no valid ride after {attempt} attempts ({detail})")
             times = sorted(result.pop("times"))
-            report[name] = dict(
+            run_name = name + suffix
+            report[run_name] = dict(
                 result,
                 fps=round(len(times) * 1000 / sum(times), 1),
                 p95Ms=round(times[math.ceil(len(times) * 0.95) - 1], 2),
                 p99Ms=round(times[math.ceil(len(times) * 0.99) - 1], 2),
+                overBudgetPct=round(100 * sum(t > 16.7 for t in times) / len(times), 1),
             )
             if args.screenshots:
-                page.screenshot(path=args.screenshots / f"{name}.jpg", quality=88)
+                page.screenshot(path=args.screenshots / f"{run_name}.jpg", quality=88)
         browser.close()
     print(json.dumps({"viewport": [args.width, args.height], "rides": report}, indent=2))
     if errors:
