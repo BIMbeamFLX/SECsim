@@ -454,14 +454,14 @@ export function createHouseMaterial(lit: IUniform<number>): MeshLambertMaterial 
   const material = new MeshLambertMaterial({ flatShading: true });
   const fog = farFogFragment();
   return extendMaterial(material, {
-    key: 'backdrop-houses-4',
+    key: 'backdrop-houses-5',
     uniforms: { uBdLit: lit },
     edit(shader) {
       shader.vertexShader = insertAfter(
         shader.vertexShader,
         'common',
         'attribute float aPart;\nattribute vec3 aRoof;\nattribute vec3 aShape;\n' +
-          'uniform float uBdLit;\nvarying vec3 vBdHouse;\nvarying vec4 vBdGlow;',
+          'uniform float uBdLit;\nvarying vec3 vBdHouse;\nvarying vec4 vBdFacade;',
       );
       shader.vertexShader = insertAfter(
         shader.vertexShader,
@@ -486,26 +486,41 @@ vBdHouse = vec3(1.0);
 #endif
 if (aPart > 0.5) vBdHouse = aRoof;
 vec2 bdSeed = modelMatrix[3].xz;
+vec2 bays = vec2(3.0, 1.0);
 #ifdef USE_INSTANCING
   bdSeed = (modelMatrix * instanceMatrix)[3].xz;
+  float span = abs(normal.x) > 0.5 ? length(instanceMatrix[2].xyz) : length(instanceMatrix[0].xyz);
+  bays = max(vec2(1.0), floor(vec2(span / 3.4, length(instanceMatrix[1].xyz) / 3.0) + 0.5));
 #endif
 float bdPick = fract(sin(dot(bdSeed, vec2(12.9898, 78.233))) * 43758.5453);
-vBdGlow = vec4(position, step(bdPick, uBdLit * 1.6) * (1.0 - aPart));
+vBdFacade = vec4(vec2(position.x + position.z, position.y) * bays,
+  (1.0 - aPart) * position.y, step(bdPick, uBdLit * 1.6));
 `,
       );
       let fragment = insertAfter(
         shader.fragmentShader,
         'common',
-        'varying vec3 vBdHouse;\nvarying vec4 vBdGlow;',
+        'varying vec3 vBdHouse;\nvarying vec4 vBdFacade;',
       );
-      fragment = insertAfter(fragment, 'color_fragment', 'diffuseColor.rgb = vBdHouse;');
+      fragment = insertAfter(fragment, 'color_fragment', /* glsl */ `
+vec2 pixel = fwidth(vBdFacade.xy);
+vec2 edge = clamp(pixel * 0.5, 0.001, 0.2);
+vec2 withinBay = fract(vBdFacade.xy);
+vec2 dist = abs(withinBay - vec2(0.5, 0.54));
+vec2 pane = 1.0 - smoothstep(vec2(0.19, 0.22) - edge, vec2(0.19, 0.22) + edge, dist);
+float bdPane = pane.x * pane.y * step(0.001, vBdFacade.z)
+  * (1.0 - smoothstep(0.22, 0.8, max(pixel.x, pixel.y)));
+float skyReflection = smoothstep(0.38 - edge.y, 0.66 + edge.y, withinBay.y);
+vec3 glass = mix(vec3(0.065, 0.082, 0.087), vec3(0.15, 0.20, 0.22), skyReflection);
+diffuseColor.rgb = mix(vBdHouse, glass, 0.84 * bdPane);
+`);
       fragment = insertAfter(
         fragment,
         'emissivemap_fragment',
         /* glsl */ `
-float bdPane = step(0.5, fract((vBdGlow.x + vBdGlow.z) * 3.0 + 0.25)) *
-  step(0.2, vBdGlow.y) * step(vBdGlow.y, 0.8);
-totalEmissiveRadiance += vec3(1.0, 0.62, 0.3) * 0.6 * bdPane * vBdGlow.w;
+float room = fract(dot(floor(vBdFacade.xy), vec2(0.38197, 0.61803)) + vBdHouse.r * 3.17);
+totalEmissiveRadiance += vec3(1.0, 0.62, 0.3) * (0.32 + 0.38 * room)
+  * step(0.29, room) * bdPane * vBdFacade.w;
 `,
       );
       shader.fragmentShader = replaceChunk(fragment, 'fog_fragment', fog);

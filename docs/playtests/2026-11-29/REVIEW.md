@@ -1202,3 +1202,9 @@ In the High collage island, an independent browser probe compared actual instanc
 The island builder now anchors houses beyond the bay apron to the selected terrain triangles after planning their detail level. Both reported counts fell to zero in the same sample. This checks the centre of the footprint. [Same view with the worst house at its original and corrected heights](hillside-house-grounding.jpg). [View towards Funchal from the water](funchal-from-water.jpg).
 
 A separate 128.3 m promenade ride at native 1920 × 1080 High averaged 141.9 FPS with a 7.1 ms p95 frame interval. The browser reported no shader or page errors.
+
+## Hillside glazing by day and night
+
+Backdrop houses now derive window columns from facade width and storeys from wall height. Both mesh detail levels share the pane mask for reflected daylight and occupied rooms at night. The pattern fades as a bay narrows from about 4.5 to 1.25 pixels across. This uses the existing instanced material and geometry.
+
+[Same facade before, at 14:00 and at 22:00](hillside-windows.jpg). Also viewed the slopes from the water. A subsequent 125.2 m promenade ride at 1920 × 1080 High averaged 138.6 FPS with a 7.1 ms p95 frame interval. Chrome reported no shader or page errors.
