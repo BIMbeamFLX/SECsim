@@ -929,3 +929,20 @@ the same two cascades at two different resolutions. The allocated atlas measured
 
 The lower resolution gave no consistent improvement across the two passes.
 High retains its 4096-pixel cascades.
+
+## Scooter frame times on mapped carriageways
+
+The afternoon and evening promenade runs now start on the northern carriageway of Avenida do Mar. The earlier straight-line approach could end on the patterned pavement. All four scenarios sample the scooter centre against the mapped carriageway every 200 ms and at the finish. A negative sampled clearance rejects the run.
+
+Chrome, RTX 4080 Laptop, High, 1920 × 1080 at render scale 1. The second pass revisits the scenarios in reverse order. Each ride has four seconds to settle and twelve seconds of throttle. Traffic can stop a rider before the interval ends.
+
+| Scenario | Pass | Travel (m) | Average FPS | p95 (ms) | p99 (ms) | Over 16.7 ms | Minimum road clearance (m) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| promenade | 1 | 129.6 | 129.8 | 13.9 | 14.1 | 0.9% | 1.76 |
+| centre | 1 | 119.8 | 136.8 | 7.7 | 14.0 | 0.2% | 1.85 |
+| arriaga | 1 | 157.3 | 134.1 | 13.9 | 14.0 | 0.4% | 1.22 |
+| evening | 1 | 129.1 | 135.9 | 13.8 | 14.0 | 0.2% | 1.76 |
+| evening | 2 | 128.8 | 135.2 | 13.8 | 14.0 | 0.2% | 1.76 |
+| arriaga | 2 | 157.3 | 130.7 | 13.9 | 14.2 | 1.0% | 1.22 |
+| centre | 2 | 119.8 | 126.1 | 13.9 | 14.1 | 0.7% | 1.85 |
+| promenade | 2 | 129.0 | 132.2 | 13.9 | 14.0 | 0.6% | 1.76 |

@@ -15,10 +15,10 @@ from playwright.sync_api import sync_playwright
 
 # Authored road coordinates, vehicle heading (radians), and local hour.
 RIDES = (
-    ("promenade", 485.67, 1138.24, -1.445, 17),
+    ("promenade", 520, 1119.85, -1.343, 17),
     ("centre", 658.95, 734.94, 0.6204, 13),  # Rua 5 de Outubro, towards the waterfront.
     ("arriaga", 304, 1078.6, 2.025, 17),
-    ("evening", 485.67, 1138.24, -1.445, 19),
+    ("evening", 520, 1119.85, -1.343, 19),
 )
 
 PLACE = """([x, z, heading, hour]) => {
@@ -126,7 +126,12 @@ def main() -> None:
         )
         page.wait_for_function("!!window.__secsim?.scooter", timeout=120000)
         roads = page.request.get(f"{args.url.rstrip('/')}/world/roads.json").json()["roads"]
+        promenade = [
+            r for r in roads if r["id"] in {"w167023049", "w316457938", "w166623131", "w166623137"}
+        ]
         mapped_routes = {
+            "promenade": promenade,
+            "evening": promenade,
             "centre": [
                 r for r in roads if r.get("name") == "Rua 5 de Outubro" and r["kind"] == "secondary"
             ],
