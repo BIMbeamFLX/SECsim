@@ -6,6 +6,7 @@
 import {
   type Color,
   Matrix4,
+  Quaternion,
   type PerspectiveCamera,
   type Scene,
   Vector3,
@@ -28,12 +29,8 @@ export interface ShadowTier {
   bias: number;
   /** Offset along the surface normal, metres. */
   normalBias: number;
-  /**
-   * The cascades are redrawn every this many frames (1 = every frame). In between the last
-   * map and its matrices stay in use, so shadows hold still; only what moves (the figure, a
-   * scooter) casts a shadow that is a frame late. Halves the cost of the shadow pass.
-   */
-  interval: number;
+  /** Ground-level atlas refresh policy. Cached frames reuse the matching shadow matrices. */
+  cadence: 'alternate' | 'every-frame' | '45hz';
 }
 
 /** Shadow budgets per quality tier. */
@@ -45,7 +42,7 @@ export const SHADOW_TIERS: Record<Quality, ShadowTier> = {
     radius: 1.5,
     bias: -0.00012,
     normalBias: 0.12,
-    interval: 2,
+    cadence: 'alternate',
   },
   medium: {
     mapSize: 2048,
@@ -54,7 +51,7 @@ export const SHADOW_TIERS: Record<Quality, ShadowTier> = {
     radius: 2,
     bias: -0.00008,
     normalBias: 0.08,
-    interval: 1,
+    cadence: 'every-frame',
   },
   high: {
     mapSize: 4096,
@@ -63,7 +60,7 @@ export const SHADOW_TIERS: Record<Quality, ShadowTier> = {
     radius: 2.5,
     bias: -0.00003,
     normalBias: 0.05,
-    interval: 1,
+    cadence: '45hz',
   },
 };
 
@@ -86,6 +83,12 @@ const FAR_RADIUS = 1.2;
 const STATIC_FROM_SCALE = 4;
 /** Light movement that triggers a redraw of a standing overview, squared radians. */
 const STATIC_LIGHT_STEP_SQ = 0.002 ** 2;
+
+/** Compare with the last rendered frustum so gradual scooter FOV changes can reuse the atlas. */
+function projectionCut(current: Matrix4, drawn: Matrix4): boolean {
+  return current.elements.some((value, i) =>
+    Math.abs(value - drawn.elements[i]) > .015 * Math.max(.1, Math.abs(drawn.elements[i])));
+}
 
 /** True if the shadow map of a standing overview has to be drawn again. */
 export function overviewShadowsStale(
@@ -141,6 +144,7 @@ export interface SunShadows {
     intensity: number,
     heightAboveGroundM: number,
     viewDistanceToGroundM: number,
+    dt: number,
   ): void;
   dispose(): void;
 }
@@ -169,15 +173,20 @@ export function createSunShadows(
   const drawnDirection = new Vector3();
   const drawnView = new Matrix4();
   const drawnProjection = new Matrix4();
+  const drawnPosition = new Vector3();
+  const drawnRotation = new Quaternion();
+  let firstDraw = true;
+  // Budget the two 4096 px cascades by elapsed time, independent of display refresh rate.
+  const highPeriod = 1 / 45;
+  let elapsed = 0;
   let scale = 1;
   /** True while the overview mode (static shadows) is on. */
   let overview = false;
   let frame = 0;
-  const interval = Math.max(1, Math.round(tier.interval));
   return {
     light,
     tier,
-    update(towards, color, intensity, heightAboveGroundM, viewDistanceToGroundM): void {
+    update(towards, color, intensity, heightAboveGroundM, viewDistanceToGroundM, dt): void {
       clampLightDirection(towards, direction);
       light.position.copy(direction);
       light.updateMatrixWorld();
@@ -192,10 +201,29 @@ export function createSunShadows(
         light.shadow.radius = scale > 4 ? Math.min(tier.radius, FAR_RADIUS) : tier.radius;
       }
       if (scale < STATIC_FROM_SCALE) {
-        overview = false;
         frame += 1;
-        light.shadow.autoUpdate = interval === 1;
-        if (interval > 1 && frame % interval === 0) light.shadow.needsUpdate = true;
+        if (tier.cadence === '45hz') {
+          light.shadow.autoUpdate = false;
+          elapsed += Math.min(dt, highPeriod);
+          const cut = firstDraw || overview || scaleChanged ||
+            camera.position.distanceToSquared(drawnPosition) > 1 ||
+            Math.abs(camera.quaternion.dot(drawnRotation)) < 0.9994 ||
+            projectionCut(camera.projectionMatrix, drawnProjection) ||
+            drawnDirection.distanceToSquared(direction) > STATIC_LIGHT_STEP_SQ;
+          if (cut || elapsed + 1e-9 >= highPeriod) {
+            light.shadow.needsUpdate = true;
+            elapsed = cut ? 0 : Math.max(0, elapsed - highPeriod);
+            drawnPosition.copy(camera.position);
+            drawnRotation.copy(camera.quaternion);
+            drawnProjection.copy(camera.projectionMatrix);
+            drawnDirection.copy(direction);
+            firstDraw = false;
+          }
+        } else {
+          light.shadow.autoUpdate = tier.cadence === 'every-frame';
+          if (tier.cadence === 'alternate' && frame % 2 === 0) light.shadow.needsUpdate = true;
+        }
+        overview = false;
         return;
       }
       const cameraMoved =

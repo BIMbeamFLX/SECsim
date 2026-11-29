@@ -327,7 +327,7 @@ export function createSkyLayer(date: Partial<SkyDate> = {}): Layer {
     );
     const height = ctx.camera.position.y - ground;
     const reach = height > 25 ? viewDistanceToGround(ctx, forward) : 0;
-    shadows.update(keyDirection, keyColor, keyIntensity, height, reach);
+    shadows.update(keyDirection, keyColor, keyIntensity, height, reach, dt);
 
     ctx.sun.position
       .copy(ctx.focus)

@@ -78,9 +78,10 @@ menu calls it when it opens. Figures
 and scooters hide beyond `AVATAR.cullDistanceM` / `SCOOTER.cullDistanceM`
 (`render/distanceCull.ts`).
 From a shadow distance scale of 4 (overview shots) the shadow map is static: it is redrawn only
-when the camera or the light moved. On low the cascades are redrawn every second frame
-(`ShadowTier.interval`); the old map and its matrices stay in use in between, so shadows hold
-still and only a moving figure casts one that is a frame late.
+when the camera or the light moves. At street level Low refreshes its cascades every second
+frame, Medium every frame, and High at 45 Hz during smooth motion. A teleport, a sharp camera
+turn, a sudden lens change or a switch of key light triggers an immediate High refresh. Between
+updates the renderer uses the previous depth atlas and its matching cascade matrices.
 
 ### Automatic quality (`render/autoQuality.ts`, `render/gpu.ts`)
 

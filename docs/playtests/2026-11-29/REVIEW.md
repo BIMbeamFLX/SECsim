@@ -413,3 +413,28 @@ averaged 142.7 FPS with p95 of 7.1 ms (High, 1920 × 1080, RTX 4080 Laptop GPU).
 The fixed water and overview poses averaged 140 and 144 FPS respectively.
 
 [View along the berth](molhe-berth.jpg) · [January 2025 harbour photograph by Andrew Bone](https://commons.wikimedia.org/wiki/File:Forte_de_Nossa_Senhora_da_Concei%C3%A7%C3%A3o_visto_da_ba%C3%ADa_do_Funchal_(54288896586).jpg).
+
+## High-tier shadow refresh during a scooter ride
+
+The time-19 ride starts at (485.67, 1138.24). In the initial capture, 969 of
+971 main-scene frames had a changed field of view as the rider accelerated.
+An exact comparison of projection matrices requested an atlas refresh on almost every frame.
+High now accepts small cumulative projection changes between scheduled redraws.
+The two 4096-pixel cascades still refresh immediately on large camera or light changes.
+
+Four 12-second runs alternated a forced refresh every frame with the production policy
+in the same Chrome session, at 1920 × 1080 High on an RTX 4080 Laptop GPU.
+The draw and triangle columns count shadow work per main-scene pass, including skipped updates.
+
+| Run | Distance | Atlas updates/s | Shadow draws | Shadow triangles | FPS | Frame interval p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Every frame | 138 m | 81.4 | 273 | 899,014 | 81.1 | 20.9 ms |
+| Paced | 102 m | 45.1 | 119 | 403,994 | 100.5 | 14.0 ms |
+| Paced | 132 m | 44.8 | 141 | 480,284 | 85.0 | 20.9 ms |
+| Every frame | 149 m | 80.8 | 266 | 889,479 | 80.6 | 20.9 ms |
+
+Between redraws moving casters hold their last shadow pose. Other world geometry and the
+camera continue rendering at display cadence. Traffic, distance travelled and frame delivery
+varied between laps. One paced run exceeded 16.7 ms at p95.
+
+[Evening scooter ride](scooter-shadow-cadence.jpg).
