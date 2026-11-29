@@ -29,9 +29,9 @@ export const GUIDE_LOOK = {
   edgeColour: 0x7a3300,
   /** The chevron floats this far ahead along the route and this high, per mode, metres. */
   aheadM: { ride: 10, foot: 5 },
-  heightM: { ride: 1.7, foot: 1.25 },
+  heightM: { ride: 1.2, foot: 1.25 },
   /** Size of the chevron, metres (tip to back), per mode. */
-  sizeM: { ride: 1.5, foot: 0.75 },
+  sizeM: { ride: 1.0, foot: 0.75 },
   /** On the scooter it floats this much farther ahead per m/s, up to aheadExtraMaxM, metres. */
   aheadPerMps: 0.25,
   aheadExtraMaxM: 5,
@@ -56,10 +56,10 @@ export const GUIDE_LOOK = {
   lineFromM: 5,
   lineToM: 60,
   lineStepM: 2,
-  lineHalfWidthM: 0.6,
-  lineLiftM: 0.22,
+  lineHalfWidthM: 0.42,
+  lineLiftM: 0.14,
   /** Length of one chevron of the line texture, metres. */
-  lineRepeatM: 3.2,
+  lineRepeatM: 4.0,
   /** Redraws per second of the geometry. */
   rate: 15,
 } as const;
@@ -208,7 +208,7 @@ export function buildChevronGeometry(): BufferGeometry {
 }
 
 /**
- * Texture of the route line: a faint orange track with bright chevrons pointing along +v,
+ * Texture of the route line: spaced orange chevrons pointing along +v,
  * outlined dark so they read on pale paving. Generated, no canvas.
  */
 export function buildLineTexture(width = 32, height = 64): DataTexture {
@@ -221,12 +221,12 @@ export function buildLineTexture(width = 32, height = 64): DataTexture {
       const v = (y + 0.5) / height;
       const across = Math.abs(u - 0.5) * 2;
       // Chevron band: f rises towards the tip at the centre line.
-      const f = v + across * 0.45;
-      const band = f > 0.42 && f < 0.72;
-      const rim = !band && f > 0.36 && f < 0.78;
+      const f = v + across * 0.14;
+      const band = f > 0.48 && f < 0.56;
+      const rim = !band && f > 0.455 && f < 0.585;
       const edgeFade = Math.min(1, (1 - across) * 5);
       let colour = bright;
-      let alpha = 0.22;
+      let alpha = 0;
       if (band) alpha = 1;
       else if (rim) {
         colour = dark;
@@ -284,8 +284,9 @@ export function lineStrip(
     // Left of the direction of travel (x east, z south): (dz, -dx).
     const lx = dz * half;
     const lz = -dx * half;
-    const y = ground(p.x, p.z) + GUIDE_LOOK.lineLiftM;
-    positions.push(p.x + lx, y, p.z + lz, p.x - lx, y, p.z - lz);
+    const leftY = ground(p.x + lx, p.z + lz) + GUIDE_LOOK.lineLiftM;
+    const rightY = ground(p.x - lx, p.z - lz) + GUIDE_LOOK.lineLiftM;
+    positions.push(p.x + lx, leftY, p.z + lz, p.x - lx, rightY, p.z - lz);
     const v = s / GUIDE_LOOK.lineRepeatM;
     uvs.push(0, v, 1, v);
     // The stretch right ahead of the scooter stays faint: it fills the screen in a narrow street.
