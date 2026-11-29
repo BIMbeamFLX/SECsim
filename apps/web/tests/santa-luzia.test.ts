@@ -77,6 +77,16 @@ it('keeps a walkable bridge and a separate streambed at both mapped crossings', 
     const ray = new Raycaster();
     const pebbleSet = () => ({ map: new Texture(), roughnessMap: new Texture(), normalMap: new Texture(), repeatMeters: 1.5 });
     const low = pebbleSet(), high = pebbleSet();
+    reach!.setBasaltTexture(low);
+    reach!.setBasaltTexture(high);
+    const stoneNames = new Set<string>();
+    gltf.scene.traverseVisible(node => {
+      if (!(node instanceof Mesh) || !node.material.name.startsWith('Basalto ')) return;
+      expect(node.geometry.getAttribute('uv').count).toBe(node.geometry.getAttribute('position').count);
+      expect(node.material.normalMap).toBe(high.normalMap);
+      stoneNames.add(node.material.name);
+    });
+    expect(stoneNames.size).toBe(8);
     const disposeMap = vi.spyOn(high.map, 'dispose');
     const bedUv = beds[0].geometry.getAttribute('uv');
     const initialU = bedUv.getX(0);

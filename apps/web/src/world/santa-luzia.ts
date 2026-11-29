@@ -229,9 +229,24 @@ export async function loadSantaLuzia(data: Pick<WorldData, 'roads'>, grid: Heigh
   const dz = last[1] + last[3] - first[1] - first[3];
   const span = Math.hypot(dx, dz);
   const gravelNames = new Set(['gravel', 'Cascalho seco', 'Seixo molhado']);
+  const basalt = new Set<MeshStandardMaterial>();
   core.traverseVisible(mesh => {
     if (!(mesh instanceof Mesh)) return;
     const name = mesh.material.name;
+    if (name.startsWith('Basalto ')) {
+      basalt.add(mesh.material);
+      // Box-project the rock grain across vertical faces, ends and tops of the cut blocks.
+      const pos = mesh.geometry.getAttribute('position'), normal = mesh.geometry.getAttribute('normal');
+      const uv = new BufferAttribute(new Float32Array(pos.count * 2), 2);
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+        const nx = Math.abs(normal.getX(i)), ny = Math.abs(normal.getY(i)), nz = Math.abs(normal.getZ(i));
+        if (ny >= nx && ny >= nz) uv.setXY(i, x, z);
+        else uv.setXY(i, nx >= nz ? z : x, y);
+      }
+      mesh.geometry.setAttribute('uv', uv);
+      return;
+    }
     if (gravelNames.has(name)) beds.push(mesh);
     else if (name !== 'Água corrente · 58%') return;
     if (mesh.geometry.hasAttribute('uv')) return;
@@ -253,12 +268,23 @@ export async function loadSantaLuzia(data: Pick<WorldData, 'roads'>, grid: Heigh
   grid.channelCuts = cuts;
   const gravelMaterials = [...materials].filter(m => gravelNames.has(m.name));
   const embeddedMaps = new Set([...materials].map(m => m.map));
+  // The scanned rock is already dark. Retain the individual block tints at its exposure.
+  for (const stone of basalt) stone.color.multiplyScalar(14);
   let gravelRepeatM = 1; // The baked bed and the shelf faces both have metre UVs.
   const mixer = new AnimationMixer(core);
   for (const clip of original.animations) {
     if (!clip.name.startsWith('Reflexos ')) mixer.clipAction(clip).play();
   }
   return { root, ground, surfaces,
+    setBasaltTexture(set: Pick<TextureSet, 'map' | 'normalMap' | 'roughnessMap'>): void {
+      for (const stone of basalt) {
+        stone.map = set.map;
+        stone.normalMap = set.normalMap;
+        stone.normalScale.setScalar(0.65);
+        stone.roughnessMap = set.roughnessMap;
+        stone.needsUpdate = true;
+      }
+    },
     setBedTexture(set: Pick<TextureSet, 'map' | 'normalMap' | 'roughnessMap' | 'repeatMeters'>): void {
       if (gravelRepeatM !== set.repeatMeters) {
         const scale = gravelRepeatM / set.repeatMeters;
