@@ -538,6 +538,10 @@ Shader helpers: `render/noise.glsl.ts` (hash, noise, fbm, triplanar), `render/sh
   `scooter.teleportTo(x, z, heading?)`, `scooter.drive(input | null)`: drive the scooter from a
   script; `scooter.trailer()`, `scooter.toggleTrailer()`: trailer pose, hitch and unhitch.
 - `story.state()`, `story.complete(id)`: objectives, e.g. `complete('play-match')`.
+  `story.ride()` starts the Sunday ride; over a save that is past the ride it starts nothing:
+  use a fresh profile or `quests.newGame()` (it reloads) first.
+- `quests.state()` (finished, heard, cheated, cursor, week, weeksDone, seen), `finishQuest()`,
+  `jumpToWeek(n)` (cheats; the director follows at the next sync), `newGame()`: the quest log.
 - `pingpong.state()`, `open()`, `start(difficulty?)`, `autoplay(on?)`, `finish(winner)`,
   `close()`: table tennis at the cowork.
 - `lockin.state()`, `open()`, `close()`, `examine(id)`, `use(item, id)`, `combine(a, b)`,
@@ -791,9 +795,11 @@ kept in `localStorage` `secsim.story.v1`. The chain (docs/FIRST-HOUR.md): ride t
 move-in (the scooter stays parked), go to the cowork (P: taxi), "Beat Pablo once", Mapsky's
 pitch, the lock-in, free time. Free time has no next and no target, so the chip is never
 empty; an old `done` resumes there, and every objective after the ride resumes. Another
-system ends an objective with `game.story.complete(id)`: a won welcome match ends
-`play-match`; `syncStory` in game.ts (a flow hook) ends `play-match`, `hear-pitch` and
-`lock-in` from the shelf and the talk save, also after a reload. Space skips the rest of a
+system ends an objective with `game.story.complete(id)`: CATCH! ends `catch-key`, and the
+quest log's sync (see Quests) ends `play-match`, `hear-pitch` and `lock-in` from the shelf
+and the talk save, also after a reload. `jump(id)` starts a later objective from outside (the
+quest log is ahead); it refuses unknown ids, before the start, in a beat and backwards.
+Space skips the rest of a
 beat (`skipBeat`: actions run, lines are dropped). Guardrails (`GUARD`, `stepGuard`): a
 companion line once the goal is 250 m further than at the start of the objective, the camera
 turns to the goal after 2 s without look input, and beyond 600 m or a scooter stuck 6 s
@@ -807,6 +813,34 @@ backed off until both fit (`SHOT.pair*`). A look comes before a figure's first l
 until its last line is over; `tests/story-camera.test.ts` checks that every speaking figure,
 and the player beside Gigi or Pablo, is in frame. While a beat plays the prompt line shows no
 talk hint (`story.talkHint`) and the talk key does nothing (`canTalk` of the NPC system).
+
+## Quests (`src/quests`)
+
+One progression over the story steps and the six weeks (CLAUDE.md, "Review answers",
+2026-11-29; design: docs/WEEK-PLAN.md, "Quest log model"). `quests.data.ts` lists every quest
+in cursor order: week 1 is the objective chain cut into quests plus its Demo Day (the show of
+the lock-in); weeks 2 to 6 have one quest each, the Demo Day, ended by the week's phone game.
+`log.ts` is the pure log: three lists that only grow (`finished`, `heard`, `cheated`); the
+current goal (the cursor), the week and the weeks done are derived, never stored. `store.ts`
+keeps it under `secsim.quests.v1` with four rules against save loss (merge before write, one
+instance, the old weekly counter mirrored upwards, never overwrite what cannot be read);
+`migrate.ts` turns an old save (story id plus weekly counter) into a log once and removes
+nothing. `saves.data.ts` is the registry of every `secsim.*` key, split into progress and
+settings; a test fails when a key is used but not listed.
+
+The director stays the engine of the active step; `index.ts` keeps both in step on the
+0.5 s beat of `syncStory` (`decide` is the pure part): a signal ends the director's active
+objective (collectible owned, talk seen or skipped), the log takes a step once the director
+runs a later objective (never in a beat, so a reload inside a beat replays the step as
+before), the show of the lock-in ends the Demo Day of week 1, and a log that is ahead (a
+cheat, a migrated click-through save) jumps the director forward. A step the director never
+ran in this session, a skipped pitch and a match LGTM won are logged "heard". The director
+resumes from the later of the log's step and its own `secsim.story.v1`
+(`StoryOptions.resume`, `laterStored`), and the intro's ride starts nothing over a save that
+is past it. `missions/progress.ts` is a getter over the log: `done` is the number of
+finished Demo Days, so `chapter()`, the talk gate, the door filter and the replacement
+phone read the same progress as the story. A phone game ends a week only if that week's
+Demo Day is the current step; the levada game ends none.
 
 ## Navigation (`src/navigation`)
 

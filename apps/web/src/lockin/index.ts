@@ -200,6 +200,8 @@ export interface LockinDebugState {
     result: { stamp: string; zaps: number; notes: string[] } | null;
   } | null;
   clock: string;
+  /** Shows played so far, as saved; the quest log reads it to end the Demo Day of week 1. */
+  shows: number;
 }
 
 /** Debug and test access, window.__secsim.lockin. */
@@ -668,6 +670,7 @@ export function createLockin(options: LockinOptions): Lockin {
       lines: texts(lines),
       show: debugShow(),
       clock: clockText(),
+      shows: save.shows,
     }),
     open: () => open(false),
     close,

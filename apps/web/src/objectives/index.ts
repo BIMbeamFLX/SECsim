@@ -10,7 +10,7 @@ import type { NpcSystem } from '../npc/system';
 import { createSightState, type SightPoint, type SightTest, stepSight } from '../render/sight';
 import type { WorldData } from '../world/format';
 import { setSuppressedMarkerLabels } from '../world/layers/markers';
-import { SHOT, STORY } from './data';
+import { OBJECTIVES, SHOT, STORY } from './data';
 import {
   createStoryDirector,
   type StoryDirector,
@@ -20,10 +20,13 @@ import {
 import { createFlatDoor } from './door';
 import {
   type GroundPoint,
+  laterStored,
   nearestWallSpot,
+  parseStoredObjective,
   type Point3,
   type ShotPose,
   type ShotStage,
+  STORED_DONE,
   storyShot,
   type WallSpot,
 } from './logic';
@@ -67,6 +70,11 @@ export interface StoryOptions {
   act?(action: string): void;
   /** Put the player on foot at the flat after a reload (see StoryPorts.placePlayer). */
   placePlayer?(x: number, z: number, yaw: number): void;
+  /**
+   * The step the quest log is at (src/quests, resumeId): an objective id, 'done' past the
+   * story, null without a save. The director resumes from the later of this and its own save.
+   */
+  resume?(): string | null;
 }
 
 /** Player state the game passes each frame. */
@@ -122,6 +130,8 @@ export interface Story {
   scripted(): boolean;
   /** End an objective from outside, e.g. "play-match" after the match; false if not active. */
   complete(id: string): boolean;
+  /** Start a later objective from outside (the quest log is ahead); false if refused. */
+  jump(id: string): boolean;
   state(): StoryState;
   dispose(): void;
 }
@@ -189,6 +199,18 @@ export function createStory(options: StoryOptions): Story {
     beaconKit = null;
   }
 
+  const ids = OBJECTIVES.map((def) => def.id);
+  /** The stored step to resume from: the later of the quest log's and the story's own save. */
+  function load(): string | null {
+    let own: string | null = null;
+    try {
+      own = storage?.getItem(STORY.storageKey) ?? null;
+    } catch {
+      // Blocked storage: only the quest log can say where the story stands.
+    }
+    return laterStored(options.resume?.() ?? null, own, ids);
+  }
+
   const director = createStoryDirector({
     npcs: {
       setHidden: (id, hidden) => options.npcs.setHidden(id, hidden),
@@ -222,13 +244,7 @@ export function createStory(options: StoryOptions): Story {
     ...(options.respawnAt ? { respawnAt: options.respawnAt } : {}),
     ...(options.act ? { act: options.act } : {}),
     ...(options.placePlayer ? { placePlayer: options.placePlayer } : {}),
-    load(): string | null {
-      try {
-        return storage?.getItem(STORY.storageKey) ?? null;
-      } catch {
-        return null;
-      }
-    },
+    load,
     save(id: string): void {
       try {
         storage?.setItem(STORY.storageKey, id);
@@ -246,8 +262,18 @@ export function createStory(options: StoryOptions): Story {
   };
   if (typeof window !== 'undefined') window.addEventListener('keydown', onKeyDown);
 
+  /**
+   * The intro's ride starts the story only where no save is past it: over a later save
+   * (?intro=1, the debug call) nothing restarts and the director resumes the saved step.
+   */
+  function beginRide(withGigi?: boolean): void {
+    const saved = parseStoredObjective(load(), [...ids, STORED_DONE]);
+    if (saved !== null && saved !== ids[0]) return;
+    director.beginRide(withGigi);
+  }
+
   return {
-    arrival: director,
+    arrival: { ...director, beginRide },
     update(dt: number, frame: StoryFrame): void {
       elapsed += dt;
       director.update(dt, frame, frame.cinematic);
@@ -289,6 +315,7 @@ export function createStory(options: StoryOptions): Story {
     talkHint: (hint) => (director.scripted() ? null : hint),
     scripted: () => director.scripted(),
     complete: (id) => director.complete(id),
+    jump: (id) => director.jump(id),
     state: () => director.state(),
     dispose(): void {
       if (typeof window !== 'undefined') window.removeEventListener('keydown', onKeyDown);

@@ -1,12 +1,16 @@
 /**
  * Old saves become a quest log once (src/quests/migrate.ts): the stored story id and the weekly
- * counter in, the finished and heard lists out. This file covers the lists; how the director
- * resumes from them is tested with the wiring.
+ * counter in, the finished and heard lists out. The second half feeds every old save through
+ * the real store into the real story director: it resumes where it resumed before the log
+ * existed, except the click-through saves (F2), which are listed one by one.
  */
 import { describe, expect, it } from 'vitest';
+import { STORY } from '../src/objectives/data';
 import { cursor, weeksDone } from '../src/quests/log';
 import { migrate, parseCounter, STORY_STEPS } from '../src/quests/migrate';
+import { COUNTER_KEY } from '../src/quests/saves.data';
 import type { QuestState } from '../src/quests/types';
+import { AT, memory, startGame } from './quests-world';
 
 const NINE = [
   'ride-to-flat',
@@ -124,5 +128,90 @@ describe('the migration of old saves', () => {
         }
       }
     }
+  });
+});
+
+/**
+ * The F2 cells: a weekly counter of 2 or more with the story still inside week 1 (the weeks
+ * were clicked through on the phone). Before the log the director resumed the stored step, or
+ * the cowork without one; now the open week 1 steps are heard and it resumes in free time.
+ */
+const F2_CELLS: readonly string[] = [
+  'ride-to-flat|2', 'ride-to-flat|3', 'ride-to-flat|4', 'ride-to-flat|5', 'ride-to-flat|6',
+  'catch-key|2', 'catch-key|3', 'catch-key|4', 'catch-key|5', 'catch-key|6',
+  'dinner|2', 'dinner|3', 'dinner|4', 'dinner|5', 'dinner|6',
+  'sleep|2', 'sleep|3', 'sleep|4', 'sleep|5', 'sleep|6',
+  'walk-lido|2', 'walk-lido|3', 'walk-lido|4', 'walk-lido|5', 'walk-lido|6',
+  'go-to-cowork|2', 'go-to-cowork|3', 'go-to-cowork|4', 'go-to-cowork|5', 'go-to-cowork|6',
+  'play-match|2', 'play-match|3', 'play-match|4', 'play-match|5', 'play-match|6',
+  'hear-pitch|2', 'hear-pitch|3', 'hear-pitch|4', 'hear-pitch|5', 'hear-pitch|6',
+  'lock-in|2', 'lock-in|3', 'lock-in|4', 'lock-in|5', 'lock-in|6',
+  // A story id no build knows, or none: read as the default start at the cowork.
+  'junk|2', 'junk|3', 'junk|4', 'junk|5', 'junk|6',
+  'null|2', 'null|3', 'null|4', 'null|5', 'null|6',
+];
+
+describe('the director over a migrated save', () => {
+  /** The old values as a browser holds them. */
+  const seed = (story: string | null, counter: string | null): Record<string, string> => ({
+    ...(story === null ? {} : { [STORY.storageKey]: story }),
+    ...(counter === null ? {} : { [COUNTER_KEY]: counter }),
+  });
+
+  it('resumes the objective it resumed before the log, except the F2 cells', () => {
+    const seen: string[] = [];
+    for (const story of [...NINE, ...ENDED, 'junk', null]) {
+      for (let counter = 0; counter <= 6; counter += 1) {
+        const cell = `${story}|${counter}`;
+        const text = counter === 0 ? null : String(counter);
+        const before = startGame(memory(seed(story, text)), false);
+        before.play(1.2, AT.nowhere);
+        const game = startGame(memory(seed(story, text)));
+        game.play(1.2, AT.nowhere);
+        const today = before.director.state().objective;
+        const now = game.director.state().objective;
+        expect(today, cell).not.toBeNull();
+        if (F2_CELLS.includes(cell)) {
+          seen.push(cell);
+          expect(now, cell).toBe('free-time');
+          expect(today, cell).not.toBe('free-time');
+        } else {
+          expect(now, cell).toBe(today);
+        }
+        // After the first sync the log and the director name the same step.
+        const at = game.store.cursor();
+        expect(at?.director ? at.step : 'free-time', cell).toBe(now);
+        expect(game.store.weeksDone(), cell).toBe(counter);
+      }
+    }
+    expect(seen).toEqual(F2_CELLS);
+  });
+
+  it('reads a junk counter as none and keeps the old keys', () => {
+    for (const junk of ['7', '-1', 'abc', '2.5']) {
+      const storage = memory(seed('hear-pitch', junk));
+      const game = startGame(storage);
+      game.play(1.2, AT.nowhere);
+      expect(game.director.state().objective, junk).toBe('hear-pitch');
+      expect(game.store.weeksDone(), junk).toBe(0);
+      expect(storage.getItem(COUNTER_KEY), junk).toBe(junk);
+      expect(storage.getItem(STORY.storageKey), junk).toBe('hear-pitch');
+    }
+  });
+
+  it('plays on from a migrated save: the old story id stays the one the director writes', () => {
+    const storage = memory(seed('sleep', '1'));
+    const game = startGame(storage);
+    game.play(1.2, AT.bed);
+    expect(game.director.state().objective).toBe('sleep');
+    expect(game.store.cursor()?.step).toBe('sleep');
+    // Week 2 is open (the levada game was played), week 1 goals stay.
+    expect(game.store.weeksDone()).toBe(1);
+    game.director.use();
+    game.endBeat(AT.bed);
+    expect(game.director.state().objective).toBe('walk-lido');
+    expect(storage.getItem(STORY.storageKey)).toBe('walk-lido');
+    expect(game.store.state.finished).toEqual([...NINE.slice(0, 3), 'demo-w1', 'sleep']);
+    expect(game.store.state.heard).toEqual([]);
   });
 });

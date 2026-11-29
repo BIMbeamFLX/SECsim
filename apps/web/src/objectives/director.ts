@@ -160,6 +160,8 @@ export interface StoryDirector {
   scripted(): boolean;
   /** End an objective from outside, e.g. after a match; false if it is not active. */
   complete(id: string): boolean;
+  /** Start a later objective from outside (a cheat, a migrated week); false if refused. */
+  jump(id: string): boolean;
   state(): StoryState;
 }
 
@@ -529,6 +531,15 @@ export function createStoryDirector(
       const events = chain.complete(id);
       handle(events);
       return events.length > 0;
+    },
+    jump(id: string): boolean {
+      const to = order.indexOf(id);
+      const from = chain.active ? order.indexOf(chain.active.id) : -1;
+      // Nothing jumps before the start, in a beat or backwards; an unknown id never starts.
+      if (to < 0 || !begun || chain.phase !== 'active' || to <= from) return false;
+      ports.beacon.hide();
+      startAt(id);
+      return true;
     },
     state(): StoryState {
       return {

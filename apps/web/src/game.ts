@@ -88,6 +88,7 @@ import { createTaxi, type TaxiDebugApi } from './taxi'; // flow hook
 import { TAXI_UI } from './taxi/data'; // flow hook
 import { createWallet, type WalletDebugApi } from './wallet'; // wallet hook
 import { createMissionProgress, VENUES } from './missions/progress';
+import { createQuests, createQuestStore, type QuestsDebugApi } from './quests';
 import { BANK_PHOTO, CITY_APPROACHES, hasCityStory } from './world/layers/props/cityStory';
 import { mountWorkshopCohort } from './missions/workshopCohort';
 import { createBayOutings, OUTING_START } from './missions/bayOutings';
@@ -95,7 +96,6 @@ import { MISSIONS } from './missions/rules';
 import { dayTally } from './wallet/logic'; // flat hook
 import { PRICES } from './wallet/prices.data'; // taxi talk hook
 import { createFlat, type FlatDebugApi } from './flat'; // flat hook
-import { LOCKIN_REWARD } from './lockin'; // flow hook
 import { PINGPONG_REWARD } from './minigames'; // flow hook
 import { MAPSKY_NPC } from './talks/mapsky.data'; // talks hook
 import {
@@ -274,6 +274,8 @@ export interface Game {
   readonly taxi: TaxiDebugApi; // flow hook
   /** The wallet (src/wallet): state(), show(), openSwap(via), press(), pay(what, sats). */
   readonly wallet: WalletDebugApi; // wallet hook
+  /** The quest log (src/quests): state(), finishQuest(), jumpToWeek(n), newGame(). */
+  readonly quests: QuestsDebugApi;
   /** Sunday evening at the flat (src/flat): CATCH! and the sleep card. */
   readonly flat: FlatDebugApi; // flat hook
   getState(): GameState;
@@ -438,7 +440,8 @@ export async function createGame(
   const windTo = MathUtils.degToRad(CONFIG.weather.windFromDeg + 180);
   const startHours = options.hours ?? CONFIG.time.startHours;
 
-  const missionProgress = createMissionProgress();
+  const questStore = createQuestStore();
+  const missionProgress = createMissionProgress(questStore);
   const ctx: WorldContext = {
     chapter: () => Math.min(6, missionProgress.done + 1),
     scene,
@@ -737,6 +740,7 @@ export async function createGame(
     // flat hook: the sleep card and a reload on Sunday evening at the flat door.
     act: (action) => flat.act(action), // flat hook
     placePlayer: (x, z, yaw) => placeOnFoot(x, z, yaw),
+    resume: () => questStore.resumeId(),
   });
   const roomDoors = locateInteriorDoors(data.buildings, story.door,
     (x, z) => isWalkable(grid, x, z) && !isBlocked(x, z));
@@ -1008,21 +1012,14 @@ export async function createGame(
   let turn: { yaw: number; leftS: number } | null = null;
   let lookIdleS = 0;
   let storySyncS = 0;
-  /** flow hook: progress made elsewhere (or before a reload) ends the matching objective. */
+  const quests = createQuests({ store: questStore, story, shelf, talks, minigames, lockin,
+    venue: (week) => weeklyVenues[week - 1] ?? null });
+  /** flow hook: progress made elsewhere (or before a reload) ends the matching quest step. */
   function syncStory(dt: number): void {
     storySyncS -= dt;
     if (storySyncS > 0) return;
     storySyncS = 0.5;
-    const goal = story.objective()?.id;
-    const owned = shelf.owned();
-    if (goal === 'play-match' && owned.includes(PINGPONG_REWARD) && !minigames.active) {
-      story.complete('play-match');
-    }
-    if (goal === 'hear-pitch') {
-      const { save } = talks.debug.state();
-      if (save.seen.pitch || save.skipped.pitch) story.complete('hear-pitch');
-    }
-    if (goal === 'lock-in' && owned.includes(LOCKIN_REWARD)) story.complete('lock-in');
+    quests.sync();
     if (story.passed('ride-to-flat')) taxi.know(3);
     if (story.passed('go-to-cowork')) taxi.know(2);
   }
@@ -1744,6 +1741,7 @@ export async function createGame(
     navigation,
     taxi: taxi.debug, // flow hook
     wallet: wallet.debug, // wallet hook
+    quests: quests.debug,
     flat: flat.debug, // flat hook
     cinematicHost: () => cinematicHost,
     distanceStats,

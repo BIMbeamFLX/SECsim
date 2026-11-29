@@ -312,6 +312,27 @@ export function parseStoredObjective(text: string | null, ids: readonly string[]
   return ids.includes(id) ? id : null;
 }
 
+/** What older builds stored once the chain had ended; it resumes at the last objective. */
+export const STORED_DONE = 'done';
+
+/**
+ * The later of two stored objective ids in the order of `ids` (STORED_DONE is last); unknown
+ * ids and null are ignored, null if neither is known. The director resumes from it, so it
+ * never starts before its own last save.
+ */
+export function laterStored(
+  a: string | null,
+  b: string | null,
+  ids: readonly string[],
+): string | null {
+  const rank = (text: string | null): number => {
+    const id = text?.trim();
+    return id === STORED_DONE ? ids.length : id === undefined ? -1 : ids.indexOf(id);
+  };
+  if (rank(a) < 0 && rank(b) < 0) return null;
+  return rank(a) >= rank(b) ? (a?.trim() ?? null) : (b?.trim() ?? null);
+}
+
 /** What a guided story shot frames: a figure, or the flat's door with both flatmates. */
 export type ShotSubject = 'gigi' | 'brainorb' | 'franchovy' | 'pablo' | 'door';
 

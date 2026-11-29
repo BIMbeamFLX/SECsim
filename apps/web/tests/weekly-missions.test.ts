@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createMissionProgress, VENUES } from '../src/missions/progress';
+import { STORY } from '../src/objectives/data';
+import { createQuestStore } from '../src/quests';
+import { COUNTER_KEY } from '../src/quests/saves.data';
 import {
   bankShot,
   CARD_HAND,
@@ -11,26 +14,74 @@ import {
 
 describe('weekly missions', () => {
   it('offers six venues, unlocks weeks in order, and resumes after reloading', () => {
-    const values = new Map<string, string>();
+    // A save in free time: the story is told, the Demo Day of week 1 is the current step.
+    const values = new Map<string, string>([[STORY.storageKey, 'free-time']]);
     const storage = {
       getItem: (k: string) => values.get(k) ?? null,
       setItem: (k: string, v: string) => {
         values.set(k, v);
       },
+      removeItem: (k: string) => {
+        values.delete(k);
+      },
     };
-    const progress = createMissionProgress(storage);
+    const reload = (): void => {};
+    const store = createQuestStore(storage, reload);
+    const progress = createMissionProgress(store);
+    expect(progress.quests).toBe(store);
     expect(VENUES.length).toBe(MISSIONS.length);
+    // No phone game closes a week ahead, and the levada game ends no week at all.
     progress.finish(5);
+    progress.finish(1);
+    progress.track(0);
+    progress.finish(0);
+    expect(progress.tracked).toBeNull();
     expect(progress.done).toBe(0);
-    for (let i = 0; i < 6; i++) {
+    // Week 1 ends with the show of the lock-in, a step of the quest log.
+    expect(store.finish('demo-w1', 'played')).toBe(true);
+    expect(progress.done).toBe(1);
+    for (let i = 1; i < 6; i++) {
       expect(progress.hasReplacementPhone).toBe(i >= 4);
       progress.track(i);
+      progress.finish(i + 1);
+      expect(progress.done).toBe(i);
+      expect(progress.tracked).toBe(i);
       progress.finish(i);
       progress.finish(i);
       expect(progress.tracked).toBeNull();
-      expect(createMissionProgress(storage).done).toBe(i + 1);
-      expect(createMissionProgress(storage).hasReplacementPhone).toBe(i + 1 >= 4);
+      expect(progress.done).toBe(i + 1);
+      const reloaded = createMissionProgress(createQuestStore(storage, reload));
+      expect(reloaded.done).toBe(i + 1);
+      expect(reloaded.hasReplacementPhone).toBe(i + 1 >= 4);
     }
+    expect(store.state.cheated).toEqual([]);
+    expect(store.state.heard).toEqual([]);
+  });
+
+  it('marks a week a cheat finished, and only the current one', () => {
+    const values = new Map<string, string>([
+      [STORY.storageKey, 'free-time'],
+      [COUNTER_KEY, '1'],
+    ]);
+    const store = createQuestStore(
+      {
+        getItem: (k: string) => values.get(k) ?? null,
+        setItem: (k: string, v: string) => {
+          values.set(k, v);
+        },
+        removeItem: (k: string) => {
+          values.delete(k);
+        },
+      },
+      () => {},
+    );
+    const progress = createMissionProgress(store);
+    expect(progress.done).toBe(1);
+    progress.finish(2, true);
+    expect(progress.done).toBe(1);
+    progress.finish(1, true);
+    expect(progress.done).toBe(2);
+    expect(store.state.cheated).toEqual([2]);
   });
 
   it('can afford the second coffee after every legal first hand', () => {

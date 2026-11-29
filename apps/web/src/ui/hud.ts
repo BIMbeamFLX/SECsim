@@ -1,6 +1,6 @@
 import { createPhoneMap } from './phone-map';
 import type { InteriorEntrance } from '../interiors/doors';
-import { createMissionProgress, type MissionProgress } from '../missions/progress';
+import type { MissionProgress } from '../missions/progress';
 import './hud.css';
 import { readStored, writeStored } from '../collectibles/store';
 import type { WorldData, WorldLocation } from '../world/format';
@@ -84,7 +84,8 @@ export interface Hud {
 
 /** Optional behaviour of the HUD. */
 export interface HudOptions {
-  missionProgress?: MissionProgress;
+  /** The weeks over the game's one quest log; there is no second instance. */
+  missionProgress: MissionProgress;
   onOuting?: MenuOptions['onOuting'];
   /** Called on the clock key (N): move the time of day on by one hour. */
   onSkipHour?: () => void;
@@ -229,7 +230,7 @@ export function createHud(
   container: HTMLElement,
   data: WorldData,
   creditsUrl = './credits.json',
-  options: HudOptions = {},
+  options: HudOptions,
 ): Hud {
   container.replaceChildren();
   const slot = (name: string, share?: HudSlot): HTMLDivElement => {
@@ -285,7 +286,7 @@ export function createHud(
   const blocked = (): boolean => options.menuBlocked?.() === true;
   let mapPosition = { x: 0, z: 0 };
   const menu = createMenu(container, {
-    progress: options.missionProgress ?? createMissionProgress(),
+    progress: options.missionProgress,
     onOuting: options.onOuting,
     hasVenue: nr => data.locations.some(place => place.nr === nr),
     map: createPhoneMap(data, () => mapPosition),

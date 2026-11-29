@@ -440,8 +440,9 @@ describe('the save registry', () => {
     expect(new Set(listed).size).toBe(listed.length);
     // A key missing here would survive "New game" unseen, or be removed unseen: list it.
     for (const [key, file] of used) expect(listed, `${key} (${file})`).toContain(key);
-    // The log and its backup are this module's own keys; every other entry must be in use.
-    const own: readonly string[] = [QUESTS_KEY, BACKUP_KEY];
+    // The log, its backup and the old counter (only mirrored by the store since the weeks are
+    // counted from the log) are this module's own keys; every other entry must be in use.
+    const own: readonly string[] = [QUESTS_KEY, BACKUP_KEY, COUNTER_KEY];
     for (const key of listed) if (!own.includes(key)) expect(used.has(key), key).toBe(true);
     expect(PROGRESS_KEYS).toContain(QUESTS_KEY);
     expect(PROGRESS_KEYS).toContain(STORY.storageKey);

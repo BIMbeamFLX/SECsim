@@ -24,6 +24,7 @@ import {
   type ObjectiveDef,
   parseStoredObjective,
   headingAlongView,
+  laterStored,
   respawnPoint,
   stepGuard,
   stepsBetween,
@@ -273,6 +274,22 @@ describe('door and spawn helpers', () => {
     expect(parseStoredObjective(null, ['a'])).toBeNull();
     expect(parseStoredObjective(' a ', ['a'])).toBe('a');
     expect(parseStoredObjective('ride', ['a'])).toBeNull();
+  });
+
+  it('picks the later of two stored ids: done is last, unknown and null are ignored', () => {
+    const ids = ['a', 'b', 'c'];
+    expect(laterStored('a', 'c', ids)).toBe('c');
+    expect(laterStored('c', 'a', ids)).toBe('c');
+    expect(laterStored('b', 'b', ids)).toBe('b');
+    expect(laterStored(' b ', 'a', ids)).toBe('b');
+    expect(laterStored('done', 'c', ids)).toBe('done');
+    expect(laterStored('c', 'done', ids)).toBe('done');
+    expect(laterStored(null, 'b', ids)).toBe('b');
+    expect(laterStored('b', null, ids)).toBe('b');
+    expect(laterStored('junk', 'a', ids)).toBe('a');
+    expect(laterStored('a', 'junk', ids)).toBe('a');
+    expect(laterStored(null, null, ids)).toBeNull();
+    expect(laterStored('junk', null, ids)).toBeNull();
   });
 
   it('swings the door open over its time', () => {
@@ -779,6 +796,57 @@ describe('story director', () => {
     expect(story.prompt()).toBe('W A S D to ride');
     run(story, 2.2, { x: 0, z: 0, speed: 0, riding: true }, true);
     expect(story.prompt()).toBeNull();
+  });
+
+  it('jumps to a later objective from outside and hides the beacon', () => {
+    const world = fakeWorld();
+    world.stored.value = 'go-to-cowork';
+    const story = createStoryDirector(world.ports);
+    run(story, 1, { x: 0, z: 890, speed: 0, riding: false });
+    expect(story.state().objective).toBe('go-to-cowork');
+    expect(world.beacon).toBe('Cowork');
+    expect(story.jump('free-time')).toBe(true);
+    expect(world.beacon).toBeNull();
+    expect(story.state()).toMatchObject({ phase: 'active', objective: 'free-time' });
+    expect(story.passed('lock-in')).toBe(true);
+    expect(world.stored.value).toBe('free-time');
+    // Free time has no target: no beacon comes back.
+    run(story, 1, { x: 0, z: 890, speed: 0, riding: false });
+    expect(world.beacon).toBeNull();
+    // A jump to an objective with a target shows that one's beacon on the next frame.
+    const next = fakeWorld();
+    next.stored.value = 'go-to-cowork';
+    const pitch = createStoryDirector(next.ports);
+    run(pitch, 1, { x: 0, z: 890, speed: 0, riding: false });
+    expect(pitch.jump('hear-pitch')).toBe(true);
+    expect(next.beacon).toBeNull();
+    run(pitch, 0.1, { x: 0, z: 890, speed: 0, riding: false });
+    expect(next.beacon).toBe('Mapsky');
+  });
+
+  it('refuses a jump to an unknown id, while idle, in a beat and backwards', () => {
+    const world = fakeWorld();
+    world.stored.value = 'hear-pitch';
+    const story = createStoryDirector(world.ports);
+    // Before the start nothing jumps, and a refused jump leaves the auto-resume alone.
+    expect(story.jump('nowhere')).toBe(false);
+    expect(story.jump('lock-in')).toBe(false);
+    expect(story.state().phase).toBe('idle');
+    run(story, 1, { x: 174, z: 733, speed: 0, riding: false });
+    expect(story.state().objective).toBe('hear-pitch');
+    expect(story.jump('nowhere')).toBe(false);
+    expect(story.jump('hear-pitch')).toBe(false);
+    expect(story.jump('play-match')).toBe(false);
+    expect(story.state().objective).toBe('hear-pitch');
+    expect(world.stored.value).toBe('hear-pitch');
+
+    const beat = fakeWorld();
+    beat.stored.value = 'go-to-cowork';
+    const greeting = createStoryDirector(beat.ports);
+    run(greeting, 1, { x: 174, z: 733, speed: 0, riding: false });
+    expect(greeting.state().beat).toBe('pablo');
+    expect(greeting.jump('free-time')).toBe(false);
+    expect(greeting.state().beat).toBe('pablo');
   });
 });
 
