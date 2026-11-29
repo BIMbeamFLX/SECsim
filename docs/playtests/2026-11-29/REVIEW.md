@@ -256,3 +256,9 @@ The production playtest walked to the flat, entered with E, selected the room, i
 A 158.3 ms departure frame coincided with a 154.7 ms promise callback in the world loader after the intro had been skipped. The airport set was still fetching its separate bake and could build the patch before noticing disposal. Skipping now aborts those fetches, checks cancellation before mesh construction, and prevents a disposed set from starting a shader warm-up or fallback.
 
 In the subsequent full 822 m handover-to-door drive the largest interval was 50 ms (previous full ride 170.8 ms). The route took 109.8 seconds and averaged 62.8 FPS, with a 20.7 ms p95 and 20.9 ms p99. The automatic Intel UHD tier ended at render scale 0.65 in both full rides. There were still 17 intervals above 25.01 ms, versus 11 previously. The result isolates the large handover stall; this pair of runs does not establish a reduction in the smaller hitches.
+
+## Airport touchdown close-up
+
+Shot s18 now exposes the piston and collar of each strut. The six wheels of each gear-equipped LOD share a 128 px face texture with recessed vents and a rim lip, projected onto the existing dished wheel geometry. The same wheel rotation drives the paint and the hub. [Runway camera comparison, earlier on the left](touchdown-wheels.jpg).
+
+On Intel UHD Auto at a 1920 × 1080 viewport, a 2.21 s sample while s18 was playing recorded 228 animation-frame intervals (103.3 FPS mean, 12.6 ms p95, ending render scale 0.75). The airport set was present and the browser reported no shader or page errors.

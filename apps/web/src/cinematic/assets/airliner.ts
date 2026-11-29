@@ -429,7 +429,13 @@ function rimGeometry(radiusM: number, widthM: number, segments: number): BufferG
     [radiusM * 0.22, w * 0.55],
     [0.001, w * 0.55],
   ].map(([r, y]) => new Vector2(r, y));
-  return new LatheGeometry(profile, segments).rotateZ(Math.PI / 2);
+  const geometry = new LatheGeometry(profile, segments).rotateZ(Math.PI / 2);
+  const position = geometry.getAttribute('position'), uv = geometry.getAttribute('uv');
+  const diameter = 1.28 * radiusM;
+  for (let i = 0; i < position.count; i++) {
+    uv.setXY(i, 0.5 + position.getZ(i) / diameter, 0.5 + position.getY(i) / diameter);
+  }
+  return geometry;
 }
 
 /** Engine centre, right side; the left one is mirrored. */
@@ -441,6 +447,7 @@ interface Materials {
   fin: MeshStandardMaterial;
   nacelle: MeshStandardMaterial;
   metal: MeshStandardMaterial;
+  rim: MeshStandardMaterial;
   dark: MeshStandardMaterial;
   tyre: MeshStandardMaterial;
   red: MeshBasicMaterial;
@@ -574,10 +581,38 @@ function canvasTexture(width: number, height: number, paint: (c: HTMLCanvasEleme
   return texture;
 }
 
+/** Face-on paint for both sides of the rim. The recesses rotate with the wheel at touchdown. */
+function paintWheel(canvas: HTMLCanvasElement): void {
+  const g = canvas.getContext('2d');
+  if (!g) return;
+  const r = canvas.width / 2;
+  g.translate(r, r);
+  g.scale(r, r);
+  g.fillStyle = '#a8acac';
+  g.fillRect(-1, -1, 2, 2);
+  for (let i = 0; i < 8; i++) {
+    g.rotate(Math.PI / 4);
+    g.fillStyle = '#43494b';
+    g.beginPath();
+    g.ellipse(.60, 0, .11, .135, 0, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#cdd1ce';
+    g.beginPath();
+    g.arc(.36, .14, .045, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.strokeStyle = '#666d70';
+  g.lineWidth = .028;
+  g.beginPath();
+  g.arc(0, 0, .86, 0, Math.PI * 2);
+  g.stroke();
+}
+
 function createMaterials(useTextures: boolean): { materials: Materials; textures: Texture[] } {
   const textures: Texture[] = [];
   const livery = new MeshStandardMaterial({ color: LIVERY.body, roughness: 0.38, metalness: 0.1 });
   const fin = new MeshStandardMaterial({ color: LIVERY.body, roughness: 0.38, metalness: 0.1 });
+  const rim = new MeshStandardMaterial({color: LIVERY.metal, roughness: .44, metalness: .50});
   if (useTextures) {
     const body = canvasTexture(2048, 512, paintLivery);
     const mark = canvasTexture(512, 512, paintFin);
@@ -585,7 +620,9 @@ function createMaterials(useTextures: boolean): { materials: Materials; textures
     livery.color.set('#ffffff');
     fin.map = mark;
     fin.color.set('#ffffff');
-    textures.push(body, mark);
+    rim.map = canvasTexture(128, 128, paintWheel);
+    rim.color.set('#ffffff');
+    textures.push(body, mark, rim.map);
   }
   const light = (hex: string): MeshBasicMaterial => {
     const material = new MeshBasicMaterial({ color: new Color(hex).multiplyScalar(6) });
@@ -595,6 +632,7 @@ function createMaterials(useTextures: boolean): { materials: Materials; textures
   return {
     materials: {
       livery,
+      rim,
       wing: new MeshStandardMaterial({ color: LIVERY.wing, roughness: 0.45, metalness: 0.15 }),
       fin,
       nacelle: new MeshStandardMaterial({ color: LIVERY.body, roughness: 0.3, metalness: 0.2 }),
@@ -619,8 +657,12 @@ function gearLeg(
   segments: number,
 ): { leg: Group; wheels: Group } {
   const leg = new Group();
-  const strut = new Mesh(new CylinderGeometry(0.16, 0.2, lengthM, segments), materials.metal);
-  strut.position.y = -lengthM / 2;
+  const barrel = [
+    new Vector2(.13, -lengthM), new Vector2(.13, -.62 * lengthM),
+    new Vector2(.21, -.62 * lengthM), new Vector2(.21, -.54 * lengthM),
+    new Vector2(.17, -.54 * lengthM), new Vector2(.17, 0),
+  ];
+  const strut = new Mesh(new LatheGeometry(barrel, segments), materials.metal);
   leg.add(strut);
   const wheels = new Group();
   wheels.position.y = -lengthM;
@@ -634,7 +676,8 @@ function gearLeg(
   for (const side of [-1, 1]) {
     const tyre = new Mesh(tyreShape, materials.tyre);
     tyre.position.x = (side * wheelGapM) / 2;
-    const hub = new Mesh(rimShape, materials.metal);
+    const hub = new Mesh(rimShape, materials.rim);
+    hub.name = 'wheel-rim';
     hub.position.x = tyre.position.x;
     wheels.add(tyre, hub);
   }
