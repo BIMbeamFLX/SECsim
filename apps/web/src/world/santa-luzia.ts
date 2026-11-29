@@ -225,11 +225,12 @@ export async function loadSantaLuzia(data: Pick<WorldData, 'roads'>, grid: Heigh
   const dx = last[0] + last[2] - first[0] - first[2];
   const dz = last[1] + last[3] - first[1] - first[3];
   const span = Math.hypot(dx, dz);
+  const gravelNames = new Set(['gravel', 'Cascalho seco', 'Seixo molhado']);
   core.traverseVisible(mesh => {
     if (!(mesh instanceof Mesh)) return;
     const name = mesh.material.name;
-    if (name !== 'Cascalho seco' && name !== 'Água corrente · 58%') return;
-    if (name === 'Cascalho seco') beds.push(mesh);
+    if (gravelNames.has(name)) beds.push(mesh);
+    else if (name !== 'Água corrente · 58%') return;
     if (mesh.geometry.hasAttribute('uv')) return;
     const pos = mesh.geometry.getAttribute('position');
     const uv = new BufferAttribute(new Float32Array(pos.count * 2), 2);
@@ -247,7 +248,7 @@ export async function loadSantaLuzia(data: Pick<WorldData, 'roads'>, grid: Heigh
     if (road.bridge && crossings.has(String(road.id))) road.channelBridge = true;
   }
   grid.channelCuts = cuts;
-  const gravelMaterials = [...materials].filter(m => m.name === 'gravel' || m.name === 'Cascalho seco');
+  const gravelMaterials = [...materials].filter(m => gravelNames.has(m.name));
   const embeddedMaps = new Set([...materials].map(m => m.map));
   let gravelRepeatM = 1; // The baked bed and the shelf faces both have metre UVs.
   const mixer = new AnimationMixer(core);
@@ -269,6 +270,7 @@ export async function loadSantaLuzia(data: Pick<WorldData, 'roads'>, grid: Heigh
         gravel.normalScale.setScalar(0.55);
         gravel.roughnessMap = set.roughnessMap;
         gravel.color.setRGB(0.32, 0.36, 0.46);
+        if (gravel.name === 'Seixo molhado') gravel.color.multiplyScalar(0.72);
         gravel.needsUpdate = true;
       }
     },
