@@ -256,6 +256,19 @@ export function createAutoQualityState(
   };
 }
 
+/** A kilometre-scale camera cut replaces the visible world. Start with the measured harbour
+ * scale on integrated graphics and let fresh samples describe the new shot. */
+export function afterCinematicCut(
+  state: AutoQualityState,
+  distanceSq: number,
+  config: AutoQualityConfig,
+): AutoQualityState {
+  if (!(distanceSq >= 1000 ** 2)) return state;
+  const next = createAutoQualityState(Math.min(state.scale, 0.7), config);
+  next.sinceChangeS = config.cooldownS;
+  return next;
+}
+
 /** Snap a scale to the grid and the allowed range. */
 export function quantizeScale(scale: number, config: AutoQualityConfig = AUTO_QUALITY): number {
   const clamped = Math.min(Math.max(scale, config.minScale), config.maxScale);

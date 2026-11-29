@@ -55,6 +55,7 @@ import { createInput, type InputState } from './player/input';
 import { markerGround, nearestWalkable, placeArrival } from './player/shore';
 import { anisotropyFor, raiseAnisotropy } from './render/anisotropy';
 import {
+  afterCinematicCut,
   autoQualityFor,
   createAutoQualityState,
   type AutoQualityState,
@@ -1083,6 +1084,8 @@ export async function createGame(
   let markersHidden = false;
   let hudHidden = false;
   const cinematicScale = new Vector3();
+  const previousFilmPosition = new Vector3();
+  let hasFilmPosition = false;
 
   /** Copy the cinematic camera into the main camera. */
   function followCinematic(view: PerspectiveCamera): void {
@@ -1603,7 +1606,23 @@ export async function createGame(
       camera.lookAt(followed.x+forward.x, camera.position.y-Math.tan(rig.pitch), followed.z+forward.z);
       camera.updateMatrixWorld();
     }
+    let filmCut = false;
     if (cinematic?.camera) followCinematic(cinematic.camera);
+    if (auto && integrated && cinematic?.camera && cinematic.render && post.enabled) {
+      if (hasFilmPosition) {
+        const distanceSq = camera.position.distanceToSquared(previousFilmPosition);
+        const next = afterCinematicCut(autoState, distanceSq, autoConfig);
+        if (next !== autoState) {
+          filmCut = true;
+          autoState = next;
+          applySceneScale();
+        }
+      }
+      previousFilmPosition.copy(camera.position);
+      hasFilmPosition = true;
+    } else if (!cinematic?.camera || !auto) {
+      hasFilmPosition = false;
+    }
     updateFocus();
     river?.update(dt);
     for (const layer of layers) layer.update?.(dt, ctx);
@@ -1615,7 +1634,7 @@ export async function createGame(
       if(cameraPhone) avatar.object.visible=false;
       post.render(dt);
       avatar.object.visible=showAvatar;
-      if (auto && post.enabled && !lateMaterials) adaptQuality(rawDt * 1000);
+      if (auto && post.enabled && !lateMaterials && !filmCut) adaptQuality(rawDt * 1000);
     }
     drawCalls = renderer.info.render.calls;
     triangles = renderer.info.render.triangles;

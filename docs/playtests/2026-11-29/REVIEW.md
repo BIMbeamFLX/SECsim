@@ -142,3 +142,9 @@ The approach stays at the scripted 17:30. The live cut now tracks from the seawa
 In the 1080p Intel UHD Auto run, the spyglass averaged 71.0 FPS and the live ship averaged 59.6 FPS over 245 frames (p95 20.8 ms). The next cabin shot played without page or shader errors.
 
 A second run sampled the scene target on each draw. Auto entered the ship cut at 0.80 scale for 5 frames, spent 35 frames at 0.75, then drew 214 frames at 0.70. The last group averaged 63.1 FPS (p95 16.8 ms). The higher scale carried over from the preceding sky shot.
+
+## Render scale on the sky-to-harbour cut
+
+The auto controller now starts a fresh timing window on kilometre-scale jumps between rendered cinematic camera positions on integrated graphics. The new view starts at the lower of its current scale and 0.70. Ordinary pans keep their history. The controller can lower or raise the scale again as soon as it has measured the new view.
+
+Two 1080p Intel UHD Auto runs crossed the spyglass, the stern-quarter reveal and the return to the cabin without page or shader errors. Both entered the live ship cut at 0.70. The first shot averaged about 61.3 FPS over 251 frames and later stepped up to 0.75. The second averaged about 63.0 FPS over 258 frames and stepped down to 0.65. Its first 23 frames at 0.70 averaged 54.1 FPS. The longest frames in the two ship shots were 50.0 and 54.1 ms. The cut now meets 60 FPS on average in these runs, with visible frame-time spikes still possible.

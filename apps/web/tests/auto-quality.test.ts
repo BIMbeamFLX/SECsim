@@ -5,6 +5,7 @@ import {
   AUTO_QUALITY,
   type AutoQualityConfig,
   type AutoQualityState,
+  afterCinematicCut,
   autoQualityFor,
   autoStartTier,
   classifyGpu,
@@ -23,6 +24,17 @@ import {
   sharpenForScale,
   skipDarkLights,
 } from '../src/render/post';
+
+it('discards the old view on a long cut and preserves a slower current scale', () => {
+  const config = autoQualityFor('integrated');
+  const sky = createAutoQualityState(0.85, config);
+  sky.window.push(8, 8);
+  expect(afterCinematicCut(sky, 20 ** 2, config)).toBe(sky);
+  const harbour = afterCinematicCut(sky, 2000 ** 2, config);
+  expect(harbour.scale).toBe(0.7);
+  expect(harbour.window).toEqual([]);
+  expect(afterCinematicCut({ ...sky, scale: 0.55 }, 2000 ** 2, config).scale).toBe(0.55);
+});
 
 /** A machine whose frame costs fixedMs plus perScaleMs at full scale, shown at refreshHz. */
 interface Machine {
