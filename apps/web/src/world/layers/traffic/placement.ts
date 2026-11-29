@@ -593,7 +593,7 @@ export function placeTraffic(input: TrafficInput): TrafficPlacement {
     });
   }
 
-  // Scooters: two or three side by side at the kerb, front to the kerb, outside cafe clusters.
+  // Cafe scooters park front-in on driving streets, parallel at the edge of pedestrian ways.
   const scooterModel = pick('scooter', 17);
   if (scooterModel !== null) {
     const shape = shapes[scooterModel];
@@ -618,9 +618,11 @@ export function placeTraffic(input: TrafficInput): TrafficPlacement {
       const wanted =
         unit(index * 5 + 2) < 0.5 ? TRAFFIC.scooter.min : TRAFFIC.scooter.max;
       const tint = paint(scooterModel, index * 5 + 4);
+      const parallel = near.road.kind === 'pedestrian';
+      const spacing = parallel ? shape.lengthM + TRAFFIC.gapM : TRAFFIC.scooter.spacingM;
       let placed = 0;
       for (let k = 0; k < wanted * 3 && placed < wanted; k += 1) {
-        const step = (k % 2 === 0 ? 1 : -1) * Math.ceil(k / 2) * TRAFFIC.scooter.spacingM;
+        const step = (k % 2 === 0 ? 1 : -1) * Math.ceil(k / 2) * spacing;
         const s = near.s + step;
         if (s < 1 || s > near.line.length - 1) continue;
         const [ax, az] = pointAt(near.line, s - 0.5);
@@ -631,18 +633,20 @@ export function placeTraffic(input: TrafficInput): TrafficPlacement {
         const tz = (bz - az) / length;
         const nx = tz * near.side;
         const nz = -tx * near.side;
-        const offset = Math.max(near.road.width_m / 2 - shape.lengthM / 2 - 0.1, shape.widthM);
+        const offset = parallel
+          ? near.road.width_m / 2 + shape.widthM / 2
+          : Math.max(near.road.width_m / 2 - shape.lengthM / 2 - 0.1, shape.widthM);
         const print = {
           x: (ax + bx) / 2 + nx * offset,
           z: (az + bz) / 2 + nz * offset,
-          dx: nx,
-          dz: nz,
+          dx: parallel ? tx : nx,
+          dz: parallel ? tz : nz,
           halfL: shape.lengthM / 2,
           halfW: shape.widthM / 2,
         };
         // Alternate tints a little: neighbours rarely share a colour.
         const own = placed === 0 ? tint : paint(scooterModel, index * 5 + 6 + placed);
-        if (add(scooterModel, print, [nx, nz], own, 1, rules)) placed += 1;
+        if (add(scooterModel, print, [print.dx, print.dz], own, 1, rules)) placed += 1;
       }
     });
   }

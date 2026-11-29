@@ -199,6 +199,21 @@ describe('traffic placement in a synthetic town', () => {
     });
   });
 
+  it('parks cafe scooters lengthwise outside a pedestrian street', () => {
+    const placed = placeTraffic({
+      ...input,
+      roads: [road(1, 'pedestrian', 5, [[-100, 0], [100, 0]])],
+      pois: [{ name: 'Cafe', kind: 'cafe', x: 10, z: 5 }],
+      locations: [],
+    });
+    expect(placed.counts.scooter).toBeGreaterThanOrEqual(2);
+    for (let i = 0; i < placed.items.count; i++) {
+      const slot = printOf(placed, i);
+      expect(Math.abs(slot.dx)).toBeCloseTo(1);
+      expect(Math.abs(slot.z) - slot.halfW).toBeCloseTo(2.5);
+    }
+  });
+
   it('parks cars along one kerb with the junction, stairs and place kept free', () => {
     const parked = indices.filter((i) => ['car', 'van'].includes(kindAt(placement, i)));
     expect(parked.length).toBeGreaterThan(60);

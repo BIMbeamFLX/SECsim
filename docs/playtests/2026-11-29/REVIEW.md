@@ -71,3 +71,9 @@ One Intel UHD Auto run at 1080p averaged 60.1 FPS on the revised ship reveal (p9
 The sardine door already marked the street. The green boards over the neighbouring shop windows used to show random bars. Traditional shop frontages now carry one enamel sign with a Portuguese trade label. The four designs share the facade material and the lettering fades when its strokes become too small to resolve. [Pedestrian-height game capture beside the sardine door](rua-santa-maria.jpg).
 
 A six-second, 12-metre camera move along the street started at (1140, 20.05, 983.5) at 15:00 with a 62° lens. At 1920 × 1080 in Chrome, Intel UHD Auto averaged 66.5 FPS (p95 16.8 ms) and RTX 4080 Laptop High averaged 144.4 FPS (p95 8.4 ms). Both runs completed without page or shader errors.
+
+## Cafe parking on pedestrian streets
+
+At the sardine door the crowd lane crossed a row of front-in scooters. Scooters on pedestrian ways now park lengthwise on the cafe side, outside the mapped walking width. The existing footprint and grade checks still reject unsuitable spaces. The same placement supplies the rendered scooters and their colliders. [Same pedestrian-height view before and after](cafe-parking.jpg).
+
+Three captures 1.8 seconds apart followed a walker coming past the red scooter. A repeat of the 12-metre camera move averaged 64.7 FPS on Intel UHD Auto at 1080p (p95 16.8 ms). A placement regression test checks both the heading and the inner edge of the scooter footprint on a five-metre pedestrian street.
