@@ -438,3 +438,32 @@ camera continue rendering at display cadence. Traffic, distance travelled and fr
 varied between laps. One paced run exceeded 16.7 ms at p95.
 
 [Evening scooter ride](scooter-shadow-cadence.jpg).
+
+## Regional terrain survey at Avenida do Mar
+
+Both carriageways of Avenida do Mar and the connecting Rua Conselheiro José Silvestre Ribeiro
+use the two-metre terrain model from Madeira's regional spatial planning authority. The
+original survey is [available from DROTe](https://dados.gov.pt/en/datasets/modelo-digital-do-terreno-mdt-do-arquipelago-da-madeira-5-m)
+as the 2 m GeoTIFF download, EPSG:5016. Archive SHA-256
+`6c8bc1fbc67bf4d792a4782d8931b8d5a60ee9103966a3d6439a11721d74ab47`.
+The catalogue API records unrestricted access and use in its harvested legal constraints.
+
+The regional surface replaces the previous heights in the neighbouring blocks, blending
+into the rest of the map and the shoreline. The marina access uses the surveyed longitudinal
+profile across both wheel tracks. The offline bake produces 4,004 weighted nodes for the
+same eight-metre grid that terrain, streets and Rapier already use. Local reads of the
+survey and the game grid at (368, 1151) gave 4.50 m and 4.54 m respectively, versus 16.06 m
+in the preceding build. Vertical retaining faces still require explicit geometry.
+
+The sample follows 956 m of avenue carriageway and 246 m of connecting streets, counting
+parallel lanes separately. At stations two metres apart, longitudinal grade spans six metres
+and crossfall spans four. Values below are the 95th percentiles of absolute grades.
+
+| Street | Along, before | Along, after | Across, before | Across, after |
+| --- | ---: | ---: | ---: | ---: |
+| Avenida do Mar | 17.0% | 3.8% | 20.5% | 4.5% |
+| Rua Conselheiro José Silvestre Ribeiro | 31.3% | 15.3% | 23.1% | 7.8% |
+
+Two 12-second scooter runs at 1920 × 1080 High on an RTX 4080 Laptop GPU travelled 144 m by
+day and 135 m at dusk. They averaged 100.1 and 113.4 FPS with frame intervals of 14.0 and
+13.9 ms at p95. [Street-level comparison, before on the left](avenida-survey-comparison.jpg).

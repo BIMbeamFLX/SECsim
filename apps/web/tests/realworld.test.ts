@@ -79,6 +79,14 @@ describe.skipIf(!hasWorld)('baked real world', () => {
     }
   });
 
+  it('follows the regional elevation survey from the avenue up Silvestre Ribeiro', () => {
+    // Two-metre DTM samples at the waterfront and on the climbing side street (metres).
+    for (const [x, z, level] of [[405.23, 1145.07, 4.46], [400.77, 1157.01, 4.58],
+      [321.05, 1161.65, 6.46], [296.59, 1101.73, 10.14]]) {
+      expect(Math.abs(heightAt(grid, x, z) - level)).toBeLessThan(.35);
+    }
+  });
+
   it('keeps the waterfront lanes level through the uphill turn to the flat', () => {
     // Survey stations on the avenue and junction, with unit vectors across the carriageway.
     for (const [x, z, nx, nz] of [

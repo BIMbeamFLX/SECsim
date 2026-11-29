@@ -4,6 +4,7 @@ import promenadeHeights from './promenade-heights.json';
 import { straightenPromenade } from './promenade';
 import marinaHeights from './marina-approach-heights.json';
 import avenidaHeights from './avenida-do-mar-heights.json';
+import avenidaSurvey from './avenida-survey.json';
 import fortShoreHeights from './fort-shore-heights.json';
 import beachHeights from './beach-heights.json';
 import { gradeBarreirinhaBaths } from './layers/landmarks/baths';
@@ -406,6 +407,16 @@ export async function loadWorld(
       else if (landcover[index] === Landcover.Sea) landcover[index] = Landcover.Sand;
       heights[index] = height < 0 ? height : Math.max(0.5, height);
     }
+    // Apply the regional survey to the same nodes used by asphalt, buildings and physics.
+    for (const [index, centimetres, percent] of avenidaSurvey) {
+      heights[index] += (centimetres / 100 - heights[index]) * (percent / 100);
+    }
+    meta.sources.push({
+      name: 'Madeira terrain model (2 m)',
+      attribution: 'Direção Regional do Ordenamento do Território da Madeira',
+      license: 'No conditions apply (regional catalogue)',
+      url: 'https://dados.gov.pt/en/datasets/modelo-digital-do-terreno-mdt-do-arquipelago-da-madeira-5-m',
+    });
   }
   const streetNetwork = validateRoads(roads);
   straightenPromenade(streetNetwork);
