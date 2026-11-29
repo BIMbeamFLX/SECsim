@@ -908,14 +908,14 @@ export function createHarbourLayer(): Layer {
       if (hasPassengers) {
         passengers = passengerTraffic(passengerWakeFor(ctx.scene), liner);
         root.add(...passengers.ships);
-        passengers.update(ctx.time.elapsed, sea);
+        passengers.update(ctx.time.elapsed, sea, ctx.env.daylight);
       }
       ctx.scene.add(root);
     },
     update(_dt: number, ctx: WorldContext): void {
       if (!chunks) return;
       time.value = ctx.time.elapsed;
-      passengers?.update(time.value, ctx.data.meta.sea_level_m);
+      passengers?.update(time.value, ctx.data.meta.sea_level_m, ctx.env.daylight);
       foamLight.value = 0.02 + 0.78 * ctx.env.daylight;
       projection.multiplyMatrices(ctx.camera.projectionMatrix, ctx.camera.matrixWorldInverse);
       frustum.setFromProjectionMatrix(projection);

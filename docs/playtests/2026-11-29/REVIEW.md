@@ -1373,3 +1373,7 @@ The ferry and liner now leave propeller foam along their stern track. The ocean 
 ## Ferry upper deck and bow
 
 The [matched approach and berth views](ferry-upper-deck.jpg) show the glazed wheelhouse, radar, six life-raft canisters and the rail following the rising bow. The aft passenger deck has four benches and the foredeck has two mooring bollards. The ferry renders as one mesh with 2,320 triangles. A ten-second replay of its harbour turn at native 1080p on High averaged 129.7 FPS, with an 8.8 ms maximum frame interval on the RTX 4080 Laptop GPU.
+
+## Passenger ferry after dusk
+
+From quay height at 22:00, [the same berthed ferry before and after](ferry-cabins-at-night.jpg) shows warm groups of passenger windows and a dimmer wheelhouse. The daylight cycle controls the window emission. The complete boat remains one mesh with 2,326 triangles. A ten-second nighttime replay of the harbour turn at native 1080p High on an RTX 4080 Laptop GPU averaged 128.8 FPS with a maximum 9.0 ms browser frame interval.

@@ -7,8 +7,28 @@ import { createPierIndex, planWorldPiers } from '../src/world/mesh/piers';
 import { describe, expect, it } from 'vitest';
 import { passengerTraffic } from '../src/world/layers/harbour/passengers';
 import { createPassengerWake } from '../src/world/layers/sea/passengerWake';
+import { Mesh, ShaderLib } from 'three';
 
 describe('scheduled harbour visitors', () => {
+  it('fades the passenger glazing from dark by day to lit at night', () => {
+    const traffic = passengerTraffic();
+    try {
+      const ferry = traffic.ships[0];
+      if (!(ferry instanceof Mesh)) throw new Error('expected procedural ferry');
+      const uniforms: Record<string, { value: number }> = {};
+      const shader = { ...ShaderLib.standard, uniforms };
+      ferry.material.onBeforeCompile(shader as never, null as never);
+      const paint = ferry.geometry.getAttribute('paint').array;
+      expect(Math.min(...paint)).toBe(0);
+      expect(Math.max(...paint)).toBeGreaterThan(0.4);
+      traffic.update(0, 0, 1);
+      expect(uniforms.uCabinLights.value).toBe(0);
+      traffic.update(0, 0, 0.33);
+      expect(uniforms.uCabinLights.value).toBeCloseTo(0.5);
+      traffic.update(0, 0, 0);
+      expect(uniforms.uCabinLights.value).toBe(1);
+    } finally { traffic.dispose(); }
+  });
   it('ships two detail levels that fit the cruise berth and share the deck materials', () => {
     const folder = join(process.cwd(), 'public/models/world/funchal-liner');
     const manifest = JSON.parse(readFileSync(join(folder, 'manifest.json'), 'utf8'));

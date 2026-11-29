@@ -2,6 +2,8 @@ import { CatmullRomCurve3, DoubleSide, Group, LOD, Mesh, MeshStandardMaterial, V
 import type { PropAsset } from '../props/library';
 import { ModelBuilder, rgb, type HullSpec } from './model';
 import { createPassengerWake } from '../sea/passengerWake';
+import { extendMaterial, insertAfter } from '../../../render/shader';
+import { lampsOn } from '../sky/lighting';
 
 const WHITE = rgb('#e7e7df'), NAVY = rgb('#293d56'), GLASS = rgb('#435c6a');
 const TIMBER = rgb('#aa8a67'), ORANGE = rgb('#e17d3c');
@@ -11,7 +13,7 @@ function ferryTopDeck(m: ModelBuilder, roof: number) {
   // The wheelhouse glazing leans forward above a solid coaming.
   const z = 16;
   m.box(0, roof, z, 11.2, 0.95, 6.8, WHITE);
-  m.box(0, roof + 0.95, z, 11.2, 1.2, 6.8, GLASS, 0, { topShiftZ: 0.32 });
+  m.box(0, roof + 0.95, z, 11.2, 1.2, 6.8, GLASS, 0.045, { topShiftZ: 0.32 });
   for (let i = -3; i <= 3; i++) {
     m.box(i * 1.46, roof + 0.95, z + 3.41, 0.11, 1.2, 0.07, WHITE, 0, { topShiftZ: 0.32 });
   }
@@ -41,7 +43,7 @@ function ferryTopDeck(m: ModelBuilder, roof: number) {
   }
 }
 
-function vessel(cruise: boolean, l: number, b: number) {
+function vessel(cruise: boolean, l: number, b: number, cabinLights: { value: number }) {
   const m = new ModelBuilder();
   const freeboard = cruise ? 6 : 4.4;
   const hull: HullSpec = {
@@ -61,12 +63,20 @@ function vessel(cruise: boolean, l: number, b: number) {
       for (let j=1; j<Math.floor(length/2.6); j++) {
         const x = side * (width * .5 + .035);
         const z = -2 - length * .5 + j * 2.6;
+        const room = (Math.floor(j / 2) * 7 + i * 3 + side + 1) % 11;
+        const glow = room < 3 ? 0 : 0.19 + 0.035 * room;
         m.quad([x,y+.73,z-.915], [x,y+.73,z+.915], [x,y+1.78,z+.915],
-          [x,y+1.78,z-.915], [side,0,0], GLASS);
+          [x,y+1.78,z-.915], [side,0,0], GLASS, glow);
       }
     }
     m.box(0,y+2.29,-2,width+.48,.19,length+.55,WHITE);
-    m.box(0,y+1.05,-1.96+length/2,width*.82,.86,.14,GLASS);
+    const pane = width * 0.82 / 7;
+    const front = -1.89 + length / 2;
+    for (let j = -3; j <= 3; j++) {
+      const left = (j - 0.5) * pane + 0.045, right = (j + 0.5) * pane - 0.045;
+      m.quad([left,y+1.05,front], [right,y+1.05,front], [right,y+1.91,front],
+        [left,y+1.91,front], [0,0,1], GLASS, (j + i + 4) % 5 === 0 ? 0.04 : 0.28);
+    }
   }
   const roof = freeboard+decks*2.42;
   m.box(0,roof,-l*.17,b*.39,4.5,l*.095,cruise?NAVY:ORANGE,0,{topShiftZ:-1.1});
@@ -97,7 +107,20 @@ function vessel(cruise: boolean, l: number, b: number) {
       m.tube([x,y+0.69,z], [x,y+0.83,z], 0.4, 0.4, 10, NAVY);
     }
   }
-  const obj = new Mesh(m.geometry(), new MeshStandardMaterial({vertexColors:true,side:DoubleSide}));
+  const material = extendMaterial(new MeshStandardMaterial({vertexColors:true,side:DoubleSide}), {
+    key: 'passenger-cabin-lights',
+    uniforms: { uCabinLights: cabinLights },
+    edit(shader) {
+      shader.vertexShader = insertAfter(shader.vertexShader, 'common',
+        'attribute float paint; varying float vCabinGlow;');
+      shader.vertexShader = insertAfter(shader.vertexShader, 'begin_vertex', 'vCabinGlow = paint;');
+      shader.fragmentShader = insertAfter(shader.fragmentShader, 'common',
+        'uniform float uCabinLights; varying float vCabinGlow;');
+      shader.fragmentShader = insertAfter(shader.fragmentShader, 'emissivemap_fragment',
+        'totalEmissiveRadiance += vec3(1.0, 0.67, 0.37) * vCabinGlow * uCabinLights;');
+    },
+  });
+  const obj = new Mesh(m.geometry(), material);
   obj.name = cruise?'visiting-cruise-ship':'funchal-ferry';
   return obj;
 }
@@ -119,6 +142,7 @@ function cruiseLiner(asset: PropAsset): LOD {
 
 /** Each visitor approaches through the eastern entrance, turns, berths, then clears the mole. */
 export function passengerTraffic(wake = createPassengerWake(), liner?: PropAsset | null) {
+  const cabinLights = { value: 0 };
   const visitors = [false,true].map(cruise => {
     const x = cruise ? 445 : 165, z = cruise ? 1587 : 1638;
     const turn = cruise ? [[x+40,z-135],[x-85,z-108],[x-103,z-47],[x-63,z-9]]
@@ -127,14 +151,15 @@ export function passengerTraffic(wake = createPassengerWake(), liner?: PropAsset
     const exitLane = cruise ? [[600,1588],[815,1570]] : [[315,1621],[540,1620],[815,1605]];
     const routeOut=track([[x,z],[x+55,z-2],...exitLane,[1260,1610],[2500,cruise?1860:2050]]);
     const length = cruise ? 128 : 72, beam = cruise ? 20 : 13.8;
-    const obj = cruise && liner ? cruiseLiner(liner) : vessel(cruise,length,beam);
+    const obj = cruise && liner ? cruiseLiner(liner) : vessel(cruise,length,beam,cabinLights);
     return {obj,routeIn,routeOut,period:1080,offset:cruise?740:200,length,beam};
   });
   const p = new Vector3(), t = new Vector3();
   const earlier = new Vector3(), heading = new Vector3();
   return {
     ships:visitors.map(v=>v.obj),
-    update(seconds:number,sea:number) {
+    update(seconds:number,sea:number,daylight = 1) {
+      cabinLights.value = lampsOn(daylight);
       wake.hull.z = 0;
       for (const v of visitors) {
         const phase=(seconds+v.offset)%v.period/v.period;
