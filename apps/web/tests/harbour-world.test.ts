@@ -13,6 +13,8 @@ import { pointInRing } from '../src/world/footprints';
 import type { WorldData } from '../src/world/format';
 import { gridFromWorld, heightAt, isWalkable, type HeightGrid } from '../src/world/heightfield';
 import { loadWorld } from '../src/world/load';
+import { addMolheFenders } from '../src/world/layers/harbour/fenders';
+import { ModelBuilder } from '../src/world/layers/harbour/model';
 import {
   buildPierColliders,
   buildPierSolid,
@@ -23,7 +25,7 @@ import {
   planWorldPiers,
   quaySiteOf,
 } from '../src/world/mesh/piers';
-import { planQuayCaps } from '../src/world/mesh/quay';
+import { buildQuays, planQuayCaps } from '../src/world/mesh/quay';
 import { dirFetch, REAL_WORLD_DIR } from './helpers';
 
 const BASE = 'real:/';
@@ -56,6 +58,27 @@ describe.skipIf(!hasWorld)('harbour of the baked world', () => {
     const replanned = planWorldPiers(world, other);
     expect(replanned).not.toBe(plans);
     expect(replanned.length).toBe(plans.length);
+  });
+
+  it('hangs eight fenders below the walking surface of the fort berth', () => {
+    const model = new ModelBuilder();
+    const { faces } = buildQuays(quaySiteOf(plans, grid, true));
+    addMolheFenders(model, faces);
+    const centres = new Set<number>();
+    for (let i = 0; i < model.positions.length; i += 3) {
+      const [x, y, z] = model.positions.slice(i, i + 3);
+      const station = Math.round((x + 76) / 16);
+      const mx = -76 + station * 16;
+      const wall = faces.find(f => f.sea && f.nz < 0 && Math.min(f.ax, f.bx) <= mx &&
+        Math.max(f.ax, f.bx) > mx && Math.abs(f.az - z) < 15);
+      expect(wall).toBeDefined();
+      expect(y).toBeLessThan(wall!.topY);
+      const offset = (x - wall!.ax) * wall!.nx + (z - wall!.az) * wall!.nz;
+      expect(offset).toBeGreaterThan(-.05);
+      expect(offset).toBeLessThan(.51);
+      centres.add(station);
+    }
+    expect(centres.size).toBe(8);
   });
 
   it('keeps every deck and jetty within a step of the walkable ground beside it', () => {

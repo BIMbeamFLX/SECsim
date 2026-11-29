@@ -398,3 +398,18 @@ On the RTX 4080 Laptop GPU the three twelve-second scooter runs at native 1080p 
 averaged 79.6 FPS on the promenade, 95.9 through the centre and 60.7 at dusk. Their
 p95 frame intervals were 20.8, 14.0 and 21.0 ms. The rides cover different distances
 and include other traffic and scenery, so they do not isolate the cost of the truck.
+
+## Fender line at the Forte do Ilhéu berth
+
+Eight suspended rubber fenders follow 112 m of the working quay. The rendered sea faces
+supply both the mounting height and the water-facing normal. In the first placement
+the baked quay hid the rings because its waterline extends beyond the surveyed pier.
+The fittings now share the floodlight mesh and material. The harbour-world test checks
+the hardware against the quay faces built from the Funchal terrain.
+
+A Chrome production-build camera pass moved 86 m west and 16 m south alongside the berth
+over 12 seconds at game hour 15. After the first 1.5 seconds, 1,498 browser frame intervals
+averaged 142.7 FPS with p95 of 7.1 ms (High, 1920 × 1080, RTX 4080 Laptop GPU).
+The fixed water and overview poses averaged 140 and 144 FPS respectively.
+
+[View along the berth](molhe-berth.jpg) · [January 2025 harbour photograph by Andrew Bone](https://commons.wikimedia.org/wiki/File:Forte_de_Nossa_Senhora_da_Concei%C3%A7%C3%A3o_visto_da_ba%C3%ADa_do_Funchal_(54288896586).jpg).
