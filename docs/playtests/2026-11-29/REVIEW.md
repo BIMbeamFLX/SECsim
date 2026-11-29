@@ -272,3 +272,9 @@ The 454 m ride reached Pablo in 64.2 s. On Intel UHD with automatic quality at a
 ## Table tennis against Pablo
 
 [The match lobby](pablo-match-lobby.jpg) carries the gate poster's print colours into the game. The two score cards mark the server and flip the scoring player's digit. In Chrome the score advanced during autoplay, and a second point with reduced motion updated without another flip. At 390 × 700 the difficulty card fit with 16 px margins. A 240-frame desktop rally sample at 1920 × 1080 averaged 63.9 FPS (20.8 ms p95).
+
+## Approaching the carrack from the cowork
+
+In free time, the scooter covered the 966 m route in 109.3 s. The two orange sails were visible across the marina at the parking spot. The rider dismounted and crossed the gangway on foot, reaching the deck at 3.55 m. Before the sail change the ride averaged 64.0 FPS on Intel UHD Auto, with 16.9 ms p95 and a 62.7 ms worst frame.
+
+The two painted square sails now fill and ease on the harbour wind clock. Movement falls off toward the yard and side edges. [Five seconds from a fixed harbour camera](carrack-wind.webp). After the change, a separate three-second 1920 × 1080 harbour sample averaged 60.9 FPS with 20.8 ms p95 at automatic render scale 0.55. Chrome reported no page or shader errors.

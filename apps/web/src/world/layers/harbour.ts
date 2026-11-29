@@ -772,7 +772,7 @@ export function createHarbourLayer(): Layer {
         harbour && !berth ? findAnchorage(ctx.grid, index, harbour.x, harbour.z) : null;
       const place = berth ?? (anchorage && { ...anchorage, yaw: Math.atan2(-wind.x, -wind.z) });
       if (place) {
-        ship = shipAsset ? createRealShip(shipAsset) : createShip();
+        ship = shipAsset ? createRealShip(shipAsset, time, flagSpeed) : createShip();
         shipYaw = place.yaw;
         shipGain = berth ? SHIP_SWELL_GAIN.berthed : SHIP_SWELL_GAIN.anchored;
         ship.position.set(place.x, sea, place.z);
