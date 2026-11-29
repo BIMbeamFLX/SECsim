@@ -173,6 +173,29 @@ export function dressVehicleRear(body: BufferGeometry, name: string): BufferGeom
       stroke([arm - .12, .95], [arm + .07, .968], .015, glass, 0x272c30);
       stroke([arm - .17, .964], [arm + .17, .985], .019, glass, 0x35393b);
     }
+    // The two axles have different track widths. Leave the source alloy face
+    // visible around each pocket so that it forms the spokes and outer lip.
+    sideFace = true;
+    for (const side of [-1, 1]) {
+      face = side;
+      const handleDepth = (_h: number, x: number) => side * (.821 + .055 * side * x);
+      const handleX = side * .48;
+      panel(handleX - .102, .716, handleX + .102, .752, handleDepth, 0x343b42);
+      panel(handleX - .084, .736, handleX + .084, .751,
+        (h, x) => handleDepth(h, x) + side * .004, 0xa1a8aa);
+      for (const [axleZ, trackHalf] of [[1.3862, .8312], [-1.3909, .8072]]) {
+        const depth = side * (trackHalf + .003);
+        const rim = (angle: number, radius: number): Point =>
+          [-side * axleZ + Math.cos(angle) * radius, .3106 + Math.sin(angle) * radius];
+        for (let spoke = 0; spoke < 5; spoke++) {
+          const a = spoke * Math.PI * 2 / 5;
+          quad([rim(a + .17, .062), rim(a + .04, .169),
+            rim(a + .98, .169), rim(a + .87, .062)], depth, 0x30363b);
+          quad([rim(a + .04, .169), rim(a + .04, .178),
+            rim(a + .98, .178), rim(a + .98, .169)], depth, 0x8e9397);
+        }
+      }
+    }
   }
   if (name === 'van') {
     // The source has a blank white plate projecting from the lower bumper. Its mounting

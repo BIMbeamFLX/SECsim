@@ -836,3 +836,19 @@ triangles at the two longer distances.
 Two 153.4 m rides through the street with the revised car at native 1080p High
 on the RTX 4080 Laptop averaged 130.6 and 139.4 FPS. Their p95 frame intervals
 were 13.9 and 7.1 ms; 1.5% and 0.4% of intervals exceeded 16.7 ms.
+
+## Sports car wheels at scooter height
+
+Measured the front and rear axle centres and their different track widths on the
+near sports car. Five dark openings with bevel highlights leave the alloy spokes
+and lip visible on each wheel. The doors now have flush handles with a narrow
+metallic top edge. All four wheels and both handles add 88 triangles to the
+near body, taking it to 1,980. They share the existing instanced material. The
+two more distant meshes remain at 300 and 20 triangles.
+
+[Before and after from the same Arriaga curb](arriaga-sport-wheels.jpg).
+
+Two 12-second Arriaga rides at native 1080p High on the RTX 4080 Laptop
+covered 153.9 and 154.7 m. They averaged 110.2 and 63.9 FPS with p95 frame
+intervals of 14.0 and 27.7 ms. Frames over 16.7 ms accounted for 3.3% and
+37.8%. These whole-route measurements do not isolate the wheel geometry.
