@@ -115,12 +115,10 @@ export function createSeaLayer(): Layer {
       const shelter = buildShelter(ctx.grid, planWorldPiers(ctx.data, ctx.grid));
       depthMap = createDepthTexture(ctx.grid, shelter);
       const grid = OCEAN_GRID[ctx.quality];
-      if (ctx.quality !== 'low') {
-        waterfront = await new TextureLoader().loadAsync(
-          ctx.assetBaseUrl + 'models/world/waterfront-reflections.webp',
-        ).catch(() => null);
-        if (waterfront) waterfront.colorSpace = SRGBColorSpace;
-      }
+      waterfront = await new TextureLoader().loadAsync(
+        ctx.assetBaseUrl + 'models/world/waterfront-reflections.webp',
+      ).catch(() => null);
+      if (waterfront) waterfront.colorSpace = SRGBColorSpace;
       oceanMaterial = createWaterMaterial({
         mode: 'ocean',
         wake: passengerWakeFor(ctx.scene),

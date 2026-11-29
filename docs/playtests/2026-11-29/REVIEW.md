@@ -1561,3 +1561,9 @@ Before the lunar change, two full 40-second deck-height passes on build cb15d62 
 Up to three nearby quay lamps cast broken reflections on Low, selected from the same bulb positions and colours as the higher tiers. The projected trail stays finite when the eye passes directly above a bulb. The [matched 23:15 stern crops](low-marina-lamps.jpg) show the previous water on the left and the revised reflections on the right.
 
 In Chrome on Intel UHD at fixed Low scale 0.65, the median ocean draw at night took 0.157 ms with the old shader and 0.161 ms with three lights. By day the selected count fell to zero. On the final build, two ten-second camera pans from the stern at a 1920 × 1080 viewport on Auto averaged 71.5 FPS at blue hour and 70.0 FPS at night. Both had a 16.3 ms p95 interval. Neither pan reported a page or shader error.
+
+## Waterfront landmarks on integrated graphics
+
+Low now loads the existing 24,324-byte waterfront reflection atlas. In the [matched daylight views of São Tiago](low-fort-reflection.jpg), the ochre silhouette appears below the battery on the right. At fixed 0.65 scene scale on Intel UHD, median ocean draw time at the fort rose from 0.382 to 0.440 ms by day and to 0.439 ms at night. Offshore it rose from 0.381 to 0.422 ms with zero landmark weight.
+
+Two 40-second night runs along the coast on Auto at a 1920 × 1080 viewport averaged 64.8–73.2 FPS across the individual ten-second legs, compared with 64.5–69.9 before. The slowest frame took 31.3 ms and the slowest leg's p95 was 22 ms. Both updated runs completed without page or shader errors.
