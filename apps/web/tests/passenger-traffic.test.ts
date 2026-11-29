@@ -7,9 +7,27 @@ import { createPierIndex, planWorldPiers } from '../src/world/mesh/piers';
 import { describe, expect, it } from 'vitest';
 import { passengerTraffic } from '../src/world/layers/harbour/passengers';
 import { createPassengerWake } from '../src/world/layers/sea/passengerWake';
+import { parsePropManifest } from '../src/world/layers/props/library';
 import { Mesh, ShaderLib } from 'three';
 
 describe('scheduled harbour visitors', () => {
+  it('fits the bow foam to the packed liner and clears the profile for the next ferry', () => {
+    const path = join(process.cwd(), 'public/models/world/funchal-liner/manifest.json');
+    const manifest = parsePropManifest(JSON.parse(readFileSync(path, 'utf8')));
+    if (!manifest) throw Error('Invalid liner manifest');
+    const wake = createPassengerWake();
+    const traffic = passengerTraffic(wake, { manifest, lods: [[], []], dispose() {} });
+    try {
+      traffic.update(340 + 135, 0);
+      expect(wake.hull.z).toBeGreaterThan(0);
+      expect(wake.hull.w * wake.hull.x).toBe(32);
+      traffic.update(340 + 210, 0);
+      expect(wake.hull.z).toBe(0);
+      traffic.update(880 + 135, 0);
+      expect(wake.hull.z).toBeGreaterThan(0);
+      expect(wake.hull.w).toBe(0);
+    } finally { traffic.dispose(); }
+  });
   it('fades the passenger glazing from dark by day to lit at night', () => {
     const traffic = passengerTraffic();
     try {

@@ -1420,3 +1420,9 @@ In the same south-facing shot on Intel UHD Graphics at a 1920 × 1080 viewport, 
 The [matched shots at the berth](liner-funnel.jpg) show the original funnel on the left and the new model on the right. Four recessed exhaust mouths stand at two heights above a charcoal plinth. Both sides of the casing have intake vanes. The geometry shares the existing hull paint draw, with 610 additional triangles nearby and 422 at distance. A harbour check at 290 m confirmed the distant model was active and all six materials were shared between levels.
 
 During a ten-second daylight approach at native 1920 × 1080 High, the RTX 4080 Laptop GPU averaged 140.7 FPS with an 83.3 ms longest interval. In a separate run at the same viewport on Intel UHD Auto, the approach averaged 66.0 FPS with a 20.9 ms p95 interval. This route still misses some 60 FPS presentation deadlines.
+
+## Cruise liner bow wave
+
+The [matched waterline crops](liner-bow-foam.jpg) show the previous approach on the left and the new bow wave on the right, 135 seconds into the visit. Intersections of the packed hull triangles with the sea plane put the stem about 61 m forward of the origin and the full waterline half-beam near 9.6 m. A narrow foam edge now follows that curve, with an intermittent second crest spreading away from the bow. Both fade with the ship's speed. At the berth the browser showed the wake switching to the departing ferry's own profile.
+
+A ten-second daylight approach at native 1920 × 1080 High averaged 141.8 FPS on the RTX 4080 Laptop GPU with a longest frame interval of 69.5 ms. At the same viewport on Intel UHD Auto the approach averaged 68.4 FPS with a 20.8 ms p95 interval and a 34.7 ms maximum.

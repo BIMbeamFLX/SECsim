@@ -204,7 +204,8 @@ export function passengerTraffic(wake = createPassengerWake(), liner?: PropAsset
         if (rate > 0) {
           const speed = rate * route.getLength() / (v.period * (outbound ? .17 : .18));
           wake.pose.set(p.x, p.z, t.x, t.z);
-          wake.hull.set(v.length, v.beam, Math.min(speed / 8, 1), 0);
+          // On the packed liner the waterline reaches full beam 32 m behind its stem.
+          wake.hull.set(v.length, v.beam, Math.min(speed / 8, 1), v.obj instanceof LOD ? 0.25 : 0);
           const halfHull = v.length * 0.5;
           const step = halfHull / route.getLength();
           for (let i = 1; i <= 2; i++) {
