@@ -167,6 +167,21 @@ export function dressVehicleRear(body: BufferGeometry, name: string): BufferGeom
       stroke([pivot - .12, .856], [pivot + .05, .874], .012, glass, 0x282e31);
       stroke([pivot - .18, .872], [pivot + .20, .894], .018, glass, 0x33383a);
     }
+    // Pressed-steel vents inside the 175 mm silver discs of the two axles.
+    sideFace = true;
+    for (const side of [-1, 1]) {
+      face = side;
+      for (const [axleZ, trackHalf] of [[1.28585, .8505], [-1.34355, .8486]]) {
+        const depth = side * (trackHalf + .002);
+        const rim = (angle: number, radius: number): Point =>
+          [-side * axleZ + Math.cos(angle) * radius, .28235 + Math.sin(angle) * radius];
+        for (let vent = 0; vent < 8; vent++) {
+          const a = vent * Math.PI / 4;
+          quad([rim(a - .15, .094), rim(a - .23, .141),
+            rim(a + .23, .141), rim(a + .15, .094)], depth, 0x303439);
+        }
+      }
+    }
   }
   if (name === 'car_hatch' || name === 'car_sedan') {
     face = 1;
