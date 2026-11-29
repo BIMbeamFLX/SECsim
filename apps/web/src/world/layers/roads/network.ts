@@ -93,6 +93,8 @@ export const MARK_ZEBRA = 2;
 const ZEBRA_HALF_M = 1.6;
 /** Closest two zebra crossings may lie on one road, metres. */
 const ZEBRA_MIN_GAP_M = 30;
+// Marked crossings from the Bettencourt pavements across the two bank roads.
+const BETTENCOURT_CROSSINGS = new Set(['w1429088035', 'w1429088036', 'w1429088037', 'w1429088038']);
 
 /** Spacing of deck cross-sections, metres. */
 export const DECK_SPACING_M = 6;
@@ -366,15 +368,19 @@ function crossings(
   plan: RoadPlan,
   raw: readonly Vec2[],
   footNodes: ReadonlySet<string>,
+  paintedNodes: ReadonlySet<string>,
   gaps: readonly [number, number][],
 ): number[] {
   const out: number[] = [];
   for (const point of raw) {
-    if (!footNodes.has(nodeKey(point))) continue;
+    const key = nodeKey(point);
+    if (!footNodes.has(key)) continue;
     const at = locateOnLine(plan.line, plan.cum, point[0], point[1]);
     if (at < ZEBRA_HALF_M + 1 || at > plan.length - ZEBRA_HALF_M - 1) continue;
-    if (gaps.some(([a, b]) => at > a - ZEBRA_HALF_M && at < b + ZEBRA_HALF_M)) continue;
-    if (out.some((other) => Math.abs(other - at) < ZEBRA_MIN_GAP_M)) continue;
+    if (!paintedNodes.has(key)) {
+      if (gaps.some(([a, b]) => at > a - ZEBRA_HALF_M && at < b + ZEBRA_HALF_M)) continue;
+      if (out.some((other) => Math.abs(other - at) < ZEBRA_MIN_GAP_M)) continue;
+    }
     out.push(at);
   }
   return out;
@@ -526,10 +532,14 @@ export function planRoads(
 
   const touches = new Map<string, Touch[]>();
   const footNodes = new Set<string>();
+  const paintedNodes = new Set<string>();
   for (const plan of plans) {
     const raw = raws[plan.index];
     if (!plan.style.vehicle || plan.mode === 'steps') {
       for (const point of raw) footNodes.add(nodeKey(point));
+      if (BETTENCOURT_CROSSINGS.has(String(plan.road.id))) {
+        for (const point of raw.slice(1, -1)) paintedNodes.add(nodeKey(point));
+      }
       continue;
     }
     raw.forEach((point, k) => {
@@ -555,7 +565,7 @@ export function planRoads(
     const gaps = paved ? junctionGaps(plan, raw, touches, plans) : [];
     const zebras =
       paved && plan.mode === 'surface' && plan.style.widthM >= 5
-        ? crossings(plan, raw, footNodes, gaps)
+        ? crossings(plan, raw, footNodes, paintedNodes, gaps)
         : [];
     cuts.push(...gaps.flat());
     for (const at of zebras) cuts.push(at - ZEBRA_HALF_M, at + ZEBRA_HALF_M);
@@ -573,8 +583,8 @@ export function planRoads(
     if (cuts.length > 0) setLine(plan, splitLineAt(plan.line, cuts));
     for (let i = 0; i < plan.marked.length; i += 1) {
       const mid = (plan.cum[i] + plan.cum[i + 1]) / 2;
-      if (gaps.some(([a, b]) => mid > a && mid < b)) plan.marked[i] = MARK_NONE;
-      else if (zebras.some((at) => Math.abs(mid - at) < ZEBRA_HALF_M)) plan.marked[i] = MARK_ZEBRA;
+      if (zebras.some((at) => Math.abs(mid - at) < ZEBRA_HALF_M)) plan.marked[i] = MARK_ZEBRA;
+      else if (gaps.some(([a, b]) => mid > a && mid < b)) plan.marked[i] = MARK_NONE;
       if (mid > from && mid < to) plan.hidden[i] = 1;
     }
     setBounds(plan);

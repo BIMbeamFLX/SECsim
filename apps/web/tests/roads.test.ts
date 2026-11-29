@@ -335,6 +335,18 @@ describe('road plans', () => {
     expect(plans.every((p) => p.prio >= 0 && p.prio <= 7)).toBe(true);
   });
 
+  it('keeps the mapped Bettencourt stripes inside a junction marking gap', () => {
+    for (const id of ['w1429088036', 'ordinary-footway']) {
+      const [main] = planRoads([
+        road('secondary', [[-30, 0], [-4, 0], [0, 0], [30, 0]]),
+        road('footway', [[-4, -4], [-4, 0], [-4, 4]], { id, width_m: 2 }),
+        road('secondary', [[0, 0], [0, 30]], { id: 'side' }),
+      ], () => 1);
+      const feature = segmentFeature(main, pointAt(main.line, main.cum, 26).segment);
+      expect(feature === FEATURE_ZEBRA).toBe(id === 'w1429088036');
+    }
+  });
+
   it('paints a zebra crossing where a footpath meets a road between junctions', () => {
     const plans = planRoads(
       [
