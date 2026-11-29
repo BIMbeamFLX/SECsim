@@ -1398,3 +1398,13 @@ Chrome's active WebGL renderer identified the Intel UHD Graphics (0xA788), using
 The integrated GPU uses the 90th percentile. The mean scene scale is relative to the pixel-budgeted render size, which was 0.822 times the viewport dimensions. This comparison measures a short daytime crossing. It does not establish sustained 60 FPS across Funchal. To repeat the longer ride benchmark on hybrid Windows systems, pass the adapter LUID from the current machine's Chrome GPU page and `--expect-gpu integrated` to `tools/measure_rides.py`.
 
 With the change in the production build, the four 12-second rides all finished inside the mapped roads on their first attempt. Average FPS / p95 interval was 71.6 / 20.6 ms on the daytime promenade, 74.0 / 14.1 ms in the centre, 70.8 / 14.2 ms on Arriaga, and 75.3 / 14.1 ms on the evening promenade. The hardware check rejected a separate run that requested discrete graphics while Chrome was using the Intel UHD.
+
+## Daytime promenade GPU breakdown on Intel UHD
+
+Four 12-second rides at Auto in a 1920 × 1080 viewport covered 150–154 m each. Across successive 25 m sections, 3.3%, 4.8%, 4.0%, 4.5%, 3.4% and 5.0% of intervals exceeded 20 ms. All six sections saw slower frames. Position and render scale were sampled every 200 ms.
+
+Separate timer-query runs measured median GPU time of 8.44 ms for the perspective scene and 1.51 ms for the final screen pass. These timings exclude presentation. In a separate draw-level sample, roads averaged 1.82 ms, buildings 1.72 ms and vegetation 1.42 ms per sampled frame. Asphalt accounted for about 0.86 ms in a follow-up road-material profile. Per-draw queries can affect scheduling, so those figures are for prioritizing work.
+
+Asphalt now evaluates the two paint-weathering noise functions only where a marking covers the pixel. The tyre falloff explicitly squares its signed offset. A paired shader replay at fixed Low, 0.65 scene scale, kept the asphalt geometry, draw order and camera pose identical. Median GPU time for the asphalt draws went from 0.712 to 0.672 ms on the avenue and from 0.727 to 0.662 ms at the [waterfront crossing](avenida-crossing-asphalt.jpg). The direct scene RGB captures with and without the paint branch were pixel-identical at both poses. The two shaders both used explicit squaring for that comparison.
+
+In the production build all four Auto rides completed at the first attempt. Average FPS / p95 frame interval was 71.8 / 20.7 ms on the daytime promenade, 78.5 / 14.0 ms in the centre, 71.8 / 14.1 ms on Arriaga and 73.7 / 14.0 ms on the evening promenade. The material improvement is measurable in isolation; the full daytime run still exhibits missed frames.

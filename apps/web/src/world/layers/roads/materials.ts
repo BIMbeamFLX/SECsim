@@ -172,7 +172,8 @@ if (distance(cameraPosition, vSecPos) >= secFarStart) discard;
     float laneW = 2.0 * secHalf / lanes;
     float k = (secLat + secHalf) / laneW;
     float inLane = (fract(k) - 0.5) * laneW;
-    float wheel = exp(-pow((abs(inLane) - 0.85) / 0.34, 2.0));
+    float wheelOffset = (abs(inLane) - 0.85) / 0.34;
+    float wheel = exp(-wheelOffset * wheelOffset);
     diffuseColor.rgb *= 1.0 - 0.13 * wheel * secNoise2(vec2(secAlong * 0.06, k));
     float dust = smoothstep(secHalf - 0.9, secHalf, abs(secLat));
     dust *= 0.25 + 0.75 * secNoise2(secP * 0.7);
@@ -202,18 +203,20 @@ if (distance(cameraPosition, vSecPos) >= secFarStart) discard;
       }
       paint = max(edge, divider);
     }
-    float grain = secNoise2(secP * 9.0);
-    float worn = mix(0.5, 1.0, secNoise2(secP * 1.7)) * mix(0.75, 1.0, grain);
-    if (zebra) {
-      // Tyres strip flecks of paint along their two paths. Average the flecks at distance.
-      float detail = 1.0 - smoothstep(0.025, 0.09, max(secAa, secAaAlong));
-      float aggregate = dot(diffuseColor.rgb, SEC_LUMA) / max(dot(secMean[secSurface], SEC_LUMA), 0.001);
-      float loss = mix(0.5, clamp(1.0 - aggregate * 0.6 + grain * 0.35, 0.0, 1.0), detail);
-      worn *= 1.0 - 0.6 * wheel * loss;
+    if (paint > 0.0) {
+      float grain = secNoise2(secP * 9.0);
+      float worn = mix(0.5, 1.0, secNoise2(secP * 1.7)) * mix(0.75, 1.0, grain);
+      if (zebra) {
+        // Tyres strip flecks of paint along their two paths. Average the flecks at distance.
+        float detail = 1.0 - smoothstep(0.025, 0.09, max(secAa, secAaAlong));
+        float aggregate = dot(diffuseColor.rgb, SEC_LUMA) / max(dot(secMean[secSurface], SEC_LUMA), 0.001);
+        float loss = mix(0.5, clamp(1.0 - aggregate * 0.6 + grain * 0.35, 0.0, 1.0), detail);
+        worn *= 1.0 - 0.6 * wheel * loss;
+      }
+      secPaint = paint * worn;
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.72, 0.72, 0.68), secPaint);
+      secFlat = secPaint * 0.7;
     }
-    secPaint = paint * worn;
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.72, 0.72, 0.68), secPaint);
-    secFlat = secPaint * 0.7;
   }
   if (secSurface == ${SURFACES.indexOf('calcada')} && secFeature == ${FEATURE_ZEBRA}.0) {
     // A flush stone threshold and a warning strip at either end of the painted crossing.
