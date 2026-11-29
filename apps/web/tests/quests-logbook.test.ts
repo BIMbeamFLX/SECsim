@@ -2,6 +2,7 @@
  * The crew logbook as a model (src/quests/logbook.ts): this week's chain, one stamped line per
  * finished quest and the six weeks. Pure: a log in, rows out.
  */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { MISSIONS } from '../src/missions/rules';
 import { OBJECTIVES } from '../src/objectives/data';
@@ -312,5 +313,16 @@ describe('texts', () => {
       expect(line.length, line).toBeLessThanOrEqual(100);
       expect(line.toLowerCase(), line).not.toMatch(/blockchain|crypto/);
     }
+  });
+});
+
+describe('words at the venue', () => {
+  it('names the Demo Day and the logbook, as the chip and the phone do', () => {
+    expect(LOGBOOK.venuePrompt).toMatch(/^E: .*Demo Day$/);
+    expect(LOGBOOK.back).toMatch(/logbook/);
+    const sources = ['../src/game.ts', '../src/world/expeditions/view.ts'].map((file) =>
+      readFileSync(new URL(file, import.meta.url), 'utf8'),
+    );
+    for (const source of sources) expect(source).not.toMatch(/weekly mission|Back to mission/);
   });
 });

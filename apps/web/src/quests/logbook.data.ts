@@ -27,6 +27,7 @@ export const LOGBOOK = {
   parrotLabel: 'Cheated week',
   /** Stands in for the week 6 title until week 6. */
   hidden: '???',
+  /** The way back from a room or an island scene opened from the phone. */
   back: 'Back to the logbook',
   /** One line per quest and week, and the goal chip of a Demo Day. */
   chip: 'W{n} · {title}',
@@ -36,6 +37,8 @@ export const LOGBOOK = {
    */
   where: '{label} beacon · {key}',
   keys: { taxi: 'P: taxi', use: 'E there', walk: 'walk in' },
+  /** The E prompt at the place of the current Demo Day. */
+  venuePrompt: 'E: start Demo Day',
   /** Under the current Demo Day: how to get to it and start it. */
   demoDay: 'Follow the goal chip. P calls the taxi. E at the spot.',
   /** The world has no place for the current Demo Day. */

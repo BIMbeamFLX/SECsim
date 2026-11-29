@@ -90,6 +90,7 @@ import { createWallet, type WalletDebugApi } from './wallet'; // wallet hook
 import { createMissionProgress, VENUES } from './missions/progress';
 import { createQuests, createQuestStore, type QuestsDebugApi } from './quests';
 import { firstLightHeld, gameOpen } from './quests/gates';
+import { LOGBOOK } from './quests/logbook.data';
 import { BANK_PHOTO, CITY_APPROACHES, hasCityStory } from './world/layers/props/cityStory';
 import { mountWorkshopCohort } from './missions/workshopCohort';
 import { createBayOutings, OUTING_START } from './missions/bayOutings';
@@ -1701,7 +1702,7 @@ export async function createGame(
           (!vehicles.riding ? lifts?.prompt() : null) ??
           vehicleHud.prompt ??
           (entrance ? 'E: enter ' + entrance.name : null) ??
-          (atMission ? 'E: open weekly mission' : null) ??
+          (atMission ? LOGBOOK.venuePrompt : null) ?? // quest hook: Demo Day words
           story.prompt() ??
           (meshHeld ? null : mesh.prompt()), // flow hook
         story.talkHint(npcs.hint()),

@@ -17,6 +17,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { ASSET_BASE } from '../../assets';
 import { addStoryFigure } from '../../npc/storyFigures';
+import { LOGBOOK } from '../../quests/logbook.data';
 import { earlySites } from './early';
 import { batchScenery } from './kit';
 import { skyDome } from './atmosphere';
@@ -109,7 +110,7 @@ export function mountExpedition(host: HTMLElement, week: Week, onExit: () => voi
     actions = element('div');
   const use = element('button'),
     next = element('button', 'Next location'),
-    exit = element('button', 'Back to mission');
+    exit = element('button', LOGBOOK.back);
   root.className = 'exp-visit';
   frame.className = 'exp-frame';
   pad.className = 'exp-pad';
