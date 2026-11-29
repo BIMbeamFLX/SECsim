@@ -893,3 +893,39 @@ Two uninstrumented 12-second Avenida Arriaga rides at native 1080p High on the
 RTX 4080 Laptop covered 155.2 and 154.9 m. They averaged 93.1 and 82.5 FPS,
 with p95 frame intervals of 20.8 and 20.9 ms. Respectively 7.6% and 17.2% of
 intervals exceeded 16.7 ms. These rides still miss the 60 FPS frame budget.
+
+## GPU cost along Avenida Arriaga
+
+On the 12-second, native 1080p High scooter route, WebGL timer queries sampled
+one frame in 21 on the RTX 4080 Laptop. Queries surrounded individual
+`renderer.render` calls. The scene query includes its sun shadow draws and MSAA
+resolve. Orthographic draw submissions distinguish atlas refreshes from reuse.
+These are GPU elapsed times inside the measured calls. CPU simulation, browser
+presentation and work outside the calls are excluded.
+
+| Ride | Distance | Shadow atlas | Samples | Scene GPU median | Scene GPU p95 |
+| --- | ---: | --- | ---: | ---: | ---: |
+| 1 | 155 m | refreshed | 34 | 5.10 ms | 11.45 ms |
+| 1 | 155 m | reused | 33 | 4.16 ms | 6.13 ms |
+| 2 | 157 m | refreshed | 25 | 9.54 ms | 14.18 ms |
+| 2 | 157 m | reused | 15 | 6.71 ms | 9.58 ms |
+
+The half-resolution AO draw took 0.10–0.12 ms at the median, the final grading
+and sharpening draw 0.06–0.08 ms. Each measured bloom intermediate took at most
+0.02 ms at the median. These figures put the main scene ahead of the individual
+post-processing draws as a target for further profiling. The two scene groups
+sample different frames, so their difference also includes changes in the view.
+
+In a separate same-session comparison without GPU queries, the game refreshed
+the same two cascades at two different resolutions. The allocated atlas measured
+8192 × 4096 or 6144 × 3072 pixels as expected.
+
+| Run | Cascade edge | Travel | Average FPS | Frame interval p95 | Intervals over 16.7 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 4096 | 154 m | 129.7 | 13.9 ms | 0.7% |
+| 2 | 3072 | 156 m | 132.3 | 13.9 ms | 0.4% |
+| 3 | 3072 | 157 m | 111.6 | 20.8 ms | 5.8% |
+| 4 | 4096 | 157 m | 118.8 | 14.0 ms | 2.9% |
+
+The lower resolution gave no consistent improvement across the two passes.
+High retains its 4096-pixel cascades.
