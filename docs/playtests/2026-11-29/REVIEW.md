@@ -134,3 +134,11 @@ The moving intro check on Intel UHD Auto played from the spyglass through the sh
 A draw trace of the moving harbour cut showed BitBlitBoi and Shadrach each drawing more than ten thousand triangles, including in the shadow pass. Avatars now have another index-only level for figures under about 20 pixels tall, with hysteresis. It shares the original vertex attributes, rig, texture coordinates and material.
 
 In Chrome the close, middle and distant triangle counts were 30,705 / 12,082 / 2,996 for BitBlitBoi and 30,665 / 10,257 / 2,548 for Shadrach. Both recovered their full counts when selected for close-up. Together the distant models save 16,795 triangles per pass over the middle models. The 1080p Intel UHD Auto intro test crossed from the spyglass through the live ship shot and into the cabin. The ship segment averaged 59.2 FPS with p95 at 20.9 ms, compared with 58.6 FPS and the same p95 in the preceding baseline run.
+
+## Stern-quarter reveal
+
+The approach stays at the scripted 17:30. The live cut now tracks from the seaward stern quarter, where the orange paint on the square sails faces the camera. The reflection falls across the foreground water and the lower viewpoint separates the canvas from the roofs. The timing of the spyglass, dialogue and return to the cabin is unchanged. [Frame from the moving intro shot](stern-reveal.jpg).
+
+In the 1080p Intel UHD Auto run, the spyglass averaged 71.0 FPS and the live ship averaged 59.6 FPS over 245 frames (p95 20.8 ms). The next cabin shot played without page or shader errors.
+
+A second run sampled the scene target on each draw. Auto entered the ship cut at 0.80 scale for 5 frames, spent 35 frames at 0.75, then drew 214 frames at 0.70. The last group averaged 63.1 FPS (p95 16.8 ms). The higher scale carried over from the preceding sky shot.
