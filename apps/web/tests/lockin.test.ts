@@ -658,6 +658,15 @@ describe('lock-in help from the state', () => {
     expect(unstamped.state.clip).toBe('d');
   });
 
+  it('never credits the player for what BitBlitBoi did himself (newcomer check 2)', () => {
+    const own = [
+      ...PUZZLES.map((p) => HELP[p].bitblitboi.text),
+      HELP.key.bitStamp.text,
+      HELP.key.bitPush.text,
+    ];
+    for (const text of own) expect(text).not.toMatch(/you pressed|yours|yourself|your box/i);
+  });
+
   it('shows the clanker book whole but alone, and lets the bank brew its own way', () => {
     const clanked = reduce(createRoom(), { type: 'clanker', puzzle: 'ledger' }).state;
     for (let n = 3; n < 6; n += 1) expect(pageOf(clanked, n + 1).prev).toBe(pagePrint(clanked, n));

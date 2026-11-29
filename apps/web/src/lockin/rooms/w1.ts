@@ -258,7 +258,7 @@ export const HELP = {
       bit('A box asks for one key, not a name. Which pattern is yours?'),
       cohort('Press the fob. Open the box with the same four icons.'),
     ],
-    bitblitboi: bit('I traced it to the wire, you pressed. Your box.'),
+    bitblitboi: bit('Traced it to the wire. Pressed it too. Same four icons, box open.'),
     clanker: null,
   },
   key: {
@@ -269,7 +269,7 @@ export const HELP = {
     ],
     bitblitboi: bit('Checked all three, twice. D rings green. Clipped. Stamp it, then the slot.'),
     bitStamp: bit('D is checked. Stamp it with your fob, then the slot.'),
-    bitPush: bit('All yours. I just push it into the slot.'),
+    bitPush: bit('Checked and stamped. I just push it into the slot.'),
     clanker: null,
   },
   ledger: {
