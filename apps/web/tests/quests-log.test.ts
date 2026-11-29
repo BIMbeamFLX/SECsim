@@ -176,6 +176,30 @@ describe('the quest log', () => {
     expect(cheatJumpToWeek(EMPTY_LOG, 1)).toBe(EMPTY_LOG);
   });
 
+  it('works the cursor and the weeks out once per state, and anew for every new state', () => {
+    const state = play(EMPTY_LOG, 10);
+    expect(cursor(state)).toBe(cursor(state));
+    expect(cursor(state)).toMatchObject({ step: 'demo-w2' });
+    expect(weeksDone(state)).toBe(1);
+    const next = finishStep(state, 'demo-w2', 'played');
+    expect(cursor(next)).toMatchObject({ step: 'demo-w3' });
+    expect(weeksDone(next)).toBe(2);
+    expect(venueWeek(next)).toBe(2);
+    // The older state still answers for itself, and an equal copy gets the same answer.
+    expect(cursor(state)).toMatchObject({ step: 'demo-w2' });
+    expect(weeksDone({ ...state })).toBe(1);
+    expect(cursor({ ...state })).toEqual(cursor(state));
+    // Another quest list is never answered from what was kept for the game's own.
+    const short = QUESTS.slice(0, 1);
+    expect(cursor(state, short)).toBeNull();
+    expect(weeksDone(state, short)).toBe(0);
+    expect(cursor(state)).toMatchObject({ step: 'demo-w2' });
+    const done = play(EMPTY_LOG, 99);
+    expect(cursor(done)).toBeNull();
+    expect(cursor(done)).toBeNull();
+    expect(weeksDone(done)).toBe(6);
+  });
+
   it('keeps unknown ids in a stored list and ignores them', () => {
     const stored: QuestState = {
       finished: ['from-a-newer-build', 'ride-to-flat'],

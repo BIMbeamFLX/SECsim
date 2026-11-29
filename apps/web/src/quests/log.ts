@@ -1,8 +1,9 @@
 /**
- * The quest log, pure. The stored state is three lists that only grow; the current goal (the
- * cursor), the week and the weeks done are derived from them and never stored, so they cannot
- * disagree with the log. Every function returns a new state or the same object when nothing
- * changes; none removes an entry (the log has no eraser).
+ * The quest log, pure. The stored state is lists that only grow; the current goal (the cursor),
+ * the week and the weeks done are derived from them and never stored, so they cannot disagree
+ * with the log (they are worked out once per state object: a state is never changed in place).
+ * Every function returns a new state or the same object when nothing changes; none removes an
+ * entry (the log has no eraser).
  */
 import { OBJECTIVES } from '../objectives/data';
 import { QUESTS } from './quests.data';
@@ -55,8 +56,34 @@ function append(
   };
 }
 
+/**
+ * What the game derives from a state under QUESTS, kept per state object: a state never
+ * changes, and the frame loop asks for its cursor and its weeks several times a frame.
+ */
+const DERIVED = new WeakMap<QuestState, { cursor?: Cursor | null; weeksDone?: number }>();
+
+/** The kept derivations of a state, or null for another quest list (tests). */
+function derived(
+  state: QuestState,
+  quests: readonly QuestDef[],
+): { cursor?: Cursor | null; weeksDone?: number } | null {
+  if (quests !== QUESTS) return null;
+  let kept = DERIVED.get(state);
+  if (!kept) DERIVED.set(state, (kept = {}));
+  return kept;
+}
+
 /** The current goal: the first open main quest whose requirements are finished, or null. */
 export function cursor(state: QuestState, quests: readonly QuestDef[] = QUESTS): Cursor | null {
+  const kept = derived(state, quests);
+  if (kept && kept.cursor !== undefined) return kept.cursor;
+  const at = findCursor(state, quests);
+  if (kept) kept.cursor = at;
+  return at;
+}
+
+/** The cursor, worked out from the lists. */
+function findCursor(state: QuestState, quests: readonly QuestDef[]): Cursor | null {
   const met = (id: string): boolean => {
     const required = quests.find((quest) => quest.id === id);
     return required !== undefined && questFinished(state, required);
@@ -71,12 +98,15 @@ export function cursor(state: QuestState, quests: readonly QuestDef[] = QUESTS):
 
 /** Demo Days finished, counted from week 1 without a gap (doors, talks, the city's chapter). */
 export function weeksDone(state: QuestState, quests: readonly QuestDef[] = QUESTS): number {
+  const kept = derived(state, quests);
+  if (kept && kept.weeksDone !== undefined) return kept.weeksDone;
   let done = 0;
   while (done < LAST_WEEK) {
     const demo = quests.find((quest) => isDemoDay(quest) && quest.week === done + 1);
     if (!demo || !questFinished(state, demo)) break;
     done += 1;
   }
+  if (kept) kept.weeksDone = done;
   return done;
 }
 

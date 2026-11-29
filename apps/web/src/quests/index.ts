@@ -194,7 +194,7 @@ export function goalChip(
   where: ChipAt,
   venue: (week: Week) => GroundPoint | null,
 ): GoalChip | null {
-  // The log is read only once the story chain has ended: this runs every frame.
+  // The log is read only once the story chain has ended; its cursor is kept per state (log.ts).
   const at = !where.street && where.objective === STORY.last ? cursor(state) : null;
   let chip = where.routed;
   if (at && isDemoDay(at.quest)) {
