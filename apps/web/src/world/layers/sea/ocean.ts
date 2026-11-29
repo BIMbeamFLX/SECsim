@@ -127,6 +127,8 @@ export interface WaterMaterial {
 export interface WaterLightState {
   elapsed: number;
   sunDirection: Vector3;
+  moonDirection: Vector3;
+  moonlight: number;
   sunColor: Color;
   /** 0 at night, 1 by day. */
   daylight: number;
@@ -185,6 +187,7 @@ uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform vec3 uMoonDir;
 uniform float uDaylight;
+uniform float uMoonlight;
 uniform vec3 uHorizon;
 uniform vec3 uZenith;
 uniform vec3 uShallow;
@@ -293,7 +296,7 @@ void main() {
   colour += uSunColor * glitter * smoothstep(-0.02, 0.06, uSunDir.y);
   float moonHit = max(dot(R, uMoonDir), 0.0);
   colour += vec3(0.55, 0.62, 0.75) * (pow(moonHit, 160.0) * 1.6 + pow(moonHit, 20.0) * 0.03)
-    * (1.0 - uDaylight);
+    * uMoonlight;
 
   float alpha = 1.0;
   #ifdef SEC_OCEAN
@@ -358,7 +361,8 @@ export function createWaterMaterial(options: WaterMaterialOptions): WaterMateria
       uTime: { value: 0 },
       uSunDir: { value: new Vector3(0, 1, 0) },
       uSunColor: { value: new Color(1, 1, 1) },
-      uMoonDir: { value: new Vector3(0.3, 0.6, 0.74).normalize() },
+      uMoonDir: { value: new Vector3(0, -1, 0) },
+      uMoonlight: { value: 0 },
       uDaylight: { value: 1 },
       uHorizon: { value: new Color(0.5, 0.65, 0.8) },
       uZenith: { value: ZENITH_DAY.clone() },
@@ -408,7 +412,6 @@ export function createWaterMaterial(options: WaterMaterialOptions): WaterMateria
     polygonOffsetUnits: ocean ? 4 : -2,
   });
 
-  const moon = new Vector3();
   let envKey: Texture | null = null;
   return {
     material,
@@ -422,10 +425,8 @@ export function createWaterMaterial(options: WaterMaterialOptions): WaterMateria
       (u.uHorizon.value as Color).copy(state.horizonColor);
       (u.uZenith.value as Color).copy(ZENITH_NIGHT).lerp(ZENITH_DAY, day);
       u.uLight.value = 0.035 + 1.25 * day;
-      moon.set(-state.sunDirection.x, 0, -state.sunDirection.z);
-      if (moon.lengthSq() < 1e-6) moon.set(0.3, 0, 0.9);
-      moon.normalize().multiplyScalar(0.8).setY(0.6).normalize();
-      (u.uMoonDir.value as Vector3).copy(moon);
+      (u.uMoonDir.value as Vector3).copy(state.moonDirection);
+      u.uMoonlight.value = state.moonlight;
 
       const cube = (state.envMap as (Texture & { isCubeTexture?: boolean }) | null)
         ?.isCubeTexture;

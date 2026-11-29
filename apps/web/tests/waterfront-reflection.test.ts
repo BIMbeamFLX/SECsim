@@ -1,4 +1,4 @@
-import { Group, Scene, Texture } from 'three';
+import { Color, Group, Scene, Texture, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createWaterMaterial } from '../src/world/layers/sea/ocean';
 import { REFLECTION_RANGE_M, trackWaterfront } from '../src/world/layers/sea/waterfront';
@@ -13,6 +13,22 @@ function fixture() {
 }
 
 describe('waterfront reflections', () => {
+  it('follows the sky moon direction and clears moonlight at moonset', () => {
+    const water = createWaterMaterial({ mode: 'ocean', normalMap: new Texture() });
+    const light = {
+      elapsed: 0, sunDirection: new Vector3(0, -1, 0), sunColor: new Color(), daylight: 0,
+      moonDirection: new Vector3(-0.8, 0.6, 0), moonlight: 0.4,
+      horizonColor: new Color(), envMap: null,
+    };
+    water.update(light);
+    expect(water.material.uniforms.uMoonDir.value).toEqual(light.moonDirection);
+    expect(water.material.uniforms.uMoonlight.value).toBe(0.4);
+    light.moonDirection.set(-0.8, -0.6, 0);
+    light.moonlight = 0;
+    water.update(light);
+    expect(water.material.uniforms.uMoonlight.value).toBe(0);
+  });
+
   it('uses only sky when the atlas or real waterfront mesh is absent', () => {
     const plain = createWaterMaterial({ mode: 'ocean', normalMap: new Texture() }).material;
     expect(plain.defines.SEC_WATERFRONT).toBeUndefined();

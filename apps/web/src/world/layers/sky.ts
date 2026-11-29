@@ -155,7 +155,6 @@ export function createSkyLayer(date: Partial<SkyDate> = {}): Layer {
   const keyDirection = new Vector3(0, 1, 0);
   const keyColor = new Color();
   const moonColor = new Color();
-  const moonDirection = new Vector3();
   const lastEnvKey = new Vector3();
   const forward = new Vector3();
   const toCamera = new Vector3();
@@ -222,10 +221,12 @@ export function createSkyLayer(date: Partial<SkyDate> = {}): Layer {
     const deepNight = MathUtils.smoothstep(-sunElevation, 0.06, 0.24);
 
     const moon = moonState(ctx.time.hours, skyDate);
+    const moonDirection = ctx.env.moonDirection;
     moonDirection.set(moon.direction.x, moon.direction.y, moon.direction.z).normalize();
     const moonUp = MathUtils.smoothstep(moonDirection.y, -0.02, 0.12);
     const moonLow = 1 - MathUtils.smoothstep(moonDirection.y, 0.0, 0.3);
-    const moonStrength = MOON_IRRADIANCE * moon.illumination * moonUp;
+    ctx.env.moonVisibility = moon.illumination * moonUp;
+    const moonStrength = MOON_IRRADIANCE * ctx.env.moonVisibility;
     moonColor.setRGB(MOON_TINT[0] + 0.3 * moonLow, MOON_TINT[1], MOON_TINT[2] - 0.3 * moonLow);
 
     let keyIntensity = sunLightIntensity;
@@ -432,6 +433,7 @@ export function createSkyLayer(date: Partial<SkyDate> = {}): Layer {
         if (ctx.scene.fog === fog) ctx.scene.fog = null;
         ctx.scene.environment = null;
         ctx.env.envMap = null;
+        ctx.env.moonVisibility = 0;
         ctx.sun.visible = legacySunVisible;
         ctx.renderer.toneMappingExposure = baseExposure;
         if (toneMappingBefore !== null) ctx.renderer.toneMapping = toneMappingBefore;

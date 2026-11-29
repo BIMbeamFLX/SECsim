@@ -453,6 +453,8 @@ export async function createGame(
     rng: (seedName) => createRng(`${CONFIG.world.seed}:${seedName}`),
     env: {
       sunDirection: new Vector3(0, 1, 0),
+      moonDirection: new Vector3(0, -1, 0),
+      moonVisibility: 0,
       daylight: 1,
       sunColor: new Color(0xffffff),
       horizonColor: new Color(0xb9cfe3),

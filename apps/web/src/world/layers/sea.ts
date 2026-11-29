@@ -82,6 +82,8 @@ export function oceanSectorsInView(
 export function waterLightState(ctx: WorldContext, out: WaterLightState): WaterLightState {
   out.elapsed = ctx.time.elapsed;
   out.sunDirection.copy(ctx.env.sunDirection);
+  out.moonDirection = ctx.env.moonDirection;
+  out.moonlight = ctx.env.moonVisibility * (1 - ctx.env.daylight);
   out.daylight = ctx.env.daylight;
   out.sunColor.copy(ctx.sun.color);
   const fog = ctx.scene.fog;
@@ -152,6 +154,8 @@ export function createSeaLayer(): Layer {
       light = waterLightState(ctx, {
         elapsed: 0,
         sunDirection: ctx.env.sunDirection.clone(),
+        moonDirection: ctx.env.moonDirection,
+        moonlight: 0,
         sunColor: new Color(),
         daylight: 1,
         horizonColor: new Color(),

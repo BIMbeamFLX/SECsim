@@ -1547,3 +1547,11 @@ On Intel UHD, five camera positions and wave phases per approach were rendered a
 The filtered foam now runs only at depths between −0.12 and 0.73 metres. Its wash reaches at most 0.72 m and the lip fades completely by 0.56 × reach + 0.16 m. Below the lower bound its coverage is already zero.
 
 In Chrome on Intel UHD at fixed Low scale 0.65, all 15 paired RGB captures matched exactly across the deck, beach and baths approaches at five successive wave phases. Alternating the original and bounded shaders in five-frame blocks yielded 126 original and 130 revised ocean draw samples per pose. Median time fell from 0.311 to 0.257 ms at the baths and from 0.381 to 0.378 ms off São Tiago. These timings cover the ocean draw alone.
+
+### Moonlight on the Atlantic
+
+The ocean and inland water now use the sky's lunar direction. The lit fraction, horizon fade and daylight determine the strength of their moon glint. Previously the water placed its own moon opposite the sun at a fixed elevation of about 37 degrees.
+
+A production Chrome check sampled the sky and ocean uniforms at every whole hour of the game day. All 24 direction pairs matched, and the ocean's moonlight was zero at every sample with the moon below −0.02 in vertical direction. The [02:00 view from the water](moon-over-water.jpg) shows the reflection aligned with the low moon. The check reported no page or shader errors.
+
+Before the lunar change, two full 40-second deck-height passes on build cb15d62 covered the harbour approach through São Tiago on Intel UHD Auto at a 1920 × 1080 viewport. Across the eight ten-second legs the mean ranged from 65.5 to 70.8 FPS. The second leg recorded the most intervals above 16.7 ms on both passes (33 of 655 and 28 of 707). The longest individual interval was 59.4 ms on the first leg of the repeat.

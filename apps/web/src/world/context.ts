@@ -30,6 +30,10 @@ export interface WorldTime {
 export interface WorldEnv {
   /** Unit vector towards the sun in the local frame; points below the horizon at night. */
   sunDirection: Vector3;
+  /** Unit vector towards the moon, supplied by the sky. */
+  moonDirection: Vector3;
+  /** Illuminated fraction attenuated by the horizon, 0..1. */
+  moonVisibility: number;
   /** 0 at night, 1 in full daylight. */
   daylight: number;
   /** Colour of the direct sun light. */
