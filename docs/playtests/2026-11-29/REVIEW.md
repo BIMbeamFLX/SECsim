@@ -1276,3 +1276,9 @@ On the RTX 4080 Laptop GPU, Chrome D3D11, High, 3787 × 1921 viewport, fixed sce
 | Promenade at 19:00 | 122.5 | 1,549 | 129.0 | 8.3 | 9.1 |
 
 [Endpoint screenshots in table order](ultrawide-scooter-90.jpg). The evening ride ended almost stationary. The benchmark now reports the number of intervals above budget and the scooter coordinates observed at the end of the longest interval. Endpoint screenshots and frame timing cannot rule out a transient visual cut earlier in a ride.
+
+## Wide-orbit promenade braking and dismount sequence
+
+On the production build, a mounted scooter accelerated west on the promenade for 6.1 seconds. The test set a 30 m orbit before departure and pressed E while moving. The game braked and switched to walking. The camera retained its normal controls throughout the handover. The viewport was 3787 × 1921 on High at 90 percent scene scale.
+
+The browser screencast delivered 127 images. The [twelve selected views](promenade-dismount-sequence.jpg) are labelled in seconds relative to the first walking frame. The carriageway stays visible in the strip. The main camera's near plane measured 0.30 m across 504 sampled renders. Its largest displacement between consecutive samples was 0.129 m. The dismount occurred near camera coordinates (470, 9.65, 1132). No shader or page error was reported. This covers one approach and heading; the exact street and orbit from the original report are still unknown. Capture overhead makes this sequence unsuitable for measuring frame rate.
