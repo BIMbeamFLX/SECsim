@@ -324,7 +324,8 @@ export const BEATS: readonly BeatDef[] = [
     id: 'won',
     endS: 9.9,
     steps: [
-      { atS: 0, look: 'pablo', action: 'taxi-paid' },
+      // No taxi toast here: the first ride already unlocked it ("Sats only").
+      { atS: 0, look: 'pablo' },
       {
         atS: 0.4,
         speaker: 'PABLO',
@@ -443,9 +444,5 @@ export const ITEMS: Readonly<Record<string, { title: string; note: string }>> = 
   key: {
     title: 'New item: flat key',
     note: "Orange fob. Self-custody starts at home. There is no 'forgot key' button.",
-  },
-  'taxi-paid': {
-    title: 'Unlocked: taxi',
-    note: 'P calls one, anywhere you have been. The cohort pays. In theory.',
   },
 };

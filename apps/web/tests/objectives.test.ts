@@ -626,7 +626,8 @@ describe('story director', () => {
     expect(said.some((text) => text.includes('Mapsky'))).toBe(true);
     for (const text of said) expect(text).not.toMatch(/grill|taxi|home|food/i);
     run(story, won.endS + 0.2, { x: 174, z: 736, speed: 0, riding: false });
-    expect(world.log).toContain('toast Unlocked: taxi');
+    // The first ride already unlocked the taxi ("Sats only"): no second toast here.
+    expect(world.log).not.toContain('toast Unlocked: taxi');
     expect(story.state().objective).toBe('hear-pitch');
     expect(world.beacon).toBe('Mapsky');
     expect(story.objective()?.x).toBe(161.5);
