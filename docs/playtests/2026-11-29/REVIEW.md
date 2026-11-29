@@ -1145,3 +1145,16 @@ A 127.2 m High 1080p promenade run with the change averaged 142.7 FPS with a 7.1
 In the close-up used for the entrance benchmark, six cut stones on each jamb now expose narrow recessed joints. A projecting cap casts a fine shadow below the lintel. A brass lever sits on the moving leaf. The front camera submitted seven meshes and 312 triangles, compared with seven and 144 on the previous build. Chrome reported no page or shader errors. [Matched close-ups, earlier on the left](flat-basalt-entrance.jpg).
 
 The 129.3 m promenade ride averaged 142.0 FPS at 1920 × 1080 High, with a 7.1 ms p95 frame interval.
+
+## Hatchback front detail and native wide-screen scooter runs
+
+The front-on view of the hatch on Avenida do Mar showed an empty band between its headlamps. Its closest vehicle mesh now has a folded grille and two slim louvres following the packed bumper surface. Ray samples across the grille measured 2.3–3.8 mm of clearance to the source body. The three levels went from 1854 / 300 / 20 triangles to 1878 / 300 / 20, in the original traffic batch. [Matched views of the parked hatch, earlier on the left](hatch-front.jpg).
+
+Chrome, RTX 4080 Laptop GPU (D3D11), native 3787 × 1921, High, pixel ratio and scene scale 1. Each session ran four twelve-second routes. The first and second values below are the baseline and revised builds. Traffic and travel distance vary between sessions. Frame intervals include browser scheduling.
+
+| Route | Mean FPS, before / after | p95 ms, before / after | Final p99 ms | Final travel, m | Minimum sampled carriageway clearance, m |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| promenade | 120.1 / 127.3 | 13.9 / 13.9 | 14.0 | 131.6 | 1.76 |
+| centre | 133.6 / 140.3 | 13.9 / 7.1 | 13.9 | 145.2 | 1.85 |
+| arriaga | 119.3 / 132.7 | 13.9 / 13.9 | 14.0 | 157.3 | 1.22 |
+| evening | 139.0 / 119.8 | 7.1 / 13.9 | 14.0 | 142.0 | 1.76 |

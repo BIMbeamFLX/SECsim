@@ -209,6 +209,19 @@ export function dressVehicleRear(body: BufferGeometry, name: string): BufferGeom
     const hatch = name === 'car_hatch';
     const sill = hatch ? .951 : .815;
     plate(hatch ? .381 : .331, hatch ? 1.971 : 2.233);
+    if (hatch) {
+      // The bumper folds back beneath each headlamp, 31 cm from the centre.
+      const grille = (h: number, x: number) => 1.994 - (h - .512) * .366
+        - Math.abs(x) * .036 - Math.max(0, Math.abs(x) - .31) * .205;
+      for (const [left, right] of [[-.41, -.31], [-.31, 0], [0, .31], [.31, .41]]) {
+        const low = (x: number) => Math.abs(x) > .31 ? .534 : .512;
+        quad([[left, low(left)], [right, low(right)], [right, .595], [left, .595]],
+          grille, 0x242a2d);
+        for (const h of [.542, .569]) {
+          panel(left, h, right, h + .007, (y, x) => grille(y, x) + .002, 0x657177);
+        }
+      }
+    }
     const crease = hatch ? .40 : .47;
     const glass = (h: number, x: number) =>
       (hatch ? .94 : .928) - (h - sill) * 1.575 - Math.abs(x) * .015 -
