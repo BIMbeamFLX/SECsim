@@ -175,18 +175,23 @@ export function createCharacterAvatar(options: CharacterAvatarOptions): Characte
   let failed = false;
   let disposed = false;
   /** Meshes with a simplified level, shown while the figure is small on screen. */
-  const details: { mesh: Mesh; full: BufferGeometry; simple: BufferGeometry }[] = [];
+  const details: { mesh: Mesh; full: BufferGeometry; simple: BufferGeometry; distant?: BufferGeometry }[] = [];
   let simple = false;
-  const showSimple = (next: boolean): void => {
-    if (next === simple) return;
-    simple = next;
-    for (const detail of details) detail.mesh.geometry = next ? detail.simple : detail.full;
-  };
+  let distant = false;
   const lod = cullLod(root);
   if (lod) {
     lod.sizeM = options.heightM ?? CONFIG.player.heightM;
-    lod.onScreenSize = (px) =>
-      showSimple(isSimpleShown(px, AVATAR.simple.belowPx[currentDetailTier()], simple));
+    lod.onScreenSize = (px) => {
+      const nextSimple = isSimpleShown(px, AVATAR.simple.belowPx[currentDetailTier()], simple);
+      const nextDistant = isSimpleShown(px, AVATAR.distant.belowPx, distant);
+      if (nextSimple === simple && nextDistant === distant) return;
+      simple = nextSimple;
+      distant = nextDistant;
+      for (const detail of details) {
+        if (distant && detail.distant) detail.mesh.geometry = detail.distant;
+        else detail.mesh.geometry = simple ? detail.simple : detail.full;
+      }
+    };
   }
   /** Reduce the heavy meshes of the loaded figure in the background. */
   const addSimpleLevels = (figure: Object3D): void => {
@@ -196,17 +201,26 @@ export function createCharacterAvatar(options: CharacterAvatarOptions): Characte
       const full = mesh.geometry;
       if (triangleCount(full) < AVATAR.simple.minTriangles) return;
       void simplifyGeometry(full, AVATAR.simple).then(
-        (reduced) => {
+        async (reduced) => {
           if (!reduced) return;
           if (disposed || mesh.geometry !== full) {
             reduced.dispose();
             return;
           }
-          details.push({ mesh, full, simple: reduced });
+          const detail: (typeof details)[number] = { mesh, full, simple: reduced };
+          details.push(detail);
           if (simple) mesh.geometry = reduced;
+          if (triangleCount(reduced) < AVATAR.simple.minTriangles) return;
+          const far = await simplifyGeometry(reduced, AVATAR.distant);
+          if (!far) return;
+          if (disposed) {
+            far.dispose();
+            return;
+          }
+          detail.distant = far;
+          if (distant) mesh.geometry = far;
         },
-        () => undefined,
-      );
+      ).catch(() => undefined);
     });
   };
 
@@ -298,6 +312,7 @@ export function createCharacterAvatar(options: CharacterAvatarOptions): Characte
       for (const detail of details) {
         detail.mesh.geometry = detail.full;
         detail.simple.dispose();
+        detail.distant?.dispose();
       }
       details.length = 0;
       model?.dispose();

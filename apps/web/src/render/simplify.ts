@@ -12,7 +12,7 @@ export interface SimplifyOptions {
   ratio: number;
   /** Largest deviation allowed, as a share of the extent of the mesh. */
   error: number;
-  /** Allow collapses across attribute seams for small, rigid distant props. */
+  /** Allow collapses across attribute seams when the object covers few pixels. */
   permissive?: boolean;
 }
 

@@ -128,3 +128,9 @@ At the fixed 1080p harbour camera and 0.6 scene scale on Intel UHD, two three-se
 On RTX High at the same scale, the probe counted 1,029 blits carrying depth, as required by the ambient occlusion pass. Both tiers ran without page or shader errors. A separate Intel trial disabling MSAA altogether reached 65.7–65.9 FPS at 0.6, but the diagonal ropes broke into steps. The game retains edge smoothing.
 
 The moving intro check on Intel UHD Auto played from the spyglass through the ship and into the next shot. The live ship portion still averaged 58.0 FPS across 238 frames (p95 20.9 ms).
+
+## Distant cast in the ship reveal
+
+A draw trace of the moving harbour cut showed BitBlitBoi and Shadrach each drawing more than ten thousand triangles, including in the shadow pass. Avatars now have another index-only level for figures under about 20 pixels tall, with hysteresis. It shares the original vertex attributes, rig, texture coordinates and material.
+
+In Chrome the close, middle and distant triangle counts were 30,705 / 12,082 / 2,996 for BitBlitBoi and 30,665 / 10,257 / 2,548 for Shadrach. Both recovered their full counts when selected for close-up. Together the distant models save 16,795 triangles per pass over the middle models. The 1080p Intel UHD Auto intro test crossed from the spyglass through the live ship shot and into the cabin. The ship segment averaged 59.2 FPS with p95 at 20.9 ms, compared with 58.6 FPS and the same p95 in the preceding baseline run.
