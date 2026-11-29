@@ -946,3 +946,26 @@ Chrome, RTX 4080 Laptop, High, 1920 × 1080 at render scale 1. The second pass r
 | arriaga | 2 | 157.3 | 130.7 | 13.9 | 14.2 | 1.0% | 1.22 |
 | centre | 2 | 119.8 | 126.1 | 13.9 | 14.1 | 0.7% | 1.85 |
 | promenade | 2 | 129.0 | 132.2 | 13.9 | 14.0 | 0.6% | 1.76 |
+
+## Frame pacing after the Santa Luzia bank updates
+
+Production build at `b6a59fe`, Chrome, 1920 × 1080, RTX 4080 Laptop. Each row covers twelve seconds of riding. High ran the four routes in both orders at native resolution. Auto ran in a fresh browser session. Its tier and render scale in the table are the values at the finish. All twelve accepted rides passed the carriageway check. The evening Auto run used the second attempt.
+
+| Route | Quality at finish | Distance (m) | Mean FPS | p95 (ms) | Frames over 16.7 ms | Median GPU clock (MHz) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Promenade | High | 160 | 47.9 | 27.9 | 77.8% | 2085 |
+| Centre | High | 152 | 65.2 | 20.9 | 20.8% | 2670 |
+| Arriaga | High | 158 | 59.1 | 21.0 | 41.0% | 2670 |
+| Evening promenade | High | 152 | 56.4 | 27.7 | 46.1% | 1470 |
+| Evening promenade, return pass | High | 153 | 59.4 | 21.0 | 42.8% | 2670 |
+| Arriaga, return pass | High | 154 | 62.1 | 20.9 | 32.2% | 1860 |
+| Centre, return pass | High | 156 | 70.0 | 20.9 | 12.1% | 1665 |
+| Promenade, return pass | High | 145 | 54.5 | 21.1 | 58.3% | 2670 |
+| Promenade | Auto, Medium at 95% | 145 | 65.2 | 20.9 | 22.2% | 2430 |
+| Centre | Auto, Medium at 100% | 153 | 72.2 | 20.8 | 6.2% | 2145 |
+| Arriaga | Auto, Medium at 85% | 158 | 50.0 | 27.8 | 73.4% | 1688 |
+| Evening promenade | Auto, Low at 100% | 133 | 96.2 | 14.0 | 0.7% | 2670 |
+
+Only the evening Auto ride met the 16.7 ms budget at p95. Median GPU utilization was 28–43% across the measured windows. At the same median clock of 2670 MHz, the High rides still varied from 54.5 to 65.2 FPS. Clock speed alone does not explain the route differences. The runs include traffic and streaming and do not isolate the basalt batching change.
+
+The JSON ride report exposes `startEpochMs` and `endEpochMs` for the first and last measured animation frames. Matching the 500 ms GPU samples to these timestamps excludes loading, warm-up and screenshot capture. Each accepted ride contained 23 or 24 GPU samples.

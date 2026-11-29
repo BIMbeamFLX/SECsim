@@ -77,7 +77,8 @@ SAMPLE = """async (trackRoad) => {
   }
   const end = game.scooter.getState(), scene = game.getState();
   if (trackRoad) trace.push([end.x, end.z]);
-  return {times, trace, endSpeedMps: end.speed,
+  return {times, trace, startEpochMs: performance.timeOrigin + since,
+          endEpochMs: performance.timeOrigin + previous, endSpeedMps: end.speed,
           travelM: Math.hypot(start.x - end.x, start.z - end.z),
           drawCalls: scene.drawCalls, triangles: scene.triangles, render: scene.render};
 }"""
