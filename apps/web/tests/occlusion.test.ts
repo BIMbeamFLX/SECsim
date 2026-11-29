@@ -15,10 +15,9 @@ import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/config';
 import type { PhysicsWorld } from '../src/physics/world';
 import { createCameraRig, softOccluderRoots } from '../src/player/camera';
-import { createSoftOccluderProbe, nearPlaneFor, segmentNear } from '../src/player/occlusion';
+import { createSoftOccluderProbe, segmentNear } from '../src/player/occlusion';
 import { makeGrid } from './helpers';
 
-const CLIP = { nearM: 0.3, keepM: 1.4, marginM: 0.5 };
 const PROBE = { radiusM: 0.6, maxTriangles: 20000, maxSizeM: 60 };
 const material = new MeshBasicMaterial({ side: DoubleSide });
 
@@ -36,19 +35,6 @@ function root(name: string, ...children: Mesh[]): Group {
   group.updateMatrixWorld(true);
   return group;
 }
-
-describe('nearPlaneFor', () => {
-  it('keeps the normal near plane without an occluder', () => {
-    expect(nearPlaneFor(7, null, CLIP)).toBe(0.3);
-  });
-  it('clips up to the occluder plus margin', () => {
-    expect(nearPlaneFor(7, 4, CLIP)).toBeCloseTo(3.5);
-  });
-  it('never cuts into the space in front of the target', () => {
-    expect(nearPlaneFor(7, 0, CLIP)).toBeCloseTo(5.6);
-    expect(nearPlaneFor(1, 0, CLIP)).toBe(0.3);
-  });
-});
 
 describe('segmentNear', () => {
   const origin = new Vector3(0, 0, 0);
@@ -131,7 +117,7 @@ describe('camera rig with soft occluders', () => {
     expect(softOccluderRoots(scene).map((child) => child.name)).toEqual(['vegetation', 'props']);
   });
 
-  it('moves the near plane past foliage behind the player', () => {
+  it('pulls in before foliage while preserving the foreground projection', () => {
     const scene = new Scene();
     const camera = rigWith(scene);
     expect(camera.near).toBe(CONFIG.camera.nearM);
@@ -139,8 +125,28 @@ describe('camera rig with soft occluders', () => {
     scene.add(root('vegetation', box(2, 0, 2.5, 4)));
     const clipped = rigWith(scene);
     const distance = clipped.position.distanceTo(new Vector3(0, CONFIG.camera.targetHeightM, 0));
-    expect(clipped.near).toBeGreaterThan(distance - 4);
-    expect(clipped.near).toBeLessThanOrEqual(distance - CONFIG.camera.softKeepM + 1e-6);
+    expect(clipped.near).toBe(CONFIG.camera.nearM);
+    expect(distance).toBeLessThan(3.5);
+    expect(distance).toBeGreaterThanOrEqual(CONFIG.camera.softKeepM - 1e-6);
+  });
+
+  it('recovers the wide orbit after riding past a tree', () => {
+    const scene = new Scene();
+    const tree = root('vegetation', box(2, 0, 2.5, 4));
+    scene.add(tree);
+    const camera = new PerspectiveCamera(50, 2, CONFIG.camera.nearM, CONFIG.camera.farM);
+    const rig = createCameraRig(camera, physics, grid, exclude, scene);
+    rig.setView({ distance: 30 });
+    rig.update(0, feet);
+    const target = new Vector3(0, CONFIG.camera.targetHeightM, 0);
+    expect(camera.position.distanceTo(target)).toBeLessThan(4);
+    scene.remove(tree);
+    rig.update(0.11, feet);
+    expect(camera.position.distanceTo(target)).toBeGreaterThan(4);
+    expect(camera.position.distanceTo(target)).toBeLessThan(30);
+    for (let i = 0; i < 180; i++) rig.update(1 / 60, feet);
+    expect(camera.position.distanceTo(target)).toBeCloseTo(30);
+    expect(camera.near).toBe(CONFIG.camera.nearM);
   });
 
   it('leaves the near plane alone for meshes outside the soft roots', () => {

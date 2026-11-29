@@ -1,6 +1,6 @@
 /**
- * Soft occluders: foliage, hulls and props that have no physics collider. The camera does not
- * pull in for them; instead its near plane moves forward and clips them away.
+ * Soft occluders: foliage, hulls and props that have no physics collider. The orbit uses their first hit
+ * to keep the camera on the player side of the obstruction.
  */
 import {
   type Box3,
@@ -24,27 +24,6 @@ export interface SoftProbeSettings {
   maxTriangles: number;
   /** Occluders with a larger bounding diameter are ignored (merged batches, impostors), metres. */
   maxSizeM: number;
-}
-
-/** Near-plane limits for clipping soft occluders. */
-export interface NearClipSettings {
-  /** Normal near plane, metres. */
-  nearM: number;
-  /** Space in front of the target the clip never cuts into, metres. */
-  keepM: number;
-  /** Extra depth clipped beyond the occluder's entry point, metres. */
-  marginM: number;
-}
-
-/**
- * Near plane for a camera at distance from its target, given the distance from the target at
- * which the nearest soft occluder starts (null: none). Clips the occluder, keeps the target.
- */
-export function nearPlaneFor(distance: number, hit: number | null, cfg: NearClipSettings): number {
-  if (hit === null) return cfg.nearM;
-  const wanted = distance - hit + cfg.marginM;
-  const limit = Math.max(cfg.nearM, distance - cfg.keepM);
-  return Math.min(Math.max(wanted, cfg.nearM), limit);
 }
 
 /** Whether a segment from origin along unit dir for length passes within reach of a point. */

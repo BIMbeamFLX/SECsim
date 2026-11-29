@@ -108,7 +108,7 @@ export const CONFIG = {
     clearanceM: 0.35,
     /** Rate at which the camera eases back out after an obstruction, 1/s. */
     easeOutRate: 4,
-    /** Scene roots without colliders the camera clips away instead of pulling in for. */
+    /** Scene roots without colliders that can shorten the camera orbit. */
     softOccluderRoots: ['vegetation', 'harbour', 'props', 'crowd', 'traffic'],
     /** Spread of the occlusion probe rays around the camera position, metres. */
     softProbeRadiusM: 0.6,
@@ -118,9 +118,9 @@ export const CONFIG = {
     softMaxTriangles: 20000,
     /** Occluders wider than this are ignored (merged batches, impostors), metres. */
     softMaxSizeM: 80,
-    /** Depth in front of the look-at point the near-plane clip never cuts into, metres. */
+    /** Minimum orbit distance when foliage crowds the player, metres. */
     softKeepM: 1.4,
-    /** Extra depth clipped beyond the point where an occluder starts, metres. */
+    /** Camera clearance before a soft occluder, metres. */
     softMarginM: 0.5,
   },
   render: {
