@@ -90,7 +90,7 @@ export function controlGroups(): ControlGroup[] {
       icon: 'everywhere',
       hints: [
         { keys: [UI_KEYS.menuLabel], label: 'Take out or put away the phone' },
-        { keys: ['M'], label: 'Open or close the wepeace map in the world' },
+        { keys: ['M'], label: 'Open or close the map in the world' },
         { keys: [UI_KEYS.hintsLabel], label: 'Show or hide the key hints' },
         { keys: [UI_KEYS.creditsLabel], label: 'Credits and data sources' },
         { keys: [UI_KEYS.skipHourLabel], label: 'Hyperfocus: skip one hour' },

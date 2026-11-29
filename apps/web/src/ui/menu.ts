@@ -39,7 +39,7 @@ export type MenuAction =
   | { type: 'credits' };
 
 export const MENU_TABS: readonly { id: PhoneAppId; label: string }[] = [
-  { id: 'map', label: 'wepeace Map' },
+  { id: 'map', label: 'Map' },
   { id: 'missions', label: 'Logbook' },
   { id: 'controls', label: 'Controls' },
   { id: 'games', label: 'Games' },
