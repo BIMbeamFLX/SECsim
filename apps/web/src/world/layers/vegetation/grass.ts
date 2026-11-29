@@ -201,18 +201,31 @@ export function tuftsAround(
   builtUp?: (x: number, z: number) => number,
   verge?: (x: number, z: number) => number,
 ): Tuft[] {
-  const out: Tuft[] = [];
+  return createTuftSampler(grid, occupancy, spacing, seed, withFerns, builtUp, verge)(
+    cx, cz, radius, limit,
+  );
+}
+
+/** Cache short rows of the fixed lattice while they overlap the moving field. */
+function createTuftSampler(
+  grid: HeightGrid,
+  occupancy: Occupancy,
+  spacing: number,
+  seed: number,
+  withFerns: boolean,
+  builtUp?: (x: number, z: number) => number,
+  verge?: (x: number, z: number) => number,
+) {
   const channels = channelFootprint(grid.channelCuts);
-  const i0 = Math.floor((cx - radius) / spacing);
-  const i1 = Math.ceil((cx + radius) / spacing);
-  const j0 = Math.floor((cz - radius) / spacing);
-  const j1 = Math.ceil((cz + radius) / spacing);
-  for (let j = j0; j <= j1 && out.length < limit; j += 1) {
-    for (let i = i0; i <= i1 && out.length < limit; i += 1) {
+  const spanSize = 32;
+  let previous = new Map<string, Tuft[]>();
+
+  function plantRow(first: number, j: number): Tuft[] {
+    const out: Tuft[] = [];
+    for (let i = first; i < first + spanSize; i += 1) {
       const h = hash2i(i, j, seed);
       const x = (i + (h & 1023) / 1023) * spacing;
       const z = (j + ((h >>> 10) & 1023) / 1023) * spacing;
-      if (Math.hypot(x - cx, z - cz) > radius) continue;
       // Outside the bay grid heights clamp to its edge: tufts there float in the sky as strips.
       if (!isInside(grid, x, z)) continue;
       const cover = landcoverAt(grid, x, z);
@@ -282,8 +295,32 @@ export function tuftsAround(
         });
       }
     }
+    return out;
   }
-  return out;
+
+  return (cx: number, cz: number, radius: number, limit: number): Tuft[] => {
+    const out: Tuft[] = [];
+    const current = new Map<string, Tuft[]>();
+    const spanM = spacing * spanSize;
+    const firstCell = Math.floor((cx - radius) / spacing);
+    const first = Math.floor(firstCell / spanSize);
+    const last = Math.floor((cx + radius) / spanM);
+    const lastRow = Math.ceil((cz + radius) / spacing);
+    for (let j = Math.floor((cz - radius) / spacing); j <= lastRow && out.length < limit; j++) {
+      for (let col = first; col <= last && out.length < limit; col++) {
+        const key = `${j}:${col}`;
+        const row = previous.get(key) ?? plantRow(col * spanSize, j);
+        current.set(key, row);
+        for (const tuft of row) {
+          if (Math.hypot(tuft.x - cx, tuft.z - cz) > radius) continue;
+          out.push(tuft);
+          if (out.length >= limit) break;
+        }
+      }
+    }
+    previous = current;
+    return out;
+  };
 }
 
 /** Meshes the ground cover is drawn with. The field owns none of them. */
@@ -376,7 +413,7 @@ export function createTuftField(
     ),
   );
   const pools = [...grass, flower, ...ferns.flat()];
-  const withFerns = ferns.length > 0;
+  const sample = createTuftSampler(grid, occupancy, spacing, seed, ferns.length > 0, builtUp, verge);
   let lastX = Infinity;
   let lastZ = Infinity;
   const field: TuftField = {
@@ -387,20 +424,7 @@ export function createTuftField(
       lastX = x;
       lastZ = z;
       for (const pool of pools) pool.used = 0;
-      const reach = radius + 3;
-      const tufts = tuftsAround(
-        grid,
-        occupancy,
-        x,
-        z,
-        reach,
-        spacing,
-        seed,
-        capacity,
-        withFerns,
-        builtUp,
-        verge,
-      );
+      const tufts = sample(x, z, radius + 3, capacity);
       for (const tuft of tufts) {
         const distance = Math.hypot(tuft.x - x, tuft.z - z);
         let pool: Pool;

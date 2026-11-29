@@ -790,3 +790,30 @@ In the eight-ride production benchmark at native 1080p High on the RTX 4080 Lapt
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | arriaga | 124.4 | 13.9 | 0.2% | 153.5 m | 1.22 m | 11.7 m/s |
 | arriaga-repeat | 134.3 | 13.8 | 0.1% | 157.3 m | 1.22 m | 16.0 m/s |
+
+## Reusing planted grass rows on the evening promenade
+
+The ground-cover field refreshes after three metres of movement. It now keeps
+the planted tufts in short lattice rows and reuses overlapping rows on the next
+refresh. Rows outside the current neighbourhood drop out of the cache. The
+radius, near/far selection, scanning order and instance limits still apply
+when filling the draw pools.
+
+In a production browser probe, 38 fixed positions spaced roughly 3.5 m apart
+along the promenade at 19:00 yielded 37 moving refreshes. The active instance
+matrix and colour buffer checksums matched the previous build at all 38
+positions. Timing the ground-cover refresh alone gave the following CPU times.
+
+| Build | Median | p95 | Maximum |
+| --- | ---: | ---: | ---: |
+| Replant the field | 2.0 ms | 3.6 ms | 4.7 ms |
+| Reuse overlapping rows | 0.5 ms | 1.3 ms | 1.3 ms |
+
+The vegetation regression test also compares the active buffers after returning
+from outside the map with those obtained by moving directly to the same spot.
+
+Two uninstrumented 12-second evening rides at native 1080p High on the RTX
+4080 Laptop covered 121.1 and 122.2 m. They averaged 125.4 and 125.3 FPS,
+both with a 13.9 ms p95 interval. Respectively 1.5% and 1.7% of intervals
+exceeded 16.7 ms. The fixed-position timings isolate the grass change; the
+rides include traffic and the rest of the renderer.

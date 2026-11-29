@@ -514,6 +514,34 @@ describe('placement on a synthetic slope', () => {
     material.dispose();
   });
 
+  it('reuses planted rows on a short move and reproduces the same field after a teleport', () => {
+    const geometry = buildTuftGeometry(7);
+    const material = new MeshBasicMaterial();
+    let samples = 0;
+    const field = createTuftField(grid, occupancy, {
+      grass: [geometry, geometry], grassMaterial: material,
+      flower: geometry, flowerMaterial: material, ferns: [],
+    }, 30, 1, 3, () => { samples++; return 0; });
+    const snapshot = () => field.object.children.map(child => {
+      const mesh = child as InstancedMesh;
+      return [mesh.instanceMatrix, mesh.instanceColor!].map(attr =>
+        attr.array.slice(0, mesh.count * attr.itemSize));
+    });
+    field.update(0, 20);
+    const coldSamples = samples;
+    expect(coldSamples).toBeGreaterThan(0);
+    samples = 0;
+    field.update(4, 23);
+    expect(samples).toBeLessThan(coldSamples);
+    const warm = snapshot();
+    field.update(2000, 2000);
+    field.update(4, 23);
+    expect(snapshot()).toEqual(warm);
+    field.dispose();
+    geometry.dispose();
+    material.dispose();
+  });
+
   it('clears roots inside diagonal river banks while keeping plants on adjacent land', () => {
     const channelGrid = { ...grid, channelCuts: bankCuts([[-30, -35, -30, -25], [30, 25, 30, 35]]) };
     const trees: [number, number][] = [[15, 15], [15, 25]];
