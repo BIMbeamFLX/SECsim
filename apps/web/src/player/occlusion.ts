@@ -108,7 +108,8 @@ export function createSoftOccluderProbe(
     const bounds = geometry.boundingBox!;
     const positions = geometry.getAttribute('position'), index = geometry.index;
     const scale = 8 / (bounds.max.y - bounds.min.y || 1);
-    const bands = Array.from({ length: 8 }, () => ({ box: new Box3(), indices: [] as number[] }));
+    const centre = bounds.getCenter(new Vector3());
+    const bands = Array.from({ length: 32 }, () => ({ box: new Box3(), indices: [] as number[] }));
     const a = new Vector3(), b = new Vector3(), c = new Vector3();
     const count = index?.count ?? positions.count;
     for (let i = 0; i + 2 < count; i += 3) {
@@ -120,8 +121,13 @@ export function createSoftOccluderProbe(
       c.fromBufferAttribute(positions, ic);
       const lowest = Math.min(a.y, b.y, c.y);
       const band = Math.max(0, Math.min(7, Math.floor((lowest - bounds.min.y) * scale)));
-      bands[band].box.expandByPoint(a).expandByPoint(b).expandByPoint(c);
-      bands[band].indices.push(ia, ib, ic);
+      // Split the canopy horizontally as well. Faces crossing a quadrant boundary are
+      // still enclosed in full by their bucket's box.
+      const east = a.x + b.x + c.x >= 3 * centre.x;
+      const south = a.z + b.z + c.z >= 3 * centre.z;
+      const bucket = bands[4 * band + Number(east) + 2 * Number(south)];
+      bucket.box.expandByPoint(a).expandByPoint(b).expandByPoint(c);
+      bucket.indices.push(ia, ib, ic);
     }
     return bands.filter(band => band.indices.length).map(({ box, indices }) =>
       ({ box, indices: new Uint32Array(indices) }));

@@ -1086,3 +1086,16 @@ Four moving trials with the late draw skip disabled, enabled, enabled and disabl
 The orbit now sweeps the perspective camera's near-plane footprint against fixed colliders. A Rapier regression places a parallel wall beside the orbit, moves the rider, switches to walking distance, and checks the unprojected lower-right corner. The previous centre ray let that corner enter the wall. Another regression places a narrow frond diagonally beside the lens, between the original five foliage rays.
 
 A 155.6 m westbound ride with the orbit set to 30 m averaged 64.2 FPS at native 1920 × 1080 High. The 95th-percentile frame interval was 21 ms. A second 147.8 m ride queried the five-ray and nine-ray foliage probes at the same poses. The diagonal rays reported a closer obstacle in 13 of 111 queries, with no new hit on an otherwise clear query. The two probes averaged 1.64 and 2.32 ms per query respectively in that diagnostic run. The probe runs at most ten times per second. After dismounting, overhanging fronds could still fill the top of a wide shot while the rider and road remained visible. The original screenshot location is unconfirmed.
+
+## Camera query cost beneath palm crowns
+
+Detailed static plant geometry now divides each of its eight height bands into four horizontal quadrants. Each triangle belongs to one bucket whose bounds enclose all three vertices. On a 38 m camera orbit, the browser ran both implementations against the same nine rays and the same scene at every query. It alternated which implementation ran first. Both returned exactly the same nearest distance or miss in all 222 comparisons.
+
+| Route | Distance | Hits / queries | Median before → after | p95 before → after | Total before → after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Promenade | 148.4 m | 65 / 111 | 3.1 → 1.3 ms | 8.14 → 4.42 ms | 357.4 → 177.7 ms |
+| Avenida Arriaga | 157.3 m | 0 / 111 | 0.4 → 0.4 ms | 4.36 → 1.00 ms | 103.8 → 49.8 ms |
+
+The Arriaga queries that missed still had to rule out nearby crowns. These timings cover the camera query only.
+
+A separate production run used the standard 7 m orbit, native 1920 × 1080 High on the RTX 4080 Laptop, and no paired probes. Average FPS / p95 frame time was 68.7 / 20.9 ms on the daytime promenade, 85.9 / 14.7 ms in the centre, 69.7 / 20.8 ms on Arriaga, and 45.9 / 41.7 ms on the evening promenade. All four travelled 141–158 m inside their mapped carriageways on the first attempt. Evening rendering remains below the 60 FPS target in this run.
