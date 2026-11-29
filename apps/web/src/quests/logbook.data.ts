@@ -30,6 +30,12 @@ export const LOGBOOK = {
   back: 'Back to the logbook',
   /** One line per quest and week, and the goal chip of a Demo Day. */
   chip: 'W{n} · {title}',
+  /**
+   * Under a current story step whose line only repeats the title: where (the name plate of its
+   * beacon) and which key. {label} is the plate, {key} one of `keys`.
+   */
+  where: '{label} beacon · {key}',
+  keys: { taxi: 'P: taxi', use: 'E there', walk: 'walk in' },
   /** Under the current Demo Day: how to get to it and start it. */
   demoDay: 'Follow the goal chip. P calls the taxi. E at the spot.',
   /** The world has no place for the current Demo Day. */

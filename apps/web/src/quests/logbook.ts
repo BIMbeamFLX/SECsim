@@ -5,6 +5,7 @@
  * in one list only: open under "This week", then logged. The view is logbook-view.ts.
  */
 import { OBJECTIVES } from '../objectives/data';
+import type { ObjectiveDef } from '../objectives/logic';
 import { byShortcut, cursor, isDemoDay, questFinished, stamp, week, weeksDone } from './log';
 import { LOGBOOK } from './logbook.data';
 import { QUESTS } from './quests.data';
@@ -18,12 +19,31 @@ const STEP_TEXT: ReadonlyMap<string, string> = new Map(
   OBJECTIVES.map((def) => [def.id, def.text]),
 );
 
+/**
+ * Where a story step is and with which key, from its own data: the beacon's name plate, then
+ * the taxi key for a ride, E where the step waits for a press, else walking in ends it.
+ */
+export function whereText(def: ObjectiveDef): string {
+  const { keys } = LOGBOOK;
+  const press = def.reachM === undefined && def.target.kind !== 'none';
+  const key = def.taxi ? keys.taxi : (def.usePrompt ?? (press ? keys.use : keys.walk));
+  return LOGBOOK.where.replace('{label}', () => def.label).replace('{key}', () => key);
+}
+
+/** The where-and-key line of every step the story director runs. */
+const STEP_WHERE: ReadonlyMap<string, string> = new Map(
+  OBJECTIVES.map((def) => [def.id, whereText(def)]),
+);
+
 /** One open main quest of the current week: the current goal, or one still ahead. */
 export interface ChainRow {
   id: string;
   title: string;
   status: 'now' | 'later';
-  /** The current step of the current quest, unless it only repeats the title; else null. */
+  /**
+   * The current step of the current quest; where it only repeats the title, where it is and
+   * with which key instead. Null on rows that are not current and on Demo Days.
+   */
   text: string | null;
   /** On the current Demo Day: how to get there, or that the world has no place for it. */
   note: string | null;
@@ -95,11 +115,12 @@ export function logbookModel(
       const current = at?.quest.id === quest.id;
       const demo = isDemoDay(quest);
       const line = at && current && !demo ? (STEP_TEXT.get(at.step) ?? null) : null;
+      const where = at ? (STEP_WHERE.get(at.step) ?? null) : null;
       return {
         id: quest.id,
         title: quest.title,
         status: current ? 'now' : 'later',
-        text: line !== null && line.startsWith(quest.title) ? null : line,
+        text: line !== null && line.startsWith(quest.title) ? where : line,
         note: current && demo ? (hasVenue ? LOGBOOK.demoDay : LOGBOOK.noVenue) : null,
       };
     });

@@ -12,7 +12,7 @@ import {
   EMPTY_LOG,
   finishStep,
 } from '../src/quests/log';
-import { chipText, logbookModel } from '../src/quests/logbook';
+import { chipText, logbookModel, whereText } from '../src/quests/logbook';
 import { LOGBOOK } from '../src/quests/logbook.data';
 import { migrate } from '../src/quests/migrate';
 import { QUESTS } from '../src/quests/quests.data';
@@ -83,18 +83,36 @@ describe('this week', () => {
     ]);
   });
 
-  it('never repeats the title under the current row', () => {
-    // The match and the pitch have one step, named like the quest: the title says it all.
-    expect(model(logOf('play-match')).chain[0]).toMatchObject({ status: 'now', text: null });
-    expect(model(logOf('hear-pitch')).chain[0]).toMatchObject({ status: 'now', text: null });
+  it('never repeats the title under the current row: it says where and which key', () => {
+    // The match and the pitch have one step, named like the quest: the row adds where and key.
+    expect(model(logOf('play-match')).chain[0]).toMatchObject({
+      status: 'now',
+      text: 'Table tennis beacon · E there',
+    });
+    expect(model(logOf('hear-pitch')).chain[0]).toMatchObject({
+      status: 'now',
+      text: 'Mapsky beacon · E there',
+    });
+    expect(model(logOf('lock-in')).chain[0].text).toBe('Lock-in beacon · E there');
     // The Lido is named for what happens there until the Walk is built, as on the goal chip.
     const walk = model(logOf('walk-lido')).chain[0];
-    expect(walk).toMatchObject({ status: 'now', title: 'Meet at the Lido', text: null });
+    expect(walk).toMatchObject({ status: 'now', title: 'Meet at the Lido' });
+    expect(walk.text).toBe('Lido beacon · P: taxi');
+    // A step line that says more than the title stays as it is; rows ahead stay bare.
+    expect(model(logOf('sleep')).chain[0].text).toBe('Sleep · E at the door');
     for (const state of [EMPTY_LOG, logOf('sleep'), logOf('lock-in'), logOf('free-time', 3)]) {
       for (const row of model(state).chain) {
         if (row.text !== null) expect(row.text.startsWith(row.title), row.id).toBe(false);
+        if (row.status === 'later') expect(row.text, row.id).toBeNull();
       }
     }
+  });
+
+  it('reads the where-and-key line from the step data', () => {
+    const def = (id: string) => OBJECTIVES.find((item) => item.id === id)!;
+    expect(whereText(def('sleep'))).toBe('Bed beacon · E: go to bed');
+    expect(whereText(def('dinner'))).toBe('Dinner beacon · walk in');
+    expect(whereText(def('go-to-cowork'))).toBe('Cowork beacon · P: taxi');
   });
 
   it('says under the current Demo Day how to get to it', () => {
