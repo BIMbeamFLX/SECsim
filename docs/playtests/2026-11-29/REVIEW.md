@@ -757,3 +757,9 @@ Native 1920 × 1080 High, RTX 4080 Laptop GPU. Four routes in each order, before
 | promenade-repeat | 115.2 / 14 | 129.4 / 13.9 | 0.6% | 125 m |
 
 The WebGL measurements isolate the transfer reduction. The live rides measure the entire frame.
+
+A same-session Arriaga control used the updated build throughout and changed
+only the WebGL grass uploads between full arrays and occupied ranges. In order,
+full / range / range / full averaged 114.0 / 97.4 / 61.8 / 52.9 FPS. Their p95
+intervals were 14.0 / 14.1 / 21.0 / 27.8 ms. Each ride covered 80.5 m. Both
+upload modes slowed in the later runs. The cause of this drift remains open.
