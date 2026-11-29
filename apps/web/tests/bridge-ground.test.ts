@@ -205,6 +205,10 @@ describe('riding over a bridge', () => {
       rng: createRng('bridge-ground'),
     });
     const camera = { yaw: 0, bias: { distanceM: 0, targetHeightM: 0, pitchRad: 0, fovDeg: 0 } };
+    const parked = vehicles.debug.getState();
+    expect(Math.abs(parked.z)).toBeGreaterThan(valleyRoads[0].width_m / 2 + 1);
+    // Start the drive in the approach lane after collecting the scooter from the verge.
+    expect(vehicles.debug.teleportTo(-120, 0, Math.PI / 2)).toBe(true);
     expect(vehicles.debug.mount()).toBe(true);
     expect(Math.abs(vehicles.debug.getState().heading - Math.PI / 2)).toBeLessThan(0.05);
     const deckY = physics.groundBelow(0, 0);

@@ -6,6 +6,7 @@
  *
  * Vehicles turn about the vertical axis only, so steep slots stay empty (TRAFFIC.maxGrade).
  */
+import { createRoadIndex } from '../../../vehicles/roadIndex';
 import { hashInt } from '../../../util/random';
 import type { FootprintIndex } from '../../footprints';
 import type { FeaturePoi, Road, Vec2, WorldLocation } from '../../format';
@@ -141,7 +142,6 @@ export const TRAFFIC = {
     searchM: 30,
     min: 2,
     max: 3,
-    spacingM: 0.95,
     maxClusters: 80,
     roadKinds: [
       'residential',
@@ -593,10 +593,11 @@ export function placeTraffic(input: TrafficInput): TrafficPlacement {
     });
   }
 
-  // Cafe scooters park front-in on driving streets, parallel at the edge of pedestrian ways.
+  // Cafe scooters park parallel outside the kerb and clear of intersecting ways.
   const scooterModel = pick('scooter', 17);
   if (scooterModel !== null) {
     const shape = shapes[scooterModel];
+    const streets = createRoadIndex(input.roads);
     const clusters: FeaturePoi[] = [];
     for (const poi of input.pois) {
       if (!SCOOTER_POIS.has(poi.kind)) continue;
@@ -618,8 +619,7 @@ export function placeTraffic(input: TrafficInput): TrafficPlacement {
       const wanted =
         unit(index * 5 + 2) < 0.5 ? TRAFFIC.scooter.min : TRAFFIC.scooter.max;
       const tint = paint(scooterModel, index * 5 + 4);
-      const parallel = near.road.kind === 'pedestrian';
-      const spacing = parallel ? shape.lengthM + TRAFFIC.gapM : TRAFFIC.scooter.spacingM;
+      const spacing = shape.lengthM + TRAFFIC.gapM;
       let placed = 0;
       for (let k = 0; k < wanted * 3 && placed < wanted; k += 1) {
         const step = (k % 2 === 0 ? 1 : -1) * Math.ceil(k / 2) * spacing;
@@ -633,17 +633,15 @@ export function placeTraffic(input: TrafficInput): TrafficPlacement {
         const tz = (bz - az) / length;
         const nx = tz * near.side;
         const nz = -tx * near.side;
-        const offset = parallel
-          ? near.road.width_m / 2 + shape.widthM / 2
-          : Math.max(near.road.width_m / 2 - shape.lengthM / 2 - 0.1, shape.widthM);
+        const offset = near.road.width_m / 2 + shape.widthM / 2 + TRAFFIC.kerbGapM;
         const print = {
           x: (ax + bx) / 2 + nx * offset,
           z: (az + bz) / 2 + nz * offset,
-          dx: parallel ? tx : nx,
-          dz: parallel ? tz : nz,
-          halfL: shape.lengthM / 2,
-          halfW: shape.widthM / 2,
+          dx: tx, dz: tz, halfL: shape.lengthM / 2, halfW: shape.widthM / 2,
         };
+        if ([-1, 0, 1].some(end => streets.isRoad(
+          print.x + tx * end * print.halfL, print.z + tz * end * print.halfL, print.halfW,
+        ))) continue;
         // Alternate tints a little: neighbours rarely share a colour.
         const own = placed === 0 ? tint : paint(scooterModel, index * 5 + 6 + placed);
         if (add(scooterModel, print, [print.dx, print.dz], own, 1, rules)) placed += 1;

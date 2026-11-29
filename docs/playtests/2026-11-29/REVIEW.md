@@ -467,3 +467,23 @@ and crossfall spans four. Values below are the 95th percentiles of absolute grad
 Two 12-second scooter runs at 1920 × 1080 High on an RTX 4080 Laptop GPU travelled 144 m by
 day and 135 m at dusk. They averaged 100.1 and 113.4 FPS with frame intervals of 14.0 and
 13.9 ms at p95. [Street-level comparison, before on the left](avenida-survey-comparison.jpg).
+
+## Central street grades and scooter parking
+
+The regional two-metre terrain survey now covers the 660 m mapped Avenida Arriaga and
+767 m Rua da Carreira. The road centreline sets the cross-section through adjoining ground.
+The São Paulo bridge retains both authored deck landings above the bare-earth river bed.
+
+| Street | Along, p95 before → after | Across, p95 before → after |
+| --- | --- | --- |
+| Avenida Arriaga | 23.3% → 18.5% | 20.5% → 3.3% |
+| Rua da Carreira | 13.6% → 12.5% | 16.5% → 3.7% |
+
+Twelve-second rides at 1080p High reached 108 m on Carreira and 81 m on Arriaga.
+On the RTX 4080 Laptop GPU the runs averaged 104.5 and 46.1 FPS, respectively
+(14.1 and 41.6 ms p95). Arriaga still misses the 60 FPS target in this run.
+
+Cafe scooters park parallel beyond the kerb. The placement pass checks adjacent streets
+as well as the host street. The three rideable scooters spawned outside the mapped road
+edges in the production build. The orange scooter in the comparison is player-controlled.
+[Rua da Carreira from the same rider position, before on the left](carreira-survey-comparison.jpg).

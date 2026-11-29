@@ -120,9 +120,10 @@ export const SCOOTER = {
     leanRad: -0.13,
     /** Steering angle on the stand, radians. */
     steerRad: -0.35,
-    /** Ring around the spawn point searched for a parking spot, metres. */
+    /** Minimum distance between the arrival player and their scooter, metres. */
     spawnMinM: 2,
-    spawnMaxM: 2.4,
+    /** Covers the parked body from its centre in every direction, metres. */
+    clearanceM: 1.25,
     /** Numbers of the locations that get a parked scooter. */
     locationNrs: [4, 7],
     /** Distance kept to the light pillar of a location, metres. */

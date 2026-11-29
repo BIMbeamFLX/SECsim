@@ -24,6 +24,7 @@ import {
   type TrafficPlacement,
   type VehicleShape,
 } from '../src/world/layers/traffic/placement';
+import { createRoadIndex } from '../src/vehicles/roadIndex';
 import { loadWorld } from '../src/world/load';
 import { REAL_WORLD_DIR, dirFetch, makeGrid } from './helpers';
 
@@ -210,18 +211,19 @@ describe('traffic placement in a synthetic town', () => {
     });
   });
 
-  it('parks cafe scooters lengthwise outside a pedestrian street', () => {
+  it.each(['pedestrian', 'residential', 'tertiary'])('parks cafe scooters lengthwise outside a %s street', (kind) => {
     const placed = placeTraffic({
       ...input,
-      roads: [road(1, 'pedestrian', 5, [[-100, 0], [100, 0]])],
+      roads: [road(1, kind, 5, [[-100, 0], [100, 0]])],
       pois: [{ name: 'Cafe', kind: 'cafe', x: 10, z: 5 }],
       locations: [],
     });
     expect(placed.counts.scooter).toBeGreaterThanOrEqual(2);
     for (let i = 0; i < placed.items.count; i++) {
+      if (kindAt(placed, i) !== 'scooter') continue;
       const slot = printOf(placed, i);
       expect(Math.abs(slot.dx)).toBeCloseTo(1);
-      expect(Math.abs(slot.z) - slot.halfW).toBeCloseTo(2.5);
+      expect(Math.abs(slot.z) - slot.halfW).toBeCloseTo(2.5 + TRAFFIC.kerbGapM);
     }
   });
 
@@ -354,6 +356,17 @@ describe.skipIf(!hasWorld)('traffic placement in the baked world', () => {
     expect(placement.counts.taxi).toBeGreaterThanOrEqual(TRAFFIC.taxi.min * 4);
     expect(placement.counts.bus).toBeGreaterThanOrEqual(2);
     expect(placement.counts.scooter).toBeGreaterThanOrEqual(20);
+  });
+
+  it('keeps both ends of every cafe scooter clear of all mapped streets', () => {
+    const roads = createRoadIndex(world.roads);
+    for (let i = 0; i < placement.items.count; i++) {
+      if (kindAt(placement, i) !== 'scooter') continue;
+      const slot = printOf(placement, i);
+      for (const along of [-slot.halfL, 0, slot.halfL]) {
+        expect(roads.isRoad(slot.x + along * slot.dx, slot.z + along * slot.dz, slot.halfW)).toBe(false);
+      }
+    }
   });
 
   it('keeps places, the move-in start and buildings free', () => {

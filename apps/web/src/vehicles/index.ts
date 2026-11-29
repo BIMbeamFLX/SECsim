@@ -12,7 +12,7 @@ import { CONFIG } from '../config';
 import type { PhysicsWorld } from '../physics/world';
 import type { Avatar } from '../player/avatar';
 import type { PlayerController, PlayerState } from '../player/controller';
-import { nearestRoadPoint, nearestWalkable, type BlockedTest } from '../player/shore';
+import { nearestWalkable, type BlockedTest } from '../player/shore';
 import type { Rng } from '../util/random';
 import type { Road, WorldLocation } from '../world/format';
 import { isInside, isWalkable, type HeightGrid } from '../world/heightfield';
@@ -300,65 +300,22 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
     return roads.nearest(x, z, 30)?.heading ?? options.rng.range(-Math.PI, Math.PI);
   }
 
-  /** Parking spot on a ring around the spawn point, on a road if there is one. */
-  function spawnSpot(): Spot {
-    const { spawnMinM, spawnMaxM } = SCOOTER.park;
-    let best: { x: number; z: number; score: number } | null = null;
-    for (const radius of [(spawnMinM + spawnMaxM) / 2, spawnMinM, spawnMaxM]) {
-      for (let i = 0; i < 16; i += 1) {
-        const angle = (i / 16) * Math.PI * 2;
-        const x = options.spawn.x + Math.cos(angle) * radius;
-        const z = options.spawn.z + Math.sin(angle) * radius;
-        if (!isFree(x, z)) continue;
-        const score = roads.isRoad(x, z) ? 0 : 1;
-        if (!best || score < best.score) best = { x, z, score };
-      }
-    }
-    const point = best ??
-      nearestWalkable(grid, options.spawn.x + spawnMinM, options.spawn.z, undefined, isBlocked) ?? {
-        x: options.spawn.x + spawnMinM,
-        z: options.spawn.z,
-      };
-    return { x: point.x, z: point.z, heading: roadHeading(point.x, point.z) };
+  /** Keep the entire parked scooter clear of every street, including adjoining lanes. */
+  function parkingSpot(x: number, z: number, markerClearM: number): Spot | null {
+    const point = nearestWalkable(grid, x, z, SCOOTER.park.roadRadiusM, (px, pz) =>
+      Math.hypot(px - x, pz - z) < markerClearM ||
+      roads.isRoad(px, pz, SCOOTER.park.clearanceM) || !isFree(px, pz));
+    return point && { ...point, heading: roadHeading(point.x, point.z) };
   }
 
-  /** Parking spot at the edge of the road nearest to a location. */
-  function locationSpot(location: WorldLocation): Spot {
-    const road = roads.nearest(location.x, location.z, SCOOTER.park.roadRadiusM);
-    if (road) {
-      const inset = Math.max(road.halfWidth - 0.7, 0);
-      const sideX = Math.cos(road.heading);
-      const sideZ = -Math.sin(road.heading);
-      const alongX = Math.sin(road.heading);
-      const alongZ = Math.cos(road.heading);
-      for (const along of [0, 3, -3, 6, -6, 9, -9]) {
-        for (const offset of [inset, -inset, 0]) {
-          const x = road.x + alongX * along + sideX * offset;
-          const z = road.z + alongZ * along + sideZ * offset;
-          const clear = Math.hypot(x - location.x, z - location.z) >= SCOOTER.park.markerClearM;
-          if (clear && isFree(x, z)) return { x, z, heading: road.heading };
-        }
-      }
-    }
-    const point = nearestRoadPoint(
-      grid,
-      options.roads,
-      location.x,
-      location.z,
-      SCOOTER.park.roadRadiusM,
-      (x, z) => !isFree(x, z),
-    ) ??
-      nearestWalkable(grid, location.x, location.z, undefined, isBlocked) ?? {
-        x: location.x,
-        z: location.z,
-      };
-    return { x: point.x, z: point.z, heading: roadHeading(point.x, point.z) };
-  }
-
-  const spots: Spot[] = [spawnSpot()];
+  const first = parkingSpot(options.spawn.x, options.spawn.z, SCOOTER.park.spawnMinM);
+  if (!first) throw new Error('No accessible scooter parking near the arrival point');
+  const spots = [first];
   for (const nr of SCOOTER.park.locationNrs) {
     const location = options.locations.find((candidate) => candidate.nr === nr);
-    if (location) spots.push(locationSpot(location));
+    if (!location) continue;
+    const spot = parkingSpot(location.x, location.z, SCOOTER.park.markerClearM);
+    if (spot) spots.push(spot);
   }
   const context = { physics, grid, env, model, ignore: [player.collider] };
   const fleet: Scooter[] = spots.map((spot) => {
