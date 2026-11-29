@@ -1182,3 +1182,9 @@ At the east corner of the palace the painted wall above the basalt base filled m
 Entered through the W6 mission menu, walked from the ridge entrance and raised the mast with E. Both guys follow the rotating mast collar and end at steel stakes seated on the sampled scree. Reduced motion deploys the mast on the next update. The quiet interval begins on interaction in both modes.
 
 At High on a 1920 × 1080 desktop with the expedition canvas at 1032 × 626, the walk and deployment averaged 143 FPS across 733 frame intervals, with p95 at 7.1 ms. The deployed view submitted 19 draws and 84,504 triangles. Before the change the same walk averaged 143 FPS, with p95 at 7.1 ms and 17 draws at the stop. These measurements cover the embedded expedition. [In-game view after deployment](arieiro-field-mast.png)
+
+## Loose basalt on the summit trails
+
+Arieiro, Ruivo and the ridge use the ground material on loose basalt. The chips have a sloping toe and a steeper fracture face. The UVs are in metres so one stone can show several grains while a pebble shows a fraction of one. The terrain and scree share the texture, shader and material lifetime.
+
+Played the W6 ridge approach and deployed the field mast in Chrome on High. The 1032 × 626 expedition averaged 143 FPS across 926 frame intervals, p95 7.1 ms. The deployed scene still submitted 19 draws and 84,504 triangles. [Detail crops from the same group of rocks, original on the left](arieiro-basalt-comparison.jpg).

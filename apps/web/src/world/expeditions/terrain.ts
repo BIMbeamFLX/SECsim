@@ -189,10 +189,11 @@ export function landform(world: Group, id: ReliefId) {
       () => {},
     );
   }
+  return material;
 }
 
 /** Irregular slabs and loose grit with worn, chipped faces, batched into a single draw. */
-export function scree(world: Group, id: ReliefId, seed: number) {
+export function scree(world: Group, id: ReliefId, seed: number, basalt: MeshStandardMaterial) {
   const vertices: number[] = [],
     colors: number[] = [];
   function random() {
@@ -216,9 +217,13 @@ export function scree(world: Group, id: ReliefId, seed: number) {
       const dx = scale * (0.72 + 0.42 * random()) * Math.cos(a);
       const dz = scale * (0.58 + 0.25 * random()) * Math.sin(a);
       const foot = surface(id, x + dx, z + dz);
-      const crown = surface(id, x + dx * 0.8, z + dz * 0.8);
+      // A fracture leaves a steep lip on one side and a low, worn toe on the other.
+      const lip = (1 + Math.cos(a - rotation)) / 2;
+      const shoulder = 0.46 + lip * 0.43;
+      const crownX = x + dx * shoulder, crownZ = z + dz * shoulder;
+      const crown = surface(id, crownX, crownZ);
       ring.push([x + dx, foot - scale * 0.32 - 0.035, z + dz]);
-      upper.push([x + dx * 0.8, crown + scale * (0.14 + 0.31 * random()), z + dz * 0.8]);
+      upper.push([crownX, crown + scale * (0.08 + 0.23 * lip + 0.18 * random()), crownZ]);
     }
     const top = [x + 0.14 * scale, y + scale * 0.49, z];
     for (let side = 0; side < sides; side++) {
@@ -241,8 +246,17 @@ export function scree(world: Group, id: ReliefId, seed: number) {
   const g = new BufferGeometry();
   g.setAttribute('position', new Float32BufferAttribute(vertices, 3));
   g.setAttribute('color', new Float32BufferAttribute(colors, 3));
+  // Project each chipped face in metres. Even the steep sides retain a readable grain.
+  const uv = new Float32Array((vertices.length / 3) * 2);
+  for (let i = 0; i < vertices.length; i += 3) {
+    const x = vertices[i], y = vertices[i + 1], z = vertices[i + 2];
+    const index = (i / 3) * 2;
+    uv[index] = x * 0.65 + y * 0.36;
+    uv[index + 1] = z * 0.65 + y * 0.52;
+  }
+  g.setAttribute('uv', new Float32BufferAttribute(uv, 2));
   g.computeVertexNormals();
-  const mesh = new Mesh(g, new MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+  const mesh = new Mesh(g, basalt);
   mesh.name = 'loose-basalt';
   world.add(mesh);
   // Low tufts sprout in clustered pockets between stones. The kept path stays bare.

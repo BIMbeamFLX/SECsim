@@ -1,10 +1,19 @@
-import { Group, Vector3 } from 'three';
+import { Group, Mesh, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { chapterSites, walk } from '../src/world/expeditions/view';
 import { elevation, surface } from '../src/world/expeditions/terrain';
 import type { Week } from '../src/world/expeditions/types';
 
 describe('island visits', () => {
+  it('uses the ridge material on every face of the loose summit basalt', () => {
+    const site = chapterSites(6).find(s => s.id === 'pico-arieiro')!;
+    const world = new Group();
+    site.build(world);
+    const rocks = world.getObjectByName('loose-basalt') as Mesh;
+    const ground = world.getObjectByName('terrain-arieiro') as Mesh;
+    expect(rocks.material).toBe(ground.material);
+    expect(rocks.geometry.attributes.uv.count).toBe(rocks.geometry.attributes.position.count);
+  });
   it('keeps both mast stays on their stakes through the summit deployment', () => {
     const site = chapterSites(6).find(s => s.id === 'pico-arieiro')!;
     for (const reducedMotion of [false, true]) {

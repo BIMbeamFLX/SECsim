@@ -284,8 +284,8 @@ const summit: ExpeditionSite = {
   build(world) {
     const k = new Kit(world);
     stars(world);
-    landform(world, 'arieiro');
-    scree(world, 'arieiro', 7293);
+    const basalt = landform(world, 'arieiro');
+    scree(world, 'arieiro', 7293, basalt);
     cloudBank(world, -270, 0.5);
     const towerX = 43,
       towerZ = 55,
@@ -526,8 +526,8 @@ const nightRidge: ExpeditionSite = {
   build(world) {
     const k = new Kit(world);
     stars(world);
-    landform(world, 'ridge');
-    scree(world, 'ridge', 83957);
+    const basalt = landform(world, 'ridge');
+    scree(world, 'ridge', 83957, basalt);
     cloudBank(world, -90, 0.83);
     k.box(2.99, 0.54, -6, 0.82, 1.08, 0.5, 0x505954);
     k.box(2.99, 1.23, -6, 0.26, 0.36, 0.06, 0x9d875e);
@@ -556,8 +556,8 @@ const ruivo: ExpeditionSite = {
   ],
   build(world) {
     const k = new Kit(world);
-    landform(world, 'ruivo');
-    scree(world, 'ruivo', 759201);
+    const basalt = landform(world, 'ruivo');
+    scree(world, 'ruivo', 759201, basalt);
     // Survey mark, stone foundation and the field receiver beside it.
     k.box(2.9, 0.2, -5.3, 1.1, 0.4, 1.1, 0x787168);
     k.pole(2.9, 0.86, -5.3, 0.37, 0.94, 0xd3d1bf);
