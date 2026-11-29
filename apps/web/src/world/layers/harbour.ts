@@ -407,7 +407,7 @@ export function createHarbourLayer(): Layer {
     quaySolid = solid;
     const tiles = {
       cap: ctx.textures.get('concrete').repeatMeters,
-      wall: ctx.textures.get('basalt_rock').repeatMeters,
+      wall: ctx.textures.get('cobble_basalt').repeatMeters,
     };
     const seaY = ctx.data.meta.sea_level_m;
     for (const piece of splitQuaySolid(solid, CONFIG.world.chunkSizeM)) {
@@ -716,7 +716,7 @@ export function createHarbourLayer(): Layer {
       addAprons(ctx, chunks, aprons, materials.rock);
       addArmour(ctx, chunks, plans, aprons, boulderMaterial, unitMaterial);
       addPosts(ctx, chunks, plans, index);
-      const quayWall = surfaceMaterial(ctx.textures.get('basalt_rock'), 0x969593);
+      const quayWall = surfaceMaterial(ctx.textures.get('cobble_basalt'), 0xdce6f3);
       addQuays(ctx, chunks, planned, materials.concrete, quayWall, aprons.length > 0);
 
       const sea = ctx.data.meta.sea_level_m;

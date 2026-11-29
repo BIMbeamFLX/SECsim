@@ -21,12 +21,14 @@ import { runInSlices } from '../../render/slices';
 import { type Chunk, ChunkGroup, chunkKey, type ChunkLevel } from '../chunks';
 import type { Layer, WorldContext } from '../context';
 import type { HeightGrid } from '../heightfield';
+import { QUAY } from '../mesh/quay';
 import {
   adaptiveTileLevels,
   buildTerrainTileArrays,
   buildTileFromSurface,
   terrainCare,
   terrainTileRects,
+  tileCrossesHeight,
   type TerrainCare,
   type TileArrays,
   type TileLevel,
@@ -78,7 +80,10 @@ function* planTilesInSteps(
   })));
   for (const rect of terrainTileRects(grid, BAY_TILE_CELLS)) {
     const beach = beachNodes.has(chunkKey(rect.col0/BAY_TILE_CELLS, rect.row0/BAY_TILE_CELLS));
-    const tileStride = beach ? 1 : stride;
+    // Skipping every second height sample can put the bank in front of a vertical quay.
+    // At the waterline, build from the same grid used to place the wall and its collider.
+    const shore = stride > 1 && tileCrossesHeight(grid, rect, grid.seaLevel + QUAY.waterlineM);
+    const tileStride = beach || shore ? 1 : stride;
     const base = buildTerrainTileArrays(grid, rect, tileStride, 0);
     const levels = adaptiveTileLevels(
       grid,

@@ -135,6 +135,17 @@ export interface TileRect {
   rows: number;
 }
 
+/** Whether the full-resolution nodes of a tile lie on both sides of a contour. */
+export function tileCrossesHeight(grid: HeightGrid, rect: TileRect, level: number): boolean {
+  const firstIsLand = grid.heights[rect.row0 * grid.cols + rect.col0] >= level;
+  for (let row = rect.row0; row <= rect.row0 + rect.rows; row++) {
+    for (let col = rect.col0; col <= rect.col0 + rect.cols; col++) {
+      if ((grid.heights[row * grid.cols + col] >= level) !== firstIsLand) return true;
+    }
+  }
+  return false;
+}
+
 /** Plain typed arrays of one terrain tile at one stride. */
 export interface TileArrays {
   positions: Float32Array;

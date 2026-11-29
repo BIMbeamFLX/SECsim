@@ -59,3 +59,9 @@ The ship angle submitted about 198,000 building triangles. The facade selector n
 The distant scooter body in the same view submitted 2,379 triangles in place of 12,038. A runtime check moved the detail selector back to close range and verified the full index and shared UVs. The wheels, steering and rider have separate geometry.
 
 Two repeat Chrome runs at 1080p on Intel UHD Auto averaged 57.3 and 57.8 FPS on the ship (p95 20.9 ms in both). The preceding pass averaged 70.1 and 65.1 FPS. The reduced geometry and CPU cost are measurable; the ship frame time still exceeds the 16.7 ms budget.
+
+## Pirate berth at water level
+
+On Low, the coarser terrain grid cut across the quay behind the carrack. At five sample pixels the first ray hit was the bank, ahead of the stone face. Building shore tiles from the full height samples put masonry or pier rock first at all five points. The quay uses laid basalt with a darker tidal band. [Ship reveal before and after](quay-contour.jpg) and [water-level view in free play](quay-waterline.jpg).
+
+One Intel UHD Auto run at 1080p averaged 60.1 FPS on the revised ship reveal (p95 20.9 ms). The earlier geometry-only trial averaged 57.9 FPS with the same p95. Both figures describe a short shot with variable frame times.

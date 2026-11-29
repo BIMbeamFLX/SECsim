@@ -24,6 +24,7 @@ import {
   strideNodes,
   terrainTileError,
   terrainTileRects,
+  tileCrossesHeight,
   type TileArrays,
 } from '../src/world/mesh/terrain';
 import { makeGrid } from './helpers';
@@ -59,6 +60,12 @@ describe('terrain tiles', () => {
     // 150 cells: 64 + 86 (remainder 22 merged); 74 cells: one tile.
     expect(rects.map((r) => r.cols)).toEqual([64, 86]);
     expect(rects.map((r) => r.rows)).toEqual([74, 74]);
+  });
+
+  it('detects a narrow shoreline that lies between the coarse samples', () => {
+    const grid = makeGrid(5, 5, 2, 2, (_x, _z, col) => col === 3 ? -1 : 2);
+    expect(tileCrossesHeight(grid, { col0: 2, row0: 0, cols: 2, rows: 4 }, 0.02)).toBe(true);
+    expect(tileCrossesHeight(grid, { col0: 0, row0: 0, cols: 2, rows: 4 }, 0.02)).toBe(false);
   });
 
   it('keeps the end node for every stride', () => {
