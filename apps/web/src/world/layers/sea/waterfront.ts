@@ -64,6 +64,7 @@ uniform vec3 uRefOrigin;
 uniform vec4 uRefAxis;
 uniform vec4 uRefFrame;
 uniform float uRefWeight;
+uniform float uFortLamp;
 vec3 secWaterfront(vec3 sky, vec3 V, vec3 R, float shelter, out float occlusion) {
   occlusion = 0.0;
   if (uRefWeight <= 0.0) return sky;
@@ -85,6 +86,12 @@ vec3 secWaterfront(vec3 sky, vec3 V, vec3 R, float shelter, out float occlusion)
   vec4 ink = mix(vec4(a.rgb * a.a, a.a), vec4(b.rgb * b.a, b.a), fract(uRefFrame.w));
   float visibility = uRefWeight * (1.0 - smoothstep(65.0, 165.0, travel));
   occlusion = visibility * ink.a;
-  return sky * (1.0 - occlusion) + visibility * ink.rgb * uLight;
+  vec3 reflected = ink.rgb * uLight;
+  if (uRefFrame.z == 1.0 && uFortLamp > 0.0) {
+    vec4 ea = texture2D(uWaterfront, (vec2(col, 0.0) + uv) / vec2(8.0, 4.0));
+    vec4 eb = texture2D(uWaterfront, (vec2(mod(col + 1.0, 8.0), 0.0) + uv) / vec2(8.0, 4.0));
+    reflected += uFortLamp * mix(ea.rgb * ea.a, eb.rgb * eb.a, fract(uRefFrame.w));
+  }
+  return sky * (1.0 - occlusion) + visibility * reflected;
 }
 `;

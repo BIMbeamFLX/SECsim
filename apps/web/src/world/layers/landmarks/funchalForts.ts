@@ -124,7 +124,7 @@ function finishTiagoApron(scene: Object3D): void {
 }
 
 /** Limewashed sea battery between São Tiago's three basalt corners. */
-function paintTiagoBattery(scene: Object3D, lampLevel: { value: number }): void {
+export function paintTiagoBattery(scene: Object3D, lampLevel: { value: number }): void {
   const upper = scene.getObjectByName('SOLID_TiagoTerraces');
   const curtain = scene.getObjectByName('SOLID_Curtainw1571749618');
   const lime = upper?.children.map(node => (node as Mesh).material)

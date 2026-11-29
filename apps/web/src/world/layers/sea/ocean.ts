@@ -14,6 +14,7 @@ import {
   Vector4,
 } from 'three';
 import { NOISE_GLSL } from '../../../render/noise.glsl';
+import { lampsOn } from '../sky/lighting';
 import { DEPTH_GLSL } from './depth';
 import { SHELTER } from './shelter';
 import { WATERFRONT_GLSL } from './waterfront';
@@ -395,6 +396,7 @@ export function createWaterMaterial(options: WaterMaterialOptions): WaterMateria
     uniforms.uRefOrigin = { value: new Vector3() };
     uniforms.uRefAxis = { value: new Vector4() };
     uniforms.uRefFrame = { value: new Vector4() };
+    uniforms.uFortLamp = { value: 0 };
     uniforms.uRefWeight = { value: 0 };
   }
 
@@ -424,6 +426,7 @@ export function createWaterMaterial(options: WaterMaterialOptions): WaterMateria
       u.uDaylight.value = day;
       (u.uHorizon.value as Color).copy(state.horizonColor);
       (u.uZenith.value as Color).copy(ZENITH_NIGHT).lerp(ZENITH_DAY, day);
+      if (u.uFortLamp) u.uFortLamp.value = lampsOn(day);
       u.uLight.value = 0.035 + 1.25 * day;
       (u.uMoonDir.value as Vector3).copy(state.moonDirection);
       u.uMoonlight.value = state.moonlight;

@@ -23,6 +23,7 @@ IMPORTS = """
 BAKE = """async () => {
   const T = await import('/node_modules/three/build/three.module.js');
   const {GLTFLoader} = await import('/node_modules/three/examples/jsm/loaders/GLTFLoader.js');
+  const {paintTiagoBattery} = await import('/src/world/layers/landmarks/funchalForts.ts');
   const size = 128;
   const atlas = document.createElement('canvas');
   atlas.width = size * 8;
@@ -35,10 +36,13 @@ BAKE = """async () => {
   const loader = new GLTFLoader();
   const ship = (await loader.loadAsync(models + 'funchal-carrack/lod0.glb')).scene;
   const forts = (await loader.loadAsync(models + 'funchal-forts.glb')).scene;
+  const tiagoNodes = /Tiago|Curtainw1571749618|UpperGallery|TidalBasalt/;
+  const tiago = [forts, [1533, 0, 1145], 124, 32, tiagoNodes];
   const sites = [
     [ship, [0, 0, 0], 50, 34, null],
-    [forts, [1533, 0, 1145], 124, 32, /Tiago|Curtainw1571749618|UpperGallery|TidalBasalt/],
+    tiago,
     [forts, [-30, 0, 1755], 78, 24, /Molhe|Curtainw165551867|Curtainw746954604/],
+    tiago, // Emission only, with all visible geometry retained for occlusion.
   ];
   for (const [row, [model, origin, width, height, match]] of sites.entries()) {
     const scene = new T.Scene();
@@ -49,7 +53,9 @@ BAKE = """async () => {
     const sky = new T.HemisphereLight(0xffffff, 0xb2a78d, 1.15);
     const sun = new T.DirectionalLight(0xfff1d3, 1.4);
     sun.position.set(-2, 4, 3);
-    scene.add(asset, sky, sun);
+    if (row === 1 || row === 3) paintTiagoBattery(asset, {value: row === 3 ? 1 : 0});
+    scene.add(asset);
+    if (row !== 3) scene.add(sky, sun);
     const camera = new T.OrthographicCamera(-width / 2, width / 2, height, 0, 0.1, 400);
     for (let i = 0; i < 8; i++) {
       const theta = i * Math.PI / 4;

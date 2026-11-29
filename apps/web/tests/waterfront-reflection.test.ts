@@ -29,6 +29,19 @@ describe('waterfront reflections', () => {
     expect(water.material.uniforms.uMoonlight.value).toBe(0);
   });
 
+  it('fades the battery lamp reflection from night through dusk to daylight', () => {
+    const water = createWaterMaterial({
+      mode: 'ocean', normalMap: new Texture(), waterfront: new Texture(),
+    });
+    for (const [daylight, expected] of [[0, 1], [0.33, 0.5], [1, 0]]) {
+      water.update({
+        elapsed: 0, daylight, sunDirection: new Vector3(), sunColor: new Color(),
+        moonDirection: new Vector3(), moonlight: 0, horizonColor: new Color(), envMap: null,
+      });
+      expect(water.material.uniforms.uFortLamp.value).toBeCloseTo(expected);
+    }
+  });
+
   it('uses only sky when the atlas or real waterfront mesh is absent', () => {
     const plain = createWaterMaterial({ mode: 'ocean', normalMap: new Texture() }).material;
     expect(plain.defines.SEC_WATERFRONT).toBeUndefined();

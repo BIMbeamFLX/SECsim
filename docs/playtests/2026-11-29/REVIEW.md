@@ -1567,3 +1567,9 @@ In Chrome on Intel UHD at fixed Low scale 0.65, the median ocean draw at night t
 Low now loads the existing 24,324-byte waterfront reflection atlas. In the [matched daylight views of São Tiago](low-fort-reflection.jpg), the ochre silhouette appears below the battery on the right. At fixed 0.65 scene scale on Intel UHD, median ocean draw time at the fort rose from 0.382 to 0.440 ms by day and to 0.439 ms at night. Offshore it rose from 0.381 to 0.422 ms with zero landmark weight.
 
 Two 40-second night runs along the coast on Auto at a 1920 × 1080 viewport averaged 64.8–73.2 FPS across the individual ten-second legs, compared with 64.5–69.9 before. The slowest frame took 31.3 ms and the slowest leg's p95 was 22 ms. Both updated runs completed without page or shader errors.
+
+## Night reflection below São Tiago
+
+The sea battery now supplies its painted wall material to the eight-angle daylight bake. An emission-only exposure in the spare atlas row captures the four uplights behind the same occluding geometry. At runtime the water follows the daylight control used by the wall. The atlas grew by 1,524 bytes. The [matched night views](fort-night-water.jpg) compare the same water and camera with reflected emission disabled and enabled.
+
+On Intel UHD, at fixed Low scale 0.65, alternating GPU queries at the fort measured median ocean draw time of 0.443 ms without the emission branch and 0.465 ms with it at night. A separate 40-second production camera traversal along the coast at 23:15 on Auto, 1920 × 1080 viewport, averaged 66.2–73.8 FPS per ten-second leg. The approaching-fort leg had a 14.1 ms p95 frame interval. The slowest frame on the full route took 34.7 ms. No shader or page errors were reported.
