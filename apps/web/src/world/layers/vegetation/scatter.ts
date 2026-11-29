@@ -170,6 +170,9 @@ export interface ScatterView {
 
 interface Pool {
   mesh: InstancedMesh;
+  /** Rotation-independent horizontal offset folded into the sphere radius. */
+  radius: number;
+  centreY: number;
   matrices: Float32Array;
   colours: Float32Array;
   capacity: number;
@@ -255,8 +258,12 @@ export class Scatter {
         mesh.count = 0;
         mesh.visible = false;
         this.object.add(mesh);
+        if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+        const bounds = geometry.boundingSphere!;
         this.pools.push({
           mesh,
+          radius: bounds.radius + Math.hypot(bounds.center.x, bounds.center.z),
+          centreY: bounds.center.y,
           matrices: mesh.instanceMatrix.array as Float32Array,
           colours,
           capacity,
@@ -321,8 +328,16 @@ export class Scatter {
         const dz = midZ - cz;
         if (dx * dx + dy * dy + dz * dz > reach * reach) continue;
         this.sphere.center.set(midX, midY + this.options.marginM * 0.5, midZ);
-        this.sphere.radius = radius;
-        const inView = view.frustum.intersectsSphere(this.sphere);
+        let inView = true;
+        let atEdge = false;
+        for (const plane of view.frustum.planes) {
+          const distance = plane.distanceToPoint(this.sphere.center);
+          if (distance < -radius) {
+            inView = false;
+            break;
+          }
+          if (distance < radius) atEdge = true;
+        }
         const nearFocus = Math.hypot(midX - fx, midZ - fz) < view.shadowRadiusM + half;
         if (!inView && !nearFocus) continue;
         for (let i = from; i < to; i += 1) {
@@ -339,13 +354,21 @@ export class Scatter {
             model.midM === undefined ? undefined : model.midM * view.lodScale,
           );
           if (lod < 0) continue;
-          if (!inView) {
-            const sx = items.x[i] - fx;
-            const sz = items.z[i] - fz;
-            if (lod >= (model.shadowLods ?? 1) || sx * sx + sz * sz > shadowSq) continue;
-          }
           const pool = pools[items.model[i] * MAX_LODS + lod];
           if (!pool || pool.used >= pool.capacity) continue;
+          let visible = inView;
+          if (inView && atEdge) {
+            this.sphere.center.set(items.x[i], items.y[i] + pool.centreY * items.scaleY[i], items.z[i]);
+            // Keep the same extra allowance for swaying crowns as the cell test.
+            this.sphere.radius = pool.radius * Math.max(Math.abs(items.scale[i]), Math.abs(items.scaleY[i]))
+              + this.options.marginM;
+            visible = view.frustum.intersectsSphere(this.sphere);
+          }
+          if (!visible) {
+            const sx = items.x[i] - fx;
+            const sz = items.z[i] - fz;
+            if (!pool.mesh.castShadow || sx * sx + sz * sz > shadowSq) continue;
+          }
           const slot = pool.used++;
           if (pool.members[slot] === i) continue;
           pool.members[slot] = i;

@@ -330,7 +330,7 @@ describe('scatter helpers', () => {
       model: new Uint16Array(2), scale: new Float32Array([1, 2]), scaleY: new Float32Array([1, 1]),
       rot: new Float32Array(2), tint: new Float32Array([1, 0, 0, 0, 1, 0]),
     }, [{ lods: [geometry, geometry], nearM: 8, farM: 35 }], material,
-    { name: 'fixture', cellSize: 2, capacity: [2], castShadow: true, marginM: 0 });
+    { name: 'fixture', cellSize: 32, capacity: [2], castShadow: true, marginM: 0 });
     const [near, far] = scatter.object.children as InstancedMesh[];
     const view = { camera: new Vector3(), focus: new Vector3(), frustum: new Frustum(),
       shadowRadiusM: 5, lodScale: 1 };
@@ -374,6 +374,14 @@ describe('scatter helpers', () => {
     scatter.update(view);
     expect(near.visible).toBe(true);
     expect(versions()).toEqual([2, 2, 2, 2]);
+    // One cell straddles the view edge. Its hidden tree only stays for a nearby shadow.
+    view.frustum.planes[0].set(new Vector3(1, 0, 0), -8);
+    view.camera.x = 0;
+    scatter.update(view);
+    expect([near.count, far.count]).toEqual([0, 1]);
+    view.focus.x = 0;
+    scatter.update(view);
+    expect([near.count, far.count]).toEqual([1, 1]);
     scatter.dispose();
     geometry.dispose();
     material.dispose();
