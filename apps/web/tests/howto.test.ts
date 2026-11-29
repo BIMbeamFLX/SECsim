@@ -142,6 +142,11 @@ describe('how-to data', () => {
     expect(MESH_GUIDE.goal.text).toContain('{names}');
     expect(GUIDE_UI.done).not.toMatch(/chip/);
     expect(GUIDE_UI.skipped).not.toMatch(/chip/);
+    // The Bay channel box is quiet outside play once the quest log runs: the card says what next.
+    for (const line of [GUIDE_UI.done, GUIDE_UI.skipped]) {
+      expect(line).not.toMatch(/Bay channel box/);
+      expect(line).toMatch(/Tab opens the survey card/);
+    }
   });
 
   it('the intro keys that skip pass through an open intro card', () => {

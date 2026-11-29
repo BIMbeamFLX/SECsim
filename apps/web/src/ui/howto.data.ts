@@ -346,8 +346,9 @@ export const GUIDE_UI = {
   crateTarget: 'Antenna crate',
   roofTarget: 'Cowork roof',
   laneTarget: 'Street behind the cowork',
-  done: 'Tour done. The Bay channel box, top left, says what next. Tab: survey card.',
-  skipped: 'Tour skipped. The Bay channel box, top left, still says what next.',
+  /** After the tour the Bay channel box is quiet outside play; the survey card says what next. */
+  done: 'Tour done. Tab opens the survey card. It says what next.',
+  skipped: 'Tour skipped. Tab opens the survey card. It says what next.',
   /** The coach's note under the pickup step: what the sign says, in the HUD where it is readable. */
   signSays: 'The sign says: “{sign}”',
   /** Cards were turned off before the antenna game: a hint where the tour lives. */
