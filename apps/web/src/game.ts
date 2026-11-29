@@ -1,3 +1,4 @@
+import { lampsOn } from './world/layers/sky/lighting';
 import { prepareFunchalForts } from './world/layers/landmarks/funchalForts';
 import { createMadeiraDetails } from './world/layers/madeiraDetails';
 import { createFortLifts } from './world/layers/landmarks/fortLifts';
@@ -381,7 +382,7 @@ export async function createGame(
     ? await new GLTFLoader().loadAsync((options.appBaseUrl ?? './') + 'models/world/zona-velha-coast.glb')
       .catch(error => { console.warn('Waterfront artwork unavailable', error); return null; })
     : null;
-  const { forts, passageMeshes, collisionBuildings } = await prepareFunchalForts(
+  const { forts, fortLampLevel, passageMeshes, collisionBuildings } = await prepareFunchalForts(
     data, grid, coast, options.appBaseUrl ?? './');
   const physics = createPhysicsWorld(
     grid,
@@ -474,6 +475,7 @@ export async function createGame(
     const dir = sunDirection(ctx.time.hours, data.meta.origin.lat, CONFIG.time.declinationDeg);
     ctx.env.sunDirection.set(dir.x, dir.y, dir.z).normalize();
     ctx.env.daylight = MathUtils.smoothstep(ctx.env.sunDirection.y, -0.08, 0.18);
+    fortLampLevel.value = lampsOn(ctx.env.daylight);
   }
   updateEnv();
 

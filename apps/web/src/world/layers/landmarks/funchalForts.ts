@@ -6,7 +6,7 @@ import { heightAt, type HeightGrid } from '../../heightfield';
 import { buildTiagoShore } from './tiagoShore';
 
 /** Limewashed sea battery between São Tiago's three basalt corners. */
-function paintTiagoBattery(scene: Object3D): void {
+function paintTiagoBattery(scene: Object3D, lampLevel: { value: number }): void {
   const upper = scene.getObjectByName('SOLID_TiagoTerraces');
   const curtain = scene.getObjectByName('SOLID_Curtainw1571749618');
   const lime = upper?.children.map(node => (node as Mesh).material)
@@ -36,16 +36,26 @@ function paintTiagoBattery(scene: Object3D): void {
     geometry.addGroup(stone.length, plaster.length, 1);
     const wash = extendMaterial(lime.clone(), {
       key: 'tiago-sea-battery',
+      uniforms: { uFortLamp: lampLevel },
       edit(shader) {
-        shader.vertexShader = insertAfter(shader.vertexShader, 'common', 'varying float batteryHeight;');
-        shader.vertexShader = insertAfter(shader.vertexShader, 'begin_vertex', 'batteryHeight = position.y;');
-        shader.fragmentShader = insertAfter(shader.fragmentShader, 'common', 'varying float batteryHeight;');
+        shader.vertexShader = insertAfter(shader.vertexShader, 'common', 'varying vec2 batteryFace;');
+        shader.vertexShader = insertAfter(shader.vertexShader, 'begin_vertex', 'batteryFace = position.xy;');
+        shader.fragmentShader = insertAfter(shader.fragmentShader, 'common', 'uniform float uFortLamp; varying vec2 batteryFace;');
         shader.fragmentShader = insertAfter(shader.fragmentShader, 'color_fragment', `
+          float batteryHeight = batteryFace.y;
           float footprint = max(fwidth(batteryHeight), 0.015);
           float belt = clamp((min(batteryHeight + 0.5 * footprint, 9.58)
             - max(batteryHeight - 0.5 * footprint, 9.30)) / footprint, 0.0, 1.0);
           diffuseColor.rgb *= mix(0.69, 1.16, smoothstep(1.1, 4.5, batteryHeight));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.075, 0.066, 0.064), belt);
+        `);
+        shader.fragmentShader = insertAfter(shader.fragmentShader, 'emissivemap_fragment', `
+          float h = max(batteryFace.y - 2.1, 0.0);
+          float dx = min(min(abs(batteryFace.x - 1519.2), abs(batteryFace.x - 1533.3)),
+                         min(abs(batteryFace.x - 1544.2), abs(batteryFace.x - 1554.0)));
+          float cone = dx / (1.0 + 0.38 * h);
+          float beam = exp2(-cone * cone - 0.22 * h);
+          totalEmissiveRadiance += uFortLamp * beam * diffuseColor.rgb * vec3(1.05, 0.64, 0.34);
         `);
       },
     });
@@ -59,9 +69,10 @@ export async function prepareFunchalForts(data: WorldData, grid: HeightGrid, coa
     ? await new GLTFLoader().loadAsync(base + 'models/world/funchal-forts.glb')
       .catch(error => { console.warn('Fort terraces unavailable', error); return null; })
     : null;
+  const fortLampLevel = { value: 0 };
   const memorial = forts?.scene.getObjectByName('JacksonAtSocorro');
   if (forts) {
-    paintTiagoBattery(forts.scene);
+    paintTiagoBattery(forts.scene, fortLampLevel);
     forts.scene.add(buildTiagoShore());
   }
   if (memorial) memorial.position.y = heightAt(grid, memorial.position.x, memorial.position.z);
@@ -93,6 +104,6 @@ export async function prepareFunchalForts(data: WorldData, grid: HeightGrid, coa
     passageMeshes.push({ vertices: Float32Array.from(positions.array), indices: indices
       ? Uint32Array.from(indices.array) : Uint32Array.from({ length: positions.count }, (_, i) => i) });
   });
-  return { forts, passageMeshes, collisionBuildings:
+  return { forts, fortLampLevel, passageMeshes, collisionBuildings:
     forts ? data.buildings.filter(b => !fortIds.has(String(b.id))) : data.buildings };
 }
