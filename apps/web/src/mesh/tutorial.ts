@@ -202,6 +202,15 @@ export function tutorNext(state: TutorState, carrying: boolean): TutorNextId | n
 }
 
 /**
+ * True if the guided run may show its coach, goal chip and "Next:" line. While the goal chip
+ * names a story quest ('play') it waits until the player picks the game: E at a crate or the
+ * Games tab (repair round 1: two games never fight over the chip).
+ */
+export function tutorShown(show: 'all' | 'play' | 'none', chosen: boolean): boolean {
+  return chosen || show !== 'play';
+}
+
+/**
  * True if X may pick an antenna up now: always outside the tour; inside it only where a step or
  * a correction asks for it, so the one good antenna is not offered back during the tour.
  */

@@ -7,10 +7,11 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { hasProgress as benchProgress, parseBench } from '../src/bench/store';
 import { emptySave, hasProgress as meshProgress, parseSave } from '../src/mesh/store';
+import { tutorShown } from '../src/mesh/tutorial';
 import { goalChip } from '../src/quests';
 import { firstLightHeld, gameOpen } from '../src/quests/gates';
 import { GATE_WEEK } from '../src/quests/gates.data';
-import { week } from '../src/quests/log';
+import { cursor, week } from '../src/quests/log';
 import { logbookModel } from '../src/quests/logbook';
 import { migrate } from '../src/quests/migrate';
 import type { QuestState } from '../src/quests/types';
@@ -96,6 +97,36 @@ describe('the goal chip after the week 1 lock-in', () => {
   it('lets the antenna run take the chip from week 4 on', () => {
     const log = demoDay(4);
     expect(firstLightHeld(true, week(log), false)).toBe(false);
+  });
+
+  it('keeps the week 4 Demo Day on the chip after the card, until the game is picked', () => {
+    for (const log of [demoDay(4), demoDay(1)]) {
+      // Week 4 fresh, and an old week 1 save that already planted antennas.
+      const held = firstLightHeld(true, week(log), true);
+      expect(held).toBe(false);
+      // The mesh's next port in game.ts: 'play' while a quest step is pending.
+      const show = cursor(log) ? 'play' : 'all';
+      expect(show).toBe('play');
+      const chip = (chosen: boolean) =>
+        (held || !tutorShown(show, chosen) ? null : antennaStep) ??
+        goalChip(log, where, () => null);
+      expect(chip(false)?.text).toMatch(new RegExp(`^W${week(log)} · `));
+      // E at the crate or the Games tab: the guided run may lead.
+      expect(chip(true)?.text).toBe('Antenna crate');
+    }
+    expect(tutorShown('all', false)).toBe(true);
+  });
+
+  it('is wired so in the mesh: the guided run waits for the pick while a quest runs', () => {
+    const mesh = readFileSync(new URL('../src/mesh/index.ts', import.meta.url), 'utf-8');
+    expect(mesh).toContain("=> tutorShown(ports.next?.() ?? 'all', chosen);");
+    expect(mesh).toContain('if (!hasPose || !tourShown()) return null;');
+    expect(mesh).toContain('if (!tour || !tutorActive(tour) || !tourShown()) return null;');
+    expect(mesh).toContain("if (cardDue && (ports.quiet?.() ?? true) && tourShown()) {");
+    expect(mesh.match(/chosen = true;/g)).toHaveLength(2);
+    expect(mesh).toContain("saved.nodes.length === 0 && howtoNeeded('mesh', search)");
+    const game = readFileSync(new URL('../src/game.ts', import.meta.url), 'utf-8');
+    expect(game).toContain("(meshHeld ? 'none' : questStore.cursor() ? 'play' : 'all')");
   });
 
   it('is wired so in game.ts: the gate decides chip, prompt, keys and bench', () => {

@@ -49,6 +49,7 @@ import {
   tutorAllowsPickup,
   tutorNext,
   tutorNumber,
+  tutorShown,
   tutorTarget,
 } from './tutorial';
 import { fill, LINES, type WhyId } from './lines.data';
@@ -283,8 +284,12 @@ export function createMesh(ports: MeshPorts): Mesh {
   let tour: TutorState | null = parseTour(readStored(MESH_TOUR_KEY));
   /** A running guided run counts as progress too. */
   const started = hasProgress(saved) || tour !== null;
-  /** The how-to card shows once, before the first antenna of a new player. */
-  let cardDue = !saved.done && howtoNeeded('mesh', search);
+  /** The how-to card shows once, before the first antenna of a new player (not an old save's). */
+  let cardDue = !saved.done && saved.nodes.length === 0 && howtoNeeded('mesh', search);
+  /** True once the player picked the game this session: E at a crate or the Games tab. */
+  let chosen = false;
+  /** The card, coach, goal chip and "Next:" line of the guided run may show now. */
+  const tourShown = (): boolean => tutorShown(ports.next?.() ?? 'all', chosen);
   let previewBest: 'good' | 'shaky' | 'none' | null = null;
   /** The antenna of the tour's on-air step and the red one of its failure, for the goal chip. */
   let tourOnAir: string | null = null;
@@ -459,7 +464,7 @@ export function createMesh(ports: MeshPorts): Mesh {
   /** The next step in plain words for this moment: all of it on the card, `show` on the chip. */
   function nextStep(state: NetState, show: NextShow = 'all'): string {
     const guided = tour && !aiming ? tutorNext(tour, hands.stock() > 0) : null;
-    if (guided) return show === 'none' ? '' : GUIDE_NEXT[guided];
+    if (guided) return show === 'none' || !tutorShown(show, chosen) ? '' : GUIDE_NEXT[guided];
     const perch = near.perch && !perchTaken(near.perch) ? perchName(near.perch) : null;
     const context: NextContext = {
       done,
@@ -1008,7 +1013,7 @@ export function createMesh(ports: MeshPorts): Mesh {
 
   /** The coach's line of the guided run's step, or null. */
   function coachModel(): CoachModel | null {
-    if (!tour || !tutorActive(tour)) return null;
+    if (!tour || !tutorActive(tour) || !tourShown()) return null;
     const line = MESH_GUIDE[tour.step as keyof typeof MESH_GUIDE];
     if (!line) return null;
     const { n, total } = tutorNumber(tour.step);
@@ -1078,7 +1083,7 @@ export function createMesh(ports: MeshPorts): Mesh {
 
   /** The goal chip during the guided run: where the step happens. */
   function tourObjective(): { text: string; distanceM: number; x: number; z: number } | null {
-    if (!hasPose) return null;
+    if (!hasPose || !tourShown()) return null;
     const spot = tourSpot();
     if (!spot) return null;
     return { text: spot.text, distanceM: Math.hypot(spot.x - pose.x, spot.z - pose.z), x: spot.x, z: spot.z };
@@ -1105,7 +1110,8 @@ export function createMesh(ports: MeshPorts): Mesh {
       return;
     }
     // The tour's keys work on the scooter too: the coach shows "K: skip the tour" there.
-    if (hasPose && !ports.blocked() && !howtoOpen() && tour && tutorActive(tour) && !event.repeat) {
+    const tourKeys = tour && tutorActive(tour) && !event.repeat && tourShown();
+    if (hasPose && !ports.blocked() && !howtoOpen() && tour && tourKeys) {
       if (event.code === 'KeyK') {
         tourEvent({ type: 'skip' });
         swallow(event);
@@ -1132,6 +1138,7 @@ export function createMesh(ports: MeshPorts): Mesh {
         // The crate has the key: nothing else reacts to this press.
         swallow(event);
         if (hands.stock() > 0 || !crate.take()) return;
+        chosen = true;
         hands.put(1);
         audio.rattle();
         say({ who: null, hops: null, text: LINES.feed.taken });
@@ -1250,7 +1257,7 @@ export function createMesh(ports: MeshPorts): Mesh {
         if (!introSaid || cardDue) {
           introFrom ??= { x: pose.x, z: pose.z };
           if (Math.hypot(pose.x - introFrom.x, pose.z - introFrom.z) > FEEL.introAfterM) {
-            if (cardDue && (ports.quiet?.() ?? true)) {
+            if (cardDue && (ports.quiet?.() ?? true) && tourShown()) {
               cardDue = false;
               // Got it or Esc: the guided run starts (K skips it at any step). Only "Skip all
               // cards (OG)" leaves it out.
@@ -1263,7 +1270,8 @@ export function createMesh(ports: MeshPorts): Mesh {
                 persist();
               }
             }
-            if (!introSaid && !cardDue) {
+            // A card held for a story quest still lets the intro line announce the game.
+            if (!introSaid && (!cardDue || !tourShown())) {
               introSaid = true;
               if (firstTime('intro')) {
                 say({ who: null, hops: null, text: LINES.hole['first-light'].intro });
@@ -1312,6 +1320,7 @@ export function createMesh(ports: MeshPorts): Mesh {
     prompt: () => promptText,
     objective: () => tourObjective(),
     guide(): void {
+      chosen = true;
       startTour();
     },
     started,
