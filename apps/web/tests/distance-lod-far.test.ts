@@ -493,17 +493,18 @@ describe('houses of the distant island', () => {
     },
   );
 
-  it('has a far house of walls and one roof plane', () => {
+  it('seats every distant roof face on the wall top and shares its peak', () => {
     expect(createHouseGeometry().getAttribute('position').count).toBe(HOUSE_TRIANGLES * 3);
     const far = createHouseGeometry(true);
     expect(far.getAttribute('position').count).toBe(FAR_HOUSE_TRIANGLES * 3);
     const position = far.getAttribute('position');
     const part = far.getAttribute('aPart');
-    for (let i = 0; i < position.count; i += 1) {
-      // The roof and wall share an elevation even on a steep distant skyline.
-      if (part.getX(i) > 0.5) {
-        expect(position.getY(i)).toBe(1);
-      }
+    for (let i = 0; i < position.count; i += 3) {
+      if (!part.getX(i)) continue;
+      const corners = [i, i + 1, i + 2];
+      expect(corners.filter(j => position.getY(j) === 1)).toHaveLength(2);
+      const peak = corners.find(j => position.getY(j) > 1)!;
+      expect([position.getX(peak), position.getZ(peak)]).toEqual([0, 0]);
     }
   });
 

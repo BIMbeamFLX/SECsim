@@ -1441,3 +1441,9 @@ On Intel UHD at a 1920 × 1080 viewport, fixed Low, scene scale 0.75, alternatin
 | Ferry, 173 s | 1.468 ms | 1.311 ms |
 
 The ten-second liner approach on Intel UHD Auto averaged 69.2 FPS with a 20.8 ms p95 frame interval and a 41.6 ms maximum.
+
+## Hillside roofs from the waterfront
+
+The [matched waterfront crops](hillside-roofs-from-quay.jpg) show the former backdrop on the left and the revised hillside on the right. Four triangles form the roof of each far house. Their peak uses the same instance height as its more detailed roof, and the eaves still meet the walls. The exposed footing below the ground floor takes a darker basalt colour on steep slopes. Each far house uses 12 triangles, up from 10. Near houses use 14 and the house cells retain their original draw count.
+
+A ten-second sweep from the quay across the hillside at 16:00 averaged 73.9 FPS on Intel UHD Auto at a 1920 × 1080 viewport, with a 14.1 ms p95 frame interval. The comparison crop is enlarged to make the change in the distant skyline visible.

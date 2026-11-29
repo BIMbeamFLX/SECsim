@@ -51,8 +51,8 @@ export const HOUSE = {
 export const HouseShape = { Hip: 0, Gable: 1, Flat: 2 } as const;
 /** Triangles of one house. */
 export const HOUSE_TRIANGLES = 14;
-/** Triangles of the far house: the walls and one roof plane. */
-export const FAR_HOUSE_TRIANGLES = 10;
+/** Triangles of the far house: eight wall triangles and four roof faces. */
+export const FAR_HOUSE_TRIANGLES = 12;
 /** Edge of the ground cells the houses are grouped into, metres: one mesh and level each. */
 export const HOUSE_CELL_M = 2048;
 /**
@@ -322,7 +322,7 @@ type Point = readonly [number, number, number];
  * the ground line, with a hip roof whose ridge runs along x. Flat shaded; the attribute aPart
  * is 1 on the roof and 0 on the walls. The material moves the ridge per instance (see
  * houseRoof), which turns the same mesh into a hip, gable or flat roof. With `far` the roof is
- * a single plane seated on the wall tops.
+ * four triangles meeting at the same peak height as the detailed roof.
  */
 export function createHouseGeometry(far = false): BufferGeometry {
   const positions: number[] = [];
@@ -356,7 +356,8 @@ export function createHouseGeometry(far = false): BufferGeometry {
     face(0, foot[i], foot[(i + 1) % 4], top[(i + 1) % 4], top[i]);
   }
   if (far) {
-    face(1, eave[3], eave[2], eave[1], eave[0]);
+    const peak: Point = [0, 1 + ROOF_RISE, 0];
+    for (let i = 0; i < 4; i += 1) face(1, eave[i], eave[(i + 1) % 4], peak);
   } else {
     face(1, eave[0], eave[1], ridgeEast, ridgeWest);
     face(1, eave[2], eave[3], ridgeWest, ridgeEast);
@@ -450,7 +451,7 @@ export function createHouseMaterial(lit: IUniform<number>): MeshLambertMaterial 
   const material = new MeshLambertMaterial({ flatShading: true });
   const fog = farFogFragment();
   return extendMaterial(material, {
-    key: 'backdrop-houses-7',
+    key: 'backdrop-houses-8',
     uniforms: { uBdLit: lit },
     edit(shader) {
       shader.vertexShader = insertAfter(
@@ -511,6 +512,9 @@ vec2 coverage = mix(pane, vec2(0.38, 0.44), unresolved);
 skyReflection = mix(skyReflection, 0.5, unresolved.y);
 vec3 glass = mix(vec3(0.065, 0.082, 0.087), vec3(0.15, 0.20, 0.22), skyReflection);
 diffuseColor.rgb = mix(vBdHouse, glass, 0.84 * wall * coverage.x * coverage.y);
+// The downhill side exposes the basalt footing below the plastered ground floor.
+float footing = 1.0 - smoothstep(-0.08, -0.01, vBdFacade.z);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.14, 0.13, 0.12) * vBdHouse, footing);
 `);
       fragment = insertAfter(
         fragment,
