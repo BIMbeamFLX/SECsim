@@ -1331,3 +1331,19 @@ The complete web suite passed 2,039 tests in 152 files in the current working tr
 | Promenade, evening | 1,552 | 129.3 | 8.4 | 9.1 |
 
 All 6,200 animation-frame intervals stayed below 16.67 ms. The runs sampled about 550 m in total. The [four endpoint views](street-regression-rides.jpg) show the rider, scooter and road. This is a regression check on one machine and three streets, including a second lighting condition on the promenade.
+## Avenida do Mar foreground clipping
+
+The reported view faces east on Avenida do Mar e das Comunidades Madeirenses, towards the zebra crossing near world coordinates (1104.5, 1104.0). The curved building across the junction and the red-roofed hut on the seaward side identify the crossing.
+
+On build e25ffa0, start mounted at (1074.0, 1103.65), face east, set the camera distance to 30 m and pitch to 0.24 radians, then ride towards the crossing and dismount with E. During this pass the camera near plane stayed at 0.30 m across 704 render samples, including the transition to walking. In the [view after dismounting](avenida-do-mar-dismount.jpg), the road and pavement extend to the bottom of the frame. This pass did not reproduce the reported cut.
+
+The orange bar across the rear wheel was a separate issue. Hiding the navigation chevron alone exposed the number plate. Lowering the walking chevron and laying it flat separated it from the scooter in a repeat of the same ride and dismount. The [before and after crops](dismount-route-arrow.jpg) show the result.
+
+A controlled replay reproduced the missing foreground while mounted. Two production builds used the same world and changed only the camera and occlusion modules to compare revision d499eed with the current rig. On the eastbound approach, the legacy near plane reached 24.95 m at x=1094.27. At x=1094.35 the current rig kept it at 0.30 m. The [paired gameplay captures](avenida-camera-comparison.jpg) show the abrupt cut across terrain, buildings and trees with the legacy camera on the left and the continuous street with the current camera on the right.
+
+Frame pacing through the same mounted approach and dismount was measured in Chrome on an RTX 4080 Laptop GPU with a 3787 × 1921 viewport, High, pixel ratio 1. Each pass began after a 1.5-second settling period at the start position and included one second on foot. Values below measure browser animation-frame intervals.
+
+| Scene scale | Passes | Intervals | Mean FPS per pass | Slowest p95 | Maximum | Intervals over 16.67 ms |
+| --- | ---: | ---: | --- | ---: | ---: | ---: |
+| 90% | 3 | 2,181 | 128.9–129.6 | 8.2 ms | 8.8 ms | 0 |
+| 100% | 3 | 2,176 | 128.4–129.0 | 8.5 ms | 9.1 ms | 0 |

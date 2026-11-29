@@ -29,7 +29,7 @@ export const GUIDE_LOOK = {
   edgeColour: 0x7a3300,
   /** The chevron floats this far ahead along the route and this high, per mode, metres. */
   aheadM: { ride: 10, foot: 5 },
-  heightM: { ride: 1.2, foot: 1.25 },
+  heightM: { ride: 1.2, foot: 0.25 },
   /** Size of the chevron, metres (tip to back), per mode. */
   sizeM: { ride: 1.0, foot: 0.75 },
   /** On the scooter it floats this much farther ahead per m/s, up to aheadExtraMaxM, metres. */
@@ -46,7 +46,7 @@ export const GUIDE_LOOK = {
   /** It never floats closer than this to the rider (it would clip the scooter), metres. */
   clearAheadM: 5,
   /** Front edge tilted up towards the camera, radians. */
-  tiltRad: 0.42,
+  tiltRad: { ride: 0.42, foot: 0 },
   /** Turn rate of the smoothed heading, 1/s. */
   turnRate: 7,
   bobM: 0.07,
@@ -408,7 +408,7 @@ export function createGuide(scene: Scene, groundAt: GroundAt): Guide {
       arrow.rotation.set(0, 0, 0);
       arrow.rotation.order = 'YXZ';
       arrow.rotation.y = heading;
-      arrow.rotation.x = -GUIDE_LOOK.tiltRad;
+      arrow.rotation.x = -GUIDE_LOOK.tiltRad[mode];
       arrow.scale.setScalar(size);
       if (!shownArrow) {
         arrow.geometry.setDrawRange(0, arrowIndexCount);
