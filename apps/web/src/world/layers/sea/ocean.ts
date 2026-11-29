@@ -301,7 +301,8 @@ void main() {
     alpha = 1.0 - (1.0 - fresnel) * see * 0.75;
     vec2 shoreDx = dFdx(vWorld.xz);
     vec2 shoreDy = dFdy(vWorld.xz);
-    if (depth < 2.0 && dist < 2500.0) {
+    // The wash reaches at most 0.72 m; the outer lip ends at 0.56 * reach + 0.16.
+    if (depth > -0.12 && depth < 0.73 && dist < 2500.0) {
       float lapping = 0.5 + 0.5 * sin(uTime * 0.8 + secNoise2(vWorld.xz * 0.07) * 6.2832);
       float reach = 0.16 + 0.56 * lapping;
       float band = 1.0 - smoothstep(0.0, reach, depth);

@@ -1541,3 +1541,9 @@ Each pixel comparison graded the same scene texture with both programs. Two ten-
 The moving foam lip samples bubble coverage at four positions across each shoreline pixel. The positions follow the projected footprint on the water, including its long axis at grazing angles. The [enlarged crops from Barreirinha](barreirinha-shore-foam.png) show the previous single sample, the new filter and a 64-sample reference, from left to right.
 
 On Intel UHD, five camera positions and wave phases per approach were rendered at fixed Low scale 0.65. The reference integrated only bubble coverage over an 8 × 8 grid in each pixel. Summed absolute RGB error against it fell by 77.6% from deck height near São Tiago, 79.9% off the beach and 92.4% off the baths. Median GPU time for the ocean draw changed from 0.395 to 0.396 ms at deck height and from 0.269 to 0.309 ms at the baths. A separate ten-second moving view of the baths on Auto at 1920 × 1080 averaged 65.5 FPS with a 16.5 ms p95 interval. No shader or page errors occurred in these checks.
+
+### Foam sampling outside the wash
+
+The filtered foam now runs only at depths between −0.12 and 0.73 metres. Its wash reaches at most 0.72 m and the lip fades completely by 0.56 × reach + 0.16 m. Below the lower bound its coverage is already zero.
+
+In Chrome on Intel UHD at fixed Low scale 0.65, all 15 paired RGB captures matched exactly across the deck, beach and baths approaches at five successive wave phases. Alternating the original and bounded shaders in five-frame blocks yielded 126 original and 130 revised ocean draw samples per pose. Median time fell from 0.311 to 0.257 ms at the baths and from 0.381 to 0.378 ms off São Tiago. These timings cover the ocean draw alone.
