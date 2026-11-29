@@ -620,6 +620,10 @@ describe('story director', () => {
     expect(story.complete('play-match')).toBe(true);
     expect(story.state().beat).toBe('won');
     const won = BEATS.find((beat) => beat.id === 'won')!;
+    // Every line of the beat points where the chip points next: Mapsky, no grill, no taxi home.
+    const said = won.steps.flatMap((step) => (step.text ? [step.text] : []));
+    expect(said.some((text) => text.includes('Mapsky'))).toBe(true);
+    for (const text of said) expect(text).not.toMatch(/grill|taxi|home|food/i);
     run(story, won.endS + 0.2, { x: 174, z: 736, speed: 0, riding: false });
     expect(world.log).toContain('toast Unlocked: taxi');
     expect(story.state().objective).toBe('hear-pitch');

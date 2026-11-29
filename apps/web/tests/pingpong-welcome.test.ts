@@ -131,7 +131,9 @@ describe('the welcome match against Pablo', () => {
   });
 
   it('says what comes next on the result card', () => {
-    expect(welcomeNote(true, welcomePlan(0), 0)).toMatch(/taxi/i);
+    // The goal chip says "Hear Mapsky's pitch" next: the card points there, not elsewhere.
+    expect(welcomeNote(true, welcomePlan(0), 0)).toMatch(/Mapsky/);
+    expect(welcomeNote(true, welcomePlan(0), 0)).not.toMatch(/grill|taxi|eat/i);
     expect(welcomeNote(true, welcomePlan(3), 3)).toMatch(/LGTM/);
     expect(welcomeNote(false, welcomePlan(0), 1)).toMatch(/rematch/i);
     expect(welcomeNote(false, welcomePlan(1), 2)).toMatch(/coffee/i);
