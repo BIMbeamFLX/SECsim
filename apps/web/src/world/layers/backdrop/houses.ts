@@ -451,7 +451,7 @@ export function createHouseMaterial(lit: IUniform<number>, farM = { value: HOUSE
   const material = new MeshLambertMaterial({ flatShading: true });
   const fog = farFogFragment();
   return extendMaterial(material, {
-    key: 'backdrop-houses-9',
+    key: 'backdrop-houses-10',
     uniforms: { uBdLit: lit, uBdHouseFarM: farM },
     edit(shader) {
       shader.vertexShader = insertAfter(
@@ -496,7 +496,7 @@ vec2 bays = vec2(3.0, 1.0);
 #endif
 float bdPick = fract(sin(dot(bdSeed, vec2(12.9898, 78.233))) * 43758.5453);
 vBdFacade = vec4(vec2(position.x + position.z, position.y) * bays,
-  (1.0 - aPart) * position.y, step(bdPick, uBdLit * 1.6));
+  (1.0 - aPart) * position.y, uBdLit > 0.0 ? step(bdPick, uBdLit * 1.6) : 0.0);
 `,
       );
       let fragment = insertAfter(
@@ -511,8 +511,6 @@ vec2 withinBay = fract(vBdFacade.xy);
 vec2 dist = abs(withinBay - vec2(0.5, 0.54));
 vec2 pane = 1.0 - smoothstep(vec2(0.19, 0.22) - edge, vec2(0.19, 0.22) + edge, dist);
 float wall = step(0.001, vBdFacade.z);
-float bdPane = pane.x * pane.y * wall
-  * (1.0 - smoothstep(0.22, 0.8, max(pixel.x, pixel.y)));
 float skyReflection = smoothstep(0.38 - edge.y, 0.66 + edge.y, withinBay.y);
 // As each bay axis becomes subpixel, retain its mean glazed fraction.
 vec2 unresolved = smoothstep(vec2(0.22), vec2(0.8), pixel);
@@ -529,8 +527,11 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.14, 0.13, 0.12) * vBdHouse, foot
         'emissivemap_fragment',
         /* glsl */ `
 float room = fract(dot(floor(vBdFacade.xy), vec2(0.38197, 0.61803)) + vBdHouse.r * 3.17);
-totalEmissiveRadiance += vec3(1.0, 0.62, 0.3) * (0.32 + 0.38 * room)
-  * step(0.29, room) * bdPane * vBdFacade.w;
+// Integrating the room brightness from 0.29 to 1 gives 0.401 per bay at a distance.
+float roomGlow = mix((0.32 + 0.38 * room) * step(0.29, room), 0.401,
+  max(unresolved.x, unresolved.y));
+totalEmissiveRadiance += vec3(1.0, 0.62, 0.3) * roomGlow
+  * coverage.x * coverage.y * wall * vBdFacade.w;
 `,
       );
       shader.fragmentShader = replaceChunk(fragment, 'fog_fragment', fog);

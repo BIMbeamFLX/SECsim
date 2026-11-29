@@ -1453,3 +1453,9 @@ A ten-second sweep from the quay across the hillside at 16:00 averaged 73.9 FPS 
 As the camera moves away, detailed ridge ends now converge on the distant roof peak. The blend finishes by the distance at which a returning cell can switch back to its detailed geometry. Both meshes keep the same eaves and wall faces.
 
 A production browser traversal crossed both distance thresholds of a 1,404-house cell with a 1,428 m view-adjusted reference distance. The cell switched to the distant mesh at 1.10 times that distance and back at 0.90. In separate fixed-camera RGB comparisons, rendering the previous detailed ridges instead of the distant mesh in the far cells changed 632 pixels from the quay and 28 from the waterfront. With the ridge blend both comparisons were pixel-identical. A ten-second hillside pan on Intel UHD Auto at a 1920 × 1080 viewport averaged 71.8 FPS with a 14.1 ms p95 frame interval.
+
+## Hillside windows after dark
+
+The [matched 22:00 views from the quay](hillside-windows-at-night.jpg) compare the previous hillside on the left with the filtered window emission on the right. As the projected window spacing falls below one pixel, each wall retains the mean light from its glazed area and occupied rooms. Roofs and exposed foundations receive no window emission. At zero occupancy the shader also turns off the small set of houses whose random seed evaluates to exactly zero.
+
+The two direct scene captures at 1920 × 1080 differed in 5,516 pixels at 22:00 and eight at 14:00. A ten-second night pan on Intel UHD Auto at the same viewport averaged 77.6 FPS with a 14.0 ms p95 interval.
