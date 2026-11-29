@@ -1513,3 +1513,14 @@ Two terrain variants were compared against the original shader in alternating fi
 The 30 cm roof tiles used to retain independent colour tints even when multiple tiles projected into one pixel. Their colour variation now fades to its mean using the same pixel footprint as their joints. The [matched rooftop crops](terrace-tile-filter.png) show the original on the left and the filtered material on the right at twice the captured size.
 
 A production Chrome comparison at 16:00 on Intel UHD, Low, fixed scale 1 captured both shaders at the same instant. In the elevated city view, 67,827 of 1,398,799 pixels changed in rounded luminance, all by less than eight levels out of 255. The second offshore leg at its three-quarter point was identical in RGB. The shader produced no page or compilation errors. These fixed views check the visual effect, not the frame rate of a moving ship.
+
+### Pixel load during the second offshore leg
+
+On build b7f7c17, Chrome on Intel UHD traversed the same ten-second leg at deck height from (535, 1665) to (845, 1470), at 16:00. Each fixed scale ran in two separate page loads, with two traversals per load, in A/B/B/A order. The viewport was 1920 × 1080 and the base pixel ratio was 0.822. Both scales used Low. Scene dimensions were approximately 1025 × 577 at 0.65 and 867 × 488 at 0.55.
+
+| Fixed scene scale | Frame intervals | Mean FPS | p95 interval | Over 16.7 ms |
+| --- | ---: | ---: | ---: | ---: |
+| 0.65 | 2236 | 55.8 | 23.6 ms | 33.6% |
+| 0.55 | 2561 | 64.0 | 22.3 ms | 7.1% |
+
+A second A/B/B/A run repeated the route on Auto and changed only the integrated controller's load percentile. At the current 90th percentile, four passes averaged 65.8 FPS with 140 of 2633 intervals over 16.7 ms and a mean sampled scale of 0.529. At the trial 92.5th percentile they averaged 65.9 FPS with 132 of 2636 over budget and a mean scale of 0.528. Variation between repeated passes exceeded the difference between controllers. The existing percentile was retained. No shader or page errors occurred. These are animation-frame intervals on one GPU and route.
