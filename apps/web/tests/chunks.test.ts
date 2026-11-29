@@ -94,6 +94,18 @@ describe('selectLevel', () => {
     expect(selectLevel(1400, distances, -1, 0.1)).toBe(-1);
     expect(selectLevel(1300, distances, -1, 0.1)).toBe(2);
   });
+
+  it('uses the same hysteresis thresholds with a partial level override', () => {
+    const levels = distances.map(maxDistance => ({ object: new Group(), maxDistance }));
+    const overrides: number[] = [];
+    overrides[1] = 500;
+    for (const active of [-1, 0, 1, 2]) {
+      for (const d of [0, 110, 450, 500, 550, 1400, 1500, 1700]) {
+        expect(selectLevel(d, levels, active, 0.1, 1, overrides))
+          .toBe(selectLevel(d, [100, 500, 1500], active, 0.1));
+      }
+    }
+  });
 });
 
 function frustumOf(camera: PerspectiveCamera): Frustum {

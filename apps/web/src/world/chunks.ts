@@ -120,32 +120,42 @@ export function chunksInRect(
   return out;
 }
 
+type LevelDistances = readonly number[] | readonly ChunkLevel[];
+
+function maxDistanceAt(levels: LevelDistances, index: number, overrides?: readonly number[]): number {
+  const level = levels[index];
+  return overrides?.[index] ?? (typeof level === 'number' ? level : level.maxDistance);
+}
+
 /**
  * Pick a level for a distance: the first level whose maxDistance exceeds it, -1 beyond the last.
  * A level that is already active is kept within the hysteresis band to avoid flicker.
  */
 export function selectLevel(
   distance: number,
-  maxDistances: readonly number[],
+  maxDistances: LevelDistances,
   current = -1,
   hysteresis = 0,
   scale = 1,
+  overrides?: readonly number[],
 ): number {
   let wanted = -1;
   for (let i = 0; i < maxDistances.length; i += 1) {
-    if (distance < maxDistances[i] * scale) {
+    if (distance < maxDistanceAt(maxDistances, i, overrides) * scale) {
       wanted = i;
       break;
     }
   }
   if (wanted === current || hysteresis <= 0) return wanted;
   if (current >= 0 && current < maxDistances.length) {
-    const upper = maxDistances[current] * scale * (1 + hysteresis);
-    const lower = current > 0 ? maxDistances[current - 1] * scale * (1 - hysteresis) : 0;
+    const upper = maxDistanceAt(maxDistances, current, overrides) * scale * (1 + hysteresis);
+    const lower = current > 0
+      ? maxDistanceAt(maxDistances, current - 1, overrides) * scale * (1 - hysteresis)
+      : 0;
     if (distance < upper && distance >= lower) return current;
   } else if (current === -1 && maxDistances.length > 0) {
     const last = maxDistances.length - 1;
-    if (distance >= maxDistances[last] * scale * (1 - hysteresis)) return -1;
+    if (distance >= maxDistanceAt(maxDistances, last, overrides) * scale * (1 - hysteresis)) return -1;
   }
   return wanted;
 }
@@ -178,7 +188,7 @@ export class ChunkGroup {
   readonly chunks: Chunk[] = [];
   private readonly hysteresis: number;
   private readonly cullMarginM: number;
-  private readonly overrides = new Map<number, number>();
+  private overrides?: number[];
   private distanceScale = 1;
   private readonly closest = new Vector3();
   private readonly cullBox = new Box3();
@@ -227,7 +237,7 @@ export class ChunkGroup {
 
   /** Override the maxDistance of one level index for all chunks, metres. */
   setLodDistance(level: number, distance: number): void {
-    this.overrides.set(level, distance);
+    (this.overrides ??= [])[level] = distance;
   }
 
   /** Scale all level distances, e.g. by quality tier. */
@@ -242,15 +252,11 @@ export class ChunkGroup {
    * Call once per frame from Layer.update.
    */
   update(cameraPosition: Vector3, frustum?: Frustum): void {
-    const distances: number[] = [];
     for (const chunk of this.chunks) {
       chunk.box.clampPoint(cameraPosition, this.closest);
       chunk.distance = this.closest.distanceTo(cameraPosition);
-      if (distances.length !== chunk.levels.length) distances.length = chunk.levels.length;
-      for (let i = 0; i < chunk.levels.length; i += 1) {
-        distances[i] = this.overrides.get(i) ?? chunk.levels[i].maxDistance;
-      }
-      let level = selectLevel(chunk.distance, distances, chunk.active, this.hysteresis, this.distanceScale);
+      let level = selectLevel(chunk.distance, chunk.levels, chunk.active, this.hysteresis,
+        this.distanceScale, this.overrides);
       if (level >= 0 && frustum) {
         this.cullBox.copy(chunk.box).expandByScalar(this.cullMarginM);
         if (!frustum.intersectsBox(this.cullBox)) level = -1;
