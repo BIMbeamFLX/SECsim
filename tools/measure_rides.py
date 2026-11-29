@@ -107,6 +107,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("url", help="Root URL of a running SECsim build")
     parser.add_argument("--quality", choices=["auto", "low", "medium", "high"], default="high")
+    parser.add_argument("--scale", type=float, help="Fixed scene render scale, from 0.5 to 1")
     parser.add_argument("--width", type=int, default=1920)
     parser.add_argument("--height", type=int, default=1080)
     parser.add_argument(
@@ -121,6 +122,9 @@ def main() -> None:
         help="Ask Chrome for its high performance GPU on a hybrid laptop",
     )
     args = parser.parse_args()
+    if args.scale is not None and (args.quality == "auto" or not 0.5 <= args.scale <= 1):
+        parser.error("--scale requires a fixed quality tier and a value from 0.5 to 1")
+    scale_query = "" if args.scale is None else f"&scale={args.scale}"
     if args.screenshots:
         args.screenshots.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as playwright:
@@ -135,7 +139,7 @@ def main() -> None:
             "console", lambda msg: errors.append(msg.text) if "Shader Error" in msg.text else None
         )
         page.goto(
-            f"{args.url.rstrip('/')}/?intro=0&audio=0&quality={args.quality}",
+            f"{args.url.rstrip('/')}/?intro=0&audio=0&quality={args.quality}{scale_query}",
             wait_until="domcontentloaded",
         )
         page.wait_for_function("!!window.__secsim?.scooter", timeout=120000)

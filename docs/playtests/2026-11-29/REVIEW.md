@@ -1024,3 +1024,16 @@ Build `1c25d22`, Chrome on the RTX 4080 Laptop GPU, D3D11, 1920 × 1080. Four tw
 | Promenade, 19:00 | 125.0 | 100.3 | 14.0 | 14.0 | 0.5% |
 
 An independent 157.3 m Arriaga ride counted 1,288 main-world draws into the 1920 × 1080 HDR scene target over 1,288 animation callbacks. The draw count checks that the benchmark was sampling a world that rendered every frame. It does not measure physical display presentation. These runs establish current throughput on one laptop. The earlier shadow and MSAA experiments used other builds and sessions, so the difference between those numbers and this table cannot be attributed to the raycast changes alone.
+
+## Scooter rides at the reported clipping screenshot dimensions
+
+Build `fa144d4`, Chrome on the RTX 4080 Laptop GPU (D3D11), 3787 × 1921 viewport, pixel ratio 1. Each column shows mean FPS and the percentage of animation intervals above 16.7 ms. Each configuration ran the same four twelve-second routes in a fresh browser session. Auto started on Medium and reported Medium at scale 1 at all four endpoints.
+
+| Route | High 100% | High 85% | High 75% | Auto |
+| --- | ---: | ---: | ---: | ---: |
+| Promenade, 17:00 | 69.4 / 14.8% | 77.9 / 6.8% | 81.5 / 5.7% | 86.5 / 2.7% |
+| Rua 5 de Outubro | 83.2 / 3.2% | 93.3 / 0.9% | 102.7 / 0.5% | 97.8 / 0.5% |
+| Arriaga | 70.9 / 10.8% | 80.1 / 2.6% | 85.8 / 1.8% | 86.8 / 1.4% |
+| Promenade, 19:00 | 71.7 / 11.7% | 80.2 / 7.5% | 88.9 / 1.2% | 90.4 / 1.2% |
+
+All sixteen rides stayed on their mapped carriageways. The daytime promenade exceeded the frame budget on more than 5% of intervals even at High 75%. Both scene scale and tier merit consideration at this resolution. Runs include live simulation and end at slightly different positions. To repeat a fixed-scale column against a running production build, use `uv run tools/measure_rides.py <url> --width 3787 --height 1921 --prefer-discrete --quality high --scale 0.75`.
