@@ -232,3 +232,9 @@ Fourteen of the twenty frame intervals above 25.01 ms fell in the first 100 m. I
 The loading pass now compiles representative opaque shadow casters, including colour-instanced buoys and the parked taxi. In the instrumented repeat of the first 100 m, no WebGL program-log read exceeded 2 ms during the ride. The same probe previously found six shadow draws with 40–48 ms reads.
 
 On the full 822 m ride with automatic quality, the first 100 m p99 dropped from 50 to 25 ms. The count of frames above 25.01 ms fell from 14 to 7 at departure and from 20 to 11 over the entire ride. The scooter reached the door in 110.8 seconds, averaging 62.1 FPS with a 20.8 ms p95. The largest interval was still 170.8 ms at the start (previously 175 ms). These are single runs per build and the ending render scales were 0.65 and 0.70 respectively.
+
+## Apartment taxi silhouette
+
+The parked rank and moving taxi share a tapered sedan body, rear lamps and a continuous blue waist stripe. The cabin has sloped front and rear glass and a divided side window. Each vehicle has 380 triangles (previously 280), within the existing 400-triangle budget. The two parked taxis still share one instanced mesh. [Apartment rank comparison, earlier on the left](taxi-silhouette.jpg).
+
+An eight-second moving-camera pass around the apartment taxi at 16:00 averaged 62.4 FPS with a 20.8 ms p95 on Intel UHD Auto at a 1920 × 1080 viewport. The render scale ended at 0.70. No browser or shader errors were reported.

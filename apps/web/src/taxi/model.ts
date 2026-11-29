@@ -1,12 +1,13 @@
 /**
  * The taxi built in code: a stylised Funchal taxi (yellow, one blue band, white roof box, no
- * logo, no brand) from a few boxes and cylinders, about 300 triangles in one geometry with
+ * logo, no brand) from tapered bodywork and wheels, under 400 triangles in one geometry with
  * vertex colours, so a parked row is one instanced draw call. The rank sign is a pole with a
  * board. Origin at the ground between the wheels, the nose points +z.
  */
 import {
   BoxGeometry,
-  type BufferGeometry,
+  BufferGeometry,
+  CircleGeometry,
   CanvasTexture,
   Color,
   CylinderGeometry,
@@ -49,6 +50,62 @@ function box(w: number, h: number, d: number, color: number, x: number, y: numbe
   return part(new BoxGeometry(w, h, d), color, x, y, z);
 }
 
+/** Eight-sided horizontal section with clipped corners, in metres from the axles' midpoint. */
+function section(y: number, w: number, rear: number, nose: number, cut: number): number[][] {
+  return [[-w, y, rear + cut], [-w + cut, y, rear], [w - cut, y, rear], [w, y, rear + cut],
+    [w, y, nose - cut], [w - cut, y, nose], [-w + cut, y, nose], [-w, y, nose - cut]];
+}
+
+function bodywork(): BufferGeometry {
+  const C = TAXI_COLORS;
+  const positions: number[] = [], colors: number[] = [];
+  function triangle(a: number[], b: number[], c: number[], tint: number): void {
+    positions.push(...a, ...b, ...c);
+    const color = new Color(tint);
+    for (const point of [a, b, c]) {
+      const sky = tint === C.glass && point[1] > 1.4;
+      const shade = sky ? new Color(0x506474) : color;
+      colors.push(shade.r, shade.g, shade.b);
+    }
+  }
+  function belt(lower: number[][], upper: number[][], tint: number, windows = false): void {
+    for (let i = 0; i < lower.length; i++) {
+      const j = (i + 1) % lower.length;
+      const color = windows && i % 2 === 0 ? C.body : tint;
+      triangle(lower[i], upper[i], upper[j], color);
+      triangle(lower[i], upper[j], lower[j], color);
+    }
+  }
+  const base = section(0.34, 0.81, -2.10, 2.09, 0.18);
+  const waist = section(0.65, 0.88, -2.20, 2.20, 0.15);
+  const stripe = section(0.74, 0.88, -2.20, 2.20, 0.15);
+  const shoulder = section(0.92, 0.84, -2.09, 2.03, 0.17);
+  const sill = section(0.96, 0.79, -1.53, 1.23, 0.11);
+  const roof = section(1.43, 0.66, -0.99, 0.52, 0.10);
+  belt(base, waist, C.body);
+  belt(waist, stripe, C.band);
+  belt(stripe, shoulder, C.body);
+  belt(shoulder, sill, C.body);
+  belt(sill, roof, C.glass, true);
+  for (let i = 1; i < 7; i++) {
+    triangle(roof[0], roof[i + 1], roof[i], C.body);
+    triangle(base[0], base[i], base[i + 1], C.tyre);
+  }
+  // The black centre pillar follows the rake of each side window.
+  for (const sign of [-1, 1]) {
+    const pillar = [[0.793, 0.96, -0.35], [0.663, 1.43, -0.35],
+      [0.663, 1.43, -0.24], [0.793, 0.96, -0.24]].map(([x, y, z]) => [sign * x, y, z]);
+    if (sign < 0) pillar.reverse();
+    triangle(pillar[0], pillar[1], pillar[2], C.tyre);
+    triangle(pillar[0], pillar[2], pillar[3], C.tyre);
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 function wheel(x: number, z: number): BufferGeometry {
   const g = new CylinderGeometry(0.32, 0.32, 0.22, 10, 1);
   g.applyMatrix4(new Matrix4().makeRotationZ(Math.PI / 2));
@@ -60,19 +117,16 @@ export function createTaxiGeometry(): BufferGeometry {
   const C = TAXI_COLORS;
   const halfW = TAXI_SIZE.widthM / 2;
   const parts = [
-    // Lower body, the blue band along both sides, the cabin and its glass.
-    box(TAXI_SIZE.widthM, 0.62, TAXI_SIZE.lengthM, C.body, 0, 0.62, 0),
-    box(TAXI_SIZE.widthM + 0.02, 0.13, TAXI_SIZE.lengthM - 0.5, C.band, 0, 0.66, 0),
-    box(1.58, 0.5, 2.2, C.body, 0, 1.18, -0.2),
-    box(1.6, 0.34, 1.9, C.glass, 0, 1.17, -0.2),
-    box(1.5, 0.34, 2.24, C.glass, 0, 1.17, -0.2),
-    // Roof box "TAXI" (the word sits on its own canvas only on the rank sign; the box is plain).
-    box(0.72, 0.2, 0.3, C.roof, 0, 1.53, -0.15),
-    // Lights and plates; the plate text is invented (TAXI_UI.plate), drawn nowhere in 3D.
-    box(0.3, 0.12, 0.04, C.light, halfW - 0.3, 0.72, TAXI_SIZE.lengthM / 2),
-    box(0.3, 0.12, 0.04, C.light, -halfW + 0.3, 0.72, TAXI_SIZE.lengthM / 2),
-    box(0.52, 0.12, 0.04, C.plate, 0, 0.45, TAXI_SIZE.lengthM / 2 + 0.01),
-    box(0.52, 0.12, 0.04, C.plate, 0, 0.45, -TAXI_SIZE.lengthM / 2 - 0.01),
+    bodywork(),
+    box(0.64, 0.18, 0.29, C.roof, 0, 1.52, -0.16),
+    box(0.50, 0.13, 0.05, C.plate, 0, 0.63, -2.19),
+    box(0.50, 0.13, 0.05, C.plate, 0, 0.63, 2.19),
+    ...[-1, 1].flatMap(side => [
+      box(0.36, 0.13, 0.065, 0xa52e24, side * 0.53, 0.76, -2.17),
+      box(0.37, 0.12, 0.065, C.light, side * 0.53, 0.76, 2.17),
+      ...[-1.35, 1.35].map(z => part(new CircleGeometry(0.17, 10)
+        .rotateY(side * Math.PI / 2), 0x93999a, side * (halfW + 0.032), 0.32, z)),
+    ]),
     wheel(halfW - 0.08, 1.35),
     wheel(-halfW + 0.08, 1.35),
     wheel(halfW - 0.08, -1.35),

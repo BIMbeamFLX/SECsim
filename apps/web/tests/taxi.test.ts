@@ -153,6 +153,19 @@ describe('the taxi model and its hooks', () => {
     expect(box?.min.y ?? -1).toBeGreaterThanOrEqual(-1e-6);
   });
 
+  it('has sloping front and rear glass above the beltline', () => {
+    const geometry = createTaxiGeometry();
+    const position = geometry.getAttribute('position');
+    const normal = geometry.getAttribute('normal');
+    const slopes = new Set<number>();
+    for (let i = 0; i < position.count; i++) {
+      if (position.getY(i) < 1.4 || normal.getY(i) < 0.3 || Math.abs(normal.getZ(i)) < 0.4) continue;
+      slopes.add(Math.sign(normal.getZ(i)));
+    }
+    expect(slopes).toEqual(new Set([-1, 1]));
+    geometry.dispose();
+  });
+
   it('uses a free call key and marks every hook in game.ts', () => {
     const src = (path: string): string =>
       readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
