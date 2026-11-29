@@ -85,6 +85,8 @@ export interface StoryFrame extends GroundPoint {
   throttle?: number;
   /** True while a cinematic owns the view. */
   cinematic: boolean;
+  /** True while an outing runs: the leash is silent, reach and beats go on. */
+  muted?: boolean;
   /** Hide the in-world waypoint when composing a photograph or capturing without the HUD. */
   hideWaypoint?: boolean;
 }
@@ -276,7 +278,7 @@ export function createStory(options: StoryOptions): Story {
     arrival: { ...director, beginRide },
     update(dt: number, frame: StoryFrame): void {
       elapsed += dt;
-      director.update(dt, frame, frame.cinematic);
+      director.update(dt, frame, frame.cinematic, frame.muted === true);
       guide(frame);
       view.update(dt);
       door.update(dt);

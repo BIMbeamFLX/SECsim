@@ -798,8 +798,10 @@ empty; an old `done` resumes there, and every objective after the ride resumes. 
 system ends an objective with `game.story.complete(id)`: CATCH! ends `catch-key`, and the
 quest log's sync (see Quests) ends `play-match`, `hear-pitch` and `lock-in` from the shelf
 and the talk save, also after a reload. `jump(id)` starts a later objective from outside (the
-quest log is ahead); it refuses unknown ids, before the start, in a beat and backwards.
-Space skips the rest of a
+quest log is ahead); it refuses unknown ids, before the start, in a beat and backwards. While
+an outing runs the frame is `muted`: the leash line, its camera turn and "back on track"
+stay silent and the beacon and route line hide, but reach and beats go on (an outing at the
+cowork must not block the story there). Space skips the rest of a
 beat (`skipBeat`: actions run, lines are dropped). Guardrails (`GUARD`, `stepGuard`): a
 companion line once the goal is 250 m further than at the start of the objective, the camera
 turns to the goal after 2 s without look input, and beyond 600 m or a scooter stuck 6 s

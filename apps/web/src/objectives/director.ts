@@ -128,7 +128,11 @@ export interface StoryDirector {
   /** Show a hint line (e.g. the controls) for a few seconds. */
   hint(text: string, seconds?: number): void;
   say(speaker: string, text: string): void;
-  update(dt: number, player: StoryPlayer, cinematic: boolean): void;
+  /**
+   * One frame. `muted` (an outing runs) silences what guides, the leash line, its camera turn
+   * and "back on track"; unlike `cinematic` it leaves reach, beats and hints running.
+   */
+  update(dt: number, player: StoryPlayer, cinematic: boolean, muted?: boolean): void;
   /** Active objective with its distance, for the HUD; null if none. */
   objective(): StoryObjective | null;
   /**
@@ -426,7 +430,7 @@ export function createStoryDirector(
       hintS = seconds;
     },
     say,
-    update(dt: number, at: StoryPlayer, cinematic: boolean): void {
+    update(dt: number, at: StoryPlayer, cinematic: boolean, muted = false): void {
       player.x = at.x;
       player.z = at.z;
       player.speed = at.speed;
@@ -468,7 +472,14 @@ export function createStoryDirector(
             }
           }
         }
-        updateGuard(dt, def, target, at);
+        if (muted) {
+          // The leash starts over from where the player stands once the mute ends.
+          guard = createGuardState();
+          lostAt = null;
+          turnTo = null;
+        } else {
+          updateGuard(dt, def, target, at);
+        }
         handle(chain.update(player, target));
       }
       if (chain.phase === 'beat') playBeat(dt);

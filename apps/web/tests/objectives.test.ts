@@ -848,6 +848,41 @@ describe('story director', () => {
     expect(greeting.jump('free-time')).toBe(false);
     expect(greeting.state().beat).toBe('pablo');
   });
+
+  it('still reaches and plays beats while muted, without the leash', () => {
+    const world = fakeWorld();
+    const story = createStoryDirector(world.ports);
+    world.stored.value = 'go-to-cowork';
+    const muted = (seconds: number, x: number, z: number, speed: number): void => {
+      for (let t = 0; t < seconds; t += 0.1) {
+        story.update(0.1, { x, z, speed, riding: false }, false, true);
+      }
+    };
+    muted(1, 0, 890, 0);
+    expect(story.state().objective).toBe('go-to-cowork');
+    expect(world.beacon).toBe('Cowork');
+    const before = world.said.length;
+    // Past the leash and far beyond "lost": no line, no camera turn, no "back on track".
+    muted(0.5, -300, 890, 4);
+    muted(0.5, -700, 890, 4);
+    expect(world.said.length).toBe(before);
+    expect(story.takeTurn()).toBeNull();
+    expect(story.lost()).toBeNull();
+    expect(story.prompt()).toBeNull();
+    // A hint line still shows.
+    story.hint('Hold still', 5);
+    expect(story.prompt()).toBe('Hold still');
+    // The mute ends: the leash restarts from where the player stands.
+    run(story, 0.5, { x: -700, z: 890, speed: 4, riding: false });
+    expect(world.said.length).toBe(before);
+    expect(story.lost()).toBeNull();
+    // Muted is not cinematic: the goal is still reached and its beat plays to the end.
+    muted(0.2, 174, 733, 0);
+    expect(story.state().beat).toBe('pablo');
+    muted(40, 174, 733, 0);
+    expect(story.state().objective).toBe('play-match');
+    expect(world.said.some((line) => line.startsWith('PABLO'))).toBe(true);
+  });
 });
 
 describe('HUD goal chip', () => {

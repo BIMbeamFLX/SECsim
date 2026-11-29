@@ -1557,11 +1557,14 @@ export async function createGame(
     passersby?.update(dt);
     arrival.update(dt, subject());
     const cameraPhone = outings.active === 'photo' && !cinematic;
-    const hideWaypoint = hudHidden || cameraPhone;
+    // An outing mutes the story's guidance: no beacon, no route line, no leash line.
+    const muted = outings.active !== null;
+    const hideWaypoint = hudHidden || cameraPhone || muted;
     story.update(dt, {
       ...subject(),
       riding: vehicles.riding,
       cinematic: cinematic !== null,
+      muted,
       hideWaypoint,
       throttle: state.moveY, // flow hook
     });
