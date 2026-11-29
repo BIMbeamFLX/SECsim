@@ -1251,3 +1251,15 @@ The loading pass now distinguishes opaque casters by their morph target layout a
 On the same twelve road tiles in the production browser build, the median time to simplify the batch fell from 71.8 ms to 29.2 ms across nine runs per build. Buffer fingerprints matched for positions, normals, road attributes and triangle indices on all twelve tiles. A regression test covers rounded position cells and signed attribute seams.
 
 On the offshore route at native 3787 × 1921, High, the longest frame interval was 27.8 ms on the first pass and 28.0 ms on the repeat. The first-pass maximum matched the previous build. The batch benchmark measures CPU work and does not establish an improvement in the worst rendered frame. The browser reported no errors.
+
+## Offshore frame pacing by render scale
+
+Repeated the 130 m leg at 3787 × 1921 on High, four passes in one fresh production browser session per scale. The camera followed the same time-based path at 34.5 m/s. These runs sampled animation-frame timestamps without the CPU profiler, per-draw hooks or GPU queries.
+
+| Scene scale | Frame intervals | Over 16.7 ms | Longest interval |
+| --- | ---: | ---: | ---: |
+| 1.00 | 1,812 | 9 | 30.5 ms |
+| 0.90 | 1,953 | 0 | 16.1 ms |
+| 0.75 | 1,955 | 0 | 9.6 ms |
+
+At native scale the worst interval returned near x=1091 on two passes. A separate instrumented run reached 29.6 ms near that point on both passes. The game callbacks immediately before those gaps took 5.0 and 6.2 ms; their GPU queries returned 8.67 and 8.35 ms. Neither measurement captures compositor presentation. Reducing the scene pixel count changed frame pacing on this route with the same High settings. These are detached-camera results on one machine. They do not establish a universal scale for driving or prove the cause of the native gaps.
