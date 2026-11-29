@@ -129,12 +129,11 @@ vVehicleFinish = vec3(aPaint, glazing, aGlow);
 #endif`,
       );
       let fragment = insertAfter(shader.fragmentShader, 'common', 'uniform float uSecGlow;\n' + finish);
-      fragment = insertAfter(fragment, 'normal_fragment_maps', `
-        if (vVehicleFinish.y > 0.0) {
-          float sky = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix).y;
-          diffuseColor.rgb += vVehicleFinish.y * mix(vec3(.012,.019,.021),
-            vec3(.095,.154,.190), smoothstep(-.18,.55,sky));
-        }`);
+      // Smoked glass picks up the same filtered sky as the bodywork. Use the
+      // standard material's existing reflection sample as the bright layer over the dark cabin.
+      fragment = insertAfter(fragment, 'metalnessmap_fragment', `
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.13,.165,.175), vVehicleFinish.y);
+        metalnessFactor = mix(metalnessFactor, .68, vVehicleFinish.y);`);
       fragment = insertAfter(fragment, 'roughnessmap_fragment', `
         roughnessFactor = mix(roughnessFactor, .32, vVehicleFinish.x);
         roughnessFactor = mix(roughnessFactor, .13, max(vVehicleFinish.y, vVehicleFinish.z));`);

@@ -127,6 +127,20 @@ describe('parked vehicle hero fittings', () => {
     expect(front.length).toBeGreaterThan(0);
     expect(front.every(i => normal.getZ(i) === 1)).toBe(true);
     truck.dispose();
+    for (const [name, sill, frontZ] of [
+      ['car_hatch', .951, 1.97], ['car_sedan', .815, 2.23],
+    ] as const) {
+      const car = dressVehicleRear(body.clone(), name);
+      const vertices = car.getAttribute('position');
+      const added = Array.from({ length: vertices.count - count }, (_, i) => count + i);
+      expect(car.groups).toHaveLength(0);
+      expect(added.some(i => vertices.getZ(i) > frontZ)).toBe(true);
+      for (const side of [-1, 1]) {
+        expect(added.some(i => vertices.getX(i) * side > .2 && vertices.getZ(i) > .5 &&
+          vertices.getY(i) > sill && vertices.getY(i) < sill + .08)).toBe(true);
+      }
+      car.dispose();
+    }
     const sport = dressVehicleRear(body.clone(), 'car_sport');
     expect(sport.groups).toHaveLength(0);
     // Front and rear fittings, both handles and five pockets and bevels on each rim.

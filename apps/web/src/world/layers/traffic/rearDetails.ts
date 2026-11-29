@@ -149,6 +149,27 @@ export function dressVehicleRear(body: BufferGeometry, name: string): BufferGeom
     }
   };
   plate(y, z);
+  if (name === 'car_hatch' || name === 'car_sedan') {
+    face = 1;
+    // The panes share a rake, but the hatch cowl sits higher and its side facets start sooner.
+    const hatch = name === 'car_hatch';
+    const sill = hatch ? .951 : .815;
+    plate(hatch ? .381 : .331, hatch ? 1.971 : 2.233);
+    const crease = hatch ? .40 : .47;
+    const glass = (h: number, x: number) =>
+      (hatch ? .94 : .928) - (h - sill) * 1.575 - Math.abs(x) * .015 -
+      Math.max(0, Math.abs(x) - crease) * .31;
+    for (const pivot of [-.38, .26]) {
+      stroke([pivot, sill + .021], [pivot + .14, sill + .046], .015, glass, 0x353b3c);
+      const bladeHeight = (x: number) => sill + .032 + (x - pivot + .13) * .06;
+      const bend = Math.sign(pivot) * crease;
+      const bladeDepth = (h: number, x: number) => glass(h, x) + .004;
+      stroke([pivot - .13, bladeHeight(pivot - .13)], [bend, bladeHeight(bend)], .017,
+        bladeDepth, 0x232829);
+      stroke([bend, bladeHeight(bend)], [pivot + .35, bladeHeight(pivot + .35)], .017,
+        bladeDepth, 0x232829);
+    }
+  }
   if (name === 'car_sport') {
     face = 1;
     plate(.404, 2.180);
