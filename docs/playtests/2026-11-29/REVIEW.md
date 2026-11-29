@@ -268,3 +268,7 @@ On Intel UHD Auto at a 1920 × 1080 viewport, a 2.21 s sample while s18 was play
 The SEC ping-pong print on the inside of the gate cues the courtyard match from the scooter. It uses spare space in the existing landmark sign atlas and two triangles. [Pablo greeting the rider in the courtyard](cowork-pablo-arrival.jpg).
 
 The 454 m ride reached Pablo in 64.2 s. On Intel UHD with automatic quality at a 1920 × 1080 viewport, the revised ride averaged 65.9 FPS (20.8 ms p95, 62.5 ms worst). The last section averaged 58.9 FPS. The baseline averaged 65.9 FPS (20.7 ms p95).
+
+## Table tennis against Pablo
+
+[The match lobby](pablo-match-lobby.jpg) carries the gate poster's print colours into the game. The two score cards mark the server and flip the scoring player's digit. In Chrome the score advanced during autoplay, and a second point with reduced motion updated without another flip. At 390 × 700 the difficulty card fit with 16 px margins. A 240-frame desktop rally sample at 1920 × 1080 averaged 63.9 FPS (20.8 ms p95).

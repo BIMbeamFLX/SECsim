@@ -102,6 +102,15 @@ export function createPingPongView(container: HTMLElement, handlers: ViewHandler
   root.setAttribute('aria-label', 'Table tennis against Pablo');
   const canvas = element('canvas', 'pp-canvas', root);
   const board = element('div', 'pp-board', root);
+  const scoreRow = element('div', 'pp-score', board);
+  const cards = (['You', 'Pablo'] as const).map((name) => {
+    const card = element('div', 'pp-score-card', scoreRow);
+    const label = element('span', 'pp-score-name', card);
+    label.textContent = name;
+    const number = element('strong', 'pp-score-number', card);
+    return { card, number };
+  });
+  const rules = element('div', 'pp-rules', board);
   const subtitle = element('div', 'pp-subtitle', root);
   subtitle.setAttribute('role', 'status');
   subtitle.setAttribute('aria-live', 'polite');
@@ -116,7 +125,6 @@ export function createPingPongView(container: HTMLElement, handlers: ViewHandler
   const opponent = document.createElement('img');
   opponent.src = pabloFigure;
   let projection: TableProjection = createTableProjection(1, 1);
-  let shownScore = '';
 
   /** True for pointer events over the play area, not over a card or a button. */
   const onField = (event: PointerEvent): boolean =>
@@ -339,20 +347,28 @@ export function createPingPongView(container: HTMLElement, handlers: ViewHandler
     ctx.fill();
   }
 
+  let lastBoard = '';
   function setBoard(state: Readonly<MatchState>): void {
-    const serve = (side: 'player' | 'pablo'): string =>
-      state.server === side && state.phase !== 'over' ? ' •' : '';
-    const text =
-      `You${serve('player')}  ${state.score.player} : ${state.score.pablo}  ` +
-      `Pablo${serve('pablo')}|${DIFFICULTY_LABEL[state.difficulty]} · first to ` +
-      `${state.pointsToWin}, win by ${RULES.winBy}`;
-    if (text === shownScore) return;
-    shownScore = text;
-    const [main, sub] = text.split('|');
-    board.replaceChildren();
-    element('div', 'pp-score', board).textContent = main;
-    element('div', 'pp-rules', board).textContent = sub;
-    root.dataset.score = `${state.score.player}-${state.score.pablo}`;
+    const score = `${state.score.player}-${state.score.pablo}`;
+    const server = state.phase === 'over' ? '' : state.server;
+    const key = `${score}/${server}/${state.pointsToWin}/${state.difficulty}`;
+    if (key === lastBoard) return;
+    lastBoard = key;
+    for (const [i, side] of (['player', 'pablo'] as const).entries()) {
+      const { card, number } = cards[i];
+      card.classList.toggle('pp-serving', server === side);
+      const value = String(state.score[side]);
+      if (value === number.textContent) continue;
+      if (state.score[side] > Number(number.textContent) &&
+          !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        number.animate([{ transform: 'rotateX(-65deg)' }, { transform: 'rotateX(0)' }],
+          { duration: 170, easing: 'ease-out' });
+      }
+      number.textContent = value;
+    }
+    const sub = `${DIFFICULTY_LABEL[state.difficulty]} · first to ${state.pointsToWin}, win by ${RULES.winBy}`;
+    if (rules.textContent !== sub) rules.textContent = sub;
+    if (root.dataset.score !== score) root.dataset.score = score;
   }
 
   return {

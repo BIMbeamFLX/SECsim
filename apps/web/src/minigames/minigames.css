@@ -40,22 +40,47 @@
   position: absolute;
   top: 14px;
   left: max(14px, env(safe-area-inset-left));
-  padding: 6px 12px;
-  border-left: 3px solid var(--ui-orange);
-  border-radius: 8px;
-  background: var(--ui-ink);
+  padding: 7px;
+  border-bottom: 3px solid #e98536;
+  background: #242326;
   text-align: left;
   font-variant-numeric: tabular-nums;
 }
 
 .pp-score {
-  font-size: clamp(20px, 3vw, 30px);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  white-space: pre;
+  display: flex;
+  gap: 4px;
+}
+
+.pp-score-card {
+  flex: 1;
+  perspective: 200px;
+  text-align: center;
+}
+
+.pp-score-name {
+  display: block;
+  color: #f5e7ce;
+  font: bold 11px/1.6 monospace;
+  text-transform: uppercase;
+}
+
+.pp-serving .pp-score-name::after {
+  content: ' •';
+  color: #ff983e;
+}
+
+.pp-score-number {
+  display: block;
+  color: #211e1d;
+  background: linear-gradient(to bottom, #f7e8cb 49%, #96856d 50%, #ebd6b6 52%);
+  border-radius: 3px;
+  transform-origin: center;
+  font: 900 clamp(26px, 3vw, 42px)/1.12 system-ui, sans-serif;
 }
 
 .pp-rules {
+  margin-top: 5px;
   font-size: 12px;
   opacity: 0.75;
 }
@@ -142,6 +167,28 @@
   font-weight: var(--ui-display-weight);
   font-stretch: var(--ui-display-stretch);
   letter-spacing: var(--ui-display-tracking);
+}
+
+.pp-root[data-phase='lobby'] .pp-card {
+  padding: 20px;
+  border: 5px solid #f7e8cb;
+  border-radius: 0;
+  box-shadow: 5px 5px #e98536;
+  background: #222326;
+  color: #f7e8cb;
+  text-align: left;
+}
+
+.pp-root[data-phase='lobby'] .pp-title {
+  max-width: 17ch;
+  color: #ff983e;
+  font: 900 clamp(26px, 3vw, 36px)/0.98 system-ui, sans-serif;
+  letter-spacing: -0.035em;
+  text-transform: uppercase;
+}
+
+.pp-root[data-phase='lobby'] .pp-row {
+  justify-content: flex-start;
 }
 
 .pp-text {
