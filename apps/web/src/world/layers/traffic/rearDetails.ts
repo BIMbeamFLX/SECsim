@@ -17,7 +17,7 @@ const MOUNTS: Record<string, readonly [height: number, z: number, registration: 
 };
 
 type Point = readonly [number, number];
-type Depth = number | ((y: number) => number);
+type Depth = number | ((y: number, x: number) => number);
 const LETTERS: Record<string, string> = {
   A: 'abcefg',
   B: 'cdefg',
@@ -81,7 +81,7 @@ export function dressVehicleRear(body: BufferGeometry, name: string): BufferGeom
     const first = glows.length;
     colour.setHex(hex);
     for (const [x, h] of corners) {
-      const offset = typeof depth === 'number' ? depth : depth(h);
+      const offset = typeof depth === 'number' ? depth : depth(h, x);
       if (sideFace) positions.push(offset, h, -face * x);
       else positions.push(face * x, h, offset);
       colours.push(colour.r, colour.g, colour.b, 1);
@@ -149,6 +149,31 @@ export function dressVehicleRear(body: BufferGeometry, name: string): BufferGeom
     }
   };
   plate(y, z);
+  if (name === 'car_sport') {
+    face = 1;
+    plate(.404, 2.180);
+    // The nose sweeps back towards the wings. Split the intake at its centre crease.
+    const intake = (_h: number, x: number) => 2.128 - Math.abs(x) * .12;
+    const glass = (h: number, x: number) =>
+      .881 - (h - .96) * 1.98 - Math.max(0, Math.abs(x) - .32) * .25;
+    for (const side of [-1, 1]) {
+      const edge = side * .34;
+      const left = Math.min(0, edge), right = Math.max(0, edge);
+      quad([[left, .246], [right, .246], [right * 1.1, .315], [left * 1.1, .315]], intake, 0x303538);
+      panel(left, .28, right, .289,
+        (h, x) => intake(h, x) + .003, 0x697276);
+      // Lens divider, running-light strip and amber reflector follow each headlamp.
+      const lens = (h: number, x: number) =>
+        2.058 - (Math.abs(x) - .42) * .39 - (h - .56) * .29;
+      const l = side > 0 ? .425 : -.618, r = side > 0 ? .618 : -.425;
+      panel(l, .567, r, .579, lens, 0x59616a);
+      panel(l, .599, r, .615, lens, 0xe9f0e9, .55);
+      panel(side * .626 - .012, .54, side * .626 + .012, .591, lens, 0xd68b3e);
+      const arm = side * .31;
+      stroke([arm - .12, .95], [arm + .07, .968], .015, glass, 0x272c30);
+      stroke([arm - .17, .964], [arm + .17, .985], .019, glass, 0x35393b);
+    }
+  }
   if (name === 'van') {
     // The source has a blank white plate projecting from the lower bumper. Its mounting
     // pad stays on the bumper; the legible registration now sits on the tailgate.

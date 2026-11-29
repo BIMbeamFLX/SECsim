@@ -127,6 +127,14 @@ describe('parked vehicle hero fittings', () => {
     expect(front.length).toBeGreaterThan(0);
     expect(front.every(i => normal.getZ(i) === 1)).toBe(true);
     truck.dispose();
+    const sport = dressVehicleRear(body.clone(), 'car_sport');
+    expect(sport.groups).toHaveLength(0);
+    // Both registrations and the close-range lens, intake and wiper fittings.
+    expect((sport.index!.count - body.index!.count) / 3).toBeLessThanOrEqual(160);
+    const sportPoints = sport.getAttribute('position');
+    expect(Array.from({ length: sportPoints.count - count }, (_, i) => sportPoints.getZ(count + i))
+      .some(depth => depth > 2.18)).toBe(true);
+    sport.dispose();
     expect(dressVehicleRear(body, 'scooter_parked')).toBe(body);
     const dressed = dressVehicleRear(body, 'van');
     expect(dressed.groups).toHaveLength(0);

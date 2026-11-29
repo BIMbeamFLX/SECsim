@@ -817,3 +817,22 @@ Two uninstrumented 12-second evening rides at native 1080p High on the RTX
 both with a 13.9 ms p95 interval. Respectively 1.5% and 1.7% of intervals
 exceeded 16.7 ms. The fixed-position timings isolate the grass change; the
 rides include traffic and the rest of the renderer.
+
+## Sports car on Avenida Arriaga
+
+The near sports car has a front registration matching the rear plate, an intake
+crossbar, divided headlamp lenses with amber reflectors and two windscreen
+wipers. The nose fittings follow the swept bumper and the wipers sit at the
+base of the inclined glass. The meshes are merged into the existing instanced
+body. A camera beside the same parked car at 15:00 verified the front details
+in the production game.
+
+The near body rose from 1,802 to 1,892 triangles. The production renderer
+reported one geometry with no material groups at each level, with 300 and 20
+triangles at the two longer distances.
+
+[Same parked car before and after](arriaga-sports-car.jpg).
+
+Two 153.4 m rides through the street with the revised car at native 1080p High
+on the RTX 4080 Laptop averaged 130.6 and 139.4 FPS. Their p95 frame intervals
+were 13.9 and 7.1 ms; 1.5% and 0.4% of intervals exceeded 16.7 ms.
