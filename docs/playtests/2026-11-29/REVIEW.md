@@ -1408,3 +1408,9 @@ Separate timer-query runs measured median GPU time of 8.44 ms for the perspectiv
 Asphalt now evaluates the two paint-weathering noise functions only where a marking covers the pixel. The tyre falloff explicitly squares its signed offset. A paired shader replay at fixed Low, 0.65 scene scale, kept the asphalt geometry, draw order and camera pose identical. Median GPU time for the asphalt draws went from 0.712 to 0.672 ms on the avenue and from 0.727 to 0.662 ms at the [waterfront crossing](avenida-crossing-asphalt.jpg). The direct scene RGB captures with and without the paint branch were pixel-identical at both poses. The two shaders both used explicit squaring for that comparison.
 
 In the production build all four Auto rides completed at the first attempt. Average FPS / p95 frame interval was 71.8 / 20.7 ms on the daytime promenade, 78.5 / 14.0 ms in the centre, 71.8 / 14.1 ms on Arriaga and 73.7 / 14.0 ms on the evening promenade. The material improvement is measurable in isolation; the full daytime run still exhibits missed frames.
+
+## Milky Way from the carrack
+
+At 00:30 the [view from the stern looking out to sea](milky-way-from-stern.jpg) shows a dark dust lane winding along the brighter stellar band. Both use the existing three-dimensional noise field in star coordinates. The shader tapers the light at the edges of the band and skips the four-octave dust calculation beyond them.
+
+In the same south-facing shot on Intel UHD Graphics at a 1920 × 1080 viewport, Low, fixed 0.75 scene scale, alternating the previous and current shaders gave median sky draw times of 2.686 and 2.441 ms. At 13:00 the corresponding times were 1.732 and 1.732 ms and the two direct scene RGB captures matched exactly. A separate ten-second Auto pan from the stern averaged 87.3 FPS with a 14.0 ms p95 frame interval.

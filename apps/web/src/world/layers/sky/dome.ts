@@ -131,9 +131,14 @@ vec3 secStars(vec3 dir) {
     vec3 hue = mix(vec3(1.0, 0.82, 0.62), vec3(0.72, 0.84, 1.0), tint);
     colour = hue * exp(-dist * dist / (size * size)) * (0.35 + 6.0 * magnitude) * twinkle;
   }
-  float band = exp(-pow(dot(d, normalize(vec3(0.42, 0.25, 0.87))) * 3.2, 2.0));
-  float dust = secFbm3(d * 5.0 + 3.0);
-  colour += vec3(0.55, 0.62, 0.8) * band * dust * dust * 0.09;
+  float latitude = dot(d, normalize(vec3(0.42, 0.25, 0.87)));
+  if (abs(latitude) < 0.46) {
+    float dust = secFbm3(d * 5.0 + 3.0);
+    float envelope = 1.0 - smoothstep(0.04, 0.46, abs(latitude));
+    float spine = latitude + (dust - 0.5) * 0.24;
+    float rift = smoothstep(0.012, 0.08, abs(spine));
+    colour += vec3(0.62, 0.68, 0.8) * envelope * dust * dust * mix(0.035, 0.15, rift);
+  }
   return colour;
 }
 
