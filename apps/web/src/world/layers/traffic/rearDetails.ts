@@ -404,6 +404,25 @@ export function dressVehicleRear(body: BufferGeometry, name: string): BufferGeom
     // The centre stop lamp is unlit on a parked vehicle.
     panel(-.165, .885, .165, .904, rearPane, 0x25282a);
     panel(-.145, .89, .145, .9, (h, x) => rearPane(h, x) - .003, 0x762824);
+
+    // Six pressed openings inside each hubcap. The packed axles have asymmetric tracks.
+    sideFace = true;
+    for (const side of [-1, 1]) {
+      face = side;
+      for (const [z, track] of [[1.2717, side > 0 ? .8421 : .8402],
+        [-1.3288, side > 0 ? .8402 : .8384]]) {
+        const depth = side * (track + .0025);
+        const rim = (angle: number, radius: number): Point =>
+          [-side * z + radius * Math.cos(angle), .2792 + radius * Math.sin(angle)];
+        for (let vent = 0; vent < 6; vent++) {
+          const a = vent * Math.PI / 3;
+          quad([rim(a - .20, .079), rim(a - .29, .139),
+            rim(a + .29, .139), rim(a + .20, .079)], depth, 0x32353a);
+          quad([rim(a - .29, .139), rim(a - .27, .148),
+            rim(a + .27, .148), rim(a + .29, .139)], depth, 0x91969a);
+        }
+      }
+    }
   }
 
   const detail = new BufferGeometry();

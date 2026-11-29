@@ -140,6 +140,13 @@ describe('parked vehicle hero fittings', () => {
       for (const side of [-1, 1]) {
         expect(added.some(i => vertices.getX(i) * side > .2 && vertices.getZ(i) > .5 &&
           vertices.getY(i) > sill && vertices.getY(i) < sill + .08)).toBe(true);
+        if (name === 'car_sedan') {
+          for (const axle of [1.2717, -1.3288]) {
+            const rim = added.filter(i => car.getAttribute('normal').getX(i) === side &&
+              Math.hypot(vertices.getY(i) - .2792, vertices.getZ(i) - axle) < .15);
+            expect(rim).toHaveLength(48);
+          }
+        }
       }
       car.dispose();
     }

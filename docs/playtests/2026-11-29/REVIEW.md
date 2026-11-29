@@ -1306,3 +1306,9 @@ The kerb placement sampled road height at four points, but the parked body and i
 The green sedan near (475, 1003) had its rear axle over a zebra crossing. Parking now reuses the rendered road plans to reserve the painted segments and their sidewalk approaches in the vehicle footprint index. This also checks vehicles whose centres fall outside the markings but whose ends overlap them.
 
 [Same crossing and camera before and after](parking-crossing.jpg). The production build left the crossing open. A 122.5 m promenade scooter ride at native 1920 × 1080 High averaged 128.6 FPS, with a p95 interval of 8.5 ms. The browser reported no page or shader errors.
+
+## Sedan hubcaps from scooter height
+
+Measured both axle centres and the four outer hub faces on the packed sedan. Six dark stamped openings and a slim metal edge now break up each solid silver disc. The new faces add 96 triangles to the near mesh and use its existing instanced material. The two distant detail levels retain their previous geometry.
+
+[Same wheel with the new faces hidden and visible](sedan-hubcaps.jpg). A 154 m Arriaga scooter ride on the production build at native 1920 × 1080 High averaged 128.4 FPS with a p95 frame interval of 8.5 ms. The browser reported no shader or page errors.
