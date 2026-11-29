@@ -1,14 +1,23 @@
 /**
  * What one sync of the quest log decides (src/quests/index.ts, decide): which objective a signal
- * ends, which steps the log takes over from the director, and when the log moves the director.
- * Pure: fake facts in, a list of actions out.
+ * ends, which steps the log takes over from the director, and when the log moves the director;
+ * and what the goal chip shows (goalChip). Pure: fake facts in, actions or a chip out.
  */
 import { describe, expect, it } from 'vitest';
 import { VENUES } from '../src/missions/progress';
-import { type Action, decide, type DirectorAt, type Facts, venueNr } from '../src/quests';
+import {
+  type Action,
+  type ChipAt,
+  decide,
+  type DirectorAt,
+  type Facts,
+  type GoalChip,
+  goalChip,
+  venueNr,
+} from '../src/quests';
 import { EMPTY_LOG } from '../src/quests/log';
 import { migrate, STORY_STEPS } from '../src/quests/migrate';
-import type { QuestState } from '../src/quests/types';
+import type { QuestState, Week } from '../src/quests/types';
 
 /** A log whose cursor stands at this step: a story step, or the Demo Day of a week. */
 function logAt(step: string): QuestState {
@@ -206,5 +215,97 @@ describe('the venue of the current Demo Day', () => {
     }
     expect(venueNr(logAt('demo-w2'))).toBe(9);
     expect(venueNr(migrate('free-time', 6) ?? EMPTY_LOG)).toBeNull();
+  });
+});
+
+describe('the goal chip', () => {
+  /** The story's objective with its route, as the HUD got it before the log existed. */
+  const routed: GoalChip = {
+    text: 'Beat Pablo once',
+    distanceM: 40,
+    x: 150,
+    z: 730,
+    next: 'Left in 20 m',
+    nextKind: 'left',
+    aim: { x: 151, z: 731 },
+  };
+  /** The director's last objective has no target. */
+  const freeTime: GoalChip = { text: 'Free time', distanceM: Number.NaN };
+  const street: GoalChip = { text: 'Walk to the street', distanceM: 14, x: 10, z: 20 };
+  const lido = { x: -1671, z: 2353.6 };
+  /** A world that has the Lido and no other venue. */
+  const venue = (week: Week): { x: number; z: number } | null => (week === 2 ? lido : null);
+  const allDone = migrate('free-time', 6) ?? EMPTY_LOG;
+
+  /** The chip for a log, with the player at the origin unless said otherwise. */
+  function chip(state: QuestState, over: Partial<ChipAt>): GoalChip | null {
+    const where: ChipAt = {
+      routed: null,
+      objective: null,
+      at: { x: 0, z: 0 },
+      muted: false,
+      street: false,
+      ...over,
+    };
+    return goalChip(state, where, venue);
+  }
+
+  it('0: leads to the street first after a refused taxi call', () => {
+    const where = { routed: street, objective: 'free-time', street: true };
+    expect(chip(logAt('demo-w2'), where)).toEqual(street);
+    expect(chip(logAt('demo-w1'), where)).toEqual(street);
+    expect(chip(allDone, where)).toEqual(street);
+  });
+
+  it('1: shows the routed story objective while the story chain runs', () => {
+    expect(chip(logAt('play-match'), { routed, objective: 'play-match' })).toEqual(routed);
+    // In a beat and before the story starts the game falls back to its own line.
+    expect(chip(logAt('play-match'), { routed: null, objective: null })).toBeNull();
+    expect(chip(logAt('demo-w2'), { routed: null, objective: null })).toBeNull();
+    // A log that is ahead waits for the director's jump: the chip stays with the director.
+    expect(chip(logAt('demo-w2'), { routed, objective: 'lock-in' })).toEqual(routed);
+  });
+
+  it('2: names the Demo Day once the story chain has ended, with the way to its place', () => {
+    const where = { routed: freeTime, objective: 'free-time' };
+    expect(chip(logAt('demo-w1'), { ...where, at: { x: 148.6, z: 726 } })).toEqual({
+      text: 'W1 · Demo Day',
+      distanceM: 10,
+      x: 148.6,
+      z: 736,
+    });
+    const second = chip(logAt('demo-w2'), where);
+    expect(second).toMatchObject({ text: 'W2 · The Lido ban', ...lido });
+    expect(second?.distanceM).toBeCloseTo(Math.hypot(lido.x, lido.z), 6);
+    // No turn hints: the chip shows the straight distance, not a route.
+    expect(second).not.toHaveProperty('next');
+    expect(second).not.toHaveProperty('aim');
+  });
+
+  it('2: is text only where the world has no place for the Demo Day', () => {
+    const third = chip(logAt('demo-w3'), { routed: freeTime, objective: 'free-time' });
+    expect(third).toEqual({ text: 'W3 · The bank run', distanceM: Number.NaN });
+  });
+
+  it('3: shows the free-time line once all six weeks are done', () => {
+    expect(chip(allDone, { routed: freeTime, objective: 'free-time' })).toEqual(freeTime);
+  });
+
+  it('keeps its text and loses distance and needle while muted', () => {
+    const quiet = { muted: true };
+    expect(chip(logAt('play-match'), { ...quiet, routed, objective: 'play-match' })).toEqual({
+      text: routed.text,
+      distanceM: Number.NaN,
+    });
+    const ended = { ...quiet, routed: freeTime, objective: 'free-time' };
+    expect(chip(logAt('demo-w2'), ended)).toEqual({
+      text: 'W2 · The Lido ban',
+      distanceM: Number.NaN,
+    });
+    expect(chip(logAt('demo-w2'), { ...ended, routed: street, street: true })).toEqual({
+      text: street.text,
+      distanceM: Number.NaN,
+    });
+    expect(chip(logAt('play-match'), { ...quiet, routed: null, objective: null })).toBeNull();
   });
 });

@@ -92,7 +92,6 @@ import { createQuests, createQuestStore, type QuestsDebugApi } from './quests';
 import { BANK_PHOTO, CITY_APPROACHES, hasCityStory } from './world/layers/props/cityStory';
 import { mountWorkshopCohort } from './missions/workshopCohort';
 import { createBayOutings, OUTING_START } from './missions/bayOutings';
-import { MISSIONS } from './missions/rules';
 import { dayTally } from './wallet/logic'; // flat hook
 import { PRICES } from './wallet/prices.data'; // taxi talk hook
 import { createFlat, type FlatDebugApi } from './flat'; // flat hook
@@ -1694,9 +1693,10 @@ export async function createGame(
       ),
       // The antenna game's guided run points the goal chip at its step first.
       // flat hook: while a beat plays the chip already shows the next step (never empty).
-      objective: venue && week !== null && missionProgress.tracked !== null
-        ? { text: `W${week + 1} · ${MISSIONS[week].title}`, x: venue.x, z: venue.z, distanceM: distance }
-        : (meshHeld ? null : mesh.objective()) ?? routedObjective() ?? story.upcoming(),
+      // quest hook: one goal. After the story chain it names the current Demo Day.
+      objective: (meshHeld ? null : mesh.objective()) ??
+        quests.chip(routedObjective(), subject(), muted, street !== null) ??
+        story.upcoming(),
       heading: rig.forward(),
     });
     requestAnimationFrame(frame);

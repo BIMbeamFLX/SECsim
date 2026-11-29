@@ -4,13 +4,15 @@
  * step is the current one and remembers what ended. The game calls sync() on its 0.5 s beat.
  *
  * decide() is the pure part: the log, the facts of the game and where the director stands in,
- * a list of actions out. createQuests() only applies them.
+ * a list of actions out. createQuests() only applies them. goalChip() is the pure rule of the
+ * one goal the HUD shows.
  */
 import { WELCOME } from '../minigames/pingpong/welcome';
 import { VENUES } from '../missions/progress';
 import { OBJECTIVES, STORY } from '../objectives/data';
 import type { ChainPhase, GroundPoint } from '../objectives/logic';
-import { cursor, finishStep, venueWeek } from './log';
+import { cursor, finishStep, isDemoDay, venueWeek } from './log';
+import { chipText } from './logbook';
 import type { QuestStore } from './store';
 import type { How, QuestDef, QuestState, Week } from './types';
 
@@ -118,6 +120,66 @@ export function venueNr(state: QuestState): number | null {
   return index === null ? null : (VENUES[index] ?? null);
 }
 
+/** The goal chip of the HUD: a line, the distance, where it is and, on a route, the next turn. */
+export interface GoalChip {
+  text: string;
+  /** Metres to the goal; NaN shows no distance. */
+  distanceM: number;
+  x?: number;
+  z?: number;
+  next?: string | null;
+  nextKind?: string | null;
+  aim?: GroundPoint | null;
+}
+
+/** Where the game stands when the chip is drawn. */
+export interface ChipAt {
+  /** The story's objective with its route (or the way to the street), null if it has none. */
+  routed: GoalChip | null;
+  /** Id of the director's active objective; null in a beat and while idle. */
+  objective: string | null;
+  /** Where the player stands. */
+  at: GroundPoint;
+  /** An outing runs: the chip keeps its text and loses distance and needle. */
+  muted: boolean;
+  /** A refused taxi call leads to the street: `routed` is that way and comes first. */
+  street: boolean;
+}
+
+/** Where the demo of week 1 is shown: the point of the lock-in, at the annex wall. */
+const SHOW_AT: GroundPoint | null = ((): GroundPoint | null => {
+  const target = OBJECTIVES.find((def) => def.id === 'lock-in')?.target;
+  return target?.kind === 'point' ? { x: target.x, z: target.z } : null;
+})();
+
+/**
+ * The one goal on the chip. The way to the street comes first. While the story chain runs it is
+ * the story's routed objective, as before the log. Once the chain has ended it names the current
+ * Demo Day with the straight distance to its place, or its line alone where the world has no
+ * such place. With all six weeks done the story's last line stays.
+ */
+export function goalChip(
+  state: QuestState,
+  where: ChipAt,
+  venue: (week: Week) => GroundPoint | null,
+): GoalChip | null {
+  // The log is read only once the story chain has ended: this runs every frame.
+  const at = !where.street && where.objective === STORY.last ? cursor(state) : null;
+  let chip = where.routed;
+  if (at && isDemoDay(at.quest)) {
+    const place = at.quest.endsOn.kind === 'show' ? SHOW_AT : venue(at.quest.week);
+    chip = place
+      ? {
+          text: chipText(at.quest),
+          distanceM: Math.hypot(where.at.x - place.x, where.at.z - place.z),
+          x: place.x,
+          z: place.z,
+        }
+      : { text: chipText(at.quest), distanceM: Number.NaN };
+  }
+  return chip && where.muted ? { text: chip.text, distanceM: Number.NaN } : chip;
+}
+
 /**
  * Index in the objective order of the step the director is at: the active objective, or the one
  * whose beat plays; -1 while idle and at the end.
@@ -184,6 +246,17 @@ export interface QuestsDebugApi {
 export interface Quests {
   /** Bring the log and the director in step; the game calls it every 0.5 s. */
   sync(): void;
+  /**
+   * The goal chip: `routed` is the story's objective with its route, `at` where the player
+   * stands, `muted` true during an outing, `street` true while a refused taxi call leads to the
+   * street. Null if there is nothing to show.
+   */
+  chip(
+    routed: GoalChip | null | undefined,
+    at: GroundPoint,
+    muted: boolean,
+    street: boolean,
+  ): GoalChip | null;
   /** 0-based index of the phone game that ends the current Demo Day, else null. */
   venueWeek(): number | null;
   /** Location number of the place of the current Demo Day (weeks 2 to 6), else null. */
@@ -250,6 +323,12 @@ export function createQuests(options: QuestsOptions): Quests {
 
   return {
     sync,
+    chip(routed, at, muted, street): GoalChip | null {
+      const director = story.state();
+      const objective = director.phase === 'active' ? director.objective : null;
+      const where = { routed: routed ?? null, objective, at, muted, street };
+      return goalChip(store.state, where, options.venue);
+    },
     venueWeek: () => store.venueWeek(),
     venueNr: () => venueNr(store.state),
     debug: {

@@ -855,6 +855,14 @@ venue's place (`quests.venueNr()`). Week 1 ends at the annex wall with the show.
 phone always returns the app to the logbook. In a world without the venue's place the
 current row says so.
 
+The goal chip shows one goal (`goalChip`, pure, behind `quests.chip`): the way to the street
+after a refused taxi call first; the story's routed objective while the story chain runs;
+after the chain the current Demo Day as "W2 · The Lido ban" with the straight distance to
+its place (the lock-in point in week 1), or the line alone where the world has no such
+place; with all six weeks done the story's free-time line. During an outing (muted) the
+chip keeps its text and loses distance and needle. The antenna game's guided run still
+comes before all of it.
+
 "New game" (bottom of the phone's Settings, `cheats-view.ts`) asks once, appends every
 progress value to `secsim.backup.v1` (the newest three backups are kept), removes the
 progress keys, writes an empty log and reloads; settings stay. If the backup cannot be
