@@ -842,6 +842,11 @@ finished Demo Days, so `chapter()`, the talk gate, the door filter and the repla
 phone read the same progress as the story. A phone game ends a week only if that week's
 Demo Day is the current step; the levada game ends none.
 
+"New game" (bottom of the phone's Settings, `cheats-view.ts`) asks once, appends every
+progress value to `secsim.backup.v1` (the newest three backups are kept), removes the
+progress keys, writes an empty log and reloads; settings stay. If the backup cannot be
+written nothing changes. There is no restore button.
+
 ## Navigation (`src/navigation`)
 
 Felix, 2026-11-26: on the scooter in the Old Town the player got lost. The active objective

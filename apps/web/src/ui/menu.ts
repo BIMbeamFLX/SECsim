@@ -8,6 +8,7 @@ import { createLevada } from '../minigames/levada';
 import { createMissions } from '../missions/page';
 import type { InteriorEntrance } from '../interiors/doors';
 import type { MissionProgress } from '../missions/progress';
+import { newGameRow } from '../quests/cheats-view';
 import './menu.css';
 import { readStored, writeStored } from '../collectibles/store';
 import { isQuality, type Quality } from '../config';
@@ -324,7 +325,10 @@ function volumeSlider(
   return { control, refresh };
 }
 
-function settingsPage(settings: MenuSettings): { page: HTMLElement; refresh: () => void } {
+function settingsPage(
+  settings: MenuSettings,
+  quests: MissionProgress['quests'],
+): { page: HTMLElement; refresh: () => void } {
   const page = el('div', 'menu-page');
   const refreshers: (() => void)[] = [];
   const { quality, setQuality, sfxMuted, setSfxMuted } = settings;
@@ -457,6 +461,9 @@ function settingsPage(settings: MenuSettings): { page: HTMLElement; refresh: () 
       stats.control,
     ),
   );
+  const newGame = newGameRow(quests);
+  refreshers.push(newGame.refresh);
+  page.append(newGame.row);
   return { page, refresh: () => refreshers.forEach((refresh) => refresh()) };
 }
 
@@ -479,7 +486,7 @@ export function createMenu(container: HTMLElement, options: MenuOptions): Menu {
   tabs.setAttribute('aria-label', 'Phone apps');
   const body = el('div', 'menu-body');
 
-  const settings = settingsPage(options.settings);
+  const settings = settingsPage(options.settings, options.progress.quests);
   const games = gamesPage(container, options.onGuide);
   const missions = createMissions(options.progress, week => {
     options.progress.track(week);
