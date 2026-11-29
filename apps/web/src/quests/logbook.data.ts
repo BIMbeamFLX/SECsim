@@ -1,7 +1,7 @@
 /**
  * Player-facing texts of the quest log's pages on the phone, in one editable file
  * (docs/WRITING-GUIDE.md: short, plain, one joke per line): the crew logbook, the goal chip of a
- * Demo Day and the "New game" row at the bottom of Settings.
+ * Demo Day, and the "New game" row and the Cheats section at the bottom of Settings.
  */
 export const LOGBOOK = {
   title: 'Crew logbook',
@@ -31,5 +31,31 @@ export const LOGBOOK = {
     confirm: 'Really start over?',
     keep: 'Keep playing',
     failed: 'No room for the backup. Nothing was changed.',
+  },
+  /**
+   * The Cheats section, for testing: what the phone's week list offered until 2026-11-29. A
+   * week 6 item reads `chip` with `hidden` as its title until five weeks are done.
+   */
+  cheats: {
+    heading: 'Cheats',
+    note: 'For testing. A cheated week gets a parrot in the logbook.',
+    /** {line} is the current quest as the logbook writes it. */
+    now: 'Now: {line}',
+    ended: 'Now: nothing. All six weeks are logged.',
+    finish: 'Finish current quest',
+    jump: 'Jump to week',
+    game: 'Play phone game',
+    rooms: 'Open rooms',
+    scenes: 'Open scenes',
+    outings: 'Outings',
+    /** A week without its title. */
+    week: 'W{n}',
+    /** The outings in the world and the card table, with the labels they were built with. */
+    extras: [
+      { id: 'workshop', week: 1, label: 'Join Wednesday’s crew at the cowork' },
+      { id: 'photo', week: 3, label: 'Photograph the bank handoff' },
+      { id: 'cards', week: 3, label: 'Play cards at the harbour bar' },
+      { id: 'walk', week: 6, label: 'Lead the waterfront walk' },
+    ],
   },
 } as const;

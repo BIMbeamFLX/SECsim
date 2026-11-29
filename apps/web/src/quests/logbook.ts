@@ -10,7 +10,7 @@ import { QUESTS } from './quests.data';
 import type { How, QuestDef, QuestState } from './types';
 
 /** The week whose title stays hidden until the weeks before it are done. */
-const HIDDEN_WEEK = 6;
+export const HIDDEN_WEEK = 6;
 
 /** HUD line of every step the story director runs. */
 const STEP_TEXT: ReadonlyMap<string, string> = new Map(OBJECTIVES.map((def) => [def.id, def.text]));

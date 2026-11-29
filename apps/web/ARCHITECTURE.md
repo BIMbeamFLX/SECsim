@@ -868,6 +868,16 @@ progress value to `secsim.backup.v1` (the newest three backups are kept), remove
 progress keys, writes an empty log and reloads; settings stay. If the backup cannot be
 written nothing changes. There is no restore button.
 
+The Cheats section below it (a closed `<details>`; `cheats.ts` is the pure model,
+`cheats-view.ts` the view) is where the phone's click-through went (CLAUDE.md, "Review
+answers", 2026-11-29): finish the current quest or jump to a week (the open steps are logged
+"heard", a Demo Day ended this way marks its week with the parrot), play any phone game (it
+ends a Demo Day only if that is the current step, as cheated), open the rooms or the scenes
+of a week, start an outing or the card table. The menu hosts them (`CheatsHost`): it shows
+the Logbook app and runs the game or the visit there. Every week 6 item is locked and reads
+"W6 · ???" until five weeks are done; "Jump to week" W6 is the only way in and names no
+title. The map on the phone has no name ("Map"); "wepeace" is only the app of Mapsky's pitch.
+
 ## Navigation (`src/navigation`)
 
 Felix, 2026-11-26: on the scooter in the Old Town the player got lost. The active objective

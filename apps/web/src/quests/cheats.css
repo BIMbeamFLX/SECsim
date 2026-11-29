@@ -1,0 +1,37 @@
+/* The Cheats section at the bottom of the phone's Settings: closed until a tester opens it. */
+.cheats {
+  padding: 12px 0;
+}
+
+.cheats > summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cheats > summary:focus-visible {
+  outline: 1.5px solid var(--ui-orange);
+  outline-offset: 3px;
+}
+
+.cheats-now {
+  margin: 8px 0 0;
+  color: var(--ui-orange);
+  font-size: var(--ui-fs-s);
+}
+
+.cheats-group {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.cheats-name {
+  margin-bottom: 6px;
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-s);
+}
+
+.cheats-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

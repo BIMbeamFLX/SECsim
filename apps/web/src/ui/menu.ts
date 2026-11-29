@@ -8,7 +8,7 @@ import { createLevada } from '../minigames/levada';
 import { createMissions } from '../missions/page';
 import type { InteriorEntrance } from '../interiors/doors';
 import type { MissionProgress } from '../missions/progress';
-import { newGameRow } from '../quests/cheats-view';
+import { type CheatsHost, cheatsSection, newGameRow } from '../quests/cheats-view';
 import './menu.css';
 import { readStored, writeStored } from '../collectibles/store';
 import { isQuality, type Quality } from '../config';
@@ -126,7 +126,7 @@ export interface MenuSettings {
 /** How to build the menu. */
 export interface MenuOptions {
   progress: MissionProgress;
-  /** Start an outing in the world. The logbook offers none; the Cheats section will. */
+  /** Start an outing in the world. The logbook offers none; the Cheats section does. */
   onOuting?: (kind: import('../missions/bayOutings').BayOuting) => void;
   /** True if the world has the place with this location number (a Demo Day's venue). */
   hasVenue(nr: number): boolean;
@@ -330,6 +330,7 @@ function volumeSlider(
 function settingsPage(
   settings: MenuSettings,
   quests: MissionProgress['quests'],
+  cheatsHost: CheatsHost,
 ): { page: HTMLElement; refresh: () => void } {
   const page = el('div', 'menu-page');
   const refreshers: (() => void)[] = [];
@@ -464,8 +465,9 @@ function settingsPage(
     ),
   );
   const newGame = newGameRow(quests);
-  refreshers.push(newGame.refresh);
-  page.append(newGame.row);
+  const cheats = cheatsSection(quests, cheatsHost);
+  refreshers.push(newGame.refresh, cheats.refresh);
+  page.append(newGame.row, cheats.section);
   return { page, refresh: () => refreshers.forEach((refresh) => refresh()) };
 }
 
@@ -488,9 +490,30 @@ export function createMenu(container: HTMLElement, options: MenuOptions): Menu {
   tabs.setAttribute('aria-label', 'Phone apps');
   const body = el('div', 'menu-body');
 
-  const settings = settingsPage(options.settings, options.progress.quests);
   const games = gamesPage(container, options.onGuide);
   const missions = createMissions(options.progress, options.hasVenue, () => refreshPhone());
+  /** The Logbook app as the host of what a cheat opens: shown first, then the game or visit. */
+  const openMissions = (): void => dispatch({ type: 'show', tab: 'missions' });
+  const { onOuting } = options;
+  const settings = settingsPage(options.settings, options.progress.quests, {
+    play(week) {
+      openMissions();
+      missions.play(week - 1, true);
+    },
+    visit(week, outdoors) {
+      openMissions();
+      missions.visit(week - 1, outdoors);
+    },
+    cards() {
+      openMissions();
+      missions.cardTable();
+    },
+    outing: onOuting && ((kind) => {
+      dispatch({ type: 'close' });
+      onOuting(kind);
+    }),
+    changed: () => refreshPhone(),
+  });
   const credits = createCreditsBody(options.creditsUrl);
   const creditsPage = el('div', 'menu-page');
   const attribution = el('p', 'menu-attribution');
