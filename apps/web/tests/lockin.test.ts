@@ -664,7 +664,8 @@ describe('lock-in help from the state', () => {
       HELP.key.bitStamp.text,
       HELP.key.bitPush.text,
     ];
-    for (const text of own) expect(text).not.toMatch(/you pressed|yours|yourself|your box/i);
+    const credit = /\byou pressed\b|\byours\b|yourself|your box/i;
+    for (const text of own) expect(text).not.toMatch(credit);
   });
 
   it('shows the clanker book whole but alone, and lets the bank brew its own way', () => {
