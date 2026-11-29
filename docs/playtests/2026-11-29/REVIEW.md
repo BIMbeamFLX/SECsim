@@ -1414,3 +1414,9 @@ In the production build all four Auto rides completed at the first attempt. Aver
 At 00:30 the [view from the stern looking out to sea](milky-way-from-stern.jpg) shows a dark dust lane winding along the brighter stellar band. Both use the existing three-dimensional noise field in star coordinates. The shader tapers the light at the edges of the band and skips the four-octave dust calculation beyond them.
 
 In the same south-facing shot on Intel UHD Graphics at a 1920 × 1080 viewport, Low, fixed 0.75 scene scale, alternating the previous and current shaders gave median sky draw times of 2.686 and 2.441 ms. At 13:00 the corresponding times were 1.732 and 1.732 ms and the two direct scene RGB captures matched exactly. A separate ten-second Auto pan from the stern averaged 87.3 FPS with a 14.0 ms p95 frame interval.
+
+## Visiting cruise liner exhaust
+
+The [matched shots at the berth](liner-funnel.jpg) show the original funnel on the left and the new model on the right. Four recessed exhaust mouths stand at two heights above a charcoal plinth. Both sides of the casing have intake vanes. The geometry shares the existing hull paint draw, with 610 additional triangles nearby and 422 at distance. A harbour check at 290 m confirmed the distant model was active and all six materials were shared between levels.
+
+During a ten-second daylight approach at native 1920 × 1080 High, the RTX 4080 Laptop GPU averaged 140.7 FPS with an 83.3 ms longest interval. In a separate run at the same viewport on Intel UHD Auto, the approach averaged 66.0 FPS with a 20.9 ms p95 interval. This route still misses some 60 FPS presentation deadlines.
