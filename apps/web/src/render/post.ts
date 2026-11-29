@@ -330,24 +330,24 @@ float secDither(vec2 p) {
 }
 
 #ifdef SEC_SHARPEN
-// Contrast adaptive sharpening on the cross of 5 taps. Works on the HDR values compressed to
-// 0..1 after exposure, so bright sky and sun cannot make it ring, and maps back afterwards.
-vec3 secCompress(vec3 c) { return c / (1.0 + c); }
+// The normalized sharpening kernel also works on the complement of compressed radiance:
+// 1 - x/(1+x) = 1/(1+x). Each HDR tap needs just a reciprocal after exposure.
+vec3 secComplement(vec3 c) { return 1.0 / (1.0 + c); }
 vec3 secTap(vec2 uv) { return max(texture2D(tDiffuse, uv).rgb, vec3(0.0)); }
 vec3 secSharpen(vec3 centre) {
   float k = toneMappingExposure;
-  vec3 c = secCompress(centre * k);
-  vec3 n = secCompress(secTap(vUv + vec2(0.0, uTexel.y)) * k);
-  vec3 s = secCompress(secTap(vUv - vec2(0.0, uTexel.y)) * k);
-  vec3 e = secCompress(secTap(vUv + vec2(uTexel.x, 0.0)) * k);
-  vec3 w = secCompress(secTap(vUv - vec2(uTexel.x, 0.0)) * k);
+  vec3 c = secComplement(centre * k);
+  vec3 n = secComplement(secTap(vUv + vec2(0.0, uTexel.y)) * k);
+  vec3 s = secComplement(secTap(vUv - vec2(0.0, uTexel.y)) * k);
+  vec3 e = secComplement(secTap(vUv + vec2(uTexel.x, 0.0)) * k);
+  vec3 w = secComplement(secTap(vUv - vec2(uTexel.x, 0.0)) * k);
   vec3 lo = min(c, min(min(n, s), min(e, w)));
   vec3 hi = max(c, max(max(n, s), max(e, w)));
-  vec3 amp = sqrt(clamp(min(lo, 1.0 - hi) / max(hi, vec3(1e-4)), 0.0, 1.0));
+  vec3 amp = sqrt(clamp(min(lo, 1.0 - hi) / max(1.0 - lo, vec3(1e-4)), 0.0, 1.0));
   vec3 lobe = amp * uSharpPeak;
   vec3 sharp = (c + lobe * (n + s + e + w)) / (1.0 + 4.0 * lobe);
   sharp = clamp(sharp, lo, hi);
-  return sharp / max(1.0 - sharp, vec3(1e-3)) / max(k, 1e-3);
+  return (1.0 - sharp) / max(sharp, vec3(1e-3)) / max(k, 1e-3);
 }
 #endif
 

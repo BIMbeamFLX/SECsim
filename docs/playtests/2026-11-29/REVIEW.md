@@ -1524,3 +1524,14 @@ On build b7f7c17, Chrome on Intel UHD traversed the same ten-second leg at deck 
 | 0.55 | 2561 | 64.0 | 22.3 ms | 7.1% |
 
 A second A/B/B/A run repeated the route on Auto and changed only the integrated controller's load percentile. At the current 90th percentile, four passes averaged 65.8 FPS with 140 of 2633 intervals over 16.7 ms and a mean sampled scale of 0.529. At the trial 92.5th percentile they averaged 65.9 FPS with 132 of 2636 over budget and a mean scale of 0.528. Variation between repeated passes exceeded the difference between controllers. The existing percentile was retained. No shader or page errors occurred. These are animation-frame intervals on one GPU and route.
+
+### Sharpening the enlarged scene
+
+The final pass filters five HDR samples. Operating on the complement of compressed radiance saves one multiplication per channel per tap, while preserving the normalized filter and its contrast bounds. In Chrome on Intel UHD at fixed Low scale 0.65, GPU timer queries alternated the two shaders in five-frame blocks, with 100 samples per variant and pose.
+
+| View | Previous final pass | Revised final pass | Changed output channel values | Largest difference (8-bit) |
+| --- | ---: | ---: | ---: | ---: |
+| Harbour at 16:00 | 1.335 ms | 1.239 ms | 366 | 1 |
+| City street at 22:00 | 1.336 ms | 1.240 ms | 269 | 1 |
+
+Each pixel comparison graded the same scene texture with both programs. Two ten-second traversals of the second offshore leg in the rebuilt client averaged 64.2 and 64.5 FPS on Intel UHD at fixed Low scale 0.55. Their p95 intervals were 22.3 and 21.6 ms. No shader or page errors were reported. Separate trials interpolating sample coordinates or packing the scene into a 32-bit HDR target did not reduce median GPU time on this adapter.
