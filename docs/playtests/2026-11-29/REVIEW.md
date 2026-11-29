@@ -1061,3 +1061,14 @@ Build `8626c66`, native High, 1920 × 1080, Chrome on the RTX 4080 Laptop. NVIDI
 All windows reported a median graphics clock of 2655 MHz. No sample flagged hardware thermal slowdown or software power capping. Adapter utilization before and after the benchmark rules out attributing the full ride utilization to this game. Other sessions lack these matching baseline windows, so their FPS differences cannot be assigned to a particular background workload.
 
 A separate CPU profile on the same route captured 321 ms of self time in Three.js draw submission, 259 ms in its program and uniform setup under that call, and 170 ms in the game's crowd update. Profiling adds overhead. These samples identify the draw submission paths and crowd update for further isolation. Main-thread task duration includes time in browser and graphics calls.
+
+## Inland water visibility from the scooter and an elevated camera
+
+Build `356d273`, native High, 1920 × 1080 on the RTX 4080 Laptop. In Chrome, a WebGL2 `ANY_SAMPLES_PASSED` query enclosed each transparent inland water mesh draw in the main perspective pass on a sampled frame. Results were collected asynchronously. All queries returned. The ocean, basin rims and separately modelled rivers were outside the probe.
+
+| View | Sampled frames | Water draws queried | Draws passing at least one sample | Passing draws per frame |
+| --- | ---: | ---: | ---: | ---: |
+| Promenade scooter, 148.2 m westbound | 27 | 1695 | 35 (2.1%) | 0–2 |
+| Elevated view inland from (520, 260, 1270) | 27 | 2565 | 1728 (67.4%) | 64 |
+
+The ride kept at least 1.76 m sampled carriageway clearance. Only two of the 65 distinct water meshes submitted along it passed a sample at any of the sampled poses. Six frames had no passing water draw. The fixed elevated view submitted 95 meshes each frame, 64 of which passed. These counts establish scope for view-dependent rejection at street level. Passing a sample measures neither its screen coverage nor a perceptible colour difference. Skipping draws on a later camera pose using these results alone can hide newly exposed water.
