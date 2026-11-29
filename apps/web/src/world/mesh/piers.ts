@@ -1265,14 +1265,56 @@ function addSides(
 }
 
 /** Raised kerb along deck edges that stand clear of the ground. */
+function* kerbRuns(solid: PierSolid, groundAt: GroundSampler): Generator<[number, number]> {
+  const next = new Map<number, number>();
+  const previous = new Map<number, number>();
+  for (let e = 0; e < solid.boundary.length / 2; e++) {
+    if (!edgeIsClear(solid, e, groundAt)) continue;
+    const a = solid.boundary[e * 2] * 3;
+    const b = solid.boundary[e * 2 + 1] * 3;
+    // A pinched outline may touch itself. Draw the extra edge individually.
+    if (next.has(a) || previous.has(b)) yield [a, b];
+    else {
+      next.set(a, b);
+      previous.set(b, a);
+    }
+  }
+  const v = solid.vertices;
+  for (const [start, end] of next) {
+    let a = start;
+    let b = end;
+    next.delete(a);
+    const dx = v[b] - v[a];
+    const dz = v[b + 2] - v[a + 2];
+    const length = Math.hypot(dx, dz);
+    // Only join level runs, within 2 mm of the original line. Keep draped slopes intact.
+    const aligned = (p: number) => v[p + 1] === v[start + 1] &&
+      Math.abs((v[p] - v[start]) * dz - (v[p + 2] - v[start + 2]) * dx) <= 0.002 * length;
+    const forward = (p: number, q: number) =>
+      (v[q] - v[p]) * dx + (v[q + 2] - v[p + 2]) * dz > 0;
+    if (length > 0 && v[a + 1] === v[b + 1]) {
+      let p = previous.get(a);
+      while (p !== undefined && next.has(p) && aligned(p) && forward(p, a)) {
+        next.delete(p);
+        a = p;
+        p = previous.get(a);
+      }
+      let q = next.get(b);
+      while (q !== undefined && aligned(q) && forward(b, q)) {
+        next.delete(b);
+        b = q;
+        q = next.get(b);
+      }
+    }
+    yield [a, b];
+  }
+}
+
 function addKerb(builder: Builder, solid: PierSolid, groundAt: GroundSampler, tile: number): void {
   const v = solid.vertices;
   const h = PIER.kerbHeightM;
   const w = PIER.kerbWidthM;
-  for (let e = 0; e < solid.boundary.length / 2; e += 1) {
-    const a = solid.boundary[e * 2] * 3;
-    const b = solid.boundary[e * 2 + 1] * 3;
-    if (!edgeIsClear(solid, e, groundAt)) continue;
+  for (const [a, b] of kerbRuns(solid, groundAt)) {
     const dx = v[b] - v[a];
     const dz = v[b + 2] - v[a + 2];
     const length = Math.hypot(dx, dz);

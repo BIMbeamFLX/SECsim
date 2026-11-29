@@ -305,3 +305,9 @@ Chrome on Intel UHD, 1920 × 1080 viewport, Low, fixed scale 0.60, in-game hour 
 | None, last pass | 60.8 | 20.7 |
 
 A terrain shader trial bypassed land-cover shading for seabed deeper than six metres when viewed from above. With all groups visible, its three sweeps averaged 58.9, 60.1 and 58.7 FPS. The control in the same build with the branch disabled averaged 61.6, 61.3 and 60.6 FPS. The trial was removed. The largest harbour mesh submissions at the start of the pan were concrete piers (7,202 triangles), motorboats (6,760) and the carrack (5,994).
+
+## Geometry of the pier kerbs
+
+In the daylight stern pan at fixed scale 0.60, trial pier grouping at 96 or 64 metres split the wooden structures into more draw calls and saved few concrete triangles. The original grouping stays in use. Joining consecutive straight, level kerb segments in the render mesh reduced the two visible concrete pier draws from 7,202 to 5,410 triangles. The walkable solids keep their terrain subdivisions. A regression test covers both the continuous rim of a level deck and an opening where its edge meets higher ground. [Same camera crop, earlier on the left](pier-kerbs.jpg).
+
+Two six-second sweeps on Intel UHD Low averaged 60.4 and 60.6 FPS (p95 20.8 and 16.9 ms). The baseline with original geometry averaged 60.0 and 61.1 FPS. The reduction is in geometry cost; the frame-time results overlap.
