@@ -124,22 +124,26 @@ function tileGeometries(surfaces: TileSurfaces): TileGeometries {
     normal: new BufferAttribute(normals, 3, true),
     aRoad: new BufferAttribute(road, 4),
   };
-  const sphere = new Sphere();
-  const make = (indices: Uint32Array): BufferGeometry => {
+  const tileBounds = new Box3();
+  const near: Partial<Record<SurfaceId, BufferGeometry>> = {};
+  for (const surface of present) {
+    const arrays = surfaces[surface] as SurfaceArrays;
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', attributes.position);
     geometry.setAttribute('normal', attributes.normal);
     geometry.setAttribute('aRoad', attributes.aRoad);
-    geometry.setIndex(new BufferAttribute(indices, 1));
-    geometry.boundingSphere = sphere;
-    return geometry;
-  };
-  const near: Partial<Record<SurfaceId, BufferGeometry>> = {};
-  for (const surface of present) near[surface] = make(indexOf[surface] as Uint32Array);
+    geometry.setIndex(new BufferAttribute(indexOf[surface] as Uint32Array, 1));
+    // The shared position buffer also contains streets drawn with the other materials.
+    geometry.boundingBox = new Box3().setFromArray(arrays.positions);
+    geometry.boundingSphere = geometry.boundingBox.getBoundingSphere(new Sphere());
+    tileBounds.union(geometry.boundingBox);
+    near[surface] = geometry;
+  }
   // The mid range draws the base roads with a plain tint: pieces cut along the terrain
   // triangles merge again where they stay within MID_ERROR_M of the cut surface.
-  const mid = baseCount > 0 ? midGeometry(positions, normals, road, midIndices, sphere) : null;
-  new Box3().setFromBufferAttribute(attributes.position).getBoundingSphere(sphere);
+  const mid = baseCount > 0
+    ? midGeometry(positions, normals, road, midIndices, tileBounds.getBoundingSphere(new Sphere()))
+    : null;
   return { near, mid };
 }
 
