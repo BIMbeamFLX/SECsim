@@ -6,9 +6,7 @@
  */
 import {
   Color,
-  MeshDepthMaterial,
   MeshStandardMaterial,
-  RGBADepthPacking,
   ShaderChunk,
   Vector2,
   Vector3,
@@ -547,29 +545,4 @@ export function createBuildingFadeMaterials(base: MeshStandardMaterial): {
       leaveFade.value.x = progress;
     },
   };
-}
-
-/**
- * Depth material for the shadow pass: railings and glass balustrades cast no shadow, they
- * would otherwise shade like solid panels.
- */
-export function createBuildingDepthMaterial(): MeshDepthMaterial {
-  const material = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
-  material.name = 'buildings-depth';
-  return extendMaterial(material, {
-    key: 'sec-buildings-depth-1',
-    edit(shader) {
-      shader.vertexShader = insertAfter(shader.vertexShader, 'common', 'attribute vec4 aStyle;');
-      shader.vertexShader = insertAfter(
-        shader.vertexShader,
-        'project_vertex',
-        /* glsl */ `
-float secSurface = mod(aStyle.x + 0.5, 16.0);
-if (secSurface > ${Surface.Rail - 0.5} && secSurface < ${Surface.GlassRail + 0.5}) {
-  gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-}
-`,
-      );
-    },
-  });
 }
