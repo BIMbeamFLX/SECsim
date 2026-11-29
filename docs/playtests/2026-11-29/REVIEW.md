@@ -215,3 +215,14 @@ A ten-second moving-camera pass at 16:00 on 1080p Intel UHD Auto averaged 63.8 F
 The central sea battery now uses the same ochre limewash as the upper terraces. A narrow basalt belt defines the parapet and the projecting ends retain their stone finish. The finish follows the contrast visible in the [Arquipélagos waterfront photograph](https://www.arquipelagos.pt/imagem/fortaleza-de-sao-tiago-jeronimo-jorge-1611-a-1614-e-outros-santa-maria-maior-funchal-ilha-da-madeira/). [Matched game-camera crops, earlier above](tiago-sea-battery.jpg).
 
 The change reassigns 62 existing triangles, adding one material group on the curtain. A High-tier playtest registered the original 5,208 indices across the two groups and the lift descended from the upper terrace after an E press. A separate ten-second offshore camera pass at 1080p on Intel UHD Auto averaged 60.9 FPS with a 20.8 ms p95, ending at render scale 0.60. Neither run reported a page or shader error.
+
+## Scooter handover to the apartment door
+
+On the production build at b0b82e0, Chrome on Intel UHD completed the 822 m navigation route from the intro handover to the apartment. The intro was skipped at world-ready. The automatic driver used throttle and steering through the scooter controller, with the regular follow camera. The objective reached `at-door` after 109.9 s. The viewport was 1920 × 1080 and automatic quality finished on Low at render scale 0.70.
+
+| Section | Mean FPS | p95 frame interval | p99 | Maximum |
+| --- | ---: | ---: | ---: | ---: |
+| Full route, 6,893 frames | 62.7 | 20.8 ms | 20.9 ms | 175 ms |
+| First 100 m, 793 frames | 59.4 | 20.9 ms | 50.0 ms | 175 ms |
+
+Fourteen of the twenty frame intervals above 25.01 ms fell in the first 100 m. In a separate instrumented departure, first-use WebGL program-log reads took 40–48 ms each in six shadow draws. The materials were MeshDepthMaterial variants for instanced harbour lights, buoys, harbour chunks, the parked taxi and a further mesh named Mesh_0. The existing precompileScene shadow warm-up explicitly selects skinned meshes with custom depth materials. The trace identifies six recurring stalls. The cause of the single 175 ms interval remains unverified. [Regular gameplay camera at the first 100 m](harbour-departure.jpg).
