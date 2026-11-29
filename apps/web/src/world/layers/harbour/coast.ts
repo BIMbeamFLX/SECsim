@@ -72,16 +72,19 @@ export function assignLevels(
   levels: Int8Array,
   order: Uint32Array,
 ): number[] {
-  const count = distances.length;
-  for (let i = 0; i < count; i += 1) order[i] = i;
-  order.sort((a, b) => distances[a] - distances[b]);
+  const reach = Math.max(...limits.maxM);
+  let count = 0;
+  for (let i = 0; i < distances.length; i += 1) {
+    const distance = distances[i];
+    if (Number.isFinite(distance) && distance <= reach) order[count++] = i;
+  }
+  if (count > 1) order.subarray(0, count).sort((a, b) => distances[a] - distances[b]);
   const used = limits.maxM.map(() => 0);
   levels.fill(-1);
   let level = 0;
   for (let n = 0; n < count; n += 1) {
     const i = order[n];
     const distance = distances[i];
-    if (!Number.isFinite(distance)) break;
     while (
       level < limits.maxM.length &&
       (distance > limits.maxM[level] || used[level] >= limits.maxCount[level])
