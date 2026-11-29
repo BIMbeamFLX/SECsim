@@ -273,7 +273,7 @@ function furniture(p: Placement, label: Label, week: number): MeshBuilder {
       box(0, 0.74, 0.18, 1.17, 0.07, 0.55, steel);
       if (week >= 3) {
         box(-0.21, 0.81, 0.2, 0.52, 0.29, 0.3, paper);
-        label('Rettungspaket', -0.21, 0.96, 0.354, 0.44, 0.12, '#ddd7bd', '#22221c');
+        label('Bailout package', -0.21, 0.96, 0.354, 0.44, 0.12, '#ddd7bd', '#22221c');
         for (let i = 0; i < 6; i++) {
           const x = 0.3 + 0.006 * (i % 2);
           box(x, 0.81 + i * 0.023, 0.27, 0.269, 0.021, 0.137, i % 2 ? 0xd5b590 : 0xe2c8a2);
