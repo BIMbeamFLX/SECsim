@@ -121,6 +121,8 @@ export interface AvatarInfo {
 
 /** Options of createCharacterAvatar. */
 export interface CharacterAvatarOptions {
+  /** Decorative walkers keep moving at constant speed while their rig is distance-culled. */
+  constantWalk?: boolean;
   /** Named story actors use their registered art during model loading or pack outages. */
   storyActor?: boolean;
   /** Short model name for the debug API. */
@@ -178,10 +180,17 @@ export function createCharacterAvatar(options: CharacterAvatarOptions): Characte
   const details: { mesh: Mesh; full: BufferGeometry; simple: BufferGeometry; distant?: BufferGeometry }[] = [];
   let simple = false;
   let distant = false;
+  let pendingWalkS = 0;
+  let walkSpeed = 0;
   const lod = cullLod(root);
   if (lod) {
     lod.sizeM = options.heightM ?? CONFIG.player.heightM;
     lod.onScreenSize = (px) => {
+      if (body.visible && pendingWalkS > 0) {
+        animator?.update(pendingWalkS, walkSpeed);
+        pendingWalkS = 0;
+        body.updateMatrixWorld(true);
+      }
       const nextSimple = isSimpleShown(px, AVATAR.simple.belowPx[currentDetailTier()], simple);
       const nextDistant = isSimpleShown(px, AVATAR.distant.belowPx, distant);
       if (nextSimple === simple && nextDistant === distant) return;
@@ -274,7 +283,15 @@ export function createCharacterAvatar(options: CharacterAvatarOptions): Characte
         }
       }
       placeholder?.update(dt, { ...pose, x: 0, y: 0, z: 0, heading: 0 });
-      animator?.update(dt, pose.onGround ? pose.speed : 0);
+      walkSpeed = pose.onGround ? pose.speed : 0;
+      if (options.constantWalk && animator && !body.visible) {
+        pendingWalkS += dt;
+        if (pendingWalkS < 0.2) return;
+        animator.update(pendingWalkS, walkSpeed);
+      } else {
+        animator?.update(dt + pendingWalkS, walkSpeed);
+      }
+      pendingWalkS = 0;
     },
     tick(dt: number, speed = 0): void {
       animator?.update(dt, speed);

@@ -1127,3 +1127,9 @@ The traffic taxis use a cool upper pane and a dark dashboard edge across all thr
 Nine packed vehicle models carry the dedicated glass swatch across their near, middle and far geometry. The coupe, hatchback, sedan, sports car, SUV, taxi, bus, box truck and van now use the detailed cabin's glass heights as a shared reference across the three levels. The tint is baked into the existing runtime colour buffer at load time. The parked scooter has no matching glass. Paint, wheels, geometry counts and material groups are unaffected.
 
 [Same parked coupe and camera before (left) and after (right)](traffic-coupe-glass.jpg). At the coupe near (421.86, 1017.68), three camera positions selected levels 0, 1 and 2 on the actual parked instance. Its levels contained 1,788, 300 and 20 triangles in both builds. A separate 154.6 m Arriaga scooter ride averaged 63.1 FPS on native 1920 × 1080 High, with 20.9 ms p95 and no reported shader or page errors.
+
+## Passer animation and scooter camera verification
+
+A loaded fisherman advanced 0.87 m while the camera was 600 m away. His bone pose changed on four of 60 sampled frames. After the camera moved to 5 m, it changed on all 30 sampled frames. A separate 155.4 m Arriaga ride at native 1920 × 1080 High averaged 67.1 FPS with a 20.9 ms p95 interval. The browser reported no page or shader errors.
+
+At 3787 × 1921 High, a 144.6 m promenade ride with a 30 m orbit included braking and dismounting. The main camera near distance remained 0.3 m in all 1,331 sampled renders. The final frame showed the rider, scooter, road and pavement, with palm fronds across the upper right. The exact location of the reported cut remains unknown.
