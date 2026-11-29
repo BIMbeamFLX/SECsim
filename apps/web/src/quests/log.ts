@@ -1,0 +1,147 @@
+/**
+ * The quest log, pure. The stored state is three lists that only grow; the current goal (the
+ * cursor), the week and the weeks done are derived from them and never stored, so they cannot
+ * disagree with the log. Every function returns a new state or the same object when nothing
+ * changes; none removes an entry (the log has no eraser).
+ */
+import { OBJECTIVES } from '../objectives/data';
+import { QUESTS } from './quests.data';
+import type { Cursor, How, QuestDef, QuestState } from './types';
+
+/** A log with nothing in it. */
+export const EMPTY_LOG: QuestState = { finished: [], heard: [], cheated: [] };
+
+/** The last week of the cohort. */
+const LAST_WEEK = 6;
+
+/** Step ids the story director runs. */
+const DIRECTOR_STEPS: ReadonlySet<string> = new Set(OBJECTIVES.map((def) => def.id));
+
+/** True for the main quest that ends its week. */
+export function isDemoDay(quest: QuestDef): boolean {
+  return quest.kind === 'main' && quest.day === 'friday';
+}
+
+/** True if every step of the quest has ended. */
+export function questFinished(state: QuestState, quest: QuestDef): boolean {
+  return quest.steps.every((step) => state.finished.includes(step));
+}
+
+/** The steps of a quest that have not ended. */
+function openSteps(state: QuestState, quest: QuestDef): string[] {
+  return quest.steps.filter((step) => !state.finished.includes(step));
+}
+
+/** A new state with the steps appended; `heard` marks them skipped, `weeks` as cheated. */
+function append(
+  state: QuestState,
+  steps: readonly string[],
+  heard: boolean,
+  weeks: readonly number[] = [],
+): QuestState {
+  const fresh = steps.filter((step) => !state.finished.includes(step));
+  const cheated = weeks.filter((entry) => !state.cheated.includes(entry));
+  if (fresh.length === 0 && cheated.length === 0) return state;
+  const skipped = heard ? fresh.filter((step) => !state.heard.includes(step)) : [];
+  return {
+    finished: [...state.finished, ...fresh],
+    heard: [...state.heard, ...skipped],
+    cheated: [...state.cheated, ...cheated],
+  };
+}
+
+/** The current goal: the first open main quest whose requirements are finished, or null. */
+export function cursor(state: QuestState, quests: readonly QuestDef[] = QUESTS): Cursor | null {
+  const met = (id: string): boolean => {
+    const required = quests.find((quest) => quest.id === id);
+    return required !== undefined && questFinished(state, required);
+  };
+  for (const quest of quests) {
+    if (quest.kind !== 'main' || !(quest.requires ?? []).every(met)) continue;
+    const step = openSteps(state, quest)[0];
+    if (step !== undefined) return { quest, step, director: DIRECTOR_STEPS.has(step) };
+  }
+  return null;
+}
+
+/** Demo Days finished, counted from week 1 without a gap (doors, talks, the city's chapter). */
+export function weeksDone(state: QuestState, quests: readonly QuestDef[] = QUESTS): number {
+  let done = 0;
+  while (done < LAST_WEEK) {
+    const demo = quests.find((quest) => isDemoDay(quest) && quest.week === done + 1);
+    if (!demo || !questFinished(state, demo)) break;
+    done += 1;
+  }
+  return done;
+}
+
+/** The week of the current goal; the last week once the chain has ended. */
+export function week(state: QuestState, quests: readonly QuestDef[] = QUESTS): number {
+  return cursor(state, quests)?.quest.week ?? LAST_WEEK;
+}
+
+/** The day of the current goal; empty once the chain has ended. */
+export function day(state: QuestState, quests: readonly QuestDef[] = QUESTS): QuestDef['day'] | '' {
+  return cursor(state, quests)?.quest.day ?? '';
+}
+
+/** 0-based index of the phone game that ends the current Demo Day (1..5), else null. */
+export function venueWeek(state: QuestState, quests: readonly QuestDef[] = QUESTS): number | null {
+  const at = cursor(state, quests);
+  if (!at || !isDemoDay(at.quest) || at.quest.endsOn.kind !== 'phone-game') return null;
+  return at.quest.endsOn.week - 1;
+}
+
+/** End the current step; any other step id changes nothing, so no week closes ahead. */
+export function finishStep(
+  state: QuestState,
+  stepId: string,
+  how: How,
+  quests: readonly QuestDef[] = QUESTS,
+): QuestState {
+  const at = cursor(state, quests);
+  if (!at || at.step !== stepId) return state;
+  return append(state, [stepId], how === 'heard');
+}
+
+/** Cheat: the open steps of the current quest become heard; a Demo Day marks its week. */
+export function cheatFinishQuest(
+  state: QuestState,
+  quests: readonly QuestDef[] = QUESTS,
+): QuestState {
+  const at = cursor(state, quests);
+  if (!at) return state;
+  const weeks = isDemoDay(at.quest) ? [at.quest.week] : [];
+  return append(state, openSteps(state, at.quest), true, weeks);
+}
+
+/** Cheat: every open main step of the weeks before `n` becomes heard. Only forward. */
+export function cheatJumpToWeek(
+  state: QuestState,
+  n: number,
+  quests: readonly QuestDef[] = QUESTS,
+): QuestState {
+  if (!Number.isInteger(n) || n < 1 || n > LAST_WEEK) return state;
+  const steps: string[] = [];
+  const weeks: number[] = [];
+  for (const quest of quests) {
+    if (quest.kind !== 'main' || quest.week >= n) continue;
+    const open = openSteps(state, quest);
+    if (open.length === 0) continue;
+    steps.push(...open);
+    if (isDemoDay(quest)) weeks.push(quest.week);
+  }
+  return append(state, steps, true, weeks);
+}
+
+/** How a finished quest ended, by its last step; null while it is open or unknown. */
+export function stamp(
+  state: QuestState,
+  questId: string,
+  quests: readonly QuestDef[] = QUESTS,
+): How | null {
+  const quest = quests.find((entry) => entry.id === questId);
+  if (!quest || !questFinished(state, quest)) return null;
+  const last = quest.steps[quest.steps.length - 1];
+  return last !== undefined && state.heard.includes(last) ? 'heard' : 'played';
+}
