@@ -23,17 +23,17 @@ describe('island visits', () => {
   });
   it('lands the key beside the cat and drops the trader’s dummy into the basin', () => {
     const site = chapterSites(6).find((s) => s.id === 'balloon-landing')!;
-    // Balloons are devices: a payload goes up, the player never boards or flies.
+    // Balloons are devices: the basket only comes down here, the player never boards or flies.
     const actions = site.stops.flatMap((stop) => [stop, ...(stop.alternatives ?? [])]);
     const words = [site.detail, ...actions.flatMap((stop) => [stop.label, stop.result])].join(' ');
-    expect(words).not.toMatch(/\b(board|fl(y|ies|ight)|passenger|climb)/i);
-    expect(site.stops[0].label).toBe('Send your own key up');
+    expect(words).not.toMatch(/\b(board|fl(y|ies|ight)|passenger|climb|launch|up\b)/i);
+    expect(site.stops[0].label).toBe('Land it with your own key');
     for (const leveraged of [false, true]) {
       const world = new Group();
       site.build(world);
       world.userData.elapsed = 0;
-      const launch = leveraged ? site.stops[0].alternatives![0] : site.stops[0];
-      launch.activate!(world);
+      const desk = leveraged ? site.stops[0].alternatives![0] : site.stops[0];
+      desk.activate!(world);
       expect(site.stops[1].ready!(world)).toBe(false);
       world.userData.elapsed = 6;
       site.update!(world, 6, false);
