@@ -290,3 +290,18 @@ In the ten-second daylight pan from the stern on Intel UHD Auto at 1920 × 1080,
 Across the same ten-second daylight pan on Intel UHD Auto, matrix-buffer version increments across the four boat fleets dropped from 2,356 to 39. Both runs began with 59 visible boats and ended with three. Each slot now retains its boat's transform, hull colour and swell inputs until another boat takes it. The shared wave clock still advances each frame. [Marina from the stern at the start of the pan](stern-marina-fleet.jpg).
 
 The baseline averaged 62.6 FPS (16.8 ms p95, ending render scale 0.65). After slot reuse the run averaged 63.4 FPS (20.7 ms p95, ending scale 0.55). The buffer counts establish a reduction in redundant updates. The timings do not establish smoother frame delivery.
+
+## Daylight stern pan at a fixed resolution
+
+Chrome on Intel UHD, 1920 × 1080 viewport, Low, fixed scale 0.60, in-game hour 16. The camera at (480.83, 10.74, 1333.81) swept from −0.30 to +1.20 radians over six seconds with a 70° lens. The probe hid one scene group per sweep and restored it before the next. Group updates continued. These are whole-frame results and include changes in occlusion.
+
+| Group hidden | Mean FPS | p95 ms |
+| --- | ---: | ---: |
+| None, first pass | 58.9 | 20.9 |
+| Sea | 61.7 | 17.0 |
+| Vegetation | 59.7 | 20.8 |
+| Harbour | 69.2 | 16.8 |
+| Terrain | 70.6 | 16.8 |
+| None, last pass | 60.8 | 20.7 |
+
+A terrain shader trial bypassed land-cover shading for seabed deeper than six metres when viewed from above. With all groups visible, its three sweeps averaged 58.9, 60.1 and 58.7 FPS. The control in the same build with the branch disabled averaged 61.6, 61.3 and 60.6 FPS. The trial was removed. The largest harbour mesh submissions at the start of the pan were concrete piers (7,202 triangles), motorboats (6,760) and the carrack (5,994).
