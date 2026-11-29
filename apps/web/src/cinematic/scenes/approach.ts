@@ -175,13 +175,12 @@ export function createScene(): CinematicScene {
             break;
           }
         }
-        // Long lens from a boat 3 km out, level with the sea: the plane small against the
-        // town, the harbour along the lower edge.
+        // Pan from a boat under the approach. Give the nose room and clear the ridge line.
         const middle = flight.poseForShot('s15', 5);
         if (!middle) break;
-        shot.position.set(middle.contact.x + 250, 3.2, middle.contact.z + 3200);
-        shot.look.set(p.position.x + Math.sin(p.trackRad) * 40, p.position.y * 0.55, p.position.z);
-        shot.fov = 7;
+        shot.position.set(middle.contact.x + 120, 3.2, middle.contact.z + 1000);
+        shot.look.set(p.position.x + Math.sin(p.trackRad) * 30, p.position.y - 72, p.position.z);
+        shot.fov = 14;
         break;
       }
       case 's17': {

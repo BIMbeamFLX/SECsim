@@ -45,3 +45,9 @@ With the revised lighting, the same 20:00 and 23:15 pans averaged 100.2 and 103.
 The camera cuts from the passenger's spyglass to a slow move alongside the carrack. Both orange sail marks read against the sky, with Funchal behind the hull. [Compare the quay-side and water-side shots](intro-carrack.jpg).
 
 A Chrome playthrough at 1920 × 1080 on Intel UHD (Auto) traversed 52 shots with the minigames, handed control to the player and covered 14.8 metres by scooter. No placeholders or page errors were reported. The live ship averaged 66.8 FPS (p95 16.8 ms) and the following cabin shot averaged 142.7 FPS (p95 12.5 ms). The preceding spyglass view averaged 47.2 FPS (p95 33.5 ms). These timings include screenshot capture.
+
+## Coast pass framing
+
+The boat now watches the approach from one kilometre offshore of the flight path. The camera pans with the aircraft, leaving the ridge and the circular ship inset below it. [Compare the same line of dialogue](coast-pass.jpg).
+
+In fresh Chrome sessions at 1080p, starting two seconds before the shot, the earlier Intel UHD Auto view averaged 57.1 FPS (p95 29.3 ms). The revised pass averaged 66.8 and 65.7 FPS (p95 20.8 and 20.9 ms). The following ship shot averaged 58.7 and 57.4 FPS, compared with 65.0 before. RTX 4080 Laptop on High averaged 134.9 FPS for the pass and 93.4 for the ship. Cold cut spikes remain on both GPUs. These targeted runs cover the cut and the return to the cabin.
