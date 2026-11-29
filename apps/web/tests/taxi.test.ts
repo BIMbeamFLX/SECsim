@@ -226,6 +226,16 @@ describe('the taxi model and its hooks', () => {
     // The game shows the way to the pickup spot on the chip and the route.
     expect(game.match(/taxi\.pickupGuide\(\)/g)?.length).toBe(2);
   });
+
+  it('hides the scooter prompt and keeps E off the scooter while the taxi talk is open', () => {
+    const game = readFileSync(new URL('../src/game.ts', import.meta.url), 'utf8');
+    expect(game).toContain('(story.scripted() || taxi.active ? null : vehicleHud.prompt) ??');
+    expect(game).not.toContain('(story.scripted() ? null : vehicleHud.prompt)');
+    expect(game).toContain('const taxiOpen = taxi.active; // flow hook');
+    expect(game).toContain('!story.scripted() && !taxiOpen) {');
+    // The frame idles the input while the taxi takes it: update() is true during the talk.
+    expect(game).toContain('taxi.update(dt, subject(), raw.interact) || // flow hook');
+  });
 });
 
 describe('taxi picker keys', () => {
