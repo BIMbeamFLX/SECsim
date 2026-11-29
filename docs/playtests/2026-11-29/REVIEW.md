@@ -487,3 +487,18 @@ Cafe scooters park parallel beyond the kerb. The placement pass checks adjacent 
 as well as the host street. The three rideable scooters spawned outside the mapped road
 edges in the production build. The orange scooter in the comparison is player-controlled.
 [Rua da Carreira from the same rider position, before on the left](carreira-survey-comparison.jpg).
+
+## Arriaga crowd profiling
+
+The production ride benchmark now includes Avenida Arriaga at 17:00. On the RTX 4080
+Laptop GPU, the final unprofiled 12-second rides at native 1920 × 1080 High covered
+80.5 m each. The first averaged 57.4 FPS (27.8 ms p95), the repeat averaged 72.1 FPS
+(20.9 ms p95). This avenue still exceeds the 16.7 ms frame budget on both passes.
+
+Profiling identified repeated path lookups in the crowd update. Straight, walkable
+runs now keep their endpoints and bends, after checking every pavement sample.
+A seeded comparison on the baked city matched all 6,356 paths and 12,204 walkers.
+It reduced path vertices from 268,381 to 55,983. Sampling each path at one-metre
+intervals found a maximum positional difference below 0.28 mm. In an isolated motion
+loop over all walkers for 24 ticks, the median of three warmed passes fell from
+142.8 to 87.4 ms. Those timings cover position and heading calculation only.

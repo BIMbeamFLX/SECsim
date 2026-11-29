@@ -147,11 +147,23 @@ describe('crowd placement on a synthetic town', () => {
     }
   });
 
+  it('compacts straight samples while keeping corners and changes of direction', () => {
+    const points: [number, number][] = [[-60, 0], [-20, 0], [-20, 30], [-20, 10]];
+    const routes = planCrowd({
+      ...input, locations: [], roads: [road(11, 'pedestrian', 5, points)],
+    }).paths;
+    expect(routes).toHaveLength(1);
+    expect(Array.from(routes[0].points)).toEqual(points.flat());
+    expect(routes[0].length).toBe(90);
+  });
+
   it('keeps walkers and groups clear of the place points', () => {
+    const point = new Float64Array(2);
     for (const path of plan.paths) {
-      for (let i = 0; i < path.points.length; i += 2) {
+      for (let at = 0; at <= path.length; at++) {
+        pointOnPath(path, at, point);
         for (const l of locations) {
-          const d = Math.hypot(path.points[i] - l.x, path.points[i + 1] - l.z);
+          const d = Math.hypot(point[0] - l.x, point[1] - l.z);
           expect(d).toBeGreaterThanOrEqual(PLACE_CLEARING_M - 1e-6);
         }
       }
@@ -208,9 +220,11 @@ describe('crowd motion', () => {
       length: 20,
       box: [0, 0, 10, 10] as [number, number, number, number],
     };
-    const out = new Float64Array(4);
+    const out = new Float64Array(5);
     pointOnPath(path, 15, out);
-    expect([...out]).toEqual([10, 5, 0, 1]);
+    expect([...out]).toEqual([10, 5, 0, 1, 1]);
+    pointOnPath(path, 5, out);
+    expect([...out]).toEqual([5, 0, 1, 0, 0]);
   });
 
   it('thins out at night', () => {

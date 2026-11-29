@@ -231,6 +231,8 @@ export function createCrowdLayer(): Layer {
   const sphere = new Sphere();
   const scratch = new Float64Array(2);
   const ahead = new Float64Array(2);
+  // Centre, unit tangent, and segment index returned by pointOnPath.
+  const centre = new Float64Array(5);
   const people: Person[] = [];
   const tintCache = new Map<number, ReturnType<typeof pickTints>>();
 
@@ -363,17 +365,27 @@ export function createCrowdLayer(): Layer {
             const path = plan.paths[walker.path];
             const travelled = walker.s0 + walker.speedMps * elapsed;
             const s = pingpong(travelled, path.length);
+            pointOnPath(path, s, centre);
+            const cx = centre[0] - camera.x;
+            const cz = centre[1] - camera.z;
+            const reach = farM + Math.abs(walker.lane) + AVOID_M;
+            if (cx * cx + cz * cz > reach * reach) continue;
             const dir = pingpongDirection(travelled, path.length);
-            pointOnPath(path, Math.max(0, s - 0.8), scratch);
-            pointOnPath(path, Math.min(path.length, s + 0.8), ahead);
-            let fx = (ahead[0] - scratch[0]) * dir;
-            let fz = (ahead[1] - scratch[1]) * dir;
-            const fl = Math.hypot(fx, fz) || 1;
-            fx /= fl;
-            fz /= fl;
-            pointOnPath(path, s, scratch);
-            let x = scratch[0] - fz * walker.lane;
-            let z = scratch[1] + fx * walker.lane;
+            let fx = centre[2] * dir;
+            let fz = centre[3] * dir;
+            const segment = centre[4];
+            // The smoothed heading equals the segment tangent until a corner enters the span.
+            if (s - 0.8 < path.along[segment] || s + 0.8 > path.along[segment + 1]) {
+              pointOnPath(path, s - 0.8, scratch);
+              pointOnPath(path, s + 0.8, ahead);
+              fx = (ahead[0] - scratch[0]) * dir;
+              fz = (ahead[1] - scratch[1]) * dir;
+              const length = Math.hypot(fx, fz) || 1;
+              fx /= length;
+              fz /= length;
+            }
+            let x = centre[0] - fz * walker.lane;
+            let z = centre[1] + fx * walker.lane;
             const px = x - player.x;
             const pz = z - player.z;
             const near = Math.hypot(px, pz);

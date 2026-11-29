@@ -160,7 +160,7 @@ export function densityShare(daylight: number): number {
   return 0.3 + 0.7 * t * t * (3 - 2 * t);
 }
 
-/** Point and unit tangent at distance s along a path. */
+/** Write x/z, optionally the unit tangent (4 entries) and containing segment index (5). */
 export function pointOnPath(path: WalkPath, s: number, out: Float64Array): Float64Array {
   const { points, along } = path;
   const n = along.length;
@@ -180,6 +180,7 @@ export function pointOnPath(path: WalkPath, s: number, out: Float64Array): Float
   const z1 = points[hi * 2 + 1];
   out[0] = x0 + (x1 - x0) * t;
   out[1] = z0 + (z1 - z0) * t;
+  if (out.length >= 5) out[4] = lo;
   if (out.length >= 4) {
     const len = Math.hypot(x1 - x0, z1 - z0) || 1;
     out[2] = (x1 - x0) / len;
@@ -247,6 +248,13 @@ function runs(line: number[][], ok: (x: number, z: number) => boolean): WalkPath
     }
     const last = current[current.length - 1];
     if (last) run += Math.hypot(point[0] - last[0], point[1] - last[1]);
+    // Test every pavement sample, then keep only bends and endpoints for runtime motion.
+    if (last && current.length >= 2) {
+      const prev = current[current.length - 2];
+      const ax = last[0] - prev[0], az = last[1] - prev[1];
+      const bx = point[0] - last[0], bz = point[1] - last[1];
+      if (Math.abs(ax * bz - az * bx) < 1e-9 && ax * bx + az * bz > 0) current.pop();
+    }
     current.push(point);
     if (run >= MAX_RUN_M) {
       flush();

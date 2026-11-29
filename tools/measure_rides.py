@@ -2,7 +2,7 @@
 # requires-python = ">=3.12"
 # dependencies = ["playwright"]
 # ///
-"""Measure presented frame intervals on three Funchal scooter rides using installed Chrome."""
+"""Measure presented frame intervals on Funchal scooter rides using installed Chrome."""
 
 import argparse
 import json
@@ -16,6 +16,7 @@ from playwright.sync_api import sync_playwright
 RIDES = (
     ("promenade", 485.67, 1138.24, -1.445, 17),
     ("centre", 624.61, 952.96, 2.0677, 13),
+    ("arriaga", 377, 1041, 2.03, 17),
     ("evening", 485.67, 1138.24, -1.445, 19),
 )
 
