@@ -140,7 +140,8 @@ export const lidoWaterfight: ExpeditionSite = {
 };
 
 type Landing = 'keys' | 'leverage';
-function fly(mode: Landing) {
+/** Releases the basket with its payload: a key or the trader's dummy. Nobody rides it. */
+function launch(mode: Landing) {
   return (world: Group) => {
     writeStored('secsim.balloon.crew-position', mode);
     world.userData.landing = mode;
@@ -154,9 +155,9 @@ function fly(mode: Landing) {
 const credit: Stop = {
   x: 2.85,
   z: 0.4,
-  label: 'Board with the leveraged trader',
-  result: 'The trader takes the second line against the first.',
-  activate: fly('leverage'),
+  label: 'Back the trader’s ticket',
+  result: 'The trader straps his dummy in and takes a second line against the first.',
+  activate: launch('leverage'),
 };
 export const balloonLanding: ExpeditionSite = {
   id: 'balloon-landing',
@@ -164,7 +165,8 @@ export const balloonLanding: ExpeditionSite = {
   night: true,
   sky: 0x404c65,
   detail:
-    'Two boarding desks. Hold your own key on the left, or take the trader’s leveraged position on the right.',
+    'Two launch desks. Send your own key up on the left, or back the trader’s leveraged ticket ' +
+    'on the right. Nobody rides the basket.',
   spawn: [0, 5.7],
   bounds: [-4.45, 4.45, -0.65, 6.3],
   build(world) {
@@ -196,6 +198,7 @@ export const balloonLanding: ExpeditionSite = {
     const canopy = feature(basket, 'landing-canopy');
     for (const part of [...basket.children]) if (part.position.y > 1.2) canopy.add(part);
     basket.position.set(0, 0, -6.7);
+    // The trader's dummy, a stuffed suit; the trader himself stays on the quay.
     const trader = feature(basket, 'basket-trader'),
       t = new Kit(trader);
     t.ellipsoid(0.2, 1.16, 0.19, 0.225, 0.33, 0.14, 0x9caab3);
@@ -211,9 +214,9 @@ export const balloonLanding: ExpeditionSite = {
     {
       x: -2.85,
       z: 0.4,
-      label: 'Board with your own key',
-      result: 'You hold the key to the basket.',
-      activate: fly('keys'),
+      label: 'Send your own key up',
+      result: 'Your key rides the basket. You stay on the quay.',
+      activate: launch('keys'),
       alternatives: [credit],
     },
     {
@@ -224,7 +227,9 @@ export const balloonLanding: ExpeditionSite = {
       ready: (world) => since(world, 'release', world.userData.elapsed) >= 4.5,
       activate(world) {
         const wet = world.userData.landing === 'leverage';
-        return wet ? 'Technically a higher low.' : 'The courtyard cat barely looks up.';
+        return wet
+          ? 'The trader watches his dummy sink: “Technically a higher low.”'
+          : 'The courtyard cat barely looks up.';
       },
     },
   ],
