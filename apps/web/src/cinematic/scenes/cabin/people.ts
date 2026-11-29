@@ -803,7 +803,8 @@ export function buildPassengers(
   const faces: { seat: string; id: CastId; lod: LOD }[] = [];
   const faceMaterials = new Map<string, MeshStandardMaterial>();
   const faceMaterial = (source: FaceSource): MeshStandardMaterial => {
-    const key = `${source.id}@${source.level}`;
+    // A grey face seat shares the material of its grey; a textured one has its own atlas.
+    const key = source.map ? `${source.id}@${source.level}` : `grey:${extraGrey(source.id)}`;
     let m = faceMaterials.get(key);
     if (!m) {
       m = source.map
@@ -811,7 +812,7 @@ export function buildPassengers(
           alphaTest: source.alphaTest, side: DoubleSide })
         : new MeshStandardMaterial({ color: extraGrey(source.id), roughness: EXTRAS.roughness,
           metalness: EXTRAS.metalness, side: DoubleSide });
-      m.name = `cabin-face-${source.id}`;
+      m.name = source.map ? `cabin-face-${source.id}` : `cabin-face-${key}`;
       m.customProgramCacheKey = () => 'cabin-passengers-face';
       m.onBeforeCompile = (shader) => {
         Object.assign(shader.uniforms, uniforms);
