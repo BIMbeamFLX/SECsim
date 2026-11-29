@@ -148,3 +148,11 @@ A second run sampled the scene target on each draw. Auto entered the ship cut at
 The auto controller now starts a fresh timing window on kilometre-scale jumps between rendered cinematic camera positions on integrated graphics. The new view starts at the lower of its current scale and 0.70. Ordinary pans keep their history. The controller can lower or raise the scale again as soon as it has measured the new view.
 
 Two 1080p Intel UHD Auto runs crossed the spyglass, the stern-quarter reveal and the return to the cabin without page or shader errors. Both entered the live ship cut at 0.70. The first shot averaged about 61.3 FPS over 251 frames and later stepped up to 0.75. The second averaged about 63.0 FPS over 258 frames and stepped down to 0.65. Its first 23 frames at 0.70 averaged 54.1 FPS. The longest frames in the two ship shots were 50.0 and 54.1 ms. The cut now meets 60 FPS on average in these runs, with visible frame-time spikes still possible.
+
+## Barreirinha bathing steps
+
+The 43 treads now read as paired cut-basalt slabs. Their staggered joints and narrow bevels define the downhill edges, and the rougher stone faces show on the climb back. The changing gallery has a pale upper wall over a turquoise door band. The loungers have visible supports and their backrests meet the seats. [Pedestrian-height comparison, earlier on the left](barreirinha-baths.jpg).
+
+The avatar started on Beco do Socorro by the fort at (1572.3, 1121.7), walked via Rua de Santa Maria and Largo do Socorro past the bar, turned seaward and descended to the platform at (1677.0, 1147.8). The browser test used normal forward input and steering after the initial spawn. The avatar reached all ten waypoints on foot and finished grounded at 2.21 m. No page or shader errors were reported.
+
+A separate ten-second descent under normal movement at 1080p on Intel UHD Auto averaged 77.3 FPS, with p95 at 16.7 ms.

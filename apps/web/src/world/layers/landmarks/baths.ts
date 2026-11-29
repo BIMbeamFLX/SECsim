@@ -71,7 +71,11 @@ export function bathingPlatform(b: MeshBuilder, ground: GroundAt, detail: Detail
   const { x0, x1, z0, z1 } = BARREIRINHA.baths;
   const floor = ground((x0+x1)/2,z1);
   const roof = (ground(x0,z0)+ground(x1,z0)+ground(x0,z1)+ground(x1,z1))/4 + 3.9;
-  b.aabox('wall', x0, floor-0.6, z0, x1-x0, roof-floor+0.6, z1-z0-0.7, 0x64abad);
+  const lintel = Math.min(floor + 2.35, roof);
+  b.aabox('wall', x0, floor-0.6, z0, x1-x0, lintel-floor+0.6, z1-z0-0.7, 0x84b9b5);
+  if (roof > lintel) {
+    b.aabox('wall', x0, lintel, z0, x1-x0, roof-lintel, z1-z0-0.7, 0xe7e3d6);
+  }
   b.aabox('paint', x0-0.2, roof-0.22, z0, x1-x0+0.4, 0.24, z1-z0+0.3, 0xe8ede1);
   for (let x = x0+0.4; x < x1; x += 4.35) {
     b.aabox('wall', x,floor-0.12,z1-0.38,0.38,roof-floor-0.1,0.38,0xe3ebdf);
@@ -84,9 +88,28 @@ export function bathingPlatform(b: MeshBuilder, ground: GroundAt, detail: Detail
     const z = 1123.5 + i * 0.56;
     const top = Math.max(ground(1675.9,z), ground(1678.1,z), ground(1677,z+0.56)) + 0.08;
     const base = Math.min(top - 0.24, ground(1677,z+0.56) - 0.15);
-    b.aabox('paint', 1675.9, base, z, 2.2, top - base, 0.48, 0x484649);
-    // A rubbed leading edge catches the light when looking down towards the water.
-    b.aabox('paint', 1675.9, base, z+0.48, 2.2, top - base, 0.08, 0x77736d);
+    const left = 1675.9, right = 1678.1;
+    const slab = stone[i % stone.length];
+    const profile: V3[] = [
+      [left, top, z], [left, top, z + 0.51],
+      [left, top - 0.035, z + 0.56], [left, base, z + 0.56], [left, base, z],
+    ];
+    const opposite: V3[] = profile.map(([, y, atZ]) => [right, y, atZ]);
+    // Cut basalt underfoot, with the rough split face left visible on the riser.
+    const joint = left + (i % 2 === 0 ? 0.84 : 1.36);
+    for (const [a, c, tint] of [
+      [left, joint, slab], [joint, joint + 0.016, 0x272629],
+      [joint + 0.016, right, stone[(i + 1) % stone.length]],
+    ]) {
+      b.quad('paint', [a,top,z], [a,top,z+0.51], [c,top,z+0.51], [c,top,z], tint);
+    }
+    for (let face = 1; face < 3; face++) {
+      // A narrow bevel picks up daylight above the darker basalt riser.
+      b.quad(face === 1 ? 'paint' : 'stone', profile[face], profile[face + 1],
+        opposite[face + 1], opposite[face], face === 1 ? 0x908980 : slab);
+    }
+    b.polygon('stone', [...profile].reverse(), slab);
+    b.polygon('stone', opposite, slab);
     if (i % 3 === 0 && i < 42) {
       const next = Math.min(42, i + 3) * 0.56 + 1123.5;
       const h = ground(1678, z);
@@ -102,8 +125,12 @@ export function bathingPlatform(b: MeshBuilder, ground: GroundAt, detail: Detail
     b.cone('paint', x,h+1.84,z,1.22,0.36,8,[0xe6eef0,0x669eb3],true);
     for (const side of [-1,1]) {
       const px = x + side * 1.22, y = ground(px,z);
-      b.aabox('paint', px-0.29,y+0.14,z-0.62,0.58,0.12,1.32,0x487d99);
-      b.box('paint',[px-0.29,y+0.26,z+0.68],[0.58,0,0],[0,0.075,0],[0,0.32,0.48],0x588fa7);
+      for (const foot of [-0.44, 0.53]) {
+        const bottom = ground(px, z + foot);
+        b.aabox('paint', px-0.24,bottom,z+foot,0.48,Math.max(0.03,y+0.34-bottom),0.065,0xd2d6c7);
+      }
+      b.aabox('paint', px-0.29,y+0.34,z-0.62,0.58,0.065,1.28,0x487d99);
+      b.box('paint',[px-0.29,y+0.34,z+0.66],[0.58,0,0],[0,0.065,0],[0,0.32,0.48],0x588fa7);
     }
   }
 }
