@@ -17,6 +17,49 @@ export function dressMolheCurtain(scene: Object3D): void {
   // North wall runs from (-14.44, 1738.46) to (-58.33, 1746.45).
   const point = (x: number, y: number, depth: number): V3 =>
     [x, y, 1738.46 - (x + 14.44) * .182 - depth];
+  // The pale bay projects from the upper pavilion above the buttress. Its east side
+  // ends before the lift. The rear meets the existing pavilion façade.
+  const bay = new ModelBuilder();
+  const west = -43, east = -31.8, sill = 11.15, roof = 17.36, front = .42, rear = -7.4;
+  const lime = rgb('#ddcfaf'), reveal = rgb('#948774'), glass = rgb('#353c3d');
+  const windowRows = [
+    { bottom: 11.65, top: 12.57, left: -36, right: -35.2 },
+    { bottom: 13.3, top: 14.52, left: -34.7, right: -33.72 },
+    { bottom: 15.9, top: 16.36, left: -34.65, right: -33.82 },
+  ];
+  const face = (x0: number, x1: number, y0: number, y1: number) =>
+    bay.quad(point(x0,y0,front), point(x1,y0,front), point(x1,y1,front),
+      point(x0,y1,front), [0,0,-1], lime);
+  let base = sill;
+  for (const {bottom, top, left, right} of windowRows) {
+    face(west, east, base, bottom);
+    face(west, left, bottom, top);
+    face(right, east, bottom, top);
+    const opening = [[left,bottom], [right,bottom], [right,top], [left,top]];
+    const lip = opening.map(([x,y]) => point(x,y,front));
+    const inset = opening.map(([x,y]) => point(x,y,front - .20));
+    const normals: V3[] = [[0,1,0], [-1,0,0], [0,-1,0], [1,0,0]];
+    for (let i = 0; i < 4; i++) {
+      const next = (i + 1) % 4;
+      bay.quad(lip[i], lip[next], inset[next], inset[i], normals[i], reveal);
+    }
+    bay.quad(inset[0], inset[1], inset[2], inset[3], [0,0,-1], glass);
+    base = top;
+  }
+  face(west, east, base, roof);
+  for (const x of [west, east]) {
+    bay.quad(point(x,sill,front), point(x,roof,front), point(x,roof,rear),
+      point(x,sill,rear), [x === west ? -1 : 1,0,0], lime);
+  }
+  bay.quad(point(west,roof,front), point(east,roof,front), point(east,roof,rear),
+    point(west,roof,rear), [0,1,0], lime);
+  bay.quad(point(west,sill,rear), point(east,sill,rear), point(east,roof,rear),
+    point(west,roof,rear), [0,0,1], lime);
+  bay.quad(point(west,sill,front), point(east,sill,front), point(east,sill,rear),
+    point(west,sill,rear), [0,-1,0], reveal);
+  const pavilionBay = new Mesh(bay.geometry(), basalt);
+  pavilionBay.name = 'SOLID_MolhePavilionBay';
+  scene.add(pavilionBay);
   const slope = new ModelBuilder();
   const stone = rgb('#ddcfc0');
   const a = point(-53, .1, 2.8), b = point(-33, .1, 2.8);
