@@ -1,6 +1,6 @@
 /**
  * Boats drawn from real models: one instanced mesh per detail level for the whole harbour,
- * refilled every frame with the boats in view. The detail level is chosen per boat.
+ * holding the visible boats. The detail level is chosen per boat; swell runs in the shader.
  */
 import {
   type BufferGeometry,
@@ -107,6 +107,8 @@ interface Pool {
   matrices: Float32Array;
   hull: InstancedBufferAttribute;
   motion: InstancedBufferAttribute;
+  boatAtSlot: Int32Array;
+  changed: boolean;
   triangles: number;
   used: number;
 }
@@ -179,16 +181,21 @@ export class BoatFleet {
         matrices: mesh.instanceMatrix.array as Float32Array,
         hull,
         motion,
+        boatAtSlot: new Int32Array(count).fill(-1),
+        changed: false,
         triangles: level.triangles,
         used: 0,
       });
     });
   }
 
-  /** Refill the instance buffers for a view; returns the triangles submitted. */
+  /** Select boats for the view and refresh reassigned slots. Returns the triangles submitted. */
   update(camera: Vector3, frustum: Frustum, focus: Vector3, shadowRadiusM: number): number {
     const { boats, pools, options } = this;
-    for (const pool of pools) pool.used = 0;
+    for (const pool of pools) {
+      pool.used = 0;
+      pool.changed = false;
+    }
     this.fine.length = 0;
     this.sphere.radius = options.radiusM;
     const shadowSq = shadowRadiusM * shadowRadiusM;
@@ -224,9 +231,11 @@ export class BoatFleet {
       pool.mesh.visible = pool.used > 0;
       this.instances[lod] = pool.used;
       if (pool.used === 0) return;
-      pool.mesh.instanceMatrix.needsUpdate = true;
-      pool.hull.needsUpdate = true;
-      pool.motion.needsUpdate = true;
+      if (pool.changed) {
+        pool.mesh.instanceMatrix.needsUpdate = true;
+        pool.hull.needsUpdate = true;
+        pool.motion.needsUpdate = true;
+      }
       this.triangles += pool.used * pool.triangles;
     });
     return this.triangles;
@@ -234,10 +243,13 @@ export class BoatFleet {
 
   private submit(lod: number, i: number): void {
     const pool = this.pools[lod];
-    pool.matrices.set(this.matrices.subarray(i * 16, i * 16 + 16), pool.used * 16);
-    (pool.hull.array as Float32Array).set(this.hulls.subarray(i * 3, i * 3 + 3), pool.used * 3);
-    (pool.motion.array as Float32Array).set(this.motions.subarray(i * 4, i * 4 + 4), pool.used * 4);
-    pool.used += 1;
+    const slot = pool.used++;
+    if (pool.boatAtSlot[slot] === i) return;
+    pool.boatAtSlot[slot] = i;
+    pool.changed = true;
+    pool.matrices.set(this.matrices.subarray(i * 16, i * 16 + 16), slot * 16);
+    (pool.hull.array as Float32Array).set(this.hulls.subarray(i * 3, i * 3 + 3), slot * 3);
+    (pool.motion.array as Float32Array).set(this.motions.subarray(i * 4, i * 4 + 4), slot * 4);
   }
 
   /** Remove from the scene and free the instance buffers; geometries stay with their owner. */

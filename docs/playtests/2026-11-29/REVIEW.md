@@ -284,3 +284,9 @@ The two painted square sails now fill and ease on the harbour wind clock. Moveme
 From the stern the concrete directly below the rail previously read as a single flat colour. The paving material now breaks it into 4.2 × 2.8 m pours with restrained tonal variation and filtered joints. It uses the existing pier, quay-cap and mole-crown surfaces. [From the quay looking back at the gangway](carrack-quay-paving.jpg).
 
 In the ten-second daylight pan from the stern on Intel UHD Auto at 1920 × 1080, the earlier build averaged 63.3 FPS (16.8 ms p95) and the revised build 60.8 FPS (20.7 ms p95). Both ended at render scale 0.60. Chrome reported no shader or page errors.
+
+## Moored boats during the stern pan
+
+Across the same ten-second daylight pan on Intel UHD Auto, matrix-buffer version increments across the four boat fleets dropped from 2,356 to 39. Both runs began with 59 visible boats and ended with three. Each slot now retains its boat's transform, hull colour and swell inputs until another boat takes it. The shared wave clock still advances each frame. [Marina from the stern at the start of the pan](stern-marina-fleet.jpg).
+
+The baseline averaged 62.6 FPS (16.8 ms p95, ending render scale 0.65). After slot reuse the run averaged 63.4 FPS (20.7 ms p95, ending scale 0.55). The buffer counts establish a reduction in redundant updates. The timings do not establish smoother frame delivery.
