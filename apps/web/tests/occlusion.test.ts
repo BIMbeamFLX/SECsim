@@ -191,6 +191,19 @@ describe('camera rig with soft occluders', () => {
     expect(camera.near).toBe(CONFIG.camera.nearM);
   });
 
+  it('rechecks a clear orbit immediately after turning towards a tree', () => {
+    const scene = new Scene();
+    scene.add(root('vegetation', box(2, 4, CONFIG.camera.targetHeightM, 0)));
+    const camera = new PerspectiveCamera(50, 2, CONFIG.camera.nearM, CONFIG.camera.farM);
+    const rig = createCameraRig(camera, physics, grid, exclude, scene);
+    rig.setView({ pitch: 0, distance: 7 });
+    rig.update(0, feet);
+    expect(camera.position.z).toBeCloseTo(7);
+    rig.applyInput(-Math.PI / (2 * CONFIG.camera.rotateRadPerPx), 0, 0);
+    rig.update(1 / 120, feet);
+    expect(camera.position.x).toBeLessThan(3);
+  });
+
   it('leaves the near plane alone for meshes outside the soft roots', () => {
     const scene = new Scene();
     scene.add(root('buildings', box(2, 0, 2.5, 4)));

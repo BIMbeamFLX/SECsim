@@ -112,7 +112,7 @@ export const CONFIG = {
     softOccluderRoots: ['vegetation', 'harbour', 'props', 'crowd', 'traffic'],
     /** Spread of the occlusion probe rays around the camera position, metres. */
     softProbeRadiusM: 0.6,
-    /** Seconds between two occlusion probes. */
+    /** Seconds before checking foliage again when the orbit barely moves. */
     softProbeIntervalS: 0.1,
     /** Meshes with more triangles are tested by their bounding box only. */
     softMaxTriangles: 20000,

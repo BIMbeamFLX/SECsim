@@ -191,6 +191,9 @@ export function createCameraRig(
     : null;
   let softHit: number | null = null;
   let sinceProbe = Number.POSITIVE_INFINITY;
+  const lastProbeTarget = new Vector3();
+  const lastProbeEye = new Vector3();
+  const probeWidthSq = (2 * cfg.softProbeRadiusM) ** 2;
   const roofs: RoofProbe | null = buildings
     ? createRoofProbe(buildingRoofVolumes(buildings, grid))
     : null;
@@ -375,10 +378,14 @@ export function createCameraRig(
       if (pressed) allowed = clearOfFacade(allowed);
       if (probe) {
         sinceProbe += dt;
-        if (sinceProbe >= cfg.softProbeIntervalS) {
+        // A sharp turn or a moving rider can take either end outside the previous probe.
+        spot.copy(target).addScaledVector(offset, allowed);
+        if (sinceProbe >= cfg.softProbeIntervalS ||
+            spot.distanceToSquared(lastProbeEye) > probeWidthSq ||
+            target.distanceToSquared(lastProbeTarget) > probeWidthSq) {
           sinceProbe = 0;
-          // Probe the full orbit even while the camera is pulled in.
-          spot.copy(target).addScaledVector(offset, allowed);
+          lastProbeEye.copy(spot);
+          lastProbeTarget.copy(target);
           softHit = probe.nearestHit(target, spot);
         }
         if (softHit !== null) {
