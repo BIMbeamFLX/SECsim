@@ -39,6 +39,8 @@ SAMPLE = """async (trackRoad) => {
   if (!start.mounted || document.hidden) throw Error('Expected a visible, mounted ride');
   const times = [];
   const trace = [];
+  let maxMs = 0;
+  let worstAt = null;
   let previous = await new Promise(requestAnimationFrame);
   const since = previous;
   let lastSample = since;
@@ -50,7 +52,13 @@ SAMPLE = """async (trackRoad) => {
   try {
     await new Promise(done => {
       function record(now) {
-        times.push(now - previous);
+        const interval = now - previous;
+        times.push(interval);
+        if (interval > maxMs) {
+          maxMs = interval;
+          const {x, z} = game.scooter.getState();
+          worstAt = [Math.round(x), Math.round(z)];
+        }
         previous = now;
         if (trackRoad && now - lastSample >= 200) {
           const p = game.scooter.getState();
@@ -77,7 +85,7 @@ SAMPLE = """async (trackRoad) => {
   }
   const end = game.scooter.getState(), scene = game.getState();
   if (trackRoad) trace.push([end.x, end.z]);
-  return {times, trace, startEpochMs: performance.timeOrigin + since,
+  return {times, trace, worstAt, startEpochMs: performance.timeOrigin + since,
           endEpochMs: performance.timeOrigin + previous, endSpeedMps: end.speed,
           travelM: Math.hypot(start.x - end.x, start.z - end.z),
           drawCalls: scene.drawCalls, triangles: scene.triangles, render: scene.render};
@@ -264,13 +272,17 @@ def main() -> None:
                     detail += f", {result['minRoadClearanceM']} m road clearance"
                 raise RuntimeError(f"{name}: no valid ride after {attempt} attempts ({detail})")
             times = sorted(result.pop("times"))
+            over_budget = sum(t > 16.7 for t in times)
             run_name = name + suffix
             report[run_name] = dict(
                 result,
+                frames=len(times),
+                maxMs=round(times[-1], 2),
+                over16_7Ms=over_budget,
                 fps=round(len(times) * 1000 / sum(times), 1),
                 p95Ms=round(times[math.ceil(len(times) * 0.95) - 1], 2),
                 p99Ms=round(times[math.ceil(len(times) * 0.99) - 1], 2),
-                overBudgetPct=round(100 * sum(t > 16.7 for t in times) / len(times), 1),
+                overBudgetPct=round(100 * over_budget / len(times), 1),
             )
             if args.screenshots:
                 page.screenshot(path=args.screenshots / f"{run_name}.jpg", quality=88)

@@ -1263,3 +1263,16 @@ Repeated the 130 m leg at 3787 × 1921 on High, four passes in one fresh product
 | 0.75 | 1,955 | 0 | 9.6 ms |
 
 At native scale the worst interval returned near x=1091 on two passes. A separate instrumented run reached 29.6 ms near that point on both passes. The game callbacks immediately before those gaps took 5.0 and 6.2 ms; their GPU queries returned 8.67 and 8.35 ms. Neither measurement captures compositor presentation. Reducing the scene pixel count changed frame pacing on this route with the same High settings. These are detached-camera results on one machine. They do not establish a universal scale for driving or prove the cause of the native gaps.
+
+## Ultrawide scooter rides at 90 percent scene scale
+
+On the RTX 4080 Laptop GPU, Chrome D3D11, High, 3787 × 1921 viewport, fixed scene scale 0.90, four twelve-second mounted rides completed on the first attempt. All 6,225 sampled animation-frame intervals were under 16.7 ms. The tightest sampled clearance to the mapped road edge was 1.20 m on Arriaga. Each ride had four seconds to settle at its start before sampling.
+
+| Ride | Travel (m) | Frames | Mean FPS | p95 (ms) | Maximum (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Promenade at 17:00 | 123.6 | 1,557 | 129.7 | 8.3 | 8.9 |
+| Rua 5 de Outubro | 152.9 | 1,559 | 129.9 | 8.2 | 15.3 |
+| Avenida Arriaga | 153.8 | 1,560 | 129.9 | 8.2 | 15.2 |
+| Promenade at 19:00 | 122.5 | 1,549 | 129.0 | 8.3 | 9.1 |
+
+[Endpoint screenshots in table order](ultrawide-scooter-90.jpg). The evening ride ended almost stationary. The benchmark now reports the number of intervals above budget and the scooter coordinates observed at the end of the longest interval. Endpoint screenshots and frame timing cannot rule out a transient visual cut earlier in a ride.
