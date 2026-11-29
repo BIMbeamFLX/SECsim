@@ -450,7 +450,7 @@ export function createHouseMaterial(lit: IUniform<number>): MeshLambertMaterial 
   const material = new MeshLambertMaterial({ flatShading: true });
   const fog = farFogFragment();
   return extendMaterial(material, {
-    key: 'backdrop-houses-6',
+    key: 'backdrop-houses-7',
     uniforms: { uBdLit: lit },
     edit(shader) {
       shader.vertexShader = insertAfter(
@@ -501,11 +501,16 @@ vec2 edge = clamp(pixel * 0.5, 0.001, 0.2);
 vec2 withinBay = fract(vBdFacade.xy);
 vec2 dist = abs(withinBay - vec2(0.5, 0.54));
 vec2 pane = 1.0 - smoothstep(vec2(0.19, 0.22) - edge, vec2(0.19, 0.22) + edge, dist);
-float bdPane = pane.x * pane.y * step(0.001, vBdFacade.z)
+float wall = step(0.001, vBdFacade.z);
+float bdPane = pane.x * pane.y * wall
   * (1.0 - smoothstep(0.22, 0.8, max(pixel.x, pixel.y)));
 float skyReflection = smoothstep(0.38 - edge.y, 0.66 + edge.y, withinBay.y);
+// As each bay axis becomes subpixel, retain its mean glazed fraction.
+vec2 unresolved = smoothstep(vec2(0.22), vec2(0.8), pixel);
+vec2 coverage = mix(pane, vec2(0.38, 0.44), unresolved);
+skyReflection = mix(skyReflection, 0.5, unresolved.y);
 vec3 glass = mix(vec3(0.065, 0.082, 0.087), vec3(0.15, 0.20, 0.22), skyReflection);
-diffuseColor.rgb = mix(vBdHouse, glass, 0.84 * bdPane);
+diffuseColor.rgb = mix(vBdHouse, glass, 0.84 * wall * coverage.x * coverage.y);
 `);
       fragment = insertAfter(
         fragment,

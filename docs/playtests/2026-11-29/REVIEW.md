@@ -1282,3 +1282,9 @@ On the RTX 4080 Laptop GPU, Chrome D3D11, High, 3787 × 1921 viewport, fixed sce
 On the production build, a mounted scooter accelerated west on the promenade for 6.1 seconds. The test set a 30 m orbit before departure and pressed E while moving. The game braked and switched to walking. The camera retained its normal controls throughout the handover. The viewport was 3787 × 1921 on High at 90 percent scene scale.
 
 The browser screencast delivered 127 images. The [twelve selected views](promenade-dismount-sequence.jpg) are labelled in seconds relative to the first walking frame. The carriageway stays visible in the strip. The main camera's near plane measured 0.30 m across 504 sampled renders. Its largest displacement between consecutive samples was 0.129 m. The dismount occurred near camera coordinates (470, 9.65, 1132). No shader or page error was reported. This covers one approach and heading; the exact street and orbit from the original report are still unknown. Capture overhead makes this sequence unsuitable for measuring frame rate.
+
+## Glazing on distant hillside houses
+
+Previously, a wall turned entirely to plaster colour when its window bays became too small to resolve. The daylight material now blends each axis toward the mean glass coverage of a bay (38 percent horizontally and 44 percent vertically). A grazing view can still resolve the storeys after the windows have become too narrow to distinguish. This uses the existing instanced house meshes and material.
+
+Compared the same hillside at 14:00 in both production builds at three camera distances. The [matched distant crops](hillside-window-coverage.jpg) show the subtle change on the pale walls. A 124 m promenade scooter ride on the revised build averaged 126.2 FPS at native 1920 × 1080 High with a p95 interval of 8.2 ms. The browser reported no shader or page errors.
