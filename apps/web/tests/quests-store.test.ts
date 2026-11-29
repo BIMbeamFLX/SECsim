@@ -159,6 +159,41 @@ describe('the quest store', () => {
     expect(storage.data.get(COUNTER_KEY)).toBe('4');
   });
 
+  it('reads the counter back when an older build has counted further', () => {
+    // One week done in the log; a stale tab of an older build then clicked on to week 4.
+    const storage = memory({ [STORY.storageKey]: 'lock-in' });
+    play(createQuestStore(storage, reload), 2);
+    expect(storage.data.get(COUNTER_KEY)).toBe('1');
+    storage.data.set(COUNTER_KEY, '4');
+    const store = createQuestStore(storage, reload);
+    expect(store.weeksDone()).toBe(4);
+    expect(store.cursor()).toMatchObject({ step: 'demo-w5' });
+    expect(store.state).toEqual({
+      finished: [...NINE, 'demo-w1', 'demo-w2', 'demo-w3', 'demo-w4'],
+      heard: [],
+      cheated: [],
+    });
+    expect(stored(storage)).toMatchObject({ finished: store.state.finished });
+    expect(storage.data.get(COUNTER_KEY)).toBe('4');
+    // Inside week 1 it reads as the migration does: from 2 on the open steps are heard.
+    const early = memory({ [QUESTS_KEY]: text(NINE.slice(0, 6)), [COUNTER_KEY]: '2' });
+    const skipped = createQuestStore(early, reload);
+    expect(skipped.state.heard).toEqual(NINE.slice(6));
+    expect(skipped.weeksDone()).toBe(2);
+    expect(skipped.resumeId()).toBe('done');
+    // A counter of 1 was the levada game: week 1 keeps its goals.
+    const levada = memory({ [QUESTS_KEY]: text(NINE.slice(0, 2)), [COUNTER_KEY]: '1' });
+    const kept = createQuestStore(levada, reload);
+    expect(kept.state.finished).toEqual(['ride-to-flat', 'catch-key', 'demo-w1']);
+    expect(kept.resumeId()).toBe('dinner');
+    // Junk and a counter that is not ahead change nothing.
+    for (const counter of ['junk', '9', '0', '1']) {
+      const same = memory({ [QUESTS_KEY]: text([...NINE, 'demo-w1']), [COUNTER_KEY]: counter });
+      expect(createQuestStore(same, reload).state.finished, counter).toEqual([...NINE, 'demo-w1']);
+      expect(same.writes.filter((key) => key === QUESTS_KEY), counter).toEqual([]);
+    }
+  });
+
   it('migrates an old save at once and removes no old key', () => {
     const storage = memory({ [STORY.storageKey]: 'play-match', [COUNTER_KEY]: '1' });
     const store = createQuestStore(storage, reload);

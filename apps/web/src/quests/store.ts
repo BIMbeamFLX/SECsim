@@ -8,7 +8,8 @@
  *    stored log, stops writing and reloads instead of merging its old game back in.
  * 2. One instance per game; nothing here creates a second one.
  * 3. The weeks done are mirrored into the old counter key, upwards only, so a lost log migrates
- *    again from live values.
+ *    again from live values. A counter that is ahead of the log at load (an older build played
+ *    on this save) is read back the way the migration reads it.
  * 4. Never overwrite what cannot be read: an unreadable value goes into the backup first, and if
  *    that fails, or the value is a newer build's, the log lives in memory for this session.
  *
@@ -253,7 +254,13 @@ export function createQuestStore(
   if (first.kind === 'ok') {
     state = first.state;
     round = first.n;
-    mirror();
+    const counter = parseCounter(readStored(COUNTER_KEY, storage));
+    const at = cursor(state);
+    // An older build counted further on this save: its weeks come in as a migration's would.
+    const from = at?.director ? at.step : STORY.last;
+    const ahead = counter > weeksDone(state) ? migrate(from, counter) : null;
+    if (ahead) commit(merge(state, ahead));
+    else mirror();
   } else {
     const migrated = migrate(
       readStored(STORY.storageKey, storage),
