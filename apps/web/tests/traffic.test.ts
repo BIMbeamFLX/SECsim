@@ -1,14 +1,15 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { BoxGeometry, BufferGeometry, Float32BufferAttribute, InterleavedBuffer, InterleavedBufferAttribute } from 'three';
+import { BoxGeometry, BufferGeometry, Float32BufferAttribute, InterleavedBuffer, InterleavedBufferAttribute, Vector3 } from 'three';
 import { dressVehicleRear } from '../src/world/layers/traffic/rearDetails';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { HANDOVER } from '../src/cinematic/scenes/arrival/handover';
 import { CONFIG, LAYER_NAMES } from '../src/config';
+import { createPhysicsWorld, initRapier } from '../src/physics/world';
 import { createFootprintIndex } from '../src/world/footprints';
 import type { Building, FeaturePoi, Road, WorldData, WorldLocation } from '../src/world/format';
 import { gridFromWorld } from '../src/world/heightfield';
-import { TRAFFIC_TIERS } from '../src/world/layers/traffic';
+import { createVehicleColliders, parkedVehiclePose, TRAFFIC_TIERS } from '../src/world/layers/traffic';
 import {
   parseVehicleIndex,
   parseVehicleManifest,
@@ -172,6 +173,35 @@ describe('parked vehicle hero fittings', () => {
 });
 
 describe('traffic helpers', () => {
+  it('tilts the parked collider around the same base as the body', async () => {
+    await initRapier();
+    const grid = makeGrid(11, 11, 2, 2, (x, z) => 8 + 0.05 * z - 0.03 * x);
+    const world = createPhysicsWorld(grid, []);
+    try {
+      const box = { x: 0, y: 8.02, z: 0, rot: 0.25, half: [1, 1, 3] as [number, number, number] };
+      const pose = parkedVehiclePose(box, grid);
+      const [collider] = createVehicleColliders(world.rapier, world.world, [box], [pose]);
+      const bottom = new Vector3(0, -1, 2).applyQuaternion(collider.rotation()).add(collider.translation());
+      expect(bottom.distanceTo(new Vector3(0, 0, 2).applyMatrix4(pose))).toBeLessThan(1e-5);
+    } finally {
+      world.dispose();
+    }
+  });
+
+  it('seats all four corners of a parked vehicle on the sloped road in either direction', () => {
+    const surface = (x: number, z: number): number => 8 + x * 0.04 - z * 0.05;
+    const grid = makeGrid(21, 21, 2, 2, surface);
+    for (const rot of [0.8, 0.8 + Math.PI]) {
+      const pose = parkedVehiclePose({ x: 0, y: 8.02, z: 0, rot, half: [1, 1, 3] }, grid);
+      for (const x of [-1, 1]) {
+        for (const z of [-3, 3]) {
+          const corner = new Vector3(x, 0, z).applyMatrix4(pose);
+          expect(corner.y - surface(corner.x, corner.z)).toBeCloseTo(0.02, 5);
+        }
+      }
+      expect(pose.determinant()).toBeCloseTo(1, 6);
+    }
+  });
   it('keeps the same glass tint at the same height across detail levels', () => {
     const levels = [1, 0.5].map(bottom => {
       const geometry = new BufferGeometry();

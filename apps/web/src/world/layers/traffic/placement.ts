@@ -4,7 +4,7 @@
  * scooters outside cafes. Pure, no three: the traffic layer draws the result with a Scatter
  * and gives every vehicle one solid box.
  *
- * Vehicles turn about the vertical axis only, so steep slots stay empty (TRAFFIC.maxGrade).
+ * The rendered vehicles follow the ground, while steep slots stay empty (TRAFFIC.maxGrade).
  */
 import { createRoadIndex } from '../../../vehicles/roadIndex';
 import { hashInt } from '../../../util/random';
@@ -101,7 +101,7 @@ export const TRAFFIC = {
   structureClearM: 12,
   /** Free ground round every place point, metres from the vehicle body. */
   placeClearM: 14,
-  /** Steepest grade along a vehicle and across it: vehicles only turn about the vertical. */
+  /** Steepest grade along a vehicle and across it: steeper parking slots stay empty. */
   maxGrade: 0.06,
   maxCrossGrade: 0.08,
   /** A slot whose chord is shorter than this share of the vehicle length is too curved. */

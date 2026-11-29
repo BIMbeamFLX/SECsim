@@ -3,6 +3,8 @@ import {
   Frustum,
   Group,
   Matrix4,
+  Quaternion,
+  Vector3,
   MeshStandardMaterial,
   type IUniform,
 } from 'three';
@@ -13,6 +15,7 @@ import { extendMaterial, insertAfter } from '../../render/shader';
 import { toSeed } from '../../util/random';
 import type { Layer, WorldContext } from '../context';
 import { createFootprintIndex } from '../footprints';
+import { heightAt, type HeightGrid } from '../heightfield';
 import { POST_GROUP_BIT } from './props/posts';
 import { lampsOn } from './sky/lighting';
 import { loadVehicleAssets, shapeOf, type VehicleAsset } from './traffic/library';
@@ -143,21 +146,39 @@ vVehicleFinish = vec3(aPaint, glazing, aGlow);
   });
 }
 
+/** Rigid pose tangent to the ground sampled at both ends and both sides of the vehicle. */
+export function parkedVehiclePose(box: VehicleBox, grid: HeightGrid): Matrix4 {
+  const sin = Math.sin(box.rot), cos = Math.cos(box.rot);
+  const grade = (dx: number, dz: number, radius: number): number =>
+    (heightAt(grid, box.x + dx * radius, box.z + dz * radius) -
+     heightAt(grid, box.x - dx * radius, box.z - dz * radius)) / (2 * radius);
+  const forward = new Vector3(sin, grade(sin, cos, box.half[2]), cos).normalize();
+  const right = new Vector3(cos, grade(cos, -sin, box.half[0]), -sin);
+  const up = new Vector3().crossVectors(forward, right).normalize();
+  right.crossVectors(up, forward);
+  return new Matrix4().makeBasis(right, up, forward).setPosition(box.x, box.y, box.z);
+}
+
 /** Fixed boxes for the vehicles in the lamp post group: the figure and the scooter go round. */
 export function createVehicleColliders(
   rapier: PhysicsWorld['rapier'],
   world: World,
   boxes: readonly VehicleBox[],
+  poses?: readonly Matrix4[],
 ): ReturnType<World['createCollider']>[] {
   const groups = (POST_GROUP_BIT << 16) | 0xffff;
-  return boxes.map((box) =>
-    world.createCollider(
-      rapier.ColliderDesc.cuboid(box.half[0], box.half[1], box.half[2])
-        .setTranslation(box.x, box.y + box.half[1], box.z)
-        .setRotation({ x: 0, y: Math.sin(box.rot / 2), z: 0, w: Math.cos(box.rot / 2) })
+  const rotation = new Quaternion();
+  const centre = new Vector3();
+  return boxes.map((box, i) => {
+    const pose = poses?.[i] ?? new Matrix4().makeRotationY(box.rot).setPosition(box.x, box.y, box.z);
+    centre.set(0, box.half[1], 0).applyMatrix4(pose);
+    return world.createCollider(
+      rapier.ColliderDesc.cuboid(...box.half)
+        .setTranslation(centre.x, centre.y, centre.z)
+        .setRotation(rotation.setFromRotationMatrix(pose))
         .setCollisionGroups(groups),
-    ),
-  );
+    );
+  });
 }
 
 /**
@@ -209,6 +230,7 @@ export function createTrafficLayer(): Layer {
           maxVehicles: tier.maxVehicles,
           clearings,
         });
+        placement.items.poses = placement.boxes.map((box) => parkedVehiclePose(box, ctx.grid));
         byTier.set(key, placement);
       }
       const parked = createVehicleMaterial(null);
@@ -236,7 +258,7 @@ export function createTrafficLayer(): Layer {
       root.name = 'traffic';
       root.add(scatter.object);
       const { rapier, world } = ctx.physics;
-      colliders = { world, list: createVehicleColliders(rapier, world, placement.boxes) };
+      colliders = { world, list: createVehicleColliders(rapier, world, placement.boxes, placement.items.poses) };
       root.userData.counts = placement.counts;
       root.userData.vehicles = placement.items.count;
       root.userData.models = assets.map((asset) => asset.manifest.name);

@@ -1294,3 +1294,9 @@ Compared the same hillside at 14:00 in both production builds at three camera di
 At a fixed hillside camera the dashed rows remained visible with the instanced houses hidden. Removing the terrain shader's painted houses removed those rows. The previous pattern put a white facade on two opposite edges of every roof. The material now paints one facade, staggers adjacent rows, and blends the pattern into the mean occupied area as its projected width collapses. Terrain sampling and house meshes use the existing draw submissions.
 
 [Matched hillside view at 14:00, before and after](hillside-grazing-angle.jpg). Roof marks remain visible on the facing hillside, while the thin rows on the foreground crest fade into the terrain. The revised production build completed a 122.7 m promenade ride at native 1920 × 1080 High, averaging 125.8 FPS with a p95 interval of 8.4 ms. No shader or page errors were reported.
+
+## Parked vehicles follow the road grade
+
+The kerb placement sampled road height at four points, but the parked body and its solid box only turned about the vertical. On a sloped street one axle could float while the other sank into the asphalt. Parked vehicles now take their pitch and roll from both axes of their footprint. Their three mesh levels, shadows and physics boxes share the rigid pose. It is calculated when placing the vehicles.
+
+[Same parked sedan and camera before and after](parked-car-grade.jpg). The car near (475, 1003) sits on a longitudinal grade of about 4.8 percent. Tests project the four base corners onto a sloped plane in opposite parking directions and check the physics box against the rendered pose. A 144.2 m promenade ride on native 1920 × 1080 High averaged 127.6 FPS with a p95 frame interval of 8.5 ms. No shader or page errors were reported.

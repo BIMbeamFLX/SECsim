@@ -13,6 +13,7 @@ import {
   Vector3,
   type BufferGeometry,
   type Material,
+  type Matrix4,
 } from 'three';
 import { SUN_CASTER_LAYER } from '../../../render/shadows';
 
@@ -26,6 +27,8 @@ export interface ScatterItems {
   scale: Float32Array;
   scaleY: Float32Array;
   rot: Float32Array;
+  /** Complete static poses for items that also pitch and roll. */
+  poses?: Matrix4[];
   /** Colour multiplier, 3 floats per item. */
   tint: Float32Array;
 }
@@ -109,6 +112,7 @@ export function sortIntoCells(
     scale: new Float32Array(items.count),
     scaleY: new Float32Array(items.count),
     rot: new Float32Array(items.count),
+    poses: items.poses ? new Array<Matrix4>(items.count) : undefined,
     tint: new Float32Array(items.count * 3),
   };
   const minY = new Float32Array(cols * rows).fill(Infinity);
@@ -122,6 +126,7 @@ export function sortIntoCells(
     sorted.scale[n] = items.scale[i];
     sorted.scaleY[n] = items.scaleY[i];
     sorted.rot[n] = items.rot[i];
+    if (sorted.poses && items.poses) sorted.poses[n] = items.poses[i];
     sorted.tint.set(items.tint.subarray(i * 3, i * 3 + 3), n * 3);
     const cell = cellOf[i];
     minY[cell] = Math.min(minY[cell], items.y[i]);
@@ -394,23 +399,27 @@ export class Scatter {
           pool.lastChanged = slot;
           const o = slot * 16;
           const m = pool.matrices;
-          const s = items.scale[i];
-          m[o] = s * this.cos[i];
-          m[o + 1] = 0;
-          m[o + 2] = -s * this.sin[i];
-          m[o + 3] = 0;
-          m[o + 4] = 0;
-          m[o + 5] = items.scaleY[i];
-          m[o + 6] = 0;
-          m[o + 7] = 0;
-          m[o + 8] = s * this.sin[i];
-          m[o + 9] = 0;
-          m[o + 10] = s * this.cos[i];
-          m[o + 11] = 0;
-          m[o + 12] = items.x[i];
-          m[o + 13] = items.y[i];
-          m[o + 14] = items.z[i];
-          m[o + 15] = 1;
+          if (items.poses) {
+            items.poses[i].toArray(m, o);
+          } else {
+            const s = items.scale[i];
+            m[o] = s * this.cos[i];
+            m[o + 1] = 0;
+            m[o + 2] = -s * this.sin[i];
+            m[o + 3] = 0;
+            m[o + 4] = 0;
+            m[o + 5] = items.scaleY[i];
+            m[o + 6] = 0;
+            m[o + 7] = 0;
+            m[o + 8] = s * this.sin[i];
+            m[o + 9] = 0;
+            m[o + 10] = s * this.cos[i];
+            m[o + 11] = 0;
+            m[o + 12] = items.x[i];
+            m[o + 13] = items.y[i];
+            m[o + 14] = items.z[i];
+            m[o + 15] = 1;
+          }
           const c = slot * 3;
           pool.colours[c] = items.tint[i * 3];
           pool.colours[c + 1] = items.tint[i * 3 + 1];
