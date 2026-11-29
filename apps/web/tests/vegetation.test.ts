@@ -765,6 +765,8 @@ describe('real plant sets', () => {
     const wind = geometry.getAttribute('aWind');
     const normal = geometry.getAttribute('normal');
     const colour = geometry.getAttribute('color');
+    expect(normal.array).toBeInstanceOf(Int16Array);
+    expect(colour.array).toBeInstanceOf(Uint8Array);
     expect(geometry.index?.count).toBe(6);
     expect(wind.getX(0)).toBe(0);
     expect(wind.getY(0)).toBe(0);
@@ -775,7 +777,8 @@ describe('real plant sets', () => {
     expect(normal.getX(0)).toBeCloseTo(1, 5);
     expect(normal.getY(2)).toBeGreaterThan(0);
     for (let i = 0; i < normal.count; i += 1) {
-      expect(Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i))).toBeCloseTo(1, 5);
+      const length = Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i));
+      expect(Math.abs(length - 1)).toBeLessThanOrEqual(Math.sqrt(3) / (2 * 32767));
       expect(colour.getX(i)).toBeGreaterThan(0.6);
       expect(colour.getX(i)).toBeLessThanOrEqual(1);
     }
