@@ -16,6 +16,7 @@ const REGIONS = {
   bar: [0, 442, 1024, 506],
   talks: [0, 506, 1024, 570],
   poncha: [0, 570, 256, 954],
+  pingPong: [272, 584, 912, 936],
 } as const;
 
 /** Name of a sign in the atlas. */
@@ -33,6 +34,7 @@ export const SIGN_UV: Record<SignName, readonly [number, number, number, number]
   bar: toUv(REGIONS.bar),
   talks: toUv(REGIONS.talks),
   poncha: toUv(REGIONS.poncha),
+  pingPong: toUv(REGIONS.pingPong),
 };
 
 function region(name: SignName): { x: number; y: number; w: number; h: number } {
@@ -95,6 +97,32 @@ export function createSignTexture(): CanvasTexture | null {
   text(g, 'PONCHA', r.x + r.w / 2, r.y + 90, 44, '#f3efe6');
   text(g, 'today', r.x + r.w / 2, r.y + 160, 34, '#f2c14e');
   text(g, 'NO KYC', r.x + r.w / 2, r.y + 250, 42, '#f3efe6');
+
+  // Two inks on unbleached paper, like a club poster run off at the cowork.
+  r = region('pingPong');
+  g.save();
+  g.translate(r.x, r.y);
+  g.fillStyle = '#f9e8c5';
+  g.fillRect(0, 0, r.w, r.h);
+  g.fillStyle = '#222327';
+  g.fillRect(18, 18, r.w - 36, r.h - 36);
+  g.save();
+  g.translate(136, 155);
+  g.rotate(-0.57);
+  g.fillStyle = '#fa822f';
+  g.fillRect(-20, 51, 40, 105);
+  g.beginPath();
+  g.ellipse(0, 0, 78, 92, 0, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+  g.fillStyle = '#f9e8c5';
+  g.beginPath();
+  g.arc(61, 65, 16, 0, Math.PI * 2);
+  g.fill();
+  text(g, 'SEC  /  COWORK', 252, 78, 31, '#fa822f', 'left');
+  text(g, 'PING', 248, 155, 98, '#f9e8c5', 'left');
+  text(g, 'PONG', 248, 246, 98, '#f9e8c5', 'left');
+  g.restore();
 
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;

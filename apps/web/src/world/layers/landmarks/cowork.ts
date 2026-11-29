@@ -103,6 +103,13 @@ function house(b: MeshBuilder, groundAt: GroundAt, detail: Detail): void {
       ground: 'blank',
       pilasters: false,
     });
+    if (detail !== 'far' && x === gate1) {
+      const y = floor + 1.25;
+      b.decal('sign', [
+        framePoint(frame, 2.2, y, 0.12), framePoint(frame, 5.4, y, 0.12),
+        framePoint(frame, 5.4, y + 1.76, 0.12), framePoint(frame, 2.2, y + 1.76, 0.12),
+      ], SIGN_UV.pingPong, 0xffffff);
+    }
   }
   b.quad('wall', [gate0, gateTop, whole.z0], [gate1, gateTop, whole.z0],
     [gate1, gateTop, whole.z1], [gate0, gateTop, whole.z1], 0xd9cbb6);

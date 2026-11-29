@@ -262,3 +262,9 @@ In the subsequent full 822 m handover-to-door drive the largest interval was 50 
 Shot s18 now exposes the piston and collar of each strut. The six wheels of each gear-equipped LOD share a 128 px face texture with recessed vents and a rim lip, projected onto the existing dished wheel geometry. The same wheel rotation drives the paint and the hub. [Runway camera comparison, earlier on the left](touchdown-wheels.jpg).
 
 On Intel UHD Auto at a 1920 × 1080 viewport, a 2.21 s sample while s18 was playing recorded 228 animation-frame intervals (103.3 FPS mean, 12.6 ms p95, ending render scale 0.75). The airport set was present and the browser reported no shader or page errors.
+
+## Apartment to cowork
+
+The SEC ping-pong print on the inside of the gate cues the courtyard match from the scooter. It uses spare space in the existing landmark sign atlas and two triangles. [Pablo greeting the rider in the courtyard](cowork-pablo-arrival.jpg).
+
+The 454 m ride reached Pablo in 64.2 s. On Intel UHD with automatic quality at a 1920 × 1080 viewport, the revised ride averaged 65.9 FPS (20.8 ms p95, 62.5 ms worst). The last section averaged 58.9 FPS. The baseline averaged 65.9 FPS (20.7 ms p95).
