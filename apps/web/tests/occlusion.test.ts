@@ -1,7 +1,9 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import {
+  BackSide,
   BoxGeometry,
   DoubleSide,
+  FrontSide,
   Group,
   InstancedMesh,
   Matrix4,
@@ -64,6 +66,22 @@ describe('createSoftOccluderProbe', () => {
     mesh.setMatrixAt(0, new Matrix4().makeTranslation(-10100, 2.5, 3.5));
     trees.updateMatrixWorld(true);
     expect(probe.nearestHit(target, camera)).toBe(hit);
+  });
+
+  it.each([FrontSide, BackSide, DoubleSide])('respects side %i and the camera endpoint', side => {
+    const geometry = new BoxGeometry(2, 2, 2, 12, 12, 12).toNonIndexed();
+    const mesh = new InstancedMesh(geometry, new MeshBasicMaterial({ side }), 1);
+    mesh.setMatrixAt(0, new Matrix4().makeScale(1, 2, 1.5).setPosition(0, 2, 5));
+    const trees = root('vegetation', mesh);
+    const probe = createSoftOccluderProbe(() => [trees], PROBE);
+    for (const endpoint of [new Vector3(0, 2, 2), new Vector3(0, 2, 8)]) {
+      mesh.userData.staticCameraBounds = false;
+      const reference = probe.nearestHit(target, endpoint);
+      if (endpoint.z === 2) expect(reference).toBeNull();
+      else expect(reference).not.toBeNull();
+      mesh.userData.staticCameraBounds = true;
+      expect(probe.nearestHit(target, endpoint)).toBe(reference);
+    }
   });
 
   it('finds the entry of a crown between target and camera', () => {
