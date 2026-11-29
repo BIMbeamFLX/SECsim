@@ -24,6 +24,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { CONFIG, type Quality } from '../../config';
 import type { PhysicsWorld } from '../../physics/world';
 import { NOISE_GLSL } from '../../render/noise.glsl';
+import { extendMaterial, insertAfter } from '../../render/shader';
 import type { TextureSet } from '../../render/textures';
 import type { Rng } from '../../util/random';
 import { ChunkGroup, groupByChunk } from '../chunks';
@@ -150,6 +151,31 @@ function surfaceMaterial(set: TextureSet, colour: number, flat = false): MeshSta
     roughness: 1,
     metalness: 0,
     flatShading: flat,
+  });
+}
+
+/** Cast slabs along the marina, with joints that fade below a pixel at long range. */
+function quayPaving(set: TextureSet): MeshStandardMaterial {
+  return extendMaterial(surfaceMaterial(set, 0xcad1ee), {
+    key: 'quay-paving',
+    edit(shader) {
+      shader.vertexShader = insertAfter(shader.vertexShader, 'common', 'varying vec2 vSlab;');
+      shader.vertexShader = insertAfter(shader.vertexShader, 'begin_vertex', `
+        vSlab = mat2(0.95, -0.31, 0.31, 0.95) * position.xz / vec2(4.2, 2.8);
+      `);
+      shader.fragmentShader = insertAfter(shader.fragmentShader, 'common', 'varying vec2 vSlab;');
+      shader.fragmentShader = insertAfter(shader.fragmentShader, 'color_fragment', `
+        vec2 span = max(fwidth(vSlab), vec2(0.0001));
+        vec2 cell = floor(vSlab);
+        vec2 edge = 0.5 - abs(fract(vSlab) - 0.5);
+        vec2 joint = (1.0 - smoothstep(vec2(0.0), span + 0.006, edge))
+          * min(vec2(1.0), 0.010 / span);
+        float tone = fract(dot(cell, vec2(0.413, 0.655)));
+        float readable = 1.0 - smoothstep(0.08, 0.40, max(span.x, span.y));
+        diffuseColor.rgb *= 1.0 + readable * (0.13 * (tone - 0.5)
+          - 0.50 * max(joint.x, joint.y));
+      `);
+    },
   });
 }
 
@@ -687,7 +713,7 @@ export function createHarbourLayer(): Layer {
       const concrete = ctx.textures.get('concrete');
       const materials: Record<PierMaterial, Material> = {
         // Cool tint against the khaki texture: mole crowns, decks and quay caps read as grey.
-        concrete: surfaceMaterial(concrete, 0xcad1ee),
+        concrete: quayPaving(concrete),
         wall: surfaceMaterial(concrete, 0xa39f96),
         wood: surfaceMaterial(ctx.textures.get('wood'), 0xc9b596),
         rock: surfaceMaterial(ctx.textures.get('basalt_rock'), 0x868786, true),

@@ -278,3 +278,9 @@ The 454 m ride reached Pablo in 64.2 s. On Intel UHD with automatic quality at a
 In free time, the scooter covered the 966 m route in 109.3 s. The two orange sails were visible across the marina at the parking spot. The rider dismounted and crossed the gangway on foot, reaching the deck at 3.55 m. Before the sail change the ride averaged 64.0 FPS on Intel UHD Auto, with 16.9 ms p95 and a 62.7 ms worst frame.
 
 The two painted square sails now fill and ease on the harbour wind clock. Movement falls off toward the yard and side edges. [Five seconds from a fixed harbour camera](carrack-wind.webp). After the change, a separate three-second 1920 × 1080 harbour sample averaged 60.9 FPS with 20.8 ms p95 at automatic render scale 0.55. Chrome reported no page or shader errors.
+
+## Daylight at the pirate berth
+
+From the stern the concrete directly below the rail previously read as a single flat colour. The paving material now breaks it into 4.2 × 2.8 m pours with restrained tonal variation and filtered joints. It uses the existing pier, quay-cap and mole-crown surfaces. [From the quay looking back at the gangway](carrack-quay-paving.jpg).
+
+In the ten-second daylight pan from the stern on Intel UHD Auto at 1920 × 1080, the earlier build averaged 63.3 FPS (16.8 ms p95) and the revised build 60.8 FPS (20.7 ms p95). Both ended at render scale 0.60. Chrome reported no shader or page errors.
