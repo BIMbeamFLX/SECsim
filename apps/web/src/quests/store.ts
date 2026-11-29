@@ -3,7 +3,9 @@
  * lost:
  *
  * 1. Merge before write: every write re-reads the key and unions it with the log in memory, so a
- *    second tab can never shrink a list.
+ *    second tab can never shrink a list. "New game" is the one exception: it raises the
+ *    start-over number `n` of the stored log, and a tab that still holds an older `n` takes the
+ *    stored log, stops writing and reloads instead of merging its old game back in.
  * 2. One instance per game; nothing here creates a second one.
  * 3. The weeks done are mirrored into the old counter key, upwards only, so a lost log migrates
  *    again from live values.
@@ -51,7 +53,8 @@ export function questStorage(): QuestStorage | null {
 /** What the quests key holds: nothing, a log, junk, or the save of a newer build. */
 export type StoredQuests =
   | { kind: 'missing' }
-  | { kind: 'ok'; state: QuestState }
+  /** `n` counts the new games started on this save; a log stored without it has 0. */
+  | { kind: 'ok'; state: QuestState; n: number }
   | { kind: 'junk' }
   | { kind: 'newer' };
 
@@ -70,7 +73,7 @@ export function parseQuests(text: string | null): StoredQuests {
     return { kind: 'junk' };
   }
   if (typeof value !== 'object' || value === null) return { kind: 'junk' };
-  const { v, finished, heard, cheated } = value as Record<string, unknown>;
+  const { v, n, finished, heard, cheated } = value as Record<string, unknown>;
   if (typeof v === 'number' && v > VERSION) return { kind: 'newer' };
   if (v !== VERSION || !Array.isArray(finished)) return { kind: 'junk' };
   const isId = (entry: unknown): entry is string => typeof entry === 'string';
@@ -82,13 +85,30 @@ export function parseQuests(text: string | null): StoredQuests {
       heard: entries(heard, isId),
       cheated: entries(cheated, isWeek),
     },
+    n: typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : 0,
   };
 }
 
-/** The stored text of a log. */
-function serialise(state: QuestState): string {
+/** The stored text of a log; the start-over number is written once a new game was started. */
+function serialise(state: QuestState, n: number): string {
   const { finished, heard, cheated } = state;
-  return JSON.stringify({ v: VERSION, finished, heard, cheated });
+  return JSON.stringify({ v: VERSION, ...(n > 0 ? { n } : {}), finished, heard, cheated });
+}
+
+/** True for a log with nothing in it. */
+function blank(state: QuestState): boolean {
+  return state.finished.length + state.heard.length + state.cheated.length === 0;
+}
+
+/** Tells the store when another tab has written the quests key. */
+export type QuestWatch = (changed: (text: string | null) => void) => void;
+
+/** The browser's storage event for the quests key; nothing where there is no window. */
+function watchQuests(changed: (text: string | null) => void): void {
+  if (typeof window === 'undefined') return;
+  window.addEventListener('storage', (event) => {
+    if (event.key === QUESTS_KEY) changed(event.newValue);
+  });
 }
 
 /** Both lists, the first one's entries first, each entry once. */
@@ -153,13 +173,19 @@ export function createQuestStore(
   storage: QuestStorage | null = questStorage(),
   reload: () => void = () => location.reload(),
   now: () => number = () => Date.now(),
+  watch: QuestWatch = watchQuests,
 ): QuestStore {
   let state: QuestState = EMPTY_LOG;
+  /** The start-over number of the log this session plays. */
+  let round = 0;
   /** Rule 4: true once the stored value must not be touched in this session. */
   let memoryOnly = false;
   /** The unreadable text that is already in the backup. */
   let backedUp: string | null = null;
-  /** True from "New game" until the page has reloaded: the game still runs, the log is shut. */
+  /**
+   * True from a new game (started here or in another tab) until the page has reloaded: the old
+   * game still runs, the log is shut.
+   */
   let closed = false;
 
   /** Append one entry to the backups and keep the newest ones; false if the write failed. */
@@ -187,17 +213,28 @@ export function createQuestStore(
     }
   }
 
+  /** Another tab started a new game: take its log and write nothing more; true if it did. */
+  function startedOver(stored: StoredQuests): boolean {
+    if (closed || stored.kind !== 'ok' || stored.n <= round) return false;
+    state = stored.state;
+    round = stored.n;
+    closed = true;
+    return true;
+  }
+
   /** Rule 1: take over a new log, merged with what is stored, and write it if it differs. */
   function commit(next: QuestState): void {
+    const text = memoryOnly ? null : readStored(QUESTS_KEY, storage);
+    const stored = parseQuests(text);
+    if (!memoryOnly && startedOver(stored)) return;
     state = next;
     if (!memoryOnly) {
-      const text = readStored(QUESTS_KEY, storage);
-      const stored = parseQuests(text);
       if (!writable(stored, text)) {
         memoryOnly = true;
       } else {
-        if (stored.kind === 'ok') state = merge(stored.state, next);
-        const out = serialise(state);
+        // A stored log with a lower start-over number is the game this one replaced.
+        if (stored.kind === 'ok' && stored.n === round) state = merge(stored.state, next);
+        const out = serialise(state, round);
         if (out !== text) writeStored(QUESTS_KEY, out, storage);
       }
     }
@@ -209,6 +246,7 @@ export function createQuestStore(
   let pristine = false;
   if (first.kind === 'ok') {
     state = first.state;
+    round = first.n;
     mirror();
   } else {
     const migrated = migrate(
@@ -225,8 +263,13 @@ export function createQuestStore(
     // After "New game" the frame loop runs on until the reload and must not log its old story.
     if (closed || next === state) return false;
     commit(next);
-    return true;
+    return !closed;
   }
+
+  // Every module of this tab still holds the old save and would write it back: reload at once.
+  watch((text) => {
+    if (startedOver(parseQuests(text))) reload();
+  });
 
   return {
     get state() {
@@ -259,7 +302,7 @@ export function createQuestStore(
       const worth = Object.entries(keys).some(([key, value]) => {
         if (key !== QUESTS_KEY) return true;
         const log = parseQuests(value);
-        return log.kind !== 'ok' || serialise(log.state) !== serialise(EMPTY_LOG);
+        return log.kind !== 'ok' || !blank(log.state);
       });
       if ((worth || state.finished.length > 0) && !backup(keys)) return false;
       for (const key of PROGRESS_KEYS) {
@@ -273,7 +316,10 @@ export function createQuestStore(
       state = EMPTY_LOG;
       pristine = false;
       closed = true;
-      writeStored(QUESTS_KEY, serialise(state), storage);
+      // A higher start-over number: another tab must not merge its old log into the new game.
+      const stored = parseQuests(keys[QUESTS_KEY] ?? null);
+      round = Math.max(round, stored.kind === 'ok' ? stored.n : 0) + 1;
+      writeStored(QUESTS_KEY, serialise(state, round), storage);
       // Every module still holds its old save in memory and would write it back.
       reload();
       return true;

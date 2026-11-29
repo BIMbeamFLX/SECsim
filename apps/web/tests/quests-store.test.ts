@@ -57,8 +57,10 @@ function memory(seed: Record<string, string> = {}, refuse: readonly string[] = [
 
 const stored = (storage: Memory, key: string = QUESTS_KEY): unknown =>
   JSON.parse(storage.data.get(key) ?? 'null');
-const text = (finished: string[], heard: string[] = [], cheated: number[] = []): string =>
-  JSON.stringify({ v: 1, finished, heard, cheated });
+/** The stored text of a log; `n` is its start-over number, written from 1 on. */
+function text(finished: string[], heard: string[] = [], cheated: number[] = [], n = 0): string {
+  return JSON.stringify({ v: 1, ...(n > 0 ? { n } : {}), finished, heard, cheated });
+}
 const reload = (): void => {};
 
 /** Finish cursor steps as played until `count` steps are done. */
@@ -297,11 +299,17 @@ describe('the quest store', () => {
     expect(parseQuests(text(['a'], ['a'], [2]))).toEqual({
       kind: 'ok',
       state: { finished: ['a'], heard: ['a'], cheated: [2] },
+      n: 0,
     });
+    expect(parseQuests(text(['a'], [], [], 3))).toMatchObject({ kind: 'ok', n: 3 });
+    for (const n of ['-1', '1.5', '"2"', 'null']) {
+      expect(parseQuests(`{"v":1,"n":${n},"finished":[]}`), n).toMatchObject({ kind: 'ok', n: 0 });
+    }
     // Entries of the wrong type and doubles are dropped; missing lists are empty.
     expect(parseQuests('{"v":1,"finished":["a",7,null,"a","b"],"cheated":[1,"2",1.5,1]}')).toEqual({
       kind: 'ok',
       state: { finished: ['a', 'b'], heard: [], cheated: [1] },
+      n: 0,
     });
     for (const junk of ['{', 'null', '[]', '7', '{}', '{"v":1}', '{"v":1,"finished":"a"}',
       '{"v":0,"finished":[]}', '{"v":"1","finished":[]}']) {
@@ -343,7 +351,7 @@ describe('New game', () => {
       if (key !== BACKUP_KEY) expect(storage.data.get(key), key).toBe(seed[key]);
     }
     // An empty log is written, so the next start is not pristine: it is Sunday again.
-    expect(storage.data.get(QUESTS_KEY)).toBe(text([]));
+    expect(storage.data.get(QUESTS_KEY)).toBe(text([], [], [], 1));
     expect(store.state.finished).toEqual([]);
     const next = createQuestStore(storage, calls);
     expect(next.resumeId()).toBe('ride-to-flat');
@@ -359,11 +367,58 @@ describe('New game', () => {
     store.cheatFinishQuest();
     store.cheatJumpToWeek(4);
     expect(store.state.finished).toEqual([]);
-    expect(storage.data.get(QUESTS_KEY)).toBe(text([]));
+    expect(storage.data.get(QUESTS_KEY)).toBe(text([], [], [], 1));
     expect(storage.data.has(COUNTER_KEY)).toBe(false);
-    // The reload opens it again.
+    // The reload opens it again; the start-over number stays in the log.
     const next = createQuestStore(storage, reload);
     expect(next.finish('ride-to-flat', 'played')).toBe(true);
+    expect(storage.data.get(QUESTS_KEY)).toBe(text(['ride-to-flat'], [], [], 1));
+    expect(next.newGame()).toBe(true);
+    expect(storage.data.get(QUESTS_KEY)).toBe(text([], [], [], 2));
+  });
+
+  it('is not undone by a second tab that still plays the old game', () => {
+    const storage = memory({ [QUESTS_KEY]: text(NINE.slice(0, 4)) });
+    const reloads = vi.fn();
+    const old = createQuestStore(storage, reloads);
+    const fresh = createQuestStore(storage, reload);
+    play(fresh, 6);
+    expect(storage.data.get(COUNTER_KEY)).toBe('1');
+    expect(fresh.newGame()).toBe(true);
+    // The old tab ends its next step: it must not union its log into the new game.
+    expect(old.finish('walk-lido', 'played')).toBe(false);
+    old.cheatJumpToWeek(4);
+    expect(storage.data.get(QUESTS_KEY)).toBe(text([], [], [], 1));
+    expect(storage.data.has(COUNTER_KEY)).toBe(false);
+    expect(old.state.finished).toEqual([]);
+    // A tab loaded after the new game plays on it and merges as ever.
+    const next = createQuestStore(storage, reload);
+    const other = createQuestStore(storage, reload);
+    play(next, 2);
+    expect(other.finish('ride-to-flat', 'heard')).toBe(true);
+    expect(stored(storage)).toMatchObject({ n: 1, finished: ['ride-to-flat', 'catch-key'] });
+  });
+
+  it('reloads a tab at once when another tab starts a new game', () => {
+    const storage = memory({ [QUESTS_KEY]: text(NINE.slice(0, 4)) });
+    const reloads = vi.fn();
+    let changed: (value: string | null) => void = () => {};
+    const store = createQuestStore(storage, reloads, Date.now, (listener) => {
+      changed = listener;
+    });
+    // Another tab logs a step, removes the key or writes junk: no reason to reload.
+    changed(text(NINE.slice(0, 5)));
+    changed(null);
+    changed('junk');
+    expect(reloads).not.toHaveBeenCalled();
+    expect(store.finish('walk-lido', 'played')).toBe(true);
+    // Another tab starts over: this one shuts its log and reloads, once.
+    storage.data.set(QUESTS_KEY, text([], [], [], 1));
+    changed(text([], [], [], 1));
+    changed(text([], [], [], 1));
+    expect(reloads).toHaveBeenCalledTimes(1);
+    expect(store.finish('go-to-cowork', 'played')).toBe(false);
+    expect(storage.data.get(QUESTS_KEY)).toBe(text([], [], [], 1));
   });
 
   it('backs up only what is there', () => {
@@ -409,7 +464,7 @@ describe('New game', () => {
       const calls = vi.fn();
       expect(createQuestStore(storage, calls).newGame()).toBe(true);
       expect(storage.data.has(BACKUP_KEY)).toBe(false);
-      expect(storage.data.get(QUESTS_KEY)).toBe(text([]));
+      expect(storage.data.get(QUESTS_KEY)).toBe(text([], [], [], 1));
       expect(calls).toHaveBeenCalledTimes(1);
     }
   });
@@ -466,7 +521,7 @@ describe('New game', () => {
     const store = createQuestStore(storage, reload, () => 3);
     expect(store.newGame()).toBe(true);
     expect(stored(storage, BACKUP_KEY)).toEqual([{ at: 3, keys: { [QUESTS_KEY]: newer } }]);
-    expect(storage.data.get(QUESTS_KEY)).toBe(text([]));
+    expect(storage.data.get(QUESTS_KEY)).toBe(text([], [], [], 1));
   });
 });
 
