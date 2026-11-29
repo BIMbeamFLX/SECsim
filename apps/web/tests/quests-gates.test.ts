@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { UI as BENCH_UI } from '../src/bench/lines.data';
 import { announceDue, hasProgress as benchProgress, parseBench } from '../src/bench/store';
 import { emptySave, hasProgress as meshProgress, parseSave } from '../src/mesh/store';
+import { LINES as MESH_LINES } from '../src/mesh/lines.data';
 import { tutorShown } from '../src/mesh/tutorial';
 import { goalChip } from '../src/quests';
 import { firstLightHeld, gameOpen, opensInWeek } from '../src/quests/gates';
@@ -164,6 +165,12 @@ describe('the Tab key hint', () => {
     expect(tab(false)).toBe(false);
     expect(tab(true)).toBe(true);
     expect(keyHints(false).some((hint) => hint.keys.includes('Tab'))).toBe(true);
+  });
+
+  it('is the one Tab hint: the antenna prompts never name Tab as well', () => {
+    const tabs = keyHints(false, true).filter((hint) => hint.keys.includes('Tab'));
+    expect(tabs).toHaveLength(1);
+    for (const line of Object.values(MESH_LINES.prompt)) expect(line).not.toMatch(/Tab/);
   });
 });
 

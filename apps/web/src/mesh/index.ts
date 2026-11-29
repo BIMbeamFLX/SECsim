@@ -1002,8 +1002,7 @@ export function createMesh(ports: MeshPorts): Mesh {
     }
     if (near.node && pickable) return fill(p.pickup, { node: nodeLabel });
     if (near.perch && !perchTaken(near.perch)) return p.survey;
-    // Until the player has opened the survey card once, the free prompt line points to it.
-    if (!memory.fired.includes('card-opened')) return p.card;
+    // The survey card's key is the HUD's one Tab hint ("Tab antennas"), not a second one here.
     return null;
   }
 
