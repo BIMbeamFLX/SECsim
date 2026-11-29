@@ -427,8 +427,32 @@ void secWall(float along, float y, vec2 fw) {
       float bars = secSpan(abs(fract(pg.x / 1.35 + 0.5) - 0.5) * 1.35, 0.0, 0.025, fw.x);
       float sash = max(rim, bars) * detail;
       vec3 room = secRoom(pg, roomLo, roomHi, 5.0, wr * 91.0);
-      float shelf = step(0.55, fract(pg.y * 2.6)) * step(0.3, secHash12(floor(pg * 2.6) + wid));
-      room = mix(room, room * vec3(0.9, 0.6, 0.4), 0.5 * shelf);
+      // A timber counter behind the glass slides past the mullions as the player walks.
+      vec2 display = pg + secInto(0.32 * detail);
+      float counterY = 1.08;
+      float counter = 1.0 - smoothstep(counterY - fw.y, counterY + fw.y, display.y);
+      float slot = display.x * 3.0 + wr * 5.0;
+      float stock = secHash12(vec2(floor(slot), edgeId));
+      float top = counterY + 0.14 + 0.25 * stock;
+      float shoulder = smoothstep(top - 0.11, top - 0.075, display.y);
+      float width = mix(0.085, 0.032, shoulder);
+      float stockMask = (1.0 - smoothstep(width - fw.x, width + fw.x, abs(fract(slot) - 0.5) / 3.0))
+        * secSpan(display.y, counterY, top, fw.y) * step(0.38, stock);
+      vec3 stockTint = mix(vec3(0.12, 0.28, 0.19), vec3(0.52, 0.22, 0.07), stock);
+      int shopType = min(3, int(r3 * 4.0));
+      if (shopType == 1) {
+        vec2 loaf = vec2((fract(slot * 0.5) - 0.5) * 2.8, (display.y - counterY) * 6.5);
+        stockMask = (1.0 - smoothstep(0.9, 1.1 + px * 6.5, dot(loaf, loaf))) * step(counterY, display.y);
+        stockTint = vec3(0.62, 0.31, 0.10);
+      } else if (shopType == 3) {
+        vec2 art = display - vec2((wr3 - 0.5) * ww, counterY + 0.58);
+        stockMask = secRect(art, vec2(-0.31, -0.24), vec2(0.31, 0.24), fw);
+        stockTint = mix(vec3(0.12), accent, secRect(art, vec2(-0.28, -0.21), vec2(0.28, 0.21), fw));
+      }
+      vec2 lamp = (display - vec2((wr2 - 0.5) * ww, hi.y)) * vec2(1.25, 0.72);
+      room *= mix(1.0, 0.38 + 0.78 / (1.0 + dot(lamp, lamp)), detail);
+      room *= mix(vec3(1.0), vec3(0.16, 0.10, 0.065), counter * detail);
+      room *= mix(vec3(1.0), stockTint, stockMask * detail);
       float shopLit = step(wr, uLit * 2.3);
       inner = mix(room * 0.24, vec3(0.05), sash);
       isGlass = 1.0 - sash;

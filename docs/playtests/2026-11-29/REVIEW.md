@@ -168,3 +168,9 @@ The board was checked from both approaches at 16:00. A separate 6.5-second walk 
 Three mapped streets and paths at Largo do Socorro now use the pedestrian crown-clearance rule during vegetation placement. Upper branches can still shade the walk. At 18:48 the avatar walked all ten route waypoints from the fort approach to the bathing platform and finished grounded at 2.19 m. [Actual follow-camera view at the turn onto the Largo](socorro-dusk.jpg).
 
 A separate 6.5-second walk beside the square at 1080p on Intel UHD Auto averaged 76.8 FPS, p95 16.7 ms. The camera can still pass behind a trunk when steering off the mapped route towards the corner facade. The frame-time sample covers the square only.
+
+## Shop windows in the old town
+
+The display sits 32 cm behind the glass in the existing facade shader. Merchandise follows the painted sign. Cafés and bars have bottle silhouettes, bakeries have loaves, and art shops have a framed work. The display uses no extra meshes or texture reads. [Same café and camera at 18:48, before on the left](cafe-display.jpg).
+
+The café rendered without page or shader errors on Auto and High. A separate 6.5-second walk by the square at 1080p on Intel UHD Auto averaged 77.7 FPS, p95 16.7 ms.
