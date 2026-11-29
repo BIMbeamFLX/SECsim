@@ -20,6 +20,7 @@ import {
   NeutralToneMapping,
   type PerspectiveCamera,
   RawShaderMaterial,
+  RGBFormat,
   RGFormat,
   ReinhardToneMapping,
   type Scene,
@@ -28,6 +29,7 @@ import {
   ShaderMaterial,
   SRGBTransfer,
   type ToneMapping,
+  UnsignedInt101111Type,
   Vector2,
   Vector3,
   WebGLRenderTarget,
@@ -837,6 +839,18 @@ export function createPostPipeline(
       resolved.bloom.radius,
       resolved.bloom.threshold,
     );
+    if (renderer.extensions.has('EXT_color_buffer_float')) {
+      // The extraction and blur stages only sample positive RGB radiance. Horizontal mip
+      // zero also holds the final composite, whose alpha is added back into the scene.
+      for (const target of [
+        bloom.renderTargetBright,
+        ...bloom.renderTargetsVertical,
+        ...bloom.renderTargetsHorizontal.slice(1),
+      ]) {
+        target.texture.format = RGBFormat;
+        target.texture.type = UnsignedInt101111Type;
+      }
+    }
     composer.addPass(bloom);
   }
   const final = new FinalPass(resolved.grade, resolved.sharpen);

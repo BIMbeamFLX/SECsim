@@ -1037,3 +1037,11 @@ Build `fa144d4`, Chrome on the RTX 4080 Laptop GPU (D3D11), 3787 × 1921 viewpor
 | Promenade, 19:00 | 71.7 / 11.7% | 80.2 / 7.5% | 88.9 / 1.2% | 90.4 / 1.2% |
 
 All sixteen rides stayed on their mapped carriageways. The daytime promenade exceeded the frame budget on more than 5% of intervals even at High 75%. Both scene scale and tier merit consideration at this resolution. Runs include live simulation and end at slightly different positions. To repeat a fixed-scale column against a running production build, use `uv run tools/measure_rides.py <url> --width 3787 --height 1921 --prefer-discrete --quality high --scale 0.75`.
+
+## Bloom target storage at 3787 × 1921
+
+On the RTX 4080 Laptop, ten bloom intermediates on native High now use R11F_G11F_B10F when the renderer supports float colour attachments. Their live target dimensions account for 19,406,488 fewer bytes of colour storage. The composite target still carries its original alpha. This estimate concerns texture payload, excluding driver overhead.
+
+Two comparisons rendered an unchanged promenade scene through each format in the same browser task. At 17:00 the mean absolute channel differences were 0.022, 0.022 and 0.042 on a 0–255 scale. At 19:30 they were 0.256, 0.199 and 0.204. The largest channel difference in either comparison was 5. Rendering the packed frame twice produced identical pixels both times.
+
+A four-ride comparison ran the original, packed, packed and original formats in that order at native High. The mean rates were 41.4, 43.4, 42.7 and 43.6 FPS. Each ride covered 144–155 m rounded, with at least 1.76 m sampled road clearance. The p95 intervals were 27.9–28.0 ms for both formats. This session ran slower than the earlier wide-viewport benchmark. The repeatable benefit here is the reduction in bloom storage.
