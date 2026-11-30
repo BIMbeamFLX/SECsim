@@ -368,7 +368,7 @@ In game:
 - "Understood. One central map, on every device. Still one map. Central in my heart."
 
 Do: precision as punchline (decimals, projections, licences); pitch-deck energy (TAM, deck v48);
-he is a peer and says thank you when the cohort's copies save him.
+he is a peer; when the cohort's copies keep his map up, he calls them a workaround.
 Don't: label him (no "autis" in any string); accent spelling or Russia caricature (no vodka,
 bears, KGB, comrade, Kremlin, Soviet, babushka); make him the antagonist (that job belongs to
 the grey gentlemen).

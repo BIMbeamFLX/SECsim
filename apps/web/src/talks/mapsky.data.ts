@@ -281,13 +281,13 @@ const PITCH: TalkDef = {
         },
         {
           speaker: M,
-          text: 'This is very nice. Who is the central server now?',
+          text: 'A workaround. Not scalable. Who is the central server now?',
           screen: { title: 'wepeace. One map.', sub: 'Served from the room', art: 'mesh' },
         },
         say('BrainOrb', 'Nobody. That is the feature you just pitched against.'),
         say(M, 'Understood. One central map, on every device. Still one map. Central in my heart.'),
         say('Gigi', 'Verdict. Funding: zero euros. Coffee: unlimited. Servers: twenty-one.'),
-        say(M, 'Deck v48 tonight. Slide nine: how the room saved Mapsky. Still pre-seed.'),
+        say(M, 'Deck v48 tonight. One bigger server, further from the kettle. Still pre-seed.'),
       ],
       builder: {
         text:

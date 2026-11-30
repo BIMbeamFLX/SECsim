@@ -178,6 +178,12 @@ describe('Mapsky text rules', () => {
     }
   });
 
+  it('never lets the copies save Mapsky: he is thrown out in W2 (CLAUDE.md, Mapsky bullet)', () => {
+    for (const text of strings) expect(text).not.toMatch(/sav(e|es|ed) (him|Mapsky)/i);
+    const last = TALKS.pitch.slides.at(-1)?.beats.at(-1);
+    expect(last && 'text' in last ? last.text : '').toMatch(/^Deck v48 (?!.*saved)/);
+  });
+
   it('writes no accent: no phonetic spellings', () => {
     // Typical accent spellings: dropped articles are fine, letter swaps are not.
     const accent = [/\bzis\b/i, /\bzat\b/i, /\bvery\s+vell\b/i, /\bvat\b/i, /\bvhy\b/i, /\bda\b/i];

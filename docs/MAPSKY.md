@@ -137,15 +137,17 @@ at 0°, 0°)
 - Builder: "Null Island" is the cartographers' name for 0° N 0° E, where missing coordinates land;
   a PIRATA weather buoy (station 13010, "Soul") is moored there. Confidence: high.
 
-**Half-win** (choice card "Who has a copy?", any answer works; LGTM picks itself after 20 s)
+**Copies** (choice card "Who has a copy?", any answer works; LGTM picks itself after 20 s)
 - (1) Shadrach: "Old copy. Funchal, zoom 16, last summer. The bay has not moved since. I checked."
 - (2) BitBlitBoi: "Tiles come from four laptops now. Unplug one. Still there. Unplug two. Still there."
 - (3) LGTM: "LGTM. Served. Merged. The bay is upside down. The room votes it fine."
-- then Mapsky: "This is very nice. Who is the central server now?" (screen: "Served from the room")
+- then Mapsky: "A workaround. Not scalable. Who is the central server now?" (screen: "Served from the room")
 - BrainOrb: "Nobody. That is the feature you just pitched against."
 - Mapsky: "Understood. One central map, on every device. Still one map. Central in my heart."
 - Gigi: "Verdict. Funding: zero euros. Coffee: unlimited. Servers: twenty-one."
-- Mapsky: "Deck v48 tonight. Slide nine: how the room saved Mapsky. Still pre-seed."
+- Mapsky: "Deck v48 tonight. One bigger server, further from the kettle. Still pre-seed."
+- The copies keep the bay on screen; Mapsky ignores the lesson. Nobody saves him: in week 2 he
+  is thrown out and Gigi roasts him.
 
 ## 3 Talk, W2 Tuesday talks: "X MARKS THE MONEY" (10 slides)
 

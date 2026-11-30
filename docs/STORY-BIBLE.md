@@ -455,8 +455,8 @@ person's mouth without their release (from WG).
 - **Status:** invented cohort member (C:58). Full sheet in `docs/MAPSKY.md`; strings in
   `src/talks/mapsky.data.ts`.
 - **Role:** the best map person on the island, wrong about servers. W1 pitch "wepeace. One map.",
-  W2 talk "X Marks the Money · Maps and Money". `mapsky-prod-1` goes down and the cohort's copies
-  save him.
+  W2 talk "X Marks the Money · Maps and Money". `mapsky-prod-1` goes down; the cohort's copies
+  keep the map up and he ignores them. In W2 he is thrown out and Gigi roasts him.
 - **Want:** one central map app. **Flaw:** the centralising reflex, six decimals, pitch-deck
   energy. Never his autism; the game never labels it.
 - **Voice:**
