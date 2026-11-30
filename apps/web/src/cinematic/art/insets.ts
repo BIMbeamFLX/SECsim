@@ -8,7 +8,7 @@
 import './insets.css';
 import { SENDER_SEED, sealGlyph, sealSvg } from '../engine/glyph';
 import { lineText } from '../script/text';
-import { stoneSvg } from './stone';
+import { loadStoneArt, stoneSvg } from './stone';
 
 const INK = '#141414';
 const PAPER = '#efebe3';
@@ -149,7 +149,10 @@ export function createSign(seed: string): HTMLElement {
 /** The seal stone with the same pattern on its stamp face (s22), engravings and all. */
 export function createStone(seed: string): HTMLElement {
   const root = el('ai ai-stone');
-  drawing('ai-stone-art', root, stoneSvg(seed));
+  const art = drawing('ai-stone-art', root, stoneSvg(seed));
+  void loadStoneArt().then((loaded) => {
+    art.innerHTML = stoneSvg(seed, 1, loaded);
+  });
   return root;
 }
 

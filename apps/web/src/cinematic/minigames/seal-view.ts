@@ -8,9 +8,17 @@
  * sealed napkin with its check mark. The seal is a glyph from a seed, never a key.
  */
 import './seal.css';
+import { type Art2dKey, cssUrl, withArt2d } from '../../art2d';
 import keyringUrl from '../art/keyring.webp';
-import padUrl from '../art/ink-pad.webp';
-import { stoneSvg } from '../art/stone';
+import {
+  INK_PAD_ART,
+  loadStoneArt,
+  NO_STONE_ART,
+  SEAL_INK,
+  type SealSigns,
+  type StoneArt,
+  stoneSvg,
+} from '../art/stone';
 import { sealGlyph, sealSvg } from '../engine/glyph';
 import { PLAYER_DEFAULT_SEED } from '../engine/results';
 import type { SfxName } from '../engine/types';
@@ -40,7 +48,29 @@ import {
   type SealResult,
   type SealState,
 } from './seal';
+import { markEl, setMark, useMarkArt } from './marks';
 import type { GameView, MinigameDef, MinigameInput, ViewFrame } from './types';
+
+/** SEAL! seals the gm napkin, a Nostr note: the pad and the stamp are purple. */
+export const SEAL_SIGNS: SealSigns = 'nostr';
+
+/** Painted art of SEAL! below the asset base (art2d.ts); CSS and code draw until it loads. */
+export const SEAL_ART = {
+  tray: 'intro-cabin-tray',
+  trolley: 'intro-trolley',
+  pad: INK_PAD_ART[SEAL_SIGNS],
+} as const satisfies Record<string, Art2dKey>;
+
+/** The ink pad: the painting, or a code tin of ink in the seal's colour. */
+export function padArt(url: string | null): string {
+  if (url) return `<img src="${url.replace(/"/g, '&quot;')}" alt="">`;
+  return (
+    '<svg viewBox="0 0 256 128" aria-hidden="true">' +
+    `<ellipse cx="128" cy="72" rx="116" ry="44" fill="#8c8478" stroke="${INK}" stroke-width="5"/>` +
+    `<ellipse cx="128" cy="64" rx="100" ry="34" fill="${SEAL_INK[SEAL_SIGNS]}" stroke="${INK}" ` +
+    'stroke-width="3"/></svg>'
+  );
+}
 
 /** Route panels of the napkin's three copies. */
 export const ROUTE_PANELS = ['r1', 'r2', 'r3'] as const;
@@ -79,6 +109,7 @@ interface RouteView {
   text: HTMLSpanElement;
   seal: HTMLDivElement;
   mark: HTMLDivElement;
+  ink: HTMLSpanElement;
   extra: HTMLDivElement;
 }
 
@@ -89,12 +120,13 @@ export function createSealView(
 ): GameView<SealState> {
   const root = el('div', 'mg-view mg-veil mg-seal');
   root.classList.toggle('mg-reduced', reducedMotion);
-  el('div', 'sl-tray', root);
+  const tray = el('div', 'sl-tray', root);
   const keyring = art('sl-keyring', root, `<img src="${keyringUrl}" alt="">`);
   const die = art('sl-die', root, dieSvg(4));
   target(die, 'die', send);
+  let stoneArt: StoneArt = NO_STONE_ART;
   const stone = art('sl-stone', root, stoneSvg(null, 0));
-  art('sl-pad', root, `<img src="${padUrl}" alt="">`);
+  const pad = art('sl-pad', root, padArt(null));
   const print = el('div', 'sl-print', root);
   art('sl-print-seal', print,
     `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" fill="none" ` +
@@ -120,6 +152,9 @@ export function createSealView(
     if (id === 'r1') {
       // The trolley that refuses the note belongs to the bank.
       const trolley = el('div', 'sl-trolley', extra);
+      void withArt2d(SEAL_ART.trolley, (url) => {
+        trolley.style.backgroundImage = cssUrl(url);
+      });
       el('span', 'mg-sign sl-trolley-sign', trolley, lineText('mg4.route.trolley'));
       el('span', 'mg-tag sl-bank-tag', trolley, lineText('mg4.route.trolley.bank'));
     } else if (id === 'r2') {
@@ -137,7 +172,7 @@ export function createSealView(
     const text = el('span', 'sl-copy-text', copy, lineText('mg4.napkin'));
     const seal = art('sl-copy-seal', copy, '');
     const mark = el('div', 'sl-mark', panel);
-    routes.set(id, { root: panel, napkin: copy, text, seal, mark, extra });
+    routes.set(id, { root: panel, napkin: copy, text, seal, mark, ink: markEl(mark, null), extra });
   });
   let shownSeed = '';
   let engraved = -1;
@@ -146,7 +181,19 @@ export function createSealView(
   const resultNapkin = el('div', 'sl-napkin sl-result-napkin', sealResult);
   el('span', 'sl-napkin-text', resultNapkin, lineText('mg4.napkin'));
   const resultSeal = art('sl-stamp', resultNapkin, '');
-  el('div', 'sl-result-check', sealResult, '✔');
+  markEl(el('div', 'sl-result-check', sealResult), 'tick');
+  // The painted tray, pad and stone replace the CSS and code drawings once they have loaded.
+  void withArt2d(SEAL_ART.tray, (url) => {
+    tray.style.backgroundImage = cssUrl(url);
+  });
+  void withArt2d(SEAL_ART.pad, (url) => {
+    pad.innerHTML = padArt(url);
+  });
+  void loadStoneArt().then((loaded) => {
+    stoneArt = loaded;
+    stone.innerHTML = stoneSvg(shownSeed || null, Math.max(engraved, 0), loaded);
+  });
+  useMarkArt([...[...routes.values()].map((route) => route.root), sealResult]);
 
   function placeAt(node: HTMLElement, x: number, y: number, rot = 0): void {
     node.style.left = `${x.toFixed(2)}%`;
@@ -168,7 +215,7 @@ export function createSealView(
       }
       if (route.seal.dataset.seed !== seed) {
         route.seal.dataset.seed = seed;
-        route.seal.innerHTML = sealSvg(sealGlyph(seed), PURPLE);
+        route.seal.innerHTML = sealSvg(sealGlyph(seed), SEAL_INK[SEAL_SIGNS]);
       }
       const times: Record<string, number> = {
         r1: SEAL_RELAY.refused,
@@ -181,16 +228,16 @@ export function createSealView(
       flag(route.root, 'sl-done', end);
       if (id === 'r1') {
         placeAt(route.napkin, 6 + 44 * k, 44);
-        route.mark.textContent = '✕';
+        setMark(route.ink, 'cross');
       } else if (id === 'r2') {
         // Out to the forger and back as "gn" with a cracked seal.
         const back = reducedMotion ? (end ? 1 : 0) : ramp(reach, reach + 0.5, s);
         placeAt(route.napkin, 6 + 40 * k - 30 * back, 44, end ? -8 : 0);
         route.text.textContent = lineText(end ? 'mg4.route.fake' : 'mg4.napkin');
-        route.mark.textContent = '';
+        setMark(route.ink, null);
       } else {
         placeAt(route.napkin, 6 + 62 * k, 40 - 6 * Math.sin(Math.PI * k));
-        route.mark.textContent = '✔';
+        setMark(route.ink, 'tick');
       }
       flag(route.napkin, 'sl-cracked', id === 'r2' && end);
       show(route.mark, end && id !== 'r2');
@@ -240,7 +287,7 @@ export function createSealView(
       if (seed !== shownSeed || level !== engraved) {
         shownSeed = seed ?? '';
         engraved = level;
-        stone.innerHTML = stoneSvg(seed, level);
+        stone.innerHTML = stoneSvg(seed, level, stoneArt);
       }
       // The bank napkin: slides in from seat 2C, then a slap (OK) or a flick (ignored).
       const bankAt = state.bankAt;
@@ -258,7 +305,7 @@ export function createSealView(
       const stamped = state.stampAt !== null || result;
       if (stampMark.dataset.seed !== `${stamped}:${seed}`) {
         stampMark.dataset.seed = `${stamped}:${seed}`;
-        stampMark.innerHTML = stamped && seed ? sealSvg(sealGlyph(seed), PURPLE) : '';
+        stampMark.innerHTML = stamped && seed ? sealSvg(sealGlyph(seed), SEAL_INK[SEAL_SIGNS]) : '';
       }
       // The neighbour's hand: rolls and stamps for idle players, slaps or flicks the bank.
       let handAt: [number, number] | null = null;
@@ -274,7 +321,7 @@ export function createSealView(
       drawRoutes(state, role);
       if (resultSeal.dataset.seed !== seed) {
         resultSeal.dataset.seed = seed ?? '';
-        resultSeal.innerHTML = sealSvg(sealGlyph(seed ?? PLAYER_DEFAULT_SEED), PURPLE);
+        resultSeal.innerHTML = sealSvg(sealGlyph(seed ?? PLAYER_DEFAULT_SEED), SEAL_INK[SEAL_SIGNS]);
       }
       const list: Word[] = [];
       if (role === 'play') {

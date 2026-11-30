@@ -8,7 +8,8 @@
   box-sizing: border-box;
   border: 2px solid #20232a;
   border-radius: 12px;
-  background: #b9b6af url('../art/cabin-tray.webp') center / 100% 100% no-repeat;
+  /* The painted tray (seal-view.ts) has the box's aspect (about 2.8 : 1); cover never stretches. */
+  background: #b9b6af center / cover no-repeat;
   box-shadow: 0 6px 14px rgb(0 0 0 / 32%);
   pointer-events: none;
 }
@@ -27,6 +28,7 @@
 .sl-die svg,
 .sl-stone > svg,
 .sl-pad img,
+.sl-pad svg,
 .sl-print-seal svg,
 .sl-hand svg,
 .sl-stamp svg,
@@ -64,7 +66,11 @@
   left: 46%;
   top: 74%;
   width: 7%;
-  aspect-ratio: 100 / 70;
+  aspect-ratio: 256 / 128;
+}
+
+.sl-pad img {
+  object-fit: contain;
 }
 
 .sl-print {
@@ -238,11 +244,20 @@
   z-index: 3;
   font: 700 calc(var(--cin-u, 16px) * 2.6) / 1 var(--ui-font, system-ui, sans-serif);
   color: #c63a2e;
+  --mk-ink: #c63a2e;
 }
 
 .sl-r3 .sl-mark {
   color: #f7931a;
+  --mk-ink: #f7931a;
   -webkit-text-stroke: 2px #141414;
+}
+
+/* The inked tick in orange keeps the black edge the glyph had (marks.ts). */
+.mk-tick-art.sl-r3 .sl-mark,
+.mk-tick-art .sl-result-check {
+  filter: drop-shadow(1.5px 0 0 #141414) drop-shadow(-1.5px 0 0 #141414)
+    drop-shadow(0 1.5px 0 #141414) drop-shadow(0 -1.5px 0 #141414);
 }
 
 .sl-trolley {
@@ -252,7 +267,8 @@
   width: 34%;
   height: 46%;
   border: 2px solid #20232a;
-  background: #b9b6af url('../art/cabin-tray.webp') center / 100% 100% no-repeat;
+  /* The painted trolley (seal-view.ts) has about the box's aspect; cover never stretches. */
+  background: #b9b6af center / cover no-repeat;
 }
 
 .sl-trolley-sign {
@@ -336,6 +352,7 @@
   bottom: 10%;
   font: 700 calc(var(--cin-u, 16px) * 6) / 1 var(--ui-font, system-ui, sans-serif);
   color: #f7931a;
+  --mk-ink: #f7931a;
   -webkit-text-stroke: 3px #141414;
 }
 
