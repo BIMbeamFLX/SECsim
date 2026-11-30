@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 
 /** Newcomer check (repair round 1): the start screen sat on top of the skip button. */
 describe('skip button on the start screen', () => {
-  const css = readFileSync(new URL('../src/cinematic/engine/overlay.css', import.meta.url), 'utf-8');
+  const read = (file: string): string =>
+    readFileSync(new URL(`../src/cinematic/engine/${file}`, import.meta.url), 'utf-8');
+  const css = read('overlay.css');
   const block = (selector: string): string => {
     const at = css.indexOf(`${selector} {`);
     return css.slice(at, css.indexOf('}', at));
@@ -15,7 +17,7 @@ describe('skip button on the start screen', () => {
   });
 
   it('keeps the gate from starting the intro on a click inside the controls', () => {
-    const overlay = readFileSync(new URL('../src/cinematic/engine/overlay.ts', import.meta.url), 'utf-8');
+    const overlay = read('overlay.ts');
     // The gate listens on itself only; the skip button is not inside it.
     expect(overlay).toContain("gate.addEventListener('pointerdown', () => handlers.onGate());");
     expect(overlay).toContain("skip.addEventListener('click', () => handlers.onSkip());");

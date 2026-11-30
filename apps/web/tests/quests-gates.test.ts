@@ -180,7 +180,8 @@ describe('the antenna crate beam', () => {
     const mesh = readFileSync(new URL('../src/mesh/index.ts', import.meta.url), 'utf-8');
     expect(mesh).toContain('glow: nodeGlows(node.status, heldShown),');
     // heldShown is fresh before the nodes are drawn, not only before the crate.
-    expect(mesh.indexOf('heldShown = ports.held?.() === true;')).toBeLessThan(mesh.indexOf('view.setNodes('));
+    const fresh = mesh.indexOf('heldShown = ports.held?.() === true;');
+    expect(fresh).toBeLessThan(mesh.indexOf('view.setNodes('));
   });
 
   it('is wired so: the mesh reads the held port, game.ts passes the gate', () => {
