@@ -44,6 +44,7 @@ import {
 } from '../art/insets';
 import { createTrailerModel, TRAILER_NODES, type TrailerModel } from '../assets/trailer';
 import type { Anchor, CinematicContext, CinematicScene } from '../engine/types';
+import { dressExtra } from '../extras';
 import { lineText } from '../script/text';
 import { whenApproachSettled } from './approach';
 import { arrivalIsland } from './approach/island';
@@ -241,11 +242,15 @@ const BUILDER_PATH: readonly Vec3[] = [
   [25.2, MARK.seat.x, MARK.seat.z],
 ];
 
-/** The cruise group: [x, z] beside the bus door, and when each one gets in. */
-const TOURISTS: readonly { x: number; z: number; inS: number; yaw: number }[] = [
-  { x: MARK.bus.x + TOUR_BUS.doorX + 0.6, z: 1.15, inS: 10.4, yaw: -2.4 },
-  { x: MARK.bus.x + TOUR_BUS.doorX + 1.5, z: 0.65, inS: 11.2, yaw: -2.0 },
-  { x: MARK.bus.x + TOUR_BUS.doorX + 2.3, z: 1.35, inS: 12.0, yaw: -1.7 },
+/**
+ * The cruise group: [x, z] beside the bus door, when each one gets in, and which intro figure
+ * it is: the last one in is the guide who herds them (speaker GUIDE, keeps colour), the rest
+ * are grey extras (cinematic/extras.ts).
+ */
+const TOURISTS: readonly { x: number; z: number; inS: number; yaw: number; figure: string }[] = [
+  { x: MARK.bus.x + TOUR_BUS.doorX + 0.6, z: 1.15, inS: 10.4, yaw: -2.4, figure: 'tourist' },
+  { x: MARK.bus.x + TOUR_BUS.doorX + 1.5, z: 0.65, inS: 11.2, yaw: -2.0, figure: 'tourist' },
+  { x: MARK.bus.x + TOUR_BUS.doorX + 2.3, z: 1.35, inS: 12.0, yaw: -1.7, figure: 'cruise-guide' },
 ];
 
 const COAST_SPEED_MPS = 14;
@@ -509,8 +514,9 @@ export function createArrivalScene(options: ArrivalSceneOptions = {}): ArrivalSc
     optional(loadFigure(import.meta.env.BASE_URL, 'models/story/graca.glb', 1.61, 'stand')).then((figure) => {
       graca = figure ? keepFigure(figure) : null;
     }),
-    ...TOURISTS.map((_, i) =>
+    ...TOURISTS.map((spot, i) =>
       optional(loadCastFigure(baseUrl, CAST.tourist, 'stand', i + 2)).then((figure) => {
+        if (figure) dressExtra(figure.object, spot.figure, 'arrival', `cruise:${i}`);
         tourists[i] = figure ? keepFigure(figure) : null;
       }),
     ),

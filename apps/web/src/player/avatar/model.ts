@@ -92,6 +92,23 @@ function texturesOf(material: Material): Texture[] {
   );
 }
 
+/**
+ * Free materials and their textures, except materials flagged `userData.shared`: those belong
+ * to many figures (the grey of the intro extras, cinematic/extras.ts) and outlive this one.
+ */
+export function releaseMaterials(materials: Iterable<Material>): void {
+  const textures = new Set<Texture>();
+  for (const material of materials) {
+    if (material.userData.shared === true) continue;
+    for (const texture of texturesOf(material)) textures.add(texture);
+    material.dispose();
+  }
+  for (const texture of textures) {
+    texture.dispose();
+    (texture.image as { close?: () => void } | null)?.close?.();
+  }
+}
+
 /** Tone down self-lit albedo copies, mirror-like speculars and untextured full metal. */
 function correctMaterial(material: Material): void {
   const standard = material as MeshStandardMaterial;
@@ -249,20 +266,12 @@ export async function loadCharacterModel(
     dispose(): void {
       object.removeFromParent();
       const materials = new Set<Material>();
-      const textures = new Set<Texture>();
       for (const mesh of meshes) {
         mesh.geometry.dispose();
         if (isSkinned(mesh)) mesh.skeleton.dispose();
         for (const material of materialsOf(mesh)) materials.add(material);
       }
-      for (const material of materials) {
-        for (const texture of texturesOf(material)) textures.add(texture);
-        material.dispose();
-      }
-      for (const texture of textures) {
-        texture.dispose();
-        (texture.image as { close?: () => void } | null)?.close?.();
-      }
+      releaseMaterials(materials);
     },
   };
 }

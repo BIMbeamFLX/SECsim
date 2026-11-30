@@ -14,6 +14,11 @@
  * Each is a level of detail (FACE_LOD) over builds that keep head and hands whole and lighten
  * only the clothed body (cast/face/near, mid, far; char_face_lod.mjs), so every camera draws a
  * face as fine as its distance needs. The crowd figures stay for the rows further back.
+ *
+ * Round 2026-11-29: the passengers are grey extras (cinematic/extras.ts): crowd seats take one
+ * grey as vertex colour, face seats lose their atlas (its cut-out cards are cut from the mesh
+ * first) and take the grey of their figure. Only a seat whose figure speaks in the cabin would
+ * keep its colours: the office colleagues who fly along are grey here.
  */
 import {
   AnimationMixer,
@@ -38,6 +43,15 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { type CastId, castFaceFile } from '../../../npc/cast';
 import { createRng, hashInt } from '../../../util/random';
+import {
+  alphaSampler,
+  cutToAtlas,
+  extraGrey,
+  freeTexture,
+  greyRgb,
+  keepsColour,
+} from '../../extras';
+import { EXTRAS } from '../../extras.data';
 import {
   checkFigureManifest,
   CROWD_DIR,
@@ -176,6 +190,16 @@ export async function loadFaceSources(
         const material = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as
           | MeshStandardMaterial
           | undefined;
+        let map = material?.map ?? null;
+        let alphaTest = material?.alphaTest ?? 0;
+        if (map && !keepsColour(id, 'cabin')) {
+          // A grey extra: cut the atlas cards out of the mesh, then the atlas is not needed.
+          const alphaAt = alphaSampler(map);
+          if (alphaAt) cutToAtlas(mesh.geometry, alphaAt);
+          freeTexture(map);
+          map = null;
+          alphaTest = 0;
+        }
         return {
           id,
           level,
@@ -183,8 +207,8 @@ export async function loadFaceSources(
           mesh,
           mixer,
           sitSeconds: sit.duration,
-          map: material?.map ?? null,
-          alphaTest: material?.alphaTest ?? 0,
+          map,
+          alphaTest,
           dispose(): void {
             mixer.stopAllAction();
             mesh.geometry.dispose();
@@ -361,13 +385,15 @@ function skinnedPositions(mesh: SkinnedMesh): Float32Array {
 
 /**
  * Bake one person from a figure: the sit clip at `clipS`, clothes and skin tinted by `seed`,
- * plus the two applause poses as offsets. `lod` picks the full or the light mesh.
+ * plus the two applause poses as offsets. `lod` picks the full or the light mesh. With `grey`
+ * (linear RGB) the person is a grey extra: that grey, darker on the untinted region (hair).
  */
 export function bakePerson(
   source: PassengerSource,
   lod: 'near' | 'far',
   clipS: number,
   seed: number,
+  grey: Rgb | null = null,
 ): BakedPerson {
   const mesh = source[lod];
   const { position, up, clap, hip, topY } = posePerson(
@@ -378,11 +404,10 @@ export function bakePerson(
     clipS % source.sitSeconds,
   );
   const geometry = mesh.geometry;
-  const tints = pickTints(source.manifest, seed);
-  const byRegion: Rgb[] = [[1, 1, 1], tints.top, tints.bottom, tints.skin];
+  const byRegion = regionTints(source.manifest, seed, grey);
   const count = geometry.attributes.position.count;
   const color = new Float32Array(count * 3);
-  const vertexColor = geometry.attributes.color;
+  const vertexColor = grey ? undefined : geometry.attributes.color;
   const region = geometry.attributes._region;
   for (let i = 0; i < count; i += 1) {
     const slot = region ? Math.min(Math.max(Math.round(region.getX(i) * 4), 0), 3) : 0;
@@ -392,6 +417,19 @@ export function bakePerson(
     color[i * 3 + 2] = (vertexColor ? vertexColor.getZ(i) : 1) * tint[2];
   }
   return { position, up, clap, color, index: indicesOf(geometry), hip, topY };
+}
+
+/**
+ * Linear tints of a crowd figure's regions (fixed, top, bottom, skin) for one person: picks by
+ * `seed`, or for a grey extra its grey on all, darker on the fixed region (hair, shoes).
+ */
+export function regionTints(manifest: FigureManifest, seed: number, grey: Rgb | null): Rgb[] {
+  if (grey) {
+    const k = EXTRAS.fixedShade;
+    return [[grey[0] * k, grey[1] * k, grey[2] * k], grey, grey, grey];
+  }
+  const tints = pickTints(manifest, seed);
+  return [[1, 1, 1], tints.top, tints.bottom, tints.skin];
 }
 
 function indicesOf(geometry: BufferGeometry): number[] {
@@ -765,12 +803,16 @@ export function buildPassengers(
   const faces: { seat: string; id: CastId; lod: LOD }[] = [];
   const faceMaterials = new Map<string, MeshStandardMaterial>();
   const faceMaterial = (source: FaceSource): MeshStandardMaterial => {
-    const key = `${source.id}@${source.level}`;
+    // A grey face seat shares the material of its grey; a textured one has its own atlas.
+    const key = source.map ? `${source.id}@${source.level}` : `grey:${extraGrey(source.id)}`;
     let m = faceMaterials.get(key);
     if (!m) {
-      m = new MeshStandardMaterial({ map: source.map, roughness: 0.8, metalness: 0,
-        alphaTest: source.alphaTest, side: DoubleSide });
-      m.name = `cabin-face-${source.id}`;
+      m = source.map
+        ? new MeshStandardMaterial({ map: source.map, roughness: 0.8, metalness: 0,
+          alphaTest: source.alphaTest, side: DoubleSide })
+        : new MeshStandardMaterial({ color: extraGrey(source.id), roughness: EXTRAS.roughness,
+          metalness: EXTRAS.metalness, side: DoubleSide });
+      m.name = source.map ? `cabin-face-${source.id}` : `cabin-face-${key}`;
       m.customProgramCacheKey = () => 'cabin-passengers-face';
       m.onBeforeCompile = (shader) => {
         Object.assign(shader.uniforms, uniforms);
@@ -785,16 +827,24 @@ export function buildPassengers(
   /** One crowd person on its seat, in cabin space less `origin`. */
   const crowdPerson = (p: Passenger, n: number, origin: Vector3): CrowdArrays => {
     const seed = hashInt(p.row * 31 + p.col * 7 + 1009);
+    // A face seat's crowd level takes its figure's grey, so a level switch keeps the shade; a
+    // seat whose figure speaks keeps its colours on every level.
+    const seat = `${p.row}:${p.col}`;
+    const figure = faceFigureOf(seat);
+    const grey = figure && keepsColour(figure, 'cabin')
+      ? null
+      : greyRgb(extraGrey(figure ?? `seat:${seat}`));
     let person: BakedPerson;
     let seatHeight = 0.44;
     if (sources.length > 0) {
       const source = sources[(p.figure + n) % sources.length];
       seatHeight = source.manifest.seat?.height_m ?? 0.44;
       person = bakePerson(source, nearLod && p.near ? 'near' : 'far',
-        rng.range(0, source.sitSeconds), seed);
+        rng.range(0, source.sitSeconds), seed, grey);
     } else {
       person = mannequinPerson(seed);
       seatHeight = 0.45;
+      if (grey) paintGrey(person.color, grey);
     }
     const out = emptyArrays();
     const scale = CROWD_SCALE_MAX - 0.05 * (1 - (p.size - 0.92) / 0.16);
@@ -899,6 +949,15 @@ export function buildPassengers(
       }
     },
   };
+}
+
+/** Paint every vertex of a baked person in one grey (linear RGB): a grey extra. */
+export function paintGrey(color: Float32Array, rgb: readonly [number, number, number]): void {
+  for (let i = 0; i < color.length; i += 3) {
+    color[i] = rgb[0];
+    color[i + 1] = rgb[1];
+    color[i + 2] = rgb[2];
+  }
 }
 
 /** Vertex streams of baked crowd people. */
