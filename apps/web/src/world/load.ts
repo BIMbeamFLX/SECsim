@@ -8,6 +8,7 @@ import avenidaSurvey from './avenida-survey.json';
 import fortShoreHeights from './fort-shore-heights.json';
 import beachHeights from './beach-heights.json';
 import { gradeBarreirinhaBaths } from './layers/landmarks/baths';
+import { QUAY } from './mesh/quay';
 import type {
   Building,
   FeatureArea,
@@ -408,8 +409,12 @@ export async function loadWorld(
       heights[index] = height < 0 ? height : Math.max(0.5, height);
     }
     // Apply the regional survey to the same nodes used by asphalt, buildings and physics.
+    // The graded harbour quays stay flat: the survey never lifts their paving above the cap.
+    const quayTop = meta.sea_level_m + QUAY.harbourTopM;
     for (const [index, centimetres, percent] of avenidaSurvey) {
-      heights[index] += (centimetres / 100 - heights[index]) * (percent / 100);
+      const before = heights[index];
+      heights[index] += (centimetres / 100 - before) * (percent / 100);
+      if (Math.abs(before - quayTop) < 0.02) heights[index] = Math.min(heights[index], quayTop);
     }
     if (present.has('w490985447')) gradePalaceWalk(meta, heights);
     // Four samples between Nau Sem Rumo and Bettencourt include the bed in the street grade.

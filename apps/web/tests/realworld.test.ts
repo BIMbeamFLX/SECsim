@@ -87,6 +87,13 @@ describe.skipIf(!hasWorld)('baked real world', () => {
     }
   });
 
+  it('keeps the east harbour quay flat at its cap under the regional survey', () => {
+    // The survey lifted nodes on the quay 0.2 to 0.7 m above the 2.2 m cap.
+    for (const [x, z] of [[536, 1201], [536, 1209], [544, 1241], [544, 1249], [540, 1245]]) {
+      expect(heightAt(grid, x, z), `quay at ${x}, ${z}`).toBeLessThan(2.2 + 0.02);
+    }
+  });
+
   it('follows the Arriaga survey and preserves both São Paulo bridge landings', () => {
     expect(Math.abs(heightAt(grid, 441.36, 1013.71) - 12.064)).toBeLessThan(.35);
     // The bare-earth survey contains the stream bed below the playable bridge.
