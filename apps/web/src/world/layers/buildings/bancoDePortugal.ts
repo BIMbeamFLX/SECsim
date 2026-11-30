@@ -143,7 +143,7 @@ export function emitBancoDePortugal(w: Writer, plan: BuildingPlan, detail: Detai
   block(0, 4.55, 1.92, 0.15, plaqueY + 1.25, plaqueY + 1.39, marble);
   block(0, 4.55, 1.85, 0.13, plaqueY - 1.37, plaqueY - 1.25, marble);
   if (detail !== 0) return;
-  for (const [line, word] of ['BANCO', 'DE', 'PORTUGAL'].entries()) {
+  for (const [line, word] of ['BANCO', 'DE', 'FIAT'].entries()) {
     const pitch = 0.065,
       top = plaqueY + 0.91 - line * 0.64;
     for (const [col, char] of [...word].entries()) {
