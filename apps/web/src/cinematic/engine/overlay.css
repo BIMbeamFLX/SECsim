@@ -244,8 +244,10 @@
 }
 
 /* One row inside the bottom page margin (about 25 px at 720 lines), clear of every panel. */
+/* Above the start screen too: one click on "Skip intro" skips; the gate never eats it. */
 .cin-controls {
   position: absolute;
+  z-index: 1;
   right: 12px;
   bottom: 2px;
   display: flex;
