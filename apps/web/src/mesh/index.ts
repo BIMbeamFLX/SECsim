@@ -39,6 +39,7 @@ import { type CoachModel, createCoach, howtoGate, howtoNeeded, howtoOpen } from 
 import { GUIDE_NEXT, GUIDE_UI, MESH_GUIDE } from '../ui/howto.data';
 import {
   crateBeacon,
+  nodeGlows,
   reduceTutor,
   startTutor,
   type TutorEvent,
@@ -426,6 +427,9 @@ export function createMesh(ports: MeshPorts): Mesh {
 
   function refreshView(): void {
     const state = net.state();
+    // While the week gate holds the game the crate is scenery: no beam (newcomer check 2).
+    // The seed gateway on the cowork roof keeps its mast but loses halo and beam too.
+    heldShown = ports.held?.() === true;
     view.setNodes(
       state.nodes.map((node) => ({
         tip: { x: node.x, y: node.y, z: node.z },
@@ -433,6 +437,7 @@ export function createMesh(ports: MeshPorts): Mesh {
         status: node.status,
         flipped: node.flipped,
         onPerch: node.perchId !== null || node.seed,
+        glow: nodeGlows(node.status, heldShown),
       })),
     );
     view.setStrings(
@@ -452,8 +457,6 @@ export function createMesh(ports: MeshPorts): Mesh {
     );
     // The crate glows until the first antenna stands: that is where the loop starts.
     // The guided run lights it again whenever its step is "get an antenna".
-    // While the week gate holds the game the crate is scenery: no beam (newcomer check 2).
-    heldShown = ports.held?.() === true;
     const tourCrate = tour !== null && tutorTarget(tour, hands.stock() > 0) === 'crate';
     const beacon = crateBeacon({
       held: heldShown,

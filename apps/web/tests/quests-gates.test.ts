@@ -9,7 +9,7 @@ import { UI as BENCH_UI } from '../src/bench/lines.data';
 import { announceDue, hasProgress as benchProgress, parseBench } from '../src/bench/store';
 import { emptySave, hasProgress as meshProgress, parseSave } from '../src/mesh/store';
 import { LINES as MESH_LINES } from '../src/mesh/lines.data';
-import { crateBeacon, tutorShown } from '../src/mesh/tutorial';
+import { crateBeacon, nodeGlows, tutorShown } from '../src/mesh/tutorial';
 import { goalChip } from '../src/quests';
 import { firstLightHeld, gameOpen, opensInWeek } from '../src/quests/gates';
 import { GATE_WEEK } from '../src/quests/gates.data';
@@ -167,6 +167,20 @@ describe('the antenna crate beam', () => {
     expect(crateBeacon({ ...fresh, carrying: true })).toBe(false);
     expect(crateBeacon({ ...fresh, planted: 1, tourCrate: true })).toBe(true);
     expect(crateBeacon({ ...fresh, done: true })).toBe(false);
+  });
+
+  it('drops the gateway halo and beam while First Light is held (repair round 1)', () => {
+    for (const w of [1, 2, 3]) {
+      expect(nodeGlows('gateway', firstLightHeld(true, w, false))).toBe(false);
+      expect(nodeGlows('onAir', firstLightHeld(true, w, false))).toBe(false);
+    }
+    expect(nodeGlows('gateway', firstLightHeld(true, 4, false))).toBe(true);
+    expect(nodeGlows('onAir', false)).toBe(true);
+    expect(nodeGlows('offAir', false)).toBe(false);
+    const mesh = readFileSync(new URL('../src/mesh/index.ts', import.meta.url), 'utf-8');
+    expect(mesh).toContain('glow: nodeGlows(node.status, heldShown),');
+    // heldShown is fresh before the nodes are drawn, not only before the crate.
+    expect(mesh.indexOf('heldShown = ports.held?.() === true;')).toBeLessThan(mesh.indexOf('view.setNodes('));
   });
 
   it('is wired so: the mesh reads the held port, game.ts passes the gate', () => {

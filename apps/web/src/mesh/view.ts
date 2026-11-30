@@ -47,6 +47,8 @@ export interface NodeDraw {
   status: NodeStatus;
   flipped: boolean;
   onPerch: boolean;
+  /** False keeps the mast but drops its halo and beam (see nodeGlows in tutorial.ts). */
+  glow?: boolean;
 }
 
 /**
@@ -615,7 +617,7 @@ export function createMeshView(scene: Scene): MeshView {
       glow += 1;
     };
     for (const node of lastNodes) {
-      if (node.status !== 'onAir' && node.status !== 'gateway') continue;
+      if (node.glow === false || (node.status !== 'onAir' && node.status !== 'gateway')) continue;
       // A low stake gets a small halo: a big one at head height fills the follow camera.
       const halo = node.onPerch ? FEEL.glowRadiusM : Math.min(FEEL.glowRadiusM, Math.max(FEEL.glowMinM, (node.tip.y - node.baseY) * 0.4));
       put(node.tip.x, node.tip.y, node.tip.z, halo, 0.04);

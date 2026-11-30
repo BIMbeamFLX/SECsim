@@ -228,6 +228,14 @@ export interface CrateBeaconFacts {
  * True if the crate glows as a goal: until the first antenna stands, or while the guided run
  * asks for one. Never while the week gate holds the game: then the crate is only scenery.
  */
+/**
+ * True if a node gets its halo and beam: on air or the gateway, and never while the week gate
+ * holds First Light, so the cowork roof shows no antenna beam before week 4 (repair round 1).
+ */
+export function nodeGlows(status: string, held: boolean): boolean {
+  return !held && (status === 'onAir' || status === 'gateway');
+}
+
 export function crateBeacon(f: CrateBeaconFacts): boolean {
   if (f.held) return false;
   return (!f.done && f.planted === 0 && !f.carrying) || f.tourCrate;
