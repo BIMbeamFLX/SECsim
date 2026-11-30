@@ -752,3 +752,13 @@ describe('lock-in calendar (repair round 1)', () => {
     expect(game).toContain('setDay: (day) => story.setDay(day),');
   });
 });
+
+describe('lock-in lines on a short window (repair round 1)', () => {
+  it('keeps the newest two room lines under 800 px height, so the wall stays readable', () => {
+    const css = readFileSync(new URL('../src/lockin/lockin.css', import.meta.url), 'utf8');
+    const small = css.slice(css.indexOf('@media (max-height: 800px)'));
+    expect(small.slice(0, 120)).toContain('.li-lines[data-room] > :nth-last-child(n + 3) {');
+    const view = readFileSync(new URL('../src/lockin/view.ts', import.meta.url), 'utf8');
+    expect(view).toContain('<div class="li-lines" data-room="1" ${LIVE}>');
+  });
+});

@@ -435,7 +435,8 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
       `title="${esc(label)}">${wallSvg(m.wall, wallModel(m))}</div>` +
       iconButton('left', 'data-turn="-1" aria-label="Turn left"', 'li-turn li-left') +
       iconButton('right', 'data-turn="1" aria-label="Turn right"', 'li-turn li-right') +
-      `<div class="li-lines" ${LIVE}>${m.confirm ? '' : m.lines.map(bubble).join('')}</div>` +
+      `<div class="li-lines" data-room="1" ${LIVE}>` +
+      `${m.confirm ? '' : m.lines.map(bubble).join('')}</div>` +
       (m.toast ? `<div class="li-toast">${bubble(m.toast)}</div>` : '') +
       `<div class="li-bottom">${inventory(m)}<div class="li-help">` +
       button('? Hint', 'data-help="hint"') +

@@ -193,6 +193,20 @@
   pointer-events: none;
 }
 
+/* A short window: the room's lines would cover the keypad, the drawer lock and the NODE desk.
+   Only the newest two stay; under 680 px only the newest one. */
+@media (max-height: 800px) {
+  .li-lines[data-room] > :nth-last-child(n + 3) {
+    display: none;
+  }
+}
+
+@media (max-height: 680px) {
+  .li-lines[data-room] > :not(:last-child) {
+    display: none;
+  }
+}
+
 /* Result card: the closing lines start below the card, above the bottom buttons. */
 .li-lines[data-result] {
   bottom: 64px;
