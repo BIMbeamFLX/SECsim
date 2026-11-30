@@ -825,6 +825,8 @@ export async function createGame(
     container: hudContainer,
     award: (id) => shelf.award(id),
     setTime: (hours) => game.setTime(hours),
+    // The show plays on Friday: the story's day follows the clock (repair round 1).
+    setDay: (day) => story.setDay(day),
     // flx600 hook: his line and its answer join the room's lines.
     moment: (id) => {
       const shot = flx.moment(id as Parameters<Flx['moment']>[0], { channel: 'lockin' });

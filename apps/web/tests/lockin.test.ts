@@ -741,3 +741,14 @@ describe('lock-in session', () => {
     expect(nearAnnexWall(148.5, 750)).toBe(false);
   });
 });
+
+describe('lock-in calendar (repair round 1)', () => {
+  it('moves the story day to Friday with the clock when the show starts', () => {
+    const source = readFileSync(new URL('../src/lockin/index.ts', import.meta.url), 'utf8');
+    const start = source.slice(source.indexOf('function startShow(): void {'));
+    expect(start.slice(0, 200)).toContain('options.setDay?.(SHOW_DAY);');
+    expect(source).toContain("export const SHOW_DAY = 'friday';");
+    const game = readFileSync(new URL('../src/game.ts', import.meta.url), 'utf8');
+    expect(game).toContain('setDay: (day) => story.setDay(day),');
+  });
+});

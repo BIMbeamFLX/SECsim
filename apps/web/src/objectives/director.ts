@@ -146,6 +146,8 @@ export interface StoryDirector {
   usePrompt(): string | null;
   /** Story day ("sunday", "monday"), or "" before the first dated objective. */
   day(): string;
+  /** A scene outside the chain moved the calendar (the lock-in's show plays on Friday). */
+  setDay(day: string): void;
   /** True once the objective id has been reached (or a later one runs). */
   passed(id: string): boolean;
   /** Skip the rest of a playing beat: its actions run, its lines are dropped. */
@@ -517,6 +519,9 @@ export function createStoryDirector(
       return true;
     },
     day: () => day,
+    setDay(next: string): void {
+      day = next;
+    },
     passed: (id) => {
       const index = order.indexOf(id);
       return index >= 0 && index <= reachedIndex;

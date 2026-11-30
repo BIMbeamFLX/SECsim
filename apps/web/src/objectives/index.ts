@@ -106,6 +106,8 @@ export interface Story {
   usePrompt(): string | null;
   /** Story day ("sunday", "monday"), or "". */
   day(): string;
+  /** A scene outside the chain moved the calendar (the lock-in's show plays on Friday). */
+  setDay(day: string): void;
   /** The flat's door on its wall, or null when no wall was found. */
   readonly door: WallSpot | null;
   /** Show a line in the subtitle box for these seconds (the navigation's voice). */
@@ -308,6 +310,7 @@ export function createStory(options: StoryOptions): Story {
     use: () => director.use(),
     usePrompt: () => director.usePrompt(),
     day: () => director.day(),
+    setDay: (day) => director.setDay(day),
     door: doorSpot,
     sayFor: (speaker, text, seconds) => view.say(speaker, text, seconds),
     speakingS: () => view.speakingS(),

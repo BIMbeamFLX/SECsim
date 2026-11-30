@@ -658,7 +658,9 @@ describe('story director', () => {
     expect(story.state().objective).toBe('free-time');
     // Free time has no target: the lock-in's ring and label go (repair round 1).
     expect(world.beacon).toBeNull();
-
+    expect(story.day()).toBe('monday');
+    story.setDay('friday');
+    expect(story.day()).toBe('friday');
     expect(story.objective()?.text).toMatch(/^Free time/);
     expect(Number.isNaN(story.objective()?.distanceM)).toBe(true);
     run(story, 5, { x: 2000, z: 0, speed: 3, riding: false });
