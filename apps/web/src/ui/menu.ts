@@ -2,6 +2,7 @@
  * The pause menu over the play screen: Controls, Settings, Credits and data sources. Esc or
  * the menu button opens it; the island stands still while it is open.
  */
+import { type Art2dKey, cssUrl, withArt2d } from '../art2d';
 import { createPlayerPortrait } from './playerPortrait';
 import { FLX } from '../npc/flx.data';
 import { createLevada } from '../minigames/levada';
@@ -493,6 +494,25 @@ function settingsPage(
   return { page, refresh: () => refreshers.forEach((refresh) => refresh()) };
 }
 
+/** SicherPhone pictures below the asset base (art2d.ts): the bezel and the launcher wallpaper. */
+export const PHONE_ART = {
+  frame: 'ui-phone-frame',
+  wallpaper: 'ui-phone-wallpaper',
+} as const satisfies Record<string, Art2dKey>;
+
+/**
+ * Put the phone pictures on the panel once they load: a CSS variable plus a class that switches
+ * each on (menu.css). Until then, and when one fails, the panel keeps its CSS case and paper.
+ */
+function usePhoneArt(panel: HTMLElement): void {
+  for (const [name, key] of Object.entries(PHONE_ART)) {
+    void withArt2d(key, (url) => {
+      panel.style.setProperty(`--phone-${name}`, cssUrl(url));
+      panel.classList.add(`phone-${name}-art`);
+    });
+  }
+}
+
 /** Create the menu inside container (the HUD); it starts closed, on Controls. */
 export function createMenu(container: HTMLElement, options: MenuOptions): Menu {
   const root = el('div', 'menu-root');
@@ -501,6 +521,7 @@ export function createMenu(container: HTMLElement, options: MenuOptions): Menu {
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-modal', 'true');
   panel.setAttribute('aria-label', 'SicherPhone');
+  usePhoneArt(panel);
 
   const head = el('div', 'menu-head');
   const paused = el('span', 'menu-sub', 'Paused');

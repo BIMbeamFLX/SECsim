@@ -367,6 +367,32 @@
   box-shadow: inset 0 0 0 2px #222328, 0 20px 55px #0c0b12a6;
 }
 .menu-panel[data-phone="graphene"] .menu-title { color: var(--ui-text); }
+/*
+ * The SicherPhone pictures (ui-phone-frame, ui-phone-wallpaper; menu.ts usePhoneArt). The
+ * GrapheneOS phone keeps its CSS case and paper until its own pictures exist.
+ * Wallpaper: a chart behind the six app tiles, dimmed so the tiles stay the brightest thing.
+ */
+.menu-panel.phone-wallpaper-art[data-phone="sicher"]:has(.menu-tabs:not([hidden])) .menu-body {
+  background:
+    linear-gradient(rgb(16 18 19 / 60%), rgb(16 18 19 / 74%)),
+    var(--phone-wallpaper) center / cover no-repeat,
+    #191c1e;
+}
+/*
+ * Bezel: a 9-slice of the 820x1460 master drawn at 0.64 around the panel (border-image outset,
+ * so the content keeps its room). Slices 180 160 160 160 hold the round corners and the camera;
+ * the screen cut-out (x 97..722, y 141..1332) lies about 5 px over the panel's edge (10 px at
+ * the top). The panel is 410 px wide here, so only the straight sides stretch, along their
+ * length. Full screen on a narrow screen and the wide room visits keep the CSS border.
+ */
+@media (width > 560px) and (height >= 600px) {
+  .menu-panel.phone-frame-art[data-phone="sicher"]:not(:has(.exp-visit, .interior-stage)) {
+    height: min(730px, calc(100dvh - 104px));
+    border-radius: 18px;
+    border-image: var(--phone-frame) 180 160 160 / 115.2px 102.4px 102.4px / 80.2px 57.4px 76.6px stretch;
+    box-shadow: 0 24px 65px #080912aa;
+  }
+}
 .menu-panel:has(.exp-visit, .interior-stage) {
   width: min(1080px, 98vw);
   height: min(920px, 98dvh);
