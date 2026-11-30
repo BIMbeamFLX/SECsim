@@ -610,7 +610,8 @@ and toast and the warnings use the same tokens.
   and hashes in the manifest) writes `ui/icons.data.ts`, `public/favicon.svg` and
   `public/licenses/icons.txt`. The packages are not dependencies: no icon font, no CDN, about
   8 kB in the bundle. The comic drawings of the lock-in (`lockin/art.ts`, item glyphs in
-  `lockin/view.ts`) are scene art and stay their own.
+  `lockin/view.ts`) are scene art and stay their own; its four annex characters are raster
+  sprites (`lockin/sprites/*.webp`, imported by `art.ts`).
 - **How-to cards** (`ui/howto.ts`, texts in `ui/howto.data.ts`, state in `ui/howto-state.ts`,
   pictures in `ui/howto-diagrams.ts`; Felix, 2026-11-26: "We must explain all games first."):
   before the first play of each game one card: goal sentence, three numbered steps with key
@@ -754,9 +755,19 @@ minigames sit in their places; the handover is a cut inside the same look.
   box on the crate.
 - The zine (`zine/`): seven pages drawn as ink SVG with every word live from `lines.ts`, set in
   the drawing's own coordinates (`pages.ts`), and a viewer for later (`viewer.ts`, opened by
-  `__secsim.intro.zine()`). Drawn insets of the comic (`art/insets.ts`): the ship in the
-  magnifier, the brochure and the safety card, the socks, the sign and the
-  seal stone, the phone, the doors that tear the page.
+  `__secsim.intro.zine()`). Insets (`art/insets.ts`): the ship in the magnifier, the brochure
+  and the safety card, the socks, the sign and the seal stone, the phone, the doors that tear
+  the page. Several are raster paintings now (`art/*.webp`: brochure, cabin tray, key ring, ink
+  pad, office clock, hour flower, window speakers, carrack bow); the seal stone
+  (`art/stone.ts`) draws the URL and the stamp face over a photographed stone, and the office
+  pictures are greyed so orange stays the only colour there. Real-3D shots after the office
+  carry no painted inset where the 3D frame already shows the scene (s11c).
+- Grey extras (`extras.ts`, values in `extras.data.ts`; CLAUDE.md "Review answers", Felix
+  2026-11-29): after the office every human figure that does not speak in its scene is drawn
+  in one of three matte greys. `SPEAKER_FIGURES` maps each speaker of `script/lines.ts` to its
+  cast figure; a figure keeps its colour only in scenes where its speaker has a line
+  (`keepsColour`), and `KEEP_COLOUR` lists figures that keep it without a line (Dona Graça at
+  her kiosk). Cut-out cards such as lashes go with the grey (`cutToAtlas`).
 - Sound: one-shots per shot (`sfx`) and beds per set (`ambience`), procedural in
   `engine/audio.ts`, played into the theme's context. The score is the game's theme
   (`score.ts` cues, `engine/score.ts` logic, `docs/INTRO.md` 6.8); only without a playable
@@ -972,13 +983,30 @@ and Gigi in the trailer calls the turns.
   the same queue (`rideVoice`); they wait while a turn is within 160 m or the trailer is
   unhitched. Debug: `__secsim.nav.state()`, `nav.path(step)`,
   `nav.routeLine(on?)`, `nav.rides(n)`.
+### Week gates (`quests/gates.data.ts`, `quests/gates.ts`)
+
+`GATE_WEEK` names the first quest-log week of each side game (CLAUDE.md, "Week gates", Felix
+2026-11-29): "First Light" opens in week 4, Bench Day in week 5. `gameOpen(game, week,
+progress)` is the one test the game and the phone's Games tab ask; a save that already started a
+game keeps it. Testers jump weeks from the Cheats section of the menu (`quests/cheats.ts`).
+
+## Talks (`src/talks`)
+
+Mapsky's slide talks (docs/MAPSKY.md). `mapsky.data.ts` holds the slides, beats, Builder notes
+and cards; `engine.ts` is the pure state (slide, beat, choices, skip card); `index.ts` runs E near
+Mapsky in the courtyard, the save and the quest signal (`pitch` in week 1 on Monday after the
+welcome match, `money` from week 2); `view.ts` draws a 16:9 slide card in the game's HUD style.
+On the pitch's opening slide **R** plays the recorded 30 s pitch (`wepeace-pitch.ogg`, Piper
+voices, see docs/ASSETS.md); it hides the slide's written beats while it plays and stays silent,
+button hidden, under `?audio=0` or with the sound effects off (`TalksOptions.muted`).
+
 ## Taxi (`src/taxi`)
 
 Fast travel between places the player knows (docs/FIRST-HOUR.md 4.5). `data.ts` holds the
 tunables and lines, `logic.ts` the pure parts (destination list: the goal first, known places
 nearest first, home last; the save; the ride as a state machine), `model.ts` the taxi built in
 code (about 300 triangles, vertex colours, one geometry; the parked taxis at the two ranks are
-one InstancedMesh), `view.ts` the picker and the black of the cut. P anywhere or E at a rank
+one InstancedMesh, each tilted to the ground under its wheels), `view.ts` the picker and the black of the cut. P anywhere or E at a rank
 sign (by the flat and the cowork) opens the picker; the taxi pulls up on the nearest taxi road
 within 40 m, the cut lasts 2.6 s (Space skips), the player steps out at the destination's
 arrival point facing it, the clock moves 15 minutes. No ride on the scooter, none before the
@@ -1007,7 +1035,8 @@ flat. Places become known within 35 m of their arrival point (`secsim.taxi.v1`).
 
 ## Minigames and collectibles (`src/minigames`, `src/collectibles`)
 
-Table tennis is a stylised canvas overlay over the dimmed world (`minigames/pingpong/view.ts`);
+Table tennis is a stylised canvas overlay over the dimmed world (`minigames/pingpong/view.ts`),
+in front of a painted backdrop of Pablo's courtyard (`pingpong/courtyard.webp`);
 rules, ball and Pablo's play are pure and deterministic in `pingpong/logic.ts`. E within
 `TABLE_REACH_M` of the table opens the lobby; while it is open the world input idles. The first
 serve of a match waits for the player's first input (`MatchState.waiting`), so nobody is served
