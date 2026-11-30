@@ -5,9 +5,11 @@
  */
 import './talks.css';
 import { artSvg } from './art';
+import pitchUrl from './wepeace-pitch.ogg?url';
 import { type ArtId, type LineBeat, UI } from './mapsky.data';
 
 export interface TalkViewModel {
+  pitchAvailable: boolean;
   card: string;
   /** "Slide 3 / 8". */
   count: string;
@@ -31,6 +33,7 @@ export interface TalkViewHandlers {
 
 export interface TalkView {
   readonly root: HTMLElement;
+  togglePitch(): void;
   render(model: TalkViewModel): void;
   dispose(): void;
 }
@@ -99,7 +102,30 @@ export function createTalkView(container: HTMLElement, on: TalkViewHandlers): Ta
   const next = navButton('Slide ›', () => on.onNextSlide());
   const skip = navButton('Skip', () => on.onSkip());
   const leave = navButton('Leave', () => on.onLeave());
-  nav.append(prev, next, skip, leave);
+  let recording: HTMLAudioElement | null = null;
+  const listenLabel = 'Play the 30s pitch (R)';
+  function stopPitch(): void {
+    if (recording) {
+      recording.pause();
+      recording = null;
+    }
+    listen.textContent = listenLabel;
+  }
+  function togglePitch(): void {
+    if (listen.hidden) return;
+    if (recording) { stopPitch(); return; }
+    const take = new Audio(pitchUrl);
+    recording = take;
+    listen.textContent = 'Stop pitch (R)';
+    take.onended = () => { if (recording === take) stopPitch(); };
+    void take.play().catch(() => {
+      if (recording !== take) return;
+      stopPitch();
+      listen.textContent = 'Retry pitch (R)';
+    });
+  }
+  const listen = navButton(listenLabel, togglePitch);
+  nav.append(listen, prev, next, skip, leave);
 
   const keys = el('div', 'tk-keys');
   for (const [cap, label] of UI.keys) {
@@ -118,7 +144,10 @@ export function createTalkView(container: HTMLElement, on: TalkViewHandlers): Ta
 
   return {
     root,
+    togglePitch,
     render(model: TalkViewModel): void {
+      listen.hidden = !model.pitchAvailable;
+      if (!model.pitchAvailable && recording) stopPitch();
       card.textContent = model.card;
       count.textContent = model.count;
       root.setAttribute('aria-label', model.screen.title);
@@ -184,6 +213,7 @@ export function createTalkView(container: HTMLElement, on: TalkViewHandlers): Ta
       prev.disabled = model.best !== null;
     },
     dispose(): void {
+      stopPitch();
       container.classList.remove('tk-open');
       root.remove();
     },

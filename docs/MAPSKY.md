@@ -51,6 +51,11 @@ board in the world), #19 orange discs (long, flat), #27 card game (not built, no
 
 ## 2 Pitch, W1 Tuesday talks: "wepeace. One map." (8 slides)
 
+The opening slide offers the approved 30-second English business pitch via **R** or
+**Play the 30s pitch**. Mapsky delivers “wepeace. One app to bring peace to all.”
+Gigi gets the final “Four hundred and one.” The recording uses synthetic Piper voices
+(Denis for Mapsky and Alan for Gigi). The interactive slide talk follows at the player's pace.
+
 `id: 'pitch'`, title card "MAPS · TUESDAY TALKS · THE ANNEX". Each slide: screen text, beats in
 order (speaker: line), Builder note (optional fold, fact and confidence).
 

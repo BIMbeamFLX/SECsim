@@ -135,6 +135,7 @@ export function createTalks(options: TalksOptions): Talks {
     const screen = screenOf(state);
     const choice = openChoice(state);
     view.render({
+      pitchAvailable: state.talk === 'pitch' && state.slide === 0 && mode === 'talk',
       card: talk.card,
       count: `${UI.slide} ${state.slide + 1} / ${talk.slides.length}`,
       screen,
@@ -188,7 +189,8 @@ export function createTalks(options: TalksOptions): Talks {
       }
       return;
     }
-    if (code === 'Space' || code === 'Enter') dispatch({ type: 'next' });
+    if (code === 'KeyR') view?.togglePitch();
+    else if (code === 'Space' || code === 'Enter') dispatch({ type: 'next' });
     else if (code === 'ArrowRight' || code === 'KeyD') dispatch({ type: 'nextSlide' });
     else if (code === 'ArrowLeft' || code === 'KeyA') dispatch({ type: 'prevSlide' });
     else if (/^Digit[1-3]$/.test(code)) dispatch({ type: 'choose', index: Number(code.slice(5)) - 1 });
