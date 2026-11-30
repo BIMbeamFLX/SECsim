@@ -14,8 +14,9 @@ No violence. Learning is optional. Cypherpunk pirates building web5, laughing at
 
 ## What you can do today
 
-One first session is built end to end: the intro, Sunday, Monday, then free time. Played in review
-up to the first table tennis match; the steps after it are tested one by one, not yet in one run.
+One first session is built end to end: the intro, Sunday, Monday and the week 1 lock-in, with one
+goal at a time in the crew logbook. Played in review up to the first table tennis match; the steps
+after it are tested one by one, not yet in one run.
 
 | | |
 | --- | --- |
@@ -30,13 +31,14 @@ up to the first table tennis match; the steps after it are tested one by one, no
   (DECLINE!, SEAL!, SWAP) that cannot fail. It doubles as the loading screen.
 - **Sunday:** ride the orange scooter to the Old Town flat, CATCH! the key fob at the door, dinner
   with the flatmates, sleep. The day card shows what the bank kept.
-- **Monday:** the goal says Walk at the Lido, but the Walk is not built yet: nobody is there, and
-  one line sends you on to the cowork. A taxi takes you, once you CONVINCE! the driver to take
+- **Monday:** the goal says "Meet at the Lido · P: taxi", but the Walk is not built yet: nobody is
+  there, and one line sends you on to the cowork. A taxi takes you, once you CONVINCE! the driver to take
   Lightning. Then beat the host at table tennis, to 3. Lose three times and an AI agent wins it
   for you.
-- **After the match:** Mapsky's pitch for one central map, the Demo Day room, "First Light",
-  Bench Day (a seven-step radio bench), free time.
-- **Always:** WEB5 FM on the scooter, a phone menu, how-to cards for nine games, two collectibles
+- **After the match:** Mapsky's pitch for one central map, then the Demo Day room. "First Light"
+  opens in week 4, Bench Day (a seven-step radio bench) in week 5.
+- **Always:** WEB5 FM on the scooter, a phone menu with the crew logbook and a Cheats section,
+  how-to cards for nine games, two collectibles
   that link to the real open projects, a pirate ship to board (not to sail), day and night.
 
 ## The six weeks
@@ -46,15 +48,14 @@ up to the first table tennis match; the steps after it are tested one by one, no
 | 1 | Bitcoin and keys | Sunday and Monday in the world, Mapsky's pitch, "Proof of Coffee", one phone mission |
 | 2 | Nostr | Mapsky's talk "X Marks the Money", one phone mission |
 | 3 | Napplets | One phone mission |
-| 4 | Mesh | "First Light", the first mesh stage (opens after the week 1 room), one phone mission |
-| 5 | FIPS | Bench Day, a LoRa radio bench (already open; it does not teach FIPS yet), one phone mission |
+| 4 | Mesh | "First Light", the first mesh stage (opens in week 4), one phone mission |
+| 5 | FIPS | Bench Day, a LoRa radio bench (opens in week 5; it does not teach FIPS yet), one phone mission |
 | 6 | A secret finale | One phone mission |
 
-The cohort calls weeks 1 and 2 "Maps". Nobody explains why. Honest state: the six phone missions
-are short games with a few vignettes around them. All six click through in two to three minutes,
-and they do not teach their week's topic yet. Story goals and weekly missions are two separate
-progressions; they are being reworked into one quest line that should feel like an RPG. Every
-block still needs its learning games.
+The cohort calls weeks 1 and 2 "Maps". Nobody explains why. Honest state: weeks 2 to 6 are one
+quest each: a Demo Day ended by a short phone game. They do not teach their week's topic yet.
+Story and weeks run on one quest log with one current goal; testers jump weeks from the Cheats
+section of the menu. Every block still needs its learning games.
 
 - **Red thread:** the separation of money and state. Money, maps and networks work better when no
   single power controls them.
@@ -68,8 +69,8 @@ block still needs its learning games.
 
 ![The yellow fortress in the Old Town at dusk](docs/img/readme/dusk.jpg)
 
-- **Client:** TypeScript, Three.js, Rapier physics, Vite. Two runtime dependencies. 474 TypeScript
-  files, about 135,000 lines ([system notes](apps/web/ARCHITECTURE.md)). A normal web app; single
+- **Client:** TypeScript, Three.js, Rapier physics, Vite. Two runtime dependencies. 494 TypeScript
+  files, about 140,500 lines ([system notes](apps/web/ARCHITECTURE.md)). A normal web app; single
   minigames become napplets later.
 - **World:** Funchal bay with Monte, walkable at 1:1, 4.7 x 6.0 km. Baked by Python (about 39,000
   lines of tools) from OpenStreetMap (ODbL) and Terrarium height tiles. No scans, no drone, no
@@ -84,9 +85,9 @@ block still needs its learning games.
   116 FPS. Intel UHD on Auto, 58 to 66 FPS at a render scale of 53 to 58 % per edge (about a third
   of the pixels). A review in headless Chrome on a shared GPU saw 15 to 41 FPS on the UHD, and a
   first load of about 48 MB.
-- **Tests:** 151 Vitest files, 29 pytest files. Last recorded full run (commit `482f546`): 1,993
-  and 336 passed, `tsc` and `ruff` clean. No CI yet.
-- **Built by clankers.** Claude leads, Grok is the critic, ChatGPT does graphics. Up to 154 commits
+- **Tests:** 165 Vitest files, 29 pytest files. Last full Vitest run (branch
+  `integration/campaign-quest-log`): 2,251 passed, `tsc` clean; pytest not rerun. No CI yet.
+- **Built by clankers.** Claude leads, Grok is the critic, ChatGPT does graphics. Over 300 commits
   a day. The tests keep them honest.
 - **Theme:** "WEBFIVEFOURTHREETWOONE" by Zazawowow: intro score, pause menu and WEB5 FM. Streamed
   from Wavlake, so every play counts for the artist.
@@ -95,14 +96,12 @@ block still needs its learning games.
 
 - **Playable:** the intro, Sunday, Monday, table tennis, Mapsky's talks, the week 1 Demo Day room,
   "First Light", Bench Day, taxi fast travel, the walkable bay on foot and by scooter.
-- **In progress:** one quest line instead of two progressions (branch `feature/quest-log`), frame
-  rate on integrated graphics.
+- **In progress:** frame rate on integrated graphics.
 - **Wanted:** learning games per topic block.
 - **Not yet:** weeks 2 to 6 as real play, the Monday Walk and its barbecue (logic exists, not
   wired), Demo Day rooms for weeks 2 to 5, the later mesh stages, an ending, the island beyond the
   bay as walkable ground, 13 of the 21 mission places, boats you can sail, finished touch
-  controls, multiplayer, CI, an asset server, minigames as napplets. A few mission strings and
-  street signs are still German.
+  controls, multiplayer, CI, an asset server, minigames as napplets.
 
 ## Run it
 
