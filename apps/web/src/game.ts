@@ -26,7 +26,7 @@ import { FOUND_GIVEN } from './collectibles/data';
 import { createCollectibleShelf } from './collectibles/shelf';
 import { safeStorage } from './collectibles/store';
 import { CONFIG, type Quality } from './config';
-import { type BenchDebugApi, createBench } from './bench'; // bench hook
+import { BENCH_SPOT, type BenchDebugApi, createBench } from './bench'; // bench hook
 import { createLockin, LOCKIN_PROMPT, type LockinDebugApi } from './lockin';
 import { availableEntrance, locateInteriorDoors, mountDoorPlaques } from './interiors/doors';
 import { createMesh, type MeshDebugApi } from './mesh'; // mesh hook
@@ -90,7 +90,7 @@ import { TAXI_UI } from './taxi/data'; // flow hook
 import { createWallet, type WalletDebugApi } from './wallet'; // wallet hook
 import { createMissionProgress, VENUES } from './missions/progress';
 import { createQuests, createQuestStore, type QuestsDebugApi } from './quests';
-import { firstLightHeld, gameOpen, opensInWeek } from './quests/gates';
+import { benchChip, firstLightHeld, gameOpen, opensInWeek } from './quests/gates';
 import { rewardHeard } from './quests/log';
 import { annexPrompt } from './quests/logbook';
 import { LOGBOOK } from './quests/logbook.data';
@@ -869,6 +869,10 @@ export async function createGame(
    * lock-in), so its run never takes the goal chip from the story's next step.
    */
   let meshHeld = true;
+  /** True once the player sat at the bench (or the save played it): its chip steps back. */
+  let benchVisited = false;
+  /** The quest week the last frame saw; a change hands the goal chip to the new week. */
+  let lastMeshWeek: number | null = null;
   const mesh = createMesh({
     grid,
     buildings: data.buildings,
@@ -1615,6 +1619,11 @@ export async function createGame(
     // flow hook: one goal at a time; the Bay channel chip and feed wait for the radio (Pablo).
     // quest hook: week gate. First Light opens in week 4; a save that played it keeps it.
     const meshWeek = questStore.week();
+    // A new week leads with its own goal (Bench Day in week 5): First Light's guided run steps
+    // back until the player picks it again (repair round 1).
+    if (lastMeshWeek !== null && meshWeek !== lastMeshWeek) mesh.release();
+    benchVisited ||= bench.started || bench.active;
+    lastMeshWeek = meshWeek;
     meshHeld = firstLightHeld(story.passed('lock-in'), meshWeek, mesh.started);
     const hideChannel =
       !story.passed('play-match') || !gameOpen('firstLight', meshWeek, mesh.started);
@@ -1740,6 +1749,10 @@ export async function createGame(
       // quest hook: one goal. After the story chain it names the current Demo Day.
       antennas: !meshHeld, // quest hook: week gate
       objective: (meshHeld ? null : mesh.objective()) ??
+        // Bench Day leads the chip in its week until the player sat there (repair round 1).
+        (street === null && !muted && story.passed('lock-in')
+          ? benchChip(questStore.week(), benchVisited, BENCH_SPOT, subject())
+          : null) ??
         quests.chip(routedObjective(), subject(), muted, street !== null) ??
         story.upcoming(),
       heading: rig.forward(),

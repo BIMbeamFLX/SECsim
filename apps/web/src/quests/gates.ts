@@ -25,3 +25,21 @@ export function opensInWeek(game: GatedGame, week: number, progress: boolean): n
 export function firstLightHeld(lockinPassed: boolean, week: number, progress: boolean): boolean {
   return !lockinPassed || !gameOpen('firstLight', week, progress);
 }
+
+/** Text of the goal chip that leads to the bench in its week. */
+export const BENCH_CHIP = 'Bench Day · hacker corner';
+
+/**
+ * The goal chip of Bench Day in its own week, until the player has sat at the bench once (or
+ * the save already played it): the bench announces itself, so the chip points there too and the
+ * two never disagree (repair round 1). Null in every other week and once visited.
+ */
+export function benchChip(
+  week: number,
+  visited: boolean,
+  spot: { x: number; z: number },
+  at: { x: number; z: number },
+): { text: string; distanceM: number; x: number; z: number } | null {
+  if (visited || week !== GATE_WEEK.benchDay) return null;
+  return { text: BENCH_CHIP, distanceM: Math.hypot(at.x - spot.x, at.z - spot.z), ...spot };
+}

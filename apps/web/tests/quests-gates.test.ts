@@ -11,7 +11,13 @@ import { emptySave, hasProgress as meshProgress, parseSave } from '../src/mesh/s
 import { LINES as MESH_LINES } from '../src/mesh/lines.data';
 import { crateBeacon, nodeGlows, tutorShown } from '../src/mesh/tutorial';
 import { goalChip } from '../src/quests';
-import { firstLightHeld, gameOpen, opensInWeek } from '../src/quests/gates';
+import {
+  BENCH_CHIP,
+  benchChip,
+  firstLightHeld,
+  gameOpen,
+  opensInWeek,
+} from '../src/quests/gates';
 import { GATE_WEEK } from '../src/quests/gates.data';
 import { cursor, week } from '../src/quests/log';
 import { logbookModel } from '../src/quests/logbook';
@@ -249,5 +255,26 @@ describe('the Games tab before a gate opens', () => {
     const game = readFileSync(new URL('../src/game.ts', import.meta.url), 'utf-8');
     expect(game).toContain("opensInWeek('firstLight', questStore.week(), mesh.started)");
     expect(game).toContain("opensInWeek('benchDay', questStore.week(), bench.started)");
+  });
+});
+
+describe('the week 5 goal chip (repair round 1)', () => {
+  const spot = { x: 167.6, z: 734.8 };
+  it('points at the bench in its week until the player sat there', () => {
+    const chip = benchChip(5, false, spot, { x: 167.6, z: 747.8 });
+    expect(chip).toMatchObject({ text: BENCH_CHIP, x: spot.x, z: spot.z });
+    expect(chip?.distanceM).toBeCloseTo(13);
+    expect(benchChip(5, true, spot, spot)).toBeNull();
+    for (const week of [1, 2, 3, 4, 6]) expect(benchChip(week, false, spot, spot)).toBeNull();
+  });
+
+  it('is wired so: a new week sends First Light back, the bench leads the chip', () => {
+    const game = readFileSync(new URL('../src/game.ts', import.meta.url), 'utf-8');
+    expect(game).toContain('meshWeek !== lastMeshWeek) mesh.release();');
+    expect(game).toContain('benchVisited ||= bench.started || bench.active;');
+    expect(game).toContain('benchChip(questStore.week(), benchVisited, BENCH_SPOT, subject())');
+    const mesh = readFileSync(new URL('../src/mesh/index.ts', import.meta.url), 'utf-8');
+    expect(mesh).toContain('!(near.perch && !perchTaken(near.perch))) return p.toBeam;');
+    expect(mesh).toContain('tutorActive(tour) && tourShown();');
   });
 });

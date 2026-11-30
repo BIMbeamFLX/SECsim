@@ -202,6 +202,11 @@ export interface Mesh {
   objective(): { text: string; distanceM: number; x: number; z: number } | null;
   /** Start the guided first run again (the menu's Games tab). */
   guide(): void;
+  /**
+   * A new week leads with its own goal: the guided run steps back (no chip, coach or beam)
+   * until the player picks First Light again, E at a crate or the Games tab (repair round 1).
+   */
+  release(): void;
   /** True if the save held progress when the game loaded (week gates, quests/gates.ts). */
   readonly started: boolean;
   readonly debug: MeshDebugApi;
@@ -218,6 +223,7 @@ const DISABLED: Mesh = {
   prompt: () => null,
   objective: () => null,
   guide: () => undefined,
+  release: () => undefined,
   started: false,
   debug: {
     tour: () => null,
@@ -457,7 +463,8 @@ export function createMesh(ports: MeshPorts): Mesh {
     );
     // The crate glows until the first antenna stands: that is where the loop starts.
     // The guided run lights it again whenever its step is "get an antenna".
-    const tourCrate = tour !== null && tutorTarget(tour, hands.stock() > 0) === 'crate';
+    const tourCrate =
+      tour !== null && tourShown() && tutorTarget(tour, hands.stock() > 0) === 'crate';
     const beacon = crateBeacon({
       held: heldShown,
       done,
@@ -467,7 +474,7 @@ export function createMesh(ports: MeshPorts): Mesh {
     });
     view.setCrates([{ at: coworkAt, stock: cowork.stock(), beacon }]);
     // The guided run's next stop on the ground gets a beam: the roof's foot, the failure lane.
-    const touring = !heldShown && tour !== null && tutorActive(tour);
+    const touring = !heldShown && tour !== null && tutorActive(tour) && tourShown();
     const stop = touring && tour ? tutorTarget(tour, hands.stock() > 0) : null;
     const stopAt = stop === 'roof' || stop === 'lane' ? tourSpot() : null;
     view.setSpot(stopAt ? { x: stopAt.x, y: groundAt(stopAt.x, stopAt.z), z: stopAt.z } : null);
@@ -1009,6 +1016,10 @@ export function createMesh(ports: MeshPorts): Mesh {
       if (perch) return fill(p.aimingPerch, { perch: perchName(perch) });
       return fill(p.aiming, { sections, max: RULES['mount.maxSections'].value });
     }
+    // The guided run's roof step: the way to the beam, not a key the coach has not asked for.
+    const toRoof = tour !== null && tutorActive(tour) && tourShown() && hands.stock() > 0 &&
+      tutorTarget(tour, true) === 'roof';
+    if (toRoof && !(near.perch && !perchTaken(near.perch))) return p.toBeam;
     if (near.crate && ports.scooterM() > FEEL.scooterKeepM) {
       if (hands.stock() > 0) return p.handsFull;
       if (near.crate.stock() <= 0) return p.crateEmpty;
@@ -1342,6 +1353,12 @@ export function createMesh(ports: MeshPorts): Mesh {
     guide(): void {
       chosen = true;
       startTour();
+    },
+    release(): void {
+      if (!chosen) return;
+      chosen = false;
+      promptDirty = true;
+      refreshView();
     },
     started,
     debug: {

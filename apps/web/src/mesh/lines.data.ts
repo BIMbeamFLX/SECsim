@@ -125,6 +125,8 @@ export const LINES = {
     takeTrailer: 'E: take an antenna from the trailer ({left} left)',
     crateEmpty: 'The trailer crate is empty. It refills at the cowork.',
     handsFull: 'One antenna at a time. Hold Q to aim it.',
+    /** The guided run's roof step while the antenna is on the back (repair round 1). */
+    toBeam: 'Walk to the light beam by the cowork',
     aim: 'Hold Q: aim the antenna',
     aimPerch: 'Hold Q: aim at the {perch}',
     survey: 'Hold Q: look what an antenna would hear here',
