@@ -292,7 +292,7 @@ describe('real pages (engine/page.ts)', () => {
     }
     expect(layoutReal(shot('s13').panels, 1600, 900)[0].bleed).toBeUndefined();
     // The cabin conversations occupy a single full-screen live panel.
-    for (const id of ['s11b', 's13']) {
+    for (const id of ['s11b', 's11c', 's13']) {
       const real = layoutReal(shot(id).panels, 1600, 900);
       expect(real.map((box) => box.content), id).toEqual(['live']);
       expect(real[0].rect.width, id).toBe(1600);

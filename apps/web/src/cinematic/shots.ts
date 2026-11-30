@@ -755,10 +755,9 @@ const CHAPTER_3: readonly ShotSpec[] = [
     saturation: 0.2,
     keepOrange: true,
     palette: 'gate',
-    panels: [
-      { id: 'main', rect: 'full' },
-      { id: 'window', rect: [0.77, 0.11, 0.18, 0.40], content: 'dom', appear: 0.7 },
-    ],
+    // Real 3D: the plane is still at the gate and both speakers stand in the frame, so no
+    // painted window inset (that art belongs to the approach window, s12 and s15).
+    panels: FULL,
     text: ['cabin.s11b.metoo', { key: 'cabin.s11c.delay', anchor: 'GRILLE' }, 'cabin.s11c.story'],
     out: 'grow',
   },
