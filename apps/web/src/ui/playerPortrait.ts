@@ -1,3 +1,4 @@
+import { type Art2dKey, withArt2d } from '../art2d';
 import { readStored, safeStorage, writeStored, type StorageLike } from '../collectibles/store';
 import { SIX_HUNDRED_AVATARS, sixHundredPortrait } from '../npc/participantPortraits';
 
@@ -17,6 +18,17 @@ export function playerPortraitPreference(storage: StorageLike | null = safeStora
   };
 }
 
+/** The Builder's own portrait (face wrap, glowing eyes): the player's face until they pick one. */
+export const BUILDER_ART = 'portraits-builder' satisfies Art2dKey;
+
+/**
+ * What the portrait button shows: the chosen 600.wtf avatar, else the Builder's portrait once it
+ * has loaded, else null for the letter B.
+ */
+export function portraitShown(chosen: string | undefined, builder: string | null): string | null {
+  return chosen ?? builder;
+}
+
 /** The launcher's portrait button and its keyboard- and touch-accessible picker. */
 export function createPlayerPortrait(open: () => void) {
   const preference = playerPortraitPreference();
@@ -32,12 +44,17 @@ export function createPlayerPortrait(open: () => void) {
   caption.textContent = 'Your avatar';
   button.append(initial, current, caption);
   button.onclick = open;
+  let builder: string | null = null;
   function refresh() {
-    const url = preference.id ? sixHundredPortrait(preference.id) : undefined;
+    const url = portraitShown(
+      preference.id ? sixHundredPortrait(preference.id) : undefined,
+      builder,
+    );
     initial.hidden = !!url; current.hidden = !url;
     if (url) current.src = url;
   }
   refresh();
+  void withArt2d(BUILDER_ART, (url) => { builder = url; refresh(); });
 
   const page = document.createElement('section');
   page.className = 'menu-page portrait-page';

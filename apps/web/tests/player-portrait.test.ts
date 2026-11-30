@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { art2dUrl } from '../src/art2d';
 import { SIX_HUNDRED_AVATARS, sixHundredPortrait } from '../src/npc/participantPortraits';
-import { PLAYER_PORTRAIT_KEY, playerPortraitPreference } from '../src/ui/playerPortrait';
+import {
+  BUILDER_ART,
+  PLAYER_PORTRAIT_KEY,
+  playerPortraitPreference,
+  portraitShown,
+} from '../src/ui/playerPortrait';
 
 describe('the player’s phone portrait', () => {
   it('offers each original once and restores a valid choice after a new session', () => {
@@ -21,5 +27,12 @@ describe('the player’s phone portrait', () => {
     const phone = playerPortraitPreference(null);
     phone.choose(SIX_HUNDRED_AVATARS[2]);
     expect(phone.id).toBe(SIX_HUNDRED_AVATARS[2]);
+  });
+
+  it('shows the Builder until an avatar is chosen, and the letter B while neither loaded', () => {
+    expect(art2dUrl(BUILDER_ART, '/')).toBe('/assets/art2d/portraits/builder.webp');
+    expect(portraitShown(undefined, null)).toBeNull();
+    expect(portraitShown(undefined, '/builder.webp')).toBe('/builder.webp');
+    expect(portraitShown('/avatar.webp', '/builder.webp')).toBe('/avatar.webp');
   });
 });
