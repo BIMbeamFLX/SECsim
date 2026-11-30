@@ -268,6 +268,9 @@ export function createStoryDirector(
         turnTo = null;
         reachedIndex = Math.max(reachedIndex, order.indexOf(event.id) - 1);
         if (def?.day !== undefined) day = def.day;
+        // A step without a beat starts the next one at once: the old ring and label go first,
+        // or "Lock-in" stays on the annex door after the brew (repair round 1).
+        ports.beacon.hide();
         beaconAt = null;
         beaconFor = null;
         ports.save(event.id);

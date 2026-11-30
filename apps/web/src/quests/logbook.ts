@@ -158,8 +158,11 @@ export function logbookModel(
 
 /**
  * The lock-in's E prompt: once the week 1 Demo Day is the current step, the solved room is the
- * demo, so the annex says the Demo Day words of every other venue (LOGBOOK.venuePrompt).
+ * demo, so the annex says the Demo Day words of every other venue (LOGBOOK.venuePrompt). Once
+ * that show has run the room is a replay, so the annex never competes with the next goal.
  */
 export function annexPrompt(prompt: string | null, state: QuestState): string | null {
-  return prompt !== null && cursor(state)?.quest.id === 'demo-w1' ? LOGBOOK.venuePrompt : prompt;
+  if (prompt === null) return null;
+  if (state.finished.includes('demo-w1')) return LOGBOOK.replayPrompt;
+  return cursor(state)?.quest.id === 'demo-w1' ? LOGBOOK.venuePrompt : prompt;
 }

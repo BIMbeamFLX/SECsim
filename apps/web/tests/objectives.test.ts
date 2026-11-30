@@ -652,8 +652,13 @@ describe('story director', () => {
     expect(story.complete('hear-pitch')).toBe(true);
     expect(story.state().objective).toBe('lock-in');
     expect(story.objective()).toMatchObject({ x: 148.6, z: 736 });
+    run(story, 0.2, { x: 150, z: 736, speed: 0, riding: false });
+    expect(world.beacon).toBe('Lock-in');
     expect(story.complete('lock-in')).toBe(true);
     expect(story.state().objective).toBe('free-time');
+    // Free time has no target: the lock-in's ring and label go (repair round 1).
+    expect(world.beacon).toBeNull();
+
     expect(story.objective()?.text).toMatch(/^Free time/);
     expect(Number.isNaN(story.objective()?.distanceM)).toBe(true);
     run(story, 5, { x: 2000, z: 0, speed: 3, riding: false });

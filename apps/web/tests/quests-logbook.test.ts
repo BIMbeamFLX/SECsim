@@ -337,6 +337,10 @@ describe('words at the venue', () => {
     expect(annexPrompt(lockin, solved)).toBe(LOGBOOK.venuePrompt);
     expect(annexPrompt(lockin, before)).toBe(lockin);
     expect(annexPrompt(null, solved)).toBeNull();
+    // After the show the annex is a replay, not a second goal next to week 2 (repair round 1).
+    const shown = { ...solved, finished: [...solved.finished, 'demo-w1'] };
+    expect(annexPrompt(lockin, shown)).toBe('E · Replay the lock-in');
+    expect(annexPrompt(lockin, shown)).not.toMatch(/Demo Day|your demo/);
     const game = readFileSync(new URL('../src/game.ts', import.meta.url), 'utf8');
     expect(game).toContain('annexPrompt(lockin.prompt(), questStore.state) ??');
   });
