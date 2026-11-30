@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STONE_TEXT, stoneSvg } from '../src/cinematic/art/stone';
+import { STONE_FACE, STONE_PHOTO, STONE_TEXT, stoneSvg } from '../src/cinematic/art/stone';
 import { SEAL_BANK_READ_S } from '../src/cinematic/minigames/seal';
 import { LINES } from '../src/cinematic/script/lines';
 import { readS } from '../src/cinematic/script/reading';
@@ -13,6 +13,23 @@ describe('the seal stone (Felix, 2026-11-26)', () => {
       expect(svg).toContain('>600 000 000 000<');
       expect(svg).toContain('>www.600.wtf<');
     }
+  });
+
+  it('engraves the URL on the stone and puts the seal on its stamp face', () => {
+    // Both engravings sit on the outside of the stone, the key on the stamp face (CLAUDE.md).
+    const svg = stoneSvg('secsim:intro:player:1:2');
+    const url = /<text x="([\d.]+)"[^>]*y="([\d.]+)"[^>]*>www\.600\.wtf</.exec(svg);
+    expect(url).not.toBeNull();
+    const [x, y] = [Number(url![1]), Number(url![2])];
+    expect(x).toBeGreaterThan(STONE_PHOTO.x);
+    expect(x).toBeLessThan(STONE_PHOTO.x + STONE_PHOTO.width);
+    expect(y).toBeLessThan(STONE_PHOTO.y + STONE_PHOTO.height - 6);
+    const glyph = /<svg x="([\d.]+)" y="([\d.]+)" width="([\d.]+)"[^>]*class="stone-glyph"/.exec(svg);
+    expect(glyph).not.toBeNull();
+    const half = Number(glyph![3]) / 2;
+    const gx = Number(glyph![1]) + half;
+    const gy = Number(glyph![2]) + half;
+    expect(Math.hypot(gx - STONE_FACE.cx, gy - STONE_FACE.cy) + half).toBeLessThan(STONE_FACE.r);
   });
 
   it('keeps the stamp face blank until the roll, then shows the seed as a purple seal', () => {
