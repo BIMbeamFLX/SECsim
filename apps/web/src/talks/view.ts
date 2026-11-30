@@ -109,6 +109,7 @@ export function createTalkView(container: HTMLElement, on: TalkViewHandlers): Ta
       recording.pause();
       recording = null;
     }
+    root.classList.remove('tk-playing');
     listen.textContent = listenLabel;
   }
   function togglePitch(): void {
@@ -116,6 +117,8 @@ export function createTalkView(container: HTMLElement, on: TalkViewHandlers): Ta
     if (recording) { stopPitch(); return; }
     const take = new Audio(pitchUrl);
     recording = take;
+    // The recording has its own words: the slide's written beats wait until it stops.
+    root.classList.add('tk-playing');
     listen.textContent = 'Stop pitch (R)';
     take.onended = () => { if (recording === take) stopPitch(); };
     void take.play().catch(() => {

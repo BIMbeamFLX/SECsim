@@ -272,3 +272,8 @@
   font-size: var(--ui-fs-s);
   font-weight: 400;
 }
+
+/* While the recorded pitch plays, the written beats of the slide would say other words. */
+.tk-root.tk-playing .tk-say {
+  visibility: hidden;
+}
