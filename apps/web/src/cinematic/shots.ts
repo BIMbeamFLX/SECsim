@@ -756,7 +756,7 @@ const CHAPTER_3: readonly ShotSpec[] = [
     keepOrange: true,
     palette: 'gate',
     // Real 3D: the plane is still at the gate and both speakers stand in the frame, so no
-    // painted window inset (that art belongs to the approach window, s12 and s15).
+    // painted window inset. The window art (art/insets.ts) is unused, kept for a later shot.
     panels: FULL,
     text: ['cabin.s11b.metoo', { key: 'cabin.s11c.delay', anchor: 'GRILLE' }, 'cabin.s11c.story'],
     out: 'grow',

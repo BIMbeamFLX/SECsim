@@ -605,7 +605,7 @@ licence; those columns stay open until the author fills them. Not yet in Menu > 
 | `cinematic/art/bank-brochure.webp`, `cabin-tray.webp`, `ink-pad.webp`, `keyring.webp` | intro props | open |
 | `cinematic/art/office-clock.webp` | the DECLINE! clock, greyed in `decline-view.ts` | open |
 | `cinematic/art/hour-flower.webp` | the DECLINE! hour flower; stem and leaf greyed on 2026-11-30 | open |
-| `cinematic/art/window-speakers.webp` | the approach window inset (s12, s15) | open |
+| `cinematic/art/window-speakers.webp` | unused, kept for a later shot: no shot has an approach `window` panel (s12 and s15 have none; s11c is real 3D) | open |
 | `lockin/sprites/{bitblitboi,brainorb,franchovy,shadrach}.webp` | annex characters of the lock-in | open; roster figures (opt-in by registration) |
 | `minigames/pingpong/courtyard.webp` | Pablo's courtyard behind the table | open |
 | `talks/wepeace-pitch.ogg` | Mapsky's 30 s pitch, Opus mono 48 kHz | Piper TTS: `ru_RU-denis-medium` (Mapsky; dataset CC0 per its model card) and `en_GB-alan-medium` (Gigi; model card says "See URL", dataset `mimic3-voices` `apope_low`, licence not checked); script not in the repo |

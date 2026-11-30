@@ -42,9 +42,10 @@ export const WINDOW_HEADS: Readonly<Record<string, readonly [number, number, num
 export const WINDOW_ART = { width: 200, height: 260 } as const;
 
 /**
- * A cabin window seen from outside (s12, s15): two faces at the glass, a passenger and the
- * neighbour in his orange hood and paper pirate hat, so the balloons over the plane have
- * speakers. Faces are simple shapes, no likeness of anyone.
+ * Unused, kept for a later shot: no shot has an approach `window` panel today (s12 and s15
+ * have none; s11c is real 3D). A cabin window seen from outside: two faces at the glass, a
+ * passenger and the neighbour in his orange hood and paper pirate hat, so the balloons over the
+ * plane have speakers. Faces are simple shapes, no likeness of anyone.
  */
 export function createWindowSpeakers(): HTMLElement {
   const root = el('ai ai-window');
