@@ -1,15 +1,21 @@
 /**
- * Pictures of the lock-in below the asset base (art2d.ts): Shadrach, the grey gentleman and the
- * inventory items. Each slot keeps its code drawing until its picture has loaded, and for good
- * when it fails.
+ * Pictures of the lock-in below the asset base (art2d.ts): Shadrach, the grey gentleman, the
+ * title backplate, the result stamp and the six inventory items. Each slot keeps its code
+ * drawing (SVG or CSS) until its picture has loaded, and for good when it fails.
  */
-import { type Art2dKey, withArt2d } from '../art2d';
+import { type Art2dKey, cssUrl, withArt2d } from '../art2d';
 import type { ItemId } from './engine';
 
 /** Pictures drawn inside the walls (SVG `<image>`): known only after they load. */
 export const FIGURE_ART = {
   shadrach: 'lockin-shadrach',
   gentleman: 'lockin-grey-gentleman',
+} as const satisfies Record<string, Art2dKey>;
+
+/** Pictures set by CSS on the overlay root: a variable plus a class that switches them on. */
+export const CSS_ART = {
+  title: 'lockin-title',
+  stamp: 'ui-stamp',
 } as const satisfies Record<string, Art2dKey>;
 
 /** The glyph an item shows: every note on the board shares one picture. */
@@ -48,10 +54,16 @@ export function setPicture(key: Art2dKey, url: string | null): void {
 }
 
 /**
- * Load every lock-in picture once; `redraw` runs after a picture has arrived, so the view can
- * render again with it.
+ * Load every lock-in picture once. CSS pictures go onto root at once; `redraw` runs after a
+ * picture the markup draws itself (figures, items) has arrived, so the view can render again.
  */
-export function useLockinPictures(_root: HTMLElement, redraw: () => void): void {
+export function useLockinPictures(root: HTMLElement, redraw: () => void): void {
+  for (const [name, key] of Object.entries(CSS_ART)) {
+    void withArt2d(key, (url) => {
+      root.style.setProperty(`--li-${name}-art`, cssUrl(url));
+      root.classList.add(`li-${name}-art`);
+    });
+  }
   for (const key of [...Object.values(FIGURE_ART), ...Object.values(ITEM_ART)]) {
     if (!key || loaded.has(key)) continue;
     void withArt2d(key, (url) => {

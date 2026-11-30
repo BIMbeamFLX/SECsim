@@ -518,6 +518,19 @@
   transform: rotate(-1.5deg);
 }
 
+/* The annex at night behind the card (lockin-title art): the card sits in its calm upper half. */
+.li-title-art .li-title {
+  place-content: start center;
+  padding-top: 15vh;
+  background:
+    linear-gradient(rgb(13 13 15 / 45%), rgb(13 13 15 / 0%) 55%),
+    var(--li-title-art) center / cover no-repeat #0d0d0f;
+}
+
+.li-title-art .li-title p {
+  text-shadow: 0 1px 4px #000;
+}
+
 .li-screen {
   height: 100%;
   overflow: hidden;
@@ -562,6 +575,29 @@
   font-stretch: var(--ui-display-stretch);
   letter-spacing: var(--ui-display-tracking);
   transform: rotate(-6deg);
+}
+
+/* The inked rubber-stamp frame (ui-stamp art), masked in the stamp's colour; words stay text. */
+.li-stamp-art .li-stamp {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 11.5em;
+  aspect-ratio: 640 / 200;
+  padding: 0 0.8em;
+  border: 0;
+  font-size: calc(40px * var(--ui-display-scale));
+  line-height: 1;
+}
+
+.li-stamp-art .li-stamp::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-color: currentcolor;
+  -webkit-mask: var(--li-stamp-art) center / contain no-repeat;
+  mask: var(--li-stamp-art) center / contain no-repeat;
 }
 
 .li-stamp[data-stamp='smooth'] {

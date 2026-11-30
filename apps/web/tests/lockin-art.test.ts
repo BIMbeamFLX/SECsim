@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ART2D, art2dUrl } from '../src/art2d';
 import { GENTLEMAN_BOX, greyGentleman, SHADRACH_BOX, shadrachFigure } from '../src/lockin/art';
 import type { ItemId } from '../src/lockin/engine';
-import { FIGURE_ART, ITEM_ART, itemGlyph, setPicture } from '../src/lockin/pictures';
+import { CSS_ART, FIGURE_ART, ITEM_ART, itemGlyph, setPicture } from '../src/lockin/pictures';
 import { ITEM_GLYPH, itemIcon } from '../src/lockin/view';
 
 const src = (file: string): string =>
@@ -16,9 +16,11 @@ afterEach(() => {
 });
 
 describe('lock-in pictures from the asset base', () => {
-  it('asks for Shadrach and the gentleman', () => {
+  it('asks for Shadrach, the gentleman, the title and the stamp', () => {
     expect(art2dUrl(FIGURE_ART.shadrach, '/')).toBe('/assets/art2d/lockin/shadrach.webp');
     expect(art2dUrl(FIGURE_ART.gentleman, '/')).toBe('/assets/art2d/lockin/grey-gentleman.webp');
+    expect(art2dUrl(CSS_ART.title, '/')).toBe('/assets/art2d/lockin/title.webp');
+    expect(art2dUrl(CSS_ART.stamp, '/')).toBe('/assets/art2d/ui/stamp.webp');
   });
 
   it('maps the items in hand to the item pictures; the real rule card keeps its glyph', () => {
@@ -71,6 +73,14 @@ describe('lock-in pictures from the asset base', () => {
     // He stays inside the grey grade of the bank's desk.
     expect(src('art.ts')).toMatch(/const desk =[^;]*greyGentleman\(/);
     expect(src('art.ts')).toContain('<g class="li-grey">${desk}');
+  });
+
+  it('keeps the stamp frame at its aspect, tinted by a mask, and covers the title', () => {
+    const css = src('lockin.css');
+    const stamp = ART2D['ui-stamp'];
+    expect(css).toContain(`aspect-ratio: ${stamp.width} / ${stamp.height};`);
+    expect(css).toContain('mask: var(--li-stamp-art) center / contain no-repeat;');
+    expect(css).toContain('var(--li-title-art) center / cover no-repeat');
   });
 
   it('no longer bundles the old half-length Shadrach sprite', () => {
