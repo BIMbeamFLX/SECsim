@@ -834,6 +834,7 @@ export async function createGame(
     },
   });
   // talks hook: E near Mapsky in the courtyard opens his pitch, then his talk (src/talks).
+  const sessionMuted = new URLSearchParams(window.location.search).get('audio') === '0';
   const talks = createTalks({
     container: hudContainer,
     mapskyAt: () => {
@@ -844,6 +845,8 @@ export async function createGame(
     blocked: () => story.scripted() || hud.menuOpen,
     // flow hook: the money talk belongs to week 2; week 1 offers only the pitch.
     allow: (id) => id !== 'money' || missionProgress.done >= 1,
+    // The recorded pitch keeps the session mute (?audio=0) and the sound-effects switch.
+    muted: () => sessionMuted || minigames.muted,
   });
   /** ?talk=pitch|money opens that talk on the first free frame. */
   let pendingTalk = talkParam(window.location.search); // talks hook

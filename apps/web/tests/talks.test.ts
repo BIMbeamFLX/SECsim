@@ -4,7 +4,7 @@ import { nearAnnexWall } from '../src/lockin';
 import { createDialog } from '../src/npc/logic';
 import { createNpcSystem } from '../src/npc/system';
 import type { PhysicsWorld } from '../src/physics/world';
-import { talkParam } from '../src/talks';
+import { pitchPlayable, talkParam } from '../src/talks';
 import { ART_IDS, artSvg } from '../src/talks/art';
 import {
   currentLine,
@@ -451,5 +451,16 @@ describe('the Monday pitch', () => {
   it('sends nobody to a grill or another day: it plays before the first barbecue', () => {
     const said = JSON.stringify(TALKS.pitch.slides);
     expect(said).not.toMatch(/grill|Come Monday/i);
+  });
+});
+
+describe('the recorded pitch', () => {
+  it('plays only on the opening slide of the pitch, and never with the sound off', () => {
+    expect(pitchPlayable('pitch', 0, 'talk', false)).toBe(true);
+    // ?audio=0 or the sound-effects switch: no button, no voice at full volume.
+    expect(pitchPlayable('pitch', 0, 'talk', true)).toBe(false);
+    expect(pitchPlayable('pitch', 1, 'talk', false)).toBe(false);
+    expect(pitchPlayable('pitch', 0, 'skipped', false)).toBe(false);
+    expect(pitchPlayable('money', 0, 'talk', false)).toBe(false);
   });
 });

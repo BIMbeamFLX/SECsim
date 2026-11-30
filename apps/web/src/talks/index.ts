@@ -48,6 +48,21 @@ export interface TalksOptions {
   blocked(): boolean;
   /** False keeps a talk off the E offer, e.g. week 2's talk during week 1; default all. */
   allow?(id: TalkId): boolean;
+  /**
+   * True while the sound is off: the session mute (?audio=0) or the sound-effects switch. The
+   * recorded pitch then stays silent and its button hidden; default false.
+   */
+  muted?(): boolean;
+}
+
+/** The recorded pitch: on the pitch's opening slide, in the talk, never with the sound off. */
+export function pitchPlayable(
+  talk: TalkId,
+  slide: number,
+  mode: TalksDebugState['mode'],
+  muted: boolean,
+): boolean {
+  return talk === 'pitch' && slide === 0 && mode === 'talk' && !muted;
 }
 
 /** Snapshot for the debug API. */
@@ -135,7 +150,7 @@ export function createTalks(options: TalksOptions): Talks {
     const screen = screenOf(state);
     const choice = openChoice(state);
     view.render({
-      pitchAvailable: state.talk === 'pitch' && state.slide === 0 && mode === 'talk',
+      pitchAvailable: pitchPlayable(state.talk, state.slide, mode, options.muted?.() ?? false),
       card: talk.card,
       count: `${UI.slide} ${state.slide + 1} / ${talk.slides.length}`,
       screen,
