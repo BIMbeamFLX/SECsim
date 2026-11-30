@@ -610,6 +610,28 @@ licence; those columns stay open until the author fills them. Not yet in Menu > 
 | `minigames/pingpong/courtyard.webp` | Pablo's courtyard behind the table | open |
 | `talks/wepeace-pitch.ogg` | Mapsky's 30 s pitch, Opus mono 48 kHz | Piper TTS: `ru_RU-denis-medium` (Mapsky; dataset CC0 per its model card) and `en_GB-alan-medium` (Gigi; model card says "See URL", dataset `mimic3-voices` `apope_low`, licence not checked); script not in the repo |
 
+### 2D art (`tools/assets/art2d.json`, 2026-11-30)
+
+ChatGPT draws the 2D art as PNG masters into the gitignored `assets-incoming/2d/<order-id>/`
+(orders in `ORDERS.md` there); Claude checks each delivery. Accepted files get one row each:
+published path below `assets/`, order and master file, target size, WebP quality, alpha, the
+sha256 of master and WebP, origin and licence (own art of the project). The command writes WebP
+into the gitignored `apps/web/public/assets/art2d/` (later the asset server). Alpha stays
+lossless, so alpha 255 inside stays 255; the colour is lossy (full screen 82, panels 85, the rest
+88). Masters are only read.
+
+```bash
+uv run python -m tools.assets.art2d                    # convert and verify every row
+uv run python -m tools.assets.art2d --check            # only verify the published files
+uv run python -m tools.assets.art2d --pin              # record the sums of a new or changed row
+```
+
+The client asks for a picture by its row id through `apps/web/src/art2d.ts` (`withArt2d`). The
+picture is swapped in only once it has loaded; otherwise the slot keeps its CSS or code drawing,
+never a broken image. Batch 1: 35 files, about 1.2 MB; the portraits ship at 160 px like the crew
+portraits, the rest at the ordered size. `b1-start-gate` and `b1-to-portrait` went back for a
+redo (`VERDICTS-b1.md`). Menu > Credits lists each batch with all its pictures.
+
 ## Asset round 1 (2026-11-22)
 
 Six groups of built models in `apps/web/public/assets/models/<group>/<set>/` (git-ignored,

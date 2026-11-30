@@ -45,6 +45,9 @@ uv run python -m tools.assets.sketchfab
 uv run python -m tools.assets --export-only
 uv run python -m tools.assets.credits --check
 
+# 6. 2D art: WebP from the accepted PNG masters in assets-incoming/2d (docs/ASSETS.md)
+uv run python -m tools.assets.art2d
+
 corepack pnpm dev                                          # http://localhost:5183
 ```
 
