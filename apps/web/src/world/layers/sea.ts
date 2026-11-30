@@ -21,7 +21,9 @@ import { trackWaterfront } from './sea/waterfront';
 import { passengerWakeFor } from './sea/passengerWake';
 import { trackQuayLights } from './sea/quayLights';
 import {
+  createDeepWaterDepth,
   createOceanGeometry,
+  OPAQUE_WATER_DEPTH_M,
   createWaterMaterial,
   type OceanGridOptions,
   type WaterLightState,
@@ -96,6 +98,7 @@ export function waterLightState(ctx: WorldContext, out: WaterLightState): WaterL
 export function createSeaLayer(): Layer {
   let root: Group | null = null;
   let ocean: Mesh | null = null;
+  let deepWater: Mesh | null = null;
   let oceanOffsets: number[] = [];
   const oceanDir = new Vector3();
   let oceanMaterial: WaterMaterial | null = null;
@@ -144,6 +147,14 @@ export function createSeaLayer(): Layer {
       ocean.frustumCulled = false;
       ocean.renderOrder = 1;
       ocean.position.y = ctx.data.meta.sea_level_m;
+      if (ctx.quality === 'low') {
+        deepWater = new Mesh(geometry, createDeepWaterDepth(oceanMaterial.material));
+        deepWater.name = 'deep-water-depth';
+        deepWater.frustumCulled = false;
+        deepWater.renderOrder = 0.4; // After opaque boats and quay walls, before terrain (0.5).
+        deepWater.visible = false;
+        ocean.add(deepWater);
+      }
       root.add(ocean);
 
       inland = await createInlandWater(ctx, ripples);
@@ -166,6 +177,10 @@ export function createSeaLayer(): Layer {
       waterLightState(ctx, light);
       ocean.position.x = ctx.camera.position.x;
       ocean.position.z = ctx.camera.position.z;
+      if (deepWater) {
+        deepWater.visible = ctx.camera.position.y > ocean.position.y &&
+          ctx.heightAt(ocean.position.x, ocean.position.z) <= ocean.position.y - OPAQUE_WATER_DEPTH_M;
+      }
       ctx.camera.getWorldDirection(oceanDir);
       const low = ctx.camera.position.y - ocean.position.y < OCEAN_WEDGE_MIN_HEIGHT_M;
       const range = low
@@ -201,6 +216,8 @@ export function createSeaLayer(): Layer {
       root?.removeFromParent();
       ocean?.geometry.dispose();
       (ocean?.material as ShaderMaterial | undefined)?.dispose();
+      (deepWater?.material as ShaderMaterial | undefined)?.dispose();
+      deepWater = null;
       depthMap?.dispose();
       waterfront?.dispose();
       inland?.dispose();

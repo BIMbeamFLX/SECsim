@@ -108,7 +108,7 @@ export interface WaterMaterialOptions {
   normalMap: Texture;
   /** Depth texture of the world; ocean mode only. */
   depthMap?: Texture;
-  /** Authored waterfront elevations, medium and high tiers only. */
+  /** Authored waterfront elevations for the ocean. */
   waterfront?: Texture | null;
   quayLights?: boolean;
   /** World size (x, z) in metres and grid size (cols, rows) of the depth texture. */
@@ -176,6 +176,30 @@ void main() {
   #include <fog_vertex>
 }
 `;
+
+/** At eight metres the transmitted colour weight is below float32 precision at alpha 1. */
+export const OPAQUE_WATER_DEPTH_M = 8;
+
+/** Populate depth before the expensive submerged terrain is shaded. Both passes share waves. */
+export function createDeepWaterDepth(ocean: ShaderMaterial): ShaderMaterial {
+  return new ShaderMaterial({
+    name: 'deep-water-depth',
+    uniforms: ocean.uniforms,
+    defines: { SEC_OCEAN: '' },
+    vertexShader: VERTEX,
+    fragmentShader: `
+      varying vec3 vWorld;
+      ${DEPTH_GLSL}
+      void main() {
+        if (secSeaProfile(vWorld.xz).x < ${OPAQUE_WATER_DEPTH_M.toFixed(1)}) discard;
+        gl_FragColor = vec4(0.0);
+      }`,
+    colorWrite: false,
+    polygonOffset: ocean.polygonOffset,
+    polygonOffsetFactor: ocean.polygonOffsetFactor,
+    polygonOffsetUnits: ocean.polygonOffsetUnits,
+  });
+}
 
 const FRAGMENT = /* glsl */ `
 #include <common>
