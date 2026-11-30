@@ -1,6 +1,6 @@
 import { createPhoneMap } from './phone-map';
 import type { InteriorEntrance } from '../interiors/doors';
-import { createMissionProgress, type MissionProgress } from '../missions/progress';
+import type { MissionProgress } from '../missions/progress';
 import './hud.css';
 import { readStored, writeStored } from '../collectibles/store';
 import type { WorldData, WorldLocation } from '../world/format';
@@ -60,6 +60,8 @@ export interface HudState {
   } | null;
   /** Horizontal view direction of the camera (unit vector); turns the compass needle. */
   heading?: GroundPoint | null;
+  /** False while First Light waits for its week: no Tab key hint. Default true. */
+  antennas?: boolean;
 }
 
 /** Heads-up display: goal chip, key hints, prompts, the map attribution and the menu. */
@@ -84,7 +86,8 @@ export interface Hud {
 
 /** Optional behaviour of the HUD. */
 export interface HudOptions {
-  missionProgress?: MissionProgress;
+  /** The weeks over the game's one quest log; there is no second instance. */
+  missionProgress: MissionProgress;
   onOuting?: MenuOptions['onOuting'];
   /** Called on the clock key (N): move the time of day on by one hour. */
   onSkipHour?: () => void;
@@ -96,6 +99,8 @@ export interface HudOptions {
   stats?: boolean;
   /** The Games tab's "guided first run again" (the antenna game). */
   onGuide?: MenuOptions['onGuide'];
+  /** Games tab: the week a gated game opens in, else null. */
+  opensIn?: MenuOptions['opensIn'];
 }
 
 /** Keys the HUD listens to. */
@@ -233,7 +238,7 @@ export function createHud(
   container: HTMLElement,
   data: WorldData,
   creditsUrl = './credits.json',
-  options: HudOptions = {},
+  options: HudOptions,
 ): Hud {
   container.replaceChildren();
   const slot = (name: string, share?: HudSlot): HTMLDivElement => {
@@ -289,11 +294,12 @@ export function createHud(
   const blocked = (): boolean => options.menuBlocked?.() === true;
   let mapPosition = { x: 0, z: 0 };
   const menu = createMenu(container, {
-    progress: options.missionProgress ?? createMissionProgress(),
+    progress: options.missionProgress,
     onOuting: options.onOuting,
     hasVenue: nr => data.locations.some(place => place.nr === nr),
     map: createPhoneMap(data, () => mapPosition),
     onGuide: options.onGuide,
+    opensIn: options.opensIn,
     creditsUrl,
     attribution: creditLine(data),
     settings: {
@@ -319,12 +325,13 @@ export function createHud(
   let lastUpdate = -Infinity;
   let shownPrompt = '';
   let shownRiding: boolean | null = null;
+  let shownAntennas: boolean | null = null;
   let quietUntil = 0;
   let clock: HintClock = { mode: 'auto', untilMs: performance.now() + HINTS_SHOW_S * 1000 };
 
-  function drawHints(riding: boolean): void {
+  function drawHints(riding: boolean, antennas: boolean): void {
     hints.replaceChildren(
-      ...keyHints(riding).map((hint) => {
+      ...keyHints(riding, antennas).map((hint) => {
         const item = el('span', 'hud-hint');
         item.append(...keyCaps(hint.keys), hint.label);
         return item;
@@ -380,10 +387,17 @@ export function createHud(
       // The hints start their time when the HUD first shows (after the intro), and get a
       // second showing whenever the way of moving changes.
       if (container.style.visibility === 'hidden') clock = reshowHints(clock, now, HINTS_SHOW_S);
+      const antennas = state.antennas ?? true;
       if (riding !== shownRiding) {
         if (shownRiding !== null) clock = reshowHints(clock, now);
         shownRiding = riding;
-        drawHints(riding);
+        shownAntennas = antennas;
+        drawHints(riding, antennas);
+      } else if (antennas !== shownAntennas) {
+        // First Light opened: the Tab hint joins the line, shown once more.
+        clock = reshowHints(clock, now);
+        shownAntennas = antennas;
+        drawHints(riding, antennas);
       }
       if (quietUntil > 0 && now >= quietUntil) {
         // The quiet after a handover is over: the first moment the keys matter.

@@ -316,6 +316,9 @@ not flip levels. Every switch has a hysteresis band.
 - sea and harbour: `layers/sea/waves.ts` (`waveHeightAt`, `wavesGlsl`) is for everything that
   floats. Piers are planned in `world/mesh/piers.ts`; the same solids are rendered, collide
   (`physics.pierColliders`) and are walkable over water (`createPierIndex` in the controller).
+  A rubble mound is sea where it lies under the water (below `CONFIG.shore.minLandHeightM`):
+  the shore lock stops a figure and a scooter at its waterline, not at its outline out in the
+  sea.
   Quays (`world/mesh/quay.ts`): a vertical face on the waterline and a flat cap over the
   terrain slope behind it, 2.2 m next to marinas (equal to `quay_top_m` in
   `tools/bake/harbour.py`) and 1.25 m along the town; where the cap would end above lower land,
@@ -537,6 +540,13 @@ Shader helpers: `render/noise.glsl.ts` (hash, noise, fbm, triplanar), `render/sh
   `scooter.teleportTo(x, z, heading?)`, `scooter.drive(input | null)`: drive the scooter from a
   script; `scooter.trailer()`, `scooter.toggleTrailer()`: trailer pose, hitch and unhitch.
 - `story.state()`, `story.complete(id)`: objectives, e.g. `complete('play-match')`.
+  `story.ride()` starts the Sunday ride; over a save that is past the ride it starts nothing:
+  use a fresh profile or `quests.newGame()` (it reloads) first.
+- `quests.state()` (finished, heard, cheated, cursor, week, weeksDone, seen), `finishQuest()`,
+  `jumpToWeek(n)` (cheats; the director follows at the next sync), `newGame()`: the quest log.
+  After `newGame()` the game starts on Sunday: with the intro on a plain address, at the flat
+  door (goal: the fob) where the intro is suppressed (`?intro=0`, any dev parameter). A fresh
+  profile on such an address starts on Monday at the cowork instead.
 - `pingpong.state()`, `open()`, `start(difficulty?)`, `autoplay(on?)`, `finish(winner)`,
   `close()`: table tennis at the cowork.
 - `lockin.state()`, `open()`, `close()`, `examine(id)`, `use(item, id)`, `combine(a, b)`,
@@ -790,9 +800,13 @@ kept in `localStorage` `secsim.story.v1`. The chain (docs/FIRST-HOUR.md): ride t
 move-in (the scooter stays parked), go to the cowork (P: taxi), "Beat Pablo once", Mapsky's
 pitch, the lock-in, free time. Free time has no next and no target, so the chip is never
 empty; an old `done` resumes there, and every objective after the ride resumes. Another
-system ends an objective with `game.story.complete(id)`: a won welcome match ends
-`play-match`; `syncStory` in game.ts (a flow hook) ends `play-match`, `hear-pitch` and
-`lock-in` from the shelf and the talk save, also after a reload. Space skips the rest of a
+system ends an objective with `game.story.complete(id)`: CATCH! ends `catch-key`, and the
+quest log's sync (see Quests) ends `play-match`, `hear-pitch` and `lock-in` from the shelf
+and the talk save, also after a reload. `jump(id)` starts a later objective from outside (the
+quest log is ahead); it refuses unknown ids, before the start, in a beat and backwards. While
+an outing runs the frame is `muted`: the leash line, its camera turn and "back on track"
+stay silent and the beacon and route line hide, but reach and beats go on (an outing at the
+cowork must not block the story there). Space skips the rest of a
 beat (`skipBeat`: actions run, lines are dropped). Guardrails (`GUARD`, `stepGuard`): a
 companion line once the goal is 250 m further than at the start of the objective, the camera
 turns to the goal after 2 s without look input, and beyond 600 m or a scooter stuck 6 s
@@ -806,6 +820,83 @@ backed off until both fit (`SHOT.pair*`). A look comes before a figure's first l
 until its last line is over; `tests/story-camera.test.ts` checks that every speaking figure,
 and the player beside Gigi or Pablo, is in frame. While a beat plays the prompt line shows no
 talk hint (`story.talkHint`) and the talk key does nothing (`canTalk` of the NPC system).
+
+## Quests (`src/quests`)
+
+One progression over the story steps and the six weeks (CLAUDE.md, "Review answers",
+2026-11-29; design: docs/WEEK-PLAN.md, "Quest log model"). `quests.data.ts` lists every quest
+in cursor order: week 1 is the objective chain cut into quests plus its Demo Day (the show of
+the lock-in); weeks 2 to 6 have one quest each, the Demo Day, ended by the week's phone game.
+`log.ts` is the pure log: lists that only grow (`finished`, `heard`, `cheated`, and
+`shortcut` for a step a quest's shortcut did, stored once it has an entry); the current goal
+(the cursor), the week and the weeks done are derived, never stored, and worked out once per
+state object. `store.ts` keeps it under `secsim.quests.v1` with four rules against save loss
+(merge before write, one instance, the old weekly counter mirrored upwards and read back at
+load when an older build counted further, never overwrite what cannot be read);
+`migrate.ts` turns an old save (story id plus weekly counter) into a log once and removes
+nothing. `saves.data.ts` is the registry of every `secsim.*` key, split into progress and
+settings; a test fails when a key is used but not listed.
+
+The director stays the engine of the active step; `index.ts` keeps both in step on the
+0.5 s beat of `syncStory` (`decide` is the pure part): a signal ends the director's active
+objective (collectible owned, talk seen or skipped), the log takes a step once the director
+runs a later objective (never in a beat, so a reload inside a beat replays the step as
+before; the director calls back when an objective starts, `onStart`, so the log takes the
+step in the same tick as the story's own save), the show of the lock-in ends the Demo Day of
+week 1, and a log that is ahead (a cheat, a migrated click-through save) jumps the director
+forward; the jump sets what the skipped steps would have set (flatmates, trailer, day). A
+step the director never ran in this session, a skipped pitch and a match LGTM won are logged
+"heard"; only the last one records the shortcut, so only it shows the LGTM line. The director
+resumes from the later of the log's step and its own `secsim.story.v1`
+(`StoryOptions.resume`, `laterStored`), and the intro's ride starts nothing over a save that
+is past it. `missions/progress.ts` is a getter over the log: `done` is the number of
+finished Demo Days, so `chapter()`, the talk gate, the door filter and the replacement
+phone read the same progress as the story. A phone game ends a week only if that week's
+Demo Day is the current step; the levada game ends none.
+
+The phone's Logbook app (tab id `missions`, `missions/page.ts`) is the crew logbook:
+`logbook.ts` is the pure model (the open main quests of this week, now or later, the current
+one with its step or, on a Demo Day, how to get there; the six weeks, the week 6 title
+reading "???" until five weeks are done; one stamped line per finished quest in the order
+they ended, "Got it" or "Heard", with the parrot on the Demo Day of a cheated week and the
+week's lesson only where it was played), `logbook-view.ts` draws it in that order and
+`logbook.data.ts` holds its texts. A quest is in one list only, and no row is a button.
+Opened during a beat, the page draws the step that beat ends as done (`quests.shown()`
+through `missionProgress.log`); the stored log takes it when the beat has ended. A week ends
+in the world: E at the venue of the current Demo Day (`quests.venueWeek()`) opens that
+week's phone game in the app, and after the story chain the taxi takes the venue point
+itself as its goal (`quests.taxiGoal()`), so a venue off the road is a ride too. Week 1 ends
+at the annex wall with the show. Closing the phone always returns the app to the logbook. In
+a world without the venue's place the current row says so.
+
+The goal chip shows one goal (`goalChip`, pure, behind `quests.chip`): the way to the street
+after a refused taxi call first; the story's routed objective while the story chain runs;
+after the chain the current Demo Day as "W2 · The Lido ban" with the straight distance to
+its place (the lock-in point in week 1), or the line alone where the world has no such
+place; with all six weeks done the story's free-time line. During an outing (muted) the
+chip keeps its text and loses distance and needle. The antenna game's guided run still
+comes before all of it. The Bay channel box under the chip names no second goal: no next
+step while the antenna game is held, and while a quest is current only the hints of a move
+in play (`MeshPorts.next`, `chipNextText`).
+
+"New game" (bottom of the phone's Settings, `cheats-view.ts`) asks once, appends every
+progress value to `secsim.backup.v1` (the newest three backups are kept; only an empty
+storage or a lone empty log has nothing to move), removes the progress keys, writes an empty
+log with a raised start-over number `n` and reloads; settings stay. From the call until the
+reload the log is shut, so the game that still runs cannot write its story back. Another tab
+on the same save sees the higher `n` (storage event, or at its next write), takes the stored
+log, stops writing and reloads instead of merging its old game in. If the backup cannot be
+written nothing changes. There is no restore button.
+
+The Cheats section below it (a closed `<details>`; `cheats.ts` is the pure model,
+`cheats-view.ts` the view) is where the phone's click-through went (CLAUDE.md, "Review
+answers", 2026-11-29): finish the current quest or jump to a week (the open steps are logged
+"heard", a Demo Day ended this way marks its week with the parrot), play any phone game (it
+ends a Demo Day only if that is the current step, as cheated), open the rooms or the scenes
+of a week, start an outing or the card table. The menu hosts them (`CheatsHost`): it shows
+the Logbook app and runs the game or the visit there. Every week 6 item is locked and reads
+"W6 · ???" until five weeks are done; "Jump to week" W6 is the only way in and names no
+title. The map on the phone has no name ("Map"); "wepeace" is only the app of Mapsky's pitch.
 
 ## Navigation (`src/navigation`)
 
@@ -918,7 +1009,9 @@ flat. Places become known within 35 m of their arrival point (`secsim.taxi.v1`).
 
 Table tennis is a stylised canvas overlay over the dimmed world (`minigames/pingpong/view.ts`);
 rules, ball and Pablo's play are pure and deterministic in `pingpong/logic.ts`. E within
-`TABLE_REACH_M` of the table opens the lobby; while it is open the world input idles. Sounds are
+`TABLE_REACH_M` of the table opens the lobby; while it is open the world input idles. The first
+serve of a match waits for the player's first input (`MatchState.waiting`), so nobody is served
+at while still reading; later serves come by themselves. Sounds are
 procedural WebAudio (`minigames/audio.ts`). A first win adds the Meshtastic radio to the HUD
 shelf (`collectibles/shelf.ts`). Storage: `secsim.collectibles.v1`, `secsim.pingpong.v1`,
 `secsim.sfx.muted.v1`, every access guarded.

@@ -34,6 +34,11 @@ export interface DestinationInput {
   /** Places nearer than this are left out, metres. */
   hereM: number;
   max: number;
+  /**
+   * Picker names by location number, over the world's own names (locations.json "Coworking"
+   * reads "Cowork" in every list, as the story calls it). Default none.
+   */
+  names?: Readonly<Record<number, string>>;
 }
 
 function far(place: TaxiPoint, here: TaxiPoint, hereM: number): boolean {
@@ -53,7 +58,8 @@ export function taxiDestinations(input: DestinationInput): Destination[] {
     const k = key(place);
     if (seen.has(k) || !far(place, input.here, input.hereM)) return;
     seen.add(k);
-    out.push({ ...place, tag });
+    const name = (place.nr !== null ? input.names?.[place.nr] : undefined) ?? place.name;
+    out.push({ ...place, name, tag });
   };
   if (input.goal) push(input.goal, 'goal');
   const homeNr = input.home?.nr ?? null;
@@ -251,6 +257,33 @@ export function refusal(state: {
   if (!state.roadNear) return 'noRoad';
   if (state.destinations === 0) return 'nowhere';
   return null;
+}
+
+/** True where the taxi last set the player down: it found the way in once, so it comes again. */
+export function atLastDrop(at: TaxiPoint, drop: TaxiPoint | null, withinM: number): boolean {
+  return drop !== null && Math.hypot(at.x - drop.x, at.z - drop.z) <= withinM;
+}
+
+/** A spot a taxi can stop at; a call is answered within reachM of it, metres. */
+export interface PickupSpot extends TaxiPoint {
+  reachM: number;
+}
+
+/**
+ * Where to walk after "no road here": the nearer of the nearest taxi road and the last
+ * drop-off, each with the distance from which a call works; null when neither is known.
+ */
+export function nearestPickup(
+  at: TaxiPoint,
+  road: TaxiPoint | null,
+  drop: TaxiPoint | null,
+  reach: { roadM: number; dropM: number },
+): PickupSpot | null {
+  const spots: PickupSpot[] = [];
+  if (road) spots.push({ x: road.x, z: road.z, reachM: reach.roadM });
+  if (drop) spots.push({ x: drop.x, z: drop.z, reachM: reach.dropM });
+  const away = (spot: PickupSpot): number => Math.hypot(spot.x - at.x, spot.z - at.z) - spot.reachM;
+  return spots.sort((a, b) => away(a) - away(b))[0] ?? null;
 }
 
 /** Point a length along a road from p in the direction (dx, dz), metres. */

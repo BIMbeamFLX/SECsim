@@ -1,6 +1,6 @@
 # SECsim chapter locations and cast
 
-Start in Funchal. Open the phone with **Esc**, choose **Weekly missions**, and select an unlocked week. **Visit indoor locations** opens that week's rooms. **Visit island locations** opens its outdoor route. Each outdoor stop has its own walkable bounds. The offshore passage supports steering the jet ski. Use **Back to mission** to return to the week.
+Start in Funchal. Open the phone with **Esc**, choose **Settings** and unfold **Cheats** at the bottom. **Open rooms** opens the rooms of a week. **Open scenes** opens its outdoor route. Week 6 stays locked until five weeks are done. Each outdoor stop has its own walkable bounds. The offshore passage supports steering the jet ski. Use **Back to mission** to return to the logbook.
 
 The cowork, FIAT LUX, bank alley, Lido, harbour bar and waterfront walk also use the main Funchal map. Seven street entrances open the rooms available at that address and point in the story. The doors lead back to the street where the player entered. Outlying mountain and coastal visits use separate scenes.
 

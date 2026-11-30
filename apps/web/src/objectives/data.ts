@@ -138,9 +138,13 @@ export const OBJECTIVES: readonly ObjectiveDef[] = [
     resumeAtDoor: true,
   },
   {
-    // Monday. Until the Walk is built (docs/ARRIVAL-V3.md V3-5) the Lido sends you to the cowork.
+    // Monday. Until the Walk is built (docs/ARRIVAL-V3.md V3-5) the Lido sends you to the cowork,
+    // so the goal says what happens there: a meeting, not the Walk.
     id: 'walk-lido',
-    text: 'Walk at the Lido · 16:30',
+    // From the flat it is a taxi ride, not a 2.7 km walk (CLAUDE.md, "avoid long walking"): the
+    // chip names the call key (TAXI.callLabel), and on foot no walking route is drawn.
+    text: 'Meet at the Lido · P: taxi',
+    taxi: { beyondM: 300 },
     label: 'Lido',
     target: { kind: 'location', nr: 9 },
     reachM: 30,
@@ -154,6 +158,8 @@ export const OBJECTIVES: readonly ObjectiveDef[] = [
   {
     id: 'go-to-cowork',
     text: 'Go to the cowork · P: taxi',
+    // About 3 km from the Lido: a taxi ride like the first leg, no walking route on foot.
+    taxi: { beyondM: 300 },
     label: 'Cowork',
     target: { kind: 'location', nr: 2 },
     reachM: 18,
@@ -316,9 +322,10 @@ export const BEATS: readonly BeatDef[] = [
   },
   {
     id: 'won',
-    endS: 9.9,
+    endS: 10.6,
     steps: [
-      { atS: 0, look: 'pablo', action: 'taxi-paid' },
+      // No taxi toast here: the first ride already unlocked it ("Sats only").
+      { atS: 0, look: 'pablo' },
       {
         atS: 0.4,
         speaker: 'PABLO',
@@ -327,9 +334,9 @@ export const BEATS: readonly BeatDef[] = [
       {
         atS: 5,
         speaker: 'PABLO',
-        text: 'Food first. The grill is right there. P takes you home later.',
+        text: 'Mapsky waits by the annex. Follow the arrow, E at Mapsky. Bring patience.',
       },
-      { atS: 9.8, look: 'free' },
+      { atS: 10.5, look: 'free' },
     ],
   },
 ];
@@ -437,9 +444,5 @@ export const ITEMS: Readonly<Record<string, { title: string; note: string }>> = 
   key: {
     title: 'New item: flat key',
     note: "Orange fob. Self-custody starts at home. There is no 'forgot key' button.",
-  },
-  'taxi-paid': {
-    title: 'Unlocked: taxi',
-    note: 'P calls one, anywhere you have been. The cohort pays. In theory.',
   },
 };

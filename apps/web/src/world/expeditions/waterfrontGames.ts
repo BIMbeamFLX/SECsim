@@ -140,7 +140,8 @@ export const lidoWaterfight: ExpeditionSite = {
 };
 
 type Landing = 'keys' | 'leverage';
-function fly(mode: Landing) {
+/** Brings the basket down, empty on the player's key or with the trader's dummy in it. */
+function land(mode: Landing) {
   return (world: Group) => {
     writeStored('secsim.balloon.crew-position', mode);
     world.userData.landing = mode;
@@ -154,9 +155,9 @@ function fly(mode: Landing) {
 const credit: Stop = {
   x: 2.85,
   z: 0.4,
-  label: 'Board with the leveraged trader',
-  result: 'The trader takes the second line against the first.',
-  activate: fly('leverage'),
+  label: 'Land it on the trader’s ticket',
+  result: 'The trader takes a second line against the first. Only his dummy is in the basket.',
+  activate: land('leverage'),
 };
 export const balloonLanding: ExpeditionSite = {
   id: 'balloon-landing',
@@ -164,7 +165,8 @@ export const balloonLanding: ExpeditionSite = {
   night: true,
   sky: 0x404c65,
   detail:
-    'Two boarding desks. Hold your own key on the left, or take the trader’s leveraged position on the right.',
+    'Two desks. Land the basket with your own key on the left, or on the trader’s leveraged ' +
+    'ticket on the right. Nobody rides the basket.',
   spawn: [0, 5.7],
   bounds: [-4.45, 4.45, -0.65, 6.3],
   build(world) {
@@ -196,14 +198,26 @@ export const balloonLanding: ExpeditionSite = {
     const canopy = feature(basket, 'landing-canopy');
     for (const part of [...basket.children]) if (part.position.y > 1.2) canopy.add(part);
     basket.position.set(0, 0, -6.7);
+    // The trader's dummy: a suit stuffed with straw, a sack for a head, no face and no hands.
+    // The trader himself stays on the quay.
     const trader = feature(basket, 'basket-trader'),
-      t = new Kit(trader);
+      t = new Kit(trader),
+      straw = 0xe6c23a;
     t.ellipsoid(0.2, 1.16, 0.19, 0.225, 0.33, 0.14, 0x9caab3);
-    t.ellipsoid(0.2, 1.61, 0.19, 0.12, 0.15, 0.12, 0xb79078);
-    t.ellipsoid(0.2, 1.71, 0.16, 0.12, 0.072, 0.12, 0x514942);
+    t.box(0.2, 1.6, 0.19, 0.21, 0.25, 0.2, straw);
     t.box(0.2, 1.22, 0.33, 0.046, 0.23, 0.018, 0x4f535b);
     t.beam([0.02, 1.3, 0.2], [-0.09, 1.04, 0.45], 0.069, 0x9caab3);
     t.beam([0.39, 1.3, 0.2], [0.49, 1.03, 0.45], 0.066, 0x9caab3);
+    for (const [x, z] of [
+      [-0.12, 0],
+      [0.1, 0.05],
+      [0, -0.11],
+      [0.04, 0.12],
+    ]) {
+      t.beam([0.2, 1.7, 0.19], [0.2 + x, 1.93, 0.19 + z], 0.014, straw);
+    }
+    t.beam([-0.09, 1.04, 0.45], [-0.15, 0.92, 0.58], 0.03, straw);
+    t.beam([0.49, 1.03, 0.45], [0.55, 0.91, 0.58], 0.03, straw);
     trader.visible = false;
     splash(world, 'basket-spray', 0, -0.74, -6.7);
   },
@@ -211,9 +225,9 @@ export const balloonLanding: ExpeditionSite = {
     {
       x: -2.85,
       z: 0.4,
-      label: 'Board with your own key',
-      result: 'You hold the key to the basket.',
-      activate: fly('keys'),
+      label: 'Land it with your own key',
+      result: 'Your key calls the basket down. You stay on the quay.',
+      activate: land('keys'),
       alternatives: [credit],
     },
     {
@@ -224,7 +238,9 @@ export const balloonLanding: ExpeditionSite = {
       ready: (world) => since(world, 'release', world.userData.elapsed) >= 4.5,
       activate(world) {
         const wet = world.userData.landing === 'leverage';
-        return wet ? 'Technisch gesehen ein Higher Low.' : 'The courtyard cat barely looks up.';
+        return wet
+          ? 'The trader watches his dummy sink: “Technically a higher low.”'
+          : 'The courtyard cat barely looks up.';
       },
     },
   ],

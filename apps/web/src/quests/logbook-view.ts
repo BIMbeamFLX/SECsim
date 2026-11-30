@@ -1,0 +1,112 @@
+/**
+ * The crew logbook on the phone: it draws a LogbookModel (logbook.ts) into the page of the
+ * Logbook app. It is a book to read: no row is a button, and nothing here changes the log.
+ * Styles: src/missions/missions.css (.logbook-*).
+ */
+import type { ChainRow, LogbookModel, LogRow, WeekRow } from './logbook';
+import { LOGBOOK } from './logbook.data';
+import type { How } from './types';
+
+/** An element with a class and, if given, a text. */
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className: string,
+  text?: string,
+): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+/** The stamp of a finished quest: "Got it" or "Heard". */
+function stampOf(how: How): HTMLElement {
+  const node = el('span', 'logbook-stamp', LOGBOOK.stamps[how]);
+  node.dataset.stamp = how;
+  return node;
+}
+
+/** The mark of a cheated week, named for screen readers. */
+function parrot(): HTMLElement {
+  const node = el('span', 'logbook-parrot', LOGBOOK.parrot);
+  node.setAttribute('role', 'img');
+  node.setAttribute('aria-label', LOGBOOK.parrotLabel);
+  return node;
+}
+
+/** A row's first line: its name on the left, stamp and mark on the right. */
+function head(name: string, ...marks: HTMLElement[]): HTMLElement {
+  const line = el('div', 'logbook-line');
+  line.append(el('span', 'logbook-name', name), ...marks);
+  return line;
+}
+
+/** One open quest of this week: the current one with its step, or one still ahead. */
+function chainRow(row: ChainRow): HTMLElement {
+  const item = el('li', 'logbook-row');
+  item.dataset.quest = row.id;
+  item.dataset.status = row.status;
+  if (row.status === 'now') item.setAttribute('aria-current', 'step');
+  item.append(head(row.title));
+  if (row.text !== null) item.append(el('p', 'logbook-note', row.text));
+  if (row.note !== null) item.append(el('p', 'logbook-note', row.note));
+  return item;
+}
+
+/** One finished quest: its line, its stamp, and what it left behind. */
+function logRow(row: LogRow): HTMLElement {
+  const item = el('li', 'logbook-row');
+  item.dataset.quest = row.id;
+  item.append(head(row.line, ...(row.parrot ? [parrot()] : []), stampOf(row.stamp)));
+  if (row.shortcut !== null) item.append(el('p', 'logbook-note', row.shortcut));
+  if (row.understand !== null) item.append(el('p', 'logbook-note', row.understand));
+  return item;
+}
+
+/** One of the six weeks. */
+function weekRow(row: WeekRow): HTMLElement {
+  const item = el('li', 'logbook-row');
+  item.dataset.week = String(row.week);
+  item.dataset.done = String(row.done);
+  item.append(head(row.line, ...(row.parrot ? [parrot()] : [])));
+  if (row.side !== null) item.append(el('p', 'logbook-note', row.side));
+  return item;
+}
+
+/** A headed list of rows: `empty` stands for a list without rows, `note` is a line above it. */
+function section(
+  title: string,
+  name: string,
+  rows: HTMLElement[],
+  text: { empty?: string; note?: string } = {},
+): HTMLElement[] {
+  const heading = el('h4', 'logbook-head', title);
+  if (rows.length === 0 && text.empty !== undefined) {
+    return [heading, el('p', 'logbook-note', text.empty)];
+  }
+  const list = el('ol', 'logbook-list');
+  list.dataset.list = name;
+  list.append(...rows);
+  return text.note === undefined
+    ? [heading, list]
+    : [heading, el('p', 'logbook-note', text.note), list];
+}
+
+/**
+ * Draw the logbook into the page, replacing what it showed: what is open, the six weeks (always
+ * six rows), then the log, which grows and so comes last.
+ */
+export function renderLogbook(page: HTMLElement, model: LogbookModel): void {
+  const title = el('h3', 'logbook-title', LOGBOOK.title);
+  const week = el('p', 'logbook-week', LOGBOOK.week.replace('{n}', String(model.week)));
+  const chain = model.chain.map(chainRow);
+  const weeks = model.weeks.map(weekRow);
+  const log = model.log.map(logRow);
+  page.replaceChildren(
+    title,
+    week,
+    ...section(LOGBOOK.thisWeek, 'chain', chain, { empty: LOGBOOK.ended }),
+    ...section(LOGBOOK.weeks, 'weeks', weeks, { note: LOGBOOK.weeksNote }),
+    ...section(LOGBOOK.log, 'log', log, { empty: LOGBOOK.empty }),
+  );
+}

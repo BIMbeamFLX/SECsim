@@ -6,9 +6,13 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { Scene } from 'three';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createPhysicsWorld, initRapier, type PhysicsWorld } from '../src/physics/world';
+import { createPlaceholderAvatar } from '../src/player/avatar';
 import { createPlayerController } from '../src/player/controller';
+import { createRng } from '../src/util/random';
+import { createVehicles } from '../src/vehicles';
 import { pointInRing } from '../src/world/footprints';
 import type { WorldData } from '../src/world/format';
 import { gridFromWorld, heightAt, isWalkable, type HeightGrid } from '../src/world/heightfield';
@@ -165,6 +169,70 @@ describe.skipIf(!hasWorld)('harbour of the baked world', () => {
       player.dispose();
     }
   }, 60000);
+
+  it('stops a walker at the waterline off the east end of the harbour quay', () => {
+    // East of the harbour arrival point the quay ends over the rubble of its breakwater, whose
+    // outline lies out in the water at x 519: the figure used to wade out to it.
+    const quay = { x: 500, z: 1310 };
+    const sea = { x: 519, z: 1310 };
+    expect(isWalkable(grid, quay.x, quay.z)).toBe(true);
+    expect(isWalkable(grid, sea.x, sea.z)).toBe(false);
+    expect(index.contains(sea.x, sea.z)).toBe(true);
+    const player = createPlayerController(physics, grid, 462, 1310, undefined, index);
+    for (let i = 0; i < 60 * 14; i += 1) {
+      player.update(1 / 60, { x: 1, z: 0, sprint: true });
+      physics.step(1 / 60);
+      expect(player.state.y).toBeGreaterThan(grid.seaLevel);
+    }
+    expect(player.state.x).toBeGreaterThan(quay.x);
+    expect(player.state.x).toBeLessThan(sea.x - 2);
+    expect(player.teleport(sea.x, sea.z)).toBe(true);
+    expect(Math.hypot(player.state.x - sea.x, player.state.z - sea.z)).toBeGreaterThan(2);
+    expect(player.state.y).toBeGreaterThan(grid.seaLevel);
+    expect(player.teleport(quay.x, quay.z)).toBe(true);
+    expect(player.state.x).toBeCloseTo(quay.x, 6);
+    expect(player.state.z).toBeCloseTo(quay.z, 6);
+    expect(player.state.y).toBeGreaterThan(2);
+    player.dispose();
+  });
+
+  it('stops a scooter at the waterline off the east end of the harbour quay', async () => {
+    // The same ride on the scooter used to end at x 519.7 with both wheels under the water.
+    vi.stubGlobal('document', {
+      createElement: () => ({ width: 0, height: 0, getContext: () => null }),
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const player = createPlayerController(physics, grid, 470, 1310, undefined, index);
+    const vehicles = await createVehicles({
+      scene: new Scene(),
+      physics,
+      grid,
+      roads: [],
+      locations: [],
+      player,
+      avatar: createPlaceholderAvatar(),
+      isBlocked: () => false,
+      modelUrl: 'missing:/scooter.glb',
+      spawn: { x: 470, z: 1310 },
+      rng: createRng('quay-east'),
+    });
+    const camera = { yaw: 0, bias: { distanceM: 0, targetHeightM: 0, pitchRad: 0, fovDeg: 0 } };
+    expect(vehicles.debug.mount()).toBe(true);
+    expect(vehicles.debug.teleportTo(470, 1310, Math.PI / 2)).toBe(true);
+    vehicles.debug.drive({ throttle: 1, steer: 0, boost: false });
+    for (let i = 0; i < 60 * 10; i += 1) {
+      vehicles.drive(1 / 60, { throttle: 0, steer: 0, boost: false });
+      physics.step(1 / 60);
+      vehicles.update(1 / 60, camera, false);
+      expect(vehicles.debug.getState().y).toBeGreaterThan(grid.seaLevel);
+    }
+    expect(vehicles.debug.getState().x).toBeGreaterThan(500);
+    expect(vehicles.debug.getState().x).toBeLessThan(517);
+    vehicles.dispose();
+    player.dispose();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
   it('places a figure on the quay cap, never inside the wall', () => {
     const caps = planQuayCaps(quaySiteOf(plans, grid));

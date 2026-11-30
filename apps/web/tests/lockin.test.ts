@@ -652,8 +652,20 @@ describe('lock-in help from the state', () => {
     expect(pushed.state.bitHelped.key).toBe(false);
     const unstamped = reduce(checkedD(), { type: 'bitblitboi', puzzle: 'key' });
     expect(unstamped.lines[0]).toBe(HELP.key.bitStamp);
+    // The same line follows his own check, so it never says the player checked D.
+    expect(HELP.key.bitStamp.text).not.toMatch(/yourself/);
     expect(unstamped.state.bitHelped.key).toBe(false);
     expect(unstamped.state.clip).toBe('d');
+  });
+
+  it('never credits the player for what BitBlitBoi did himself (newcomer check 2)', () => {
+    const own = [
+      ...PUZZLES.map((p) => HELP[p].bitblitboi.text),
+      HELP.key.bitStamp.text,
+      HELP.key.bitPush.text,
+    ];
+    const credit = /\byou pressed\b|\byours\b|yourself|your box/i;
+    for (const text of own) expect(text).not.toMatch(credit);
   });
 
   it('shows the clanker book whole but alone, and lets the bank brew its own way', () => {

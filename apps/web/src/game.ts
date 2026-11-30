@@ -22,6 +22,7 @@ import { createRadio } from './audio/radio';
 import type { ThemePlayer } from './audio/theme';
 import type { HandoverTarget } from './cinematic/scenes/arrival/handover';
 import { createArrivalTarget } from './cinematic/scenes/arrival/target';
+import { FOUND_GIVEN } from './collectibles/data';
 import { createCollectibleShelf } from './collectibles/shelf';
 import { safeStorage } from './collectibles/store';
 import { CONFIG, type Quality } from './config';
@@ -85,16 +86,20 @@ import { setBuildingLayers } from './render/slices';
 import { textures } from './render/textures';
 import { createTalks, type TalksDebugApi, talkParam } from './talks'; // talks hook
 import { createTaxi, type TaxiDebugApi } from './taxi'; // flow hook
+import { TAXI_UI } from './taxi/data'; // flow hook
 import { createWallet, type WalletDebugApi } from './wallet'; // wallet hook
 import { createMissionProgress, VENUES } from './missions/progress';
+import { createQuests, createQuestStore, type QuestsDebugApi } from './quests';
+import { firstLightHeld, gameOpen, opensInWeek } from './quests/gates';
+import { rewardHeard } from './quests/log';
+import { annexPrompt } from './quests/logbook';
+import { LOGBOOK } from './quests/logbook.data';
 import { BANK_PHOTO, CITY_APPROACHES, hasCityStory } from './world/layers/props/cityStory';
 import { mountWorkshopCohort } from './missions/workshopCohort';
 import { createBayOutings, OUTING_START } from './missions/bayOutings';
-import { MISSIONS } from './missions/rules';
 import { dayTally } from './wallet/logic'; // flat hook
 import { PRICES } from './wallet/prices.data'; // taxi talk hook
 import { createFlat, type FlatDebugApi } from './flat'; // flat hook
-import { LOCKIN_REWARD } from './lockin'; // flow hook
 import { PINGPONG_REWARD } from './minigames'; // flow hook
 import { MAPSKY_NPC } from './talks/mapsky.data'; // talks hook
 import {
@@ -273,6 +278,8 @@ export interface Game {
   readonly taxi: TaxiDebugApi; // flow hook
   /** The wallet (src/wallet): state(), show(), openSwap(via), press(), pay(what, sats). */
   readonly wallet: WalletDebugApi; // wallet hook
+  /** The quest log (src/quests): state(), finishQuest(), jumpToWeek(n), newGame(). */
+  readonly quests: QuestsDebugApi;
   /** Sunday evening at the flat (src/flat): CATCH! and the sleep card. */
   readonly flat: FlatDebugApi; // flat hook
   getState(): GameState;
@@ -434,7 +441,8 @@ export async function createGame(
   const windTo = MathUtils.degToRad(CONFIG.weather.windFromDeg + 180);
   const startHours = options.hours ?? CONFIG.time.startHours;
 
-  const missionProgress = createMissionProgress();
+  const questStore = createQuestStore();
+  const missionProgress = createMissionProgress(questStore);
   const ctx: WorldContext = {
     chapter: () => Math.min(6, missionProgress.done + 1),
     scene,
@@ -603,8 +611,13 @@ export async function createGame(
     // The Games tab starts the antenna game's guided first run again.
     onGuide: () => {
       hud.closeMenu();
-      mesh.guide();
+      if (!meshHeld) mesh.guide(); // quest hook: week gate
     },
+    // quest hook: week gate. The Games tab says when First Light and Bench Day open.
+    opensIn: (id) =>
+      id === 'mesh' ? opensInWeek('firstLight', questStore.week(), mesh.started)
+        : id === 'bench' ? opensInWeek('benchDay', questStore.week(), bench.started)
+          : null,
   });
   const npcs = createNpcSystem({
     scene,
@@ -738,6 +751,7 @@ export async function createGame(
     // flat hook: the sleep card and a reload on Sunday evening at the flat door.
     act: (action) => flat.act(action), // flat hook
     placePlayer: (x, z, yaw) => placeOnFoot(x, z, yaw),
+    resume: () => questStore.resumeId(),
   });
   const roomDoors = locateInteriorDoors(data.buildings, story.door,
     (x, z) => isWalkable(grid, x, z) && !isBlocked(x, z));
@@ -784,7 +798,9 @@ export async function createGame(
     onError: warn,
   });
   // Table tennis at the cowork table; a first win fills the HUD shelf (src/minigames).
-  const shelf = createCollectibleShelf(hudContainer);
+  // quest hook: a reward a cheat handed out says so on its card, not "won at table tennis".
+  const shelf = createCollectibleShelf(hudContainer, undefined, (item) =>
+    rewardHeard(questStore.state, item.id) ? FOUND_GIVEN : item.foundAt);
   const minigames = createMinigames({
     container: hudContainer,
     tablePose: () => {
@@ -835,7 +851,10 @@ export async function createGame(
   const bench = createBench({
     container: hudContainer,
     say: (speaker, text) => story.arrival.say(speaker, text),
-    blocked: () => cinematic !== null || minigames.active || lockin.active || talks.active || hud.menuOpen,
+    blocked: () => cinematic !== null || minigames.active || lockin.active || talks.active ||
+      hud.menuOpen ||
+      // quest hook: week gate. Bench Day opens in week 5; a save that played it keeps it.
+      !gameOpen('benchDay', questStore.week(), bench.started),
   });
   // mesh hook: antennas, strings and the Bay channel (src/mesh); ?mesh=0 leaves it out.
   /** flow hook: the mesh's Bay channel chip, feed and prompt stay quiet until the radio is won. */
@@ -870,8 +889,13 @@ export async function createGame(
       meshHeld || // flow hook: no card, tour or keys before free time
       hud.menuOpen ||
       howtoOpen(),
+    // quest hook: week gate. No goal beam on the crate while First Light is held.
+    held: () => meshHeld,
     // The antenna how-to card waits until no story beat speaks.
     quiet: () => !story.scripted(),
+    // quest hook: one goal. The channel box names no next step of its own while it is held,
+    // and none that leads away from the quest on the goal chip.
+    next: () => (meshHeld ? 'none' : questStore.cursor() ? 'play' : 'all'),
     hidden: () => cinematic !== null,
     viewForward: () => rig.forward(),
     // The aim shot: the camera steps aside so the preview line is on screen (round 25).
@@ -901,7 +925,10 @@ export async function createGame(
     })),
     goal: () => {
       const goal = story.objective();
-      if (!goal || typeof goal.x !== 'number' || typeof goal.z !== 'number') return null;
+      // quest hook: after the story chain the taxi drives to the venue of the Demo Day.
+      if (!goal || typeof goal.x !== 'number' || typeof goal.z !== 'number') {
+        return quests.taxiGoal();
+      }
       const target = OBJECTIVES.find((def) => def.id === goal.id)?.target;
       const nr = target?.kind === 'location' ? target.nr : null;
       return { nr, name: goal.label, x: goal.x, z: goal.z };
@@ -1009,23 +1036,21 @@ export async function createGame(
   let turn: { yaw: number; leftS: number } | null = null;
   let lookIdleS = 0;
   let storySyncS = 0;
-  /** flow hook: progress made elsewhere (or before a reload) ends the matching objective. */
+  const quests = createQuests({ store: questStore, story, shelf, talks, minigames, lockin,
+    venue: (week) => weeklyVenues[week - 1] ?? null });
+  // quest hook: during a beat the logbook shows the step that beat ends as done, as the chip.
+  missionProgress.showLog(() => quests.shown());
+  /** flow hook: progress made elsewhere (or before a reload) ends the matching quest step. */
   function syncStory(dt: number): void {
     storySyncS -= dt;
     if (storySyncS > 0) return;
     storySyncS = 0.5;
-    const goal = story.objective()?.id;
-    const owned = shelf.owned();
-    if (goal === 'play-match' && owned.includes(PINGPONG_REWARD) && !minigames.active) {
-      story.complete('play-match');
-    }
-    if (goal === 'hear-pitch') {
-      const { save } = talks.debug.state();
-      if (save.seen.pitch || save.skipped.pitch) story.complete('hear-pitch');
-    }
-    if (goal === 'lock-in' && owned.includes(LOCKIN_REWARD)) story.complete('lock-in');
+    quests.sync();
     if (story.passed('ride-to-flat')) taxi.know(3);
     if (story.passed('go-to-cowork')) taxi.know(2);
+    // The taxi knows the place of the current Demo Day (weeks 2 to 6): the Lido is 2.4 km away.
+    const venueNr = quests.venueNr();
+    if (venueNr !== null) taxi.know(venueNr);
   }
   /** flow hook: "back on track" and the leash's gentle camera turn. */
   function updateGuard(dt: number, looking: boolean): void {
@@ -1399,10 +1424,22 @@ export async function createGame(
 
   /** The story's objective for the HUD, with the route's distance, next turn and aim. */
   function routedObjective(): HudState['objective'] {
-    const objective = story.objective();
+    const goal = story.objective();
+    // After a refused taxi call the chip leads to the street, the nearest pickup spot.
+    const street = taxi.pickupGuide(); // flow hook
+    const at = subject();
+    const objective: HudState['objective'] = street
+      ? {
+          text: TAXI_UI.streetChip,
+          distanceM: Math.hypot(at.x - street.x, at.z - street.z),
+          x: street.x,
+          z: street.z,
+        }
+      : goal;
     if (!objective) return null;
     const chip = navigation.chip();
-    if (!chip) return objective;
+    // flow hook: a goal the taxi drives to (ObjectiveDef.taxi) shows no turns on foot.
+    if (!chip || (!street && goal?.byTaxi)) return objective;
     return {
       ...objective,
       distanceM: chip.remainingM,
@@ -1502,15 +1539,15 @@ export async function createGame(
     // flat hook: E at the bed ends Sunday; it never mounts the scooter parked at the door.
     const used = !cinematic && !busy && raw.interact && !vehicles.riding && story.use();
     const nextWeek = missionProgress.done;
-    const week = missionProgress.tracked ??
-      (story.passed('lock-in') && nextWeek < MISSIONS.length ? nextWeek : null);
+    // The phone game of the current Demo Day opens only at its venue in the world.
+    const week = quests.venueWeek();
     const venue = week === null ? null : weeklyVenues[week];
     const distance = venue ? Math.hypot(subject().x - venue.x, subject().z - venue.z) : Infinity;
     const atMission = week !== null && distance <= 12 && !cinematic && !busy &&
       !story.scripted() && !vehicles.riding && !lifts?.prompt() && !vehicles.hud().prompt;
     const entrance = !cinematic && !busy && !story.scripted() && !vehicles.riding &&
       !story.usePrompt() && !vehicles.hud().prompt && !lifts?.prompt() && !outings.prompt &&
-      !(atMission && missionProgress.tracked !== null && distance < 2.5)
+      !(atMission && distance < 2.5)
       ? availableEntrance(roomDoors, subject(), nextWeek) : null;
     let enteredMission = false;
     if (entrance && !used && raw.interact) {
@@ -1518,13 +1555,21 @@ export async function createGame(
     } else if (atMission && week !== null && !used && raw.interact) {
       missionProgress.track(week);
       enteredMission = hud.openMenu('missions');
+      // Tracked only for a phone that really opened: anywhere else the app is the logbook.
+      if (!enteredMission) missionProgress.track(null);
     }
     const state = cinematic || busy || used || enteredMission ? IDLE_INPUT : raw;
     vehicles.setKeysEnabled(!cinematic && !busy);
     rig.applyInput(state.lookX, state.lookY, state.zoom);
     const liftAvailable = !vehicles.riding && !cinematic && !busy && lifts?.prompt();
     const onLift = lifts?.update(dt, !!liftAvailable && state.interact);
-    if (state.interact && !liftAvailable && !onLift) vehicles.toggle();
+    // flat hook: one press, one action. While a beat plays (the fob just caught, a scene) E
+    // never mounts or leaves the scooter parked beside the player.
+    // flow hook: nor while the taxi talk or its picker is open (busy idles the input too).
+    const taxiOpen = taxi.active; // flow hook
+    if (state.interact && !liftAvailable && !onLift && !story.scripted() && !taxiOpen) {
+      vehicles.toggle();
+    }
     const forward = rig.forward();
     const moveX = forward.x * state.moveY - forward.z * state.moveX;
     const moveZ = forward.z * state.moveY + forward.x * state.moveX;
@@ -1551,17 +1596,23 @@ export async function createGame(
     passersby?.update(dt);
     arrival.update(dt, subject());
     const cameraPhone = outings.active === 'photo' && !cinematic;
-    const hideWaypoint = hudHidden || cameraPhone;
+    // An outing mutes the story's guidance: no beacon, no route line, no leash line.
+    const muted = outings.active !== null;
+    const hideWaypoint = hudHidden || cameraPhone || muted;
     story.update(dt, {
       ...subject(),
       riding: vehicles.riding,
       cinematic: cinematic !== null,
+      muted,
       hideWaypoint,
       throttle: state.moveY, // flow hook
     });
     // flow hook: one goal at a time; the Bay channel chip and feed wait for the radio (Pablo).
-    const hideChannel = !story.passed('play-match');
-    meshHeld = !story.passed('lock-in');
+    // quest hook: week gate. First Light opens in week 4; a save that played it keeps it.
+    const meshWeek = questStore.week();
+    meshHeld = firstLightHeld(story.passed('lock-in'), meshWeek, mesh.started);
+    const hideChannel =
+      !story.passed('play-match') || !gameOpen('firstLight', meshWeek, mesh.started);
     if (meshQuiet !== hideChannel) {
       meshQuiet = hideChannel;
       for (const node of hudContainer.querySelectorAll<HTMLElement>('.mesh-chip, .mesh-feed')) {
@@ -1571,6 +1622,8 @@ export async function createGame(
     const goal = story.objective();
     // Ride through the SEC gate. The story marker is deeper inside, beyond the house wall.
     const gate = goal?.id === 'go-to-cowork' ? coworkGate : null;
+    // After a refused taxi call the route leads to the street first.
+    const street = cinematic === null ? taxi.pickupGuide() : null; // flow hook
     const mover = subject();
     navigation.update(dt, {
       x: mover.x,
@@ -1581,8 +1634,9 @@ export async function createGame(
       riding: vehicles.riding,
       // No route while the intro stages the scooter: the first one is planned from the pose the
       // player gets at the handover, so Gigi never opens with "the goal is behind us".
-      goal:
-        cinematic === null && goal && typeof goal.x === 'number' && typeof goal.z === 'number'
+      goal: street
+        ? { id: 'taxi-pickup', label: TAXI_UI.streetLabel, x: street.x, z: street.z }
+        : cinematic === null && goal && typeof goal.x === 'number' && typeof goal.z === 'number'
           ? { id: goal.id, label: goal.label, x: gate?.[0] ?? goal.x, z: gate?.[1] ?? goal.z }
           : null,
       // Gigi talks only from a trailer that hangs behind the ridden scooter (hitched, not parked).
@@ -1590,7 +1644,12 @@ export async function createGame(
         cinematic === null &&
         story.state().gigiInTrailer &&
         vehicles.towPose()?.hitched === true,
-      visible: cinematic === null && !story.scripted() && !hideWaypoint,
+      // flow hook: no way on foot is drawn to a goal the taxi drives to (ObjectiveDef.taxi).
+      visible:
+        cinematic === null &&
+        !story.scripted() &&
+        !hideWaypoint &&
+        (street !== null || goal?.byTaxi !== true),
       daylight: ctx.env.daylight,
     });
     if (!cinematic) {
@@ -1657,24 +1716,27 @@ export async function createGame(
       prompt: wallet.active || flat.active ? null : joinHints( // flat hook
         // mesh hook: last, so it never takes the line from the scooter or the story.
         (story.scripted() ? null : outings.prompt ?? minigames.prompt()) ?? // flow hook
-          lockin.prompt() ??
+          annexPrompt(lockin.prompt(), questStore.state) ?? // quest hook: Demo Day words
           talks.prompt() ?? // talks hook
           bench.prompt() ?? // bench hook
           story.usePrompt() ?? // flat hook: "E: go to bed" before "E: ride"
           taxi.prompt() ?? // flow hook
           (!vehicles.riding ? lifts?.prompt() : null) ??
-          vehicleHud.prompt ??
+          // flat hook: no ride prompt in a beat, nor under the taxi talk (newcomer check 2).
+          (story.scripted() || taxi.active ? null : vehicleHud.prompt) ?? // flow hook
           (entrance ? 'E: enter ' + entrance.name : null) ??
-          (atMission ? 'E: open weekly mission' : null) ??
+          (atMission ? LOGBOOK.venuePrompt : null) ?? // quest hook: Demo Day words
           story.prompt() ??
           (meshHeld ? null : mesh.prompt()), // flow hook
         story.talkHint(npcs.hint()),
       ),
       // The antenna game's guided run points the goal chip at its step first.
       // flat hook: while a beat plays the chip already shows the next step (never empty).
-      objective: venue && week !== null && missionProgress.tracked !== null
-        ? { text: `W${week + 1} · ${MISSIONS[week].title}`, x: venue.x, z: venue.z, distanceM: distance }
-        : (meshHeld ? null : mesh.objective()) ?? routedObjective() ?? story.upcoming(),
+      // quest hook: one goal. After the story chain it names the current Demo Day.
+      antennas: !meshHeld, // quest hook: week gate
+      objective: (meshHeld ? null : mesh.objective()) ??
+        quests.chip(routedObjective(), subject(), muted, street !== null) ??
+        story.upcoming(),
       heading: rig.forward(),
     });
     requestAnimationFrame(frame);
@@ -1727,6 +1789,7 @@ export async function createGame(
     navigation,
     taxi: taxi.debug, // flow hook
     wallet: wallet.debug, // wallet hook
+    quests: quests.debug,
     flat: flat.debug, // flat hook
     cinematicHost: () => cinematicHost,
     distanceStats,

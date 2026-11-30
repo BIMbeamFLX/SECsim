@@ -11,6 +11,7 @@ import { type PasserInfo, passersbyParam } from './npc/passersby';
 import type { NpcInfo } from './npc/system';
 import type { StoryObjective, StoryState } from './objectives';
 import type { FlatDebugApi } from './flat'; // flat hook
+import type { QuestsDebugApi } from './quests';
 import type { AvatarInfo } from './player/avatar';
 import type { OrbitView, PhotoPose } from './player/camera';
 import { closeHowtoCard, openHowtoCard, openHowtoId, readHowto, writeHowto } from './ui/howto';
@@ -108,7 +109,9 @@ export interface DebugApi {
   bench: BenchDebugApi;
   /**
    * Objectives: state(), complete(id) (e.g. complete('play-match')), objective() and the chip's
-   * upcoming() step, use() (E at the bed), ride() (restart the Sunday ride to the flat).
+   * upcoming() step, use() (E at the bed), ride() (start the Sunday ride to the flat). Over a
+   * save that is past the ride, ride() starts nothing: use a fresh profile or quests.newGame()
+   * (it reloads) first.
    */
   story: {
     state(): StoryState;
@@ -118,6 +121,16 @@ export interface DebugApi {
     use(): boolean;
     ride(): void;
   };
+  /**
+   * The quest log (src/quests): state() (finished, heard, cheated, cursor, week, weeksDone),
+   * finishQuest() and jumpToWeek(n) (cheats; the director follows at the next sync), newGame()
+   * (moves the save into secsim.backup.v1 and reloads; the log is shut from the call until the
+   * page has reloaded). For test scripts: after newGame() the game starts on Sunday. Where the
+   * intro plays (a plain address) that is the intro; where it is suppressed (?intro=0, any dev
+   * parameter, automation) it is the flat door with the fob as the goal, while a fresh profile
+   * on the same address starts on Monday at the cowork.
+   */
+  quests: QuestsDebugApi;
   /** Sunday evening at the flat (flat hook): state() of CATCH! and the sleep card, press(). */
   flat: FlatDebugApi;
   /**
@@ -305,6 +318,7 @@ export function installDebugApi(game: Game, intro?: IntroDebugApi): DebugApi {
       use: () => game.story.use(),
       ride: () => game.story.arrival.beginRide(false),
     },
+    quests: game.quests,
     flat: game.flat, // flat hook
     nav: {
       state: () => game.navigation.state(),

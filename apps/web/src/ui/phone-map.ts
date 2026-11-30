@@ -1,11 +1,12 @@
 import type { WorldData } from '../world/format';
 
-/** A north-up map drawn from the same terrain grid and road lines as the island. */
+/**
+ * A north-up map drawn from the same terrain grid and road lines as the island. It has no name,
+ * only UI (Felix, 2026-11-29): the map app Mapsky pitches (src/talks) is another one.
+ */
 export function createPhoneMap(world: WorldData, position: () => { x: number; z: number }) {
   const page = document.createElement('section');
   page.className = 'menu-page phone-map';
-  const heading = document.createElement('h3');
-  heading.textContent = 'wepeace';
   const centre = document.createElement('select');
   centre.setAttribute('aria-label', 'Centre map on');
   centre.add(new Option('My location', ''));
@@ -22,7 +23,7 @@ export function createPhoneMap(world: WorldData, position: () => { x: number; z:
   const caption = document.createElement('p');
   const controls = document.createElement('div');
   controls.append(centre, scale);
-  page.append(heading, controls, canvas, caption);
+  page.append(controls, canvas, caption);
   function draw(): void {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;

@@ -1,5 +1,7 @@
 # SECsim – REVIEW & Arbeitsanweisung für ChatGPT
 
+CLAUDE.md is the only authority. This document is a proposal by another AI; where it differs from CLAUDE.md or docs/WEEK-PLAN.md, those win (Felix, 2026-11-29).
+
 Stand: 27.11.2026, aktualisiert 22:10 · Zusammengestellt aus dem Raum „SECsim Design“ (Game Designer, Netcode Engineer, Lichtregime, Asmongold, ElonB, Grokern).
 Diese Datei ist die Übergabe an ChatGPT, das ab jetzt das Design übernimmt.
 

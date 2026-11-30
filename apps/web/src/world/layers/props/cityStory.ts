@@ -287,7 +287,7 @@ function furniture(p: Placement, label: Label, week: number): MeshBuilder {
       box(0, 0.74, 0.18, 1.17, 0.07, 0.55, steel);
       if (week >= 3) {
         box(-0.21, 0.81, 0.2, 0.52, 0.29, 0.3, paper);
-        label('Rettungspaket', -0.21, 0.96, 0.354, 0.44, 0.12, '#ddd7bd', '#22221c');
+        label('Bailout package', -0.21, 0.96, 0.354, 0.44, 0.12, '#ddd7bd', '#22221c');
         for (let i = 0; i < 6; i++) {
           const x = 0.3 + 0.006 * (i % 2);
           box(x, 0.81 + i * 0.023, 0.27, 0.269, 0.021, 0.137, i % 2 ? 0xd5b590 : 0xe2c8a2);
@@ -553,13 +553,13 @@ function makePlacement(ctx: CityContext, p: Placement, shared: MeshStandardMater
       asset.add(pen);
     }
     if (week === 3) {
-      // Printed paper drops below the slot; the original German line stays intact.
-      label('Danke für Ihre Spende', 1.63, 0.696, 0.697, 0.48, 0.095, '#ede5d5', '#302e28');
-      label('an die Stabilität.', 1.63, 0.604, 0.697, 0.48, 0.095, '#ede5d5', '#302e28');
+      // Printed paper drops below the slot.
+      label('Thank you for your', 1.63, 0.696, 0.697, 0.48, 0.095, '#ede5d5', '#302e28');
+      label('donation to stability.', 1.63, 0.604, 0.697, 0.48, 0.095, '#ede5d5', '#302e28');
       const slip = new Group();
       slip.name = 'atm-printed-slip';
       slip.position.set(1.63, 0.75, 0.697);
-      for (const text of ['Danke für Ihre Spende', 'an die Stabilität.']) {
+      for (const text of ['Thank you for your', 'donation to stability.']) {
         const plate = asset.getObjectByName(text);
         if (plate) {
           plate.position.sub(slip.position);
@@ -585,8 +585,8 @@ function makePlacement(ctx: CityContext, p: Placement, shared: MeshStandardMater
     card.name = 'cardboard-job-sign';
     card.position.set(0, feet, 1.55);
     asset.add(card);
-    label('Suche Job.', 0, feet + 1.1, 1.92, 0.67, 0.18, '#bba17b', '#342d26');
-    label('Erfahrung: Vertrauen.', 0, feet + 0.92, 1.92, 0.67, 0.15, '#bba17b', '#342d26');
+    label('Need a job.', 0, feet + 1.1, 1.92, 0.67, 0.18, '#bba17b', '#342d26');
+    label('Experience: trust.', 0, feet + 0.92, 1.92, 0.67, 0.15, '#bba17b', '#342d26');
   }
   if (p.asset === 'cards') {
     const glass = new Mesh(

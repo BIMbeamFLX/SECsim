@@ -90,13 +90,18 @@ const say = (speaker: string, text: string): LineBeat => ({ speaker, text });
 const stage = (text: string, screen?: Screen): LineBeat =>
   screen ? { speaker: null, text, screen } : { speaker: null, text };
 
-const CARD = 'MAPS · TUESDAY TALKS · THE ANNEX';
+/**
+ * The pitch plays on Monday after the welcome match (quest 'pitch', week 1, day 'monday'), so
+ * its card names no weekday (newcomer check 2). The W2 talk keeps its Tuesday card.
+ */
+const PITCH_CARD = 'MAPS · THE PITCH · THE ANNEX';
+const TALK_CARD = 'MAPS · TUESDAY TALKS · THE ANNEX';
 
-/** W1 Tuesday: the business pitch. */
+/** W1 Monday, after the welcome match: the business pitch. */
 const PITCH: TalkDef = {
   id: 'pitch',
   title: 'wepeace. One map.',
-  card: CARD,
+  card: PITCH_CARD,
   slides: [
     {
       screen: { title: 'wepeace. One map. For everyone. Forever.', sub: 'Pre-seed. Deck v47.', art: 'title' },
@@ -175,7 +180,8 @@ const PITCH: TalkDef = {
         say(M, 'Premium feature: the shortest route. Free users get the scenic route. Always.'),
         say('Franchovy', 'Your map says my kitchen is a car park. Your map has never eaten here.'),
         say(M, 'It was a car park in 2019. I have a source.'),
-        say('Franchovy', 'My source is a grill. Come Monday. Verify it.'),
+        // The pitch plays on Monday before any grill: no day, no barbecue as a false lead.
+        say('Franchovy', 'My source is a kitchen. Come eat. Verify it.'),
       ],
     },
     {
@@ -302,7 +308,7 @@ const PITCH: TalkDef = {
 const MONEY: TalkDef = {
   id: 'money',
   title: 'X MARKS THE MONEY',
-  card: CARD,
+  card: TALK_CARD,
   slides: [
     {
       screen: { title: 'X MARKS THE MONEY', sub: 'Maps and Money', art: 'tablet' },

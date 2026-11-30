@@ -135,7 +135,6 @@ export const LINES = {
     pickup: 'Hold X: pick up {node}',
     pickupHold: 'Picking up {node} ...',
     turn: 'R: turn {node} the right way up · Hold X: pick up',
-    card: 'Tab: survey card',
   },
   /** Words on the sign a working plant gets, by status. */
   signs: {

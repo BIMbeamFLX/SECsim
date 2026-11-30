@@ -269,6 +269,14 @@ describe('talk engine', () => {
     expect(screenOf(after).art).toBe('mesh');
   });
 
+  it('names no weekday on the pitch card: it plays on Monday (newcomer check 2)', () => {
+    const days = /MONDAY|TUESDAY|WEDNESDAY|THURSDAY|FRIDAY|SATURDAY|SUNDAY/i;
+    expect(TALKS.pitch.card).not.toMatch(days);
+    expect(TALKS.pitch.card).toBe('MAPS · THE PITCH · THE ANNEX');
+    // The W2 talk keeps its day.
+    expect(TALKS.money.card).toBe('MAPS · TUESDAY TALKS · THE ANNEX');
+  });
+
   it('lets LGTM answer the pitch card after 20 s', () => {
     let state = startTalk('pitch', 7);
     while (!openChoice(state)) state = reduceTalk(state, { type: 'next' });
@@ -436,5 +444,12 @@ describe('talk overlay helpers', () => {
       expect(markup).not.toMatch(/<image|href=/);
       expect(markup.length).toBeLessThan(4000);
     }
+  });
+});
+
+describe('the Monday pitch', () => {
+  it('sends nobody to a grill or another day: it plays before the first barbecue', () => {
+    const said = JSON.stringify(TALKS.pitch.slides);
+    expect(said).not.toMatch(/grill|Come Monday/i);
   });
 });

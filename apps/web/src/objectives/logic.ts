@@ -53,6 +53,12 @@ export interface ObjectiveDef {
   day?: string;
   /** After a reload the player starts in front of the flat's door (a Sunday evening goal). */
   resumeAtDoor?: boolean;
+  /**
+   * A goal the taxi takes the player to: on foot and further than beyondM from it, metres, no
+   * way on foot is drawn (the text names the call key, the same on foot, on the scooter and in
+   * the beat before). Nearer, or on the scooter, the goal guides as usual.
+   */
+  taxi?: { beyondM: number };
 }
 
 /** One step of a beat: a line, an action, or both, at a time from the start of the beat. */
@@ -304,6 +310,27 @@ export function parseStoredObjective(text: string | null, ids: readonly string[]
   if (text === null) return null;
   const id = text.trim();
   return ids.includes(id) ? id : null;
+}
+
+/** What older builds stored once the chain had ended; it resumes at the last objective. */
+export const STORED_DONE = 'done';
+
+/**
+ * The later of two stored objective ids in the order of `ids` (STORED_DONE is last); unknown
+ * ids and null are ignored, null if neither is known. The director resumes from it, so it
+ * never starts before its own last save.
+ */
+export function laterStored(
+  a: string | null,
+  b: string | null,
+  ids: readonly string[],
+): string | null {
+  const rank = (text: string | null): number => {
+    const id = text?.trim();
+    return id === STORED_DONE ? ids.length : id === undefined ? -1 : ids.indexOf(id);
+  };
+  if (rank(a) < 0 && rank(b) < 0) return null;
+  return rank(a) >= rank(b) ? (a?.trim() ?? null) : (b?.trim() ?? null);
 }
 
 /** What a guided story shot frames: a figure, or the flat's door with both flatmates. */

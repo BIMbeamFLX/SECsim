@@ -8,6 +8,7 @@ import { createLevada } from '../minigames/levada';
 import { createMissions } from '../missions/page';
 import type { InteriorEntrance } from '../interiors/doors';
 import type { MissionProgress } from '../missions/progress';
+import { type CheatsHost, cheatsSection, newGameRow } from '../quests/cheats-view';
 import './menu.css';
 import { readStored, writeStored } from '../collectibles/store';
 import { isQuality, type Quality } from '../config';
@@ -38,8 +39,8 @@ export type MenuAction =
   | { type: 'credits' };
 
 export const MENU_TABS: readonly { id: PhoneAppId; label: string }[] = [
-  { id: 'map', label: 'wepeace Map' },
-  { id: 'missions', label: 'Missions' },
+  { id: 'map', label: 'Map' },
+  { id: 'missions', label: 'Logbook' },
   { id: 'controls', label: 'Controls' },
   { id: 'games', label: 'Games' },
   { id: 'settings', label: 'Settings' },
@@ -125,7 +126,9 @@ export interface MenuSettings {
 /** How to build the menu. */
 export interface MenuOptions {
   progress: MissionProgress;
+  /** Start an outing in the world. The logbook offers none; the Cheats section does. */
   onOuting?: (kind: import('../missions/bayOutings').BayOuting) => void;
+  /** True if the world has the place with this location number (a Demo Day's venue). */
   hasVenue(nr: number): boolean;
   map: { page: HTMLElement; refresh(): void };
   /** Address of credits.json. */
@@ -137,6 +140,8 @@ export interface MenuOptions {
   onToggle?: (open: boolean) => void;
   /** Start a game's guided first run again (Games tab); a missing entry hides the button. */
   onGuide?: (id: HowtoId) => void;
+  /** The week a game opens in while it still waits for it, else null (quests/gates.ts). */
+  opensIn?: (id: HowtoId) => number | null;
 }
 
 /** The menu of the running game. */
@@ -196,7 +201,11 @@ function controlsPage(): HTMLElement {
  * Games page: every game with its how-to card to read again (a row opens it inline), the
  * switch for the cards and "Show all again". Reading a card here never marks it seen.
  */
-function gamesPage(container: HTMLElement, onGuide?: (id: HowtoId) => void): { page: HTMLElement; refresh: () => void } {
+function gamesPage(
+  container: HTMLElement,
+  onGuide?: (id: HowtoId) => void,
+  opensIn?: (id: HowtoId) => number | null,
+): { page: HTMLElement; refresh: () => void } {
   const page = el('div', 'menu-page');
   page.append(el('p', 'menu-row-note', HOWTO_UI.gamesLead));
   const list = el('div', 'games-list');
@@ -204,6 +213,15 @@ function gamesPage(container: HTMLElement, onGuide?: (id: HowtoId) => void): { p
     if (replay || howtoNeeded('levada')) openHowtoCard('levada', { container, reopen: replay });
   }));
   const stops = new Map<HTMLDetailsElement, () => void>();
+  /** The "Opens in week n" tags, redrawn whenever the tab opens. */
+  const waits = new Map<HowtoId, HTMLElement>();
+  const drawWaits = (): void => {
+    for (const [id, tag] of waits) {
+      const n = opensIn?.(id) ?? null;
+      tag.hidden = n === null;
+      tag.textContent = n === null ? '' : HOWTO_UI.opensIn.replace('{n}', String(n));
+    }
+  };
   for (const id of HOWTO_IDS) {
     if (id === 'levada') continue;
     const entry = HOWTO[id];
@@ -212,6 +230,12 @@ function gamesPage(container: HTMLElement, onGuide?: (id: HowtoId) => void): { p
     const summary = el('summary', '');
     summary.append(icon(entry.icon), el('span', 'games-name', entry.title));
     if (!entry.wired) summary.append(el('span', 'games-soon', HOWTO_UI.soon));
+    if (opensIn) {
+      const tag = el('span', 'games-soon');
+      tag.hidden = true;
+      waits.set(id, tag);
+      summary.append(tag);
+    }
     summary.append(el('span', 'games-where', entry.where));
     item.append(summary);
     item.addEventListener('toggle', () => {
@@ -223,7 +247,7 @@ function gamesPage(container: HTMLElement, onGuide?: (id: HowtoId) => void): { p
       const { element, stop } = howtoBody(id);
       item.append(element);
       stops.set(item, stop);
-      if (id === 'mesh' && onGuide) {
+      if (id === 'mesh' && onGuide && (opensIn?.(id) ?? null) === null) {
         const extra = el('div', 'games-extra');
         const again = button(HOWTO_UI.replay, 'ui-button', 'resume');
         again.addEventListener('click', () => onGuide(id));
@@ -252,6 +276,7 @@ function gamesPage(container: HTMLElement, onGuide?: (id: HowtoId) => void): { p
   return {
     page,
     refresh: () => {
+      drawWaits();
       cards.refresh();
       resetNote.textContent = HOWTO_UI.resetNote;
     },
@@ -324,7 +349,11 @@ function volumeSlider(
   return { control, refresh };
 }
 
-function settingsPage(settings: MenuSettings): { page: HTMLElement; refresh: () => void } {
+function settingsPage(
+  settings: MenuSettings,
+  quests: MissionProgress['quests'],
+  cheatsHost: CheatsHost,
+): { page: HTMLElement; refresh: () => void } {
   const page = el('div', 'menu-page');
   const refreshers: (() => void)[] = [];
   const { quality, setQuality, sfxMuted, setSfxMuted } = settings;
@@ -457,6 +486,10 @@ function settingsPage(settings: MenuSettings): { page: HTMLElement; refresh: () 
       stats.control,
     ),
   );
+  const newGame = newGameRow(quests);
+  const cheats = cheatsSection(quests, cheatsHost);
+  refreshers.push(newGame.refresh, cheats.refresh);
+  page.append(newGame.row, cheats.section);
   return { page, refresh: () => refreshers.forEach((refresh) => refresh()) };
 }
 
@@ -479,15 +512,30 @@ export function createMenu(container: HTMLElement, options: MenuOptions): Menu {
   tabs.setAttribute('aria-label', 'Phone apps');
   const body = el('div', 'menu-body');
 
-  const settings = settingsPage(options.settings);
-  const games = gamesPage(container, options.onGuide);
-  const missions = createMissions(options.progress, week => {
-    options.progress.track(week);
-    dispatch({ type: 'close' });
-  }, options.hasVenue, options.onOuting ? kind => {
-    dispatch({type:'close'});
-    options.onOuting?.(kind);
-  } : undefined, () => refreshPhone());
+  const games = gamesPage(container, options.onGuide, options.opensIn);
+  const missions = createMissions(options.progress, options.hasVenue, () => refreshPhone());
+  /** The Logbook app as the host of what a cheat opens: shown first, then the game or visit. */
+  const openMissions = (): void => dispatch({ type: 'show', tab: 'missions' });
+  const { onOuting } = options;
+  const settings = settingsPage(options.settings, options.progress.quests, {
+    play(week) {
+      openMissions();
+      missions.play(week - 1, true);
+    },
+    visit(week, outdoors) {
+      openMissions();
+      missions.visit(week - 1, outdoors);
+    },
+    cards() {
+      openMissions();
+      missions.cardTable();
+    },
+    outing: onOuting && ((kind) => {
+      dispatch({ type: 'close' });
+      onOuting(kind);
+    }),
+    changed: () => refreshPhone(),
+  });
   const credits = createCreditsBody(options.creditsUrl);
   const creditsPage = el('div', 'menu-page');
   const attribution = el('p', 'menu-attribution');

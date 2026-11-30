@@ -5,7 +5,7 @@
  * takes the paddle and wins it for you. Pure, no DOM.
  */
 import type { Line } from './commentary';
-import type { AiProfile } from './logic';
+import { type AiProfile, RULES } from './logic';
 
 /**
  * Pablo in the welcome match: between Chill and Cohort. Simulated to 3, win by 2 (400 matches
@@ -80,10 +80,19 @@ export function welcomePlan(losses: number): WelcomePlan {
   };
 }
 
+/** Rule line of the lobby card: the welcome rule while that match is pending. */
+export function lobbyRule(welcomePending: boolean): string {
+  return welcomePending
+    ? `Welcome match: first to ${WELCOME.pointsToWin}, win by ${RULES.winBy}. Win it and Pablo ` +
+        'hands over something for your tech stack.'
+    : `First to ${RULES.pointsToWin}, win by ${RULES.winBy}. Win once and Pablo hands over ` +
+        'something for your tech stack.';
+}
+
 /** Note on the result card of a welcome match. */
 export function welcomeNote(won: boolean, plan: WelcomePlan, lossesAfter: number): string {
   if (won && plan.lgtm) return 'LGTM won it. LGTM says it is yours. LGTM is often wrong.';
-  if (won) return 'Pablo: "You are in. Now eat." E at the grill, P for the taxi home.';
+  if (won) return `Pablo: "You are in. Mapsky has a pitch. Follow the arrow, E at Mapsky."`;
   if (lossesAfter >= WELCOME.lgtmAfter) return 'BrainOrb: "LGTM can do this." Space lets it try.';
   if (lossesAfter >= WELCOME.coffeeAfter) return 'Pablo switches to his coffee hand. Space.';
   return 'Space for the rematch. Pablo is already serving.';

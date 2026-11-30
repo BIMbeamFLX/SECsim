@@ -108,7 +108,7 @@ export function createBayOutings(
             writeStored('secsim.bank-photo.relay', 'retained');
             prompt =
               'Simulated signature and timestamp · SicherNet removed · 1 relay rejected · 3 retained · E to close';
-          } else prompt = 'Inhalt entfernt. Grund: ✨ · E to close';
+          } else prompt = 'Content removed. Reason: ✨ · E to close';
         };
       }
       return;

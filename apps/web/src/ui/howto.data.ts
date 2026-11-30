@@ -112,16 +112,16 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
   },
   pingpong: {
     title: 'Table tennis with Pablo',
-    where: 'The folding table at the Câmara de Lobos barbecue (later: the cowork courtyard)',
+    where: 'The table in the cowork courtyard',
     icon: 'spark',
-    goal: 'First match: first to 3, win by 2. Later matches go to 7. Mandatory, obviously.',
+    goal: 'First match: first to 3, win by 2. Mandatory, obviously.',
     steps: [
-      { keys: ['1', '2', '3'], text: 'Rematches only: pick how hard Pablo plays (chill, cohort, Demo Day).' },
-      { keys: ['Space'], text: 'Serve. Wait too long and you serve anyway.' },
+      { keys: ['Space'], text: 'Serve. The first serve waits for you. Later, wait too long and you serve anyway.' },
       {
         keys: ['A', 'D'],
         text: 'Move under the ball (or use the mouse). Hit it with the paddle edge to angle it away from him.',
       },
+      { keys: ['1', '2', '3'], text: 'Rematches go to 7. Pick how hard Pablo plays (chill, cohort, Demo Day).' },
     ],
     idea: 'The edge of the paddle sends the ball wide. Pablo hates wide.',
     diagram: { you: 'you', pablo: 'Pablo' },
@@ -273,6 +273,8 @@ export const HOWTO_UI = {
   reset: 'Show all again',
   resetDone: 'Done. Every card shows again.',
   soon: 'coming soon',
+  /** Under a game of the Games tab that waits for its week (quests/gates.ts). */
+  opensIn: 'Opens in week {n}',
   idea: 'The idea',
   controls: 'Keys',
   /** Under the steps, in the intro: the film waits. */
@@ -346,8 +348,9 @@ export const GUIDE_UI = {
   crateTarget: 'Antenna crate',
   roofTarget: 'Cowork roof',
   laneTarget: 'Street behind the cowork',
-  done: 'Tour done. The Bay channel box, top left, says what next. Tab: survey card.',
-  skipped: 'Tour skipped. The Bay channel box, top left, still says what next.',
+  /** After the tour the Bay channel box is quiet outside play; the survey card says what next. */
+  done: 'Tour done. Tab opens the survey card. It says what next.',
+  skipped: 'Tour skipped. Tab opens the survey card. It says what next.',
   /** The coach's note under the pickup step: what the sign says, in the HUD where it is readable. */
   signSays: 'The sign says: “{sign}”',
   /** Cards were turned off before the antenna game: a hint where the tour lives. */

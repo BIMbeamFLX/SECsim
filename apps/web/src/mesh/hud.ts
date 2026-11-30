@@ -106,6 +106,18 @@ export function nextStepText(c: NextContext): string {
   return fill(next.places, { places: placeCount(c.placesLeft) });
 }
 
+/** Which "Next:" lines the chip shows: all, only those of a move in play, or none. */
+export type NextShow = 'all' | 'play' | 'none';
+
+/**
+ * The next step under the chip. Under 'play' the lines that send the player to the game from
+ * elsewhere (the crate, the places still dark) stay silent: the goal chip names the one goal.
+ */
+export function chipNextText(c: NextContext, show: NextShow): string {
+  const inPlay = c.aiming || c.flipped || c.done || c.carrying || c.atCrate;
+  return show === 'none' || (show === 'play' && !inPlay) ? '' : nextStepText(c);
+}
+
 /** What the survey card shows. */
 export interface CardModel {
   holeId: keyof typeof LINES.hole;

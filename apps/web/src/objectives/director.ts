@@ -112,6 +112,8 @@ export interface StoryObjective {
   distanceM: number;
   x?: number;
   z?: number;
+  /** True while the taxi is the step (ObjectiveDef.taxi): the text names it, no way on foot. */
+  byTaxi?: boolean;
 }
 
 /** The running story. */
@@ -126,7 +128,11 @@ export interface StoryDirector {
   /** Show a hint line (e.g. the controls) for a few seconds. */
   hint(text: string, seconds?: number): void;
   say(speaker: string, text: string): void;
-  update(dt: number, player: StoryPlayer, cinematic: boolean): void;
+  /**
+   * One frame. `muted` (an outing runs) silences what guides, the leash line, its camera turn
+   * and "back on track"; unlike `cinematic` it leaves reach, beats and hints running.
+   */
+  update(dt: number, player: StoryPlayer, cinematic: boolean, muted?: boolean): void;
   /** Active objective with its distance, for the HUD; null if none. */
   objective(): StoryObjective | null;
   /**
@@ -158,6 +164,13 @@ export interface StoryDirector {
   scripted(): boolean;
   /** End an objective from outside, e.g. after a match; false if it is not active. */
   complete(id: string): boolean;
+  /** Start a later objective from outside (a cheat, a migrated week); false if refused. */
+  jump(id: string): boolean;
+  /**
+   * Call back each time an objective starts, right after its id is saved (one listener: the
+   * quest log). The listener must not move the story.
+   */
+  onStart(listener: (id: string) => void): void;
   state(): StoryState;
 }
 
@@ -209,6 +222,7 @@ export function createStoryDirector(
   const order = content.objectives.map((def) => def.id);
   let reachedIndex = -1;
   let day = '';
+  let started: ((id: string) => void) | null = null;
   const defs = new Map(content.objectives.map((def) => [def.id, def]));
 
   placeFlatmates();
@@ -258,6 +272,7 @@ export function createStoryDirector(
         beaconFor = null;
         ports.save(event.id);
         ports.suppressLabels(def?.target.kind === 'location' ? [def.target.nr] : []);
+        started?.(event.id);
       } else if (event.type === 'reach') {
         reachedIndex = Math.max(reachedIndex, order.indexOf(event.id));
         lostAt = null;
@@ -422,7 +437,7 @@ export function createStoryDirector(
       hintS = seconds;
     },
     say,
-    update(dt: number, at: StoryPlayer, cinematic: boolean): void {
+    update(dt: number, at: StoryPlayer, cinematic: boolean, muted = false): void {
       player.x = at.x;
       player.z = at.z;
       player.speed = at.speed;
@@ -464,7 +479,14 @@ export function createStoryDirector(
             }
           }
         }
-        updateGuard(dt, def, target, at);
+        if (muted) {
+          // The leash starts over from where the player stands once the mute ends.
+          guard = createGuardState();
+          lostAt = null;
+          turnTo = null;
+        } else {
+          updateGuard(dt, def, target, at);
+        }
         handle(chain.update(player, target));
       }
       if (chain.phase === 'beat') playBeat(dt);
@@ -474,8 +496,10 @@ export function createStoryDirector(
       if (chain.phase !== 'active' || !def) return null;
       const target = resolve(def.target);
       const distanceM = target ? Math.hypot(player.x - target.x, player.z - target.z) : NaN;
-      return { id: def.id, label: def.label, text: def.text, distanceM, x: target?.x,
-        z: target?.z };
+      // A goal the taxi drives to: on foot and far away the taxi is the step, no way on foot.
+      const taxi = def.taxi && !player.riding && distanceM > def.taxi.beyondM;
+      return { id: def.id, label: def.label, text: def.text, distanceM,
+        x: target?.x, z: target?.z, ...(taxi ? { byTaxi: true } : {}) };
     },
     upcoming(): StoryObjective | null {
       const next = chain.next === null ? undefined : defs.get(chain.next);
@@ -525,6 +549,29 @@ export function createStoryDirector(
       const events = chain.complete(id);
       handle(events);
       return events.length > 0;
+    },
+    jump(id: string): boolean {
+      const to = order.indexOf(id);
+      const from = chain.active ? order.indexOf(chain.active.id) : -1;
+      // Nothing jumps before the start, in a beat or backwards; an unknown id never starts.
+      if (to < 0 || !begun || chain.phase !== 'active' || to <= from) return false;
+      ports.beacon.hide();
+      // What the skipped steps would have set, as a resume sets it: the flatmates are home,
+      // nobody rides in the trailer, and it is the day of the last step that names one.
+      for (const mate of FLATMATES) ports.npcs.setHidden(mate, false);
+      if (id !== 'catch-key') toTable();
+      if (gigiInTrailer) {
+        gigiInTrailer = false;
+        ports.dropPassenger();
+        ports.npcs.setHidden('gigi', false);
+        ports.npcs.home('gigi');
+      }
+      for (const def of content.objectives.slice(0, to + 1)) day = def.day ?? day;
+      startAt(id);
+      return true;
+    },
+    onStart(listener: (id: string) => void): void {
+      started = listener;
     },
     state(): StoryState {
       return {

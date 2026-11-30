@@ -1,0 +1,27 @@
+/**
+ * Week gates, pure: a side game opens in its week of the quest log (gates.data.ts) or later. A
+ * save that already holds progress of the game keeps it open, so an update never takes away
+ * what a player has; only fresh progress waits for the week.
+ */
+import { GATE_WEEK } from './gates.data';
+
+/** A side game behind a week gate. */
+export type GatedGame = keyof typeof GATE_WEEK;
+
+/** True if the game is open in this week of the log, or for a save that already played it. */
+export function gameOpen(game: GatedGame, week: number, progress: boolean): boolean {
+  return progress || week >= GATE_WEEK[game];
+}
+
+/** The week a game opens in while it is still shut for this save, else null (Games tab). */
+export function opensInWeek(game: GatedGame, week: number, progress: boolean): number | null {
+  return gameOpen(game, week, progress) ? null : GATE_WEEK[game];
+}
+
+/**
+ * True while First Light is held: before the lock-in (free time comes first) and, without
+ * progress in the save, before its week. Held, it shows no card, chip, keys or Bay channel.
+ */
+export function firstLightHeld(lockinPassed: boolean, week: number, progress: boolean): boolean {
+  return !lockinPassed || !gameOpen('firstLight', week, progress);
+}

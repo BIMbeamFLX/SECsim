@@ -122,6 +122,17 @@
   white-space: nowrap;
 }
 
+/* The first serve waits for the player: the key hint steps forward until they touch a key. */
+.pp-root[data-phase='match'].pp-waiting .pp-hint {
+  padding: 4px 12px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 62%);
+  color: #ff983e;
+  font-size: 14px;
+  font-weight: 600;
+  opacity: 1;
+}
+
 .pp-button {
   padding: 6px 14px;
   border: 1px solid rgb(242 244 247 / 45%);
