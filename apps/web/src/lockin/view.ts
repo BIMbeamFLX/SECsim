@@ -493,7 +493,9 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
       `<span class="li-ticker">${show.ticker.map(esc).join(' · ')}</span>` +
       `<span class="li-zaptotal">Zaps: ${show.zaps}</span></div>` +
       `<div class="li-stage" data-colour="1">${stageSvg(screen)}</div>` +
-      `<div class="li-lines" ${LIVE}>${show.said.map(bubble).join('')}</div>` +
+      // On the result card the closing lines sit lower, so they leave its moral line readable.
+      `<div class="li-lines"${result ? ' data-result="1"' : ''} ${LIVE}>` +
+      `${show.said.map(bubble).join('')}</div>` +
       `<div class="li-bottom li-choices">${show.choices
         .map((label, i) =>
           button(

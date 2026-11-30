@@ -193,6 +193,12 @@
   pointer-events: none;
 }
 
+/* Result card: the closing lines start below the card, above the bottom buttons. */
+.li-lines[data-result] {
+  bottom: 64px;
+  gap: 5px;
+}
+
 .li-bubble,
 .li-caption {
   padding: 6px 12px;
