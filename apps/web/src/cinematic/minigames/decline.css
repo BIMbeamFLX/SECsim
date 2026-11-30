@@ -121,6 +121,7 @@
   border-radius: 50%;
   background: #f7931a;
   color: #141414;
+  --mk-ink: #141414;
   font: 700 calc(var(--dc-u) * 0.8) / 1 var(--ui-font, system-ui, sans-serif);
   transition: transform 0.12s ease-out;
 }
@@ -207,6 +208,7 @@
 .dc-accepted .dc-x {
   background: #b9b6af;
   color: #85827c;
+  --mk-ink: #85827c;
 }
 
 .dc-declined {
@@ -273,7 +275,7 @@
   position: absolute;
   z-index: 3;
   width: 3.4%;
-  aspect-ratio: 40 / 48;
+  aspect-ratio: 128 / 160;
   pointer-events: none;
 }
 
@@ -281,7 +283,8 @@
   display: none;
 }
 
-.dc-flower img {
+.dc-flower img,
+.dc-flower svg {
   object-fit: contain;
   width: 100%;
   height: 100%;

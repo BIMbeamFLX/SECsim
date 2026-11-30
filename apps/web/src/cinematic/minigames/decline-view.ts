@@ -5,8 +5,7 @@
  * every accepted card. Words from lines.ts; positions in percent of the panel.
  */
 import './decline.css';
-import clockUrl from '../art/office-clock.webp';
-import flowerUrl from '../art/hour-flower.webp';
+import { type Art2dKey, withArt2d } from '../../art2d';
 import type { SfxName } from '../engine/types';
 import { lineText } from '../script/text';
 import {
@@ -36,7 +35,14 @@ import {
   type Word,
   wordLayer,
 } from './draw';
+import { markEl, useMarkArt } from './marks';
 import type { GameView, MinigameDef, MinigameInput, ViewFrame } from './types';
+
+/** Painted art of DECLINE! below the asset base (art2d.ts); code draws until it loads. */
+export const DECLINE_ART = {
+  clock: 'intro-office-clock',
+  flower: 'intro-hour-flower',
+} as const satisfies Record<string, Art2dKey>;
 
 /** Line keys of the cards in the order they arrive. */
 const CARD_KEYS = [
@@ -57,8 +63,19 @@ const ROW_H = (SHEET.h - HEADER_H - 2) / DECLINE_CARDS;
 /** Desk strip at the bottom where flowers land. */
 const DESK_Y = 90;
 
-/** Clock face as SVG with the hands at a time. */
-export function clockFace(minutes: number): string {
+/** Radius of the clock's face inside its bezel (viewBox 100), as in the painted clock. */
+export const CLOCK_FACE_R = 39;
+
+/** An attribute value with its quotes and ampersands escaped. */
+function attr(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+}
+
+/**
+ * Clock face as SVG with the hands at a time. `faceUrl` is the painted face (blank, grey, no
+ * hands, no ticks); without it a plain grey face is drawn. Ticks and hands are always code.
+ */
+export function clockFace(minutes: number, faceUrl: string | null = null): string {
   const m = ((minutes % 720) + 720) % 720;
   const hour = (m / 720) * Math.PI * 2;
   const minute = ((m % 60) / 60) * Math.PI * 2;
@@ -70,20 +87,37 @@ export function clockFace(minutes: number): string {
     const a = (i / 12) * Math.PI * 2;
     const p = (r: number): string =>
       `${(50 + Math.sin(a) * r).toFixed(1)} ${(50 - Math.cos(a) * r).toFixed(1)}`;
-    return `<path d="M${p(37)}L${p(44)}" stroke="${INK}" stroke-width="3"/>`;
+    return `<path d="M${p(CLOCK_FACE_R - 8)}L${p(CLOCK_FACE_R - 2)}" stroke="${INK}" ` +
+      'stroke-width="3"/>';
   }).join('');
+  const face = faceUrl
+    ? `<image href="${attr(faceUrl)}" width="100" height="100" ` +
+      'preserveAspectRatio="xMidYMid meet"/>'
+    : `<circle cx="50" cy="50" r="45" fill="#6f6d69" stroke="${INK}" stroke-width="3"/>` +
+      `<circle cx="50" cy="50" r="${CLOCK_FACE_R}" fill="#d4d2ce" stroke="${INK}" ` +
+      'stroke-width="1.5"/>';
   return (
-    // The painted clock is cream and bronze: grey it like the office (orange is the only colour).
-    `<svg viewBox="0 0 100 100" aria-hidden="true"><image href="${clockUrl}" width="100" ` +
-    'height="100" style="filter: grayscale(1)"/>' +
-    `${ticks}${hand(hour, 24, 6)}` +
-    `${hand(minute, 36, 4)}<circle cx="50" cy="50" r="4" fill="${INK}"/></svg>`
+    `<svg viewBox="0 0 100 100" aria-hidden="true">${face}${ticks}${hand(hour, 24, 6)}` +
+    `${hand(minute, CLOCK_FACE_R - 5, 4)}<circle cx="50" cy="50" r="4" fill="${INK}"/></svg>`
   );
 }
 
-/** An hour flower: orange petals on a grey stem, the only colour in the grey office. */
-export function flowerArt(): string {
-  return `<img src="${flowerUrl}" alt="">`;
+/**
+ * An hour flower: orange petals on a grey stem, the only colour in the grey office. `url` is
+ * the painted flower; without it a small code flower is drawn.
+ */
+export function flowerArt(url: string | null = null): string {
+  if (url) return `<img src="${attr(url)}" alt="">`;
+  const petals = Array.from({ length: 6 }, (_, i) =>
+    `<ellipse cx="64" cy="36" rx="12" ry="22" fill="#f7931a" stroke="${INK}" stroke-width="3" ` +
+    `transform="rotate(${i * 60} 64 58)"/>`).join('');
+  return (
+    '<svg viewBox="0 0 128 160" aria-hidden="true">' +
+    `<path d="M64 80q-6 40 4 74" fill="none" stroke="#5f5d59" stroke-width="6"/>` +
+    `<path d="M68 128q22-20 38-10q-18 16-38 10z" fill="#8f8d88" stroke="${INK}" ` +
+    'stroke-width="3"/>' +
+    `${petals}<circle cx="64" cy="58" r="10" fill="#3a2a20"/></svg>`
+  );
 }
 
 /** Clock time of a slot as h:mm (the bank's half hours run 31 minutes). */
@@ -126,7 +160,8 @@ export function createDeclineView(
     if (key === 'mg1.card.5') el('span', 'dc-fine', text, lineText('mg1.card.5.fine'));
     const accept = el('span', 'dc-accept', card, lineText('mg1.accept'));
     target(accept, `accept:${i}`, send);
-    const cross = el('span', 'dc-x', card, '✕');
+    const cross = el('span', 'dc-x', card);
+    markEl(cross, 'cross');
     target(cross, `x:${i}`, send, i === LUNCH_CARD);
     const stamp = el('span', 'dc-stamp', card, lineText('mg1.sfx.accept'));
     const mandatory =
@@ -134,7 +169,9 @@ export function createDeclineView(
     row.hidden = true;
     return { row, card, accept, cross, stamp, mandatory };
   });
-  const clock = art('dc-clock', root, clockFace(DECLINE_START_MIN));
+  let clockUrl: string | null = null;
+  let lastMinutes = Math.round(DECLINE_START_MIN);
+  const clock = art('dc-clock', root, clockFace(lastMinutes));
   const desk = el('div', 'dc-desk', root);
   el('div', 'dc-desk-edge', desk);
   const flowers = Array.from({ length: DECLINE_CARDS }, () => {
@@ -143,7 +180,15 @@ export function createDeclineView(
     return node;
   });
   const words = wordLayer(root);
-  let lastMinutes = -1;
+  // The painted clock and flower replace the code drawings once they have loaded.
+  void withArt2d(DECLINE_ART.clock, (url) => {
+    clockUrl = url;
+    clock.innerHTML = clockFace(lastMinutes, url);
+  });
+  void withArt2d(DECLINE_ART.flower, (url) => {
+    for (const node of flowers) node.innerHTML = flowerArt(url);
+  });
+  useMarkArt([root]);
 
   return {
     element(panelId: string): HTMLElement | null {
@@ -205,7 +250,7 @@ export function createDeclineView(
       const shown = Math.round(minutes);
       if (shown !== lastMinutes) {
         lastMinutes = shown;
-        clock.innerHTML = clockFace(minutes);
+        clock.innerHTML = clockFace(minutes, clockUrl);
       }
       const list: Word[] = [];
       if (!result && role === 'play') {
