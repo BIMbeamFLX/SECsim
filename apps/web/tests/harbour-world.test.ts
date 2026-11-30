@@ -8,6 +8,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Scene } from 'three';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { CONFIG } from '../src/config';
 import { createPhysicsWorld, initRapier, type PhysicsWorld } from '../src/physics/world';
 import { createPlaceholderAvatar } from '../src/player/avatar';
 import { createPlayerController } from '../src/player/controller';
@@ -178,22 +179,43 @@ describe.skipIf(!hasWorld)('harbour of the baked world', () => {
     expect(isWalkable(grid, quay.x, quay.z)).toBe(true);
     expect(isWalkable(grid, sea.x, sea.z)).toBe(false);
     expect(index.contains(sea.x, sea.z)).toBe(true);
+    // Low rubble counts as sea: the figure stops on dry stone, not waist-deep in the water.
+    const dry = grid.seaLevel + CONFIG.shore.rubbleMinHeightM - 0.05;
     const player = createPlayerController(physics, grid, 462, 1310, undefined, index);
     for (let i = 0; i < 60 * 14; i += 1) {
       player.update(1 / 60, { x: 1, z: 0, sprint: true });
       physics.step(1 / 60);
-      expect(player.state.y).toBeGreaterThan(grid.seaLevel);
+      expect(player.state.y).toBeGreaterThan(dry);
     }
     expect(player.state.x).toBeGreaterThan(quay.x);
     expect(player.state.x).toBeLessThan(sea.x - 2);
     expect(player.teleport(sea.x, sea.z)).toBe(true);
     expect(Math.hypot(player.state.x - sea.x, player.state.z - sea.z)).toBeGreaterThan(2);
-    expect(player.state.y).toBeGreaterThan(grid.seaLevel);
+    expect(player.state.y).toBeGreaterThan(dry);
     expect(player.teleport(quay.x, quay.z)).toBe(true);
     expect(player.state.x).toBeCloseTo(quay.x, 6);
     expect(player.state.z).toBeCloseTo(quay.z, 6);
     expect(player.state.y).toBeGreaterThan(2);
     player.dispose();
+  });
+
+  it('keeps a walker on dry rubble beside Zarco’s Drift and at the Lido sea wall', () => {
+    // Both walks used to end 0.14 to 0.24 m above the sea, standing waist-deep on screen.
+    const dry = grid.seaLevel + CONFIG.shore.rubbleMinHeightM - 0.05;
+    for (const [x, z, tx, tz] of [
+      [477.8, 1301.9, 470, 1360],
+      [-1640, 2380, -1620, 2410],
+      [-1640, 2380, -1600, 2420],
+    ]) {
+      const player = createPlayerController(physics, grid, x, z, undefined, index);
+      const length = Math.hypot(tx - x, tz - z);
+      for (let i = 0; i < 60 * 9; i += 1) {
+        player.update(1 / 60, { x: (tx - x) / length, z: (tz - z) / length, sprint: true });
+        physics.step(1 / 60);
+        expect(player.state.y, `walk from ${x}, ${z}`).toBeGreaterThan(dry);
+      }
+      player.dispose();
+    }
   });
 
   it('stops a scooter at the waterline off the east end of the harbour quay', async () => {

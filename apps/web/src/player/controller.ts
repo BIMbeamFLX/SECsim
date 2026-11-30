@@ -87,7 +87,7 @@ export function createPlayerController(
    * Whether the pier structure at (px, pz) lies under the water. The outline of a rubble mound
    * is out in the sea and its slope dips below the surface on the way there (the strip along
    * the south-east side of the Funchal harbour quay), so that part is sea, like low ground
-   * (CONFIG.shore.minLandHeightM): the shore lock stops the figure at the waterline.
+   * (CONFIG.shore.rubbleMinHeightM): the shore lock stops the figure before it wades in.
    * Only rubble: on the very outline of a pontoon or jetty the ray down misses the collider,
    * and that edge is still pier.
    */
@@ -95,7 +95,7 @@ export function createPlayerController(
     const kind = piers?.planAt(px, pz)?.kind;
     return (
       (kind === 'breakwater' || kind === 'groyne') &&
-      physics.groundBelow(px, pz, yHint) < grid.seaLevel + CONFIG.shore.minLandHeightM
+      physics.groundBelow(px, pz, yHint) < grid.seaLevel + CONFIG.shore.rubbleMinHeightM
     );
   };
   /** Piers, pontoons and bridge decks that carry the figure over water, seen from its feet. */

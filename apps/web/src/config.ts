@@ -87,6 +87,11 @@ export const CONFIG = {
   shore: {
     /** Ground below this height above sea level counts as water, metres. */
     minLandHeightM: 0.1,
+    /**
+     * Rubble of a breakwater or groyne lower than this above sea level counts as water,
+     * metres: below it the figure would stand waist-deep in the drawn sea.
+     */
+    rubbleMinHeightM: 0.5,
     /** Walkable margin to the edge of the world, metres. */
     worldEdgeMarginM: 4,
   },
