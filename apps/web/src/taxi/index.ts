@@ -193,7 +193,7 @@ export function createTaxi(options: TaxiOptions): Taxi {
     signs.push({ ...sign, y: options.heightAt(sign.x, sign.z), yaw: heading + Math.PI / 2 });
     ranks.push(sign);
   }
-  const parkedMesh = createParkedTaxis(geometry, material, parked);
+  const parkedMesh = createParkedTaxis(geometry, material, parked, options.heightAt);
   const rankSigns = createRankSigns(signs);
   const rideTaxi = createRideTaxi(geometry, material);
   options.scene.add(parkedMesh, rankSigns.object, rideTaxi);

@@ -13,7 +13,8 @@ import {
   taxiDestinations,
   visit,
 } from '../src/taxi/logic';
-import { createTaxiGeometry, TAXI_SIZE } from '../src/taxi/model';
+import { Vector3 } from 'three';
+import { createTaxiGeometry, parkedTaxiMatrix, TAXI_SIZE } from '../src/taxi/model';
 
 const FLAT: TaxiPlace = { nr: 3, name: 'Flat', x: 0, z: 890 };
 const COWORK: TaxiPlace = { nr: 2, name: 'Coworking', x: 174, z: 733 };
@@ -258,5 +259,23 @@ describe('taxi picker keys', () => {
     expect(pickerKeys(0)).toBe('');
     expect(TAXI_UI.keys).toContain('{keys}');
     expect(TAXI_UI.keys.replace('{keys}', pickerKeys(1))).toBe('1 · pick   Esc · cancel');
+  });
+});
+
+describe('parked rank taxi', () => {
+  it('sits on a sloping street with every wheel on the paving', () => {
+    // A street climbing 12 % along x and 4 % along z; the rank taxi parks heading along x.
+    const heightAt = (x: number, z: number): number => 36 + 0.12 * x + 0.04 * z;
+    const pose = { x: 10, y: heightAt(10, 5), z: 5, heading: Math.PI / 2 };
+    const matrix = parkedTaxiMatrix(pose, heightAt);
+    const halfL = TAXI_SIZE.lengthM * 0.35;
+    const halfW = TAXI_SIZE.widthM * 0.4;
+    for (const [side, along] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
+      const wheel = new Vector3(side * halfW, 0, along * halfL).applyMatrix4(matrix);
+      expect(Math.abs(wheel.y - heightAt(wheel.x, wheel.z))).toBeLessThan(0.03);
+    }
+    // Without a sampler it stays level, as before.
+    const level = new Vector3(0, 0, halfL).applyMatrix4(parkedTaxiMatrix(pose));
+    expect(level.y).toBeCloseTo(pose.y, 6);
   });
 });

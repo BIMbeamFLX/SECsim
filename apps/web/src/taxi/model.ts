@@ -20,6 +20,7 @@ import {
   MeshStandardMaterial,
   PlaneGeometry,
   SRGBColorSpace,
+  Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TAXI_COLORS, TAXI_UI } from './data';
@@ -146,19 +147,47 @@ export function createTaxiMaterial(): MeshStandardMaterial {
 }
 
 /** A parked row of taxis: one instanced draw call. */
+/** Where a taxi stands: the ground point between its wheels and its heading. */
+export interface ParkedTaxiPose {
+  x: number;
+  y: number;
+  z: number;
+  heading: number;
+}
+
+/**
+ * Pose tangent to the ground under the four wheels, like parked traffic: on a sloping street
+ * a level car would sink one end into the paving.
+ */
+export function parkedTaxiMatrix(
+  pose: ParkedTaxiPose,
+  heightAt?: (x: number, z: number) => number,
+): Matrix4 {
+  const sin = Math.sin(pose.heading);
+  const cos = Math.cos(pose.heading);
+  const grade = (dx: number, dz: number, radius: number): number =>
+    heightAt
+      ? (heightAt(pose.x + dx * radius, pose.z + dz * radius) -
+          heightAt(pose.x - dx * radius, pose.z - dz * radius)) /
+        (2 * radius)
+      : 0;
+  const forward = new Vector3(sin, grade(sin, cos, TAXI_SIZE.lengthM * 0.35), cos).normalize();
+  const right = new Vector3(cos, grade(cos, -sin, TAXI_SIZE.widthM * 0.4), -sin);
+  const up = new Vector3().crossVectors(forward, right).normalize();
+  right.crossVectors(up, forward);
+  return new Matrix4().makeBasis(right, up, forward).setPosition(pose.x, pose.y, pose.z);
+}
+
 export function createParkedTaxis(
   geometry: BufferGeometry,
   material: MeshStandardMaterial,
-  poses: readonly { x: number; y: number; z: number; heading: number }[],
+  poses: readonly ParkedTaxiPose[],
+  heightAt?: (x: number, z: number) => number,
 ): InstancedMesh {
   const mesh = new InstancedMesh(geometry, material, Math.max(poses.length, 1));
   mesh.name = 'taxi:parked';
   mesh.count = poses.length;
-  const m = new Matrix4();
-  poses.forEach((pose, i) => {
-    m.makeRotationY(pose.heading).setPosition(pose.x, pose.y, pose.z);
-    mesh.setMatrixAt(i, m);
-  });
+  poses.forEach((pose, i) => mesh.setMatrixAt(i, parkedTaxiMatrix(pose, heightAt)));
   mesh.instanceMatrix.needsUpdate = true;
   mesh.computeBoundingSphere();
   mesh.castShadow = true;
