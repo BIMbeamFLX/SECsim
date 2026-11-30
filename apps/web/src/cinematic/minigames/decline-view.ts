@@ -73,13 +73,15 @@ export function clockFace(minutes: number): string {
     return `<path d="M${p(37)}L${p(44)}" stroke="${INK}" stroke-width="3"/>`;
   }).join('');
   return (
-    `<svg viewBox="0 0 100 100" aria-hidden="true"><image href="${clockUrl}" width="100" height="100"/>` +
+    // The painted clock is cream and bronze: grey it like the office (orange is the only colour).
+    `<svg viewBox="0 0 100 100" aria-hidden="true"><image href="${clockUrl}" width="100" ` +
+    'height="100" style="filter: grayscale(1)"/>' +
     `${ticks}${hand(hour, 24, 6)}` +
     `${hand(minute, 36, 4)}<circle cx="50" cy="50" r="4" fill="${INK}"/></svg>`
   );
 }
 
-/** An orange hour flower with a short stem, as SVG. */
+/** An hour flower: orange petals on a grey stem, the only colour in the grey office. */
 export function flowerArt(): string {
   return `<img src="${flowerUrl}" alt="">`;
 }
