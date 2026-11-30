@@ -4,6 +4,7 @@
  * Styles: src/missions/missions.css (.logbook-*).
  */
 import type { ChainRow, LogbookModel, LogRow, WeekRow } from './logbook';
+import { crestUrl } from './logbook-art';
 import { LOGBOOK } from './logbook.data';
 import type { How } from './types';
 
@@ -63,12 +64,25 @@ function logRow(row: LogRow): HTMLElement {
   return item;
 }
 
+/** The crest of a week once its picture has loaded; it only decorates the row's name. */
+function crest(week: number): HTMLElement[] {
+  const url = crestUrl(week);
+  if (!url) return [];
+  const image = el('img', 'logbook-crest');
+  image.src = url;
+  image.alt = '';
+  image.width = image.height = 24;
+  return [image];
+}
+
 /** One of the six weeks. */
 function weekRow(row: WeekRow): HTMLElement {
   const item = el('li', 'logbook-row');
   item.dataset.week = String(row.week);
   item.dataset.done = String(row.done);
-  item.append(head(row.line, ...(row.parrot ? [parrot()] : [])));
+  const line = head(row.line, ...(row.parrot ? [parrot()] : []));
+  line.prepend(...crest(row.week));
+  item.append(line);
   if (row.side !== null) item.append(el('p', 'logbook-note', row.side));
   return item;
 }

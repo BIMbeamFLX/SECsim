@@ -10,6 +10,7 @@ import { MISSIONS } from './rules';
 import { venueWeek } from '../quests/log';
 import { logbookModel } from '../quests/logbook';
 import { LOGBOOK } from '../quests/logbook.data';
+import { useLogbookArt } from '../quests/logbook-art';
 import { renderLogbook } from '../quests/logbook-view';
 import type { Week } from '../world/expeditions/types';
 import type { InteriorEntrance } from '../interiors/doors';
@@ -145,6 +146,10 @@ export function createMissions(
     });
   }
   list();
+  // A crest that arrives while the logbook shows is drawn at once; games and rooms stay put.
+  useLogbookArt(page, () => {
+    if (page.firstElementChild?.classList.contains('logbook-title')) list();
+  });
   return {
     page,
     /** A door in the world: open the rooms of the current week; `exit` closes the phone. */

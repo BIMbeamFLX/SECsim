@@ -117,6 +117,37 @@
   transform: rotate(-2deg);
 }
 .logbook-stamp[data-stamp="heard"] { color: var(--ui-copper); }
+/* The inked rubber-stamp frame (ui-stamp art, 640x200) at its own aspect, masked in the stamp's
+   colour; the word stays text (quests/logbook-art.ts). */
+.logbook-stamp-art .logbook-stamp {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 5.6em;
+  aspect-ratio: 640 / 200;
+  padding: 0 .75em;
+  border: 0;
+  line-height: 1;
+}
+.logbook-stamp-art .logbook-stamp::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: currentcolor;
+  -webkit-mask: var(--logbook-stamp-art) center / 100% 100% no-repeat;
+  mask: var(--logbook-stamp-art) center / 100% 100% no-repeat;
+  pointer-events: none;
+}
+/* The week's crest before its name (quests/logbook-art.ts); weeks still ahead stay dim. */
+.logbook-crest {
+  flex: none;
+  align-self: center;
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+.logbook-row[data-done="false"] .logbook-crest { opacity: .55; }
 .logbook-row[data-status="now"] {
   border-inline-start: 3px solid var(--ui-orange);
   background: var(--ui-orange-soft);
