@@ -289,6 +289,13 @@
   opacity: 0.6;
 }
 
+.li-icon {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+
 .li-sub {
   color: #6b4b00;
   font-size: 10px;

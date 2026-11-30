@@ -4,11 +4,11 @@
  * only. Hotspots carry data-hot; view.ts adds the state (lamps, notes, rope, icons).
  */
 import type { HotspotId, Wall } from './engine';
+import { FIGURE_ART, pictureUrl } from './pictures';
 import { ICONS } from './rooms/w1';
 
 import brainorbSprite from './sprites/brainorb.webp';
 import bitblitboiSprite from './sprites/bitblitboi.webp';
-import shadrachSprite from './sprites/shadrach.webp';
 import franchovySprite from './sprites/franchovy.webp';
 
 /** Ink colour of every outline. */
@@ -149,9 +149,35 @@ function sensorMushrooms(x: number, y: number): string {
     .join('');
 }
 
-/** Shadrach: a lion with a big mane, old scars, a black maritime coat with teal accents. */
-function shadrachFigure(x: number, y: number): string {
-  return `<image href="${shadrachSprite}" x="${x - 108}" y="${y - 216}" width="216" height="356"/>`;
+/** Shadrach's box: the 400 x 660 picture at 0.6, his boots 4 % above its bottom edge. */
+export const SHADRACH_BOX = { width: 240, height: 396, feet: 380 } as const;
+
+/**
+ * Shadrach: a lion with a big mane, one glowing teal eye, a black maritime coat with teal
+ * accents, standing on the floor with his feet at (x, feet). Code shapes until his picture loads.
+ */
+export function shadrachFigure(x: number, feet: number): string {
+  const shadow = `<ellipse cx="${x}" cy="${feet}" rx="74" ry="12" fill="#000" opacity=".25"/>`;
+  const url = pictureUrl(FIGURE_ART.shadrach);
+  if (url) {
+    const { width, height, feet: sole } = SHADRACH_BOX;
+    return (
+      shadow +
+      `<image href="${url}" x="${x - width / 2}" y="${feet - sole}" width="${width}" ` +
+      `height="${height}" preserveAspectRatio="xMidYMax meet"/>`
+    );
+  }
+  const f = feet;
+  return (
+    shadow +
+    `<path d="M${x - 34} ${f}v-150h26v150zM${x + 8} ${f}v-150h26v150z" fill="#4a3424" ${STROKE}/>` +
+    `<path d="M${x - 72} ${f - 40}l16-210q56-26 112 0l16 210z" fill="#1d1d22" ${STROKE}/>` +
+    `<path d="M${x} ${f - 248}v200" stroke="#1f9e9a" stroke-width="6"/>` +
+    `<circle cx="${x}" cy="${f - 300}" r="62" fill="#b8732e" ${STROKE}/>` +
+    `<circle cx="${x}" cy="${f - 292}" r="36" fill="#d9a35a" ${STROKE}/>` +
+    `<circle cx="${x + 13}" cy="${f - 300}" r="5" fill="#2fe0d0"/>` +
+    `<circle cx="${x - 13}" cy="${f - 300}" r="4" fill="${INK}"/>`
+  );
 }
 
 /** Franchovy, the SEC chef, behind the grill in the courtyard: fox, tricorn with emerald trim. */
@@ -369,8 +395,32 @@ function south(m: WallModel): string {
         )
         .join(''),
   );
-  const shadrach = hot('shadrach', 'Shadrach', shadrachFigure(1430, 500));
+  const shadrach = hot('shadrach', 'Shadrach', shadrachFigure(1430, 715));
   return shell() + glass + nodeBit + nodeShadrach + cat + keywall + shadrach;
+}
+
+/** The gentleman's box: the 320 x 640 picture at 0.5; his own desk edge ends 7 % above it. */
+export const GENTLEMAN_BOX = { width: 160, height: 320, desk: 299 } as const;
+
+/**
+ * The grey gentleman of the Time-Savings Bank behind his desk, the bottom of his desk edge at
+ * (x, desk). Grey shapes until his picture loads; the li-grey grade keeps both grey.
+ */
+export function greyGentleman(x: number, desk: number): string {
+  const url = pictureUrl(FIGURE_ART.gentleman);
+  if (url) {
+    const { width, height, desk: edge } = GENTLEMAN_BOX;
+    return (
+      `<image href="${url}" x="${x - width / 2}" y="${desk - edge}" width="${width}" ` +
+      `height="${height}" preserveAspectRatio="xMidYMax meet"/>`
+    );
+  }
+  const top = desk - 10;
+  return (
+    `<circle cx="${x}" cy="${top - 200}" r="40" fill="#9c9c9c" ${STROKE}/>` +
+    `<path d="M${x - 50} ${top - 240}h100l-10-30h-80z" fill="#6b6b6b" ${STROKE}/>` +
+    `<path d="M${x - 60} ${top}q60-170 120 0" fill="#7d7d7d" ${STROKE}/>`
+  );
 }
 
 function west(m: WallModel): string {
@@ -401,11 +451,8 @@ function west(m: WallModel): string {
       `<rect x="845" y="470" width="90" height="40" fill="#2b2f36" ${STROKE}/>`,
   );
   // The grey desk of the Time-Savings Bank: stays grey until the end (no grade).
-  const desk =
-    `<rect x="1010" y="500" width="560" height="200" fill="#8c8c8c" ${STROKE}/>` +
-    `<circle cx="1500" cy="300" r="40" fill="#9c9c9c" ${STROKE}/>` +
-    `<path d="M1450 260h100l-10-30h-80z" fill="#6b6b6b" ${STROKE}/>` +
-    `<path d="M1440 500q60-170 120 0" fill="#7d7d7d" ${STROKE}/>`;
+  const desk = `<rect x="1010" y="500" width="560" height="200" fill="#8c8c8c" ${STROKE}/>` +
+    greyGentleman(1500, 510);
   const printer = hot(
     'printer',
     'Money printer',
