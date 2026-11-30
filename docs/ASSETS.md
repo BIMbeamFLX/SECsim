@@ -594,6 +594,22 @@ the faces, tore the hair and let skin poke through the clothes: the tool keeps f
 glasses and hands, cuts skin a garment hides, sinks the scalp under the hair and simplifies skin,
 clothes and hair each on their own. Install with `tools.assets.own`.
 
+### Raster insets, sprites and the pitch recording (2026-11-30)
+
+Committed in `71543d7` and `764b708` (graphics stream). The commits record no source, tool or
+licence; those columns stay open until the author fills them. Not yet in Menu > Credits.
+
+| File below `apps/web/src/` | Shows | Source, tool, licence |
+| --- | --- | --- |
+| `cinematic/art/sacred-stone.webp` | the seal stone with "600 000 000 000" (photo); the URL and the stamp face are drawn over it in `stone.ts` | open ("original 600.wtf stone" per the code comment) |
+| `cinematic/art/bank-brochure.webp`, `cabin-tray.webp`, `ink-pad.webp`, `keyring.webp` | intro props | open |
+| `cinematic/art/office-clock.webp` | the DECLINE! clock, greyed in `decline-view.ts` | open |
+| `cinematic/art/hour-flower.webp` | the DECLINE! hour flower; stem and leaf greyed on 2026-11-30 | open |
+| `cinematic/art/window-speakers.webp` | the approach window inset (s12, s15) | open |
+| `lockin/sprites/{bitblitboi,brainorb,franchovy,shadrach}.webp` | annex characters of the lock-in | open; roster figures (opt-in by registration) |
+| `minigames/pingpong/courtyard.webp` | Pablo's courtyard behind the table | open |
+| `talks/wepeace-pitch.ogg` | Mapsky's 30 s pitch, Opus mono 48 kHz | Piper TTS: `ru_RU-denis-medium` (Mapsky; dataset CC0 per its model card) and `en_GB-alan-medium` (Gigi; model card says "See URL", dataset `mimic3-voices` `apope_low`, licence not checked); script not in the repo |
+
 ## Asset round 1 (2026-11-22)
 
 Six groups of built models in `apps/web/public/assets/models/<group>/<set>/` (git-ignored,
