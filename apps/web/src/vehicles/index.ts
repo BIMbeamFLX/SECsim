@@ -269,14 +269,14 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
   const groundAt = (x: number, z: number, yHint?: number): number =>
     physics.groundBelow(x, z, yHint, { reachM: SCOOTER.collision.stepUpM, stairs: false });
   /**
-   * Land, or a deck or pier over the water: the highest one, or the one below yHint. Rubble
-   * under the water is sea, as for the figure on foot (CONFIG.shore.minLandHeightM).
+   * Land, or a deck or pier over the water: the highest one, or the one below yHint. Low
+   * rubble is sea, as for the figure on foot (CONFIG.shore.rubbleMinHeightM).
    */
   const canStand = (x: number, z: number, yHint?: number): boolean =>
     isWalkable(grid, x, z) ||
     (isInside(grid, x, z, CONFIG.shore.worldEdgeMarginM) &&
       physics.onStructure(x, z, yHint, { reachM: SCOOTER.collision.stepUpM, stairs: false }) &&
-      groundAt(x, z, yHint) >= grid.seaLevel + CONFIG.shore.minLandHeightM);
+      groundAt(x, z, yHint) >= grid.seaLevel + CONFIG.shore.rubbleMinHeightM);
   const env: ScooterEnv = {
     heightAt: groundAt,
     isWalkable: canStand,

@@ -88,6 +88,11 @@ export const SCOOTER = {
      * and the climb of one long time step, below the parapet of a bridge.
      */
     stepUpM: 0.85,
+    /**
+     * Deepest a wheel may drop in one step on top of the grade of the ground it rolls over,
+     * metres: down a kerb, never off a quay wall into the strip of sea below it.
+     */
+    stepDownM: 0.6,
     /** Largest gap between the scooter and the ground below it that counts as contact, metres. */
     groundContactM: 0.1,
   },

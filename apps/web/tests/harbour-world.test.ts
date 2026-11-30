@@ -256,6 +256,53 @@ describe.skipIf(!hasWorld)('harbour of the baked world', () => {
     vi.restoreAllMocks();
   });
 
+  it('keeps a scooter on the quay cap where it meets the sea', async () => {
+    // Off the cap (2.2 m) the strip at the foot of the wall is 0.2 to 0.44 m high and counts
+    // as land: the scooter used to drop onto it and stand in the drawn sea.
+    vi.stubGlobal('document', {
+      createElement: () => ({ width: 0, height: 0, getContext: () => null }),
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const camera = { yaw: 0, bias: { distanceM: 0, targetHeightM: 0, pitchRad: 0, fovDeg: 0 } };
+    for (const [x, z, heading] of [
+      [420, 1205, 0],
+      [380, 1215, 0],
+      [520, 1260, Math.PI / 2],
+      [470, 1300, 0],
+    ]) {
+      const player = createPlayerController(physics, grid, x, z, undefined, index);
+      const vehicles = await createVehicles({
+        scene: new Scene(),
+        physics,
+        grid,
+        roads: [],
+        locations: [],
+        player,
+        avatar: createPlaceholderAvatar(),
+        isBlocked: () => false,
+        modelUrl: 'missing:/scooter.glb',
+        spawn: { x, z },
+        rng: createRng('quay-edge'),
+      });
+      expect(vehicles.debug.mount()).toBe(true);
+      expect(vehicles.debug.teleportTo(x, z, heading)).toBe(true);
+      vehicles.debug.drive({ throttle: 1, steer: 0, boost: false });
+      for (let i = 0; i < 60 * 8; i += 1) {
+        vehicles.drive(1 / 60, { throttle: 0, steer: 0, boost: false });
+        physics.step(1 / 60);
+        vehicles.update(1 / 60, camera, false);
+        const y = vehicles.debug.getState().y;
+        expect(y, `ride from ${x}, ${z}`).toBeGreaterThan(
+          grid.seaLevel + CONFIG.shore.rubbleMinHeightM - 0.05,
+        );
+      }
+      vehicles.dispose();
+      player.dispose();
+    }
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  }, 60000);
+
   it('places a figure on the quay cap, never inside the wall', () => {
     const caps = planQuayCaps(quaySiteOf(plans, grid));
     let checked = 0;
