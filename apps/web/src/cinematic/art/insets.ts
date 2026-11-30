@@ -6,9 +6,15 @@
  * (s23), the note on the scooter seat (s24) and the doors that tear the page (s21). Words come from lines.ts as live DOM text.
  */
 import './insets.css';
+import { type Art2dKey, cssUrl, withArt2d } from '../../art2d';
 import { SENDER_SEED, sealGlyph, sealSvg } from '../engine/glyph';
 import { lineText } from '../script/text';
 import { loadStoneArt, stoneSvg } from './stone';
+
+/** Painted art of the insets below the asset base (art2d.ts); CSS and code draw until it loads. */
+export const INSET_ART = {
+  brochure: 'intro-bank-brochure',
+} as const satisfies Record<string, Art2dKey>;
 
 const INK = '#141414';
 const PAPER = '#efebe3';
@@ -85,6 +91,12 @@ export function createBrochure(): HTMLElement {
   );
   el('ai-headline', root, lineText('cabin.s11.brochure.2'));
   el('ai-fine', root, lineText('cabin.s11.brochure.fine'));
+  // The painted brochure in its seat pocket (no words in it); the chart and the words move
+  // onto its open pages once it has loaded.
+  void withArt2d(INSET_ART.brochure, (url) => {
+    root.style.backgroundImage = cssUrl(url);
+    root.classList.add('ai-brochure-art');
+  });
   return root;
 }
 

@@ -39,7 +39,8 @@
 }
 
 .ai-brochure {
-  background: #efebe3 url('./bank-brochure.webp') center / cover;
+  /* The painted brochure (insets.ts) has the panel's aspect (about 2.7 : 1); cover never stretches. */
+  background: #efebe3 center / cover no-repeat;
 }
 
 .ai-brochure .ai-art {
@@ -61,6 +62,30 @@
   right: 5%;
   bottom: 5%;
   font: 400 calc(var(--cin-u, 16px) * 0.78) / 1.1 var(--cin-font-zine, monospace);
+}
+
+/*
+ * On the painted brochure the open pages fill the middle band of the panel (above the pocket):
+ * the headline and the fine print on the left page, the chart on the right one.
+ */
+.ai-brochure-art .ai-headline {
+  left: 12%;
+  right: 52%;
+  top: 43%;
+}
+
+.ai-brochure-art .ai-fine {
+  left: 12%;
+  right: auto;
+  bottom: auto;
+  top: 60%;
+}
+
+.ai-brochure-art .ai-art {
+  left: 53%;
+  width: 36%;
+  top: 41%;
+  height: 29%;
 }
 
 .ai-safety .ai-art {
