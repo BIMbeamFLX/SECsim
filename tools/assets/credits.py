@@ -12,7 +12,7 @@ from typing import Any
 
 from tools.bake.bake import SOURCES
 
-from . import catalog, fetch, fonts, music, sketchfab
+from . import art2d, catalog, fetch, fonts, music, sketchfab
 
 log = logging.getLogger("assets.credits")
 
@@ -623,14 +623,52 @@ def font_entries(faces: list[dict[str, Any]]) -> list[dict[str, str]]:
     ]
 
 
+ART_CHANGES = (
+    "{count} pictures, {origin}. PNG masters converted to WebP (alpha kept lossless) by "
+    "tools/assets/art2d.py and loaded from the asset base; the game sets every word itself. "
+    "Pictures: {titles}."
+)
+
+
+def art_entries(rows: list[dict[str, Any]]) -> list[dict[str, str]]:
+    """One credit per batch of 2D art (tools/assets/art2d.json), naming every picture."""
+    batches: dict[int, list[dict[str, Any]]] = {}
+    for row in rows:
+        batches.setdefault(int(row["batch"]), []).append(row)
+    out = []
+    for batch, items in sorted(batches.items()):
+        origins = sorted({str(item["origin"]) for item in items})
+        licenses = sorted({str(item["license"]) for item in items})
+        if len(licenses) != 1:
+            raise ValueError(f"2D art batch {batch} mixes licences: {', '.join(licenses)}")
+        out.append(
+            {
+                "kind": "art",
+                "title": f"2D art, batch {batch}",
+                "author": "ChatGPT, for SECsim",
+                "license": licenses[0][:1].upper() + licenses[0][1:],
+                "source": "",
+                "used_as": "Backdrops, intro props, lock-in pictures, portraits, week crests and "
+                "the SicherPhone frame",
+                "changes": ART_CHANGES.format(
+                    count=len(items),
+                    origin="; ".join(origins),
+                    titles="; ".join(str(item["title"]) for item in items),
+                ),
+            }
+        )
+    return out
+
+
 def build_credits(
     manifest: list[dict[str, Any]],
     records: list[dict[str, Any]],
     icons: dict[str, Any] | None = None,
     tracks: list[dict[str, Any]] | None = None,
     faces: list[dict[str, Any]] | None = None,
+    art: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Assemble the credits document: map data, music, attributed assets, fonts, CC0 assets."""
+    """Assemble the credits document: map data, music, attributed assets, fonts, 2D art, CC0."""
     data = [
         {
             "title": source["name"],
@@ -656,6 +694,7 @@ def build_credits(
             *icon_entries(icons if icons is not None else load_icon_manifest()),
             *font_entries(faces if faces is not None else fonts.load_fonts()),
             *BUNDLED,
+            *art_entries(art if art is not None else art2d.load_art()),
             *DRAWN_AFTER,
             *MANUAL_CC0,
             *cc0_entries(manifest),
