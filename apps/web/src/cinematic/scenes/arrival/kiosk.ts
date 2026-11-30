@@ -5,6 +5,7 @@
  * it) and the paper note on the scooter seat. Frame of each prop: y = 0 on the paving.
  */
 import { BoxGeometry, CylinderGeometry, DoubleSide, Group, PlaneGeometry } from 'three';
+import { ART2D, type Art2dKey, withArt2d } from '../../../art2d';
 import type { Kit } from './kit';
 
 /** Size of the kiosk, metres: the counter faces -x. */
@@ -12,6 +13,56 @@ export const KIOSK = { widthM: 1.5, depthM: 1.9, heightM: 2.35, counterY: 1.05 }
 
 /** Size of the tour bus, metres: its nose points to -x, the door on the +z side. */
 export const TOUR_BUS = { lengthM: 11.5, widthM: 2.5, heightM: 3.2, doorX: -4.2 } as const;
+
+/** Dona Graça's painted roof board (art2d.ts): teal wood, icons at both ends, empty middle. */
+export const KIOSK_BOARD_ART: Art2dKey = 'world-kiosk-board';
+
+const BOARD_PX = ART2D[KIOSK_BOARD_ART];
+
+/**
+ * The roof board: metres on the kiosk (as wide as the kiosk is deep, as high as the painting's
+ * aspect gives, about 0.36 m) and pixels of its texture (the painting's size).
+ */
+export const KIOSK_BOARD = {
+  widthM: KIOSK.depthM,
+  heightM: (KIOSK.depthM * BOARD_PX.height) / BOARD_PX.width,
+  widthPx: BOARD_PX.width,
+  heightPx: BOARD_PX.height,
+} as const;
+
+/** Share of the board's width the text may take: the middle between the painted icons. */
+export const KIOSK_BOARD_TEXT_W = 0.66;
+
+/**
+ * Paint the kiosk's roof board: the painting (or a dark ground until it loads, or when it
+ * fails) and the orange text in the middle.
+ */
+export function paintKioskBoard(
+  g: CanvasRenderingContext2D,
+  text: string,
+  image: CanvasImageSource | null,
+): void {
+  const { widthPx: width, heightPx: height } = KIOSK_BOARD;
+  if (image) {
+    g.drawImage(image, 0, 0, width, height);
+  } else {
+    g.fillStyle = '#1d2a33';
+    g.fillRect(0, 0, width, height);
+  }
+  g.font = `700 ${Math.round(height * 0.42)}px system-ui, sans-serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  const maxWidth = width * KIOSK_BOARD_TEXT_W;
+  if (image) {
+    // A dark edge keeps the orange letters clear of the wood grain.
+    g.lineJoin = 'round';
+    g.lineWidth = height * 0.05;
+    g.strokeStyle = '#0e1f1d';
+    g.strokeText(text, width / 2, height / 2 + 2, maxWidth);
+  }
+  g.fillStyle = '#f7931a';
+  g.fillText(text, width / 2, height / 2 + 2, maxWidth);
+}
 
 /** Paint a sign board: dark ground, orange text, centred. */
 function board(kit: Kit, text: string, width: number, height: number, ground = '#1d2a33') {
@@ -51,9 +102,18 @@ export function createKiosk(kit: Kit, signText: string): Group {
   const awning = kit.mesh(root, new PlaneGeometry(0.7, d + 0.2).rotateX(-Math.PI / 2), orange,
     -w / 2 - 0.32, h - 0.12, 0);
   awning.rotation.z = 0.35;
-  // Sign board on the roof, facing -x.
-  const map = board(kit, signText, 512, 96);
-  kit.mesh(root, new PlaneGeometry(d, 0.36).rotateY(-Math.PI / 2),
+  // Sign board on the roof, facing -x: the painted board once it loads, the text over it.
+  const sign = KIOSK_BOARD;
+  const map = kit.canvas(sign.widthPx, sign.heightPx, (g) => paintKioskBoard(g, signText, null));
+  if (map) {
+    void withArt2d(KIOSK_BOARD_ART, (_url, image) => {
+      const g = (map.image as HTMLCanvasElement).getContext('2d');
+      if (!g) return;
+      paintKioskBoard(g, signText, image);
+      map.needsUpdate = true;
+    });
+  }
+  kit.mesh(root, new PlaneGeometry(sign.widthM, sign.heightM).rotateY(-Math.PI / 2),
     kit.material({ color: 0xffffff, map, roughness: 0.6 }), -w / 2 - 0.01, h + 0.3, 0);
   kit.mesh(root, new BoxGeometry(0.04, 0.4, d + 0.04), dark, -w / 2 + 0.02, h + 0.3, 0);
   // A small card reader and a stack of postcards on the counter.
