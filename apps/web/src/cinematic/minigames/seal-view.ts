@@ -8,6 +8,8 @@
  * sealed napkin with its check mark. The seal is a glyph from a seed, never a key.
  */
 import './seal.css';
+import keyringUrl from '../art/keyring.webp';
+import padUrl from '../art/ink-pad.webp';
 import { stoneSvg } from '../art/stone';
 import { sealGlyph, sealSvg } from '../engine/glyph';
 import { PLAYER_DEFAULT_SEED } from '../engine/results';
@@ -88,17 +90,11 @@ export function createSealView(
   const root = el('div', 'mg-view mg-veil mg-seal');
   root.classList.toggle('mg-reduced', reducedMotion);
   el('div', 'sl-tray', root);
-  const keyring = art('sl-keyring', root,
-    `<svg viewBox="0 0 120 80" aria-hidden="true"><circle cx="30" cy="30" r="20" fill="none" ` +
-    `stroke="${INK}" stroke-width="6"/><path d="M46 44l40 22m-14-4l8-10m6 18l8-10" fill="none" ` +
-    'stroke="#c9a227" stroke-width="11" stroke-linecap="round"/></svg>');
+  const keyring = art('sl-keyring', root, `<img src="${keyringUrl}" alt="">`);
   const die = art('sl-die', root, dieSvg(4));
   target(die, 'die', send);
   const stone = art('sl-stone', root, stoneSvg(null, 0));
-  art('sl-pad', root,
-    `<svg viewBox="0 0 100 70" aria-hidden="true"><rect x="4" y="8" width="92" height="56" ` +
-    `rx="8" fill="#4a4844" stroke="${INK}" stroke-width="5"/><rect x="14" y="18" width="72" ` +
-    `height="36" rx="5" fill="${PURPLE}" stroke="${INK}" stroke-width="3"/></svg>`);
+  art('sl-pad', root, `<img src="${padUrl}" alt="">`);
   const print = el('div', 'sl-print', root);
   art('sl-print-seal', print,
     `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" fill="none" ` +

@@ -5,6 +5,8 @@
  * every accepted card. Words from lines.ts; positions in percent of the panel.
  */
 import './decline.css';
+import clockUrl from '../art/office-clock.webp';
+import flowerUrl from '../art/hour-flower.webp';
 import type { SfxName } from '../engine/types';
 import { lineText } from '../script/text';
 import {
@@ -24,8 +26,6 @@ import {
   el,
   flag,
   INK,
-  ORANGE,
-  PAPER,
   ramp,
   recent,
   shift,
@@ -73,28 +73,15 @@ export function clockFace(minutes: number): string {
     return `<path d="M${p(37)}L${p(44)}" stroke="${INK}" stroke-width="3"/>`;
   }).join('');
   return (
-    `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" ` +
-    `fill="${PAPER}" stroke="${INK}" stroke-width="6"/>${ticks}${hand(hour, 24, 6)}` +
+    `<svg viewBox="0 0 100 100" aria-hidden="true"><image href="${clockUrl}" width="100" height="100"/>` +
+    `${ticks}${hand(hour, 24, 6)}` +
     `${hand(minute, 36, 4)}<circle cx="50" cy="50" r="4" fill="${INK}"/></svg>`
   );
 }
 
 /** An orange hour flower with a short stem, as SVG. */
-export function flowerSvg(): string {
-  const petals = Array.from({ length: 6 }, (_, i) => {
-    const a = (i / 6) * Math.PI * 2;
-    const x = 20 + Math.cos(a) * 8;
-    const y = 16 + Math.sin(a) * 8;
-    return `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="6.5" ry="5" ` +
-      `transform="rotate(${((a * 180) / Math.PI).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})" ` +
-      `fill="${ORANGE}" stroke="${INK}" stroke-width="2"/>`;
-  }).join('');
-  return (
-    '<svg viewBox="0 0 40 48" aria-hidden="true">' +
-    `<path d="M20 22q-2 12 1 24" fill="none" stroke="${INK}" stroke-width="2.5"/>` +
-    `<path d="M21 36q7-5 11-2q-5 5-11 4z" fill="${PAPER}" stroke="${INK}" stroke-width="2"/>` +
-    `${petals}<circle cx="20" cy="16" r="4.5" fill="${INK}"/></svg>`
-  );
+export function flowerArt(): string {
+  return `<img src="${flowerUrl}" alt="">`;
 }
 
 /** Clock time of a slot as h:mm (the bank's half hours run 31 minutes). */
@@ -149,7 +136,7 @@ export function createDeclineView(
   const desk = el('div', 'dc-desk', root);
   el('div', 'dc-desk-edge', desk);
   const flowers = Array.from({ length: DECLINE_CARDS }, () => {
-    const node = art('dc-flower', root, flowerSvg());
+    const node = art('dc-flower', root, flowerArt());
     node.hidden = true;
     return node;
   });

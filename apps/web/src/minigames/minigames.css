@@ -12,7 +12,7 @@
   position: absolute;
   z-index: 1;
   inset: 0;
-  background: #292922 url('./pingpong/courtyard.svg') center / cover no-repeat;
+  background: #292922 url('./pingpong/courtyard.webp') center / cover no-repeat;
   pointer-events: auto;
   user-select: none;
   cursor: none;

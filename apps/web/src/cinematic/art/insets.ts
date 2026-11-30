@@ -34,8 +34,8 @@ function drawing(className: string, parent: HTMLElement, svg: string): HTMLDivEl
  * the passenger who asks and the neighbour in his paper hat who answers.
  */
 export const WINDOW_HEADS: Readonly<Record<string, readonly [number, number, number]>> = {
-  PASSENGER: [0.36, 0.8, 0.1],
-  NEIGHBOUR: [0.64, 0.78, 0.11],
+  PASSENGER: [0.35, 0.70, 0.1],
+  NEIGHBOUR: [0.68, 0.74, 0.11],
 };
 
 /** Size of the window drawing (viewBox); its heads sit low, the sky above is for balloons. */
@@ -48,34 +48,11 @@ export const WINDOW_ART = { width: 200, height: 260 } as const;
  */
 export function createWindowSpeakers(): HTMLElement {
   const root = el('ai ai-window');
-  const [px, py] = WINDOW_HEADS.PASSENGER;
-  const [nx, ny] = WINDOW_HEADS.NEIGHBOUR;
-  const { width: w, height: h } = WINDOW_ART;
-  const at = (fx: number, fy: number): string => `${(fx * w).toFixed(0)} ${(fy * h).toFixed(0)}`;
-  drawing(
-    'ai-art',
-    root,
-    `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">` +
-      `<rect width="${w}" height="${h}" fill="#dcdad3"/>` +
-      `<path d="M0 116h200M0 252h200" stroke="${INK}" stroke-width="1.5" opacity=".35"/>` +
-      `<rect x="38" y="124" width="124" height="128" rx="52" fill="#2c3a4a" stroke="${INK}" ` +
-      'stroke-width="7"/>' +
-      // The passenger: a round head, short hair.
-      `<g transform="translate(${at(px, py)})"><path d="M-22 40q0-26 22-26t22 26z" ` +
-      `fill="#6f9fd0" stroke="${INK}" stroke-width="3"/><circle r="17" fill="#e0b48c" ` +
-      `stroke="${INK}" stroke-width="3"/><path d="M-17-4q4-16 17-15t17 15q-9-6-17-6t-17 6z" ` +
-      `fill="#3a2a1e"/><circle cx="-6" cy="2" r="2.2" fill="${INK}"/><circle cx="6" cy="2" ` +
-      `r="2.2" fill="${INK}"/><path d="M-5 10q5 3 10 0" fill="none" stroke="${INK}" ` +
-      'stroke-width="2"/></g>' +
-      // The neighbour: orange hood, purple eyes in the shadow, the paper hat on top.
-      `<g transform="translate(${at(nx, ny)})"><path d="M-26 44q0-30 26-30t26 30z" ` +
-      `fill="${ORANGE}" stroke="${INK}" stroke-width="3"/><path d="M-21 10q0-30 21-30t21 30` +
-      `q0 14-21 14t-21-14z" fill="${ORANGE}" stroke="${INK}" stroke-width="3"/>` +
-      `<ellipse cy="4" rx="13" ry="12" fill="#2a2420"/><circle cx="-5" cy="3" r="2.4" ` +
-      `fill="${PURPLE}"/><circle cx="5" cy="3" r="2.4" fill="${PURPLE}"/>` +
-      `<path d="M-26-16q26-10 52 0l-26-22z" fill="${PAPER}" stroke="${INK}" ` +
-      'stroke-width="2.5"/></g></svg>',
-  );
+  const windowArt = document.createElement('img');
+  windowArt.className = 'ai-art';
+  windowArt.alt = '';
+  windowArt.src = new URL('./window-speakers.webp', import.meta.url).href;
+  root.append(windowArt);
   return root;
 }
 
@@ -98,7 +75,6 @@ export function createBrochure(): HTMLElement {
     'ai-art',
     root,
     '<svg viewBox="0 0 200 120" aria-hidden="true">' +
-      `<rect width="200" height="120" fill="${PAPER}"/>` +
       `<path d="M20 100h160M20 100V24" stroke="${INK}" stroke-width="3"/>` +
       `<path d="M24 92l30-14 22 10 30-26 24 8 40-50" fill="none" stroke="${INK}" ` +
       'stroke-width="5"/>' +

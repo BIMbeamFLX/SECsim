@@ -35,6 +35,7 @@ import {
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
   createBrochure,
+  createWindowSpeakers,
   createSafetyCard,
   createSocks,
 } from '../art/insets';
@@ -971,6 +972,7 @@ export const createScene: SceneFactory = () => {
         return page.element;
       }
       const key = `${shotId}.${panelId}`;
+      if (key === 's11c.window') return once(key, createWindowSpeakers);
       if (key === 's11p.brochure') return once(key, createBrochure);
       if (key === 's11p.safety') return once(key, createSafetyCard);
       if (key === 's19b.socks') return once(key, () => createSocks(ctx?.reducedMotion ?? false));

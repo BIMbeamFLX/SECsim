@@ -755,7 +755,10 @@ const CHAPTER_3: readonly ShotSpec[] = [
     saturation: 0.2,
     keepOrange: true,
     palette: 'gate',
-    panels: FULL,
+    panels: [
+      { id: 'main', rect: 'full' },
+      { id: 'window', rect: [0.77, 0.11, 0.18, 0.40], content: 'dom', appear: 0.7 },
+    ],
     text: ['cabin.s11b.metoo', { key: 'cabin.s11c.delay', anchor: 'GRILLE' }, 'cabin.s11c.story'],
     out: 'grow',
   },

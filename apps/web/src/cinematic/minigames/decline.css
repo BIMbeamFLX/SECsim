@@ -281,7 +281,8 @@
   display: none;
 }
 
-.dc-flower svg {
+.dc-flower img {
+  object-fit: contain;
   width: 100%;
   height: 100%;
   display: block;

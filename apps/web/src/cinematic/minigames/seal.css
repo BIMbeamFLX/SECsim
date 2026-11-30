@@ -8,7 +8,7 @@
   box-sizing: border-box;
   border: 2px solid #20232a;
   border-radius: 12px;
-  background: #b9b6af;
+  background: #b9b6af url('../art/cabin-tray.webp') center / 100% 100% no-repeat;
   box-shadow: 0 6px 14px rgb(0 0 0 / 32%);
   pointer-events: none;
 }
@@ -23,10 +23,10 @@
   z-index: 2;
 }
 
-.sl-keyring svg,
+.sl-keyring img,
 .sl-die svg,
 .sl-stone > svg,
-.sl-pad svg,
+.sl-pad img,
 .sl-print-seal svg,
 .sl-hand svg,
 .sl-stamp svg,
@@ -252,7 +252,7 @@
   width: 34%;
   height: 46%;
   border: 2px solid #20232a;
-  background: #b9b6af;
+  background: #b9b6af url('../art/cabin-tray.webp') center / 100% 100% no-repeat;
 }
 
 .sl-trolley-sign {
@@ -348,3 +348,5 @@
     animation: none;
   }
 }
+
+.sl-keyring img, .sl-pad img { object-fit: contain; }

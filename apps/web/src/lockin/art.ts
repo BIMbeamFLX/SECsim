@@ -6,6 +6,11 @@
 import type { HotspotId, Wall } from './engine';
 import { ICONS } from './rooms/w1';
 
+import brainorbSprite from './sprites/brainorb.webp';
+import bitblitboiSprite from './sprites/bitblitboi.webp';
+import shadrachSprite from './sprites/shadrach.webp';
+import franchovySprite from './sprites/franchovy.webp';
+
 /** Ink colour of every outline. */
 const INK = '#1b1510';
 /** Shared attributes of an ink stroke. */
@@ -119,53 +124,14 @@ function shell(dado = true): string {
  * orange and cyan circuits, angry. No skeleton in the roster either: the orb floats and bobs.
  */
 function brainorbFigure(x: number, y: number): string {
-  const cy = y - 60;
-  return (
-    `<ellipse cx="${x}" cy="${y + 150}" rx="60" ry="12" fill="#000" opacity="0.25"/>` +
-    `<g class="li-bob">` +
-    `<circle cx="${x}" cy="${cy}" r="92" fill="#bfe9f2" opacity="0.55" ${STROKE}/>` +
-    // The brain: two lobes and folds.
-    `<path d="M${x - 62} ${cy + 10}q-6-58 40-64q22-20 44 0q46 6 40 64q-4 42-62 44` +
-    `q-58-2-62-44z" fill="#f2a7b8" ${STROKE}/>` +
-    `<path d="M${x} ${cy - 54}v96M${x - 40} ${cy - 20}q14 10 0 24M${x + 40} ${cy - 20}` +
-    `q-14 10 0 24M${x - 24} ${cy + 30}q10-10 22 0M${x + 4} ${cy + 30}q10-10 22 0" ` +
-    `fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>` +
-    // Circuits: orange and cyan traces on the glass.
-    `<path d="M${x - 88} ${cy + 20}h24v24h20M${x + 88} ${cy + 16}h-22v-30h-18" fill="none" ` +
-    `stroke="#f7931a" stroke-width="5"/>` +
-    `<path d="M${x - 70} ${cy - 50}l16 14h18M${x + 70} ${cy + 54}l-18-10h-16" fill="none" ` +
-    `stroke="#22c7e0" stroke-width="5"/>` +
-    `<circle cx="${x - 44}" cy="${cy + 44}" r="5" fill="#f7931a"/>` +
-    `<circle cx="${x + 48}" cy="${cy - 14}" r="5" fill="#22c7e0"/>` +
-    // One eye, one eyepatch, an angry brow.
-    `<circle cx="${x + 22}" cy="${cy}" r="15" fill="#fff" ${STROKE}/>` +
-    `<circle cx="${x + 24}" cy="${cy + 2}" r="6" fill="${INK}"/>` +
-    `<path d="M${x - 40} ${cy - 6}h30v20h-30z" fill="${INK}"/>` +
-    `<path d="M${x - 66} ${cy - 30}l110 26" stroke="${INK}" stroke-width="5"/>` +
-    `<path d="M${x + 4} ${cy - 24}l36 10" stroke="${INK}" stroke-width="7" ` +
-    `stroke-linecap="round"/>` +
-    `<path d="M${x - 14} ${cy + 34}q14-10 28 0" fill="none" ${STROKE}/>` +
-    // Black tricorn, orange trim.
-    `<path d="M${x - 96} ${cy - 76}q96-70 192 0q-30-8-50 6q-46-46-92 0q-20-14-50-6z" ` +
-    `fill="${INK}" stroke="#f7931a" stroke-width="6" stroke-linejoin="round"/>` +
-    `</g>`
-  );
+  return `<ellipse cx="${x}" cy="${y + 150}" rx="60" ry="12" fill="#000" opacity=".25"/>` +
+    `<g class="li-bob"><image href="${brainorbSprite}" x="${x - 104}" y="${y - 199}" ` +
+    `width="208" height="228"/></g>`;
 }
 
 /** BitBlitBoi at his node: slender, PCB-panel coat with gold traces, a debugger clipped on. */
 function bitblitboiFigure(x: number, y: number): string {
-  return (
-    `<path d="M${x - 56} ${y + 70}q0-70 56-80q56 10 56 80z" fill="#2e7d4f" ${STROKE}/>` +
-    `<path d="M${x - 40} ${y + 40}h16v-20h14M${x + 40} ${y + 50}h-14v-26h-12" fill="none" ` +
-    `stroke="#e3b341" stroke-width="4"/>` +
-    `<circle cx="${x - 24}" cy="${y + 20}" r="4" fill="#e3b341"/>` +
-    `<rect x="${x + 20}" y="${y + 30}" width="16" height="22" fill="#d24a3c" ${STROKE}/>` +
-    `<circle cx="${x}" cy="${y - 44}" r="36" fill="#d8a47f" ${STROKE}/>` +
-    `<path d="M${x - 36} ${y - 54}q36-44 72 0q-10-30-36-30q-26 0-36 30z" fill="${INK}"/>` +
-    `<circle cx="${x - 13}" cy="${y - 44}" r="10" fill="none" ${STROKE}/>` +
-    `<circle cx="${x + 13}" cy="${y - 44}" r="10" fill="none" ${STROKE}/>` +
-    `<path d="M${x - 3} ${y - 44}h6M${x - 10} ${y - 22}q10 6 20 0" fill="none" ${STROKE}/>`
-  );
+  return `<image href="${bitblitboiSprite}" x="${x - 63}" y="${y - 90}" width="126" height="160"/>`;
 }
 
 /** Mushrooms with blinking sensors, outside BitBlitBoi's window and now next to his node. */
@@ -185,45 +151,13 @@ function sensorMushrooms(x: number, y: number): string {
 
 /** Shadrach: a lion with a big mane, old scars, a black maritime coat with teal accents. */
 function shadrachFigure(x: number, y: number): string {
-  const mane = Array.from({ length: 14 }, (_, i) => {
-    const a = (i / 14) * Math.PI * 2;
-    const px = Math.round(x + Math.cos(a) * 74);
-    const py = Math.round(y - 120 + Math.sin(a) * 74);
-    return `<circle cx="${px}" cy="${py}" r="26"/>`;
-  }).join('');
-  return (
-    `<path d="M${x - 74} ${y + 140}q0-150 74-172q74 22 74 172z" fill="#1d2228" ${STROKE}/>` +
-    `<path d="M${x - 10} ${y - 30}v170M${x + 10} ${y - 30}v170" stroke="#1f9e9a" ` +
-    `stroke-width="6"/>` +
-    `<circle cx="${x - 30}" cy="${y + 40}" r="6" fill="#1f9e9a"/>` +
-    `<circle cx="${x - 30}" cy="${y + 80}" r="6" fill="#1f9e9a"/>` +
-    `<g fill="#a8642a" ${STROKE}>${mane}</g>` +
-    `<circle cx="${x}" cy="${y - 120}" r="56" fill="#d9a35a" ${STROKE}/>` +
-    `<circle cx="${x - 20}" cy="${y - 132}" r="6" fill="${INK}"/>` +
-    `<circle cx="${x + 20}" cy="${y - 132}" r="6" fill="${INK}"/>` +
-    `<path d="M${x - 12} ${y - 110}h24l-12 12z" fill="#5a2e1a" ${STROKE}/>` +
-    `<path d="M${x} ${y - 98}v10M${x - 16} ${y - 84}q16 10 32 0" fill="none" ${STROKE}/>` +
-    // An old scar over the brow and a circuit-and-map tattoo on the cheek.
-    `<path d="M${x + 30} ${y - 158}l-12 30" stroke="#7a3d22" stroke-width="4"/>` +
-    `<path d="M${x - 46} ${y - 112}h12v10h10" fill="none" stroke="#1f9e9a" stroke-width="3"/>`
-  );
+  return `<image href="${shadrachSprite}" x="${x - 108}" y="${y - 216}" width="216" height="356"/>`;
 }
 
 /** Franchovy, the SEC chef, behind the grill in the courtyard: fox, tricorn with emerald trim. */
 function franchovyFigure(x: number, y: number): string {
   return (
-    // White T-shirt, fox head with white chin, green eyes, a smirk.
-    `<path d="M${x - 44} ${y + 70}q0-50 44-56q44 6 44 56z" fill="#fbf6e9" ${STROKE}/>` +
-    `<path d="M${x - 40} ${y - 70}l-6-44 34 26zM${x + 40} ${y - 70}l6-44-34 26z" ` +
-    `fill="#e07a2a" ${STROKE}/>` +
-    `<path d="M${x - 46} ${y - 54}q46-40 92 0l-46 70z" fill="#e07a2a" ${STROKE}/>` +
-    `<path d="M${x - 22} ${y - 8}q22-14 44 0l-22 24z" fill="#fbf6e9" ${STROKE}/>` +
-    `<circle cx="${x - 16}" cy="${y - 40}" r="6" fill="#2fa84f" ${STROKE.replace('5', '2')}/>` +
-    `<circle cx="${x + 16}" cy="${y - 40}" r="6" fill="#2fa84f" ${STROKE.replace('5', '2')}/>` +
-    `<circle cx="${x}" cy="${y + 6}" r="5" fill="${INK}"/>` +
-    `<path d="M${x - 4} ${y + 14}q10 4 14-4" fill="none" stroke="${INK}" stroke-width="3"/>` +
-    `<path d="M${x - 54} ${y - 92}q54-44 108 0q-18-6-30 4q-24-28-48 0q-12-10-30-4z" ` +
-    `fill="${INK}" stroke="#1f9e6a" stroke-width="5" stroke-linejoin="round"/>` +
+    `<image href="${franchovySprite}" x="${x - 64}" y="${y - 118}" width="128" height="182"/>` +
     // The grill in front of him, drawn last so he stands behind it: grate, coals, legs, smoke.
     `<rect x="${x - 70}" y="${y + 40}" width="140" height="26" fill="#2b2f36" ${STROKE}/>` +
     `<path d="M${x - 56} ${y + 46}h112M${x - 56} ${y + 58}h112" ` +

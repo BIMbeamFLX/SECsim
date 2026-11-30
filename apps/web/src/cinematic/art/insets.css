@@ -17,6 +17,7 @@
   display: block;
 }
 
+.ai-window img,
 .ai-lens img {
   object-fit: cover;
 }
@@ -35,6 +36,10 @@
 .ai-brochure,
 .ai-safety {
   background: #efebe3;
+}
+
+.ai-brochure {
+  background: #efebe3 url('./bank-brochure.webp') center / cover;
 }
 
 .ai-brochure .ai-art {
