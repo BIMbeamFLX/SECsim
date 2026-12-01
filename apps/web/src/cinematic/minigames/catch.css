@@ -62,8 +62,14 @@
   inset: 12%;
 }
 
-.mc-inset-art svg {
+.mc-inset-art svg,
+.mc-inset-art img {
   width: 100%;
   height: 100%;
   display: block;
+}
+
+/* The painted cup is square like its box; contain never stretches it. */
+.mc-inset-art img {
+  object-fit: contain;
 }

@@ -1,10 +1,11 @@
 /**
  * CATCH! view, drawn over the world: an orange ring that shrinks around the player's hand (its
- * anchor comes from the arrival set and follows the 3D throw), a round inset with Gigi's
- * espresso after a miss, and in the result shot an inset of the key in the hand: its fob is a
- * pocket watch without hands.
+ * anchor comes from the arrival set and follows the 3D throw), a round inset with the espresso
+ * after a miss, and in the result shot an inset of the key in the hand: its fob is a pocket
+ * watch without hands. The game's own CATCH! at the flat door (flat/catch.ts) shares the cup.
  */
 import './catch.css';
+import { type Art2dKey, art2dUrl, loadArt2d } from '../../art2d';
 import type { SfxName } from '../engine/types';
 import { lineText } from '../script/text';
 import {
@@ -31,7 +32,33 @@ import {
 } from './draw';
 import type { GameView, MinigameDef, MinigameInput, ViewFrame } from './types';
 
-/** Gigi's espresso with the key in it, as SVG. */
+/** The painted espresso (Franchovy's): coffee still, and splashing as the key drops in. */
+export const CUP_ART = {
+  calm: 'catch-cup-calm',
+  splash: 'catch-cup-splash',
+} as const satisfies Record<string, Art2dKey>;
+
+/** The splash grows in code from 0 to 1; from here on the splashing picture shows. */
+export const CUP_SPLASH_AT = 0.5;
+
+/** The cup's pictures by state, once both have loaded. */
+export type CupPictures = Readonly<Record<keyof typeof CUP_ART, string>>;
+
+/** Load both cup pictures; null when either fails, so the cup stays one drawing. */
+export async function loadCupArt(): Promise<CupPictures | null> {
+  const [calm, splash] = await Promise.all([loadArt2d(CUP_ART.calm), loadArt2d(CUP_ART.splash)]);
+  if (!calm || !splash) return null;
+  return { calm: art2dUrl(CUP_ART.calm), splash: art2dUrl(CUP_ART.splash) };
+}
+
+/** The cup at a splash from 0 to 1: the calm or the splashing picture, or the code cup. */
+export function cupArt(splash: number, pictures: CupPictures | null): string {
+  if (!pictures) return cupSvg(splash);
+  const url = splash >= CUP_SPLASH_AT ? pictures.splash : pictures.calm;
+  return `<img src="${url.replace(/"/g, '&quot;')}" alt="">`;
+}
+
+/** The espresso with the key in it, as SVG (the fallback of the painted cup). */
 function cupSvg(splash: number): string {
   const drops = splash > 0
     ? `<path d="M40 30q-8-${(14 * splash).toFixed(0)}-2-${(22 * splash).toFixed(0)}M60 28q6-` +
@@ -97,12 +124,17 @@ export function createCatchView(
   target(pad, 'catch', send);
   const ring = el('div', 'mc-ring', root);
   const cup = el('div', 'mc-inset mc-cup', root);
-  const cupArt = art('mc-inset-art', cup, cupSvg(0));
+  const cupNode = art('mc-inset-art', cup, cupArt(0, null));
+  let cupPictures: CupPictures | null = null;
   const fob = el('div', 'mc-inset mc-fob', root);
   const fobArt = art('mc-inset-art', fob, fobSvg());
   let fobWet = false;
   const words = wordLayer(root);
   let splashShown = -1;
+  void loadCupArt().then((pictures) => {
+    cupPictures = pictures;
+    splashShown = -1;
+  });
 
   return {
     element(panelId: string): HTMLElement | null {
@@ -125,7 +157,7 @@ export function createCatchView(
         ring.style.height = `${(2 * r).toFixed(1)}px`;
         flag(ring, 'mc-now', inWindow(state));
       }
-      // After a miss: Gigi's espresso with the key in it, until the line has been read.
+      // After a miss: the espresso with the key in it, until the line has been read.
       const missed = play && state.missAt !== null;
       show(cup, missed);
       if (missed) {
@@ -133,7 +165,7 @@ export function createCatchView(
         const splash = reducedMotion ? 0 : Math.round(ramp(0, 0.25, since) * 4);
         if (splash !== splashShown) {
           splashShown = splash;
-          cupArt.innerHTML = cupSvg(splash / 4);
+          cupNode.innerHTML = cupArt(splash / 4, cupPictures);
         }
       }
       // Result: the key in the hand, the fob a watch without hands; wet after a miss.

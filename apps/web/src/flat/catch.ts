@@ -1,8 +1,9 @@
 /**
  * CATCH! at the flat door (docs/ARRIVAL-V3.md B2): the intro's rules (cinematic/minigames/
  * catch.ts) in the game's HUD look. A hint says what to do first, then an orange ring shrinks
- * around the player; E or a click inside the glow is SNAP!, too early is PLINK and Franchovy's
- * line. Nobody acts: the fob lands in the hand anyway. It never fails.
+ * around the player; E or a click inside the glow is SNAP!, too early is PLINK, Franchovy's
+ * line and an inset of his espresso with the key splashing in. Nobody acts: the fob lands in
+ * the hand anyway. It never fails.
  */
 import '../cinematic/minigames/catch.css';
 import './flat.css';
@@ -12,6 +13,8 @@ import {
   inWindow,
   ringRadius,
 } from '../cinematic/minigames/catch';
+import { cupArt, type CupPictures, loadCupArt } from '../cinematic/minigames/catch-view';
+import { ramp } from '../cinematic/minigames/draw';
 import type { MinigameInput } from '../cinematic/minigames/types';
 import { lineText } from '../cinematic/script/text';
 import { hudSlot } from '../ui/slots';
@@ -54,7 +57,20 @@ export function createFlatCatch(options: FlatCatchOptions): FlatCatch {
   ring.className = 'mc-ring';
   const word = document.createElement('div');
   word.className = 'flat-catch-word';
-  root.append(ring, word);
+  // After a miss: Franchovy's espresso with the key in it (the painted cup, or the code cup).
+  const cup = document.createElement('div');
+  cup.className = 'mc-inset mc-cup';
+  cup.hidden = true;
+  const cupNode = document.createElement('div');
+  cupNode.className = 'mc-inset-art';
+  cup.append(cupNode);
+  let cupPictures: CupPictures | null = null;
+  let cupShown = '';
+  void loadCupArt().then((pictures) => {
+    cupPictures = pictures;
+    cupShown = '';
+  });
+  root.append(ring, word, cup);
   const hint = document.createElement('div');
   hint.className = 'hud-panel hud-prompt flat-catch-hint';
   hint.hidden = true;
@@ -87,6 +103,7 @@ export function createFlatCatch(options: FlatCatchOptions): FlatCatch {
 
   function close(): void {
     root.hidden = true;
+    cup.hidden = true;
     hint.hidden = true;
     state = null;
   }
@@ -105,6 +122,17 @@ export function createFlatCatch(options: FlatCatchOptions): FlatCatch {
     word.hidden = wordS <= 0 && !flying;
     word.style.left = `${at.x.toFixed(1)}px`;
     word.style.top = `${(at.y - r - 28).toFixed(1)}px`;
+    // The splash grows in quarters over 0.25 s, as in the intro's view.
+    const missed = state.missAt !== null;
+    cup.hidden = !missed;
+    if (missed) {
+      const splash = reduced ? 0 : Math.round(ramp(0, 0.25, state.t - (state.missAt ?? 0)) * 4);
+      const html = cupArt(splash / 4, cupPictures);
+      if (html !== cupShown) {
+        cupShown = html;
+        cupNode.innerHTML = html;
+      }
+    }
   }
 
   return {
