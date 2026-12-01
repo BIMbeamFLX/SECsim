@@ -9,7 +9,7 @@
  */
 import { ART2D } from '../art2d';
 import type { HotspotId, Wall } from './engine';
-import { FIGURE_ART, ICON_ART, OBJECT_ART, PLATE_ART, pictureUrl } from './pictures';
+import { CROWD_ART, FIGURE_ART, ICON_ART, OBJECT_ART, PLATE_ART, pictureUrl } from './pictures';
 import { ICONS } from './rooms/w1';
 
 import brainorbSprite from './sprites/brainorb.webp';
@@ -839,29 +839,62 @@ export function wallSvg(wall: Wall, model: WallModel): string {
   return `<svg class="li-wall" viewBox="0 0 1600 900" ${FIT}>${body}</svg>`;
 }
 
-/** Row-two seats of the flatmates: BrainOrb, BitBlitBoi, Shadrach, Franchovy (lore palette). */
-const FLATMATE_SEATS: Record<number, string> = {
-  1: '#22c7e0',
-  2: '#2e7d4f',
-  4: '#1f9e9a',
-  5: '#e07a2a',
+/** Row-two seats of the flatmates: their back picture and their lore colour as the fallback. */
+const FLATMATE_SEATS: Record<number, readonly [keyof typeof CROWD_ART, string]> = {
+  1: ['brainorb', '#22c7e0'],
+  2: ['bitblitboi', '#2e7d4f'],
+  4: ['shadrach', '#1f9e9a'],
+  5: ['franchovy', '#e07a2a'],
 };
 
-/** Friday's stage: the annex with 21 flat silhouettes, the four flatmates in row two. */
+/** The cohort without the flatmates, when the audience picture is missing. */
+const CREW_BACKS = ['crew-1', 'crew-2', 'crew-3'] as const;
+
+/** Size of a seated back on stage: the 256 x 320 picture, shoulders on the seat line. */
+export const BACK_SIZE = { width: 160, height: 200, seat: 70 } as const;
+
+/** A seated back picture at seat (x, y), or null while it loads or when it failed. */
+function seatedBack(name: keyof typeof CROWD_ART, x: number, y: number): string | null {
+  const url = pictureUrl(CROWD_ART[name]);
+  if (!url) return null;
+  const { width, height, seat } = BACK_SIZE;
+  return (
+    `<image href="${url}" x="${x - width / 2}" y="${y + seat - height}" width="${width}" ` +
+    `height="${height}" mask="url(#li-back-fade)"/>`
+  );
+}
+
+/** The seated backs fade out at their cut lower edge, into the row in front of them. */
+const BACK_FADE =
+  '<defs><linearGradient id="li-back-fade-g" x1="0" y1="0" x2="0" y2="1">' +
+  '<stop offset="0.8" stop-color="#fff"/><stop offset="0.95" stop-color="#000"/>' +
+  '</linearGradient><mask id="li-back-fade" maskContentUnits="objectBoundingBox">' +
+  '<rect width="1" height="1" fill="url(#li-back-fade-g)"/></mask></defs>';
+
+/**
+ * Friday's stage: the annex, the audience seen from behind, the four flatmates in row two. The
+ * audience picture seats the cohort; until it loads, each of the 21 seats takes a crew back
+ * picture, and a flat silhouette until that loads.
+ */
 export function stageSvg(screen: string): string {
+  const crowd = pictureUrl(CROWD_ART.audience);
   const people: string[] = [];
   for (let i = 0; i < 21; i += 1) {
     const row = Math.floor(i / 7);
     const x = 170 + (i % 7) * 210 + row * 30;
     const y = 640 + row * 85;
-    const colour = (row === 1 && FLATMATE_SEATS[i % 7]) || '#2b2f36';
+    const flatmate = row === 1 ? FLATMATE_SEATS[i % 7] : undefined;
+    if (!flatmate && crowd) continue;
+    const back = seatedBack(flatmate ? flatmate[0] : CREW_BACKS[(i + row) % 3], x, y);
+    const colour = flatmate ? flatmate[1] : '#2b2f36';
     people.push(
-      `<circle cx="${x}" cy="${y - 50}" r="26" fill="${colour}"/>` +
-        `<path d="M${x - 46} ${y + 40}q0-80 46-80q46 0 46 80z" fill="${colour}"/>`,
+      back ??
+        `<circle cx="${x}" cy="${y - 50}" r="26" fill="${colour}"/>` +
+          `<path d="M${x - 46} ${y + 40}q0-80 46-80q46 0 46 80z" fill="${colour}"/>`,
     );
   }
   return (
-    `<svg class="li-wall" viewBox="0 0 1600 900" ${FIT}>` +
+    `<svg class="li-wall" viewBox="0 0 1600 900" ${FIT}>${BACK_FADE}` +
     // The stage backplate paints the banner and the screen frame; the game writes on both.
     (backplate('stage') ??
       shell(false) +
@@ -870,6 +903,7 @@ export function stageSvg(screen: string): string {
     txt(800, 158, 'li-svg-small', 'TALKS · DEMO DAY · FRIDAY BBQ') +
     '<foreignObject x="440" y="230" width="720" height="320">' +
     `<div xmlns="http://www.w3.org/1999/xhtml" class="li-screen">${screen}</div></foreignObject>` +
+    (crowd ? `<image href="${crowd}" x="0" y="533" width="1600" height="367"/>` : '') +
     people.join('') +
     '</svg>'
   );

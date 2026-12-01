@@ -66,6 +66,18 @@ export const ICON_ART = {
   wave: 'lockin-icons-wave',
 } as const satisfies Record<string, Art2dKey>;
 
+/** Friday's audience seen from behind, and the seated backs of the flatmates and the crew. */
+export const CROWD_ART = {
+  audience: 'lockin-audience',
+  brainorb: 'lockin-backs-brainorb',
+  bitblitboi: 'lockin-backs-bitblitboi',
+  shadrach: 'lockin-backs-shadrach',
+  franchovy: 'lockin-backs-franchovy',
+  'crew-1': 'lockin-backs-crew-1',
+  'crew-2': 'lockin-backs-crew-2',
+  'crew-3': 'lockin-backs-crew-3',
+} as const satisfies Record<string, Art2dKey>;
+
 /** Pictures set by CSS on the overlay root: a variable plus a class that switches them on. */
 export const CSS_ART = {
   title: 'lockin-title',
@@ -107,11 +119,12 @@ export function setPicture(key: Art2dKey, url: string | null): void {
   else loaded.delete(key);
 }
 
-/** Every picture the markup draws itself: backplates, objects, icons, figures, items. */
+/** Every picture the markup draws itself: backplates, objects, icons, crowd, figures, items. */
 export const DRAWN_ART: readonly Art2dKey[] = [
   ...Object.values(PLATE_ART),
   ...Object.values(OBJECT_ART),
   ...Object.values(ICON_ART),
+  ...Object.values(CROWD_ART),
   ...Object.values(FIGURE_ART),
   ...Object.values(ITEM_ART).filter((key) => key !== null),
 ];

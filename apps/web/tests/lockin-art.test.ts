@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ART2D, art2dUrl } from '../src/art2d';
 import {
+  BACK_SIZE,
   GENTLEMAN_BOX,
   greyGentleman,
   SHADRACH_BOX,
@@ -14,6 +15,7 @@ import {
 } from '../src/lockin/art';
 import { type ItemId, type Wall, WALL_ORDER } from '../src/lockin/engine';
 import {
+  CROWD_ART,
   CSS_ART,
   DRAWN_ART,
   FIGURE_ART,
@@ -282,6 +284,31 @@ describe('lock-in pictures from the asset base', () => {
     expect(defs).toContain(`<symbol id="li-i-fish" viewBox="0 0 40 40">${fish}`);
     // The others keep their code drawing until their own picture arrives.
     expect(defs).toContain('<symbol id="li-i-star" viewBox="0 0 40 40"><g ');
+  });
+
+  it('seats the audience picture and the four flatmate backs on stage', () => {
+    const count = (svg: string, re: RegExp): number => svg.match(re)?.length ?? 0;
+    // No art: 21 flat silhouettes.
+    expect(count(stageSvg(''), /<circle /g)).toBe(21);
+    // Without the audience picture, every seat takes a back: crew backs and the flatmates.
+    for (const [name, key] of Object.entries(CROWD_ART)) setPicture(key, `/${name}.webp`);
+    setPicture(CROWD_ART.audience, null);
+    const seats = stageSvg('');
+    expect(count(seats, /<circle /g)).toBe(0);
+    expect(count(seats, /href="\/crew-\d\.webp"/g)).toBe(17);
+    // With it, the picture seats the cohort and only the flatmates sit on top, in row two.
+    setPicture(CROWD_ART.audience, '/audience.webp');
+    const svg = stageSvg('');
+    expect(svg).toContain('<image href="/audience.webp" x="0" y="533" width="1600" height="367"/>');
+    expect(count(svg, /href="\/crew-/g)).toBe(0);
+    for (const name of ['brainorb', 'bitblitboi', 'shadrach', 'franchovy']) {
+      expect(
+        count(svg, new RegExp(`href="/${name}\\.webp"[^>]*mask="url\\(#li-back-fade\\)"`)),
+      ).toBe(1);
+    }
+    expect(svg.indexOf('/audience.webp')).toBeLessThan(svg.indexOf('/brainorb.webp'));
+    const pic = ART2D[CROWD_ART.brainorb];
+    expect(BACK_SIZE.width / BACK_SIZE.height).toBeCloseTo(pic.width / pic.height, 3);
   });
 
   it('no longer bundles the old half-length Shadrach sprite', () => {
