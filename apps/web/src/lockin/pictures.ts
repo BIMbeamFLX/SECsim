@@ -22,7 +22,7 @@ export const PLATE_ART = {
   stage: 'lockin-stage',
 } as const satisfies Record<string, Art2dKey>;
 
-/** Hotspot objects drawn on the walls (SVG `<image>`): known only after they load. */
+/** Hotspot objects and the bank's desk and props, drawn on the walls (SVG `<image>`). */
 export const OBJECT_ART = {
   clock: 'lockin-objects-clock',
   machine: 'lockin-objects-machine',
@@ -34,6 +34,24 @@ export const OBJECT_ART = {
   drawer: 'lockin-objects-drawer',
   door: 'lockin-objects-door',
   grill: 'lockin-objects-grill',
+  'glass-closed': 'lockin-objects-glass-closed',
+  'glass-open': 'lockin-objects-glass-open',
+  'node-desk': 'lockin-objects-node-desk',
+  mushrooms: 'lockin-objects-mushrooms',
+  oldnet: 'lockin-objects-oldnet',
+  cat: 'lockin-objects-cat',
+  keywall: 'lockin-objects-keywall',
+  'box-closed': 'lockin-objects-box-closed',
+  'box-open': 'lockin-objects-box-open',
+  book: 'lockin-objects-book',
+  press: 'lockin-objects-press',
+  desk: 'lockin-bank-desk',
+  'printer-empty': 'lockin-bank-printer-empty',
+  'printer-full': 'lockin-bank-printer-full',
+  recovery: 'lockin-bank-recovery',
+  key: 'lockin-bank-key',
+  ticket: 'lockin-bank-ticket',
+  card: 'lockin-bank-card',
 } as const satisfies Record<string, Art2dKey>;
 
 /** Pictures set by CSS on the overlay root: a variable plus a class that switches them on. */

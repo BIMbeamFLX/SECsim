@@ -156,7 +156,22 @@ describe('lock-in pictures from the asset base', () => {
   });
 
   it('keeps every object spot in the frame; furniture stands on the floor below y 700', () => {
-    const furniture = new Set(['machine', 'cart', 'drawer', 'door']);
+    const furniture = new Set([
+      'machine',
+      'cart',
+      'drawer',
+      'door',
+      'glass',
+      'mushrooms',
+      'node-desk',
+      'oldnet',
+      'cat',
+      'box-you',
+      'box-brainorb',
+      'book',
+      'press',
+      'desk',
+    ]);
     for (const [name, spot] of Object.entries(SPOTS)) {
       expect(spot.cx - spot.w / 2, name).toBeGreaterThanOrEqual(0);
       expect(spot.cx + spot.w / 2, name).toBeLessThanOrEqual(1600);
@@ -209,6 +224,50 @@ describe('lock-in pictures from the asset base', () => {
     expect(door).toContain('href="/grill.webp"');
     expect(door).not.toContain('translate(-1470 -642)');
     expect(door).toContain('>PIZZA AT 9</text>');
+  });
+
+  it('puts the south objects in their pictures; prints, labels and LEDs stay on top', () => {
+    loadObjects('glass-closed', 'glass-open', 'node-desk', 'mushrooms', 'oldnet', 'cat', 'keywall');
+    const svg = wallSvg('south', MODEL);
+    expect(hotspot(svg, 'glass')).toContain('href="/glass-closed.webp"');
+    expect(hotspot(svg, 'glass')).toContain('>_ _</text>');
+    const open = hotspot(wallSvg('south', { ...MODEL, glassOpen: true }), 'glass');
+    expect(open).toContain('href="/glass-open.webp"');
+    expect(open).toContain('>OPEN</text>');
+    // BitBlitBoi stands behind his desk picture; the mushrooms' sensors blink.
+    const node = hotspot(svg, 'node-bitblitboi');
+    expect(node.indexOf('bitblitboi')).toBeLessThan(node.indexOf('href="/node-desk.webp"'));
+    expect(node).toContain('>NODE</text>');
+    expect(node.match(/class="li-blink"/g)).toHaveLength(3);
+    expect(hotspot(svg, 'node-shadrach')).toContain('>OLD NET</text>');
+    expect(hotspot(svg, 'cat').match(/class="li-blink"/g)).toHaveLength(3);
+    const keywall = hotspot(svg, 'keywall');
+    for (const who of ['YOU', 'BRAINORB', 'SHADRACH', 'CAPTAIN']) {
+      expect(keywall).toContain(`>${who}</text>`);
+    }
+    expect(keywall.match(/<use href="#li-i-/g)).toHaveLength(16);
+  });
+
+  it('puts the west objects and the grey bank in their pictures', () => {
+    loadObjects('box-closed', 'box-open', 'book', 'press', 'desk', 'printer-full', 'key');
+    loadObjects('printer-empty', 'recovery', 'ticket', 'card');
+    const svg = wallSvg('west', { ...MODEL, boxOpen: true, printerFull: false });
+    // Your box opens, BrainOrb's stays shut; both prints sit on the brass plates.
+    expect(hotspot(svg, 'box-you')).toContain('href="/box-open.webp"');
+    expect(hotspot(svg, 'box-brainorb')).toContain('href="/box-closed.webp"');
+    expect(hotspot(svg, 'box-you').match(/<use href="#li-i-/g)).toHaveLength(4);
+    expect(hotspot(svg, 'printer')).toContain('href="/printer-empty.webp"');
+    expect(hotspot(wallSvg('west', MODEL), 'printer')).toContain('href="/printer-full.webp"');
+    for (const text of ['24 WORDS?', '9999', 'TSB · FINISH'])
+      expect(svg).toContain(`>${text}</text>`);
+    // Everything of the bank stays in the grey group, the gentleman behind his counter.
+    const grey = svg.slice(svg.indexOf('<g class="li-grey">'));
+    for (const name of ['desk', 'printer-empty', 'recovery', 'key', 'ticket', 'card']) {
+      expect(grey, name).toContain(`href="/${name}.webp"`);
+    }
+    setPicture(FIGURE_ART.gentleman, '/g.webp');
+    const bank = wallSvg('west', MODEL);
+    expect(bank.indexOf('href="/g.webp"')).toBeLessThan(bank.indexOf('href="/desk.webp"'));
   });
 
   it('no longer bundles the old half-length Shadrach sprite', () => {

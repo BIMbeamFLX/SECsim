@@ -136,6 +136,24 @@ export const SPOTS = {
   checker: { cx: 690, bottom: 642, w: 264 },
   drawer: { cx: 990, bottom: 716, w: 225 },
   door: { cx: 1425, bottom: 727, w: 275 },
+  glass: { cx: 225, bottom: 716, w: 330 },
+  mushrooms: { cx: 362, bottom: 712, w: 96 },
+  'node-desk': { cx: 560, bottom: 714, w: 330 },
+  oldnet: { cx: 850, bottom: 714, w: 170 },
+  cat: { cx: 1080, bottom: 712, w: 215 },
+  keywall: { cx: 1120, bottom: 540, w: 360 },
+  'box-you': { cx: 165, bottom: 716, w: 230 },
+  'box-brainorb': { cx: 410, bottom: 716, w: 230 },
+  book: { cx: 660, bottom: 716, w: 290 },
+  press: { cx: 890, bottom: 716, w: 165 },
+  // The bank's counter top at y 505: the printer, the recovery desk and the ticket machine
+  // stand on it, the master key and the card lie on its front.
+  desk: { cx: 1290, bottom: 734.6, w: 608 },
+  printer: { cx: 1115, bottom: 508.5, w: 155 },
+  recovery: { cx: 1270, bottom: 507, w: 128 },
+  ticket: { cx: 1385, bottom: 507.7, w: 75 },
+  masterkey: { cx: 1140, bottom: 584, w: 96 },
+  bankcard: { cx: 1310, bottom: 662, w: 165 },
 } as const satisfies Record<string, Spot>;
 
 /** A picture placed on a wall, and a map from fractions of it to wall coordinates. */
@@ -202,6 +220,15 @@ function brainorbFigure(x: number, y: number): string {
 /** BitBlitBoi at his node: slender, PCB-panel coat with gold traces, a debugger clipped on. */
 function bitblitboiFigure(x: number, y: number): string {
   return `<image href="${bitblitboiSprite}" x="${x - 63}" y="${y - 90}" width="126" height="160"/>`;
+}
+
+/** BitBlitBoi's picture at k of its wall size, centred on x, its top edge at y. */
+function bitblitboiAt(x: number, top: number, k: number): string {
+  const w = r1(126 * k);
+  return (
+    `<image href="${bitblitboiSprite}" x="${r1(x - w / 2)}" y="${r1(top)}" width="${w}" ` +
+    `height="${r1(160 * k)}"/>`
+  );
 }
 
 /** Mushrooms with blinking sensors, outside BitBlitBoi's window and now next to his node. */
@@ -516,42 +543,110 @@ function east(m: WallModel): string {
   return (backplate('east') ?? shell()) + board + checker + drawer + brainorb + door;
 }
 
+/** A name and a print on one plate of the key wall picture: plate centre y, its left and right. */
+function keyPlate(
+  icons: readonly string[],
+  who: string,
+  print: string,
+  y: number,
+  l: number,
+  r: number,
+) {
+  const size = 28;
+  return (
+    `<text x="${r1(l + 8)}" y="${r1(y + 5)}" class="li-svg-micro">${who.toUpperCase()}</text>` +
+    printAt(icons, print, r1(r - 8 - size * 4), r1(y - size / 2), size)
+  );
+}
+
 function south(m: WallModel): string {
+  const glassArt = placed(m.glassOpen ? 'glass-open' : 'glass-closed', SPOTS.glass);
+  // The swung-open door moves the case to the left of the picture: book and lock follow.
+  const gu = m.glassOpen ? 0.43 : 0.497;
   const glass = hot(
     'glass',
     'Rule book behind glass',
-    `<rect x="100" y="200" width="300" height="300" fill="#9fd3e6" opacity="0.55" ${STROKE}/>` +
-      `<rect x="170" y="290" width="160" height="120" fill="#7b2d26" ${STROKE}/>` +
-      `${txt(250, 358, 'li-svg-small', 'RULES', '#f1e3c0')}` +
-      `<rect x="200" y="460" width="100" height="44" fill="#2b2f36" ${STROKE}/>` +
-      txt(250, 492, 'li-svg-small', m.glassOpen ? 'OPEN' : '_ _', '#f7931a'),
+    glassArt
+      ? glassArt.svg +
+          txt(glassArt.x(gu), glassArt.y(0.567), 'li-svg-micro', 'RULES', '#f1e3c0') +
+          `<rect x="${glassArt.x(gu) - 34}" y="${glassArt.y(0.747) - 13}" width="68" height="26" ` +
+          `rx="4" fill="#2b2f36" ${STROKE.replace('5', '3')}/>` +
+          txt(
+            glassArt.x(gu),
+            glassArt.y(0.747) + 6,
+            'li-svg-label',
+            m.glassOpen ? 'OPEN' : '_ _',
+            '#f7931a',
+          )
+      : `<rect x="100" y="200" width="300" height="300" fill="#9fd3e6" opacity="0.55" ${STROKE}/>` +
+          `<rect x="170" y="290" width="160" height="120" fill="#7b2d26" ${STROKE}/>` +
+          `${txt(250, 358, 'li-svg-small', 'RULES', '#f1e3c0')}` +
+          `<rect x="200" y="460" width="100" height="44" fill="#2b2f36" ${STROKE}/>` +
+          txt(250, 492, 'li-svg-small', m.glassOpen ? 'OPEN' : '_ _', '#f7931a'),
   );
-  const nodeBit = hot(
-    'node-bitblitboi',
-    "BitBlitBoi's node",
-    bitblitboiFigure(580, 400) +
+  const deskArt = placed('node-desk', SPOTS['node-desk']);
+  const mushArt = placed('mushrooms', SPOTS.mushrooms);
+  // BitBlitBoi works behind his monitor: the desk picture goes over him.
+  const desk = deskArt
+    ? bitblitboiAt(deskArt.x(0.5), deskArt.y(0.069) - 58, 0.9) +
+      deskArt.svg +
+      txt(deskArt.x(0.5), deskArt.y(0.235), 'li-svg-tiny', 'NODE', '#43c463')
+    : bitblitboiFigure(580, 400) +
       `<path d="M470 560h220l30 40H440z" fill="#9aa3ad" ${STROKE}/>` +
       `<rect x="480" y="420" width="200" height="140" fill="#2b2f36" ${STROKE}/>` +
-      `${txt(580, 500, 'li-svg-small', 'NODE', '#43c463')}` +
-      sensorMushrooms(390, 600),
-  );
+      `${txt(580, 500, 'li-svg-small', 'NODE', '#43c463')}`;
+  // His sensor mushrooms: the LEDs are off in the picture and blink in the game.
+  const sensors: readonly (readonly [number, number])[] = [
+    [0.518, 0.195],
+    [0.218, 0.52],
+    [0.777, 0.558],
+  ];
+  const mushrooms = mushArt
+    ? mushArt.svg +
+      sensors
+        .map(
+          ([u, v]) =>
+            `<circle class="li-blink" cx="${mushArt.x(u)}" cy="${mushArt.y(v)}" r="3.5" ` +
+            'fill="#43c463"/>',
+        )
+        .join('')
+    : sensorMushrooms(390, 600);
+  const nodeBit = hot('node-bitblitboi', "BitBlitBoi's node", desk + mushrooms);
   // Shadrach's node: a beige box from the early net, a teal sticker, a map on the lid.
+  const oldArt = placed('oldnet', SPOTS.oldnet);
   const nodeShadrach = hot(
     'node-shadrach',
     "Shadrach's node",
-    `<rect x="780" y="560" width="140" height="120" rx="6" fill="#d8ccb0" ${STROKE}/>` +
-      `<rect x="800" y="580" width="100" height="56" fill="#2b2f36" ${STROKE}/>` +
-      `${txt(850, 616, 'li-svg-tiny', 'OLD NET', '#1f9e9a')}` +
-      `<path d="M800 520h100l20 40H780z" fill="#c9b994" ${STROKE}/>` +
-      `<path d="M812 540q20-12 36 0t40-4" fill="none" stroke="#1f9e9a" stroke-width="4"/>`,
+    oldArt
+      ? oldArt.svg +
+          // The game's label goes on the teal sticker of the lid, a little larger than painted.
+          `<rect x="${oldArt.x(0.757) - 30}" y="${oldArt.y(0.663) - 9}" width="60" height="18" ` +
+          `rx="2" fill="#1f9e9a" ${STROKE.replace('5', '2')}/>` +
+          txt(oldArt.x(0.757), oldArt.y(0.663) + 4.5, 'li-svg-micro', 'OLD NET', '#10201f')
+      : `<rect x="780" y="560" width="140" height="120" rx="6" fill="#d8ccb0" ${STROKE}/>` +
+          `<rect x="800" y="580" width="100" height="56" fill="#2b2f36" ${STROKE}/>` +
+          `${txt(850, 616, 'li-svg-tiny', 'OLD NET', '#1f9e9a')}` +
+          `<path d="M800 520h100l20 40H780z" fill="#c9b994" ${STROKE}/>` +
+          `<path d="M812 540q20-12 36 0t40-4" fill="none" stroke="#1f9e9a" stroke-width="4"/>`,
   );
+  const catArt = placed('cat', SPOTS.cat);
   const cat = hot(
     'cat',
     'Router and cat',
-    `<rect x="980" y="600" width="200" height="60" rx="8" fill="#2b2f36" ${STROKE}/>` +
-      `<path d="M1000 600v-40M1160 600v-40" ${STROKE}/>` +
-      `<path d="M1010 600q80-90 160 0z" fill="#e08a3c" ${STROKE}/>` +
-      `<path d="M1150 560l10-26 10 26" fill="#e08a3c" ${STROKE}/>`,
+    catArt
+      ? catArt.svg +
+          // The router's LEDs: dark in the picture, blinking in the game.
+          [0.388, 0.495, 0.602]
+            .map(
+              (u, i) =>
+                `<circle class="li-blink" cx="${catArt.x(u)}" cy="${catArt.y(0.804)}" r="3" ` +
+                `fill="#43c463" style="animation-delay:${i * 0.4}s"/>`,
+            )
+            .join('')
+      : `<rect x="980" y="600" width="200" height="60" rx="8" fill="#2b2f36" ${STROKE}/>` +
+          `<path d="M1000 600v-40M1160 600v-40" ${STROKE}/>` +
+          `<path d="M1010 600q80-90 160 0z" fill="#e08a3c" ${STROKE}/>` +
+          `<path d="M1150 560l10-26 10 26" fill="#e08a3c" ${STROKE}/>`,
   );
   const plates: [string, string][] = [
     ['you', m.patterns.you],
@@ -559,17 +654,32 @@ function south(m: WallModel): string {
     ['Shadrach', m.patterns.shadrach],
     ['captain', m.patterns.captain],
   ];
+  const keyArt = placed('keywall', SPOTS.keywall);
   const keywall = hot(
     'keywall',
     'Key wall',
-    `<rect x="960" y="140" width="320" height="380" fill="#efe6d2" ${STROKE}/>` +
-      plates
-        .map(
-          ([who, print], i) =>
-            `<text x="980" y="${200 + i * 85}" class="li-svg-tiny">${who.toUpperCase()}</text>` +
-            printAt(m.icons, print, 1100, 172 + i * 85, 40),
-        )
-        .join(''),
+    keyArt
+      ? keyArt.svg +
+          plates
+            .map(([who, print], i) =>
+              keyPlate(
+                m.icons,
+                who,
+                print,
+                keyArt.y([0.415, 0.535, 0.655, 0.785][i]),
+                keyArt.x(0.214),
+                keyArt.x(0.779),
+              ),
+            )
+            .join('')
+      : `<rect x="960" y="140" width="320" height="380" fill="#efe6d2" ${STROKE}/>` +
+          plates
+            .map(
+              ([who, print], i) =>
+                `<text x="980" y="${200 + i * 85}" class="li-svg-tiny">${who.toUpperCase()}</text>` +
+                printAt(m.icons, print, 1100, 172 + i * 85, 40),
+            )
+            .join(''),
   );
   const shadrach = hot('shadrach', 'Shadrach', shadrachFigure(1430, 715));
   return (
@@ -602,66 +712,108 @@ export function greyGentleman(x: number, desk: number): string {
 }
 
 function west(m: WallModel): string {
-  const box = (id: HotspotId, label: string, x: number, print: string, open: boolean): string =>
-    hot(
+  const box = (
+    id: 'box-you' | 'box-brainorb',
+    label: string,
+    x: number,
+    print: string,
+    open: boolean,
+  ) => {
+    const art = placed(open ? 'box-open' : 'box-closed', SPOTS[id]);
+    // The print goes on the brass plate of the box picture, the same plate open or closed.
+    const size = art ? r1((art.w * 0.42) / 4) : 30;
+    return hot(
       id,
       label,
-      `<rect x="${x}" y="420" width="190" height="160" fill="#8a5a33" ${STROKE}/>` +
-        (open
-          ? `<path d="M${x} 420l30-70h190l-30 70z" fill="#a8703f" ${STROKE}/>`
-          : `<rect x="${x}" y="400" width="190" height="30" fill="#a8703f" ${STROKE}/>`) +
-        `<rect x="${x + 20}" y="470" width="150" height="70" fill="#c89b3c" ${STROKE}/>` +
-        printAt(m.icons, print, x + 35, 488, 30),
+      art
+        ? art.svg + printAt(m.icons, print, art.x(0.503) - size * 2, art.y(0.783) - size / 2, size)
+        : `<rect x="${x}" y="420" width="190" height="160" fill="#8a5a33" ${STROKE}/>` +
+            (open
+              ? `<path d="M${x} 420l30-70h190l-30 70z" fill="#a8703f" ${STROKE}/>`
+              : `<rect x="${x}" y="400" width="190" height="30" fill="#a8703f" ${STROKE}/>`) +
+            `<rect x="${x + 20}" y="470" width="150" height="70" fill="#c89b3c" ${STROKE}/>` +
+            printAt(m.icons, print, x + 35, 488, 30),
     );
+  };
+  const bookArt = placed('book', SPOTS.book);
   const book = hot(
     'book',
     "The cohort's book",
-    `<path d="M480 520l40-150h200l40 150z" fill="#5b3a22" ${STROKE}/>` +
-      `<path d="M500 380q60-30 120 0q60-30 120 0v110q-60-30-120 0q-60-30-120 0z" fill="#fbf6e9" ` +
-      `${STROKE}/>`,
+    bookArt
+      ? bookArt.svg
+      : `<path d="M480 520l40-150h200l40 150z" fill="#5b3a22" ${STROKE}/>` +
+          `<path d="M500 380q60-30 120 0q60-30 120 0v110q-60-30-120 0q-60-30-120 0z" ` +
+          `fill="#fbf6e9" ${STROKE}/>`,
   );
+  const pressArt = placed('press', SPOTS.press);
   const press = hot(
     'press',
     'The press',
-    `<rect x="820" y="420" width="140" height="160" fill="#b08d3c" ${STROKE}/>` +
-      `<path d="M840 420l50-90 50 90z" fill="#c89b3c" ${STROKE}/>` +
-      `<path d="M890 330v-40h60" fill="none" ${STROKE}/>` +
-      `<rect x="845" y="470" width="90" height="40" fill="#2b2f36" ${STROKE}/>`,
+    pressArt
+      ? pressArt.svg
+      : `<rect x="820" y="420" width="140" height="160" fill="#b08d3c" ${STROKE}/>` +
+          `<path d="M840 420l50-90 50 90z" fill="#c89b3c" ${STROKE}/>` +
+          `<path d="M890 330v-40h60" fill="none" ${STROKE}/>` +
+          `<rect x="845" y="470" width="90" height="40" fill="#2b2f36" ${STROKE}/>`,
   );
-  // The grey desk of the Time-Savings Bank: stays grey until the end (no grade).
-  const desk = `<rect x="1010" y="500" width="560" height="200" fill="#8c8c8c" ${STROKE}/>` +
-    greyGentleman(1500, 510);
+  // The grey desk of the Time-Savings Bank: stays grey until the end (no grade). The gentleman
+  // stands behind its counter; the props stand on it or lie on its front.
+  const deskArt = placed('desk', SPOTS.desk);
+  const desk = deskArt
+    ? greyGentleman(1500, 510) + deskArt.svg
+    : `<rect x="1010" y="500" width="560" height="200" fill="#8c8c8c" ${STROKE}/>` +
+      greyGentleman(1500, 510);
+  const printerArt = placed(m.printerFull ? 'printer-full' : 'printer-empty', SPOTS.printer);
   const printer = hot(
     'printer',
     'Money printer',
-    `<rect x="1040" y="400" width="150" height="100" fill="#9c9c9c" ${STROKE}/>` +
-      (m.printerFull
-        ? `<rect x="1065" y="370" width="100" height="40" fill="#fbf6e9" ${STROKE}/>`
-        : ''),
+    printerArt
+      ? printerArt.svg
+      : `<rect x="1040" y="400" width="150" height="100" fill="#9c9c9c" ${STROKE}/>` +
+          (m.printerFull
+            ? `<rect x="1065" y="370" width="100" height="40" fill="#fbf6e9" ${STROKE}/>`
+            : ''),
   );
+  const recoveryArt = placed('recovery', SPOTS.recovery);
   const recovery = hot(
     'recovery',
     'Key recovery desk',
-    `<rect x="1210" y="420" width="120" height="80" fill="#b0b0b0" ${STROKE}/>` +
-      `${txt(1270, 468, 'li-svg-tiny', '24 WORDS?')}`,
+    recoveryArt
+      ? recoveryArt.svg +
+          // A paper sign over the hanging keys; the game writes it.
+          `<rect x="${recoveryArt.x(0.54) - 38}" y="${recoveryArt.y(0.25) - 10}" width="76" ` +
+          `height="20" fill="#f4f4f4" ${STROKE.replace('5', '2')}/>` +
+          txt(recoveryArt.x(0.54), recoveryArt.y(0.25) + 4.5, 'li-svg-micro', '24 WORDS?')
+      : `<rect x="1210" y="420" width="120" height="80" fill="#b0b0b0" ${STROKE}/>` +
+          `${txt(1270, 468, 'li-svg-tiny', '24 WORDS?')}`,
   );
+  const keyArt = placed('key', SPOTS.masterkey);
   const masterkey = hot(
     'masterkey',
     'Master key',
-    `<circle cx="1110" cy="560" r="16" fill="none" ${STROKE}/><path d="M1126 560h60v14" ` +
-      `fill="none" ${STROKE}/>`,
+    keyArt
+      ? keyArt.svg
+      : `<circle cx="1110" cy="560" r="16" fill="none" ${STROKE}/><path d="M1126 560h60v14" ` +
+          `fill="none" ${STROKE}/>`,
   );
+  const ticketArt = placed('ticket', SPOTS.ticket);
   const ticket = hot(
     'ticket',
     'Ticket machine',
-    `<rect x="1350" y="380" width="70" height="120" fill="#6b6b6b" ${STROKE}/>` +
-      `${txt(1385, 430, 'li-svg-tiny', '9999', '#ddd')}`,
+    ticketArt
+      ? ticketArt.svg + txt(ticketArt.x(0.52), ticketArt.y(0.79), 'li-svg-micro', '9999', '#ddd')
+      : `<rect x="1350" y="380" width="70" height="120" fill="#6b6b6b" ${STROKE}/>` +
+          `${txt(1385, 430, 'li-svg-tiny', '9999', '#ddd')}`,
   );
+  const cardArt = placed('card', SPOTS.bankcard);
   const bankcard = hot(
     'bankcard',
     "The bank's card",
-    `<rect x="1230" y="580" width="160" height="80" fill="#d9d9d9" ${STROKE}/>` +
-      `${txt(1310, 628, 'li-svg-tiny', 'TSB · FINISH')}`,
+    cardArt
+      ? cardArt.svg +
+          txt(cardArt.x(0.56), cardArt.y(0.8), 'li-svg-micro', 'TSB · FINISH', '#f1f1f1')
+      : `<rect x="1230" y="580" width="160" height="80" fill="#d9d9d9" ${STROKE}/>` +
+          `${txt(1310, 628, 'li-svg-tiny', 'TSB · FINISH')}`,
   );
   return (
     (backplate('west') ?? shell()) +
