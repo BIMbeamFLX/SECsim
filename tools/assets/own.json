@@ -861,8 +861,8 @@
     "source": "meshy",
     "origin": "tools/assets/story_meshy.py from Meshy (mesh 01a230b2-c9f8-7666-bb31-a3b16c0e0d04, rig 01a230b4-13af-77b4-9d7e-1104211ad7d1)",
     "license": "own asset of the project owner (Meshy output, paid plan)",
-    "bytes": 690760,
-    "sha256": "deee4d8add1e4b6937357ed8861a7e552059e2169ca8d1315d53cd16b3b95ac8"
+    "bytes": 749504,
+    "sha256": "74638109bcf38ea6a3a44a66761610b394e4f4c74850e14c0cd99b09735f9a92"
   },
   {
     "asset": "story_rudi",

@@ -7,7 +7,14 @@
   "simplify_error": 0.0005,
   "crease_deg": 60,
   "gltf_transform": "@gltf-transform/cli@4.5.1",
-  "idle": "4 s breathing loop keyed every 0.25 s on the standing pose (rig rest pose, arm joints at the mean rotation of the Meshy walk cycle): chest pitch 1.5 degrees, head turn 3 degrees, arms 2 degrees (IDLE_SWAY)"
+  "idle": "4 s breathing loop keyed every 0.25 s on the standing pose (rig rest pose, arm joints at the mean rotation of the Meshy walk cycle): chest pitch 1.5 degrees, head turn 3 degrees, arms 2 degrees (IDLE_SWAY)",
+  "plain_texture": {
+   "note": "plain_regions: faces of a region on light material (median sample colour brighter than min_light) are repainted in UV space (grown by grow_px) with their colour smoothed over the 3D surface (smooth_steps; light neighbours outside the region hold the rim, other material does not count) plus the texture's grain finer than 2 px, clipped to grain",
+   "min_light": 0.42,
+   "smooth_steps": 6,
+   "grow_px": 1.5,
+   "grain": 0.03
+  }
  },
  "figures": [
   {
@@ -136,14 +143,30 @@
     "walk": "093dea54ecca6e8ed2b1320489cf3098a14d661ae7f5053d302e082b5c34e00c",
     "run": "b1743e7b8c2c3fc62b6f5594d439adc02287cb9b298c9715ca9d067362eb2ad4"
    },
+   "plain_texture": [
+    {
+     "note": "Meshy printed a swoosh-like brand mark on the side panels of both sneakers; the concept has plain sneakers",
+     "low": [
+      -0.26,
+      0.03,
+      -0.135
+     ],
+     "high": [
+      0.26,
+      0.105,
+      0.06
+     ],
+     "side": 0.5
+    }
+   ],
    "clips": [
     "idle",
     "walk",
     "run"
    ],
    "triangles": 23470,
-   "bytes": 690760,
-   "sha256": "deee4d8add1e4b6937357ed8861a7e552059e2169ca8d1315d53cd16b3b95ac8"
+   "bytes": 749504,
+   "sha256": "74638109bcf38ea6a3a44a66761610b394e4f4c74850e14c0cd99b09735f9a92"
   },
   {
    "asset": "rudi",

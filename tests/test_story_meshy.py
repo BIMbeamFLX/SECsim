@@ -166,3 +166,52 @@ def test_place_static_scales_length_and_stands_on_the_ground() -> None:
     assert placed[:, 1].min() == pytest.approx(0)
     assert placed[:, 0].min() == pytest.approx(-placed[:, 0].max())
     assert story_meshy.triangles(glb.write_glb(placed_doc, binary)) == 1
+
+
+def test_region_faces_takes_sideways_faces_inside_the_box() -> None:
+    points = np.array(
+        [[0.2, 0.05, 0], [0.2, 0.08, 0], [0.2, 0.05, 0.03], [0, 0.05, 0], [0.03, 0.05, 0]],
+        float,
+    )
+    tris = np.array([[0, 1, 2], [3, 4, 0]])
+    side = story_meshy.region_faces(points, tris, [-0.3, 0, -0.1], [0.3, 0.1, 0.1], 0.5)
+    assert side.tolist() == [True, False]
+    outside = story_meshy.region_faces(points, tris, [-0.3, 0, 0.05], [0.3, 0.1, 0.1], 0.5)
+    assert outside.tolist() == [False, False]
+
+
+def test_face_colour_ignores_a_thin_line_across_the_face() -> None:
+    image = np.full((64, 64, 3), 0.8)
+    image[:, 30:32] = 0.1
+    uv = np.array([[0.1, 0.1], [0.9, 0.1], [0.1, 0.9]])
+    colour = story_meshy.face_colours(image, uv, np.array([[0, 1, 2]]))
+    assert np.allclose(colour, 0.8)
+
+
+def test_smoothing_is_held_by_the_rim_and_ignores_other_material() -> None:
+    # A strip of four faces: dark cloth, held light rim, free mark, held light rim.
+    key = np.arange(10)
+    tris = np.array([[0, 1, 2], [1, 2, 3], [2, 3, 4], [3, 4, 5]])
+    colour = np.array([[0.1] * 3, [0.8] * 3, [0.3] * 3, [0.8] * 3])
+    free = np.array([False, False, True, False])
+    held = np.array([False, True, False, True])
+    vertex = story_meshy.smooth_colours(key, tris, colour, free, held, steps=20)
+    assert np.allclose(vertex[[2, 3, 4]], 0.8, atol=1e-3)
+    assert np.allclose(vertex[0], 0)
+
+
+def test_repaint_fills_the_face_with_its_corner_colours_plus_grain() -> None:
+    image = np.zeros((32, 32, 3))
+    uv = np.array([[0.1, 0.1], [0.9, 0.1], [0.1, 0.9]])
+    corners = np.array([[[0.5, 0.5, 0.5]] * 3])
+    grain = np.full((32, 32, 3), 0.01)
+    out = story_meshy.repaint_faces(image, uv, np.array([[0, 1, 2]]), corners, grain, 1.0)
+    assert np.allclose(out[8, 8], 0.51)
+    assert np.allclose(out[30, 30], 0)
+
+
+def test_only_maxi_has_a_plain_texture_region() -> None:
+    figures = {f["asset"]: f for f in manifest()["figures"]}
+    assert [name for name, f in figures.items() if "plain_texture" in f] == ["maxi"]
+    recipe = manifest()["recipe"]["plain_texture"]
+    assert set(recipe) >= {"min_light", "smooth_steps", "grow_px", "grain"}

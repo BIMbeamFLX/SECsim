@@ -833,6 +833,11 @@ pinned again in `own.json` (source `meshy`) and served from `assets/models/story
   joints at the mean rotation of the walk cycle, so the arms hang instead of the A-pose. On it
   the chest pitches 1.5°, the head turns 3° and the arms swing 2° on a sine (`IDLE_SWAY`).
 - Racoodni: static, scaled to 0.47 m from nose to tail tip (z), centred, feet on y = 0, facing +z.
+- Maxi: Meshy printed a swoosh-like brand mark on both sides of his sneakers; the concept has
+  plain ones. `plain_texture` in the manifest names the region (the side panels, in metres of the
+  rest pose); the build repaints those faces in the base colour map as their colour smoothed over
+  the 3D surface plus the fine grain, so the mark goes without a regeneration. Mapsky's sneakers
+  were checked the same way and carry only panel seams.
 - All: normals re-smoothed across Meshy's UV seams (crease 60°; the raw files shade faces as
   facets), tangents dropped, texture 1024 px WebP (quality 95), simplify ratio 0.75 at error
   0.0005, meshopt (glTF-Transform 4.5.1).
@@ -843,7 +848,7 @@ pinned again in `own.json` (source `meshy`) and served from `assets/models/story
 | `bowline` | 1.68 m | 29,298 | 0.91 MB | idle, walk, run | `01a230b2-acf5-77bd-9e3c-8c2d2858281f` |
 | `graca` | 1.61 m | 27,988 | 0.69 MB | idle, walk, run | `01a230b2-b6ac-7051-abc7-5df7d31d6e52` |
 | `mapsky` | 1.79 m | 24,474 | 0.71 MB | idle, walk, run | `01a230b2-bff5-74b5-9532-bc9c2ff2e2b6` |
-| `maxi` | 1.74 m | 23,470 | 0.69 MB | idle, walk, run | `01a230b2-c9f8-7666-bb31-a3b16c0e0d04` |
+| `maxi` | 1.74 m | 23,470 | 0.75 MB | idle, walk, run | `01a230b2-c9f8-7666-bb31-a3b16c0e0d04` |
 | `rudi` | 1.78 m | 26,468 | 0.83 MB | idle, walk, run | `01a230b2-d55a-757e-aa07-4eeaa05ddd0d` |
 | `senhor-to` | 1.7 m | 23,375 | 0.66 MB | idle, walk, run | `01a230b2-e04a-732a-9c74-0827066b9bab` |
 | `sicher` | 1.75 m | 23,039 | 0.59 MB | idle, walk, run | `01a230b2-e8e8-7533-aa3e-bc7b3ec97e92` |

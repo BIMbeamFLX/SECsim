@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
 import logging
 import os
@@ -29,6 +30,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+from PIL import Image
 
 from . import glb, own
 
@@ -231,10 +233,197 @@ def resmooth(doc: Doc, binary: bytes, out: bytearray, crease_deg: float) -> None
             attrs["NORMAL"] = append_accessor(doc, out, smooth, "VEC3")
 
 
-def merge_clips(rigged: bytes, clips: dict[str, bytes], crease_deg: float) -> bytes:
-    """Rigged Meshy GLB with smooth normals, idle and the given clips instead of its bind pose."""
+def box_blur(plane: np.ndarray, radius: int) -> np.ndarray:
+    """Mean over a (2 radius + 1) square around each pixel, edges clamped; any trailing axes."""
+    out = plane.astype(float)
+    for axis in (0, 1):
+        pad = [(0, 0)] * out.ndim
+        pad[axis] = (radius + 1, radius)
+        sums = np.cumsum(np.pad(out, pad, mode="edge"), axis=axis)
+        size = out.shape[axis]
+        upper = np.take(sums, np.arange(2 * radius + 1, 2 * radius + 1 + size), axis=axis)
+        lower = np.take(sums, np.arange(size), axis=axis)
+        out = (upper - lower) / (2 * radius + 1)
+    return out
+
+
+def soft_blur(plane: np.ndarray, radius: int) -> np.ndarray:
+    """Three box blurs: close to a Gaussian of sigma about radius."""
+    for _ in range(3):
+        plane = box_blur(plane, radius)
+    return plane
+
+
+def region_faces(
+    points: np.ndarray, tris: np.ndarray, low: list[float], high: list[float], side: float
+) -> np.ndarray:
+    """Triangles whose centre lies in the box low..high and whose normal faces sideways (|x|)."""
+    centre = points[tris].mean(axis=1)
+    inside = np.all((centre >= low) & (centre <= high), axis=1)
+    normal = np.cross(
+        points[tris[:, 1]] - points[tris[:, 0]], points[tris[:, 2]] - points[tris[:, 0]]
+    )
+    length = np.maximum(np.linalg.norm(normal, axis=1), 1e-20)
+    return inside & (np.abs(normal[:, 0]) / length >= side)
+
+
+# Barycentric sample points per face for its plain colour: centre, inner ring, near the corners.
+_SAMPLES = np.array(
+    [
+        [1, 1, 1],
+        [4, 1, 1],
+        [1, 4, 1],
+        [1, 1, 4],
+        [2, 2, 1],
+        [2, 1, 2],
+        [1, 2, 2],
+        [6, 1, 1],
+        [1, 6, 1],
+        [1, 1, 6],
+        [3, 3, 1],
+        [1, 3, 3],
+    ],
+    float,
+)
+_SAMPLES /= _SAMPLES.sum(axis=1, keepdims=True)
+_LUMA = np.array([0.2126, 0.7152, 0.0722])
+
+
+def face_colours(image: np.ndarray, uv: np.ndarray, tris: np.ndarray) -> np.ndarray:
+    """Plain colour of each face: the median of the texture at _SAMPLES, so thin lines drop out."""
+    height, width = image.shape[:2]
+    at = np.einsum("sk,fkc->fsc", _SAMPLES, uv[tris])
+    cols = np.clip((at[..., 0] * width).astype(int), 0, width - 1)
+    rows = np.clip((at[..., 1] * height).astype(int), 0, height - 1)
+    return np.median(image[rows, cols], axis=1)
+
+
+def smooth_colours(
+    key: np.ndarray,
+    tris: np.ndarray,
+    colour: np.ndarray,
+    free: np.ndarray,
+    held: np.ndarray,
+    steps: int,
+) -> np.ndarray:
+    """Colour per position key after smoothing the free faces over the surface.
+
+    A position key joins the copies of a vertex that Meshy split at UV seams, so the smoothing
+    runs over the 3D surface, not the UV atlas. Only free and held faces count; held faces keep
+    their colour and hold the rim, so the repaint meets them without a step, and other faces
+    (another material) do not tint it.
+    """
+    corners = key[tris]
+    counted = free | held
+    count = np.bincount(corners[counted].ravel(), minlength=key.max() + 1).astype(float)
+    colour = colour.copy()
+
+    def per_vertex() -> np.ndarray:
+        summed = np.zeros((len(count), 3))
+        np.add.at(summed, corners[counted].ravel(), np.repeat(colour[counted], 3, axis=0))
+        return summed / np.maximum(count, 1)[:, None]
+
+    for _ in range(steps):
+        colour[free] = per_vertex()[corners[free]].mean(axis=1)
+    return per_vertex()
+
+
+def repaint_faces(
+    image: np.ndarray,
+    uv: np.ndarray,
+    tris: np.ndarray,
+    corner_colour: np.ndarray,
+    grain: np.ndarray,
+    grow_px: float,
+) -> np.ndarray:
+    """Fill each face's UV triangle (grown by grow_px) with its corner colours plus grain."""
+    height, width = image.shape[:2]
+    out = image.copy()
+    top = np.array([width - 1, height - 1])
+    for tri, colours in zip(uv[tris] * [width, height], corner_colour, strict=True):
+        low = np.clip(np.floor(tri.min(axis=0) - grow_px).astype(int), 0, top)
+        high = np.clip(np.ceil(tri.max(axis=0) + grow_px).astype(int), 0, top)
+        xs, ys = np.meshgrid(np.arange(low[0], high[0] + 1), np.arange(low[1], high[1] + 1))
+        a, b, c = tri
+        det = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
+        if abs(det) < 1e-9:
+            continue
+        px, py = xs + 0.5 - c[0], ys + 0.5 - c[1]
+        w0 = ((b[1] - c[1]) * px + (c[0] - b[0]) * py) / det
+        w1 = ((c[1] - a[1]) * px + (a[0] - c[0]) * py) / det
+        weights = np.stack([w0, w1, 1 - w0 - w1], axis=-1)
+        # A pixel may lie up to grow_px outside an edge; in barycentric terms that is about
+        # grow_px over the triangle's height on that edge.
+        edges = [np.linalg.norm(b - c), np.linalg.norm(c - a), np.linalg.norm(a - b)]
+        heights = abs(det) / np.maximum(edges, 1e-9)
+        inside = np.all(weights >= -grow_px / heights, axis=-1)
+        weights = np.clip(weights, 0, None)
+        weights /= np.maximum(weights.sum(axis=-1, keepdims=True), 1e-9)
+        fill = np.clip(weights @ colours + grain[ys, xs], 0, 1)
+        out[ys[inside], xs[inside]] = fill[inside]
+    return out
+
+
+def plain_regions(
+    doc: Doc, binary: bytes, out: bytearray, regions: list[dict], recipe: dict
+) -> int:
+    """Repaint marks off the base colour texture where regions cover the mesh; returns pixels.
+
+    Each region is a box (metres, rest pose of the rigged mesh) and a side threshold. Its faces
+    on light material (plain colour brighter than min_light) are repainted as their colour
+    smoothed over the surface (smooth_steps) plus the texture's grain finer than two pixels,
+    clipped to grain: printed marks and their lines go, the surface stays.
+    """
+    primitive = doc["meshes"][0]["primitives"][0]
+    attrs = primitive["attributes"]
+    points = read_accessor(doc, binary, attrs["POSITION"]).astype(float)
+    uv = read_accessor(doc, binary, attrs["TEXCOORD_0"]).astype(float)
+    tris = read_accessor(doc, binary, primitive["indices"]).reshape(-1, 3).astype(np.int64)
+    material = doc["materials"][primitive["material"]]
+    texture = doc["textures"][material["pbrMetallicRoughness"]["baseColorTexture"]["index"]]
+    image_doc = doc["images"][texture["source"]]
+    view = doc["bufferViews"][image_doc["bufferView"]]
+    start = view.get("byteOffset", 0)
+    image = Image.open(io.BytesIO(binary[start : start + view["byteLength"]])).convert("RGB")
+    pixels = np.asarray(image, float) / 255
+    colour = face_colours(pixels, uv, tris)
+    chosen = np.zeros(len(tris), bool)
+    for region in regions:
+        chosen |= region_faces(points, tris, region["low"], region["high"], region["side"])
+    light = colour @ _LUMA > recipe["min_light"]
+    chosen &= light
+    key = np.unique(np.round(points, 6), axis=0, return_inverse=True)[1].ravel()
+    vertex = smooth_colours(key, tris, colour, chosen, light & ~chosen, recipe["smooth_steps"])
+    grain = np.clip(pixels - soft_blur(pixels, 1), -recipe["grain"], recipe["grain"])
+    plain = repaint_faces(
+        pixels, uv, tris[chosen], vertex[key[tris[chosen]]], grain, recipe["grow_px"]
+    )
+    encoded = io.BytesIO()
+    Image.fromarray(np.rint(plain * 255).astype(np.uint8)).save(encoded, "PNG")
+    out.extend(b"\0" * (-len(out) % 4))
+    doc["bufferViews"].append({"buffer": 0, "byteOffset": len(out), "byteLength": encoded.tell()})
+    out.extend(encoded.getvalue())
+    doc["buffers"] = [{"byteLength": len(out)}]
+    image_doc |= {"bufferView": len(doc["bufferViews"]) - 1, "mimeType": "image/png"}
+    return int(np.count_nonzero(np.abs(plain - pixels).max(axis=2) > 1 / 255))
+
+
+def merge_clips(
+    rigged: bytes,
+    clips: dict[str, bytes],
+    crease_deg: float,
+    plain: list[dict] | None = None,
+    plain_recipe: dict | None = None,
+) -> bytes:
+    """Rigged Meshy GLB with smooth normals, idle and the given clips instead of its bind pose.
+
+    plain lists texture regions to clear of marks (plain_regions) with plain_recipe.
+    """
     doc, binary = glb.read_glb(rigged)
     out = bytearray(binary)
+    if plain:
+        changed = plain_regions(doc, binary, out, plain, plain_recipe or {})
+        log.info("plain texture: %d pixels painted over", changed)
     joints = {node.get("name"): i for i, node in enumerate(doc["nodes"])}
     named: dict[str, dict] = {}
     for clip, data in clips.items():
@@ -349,7 +538,13 @@ def build_one(entry: dict, recipe: dict, src: Path, tmp: Path) -> bytes:
             raise ValueError(f"{entry['asset']}: {role} differs from its pin")
     entry["source_sha256"] = {role: sha256_bytes(data) for role, data in files.items()}
     if "rigged" in files:
-        raw = merge_clips(files["rigged"], {c: files[c] for c in CLIPS}, recipe["crease_deg"])
+        raw = merge_clips(
+            files["rigged"],
+            {c: files[c] for c in CLIPS},
+            recipe["crease_deg"],
+            entry.get("plain_texture"),
+            recipe.get("plain_texture"),
+        )
     else:
         raw = place_static(files["mesh"], entry["length_m"], recipe["crease_deg"])
     (tmp / "raw.glb").write_bytes(raw)
