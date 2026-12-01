@@ -88,6 +88,7 @@ describe('icon slots in the HUD, the phone and the cards (ORDERS-b3.md)', () => 
       ['objectives/view.ts', ['TOAST_ICONS[kind]']],
       ['objectives/director.ts', ["STORY.toastS, 'newItem')"]],
       ['game.ts', ["story.toast(title, note, 'taxiUnlocked')"]],
+      ['wallet/view.ts', ['icon(WALLET_ICONS.euro', 'icon(WALLET_ICONS.sats']],
       ['audio/radio.ts', ['RADIO_ICONS.on : RADIO_ICONS.muted']],
       ['ui/playerPortrait.ts', ['icon(CHECK_ICON']],
       ['quests/logbook-view.ts', ['icon(CHECK_ICON']],

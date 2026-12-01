@@ -1,6 +1,8 @@
 /** Screen side of the wallet: the HUD strip and the swap overlay (offer, receipt, done). */
 import './wallet.css';
 import { type Art2dKey, withArt2d } from '../art2d';
+import { icon } from '../ui/icons';
+import { WALLET_ICONS } from '../ui/iconSlots';
 import { hudSlot } from '../ui/slots';
 import { SWAP_LINES } from './lines.data';
 import {
@@ -31,6 +33,9 @@ export const SPEAKER_ART = {
   kiosk: 'portraits-graca',
   phone: null,
 } as const satisfies Record<SwapVia, Art2dKey | null>;
+
+/** The Time-Savings Bank seal over the head of the swap receipt, shown at 32 px (grey). */
+export const BANK_SEAL_ART = 'ui-bank-seal' satisfies Art2dKey;
 
 /** The small burst beside "+100,000 sats". */
 export const SATS_ART = 'ui-sats-burst' satisfies Art2dKey;
@@ -81,8 +86,11 @@ export function createWalletView(container: HTMLElement): WalletView {
   const strip = element('div', 'hud-panel wallet-strip');
   strip.hidden = true;
   strip.setAttribute('aria-label', 'Wallet');
+  // Each side leads with its mark: the bank card grey, the sats orange (wallet.css).
+  strip.append(icon(WALLET_ICONS.euro, { size: 's', lead: true }));
   const eur = element('span', 'wallet-eur', strip);
   element('span', 'wallet-dot', strip).textContent = '·';
+  strip.append(icon(WALLET_ICONS.sats, { size: 's', lead: true }));
   const sats = element('span', 'wallet-sats', strip);
   hudSlot(container, 'notice').append(strip);
 
@@ -120,7 +128,9 @@ export function createWalletView(container: HTMLElement): WalletView {
   function drawReceipt(flow: SwapFlow): void {
     const receipt = flow.receipt;
     const paper = element('div', 'wallet-receipt', overlay);
-    element('div', 'wallet-receipt-head', paper).textContent = SWAP_LINES.receipt.head;
+    const head = element('div', 'wallet-receipt-head', paper);
+    head.textContent = SWAP_LINES.receipt.head;
+    picture(head, BANK_SEAL_ART, 'wallet-receipt-seal', 32);
     if (!receipt) {
       element('div', 'wallet-receipt-thanks', paper).textContent = SWAP_LINES.empty;
       return;
