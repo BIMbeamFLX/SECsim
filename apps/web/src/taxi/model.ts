@@ -11,7 +11,7 @@ import {
   CanvasTexture,
   Color,
   CylinderGeometry,
-  DoubleSide,
+  FrontSide,
   Float32BufferAttribute,
   Group,
   InstancedMesh,
@@ -242,7 +242,10 @@ function signTexture(): CanvasTexture | null {
     paintRankSign);
 }
 
-/** Rank signs: a grey pole with a yellow board at each spot, facing yaw. */
+/**
+ * Rank signs: a grey pole with a yellow board at each spot, facing yaw. The board is two
+ * front-side planes back to back, so the plate reads the right way round from both sides.
+ */
 export function createRankSigns(
   spots: readonly { x: number; y: number; z: number; yaw: number }[],
 ): { object: Group; dispose(): void } {
@@ -256,15 +259,18 @@ export function createRankSigns(
     color: texture ? 0xffffff : TAXI_COLORS.body,
     map: texture,
     roughness: 0.7,
-    side: DoubleSide,
+    side: FrontSide,
   });
   for (const spot of spots) {
     const pole = new Mesh(poleGeometry, poleMaterial);
     pole.position.set(spot.x, spot.y + 1.2, spot.z);
-    const board = new Mesh(boardGeometry, boardMaterial);
-    board.position.set(spot.x, spot.y + 2.2, spot.z);
-    board.rotation.y = spot.yaw;
-    object.add(pole, board);
+    object.add(pole);
+    for (const turn of [0, Math.PI]) {
+      const board = new Mesh(boardGeometry, boardMaterial);
+      board.position.set(spot.x, spot.y + 2.2, spot.z);
+      board.rotation.y = spot.yaw + turn;
+      object.add(board);
+    }
   }
   return {
     object,

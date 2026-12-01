@@ -13,8 +13,13 @@ import {
   taxiDestinations,
   visit,
 } from '../src/taxi/logic';
-import { Vector3 } from 'three';
-import { createTaxiGeometry, parkedTaxiMatrix, TAXI_SIZE } from '../src/taxi/model';
+import { FrontSide, type Mesh, type MeshStandardMaterial, Vector3 } from 'three';
+import {
+  createRankSigns,
+  createTaxiGeometry,
+  parkedTaxiMatrix,
+  TAXI_SIZE,
+} from '../src/taxi/model';
 
 const FLAT: TaxiPlace = { nr: 3, name: 'Flat', x: 0, z: 890 };
 const COWORK: TaxiPlace = { nr: 2, name: 'Coworking', x: 174, z: 733 };
@@ -277,5 +282,19 @@ describe('parked rank taxi', () => {
     // Without a sampler it stays level, as before.
     const level = new Vector3(0, 0, halfL).applyMatrix4(parkedTaxiMatrix(pose));
     expect(level.y).toBeCloseTo(pose.y, 6);
+  });
+});
+
+describe('taxi rank sign', () => {
+  it('shows the plate the right way round from both sides: two front-side boards back to back', () => {
+    const signs = createRankSigns([{ x: 3, y: 1, z: -2, yaw: 0.4 }]);
+    const boards = signs.object.children.filter((child) => child.position.y > 3) as Mesh[];
+    expect(boards).toHaveLength(2);
+    for (const board of boards) {
+      expect((board.material as MeshStandardMaterial).side).toBe(FrontSide);
+    }
+    expect(boards[1].rotation.y - boards[0].rotation.y).toBeCloseTo(Math.PI, 6);
+    expect(boards[0].position.equals(boards[1].position)).toBe(true);
+    signs.dispose();
   });
 });
