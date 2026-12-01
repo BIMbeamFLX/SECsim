@@ -696,6 +696,25 @@ picture. The five batch-1 redos replace their files: `b1-loading`, `b1-lockin-ti
 native 1664x936 renders and ship at that size, at quality 54 to 62 (about 245 KB each, the
 loading screen 281 KB); the trolley (`-v2`) is grey all over.
 
+Batch 3 world wiring (A1, A2; `apps/web/src/world/painted.ts` paints a canvas plain at once and
+again with its picture's used area, then the code's words on top). The landmark sign atlas
+(`world/layers/landmarks/signs.ts`) gives every cell its decal's aspect: rooftop plate,
+gate fascia, the seamless talks banner tiled at its own scale, bar band, the poncha board
+(contained, A-frame wood at the sides) and the ping-pong poster (words in its top quarter); the
+rooftop plate now clears the hip roof's ridge. The ship's flag draws the sailcloth under the
+logo. The city story (`world/layers/props/cityArt.ts`, `cityStory.ts`) paints the Zarco
+inscription, the bank fascia (lit and tinted by the week's green, dusty from week 4), the jar
+label and the board headers; picture-only plates cover the ATM screen (FIAT LUX in its header
+band, idle or printing; dark from week 4), SicherBot's CRT (smile in week 2), the memorial's
+plaque and correction (the 3D strike bars stay), the cork faces and the pinned notices (row 0
+on the courtyard and pier boards, row 1 at the Lido). The taxi rank board, the scooter's rear
+plate and the door plaques draw their pictures under TAXI, 21M and the door name. Gigi's
+notices (`interiors/papers.ts`) hang as painted sheets with his cutout in the frame and the
+signer's print in the seal circle; the inspect cards move their words onto the paper; Rudi's
+note gets the orange or grey blot with the seal glyph once its seal is inspected. The purple
+blot waits for the week 2 barbecue invitation (batch 4). Each slot keeps its plain look until
+its picture has loaded, and when it fails.
+
 ## Asset round 1 (2026-11-22)
 
 Six groups of built models in `apps/web/public/assets/models/<group>/<set>/` (git-ignored,
