@@ -165,3 +165,62 @@
 .logbook-row[data-status="now"] .logbook-note { font-weight: 400; color: var(--ui-text); }
 .logbook-row[data-status="later"], .logbook-row[data-done="false"] { color: var(--ui-dim); }
 .logbook-row[data-done="true"] .logbook-name [data-icon="check"] { color: var(--ui-phosphor); vertical-align: -2px; }
+
+/* The Friday barbecue invitation (invite.ts): the painted card carries the title and the tags,
+   the code's purple wax and seal glyph sit in its ring. Plain until the card has loaded. */
+.mission-invite.is-painted {
+  position: relative;
+  container-type: inline-size;
+  max-width: 30rem;
+  aspect-ratio: 640 / 240;
+  margin-block: .2rem .45rem;
+  color: #2b241c;
+  background: var(--invite) center / 100% 100% no-repeat;
+}
+.mission-invite.is-painted .mission-invite-words {
+  position: absolute;
+  left: var(--invite-left);
+  right: var(--invite-right);
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: clamp(10px, 3.6cqw, 15px);
+  line-height: 1.25;
+  text-align: center;
+}
+.mission-invite.is-painted strong { display: block; text-wrap: balance; }
+.mission-invite.is-painted .mission-guests { justify-content: center; gap: .3em; margin-top: .5em; }
+.mission-invite.is-painted .mission-guests span {
+  padding: .1em .45em;
+  border-color: #8b7a5d;
+  font-size: .92em;
+}
+.mission-invite.is-painted .mission-guests .is-delivered { border-color: #6a3fc0; color: #4b2392; }
+.mission-invite-wax {
+  position: absolute;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  background: no-repeat center / contain;
+  animation: mission-stamp .28s ease-out;
+}
+.mission-invite-wax svg { width: 52%; height: 52%; opacity: .82; }
+@keyframes mission-stamp { from { transform: translate(-50%, -50%) scale(1.5); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .mission-invite-wax { animation: none; } }
+
+/* The ATM's words on its painted thermal slip (512x220, torn top, hourglass band). */
+.mission-field blockquote.mission-atm-slip {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  max-width: 20rem;
+  aspect-ratio: 512 / 220;
+  margin-inline: auto;
+  padding: 11% 14% 6%;
+  border: 0;
+  color: #34332e;
+  font-size: .95rem;
+  line-height: 1.3;
+  text-align: center;
+  background: var(--slip) center / 100% 100% no-repeat;
+}

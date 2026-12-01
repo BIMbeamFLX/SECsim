@@ -20,7 +20,14 @@ import {
   WALL_ORDER,
 } from './engine';
 import { KEYS, type Line, NOTES, PAGES, T, WALLS } from './rooms/w1';
-import { ITEM_ART, type ItemGlyph, itemGlyph, pictureUrl, useLockinPictures } from './pictures';
+import {
+  ITEM_ART,
+  type ItemGlyph,
+  itemGlyph,
+  pictureUrl,
+  stampFrame,
+  useLockinPictures,
+} from './pictures';
 import type { ShowResult } from './show';
 
 /** Close-ups that open as a comic panel. */
@@ -493,7 +500,8 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
     if (!show) return '';
     const result = show.result;
     const screen = result
-      ? `<div class="li-stamp" data-stamp="${result.stamp}">${esc(result.lines[0].text)}</div>` +
+      ? `<div class="li-stamp" data-stamp="${result.stamp}" ` +
+        `data-frame="${stampFrame(result.lines[0].text)}">${esc(result.lines[0].text)}</div>` +
         `<p class="li-zaps">Zaps: ${result.zaps}</p>` +
         result.notes.map((note) => `<p>${esc(note)}</p>`).join('') +
         result.lines

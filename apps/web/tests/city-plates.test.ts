@@ -7,6 +7,9 @@ import {
   NOTICE_PAPERS,
   noticeArea,
   paintAtm,
+  paintAtmSlip,
+  paintBailoutNote,
+  paintBailoutParcel,
   paintFascia,
   paintMemorial,
   paintNotice,
@@ -82,5 +85,23 @@ describe('city story plates', () => {
     const { g, calls } = recorder();
     paintMemorial(g, 256, 256, image);
     expect(texts(calls)).toEqual(expect.arrayContaining(['€2 MILLION', '€4 MILLION']));
+  });
+
+  it('writes the week 3 papers in grey over their pictures, the slip inside its margin', () => {
+    const cases = [
+      [paintBailoutParcel, CITY_PLATES.bailoutParcel, ['Bailout package']],
+      [paintBailoutNote, CITY_PLATES.bailoutNote, ['EURO', '50']],
+      [paintAtmSlip, CITY_PLATES.atmSlip, ['Thank you for your', 'donation to stability.']],
+    ] as const;
+    for (const [paint, plate, words] of cases) {
+      const { g, calls } = recorder();
+      paint(g, 512, 140, image);
+      expect(first(calls, 'drawImage')).toBe(0);
+      expect(calls[0].args.slice(1, 5)).toEqual([...plate.area]);
+      expect(texts(calls)).toEqual([...words]);
+      // Bank papers are grey: no orange ink.
+      expect(JSON.stringify(g)).not.toMatch(/f7931a/i);
+    }
+    expect(ART2D[CITY_PLATES.atmSlip.key].alpha).toBe(true);
   });
 });

@@ -13,8 +13,10 @@
 <path d="M28 105q33-11 80-14l12-7h60l12 7q48 3 81 14" fill="#b7a080" stroke="#263c40" stroke-width="2"/>
 <path d="M43 105q58-13 105-13m10 0q50 0 97 13m-192-1q57-9 85-9m11 0q44 1 78 9" fill="none" stroke="#665b4b" stroke-width="1"/>
 <path class="mission-stream" fill="none" stroke="#ffbc77" stroke-width="2.3"/>
-<path d="M139 92h22l-4-6-1-6-5-3-4 4-2 5z" fill="#344247" stroke="#eee0bc" stroke-width="1.4"/>
-<path d="M145 88h12m-9 2h6m-1-8 4-5-2-1-5 5" fill="none" stroke="#c38a56" stroke-width="1.1"/>
+<g data-overlay="" class="mission-monitor">
+  <path d="M139 92h22l-4-6-1-6-5-3-4 4-2 5z" fill="#344247" stroke="#eee0bc" stroke-width="1.4"/>
+  <path d="M145 88h12m-9 2h6m-1-8 4-5-2-1-5 5" fill="none" stroke="#c38a56" stroke-width="1.1"/>
+</g>
 <g data-markers="" stroke-width="1.3">
   <g transform="translate(48 48)"><circle r="6"/><path d="m-3 3 6-6"/></g>
   <g transform="translate(148 38)"><circle r="6"/><path d="m-3 3 6-6"/></g>
