@@ -1,8 +1,16 @@
 /** Screen side of the wallet: the HUD strip and the swap overlay (offer, receipt, done). */
 import './wallet.css';
+import { type Art2dKey, withArt2d } from '../art2d';
 import { hudSlot } from '../ui/slots';
 import { SWAP_LINES } from './lines.data';
-import { fillLine, formatEur, formatSats, type SwapFlow, type WalletState } from './logic';
+import {
+  fillLine,
+  formatEur,
+  formatSats,
+  type SwapFlow,
+  type SwapVia,
+  type WalletState,
+} from './logic';
 import { PRICES, SWAP_TIMING } from './prices.data';
 
 /** The wallet's DOM. */
@@ -17,6 +25,39 @@ export interface WalletView {
 }
 
 const GROUPED = new Intl.NumberFormat('en-GB');
+
+/** Portrait beside the speaker tag, by where the swap happens: the phone has no face. */
+export const SPEAKER_ART = {
+  kiosk: 'portraits-graca',
+  phone: null,
+} as const satisfies Record<SwapVia, Art2dKey | null>;
+
+/** The small burst beside "+100,000 sats". */
+export const SATS_ART = 'ui-sats-burst' satisfies Art2dKey;
+
+/** Pictures that have loaded, by asset id; a slot without one keeps its text only. */
+const pictures = new Map<Art2dKey, string>();
+
+/** A picture of `key` into `slot`, at once if it has loaded, else as soon as it does. */
+function picture(slot: HTMLElement, key: Art2dKey | null, className: string, size: number): void {
+  if (!key) return;
+  const put = (url: string): void => {
+    if (slot.querySelector(`.${className}`)) return;
+    const image = document.createElement('img');
+    image.className = className;
+    image.src = url;
+    image.alt = '';
+    image.width = image.height = size;
+    slot.prepend(image);
+  };
+  const known = pictures.get(key);
+  if (known) put(known);
+  else
+    void withArt2d(key, (url) => {
+      pictures.set(key, url);
+      if (slot.isConnected) put(url);
+    });
+}
 
 function element<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -51,9 +92,16 @@ export function createWalletView(container: HTMLElement): WalletView {
   let bar: HTMLElement | null = null;
   let lastSats: number | null = null;
 
+  /** The speaker tag, with the speaker's portrait beside it where there is one. */
+  function speaker(via: SwapVia): void {
+    const who = element('div', 'wallet-swap-who', overlay);
+    element('div', 'wallet-swap-speaker', who).textContent = SWAP_LINES[via].speaker;
+    picture(who, SPEAKER_ART[via], 'wallet-swap-portrait', 48);
+  }
+
   function drawOffer(flow: SwapFlow, onPress: () => void): void {
     const lines = SWAP_LINES[flow.via];
-    element('div', 'wallet-swap-speaker', overlay).textContent = lines.speaker;
+    speaker(flow.via);
     element('h3', 'wallet-swap-title', overlay).textContent = lines.title;
     element('p', 'wallet-swap-line', overlay).textContent = lines.offer;
     const button = element('button', 'wallet-swap-button', overlay);
@@ -87,12 +135,14 @@ export function createWalletView(container: HTMLElement): WalletView {
   function drawDone(flow: SwapFlow): void {
     const lines = SWAP_LINES[flow.via];
     if (flow.receipt) {
-      element('div', 'wallet-swap-plus', overlay).textContent = fillLine(SWAP_LINES.toastTitle, {
+      const plus = element('div', 'wallet-swap-plus', overlay);
+      element('span', '', plus).textContent = fillLine(SWAP_LINES.toastTitle, {
         sats: GROUPED.format(flow.receipt.sats),
       });
+      picture(plus, SATS_ART, 'wallet-swap-burst', 36);
       element('div', 'wallet-swap-note', overlay).textContent = SWAP_LINES.toastNote;
     }
-    element('div', 'wallet-swap-speaker', overlay).textContent = lines.speaker;
+    speaker(flow.via);
     element('p', 'wallet-swap-line', overlay).textContent = flow.receipt
       ? lines.after
       : SWAP_LINES.empty;

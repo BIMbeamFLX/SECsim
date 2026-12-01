@@ -66,6 +66,22 @@
   text-transform: uppercase;
 }
 
+/* The speaker tag with Dona Graça's portrait beside it, once it has loaded (view.ts). */
+.wallet-swap-who {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+}
+
+.wallet-swap-portrait {
+  width: 48px;
+  height: 48px;
+  border: 1.5px solid var(--ui-ink);
+  border-radius: 50%;
+  object-fit: cover;
+}
+
 .wallet-swap-title {
   margin: 8px 0 4px;
   font-family: var(--ui-font-display);
@@ -160,10 +176,21 @@
 }
 
 .wallet-swap-plus {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
   color: var(--ui-orange);
   font-family: var(--ui-font-display);
   font-size: var(--ui-fs-xl);
   font-weight: 800;
+}
+
+/* The sats burst beside the amount; the number stays text. */
+.wallet-swap-burst {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
 }
 
 .wallet-swap-note {
