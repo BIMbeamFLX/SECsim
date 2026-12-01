@@ -56,7 +56,7 @@ def stage(tmp_path: Path, data: bytes) -> Path:
 def test_repo_manifest_is_pinned_and_skips_the_returned_files() -> None:
     entries = art2d.load_art()
     assert art2d.validate_art(entries) == []
-    assert len(entries) == 36 + 84 + 84
+    assert len(entries) == 36 + 84 + 84 + 65
     orders = {entry["order"] for entry in entries}
     assert "b1-to-portrait" not in orders
     # The Ze sheet and A-pose are reference only; the parrot ships as an icon, not a picture.
@@ -122,6 +122,42 @@ def test_batch_3_ships_every_accepted_picture_at_its_ordered_size() -> None:
         "talks",
         "ui",
         "world",
+    }
+
+
+def test_batch_4_ships_every_accepted_picture_and_keeps_the_zine_in_budget() -> None:
+    batch4 = [entry for entry in art2d.load_art() if entry["batch"] == 4]
+    assert len(batch4) == 65
+    assert len({entry["order"] for entry in batch4}) == 45
+    assert all("-v" not in entry["source"] for entry in batch4)
+    assert sum(entry["bytes"] for entry in batch4) < 1_800_000
+    # The eight zine pages (cover and z0 to z6) at native size, together under 1.5 MB.
+    zine = {entry["order"]: entry for entry in batch4 if entry["path"].startswith("art2d/zine/")}
+    assert sorted(zine) == ["b4-zine-cover", *(f"b4-zine-z{i}" for i in range(7))]
+    assert (zine["b4-zine-cover"]["width"], zine["b4-zine-cover"]["height"]) == (1664, 936)
+    assert all((e["width"], e["height"]) == (1536, 1024) for o, e in zine.items() if o[-2] == "z")
+    assert sum(entry["bytes"] for entry in zine.values()) < 1_500_000
+    by_asset = {entry["asset"]: entry for entry in batch4}
+    # Shrunk per slot: the atlas cell is 512x340, the pizza canvas reaches 1024 at most.
+    assert (by_asset["bedroom-window"]["width"], by_asset["bedroom-window"]["height"]) == (768, 510)
+    assert by_asset["office-pizza-top"]["bytes"] < 100_000
+    # Zé's badge joins the crew portraits at the size of Dona Graça's.
+    assert by_asset["portraits-ze"]["width"] == by_asset["portraits-ze"]["height"] == 160
+    roots = {entry["path"].split("/")[1] for entry in batch4}
+    assert roots == {
+        "airport",
+        "bedroom",
+        "bench",
+        "cabin",
+        "howto",
+        "missions",
+        "office",
+        "phone",
+        "portraits",
+        "rooms",
+        "ui",
+        "world",
+        "zine",
     }
 
 
