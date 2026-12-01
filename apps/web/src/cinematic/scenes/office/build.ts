@@ -25,6 +25,7 @@ import {
   type Texture,
   Vector3,
 } from 'three';
+import { withArt2d } from '../../../art2d';
 import { createRng } from '../../../util/random';
 import { lineText } from '../../script/text';
 import { createRainGlass } from './glass';
@@ -55,10 +56,14 @@ import {
   clockFace,
   fabric,
   greyCity,
+  OFFICE_ART,
   type Paint,
+  type Picture,
   paint,
+  SCREEN_ASPECT,
   sign,
   signLines,
+  swapInPicture,
   toTexture,
   workScreen,
 } from './screens';
@@ -95,7 +100,11 @@ export interface OfficeParts {
   phone: Object3D;
   glow: Mesh;
   mug: Object3D;
-  whiteboard: { paint: Paint; texture: CanvasTexture };
+  /**
+   * The meeting-room whiteboard: its canvas, texture and the painted board under the chart
+   * once it has loaded (null until then, and when it fails).
+   */
+  whiteboard: { paint: Paint; texture: CanvasTexture; base: Picture };
   playerSeat: { x: number; z: number; yaw: number };
   managerSpot: { x: number; z: number; yaw: number };
   colleagueBase: ColleagueBase[];
@@ -183,8 +192,11 @@ function shell(root: Group, textures: Texture[], scale: number): void {
 /** Window glass with rain and the grey city, plus mullions and window boards. */
 function windows(root: Group, textures: Texture[], scale: number): ShaderMaterial[] {
   const { minX, maxX, minZ, maxZ, windowBottomM: wb, windowTopM: wt, mullionStepM } = ROOM;
-  const city = greyCity(Math.round(2048 * scale), Math.round(1024 * scale));
+  const cityW = Math.round(2048 * scale);
+  const cityH = Math.round(1024 * scale);
+  const city = greyCity(cityW, cityH);
   const cityTex = toTexture(city, undefined, true);
+  swapInPicture(OFFICE_ART.city, cityTex, (image) => greyCity(cityW, cityH, image));
   textures.push(cityTex);
   const h = wt - wb;
   // The city plate stands 30 m out and spans 90 m by 45 m; the street is 13 m below the floor.
@@ -348,11 +360,16 @@ function furniture(
   ]);
   root.add(instances(monitorGeometry, MAT.dark(), monitors, 'office-monitors'));
   root.add(instances(boxAt(0.44, 0.02, 0.14), MAT.dark(), keyboards, 'office-keyboards'));
-  const screenGeometry = new PlaneGeometry(0.52, 0.31);
+  // 16:10 like the screen pictures, inside the 0.56 x 0.35 bezel.
+  const screenGeometry = new PlaneGeometry(0.52, 0.52 / SCREEN_ASPECT);
   const w = Math.round(512 * scale);
   const h = Math.round(320 * scale);
   const sheetTex = toTexture(workScreen('sheet', 'intro:office:sheet', w, h));
   const slideTex = toTexture(workScreen('slides', 'intro:office:slides', w, h));
+  swapInPicture(OFFICE_ART.sheet, sheetTex,
+    (image) => workScreen('sheet', 'intro:office:sheet', w, h, image));
+  swapInPicture(OFFICE_ART.slides, slideTex,
+    (image) => workScreen('slides', 'intro:office:slides', w, h, image));
   textures.push(sheetTex, slideTex);
   const screenMat = (map: Texture): MeshBasicMaterial =>
     new MeshBasicMaterial({ map, color: new Color(0.55, 0.57, 0.6) });
@@ -361,7 +378,10 @@ function furniture(
   sheetMesh.castShadow = false;
   slideMesh.castShadow = false;
   root.add(sheetMesh, slideMesh);
-  const playerTex = toTexture(calendarScreen(Math.round(640 * scale), Math.round(400 * scale)));
+  const calW = Math.round(640 * scale);
+  const calH = Math.round(400 * scale);
+  const playerTex = toTexture(calendarScreen(calW, calH));
+  swapInPicture(OFFICE_ART.chrome, playerTex, (image) => calendarScreen(calW, calH, image));
   textures.push(playerTex);
   const playerScreen = screenMat(playerTex);
   playerScreen.color.setRGB(0.7, 0.72, 0.75);
@@ -386,7 +406,10 @@ function furniture(
 }
 
 /** Meeting room: glass walls, frosted band, posts, table, whiteboard. */
-function meetingRoom(root: Group, scale: number): { paint: Paint; texture: CanvasTexture } {
+function meetingRoom(
+  root: Group,
+  scale: number,
+): { paint: Paint; texture: CanvasTexture; base: Picture } {
   const { minX, maxZ, maxX, minZ } = MEETING;
   const H = ROOM.heightM;
   const glass = new MeshStandardMaterial({
@@ -447,7 +470,16 @@ function meetingRoom(root: Group, scale: number): { paint: Paint; texture: Canva
   board.rotation.y = -Math.PI / 2;
   add(root, named(board, 'office-whiteboard'), false);
   add(root, new Mesh(boxBetween(maxX - 0.04, 0.86, cz - 0.95, maxX, 2.04, cz + 0.95), MAT.frame()));
-  return { paint: wb, texture };
+  // The painted board base: the chart is drawn on top of it each step (office.ts).
+  const whiteboard: { paint: Paint; texture: CanvasTexture; base: Picture } = {
+    paint: wb,
+    texture,
+    base: null,
+  };
+  void withArt2d(OFFICE_ART.whiteboard, (_url, image) => {
+    whiteboard.base = image;
+  });
+  return whiteboard;
 }
 
 /** Kitchenette next to the lift, coffee machine with its sign; the water cooler in the aisle. */

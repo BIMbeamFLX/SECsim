@@ -95,7 +95,9 @@ import {
   calendarScreen,
   drawWhiteboard,
   itNoticeScreen,
+  OFFICE_ART,
   suspendedScreen,
+  swapInPicture,
   toTexture,
 } from './office/screens';
 
@@ -229,6 +231,8 @@ export function createOfficeSet(): OfficeSet {
   const screens: Partial<Record<ScreenName, Texture>> = {};
   let scarfWork: Texture | null = null;
   let boardStep = -1;
+  /** The painted board the whiteboard was last drawn on (it may load after the first draw). */
+  let boardBase: CanvasImageSource | null = null;
   let clock = 0;
   let declined = 0;
   let level = 1;
@@ -343,9 +347,10 @@ export function createOfficeSet(): OfficeSet {
   function updateWhiteboard(progress: number): void {
     if (!parts) return;
     const step = Math.round(progress * 40);
-    if (step === boardStep) return;
+    if (step === boardStep && parts.whiteboard.base === boardBase) return;
     boardStep = step;
-    drawWhiteboard(parts.whiteboard.paint, step / 40);
+    boardBase = parts.whiteboard.base;
+    drawWhiteboard(parts.whiteboard.paint, step / 40, parts.whiteboard.base);
     parts.whiteboard.texture.needsUpdate = true;
   }
 
@@ -466,11 +471,17 @@ export function createOfficeSet(): OfficeSet {
       const w = Math.round(640 * scale);
       const h = Math.round(400 * scale);
       screens.calendar = parts.playerScreen.map ?? toTexture(calendarScreen(w, h));
-      screens.itnotice = toTexture(itNoticeScreen(w, h));
-      screens.autoreply = toTexture(autoReplyScreen(w, h));
-      screens.suspended = toTexture(
-        suspendedScreen(Math.round(512 * scale), Math.round(320 * scale)),
-      );
+      const itnotice = toTexture(itNoticeScreen(w, h));
+      const autoreply = toTexture(autoReplyScreen(w, h));
+      const [sw, sh] = [Math.round(512 * scale), Math.round(320 * scale)];
+      const suspended = toTexture(suspendedScreen(sw, sh));
+      // The painted screens replace the code ones once they load; the words stay code.
+      swapInPicture(OFFICE_ART.it, itnotice, (image) => itNoticeScreen(w, h, image));
+      swapInPicture(OFFICE_ART.chrome, autoreply, (image) => autoReplyScreen(w, h, image));
+      swapInPicture(OFFICE_ART.suspended, suspended, (image) => suspendedScreen(sw, sh, image));
+      screens.itnotice = itnotice;
+      screens.autoreply = autoreply;
+      screens.suspended = suspended;
       scarfWork = parts.scarfScreen.map;
 
       const full = DESK_WORKERS[context.quality];

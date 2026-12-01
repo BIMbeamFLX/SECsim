@@ -33,6 +33,7 @@ import {
   Vector2,
   Vector3,
 } from 'three';
+import { loadArt2d } from '../../../art2d';
 import { createRng } from '../../../util/random';
 import { lineText } from '../../script/text';
 import { boxAt, merge, type Place, placeMatrix } from './kit';
@@ -52,7 +53,7 @@ import {
   ROOM,
   ROW_Z,
 } from './layout';
-import { paint, toTexture, wrapSign } from './screens';
+import { OFFICE_ART, type Picture, paint, swapInPicture, toTexture, wrapSign } from './screens';
 
 /** Materials of the merged dressing meshes; grey values only. */
 type Bucket = 'metal' | 'dark' | 'light' | 'paper' | 'grey' | 'plant' | 'glass';
@@ -644,11 +645,25 @@ function icon(g: CanvasRenderingContext2D, kind: 'coin' | 'watch' | 'lock', cx: 
 
 /**
  * One bank poster in a slot: black frame, ink icon, slogan, the bank's name small. big: a
- * short slogan in large type under a small icon, to read from across the floor.
+ * short slogan in large type under a small icon, to read from across the floor. With its
+ * picture (black frame and ink illustration in the top 40 %) the words fill the plain paper.
  */
 function bankPoster(g: CanvasRenderingContext2D, slot: number, key: string,
-  kind: 'coin' | 'watch' | 'lock', big = false): void {
+  kind: 'coin' | 'watch' | 'lock', big = false, image: Picture = null): void {
   const { x, y, w, h } = slotRect(slot);
+  if (image) {
+    g.drawImage(image, x, y, w, h);
+    g.fillStyle = '#1e2124';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    wrapSign(lineText(key), big ? 8 : 12).forEach((line, i) => {
+      if (big) fit(g, line, x + w / 2, y + h * (0.5 + i * 0.14), h * 0.11, 900, w * 0.78);
+      else fit(g, line, x + w / 2, y + h * (0.52 + i * 0.075), h * 0.058, 800, w * 0.8);
+    });
+    g.fillRect(x + w * 0.2, y + h * 0.86, w * 0.6, 2);
+    fit(g, lineText('office.dress.bank'), x + w / 2, y + h * 0.9, h * 0.03, 600, w * 0.7);
+    return;
+  }
   g.fillStyle = '#1e2124';
   g.fillRect(x, y, w, h);
   g.fillStyle = '#e8e6df';
@@ -665,14 +680,21 @@ function bankPoster(g: CanvasRenderingContext2D, slot: number, key: string,
   fit(g, lineText('office.dress.bank'), x + w / 2, y + h * 0.9, h * 0.03, 600, w * 0.7);
 }
 
-/** A taped note in a slot: tape strips, slightly uneven lines of text. */
-function note(g: CanvasRenderingContext2D, slot: number, key: string): void {
+/**
+ * A taped note in a slot: tape strips, slightly uneven lines of text. With its picture (taped,
+ * or laminated under a sleeve) the words sit on the painted paper.
+ */
+function note(g: CanvasRenderingContext2D, slot: number, key: string, image: Picture = null): void {
   const { x, y, w, h } = slotRect(slot);
-  g.fillStyle = '#eeece6';
-  g.fillRect(x, y, w, h);
-  g.fillStyle = '#bfc0bc';
-  g.fillRect(x + w * 0.1, y, w * 0.22, h * 0.05);
-  g.fillRect(x + w * 0.68, y, w * 0.22, h * 0.05);
+  if (image) {
+    g.drawImage(image, x, y, w, h);
+  } else {
+    g.fillStyle = '#eeece6';
+    g.fillRect(x, y, w, h);
+    g.fillStyle = '#bfc0bc';
+    g.fillRect(x + w * 0.1, y, w * 0.22, h * 0.05);
+    g.fillRect(x + w * 0.68, y, w * 0.22, h * 0.05);
+  }
   g.fillStyle = '#26292c';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
@@ -683,22 +705,56 @@ function note(g: CanvasRenderingContext2D, slot: number, key: string): void {
   });
 }
 
+/** The pictures of the poster atlas by slot (ORDERS-b3.md `b3-of-posters`, `b3-of-notes`). */
+export const ATLAS_ART = {
+  banked: OFFICE_ART.banked,
+  pillar: OFFICE_ART.pillar,
+  idle: OFFICE_ART.idle,
+  printer: OFFICE_ART.taped,
+  pizza: OFFICE_ART.taped,
+  cooler: OFFICE_ART.laminated,
+} as const;
+
+/** Pictures of the atlas slots that have loaded; a missing one keeps its code drawing. */
+type AtlasPictures = Partial<Record<keyof typeof ATLAS_ART, CanvasImageSource>>;
+
 /** Poster and note atlas, 1024 x 1024 at most (half on low). */
-function atlas(scale: number): CanvasTexture {
+function drawAtlas(scale: number, pictures: AtlasPictures = {}): ReturnType<typeof paint> {
   const p = paint(1024, 1024);
   const { g } = p;
   g.fillStyle = '#d9d9d5';
   g.fillRect(0, 0, 1024, 1024);
-  bankPoster(g, SLOT.banked, 'office.dress.poster.banked', 'coin');
-  bankPoster(g, SLOT.pillar, 'office.dress.poster.pillar', 'watch', true);
-  bankPoster(g, SLOT.idle, 'office.dress.poster.idle', 'lock');
-  note(g, SLOT.printer, 'office.dress.printer');
-  note(g, SLOT.pizza, 'office.dress.pizza');
-  note(g, SLOT.cooler, 'office.dress.cooler');
-  if (scale >= 1) return toTexture(p);
+  const pic = (slot: keyof typeof ATLAS_ART): Picture => pictures[slot] ?? null;
+  bankPoster(g, SLOT.banked, 'office.dress.poster.banked', 'coin', false, pic('banked'));
+  bankPoster(g, SLOT.pillar, 'office.dress.poster.pillar', 'watch', true, pic('pillar'));
+  bankPoster(g, SLOT.idle, 'office.dress.poster.idle', 'lock', false, pic('idle'));
+  note(g, SLOT.printer, 'office.dress.printer', pic('printer'));
+  note(g, SLOT.pizza, 'office.dress.pizza', pic('pizza'));
+  note(g, SLOT.cooler, 'office.dress.cooler', pic('cooler'));
+  if (scale >= 1) return p;
   const small = paint(512, 512);
   small.g.drawImage(p.canvas, 0, 0, 512, 512);
-  return toTexture(small);
+  return small;
+}
+
+/** The atlas texture: code drawings now, the pictures painted in once they have all settled. */
+function atlas(scale: number): CanvasTexture {
+  const texture = toTexture(drawAtlas(scale));
+  const slots = Object.keys(ATLAS_ART) as (keyof typeof ATLAS_ART)[];
+  void Promise.all(slots.map((slot) => loadArt2d(ATLAS_ART[slot]))).then((images) => {
+    const pictures: AtlasPictures = {};
+    slots.forEach((slot, i) => {
+      const image = images[i];
+      if (image) pictures[slot] = image;
+    });
+    if (Object.keys(pictures).length === 0) return;
+    const canvas = texture.image as HTMLCanvasElement;
+    const g = canvas.getContext('2d');
+    if (!g) return;
+    g.drawImage(drawAtlas(scale, pictures).canvas, 0, 0, canvas.width, canvas.height);
+    texture.needsUpdate = true;
+  });
+  return texture;
 }
 
 /** Plane w x h mapped onto an atlas slot. */
@@ -760,21 +816,20 @@ function posters(root: Group, textures: Texture[], scale: number): Mesh {
   return mesh;
 }
 
-/**
- * The bank's banner over the main aisle on two wires from the ceiling: one sentence per line,
- * large enough to read from the aisle camera. Own texture (1024 x 224, half on low).
- */
-function banner(kit: Kit, root: Group, textures: Texture[], scale: number): void {
-  const b = DRESSING.banner;
-  const W = Math.round(1024 * scale);
-  const H = Math.round(224 * scale);
+/** The banner's canvas: code vinyl, or the painted one (grommets, sag) under the words. */
+function bannerPaint(W: number, H: number, image: Picture = null): ReturnType<typeof paint> {
   const p = paint(W, H);
   const { g } = p;
-  g.fillStyle = '#1e2124';
-  g.fillRect(0, 0, W, H);
-  g.fillStyle = '#e8e6df';
-  g.fillRect(W * 0.012, H * 0.055, W * 0.976, H * 0.89);
-  g.fillStyle = '#1e2124';
+  if (image) {
+    g.drawImage(image, 0, 0, W, H);
+  } else {
+    g.fillStyle = '#1e2124';
+    g.fillRect(0, 0, W, H);
+    g.fillStyle = '#e8e6df';
+    g.fillRect(W * 0.012, H * 0.055, W * 0.976, H * 0.89);
+  }
+  // Pale words on the painted grey vinyl, dark ink on the code's pale one.
+  g.fillStyle = image ? '#ecebe6' : '#1e2124';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   const lines = lineText('office.dress.poster.count').split(/(?<=\.)\s+/);
@@ -782,8 +837,21 @@ function banner(kit: Kit, root: Group, textures: Texture[], scale: number): void
     fit(g, line, W / 2, H * (0.3 + i * 0.36), H * 0.3, 900, W * 0.9);
   });
   g.textAlign = 'right';
-  fit(g, lineText('office.dress.bank'), W * 0.975, H * 0.89, H * 0.075, 700, W * 0.3);
-  const tex = toTexture(p);
+  fit(g, lineText('office.dress.bank'), W * 0.965, H * 0.86, H * 0.075, 700, W * 0.3);
+  return p;
+}
+
+/**
+ * The bank's banner over the main aisle on two wires from the ceiling: one sentence per line,
+ * large enough to read from the aisle camera. Own texture (1024 x 224, half on low), the
+ * painted vinyl banner's aspect.
+ */
+function banner(kit: Kit, root: Group, textures: Texture[], scale: number): void {
+  const b = DRESSING.banner;
+  const W = Math.round(1024 * scale);
+  const H = Math.round(224 * scale);
+  const tex = toTexture(bannerPaint(W, H));
+  swapInPicture(OFFICE_ART.banner, tex, (image) => bannerPaint(W, H, image));
   textures.push(tex);
   const material = new MeshStandardMaterial({ map: tex, roughness: 0.8, side: DoubleSide });
   const mesh = new Mesh(new PlaneGeometry(b.w, b.h), material);

@@ -46,11 +46,13 @@ import {
   SWITCH,
 } from './layout';
 import {
+  OFFICE_ART,
   paint,
   pizzaBox,
   pizzaTop,
   plaque,
   poster,
+  swapInPicture,
   switchLabel,
   toTexture,
   zineCover,
@@ -83,8 +85,13 @@ const grey = (hex: number, roughness = 0.8): MeshStandardMaterial =>
 function pillarSigns(root: Group, textures: Texture[], scale: number): void {
   const pillar = PILLARS[1];
   const face = pillar.z + 0.226;
-  const plaqueTex = toTexture(plaque(Math.round(512 * scale), Math.round(160 * scale)));
-  const posterTex = toTexture(poster(Math.round(384 * scale), Math.round(512 * scale)));
+  const [qw, qh] = [Math.round(512 * scale), Math.round(160 * scale)];
+  const [pw, ph] = [Math.round(384 * scale), Math.round(512 * scale)];
+  const plaqueTex = toTexture(plaque(qw, qh));
+  const posterTex = toTexture(poster(pw, ph));
+  // The painted steel plaque and hourglass poster, at the planes' own aspects (3.2 and 0.75).
+  swapInPicture(OFFICE_ART.plaque, plaqueTex, (image) => plaque(qw, qh, image));
+  swapInPicture(OFFICE_ART.poster, posterTex, (image) => poster(pw, ph, image));
   textures.push(plaqueTex, posterTex);
   const plate = new Mesh(
     new PlaneGeometry(0.4, 0.125),
