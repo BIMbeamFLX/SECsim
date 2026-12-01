@@ -5,6 +5,7 @@
  */
 import '../minigames.css';
 import pabloFigure from './pablo-forehand.webp?url';
+import { type Art2dKey, cssUrl, withArt2d } from '../../art2d';
 import { icon } from '../../ui/icons';
 import type { Line } from './commentary';
 import { ballHeight, type Difficulty, DIFFICULTIES, type MatchState, RULES, TABLE } from './logic';
@@ -99,6 +100,9 @@ function button(parent: HTMLElement, text: string, onClick: () => void): HTMLBut
   return node;
 }
 
+/** Backdrop of the match: the covered cowork courtyard at dusk, below the asset base. */
+export const COURTYARD_ART = 'minigames-pingpong-courtyard' satisfies Art2dKey;
+
 /** Create the view inside container (the HUD). */
 export function createPingPongView(container: HTMLElement, handlers: ViewHandlers): PingPongView {
   const root = element('div', 'pp-root', container);
@@ -106,6 +110,10 @@ export function createPingPongView(container: HTMLElement, handlers: ViewHandler
   container.classList.add('pp-open');
   root.setAttribute('role', 'application');
   root.setAttribute('aria-label', 'Table tennis against Pablo');
+  void withArt2d(COURTYARD_ART, (url) => {
+    root.style.setProperty('--pp-courtyard-art', cssUrl(url));
+    root.classList.add('pp-courtyard-art');
+  });
   const canvas = element('canvas', 'pp-canvas', root);
   const board = element('div', 'pp-board', root);
   const scoreRow = element('div', 'pp-score', board);

@@ -12,10 +12,16 @@
   position: absolute;
   z-index: 1;
   inset: 0;
-  background: #292922 url('./pingpong/courtyard.webp') center / cover no-repeat;
+  /* Until the courtyard picture loads (or when it fails): wall at dusk over a terracotta floor. */
+  background: linear-gradient(#3a2b20 0 34%, #4b3a2c 34% 44%, #6f3a22 44%) #292922;
   pointer-events: auto;
   user-select: none;
   cursor: none;
+}
+
+/* The covered cowork courtyard at dusk (minigames-pingpong-courtyard art), cover, never stretched. */
+.pp-root.pp-courtyard-art {
+  background: #292922 var(--pp-courtyard-art) center / cover no-repeat;
 }
 
 .pp-root[data-phase='lobby'],

@@ -1037,7 +1037,8 @@ flat. Places become known within 35 m of their arrival point (`secsim.taxi.v1`).
 ## Minigames and collectibles (`src/minigames`, `src/collectibles`)
 
 Table tennis is a stylised canvas overlay over the dimmed world (`minigames/pingpong/view.ts`),
-in front of a painted backdrop of Pablo's courtyard (`pingpong/courtyard.webp`);
+in front of a painted backdrop of the cowork courtyard (`minigames-pingpong-courtyard`, 2D art
+below the asset base; a CSS wall and floor until it loads);
 rules, ball and Pablo's play are pure and deterministic in `pingpong/logic.ts`. E within
 `TABLE_REACH_M` of the table opens the lobby; while it is open the world input idles. The first
 serve of a match waits for the player's first input (`MatchState.waiting`), so nobody is served
