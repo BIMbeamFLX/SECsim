@@ -94,6 +94,7 @@ describe('icon slots in the HUD, the phone and the cards (ORDERS-b3.md)', () => 
       ['quests/logbook-view.ts', ['icon(CHECK_ICON']],
       ['ui/howto.ts', ['icon(LOOK_ICON']],
       ['bench/hud.ts', ['icon(BENCH_CHIP_ICON']],
+      ['taxi/view.ts', ['TAXI_TAG_ICONS[destination.tag]']],
       ['quests/cheats-view.ts', ['MENU_ROW_ICONS.newGame']],
       [
         'ui/menu.ts',

@@ -33,6 +33,9 @@ function element<K extends keyof HTMLElementTagNameMap>(
 /** The painted roof sign housing, unlit (`b3-taxi-sign`): the code lights T, A, X, I in it. */
 export const TAXI_SIGN_ART: Art2dKey = 'minigames-convince-taxi-sign';
 
+/** The nephew's sticker (`b3-talk-sticker`) on the shortcut button, shown at half size. */
+export const TALK_STICKER_ART: Art2dKey = 'minigames-convince-sticker';
+
 /** The dark letter window of the painted sign, in its pixels: x, y, width, height. */
 export const TAXI_SIGN_WINDOW_PX = [31, 22, 123, 21] as const;
 
@@ -82,6 +85,16 @@ export function createTalkView(container: HTMLElement): TalkView {
   const sticker = element('button', 'ui-button taxi-talk-sticker', root);
   sticker.type = 'button';
   sticker.append(...keyCaps([TALK_UI.stickerKey]), ` ${TALK.sticker.button}`);
+  // The sticker itself between the key and the words once it loads; the words stay alone if not.
+  void withArt2d(TALK_STICKER_ART, (url) => {
+    const image = element('img', 'taxi-talk-sticker-art');
+    image.src = url;
+    image.alt = '';
+    image.width = ART2D[TALK_STICKER_ART].width / 2;
+    image.height = ART2D[TALK_STICKER_ART].height / 2;
+    image.draggable = false;
+    sticker.querySelector('.ui-key')?.after(image);
+  });
   element('div', 'taxi-talk-keys', root, TALK_UI.keys);
   let asked = -1;
   let answer: (index: number) => void = () => undefined;

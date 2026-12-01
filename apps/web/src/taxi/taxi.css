@@ -8,6 +8,17 @@
   pointer-events: auto;
 }
 
+/* Senhor Tó's taxi (ui-taxi-ride, 640x360) at the head of the picker: 16:9, 320 px at most. */
+.taxi-ride {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  margin: 0 auto 8px;
+  border-radius: var(--ui-radius-s);
+}
+
 .taxi-title {
   margin: 0 0 6px;
   color: var(--ui-orange);
@@ -36,6 +47,8 @@
 }
 
 .taxi-tag {
+  display: inline-flex;
+  align-items: center;
   margin-left: auto;
   color: var(--ui-dim);
   font-size: var(--ui-fs-xs);
@@ -167,6 +180,15 @@
 
 .taxi-talk-sticker {
   margin-top: 6px;
+}
+
+/* The die-cut sticker (64x64 at 32x32) beside the key, tilted like it was slapped on. */
+.taxi-talk-sticker-art {
+  width: 32px;
+  height: 32px;
+  margin: -6px 0 -6px 6px;
+  vertical-align: middle;
+  transform: rotate(-8deg);
 }
 
 .taxi-talk-keys {
