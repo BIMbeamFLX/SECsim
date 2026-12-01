@@ -779,6 +779,27 @@ colours (`ui/iconCanvas.ts`): the phone map's pin, crosshair and compass rose, t
 Light sign glyphs and the ship's wheel on the goal beacon plate; each keeps its code drawing
 until the image decodes.
 
+Batch 4 intro wiring (Z, I and the cabin and office icon picks). The zine pages
+(`cinematic/zine/pages.ts`) sit on one 3:2 sheet (`.zn-sheet`), letterboxed on paper at the gate
+and in the viewer alike, so the painted drawing box (x 154, y 133, 1229x860 of 1536x1024) meets
+the words' box and the z4 balloon tail meets the pumpkin at (473, 594); the painted page brings
+the staple and the z5 ostrich, the code keeps the grain, vignette, thumb, hint, sticker and door
+signs. The office cover (`office/pages.ts`, s09c) covers its panel under the code's grain; it
+stays orange, z0 stays the cream title page. The office print (`office/screens.ts`
+`OFFICE_PRINT_ART`) puts the coffee lines and the Lucide coffee cup on the kitchen plate, the
+floor line between the pillar plate's screws, VOICE on the grey switch plate (no brass now) and
+the bonus line in the lid's empty band; the pizza top crops its 2 % margin and paints at
+1024 px on the high tier (512 medium, 256 low). The printer zine and the cabin lap zine take
+`office-zine-prop` with the title in two lines and the ring. The bedroom atlas
+(`packing/atlas.ts` `BEDROOM_ART`) draws the chart, moon, calendar, postcards and window over
+their cells, then the PACK! words on the painted tags (the long tag cut 1 % at each end for the
+antenna cell). The cabin atlas (`cabin/atlas.ts`) shows the pocket tops with SAFETY and ISLAND
+in their bands and the EXIT, WC, belt and no-smoking glyphs (Phosphor duotone,
+`CABIN_SIGN_ICONS`); the paper hats wear the painted print under the code's toner grain; the fin
+(`assets/airliner.ts`) carries the painted tail mark on the code disc. Shot s22 letters the easel
+sign, the panel inset and the trailer labels on painted cardboard; the purple seal stays code.
+Each slot keeps its code look until its picture loads, and when it fails.
+
 ## Asset round 1 (2026-11-22)
 
 Six groups of built models in `apps/web/public/assets/models/<group>/<set>/` (git-ignored,
