@@ -5,7 +5,7 @@
  * calendar of mg1 is the DECLINE! minigame (minigames/decline-view.ts).
  */
 import './pages.css';
-import { ART2D, type Art2dKey, withArt2d } from '../../../art2d';
+import { ART2D, type Art2dKey, cssUrl, withArt2d } from '../../../art2d';
 import { SENDER_SEED, sealGlyph, sealSvg } from '../../engine/glyph';
 import { cuesAt } from '../../engine/timeline';
 import type { TimedShot } from '../../engine/types';
@@ -183,10 +183,19 @@ export function createFieldGuide(shot: () => TimedShot | undefined): {
   };
 }
 
+/** The painted front cover (ORDERS-b4.md `b4-zine-cover`): orange paper and the staple, 16:9. */
+export const ZINE_COVER_ART: Art2dKey = 'zine-cover';
+
 /** The zine's front cover, close: title, sub line, the orange seal sticker (s09c). */
 export function createZineCover(): HTMLElement {
   const cover = el('div', 'op-cover');
   el('div', 'op-staple', cover);
+  // The painted cover lies under the code's grain once it has loaded and brings its own staple;
+  // until then, and when it fails, the flat orange cover stays.
+  void withArt2d(ZINE_COVER_ART, (url) => {
+    cover.style.setProperty('--op-cover-art', cssUrl(url));
+    cover.classList.add('op-painted');
+  });
   el('div', 'op-cover-title', cover, lineText('zine.z0.title'));
   el('div', 'op-cover-sub', cover, lineText('zine.z0.sub'));
   const seal = el('div', 'op-seal', cover);

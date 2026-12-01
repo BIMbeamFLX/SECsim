@@ -16,10 +16,11 @@
   background: rgb(10 12 16 / 78%);
 }
 
+/* 3:2 like the zine sheet (pages.css .zn-sheet), so a painted page fills it whole. */
 .zv-sheet {
   position: relative;
-  width: min(88vw, 140vh);
-  aspect-ratio: 400 / 280;
+  width: min(88vw, 132vh);
+  aspect-ratio: 3 / 2;
   box-shadow: 0 0 0 3px #141414, 8px 10px 0 rgb(0 0 0 / 45%);
 }
 
