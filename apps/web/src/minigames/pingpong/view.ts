@@ -103,6 +103,29 @@ function button(parent: HTMLElement, text: string, onClick: () => void): HTMLBut
 /** Backdrop of the match: the covered cowork courtyard at dusk, below the asset base. */
 export const COURTYARD_ART = 'minigames-pingpong-courtyard' satisfies Art2dKey;
 
+/** Painted paddles: the player's near one seen from behind (red), Pablo's far one (black). */
+export const PADDLE_ART = {
+  near: 'minigames-paddles-near',
+  far: 'minigames-paddles-far',
+} as const satisfies Record<string, Art2dKey>;
+
+/** The head of both 256 px paddle pictures: its centre and its width, picture pixels. */
+export const PADDLE_HEAD = { x: 127.5, y: 90, width: 144, size: 256 } as const;
+
+/**
+ * Where a paddle picture goes so its head is centred on (x, y) and headWidth wide, the width
+ * of the code paddle's head; it scales evenly, so the picture never stretches.
+ */
+export function paddleSpriteBox(
+  x: number,
+  y: number,
+  headWidth: number,
+): { x: number; y: number; w: number; h: number } {
+  const scale = headWidth / PADDLE_HEAD.width;
+  const side = PADDLE_HEAD.size * scale;
+  return { x: x - PADDLE_HEAD.x * scale, y: y - PADDLE_HEAD.y * scale, w: side, h: side };
+}
+
 /** Create the view inside container (the HUD). */
 export function createPingPongView(container: HTMLElement, handlers: ViewHandlers): PingPongView {
   const root = element('div', 'pp-root', container);
@@ -138,6 +161,16 @@ export function createPingPongView(container: HTMLElement, handlers: ViewHandler
   const ctx = canvas.getContext('2d');
   const opponent = document.createElement('img');
   opponent.src = pabloFigure;
+  // The painted paddles replace the canvas paddles once loaded; until then code draws them.
+  const paddles: { near: HTMLImageElement | null; far: HTMLImageElement | null } = {
+    near: null,
+    far: null,
+  };
+  for (const side of ['near', 'far'] as const) {
+    void withArt2d(PADDLE_ART[side], (_url, image) => {
+      paddles[side] = image;
+    });
+  }
   let projection: TableProjection = createTableProjection(1, 1);
 
   /** True for pointer events over the play area, not over a card or a button. */
@@ -298,11 +331,9 @@ export function createPingPongView(container: HTMLElement, handlers: ViewHandler
     ctx.restore();
   }
 
-  function drawPaddle(x: number, y: number, flash: number, near: boolean): void {
+  /** The canvas paddle, the fallback of the painted one: handle, rubber and its rim. */
+  function drawCodePaddle(p: { x: number; y: number }, r: number, near: boolean): void {
     if (!ctx) return;
-    const p = projection.toScreen(x, y, 0.18);
-    const r = RULES.paddleHalfM * p.scale * (near ? 0.72 : 0.62);
-    ctx.globalAlpha = near ? 0.82 : 1;
     ctx.strokeStyle = COLORS.handle;
     ctx.lineCap = 'round';
     ctx.lineWidth = r * 0.32;
@@ -318,6 +349,21 @@ export function createPingPongView(container: HTMLElement, handlers: ViewHandler
     ctx.beginPath();
     ctx.ellipse(p.x, p.y, r * 1.2, r * 0.86, 0, 0, Math.PI * 2);
     ctx.fill();
+  }
+
+  function drawPaddle(x: number, y: number, flash: number, near: boolean): void {
+    if (!ctx) return;
+    const p = projection.toScreen(x, y, 0.18);
+    const r = RULES.paddleHalfM * p.scale * (near ? 0.72 : 0.62);
+    ctx.globalAlpha = near ? 0.82 : 1;
+    const sprite = near ? paddles.near : paddles.far;
+    if (sprite) {
+      // Head as wide as the code head (2.7 r), so the hit zone reads the same.
+      const b = paddleSpriteBox(p.x, p.y, r * 2.7);
+      ctx.drawImage(sprite, b.x, b.y, b.w, b.h);
+    } else {
+      drawCodePaddle(p, r, near);
+    }
     ctx.globalAlpha = 1;
     if (flash > 0) {
       ctx.strokeStyle = `rgba(247, 147, 26, ${flash})`;
