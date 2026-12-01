@@ -800,6 +800,22 @@ in their bands and the EXIT, WC, belt and no-smoking glyphs (Phosphor duotone,
 sign, the panel inset and the trailer labels on painted cardboard; the purple seal stays code.
 Each slot keeps its code look until its picture loads, and when it fails.
 
+Batch 4 missions, weeks, logbook and cast (D, W, L). The phone Demo Day plates
+(`missions/plateArt.ts`) swap the drawing of the lido, bank (one picture per `data-stage`), pool
+and harbour SVG plates for their pictures, which fill the plate's own 300 or 340 unit viewBox;
+the ball, its return path, the open-corner mark, the cue line, the buoy markers, the hose stream
+and the deck monitor (`data-overlay`) stay as SVG on top, so the games keep their handles. The
+week 2 invitation (`missions/invite.ts`) writes the title in two lines and the name tags between
+the grill doodle and the ring, and stamps the purple wax blot of batch 3 with the player's own
+seal glyph into the ring. Week 3: the phone ATM prints its line on the thermal slip; in the city
+(`world/layers/props/cityArt.ts`) the parcel wrap, the play note (EURO and 50 in its cartouche
+and rosette, the stack below in its grey-beige) and the ATM slip hanging from the slot carry
+their words in grey ink. The lock-in result stamps words over ten letters (GLORIOUS FAILURE) in
+`ui-stamp-long` at the height of the short frame, so only the length grows. Zé's badge is mapped
+to his barbecue lines (`barbecue/barbecue.ts` `BBQ_SPEAKER_ART`); no view shows the barbecue
+yet. The `b4-n-*` room papers wait for the textured planes in `interiors/kit.ts`.
+Each slot keeps its code look until its picture loads, and when it fails.
+
 ## Asset round 1 (2026-11-22)
 
 Six groups of built models in `apps/web/public/assets/models/<group>/<set>/` (git-ignored,
