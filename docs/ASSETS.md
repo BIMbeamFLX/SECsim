@@ -829,8 +829,9 @@ pinned again in `own.json` (source `meshy`) and served from `assets/models/story
 
 - Humans: the Meshy auto-rig (24 joints) with the clips `idle`, `walk`, `run` in one GLB, as the
   roster. Walk and run are Meshy's, shifted to start at 0 s. Meshy gives no idle: the idle is a
-  two-key standing pose, the rig's rest pose with the arm joints at the mean rotation of the walk
-  cycle, so the arms hang instead of the A-pose.
+  4 s breathing loop (keys every 0.25 s) on a standing pose, the rig's rest pose with the arm
+  joints at the mean rotation of the walk cycle, so the arms hang instead of the A-pose. On it
+  the chest pitches 1.5°, the head turns 3° and the arms swing 2° on a sine (`IDLE_SWAY`).
 - Racoodni: static, scaled to 0.47 m from nose to tail tip (z), centred, feet on y = 0, facing +z.
 - All: normals re-smoothed across Meshy's UV seams (crease 60°; the raw files shade faces as
   facets), tangents dropped, texture 1024 px WebP (quality 95), simplify ratio 0.75 at error

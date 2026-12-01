@@ -107,8 +107,33 @@ def test_idle_keeps_rest_pose_and_lowers_the_arms_to_the_walk_mean() -> None:
     idle = story_meshy.idle_tracks(doc, walk)
     assert set(idle) == {("Hips", "translation"), ("LeftArm", "rotation")}
     assert np.allclose(idle[("Hips", "translation")][1], [[0, 80, 0]] * 2)
-    assert np.allclose(idle[("LeftArm", "rotation")][1][0], [0, 0, 0, 1], atol=1e-6)
-    assert idle[("LeftArm", "rotation")][0].tolist() == pytest.approx([0, 1 / 12])
+    assert idle[("Hips", "translation")][0].tolist() == [0, story_meshy.IDLE_SECONDS]
+    keys = idle[("LeftArm", "rotation")][1]
+    # The arm hangs at the walk mean and swings about it.
+    assert np.allclose(story_meshy.mean_quaternion(keys.astype(float)), [0, 0, 0, 1], atol=1e-3)
+
+
+def test_idle_breathes_in_a_closed_loop_about_model_axes() -> None:
+    # The arm's parent is turned a quarter about y: the sway must still pitch about model x.
+    doc = {
+        "nodes": [
+            {"name": "Hips", "rotation": [0, 0.7071068, 0, 0.7071068], "children": [1]},
+            {"name": "LeftArm", "rotation": [0, 0, 0, 1]},
+        ]
+    }
+    times = np.array([0, 1], "<f4")
+    walk = {("LeftArm", "rotation"): (times, np.array([[0, 0, 0, 1]] * 2, "<f4"))}
+    times, keys = story_meshy.idle_tracks(doc, walk)[("LeftArm", "rotation")]
+    assert times[0] == 0 and times[-1] == pytest.approx(story_meshy.IDLE_SECONDS)
+    assert np.diff(times) == pytest.approx(story_meshy.IDLE_STEP)
+    assert np.allclose(keys[0], keys[-1], atol=1e-6)
+    hips = np.array([0, 0.7071068, 0, 0.7071068])
+    world = [story_meshy.quat_mul(hips, k.astype(float)) for k in keys]
+    swing = [story_meshy.quat_mul(w, story_meshy.quat_inv(hips)) for w in world]
+    peak = max(swing, key=lambda q: abs(q[0]))
+    assert np.degrees(2 * np.arcsin(abs(peak[0]))) == pytest.approx(2.0, abs=0.05)
+    assert np.allclose([q[1] for q in swing], 0, atol=1e-6)
+    assert np.allclose([q[2] for q in swing], 0, atol=1e-6)
 
 
 def test_place_static_scales_length_and_stands_on_the_ground() -> None:

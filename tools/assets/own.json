@@ -825,8 +825,8 @@
     "source": "meshy",
     "origin": "tools/assets/story_meshy.py from Meshy (mesh 01a230b2-a018-73c0-9192-410710af7803, rig 01a230b3-d101-7413-8438-b266817d8ea2)",
     "license": "own asset of the project owner (Meshy output, paid plan)",
-    "bytes": 707064,
-    "sha256": "8fcbdacd7be58a0268ea1db0152c6dd20c047a656879debeb92505f02c9085a5"
+    "bytes": 707624,
+    "sha256": "2abaf6af9b021c1b29a0ae0da13c6c8c7d457f2dc4d50fea1a7fa9d00d4d9059"
   },
   {
     "asset": "story_bowline",
@@ -834,8 +834,8 @@
     "source": "meshy",
     "origin": "tools/assets/story_meshy.py from Meshy (mesh 01a230b2-acf5-77bd-9e3c-8c2d2858281f, rig 01a230b3-e634-7318-81c3-07bc6ab7bac7)",
     "license": "own asset of the project owner (Meshy output, paid plan)",
-    "bytes": 914540,
-    "sha256": "58a08114ae279ebb8954aa11408d9839ba17ca9f668645bd89808af722731936"
+    "bytes": 915088,
+    "sha256": "bb26362b102ea9ac9ba27cc54882356eae256312f2cb80f31a35945366b92ef4"
   },
   {
     "asset": "story_graca",
@@ -843,8 +843,8 @@
     "source": "meshy",
     "origin": "tools/assets/story_meshy.py from Meshy (mesh 01a230b2-b6ac-7051-abc7-5df7d31d6e52, rig 01a230b4-c48e-72b2-9f9a-8dbfaf7e8e1d)",
     "license": "own asset of the project owner (Meshy output, paid plan)",
-    "bytes": 690408,
-    "sha256": "1e78134f6d868a055414672d96441e533c026d5a5b49b103e8f5238b339d4c54"
+    "bytes": 690932,
+    "sha256": "c88fb1750f2028ac97cf9ff38cd7d430aafff5e7027201b2e24dcf3caa4bad92"
   },
   {
     "asset": "story_mapsky",
@@ -852,8 +852,8 @@
     "source": "meshy",
     "origin": "tools/assets/story_meshy.py from Meshy (mesh 01a230b2-bff5-74b5-9532-bc9c2ff2e2b6, rig 01a230b3-fdc1-70e7-8913-f520474a1dc9)",
     "license": "own asset of the project owner (Meshy output, paid plan)",
-    "bytes": 705048,
-    "sha256": "073b0fbee1becf2dd12a8e6f3ce6a597b76752a2a769397940f59414c936bea9"
+    "bytes": 705576,
+    "sha256": "f42c93d2d9c85fce080b8dda1f0fc508b811545f9a7ea3da001f7fa05c871c08"
   },
   {
     "asset": "story_maxi",
@@ -861,8 +861,8 @@
     "source": "meshy",
     "origin": "tools/assets/story_meshy.py from Meshy (mesh 01a230b2-c9f8-7666-bb31-a3b16c0e0d04, rig 01a230b4-13af-77b4-9d7e-1104211ad7d1)",
     "license": "own asset of the project owner (Meshy output, paid plan)",
-    "bytes": 690228,
-    "sha256": "6a2080048e0bcd9e684a28572bb4b88a39f1bf0dd38ecc009b40af745a8b65fe"
+    "bytes": 690760,
+    "sha256": "deee4d8add1e4b6937357ed8861a7e552059e2169ca8d1315d53cd16b3b95ac8"
   },
   {
     "asset": "story_rudi",
@@ -870,8 +870,8 @@
     "source": "meshy",
     "origin": "tools/assets/story_meshy.py from Meshy (mesh 01a230b2-d55a-757e-aa07-4eeaa05ddd0d, rig 01a230b4-2f34-767f-b000-0e5f3f103612)",
     "license": "own asset of the project owner (Meshy output, paid plan)",
-    "bytes": 830864,
-    "sha256": "469e23d571e235c3f273197059947b2dacf72f49c334a380a769d9e8a0a7a91b"
+    "bytes": 831492,
+    "sha256": "cc1f6756ec103896db369099ddda47ad9fb78c1b521ffa034df8701c75c6dc20"
   },
   {
     "asset": "story_senhor-to",
@@ -879,8 +879,8 @@
     "source": "meshy",
     "origin": "tools/assets/story_meshy.py from Meshy (mesh 01a230b2-e04a-732a-9c74-0827066b9bab, rig 01a230b4-4794-7640-8583-f86256d85f9e)",
     "license": "own asset of the project owner (Meshy output, paid plan)",
-    "bytes": 656304,
-    "sha256": "9c9be65c9d5fb2dd79acc5fa5dca73310135164cef0520588abc2f8f8e72f9e2"
+    "bytes": 656876,
+    "sha256": "4d5b62a166ad9628721c982247f7f46cc06ddc2779798de54de0f4eb76062f96"
   },
   {
     "asset": "story_sicher",
@@ -888,8 +888,8 @@
     "source": "meshy",
     "origin": "tools/assets/story_meshy.py from Meshy (mesh 01a230b2-e8e8-7533-aa3e-bc7b3ec97e92, rig 01a230b4-5f69-753f-a9e8-ed850e0dc599)",
     "license": "own asset of the project owner (Meshy output, paid plan)",
-    "bytes": 591236,
-    "sha256": "205672c6fd27ec8fbd32c5c4a6c28da6e48741077e39f1a23122e23ba4306741"
+    "bytes": 591800,
+    "sha256": "3ea925c793f1bc630bfc78201cfd2f0729c067d5d8519d65f1b8297e78148d38"
   },
   {
     "asset": "story_racoodni",

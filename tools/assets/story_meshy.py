@@ -42,7 +42,18 @@ LICENSE = "own asset of the project owner (Meshy output, paid plan)"
 CLIPS = {"walk": "walking", "run": "running"}
 # Joints whose idle pose is the mean of the walk cycle: the arms hang where they swing.
 ARM_JOINTS = ("Shoulder", "Arm", "ForeArm", "Hand")
-IDLE_SECONDS = 1 / 12
+# Breathing idle: one loop of IDLE_SECONDS keyed every IDLE_STEP seconds. Each swaying joint
+# turns about a model axis (x pitches forwards, y turns left) by amplitude degrees, phase in
+# loops; the spine joints add up to about 1.5 degrees of chest pitch.
+IDLE_SECONDS = 4.0
+IDLE_STEP = 0.25
+IDLE_SWAY = (
+    ("Spine01", (1.0, 0.0, 0.0), 0.75, 0.0),
+    ("Spine", (1.0, 0.0, 0.0), 0.75, 0.0),
+    ("Head", (0.0, 1.0, 0.0), 3.0, 0.25),
+    ("LeftArm", (1.0, 0.0, 0.0), 2.0, 0.5),
+    ("RightArm", (1.0, 0.0, 0.0), 2.0, 0.5),
+)
 _COMPONENTS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 IDENTITY = {
     "matrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
@@ -87,20 +98,73 @@ def clip_tracks(doc: Doc, binary: bytes) -> dict[tuple[str, str], tuple[np.ndarr
     return tracks
 
 
+def quat_mul(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """Hamilton product of quaternions (x, y, z, w): rotate by b, then by a."""
+    ax, ay, az, aw = a
+    bx, by, bz, bw = b
+    return np.array(
+        [
+            aw * bx + ax * bw + ay * bz - az * by,
+            aw * by - ax * bz + ay * bw + az * bx,
+            aw * bz + ax * by - ay * bx + az * bw,
+            aw * bw - ax * bx - ay * by - az * bz,
+        ]
+    )
+
+
+def quat_inv(q: np.ndarray) -> np.ndarray:
+    """Inverse of a unit quaternion (x, y, z, w)."""
+    return np.array([-q[0], -q[1], -q[2], q[3]])
+
+
+def axis_angle(axis: tuple[float, float, float], degrees: float) -> np.ndarray:
+    """Unit quaternion (x, y, z, w) turning by degrees about axis."""
+    half = np.radians(degrees) / 2
+    return np.array([*(np.asarray(axis) / np.linalg.norm(axis) * np.sin(half)), np.cos(half)])
+
+
 def idle_tracks(doc: Doc, walk: dict) -> dict[tuple[str, str], tuple[np.ndarray, np.ndarray]]:
-    """Standing pose: rest pose of the rig, arms at the mean of the walk cycle (no A-pose)."""
+    """Breathing loop on the standing pose: rig rest pose, arms at the mean of the walk cycle.
+
+    IDLE_SWAY turns some joints on a sine about model axes; the turn is moved into each joint's
+    frame through the standing pose of its parents, so the axes hold whatever the rig's bones.
+    """
     nodes = {node.get("name"): node for node in doc["nodes"]}
-    tracks = {}
-    times = np.array([0, IDLE_SECONDS], "<f4")
+    parent = {
+        doc["nodes"][child].get("name"): node.get("name")
+        for node in doc["nodes"]
+        for child in node.get("children", [])
+    }
+    pose: dict[tuple[str, str], np.ndarray] = {}
     for name, path in walk:
         if path == "scale":
             continue
         if path == "rotation" and name.removeprefix("Left").removeprefix("Right") in ARM_JOINTS:
-            value = mean_quaternion(walk[(name, path)][1].astype(float))
+            pose[(name, path)] = mean_quaternion(walk[(name, path)][1].astype(float))
         else:
             rest = {"rotation": [0, 0, 0, 1], "translation": [0, 0, 0]}[path]
-            value = np.asarray(nodes[name].get(path, rest), float)
-        tracks[(name, path)] = (times, np.tile(value.astype("<f4"), (2, 1)))
+            pose[(name, path)] = np.asarray(nodes[name].get(path, rest), float)
+
+    def standing(name: str | None) -> np.ndarray:
+        """Model-space rotation of a joint in the standing pose."""
+        if name is None:
+            return np.array([0.0, 0.0, 0.0, 1.0])
+        own = pose.get((name, "rotation"), np.asarray(nodes[name].get("rotation", [0, 0, 0, 1])))
+        return quat_mul(standing(parent.get(name)), own)
+
+    still = np.array([0, IDLE_SECONDS], "<f4")
+    tracks = {key: (still, np.tile(value.astype("<f4"), (2, 1))) for key, value in pose.items()}
+    times = np.arange(0, IDLE_SECONDS + IDLE_STEP / 2, IDLE_STEP).astype("<f4")
+    for name, axis, degrees, phase in IDLE_SWAY:
+        if (name, "rotation") not in pose:
+            continue
+        frame = standing(parent.get(name))
+        keys = []
+        for t in times:
+            turn = axis_angle(axis, degrees * np.sin(2 * np.pi * (t / IDLE_SECONDS + phase)))
+            local = quat_mul(quat_mul(quat_inv(frame), turn), frame)
+            keys.append(quat_mul(local, pose[(name, "rotation")]))
+        tracks[(name, "rotation")] = (times, np.array(keys, "<f4"))
     return tracks
 
 

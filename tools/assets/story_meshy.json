@@ -7,7 +7,7 @@
   "simplify_error": 0.0005,
   "crease_deg": 60,
   "gltf_transform": "@gltf-transform/cli@4.5.1",
-  "idle": "two-key standing pose: rig rest pose, arm joints at the mean rotation of the Meshy walk cycle"
+  "idle": "4 s breathing loop keyed every 0.25 s on the standing pose (rig rest pose, arm joints at the mean rotation of the Meshy walk cycle): chest pitch 1.5 degrees, head turn 3 degrees, arms 2 degrees (IDLE_SWAY)"
  },
  "figures": [
   {
@@ -34,8 +34,8 @@
     "run"
    ],
    "triangles": 28236,
-   "bytes": 707064,
-   "sha256": "8fcbdacd7be58a0268ea1db0152c6dd20c047a656879debeb92505f02c9085a5"
+   "bytes": 707624,
+   "sha256": "2abaf6af9b021c1b29a0ae0da13c6c8c7d457f2dc4d50fea1a7fa9d00d4d9059"
   },
   {
    "asset": "bowline",
@@ -61,8 +61,8 @@
     "run"
    ],
    "triangles": 29298,
-   "bytes": 914540,
-   "sha256": "58a08114ae279ebb8954aa11408d9839ba17ca9f668645bd89808af722731936"
+   "bytes": 915088,
+   "sha256": "bb26362b102ea9ac9ba27cc54882356eae256312f2cb80f31a35945366b92ef4"
   },
   {
    "asset": "graca",
@@ -88,8 +88,8 @@
     "run"
    ],
    "triangles": 27988,
-   "bytes": 690408,
-   "sha256": "1e78134f6d868a055414672d96441e533c026d5a5b49b103e8f5238b339d4c54"
+   "bytes": 690932,
+   "sha256": "c88fb1750f2028ac97cf9ff38cd7d430aafff5e7027201b2e24dcf3caa4bad92"
   },
   {
    "asset": "mapsky",
@@ -115,8 +115,8 @@
     "run"
    ],
    "triangles": 24474,
-   "bytes": 705048,
-   "sha256": "073b0fbee1becf2dd12a8e6f3ce6a597b76752a2a769397940f59414c936bea9"
+   "bytes": 705576,
+   "sha256": "f42c93d2d9c85fce080b8dda1f0fc508b811545f9a7ea3da001f7fa05c871c08"
   },
   {
    "asset": "maxi",
@@ -142,8 +142,8 @@
     "run"
    ],
    "triangles": 23470,
-   "bytes": 690228,
-   "sha256": "6a2080048e0bcd9e684a28572bb4b88a39f1bf0dd38ecc009b40af745a8b65fe"
+   "bytes": 690760,
+   "sha256": "deee4d8add1e4b6937357ed8861a7e552059e2169ca8d1315d53cd16b3b95ac8"
   },
   {
    "asset": "rudi",
@@ -169,8 +169,8 @@
     "run"
    ],
    "triangles": 26468,
-   "bytes": 830864,
-   "sha256": "469e23d571e235c3f273197059947b2dacf72f49c334a380a769d9e8a0a7a91b"
+   "bytes": 831492,
+   "sha256": "cc1f6756ec103896db369099ddda47ad9fb78c1b521ffa034df8701c75c6dc20"
   },
   {
    "asset": "senhor-to",
@@ -196,8 +196,8 @@
     "run"
    ],
    "triangles": 23375,
-   "bytes": 656304,
-   "sha256": "9c9be65c9d5fb2dd79acc5fa5dca73310135164cef0520588abc2f8f8e72f9e2"
+   "bytes": 656876,
+   "sha256": "4d5b62a166ad9628721c982247f7f46cc06ddc2779798de54de0f4eb76062f96"
   },
   {
    "asset": "sicher",
@@ -223,8 +223,8 @@
     "run"
    ],
    "triangles": 23039,
-   "bytes": 591236,
-   "sha256": "205672c6fd27ec8fbd32c5c4a6c28da6e48741077e39f1a23122e23ba4306741"
+   "bytes": 591800,
+   "sha256": "3ea925c793f1bc630bfc78201cfd2f0729c067d5d8519d65f1b8297e78148d38"
   },
   {
    "asset": "racoodni",
