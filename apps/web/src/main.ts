@@ -10,7 +10,7 @@ import { createGame } from './game';
 import { autoStartTier } from './render/autoQuality';
 import { detectGpu } from './render/gpu';
 import { storeAutoTier, storedAutoTier, storedQuality } from './ui/menu';
-import { createLoadingProgress } from './ui/progress';
+import { createLoadingProgress, useLoadingArt } from './ui/progress';
 import { loadWorld, worldBaseUrl } from './world/load';
 
 function requireElement<T extends HTMLElement>(id: string): T {
@@ -21,6 +21,7 @@ function requireElement<T extends HTMLElement>(id: string): T {
 
 async function start(): Promise<void> {
   const overlay = requireElement<HTMLDivElement>('overlay');
+  void useLoadingArt(overlay);
   // Inter and Chakra Petch, preloaded from the asset base; the system font stands in until then.
   const fonts = installUiFonts(document, ASSET_BASE);
   const params = new URLSearchParams(window.location.search);

@@ -56,7 +56,8 @@ sharpening and grade pass without bloom and occlusion; `?post=0` renders directl
 warm-up, `render/anisotropy.ts` raises every mipmapped texture in the scene to the tier's
 anisotropy (capped by the GPU), model textures and backdrop maps included.
 Before the first frame, and after `setQuality`, `render/warmup.ts` links all shader programs
-and uploads the textures while the loading screen shows progress (`ui/progress.ts`). Programs
+and uploads the textures while the loading screen shows progress (`ui/progress.ts`; over the bay
+at dusk, `ui-loading` below the asset base, once it has loaded, plain navy until then). Programs
 start linking in the background (KHR_parallel_shader_compile) right after each layer is built,
 with dark stand-ins for the lights later layers add: street lamps (props) and the landmark
 light (`compileScene`). Ground,

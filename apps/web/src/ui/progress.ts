@@ -1,4 +1,19 @@
-/** Loading progress in the start overlay: a status line and a bar. */
+/** Loading progress in the start overlay: a status line and a bar over the bay at dusk. */
+import { type Art2dKey, cssUrl, withArt2d } from '../art2d';
+
+/** The loading backdrop: Funchal bay at dusk from the water, darker in its lower third. */
+export const LOADING_ART = 'ui-loading' satisfies Art2dKey;
+
+/**
+ * Lay the backdrop under the overlay once it has loaded (style.css `#overlay.loading-art`);
+ * until then, and when it fails, the overlay keeps its plain navy.
+ */
+export function useLoadingArt(overlay: HTMLElement): Promise<boolean> {
+  return withArt2d(LOADING_ART, (url) => {
+    overlay.style.setProperty('--loading-art', cssUrl(url));
+    overlay.classList.add('loading-art');
+  });
+}
 
 /** Callback for a loading step: its label and the share of all loading work done, 0..1. */
 export type LoadProgress = (label: string, share: number) => void;
