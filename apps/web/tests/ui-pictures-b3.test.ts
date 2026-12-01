@@ -8,7 +8,7 @@ import { DAY_CARD_ART } from '../src/flat/sleep';
 import { TALK_STICKER_ART } from '../src/taxi/talk-view';
 import { iconDocument, iconImage, loadIconImage } from '../src/ui/iconCanvas';
 import { MAP_MARK_ICONS } from '../src/ui/iconSlots';
-import { MAP_FRAME_ART, MAP_MARKS } from '../src/ui/phone-map';
+import { MAP_FRAME_ART, MAP_MARKS, mapCaption } from '../src/ui/phone-map';
 import { TAXI_RIDE_ART } from '../src/taxi/view';
 
 const SRC = join(import.meta.dirname, '..', 'src');
@@ -54,6 +54,12 @@ describe('batch-3 pictures in the HUD, the phone and the cards (ORDERS-b3.md B)'
     const css = read('ui/menu.css');
     expect(css).toContain('background: var(--map-frame) center / 100% 100% no-repeat;');
     expect(css).toContain('.phone-map-frame.has-frame canvas { clip-path: inset(4.6%);');
+  });
+
+  it('names the player mark in the map caption as drawn', () => {
+    expect(mapCaption(true, 'Barreirinha')).toBe('↑ North · Orange cross: you · Barreirinha');
+    expect(mapCaption(false, undefined)).toBe('↑ North · Orange dot: you · My location');
+    expect(read('ui/phone-map.ts')).not.toContain('Orange dot: you · ${');
   });
 
   it('draws the map marks from their slots in the map colours', () => {

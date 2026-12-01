@@ -14,6 +14,14 @@ export const MAP_MARKS = {
   compass: { icon: MAP_MARK_ICONS.compass, paint: { colour: '#f4ecdb' }, px: 58 },
 } as const satisfies Record<string, { icon: IconName; paint: IconPaint; px: number }>;
 
+/**
+ * The caption under the map. It names the player's mark as drawn: the orange crosshair, or the
+ * orange dot while the crosshair has not decoded.
+ */
+export function mapCaption(cross: boolean, place: string | undefined): string {
+  return `↑ North · Orange ${cross ? 'cross' : 'dot'}: you · ${place ?? 'My location'}`;
+}
+
 /** Where the compass rose stands: top right, inside the frame's border. */
 const COMPASS_AT = { x: 600 - 52 - 58, y: 52 };
 
@@ -122,7 +130,8 @@ export function createPhoneMap(world: WorldData, position: () => { x: number; z:
     ctx.arc(x(player.x), y(player.z), you * 0.36, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(20, 22, 26, 0.55)';
     ctx.fill();
-    if (!mark(ctx, 'you', x(player.x) - you / 2, y(player.z) - you / 2)) {
+    const cross = mark(ctx, 'you', x(player.x) - you / 2, y(player.z) - you / 2);
+    if (!cross) {
       ctx.beginPath();
       ctx.arc(x(player.x), y(player.z), 7, 0, Math.PI * 2);
       ctx.fillStyle = '#ff812c';
@@ -133,7 +142,7 @@ export function createPhoneMap(world: WorldData, position: () => { x: number; z:
     }
     // North is up: the rose stands in the corner, without letters (the caption says North).
     mark(ctx, 'compass', COMPASS_AT.x, COMPASS_AT.y);
-    caption.textContent = `↑ North · Orange dot: you · ${place?.name ?? 'My location'}`;
+    caption.textContent = mapCaption(cross, place?.name);
     canvas.setAttribute('aria-label', caption.textContent);
   }
   centre.onchange = scale.onchange = draw;
