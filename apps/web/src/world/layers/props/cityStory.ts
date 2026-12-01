@@ -364,12 +364,13 @@ function furniture(
           plate: CITY_PLATES.bailoutParcel,
           paint: paintBailoutParcel,
         });
+        // The stack is the grey-beige of the painted play note on top (bank items are grey).
         for (let i = 0; i < 6; i++) {
           const x = 0.3 + 0.006 * (i % 2);
-          box(x, 0.81 + i * 0.023, 0.27, 0.269, 0.021, 0.137, i % 2 ? 0xd5b590 : 0xe2c8a2);
+          box(x, 0.81 + i * 0.023, 0.27, 0.269, 0.021, 0.137, i % 2 ? 0xc9c6bb : 0xd8d5ca);
         }
         box(0.312, 0.81, 0.27, 0.05, 0.145, 0.143, 0xb8a277);
-        label('€50', 0.388, 0.931, 0.343, 0.088, 0.037, '#dec49e', '#72563d');
+        label('€50', 0.388, 0.931, 0.343, 0.088, 0.037, '#d8d5ca', '#3a3934');
       }
       box(0, 2.6, 0.13, 0.04, 0.05, 0.46, steel);
       post(0, 2.45, 0.34, 0.055, 0.15, brass);
