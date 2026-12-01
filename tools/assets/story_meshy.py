@@ -1,0 +1,359 @@
+"""Game files of the nine story figures from their Meshy models (Felix's yes, 2026-12-01).
+
+The eight humans become one rigged GLB each in the roster format: the Meshy auto-rig (24 joints)
+with the clips idle, walk and run. Meshy delivers walk and run; the idle is built here (see
+idle_tracks). Racoodni, a raccoon without rig, becomes a static GLB. Both are shrunk with the
+glTF-Transform 4.5 CLI (meshopt, WebP textures, simplify). Recipe, sources and pins are in
+story_meshy.json; the files live below the asset base and are pinned in own.json as well.
+
+    uv run python -m tools.assets.story_meshy --src DIR   build from the Meshy folder, pin, install
+    uv run python -m tools.assets.story_meshy --check     verify the installed files
+
+DIR holds the Meshy downloads (<name>-rigged/-walking/-running.glb, <name>-mesh.glb, tasks.json).
+They are only read. Set GLTF_TRANSFORM to the CLI command (default: npx @gltf-transform/cli@4.5.1).
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import logging
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from . import glb, own
+
+log = logging.getLogger("assets")
+
+ROOT = Path(__file__).resolve().parents[2]
+MANIFEST = Path(__file__).with_name("story_meshy.json")
+DEST = "apps/web/public/assets/models/story"
+GLTF_TRANSFORM = "npx --yes @gltf-transform/cli@4.5.1"
+LICENSE = "own asset of the project owner (Meshy output, paid plan)"
+CLIPS = {"walk": "walking", "run": "running"}
+# Joints whose idle pose is the mean of the walk cycle: the arms hang where they swing.
+ARM_JOINTS = ("Shoulder", "Arm", "ForeArm", "Hand")
+IDLE_SECONDS = 1 / 12
+_COMPONENTS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
+IDENTITY = {
+    "matrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+    "translation": [0, 0, 0],
+    "rotation": [0, 0, 0, 1],
+    "scale": [1, 1, 1],
+}
+_DTYPES = {5126: "<f4", 5125: "<u4", 5123: "<u2", 5121: "u1"}
+
+Doc = dict[str, Any]
+
+
+def read_accessor(doc: Doc, binary: bytes, index: int) -> np.ndarray:
+    """Values of a plain (uncompressed, unstrided) accessor, one row per element."""
+    acc = doc["accessors"][index]
+    view = doc["bufferViews"][acc["bufferView"]]
+    width = _COMPONENTS[acc["type"]]
+    offset = view.get("byteOffset", 0) + acc.get("byteOffset", 0)
+    data = np.frombuffer(binary, _DTYPES[acc["componentType"]], acc["count"] * width, offset)
+    return data.reshape(acc["count"], width)
+
+
+def mean_quaternion(quats: np.ndarray) -> np.ndarray:
+    """Normalised mean of unit quaternions (x, y, z, w) after aligning their signs."""
+    aligned = np.where((quats @ quats[0] < 0)[:, None], -quats, quats)
+    mean = aligned.mean(axis=0)
+    return mean / np.linalg.norm(mean)
+
+
+def clip_tracks(doc: Doc, binary: bytes) -> dict[tuple[str, str], tuple[np.ndarray, np.ndarray]]:
+    """Tracks of the first animation as (joint name, path) -> (times from 0, values)."""
+    tracks = {}
+    anim = doc["animations"][0]
+    for channel in anim["channels"]:
+        sampler = anim["samplers"][channel["sampler"]]
+        if sampler.get("interpolation", "LINEAR") != "LINEAR":
+            raise ValueError("only linear Meshy clips are supported")
+        times = read_accessor(doc, binary, sampler["input"])[:, 0].astype("<f4")
+        values = read_accessor(doc, binary, sampler["output"]).astype("<f4")
+        name = doc["nodes"][channel["target"]["node"]]["name"]
+        tracks[(name, channel["target"]["path"])] = (times - times[0], values)
+    return tracks
+
+
+def idle_tracks(doc: Doc, walk: dict) -> dict[tuple[str, str], tuple[np.ndarray, np.ndarray]]:
+    """Standing pose: rest pose of the rig, arms at the mean of the walk cycle (no A-pose)."""
+    nodes = {node.get("name"): node for node in doc["nodes"]}
+    tracks = {}
+    times = np.array([0, IDLE_SECONDS], "<f4")
+    for name, path in walk:
+        if path == "scale":
+            continue
+        if path == "rotation" and name.removeprefix("Left").removeprefix("Right") in ARM_JOINTS:
+            value = mean_quaternion(walk[(name, path)][1].astype(float))
+        else:
+            rest = {"rotation": [0, 0, 0, 1], "translation": [0, 0, 0]}[path]
+            value = np.asarray(nodes[name].get(path, rest), float)
+        tracks[(name, path)] = (times, np.tile(value.astype("<f4"), (2, 1)))
+    return tracks
+
+
+def append_accessor(doc: Doc, out: bytearray, values: np.ndarray, kind: str) -> int:
+    """Append float values as a new accessor (with bounds) to the document; returns its index."""
+    values = np.ascontiguousarray(values, "<f4")
+    out.extend(b"\0" * (-len(out) % 4))
+    doc["bufferViews"].append({"buffer": 0, "byteOffset": len(out), "byteLength": values.nbytes})
+    out.extend(values.tobytes())
+    rows = values.reshape(len(values), -1)
+    doc["accessors"].append(
+        {
+            "bufferView": len(doc["bufferViews"]) - 1,
+            "componentType": 5126,
+            "count": len(values),
+            "type": kind,
+            "min": rows.min(axis=0).tolist(),
+            "max": rows.max(axis=0).tolist(),
+        }
+    )
+    doc["buffers"] = [{"byteLength": len(out)}]
+    return len(doc["accessors"]) - 1
+
+
+def smooth_normals(
+    points: np.ndarray, normals: np.ndarray, tris: np.ndarray, crease_deg: float
+) -> np.ndarray:
+    """Area-weighted normals across UV seams; faces past the crease angle stay apart.
+
+    Meshy splits vertices at every UV seam and gives the copies differing normals, which shades
+    faces as facets. Each vertex gets the mean of the faces around its position whose normal is
+    within crease_deg of its own, so sharp edges and back-to-back sheets keep their sides.
+    """
+    key = np.unique(np.round(points, 6), axis=0, return_inverse=True)[1].ravel()
+    area = np.cross(
+        points[tris[:, 1]] - points[tris[:, 0]], points[tris[:, 2]] - points[tris[:, 0]]
+    )
+    unit = area / np.maximum(np.linalg.norm(area, axis=1, keepdims=True), 1e-20)
+    corner_pos = key[tris].ravel()
+    order = np.argsort(corner_pos, kind="stable")
+    corner_face = np.repeat(np.arange(len(tris)), 3)[order]
+    counts = np.bincount(corner_pos, minlength=key.max() + 1)
+    starts = np.cumsum(counts) - counts
+    per_vertex = counts[key]
+    vertex = np.repeat(np.arange(len(points)), per_vertex)
+    offset = np.arange(per_vertex.sum()) - np.repeat(np.cumsum(per_vertex) - per_vertex, per_vertex)
+    face = corner_face[np.repeat(starts[key], per_vertex) + offset]
+    keep = np.einsum("ij,ij->i", unit[face], normals[vertex]) > np.cos(np.radians(crease_deg))
+    summed = np.zeros_like(points)
+    np.add.at(summed, vertex[keep], area[face[keep]])
+    length = np.linalg.norm(summed, axis=1, keepdims=True)
+    return np.where(length > 1e-20, summed / np.maximum(length, 1e-20), normals)
+
+
+def resmooth(doc: Doc, binary: bytes, out: bytearray, crease_deg: float) -> None:
+    """Replace the normals of every indexed primitive with smooth_normals."""
+    for mesh in doc["meshes"]:
+        for primitive in mesh["primitives"]:
+            attrs = primitive["attributes"]
+            points = read_accessor(doc, binary, attrs["POSITION"]).astype(float)
+            normals = read_accessor(doc, binary, attrs["NORMAL"]).astype(float)
+            tris = read_accessor(doc, binary, primitive["indices"]).reshape(-1, 3).astype(np.int64)
+            smooth = smooth_normals(points, normals, tris, crease_deg)
+            attrs["NORMAL"] = append_accessor(doc, out, smooth, "VEC3")
+
+
+def merge_clips(rigged: bytes, clips: dict[str, bytes], crease_deg: float) -> bytes:
+    """Rigged Meshy GLB with smooth normals, idle and the given clips instead of its bind pose."""
+    doc, binary = glb.read_glb(rigged)
+    out = bytearray(binary)
+    joints = {node.get("name"): i for i, node in enumerate(doc["nodes"])}
+    named: dict[str, dict] = {}
+    for clip, data in clips.items():
+        other, other_bin = glb.read_glb(data)
+        names = [node.get("name") for node in other["nodes"]]
+        if names != [node.get("name") for node in doc["nodes"]]:
+            raise ValueError(f"clip {clip} has another skeleton")
+        named[clip] = clip_tracks(other, other_bin)
+    named = {"idle": idle_tracks(doc, named["walk"]), **named}
+    doc["animations"] = []
+    for clip, tracks in named.items():
+        samplers, channels = [], []
+        for (name, path), (times, values) in tracks.items():
+            kind = "VEC4" if path == "rotation" else "VEC3"
+            samplers.append(
+                {
+                    "input": append_accessor(doc, out, times, "SCALAR"),
+                    "output": append_accessor(doc, out, values, kind),
+                    "interpolation": "LINEAR",
+                }
+            )
+            channels.append(
+                {
+                    "sampler": len(samplers) - 1,
+                    "target": {"node": joints[name], "path": path},
+                }
+            )
+        doc["animations"].append({"name": clip, "samplers": samplers, "channels": channels})
+    for mesh in doc["meshes"]:
+        for primitive in mesh["primitives"]:
+            primitive["attributes"].pop("TANGENT", None)
+    resmooth(doc, binary, out, crease_deg)
+    return glb.write_glb(doc, bytes(out))
+
+
+def place_static(mesh: bytes, length_m: float, crease_deg: float) -> bytes:
+    """Static Meshy mesh with smooth normals, z extent length_m, centred, standing on y = 0."""
+    doc, binary = glb.read_glb(mesh)
+    out = bytearray(binary)
+    node = doc["nodes"][0]
+    moved = any(node.get(k) not in (None, v) for k, v in IDENTITY.items())
+    if len(doc["meshes"]) != 1 or len(doc["nodes"]) != 1 or moved:
+        raise ValueError("expected one untransformed mesh")
+    resmooth(doc, binary, out, crease_deg)
+    attrs = doc["meshes"][0]["primitives"][0]["attributes"]
+    points = read_accessor(doc, binary, attrs["POSITION"]).astype(float)
+    low, high = points.min(axis=0), points.max(axis=0)
+    centre = (low + high) / 2
+    centre[1] = low[1]
+    placed = (points - centre) * (length_m / (high[2] - low[2]))
+    attrs["POSITION"] = append_accessor(doc, out, placed, "VEC3")
+    return glb.write_glb(doc, bytes(out))
+
+
+def triangles(data: bytes) -> int:
+    """Triangles over all primitives, from the accessor counts in the JSON chunk."""
+    doc, _ = glb.read_glb(data)
+    total = 0
+    for mesh in doc["meshes"]:
+        for primitive in mesh["primitives"]:
+            index = primitive.get("indices", primitive["attributes"]["POSITION"])
+            total += doc["accessors"][index]["count"] // 3
+    return total
+
+
+def shrink(raw: Path, out: Path, recipe: dict) -> None:
+    """Texture to WebP at texture_px, then a light simplify and meshopt, via glTF-Transform."""
+    cli = shlex.split(os.environ.get("GLTF_TRANSFORM", GLTF_TRANSFORM), posix=False)
+    found = shutil.which(cli[0])
+    if found is None:
+        raise SystemExit(f"glTF-Transform not found: {cli[0]}")
+    px = str(recipe["texture_px"])
+    sized, webp = out.with_suffix(".sized.glb"), out.with_suffix(".webp.glb")
+    steps = [
+        ["resize", str(raw), str(sized), "--width", px, "--height", px],
+        ["webp", str(sized), str(webp), "--quality", str(recipe["webp_quality"])],
+        [
+            "optimize",
+            str(webp),
+            str(out),
+            "--compress",
+            "meshopt",
+            "--texture-compress",
+            "false",
+            "--simplify-ratio",
+            str(recipe["simplify_ratio"]),
+            "--simplify-error",
+            str(recipe["simplify_error"]),
+        ],
+    ]
+    for step in steps:
+        subprocess.run([found, *cli[1:], *step], check=True, stdout=subprocess.DEVNULL)
+
+
+def sha256_bytes(data: bytes) -> str:
+    """Hex sha256 of some bytes."""
+    return hashlib.sha256(data).hexdigest()
+
+
+def source_files(name: str, rigged: bool) -> dict[str, str]:
+    """Role to Meshy file name for one figure."""
+    if not rigged:
+        return {"mesh": f"{name}-mesh.glb"}
+    return {"rigged": f"{name}-rigged.glb", **{c: f"{name}-{f}.glb" for c, f in CLIPS.items()}}
+
+
+def build_one(entry: dict, recipe: dict, src: Path, tmp: Path) -> bytes:
+    """Build one figure from the Meshy folder; returns the game GLB."""
+    files = {role: (src / file).read_bytes() for role, file in entry["sources"].items()}
+    for role, data in files.items():
+        if entry.get("source_sha256", {}).get(role) not in (None, sha256_bytes(data)):
+            raise ValueError(f"{entry['asset']}: {role} differs from its pin")
+    entry["source_sha256"] = {role: sha256_bytes(data) for role, data in files.items()}
+    if "rigged" in files:
+        raw = merge_clips(files["rigged"], {c: files[c] for c in CLIPS}, recipe["crease_deg"])
+    else:
+        raw = place_static(files["mesh"], entry["length_m"], recipe["crease_deg"])
+    (tmp / "raw.glb").write_bytes(raw)
+    shrink(tmp / "raw.glb", tmp / "out.glb", recipe)
+    return (tmp / "out.glb").read_bytes()
+
+
+def own_entry(entry: dict) -> dict:
+    """The own.json pin of a built figure."""
+    tasks = ", ".join(f"{k} {v}" for k, v in entry["meshy"].items())
+    return {
+        "asset": f"story_{entry['asset']}",
+        "path": entry["path"],
+        "source": "meshy",
+        "origin": f"tools/assets/story_meshy.py from Meshy ({tasks})",
+        "license": LICENSE,
+        "bytes": entry["bytes"],
+        "sha256": entry["sha256"],
+    }
+
+
+def build(src: Path, root: Path = ROOT) -> None:
+    """Build every figure, install it below the asset base and update both manifests."""
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    tasks = json.loads((src / "tasks.json").read_text(encoding="utf-8"))
+    recipe = manifest["recipe"]
+    for entry in manifest["figures"]:
+        name = entry["asset"]
+        task = tasks[name]
+        entry["meshy"] = {
+            "mesh": task["mesh_id"],
+            **({"rig": task["rig_id"]} if "rig_id" in task else {}),
+        }
+        entry["sources"] = source_files(name, "rig_id" in task)
+        with tempfile.TemporaryDirectory() as folder:
+            data = build_one(entry, recipe, src, Path(folder))
+        target = root / entry["path"]
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+        doc, _ = glb.read_glb(data)
+        entry |= {
+            "clips": [anim["name"] for anim in doc.get("animations", [])],
+            "triangles": triangles(data),
+            "bytes": len(data),
+            "sha256": sha256_bytes(data),
+        }
+        log.info("%s: %d triangles, %d bytes", name, entry["triangles"], entry["bytes"])
+    MANIFEST.write_text(json.dumps(manifest, indent=1) + "\n", encoding="utf-8")
+    pins = [e for e in own.load_own() if e["source"] != "meshy" or "/story/" not in e["path"]]
+    pins += [own_entry(entry) for entry in manifest["figures"]]
+    own.MANIFEST.write_text(json.dumps(pins, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Build the story figures from a Meshy folder, or check the installed ones."""
+    parser = argparse.ArgumentParser(prog="tools.assets.story_meshy", description=__doc__)
+    parser.add_argument("--src", type=Path, help="folder with the Meshy downloads")
+    parser.add_argument("--check", action="store_true", help="only verify installed files")
+    args = parser.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    if args.src and not args.check:
+        build(args.src)
+    figures = json.loads(MANIFEST.read_text(encoding="utf-8"))["figures"]
+    bad = own.check([own_entry(entry) for entry in figures])
+    for path in bad:
+        log.error("missing or changed: %s", path)
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

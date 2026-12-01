@@ -1,0 +1,248 @@
+{
+ "note": "Recipe and pins of tools/assets/story_meshy.py. Sources: Meshy image-to-3D and auto-rig tasks; figure heights as given to Meshy (tasks.json); Racoodni scaled to length_m along z (nose to tail).",
+ "recipe": {
+  "texture_px": 1024,
+  "webp_quality": 95,
+  "simplify_ratio": 0.75,
+  "simplify_error": 0.0005,
+  "crease_deg": 60,
+  "gltf_transform": "@gltf-transform/cli@4.5.1",
+  "idle": "two-key standing pose: rig rest pose, arm joints at the mean rotation of the Meshy walk cycle"
+ },
+ "figures": [
+  {
+   "asset": "avo",
+   "path": "apps/web/public/assets/models/story/avo.glb",
+   "height_m": 1.51,
+   "meshy": {
+    "mesh": "01a230b2-a018-73c0-9192-410710af7803",
+    "rig": "01a230b3-d101-7413-8438-b266817d8ea2"
+   },
+   "sources": {
+    "rigged": "avo-rigged.glb",
+    "walk": "avo-walking.glb",
+    "run": "avo-running.glb"
+   },
+   "source_sha256": {
+    "rigged": "233edec01ed731b29b50949e203846666eab287860442732e240ef1a46258abe",
+    "walk": "35c1886072547dc4a3ae309cdd442ee4cc4bbb37e5a7a4ee7660af93fc1cebf0",
+    "run": "6a06513cc0380edfc2b535c1fc2bd943b86f5242b1d0b42574045aa73737484e"
+   },
+   "clips": [
+    "idle",
+    "walk",
+    "run"
+   ],
+   "triangles": 28236,
+   "bytes": 707064,
+   "sha256": "8fcbdacd7be58a0268ea1db0152c6dd20c047a656879debeb92505f02c9085a5"
+  },
+  {
+   "asset": "bowline",
+   "path": "apps/web/public/assets/models/story/bowline.glb",
+   "height_m": 1.68,
+   "meshy": {
+    "mesh": "01a230b2-acf5-77bd-9e3c-8c2d2858281f",
+    "rig": "01a230b3-e634-7318-81c3-07bc6ab7bac7"
+   },
+   "sources": {
+    "rigged": "bowline-rigged.glb",
+    "walk": "bowline-walking.glb",
+    "run": "bowline-running.glb"
+   },
+   "source_sha256": {
+    "rigged": "89ecb21bfee9e7ec200c2e5209d5744cfabbf8673345dc367987443a26c09e9e",
+    "walk": "fae6204ce03ada4a238cf35d7fe00591fc89456ad130179a268d6259c1cc3093",
+    "run": "9a72f3e3d9ce19a79d4781fb895559dcbaa1c9a283de149b26bea4a242d952ae"
+   },
+   "clips": [
+    "idle",
+    "walk",
+    "run"
+   ],
+   "triangles": 29298,
+   "bytes": 914540,
+   "sha256": "58a08114ae279ebb8954aa11408d9839ba17ca9f668645bd89808af722731936"
+  },
+  {
+   "asset": "graca",
+   "path": "apps/web/public/assets/models/story/graca.glb",
+   "height_m": 1.61,
+   "meshy": {
+    "mesh": "01a230b2-b6ac-7051-abc7-5df7d31d6e52",
+    "rig": "01a230b4-c48e-72b2-9f9a-8dbfaf7e8e1d"
+   },
+   "sources": {
+    "rigged": "graca-rigged.glb",
+    "walk": "graca-walking.glb",
+    "run": "graca-running.glb"
+   },
+   "source_sha256": {
+    "rigged": "bcaf8584c880249f7d27dc8edee6cbffaf0bda2cf3a28c7833a663b44defe2c8",
+    "walk": "a184213d7ba74ad55b57a4c0cd77b6fb5781b2c0fb9ff7a62bf34172e1ed983c",
+    "run": "5f59c1b16f6748a610591363ac6ddfe5de1b09f884c48d5abd01a684c7b3a09e"
+   },
+   "clips": [
+    "idle",
+    "walk",
+    "run"
+   ],
+   "triangles": 27988,
+   "bytes": 690408,
+   "sha256": "1e78134f6d868a055414672d96441e533c026d5a5b49b103e8f5238b339d4c54"
+  },
+  {
+   "asset": "mapsky",
+   "path": "apps/web/public/assets/models/story/mapsky.glb",
+   "height_m": 1.79,
+   "meshy": {
+    "mesh": "01a230b2-bff5-74b5-9532-bc9c2ff2e2b6",
+    "rig": "01a230b3-fdc1-70e7-8913-f520474a1dc9"
+   },
+   "sources": {
+    "rigged": "mapsky-rigged.glb",
+    "walk": "mapsky-walking.glb",
+    "run": "mapsky-running.glb"
+   },
+   "source_sha256": {
+    "rigged": "f8b649123b7a8c3016dacddd84c7364589e8ccfc52cf0d6ba1299ce7dec60449",
+    "walk": "164842d55d9f6b5978d36a871e298768f607281ee9001623878a0f80f5d4ba7e",
+    "run": "2aa7e3aaef2c823562ac130c937c33a088a54523bf564e4b317475aca4ab95f2"
+   },
+   "clips": [
+    "idle",
+    "walk",
+    "run"
+   ],
+   "triangles": 24474,
+   "bytes": 705048,
+   "sha256": "073b0fbee1becf2dd12a8e6f3ce6a597b76752a2a769397940f59414c936bea9"
+  },
+  {
+   "asset": "maxi",
+   "path": "apps/web/public/assets/models/story/maxi.glb",
+   "height_m": 1.74,
+   "meshy": {
+    "mesh": "01a230b2-c9f8-7666-bb31-a3b16c0e0d04",
+    "rig": "01a230b4-13af-77b4-9d7e-1104211ad7d1"
+   },
+   "sources": {
+    "rigged": "maxi-rigged.glb",
+    "walk": "maxi-walking.glb",
+    "run": "maxi-running.glb"
+   },
+   "source_sha256": {
+    "rigged": "91478930d85a89e41fa775551b75362e47b0287968e1ac6179c8dde0f048fef7",
+    "walk": "093dea54ecca6e8ed2b1320489cf3098a14d661ae7f5053d302e082b5c34e00c",
+    "run": "b1743e7b8c2c3fc62b6f5594d439adc02287cb9b298c9715ca9d067362eb2ad4"
+   },
+   "clips": [
+    "idle",
+    "walk",
+    "run"
+   ],
+   "triangles": 23470,
+   "bytes": 690228,
+   "sha256": "6a2080048e0bcd9e684a28572bb4b88a39f1bf0dd38ecc009b40af745a8b65fe"
+  },
+  {
+   "asset": "rudi",
+   "path": "apps/web/public/assets/models/story/rudi.glb",
+   "height_m": 1.78,
+   "meshy": {
+    "mesh": "01a230b2-d55a-757e-aa07-4eeaa05ddd0d",
+    "rig": "01a230b4-2f34-767f-b000-0e5f3f103612"
+   },
+   "sources": {
+    "rigged": "rudi-rigged.glb",
+    "walk": "rudi-walking.glb",
+    "run": "rudi-running.glb"
+   },
+   "source_sha256": {
+    "rigged": "05d955556026cc45540d7a017a02931fc21d7408aedea40215d3cc30be3c3dd9",
+    "walk": "36ec1a223836921514727928ae99125b869f958a3301854e7b23edb3a2815884",
+    "run": "601b9cd2110bf46bbcdd105206df8c200c2d3caaaea7693dd71b58716d402b04"
+   },
+   "clips": [
+    "idle",
+    "walk",
+    "run"
+   ],
+   "triangles": 26468,
+   "bytes": 830864,
+   "sha256": "469e23d571e235c3f273197059947b2dacf72f49c334a380a769d9e8a0a7a91b"
+  },
+  {
+   "asset": "senhor-to",
+   "path": "apps/web/public/assets/models/story/senhor-to.glb",
+   "height_m": 1.7,
+   "meshy": {
+    "mesh": "01a230b2-e04a-732a-9c74-0827066b9bab",
+    "rig": "01a230b4-4794-7640-8583-f86256d85f9e"
+   },
+   "sources": {
+    "rigged": "senhor-to-rigged.glb",
+    "walk": "senhor-to-walking.glb",
+    "run": "senhor-to-running.glb"
+   },
+   "source_sha256": {
+    "rigged": "f4ef321099540c9022909a8ee3239c8b05bbddd6c1613d853cb120cd54aae1ca",
+    "walk": "cafc9439720e7ef7f370fb1ebb2cf7508f8b5caf9dcf4ffb5a852fd4da734070",
+    "run": "68e7538f4b281cbc06d75544105c49c711b5c4e459db92434075a62319fa1a27"
+   },
+   "clips": [
+    "idle",
+    "walk",
+    "run"
+   ],
+   "triangles": 23375,
+   "bytes": 656304,
+   "sha256": "9c9be65c9d5fb2dd79acc5fa5dca73310135164cef0520588abc2f8f8e72f9e2"
+  },
+  {
+   "asset": "sicher",
+   "path": "apps/web/public/assets/models/story/sicher.glb",
+   "height_m": 1.75,
+   "meshy": {
+    "mesh": "01a230b2-e8e8-7533-aa3e-bc7b3ec97e92",
+    "rig": "01a230b4-5f69-753f-a9e8-ed850e0dc599"
+   },
+   "sources": {
+    "rigged": "sicher-rigged.glb",
+    "walk": "sicher-walking.glb",
+    "run": "sicher-running.glb"
+   },
+   "source_sha256": {
+    "rigged": "393aaee6407cf5c93a0e75fc75c241dde307fe53236a5fbe8df0c2d2746e45c4",
+    "walk": "52ecbccff7c1ca52b57c8bdf8fb8b3b61f5afe36037ada8bee5d0df691c51e0f",
+    "run": "608ae47d2516c7ad67e03a75fe729db49b62b95ab1dcfec1aacf1b709509ee52"
+   },
+   "clips": [
+    "idle",
+    "walk",
+    "run"
+   ],
+   "triangles": 23039,
+   "bytes": 591236,
+   "sha256": "205672c6fd27ec8fbd32c5c4a6c28da6e48741077e39f1a23122e23ba4306741"
+  },
+  {
+   "asset": "racoodni",
+   "path": "apps/web/public/assets/models/story/racoodni.glb",
+   "length_m": 0.47,
+   "meshy": {
+    "mesh": "01a230b2-f8ef-72a9-a63b-a31b0c4cd5c7"
+   },
+   "sources": {
+    "mesh": "racoodni-mesh.glb"
+   },
+   "source_sha256": {
+    "mesh": "4253eaf55798f5f73c6d96a9617d9a86b147e60c1741c07e6cacb33fb900760f"
+   },
+   "clips": [],
+   "triangles": 30989,
+   "bytes": 1191344,
+   "sha256": "1dee67732f2a1d47150fc033005320718790d0ac55b3d5b28d0730408e5f458e"
+  }
+ ]
+}
