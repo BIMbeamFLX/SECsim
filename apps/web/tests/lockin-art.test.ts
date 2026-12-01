@@ -223,6 +223,14 @@ describe('lock-in pictures from the asset base', () => {
     expect(label?.[2]).toBe('li-svg-micro');
     expect((Number(label?.[1]) - cy) / ch).toBeGreaterThan(0.5);
     expect((Number(label?.[1]) - cy) / ch).toBeLessThan(0.55);
+    // The bank's clock stays grey; the digits run outside the grey group, in red.
+    const grey = clock.slice(clock.indexOf('<g class="li-grey">'), clock.indexOf('</g>'));
+    expect(grey).toContain('href="/clock.webp"');
+    expect(grey).toContain('>DEMO DAY IN</text>');
+    expect(grey).not.toContain('li-clock-text');
+    expect(clock).toContain('style="fill:#ff6b3d">00:59:00</text>');
+    // The code clock before its picture loads is grey as well.
+    expect(hotspot(before, 'clock')).toMatch(/^[^]*<g class="li-grey"><rect [^]*DEMO DAY IN/);
     // The cart picture follows the rope; the bank's tag goes with it.
     expect(hotspot(svg, 'cart')).toContain('href="/cart-up.webp"');
     expect(hotspot(svg, 'cart')).toContain('>TSB</text>');

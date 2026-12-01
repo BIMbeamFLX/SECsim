@@ -373,13 +373,16 @@ function machineLamps(lamps: readonly boolean[], xs: readonly number[], y: numbe
 
 function north(m: WallModel): string {
   const clockArt = placed('clock', SPOTS.clock);
+  // The bank's clock ("their only product", it falls when the bank leaves): the case and its
+  // label stay grey like everything of the bank; only the running digits keep their red.
   const clock = hot(
     'clock',
     'Deadline clock',
     clockArt
       ? // Label and digits inside the dark face (0.42 to 0.74), below its brass top bezel.
-        clockArt.svg +
-          txt(clockArt.x(0.503), clockArt.y(0.51), 'li-svg-micro', 'DEMO DAY IN', '#f7931a') +
+        `<g class="li-grey">${clockArt.svg}` +
+          txt(clockArt.x(0.503), clockArt.y(0.51), 'li-svg-micro', 'DEMO DAY IN', '#d6d6d6') +
+          '</g>' +
           txt(
             clockArt.x(0.503),
             clockArt.y(0.73),
@@ -387,9 +390,9 @@ function north(m: WallModel): string {
             m.clock,
             '#ff6b3d',
           )
-      : `<rect x="110" y="170" width="330" height="140" rx="10" fill="#2b2f36" ${STROKE}/>` +
-          `${txt(275, 215, 'li-svg-small', 'DEMO DAY IN', '#f7931a')}` +
-          `${txt(275, 285, 'li-svg-clock li-clock-text', m.clock, '#ff6b3d')}`,
+      : `<g class="li-grey"><rect x="110" y="170" width="330" height="140" rx="10" ` +
+          `fill="#2b2f36" ${STROKE}/>${txt(275, 215, 'li-svg-small', 'DEMO DAY IN', '#d6d6d6')}` +
+          `</g>${txt(275, 285, 'li-svg-clock li-clock-text', m.clock, '#ff6b3d')}`,
   );
   const machineArt = placed('machine', SPOTS.machine);
   const machine = hot(
