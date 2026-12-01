@@ -7,8 +7,9 @@
  * loaded (pictures.ts); until then, and when it fails, the code drawing stands in. What the game
  * writes (labels, digits, prints, lamps, LEDs) stays code on top, aligned to the picture.
  */
+import { ART2D } from '../art2d';
 import type { HotspotId, Wall } from './engine';
-import { FIGURE_ART, PLATE_ART, pictureUrl } from './pictures';
+import { FIGURE_ART, OBJECT_ART, PLATE_ART, pictureUrl } from './pictures';
 import { ICONS } from './rooms/w1';
 
 import brainorbSprite from './sprites/brainorb.webp';
@@ -92,10 +93,13 @@ function printAt(icons: readonly string[], print: string, x: number, y: number, 
     .join('');
 }
 
-/** A centred SVG text in the comic font classes of lockin.css. */
+/**
+ * A centred SVG text in the comic font classes of lockin.css. The colour is a style, so it wins
+ * over the ink fill of the class (labels on the dark screens of the pictures need it).
+ */
 function txt(x: number, y: number, cls: string, text: string, fill = INK): string {
   const at = `x="${x}" y="${y}" class="${cls}" text-anchor="middle"`;
-  return `<text ${at} fill="${fill}">${text}</text>`;
+  return `<text ${at} style="fill:${fill}">${text}</text>`;
 }
 
 /** A clickable thing: orange outline marks what can be used. */
@@ -110,6 +114,62 @@ function hot(id: HotspotId, label: string, body: string): string {
 function backplate(name: keyof typeof PLATE_ART): string | null {
   const url = pictureUrl(PLATE_ART[name]);
   return url ? `<image href="${url}" width="1600" height="900"/>` : null;
+}
+
+/** Where an object picture stands: centre x, bottom edge y, width; its aspect gives the height. */
+export interface Spot {
+  readonly cx: number;
+  readonly bottom: number;
+  readonly w: number;
+}
+
+/**
+ * Spots of the object pictures in the 1600 x 900 viewBox, inside the hotspot boxes of
+ * assets-incoming/2d/b2-guides. Wall things (clock, board, checker) keep their box; furniture
+ * with feet or wheels stands on the floor, below the wall base at y 700.
+ */
+export const SPOTS = {
+  clock: { cx: 275, bottom: 318, w: 400 },
+  machine: { cx: 800, bottom: 716, w: 425 },
+  cart: { cx: 1275, bottom: 712, w: 355 },
+  board: { cx: 290, bottom: 522.5, w: 365 },
+  checker: { cx: 690, bottom: 642, w: 264 },
+  drawer: { cx: 990, bottom: 716, w: 225 },
+  door: { cx: 1425, bottom: 727, w: 275 },
+} as const satisfies Record<string, Spot>;
+
+/** A picture placed on a wall, and a map from fractions of it to wall coordinates. */
+interface Placed {
+  /** The `<image>`; the hotspot around it takes the clicks. */
+  readonly svg: string;
+  /** Wall x at the fraction u of the picture's width. */
+  x(u: number): number;
+  /** Wall y at the fraction v of the picture's height. */
+  y(v: number): number;
+  readonly w: number;
+  readonly h: number;
+}
+
+/** One decimal: tidy SVG numbers. */
+const r1 = (n: number): number => Math.round(n * 10) / 10;
+
+/** An object picture at a spot, at its own aspect; null while it loads or when it failed. */
+function placed(name: keyof typeof OBJECT_ART, spot: Spot): Placed | null {
+  const key = OBJECT_ART[name];
+  const url = pictureUrl(key);
+  if (!url) return null;
+  const pic = ART2D[key];
+  const { w } = spot;
+  const h = (w * pic.height) / pic.width;
+  const x0 = spot.cx - w / 2;
+  const y0 = spot.bottom - h;
+  return {
+    svg: `<image href="${url}" x="${r1(x0)}" y="${r1(y0)}" width="${r1(w)}" height="${r1(h)}"/>`,
+    x: (u) => r1(x0 + u * w),
+    y: (v) => r1(y0 + v * h),
+    w,
+    h,
+  };
 }
 
 /** Room shell shared by all walls: beams, stucco, dado, floor, chandelier. */
@@ -204,6 +264,28 @@ function franchovyFigure(x: number, y: number): string {
   );
 }
 
+/**
+ * Franchovy at his grill in the courtyard, seen through the open door: the grill stands at
+ * (x, feet), k scales him with the door picture. Code shapes for the grill until it loads.
+ */
+function franchovyAtGrill(x: number, feet: number, k: number): string {
+  const s = 0.62 * k;
+  const grill = placed('grill', { cx: x, bottom: feet, w: r1(118 * k) });
+  if (!grill) {
+    // The code figure's grill legs end 122 below its anchor: stand them on the courtyard floor.
+    return (
+      `<g transform="translate(${x} ${feet}) scale(${r1(s * 100) / 100}) translate(-1470 -642)">` +
+      `${franchovyFigure(1470, 520)}</g>`
+    );
+  }
+  const w = r1(128 * s);
+  const h = r1(182 * s);
+  return (
+    `<image href="${franchovySprite}" x="${r1(x - w / 2)}" y="${r1(grill.y(0.42) - h)}" ` +
+    `width="${w}" height="${h}"/>${grill.svg}`
+  );
+}
+
 /** What the walls need from the room state. */
 export interface WallModel {
   icons: readonly string[];
@@ -233,42 +315,76 @@ const LAMP_GLYPH = [
     `<circle cx="${x}" cy="${y}" r="13" fill="none"/><path d="M${x} ${y - 7}v14"/>`,
 ];
 
-function north(m: WallModel): string {
-  const lamps = m.lamps
+/** The three lamps of the machine at xs, y, radius r: green when lit, each with its glyph. */
+function machineLamps(lamps: readonly boolean[], xs: readonly number[], y: number, r: number) {
+  const k = r1(r / 40);
+  return lamps
     .map((lit, i) => {
-      const x = 680 + i * 120;
+      const x = xs[i];
       const fill = lit ? '#43c463' : '#7d7d7d';
-      const glyph = LAMP_GLYPH[i](x, 300);
+      const glyph = LAMP_GLYPH[i](x, y);
       return (
-        `<circle cx="${x}" cy="300" r="40" fill="${fill}" ${STROKE}/>` +
-        `<g ${STROKE.replace('5', '4')} fill="${INK}">${glyph}</g>` +
+        `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" ${STROKE}/>` +
+        `<g transform="translate(${x} ${y}) scale(${k}) translate(${-x} ${-y})" ` +
+        `${STROKE.replace('5', '4')} fill="${INK}">${glyph}</g>` +
         (lit
-          ? `<circle cx="${x}" cy="300" r="52" fill="none" stroke="#43c463" stroke-width="4"/>`
+          ? `<circle cx="${x}" cy="${y}" r="${r1(r * 1.3)}" fill="none" stroke="#43c463" ` +
+            'stroke-width="4"/>'
           : '')
       );
     })
     .join('');
+}
+
+function north(m: WallModel): string {
+  const clockArt = placed('clock', SPOTS.clock);
   const clock = hot(
     'clock',
     'Deadline clock',
-    `<rect x="110" y="170" width="330" height="140" rx="10" fill="#2b2f36" ${STROKE}/>` +
-      `${txt(275, 215, 'li-svg-small', 'DEMO DAY IN', '#f7931a')}` +
-      `${txt(275, 285, 'li-svg-clock li-clock-text', m.clock, '#ff6b3d')}`,
+    clockArt
+      ? clockArt.svg +
+          txt(clockArt.x(0.503), clockArt.y(0.47), 'li-svg-label', 'DEMO DAY IN', '#f7931a') +
+          txt(
+            clockArt.x(0.503),
+            clockArt.y(0.73),
+            'li-svg-digits li-clock-text',
+            m.clock,
+            '#ff6b3d',
+          )
+      : `<rect x="110" y="170" width="330" height="140" rx="10" fill="#2b2f36" ${STROKE}/>` +
+          `${txt(275, 215, 'li-svg-small', 'DEMO DAY IN', '#f7931a')}` +
+          `${txt(275, 285, 'li-svg-clock li-clock-text', m.clock, '#ff6b3d')}`,
   );
+  const machineArt = placed('machine', SPOTS.machine);
   const machine = hot(
     'machine',
     'Coffee machine',
-    `<rect x="590" y="200" width="420" height="440" rx="26" fill="#c89b3c" ${STROKE}/>` +
-      `<rect x="590" y="200" width="420" height="440" rx="26" fill="url(#li-dots)"/>` +
-      `<path d="M650 200v-50h300v50" fill="#a87b2a" ${STROKE}/>${lamps}` +
-      `${txt(800, 380, 'li-svg-small', 'KEY · LEDGER · COINS')}` +
-      `<rect x="650" y="410" width="130" height="24" fill="${INK}"/>` +
-      `${txt(715, 460, 'li-svg-tiny', 'SLIP SLOT')}` +
-      `<rect x="820" y="410" width="130" height="24" fill="${INK}"/>` +
-      `${txt(885, 460, 'li-svg-tiny', 'RULE CARD')}` +
-      `<path d="M760 490h80v60h-80z" fill="#3b2a1a" ${STROKE}/>` +
-      `<path d="M770 600q30 30 60 0v-30h-60z" fill="#e9e1d3" ${STROKE}/>`,
+    machineArt
+      ? // The lamps sit in the three sockets; the labels go on the cream front.
+        machineArt.svg +
+          machineLamps(
+            m.lamps,
+            [machineArt.x(0.296), machineArt.x(0.496), machineArt.x(0.696)],
+            machineArt.y(0.345),
+            r1(machineArt.w * 0.042),
+          ) +
+          txt(machineArt.x(0.496), machineArt.y(0.432), 'li-svg-label', 'KEY · LEDGER · COINS') +
+          txt(machineArt.x(0.38), machineArt.y(0.524), 'li-svg-micro', 'SLIP SLOT') +
+          txt(machineArt.x(0.705), machineArt.y(0.524), 'li-svg-micro', 'RULE CARD')
+      : `<rect x="590" y="200" width="420" height="440" rx="26" fill="#c89b3c" ${STROKE}/>` +
+          `<rect x="590" y="200" width="420" height="440" rx="26" fill="url(#li-dots)"/>` +
+          `<path d="M650 200v-50h300v50" fill="#a87b2a" ${STROKE}/>` +
+          machineLamps(m.lamps, [680, 800, 920], 300, 40) +
+          `${txt(800, 380, 'li-svg-small', 'KEY · LEDGER · COINS')}` +
+          `<rect x="650" y="410" width="130" height="24" fill="${INK}"/>` +
+          `${txt(715, 460, 'li-svg-tiny', 'SLIP SLOT')}` +
+          `<rect x="820" y="410" width="130" height="24" fill="${INK}"/>` +
+          `${txt(885, 460, 'li-svg-tiny', 'RULE CARD')}` +
+          `<path d="M760 490h80v60h-80z" fill="#3b2a1a" ${STROKE}/>` +
+          `<path d="M770 600q30 30 60 0v-30h-60z" fill="#e9e1d3" ${STROKE}/>`,
   );
+  // The picture ties the cart with the bank's rope and weight (up) or drops it (down).
+  const cartArt = placed(m.ropeDown ? 'cart-down' : 'cart-up', SPOTS.cart);
   const rope = m.ropeDown
     ? `<path d="M1120 690q140 10 300 -6" fill="none" stroke="#c0392b" stroke-width="10"/>`
     : `<path d="M1110 470q155 70 320 0" fill="none" stroke="#c0392b" stroke-width="10"/>` +
@@ -277,12 +393,23 @@ function north(m: WallModel): string {
   const cart = hot(
     'cart',
     'Demo cart',
-    `<rect x="1130" y="470" width="290" height="150" rx="8" fill="#8f6a44" ${STROKE}/>` +
-      `<rect x="1170" y="400" width="210" height="70" fill="#3a3f4a" ${STROKE}/>` +
-      `${txt(1275, 447, 'li-svg-small', 'DEMO', '#f7931a')}` +
-      `<circle cx="1180" cy="650" r="28" fill="#2b2f36" ${STROKE}/>` +
-      `<circle cx="1370" cy="650" r="28" fill="#2b2f36" ${STROKE}/>${rope}` +
-      `<path d="M1100 380v320M1450 380v320" ${STROKE}/>`,
+    cartArt
+      ? cartArt.svg +
+          // While the weight hangs in the middle of the screen, DEMO stands left of it.
+          txt(
+            cartArt.x(m.ropeDown ? 0.5 : 0.34),
+            cartArt.y(0.45),
+            'li-svg-tiny',
+            'DEMO',
+            '#f7931a',
+          ) +
+          (m.ropeDown ? '' : txt(cartArt.x(0.503), cartArt.y(0.515), 'li-svg-micro', 'TSB', '#eee'))
+      : `<rect x="1130" y="470" width="290" height="150" rx="8" fill="#8f6a44" ${STROKE}/>` +
+          `<rect x="1170" y="400" width="210" height="70" fill="#3a3f4a" ${STROKE}/>` +
+          `${txt(1275, 447, 'li-svg-small', 'DEMO', '#f7931a')}` +
+          `<circle cx="1180" cy="650" r="28" fill="#2b2f36" ${STROKE}/>` +
+          `<circle cx="1370" cy="650" r="28" fill="#2b2f36" ${STROKE}/>${rope}` +
+          `<path d="M1100 380v320M1450 380v320" ${STROKE}/>`,
   );
   // Stucco rosette with a disco ball, cables through the chandelier (the backplate paints them).
   const deco =
@@ -292,60 +419,99 @@ function north(m: WallModel): string {
   return (backplate('north') ?? shell() + deco) + clock + machine + cart;
 }
 
+/** A note on the cork board, its letter on top; x, y top left, size s, tilt in degrees. */
+function boardNote(id: 'm' | 'b' | 'c' | 'd', x: number, y: number, s: number, tilt: number) {
+  const art = placed('note', { cx: x + s / 2, bottom: y + s, w: s });
+  const letter = id.toUpperCase();
+  const turn = `rotate(${tilt} ${r1(x + s / 2)} ${r1(y + s / 2)})`;
+  if (art) {
+    return (
+      `<g transform="${turn}">${art.svg}` +
+      `<text x="${art.x(0.5)}" y="${art.y(0.7)}" class="li-svg-big" text-anchor="middle">` +
+      `${letter}</text></g>`
+    );
+  }
+  return (
+    `<g transform="${turn}"><rect x="${x}" y="${y}" width="${s}" height="${s}" fill="#fbf6e9" ` +
+    `${STROKE}/><text x="${x + s / 2}" y="${y + 70}" class="li-svg-big" text-anchor="middle">` +
+    `${letter}</text><circle cx="${x + s / 2}" cy="${y + 10}" r="8" fill="#c0392b"/></g>`
+  );
+}
+
 function east(m: WallModel): string {
+  const boardArt = placed('board', SPOTS.board);
+  // The code board is 360 wide at (110, 160); the picture keeps its notes where they were.
+  const bx = boardArt ? boardArt.x(0) : 110;
+  const by = boardArt ? boardArt.y(0) : 160;
+  const k = boardArt ? boardArt.w / 360 : 1;
   const notes = (['m', 'b', 'c', 'd'] as const)
     .map((id, i) => {
       if (!m.board.includes(id)) return '';
-      const x = 150 + (i % 2) * 150;
-      const y = 200 + Math.floor(i / 2) * 150;
-      const tilt = i % 2 ? 4 : -3;
-      return (
-        `<g transform="rotate(${tilt} ${x + 60} ${y + 60})"><rect x="${x}" y="${y}" width="120" ` +
-        `height="120" fill="#fbf6e9" ${STROKE}/><text x="${x + 60}" y="${y + 70}" ` +
-        `class="li-svg-big" text-anchor="middle">${id === 'm' ? 'M' : id.toUpperCase()}</text>` +
-        `<circle cx="${x + 60}" cy="${y + 10}" r="8" fill="#c0392b"/></g>`
-      );
+      const x = r1(bx + (40 + (i % 2) * 150) * k);
+      const y = r1(by + (40 + Math.floor(i / 2) * 150) * k);
+      return boardNote(id, x, y, r1(120 * k), i % 2 ? 4 : -3);
     })
     .join('');
   const board = hot(
     'board',
     'Cork board',
-    `<rect x="110" y="160" width="360" height="360" fill="#b98a55" ${STROKE}/>` +
-      `<rect x="110" y="160" width="360" height="360" fill="url(#li-dots)"/>${notes}`,
+    (boardArt
+      ? boardArt.svg
+      : `<rect x="110" y="160" width="360" height="360" fill="#b98a55" ${STROKE}/>` +
+        `<rect x="110" y="160" width="360" height="360" fill="url(#li-dots)"/>`) + notes,
   );
+  const checkerArt = placed('checker', SPOTS.checker);
   const checker = hot(
     'checker',
     'Verify-o-matic',
-    `<path d="M560 640v-220h260v220z" fill="#b08d3c" ${STROKE}/>` +
-      `<rect x="590" y="330" width="200" height="90" fill="#2b2f36" ${STROKE}/>` +
-      `${txt(690, 385, 'li-svg-small', 'VERIFY', '#43c463')}` +
-      [0, 1, 2, 3, 4, 5]
-        .map(
-          (i) =>
-            `<rect x="${585 + (i % 3) * 70}" y="${450 + Math.floor(i / 3) * 60}" ` +
-            `width="60" height="44" rx="6" fill="#efe6d2" ${STROKE}/>`,
-        )
-        .join(''),
+    checkerArt
+      ? checkerArt.svg +
+          txt(checkerArt.x(0.497), checkerArt.y(0.395), 'li-svg-tiny', 'VERIFY', '#43c463')
+      : `<path d="M560 640v-220h260v220z" fill="#b08d3c" ${STROKE}/>` +
+          `<rect x="590" y="330" width="200" height="90" fill="#2b2f36" ${STROKE}/>` +
+          `${txt(690, 385, 'li-svg-small', 'VERIFY', '#43c463')}` +
+          [0, 1, 2, 3, 4, 5]
+            .map(
+              (i) =>
+                `<rect x="${585 + (i % 3) * 70}" y="${450 + Math.floor(i / 3) * 60}" ` +
+                `width="60" height="44" rx="6" fill="#efe6d2" ${STROKE}/>`,
+            )
+            .join(''),
   );
+  const drawerArt = placed('drawer', SPOTS.drawer);
   const drawer = hot(
     'drawer',
     'Adapter drawer',
-    `<rect x="880" y="470" width="220" height="170" fill="#6f4a2c" ${STROKE}/>` +
-      `<rect x="900" y="510" width="180" height="50" fill="#2b2f36" ${STROKE}/>` +
-      `${txt(990, 545, 'li-svg-small', '_ _ _ _', '#f7931a')}` +
-      `<circle cx="990" cy="600" r="12" fill="#c89b3c" ${STROKE}/>`,
+    drawerArt
+      ? drawerArt.svg +
+          [0.339, 0.451, 0.558, 0.666]
+            .map((u) => txt(drawerArt.x(u), drawerArt.y(0.56), 'li-svg-tiny', '_'))
+            .join('')
+      : `<rect x="880" y="470" width="220" height="170" fill="#6f4a2c" ${STROKE}/>` +
+          `<rect x="900" y="510" width="180" height="50" fill="#2b2f36" ${STROKE}/>` +
+          `${txt(990, 545, 'li-svg-small', '_ _ _ _', '#f7931a')}` +
+          `<circle cx="990" cy="600" r="12" fill="#c89b3c" ${STROKE}/>`,
   );
   const brainorb = hot('brainorb', 'BrainOrb', brainorbFigure(1195, 500));
+  // Franchovy is part of the door hotspot on purpose: he stands in the courtyard seen
+  // through the door and has no examine target of his own, so a click reads the door.
+  const doorArt = placed('door', SPOTS.door);
   const door = hot(
     'door',
     'Courtyard door',
-    `<rect x="1360" y="180" width="200" height="520" fill="#ffe39a" ${STROKE}/>` +
-      `<path d="M1360 180l-70 40v520l70-40z" fill="#7a4a2a" ${STROKE}/>` +
-      `${txt(1460, 260, 'li-svg-tiny', 'PIZZA AT 9')}` +
-      `<path d="M1400 520q60-90 120 0" fill="#3fae5a" ${STROKE}/>` +
-      // Franchovy is part of the door hotspot on purpose: he stands in the courtyard seen
-      // through the door and has no examine target of his own, so a click reads the door.
-      franchovyFigure(1470, 520),
+    doorArt
+      ? doorArt.svg +
+          franchovyAtGrill(doorArt.x(0.515), doorArt.y(0.9), doorArt.w / 275) +
+          // The pizza note is pinned to the lintel; the game writes it.
+          `<g transform="rotate(-3 ${doorArt.x(0.5)} ${doorArt.y(0.295)})">` +
+          `<rect x="${doorArt.x(0.5) - 52}" y="${doorArt.y(0.295) - 14}" width="104" height="26" ` +
+          `fill="#fbf6e9" ${STROKE.replace('5', '3')}/>` +
+          `${txt(doorArt.x(0.5), doorArt.y(0.295) + 5, 'li-svg-micro', 'PIZZA AT 9')}</g>`
+      : `<rect x="1360" y="180" width="200" height="520" fill="#ffe39a" ${STROKE}/>` +
+          `<path d="M1360 180l-70 40v520l70-40z" fill="#7a4a2a" ${STROKE}/>` +
+          `${txt(1460, 260, 'li-svg-tiny', 'PIZZA AT 9')}` +
+          `<path d="M1400 520q60-90 120 0" fill="#3fae5a" ${STROKE}/>` +
+          franchovyFigure(1470, 520),
   );
   return (backplate('east') ?? shell()) + board + checker + drawer + brainorb + door;
 }

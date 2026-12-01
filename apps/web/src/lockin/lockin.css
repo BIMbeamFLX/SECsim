@@ -142,6 +142,16 @@
   filter: grayscale(1) drop-shadow(0 0 10px var(--orange)) !important;
 }
 
+.li-svg-micro {
+  font: 700 13px var(--ui-font);
+  fill: var(--ink);
+}
+
+.li-svg-label {
+  font: 700 16px var(--ui-font);
+  fill: var(--ink);
+}
+
 .li-svg-tiny {
   font: 700 22px var(--ui-font);
   fill: var(--ink);
@@ -161,6 +171,11 @@
 
 .li-svg-clock {
   font: 900 56px var(--ui-font-mono);
+}
+
+/* The clock digits inside the face of the clock picture. */
+.li-svg-digits {
+  font: 900 38px var(--ui-font-mono);
 }
 
 .li-turn {

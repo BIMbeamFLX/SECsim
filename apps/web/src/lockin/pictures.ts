@@ -22,6 +22,20 @@ export const PLATE_ART = {
   stage: 'lockin-stage',
 } as const satisfies Record<string, Art2dKey>;
 
+/** Hotspot objects drawn on the walls (SVG `<image>`): known only after they load. */
+export const OBJECT_ART = {
+  clock: 'lockin-objects-clock',
+  machine: 'lockin-objects-machine',
+  'cart-up': 'lockin-objects-cart-up',
+  'cart-down': 'lockin-objects-cart-down',
+  board: 'lockin-objects-board',
+  note: 'lockin-objects-note',
+  checker: 'lockin-objects-checker',
+  drawer: 'lockin-objects-drawer',
+  door: 'lockin-objects-door',
+  grill: 'lockin-objects-grill',
+} as const satisfies Record<string, Art2dKey>;
+
 /** Pictures set by CSS on the overlay root: a variable plus a class that switches them on. */
 export const CSS_ART = {
   title: 'lockin-title',
@@ -63,9 +77,17 @@ export function setPicture(key: Art2dKey, url: string | null): void {
   else loaded.delete(key);
 }
 
+/** Every picture the markup draws itself: backplates, objects, figures, items. */
+export const DRAWN_ART: readonly Art2dKey[] = [
+  ...Object.values(PLATE_ART),
+  ...Object.values(OBJECT_ART),
+  ...Object.values(FIGURE_ART),
+  ...Object.values(ITEM_ART).filter((key) => key !== null),
+];
+
 /**
  * Load every lock-in picture once. CSS pictures go onto root at once; `redraw` runs after a
- * picture the markup draws itself (figures, items) has arrived, so the view can render again.
+ * picture the markup draws itself has arrived, so the view can render again.
  */
 export function useLockinPictures(root: HTMLElement, redraw: () => void): void {
   for (const [name, key] of Object.entries(CSS_ART)) {
@@ -74,12 +96,8 @@ export function useLockinPictures(root: HTMLElement, redraw: () => void): void {
       root.classList.add(`li-${name}-art`);
     });
   }
-  for (const key of [
-    ...Object.values(PLATE_ART),
-    ...Object.values(FIGURE_ART),
-    ...Object.values(ITEM_ART),
-  ]) {
-    if (!key || loaded.has(key)) continue;
+  for (const key of DRAWN_ART) {
+    if (loaded.has(key)) continue;
     void withArt2d(key, (url) => {
       loaded.set(key, url);
       redraw();
