@@ -830,6 +830,13 @@ on the painted wood get a dark rim. The claim stickers' on state is a CSS `borde
 bench how-to card takes `howto-bench` under its loop; the chip and card glyph is Lucide
 `circuit-board` (batch 3).
 
+Batch 4 GrapheneOS phone (B2; `apps/web/src/ui/menu.ts` `GRAPHENE_ART`). Once the replacement
+phone has arrived (week 4 Demo Day), the panel asks for its frame and wallpaper. The frame has
+the SicherPhone's geometry, so one 9-slice rule draws both bezels through `--phone-bezel`; its
+screen hole stays transparent over the panel. The wallpaper sits under the six app tiles behind
+a lighter veil than the SicherPhone's, as it is dark already. Narrow screens and the wide room
+visits keep the CSS case, and so does the phone while its pictures load or when they fail.
+
 ## Asset round 1 (2026-11-22)
 
 Six groups of built models in `apps/web/public/assets/models/<group>/<set>/` (git-ignored,
