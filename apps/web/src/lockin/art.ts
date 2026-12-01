@@ -9,7 +9,7 @@
  */
 import { ART2D } from '../art2d';
 import type { HotspotId, Wall } from './engine';
-import { FIGURE_ART, OBJECT_ART, PLATE_ART, pictureUrl } from './pictures';
+import { FIGURE_ART, ICON_ART, OBJECT_ART, PLATE_ART, pictureUrl } from './pictures';
 import { ICONS } from './rooms/w1';
 
 import brainorbSprite from './sprites/brainorb.webp';
@@ -44,13 +44,20 @@ const ICON_PATHS: Record<string, string> = {
   wave: '<path d="M4 26c5-10 10-10 14 0s9 10 14 0 6-6 4-12c-7 2-9 8-14 4" fill="#2f7fb5"/>',
 };
 
+/** The picture of a print icon once it has loaded, else null (the code drawing stands in). */
+function iconUrl(name: string): string | null {
+  return name in ICON_ART ? pictureUrl(ICON_ART[name as keyof typeof ICON_ART]) : null;
+}
+
 /** SVG defs: halftone, tiles, floor, the icon symbols and the grade filters. */
 export function svgDefs(): string {
-  const icons = ICONS.map(
-    (name) =>
-      `<symbol id="li-i-${name}" viewBox="0 0 40 40"><g ${STROKE.replace('5', '3')}>` +
-      `${ICON_PATHS[name]}</g></symbol>`,
-  ).join('');
+  const icons = ICONS.map((name) => {
+    const url = iconUrl(name);
+    const body = url
+      ? `<image href="${url}" width="40" height="40"/>`
+      : `<g ${STROKE.replace('5', '3')}>${ICON_PATHS[name]}</g>`;
+    return `<symbol id="li-i-${name}" viewBox="0 0 40 40">${body}</symbol>`;
+  }).join('');
   return (
     '<defs>' +
     '<pattern id="li-dots" width="9" height="9" patternUnits="userSpaceOnUse">' +

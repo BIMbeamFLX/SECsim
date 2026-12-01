@@ -8,6 +8,7 @@ import {
   SPOTS,
   shadrachFigure,
   stageSvg,
+  svgDefs,
   type WallModel,
   wallSvg,
 } from '../src/lockin/art';
@@ -16,6 +17,7 @@ import {
   CSS_ART,
   DRAWN_ART,
   FIGURE_ART,
+  ICON_ART,
   ITEM_ART,
   itemGlyph,
   OBJECT_ART,
@@ -269,6 +271,17 @@ describe('lock-in pictures from the asset base', () => {
     setPicture(FIGURE_ART.gentleman, '/g.webp');
     const bank = wallSvg('west', MODEL);
     expect(bank.indexOf('href="/g.webp"')).toBeLessThan(bank.indexOf('href="/desk.webp"'));
+  });
+
+  it('draws every print icon as its ink silhouette once it loads', () => {
+    expect(Object.keys(ICON_ART).sort()).toEqual([...ICONS].sort());
+    expect(svgDefs()).toContain('<symbol id="li-i-fish" viewBox="0 0 40 40"><g ');
+    setPicture(ICON_ART.fish, '/fish.webp');
+    const defs = svgDefs();
+    const fish = '<image href="/fish.webp" width="40" height="40"/>';
+    expect(defs).toContain(`<symbol id="li-i-fish" viewBox="0 0 40 40">${fish}`);
+    // The others keep their code drawing until their own picture arrives.
+    expect(defs).toContain('<symbol id="li-i-star" viewBox="0 0 40 40"><g ');
   });
 
   it('no longer bundles the old half-length Shadrach sprite', () => {

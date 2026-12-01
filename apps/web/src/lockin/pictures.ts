@@ -54,6 +54,18 @@ export const OBJECT_ART = {
   card: 'lockin-bank-card',
 } as const satisfies Record<string, Art2dKey>;
 
+/** The eight print icons, ink silhouettes (SVG `<symbol>` of every print). */
+export const ICON_ART = {
+  anchor: 'lockin-icons-anchor',
+  banana: 'lockin-icons-banana',
+  cup: 'lockin-icons-cup',
+  fish: 'lockin-icons-fish',
+  octopus: 'lockin-icons-octopus',
+  parrot: 'lockin-icons-parrot',
+  star: 'lockin-icons-star',
+  wave: 'lockin-icons-wave',
+} as const satisfies Record<string, Art2dKey>;
+
 /** Pictures set by CSS on the overlay root: a variable plus a class that switches them on. */
 export const CSS_ART = {
   title: 'lockin-title',
@@ -95,10 +107,11 @@ export function setPicture(key: Art2dKey, url: string | null): void {
   else loaded.delete(key);
 }
 
-/** Every picture the markup draws itself: backplates, objects, figures, items. */
+/** Every picture the markup draws itself: backplates, objects, icons, figures, items. */
 export const DRAWN_ART: readonly Art2dKey[] = [
   ...Object.values(PLATE_ART),
   ...Object.values(OBJECT_ART),
+  ...Object.values(ICON_ART),
   ...Object.values(FIGURE_ART),
   ...Object.values(ITEM_ART).filter((key) => key !== null),
 ];
