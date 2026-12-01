@@ -4,6 +4,7 @@ import {
   KIOSK_BOARD,
   KIOSK_BOARD_ART,
   KIOSK_BOARD_TEXT_W,
+  kioskBoardFont,
   paintKioskBoard,
 } from '../src/cinematic/scenes/arrival/kiosk';
 
@@ -45,6 +46,13 @@ describe("Dona Graça's kiosk board", () => {
     expect(text?.args[0]).toBe('SATS · STAMPS · SIM CARDS');
     expect(text?.args[3]).toBeLessThanOrEqual(KIOSK_BOARD.widthPx * KIOSK_BOARD_TEXT_W);
     expect(calls.findIndex((call) => call.op === 'fillText')).toBeGreaterThan(0);
+  });
+
+  it('letters the board in the game display face, Chakra Petch', () => {
+    const { g } = recorder();
+    paintKioskBoard(g, 'SATS', null);
+    expect(g.font).toBe(kioskBoardFont(Math.round(KIOSK_BOARD.heightPx * 0.42)));
+    expect(g.font).toMatch(/^700 \d+px "Chakra Petch", /);
   });
 
   it('keeps a dark board with the text while the painting loads or when it fails', () => {

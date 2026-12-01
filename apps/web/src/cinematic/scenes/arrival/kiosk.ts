@@ -33,6 +33,11 @@ export const KIOSK_BOARD = {
 /** Share of the board's width the text may take: the middle between the painted icons. */
 export const KIOSK_BOARD_TEXT_W = 0.66;
 
+/** The board's lettering: the game's display face (fonts.ts), the system font until it loads. */
+export function kioskBoardFont(px: number): string {
+  return `700 ${px}px "Chakra Petch", system-ui, sans-serif`;
+}
+
 /**
  * Paint the kiosk's roof board: the painting (or a dark ground until it loads, or when it
  * fails) and the orange text in the middle.
@@ -49,7 +54,7 @@ export function paintKioskBoard(
     g.fillStyle = '#1d2a33';
     g.fillRect(0, 0, width, height);
   }
-  g.font = `700 ${Math.round(height * 0.42)}px system-ui, sans-serif`;
+  g.font = kioskBoardFont(Math.round(height * 0.42));
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   const maxWidth = width * KIOSK_BOARD_TEXT_W;
@@ -106,12 +111,19 @@ export function createKiosk(kit: Kit, signText: string): Group {
   const sign = KIOSK_BOARD;
   const map = kit.canvas(sign.widthPx, sign.heightPx, (g) => paintKioskBoard(g, signText, null));
   if (map) {
-    void withArt2d(KIOSK_BOARD_ART, (_url, image) => {
+    let painting: CanvasImageSource | null = null;
+    const repaint = () => {
       const g = (map.image as HTMLCanvasElement).getContext('2d');
       if (!g) return;
-      paintKioskBoard(g, signText, image);
+      paintKioskBoard(g, signText, painting);
       map.needsUpdate = true;
+    };
+    void withArt2d(KIOSK_BOARD_ART, (_url, image) => {
+      painting = image;
+      repaint();
     });
+    // A canvas keeps the face it was painted with: paint again once Chakra Petch is in.
+    void globalThis.document?.fonts?.load(kioskBoardFont(80)).then(repaint, () => undefined);
   }
   kit.mesh(root, new PlaneGeometry(sign.widthM, sign.heightM).rotateY(-Math.PI / 2),
     kit.material({ color: 0xffffff, map, roughness: 0.6 }), -w / 2 - 0.01, h + 0.3, 0);
