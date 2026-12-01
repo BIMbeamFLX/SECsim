@@ -20,9 +20,12 @@ import { drape } from '../landmarks/furniture';
 import type { LampPost, PropBox } from './posts';
 import { lidoLocal } from './lidoLocals';
 import { buildZarco, ZARCO_STEPS } from './zarco';
+import { terrainSurfaceSampler } from '../terrain/sampling';
 
 type CityContext = Pick<WorldContext, 'data' | 'heightAt' | 'time' | 'chapter'> &
-  Partial<Pick<WorldContext, 'focus'>>;
+  Partial<Pick<WorldContext, 'focus' | 'grid' | 'settings'>>;
+/** Height of the drawn ground, which the low tier's coarser terrain can lift above heightAt. */
+type Surface = (x: number, z: number) => number;
 
 /** Standing positions on the Funchal bake, in front of the scene furniture. */
 export const CITY_APPROACHES = {
@@ -467,7 +470,13 @@ function releasePlacement(node: Group | Mesh, shared: MeshStandardMaterial) {
   });
 }
 
-function makePlacement(ctx: CityContext, p: Placement, shared: MeshStandardMaterial, week: number) {
+function makePlacement(
+  ctx: CityContext,
+  p: Placement,
+  shared: MeshStandardMaterial,
+  week: number,
+  surfaceAt: Surface,
+) {
   const asset = new Group();
   asset.name = p.id;
   const y = ctx.heightAt(p.x, p.z);
@@ -578,8 +587,9 @@ function makePlacement(ctx: CityContext, p: Placement, shared: MeshStandardMater
     asset.add(silhouettes);
   }
   if (p.asset === 'branch' && week === 6) {
+    // He stands free on the steep street: on the drawn ground, which the low tier lifts.
     const [x, z] = transformPoint(p, 0, 1.55);
-    const feet = ctx.heightAt(x, z) - y;
+    const feet = surfaceAt(x, z) - y;
     addStoryFigure(asset, 'sicher', 0, feet, 1.55);
     const card = new Mesh(geometryOf(cardboard()), shared);
     card.name = 'cardboard-job-sign';
@@ -621,6 +631,10 @@ export function createCityStory(ctx: CityContext) {
   const steps: LampPost[] = [];
   const shared = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
   const dynamic = new Map<Placement, Group>();
+  const surfaceAt: Surface =
+    ctx.grid && ctx.settings
+      ? terrainSurfaceSampler(ctx.grid, ctx.settings.terrainStride)
+      : ctx.heightAt;
   const readWeek = () => Math.max(1, Math.min(6, ctx.chapter?.() ?? 1));
   let week = readWeek();
   let clerks: Mesh | undefined;
@@ -630,7 +644,7 @@ export function createCityStory(ctx: CityContext) {
   let approachAt: number | null = null;
   if (hasCityStory(ctx.data.locations)) {
     for (const p of CITY_PROPS) {
-      const g = makePlacement(ctx, p, shared, week);
+      const g = makePlacement(ctx, p, shared, week, surfaceAt);
       root.add(g);
       if (p.asset === 'zarco') {
         for (const step of ZARCO_STEPS)
@@ -657,7 +671,7 @@ export function createCityStory(ctx: CityContext) {
         week = next;
         for (const [p, old] of dynamic) {
           releasePlacement(old, shared);
-          const g = makePlacement(ctx, p, shared, week);
+          const g = makePlacement(ctx, p, shared, week, surfaceAt);
           root.add(g);
           dynamic.set(p, g);
         }
