@@ -10,6 +10,7 @@
  * keys of the step, and the step count.
  */
 import './howto.css';
+import { type Art2dKey, cssUrl, withArt2d } from '../art2d';
 import { readStored, writeStored } from '../collectibles/store';
 import { diagramSvg } from './howto-diagrams';
 import { HOWTO, HOWTO_UI, type HowtoId, GUIDE_UI } from './howto.data';
@@ -28,6 +29,20 @@ import { hudSlot } from './slots';
 
 /** Seconds of one loop of a card's picture. */
 export const DIAGRAM_LOOP_S = 4.8;
+
+/**
+ * The painted still under a card's loop (batch 2, 480x224, the loop's 240x112 shape). The loop
+ * and its labels stay on top; mesh and bench have no still yet and keep the plain panel.
+ */
+export const HOWTO_ART: Readonly<Partial<Record<HowtoId, Art2dKey>>> = {
+  levada: 'howto-levada',
+  pingpong: 'howto-pingpong',
+  lockin: 'howto-lockin',
+  decline: 'howto-decline',
+  seal: 'howto-seal',
+  catch: 'howto-catch',
+  convince: 'howto-convince',
+};
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -124,8 +139,17 @@ export function howtoBody(id: HowtoId): { element: HTMLElement; stop: () => void
     el('span', 'howto-text', item, step.text);
   });
   const figure = el('figure', 'howto-figure', row);
-  figure.innerHTML = diagramSvg(id, entry.diagram);
+  const stage = el('div', 'howto-stage', figure);
+  stage.innerHTML = diagramSvg(id, entry.diagram);
   el('figcaption', '', figure, entry.idea);
+  const still = HOWTO_ART[id];
+  if (still) {
+    // Under the loop once loaded; without it the stage keeps the panel's plain ground.
+    void withArt2d(still, (url) => {
+      stage.style.setProperty('--howto-art', cssUrl(url));
+      stage.classList.add('has-art');
+    });
+  }
   const svg = figure.querySelector('svg');
   const stop = svg ? playDiagram(svg) : () => undefined;
   return { element: body, stop };
