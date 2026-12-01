@@ -6,9 +6,11 @@
  * hands it and reports clicks back; it holds no game state of its own.
  */
 import './bench.css';
+import { ART2D, cssUrl, withArt2d } from '../art2d';
 import { BENCH, type Claim, CLAIM_ROWS, type ClaimRow, groupPending } from '../mesh/bench.data';
 import { iconSvg } from '../ui/icons';
 import { CHECK_ICON } from '../ui/iconSlots';
+import { benchArt, benchArtSize, loadBenchArt, RACOODNI_URL, svgImage } from './art';
 import { AGENT_IDS, FEEL } from './feel.data';
 import { coldBoards, eventAt, eventBeats, FREE_PACKETS, GATE_PACKETS, needle, warningNow } from './gate';
 import { chipText, NOTEBOOK_GROUPS, notebookRows, pingsDone } from './hud';
@@ -69,15 +71,50 @@ const STEP_ORDER: readonly Step[] = ['antenna', 'handshake', 'ping', 'crawl', 's
 
 // ------------------------------------------------------------------ the table, from above
 
+/**
+ * Spots on the painted dev board, in scene units from its centre (b4-bn-board, 256x168 at half
+ * size): the chip's centre, the LED spot and the antenna socket. The code draws on them.
+ */
+export const BOARD_SPOTS = { chipY: 3.5, led: [41, -23], socketY: -26 } as const;
+
+/** The stub antenna's foot stands this far above the bottom of its picture (b4-bn-antenna). */
+const ANTENNA_FOOT = 3.5;
+
+/** A stub antenna standing on a socket at y (scene units); the code stick until it loads. */
+function stubAntenna(socketY: number): string {
+  const art = benchArt('antenna');
+  if (!art) {
+    const top = socketY - 64;
+    return `<line x1="0" y1="${socketY}" x2="0" y2="${top}" stroke="#111" stroke-width="6" stroke-linecap="round"/><circle cx="0" cy="${top - 2}" r="6" fill="#222"/>`;
+  }
+  const [w, h] = benchArtSize('antenna');
+  return svgImage(art, -w / 2, socketY - h + ANTENNA_FOOT, w, h);
+}
+
 function board(x: number, label: string, on: boolean, antenna: boolean, fast: boolean): string {
   const led = on ? (fast ? '#5ac8ff' : '#7dff8a') : '#33402f';
-  return `<g transform="translate(${x} 150)">
-    <rect x="-62" y="-40" width="124" height="80" rx="6" fill="${fast ? '#1c3a5a' : '#1f5a35'}" stroke="#0d2416" stroke-width="2"/>
+  const chip = fast ? UI.view.chip.fast : UI.view.chip.fips;
+  const art = benchArt(fast ? 'boardFast' : 'boardFips');
+  let body: string;
+  let socketY: number;
+  if (art) {
+    const [w, h] = benchArtSize('boardFips');
+    const [lx, ly] = BOARD_SPOTS.led;
+    socketY = BOARD_SPOTS.socketY;
+    body = `${svgImage(art, -w / 2, -h / 2, w, h)}
+    <text x="0" y="${BOARD_SPOTS.chipY + 3.5}" class="bn-chiptext">${chip}</text>
+    <circle cx="${lx}" cy="${ly}" r="4" fill="${led}" ${on ? 'class="bn-led"' : ''}/>`;
+  } else {
+    socketY = -48;
+    body = `<rect x="-62" y="-40" width="124" height="80" rx="6" fill="${fast ? '#1c3a5a' : '#1f5a35'}" stroke="#0d2416" stroke-width="2"/>
     <rect x="-20" y="-14" width="40" height="28" rx="3" fill="#111" />
-    <text x="0" y="5" class="bn-chiptext">${fast ? UI.view.chip.fast : UI.view.chip.fips}</text>
+    <text x="0" y="5" class="bn-chiptext">${chip}</text>
     <circle cx="44" cy="-26" r="5" fill="${led}" ${on ? 'class="bn-led"' : ''}/>
-    <rect x="-8" y="-48" width="16" height="10" rx="2" fill="#c9a34a"/>
-    ${antenna ? '<line x1="0" y1="-48" x2="0" y2="-112" stroke="#111" stroke-width="6" stroke-linecap="round"/><circle cx="0" cy="-114" r="6" fill="#222"/>' : ''}
+    <rect x="-8" y="-48" width="16" height="10" rx="2" fill="#c9a34a"/>`;
+  }
+  return `<g transform="translate(${x} 150)">
+    ${body}
+    ${antenna ? stubAntenna(socketY) : ''}
     <text x="0" y="62" class="bn-label">${esc(label)}</text>
   </g>`;
 }
@@ -87,8 +124,14 @@ function hands(state: BenchState): string {
   const met = state.step === 'ping';
   const reachL = state.called || met ? 300 : 250;
   const reachR = met ? 460 : state.missed > 0 ? 430 : 510;
+  const art = benchArt('hand');
+  const [w, h] = benchArtSize('hand');
+  // The painted hand reaches in from the left; its fingertips end where the code palm did.
+  const palm = art
+    ? svgImage(art, -66, -h / 2, w, h)
+    : '<ellipse cx="0" cy="0" rx="26" ry="18" fill="#f0c9a0" stroke="#7a5236" stroke-width="2"/><rect x="-70" y="-10" width="50" height="20" rx="8" fill="#3a6ea5"/>';
   const hand = (x: number, flip: boolean): string =>
-    `<g transform="translate(${x} 150) scale(${flip ? -1 : 1} 1)"><ellipse cx="0" cy="0" rx="26" ry="18" fill="#f0c9a0" stroke="#7a5236" stroke-width="2"/><rect x="-70" y="-10" width="50" height="20" rx="8" fill="#3a6ea5"/></g>`;
+    `<g transform="translate(${x} 150) scale(${flip ? -1 : 1} 1)">${palm}</g>`;
   return `<g class="bn-hands">${hand(reachL, false)}${hand(reachR, true)}${met ? `<text x="380" y="112" class="bn-tag">${esc(UI.view.session)}</text>` : ''}</g>`;
 }
 
@@ -118,28 +161,93 @@ function dots(state: BenchState, timeS: number): string {
   return '';
 }
 
-function props(state: BenchState, model: ViewModel): string {
-  const parts: string[] = [];
-  // felix-bot's crate with the sticky note, bottom left.
-  parts.push(`<g transform="translate(66 252)"><rect x="-44" y="-26" width="88" height="52" rx="4" fill="#8a5a2b" stroke="#4a2f14" stroke-width="2"/>
+/**
+ * The router with the cowork cat reuses the lock-in picture (lockin-objects-cat, 240x132) at
+ * 0.4 of its pixels; its five LED dots sit at y 106 px, from x 93 px in 13 px steps.
+ */
+export const ROUTER_CAT = { key: 'lockin-objects-cat', scale: 0.4, x: -48, y: -32, ledX: 93, ledY: 106 } as const;
+
+let routerCat: string | null = null;
+let routerCatAsked = false;
+
+function crate(state: BenchState): string {
+  const spare = state.spareFound ? '' : UI.view.spare;
+  const art = benchArt('crate');
+  if (!art) {
+    return `<g transform="translate(66 252)"><rect x="-44" y="-26" width="88" height="52" rx="4" fill="#8a5a2b" stroke="#4a2f14" stroke-width="2"/>
     <line x1="-44" y1="0" x2="44" y2="0" stroke="#4a2f14"/><rect x="-30" y="-40" width="56" height="26" fill="#ffe66b" transform="rotate(-6)"/>
-    <text x="-2" y="-24" class="bn-note" transform="rotate(-6)">${esc(UI.view.toddler)}</text>${state.spareFound ? '' : `<text x="0" y="18" class="bn-mini">${esc(UI.view.spare)}</text>`}</g>`);
-  // The router with the cowork cat, bottom right.
-  parts.push(`<g transform="translate(694 258)"><rect x="-34" y="-12" width="68" height="24" rx="4" fill="#2b2f36"/>
-    <circle cx="-20" cy="0" r="3" fill="${Math.floor(model.timeS * 3) % 2 ? '#7dff8a' : '#2f5'}"/><circle cx="-10" cy="0" r="3" fill="#7dff8a"/>
-    <ellipse cx="6" cy="-20" rx="26" ry="12" fill="#e89a3c"/><circle cx="26" cy="-28" r="9" fill="#e89a3c"/>
-    <path d="M20 -36 l3 -8 l4 7 M28 -36 l4 -7 l2 8" fill="#e89a3c" stroke="#b86a1c"/><text x="0" y="28" class="bn-mini">${esc(UI.view.router)}</text></g>`);
-  // The laptop shows the current step.
-  parts.push(`<g transform="translate(380 262)"><rect x="-46" y="-22" width="92" height="40" rx="3" fill="#222"/><rect x="-40" y="-17" width="80" height="28" fill="#0e1a12"/>
-    <text x="0" y="1" class="bn-term">${esc(laptopText(state))}</text></g>`);
-  // Smoke after power without antennas.
-  if (model.smokeAgeS < 2.2) {
-    const a = model.smokeAgeS;
-    for (let i = 0; i < 4; i += 1) {
-      parts.push(`<circle cx="${150 + Math.sin(i * 2 + a) * 18}" cy="${110 - a * 40 - i * 14}" r="${12 + a * 10 + i * 3}" fill="#9aa" opacity="${Math.max(0.7 - a * 0.3, 0)}"/>`);
-    }
+    <text x="-2" y="-24" class="bn-note" transform="rotate(-6)">${esc(UI.view.toddler)}</text>${spare ? `<text x="0" y="18" class="bn-mini">${esc(spare)}</text>` : ''}</g>`;
   }
-  return parts.join('');
+  const [w, h] = benchArtSize('crate');
+  // The painted note is too small for the words: the code note covers it, a little larger.
+  return `<g transform="translate(66 252)">${svgImage(art, -w / 2, -h / 2, w, h)}
+    <g transform="translate(-24 -14) rotate(-6)"><rect x="-24" y="-11" width="48" height="22" rx="1" fill="#ffe66b"/><text x="0" y="4" class="bn-note">${esc(UI.view.toddler)}</text></g>
+    ${spare ? `<text x="0" y="18" class="bn-mini is-ink">${esc(spare)}</text>` : ''}</g>`;
+}
+
+function router(model: ViewModel): string {
+  if (!routerCatAsked) {
+    routerCatAsked = true;
+    void withArt2d(ROUTER_CAT.key, (url) => (routerCat = url));
+  }
+  const blink = Math.floor(model.timeS * 3) % 2 ? '#7dff8a' : '#2f5';
+  const label = `<text x="0" y="28" class="bn-mini">${esc(UI.view.router)}</text>`;
+  if (!routerCat) {
+    return `<g transform="translate(694 258)"><rect x="-34" y="-12" width="68" height="24" rx="4" fill="#2b2f36"/>
+    <circle cx="-20" cy="0" r="3" fill="${blink}"/><circle cx="-10" cy="0" r="3" fill="#7dff8a"/>
+    <ellipse cx="6" cy="-20" rx="26" ry="12" fill="#e89a3c"/><circle cx="26" cy="-28" r="9" fill="#e89a3c"/>
+    <path d="M20 -36 l3 -8 l4 7 M28 -36 l4 -7 l2 8" fill="#e89a3c" stroke="#b86a1c"/>${label}</g>`;
+  }
+  const { scale, x, y, ledX, ledY } = ROUTER_CAT;
+  const file = ART2D[ROUTER_CAT.key];
+  const led = (i: number, colour: string): string =>
+    `<circle cx="${x + (ledX + i * 13) * scale}" cy="${y + ledY * scale}" r="1.6" fill="${colour}"/>`;
+  return `<g transform="translate(688 258)">${svgImage(routerCat, x, y, file.width * scale, file.height * scale)}
+    ${led(0, blink)}${led(1, '#7dff8a')}${label}</g>`;
+}
+
+/**
+ * The laptop picture at 0.75 of its pixels (the set's other props sit at 0.5): at 0.5 its lid,
+ * seen from above, is too thin a strip for the terminal line. `screen` is the dark lid in units.
+ */
+export const LAPTOP_ART = { scale: 0.75, x: -69, y: -32, screen: [-47.25, -26.75, 93.75, 16.5] } as const;
+
+function laptop(state: BenchState): string {
+  const art = benchArt('laptop');
+  const text = esc(laptopText(state));
+  if (!art) {
+    return `<g transform="translate(380 262)"><rect x="-46" y="-22" width="92" height="40" rx="3" fill="#222"/><rect x="-40" y="-17" width="80" height="28" fill="#0e1a12"/>
+    <text x="0" y="1" class="bn-term">${text}</text></g>`;
+  }
+  const file = ART2D['bench-laptop'];
+  const [sx, sy, sw, sh] = LAPTOP_ART.screen;
+  return `<g transform="translate(380 262)">${svgImage(art, LAPTOP_ART.x, LAPTOP_ART.y, file.width * LAPTOP_ART.scale, file.height * LAPTOP_ART.scale)}
+    <text x="${sx + sw / 2}" y="${sy + sh / 2 + 3.5}" class="bn-term is-lid">${text}</text></g>`;
+}
+
+function smoke(model: ViewModel): string {
+  if (model.smokeAgeS >= 2.2) return '';
+  const a = model.smokeAgeS;
+  const art = benchArt('smoke');
+  const puffs: string[] = [];
+  for (let i = 0; i < 4; i += 1) {
+    const cx = 150 + Math.sin(i * 2 + a) * 18;
+    const cy = 110 - a * 40 - i * 14;
+    const r = 12 + a * 10 + i * 3;
+    const opacity = Math.max(0.7 - a * 0.3, 0);
+    puffs.push(
+      art
+        ? svgImage(art, cx - r, cy - r, 2 * r, 2 * r, `opacity="${opacity}"`)
+        : `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#9aa" opacity="${opacity}"/>`,
+    );
+  }
+  return puffs.join('');
+}
+
+function props(state: BenchState, model: ViewModel): string {
+  // felix-bot's crate bottom left, the router with the cowork cat bottom right, the laptop with
+  // the current step between them, and smoke after power without antennas.
+  return crate(state) + router(model) + laptop(state) + smoke(model);
 }
 
 function laptopText(state: BenchState): string {
@@ -155,20 +263,38 @@ function laptopText(state: BenchState): string {
   }
 }
 
-function windowStrip(model: ViewModel): string {
-  const raccoon = model.lines.some((l) => l.id === 'cap.racoodni');
-  return `<rect x="20" y="4" width="720" height="22" rx="4" fill="#9fd3ef" opacity="0.75"/>
-    <line x1="260" y1="4" x2="260" y2="26" stroke="#e9eef2" stroke-width="3"/><line x1="500" y1="4" x2="500" y2="26" stroke="#e9eef2" stroke-width="3"/>
-    ${raccoon ? '<g transform="translate(620 20)"><circle r="13" fill="#7c7f86"/><rect x="-11" y="-5" width="22" height="7" rx="3" fill="#222"/><circle cx="-5" cy="-2" r="2" fill="#fff"/><circle cx="5" cy="-2" r="2" fill="#fff"/><line x1="16" y1="0" x2="60" y2="-6" stroke="#111" stroke-width="4"/></g>' : ''}`;
+/** Racoodni on the ledge: his cast cutout, head and shoulders over the sill (y 34 down). */
+function racoodniOnLedge(): string {
+  if (!RACOODNI_URL) {
+    return '<g transform="translate(620 20)"><circle r="13" fill="#7c7f86"/><rect x="-11" y="-5" width="22" height="7" rx="3" fill="#222"/><circle cx="-5" cy="-2" r="2" fill="#fff"/><circle cx="5" cy="-2" r="2" fill="#fff"/><line x1="16" y1="0" x2="60" y2="-6" stroke="#111" stroke-width="4"/></g>';
+  }
+  const stub = benchArt('antenna');
+  const antenna = stub
+    ? `<g transform="translate(626 26) rotate(80)">${svgImage(stub, -4, -36, 8, 36)}</g>`
+    : '<line x1="636" y1="20" x2="680" y2="14" stroke="#111" stroke-width="4"/>';
+  return `<clipPath id="bn-sill"><rect x="20" y="0" width="720" height="34"/></clipPath>
+    <g clip-path="url(#bn-sill)">${svgImage(RACOODNI_URL, 597, 3, 33, 47.5)}</g>${antenna}`;
 }
 
-function scene(model: ViewModel): string {
+function windowStrip(model: ViewModel, painted: boolean): string {
+  const raccoon = model.lines.some((l) => l.id === 'cap.racoodni') ? racoodniOnLedge() : '';
+  if (painted) return raccoon;
+  return `<rect x="20" y="4" width="720" height="22" rx="4" fill="#9fd3ef" opacity="0.75"/>
+    <line x1="260" y1="4" x2="260" y2="26" stroke="#e9eef2" stroke-width="3"/><line x1="500" y1="4" x2="500" y2="26" stroke="#e9eef2" stroke-width="3"/>
+    ${raccoon}`;
+}
+
+/** The table from above as SVG markup (exported for tests). */
+export function scene(model: ViewModel): string {
   const s = model.state;
   const fast = s.step === 'hundred';
   const on = s.step !== 'antenna';
+  // The painted bench (window strip and table top) is the SVG's background: it stays put while
+  // the parts above it redraw.
+  const art = benchArt('scene');
   const body = [
-    windowStrip(model),
-    '<rect x="20" y="34" width="720" height="262" rx="14" fill="#6b4a2f"/><path d="M40 80 h680 M40 140 h680 M40 220 h680" stroke="#5a3d26" stroke-width="2"/>',
+    windowStrip(model, art !== null),
+    art ? '' : '<rect x="20" y="34" width="720" height="262" rx="14" fill="#6b4a2f"/><path d="M40 80 h680 M40 140 h680 M40 220 h680" stroke="#5a3d26" stroke-width="2"/>',
     fast ? gateScene(model) : '',
     board(150, fast ? `${UI.boards.L} · ${BENCH['fips24.bandLabel'].value}` : UI.boards.L, on, s.antennaL || on, fast),
     board(610, fast ? `${UI.boards.R} · ${BENCH['fips24.bandLabel'].value}` : UI.boards.R, on, s.antennaR || on, fast),
@@ -176,7 +302,8 @@ function scene(model: ViewModel): string {
     fast ? '' : dots(s, model.timeS),
     props(s, model),
   ];
-  return `<svg class="bn-scene" viewBox="0 0 760 300" role="img" aria-label="${esc(UI.view.scene)}">${body.join('')}</svg>`;
+  const painted = art ? ` has-art" style="background-image:${esc(cssUrl(art))}` : '';
+  return `<svg class="bn-scene${painted}" viewBox="0 0 760 300" role="img" aria-label="${esc(UI.view.scene)}">${body.join('')}</svg>`;
 }
 
 // ------------------------------------------------------------------ the Hundred
@@ -192,10 +319,20 @@ function gateScene(model: ViewModel): string {
   const big = cut < 0 ? poster : poster.slice(0, cut);
   const fine = cut < 0 ? '' : poster.slice(cut + 2).replace(/\)$/, '');
   const [stickyA, stickyB] = UI.poster.sticky.replace(/^Sticky note: /, '').replace(/\.$/, '').split(', ');
-  parts.push(`<g transform="translate(380 58)"><rect x="-120" y="-26" width="240" height="62" rx="4" fill="#fff8e0" stroke="#d8c58a"/>
-    <text x="0" y="-6" class="bn-poster">${esc(fill(UI.poster.band))}</text><text x="0" y="16" class="bn-poster-big">${esc(big)}</text>
-    <text x="114" y="31" class="bn-fine">${esc(fine)}</text>
-    ${s.gateRuns > 1 || s.lastGate ? `<g transform="translate(96 -30) rotate(8)"><rect x="-64" y="-12" width="128" height="30" fill="#ffe66b"/><text x="0" y="0" class="bn-note">${esc(stickyA)},</text><text x="0" y="12" class="bn-note">${esc(stickyB)}</text></g>` : ''}</g>`);
+  const posterArt = benchArt('poster');
+  const stickyArt = benchArt('sticky');
+  const [pw, ph] = benchArtSize('poster');
+  const [kw, kh] = benchArtSize('sticky');
+  const paper = posterArt
+    ? svgImage(posterArt, -pw / 2, -26, pw, ph)
+    : '<rect x="-120" y="-26" width="240" height="62" rx="4" fill="#fff8e0" stroke="#d8c58a"/>';
+  const note = stickyArt
+    ? svgImage(stickyArt, -kw / 2, -13, kw, kh)
+    : '<rect x="-64" y="-12" width="128" height="30" fill="#ffe66b"/>';
+  parts.push(`<g transform="translate(380 58)">${paper}
+    <text x="0" y="-6" class="bn-poster">${esc(fill(UI.poster.band))}</text><text x="0" y="${posterArt ? 14 : 16}" class="bn-poster-big">${esc(big)}</text>
+    <text x="${posterArt ? 102 : 114}" y="${posterArt ? 27 : 31}" class="bn-fine">${esc(fine)}</text>
+    ${s.gateRuns > 1 || s.lastGate ? `<g transform="translate(96 -30) rotate(8)">${note}<text x="0" y="0" class="bn-note">${esc(stickyA)},</text><text x="0" y="12" class="bn-note">${esc(stickyB)}</text></g>` : ''}</g>`);
   if (!g) return parts.join('');
   const errS = g.sender.drift - g.sender.trim;
   const errR = g.receiver.drift - g.receiver.trim;
@@ -463,6 +600,7 @@ export function createBenchView(container: HTMLElement, onAct: (act: string) => 
     </div><div class="bn-nb"></div>`;
   container.append(root);
   container.classList.add('bn-open');
+  loadBenchArt(root);
   const q = (sel: string): HTMLElement => root.querySelector<HTMLElement>(sel) as HTMLElement;
   const parts = {
     kicker: q('.bn-kicker'),

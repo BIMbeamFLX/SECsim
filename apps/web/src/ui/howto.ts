@@ -32,9 +32,8 @@ import { hudSlot } from './slots';
 export const DIAGRAM_LOOP_S = 4.8;
 
 /**
- * The painted still under a card's loop (batch 2 and First Light from batch 3, 480x224, the
- * loop's 240x112 shape). The loop and its labels stay on top; bench has no still yet and keeps
- * the plain panel.
+ * The painted still under a card's loop (batch 2, First Light from batch 3 and Bench Day from
+ * batch 4, 480x224, the loop's 240x112 shape). The loop and its labels stay on top.
  */
 export const HOWTO_ART: Readonly<Partial<Record<HowtoId, Art2dKey>>> = {
   levada: 'howto-levada',
@@ -45,6 +44,7 @@ export const HOWTO_ART: Readonly<Partial<Record<HowtoId, Art2dKey>>> = {
   catch: 'howto-catch',
   convince: 'howto-convince',
   mesh: 'howto-firstlight',
+  bench: 'howto-bench',
 };
 
 function el<K extends keyof HTMLElementTagNameMap>(

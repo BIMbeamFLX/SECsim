@@ -682,7 +682,7 @@ at the art column's width, 4:3; the W2 talk reuses the server and mesh pictures,
 slides kept their SVG until batch 3. The words the SVGs drew (+1, TAM, SAM, €, ALL OF IT, the use of funds,
 0, 0) sit in HTML over the picture at measured points (`SLIDE_ART`). The seven how-to cards of
 batch 2 (`apps/web/src/ui/howto.ts`) put their still under the loop, behind a 42 % dark wash;
-mesh (until batch 3) and bench keep the plain panel. The levada (`apps/web/src/minigames/levada.ts`) uses the
+mesh (from batch 3) and bench (from batch 4) do the same. The levada (`apps/web/src/minigames/levada.ts`) uses the
 terraces as the backplate in the Games tab and the W1 phone game; the water is code, one shape
 per basin floor (`BASINS`, in picture pixels), a third per measure.
 
@@ -815,6 +815,20 @@ their words in grey ink. The lock-in result stamps words over ten letters (GLORI
 to his barbecue lines (`barbecue/barbecue.ts` `BBQ_SPEAKER_ART`); no view shows the barbecue
 yet. The `b4-n-*` room papers wait for the textured planes in `interiors/kit.ts`.
 Each slot keeps its code look until its picture loads, and when it fails.
+
+Batch 4 Bench Day (B1; `apps/web/src/bench/art.ts`). The set is drawn at twice the 760x300
+scene, so each prop sits at half its pixels: the bench (window strip and table top) is the
+SVG's background, the boards carry the code's chip word and LED on their painted spots, the
+stub antenna stands on the painted socket, the hand reaches in from the left (mirrored for
+board R), smoke puffs replace the grey circles, and the poster and its sticky note take the
+claim and its fine print. Three slots differ: the laptop sits at 0.75, because at 0.5 its lid is
+too thin a strip for the terminal line; the crate's painted note is too small for its words, so
+the code note covers it; the router with the cat reuses `lockin-objects-cat` at 0.4 with the
+code's LEDs on its painted dots, and Racoodni sits on the sill as his cast cutout. Light words
+on the painted wood get a dark rim. The claim stickers' on state is a CSS `border-image`
+9-slice (36 px round ends, 16 px at the 32 px pill height); the white off state stays CSS. The
+bench how-to card takes `howto-bench` under its loop; the chip and card glyph is Lucide
+`circuit-board` (batch 3).
 
 ## Asset round 1 (2026-11-22)
 
