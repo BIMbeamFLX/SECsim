@@ -37,12 +37,15 @@ output, pinned by sha256 in `tools/assets/own.json` and installed with
 | `assets/models/roster/franchovy.glb` | Flatmate "Franchovy", Old Town flat | Street-of-SEC roster, game build (sha256 `93db9863…`) | own asset of the project owner | none |
 | `assets/models/roster/bitblitboi.glb` | Flatmate "BitBlitBoi", harbour flat | Street-of-SEC roster, game build (sha256 `f5b7c39d…`) | own asset of the project owner | none |
 | `assets/models/roster/shadrach.glb` | Flatmate "Shadrach", harbour flat | Street-of-SEC roster, game build (sha256 `1122c9e8…`) | own asset of the project owner | none |
+| `assets/models/story/{avo,bowline,graca,mapsky,maxi,rudi,senhor-to,sicher}.glb` | Invented story figures Avó, Bowline, Graça, Mapsky, Maxi, Rudi Ransom, Senhor Tó, Sicher | Meshy image-to-3D and auto-rig from ChatGPT concepts (2026-12-01) | own asset of the project owner | idle added, normals re-smoothed, 1024 px WebP, meshopt; see `docs/ASSETS.md` |
+| `assets/models/story/racoodni.glb` | Invented raccoon "Racoodni" | Meshy image-to-3D from a ChatGPT concept (2026-12-01) | own asset of the project owner | static, scaled to 0.47 m; see `docs/ASSETS.md` |
 
-All figures are the project owner's own assets from the Street-of-SEC avatar pipeline. Gigi,
+The roster figures are the project owner's own assets from the Street-of-SEC avatar pipeline. Gigi,
 BrainOrb, Franchovy, BitBlitBoi and Shadrach are registered there (opt-in). The four flatmate
 files are copied byte for byte from the roster game builds listed in
 `naped_snow/local-models/game-models.json`. The lines the NPCs speak in the game are
-placeholders, not quotes.
+placeholders, not quotes. The story figures are invented characters with no likeness of a real
+person.
 
 Note on `builder.glb`, state 2026-11-21: `tools/blender/char_fix_builder.py` repaired the face
 of the original file (sha256 `28a316a8…`, same bytes as

@@ -22,8 +22,8 @@ The cowork, FIAT LUX, bank alley, Lido, harbour bar and waterfront walk also use
 | `apps/web/src/world/expeditions/view.ts` | Ordered weekly outdoor routes, controls and transitions. Site geometry and interactions live beside it. |
 | `apps/web/src/world/layers/props/cityStory.ts` | Chapter-specific props, placement, facing and collision in Funchal. |
 | `apps/web/src/missions/bayOutings.ts` | Cowork team choice, bank photo and crew walk on the shared map. |
-| `tools/assets/story_figures.py` | Rebuild the standing story models from their cast sheets, including Maxi, Senhor Tó and Racoodni, with `uv run --script tools/assets/story_figures.py`. |
 | `tools/assets/story_meshy.py` | Build the rigged Meshy story figures (idle, walk, run) and static Racoodni into `assets/models/story/`; recipe and pins in `story_meshy.json`. |
+| `apps/web/src/npc/storyFigures.ts` | Loads the story figures from the asset base: the humans stand in idle, Racoodni is static, a missing file shows the bundled illustration. |
 | `tools/assets/own.json` | Optional roster assets, source locations and checksums. Availability depends on the local asset installation. |
 | `apps/web/src/npc/participantPortraits.ts` | Maps participant IDs to their illustrated badges and exposes the 30 original 600.wtf avatars for the phone's player portrait picker. |
 

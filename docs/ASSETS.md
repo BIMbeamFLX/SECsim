@@ -815,7 +815,8 @@ No Meshy, no scans, no brands; passers-by are generic figures.
 ## Story figures from Meshy (2026-12-01)
 
 The nine story figures (Avó, Bowline, Graça, Mapsky, Maxi, Rudi, Senhor Tó, Sicher, Racoodni)
-replace the visual hulls of `tools/assets/story_figures.py` with Meshy models. ChatGPT drew A-pose
+replace the visual hulls built from the cast sheets (the retired `tools/assets/story_figures.py`;
+its nine GLBs left `apps/web/public/models/story/`, only `pablo.glb` stays) with Meshy models. ChatGPT drew A-pose
 concepts, Claude checked them, Felix approved the Meshy run (2026-12-01). Licence: own asset of
 the project owner (Meshy output on the paid plan); the Meshy terms were not re-read for this round.
 
@@ -846,6 +847,13 @@ pinned again in `own.json` (source `meshy`) and served from `assets/models/story
 | `senhor-to` | 1.7 m | 23,375 | 0.66 MB | idle, walk, run | `01a230b2-e04a-732a-9c74-0827066b9bab` |
 | `sicher` | 1.75 m | 23,039 | 0.59 MB | idle, walk, run | `01a230b2-e8e8-7533-aa3e-bc7b3ec97e92` |
 | `racoodni` | 0.47 m long | 30,989 | 1.19 MB | static | `01a230b2-f8ef-72a9-a63b-a31b0c4cd5c7` |
+
+In the game, `apps/web/src/npc/storyFigures.ts` loads them from the asset base
+(`STORY_DIR`, `assets/models/story/`): the humans at their body height through the roster loader,
+standing in idle (nothing walks them yet); Racoodni at the size of its file. Graça in the arrival
+(`cinematic/scenes/arrival.ts`) and Mapsky in the courtyard (`talks/mapsky.data.ts`, NPC system)
+read the same files. If a file is missing, the bundled illustration of the figure stands in
+(Graça is skipped), never an error.
 
 ## Source comparison (2026-11-20)
 
