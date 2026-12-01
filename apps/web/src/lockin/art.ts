@@ -216,10 +216,11 @@ function shell(dado = true): string {
 
 /**
  * BrainOrb: a brain in a glass orb, one eye, black eyepatch, black tricorn with orange trim,
- * orange and cyan circuits, angry. No skeleton in the roster either: the orb floats and bobs.
+ * orange and cyan circuits, angry. No skeleton in the roster either: the orb floats and bobs,
+ * its shadow on the floor in front of the wall (y 715).
  */
 function brainorbFigure(x: number, y: number): string {
-  return `<ellipse cx="${x}" cy="${y + 150}" rx="60" ry="12" fill="#000" opacity=".25"/>` +
+  return `<ellipse cx="${x}" cy="${y + 215}" rx="60" ry="12" fill="#000" opacity=".25"/>` +
     `<g class="li-bob"><image href="${brainorbSprite}" x="${x - 104}" y="${y - 199}" ` +
     `width="208" height="228"/></g>`;
 }
