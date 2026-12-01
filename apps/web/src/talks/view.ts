@@ -4,7 +4,8 @@
  * without the comic look.
  */
 import './talks.css';
-import { artSvg } from './art';
+import { ART2D, withArt2d } from '../art2d';
+import { artSvg, SLIDE_ART } from './art';
 import pitchUrl from './wepeace-pitch.ogg?url';
 import { type ArtId, type LineBeat, UI } from './mapsky.data';
 
@@ -51,6 +52,33 @@ function el<K extends keyof HTMLElementTagNameMap>(
 
 function keyCap(label: string): HTMLElement {
   return el('span', 'ui-key', label);
+}
+
+/**
+ * The painted picture of a slide with its words set over it in HTML, or null for art without a
+ * picture. The picture keeps its 4:3 shape at the width of the art column.
+ */
+export function slidePicture(id: ArtId, url: string): HTMLElement | null {
+  const picture = SLIDE_ART[id];
+  if (!picture) return null;
+  const frame = el('div', 'tk-pic');
+  frame.dataset.art = id;
+  const image = el('img', '');
+  image.src = url;
+  image.alt = '';
+  image.width = ART2D[picture.key].width;
+  image.height = ART2D[picture.key].height;
+  image.draggable = false;
+  frame.append(image);
+  for (const label of picture.labels) {
+    const word = el('span', `tk-pic-label is-${label.tone}`, label.text);
+    if (label.align === 'start') word.classList.add('is-start');
+    if (label.size) word.classList.add(`is-${label.size}`);
+    word.style.left = `${label.x}%`;
+    word.style.top = `${label.y}%`;
+    frame.append(word);
+  }
+  return frame;
 }
 
 /** Build the overlay in container; container gets tk-open while it lives. */
@@ -172,9 +200,17 @@ export function createTalkView(container: HTMLElement, on: TalkViewHandlers): Ta
         sub.textContent = model.screen.sub ?? '';
         sub.hidden = !model.screen.sub;
         if (shownArt !== model.screen.art) {
-          // Static markup from art.ts, no user text.
-          art.innerHTML = artSvg(model.screen.art);
-          shownArt = model.screen.art;
+          const id = model.screen.art;
+          // Static markup from art.ts, no user text. It stays when the picture fails.
+          art.innerHTML = artSvg(id);
+          shownArt = id;
+          const picture = SLIDE_ART[id];
+          if (picture) {
+            void withArt2d(picture.key, (url) => {
+              const frame = shownArt === id && art.isConnected ? slidePicture(id, url) : null;
+              if (frame) art.replaceChildren(frame);
+            });
+          }
         }
       }
 
