@@ -197,9 +197,9 @@ export function createSealView(
     el('span', 'mg-sign sl-relay', panel, lineText('mg4.route.relay'));
     const extra = el('div', 'sl-extra', panel);
     if (id === 'r1') {
-      // The trolley that refuses the note belongs to the bank: it is graded grey (seal.css),
-      // since orange never marks a bank item. The painted aisle shows the trolley itself, so
-      // its grey copy is a cut of the aisle; the lone trolley loads only when the aisle fails.
+      // The trolley that refuses the note belongs to the bank, and orange never marks a bank
+      // item. The painted aisle shows the trolley itself, so its copy is a cut of the aisle,
+      // graded grey (seal.css); the lone trolley, painted grey, loads only when the aisle fails.
       const trolley = el('div', 'sl-trolley', extra);
       const picture = el('div', 'sl-trolley-art', trolley);
       void painted.then((shown) => {
