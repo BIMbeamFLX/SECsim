@@ -42,6 +42,12 @@
   cursor: pointer;
 }
 
+/* A painted item (ui/collect/*, 128x128) on the chip and the card, square, never stretched. */
+.cl-art {
+  display: block;
+  object-fit: contain;
+}
+
 .cl-chip:hover,
 .cl-chip:focus-visible {
   background: rgb(247 147 26 / 32%);
