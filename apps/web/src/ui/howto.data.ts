@@ -232,8 +232,8 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
       { keys: ['Click'], label: 'Catch' },
       { keys: ['Enter'], label: 'The same as a click' },
     ],
+    // Not part of the intro film since arrival v3: the game plays it at the flat door.
     wired: true,
-    intro: true,
   },
   convince: {
     title: 'CONVINCE!',
