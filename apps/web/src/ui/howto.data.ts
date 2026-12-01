@@ -218,13 +218,13 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
   },
   catch: {
     title: 'CATCH!',
-    where: 'The airport, intro',
+    where: 'The flat door, Sunday',
     icon: HOWTO_ICONS.catch,
-    goal: 'Catch the scooter key Gigi throws you.',
+    goal: 'Catch the flat key Franchovy throws you.',
     steps: [
       { keys: [], text: 'Watch the key fly. An orange ring shrinks around your hand.' },
       { keys: ['Click'], text: 'Click (or Enter) while the key is inside the ring. SNAP.' },
-      { keys: [], text: 'Too early and the key takes a bath in Gigi’s espresso. On time: SNAP.' },
+      { keys: [], text: 'Too early and the key takes a bath in Franchovy’s espresso. On time: SNAP.' },
     ],
     idea: 'You hold your own key. It takes practice.',
     diagram: { ring: 'now!' },
