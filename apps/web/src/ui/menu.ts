@@ -211,9 +211,14 @@ function gamesPage(
   const page = el('div', 'menu-page');
   page.append(el('p', 'menu-row-note', HOWTO_UI.gamesLead));
   const list = el('div', 'games-list');
-  list.append(createLevada((replay) => {
+  const levada = createLevada((replay) => {
     if (replay || howtoNeeded('levada')) openHowtoCard('levada', { container, reopen: replay });
-  }));
+  });
+  // The levada row gets the same icon and place line as the other rows.
+  const levadaRow = levada.querySelector('summary');
+  levadaRow?.prepend(icon(HOWTO.levada.icon));
+  levadaRow?.append(el('span', 'games-where', HOWTO.levada.where));
+  list.append(levada);
   const stops = new Map<HTMLDetailsElement, () => void>();
   /** The "Opens in week n" tags, redrawn whenever the tab opens. */
   const waits = new Map<HowtoId, HTMLElement>();

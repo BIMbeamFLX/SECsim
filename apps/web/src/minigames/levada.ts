@@ -57,8 +57,12 @@ export function createLevada(
 ): HTMLDetailsElement {
   const game = document.createElement('details');
   game.className = 'games-item levada';
+  // Named by the game, like the other Games rows: the phone itself changes in week 4.
   const title = document.createElement('summary');
-  title.textContent = 'SicherPhone · The levada';
+  const name = document.createElement('span');
+  name.className = 'games-name';
+  name.textContent = 'The levada';
+  title.append(name);
   const body = document.createElement('div');
   body.className = 'levada-body';
   const goal = document.createElement('p');

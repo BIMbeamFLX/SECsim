@@ -3,6 +3,7 @@
  * once, reopened from the menu, skipped by an OG, per game), the data of every game, the
  * Controls tab, the intro's gate and the pictures.
  */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { introHowtoDue } from '../src/cinematic/engine/howto-gate';
 import { chipNextText, nextStepText, type NextContext } from '../src/mesh/hud';
@@ -111,6 +112,13 @@ describe('how-to data', () => {
   it('the live games are wired; SEAL! and Bench Day are data for now', () => {
     const wired = HOWTO_IDS.filter((id) => HOWTO[id].wired);
     expect(wired.sort()).toEqual(['bench', 'catch', 'convince', 'decline', 'levada', 'lockin', 'mesh', 'pingpong', 'seal']);
+  });
+
+  it('names the levada row by the game, not by a phone the player may have replaced', () => {
+    expect(HOWTO.levada.title).toBe('The levada');
+    expect(HOWTO.levada.where).not.toMatch(/SicherPhone|GrapheneOS/);
+    const source = readFileSync(new URL('../src/minigames/levada.ts', import.meta.url), 'utf-8');
+    expect(source).not.toContain('SicherPhone');
   });
 
   it('CATCH! plays at the flat door on Sunday, Franchovy throws (arrival v3)', () => {
