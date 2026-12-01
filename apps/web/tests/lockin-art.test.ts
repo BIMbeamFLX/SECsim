@@ -215,6 +215,13 @@ describe('lock-in pictures from the asset base', () => {
     }
     expect(hotspot(svg, 'clock')).toContain('class="li-svg-digits li-clock-text"');
     expect(hotspot(svg, 'clock')).toContain('>00:59:00</text>');
+    // The label sits inside the dark face (0.42 to 0.74 of the picture), not on its bezel.
+    const clock = hotspot(svg, 'clock');
+    const [, cy, , ch] = imageBox(clock, 'clock');
+    const label = /y="([\d.]+)" class="(li-svg-\w+)"[^>]*>DEMO DAY IN</.exec(clock);
+    expect(label?.[2]).toBe('li-svg-micro');
+    expect((Number(label?.[1]) - cy) / ch).toBeGreaterThan(0.5);
+    expect((Number(label?.[1]) - cy) / ch).toBeLessThan(0.55);
     // The cart picture follows the rope; the bank's tag goes with it.
     expect(hotspot(svg, 'cart')).toContain('href="/cart-up.webp"');
     expect(hotspot(svg, 'cart')).toContain('>TSB</text>');

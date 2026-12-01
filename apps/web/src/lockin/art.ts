@@ -377,8 +377,9 @@ function north(m: WallModel): string {
     'clock',
     'Deadline clock',
     clockArt
-      ? clockArt.svg +
-          txt(clockArt.x(0.503), clockArt.y(0.47), 'li-svg-label', 'DEMO DAY IN', '#f7931a') +
+      ? // Label and digits inside the dark face (0.42 to 0.74), below its brass top bezel.
+        clockArt.svg +
+          txt(clockArt.x(0.503), clockArt.y(0.51), 'li-svg-micro', 'DEMO DAY IN', '#f7931a') +
           txt(
             clockArt.x(0.503),
             clockArt.y(0.73),
