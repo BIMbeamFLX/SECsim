@@ -13,8 +13,7 @@ import {
   inWindow,
   ringRadius,
 } from '../cinematic/minigames/catch';
-import { cupArt, type CupPictures, loadCupArt } from '../cinematic/minigames/catch-view';
-import { ramp } from '../cinematic/minigames/draw';
+import { cupAt, type CupPictures, loadCupArt } from '../cinematic/minigames/catch-view';
 import type { MinigameInput } from '../cinematic/minigames/types';
 import { lineText } from '../cinematic/script/text';
 import { hudSlot } from '../ui/slots';
@@ -122,12 +121,11 @@ export function createFlatCatch(options: FlatCatchOptions): FlatCatch {
     word.hidden = wordS <= 0 && !flying;
     word.style.left = `${at.x.toFixed(1)}px`;
     word.style.top = `${(at.y - r - 28).toFixed(1)}px`;
-    // The splash grows in quarters over 0.25 s, as in the intro's view.
+    // The key splashes into the cup, then lies still in it, as in the intro's view.
     const missed = state.missAt !== null;
     cup.hidden = !missed;
     if (missed) {
-      const splash = reduced ? 0 : Math.round(ramp(0, 0.25, state.t - (state.missAt ?? 0)) * 4);
-      const html = cupArt(splash / 4, cupPictures);
+      const html = cupAt(state.t - (state.missAt ?? 0), cupPictures, reduced);
       if (html !== cupShown) {
         cupShown = html;
         cupNode.innerHTML = html;

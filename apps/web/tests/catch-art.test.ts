@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { ART2D, art2dUrl } from '../src/art2d';
 import {
   CUP_ART,
-  CUP_SPLASH_AT,
-  cupArt,
+  CUP_SETTLE_S,
+  cupAt,
   loadCupArt,
 } from '../src/cinematic/minigames/catch-view';
 
@@ -21,18 +21,21 @@ describe('CATCH! espresso cup from the asset base', () => {
     expect(art2dUrl(CUP_ART.splash, '/')).toBe('/assets/art2d/catch/cup-splash.webp');
   });
 
-  it('switches from the calm to the splashing picture halfway through the splash', () => {
-    expect(CUP_SPLASH_AT).toBe(0.5);
-    expect(cupArt(0, PICTURES)).toBe('<img src="/calm.webp" alt="">');
-    expect(cupArt(0.25, PICTURES)).toBe('<img src="/calm.webp" alt="">');
-    expect(cupArt(0.5, PICTURES)).toBe('<img src="/splash.webp" alt="">');
-    expect(cupArt(1, PICTURES)).toBe('<img src="/splash.webp" alt="">');
+  it('splashes first, then settles on the calm cup with the key until the inset closes', () => {
+    expect(CUP_SETTLE_S).toBe(0.6);
+    const splash = '<img src="/splash.webp" alt="">';
+    const calm = '<img src="/calm.webp" alt="">';
+    for (const since of [0, 0.04, 0.3, 0.59]) expect(cupAt(since, PICTURES, false)).toBe(splash);
+    for (const since of [0.6, 1, 5]) expect(cupAt(since, PICTURES, false)).toBe(calm);
+    // Reduced motion: no splash, the settled cup at once.
+    expect(cupAt(0, PICTURES, true)).toBe(calm);
   });
 
   it('draws the cup in code without pictures, with drops only while it splashes', () => {
-    expect(cupArt(0, null)).toMatch(/^<svg viewBox="0 0 100 100"/);
-    expect(cupArt(0, null)).not.toContain('<path d="M40 30q');
-    expect(cupArt(1, null)).toContain('<path d="M40 30q');
+    expect(cupAt(0, null, false)).toMatch(/^<svg viewBox="0 0 100 100"/);
+    expect(cupAt(0, null, false)).not.toContain('<path d="M40 30q');
+    expect(cupAt(1, null, false)).toContain('<path d="M40 30q');
+    expect(cupAt(1, null, true)).not.toContain('<path d="M40 30q');
   });
 
   it('keeps the code cup when the pictures cannot load (no Image here)', async () => {
@@ -50,6 +53,6 @@ describe('CATCH! espresso cup from the asset base', () => {
   it('shows the cup in the game: the flat CATCH! draws it after a miss', () => {
     const flat = readFileSync(new URL('../src/flat/catch.ts', import.meta.url), 'utf-8');
     expect(flat).toContain("cup.className = 'mc-inset mc-cup';");
-    expect(flat).toContain('cupArt(splash / 4, cupPictures)');
+    expect(flat).toContain('cupAt(state.t - (state.missAt ?? 0), cupPictures, reduced)');
   });
 });

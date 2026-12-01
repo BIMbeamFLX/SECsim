@@ -38,8 +38,8 @@ export const CUP_ART = {
   splash: 'catch-cup-splash',
 } as const satisfies Record<string, Art2dKey>;
 
-/** The splash grows in code from 0 to 1; from here on the splashing picture shows. */
-export const CUP_SPLASH_AT = 0.5;
+/** Seconds the painted cup splashes after the miss; then the key lies still in the calm cup. */
+export const CUP_SETTLE_S = 0.6;
 
 /** The cup's pictures by state, once both have loaded. */
 export type CupPictures = Readonly<Record<keyof typeof CUP_ART, string>>;
@@ -51,10 +51,14 @@ export async function loadCupArt(): Promise<CupPictures | null> {
   return { calm: art2dUrl(CUP_ART.calm), splash: art2dUrl(CUP_ART.splash) };
 }
 
-/** The cup at a splash from 0 to 1: the calm or the splashing picture, or the code cup. */
-export function cupArt(splash: number, pictures: CupPictures | null): string {
-  if (!pictures) return cupSvg(splash);
-  const url = splash >= CUP_SPLASH_AT ? pictures.splash : pictures.calm;
+/**
+ * The cup `since` seconds after the miss. The painted cup splashes first, then settles into the
+ * calm cup with the key in it, which stays until the inset closes; the code cup grows its splash
+ * in quarters over 0.25 s. Reduced motion shows the settled cup at once.
+ */
+export function cupAt(since: number, pictures: CupPictures | null, reduced: boolean): string {
+  if (!pictures) return cupSvg(reduced ? 0 : Math.round(ramp(0, 0.25, since) * 4) / 4);
+  const url = !reduced && since < CUP_SETTLE_S ? pictures.splash : pictures.calm;
   return `<img src="${url.replace(/"/g, '&quot;')}" alt="">`;
 }
 
@@ -124,16 +128,16 @@ export function createCatchView(
   target(pad, 'catch', send);
   const ring = el('div', 'mc-ring', root);
   const cup = el('div', 'mc-inset mc-cup', root);
-  const cupNode = art('mc-inset-art', cup, cupArt(0, null));
+  const cupNode = art('mc-inset-art', cup, cupAt(0, null, true));
   let cupPictures: CupPictures | null = null;
   const fob = el('div', 'mc-inset mc-fob', root);
   const fobArt = art('mc-inset-art', fob, fobSvg());
   let fobWet = false;
   const words = wordLayer(root);
-  let splashShown = -1;
+  let cupShown = '';
   void loadCupArt().then((pictures) => {
     cupPictures = pictures;
-    splashShown = -1;
+    cupShown = '';
   });
 
   return {
@@ -161,11 +165,10 @@ export function createCatchView(
       const missed = play && state.missAt !== null;
       show(cup, missed);
       if (missed) {
-        const since = t - (state.missAt ?? 0);
-        const splash = reducedMotion ? 0 : Math.round(ramp(0, 0.25, since) * 4);
-        if (splash !== splashShown) {
-          splashShown = splash;
-          cupNode.innerHTML = cupArt(splash / 4, cupPictures);
+        const html = cupAt(t - (state.missAt ?? 0), cupPictures, reducedMotion);
+        if (html !== cupShown) {
+          cupShown = html;
+          cupNode.innerHTML = html;
         }
       }
       // Result: the key in the hand, the fob a watch without hands; wet after a miss.
