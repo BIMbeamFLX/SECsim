@@ -676,10 +676,10 @@ wide as the code heads. Words, glyphs, marks, the roll, the flash ring and the t
 
 Mapsky's pitch (`apps/web/src/talks/art.ts`, `view.ts`) shows its ten painted slide pictures
 at the art column's width, 4:3; the W2 talk reuses the server and mesh pictures, and its other
-slides keep their SVG. The words the SVGs drew (+1, TAM, SAM, €, ALL OF IT, the use of funds,
+slides kept their SVG until batch 3. The words the SVGs drew (+1, TAM, SAM, €, ALL OF IT, the use of funds,
 0, 0) sit in HTML over the picture at measured points (`SLIDE_ART`). The seven how-to cards of
 batch 2 (`apps/web/src/ui/howto.ts`) put their still under the loop, behind a 42 % dark wash;
-mesh and bench keep the plain panel. The levada (`apps/web/src/minigames/levada.ts`) uses the
+mesh (until batch 3) and bench keep the plain panel. The levada (`apps/web/src/minigames/levada.ts`) uses the
 terraces as the backplate in the Games tab and the W1 phone game; the water is code, one shape
 per basin floor (`BASINS`, in picture pixels), a third per measure.
 
@@ -733,6 +733,34 @@ orange bar). The grey office (`office/screens.ts` `OFFICE_ART`, `dressing.ts`, `
 the steel plaque and the hourglass poster, the whiteboard base under the chart, the five screen
 pictures under their words (monitor planes are 16:10 now) and the city behind the rain. Each
 slot keeps its code look until its picture loads, and when it fails.
+
+Batch 3 UI, cards, icons, talks and characters (B1, B2, C, D and the icon table). The phone map
+(`ui/phone-map.ts`) lies the chart-paper frame over the square canvas and clips the map under
+its edge line (4.6 %); the crew logbook (`quests/logbook-art.ts`) sets its title on the calm
+left third of the header strip (358x100). The day card and the wake card (`flat/sleep.ts`)
+open with the Sunday night and Monday light pictures (420x140 at most, 3:1). The taxi picker
+(`taxi/view.ts`) opens with Senhor Tó's taxi (320x180); CONVINCE! puts the nephew's sticker
+(32 px, tilted) beside the shortcut key; the swap receipt (`wallet/view.ts`) carries the grey
+bank seal (32 px) over its head; the radio and the node (`collectibles/shelf.ts`) show on the
+card (44 px) and the shelf chip (26 px). The W2 talk "X Marks the Money" (`talks/art.ts`)
+shows its ten pictures; AGLOE, the coordinate, 502, 0 and now sit in HTML over them. First
+Light (`mesh/hud.ts`) shows the result's sticker on the survey card (96 px) and the payoff
+stamp (128 px); its how-to card has the dusk still. The Builder's painted body
+(`interiors/cast.ts`) stands in the week 1 rooms at 1.73 m while the model loads, the bundled
+illustration only when the picture fails. Zé's cutout (`npc/cutouts/ze.webp`) is ready under
+the id `ze`, but no code places the barbecue chef yet (`barbecue/` is logic only), so he is not
+in the world.
+
+The icon slots take their glyph from `ui/iconSlots.ts`: the phone button, the goal chip verb
+(a `verb` on each week 1 objective, an icon spot before the goal line), the turn arrows, the
+mouse hints, the toast kinds (`newItem`, `taxiUnlocked`), the wallet strip (grey card, orange
+Bitcoin), the radio chip, the check marks of the avatar grid and the logbook, the menu rows,
+the how-to cards and their controls groups, the step without a key, the bench chip and the taxi
+tags. The parrot marks a cheated week (20 px, in copper, not orange) and leads the Cheats
+section; the emoji is gone. Canvas slots draw registry icons as small SVG images in their own
+colours (`ui/iconCanvas.ts`): the phone map's pin, crosshair and compass rose, the six First
+Light sign glyphs and the ship's wheel on the goal beacon plate; each keeps its code drawing
+until the image decodes.
 
 ## Asset round 1 (2026-11-22)
 
