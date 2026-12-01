@@ -45,21 +45,12 @@ function plate(art: string, stage?: string, label?: string) {
 }
 
 function water({ field, finish }: Stage) {
+  // The code plate is the fallback; the game swaps in the painted terraces and fills the water.
   const game = createLevada((replay) => {
     const container = field.closest<HTMLElement>('.menu-root')?.parentElement;
     if (container && (replay || howtoNeeded('levada')))
       openHowtoCard('levada', { container, reopen: replay });
-  }, finish);
-  const section = plate(levadaPlate);
-  const beds = game.querySelector('.levada-beds')!;
-  beds.before(section);
-  const labels = [...beds.querySelectorAll('strong')];
-  const reservoirs = [...section.querySelectorAll<SVGRectElement>('[data-water]')];
-  const showWater = () => reservoirs.forEach((water,i) => {
-    water.style.transform = `scaleY(${Number(labels[i].textContent)/3})`;
-  });
-  showWater();
-  game.addEventListener('click',showWater);
+  }, finish, plate(levadaPlate));
   field.append(game);
   game.open = true;
 }

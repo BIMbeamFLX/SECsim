@@ -273,6 +273,22 @@
   background: linear-gradient(to top, #206c78 var(--fill), #323d38 var(--fill));
   border: 2px solid #596458; border-radius: 2px 2px 8px 8px;
 }
+/* The painted terraces (Games tab and phone game): the water is code over the basins, grown
+   from each basin's front edge. With the picture the beds shrink to labels with their count. */
+.levada-plate { margin: 0.6rem 0 0.2rem; overflow: hidden; border-radius: 4px; }
+.levada-plate svg { display: block; width: 100%; height: auto; }
+.levada-water [data-water] {
+  fill: #3f93a6; fill-opacity: 0.78; stroke: #2a6f80; stroke-width: 1.5;
+  transform-box: fill-box; transform-origin: center bottom; transition: transform 240ms ease-out;
+}
+.levada.has-plate .levada-beds > div { margin-top: 0; }
+.levada.has-plate .levada-beds strong {
+  display: inline; height: auto; margin-left: 0.35rem; color: #e7ba82;
+  font-variant-numeric: tabular-nums; background: none; border: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .levada-water [data-water] { transition: none; }
+}
 .menu-panel {
   width: min(410px, 96vw); height: min(730px, 94dvh);
   grid-template-rows: auto minmax(0, 1fr) auto;
