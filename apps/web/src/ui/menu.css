@@ -370,7 +370,15 @@
   .phone-app-icon .app-detail { stroke: currentColor; }
 }
 .menu-foot { justify-content: flex-end; }
-.phone-map canvas { display: block; width: 100%; height: auto; border-radius: 10px; margin-top: 10px; }
+.phone-map canvas { display: block; width: 100%; height: auto; border-radius: 10px; }
+/* The painted map frame (ui-map-frame, 716x716, transparent inside) over the square canvas. */
+.phone-map-frame { position: relative; margin-top: 10px; }
+.phone-map-frame.has-frame::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: var(--map-frame) center / 100% 100% no-repeat;
+}
+/* The frame's edge stands 29 px inside its 716 px picture: the map ends under the edge line. */
+.phone-map-frame.has-frame canvas { clip-path: inset(4.6%); border-radius: 0; }
 .phone-map > div { display: flex; gap: 6px; }
 .phone-map select {
   min-width: 0; max-width: 72%; min-height: var(--ui-touch); padding: 0 6px;

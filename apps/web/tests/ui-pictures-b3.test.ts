@@ -5,6 +5,9 @@ import { ART2D, art2dUrl } from '../src/art2d';
 import { COLLECT_ART, COLLECT_PX } from '../src/collectibles/shelf';
 import { COLLECTIBLES } from '../src/collectibles/data';
 import { TALK_STICKER_ART } from '../src/taxi/talk-view';
+import { iconDocument, iconImage, loadIconImage } from '../src/ui/iconCanvas';
+import { MAP_MARK_ICONS } from '../src/ui/iconSlots';
+import { MAP_FRAME_ART, MAP_MARKS } from '../src/ui/phone-map';
 import { TAXI_RIDE_ART } from '../src/taxi/view';
 
 const SRC = join(import.meta.dirname, '..', 'src');
@@ -42,5 +45,29 @@ describe('batch-3 pictures in the HUD, the phone and the cards (ORDERS-b3.md B)'
     expect(COLLECT_PX).toEqual({ card: 44, chip: 26 });
     // The stroke icon stays the fallback.
     expect(read('collectibles/shelf.ts')).toContain('if (!url) return icon(item.icon, { size });');
+  });
+
+  it('frames the phone map without a name and clips the map under the edge line', () => {
+    expect(art2dUrl(MAP_FRAME_ART, '/')).toBe('/assets/art2d/ui/map-frame.webp');
+    expect(ART2D[MAP_FRAME_ART].width).toBe(ART2D[MAP_FRAME_ART].height);
+    const css = read('ui/menu.css');
+    expect(css).toContain('background: var(--map-frame) center / 100% 100% no-repeat;');
+    expect(css).toContain('.phone-map-frame.has-frame canvas { clip-path: inset(4.6%);');
+  });
+
+  it('draws the map marks from their slots in the map colours', () => {
+    expect(MAP_MARKS.place.icon).toBe(MAP_MARK_ICONS.place);
+    expect(MAP_MARKS.you.icon).toBe(MAP_MARK_ICONS.you);
+    expect(MAP_MARKS.compass.icon).toBe(MAP_MARK_ICONS.compass);
+    const pin = iconDocument(MAP_MARKS.place.icon, MAP_MARKS.place.paint);
+    expect(pin).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" color="#272620" /);
+    expect(pin).toContain('fill="#f4ecdb"');
+    expect(pin).not.toContain('class=');
+    const rose = iconDocument(MAP_MARKS.compass.icon, MAP_MARKS.compass.paint);
+    expect(rose).toContain('viewBox="0 0 256 256" fill="currentColor"');
+    expect(rose).not.toMatch(/<text/);
+    // Without image support the canvas keeps its own drawing.
+    expect(iconImage('you', MAP_MARKS.you.paint)).toBeNull();
+    return loadIconImage('you', MAP_MARKS.you.paint).then((image) => expect(image).toBeNull());
   });
 });
