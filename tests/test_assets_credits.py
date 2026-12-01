@@ -226,9 +226,11 @@ def test_committed_credits_cover_the_icon_manifest() -> None:
 def test_2d_art_is_credited_per_batch_with_every_picture() -> None:
     rows = art2d.load_art()
     entries = credits.art_entries(rows)
-    assert [entry["title"] for entry in entries] == ["2D art, batch 1"]
-    assert entries[0]["kind"] == "art" and "35 pictures" in entries[0]["changes"]
-    assert all(row["title"] in entries[0]["changes"] for row in rows)
+    assert [entry["title"] for entry in entries] == ["2D art, batch 1", "2D art, batch 2"]
+    assert all(entry["kind"] == "art" for entry in entries)
+    assert "35 pictures" in entries[0]["changes"] and "84 pictures" in entries[1]["changes"]
+    for row in rows:
+        assert row["title"] in entries[int(row["batch"]) - 1]["changes"]
     mixed = [rows[0], {**rows[1], "license": "CC0-1.0"}]
     with pytest.raises(ValueError, match="licences"):
         credits.art_entries(mixed)

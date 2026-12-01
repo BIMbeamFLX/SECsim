@@ -56,10 +56,27 @@ def stage(tmp_path: Path, data: bytes) -> Path:
 def test_repo_manifest_is_pinned_and_skips_the_returned_files() -> None:
     entries = art2d.load_art()
     assert art2d.validate_art(entries) == []
-    assert len(entries) == 35
+    assert len(entries) == 35 + 84
     orders = {entry["order"] for entry in entries}
     assert not {"b1-start-gate", "b1-to-portrait"} & orders
     assert all(entry["path"].startswith("art2d/") for entry in entries)
+
+
+def test_batch_2_ships_the_redone_files_and_keeps_the_heavy_rows_light() -> None:
+    entries = art2d.load_art()
+    walls = [f"b2-li-wall-{name}" for name in ("north", "east", "south", "west")]
+    redone = {f"{order}/{order}-v2.png" for order in [*walls, "b2-li-audience"]} | {
+        "b2-li-backs/b2-li-backs-bitblitboi-v2.png",
+        "b2-mc-cup/b2-mc-cup-calm-v2.png",
+        "b2-mc-cup/b2-mc-cup-splash-v2.png",
+    }
+    batch2 = [entry for entry in entries if entry["batch"] == 2]
+    assert len(batch2) == 84
+    assert {entry["source"] for entry in batch2 if "-v2" in entry["source"]} == redone
+    weight = {entry["order"]: entry["bytes"] for entry in batch2 if entry["order"] in walls}
+    assert len(weight) == 4 and max(weight.values()) < 200_000
+    audience = next(entry for entry in batch2 if entry["order"] == "b2-li-audience")
+    assert audience["bytes"] < 120_000
 
 
 def test_only_the_returned_backdrops_carry_a_detail_waiver() -> None:

@@ -631,6 +631,9 @@ ART_CHANGES = (
 # What each batch of 2D art shows in the game (credits "used as").
 ART_USED_AS: dict[int, str] = {
     1: "Backdrops, intro props, lock-in pictures, portraits, week crests and the SicherPhone frame",
+    2: "Lock-in walls, objects, bank props, print icons, stage and audience; SEAL! dice, props "
+    "and cabin views; the CATCH! cup; table tennis paddles; Mapsky's pitch slides; how-to "
+    "backgrounds and the levada terraces",
 }
 
 
