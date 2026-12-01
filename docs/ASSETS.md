@@ -644,6 +644,7 @@ redo (`VERDICTS-b1.md`). On 2026-12-01 the three full-screen backdrops (`b1-load
 `b1-lockin-title`, `b1-pp-backdrop`) went back as `-v2`: their real detail is about 600 px wide
 inside the 2560 px file (detail 0.54 to 0.58). They stay in the game with a `detail_waiver` until
 the native renders arrive. Menu > Credits lists each batch with all its pictures.
+Those renders came with batch 3 (see below); no row carries a waiver any more.
 
 Batch 2 (2026-12-01): 84 files, about 2.2 MB, in `art2d/lockin/` (walls, stage, audience,
 backs, objects, bank, icons), `art2d/seal/`, `art2d/catch/`, `art2d/minigames/`,
@@ -681,6 +682,19 @@ batch 2 (`apps/web/src/ui/howto.ts`) put their still under the loop, behind a 42
 mesh and bench keep the plain panel. The levada (`apps/web/src/minigames/levada.ts`) uses the
 terraces as the backplate in the Games tab and the W1 phone game; the water is code, one shape
 per basin floor (`BASINS`, in picture pixels), a third per measure.
+
+Batch 3 (2026-12-01, `VERDICTS-b3.md`): 84 files, about 1.85 MB, each at its ordered size
+(twice its shown size, never enlarged): `art2d/world/` (week 1 sign and print textures),
+`art2d/rooms/` (Gigi's notice, Rudi's note, the three wax blots, the Builder's body),
+`art2d/intro/fieldguide/` and the seat note and safety card in `art2d/intro/`, `art2d/ui/`
+(map frame, logbook header, day cards, taxi ride, bank seal, collectibles), `art2d/catch/`
+(the fob hand), `art2d/minigames/convince/` and `decline/`, `art2d/talks/w2/`,
+`art2d/mesh/stickers/`, `art2d/howto/firstlight`, `art2d/airport/` and `art2d/office/`. The
+`b3-ze` sheet and A-pose are reference only; the parrot (`b3-ic-parrot`) is an icon, not a
+picture. The five batch-1 redos replace their files: `b1-loading`, `b1-lockin-title`,
+`b1-pp-backdrop` and `b1-start-gate` (now `ui-start-gate`, published for the first time) are
+native 1664x936 renders and ship at that size, at quality 54 to 62 (about 245 KB each, the
+loading screen 281 KB); the trolley (`-v2`) is grey all over.
 
 ## Asset round 1 (2026-11-22)
 
