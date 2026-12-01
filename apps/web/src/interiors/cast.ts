@@ -1,4 +1,7 @@
-import { Group, type Scene } from 'three';
+import {
+  Group, type Scene, Sprite, SpriteMaterial, SRGBColorSpace, Texture,
+} from 'three';
+import { type Art2dKey, withArt2d } from '../art2d';
 import { ASSET_BASE, BUILDER_FILE } from '../assets';
 import { NPCS } from '../npc/data';
 import { mountRosterFigure, type RosterId } from '../npc/rosterFigures';
@@ -7,16 +10,53 @@ import { addStoryFigure } from '../npc/storyFigures';
 import { createAnimator } from '../player/avatar/animator';
 import { loadCharacterModel } from '../player/avatar/model';
 
-/** Use the open-world Builder in the cutaway, using the same character’s illustration while its model loads. */
+/**
+ * The Builder's painted full body (`b3-builder-body`, 512x1024): feet on the bottom margin, the
+ * figure from row 41 to row 983. It stands in the week 1 rooms while the model loads.
+ */
+export const BUILDER_BODY_ART: Art2dKey = 'rooms-builder-body';
+/** Rows of the figure in the 1024 px picture: top of the hood, soles. */
+export const BUILDER_BODY_ROWS = { top: 41, feet: 983, height: 1024 } as const;
+
+/** A sprite of the painted body, feet on the floor, the figure `heightM` tall, unstretched. */
+export function paintedBuilder(image: HTMLImageElement, heightM: number): { object: Sprite; dispose(): void } {
+  const texture = new Texture(image);
+  texture.colorSpace = SRGBColorSpace;
+  texture.needsUpdate = true;
+  const material = new SpriteMaterial({ map: texture, transparent: true, depthWrite: false, toneMapped: false });
+  const object = new Sprite(material);
+  object.name = 'cast-illustration:builder-body';
+  const rows = BUILDER_BODY_ROWS;
+  object.center.set(0.5, (rows.height - rows.feet) / rows.height);
+  const pictureM = (heightM * rows.height) / (rows.feet - rows.top);
+  object.scale.set((pictureM * image.naturalWidth) / image.naturalHeight, pictureM, 1);
+  return { object, dispose() { object.removeFromParent(); material.dispose(); texture.dispose(); } };
+}
+
+/**
+ * Use the open-world Builder in the cutaway. While its model loads the painted full body stands
+ * in; where that picture fails, the bundled illustration of the same character.
+ */
 export function loadInteriorPlayer(player: Group, draw: () => void) {
-  const fallback = makeCastIllustration('builder', 1.73, 1, draw);
-  if (fallback) player.add(fallback.object);
+  let fallback: { object: Sprite; dispose(): void } | null = null;
+  let modelIn = false;
+  void withArt2d(BUILDER_BODY_ART, (_url, image) => {
+    if (closed || modelIn) return;
+    fallback = paintedBuilder(image, 1.73);
+    player.add(fallback.object);
+    draw();
+  }).then((painted) => {
+    if (painted || closed || modelIn) return;
+    fallback = makeCastIllustration('builder', 1.73, 1, draw);
+    if (fallback) player.add(fallback.object);
+  });
   let closed = false;
   let loaded: Awaited<ReturnType<typeof loadCharacterModel>> | undefined;
   let motion: ReturnType<typeof createAnimator> | undefined;
   void loadCharacterModel(ASSET_BASE + BUILDER_FILE, 1.73).then(model => {
     if (closed) { model.dispose(); return; }
     loaded = model; motion = createAnimator(model); motion.update(.016, 0);
+    modelIn = true;
     player.add(model.object); fallback?.dispose(); draw();
   }, () => { /* The bundled Builder drawing remains in the room. */ });
   return {

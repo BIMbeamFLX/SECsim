@@ -21,6 +21,26 @@ import type { LampPost, PropBox } from './posts';
 import { lidoLocal } from './lidoLocals';
 import { buildZarco, ZARCO_STEPS } from './zarco';
 import { terrainSurfaceSampler } from '../terrain/sampling';
+import { paintedTexture, plateCanvas } from '../../painted';
+import {
+  BOARD_NOTICE_ROW,
+  CITY_PLATES,
+  type CityPlate,
+  MEMORIAL_CENTRE_Y,
+  NOTICE_PAPERS,
+  NOTICES_ART,
+  noticeArea,
+  paintAtm,
+  paintBoardFace,
+  paintBoardHeader,
+  paintCorrection,
+  paintFascia,
+  paintJar,
+  paintMemorial,
+  paintNotice,
+  paintSicher,
+  paintZarco,
+} from './cityArt';
 
 type CityContext = Pick<WorldContext, 'data' | 'heightAt' | 'time' | 'chapter'> &
   Partial<Pick<WorldContext, 'focus' | 'grid' | 'settings'>>;
@@ -169,6 +189,18 @@ const brass = 0xae8c54,
   ivory = 0xe3dac1,
   paper = 0xeee9db,
   felt = 0x374e59;
+/** Paints a plate's picture and its words; w and h are the canvas pixels. */
+type PlatePaint = (
+  g: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  image: CanvasImageSource,
+) => void;
+/** A label shows this picture under its words once it has loaded (ORDERS-b3.md A1). */
+interface LabelArt {
+  plate: CityPlate;
+  paint: PlatePaint;
+}
 type Label = (
   text: string,
   x: number,
@@ -178,10 +210,35 @@ type Label = (
   h: number,
   bg: string,
   ink?: string,
-) => void;
+  art?: LabelArt,
+) => Mesh | undefined;
+/**
+ * A picture-only plate centred at (x, y, z): hidden until its picture is in, then shown;
+ * `onPicture` hides the plain parts it replaces.
+ */
+type Plate = (
+  name: string,
+  plate: CityPlate,
+  x: number,
+  y: number,
+  z: number,
+  paint: PlatePaint,
+  onPicture?: () => void,
+) => Mesh | undefined;
+/** Where the plain papers of a noticeboard go, and how to hide them once painted ones are in. */
+interface Papers {
+  builder: MeshBuilder;
+  hide(): void;
+}
 
 /** Build in metres around the placement; +z looks out of the front of each piece. */
-function furniture(p: Placement, label: Label, week: number): MeshBuilder {
+function furniture(
+  p: Placement,
+  label: Label,
+  plate: Plate,
+  week: number,
+  papers: Papers,
+): MeshBuilder {
   const b = new MeshBuilder();
   function box(x: number, y: number, z: number, w: number, h: number, d: number, tint: number) {
     b.aabox('paint', x - w / 2, y, z - d / 2, w, h, d, tint);
@@ -198,21 +255,19 @@ function furniture(p: Placement, label: Label, week: number): MeshBuilder {
   switch (p.asset) {
     case 'zarco':
       buildZarco(b);
-      label('JOÃO GONÇALVES ZARCO', 0, 3.93, .869, 1.54, .25, '#a7a398', '#353c35');
+      label('JOÃO GONÇALVES ZARCO', 0, 3.93, .869, 1.54, .25, '#a7a398', '#353c35', {
+        plate: CITY_PLATES.zarco,
+        paint: (g, w, h, image) => paintZarco(g, w, h, 'JOÃO GONÇALVES ZARCO', image),
+      });
       break;
-    case 'branch':
+    case 'branch': {
       box(0, -0.22, 0.05, 5.4, 2.89, 0.24, basalt);
       box(0, 2.24, 0.28, 5.55, 0.49, 0.59, dark);
-      label(
-        'FIAT LUX',
-        0,
-        2.48,
-        0.582,
-        3.05,
-        0.35,
-        week > 3 ? '#222522' : ['#344039', '#184428', '#105627'][week - 1],
-        week > 3 ? '#636760' : '#c6ebc0',
-      );
+      const lit = week > 3 ? null : ['#344039', '#184428', '#105627'][week - 1];
+      label('FIAT LUX', 0, 2.48, 0.582, 3.05, 0.35, lit ?? '#222522', lit ? '#c6ebc0' : '#636760', {
+        plate: lit ? CITY_PLATES.fasciaLit : CITY_PLATES.fasciaDead,
+        paint: (g, w, h, image) => paintFascia(g, w, h, 'FIAT LUX', lit, image),
+      });
       if (week >= 5) {
         // The closed shutter covers the counter and cash point at blackout and after.
         box(0, -0.18, 0.28, 5.12, 2.39, 0.34, 0x505352);
@@ -253,10 +308,20 @@ function furniture(p: Placement, label: Label, week: number): MeshBuilder {
         for (const x of [0.34, 0.46]) box(x, 1.15, 0.571, 0.035, 0.035, 0.008, 0x99bd9f);
         box(0.4, 1.085, 0.571, 0.13, 0.015, 0.008, 0x99bd9f);
       }
+      // The painted CRT covers the box face once it is in: the smile in week 2.
+      plate('sicherbot-screen', CITY_PLATES[week === 2 ? 'sicherSmile' : 'sicherNeutral'], 0.4,
+        1.14, 0.577, (g, w, h, image) => paintSicher(g, w, h, week === 2, image));
       box(1.63, -0.15, 0.36, 1.31, 2.22, 0.56, steel);
       box(1.63, 1.23, 0.652, 0.88, 0.49, 0.06, dark);
       label('MULTIBANCO', 1.63, 1.93, 0.647, 1.02, 0.18, '#394540');
-      if (week < 4) label('FIAT LUX', 1.63, 1.5, 0.686, 0.69, 0.19, '#24382e', '#afceab');
+      if (week < 4) {
+        const screenLabel = label('FIAT LUX', 1.63, 1.5, 0.686, 0.69, 0.19, '#24382e', '#afceab');
+        // The painted screen writes the name in its header band and replaces the plain label.
+        plate('atm-screen', CITY_PLATES[week === 3 ? 'atmPrinting' : 'atmIdle'], 1.63, 1.475,
+          0.6835, (g, w, h, image) => paintAtm(g, w, h, week === 3, image), () => {
+            if (screenLabel) screenLabel.visible = false;
+          });
+      }
       box(1.63, 1.04, 0.7, 0.64, 0.06, 0.22, ivory);
       for (const x of [1.49, 1.56, 1.63])
         for (const z of [0.66, 0.71, 0.76]) box(x, 1.1, z, 0.045, 0.012, 0.036, steel);
@@ -285,6 +350,7 @@ function furniture(p: Placement, label: Label, week: number): MeshBuilder {
       box(-2.27, 0.7, 1.48, 0.035, 0.009, 0.143, steel);
       for (const dx of [-0.024, 0.024]) post(-2.27 + dx, 0.705, 1.41, 0.024, 0.009, steel);
       break;
+    }
     case 'parcel':
       box(0, -0.18, 0.18, 1.13, 0.92, 0.53, wood);
       box(0, 0.74, 0.18, 1.17, 0.07, 0.55, steel);
@@ -332,7 +398,10 @@ function furniture(p: Placement, label: Label, week: number): MeshBuilder {
       for (let i = 0; i < week; i++)
         post(-0.44 + (i % 2) * 0.02, 0.79 + i * 0.022, -0.23, 0.055, 0.023, brass);
       box(-0.44, 0.91, -0.048, 0.3, 0.12, 0.01, paper);
-      label('TIMECHAIN', -0.44, 0.973, -0.039, 0.29, 0.1, '#e0d9bd', '#322e25');
+      label('TIMECHAIN', -0.44, 0.973, -0.039, 0.29, 0.1, '#e0d9bd', '#322e25', {
+        plate: CITY_PLATES.jar,
+        paint: (g, w, h, image) => paintJar(g, w, h, 'TIMECHAIN', image),
+      });
       if (week === 6) {
         box(0.14, 0.781, -0.2, 0.22, 0.31, 0.025, paper);
         label('ROUND PAID', 0.14, 0.96, -0.183, 0.21, 0.09, '#e3dbc5', '#3b3932');
@@ -359,18 +428,24 @@ function furniture(p: Placement, label: Label, week: number): MeshBuilder {
       post(-0.85, 0.77, 0.35, 0.1, 0.02, 0x794035);
       box(-1.01, 0.77, 0.35, 0.16, 0.022, 0.048, wood);
       break;
-    case 'board':
+    case 'board': {
       for (const x of [-0.72, 0.72]) box(x, -0.2, 0, 0.11, 2.12, 0.15, wood);
       box(0, 0.84, 0, 1.65, 1.03, 0.12, wood);
       box(0, 0.92, 0.065, 1.49, 0.85, 0.022, 0x9c825e);
-      label(p.label!, 0, 1.63, 0.08, 1.25, 0.2, '#414238');
-      for (const [x, y, w, h] of [
-        [-0.47, 1.21, 0.22, 0.28],
-        [-0.15, 1.09, 0.25, 0.2],
-        [0.32, 1.22, 0.33, 0.25],
-      ]) {
-        box(x, y, 0.083, w, h, 0.012, paper);
-        box(x, y + h - 0.028, 0.097, 0.018, 0.018, 0.012, dark);
+      plate('noticeboard-face', CITY_PLATES.boardFace, 0, 0.92 + 0.85 / 2, 0.079,
+        (g, w, h, image) => paintBoardFace(g, w, h, image));
+      label(p.label!, 0, 1.63, 0.083, 1.25, 0.2, '#414238', undefined, {
+        plate: CITY_PLATES.boardHeader,
+        paint: (g, w, h, image) => paintBoardHeader(g, w, h, p.label!, image),
+      });
+      // Plain papers and pins in their own mesh: the painted notices replace them.
+      const row = BOARD_NOTICE_ROW[p.id] ?? 0;
+      for (const [i, { paper: [x, y, w, h] }] of NOTICE_PAPERS.entries()) {
+        papers.builder.aabox('paint', x - w / 2, y, 0.077, w, h, 0.012, paper);
+        papers.builder.aabox('paint', x - 0.009, y + h - 0.028, 0.091, 0.018, 0.018, 0.012, dark);
+        const notice = { key: NOTICES_ART, area: noticeArea(row, i), widthM: w, heightM: h };
+        plate(`notice-${i}`, notice, x, y + h / 2, 0.082,
+          (g, cw, ch, image) => paintNotice(g, cw, ch, row, i, image), papers.hide);
       }
       if (p.id === 'pier-board') {
         post(0.72, 1.92, 0, 0.048, 0.63, steel);
@@ -379,14 +454,28 @@ function furniture(p: Placement, label: Label, week: number): MeshBuilder {
         post(0.72, 2.35, 0.28, 0.093, 0.03, ivory);
       }
       break;
-    case 'plaque':
+    }
+    case 'plaque': {
       box(0, -0.18, 0, 0.74, 1.3, 0.55, basalt);
-      label('CONSTRUCTION COST', 0, 0.93, 0.278, 0.64, 0.16, '#93815c', '#24221c');
-      label('€2 MILLION', 0, 0.74, 0.279, 0.46, 0.12, '#93815c', '#24221c');
-      label('€4 MILLION', 0, 0.6, 0.279, 0.46, 0.12, '#93815c', '#24221c');
+      const cast = [
+        label('CONSTRUCTION COST', 0, 0.93, 0.278, 0.64, 0.16, '#93815c', '#24221c'),
+        label('€2 MILLION', 0, 0.74, 0.279, 0.46, 0.12, '#93815c', '#24221c'),
+        label('€4 MILLION', 0, 0.6, 0.279, 0.46, 0.12, '#93815c', '#24221c'),
+      ];
       for (const y of [0.59, 0.73]) box(0, y, 0.286, 0.46, 0.013, 0.007, dark);
-      label('€9 MILLION', 0.07, 0.44, 0.281, 0.47, 0.13, '#d1c783', '#24221c');
+      const sum = label('€9 MILLION', 0.07, 0.44, 0.281, 0.47, 0.13, '#d1c783', '#24221c');
+      // The cast bronze plaque and the scratched correction replace the plain labels; the two
+      // strike bars stay in front of the old sums.
+      plate('memorial-plaque', CITY_PLATES.memorial, 0, MEMORIAL_CENTRE_Y, 0.2772,
+        (g, w, h, image) => paintMemorial(g, w, h, image), () => {
+          for (const part of cast) if (part) part.visible = false;
+        });
+      plate('memorial-correction', CITY_PLATES.correction, 0.07, 0.44, 0.2795,
+        (g, w, h, image) => paintCorrection(g, w, h, image), () => {
+          if (sum) sum.visible = false;
+        });
       break;
+    }
     case 'bench':
       for (const x of [-0.75, 0.75]) box(x, -0.18, 0, 0.18, 0.64, 0.44, basalt);
       for (const z of [-0.19, 0, 0.19]) box(0, 0.46, z, 1.95, 0.07, 0.16, wood);
@@ -482,34 +571,87 @@ function makePlacement(
   const y = ctx.heightAt(p.x, p.z);
   asset.position.set(p.x, y, p.z);
   asset.rotation.y = p.yaw;
-  const label: Label = (text, x, y, z, width, height, bg, ink = '#f4efdf') => {
+  const label: Label = (text, x, y, z, width, height, bg, ink = '#f4efdf', art) => {
     if (typeof document === 'undefined') return;
-    const canvas = document.createElement('canvas');
-    canvas.width = 512;
-    canvas.height = 96;
-    const g = canvas.getContext('2d');
-    if (!g) return;
-    g.fillStyle = bg;
-    g.fillRect(0, 0, 512, 96);
-    g.fillStyle = ink;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.font = 'bold 59px sans-serif';
-    g.fillText(text, 256, 49, 485);
-    const texture = new CanvasTexture(canvas);
-    texture.colorSpace = SRGBColorSpace;
+    let texture: CanvasTexture | null;
+    if (art) {
+      // A painted label has the aspect of its plate; the plain look stays until it loads.
+      const [w, h] = plateCanvas(width, height);
+      texture = paintedTexture(art.plate.key, w, h, (g, image) => {
+        if (image) {
+          art.paint(g, w, h, image);
+          return;
+        }
+        g.fillStyle = bg;
+        g.fillRect(0, 0, w, h);
+        g.fillStyle = ink;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.font = `bold ${Math.round(h * 0.615)}px sans-serif`;
+        g.fillText(text, w / 2, h * 0.51, w * 0.947);
+      });
+    } else {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 96;
+      const g = canvas.getContext('2d');
+      if (!g) return;
+      g.fillStyle = bg;
+      g.fillRect(0, 0, 512, 96);
+      g.fillStyle = ink;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.font = 'bold 59px sans-serif';
+      g.fillText(text, 256, 49, 485);
+      texture = new CanvasTexture(canvas);
+      texture.colorSpace = SRGBColorSpace;
+    }
+    if (!texture) return;
     const mat = p.asset === 'zarco'
       ? new MeshStandardMaterial({ map: texture, roughness: 0.92 })
       : new MeshBasicMaterial({ map: texture });
-    const plate = new Mesh(new PlaneGeometry(width, height), mat);
-    plate.name = text;
-    plate.position.set(x, y, z);
-    asset.add(plate);
+    const mesh = new Mesh(new PlaneGeometry(width, height), mat);
+    mesh.name = text;
+    mesh.position.set(x, y, z);
+    asset.add(mesh);
+    return mesh;
   };
-  const body = new Mesh(geometryOf(furniture(p, label, week)), shared);
+  const plate: Plate = (name, art, x, y, z, paint, onPicture) => {
+    const [w, h] = plateCanvas(art.widthM, art.heightM);
+    let mesh: Mesh | undefined;
+    const texture = paintedTexture(art.key, w, h, (g, image) => {
+      if (image) paint(g, w, h, image);
+    }, () => {
+      if (mesh) mesh.visible = true;
+      onPicture?.();
+    });
+    if (!texture) return undefined;
+    const material = new MeshBasicMaterial({ map: texture });
+    mesh = new Mesh(new PlaneGeometry(art.widthM, art.heightM), material);
+    mesh.name = 'plate:' + name;
+    mesh.position.set(x, y, z);
+    mesh.visible = false;
+    asset.add(mesh);
+    return mesh;
+  };
+  let paperMesh: Mesh | undefined;
+  const papers: Papers = {
+    builder: new MeshBuilder(),
+    hide: () => {
+      if (paperMesh) paperMesh.visible = false;
+    },
+  };
+  const body = new Mesh(geometryOf(furniture(p, label, plate, week, papers)), shared);
   body.castShadow = true;
   body.receiveShadow = true;
   asset.add(body);
+  if (papers.builder.triangles() > 0) {
+    paperMesh = new Mesh(geometryOf(papers.builder), shared);
+    paperMesh.name = 'board-papers';
+    paperMesh.castShadow = true;
+    paperMesh.receiveShadow = true;
+    asset.add(paperMesh);
+  }
   if (p.asset === 'parcel') {
     const bulb = new Mesh(
       new SphereGeometry(0.068, 10, 7),

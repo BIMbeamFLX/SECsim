@@ -131,6 +131,19 @@
   font-weight: 600;
 }
 
+/* The verb icon before the goal line (ui/iconSlots.ts VERB_ICONS). */
+.hud-goal-verb {
+  color: var(--ui-orange);
+}
+
+.hud-goal-verb[hidden] {
+  display: none;
+}
+
+.hud-goal-verb .ui-icon {
+  vertical-align: -2px;
+}
+
 .hud-goal-distance {
   margin-left: 8px;
   color: var(--ui-dim);

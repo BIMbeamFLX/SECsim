@@ -11,14 +11,17 @@ const css = readFileSync(new URL('../src/ui/howto.css', import.meta.url), 'utf-8
 );
 const view = readFileSync(new URL('../src/ui/howto.ts', import.meta.url), 'utf-8');
 
-const PAINTED = ['levada', 'pingpong', 'lockin', 'decline', 'seal', 'catch', 'convince'];
+const PAINTED = ['levada', 'pingpong', 'lockin', 'decline', 'seal', 'catch', 'convince', 'mesh'];
+
+/** Where a card's still lives below art2d/howto when it is not named after the card. */
+const FILE: Record<string, string> = { mesh: 'firstlight' };
 
 describe('how-to stills under the loops', () => {
-  it('paints the seven cards of batch 2 from the asset base; mesh and bench stay plain', () => {
+  it('paints the seven cards of batch 2 and First Light from the asset base; bench stays plain', () => {
     expect(Object.keys(HOWTO_ART).sort()).toEqual([...PAINTED].sort());
     for (const id of PAINTED) {
       const key = HOWTO_ART[id as keyof typeof HOWTO_ART]!;
-      expect(art2dUrl(key, '/')).toBe(`/assets/art2d/howto/${id}.webp`);
+      expect(art2dUrl(key, '/')).toBe(`/assets/art2d/howto/${FILE[id] ?? id}.webp`);
     }
     for (const id of HOWTO_IDS) if (!PAINTED.includes(id)) expect(HOWTO_ART[id]).toBeUndefined();
   });

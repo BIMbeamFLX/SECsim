@@ -39,3 +39,27 @@ it('anchors the feet, limits width and ignores a late texture after the scene cl
   expect(draw).toHaveBeenCalledTimes(1);
   expect(release).toHaveBeenCalledTimes(1);
 });
+
+it("stands the Builder's painted body in the rooms at the model height, feet on the floor", async () => {
+  const { BUILDER_BODY_ART, BUILDER_BODY_ROWS, paintedBuilder } = await import('../src/interiors/cast');
+  const { art2dUrl, ART2D } = await import('../src/art2d');
+  expect(art2dUrl(BUILDER_BODY_ART, '/')).toBe('/assets/art2d/rooms/builder-body.webp');
+  expect([ART2D[BUILDER_BODY_ART].width, ART2D[BUILDER_BODY_ART].height]).toEqual([512, BUILDER_BODY_ROWS.height]);
+  const image = { naturalWidth: 512, naturalHeight: 1024, width: 512, height: 1024 } as HTMLImageElement;
+  const body = paintedBuilder(image, 1.73);
+  const rows = BUILDER_BODY_ROWS;
+  expect(body.object.center.y).toBeCloseTo((rows.height - rows.feet) / rows.height);
+  // The figure (hood to soles) is 1.73 m; the picture keeps its 1:2 shape.
+  const [w, h] = body.object.scale.toArray();
+  expect((h * (rows.feet - rows.top)) / rows.height).toBeCloseTo(1.73);
+  expect(h / w).toBeCloseTo(2);
+  body.dispose();
+});
+
+it('has the cutout of Zé Espetada ready for the barbecue chef', () => {
+  vi.stubGlobal('document', {});
+  vi.spyOn(TextureLoader.prototype, 'load').mockImplementation(() => new Texture());
+  const ze = makeCastIllustration('ze', 1.72);
+  expect(ze?.object.name).toBe('cast-illustration:ze');
+  ze?.dispose();
+});

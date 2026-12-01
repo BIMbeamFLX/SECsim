@@ -113,6 +113,13 @@ describe('how-to data', () => {
     expect(wired.sort()).toEqual(['bench', 'catch', 'convince', 'decline', 'levada', 'lockin', 'mesh', 'pingpong', 'seal']);
   });
 
+  it('CATCH! plays at the flat door on Sunday, Franchovy throws (arrival v3)', () => {
+    expect(HOWTO.catch.where).toBe('The flat door, Sunday');
+    const text = JSON.stringify(HOWTO.catch);
+    expect(text).toMatch(/Franchovy/);
+    expect(text).not.toMatch(/Gigi|airport/i);
+  });
+
   it('SEAL! talks about the seal stone, and the intro cards leave the terms for week 1', () => {
     const seal = JSON.stringify(HOWTO.seal);
     expect(seal).not.toMatch(/ring/i);

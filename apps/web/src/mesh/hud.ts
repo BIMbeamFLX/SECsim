@@ -4,6 +4,7 @@
  * it cannot drift from the numbers the game uses. Texts come from lines.data.ts.
  */
 import './mesh.css';
+import { type Art2dKey, withArt2d } from '../art2d';
 import { icon } from '../ui/icons';
 import { hudSlot } from '../ui/slots';
 import { FEEL } from './feel.data';
@@ -11,6 +12,43 @@ import { nodeCount, placeCount } from './explain';
 import { fill, LINES } from './lines.data';
 import type { NetState } from './network';
 import { type Confidence, type RealismId, RULE_KEYS, type RuleKey, RULES, STAGE_NOW } from './rules.data';
+import type { Sticker } from './store';
+
+/**
+ * The die-cut sticker badges of First Light (`b3-fl-stickers`, 256x256): Hill Whisperer,
+ * Certified Hill Enjoyer, Antenna Farmer. Names stay text; the radios are LoRa, never FIPS.
+ */
+export const STICKER_ART = {
+  under: 'mesh-stickers-under',
+  par: 'mesh-stickers-par',
+  over: 'mesh-stickers-over',
+} as const satisfies Record<Sticker, Art2dKey>;
+
+/** Shown size of a sticker, CSS pixels: on the stamp and on the survey card. */
+export const STICKER_PX = { stamp: 128, card: 96 } as const;
+
+const stickerUrls = new Map<Sticker, string>();
+
+/** The sticker picture into `slot` (first), at once if loaded, else as soon as it loads. */
+function stickerPicture(slot: HTMLElement, kind: Sticker, px: number): void {
+  const put = (url: string): void => {
+    if (slot.querySelector('.mesh-sticker-art')) return;
+    const image = document.createElement('img');
+    image.className = 'mesh-sticker-art';
+    image.src = url;
+    image.alt = '';
+    image.width = image.height = px;
+    image.draggable = false;
+    slot.prepend(image);
+  };
+  const known = stickerUrls.get(kind);
+  if (known) put(known);
+  else
+    void withArt2d(STICKER_ART[kind], (url) => {
+      stickerUrls.set(kind, url);
+      put(url);
+    });
+}
 
 /** One row of the Builder notebook. */
 export interface NotebookRow {
@@ -125,7 +163,7 @@ export interface CardModel {
   /** The next step, as under the chip. */
   next: string;
   lastWhy: string | null;
-  sticker: { name: string; note: string } | null;
+  sticker: { kind: Sticker; name: string; note: string } | null;
   numbers: boolean;
   /** Realism preset of the mesh, shown as a badge in the notebook. */
   preset: RealismId;
@@ -141,7 +179,8 @@ export interface MeshHud {
   feed(text: string, npc?: boolean): void;
   /** The last lines of the feed, newest last (also the faded ones). */
   feedLog(): string[];
-  stamp(name: string, note: string): void;
+  /** The sticker stamp; with a kind it shows the painted sticker above the name. */
+  stamp(name: string, note: string, kind?: Sticker): void;
   readonly cardOpen: boolean;
   openCard(model: CardModel): void;
   closeCard(): void;
@@ -223,7 +262,8 @@ export function createMeshHud(
     el('p', 'mesh-card-next', card, model.next);
     if (model.sticker) {
       el('h3', '', card, LINES.card.sticker);
-      el('div', 'mesh-card-sticker', card, model.sticker.name);
+      const badge = el('div', 'mesh-card-sticker', card, model.sticker.name);
+      stickerPicture(badge, model.sticker.kind, STICKER_PX.card);
       el('p', 'mesh-card-dim', card, model.sticker.note);
     }
     el('h3', '', card, LINES.card.places);
@@ -309,10 +349,11 @@ export function createMeshHud(
       while (lines.length > FEEL.feedLines) lines.shift()?.node.remove();
     },
     feedLog: () => [...log],
-    stamp(name, note): void {
+    stamp(name, note, kind): void {
       stampNode?.remove();
       stampNode = el('div', 'mesh-stamp', top, name);
       el('small', '', stampNode, note);
+      if (kind) stickerPicture(stampNode, kind, STICKER_PX.stamp);
       stampLeft = 7;
     },
     get cardOpen(): boolean {

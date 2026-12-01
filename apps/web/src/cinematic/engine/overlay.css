@@ -316,6 +316,16 @@
   cursor: pointer;
 }
 
+/* The painted grey office at night behind the splash: a dark wash keeps the white title and the
+   caption box clear of the light desks; the picture covers the screen without stretching. */
+.cin-gate.has-art {
+  background:
+    radial-gradient(ellipse at 50% 48%, rgb(10 10 10 / 58%) 0%, rgb(10 10 10 / 34%) 46%,
+      rgb(10 10 10 / 46%) 100%),
+    var(--gate-art) center / cover no-repeat,
+    #0d0d0d;
+}
+
 .cin-gate-title {
   color: #fff;
   font: 400 clamp(44px, 8.5vw, 112px) / 1 var(--cin-font-sfx, fantasy);

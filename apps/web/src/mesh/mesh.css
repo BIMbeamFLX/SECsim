@@ -117,6 +117,20 @@
   animation: mesh-stamp 0.45s cubic-bezier(0.2, 1.6, 0.4, 1);
 }
 
+/* The painted sticker (mesh/stickers/*, 256x256) above the name, square, never stretched. */
+.mesh-sticker-art {
+  display: block;
+  margin: 0 auto 6px;
+  object-fit: contain;
+}
+
+.mesh-card-sticker:has(.mesh-sticker-art) {
+  border: 0;
+  background: none;
+  color: var(--ui-text);
+  text-align: center;
+}
+
 .mesh-stamp small {
   display: block;
   font-family: var(--ui-font);

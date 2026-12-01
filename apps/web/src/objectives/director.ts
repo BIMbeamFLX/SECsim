@@ -2,6 +2,7 @@
  * The story director: runs the objective chain, plays beats and ride lines and moves the NPCs.
  * Everything it touches comes in through ports, so the whole flow runs in node tests.
  */
+import type { GoalVerb } from '../ui/iconSlots';
 import { BEATS, GUARD, GUARD_LINES, ITEMS, OBJECTIVES, RIDE_LINES, STORY } from './data';
 import {
   type BeatDef,
@@ -34,10 +35,14 @@ export interface StoryNpcs {
   position(id: string): GroundPoint | null;
 }
 
+/** What a toast announces; it picks the toast's icon (ui/iconSlots.ts). */
+export type ToastKind = 'newItem' | 'taxiUnlocked';
+
 /** Screen output of the story. */
 export interface StoryUi {
   say(speaker: string, text: string, seconds: number): void;
-  toast(title: string, note: string, seconds: number): void;
+  /** A toast; without a kind it shows the plain spark. */
+  toast(title: string, note: string, seconds: number, kind?: ToastKind): void;
   /** Compact HUD: one goal line only; quietS hides even that for a moment. */
   setCompact(compact: boolean, quietS: number): void;
 }
@@ -114,6 +119,8 @@ export interface StoryObjective {
   z?: number;
   /** True while the taxi is the step (ObjectiveDef.taxi): the text names it, no way on foot. */
   byTaxi?: boolean;
+  /** What the player does there: the goal chip's icon (ObjectiveDef.verb). */
+  verb?: GoalVerb;
 }
 
 /** The running story. */
@@ -354,7 +361,7 @@ export function createStoryDirector(
       toTable();
     } else {
       const item = ITEMS[action];
-      if (item) ports.ui.toast(item.title, item.note, STORY.toastS);
+      if (item) ports.ui.toast(item.title, item.note, STORY.toastS, 'newItem');
       else ports.act?.(action);
     }
   }
@@ -504,12 +511,14 @@ export function createStoryDirector(
       // A goal the taxi drives to: on foot and far away the taxi is the step, no way on foot.
       const taxi = def.taxi && !player.riding && distanceM > def.taxi.beyondM;
       return { id: def.id, label: def.label, text: def.text, distanceM,
-        x: target?.x, z: target?.z, ...(taxi ? { byTaxi: true } : {}) };
+        x: target?.x, z: target?.z, ...(taxi ? { byTaxi: true } : {}),
+        ...(def.verb ? { verb: def.verb } : {}) };
     },
     upcoming(): StoryObjective | null {
       const next = chain.next === null ? undefined : defs.get(chain.next);
       if (!next) return null;
-      return { id: next.id, label: next.label, text: next.text, distanceM: Number.NaN };
+      return { id: next.id, label: next.label, text: next.text, distanceM: Number.NaN,
+        ...(next.verb ? { verb: next.verb } : {}) };
     },
     use(): boolean {
       const def = chain.active;

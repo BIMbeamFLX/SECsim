@@ -49,7 +49,8 @@ describe('2D art', () => {
         alpha: row.alpha,
       });
     }
-    expect(rows.some((row) => /start-gate|to-portrait/.test(row.order))).toBe(false);
+    // Tó's portrait is still out for a redo; Zé's sheet is reference only.
+    expect(rows.some((row) => /to-portrait|b3-ze/.test(row.order))).toBe(false);
   });
 
   it('builds URLs below assets/ of the asset base', () => {

@@ -4,7 +4,9 @@
  * Styles: src/missions/missions.css (.logbook-*).
  */
 import type { ChainRow, LogbookModel, LogRow, WeekRow } from './logbook';
-import { CREST_PX, crestUrl } from './logbook-art';
+import { icon } from '../ui/icons';
+import { CHEAT_ICON, CHECK_ICON } from '../ui/iconSlots';
+import { CREST_PX, crestUrl, LOG_HEADER_PX, logHeaderUrl } from './logbook-art';
 import { LOGBOOK } from './logbook.data';
 import type { How } from './types';
 
@@ -27,9 +29,11 @@ function stampOf(how: How): HTMLElement {
   return node;
 }
 
-/** The mark of a cheated week, named for screen readers. */
+/** The mark of a cheated week: the parrot, named for screen readers. */
 function parrot(): HTMLElement {
-  const node = el('span', 'logbook-parrot', LOGBOOK.parrot);
+  const node = el('span', 'logbook-parrot');
+  // 20 px: the parrot needs 16 to 20 px to read as a bird (ORDERS-b3.md IC).
+  node.append(icon(CHEAT_ICON));
   node.setAttribute('role', 'img');
   node.setAttribute('aria-label', LOGBOOK.parrotLabel);
   return node;
@@ -81,6 +85,7 @@ function weekRow(row: WeekRow): HTMLElement {
   item.dataset.week = String(row.week);
   item.dataset.done = String(row.done);
   const line = head(row.line, ...(row.parrot ? [parrot()] : []));
+  if (row.done) line.querySelector('.logbook-name')?.prepend(icon(CHECK_ICON, { size: 's', lead: true }));
   line.prepend(...crest(row.week));
   item.append(line);
   if (row.side !== null) item.append(el('p', 'logbook-note', row.side));
@@ -112,6 +117,17 @@ function section(
  */
 export function renderLogbook(page: HTMLElement, model: LogbookModel): void {
   const title = el('h3', 'logbook-title', LOGBOOK.title);
+  const header = logHeaderUrl();
+  if (header) {
+    // The painted strip with the title on its calm left third; the plain title stays without it.
+    const image = el('img', 'logbook-header');
+    image.src = header;
+    image.alt = '';
+    image.width = LOG_HEADER_PX.width;
+    image.height = LOG_HEADER_PX.height;
+    title.classList.add('has-art');
+    title.replaceChildren(image, el('span', 'logbook-title-text', LOGBOOK.title));
+  }
   const week = el('p', 'logbook-week', LOGBOOK.week.replace('{n}', String(model.week)));
   const chain = model.chain.map(chainRow);
   const weeks = model.weeks.map(weekRow);

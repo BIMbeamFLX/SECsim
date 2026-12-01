@@ -29,7 +29,14 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { addDistanceCull, cullLod, isSimpleShown } from '../render/distanceCull';
 import { simplifyGeometry } from '../render/simplify';
 import { SCOOTER } from './config';
-import { BITCOIN_ORANGE, drawBitcoinLogo, drawPlate } from './logo';
+import { withArt2d } from '../art2d';
+import {
+  BITCOIN_ORANGE,
+  drawBitcoinLogo,
+  drawPlate,
+  paintPlate,
+  SCOOTER_PLATE_ART,
+} from './logo';
 import { connectedComponents, partitionTriangles } from './split';
 
 /**
@@ -532,6 +539,14 @@ function addDecals(root: Group): { count: number; disposables: { dispose(): void
     Math.round((cfg.textureSize * cfg.plateHeightM) / cfg.plateWidthM),
     (canvas) => drawPlate(canvas, '21M'),
   );
+  // The painted plate replaces the plain one once it has loaded (ORDERS-b3.md A1).
+  void withArt2d(SCOOTER_PLATE_ART, (_url, image) => {
+    const canvas = plateTexture.image as HTMLCanvasElement;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    paintPlate(ctx, canvas.width, canvas.height, '21M', image);
+    plateTexture.needsUpdate = true;
+  });
   const logoMaterial = decalMaterial(logoTexture);
   const plateMaterial = decalMaterial(plateTexture);
   plateMaterial.roughness = 0.45;

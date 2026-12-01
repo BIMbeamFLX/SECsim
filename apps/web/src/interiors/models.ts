@@ -1,6 +1,8 @@
 import { Builder, blue, brass, clay, dark, ink, metal, oak, pale } from './kit';
 import { STATION_X, type Interior, type Prop } from './rooms';
 import { furnish } from './stations';
+import { createDawnSheets, dawnBoardPicture } from './papers';
+import { NOTICES } from './courier';
 
 /** Each time slice of the flat shares the same windowsill. */
 export function hasHomePlanter(id: string) {
@@ -122,8 +124,10 @@ export function buildInterior(room: Interior, activated: ReadonlySet<Prop> = new
     b.tube(2.77, .70, -.87, .49, .014, dark);
     b.part('tube', 2.678, .73, -.647, .045, .17, .045, pale, Math.PI / 2, 0, -.4);
   }
+  // The captain's notices hang as painted sheets once their picture is in (papers.ts).
+  const painted = dawnBoardPicture() !== null;
   room.stations.forEach(({ prop }, i) => {
-    b.ox = STATION_X[i]; b.oz = -1.30; furnish(b, prop, activated.has(prop));
+    b.ox = STATION_X[i]; b.oz = -1.30; furnish(b, prop, activated.has(prop), painted);
   });
   if (room.id === 'firmware-workbench' || room.id === 'signal-gallery') {
     b.ox = STATION_X[1]; b.oz = -1.30;
@@ -133,5 +137,11 @@ export function buildInterior(room: Interior, activated: ReadonlySet<Prop> = new
     b.part('cone', .40, 1.57, -.25, .28, .17, .28, metal);
     b.tube(.40, 1.48, -.25, .23, .018, 0xf3e5cc);
   }
-  return b.build();
+  const model = b.build();
+  const board = room.stations.findIndex(s => s.prop === 'signed-board');
+  const sheets = board >= 0 && painted
+    ? createDawnSheets(STATION_X[board], -1.30, NOTICES.map(n => n.signer)) : null;
+  if (!sheets) return model;
+  model.root.add(sheets.root);
+  return { root: model.root, dispose() { model.dispose(); sheets.dispose(); } };
 }

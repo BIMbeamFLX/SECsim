@@ -22,8 +22,7 @@ export const LOGBOOK = {
   empty: 'Nothing yet. A quest is logged when it ends.',
   /** How a quest ended: the player did it, or it was done or skipped for them. */
   stamps: { played: 'Got it', heard: 'Heard' },
-  /** Marks a week whose Demo Day a cheat ended; a glyph until a drawn icon exists. */
-  parrot: '🦜',
+  /** Names the parrot icon that marks a week whose Demo Day a cheat ended. */
   parrotLabel: 'Cheated week',
   /** Stands in for the week 6 title until week 6. */
   hidden: '???',

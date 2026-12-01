@@ -6,6 +6,7 @@
  */
 import { BoxGeometry, CylinderGeometry, DoubleSide, Group, PlaneGeometry } from 'three';
 import { ART2D, type Art2dKey, withArt2d } from '../../../art2d';
+import { AIRPORT_ART, paintedCanvas, paintTourBand, TOUR_CANVAS } from './airport-art';
 import type { Kit } from './kit';
 
 /** Size of the kiosk, metres: the counter faces -x. */
@@ -67,19 +68,6 @@ export function paintKioskBoard(
   }
   g.fillStyle = '#f7931a';
   g.fillText(text, width / 2, height / 2 + 2, maxWidth);
-}
-
-/** Paint a sign board: dark ground, orange text, centred. */
-function board(kit: Kit, text: string, width: number, height: number, ground = '#1d2a33') {
-  return kit.canvas(width, height, (g) => {
-    g.fillStyle = ground;
-    g.fillRect(0, 0, width, height);
-    g.fillStyle = '#f7931a';
-    g.font = `700 ${Math.round(height * 0.46)}px system-ui, sans-serif`;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText(text, width / 2, height / 2 + 2, width - 24);
-  });
 }
 
 /** Dona Graça's kiosk: a booth with an orange awning, a counter window and a sign board. */
@@ -152,7 +140,8 @@ export function createTourBus(kit: Kit, sideText: string): Group {
   kit.mesh(root, new BoxGeometry(0.02, 1.4, w - 0.3), glass, -l / 2 - 0.005, 2.0, 0);
   // Door on the +z side, near the nose.
   kit.mesh(root, new BoxGeometry(1.0, 2.3, 0.03), glass, doorX, 1.6, w / 2 + 0.01);
-  const map = board(kit, sideText, 512, 72, '#1f8a8a');
+  const map = paintedCanvas(kit, AIRPORT_ART.tour, TOUR_CANVAS.width, TOUR_CANVAS.height,
+    paintTourBand(sideText));
   kit.mesh(root, new PlaneGeometry(4.2, 0.3), kit.material({ color: 0xffffff, map }),
     1.6, 1.05, w / 2 + 0.02);
   for (const x of [-l / 2 + 2.1, l / 2 - 2.4]) {
@@ -180,27 +169,60 @@ export function createEasel(kit: Kit): Group {
   return root;
 }
 
+/** The painted seat note (`b3-ar-seat-note`); the 3D note is a downscale of the inset's. */
+export const SEAT_NOTE_ART: Art2dKey = 'intro-seat-note';
+
+const NOTE_PX = ART2D[SEAT_NOTE_ART];
+
+/** The 3D seat note: metres at the painting's aspect, and its canvas pixels (a downscale). */
+export const SEAT_NOTE = {
+  widthM: 0.13,
+  depthM: (0.13 * NOTE_PX.height) / NOTE_PX.width,
+  widthPx: 120,
+  heightPx: Math.round((120 * NOTE_PX.height) / NOTE_PX.width),
+} as const;
+
+/**
+ * Paint the seat note: the painted paper (or plain paper with the code's green stain until it
+ * loads, or when it fails) and illegible handwriting strokes on top.
+ */
+export function paintSeatNote(g: CanvasRenderingContext2D, image: CanvasImageSource | null): void {
+  const { widthPx: w, heightPx: h } = SEAT_NOTE;
+  if (image) {
+    g.drawImage(image, 0, 0, w, h);
+  } else {
+    g.fillStyle = '#f4f0e6';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(40, 140, 70, 0.75)';
+    g.beginPath();
+    g.arc(w * 0.84, h * 0.86, w * 0.07, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.strokeStyle = '#2a2f36';
+  g.lineWidth = 2.5;
+  for (let row = 0; row < 5; row += 1) {
+    g.beginPath();
+    g.moveTo(w * 0.14, h * (0.2 + row * 0.12));
+    g.lineTo(w * (0.84 - row * 0.09), h * (0.2 + row * 0.12));
+    g.stroke();
+  }
+}
+
 /** The note on the scooter seat: a folded paper with a green ink stain. */
 export function createSeatNote(kit: Kit): Group {
   const root = new Group();
   root.name = 'arrival-seat-note';
-  const paper = kit.canvas(128, 96, (g) => {
-    g.fillStyle = '#f4f0e6';
-    g.fillRect(0, 0, 128, 96);
-    g.strokeStyle = '#3a3a3a';
-    g.lineWidth = 3;
-    for (let row = 0; row < 4; row += 1) {
-      g.beginPath();
-      g.moveTo(14, 22 + row * 16);
-      g.lineTo(14 + 90 - row * 14, 22 + row * 16);
-      g.stroke();
-    }
-    g.fillStyle = 'rgba(40, 140, 70, 0.75)';
-    g.beginPath();
-    g.arc(104, 74, 9, 0, Math.PI * 2);
-    g.fill();
-  });
-  const mesh = kit.mesh(root, new PlaneGeometry(0.15, 0.11).rotateX(-Math.PI / 2),
+  const note = SEAT_NOTE;
+  const paper = kit.canvas(note.widthPx, note.heightPx, (g) => paintSeatNote(g, null));
+  if (paper) {
+    void withArt2d(SEAT_NOTE_ART, (_url, image) => {
+      const g = (paper.image as HTMLCanvasElement).getContext('2d');
+      if (!g) return;
+      paintSeatNote(g, image);
+      paper.needsUpdate = true;
+    });
+  }
+  const mesh = kit.mesh(root, new PlaneGeometry(note.widthM, note.depthM).rotateX(-Math.PI / 2),
     kit.material({ color: 0xffffff, map: paper, roughness: 0.9, side: DoubleSide }));
   mesh.castShadow = false;
   return root;

@@ -3,6 +3,8 @@
  * the door spot on a facade and the spawn view. No three.js, no DOM; tested in node.
  */
 
+import type { GoalVerb } from '../ui/iconSlots';
+
 /** A point on the ground plane, local metres. */
 export interface GroundPoint {
   x: number;
@@ -49,6 +51,8 @@ export interface ObjectiveDef {
    */
   useM?: number;
   usePrompt?: string;
+  /** What the player does, shown as the icon before the goal line (ui/iconSlots.ts). */
+  verb?: GoalVerb;
   /** Story day of the objective ("sunday", "monday"): the wallet's day card counts by it. */
   day?: string;
   /** After a reload the player starts in front of the flat's door (a Sunday evening goal). */

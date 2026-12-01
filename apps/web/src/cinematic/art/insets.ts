@@ -14,6 +14,10 @@ import { loadStoneArt, stoneSvg } from './stone';
 /** Painted art of the insets below the asset base (art2d.ts); CSS and code draw until it loads. */
 export const INSET_ART = {
   brochure: 'intro-bank-brochure',
+  /** The pictogram panel of the safety card (left third of the card, its own aspect). */
+  safety: 'intro-safety-card',
+  /** The folded note from the scooter seat, green stain included (`b3-ar-seat-note`). */
+  seatNote: 'intro-seat-note',
 } as const satisfies Record<string, Art2dKey>;
 
 const INK = '#141414';
@@ -118,6 +122,15 @@ export function createSafetyCard(): HTMLElement {
   );
   el('ai-rule', root, lineText('cabin.s11.safety'));
   el('ai-seed', root, lineText('cabin.s11.seed'));
+  // The painted pictogram panel replaces the drawing at its own aspect (contained, never
+  // stretched); the rule and the joke words stay text beside it.
+  const art = root.querySelector<HTMLElement>('.ai-art');
+  void withArt2d(INSET_ART.safety, (url) => {
+    if (!art) return;
+    art.innerHTML = '';
+    art.style.background = `${cssUrl(url)} left center / contain no-repeat`;
+    root.classList.add('ai-safety-art');
+  });
   return root;
 }
 
@@ -190,6 +203,11 @@ export function createSeatNote(): HTMLElement {
     el('ai-hand', paper, lineText(key));
   }
   el('ai-stain', paper);
+  // The painted note (folds and its own green stain) replaces the CSS paper once it loads.
+  void withArt2d(INSET_ART.seatNote, (url) => {
+    paper.style.backgroundImage = cssUrl(url);
+    root.classList.add('ai-seatnote-art');
+  });
   return root;
 }
 

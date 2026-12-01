@@ -56,9 +56,11 @@ def stage(tmp_path: Path, data: bytes) -> Path:
 def test_repo_manifest_is_pinned_and_skips_the_returned_files() -> None:
     entries = art2d.load_art()
     assert art2d.validate_art(entries) == []
-    assert len(entries) == 35 + 84
+    assert len(entries) == 36 + 84 + 84
     orders = {entry["order"] for entry in entries}
-    assert not {"b1-start-gate", "b1-to-portrait"} & orders
+    assert "b1-to-portrait" not in orders
+    # The Ze sheet and A-pose are reference only; the parrot ships as an icon, not a picture.
+    assert not {"b3-ze", "b3-ic-parrot"} & orders
     assert all(entry["path"].startswith("art2d/") for entry in entries)
 
 
@@ -79,9 +81,48 @@ def test_batch_2_ships_the_redone_files_and_keeps_the_heavy_rows_light() -> None
     assert audience["bytes"] < 120_000
 
 
-def test_only_the_returned_backdrops_carry_a_detail_waiver() -> None:
-    waived = {e["order"] for e in art2d.load_art() if e.get("detail_waiver")}
-    assert waived == {"b1-loading", "b1-lockin-title", "b1-pp-backdrop"}
+def test_batch_1_redos_replace_their_files_and_stay_light() -> None:
+    entries = {entry["order"]: entry for entry in art2d.load_art() if entry["batch"] == 1}
+    full = ["b1-loading", "b1-lockin-title", "b1-pp-backdrop", "b1-start-gate"]
+    sources = {order: entries[order]["source"] for order in [*full, "b1-trolley"]}
+    assert sources == {
+        "b1-loading": "b1-loading/b1-loading-v2.png",
+        "b1-lockin-title": "b1-lockin-title/b1-lockin-title-v2.png",
+        "b1-pp-backdrop": "b1-pp-backdrop/b1-pp-backdrop-v2.png",
+        "b1-start-gate": "b1-start-gate/b1-start-gate-v3.png",
+        "b1-trolley": "b1-trolley/b1-trolley-v2.png",
+    }
+    # Native 1664x936 renders ship at their own size, never enlarged, at about 250 KB or less.
+    for order in full:
+        assert (entries[order]["width"], entries[order]["height"]) == (1664, 936)
+        assert entries[order]["bytes"] < 285_000
+    assert entries["b1-start-gate"]["path"] == "art2d/ui/start-gate.webp"
+
+
+def test_no_row_carries_a_detail_waiver() -> None:
+    assert [e["path"] for e in art2d.load_art() if e.get("detail_waiver")] == []
+
+
+def test_batch_3_ships_every_accepted_picture_at_its_ordered_size() -> None:
+    batch3 = [entry for entry in art2d.load_art() if entry["batch"] == 3]
+    assert len(batch3) == 84
+    assert len({entry["order"] for entry in batch3}) == 60
+    assert all("-v" not in entry["source"] for entry in batch3)
+    assert sum(entry["bytes"] for entry in batch3) < 2_000_000
+    roots = {entry["path"].split("/")[1] for entry in batch3}
+    assert roots == {
+        "airport",
+        "catch",
+        "howto",
+        "intro",
+        "mesh",
+        "minigames",
+        "office",
+        "rooms",
+        "talks",
+        "ui",
+        "world",
+    }
 
 
 def test_validate_rejects_bad_paths_sources_and_sums() -> None:

@@ -1,5 +1,5 @@
 {
-  "note": "Source of truth for the game's icons: scripts/build-icons.mjs turns it into src/ui/icons.data.ts, tools.assets.credits reads the libraries for credits.json.",
+  "note": "Source of truth for the game's icons: scripts/build-icons.mjs turns it into src/ui/icons.data.ts, tools.assets.credits reads the libraries for credits.json. Icons of lib \"own\" are the project's own drawings in the \"own\" folder.",
   "libraries": {
     "lucide": {
       "title": "Lucide",
@@ -26,6 +26,12 @@
       "integrity": "sha512-v4ARvrip4qBCImOE5rmPUylOEK4iiED9ZyKjcvzuezqMaiRASCHKcRIuvvxL/twvLpkfnEODCOJp5dM4eZilxQ==",
       "used_as": "Pictograms of the tech stack shelf and its cards"
     }
+  },
+  "own": {
+    "title": "SECsim own icons",
+    "folder": "icons/own",
+    "rules": "Lucide grid: viewBox 0 0 24 24, strokes only in currentColor, width 2, round caps and joins",
+    "used_as": "Icons no library has, drawn for the game (orders b3-ic-*)"
   },
   "icons": {
     "goal": { "lib": "lucide", "src": "navigation-2" },
@@ -57,7 +63,66 @@
     "up": { "lib": "lucide", "src": "chevron-up" },
     "down": { "lib": "lucide", "src": "chevron-down" },
     "tech-meshtastic": { "lib": "phosphor", "src": "cell-tower-duotone" },
-    "tech-node": { "lib": "phosphor", "src": "hard-drives-duotone" }
+    "tech-node": { "lib": "phosphor", "src": "hard-drives-duotone" },
+    "phone": { "lib": "lucide", "src": "smartphone" },
+    "key": { "lib": "lucide", "src": "key-round" },
+    "dinner": { "lib": "lucide", "src": "utensils" },
+    "sleep": { "lib": "lucide", "src": "bed" },
+    "lido": { "lib": "lucide", "src": "waves-ladder" },
+    "cowork": { "lib": "lucide", "src": "laptop" },
+    "ping-pong": { "lib": "phosphor", "src": "ping-pong-duotone" },
+    "pitch": { "lib": "lucide", "src": "presentation" },
+    "lock-in": { "lib": "lucide", "src": "lock-keyhole" },
+    "free-time": { "lib": "lucide", "src": "tree-palm" },
+    "turn-left": { "lib": "lucide", "src": "corner-up-left" },
+    "turn-right": { "lib": "lucide", "src": "corner-up-right" },
+    "u-turn": {
+      "lib": "lucide",
+      "src": "undo-2",
+      "compose": [
+        {
+          "src": "undo-2",
+          "transform": "rotate(-90 12 12)"
+        }
+      ]
+    },
+    "straight": { "lib": "lucide", "src": "arrow-up" },
+    "arrive": { "lib": "lucide", "src": "flag" },
+    "drag": { "lib": "lucide", "src": "move" },
+    "click": { "lib": "lucide", "src": "mouse-left" },
+    "taxi": { "lib": "lucide", "src": "car-taxi-front" },
+    "euro": { "lib": "lucide", "src": "credit-card" },
+    "sats": { "lib": "lucide", "src": "bitcoin" },
+    "radio-on": { "lib": "lucide", "src": "radio" },
+    "radio-muted": { "lib": "lucide", "src": "radio-off" },
+    "ship-wheel": { "lib": "lucide", "src": "ship-wheel" },
+    "check": { "lib": "lucide", "src": "check" },
+    "music": { "lib": "lucide", "src": "music" },
+    "volume": { "lib": "lucide", "src": "volume-1" },
+    "flx-muted": { "lib": "lucide", "src": "message-circle-off" },
+    "route": { "lib": "lucide", "src": "route" },
+    "howto": { "lib": "lucide", "src": "book-open" },
+    "howto-again": { "lib": "lucide", "src": "list-restart" },
+    "new-game": { "lib": "lucide", "src": "rotate-ccw" },
+    "apps": { "lib": "lucide", "src": "layout-grid" },
+    "intro": { "lib": "lucide", "src": "clapperboard" },
+    "levada": { "lib": "lucide", "src": "dam" },
+    "coffee": { "lib": "lucide", "src": "coffee" },
+    "decline": { "lib": "lucide", "src": "calendar-x" },
+    "seal": { "lib": "lucide", "src": "stamp" },
+    "first-light": { "lib": "lucide", "src": "radio-tower" },
+    "bench": { "lib": "lucide", "src": "circuit-board" },
+    "look": { "lib": "lucide", "src": "eye" },
+    "home": { "lib": "lucide", "src": "door-closed" },
+    "hill": { "lib": "lucide", "src": "mountain" },
+    "roof": { "lib": "lucide", "src": "house" },
+    "far": { "lib": "lucide", "src": "move-horizontal" },
+    "low": { "lib": "lucide", "src": "arrow-down-to-line" },
+    "flip": { "lib": "lucide", "src": "rotate-cw" },
+    "note": { "lib": "lucide", "src": "circle-dot" },
+    "you": { "lib": "lucide", "src": "locate-fixed" },
+    "compass": { "lib": "phosphor", "src": "compass-rose-duotone" },
+    "parrot": { "lib": "own", "src": "parrot" }
   },
   "favicon": { "lib": "lucide", "src": "sailboat" }
 }

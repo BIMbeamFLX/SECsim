@@ -19,6 +19,7 @@ import { howtoBody, howtoNeeded, openHowtoCard, readHowto, writeHowto } from './
 import { HOWTO, HOWTO_IDS, HOWTO_UI, type HowtoId } from './howto.data';
 import { resetHowto, setHowtoOn } from './howto-state';
 import { icon, type IconName } from './icons';
+import { MENU_ROW_ICONS } from './iconSlots';
 import { phoneAppIcon, type PhoneAppId } from './phoneAppIcons';
 import { KEY_ICONS, keyCaps } from './keycaps';
 
@@ -263,7 +264,7 @@ function gamesPage(
     () => !readHowto().off,
     (on) => writeHowto(setHowtoOn(readHowto(), on)),
   );
-  page.append(settingRow('spark', HOWTO_UI.cardsRow, HOWTO_UI.cardsNote, cards.control));
+  page.append(settingRow(MENU_ROW_ICONS.howtoCards, HOWTO_UI.cardsRow, HOWTO_UI.cardsNote, cards.control));
   const resetNote = el('div', 'menu-row-note', HOWTO_UI.resetNote);
   const reset = button(HOWTO_UI.reset);
   reset.addEventListener('click', () => {
@@ -271,7 +272,7 @@ function gamesPage(
     resetNote.textContent = HOWTO_UI.resetDone;
     cards.refresh();
   });
-  const row = settingRow('resume', HOWTO_UI.resetRow, '', reset);
+  const row = settingRow(MENU_ROW_ICONS.showCardsAgain, HOWTO_UI.resetRow, '', reset);
   row.querySelector('.menu-row-note')?.replaceWith(resetNote);
   page.append(row);
   return {
@@ -425,7 +426,7 @@ function settingsPage(
     refreshers.push(sound.refresh);
     page.append(
       settingRow(
-        'sound-on',
+        MENU_ROW_ICONS.soundEffects,
         'Sound effects',
         'The tock of the table tennis ball.',
         sound.control,
@@ -441,7 +442,7 @@ function settingsPage(
     refreshers.push(toggle.refresh);
     page.append(
       settingRow(
-        'sound-on',
+        MENU_ROW_ICONS.music,
         'Music',
         'The theme, WEBFIVEFOURTHREETWOONE by Zazawowow: under this menu and on the scooter ' +
           'radio. On foot the island plays its own sound.',
@@ -454,7 +455,7 @@ function settingsPage(
     );
     refreshers.push(slider.refresh);
     page.append(
-      settingRow('sound-on', 'Music volume', 'Sound effects keep their own level.', slider.control),
+      settingRow(MENU_ROW_ICONS.musicVolume, 'Music volume', 'Sound effects keep their own level.', slider.control),
     );
   }
   const { flxMuted, setFlxMuted } = settings;
@@ -462,7 +463,7 @@ function settingsPage(
     // On means "FLX, no." is said: he is muted.
     const flx = onOff(flxMuted, setFlxMuted);
     refreshers.push(flx.refresh);
-    page.append(settingRow('sound-off', FLX.mute.label, FLX.mute.hint, flx.control));
+    page.append(settingRow(MENU_ROW_ICONS.flxMuted, FLX.mute.label, FLX.mute.hint, flx.control));
   }
   const { routeLine, setRouteLine } = settings;
   if (routeLine && setRouteLine) {
@@ -470,7 +471,7 @@ function settingsPage(
     refreshers.push(route.refresh);
     page.append(
       settingRow(
-        'goal',
+        MENU_ROW_ICONS.routeLine,
         'Route line',
         'Arrows on the road ahead towards the goal. The floating arrow stays.',
         route.control,
@@ -588,7 +589,7 @@ export function createMenu(container: HTMLElement, options: MenuOptions): Menu {
   });
 
   const foot = el('div', 'menu-foot');
-  const home = button('Apps', 'ui-button', 'stack');
+  const home = button('Apps', 'ui-button', MENU_ROW_ICONS.apps);
   home.addEventListener('click', () => dispatch({ type: 'show', tab: 'home' }));
   const resume = button(`Put away (${UI_KEYS.menuLabel})`, 'ui-button is-primary', 'resume');
   resume.addEventListener('click', () => dispatch({ type: 'close' }));

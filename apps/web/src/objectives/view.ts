@@ -1,7 +1,8 @@
 /** Screen side of the story: subtitles with the speaker's name and short item toasts. */
 import { icon } from '../ui/icons';
+import { TOAST_ICONS } from '../ui/iconSlots';
 import { hudSlot } from '../ui/slots';
-import type { StoryUi } from './director';
+import type { StoryUi, ToastKind } from './director';
 
 /** The compact switch of the HUD the story drives. */
 export interface CompactHud {
@@ -48,8 +49,8 @@ export function createStoryView(container: HTMLElement, hud: CompactHud): StoryV
       subtitle.hidden = false;
       subtitleS = seconds;
     },
-    toast(heading: string, detail: string, seconds: number): void {
-      title.replaceChildren(icon('spark', { lead: true }), heading);
+    toast(heading: string, detail: string, seconds: number, kind?: ToastKind): void {
+      title.replaceChildren(icon(kind ? TOAST_ICONS[kind] : 'spark', { lead: true }), heading);
       note.textContent = detail;
       toast.hidden = false;
       toastS = seconds;

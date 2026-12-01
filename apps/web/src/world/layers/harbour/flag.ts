@@ -5,15 +5,16 @@
  */
 import {
   BufferGeometry,
-  CanvasTexture,
+  type CanvasTexture,
   DoubleSide,
   Float32BufferAttribute,
   type IUniform,
   Mesh,
   MeshStandardMaterial,
-  SRGBColorSpace,
 } from 'three';
+import { type Art2dKey } from '../../../art2d';
 import { extendMaterial, insertAfter, replaceChunk } from '../../../render/shader';
+import { paintedTexture } from '../../painted';
 import { drawSovengLogo } from '../../soveng-logo';
 
 /** Size of the flag, metres. */
@@ -59,21 +60,29 @@ export function buildFlagGeometry(
   return geometry;
 }
 
+/** The black sailcloth of Zarco's Drift (art2d.ts, ORDERS-b3.md A1): weave, salt, frayed fly. */
+export const FLAG_CLOTH_ART: Art2dKey = 'world-flag-cloth';
+
+/** Canvas of the flag, pixels: the 8:5 of the cloth picture, at half its size. */
+export const FLAG_CANVAS = { width: 512, height: 320 } as const;
+
+/**
+ * Paint the flag: the painted cloth (or plain black until it loads, or when it fails), then
+ * the cohort's logo in Bitcoin orange in the empty centre.
+ */
+export function paintFlag(g: CanvasRenderingContext2D, image: CanvasImageSource | null): void {
+  const { width, height } = FLAG_CANVAS;
+  if (image) g.drawImage(image, 0, 0, width, height);
+  else {
+    g.fillStyle = '#0c0c0e';
+    g.fillRect(0, 0, width, height);
+  }
+  drawSovengLogo(g, width / 2, height / 2, 264, '#f7931a');
+}
+
 /** Black flag with the cohort's logo in orange; null where no canvas is available. */
 export function drawFlagTexture(): CanvasTexture | null {
-  if (typeof document === 'undefined') return null;
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 320;
-  const context = canvas.getContext('2d');
-  if (!context) return null;
-  context.fillStyle = '#0c0c0e';
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  drawSovengLogo(context, canvas.width / 2, canvas.height / 2, 264, '#f7931a');
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 4;
-  return texture;
+  return paintedTexture(FLAG_CLOTH_ART, FLAG_CANVAS.width, FLAG_CANVAS.height, paintFlag);
 }
 
 const FLAG_VERTEX_PARS = /* glsl */ `

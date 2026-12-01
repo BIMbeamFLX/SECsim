@@ -23,7 +23,8 @@ import {
   type MenuTab,
   STATS_KEY,
 } from './menu';
-import { icon } from './icons';
+import { icon, type IconName } from './icons';
+import { type GoalVerb, MENU_BUTTON_ICON, TURN_ICONS, VERB_ICONS } from './iconSlots';
 import type { HudSlot } from './slots';
 
 /** A point on the ground, local metres. */
@@ -57,6 +58,8 @@ export interface HudState {
     next?: string | null;
     nextKind?: string | null;
     aim?: GroundPoint | null;
+    /** What the player does there: the icon before the goal line. */
+    verb?: GoalVerb;
   } | null;
   /** Horizontal view direction of the camera (unit vector); turns the compass needle. */
   heading?: GroundPoint | null;
@@ -158,14 +161,16 @@ export interface GoalChip {
   /** Next manoeuvre of the route, e.g. "Left in 80 m", and its kind; null without a route. */
   next: string | null;
   nextKind: string | null;
+  /** Icon before the goal line, from the objective's verb; null for none (a nearby place). */
+  verbIcon: IconName | null;
 }
 
-/** Icon of a manoeuvre kind in the goal chip. */
-export function manoeuvreIcon(kind: string | null): 'left' | 'right' | 'found' | 'up' | 'down' {
-  if (kind === null) return 'up';
-  if (kind === 'arrive') return 'found';
-  if (kind === 'u-turn') return 'down';
-  return kind.endsWith('left') ? 'left' : 'right';
+/** Icon of a manoeuvre kind in the goal chip: a turn arrow, the U-turn, straight on or arrive. */
+export function manoeuvreIcon(kind: string | null): IconName {
+  if (kind === null) return TURN_ICONS.straight;
+  if (kind === 'arrive') return TURN_ICONS.arrive;
+  if (kind === 'u-turn') return TURN_ICONS.uTurn;
+  return kind.endsWith('left') ? TURN_ICONS.left : TURN_ICONS.right;
 }
 
 /** The goal chip: the active objective, otherwise the nearest place; null without either. */
@@ -185,6 +190,7 @@ export function goalChip(
       target: objective.aim ?? target,
       next: objective.next ?? null,
       nextKind: objective.next ? (objective.nextKind ?? null) : null,
+      verbIcon: objective.verb ? VERB_ICONS[objective.verb] : null,
     };
   }
   if (!nearest) return null;
@@ -195,6 +201,7 @@ export function goalChip(
     target: { x: nearest.location.x, z: nearest.location.z },
     next: null,
     nextKind: null,
+    verbIcon: null,
   };
 }
 
@@ -259,6 +266,10 @@ export function createHud(
   const goalBody = el('div', '', goal);
   const goalLabel = el('div', 'hud-goal-label', goalBody);
   const goalLine = el('div', 'hud-goal-text', goalBody);
+  // The verb icon spot before the goal line; empty for a goal without a verb.
+  const goalVerb = el('span', 'hud-goal-verb', goalLine);
+  goalVerb.hidden = true;
+  let shownVerb: IconName | null = null;
   const goalText = el('span', '', goalLine);
   const goalDistance = el('span', 'hud-goal-distance', goalLine);
   // The next manoeuvre of the route: "Left in 80 m" with a turn icon.
@@ -278,7 +289,7 @@ export function createHud(
   menuButton.type = 'button';
   menuButton.title = `SicherPhone (${UI_KEYS.menuLabel})`;
   menuButton.setAttribute('aria-label', 'Open phone');
-  menuButton.append(icon('menu', { size: 'l' }));
+  menuButton.append(icon(MENU_BUTTON_ICON, { size: 'l' }));
   const hints = el('div', 'hud-panel hud-hints', topRight);
 
   const prompt = el('div', 'hud-panel hud-prompt', bottom);
@@ -412,6 +423,11 @@ export function createHud(
       if (chip) {
         updateText(goalLabel, chip.label);
         updateText(goalText, chip.text);
+        if (chip.verbIcon !== shownVerb) {
+          shownVerb = chip.verbIcon;
+          goalVerb.replaceChildren(...(shownVerb ? [icon(shownVerb, { size: 's', lead: true })] : []));
+          goalVerb.hidden = shownVerb === null;
+        }
         updateText(goalDistance, chip.distance ?? '');
         goalNext.hidden = chip.next === null;
         if (chip.next !== null) {

@@ -37,6 +37,9 @@ The Wednesday benches use the six original 600 full-body illustrations. A named 
 uses their own foot-anchored illustration while its model loads, and keeps it if the model
 request fails. The art is bundled in `apps/web/src/npc/cutouts/`. For a new speaking role,
 register the identity, its body and its matching illustration together.
+`tools/assets/concept_cutouts.py` cuts such an illustration from an approved A-pose concept on
+white (`assets-incoming/2d`, batch 1c style): Zé Espetada, the barbecue chef, as `ze.webp`
+from `b3-ze-apose-v2.png` (approved by Felix on 2026-12-01). His sheet is reference only.
 
 Keep dialogue and approval markers in their original story files. Give fictional portrayals
 their own recurring design when a real likeness is pending. The simulated photo receipts and

@@ -1,6 +1,7 @@
 import { hasHomePlanter } from './models';
 import { readStored, writeStored } from '../collectibles/store';
 import { NOTICES, checkNotice, createCourier } from './courier';
+import { paintNoticeCard, paintRudiNote, stampRudiNote } from './papers';
 
 const courier = createCourier();
 const rudi = 'They took a slice. Not a fee. A habit. Hold what you hold.';
@@ -36,14 +37,17 @@ export function inspectEncounter(host: HTMLElement, id: string, station: number,
       const card = paper(['Monday · Gigi', 'New notice · Gigi', 'Replacement · Gigi'][i], note.text);
       action('Compare name and picture', () => say('Both match Gigi. At 06:00 the cat is your only opponent.'), card);
       action('Check Gigi’s seal', () => say(checkNotice(note)), card);
+      paintNoticeCard(card, note.signer);
     });
   } else if (id === 'friday-bedroom' && station === 1) {
     [false, true].forEach((authentic, i) => {
       const card = paper('Rudi · message ' + (i + 1), rudi);
       action('Inspect seal', () => {
         card.dataset.seal = authentic ? 'valid' : 'invalid';
+        stampRudiNote(card, authentic);
         say(authentic ? 'Orange seal. Signed by Rudi.' : 'Grey seal. The key differs from Rudi’s.');
       }, card);
+      paintRudiNote(card);
     });
   } else if (id === 'courier-hatch' && station === 0) {
     const offer = paper('Fresh account? Free.', 'Same name. Same picture. Zero followers.');

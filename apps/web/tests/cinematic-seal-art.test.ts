@@ -44,9 +44,10 @@ describe('SEAL! art from the asset base', () => {
     expect(art2dUrl(SEAL_ART.trolley, '/')).toBe('/assets/art2d/intro/trolley.webp');
   });
 
-  it('grades the bank trolley grey: no orange on a bank item', () => {
+  it('keeps the bank trolley grey: no orange on a bank item', () => {
+    // The lone trolley is painted grey (b1-trolley-v2), so only the aisle cut needs a grade.
     const rule = /\.sl-trolley-art \{([^}]*)\}/.exec(css)?.[1] ?? '';
-    expect(rule).toContain('filter: grayscale(1)');
+    expect(rule).not.toContain('filter');
     expect(rule).toContain('background: center / cover no-repeat;');
     // The trolley hugs the panel's right edge; its tag must end with it, not past the panel.
     const tag = /\.sl-bank-tag \{([^}]*)\}/.exec(css)?.[1] ?? '';
@@ -125,7 +126,7 @@ describe('SEAL! art from the asset base', () => {
     expect(sizeY).toBeCloseTo((100 / height) * 100, 1);
     expect(posX).toBeCloseTo((left / (100 - width)) * 100, 1);
     expect(posY).toBeCloseTo((top / (100 - height)) * 100, 1);
-    // The grey grade comes from the shared trolley rule.
-    expect(rule('.sl-trolley-art')).toContain('filter: grayscale(1)');
+    // The cut of the painted aisle is graded grey; the bank's snacks show no warm colour.
+    expect(cut).toContain('filter: grayscale(1)');
   });
 });

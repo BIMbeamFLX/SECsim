@@ -2,7 +2,7 @@ import { Builder, blue, brass, clay, dark, ink, metal, oak, pale } from './kit';
 import type { Prop } from './rooms';
 
 /** Draw the silhouette, working surface and contact points for one interactive station. */
-export function furnish(b: Builder, prop: Prop, active: boolean) {
+export function furnish(b: Builder, prop: Prop, active: boolean, painted = false) {
   switch (prop) {
     case 'dinner': case 'kitchen':
       b.table(); b.tube(0, 1.07, -.08, .55, .35, blue); b.tube(0, 1.26, -.08, .59, .06, metal);
@@ -30,7 +30,8 @@ export function furnish(b: Builder, prop: Prop, active: boolean) {
     case 'signed-board':
       b.box(0, 1.44, -.20, 1.76, 1.32, .13, oak);
       b.box(0, 1.44, -.12, 1.62, 1.18, .05, 0xae865b);
-      for (const x of [-.52, 0, .52]) {
+      // Painted notice sheets (papers.ts) replace the plain papers, photos, lines and pins.
+      if (!painted) for (const x of [-.52, 0, .52]) {
         b.box(x, 1.47, -.078, .44, .84, .027, pale);
         b.part('ball', x, 1.69, -.05, .135, .135, .022, 0x50923f);
         for (const y of [1.48, 1.38, 1.28]) b.box(x, y, -.04, .32, .025, .015, ink);

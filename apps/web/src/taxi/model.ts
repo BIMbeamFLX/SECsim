@@ -11,7 +11,7 @@ import {
   CanvasTexture,
   Color,
   CylinderGeometry,
-  DoubleSide,
+  FrontSide,
   Float32BufferAttribute,
   Group,
   InstancedMesh,
@@ -19,10 +19,11 @@ import {
   Mesh,
   MeshStandardMaterial,
   PlaneGeometry,
-  SRGBColorSpace,
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { type Art2dKey } from '../art2d';
+import { paintedTexture } from '../world/painted';
 import { TAXI_COLORS, TAXI_UI } from './data';
 
 /** Size of the taxi, metres. */
@@ -204,30 +205,47 @@ export function createRideTaxi(geometry: BufferGeometry, material: MeshStandardM
   return mesh;
 }
 
-/** Canvas of the sign's board: black "TAXI" on yellow; null without a DOM (tests). */
-function signTexture(): CanvasTexture | null {
-  if (typeof document === 'undefined') return null;
-  const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 64;
-  const g = canvas.getContext('2d');
-  if (!g) return null;
-  g.fillStyle = '#f2c418';
-  g.fillRect(0, 0, 128, 64);
-  g.strokeStyle = '#1f57b8';
-  g.lineWidth = 6;
-  g.strokeRect(3, 3, 122, 58);
+/** The enamel rank plate (art2d.ts, ORDERS-b3.md A1): yellow, a blue band, a car at the left. */
+export const TAXI_RANK_ART: Art2dKey = 'world-taxi-rank';
+
+/** Canvas of the rank board, pixels: the 2:1 of the 0.8 x 0.4 m board. */
+export const TAXI_RANK_CANVAS = { width: 256, height: 128 } as const;
+
+/**
+ * Paint the rank board: the enamel plate with "TAXI" in the field right of its car, or, until
+ * it loads and when it fails, black "TAXI" on yellow in a blue frame.
+ */
+export function paintRankSign(g: CanvasRenderingContext2D, image: CanvasImageSource | null): void {
+  const { width: w, height: h } = TAXI_RANK_CANVAS;
   g.fillStyle = '#101316';
-  g.font = 'bold 40px system-ui, sans-serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText(TAXI_UI.sign, 64, 35);
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  return texture;
+  if (image) {
+    g.drawImage(image, 0, 0, w, h);
+    g.font = `bold ${Math.round(h * 0.56)}px system-ui, sans-serif`;
+    g.fillText(TAXI_UI.sign, w * 0.62, h * 0.46, w * 0.66);
+    return;
+  }
+  g.fillStyle = '#f2c418';
+  g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#1f57b8';
+  g.lineWidth = h * 0.094;
+  g.strokeRect(h * 0.047, h * 0.047, w - h * 0.094, h - h * 0.094);
+  g.fillStyle = '#101316';
+  g.font = `bold ${Math.round(h * 0.625)}px system-ui, sans-serif`;
+  g.fillText(TAXI_UI.sign, w / 2, h * 0.547);
 }
 
-/** Rank signs: a grey pole with a yellow board at each spot, facing yaw. */
+/** Canvas of the sign's board; null without a DOM (tests). */
+function signTexture(): CanvasTexture | null {
+  return paintedTexture(TAXI_RANK_ART, TAXI_RANK_CANVAS.width, TAXI_RANK_CANVAS.height,
+    paintRankSign);
+}
+
+/**
+ * Rank signs: a grey pole with a yellow board at each spot, facing yaw. The board is two
+ * front-side planes back to back, so the plate reads the right way round from both sides.
+ */
 export function createRankSigns(
   spots: readonly { x: number; y: number; z: number; yaw: number }[],
 ): { object: Group; dispose(): void } {
@@ -241,15 +259,18 @@ export function createRankSigns(
     color: texture ? 0xffffff : TAXI_COLORS.body,
     map: texture,
     roughness: 0.7,
-    side: DoubleSide,
+    side: FrontSide,
   });
   for (const spot of spots) {
     const pole = new Mesh(poleGeometry, poleMaterial);
     pole.position.set(spot.x, spot.y + 1.2, spot.z);
-    const board = new Mesh(boardGeometry, boardMaterial);
-    board.position.set(spot.x, spot.y + 2.2, spot.z);
-    board.rotation.y = spot.yaw;
-    object.add(pole, board);
+    object.add(pole);
+    for (const turn of [0, Math.PI]) {
+      const board = new Mesh(boardGeometry, boardMaterial);
+      board.position.set(spot.x, spot.y + 2.2, spot.z);
+      board.rotation.y = spot.yaw + turn;
+      object.add(board);
+    }
   }
   return {
     object,

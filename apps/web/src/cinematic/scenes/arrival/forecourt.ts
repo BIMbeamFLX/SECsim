@@ -20,6 +20,15 @@ import {
 import { getTextureSet } from '../../../render/textures';
 import type { Rng } from '../../../util/random';
 import { lineText } from '../../script/text';
+import {
+  AIRPORT_ART,
+  artSize,
+  paintArrivals,
+  paintBankAd,
+  paintBelt,
+  paintedCanvas,
+  paintWelcome,
+} from './airport-art';
 import type { Kit } from './kit';
 import { mergeStaticMeshes } from './merge';
 import { createPalm } from './props';
@@ -188,34 +197,15 @@ export function createForecourt(kit: Kit, rng: Rng): ForecourtSet {
     kit.mesh(root, new CylinderGeometry(0.14, 0.14, canopyY, 12), plaster, x, canopyY / 2,
       canopyFront - 0.6);
   }
-  const sign = kit.canvas(1024, 192, (ctx) => {
-    ctx.fillStyle = '#23272d';
-    ctx.fillRect(0, 0, 1024, 192);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '600 104px system-ui, sans-serif';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(lineText('arrival.s20.sign.arrivals'), 250, 100);
-    ctx.save();
-    ctx.translate(130, 96);
-    ctx.rotate(0.45);
-    ctx.beginPath();
-    ctx.moveTo(-62, 0);
-    ctx.lineTo(56, 0);
-    ctx.lineTo(70, 8);
-    ctx.lineTo(56, 16);
-    ctx.lineTo(-62, 12);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillRect(-10, -48, 22, 60);
-    ctx.fillRect(-10, 12, 22, 58);
-    ctx.fillRect(-60, -18, 12, 34);
-    ctx.restore();
-    ctx.fillRect(40, 168, 180, 8);
-  });
+  const arrivalsPx = artSize(AIRPORT_ART.arrivals);
+  const sign = paintedCanvas(kit, AIRPORT_ART.arrivals, arrivalsPx.width, arrivalsPx.height,
+    paintArrivals(lineText('arrival.s20.sign.arrivals')));
   if (sign) {
     const signMaterial = kit.material({ map: sign, roughness: 0.6, emissive: 0xffffff,
       emissiveMap: sign, emissiveIntensity: 0.25 });
-    kit.mesh(root, new PlaneGeometry(4.6, 0.86), signMaterial, 0, canopyY + 0.68,
+    // 4.6 m wide at the picture's aspect (about 0.86 m high).
+    const signH = (4.6 * arrivalsPx.height) / arrivalsPx.width;
+    kit.mesh(root, new PlaneGeometry(4.6, signH), signMaterial, 0, canopyY + 0.68,
       canopyFront + 0.01).castShadow = false;
     kit.mesh(root, new BoxGeometry(4.8, 1.0, 0.12), frame, 0, canopyY + 0.68, canopyFront - 0.06);
   }
@@ -350,59 +340,18 @@ export function createForecourt(kit: Kit, rng: Rng): ForecourtSet {
     kit.mesh(root, new BoxGeometry(0.02, jointH, 0.025), joint, endX, 1.2 + jointH / 2, z)
       .castShadow = false;
   }
-  const welcome = kit.canvas(1024, 512, (ctx) => {
-    const sky = ctx.createLinearGradient(0, 0, 0, 512);
-    sky.addColorStop(0, '#5e9fd6');
-    sky.addColorStop(0.55, '#bfe0f2');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, 1024, 512);
-    // Mountains behind the bay, the sea, a white town on the slope.
-    ctx.fillStyle = '#2f6b3f';
-    ctx.beginPath();
-    ctx.moveTo(0, 330);
-    for (let x = 0; x <= 1024; x += 64) ctx.lineTo(x, 210 + 70 * Math.sin(x / 150) + (x % 128));
-    ctx.lineTo(1024, 512);
-    ctx.lineTo(0, 512);
-    ctx.fill();
-    ctx.fillStyle = '#1f5f8f';
-    ctx.fillRect(0, 390, 1024, 122);
-    ctx.fillStyle = '#f4efe4';
-    for (let i = 0; i < 70; i += 1) {
-      ctx.fillRect(80 + ((i * 131) % 860), 300 + ((i * 47) % 80), 10, 7);
-    }
-    ctx.fillStyle = 'rgba(20,24,28,0.55)';
-    ctx.fillRect(0, 0, 1024, 120);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '700 76px system-ui, sans-serif';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(lineText('arrival.s20.sign.welcome'), 48, 62);
-  });
+  const welcomePx = artSize(AIRPORT_ART.welcome);
+  const welcome = paintedCanvas(kit, AIRPORT_ART.welcome, welcomePx.width, welcomePx.height,
+    paintWelcome(lineText('arrival.s20.sign.welcome')));
   if (welcome) {
     const material = kit.track(new MeshBasicMaterial({ map: welcome }));
     kit.mesh(root, new PlaneGeometry(6, 3).rotateY(-Math.PI / 2), material, endX - 0.05, 3.1,
       F.belt.z + 1.5).castShadow = false;
     kit.mesh(root, new BoxGeometry(0.06, 3.2, 6.2), frame, endX - 0.01, 3.1, F.belt.z + 1.5);
   }
-  const bankAd = kit.canvas(512, 768, (ctx) => {
-    ctx.fillStyle = '#d9d6cf';
-    ctx.fillRect(0, 0, 512, 768);
-    // A grey bowler and an hourglass: the bank's signs since chapter 1.
-    ctx.fillStyle = '#4a4c50';
-    ctx.beginPath();
-    ctx.ellipse(256, 300, 150, 26, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(256, 250, 96, 92, 0, Math.PI, 0);
-    ctx.fill();
-    ctx.fillStyle = '#f7931a';
-    ctx.fillRect(160, 270, 192, 14);
-    ctx.fillStyle = '#26282b';
-    ctx.font = '700 44px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(lineText('arrival.s20.sign.bank'), 256, 470, 480);
-    ctx.font = '400 34px system-ui, sans-serif';
-    ctx.fillText(lineText('arrival.s20.sign.bankline'), 256, 540, 480);
-  });
+  const bankPx = artSize(AIRPORT_ART.bank);
+  const bankAd = paintedCanvas(kit, AIRPORT_ART.bank, bankPx.width, bankPx.height,
+    paintBankAd(lineText('arrival.s20.sign.bank'), lineText('arrival.s20.sign.bankline')));
   if (bankAd) {
     const material = kit.track(new MeshBasicMaterial({ map: bankAd }));
     kit.mesh(root, new PlaneGeometry(1.6, 2.4).rotateY(-Math.PI / 2), material, endX - 0.07, 2.6,
@@ -428,17 +377,9 @@ export function createForecourt(kit: Kit, rng: Rng): ForecourtSet {
     kit.mesh(trolley, new CylinderGeometry(0.02, 0.02, 0.6, 8).rotateZ(Math.PI / 2), kick, 0,
       1.22, -0.52);
   }
-  const beltSign = kit.canvas(512, 160, (ctx) => {
-    ctx.fillStyle = '#23272d';
-    ctx.fillRect(0, 0, 512, 160);
-    ctx.fillStyle = '#f7c948';
-    ctx.font = '700 92px system-ui, sans-serif';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('3', 40, 84);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '500 52px system-ui, sans-serif';
-    ctx.fillText(lineText('arrival.s20.sign.belt'), 140, 84);
-  });
+  const beltPx = artSize(AIRPORT_ART.belt);
+  const beltSign = paintedCanvas(kit, AIRPORT_ART.belt, beltPx.width, beltPx.height,
+    paintBelt('3', lineText('arrival.s20.sign.belt')));
   if (beltSign) {
     const material = kit.track(new MeshBasicMaterial({ map: beltSign, side: DoubleSide }));
     kit.mesh(root, new PlaneGeometry(1.6, 0.5), material, belt.x, 3.2, belt.z).castShadow = false;

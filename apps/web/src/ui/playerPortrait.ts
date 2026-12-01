@@ -1,6 +1,8 @@
 import { type Art2dKey, withArt2d } from '../art2d';
 import { readStored, safeStorage, writeStored, type StorageLike } from '../collectibles/store';
 import { SIX_HUNDRED_AVATARS, sixHundredPortrait } from '../npc/participantPortraits';
+import { icon } from './icons';
+import { CHECK_ICON } from './iconSlots';
 
 export const PLAYER_PORTRAIT_KEY = 'secsim.player.portrait.v1';
 
@@ -84,7 +86,8 @@ export function createPlayerPortrait(open: () => void) {
       art.src = url; art.alt = ''; art.loading = 'lazy'; art.decoding = 'async';
       art.width = art.height = 72;
       const tick = document.createElement('span');
-      tick.className = 'portrait-check'; tick.textContent = '✓'; tick.setAttribute('aria-hidden', 'true');
+      tick.className = 'portrait-check'; tick.append(icon(CHECK_ICON, { size: 's' }));
+      tick.setAttribute('aria-hidden', 'true');
       radio.onchange = () => { if (radio.checked) { preference.choose(id); refresh(); } };
       tile.append(radio, art, tick); grid.append(tile);
     }

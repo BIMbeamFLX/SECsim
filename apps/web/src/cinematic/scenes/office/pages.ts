@@ -5,6 +5,7 @@
  * calendar of mg1 is the DECLINE! minigame (minigames/decline-view.ts).
  */
 import './pages.css';
+import { ART2D, type Art2dKey, withArt2d } from '../../../art2d';
 import { SENDER_SEED, sealGlyph, sealSvg } from '../../engine/glyph';
 import { cuesAt } from '../../engine/timeline';
 import type { TimedShot } from '../../engine/types';
@@ -56,6 +57,65 @@ const FIELD_ART = {
     'stroke-width="2"/>',
 } as const;
 
+/** The painted field-guide objects (ORDERS-b3.md `b3-fg-objects`), in the order of the cells. */
+export const FIELD_GUIDE_ART = [
+  'intro-fieldguide-calendar',
+  'intro-fieldguide-pizza',
+  'intro-fieldguide-postcard',
+  'intro-fieldguide-switch',
+] as const satisfies readonly Art2dKey[];
+
+/** The painted hands of the lift strip (`b3-fg-hands`): no card, the code's card flips between. */
+export const FIELD_GUIDE_HANDS: Art2dKey = 'intro-fieldguide-hands';
+
+/** viewBox of the lift strip's hands, the card's rect in it and the picture's empty card zone. */
+export const HANDS_VIEW = { width: 200, height: 60 } as const;
+export const HANDS_CARD = { x: 62, y: 8, width: 76, height: 46 } as const;
+/** The zone of `b3-fg-hands` (640x192) that stays empty for the card: x, y, width, height. */
+export const HANDS_CARD_ZONE_PX = [198, 26, 244, 147] as const;
+
+/** The blank label plate of the painted switch (400x400 picture px): x, y, width, height. */
+export const SWITCH_PLATE_PX = [128, 271, 142, 40] as const;
+
+/**
+ * Where the switch's plate word sits in the 100x100 viewBox of a cell: on the code drawing's
+ * plate, or centred on the painted plate once the picture is in.
+ */
+export function switchLabel(painted: boolean): { x: number; y: number; size: number } {
+  if (!painted) return { x: 50, y: 89, size: 9 };
+  const [x, y, width, height] = SWITCH_PLATE_PX;
+  const scale = 100 / ART2D[FIELD_GUIDE_ART[3]].width;
+  const size = Math.round(height * scale * 0.7 * 10) / 10;
+  return {
+    x: Math.round((x + width / 2) * scale * 10) / 10,
+    y: Math.round(((y + height / 2) * scale + size * 0.36) * 10) / 10,
+    size,
+  };
+}
+
+/** The drawing of a cell in its 100x100 viewBox: the painted object, or the code's ink. */
+export function fieldArtMarkup(index: number, url: string | null): string {
+  const ink = [FIELD_ART.calendar, FIELD_ART.pizza, FIELD_ART.postcard, FIELD_ART.switch];
+  if (url === null) return ink[index];
+  return `<image href="${attr(url)}" x="0" y="0" width="100" height="100"/>`;
+}
+
+/** A URL made safe for a double-quoted attribute. */
+function attr(url: string): string {
+  return url.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+}
+
+/** The two hands of the lift strip in its viewBox: the painted hands, or the code's strokes. */
+export function handsMarkup(url: string | null): string {
+  if (url === null) {
+    return '<path d="M20 52q10-30 34-34" fill="none" stroke="#1a1a1a" stroke-width="5" ' +
+      'stroke-linecap="round"/><path d="M180 52q-10-30-34-34" fill="none" stroke="#1a1a1a" ' +
+      'stroke-width="5" stroke-linecap="round"/>';
+  }
+  return `<image href="${attr(url)}" x="0" y="0" width="${HANDS_VIEW.width}" ` +
+    `height="${HANDS_VIEW.height}"/>`;
+}
+
 /** The back cover of the zine with the lift strip above it (s09b). */
 export function createFieldGuide(shot: () => TimedShot | undefined): {
   strip: HTMLElement;
@@ -65,26 +125,43 @@ export function createFieldGuide(shot: () => TimedShot | undefined): {
   const strip = el('div', 'op-strip');
   const floor = el('div', 'op-floor', strip);
   const hands = el('div', 'op-hands', strip);
+  const card = HANDS_CARD;
   hands.innerHTML =
-    '<svg viewBox="0 0 200 60" aria-hidden="true"><path d="M20 52q10-30 34-34" fill="none" ' +
-    'stroke="#1a1a1a" stroke-width="5" stroke-linecap="round"/><path d="M180 52q-10-30-34-34" ' +
-    'fill="none" stroke="#1a1a1a" stroke-width="5" stroke-linecap="round"/>' +
-    '<rect class="op-flip" x="62" y="8" width="76" height="46" fill="#f7931a" stroke="#1a1a1a" ' +
-    'stroke-width="3"/></svg>';
+    `<svg viewBox="0 0 ${HANDS_VIEW.width} ${HANDS_VIEW.height}" aria-hidden="true">` +
+    `<g class="op-hand-art">${handsMarkup(null)}</g>` +
+    `<rect class="op-flip" x="${card.x}" y="${card.y}" width="${card.width}" ` +
+    `height="${card.height}" fill="#f7931a" stroke="#1a1a1a" stroke-width="3"/></svg>`;
+  // The painted hands replace the strokes once they load; the card stays code and flips.
+  void withArt2d(FIELD_GUIDE_HANDS, (url) => {
+    const group = hands.querySelector('.op-hand-art');
+    if (group) group.innerHTML = handsMarkup(url);
+  });
   el('div', 'op-doors', strip);
   const back = el('div', 'op-back');
   el('div', 'op-back-title', back, lineText('zine.back.title'));
   const grid = el('div', 'op-grid', back);
   const keys = ['zine.back.1', 'zine.back.2', 'zine.back.3', 'zine.back.4'] as const;
-  const arts = [FIELD_ART.calendar, FIELD_ART.pizza, FIELD_ART.postcard, FIELD_ART.switch];
   const cells = keys.map((key, i) => {
     const cell = el('div', 'op-cell', grid);
     const art = el('div', 'op-art', cell);
-    art.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${arts[i]}${
-      i === 3 ? '<text x="50" y="89" text-anchor="middle" font-size="9" font-weight="700" ' +
-        'fill="#1a1a1a"></text>' : ''}</svg>`;
+    const plate = switchLabel(false);
+    art.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true"><g class="op-ink">${
+      fieldArtMarkup(i, null)}</g>${
+      i === 3 ? `<text x="${plate.x}" y="${plate.y}" text-anchor="middle" ` +
+        `font-size="${plate.size}" font-weight="700" fill="#1a1a1a"></text>` : ''}</svg>`;
     const label = art.querySelector('text');
     if (label) label.textContent = lineText('office.s05b.switch');
+    // The painted object replaces the ink once it loads; the switch's word moves onto its plate.
+    void withArt2d(FIELD_GUIDE_ART[i], (url) => {
+      const ink = art.querySelector('.op-ink');
+      if (ink) ink.innerHTML = fieldArtMarkup(i, url);
+      if (label) {
+        const painted = switchLabel(true);
+        label.setAttribute('y', String(painted.y));
+        label.setAttribute('x', String(painted.x));
+        label.setAttribute('font-size', String(painted.size));
+      }
+    });
     const caption = el('div', 'op-cell-text', cell, lineText(key));
     return { key, caption };
   });

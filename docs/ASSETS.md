@@ -644,6 +644,7 @@ redo (`VERDICTS-b1.md`). On 2026-12-01 the three full-screen backdrops (`b1-load
 `b1-lockin-title`, `b1-pp-backdrop`) went back as `-v2`: their real detail is about 600 px wide
 inside the 2560 px file (detail 0.54 to 0.58). They stay in the game with a `detail_waiver` until
 the native renders arrive. Menu > Credits lists each batch with all its pictures.
+Those renders came with batch 3 (see below); no row carries a waiver any more.
 
 Batch 2 (2026-12-01): 84 files, about 2.2 MB, in `art2d/lockin/` (walls, stage, audience,
 backs, objects, bank, icons), `art2d/seal/`, `art2d/catch/`, `art2d/minigames/`,
@@ -678,12 +679,91 @@ wide as the code heads. Words, glyphs, marks, the roll, the flash ring and the t
 
 Mapsky's pitch (`apps/web/src/talks/art.ts`, `view.ts`) shows its ten painted slide pictures
 at the art column's width, 4:3; the W2 talk reuses the server and mesh pictures, and its other
-slides keep their SVG. The words the SVGs drew (+1, TAM, SAM, €, ALL OF IT, the use of funds,
+slides kept their SVG until batch 3. The words the SVGs drew (+1, TAM, SAM, €, ALL OF IT, the use of funds,
 0, 0) sit in HTML over the picture at measured points (`SLIDE_ART`). The seven how-to cards of
 batch 2 (`apps/web/src/ui/howto.ts`) put their still under the loop, behind a 42 % dark wash;
-mesh and bench keep the plain panel. The levada (`apps/web/src/minigames/levada.ts`) uses the
+mesh (until batch 3) and bench keep the plain panel. The levada (`apps/web/src/minigames/levada.ts`) uses the
 terraces as the backplate in the Games tab and the W1 phone game; the water is code, one shape
 per basin floor (`BASINS`, in picture pixels), a third per measure.
+
+Batch 3 (2026-12-01, `VERDICTS-b3.md`): 84 files, about 1.85 MB, each at its ordered size
+(twice its shown size, never enlarged): `art2d/world/` (week 1 sign and print textures),
+`art2d/rooms/` (Gigi's notice, Rudi's note, the three wax blots, the Builder's body),
+`art2d/intro/fieldguide/` and the seat note and safety card in `art2d/intro/`, `art2d/ui/`
+(map frame, logbook header, day cards, taxi ride, bank seal, collectibles), `art2d/catch/`
+(the fob hand), `art2d/minigames/convince/` and `decline/`, `art2d/talks/w2/`,
+`art2d/mesh/stickers/`, `art2d/howto/firstlight`, `art2d/airport/` and `art2d/office/`. The
+`b3-ze` sheet and A-pose are reference only; the parrot (`b3-ic-parrot`) is an icon, not a
+picture. The five batch-1 redos replace their files: `b1-loading`, `b1-lockin-title`,
+`b1-pp-backdrop` and `b1-start-gate` (now `ui-start-gate`, published for the first time) are
+native 1664x936 renders and ship at that size, at quality 54 to 62 (about 245 KB each, the
+loading screen 281 KB); the trolley (`-v2`) is grey all over.
+
+Batch 3 world wiring (A1, A2; `apps/web/src/world/painted.ts` paints a canvas plain at once and
+again with its picture's used area, then the code's words on top). The landmark sign atlas
+(`world/layers/landmarks/signs.ts`) gives every cell its decal's aspect: rooftop plate,
+gate fascia, the seamless talks banner tiled at its own scale, bar band, the poncha board
+(contained, A-frame wood at the sides) and the ping-pong poster (words in its top quarter); the
+rooftop plate now clears the hip roof's ridge. The ship's flag draws the sailcloth under the
+logo. The city story (`world/layers/props/cityArt.ts`, `cityStory.ts`) paints the Zarco
+inscription, the bank fascia (lit and tinted by the week's green, dusty from week 4), the jar
+label and the board headers; picture-only plates cover the ATM screen (FIAT LUX in its header
+band, idle or printing; dark from week 4), SicherBot's CRT (smile in week 2), the memorial's
+plaque and correction (the 3D strike bars stay), the cork faces and the pinned notices (row 0
+on the courtyard and pier boards, row 1 at the Lido). The taxi rank board, the scooter's rear
+plate and the door plaques draw their pictures under TAXI, 21M and the door name. Gigi's
+notices (`interiors/papers.ts`) hang as painted sheets with his cutout in the frame and the
+signer's print in the seal circle; the inspect cards move their words onto the paper; Rudi's
+note gets the orange or grey blot with the seal glyph once its seal is inspected. The purple
+blot waits for the week 2 barbecue invitation (batch 4). Each slot keeps its plain look until
+its picture has loaded, and when it fails.
+
+Batch 3 intro wiring (A3, B3, E1, E2 and the batch-1 redos). The start screen
+(`cinematic/engine/gate-art.ts`) lays `ui-start-gate` under its title and prompt, covered and
+under a dark wash; the black comic splash stays when it fails. The loading screen, the lock-in
+title and the courtyard take their redos at the same paths with no code change; the trolley is
+grey itself. The field guide (`cinematic/scenes/office/pages.ts`) shows the four objects in
+their square cells (VOICE moves onto the switch's painted plate) and the painted hands at their
+aspect around the code card. The safety card puts its pictogram panel in the left 34 % of its
+panel (same aspect); the seat note (inset and 3D note, `arrival/kiosk.ts`) is the painted paper
+under the handwriting. CATCH!'s result inset shows the dry or wet hand (both or neither), CONVINCE!
+lights T, A, X, I in the window of the roof sign shown at 96x32, DECLINE! repeats the seamless
+desk at the strip's height. The airport (`arrival/airport-art.ts`) paints each canvas at its
+picture's pixels and sets the words into the empty fields; the tour band is stretched to the
+bus as ordered, its camera pictogram not. The bank lightbox stays grey (its code look lost the
+orange bar). The grey office (`office/screens.ts` `OFFICE_ART`, `dressing.ts`, `build.ts`,
+`props.ts`) draws the posters and notes into the atlas, the banner (pale words on grey vinyl),
+the steel plaque and the hourglass poster, the whiteboard base under the chart, the five screen
+pictures under their words (monitor planes are 16:10 now) and the city behind the rain. Each
+slot keeps its code look until its picture loads, and when it fails.
+
+Batch 3 UI, cards, icons, talks and characters (B1, B2, C, D and the icon table). The phone map
+(`ui/phone-map.ts`) lies the chart-paper frame over the square canvas and clips the map under
+its edge line (4.6 %); the crew logbook (`quests/logbook-art.ts`) sets its title on the calm
+left third of the header strip (358x100). The day card and the wake card (`flat/sleep.ts`)
+open with the Sunday night and Monday light pictures (420x140 at most, 3:1). The taxi picker
+(`taxi/view.ts`) opens with Senhor Tó's taxi (320x180); CONVINCE! puts the nephew's sticker
+(32 px, tilted) beside the shortcut key; the swap receipt (`wallet/view.ts`) carries the grey
+bank seal (32 px) over its head; the radio and the node (`collectibles/shelf.ts`) show on the
+card (44 px) and the shelf chip (26 px). The W2 talk "X Marks the Money" (`talks/art.ts`)
+shows its ten pictures; AGLOE, the coordinate, 502, 0 and now sit in HTML over them. First
+Light (`mesh/hud.ts`) shows the result's sticker on the survey card (96 px) and the payoff
+stamp (128 px); its how-to card has the dusk still. The Builder's painted body
+(`interiors/cast.ts`) stands in the week 1 rooms at 1.73 m while the model loads, the bundled
+illustration only when the picture fails. Zé's cutout (`npc/cutouts/ze.webp`) is ready under
+the id `ze`, but no code places the barbecue chef yet (`barbecue/` is logic only), so he is not
+in the world.
+
+The icon slots take their glyph from `ui/iconSlots.ts`: the phone button, the goal chip verb
+(a `verb` on each week 1 objective, an icon spot before the goal line), the turn arrows, the
+mouse hints, the toast kinds (`newItem`, `taxiUnlocked`), the wallet strip (grey card, orange
+Bitcoin), the radio chip, the check marks of the avatar grid and the logbook, the menu rows,
+the how-to cards and their controls groups, the step without a key, the bench chip and the taxi
+tags. The parrot marks a cheated week (20 px, in copper, not orange) and leads the Cheats
+section; the emoji is gone. Canvas slots draw registry icons as small SVG images in their own
+colours (`ui/iconCanvas.ts`): the phone map's pin, crosshair and compass rose, the six First
+Light sign glyphs and the ship's wheel on the goal beacon plate; each keeps its code drawing
+until the image decodes.
 
 ## Asset round 1 (2026-11-22)
 

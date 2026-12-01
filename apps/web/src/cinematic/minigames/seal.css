@@ -323,13 +323,12 @@
 
 /*
  * The painted trolley (seal-view.ts) has about the box's aspect; cover never stretches. It is
- * the bank's trolley, and orange never marks a bank item: grey grade, like the lock-in bank.
+ * the bank's trolley, painted grey all over (b1-trolley-v2), so it needs no grade.
  */
 .sl-trolley-art {
   position: absolute;
   inset: 0;
   background: center / cover no-repeat;
-  filter: grayscale(1) contrast(1.05);
 }
 
 .sl-trolley-sign {
@@ -354,6 +353,7 @@
 }
 
 .sl-painted .sl-trolley-art {
+  filter: grayscale(1) contrast(1.05);
   background-size: 425.53% 151.52%;
   background-position: 75.16% 83.82%;
   clip-path: polygon(7% 0, 93% 0, 93% 17%, 100% 19%, 100% 100%, 0 100%, 0 19%, 7% 17%);

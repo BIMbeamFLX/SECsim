@@ -17,6 +17,16 @@
   color: var(--ui-dim);
 }
 
+/* The two marks (ui/iconSlots.ts): the bank card grey like the euros, the sats orange. */
+.wallet-strip [data-icon] {
+  align-self: center;
+  color: var(--ui-dim);
+}
+
+.wallet-strip [data-icon="sats"] {
+  color: var(--ui-orange);
+}
+
 .wallet-dot {
   color: var(--ui-dim);
 }
@@ -154,6 +164,12 @@
   border-bottom: 1px dashed #777;
   font-weight: 700;
   text-align: center;
+}
+
+/* The bank's seal (ui-bank-seal, 64x64) centred over the head line. */
+.wallet-receipt-seal {
+  display: block;
+  margin: 0 auto 4px;
 }
 
 .wallet-row {

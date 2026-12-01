@@ -163,7 +163,9 @@ function rooftopSign(b: MeshBuilder, eave: number, detail: Detail): void {
   const z = 749.6;
   const x0 = 155.2;
   const x1 = 163.4;
-  const y0 = eave + 2.3;
+  // The hip roof (pitch 0.55, 13.1 m deep with its overhang) peaks 3.6 m over the eave; the
+  // plate stands just south of the ridge and clears it, so the bay sees all of it.
+  const y0 = eave + 3.75;
   const y1 = y0 + 2.3;
   b.decal('sign', [[x0, y0, z + 0.06], [x1, y0, z + 0.06], [x1, y1, z + 0.06], [x0, y1, z + 0.06]],
     SIGN_UV.sec, 0xffffff);
