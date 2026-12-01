@@ -1,16 +1,50 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ART2D, art2dUrl } from '../src/art2d';
-import { GENTLEMAN_BOX, greyGentleman, SHADRACH_BOX, shadrachFigure } from '../src/lockin/art';
-import type { ItemId } from '../src/lockin/engine';
-import { CSS_ART, FIGURE_ART, ITEM_ART, itemGlyph, setPicture } from '../src/lockin/pictures';
+import {
+  GENTLEMAN_BOX,
+  greyGentleman,
+  SHADRACH_BOX,
+  shadrachFigure,
+  stageSvg,
+  type WallModel,
+  wallSvg,
+} from '../src/lockin/art';
+import { type ItemId, type Wall, WALL_ORDER } from '../src/lockin/engine';
+import {
+  CSS_ART,
+  FIGURE_ART,
+  ITEM_ART,
+  itemGlyph,
+  PLATE_ART,
+  setPicture,
+} from '../src/lockin/pictures';
+import { ICONS } from '../src/lockin/rooms/w1';
 import { ITEM_GLYPH, itemIcon } from '../src/lockin/view';
 
 const src = (file: string): string =>
   readFileSync(new URL(`../src/lockin/${file}`, import.meta.url), 'utf-8');
 
+/** The room at the start: grey, all notes on the board, lamps off, printer loaded, rope up. */
+const MODEL: WallModel = {
+  icons: ICONS,
+  lamps: [false, false, false],
+  board: ['m', 'b', 'c', 'd'],
+  boxOpen: false,
+  ropeDown: false,
+  printerFull: true,
+  glassOpen: false,
+  shadrachPage: false,
+  clock: '00:59:00',
+  patterns: { you: '0123', brainorb: '4567', shadrach: '0246', captain: '1357' },
+};
+
 afterEach(() => {
-  for (const key of [...Object.values(FIGURE_ART), ...Object.values(ITEM_ART)]) {
+  for (const key of [
+    ...Object.values(PLATE_ART),
+    ...Object.values(FIGURE_ART),
+    ...Object.values(ITEM_ART),
+  ]) {
     if (key) setPicture(key, null);
   }
 });
@@ -81,6 +115,25 @@ describe('lock-in pictures from the asset base', () => {
     expect(css).toContain(`aspect-ratio: ${stamp.width} / ${stamp.height};`);
     expect(css).toContain('mask: var(--li-stamp-art) center / contain no-repeat;');
     expect(css).toContain('var(--li-title-art) center / cover no-repeat');
+  });
+
+  it('paints each wall and the stage on its backplate once it loads, the shell until then', () => {
+    for (const [name, key] of Object.entries(PLATE_ART)) {
+      const pic = ART2D[key];
+      expect([pic.width, pic.height, pic.alpha], name).toEqual([1600, 900, false]);
+    }
+    const draw = (wall: Wall | 'stage'): string =>
+      wall === 'stage' ? stageSvg('') : wallSvg(wall, MODEL);
+    for (const wall of [...WALL_ORDER, 'stage'] as const) {
+      expect(draw(wall), wall).toContain('fill="url(#li-floor)"');
+      setPicture(PLATE_ART[wall], `/${wall}.webp`);
+      const svg = draw(wall);
+      expect(svg, wall).toContain(`<image href="/${wall}.webp" width="1600" height="900"/>`);
+      expect(svg, wall).not.toContain('fill="url(#li-floor)"');
+    }
+    // The game still writes the banner and fills the screen on the stage picture.
+    expect(stageSvg('')).toContain('TALKS · DEMO DAY · FRIDAY BBQ');
+    expect(stageSvg('')).toContain('<foreignObject x="440" y="230" width="720" height="320">');
   });
 
   it('no longer bundles the old half-length Shadrach sprite', () => {

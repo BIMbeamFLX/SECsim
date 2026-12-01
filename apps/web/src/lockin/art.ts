@@ -2,9 +2,13 @@
  * The four walls of the annex as SVG comic panels (docs/DEMO-DAY.md §1 Look): ink outlines,
  * halftone, terracotta floor, azulejo dado, timber beams. No triangles in the world; strings
  * only. Hotspots carry data-hot; view.ts adds the state (lamps, notes, rope, icons).
+ *
+ * Each wall and each hotspot object is a comic-ink picture below the asset base once it has
+ * loaded (pictures.ts); until then, and when it fails, the code drawing stands in. What the game
+ * writes (labels, digits, prints, lamps, LEDs) stays code on top, aligned to the picture.
  */
 import type { HotspotId, Wall } from './engine';
-import { FIGURE_ART, pictureUrl } from './pictures';
+import { FIGURE_ART, PLATE_ART, pictureUrl } from './pictures';
 import { ICONS } from './rooms/w1';
 
 import brainorbSprite from './sprites/brainorb.webp';
@@ -100,6 +104,12 @@ function hot(id: HotspotId, label: string, body: string): string {
     `<g class="li-hot" data-hot="${id}" role="button" tabindex="0" aria-label="${label}">` +
     `<title>${label}</title>${body}</g>`
   );
+}
+
+/** The backplate picture of a wall or the stage, or null while it loads or when it failed. */
+function backplate(name: keyof typeof PLATE_ART): string | null {
+  const url = pictureUrl(PLATE_ART[name]);
+  return url ? `<image href="${url}" width="1600" height="900"/>` : null;
 }
 
 /** Room shell shared by all walls: beams, stucco, dado, floor, chandelier. */
@@ -274,12 +284,12 @@ function north(m: WallModel): string {
       `<circle cx="1370" cy="650" r="28" fill="#2b2f36" ${STROKE}/>${rope}` +
       `<path d="M1100 380v320M1450 380v320" ${STROKE}/>`,
   );
-  // Stucco rosette with a disco ball, cables through the chandelier.
+  // Stucco rosette with a disco ball, cables through the chandelier (the backplate paints them).
   const deco =
     `<circle cx="800" cy="92" r="40" fill="#efe6d2" ${STROKE}/>` +
     `<path d="M800 132v28M560 78q240 120 480 0" fill="none" stroke="#2b2f36" stroke-width="4"/>` +
     `<circle cx="800" cy="176" r="18" fill="#cfd8e3" ${STROKE}/>`;
-  return shell() + deco + clock + machine + cart;
+  return (backplate('north') ?? shell() + deco) + clock + machine + cart;
 }
 
 function east(m: WallModel): string {
@@ -337,7 +347,7 @@ function east(m: WallModel): string {
       // through the door and has no examine target of his own, so a click reads the door.
       franchovyFigure(1470, 520),
   );
-  return shell() + board + checker + drawer + brainorb + door;
+  return (backplate('east') ?? shell()) + board + checker + drawer + brainorb + door;
 }
 
 function south(m: WallModel): string {
@@ -396,7 +406,9 @@ function south(m: WallModel): string {
         .join(''),
   );
   const shadrach = hot('shadrach', 'Shadrach', shadrachFigure(1430, 715));
-  return shell() + glass + nodeBit + nodeShadrach + cat + keywall + shadrach;
+  return (
+    (backplate('south') ?? shell()) + glass + nodeBit + nodeShadrach + cat + keywall + shadrach
+  );
 }
 
 /** The gentleman's box: the 320 x 640 picture at 0.5; his own desk edge ends 7 % above it. */
@@ -486,7 +498,7 @@ function west(m: WallModel): string {
       `${txt(1310, 628, 'li-svg-tiny', 'TSB · FINISH')}`,
   );
   return (
-    shell() +
+    (backplate('west') ?? shell()) +
     box('box-you', 'Your box', 70, m.patterns.you, m.boxOpen) +
     box('box-brainorb', "BrainOrb's box", 280, m.patterns.brainorb, false) +
     book +
@@ -524,10 +536,12 @@ export function stageSvg(screen: string): string {
   }
   return (
     `<svg class="li-wall" viewBox="0 0 1600 900" ${FIT}>` +
-    shell(false) +
-    `<rect x="300" y="110" width="1000" height="70" fill="#f7931a" ${STROKE}/>` +
+    // The stage backplate paints the banner and the screen frame; the game writes on both.
+    (backplate('stage') ??
+      shell(false) +
+        `<rect x="300" y="110" width="1000" height="70" fill="#f7931a" ${STROKE}/>` +
+        `<rect x="420" y="210" width="760" height="360" fill="#fbf6e9" ${STROKE}/>`) +
     txt(800, 158, 'li-svg-small', 'TALKS · DEMO DAY · FRIDAY BBQ') +
-    `<rect x="420" y="210" width="760" height="360" fill="#fbf6e9" ${STROKE}/>` +
     '<foreignObject x="440" y="230" width="720" height="320">' +
     `<div xmlns="http://www.w3.org/1999/xhtml" class="li-screen">${screen}</div></foreignObject>` +
     people.join('') +

@@ -1,7 +1,8 @@
 /**
- * Pictures of the lock-in below the asset base (art2d.ts): Shadrach, the grey gentleman, the
- * title backplate, the result stamp and the six inventory items. Each slot keeps its code
- * drawing (SVG or CSS) until its picture has loaded, and for good when it fails.
+ * Pictures of the lock-in below the asset base (art2d.ts): the wall and stage backplates, the
+ * hotspot objects, Shadrach, the grey gentleman, the title backplate, the result stamp and the
+ * six inventory items. Each slot keeps its code drawing (SVG or CSS) until its picture has
+ * loaded, and for good when it fails.
  */
 import { type Art2dKey, cssUrl, withArt2d } from '../art2d';
 import type { ItemId } from './engine';
@@ -10,6 +11,15 @@ import type { ItemId } from './engine';
 export const FIGURE_ART = {
   shadrach: 'lockin-shadrach',
   gentleman: 'lockin-grey-gentleman',
+} as const satisfies Record<string, Art2dKey>;
+
+/** Backplates of the four walls and of Friday's stage (1600 x 900, the room's viewBox). */
+export const PLATE_ART = {
+  north: 'lockin-walls-north',
+  east: 'lockin-walls-east',
+  south: 'lockin-walls-south',
+  west: 'lockin-walls-west',
+  stage: 'lockin-stage',
 } as const satisfies Record<string, Art2dKey>;
 
 /** Pictures set by CSS on the overlay root: a variable plus a class that switches them on. */
@@ -64,7 +74,11 @@ export function useLockinPictures(root: HTMLElement, redraw: () => void): void {
       root.classList.add(`li-${name}-art`);
     });
   }
-  for (const key of [...Object.values(FIGURE_ART), ...Object.values(ITEM_ART)]) {
+  for (const key of [
+    ...Object.values(PLATE_ART),
+    ...Object.values(FIGURE_ART),
+    ...Object.values(ITEM_ART),
+  ]) {
     if (!key || loaded.has(key)) continue;
     void withArt2d(key, (url) => {
       loaded.set(key, url);
