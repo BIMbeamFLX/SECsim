@@ -974,7 +974,7 @@ export async function createGame(
       if (!howtoNeeded('convince')) return false;
       return openHowtoCard('convince', { container: hudContainer, onClose: () => done() });
     },
-    toast: (title, note) => story.toast(title, note),
+    toast: (title, note) => story.toast(title, note, 'taxiUnlocked'),
   });
   /** ?talk=1 opens CONVINCE! on the first free frame (taxi talk hook). */
   let pendingConvince = new URLSearchParams(window.location.search).get('talk') === '1';

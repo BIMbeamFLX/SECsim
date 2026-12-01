@@ -6,6 +6,7 @@
  * stream restart counts as a new play for the artist.
  */
 import { icon } from '../ui/icons';
+import { RADIO_ICONS } from '../ui/iconSlots';
 import { hudSlot } from '../ui/slots';
 import './radio.css';
 import type { Claim, MusicStorage, ThemePlayer } from './theme';
@@ -127,7 +128,7 @@ export function createRadio(
   hudSlot(container, 'top').append(chip);
 
   function show(text: string, stationText: string, seconds: number): void {
-    station.replaceChildren(icon(on ? 'sound-on' : 'sound-off', { lead: true }), stationText);
+    station.replaceChildren(icon(on ? RADIO_ICONS.on : RADIO_ICONS.muted, { lead: true }), stationText);
     line.textContent = text;
     chip.hidden = false;
     chipS = seconds;

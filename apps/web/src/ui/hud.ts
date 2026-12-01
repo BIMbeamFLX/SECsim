@@ -23,7 +23,8 @@ import {
   type MenuTab,
   STATS_KEY,
 } from './menu';
-import { icon } from './icons';
+import { icon, type IconName } from './icons';
+import { MENU_BUTTON_ICON, TURN_ICONS } from './iconSlots';
 import type { HudSlot } from './slots';
 
 /** A point on the ground, local metres. */
@@ -160,12 +161,12 @@ export interface GoalChip {
   nextKind: string | null;
 }
 
-/** Icon of a manoeuvre kind in the goal chip. */
-export function manoeuvreIcon(kind: string | null): 'left' | 'right' | 'found' | 'up' | 'down' {
-  if (kind === null) return 'up';
-  if (kind === 'arrive') return 'found';
-  if (kind === 'u-turn') return 'down';
-  return kind.endsWith('left') ? 'left' : 'right';
+/** Icon of a manoeuvre kind in the goal chip: a turn arrow, the U-turn, straight on or arrive. */
+export function manoeuvreIcon(kind: string | null): IconName {
+  if (kind === null) return TURN_ICONS.straight;
+  if (kind === 'arrive') return TURN_ICONS.arrive;
+  if (kind === 'u-turn') return TURN_ICONS.uTurn;
+  return kind.endsWith('left') ? TURN_ICONS.left : TURN_ICONS.right;
 }
 
 /** The goal chip: the active objective, otherwise the nearest place; null without either. */
@@ -278,7 +279,7 @@ export function createHud(
   menuButton.type = 'button';
   menuButton.title = `SicherPhone (${UI_KEYS.menuLabel})`;
   menuButton.setAttribute('aria-label', 'Open phone');
-  menuButton.append(icon('menu', { size: 'l' }));
+  menuButton.append(icon(MENU_BUTTON_ICON, { size: 'l' }));
   const hints = el('div', 'hud-panel hud-hints', topRight);
 
   const prompt = el('div', 'hud-panel hud-prompt', bottom);

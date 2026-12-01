@@ -441,6 +441,7 @@
 .portrait-check { display: none; position: absolute; right: 0; bottom: 0; padding: 1px 5px;
   background: var(--ui-orange); color: #17181a; border-radius: 6px 0; pointer-events: none; }
 .portrait-grid input:checked ~ .portrait-check { display: block; }
+.portrait-check .ui-icon { display: block; }
 .portrait-initial { display: grid; place-items: center; width: 36px; height: 36px;
   border-radius: 50%; background: var(--ui-raised); color: var(--ui-orange); font-weight: bold; }
 .phone-identity [hidden] { display: none; }

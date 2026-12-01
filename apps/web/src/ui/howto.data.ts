@@ -8,6 +8,7 @@
  * it: learning stays optional for OGs.
  */
 import type { IconName } from './icons';
+import { HOWTO_ICONS } from './iconSlots';
 
 /** Id of a game that explains itself. */
 export type HowtoId =
@@ -72,7 +73,7 @@ export const HOWTO_IDS: readonly HowtoId[] = [
 
 export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
   levada: {
-    title: 'The levada', where: 'SicherPhone · Games', icon: 'goal',
+    title: 'The levada', where: 'SicherPhone · Games', icon: HOWTO_ICONS.levada,
     goal: 'Leave one measure of water on each terrace.',
     steps: [
       { keys: [], text: 'Open a sluice to send one measure downhill.' },
@@ -87,7 +88,7 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
   mesh: {
     title: 'First Light: antennas',
     where: 'The bay, from the cowork courtyard',
-    icon: 'tech-meshtastic',
+    icon: HOWTO_ICONS.firstLight,
     goal: 'Plant antennas where they can see each other, until four places of the bay hear the cowork.',
     steps: [
       { keys: ['E'], text: 'Take an antenna from the crate in the cowork courtyard.' },
@@ -113,7 +114,7 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
   pingpong: {
     title: 'Table tennis with Pablo',
     where: 'The table in the cowork courtyard',
-    icon: 'spark',
+    icon: HOWTO_ICONS.pingpong,
     goal: 'First match: first to 3, win by 2. Mandatory, obviously.',
     steps: [
       { keys: ['Space'], text: 'Serve. The first serve waits for you. Later, wait too long and you serve anyway.' },
@@ -137,7 +138,7 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
   lockin: {
     title: 'Lock-in: Proof of Coffee',
     where: 'The annex wall, before Demo Day',
-    icon: 'tech-node',
+    icon: HOWTO_ICONS.lockin,
     goal: 'Light three lamps on the coffee machine and brew: that machine is your demo at Demo Day, the Friday show.',
     steps: [
       { keys: ['A', 'D'], text: 'Turn to another wall. Click anything that looks suspicious.' },
@@ -161,7 +162,7 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
   bench: {
     title: 'Bench Day',
     where: 'The long table in the hacker corner',
-    icon: 'tech-meshtastic',
+    icon: HOWTO_ICONS.bench,
     goal: 'Get two radios on the bench talking, crawl a web page across, then mark what really ran.',
     steps: [
       { keys: ['E'], text: 'Open the bench at the long table in the hacker corner.' },
@@ -180,7 +181,7 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
   decline: {
     title: 'DECLINE!',
     where: 'The grey office, intro',
-    icon: 'close',
+    icon: HOWTO_ICONS.decline,
     goal: 'Say no to the Time-Savings Bank before its meetings eat your afternoon.',
     steps: [
       { keys: ['Click'], text: 'Click the small orange cross on a meeting card.' },
@@ -199,7 +200,7 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
   seal: {
     title: 'SEAL!',
     where: 'The plane, intro',
-    icon: 'spark',
+    icon: HOWTO_ICONS.seal,
     goal: 'Give your seal stone a pattern of your own, stamp your note, and never lend the stone.',
     steps: [
       { keys: ['Click'], text: 'Roll the die: the blank face of your stone gets a pattern nobody issued.' },
@@ -218,7 +219,7 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
   catch: {
     title: 'CATCH!',
     where: 'The airport, intro',
-    icon: 'scooter',
+    icon: HOWTO_ICONS.catch,
     goal: 'Catch the scooter key Gigi throws you.',
     steps: [
       { keys: [], text: 'Watch the key fly. An orange ring shrinks around your hand.' },
@@ -237,7 +238,7 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
   convince: {
     title: 'CONVINCE!',
     where: 'The taxi rank, Monday',
-    icon: 'scooter',
+    icon: HOWTO_ICONS.convince,
     goal: 'He takes card or cash. Talk him into sats.',
     steps: [
       { keys: [], text: 'Senhor Tó has three objections. Each one comes with three answers.' },

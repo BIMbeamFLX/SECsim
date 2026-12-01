@@ -368,9 +368,10 @@ describe('goal chip with a route', () => {
     const plain = goalChip({ objective: { text: 'Go', distanceM: 10, x: 1, z: 2 } }, null);
     expect(plain?.next).toBeNull();
     expect(plain?.target).toEqual({ x: 1, z: 2 });
-    expect(manoeuvreIcon('sharp-left')).toBe('left');
-    expect(manoeuvreIcon('slight-right')).toBe('right');
-    expect(manoeuvreIcon('arrive')).toBe('found');
+    expect(manoeuvreIcon('sharp-left')).toBe('turn-left');
+    expect(manoeuvreIcon('slight-right')).toBe('turn-right');
+    expect(manoeuvreIcon('arrive')).toBe('arrive');
+    expect(manoeuvreIcon(null)).toBe('straight');
     expect(chipLine('arrive', 42)).toBe('Arrive in 40 m');
     expect(chipLine('slight-right', 1234)).toBe('Bear right in 1.2 km');
   });

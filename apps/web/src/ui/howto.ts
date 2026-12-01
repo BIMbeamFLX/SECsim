@@ -24,6 +24,7 @@ import {
   parseHowto,
 } from './howto-state';
 import { icon } from './icons';
+import { LOOK_ICON } from './iconSlots';
 import { keyCaps } from './keycaps';
 import { hudSlot } from './slots';
 
@@ -135,7 +136,7 @@ export function howtoBody(id: HowtoId): { element: HTMLElement; stop: () => void
     el('span', 'howto-n', item, String(index + 1));
     const keys = el('span', 'howto-keys', item);
     if (step.keys.length > 0) keys.append(...keyCaps(step.keys));
-    else keys.append(icon('spark', { size: 's' }));
+    else keys.append(icon(LOOK_ICON, { size: 's' }));
     el('span', 'howto-text', item, step.text);
   });
   const figure = el('figure', 'howto-figure', row);

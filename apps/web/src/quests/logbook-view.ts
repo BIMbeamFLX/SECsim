@@ -4,6 +4,8 @@
  * Styles: src/missions/missions.css (.logbook-*).
  */
 import type { ChainRow, LogbookModel, LogRow, WeekRow } from './logbook';
+import { icon } from '../ui/icons';
+import { CHECK_ICON } from '../ui/iconSlots';
 import { CREST_PX, crestUrl } from './logbook-art';
 import { LOGBOOK } from './logbook.data';
 import type { How } from './types';
@@ -81,6 +83,7 @@ function weekRow(row: WeekRow): HTMLElement {
   item.dataset.week = String(row.week);
   item.dataset.done = String(row.done);
   const line = head(row.line, ...(row.parrot ? [parrot()] : []));
+  if (row.done) line.querySelector('.logbook-name')?.prepend(icon(CHECK_ICON, { size: 's', lead: true }));
   line.prepend(...crest(row.week));
   item.append(line);
   if (row.side !== null) item.append(el('p', 'logbook-note', row.side));

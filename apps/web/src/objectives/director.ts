@@ -34,10 +34,14 @@ export interface StoryNpcs {
   position(id: string): GroundPoint | null;
 }
 
+/** What a toast announces; it picks the toast's icon (ui/iconSlots.ts). */
+export type ToastKind = 'newItem' | 'taxiUnlocked';
+
 /** Screen output of the story. */
 export interface StoryUi {
   say(speaker: string, text: string, seconds: number): void;
-  toast(title: string, note: string, seconds: number): void;
+  /** A toast; without a kind it shows the plain spark. */
+  toast(title: string, note: string, seconds: number, kind?: ToastKind): void;
   /** Compact HUD: one goal line only; quietS hides even that for a moment. */
   setCompact(compact: boolean, quietS: number): void;
 }
@@ -354,7 +358,7 @@ export function createStoryDirector(
       toTable();
     } else {
       const item = ITEMS[action];
-      if (item) ports.ui.toast(item.title, item.note, STORY.toastS);
+      if (item) ports.ui.toast(item.title, item.note, STORY.toastS, 'newItem');
       else ports.act?.(action);
     }
   }

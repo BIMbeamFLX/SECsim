@@ -3,6 +3,7 @@ import { RADIO } from '../audio/theme.data';
 import { TRAILER_KEY_LABEL } from '../vehicles/config';
 import { HOWTO, HOWTO_IDS, type HowtoId } from './howto.data';
 import type { IconName } from './icons';
+import { MENU_ROW_ICONS } from './iconSlots';
 
 /** One control: the key caps to press and what they do. */
 export interface KeyHint {
@@ -102,7 +103,7 @@ export function controlGroups(): ControlGroup[] {
     },
     {
       heading: 'How-to cards',
-      icon: 'spark',
+      icon: MENU_ROW_ICONS.howtoCards,
       hints: [
         { keys: ['Enter'], label: 'Got it, play (Space and E too)' },
         { keys: ['K'], label: 'Skip: I am an OG (every card, and the guided run)' },
@@ -114,7 +115,7 @@ export function controlGroups(): ControlGroup[] {
     ),
     {
       heading: 'Intro',
-      icon: 'camera',
+      icon: MENU_ROW_ICONS.intro,
       hints: [
         { keys: ['Click'], label: 'Play the intro games (Enter works too)' },
         ...HOWTO_IDS.filter((id) => HOWTO[id].intro).map((id) => ({

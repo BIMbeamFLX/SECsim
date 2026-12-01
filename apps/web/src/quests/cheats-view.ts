@@ -5,6 +5,7 @@
  */
 import type { BayOuting } from '../missions/bayOutings';
 import { icon } from '../ui/icons';
+import { MENU_ROW_ICONS } from '../ui/iconSlots';
 import { type CheatExtra, type CheatsModel, type CheatWeek, cheatsModel } from './cheats';
 import { LOGBOOK } from './logbook.data';
 import type { QuestStore } from './store';
@@ -36,7 +37,7 @@ export function newGameRow(store: Pick<QuestStore, 'newGame'>): {
   const row = div('menu-row');
   row.dataset.row = 'new-game';
   const name = div('menu-row-name', texts.name);
-  name.prepend(icon('resume', { lead: true }));
+  name.prepend(icon(MENU_ROW_ICONS.newGame, { lead: true }));
   const note = div('menu-row-note', texts.note);
   note.setAttribute('aria-live', 'polite');
   const text = div('menu-row-text');

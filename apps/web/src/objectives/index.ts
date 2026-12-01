@@ -16,6 +16,7 @@ import {
   type StoryDirector,
   type StoryObjective,
   type StoryState,
+  type ToastKind,
 } from './director';
 import { createFlatDoor } from './door';
 import {
@@ -115,7 +116,7 @@ export interface Story {
   /** Seconds the subtitle box still shows its line; 0 when empty. */
   speakingS(): number;
   /** Show an item toast from outside the story, e.g. "Unlocked: taxi (P)" after the first ride. */
-  toast(title: string, note: string): void;
+  toast(title: string, note: string, kind?: ToastKind): void;
   /** True once the objective id has been reached (or a later one runs). */
   passed(id: string): boolean;
   /** A leash line asked the camera to look at this point; null once read. */
@@ -314,7 +315,7 @@ export function createStory(options: StoryOptions): Story {
     door: doorSpot,
     sayFor: (speaker, text, seconds) => view.say(speaker, text, seconds),
     speakingS: () => view.speakingS(),
-    toast: (title, note) => view.toast(title, note, STORY.toastS),
+    toast: (title, note, kind) => view.toast(title, note, STORY.toastS, kind),
     passed: (id) => director.passed(id),
     takeTurn: () => director.takeTurn(),
     lost: () => director.lost(),

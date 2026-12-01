@@ -156,4 +156,4 @@
 }
 .logbook-row[data-status="now"] .logbook-note { font-weight: 400; color: var(--ui-text); }
 .logbook-row[data-status="later"], .logbook-row[data-done="false"] { color: var(--ui-dim); }
-.logbook-row[data-done="true"] .logbook-name::before { content: "✓ "; color: var(--ui-phosphor); }
+.logbook-row[data-done="true"] .logbook-name [data-icon="check"] { color: var(--ui-phosphor); vertical-align: -2px; }
