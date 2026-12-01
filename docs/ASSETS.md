@@ -699,6 +699,20 @@ picture. The five batch-1 redos replace their files: `b1-loading`, `b1-lockin-ti
 native 1664x936 renders and ship at that size, at quality 54 to 62 (about 245 KB each, the
 loading screen 281 KB); the trolley (`-v2`) is grey all over.
 
+Batch 4 (2026-12-01, `VERDICTS-b4.md`): 65 files, about 1.65 MB, each at its ordered size
+(twice its shown size, never enlarged): `art2d/zine/` (the orange cover and pages z0 to z6,
+native 1664x936 and 1536x1024 at quality 85 and 88, 502 KB for all eight, under the 1.5 MB
+zine budget), `art2d/office/` (zine prop, sign plates, pizza lid and top), `art2d/bedroom/`
+(posters, calendar, postcards, PACK! tags, the window), `art2d/cabin/` (seat-pocket tops, paper
+hat print, tail mark), `art2d/airport/cardboard/`, `art2d/missions/plates/` (the Demo Day plates
+for weeks 2 to 5; the bank has one picture per stage) and `art2d/missions/bbq-invite`,
+`art2d/rooms/` (reading lists, courier screens, press label), `art2d/world/` (bailout parcel and
+note, ATM slip), `art2d/bench/` (Bench Day scene and props, the three claim pills),
+`art2d/howto/bench`, `art2d/phone/graphene/` (frame and wallpaper), `art2d/ui/stamp-long` and
+`art2d/portraits/ze` (Zé's badge at 160 px, like Dona Graça's). Two rows are sized per slot: the
+bedroom window fills a 512x340 atlas cell, so it ships at 768x510 (75 KB); the pizza top keeps
+1024 px for the s05c close-up at quality 62 (90 KB).
+
 Batch 3 world wiring (A1, A2; `apps/web/src/world/painted.ts` paints a canvas plain at once and
 again with its picture's used area, then the code's words on top). The landmark sign atlas
 (`world/layers/landmarks/signs.ts`) gives every cell its decal's aspect: rooftop plate,
