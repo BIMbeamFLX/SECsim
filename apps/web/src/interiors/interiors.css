@@ -13,3 +13,38 @@
 .interior-encounter article button:first-of-type { display: block; }
 .interior-encounter [data-seal="valid"] { border-color: #ff9926; }
 .interior-encounter p:empty { display: none; }
+/* Painted papers of the week 1 rooms (papers.ts): words on the picture, buttons below it. */
+.interior-encounter article.is-painted { border-inline-start-color: transparent; }
+.interior-paper {
+  position: relative; container-type: inline-size; margin: 0 0 .35rem;
+  background: var(--paper) center / 100% 100% no-repeat; color: #2b241c;
+}
+.interior-paper.is-notice { aspect-ratio: 640 / 400; }
+.interior-paper.is-note { aspect-ratio: 640 / 320; }
+.interior-paper-words {
+  position: absolute; font-size: clamp(10px, 4.2cqw, 15px); line-height: 1.35;
+}
+.interior-paper-words strong { display: block; margin-bottom: .2em; }
+.interior-paper.is-notice .interior-paper-words { left: 25%; right: 27%; top: 27%; }
+.interior-paper.is-note .interior-paper-words {
+  left: 9%; right: 16%; top: 22%; font-size: clamp(11px, 4.6cqw, 17px); font-style: italic;
+}
+.interior-paper-photo {
+  position: absolute; left: 4.7%; top: 12%; width: 15.9%; height: 30.5%;
+  background: #e9dcc0 no-repeat 50% 0 / 170% auto;
+}
+.interior-paper-seal {
+  position: absolute; left: 84.1%; top: 74.3%; width: 12.5%; aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+}
+.interior-paper-seal svg { display: block; width: 100%; height: 100%; }
+.interior-wax {
+  position: absolute; left: 90.8%; top: 80.9%; width: 15%; aspect-ratio: 1;
+  transform: translate(-50%, -50%); display: grid; place-items: center;
+  background: no-repeat center / contain; animation: interior-stamp .28s ease-out;
+}
+.interior-wax .ui-icon.is-s { width: 42%; height: 42%; top: 0; stroke-width: 2.6; }
+.interior-wax.is-orange { color: #7a3d06; }
+.interior-wax.is-grey { color: #444a4d; }
+@keyframes interior-stamp { from { transform: translate(-50%, -50%) scale(1.5); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .interior-wax { animation: none; } }

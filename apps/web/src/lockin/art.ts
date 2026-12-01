@@ -24,8 +24,8 @@ const STROKE = `stroke="${INK}" stroke-width="5" stroke-linejoin="round" stroke-
 /** Walls keep their aspect and fit the stage. */
 const FIT = 'preserveAspectRatio="xMidYMid meet"';
 
-/** Small icon drawings, 40 x 40, used by prints everywhere. */
-const ICON_PATHS: Record<string, string> = {
+/** Icon drawings, 40 x 40, used by every print (also the seals of interiors/papers.ts). */
+export const ICON_PATHS: Record<string, string> = {
   anchor:
     '<circle cx="20" cy="8" r="4" fill="none"/><path d="M20 12v22M11 17h18M6 24c2 9 9 11 14 11' +
     's12-2 14-11" fill="none"/>',

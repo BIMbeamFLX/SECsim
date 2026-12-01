@@ -7,6 +7,7 @@ import { readStored } from '../collectibles/store';
 import { buildInterior } from './models';
 import { aislePosition, type Interior, type Prop, STATION_X } from './rooms';
 import { addInteriorCast, loadInteriorPlayer } from './cast';
+import { dawnBoardPicture, loadDawnBoard } from './papers';
 
 /** A small, on-demand render of the room. Only a moving visitor requests additional frames. */
 export function createInteriorView(host: HTMLElement, room: Interior, inspect: (index: number) => void,
@@ -54,6 +55,9 @@ export function createInteriorView(host: HTMLElement, room: Interior, inspect: (
   const build = () => buildInterior(room, activated, { planted: readStored('secsim.farmer.seed') === 'planted' });
   let model = build();
   scene.add(model.root);
+  // The painted notice sheets come in once their pictures have loaded.
+  if (room.stations.some(s => s.prop === 'signed-board') && !dawnBoardPicture())
+    void loadDawnBoard().then(ok => { if (ok && !closed) refresh(); });
   const player = new Group();
   const foot = new Mesh(new CircleGeometry(.22, 24),
     new MeshBasicMaterial({color: 0x474337, opacity: .44, transparent: true, depthWrite: false}));
