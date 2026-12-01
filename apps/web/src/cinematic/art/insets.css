@@ -290,6 +290,19 @@
   transform: rotate(-2deg);
 }
 
+/* The painted note (insets.ts): about the panel's aspect, contained, never stretched; its
+   ragged edge and its stain are in the picture. */
+.ai-seatnote-art .ai-paper {
+  inset: 3% 4%;
+  padding: 13% 12%;
+  background: transparent center / contain no-repeat;
+  box-shadow: none;
+}
+
+.ai-seatnote-art .ai-stain {
+  display: none;
+}
+
 .ai-hand {
   color: #1d2a33;
   font: 400 calc(var(--cin-u, 16px) * 1.15) / 1.25 var(--cin-font-balloon, cursive);
