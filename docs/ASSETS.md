@@ -671,7 +671,8 @@ on the route copies and in the result, the bank's napkin and the three cabins be
 panels. The painted aisle shows the bank's trolley itself, so the batch-1 trolley loads only
 when the aisle fails; a grey cut of the aisle over the painted trolley keeps the bank grey.
 CATCH! at the flat door (`apps/web/src/flat/catch.ts`) shows Franchovy's espresso after a
-miss: calm, then splashing from halfway through the splash. Table tennis
+miss: the key splashing in for 0.6 s, then lying still in the calm cup until the inset closes
+(reduced motion: the calm cup at once). Table tennis
 (`apps/web/src/minigames/pingpong/view.ts`) draws the two painted paddles with their heads as
 wide as the code heads. Words, glyphs, marks, the roll, the flash ring and the table stay code.
 
