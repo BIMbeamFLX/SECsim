@@ -395,7 +395,9 @@ function north(m: WallModel): string {
     'machine',
     'Coffee machine',
     machineArt
-      ? // The lamps sit in the three sockets; the labels go on the cream front.
+      ? // The lamps sit in the three sockets; the labels go on the cream front: the first
+        // between the sockets (bottom 0.40) and the slot plates (top 0.45), the others between
+        // the plates (bottom 0.51) and the wooden rail (0.535).
         machineArt.svg +
           machineLamps(
             m.lamps,
@@ -403,9 +405,9 @@ function north(m: WallModel): string {
             machineArt.y(0.345),
             r1(machineArt.w * 0.042),
           ) +
-          txt(machineArt.x(0.496), machineArt.y(0.432), 'li-svg-label', 'KEY · LEDGER · COINS') +
-          txt(machineArt.x(0.38), machineArt.y(0.524), 'li-svg-micro', 'SLIP SLOT') +
-          txt(machineArt.x(0.705), machineArt.y(0.524), 'li-svg-micro', 'RULE CARD')
+          txt(machineArt.x(0.496), machineArt.y(0.44), 'li-svg-label', 'KEY · LEDGER · COINS') +
+          txt(machineArt.x(0.38), machineArt.y(0.531), 'li-svg-micro', 'SLIP SLOT') +
+          txt(machineArt.x(0.705), machineArt.y(0.531), 'li-svg-micro', 'RULE CARD')
       : `<rect x="590" y="200" width="420" height="440" rx="26" fill="#c89b3c" ${STROKE}/>` +
           `<rect x="590" y="200" width="420" height="440" rx="26" fill="url(#li-dots)"/>` +
           `<path d="M650 200v-50h300v50" fill="#a87b2a" ${STROKE}/>` +

@@ -203,6 +203,16 @@ describe('lock-in pictures from the asset base', () => {
     const pic = ART2D[OBJECT_ART.machine];
     expect(w / h).toBeCloseTo(pic.width / pic.height, 2);
     expect([x + w / 2, y + h]).toEqual([SPOTS.machine.cx, SPOTS.machine.bottom]);
+    // Baselines as fractions of the picture: the first label between the sockets (bottom 0.40)
+    // and the slot plates (top 0.45), the slot labels between the plates (0.51) and the rail.
+    const v = (label: string): number =>
+      (Number(new RegExp(`y="([\\d.]+)"[^>]*>${label}</text>`).exec(machine)?.[1]) - y) / h;
+    expect(v('KEY · LEDGER · COINS')).toBeGreaterThan(0.43);
+    expect(v('KEY · LEDGER · COINS')).toBeLessThan(0.45);
+    for (const label of ['SLIP SLOT', 'RULE CARD']) {
+      expect(v(label), label).toBeGreaterThan(0.525);
+      expect(v(label), label).toBeLessThan(0.535);
+    }
     expect(hotspot(svg, 'clock')).toContain('class="li-svg-digits li-clock-text"');
     expect(hotspot(svg, 'clock')).toContain('>00:59:00</text>');
     // The cart picture follows the rope; the bank's tag goes with it.
