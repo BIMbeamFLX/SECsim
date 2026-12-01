@@ -554,6 +554,9 @@ function east(m: WallModel): string {
   return (backplate('east') ?? shell()) + board + checker + drawer + brainorb + door;
 }
 
+/** Icon size of a key-wall print: "SHADRACH" (about 70) and four icons fit one plate with a gap. */
+export const KEY_PLATE_ICON = 26;
+
 /** A name and a print on one plate of the key wall picture: plate centre y, its left and right. */
 function keyPlate(
   icons: readonly string[],
@@ -563,7 +566,7 @@ function keyPlate(
   l: number,
   r: number,
 ) {
-  const size = 28;
+  const size = KEY_PLATE_ICON;
   return (
     `<text x="${r1(l + 8)}" y="${r1(y + 5)}" class="li-svg-micro">${who.toUpperCase()}</text>` +
     printAt(icons, print, r1(r - 8 - size * 4), r1(y - size / 2), size)

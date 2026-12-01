@@ -5,6 +5,7 @@ import {
   BACK_SIZE,
   GENTLEMAN_BOX,
   greyGentleman,
+  KEY_PLATE_ICON,
   SHADRACH_BOX,
   SPOTS,
   shadrachFigure,
@@ -268,6 +269,10 @@ describe('lock-in pictures from the asset base', () => {
       expect(keywall).toContain(`>${who}</text>`);
     }
     expect(keywall.match(/<use href="#li-i-/g)).toHaveLength(16);
+    // "SHADRACH" is about 70 wide in the micro class: its print starts with room to spare.
+    const plate = /<text x="([\d.]+)"[^>]*>SHADRACH<\/text><use [^>]*x="([\d.]+)"/.exec(keywall);
+    expect(Number(plate?.[2]) - Number(plate?.[1])).toBeGreaterThanOrEqual(80);
+    expect(keywall).toContain(`width="${KEY_PLATE_ICON}" height="${KEY_PLATE_ICON}"`);
   });
 
   it('puts the west objects and the grey bank in their pictures', () => {
