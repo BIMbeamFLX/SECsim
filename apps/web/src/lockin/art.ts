@@ -850,7 +850,7 @@ export function wallSvg(wall: Wall, model: WallModel): string {
   return `<svg class="li-wall" viewBox="0 0 1600 900" ${FIT}>${body}</svg>`;
 }
 
-/** Row-two seats of the flatmates: their back picture and their lore colour as the fallback. */
+/** Row-two seats of the flatmates without the audience picture: back picture, lore colour. */
 const FLATMATE_SEATS: Record<number, readonly [keyof typeof CROWD_ART, string]> = {
   1: ['brainorb', '#22c7e0'],
   2: ['bitblitboi', '#2e7d4f'],
@@ -875,6 +875,34 @@ function seatedBack(name: keyof typeof CROWD_ART, x: number, y: number): string 
   );
 }
 
+/**
+ * With the audience picture, the flatmates sit in its front row over the people painted there:
+ * back picture, centre x, scale of BACK_SIZE. Each covers one painted person whole; BrainOrb's
+ * glass head takes the aisle seat at the right, so the wall shows through it, not a stranger.
+ */
+export const FRONT_ROW: readonly (readonly [keyof typeof CROWD_ART, number, number])[] = [
+  ['bitblitboi', 465, 1.4],
+  ['shadrach', 650, 1.35],
+  ['franchovy', 860, 1.4],
+  ['brainorb', 1485, 1.4],
+];
+
+/** The cut lower edge of the audience picture and of the back pictures (0.96 of their height). */
+export const FRONT_EDGE = { y: 886, back: 0.96 } as const;
+
+/** A flatmate in the front row of the audience picture; null while the back loads. */
+function frontBack(name: keyof typeof CROWD_ART, x: number, scale: number): string | null {
+  const url = pictureUrl(CROWD_ART[name]);
+  if (!url) return null;
+  const width = r1(BACK_SIZE.width * scale);
+  const height = r1(BACK_SIZE.height * scale);
+  const top = r1(FRONT_EDGE.y - FRONT_EDGE.back * height);
+  return (
+    `<image href="${url}" x="${r1(x - width / 2)}" y="${top}" width="${width}" ` +
+    `height="${height}"/>`
+  );
+}
+
 /** The seated backs fade out at their cut lower edge, into the row in front of them. */
 const BACK_FADE =
   '<defs><linearGradient id="li-back-fade-g" x1="0" y1="0" x2="0" y2="1">' +
@@ -883,19 +911,22 @@ const BACK_FADE =
   '<rect width="1" height="1" fill="url(#li-back-fade-g)"/></mask></defs>';
 
 /**
- * Friday's stage: the annex, the audience seen from behind, the four flatmates in row two. The
- * audience picture seats the cohort; until it loads, each of the 21 seats takes a crew back
- * picture, and a flat silhouette until that loads.
+ * Friday's stage: the annex, the audience seen from behind, the four flatmates among them. The
+ * audience picture seats the cohort and the flatmates sit in its front row (FRONT_ROW); until it
+ * loads, each of the 21 seats takes a crew back picture, the flatmates in row two, and a flat
+ * silhouette until that loads.
  */
 export function stageSvg(screen: string): string {
   const crowd = pictureUrl(CROWD_ART.audience);
   const people: string[] = [];
-  for (let i = 0; i < 21; i += 1) {
+  if (crowd) {
+    for (const [name, x, scale] of FRONT_ROW) people.push(frontBack(name, x, scale) ?? '');
+  }
+  for (let i = 0; i < 21 && !crowd; i += 1) {
     const row = Math.floor(i / 7);
     const x = 170 + (i % 7) * 210 + row * 30;
     const y = 640 + row * 85;
     const flatmate = row === 1 ? FLATMATE_SEATS[i % 7] : undefined;
-    if (!flatmate && crowd) continue;
     const back = seatedBack(flatmate ? flatmate[0] : CREW_BACKS[(i + row) % 3], x, y);
     const colour = flatmate ? flatmate[1] : '#2b2f36';
     people.push(

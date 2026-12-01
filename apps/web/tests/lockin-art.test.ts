@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ART2D, art2dUrl } from '../src/art2d';
 import {
   BACK_SIZE,
+  FRONT_EDGE,
+  FRONT_ROW,
   GENTLEMAN_BOX,
   greyGentleman,
   KEY_PLATE_ICON,
@@ -333,17 +335,27 @@ describe('lock-in pictures from the asset base', () => {
     const seats = stageSvg('');
     expect(count(seats, /<circle /g)).toBe(0);
     expect(count(seats, /href="\/crew-\d\.webp"/g)).toBe(17);
-    // With it, the picture seats the cohort and only the flatmates sit on top, in row two.
+    expect(count(seats, /mask="url\(#li-back-fade\)"/g)).toBe(21);
+    // With it, the picture seats the cohort and the flatmates sit in its front row, over the
+    // painted people: whole, no fade, their cut edge on the picture's own.
     setPicture(CROWD_ART.audience, '/audience.webp');
     const svg = stageSvg('');
     expect(svg).toContain('<image href="/audience.webp" x="0" y="533" width="1600" height="367"/>');
     expect(count(svg, /href="\/crew-/g)).toBe(0);
-    for (const name of ['brainorb', 'bitblitboi', 'shadrach', 'franchovy']) {
-      expect(
-        count(svg, new RegExp(`href="/${name}\\.webp"[^>]*mask="url\\(#li-back-fade\\)"`)),
-      ).toBe(1);
+    expect(count(svg, /mask="url\(#li-back-fade\)"/g)).toBe(0);
+    expect(FRONT_ROW.map(([name]) => name).sort()).toEqual(
+      ['bitblitboi', 'brainorb', 'franchovy', 'shadrach'].sort(),
+    );
+    for (const [name, x] of FRONT_ROW) {
+      const [bx, by, bw, bh] = imageBox(svg, name);
+      expect(bx + bw / 2, name).toBeCloseTo(x, 0);
+      expect(by + FRONT_EDGE.back * bh, name).toBeCloseTo(FRONT_EDGE.y, 0);
+      expect(bx, name).toBeGreaterThanOrEqual(0);
+      expect(bx + bw, name).toBeLessThanOrEqual(1600);
+      expect(svg.indexOf('/audience.webp')).toBeLessThan(svg.indexOf(`/${name}.webp`));
     }
-    expect(svg.indexOf('/audience.webp')).toBeLessThan(svg.indexOf('/brainorb.webp'));
+    // The audience picture's own cut edge is 14 above the stage bottom.
+    expect(FRONT_EDGE.y).toBe(900 - 14);
     const pic = ART2D[CROWD_ART.brainorb];
     expect(BACK_SIZE.width / BACK_SIZE.height).toBeCloseTo(pic.width / pic.height, 3);
   });

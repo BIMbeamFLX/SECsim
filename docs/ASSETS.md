@@ -658,8 +658,10 @@ code drawings: the four walls and the stage are backplates at the full viewBox; 
 object stands at its spot in `SPOTS`, over its hotspot box of `b2-guides` (wall things keep the
 box, furniture moves down onto the floor below y 700); the eight print icons fill the print
 symbols; the audience
-picture seats the cohort and the four flatmates sit on it in row two as their backs. The crew
-backs fill the 21 seats only when the audience picture is missing. What the game writes (labels,
+picture seats the cohort and the four flatmates sit in its front row as their backs, each over
+one painted person whole (`FRONT_ROW`; BrainOrb on the right aisle seat, so his glass head shows
+the wall). The crew backs fill the 21 seats, the flatmates in row two, only when the audience
+picture is missing. What the game writes (labels,
 digits, names, prints, lamps, LEDs, the screen) stays code on top, and each slot keeps its code
 drawing until its picture loads.
 
