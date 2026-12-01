@@ -271,7 +271,7 @@
    "license_url": "https://github.com/phosphor-icons/core/blob/main/LICENSE",
    "source": "https://phosphoricons.com",
    "used_as": "Pictograms of the tech stack shelf and its cards",
-   "changes": "4 icons inlined as SVG, drawn in the colour of the text around them: cell-tower-duotone, compass-rose-duotone, hard-drives-duotone, ping-pong-duotone."
+   "changes": "9 icons inlined as SVG, drawn in the colour of the text around them: cell-tower-duotone, cigarette-slash-duotone, compass-rose-duotone, door-open-duotone, hard-drives-duotone, person-simple-run-duotone, ping-pong-duotone, seatbelt-duotone, toilet-duotone."
   },
   {
    "kind": "font",

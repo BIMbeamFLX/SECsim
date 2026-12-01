@@ -1,6 +1,6 @@
 /**
- * Which icon fills which slot of the interface (ORDERS-b3.md, "Icons Claude takes from
- * Lucide/Phosphor"). One table per place, so a slot asks here instead of naming a glyph.
+ * Which icon fills which slot of the interface (ORDERS-b3.md and ORDERS-b4.md, "Icons Claude
+ * takes from Lucide/Phosphor"). One table per place, so a slot asks here instead of naming a glyph.
  * The drawings live in the registry (icons.ts); a slot that paints into a canvas takes the
  * SVG from iconSvg() and draws it in the code colours.
  */
@@ -124,3 +124,19 @@ export const MAP_MARK_ICONS = {
 
 /** The cheat mark: the Cheats section and a cheated week in the logbook (quests/). */
 export const CHEAT_ICON: IconName = 'parrot';
+
+/**
+ * Cabin sign pictograms, drawn on the sign faces in the code colours
+ * (cinematic/scenes/cabin/atlas.ts). One family, Phosphor duotone, so the four signs match;
+ * the faces, "EXIT" and "WC" stay code.
+ */
+export const CABIN_SIGN_ICONS = {
+  exitRun: 'cabin-exit-run',
+  exitDoor: 'cabin-exit-door',
+  lavatory: 'cabin-wc',
+  fastenBelt: 'cabin-belt',
+  noSmoking: 'cabin-no-smoking',
+} as const satisfies Record<string, IconName>;
+
+/** Office kitchen sign glyph, drawn by code on its plate (cinematic/scenes/office/build.ts). */
+export const KITCHEN_SIGN_ICON: IconName = 'coffee';

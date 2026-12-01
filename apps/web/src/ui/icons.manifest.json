@@ -122,7 +122,12 @@
     "note": { "lib": "lucide", "src": "circle-dot" },
     "you": { "lib": "lucide", "src": "locate-fixed" },
     "compass": { "lib": "phosphor", "src": "compass-rose-duotone" },
-    "parrot": { "lib": "own", "src": "parrot" }
+    "parrot": { "lib": "own", "src": "parrot" },
+    "cabin-exit-run": { "lib": "phosphor", "src": "person-simple-run-duotone" },
+    "cabin-exit-door": { "lib": "phosphor", "src": "door-open-duotone" },
+    "cabin-wc": { "lib": "phosphor", "src": "toilet-duotone" },
+    "cabin-belt": { "lib": "phosphor", "src": "seatbelt-duotone" },
+    "cabin-no-smoking": { "lib": "phosphor", "src": "cigarette-slash-duotone" }
   },
   "favicon": { "lib": "lucide", "src": "sailboat" }
 }

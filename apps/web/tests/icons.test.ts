@@ -19,8 +19,16 @@ interface Manifest {
   favicon: { lib: string; src: string };
 }
 
-/** Phosphor marks outside the tech stack: filled glyphs Lucide lacks (ORDERS-b3.md). */
-const PHOSPHOR_MARKS = new Set(['ping-pong', 'compass']);
+/** Phosphor marks outside the tech stack: filled glyphs Lucide lacks (ORDERS-b3.md, -b4.md). */
+const PHOSPHOR_MARKS = new Set([
+  'ping-pong',
+  'compass',
+  'cabin-exit-run',
+  'cabin-exit-door',
+  'cabin-wc',
+  'cabin-belt',
+  'cabin-no-smoking',
+]);
 
 const manifest = JSON.parse(
   readFileSync(join(WEB, 'src/ui/icons.manifest.json'), 'utf8'),
@@ -118,7 +126,8 @@ describe('icon registry', () => {
 
   it('stays small: only the used icons are in the bundle', () => {
     const bytes = ICON_NAMES.reduce((sum, name) => sum + iconSource(name).body.length, 0);
-    expect(bytes).toBeLessThan(16_000);
+    // The five Phosphor cabin signs of batch 4 add about 3.3 KB.
+    expect(bytes).toBeLessThan(20_000);
   });
 
   it('uses one family for the interface and one for the tech stack pictograms', () => {
