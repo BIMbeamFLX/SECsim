@@ -1,10 +1,11 @@
 """Offline tests for the 2D art pipeline: manifest, WebP conversion with exact alpha, pins."""
 
 import io
+import random
 from pathlib import Path
 
 import pytest
-from PIL import Image
+from PIL import Image, ImageFilter
 
 from tools.assets import art2d
 
@@ -59,6 +60,11 @@ def test_repo_manifest_is_pinned_and_skips_the_returned_files() -> None:
     orders = {entry["order"] for entry in entries}
     assert not {"b1-start-gate", "b1-to-portrait"} & orders
     assert all(entry["path"].startswith("art2d/") for entry in entries)
+
+
+def test_only_the_returned_backdrops_carry_a_detail_waiver() -> None:
+    waived = {e["order"] for e in art2d.load_art() if e.get("detail_waiver")}
+    assert waived == {"b1-loading", "b1-lockin-title", "b1-pp-backdrop"}
 
 
 def test_validate_rejects_bad_paths_sources_and_sums() -> None:
@@ -126,3 +132,43 @@ def test_publish_refuses_a_changed_master(tmp_path: Path) -> None:
     (incoming / "b9-test" / "b9-test.png").write_bytes(master_png((32, 32)))
     problems = art2d.publish(entries, incoming, root)
     assert len(problems) == 1 and "master" in problems[0]
+
+
+def noise(size: tuple[int, int], seed: int = 1) -> Image.Image:
+    """An opaque grey picture with detail down to single pixels."""
+    data = random.Random(seed).randbytes(size[0] * size[1])
+    return Image.frombytes("L", size, data).convert("RGB")
+
+
+def upscaled(size: tuple[int, int]) -> Image.Image:
+    """A soft painting rendered at a quarter of the size and resampled up, like b1-loading."""
+    small = noise((size[0] // 4, size[1] // 4)).filter(ImageFilter.GaussianBlur(1))
+    return small.resize(size, Image.Resampling.LANCZOS)
+
+
+def full_screen(**over: object) -> dict:
+    """An opaque full-screen row at the smallest full-screen width."""
+    width = art2d.FULL_SCREEN_WIDTH
+    return row(alpha=False, width=width, height=width * 9 // 16) | over
+
+
+def test_detail_gate_rejects_a_full_screen_master_resampled_up() -> None:
+    entry = full_screen()
+    size = (entry["width"], entry["height"])
+    soft = upscaled(size)
+    assert art2d.detail_rms(soft) < art2d.MIN_DETAIL_RMS
+    with pytest.raises(ValueError, match="too soft"):
+        art2d.encode_webp(soft, entry)
+    sharp = noise(size)
+    assert art2d.detail_rms(sharp) > art2d.MIN_DETAIL_RMS
+    assert art2d.encode_webp(sharp, entry)
+
+
+def test_detail_gate_keeps_a_waived_row_and_skips_small_pictures() -> None:
+    entry = full_screen(detail_waiver="sent back as b9-test-v2")
+    size = (entry["width"], entry["height"])
+    soft = upscaled(size)
+    assert art2d.encode_webp(soft, entry)
+    assert art2d.encode_webp(upscaled((32, 24)), row(alpha=False))
+    assert art2d.validate_art([full_screen(detail_waiver=" ")], pinned=False)
+    assert art2d.validate_art([full_screen(detail_waiver="why")], pinned=False) == []

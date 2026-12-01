@@ -11,6 +11,11 @@ asset server, VITE_ASSET_BASE). The client reads them through apps/web/src/art2d
 
 WebP keeps the alpha channel lossless (alpha_quality 100), so alpha 255 inside stays 255; the
 colour is lossy at the quality of the row. Masters are only read, never changed.
+
+Detail gate: a full-screen row (at least FULL_SCREEN_WIDTH wide) must carry real detail at its
+size. The picture is shrunk to half and enlarged back; a master that was only resampled up from
+a small render loses almost nothing on that trip, so an RMS difference below MIN_DETAIL_RMS is
+rejected. A row may name a `detail_waiver` (why it is kept for now, e.g. sent back for -v2).
 """
 
 import argparse
@@ -23,7 +28,7 @@ import sys
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from PIL import Image
+from PIL import Image, ImageChops, ImageStat
 
 from . import core
 
@@ -52,7 +57,10 @@ ART_KEYS = frozenset(
         "sha256",
     }
 )
+OPTIONAL_KEYS = frozenset({"detail_waiver"})
 MAX_EDGE = 4096
+FULL_SCREEN_WIDTH = 1920
+MIN_DETAIL_RMS = 1.5
 _SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 _ORDER_RE = re.compile(r"^b[0-9]+[a-z]?-[a-z0-9-]+$")
 
@@ -106,6 +114,9 @@ def validate_art(entries: object, pinned: bool = True) -> list[str]:
             errors.append(f"[{i}] bad quality: {entry['quality']}")
         if not isinstance(entry["alpha"], bool):
             errors.append(f"[{i}] alpha is not a bool")
+        waiver = entry.get("detail_waiver")
+        if waiver is not None and not (isinstance(waiver, str) and waiver.strip()):
+            errors.append(f"[{i}] detail_waiver is not a reason")
         if not pinned:
             continue
         if not _is_count(entry["bytes"], 1, core.MAX_FILE_BYTES):
@@ -121,6 +132,31 @@ def sha256_hex(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def detail_rms(image: Image.Image) -> float:
+    """RMS difference (0-255) between a picture and its half-size round trip; low means soft."""
+    rgb = image.convert("RGB")
+    half = (max(1, rgb.width // 2), max(1, rgb.height // 2))
+    back = rgb.resize(half, Image.Resampling.LANCZOS).resize(rgb.size, Image.Resampling.LANCZOS)
+    rms = ImageStat.Stat(ImageChops.difference(rgb, back)).rms
+    return (sum(v * v for v in rms) / len(rms)) ** 0.5
+
+
+def check_detail(image: Image.Image, entry: Entry) -> None:
+    """Raise if a full-screen row is too soft at its size, unless the row carries a waiver."""
+    if entry["width"] < FULL_SCREEN_WIDTH:
+        return
+    rms = detail_rms(image)
+    if rms >= MIN_DETAIL_RMS:
+        return
+    if entry.get("detail_waiver"):
+        log.warning("%s soft (detail %.2f): %s", entry["path"], rms, entry["detail_waiver"])
+        return
+    raise ValueError(
+        f"too soft for full screen: detail {rms:.2f} < {MIN_DETAIL_RMS} "
+        "(resampled up from a small render? ask for a native render)"
+    )
+
+
 def encode_webp(master: Image.Image, entry: Entry) -> bytes:
     """Encode a master as the WebP of its row; raises if alpha does not survive exactly."""
     mode = "RGBA" if entry["alpha"] else "RGB"
@@ -133,6 +169,7 @@ def encode_webp(master: Image.Image, entry: Entry) -> bytes:
             raise ValueError(f"master {image.width}x{image.height} is smaller than {size}")
         # Pillow scales RGBA premultiplied, so no dark fringe appears at the edges.
         image = image.resize(size, Image.Resampling.LANCZOS)
+    check_detail(image, entry)
     buffer = io.BytesIO()
     image.save(buffer, "WEBP", quality=entry["quality"], alpha_quality=100, method=6)
     data = buffer.getvalue()

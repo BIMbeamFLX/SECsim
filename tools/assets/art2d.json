@@ -14,7 +14,8 @@
     "license": "own art of the SECsim project",
     "source_sha256": "4d7f8fa0af00c2659c276b5e97b7f84a0f9894b3705886637a41b15bd61fa3c3",
     "bytes": 178706,
-    "sha256": "b17c78c6e1437c8492f0ef74411e39a753341d2dcffe97e1a0f651c5b292ca75"
+    "sha256": "b17c78c6e1437c8492f0ef74411e39a753341d2dcffe97e1a0f651c5b292ca75",
+    "detail_waiver": "upscaled from about 600 px; sent back on 2026-12-01 as b1-loading-v2, kept until it arrives"
   },
   {
     "asset": "lockin-title",
@@ -31,7 +32,8 @@
     "license": "own art of the SECsim project",
     "source_sha256": "73539875ab62e0230d2cc7d54a6452b33a8d10571c368b1a5d9c9cb66cd87d79",
     "bytes": 172468,
-    "sha256": "648ab898824d9e40f00753321225dce5d3dbbbc851f62af44c809c4ab3bb62a4"
+    "sha256": "648ab898824d9e40f00753321225dce5d3dbbbc851f62af44c809c4ab3bb62a4",
+    "detail_waiver": "upscaled from about 600 px; sent back on 2026-12-01 as b1-lockin-title-v2, kept until it arrives"
   },
   {
     "asset": "minigames-pingpong-courtyard",
@@ -48,7 +50,8 @@
     "license": "own art of the SECsim project",
     "source_sha256": "5653779e776e644adeba713e6558ad242d5d8f2987b9a7d13162a4e46b20fbb1",
     "bytes": 168408,
-    "sha256": "0cc2dca7a95020e27ab800aeadf4a6e340a815f33354eb2a8d2685a96b7c1ba1"
+    "sha256": "0cc2dca7a95020e27ab800aeadf4a6e340a815f33354eb2a8d2685a96b7c1ba1",
+    "detail_waiver": "upscaled from about 600 px; sent back on 2026-12-01 as b1-pp-backdrop-v2, kept until it arrives"
   },
   {
     "asset": "intro-office-clock",

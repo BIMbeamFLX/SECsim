@@ -626,7 +626,9 @@ published path below `assets/`, order and master file, target size, WebP quality
 sha256 of master and WebP, origin and licence (own art of the project). The command writes WebP
 into the gitignored `apps/web/public/assets/art2d/` (later the asset server). Alpha stays
 lossless, so alpha 255 inside stays 255; the colour is lossy (full screen 82, panels 85, the rest
-88). Masters are only read.
+88). Masters are only read. Detail gate: a full-screen row (1920 px wide or more) is shrunk to
+half and enlarged back; an RMS difference below 1.5 means the master was resampled up from a
+small render, and the row is rejected unless it names a `detail_waiver`.
 
 ```bash
 uv run python -m tools.assets.art2d                    # convert and verify every row
@@ -638,7 +640,10 @@ The client asks for a picture by its row id through `apps/web/src/art2d.ts` (`wi
 picture is swapped in only once it has loaded; otherwise the slot keeps its CSS or code drawing,
 never a broken image. Batch 1: 35 files, about 1.2 MB; the portraits ship at 160 px like the crew
 portraits, the rest at the ordered size. `b1-start-gate` and `b1-to-portrait` went back for a
-redo (`VERDICTS-b1.md`). Menu > Credits lists each batch with all its pictures.
+redo (`VERDICTS-b1.md`). On 2026-12-01 the three full-screen backdrops (`b1-loading`,
+`b1-lockin-title`, `b1-pp-backdrop`) went back as `-v2`: their real detail is about 600 px wide
+inside the 2560 px file (detail 0.54 to 0.58). They stay in the game with a `detail_waiver` until
+the native renders arrive. Menu > Credits lists each batch with all its pictures.
 
 ## Asset round 1 (2026-11-22)
 
