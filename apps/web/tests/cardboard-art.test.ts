@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ART2D, art2dUrl } from '../src/art2d';
+import { ART2D, type Art2dKey, art2dUrl } from '../src/art2d';
 import { SIGN_INSET_ART } from '../src/cinematic/art/insets';
 import { LABEL_ART } from '../src/cinematic/assets/trailer';
 import { SEAL_SIGN_ART } from '../src/cinematic/scenes/arrival/extras';
@@ -13,9 +13,8 @@ const aspect = (key: keyof typeof ART2D): number => ART2D[key].width / ART2D[key
 
 describe('airport cardboard (ORDERS-b4.md I4, shot s22)', () => {
   it('asks for the four cardboard pictures below the asset base', () => {
-    const urls = [SEAL_SIGN_ART, SIGN_INSET_ART, LABEL_ART.crate, LABEL_ART.espresso].map((key) =>
-      art2dUrl(key, '/'),
-    );
+    const keys: Art2dKey[] = [SEAL_SIGN_ART, SIGN_INSET_ART, LABEL_ART.crate, LABEL_ART.espresso];
+    const urls = keys.map((key) => art2dUrl(key, '/'));
     expect(new Set(urls).size).toBe(4);
     for (const url of urls) expect(url).toMatch(/^\/assets\/art2d\/airport\/cardboard\/.+\.webp$/);
   });
