@@ -715,6 +715,25 @@ note gets the orange or grey blot with the seal glyph once its seal is inspected
 blot waits for the week 2 barbecue invitation (batch 4). Each slot keeps its plain look until
 its picture has loaded, and when it fails.
 
+Batch 3 intro wiring (A3, B3, E1, E2 and the batch-1 redos). The start screen
+(`cinematic/engine/gate-art.ts`) lays `ui-start-gate` under its title and prompt, covered and
+under a dark wash; the black comic splash stays when it fails. The loading screen, the lock-in
+title and the courtyard take their redos at the same paths with no code change; the trolley is
+grey itself. The field guide (`cinematic/scenes/office/pages.ts`) shows the four objects in
+their square cells (VOICE moves onto the switch's painted plate) and the painted hands at their
+aspect around the code card. The safety card puts its pictogram panel in the left 34 % of its
+panel (same aspect); the seat note (inset and 3D note, `arrival/kiosk.ts`) is the painted paper
+under the handwriting. CATCH!'s result inset shows the dry or wet hand (both or neither), CONVINCE!
+lights T, A, X, I in the window of the roof sign shown at 96x32, DECLINE! repeats the seamless
+desk at the strip's height. The airport (`arrival/airport-art.ts`) paints each canvas at its
+picture's pixels and sets the words into the empty fields; the tour band is stretched to the
+bus as ordered, its camera pictogram not. The bank lightbox stays grey (its code look lost the
+orange bar). The grey office (`office/screens.ts` `OFFICE_ART`, `dressing.ts`, `build.ts`,
+`props.ts`) draws the posters and notes into the atlas, the banner (pale words on grey vinyl),
+the steel plaque and the hourglass poster, the whiteboard base under the chart, the five screen
+pictures under their words (monitor planes are 16:10 now) and the city behind the rain. Each
+slot keeps its code look until its picture loads, and when it fails.
+
 ## Asset round 1 (2026-11-22)
 
 Six groups of built models in `apps/web/public/assets/models/<group>/<set>/` (git-ignored,
