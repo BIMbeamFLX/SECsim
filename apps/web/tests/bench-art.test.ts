@@ -9,7 +9,8 @@ import { scene, type ViewModel } from '../src/bench/view';
 import { BENCH_CHIP_ICON, HOWTO_ICONS } from '../src/ui/iconSlots';
 import { ICON_DATA } from '../src/ui/icons.data';
 
-const css = readFileSync(new URL('../src/bench/bench.css', import.meta.url), 'utf-8');
+// A Windows checkout with core.autocrlf has CRLF line ends; the checks below expect LF.
+const css = readFileSync(new URL('../src/bench/bench.css', import.meta.url), 'utf-8').replace(/\r\n/g, '\n');
 
 /** A fake URL per picture, so an <image> tells which picture it shows. */
 const fake = (key: Art2dKey): string => `/art/${key}.webp`;
