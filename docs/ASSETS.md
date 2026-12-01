@@ -645,6 +645,14 @@ redo (`VERDICTS-b1.md`). On 2026-12-01 the three full-screen backdrops (`b1-load
 inside the 2560 px file (detail 0.54 to 0.58). They stay in the game with a `detail_waiver` until
 the native renders arrive. Menu > Credits lists each batch with all its pictures.
 
+Batch 2 (2026-12-01): 84 files, about 2.2 MB, in `art2d/lockin/` (walls, stage, audience,
+backs, objects, bank, icons), `art2d/seal/`, `art2d/catch/`, `art2d/minigames/`,
+`art2d/talks/w1/` and `art2d/howto/`. Eight files ship from their accepted `-v2` masters
+(`VERDICTS-b2.md`): the four walls, the audience, BitBlitBoi's back and both cups. Each row
+ships at about twice its shown size, never above the master: the lock-in objects and bank props
+at 0.6 of the master, the walls and the stage at 1600x900 (the lock-in viewBox, quality 78 and
+82), so a wall stays under 200 KB; the audience at 1600x367 (about 96 KB).
+
 ## Asset round 1 (2026-11-22)
 
 Six groups of built models in `apps/web/public/assets/models/<group>/<set>/` (git-ignored,
