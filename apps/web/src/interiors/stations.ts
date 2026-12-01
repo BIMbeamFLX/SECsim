@@ -1,5 +1,18 @@
 import { Builder, blue, brass, clay, dark, ink, metal, oak, pale } from './kit';
+import { COURIER_SCREEN_ART, PRESS_LABEL_ART, READING_LIST_ART } from './papers';
 import type { Prop } from './rooms';
+
+/**
+ * Faces of the painted planes, in metres: a reading list as big as its paper (0.54 x 0.74, the
+ * 256 x 352 picture), the courier screen over the lit glass at the 512 x 296 aspect (it laps
+ * 2 cm onto the bezel top and bottom, inside the 1.08 x 0.62 case), and the press label as big
+ * as the paper on the reader (0.32 x 0.23, the 256 x 184 picture).
+ */
+export const PLANE_FACES = {
+  readingList: [.54, .74],
+  courierScreen: [1, 1 / (512 / 296)],
+  pressLabel: [.32, .23],
+} as const;
 
 /** Draw the silhouette, working surface and contact points for one interactive station. */
 export function furnish(b: Builder, prop: Prop, active: boolean, painted = false) {
@@ -45,15 +58,21 @@ export function furnish(b: Builder, prop: Prop, active: boolean, painted = false
       b.box(0, .973, .04, .214, .015, .391, dark);
       for (const z of [-.044, .092]) b.box(0, .985, z, .153, .009, .075, pale);
       break;
-    case 'account': case 'checker':
+    case 'account': case 'checker': {
       b.table(1.74);
       b.screen(0, 1.32, -.19, 1.08, .62, prop === 'account' ? 0x637668 : 0x59546d);
       b.box(0, .929, .08, 1.06, .075, .51, metal);
-      for (const x of [-.23, .23]) {
+      // The painted screen carries its own avatar circle and seal ring; the boxes stand in.
+      const face = COURIER_SCREEN_ART[prop];
+      if (b.has(face)) {
+        const [w, h] = PLANE_FACES.courierScreen;
+        b.plane(face, 0, 1.32, -.136, w, h, { glow: true });
+      } else for (const x of [-.23, .23]) {
         b.box(x, 1.38, -.13, .21, .19, .015, pale);
         b.part('ball', x, 1.405, -.114, .073, .073, .017, ink);
       }
       b.paper(-.62, .912, .03); break;
+    }
     case 'satchel':
       b.table(); b.box(-.30, 1.17, -.05, .73, .48, .36, 0x876c43);
       b.box(-.30, 1.35, .146, .55, .18, .052, oak);
@@ -112,14 +131,20 @@ export function furnish(b: Builder, prop: Prop, active: boolean, painted = false
       }
       b.table(2.2, .5); b.part('tube', .42, 1.02, .11, .17, .58, .17, brass, 1.57);
       break;
-    case 'notice':
+    case 'notice': {
       b.box(0, 1.34, -.18, 1.95, 1.32, .16, oak);
       b.box(0, 1.34, -.088, 1.78, 1.15, .03, 0xb38a57);
-      for (const x of [-.44, .42]) {
+      const lists = [READING_LIST_ART.brainorb, READING_LIST_ART.shadrach];
+      for (const [i, x] of [-.44, .42].entries()) {
         b.box(x, 1.35, -.058, .54, .74, .025, pale, x * .09);
         b.tube(x, .4, -.18, .09, .8, dark);
-        for (let j = 0; j < 3; j++) b.box(x, 1.52 - j * .16, -.036, .33, .035, .018, blue);
+        // The painted list on the paper's face; the blue lines stand in until it loads.
+        if (b.has(lists[i])) {
+          const [w, h] = PLANE_FACES.readingList;
+          b.plane(lists[i], x, 1.35, -.0445, w, h, { rz: x * .09 });
+        } else for (let j = 0; j < 3; j++) b.box(x, 1.52 - j * .16, -.036, .33, .035, .018, blue);
       } break;
+    }
     case 'guest':
       b.table();
       for (const x of [-.52, .52]) {
@@ -131,7 +156,13 @@ export function furnish(b: Builder, prop: Prop, active: boolean, painted = false
       b.table(); b.box(-.31, .99, -.08, .85, .18, .52, dark);
       b.box(-.61, 1.24, -.2, .14, .50, .2, metal);
       b.box(-.34, 1.47, -.2, .66, .13, .18, metal);
-      b.tube(-.15, 1.25, -.17, .17, .34, brass); b.paper(-.2, 1.09, -.04);
+      b.tube(-.15, 1.25, -.17, .17, .34, brass);
+      if (b.has(PRESS_LABEL_ART)) {
+        // The printed label, face up on its paper, its top towards the press.
+        const [w, h] = PLANE_FACES.pressLabel;
+        b.box(-.2, 1.09, -.04, w, .016, h, pale);
+        b.plane(PRESS_LABEL_ART, -.2, 1.0985, -.04, w, h, { rx: -Math.PI / 2 });
+      } else b.paper(-.2, 1.09, -.04);
       for (const x of [.44, .75]) { b.box(x, .939, .04, .15, .08, .4, ink); b.box(x, .937, .28, .12, .05, .10, metal); }
       break;
     case 'pingpong': case 'pool': {

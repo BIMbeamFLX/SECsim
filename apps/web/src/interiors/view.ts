@@ -7,7 +7,8 @@ import { readStored } from '../collectibles/store';
 import { buildInterior } from './models';
 import { aislePosition, type Interior, type Prop, STATION_X } from './rooms';
 import { addInteriorCast, loadInteriorPlayer } from './cast';
-import { dawnBoardPicture, loadDawnBoard } from './papers';
+import { loadPlanePictures, planePicturesIn } from './kit';
+import { dawnBoardPicture, loadDawnBoard, roomPlaneArt } from './papers';
 
 /** A small, on-demand render of the room. Only a moving visitor requests additional frames. */
 export function createInteriorView(host: HTMLElement, room: Interior, inspect: (index: number) => void,
@@ -58,6 +59,10 @@ export function createInteriorView(host: HTMLElement, room: Interior, inspect: (
   // The painted notice sheets come in once their pictures have loaded.
   if (room.stations.some(s => s.prop === 'signed-board') && !dawnBoardPicture())
     void loadDawnBoard().then(ok => { if (ok && !closed) refresh(); });
+  // So do the painted papers and screens of the week 2 and 3 rooms (textured planes, kit.ts).
+  const planeArt = roomPlaneArt(room.stations.map(s => s.prop));
+  if (!planePicturesIn(planeArt))
+    void loadPlanePictures(planeArt).then(ok => { if (ok && !closed) refresh(); });
   const player = new Group();
   const foot = new Mesh(new CircleGeometry(.22, 24),
     new MeshBasicMaterial({color: 0x474337, opacity: .44, transparent: true, depthWrite: false}));

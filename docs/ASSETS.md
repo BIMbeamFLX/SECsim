@@ -813,7 +813,12 @@ and rosette, the stack below in its grey-beige) and the ATM slip hanging from th
 their words in grey ink. The lock-in result stamps words over ten letters (GLORIOUS FAILURE) in
 `ui-stamp-long` at the height of the short frame, so only the length grows. Zé's badge is mapped
 to his barbecue lines (`barbecue/barbecue.ts` `BBQ_SPEAKER_ART`); no view shows the barbecue
-yet. The `b4-n-*` room papers wait for the textured planes in `interiors/kit.ts`.
+yet. The `b4-n-*` room papers are textured planes of `interiors/kit.ts` (`Builder.plane`): the
+two reading lists on the tube-post board (BrainOrb's left, Shadrach's right) at the size of
+their papers, the courier screens lit over the glass at the picture's aspect (2 cm onto the
+bezel, inside the case), and the press label face up on its paper. A room is built with the
+plain boxes at once and again once its pictures are in (`interiors/view.ts`, as the dawn
+notices); the squiggle bars and the screen's stand-in cards then give way.
 Each slot keeps its code look until its picture loads, and when it fails.
 
 Batch 4 Bench Day (B1; `apps/web/src/bench/art.ts`). The set is drawn at twice the 760x300

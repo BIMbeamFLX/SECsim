@@ -1,7 +1,9 @@
 import {
-  BoxGeometry, Color, CylinderGeometry, Euler, Group, InstancedMesh, Matrix4,
-  MeshStandardMaterial, Quaternion, SphereGeometry, Vector3,
+  BoxGeometry, Color, CylinderGeometry, Euler, Group, InstancedMesh, Matrix4, Mesh,
+  MeshStandardMaterial, PlaneGeometry, Quaternion, SphereGeometry, SRGBColorSpace, Texture,
+  Vector3,
 } from 'three';
+import { type Art2dKey, loadArt2d } from '../art2d';
 
 export const oak = 0x976841, dark = 0x252d31, pale = 0xeee3cb, metal = 0x8c999c;
 export const ink = 0x2f4650, clay = 0xb5684b, brass = 0xb89a62, blue = 0x477789;
@@ -11,11 +13,56 @@ const shapes = () => ({
 });
 type Shape = keyof ReturnType<typeof shapes>;
 
+/** A loaded picture of a textured plane. */
+export type PlanePicture = HTMLImageElement | HTMLCanvasElement | ImageBitmap;
+
+/** A painted paper or screen face: its picture on a plane, w x h metres. */
+interface Plane { key: Art2dKey; matrix: Matrix4; glow: boolean }
+
+/**
+ * Pictures of the textured planes that have loaded. A room is built at once with the plain
+ * boxes; once its pictures are in, it is built again with the planes (view.ts).
+ */
+const planePictures = new Map<Art2dKey, PlanePicture>();
+
+/** Load the pictures of the textured planes; true when at least one came in. */
+export async function loadPlanePictures(keys: readonly Art2dKey[]): Promise<boolean> {
+  const images = await Promise.all(keys.map(async (key) => {
+    const image = await loadArt2d(key);
+    if (image) planePictures.set(key, image);
+    return image;
+  }));
+  return images.some(image => image !== null);
+}
+
+/** True once every picture of `keys` has loaded (or there is none). */
+export function planePicturesIn(keys: readonly Art2dKey[]): boolean {
+  return keys.every(key => planePictures.has(key));
+}
+
 /** Shared primitives and per-instance colours keep the whole room within four mesh draws. */
 export class Builder {
   parts = new Map<Shape, { matrix: Matrix4; color: number }[]>();
+  planes: Plane[] = [];
+  /** The loaded plane pictures this room may use (tests hand in their own). */
+  pictures: ReadonlyMap<Art2dKey, PlanePicture> = planePictures;
   ox = 0;
   oz = 0;
+  /** True when the picture of `key` is in: the station then draws its plane, not plain boxes. */
+  has(key: Art2dKey) {
+    return this.pictures.has(key);
+  }
+  /**
+   * A textured plane facing +z (rx turns it, -PI/2 lays it face up), w x h metres, its picture
+   * unstretched when w / h is the picture's aspect. `glow` lights a screen face from within.
+   */
+  plane(key: Art2dKey, x: number, y: number, z: number, w: number, h: number,
+    { rx = 0, rz = 0, glow = false }: { rx?: number; rz?: number; glow?: boolean } = {}) {
+    if (!this.has(key)) return;
+    const matrix = new Matrix4().compose(new Vector3(x + this.ox, y, z + this.oz),
+      new Quaternion().setFromEuler(new Euler(rx, 0, rz)), new Vector3(w, h, 1));
+    this.planes.push({ key, matrix, glow });
+  }
   part(shape: Shape, x: number, y: number, z: number, w: number, h: number, d: number,
     color: number, rz = 0, rx = 0, ry = 0) {
     const matrix = new Matrix4().compose(new Vector3(x + this.ox, y, z + this.oz),
@@ -61,10 +108,37 @@ export class Builder {
       mesh.castShadow = mesh.receiveShadow = true;
       root.add(mesh);
     }
+    const sheet = new PlaneGeometry(1, 1);
+    const looks = new Map<string, MeshStandardMaterial>();
+    for (const { key, matrix, glow } of this.planes) {
+      const id = `${key}${glow ? ':glow' : ''}`;
+      let look = looks.get(id);
+      if (!look) {
+        const map = new Texture(this.pictures.get(key));
+        map.colorSpace = SRGBColorSpace;
+        map.anisotropy = 4;
+        map.needsUpdate = true;
+        look = new MeshStandardMaterial(glow
+          ? { map, roughness: .5, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: .45 }
+          : { map, roughness: .9 });
+        looks.set(id, look);
+      }
+      const face = new Mesh(sheet, look);
+      face.name = `plane:${key}`;
+      matrix.decompose(face.position, face.quaternion, face.scale);
+      face.receiveShadow = true;
+      root.add(face);
+    }
     return { root, dispose() {
-      for (const child of root.children) (child as InstancedMesh).dispose();
+      for (const child of root.children)
+        if (child instanceof InstancedMesh) child.dispose();
       for (const g of Object.values(geometries)) g.dispose();
       material.dispose();
+      sheet.dispose();
+      for (const look of looks.values()) {
+        look.map?.dispose();
+        look.dispose();
+      }
     } };
   }
 }
