@@ -76,4 +76,11 @@ describe('barbecue invitation card', () => {
     expect(css).toContain('.mission-invite.is-painted .mission-invite-dot { display: none; }');
     expect(css).toMatch(/\.mission-invite\.is-painted \.mission-guests span \{[^}]*white-space: nowrap;/);
   });
+
+  it('keeps a checked tag on one line in the plain fallback too', () => {
+    const css = readFileSync(new URL('../src/missions/missions.css', import.meta.url), 'utf-8');
+    // The base rule, not only the painted card, sets the check beside the name.
+    expect(css).toMatch(/\n\.mission-guests span \{[^}]*display: inline-flex;[^}]*align-items: center;/);
+    expect(css).toMatch(/\n\.mission-guests svg \{[^}]*width: 1em;[^}]*height: 1em;/);
+  });
 });

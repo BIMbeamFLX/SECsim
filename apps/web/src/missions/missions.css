@@ -14,7 +14,14 @@
 .mission-page button:disabled { opacity: .5; }
 .mission-page [hidden] { display: none; }
 .mission-guests { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .65rem; }
-.mission-guests span { padding: .2rem .5rem; border: 1px dashed var(--ui-line); }
+.mission-guests span {
+  display: inline-flex;
+  align-items: center;
+  gap: .2em;
+  padding: .2rem .5rem;
+  border: 1px dashed var(--ui-line);
+}
+.mission-guests svg { width: 1em; height: 1em; flex: none; }
 .mission-guests .is-delivered { border: 1px solid #b080ec; color: #d9b6ff; }
 .mission-field .mission-stream { stroke-dasharray: 3 5; }
 
@@ -192,15 +199,11 @@
 .mission-invite.is-painted .mission-invite-dot { display: none; }
 .mission-invite.is-painted .mission-guests { justify-content: center; gap: .3em; margin-top: .5em; }
 .mission-invite.is-painted .mission-guests span {
-  display: inline-flex;
-  align-items: center;
-  gap: .2em;
   padding: .1em .4em;
   border-color: #8b7a5d;
   font-size: .92em;
   white-space: nowrap;
 }
-.mission-invite.is-painted .mission-guests svg { width: 1em; height: 1em; flex: none; }
 .mission-invite.is-painted .mission-guests .is-delivered { border-color: #6a3fc0; color: #4b2392; }
 .mission-invite-wax {
   position: absolute;
