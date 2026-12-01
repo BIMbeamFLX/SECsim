@@ -5,7 +5,7 @@
  */
 import type { BayOuting } from '../missions/bayOutings';
 import { icon } from '../ui/icons';
-import { MENU_ROW_ICONS } from '../ui/iconSlots';
+import { CHEAT_ICON, MENU_ROW_ICONS } from '../ui/iconSlots';
 import { type CheatExtra, type CheatsModel, type CheatWeek, cheatsModel } from './cheats';
 import { LOGBOOK } from './logbook.data';
 import type { QuestStore } from './store';
@@ -107,7 +107,8 @@ export function cheatsSection(
   section.className = 'cheats';
   section.dataset.section = 'cheats';
   const summary = document.createElement('summary');
-  summary.textContent = texts.heading;
+  // The parrot marks cheats here and a cheated week in the logbook: one bird for both.
+  summary.append(icon(CHEAT_ICON, { lead: true }), texts.heading);
   const now = document.createElement('p');
   now.className = 'cheats-now';
   now.setAttribute('aria-live', 'polite');

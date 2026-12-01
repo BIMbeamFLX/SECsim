@@ -91,6 +91,15 @@
 
 /* The crew logbook: a book to read. This week's chain, the stamped log, the six weeks. */
 .mission-page .logbook-title { margin-bottom: 0; }
+/* The painted header strip (ui-log-header, 716x200 at 358x100) with the title on its calm left
+   third (quests/logbook-art.ts); never wider than shown, never stretched. */
+.logbook-title.has-art { position: relative; max-width: 358px; }
+.logbook-header { display: block; width: 100%; height: auto; aspect-ratio: 716 / 200; border-radius: 6px; }
+.logbook-title-text {
+  position: absolute; left: 5%; top: 50%; width: 30%; transform: translateY(-50%);
+  color: #f3e6cc; line-height: 1.1; text-shadow: 0 1px 3px #000, 0 0 8px rgb(0 0 0 / 70%);
+}
+.logbook-parrot { display: inline-flex; color: var(--ui-copper); }
 .logbook-week { margin: 0 0 .6rem; color: var(--ui-dim); }
 .mission-page .logbook-head {
   margin: 1rem 0 .35rem;

@@ -6,14 +6,46 @@ import {
   CREST_PX,
   crestArt,
   crestUrl,
+  LOG_HEADER_ART,
+  LOG_HEADER_PX,
+  logHeaderUrl,
   setCrest,
+  setLogHeader,
   STAMP_ART,
 } from '../src/quests/logbook-art';
+import { ART2D } from '../src/art2d';
+import { CHEAT_ICON } from '../src/ui/iconSlots';
 
 const css = readFileSync(new URL('../src/missions/missions.css', import.meta.url), 'utf-8');
 
 afterEach(() => {
   for (const week of Object.keys(CREST_ART)) setCrest(Number(week), null);
+  setLogHeader(null);
+});
+
+const view = readFileSync(new URL('../src/quests/logbook-view.ts', import.meta.url), 'utf-8');
+const cheats = readFileSync(new URL('../src/quests/cheats-view.ts', import.meta.url), 'utf-8');
+
+describe('logbook header and parrot (batch 3)', () => {
+  it('shows the header strip at half its pixels with the title as text', () => {
+    expect(art2dUrl(LOG_HEADER_ART, '/')).toBe('/assets/art2d/ui/log-header.webp');
+    const file = ART2D[LOG_HEADER_ART];
+    expect([file.width / 2, file.height / 2]).toEqual([LOG_HEADER_PX.width, LOG_HEADER_PX.height]);
+    expect(css).toContain('.logbook-title.has-art { position: relative; max-width: 358px; }');
+    expect(css).toMatch(/\.logbook-header \{[^}]*width: 100%; height: auto; aspect-ratio: 716 \/ 200;/);
+    // The plain title stays until the strip has loaded; it stays the first child either way.
+    expect(logHeaderUrl()).toBeNull();
+    setLogHeader('/h.webp');
+    expect(logHeaderUrl()).toBe('/h.webp');
+    expect(view).toContain("title.replaceChildren(image, el('span', 'logbook-title-text', LOGBOOK.title));");
+  });
+
+  it('marks a cheated week and the Cheats section with the parrot icon, not an emoji', () => {
+    expect(CHEAT_ICON).toBe('parrot');
+    expect(view).toContain('node.append(icon(CHEAT_ICON');
+    expect(cheats).toContain('summary.append(icon(CHEAT_ICON');
+    expect(view + cheats).not.toMatch(/\u{1F99C}/u);
+  });
 });
 
 describe('logbook pictures from the asset base', () => {
