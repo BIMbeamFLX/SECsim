@@ -663,6 +663,16 @@ backs fill the 21 seats only when the audience picture is missing. What the game
 digits, names, prints, lamps, LEDs, the screen) stays code on top, and each slot keeps its code
 drawing until its picture loads.
 
+SEAL! (`apps/web/src/cinematic/minigames/seal-view.ts`) shows the six die faces (only once all
+six have loaded), the passenger's hand (mirrored), the forger's pen, the gm napkin on the tray,
+on the route copies and in the result, the bank's napkin and the three cabins behind the route
+panels. The painted aisle shows the bank's trolley itself, so the batch-1 trolley loads only
+when the aisle fails; a grey cut of the aisle over the painted trolley keeps the bank grey.
+CATCH! at the flat door (`apps/web/src/flat/catch.ts`) shows Franchovy's espresso after a
+miss: calm, then splashing from halfway through the splash. Table tennis
+(`apps/web/src/minigames/pingpong/view.ts`) draws the two painted paddles with their heads as
+wide as the code heads. Words, glyphs, marks, the roll, the flash ring and the table stay code.
+
 ## Asset round 1 (2026-11-22)
 
 Six groups of built models in `apps/web/public/assets/models/<group>/<set>/` (git-ignored,
