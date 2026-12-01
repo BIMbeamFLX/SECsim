@@ -20,6 +20,7 @@ import {
   pathStart,
   type PickupSpot,
   poseOnPath,
+  rankCallOffered,
   refusal,
   type RidePhase,
   type TaxiPlace,
@@ -535,8 +536,13 @@ export function createTaxi(options: TaxiOptions): Taxi {
   return {
     update,
     prompt(): string | null {
-      if (talkStage !== 'off' || ride.phase !== 'idle') return null;
-      return nearRank && !options.riding() ? TAXI_UI.rankPrompt : null;
+      const offered = rankCallOffered({
+        idle: talkStage === 'off' && ride.phase === 'idle',
+        nearRank,
+        riding: options.riding(),
+        held: options.blocked(),
+      });
+      return offered ? TAXI_UI.rankPrompt : null;
     },
     pickupGuide: () => guide,
     get active(): boolean {
