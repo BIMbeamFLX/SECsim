@@ -1,5 +1,7 @@
 import { createLevada } from '../minigames/levada';
 import { howtoNeeded, openHowtoCard } from '../ui/howto';
+import { icon } from '../ui/icons';
+import { CHECK_ICON } from '../ui/iconSlots';
 import { bankShot, BUOYS, CARD_HAND, CREW_HASH, liveBuoy, openParcel, PRINT_PRICES } from './rules';
 import { readStored, writeStored } from '../collectibles/store';
 
@@ -123,6 +125,7 @@ function pinInvitation({ field, controls, tell, finish }: Stage) {
       }
       delivered.add(i);
       stamps[i - 1].classList.add('is-delivered');
+      stamps[i - 1].prepend(icon(CHECK_ICON, { size: 's', lead: true }));
       pin.disabled = true;
       receipt.textContent = `Delivery receipts: ${delivered.size} / 2`;
       tell('Same invitation. Same signature.');

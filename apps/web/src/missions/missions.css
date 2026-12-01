@@ -16,7 +16,6 @@
 .mission-guests { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .65rem; }
 .mission-guests span { padding: .2rem .5rem; border: 1px dashed var(--ui-line); }
 .mission-guests .is-delivered { border: 1px solid #b080ec; color: #d9b6ff; }
-.mission-guests .is-delivered::before { content: "✓ "; }
 .mission-field .mission-stream { stroke-dasharray: 3 5; }
 
 /* Engraved illustrations share a paper ground with the receipts and court markings. */

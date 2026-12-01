@@ -7,6 +7,8 @@
  */
 import './bench.css';
 import { BENCH, type Claim, CLAIM_ROWS, type ClaimRow, groupPending } from '../mesh/bench.data';
+import { iconSvg } from '../ui/icons';
+import { CHECK_ICON } from '../ui/iconSlots';
 import { AGENT_IDS, FEEL } from './feel.data';
 import { coldBoards, eventAt, eventBeats, FREE_PACKETS, GATE_PACKETS, needle, warningNow } from './gate';
 import { chipText, NOTEBOOK_GROUPS, notebookRows, pingsDone } from './hud';
@@ -339,8 +341,13 @@ function gatePanel(state: BenchState): string {
   </div>`;
 }
 
+/** The mark of a check list row: the registry check when done, a dot while open. */
+function checkMark(ok: boolean): string {
+  return ok ? iconSvg(CHECK_ICON, { size: 's' }) : '·';
+}
+
 function antennaPanel(state: BenchState): string {
-  const row = (ok: boolean, text: string): string => `<li class="${ok ? 'is-ok' : ''}">${ok ? '✓' : '·'} ${esc(text)}</li>`;
+  const row = (ok: boolean, text: string): string => `<li class="${ok ? 'is-ok' : ''}">${checkMark(ok)} ${esc(text)}</li>`;
   return `<div class="bn-side"><p>${esc(fill(UI.credit))}</p><ul class="bn-check">
     ${row(state.antennaL, UI.view.antennaL)}${row(state.antennaR, UI.view.antennaR)}${row(state.step !== 'antenna', UI.view.power)}
   </ul>${state.smoked > 0 ? `<p class="bn-dim">${esc(fill(UI.view.smoke, { n: state.smoked }))}</p>` : ''}</div>`;
@@ -352,7 +359,7 @@ function handshakePanel(state: BenchState): string {
     return `<div class="bn-side"><p><b>${esc(UI.view.session)}</b></p><p>${esc(fill(UI.view.pings, { done }))}</p></div>`;
   }
   return `<div class="bn-side"><p>${esc(UI.view.handshake)}</p>
-    <ul class="bn-check"><li class="${state.called ? 'is-ok' : ''}">${state.called ? '✓' : '·'} ${esc(UI.view.called)}</li><li>· ${esc(UI.view.answers)}</li></ul></div>`;
+    <ul class="bn-check"><li class="${state.called ? 'is-ok' : ''}">${checkMark(state.called)} ${esc(UI.view.called)}</li><li>· ${esc(UI.view.answers)}</li></ul></div>`;
 }
 
 function cardView(model: ViewModel): string {
