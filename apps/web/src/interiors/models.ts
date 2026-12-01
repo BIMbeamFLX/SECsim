@@ -115,11 +115,12 @@ export function buildInterior(room: Interior, activated: ReadonlySet<Prop> = new
     b.box(2.15, .644, -1.36, .088, .008, .165, blue);
   }
   if (room.id === 'tube-post') {
-    // Racoodni is half inside the bin under the boards, a paper capsule in his paws.
+    // Racoodni is half inside the bin under the boards, a paper capsule at his front paws:
+    // it lies on the lid across his snout (cast.ts stands him at yaw -.4), clear of his head.
     b.tube(2.77, .34, -.87, .54, .68, 0x69797a);
     b.tube(2.77, .66, -.87, .58, .07, metal);
     b.tube(2.77, .70, -.87, .49, .014, dark);
-    b.part('tube', 2.69, .87, -.66, .055, .25, .055, pale, 1.27);
+    b.part('tube', 2.678, .73, -.647, .045, .17, .045, pale, Math.PI / 2, 0, -.4);
   }
   room.stations.forEach(({ prop }, i) => {
     b.ox = STATION_X[i]; b.oz = -1.30; furnish(b, prop, activated.has(prop));

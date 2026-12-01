@@ -23,6 +23,30 @@ describe('chapter interiors', () => {
     });
   }
 
+  it('lays the paper capsule on the bin lid under Racoodni, clear of his head', () => {
+    const room = INTERIORS.find(r => r.id === 'tube-post')!;
+    const model = buildInterior(room);
+    const matrix = new Matrix4();
+    const capsules: Matrix4[] = [];
+    for (const mesh of model.root.children) {
+      if (!(mesh instanceof InstancedMesh) || mesh.geometry.type !== 'CylinderGeometry') continue;
+      for (let i = 0; i < mesh.count; i++) {
+        mesh.getMatrixAt(i, matrix);
+        const [x, z] = [matrix.elements[12], matrix.elements[14]];
+        if (Math.hypot(x - 2.7, z + .66) < .08) capsules.push(matrix.clone());
+      }
+    }
+    expect(capsules).toHaveLength(1);
+    const e = capsules[0].elements;
+    // Lying flat (its axis is horizontal), resting on the lid's top at y .707 and below the
+    // snout, whose underside is at y .754 where cast.ts stands him (y .63, 0.26 m tall).
+    expect(Math.abs(e[5])).toBeLessThan(1e-6);
+    const radius = Math.hypot(e[8], e[9], e[10]) / 2;
+    expect(e[13] - radius).toBeCloseTo(.7075, 3);
+    expect(e[13] + radius).toBeLessThan(.754);
+    model.dispose();
+  });
+
   it('sets three dinner plates in both visits to the apartment', () => {
     const dinners = INTERIORS.filter(room => room.stations.some(station => station.prop === 'dinner'));
     expect(dinners).toHaveLength(2);
