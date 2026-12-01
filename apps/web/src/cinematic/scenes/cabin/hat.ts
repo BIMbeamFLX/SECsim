@@ -11,16 +11,16 @@ import {
   type Bone,
   BufferAttribute,
   BufferGeometry,
-  CanvasTexture,
   DoubleSide,
   type Matrix4,
   Mesh,
   MeshStandardMaterial,
   type SkinnedMesh,
-  SRGBColorSpace,
   type Texture,
   Vector3,
 } from 'three';
+import type { Art2dKey } from '../../../art2d';
+import { paintedTexture } from '../../../world/painted';
 import { type AlphaAt, alphaSampler, opaqueTriangles } from '../../extras';
 import type { Figure } from '../office/figure';
 
@@ -480,43 +480,59 @@ export function paperHatGeometry(fit: HatFit): BufferGeometry {
   return geometry;
 }
 
-/** Print of the old zine the hat is folded from: toner text, a headline, orange highlighter. */
-function hatPrint(): Texture | null {
-  if (typeof document === 'undefined') return null;
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 128;
-  const g = canvas.getContext('2d');
-  if (!g) return null;
-  g.fillStyle = '#ede7d7';
-  g.fillRect(0, 0, 256, 128);
-  // Toner grain.
+/** The painted hat print (ORDERS-b4.md `b4-cb-hat-print`): a clean photocopied zine page. */
+export const HAT_PRINT_ART = 'cabin-hat-print' satisfies Art2dKey;
+
+/** Size of the hat print in drawing units; the canvas has twice as many pixels. */
+const PRINT = { w: 256, h: 128, px: 2 } as const;
+
+/** Toner grain over the hat's paper, code on the painted print too (it is ordered clean). */
+function tonerGrain(g: CanvasRenderingContext2D): void {
   for (let i = 0; i < 900; i += 1) {
-    const x = (i * 97) % 256;
-    const y = (i * 61 + (i >> 3) * 7) % 128;
+    const x = (i * 97) % PRINT.w;
+    const y = (i * 61 + (i >> 3) * 7) % PRINT.h;
     g.fillStyle = `rgba(40,36,30,${0.04 + ((i * 13) % 7) * 0.012})`;
     g.fillRect(x, y, 1, 1);
   }
-  g.fillStyle = '#f7931a';
-  g.globalAlpha = 0.55;
-  g.fillRect(30, 50, 120, 11);
-  g.globalAlpha = 1;
-  g.fillStyle = '#1d1b18';
-  g.fillRect(24, 26, 96, 12);
-  // Columns of text lines, ragged right.
-  for (let col = 0; col < 2; col += 1) {
-    for (let row = 0; row < 7; row += 1) {
-      const w = 92 - ((row * 37 + col * 23) % 30);
-      g.fillStyle = 'rgba(30,28,24,0.78)';
-      g.fillRect(20 + col * 118, 52 + row * 9, w, 3);
+}
+
+/**
+ * Print of the old zine the hat is folded from: the painted page (headline bar, toner columns,
+ * one orange stroke, the brim's crease) once it has loaded, or the code's own drawing; toner
+ * grain over either.
+ */
+function hatPrint(): Texture | null {
+  return paintedTexture(HAT_PRINT_ART, PRINT.w * PRINT.px, PRINT.h * PRINT.px, (g, image) => {
+    g.save();
+    g.scale(PRINT.px, PRINT.px);
+    if (image) {
+      g.drawImage(image, 0, 0, PRINT.w, PRINT.h);
+      tonerGrain(g);
+      g.restore();
+      return;
     }
-  }
-  // The fold of the brim.
-  g.fillStyle = 'rgba(60,52,40,0.35)';
-  g.fillRect(0, 110, 256, 2);
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  return texture;
+    g.fillStyle = '#ede7d7';
+    g.fillRect(0, 0, 256, 128);
+    tonerGrain(g);
+    g.fillStyle = '#f7931a';
+    g.globalAlpha = 0.55;
+    g.fillRect(30, 50, 120, 11);
+    g.globalAlpha = 1;
+    g.fillStyle = '#1d1b18';
+    g.fillRect(24, 26, 96, 12);
+    // Columns of text lines, ragged right.
+    for (let col = 0; col < 2; col += 1) {
+      for (let row = 0; row < 7; row += 1) {
+        const w = 92 - ((row * 37 + col * 23) % 30);
+        g.fillStyle = 'rgba(30,28,24,0.78)';
+        g.fillRect(20 + col * 118, 52 + row * 9, w, 3);
+      }
+    }
+    // The fold of the brim.
+    g.fillStyle = 'rgba(60,52,40,0.35)';
+    g.fillRect(0, 110, 256, 2);
+    g.restore();
+  });
 }
 
 /** The printed paper of the hats, shared by every figure that wears one. */
