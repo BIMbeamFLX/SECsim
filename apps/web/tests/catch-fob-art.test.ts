@@ -30,4 +30,11 @@ describe('CATCH! key in the hand from the asset base', () => {
   it('contains the picture in the round inset, never stretched', () => {
     expect(css).toMatch(/\.mc-inset-art img \{\s*object-fit: contain;/);
   });
+
+  it('shows the key in the hand in the game: the flat CATCH! insets it after the catch', () => {
+    const flat = readFileSync(new URL('../src/flat/catch.ts', import.meta.url), 'utf-8');
+    expect(flat).toContain("fob.className = 'mc-inset mc-fob flat-catch-fob';");
+    expect(flat).toContain('fobArt(wet, fobPictures)');
+    expect(flat).toContain('showFob(!caught);');
+  });
 });

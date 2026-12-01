@@ -3,7 +3,8 @@
  * catch.ts) in the game's HUD look. A hint says what to do first, then an orange ring shrinks
  * around the player; E or a click inside the glow is SNAP!, too early is PLINK, Franchovy's
  * line and an inset of his espresso with the key splashing in. Nobody acts: the fob lands in
- * the hand anyway. It never fails.
+ * the hand anyway. It never fails. Afterwards a short inset shows the key in the open hand,
+ * dry after a catch, dripping after a miss.
  */
 import '../cinematic/minigames/catch.css';
 import './flat.css';
@@ -13,7 +14,14 @@ import {
   inWindow,
   ringRadius,
 } from '../cinematic/minigames/catch';
-import { cupArt, type CupPictures, loadCupArt } from '../cinematic/minigames/catch-view';
+import {
+  cupArt,
+  type CupPictures,
+  fobArt,
+  type FobPictures,
+  loadCupArt,
+  loadFobArt,
+} from '../cinematic/minigames/catch-view';
 import { ramp } from '../cinematic/minigames/draw';
 import type { MinigameInput } from '../cinematic/minigames/types';
 import { lineText } from '../cinematic/script/text';
@@ -23,6 +31,9 @@ import { CATCH_LINES } from './lines.data';
 
 /** Seconds the hint shows before the fob flies (the guided first run). */
 export const CATCH_LEAD_S = 1.2;
+
+/** Seconds the key-in-hand inset stays after the catch. */
+export const CATCH_FOB_S = 1.8;
 
 /** What CATCH! needs from the game. */
 export interface FlatCatchOptions {
@@ -71,6 +82,29 @@ export function createFlatCatch(options: FlatCatchOptions): FlatCatch {
     cupShown = '';
   });
   root.append(ring, word, cup);
+  // After the catch: the key in the open hand, dry or dripping (the painted hand, or the code
+  // fob). It lives outside root, so it outlasts the game by CATCH_FOB_S.
+  const fob = document.createElement('div');
+  fob.className = 'mc-inset mc-fob flat-catch-fob';
+  fob.hidden = true;
+  const fobNode = document.createElement('div');
+  fobNode.className = 'mc-inset-art';
+  fob.append(fobNode);
+  let fobPictures: FobPictures | null = null;
+  void loadFobArt().then((pictures) => {
+    fobPictures = pictures;
+  });
+  let fobTimer = 0;
+  const hideFob = (): void => {
+    window.clearTimeout(fobTimer);
+    fob.hidden = true;
+  };
+  const showFob = (wet: boolean): void => {
+    hideFob();
+    fobNode.innerHTML = fobArt(wet, fobPictures);
+    fob.hidden = false;
+    fobTimer = window.setTimeout(hideFob, CATCH_FOB_S * 1000);
+  };
   const hint = document.createElement('div');
   hint.className = 'hud-panel hud-prompt flat-catch-hint';
   hint.hidden = true;
@@ -80,7 +114,7 @@ export function createFlatCatch(options: FlatCatchOptions): FlatCatch {
   const how = document.createElement('span');
   how.textContent = CATCH_LINES.how;
   hint.append(keys, how);
-  options.container.append(root);
+  options.container.append(root, fob);
   hudSlot(options.container, 'bottom').append(hint);
 
   let state: CatchState | null = null;
@@ -141,6 +175,7 @@ export function createFlatCatch(options: FlatCatchOptions): FlatCatch {
     },
     open(): boolean {
       if (state) return false;
+      hideFob();
       state = CATCH_RULES.init(createRng('flat-catch'), reduced);
       leadS = CATCH_LEAD_S;
       wordS = 0;
@@ -181,6 +216,7 @@ export function createFlatCatch(options: FlatCatchOptions): FlatCatch {
       if (CATCH_RULES.done(state)) {
         const caught = CATCH_RULES.result(state).caught;
         close();
+        showFob(!caught);
         options.onDone(caught);
       }
       return true;
@@ -188,7 +224,9 @@ export function createFlatCatch(options: FlatCatchOptions): FlatCatch {
     state: () => state,
     dispose(): void {
       window.removeEventListener('keydown', onKey);
+      hideFob();
       root.remove();
+      fob.remove();
       hint.remove();
     },
   };
