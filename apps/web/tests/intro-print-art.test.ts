@@ -46,7 +46,8 @@ describe('intro print seen large', () => {
 
   it('contains the seat note in its panel at about its own aspect', () => {
     const file = ART2D[INSET_ART.seatNote];
-    expect(Math.abs(panelAspect('s24', 'note') / (file.width / file.height) - 1)).toBeLessThan(0.03);
+    const ratio = panelAspect('s24', 'note') / (file.width / file.height);
+    expect(Math.abs(ratio - 1)).toBeLessThan(0.03);
     const rule = css.slice(css.indexOf('.ai-seatnote-art .ai-paper {'));
     expect(rule.slice(0, rule.indexOf('}'))).toContain('center / contain no-repeat');
   });

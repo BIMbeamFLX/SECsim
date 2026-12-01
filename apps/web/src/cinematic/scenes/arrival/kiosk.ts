@@ -6,6 +6,7 @@
  */
 import { BoxGeometry, CylinderGeometry, DoubleSide, Group, PlaneGeometry } from 'three';
 import { ART2D, type Art2dKey, withArt2d } from '../../../art2d';
+import { AIRPORT_ART, paintedCanvas, paintTourBand, TOUR_CANVAS } from './airport-art';
 import type { Kit } from './kit';
 
 /** Size of the kiosk, metres: the counter faces -x. */
@@ -67,19 +68,6 @@ export function paintKioskBoard(
   }
   g.fillStyle = '#f7931a';
   g.fillText(text, width / 2, height / 2 + 2, maxWidth);
-}
-
-/** Paint a sign board: dark ground, orange text, centred. */
-function board(kit: Kit, text: string, width: number, height: number, ground = '#1d2a33') {
-  return kit.canvas(width, height, (g) => {
-    g.fillStyle = ground;
-    g.fillRect(0, 0, width, height);
-    g.fillStyle = '#f7931a';
-    g.font = `700 ${Math.round(height * 0.46)}px system-ui, sans-serif`;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText(text, width / 2, height / 2 + 2, width - 24);
-  });
 }
 
 /** Dona Graça's kiosk: a booth with an orange awning, a counter window and a sign board. */
@@ -152,7 +140,8 @@ export function createTourBus(kit: Kit, sideText: string): Group {
   kit.mesh(root, new BoxGeometry(0.02, 1.4, w - 0.3), glass, -l / 2 - 0.005, 2.0, 0);
   // Door on the +z side, near the nose.
   kit.mesh(root, new BoxGeometry(1.0, 2.3, 0.03), glass, doorX, 1.6, w / 2 + 0.01);
-  const map = board(kit, sideText, 512, 72, '#1f8a8a');
+  const map = paintedCanvas(kit, AIRPORT_ART.tour, TOUR_CANVAS.width, TOUR_CANVAS.height,
+    paintTourBand(sideText));
   kit.mesh(root, new PlaneGeometry(4.2, 0.3), kit.material({ color: 0xffffff, map }),
     1.6, 1.05, w / 2 + 0.02);
   for (const x of [-l / 2 + 2.1, l / 2 - 2.4]) {
