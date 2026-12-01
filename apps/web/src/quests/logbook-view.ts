@@ -4,7 +4,7 @@
  * Styles: src/missions/missions.css (.logbook-*).
  */
 import type { ChainRow, LogbookModel, LogRow, WeekRow } from './logbook';
-import { crestUrl } from './logbook-art';
+import { CREST_PX, crestUrl } from './logbook-art';
 import { LOGBOOK } from './logbook.data';
 import type { How } from './types';
 
@@ -71,7 +71,7 @@ function crest(week: number): HTMLElement[] {
   const image = el('img', 'logbook-crest');
   image.src = url;
   image.alt = '';
-  image.width = image.height = 24;
+  image.width = image.height = CREST_PX;
   return [image];
 }
 

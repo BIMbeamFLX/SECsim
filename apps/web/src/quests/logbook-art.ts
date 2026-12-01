@@ -18,6 +18,12 @@ export const CREST_ART = {
   6: 'ui-crests-w6',
 } as const satisfies Record<number, Art2dKey>;
 
+/**
+ * Shown size of a crest, CSS pixels: at 24 px the painted motifs (stone, noticeboard, door,
+ * antenna, hands) read as blobs; from about 32 px they can be told apart (missions.css).
+ */
+export const CREST_PX = 36;
+
 /** The rubber-stamp frame, a white mask the stamp's colour fills (missions.css). */
 export const STAMP_ART = 'ui-stamp' satisfies Art2dKey;
 

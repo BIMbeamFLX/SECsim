@@ -1,7 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { art2dUrl } from '../src/art2d';
-import { CREST_ART, crestArt, crestUrl, setCrest, STAMP_ART } from '../src/quests/logbook-art';
+import {
+  CREST_ART,
+  CREST_PX,
+  crestArt,
+  crestUrl,
+  setCrest,
+  STAMP_ART,
+} from '../src/quests/logbook-art';
 
 const css = readFileSync(new URL('../src/missions/missions.css', import.meta.url), 'utf-8');
 
@@ -17,6 +24,13 @@ describe('logbook pictures from the asset base', () => {
     expect(crestArt(0)).toBeNull();
     expect(crestArt(7)).toBeNull();
     expect(art2dUrl(STAMP_ART, '/')).toBe('/assets/art2d/ui/stamp.webp');
+  });
+
+  it('shows a crest large enough to tell its motif apart', () => {
+    expect(CREST_PX).toBeGreaterThanOrEqual(32);
+    const rule = /\.logbook-crest \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(rule).toContain(`width: ${CREST_PX}px;`);
+    expect(rule).toContain(`height: ${CREST_PX}px;`);
   });
 
   it('gives week 6 only the blank sealed crest', () => {

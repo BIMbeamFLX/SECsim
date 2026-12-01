@@ -143,11 +143,12 @@
 .logbook-crest {
   flex: none;
   align-self: center;
-  width: 24px;
-  height: 24px;
+  width: 36px;
+  height: 36px;
   object-fit: contain;
 }
 .logbook-row[data-done="false"] .logbook-crest { opacity: .55; }
+.logbook-row[data-week] .logbook-line { align-items: center; }
 .logbook-row[data-status="now"] {
   border-inline-start: 3px solid var(--ui-orange);
   background: var(--ui-orange-soft);
