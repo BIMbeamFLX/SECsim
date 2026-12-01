@@ -1,4 +1,4 @@
-import { Group, Mesh, MeshStandardMaterial, type Scene } from 'three';
+import { Group, type Scene } from 'three';
 import { ASSET_BASE, BUILDER_FILE } from '../assets';
 import { NPCS } from '../npc/data';
 import { mountRosterFigure, type RosterId } from '../npc/rosterFigures';
@@ -44,17 +44,9 @@ export function addInteriorCast(scene: Scene, id: string, draw: () => void) {
   scene.add(cast);
   let closed = false;
   const release: (() => void)[] = [];
+  // Story figures are released when the cast leaves the scene.
   function storyFigure(name: Parameters<typeof addStoryFigure>[1], x: number, y: number, z: number, yaw: number) {
-    const figure = addStoryFigure(cast, name, x, y, z, yaw, draw);
-    release.push(() => figure.traverse(child => {
-      if (!(child instanceof Mesh)) return;
-      child.geometry.dispose();
-      for (const mat of Array.isArray(child.material) ? child.material : [child.material]) {
-        if (mat instanceof MeshStandardMaterial) mat.map?.dispose();
-        mat.dispose();
-      }
-    }));
-    return figure;
+    return addStoryFigure(cast, name, x, y, z, yaw, draw);
   }
   let maxi: Group | undefined;
   if (id === 'avo-kitchen' || id === 'avo-balcony') {

@@ -393,7 +393,8 @@ describe('Mapsky in the courtyard', () => {
     }
     // Facing -x (0 looks +z), towards the screen at x 147.95.
     expect(Math.sin(MAPSKY_NPC.facing)).toBeCloseTo(-1);
-    expect(MAPSKY_NPC.model).toBe('models/story/mapsky.glb');
+    expect(MAPSKY_NPC.model).toBe('assets/models/story/mapsky.glb');
+    expect(MAPSKY_NPC.appModel).toBeUndefined();
     expect(MAPSKY_NPC.tint).toBeUndefined();
   });
 });

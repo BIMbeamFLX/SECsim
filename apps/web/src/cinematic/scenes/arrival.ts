@@ -27,6 +27,7 @@ import {
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { CONFIG } from '../../config';
 import { CAST } from '../../npc/cast';
+import { STORY_HEIGHTS, storyFigureFile } from '../../npc/storyFigures';
 import { type CharacterAvatar, createBuilderAvatar } from '../../player/avatar';
 import { turnTowards } from '../../player/avatar/locomotion';
 import type { PhotoPose } from '../../player/camera';
@@ -511,7 +512,7 @@ export function createArrivalScene(options: ArrivalSceneOptions = {}): ArrivalSc
       if (disposed) people.dispose();
       else bystanders = people;
     }),
-    optional(loadFigure(import.meta.env.BASE_URL, 'models/story/graca.glb', 1.61, 'stand')).then((figure) => {
+    optional(loadFigure(baseUrl, storyFigureFile('graca'), STORY_HEIGHTS.graca, 'stand')).then((figure) => {
       graca = figure ? keepFigure(figure) : null;
     }),
     ...TOURISTS.map((spot, i) =>
