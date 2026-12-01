@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { art2dUrl } from '../src/art2d';
 import { INK_PAD_ART, SEAL_INK } from '../src/cinematic/art/stone';
@@ -14,6 +15,16 @@ describe('SEAL! art from the asset base', () => {
   it('asks for the tray and its own trolley picture', () => {
     expect(art2dUrl(SEAL_ART.tray, '/')).toBe('/assets/art2d/intro/cabin-tray.webp');
     expect(art2dUrl(SEAL_ART.trolley, '/')).toBe('/assets/art2d/intro/trolley.webp');
+  });
+
+  it('grades the bank trolley grey: no orange on a bank item', () => {
+    const css = readFileSync(
+      new URL('../src/cinematic/minigames/seal.css', import.meta.url),
+      'utf-8',
+    );
+    const rule = /\.sl-trolley-art \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(rule).toContain('filter: grayscale(1)');
+    expect(rule).toContain('background: center / cover no-repeat;');
   });
 
   it('draws a purple pad in code until the painting loads', () => {

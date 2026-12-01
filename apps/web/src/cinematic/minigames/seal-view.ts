@@ -150,10 +150,12 @@ export function createSealView(
     el('span', 'mg-sign sl-relay', panel, lineText('mg4.route.relay'));
     const extra = el('div', 'sl-extra', panel);
     if (id === 'r1') {
-      // The trolley that refuses the note belongs to the bank.
+      // The trolley that refuses the note belongs to the bank: its picture is graded grey
+      // (seal.css), since orange never marks a bank item.
       const trolley = el('div', 'sl-trolley', extra);
+      const picture = el('div', 'sl-trolley-art', trolley);
       void withArt2d(SEAL_ART.trolley, (url) => {
-        trolley.style.backgroundImage = cssUrl(url);
+        picture.style.backgroundImage = cssUrl(url);
       });
       el('span', 'mg-sign sl-trolley-sign', trolley, lineText('mg4.route.trolley'));
       el('span', 'mg-tag sl-bank-tag', trolley, lineText('mg4.route.trolley.bank'));
