@@ -673,6 +673,15 @@ miss: calm, then splashing from halfway through the splash. Table tennis
 (`apps/web/src/minigames/pingpong/view.ts`) draws the two painted paddles with their heads as
 wide as the code heads. Words, glyphs, marks, the roll, the flash ring and the table stay code.
 
+Mapsky's pitch (`apps/web/src/talks/art.ts`, `view.ts`) shows its ten painted slide pictures
+at the art column's width, 4:3; the W2 talk reuses the server and mesh pictures, and its other
+slides keep their SVG. The words the SVGs drew (+1, TAM, SAM, €, ALL OF IT, the use of funds,
+0, 0) sit in HTML over the picture at measured points (`SLIDE_ART`). The seven how-to cards of
+batch 2 (`apps/web/src/ui/howto.ts`) put their still under the loop, behind a 42 % dark wash;
+mesh and bench keep the plain panel. The levada (`apps/web/src/minigames/levada.ts`) uses the
+terraces as the backplate in the Games tab and the W1 phone game; the water is code, one shape
+per basin floor (`BASINS`, in picture pixels), a third per measure.
+
 ## Asset round 1 (2026-11-22)
 
 Six groups of built models in `apps/web/public/assets/models/<group>/<set>/` (git-ignored,
