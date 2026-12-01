@@ -119,3 +119,15 @@ describe('icon slots in the HUD, the phone and the cards (ORDERS-b3.md)', () => 
     expect(read('missions/missions.css')).not.toContain('content: "✓ "; color: var(--ui-phosphor)');
   });
 });
+
+describe('beacon plate mark', () => {
+  it('draws the ship wheel orange into the plate, words only until it decodes', async () => {
+    const { BEACON_MARK } = await import('../src/cinematic/scenes/arrival/props');
+    const { BEACON_ICON } = await import('../src/ui/iconSlots');
+    expect(BEACON_ICON).toBe('ship-wheel');
+    expect(BEACON_MARK.colour.toLowerCase()).toBe('#f7931a');
+    const props = read('cinematic/scenes/arrival/props.ts');
+    expect(props).toContain('drawBeaconPlate(ctx, label, iconImage(BEACON_ICON, BEACON_MARK))');
+    expect(props).toContain('void loadIconImage(BEACON_ICON, BEACON_MARK).then((wheel) => {');
+  });
+});

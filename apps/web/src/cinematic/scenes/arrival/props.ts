@@ -16,6 +16,8 @@ import {
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { createBeamMesh } from '../../../render/beam';
+import { iconImage, type IconPaint, loadIconImage } from '../../../ui/iconCanvas';
+import { BEACON_ICON } from '../../../ui/iconSlots';
 import type { Rng } from '../../../util/random';
 import { BITCOIN_ORANGE } from '../../../vehicles/logo';
 import type { Kit } from './kit';
@@ -212,6 +214,34 @@ export function beaconRangeFade(distanceM: number, heightM: number): number {
   return t * t * (3 - 2 * t);
 }
 
+/** The beacon plate's mark: the ship's wheel in Bitcoin orange (ui/iconSlots.ts). */
+export const BEACON_MARK: IconPaint = { colour: BITCOIN_ORANGE, stroke: 2.2 };
+
+/** Draw the 512x112 name plate of a beacon: the wheel at the left once decoded, then the name. */
+export function drawBeaconPlate(
+  ctx: CanvasRenderingContext2D,
+  label: string,
+  wheel: CanvasImageSource | null,
+): void {
+  ctx.clearRect(0, 0, 512, 112);
+  ctx.fillStyle = 'rgba(8, 14, 24, 0.82)';
+  ctx.beginPath();
+  ctx.roundRect(0, 0, 512, 112, 24);
+  ctx.fill();
+  ctx.fillStyle = BITCOIN_ORANGE;
+  ctx.fillRect(0, 100, 512, 12);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '600 58px system-ui, "Segoe UI", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  if (wheel) {
+    ctx.drawImage(wheel, 22, 16, 68, 68);
+    ctx.fillText(label, 300, 52, 392);
+  } else {
+    ctx.fillText(label, 256, 52, 480);
+  }
+}
+
 /** Build the goal beacon for a label; heightM is the column height, ringM the ring radius. */
 export function createBeacon(kit: Kit, label: string, heightM = 220, ringM = 6,
   groundOffset: (x: number, z: number) => number = () => 0): Beacon {
@@ -249,19 +279,17 @@ export function createBeacon(kit: Kit, label: string, heightM = 220, ringM = 6,
   ring.name = 'goal-beacon-ring';
   ring.castShadow = false;
   ring.receiveShadow = false;
-  const texture = kit.canvas(512, 112, (ctx) => {
-    ctx.fillStyle = 'rgba(8, 14, 24, 0.82)';
-    ctx.beginPath();
-    ctx.roundRect(0, 0, 512, 112, 24);
-    ctx.fill();
-    ctx.fillStyle = BITCOIN_ORANGE;
-    ctx.fillRect(0, 100, 512, 12);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '600 58px system-ui, "Segoe UI", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(label, 256, 52, 480);
-  });
+  const texture = kit.canvas(512, 112, (ctx) => drawBeaconPlate(ctx, label, iconImage(BEACON_ICON, BEACON_MARK)));
+  // The ship's wheel decodes once; the plate is drawn again with it (words only until then).
+  if (texture && !iconImage(BEACON_ICON, BEACON_MARK)) {
+    void loadIconImage(BEACON_ICON, BEACON_MARK).then((wheel) => {
+      const canvas = texture.image as HTMLCanvasElement | undefined;
+      const ctx = canvas?.getContext?.('2d');
+      if (!wheel || !ctx) return;
+      drawBeaconPlate(ctx, label, wheel);
+      texture.needsUpdate = true;
+    });
+  }
   let plate: Sprite | null = null;
   const plateHeightM = Math.min(heightM * 0.45, 90);
   if (texture) {
