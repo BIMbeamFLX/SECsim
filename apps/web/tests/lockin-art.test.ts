@@ -53,8 +53,9 @@ function loadObjects(...names: (keyof typeof OBJECT_ART)[]): void {
 
 /** The `<image>` of an object picture in svg: x, y, width, height. */
 function imageBox(svg: string, name: string): number[] {
+  const num = '([\\d.-]+)';
   const m = new RegExp(
-    `<image href="/${name}\\.webp" x="([\\d.-]+)" y="([\\d.-]+)" width="([\\d.]+)" height="([\\d.]+)"`,
+    `<image href="/${name}\\.webp" x="${num}" y="${num}" width="${num}" height="${num}"`,
   ).exec(svg);
   expect(m, name).not.toBeNull();
   return (m ?? []).slice(1).map(Number);

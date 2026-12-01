@@ -676,7 +676,8 @@ function south(m: WallModel): string {
           plates
             .map(
               ([who, print], i) =>
-                `<text x="980" y="${200 + i * 85}" class="li-svg-tiny">${who.toUpperCase()}</text>` +
+                `<text x="980" y="${200 + i * 85}" class="li-svg-tiny">` +
+                `${who.toUpperCase()}</text>` +
                 printAt(m.icons, print, 1100, 172 + i * 85, 40),
             )
             .join(''),
