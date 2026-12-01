@@ -6,6 +6,7 @@
  * per scene, only nu, davai, konechno; no accent spelling. Gigi's lines are fiction and need his
  * release, as all his lines. Weeks 1 and 2 are "Maps": the name is never explained.
  */
+import { STORY_DIR } from '../assets';
 import type { NpcDef } from '../npc/logic';
 
 /** The two talks, in the order they are offered. */
@@ -696,14 +697,13 @@ export function poolLines(pool: PoolId): string[] {
 /**
  * Mapsky in the cowork courtyard under the pergola, in the aisle east of the long tables, clear
  * of the lamp beam so his T bubble stays readable from the hacker corner,
- * facing the Demo Day screen (coworkTech.ts). The only suit in the bay: a pitch suit at a
- * pirate cohort. No tint (it would multiply the skin too).
+ * facing the Demo Day screen (coworkTech.ts). The Meshy figure (assets/models/story/) wears a
+ * maroon bomber jacket. No tint (it would multiply the skin too).
  */
 export const MAPSKY_NPC: NpcDef = {
   id: 'mapsky',
   name: 'Mapsky',
-  model: 'models/story/mapsky.glb',
-  appModel: true,
+  model: `${STORY_DIR}mapsky.glb`,
   heightM: 1.79,
   x: 161.5,
   z: 739.4,

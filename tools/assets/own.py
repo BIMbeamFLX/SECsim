@@ -28,7 +28,7 @@ log = logging.getLogger("assets")
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = Path(__file__).with_name("own.json")
 OWN_KEYS = frozenset({"asset", "path", "source", "origin", "license", "bytes", "sha256"})
-OWN_SOURCES = frozenset({"own-build", "roster"})
+OWN_SOURCES = frozenset({"own-build", "roster", "meshy"})
 OWN_PREFIX = f"{core.ASSET_ROOT}/models/"
 _SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 

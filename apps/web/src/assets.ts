@@ -23,6 +23,11 @@ export const ASSET_BASE = resolveAssetBase(
 /** Roster figures and the player figure, installed by tools/assets/own.json. */
 export const ROSTER_DIR = 'assets/models/roster/';
 /**
+ * The Meshy story figures (Rudi, Bowline, Mapsky, Sicher, Graca, Avo, Maxi, Senhor To, Racoodni),
+ * installed by tools/assets/story_meshy.py: rigged humans with idle, walk and run, a static raccoon.
+ */
+export const STORY_DIR = 'assets/models/story/';
+/**
  * The player figure "Builder" with the fabric face wrap (char_builder_wrap.py), below the asset
  * base. Its source, roster/builder.glb with the old void face, stays installed.
  */
