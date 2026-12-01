@@ -64,11 +64,21 @@
   font-weight: 600;
 }
 
+/* The body measures its own width: inside the phone's Games tab it is far narrower than the
+   viewport, so a viewport query alone left the steps one word wide beside the stage. */
+.howto-body {
+  container-type: inline-size;
+}
+
 .howto-row {
   display: grid;
   grid-template-columns: 1fr minmax(200px, 250px);
   gap: 16px;
   align-items: start;
+}
+
+.howto-row > * {
+  min-width: 0;
 }
 
 .howto-steps {
@@ -642,7 +652,7 @@
   padding: 0 14px 12px;
 }
 
-@media (width <= 620px) {
+@container (width < 560px) {
   .howto-row {
     grid-template-columns: 1fr;
   }

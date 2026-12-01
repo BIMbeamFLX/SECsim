@@ -47,3 +47,12 @@ describe('how-to stills under the loops', () => {
     expect(css).toMatch(/\.howto-stage\.has-art \{\s+background:\s+linear-gradient\(rgb\(8 10 14 \/ 42%\)/);
   });
 });
+
+describe('card layout', () => {
+  it('stacks the stage under the steps when the card itself is narrow, as in the phone', () => {
+    // A container query on the body, not the viewport: the phone's Games tab is narrow on desktop.
+    expect(css).toMatch(/\.howto-body \{\s+container-type: inline-size;/);
+    expect(css).toMatch(/@container \(width < 560px\) \{\s+\.howto-row \{\s+grid-template-columns: 1fr;/);
+    expect(css).toMatch(/\.howto-row > \* \{\s+min-width: 0;/);
+  });
+});
