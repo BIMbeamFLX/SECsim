@@ -25,6 +25,10 @@ describe('SEAL! art from the asset base', () => {
     const rule = /\.sl-trolley-art \{([^}]*)\}/.exec(css)?.[1] ?? '';
     expect(rule).toContain('filter: grayscale(1)');
     expect(rule).toContain('background: center / cover no-repeat;');
+    // The trolley hugs the panel's right edge; its tag must end with it, not past the panel.
+    const tag = /\.sl-bank-tag \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(tag).toContain('right: 0;');
+    expect(tag).not.toMatch(/left:/);
   });
 
   it('draws a purple pad in code until the painting loads', () => {

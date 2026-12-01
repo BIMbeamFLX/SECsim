@@ -287,8 +287,9 @@
   font-size: calc(var(--cin-u, 16px) * 0.72);
 }
 
+/* The trolley hugs the panel's right edge, so the tag ends where the trolley ends. */
 .sl-bank-tag {
-  left: -6%;
+  right: 0;
   bottom: -1.1em;
   font-size: calc(var(--cin-u, 16px) * 0.62);
 }
