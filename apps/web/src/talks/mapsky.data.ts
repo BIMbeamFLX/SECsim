@@ -697,8 +697,8 @@ export function poolLines(pool: PoolId): string[] {
 /**
  * Mapsky in the cowork courtyard under the pergola, in the aisle east of the long tables, clear
  * of the lamp beam so his T bubble stays readable from the hacker corner,
- * facing the Demo Day screen (coworkTech.ts). The only suit in the bay: a pitch suit at a
- * pirate cohort. No tint (it would multiply the skin too).
+ * facing the Demo Day screen (coworkTech.ts). The Meshy figure (assets/models/story/) wears a
+ * maroon bomber jacket. No tint (it would multiply the skin too).
  */
 export const MAPSKY_NPC: NpcDef = {
   id: 'mapsky',
