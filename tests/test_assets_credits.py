@@ -215,6 +215,15 @@ def test_unused_or_unknown_icon_library_is_an_error() -> None:
         credits.icon_entries(unknown)
 
 
+def test_own_icons_need_no_library_credit() -> None:
+    """The game's own drawings (lib "own") are project art: no credit, no error."""
+    icons = icon_manifest()
+    icons["icons"]["parrot"] = {"lib": "own", "src": "parrot"}
+    entries = credits.icon_entries(icons)
+    assert len(entries) == 2
+    assert all("parrot" not in entry["changes"] for entry in entries)
+
+
 def test_committed_credits_cover_the_icon_manifest() -> None:
     """The committed file credits every icon library of the web client's manifest."""
     committed = json.loads(credits.OUTPUT.read_text(encoding="utf-8"))

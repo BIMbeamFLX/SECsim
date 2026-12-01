@@ -260,7 +260,7 @@
    "license_url": "https://github.com/lucide-icons/lucide/blob/main/LICENSE",
    "source": "https://lucide.dev",
    "used_as": "Interface icons of the HUD, the menu, the overlays and the favicon",
-   "changes": "29 icons inlined as SVG, drawn in the colour of the text around them: activity, arrow-big-up, chevron-down, chevron-left, chevron-right, chevron-up, external-link, footprints, gauge, globe, keyboard, layers, map-pin, menu, monitor, mouse, navigation-2, pause, play, sailboat, scooter, scroll-text, settings, sparkles, triangle-alert, video, volume-2, volume-x, x. Some Lucide icons derive from Feather, copyright (c) 2013-present Cole Bemis, MIT."
+   "changes": "76 icons inlined as SVG, drawn in the colour of the text around them: activity, arrow-big-up, arrow-down-to-line, arrow-up, bed, bitcoin, book-open, calendar-x, car-taxi-front, check, chevron-down, chevron-left, chevron-right, chevron-up, circle-dot, circuit-board, clapperboard, coffee, corner-up-left, corner-up-right, credit-card, dam, door-closed, external-link, eye, flag, footprints, gauge, globe, house, key-round, keyboard, laptop, layers, layout-grid, list-restart, locate-fixed, lock-keyhole, map-pin, menu, message-circle-off, monitor, mountain, mouse, mouse-left, move, move-horizontal, music, navigation-2, pause, play, presentation, radio, radio-off, radio-tower, rotate-ccw, rotate-cw, route, sailboat, scooter, scroll-text, settings, ship-wheel, smartphone, sparkles, stamp, tree-palm, triangle-alert, undo-2, utensils, video, volume-1, volume-2, volume-x, waves-ladder, x. Some Lucide icons derive from Feather, copyright (c) 2013-present Cole Bemis, MIT."
   },
   {
    "kind": "icons",
@@ -271,7 +271,7 @@
    "license_url": "https://github.com/phosphor-icons/core/blob/main/LICENSE",
    "source": "https://phosphoricons.com",
    "used_as": "Pictograms of the tech stack shelf and its cards",
-   "changes": "2 icons inlined as SVG, drawn in the colour of the text around them: cell-tower-duotone, hard-drives-duotone."
+   "changes": "4 icons inlined as SVG, drawn in the colour of the text around them: cell-tower-duotone, compass-rose-duotone, hard-drives-duotone, ping-pong-duotone."
   },
   {
    "kind": "font",

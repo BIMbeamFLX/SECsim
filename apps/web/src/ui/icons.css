@@ -26,7 +26,8 @@
 }
 
 /* Small stroked icons keep their weight: the 2 px line of the 24 grid would thin out. */
-.ui-icon-lucide.is-s {
+.ui-icon-lucide.is-s,
+.ui-icon-own.is-s {
   stroke-width: 2.4;
 }
 

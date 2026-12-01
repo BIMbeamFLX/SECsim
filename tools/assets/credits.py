@@ -544,7 +544,8 @@ def icon_entries(icons: dict[str, Any]) -> list[dict[str, str]]:
                 f"around them: {', '.join(names)}.{notice}",
             }
         )
-    unknown = sorted({entry["lib"] for entry in drawn} - set(icons["libraries"]))
+    # Own icons ("own") are the project's own drawings under its licence: no library credit.
+    unknown = sorted({entry["lib"] for entry in drawn} - set(icons["libraries"]) - {"own"})
     if unknown:
         raise ValueError(f"icons name unknown libraries: {', '.join(unknown)}")
     return entries
