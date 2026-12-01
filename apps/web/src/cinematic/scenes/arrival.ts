@@ -179,8 +179,8 @@ const CAMERA: Record<'belt' | 'doors' | 'forecourt' | 'note' | 'kiosk' | 'scoote
   ],
   // From the front left of the kiosk: Dona Graça at her window, the player at the counter.
   kiosk: [
-    { t: 19, pos: [0.1, 1.7, -0.9], look: [3.2, 1.3, -3.0], fov: 46 },
-    { t: KIOSK_END_S, pos: [0.4, 1.65, -1.1], look: [3.2, 1.3, -3.0], fov: 42 },
+    { t: 19, pos: [0.1, 1.7, -0.9], look: [3.2, 1.95, -3.0], fov: 46 },
+    { t: KIOSK_END_S, pos: [0.4, 1.65, -1.1], look: [3.2, 1.95, -3.0], fov: 42 },
   ],
   scooter: [
     { t: KIOSK_END_S, pos: [1.6, 1.7, -4.6], look: [-1.5, 0.8, -0.8], fov: 46 },
