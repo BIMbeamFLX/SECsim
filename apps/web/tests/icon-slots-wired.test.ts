@@ -131,3 +131,22 @@ describe('beacon plate mark', () => {
     expect(props).toContain('void loadIconImage(BEACON_ICON, BEACON_MARK).then((wheel) => {');
   });
 });
+
+describe('goal chip verbs of week 1', () => {
+  it('gives every objective of the first hour a verb and the chip its icon', async () => {
+    const { OBJECTIVES } = await import('../src/objectives/data');
+    const { VERB_ICONS } = await import('../src/ui/iconSlots');
+    const { goalChip } = await import('../src/ui/hud');
+    const verbs = OBJECTIVES.map((objective) => objective.verb);
+    expect(verbs).toEqual([
+      'ride', 'catch', 'dinner', 'sleep', 'lido', 'cowork', 'tableTennis', 'pitch', 'lockIn',
+      'freeTime',
+    ]);
+    const chip = goalChip({ objective: { text: 'Beat Pablo once', distanceM: 9, verb: 'tableTennis' } }, null);
+    expect(chip?.verbIcon).toBe(VERB_ICONS.tableTennis);
+    expect(goalChip({ objective: { text: 'Go', distanceM: 1 } }, null)?.verbIcon).toBeNull();
+    const director = read('objectives/director.ts');
+    expect(director).toContain('...(def.verb ? { verb: def.verb } : {})');
+    expect(director).toContain('...(next.verb ? { verb: next.verb } : {})');
+  });
+});

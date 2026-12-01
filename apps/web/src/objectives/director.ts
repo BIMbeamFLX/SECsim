@@ -2,6 +2,7 @@
  * The story director: runs the objective chain, plays beats and ride lines and moves the NPCs.
  * Everything it touches comes in through ports, so the whole flow runs in node tests.
  */
+import type { GoalVerb } from '../ui/iconSlots';
 import { BEATS, GUARD, GUARD_LINES, ITEMS, OBJECTIVES, RIDE_LINES, STORY } from './data';
 import {
   type BeatDef,
@@ -118,6 +119,8 @@ export interface StoryObjective {
   z?: number;
   /** True while the taxi is the step (ObjectiveDef.taxi): the text names it, no way on foot. */
   byTaxi?: boolean;
+  /** What the player does there: the goal chip's icon (ObjectiveDef.verb). */
+  verb?: GoalVerb;
 }
 
 /** The running story. */
@@ -508,12 +511,14 @@ export function createStoryDirector(
       // A goal the taxi drives to: on foot and far away the taxi is the step, no way on foot.
       const taxi = def.taxi && !player.riding && distanceM > def.taxi.beyondM;
       return { id: def.id, label: def.label, text: def.text, distanceM,
-        x: target?.x, z: target?.z, ...(taxi ? { byTaxi: true } : {}) };
+        x: target?.x, z: target?.z, ...(taxi ? { byTaxi: true } : {}),
+        ...(def.verb ? { verb: def.verb } : {}) };
     },
     upcoming(): StoryObjective | null {
       const next = chain.next === null ? undefined : defs.get(chain.next);
       if (!next) return null;
-      return { id: next.id, label: next.label, text: next.text, distanceM: Number.NaN };
+      return { id: next.id, label: next.label, text: next.text, distanceM: Number.NaN,
+        ...(next.verb ? { verb: next.verb } : {}) };
     },
     use(): boolean {
       const def = chain.active;

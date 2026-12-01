@@ -23,6 +23,9 @@ export const VERB_ICONS = {
   freeTime: 'free-time',
 } as const satisfies Record<string, IconName>;
 
+/** A verb of the goal chip: which icon leads the goal line. */
+export type GoalVerb = keyof typeof VERB_ICONS;
+
 /** Turn arrows of the route hint (ui/hud.ts); the U-turn is undo-2 turned to point down. */
 export const TURN_ICONS = {
   left: 'turn-left',
