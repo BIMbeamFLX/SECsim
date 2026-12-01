@@ -262,6 +262,17 @@
   border-top: 3px solid #141414;
 }
 
+/* The painted desk edge (decline-view.ts): seamless, so it repeats across the screen at the
+   strip's height and its own aspect; its laminate edge and ink line replace the code's. */
+.dc-desk.has-art {
+  background: var(--desk-art) 0 0 / auto 100% repeat-x, #b9b6af;
+  border-top: 0;
+}
+
+.dc-desk.has-art .dc-desk-edge {
+  display: none;
+}
+
 .dc-desk-edge {
   position: absolute;
   left: 0;

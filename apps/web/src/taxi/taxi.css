@@ -100,6 +100,26 @@
   background: #2a2a2a;
 }
 
+/* The painted housing (talk-view.ts): shown at its own aspect, never stretched; the letters sit
+   in its dark window, one quarter each. */
+.taxi-talk-sign.has-art {
+  box-sizing: border-box;
+  flex: none;
+  width: var(--sign-w);
+  height: var(--sign-h);
+  gap: 0;
+  padding: var(--sign-win-y) 0 0 var(--sign-win-x);
+  border-radius: 0;
+  background: var(--sign-art) 0 0 / 100% 100% no-repeat;
+}
+
+.taxi-talk-sign.has-art .taxi-talk-letter {
+  width: calc(var(--sign-win-w) / 4);
+  height: var(--sign-win-h);
+  font-size: calc(var(--sign-win-h) * 0.92);
+  line-height: var(--sign-win-h);
+}
+
 .taxi-talk-letter {
   width: 1.1em;
   color: rgb(255 241 196 / 22%);

@@ -1,8 +1,9 @@
 /**
  * CATCH! view, drawn over the world: an orange ring that shrinks around the player's hand (its
  * anchor comes from the arrival set and follows the 3D throw), a round inset with the espresso
- * after a miss, and in the result shot an inset of the key in the hand: its fob is a pocket
- * watch without hands. The game's own CATCH! at the flat door (flat/catch.ts) shares the cup.
+ * after a miss, and in the result shot an inset of the key in the hand: the painted open hand
+ * with the flat key on its orange fob (a pocket watch without hands in the code drawing). The
+ * game's own CATCH! at the flat door (flat/catch.ts) shares the cup.
  */
 import './catch.css';
 import { type Art2dKey, art2dUrl, loadArt2d } from '../../art2d';
@@ -80,6 +81,29 @@ function cupSvg(splash: number): string {
   );
 }
 
+/** The painted key in the open hand (`b3-mc-fob`): dry after a catch, dripping after a miss. */
+export const FOB_ART = {
+  dry: 'catch-fob-dry',
+  wet: 'catch-fob-wet',
+} as const satisfies Record<string, Art2dKey>;
+
+/** The fob's pictures by state, once both have loaded. */
+export type FobPictures = Readonly<Record<keyof typeof FOB_ART, string>>;
+
+/** Load both fob pictures; null when either fails, so dry and wet stay one kind of drawing. */
+export async function loadFobArt(): Promise<FobPictures | null> {
+  const [dry, wet] = await Promise.all([loadArt2d(FOB_ART.dry), loadArt2d(FOB_ART.wet)]);
+  if (!dry || !wet) return null;
+  return { dry: art2dUrl(FOB_ART.dry), wet: art2dUrl(FOB_ART.wet) };
+}
+
+/** The key in the hand, dry or wet: the painted hand, or the code's watch fob. */
+export function fobArt(wet: boolean, pictures: FobPictures | null): string {
+  if (!pictures) return fobSvg(wet);
+  const url = wet ? pictures.wet : pictures.dry;
+  return `<img src="${url.replace(/"/g, '&quot;')}" alt="">`;
+}
+
 /** Espresso on the key after a miss: drips from the fob and a puddle in the palm. */
 const WET =
   '<path d="M40 66q-2 8 2 12q4-4 2-12z M70 68q-2 9 2 13q4-4 2-13z M88 54q-2 7 2 10q4-3 2-10z" ' +
@@ -127,13 +151,18 @@ export function createCatchView(
   const cupNode = art('mc-inset-art', cup, cupArt(0, null));
   let cupPictures: CupPictures | null = null;
   const fob = el('div', 'mc-inset mc-fob', root);
-  const fobArt = art('mc-inset-art', fob, fobSvg());
-  let fobWet = false;
+  const fobNode = art('mc-inset-art', fob, fobArt(false, null));
+  let fobPictures: FobPictures | null = null;
+  let fobWet: boolean | null = false;
   const words = wordLayer(root);
   let splashShown = -1;
   void loadCupArt().then((pictures) => {
     cupPictures = pictures;
     splashShown = -1;
+  });
+  void loadFobArt().then((pictures) => {
+    fobPictures = pictures;
+    fobWet = null;
   });
 
   return {
@@ -168,12 +197,12 @@ export function createCatchView(
           cupNode.innerHTML = cupArt(splash / 4, cupPictures);
         }
       }
-      // Result: the key in the hand, the fob a watch without hands; wet after a miss.
+      // Result: the key in the hand on its fob; wet after a miss.
       show(fob, role === 'result');
       const wet = role === 'result' && frame.results.caught === false;
       if (wet !== fobWet) {
         fobWet = wet;
-        fobArt.innerHTML = fobSvg(wet);
+        fobNode.innerHTML = fobArt(wet, fobPictures);
       }
       fob.style.opacity = role === 'result' ? ramp(0.1, 0.5, frame.localS).toFixed(2) : '1';
       const list: Word[] = [];

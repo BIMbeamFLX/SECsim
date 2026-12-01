@@ -5,7 +5,7 @@
  * every accepted card. Words from lines.ts; positions in percent of the panel.
  */
 import './decline.css';
-import { type Art2dKey, withArt2d } from '../../art2d';
+import { type Art2dKey, cssUrl, withArt2d } from '../../art2d';
 import type { SfxName } from '../engine/types';
 import { lineText } from '../script/text';
 import {
@@ -42,6 +42,8 @@ import type { GameView, MinigameDef, MinigameInput, ViewFrame } from './types';
 export const DECLINE_ART = {
   clock: 'intro-office-clock',
   flower: 'intro-hour-flower',
+  /** The grey desk edge, seamless left to right: repeated at the strip's height. */
+  desk: 'minigames-decline-desk',
 } as const satisfies Record<string, Art2dKey>;
 
 /** Line keys of the cards in the order they arrive. */
@@ -187,6 +189,11 @@ export function createDeclineView(
   });
   void withArt2d(DECLINE_ART.flower, (url) => {
     for (const node of flowers) node.innerHTML = flowerArt(url);
+  });
+  // The painted desk edge (decline.css `.dc-desk.has-art`) carries its own top line.
+  void withArt2d(DECLINE_ART.desk, (url) => {
+    desk.style.setProperty('--desk-art', cssUrl(url));
+    desk.classList.add('has-art');
   });
   useMarkArt([root]);
 
