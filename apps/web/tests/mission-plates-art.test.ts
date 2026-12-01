@@ -65,4 +65,15 @@ describe('barbecue invitation card', () => {
     expect(ring.x + ring.diameter / 2).toBeLessThan(card.width);
     expect(ring.y + ring.diameter / 2).toBeLessThan(card.height);
   });
+
+  it('sets the title in two lines on the card and keeps a checked tag on one line', () => {
+    const css = readFileSync(new URL('../src/missions/missions.css', import.meta.url), 'utf-8');
+    const games = readFileSync(new URL('../src/missions/games.ts', import.meta.url), 'utf-8');
+    // The plain fallback reads "Signed invitation · Friday barbecue"; the card drops the dot.
+    expect(games).toContain(
+      "node('span', 'Signed invitation'), dot, node('span', 'Friday barbecue')",
+    );
+    expect(css).toContain('.mission-invite.is-painted .mission-invite-dot { display: none; }');
+    expect(css).toMatch(/\.mission-invite\.is-painted \.mission-guests span \{[^}]*white-space: nowrap;/);
+  });
 });

@@ -188,12 +188,19 @@
   text-align: center;
 }
 .mission-invite.is-painted strong { display: block; text-wrap: balance; }
+.mission-invite.is-painted strong span { display: block; }
+.mission-invite.is-painted .mission-invite-dot { display: none; }
 .mission-invite.is-painted .mission-guests { justify-content: center; gap: .3em; margin-top: .5em; }
 .mission-invite.is-painted .mission-guests span {
-  padding: .1em .45em;
+  display: inline-flex;
+  align-items: center;
+  gap: .2em;
+  padding: .1em .4em;
   border-color: #8b7a5d;
   font-size: .92em;
+  white-space: nowrap;
 }
+.mission-invite.is-painted .mission-guests svg { width: 1em; height: 1em; flex: none; }
 .mission-invite.is-painted .mission-guests .is-delivered { border-color: #6a3fc0; color: #4b2392; }
 .mission-invite-wax {
   position: absolute;

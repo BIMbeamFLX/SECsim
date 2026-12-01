@@ -124,7 +124,12 @@ function pinInvitation({ field, controls, tell, finish }: Stage) {
   card.className = 'mission-invite';
   const words = node('div');
   words.className = 'mission-invite-words';
-  words.append(node('strong', 'Signed invitation · Friday barbecue'), guests);
+  // On the card the title takes two lines without the dot; the plain fallback keeps one line.
+  const title = node('strong');
+  const dot = node('span', ' · ');
+  dot.className = 'mission-invite-dot';
+  title.append(node('span', 'Signed invitation'), dot, node('span', 'Friday barbecue'));
+  words.append(title, guests);
   card.append(words);
   paintInvitation(card);
   field.append(card, receipt);
