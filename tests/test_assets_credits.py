@@ -232,6 +232,8 @@ def test_2d_art_is_credited_per_batch_with_every_picture() -> None:
     mixed = [rows[0], {**rows[1], "license": "CC0-1.0"}]
     with pytest.raises(ValueError, match="licences"):
         credits.art_entries(mixed)
+    with pytest.raises(ValueError, match="ART_USED_AS"):
+        credits.art_entries([{**rows[0], "batch": 99}])
 
 
 def test_committed_credits_cover_the_2d_art_manifest() -> None:

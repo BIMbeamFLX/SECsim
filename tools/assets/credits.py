@@ -628,6 +628,10 @@ ART_CHANGES = (
     "tools/assets/art2d.py and loaded from the asset base; the game sets every word itself. "
     "Pictures: {titles}."
 )
+# What each batch of 2D art shows in the game (credits "used as").
+ART_USED_AS: dict[int, str] = {
+    1: "Backdrops, intro props, lock-in pictures, portraits, week crests and the SicherPhone frame",
+}
 
 
 def art_entries(rows: list[dict[str, Any]]) -> list[dict[str, str]]:
@@ -641,6 +645,8 @@ def art_entries(rows: list[dict[str, Any]]) -> list[dict[str, str]]:
         licenses = sorted({str(item["license"]) for item in items})
         if len(licenses) != 1:
             raise ValueError(f"2D art batch {batch} mixes licences: {', '.join(licenses)}")
+        if batch not in ART_USED_AS:
+            raise ValueError(f"2D art batch {batch} has no entry in ART_USED_AS")
         out.append(
             {
                 "kind": "art",
@@ -648,8 +654,7 @@ def art_entries(rows: list[dict[str, Any]]) -> list[dict[str, str]]:
                 "author": "ChatGPT, for SECsim",
                 "license": licenses[0][:1].upper() + licenses[0][1:],
                 "source": "",
-                "used_as": "Backdrops, intro props, lock-in pictures, portraits, week crests and "
-                "the SicherPhone frame",
+                "used_as": ART_USED_AS[batch],
                 "changes": ART_CHANGES.format(
                     count=len(items),
                     origin="; ".join(origins),
