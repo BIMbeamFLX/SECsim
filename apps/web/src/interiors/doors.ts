@@ -1,4 +1,6 @@
-import { CanvasTexture, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
+import { Group, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
+import type { Art2dKey } from '../art2d';
+import { centredArea, drawArea, paintedTexture } from '../world/painted';
 import { doorOffset, nearestWallSpot, type GroundPoint, type WallSpot } from '../objectives/logic';
 import type { Building } from '../world/format';
 import { INTERIORS } from './rooms';
@@ -64,20 +66,40 @@ export function availableEntrance(doors: readonly Door[], position: GroundPoint,
   return ids.length ? {name: door.name, ids} : null;
 }
 
+/** The glazed azulejo plaque (art2d.ts, ORDERS-b3.md A1): blue tile border, cream centre. */
+export const DOOR_PLAQUE_ART: Art2dKey = 'world-door-plaque';
+
+/** Size of a door plaque: metres, and its canvas (the 784 x 256 used area at half size). */
+export const DOOR_PLAQUE = { widthM: 1.04, heightM: .34, width: 392, height: 128 } as const;
+
+/** The plaque inside its 1024 x 256 picture. */
+export const DOOR_PLAQUE_AREA = centredArea(DOOR_PLAQUE_ART, 784, 256);
+
+/** Paint a door plaque: the glazed tile (or a plain cream plate) and the door name. */
+export function paintDoorPlaque(g: CanvasRenderingContext2D, name: string,
+  image: CanvasImageSource | null) {
+  const {width: w, height: h} = DOOR_PLAQUE;
+  if (image) drawArea(g, image, DOOR_PLAQUE_AREA, 0, 0, w, h);
+  else {
+    g.fillStyle = '#e7dfcd'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#355b70'; g.lineWidth = 5; g.strokeRect(8, 8, w - 16, h - 16);
+  }
+  g.fillStyle = '#253e4c'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  // The cream centre inside the tile border is about two thirds of the plaque.
+  g.font = `bold ${image ? 34 : 39}px Georgia, serif`;
+  g.fillText(name, w / 2, h / 2 + 1, image ? w * .62 : w - 44);
+}
+
 /** Painted glazed plaques identify the doors on foot without adding map pins or blocking the walk. */
 export function mountDoorPlaques(doors: readonly Door[], ground: (x: number, z: number) => number) {
-  const root = new Group(), geometry = new PlaneGeometry(1.04, .34);
+  const root = new Group();
+  const geometry = new PlaneGeometry(DOOR_PLAQUE.widthM, DOOR_PLAQUE.heightM);
   root.name = 'chapter-door-plaques';
   const surfaces: MeshBasicMaterial[] = [];
   for (const {wall, name, at} of doors) {
-    const canvas = document.createElement('canvas'); canvas.width = 384; canvas.height = 128;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) continue;
-    ctx.fillStyle = '#e7dfcd'; ctx.fillRect(0, 0, 384, 128);
-    ctx.strokeStyle = '#355b70'; ctx.lineWidth = 5; ctx.strokeRect(8, 8, 368, 112);
-    ctx.fillStyle = '#253e4c'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = 'bold 39px Georgia, serif'; ctx.fillText(name, 192, 65, 340);
-    const texture = new CanvasTexture(canvas); texture.colorSpace = SRGBColorSpace;
+    const texture = paintedTexture(DOOR_PLAQUE_ART, DOOR_PLAQUE.width, DOOR_PLAQUE.height,
+      (g, image) => paintDoorPlaque(g, name, image));
+    if (!texture) continue;
     const mat = new MeshBasicMaterial({map: texture}); surfaces.push(mat);
     const home = name === HOME.name;
     const plaque = new Mesh(geometry, mat), p = doorOffset(wall, .18, home ? 0 : -.76);
