@@ -789,8 +789,9 @@ function west(m: WallModel): string {
     'Key recovery desk',
     recoveryArt
       ? recoveryArt.svg +
-          // A paper sign over the hanging keys; the game writes it.
-          `<rect x="${recoveryArt.x(0.54) - 38}" y="${recoveryArt.y(0.25) - 10}" width="76" ` +
+          // A paper sign over the hanging keys; the game writes it. 92 wide holds "24 WORDS?"
+          // (about 77 in the micro class) with a margin on both sides.
+          `<rect x="${recoveryArt.x(0.54) - 46}" y="${recoveryArt.y(0.25) - 10}" width="92" ` +
           `height="20" fill="#f4f4f4" ${STROKE.replace('5', '2')}/>` +
           txt(recoveryArt.x(0.54), recoveryArt.y(0.25) + 4.5, 'li-svg-micro', '24 WORDS?')
       : `<rect x="1210" y="420" width="120" height="80" fill="#b0b0b0" ${STROKE}/>` +

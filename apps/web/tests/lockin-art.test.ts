@@ -265,6 +265,11 @@ describe('lock-in pictures from the asset base', () => {
     expect(hotspot(wallSvg('west', MODEL), 'printer')).toContain('href="/printer-full.webp"');
     for (const text of ['24 WORDS?', '9999', 'TSB · FINISH'])
       expect(svg).toContain(`>${text}</text>`);
+    // The paper sign is wider than "24 WORDS?" in the micro class (about 77).
+    const sign = /<rect [^>]*width="(\d+)" height="20" fill="#f4f4f4"/.exec(
+      hotspot(svg, 'recovery'),
+    );
+    expect(Number(sign?.[1])).toBeGreaterThanOrEqual(90);
     // Everything of the bank stays in the grey group, the gentleman behind his counter.
     const grey = svg.slice(svg.indexOf('<g class="li-grey">'));
     for (const name of ['desk', 'printer-empty', 'recovery', 'key', 'ticket', 'card']) {
