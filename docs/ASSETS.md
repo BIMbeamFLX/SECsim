@@ -653,6 +653,16 @@ ships at about twice its shown size, never above the master: the lock-in objects
 at 0.6 of the master, the walls and the stage at 1600x900 (the lock-in viewBox, quality 78 and
 82), so a wall stays under 200 KB; the audience at 1600x367 (about 96 KB).
 
+In the lock-in (`apps/web/src/lockin/art.ts`, `pictures.ts`) the batch-2 pictures replace the
+code drawings: the four walls and the stage are backplates at the full viewBox; every hotspot
+object stands at its spot in `SPOTS`, over its hotspot box of `b2-guides` (wall things keep the
+box, furniture moves down onto the floor below y 700); the eight print icons fill the print
+symbols; the audience
+picture seats the cohort and the four flatmates sit on it in row two as their backs. The crew
+backs fill the 21 seats only when the audience picture is missing. What the game writes (labels,
+digits, names, prints, lamps, LEDs, the screen) stays code on top, and each slot keeps its code
+drawing until its picture loads.
+
 ## Asset round 1 (2026-11-22)
 
 Six groups of built models in `apps/web/public/assets/models/<group>/<set>/` (git-ignored,
