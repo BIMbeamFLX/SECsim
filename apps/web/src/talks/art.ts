@@ -1,8 +1,8 @@
 /**
  * Slide art: small inline SVGs in a clean pitch-deck style (black line, grey fill, one orange
  * accent). Not comic: the comic look belongs to the intro office only (CLAUDE.md, 2026-11-26).
- * The pitch's ten pictures (batch 2) replace their SVG once loaded; the SVG stays the fallback
- * and draws the slides without a picture. Pictures carry no words: SLIDE_ART sets them in HTML.
+ * The pitch's ten pictures (batch 2) and the W2 talk's ten (batch 3) replace their SVG once
+ * loaded; the SVG stays the fallback. Pictures carry no words: SLIDE_ART sets them in HTML.
  */
 import type { Art2dKey } from '../art2d';
 import type { ArtId } from './mapsky.data';
@@ -60,6 +60,33 @@ export const SLIDE_ART: Readonly<Partial<Record<ArtId, SlidePicture>>> = {
     labels: [{ text: '0, 0', x: 52.5, y: 46, tone: 'light', align: 'start' }],
   },
   mesh: { key: 'talks-w1-mesh', labels: [] },
+  // "X Marks the Money" (W2). Points measured on the 512x384 pictures: the fake town dot, the
+  // free band under the ruler, the screen under the stuck bar, under the first and last block.
+  tablet: { key: 'talks-w2-tablet', labels: [] },
+  cantino: { key: 'talks-w2-cantino', labels: [] },
+  agloe: {
+    key: 'talks-w2-agloe',
+    labels: [{ text: 'AGLOE', x: 52.5, y: 33, tone: 'ink', align: 'start' }],
+  },
+  datum: {
+    key: 'talks-w2-datum',
+    labels: [{ text: '32.649218', x: 50, y: 72, tone: 'ink', size: 'big' }],
+  },
+  tiles: { key: 'talks-w2-tiles', labels: [] },
+  gateway: {
+    key: 'talks-w2-gateway',
+    labels: [{ text: '502', x: 50, y: 52, tone: 'ink', size: 'big' }],
+  },
+  osm: { key: 'talks-w2-osm', labels: [] },
+  timechain: {
+    key: 'talks-w2-timechain',
+    labels: [
+      { text: '0', x: 10, y: 50, tone: 'ink' },
+      { text: 'now', x: 88.5, y: 50, tone: 'ink' },
+    ],
+  },
+  nostr: { key: 'talks-w2-nostr', labels: [] },
+  summary: { key: 'talks-w2-summary', labels: [] },
 };
 
 const O = '#f7931a';

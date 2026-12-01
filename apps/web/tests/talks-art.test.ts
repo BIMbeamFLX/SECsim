@@ -60,11 +60,16 @@ describe("Mapsky's painted pitch slides", () => {
     }
   });
 
-  it('shares the server and the mesh picture with the W2 talk, the rest of it stays SVG', () => {
+  it('paints the W2 talk: its own ten pictures plus the shared server and mesh', () => {
     const money = artsOf('money');
     expect(money.has('server') && money.has('mesh')).toBe(true);
     for (const id of money) {
-      expect(SLIDE_ART[id] !== undefined, id).toBe(id === 'server' || id === 'mesh');
+      const picture = SLIDE_ART[id];
+      expect(picture, id).toBeDefined();
+      if (id === 'server' || id === 'mesh') continue;
+      expect(art2dUrl(picture!.key, '/')).toBe(`/assets/art2d/talks/w2/${id}.webp`);
+      const file = ART2D[picture!.key];
+      expect(file.width * 3, id).toBe(file.height * 4);
     }
   });
 
@@ -73,7 +78,7 @@ describe("Mapsky's painted pitch slides", () => {
   });
 
   it('sets the words the SVG drew in HTML over the picture', () => {
-    for (const id of PITCH) {
+    for (const id of [...PITCH, ...artsOf('money')]) {
       const labels = SLIDE_ART[id]!.labels.map((label) => label.text).join(' · ');
       const words = svgWords(id);
       for (const word of words) expect(labels, id).toContain(word);
