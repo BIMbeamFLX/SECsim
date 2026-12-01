@@ -285,7 +285,7 @@ export function shadrachFigure(x: number, feet: number): string {
   );
 }
 
-/** Franchovy, the SEC chef, behind the grill in the courtyard: fox, tricorn with emerald trim. */
+/** Franchovy, the flat's cook, at the grill in the courtyard: fox, tricorn with emerald trim. */
 function franchovyFigure(x: number, y: number): string {
   return (
     `<image href="${franchovySprite}" x="${x - 64}" y="${y - 118}" width="128" height="182"/>` +
