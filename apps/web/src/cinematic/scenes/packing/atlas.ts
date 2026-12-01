@@ -5,6 +5,7 @@
  * (their words are lines in script/lines.ts). Nothing here is saturated orange; that colour
  * belongs to the suitcase alone (the bridge keeps it while the room is grey).
  */
+import { type Art2dKey, loadArt2d } from '../../../art2d';
 import { lineText } from '../../script/text';
 import { createRng } from '../../../util/random';
 import { ATLAS_UNITS, type Rect, WHITE } from './batch';
@@ -68,6 +69,56 @@ export const ATLAS_RECTS: Readonly<Record<string, Rect>> = {
   TAG_BAT,
   TAG_ANTENNA,
 };
+
+/**
+ * The bedroom print (ORDERS-b4.md I2), one set at twice its cell size: the chart, the moon, the
+ * calendar, the three postcards, the window view and the blank tags. No saturated orange.
+ */
+export const BEDROOM_ART = {
+  chart: 'bedroom-chart',
+  moon: 'bedroom-moon',
+  calendar: 'bedroom-calendar',
+  card0: 'bedroom-postcards-beach',
+  card1: 'bedroom-postcards-ridges',
+  card2: 'bedroom-postcards-ship',
+  window: 'bedroom-window',
+  tagShort: 'bedroom-tags-short',
+  tagLong: 'bedroom-tags-long',
+} as const satisfies Record<string, Art2dKey>;
+
+/** A loaded picture of the bedroom print by name; the missing ones keep their code drawing. */
+export type BedroomPictures = Partial<Record<keyof typeof BEDROOM_ART, CanvasImageSource>>;
+
+/** The atlas cell of each picture (the tags are painted with their words, paintTags). */
+export const BEDROOM_CELLS: Readonly<Record<'chart' | 'moon' | 'calendar' | 'card0' | 'card1' |
+  'card2' | 'window', Rect>> = {
+  chart: POSTER_MAP,
+  moon: POSTER_MOON,
+  calendar: CALENDAR,
+  card0: CARDS[0] as Rect,
+  card1: CARDS[1] as Rect,
+  card2: CARDS[2] as Rect,
+  window: OUTSIDE,
+};
+
+/**
+ * Where a tag's word goes on the painted tag, as fractions of its width: right of the hole and
+ * the string. The long tag shows its centre 196 of 200 parts (TAG_ANTENNA is a little shorter
+ * than TAG_BAT), cut evenly from both ends.
+ */
+export const TAG_WORD = { short: [0.3, 0.94], long: [0.19, 0.95] } as const;
+
+/** Load every picture of the bedroom print; resolves the ones that loaded. */
+export async function loadBedroomPictures(): Promise<BedroomPictures> {
+  const entries = await Promise.all(
+    (Object.entries(BEDROOM_ART) as [keyof typeof BEDROOM_ART, Art2dKey][]).map(
+      async ([name, key]) => [name, await loadArt2d(key)] as const,
+    ),
+  );
+  const out: BedroomPictures = {};
+  for (const [name, image] of entries) if (image) out[name] = image;
+  return out;
+}
 
 /** A window of one grain strip: strip index and where along it (0..1), half a strip long. */
 export function grainWindow(strip: number, along: number): Rect {
@@ -682,20 +733,34 @@ function paintOutside(g: G): void {
   });
 }
 
-/** A paper tag with a hole and its word in thick ink, the word shrunk to fit. */
-function paintTag(g: G, r: Rect, key: string, paper: string): void {
+/**
+ * A paper tag with a hole and its word in thick ink, the word shrunk to fit: the painted manila
+ * tag (`picture`, its word span in TAG_WORD) or the code's plain tag.
+ */
+function paintTag(g: G, r: Rect, key: string, paper: string,
+  picture?: { image: CanvasImageSource; span: readonly [number, number] }): void {
   inside(g, r, () => {
-    g.fillStyle = paper;
-    g.fillRect(0, 0, r.w, r.h);
-    g.strokeStyle = 'rgba(40, 36, 30, 0.55)';
-    g.lineWidth = 2;
-    g.strokeRect(1.5, 1.5, r.w - 3, r.h - 3);
-    g.fillStyle = 'rgb(60, 56, 50)';
-    g.beginPath();
-    g.arc(10, r.h / 2, 3.5, 0, Math.PI * 2);
-    g.fill();
+    let left = 20;
+    let room = r.w - 30;
+    if (picture) {
+      // Cut the picture to the cell's aspect evenly from both ends, never stretched.
+      const { width, height } = picture.image as { width: number; height: number };
+      const cut = Math.max(0, width - (height * r.w) / r.h) / 2;
+      g.drawImage(picture.image, cut, 0, width - 2 * cut, height, 0, 0, r.w, r.h);
+      left = r.w * picture.span[0];
+      room = r.w * (picture.span[1] - picture.span[0]);
+    } else {
+      g.fillStyle = paper;
+      g.fillRect(0, 0, r.w, r.h);
+      g.strokeStyle = 'rgba(40, 36, 30, 0.55)';
+      g.lineWidth = 2;
+      g.strokeRect(1.5, 1.5, r.w - 3, r.h - 3);
+      g.fillStyle = 'rgb(60, 56, 50)';
+      g.beginPath();
+      g.arc(10, r.h / 2, 3.5, 0, Math.PI * 2);
+      g.fill();
+    }
     const word = lineText(key);
-    const room = r.w - 30;
     let size = 34;
     g.font = `900 ${size}px Impact, "Arial Black", sans-serif`;
     const width = g.measureText(word).width;
@@ -704,18 +769,35 @@ function paintTag(g: G, r: Rect, key: string, paper: string): void {
     g.fillStyle = 'rgb(22, 20, 18)';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText(word, 20 + room / 2, r.h / 2 + 1);
+    g.fillText(word, left + room / 2, r.h / 2 + 1);
   });
 }
 
-function paintTags(g: G): void {
-  paintTag(g, TAG_CABLES, 'pack.tag.cables', 'rgb(238, 230, 208)');
-  paintTag(g, TAG_BAT, 'pack.tag.bat', 'rgb(238, 230, 208)');
-  paintTag(g, TAG_ANTENNA, 'pack.tag.antenna', 'rgb(236, 224, 150)');
+function paintTags(g: G, pictures: BedroomPictures): void {
+  const short = pictures.tagShort ? { image: pictures.tagShort, span: TAG_WORD.short } : undefined;
+  const long = pictures.tagLong ? { image: pictures.tagLong, span: TAG_WORD.long } : undefined;
+  paintTag(g, TAG_CABLES, 'pack.tag.cables', 'rgb(238, 230, 208)', short);
+  paintTag(g, TAG_BAT, 'pack.tag.bat', 'rgb(238, 230, 208)', long);
+  paintTag(g, TAG_ANTENNA, 'pack.tag.antenna', 'rgb(236, 224, 150)', long);
 }
 
-/** Paint the whole atlas into g, which is px texels across. */
-export function paintAtlas(g: CanvasRenderingContext2D, px: number): void {
+/** Lay the loaded pictures of the print over their cells (each at its own aspect). */
+function paintPictures(g: G, pictures: BedroomPictures): void {
+  for (const [name, r] of Object.entries(BEDROOM_CELLS) as [keyof typeof BEDROOM_CELLS, Rect][]) {
+    const image = pictures[name];
+    if (image) g.drawImage(image, r.x, r.y, r.w, r.h);
+  }
+}
+
+/**
+ * Paint the whole atlas into g, which is px texels across: the code drawing, then the loaded
+ * pictures of the bedroom print over their cells, then the words of the tags.
+ */
+export function paintAtlas(
+  g: CanvasRenderingContext2D,
+  px: number,
+  pictures: BedroomPictures = {},
+): void {
   g.save();
   g.scale(px / ATLAS_UNITS, px / ATLAS_UNITS);
   g.fillStyle = '#808080';
@@ -733,6 +815,7 @@ export function paintAtlas(g: CanvasRenderingContext2D, px: number): void {
   paintPosters(g);
   paintDesk(g);
   paintOutside(g);
-  paintTags(g);
+  paintPictures(g, pictures);
+  paintTags(g, pictures);
   g.restore();
 }

@@ -33,7 +33,7 @@ import {
 import type { Anchor, CinematicContext, CinematicScene } from '../engine/types';
 import { createKit } from './arrival/kit';
 import { type Figure, loadBuilder } from './office/figure';
-import { paintAtlas } from './packing/atlas';
+import { loadBedroomPictures, paintAtlas } from './packing/atlas';
 import { buildBedroom, type Layer } from './packing/build';
 import {
   ATLAS_PX,
@@ -97,6 +97,15 @@ export function createScene(): CinematicScene {
     const quality = context.quality;
     const px = ATLAS_PX[quality];
     const atlas = kit.canvas(px, px, (g) => paintAtlas(g, px));
+    // The bedroom print paints over its cells once its pictures are in; until then, and for any
+    // picture that fails, the code drawing stays.
+    void loadBedroomPictures().then((pictures) => {
+      const canvas = atlas?.image as HTMLCanvasElement | undefined;
+      const g = canvas?.getContext?.('2d');
+      if (!atlas || !g || Object.keys(pictures).length === 0) return;
+      paintAtlas(g, px, pictures);
+      atlas.needsUpdate = true;
+    });
     const matte = kit.material({
       color: 0xffffff,
       map: atlas,
