@@ -593,7 +593,8 @@
 }
 
 /* The inked rubber-stamp frame (ui-stamp art), masked in the stamp's colour; words stay text. */
-.li-stamp-art .li-stamp {
+.li-stamp-art .li-stamp,
+.li-stamp-long-art .li-stamp[data-frame='long'] {
   position: relative;
   display: inline-grid;
   place-items: center;
@@ -606,13 +607,27 @@
   line-height: 1;
 }
 
-.li-stamp-art .li-stamp::before {
+.li-stamp-art .li-stamp::before,
+.li-stamp-long-art .li-stamp[data-frame='long']::before {
   content: '';
   position: absolute;
   inset: 0;
   background-color: currentcolor;
   -webkit-mask: var(--li-stamp-art) center / contain no-repeat;
   mask: var(--li-stamp-art) center / contain no-repeat;
+}
+
+/* Long words (GLORIOUS FAILURE) take the long frame (ui-stamp-long, 960x200) at the scale of the
+   short one: same height, so the same edge weight; only the length grows. */
+.li-stamp-long-art .li-stamp[data-frame='long'] {
+  width: 17.25em;
+  max-width: 100%;
+  aspect-ratio: 960 / 200;
+}
+
+.li-stamp-long-art .li-stamp[data-frame='long']::before {
+  -webkit-mask-image: var(--li-stamp-long-art);
+  mask-image: var(--li-stamp-long-art);
 }
 
 .li-stamp[data-stamp='smooth'] {

@@ -11,13 +11,15 @@ const css = readFileSync(new URL('../src/ui/howto.css', import.meta.url), 'utf-8
 );
 const view = readFileSync(new URL('../src/ui/howto.ts', import.meta.url), 'utf-8');
 
-const PAINTED = ['levada', 'pingpong', 'lockin', 'decline', 'seal', 'catch', 'convince', 'mesh'];
+const PAINTED = [
+  'levada', 'pingpong', 'lockin', 'decline', 'seal', 'catch', 'convince', 'mesh', 'bench',
+];
 
 /** Where a card's still lives below art2d/howto when it is not named after the card. */
 const FILE: Record<string, string> = { mesh: 'firstlight' };
 
 describe('how-to stills under the loops', () => {
-  it('paints the seven cards of batch 2 and First Light from the asset base; bench stays plain', () => {
+  it('paints every card from the asset base: batch 2, First Light and Bench Day', () => {
     expect(Object.keys(HOWTO_ART).sort()).toEqual([...PAINTED].sort());
     for (const id of PAINTED) {
       const key = HOWTO_ART[id as keyof typeof HOWTO_ART]!;
@@ -43,5 +45,14 @@ describe('how-to stills under the loops', () => {
     expect(view).toContain("stage.innerHTML = diagramSvg(id, entry.diagram);");
     expect(view).toContain("stage.classList.add('has-art');");
     expect(css).toMatch(/\.howto-stage\.has-art \{\s+background:\s+linear-gradient\(rgb\(8 10 14 \/ 42%\)/);
+  });
+});
+
+describe('card layout', () => {
+  it('stacks the stage under the steps when the card itself is narrow, as in the phone', () => {
+    // A container query on the body, not the viewport: the phone's Games tab is narrow on desktop.
+    expect(css).toMatch(/\.howto-body \{\s+container-type: inline-size;/);
+    expect(css).toMatch(/@container \(width < 560px\) \{\s+\.howto-row \{\s+grid-template-columns: 1fr;/);
+    expect(css).toMatch(/\.howto-row > \* \{\s+min-width: 0;/);
   });
 });

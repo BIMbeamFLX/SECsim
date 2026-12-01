@@ -3,6 +3,7 @@
  * match, the free evening, the ride home and sleep. Every phase has a next step and a chip; the
  * poncha never blocks (an empty wallet is trusted, see wallet pay()).
  */
+import type { Art2dKey } from '../art2d';
 import { pay, type WalletState } from '../wallet/logic';
 import { PRICES } from '../wallet/prices.data';
 import {
@@ -15,7 +16,20 @@ import {
   PONCHA_PAID,
   WON_BEAT,
   type BbqLine,
+  type BbqSpeaker,
 } from './barbecue.data';
+
+/**
+ * Portrait beside a speaker's lines, like Dona Graça's on the swap (wallet/view.ts SPEAKER_ART):
+ * Zé's badge (b4-ze, crew portrait framing, 160 px). Pablo has no likeness until his opt-in;
+ * FLX600 and the tourist speak without one. Shown once the barbecue has a view; no scene yet.
+ */
+export const BBQ_SPEAKER_ART = {
+  ze: 'portraits-ze',
+  pablo: null,
+  flx600: null,
+  tourist: null,
+} as const satisfies Record<BbqSpeaker, Art2dKey | null>;
 
 export type BbqPhase = 'grill' | 'poncha' | 'pablo' | 'match' | 'evening' | 'home' | 'done';
 

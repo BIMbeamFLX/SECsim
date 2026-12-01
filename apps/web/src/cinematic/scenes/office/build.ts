@@ -26,6 +26,8 @@ import {
   Vector3,
 } from 'three';
 import { withArt2d } from '../../../art2d';
+import { iconImage, type IconPaint, loadIconImage } from '../../../ui/iconCanvas';
+import { KITCHEN_SIGN_ICON } from '../../../ui/iconSlots';
 import { createRng } from '../../../util/random';
 import { lineText } from '../../script/text';
 import { createRainGlass } from './glass';
@@ -57,9 +59,11 @@ import {
   fabric,
   greyCity,
   OFFICE_ART,
+  OFFICE_PRINT_ART,
   type Paint,
   type Picture,
   paint,
+  plateSign,
   SCREEN_ASPECT,
   sign,
   signLines,
@@ -482,6 +486,12 @@ function meetingRoom(
   return whiteboard;
 }
 
+/** Ink of the office signs on their grey plates. */
+const SIGN_INK = '#2a2e33';
+
+/** The kitchen sign's coffee cup, in the sign's ink. */
+const KITCHEN_GLYPH: IconPaint = { colour: SIGN_INK, stroke: 1.75 };
+
 /** Kitchenette next to the lift, coffee machine with its sign; the water cooler in the aisle. */
 function kitchen(root: Group, textures: Texture[], scale: number): void {
   const z = ROOM.maxZ;
@@ -493,9 +503,16 @@ function kitchen(root: Group, textures: Texture[], scale: number): void {
   add(root, new Mesh(boxAt(0.38, 0.5, 0.42, KITCHEN.coffeeX, 0.9, z - 0.3), MAT.dark()));
   add(root, new Mesh(boxAt(0.22, 0.04, 0.16, KITCHEN.coffeeX, 0.9, z - 0.44), MAT.metal()));
   const coffee = signLines(lineText('office.kitchen.coffee'));
-  const note = sign(coffee, Math.round(512 * scale), Math.round(320 * scale));
+  const [noteW, noteH] = [Math.round(512 * scale), Math.round(320 * scale)];
+  const note = sign(coffee, noteW, noteH);
   const coffeeSign = toTexture(note);
   textures.push(coffeeSign);
+  // The painted grey plate with the coffee cup glyph (Lucide) over the words, once both are in.
+  void loadIconImage(KITCHEN_SIGN_ICON, KITCHEN_GLYPH).then(() => {
+    const glyph = iconImage(KITCHEN_SIGN_ICON, KITCHEN_GLYPH);
+    swapInPicture(OFFICE_PRINT_ART.kitchen, coffeeSign, (image) =>
+      plateSign(coffee, noteW, noteH, image, SIGN_INK, glyph));
+  });
   const label = new Mesh(
     new PlaneGeometry(0.34, 0.21),
     new MeshStandardMaterial({ map: coffeeSign, roughness: 0.8 }),
@@ -573,15 +590,12 @@ function liftAndClock(
 
 /** Pillar sign "Floor 4 · Synergy Zone". */
 function pillarSign(root: Group, textures: Texture[], scale: number): void {
-  const plate = sign(
-    signLines(lineText('office.s02.sign.pillar')),
-    Math.round(512 * scale),
-    Math.round(256 * scale),
-    '#d0d2d3',
-    '#2a2e33',
-  );
+  const lines = signLines(lineText('office.s02.sign.pillar'));
+  const [w, h] = [Math.round(512 * scale), Math.round(256 * scale)];
+  const plate = sign(lines, w, h, '#d0d2d3', SIGN_INK);
   const tex = toTexture(plate);
   textures.push(tex);
+  swapInPicture(OFFICE_PRINT_ART.pillar, tex, (image) => plateSign(lines, w, h, image, SIGN_INK));
   const p = PILLARS[0];
   const mesh = new Mesh(
     new PlaneGeometry(0.42, 0.21),

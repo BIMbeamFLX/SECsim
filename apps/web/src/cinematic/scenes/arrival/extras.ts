@@ -18,6 +18,7 @@ import {
   TubeGeometry,
   Vector3,
 } from 'three';
+import { type Art2dKey, withArt2d } from '../../../art2d';
 import { RING_NOTCHES, type SealGlyph, sealGlyph } from '../../engine/glyph';
 import { lineText } from '../../script/text';
 import { hatGeometry } from '../office/grey';
@@ -138,6 +139,9 @@ export interface SealSign {
   setSeal(seed: string): void;
 }
 
+/** The painted cardboard of the sign (ORDERS-b4.md `b4-ar-cardboard`), its centre empty. */
+export const SEAL_SIGN_ART = 'airport-cardboard-sheet' satisfies Art2dKey;
+
 /** Build the sign, 0.5 x 0.36 m, facing +z. */
 export function createSealSign(kit: Kit): SealSign {
   const canvas = typeof document === 'undefined' ? null : document.createElement('canvas');
@@ -160,20 +164,35 @@ export function createSealSign(kit: Kit): SealSign {
   mesh.name = 'gigi-seal-sign';
   mesh.visible = false;
   let drawn = '';
-  return {
-    mesh,
-    setSeal(seed: string): void {
-      if (!canvas || !texture || seed === drawn) return;
-      drawn = seed;
-      const g = canvas.getContext('2d');
-      if (!g) return;
+  let cardboard: CanvasImageSource | null = null;
+  /** The cardboard (painted, or the code's plain card) and the purple seal in its centre. */
+  const paint = (): void => {
+    const g = canvas?.getContext('2d');
+    if (!canvas || !texture || !g || drawn === '') return;
+    if (cardboard) {
+      g.drawImage(cardboard, 0, 0, canvas.width, canvas.height);
+    } else {
       g.fillStyle = '#c9a777';
       g.fillRect(0, 0, canvas.width, canvas.height);
       g.strokeStyle = 'rgba(90, 60, 30, 0.35)';
       g.lineWidth = 10;
       g.strokeRect(10, 10, canvas.width - 20, canvas.height - 20);
-      paintSeal(g, sealGlyph(seed), SEAL_PURPLE, canvas.width / 2, canvas.height / 2, 104);
-      texture.needsUpdate = true;
+    }
+    paintSeal(g, sealGlyph(drawn), SEAL_PURPLE, canvas.width / 2, canvas.height / 2, 104);
+    texture.needsUpdate = true;
+  };
+  if (canvas) {
+    void withArt2d(SEAL_SIGN_ART, (_url, image) => {
+      cardboard = image;
+      paint();
+    });
+  }
+  return {
+    mesh,
+    setSeal(seed: string): void {
+      if (!canvas || !texture || seed === drawn) return;
+      drawn = seed;
+      paint();
     },
   };
 }

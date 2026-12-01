@@ -1,5 +1,5 @@
 import './style.css';
-import { ASSET_BASE } from './assets';
+import { APP_BASE, ASSET_BASE } from './assets';
 import { createTheme, themeSource } from './audio/theme';
 import { startIntro } from './cinematic';
 import { safeStorage } from './collectibles/store';
@@ -63,7 +63,7 @@ async function start(): Promise<void> {
         passersby: options.passersby,
         stats: options.stats || undefined,
         assetBaseUrl: ASSET_BASE,
-        appBaseUrl: import.meta.env.BASE_URL,
+        appBaseUrl: APP_BASE,
         onProgress: createLoadingProgress(overlay),
         autoQuality: manual === null,
         renderScale: options.renderScale ?? undefined,

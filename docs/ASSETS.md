@@ -682,7 +682,7 @@ at the art column's width, 4:3; the W2 talk reuses the server and mesh pictures,
 slides kept their SVG until batch 3. The words the SVGs drew (+1, TAM, SAM, €, ALL OF IT, the use of funds,
 0, 0) sit in HTML over the picture at measured points (`SLIDE_ART`). The seven how-to cards of
 batch 2 (`apps/web/src/ui/howto.ts`) put their still under the loop, behind a 42 % dark wash;
-mesh (until batch 3) and bench keep the plain panel. The levada (`apps/web/src/minigames/levada.ts`) uses the
+mesh (from batch 3) and bench (from batch 4) do the same. The levada (`apps/web/src/minigames/levada.ts`) uses the
 terraces as the backplate in the Games tab and the W1 phone game; the water is code, one shape
 per basin floor (`BASINS`, in picture pixels), a third per measure.
 
@@ -698,6 +698,20 @@ picture. The five batch-1 redos replace their files: `b1-loading`, `b1-lockin-ti
 `b1-pp-backdrop` and `b1-start-gate` (now `ui-start-gate`, published for the first time) are
 native 1664x936 renders and ship at that size, at quality 54 to 62 (about 245 KB each, the
 loading screen 281 KB); the trolley (`-v2`) is grey all over.
+
+Batch 4 (2026-12-01, `VERDICTS-b4.md`): 65 files, about 1.65 MB, each at its ordered size
+(twice its shown size, never enlarged): `art2d/zine/` (the orange cover and pages z0 to z6,
+native 1664x936 and 1536x1024 at quality 85 and 88, 502 KB for all eight, under the 1.5 MB
+zine budget), `art2d/office/` (zine prop, sign plates, pizza lid and top), `art2d/bedroom/`
+(posters, calendar, postcards, PACK! tags, the window), `art2d/cabin/` (seat-pocket tops, paper
+hat print, tail mark), `art2d/airport/cardboard/`, `art2d/missions/plates/` (the Demo Day plates
+for weeks 2 to 5; the bank has one picture per stage) and `art2d/missions/bbq-invite`,
+`art2d/rooms/` (reading lists, courier screens, press label), `art2d/world/` (bailout parcel and
+note, ATM slip), `art2d/bench/` (Bench Day scene and props, the three claim pills),
+`art2d/howto/bench`, `art2d/phone/graphene/` (frame and wallpaper), `art2d/ui/stamp-long` and
+`art2d/portraits/ze` (Zé's badge at 160 px, like Dona Graça's). Two rows are sized per slot: the
+bedroom window fills a 512x340 atlas cell, so it ships at 768x510 (75 KB); the pizza top keeps
+1024 px for the s05c close-up at quality 62 (90 KB).
 
 Batch 3 world wiring (A1, A2; `apps/web/src/world/painted.ts` paints a canvas plain at once and
 again with its picture's used area, then the code's words on top). The landmark sign atlas
@@ -764,6 +778,69 @@ section; the emoji is gone. Canvas slots draw registry icons as small SVG images
 colours (`ui/iconCanvas.ts`): the phone map's pin, crosshair and compass rose, the six First
 Light sign glyphs and the ship's wheel on the goal beacon plate; each keeps its code drawing
 until the image decodes.
+
+Batch 4 intro wiring (Z, I and the cabin and office icon picks). The zine pages
+(`cinematic/zine/pages.ts`) sit on one 3:2 sheet (`.zn-sheet`), letterboxed on paper at the gate
+and in the viewer alike, so the painted drawing box (x 154, y 133, 1229x860 of 1536x1024) meets
+the words' box and the z4 balloon tail meets the pumpkin at (473, 594); the painted page brings
+the staple and the z5 ostrich, the code keeps the grain, vignette, thumb, hint, sticker and door
+signs. The office cover (`office/pages.ts`, s09c) covers its panel under the code's grain; it
+stays orange, z0 stays the cream title page. The office print (`office/screens.ts`
+`OFFICE_PRINT_ART`) puts the coffee lines and the Lucide coffee cup on the kitchen plate, the
+floor line between the pillar plate's screws, VOICE on the grey switch plate (no brass now) and
+the bonus line in the lid's empty band; the pizza top crops its 2 % margin and paints at
+1024 px on the high tier (512 medium, 256 low). The printer zine and the cabin lap zine take
+`office-zine-prop` with the title in two lines and the ring. The bedroom atlas
+(`packing/atlas.ts` `BEDROOM_ART`) draws the chart, moon, calendar, postcards and window over
+their cells, then the PACK! words on the painted tags (the long tag cut 1 % at each end for the
+antenna cell). The cabin atlas (`cabin/atlas.ts`) shows the pocket tops with SAFETY and ISLAND
+in their bands and the EXIT, WC, belt and no-smoking glyphs (Phosphor duotone,
+`CABIN_SIGN_ICONS`); the paper hats wear the painted print under the code's toner grain; the fin
+(`assets/airliner.ts`) carries the painted tail mark on the code disc. Shot s22 letters the easel
+sign, the panel inset and the trailer labels on painted cardboard; the purple seal stays code.
+Each slot keeps its code look until its picture loads, and when it fails.
+
+Batch 4 missions, weeks, logbook and cast (D, W, L). The phone Demo Day plates
+(`missions/plateArt.ts`) swap the drawing of the lido, bank (one picture per `data-stage`), pool
+and harbour SVG plates for their pictures, which fill the plate's own 300 or 340 unit viewBox;
+the ball, its return path, the open-corner mark, the cue line, the buoy markers, the hose stream
+and the deck monitor (`data-overlay`) stay as SVG on top, so the games keep their handles. The
+week 2 invitation (`missions/invite.ts`) writes the title in two lines and the name tags between
+the grill doodle and the ring, and stamps the purple wax blot of batch 3 with the player's own
+seal glyph into the ring. Week 3: the phone ATM prints its line on the thermal slip; in the city
+(`world/layers/props/cityArt.ts`) the parcel wrap, the play note (EURO and 50 in its cartouche
+and rosette, the stack below in its grey-beige) and the ATM slip hanging from the slot carry
+their words in grey ink. The lock-in result stamps words over ten letters (GLORIOUS FAILURE) in
+`ui-stamp-long` at the height of the short frame, so only the length grows. Zé's badge is mapped
+to his barbecue lines (`barbecue/barbecue.ts` `BBQ_SPEAKER_ART`); no view shows the barbecue
+yet. The `b4-n-*` room papers are textured planes of `interiors/kit.ts` (`Builder.plane`): the
+two reading lists on the tube-post board (BrainOrb's left, Shadrach's right) at the size of
+their papers, the courier screens lit over the glass at the picture's aspect (2 cm onto the
+bezel, inside the case), and the press label face up on its paper. A room is built with the
+plain boxes at once and again once its pictures are in (`interiors/view.ts`, as the dawn
+notices); the squiggle bars and the screen's stand-in cards then give way.
+Each slot keeps its code look until its picture loads, and when it fails.
+
+Batch 4 Bench Day (B1; `apps/web/src/bench/art.ts`). The set is drawn at twice the 760x300
+scene, so each prop sits at half its pixels: the bench (window strip and table top) is the
+SVG's background, the boards carry the code's chip word and LED on their painted spots, the
+stub antenna stands on the painted socket, the hand reaches in from the left (mirrored for
+board R), smoke puffs replace the grey circles, and the poster and its sticky note take the
+claim and its fine print. Three slots differ: the laptop sits at 0.75, because at 0.5 its lid is
+too thin a strip for the terminal line; the crate's painted note is too small for its words, so
+the code note covers it; the router with the cat reuses `lockin-objects-cat` at 0.4 with the
+code's LEDs on its painted dots, and Racoodni sits on the sill as his cast cutout. Light words
+on the painted wood get a dark rim. The claim stickers' on state is a CSS `border-image`
+9-slice (36 px round ends, 16 px at the 32 px pill height); the white off state stays CSS. The
+bench how-to card takes `howto-bench` under its loop; the chip and card glyph is Lucide
+`circuit-board` (batch 3).
+
+Batch 4 GrapheneOS phone (B2; `apps/web/src/ui/menu.ts` `GRAPHENE_ART`). Once the replacement
+phone has arrived (week 4 Demo Day), the panel asks for its frame and wallpaper. The frame has
+the SicherPhone's geometry, so one 9-slice rule draws both bezels through `--phone-bezel`; its
+screen hole stays transparent over the panel. The wallpaper sits under the six app tiles behind
+a lighter veil than the SicherPhone's, as it is dark already. Narrow screens and the wide room
+visits keep the CSS case, and so does the phone while its pictures load or when they fail.
 
 ## Asset round 1 (2026-11-22)
 

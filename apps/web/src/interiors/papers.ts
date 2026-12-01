@@ -26,6 +26,31 @@ export const WAX_ART = {
   purple: 'rooms-wax-purple',
 } as const satisfies Record<string, Art2dKey>;
 
+/**
+ * Papers of the week 2 and 3 rooms (ORDERS-b4.md W), textured planes of kit.ts: the two
+ * reading lists on the tube-post board (BrainOrb's left, Shadrach's right, as the station
+ * names them), the courier screens and the press label. Blank pictures; nothing is written on.
+ */
+export const READING_LIST_ART = {
+  brainorb: 'rooms-reading-lists-brainorb',
+  shadrach: 'rooms-reading-lists-shadrach',
+} as const satisfies Record<string, Art2dKey>;
+/** `account`: the bank's free sign-up screen (grey); `checker`: the receiver's, Nostr purple. */
+export const COURIER_SCREEN_ART = {
+  account: 'rooms-courier-screens-account',
+  checker: 'rooms-courier-screens-checker',
+} as const satisfies Record<string, Art2dKey>;
+/** The label press's one printed label (guest rooms, week 3). */
+export const PRESS_LABEL_ART: Art2dKey = 'rooms-press-label';
+
+/** The plane pictures a room's stations use. */
+export function roomPlaneArt(props: readonly string[]): Art2dKey[] {
+  return props.flatMap((prop): Art2dKey[] =>
+    prop === 'notice' ? Object.values(READING_LIST_ART)
+      : prop === 'account' || prop === 'checker' ? [COURIER_SCREEN_ART[prop]]
+        : prop === 'reader' ? [PRESS_LABEL_ART] : []);
+}
+
 /** The sheet inside its 128 x 256 board picture. */
 export const DAWN_BOARD_AREA: Area = centredArea(DAWN_BOARD_ART, 128, 244);
 

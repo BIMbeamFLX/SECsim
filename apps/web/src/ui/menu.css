@@ -392,15 +392,24 @@
 }
 .menu-panel[data-phone="graphene"] .menu-title { color: var(--ui-text); }
 /*
- * The SicherPhone pictures (ui-phone-frame, ui-phone-wallpaper; menu.ts usePhoneArt). The
- * GrapheneOS phone keeps its CSS case and paper until its own pictures exist.
+ * The phone pictures (menu.ts usePhoneArt): ui-phone-frame and ui-phone-wallpaper for the
+ * SicherPhone, phone-graphene-frame and phone-graphene-wallpaper for the GrapheneOS phone of
+ * week 4. Each phone keeps its CSS case and paper until its own pictures load.
  * Wallpaper: a chart behind the six app tiles, dimmed so the tiles stay the brightest thing.
+ * The GrapheneOS wallpaper is already dark and calm (faint island contours on slate): a lighter
+ * veil keeps its lines.
  */
 .menu-panel.phone-wallpaper-art[data-phone="sicher"]:has(.menu-tabs:not([hidden])) .menu-body {
   background:
     linear-gradient(rgb(16 18 19 / 60%), rgb(16 18 19 / 74%)),
     var(--phone-wallpaper) center / cover no-repeat,
     #191c1e;
+}
+.menu-panel.graphene-wallpaper-art[data-phone="graphene"]:has(.menu-tabs:not([hidden])) .menu-body {
+  background:
+    linear-gradient(rgb(16 18 19 / 22%), rgb(16 18 19 / 40%)),
+    var(--graphene-wallpaper) center / cover no-repeat,
+    #2a2b2f;
 }
 /*
  * Bezel: a 9-slice of the 820x1460 master drawn at 0.64 around the panel (border-image outset,
@@ -410,12 +419,15 @@
  * length. Full screen on a narrow screen and the wide room visits keep the CSS border.
  */
 @media (width > 560px) and (height >= 600px) {
-  .menu-panel.phone-frame-art[data-phone="sicher"]:not(:has(.exp-visit, .interior-stage)) {
+  .menu-panel.phone-frame-art[data-phone="sicher"]:not(:has(.exp-visit, .interior-stage)),
+  .menu-panel.graphene-frame-art[data-phone="graphene"]:not(:has(.exp-visit, .interior-stage)) {
     height: min(730px, calc(100dvh - 104px));
     border-radius: 18px;
-    border-image: var(--phone-frame) 180 160 160 / 115.2px 102.4px 102.4px / 80.2px 57.4px 76.6px stretch;
+    border-image: var(--phone-bezel) 180 160 160 / 115.2px 102.4px 102.4px / 80.2px 57.4px 76.6px stretch;
     box-shadow: 0 24px 65px #080912aa;
   }
+  .menu-panel[data-phone="sicher"] { --phone-bezel: var(--phone-frame); }
+  .menu-panel[data-phone="graphene"] { --phone-bezel: var(--graphene-frame); }
 }
 .menu-panel:has(.exp-visit, .interior-stage) {
   width: min(1080px, 98vw);

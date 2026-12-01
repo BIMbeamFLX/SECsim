@@ -42,7 +42,7 @@ import { createNpcSystem, type NpcInfo } from './npc/system';
 import { createStory, type Story } from './objectives';
 import { headingAlongView } from './objectives/logic';
 import { GUARD, OBJECTIVES } from './objectives/data'; // flow hook
-import { easeYaw, viewYawAwayFrom } from './objectives/logic';
+import { easeYaw, holdsAtFlat, viewYawAwayFrom } from './objectives/logic';
 import { createPhysicsWorld, initRapier } from './physics/world';
 import { type AvatarInfo, createBuilderAvatar } from './player/avatar';
 import { showHudWarning } from './player/avatar/warning';
@@ -953,7 +953,10 @@ export async function createGame(
       flat.active || // flat hook
       hud.menuOpen ||
       howtoOpen() ||
-      story.scripted(),
+      // flow hook: a beat or a dialogue holds the player, and so does Sunday evening at the
+      // flat (dinner, bed): no taxi call and no "call a taxi" prompt then (one next step).
+      story.scripted() ||
+      holdsAtFlat(OBJECTIVES, story.objective()?.id),
     riding: () => vehicles.riding,
     place: (x, z, yaw) => {
       if (vehicles.riding || !player.teleport(x, z)) return false;

@@ -23,6 +23,7 @@ import {
   Vector2,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { type Art2dKey, withArt2d } from '../../art2d';
 import { BITCOIN_ORANGE } from '../../vehicles/logo';
 import { TRAILER } from '../../vehicles/trailer';
 import { mergeStaticMeshes } from '../scenes/arrival/merge';
@@ -67,19 +68,52 @@ export interface TrailerModelOptions {
   labels?: boolean;
 }
 
-/** Draw a hand-lettered cardboard label. */
-function labelTexture(text: string, width: number, height: number, ink: string): Texture | null {
+/**
+ * The painted cardboard labels (ORDERS-b4.md `b4-ar-cardboard`): a label strip with a thin inset
+ * border, empty for the marker words, at twice the canvas of each label.
+ */
+export const LABEL_ART = {
+  crate: 'airport-cardboard-crate',
+  espresso: 'airport-cardboard-espresso',
+} as const satisfies Record<string, Art2dKey>;
+
+/**
+ * Draw a hand-lettered cardboard label: on the painted cardboard of `art` once it has loaded,
+ * on the code's plain card until then.
+ */
+function labelTexture(text: string, width: number, height: number, ink: string,
+  art?: Art2dKey): Texture | null {
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
-  ctx.fillStyle = '#c9a777';
-  ctx.fillRect(0, 0, width, height);
-  ctx.strokeStyle = 'rgba(90, 60, 30, 0.35)';
-  ctx.lineWidth = height * 0.03;
-  ctx.strokeRect(height * 0.05, height * 0.05, width - height * 0.1, height - height * 0.1);
+  drawLabel(ctx, text, width, height, ink, null);
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.anisotropy = 4;
+  if (art) {
+    void withArt2d(art, (_url, image) => {
+      drawLabel(ctx, text, width, height, ink, image);
+      texture.needsUpdate = true;
+    });
+  }
+  return texture;
+}
+
+/** The cardboard (painted, or plain with a pressed border) and the marker words on it. */
+function drawLabel(ctx: CanvasRenderingContext2D, text: string, width: number, height: number,
+  ink: string, image: CanvasImageSource | null): void {
+  if (image) {
+    ctx.drawImage(image, 0, 0, width, height);
+  } else {
+    ctx.fillStyle = '#c9a777';
+    ctx.fillRect(0, 0, width, height);
+    ctx.strokeStyle = 'rgba(90, 60, 30, 0.35)';
+    ctx.lineWidth = height * 0.03;
+    ctx.strokeRect(height * 0.05, height * 0.05, width - height * 0.1, height - height * 0.1);
+  }
   ctx.fillStyle = ink;
   // Hand lettering in the intro's free faces (public/fonts), never a brand font.
   ctx.font = `bold ${Math.round(height * 0.5)}px "Patrick Hand", "Comic Neue", cursive`;
@@ -88,12 +122,8 @@ function labelTexture(text: string, width: number, height: number, ink: string):
   ctx.save();
   ctx.translate(width / 2, height / 2);
   ctx.rotate(-0.04);
-  ctx.fillText(text, 0, height * 0.04, width * 0.9);
+  ctx.fillText(text, 0, height * 0.04, width * (image ? 0.82 : 0.9));
   ctx.restore();
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 4;
-  return texture;
 }
 
 /** Build the trailer with its cargo. */
@@ -331,7 +361,8 @@ export function createTrailerModel(options: TrailerModelOptions = {}): TrailerMo
 
   const wantLabels = options.labels ?? typeof document !== 'undefined';
   if (wantLabels) {
-    const later = labelTexture(lineText('arrival.s22.crate'), 512, 160, '#1d1d1f');
+    const later = labelTexture(lineText('arrival.s22.crate'), 512, 160, '#1d1d1f',
+      LABEL_ART.crate);
     if (later) {
       textures.push(later);
       const material = new MeshStandardMaterial({ map: later, roughness: 0.9 });
@@ -349,7 +380,8 @@ export function createTrailerModel(options: TrailerModelOptions = {}): TrailerMo
         label.castShadow = false;
       }
     }
-    const sign = labelTexture(lineText('arrival.s22.espresso'), 640, 128, '#b3261e');
+    const sign = labelTexture(lineText('arrival.s22.espresso'), 640, 128, '#b3261e',
+      LABEL_ART.espresso);
     if (sign) {
       textures.push(sign);
       const material = new MeshStandardMaterial({ map: sign, roughness: 0.9 });

@@ -73,7 +73,7 @@ export const HOWTO_IDS: readonly HowtoId[] = [
 
 export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
   levada: {
-    title: 'The levada', where: 'SicherPhone · Games', icon: HOWTO_ICONS.levada,
+    title: 'The levada', where: 'The phone · Games', icon: HOWTO_ICONS.levada,
     goal: 'Leave one measure of water on each terrace.',
     steps: [
       { keys: [], text: 'Open a sluice to send one measure downhill.' },
@@ -232,8 +232,8 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
       { keys: ['Click'], label: 'Catch' },
       { keys: ['Enter'], label: 'The same as a click' },
     ],
+    // Not part of the intro film since arrival v3: the game plays it at the flat door.
     wired: true,
-    intro: true,
   },
   convince: {
     title: 'CONVINCE!',

@@ -82,7 +82,16 @@ export const CROWD_ART = {
 export const CSS_ART = {
   title: 'lockin-title',
   stamp: 'ui-stamp',
+  'stamp-long': 'ui-stamp-long',
 } as const satisfies Record<string, Art2dKey>;
+
+/** Stamp words longer than this take the long frame (ORDERS-b4.md L, `b4-stamp-long`). */
+export const SHORT_STAMP_CHARS = 10;
+
+/** The frame a stamp's words need: the short one holds SMOOTH and WOBBLY. */
+export function stampFrame(text: string): 'short' | 'long' {
+  return text.length > SHORT_STAMP_CHARS ? 'long' : 'short';
+}
 
 /** The glyph an item shows: every note on the board shares one picture. */
 export type ItemGlyph = Exclude<ItemId, `note-${string}`> | 'note';

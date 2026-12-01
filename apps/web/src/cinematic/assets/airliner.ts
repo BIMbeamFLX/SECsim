@@ -30,6 +30,7 @@ import {
   Vector2,
   Vector3,
 } from 'three';
+import { type Art2dKey, withArt2d } from '../../art2d';
 
 /** Main dimensions and attachment points, metres, plane frame. */
 export const AIRLINER = {
@@ -535,17 +536,34 @@ function roundRect(
   g.fill();
 }
 
-/** Invented tail mark: an orange disc with a white wave, centred on the fin. */
-function paintFin(canvas: HTMLCanvasElement): void {
+/** The painted tail mark (ORDERS-b4.md `b4-cb-fin-mark`): the disc fills its square but 4 %. */
+export const FIN_MARK_ART = 'cabin-fin-mark' satisfies Art2dKey;
+
+/** The tail mark on the fin texture, as fractions of its side: centre and disc radius. */
+export const FIN_MARK = { u: 0.68, v: 0.5, radius: 0.17, margin: 0.04 } as const;
+
+/**
+ * Invented tail mark: an orange disc with a white wave, centred on the fin; the painted decal
+ * (alpha) once it has loaded, the code's disc until then. The stripes stay code.
+ */
+function paintFin(canvas: HTMLCanvasElement, image: CanvasImageSource | null = null): void {
   const g = canvas.getContext('2d');
   if (!g) return;
   const s = canvas.width;
   g.fillStyle = LIVERY.body;
   g.fillRect(0, 0, s, s);
   // u runs along the fin chord (nose to tail), v up the fin; the mark sits high on it.
-  const cx = s * 0.68;
-  const cy = s * 0.5;
-  const r = s * 0.17;
+  const cx = s * FIN_MARK.u;
+  const cy = s * FIN_MARK.v;
+  const r = s * FIN_MARK.radius;
+  if (image) {
+    // The disc meets the code disc's radius; its 4 % margin lies outside.
+    const half = r / (1 - 2 * FIN_MARK.margin);
+    g.drawImage(image, cx - half, cy - half, half * 2, half * 2);
+    g.fillStyle = LIVERY.stripe;
+    g.fillRect(0, s * 0.94, s, s * 0.06);
+    return;
+  }
   g.fillStyle = LIVERY.stripe;
   g.beginPath();
   g.arc(cx, cy, r, 0, Math.PI * 2);
@@ -615,7 +633,11 @@ function createMaterials(useTextures: boolean): { materials: Materials; textures
   const rim = new MeshStandardMaterial({color: LIVERY.metal, roughness: .44, metalness: .50});
   if (useTextures) {
     const body = canvasTexture(2048, 512, paintLivery);
-    const mark = canvasTexture(512, 512, paintFin);
+    const mark = canvasTexture(512, 512, (canvas) => paintFin(canvas));
+    void withArt2d(FIN_MARK_ART, (_url, image) => {
+      paintFin(mark.image as HTMLCanvasElement, image);
+      mark.needsUpdate = true;
+    });
     livery.map = body;
     livery.color.set('#ffffff');
     fin.map = mark;

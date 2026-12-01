@@ -638,6 +638,10 @@ ART_USED_AS: dict[int, str] = {
     3: "Week 1 world signs and print, room papers and wax seals, intro print, phone map frame, "
     "logbook header, day cards, taxi pictures, collectibles, the Builder's body, Mapsky's week 2 "
     "slides, First Light stickers, airport signs and grey office textures",
+    4: "The intro zine, grey office signs and pizza, bedroom print, cabin print and tail mark, "
+    "airport cardboard, phone Demo Day plates, the barbecue invitation, week 2 and 3 room "
+    "papers and bank props, Bench Day props, the GrapheneOS phone, the long stamp and Zé's "
+    "portrait",
 }
 
 

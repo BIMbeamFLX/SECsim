@@ -309,6 +309,14 @@ export function viewYawAwayFrom(from: GroundPoint, away: GroundPoint): number {
   return Math.atan2(-(from.x - away.x), -(from.z - away.z));
 }
 
+/**
+ * True while the step keeps the player at the flat (leash 'flat': Sunday evening, dinner and
+ * bed). The taxi stays out of it, so the flat has one next step.
+ */
+export function holdsAtFlat(defs: readonly ObjectiveDef[], id: string | null | undefined): boolean {
+  return id != null && defs.some((def) => def.id === id && def.leash === 'flat');
+}
+
 /** Stored objective id if it is known, else null. */
 export function parseStoredObjective(text: string | null, ids: readonly string[]): string | null {
   if (text === null) return null;

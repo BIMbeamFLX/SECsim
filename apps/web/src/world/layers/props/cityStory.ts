@@ -21,6 +21,7 @@ import type { LampPost, PropBox } from './posts';
 import { lidoLocal } from './lidoLocals';
 import { buildZarco, ZARCO_STEPS } from './zarco';
 import { terrainSurfaceSampler } from '../terrain/sampling';
+import { ART2D } from '../../../art2d';
 import { paintedTexture, plateCanvas } from '../../painted';
 import {
   BOARD_NOTICE_ROW,
@@ -31,6 +32,9 @@ import {
   NOTICES_ART,
   noticeArea,
   paintAtm,
+  paintAtmSlip,
+  paintBailoutNote,
+  paintBailoutParcel,
   paintBoardFace,
   paintBoardHeader,
   paintCorrection,
@@ -356,13 +360,17 @@ function furniture(
       box(0, 0.74, 0.18, 1.17, 0.07, 0.55, steel);
       if (week >= 3) {
         box(-0.21, 0.81, 0.2, 0.52, 0.29, 0.3, paper);
-        label('Bailout package', -0.21, 0.96, 0.354, 0.44, 0.12, '#ddd7bd', '#22221c');
+        label('Bailout package', -0.21, 0.96, 0.354, 0.44, 0.12, '#ddd7bd', '#22221c', {
+          plate: CITY_PLATES.bailoutParcel,
+          paint: paintBailoutParcel,
+        });
+        // The stack is the grey-beige of the painted play note on top (bank items are grey).
         for (let i = 0; i < 6; i++) {
           const x = 0.3 + 0.006 * (i % 2);
-          box(x, 0.81 + i * 0.023, 0.27, 0.269, 0.021, 0.137, i % 2 ? 0xd5b590 : 0xe2c8a2);
+          box(x, 0.81 + i * 0.023, 0.27, 0.269, 0.021, 0.137, i % 2 ? 0xc9c6bb : 0xd8d5ca);
         }
         box(0.312, 0.81, 0.27, 0.05, 0.145, 0.143, 0xb8a277);
-        label('€50', 0.388, 0.931, 0.343, 0.088, 0.037, '#dec49e', '#72563d');
+        label('€50', 0.388, 0.931, 0.343, 0.088, 0.037, '#d8d5ca', '#3a3934');
       }
       box(0, 2.6, 0.13, 0.04, 0.05, 0.46, steel);
       post(0, 2.45, 0.34, 0.055, 0.15, brass);
@@ -626,7 +634,9 @@ function makePlacement(
       onPicture?.();
     });
     if (!texture) return undefined;
-    const material = new MeshBasicMaterial({ map: texture });
+    // A picture with a transparent edge (the ATM slip) cuts it out.
+    const alphaTest = ART2D[art.key].alpha ? 0.5 : 0;
+    const material = new MeshBasicMaterial({ map: texture, alphaTest });
     mesh = new Mesh(new PlaneGeometry(art.widthM, art.heightM), material);
     mesh.name = 'plate:' + name;
     mesh.position.set(x, y, z);
@@ -673,7 +683,10 @@ function makePlacement(
         lights.add(spill);
       }
       asset.add(lights);
-      label('50 EURO', 0.392, 0.95, 0.27, 0.099, 0.064, '#dfbd96', '#76583b');
+      label('50 EURO', 0.392, 0.95, 0.27, 0.099, 0.064, '#dfbd96', '#76583b', {
+        plate: CITY_PLATES.bailoutNote,
+        paint: paintBailoutNote,
+      });
       const note = asset.getObjectByName('50 EURO');
       if (note) note.rotation.x = -Math.PI / 2;
     }
@@ -704,17 +717,25 @@ function makePlacement(
       asset.add(pen);
     }
     if (week === 3) {
-      // Printed paper drops below the slot.
-      label('Thank you for your', 1.63, 0.696, 0.697, 0.48, 0.095, '#ede5d5', '#302e28');
-      label('donation to stability.', 1.63, 0.604, 0.697, 0.48, 0.095, '#ede5d5', '#302e28');
+      // Printed paper drops below the slot. The painted slip hangs from the slot and replaces
+      // the two plain lines once its picture is in.
+      const lines = ['Thank you for your', 'donation to stability.'];
+      const plain = [
+        label(lines[0], 1.63, 0.696, 0.697, 0.48, 0.095, '#ede5d5', '#302e28'),
+        label(lines[1], 1.63, 0.604, 0.697, 0.48, 0.095, '#ede5d5', '#302e28'),
+      ];
+      const { heightM } = CITY_PLATES.atmSlip;
+      const printed = plate('atm-slip', CITY_PLATES.atmSlip, 1.63, 0.75 - heightM / 2, 0.698,
+        paintAtmSlip, () => {
+          for (const line of plain) if (line) line.visible = false;
+        });
       const slip = new Group();
       slip.name = 'atm-printed-slip';
       slip.position.set(1.63, 0.75, 0.697);
-      for (const text of ['Thank you for your', 'donation to stability.']) {
-        const plate = asset.getObjectByName(text);
-        if (plate) {
-          plate.position.sub(slip.position);
-          slip.add(plate);
+      for (const part of [...plain, printed]) {
+        if (part) {
+          part.position.sub(slip.position);
+          slip.add(part);
         }
       }
       slip.scale.y = 0.02;

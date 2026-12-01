@@ -1,5 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { Group, type Scene } from 'three';
+import { APP_BASE } from '../assets';
 import { CONFIG } from '../config';
 import type { PhysicsWorld } from '../physics/world';
 import { type CharacterAvatar, createCharacterAvatar } from '../player/avatar';
@@ -151,7 +152,7 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
     const figure = createCharacterAvatar({
       name: def.id,
       storyActor: true,
-      url: `${def.appModel ? import.meta.env.BASE_URL : baseUrl}${def.model}`,
+      url: `${def.appModel ? APP_BASE : baseUrl}${def.model}`,
       heightM: body,
       tint: def.tint,
       depthFixes: def.depthFixes,

@@ -211,9 +211,14 @@ function gamesPage(
   const page = el('div', 'menu-page');
   page.append(el('p', 'menu-row-note', HOWTO_UI.gamesLead));
   const list = el('div', 'games-list');
-  list.append(createLevada((replay) => {
+  const levada = createLevada((replay) => {
     if (replay || howtoNeeded('levada')) openHowtoCard('levada', { container, reopen: replay });
-  }));
+  });
+  // The levada row gets the same icon and place line as the other rows.
+  const levadaRow = levada.querySelector('summary');
+  levadaRow?.prepend(icon(HOWTO.levada.icon));
+  levadaRow?.append(el('span', 'games-where', HOWTO.levada.where));
+  list.append(levada);
   const stops = new Map<HTMLDetailsElement, () => void>();
   /** The "Opens in week n" tags, redrawn whenever the tab opens. */
   const waits = new Map<HowtoId, HTMLElement>();
@@ -501,15 +506,24 @@ export const PHONE_ART = {
   wallpaper: 'ui-phone-wallpaper',
 } as const satisfies Record<string, Art2dKey>;
 
+/** The GrapheneOS phone of week 4 (ORDERS-b4.md B2): the same geometry, so the same 9-slice. */
+export const GRAPHENE_ART = {
+  frame: 'phone-graphene-frame',
+  wallpaper: 'phone-graphene-wallpaper',
+} as const satisfies Record<string, Art2dKey>;
+
 /**
- * Put the phone pictures on the panel once they load: a CSS variable plus a class that switches
- * each on (menu.css). Until then, and when one fails, the panel keeps its CSS case and paper.
+ * Put a phone's pictures on the panel once they load: a CSS variable plus a class that switches
+ * each on (menu.css), `--phone-frame` and `phone-frame-art` for the SicherPhone, `--graphene-frame`
+ * and `graphene-frame-art` for the GrapheneOS phone. Until then, and when one fails, the panel
+ * keeps its CSS case and paper.
  */
-function usePhoneArt(panel: HTMLElement): void {
-  for (const [name, key] of Object.entries(PHONE_ART)) {
+function usePhoneArt(panel: HTMLElement, art: typeof PHONE_ART | typeof GRAPHENE_ART,
+  prefix: 'phone' | 'graphene'): void {
+  for (const [name, key] of Object.entries(art)) {
     void withArt2d(key, (url) => {
-      panel.style.setProperty(`--phone-${name}`, cssUrl(url));
-      panel.classList.add(`phone-${name}-art`);
+      panel.style.setProperty(`--${prefix}-${name}`, cssUrl(url));
+      panel.classList.add(`${prefix}-${name}-art`);
     });
   }
 }
@@ -522,7 +536,9 @@ export function createMenu(container: HTMLElement, options: MenuOptions): Menu {
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-modal', 'true');
   panel.setAttribute('aria-label', 'SicherPhone');
-  usePhoneArt(panel);
+  usePhoneArt(panel, PHONE_ART, 'phone');
+  /** The GrapheneOS pictures are asked for once the replacement phone has arrived. */
+  let grapheneAsked = false;
 
   const head = el('div', 'menu-head');
   const paused = el('span', 'menu-sub', 'Paused');
@@ -609,6 +625,10 @@ export function createMenu(container: HTMLElement, options: MenuOptions): Menu {
     const replacement = options.progress.hasReplacementPhone;
     const name = replacement ? 'GrapheneOS' : 'SicherPhone';
     panel.dataset.phone = replacement ? 'graphene' : 'sicher';
+    if (replacement && !grapheneAsked) {
+      grapheneAsked = true;
+      usePhoneArt(panel, GRAPHENE_ART, 'graphene');
+    }
     panel.setAttribute('aria-label', name);
     const title = head.querySelector('h2');
     if (title) title.textContent = name;

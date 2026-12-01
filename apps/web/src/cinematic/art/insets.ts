@@ -164,10 +164,18 @@ export function createSocks(reduced: boolean): HTMLElement {
   return root;
 }
 
+/** The painted cardboard of the s22 panel (ORDERS-b4.md `b4-ar-cardboard`), centre empty. */
+export const SIGN_INSET_ART: Art2dKey = 'airport-cardboard-inset';
+
 /** A cardboard sign with a seal (the sign on the easel in s22), in the player's purple. */
 export function createSign(seed: string): HTMLElement {
   const root = el('ai ai-sign');
   drawing('ai-seal', root, sealSvg(sealGlyph(seed), PURPLE));
+  // The painted cardboard under the code's seal once it has loaded; the plain card until then.
+  void withArt2d(SIGN_INSET_ART, (url) => {
+    root.style.setProperty('--ai-sign-art', cssUrl(url));
+    root.classList.add('ai-sign-art');
+  });
   return root;
 }
 

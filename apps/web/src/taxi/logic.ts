@@ -259,6 +259,20 @@ export function refusal(state: {
   return null;
 }
 
+/**
+ * True when the rank offers its call: idle at a rank on foot, and nothing else holds the player.
+ * A story beat or a dialogue (the move-in at the flat door, a talk, a card) is `held`, so the
+ * prompt line keeps its one next step instead of offering a ride nobody asked for.
+ */
+export function rankCallOffered(state: {
+  idle: boolean;
+  nearRank: boolean;
+  riding: boolean;
+  held: boolean;
+}): boolean {
+  return state.idle && state.nearRank && !state.riding && !state.held;
+}
+
 /** True where the taxi last set the player down: it found the way in once, so it comes again. */
 export function atLastDrop(at: TaxiPoint, drop: TaxiPoint | null, withinM: number): boolean {
   return drop !== null && Math.hypot(at.x - drop.x, at.z - drop.z) <= withinM;

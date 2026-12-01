@@ -434,7 +434,13 @@ reads every model, texture, sky and world file relative to one asset base: `ASSE
 path), else the app base (`import.meta.env.BASE_URL`), so a local checkout serves everything
 from `public/` as before. `main.ts` passes it as `assetBaseUrl` to the intro and the game; the
 world loader and the collage prefetch use it too. Code-shipped files (`credits.json`, fonts) stay
-with the app (`appBaseUrl`).
+with the app (`appBaseUrl`, `APP_BASE`).
+
+In the browser both bases are resolved once against `document.baseURI`, so every URL built from
+them is absolute. A relative base (`./` or a path) inside a CSS custom property
+(`--art: url(...)`, see `cssUrl` in `src/art2d.ts`) would otherwise resolve against the
+stylesheet in `assets/` and ask for `assets/assets/art2d/...` (404 in a build served from a
+sub-path).
 
 ```bash
 VITE_ASSET_BASE=https://cdn.example.org/secsim/ corepack pnpm build

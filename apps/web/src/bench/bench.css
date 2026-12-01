@@ -94,6 +94,24 @@
   height: auto;
 }
 
+/* The painted bench (bench/art.ts, 1520x600: the 760x300 viewBox at 2x, so 100% fits exactly). */
+.bn-scene.has-art {
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+}
+
+/* Light words on the light painted wood get a dark rim; LGTM's struck comment turns dark red. */
+.bn-scene.has-art :is(.bn-label, .bn-mini:not(.is-ink), .bn-tag) {
+  paint-order: stroke;
+  stroke: rgb(46 26 10 / 78%);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.bn-scene.has-art .bn-code {
+  fill: #8a1f1f;
+}
+
 .bn-scene text {
   font-family: inherit;
   text-anchor: middle;
@@ -108,6 +126,12 @@
 .bn-mini {
   fill: #e8edf3;
   font-size: 11px;
+}
+
+/* On the light wood of the painted crate. */
+.bn-mini.is-ink {
+  fill: #3a2a14;
+  font-weight: 700;
 }
 
 .bn-chiptext {
@@ -126,6 +150,11 @@
   fill: #7dff8a;
   font-family: var(--ui-font-mono);
   font-size: 11px;
+}
+
+/* On the dark lid strip of the painted laptop (13 characters fit its 94 units). */
+.bn-term.is-lid {
+  font-size: 10px;
 }
 
 .bn-tag {
@@ -456,6 +485,34 @@
 .bn-stk.is-predicted.is-on {
   background: #6a7bd8;
   color: #fff;
+}
+
+/*
+ * Painted claim stickers (bench/art.ts, 240x72 pills): a 9-slice whose 36 px round ends keep
+ * their shape at 32 px high (ends 16 px wide) and whose plain middle stretches to the word.
+ * The CSS pill stays until a picture loads, and the white off state is always CSS.
+ */
+.bn-root:is(.has-claim-running, .has-claim-not-yet, .has-claim-predicted) .bn-stk.is-on {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 18px;
+}
+
+.bn-root.has-claim-running .bn-stk.is-running.is-on {
+  background: none;
+  border-image: var(--bn-claim-running) 0 36 fill / 0 16px stretch;
+}
+
+.bn-root.has-claim-not-yet .bn-stk.is-not-yet.is-on {
+  background: none;
+  border-image: var(--bn-claim-not-yet) 0 36 fill / 0 16px stretch;
+}
+
+.bn-root.has-claim-predicted .bn-stk.is-predicted.is-on {
+  background: none;
+  border-image: var(--bn-claim-predicted) 0 36 fill / 0 16px stretch;
 }
 
 .bn-stk.is-peel {

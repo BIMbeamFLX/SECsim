@@ -41,6 +41,12 @@ export const CITY_PLATES = {
   // white paper in the picture.
   boardHeader: plate('world-noticeboard-header', [43, 54, 938, 150], 1.25, 0.2),
   jar: plate('world-jar-label', centredArea('world-jar-label', 512, 176), 0.29, 0.1),
+  // Week 3, the bank's back alley (ORDERS-b4.md W): the parcel's kraft wrap and the play note
+  // on top of the bundle; the code writes their words.
+  bailoutParcel: plate('world-bailout-parcel', [0, 0, 512, 140], 0.44, 0.12),
+  bailoutNote: plate('world-bailout-note', [0, 0, 512, 332], 0.099, 0.064),
+  // The thermal slip out of the ATM, inside its transparent margin.
+  atmSlip: plate('world-atm-slip', [16, 8, 480, 206], 0.48, 0.206),
 } as const satisfies Record<string, CityPlate>;
 
 /** Name of a painted plate. */
@@ -230,4 +236,30 @@ export function paintJar(g: CanvasRenderingContext2D, w: number, h: number, text
   image: CanvasImageSource): void {
   ground(g, CITY_PLATES.jar, image, w, h);
   centred(g, text, w / 2, h * 0.53, h * 0.42, w * 0.8, '#322e25');
+}
+
+/** Ink of the bank's papers: grey, never orange. */
+const BANK_INK = '#3a3934';
+
+/** The parcel's kraft wrap: the words above the string, clear of the hourglass seal. */
+export function paintBailoutParcel(g: CanvasRenderingContext2D, w: number, h: number,
+  image: CanvasImageSource): void {
+  ground(g, CITY_PLATES.bailoutParcel, image, w, h);
+  centred(g, 'Bailout package', w * 0.44, h * 0.27, h * 0.3, w * 0.74, BANK_INK);
+}
+
+/** The play note: the sum in the right rosette, the name in the top cartouche. */
+export function paintBailoutNote(g: CanvasRenderingContext2D, w: number, h: number,
+  image: CanvasImageSource): void {
+  ground(g, CITY_PLATES.bailoutNote, image, w, h);
+  centred(g, 'EURO', w / 2, h * 0.125, h * 0.11, w * 0.5, BANK_INK);
+  centred(g, '50', w * 0.85, h * 0.5, h * 0.24, w * 0.17, BANK_INK);
+}
+
+/** The ATM's thermal slip: two printed lines under the hourglass band. */
+export function paintAtmSlip(g: CanvasRenderingContext2D, w: number, h: number,
+  image: CanvasImageSource): void {
+  ground(g, CITY_PLATES.atmSlip, image, w, h);
+  centred(g, 'Thank you for your', w / 2, h * 0.47, h * 0.15, w * 0.84, BANK_INK);
+  centred(g, 'donation to stability.', w / 2, h * 0.68, h * 0.15, w * 0.84, BANK_INK);
 }

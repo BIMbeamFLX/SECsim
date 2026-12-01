@@ -38,6 +38,7 @@ import { cuesAt } from '../engine/timeline';
 import type { Anchor, CinematicContext as EngineContext, SceneFactory } from '../engine/types';
 import { lineText } from '../script/text';
 import { createZinePage, ZINE_PAGES, type ZinePage, type ZinePageId } from '../zine/pages';
+import { withArt2d } from '../../art2d';
 import { BUILDER_FILE } from '../../assets';
 import { simplifyGeometry, triangleCount } from '../../render/simplify';
 import { buildCabin, type CabinParts } from './cabin/build';
@@ -93,7 +94,7 @@ import { rainUniforms } from './office/glass';
 import { createGreyGentlemen, type GreyGentlemen, leftBehindGeometry } from './office/grey';
 import { placeMatrix } from './office/kit';
 import type { CameraMove } from './office/layout';
-import { toTexture } from './office/screens';
+import { OFFICE_PRINT_ART, toTexture, zineCover } from './office/screens';
 
 export { WINDOW_VIEW } from './cabin/layout';
 export { provideWindowView, type WindowViewRenderer } from './cabin/window';
@@ -393,10 +394,17 @@ export function createCabinSet(): CabinSet {
       leftBehind.rotation.y = 0.4;
       leftBehind.visible = false;
       parts.root.add(leftBehind);
-      lapZine = new Mesh(
-        new BoxGeometry(0.15, 0.008, 0.21),
-        new MeshStandardMaterial({ color: 0xf7931a, roughness: 0.7 }),
-      );
+      const zinePaper = new MeshStandardMaterial({ color: 0xf7931a, roughness: 0.7 });
+      const zine = new Mesh(new BoxGeometry(0.15, 0.008, 0.21), Array(6).fill(zinePaper));
+      lapZine = zine;
+      // The office's painted zine (ORDERS-b4.md: also the lap zine) on the cover face, with the
+      // title and ring the printer prop shows; the plain orange box stays until it loads.
+      void withArt2d(OFFICE_PRINT_ART.zine, (_url, image) => {
+        const cover = toTexture(zineCover(256, 360, image));
+        const faces = [...(zine.material as MeshStandardMaterial[])];
+        faces[2] = new MeshStandardMaterial({ map: cover, roughness: 0.7 });
+        zine.material = faces;
+      });
       lapZine.name = 'cabin-lap-zine';
       lapZine.position.set(parts.playerSeat.x + 0.06, 0.66, parts.playerSeat.z - 0.3);
       lapZine.rotation.set(-0.5, 0.25, 0);

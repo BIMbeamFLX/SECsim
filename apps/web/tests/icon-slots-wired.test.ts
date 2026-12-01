@@ -92,6 +92,8 @@ describe('icon slots in the HUD, the phone and the cards (ORDERS-b3.md)', () => 
       ['audio/radio.ts', ['RADIO_ICONS.on : RADIO_ICONS.muted']],
       ['ui/playerPortrait.ts', ['icon(CHECK_ICON']],
       ['quests/logbook-view.ts', ['icon(CHECK_ICON']],
+      ['missions/games.ts', ['icon(CHECK_ICON']],
+      ['bench/view.ts', ['iconSvg(CHECK_ICON']],
       ['ui/howto.ts', ['icon(LOOK_ICON']],
       ['bench/hud.ts', ['icon(BENCH_CHIP_ICON']],
       ['taxi/view.ts', ['TAXI_TAG_ICONS[destination.tag]']],
@@ -117,6 +119,9 @@ describe('icon slots in the HUD, the phone and the cards (ORDERS-b3.md)', () => 
     // The old glyphs are gone from their slots.
     expect(read('ui/playerPortrait.ts')).not.toContain("'✓'");
     expect(read('missions/missions.css')).not.toContain('content: "✓ "; color: var(--ui-phosphor)');
+    for (const file of ['missions/missions.css', 'missions/games.ts', 'bench/view.ts']) {
+      expect(read(file), file).not.toContain('✓');
+    }
   });
 });
 

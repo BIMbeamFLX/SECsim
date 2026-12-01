@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { OBJECTIVES } from '../src/objectives/data';
+import { holdsAtFlat } from '../src/objectives/logic';
 import { TAXI, TAXI_LINES, TAXI_UI } from '../src/taxi/data';
 import {
   atLastDrop,
@@ -8,6 +10,7 @@ import {
   nearestPickup,
   parseTaxiSave,
   pickerKeys,
+  rankCallOffered,
   refusal,
   type TaxiPlace,
   taxiDestinations,
@@ -152,6 +155,30 @@ describe('taxi pickup', () => {
     expect(TAXI_LINES.noRoad).toMatch(/street/);
     // At a rank the prompt names the chip's key as well, so one step has one key in both.
     expect(TAXI_UI.rankPrompt).toContain(`${TAXI.callLabel} · call a taxi`);
+  });
+
+  it('offers the rank call only when nothing holds the player (one clear next step)', () => {
+    const free = { idle: true, nearRank: true, riding: false, held: false };
+    expect(rankCallOffered(free)).toBe(true);
+    // The move-in beat at the flat door: BrainOrb talks, dinner is next, no taxi on offer.
+    expect(rankCallOffered({ ...free, held: true })).toBe(false);
+    expect(rankCallOffered({ ...free, nearRank: false })).toBe(false);
+    expect(rankCallOffered({ ...free, riding: true })).toBe(false);
+    expect(rankCallOffered({ ...free, idle: false })).toBe(false);
+    // The prompt asks the same hold the call does.
+    const source = readFileSync(new URL('../src/taxi/index.ts', import.meta.url), 'utf8');
+    expect(source).toContain('held: options.blocked(),');
+    const game = readFileSync(new URL('../src/game.ts', import.meta.url), 'utf8');
+    const blocked = game.slice(game.indexOf("unlocked: () => story.passed('ride-to-flat'),"));
+    const held = blocked.slice(0, blocked.indexOf('riding: () =>'));
+    expect(held).toContain('story.scripted()');
+    expect(held).toContain('holdsAtFlat(OBJECTIVES, story.objective()?.id)');
+    // Sunday evening at the flat holds the player: dinner and bed, not the Monday taxi.
+    expect(holdsAtFlat(OBJECTIVES, 'dinner')).toBe(true);
+    expect(holdsAtFlat(OBJECTIVES, 'sleep')).toBe(true);
+    expect(holdsAtFlat(OBJECTIVES, 'walk-lido')).toBe(false);
+    expect(holdsAtFlat(OBJECTIVES, 'ride-to-flat')).toBe(false);
+    expect(holdsAtFlat(OBJECTIVES, null)).toBe(false);
   });
 });
 

@@ -20,6 +20,7 @@ import { type ItemId, type Wall, WALL_ORDER } from '../src/lockin/engine';
 import {
   CROWD_ART,
   CSS_ART,
+  stampFrame,
   DRAWN_ART,
   FIGURE_ART,
   ICON_ART,
@@ -142,6 +143,24 @@ describe('lock-in pictures from the asset base', () => {
     expect(css).toContain(`aspect-ratio: ${stamp.width} / ${stamp.height};`);
     expect(css).toContain('mask: var(--li-stamp-art) center / contain no-repeat;');
     expect(css).toContain('var(--li-title-art) center / cover no-repeat');
+  });
+
+  it('takes the long stamp frame for long words, at the scale of the short frame', () => {
+    expect(stampFrame('SMOOTH')).toBe('short');
+    expect(stampFrame('WOBBLY')).toBe('short');
+    expect(stampFrame('GLORIOUS FAILURE')).toBe('long');
+    expect(art2dUrl(CSS_ART['stamp-long'], '/')).toBe('/assets/art2d/ui/stamp-long.webp');
+    const short = ART2D['ui-stamp'];
+    const long = ART2D['ui-stamp-long'];
+    const css = src('lockin.css');
+    expect(css).toContain(`aspect-ratio: ${long.width} / ${long.height};`);
+    // Same height in the picture and on screen: only the length grows, the edge stays.
+    expect(long.height).toBe(short.height);
+    const width = (rule: RegExp) => Number(rule.exec(css)![1]);
+    const shortEm = width(/\.li-stamp-art \.li-stamp,[\s\S]*?width: ([\d.]+)em;/);
+    const longEm = width(/\[data-frame='long'\] \{\s*width: ([\d.]+)em;/);
+    expect(longEm / shortEm).toBeCloseTo(long.width / short.width, 5);
+    expect(src('view.ts')).toContain('data-frame="${stampFrame(result.lines[0].text)}"');
   });
 
   it('paints each wall and the stage on its backplate once it loads, the shell until then', () => {

@@ -1,7 +1,12 @@
 import { createLevada } from '../minigames/levada';
 import { howtoNeeded, openHowtoCard } from '../ui/howto';
+import { icon } from '../ui/icons';
+import { CHECK_ICON } from '../ui/iconSlots';
 import { bankShot, BUOYS, CARD_HAND, CREW_HASH, liveBuoy, openParcel, PRINT_PRICES } from './rules';
 import { readStored, writeStored } from '../collectibles/store';
+import { cssUrl, withArt2d } from '../art2d';
+import { paintInvitation } from './invite';
+import { ATM_SLIP_ART, type PlateArtName, usePlateArt } from './plateArt';
 
 import levadaPlate from './plates/levada.svg?raw';
 import lidoPlate from './plates/lido.svg?raw';
@@ -58,7 +63,7 @@ function water({ field, finish }: Stage) {
 function relay({ field, controls, tell, finish }: Stage) {
   // Play the final return of the match. The operator camps one side of the table.
   const title = node('strong', 'Match point · Lido');
-  const table = plate(lidoPlate);
+  const table = usePlateArt(plate(lidoPlate), 'lido');
   field.append(title, table);
   const ball = table.querySelector<SVGCircleElement>('[data-ball]')!;
   function returnBall(left: boolean) {
@@ -114,7 +119,20 @@ function pinInvitation({ field, controls, tell, finish }: Stage) {
     guests.append(stamp);
     return stamp;
   });
-  field.append(node('strong', 'Signed invitation · Friday barbecue'), guests, receipt);
+  // The painted card takes the title and the name tags; the receipt count stays below it.
+  const card = node('div');
+  card.className = 'mission-invite';
+  const words = node('div');
+  words.className = 'mission-invite-words';
+  // On the card the title takes two lines without the dot; the plain fallback keeps one line.
+  const title = node('strong');
+  const dot = node('span', ' · ');
+  dot.className = 'mission-invite-dot';
+  title.append(node('span', 'Signed invitation'), dot, node('span', 'Friday barbecue'));
+  words.append(title, guests);
+  card.append(words);
+  paintInvitation(card);
+  field.append(card, receipt);
   for (const [i, name] of boards.entries()) {
     const pin = button(name, () => {
       if (!i) {
@@ -123,6 +141,7 @@ function pinInvitation({ field, controls, tell, finish }: Stage) {
       }
       delivered.add(i);
       stamps[i - 1].classList.add('is-delivered');
+      stamps[i - 1].prepend(icon(CHECK_ICON, { size: 's', lead: true }));
       pin.disabled = true;
       receipt.textContent = `Delivery receipts: ${delivered.size} / 2`;
       tell('Same invitation. Same signature.');
@@ -181,6 +200,16 @@ export function cards({ field, controls, tell, finish }: Stage) {
   draw();
 }
 
+/** The ATM's printed words; on the thermal slip of the bank's street ATM once it has loaded. */
+function atmSlip(): HTMLElement {
+  const slip = node('blockquote', 'Thank you for your donation to stability.');
+  void withArt2d(ATM_SLIP_ART, (url) => {
+    slip.style.setProperty('--slip', cssUrl(url));
+    slip.classList.add('mission-atm-slip');
+  });
+  return slip;
+}
+
 /** The stamped withdrawal goes back to its owner. Each counter saves the next stop. */
 function bankRun({ field, controls, tell, finish }: Stage) {
   const key = 'secsim.bank-run.counter.v1';
@@ -218,8 +247,11 @@ function bankRun({ field, controls, tell, finish }: Stage) {
     const desk = desks[step];
     const receipt = node('p', desk.paper);
     receipt.className = 'mission-slip';
-    const views = ['statement','barber','payout'];
-    field.replaceChildren(node('strong', desk.title),plate(bankPlate,views[step],desk.paper),receipt);
+    const views = ['statement', 'barber', 'payout'] as const;
+    const view = views[step];
+    const art: PlateArtName = `bank-${view}`;
+    const counter = usePlateArt(plate(bankPlate, view, desk.paper), art);
+    field.replaceChildren(node('strong', desk.title), counter, receipt);
     tell(desk.brief);
     controls.replaceChildren(
       ...desk.options.map((label, i) =>
@@ -244,7 +276,10 @@ function bankRun({ field, controls, tell, finish }: Stage) {
     draw();
     return;
   }
-  field.replaceChildren(plate(bankPlate,'atm','ATM dispensing an empty withdrawal slip.'),node('blockquote', 'Thank you for your donation to stability.'));
+  field.replaceChildren(
+    usePlateArt(plate(bankPlate, 'atm', 'ATM dispensing an empty withdrawal slip.'), 'bank-atm'),
+    atmSlip(),
+  );
   tell('Sorry, no cash available');
   const plan = button('Plan the withdrawal', draw);
   plan.disabled = true;
@@ -266,7 +301,7 @@ function pool({ field, controls, tell, finish }: Stage) {
   angle.value = '50';
   angle.setAttribute('aria-label', 'Cue slope');
   label.append(setting, angle);
-  field.replaceChildren(plate(poolPlate));
+  field.replaceChildren(usePlateArt(plate(poolPlate), 'pool'));
   const path = field.querySelector<SVGPolylineElement>('[data-line]')!,
     ball = field.querySelector<SVGCircleElement>('[data-ball]')!;
   const aim = () => {
@@ -326,7 +361,7 @@ function unplug({ field, controls, tell, finish }: Stage) {
   let aimed = 0;
   const counter = node('strong'),
     lanes = node('div');
-  const bay = plate(harbourPlate);
+  const bay = usePlateArt(plate(harbourPlate), 'harbour');
   const markers = bay.querySelector('[data-markers]')!;
   const stream = bay.querySelector<SVGPathElement>('.mission-stream')!;
   const markerX = [48, 148, 250];

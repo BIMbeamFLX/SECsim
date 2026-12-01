@@ -3,6 +3,7 @@
  * once, reopened from the menu, skipped by an OG, per game), the data of every game, the
  * Controls tab, the intro's gate and the pictures.
  */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { introHowtoDue } from '../src/cinematic/engine/howto-gate';
 import { chipNextText, nextStepText, type NextContext } from '../src/mesh/hud';
@@ -113,11 +114,27 @@ describe('how-to data', () => {
     expect(wired.sort()).toEqual(['bench', 'catch', 'convince', 'decline', 'levada', 'lockin', 'mesh', 'pingpong', 'seal']);
   });
 
+  it('names the levada row by the game, not by a phone the player may have replaced', () => {
+    expect(HOWTO.levada.title).toBe('The levada');
+    expect(HOWTO.levada.where).not.toMatch(/SicherPhone|GrapheneOS/);
+    const source = readFileSync(new URL('../src/minigames/levada.ts', import.meta.url), 'utf-8');
+    expect(source).not.toContain('SicherPhone');
+  });
+
   it('CATCH! plays at the flat door on Sunday, Franchovy throws (arrival v3)', () => {
     expect(HOWTO.catch.where).toBe('The flat door, Sunday');
     const text = JSON.stringify(HOWTO.catch);
     expect(text).toMatch(/Franchovy/);
     expect(text).not.toMatch(/Gigi|airport/i);
+    // It left the intro film: no film-waits note, no intro gate, its own Controls group.
+    expect(HOWTO.catch.intro).toBeFalsy();
+    expect(HOWTO_IDS.filter((id) => HOWTO[id].intro)).toEqual(['decline', 'seal']);
+    const play = { id: 'mg5', minigame: { id: 'catch' as const, role: 'play' as const } };
+    expect(introHowtoDue(play, { loaded: () => true, asked: new Set(), due: () => true })).toBeNull();
+    const groups = controlGroups();
+    expect(groups.some((group) => group.heading === HOWTO.catch.title)).toBe(true);
+    const intro = groups.find((group) => group.heading === 'Intro');
+    expect(intro?.hints.some((hint) => hint.label.startsWith(HOWTO.catch.title))).toBe(false);
   });
 
   it('SEAL! talks about the seal stone, and the intro cards leave the terms for week 1', () => {

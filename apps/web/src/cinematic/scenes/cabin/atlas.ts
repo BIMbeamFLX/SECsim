@@ -6,6 +6,10 @@
  * rectangles for the mesher); painting needs a DOM.
  */
 import { CanvasTexture, LinearMipmapLinearFilter, SRGBColorSpace } from 'three';
+import { type Art2dKey, loadArt2d } from '../../../art2d';
+import { iconImage, type IconPaint, loadIconImage } from '../../../ui/iconCanvas';
+import type { IconName } from '../../../ui/icons';
+import { CABIN_SIGN_ICONS } from '../../../ui/iconSlots';
 import { createRng } from '../../../util/random';
 import type { UvRect } from './mesher';
 
@@ -57,6 +61,38 @@ export function subUv(name: AtlasCell, u0: number, v0: number, u1: number, v1: n
 }
 
 type G = CanvasRenderingContext2D;
+
+/** The painted tops of the seat-pocket print (ORDERS-b4.md `b4-cb-pocket`), twice their cells. */
+export const POCKET_ART = {
+  card: 'cabin-pocket-card',
+  magazine: 'cabin-pocket-magazine',
+} as const satisfies Record<'card' | 'magazine', Art2dKey>;
+
+/**
+ * Empty title bands of the painted pocket print, as fractions of the height from the top: the
+ * red header of the card ("SAFETY") and the magazine's band ("ISLAND").
+ */
+export const POCKET_BANDS = { card: 0.238, magazine: 0.256 } as const;
+
+/** Glyph colour on the lit EXIT and WC fields: the white of their words. */
+export const SIGN_GLYPH: IconPaint = { colour: '#f4fff6' };
+/** Glyph colour on the belt strip over each row: its warm light. */
+export const BELT_GLYPH: IconPaint = { colour: '#ffd9a0' };
+
+/** Every sign glyph with the colour it is drawn in. */
+export const SIGN_GLYPHS: readonly (readonly [IconName, IconPaint])[] = [
+  [CABIN_SIGN_ICONS.exitRun, SIGN_GLYPH],
+  [CABIN_SIGN_ICONS.exitDoor, SIGN_GLYPH],
+  [CABIN_SIGN_ICONS.lavatory, SIGN_GLYPH],
+  [CABIN_SIGN_ICONS.fastenBelt, BELT_GLYPH],
+  [CABIN_SIGN_ICONS.noSmoking, BELT_GLYPH],
+];
+
+/** The loaded pocket pictures; the sign glyphs come from iconImage once decoded. */
+interface CabinPrint {
+  card?: CanvasImageSource | null;
+  magazine?: CanvasImageSource | null;
+}
 
 function roundRect(g: G, x: number, y: number, w: number, h: number, r: number): void {
   g.beginPath();
@@ -356,6 +392,15 @@ function paintBelt(g: G, x: number, y: number, w: number, h: number): void {
   g.fillStyle = '#16181c';
   g.fillRect(x, y, w, h);
   const cy = y + h / 2;
+  const belt = iconImage(CABIN_SIGN_ICONS.fastenBelt, BELT_GLYPH);
+  const smoke = iconImage(CABIN_SIGN_ICONS.noSmoking, BELT_GLYPH);
+  if (belt && smoke) {
+    // Phosphor duotone, one family with the EXIT and WC signs.
+    const size = h * 0.8;
+    g.drawImage(belt, x + w * 0.3 - size / 2, cy - size / 2, size, size);
+    g.drawImage(smoke, x + w * 0.7 - size / 2, cy - size / 2, size, size);
+    return;
+  }
   g.strokeStyle = '#ffd9a0';
   g.fillStyle = '#ffd9a0';
   g.lineWidth = 3;
@@ -415,7 +460,14 @@ function paintTray(g: G, x: number, y: number, w: number, h: number): void {
 }
 
 /** Safety card as it peeks from the pocket: invented pictograms, no airline, no aircraft type. */
-function paintCard(g: G, x: number, y: number, w: number, h: number): void {
+function paintCard(g: G, x: number, y: number, w: number, h: number,
+  image: CanvasImageSource | null = null): void {
+  if (image) {
+    // The painted card: its empty red header takes the word.
+    g.drawImage(image, x, y, w, h);
+    bandWord(g, 'SAFETY', x, y, w, h, POCKET_BANDS.card, '#f3efe4', 700);
+    return;
+  }
   g.fillStyle = '#f3efe4';
   g.fillRect(x, y, w, h);
   g.fillStyle = '#c8362c';
@@ -442,8 +494,25 @@ function paintCard(g: G, x: number, y: number, w: number, h: number): void {
   for (let i = 0; i < 3; i += 1) g.fillRect(x + w * 0.12, y + h * (0.7 + i * 0.07), w * 0.6, 3);
 }
 
+/** A word centred in the empty title band at the top of a painted pocket print. */
+function bandWord(g: G, word: string, x: number, y: number, w: number, h: number, band: number,
+  ink: string, weight: number): void {
+  g.fillStyle = ink;
+  g.font = `${weight} ${Math.round(h * band * 0.48)}px system-ui, sans-serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(word, x + w / 2, y + (h * band) / 2, w * 0.86);
+}
+
 /** In-flight magazine cover: an invented island in flat colours, no title of a real one. */
-function paintMagazine(g: G, x: number, y: number, w: number, h: number): void {
+function paintMagazine(g: G, x: number, y: number, w: number, h: number,
+  image: CanvasImageSource | null = null): void {
+  if (image) {
+    // The painted cover: an invented coast under an empty title band.
+    g.drawImage(image, x, y, w, h);
+    bandWord(g, 'ISLAND', x, y, w, h, POCKET_BANDS.magazine, '#1b1b1b', 800);
+    return;
+  }
   const sky = g.createLinearGradient(0, y, 0, y + h);
   sky.addColorStop(0, '#f3b25a');
   sky.addColorStop(0.55, '#f6dcb0');
@@ -467,8 +536,12 @@ function paintMagazine(g: G, x: number, y: number, w: number, h: number): void {
   g.fillText('ISLAND', x + w / 2, y + h * 0.1);
 }
 
+/**
+ * A lit sign face: dark plate, coloured field and its word. The glyphs (all decoded, or none)
+ * sit left of the word in the word's white.
+ */
 function paintSign(g: G, x: number, y: number, w: number, h: number, text: string,
-  ink: string): void {
+  ink: string, glyphs: readonly (HTMLImageElement | null)[] = []): void {
   g.fillStyle = '#0f1512';
   g.fillRect(x, y, w, h);
   g.fillStyle = ink;
@@ -478,7 +551,20 @@ function paintSign(g: G, x: number, y: number, w: number, h: number, text: strin
   g.font = `800 ${Math.round(h * 0.5)}px system-ui, sans-serif`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText(text, x + w / 2, y + h * 0.54, w - 24);
+  const drawn = glyphs.filter((item): item is HTMLImageElement => item !== null);
+  if (drawn.length === 0 || drawn.length < glyphs.length) {
+    g.fillText(text, x + w / 2, y + h * 0.54, w - 24);
+    return;
+  }
+  const size = h * 0.62;
+  let left = x + 12;
+  for (const image of drawn) {
+    g.drawImage(image, left, y + (h - size) / 2, size, size);
+    left += size * 0.94;
+  }
+  left += 6;
+  const room = x + w - 12 - left;
+  g.fillText(text, left + room / 2, y + h * 0.54, room);
 }
 
 function paintBulkhead(g: G, x: number, y: number, w: number, h: number): void {
@@ -532,15 +618,8 @@ function paintWall(g: G, x: number, y: number, w: number, h: number): void {
   g.fillRect(x + w - 2, y, 2, h);
 }
 
-/** Paint the atlas; undefined without a DOM (tests, server). `scale` 0.5 on the low tier. */
-export function paintAtlas(scale = 1): CanvasTexture | undefined {
-  if (typeof document === 'undefined') return undefined;
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(ATLAS_PX * scale);
-  canvas.height = Math.round(ATLAS_PX * scale);
-  const g = canvas.getContext('2d');
-  if (!g) return undefined;
-  g.scale(scale, scale);
+/** Draw every cell of the atlas into g (in ATLAS_PX units), with the print it has. */
+function drawAtlas(g: G, print: CabinPrint): void {
   g.fillStyle = '#ffffff';
   g.fillRect(0, 0, ATLAS_PX, ATLAS_PX);
   const cell = (name: AtlasCell, paint: (x: number, y: number, w: number, h: number) => void) => {
@@ -563,16 +642,47 @@ export function paintAtlas(scale = 1): CanvasTexture | undefined {
   cell('psu', (x, y, w, h) => paintPsu(g, x, y, w, h));
   cell('belt', (x, y, w, h) => paintBelt(g, x, y, w, h));
   cell('tray', (x, y, w, h) => paintTray(g, x, y, w, h));
-  cell('card', (x, y, w, h) => paintCard(g, x, y, w, h));
-  cell('magazine', (x, y, w, h) => paintMagazine(g, x, y, w, h));
-  cell('exit', (x, y, w, h) => paintSign(g, x, y, w, h, 'EXIT', '#1f8a4c'));
-  cell('lavatory', (x, y, w, h) => paintSign(g, x, y, w, h, 'WC', '#2f5f9a'));
+  cell('card', (x, y, w, h) => paintCard(g, x, y, w, h, print.card ?? null));
+  cell('magazine', (x, y, w, h) => paintMagazine(g, x, y, w, h, print.magazine ?? null));
+  cell('exit', (x, y, w, h) => paintSign(g, x, y, w, h, 'EXIT', '#1f8a4c', [
+    iconImage(CABIN_SIGN_ICONS.exitRun, SIGN_GLYPH),
+    iconImage(CABIN_SIGN_ICONS.exitDoor, SIGN_GLYPH),
+  ]));
+  cell('lavatory', (x, y, w, h) => paintSign(g, x, y, w, h, 'WC', '#2f5f9a', [
+    iconImage(CABIN_SIGN_ICONS.lavatory, SIGN_GLYPH),
+  ]));
   cell('bulkhead', (x, y, w, h) => paintBulkhead(g, x, y, w, h));
   cell('wall', (x, y, w, h) => paintWall(g, x, y, w, h));
+}
+
+/**
+ * Paint the atlas; undefined without a DOM (tests, server). `scale` 0.5 on the low tier. The
+ * code drawing comes first; once the pocket pictures and the sign glyphs (Phosphor duotone)
+ * are in, the atlas is painted again with them. What fails keeps its code drawing.
+ */
+export function paintAtlas(scale = 1): CanvasTexture | undefined {
+  if (typeof document === 'undefined') return undefined;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(ATLAS_PX * scale);
+  canvas.height = Math.round(ATLAS_PX * scale);
+  const g = canvas.getContext('2d');
+  if (!g) return undefined;
+  g.scale(scale, scale);
+  drawAtlas(g, {});
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   texture.minFilter = LinearMipmapLinearFilter;
   texture.anisotropy = 4;
   texture.name = 'cabin-atlas';
+  void Promise.all([
+    loadArt2d(POCKET_ART.card),
+    loadArt2d(POCKET_ART.magazine),
+    ...SIGN_GLYPHS.map(([name, paint]) => loadIconImage(name, paint)),
+  ]).then(([card, magazine, ...glyphs]) => {
+    if (!card && !magazine && glyphs.every((item) => !item)) return;
+    g.setTransform(scale, 0, 0, scale, 0, 0);
+    drawAtlas(g, { card, magazine });
+    texture.needsUpdate = true;
+  });
   return texture;
 }
