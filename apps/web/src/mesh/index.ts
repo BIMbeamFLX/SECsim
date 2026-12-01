@@ -565,7 +565,7 @@ export function createMesh(ports: MeshPorts): Mesh {
     later(1.2, () => {
       say({ who: null, hops: null, text: LINES.payoff.done });
       const shown = stickerText(state.planted);
-      if (shown) hud.stamp(shown.name, shown.note);
+      if (shown) hud.stamp(shown.name, shown.note, shown.kind);
     });
     // The punchline belongs to someone the player has met: Avó Lurdes if her balcony carried
     // the channel, otherwise the flatmates' over-eager agent.
@@ -661,12 +661,14 @@ export function createMesh(ports: MeshPorts): Mesh {
   }
 
   /** Name and note of the sticker for a finished hole with this many antennas. */
-  function stickerText(planted: number): { name: string; note: string } | null {
+  function stickerText(planted: number): { kind: Sticker; name: string; note: string } | null {
     if (!sticker) return null;
     const s = LINES.stickers;
-    if (sticker === 'under') return { name: s.under, note: fill(s.underNote, { under: Math.max(hole.par - planted, 1) }) };
-    if (sticker === 'par') return { name: s.par, note: s.parNote };
-    return { name: s.over, note: fill(s.overNote, { over: Math.max(planted - hole.par, 1) }) };
+    if (sticker === 'under') {
+      return { kind: sticker, name: s.under, note: fill(s.underNote, { under: Math.max(hole.par - planted, 1) }) };
+    }
+    if (sticker === 'par') return { kind: sticker, name: s.par, note: s.parNote };
+    return { kind: sticker, name: s.over, note: fill(s.overNote, { over: Math.max(planted - hole.par, 1) }) };
   }
 
   function numberLine(name: string, distanceM: number, clearance: number): string {
