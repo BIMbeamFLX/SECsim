@@ -433,13 +433,15 @@ reads every model, texture, sky and world file relative to one asset base: `ASSE
 `VITE_ASSET_BASE` at build time (an absolute URL such as `https://cdn.example.org/secsim/`, or a
 path), else the app base (`import.meta.env.BASE_URL`), so a local checkout serves everything
 from `public/` as before. `main.ts` passes it as `assetBaseUrl` to the intro and the game; the
-world loader and the collage prefetch use it too. Code-shipped files (`credits.json`, fonts) stay
-with the app (`appBaseUrl`, `APP_BASE`).
+world loader and the collage prefetch use it too, and so do the UI fonts (`assets/fonts/`,
+`src/fonts.ts`). Code-shipped files stay with the app (`appBaseUrl`, `APP_BASE`): `credits.json`,
+the favicon, `licenses/` and the `?world=fixture` data in `world-fixture/`. Every `models/` file
+loads from the asset base, never from the app base (`tests/asset-bases.test.ts`).
 
 In the browser both bases are resolved once against `document.baseURI`, so every URL built from
 them is absolute. A relative base (`./` or a path) inside a CSS custom property
 (`--art: url(...)`, see `cssUrl` in `src/art2d.ts`) would otherwise resolve against the
-stylesheet in `assets/` and ask for `assets/assets/art2d/...` (404 in a build served from a
+stylesheet in `_app/` and ask for `_app/assets/art2d/...` (404 in a build served from a
 sub-path).
 
 ```bash
@@ -448,8 +450,12 @@ VITE_ASSET_BASE=https://cdn.example.org/secsim/ corepack pnpm build
 
 Below the asset base: `assets/` (pipeline output: textures, sky, built models, the cast in
 `assets/models/cast/`, the roster figures and the player figure in `assets/models/roster/`),
-`models/` (the files still in git: Gigi, scooter, intro chair) and `world/`, `world-airport/`,
-`world-collage/`. The server must mirror that layout and send CORS headers
+`models/` (15 files still in git, 12.9 MB: `gigi.glb`, the documented fallback; `scooter.glb`;
+`story/pablo.glb`; and in `world/` the rivers, Santa Luzia, the Zona Velha coast, the forts, the
+carrack and the liner, `basalt-masonry.jpg` and `waterfront-reflections.webp`) and `world/`,
+`world-airport/`, `world-collage/`. Asset audit 2026-12-02 step P5 moves the `models/` files,
+all but `gigi.glb`, into `tools/assets/own.json`. Hashed app chunks are written to `_app/`
+(`build.assetsDir`), apart from the hosted `assets/` tree. The server must mirror that layout and send CORS headers
 (`Access-Control-Allow-Origin`) when it is another origin than the app. The repo keeps only
 manifests and build scripts: `tools/assets/manifest.json` (downloads), `tools/assets/own.json`
 (own builds and roster files, see `docs/ASSETS.md`).

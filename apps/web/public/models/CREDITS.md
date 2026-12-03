@@ -68,18 +68,6 @@ with no likeness of the person. The bundled `models/story/pablo.glb` dresses the
 with an original apron, scarf, paddle and service towel made by `tools/assets/pablo_host.py`.
 The in-game portrait was rendered from this dressed model.
 
-## Intro
-
-| File | Source | License | Changes |
-| --- | --- | --- | --- |
-| `cinematic/office-chair.glb` | Meshy community model "Office Chair" by "brute83302" (meshy.ai/de/posts/0197dc7a-02cf-75c8-bff7-76e784fe5561) | CC0 1.0 (shown on the page, Meshy terms of use section 3.3 (a)) | scaled to 1.0 m, decimated to 1781 triangles, 512 px JPEG texture (Blender 5.1) |
-
-The licence was read from the download manifest (`assets-incoming/meshy-community/manifest.json`),
-not checked again on the page.
-
-Since round 20 (2026-11-26) the office builds its chairs in code (`office/chair.ts`); this file is
-no longer loaded by the intro.
-
 ## Cast (`assets/models/cast/`)
 
 Rigged figures of the cast register `src/npc/cast.ts`: 24 game joints, clips idle, walk, run,

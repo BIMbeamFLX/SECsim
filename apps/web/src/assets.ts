@@ -1,8 +1,8 @@
 /**
  * Where the binary assets are served from. Every model, texture, sky and world file is read
  * relative to the asset base: `assets/` (pipeline output, see tools/assets), `models/` (the few
- * files still in git) and the baked world data (`world/`, `world-airport/`, `world-collage/`). Code-shipped files such as
- * `credits.json` stay with the app.
+ * files still in git) and the baked world data (`world/`, `world-airport/`, `world-collage/`).
+ * Code-shipped files such as `credits.json` and the `?world=fixture` data stay with the app.
  *
  * The base is VITE_ASSET_BASE at build time (an absolute URL of a CDN or server, or a path),
  * else the app's own base, so a local checkout serves everything from `public/`.
@@ -41,7 +41,7 @@ function documentUrl(): string | undefined {
   return typeof document === 'undefined' ? undefined : document.baseURI;
 }
 
-/** The app base of this build (index.html, credits, models in git), absolute in the browser. */
+/** The app base (index.html, credits.json, the world fixture), absolute in the browser. */
 export const APP_BASE = absoluteBase(import.meta.env.BASE_URL || './', documentUrl());
 
 /** The asset base of this build, absolute in the browser. */
