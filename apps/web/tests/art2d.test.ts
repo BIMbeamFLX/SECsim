@@ -18,10 +18,14 @@ const rows = JSON.parse(readFileSync(MANIFEST, 'utf-8')) as Row[];
 function fakeImage(outcome: 'load' | 'error') {
   return class {
     decoding = '';
+    crossOrigin: string | null = null;
+    /** crossOrigin as it was when src was set; a later value does not change the request. */
+    crossOriginAtSrc: string | null = null;
     naturalWidth = 0;
     onload: (() => void) | null = null;
     onerror: (() => void) | null = null;
     set src(_url: string) {
+      this.crossOriginAtSrc = this.crossOrigin;
       queueMicrotask(() => {
         if (outcome === 'load') {
           this.naturalWidth = 4;
@@ -83,5 +87,13 @@ describe('2D art', () => {
     expect(loadArt2d('portraits-builder', './')).toBe(first);
     expect(await withArt2d('portraits-builder', apply, './')).toBe(true);
     expect(apply).toHaveBeenCalledWith('./assets/art2d/portraits/builder.webp', await first);
+  });
+
+  it('asks for CORS before src, so a CDN picture never taints a canvas', async () => {
+    vi.stubGlobal('Image', fakeImage('load'));
+    const image = (await loadArt2d('ui-stamp', 'https://cdn.example.org/secsim/')) as unknown as {
+      crossOriginAtSrc: string | null;
+    };
+    expect(image.crossOriginAtSrc).toBe('anonymous');
   });
 });

@@ -114,6 +114,8 @@ export function createTextSprite(text: string, style: TextStyle, portraitUrl?: s
   setText(text);
   if (portraitUrl) {
     portrait = new Image();
+    // Before src: the portrait is drawn into the label's canvas texture; CORS keeps it untainted.
+    portrait.crossOrigin = 'anonymous';
     portrait.onload = () => {
       portraitShown = true;
       setText(currentText);

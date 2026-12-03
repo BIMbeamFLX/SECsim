@@ -59,6 +59,8 @@ export function writeBarkTile(
 async function loadPhoto(url: string, tilePx: number): Promise<Uint8ClampedArray | null> {
   try {
     const image = new Image();
+    // Before src: getImageData throws on a canvas tainted by a cross-origin picture without CORS.
+    image.crossOrigin = 'anonymous';
     image.src = url;
     await image.decode();
     const canvas = document.createElement('canvas');
