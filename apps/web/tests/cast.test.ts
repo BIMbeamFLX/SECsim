@@ -36,7 +36,7 @@ describe('cast register', () => {
       expect(member.id).toBe(key);
       if (key === 'pablo') {
         expect(member.file).toBe('models/story/pablo.glb');
-        expect(NPCS.find((n) => n.id === key)?.appModel).toBe(true);
+        expect(NPCS.find((n) => n.id === key)?.model).toBe(member.file);
       } else {
         expect(member.file).toMatch(new RegExp(`^${CAST_DIR}[a-z-]+/${key}\\.glb$`));
       }

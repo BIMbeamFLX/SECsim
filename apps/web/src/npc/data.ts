@@ -80,7 +80,6 @@ export const NPCS: readonly NpcDef[] = [
     id: 'pablo',
     name: 'Pablo',
     model: CAST.pablo.file,
-    appModel: true,
     heightM: CAST.pablo.heightM,
     placeNr: 2,
     // Uphill of the arrival point, clear of the scooter's parking ring on the +x side.

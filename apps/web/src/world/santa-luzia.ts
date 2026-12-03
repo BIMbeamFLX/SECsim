@@ -200,12 +200,12 @@ function animateFlow(material: MeshStandardMaterial, clock: { value: number }): 
   });
 }
 
-export async function loadSantaLuzia(data: Pick<WorldData, 'roads'>, grid: HeightGrid, appBase: string) {
+export async function loadSantaLuzia(data: Pick<WorldData, 'roads'>, grid: HeightGrid, assetBase: string) {
   if (!data.roads.some(r => r.id === 'w110233700' && r.bridge) ||
       !data.roads.some(r => r.id === 'w110233698' && r.bridge)) return null;
   const loader = new GLTFLoader();
   const [original, network] = await Promise.all(['santa-luzia', 'funchal-rivers'].map(
-    name => loader.loadAsync(appBase + 'models/world/' + name + '.glb')));
+    name => loader.loadAsync(assetBase + 'models/world/' + name + '.glb')));
   const root = new Group();
   root.name = 'Ribeiras do Funchal';
   const core = original.scene;

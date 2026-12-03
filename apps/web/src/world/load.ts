@@ -357,10 +357,13 @@ async function fetchBinary(fetchImpl: FetchLike, url: string): Promise<ArrayBuff
   return (await fetchChecked(fetchImpl, url)).arrayBuffer();
 }
 
-/** Base URL of the world directory for a page query; ?world=fixture selects the fixture. */
-export function worldBaseUrl(search: string, appBase: string): string {
+/**
+ * Base URL of the world directory for a page query. The baked world lives below the asset base;
+ * ?world=fixture selects the small fixture in git, which ships with the app.
+ */
+export function worldBaseUrl(search: string, assetBase: string, appBase: string): string {
   const world = new URLSearchParams(search).get('world');
-  return `${appBase}${world === 'fixture' ? 'world-fixture' : 'world'}/`;
+  return world === 'fixture' ? `${appBase}world-fixture/` : `${assetBase}world/`;
 }
 
 /** Load and validate a baked world from baseUrl (must end with a slash). */

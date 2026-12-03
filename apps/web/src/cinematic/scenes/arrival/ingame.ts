@@ -15,7 +15,7 @@ export interface GameTrailerOptions {
   /** Parent of the trailer, usually the game scene. */
   parent: Object3D;
   heightAt(x: number, z: number): number;
-  /** App base URL; Gigi is read from `${baseUrl}models/gigi.glb`. */
+  /** Asset base URL; Gigi is read from its roster file below it, else `models/gigi.glb`. */
   baseUrl: string;
   /** Point Gigi's arm at this ground point while the scooter stands; null keeps it down. */
   pointAt?: { x: number; z: number } | null;

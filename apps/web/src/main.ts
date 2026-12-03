@@ -47,7 +47,7 @@ async function start(): Promise<void> {
   }).catch(() => null);
   if (intro) overlay.classList.add('hidden');
   try {
-    const data = await loadWorld(worldBaseUrl(window.location.search, ASSET_BASE));
+    const data = await loadWorld(worldBaseUrl(window.location.search, ASSET_BASE, APP_BASE));
     // Name tags and place labels are drawn once onto canvases: give the fonts a moment first.
     await within(fonts, 1500);
     const game = await createGame(
