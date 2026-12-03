@@ -199,7 +199,10 @@ export interface GameOptions {
   post?: boolean;
   /** Asset base URL (models, textures, world data; see src/assets.ts); default "./". */
   assetBaseUrl?: string;
-  /** App base URL for code-shipped files (credits.json); default the asset base. */
+  /**
+   * App base URL for code-shipped files (credits.json); default the asset base. Never for
+   * `models/`: every model and texture loads from the asset base (tests/asset-bases.test.ts).
+   */
   appBaseUrl?: string;
   /** False leaves out the walking locals (?passersby=0); default true. */
   passersby?: boolean;
@@ -381,16 +384,17 @@ export async function createGame(
   // Landmark footprints replace their OSM buildings before anything reads the outlines.
   applyLandmarkSites(data);
   const grid = gridFromWorld(data);
-  const river = await loadSantaLuzia(data, grid, options.appBaseUrl ?? './').catch(error => {
+  const assetBase = options.assetBaseUrl ?? './';
+  const river = await loadSantaLuzia(data, grid, assetBase).catch(error => {
     console.warn('Funchal river models unavailable', error);
     return null;
   });
   const coast = data.buildings.some(b => b.id === 'w1571749618')
-    ? await new GLTFLoader().loadAsync((options.appBaseUrl ?? './') + 'models/world/zona-velha-coast.glb')
+    ? await new GLTFLoader().loadAsync(assetBase + 'models/world/zona-velha-coast.glb')
       .catch(error => { console.warn('Waterfront artwork unavailable', error); return null; })
     : null;
   const { forts, fortLampLevel, passageMeshes, collisionBuildings } = await prepareFunchalForts(
-    data, grid, coast, options.appBaseUrl ?? './');
+    data, grid, coast, assetBase);
   const physics = createPhysicsWorld(
     grid,
     collisionBuildings,
@@ -431,7 +435,6 @@ export async function createGame(
   sun.castShadow = true;
   scene.add(sun, sun.target);
 
-  const assetBase = options.assetBaseUrl ?? './';
   textures.setMaxAnisotropy(renderer.capabilities.getMaxAnisotropy());
   textures.setDefaultQuality(initialQuality);
   progress('textures', 0.1);
@@ -524,7 +527,7 @@ export async function createGame(
   const piers = createPierIndex(planWorldPiers(data, grid), (x, z) => heightAt(grid, x, z));
   const player = createPlayerController(physics, grid, spawn.x, spawn.z, isBlocked, piers);
   const streetDetails = data.buildings.some(b => b.id === 'w1571749618')
-    ? await createMadeiraDetails(options.appBaseUrl ?? './', (x, z) => heightAt(grid, x, z), physics)
+    ? await createMadeiraDetails(assetBase, (x, z) => heightAt(grid, x, z), physics)
       .catch(error => { console.warn('Street details unavailable', error); return null; })
     : null;
   if (streetDetails) scene.add(streetDetails.root);

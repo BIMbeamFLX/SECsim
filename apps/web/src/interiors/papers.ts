@@ -153,6 +153,8 @@ function loadImage(url: string | undefined): Promise<HTMLImageElement | null> {
       return;
     }
     const image = new Image();
+    // Before src: the picture is painted into a canvas texture; CORS keeps it untainted.
+    image.crossOrigin = 'anonymous';
     image.onload = () => resolve(image);
     image.onerror = () => resolve(null);
     image.src = url;

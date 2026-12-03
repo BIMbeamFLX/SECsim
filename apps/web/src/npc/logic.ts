@@ -8,8 +8,6 @@ export interface NpcDef {
   name: string;
   /** Model file, a path below the asset base (e.g. `models/gigi.glb`). */
   model: string;
-  /** Bundled with the app rather than distributed in the optional world asset collection. */
-  appModel?: boolean;
   /** Recolouring of the model, e.g. for a stand-in that reuses another figure's file. */
   tint?: CharacterTint;
   /** Mesh corrections the model file needs, as for the player figure. */

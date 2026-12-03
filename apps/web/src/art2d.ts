@@ -329,6 +329,9 @@ export function loadArt2d(
       return;
     }
     const image = new Image();
+    // Before src: an asset base on another origin (a CDN) must answer with CORS, or the picture
+    // taints every canvas it is drawn into and the WebGL upload throws a SecurityError.
+    image.crossOrigin = 'anonymous';
     image.decoding = 'async';
     image.onload = () => resolve(image.naturalWidth > 0 ? image : null);
     image.onerror = () => resolve(null);

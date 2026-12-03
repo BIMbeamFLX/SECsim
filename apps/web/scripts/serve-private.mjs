@@ -46,6 +46,8 @@ const TYPES = {
   '.u8': 'application/octet-stream',
   '.u16': 'application/octet-stream',
 };
+/** Vite's build.assetsDir (vite.config.ts): hashed app chunks, the only immutable files. */
+const APP_DIR = join(root, '_app') + sep;
 const COMPRESS = new Set(['.html', '.js', '.css', '.json', '.svg', '.txt', '.wasm', '.gltf', '.u8', '.u16']);
 
 /** True when the request carries the right Basic Auth header (constant-time compare). */
@@ -86,7 +88,8 @@ const server = createServer((req, res) => {
     return;
   }
   const ext = extname(found.full).toLowerCase();
-  const hashed = /[-.][A-Za-z0-9_-]{8}\.[a-z0-9]+$/.test(found.full) && found.full.includes(`${sep}assets${sep}`);
+  // Only Vite's hashed chunks: pipeline files below assets/ keep their names across versions.
+  const hashed = found.full.startsWith(APP_DIR) && /[-.][A-Za-z0-9_-]{8}\.[a-z0-9]+$/.test(found.full);
   const headers = {
     'Content-Type': TYPES[ext] ?? 'application/octet-stream',
     'Cache-Control': ext === '.html' ? 'no-cache' : hashed ? 'private, max-age=31536000, immutable' : 'private, max-age=3600',
