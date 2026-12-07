@@ -1,0 +1,8 @@
+# ruff on every commit (`uv run pre-commit install` once per clone). The ruff version matches uv.lock;
+# its settings and excludes come from pyproject.toml. CI runs the same checks.
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+      - id: ruff-format

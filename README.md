@@ -85,8 +85,9 @@ section of the menu. Every block still needs its learning games.
   116 FPS. Intel UHD on Auto, 58 to 66 FPS at a render scale of 53 to 58 % per edge (about a third
   of the pixels). A review in headless Chrome on a shared GPU saw 15 to 41 FPS on the UHD, and a
   first load of about 48 MB.
-- **Tests:** 165 Vitest files, 29 pytest files. Last full Vitest run (branch
-  `integration/campaign-quest-log`): 2,251 passed, `tsc` clean; pytest not rerun. No CI yet.
+- **Tests:** 209 Vitest files (2,486 tests), 362 pytest tests, `tsc`, ruff and the build. CI
+  ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs them on every pull request and on
+  main, on a fresh checkout without the gitignored assets.
 - **Built by clankers.** Claude leads, Grok is the critic, ChatGPT does graphics. Over 300 commits
   a day. The tests keep them honest.
 - **Theme:** "WEBFIVEFOURTHREETWOONE" by Zazawowow: intro score, pause menu and WEB5 FM. Streamed
@@ -101,7 +102,7 @@ section of the menu. Every block still needs its learning games.
 - **Not yet:** weeks 2 to 6 as real play, the Monday Walk and its barbecue (logic exists, not
   wired), Demo Day rooms for weeks 2 to 5, the later mesh stages, an ending, the island beyond the
   bay as walkable ground, 13 of the 21 mission places, boats you can sail, finished touch
-  controls, multiplayer, CI, an asset server, minigames as napplets.
+  controls, multiplayer, an asset server, minigames as napplets.
 
 ## Run it
 
