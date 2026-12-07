@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { passageWall } from '../src/world/waterfront-passages';
 import { readFile } from 'node:fs/promises';
@@ -8,8 +10,11 @@ import { groundPalace } from '../src/world/layers/landmarks/funchalForts';
 import { loadWorld } from '../src/world/load';
 import { dirFetch, REAL_WORLD_DIR } from './helpers';
 
+// The baked world is gitignored; a fresh checkout (CI) skips the tests that need it.
+const hasWorld = existsSync(join(REAL_WORLD_DIR, 'meta.json'));
+
 describe('the harbour walk', () => {
-  it('keeps the Fontes de João Dinis path continuous up to Avenida Zarco', async () => {
+  it.skipIf(!hasWorld)('keeps the Fontes de João Dinis path continuous up to Avenida Zarco', async () => {
     const world = await loadWorld('real:/', dirFetch(REAL_WORLD_DIR, 'real:/'));
     const grid = gridFromWorld(world);
     const path = world.roads.find(road => road.id === 'w167023136')!;
@@ -28,7 +33,7 @@ describe('the harbour walk', () => {
     }
     expect(steepest).toBeLessThan(0.07);
   });
-  it('meets the graded seaward pavement with a single painted palace and bastion', async () => {
+  it.skipIf(!hasWorld)('meets the graded seaward pavement with a single painted palace and bastion', async () => {
     const world = await loadWorld('real:/', dirFetch(REAL_WORLD_DIR, 'real:/'));
     const grid = gridFromWorld(world);
     const bytes = await readFile(new URL('../public/models/world/zona-velha-coast.glb', import.meta.url));

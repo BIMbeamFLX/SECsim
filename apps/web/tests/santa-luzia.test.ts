@@ -1,4 +1,6 @@
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { BatchedMesh, BufferAttribute, BufferGeometry, Mesh, MeshStandardMaterial, PerspectiveCamera, Raycaster, Texture, Vector2, type Material } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { expect, it, vi } from 'vitest';
@@ -9,6 +11,9 @@ import { loadSantaLuzia } from '../src/world/santa-luzia';
 import { gridFromWorld, heightAt } from '../src/world/heightfield';
 import { loadWorld } from '../src/world/load';
 import { dirFetch, REAL_WORLD_DIR } from './helpers';
+
+// The baked world is gitignored; a fresh checkout (CI) skips the test that needs it.
+const hasWorld = existsSync(join(REAL_WORLD_DIR, 'meta.json'));
 
 it('cuts a vertical terrain skirt without leaving a curtain across the stream', () => {
   const mesh = new BufferGeometry();
@@ -27,7 +32,7 @@ it('cuts a vertical terrain skirt without leaving a curtain across the stream', 
   expect(area).toBeCloseTo(12);
 });
 
-it('keeps a walkable bridge and a separate streambed at both mapped crossings', async () => {
+it.skipIf(!hasWorld)('keeps a walkable bridge and a separate streambed at both mapped crossings', async () => {
   const bytes = await readFile(new URL('../public/models/world/santa-luzia.glb', import.meta.url));
   const gltf = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '');
   const network = await readFile(new URL('../public/models/world/funchal-rivers.glb', import.meta.url));
