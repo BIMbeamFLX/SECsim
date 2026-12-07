@@ -338,6 +338,10 @@ export async function createInlandWater(
     }
   }
 
+  // Basin rims and channel banks share one opaque material. Keep the transparent
+  // sheets independent so they still sort against route lines and place markers.
+  chunks.batch(mesh => mesh.material === stone);
+
   const frustum = new Frustum();
   const projection = new Matrix4();
   return {

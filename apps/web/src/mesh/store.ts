@@ -97,6 +97,17 @@ export function parseSave(text: string | null, hole: string): Saved {
   }
 }
 
+/** True if the save holds anything the player did: an antenna, a line heard, a crate opened. */
+export function hasProgress(saved: Saved): boolean {
+  return (
+    saved.nodes.length > 0 ||
+    saved.done ||
+    saved.hands > 0 ||
+    saved.fired.length > 0 ||
+    Object.keys(saved.stock).length > 0
+  );
+}
+
 /** The planted nodes of a network, ready to store. */
 export function savedNodes(net: Network): SavedNode[] {
   return net.nodes

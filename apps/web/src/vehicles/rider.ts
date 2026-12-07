@@ -14,16 +14,18 @@ const axis = new Vector3();
 const swing = new Quaternion();
 const worldRotation = new Quaternion();
 const parentRotation = new Quaternion();
+const translation = new Vector3();
+const scale = new Vector3();
 
-/** Turn a joint by a rotation given in world space. */
+/** Turn a joint in world space. The reach solver has already updated its chain. */
 function rotateWorld(joint: Object3D, rotation: Quaternion): void {
-  joint.getWorldQuaternion(worldRotation).premultiply(rotation);
+  joint.matrixWorld.decompose(translation, worldRotation, scale);
+  worldRotation.premultiply(rotation);
   if (joint.parent) {
-    joint.parent.getWorldQuaternion(parentRotation).invert();
-    worldRotation.premultiply(parentRotation);
+    joint.parent.matrixWorld.decompose(translation, parentRotation, scale);
+    worldRotation.premultiply(parentRotation.invert());
   }
   joint.quaternion.copy(worldRotation).normalize();
-  joint.updateWorldMatrix(false, true);
 }
 
 /**
@@ -36,10 +38,11 @@ export function reachTwoJoints(
   end: Object3D,
   target: Vector3,
 ): void {
-  upper.updateWorldMatrix(true, true);
-  upper.getWorldPosition(upperPosition);
-  middle.getWorldPosition(middlePosition);
-  end.getWorldPosition(endPosition);
+  // Updating the tip also updates the full chain, including any intermediate twist bones.
+  end.updateWorldMatrix(true, false);
+  upperPosition.setFromMatrixPosition(upper.matrixWorld);
+  middlePosition.setFromMatrixPosition(middle.matrixWorld);
+  endPosition.setFromMatrixPosition(end.matrixWorld);
   const upperLength = upperPosition.distanceTo(middlePosition);
   const lowerLength = middlePosition.distanceTo(endPosition);
   if (!(upperLength > 1e-6) || !(lowerLength > 1e-6)) return;
@@ -63,6 +66,7 @@ export function reachTwoJoints(
   toEnd.copy(endPosition).sub(upperPosition).normalize();
   toTarget.copy(target).sub(upperPosition).normalize();
   rotateWorld(upper, swing.setFromUnitVectors(toEnd, toTarget));
+  upper.updateWorldMatrix(false, true);
 }
 
 /** Holds a rider's limbs on a scooter; create one per figure. */
@@ -115,11 +119,16 @@ export function createRiderRig(figure: Object3D): RiderRig {
     }
     target.set(0, lift, -back);
     anchor.localToWorld(target);
-    end.getWorldQuaternion(footRotation);
+    const isFoot = limb === LEGS[0][0] || limb === LEGS[1][0];
+    if (isFoot) end.getWorldQuaternion(footRotation);
     reachTwoJoints(upper, middle, end, target);
-    if (limb === LEGS[0][0] || limb === LEGS[1][0]) {
-      end.parent?.getWorldQuaternion(parentRotation).invert();
-      end.quaternion.copy(parentRotation.multiply(footRotation)).normalize();
+    if (isFoot) {
+      if (end.parent) {
+        end.parent.matrixWorld.decompose(translation, parentRotation, scale);
+        end.quaternion.copy(parentRotation.invert().multiply(footRotation)).normalize();
+      } else {
+        end.quaternion.copy(footRotation);
+      }
     }
   }
 
@@ -127,7 +136,6 @@ export function createRiderRig(figure: Object3D): RiderRig {
     apply(scooter: Object3D): void {
       if (!findRig()) return;
       const cfg = SCOOTER.rider;
-      scooter.updateWorldMatrix(true, true);
       for (const [limb, node] of LEGS) {
         reach(limb, scooter.getObjectByName(node), cfg.ankleHeightM, 0);
       }

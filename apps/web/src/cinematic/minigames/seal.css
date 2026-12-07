@@ -8,7 +8,8 @@
   box-sizing: border-box;
   border: 2px solid #20232a;
   border-radius: 12px;
-  background: #b9b6af;
+  /* The painted tray (seal-view.ts) has the box's aspect (about 2.8 : 1); cover never stretches. */
+  background: #b9b6af center / cover no-repeat;
   box-shadow: 0 6px 14px rgb(0 0 0 / 32%);
   pointer-events: none;
 }
@@ -23,9 +24,13 @@
   z-index: 2;
 }
 
-.sl-keyring svg,
+.sl-keyring img,
 .sl-die svg,
+.sl-die img,
+.sl-hand img,
+.sl-pen img,
 .sl-stone > svg,
+.sl-pad img,
 .sl-pad svg,
 .sl-print-seal svg,
 .sl-hand svg,
@@ -64,7 +69,11 @@
   left: 46%;
   top: 74%;
   width: 7%;
-  aspect-ratio: 100 / 70;
+  aspect-ratio: 256 / 128;
+}
+
+.sl-pad img {
+  object-fit: contain;
 }
 
 .sl-print {
@@ -114,6 +123,18 @@
   color: #141414;
 }
 
+/*
+ * The painted napkin (seal-view.ts), square like the tray napkin: contain never stretches it.
+ * Route copies turn square with it.
+ */
+:is(.sl-napkin, .sl-copy).sl-napkin-art {
+  aspect-ratio: 1;
+  border: 0;
+  background: var(--sl-napkin-art) center / contain no-repeat;
+  box-shadow: none;
+  filter: drop-shadow(0 3px 4px rgb(0 0 0 / 32%));
+}
+
 .sl-stamp {
   position: absolute;
   right: 6%;
@@ -154,6 +175,31 @@
   gap: 0.35em;
 }
 
+/*
+ * The painted bank napkin (720 : 300, its grey band at 20 % to 27 % of its height): the box
+ * takes its aspect, the words sit below the band and inside the paper. Padding counts in the
+ * panel's width: 3.4 % of it is 12 % of the box (28 %).
+ */
+.sl-bank.sl-bank-art {
+  aspect-ratio: 720 / 300;
+  padding: 3.4% 3% 1% 3%;
+  border: 0;
+  background: var(--sl-bank-art) center / contain no-repeat;
+  box-shadow: none;
+  filter: drop-shadow(0 4px 6px rgb(0 0 0 / 32%));
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: center;
+  align-items: center;
+  gap: 0.3em 0.5em;
+}
+
+/* On the paper the sender and the OK box share the last line, so the words fit the napkin. */
+.sl-bank-art .sl-bank-text {
+  grid-column: 1 / -1;
+  text-wrap: balance;
+}
+
 .sl-bank-text {
   font: 400 calc(var(--cin-u, 16px) * 1.15) / 1.15 var(--cin-font-hand, cursive);
   color: #141414;
@@ -185,9 +231,20 @@
   pointer-events: none;
 }
 
+/* The painted hand points left; mirrored, its fingers reach right like the code hand. */
+.sl-hand img {
+  transform: scaleX(-1);
+}
+
 /* Routes: a strip of seat backs, the napkin copy on its way, the outcome. */
 .sl-route {
-  background: #e9e5dc;
+  background: #e9e5dc center / cover no-repeat;
+}
+
+/* The painted cabin (seal-view.ts) has the panel's aspect (832 : 532); it shows its own seats. */
+.sl-painted .sl-seats,
+.sl-painted .sl-door {
+  display: none;
 }
 
 .sl-seats {
@@ -238,11 +295,20 @@
   z-index: 3;
   font: 700 calc(var(--cin-u, 16px) * 2.6) / 1 var(--ui-font, system-ui, sans-serif);
   color: #c63a2e;
+  --mk-ink: #c63a2e;
 }
 
 .sl-r3 .sl-mark {
   color: #f7931a;
+  --mk-ink: #f7931a;
   -webkit-text-stroke: 2px #141414;
+}
+
+/* The inked tick in orange keeps the black edge the glyph had (marks.ts). */
+.mk-tick-art.sl-r3 .sl-mark,
+.mk-tick-art .sl-result-check {
+  filter: drop-shadow(1.5px 0 0 #141414) drop-shadow(-1.5px 0 0 #141414)
+    drop-shadow(0 1.5px 0 #141414) drop-shadow(0 -1.5px 0 #141414);
 }
 
 .sl-trolley {
@@ -255,16 +321,61 @@
   background: #b9b6af;
 }
 
+/*
+ * The painted trolley (seal-view.ts) has about the box's aspect; cover never stretches. It is
+ * the bank's trolley, painted grey all over (b1-trolley-v2), so it needs no grade.
+ */
+.sl-trolley-art {
+  position: absolute;
+  inset: 0;
+  background: center / cover no-repeat;
+}
+
 .sl-trolley-sign {
   left: 6%;
   top: 14%;
   font-size: calc(var(--cin-u, 16px) * 0.72);
 }
 
+/*
+ * On the painted aisle the box sits on the painted trolley. Its art is the same aisle, cut to
+ * the box (size and position below map the box onto the panel) and graded grey like the lone
+ * trolley, so the bank's snacks show no warm colour either.
+ */
+.sl-painted .sl-trolley {
+  left: 57.5%;
+  right: auto;
+  top: 28.5%;
+  width: 23.5%;
+  height: 66%;
+  border: 0;
+  background: none;
+}
+
+.sl-painted .sl-trolley-art {
+  filter: grayscale(1) contrast(1.05);
+  background-size: 425.53% 151.52%;
+  background-position: 75.16% 83.82%;
+  clip-path: polygon(7% 0, 93% 0, 93% 17%, 100% 19%, 100% 100%, 0 100%, 0 19%, 7% 17%);
+}
+
+/* The sign sits on the trolley's top, above the refused napkin. */
+.sl-painted .sl-trolley-sign {
+  left: 8%;
+  top: 3%;
+}
+
+/* The trolley hugs the panel's right edge, so the tag ends where the trolley ends. */
 .sl-bank-tag {
-  left: -6%;
+  right: 0;
   bottom: -1.1em;
   font-size: calc(var(--cin-u, 16px) * 0.62);
+}
+
+/* On the painted aisle the tag sits on the trolley's lower body, inside the panel. */
+.sl-painted .sl-bank-tag {
+  right: -4%;
+  bottom: 4%;
 }
 
 /* Master Hora's name tag at the cockpit door of the route that delivers, above the note. */
@@ -330,12 +441,18 @@
   font-size: calc(var(--cin-u, 16px) * 6);
 }
 
+/* The painted napkin has a soft margin: the big gm stays on its paper. */
+.sl-result-napkin.sl-napkin-art .sl-napkin-text {
+  font-size: calc(var(--cin-u, 16px) * 5.2);
+}
+
 .sl-result-check {
   position: absolute;
   right: 8%;
   bottom: 10%;
   font: 700 calc(var(--cin-u, 16px) * 6) / 1 var(--ui-font, system-ui, sans-serif);
   color: #f7931a;
+  --mk-ink: #f7931a;
   -webkit-text-stroke: 3px #141414;
 }
 
@@ -348,3 +465,5 @@
     animation: none;
   }
 }
+
+.sl-keyring img, .sl-pad img { object-fit: contain; }

@@ -12,6 +12,8 @@ export interface SimplifyOptions {
   ratio: number;
   /** Largest deviation allowed, as a share of the extent of the mesh. */
   error: number;
+  /** Allow collapses across attribute seams when the object covers few pixels. */
+  permissive?: boolean;
 }
 
 /** Positions of a geometry as plain floats, whatever its attribute is stored as. */
@@ -55,6 +57,7 @@ export async function simplifyGeometry(
     3,
     target,
     options.error,
+    options.permissive ? ['Permissive'] : undefined,
   );
   if (reduced.length < 3 || reduced.length > indices.length * 0.75) return null;
   const out = new BufferGeometry();

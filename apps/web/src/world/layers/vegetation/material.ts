@@ -132,13 +132,15 @@ vec4 secWorld = modelMatrix * mvPosition;
   vec3 secOrigin = modelMatrix[3].xyz;
 #endif
 {
-  float secPhase = secOrigin.x * 0.31 + secOrigin.z * 0.23;
-  float secGust = 0.55 + 0.3 * sin(uSecTime * 1.1 + secPhase)
-    + 0.15 * sin(uSecTime * 2.3 + secPhase * 1.7);
+  // Neighbouring crowns catch the same gust as it travels downwind.
+  float secFront = dot(secOrigin.xz, uSecWind.xy) * 0.12
+    - uSecTime * (0.35 + 0.6 * uSecWind.w);
+  float secGust = 0.55 + 0.34 * sin(secFront)
+    + 0.11 * sin(uSecTime * 2.3 + dot(secOrigin.xz, vec2(0.31, 0.23)));
   secWorld.xz += uSecWind.xy * (aWind.x * secGust * uSecWind.w);
   float secT = uSecTime * 4.2 + secWorld.x * 1.9 + secWorld.z * 1.3 + secWorld.y * 0.7;
   secWorld.xyz += vec3(sin(secT), 0.6 * sin(secT * 1.31 + 1.0), cos(secT * 0.83))
-    * (aWind.y * uSecWind.w);
+    * (aWind.y * uSecWind.w * (0.6 + secGust));
 }
 mvPosition = viewMatrix * secWorld;
 gl_Position = projectionMatrix * mvPosition;

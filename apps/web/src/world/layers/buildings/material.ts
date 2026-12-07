@@ -6,9 +6,7 @@
  */
 import {
   Color,
-  MeshDepthMaterial,
   MeshStandardMaterial,
-  RGBADepthPacking,
   ShaderChunk,
   Vector2,
   Vector3,
@@ -30,6 +28,8 @@ import { Surface } from './style';
 export interface BuildingUniforms {
   /** Share of windows that are lit, 0..1. */
   uLit: IUniform<number>;
+  /** Position of the authored apartment entrance in this bake. */
+  uFlatEntrance: IUniform<Vector3>;
   /** Sky colour mirrored in window glass when there is no environment map, linear. */
   uSky: IUniform<Color>;
   /** Direction to the sun in world space; a zero y disables painted shadows. */
@@ -89,6 +89,7 @@ uniform sampler2D uRoofBMap;
 uniform sampler2D uRoofBNormal;
 uniform vec4 uScale;
 uniform float uLit;
+uniform vec3 uFlatEntrance;
 uniform vec3 uSky;
 uniform vec3 uSunDir;
 uniform vec2 uFade;
@@ -174,8 +175,9 @@ void secRoof(int surface) {
     vec2 slab = abs(fract(vSecUv / 0.3) - 0.5);
     float px = max(fwidth(vSecUv.x), fwidth(vSecUv.y)) / 0.3;
     float joint = smoothstep(0.5 - px - 0.03, 0.5, max(slab.x, slab.y));
-    col *= 1.0 - 0.35 * tiled * joint * (1.0 - smoothstep(0.3, 1.0, px));
-    col *= 1.0 + 0.16 * tiled * (secHash12(floor(vSecUv / 0.3)) - 0.5);
+    float tileDetail = tiled * (1.0 - smoothstep(0.3, 1.0, px));
+    col *= 1.0 - 0.35 * tileDetail * joint;
+    col *= 1.0 + 0.16 * tileDetail * (secHash12(floor(vSecUv / 0.3)) - 0.5);
     secAlbedo = col;
     secRough = 0.92;
     #ifdef SEC_FACADE_LITE
@@ -411,7 +413,7 @@ export function applyBuildingTextures(
 /**
  * Create the shared building material and the uniforms to animate it. lite (the low tier)
  * compiles the cheap facade: one texture read per wall or roof pixel, flat weathering, no
- * normal maps, no rooms behind the glass, the sky colour instead of the environment mirror.
+ * normal maps, projected room backs and sky colour in the glass.
  * About a third of the full shader's cost per pixel on an integrated GPU.
  */
 export function createBuildingMaterial(
@@ -423,6 +425,7 @@ export function createBuildingMaterial(
 } {
   const uniforms: BuildingUniforms = {
     uLit: { value: 0 },
+    uFlatEntrance: { value: new Vector3(0, -1e5, 0) },
     uSky: { value: new Color(0.5, 0.65, 0.8) },
     uSunDir: { value: new Vector3(0, 1, 0) },
     uScale: { value: new Vector4(1, 1, 1, 1) },
@@ -543,29 +546,4 @@ export function createBuildingFadeMaterials(base: MeshStandardMaterial): {
       leaveFade.value.x = progress;
     },
   };
-}
-
-/**
- * Depth material for the shadow pass: railings and glass balustrades cast no shadow, they
- * would otherwise shade like solid panels.
- */
-export function createBuildingDepthMaterial(): MeshDepthMaterial {
-  const material = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
-  material.name = 'buildings-depth';
-  return extendMaterial(material, {
-    key: 'sec-buildings-depth-1',
-    edit(shader) {
-      shader.vertexShader = insertAfter(shader.vertexShader, 'common', 'attribute vec4 aStyle;');
-      shader.vertexShader = insertAfter(
-        shader.vertexShader,
-        'project_vertex',
-        /* glsl */ `
-float secSurface = mod(aStyle.x + 0.5, 16.0);
-if (secSurface > ${Surface.Rail - 0.5} && secSurface < ${Surface.GlassRail + 0.5}) {
-  gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-}
-`,
-      );
-    },
-  });
 }

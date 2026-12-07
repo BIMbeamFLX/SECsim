@@ -4,7 +4,7 @@
  */
 import {
   BufferGeometry,
-  Float32BufferAttribute,
+  BufferAttribute,
   LinearFilter,
   LinearMipmapLinearFilter,
   SRGBColorSpace,
@@ -141,9 +141,9 @@ export function prepareFoliageGeometry(
   if (!source.getAttribute('normal')) source.computeVertexNormals();
   const normal = source.getAttribute('normal');
   const positions = new Float32Array(count * 3);
-  const normals = new Float32Array(count * 3);
+  const normals = new Int16Array(count * 3);
   const uvs = new Float32Array(count * 2);
-  const colours = new Float32Array(count * 3);
+  const colours = new Uint8Array(count * 3);
   const winds = new Float32Array(count * 2);
   const reach = Math.max(info.radius, 0.05);
   for (let i = 0; i < count; i += 1) {
@@ -170,21 +170,23 @@ export function prepareFoliageGeometry(
     ny += (dy * inv * 0.6 + 0.4 - ny) * bend;
     nz += (z * inv - nz) * bend;
     const length = Math.hypot(nx, ny, nz) || 1;
-    normals.set([nx / length, ny / length, nz / length], i * 3);
+    normals[i * 3] = Math.round(nx / length * 32767);
+    normals[i * 3 + 1] = Math.round(ny / length * 32767);
+    normals[i * 3 + 2] = Math.round(nz / length * 32767);
     const shade = 0.62 + 0.38 * smoothstep(0.05, 0.75, fromCentre / reach);
-    colours.set([shade, shade, shade], i * 3);
+    colours.fill(Math.round(shade * 255), i * 3, i * 3 + 3);
     const rel = Math.min(Math.max(y / info.height, 0), 1.3);
     winds.set(
       [info.wind.sway * rel ** 1.6, info.wind.flutter * smoothstep(0.15, 1, r / reach) ** 1.4],
       i * 2,
     );
   }
-  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3));
-  geometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
-  geometry.setAttribute('color', new Float32BufferAttribute(colours, 3));
-  geometry.setAttribute('aWind', new Float32BufferAttribute(winds, 2));
-  if (source.index) geometry.setIndex(Array.from(source.index.array));
+  geometry.setAttribute('position', new BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new BufferAttribute(normals, 3, true));
+  geometry.setAttribute('uv', new BufferAttribute(uvs, 2));
+  geometry.setAttribute('color', new BufferAttribute(colours, 3, true));
+  geometry.setAttribute('aWind', new BufferAttribute(winds, 2));
+  if (source.index) geometry.setIndex(source.index.clone());
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
   return geometry;

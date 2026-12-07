@@ -1,7 +1,7 @@
-import { Bone, BoxGeometry, Group, Mesh, MeshBasicMaterial, Vector3 } from 'three';
+import { Bone, BoxGeometry, Group, Mesh, MeshBasicMaterial, SphereGeometry, Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { createCharacterAvatar } from '../src/player/avatar';
-import { culledContent } from '../src/render/distanceCull';
+import { culledContent, cullLod } from '../src/render/distanceCull';
 import { findJoints, type JointKey } from '../src/player/avatar/joints';
 import { type FootSample, groundSpeed } from '../src/player/avatar/locomotion';
 import { applyDepthFix, type CharacterModel } from '../src/player/avatar/model';
@@ -56,6 +56,29 @@ function stubModel(): CharacterModel & { disposed: number } {
 }
 
 describe('createCharacterAvatar', () => {
+  it('uses fewer indices for a tiny actor and restores the close-up geometry', async () => {
+    const model = stubModel();
+    const full = new SphereGeometry(1, 100, 60);
+    const mesh = new Mesh(full, new MeshBasicMaterial());
+    model.object.add(mesh);
+    const avatar = createCharacterAvatar({ name: 'stub', url: '', load: async () => model });
+    const select = cullLod(avatar.object)!.onScreenSize!;
+    await avatar.ready;
+    select(30, 50);
+    await vi.waitFor(() => expect(mesh.geometry).not.toBe(full));
+    const middle = mesh.geometry;
+    select(8, 200);
+    await vi.waitFor(() => expect(mesh.geometry.index!.count).toBeLessThan(middle.index!.count));
+    expect(mesh.geometry.attributes.uv).toBe(full.attributes.uv);
+    select(30, 50);
+    expect(mesh.geometry).toBe(middle);
+    select(400, 2);
+    expect(mesh.geometry).toBe(full);
+    avatar.dispose();
+    mesh.material.dispose();
+    full.dispose();
+  });
+
   it('shows the placeholder, then the model, and keeps a stance set before loading', async () => {
     const model = stubModel();
     const load = vi.fn(async () => model);

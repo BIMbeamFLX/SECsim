@@ -75,7 +75,7 @@ export function pillarFade(distance: number, hideM: number, showM: number): numb
 /**
  * Strength of a pillar, 0..1, for the camera's horizontal distance to its axis: gone up close
  * (pillarFade), full in the middle range, faded out far away so a distant place does not draw
- * a line across the view (a far place is still named by its plate).
+ * a line across the view.
  */
 export function pillarStrength(
   distance: number,
@@ -299,6 +299,7 @@ export function createMarkersLayer(): Layer {
   const labelGroup = new Group();
   const labels: Sprite[] = [];
   const aspects: number[] = [];
+  const labelReach: number[] = [];
   const labelNrs: number[] = [];
   const axes: { x: number; z: number }[] = [];
   const fades: number[] = [];
@@ -317,9 +318,14 @@ export function createMarkersLayer(): Layer {
 
       const placeGround = markerGround(ctx.grid, ctx.data.buildings, ctx.data.features.trees);
       const bases: { x: number; y: number; z: number }[] = [];
+      const ringCentres: { x: number; z: number }[] = [];
+      const flatDoor = ctx.scene.getObjectByName('flat-door');
       locations.forEach((location) => {
         // The OSM point may lie inside the building it names or in the water: stand in front.
-        const axis = placeMarker(location, placeGround);
+        // The apartment has a modelled entrance. Its old ground circle enclosed the taxi rank.
+        const entrance = location.nr === 3 ? flatDoor : undefined;
+        const axis = entrance?.position ?? placeMarker(location, placeGround);
+        if (!entrance) ringCentres.push(axis);
         const ground = ctx.heightAt(axis.x, axis.z);
         bases.push({ x: axis.x, y: ground, z: axis.z });
         axes.push(axis);
@@ -335,6 +341,7 @@ export function createMarkersLayer(): Layer {
         sprite.renderOrder = 10;
         labels.push(sprite);
         aspects.push(aspect);
+        labelReach.push(1);
         labelNrs.push(location.nr);
         labelGroup.add(sprite);
       });
@@ -344,6 +351,7 @@ export function createMarkersLayer(): Layer {
         heightM: cfg.pillarHeightM,
         radiusM: cfg.pillarRadiusM,
         minPx: cfg.pillarMinPx,
+        opacity: 0.65,
         shortenM: [cfg.pillarFarM * 0.5, cfg.pillarGoneM],
       });
       pillars.name = 'marker-pillars';
@@ -352,7 +360,7 @@ export function createMarkersLayer(): Layer {
       group.add(pillars);
 
       ring = new Mesh(
-        buildRingGeometry(axes, ctx.heightAt, cfg.ringRadiusM, cfg.ringWidthM, cfg.ringLiftM),
+        buildRingGeometry(ringCentres, ctx.heightAt, cfg.ringRadiusM, cfg.ringWidthM, cfg.ringLiftM),
         new MeshBasicMaterial({
           color: new Color(MARKER_COLOUR),
           vertexColors: true,
@@ -391,13 +399,14 @@ export function createMarkersLayer(): Layer {
       labelGroup.visible = !ctx.labelsHidden;
       if (!labelGroup.visible) return;
       camera.updateMatrixWorld();
-      labels.forEach((sprite, i) => {
-        const size = LABEL_SCREEN_HEIGHT * labelScale(camera.position.distanceTo(sprite.position));
+      const rects = labels.map((sprite, i) => {
+        const distance = camera.position.distanceTo(sprite.position);
+        labelReach[i] = 1 - pillarFade(distance, LABEL_NEAR_M, CONFIG.markers.pillarGoneM);
+        if (labelReach[i] === 0 || suppressed.includes(labelNrs[i])) return null;
+        const size = LABEL_SCREEN_HEIGHT * labelScale(distance);
         sprite.scale.set(size * aspects[i], size, 1);
+        return labelRect(sprite, camera, view);
       });
-      const rects = labels.map((sprite, i) =>
-        suppressed.includes(labelNrs[i]) ? null : labelRect(sprite, camera, view),
-      );
       // Line of sight: a few plates per frame, in turn; a plate behind a wall fades out whole
       // and gives its place on screen to the ones in view.
       const turn = pickSightTests(rects.map(labelOnScreen), sightCursor);
@@ -407,7 +416,7 @@ export function createMarkersLayer(): Layer {
         blocked[i] = ctx.physics.sightBlocked(camera.position, labels[i].position, SIGHT_MARGIN_M);
       }
       labels.forEach((sprite, i) => {
-        sprite.material.opacity = stepSight(sights[i], blocked[i], dt);
+        sprite.material.opacity = labelReach[i] * stepSight(sights[i], blocked[i], dt);
       });
       const shown = declutterLabels(
         rects.map((rect, i) => (sights[i].shown || sights[i].opacity > 0 ? rect : null)),
@@ -426,6 +435,7 @@ export function createMarkersLayer(): Layer {
       }
       labels.length = 0;
       aspects.length = 0;
+      labelReach.length = 0;
       labelNrs.length = 0;
       axes.length = 0;
       fades.length = 0;

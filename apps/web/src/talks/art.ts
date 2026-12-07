@@ -1,9 +1,93 @@
 /**
  * Slide art: small inline SVGs in a clean pitch-deck style (black line, grey fill, one orange
  * accent). Not comic: the comic look belongs to the intro office only (CLAUDE.md, 2026-11-26).
- * Static strings, no images.
+ * The pitch's ten pictures (batch 2) and the W2 talk's ten (batch 3) replace their SVG once
+ * loaded; the SVG stays the fallback. Pictures carry no words: SLIDE_ART sets them in HTML.
  */
+import type { Art2dKey } from '../art2d';
 import type { ArtId } from './mapsky.data';
+
+/** A word the game sets over a slide picture: centre (or left edge) at x, y in % of it. */
+export interface SlideLabel {
+  readonly text: string;
+  readonly x: number;
+  readonly y: number;
+  /** ink on light ground, light on the black crash screen. */
+  readonly tone: 'ink' | 'light';
+  /** start: the label begins at x instead of being centred on it. */
+  readonly align?: 'start';
+  /** big: a sign in a pin or on a tile; small: a long caption line. */
+  readonly size?: 'big' | 'small';
+}
+
+/** A painted slide picture (4:3, 512x384) and the words that used to be in its SVG. */
+export interface SlidePicture {
+  readonly key: Art2dKey;
+  readonly labels: readonly SlideLabel[];
+}
+
+/**
+ * The painted pictures of Mapsky's W1 pitch. server and mesh also show in the W2 talk. Label
+ * points are measured on the 512x384 pictures: the orange app tile, the TAM and SAM rings, the
+ * hole of the revenue pin, the dot at the origin, the empty band under the card and the chart.
+ */
+export const SLIDE_ART: Readonly<Partial<Record<ArtId, SlidePicture>>> = {
+  title: { key: 'talks-w1-title', labels: [] },
+  apps: {
+    key: 'talks-w1-apps',
+    labels: [{ text: '+1', x: 49.8, y: 36.2, tone: 'ink', size: 'big' }],
+  },
+  server: { key: 'talks-w1-server', labels: [] },
+  tam: {
+    key: 'talks-w1-tam',
+    labels: [
+      { text: 'TAM', x: 50, y: 13, tone: 'ink' },
+      { text: 'SAM', x: 50, y: 22.4, tone: 'ink' },
+    ],
+  },
+  data: { key: 'talks-w1-data', labels: [] },
+  revenue: {
+    key: 'talks-w1-revenue',
+    labels: [{ text: '€', x: 65.2, y: 37.2, tone: 'ink', size: 'big' }],
+  },
+  pay: { key: 'talks-w1-pay', labels: [{ text: 'ALL OF IT', x: 50, y: 86, tone: 'ink' }] },
+  ask: {
+    key: 'talks-w1-ask',
+    labels: [{ text: '50 % server · 30 % backup · 20 % fan', x: 50, y: 83, tone: 'ink', size: 'small' }],
+  },
+  crash: {
+    key: 'talks-w1-crash',
+    labels: [{ text: '0, 0', x: 52.5, y: 46, tone: 'light', align: 'start' }],
+  },
+  mesh: { key: 'talks-w1-mesh', labels: [] },
+  // "X Marks the Money" (W2). Points measured on the 512x384 pictures: the fake town dot, the
+  // free band under the ruler, the screen under the stuck bar, under the first and last block.
+  tablet: { key: 'talks-w2-tablet', labels: [] },
+  cantino: { key: 'talks-w2-cantino', labels: [] },
+  agloe: {
+    key: 'talks-w2-agloe',
+    labels: [{ text: 'AGLOE', x: 52.5, y: 33, tone: 'ink', align: 'start' }],
+  },
+  datum: {
+    key: 'talks-w2-datum',
+    labels: [{ text: '32.649218', x: 50, y: 72, tone: 'ink', size: 'big' }],
+  },
+  tiles: { key: 'talks-w2-tiles', labels: [] },
+  gateway: {
+    key: 'talks-w2-gateway',
+    labels: [{ text: '502', x: 50, y: 52, tone: 'ink', size: 'big' }],
+  },
+  osm: { key: 'talks-w2-osm', labels: [] },
+  timechain: {
+    key: 'talks-w2-timechain',
+    labels: [
+      { text: '0', x: 10, y: 50, tone: 'ink' },
+      { text: 'now', x: 88.5, y: 50, tone: 'ink' },
+    ],
+  },
+  nostr: { key: 'talks-w2-nostr', labels: [] },
+  summary: { key: 'talks-w2-summary', labels: [] },
+};
 
 const O = '#f7931a';
 const K = '#15171c';

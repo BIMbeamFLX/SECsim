@@ -763,5 +763,141 @@
     "license": "CC0-1.0",
     "bytes": 173960,
     "sha256": "017de1409fc3689c6763907c55329dde501c626f36b2ccb2eaf8c1f11debe141"
+  },
+  {
+    "asset": "jin",
+    "path": "apps/web/public/assets/models/roster/jin.glb",
+    "source": "roster",
+    "origin": "Street of SEC crew avatar, naped_snow/local-models/game-models.json entry jin; optional local asset, casting register docs/STORY-BIBLE.md section 4.0.",
+    "license": "Street of SEC crew avatar; no general redistribution license recorded",
+    "sha256": "a7cceaa1f16746292767285acf6da0dec0248229fe7b913ac7d9f7896ce3e027",
+    "bytes": 731808
+  },
+  {
+    "asset": "farmer",
+    "path": "apps/web/public/assets/models/roster/farmer.glb",
+    "source": "roster",
+    "origin": "Street of SEC crew avatar, naped_snow/local-models/game-models.json entry farmer; optional local asset, casting register docs/STORY-BIBLE.md section 4.0.",
+    "license": "Street of SEC crew avatar; no general redistribution license recorded",
+    "sha256": "0a99f6dc9daa535cbbe3f5f16f67bc86429fb99a6bbe39f51827514ae1e15c49",
+    "bytes": 959528
+  },
+  {
+    "asset": "handpacker",
+    "path": "apps/web/public/assets/models/roster/handpacker.glb",
+    "source": "roster",
+    "origin": "Street of SEC crew avatar, naped_snow/local-models/game-models.json entry handpacker; optional local asset, casting register docs/STORY-BIBLE.md section 4.0.",
+    "license": "Street of SEC crew avatar; no general redistribution license recorded",
+    "sha256": "84d081d71b250a95968776603c9f347efdb1df0cd9f9c65942dd74ba3bcdd933",
+    "bytes": 1085168
+  },
+  {
+    "asset": "secrab",
+    "path": "apps/web/public/assets/models/roster/secrab.glb",
+    "source": "roster",
+    "origin": "Street of SEC crew avatar, naped_snow/local-models/game-models.json entry secrab; optional local asset, casting register docs/STORY-BIBLE.md section 4.0.",
+    "license": "Street of SEC crew avatar; no general redistribution license recorded",
+    "sha256": "a96b644de269a54d717cffd03e3680ec9cdf026348bbfd55d3d2fd77cb270ec7",
+    "bytes": 1047840,
+    "body": true
+  },
+  {
+    "asset": "saltmonster",
+    "path": "apps/web/public/assets/models/roster/saltmonster.glb",
+    "source": "roster",
+    "origin": "Street of SEC crew avatar, naped_snow/local-models/game-models.json entry saltmonster; optional local asset, casting register docs/STORY-BIBLE.md section 4.0.",
+    "license": "Street of SEC crew avatar; no general redistribution license recorded",
+    "sha256": "79e569bb65edaf8f21ad08b47ce747f960e823e9c4cb06521c8604a459288cfb",
+    "bytes": 1472284
+  },
+  {
+    "asset": "honeybadger",
+    "path": "apps/web/public/assets/models/roster/honeybadger.glb",
+    "source": "roster",
+    "origin": "Street of SEC crew avatar, naped_snow/local-models/game-models.json entry honeybadger; optional local asset, casting register docs/STORY-BIBLE.md section 4.0.",
+    "license": "Street of SEC crew avatar; no general redistribution license recorded",
+    "sha256": "ee1b86ae1477e8636c8aaf824e7cb314c87ae74ffb5e196743efc1fcd2828338",
+    "bytes": 841628
+  },
+  {
+    "asset": "story_avo",
+    "path": "apps/web/public/assets/models/story/avo.glb",
+    "source": "meshy",
+    "origin": "tools/assets/story_meshy.py from Meshy (mesh 01a230b2-a018-73c0-9192-410710af7803, rig 01a230b3-d101-7413-8438-b266817d8ea2)",
+    "license": "own asset of the project owner (Meshy output, paid plan)",
+    "bytes": 707624,
+    "sha256": "2abaf6af9b021c1b29a0ae0da13c6c8c7d457f2dc4d50fea1a7fa9d00d4d9059"
+  },
+  {
+    "asset": "story_bowline",
+    "path": "apps/web/public/assets/models/story/bowline.glb",
+    "source": "meshy",
+    "origin": "tools/assets/story_meshy.py from Meshy (mesh 01a230b2-acf5-77bd-9e3c-8c2d2858281f, rig 01a230b3-e634-7318-81c3-07bc6ab7bac7)",
+    "license": "own asset of the project owner (Meshy output, paid plan)",
+    "bytes": 915088,
+    "sha256": "bb26362b102ea9ac9ba27cc54882356eae256312f2cb80f31a35945366b92ef4"
+  },
+  {
+    "asset": "story_graca",
+    "path": "apps/web/public/assets/models/story/graca.glb",
+    "source": "meshy",
+    "origin": "tools/assets/story_meshy.py from Meshy (mesh 01a230b2-b6ac-7051-abc7-5df7d31d6e52, rig 01a230b4-c48e-72b2-9f9a-8dbfaf7e8e1d)",
+    "license": "own asset of the project owner (Meshy output, paid plan)",
+    "bytes": 690932,
+    "sha256": "c88fb1750f2028ac97cf9ff38cd7d430aafff5e7027201b2e24dcf3caa4bad92"
+  },
+  {
+    "asset": "story_mapsky",
+    "path": "apps/web/public/assets/models/story/mapsky.glb",
+    "source": "meshy",
+    "origin": "tools/assets/story_meshy.py from Meshy (mesh 01a230b2-bff5-74b5-9532-bc9c2ff2e2b6, rig 01a230b3-fdc1-70e7-8913-f520474a1dc9)",
+    "license": "own asset of the project owner (Meshy output, paid plan)",
+    "bytes": 705576,
+    "sha256": "f42c93d2d9c85fce080b8dda1f0fc508b811545f9a7ea3da001f7fa05c871c08"
+  },
+  {
+    "asset": "story_maxi",
+    "path": "apps/web/public/assets/models/story/maxi.glb",
+    "source": "meshy",
+    "origin": "tools/assets/story_meshy.py from Meshy (mesh 01a230b2-c9f8-7666-bb31-a3b16c0e0d04, rig 01a230b4-13af-77b4-9d7e-1104211ad7d1)",
+    "license": "own asset of the project owner (Meshy output, paid plan)",
+    "bytes": 749504,
+    "sha256": "74638109bcf38ea6a3a44a66761610b394e4f4c74850e14c0cd99b09735f9a92"
+  },
+  {
+    "asset": "story_rudi",
+    "path": "apps/web/public/assets/models/story/rudi.glb",
+    "source": "meshy",
+    "origin": "tools/assets/story_meshy.py from Meshy (mesh 01a230b2-d55a-757e-aa07-4eeaa05ddd0d, rig 01a230b4-2f34-767f-b000-0e5f3f103612)",
+    "license": "own asset of the project owner (Meshy output, paid plan)",
+    "bytes": 831492,
+    "sha256": "cc1f6756ec103896db369099ddda47ad9fb78c1b521ffa034df8701c75c6dc20"
+  },
+  {
+    "asset": "story_senhor-to",
+    "path": "apps/web/public/assets/models/story/senhor-to.glb",
+    "source": "meshy",
+    "origin": "tools/assets/story_meshy.py from Meshy (mesh 01a230b2-e04a-732a-9c74-0827066b9bab, rig 01a230b4-4794-7640-8583-f86256d85f9e)",
+    "license": "own asset of the project owner (Meshy output, paid plan)",
+    "bytes": 656876,
+    "sha256": "4d5b62a166ad9628721c982247f7f46cc06ddc2779798de54de0f4eb76062f96"
+  },
+  {
+    "asset": "story_sicher",
+    "path": "apps/web/public/assets/models/story/sicher.glb",
+    "source": "meshy",
+    "origin": "tools/assets/story_meshy.py from Meshy (mesh 01a230b2-e8e8-7533-aa3e-bc7b3ec97e92, rig 01a230b4-5f69-753f-a9e8-ed850e0dc599)",
+    "license": "own asset of the project owner (Meshy output, paid plan)",
+    "bytes": 591800,
+    "sha256": "3ea925c793f1bc630bfc78201cfd2f0729c067d5d8519d65f1b8297e78148d38"
+  },
+  {
+    "asset": "story_racoodni",
+    "path": "apps/web/public/assets/models/story/racoodni.glb",
+    "source": "meshy",
+    "origin": "tools/assets/story_meshy.py from Meshy (mesh 01a230b2-f8ef-72a9-a63b-a31b0c4cd5c7)",
+    "license": "own asset of the project owner (Meshy output, paid plan)",
+    "bytes": 1191344,
+    "sha256": "1dee67732f2a1d47150fc033005320718790d0ac55b3d5b28d0730408e5f458e"
   }
 ]

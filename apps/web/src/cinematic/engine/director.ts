@@ -17,7 +17,9 @@ import {
 } from 'three';
 import { MUSIC_FADES } from '../../audio/theme.data';
 import type { ThemePlayer } from '../../audio/theme';
-import type { Quality } from '../../config';
+import { CONFIG, type Quality } from '../../config';
+import { pixelRatioFor } from '../../render/autoQuality';
+import { gpuInfo } from '../../render/gpu';
 import { closeHowtoCard, howtoNeeded, howtoOpen, openHowtoCard } from '../../ui/howto';
 import { createRng } from '../../util/random';
 import { introHowtoDue } from './howto-gate';
@@ -289,6 +291,7 @@ export function createIntro(options: IntroOptions): Intro {
   /** Why the playhead is about to leave a play shot (set before a jump, read in onShot). */
   let leaving: EndReason | 'seek' | null = null;
   let renderer: WebGLRenderer | null = null;
+  let studioPixelBudget: number | null = null;
   let grade: StudioGrade | null = null;
   let comic: ComicPass | null = null;
   let ambience: Ambience | null = null;
@@ -298,6 +301,7 @@ export function createIntro(options: IntroOptions): Intro {
   let riderStaged = false;
   let spaceHeldS: number | null = null;
   let seeked = false;
+  let instructionFrameAt: number | null = null;
   let muted = options.muted ?? false;
   let lastFilter = '';
   let saturationNow = 1;
@@ -445,6 +449,7 @@ export function createIntro(options: IntroOptions): Intro {
     entry.status = 'loading';
     entry.root.visible = false;
     const fallback = (): void => {
+      if (sets.get(entry.id) !== entry) return;
       try {
         entry.scene.dispose();
       } catch {
@@ -459,7 +464,7 @@ export function createIntro(options: IntroOptions): Intro {
     };
     entry.scene
       .init(ctx)
-      .then(() => warmUp(entry, ctx.renderer))
+      .then(() => sets.get(entry.id) === entry ? warmUp(entry, ctx.renderer) : undefined)
       .then(() => {
         entry.status = 'ready';
       })
@@ -545,11 +550,12 @@ export function createIntro(options: IntroOptions): Intro {
   }
 
   function resize(): void {
+    instructionFrameAt = null;
     if (!renderer) return;
     const width = window.innerWidth;
     const height = window.innerHeight;
     const ratioMax = options.quality === 'low' ? 1 : 1.5;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ratioMax));
+    renderer.setPixelRatio(pixelRatioFor(window.devicePixelRatio, ratioMax, width, height, studioPixelBudget));
     renderer.setSize(width, height, false);
     overlay?.root.style.setProperty('--cin-frame', `${Math.max(2, Math.round(height / 360))}px`);
   }
@@ -1280,7 +1286,7 @@ export function createIntro(options: IntroOptions): Intro {
    * Draw the opening view of a world shot behind the studio canvas (ShotSpec.prewarm): the
    * world set poses itself for that shot, so its programs and uploads are done before the cut.
    */
-  function prewarmWorld(shot: TimedShot): void {
+  function prewarmWorld(shot: TimedShot, localS: number, dt: number): void {
     const target = shot.prewarm ? shotById(timeline, shot.prewarm) : undefined;
     const world = target ? sets.get(target.scene) : undefined;
     if (!host || !target || !world || world.stage !== 'world' || world.status !== 'ready') return;
@@ -1290,7 +1296,10 @@ export function createIntro(options: IntroOptions): Intro {
     } catch {
       return;
     }
-    control.render = true;
+    // The studio canvas covers this fixed view. Keep the camera there for streaming;
+    // only upload and draw on the same cadence used by the other warm-up views.
+    control.render = seeked || localS <= dt ||
+      Math.floor(localS / WARM_INTERVAL_S) !== Math.floor((localS - dt) / WARM_INTERVAL_S);
     control.camera = cameraFor(world, target, 0);
   }
 
@@ -1365,7 +1374,7 @@ export function createIntro(options: IntroOptions): Intro {
             solved = runGame(entry, shot, localS, [], playHold, true);
           }
           presented = { shot, studio: true, comic: comicShot };
-          if (shot.prewarm) prewarmWorld(shot);
+          if (shot.prewarm) prewarmWorld(shot, localS, dt);
         }
         comicPage = comicShot;
       } else {
@@ -1460,7 +1469,13 @@ export function createIntro(options: IntroOptions): Intro {
       }
     }
     if (host && stageRiderS !== null && core.timeS >= stageRiderS) stageRider();
-    present(howtoOpen() ? 0 : dt);
+    // The how-to owns its animated example. Keep the ready scene behind it on the canvas.
+    const instructions = howtoOpen();
+    if (!instructions || seeked || instructionFrameAt !== core.timeS) {
+      present(instructions ? 0 : dt);
+      instructionFrameAt = instructions && core.phase === 'playing' &&
+        sets.get(core.shot.scene)?.status === 'ready' ? core.timeS : null;
+    }
     stepScore(dt);
     ambience?.update(dt);
     requestAnimationFrame(frame);
@@ -1642,6 +1657,8 @@ export function createIntro(options: IntroOptions): Intro {
         preserveDrawingBuffer: comicOn,
       });
       renderer.outputColorSpace = SRGBColorSpace;
+      const { gpu } = gpuInfo(renderer.getContext());
+      studioPixelBudget = gpu === 'integrated' || gpu === 'software' ? CONFIG.render.integratedMaxPixels : null;
       renderer.toneMapping = ACESFilmicToneMapping;
       renderer.autoClear = true;
       resize();
@@ -1683,6 +1700,7 @@ export function createIntro(options: IntroOptions): Intro {
     window.addEventListener('keyup', onKeyUp, true);
     window.addEventListener('pointerdown', onPointer, true);
     window.addEventListener('resize', resize);
+    overlay.canvas.addEventListener('webglcontextrestored', resize);
     window.addEventListener('blur', releaseSpace);
     document.addEventListener('visibilitychange', onVisibility);
     running = true;
@@ -1697,6 +1715,7 @@ export function createIntro(options: IntroOptions): Intro {
     window.removeEventListener('keyup', onKeyUp, true);
     window.removeEventListener('pointerdown', onPointer, true);
     window.removeEventListener('resize', resize);
+    overlay?.canvas.removeEventListener('webglcontextrestored', resize);
     window.removeEventListener('blur', releaseSpace);
     document.removeEventListener('visibilitychange', onVisibility);
     disposeSets();

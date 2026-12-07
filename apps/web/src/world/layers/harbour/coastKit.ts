@@ -2,13 +2,13 @@
  * Draws the harbour and coast kit (kit.ts, placement in coast.ts): armour pieces from the rock
  * and tetrapod models in place of the stand-ins, quay props, pier-head lights, buoys riding the
  * swell, gulls, and the motor cruisers as one more BoatFleet. Each set is a pooled
- * InstancedMesh per level of detail, refilled every frame with the items in view.
+ * InstancedMesh per level of detail. Each slot retains its last submitted item and transform.
  */
 import {
   Color,
   DynamicDrawUsage,
   Euler,
-  type Frustum,
+  Frustum,
   Group,
   type IUniform,
   InstancedMesh,
@@ -174,11 +174,15 @@ interface PoolItem {
 }
 
 /** Items of one or more kit sets, one InstancedMesh per set and level, nearest first. */
-class Pool {
+export class CoastKitPool {
   readonly object = new Group();
   triangles = 0;
-  private readonly meshes: InstancedMesh[][] = [];
-  private readonly used: number[][] = [];
+  private readonly buckets: {
+    mesh: InstancedMesh;
+    items: Int32Array;
+    revisions: Uint32Array;
+    used: number;
+  }[][] = [];
   private readonly matrices: Float32Array;
   private readonly colours: Float32Array | null;
   private readonly sets: Uint8Array;
@@ -187,6 +191,10 @@ class Pool {
   private readonly levels: Int8Array;
   private readonly order: Uint32Array;
   private readonly sphere = new Sphere();
+  private readonly revisions: Uint32Array;
+  private readonly lastCamera = new Vector3();
+  private readonly lastFrustum = new Frustum();
+  private changed = true;
 
   constructor(
     name: string,
@@ -205,6 +213,7 @@ class Pool {
     this.distances = new Float32Array(count);
     this.levels = new Int8Array(count);
     this.order = new Uint32Array(count);
+    this.revisions = new Uint32Array(count);
     const perSet = assets.map(() => 0);
     items.forEach((item, i) => {
       item.matrix.toArray(this.matrices, i * 16);
@@ -215,8 +224,7 @@ class Pool {
     });
     const white = new Color(1, 1, 1);
     assets.forEach((asset, set) => {
-      const row: InstancedMesh[] = [];
-      limits.maxM.forEach((_, level) => {
+      const row = limits.maxM.map((_, level) => {
         const parts = asset.lods[Math.min(level, asset.lods.length - 1)];
         const capacity = Math.max(1, Math.min(perSet[set], limits.maxCount[level]));
         const mesh = new InstancedMesh(parts[0].geometry, parts[0].material, capacity);
@@ -232,10 +240,14 @@ class Pool {
         mesh.count = 0;
         mesh.visible = false;
         this.object.add(mesh);
-        row.push(mesh);
+        return {
+          mesh,
+          items: new Int32Array(capacity).fill(-1),
+          revisions: new Uint32Array(capacity),
+          used: 0,
+        };
       });
-      this.meshes.push(row);
-      this.used.push(limits.maxM.map(() => 0));
+      this.buckets.push(row);
     });
   }
 
@@ -247,10 +259,22 @@ class Pool {
   /** Replace the matrix of item i (floating items). */
   setMatrix(i: number, matrix: Matrix4): void {
     matrix.toArray(this.matrices, i * 16);
+    this.revisions[i] += 1;
+    this.changed = true;
   }
 
   /** Refill the instances for a view; returns the triangles submitted. */
   update(camera: Vector3, frustum: Frustum): number {
+    if (
+      !this.changed &&
+      this.lastCamera.equals(camera) &&
+      this.lastFrustum.planes.every((plane, i) => plane.equals(frustum.planes[i]))
+    ) {
+      return this.triangles;
+    }
+    this.lastCamera.copy(camera);
+    this.lastFrustum.copy(frustum);
+    this.changed = false;
     const { matrices, distances } = this;
     for (let i = 0; i < distances.length; i += 1) {
       const x = matrices[i * 16 + 12];
@@ -263,35 +287,39 @@ class Pool {
         : Infinity;
     }
     assignLevels(distances, this.limits, this.levels, this.order);
-    for (const row of this.used) row.fill(0);
+    for (const row of this.buckets) for (const bucket of row) bucket.used = 0;
     for (let i = 0; i < distances.length; i += 1) {
       const level = this.levels[i];
       if (level < 0) continue;
       const set = this.sets[i];
-      const mesh = this.meshes[set][level];
-      const slot = this.used[set][level];
+      const bucket = this.buckets[set][level];
+      const mesh = bucket.mesh;
+      const slot = bucket.used;
       if (slot >= mesh.instanceMatrix.count) continue;
+      bucket.used += 1;
+      const replaced = bucket.items[slot] !== i;
+      if (!replaced && bucket.revisions[slot] === this.revisions[i]) continue;
+      bucket.items[slot] = i;
+      bucket.revisions[slot] = this.revisions[i];
       (mesh.instanceMatrix.array as Float32Array).set(
         matrices.subarray(i * 16, i * 16 + 16),
         slot * 16,
       );
-      if (this.colours && mesh.instanceColor) {
+      mesh.instanceMatrix.needsUpdate = true;
+      if (replaced && this.colours && mesh.instanceColor) {
         (mesh.instanceColor.array as Float32Array).set(
           this.colours.subarray(i * 3, i * 3 + 3),
           slot * 3,
         );
+        mesh.instanceColor.needsUpdate = true;
       }
-      this.used[set][level] = slot + 1;
     }
     this.triangles = 0;
-    this.meshes.forEach((row, set) => {
-      row.forEach((mesh, level) => {
-        const used = this.used[set][level];
+    this.buckets.forEach((row, set) => {
+      row.forEach(({ mesh, used }, level) => {
         mesh.count = used;
         mesh.visible = used > 0;
         if (used === 0) return;
-        mesh.instanceMatrix.needsUpdate = true;
-        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
         const asset = this.assets[set];
         this.triangles +=
           used * asset.manifest.levels[Math.min(level, asset.manifest.levels.length - 1)];
@@ -301,7 +329,7 @@ class Pool {
   }
 
   dispose(): void {
-    for (const row of this.meshes) for (const mesh of row) mesh.dispose();
+    for (const row of this.buckets) for (const { mesh } of row) mesh.dispose();
     this.object.removeFromParent();
     this.object.clear();
   }
@@ -468,7 +496,7 @@ export function createCoastKit(ctx: WorldContext, kit: Kit, input: CoastKitInput
   object.name = 'harbour-kit';
   const detail = KIT_DETAIL[ctx.quality];
   const seaY = ctx.data.meta.sea_level_m;
-  const pools: Pool[] = [];
+  const pools: CoastKitPool[] = [];
   const glows: { glow: IUniform<number>; periodS: number; lit: number; offset: number }[] = [];
   let triangles = 0;
 
@@ -495,7 +523,7 @@ export function createCoastKit(ctx: WorldContext, kit: Kit, input: CoastKitInput
     }
   }
   if (armourItems.length > 0)
-    pools.push(new Pool('harbour-kit-armour', armourAssets, armourItems, detail.armour, true));
+    pools.push(new CoastKitPool('harbour-kit-armour', armourAssets, armourItems, detail.armour, true));
 
   // Quay props: crates, drums and lifebuoys every 25 m of harbour quay, off roads.
   const faces = input.quays?.faces ?? [];
@@ -524,7 +552,7 @@ export function createCoastKit(ctx: WorldContext, kit: Kit, input: CoastKitInput
       };
     });
     if (items.length > 0)
-      pools.push(new Pool('harbour-kit-quay', assets, items, detail.props, true));
+      pools.push(new CoastKitPool('harbour-kit-quay', assets, items, detail.props, true));
   }
 
   // Pier-head lights.
@@ -543,7 +571,7 @@ export function createCoastKit(ctx: WorldContext, kit: Kit, input: CoastKitInput
         radius: radiusOf(assets[set]),
       };
     });
-    pools.push(new Pool('harbour-kit-lights', assets, items, detail.marks, true));
+    pools.push(new CoastKitPool('harbour-kit-lights', assets, items, detail.marks, true));
   }
 
   // Buoys: lateral marks off the lit heads, a light buoy, mooring buoys on calm marina water.
@@ -584,7 +612,7 @@ export function createCoastKit(ctx: WorldContext, kit: Kit, input: CoastKitInput
   ]
     .filter((buoy) => kit.has(buoy.kind))
     .map((buoy) => ({ ...buoy, swell: swellAt(buoy.x, buoy.z) }));
-  let buoyPool: Pool | null = null;
+  let buoyPool: CoastKitPool | null = null;
   const tints = [new Color(1, 1, 1), new Color(1, 0.42, 0.12), new Color(1, 0.8, 0.15)];
   if (buoys.length > 0) {
     const names = [...new Set(buoys.map((buoy) => buoy.kind))];
@@ -599,7 +627,7 @@ export function createCoastKit(ctx: WorldContext, kit: Kit, input: CoastKitInput
         radius: radiusOf(assets[set]),
       };
     });
-    buoyPool = new Pool('harbour-kit-buoys', assets, items, detail.marks, true);
+    buoyPool = new CoastKitPool('harbour-kit-buoys', assets, items, detail.marks, true);
     pools.push(buoyPool);
   }
 
@@ -671,6 +699,7 @@ export function createCoastKit(ctx: WorldContext, kit: Kit, input: CoastKitInput
     yachts: input.yachts.length,
   };
   for (const pool of pools) info[pool.object.name.replace('harbour-kit-', '')] ??= pool.size;
+  let lastBuoyTime = NaN;
 
   return {
     object,
@@ -681,7 +710,8 @@ export function createCoastKit(ctx: WorldContext, kit: Kit, input: CoastKitInput
     },
     update(view: WorldContext, frustum: Frustum): void {
       const t = view.time.elapsed;
-      if (buoyPool) {
+      if (buoyPool && t !== lastBuoyTime) {
+        lastBuoyTime = t;
         buoys.forEach((buoy, i) => {
           const gain = buoy.swell;
           const slope = waveSlopeAt(buoy.x, buoy.z, t, FLOAT_WAVE_COUNT);

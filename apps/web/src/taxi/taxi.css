@@ -8,6 +8,17 @@
   pointer-events: auto;
 }
 
+/* Senhor Tó's taxi (ui-taxi-ride, 640x360) at the head of the picker: 16:9, 320 px at most. */
+.taxi-ride {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  margin: 0 auto 8px;
+  border-radius: var(--ui-radius-s);
+}
+
 .taxi-title {
   margin: 0 0 6px;
   color: var(--ui-orange);
@@ -36,6 +47,8 @@
 }
 
 .taxi-tag {
+  display: inline-flex;
+  align-items: center;
   margin-left: auto;
   color: var(--ui-dim);
   font-size: var(--ui-fs-xs);
@@ -100,6 +113,26 @@
   background: #2a2a2a;
 }
 
+/* The painted housing (talk-view.ts): shown at its own aspect, never stretched; the letters sit
+   in its dark window, one quarter each. */
+.taxi-talk-sign.has-art {
+  box-sizing: border-box;
+  flex: none;
+  width: var(--sign-w);
+  height: var(--sign-h);
+  gap: 0;
+  padding: var(--sign-win-y) 0 0 var(--sign-win-x);
+  border-radius: 0;
+  background: var(--sign-art) 0 0 / 100% 100% no-repeat;
+}
+
+.taxi-talk-sign.has-art .taxi-talk-letter {
+  width: calc(var(--sign-win-w) / 4);
+  height: var(--sign-win-h);
+  font-size: calc(var(--sign-win-h) * 0.92);
+  line-height: var(--sign-win-h);
+}
+
 .taxi-talk-letter {
   width: 1.1em;
   color: rgb(255 241 196 / 22%);
@@ -147,6 +180,15 @@
 
 .taxi-talk-sticker {
   margin-top: 6px;
+}
+
+/* The die-cut sticker (64x64 at 32x32) beside the key, tilted like it was slapped on. */
+.taxi-talk-sticker-art {
+  width: 32px;
+  height: 32px;
+  margin: -6px 0 -6px 6px;
+  vertical-align: middle;
+  transform: rotate(-8deg);
 }
 
 .taxi-talk-keys {

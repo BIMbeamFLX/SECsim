@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from tools.assets import catalog, credits, fetch, sketchfab
+from tools.assets import art2d, catalog, credits, fetch, sketchfab
 
 
 def sketchfab_record(
@@ -215,9 +215,41 @@ def test_unused_or_unknown_icon_library_is_an_error() -> None:
         credits.icon_entries(unknown)
 
 
+def test_own_icons_need_no_library_credit() -> None:
+    """The game's own drawings (lib "own") are project art: no credit, no error."""
+    icons = icon_manifest()
+    icons["icons"]["parrot"] = {"lib": "own", "src": "parrot"}
+    entries = credits.icon_entries(icons)
+    assert len(entries) == 2
+    assert all("parrot" not in entry["changes"] for entry in entries)
+
+
 def test_committed_credits_cover_the_icon_manifest() -> None:
     """The committed file credits every icon library of the web client's manifest."""
     committed = json.loads(credits.OUTPUT.read_text(encoding="utf-8"))
     icons = [entry for entry in committed["assets"] if entry["kind"] == "icons"]
     assert icons == credits.icon_entries(credits.load_icon_manifest())
     assert {entry["license"] for entry in icons} == {"ISC", "MIT"}
+
+
+def test_2d_art_is_credited_per_batch_with_every_picture() -> None:
+    rows = art2d.load_art()
+    entries = credits.art_entries(rows)
+    titles = [entry["title"] for entry in entries]
+    assert titles == [f"2D art, batch {n}" for n in (1, 2, 3, 4)]
+    assert all(entry["kind"] == "art" for entry in entries)
+    counts = ["36 pictures", "84 pictures", "84 pictures", "65 pictures"]
+    assert all(n in entry["changes"] for n, entry in zip(counts, entries, strict=True))
+    for row in rows:
+        assert row["title"] in entries[int(row["batch"]) - 1]["changes"]
+    mixed = [rows[0], {**rows[1], "license": "CC0-1.0"}]
+    with pytest.raises(ValueError, match="licences"):
+        credits.art_entries(mixed)
+    with pytest.raises(ValueError, match="ART_USED_AS"):
+        credits.art_entries([{**rows[0], "batch": 99}])
+
+
+def test_committed_credits_cover_the_2d_art_manifest() -> None:
+    committed = json.loads(credits.OUTPUT.read_text(encoding="utf-8"))
+    art = [entry for entry in committed["assets"] if entry["kind"] == "art"]
+    assert art == credits.art_entries(art2d.load_art())

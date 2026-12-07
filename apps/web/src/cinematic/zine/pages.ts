@@ -7,6 +7,7 @@
  * words only there.
  */
 import './pages.css';
+import { type Art2dKey, cssUrl, withArt2d } from '../../art2d';
 import { SENDER_SEED, sealGlyph, sealSvg } from '../engine/glyph';
 import { lineCredit, lineText, lineYields } from '../script/text';
 
@@ -18,6 +19,26 @@ export type ZinePageId = (typeof ZINE_PAGES)[number];
 
 /** Size of the drawing of a page; words are placed in these coordinates too. */
 export const ZINE_ART = { width: 400, height: 280 } as const;
+
+/**
+ * The painted page of each id (ORDERS-b4.md Z): paper, staple and ink drawing in one 3:2
+ * picture whose drawing box matches ZINE_ART. The words stay live text over it.
+ */
+export const ZINE_PAGE_ART: Readonly<Record<ZinePageId, Art2dKey>> = {
+  z0: 'zine-z0',
+  z1: 'zine-z1',
+  z2: 'zine-z2',
+  z3: 'zine-z3',
+  z4: 'zine-z4',
+  z5: 'zine-z5',
+  z6: 'zine-z6',
+};
+
+/**
+ * Width over height of the sheet (pages.css `.zn-sheet`): one aspect at the gate and in the
+ * viewer, so a painted page lines up with its words wherever it is read.
+ */
+export const ZINE_SHEET_ASPECT = 3 / 2;
 
 /** Ink, paper and the two highlight colours of the zine (INTRO.md section 6.2). */
 const INK = '#1a1a1a';
@@ -308,16 +329,27 @@ export function createZinePage(
   const element = document.createElement('div');
   element.className = `zn-page zn-${id}`;
   element.classList.toggle('zn-purple', usesPurple(id));
+  // The sheet keeps 3:2 in any panel (letterboxed on paper), so the painted page and the words
+  // always share one drawing box.
+  const sheet = document.createElement('div');
+  sheet.className = 'zn-sheet';
+  element.append(sheet);
   const staple = document.createElement('div');
   staple.className = 'zn-staple';
-  element.append(staple);
+  sheet.append(staple);
   // The drawing box keeps the drawing's aspect, so words and drawing always line up.
   const art = document.createElement('div');
   art.className = 'zn-art';
   art.innerHTML =
     `<svg viewBox="0 0 ${ZINE_ART.width} ${ZINE_ART.height}" aria-hidden="true">` +
     `${ART[id]()}</svg>`;
-  element.append(art);
+  sheet.append(art);
+  // The painted page replaces the ink drawing, the staple and the ostrich once it has loaded;
+  // until then, and when it fails, the code drawing stays.
+  void withArt2d(ZINE_PAGE_ART[id], (url) => {
+    sheet.style.setProperty('--zn-art', cssUrl(url));
+    element.classList.add('zn-painted');
+  });
   if (id === 'z0') {
     const seal = document.createElement('div');
     seal.className = 'zn-sticker';
@@ -329,7 +361,7 @@ export function createZinePage(
     const mascot = document.createElement('div');
     mascot.className = 'zn-ostrich';
     mascot.innerHTML = `<svg viewBox="0 0 60 60" aria-hidden="true">${ostrich(26, 34, 0.9)}</svg>`;
-    element.append(mascot);
+    sheet.append(mascot);
   }
   if (options.thumb) {
     const thumb = document.createElement('div');
@@ -341,13 +373,13 @@ export function createZinePage(
       `<path d="M30 20q0-16 14-18 14-1 16 12l2 18q0 8-10 8H34z" fill="#e0b48c" ` +
       `stroke="${INK}" stroke-width="3"/>` +
       `<path d="M44 6q8 0 9 8" fill="none" stroke="${INK}" stroke-width="2"/></svg>`;
-    element.append(thumb);
+    sheet.append(thumb);
   }
   if (options.hint) {
     const hint = document.createElement('div');
     hint.className = 'zn-hint';
     hint.textContent = lineText('ui.zine.hint');
-    element.append(hint);
+    sheet.append(hint);
   }
   const words = new Map<string, HTMLElement>();
   const { timed, glance } = ZINE_LINES[id];

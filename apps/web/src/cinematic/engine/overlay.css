@@ -244,8 +244,10 @@
 }
 
 /* One row inside the bottom page margin (about 25 px at 720 lines), clear of every panel. */
+/* Above the start screen too: one click on "Skip intro" skips; the gate never eats it. */
 .cin-controls {
   position: absolute;
+  z-index: 1;
   right: 12px;
   bottom: 2px;
   display: flex;
@@ -312,6 +314,16 @@
     radial-gradient(ellipse at 50% 46%, #2a2016 0%, #0d0d0d 62%);
   pointer-events: auto;
   cursor: pointer;
+}
+
+/* The painted grey office at night behind the splash: a dark wash keeps the white title and the
+   caption box clear of the light desks; the picture covers the screen without stretching. */
+.cin-gate.has-art {
+  background:
+    radial-gradient(ellipse at 50% 48%, rgb(10 10 10 / 58%) 0%, rgb(10 10 10 / 34%) 46%,
+      rgb(10 10 10 / 46%) 100%),
+    var(--gate-art) center / cover no-repeat,
+    #0d0d0d;
 }
 
 .cin-gate-title {

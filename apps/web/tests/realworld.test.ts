@@ -79,6 +79,29 @@ describe.skipIf(!hasWorld)('baked real world', () => {
     }
   });
 
+  it('follows the regional elevation survey from the avenue up Silvestre Ribeiro', () => {
+    // Two-metre DTM samples at the waterfront and on the climbing side street (metres).
+    for (const [x, z, level] of [[405.23, 1145.07, 4.46], [400.77, 1157.01, 4.58],
+      [321.05, 1161.65, 6.46], [296.59, 1101.73, 10.14]]) {
+      expect(Math.abs(heightAt(grid, x, z) - level)).toBeLessThan(.35);
+    }
+  });
+
+  it('keeps the east harbour quay flat at its cap under the regional survey', () => {
+    // The survey lifted nodes on the quay 0.2 to 0.7 m above the 2.2 m cap.
+    for (const [x, z] of [[536, 1201], [536, 1209], [544, 1241], [544, 1249], [540, 1245]]) {
+      expect(heightAt(grid, x, z), `quay at ${x}, ${z}`).toBeLessThan(2.2 + 0.02);
+    }
+  });
+
+  it('follows the Arriaga survey and preserves both São Paulo bridge landings', () => {
+    expect(Math.abs(heightAt(grid, 441.36, 1013.71) - 12.064)).toBeLessThan(.35);
+    // The bare-earth survey contains the stream bed below the playable bridge.
+    for (const [x, z, deck] of [[-285.53, 860.08, 61.16], [-295.03, 869.76, 60.37]]) {
+      expect(Math.abs(heightAt(grid, x, z) - deck)).toBeLessThan(.1);
+    }
+  });
+
   it('keeps the waterfront lanes level through the uphill turn to the flat', () => {
     // Survey stations on the avenue and junction, with unit vectors across the carriageway.
     for (const [x, z, nx, nz] of [

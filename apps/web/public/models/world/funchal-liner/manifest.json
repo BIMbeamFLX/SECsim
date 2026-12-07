@@ -1,0 +1,35 @@
+{
+  "name": "funchal-liner",
+  "title": "Funchal visiting cruise liner",
+  "author": "Innerscene",
+  "source": "https://www.innerscene.com/tools/library/3d-parts/cruise-ship-d142a65c",
+  "license": "CC0-1.0",
+  "source_sha256": "e586199869aabe7265a36e2e9aafa119c661c439d3354a29896ec02761bd2313",
+  "size_m": {
+    "x": 20.000000913699946,
+    "y": 28.638,
+    "z": 126.04911245307844
+  },
+  "bounds": {
+    "min": [
+      -10.000000456849973,
+      -0.5879999999999996,
+      -64.00094706779855
+    ],
+    "max": [
+      10.000000456849973,
+      28.05,
+      62.048165385279894
+    ]
+  },
+  "triangles": {
+    "lod0": 10194,
+    "lod1": 7628
+  },
+  "apex": [
+    0,
+    28.05,
+    0
+  ],
+  "vertex_colours": true
+}

@@ -8,9 +8,11 @@
  * it: learning stays optional for OGs.
  */
 import type { IconName } from './icons';
+import { HOWTO_ICONS } from './iconSlots';
 
 /** Id of a game that explains itself. */
 export type HowtoId =
+  | 'levada'
   | 'mesh'
   | 'pingpong'
   | 'lockin'
@@ -58,6 +60,7 @@ export interface HowtoEntry {
 
 /** Every game, in the order of the Games tab. */
 export const HOWTO_IDS: readonly HowtoId[] = [
+  'levada',
   'mesh',
   'pingpong',
   'lockin',
@@ -69,10 +72,23 @@ export const HOWTO_IDS: readonly HowtoId[] = [
 ];
 
 export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
+  levada: {
+    title: 'The levada', where: 'The phone · Games', icon: HOWTO_ICONS.levada,
+    goal: 'Leave one measure of water on each terrace.',
+    steps: [
+      { keys: [], text: 'Open a sluice to send one measure downhill.' },
+      { keys: [], text: 'Watch which terrace gains water.' },
+      { keys: [], text: 'Too much at the bottom? Refill the spring and try again.' },
+    ],
+    idea: 'An empty terrace has nothing to send.',
+    diagram: {},
+    controls: [{ keys: ['Enter'], label: 'Open the selected sluice' }],
+    wired: true,
+  },
   mesh: {
     title: 'First Light: antennas',
     where: 'The bay, from the cowork courtyard',
-    icon: 'tech-meshtastic',
+    icon: HOWTO_ICONS.firstLight,
     goal: 'Plant antennas where they can see each other, until four places of the bay hear the cowork.',
     steps: [
       { keys: ['E'], text: 'Take an antenna from the crate in the cowork courtyard.' },
@@ -97,16 +113,16 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
   },
   pingpong: {
     title: 'Table tennis with Pablo',
-    where: 'The folding table at the Câmara de Lobos barbecue (later: the cowork courtyard)',
-    icon: 'spark',
-    goal: 'First match: first to 3, win by 2. Later matches go to 7. Mandatory, obviously.',
+    where: 'The table in the cowork courtyard',
+    icon: HOWTO_ICONS.pingpong,
+    goal: 'First match: first to 3, win by 2. Mandatory, obviously.',
     steps: [
-      { keys: ['1', '2', '3'], text: 'Rematches only: pick how hard Pablo plays (chill, cohort, Demo Day).' },
-      { keys: ['Space'], text: 'Serve. Wait too long and you serve anyway.' },
+      { keys: ['Space'], text: 'Serve. The first serve waits for you. Later, wait too long and you serve anyway.' },
       {
         keys: ['A', 'D'],
         text: 'Move under the ball (or use the mouse). Hit it with the paddle edge to angle it away from him.',
       },
+      { keys: ['1', '2', '3'], text: 'Rematches go to 7. Pick how hard Pablo plays (chill, cohort, Demo Day).' },
     ],
     idea: 'The edge of the paddle sends the ball wide. Pablo hates wide.',
     diagram: { you: 'you', pablo: 'Pablo' },
@@ -122,7 +138,7 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
   lockin: {
     title: 'Lock-in: Proof of Coffee',
     where: 'The annex wall, before Demo Day',
-    icon: 'tech-node',
+    icon: HOWTO_ICONS.lockin,
     goal: 'Light three lamps on the coffee machine and brew: that machine is your demo at Demo Day, the Friday show.',
     steps: [
       { keys: ['A', 'D'], text: 'Turn to another wall. Click anything that looks suspicious.' },
@@ -146,7 +162,7 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
   bench: {
     title: 'Bench Day',
     where: 'The long table in the hacker corner',
-    icon: 'tech-meshtastic',
+    icon: HOWTO_ICONS.bench,
     goal: 'Get two radios on the bench talking, crawl a web page across, then mark what really ran.',
     steps: [
       { keys: ['E'], text: 'Open the bench at the long table in the hacker corner.' },
@@ -165,7 +181,7 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
   decline: {
     title: 'DECLINE!',
     where: 'The grey office, intro',
-    icon: 'close',
+    icon: HOWTO_ICONS.decline,
     goal: 'Say no to the Time-Savings Bank before its meetings eat your afternoon.',
     steps: [
       { keys: ['Click'], text: 'Click the small orange cross on a meeting card.' },
@@ -184,7 +200,7 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
   seal: {
     title: 'SEAL!',
     where: 'The plane, intro',
-    icon: 'spark',
+    icon: HOWTO_ICONS.seal,
     goal: 'Give your seal stone a pattern of your own, stamp your note, and never lend the stone.',
     steps: [
       { keys: ['Click'], text: 'Roll the die: the blank face of your stone gets a pattern nobody issued.' },
@@ -202,13 +218,13 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
   },
   catch: {
     title: 'CATCH!',
-    where: 'The airport, intro',
-    icon: 'scooter',
-    goal: 'Catch the scooter key Gigi throws you.',
+    where: 'The flat door, Sunday',
+    icon: HOWTO_ICONS.catch,
+    goal: 'Catch the flat key Franchovy throws you.',
     steps: [
       { keys: [], text: 'Watch the key fly. An orange ring shrinks around your hand.' },
       { keys: ['Click'], text: 'Click (or Enter) while the key is inside the ring. SNAP.' },
-      { keys: [], text: 'Too early and the key takes a bath in Gigi’s espresso. On time: SNAP.' },
+      { keys: [], text: 'Too early and the key takes a bath in Franchovy’s espresso. On time: SNAP.' },
     ],
     idea: 'You hold your own key. It takes practice.',
     diagram: { ring: 'now!' },
@@ -216,13 +232,13 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
       { keys: ['Click'], label: 'Catch' },
       { keys: ['Enter'], label: 'The same as a click' },
     ],
+    // Not part of the intro film since arrival v3: the game plays it at the flat door.
     wired: true,
-    intro: true,
   },
   convince: {
     title: 'CONVINCE!',
     where: 'The taxi rank, Monday',
-    icon: 'scooter',
+    icon: HOWTO_ICONS.convince,
     goal: 'He takes card or cash. Talk him into sats.',
     steps: [
       { keys: [], text: 'Senhor Tó has three objections. Each one comes with three answers.' },
@@ -258,6 +274,8 @@ export const HOWTO_UI = {
   reset: 'Show all again',
   resetDone: 'Done. Every card shows again.',
   soon: 'coming soon',
+  /** Under a game of the Games tab that waits for its week (quests/gates.ts). */
+  opensIn: 'Opens in week {n}',
   idea: 'The idea',
   controls: 'Keys',
   /** Under the steps, in the intro: the film waits. */
@@ -331,8 +349,9 @@ export const GUIDE_UI = {
   crateTarget: 'Antenna crate',
   roofTarget: 'Cowork roof',
   laneTarget: 'Street behind the cowork',
-  done: 'Tour done. The Bay channel box, top left, says what next. Tab: survey card.',
-  skipped: 'Tour skipped. The Bay channel box, top left, still says what next.',
+  /** After the tour the Bay channel box is quiet outside play; the survey card says what next. */
+  done: 'Tour done. Tab opens the survey card. It says what next.',
+  skipped: 'Tour skipped. Tab opens the survey card. It says what next.',
   /** The coach's note under the pickup step: what the sign says, in the HUD where it is readable. */
   signSays: 'The sign says: “{sign}”',
   /** Cards were turned off before the antenna game: a hint where the tour lives. */

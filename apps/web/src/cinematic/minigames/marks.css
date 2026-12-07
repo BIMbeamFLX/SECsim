@@ -1,0 +1,22 @@
+/* Inked tick and cross (marks.ts): the glyph until the art loads, then the art in --mk-ink. */
+.mk[data-mark='tick'] {
+  --mk-url: var(--mk-tick);
+}
+
+.mk[data-mark='cross'] {
+  --mk-url: var(--mk-cross);
+}
+
+.mk-tick-art .mk[data-mark='tick'],
+.mk-cross-art .mk[data-mark='cross'] {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  vertical-align: middle;
+  overflow: hidden;
+  color: transparent;
+  -webkit-text-stroke: 0;
+  background-color: var(--mk-ink, #141414);
+  -webkit-mask: var(--mk-url) center / contain no-repeat;
+  mask: var(--mk-url) center / contain no-repeat;
+}

@@ -45,9 +45,10 @@ export function viewScale(heightPx: number, fovDeg: number): number {
 }
 
 /** Height of the drawing buffer in pixels; the reference height without a canvas (tests). */
-export function drawingHeightPx(renderer: { domElement?: { height?: number } }): number {
+export function drawingHeightPx(renderer: { domElement?: { height?: number } }, scale = 1): number {
   const height = renderer.domElement?.height;
-  return typeof height === 'number' && height > 0 ? height : REFERENCE_VIEW.heightPx;
+  const bufferHeight = typeof height === 'number' && height > 0 ? height : REFERENCE_VIEW.heightPx;
+  return Math.max(1, Math.round(bufferHeight * scale));
 }
 
 let drawingHeight: number = REFERENCE_VIEW.heightPx;

@@ -25,6 +25,9 @@ import {
   type Texture,
   Vector3,
 } from 'three';
+import { withArt2d } from '../../../art2d';
+import { iconImage, type IconPaint, loadIconImage } from '../../../ui/iconCanvas';
+import { KITCHEN_SIGN_ICON } from '../../../ui/iconSlots';
 import { createRng } from '../../../util/random';
 import { lineText } from '../../script/text';
 import { createRainGlass } from './glass';
@@ -55,10 +58,16 @@ import {
   clockFace,
   fabric,
   greyCity,
+  OFFICE_ART,
+  OFFICE_PRINT_ART,
   type Paint,
+  type Picture,
   paint,
+  plateSign,
+  SCREEN_ASPECT,
   sign,
   signLines,
+  swapInPicture,
   toTexture,
   workScreen,
 } from './screens';
@@ -95,7 +104,11 @@ export interface OfficeParts {
   phone: Object3D;
   glow: Mesh;
   mug: Object3D;
-  whiteboard: { paint: Paint; texture: CanvasTexture };
+  /**
+   * The meeting-room whiteboard: its canvas, texture and the painted board under the chart
+   * once it has loaded (null until then, and when it fails).
+   */
+  whiteboard: { paint: Paint; texture: CanvasTexture; base: Picture };
   playerSeat: { x: number; z: number; yaw: number };
   managerSpot: { x: number; z: number; yaw: number };
   colleagueBase: ColleagueBase[];
@@ -183,8 +196,11 @@ function shell(root: Group, textures: Texture[], scale: number): void {
 /** Window glass with rain and the grey city, plus mullions and window boards. */
 function windows(root: Group, textures: Texture[], scale: number): ShaderMaterial[] {
   const { minX, maxX, minZ, maxZ, windowBottomM: wb, windowTopM: wt, mullionStepM } = ROOM;
-  const city = greyCity(Math.round(2048 * scale), Math.round(1024 * scale));
+  const cityW = Math.round(2048 * scale);
+  const cityH = Math.round(1024 * scale);
+  const city = greyCity(cityW, cityH);
   const cityTex = toTexture(city, undefined, true);
+  swapInPicture(OFFICE_ART.city, cityTex, (image) => greyCity(cityW, cityH, image));
   textures.push(cityTex);
   const h = wt - wb;
   // The city plate stands 30 m out and spans 90 m by 45 m; the street is 13 m below the floor.
@@ -348,11 +364,16 @@ function furniture(
   ]);
   root.add(instances(monitorGeometry, MAT.dark(), monitors, 'office-monitors'));
   root.add(instances(boxAt(0.44, 0.02, 0.14), MAT.dark(), keyboards, 'office-keyboards'));
-  const screenGeometry = new PlaneGeometry(0.52, 0.31);
+  // 16:10 like the screen pictures, inside the 0.56 x 0.35 bezel.
+  const screenGeometry = new PlaneGeometry(0.52, 0.52 / SCREEN_ASPECT);
   const w = Math.round(512 * scale);
   const h = Math.round(320 * scale);
   const sheetTex = toTexture(workScreen('sheet', 'intro:office:sheet', w, h));
   const slideTex = toTexture(workScreen('slides', 'intro:office:slides', w, h));
+  swapInPicture(OFFICE_ART.sheet, sheetTex,
+    (image) => workScreen('sheet', 'intro:office:sheet', w, h, image));
+  swapInPicture(OFFICE_ART.slides, slideTex,
+    (image) => workScreen('slides', 'intro:office:slides', w, h, image));
   textures.push(sheetTex, slideTex);
   const screenMat = (map: Texture): MeshBasicMaterial =>
     new MeshBasicMaterial({ map, color: new Color(0.55, 0.57, 0.6) });
@@ -361,7 +382,10 @@ function furniture(
   sheetMesh.castShadow = false;
   slideMesh.castShadow = false;
   root.add(sheetMesh, slideMesh);
-  const playerTex = toTexture(calendarScreen(Math.round(640 * scale), Math.round(400 * scale)));
+  const calW = Math.round(640 * scale);
+  const calH = Math.round(400 * scale);
+  const playerTex = toTexture(calendarScreen(calW, calH));
+  swapInPicture(OFFICE_ART.chrome, playerTex, (image) => calendarScreen(calW, calH, image));
   textures.push(playerTex);
   const playerScreen = screenMat(playerTex);
   playerScreen.color.setRGB(0.7, 0.72, 0.75);
@@ -386,7 +410,10 @@ function furniture(
 }
 
 /** Meeting room: glass walls, frosted band, posts, table, whiteboard. */
-function meetingRoom(root: Group, scale: number): { paint: Paint; texture: CanvasTexture } {
+function meetingRoom(
+  root: Group,
+  scale: number,
+): { paint: Paint; texture: CanvasTexture; base: Picture } {
   const { minX, maxZ, maxX, minZ } = MEETING;
   const H = ROOM.heightM;
   const glass = new MeshStandardMaterial({
@@ -447,8 +474,23 @@ function meetingRoom(root: Group, scale: number): { paint: Paint; texture: Canva
   board.rotation.y = -Math.PI / 2;
   add(root, named(board, 'office-whiteboard'), false);
   add(root, new Mesh(boxBetween(maxX - 0.04, 0.86, cz - 0.95, maxX, 2.04, cz + 0.95), MAT.frame()));
-  return { paint: wb, texture };
+  // The painted board base: the chart is drawn on top of it each step (office.ts).
+  const whiteboard: { paint: Paint; texture: CanvasTexture; base: Picture } = {
+    paint: wb,
+    texture,
+    base: null,
+  };
+  void withArt2d(OFFICE_ART.whiteboard, (_url, image) => {
+    whiteboard.base = image;
+  });
+  return whiteboard;
 }
+
+/** Ink of the office signs on their grey plates. */
+const SIGN_INK = '#2a2e33';
+
+/** The kitchen sign's coffee cup, in the sign's ink. */
+const KITCHEN_GLYPH: IconPaint = { colour: SIGN_INK, stroke: 1.75 };
 
 /** Kitchenette next to the lift, coffee machine with its sign; the water cooler in the aisle. */
 function kitchen(root: Group, textures: Texture[], scale: number): void {
@@ -461,9 +503,16 @@ function kitchen(root: Group, textures: Texture[], scale: number): void {
   add(root, new Mesh(boxAt(0.38, 0.5, 0.42, KITCHEN.coffeeX, 0.9, z - 0.3), MAT.dark()));
   add(root, new Mesh(boxAt(0.22, 0.04, 0.16, KITCHEN.coffeeX, 0.9, z - 0.44), MAT.metal()));
   const coffee = signLines(lineText('office.kitchen.coffee'));
-  const note = sign(coffee, Math.round(512 * scale), Math.round(320 * scale));
+  const [noteW, noteH] = [Math.round(512 * scale), Math.round(320 * scale)];
+  const note = sign(coffee, noteW, noteH);
   const coffeeSign = toTexture(note);
   textures.push(coffeeSign);
+  // The painted grey plate with the coffee cup glyph (Lucide) over the words, once both are in.
+  void loadIconImage(KITCHEN_SIGN_ICON, KITCHEN_GLYPH).then(() => {
+    const glyph = iconImage(KITCHEN_SIGN_ICON, KITCHEN_GLYPH);
+    swapInPicture(OFFICE_PRINT_ART.kitchen, coffeeSign, (image) =>
+      plateSign(coffee, noteW, noteH, image, SIGN_INK, glyph));
+  });
   const label = new Mesh(
     new PlaneGeometry(0.34, 0.21),
     new MeshStandardMaterial({ map: coffeeSign, roughness: 0.8 }),
@@ -541,15 +590,12 @@ function liftAndClock(
 
 /** Pillar sign "Floor 4 · Synergy Zone". */
 function pillarSign(root: Group, textures: Texture[], scale: number): void {
-  const plate = sign(
-    signLines(lineText('office.s02.sign.pillar')),
-    Math.round(512 * scale),
-    Math.round(256 * scale),
-    '#d0d2d3',
-    '#2a2e33',
-  );
+  const lines = signLines(lineText('office.s02.sign.pillar'));
+  const [w, h] = [Math.round(512 * scale), Math.round(256 * scale)];
+  const plate = sign(lines, w, h, '#d0d2d3', SIGN_INK);
   const tex = toTexture(plate);
   textures.push(tex);
+  swapInPicture(OFFICE_PRINT_ART.pillar, tex, (image) => plateSign(lines, w, h, image, SIGN_INK));
   const p = PILLARS[0];
   const mesh = new Mesh(
     new PlaneGeometry(0.42, 0.21),

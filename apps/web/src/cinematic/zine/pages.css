@@ -4,10 +4,7 @@
   inset: 0;
   overflow: hidden;
   box-sizing: border-box;
-  background:
-    radial-gradient(rgb(26 26 26 / 9%) 0.7px, transparent 1px) 0 0 / 5px 5px,
-    radial-gradient(ellipse at center, transparent 58%, rgb(26 26 26 / 16%) 100%),
-    #f2efe6;
+  background: radial-gradient(rgb(26 26 26 / 9%) 0.7px, transparent 1px) 0 0 / 5px 5px, #f2efe6;
   color: #1a1a1a;
   font-family: var(--cin-font-zine, monospace);
   pointer-events: auto;
@@ -17,7 +14,32 @@
   container-type: size;
 }
 
-/* The drawing box keeps the drawing's aspect (400 x 280); words are placed inside it. */
+/* The sheet: 3:2 in any panel, letterboxed on paper. The painted page (--zn-art, exactly 3:2)
+   lies under the toner grain and the edge vignette, which stay code. */
+.zn-sheet {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(100cqw, 150cqh);
+  aspect-ratio: 3 / 2;
+  transform: translate(-50%, -50%);
+  background:
+    radial-gradient(rgb(26 26 26 / 9%) 0.7px, transparent 1px) 0 0 / 5px 5px,
+    radial-gradient(ellipse at center, transparent 58%, rgb(26 26 26 / 16%) 100%),
+    var(--zn-art, none) 0 0 / 100% 100% no-repeat,
+    #f2efe6;
+  container-type: size;
+}
+
+/* The painted page carries the drawing, the staple and the ostrich: the code drops its own. */
+.zn-painted .zn-art > svg,
+.zn-painted .zn-staple,
+.zn-painted .zn-ostrich {
+  display: none;
+}
+
+/* The drawing box keeps the drawing's aspect (400 x 280); words are placed inside it. On the
+   3:2 sheet it is 80 % wide and 84 % high, the box of the painted pages. */
 .zn-art {
   position: absolute;
   left: 50%;

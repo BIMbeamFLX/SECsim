@@ -8,6 +8,13 @@ const HYSTERESIS = 0.1;
 const eye = new Vector3();
 const centre = new Vector3();
 
+/** Hidden rigs still animate locally. Defer propagation until a camera can draw them. */
+class DistanceCulledContent extends Group {
+  override updateMatrixWorld(force?: boolean): void {
+    if (this.visible) super.updateMatrixWorld(force);
+  }
+}
+
 /**
  * The LOD of addDistanceCull. Besides hiding the content beyond farM it can tell a listener
  * how large the object is on screen, each time the renderer projects it for the main view
@@ -20,7 +27,11 @@ export class CullLOD extends LOD {
   onScreenSize: ((px: number, distanceM: number) => void) | null = null;
 
   override update(camera: Camera): void {
+    const content = this.levels[0]?.object;
+    const wasHidden = content?.visible === false;
     super.update(camera);
+    // The renderer already updated the scene before selecting this camera's LOD.
+    if (wasHidden && content.visible) content.updateMatrixWorld(true);
     if (!this.onScreenSize) return;
     eye.setFromMatrixPosition(camera.matrixWorld);
     centre.setFromMatrixPosition(this.matrixWorld);
@@ -38,7 +49,7 @@ export class CullLOD extends LOD {
  * visible content: add later children there, not to root.
  */
 export function addDistanceCull(root: Object3D, farM: number): Group {
-  const near = new Group();
+  const near = new DistanceCulledContent();
   near.name = `${root.name || 'object'}-near`;
   for (const child of [...root.children]) near.add(child);
   const lod = new CullLOD();

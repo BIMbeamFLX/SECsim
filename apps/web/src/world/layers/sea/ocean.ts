@@ -14,8 +14,12 @@ import {
   Vector4,
 } from 'three';
 import { NOISE_GLSL } from '../../../render/noise.glsl';
+import { lampsOn } from '../sky/lighting';
 import { DEPTH_GLSL } from './depth';
 import { SHELTER } from './shelter';
+import { WATERFRONT_GLSL } from './waterfront';
+import { PASSENGER_WAKE_GLSL, type createPassengerWake } from './passengerWake';
+import { QUAY_GLINTS, QUAY_LIGHT_GLSL } from './quayLights';
 import { FULL_SWELL_DEPTH_M, SHORE_SWELL, wavesGlsl } from './waves';
 
 /** Shape of the polar grid. */
@@ -99,10 +103,14 @@ export function createOceanGeometry(options: OceanGridOptions): BufferGeometry {
 export interface WaterMaterialOptions {
   /** 'ocean': waves, depth colour, foam. 'still': flat water tinted by vertex colour. */
   mode: 'ocean' | 'still';
+  wake?: ReturnType<typeof createPassengerWake>;
   /** Tangent space ripple normals, tiling. */
   normalMap: Texture;
   /** Depth texture of the world; ocean mode only. */
   depthMap?: Texture;
+  /** Authored waterfront elevations for the ocean. */
+  waterfront?: Texture | null;
+  quayLights?: boolean;
   /** World size (x, z) in metres and grid size (cols, rows) of the depth texture. */
   depthGrid?: Vector4;
   /** Grid shape, to leave out waves the mesh cannot resolve; ocean mode only. */
@@ -120,6 +128,8 @@ export interface WaterMaterial {
 export interface WaterLightState {
   elapsed: number;
   sunDirection: Vector3;
+  moonDirection: Vector3;
+  moonlight: number;
   sunColor: Color;
   /** 0 at night, 1 by day. */
   daylight: number;
@@ -153,8 +163,9 @@ void main() {
     float spacing = r < inner
       ? max(uGridShape.y, r * 6.2832 / uGridShape.z)
       : r * max(0.1, 6.2832 / uGridShape.z);
-    float depth = secSeaDepth(world.xz);
-    float swell = ${SWELL_GLSL} * (1.0 - ${CALM_SWELL_CUT} * secSeaShelter(world.xz));
+    vec2 profile = secSeaProfile(world.xz);
+    float depth = profile.x;
+    float swell = ${SWELL_GLSL} * (1.0 - ${CALM_SWELL_CUT} * profile.y);
     world.xyz += secWaveDisplace(world.xz, uTime, spacing) * swell;
   #else
     vTint = color;
@@ -165,6 +176,30 @@ void main() {
   #include <fog_vertex>
 }
 `;
+
+/** At eight metres the transmitted colour weight is below float32 precision at alpha 1. */
+export const OPAQUE_WATER_DEPTH_M = 8;
+
+/** Populate depth before the expensive submerged terrain is shaded. Both passes share waves. */
+export function createDeepWaterDepth(ocean: ShaderMaterial): ShaderMaterial {
+  return new ShaderMaterial({
+    name: 'deep-water-depth',
+    uniforms: ocean.uniforms,
+    defines: { SEC_OCEAN: '' },
+    vertexShader: VERTEX,
+    fragmentShader: `
+      varying vec3 vWorld;
+      ${DEPTH_GLSL}
+      void main() {
+        if (secSeaProfile(vWorld.xz).x < ${OPAQUE_WATER_DEPTH_M.toFixed(1)}) discard;
+        gl_FragColor = vec4(0.0);
+      }`,
+    colorWrite: false,
+    polygonOffset: ocean.polygonOffset,
+    polygonOffsetFactor: ocean.polygonOffsetFactor,
+    polygonOffsetUnits: ocean.polygonOffsetUnits,
+  });
+}
 
 const FRAGMENT = /* glsl */ `
 #include <common>
@@ -177,6 +212,7 @@ uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform vec3 uMoonDir;
 uniform float uDaylight;
+uniform float uMoonlight;
 uniform vec3 uHorizon;
 uniform vec3 uZenith;
 uniform vec3 uShallow;
@@ -186,11 +222,21 @@ uniform float uLight;
 uniform sampler2D uRipples;
 varying vec3 vWorld;
 ${NOISE_GLSL}
+#ifdef SEC_PASSENGER_WAKE
+${PASSENGER_WAKE_GLSL}
+#endif
 #ifdef SEC_OCEAN
 ${DEPTH_GLSL}
 ${wavesGlsl()}
 #else
 varying vec3 vTint;
+#endif
+
+#ifdef SEC_WATERFRONT
+${WATERFRONT_GLSL}
+#endif
+#ifdef SEC_QUAY_LIGHTS
+${QUAY_LIGHT_GLSL}
 #endif
 
 vec3 secSky(vec3 dir) {
@@ -204,14 +250,22 @@ vec3 secSky(vec3 dir) {
   #endif
 }
 
+#ifdef SEC_OCEAN
+float secShoreBubbles(vec2 p, vec2 drift, float ripple) {
+  float cells = secNoise2(p * 1.3 + drift * 9.0) * 0.55 + secNoise2(p * 4.1 - drift * 14.0) * 0.45;
+  return smoothstep(0.38, 0.73, cells + 0.12 * ripple);
+}
+#endif
+
 void main() {
   vec3 toEye = cameraPosition - vWorld;
   float dist = length(toEye);
   vec3 V = toEye / dist;
 
   #ifdef SEC_OCEAN
-    float depth = secSeaDepth(vWorld.xz);
-    float shelter = secSeaShelter(vWorld.xz);
+    vec2 profile = secSeaProfile(vWorld.xz);
+    float depth = profile.x;
+    float shelter = profile.y;
     float swell = ${SWELL_GLSL} * (1.0 - ${CALM_SWELL_CUT} * shelter);
     vec2 slope = secWaveSlope(vWorld.xz, uTime, dist) * swell;
     float rippleGain = mix(0.45, 1.0, swell) * (1.0 - 0.35 * shelter);
@@ -241,8 +295,12 @@ void main() {
   vec3 skyDir = R;
   skyDir.y = abs(skyDir.y) + mix(0.04, 0.22, far);
   vec3 sky = secSky(normalize(skyDir));
+  float waterfrontOcclusion = 0.0;
+  #ifdef SEC_WATERFRONT
+    sky = secWaterfront(sky, V, R, shelter, waterfrontOcclusion);
+  #endif
 
-  float through = 1.0 - exp(-max(depth, 0.0) * mix(0.3, 0.6, shelter));
+  float through = 1.0 - exp(-max(depth, 0.0) * mix(0.46, 0.69, shelter));
   vec3 shallow = mix(uShallow, uHarbour, shelter);
   vec3 body = mix(shallow, uDeep, through) * uLight;
   float facing = max(N.x * uSunDir.x + N.z * uSunDir.z, 0.0);
@@ -253,6 +311,9 @@ void main() {
   #endif
 
   vec3 colour = mix(body, sky, fresnel);
+  #ifdef SEC_QUAY_LIGHTS
+    colour += secQuayGlints(vWorld.xz, r1.xy + 0.45 * r2.yx, depth) * (1.0 - waterfrontOcclusion);
+  #endif
 
   float shine = mix(420.0, 70.0, far);
   float sunHit = max(dot(R, uSunDir), 0.0);
@@ -260,27 +321,39 @@ void main() {
   colour += uSunColor * glitter * smoothstep(-0.02, 0.06, uSunDir.y);
   float moonHit = max(dot(R, uMoonDir), 0.0);
   colour += vec3(0.55, 0.62, 0.75) * (pow(moonHit, 160.0) * 1.6 + pow(moonHit, 20.0) * 0.03)
-    * (1.0 - uDaylight);
+    * uMoonlight;
 
   float alpha = 1.0;
   #ifdef SEC_OCEAN
     float see = exp(-max(depth, 0.0) * 2.4);
     alpha = 1.0 - (1.0 - fresnel) * see * 0.75;
-    if (depth < 2.0 && dist < 2500.0) {
+    vec2 shoreDx = dFdx(vWorld.xz);
+    vec2 shoreDy = dFdy(vWorld.xz);
+    // The wash reaches at most 0.72 m; the outer lip ends at 0.56 * reach + 0.16.
+    if (depth > -0.12 && depth < 0.73 && dist < 2500.0) {
       float lapping = 0.5 + 0.5 * sin(uTime * 0.8 + secNoise2(vWorld.xz * 0.07) * 6.2832);
-      float reach = 0.22 + 0.5 * lapping;
+      float reach = 0.16 + 0.56 * lapping;
       float band = 1.0 - smoothstep(0.0, reach, depth);
-      float cells = secNoise2(vWorld.xz * 1.3 + drift * 9.0) * 0.55
-        + secNoise2(vWorld.xz * 4.1 - drift * 14.0) * 0.45;
-      float foam = smoothstep(0.75 - band * 0.7, 0.95 - band * 0.5, cells + band * 0.3) * band;
-      float edge = 1.0 - smoothstep(0.0, 0.07, depth);
-      foam = clamp(max(foam * 0.85, edge * 0.7) * smoothstep(-0.12, 0.02, depth), 0.0, 1.0);
+      // Four stratified positions cover a long, narrow pixel when looking across the water.
+      vec2 u = 0.375 * shoreDx + 0.125 * shoreDy;
+      vec2 v = 0.125 * shoreDx - 0.375 * shoreDy;
+      float bubbles = 0.25 * (secShoreBubbles(vWorld.xz + u, drift, r3.x)
+        + secShoreBubbles(vWorld.xz - u, drift, r3.x)
+        + secShoreBubbles(vWorld.xz + v, drift, r3.x)
+        + secShoreBubbles(vWorld.xz - v, drift, r3.x));
+      float lip = 1.0 - smoothstep(0.02, 0.16, abs(depth - reach * 0.56));
+      float foam = max(lip * bubbles, band * bubbles * (0.28 + 0.48 * lapping));
+      foam *= smoothstep(-0.12, 0.02, depth);
       foam *= 1.0 - 0.85 * shelter;
       vec3 foamColour = vec3(0.9, 0.94, 0.95) * (uLight * 0.6 + 0.02);
       colour = mix(colour, foamColour, foam);
       alpha = max(alpha, foam);
     }
     alpha *= smoothstep(-0.25, -0.05, depth);
+    #ifdef SEC_PASSENGER_WAKE
+      float wakeFoam = passengerFoam(vWorld.xz, r1.xy + 0.5 * r3.yx);
+      colour = mix(colour, vec3(0.78, 0.91, 0.91) * uLight, wakeFoam);
+    #endif
   #else
     alpha = 0.96;
   #endif
@@ -294,9 +367,9 @@ void main() {
 
 const ZENITH_DAY = new Color(0.07, 0.2, 0.52);
 const ZENITH_NIGHT = new Color(0.006, 0.01, 0.026);
-const SHALLOW = new Color(0.05, 0.5, 0.47);
+const SHALLOW = new Color(0.033, 0.205, 0.222);
 /** Shallow colour inside a marina: darker and greener than the open bay. */
-const HARBOUR = new Color(0.03, 0.22, 0.2);
+const HARBOUR = new Color(0.026, 0.115, 0.12);
 const DEEP = new Color(0.004, 0.036, 0.11);
 
 /** Create the water material for the ocean or for still water on land. */
@@ -304,13 +377,17 @@ export function createWaterMaterial(options: WaterMaterialOptions): WaterMateria
   const ocean = options.mode === 'ocean';
   const grid = options.grid;
   const baseDefines: Record<string, string> = ocean ? { SEC_OCEAN: '' } : {};
+  if (ocean && options.waterfront) baseDefines.SEC_WATERFRONT = '';
+  if (ocean && options.quayLights) baseDefines.SEC_QUAY_LIGHTS = '';
+  if (ocean && options.wake) baseDefines.SEC_PASSENGER_WAKE = '';
   const uniforms = UniformsUtils.merge([
     UniformsLib.fog,
     {
       uTime: { value: 0 },
       uSunDir: { value: new Vector3(0, 1, 0) },
       uSunColor: { value: new Color(1, 1, 1) },
-      uMoonDir: { value: new Vector3(0.3, 0.6, 0.74).normalize() },
+      uMoonDir: { value: new Vector3(0, -1, 0) },
+      uMoonlight: { value: 0 },
       uDaylight: { value: 1 },
       uHorizon: { value: new Color(0.5, 0.65, 0.8) },
       uZenith: { value: ZENITH_DAY.clone() },
@@ -324,9 +401,28 @@ export function createWaterMaterial(options: WaterMaterialOptions): WaterMateria
     },
   ]);
   uniforms.uRipples = { value: options.normalMap };
+  if (options.wake) {
+    uniforms.uPassengerPose = { value: options.wake.pose };
+    uniforms.uPassengerHull = { value: options.wake.hull };
+    uniforms.uPassengerSternTrail = { value: options.wake.sternTrail };
+    uniforms.uPassengerWashBounds = { value: options.wake.washBounds };
+  }
   uniforms.uSecDepthMap = { value: options.depthMap ?? null };
   uniforms.uSecDepthGrid = { value: options.depthGrid ?? new Vector4(1, 1, 2, 2) };
   uniforms.uEnvMap = { value: null };
+  if (options.quayLights) {
+    uniforms.uQuayCount = { value: 0 };
+    uniforms.uQuayFoot = { value: Array.from({ length: QUAY_GLINTS }, () => new Vector4()) };
+    uniforms.uQuayTrail = { value: Array.from({ length: QUAY_GLINTS }, () => new Vector4()) };
+  }
+  if (options.waterfront) {
+    uniforms.uWaterfront = { value: options.waterfront };
+    uniforms.uRefOrigin = { value: new Vector3() };
+    uniforms.uRefAxis = { value: new Vector4() };
+    uniforms.uRefFrame = { value: new Vector4() };
+    uniforms.uFortLamp = { value: 0 };
+    uniforms.uRefWeight = { value: 0 };
+  }
 
   const material = new ShaderMaterial({
     name: ocean ? 'ocean' : 'still-water',
@@ -342,7 +438,6 @@ export function createWaterMaterial(options: WaterMaterialOptions): WaterMateria
     polygonOffsetUnits: ocean ? 4 : -2,
   });
 
-  const moon = new Vector3();
   let envKey: Texture | null = null;
   return {
     material,
@@ -355,11 +450,10 @@ export function createWaterMaterial(options: WaterMaterialOptions): WaterMateria
       u.uDaylight.value = day;
       (u.uHorizon.value as Color).copy(state.horizonColor);
       (u.uZenith.value as Color).copy(ZENITH_NIGHT).lerp(ZENITH_DAY, day);
+      if (u.uFortLamp) u.uFortLamp.value = lampsOn(day);
       u.uLight.value = 0.035 + 1.25 * day;
-      moon.set(-state.sunDirection.x, 0, -state.sunDirection.z);
-      if (moon.lengthSq() < 1e-6) moon.set(0.3, 0, 0.9);
-      moon.normalize().multiplyScalar(0.8).setY(0.6).normalize();
-      (u.uMoonDir.value as Vector3).copy(moon);
+      (u.uMoonDir.value as Vector3).copy(state.moonDirection);
+      u.uMoonlight.value = state.moonlight;
 
       const cube = (state.envMap as (Texture & { isCubeTexture?: boolean }) | null)
         ?.isCubeTexture;

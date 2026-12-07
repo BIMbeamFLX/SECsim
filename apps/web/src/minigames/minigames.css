@@ -12,10 +12,16 @@
   position: absolute;
   z-index: 1;
   inset: 0;
-  background: radial-gradient(ellipse at 50% 55%, rgb(8 14 24 / 80%), rgb(8 14 24 / 96%));
+  /* Until the courtyard picture loads (or when it fails): wall at dusk over a terracotta floor. */
+  background: linear-gradient(#3a2b20 0 34%, #4b3a2c 34% 44%, #6f3a22 44%) #292922;
   pointer-events: auto;
   user-select: none;
   cursor: none;
+}
+
+/* The covered cowork courtyard at dusk (minigames-pingpong-courtyard art), cover, never stretched. */
+.pp-root.pp-courtyard-art {
+  background: #292922 var(--pp-courtyard-art) center / cover no-repeat;
 }
 
 .pp-root[data-phase='lobby'],
@@ -39,23 +45,48 @@
 .pp-board {
   position: absolute;
   top: 14px;
-  left: 50%;
-  padding: 6px 16px;
-  transform: translateX(-50%);
-  border-radius: 8px;
-  background: rgb(8 14 24 / 70%);
-  text-align: center;
+  left: max(14px, env(safe-area-inset-left));
+  padding: 7px;
+  border-bottom: 3px solid #e98536;
+  background: #242326;
+  text-align: left;
   font-variant-numeric: tabular-nums;
 }
 
 .pp-score {
-  font-size: clamp(20px, 3vw, 30px);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  white-space: pre;
+  display: flex;
+  gap: 4px;
+}
+
+.pp-score-card {
+  flex: 1;
+  perspective: 200px;
+  text-align: center;
+}
+
+.pp-score-name {
+  display: block;
+  color: #f5e7ce;
+  font: bold 11px/1.6 monospace;
+  text-transform: uppercase;
+}
+
+.pp-serving .pp-score-name::after {
+  content: ' •';
+  color: #ff983e;
+}
+
+.pp-score-number {
+  display: block;
+  color: #211e1d;
+  background: linear-gradient(to bottom, #f7e8cb 49%, #96856d 50%, #ebd6b6 52%);
+  border-radius: 3px;
+  transform-origin: center;
+  font: 900 clamp(26px, 3vw, 42px)/1.12 system-ui, sans-serif;
 }
 
 .pp-rules {
+  margin-top: 5px;
   font-size: 12px;
   opacity: 0.75;
 }
@@ -97,11 +128,22 @@
   white-space: nowrap;
 }
 
+/* The first serve waits for the player: the key hint steps forward until they touch a key. */
+.pp-root[data-phase='match'].pp-waiting .pp-hint {
+  padding: 4px 12px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 62%);
+  color: #ff983e;
+  font-size: 14px;
+  font-weight: 600;
+  opacity: 1;
+}
+
 .pp-button {
   padding: 6px 14px;
   border: 1px solid rgb(242 244 247 / 45%);
   border-radius: 6px;
-  background: rgb(8 14 24 / 70%);
+  background: var(--ui-ink);
   color: inherit;
   font: inherit;
   cursor: pointer;
@@ -142,6 +184,28 @@
   font-weight: var(--ui-display-weight);
   font-stretch: var(--ui-display-stretch);
   letter-spacing: var(--ui-display-tracking);
+}
+
+.pp-root[data-phase='lobby'] .pp-card {
+  padding: 20px;
+  border: 5px solid #f7e8cb;
+  border-radius: 0;
+  box-shadow: 5px 5px #e98536;
+  background: #222326;
+  color: #f7e8cb;
+  text-align: left;
+}
+
+.pp-root[data-phase='lobby'] .pp-title {
+  max-width: 17ch;
+  color: #ff983e;
+  font: 900 clamp(26px, 3vw, 36px)/0.98 system-ui, sans-serif;
+  letter-spacing: -0.035em;
+  text-transform: uppercase;
+}
+
+.pp-root[data-phase='lobby'] .pp-row {
+  justify-content: flex-start;
 }
 
 .pp-text {

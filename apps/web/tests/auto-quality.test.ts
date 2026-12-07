@@ -5,6 +5,7 @@ import {
   AUTO_QUALITY,
   type AutoQualityConfig,
   type AutoQualityState,
+  afterCinematicCut,
   autoQualityFor,
   autoStartTier,
   classifyGpu,
@@ -23,6 +24,17 @@ import {
   sharpenForScale,
   skipDarkLights,
 } from '../src/render/post';
+
+it('discards the old view on a long cut and preserves a slower current scale', () => {
+  const config = autoQualityFor('integrated');
+  const sky = createAutoQualityState(0.85, config);
+  sky.window.push(8, 8);
+  expect(afterCinematicCut(sky, 20 ** 2, config)).toBe(sky);
+  const harbour = afterCinematicCut(sky, 2000 ** 2, config);
+  expect(harbour.scale).toBe(0.7);
+  expect(harbour.window).toEqual([]);
+  expect(afterCinematicCut({ ...sky, scale: 0.55 }, 2000 ** 2, config).scale).toBe(0.55);
+});
 
 /** A machine whose frame costs fixedMs plus perScaleMs at full scale, shown at refreshHz. */
 interface Machine {
@@ -196,6 +208,25 @@ describe('render scale controller', () => {
       state = run(igpu, 4, state).state;
     }
     expect(state.upHoldS).toBeLessThanOrEqual(AUTO_QUALITY.upHoldS * 4);
+  });
+
+  it.each([3, 7])('reduces integrated GPU load when one in %i frames misses the budget', (period) => {
+    const config = autoQualityFor('integrated');
+    let state = createAutoQualityState(1, config);
+    for (let i = 0; i < 240; i++) {
+      const frameMs = i % period === 0 ? 25 : 16.7;
+      state = stepAutoQuality(state, { frameMs }, config).state;
+    }
+    expect(state.scale).toBeLessThan(1);
+  });
+
+  it('keeps integrated GPU sharpness through isolated slow frames', () => {
+    const config = autoQualityFor('integrated');
+    let state = createAutoQualityState(1, config);
+    for (let i = 0; i < 240; i++) {
+      state = stepAutoQuality(state, { frameMs: i % 16 === 0 ? 32 : 16.7 }, config).state;
+    }
+    expect(state.scale).toBe(1);
   });
 
   it('ignores hitches and empty samples', () => {

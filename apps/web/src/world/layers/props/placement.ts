@@ -58,6 +58,7 @@ export interface PropInput {
   lampHeads?: LampHeads;
   /** True where a cafe brings its own furniture (landmark sites): no table set there. */
   ownFurniture?: (x: number, z: number) => boolean;
+  reserved?: (x: number, z: number, radius: number) => boolean;
 }
 
 /** Radius around the city centre in which lamps are of the historic type, metres. */
@@ -161,7 +162,8 @@ export function placeProps(input: PropInput): PropPlacement {
     taken.set(cellKey(x, z, cell) * 8 + group, 1);
   };
   const free = (x: number, z: number, mask: number, radius: number): boolean =>
-    isInside(grid, x, z, 3) && !isSea(grid, x, z) && !occ.blocked(x, z, mask, radius);
+    isInside(grid, x, z, 3) && !isSea(grid, x, z) && !occ.blocked(x, z, mask, radius)
+    && !input.reserved?.(x,z,radius);
   const unit = (n: number): number => hashInt(n ^ seed) / 4294967296;
 
   /** True if open water lies within range of (x, z). */

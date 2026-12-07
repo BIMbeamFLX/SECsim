@@ -27,6 +27,7 @@ import {
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { CONFIG } from '../../config';
 import { CAST } from '../../npc/cast';
+import { STORY_HEIGHTS, storyFigureFile } from '../../npc/storyFigures';
 import { type CharacterAvatar, createBuilderAvatar } from '../../player/avatar';
 import { turnTowards } from '../../player/avatar/locomotion';
 import type { PhotoPose } from '../../player/camera';
@@ -44,6 +45,7 @@ import {
 } from '../art/insets';
 import { createTrailerModel, TRAILER_NODES, type TrailerModel } from '../assets/trailer';
 import type { Anchor, CinematicContext, CinematicScene } from '../engine/types';
+import { dressExtra } from '../extras';
 import { lineText } from '../script/text';
 import { whenApproachSettled } from './approach';
 import { arrivalIsland } from './approach/island';
@@ -79,7 +81,7 @@ import {
   KIOSK_END_S,
   shotAt,
 } from './arrival/script';
-import { type Figure, loadCastFigure } from './office/figure';
+import { type Figure, loadCastFigure, loadFigure } from './office/figure';
 
 export { ARRIVAL_END_S, ARRIVAL_PLAYABLE_S, ARRIVAL_SHOTS, ARRIVAL_WORLD_S };
 
@@ -178,8 +180,8 @@ const CAMERA: Record<'belt' | 'doors' | 'forecourt' | 'note' | 'kiosk' | 'scoote
   ],
   // From the front left of the kiosk: Dona Graça at her window, the player at the counter.
   kiosk: [
-    { t: 19, pos: [0.1, 1.7, -0.9], look: [3.2, 1.3, -3.0], fov: 46 },
-    { t: KIOSK_END_S, pos: [0.4, 1.65, -1.1], look: [3.2, 1.3, -3.0], fov: 42 },
+    { t: 19, pos: [0.1, 1.7, -0.9], look: [3.2, 1.95, -3.0], fov: 46 },
+    { t: KIOSK_END_S, pos: [0.4, 1.65, -1.1], look: [3.2, 1.95, -3.0], fov: 42 },
   ],
   scooter: [
     { t: KIOSK_END_S, pos: [1.6, 1.7, -4.6], look: [-1.5, 0.8, -0.8], fov: 46 },
@@ -241,11 +243,15 @@ const BUILDER_PATH: readonly Vec3[] = [
   [25.2, MARK.seat.x, MARK.seat.z],
 ];
 
-/** The cruise group: [x, z] beside the bus door, and when each one gets in. */
-const TOURISTS: readonly { x: number; z: number; inS: number; yaw: number }[] = [
-  { x: MARK.bus.x + TOUR_BUS.doorX + 0.6, z: 1.15, inS: 10.4, yaw: -2.4 },
-  { x: MARK.bus.x + TOUR_BUS.doorX + 1.5, z: 0.65, inS: 11.2, yaw: -2.0 },
-  { x: MARK.bus.x + TOUR_BUS.doorX + 2.3, z: 1.35, inS: 12.0, yaw: -1.7 },
+/**
+ * The cruise group: [x, z] beside the bus door, when each one gets in, and which intro figure
+ * it is: the last one in is the guide who herds them (speaker GUIDE, keeps colour), the rest
+ * are grey extras (cinematic/extras.ts).
+ */
+const TOURISTS: readonly { x: number; z: number; inS: number; yaw: number; figure: string }[] = [
+  { x: MARK.bus.x + TOUR_BUS.doorX + 0.6, z: 1.15, inS: 10.4, yaw: -2.4, figure: 'tourist' },
+  { x: MARK.bus.x + TOUR_BUS.doorX + 1.5, z: 0.65, inS: 11.2, yaw: -2.0, figure: 'tourist' },
+  { x: MARK.bus.x + TOUR_BUS.doorX + 2.3, z: 1.35, inS: 12.0, yaw: -1.7, figure: 'cruise-guide' },
 ];
 
 const COAST_SPEED_MPS = 14;
@@ -506,11 +512,12 @@ export function createArrivalScene(options: ArrivalSceneOptions = {}): ArrivalSc
       if (disposed) people.dispose();
       else bystanders = people;
     }),
-    optional(loadCastFigure(baseUrl, CAST.market_woman, 'stand', 1)).then((figure) => {
+    optional(loadFigure(baseUrl, storyFigureFile('graca'), STORY_HEIGHTS.graca, 'stand')).then((figure) => {
       graca = figure ? keepFigure(figure) : null;
     }),
-    ...TOURISTS.map((_, i) =>
+    ...TOURISTS.map((spot, i) =>
       optional(loadCastFigure(baseUrl, CAST.tourist, 'stand', i + 2)).then((figure) => {
+        if (figure) dressExtra(figure.object, spot.figure, 'arrival', `cruise:${i}`);
         tourists[i] = figure ? keepFigure(figure) : null;
       }),
     ),

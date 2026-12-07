@@ -78,25 +78,49 @@ export function drawBitcoinLogo(canvas: HTMLCanvasElement): void {
   ctx.restore();
 }
 
-/** Draw a number plate with the given text: white, dark frame, dark letters. */
-export function drawPlate(canvas: HTMLCanvasElement, text: string): void {
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-  const { width, height } = canvas;
+/** The rear plate picture (art2d.ts, ORDERS-b3.md A1): white film, rolled border, two screws. */
+export const SCOOTER_PLATE_ART = 'world-scooter-plate' as const;
+
+/** The plate inside its 256 x 256 picture: centred, 256 x 166, transparent above and below. */
+export const SCOOTER_PLATE_AREA = [0, 45, 256, 166] as const;
+
+/**
+ * Paint a number plate with the given text: the painted plate (or, until it loads and when it
+ * fails, white in a dark rounded frame) and dark letters between the screws.
+ */
+export function paintPlate(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  text: string,
+  image: CanvasImageSource | null,
+): void {
   const frame = height * 0.07;
   const radius = height * 0.14;
   ctx.clearRect(0, 0, width, height);
-  ctx.fillStyle = '#16181c';
-  ctx.beginPath();
-  ctx.roundRect(0, 0, width, height, radius);
-  ctx.fill();
-  ctx.fillStyle = '#f4f4ee';
-  ctx.beginPath();
-  ctx.roundRect(frame, frame, width - frame * 2, height - frame * 2, radius - frame);
-  ctx.fill();
+  if (image) {
+    const [sx, sy, sw, sh] = SCOOTER_PLATE_AREA;
+    ctx.drawImage(image, sx, sy, sw, sh, 0, 0, width, height);
+  } else {
+    ctx.fillStyle = '#16181c';
+    ctx.beginPath();
+    ctx.roundRect(0, 0, width, height, radius);
+    ctx.fill();
+    ctx.fillStyle = '#f4f4ee';
+    ctx.beginPath();
+    ctx.roundRect(frame, frame, width - frame * 2, height - frame * 2, radius - frame);
+    ctx.fill();
+  }
   ctx.fillStyle = '#16181c';
   ctx.font = `bold ${Math.round(height * 0.62)}px sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, width / 2, height * 0.54, width - frame * 4);
+  ctx.fillText(text, width / 2, height * 0.54, image ? width * 0.7 : width - frame * 4);
+}
+
+/** Draw a number plate with the given text: white, dark frame, dark letters. */
+export function drawPlate(canvas: HTMLCanvasElement, text: string): void {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  paintPlate(ctx, canvas.width, canvas.height, text, null);
 }

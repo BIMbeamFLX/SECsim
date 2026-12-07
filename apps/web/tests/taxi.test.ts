@@ -1,17 +1,28 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { OBJECTIVES } from '../src/objectives/data';
+import { holdsAtFlat } from '../src/objectives/logic';
 import { TAXI, TAXI_LINES, TAXI_UI } from '../src/taxi/data';
 import {
+  atLastDrop,
   createRide,
   type DestinationInput,
+  nearestPickup,
   parseTaxiSave,
   pickerKeys,
+  rankCallOffered,
   refusal,
   type TaxiPlace,
   taxiDestinations,
   visit,
 } from '../src/taxi/logic';
-import { createTaxiGeometry, TAXI_SIZE } from '../src/taxi/model';
+import { FrontSide, type Mesh, type MeshStandardMaterial, Vector3 } from 'three';
+import {
+  createRankSigns,
+  createTaxiGeometry,
+  parkedTaxiMatrix,
+  TAXI_SIZE,
+} from '../src/taxi/model';
 
 const FLAT: TaxiPlace = { nr: 3, name: 'Flat', x: 0, z: 890 };
 const COWORK: TaxiPlace = { nr: 2, name: 'Coworking', x: 174, z: 733 };
@@ -39,6 +50,19 @@ describe('taxi destinations', () => {
       ['Lido', null],
       ['Flat', 'home'],
     ]);
+  });
+
+  it('names a place the same in every list: the picker name wins over the world name', () => {
+    const names = TAXI_UI.placeNames;
+    const world = { ...COWORK, name: 'Coworking' };
+    // Monday: the story goal says "Cowork"; week 4: the known place from locations.json.
+    const monday = taxiDestinations(input({ goal: { ...COWORK, name: 'Cowork' }, names }));
+    const week4 = taxiDestinations(input({ goal: null, known: [world], names }));
+    expect(monday.find((d) => d.nr === 2)?.name).toBe('Cowork');
+    expect(week4.find((d) => d.nr === 2)?.name).toBe('Cowork');
+    expect(taxiDestinations(input({ goal: world, names }))[0].name).toBe('Cowork');
+    const src = readFileSync(new URL('../src/taxi/index.ts', import.meta.url), 'utf8');
+    expect(src).toContain('names: TAXI_UI.placeNames,');
   });
 
   it('never offers where the player stands, nor a place twice', () => {
@@ -91,6 +115,70 @@ describe('what the taxi knows', () => {
     for (const key of ['locked', 'riding', 'noRoad', 'busy', 'nowhere'] as const) {
       expect(TAXI_LINES[key].length).toBeGreaterThan(3);
     }
+  });
+});
+
+describe('taxi pickup', () => {
+  const reach = { roadM: TAXI.pickupRoadM, dropM: TAXI.dropPickupM };
+  // The Lido's arrival point lies further from the road than a pickup allows.
+  const road = { x: LIDO.x, z: LIDO.z - (TAXI.pickupRoadM + 15) };
+
+  it('picks up where it last dropped the player, also without a road in pickup reach', () => {
+    const ok = { unlocked: true, riding: false, busy: false, destinations: 2 };
+    const steps = { x: LIDO.x + 10, z: LIDO.z + 10 };
+    expect(atLastDrop(steps, null, TAXI.dropPickupM)).toBe(false);
+    expect(refusal({ ...ok, roadNear: atLastDrop(steps, null, TAXI.dropPickupM) })).toBe('noRoad');
+    expect(atLastDrop(steps, LIDO, TAXI.dropPickupM)).toBe(true);
+    expect(refusal({ ...ok, roadNear: atLastDrop(steps, LIDO, TAXI.dropPickupM) })).toBeNull();
+    // Walked off: the drop-off no longer counts, the road rule decides again.
+    const pool = { x: LIDO.x, z: LIDO.z + TAXI.dropPickupM + 1 };
+    expect(atLastDrop(pool, LIDO, TAXI.dropPickupM)).toBe(false);
+  });
+
+  it('points a refused call at the nearest pickup spot: the street or the last drop-off', () => {
+    const pool = { x: LIDO.x, z: LIDO.z + 120 };
+    expect(nearestPickup(pool, null, null, reach)).toBeNull();
+    expect(nearestPickup(pool, road, null, reach)).toEqual({ ...road, reachM: TAXI.pickupRoadM });
+    // The drop-off is nearer than the street behind it.
+    expect(nearestPickup(pool, road, LIDO, reach)).toEqual({
+      x: LIDO.x,
+      z: LIDO.z,
+      reachM: TAXI.dropPickupM,
+    });
+    // Up the hill the street is nearer than the drop-off.
+    const hill = { x: LIDO.x, z: LIDO.z - 200 };
+    expect(nearestPickup(hill, road, LIDO, reach)?.z).toBe(road.z);
+    expect(TAXI.pickupSearchM).toBeGreaterThan(TAXI.pickupRoadM);
+    // The chip names the step and the call key, as the refusal line names the street.
+    expect(TAXI_UI.streetChip).toContain(`${TAXI.callLabel}: taxi`);
+    expect(TAXI_UI.streetChip).toMatch(/street/);
+    expect(TAXI_LINES.noRoad).toMatch(/street/);
+    // At a rank the prompt names the chip's key as well, so one step has one key in both.
+    expect(TAXI_UI.rankPrompt).toContain(`${TAXI.callLabel} · call a taxi`);
+  });
+
+  it('offers the rank call only when nothing holds the player (one clear next step)', () => {
+    const free = { idle: true, nearRank: true, riding: false, held: false };
+    expect(rankCallOffered(free)).toBe(true);
+    // The move-in beat at the flat door: BrainOrb talks, dinner is next, no taxi on offer.
+    expect(rankCallOffered({ ...free, held: true })).toBe(false);
+    expect(rankCallOffered({ ...free, nearRank: false })).toBe(false);
+    expect(rankCallOffered({ ...free, riding: true })).toBe(false);
+    expect(rankCallOffered({ ...free, idle: false })).toBe(false);
+    // The prompt asks the same hold the call does.
+    const source = readFileSync(new URL('../src/taxi/index.ts', import.meta.url), 'utf8');
+    expect(source).toContain('held: options.blocked(),');
+    const game = readFileSync(new URL('../src/game.ts', import.meta.url), 'utf8');
+    const blocked = game.slice(game.indexOf("unlocked: () => story.passed('ride-to-flat'),"));
+    const held = blocked.slice(0, blocked.indexOf('riding: () =>'));
+    expect(held).toContain('story.scripted()');
+    expect(held).toContain('holdsAtFlat(OBJECTIVES, story.objective()?.id)');
+    // Sunday evening at the flat holds the player: dinner and bed, not the Monday taxi.
+    expect(holdsAtFlat(OBJECTIVES, 'dinner')).toBe(true);
+    expect(holdsAtFlat(OBJECTIVES, 'sleep')).toBe(true);
+    expect(holdsAtFlat(OBJECTIVES, 'walk-lido')).toBe(false);
+    expect(holdsAtFlat(OBJECTIVES, 'ride-to-flat')).toBe(false);
+    expect(holdsAtFlat(OBJECTIVES, null)).toBe(false);
   });
 });
 
@@ -153,6 +241,19 @@ describe('the taxi model and its hooks', () => {
     expect(box?.min.y ?? -1).toBeGreaterThanOrEqual(-1e-6);
   });
 
+  it('has sloping front and rear glass above the beltline', () => {
+    const geometry = createTaxiGeometry();
+    const position = geometry.getAttribute('position');
+    const normal = geometry.getAttribute('normal');
+    const slopes = new Set<number>();
+    for (let i = 0; i < position.count; i++) {
+      if (position.getY(i) < 1.4 || normal.getY(i) < 0.3 || Math.abs(normal.getZ(i)) < 0.4) continue;
+      slopes.add(Math.sign(normal.getZ(i)));
+    }
+    expect(slopes).toEqual(new Set([-1, 1]));
+    geometry.dispose();
+  });
+
   it('uses a free call key and marks every hook in game.ts', () => {
     const src = (path: string): string =>
       readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
@@ -168,6 +269,18 @@ describe('the taxi model and its hooks', () => {
       .filter((line) => /\btaxi\.(update|prompt|active|dispose|debug)\b/.test(line));
     expect(calls.length).toBeGreaterThan(4);
     for (const line of calls) expect(line, line).toContain('// flow hook');
+    // The game shows the way to the pickup spot on the chip and the route.
+    expect(game.match(/taxi\.pickupGuide\(\)/g)?.length).toBe(2);
+  });
+
+  it('hides the scooter prompt and keeps E off the scooter while the taxi talk is open', () => {
+    const game = readFileSync(new URL('../src/game.ts', import.meta.url), 'utf8');
+    expect(game).toContain('(story.scripted() || taxi.active ? null : vehicleHud.prompt) ??');
+    expect(game).not.toContain('(story.scripted() ? null : vehicleHud.prompt)');
+    expect(game).toContain('const taxiOpen = taxi.active; // flow hook');
+    expect(game).toContain('!story.scripted() && !taxiOpen) {');
+    // The frame idles the input while the taxi takes it: update() is true during the talk.
+    expect(game).toContain('taxi.update(dt, subject(), raw.interact) || // flow hook');
   });
 });
 
@@ -178,5 +291,37 @@ describe('taxi picker keys', () => {
     expect(pickerKeys(0)).toBe('');
     expect(TAXI_UI.keys).toContain('{keys}');
     expect(TAXI_UI.keys.replace('{keys}', pickerKeys(1))).toBe('1 · pick   Esc · cancel');
+  });
+});
+
+describe('parked rank taxi', () => {
+  it('sits on a sloping street with every wheel on the paving', () => {
+    // A street climbing 12 % along x and 4 % along z; the rank taxi parks heading along x.
+    const heightAt = (x: number, z: number): number => 36 + 0.12 * x + 0.04 * z;
+    const pose = { x: 10, y: heightAt(10, 5), z: 5, heading: Math.PI / 2 };
+    const matrix = parkedTaxiMatrix(pose, heightAt);
+    const halfL = TAXI_SIZE.lengthM * 0.35;
+    const halfW = TAXI_SIZE.widthM * 0.4;
+    for (const [side, along] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
+      const wheel = new Vector3(side * halfW, 0, along * halfL).applyMatrix4(matrix);
+      expect(Math.abs(wheel.y - heightAt(wheel.x, wheel.z))).toBeLessThan(0.03);
+    }
+    // Without a sampler it stays level, as before.
+    const level = new Vector3(0, 0, halfL).applyMatrix4(parkedTaxiMatrix(pose));
+    expect(level.y).toBeCloseTo(pose.y, 6);
+  });
+});
+
+describe('taxi rank sign', () => {
+  it('shows the plate the right way round from both sides: two front-side boards back to back', () => {
+    const signs = createRankSigns([{ x: 3, y: 1, z: -2, yaw: 0.4 }]);
+    const boards = signs.object.children.filter((child) => child.position.y > 3) as Mesh[];
+    expect(boards).toHaveLength(2);
+    for (const board of boards) {
+      expect((board.material as MeshStandardMaterial).side).toBe(FrontSide);
+    }
+    expect(boards[1].rotation.y - boards[0].rotation.y).toBeCloseTo(Math.PI, 6);
+    expect(boards[0].position.equals(boards[1].position)).toBe(true);
+    signs.dispose();
   });
 });

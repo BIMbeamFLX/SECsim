@@ -26,9 +26,17 @@ import {
 import { DecalGeometry } from 'three/examples/jsm/geometries/DecalGeometry.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { addDistanceCull } from '../render/distanceCull';
+import { addDistanceCull, cullLod, isSimpleShown } from '../render/distanceCull';
+import { simplifyGeometry } from '../render/simplify';
 import { SCOOTER } from './config';
-import { BITCOIN_ORANGE, drawBitcoinLogo, drawPlate } from './logo';
+import { withArt2d } from '../art2d';
+import {
+  BITCOIN_ORANGE,
+  drawBitcoinLogo,
+  drawPlate,
+  paintPlate,
+  SCOOTER_PLATE_ART,
+} from './logo';
 import { connectedComponents, partitionTriangles } from './split';
 
 /**
@@ -85,8 +93,8 @@ export interface ScooterModel {
   readonly rearRadiusM: number;
   /** Number of decals that found their surface (four logos and the plate). */
   readonly decalCount: number;
-  /** A new scooter object sharing geometry and materials with the template. */
-  instantiate(): Group;
+  /** Clone the scooter, optionally using its lighter body on a dedicated shadow layer. */
+  instantiate(shadowLayer?: number): Group;
   dispose(): void;
 }
 
@@ -531,6 +539,14 @@ function addDecals(root: Group): { count: number; disposables: { dispose(): void
     Math.round((cfg.textureSize * cfg.plateHeightM) / cfg.plateWidthM),
     (canvas) => drawPlate(canvas, '21M'),
   );
+  // The painted plate replaces the plain one once it has loaded (ORDERS-b3.md A1).
+  void withArt2d(SCOOTER_PLATE_ART, (_url, image) => {
+    const canvas = plateTexture.image as HTMLCanvasElement;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    paintPlate(ctx, canvas.width, canvas.height, '21M', image);
+    plateTexture.needsUpdate = true;
+  });
   const logoMaterial = decalMaterial(logoTexture);
   const plateMaterial = decalMaterial(plateTexture);
   plateMaterial.roughness = 0.45;
@@ -650,6 +666,13 @@ export async function loadScooterModel(url: string): Promise<ScooterModel> {
   }
   const decals = addDecals(root);
   disposables.push(...decals.disposables);
+  const body = root.getObjectByName(SCOOTER_NODES.body);
+  const fullBody = body instanceof Mesh ? body.geometry : null;
+  // All parked and ridden copies share these two index buffers and the same paint.
+  const distantBody = fullBody && error === null
+    ? await simplifyGeometry(fullBody, { ratio: 0.2, error: 0.008, permissive: true }).catch(() => null)
+    : null;
+  if (distantBody) disposables.push(distantBody);
 
   return {
     template: root,
@@ -659,9 +682,25 @@ export async function loadScooterModel(url: string): Promise<ScooterModel> {
     frontRadiusM: layout.frontRadius,
     rearRadiusM: layout.rearRadius,
     decalCount: decals.count,
-    instantiate(): Group {
+    instantiate(shadowLayer?: number): Group {
       const object = root.clone(true);
       addDistanceCull(object, SCOOTER.cullDistanceM);
+      const body = object.getObjectByName(SCOOTER_NODES.body);
+      const lod = cullLod(object);
+      if (lod && body instanceof Mesh && distantBody && fullBody) {
+        if (shadowLayer !== undefined) {
+          const caster = new Mesh(distantBody, body.material);
+          caster.name = 'scooter-body-shadow';
+          caster.layers.set(shadowLayer);
+          caster.castShadow = true;
+          body.castShadow = false;
+          body.add(caster);
+        }
+        lod.sizeM = SCOOTER.lengthM;
+        lod.onScreenSize = (px) => {
+          body.geometry = isSimpleShown(px, 60, body.geometry === distantBody) ? distantBody : fullBody;
+        };
+      }
       return object;
     },
     dispose(): void {

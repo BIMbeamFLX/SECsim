@@ -154,13 +154,33 @@ export function pingpongDirection(distance: number, length: number): number {
   return d <= length ? 1 : -1;
 }
 
+/** Walk a path back and forth, slowing to a pivot over the last half step. */
+export function sampleWalkerTurn(
+  travelled: number, length: number, speedMps: number, out: { s: number; yaw: number },
+): void {
+  const s = pingpong(travelled, length);
+  const dir = pingpongDirection(travelled, length);
+  out.s = s;
+  out.yaw = dir > 0 ? 0 : Math.PI;
+  const span = Math.min(0.42 * speedMps, length / 2);
+  const remaining = Math.min(s, length - s);
+  if (remaining >= span) return;
+  const atStart = s < length / 2;
+  const u = remaining / span;
+  // Integral of a linear deceleration: speed reaches zero when the feet pivot.
+  const inset = 0.5 * span * (1 - u) ** 2;
+  out.s += atStart ? inset : -inset;
+  const phase = (1 + (atStart ? dir : -dir) * u) / 2;
+  out.yaw = (atStart ? Math.PI : 0) + Math.PI * phase * phase * (3 - 2 * phase);
+}
+
 /** Share of walkers out at a daylight level (0 night .. 1 day): 0.3 at night, 1 by day. */
 export function densityShare(daylight: number): number {
   const t = Math.min(Math.max((daylight - 0.1) / 0.5, 0), 1);
   return 0.3 + 0.7 * t * t * (3 - 2 * t);
 }
 
-/** Point and unit tangent at distance s along a path. */
+/** Write x/z, optionally the unit tangent (4 entries) and containing segment index (5). */
 export function pointOnPath(path: WalkPath, s: number, out: Float64Array): Float64Array {
   const { points, along } = path;
   const n = along.length;
@@ -178,11 +198,14 @@ export function pointOnPath(path: WalkPath, s: number, out: Float64Array): Float
   const z0 = points[lo * 2 + 1];
   const x1 = points[hi * 2];
   const z1 = points[hi * 2 + 1];
-  const len = Math.hypot(x1 - x0, z1 - z0) || 1;
   out[0] = x0 + (x1 - x0) * t;
   out[1] = z0 + (z1 - z0) * t;
-  out[2] = (x1 - x0) / len;
-  out[3] = (z1 - z0) / len;
+  if (out.length >= 5) out[4] = lo;
+  if (out.length >= 4) {
+    const len = Math.hypot(x1 - x0, z1 - z0) || 1;
+    out[2] = (x1 - x0) / len;
+    out[3] = (z1 - z0) / len;
+  }
   return out;
 }
 
@@ -245,6 +268,13 @@ function runs(line: number[][], ok: (x: number, z: number) => boolean): WalkPath
     }
     const last = current[current.length - 1];
     if (last) run += Math.hypot(point[0] - last[0], point[1] - last[1]);
+    // Test every pavement sample, then keep only bends and endpoints for runtime motion.
+    if (last && current.length >= 2) {
+      const prev = current[current.length - 2];
+      const ax = last[0] - prev[0], az = last[1] - prev[1];
+      const bx = point[0] - last[0], bz = point[1] - last[1];
+      if (Math.abs(ax * bz - az * bx) < 1e-9 && ax * bx + az * bz > 0) current.pop();
+    }
     current.push(point);
     if (run >= MAX_RUN_M) {
       flush();
@@ -447,4 +477,38 @@ export function indexPlan(plan: CrowdPlan, cellM: number): CrowdCells {
     add(standers, cellKey(Math.floor(s.x / cellM), Math.floor(s.z / cellM)), i),
   );
   return { cellM, walkers, sitters, standers };
+}
+
+/** Cache the ordered candidates until an edge of the camera's search square crosses a cell. */
+export function createCrowdQuery(cells: CrowdCells) {
+  type Candidates = { walkers: number[]; sitters: number[]; standers: number[] };
+  let result: Candidates[] = [];
+  let left = NaN, right = NaN, top = NaN, bottom = NaN;
+  return (x: number, z: number, radius: number): readonly Candidates[] => {
+    const minX = Math.floor((x - radius) / cells.cellM), maxX = Math.floor((x + radius) / cells.cellM);
+    const minZ = Math.floor((z - radius) / cells.cellM), maxZ = Math.floor((z + radius) / cells.cellM);
+    if (minX === left && maxX === right && minZ === top && maxZ === bottom) return result;
+    left = minX;
+    right = maxX;
+    top = minZ;
+    bottom = maxZ;
+    result = [];
+    const seen = new Set<number>();
+    for (let cx = left; cx <= right; cx++) {
+      for (let cz = top; cz <= bottom; cz++) {
+        const key = cellKey(cx, cz);
+        const walkers: number[] = [];
+        for (const id of cells.walkers.get(key) ?? []) {
+          if (seen.has(id)) continue;
+          seen.add(id);
+          walkers.push(id);
+        }
+        const sitters = cells.sitters.get(key), standers = cells.standers.get(key);
+        if (walkers.length || sitters || standers) {
+          result.push({ walkers, sitters: sitters ?? [], standers: standers ?? [] });
+        }
+      }
+    }
+    return result;
+  };
 }

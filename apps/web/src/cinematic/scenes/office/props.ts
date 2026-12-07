@@ -46,11 +46,14 @@ import {
   SWITCH,
 } from './layout';
 import {
+  OFFICE_ART,
+  OFFICE_PRINT_ART,
   paint,
   pizzaBox,
   pizzaTop,
   plaque,
   poster,
+  swapInPicture,
   switchLabel,
   toTexture,
   zineCover,
@@ -83,8 +86,13 @@ const grey = (hex: number, roughness = 0.8): MeshStandardMaterial =>
 function pillarSigns(root: Group, textures: Texture[], scale: number): void {
   const pillar = PILLARS[1];
   const face = pillar.z + 0.226;
-  const plaqueTex = toTexture(plaque(Math.round(512 * scale), Math.round(160 * scale)));
-  const posterTex = toTexture(poster(Math.round(384 * scale), Math.round(512 * scale)));
+  const [qw, qh] = [Math.round(512 * scale), Math.round(160 * scale)];
+  const [pw, ph] = [Math.round(384 * scale), Math.round(512 * scale)];
+  const plaqueTex = toTexture(plaque(qw, qh));
+  const posterTex = toTexture(poster(pw, ph));
+  // The painted steel plaque and hourglass poster, at the planes' own aspects (3.2 and 0.75).
+  swapInPicture(OFFICE_ART.plaque, plaqueTex, (image) => plaque(qw, qh, image));
+  swapInPicture(OFFICE_ART.poster, posterTex, (image) => poster(pw, ph, image));
   textures.push(plaqueTex, posterTex);
   const plate = new Mesh(
     new PlaneGeometry(0.4, 0.125),
@@ -147,6 +155,7 @@ function wallSwitch(
 ): { toggle: Object3D; sleeve: Object3D } {
   const labelTex = toTexture(switchLabel());
   textures.push(labelTex);
+  swapInPicture(OFFICE_PRINT_ART.switch, labelTex, (image) => switchLabel(256, 96, image));
   const plate = new Mesh(boxAt(0.012, 0.12, 0.08), grey(0xd6d6d2, 0.5));
   plate.position.set(SWITCH.x - 0.006, SWITCH.y - 0.06, SWITCH.z);
   root.add(plate);
@@ -237,15 +246,28 @@ function sector(radius: number, angle: number): BufferGeometry {
   return out;
 }
 
+/**
+ * Canvas side of the pizza top: 1024 on the high tier, where s05c shows it across the main
+ * panel, 512 on medium and 256 on low.
+ */
+export function pizzaTopSize(quality: 'low' | 'medium' | 'high'): number {
+  return quality === 'high' ? 1024 : quality === 'medium' ? 512 : 256;
+}
+
 /** Pizza on its box on the counter, whole and in 64 hair-thin slices, and the little press. */
 function pizza(
   root: Group,
   textures: Texture[],
   scale: number,
+  quality: 'low' | 'medium' | 'high',
 ): { whole: Mesh; sliced: Mesh; press: Object3D; hands: Object3D } {
-  const topTex = toTexture(pizzaTop(Math.round(512 * scale)));
-  const boxTex = toTexture(pizzaBox(Math.round(512 * scale), Math.round(512 * scale)));
+  const topSize = pizzaTopSize(quality);
+  const lid = Math.round(512 * scale);
+  const topTex = toTexture(pizzaTop(topSize));
+  const boxTex = toTexture(pizzaBox(lid, lid));
   textures.push(topTex, boxTex);
+  swapInPicture(OFFICE_PRINT_ART.pizza, topTex, (image) => pizzaTop(topSize, image));
+  swapInPicture(OFFICE_PRINT_ART.lid, boxTex, (image) => pizzaBox(lid, lid, image));
   const box = new Mesh(
     boxAt(0.5, 0.012, 0.5),
     [grey(0xb9ab92), grey(0xb9ab92), new MeshStandardMaterial({ map: boxTex, roughness: 0.9 })]
@@ -301,6 +323,7 @@ function insert(root: Group, textures: Texture[]): Object3D {
   const p = pizzaTop(256);
   const tex = toTexture(p);
   textures.push(tex);
+  swapInPicture(OFFICE_PRINT_ART.pizza, tex, (image) => pizzaTop(256, image));
   const group = new Group();
   // See-through, but solid enough to get its ink line: it writes depth.
   const slice = new Mesh(
@@ -337,6 +360,7 @@ function insert(root: Group, textures: Texture[]): Object3D {
 function printer(
   root: Group,
   textures: Texture[],
+  scale: number,
 ): { zine: Object3D; hand: Object3D } {
   const y = PRINTER.cabinetY;
   root.add(new Mesh(boxAt(0.62, y, 0.5, PRINTER.x, 0, PRINTER.z), grey(0x7c7f82, 0.6)));
@@ -347,8 +371,11 @@ function printer(
   root.add(new Mesh(body, grey(0xc4c6c8, 0.5)));
   root.add(new Mesh(boxAt(0.4, 0.012, 0.012, PRINTER.x, y + 0.13, PRINTER.z - 0.215),
     grey(0x222324, 0.4)));
-  const coverTex = toTexture(zineCover());
+  // The painted zine (512x720) at its own pixels on medium and high, half on low.
+  const [zw, zh] = [Math.round(512 * scale), Math.round(720 * scale)];
+  const coverTex = toTexture(zineCover(zw, zh));
   textures.push(coverTex);
+  swapInPicture(OFFICE_PRINT_ART.zine, coverTex, (image) => zineCover(zw, zh, image));
   const pages = grey(0xe8e6df, 0.9);
   const cover = new MeshStandardMaterial({ map: coverTex, roughness: 0.8 });
   const zine = new Mesh(boxAt(0.15, 0.012, 0.21), [pages, pages, cover, pages, pages, pages]);
@@ -400,9 +427,9 @@ export function buildProps(root: Group, quality: 'low' | 'medium' | 'high'): Off
   pillarSigns(root, textures, scale);
   const hazeMaterial = haze(root, textures);
   const sw = wallSwitch(root, textures);
-  const pz = pizza(root, textures, scale);
+  const pz = pizza(root, textures, scale, quality);
   const slice = insert(root, textures);
-  const pr = printer(root, textures);
+  const pr = printer(root, textures, scale);
   const badgeDisplay = badgeReader(root);
   const light = liftLight(root);
   const bloom = hourFlowers(root);

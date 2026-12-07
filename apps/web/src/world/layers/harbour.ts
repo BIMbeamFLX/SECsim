@@ -24,6 +24,8 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { CONFIG, type Quality } from '../../config';
 import type { PhysicsWorld } from '../../physics/world';
 import { NOISE_GLSL } from '../../render/noise.glsl';
+import { passengerWakeFor } from './sea/passengerWake';
+import { extendMaterial, insertAfter } from '../../render/shader';
 import type { TextureSet } from '../../render/textures';
 import type { Rng } from '../../util/random';
 import { ChunkGroup, groupByChunk } from '../chunks';
@@ -67,6 +69,8 @@ import {
 } from './harbour/coastKit';
 import { BOAT_PROPS, BoatFleet, extendBoatMaterial } from './harbour/fleet';
 import { passengerTraffic } from './harbour/passengers';
+import { addMolheFenders } from './harbour/fenders';
+import { ModelBuilder, rgb } from './harbour/model';
 import { createShipAccess } from './harbour/boarding';
 import { createFlag, disposeFlag } from './harbour/flag';
 import { loadKit } from './harbour/kit';
@@ -150,6 +154,67 @@ function surfaceMaterial(set: TextureSet, colour: number, flat = false): MeshSta
     roughness: 1,
     metalness: 0,
     flatShading: flat,
+  });
+}
+
+/** Cast slabs along the marina, with joints that fade below a pixel at long range. */
+function quayPaving(set: TextureSet, basalt: TextureSet): MeshStandardMaterial {
+  return extendMaterial(surfaceMaterial(set, 0xcad1ee), {
+    key: 'quay-paving-bank',
+    uniforms: { uBankRock: { value: basalt.map }, uRockTileM: { value: basalt.repeatMeters } },
+    edit(shader) {
+      shader.vertexShader = insertAfter(shader.vertexShader, 'common',
+        'varying vec3 vQuayMetres; varying vec3 vQuayNormal;');
+      shader.vertexShader = insertAfter(shader.vertexShader, 'begin_vertex', `
+        vQuayMetres = position;
+        vQuayNormal = normal;
+      `);
+      shader.fragmentShader = insertAfter(shader.fragmentShader, 'common',
+        'varying vec3 vQuayMetres; varying vec3 vQuayNormal; uniform sampler2D uBankRock; uniform float uRockTileM;');
+      shader.fragmentShader = insertAfter(shader.fragmentShader, 'color_fragment', `
+        vec2 vSlab = mat2(0.95, -0.31, 0.31, 0.95) * vQuayMetres.xz / vec2(4.2, 2.8);
+        vec2 span = max(fwidth(vSlab), vec2(0.0001));
+        vec2 cell = floor(vSlab);
+        vec2 edge = 0.5 - abs(fract(vSlab) - 0.5);
+        vec2 joint = (1.0 - smoothstep(vec2(0.0), span + 0.006, edge))
+          * min(vec2(1.0), 0.010 / span);
+        float tone = fract(dot(cell, vec2(0.413, 0.655)));
+        float readable = 1.0 - smoothstep(0.08, 0.40, max(span.x, span.y));
+        diffuseColor.rgb *= 1.0 + readable * (0.13 * (tone - 0.5)
+          - 0.50 * max(joint.x, joint.y));
+        vec3 bankNormal = normalize(vQuayNormal);
+        float up = abs(bankNormal.y);
+        float bank = smoothstep(0.06, 0.22, up) * (1.0 - smoothstep(0.82, 0.97, up));
+        vec2 rockUV = vQuayMetres.xz / uRockTileM;
+        vec2 rockDx = dFdx(rockUV), rockDy = dFdy(rockUV);
+        vec2 aa = max(fwidth(vQuayMetres.xz / 0.95), vec2(0.001));
+        float wy = max(fwidth(vQuayMetres.y / 0.48), 0.001);
+        if (bank > 0.0) {
+          vec3 rock = textureGrad(uBankRock, rockUV, rockDx, rockDy).rgb;
+          mat2 turn = mat2(0.65, -0.41, 0.41, 0.65);
+          vec3 crossing = textureGrad(uBankRock, turn * rockUV, turn * rockDx, turn * rockDy).rgb;
+          float band = sin(dot(vQuayMetres.xz, vec2(0.19, 0.37)) + 0.8 * vQuayMetres.y);
+          rock = mix(rock, crossing, smoothstep(-0.75, 0.75, band));
+          float dry = smoothstep(0.3, 1.6, vQuayMetres.y);
+          // Steep retaining banks have staggered beds of dressed basalt. Project vertically
+          // so horizontal water-side views retain the stone courses up the slope.
+          float row = vQuayMetres.y / 0.48;
+          vec2 along = vQuayMetres.xz / 0.95 + 0.5 * mod(floor(row), 2.0);
+          vec2 ends = 0.5 - abs(fract(along) - 0.5);
+          vec2 seams = (1.0 - smoothstep(vec2(0.0), aa + 0.028, ends)) * min(vec2(1.0), 0.045 / aa);
+          float bed = (1.0 - smoothstep(0.0, wy + 0.035, 0.5 - abs(fract(row) - 0.5))) * min(1.0, 0.06 / wy);
+          float axis = smoothstep(0.40, 0.75, abs(bankNormal.x));
+          float vertical = mix(seams.x, seams.y, axis);
+          vec2 blockTone = fract(floor(along) * 0.618 + floor(row) * 0.382);
+          float dressed = 1.0 - smoothstep(0.55, 0.83, up);
+          vec3 basaltColour = (rock * 0.78 + vec3(0.035, 0.038, 0.042)) * mix(0.58, 1.0, dry);
+          float blocks = (mix(blockTone.x, blockTone.y, axis) - 0.5)
+            * (1.0 - smoothstep(0.12, 0.45, max(wy, max(aa.x, aa.y))));
+          basaltColour *= 1.0 + (0.45 * blocks - 0.55 * max(bed, vertical)) * dressed;
+          diffuseColor.rgb = mix(diffuseColor.rgb, basaltColour, bank);
+        }
+      `);
+    },
   });
 }
 
@@ -407,7 +472,7 @@ export function createHarbourLayer(): Layer {
     quaySolid = solid;
     const tiles = {
       cap: ctx.textures.get('concrete').repeatMeters,
-      wall: ctx.textures.get('basalt_rock').repeatMeters,
+      wall: ctx.textures.get('cobble_basalt').repeatMeters,
     };
     const seaY = ctx.data.meta.sea_level_m;
     for (const piece of splitQuaySolid(solid, CONFIG.world.chunkSizeM)) {
@@ -687,7 +752,7 @@ export function createHarbourLayer(): Layer {
       const concrete = ctx.textures.get('concrete');
       const materials: Record<PierMaterial, Material> = {
         // Cool tint against the khaki texture: mole crowns, decks and quay caps read as grey.
-        concrete: surfaceMaterial(concrete, 0xcad1ee),
+        concrete: quayPaving(concrete, ctx.textures.get('basalt_rock')),
         wall: surfaceMaterial(concrete, 0xa39f96),
         wood: surfaceMaterial(ctx.textures.get('wood'), 0xc9b596),
         rock: surfaceMaterial(ctx.textures.get('basalt_rock'), 0x868786, true),
@@ -716,8 +781,32 @@ export function createHarbourLayer(): Layer {
       addAprons(ctx, chunks, aprons, materials.rock);
       addArmour(ctx, chunks, plans, aprons, boulderMaterial, unitMaterial);
       addPosts(ctx, chunks, plans, index);
-      const quayWall = surfaceMaterial(ctx.textures.get('basalt_rock'), 0x969593);
+      const quayWall = surfaceMaterial(ctx.textures.get('cobble_basalt'), 0xdce6f3);
       addQuays(ctx, chunks, planned, materials.concrete, quayWall, aprons.length > 0);
+      chunks.batch(mesh => mesh.name.startsWith('piers-') || mesh.name.startsWith('quay-'));
+      if (ctx.data.buildings.some(b => b.id === 'w165551867')) {
+        const fittings = new ModelBuilder();
+        const steel = rgb('#737b7a'), housing = rgb('#3f4748'), lens = rgb('#dcdbce');
+        // Twin floodlight heads along the working quay in front of Forte do Ilhéu.
+        for (const [x, z] of [[-76, 1741], [-9, 1730], [46, 1720]]) {
+          const base = index.surfaceAt(x, z);
+          if (base === null) continue;
+          const top = base + 10.8;
+          fittings.tube([x, base, z], [x, top, z], .17, .10, 8, steel);
+          for (const side of [-1, 1]) {
+            const tip = x + side * .92;
+            fittings.tube([x, top - .24, z], [tip, top, z], .08, .07, 6, steel);
+            fittings.box(tip, top, z, .83, .25, .62, housing);
+            fittings.box(tip, top - .045, z, .70, .045, .49, lens);
+          }
+        }
+        if (quaySolid) addMolheFenders(fittings, quaySolid.faces);
+        if (fittings.triangleCount) {
+          const fixtures = new Mesh(fittings.geometry(), new MeshStandardMaterial({ vertexColors: true }));
+          fixtures.name = 'molhe-quay-fixtures';
+          chunks.add(fixtures.name, fixtures, { maxDistance: ctx.settings.lod.farM });
+        }
+      }
 
       const sea = ctx.data.meta.sea_level_m;
       const shelter = buildShelter(ctx.grid, plans);
@@ -753,9 +842,11 @@ export function createHarbourLayer(): Layer {
         quality: ctx.quality,
         anisotropy: ctx.settings.anisotropy,
       };
-      const [boatsAtHarbour, shipAsset] = await Promise.all([
+      const hasPassengers = ctx.data.buildings.some(b => b.id === 'w165551867');
+      const [boatsAtHarbour, shipAsset, liner] = await Promise.all([
         loadPropAssets(HARBOUR_PROPS, propOptions),
         loadPropFolder(`${ctx.assetBaseUrl}models/world/funchal-carrack/`, propOptions),
+        hasPassengers ? loadPropFolder(`${ctx.assetBaseUrl}models/world/funchal-liner/`, propOptions) : null,
       ]);
       assets = boatsAtHarbour;
       if (shipAsset) assets.set('ship', shipAsset);
@@ -772,7 +863,7 @@ export function createHarbourLayer(): Layer {
         harbour && !berth ? findAnchorage(ctx.grid, index, harbour.x, harbour.z) : null;
       const place = berth ?? (anchorage && { ...anchorage, yaw: Math.atan2(-wind.x, -wind.z) });
       if (place) {
-        ship = shipAsset ? createRealShip(shipAsset) : createShip();
+        ship = shipAsset ? createRealShip(shipAsset, time, flagSpeed) : createShip();
         shipYaw = place.yaw;
         shipGain = berth ? SHIP_SWELL_GAIN.berthed : SHIP_SWELL_GAIN.anchored;
         ship.position.set(place.x, sea, place.z);
@@ -833,17 +924,17 @@ export function createHarbourLayer(): Layer {
         root.add(coast.yachts.object);
       }
 
-      if (ctx.data.buildings.some(b => b.id === 'w165551867')) {
-        passengers = passengerTraffic();
+      if (hasPassengers) {
+        passengers = passengerTraffic(passengerWakeFor(ctx.scene), liner);
         root.add(...passengers.ships);
-        passengers.update(ctx.time.elapsed, sea);
+        passengers.update(ctx.time.elapsed, sea, ctx.env.daylight);
       }
       ctx.scene.add(root);
     },
     update(_dt: number, ctx: WorldContext): void {
       if (!chunks) return;
       time.value = ctx.time.elapsed;
-      passengers?.update(time.value, ctx.data.meta.sea_level_m);
+      passengers?.update(time.value, ctx.data.meta.sea_level_m, ctx.env.daylight);
       foamLight.value = 0.02 + 0.78 * ctx.env.daylight;
       projection.multiplyMatrices(ctx.camera.projectionMatrix, ctx.camera.matrixWorldInverse);
       frustum.setFromProjectionMatrix(projection);

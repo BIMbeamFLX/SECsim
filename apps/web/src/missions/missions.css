@@ -1,0 +1,236 @@
+.mission-page > button, .mission-controls button, .mission-buoys button {
+  display: block;
+  margin: .45rem 0;
+  width: 100%;
+}
+.mission-page small { color: var(--ui-dim); }
+.mission-page h3 { font-size: var(--ui-fs-l); text-transform: none; }
+.mission-field { padding: .75rem; background: var(--ui-raised); border-radius: 8px; }
+.mission-field svg, .mission-controls input { display: block; width: 100%; }
+.mission-field code, .mission-controls .mission-digest { overflow-wrap: anywhere; white-space: normal; }
+.mission-controls .mission-digest { font-family: monospace; text-align: left; }
+.mission-hand { display: grid; grid-template-columns: repeat(3,1fr); gap: .4rem; }
+.mission-page button[aria-pressed="true"] { outline: 2px solid var(--ui-orange); }
+.mission-page button:disabled { opacity: .5; }
+.mission-page [hidden] { display: none; }
+.mission-guests { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .65rem; }
+.mission-guests span {
+  display: inline-flex;
+  align-items: center;
+  gap: .2em;
+  padding: .2rem .5rem;
+  border: 1px dashed var(--ui-line);
+}
+.mission-guests svg { width: 1em; height: 1em; flex: none; }
+.mission-guests .is-delivered { border: 1px solid #b080ec; color: #d9b6ff; }
+.mission-field .mission-stream { stroke-dasharray: 3 5; }
+
+/* Engraved illustrations share a paper ground with the receipts and court markings. */
+.mission-plate {
+  margin-block: .45rem .65rem;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #e7ddc4;
+}
+.mission-field .mission-plate svg {
+  display: block;
+  width: 100%;
+  max-height: clamp(7rem, 26dvh, 15rem);
+}
+.mission-plate [data-water] {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  transition: transform 240ms ease-out;
+}
+.mission-field .levada-beds { margin-block: .2rem .65rem; align-items: stretch; }
+.mission-field .levada-beds > div { margin-top: 0; }
+.mission-field .levada-beds strong {
+  display: inline;
+  height: auto;
+  margin-left: .35rem;
+  color: #e7ba82;
+  font-variant-numeric: tabular-nums;
+  background: none;
+  border: 0;
+}
+.mission-slip, .mission-field blockquote {
+  margin: .45rem 0 .15rem;
+  padding: .3rem .65rem;
+  border-inline-start: 2px solid #ba8855;
+}
+.mission-buoys { display: flex; gap: .35rem; }
+.mission-buoys button { flex: 1; min-width: 0; line-height: 1.15; }
+.mission-buoys button small {
+  display: block;
+  margin-top: .12rem;
+  color: inherit;
+  font-size: .76em;
+  text-transform: none;
+}
+.mission-plate [data-live] circle { fill: #687978; stroke: #303f40; }
+.mission-plate [data-live="true"] circle { fill: #eee5c8; }
+.mission-plate [data-aimed="true"] circle { stroke: #ef964e; stroke-width: 2.5; }
+.mission-plate [data-live] path { fill: none; stroke: #222e2f; stroke-width: 2; }
+.mission-plate [data-live="true"] path { display: none; }
+.mission-hand .ui-button {
+  min-height: 3.2rem;
+  border: 1px solid #a7987b;
+  border-radius: 4px;
+  color: #303937;
+  background: #efdfbe;
+  font-variant-numeric: tabular-nums;
+}
+.mission-hand .ui-button::after {
+  content: "";
+  display: block;
+  height: .45rem;
+  margin: .2rem auto 0;
+  width: .55rem;
+  background: radial-gradient(circle, #b96d38 44%, transparent 47%) 0 0 / .55rem .45rem repeat-x;
+}
+.mission-hand .ui-button[data-pips="2"]::after { width: 1.1rem; }
+.mission-hand .ui-button[data-pips="3"]::after { width: 1.65rem; }
+.mission-plate + code { display: block; letter-spacing: .035em; }
+@media (prefers-reduced-motion: reduce) {
+  .mission-plate [data-water] { transition: none; }
+}
+
+/* The crew logbook: a book to read. This week's chain, the stamped log, the six weeks. */
+.mission-page .logbook-title { margin-bottom: 0; }
+/* The painted header strip (ui-log-header, 716x200 at 358x100) with the title on its calm left
+   third (quests/logbook-art.ts); never wider than shown, never stretched. */
+.logbook-title.has-art { position: relative; max-width: 358px; }
+.logbook-header { display: block; width: 100%; height: auto; aspect-ratio: 716 / 200; border-radius: 6px; }
+.logbook-title-text {
+  position: absolute; left: 5%; top: 50%; width: 30%; transform: translateY(-50%);
+  color: #f3e6cc; line-height: 1.1; text-shadow: 0 1px 3px #000, 0 0 8px rgb(0 0 0 / 70%);
+}
+.logbook-parrot { display: inline-flex; color: var(--ui-copper); }
+.logbook-week { margin: 0 0 .6rem; color: var(--ui-dim); }
+.mission-page .logbook-head {
+  margin: 1rem 0 .35rem;
+  color: var(--ui-orange);
+  font-size: var(--ui-fs-xs);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.logbook-list { margin: 0; padding: 0; list-style: none; }
+.logbook-row { padding: .45rem .6rem; border-bottom: 1px solid var(--ui-line); }
+.logbook-line { display: flex; gap: .5rem; align-items: baseline; }
+.logbook-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.logbook-note { margin: .15rem 0 0; color: var(--ui-dim); font-size: var(--ui-fs-s); }
+.logbook-stamp {
+  padding: .05rem .45rem;
+  border: 1.5px solid currentColor;
+  border-radius: var(--ui-radius-s);
+  color: var(--ui-phosphor);
+  font-family: var(--ui-font-display);
+  font-size: var(--ui-fs-xs);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: rotate(-2deg);
+}
+.logbook-stamp[data-stamp="heard"] { color: var(--ui-copper); }
+/* The inked rubber-stamp frame (ui-stamp art, 640x200) at its own aspect, masked in the stamp's
+   colour; the word stays text (quests/logbook-art.ts). */
+.logbook-stamp-art .logbook-stamp {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 5.6em;
+  aspect-ratio: 640 / 200;
+  padding: 0 .75em;
+  border: 0;
+  line-height: 1;
+}
+.logbook-stamp-art .logbook-stamp::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: currentcolor;
+  -webkit-mask: var(--logbook-stamp-art) center / 100% 100% no-repeat;
+  mask: var(--logbook-stamp-art) center / 100% 100% no-repeat;
+  pointer-events: none;
+}
+/* The week's crest before its name (quests/logbook-art.ts); weeks still ahead stay dim. */
+.logbook-crest {
+  flex: none;
+  align-self: center;
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+}
+.logbook-row[data-done="false"] .logbook-crest { opacity: .55; }
+.logbook-row[data-week] .logbook-line { align-items: center; }
+.logbook-row[data-status="now"] {
+  border-inline-start: 3px solid var(--ui-orange);
+  background: var(--ui-orange-soft);
+  font-weight: 600;
+}
+.logbook-row[data-status="now"] .logbook-note { font-weight: 400; color: var(--ui-text); }
+.logbook-row[data-status="later"], .logbook-row[data-done="false"] { color: var(--ui-dim); }
+.logbook-row[data-done="true"] .logbook-name [data-icon="check"] { color: var(--ui-phosphor); vertical-align: -2px; }
+
+/* The Friday barbecue invitation (invite.ts): the painted card carries the title and the tags,
+   the code's purple wax and seal glyph sit in its ring. Plain until the card has loaded. */
+.mission-invite.is-painted {
+  position: relative;
+  container-type: inline-size;
+  max-width: 30rem;
+  aspect-ratio: 640 / 240;
+  margin-block: .2rem .45rem;
+  color: #2b241c;
+  background: var(--invite) center / 100% 100% no-repeat;
+}
+.mission-invite.is-painted .mission-invite-words {
+  position: absolute;
+  left: var(--invite-left);
+  right: var(--invite-right);
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: clamp(10px, 3.6cqw, 15px);
+  line-height: 1.25;
+  text-align: center;
+}
+.mission-invite.is-painted strong { display: block; text-wrap: balance; }
+.mission-invite.is-painted strong span { display: block; }
+.mission-invite.is-painted .mission-invite-dot { display: none; }
+.mission-invite.is-painted .mission-guests { justify-content: center; gap: .3em; margin-top: .5em; }
+.mission-invite.is-painted .mission-guests span {
+  padding: .1em .4em;
+  border-color: #8b7a5d;
+  font-size: .92em;
+  white-space: nowrap;
+}
+.mission-invite.is-painted .mission-guests .is-delivered { border-color: #6a3fc0; color: #4b2392; }
+.mission-invite-wax {
+  position: absolute;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  background: no-repeat center / contain;
+  animation: mission-stamp .28s ease-out;
+}
+.mission-invite-wax svg { width: 52%; height: 52%; opacity: .82; }
+@keyframes mission-stamp { from { transform: translate(-50%, -50%) scale(1.5); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .mission-invite-wax { animation: none; } }
+
+/* The ATM's words on its painted thermal slip (512x220, torn top, hourglass band). */
+.mission-field blockquote.mission-atm-slip {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  max-width: 20rem;
+  aspect-ratio: 512 / 220;
+  margin-inline: auto;
+  padding: 11% 14% 6%;
+  border: 0;
+  color: #34332e;
+  font-size: .95rem;
+  line-height: 1.3;
+  text-align: center;
+  background: var(--slip) center / 100% 100% no-repeat;
+}

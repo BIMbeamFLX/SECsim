@@ -158,7 +158,9 @@ float secMacro = secFbm2(secXZ * 0.0032 + 11.0);
 float secMid = secFbm2(secXZ * 0.027 + 3.7);
 float secFine = secNoise2(secXZ * 0.33 + 19.0);
 vec2 secWarp = vec2(secNoise2(secXZ * 0.055 + 5.1), secNoise2(secXZ * 0.055 + 41.3)) - 0.5;
-vec2 secUvW = secUv + (secWarp * 14.0 + (secFine - 0.5) * 2.0) * secMapXform.xy;
+// Anchor quay paving to the surveyed ground. Inland, break up coarse cover boundaries.
+vec2 secUvW = secUv + (secWarp * 14.0 + (secFine - 0.5) * 2.0) * secMapXform.xy
+  * smoothstep(8.0, 18.0, secH);
 vec4 secA = texture2D(secSplatA, secUvW);
 vec4 secB = texture2D(secSplatB, secUvW);
 vec4 secZone = texture2D(secSplatC, secUvW);
@@ -503,6 +505,22 @@ secNt = normalize(
 );
 
 // Large-scale variation, cavities, wet seam at the waterline, sea bed.
+// Metre-scale fractures break up the exposed lava faces seen from the water.
+float secFractureWeight = secRockW * secCoastal * (1.0 - secBeach) * smoothstep(0.35, 0.85, secTanS)
+  * (1.0 - smoothstep(0.35, 1.0, secFoot));
+if (secFractureWeight > 0.01) {
+  float along = dot(secXZ, vec2(0.32, 0.19));
+  float bed = secH * 0.45 + along * 0.35 + 2.2 * secSmall + secMid;
+  float band = floor(bed);
+  float joint = along - secH * 0.24 + 1.4 * secSmall + 0.17 * band;
+  float block = secNoise2(vec2(floor(joint), band) * 9.7);
+  vec2 rim = 0.5 - abs(fract(vec2(joint, bed)) - 0.5);
+  vec2 cracks = (1.0 - smoothstep(vec2(0.0), vec2(0.085 + secFoot * 0.15), rim))
+    * smoothstep(vec2(0.30), vec2(0.73), vec2(secSmall, 1.0 - secFine));
+  float shade = 1.0 - 0.32 * max(cracks.x, cracks.y);
+  vec3 lava = mix(vec3(0.020, 0.022, 0.027), vec3(0.082, 0.073, 0.067), block);
+  secAlb = mix(secAlb, lava * shade * (0.65 + 0.70 * secFine), secFractureWeight * 0.68);
+}
 secAlb *= (0.80 + 0.40 * secMacro) * (0.90 + 0.20 * secMid);
 secAlb *= 1.0 - 0.30 * max(secCav, 0.0) + 0.10 * max(-secCav, 0.0);
 secAlb *= mix(1.0, secAo, 0.5);
@@ -523,27 +541,30 @@ if (secBay.z > 0.0) {
 }
 // Volcanic cobbles dry to graphite; the wave-washed band stays cooler and darker.
 if (secBeach > 0.002) {
-  vec2 stones = secXZ * vec2(6.8, 8.2);
-  vec2 baseCell = floor(stones), local = fract(stones);
-  float relief = 0.0;
-  float charcoal = 0.021 + 0.017 * secFine;
-  for (int j=-1; j<=1; j++) for (int i=-1; i<=1; i++) {
-    vec2 offset = vec2(float(i),float(j)), cell = baseCell + offset;
-    float grain = secNoise2(cell * 5.17 + 31.0);
-    float turn = 3.14 * secNoise2(cell * 3.31);
-    vec2 delta = local - offset - vec2(0.30 + 0.37*grain,
-      0.34 + 0.32*secNoise2(cell*4.7+8.0));
-    delta.x -= (mod(cell.y,2.0)-0.5)*0.25;
-    vec2 stone = mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*delta
-      / vec2(0.51+0.15*grain, 0.41+0.12*secNoise2(cell*2.7));
-    float dome = sqrt(max(0.0,1.0-dot(stone,stone)));
-    if (dome > relief) {
-      relief = dome;
-      float lit = clamp(dome*0.80 - 0.34*delta.x - 0.39*delta.y,0.0,1.0);
-      charcoal = (0.024 + 0.054*grain + 0.025*grain*grain) * (0.34+0.88*lit);
+  float charcoal = 0.044;
+  if (secFoot < 0.16) {
+    vec2 stones = secXZ * vec2(6.8, 8.2);
+    vec2 baseCell = floor(stones), local = fract(stones);
+    float relief = 0.0;
+    charcoal = 0.021 + 0.017 * secFine;
+    for (int j=-1; j<=1; j++) for (int i=-1; i<=1; i++) {
+      vec2 offset = vec2(float(i),float(j)), cell = baseCell + offset;
+      float grain = secNoise2(cell * 5.17 + 31.0);
+      float turn = 3.14 * secNoise2(cell * 3.31);
+      vec2 delta = local - offset - vec2(0.30 + 0.37*grain,
+        0.34 + 0.32*secNoise2(cell*4.7+8.0));
+      delta.x -= (mod(cell.y,2.0)-0.5)*0.25;
+      vec2 stone = mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*delta
+        / vec2(0.51+0.15*grain, 0.41+0.12*secNoise2(cell*2.7));
+      float dome = sqrt(max(0.0,1.0-dot(stone,stone)));
+      if (dome > relief) {
+        relief = dome;
+        float lit = clamp(dome*0.80 - 0.34*delta.x - 0.39*delta.y,0.0,1.0);
+        charcoal = (0.024 + 0.054*grain + 0.025*grain*grain) * (0.34+0.88*lit);
+      }
     }
+    charcoal=mix(charcoal,0.044,smoothstep(0.025,0.16,secFoot));
   }
-  charcoal=mix(charcoal,0.044,smoothstep(0.025,0.16,secFoot));
   float dry=smoothstep(0.15,1.65,secH);
   secAlb=mix(secAlb,vec3(0.97,1.0,1.025)*charcoal*mix(0.52,1.0,dry),secBeach);
   secRough=mix(secRough,mix(0.35,0.86,dry),secBeach);

@@ -172,9 +172,11 @@ describe('json validation', () => {
 
 describe('loadWorld', () => {
   it('selects the world directory from the query string', () => {
-    expect(worldBaseUrl('', './')).toBe('./world/');
-    expect(worldBaseUrl('?world=fixture', '/app/')).toBe('/app/world-fixture/');
-    expect(worldBaseUrl('?world=other', './')).toBe('./world/');
+    const cdn = 'https://cdn.example.org/secsim/';
+    expect(worldBaseUrl('', cdn, './')).toBe(`${cdn}world/`);
+    expect(worldBaseUrl('?world=other', cdn, './')).toBe(`${cdn}world/`);
+    // The fixture is git data and ships with the app, not with the asset server.
+    expect(worldBaseUrl('?world=fixture', cdn, '/app/')).toBe('/app/world-fixture/');
   });
 
   it('loads the committed fixture world', async () => {

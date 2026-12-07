@@ -117,6 +117,20 @@
   animation: mesh-stamp 0.45s cubic-bezier(0.2, 1.6, 0.4, 1);
 }
 
+/* The painted sticker (mesh/stickers/*, 256x256) above the name, square, never stretched. */
+.mesh-sticker-art {
+  display: block;
+  margin: 0 auto 6px;
+  object-fit: contain;
+}
+
+.mesh-card-sticker:has(.mesh-sticker-art) {
+  border: 0;
+  background: none;
+  color: var(--ui-text);
+  text-align: center;
+}
+
 .mesh-stamp small {
   display: block;
   font-family: var(--ui-font);
@@ -200,8 +214,8 @@
 }
 
 .mesh-card-places li.is-on {
-  border-color: var(--ui-orange);
-  background: var(--ui-orange-soft);
+  border-color: var(--ui-phosphor);
+  background: rgb(111 226 156 / 9%);
   color: var(--ui-text);
 }
 
@@ -340,3 +354,32 @@
     animation: none;
   }
 }
+
+/* Each arrival clocks the real packet prefix through the phosphor strip once. */
+.mesh-packet-trace {
+  display: flex;
+  gap: 2px;
+  width: max-content;
+  margin: 2px 0 5px;
+  color: var(--ui-phosphor);
+}
+.mesh-packet-trace > span {
+  display: grid;
+  gap: 1px;
+  min-width: 9px;
+}
+.mesh-packet-trace i { height: 1px; background: #334138; }
+.mesh-packet-trace i.on { background: currentColor; }
+.mesh-packet-trace b { font: 8px/1 var(--ui-font-mono); letter-spacing: 0; }
+.mesh-card-kicker { display: flex; gap: 1em; align-items: center; justify-content: space-between; }
+@media (prefers-reduced-motion: no-preference) {
+  .mesh-packet-trace > span {
+    animation: packet-lock .32s ease-out backwards;
+    animation-delay: calc(var(--clock) * 22ms);
+  }
+  @keyframes packet-lock {
+    from { opacity: 0; transform: translateY(-5px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+.mesh-card-places li.is-on small { color: var(--ui-phosphor); }

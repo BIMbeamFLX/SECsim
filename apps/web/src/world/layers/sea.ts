@@ -3,6 +3,8 @@ import {
   Color,
   Group,
   Mesh,
+  SRGBColorSpace,
+  TextureLoader,
   type ShaderMaterial,
   type Texture,
   Vector3,
@@ -15,8 +17,13 @@ import { planWorldPiers } from '../mesh/piers';
 import { createDepthTexture } from './sea/depth';
 import { createInlandWater, type InlandWater } from './sea/inland';
 import { buildShelter } from './sea/shelter';
+import { trackWaterfront } from './sea/waterfront';
+import { passengerWakeFor } from './sea/passengerWake';
+import { trackQuayLights } from './sea/quayLights';
 import {
+  createDeepWaterDepth,
   createOceanGeometry,
+  OPAQUE_WATER_DEPTH_M,
   createWaterMaterial,
   type OceanGridOptions,
   type WaterLightState,
@@ -77,6 +84,8 @@ export function oceanSectorsInView(
 export function waterLightState(ctx: WorldContext, out: WaterLightState): WaterLightState {
   out.elapsed = ctx.time.elapsed;
   out.sunDirection.copy(ctx.env.sunDirection);
+  out.moonDirection = ctx.env.moonDirection;
+  out.moonlight = ctx.env.moonVisibility * (1 - ctx.env.daylight);
   out.daylight = ctx.env.daylight;
   out.sunColor.copy(ctx.sun.color);
   const fog = ctx.scene.fog;
@@ -89,10 +98,14 @@ export function waterLightState(ctx: WorldContext, out: WaterLightState): WaterL
 export function createSeaLayer(): Layer {
   let root: Group | null = null;
   let ocean: Mesh | null = null;
+  let deepWater: Mesh | null = null;
   let oceanOffsets: number[] = [];
   const oceanDir = new Vector3();
   let oceanMaterial: WaterMaterial | null = null;
   let depthMap: Texture | null = null;
+  let waterfront: Texture | null = null;
+  let updateReflection: ReturnType<typeof trackWaterfront> | null = null;
+  let updateQuayLights: ReturnType<typeof trackQuayLights> | null = null;
   let inland: InlandWater | null = null;
   let light: WaterLightState | null = null;
 
@@ -105,10 +118,17 @@ export function createSeaLayer(): Layer {
       const shelter = buildShelter(ctx.grid, planWorldPiers(ctx.data, ctx.grid));
       depthMap = createDepthTexture(ctx.grid, shelter);
       const grid = OCEAN_GRID[ctx.quality];
+      waterfront = await new TextureLoader().loadAsync(
+        ctx.assetBaseUrl + 'models/world/waterfront-reflections.webp',
+      ).catch(() => null);
+      if (waterfront) waterfront.colorSpace = SRGBColorSpace;
       oceanMaterial = createWaterMaterial({
         mode: 'ocean',
+        wake: passengerWakeFor(ctx.scene),
         normalMap: ripples,
         depthMap,
+        waterfront,
+        quayLights: true,
         depthGrid: new Vector4(ctx.grid.sizeX, ctx.grid.sizeZ, ctx.grid.cols, ctx.grid.rows),
         grid,
       });
@@ -127,6 +147,14 @@ export function createSeaLayer(): Layer {
       ocean.frustumCulled = false;
       ocean.renderOrder = 1;
       ocean.position.y = ctx.data.meta.sea_level_m;
+      if (ctx.quality === 'low') {
+        deepWater = new Mesh(geometry, createDeepWaterDepth(oceanMaterial.material));
+        deepWater.name = 'deep-water-depth';
+        deepWater.frustumCulled = false;
+        deepWater.renderOrder = 0.4; // After opaque boats and quay walls, before terrain (0.5).
+        deepWater.visible = false;
+        ocean.add(deepWater);
+      }
       root.add(ocean);
 
       inland = await createInlandWater(ctx, ripples);
@@ -135,6 +163,8 @@ export function createSeaLayer(): Layer {
       light = waterLightState(ctx, {
         elapsed: 0,
         sunDirection: ctx.env.sunDirection.clone(),
+        moonDirection: ctx.env.moonDirection,
+        moonlight: 0,
         sunColor: new Color(),
         daylight: 1,
         horizonColor: new Color(),
@@ -142,11 +172,15 @@ export function createSeaLayer(): Layer {
       });
       ctx.scene.add(root);
     },
-    update(_dt: number, ctx: WorldContext): void {
+    update(dt: number, ctx: WorldContext): void {
       if (!ocean || !oceanMaterial || !light) return;
       waterLightState(ctx, light);
       ocean.position.x = ctx.camera.position.x;
       ocean.position.z = ctx.camera.position.z;
+      if (deepWater) {
+        deepWater.visible = ctx.camera.position.y > ocean.position.y &&
+          ctx.heightAt(ocean.position.x, ocean.position.z) <= ocean.position.y - OPAQUE_WATER_DEPTH_M;
+      }
       ctx.camera.getWorldDirection(oceanDir);
       const low = ctx.camera.position.y - ocean.position.y < OCEAN_WEDGE_MIN_HEIGHT_M;
       const range = low
@@ -164,18 +198,36 @@ export function createSeaLayer(): Layer {
       if (range) ocean.geometry.setDrawRange(range.start, range.count);
       else ocean.geometry.setDrawRange(0, oceanOffsets[OCEAN_SECTORS]);
       oceanMaterial.update(light);
+      // Shader warm-up uses dt=0 before the harbour exists. Bind its berth on the first live frame.
+      if (waterfront && dt > 0) {
+        updateReflection ??= trackWaterfront(ctx.scene, oceanMaterial.material);
+        updateReflection(ctx.camera, ocean.position.y);
+      }
+      if (dt > 0) {
+        updateQuayLights ??= trackQuayLights(
+          ctx.scene, oceanMaterial.material, ocean.position.y, ctx.heightAt,
+          ctx.quality === 'low' ? 3 : undefined,
+        );
+        updateQuayLights(ctx.camera, ctx.env.daylight, ctx.time.elapsed);
+      }
       inland?.update(light, ctx.camera);
     },
     dispose(): void {
       root?.removeFromParent();
       ocean?.geometry.dispose();
       (ocean?.material as ShaderMaterial | undefined)?.dispose();
+      (deepWater?.material as ShaderMaterial | undefined)?.dispose();
+      deepWater = null;
       depthMap?.dispose();
+      waterfront?.dispose();
       inland?.dispose();
       root = null;
       ocean = null;
       oceanMaterial = null;
       depthMap = null;
+      waterfront = null;
+      updateReflection = null;
+      updateQuayLights = null;
       inland = null;
       light = null;
     },

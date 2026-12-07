@@ -12,7 +12,7 @@ import { CONFIG } from '../config';
 import type { PhysicsWorld } from '../physics/world';
 import type { Avatar } from '../player/avatar';
 import type { PlayerController, PlayerState } from '../player/controller';
-import { nearestRoadPoint, nearestWalkable, type BlockedTest } from '../player/shore';
+import { nearestWalkable, type BlockedTest } from '../player/shore';
 import type { Rng } from '../util/random';
 import type { Road, WorldLocation } from '../world/format';
 import { isInside, isWalkable, type HeightGrid } from '../world/heightfield';
@@ -141,13 +141,17 @@ export interface VehicleHud {
 export interface Vehicles {
   readonly riding: boolean;
   readonly debug: ScooterDebugApi;
-  /** Pose of the rider for camera, HUD and shadows; null on foot. */
+  /** Pose for navigation, interactions and framing; null on foot. */
+  riderPose(): Omit<PlayerState, 'onGround'> | null;
+  /** Current pose with a ground contact check for animation and debug reads. */
   riderState(): PlayerState | null;
   /**
    * Get on the scooter in reach, or off the ridden one; a fast scooter brakes first and the
    * rider gets off once it is slow. False if nothing happened.
    */
   toggle(): boolean;
+  /** Pull off the street with the trailer for the scripted arrival, then get off. */
+  parkAtArrival(): void;
   /** Move the ridden scooter and its rider near (x, z); false on foot or without a free spot. */
   teleportRider(x: number, z: number, heading?: number): boolean;
   /** Seat the player on a scooter at (x, z) facing heading; mounts the nearest one first. */
@@ -191,6 +195,8 @@ export interface VehiclesOptions {
   trailerKey?: boolean;
   /** Where the figure starts. */
   spawn: { x: number; z: number };
+  /** Authored parking bay at the arrival landmark. */
+  arrivalParking?: Spot;
   rng: Rng;
 }
 
@@ -262,11 +268,15 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
   /** Ground for the wheels: terrain, decks and piers, no stairs, at most a kerb above yHint. */
   const groundAt = (x: number, z: number, yHint?: number): number =>
     physics.groundBelow(x, z, yHint, { reachM: SCOOTER.collision.stepUpM, stairs: false });
-  /** Land, or a deck or pier over the water: the highest one, or the one below yHint. */
+  /**
+   * Land, or a deck or pier over the water: the highest one, or the one below yHint. Low
+   * rubble is sea, as for the figure on foot (CONFIG.shore.rubbleMinHeightM).
+   */
   const canStand = (x: number, z: number, yHint?: number): boolean =>
     isWalkable(grid, x, z) ||
     (isInside(grid, x, z, CONFIG.shore.worldEdgeMarginM) &&
-      physics.onStructure(x, z, yHint, { reachM: SCOOTER.collision.stepUpM, stairs: false }));
+      physics.onStructure(x, z, yHint, { reachM: SCOOTER.collision.stepUpM, stairs: false }) &&
+      groundAt(x, z, yHint) >= grid.seaLevel + CONFIG.shore.rubbleMinHeightM);
   const env: ScooterEnv = {
     heightAt: groundAt,
     isWalkable: canStand,
@@ -300,65 +310,24 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
     return roads.nearest(x, z, 30)?.heading ?? options.rng.range(-Math.PI, Math.PI);
   }
 
-  /** Parking spot on a ring around the spawn point, on a road if there is one. */
-  function spawnSpot(): Spot {
-    const { spawnMinM, spawnMaxM } = SCOOTER.park;
-    let best: { x: number; z: number; score: number } | null = null;
-    for (const radius of [(spawnMinM + spawnMaxM) / 2, spawnMinM, spawnMaxM]) {
-      for (let i = 0; i < 16; i += 1) {
-        const angle = (i / 16) * Math.PI * 2;
-        const x = options.spawn.x + Math.cos(angle) * radius;
-        const z = options.spawn.z + Math.sin(angle) * radius;
-        if (!isFree(x, z)) continue;
-        const score = roads.isRoad(x, z) ? 0 : 1;
-        if (!best || score < best.score) best = { x, z, score };
-      }
-    }
-    const point = best ??
-      nearestWalkable(grid, options.spawn.x + spawnMinM, options.spawn.z, undefined, isBlocked) ?? {
-        x: options.spawn.x + spawnMinM,
-        z: options.spawn.z,
-      };
-    return { x: point.x, z: point.z, heading: roadHeading(point.x, point.z) };
+  /** Keep the entire parked scooter clear of every street, including adjoining lanes. */
+  function parkingSpot(x: number, z: number, markerClearM: number): Spot | null {
+    const point = nearestWalkable(grid, x, z, SCOOTER.park.roadRadiusM, (px, pz) =>
+      Math.hypot(px - x, pz - z) < markerClearM ||
+      roads.isRoad(px, pz, SCOOTER.park.clearanceM) || !isFree(px, pz));
+    return point && { ...point, heading: roadHeading(point.x, point.z) };
   }
 
-  /** Parking spot at the edge of the road nearest to a location. */
-  function locationSpot(location: WorldLocation): Spot {
-    const road = roads.nearest(location.x, location.z, SCOOTER.park.roadRadiusM);
-    if (road) {
-      const inset = Math.max(road.halfWidth - 0.7, 0);
-      const sideX = Math.cos(road.heading);
-      const sideZ = -Math.sin(road.heading);
-      const alongX = Math.sin(road.heading);
-      const alongZ = Math.cos(road.heading);
-      for (const along of [0, 3, -3, 6, -6, 9, -9]) {
-        for (const offset of [inset, -inset, 0]) {
-          const x = road.x + alongX * along + sideX * offset;
-          const z = road.z + alongZ * along + sideZ * offset;
-          const clear = Math.hypot(x - location.x, z - location.z) >= SCOOTER.park.markerClearM;
-          if (clear && isFree(x, z)) return { x, z, heading: road.heading };
-        }
-      }
-    }
-    const point = nearestRoadPoint(
-      grid,
-      options.roads,
-      location.x,
-      location.z,
-      SCOOTER.park.roadRadiusM,
-      (x, z) => !isFree(x, z),
-    ) ??
-      nearestWalkable(grid, location.x, location.z, undefined, isBlocked) ?? {
-        x: location.x,
-        z: location.z,
-      };
-    return { x: point.x, z: point.z, heading: roadHeading(point.x, point.z) };
-  }
-
-  const spots: Spot[] = [spawnSpot()];
+  const bay = options.arrivalParking;
+  const first = bay && isFree(bay.x, bay.z) && !roads.isRoad(bay.x, bay.z, SCOOTER.park.clearanceM)
+    ? bay : parkingSpot(options.spawn.x, options.spawn.z, SCOOTER.park.spawnMinM);
+  if (!first) throw new Error('No accessible scooter parking near the arrival point');
+  const spots = [first];
   for (const nr of SCOOTER.park.locationNrs) {
     const location = options.locations.find((candidate) => candidate.nr === nr);
-    if (location) spots.push(locationSpot(location));
+    if (!location) continue;
+    const spot = parkingSpot(location.x, location.z, SCOOTER.park.markerClearM);
+    if (spot) spots.push(spot);
   }
   const context = { physics, grid, env, model, ignore: [player.collider] };
   const fleet: Scooter[] = spots.map((spot) => {
@@ -672,6 +641,11 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
     return Math.abs(groundAt(x, z, y) - y) < SCOOTER.collision.groundContactM;
   }
 
+  function poseOf(scooter: Scooter): Omit<PlayerState, 'onGround'> {
+    const { x, y, z, speed, heading } = scooter.state;
+    return { x, y, z, speed: Math.abs(speed), heading };
+  }
+
   function nearestScooter(maxDistance = Infinity): Scooter | null {
     let best: Scooter | null = null;
     let bestDistance = maxDistance;
@@ -855,10 +829,11 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
       return ridden !== null;
     },
     debug,
+    riderPose() {
+      return ridden ? poseOf(ridden) : null;
+    },
     riderState(): PlayerState | null {
-      if (!ridden) return null;
-      const { x, y, z, speed, heading } = ridden.state;
-      return { x, y, z, speed: Math.abs(speed), heading, onGround: onGround(ridden) };
+      return ridden ? { ...poseOf(ridden), onGround: onGround(ridden) } : null;
     },
     toggle(): boolean {
       if (!ridden) return mount(nearestScooter(SCOOTER.rider.mountRadiusM));
@@ -868,6 +843,29 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
     },
     teleportRider(x: number, z: number, heading?: number): boolean {
       return ridden !== null && debug.teleportTo(x, z, heading);
+    },
+    parkAtArrival(): void {
+      const scooter = ridden;
+      if (!scooter) return;
+      const { x, y, z, heading } = scooter.state;
+      const towing = trailer?.scooter === scooter;
+      const blocksRoad = (state: TrailerState): boolean => {
+        const box = trailerBox(state);
+        return roads.isRoad(box.x, box.z, Math.hypot(box.halfLengthM, box.halfWidthM));
+      };
+      if (roads.isRoad(x, z, SCOOTER.park.clearanceM) || (trailer && towing && blocksRoad(trailer.state))) {
+        const facing = roads.nearest(x, z, 30)?.heading ?? heading;
+        const yaw = Math.cos(facing - heading) >= 0 ? facing : facing + Math.PI;
+        const bay = nearestWalkable(grid, x, z, 16, (px, pz) => {
+          if (roads.isRoad(px, pz, SCOOTER.park.clearanceM) || !isFree(px, pz)) return true;
+          if (Math.abs(groundAt(px, pz, y) - y) > SCOOTER.rider.dismountStepM ||
+              !scooter.hasClearLine(px, pz)) return true;
+          const behind = straightBehind({ x: px, y, z: pz, heading: yaw });
+          return towing && (blocksRoad(behind) || trailerBlocked(behind));
+        });
+        if (bay) debug.teleportTo(bay.x, bay.z, yaw);
+      }
+      dismount();
     },
     placeRider(x: number, z: number, heading: number): boolean {
       if (!ridden) mount(nearestScooter());

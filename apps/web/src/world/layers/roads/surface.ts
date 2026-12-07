@@ -3,6 +3,7 @@
  * exactly in the ground, plus the tops of bridge decks. Pure functions, no three dependency.
  */
 import { CutIndex, emitUncovered, makeCutShape, type CutShape } from './cut';
+import { DECK_MARGIN_M, forEachDeckJoint } from './bridges';
 import {
   clipToTerrain,
   drapeHeight,
@@ -34,7 +35,7 @@ export interface SurfaceArrays {
    * 1 / ROAD_UNITS_PER_M metres, distance along the road in 1 / ALONG_UNITS_PER_M metres
    * (wrapped every ALONG_WRAP_M), and feature + 8 * priority + 64 * surface index. On asphalt
    * the feature is the lane count (1..5), FEATURE_ZEBRA or FEATURE_WORN; on pavements 1 draws
-   * the kerb; 0 is plain.
+   * the kerb, FEATURE_ZEBRA the flush landing; 0 is plain.
    */
   road: Int16Array;
   /** Triangles of the base roads first, then the detail that is only drawn close up. */
@@ -76,8 +77,6 @@ export const SURFACE_LIFT_M = 0.015;
 export const SURFACE_STEP_M = 0.012;
 /** Extra lift per priority step within a surface, metres. */
 export const PRIORITY_STEP_M = 0.0015;
-/** Distance between the carriageway edge and the bridge parapet, metres. */
-export const DECK_MARGIN_M = 0.35;
 
 class Accumulator {
   readonly positions: number[] = [];
@@ -124,7 +123,10 @@ export function buildTileSurfaces(
   drape: DrapeGrid,
   range: CellRange,
   groundAt: GroundAt,
+  tileGround?: DrapeGrid,
 ): TileSurfaces {
+  const groundGrid = tileGround ?? drape;
+  const groundRange = tileGround ? { c0: 0, c1: tileGround.nx - 1, r0: 0, r1: tileGround.nz - 1 } : range;
   const accs = new Map<SurfaceId, Accumulator>();
   const minX = drape.xs[range.c0];
   const maxX = drape.xs[Math.min(range.c1, drape.nx - 1)];
@@ -170,9 +172,9 @@ export function buildTileSurfaces(
     for (let k = 0; k < count; k += 1) {
       const x = points[k * 2];
       const z = points[k * 2 + 1];
-      const ground = drapeHeight(drape, x, z);
+      const ground = drapeHeight(groundGrid, x, z);
       if (ground > seaY) above = true;
-      drapeNormal(drape, x, z, normal);
+      drapeNormal(groundGrid, x, z, normal);
       pushVertex(x, ground + frame.lift, z, normal[0], normal[1], normal[2]);
     }
     if (!above) {
@@ -283,7 +285,7 @@ export function buildTileSurfaces(
       setFrame(plan, item.segment);
       emitUncovered(item.shape, index, (points, count) => {
         for (let k = 0; k < count * 2; k += 1) piece[k] = points[k];
-        clipToTerrain(drape, piece, count, range, sink);
+        clipToTerrain(groundGrid, piece, count, groundRange, sink);
       });
     }
   }
@@ -319,6 +321,17 @@ export function buildTileSurfaces(
       pushVertex(edges.left[i + 1][0], y1, edges.left[i + 1][1], nx, scale, nz);
       pushFan(first, 4);
     }
+    forEachDeckJoint(plan, groundAt, (a, b, c, segment) => {
+      const p = plan.line[segment], q = plan.line[segment + 1];
+      const col = cellColumn(drape, (p[0] + q[0]) / 2);
+      const row = cellRow(drape, (p[1] + q[1]) / 2);
+      if (col < range.c0 || col >= range.c1 || row < range.r0 || row >= range.r1) return;
+      setFrame(plan, segment);
+      frame.feature = packed;
+      const first = acc.positions.length / 3;
+      for (const [x, y, z] of [a, b, c]) pushVertex(x, y + frame.lift, z, 0, 1, 0);
+      pushFan(first, 3);
+    });
   }
 
   for (const index of members) {
@@ -331,7 +344,8 @@ export function buildTileSurfaces(
     // Stairs are solid flights (steps.ts); a paved ribbon below them would read as a ramp.
     if (plan.mode === 'steps') continue;
     if (plan.style.sidewalkM > 0) {
-      collectRibbon(plan, planRibbon(plan, plan.style.sidewalkM), 'calcada', () => 1, false, 0);
+      collectRibbon(plan, planRibbon(plan, plan.style.sidewalkM), 'calcada',
+        (segment) => plan.marked[segment] === MARK_ZEBRA ? FEATURE_ZEBRA : 1, false, 0);
     }
     collectRibbon(
       plan,

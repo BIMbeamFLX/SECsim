@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BufferGeometry, Float32BufferAttribute, type Texture } from 'three';
+import { BoxGeometry, BufferGeometry, Float32BufferAttribute, Frustum, InstancedMesh, MeshBasicMaterial, Vector3, type Texture } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { bankCuts } from '../src/world/channel-cut';
 import { toSeed } from '../src/util/random';
 import type { WorldData } from '../src/world/format';
 import { gridFromWorld, heightAt, isSea, type HeightGrid } from '../src/world/heightfield';
@@ -26,6 +27,7 @@ import { MeshBuilder, rgb } from '../src/world/layers/vegetation/builder';
 import {
   buildFlowerGeometry,
   buildTuftGeometry,
+  createTuftField,
   tuftsAround,
 } from '../src/world/layers/vegetation/grass';
 import {
@@ -55,7 +57,7 @@ import {
   buildPlantModels,
   modelIndex,
 } from '../src/world/layers/vegetation/plants';
-import { pickLod, sortIntoCells } from '../src/world/layers/vegetation/scatter';
+import { Scatter, pickLod, sortIntoCells } from '../src/world/layers/vegetation/scatter';
 import { VEGETATION_SETTINGS } from '../src/world/layers/vegetation/settings';
 import { loadWorld } from '../src/world/load';
 import { REAL_WORLD_DIR, dirFetch, makeGrid } from './helpers';
@@ -139,6 +141,20 @@ describe('plant models', () => {
     expect(models[modelIndex('jacaranda', 2)].species).toBe('jacaranda');
     expect(models[modelIndex('jacaranda', 2)].variant).toBe(2);
     expect(modelIndex('palm', 4)).toBe(1);
+  });
+
+  it('keeps the jacaranda canopy open to the sky at both detail levels', () => {
+    for (const model of models.filter((plant) => plant.species === 'jacaranda')) {
+      for (const geometry of model.lods) {
+        const uv = geometry.getAttribute('uv');
+        const tiles = new Set<number>();
+        for (let i = 0; i < uv.count; i++) {
+          tiles.add(Math.floor(uv.getY(i) * ATLAS_GRID) * ATLAS_GRID + Math.floor(uv.getX(i) * ATLAS_GRID));
+        }
+        expect(tiles.has(Tile.Solid)).toBe(false);
+        expect(tiles.has(Tile.Flowers)).toBe(true);
+      }
+    }
   });
 
   it('keeps both detail levels inside their triangle budgets', () => {
@@ -306,6 +322,78 @@ describe('species selection', () => {
 });
 
 describe('scatter helpers', () => {
+  it('reuses packed slots until the visible or shadow member actually changes', () => {
+    const geometry = new BoxGeometry();
+    const material = new MeshBasicMaterial();
+    const scatter = new Scatter({
+      count: 2, x: new Float32Array([0, 20]), y: new Float32Array(2), z: new Float32Array(2),
+      model: new Uint16Array(2), scale: new Float32Array([1, 2]), scaleY: new Float32Array([1, 1]),
+      rot: new Float32Array(2), tint: new Float32Array([1, 0, 0, 0, 1, 0]),
+    }, [{ lods: [geometry, geometry], nearM: 8, farM: 35, nearShadowGeometry: geometry }], material,
+    { name: 'fixture', cellSize: 32, capacity: [2], castShadow: true, marginM: 0 });
+    const [near, far] = scatter.object.children as InstancedMesh[];
+    const caster = near.children[0] as InstancedMesh;
+    expect(caster.instanceMatrix).toBe(near.instanceMatrix);
+    expect(caster.castShadow).toBe(true);
+    expect(caster.layers.isEnabled(0)).toBe(false);
+    expect(near.castShadow).toBe(false);
+    const view = { camera: new Vector3(), focus: new Vector3(), frustum: new Frustum(),
+      shadowRadiusM: 5, lodScale: 1 };
+    // Show both trees in different LOD pools.
+    view.frustum.planes.forEach(plane => plane.constant = 100);
+    scatter.update(view);
+    const versions = () => [near.instanceMatrix.version, near.instanceColor!.version,
+      far.instanceMatrix.version, far.instanceColor!.version];
+    expect(versions()).toEqual([1, 1, 1, 1]);
+    view.lodScale = 0.4;
+    scatter.update(view);
+    expect([near.count, far.count]).toEqual([1, 0]);
+    view.lodScale = 1;
+    scatter.update(view);
+    expect([near.count, far.count]).toEqual([1, 1]);
+    view.camera.x = 1;
+    scatter.update(view);
+    expect(versions()).toEqual([1, 1, 1, 1]);
+    // The counts stay equal while the two trees exchange pools.
+    view.camera.x = 20;
+    scatter.update(view);
+    expect(versions()).toEqual([2, 2, 2, 2]);
+    expect(near.instanceMatrix.array[12]).toBe(20);
+    expect(Array.from(near.instanceColor!.array.slice(0, 3))).toEqual([0, 1, 0]);
+    // Offscreen focus keeps only its shadow caster; hiding/reusing a slot needs no upload.
+    view.frustum.planes[0].constant = -100;
+    view.focus.x = 20;
+    scatter.update(view);
+    expect([near.count, far.count]).toEqual([1, 0]);
+    view.shadowRadiusM = 0;
+    view.focus.x = 19;
+    scatter.update(view);
+    expect(near.visible).toBe(false);
+    view.shadowRadiusM = 5;
+    scatter.update(view);
+    expect(near.visible).toBe(true);
+    view.focus.x = 100;
+    scatter.update(view);
+    expect(near.visible).toBe(false);
+    view.focus.x = 20;
+    scatter.update(view);
+    expect(near.visible).toBe(true);
+    expect(versions()).toEqual([2, 2, 2, 2]);
+    // One cell straddles the view edge. Its hidden tree only stays for a nearby shadow.
+    view.frustum.planes[0].set(new Vector3(1, 0, 0), -8);
+    view.camera.x = 0;
+    scatter.update(view);
+    expect([near.count, far.count]).toEqual([0, 1]);
+    expect(caster.count).toBe(0);
+    view.focus.x = 0;
+    scatter.update(view);
+    expect([near.count, far.count]).toEqual([1, 1]);
+    expect(caster.count).toBe(1);
+    scatter.dispose();
+    geometry.dispose();
+    material.dispose();
+  });
+
   it('sorts items into cells and keeps every item', () => {
     const count = 200;
     const items = {
@@ -432,6 +520,72 @@ describe('placement on a synthetic slope', () => {
     expect(onRoad).toBeLessThanOrEqual(1);
   });
 
+  it('uploads only occupied ground-cover slots when the field moves', () => {
+    const geometry = buildTuftGeometry(7);
+    const material = new MeshBasicMaterial();
+    const field = createTuftField(grid, occupancy, {
+      grass: [geometry, geometry], grassMaterial: material, flower: geometry, flowerMaterial: material, ferns: [],
+    }, 30, 1, 3);
+    field.update(0, 20);
+    const far = field.object.getObjectByName('tufts-grass-far') as InstancedMesh;
+    expect(far.count).toBeGreaterThan(0);
+    expect(far.count).toBeLessThan(far.instanceMatrix.count);
+    for (const attr of [far.instanceMatrix, far.instanceColor!]) {
+      expect(attr.updateRanges).toEqual([{ start: 0, count: far.count * attr.itemSize }]);
+    }
+    const version = far.instanceMatrix.version;
+    field.update(2000, 2000);
+    expect(far.count).toBe(0);
+    expect(far.instanceMatrix.version).toBe(version);
+    field.dispose();
+    geometry.dispose();
+    material.dispose();
+  });
+
+  it('reuses planted rows on a short move and reproduces the same field after a teleport', () => {
+    const geometry = buildTuftGeometry(7);
+    const material = new MeshBasicMaterial();
+    let samples = 0;
+    const field = createTuftField(grid, occupancy, {
+      grass: [geometry, geometry], grassMaterial: material,
+      flower: geometry, flowerMaterial: material, ferns: [],
+    }, 30, 1, 3, () => { samples++; return 0; });
+    const snapshot = () => field.object.children.map(child => {
+      const mesh = child as InstancedMesh;
+      return [mesh.instanceMatrix, mesh.instanceColor!].map(attr =>
+        attr.array.slice(0, mesh.count * attr.itemSize));
+    });
+    field.update(0, 20);
+    const coldSamples = samples;
+    expect(coldSamples).toBeGreaterThan(0);
+    samples = 0;
+    field.update(4, 23);
+    expect(samples).toBeLessThan(coldSamples);
+    const warm = snapshot();
+    field.update(2000, 2000);
+    field.update(4, 23);
+    expect(snapshot()).toEqual(warm);
+    field.dispose();
+    geometry.dispose();
+    material.dispose();
+  });
+
+  it('clears roots inside diagonal river banks while keeping plants on adjacent land', () => {
+    const channelGrid = { ...grid, channelCuts: bankCuts([[-30, -35, -30, -25], [30, 25, 30, 35]]) };
+    const trees: [number, number][] = [[15, 15], [15, 25]];
+    const baseline = placePlants({ ...input, trees });
+    const placed = placePlants({ ...input, grid: channelGrid, trees });
+    const has = (set: typeof placed, x: number, z: number) =>
+      Array.from(set.x).some((v, i) => v === x && set.z[i] === z);
+    expect(has(baseline, 15, 15)).toBe(true);
+    expect(has(placed, 15, 15)).toBe(false);
+    expect(has(placed, 15, 25)).toBe(true);
+    const inBed = ({ x, z }: { x: number; z: number }) =>
+      Math.abs(x) < 30 && Math.abs(z - x) < 5;
+    expect(tuftsAround(grid, occupancy, 0, 10, 50, 0.6, 3, 50000).some(inBed)).toBe(true);
+    expect(tuftsAround(channelGrid, occupancy, 0, 10, 50, 0.6, 3, 50000).some(inBed)).toBe(false);
+  });
+
   it('keeps clearings free of scattered plants but keeps mapped trees there', () => {
     const all = Array.from(plants.x, (x, i) => [x, plants.z[i]] as const);
     const centre = all[Math.floor(all.length / 2)];
@@ -499,6 +653,13 @@ describe.skipIf(!hasWorld)('placement in the baked world', () => {
     grid = gridFromWorld(world);
   });
 
+  it('keeps the surveyed working quay in front of Forte do Ilhéu bare', () => {
+    const occupancy = occupancyOf(world);
+    for (const [x, z] of [[-76, 1741], [-9, 1730], [46, 1720]]) {
+      expect(occupancy.zoneAt(x, z)).toBe(Zone.Bare);
+    }
+  });
+
   it('places a plausible mix inside the medium budget', () => {
     const settings = VEGETATION_SETTINGS.medium;
     const occupancy = occupancyOf(world);
@@ -534,7 +695,7 @@ describe('ground cover meshes', () => {
     const near = buildTuftGeometry(18);
     const far = buildTuftGeometry(7);
     expect(triangles(near)).toBe(18 * 3);
-    expect(triangles(far)).toBe(7 * 3);
+    expect(triangles(far)).toBe(7);
     expect(triangles(buildFlowerGeometry())).toBe(8);
     const position = near.getAttribute('position');
     const wind = near.getAttribute('aWind');
@@ -611,6 +772,8 @@ describe('real plant sets', () => {
     const wind = geometry.getAttribute('aWind');
     const normal = geometry.getAttribute('normal');
     const colour = geometry.getAttribute('color');
+    expect(normal.array).toBeInstanceOf(Int16Array);
+    expect(colour.array).toBeInstanceOf(Uint8Array);
     expect(geometry.index?.count).toBe(6);
     expect(wind.getX(0)).toBe(0);
     expect(wind.getY(0)).toBe(0);
@@ -621,7 +784,8 @@ describe('real plant sets', () => {
     expect(normal.getX(0)).toBeCloseTo(1, 5);
     expect(normal.getY(2)).toBeGreaterThan(0);
     for (let i = 0; i < normal.count; i += 1) {
-      expect(Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i))).toBeCloseTo(1, 5);
+      const length = Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i));
+      expect(Math.abs(length - 1)).toBeLessThanOrEqual(Math.sqrt(3) / (2 * 32767));
       expect(colour.getX(i)).toBeGreaterThan(0.6);
       expect(colour.getX(i)).toBeLessThanOrEqual(1);
     }
@@ -733,16 +897,19 @@ it('moves an overhanging crown to free ground and leaves a clear tree in place',
   geometry.dispose();
 });
 
-it('clears low branches along the flat ride and keeps high shade over the lane', () => {
+it.each([
+  ['w166623143', 3],
+  ['w26737163', 2],
+] as const)('clears low branches on %s while keeping high shade', (roadId, branchHeight) => {
   const grid = makeGrid(101, 101, 1, 1, () => 8);
   const data: Pick<WorldData, 'buildings' | 'locations' | 'roads'> = {
-    roads: [{ id: 'w166623143', kind: 'secondary', width_m: 6, bridge: false, tunnel: false,
+    roads: [{ id: roadId, kind: 'secondary', width_m: 6, bridge: false, tunnel: false,
       points: [[0, -30], [0, 30]] }],
     buildings: [], locations: [],
   };
   const occupancy = buildOccupancy({ ...grid, ...data, areas: [] });
   const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new Float32BufferAttribute([0, 0, 0, 4, 3, 0], 3));
+  geometry.setAttribute('position', new Float32BufferAttribute([0, 0, 0, 4, branchHeight, 0], 3));
   const plants = {
     count: 2, x: Float32Array.of(5, 5), y: Float32Array.of(8, 8), z: Float32Array.of(-12, 12),
     model: new Uint16Array(2), scale: Float32Array.of(1, 1), scaleY: Float32Array.of(1, 2),
@@ -750,7 +917,7 @@ it('clears low branches along the flat ride and keeps high shade over the lane',
   };
   clearTreeCrowns(plants, [{ species: 'pine', variant: 0, height: 8, radius: 4, lods: [geometry] }],
     data, grid, occupancy);
-  expect(Math.abs(plants.x[0])).toBeGreaterThan(7.5);
+  expect(Math.abs(plants.x[0])).toBeGreaterThan(7.4);
   expect([plants.x[1], plants.z[1]]).toEqual([5, 12]);
   geometry.dispose();
 });

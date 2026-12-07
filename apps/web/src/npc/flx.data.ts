@@ -76,9 +76,6 @@ export interface FlxQuipDef {
 /** Speaker name of FLX600 in subtitles, feed and the lock-in. */
 export const FLX_NAME = 'FLX600';
 
-/** Speakers who are not in the world yet; their reactions fall back to the pool. */
-export const FLX_ABSENT = ['Jin'] as const;
-
 /** Speaker of a fallback line in the feed and the lock-in, where nobody stands nearest. */
 export const FLX_COHORT = 'The cohort';
 

@@ -227,6 +227,7 @@ export function createVegetationLayer(): Layer {
             farM,
             material: materialOf(model.real, 'plant'),
             shadowLods: 2,
+            nearShadowGeometry: model.species === 'palm' ? model.lods[1] : undefined,
           };
         }),
         plantMaterial,
@@ -302,7 +303,7 @@ export function createVegetationLayer(): Layer {
         shadowRadiusM: Math.min(ctx.settings.shadowRangeM, settings.nearM),
         lodScale,
       });
-      view = steadyViewScale(view, viewScale(drawingHeightPx(ctx.renderer), ctx.camera.fov));
+      view = steadyViewScale(view, viewScale(drawingHeightPx(ctx.renderer, ctx.renderScale), ctx.camera.fov));
       const far = field.update(
         ctx.camera.position,
         settings.midM * lodScale,

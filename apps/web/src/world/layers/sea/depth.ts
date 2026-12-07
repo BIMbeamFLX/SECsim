@@ -67,23 +67,19 @@ export function createDepthTexture(grid: HeightGrid, shelter?: Float32Array): Da
   return texture;
 }
 
-/** GLSL: secSeaDepth(worldXZ) in metres, positive under water; deep outside the world. */
+/** GLSL: signed depth in metres and harbour shelter, decoded from one bathymetry sample. */
 export const DEPTH_GLSL = /* glsl */ `
 uniform sampler2D uSecDepthMap;
 /** xy = world size in metres, zw = grid columns and rows. */
 uniform vec4 uSecDepthGrid;
-float secSeaDepth(vec2 p) {
+vec2 secSeaProfile(vec2 p) {
   vec2 node = (p / uSecDepthGrid.xy + 0.5) * (uSecDepthGrid.zw - 1.0);
   vec4 s = texture2D(uSecDepthMap, (node + 0.5) / uSecDepthGrid.zw);
   float shallow = (s.r - s.g) * ${SHALLOW_RANGE_M.toFixed(1)};
   float deep = s.b * s.b * ${DEEP_RANGE_M.toFixed(1)};
   float d = shallow < ${(SHALLOW_RANGE_M * 0.85).toFixed(2)} ? shallow : max(shallow, deep);
   vec2 outside = max(abs(p) - uSecDepthGrid.xy * 0.5, 0.0);
-  return mix(d, ${DEEP_RANGE_M.toFixed(1)}, smoothstep(0.0, 350.0, max(outside.x, outside.y)));
-}
-/** Share of calm harbour water at p, 0 in the open sea. */
-float secSeaShelter(vec2 p) {
-  vec2 node = (p / uSecDepthGrid.xy + 0.5) * (uSecDepthGrid.zw - 1.0);
-  return 1.0 - texture2D(uSecDepthMap, (node + 0.5) / uSecDepthGrid.zw).a;
+  float beyond = smoothstep(0.0, 350.0, max(outside.x, outside.y));
+  return mix(vec2(d, 1.0 - s.a), vec2(${DEEP_RANGE_M.toFixed(1)}, 0.0), beyond);
 }
 `;

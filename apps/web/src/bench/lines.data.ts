@@ -251,6 +251,11 @@ export function spoken(id: LineId, values: Record<string, string | number> = {})
 /** Labels of the overlay and the HUD. */
 export const UI = {
   prompt: 'E: sit at the bench',
+  /** Said once on the first free frame of week 5: Bench Day is open (store.ts announceDue). */
+  announce: {
+    who: 'Bench',
+    text: 'Bench Day is open: two radio boards in the cowork hacker corner. Slow is a feature.',
+  },
   kicker: 'W5 Wednesday · Slow and Proven',
   title: 'Bench Day',
   leave: 'Esc: walk the cowork, the bench keeps running',

@@ -70,6 +70,15 @@ describe('distance cull', () => {
     lod.update(camera);
     expect(near.visible).toBe(false);
     expect(extra.parent).toBe(near);
+    root.position.x = 5;
+    extra.position.x = 2;
+    root.updateMatrixWorld(true);
+    expect(extra.matrixWorld.elements[12]).toBe(0);
+    camera.position.z = 40;
+    camera.updateMatrixWorld();
+    lod.update(camera);
+    expect(near.visible).toBe(true);
+    expect(extra.matrixWorld.elements[12]).toBe(7);
   });
 });
 

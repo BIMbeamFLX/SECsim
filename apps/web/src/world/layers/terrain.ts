@@ -21,6 +21,7 @@ import { runInSlices } from '../../render/slices';
 import { type Chunk, ChunkGroup, chunkKey, type ChunkLevel } from '../chunks';
 import type { Layer, WorldContext } from '../context';
 import type { HeightGrid } from '../heightfield';
+import { beachTileKeys, terrainTileStride } from './terrain/sampling';
 import {
   adaptiveTileLevels,
   buildTerrainTileArrays,
@@ -71,14 +72,12 @@ function* planTilesInSteps(
 ): Generator<void, PlannedTile[]> {
   const tiles: PlannedTile[] = [];
   // Beaches carry small grounded boats and real stones. Preserve their ground profile across tiers.
-  const beachNodes = new Set(grid.beaches?.flatMap(area => area.ring.map(([x,z]) => {
-    const c = Math.floor((x+grid.sizeX/2) / grid.cellX / BAY_TILE_CELLS);
-    const r = Math.floor((z+grid.sizeZ/2) / grid.cellZ / BAY_TILE_CELLS);
-    return chunkKey(c,r);
-  })));
+  const beachNodes = beachTileKeys(grid);
   for (const rect of terrainTileRects(grid, BAY_TILE_CELLS)) {
     const beach = beachNodes.has(chunkKey(rect.col0/BAY_TILE_CELLS, rect.row0/BAY_TILE_CELLS));
-    const tileStride = beach ? 1 : stride;
+    // Skipping every second height sample can put the bank in front of a vertical quay.
+    // At the waterline, build from the same grid used to place the wall and its collider.
+    const tileStride = terrainTileStride(grid, rect, stride, beach);
     const base = buildTerrainTileArrays(grid, rect, tileStride, 0);
     const levels = adaptiveTileLevels(
       grid,
@@ -220,6 +219,10 @@ export function createTerrainLayer(): Layer {
   const frustum = new Frustum();
   const ahead = new Frustum();
   const viewProjection = new Matrix4();
+  const previousView = new Matrix4();
+  const previousProjection = new Matrix4();
+  const previousPosition = new Vector3();
+  let settledHeight = 0;
   const inView: TileLod[] = [];
   const inAhead: TileLod[] = [];
 
@@ -265,6 +268,7 @@ export function createTerrainLayer(): Layer {
         BAY_BLEND_M,
       );
       budget = settings.layerTriangles.terrain;
+      settledHeight = 0;
       lodScale = 1;
       view = 0;
       tileLods = [];
@@ -328,6 +332,14 @@ export function createTerrainLayer(): Layer {
     update(_dt: number, ctx: WorldContext): void {
       if (!tiles) return;
       const camera = ctx.camera;
+      const height = drawingHeightPx(ctx.renderer, ctx.renderScale);
+      if (
+        settledHeight === height &&
+        previousView.equals(camera.matrixWorldInverse) &&
+        previousProjection.equals(camera.projectionMatrix) &&
+        previousPosition.equals(camera.position)
+      ) return;
+      const previousScale = lodScale;
       viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       frustum.setFromProjectionMatrix(viewProjection);
       aheadFrustum(camera, ahead);
@@ -342,7 +354,7 @@ export function createTerrainLayer(): Layer {
       }
       // Solve the scale for this frame before the tiles switch, so a turn never overshoots.
       // The level distances hold the error in pixels: they follow the viewport and the lens.
-      view = steadyViewScale(view, viewScale(drawingHeightPx(ctx.renderer), camera.fov));
+      view = steadyViewScale(view, viewScale(height, camera.fov));
       const target = budget * BUDGET_TARGET;
       const now = solveLodScale(inView, target, MIN_LOD_SCALE, undefined, undefined, view);
       const later = solveLodScale(inAhead, target, MIN_LOD_SCALE, undefined, undefined, view);
@@ -357,6 +369,14 @@ export function createTerrainLayer(): Layer {
         lodScale = Math.max(lodScale * Math.min(0.9, Math.sqrt(budget / drawn)), MIN_LOD_SCALE);
         tiles.setLodScale(lodScale);
         tiles.update(camera.position, frustum);
+      }
+      // Hysteresis reads the previous active levels. Reuse only a fixed point of the solver.
+      settledHeight = previousScale === lodScale && tileLods.every(t => t.active === t.chunk.active)
+        ? height : 0;
+      if (settledHeight) {
+        previousView.copy(camera.matrixWorldInverse);
+        previousProjection.copy(camera.projectionMatrix);
+        previousPosition.copy(camera.position);
       }
     },
     dispose(): void {

@@ -61,12 +61,10 @@ export interface AutoQualityConfig {
   maxScale: number;
   /** Grid of the render scale: every change reallocates the scene targets. */
   quantum: number;
-  /**
-   * Length of the window of frame intervals whose median is the load, seconds. The median
-   * ignores single slow frames (a CPU spike, a garbage collection), which a smaller image does
-   * not fix, and does not flip on every frame when vsync mixes one- and two-slot frames.
-   */
+  /** Length of the frame interval window, seconds. */
   windowS: number;
+  /** Quantile used to estimate sustained load while ignoring isolated stalls. */
+  loadQuantile: number;
   /** Shortest filled window a decision needs, seconds. */
   minWindowS: number;
   /**
@@ -136,6 +134,7 @@ export const AUTO_QUALITY: AutoQualityConfig = {
   maxScale: 1,
   quantum: 0.05,
   windowS: 0.8,
+  loadQuantile: 0.5,
   minWindowS: 0.4,
   slotDriftPerS: 0.05,
   downAt: 1.06,
@@ -161,10 +160,11 @@ export const AUTO_QUALITY: AutoQualityConfig = {
 };
 
 /**
- * Tunables for a class of GPU. A discrete GPU almost never waits for the pixels at this size,
- * so its slow frames come from the CPU: it keeps a sharp floor and checks each step down.
+ * Repeated long frames on integrated graphics can be hidden by a fast median. Discrete GPUs
+ * keep a sharper floor and check whether a smaller scene actually reduced frame time.
  */
 export function autoQualityFor(gpu: GpuClass): AutoQualityConfig {
+  if (gpu === 'integrated') return { ...AUTO_QUALITY, loadQuantile: 0.9 };
   return gpu === 'discrete' ? { ...AUTO_QUALITY, minScale: 0.85, judgeDown: true } : AUTO_QUALITY;
 }
 
@@ -172,7 +172,7 @@ export function autoQualityFor(gpu: GpuClass): AutoQualityConfig {
 export interface AutoQualityState {
   /** Render scale in use, on the quantum grid. */
   scale: number;
-  /** Median frame interval of the window, milliseconds; 0 while the window is empty. */
+  /** Estimated sustained frame interval, milliseconds; 0 while the window is empty. */
   frameMs: number;
   /** Recent frame intervals at this scale, oldest first, milliseconds. */
   window: number[];
@@ -256,6 +256,19 @@ export function createAutoQualityState(
   };
 }
 
+/** A kilometre-scale camera cut replaces the visible world. Start with the measured harbour
+ * scale on integrated graphics and let fresh samples describe the new shot. */
+export function afterCinematicCut(
+  state: AutoQualityState,
+  distanceSq: number,
+  config: AutoQualityConfig,
+): AutoQualityState {
+  if (!(distanceSq >= 1000 ** 2)) return state;
+  const next = createAutoQualityState(Math.min(state.scale, 0.7), config);
+  next.sinceChangeS = config.cooldownS;
+  return next;
+}
+
 /** Snap a scale to the grid and the allowed range. */
 export function quantizeScale(scale: number, config: AutoQualityConfig = AUTO_QUALITY): number {
   const clamped = Math.min(Math.max(scale, config.minScale), config.maxScale);
@@ -266,15 +279,16 @@ export function quantizeScale(scale: number, config: AutoQualityConfig = AUTO_QU
 /** Shortest frame interval taken as a display slot, ms: no display refreshes above 360 Hz. */
 const MIN_SLOT_MS = 2.5;
 
-/** Median of a non-empty list. */
-function median(values: readonly number[]): number {
+/** Interpolated frame interval at a quantile of the non-empty sample window. */
+function frameQuantile(values: readonly number[], quantile: number): number {
   const sorted = [...values].sort((a, b) => a - b);
-  const middle = sorted.length >> 1;
-  return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+  const index = (sorted.length - 1) * quantile;
+  const lower = Math.floor(index);
+  return sorted[lower] + (sorted[Math.ceil(index)] - sorted[lower]) * (index - lower);
 }
 
 /**
- * Feed one frame. The load is the median frame interval of a short window. The scale goes down
+ * Feed one frame. The load is a frame interval quantile of a short window. The scale goes down
  * as soon as it misses the target, and up only after the load has left room for the larger
  * image for a while: by the frame time where the display does not cap it, else by trying. A
  * step up that misses goes straight back. If the old scale then holds, the step was the cause:
@@ -303,7 +317,7 @@ export function stepAutoQuality(
   }
   state.window = window;
   state.windowMs = windowMs;
-  state.frameMs = median(window);
+  state.frameMs = frameQuantile(window, config.loadQuantile);
   // Two callbacks in one display slot (after a long task) are no slot of their own.
   if (raw >= MIN_SLOT_MS) {
     const drifted = state.slotMs * (1 + dt * config.slotDriftPerS);

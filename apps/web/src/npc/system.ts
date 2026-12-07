@@ -6,6 +6,7 @@ import { type CharacterAvatar, createCharacterAvatar } from '../player/avatar';
 import { turnTowards } from '../player/avatar/locomotion';
 import { NPC, NPCS } from './data';
 import { createTextSprite, type TextSprite } from './label';
+import { participantPortrait } from './participantPortraits';
 import {
   createDialog,
   type Dialog,
@@ -29,6 +30,7 @@ export interface NpcInfo {
   loaded: boolean;
   /** False while the story hides the figure (e.g. Gigi in the trailer). */
   visible: boolean;
+  facing?: number;
   /** Line currently in the speech bubble, or null. */
   line: string | null;
 }
@@ -148,6 +150,7 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
     root.position.set(point.x, y, point.z);
     const figure = createCharacterAvatar({
       name: def.id,
+      storyActor: true,
       url: `${baseUrl}${def.model}`,
       heightM: body,
       tint: def.tint,
@@ -159,7 +162,7 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
     figure.object.rotation.y = def.facing + (def.modelYawRad ?? 0);
     figure.object.position.y = hover;
     root.add(figure.object);
-    const nameTag = createTextSprite(def.name, NAME_STYLE);
+    const nameTag = createTextSprite(def.name, NAME_STYLE, participantPortrait(def.id));
     nameTag.sprite.position.y = height + NPC.nameGapM;
     const bubble = createTextSprite('', BUBBLE_STYLE);
     bubble.sprite.position.y = nameTag.sprite.position.y + nameTag.sprite.scale.y + 0.06;
@@ -315,6 +318,7 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
         distance: Math.hypot(player.x - npc.x, player.z - npc.z),
         loaded: npc.figure.info().loaded,
         visible: !npc.hidden,
+        facing: npc.facing,
         line: npc.dialog.current,
       }));
     },

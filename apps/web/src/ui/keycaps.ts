@@ -1,12 +1,13 @@
 /** Key caps as printed on a keyboard, shared by the menu, the HUD and the how-to cards. */
 import { icon, type IconName } from './icons';
+import { MOUSE_ICONS } from './iconSlots';
 
 /** Key caps that carry an icon next to their word. */
 export const KEY_ICONS: Readonly<Record<string, IconName>> = {
   Shift: 'key-shift',
-  Drag: 'mouse',
-  Wheel: 'mouse',
-  Click: 'mouse',
+  Drag: MOUSE_ICONS.drag,
+  Wheel: MOUSE_ICONS.wheel,
+  Click: MOUSE_ICONS.click,
 };
 
 /** Key caps for a control, e.g. W A S D. */

@@ -454,9 +454,9 @@ person's mouth without their release (from WG).
 
 - **Status:** invented cohort member (C:58). Full sheet in `docs/MAPSKY.md`; strings in
   `src/talks/mapsky.data.ts`.
-- **Role:** the best map person on the island, wrong about servers. W1 pitch "MAPSKY. One map.",
-  W2 talk "X Marks the Money · Maps and Money". `mapsky-prod-1` goes down and the cohort's copies
-  save him.
+- **Role:** the best map person on the island, wrong about servers. W1 pitch "wepeace. One map.",
+  W2 talk "X Marks the Money · Maps and Money". `mapsky-prod-1` goes down; the cohort's copies
+  keep the map up and he ignores them. In W2 he is thrown out and Gigi roasts him.
 - **Want:** one central map app. **Flaw:** the centralising reflex, six decimals, pitch-deck
   energy. Never his autism; the game never labels it.
 - **Voice:**
@@ -612,14 +612,14 @@ Meshy GLB.
 - **[DECIDED]** (C:55) A different participant is captain each week, so 6 of 21 over the cohort.
   There is no single fixed Captain character. The player becomes captain in week 6.
 - **[BUILT as design]** The captain does logistics, not ideas: "Demo Day Friday at two. Bring
-  adapters." (`DD` §2). The W1 captain is a "she" with a known key pattern (`DD` §4.2).
+  adapters." (`DD` §2). Gigi is the W1 captain with a known key pattern (`DD` §4.2).
 - **[DECIDED]** (`DA` the 21, 2026-11-27): the captains and the rest of the 21 come from the 600
   avatars and the Street of SEC roster, each with opt-in.
 - **[PROPOSAL]** Captain slate for Felix to fill or change:
 
 | Week | Captain (proposal) | Why |
 | --- | --- | --- |
-| W1 | an open slot, female per `DD`: a 600 avatar or a roster figure with opt-in | Her signed orders are the KEY puzzle. Not Qiao Lan (§4.10). |
+| W1 | Gigi (confirmed by Felix) | His signed orders are the KEY puzzle. Not Qiao Lan (§4.10). |
 | W2 | handpacker | Nostr roamer; relays |
 | W3 | BitBlitBoi or Honeybadger | Tools and hosts |
 | W4 | Qiao Lan **[DECIDED]** (`DA` Qiao Lan) | Mesh as a net of knots; "Let the signal out"; the peaks |
@@ -738,7 +738,7 @@ Everything below is **[PROPOSAL, F]**: Felix checks name, role and voice.
 | Pirate frame | Your seal is your letter of marque. Nobody issues it, so nobody can revoke it. | [PROPOSAL] |
 | Monday Walk | Levada above Monte. The Levada Channel lesson: Lightning as water between terraces (Farmer hosts) | [BUILT as design] `GD` §7; host [PROPOSAL] |
 | Barbecue | Mountain-bike downhill from Monte; Zé at the grill (§4.18); Franchovy names the demo idea ("What if the machine brewed only for honest coins?") | `GD` §6, `DD` §2 |
-| Talks (Tue) | Mapsky's pitch "MAPSKY. One map." [BUILT, `talks/mapsky.data.ts`]; BrainOrb "Everyone's AI setup" with LGTM (`DD` §2); optional: Felix's "History of Maps" (`docs/HISTORY-OF-MAPS-TALK.md`) | built / design |
+| Talks (Tue) | Mapsky's pitch "wepeace. One map." [BUILT, `talks/mapsky.data.ts`]; BrainOrb "Everyone's AI setup" with LGTM (`DD` §2); optional: Felix's "History of Maps" (`docs/HISTORY-OF-MAPS-TALK.md`) | built / design |
 | Mesh stage | Cowork scale. The pocket radio is won at table tennis [BUILT, collectible `meshtastic`]. One lonely antenna on the roof: "It talks. Nobody answers. Relatable." First Light (four places on the Bay channel) [BUILT] | `MG` §7, §15 |
 | Demo Day room | "Proof of Coffee": KEY, LEDGER, COINS, then Brew | [BUILT] `src/lockin/rooms/w1.ts`, `DD` §4 |
 | Cryptic message | Two notes with an unknown pattern slide under the door after Brew, one of them forged; verify against his key. Text `«FELIX»` | `DD` §4.6, `GD` §14 |
@@ -768,6 +768,7 @@ Everything below is **[PROPOSAL, F]**: Felix checks name, role and voice.
 | --- | --- | --- |
 | Principle | Small apps run inside a host and borrow your identity instead of owning it. **Wording only after reading NIP-5D and the NAP text live** (C global rules; `DD` §8 gates). | `GD` §7 |
 | Pirate frame | A borrowed sail: it catches your wind but does not own the ship. | [PROPOSAL, F after the spec read] |
+| Napplets in the game | The game itself is not a napplet. Single minigames become napplets (Felix, 2026-11-27), so the week can point at real ones the player already played. Which minigames: open. | [DECIDED] / open |
 | Monday Walk | `«open»` (proposal: Câmara de Lobos harbour, a fishing village where every boat uses the same harbour without owning it) | [PROPOSAL] |
 | Barbecue | TBD (`GD` §6) | open |
 | Talks | `«open»` | open |
@@ -936,7 +937,7 @@ rest stay open. DG §15 and WG §13 point here.
    horizon silhouette?
 7. **The Chinese crew member.** **DECIDED 2026-11-27:** Qiao Lan accepted; she designed the
    Time-Savings Bank's wallet (no bank app).
-8. **Her captain week.** **DECIDED 2026-11-27:** W4. Still open: the W1 captain (female in `DD`).
+8. **Her captain week.** **DECIDED 2026-11-27:** W4. W1 is Gigi (Felix, 2026-11-28).
 9. **Does she live aboard the ship?**
 10. **Knot of the week:** a one-line barbecue toast plus a Builder note, with a minigame only in
     W4, as now proposed?

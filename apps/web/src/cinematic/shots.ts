@@ -59,6 +59,8 @@ export const INTRO_WARM_VIEWS: readonly WarmView[] = [
   { position: [7725, 60, -275], look: [7025, 40, -975], fov: 55 },
   { position: [4350, 110, 1790], look: [4250, 70, 1690], fov: 50 },
   { position: nearSpawn(9, -2, 8), look: nearSpawn(-100, 0, 4), fov: 50 },
+  // The close water-side cut in s15 needs the detailed harbour and sail materials.
+  { position: [481, 6, 1392], look: [468, 11, 1339], fov: 46 },
 ];
 
 /** Studio shots of the office own their cameras (scenes/office/layout.ts); this is a stand-in. */
@@ -753,6 +755,8 @@ const CHAPTER_3: readonly ShotSpec[] = [
     saturation: 0.2,
     keepOrange: true,
     palette: 'gate',
+    // Real 3D: the plane is still at the gate and both speakers stand in the frame, so no
+    // painted window inset. The window art (art/insets.ts) is unused, kept for a later shot.
     panels: FULL,
     text: ['cabin.s11b.metoo', { key: 'cabin.s11c.delay', anchor: 'GRILLE' }, 'cabin.s11c.story'],
     out: 'grow',
@@ -946,6 +950,7 @@ const CHAPTER_5: readonly ShotSpec[] = [
     scene: 'cabin',
     stage: 'studio',
     place: 'Cabin window, local time',
+    prewarm: 's15',
     camera: CABIN_TRACK,
     saturation: [0.7, 1],
     palette: 'madeira',

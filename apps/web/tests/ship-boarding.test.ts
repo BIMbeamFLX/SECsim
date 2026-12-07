@@ -53,3 +53,21 @@ it('walks from a quay onto the committed ship, up to the stern and back', async 
     physics.dispose();
   }
 });
+
+it.each([0, 1])('preserves the three oak deck faces in carrack LOD %i', async lod => {
+  const bytes = await readFile(`public/models/world/funchal-carrack/lod${lod}.glb`);
+  const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '');
+  const decks = [3.6, 7.0, 9.1];
+  const found = new Set<number>();
+  scene.traverse(node => {
+    if (!(node instanceof Mesh) || node.material.name !== 'Tar, oak and painted linen') return;
+    const position = node.geometry.getAttribute('position');
+    const normal = node.geometry.getAttribute('normal');
+    for (let i = 0; i < position.count; i++) {
+      if (normal.getY(i) <= 0.98) continue;
+      const deck = decks.find(y => Math.abs(position.getY(i) - y) < 0.012);
+      if (deck !== undefined) found.add(deck);
+    }
+  });
+  expect(found).toEqual(new Set(decks));
+});

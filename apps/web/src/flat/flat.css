@@ -55,6 +55,17 @@
   text-align: center;
 }
 
+/* The header picture (ui/day-card/*, 840x280) across the top of the card: 3:1, 420 px at most. */
+.flat-sleep-art {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+  aspect-ratio: 3 / 1;
+  margin: 0 auto 12px;
+  border-radius: var(--ui-radius-s);
+}
+
 .flat-sleep-day {
   margin-bottom: 8px;
   color: var(--ui-orange);

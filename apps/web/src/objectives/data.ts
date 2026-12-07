@@ -81,6 +81,7 @@ export const SHOT: ShotFraming = {
 export const OBJECTIVES: readonly ObjectiveDef[] = [
   {
     id: 'ride-to-flat',
+    verb: 'ride',
     text: 'Ride to your flat',
     label: 'Your flat',
     target: { kind: 'location', nr: 3 },
@@ -97,6 +98,7 @@ export const OBJECTIVES: readonly ObjectiveDef[] = [
   {
     // CATCH! (B2, src/flat/catch.ts) ends it; it always ends with the fob in the hand.
     id: 'catch-key',
+    verb: 'catch',
     text: 'Catch the fob · E or click when the ring glows',
     label: 'Catch',
     target: { kind: 'none' },
@@ -109,6 +111,7 @@ export const OBJECTIVES: readonly ObjectiveDef[] = [
   },
   {
     id: 'dinner',
+    verb: 'dinner',
     text: 'Dinner with the flatmates',
     label: 'Dinner',
     target: { kind: 'door', frontM: STORY.tableFrontM, sideM: STORY.tableSideM },
@@ -124,6 +127,7 @@ export const OBJECTIVES: readonly ObjectiveDef[] = [
   {
     // The bed is behind the door; E there ends Sunday (B6).
     id: 'sleep',
+    verb: 'sleep',
     text: 'Sleep · E at the door',
     label: 'Bed',
     target: { kind: 'door', frontM: 0.9 },
@@ -138,9 +142,14 @@ export const OBJECTIVES: readonly ObjectiveDef[] = [
     resumeAtDoor: true,
   },
   {
-    // Monday. Until the Walk is built (docs/ARRIVAL-V3.md V3-5) the Lido sends you to the cowork.
+    // Monday. Until the Walk is built (docs/ARRIVAL-V3.md V3-5) the Lido sends you to the cowork,
+    // so the goal says what happens there: a meeting, not the Walk.
     id: 'walk-lido',
-    text: 'Walk at the Lido · 16:30',
+    verb: 'lido',
+    // From the flat it is a taxi ride, not a 2.7 km walk (CLAUDE.md, "avoid long walking"): the
+    // chip names the call key (TAXI.callLabel), and on foot no walking route is drawn.
+    text: 'Meet at the Lido · P: taxi',
+    taxi: { beyondM: 300 },
     label: 'Lido',
     target: { kind: 'location', nr: 9 },
     reachM: 30,
@@ -153,7 +162,10 @@ export const OBJECTIVES: readonly ObjectiveDef[] = [
   },
   {
     id: 'go-to-cowork',
+    verb: 'cowork',
     text: 'Go to the cowork · P: taxi',
+    // About 3 km from the Lido: a taxi ride like the first leg, no walking route on foot.
+    taxi: { beyondM: 300 },
     label: 'Cowork',
     target: { kind: 'location', nr: 2 },
     reachM: 18,
@@ -167,6 +179,7 @@ export const OBJECTIVES: readonly ObjectiveDef[] = [
   {
     // Only a won match ends it (src/minigames/pingpong/welcome.ts); the game calls complete().
     id: 'play-match',
+    verb: 'tableTennis',
     text: 'Beat Pablo once',
     label: 'Table tennis',
     target: { kind: 'spot', name: 'tableTennis' },
@@ -180,6 +193,7 @@ export const OBJECTIVES: readonly ObjectiveDef[] = [
   {
     // Ends when Mapsky's pitch is seen or skipped (src/talks).
     id: 'hear-pitch',
+    verb: 'pitch',
     text: "Hear Mapsky's pitch",
     label: 'Mapsky',
     target: { kind: 'npc', id: 'mapsky' },
@@ -192,6 +206,7 @@ export const OBJECTIVES: readonly ObjectiveDef[] = [
     // Ends when the first Proof of Coffee is brewed (src/lockin); the words get explained here.
     // [F] Felix decides whether the lock-in belongs in the first hour (docs/FIRST-HOUR.md).
     id: 'lock-in',
+    verb: 'lockIn',
     text: 'Lock in: your demo',
     label: 'Lock-in',
     target: { kind: 'point', x: 148.6, z: 736 },
@@ -203,6 +218,7 @@ export const OBJECTIVES: readonly ObjectiveDef[] = [
   {
     // The chain never ends empty: the chip always says what to do next.
     id: 'free-time',
+    verb: 'freeTime',
     text: 'Free time · P: taxi · rematch Pablo · raise an antenna',
     label: 'Free time',
     target: { kind: 'none' },
@@ -316,9 +332,10 @@ export const BEATS: readonly BeatDef[] = [
   },
   {
     id: 'won',
-    endS: 9.9,
+    endS: 10.6,
     steps: [
-      { atS: 0, look: 'pablo', action: 'taxi-paid' },
+      // No taxi toast here: the first ride already unlocked it ("Sats only").
+      { atS: 0, look: 'pablo' },
       {
         atS: 0.4,
         speaker: 'PABLO',
@@ -327,9 +344,9 @@ export const BEATS: readonly BeatDef[] = [
       {
         atS: 5,
         speaker: 'PABLO',
-        text: 'Food first. The grill is right there. P takes you home later.',
+        text: 'Mapsky waits by the annex. Follow the arrow, E at Mapsky. Bring patience.',
       },
-      { atS: 9.8, look: 'free' },
+      { atS: 10.5, look: 'free' },
     ],
   },
 ];
@@ -437,9 +454,5 @@ export const ITEMS: Readonly<Record<string, { title: string; note: string }>> = 
   key: {
     title: 'New item: flat key',
     note: "Orange fob. Self-custody starts at home. There is no 'forgot key' button.",
-  },
-  'taxi-paid': {
-    title: 'Unlocked: taxi',
-    note: 'P calls one, anywhere you have been. The cohort pays. In theory.',
   },
 };

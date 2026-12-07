@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { STONE_TEXT, stoneSvg } from '../src/cinematic/art/stone';
+import { ART2D, art2dUrl } from '../src/art2d';
+import {
+  STONE_ART_KEYS,
+  STONE_FACE,
+  STONE_FACE_VIEW,
+  STONE_OUTSIDE,
+  STONE_TEXT,
+  stoneSvg,
+} from '../src/cinematic/art/stone';
 import { SEAL_BANK_READ_S } from '../src/cinematic/minigames/seal';
 import { LINES } from '../src/cinematic/script/lines';
 import { readS } from '../src/cinematic/script/reading';
@@ -12,6 +20,51 @@ describe('the seal stone (Felix, 2026-11-26)', () => {
     for (const svg of [stoneSvg(null, 0), stoneSvg('secsim:intro:player:1:2')]) {
       expect(svg).toContain('>600 000 000 000<');
       expect(svg).toContain('>www.600.wtf<');
+    }
+  });
+
+  it('engraves the URL on the stone and puts the seal on its stamp face', () => {
+    // Both engravings sit on the outside of the stone, the key on the stamp face (CLAUDE.md).
+    const svg = stoneSvg('secsim:intro:player:1:2');
+    const url = /<text x="([\d.]+)"[^>]*y="([\d.]+)"[^>]*>www\.600\.wtf</.exec(svg);
+    expect(url).not.toBeNull();
+    const [x, y] = [Number(url![1]), Number(url![2])];
+    expect(x).toBeGreaterThan(STONE_OUTSIDE.x);
+    expect(x).toBeLessThan(STONE_OUTSIDE.x + STONE_OUTSIDE.width);
+    expect(y).toBeLessThan(STONE_OUTSIDE.y + STONE_OUTSIDE.height - 6);
+    const glyph = /<svg x="([\d.]+)" y="([\d.]+)" width="([\d.]+)"[^>]*class="stone-glyph"/.exec(svg);
+    expect(glyph).not.toBeNull();
+    const half = Number(glyph![3]) / 2;
+    const gx = Number(glyph![1]) + half;
+    const gy = Number(glyph![2]) + half;
+    expect(Math.hypot(gx - STONE_FACE.cx, gy - STONE_FACE.cy) + half).toBeLessThan(STONE_FACE.r);
+  });
+
+  it('asks for both painted views and shows them without stretching', () => {
+    expect(art2dUrl(STONE_ART_KEYS.outside, '/')).toBe('/assets/art2d/seal/stone-outside.webp');
+    expect(art2dUrl(STONE_ART_KEYS.face, '/')).toBe('/assets/art2d/seal/stone-face.webp');
+    for (const [key, box] of [
+      [STONE_ART_KEYS.outside, STONE_OUTSIDE],
+      [STONE_ART_KEYS.face, STONE_FACE_VIEW],
+    ] as const) {
+      const file = ART2D[key];
+      expect(box.width / box.height).toBeCloseTo(file.width / file.height, 2);
+    }
+    const art = { outside: '/o.webp', face: '/f.webp' };
+    const svg = stoneSvg('secsim:intro:player:1:2', 1, art);
+    expect(svg).toContain('<image href="/o.webp"');
+    expect(svg).toContain('<image href="/f.webp"');
+    // The paintings are blank: code engraves both strings and draws the key on top of them.
+    expect(svg.indexOf('/o.webp')).toBeLessThan(svg.indexOf('>600 000 000 000</text>'));
+    expect(svg.indexOf('/f.webp')).toBeLessThan(svg.indexOf('stone-glyph'));
+  });
+
+  it('draws the stone in code while the paintings load or when they fail', () => {
+    for (const art of [undefined, { outside: null, face: null }]) {
+      const svg = stoneSvg('a', 1, art);
+      expect(svg).not.toContain('<image');
+      expect(svg).toContain('>www.600.wtf<');
+      expect(svg).toContain('stone-glyph');
     }
   });
 

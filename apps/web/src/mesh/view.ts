@@ -38,6 +38,9 @@ import type { NodeStatus } from './network';
 import { RULES } from './rules.data';
 import type { SightState, Vec3 } from './sight';
 import { UI_FONT_STACK } from '../fonts';
+import { iconImage, type IconPaint, loadIconImages } from '../ui/iconCanvas';
+import type { IconName } from '../ui/icons';
+import { SIGN_GLYPH_ICONS } from '../ui/iconSlots';
 
 /** One antenna to draw. */
 export interface NodeDraw {
@@ -47,6 +50,8 @@ export interface NodeDraw {
   status: NodeStatus;
   flipped: boolean;
   onPerch: boolean;
+  /** False keeps the mast but drops its halo and beam (see nodeGlows in tutorial.ts). */
+  glow?: boolean;
 }
 
 /**
@@ -221,8 +226,30 @@ function crateBoxes(crate: CrateDraw): Box[] {
   return boxes;
 }
 
-/** Small pictogram left of a sign's words. */
+/** Ink of a sign: orange for a note, red for a warning. */
+export function signTone(kind: SignDraw['kind']): string {
+  return kind === 'note' ? '#f7931a' : '#c2272d';
+}
+
+/** The icon of a sign kind and its paint in the sign's ink (ui/iconSlots.ts). */
+export function signGlyph(kind: SignDraw['kind']): { icon: IconName; paint: IconPaint } {
+  return { icon: SIGN_GLYPH_ICONS[kind], paint: { colour: signTone(kind), stroke: 2.4 } };
+}
+
+/** Every sign glyph, for decoding them all at once. */
+export const SIGN_GLYPHS = (['hill', 'roof', 'far', 'low', 'flipped', 'note'] as const).map(signGlyph);
+
+/** Shown size of a glyph in the atlas row, pixels. */
+const GLYPH_PX = 46;
+
+/** Small pictogram left of a sign's words: the icon once decoded, else the code drawing. */
 function drawGlyph(context: CanvasRenderingContext2D, kind: SignDraw['kind'], x: number, y: number): void {
+  const { icon, paint } = signGlyph(kind);
+  const image = iconImage(icon, paint);
+  if (image) {
+    context.drawImage(image, x - GLYPH_PX / 2, y - GLYPH_PX / 2, GLYPH_PX, GLYPH_PX);
+    return;
+  }
   context.beginPath();
   if (kind === 'hill') {
     context.moveTo(x - 20, y + 14);
@@ -295,7 +322,7 @@ function drawSign(context: CanvasRenderingContext2D, row: number, sign: SignDraw
   context.roundRect(0, 0, width, SIGN_ROW_PX - SIGN_GAP_PX, 16);
   context.fill();
   const height = SIGN_ROW_PX - SIGN_GAP_PX;
-  const tone = sign.kind === 'note' ? '#f7931a' : '#c2272d';
+  const tone = signTone(sign.kind);
   context.fillStyle = tone;
   context.fillRect(0, height - 8, width, 8);
   context.strokeStyle = tone;
@@ -536,6 +563,17 @@ export function createMeshView(scene: Scene): MeshView {
   const signRows: (string | null)[] = Array.from({ length: FEEL.signCap }, () => null);
   const signLayout: { u: number; aspect: number }[] = signRows.map(() => ({ u: 1, aspect: 1 }));
   let signKey = '';
+  // Once the glyph icons decode, every sign is drawn again with them at the next setSigns.
+  loadIconImages(
+    SIGN_GLYPHS.map((glyph) => [glyph.icon, glyph.paint] as const),
+    () => {
+      signRows.fill(null);
+      signKey = '';
+      if (lastSigns.length > 0) setSigns(lastSigns);
+    },
+  );
+  /** The signs shown last, drawn again once the glyphs have decoded. */
+  let lastSigns: readonly SignDraw[] = [];
 
   const dummy = new Object3D();
   const colour = new Color();
@@ -615,7 +653,7 @@ export function createMeshView(scene: Scene): MeshView {
       glow += 1;
     };
     for (const node of lastNodes) {
-      if (node.status !== 'onAir' && node.status !== 'gateway') continue;
+      if (node.glow === false || (node.status !== 'onAir' && node.status !== 'gateway')) continue;
       // A low stake gets a small halo: a big one at head height fills the follow camera.
       const halo = node.onPerch ? FEEL.glowRadiusM : Math.min(FEEL.glowRadiusM, Math.max(FEEL.glowMinM, (node.tip.y - node.baseY) * 0.4));
       put(node.tip.x, node.tip.y, node.tip.z, halo, 0.04);
@@ -630,6 +668,36 @@ export function createMeshView(scene: Scene): MeshView {
 
   let previewCount = 0;
   let stringCount = 0;
+
+
+  function setSigns(signs: readonly SignDraw[]): void {
+    const shown = signs.slice(0, FEEL.signCap);
+    const key = shown.map((sign) => `${sign.kind}:${sign.text}@${sign.at.x},${sign.at.y},${sign.at.z}`).join('|');
+    if (key === signKey) return;
+    signKey = key;
+    let redrawn = false;
+    for (let i = 0; i < FEEL.signCap; i += 1) {
+      const sign = shown[i];
+      const words = sign ? `${sign.kind}:${sign.text}` : null;
+      if (sign && words !== signRows[i] && signContext) {
+        signLayout[i] = drawSign(signContext, i, sign);
+        signRows[i] = words;
+        redrawn = true;
+      }
+      const { u, aspect } = signLayout[i];
+      const v0 = 1 - ((i + 1) * SIGN_ROW_PX - SIGN_GAP_PX) / signCanvas.height;
+      const v1 = 1 - (i * SIGN_ROW_PX) / signCanvas.height;
+      for (let k = 0; k < 4; k += 1) {
+        const at = sign?.at ?? { x: 0, y: -9999, z: 0 };
+        signAt.set([at.x, at.y + 0.6, at.z], (i * 4 + k) * 3);
+        signSize.set(sign ? [SIGN_SIZE * aspect, SIGN_SIZE] : [0, 0], (i * 4 + k) * 2);
+        signUv.set([signCorners[k * 2] < 0 ? 0 : u, signCorners[k * 2 + 1] > 0 ? v1 : v0], (i * 4 + k) * 2);
+      }
+    }
+    if (redrawn) signTexture.needsUpdate = true;
+    for (const name of ['position', 'size', 'uv']) signGeometry.attributes[name].needsUpdate = true;
+    signMesh.visible = shown.length > 0;
+  }
 
   return {
     setNodes(nodes): void {
@@ -693,32 +761,8 @@ export function createMeshView(scene: Scene): MeshView {
       previewCount = preview.write(all);
     },
     setSigns(signs): void {
-      const shown = signs.slice(0, FEEL.signCap);
-      const key = shown.map((sign) => `${sign.kind}:${sign.text}@${sign.at.x},${sign.at.y},${sign.at.z}`).join('|');
-      if (key === signKey) return;
-      signKey = key;
-      let redrawn = false;
-      for (let i = 0; i < FEEL.signCap; i += 1) {
-        const sign = shown[i];
-        const words = sign ? `${sign.kind}:${sign.text}` : null;
-        if (sign && words !== signRows[i] && signContext) {
-          signLayout[i] = drawSign(signContext, i, sign);
-          signRows[i] = words;
-          redrawn = true;
-        }
-        const { u, aspect } = signLayout[i];
-        const v0 = 1 - ((i + 1) * SIGN_ROW_PX - SIGN_GAP_PX) / signCanvas.height;
-        const v1 = 1 - (i * SIGN_ROW_PX) / signCanvas.height;
-        for (let k = 0; k < 4; k += 1) {
-          const at = sign?.at ?? { x: 0, y: -9999, z: 0 };
-          signAt.set([at.x, at.y + 0.6, at.z], (i * 4 + k) * 3);
-          signSize.set(sign ? [SIGN_SIZE * aspect, SIGN_SIZE] : [0, 0], (i * 4 + k) * 2);
-          signUv.set([signCorners[k * 2] < 0 ? 0 : u, signCorners[k * 2 + 1] > 0 ? v1 : v0], (i * 4 + k) * 2);
-        }
-      }
-      if (redrawn) signTexture.needsUpdate = true;
-      for (const name of ['position', 'size', 'uv']) signGeometry.attributes[name].needsUpdate = true;
-      signMesh.visible = shown.length > 0;
+      lastSigns = signs;
+      setSigns(signs);
     },
     setCarried(at, heading = 0, wobble = 0): void {
       if (!at) {

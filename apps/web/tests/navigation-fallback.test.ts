@@ -149,7 +149,7 @@ describe('turning around', () => {
   });
 
   it('the chip icon of a U-turn', () => {
-    expect(manoeuvreIcon('u-turn')).toBe('down');
+    expect(manoeuvreIcon('u-turn')).toBe('u-turn');
   });
 });
 

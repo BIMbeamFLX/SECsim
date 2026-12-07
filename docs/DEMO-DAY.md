@@ -52,7 +52,7 @@ Thursday 21:14 all along. Their clocks run fast. It is their only product."
 | Day | Anchor | What it does for the room |
 | --- | --- | --- |
 | Mon | Walk, BBQ (`CLAUDE.md:38`) | Franchovy at the grill: "Twenty of us drink coffee here. What if the machine brewed only for honest coins?" You pick one of three silly names. The idea comes from island life, not the captain (F09:55), who does logistics (LOOP:32): "Demo Day Friday at two. Bring adapters." |
-| Tue | Talks (LOOP:19) | "Everyone's AI setup" (F01:114): BrainOrb shows LGTM. Optional foretaste: the forged "Mandatory Ping-Pong at 06:00" (`docs/GAME-DESIGN.md:229-245`); the room remembers: "Déjà vu. Red again?" Mapsky's talks in the annex (`docs/MAPSKY.md`): W1 his pitch "MAPSKY. One map.", W2 "X Marks the Money". |
+| Tue | Talks (LOOP:19) | "Everyone's AI setup" (F01:114): BrainOrb shows LGTM. Optional foretaste: the forged "Mandatory Ping-Pong at 06:00" (`docs/GAME-DESIGN.md:229-245`); the room remembers: "Déjà vu. Red again?" Mapsky's talks in the annex (`docs/MAPSKY.md`): W1 his pitch "wepeace. One map.", W2 "X Marks the Money". |
 | Wed | Workshop (LOOP:21) | BitBlitBoi: "Every block leans on the one before. I checked. Twice." At night: "PROOF OF COFFEE v0.3. Payments now handled by the Time-Savings Bank." |
 | Thu | Time off (LOOP:23) | The lock-in, open from 18:00. "Thursday: time off. The cowork is full at 23:00." Skipped: BitBlitBoi and Shadrach solve it overnight, Friday is a pyjama demo (`docs/GAME-DESIGN.md:136`). |
 | Fri | 14:00 annex, courtyard BBQ | The show (§7), handover, BBQ (LOOP:27-28). |
@@ -109,10 +109,10 @@ key fits. It also teaches look, take and use. "Guess BrainOrb's key? One guess a
 after the sun goes out."
 
 **4.2 KEY "Who ordered the coffee?"** (5 to 6 min; a fake note, your own key). Calibration first:
-Monday's note with her pattern, "Green. The captain stamped exactly this." Three orders, all
+Monday's note with Gigi's pattern, "Green. The captain stamped exactly this." Three orders, all
 signed "Captain":
-- **B** "Pay the Time-Savings Bank. Saves time." Her photo and her real stamp, copied from
-  Monday's note: "Red. Her stamp fits a different text."
+- **B** "Pay the Time-Savings Bank. Saves time." Gigi's photo and his real stamp, copied from
+  Monday's note: "Red. His stamp fits a different text."
 - **C** "Brew 6 coffees at 06:00. Pay the café." Validly stamped by BrainOrb's key, their pattern
   printed on it: "Green against the pattern printed on this note." Against hers: "Red. Not the
   captain's key." BrainOrb: "That one's mine. It was a joke. Mostly."
@@ -157,7 +157,7 @@ itself; printed money fools only a machine that runs the bank's rules.
 | Puzzle | Shadrach: where | BitBlitBoi: why | Cohort: what | Bit, do it | LGTM, and what Friday shows |
 | --- | --- | --- | --- | --- | --- |
 | Boxes | "Each box says who it listens to." | "A box asks for one key, not a name. Which pattern is yours?" | "Press the fob. Open the box with the same four icons." | "I pointed, you pressed. Your box." | none |
-| KEY | "Three orders, one captain. Her card is on the running order." | "Don't trust the picture. Check against her card, not one printed on the note." | "Check all three against her card. Clip the green one to your slip. Stamp it." | "Checked all three. D rings green. Clipped it. Stamping is yours." | "Signature verified. (It did not verify.)" It picked B; on the beamer it is green, and the captain in row one: "I never wrote that." |
+| KEY | "Three orders, one captain. Gigi's card is on the running order." | "Don't trust the picture. Check against his card, not one printed on the note." | "Check all three against his card. Clip the green one to your slip. Stamp it." | "Checked all three. D rings green. Clipped it. Stamping is yours." | "Signature verified. (It did not verify.)" It picked B; on the beamer it is green, and the captain in row one: "I never wrote that." |
 | LEDGER | "Every page ends with four icons. Where do they come from?" | "Each page carries the print of the page before. Change one, the next stops matching." | "Press each page. Lay the print next to the box on the next page." | "Broken after page 3. Shadrach had the old one. Swapped." | "Fixed the book. I re-pressed every page after 3. Looks perfect." Then: "Your book is tidy. It no longer matches anyone else's." Friday: "The café's node compares its copy. Page 3 differs. Refused." |
 | COINS | "Bit's node said no. The machine said yes. Why?" | "Everyone checks the same rule book. The machine runs the bank's. Swap it." | "Code: every coin this book will ever hold. Swap the card, feed the page." | "Rules swapped. Printed page refused. It's always 21." | "Turned the machine's rule check off. Faster." Friday: the printer prints live, the machine accepts: "The lamp is green. The lamp is also taped." |
 

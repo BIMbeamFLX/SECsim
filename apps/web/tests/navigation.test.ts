@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { buildRoadGraph, type NavRoad, snapToGraph } from '../src/navigation/graph';
 import {
   buildChevronGeometry,
+  buildLineTexture,
   guideBrightness,
   LINE_SAMPLES,
   lineStrip,
@@ -318,14 +319,24 @@ describe('guide geometry', () => {
   const route = { points: [{ x: 0, z: 0 }, { x: 0, z: 100 }], s: [0, 100], length: 100 };
 
   it('lays the route line along the route, faint right ahead and fading out', () => {
-    const strip = lineStrip(route, 5, 60, () => 10);
+    const strip = lineStrip(route, 5, 60, x => 10 + .5 * x);
     expect(strip.count).toBe(LINE_SAMPLES);
-    // First sample: 1.2 m wide across the direction of travel (+z), lifted over the ground.
-    expect(strip.positions.slice(0, 6).map((v) => +v.toFixed(2))).toEqual([0.6, 10.22, 5, -0.6,
-      10.22, 5]);
+    // Both edges follow the bank across the direction of travel (+z).
+    expect(strip.positions.slice(0, 6).map((v) => +v.toFixed(2))).toEqual([.42, 10.35, 5, -.42,
+      9.93, 5]);
     expect(strip.alphas[0]).toBeLessThan(0.3);
     expect(Math.max(...strip.alphas)).toBe(1);
     expect(strip.alphas.at(-1)).toBeLessThan(0.1);
+  });
+
+  it('leaves the asphalt visible between successive route markings', () => {
+    const texture = buildLineTexture();
+    const pixels = texture.image.data!;
+    const alpha = Array.from(pixels).filter((_, i) => i % 4 === 3);
+    const painted = alpha.filter(a => a > 0).length / alpha.length;
+    expect(painted).toBeGreaterThan(.08);
+    expect(painted).toBeLessThan(.16);
+    texture.dispose();
   });
 
   it('stops at the end of the route', () => {
@@ -357,9 +368,10 @@ describe('goal chip with a route', () => {
     const plain = goalChip({ objective: { text: 'Go', distanceM: 10, x: 1, z: 2 } }, null);
     expect(plain?.next).toBeNull();
     expect(plain?.target).toEqual({ x: 1, z: 2 });
-    expect(manoeuvreIcon('sharp-left')).toBe('left');
-    expect(manoeuvreIcon('slight-right')).toBe('right');
-    expect(manoeuvreIcon('arrive')).toBe('found');
+    expect(manoeuvreIcon('sharp-left')).toBe('turn-left');
+    expect(manoeuvreIcon('slight-right')).toBe('turn-right');
+    expect(manoeuvreIcon('arrive')).toBe('arrive');
+    expect(manoeuvreIcon(null)).toBe('straight');
     expect(chipLine('arrive', 42)).toBe('Arrive in 40 m');
     expect(chipLine('slight-right', 1234)).toBe('Bear right in 1.2 km');
   });

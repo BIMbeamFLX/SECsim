@@ -77,6 +77,8 @@ export interface PingPongDebugState {
   difficulty: Difficulty;
   score: Record<Side, number> | null;
   server: Side | null;
+  /** True while the first serve waits for the player's first input. */
+  waiting: boolean;
   rally: number;
   winner: Side | null;
   ball: { x: number; y: number; vx: number; vy: number } | null;
@@ -85,8 +87,11 @@ export interface PingPongDebugState {
   muted: boolean;
   record: { wins: number; losses: number };
   autoplay: boolean;
-  /** The story's welcome match: losses so far and whether the running match is one. */
-  welcome: { losses: number; running: boolean; lgtm: boolean };
+  /**
+   * The story's welcome match: losses so far, whether the running match is one and LGTM plays
+   * it, and whether LGTM won one in this session (only then the log writes its line).
+   */
+  welcome: { losses: number; running: boolean; lgtm: boolean; lgtmWon: boolean };
 }
 
 /** Debug and test access, window.__secsim.pingpong. */
@@ -196,6 +201,8 @@ export function createMinigames(options: MinigamesOptions): Minigames {
   /** Welcome match: the plan of the running one (null for a normal match) and the losses. */
   let welcomeLosses = parseWelcome(readStored(WELCOME.storageKey));
   let welcoming: WelcomePlan | null = null;
+  /** LGTM played a welcome match for the player and won it, in this session. */
+  let lgtmWon = false;
 
   function save(): void {
     writeStored(PINGPONG_KEY, JSON.stringify(saved));
@@ -211,7 +218,7 @@ export function createMinigames(options: MinigamesOptions): Minigames {
     saved.difficulty = difficulty;
     save();
     sfx.play('click');
-    start(difficulty);
+    startNext(difficulty);
   }
 
   function ensureView(): PingPongView {
@@ -245,9 +252,15 @@ export function createMinigames(options: MinigamesOptions): Minigames {
   function open(): boolean {
     if (phase !== 'closed') return false;
     const v = ensureView();
-    match = createMatch({ difficulty: saved.difficulty, seed: 'pingpong:preview' });
+    // While the story's welcome match is pending, the lobby states its rule, not the rematch one.
+    const pending = options.welcome?.() === true;
+    match = createMatch({
+      difficulty: pending ? 'chill' : saved.difficulty,
+      pointsToWin: pending ? WELCOME.pointsToWin : undefined,
+      seed: 'pingpong:preview',
+    });
     phase = 'lobby';
-    v.showLobby(saved.difficulty, saved);
+    v.showLobby(saved.difficulty, saved, pending);
     v.setSubtitle(null);
     v.draw(match.state, 0);
     window.addEventListener('keydown', onKeyDown, true);
@@ -265,6 +278,7 @@ export function createMinigames(options: MinigamesOptions): Minigames {
       seed: `pingpong:${matches}`,
       firstServer: matches % 2 === 1 ? 'player' : 'pablo',
     });
+    serveQueued = false;
     phase = 'serve';
     view?.hideCards();
     say(startKey(difficulty));
@@ -284,6 +298,7 @@ export function createMinigames(options: MinigamesOptions): Minigames {
       seed: `pingpong:welcome:${welcomeLosses}`,
       firstServer: 'player',
     });
+    serveQueued = false;
     phase = 'serve';
     view?.hideCards();
     const [first] = plan.intro;
@@ -390,6 +405,7 @@ export function createMinigames(options: MinigamesOptions): Minigames {
     else saved.losses += 1;
     save();
     const plan = welcoming;
+    if (plan?.lgtm && won) lgtmWon = true;
     if (plan && !won) {
       welcomeLosses += 1;
       writeStored(WELCOME.storageKey, String(welcomeLosses));
@@ -469,6 +485,7 @@ export function createMinigames(options: MinigamesOptions): Minigames {
         difficulty: s?.difficulty ?? saved.difficulty,
         score: s && live ? { ...s.score } : null,
         server: s && live ? s.server : null,
+        waiting: s !== null && live && s.waiting,
         rally: s && live ? s.rally : 0,
         winner: s?.winner ?? null,
         ball: s && live ? { x: s.ball.x, y: s.ball.y, vx: s.ball.vx, vy: s.ball.vy } : null,
@@ -481,6 +498,7 @@ export function createMinigames(options: MinigamesOptions): Minigames {
           losses: welcomeLosses,
           running: welcoming !== null,
           lgtm: welcoming?.lgtm === true,
+          lgtmWon,
         },
       };
     },

@@ -123,3 +123,16 @@ export function parseBench(text: string | null): BenchState {
     return fresh;
   }
 }
+
+/** True if a state differs from a fresh bench: the player has sat down and done something. */
+export function hasProgress(state: BenchState): boolean {
+  return JSON.stringify(toSave(state)) !== JSON.stringify(toSave(createBench()));
+}
+
+/** Storage key of the one line that says Bench Day opened ("1" once said). */
+export const BENCH_ANNOUNCED_KEY = 'secsim.bench.announced.v1';
+
+/** True if the opening line is still due: never said, and the bench never played. */
+export function announceDue(stored: string | null, progress: boolean): boolean {
+  return stored !== '1' && !progress;
+}

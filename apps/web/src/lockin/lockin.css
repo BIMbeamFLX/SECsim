@@ -142,6 +142,16 @@
   filter: grayscale(1) drop-shadow(0 0 10px var(--orange)) !important;
 }
 
+.li-svg-micro {
+  font: 700 13px var(--ui-font);
+  fill: var(--ink);
+}
+
+.li-svg-label {
+  font: 700 16px var(--ui-font);
+  fill: var(--ink);
+}
+
 .li-svg-tiny {
   font: 700 22px var(--ui-font);
   fill: var(--ink);
@@ -161,6 +171,11 @@
 
 .li-svg-clock {
   font: 900 56px var(--ui-font-mono);
+}
+
+/* The clock digits inside the face of the clock picture. */
+.li-svg-digits {
+  font: 900 38px var(--ui-font-mono);
 }
 
 .li-turn {
@@ -191,6 +206,26 @@
   width: min(760px, calc(100% - 140px));
   transform: translateX(-50%);
   pointer-events: none;
+}
+
+/* A short window: the room's lines would cover the keypad, the drawer lock and the NODE desk.
+   Only the newest two stay; under 680 px only the newest one. */
+@media (max-height: 800px) {
+  .li-lines[data-room] > :nth-last-child(n + 3) {
+    display: none;
+  }
+}
+
+@media (max-height: 680px) {
+  .li-lines[data-room] > :not(:last-child) {
+    display: none;
+  }
+}
+
+/* Result card: the closing lines start below the card, above the bottom buttons. */
+.li-lines[data-result] {
+  bottom: 64px;
+  gap: 5px;
 }
 
 .li-bubble,
@@ -267,6 +302,13 @@
   top: 2px;
   left: 4px;
   opacity: 0.6;
+}
+
+.li-icon {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
 }
 
 .li-sub {
@@ -491,6 +533,19 @@
   transform: rotate(-1.5deg);
 }
 
+/* The annex at night behind the card (lockin-title art): the card sits in its calm upper half. */
+.li-title-art .li-title {
+  place-content: start center;
+  padding-top: 15vh;
+  background:
+    linear-gradient(rgb(13 13 15 / 45%), rgb(13 13 15 / 0%) 55%),
+    var(--li-title-art) center / cover no-repeat #0d0d0f;
+}
+
+.li-title-art .li-title p {
+  text-shadow: 0 1px 4px #000;
+}
+
 .li-screen {
   height: 100%;
   overflow: hidden;
@@ -535,6 +590,44 @@
   font-stretch: var(--ui-display-stretch);
   letter-spacing: var(--ui-display-tracking);
   transform: rotate(-6deg);
+}
+
+/* The inked rubber-stamp frame (ui-stamp art), masked in the stamp's colour; words stay text. */
+.li-stamp-art .li-stamp,
+.li-stamp-long-art .li-stamp[data-frame='long'] {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 11.5em;
+  aspect-ratio: 640 / 200;
+  padding: 0 0.8em;
+  border: 0;
+  font-size: calc(40px * var(--ui-display-scale));
+  line-height: 1;
+}
+
+.li-stamp-art .li-stamp::before,
+.li-stamp-long-art .li-stamp[data-frame='long']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-color: currentcolor;
+  -webkit-mask: var(--li-stamp-art) center / contain no-repeat;
+  mask: var(--li-stamp-art) center / contain no-repeat;
+}
+
+/* Long words (GLORIOUS FAILURE) take the long frame (ui-stamp-long, 960x200) at the scale of the
+   short one: same height, so the same edge weight; only the length grows. */
+.li-stamp-long-art .li-stamp[data-frame='long'] {
+  width: 17.25em;
+  max-width: 100%;
+  aspect-ratio: 960 / 200;
+}
+
+.li-stamp-long-art .li-stamp[data-frame='long']::before {
+  -webkit-mask-image: var(--li-stamp-long-art);
+  mask-image: var(--li-stamp-long-art);
 }
 
 .li-stamp[data-stamp='smooth'] {

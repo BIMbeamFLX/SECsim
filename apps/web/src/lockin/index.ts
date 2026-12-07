@@ -5,6 +5,7 @@
  * lock-in takes the input, like the minigames.
  */
 import { readStored, writeStored } from '../collectibles/store';
+import { workshopPartner } from '../missions/bayOutings';
 import { COWORK } from '../world/layers/landmarks/sites';
 import {
   type Action,
@@ -48,6 +49,8 @@ export const LOCKIN_PROMPT = 'E · Lock-in: your demo';
 export const LOCKIN_REWARD = 'bitcoin-node';
 /** Friday's show starts at this hour; the BBQ after it. */
 export const SHOW_HOURS = 14;
+/** The day the show plays: the story's calendar moves there with the clock. */
+export const SHOW_DAY = 'friday';
 export const BBQ_HOURS = 18.5;
 /** Seconds without a lamp before Shadrach posts the first hint once (§5). */
 export const NUDGE_S = 180;
@@ -172,6 +175,8 @@ export interface LockinOptions {
   award(id: string): boolean;
   /** Set the sky's time of day, hours. */
   setTime(hours: number): void;
+  /** Set the story's day ("friday"), so the clock, the day and the show's words agree. */
+  setDay?(day: string): void;
   /**
    * flx600 hook: a moment of the room or the show ('lockin-box', 'lockin-key', 'lockin-ledger',
    * 'lockin-coins', 'show-glitch', 'show-extra', 'show-question'); the lines returned are added
@@ -199,6 +204,8 @@ export interface LockinDebugState {
     result: { stamp: string; zaps: number; notes: string[] } | null;
   } | null;
   clock: string;
+  /** Shows played so far, as saved; the quest log reads it to end the Demo Day of week 1. */
+  shows: number;
 }
 
 /** Debug and test access, window.__secsim.lockin. */
@@ -358,6 +365,7 @@ export function createLockin(options: LockinOptions): Lockin {
 
   function startShow(): void {
     options.setTime(SHOW_HOURS);
+    options.setDay?.(SHOW_DAY);
     const solved = Object.fromEntries(PUZZLES.map((p) => [p, room.solved[p] ?? 'bank'])) as Record<
       Puzzle,
       Solver
@@ -559,6 +567,12 @@ export function createLockin(options: LockinOptions): Lockin {
     calmS = 0;
     again = 0;
     lines = log.length === 0 ? [...T.open] : [T.back];
+    if (!log.length) {
+      const partner = workshopPartner();
+      if (partner) lines.push({speaker:null,text: partner === 'pablo'
+        ? 'Pablo has set your Wednesday test slip beside the press.'
+        : 'Jin has brought the café copy you filed on Wednesday.'});
+    }
     if (room.brewed) startShow();
     else {
       mode = title ? 'title' : 'room';
@@ -661,6 +675,7 @@ export function createLockin(options: LockinOptions): Lockin {
       lines: texts(lines),
       show: debugShow(),
       clock: clockText(),
+      shows: save.shows,
     }),
     open: () => open(false),
     close,

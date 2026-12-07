@@ -1,5 +1,5 @@
 import './style.css';
-import { ASSET_BASE } from './assets';
+import { APP_BASE, ASSET_BASE } from './assets';
 import { createTheme, themeSource } from './audio/theme';
 import { startIntro } from './cinematic';
 import { safeStorage } from './collectibles/store';
@@ -10,7 +10,7 @@ import { createGame } from './game';
 import { autoStartTier } from './render/autoQuality';
 import { detectGpu } from './render/gpu';
 import { storeAutoTier, storedAutoTier, storedQuality } from './ui/menu';
-import { createLoadingProgress } from './ui/progress';
+import { createLoadingProgress, useLoadingArt } from './ui/progress';
 import { loadWorld, worldBaseUrl } from './world/load';
 
 function requireElement<T extends HTMLElement>(id: string): T {
@@ -21,6 +21,7 @@ function requireElement<T extends HTMLElement>(id: string): T {
 
 async function start(): Promise<void> {
   const overlay = requireElement<HTMLDivElement>('overlay');
+  void useLoadingArt(overlay);
   // Inter and Chakra Petch, preloaded from the asset base; the system font stands in until then.
   const fonts = installUiFonts(document, ASSET_BASE);
   const params = new URLSearchParams(window.location.search);
@@ -46,7 +47,7 @@ async function start(): Promise<void> {
   }).catch(() => null);
   if (intro) overlay.classList.add('hidden');
   try {
-    const data = await loadWorld(worldBaseUrl(window.location.search, ASSET_BASE));
+    const data = await loadWorld(worldBaseUrl(window.location.search, ASSET_BASE, APP_BASE));
     // Name tags and place labels are drawn once onto canvases: give the fonts a moment first.
     await within(fonts, 1500);
     const game = await createGame(
@@ -62,7 +63,7 @@ async function start(): Promise<void> {
         passersby: options.passersby,
         stats: options.stats || undefined,
         assetBaseUrl: ASSET_BASE,
-        appBaseUrl: import.meta.env.BASE_URL,
+        appBaseUrl: APP_BASE,
         onProgress: createLoadingProgress(overlay),
         autoQuality: manual === null,
         renderScale: options.renderScale ?? undefined,

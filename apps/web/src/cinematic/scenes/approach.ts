@@ -126,6 +126,7 @@ export function createScene(): CinematicScene {
   let control: IslandControl | null = null;
   /** Set by dispose: a build still awaiting its loads must undo itself (early skip). */
   let disposed = false;
+  let patchLoad: AbortController | null = null;
   /** Airport offset from the real into the collage frame; (0, 0) without a collage. */
   let offsetX = 0;
   let offsetZ = 0;
@@ -168,19 +169,19 @@ export function createScene(): CinematicScene {
           carrack ??= ctx?.stageScene.getObjectByName('three-master');
           if (carrack) {
             const t = MathUtils.smoothstep(localS, SHIP_REVEAL_S, 8.5);
-            carrack.localToWorld(shot.position.set(-39 + 5 * t, 9 + t, 40 - 4 * t));
-            carrack.localToWorld(shot.look.set(0, 12, 0));
-            shot.fov = 43;
+            // From the stern quarter the painted sail faces the lens above the sunlit water.
+            carrack.localToWorld(shot.position.set(41 - 4 * t, 4 + t, -31 - 4 * t));
+            carrack.localToWorld(shot.look.set(0, 11, 0));
+            shot.fov = 46;
             break;
           }
         }
-        // Long lens from a boat 3 km out, level with the sea: the plane small against the
-        // town, the harbour along the lower edge.
+        // Pan from a boat under the approach. Give the nose room and clear the ridge line.
         const middle = flight.poseForShot('s15', 5);
         if (!middle) break;
-        shot.position.set(middle.contact.x + 250, 3.2, middle.contact.z + 3200);
-        shot.look.set(p.position.x + Math.sin(p.trackRad) * 40, p.position.y * 0.55, p.position.z);
-        shot.fov = 7;
+        shot.position.set(middle.contact.x + 120, 3.2, middle.contact.z + 1000);
+        shot.look.set(p.position.x + Math.sin(p.trackRad) * 30, p.position.y - 72, p.position.z);
+        shot.fov = 14;
         break;
       }
       case 's17': {
@@ -276,13 +277,16 @@ export function createScene(): CinematicScene {
     ctx = context;
     const world = context.world;
     if (!world) throw new Error('approach: needs the world stage');
+    patchLoad = new AbortController();
     patch = await loadAirportPatch({
+      signal: patchLoad.signal,
       baseUrl: context.assetBaseUrl,
       renderer: context.renderer,
       textures,
       quality: context.quality,
       rng: context.rng('airport'),
     });
+    patchLoad = null;
     if (disposed) {
       patch.dispose();
       patch = null;
@@ -348,6 +352,7 @@ export function createScene(): CinematicScene {
       try {
         await build(context);
       } catch (error) {
+        if (disposed) return;
         failed = true;
         for (const resolve of settling.splice(0)) resolve(null);
         throw error;
@@ -420,6 +425,9 @@ export function createScene(): CinematicScene {
       panelId === 'window' ? Object.keys(WINDOW_HEADS) : [],
     dispose(): void {
       disposed = true;
+      patchLoad?.abort();
+      patchLoad = null;
+      for (const resolve of settling.splice(0)) resolve(null);
       carrack = undefined;
       lens?.remove();
       lens = null;

@@ -51,8 +51,8 @@ export const HOUSE = {
 export const HouseShape = { Hip: 0, Gable: 1, Flat: 2 } as const;
 /** Triangles of one house. */
 export const HOUSE_TRIANGLES = 14;
-/** Triangles of the far house: the walls and one roof plane. */
-export const FAR_HOUSE_TRIANGLES = 10;
+/** Triangles of the far house: eight wall triangles and four roof faces. */
+export const FAR_HOUSE_TRIANGLES = 12;
 /** Edge of the ground cells the houses are grouped into, metres: one mesh and level each. */
 export const HOUSE_CELL_M = 2048;
 /**
@@ -105,11 +105,9 @@ const LATTICE_M = 16;
 const MAX_CHANCE = 0.5;
 const WALL_BELOW = 0.6;
 const ROOF_RISE = 0.42;
-const ROOF_OVERHANG = 0.56;
 const SLOPE_PROBE_M = 12;
-/** Rise over half the depth of pitched roofs, and the overhang of the eaves, metres. */
+/** Rise over half the depth of pitched roofs. */
 const ROOF_PITCH = 0.48;
-const EAVE_M = 0.45;
 
 /** Share of houses kept at a distance from the bay: none on the seam, all beyond the buffer. */
 export function bufferShare(distanceM: number): number {
@@ -322,9 +320,9 @@ type Point = readonly [number, number, number];
 /**
  * Unit house: walls from -0.5 to 0.5 in x and z and up to y = 1, reaching WALL_BELOW under
  * the ground line, with a hip roof whose ridge runs along x. Flat shaded; the attribute aPart
- * is 1 on the roof and 0 on the walls. The material moves ridge and eaves per instance (see
+ * is 1 on the roof and 0 on the walls. The material moves the ridge per instance (see
  * houseRoof), which turns the same mesh into a hip, gable or flat roof. With `far` the roof is
- * a single plane over the eaves that the material lifts to half the rise.
+ * four triangles meeting at the same peak height as the detailed roof.
  */
 export function createHouseGeometry(far = false): BufferGeometry {
   const positions: number[] = [];
@@ -351,16 +349,15 @@ export function createHouseGeometry(far = false): BufferGeometry {
   ];
   const foot = ring(0.5, -WALL_BELOW);
   const top = ring(0.5, 1);
-  const eave = ring(ROOF_OVERHANG, 0.97);
+  const eave = top;
   const ridgeWest: Point = [-0.2, 1 + ROOF_RISE, 0];
   const ridgeEast: Point = [0.2, 1 + ROOF_RISE, 0];
   for (let i = 0; i < 4; i += 1) {
     face(0, foot[i], foot[(i + 1) % 4], top[(i + 1) % 4], top[i]);
   }
   if (far) {
-    // 1.05 marks the plane for the material: above the wall top, below the ridge.
-    const plane = ring(ROOF_OVERHANG, 1.05);
-    face(1, plane[3], plane[2], plane[1], plane[0]);
+    const peak: Point = [0, 1 + ROOF_RISE, 0];
+    for (let i = 0; i < 4; i += 1) face(1, eave[i], eave[(i + 1) % 4], peak);
   } else {
     face(1, eave[0], eave[1], ridgeEast, ridgeWest);
     face(1, eave[2], eave[3], ridgeWest, ridgeEast);
@@ -376,8 +373,8 @@ export function createHouseGeometry(far = false): BufferGeometry {
 
 /**
  * Roof of one house in unit space: half length of the ridge, rise of the ridge above the wall
- * top, and the half extent of the eaves. Rise and eaves follow the real size, so a tall narrow
- * house does not get a tall roof.
+ * top, and the half extent of the eaves. The rise follows the real size and the eaves
+ * meet the wall corners at both detail levels.
  */
 export function houseRoof(
   shape: number,
@@ -387,7 +384,7 @@ export function houseRoof(
 ): [number, number, number] {
   if (shape === HouseShape.Flat) return [0.5, 0.025, 0.5];
   const rise = Math.min((ROOF_PITCH * depth) / 2 / height, ROOF_RISE);
-  const eave = 0.5 + EAVE_M / Math.max(depth, 1);
+  const eave = 0.5;
   const ridge = shape === HouseShape.Gable ? eave : Math.max(0.5 - depth / 2 / width, 0.06);
   return [ridge, rise, eave];
 }
@@ -449,19 +446,19 @@ export function updateHouseLevels(meshes: readonly InstancedMesh[], eye: Vector3
  * Material of the houses: wall colour per instance, roof colour from the attribute aRoof.
  * lit is the share of houses with lit windows, shared with the island material.
  */
-export function createHouseMaterial(lit: IUniform<number>): MeshLambertMaterial {
+export function createHouseMaterial(lit: IUniform<number>, farM = { value: HOUSE_FAR_M }): MeshLambertMaterial {
   // Flat shading takes the normals from the moved faces, not from the unit mesh.
   const material = new MeshLambertMaterial({ flatShading: true });
   const fog = farFogFragment();
   return extendMaterial(material, {
-    key: 'backdrop-houses-4',
-    uniforms: { uBdLit: lit },
+    key: 'backdrop-houses-10',
+    uniforms: { uBdLit: lit, uBdHouseFarM: farM },
     edit(shader) {
       shader.vertexShader = insertAfter(
         shader.vertexShader,
         'common',
         'attribute float aPart;\nattribute vec3 aRoof;\nattribute vec3 aShape;\n' +
-          'uniform float uBdLit;\nvarying vec3 vBdHouse;\nvarying vec4 vBdGlow;',
+          'uniform float uBdLit;\nuniform float uBdHouseFarM;\nvarying vec3 vBdHouse;\nvarying vec4 vBdFacade;',
       );
       shader.vertexShader = insertAfter(
         shader.vertexShader,
@@ -469,10 +466,15 @@ export function createHouseMaterial(lit: IUniform<number>): MeshLambertMaterial 
         /* glsl */ `
 if (position.y > 1.1) {
   transformed.x = sign(position.x) * aShape.x;
+  #ifdef USE_INSTANCING
+    if (position.x != 0.0) {
+      // Match the far peak before the cell can switch in either direction.
+      vec3 offset = (modelMatrix * instanceMatrix)[3].xyz - cameraPosition;
+      float range = uBdHouseFarM * uBdHouseFarM;
+      transformed.x *= 1.0 - smoothstep(0.49 * range, ${((1 - HOUSE_FAR_BAND) ** 2).toFixed(6)} * range, dot(offset, offset));
+    }
+  #endif
   transformed.y = 1.0 + aShape.y;
-} else if (aPart > 0.5) {
-  transformed.xz = sign(position.xz) * aShape.z;
-  if (position.y > 1.01) transformed.y = 1.0 + aShape.y * 0.5;
 }
 `,
       );
@@ -486,26 +488,50 @@ vBdHouse = vec3(1.0);
 #endif
 if (aPart > 0.5) vBdHouse = aRoof;
 vec2 bdSeed = modelMatrix[3].xz;
+vec2 bays = vec2(3.0, 1.0);
 #ifdef USE_INSTANCING
   bdSeed = (modelMatrix * instanceMatrix)[3].xz;
+  float span = abs(normal.x) > 0.5 ? length(instanceMatrix[2].xyz) : length(instanceMatrix[0].xyz);
+  bays = max(vec2(1.0), floor(vec2(span / 3.4, length(instanceMatrix[1].xyz) / 3.0) + 0.5));
 #endif
 float bdPick = fract(sin(dot(bdSeed, vec2(12.9898, 78.233))) * 43758.5453);
-vBdGlow = vec4(position, step(bdPick, uBdLit * 1.6) * (1.0 - aPart));
+vBdFacade = vec4(vec2(position.x + position.z, position.y) * bays,
+  (1.0 - aPart) * position.y, uBdLit > 0.0 ? step(bdPick, uBdLit * 1.6) : 0.0);
 `,
       );
       let fragment = insertAfter(
         shader.fragmentShader,
         'common',
-        'varying vec3 vBdHouse;\nvarying vec4 vBdGlow;',
+        'varying vec3 vBdHouse;\nvarying vec4 vBdFacade;',
       );
-      fragment = insertAfter(fragment, 'color_fragment', 'diffuseColor.rgb = vBdHouse;');
+      fragment = insertAfter(fragment, 'color_fragment', /* glsl */ `
+vec2 pixel = fwidth(vBdFacade.xy);
+vec2 edge = clamp(pixel * 0.5, 0.001, 0.2);
+vec2 withinBay = fract(vBdFacade.xy);
+vec2 dist = abs(withinBay - vec2(0.5, 0.54));
+vec2 pane = 1.0 - smoothstep(vec2(0.19, 0.22) - edge, vec2(0.19, 0.22) + edge, dist);
+float wall = step(0.001, vBdFacade.z);
+float skyReflection = smoothstep(0.38 - edge.y, 0.66 + edge.y, withinBay.y);
+// As each bay axis becomes subpixel, retain its mean glazed fraction.
+vec2 unresolved = smoothstep(vec2(0.22), vec2(0.8), pixel);
+vec2 coverage = mix(pane, vec2(0.38, 0.44), unresolved);
+skyReflection = mix(skyReflection, 0.5, unresolved.y);
+vec3 glass = mix(vec3(0.065, 0.082, 0.087), vec3(0.15, 0.20, 0.22), skyReflection);
+diffuseColor.rgb = mix(vBdHouse, glass, 0.84 * wall * coverage.x * coverage.y);
+// The downhill side exposes the basalt footing below the plastered ground floor.
+float footing = 1.0 - smoothstep(-0.08, -0.01, vBdFacade.z);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.14, 0.13, 0.12) * vBdHouse, footing);
+`);
       fragment = insertAfter(
         fragment,
         'emissivemap_fragment',
         /* glsl */ `
-float bdPane = step(0.5, fract((vBdGlow.x + vBdGlow.z) * 3.0 + 0.25)) *
-  step(0.2, vBdGlow.y) * step(vBdGlow.y, 0.8);
-totalEmissiveRadiance += vec3(1.0, 0.62, 0.3) * 0.6 * bdPane * vBdGlow.w;
+float room = fract(dot(floor(vBdFacade.xy), vec2(0.38197, 0.61803)) + vBdHouse.r * 3.17);
+// Integrating the room brightness from 0.29 to 1 gives 0.401 per bay at a distance.
+float roomGlow = mix((0.32 + 0.38 * room) * step(0.29, room), 0.401,
+  max(unresolved.x, unresolved.y));
+totalEmissiveRadiance += vec3(1.0, 0.62, 0.3) * roomGlow
+  * coverage.x * coverage.y * wall * vBdFacade.w;
 `,
       );
       shader.fragmentShader = replaceChunk(fragment, 'fog_fragment', fog);
@@ -518,10 +544,14 @@ totalEmissiveRadiance += vec3(1.0, 0.62, 0.3) * 0.6 * bdPane * vBdGlow.w;
  * out of view are culled and far cells draw the far house (updateHouseLevels). All share one
  * material; the two geometries of a cell share its instance attributes.
  */
-export function createHouses(houses: Float32Array, lit: IUniform<number>): InstancedMesh[] {
+export function createHouses(
+  houses: Float32Array,
+  lit: IUniform<number>,
+  farM?: IUniform<number>,
+): InstancedMesh[] {
   const geometry = createHouseGeometry();
   const farGeometry = createHouseGeometry(true);
-  const material = createHouseMaterial(lit);
+  const material = createHouseMaterial(lit, farM);
   const matrix = new Matrix4();
   const position = new Vector3();
   const rotation = new Quaternion();

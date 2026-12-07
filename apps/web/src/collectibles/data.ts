@@ -21,6 +21,9 @@ export interface CollectibleDef {
   foundAt: string;
 }
 
+/** The card's "found" line for a reward a cheat or a skip handed out (quests/log.ts). */
+export const FOUND_GIVEN = 'Handed over by the crew. Earning it was optional.';
+
 /** All collectibles, in the order they appear on the shelf. */
 export const COLLECTIBLES: readonly CollectibleDef[] = [
   {

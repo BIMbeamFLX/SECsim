@@ -9,6 +9,7 @@ import {
 } from 'three';
 import { BUILDER_FILE, GIGI_FALLBACK_FILE, GIGI_FILE } from '../assets';
 import { CONFIG } from '../config';
+import { makeCastIllustration } from '../npc/castIllustration';
 import { addDistanceCull, cullLod, isSimpleShown } from '../render/distanceCull';
 import { currentDetailTier } from '../render/screenLod';
 import { simplifyGeometry, triangleCount } from '../render/simplify';
@@ -120,6 +121,10 @@ export interface AvatarInfo {
 
 /** Options of createCharacterAvatar. */
 export interface CharacterAvatarOptions {
+  /** Decorative walkers keep moving at constant speed while their rig is distance-culled. */
+  constantWalk?: boolean;
+  /** Named story actors use their registered art during model loading or pack outages. */
+  storyActor?: boolean;
   /** Short model name for the debug API. */
   name: string;
   /** URL of the rigged glTF file with idle, walk and run clips. */
@@ -158,9 +163,13 @@ export function createCharacterAvatar(options: CharacterAvatarOptions): Characte
   root.name = 'avatar';
   root.rotation.y = Math.PI;
   const body = addDistanceCull(root, AVATAR.cullDistanceM);
-  let placeholder: Avatar | null = createPlaceholderAvatar();
-  placeholder.object.rotation.y = 0;
-  body.add(placeholder.object);
+  let placeholder: Avatar | null = options.storyActor
+    ? makeCastIllustration(options.name, options.heightM ?? CONFIG.player.heightM)
+    : createPlaceholderAvatar();
+  if (placeholder) {
+    placeholder.object.rotation.y = 0;
+    body.add(placeholder.object);
+  }
   let model: CharacterModel | null = null;
   let animator: Animator | null = null;
   let stance: AvatarStance = 'stand';
@@ -168,18 +177,30 @@ export function createCharacterAvatar(options: CharacterAvatarOptions): Characte
   let failed = false;
   let disposed = false;
   /** Meshes with a simplified level, shown while the figure is small on screen. */
-  const details: { mesh: Mesh; full: BufferGeometry; simple: BufferGeometry }[] = [];
+  const details: { mesh: Mesh; full: BufferGeometry; simple: BufferGeometry; distant?: BufferGeometry }[] = [];
   let simple = false;
-  const showSimple = (next: boolean): void => {
-    if (next === simple) return;
-    simple = next;
-    for (const detail of details) detail.mesh.geometry = next ? detail.simple : detail.full;
-  };
+  let distant = false;
+  let pendingWalkS = 0;
+  let walkSpeed = 0;
   const lod = cullLod(root);
   if (lod) {
     lod.sizeM = options.heightM ?? CONFIG.player.heightM;
-    lod.onScreenSize = (px) =>
-      showSimple(isSimpleShown(px, AVATAR.simple.belowPx[currentDetailTier()], simple));
+    lod.onScreenSize = (px) => {
+      if (body.visible && pendingWalkS > 0) {
+        animator?.update(pendingWalkS, walkSpeed);
+        pendingWalkS = 0;
+        body.updateMatrixWorld(true);
+      }
+      const nextSimple = isSimpleShown(px, AVATAR.simple.belowPx[currentDetailTier()], simple);
+      const nextDistant = isSimpleShown(px, AVATAR.distant.belowPx, distant);
+      if (nextSimple === simple && nextDistant === distant) return;
+      simple = nextSimple;
+      distant = nextDistant;
+      for (const detail of details) {
+        if (distant && detail.distant) detail.mesh.geometry = detail.distant;
+        else detail.mesh.geometry = simple ? detail.simple : detail.full;
+      }
+    };
   }
   /** Reduce the heavy meshes of the loaded figure in the background. */
   const addSimpleLevels = (figure: Object3D): void => {
@@ -189,17 +210,26 @@ export function createCharacterAvatar(options: CharacterAvatarOptions): Characte
       const full = mesh.geometry;
       if (triangleCount(full) < AVATAR.simple.minTriangles) return;
       void simplifyGeometry(full, AVATAR.simple).then(
-        (reduced) => {
+        async (reduced) => {
           if (!reduced) return;
           if (disposed || mesh.geometry !== full) {
             reduced.dispose();
             return;
           }
-          details.push({ mesh, full, simple: reduced });
+          const detail: (typeof details)[number] = { mesh, full, simple: reduced };
+          details.push(detail);
           if (simple) mesh.geometry = reduced;
+          if (triangleCount(reduced) < AVATAR.simple.minTriangles) return;
+          const far = await simplifyGeometry(reduced, AVATAR.distant);
+          if (!far) return;
+          if (disposed) {
+            far.dispose();
+            return;
+          }
+          detail.distant = far;
+          if (distant) mesh.geometry = far;
         },
-        () => undefined,
-      );
+      ).catch(() => undefined);
     });
   };
 
@@ -253,7 +283,15 @@ export function createCharacterAvatar(options: CharacterAvatarOptions): Characte
         }
       }
       placeholder?.update(dt, { ...pose, x: 0, y: 0, z: 0, heading: 0 });
-      animator?.update(dt, pose.onGround ? pose.speed : 0);
+      walkSpeed = pose.onGround ? pose.speed : 0;
+      if (options.constantWalk && animator && !body.visible) {
+        pendingWalkS += dt;
+        if (pendingWalkS < 0.2) return;
+        animator.update(pendingWalkS, walkSpeed);
+      } else {
+        animator?.update(dt + pendingWalkS, walkSpeed);
+      }
+      pendingWalkS = 0;
     },
     tick(dt: number, speed = 0): void {
       animator?.update(dt, speed);
@@ -269,7 +307,8 @@ export function createCharacterAvatar(options: CharacterAvatarOptions): Characte
     info(): AvatarInfo {
       const state = animator?.info();
       return {
-        model: model ? options.name : 'placeholder',
+        model: model ? options.name : options.storyActor && placeholder
+          ? `${options.name} (illustration)` : 'placeholder',
         clip: state?.clip ?? 'none',
         loaded: model !== null,
         failed,
@@ -290,6 +329,7 @@ export function createCharacterAvatar(options: CharacterAvatarOptions): Characte
       for (const detail of details) {
         detail.mesh.geometry = detail.full;
         detail.simple.dispose();
+        detail.distant?.dispose();
       }
       details.length = 0;
       model?.dispose();
@@ -306,6 +346,7 @@ export function createBuilderAvatar(
 ): CharacterAvatar {
   return createCharacterAvatar({
     name: 'builder',
+    storyActor: true,
     url: `${baseUrl}${BUILDER_FILE}`,
     onError,
   });
@@ -321,6 +362,7 @@ export function createGigiAvatar(
 ): CharacterAvatar {
   return createCharacterAvatar({
     name: 'gigi',
+    storyActor: true,
     url: `${baseUrl}${GIGI_FILE}`,
     onError,
     load: (url, heightM, fixes) =>

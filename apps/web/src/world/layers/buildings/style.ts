@@ -63,6 +63,7 @@ export const Flag = {
 
 /** Named buildings that get their own treatment. */
 export type Landmark = 'none' | 'cathedral' | 'market' | 'fort';
+export const BANCO_DE_PORTUGAL = 'w165660978';
 
 /** What a flat roof is used for. */
 export type RoofUse = 'plain' | 'terrace' | 'solar' | 'tanks';
@@ -571,6 +572,15 @@ export function styleBuilding(
     style.flags |= Flag.TileDado | Flag.Shutters | Flag.BasaltSocle;
     style.awnings = false;
     style.cornice = true;
+  }
+  if (building.id === BANCO_DE_PORTUGAL) {
+    style.wall = [225, 219, 207];
+    style.flags = Flag.BasaltFrames | Flag.BasaltSocle | Flag.Quoins;
+    style.trim = [103, 95, 89];
+    style.age = .08;
+    style.cornice = true;
+    style.awnings = false;
+    style.chimney = false;
   }
   if (building.id === 'w1493919683') {
     // Flush window bays keep the narrow downhill turn clear of projecting balcony bands.

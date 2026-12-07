@@ -117,7 +117,10 @@ describe('batched chunk groups', () => {
     group.hideChunk(chunk);
     expect(chunk.active).toBe(-1);
     expect(batchedTriangles(batch, null)).toBe(0);
+    let disposals = 0;
+    material.addEventListener('dispose', () => disposals++);
     group.dispose();
+    expect(disposals).toBe(1);
     expect(group.object.children).toHaveLength(0);
   });
 });

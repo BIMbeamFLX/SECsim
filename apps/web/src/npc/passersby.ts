@@ -249,6 +249,7 @@ export function createPassersby(options: PassersbyOptions): Passersby {
       if (i < active && !walker.figure) {
         const member = CAST[walker.def.cast];
         walker.figure = createCharacterAvatar({
+          constantWalk: true,
           name: member.id,
           url: `${options.baseUrl}${member.file}`,
           heightM: member.heightM,

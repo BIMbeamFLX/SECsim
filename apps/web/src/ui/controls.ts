@@ -3,6 +3,7 @@ import { RADIO } from '../audio/theme.data';
 import { TRAILER_KEY_LABEL } from '../vehicles/config';
 import { HOWTO, HOWTO_IDS, type HowtoId } from './howto.data';
 import type { IconName } from './icons';
+import { MENU_ROW_ICONS } from './iconSlots';
 
 /** One control: the key caps to press and what they do. */
 export interface KeyHint {
@@ -20,6 +21,7 @@ export interface ControlGroup {
 /** Keys the HUD and the menu listen to. */
 export const UI_KEYS = {
   menu: 'Escape',
+  map: 'KeyM',
   menuLabel: 'Esc',
   credits: 'KeyC',
   creditsLabel: 'C',
@@ -29,8 +31,11 @@ export const UI_KEYS = {
   skipHourLabel: 'N',
 } as const;
 
-/** The few keys worth showing while playing: how to move right now, and where the rest is. */
-export function keyHints(riding: boolean): KeyHint[] {
+/**
+ * The few keys worth showing while playing: how to move right now, and where the rest is.
+ * `antennas` is false while First Light waits for its week (quests/gates.ts).
+ */
+export function keyHints(riding: boolean, antennas = true): KeyHint[] {
   const move: KeyHint[] = riding
     ? [
         { keys: ['W', 'A', 'S', 'D'], label: 'ride and steer' },
@@ -43,9 +48,9 @@ export function keyHints(riding: boolean): KeyHint[] {
         { keys: ['Shift'], label: 'sprint' },
         { keys: ['Drag'], label: 'look' },
         // mesh hook: the survey card is where a new player finds the antenna loop.
-        { keys: ['Tab'], label: 'antennas' },
+        ...(antennas ? [{ keys: ['Tab'], label: 'antennas' }] : []),
       ];
-  return [...move, { keys: [UI_KEYS.menuLabel], label: 'menu' }];
+  return [...move, { keys: [UI_KEYS.menuLabel], label: 'phone' }];
 }
 
 /** The complete list of controls, grouped for the menu. */
@@ -88,7 +93,8 @@ export function controlGroups(): ControlGroup[] {
       heading: 'Everywhere',
       icon: 'everywhere',
       hints: [
-        { keys: [UI_KEYS.menuLabel], label: 'Menu (pauses the island)' },
+        { keys: [UI_KEYS.menuLabel], label: 'Take out or put away the phone' },
+        { keys: ['M'], label: 'Open or close the map in the world' },
         { keys: [UI_KEYS.hintsLabel], label: 'Show or hide the key hints' },
         { keys: [UI_KEYS.creditsLabel], label: 'Credits and data sources' },
         { keys: [UI_KEYS.skipHourLabel], label: 'Hyperfocus: skip one hour' },
@@ -97,7 +103,7 @@ export function controlGroups(): ControlGroup[] {
     },
     {
       heading: 'How-to cards',
-      icon: 'spark',
+      icon: MENU_ROW_ICONS.howtoCards,
       hints: [
         { keys: ['Enter'], label: 'Got it, play (Space and E too)' },
         { keys: ['K'], label: 'Skip: I am an OG (every card, and the guided run)' },
@@ -109,7 +115,7 @@ export function controlGroups(): ControlGroup[] {
     ),
     {
       heading: 'Intro',
-      icon: 'camera',
+      icon: MENU_ROW_ICONS.intro,
       hints: [
         { keys: ['Click'], label: 'Play the intro games (Enter works too)' },
         ...HOWTO_IDS.filter((id) => HOWTO[id].intro).map((id) => ({

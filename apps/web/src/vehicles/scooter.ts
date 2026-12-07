@@ -3,6 +3,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { Quaternion, type Group, type Object3D } from 'three';
 import type { PhysicsWorld } from '../physics/world';
 import { restrictToLand } from '../player/shore';
+import { SUN_CASTER_LAYER } from '../render/shadows';
 import type { HeightGrid } from '../world/heightfield';
 import { SCOOTER } from './config';
 import { wrapAngle } from './trailer';
@@ -85,7 +86,7 @@ export function createScooter(
   const drive = SCOOTER.drive;
   const centreOffset = cfg.radiusM + cfg.skinM;
 
-  const object = model.instantiate();
+  const object = model.instantiate(SUN_CASTER_LAYER);
   object.rotation.order = 'YXZ';
   const seat = object.getObjectByName(SCOOTER_NODES.seat) ?? object;
   const steerNode = object.getObjectByName(SCOOTER_NODES.steer);
@@ -93,6 +94,12 @@ export function createScooter(
   const rearWheel = object.getObjectByName(SCOOTER_NODES.rearWheel);
   const stand = object.getObjectByName(SCOOTER_NODES.stand);
   const steerRotation = new Quaternion();
+  // Fixed offsets still inherit world motion from the scooter and steering pivots.
+  object.traverse(node => {
+    if (node === object || node === steerNode || node === frontWheel || node === rearWheel) return;
+    node.updateMatrix();
+    node.matrixAutoUpdate = false;
+  });
 
   const body = world.createRigidBody(rapier.RigidBodyDesc.kinematicPositionBased());
   const collider = world.createCollider(rapier.ColliderDesc.ball(cfg.radiusM), body);
@@ -158,6 +165,18 @@ export function createScooter(
   }
 
   /** Turn the heading (the tail when reversing) towards the direction (dx, dz), rate-limited. */
+  /**
+   * Whether a wheel drops further from one step to the next than a kerb plus the grade of
+   * the ground under it allows (up to 45 deg): off the edge of a quay cap or a deck.
+   */
+  function dropsOffEdge(from: ScooterState, next: ScooterState): boolean {
+    const before = wheelHeights(env, from.x, from.z, from.heading, from.y);
+    const after = wheelHeights(env, next.x, next.z, next.heading, from.y);
+    const turn = Math.abs(wrapAngle(next.heading - from.heading)) * (SCOOTER.wheelbaseM / 2);
+    const allowed = cfg.stepDownM + Math.hypot(next.x - from.x, next.z - from.z) + turn;
+    return before.front - after.front > allowed || before.rear - after.rear > allowed;
+  }
+
   function turnTowards(state: ScooterState, dx: number, dz: number, h: number): void {
     const sign = state.speed < 0 ? -1 : 1;
     const turn = wrapAngle(Math.atan2(sign * dx, sign * dz) - state.heading);
@@ -259,6 +278,13 @@ export function createScooter(
         const slid = Math.max(allowed.dx * mx + allowed.dz * mz, 0);
         next.x = from.x + allowed.dx;
         next.z = from.z + allowed.dz;
+        if (dropsOffEdge(from, next)) {
+          // A wheel would fall off a quay or deck edge: stop at the edge, as at a wall.
+          next.x = from.x;
+          next.z = from.z;
+          allowed.dx = 0;
+          allowed.dz = 0;
+        }
         if (glancing && slid >= travel * cfg.impactRatio && slid > 1e-4) {
           next.speed = Math.sign(next.speed) * Math.min(Math.abs(next.speed), slid / dt);
         } else if (progress < wanted * cfg.impactRatio) {

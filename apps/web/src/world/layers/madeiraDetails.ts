@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, Color, CylinderGeometry, DodecahedronGeometry, Euler, Group, InstancedMesh,
+  Box3, BoxGeometry, type Camera, Color, CylinderGeometry, DodecahedronGeometry, Euler, Frustum, Group, InstancedMesh,
   Matrix4, MeshStandardMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, TextureLoader, Vector3,
 } from 'three';
 import type { PhysicsWorld } from '../../physics/world';
@@ -8,6 +8,55 @@ import placements from '../madeira-street-details.json';
 import promenadeWalls from '../promenade-walls.json';
 
 type Part = 'block' | 'rock' | 'post' | 'basin' | 'seaWall' | 'coping';
+
+/** Keep nearby street props in the same draw while letting the frustum reject a whole district. */
+export function cullStreetDetails(mesh: InstancedMesh, matrices: readonly Matrix4[], colour: (index: number) => Color) {
+  const cells = new Map<string, number[]>();
+  matrices.forEach((matrix, index) => {
+    const key = `${Math.floor(matrix.elements[12] / 512)},${Math.floor(matrix.elements[14] / 512)}`;
+    const indices = cells.get(key);
+    if (indices) indices.push(index);
+    else cells.set(key, [index]);
+  });
+  mesh.geometry.computeBoundingBox();
+  const partBox = mesh.geometry.boundingBox!;
+  const box = new Box3();
+  let offset = 0;
+  const districts = Array.from(cells.values(), indices => {
+    const bounds = new Box3();
+    const start = offset;
+    for (const index of indices) {
+      const matrix = matrices[index];
+      bounds.union(box.copy(partBox).applyMatrix4(matrix));
+      mesh.setMatrixAt(offset, matrix);
+      mesh.setColorAt(offset++, colour(index));
+    }
+    return { bounds, start, end: offset, visible: true };
+  });
+  const transforms = mesh.instanceMatrix.array.slice();
+  const colours = mesh.instanceColor!.array.slice();
+  mesh.frustumCulled = false;
+  return (frustum: Frustum) => {
+    let changed = false;
+    for (const district of districts) {
+      const visible = frustum.intersectsBox(district.bounds);
+      if (visible !== district.visible) changed = true;
+      district.visible = visible;
+    }
+    if (!changed) return;
+    let count = 0;
+    for (const { start, end, visible } of districts) {
+      if (!visible) continue;
+      mesh.instanceMatrix.array.set(transforms.subarray(start * 16, end * 16), count * 16);
+      mesh.instanceColor!.array.set(colours.subarray(start * 3, end * 3), count * 3);
+      count += end - start;
+    }
+    mesh.count = count;
+    mesh.visible = count > 0;
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.instanceColor!.needsUpdate = true;
+  };
+}
 
 /** Repeated basalt details on surveyed clear margins beside paths in the Funchal bake. */
 export async function createMadeiraDetails(base: string, ground: (x:number,z:number)=>number,
@@ -76,13 +125,24 @@ export async function createMadeiraDetails(base: string, ground: (x:number,z:num
   }
   const root=new Group();
   root.name='madeira-street-details';
+  const cull: Array<(frustum: Frustum) => void> = [];
   for(const type of Object.keys(groups) as Part[]){
-    const mesh=new InstancedMesh(geometry[type],(type==='block'||type==='seaWall')?masonry:type==='basin'?water:basalt,groups[type].length);
-    groups[type].forEach((matrix,i)=>{mesh.setMatrixAt(i,matrix);
-      mesh.setColorAt(i,new Color().setScalar((type==='seaWall'?.52:.83)+.16*((i*17)%13)/12));});
-    mesh.receiveShadow=true;root.add(mesh);
+    const instances = groups[type];
+    const material = type === 'block' || type === 'seaWall' ? masonry : type === 'basin' ? water : basalt;
+    if (!instances.length) continue;
+    const mesh = new InstancedMesh(geometry[type], material, instances.length);
+    cull.push(cullStreetDetails(mesh, instances, index =>
+      new Color().setScalar((type === 'seaWall' ? .52 : .83) + .16 * ((index * 17) % 13) / 12)));
+    mesh.receiveShadow = true;
+    root.add(mesh);
   }
-  return {root,dispose(){
+  const frustum = new Frustum();
+  const projection = new Matrix4();
+  return {root, update(camera: Camera) {
+    camera.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (const update of cull) update(frustum);
+  }, dispose(){
     for(const remove of release)remove();
     for(const g of Object.values(geometry))g.dispose();
     for(const mesh of root.children)(mesh as InstancedMesh).dispose();

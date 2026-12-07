@@ -10,6 +10,7 @@
  * keys of the step, and the step count.
  */
 import './howto.css';
+import { type Art2dKey, cssUrl, withArt2d } from '../art2d';
 import { readStored, writeStored } from '../collectibles/store';
 import { diagramSvg } from './howto-diagrams';
 import { HOWTO, HOWTO_UI, type HowtoId, GUIDE_UI } from './howto.data';
@@ -23,11 +24,28 @@ import {
   parseHowto,
 } from './howto-state';
 import { icon } from './icons';
+import { LOOK_ICON } from './iconSlots';
 import { keyCaps } from './keycaps';
 import { hudSlot } from './slots';
 
 /** Seconds of one loop of a card's picture. */
 export const DIAGRAM_LOOP_S = 4.8;
+
+/**
+ * The painted still under a card's loop (batch 2, First Light from batch 3 and Bench Day from
+ * batch 4, 480x224, the loop's 240x112 shape). The loop and its labels stay on top.
+ */
+export const HOWTO_ART: Readonly<Partial<Record<HowtoId, Art2dKey>>> = {
+  levada: 'howto-levada',
+  pingpong: 'howto-pingpong',
+  lockin: 'howto-lockin',
+  decline: 'howto-decline',
+  seal: 'howto-seal',
+  catch: 'howto-catch',
+  convince: 'howto-convince',
+  mesh: 'howto-firstlight',
+  bench: 'howto-bench',
+};
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -120,12 +138,21 @@ export function howtoBody(id: HowtoId): { element: HTMLElement; stop: () => void
     el('span', 'howto-n', item, String(index + 1));
     const keys = el('span', 'howto-keys', item);
     if (step.keys.length > 0) keys.append(...keyCaps(step.keys));
-    else keys.append(icon('spark', { size: 's' }));
+    else keys.append(icon(LOOK_ICON, { size: 's' }));
     el('span', 'howto-text', item, step.text);
   });
   const figure = el('figure', 'howto-figure', row);
-  figure.innerHTML = diagramSvg(id, entry.diagram);
+  const stage = el('div', 'howto-stage', figure);
+  stage.innerHTML = diagramSvg(id, entry.diagram);
   el('figcaption', '', figure, entry.idea);
+  const still = HOWTO_ART[id];
+  if (still) {
+    // Under the loop once loaded; without it the stage keeps the panel's plain ground.
+    void withArt2d(still, (url) => {
+      stage.style.setProperty('--howto-art', cssUrl(url));
+      stage.classList.add('has-art');
+    });
+  }
   const svg = figure.querySelector('svg');
   const stop = svg ? playDiagram(svg) : () => undefined;
   return { element: body, stop };
@@ -310,7 +337,7 @@ export function createCoach(container: HTMLElement): Coach {
   return {
     show(model): void {
       if (!model) {
-        if (byeS <= 0) panel.hidden = true;
+        if (byeS <= 0 && !panel.hidden) panel.hidden = true;
         key = '';
         shown = byeS > 0 ? shown : null;
         return;
@@ -325,7 +352,7 @@ export function createCoach(container: HTMLElement): Coach {
         panel.classList.add('is-bump');
       }
       shown = model.text;
-      panel.hidden = false;
+      if (panel.hidden) panel.hidden = false;
     },
     farewell(text): void {
       panel.replaceChildren();

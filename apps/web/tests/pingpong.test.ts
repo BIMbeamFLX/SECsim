@@ -74,12 +74,46 @@ describe('table tennis rules', () => {
     expect(events.map((e) => e.type)).toEqual(['serve', 'hit']);
     expect(match.state.ball.vy).toBeGreaterThan(0);
     const lazy = createMatch({ difficulty: 'cohort' });
-    for (let t = 0; t < RULES.autoServeS + 0.05; t += DT) lazy.step(DT, IDLE);
+    lazy.step(DT, { ...IDLE, move: 1 });
+    for (let t = 0; t < RULES.autoServeS - 0.05; t += DT) lazy.step(DT, IDLE);
+    expect(lazy.state.phase).toBe('serve');
+    for (let t = 0; t < 0.1; t += DT) lazy.step(DT, IDLE);
     expect(lazy.state.phase).toBe('rally');
+  });
+
+  it('holds the first serve of a match until the player touches something', () => {
+    for (const firstServer of ['player', 'pablo'] as const) {
+      const match = createMatch({ difficulty: 'cohort', firstServer });
+      // Reading the card: no key, no click, a mouse that rests where it was.
+      const resting: MatchInput = { ...IDLE, targetX: firstServer === 'player' ? null : 0.3 };
+      expect(play(match, () => resting, 60)).toEqual([]);
+      expect(match.state).toMatchObject({ phase: 'serve', waiting: true });
+      expect(match.state.score).toEqual({ player: 0, pablo: 0 });
+      // The first input starts the serve clocks; it does not serve by itself.
+      const wake: MatchInput =
+        firstServer === 'player' ? { ...IDLE, move: -1 } : { ...IDLE, targetX: 0.31 };
+      expect(match.step(DT, wake)).toEqual([]);
+      expect(match.state.waiting).toBe(false);
+      const wait = firstServer === 'player' ? RULES.autoServeS : RULES.pabloServeDelayS;
+      const events: MatchEvent[] = [];
+      for (let t = 0; t < wait - 0.05; t += DT) events.push(...match.step(DT, resting));
+      expect(events).toEqual([]);
+      for (let t = 0; t < 0.1; t += DT) events.push(...match.step(DT, resting));
+      expect(events[0]).toEqual({ type: 'serve', by: firstServer });
+    }
+  });
+
+  it('waits only once: later serves come by themselves', () => {
+    const match = createMatch({ difficulty: 'chill', firstServer: 'pablo' });
+    match.step(DT, { ...IDLE, serve: true });
+    const events = play(match, () => IDLE, 20);
+    expect(events.filter((e) => e.type === 'serve').length).toBeGreaterThan(1);
+    expect(match.state.waiting).toBe(false);
   });
 
   it('gives Pablo the point when the player does not move', () => {
     const match = createMatch({ difficulty: 'chill', firstServer: 'pablo' });
+    match.step(DT, { ...IDLE, serve: true });
     const events = play(match, () => IDLE, 20);
     const point = events.find((e) => e.type === 'point');
     expect(point).toBeDefined();
@@ -88,6 +122,7 @@ describe('table tennis rules', () => {
 
   it('sends a ball off the paddle edge out', () => {
     const match = createMatch({ difficulty: 'cohort', firstServer: 'pablo' });
+    match.step(DT, { ...IDLE, serve: true });
     const edge = (m: Match): MatchInput => {
       const { ball } = m.state;
       if (ball.vy >= 0) return { ...IDLE, targetX: 0 };
@@ -215,6 +250,10 @@ describe('table tennis view and table', () => {
       expect(near.y).toBeLessThan(h);
       expect(far.y).toBeGreaterThan(0);
       expect(near.y).toBeGreaterThan(far.y);
+      if (h > w) {
+        expect((near.y + far.y) / 2).toBeLessThan(.6 * h);
+        expect(p.toScreen(TABLE.widthM / 2, -TABLE.lengthM / 2).x - w / 2).toBeGreaterThan(.20 * w);
+      }
       const edge = p.toScreen(RULES.reachM, -RULES.paddleLineM);
       expect(edge.x).toBeLessThan(w);
       const x = 0.37;

@@ -7,7 +7,6 @@ import {
   MathUtils,
   Matrix4,
   Mesh,
-  type MeshDepthMaterial,
   type MeshStandardMaterial,
   Vector3,
 } from 'three';
@@ -27,7 +26,6 @@ import { worldZones } from '../zones';
 import { LANDMARK_KIND } from './landmarks/sites';
 import {
   applyBuildingTextures,
-  createBuildingDepthMaterial,
   createBuildingFadeMaterials,
   createBuildingMaterial,
   type BuildingTextures,
@@ -49,7 +47,7 @@ import {
   type GroundRect,
   type SectorIndex,
 } from './buildings/sectors';
-import type { Zoning } from './buildings/style';
+import { Surface, type Zoning } from './buildings/style';
 
 /** Time budget per frame for building detail meshes on demand, milliseconds. */
 const BUILD_BUDGET_MS = 6;
@@ -236,6 +234,27 @@ export function buildingGeometry(arrays: BuildingArrays): BufferGeometry {
   return geometry;
 }
 
+/** Keep rail panels in the colour pass and draw just the solid prefix for sun shadows. */
+function prepareBuildingShadows(mesh: Mesh, { indices, styles }: BuildingArrays): void {
+  const railIndices: number[] = [];
+  let solid = 0;
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i], b = indices[i + 1], c = indices[i + 2];
+    const surface = styles[a * 4] % 16;
+    if (surface === Surface.Rail || surface === Surface.GlassRail) {
+      railIndices.push(a, b, c);
+    } else {
+      indices[solid++] = a;
+      indices[solid++] = b;
+      indices[solid++] = c;
+    }
+  }
+  if (railIndices.length === 0) return;
+  indices.set(railIndices, solid);
+  mesh.onBeforeShadow = () => mesh.geometry.setDrawRange(0, solid);
+  mesh.onAfterShadow = () => mesh.geometry.setDrawRange(0, Infinity);
+}
+
 /** Share of windows that are lit for a time of day and daylight level. */
 export function litWindowShare(hours: number, daylight: number): number {
   const dark = 1 - MathUtils.smoothstep(daylight, 0.15, 0.75);
@@ -346,7 +365,6 @@ function plannedTown(ctx: WorldContext): PlannedTown {
 export function createBuildingsLayer(): Layer {
   let group: ChunkGroup | null = null;
   let material: MeshStandardMaterial | null = null;
-  let depthMaterial: MeshDepthMaterial | null = null;
   let fade: ReturnType<typeof createBuildingFadeMaterials> | null = null;
   /** Progress of the running cross-fade of block levels, -1 when none runs. */
   let fadeProgress = -1;
@@ -378,7 +396,7 @@ export function createBuildingsLayer(): Layer {
     mesh.name = `buildings-${state.chunk.key}-lod${detail}`;
     mesh.castShadow = detail === 0;
     mesh.receiveShadow = true;
-    if (depthMaterial) mesh.customDepthMaterial = depthMaterial;
+    if (mesh.castShadow) prepareBuildingShadows(mesh, arrays);
     const holder = state.holders[detail];
     holder.clear();
     holder.add(mesh);
@@ -405,8 +423,9 @@ export function createBuildingsLayer(): Layer {
       sets = buildingTextures(ctx.quality);
       const created = createBuildingMaterial(sets, ctx.quality === 'low');
       material = created.material;
-      depthMaterial = createBuildingDepthMaterial();
       uniforms = created.uniforms;
+      const entrance = ctx.scene.getObjectByName('flat-door');
+      if (entrance) entrance.getWorldPosition(uniforms.uFlatEntrance.value);
       fade = createBuildingFadeMaterials(material);
       fadeProgress = -1;
       view = 0;
@@ -514,7 +533,7 @@ export function createBuildingsLayer(): Layer {
         }
       }
 
-      view = steadyViewScale(view, viewScale(drawingHeightPx(ctx.renderer), ctx.camera.fov));
+      view = steadyViewScale(view, viewScale(drawingHeightPx(ctx.renderer, ctx.renderScale), ctx.camera.fov));
       if (fadeProgress >= 0) fadeProgress += dt / FAR_FADE_S;
       const fadeDone = fadeProgress >= 1;
       const eye = ctx.camera.position;
@@ -625,12 +644,10 @@ export function createBuildingsLayer(): Layer {
       group?.dispose();
       group = null;
       material?.dispose();
-      depthMaterial?.dispose();
       fade?.appear.dispose();
       fade?.leave.dispose();
       fade = null;
       material = null;
-      depthMaterial = null;
       uniforms = null;
       sets = null;
       states = [];

@@ -1,6 +1,7 @@
 import {
   BoxGeometry,
   Frustum,
+  type InstancedMesh,
   Matrix4,
   MeshStandardMaterial,
   PerspectiveCamera,
@@ -154,6 +155,20 @@ describe('boat fleet', () => {
     expect(fleet.instances[0] + fleet.instances[1]).toBe(4);
     fleet.update(new Vector3(0, 3, -60), frustum, new Vector3(0, 0, -50), 60);
     expect(fleet.instances[0]).toBeGreaterThanOrEqual(1);
+  });
+
+  it('uploads a boat slot again only when its occupant changes', () => {
+    const fine = fleet.object.children[0] as InstancedMesh;
+    const matrix = new Matrix4();
+    fleet.update(camera.position, frustum, camera.position, 0);
+    const first = fine.instanceMatrix.version;
+    fleet.update(camera.position, frustum, camera.position, 0);
+    expect(fine.instanceMatrix.version).toBe(first);
+    fleet.update(new Vector3(0, 3, 26), frustum, camera.position, 0);
+    expect(fine.count).toBe(2);
+    expect(fine.instanceMatrix.version).toBe(first + 1);
+    fine.getMatrixAt(0, matrix);
+    expect(matrix.elements[14]).toBe(28);
   });
 
   it('maps every boat type to a prop set', () => {

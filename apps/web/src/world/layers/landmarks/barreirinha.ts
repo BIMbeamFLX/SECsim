@@ -292,9 +292,18 @@ function bar(b: MeshBuilder, groundAt: GroundAt, detail: Detail): void {
   hipRoof(b, ring, levels[2], 0.5, 0.5, BAR.roof);
   // Retractable canvas shades the street-side doors, leaving the sign visible above.
   const awning = (s: number, d: number) => framePoint(front, s, floor + 2.91 - d * 0.18, d);
-  b.quad('paint', awning(0.48, 0.08), awning(0.48, 1.52),
-    awning(front.length - 0.48, 1.52), awning(front.length - 0.48, 0.08), 0xe7ca83);
-  frameBox(b, front, 'paint', 0.48, front.length - 0.48, floor + 2.48, floor + 2.64, 1.47, 1.53, 0xe4c174);
+  const panels = detail === 'far' ? 1 : 13;
+  const width = (front.length - 0.96) / panels;
+  for (let i = 0; i < panels; i++) {
+    const s = 0.48 + i * width;
+    const canvas = i % 2 === 0 ? 0xe6d6a9 : 0xb8884a;
+    const backLeft = awning(s, 0.08), backRight = awning(s + width, 0.08);
+    const left = awning(s, 1.52), right = awning(s + width, 1.52);
+    b.quad('paint', backLeft, left, right, backRight, canvas);
+    b.quad('paint', backRight, right, left, backLeft, canvas);
+    b.quad('paint', left, [left[0], left[1] - 0.16, left[2]],
+      [right[0], right[1] - 0.16, right[2]], right, canvas);
+  }
   // Sign band over the ground floor.
   const y0 = floor + 2.98;
   const y1 = y0 + 0.55;
@@ -363,13 +372,15 @@ function terrace(b: MeshBuilder, groundAt: GroundAt, detail: Detail): void {
   const px = x0 + 0.2;
   const pz = z0 + 0.7;
   const py = groundAt(px, pz);
-  b.box('paint', [px, py, pz - 0.35], [0.06, 0, 0], [-0.25, 1.0, 0], [0, 0, 0.7], 0x5b3a22);
-  b.decal('sign', [
-    [px - 0.01, py + 0.1, pz + 0.3],
-    [px - 0.01, py + 0.1, pz - 0.3],
-    [px - 0.23, py + 0.98, pz - 0.3],
-    [px - 0.23, py + 0.98, pz + 0.3],
-  ], SIGN_UV.poncha, 0xffffff);
+  for (const side of [-1, 1]) {
+    const outside = (h: number) => px + side * (0.24 - 0.22 * h);
+    b.box('paint', [outside(0), py, pz - 0.35], [-0.035 * side, 0, 0],
+      [-0.22 * side, 1, 0], [0, 0, 0.7], 0x5b3a22);
+    const face = (h: number, across: number): V3 =>
+      [outside(h) + side * 0.004, py + h, pz - side * across];
+    b.decal('sign', [face(0.09, -0.32), face(0.09, 0.32),
+      face(0.97, 0.32), face(0.97, -0.32)], SIGN_UV.poncha, 0xffffff);
+  }
 }
 
 /** Light strings across the street from the bar to the terrace. */

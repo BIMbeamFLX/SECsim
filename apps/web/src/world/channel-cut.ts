@@ -1,5 +1,25 @@
 import { BufferAttribute, BufferGeometry } from 'three';
 import { CutIndex, makeCutShape, type CutShape } from './layers/roads/cut';
+import { createFootprintIndex, type FootprintIndex } from './footprints';
+import type { Vec2 } from './format';
+
+const footprints = new WeakMap<readonly CutShape[], FootprintIndex>();
+
+/** Horizontal extent of the excavated channels, shared by vegetation placement and streaming. */
+export function channelFootprint(cuts?: readonly CutShape[]): FootprintIndex | undefined {
+  if (!cuts?.length) return undefined;
+  let footprint = footprints.get(cuts);
+  if (!footprint) {
+    const outlines = cuts.map(({ points }) => {
+      const ring: Vec2[] = [];
+      for (let i = 0; i < points.length; i += 2) ring.push([points[i], points[i + 1]]);
+      return { ring };
+    });
+    footprint = createFootprintIndex(outlines);
+    footprints.set(cuts, footprint);
+  }
+  return footprint;
+}
 
 /** Paired left and right bank coordinates, in the game's x/z frame. */
 export type BankSection = [number, number, number, number];

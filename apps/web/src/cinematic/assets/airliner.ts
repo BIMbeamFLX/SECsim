@@ -30,6 +30,7 @@ import {
   Vector2,
   Vector3,
 } from 'three';
+import { type Art2dKey, withArt2d } from '../../art2d';
 
 /** Main dimensions and attachment points, metres, plane frame. */
 export const AIRLINER = {
@@ -429,7 +430,13 @@ function rimGeometry(radiusM: number, widthM: number, segments: number): BufferG
     [radiusM * 0.22, w * 0.55],
     [0.001, w * 0.55],
   ].map(([r, y]) => new Vector2(r, y));
-  return new LatheGeometry(profile, segments).rotateZ(Math.PI / 2);
+  const geometry = new LatheGeometry(profile, segments).rotateZ(Math.PI / 2);
+  const position = geometry.getAttribute('position'), uv = geometry.getAttribute('uv');
+  const diameter = 1.28 * radiusM;
+  for (let i = 0; i < position.count; i++) {
+    uv.setXY(i, 0.5 + position.getZ(i) / diameter, 0.5 + position.getY(i) / diameter);
+  }
+  return geometry;
 }
 
 /** Engine centre, right side; the left one is mirrored. */
@@ -441,6 +448,7 @@ interface Materials {
   fin: MeshStandardMaterial;
   nacelle: MeshStandardMaterial;
   metal: MeshStandardMaterial;
+  rim: MeshStandardMaterial;
   dark: MeshStandardMaterial;
   tyre: MeshStandardMaterial;
   red: MeshBasicMaterial;
@@ -528,17 +536,34 @@ function roundRect(
   g.fill();
 }
 
-/** Invented tail mark: an orange disc with a white wave, centred on the fin. */
-function paintFin(canvas: HTMLCanvasElement): void {
+/** The painted tail mark (ORDERS-b4.md `b4-cb-fin-mark`): the disc fills its square but 4 %. */
+export const FIN_MARK_ART = 'cabin-fin-mark' satisfies Art2dKey;
+
+/** The tail mark on the fin texture, as fractions of its side: centre and disc radius. */
+export const FIN_MARK = { u: 0.68, v: 0.5, radius: 0.17, margin: 0.04 } as const;
+
+/**
+ * Invented tail mark: an orange disc with a white wave, centred on the fin; the painted decal
+ * (alpha) once it has loaded, the code's disc until then. The stripes stay code.
+ */
+function paintFin(canvas: HTMLCanvasElement, image: CanvasImageSource | null = null): void {
   const g = canvas.getContext('2d');
   if (!g) return;
   const s = canvas.width;
   g.fillStyle = LIVERY.body;
   g.fillRect(0, 0, s, s);
   // u runs along the fin chord (nose to tail), v up the fin; the mark sits high on it.
-  const cx = s * 0.68;
-  const cy = s * 0.5;
-  const r = s * 0.17;
+  const cx = s * FIN_MARK.u;
+  const cy = s * FIN_MARK.v;
+  const r = s * FIN_MARK.radius;
+  if (image) {
+    // The disc meets the code disc's radius; its 4 % margin lies outside.
+    const half = r / (1 - 2 * FIN_MARK.margin);
+    g.drawImage(image, cx - half, cy - half, half * 2, half * 2);
+    g.fillStyle = LIVERY.stripe;
+    g.fillRect(0, s * 0.94, s, s * 0.06);
+    return;
+  }
   g.fillStyle = LIVERY.stripe;
   g.beginPath();
   g.arc(cx, cy, r, 0, Math.PI * 2);
@@ -574,18 +599,52 @@ function canvasTexture(width: number, height: number, paint: (c: HTMLCanvasEleme
   return texture;
 }
 
+/** Face-on paint for both sides of the rim. The recesses rotate with the wheel at touchdown. */
+function paintWheel(canvas: HTMLCanvasElement): void {
+  const g = canvas.getContext('2d');
+  if (!g) return;
+  const r = canvas.width / 2;
+  g.translate(r, r);
+  g.scale(r, r);
+  g.fillStyle = '#a8acac';
+  g.fillRect(-1, -1, 2, 2);
+  for (let i = 0; i < 8; i++) {
+    g.rotate(Math.PI / 4);
+    g.fillStyle = '#43494b';
+    g.beginPath();
+    g.ellipse(.60, 0, .11, .135, 0, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#cdd1ce';
+    g.beginPath();
+    g.arc(.36, .14, .045, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.strokeStyle = '#666d70';
+  g.lineWidth = .028;
+  g.beginPath();
+  g.arc(0, 0, .86, 0, Math.PI * 2);
+  g.stroke();
+}
+
 function createMaterials(useTextures: boolean): { materials: Materials; textures: Texture[] } {
   const textures: Texture[] = [];
   const livery = new MeshStandardMaterial({ color: LIVERY.body, roughness: 0.38, metalness: 0.1 });
   const fin = new MeshStandardMaterial({ color: LIVERY.body, roughness: 0.38, metalness: 0.1 });
+  const rim = new MeshStandardMaterial({color: LIVERY.metal, roughness: .44, metalness: .50});
   if (useTextures) {
     const body = canvasTexture(2048, 512, paintLivery);
-    const mark = canvasTexture(512, 512, paintFin);
+    const mark = canvasTexture(512, 512, (canvas) => paintFin(canvas));
+    void withArt2d(FIN_MARK_ART, (_url, image) => {
+      paintFin(mark.image as HTMLCanvasElement, image);
+      mark.needsUpdate = true;
+    });
     livery.map = body;
     livery.color.set('#ffffff');
     fin.map = mark;
     fin.color.set('#ffffff');
-    textures.push(body, mark);
+    rim.map = canvasTexture(128, 128, paintWheel);
+    rim.color.set('#ffffff');
+    textures.push(body, mark, rim.map);
   }
   const light = (hex: string): MeshBasicMaterial => {
     const material = new MeshBasicMaterial({ color: new Color(hex).multiplyScalar(6) });
@@ -595,6 +654,7 @@ function createMaterials(useTextures: boolean): { materials: Materials; textures
   return {
     materials: {
       livery,
+      rim,
       wing: new MeshStandardMaterial({ color: LIVERY.wing, roughness: 0.45, metalness: 0.15 }),
       fin,
       nacelle: new MeshStandardMaterial({ color: LIVERY.body, roughness: 0.3, metalness: 0.2 }),
@@ -619,8 +679,12 @@ function gearLeg(
   segments: number,
 ): { leg: Group; wheels: Group } {
   const leg = new Group();
-  const strut = new Mesh(new CylinderGeometry(0.16, 0.2, lengthM, segments), materials.metal);
-  strut.position.y = -lengthM / 2;
+  const barrel = [
+    new Vector2(.13, -lengthM), new Vector2(.13, -.62 * lengthM),
+    new Vector2(.21, -.62 * lengthM), new Vector2(.21, -.54 * lengthM),
+    new Vector2(.17, -.54 * lengthM), new Vector2(.17, 0),
+  ];
+  const strut = new Mesh(new LatheGeometry(barrel, segments), materials.metal);
   leg.add(strut);
   const wheels = new Group();
   wheels.position.y = -lengthM;
@@ -634,7 +698,8 @@ function gearLeg(
   for (const side of [-1, 1]) {
     const tyre = new Mesh(tyreShape, materials.tyre);
     tyre.position.x = (side * wheelGapM) / 2;
-    const hub = new Mesh(rimShape, materials.metal);
+    const hub = new Mesh(rimShape, materials.rim);
+    hub.name = 'wheel-rim';
     hub.position.x = tyre.position.x;
     wheels.add(tyre, hub);
   }

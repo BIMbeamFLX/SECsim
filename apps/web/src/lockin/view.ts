@@ -20,6 +20,14 @@ import {
   WALL_ORDER,
 } from './engine';
 import { KEYS, type Line, NOTES, PAGES, T, WALLS } from './rooms/w1';
+import {
+  ITEM_ART,
+  type ItemGlyph,
+  itemGlyph,
+  pictureUrl,
+  stampFrame,
+  useLockinPictures,
+} from './pictures';
 import type { ShowResult } from './show';
 
 /** Close-ups that open as a comic panel. */
@@ -105,7 +113,8 @@ export function itemLabel(item: ItemId): string {
   return item.startsWith('note-') ? NOTES[item.slice(5) as NoteId].label : ITEM_LABEL[item];
 }
 
-const ITEM_GLYPH: Record<string, string> = {
+/** Code glyph of each item: the look until its picture loads, and when it fails. */
+export const ITEM_GLYPH: Record<ItemGlyph, string> = {
   fob: '<rect x="8" y="10" width="24" height="20" rx="6" fill="#f7931a"/>',
   slip: '<path d="M9 6h22v28H9z" fill="#fbf6e9"/><path d="M13 14h14M13 20h14M13 26h8"/>',
   note: '<path d="M8 8h24v24H8z" fill="#fbf6e9"/><circle cx="20" cy="9" r="3" fill="#c0392b"/>',
@@ -113,6 +122,18 @@ const ITEM_GLYPH: Record<string, string> = {
   'real-card': '<path d="M6 10h28v20H6z" fill="#7b2d26"/><path d="M11 20h18" stroke="#f1e3c0"/>',
   'shadrach-page': '<path d="M9 6h22v28H9z" fill="#e6f4d9"/><path d="M13 14h14M13 20h14"/>',
 };
+
+/** The picture of an item in its inventory slot, 34 x 34, or the code glyph. */
+export function itemIcon(item: ItemId): string {
+  const glyph = itemGlyph(item);
+  const art = ITEM_ART[glyph];
+  const url = art ? pictureUrl(art) : null;
+  if (url) return `<img class="li-icon" src="${esc(url)}" width="34" height="34" alt="">`;
+  return (
+    '<svg class="li-icon" viewBox="0 0 40 40" width="34" height="34" stroke="#1b1510" ' +
+    `stroke-width="2.5" fill="none">${ITEM_GLYPH[glyph]}</svg>`
+  );
+}
 
 function esc(text: string): string {
   return text.replace(
@@ -175,6 +196,16 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
   container.classList.add('li-open');
   const dials: Record<keyof typeof WHEELS, number[]> = { drawer: [0, 0, 0, 0], glass: [0, 0] };
   let last: ViewModel | null = null;
+  let redraw = false;
+  // Pictures that arrive while the room is open: draw once more with them.
+  useLockinPictures(root, () => {
+    if (redraw) return;
+    redraw = true;
+    queueMicrotask(() => {
+      redraw = false;
+      if (last && root.isConnected) render(last);
+    });
+  });
 
   function wallModel(m: ViewModel): WallModel {
     const s = m.room;
@@ -231,7 +262,6 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
         slots.push('<div class="li-slot li-empty"></div>');
         continue;
       }
-      const glyph = ITEM_GLYPH[item.startsWith('note-') ? 'note' : item];
       let sub = '';
       if (item === 'slip' && s.clip) {
         const by = s.stamp === 'you' ? 'you' : 'BrainOrb';
@@ -240,8 +270,7 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
       slots.push(
         `<button type="button" class="li-slot" data-item="${item}" ` +
           `aria-pressed="${m.selected === item}"><span class="li-key">${i + 1}</span>` +
-          `<svg viewBox="0 0 40 40" width="34" height="34" stroke="#1b1510" stroke-width="2.5" ` +
-          `fill="none">${glyph}</svg><span class="li-item">${esc(itemLabel(item))}</span>` +
+          `${itemIcon(item)}<span class="li-item">${esc(itemLabel(item))}</span>` +
           (sub ? `<span class="li-sub">${esc(sub)}</span>` : '') +
           '</button>',
       );
@@ -435,7 +464,8 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
       `title="${esc(label)}">${wallSvg(m.wall, wallModel(m))}</div>` +
       iconButton('left', 'data-turn="-1" aria-label="Turn left"', 'li-turn li-left') +
       iconButton('right', 'data-turn="1" aria-label="Turn right"', 'li-turn li-right') +
-      `<div class="li-lines" ${LIVE}>${m.confirm ? '' : m.lines.map(bubble).join('')}</div>` +
+      `<div class="li-lines" data-room="1" ${LIVE}>` +
+      `${m.confirm ? '' : m.lines.map(bubble).join('')}</div>` +
       (m.toast ? `<div class="li-toast">${bubble(m.toast)}</div>` : '') +
       `<div class="li-bottom">${inventory(m)}<div class="li-help">` +
       button('? Hint', 'data-help="hint"') +
@@ -470,7 +500,8 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
     if (!show) return '';
     const result = show.result;
     const screen = result
-      ? `<div class="li-stamp" data-stamp="${result.stamp}">${esc(result.lines[0].text)}</div>` +
+      ? `<div class="li-stamp" data-stamp="${result.stamp}" ` +
+        `data-frame="${stampFrame(result.lines[0].text)}">${esc(result.lines[0].text)}</div>` +
         `<p class="li-zaps">Zaps: ${result.zaps}</p>` +
         result.notes.map((note) => `<p>${esc(note)}</p>`).join('') +
         result.lines
@@ -493,7 +524,9 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
       `<span class="li-ticker">${show.ticker.map(esc).join(' · ')}</span>` +
       `<span class="li-zaptotal">Zaps: ${show.zaps}</span></div>` +
       `<div class="li-stage" data-colour="1">${stageSvg(screen)}</div>` +
-      `<div class="li-lines" ${LIVE}>${show.said.map(bubble).join('')}</div>` +
+      // On the result card the closing lines sit lower, so they leave its moral line readable.
+      `<div class="li-lines"${result ? ' data-result="1"' : ''} ${LIVE}>` +
+      `${show.said.map(bubble).join('')}</div>` +
       `<div class="li-bottom li-choices">${show.choices
         .map((label, i) =>
           button(

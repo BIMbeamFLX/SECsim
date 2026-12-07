@@ -34,7 +34,12 @@ describe('cast register', () => {
   it('names each figure by its key, under the cast folder, at a human height', () => {
     for (const [key, member] of Object.entries(CAST)) {
       expect(member.id).toBe(key);
-      expect(member.file).toMatch(new RegExp(`^${CAST_DIR}[a-z-]+/${key}\\.glb$`));
+      if (key === 'pablo') {
+        expect(member.file).toBe('models/story/pablo.glb');
+        expect(NPCS.find((n) => n.id === key)?.model).toBe(member.file);
+      } else {
+        expect(member.file).toMatch(new RegExp(`^${CAST_DIR}[a-z-]+/${key}\\.glb$`));
+      }
       expect(member.heightM).toBeGreaterThan(1.45);
       expect(member.heightM).toBeLessThan(2);
     }
@@ -44,6 +49,14 @@ describe('cast register', () => {
     expect(castMember('mira')).toBeNull();
     expect(castMember('builder')).toBeNull();
     expect(castMember('__proto__')).toBeNull();
+  });
+
+  it('bundles the host outfit on the animated cowork figure', () => {
+    const { json, bytes } = glbJson(join(PUBLIC, CAST.pablo.file));
+    expect(json.skins).toHaveLength(2);
+    expect(json.nodes.some((n) => n.name === "Pablo's host outfit")).toBe(true);
+    expect(json.animations.map((a) => a.name).sort()).toEqual(['idle', 'run', 'sit', 'talk', 'walk']);
+    expect(bytes).toBeLessThan(MAX_BYTES);
   });
 
   it('seats office workers only at the intro desks, each once', () => {

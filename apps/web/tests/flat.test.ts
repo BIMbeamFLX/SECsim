@@ -103,11 +103,12 @@ describe('the dinner table', () => {
     table.object.traverse((child) => {
       if (!(child instanceof Mesh)) return;
       meshes += 1;
-      top = Math.max(top, child.position.y);
+      child.geometry.computeBoundingBox();
+      top = Math.max(top, child.geometry.boundingBox!.max.y);
+      expect(child.castShadow && child.receiveShadow).toBe(true);
     });
-    expect(meshes).toBeGreaterThan(8);
-    expect(top).toBeGreaterThan(0.7);
-    expect(top).toBeLessThan(1);
+    expect(meshes).toBe(3);
+    expect(top).toBeCloseTo(0.93);
     table.dispose();
   });
 });

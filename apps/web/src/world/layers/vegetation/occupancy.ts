@@ -350,7 +350,8 @@ export function occupancyOf(data: WorldData): Occupancy {
       sizeZ: data.meta.size_m.z,
       roads: data.roads,
       buildings: data.buildings,
-      areas: data.features.areas,
+      areas: [...data.features.areas, ...data.features.piers.flatMap(pier =>
+        pier.ring ? [{ kind: 'harbour', ring: pier.ring }] : [])],
     });
     CACHE.set(data, occupancy);
   }

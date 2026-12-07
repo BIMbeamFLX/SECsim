@@ -1,0 +1,54 @@
+.exp-visit {
+  display: grid;
+  gap: 0.35rem;
+}
+.exp-visit h3,
+.exp-visit p {
+  margin: 0;
+}
+.exp-frame {
+  position: relative;
+  width: 100%;
+  height: clamp(190px, 42dvh, 405px);
+  overflow: hidden;
+  background: #273646;
+}
+.exp-frame canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+.exp-pad,
+.exp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.exp-visit button {
+  min-height: 36px;
+  padding: 0.33rem 0.55rem;
+  color: inherit;
+  background: #373c45;
+  border: 1px solid #767b83;
+  border-radius: 0.25rem;
+  font: inherit;
+  cursor: pointer;
+}
+.exp-pad button {
+  flex: 1;
+  touch-action: none;
+  user-select: none;
+}
+.exp-visit button:disabled {
+  opacity: 0.5;
+}
+.exp-visit [hidden] {
+  display: none;
+}
+.exp-hint {
+  font-variant-numeric: tabular-nums;
+}
+.exp-result {
+  color: #ddd7b9;
+}

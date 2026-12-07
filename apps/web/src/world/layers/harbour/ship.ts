@@ -8,11 +8,13 @@ import {
   BufferGeometry,
   DoubleSide,
   Group,
+  type IUniform,
   LineBasicMaterial,
   LineSegments,
   Mesh,
   MeshStandardMaterial,
 } from 'three';
+import { insertAfter } from '../../../render/shader';
 import { heightAt, isInside, type HeightGrid } from '../../heightfield';
 import { PIER, type PierIndex, type PierKind } from '../../mesh/piers';
 import type { PropAsset } from '../props/library';
@@ -278,7 +280,7 @@ export function realShipShape(asset: PropAsset): ShipShape {
  * The real ship: a group with the children "fine" and "coarse", one of them visible.
  * Geometries and materials stay with the asset.
  */
-export function createRealShip(asset: PropAsset): Group {
+export function createRealShip(asset: PropAsset, time: IUniform<number>, windSpeed: IUniform<number>): Group {
   const group = new Group();
   group.name = 'three-master';
   asset.lods.forEach((parts, lod) => {
@@ -286,6 +288,60 @@ export function createRealShip(asset: PropAsset): Group {
     level.name = lod === 0 ? 'fine' : 'coarse';
     level.visible = lod === 1;
     for (const part of parts) {
+      // Both sail LODs share this material. Broad folds catch the light across the black
+      // panels; the orange paint follows the same folds with a gentler change in value.
+      if (part.material.name === 'Black sailcloth with Bitcoin orange') {
+        part.material.onBeforeCompile = (shader) => {
+          shader.uniforms.uSailTime = time;
+          shader.uniforms.uWindRate = windSpeed;
+          shader.vertexShader = insertAfter(shader.vertexShader, 'common',
+            'uniform float uSailTime; uniform float uWindRate;');
+          // The two yards are at different heights; leave their top edge and the clews tied.
+          shader.vertexShader = insertAfter(shader.vertexShader, 'begin_vertex', `
+            float fore = step(4.0, position.z);
+            float drop = clamp((mix(22.3, 18.8, fore) - position.y) / mix(12.0, 9.1, fore), 0.0, 1.0);
+            float slack = smoothstep(0.0, 0.42, drop)
+              * (1.0 - smoothstep(0.68, 1.0, abs(position.x) / mix(7.2, 5.7, fore)));
+            transformed.z += 0.24 * slack * sin(uSailTime * uWindRate * 0.19
+              + position.x * 0.43 + drop * 2.8 + fore);
+          `);
+          shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', `
+            #include <color_vertex>
+            #ifdef USE_COLOR
+              float fold = cos(position.x * 2.05 + 0.019 * position.x * position.y
+                + 0.75 * sin(position.y * 0.4 + position.z * 0.17)
+                + 0.36 * sin(uSailTime * uWindRate * 0.19 + position.y * 0.33));
+              float crest = smoothstep(-0.7, 0.95, fold);
+              float paint = smoothstep(0.15, 0.65, vColor.r);
+              vColor.rgb *= mix(0.70 + 2.5 * crest, 0.83 + 0.17 * crest, paint);
+            #endif
+          `);
+        };
+      }
+      if (part.material.name === 'Tar, oak and painted linen') {
+        part.material.onBeforeCompile = (shader) => {
+          shader.vertexShader = insertAfter(shader.vertexShader, 'common', 'varying vec3 deckBoard;');
+          shader.vertexShader = insertAfter(shader.vertexShader, 'begin_vertex', `
+            float deckHeight = min(abs(position.y - 3.6),
+              min(abs(position.y - 7.0), abs(position.y - 9.1)));
+            deckBoard = vec3(position.xz, float(normal.y > 0.98 && deckHeight < 0.012));
+          `);
+          shader.fragmentShader = insertAfter(shader.fragmentShader, 'common', 'varying vec3 deckBoard;');
+          shader.fragmentShader = insertAfter(shader.fragmentShader, 'color_fragment', `
+            vec2 board = deckBoard.xy / vec2(0.32, 3.75);
+            vec2 footprint = max(fwidth(board), vec2(0.001));
+            float row = floor(board.x);
+            board.y += fract(row * 0.382) + 0.17;
+            vec2 edge = 0.5 - abs(fract(board) - 0.5);
+            vec2 seam = 1.0 - smoothstep(vec2(0.0), vec2(0.023, 0.002) + footprint, edge);
+            float visible = 1.0 - smoothstep(0.10, 0.6, footprint.x);
+            float tone = fract(0.613 * row + 0.417 * floor(board.y));
+            vec3 oak = diffuseColor.rgb * (1.15 + tone * 0.45) + vec3(0.035, 0.019, 0.008);
+            oak *= 1.0 - 0.44 * max(seam.x, seam.y);
+            diffuseColor.rgb = mix(diffuseColor.rgb, oak, deckBoard.z * visible);
+          `);
+        };
+      }
       const mesh = new Mesh(part.geometry, part.material);
       mesh.castShadow = true;
       mesh.receiveShadow = true;

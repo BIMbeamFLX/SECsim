@@ -4,6 +4,8 @@
  * mesh notebook's NotebookRow. The rows are generated from mesh/bench.data.ts.
  */
 import { BENCH, BENCH_KEYS, type BenchKey, type Fact, type FactConfidence, PENDING } from '../mesh/bench.data';
+import { icon } from '../ui/icons';
+import { BENCH_CHIP_ICON } from '../ui/iconSlots';
 import { hudSlot } from '../ui/slots';
 import { FEEL } from './feel.data';
 import { type BenchState, isDry, measuredHere, minutesLeft, minutesToRefill, progress } from './logic';
@@ -114,7 +116,7 @@ export function createBenchHud(container: HTMLElement): BenchHud {
       if (text === shown) return;
       shown = text;
       chip.hidden = text === null;
-      if (text !== null) chip.textContent = text;
+      if (text !== null) chip.replaceChildren(icon(BENCH_CHIP_ICON, { size: 's', lead: true }), text);
     },
     get text(): string | null {
       return shown;

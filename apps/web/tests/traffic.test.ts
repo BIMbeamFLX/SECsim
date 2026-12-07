@@ -1,15 +1,19 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { BoxGeometry, BufferGeometry, Float32BufferAttribute, InterleavedBuffer, InterleavedBufferAttribute, Vector3 } from 'three';
+import { dressVehicleRear } from '../src/world/layers/traffic/rearDetails';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { HANDOVER } from '../src/cinematic/scenes/arrival/handover';
 import { CONFIG, LAYER_NAMES } from '../src/config';
+import { createPhysicsWorld, initRapier } from '../src/physics/world';
 import { createFootprintIndex } from '../src/world/footprints';
 import type { Building, FeaturePoi, Road, WorldData, WorldLocation } from '../src/world/format';
 import { gridFromWorld } from '../src/world/heightfield';
-import { TRAFFIC_TIERS } from '../src/world/layers/traffic';
+import { createVehicleColliders, parkedVehiclePose, TRAFFIC_TIERS } from '../src/world/layers/traffic';
 import {
   parseVehicleIndex,
   parseVehicleManifest,
+  shadeVehicleGlass,
   shapeOf,
 } from '../src/world/layers/traffic/library';
 import {
@@ -22,6 +26,7 @@ import {
   type TrafficPlacement,
   type VehicleShape,
 } from '../src/world/layers/traffic/placement';
+import { createRoadIndex } from '../src/vehicles/roadIndex';
 import { loadWorld } from '../src/world/load';
 import { REAL_WORLD_DIR, dirFetch, makeGrid } from './helpers';
 
@@ -103,7 +108,123 @@ describe('vehicle manifests', () => {
   });
 });
 
+describe('parked vehicle hero fittings', () => {
+  it('retains meshopt attributes and merges opaque fittings into a single draw', () => {
+    const body = new BoxGeometry(1.95, 2.2, 4.9).translate(0, 1.1, 0);
+    const count = body.getAttribute('position').count;
+    body.setAttribute('color', new InterleavedBufferAttribute(
+      new InterleavedBuffer(new Uint16Array(count * 4).fill(65535), 4), 4, 0, true,
+    ));
+    body.setAttribute('aPaint', new Float32BufferAttribute(new Float32Array(count).fill(1), 1));
+    body.setAttribute('aGlow', new Float32BufferAttribute(new Float32Array(count), 1));
+    const truckBody = body.clone();
+    // Outer vertices of Kenney's octagonal front plate holder.
+    truckBody.getAttribute('position').setXYZ(0, .2625, .3697, 3.3);
+    const truck = dressVehicleRear(truckBody, 'truck_box');
+    expect(truck.groups).toHaveLength(0);
+    const position = truck.getAttribute('position'), normal = truck.getAttribute('normal');
+    expect(position.getZ(0)).toBeLessThan(3.214);
+    const front = Array.from({ length: position.count - count }, (_, i) => count + i)
+      .filter(i => position.getZ(i) > 3);
+    expect(front.length).toBeGreaterThan(0);
+    expect(front.every(i => normal.getZ(i) === 1)).toBe(true);
+    truck.dispose();
+    for (const [name, sill, frontZ] of [
+      ['car_hatch', .951, 1.97], ['car_sedan', .815, 2.23],
+    ] as const) {
+      const car = dressVehicleRear(body.clone(), name);
+      const vertices = car.getAttribute('position');
+      const added = Array.from({ length: vertices.count - count }, (_, i) => count + i);
+      expect(car.groups).toHaveLength(0);
+      expect(added.some(i => vertices.getZ(i) > frontZ)).toBe(true);
+      for (const side of [-1, 1]) {
+        expect(added.some(i => vertices.getX(i) * side > .2 && vertices.getZ(i) > .5 &&
+          vertices.getY(i) > sill && vertices.getY(i) < sill + .08)).toBe(true);
+        if (name === 'car_sedan') {
+          for (const axle of [1.2717, -1.3288]) {
+            const rim = added.filter(i => car.getAttribute('normal').getX(i) === side &&
+              Math.hypot(vertices.getY(i) - .2792, vertices.getZ(i) - axle) < .15);
+            expect(rim).toHaveLength(48);
+          }
+        }
+      }
+      car.dispose();
+    }
+    const sport = dressVehicleRear(body.clone(), 'car_sport');
+    expect(sport.groups).toHaveLength(0);
+    // Front and rear fittings, both handles and five pockets and bevels on each rim.
+    expect((sport.index!.count - body.index!.count) / 3).toBeLessThanOrEqual(240);
+    const sportNormals = sport.getAttribute('normal');
+    for (const side of [-1, 1]) {
+      let rimVertices = 0;
+      for (let i = count; i < sportNormals.count; i++) {
+        if (sportNormals.getX(i) === side && sport.getAttribute('position').getY(i) < .6) rimVertices++;
+      }
+      expect(rimVertices).toBe(80);
+    }
+    const sportPoints = sport.getAttribute('position');
+    expect(Array.from({ length: sportPoints.count - count }, (_, i) => sportPoints.getZ(count + i))
+      .some(depth => depth > 2.18)).toBe(true);
+    sport.dispose();
+    expect(dressVehicleRear(body, 'scooter_parked')).toBe(body);
+    const dressed = dressVehicleRear(body, 'van');
+    expect(dressed.groups).toHaveLength(0);
+    expect(dressed.getAttribute('position').count).toBeGreaterThan(count);
+    expect(dressed.getAttribute('color').array).toBeInstanceOf(Uint16Array);
+    expect(dressed.getAttribute('color').getW(count)).toBe(1);
+    expect(dressed.getAttribute('aPaint').getX(count - 1)).toBe(1);
+    expect(dressed.getAttribute('aPaint').getX(count)).toBe(0);
+    expect(dressed.index!.count - body.index!.count).toBeLessThan(450);
+    dressed.dispose();
+  });
+});
+
 describe('traffic helpers', () => {
+  it('tilts the parked collider around the same base as the body', async () => {
+    await initRapier();
+    const grid = makeGrid(11, 11, 2, 2, (x, z) => 8 + 0.05 * z - 0.03 * x);
+    const world = createPhysicsWorld(grid, []);
+    try {
+      const box = { x: 0, y: 8.02, z: 0, rot: 0.25, half: [1, 1, 3] as [number, number, number] };
+      const pose = parkedVehiclePose(box, grid);
+      const [collider] = createVehicleColliders(world.rapier, world.world, [box], [pose]);
+      const bottom = new Vector3(0, -1, 2).applyQuaternion(collider.rotation()).add(collider.translation());
+      expect(bottom.distanceTo(new Vector3(0, 0, 2).applyMatrix4(pose))).toBeLessThan(1e-5);
+    } finally {
+      world.dispose();
+    }
+  });
+
+  it('seats all four corners of a parked vehicle on the sloped road in either direction', () => {
+    const surface = (x: number, z: number): number => 8 + x * 0.04 - z * 0.05;
+    const grid = makeGrid(21, 21, 2, 2, surface);
+    for (const rot of [0.8, 0.8 + Math.PI]) {
+      const pose = parkedVehiclePose({ x: 0, y: 8.02, z: 0, rot, half: [1, 1, 3] }, grid);
+      for (const x of [-1, 1]) {
+        for (const z of [-3, 3]) {
+          const corner = new Vector3(x, 0, z).applyMatrix4(pose);
+          expect(corner.y - surface(corner.x, corner.z)).toBeCloseTo(0.02, 5);
+        }
+      }
+      expect(pose.determinant()).toBeCloseTo(1, 6);
+    }
+  });
+  it('keeps the same glass tint at the same height across detail levels', () => {
+    const levels = [1, 0.5].map(bottom => {
+      const geometry = new BufferGeometry();
+      const heights = [bottom, 1.5, 2, 3];
+      const glass = [0.022, 0.03, 0.038];
+      geometry.setAttribute('position', new Float32BufferAttribute(heights.flatMap(y => [0, y, 0]), 3));
+      geometry.setAttribute('color', new Float32BufferAttribute([...glass, ...glass, ...glass, 1, 0, 0], 3));
+      return geometry;
+    });
+    shadeVehicleGlass(levels);
+    const [fine, coarse] = levels.map(g => g.getAttribute('color'));
+    expect(coarse.getZ(1)).toBe(fine.getZ(1));
+    expect(fine.getZ(2)).toBeGreaterThan(fine.getZ(1));
+    expect(fine.getZ(1)).toBeGreaterThan(fine.getZ(0));
+    expect(coarse.getX(3)).toBe(1);
+  });
   it('tells overlapping footprints from neighbours in a parking row', () => {
     const a = { x: 0, z: 0, dx: 1, dz: 0, halfL: 2.2, halfW: 0.9 };
     expect(footprintsOverlap(a, { ...a, x: 4 })).toBe(true);
@@ -162,6 +283,26 @@ describe('traffic placement in a synthetic town', () => {
   const placement = placeTraffic(input);
   const indices = Array.from({ length: placement.items.count }, (_, i) => i);
 
+  it('keeps the whole parked body outside a painted footpath crossing', () => {
+    const street = road(1, 'residential', 7, [[-100, 0], [100, 0]]);
+    const options = { ...input, roads: [street], pois: [], locations: [], fill: 1 };
+    const original = placeTraffic(options);
+    const i = original.boxes.findIndex((box) => Math.abs(box.x) < 50);
+    expect(i).toBeGreaterThanOrEqual(0);
+    const car = printOf(original, i);
+    const x = car.x + car.halfL;
+    const crossing = { x, z: 0, dx: 1, dz: 0, halfL: 1.6, halfW: 3.5 };
+    expect(footprintsOverlap(car, crossing)).toBe(true);
+    const marked = placeTraffic({ ...options, roads: [
+      road(1, 'residential', 7, [[-100, 0], [x, 0], [100, 0]]),
+      road(2, 'footway', 2, [[x, -9], [x, 0], [x, 9]]),
+    ] });
+    expect(marked.boxes.length).toBeGreaterThan(0);
+    for (let n = 0; n < marked.items.count; n++) {
+      expect(footprintsOverlap(printOf(marked, n), crossing)).toBe(false);
+    }
+  });
+
   it('is deterministic and gives every vehicle a box', () => {
     const again = placeTraffic(input);
     expect(Array.from(again.items.x)).toEqual(Array.from(placement.items.x));
@@ -172,6 +313,22 @@ describe('traffic placement in a synthetic town', () => {
       expect(box.half).toEqual([shape.widthM / 2, shape.heightM / 2, shape.lengthM / 2]);
       expect(box.y).toBeCloseTo(2 + TRAFFIC.liftM, 5);
     });
+  });
+
+  it.each(['pedestrian', 'residential', 'tertiary'])('parks cafe scooters lengthwise outside a %s street', (kind) => {
+    const placed = placeTraffic({
+      ...input,
+      roads: [road(1, kind, 5, [[-100, 0], [100, 0]])],
+      pois: [{ name: 'Cafe', kind: 'cafe', x: 10, z: 5 }],
+      locations: [],
+    });
+    expect(placed.counts.scooter).toBeGreaterThanOrEqual(2);
+    for (let i = 0; i < placed.items.count; i++) {
+      if (kindAt(placed, i) !== 'scooter') continue;
+      const slot = printOf(placed, i);
+      expect(Math.abs(slot.dx)).toBeCloseTo(1);
+      expect(Math.abs(slot.z) - slot.halfW).toBeCloseTo(2.5 + TRAFFIC.kerbGapM);
+    }
   });
 
   it('parks cars along one kerb with the junction, stairs and place kept free', () => {
@@ -303,6 +460,17 @@ describe.skipIf(!hasWorld)('traffic placement in the baked world', () => {
     expect(placement.counts.taxi).toBeGreaterThanOrEqual(TRAFFIC.taxi.min * 4);
     expect(placement.counts.bus).toBeGreaterThanOrEqual(2);
     expect(placement.counts.scooter).toBeGreaterThanOrEqual(20);
+  });
+
+  it('keeps both ends of every cafe scooter clear of all mapped streets', () => {
+    const roads = createRoadIndex(world.roads);
+    for (let i = 0; i < placement.items.count; i++) {
+      if (kindAt(placement, i) !== 'scooter') continue;
+      const slot = printOf(placement, i);
+      for (const along of [-slot.halfL, 0, slot.halfL]) {
+        expect(roads.isRoad(slot.x + along * slot.dx, slot.z + along * slot.dz, slot.halfW)).toBe(false);
+      }
+    }
   });
 
   it('keeps places, the move-in start and buildings free', () => {

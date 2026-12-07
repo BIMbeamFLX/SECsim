@@ -4,10 +4,13 @@
  * says; owns no rules.
  */
 import '../minigames.css';
+import pabloFigure from './pablo-forehand.webp?url';
+import { type Art2dKey, cssUrl, withArt2d } from '../../art2d';
 import { icon } from '../../ui/icons';
 import type { Line } from './commentary';
 import { ballHeight, type Difficulty, DIFFICULTIES, type MatchState, RULES, TABLE } from './logic';
 import { createTableProjection, type TableProjection } from './projection';
+import { lobbyRule } from './welcome';
 
 /** Labels of the difficulties. */
 export const DIFFICULTY_LABEL: Record<Difficulty, string> = {
@@ -41,7 +44,12 @@ export interface ResultInfo {
 /** The view of one session at the table. */
 export interface PingPongView {
   readonly root: HTMLElement;
-  showLobby(selected: Difficulty, record: { wins: number; losses: number }): void;
+  /** welcome: the story's welcome match is pending, so the card states its rule and no levels. */
+  showLobby(
+    selected: Difficulty,
+    record: { wins: number; losses: number },
+    welcome?: boolean,
+  ): void;
   showResult(result: ResultInfo): void;
   hideCards(): void;
   setSubtitle(line: Line | null): void;
@@ -68,11 +76,6 @@ const COLORS = {
   ball: '#f7931a',
   shadow: 'rgba(0, 0, 0, 0.35)',
   floor: 'rgba(255, 214, 160, 0.16)',
-  // Pablo is a placeholder host without likeness: sand jacket, dark hood, pale blue eyes,
-  // as his stand-in figure in the world.
-  pabloBody: '#8a6a48',
-  pabloHead: '#26231f',
-  pabloEyes: '#9fe6ff',
 } as const;
 
 function element<K extends keyof HTMLElementTagNameMap>(
@@ -97,6 +100,32 @@ function button(parent: HTMLElement, text: string, onClick: () => void): HTMLBut
   return node;
 }
 
+/** Backdrop of the match: the covered cowork courtyard at dusk, below the asset base. */
+export const COURTYARD_ART = 'minigames-pingpong-courtyard' satisfies Art2dKey;
+
+/** Painted paddles: the player's near one seen from behind (red), Pablo's far one (black). */
+export const PADDLE_ART = {
+  near: 'minigames-paddles-near',
+  far: 'minigames-paddles-far',
+} as const satisfies Record<string, Art2dKey>;
+
+/** The head of both 256 px paddle pictures: its centre and its width, picture pixels. */
+export const PADDLE_HEAD = { x: 127.5, y: 90, width: 144, size: 256 } as const;
+
+/**
+ * Where a paddle picture goes so its head is centred on (x, y) and headWidth wide, the width
+ * of the code paddle's head; it scales evenly, so the picture never stretches.
+ */
+export function paddleSpriteBox(
+  x: number,
+  y: number,
+  headWidth: number,
+): { x: number; y: number; w: number; h: number } {
+  const scale = headWidth / PADDLE_HEAD.width;
+  const side = PADDLE_HEAD.size * scale;
+  return { x: x - PADDLE_HEAD.x * scale, y: y - PADDLE_HEAD.y * scale, w: side, h: side };
+}
+
 /** Create the view inside container (the HUD). */
 export function createPingPongView(container: HTMLElement, handlers: ViewHandlers): PingPongView {
   const root = element('div', 'pp-root', container);
@@ -104,8 +133,21 @@ export function createPingPongView(container: HTMLElement, handlers: ViewHandler
   container.classList.add('pp-open');
   root.setAttribute('role', 'application');
   root.setAttribute('aria-label', 'Table tennis against Pablo');
+  void withArt2d(COURTYARD_ART, (url) => {
+    root.style.setProperty('--pp-courtyard-art', cssUrl(url));
+    root.classList.add('pp-courtyard-art');
+  });
   const canvas = element('canvas', 'pp-canvas', root);
   const board = element('div', 'pp-board', root);
+  const scoreRow = element('div', 'pp-score', board);
+  const cards = (['You', 'Pablo'] as const).map((name) => {
+    const card = element('div', 'pp-score-card', scoreRow);
+    const label = element('span', 'pp-score-name', card);
+    label.textContent = name;
+    const number = element('strong', 'pp-score-number', card);
+    return { card, number };
+  });
+  const rules = element('div', 'pp-rules', board);
   const subtitle = element('div', 'pp-subtitle', root);
   subtitle.setAttribute('role', 'status');
   subtitle.setAttribute('aria-live', 'polite');
@@ -117,8 +159,19 @@ export function createPingPongView(container: HTMLElement, handlers: ViewHandler
   const card = element('div', 'pp-card', root);
   card.hidden = true;
   const ctx = canvas.getContext('2d');
+  const opponent = document.createElement('img');
+  opponent.src = pabloFigure;
+  // The painted paddles replace the canvas paddles once loaded; until then code draws them.
+  const paddles: { near: HTMLImageElement | null; far: HTMLImageElement | null } = {
+    near: null,
+    far: null,
+  };
+  for (const side of ['near', 'far'] as const) {
+    void withArt2d(PADDLE_ART[side], (_url, image) => {
+      paddles[side] = image;
+    });
+  }
   let projection: TableProjection = createTableProjection(1, 1);
-  let shownScore = '';
 
   /** True for pointer events over the play area, not over a card or a button. */
   const onField = (event: PointerEvent): boolean =>
@@ -248,55 +301,39 @@ export function createPingPongView(container: HTMLElement, handlers: ViewHandler
       ],
       COLORS.net,
     );
+    ctx.strokeStyle = 'rgba(230, 220, 192, .40)';
+    for (let i = 0; i <= 36; i++) {
+      const x = w * (2 * i / 36 - 1);
+      segment([x, 0, 0], [x, 0, TABLE.netM], .002);
+    }
+    for (const height of [.25, .5, .75]) {
+      segment([-w, 0, TABLE.netM * height], [w, 0, TABLE.netM * height], .002);
+    }
     ctx.strokeStyle = COLORS.netTop;
     segment([-w, 0, TABLE.netM], [w, 0, TABLE.netM], 0.012);
   }
 
-  function drawPablo(state: Readonly<MatchState>): void {
-    if (!ctx) return;
-    const y = RULES.paddleLineM + 0.35;
-    const x = state.pablo.x * 0.85;
-    const hip = projection.toScreen(x, y, -0.2);
-    const shoulder = projection.toScreen(x, y, 0.55);
-    const s = shoulder.scale;
-    ctx.fillStyle = COLORS.pabloBody;
-    ctx.beginPath();
-    ctx.moveTo(hip.x - 0.17 * s, hip.y);
-    ctx.lineTo(shoulder.x - 0.22 * s, shoulder.y);
-    ctx.quadraticCurveTo(shoulder.x, shoulder.y - 0.08 * s, shoulder.x + 0.22 * s, shoulder.y);
-    ctx.lineTo(hip.x + 0.17 * s, hip.y);
-    ctx.closePath();
-    ctx.fill();
-    const head = projection.toScreen(x, y, 0.72);
-    ctx.fillStyle = COLORS.pabloHead;
-    ctx.strokeStyle = COLORS.pabloBody;
-    ctx.lineWidth = Math.max(0.012 * s, 1);
-    ctx.beginPath();
-    ctx.arc(head.x, head.y, 0.11 * s, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = COLORS.pabloEyes;
-    for (const side of [-1, 1]) {
-      ctx.beginPath();
-      ctx.arc(head.x + side * 0.04 * s, head.y - 0.01 * s, 0.016 * s, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    // Arm towards his paddle.
-    const paddle = projection.toScreen(state.pablo.x, RULES.paddleLineM, 0.18);
-    ctx.strokeStyle = COLORS.pabloBody;
-    ctx.lineCap = 'round';
-    ctx.lineWidth = 0.06 * s;
-    ctx.beginPath();
-    ctx.moveTo(shoulder.x + 0.16 * s, shoulder.y + 0.04 * s);
-    ctx.lineTo(paddle.x, paddle.y);
-    ctx.stroke();
+  // Six poses rendered from the courtyard rig. Register the racket grip to the
+  // playable paddle, so the ball and the actor agree at contact on every viewport.
+  const grip = [[98,132], [110,128], [123,124], [136,119], [148,115], [159,110]];
+  function drawPablo(state: Readonly<MatchState>, hit: number): void {
+    if (!ctx || !opponent.complete || !opponent.naturalWidth) return;
+    const paddle = projection.toScreen(state.pablo.x, RULES.paddleLineM, .18);
+    const frame = Math.round(5 * Math.sin(hit * Math.PI));
+    const unit = projection.toScreen(0, RULES.paddleLineM + .35).scale * 1.98 / 400;
+    const [gx, gy] = grip[frame];
+    const handleEnd = RULES.paddleHalfM * paddle.scale * .62 * 1.7;
+    ctx.save();
+    ctx.translate(paddle.x, paddle.y + handleEnd);
+    if (state.difficulty === 'chill') ctx.scale(-1, 1);
+    ctx.drawImage(opponent, frame * 320, 0, 320, 400, -gx * unit, -gy * unit,
+      320 * unit, 400 * unit);
+    ctx.restore();
   }
 
-  function drawPaddle(x: number, y: number, flash: number, near: boolean): void {
+  /** The canvas paddle, the fallback of the painted one: handle, rubber and its rim. */
+  function drawCodePaddle(p: { x: number; y: number }, r: number, near: boolean): void {
     if (!ctx) return;
-    const p = projection.toScreen(x, y, 0.18);
-    const r = RULES.paddleHalfM * p.scale * (near ? 0.72 : 0.62);
-    ctx.globalAlpha = near ? 0.82 : 1;
     ctx.strokeStyle = COLORS.handle;
     ctx.lineCap = 'round';
     ctx.lineWidth = r * 0.32;
@@ -312,6 +349,21 @@ export function createPingPongView(container: HTMLElement, handlers: ViewHandler
     ctx.beginPath();
     ctx.ellipse(p.x, p.y, r * 1.2, r * 0.86, 0, 0, Math.PI * 2);
     ctx.fill();
+  }
+
+  function drawPaddle(x: number, y: number, flash: number, near: boolean): void {
+    if (!ctx) return;
+    const p = projection.toScreen(x, y, 0.18);
+    const r = RULES.paddleHalfM * p.scale * (near ? 0.72 : 0.62);
+    ctx.globalAlpha = near ? 0.82 : 1;
+    const sprite = near ? paddles.near : paddles.far;
+    if (sprite) {
+      // Head as wide as the code head (2.7 r), so the hit zone reads the same.
+      const b = paddleSpriteBox(p.x, p.y, r * 2.7);
+      ctx.drawImage(sprite, b.x, b.y, b.w, b.h);
+    } else {
+      drawCodePaddle(p, r, near);
+    }
     ctx.globalAlpha = 1;
     if (flash > 0) {
       ctx.strokeStyle = `rgba(247, 147, 26, ${flash})`;
@@ -355,40 +407,48 @@ export function createPingPongView(container: HTMLElement, handlers: ViewHandler
     ctx.fill();
   }
 
+  let lastBoard = '';
   function setBoard(state: Readonly<MatchState>): void {
-    const serve = (side: 'player' | 'pablo'): string =>
-      state.server === side && state.phase !== 'over' ? ' •' : '';
-    const text =
-      `You${serve('player')}  ${state.score.player} : ${state.score.pablo}  ` +
-      `Pablo${serve('pablo')}|${DIFFICULTY_LABEL[state.difficulty]} · first to ` +
-      `${state.pointsToWin}, win by ${RULES.winBy}`;
-    if (text === shownScore) return;
-    shownScore = text;
-    const [main, sub] = text.split('|');
-    board.replaceChildren();
-    element('div', 'pp-score', board).textContent = main;
-    element('div', 'pp-rules', board).textContent = sub;
-    root.dataset.score = `${state.score.player}-${state.score.pablo}`;
+    const score = `${state.score.player}-${state.score.pablo}`;
+    const server = state.phase === 'over' ? '' : state.server;
+    const key = `${score}/${server}/${state.pointsToWin}/${state.difficulty}`;
+    if (key === lastBoard) return;
+    lastBoard = key;
+    for (const [i, side] of (['player', 'pablo'] as const).entries()) {
+      const { card, number } = cards[i];
+      card.classList.toggle('pp-serving', server === side);
+      const value = String(state.score[side]);
+      if (value === number.textContent) continue;
+      if (state.score[side] > Number(number.textContent) &&
+          !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        number.animate([{ transform: 'rotateX(-65deg)' }, { transform: 'rotateX(0)' }],
+          { duration: 170, easing: 'ease-out' });
+      }
+      number.textContent = value;
+    }
+    const sub = `${DIFFICULTY_LABEL[state.difficulty]} · first to ${state.pointsToWin}, win by ${RULES.winBy}`;
+    if (rules.textContent !== sub) rules.textContent = sub;
+    if (root.dataset.score !== score) root.dataset.score = score;
   }
 
   return {
     root,
-    showLobby(selected, record): void {
+    showLobby(selected, record, welcome = false): void {
       card.replaceChildren();
       element('h2', 'pp-title', card).textContent = 'Mandatory Fun: table tennis vs Pablo';
-      element('p', 'pp-text', card).textContent =
-        `First to ${RULES.pointsToWin}, win by ${RULES.winBy}. Win once and Pablo hands over ` +
-        'something for your tech stack.';
-      const row = element('div', 'pp-row', card);
-      DIFFICULTIES.forEach((difficulty, i) => {
-        const node = button(row, `${i + 1} · ${DIFFICULTY_LABEL[difficulty]}`, () =>
-          handlers.onPick(difficulty),
-        );
-        if (difficulty === selected) node.classList.add('pp-selected');
-      });
+      element('p', 'pp-text', card).textContent = lobbyRule(welcome);
+      if (!welcome) {
+        const row = element('div', 'pp-row', card);
+        DIFFICULTIES.forEach((difficulty, i) => {
+          const node = button(row, `${i + 1} · ${DIFFICULTY_LABEL[difficulty]}`, () =>
+            handlers.onPick(difficulty),
+          );
+          if (difficulty === selected) node.classList.add('pp-selected');
+        });
+      }
       const total = record.wins + record.losses;
       element('p', 'pp-small', card).textContent =
-        total > 0
+        total > 0 && !welcome
           ? `Your record against Pablo: ${record.wins} won, ${record.losses} lost.`
           : 'Space: start · Esc: back to the island';
       card.hidden = false;
@@ -430,10 +490,11 @@ export function createPingPongView(container: HTMLElement, handlers: ViewHandler
     draw(state, flash): void {
       fit();
       setBoard(state);
+      root.classList.toggle('pp-waiting', state.phase === 'serve' && state.waiting);
       if (!ctx) return;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       drawFloor();
-      drawPablo(state);
+      drawPablo(state, state.ball.vy < 0 ? flash : 0);
       drawTable();
       const playerFlash = state.ball.vy > 0 ? flash : 0;
       const pabloFlash = state.ball.vy < 0 ? flash : 0;

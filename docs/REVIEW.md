@@ -1,5 +1,7 @@
 # SECsim – REVIEW & Arbeitsanweisung für ChatGPT
 
+CLAUDE.md is the only authority. This document is a proposal by another AI; where it differs from CLAUDE.md or docs/WEEK-PLAN.md, those win (Felix, 2026-11-29).
+
 Stand: 27.11.2026, aktualisiert 22:10 · Zusammengestellt aus dem Raum „SECsim Design“ (Game Designer, Netcode Engineer, Lichtregime, Asmongold, ElonB, Grokern).
 Diese Datei ist die Übergabe an ChatGPT, das ab jetzt das Design übernimmt.
 
@@ -118,7 +120,7 @@ ChatGPT kommt nicht an das Laufwerk G:. Deshalb diese Dateien mitschicken: `docs
 
 ## 8. Offen bei Felix
 
-- Captains für W1 und W6 (derzeit Platzhalter [FELIX])
+- Captain W1: Gigi. Captain W6: [FELIX].
 - Welche der 30 Mitglieder von 600.wtf Frauen sind
 - Toni China und die China-Kiste
 - Opt-ins der echten Personen

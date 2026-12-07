@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 120" role="img" aria-label="Carom table. Adjust the cue angle to hit both cushions and the orange receiver on the right.">
+  <defs>
+    <pattern id="pool-hatch" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M-1 1l2-2m-2 7 7-7m-2 7 2-2" fill="none" stroke="#243033" opacity=".36" stroke-width=".65"/></pattern>
+  </defs>
+  <rect width="300" height="120" rx="5" fill="#3d3730"/>
+<rect x="2" y="2" width="296" height="116" rx="4" fill="#8b6142" stroke="#bd976c"/>
+<rect x="3" y="3" width="294" height="114" rx="4" fill="url(#pool-hatch)"/>
+<path d="m5 4 7 5h276l7-5m0 112-7-5H12l-7 5" fill="none" stroke="#503e30" stroke-width="1.3"/>
+<rect x="10" y="7" width="280" height="106" rx="1" fill="#416459" stroke="#223e37" stroke-width="3"/>
+<path d="M13 10h273M13 110h273" fill="none" stroke="#829888" stroke-width=".65"/>
+<path d="M75 9v102" stroke="#c0c2a9" opacity=".38" stroke-width=".8"/>
+<path d="m42 4 2-1 2 1-2 1zm52 0 2-1 2 1-2 1zm52 0 2-1 2 1-2 1zm52 0 2-1 2 1-2 1zm52 0 2-1 2 1-2 1zm-208 112 2-1 2 1-2 1zm52 0 2-1 2 1-2 1zm52 0 2-1 2 1-2 1zm52 0 2-1 2 1-2 1zm52 0 2-1 2 1-2 1z" fill="#eedfba"/>
+<path d="M289 46h7v20h-7" fill="#433b32" stroke="#e1a463" stroke-width="1"/>
+<path d="M288 47v18" stroke="#ffab59" stroke-width="4"/><path d="M292 50h3m-3 4h3m-3 4h3m-3 4h3" stroke="#ddd3b9"/>
+<polyline data-line="" fill="none" stroke="#eadebc" stroke-width="1.2" stroke-dasharray="3 3"/>
+<circle data-ball="" cx="12" cy="70" r="4.6" fill="#f6e7c5" stroke="#273f39" stroke-width="1"/>
+</svg>

@@ -4,6 +4,7 @@
  * it cannot drift from the numbers the game uses. Texts come from lines.data.ts.
  */
 import './mesh.css';
+import { type Art2dKey, withArt2d } from '../art2d';
 import { icon } from '../ui/icons';
 import { hudSlot } from '../ui/slots';
 import { FEEL } from './feel.data';
@@ -11,6 +12,43 @@ import { nodeCount, placeCount } from './explain';
 import { fill, LINES } from './lines.data';
 import type { NetState } from './network';
 import { type Confidence, type RealismId, RULE_KEYS, type RuleKey, RULES, STAGE_NOW } from './rules.data';
+import type { Sticker } from './store';
+
+/**
+ * The die-cut sticker badges of First Light (`b3-fl-stickers`, 256x256): Hill Whisperer,
+ * Certified Hill Enjoyer, Antenna Farmer. Names stay text; the radios are LoRa, never FIPS.
+ */
+export const STICKER_ART = {
+  under: 'mesh-stickers-under',
+  par: 'mesh-stickers-par',
+  over: 'mesh-stickers-over',
+} as const satisfies Record<Sticker, Art2dKey>;
+
+/** Shown size of a sticker, CSS pixels: on the stamp and on the survey card. */
+export const STICKER_PX = { stamp: 128, card: 96 } as const;
+
+const stickerUrls = new Map<Sticker, string>();
+
+/** The sticker picture into `slot` (first), at once if loaded, else as soon as it loads. */
+function stickerPicture(slot: HTMLElement, kind: Sticker, px: number): void {
+  const put = (url: string): void => {
+    if (slot.querySelector('.mesh-sticker-art')) return;
+    const image = document.createElement('img');
+    image.className = 'mesh-sticker-art';
+    image.src = url;
+    image.alt = '';
+    image.width = image.height = px;
+    image.draggable = false;
+    slot.prepend(image);
+  };
+  const known = stickerUrls.get(kind);
+  if (known) put(known);
+  else
+    void withArt2d(STICKER_ART[kind], (url) => {
+      stickerUrls.set(kind, url);
+      put(url);
+    });
+}
 
 /** One row of the Builder notebook. */
 export interface NotebookRow {
@@ -106,6 +144,18 @@ export function nextStepText(c: NextContext): string {
   return fill(next.places, { places: placeCount(c.placesLeft) });
 }
 
+/** Which "Next:" lines the chip shows: all, only those of a move in play, or none. */
+export type NextShow = 'all' | 'play' | 'none';
+
+/**
+ * The next step under the chip. Under 'play' the lines that send the player to the game from
+ * elsewhere (the crate, the places still dark) stay silent: the goal chip names the one goal.
+ */
+export function chipNextText(c: NextContext, show: NextShow): string {
+  const inPlay = c.aiming || c.flipped || c.done || c.carrying || c.atCrate;
+  return show === 'none' || (show === 'play' && !inPlay) ? '' : nextStepText(c);
+}
+
 /** What the survey card shows. */
 export interface CardModel {
   holeId: keyof typeof LINES.hole;
@@ -113,7 +163,7 @@ export interface CardModel {
   /** The next step, as under the chip. */
   next: string;
   lastWhy: string | null;
-  sticker: { name: string; note: string } | null;
+  sticker: { kind: Sticker; name: string; note: string } | null;
   numbers: boolean;
   /** Realism preset of the mesh, shown as a badge in the notebook. */
   preset: RealismId;
@@ -129,7 +179,8 @@ export interface MeshHud {
   feed(text: string, npc?: boolean): void;
   /** The last lines of the feed, newest last (also the faded ones). */
   feedLog(): string[];
-  stamp(name: string, note: string): void;
+  /** The sticker stamp; with a kind it shows the painted sticker above the name. */
+  stamp(name: string, note: string, kind?: Sticker): void;
   readonly cardOpen: boolean;
   openCard(model: CardModel): void;
   closeCard(): void;
@@ -150,6 +201,22 @@ function el<K extends keyof HTMLElementTagNameMap>(
   if (text !== undefined) node.textContent = text;
   parent?.append(node);
   return node;
+}
+
+/** One column per UTF-8 byte. The high bit is at the top of the receiver display. */
+function packetTrace(text: string): HTMLSpanElement {
+  const trace = el('span', 'mesh-packet-trace');
+  trace.setAttribute('aria-hidden', 'true');
+  for (const [index, byte] of new TextEncoder().encode(text).slice(0, 12).entries()) {
+    const column = el('span', '', trace);
+    column.style.setProperty('--clock', index + '');
+    for (let bit = 7; bit >= 0; bit--) {
+      const pixel = el('i', '', column);
+      if (byte & (1 << bit)) pixel.className = 'on';
+    }
+    el('b', '', column, byte.toString(16).padStart(2, '0').toUpperCase());
+  }
+  return trace;
 }
 
 /** Build the mesh HUD inside the game's HUD container. */
@@ -182,18 +249,21 @@ export function createMeshHud(
   const lines: { node: HTMLElement; age: number }[] = [];
   const log: string[] = [];
   let lastChip = '';
+  let lastPacket = '';
 
   function renderCard(model: CardModel): void {
     card.replaceChildren();
     const hole = LINES.hole[model.holeId];
-    el('div', 'mesh-card-kicker', card, LINES.card.kicker);
+    const channel = el('div', 'mesh-card-kicker', card, LINES.card.kicker);
+    if (lastPacket) channel.append(packetTrace(lastPacket));
     const title = el('h2', '', card, hole.title);
     title.prepend(icon('tech-meshtastic', { size: 'l', lead: true }));
     el('p', '', card, hole.brief);
     el('p', 'mesh-card-next', card, model.next);
     if (model.sticker) {
       el('h3', '', card, LINES.card.sticker);
-      el('div', 'mesh-card-sticker', card, model.sticker.name);
+      const badge = el('div', 'mesh-card-sticker', card, model.sticker.name);
+      stickerPicture(badge, model.sticker.kind, STICKER_PX.card);
       el('p', 'mesh-card-dim', card, model.sticker.note);
     }
     el('h3', '', card, LINES.card.places);
@@ -266,14 +336,24 @@ export function createMeshHud(
       log.push(text);
       if (log.length > 40) log.shift();
       const node = el('div', npc ? 'mesh-feed-line is-npc' : 'mesh-feed-line', feedBox, text);
+      if (!npc) {
+        lastPacket = text;
+        node.prepend(packetTrace(text));
+        const channel = card.querySelector('.mesh-card-kicker');
+        if (!card.hidden && channel) {
+          channel.querySelector('.mesh-packet-trace')?.remove();
+          channel.append(packetTrace(text));
+        }
+      }
       lines.push({ node, age: 0 });
       while (lines.length > FEEL.feedLines) lines.shift()?.node.remove();
     },
     feedLog: () => [...log],
-    stamp(name, note): void {
+    stamp(name, note, kind): void {
       stampNode?.remove();
       stampNode = el('div', 'mesh-stamp', top, name);
       el('small', '', stampNode, note);
+      if (kind) stickerPicture(stampNode, kind, STICKER_PX.stamp);
       stampLeft = 7;
     },
     get cardOpen(): boolean {

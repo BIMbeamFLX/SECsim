@@ -88,6 +88,11 @@ export const SCOOTER = {
      * and the climb of one long time step, below the parapet of a bridge.
      */
     stepUpM: 0.85,
+    /**
+     * Deepest a wheel may drop in one step on top of the grade of the ground it rolls over,
+     * metres: down a kerb, never off a quay wall into the strip of sea below it.
+     */
+    stepDownM: 0.6,
     /** Largest gap between the scooter and the ground below it that counts as contact, metres. */
     groundContactM: 0.1,
   },
@@ -120,9 +125,10 @@ export const SCOOTER = {
     leanRad: -0.13,
     /** Steering angle on the stand, radians. */
     steerRad: -0.35,
-    /** Ring around the spawn point searched for a parking spot, metres. */
+    /** Minimum distance between the arrival player and their scooter, metres. */
     spawnMinM: 2,
-    spawnMaxM: 2.4,
+    /** Covers the parked body from its centre in every direction, metres. */
+    clearanceM: 1.25,
     /** Numbers of the locations that get a parked scooter. */
     locationNrs: [4, 7],
     /** Distance kept to the light pillar of a location, metres. */

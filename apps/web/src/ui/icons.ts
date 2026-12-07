@@ -2,7 +2,9 @@
  * Every icon of the game in one registry: name -> inline SVG, drawn in the current text
  * colour and sized by the --ui-icon-* tokens (style.css). The drawings come from open-source
  * libraries (icons.manifest.json, built by scripts/build-icons.mjs): Lucide for the interface,
- * Phosphor duotone for the tech stack pictograms. No icon font, nothing loaded at runtime.
+ * Phosphor duotone for the tech stack pictograms and the two filled marks Lucide lacks (table
+ * tennis, compass rose), and the game's own drawings where no library has the glyph (the
+ * parrot). No icon font, nothing loaded at runtime.
  */
 import './icons.css';
 import { ICON_DATA, type IconData } from './icons.data';
@@ -22,12 +24,18 @@ export interface IconOptions {
   trail?: boolean;
 }
 
-/** Root attributes per library: Lucide is stroked on a 24 grid, Phosphor filled on 256. */
+/**
+ * Root attributes per library: Lucide is stroked on a 24 grid, Phosphor filled on 256. The
+ * game's own icons (icons/own/) follow the Lucide grid.
+ */
 const ROOT: Record<IconData['lib'], string> = {
   lucide:
     'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
     'stroke-linecap="round" stroke-linejoin="round"',
   phosphor: 'viewBox="0 0 256 256" fill="currentColor"',
+  own:
+    'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
+    'stroke-linecap="round" stroke-linejoin="round"',
 };
 
 /** All icon names. */

@@ -5,16 +5,30 @@ import { COLLECTIBLES } from '../src/collectibles/data';
 import { controlGroups } from '../src/ui/controls';
 import { creditSections, parseCredits } from '../src/ui/credits';
 import { ICON_NAMES, type IconName, iconSource, iconSvg, isIconName } from '../src/ui/icons';
+import { phoneAppIcon } from '../src/ui/phoneAppIcons';
 import { ICON_DATA } from '../src/ui/icons.data';
+import * as SLOTS from '../src/ui/iconSlots';
 import { KEY_ICONS, MENU_TABS } from '../src/ui/menu';
 
 const WEB = join(import.meta.dirname, '..');
 
 interface Manifest {
   libraries: Record<string, { title: string; version: string; license: string; source: string }>;
+  own: { folder: string };
   icons: Record<string, { lib: string; src: string }>;
   favicon: { lib: string; src: string };
 }
+
+/** Phosphor marks outside the tech stack: filled glyphs Lucide lacks (ORDERS-b3.md, -b4.md). */
+const PHOSPHOR_MARKS = new Set([
+  'ping-pong',
+  'compass',
+  'cabin-exit-run',
+  'cabin-exit-door',
+  'cabin-wc',
+  'cabin-belt',
+  'cabin-no-smoking',
+]);
 
 const manifest = JSON.parse(
   readFileSync(join(WEB, 'src/ui/icons.manifest.json'), 'utf8'),
@@ -45,13 +59,23 @@ function askedInCode(): Map<string, string> {
 describe('icon registry', () => {
   it('has every icon the interface asks for', () => {
     const asked = askedInCode();
-    for (const tab of MENU_TABS) asked.set(tab.icon, 'MENU_TABS');
     for (const group of controlGroups()) asked.set(group.icon, 'controlGroups');
     for (const name of Object.values(KEY_ICONS)) asked.set(name, 'KEY_ICONS');
     for (const item of COLLECTIBLES) asked.set(item.icon, `collectible ${item.id}`);
     expect(asked.size).toBeGreaterThan(20);
     const missing = [...asked].filter(([name]) => !isIconName(name));
     expect(missing).toEqual([]);
+  });
+
+  it('gives every labelled phone app a distinct decorative mark', () => {
+    const marks = MENU_TABS.map(({ id, label }) => {
+      expect(label.trim()).not.toBe('');
+      const mark = phoneAppIcon(id);
+      expect(mark).toContain('aria-hidden="true" focusable="false"');
+      expect(mark).toContain('viewBox="0 0 40 40"');
+      return mark.slice(mark.indexOf('><') + 1);
+    });
+    expect(new Set(marks).size).toBe(MENU_TABS.length);
   });
 
   it('carries no icon nobody asks for', () => {
@@ -77,7 +101,7 @@ describe('icon registry', () => {
   it('draws in the current colour and at a token size', () => {
     for (const name of ICON_NAMES) {
       const svg = iconSvg(name);
-      expect(svg).toMatch(/^<svg class="ui-icon is-m ui-icon-(lucide|phosphor)" /);
+      expect(svg).toMatch(/^<svg class="ui-icon is-m ui-icon-(lucide|phosphor|own)" /);
       expect(svg).toContain('currentColor');
       expect(svg).toContain('aria-hidden="true"');
       const body = iconSource(name).body;
@@ -96,21 +120,50 @@ describe('icon registry', () => {
     expect(Object.keys(ICON_DATA)).toEqual(Object.keys(manifest.icons));
     for (const [name, entry] of Object.entries(manifest.icons)) {
       const data = iconSource(name as IconName);
-      expect({ lib: data.lib, src: data.src }).toEqual(entry);
+      expect({ lib: data.lib, src: data.src }).toEqual({ lib: entry.lib, src: entry.src });
     }
   });
 
   it('stays small: only the used icons are in the bundle', () => {
     const bytes = ICON_NAMES.reduce((sum, name) => sum + iconSource(name).body.length, 0);
-    expect(bytes).toBeLessThan(12_000);
+    // The five Phosphor cabin signs of batch 4 add about 3.3 KB.
+    expect(bytes).toBeLessThan(20_000);
   });
 
   it('uses one family for the interface and one for the tech stack pictograms', () => {
     const libs = new Set(ICON_NAMES.map((name) => iconSource(name).lib));
-    expect([...libs].sort()).toEqual(['lucide', 'phosphor']);
+    expect([...libs].sort()).toEqual(['lucide', 'own', 'phosphor']);
     for (const name of ICON_NAMES) {
-      expect(iconSource(name).lib).toBe(name.startsWith('tech-') ? 'phosphor' : 'lucide');
+      const lib = iconSource(name).lib;
+      if (lib === 'own') continue;
+      const filled = name.startsWith('tech-') || PHOSPHOR_MARKS.has(name);
+      expect(lib, name).toBe(filled ? 'phosphor' : 'lucide');
     }
+  });
+
+  it('builds own icons from the committed SVG on the Lucide grid', () => {
+    const own = ICON_NAMES.filter((name) => iconSource(name).lib === 'own');
+    expect(own).toEqual(['parrot']);
+    for (const name of own) {
+      const path = join(WEB, manifest.own.folder, `${iconSource(name).src}.svg`);
+      const file = readFileSync(path, 'utf8');
+      expect(file).toContain('viewBox="0 0 24 24" fill="none" stroke="currentColor"');
+      const body = iconSource(name).body;
+      expect(body).not.toMatch(/\b(?:fill|stroke|stroke-width)="/);
+      for (const shape of body.matchAll(/ d="([^"]+)"/g)) {
+        expect(file.replace(/\s+/g, ' ')).toContain(shape[1]);
+      }
+    }
+  });
+
+  it('fills every slot of the interface from the registry', () => {
+    const named = Object.values(SLOTS).flatMap((slot) =>
+      typeof slot === 'string' ? [slot] : Object.values(slot),
+    );
+    expect(named.length).toBeGreaterThan(50);
+    expect(named.filter((name) => !isIconName(name))).toEqual([]);
+    // The U-turn is undo-2 turned a quarter so its head points down.
+    expect(iconSource('u-turn').body).toMatch(/^<g transform="rotate\(-90 12 12\)">/);
   });
 });
 
@@ -121,8 +174,9 @@ describe('icon credits', () => {
   const entries = (credits?.assets ?? []).filter((asset) => asset.kind === 'icons');
 
   it('credits every library of the registry, with its licence and the icons taken', () => {
+    // Own icons are the project's own art under its licence, so they need no library credit.
     const used = new Set<string>([
-      ...ICON_NAMES.map((name) => iconSource(name).lib),
+      ...ICON_NAMES.map((name) => iconSource(name).lib).filter((lib) => lib !== 'own'),
       manifest.favicon.lib,
     ]);
     expect([...used].sort()).toEqual(Object.keys(manifest.libraries).sort());

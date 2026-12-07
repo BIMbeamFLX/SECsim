@@ -1,3 +1,6 @@
+import { createPhoneMap } from './phone-map';
+import type { InteriorEntrance } from '../interiors/doors';
+import type { MissionProgress } from '../missions/progress';
 import './hud.css';
 import { readStored, writeStored } from '../collectibles/store';
 import type { WorldData, WorldLocation } from '../world/format';
@@ -20,7 +23,8 @@ import {
   type MenuTab,
   STATS_KEY,
 } from './menu';
-import { icon } from './icons';
+import { icon, type IconName } from './icons';
+import { type GoalVerb, MENU_BUTTON_ICON, TURN_ICONS, VERB_ICONS } from './iconSlots';
 import type { HudSlot } from './slots';
 
 /** A point on the ground, local metres. */
@@ -54,9 +58,13 @@ export interface HudState {
     next?: string | null;
     nextKind?: string | null;
     aim?: GroundPoint | null;
+    /** What the player does there: the icon before the goal line. */
+    verb?: GoalVerb;
   } | null;
   /** Horizontal view direction of the camera (unit vector); turns the compass needle. */
   heading?: GroundPoint | null;
+  /** False while First Light waits for its week: no Tab key hint. Default true. */
+  antennas?: boolean;
 }
 
 /** Heads-up display: goal chip, key hints, prompts, the map attribution and the menu. */
@@ -71,6 +79,7 @@ export interface Hud {
   setCompact(compact: boolean, quietS?: number): void;
   /** Open the menu on a page (default: the last one); false while it is blocked. */
   openMenu(tab?: MenuTab): boolean;
+  enterInterior(entrance: InteriorEntrance): boolean;
   closeMenu(): void;
   /** True while the menu is open: the game stands still. */
   readonly menuOpen: boolean;
@@ -80,6 +89,9 @@ export interface Hud {
 
 /** Optional behaviour of the HUD. */
 export interface HudOptions {
+  /** The weeks over the game's one quest log; there is no second instance. */
+  missionProgress: MissionProgress;
+  onOuting?: MenuOptions['onOuting'];
   /** Called on the clock key (N): move the time of day on by one hour. */
   onSkipHour?: () => void;
   /** True while the menu must stay closed: intro, minigame, lock-in, hidden HUD. */
@@ -90,6 +102,8 @@ export interface HudOptions {
   stats?: boolean;
   /** The Games tab's "guided first run again" (the antenna game). */
   onGuide?: MenuOptions['onGuide'];
+  /** Games tab: the week a gated game opens in, else null. */
+  opensIn?: MenuOptions['opensIn'];
 }
 
 /** Keys the HUD listens to. */
@@ -147,14 +161,16 @@ export interface GoalChip {
   /** Next manoeuvre of the route, e.g. "Left in 80 m", and its kind; null without a route. */
   next: string | null;
   nextKind: string | null;
+  /** Icon before the goal line, from the objective's verb; null for none (a nearby place). */
+  verbIcon: IconName | null;
 }
 
-/** Icon of a manoeuvre kind in the goal chip. */
-export function manoeuvreIcon(kind: string | null): 'left' | 'right' | 'found' | 'up' | 'down' {
-  if (kind === null) return 'up';
-  if (kind === 'arrive') return 'found';
-  if (kind === 'u-turn') return 'down';
-  return kind.endsWith('left') ? 'left' : 'right';
+/** Icon of a manoeuvre kind in the goal chip: a turn arrow, the U-turn, straight on or arrive. */
+export function manoeuvreIcon(kind: string | null): IconName {
+  if (kind === null) return TURN_ICONS.straight;
+  if (kind === 'arrive') return TURN_ICONS.arrive;
+  if (kind === 'u-turn') return TURN_ICONS.uTurn;
+  return kind.endsWith('left') ? TURN_ICONS.left : TURN_ICONS.right;
 }
 
 /** The goal chip: the active objective, otherwise the nearest place; null without either. */
@@ -174,6 +190,7 @@ export function goalChip(
       target: objective.aim ?? target,
       next: objective.next ?? null,
       nextKind: objective.next ? (objective.nextKind ?? null) : null,
+      verbIcon: objective.verb ? VERB_ICONS[objective.verb] : null,
     };
   }
   if (!nearest) return null;
@@ -184,6 +201,7 @@ export function goalChip(
     target: { x: nearest.location.x, z: nearest.location.z },
     next: null,
     nextKind: null,
+    verbIcon: null,
   };
 }
 
@@ -207,6 +225,10 @@ export function statsLine(state: Pick<HudState, 'fps' | 'y' | 'seaLevel' | 'spee
   return `${Math.round(state.fps)} FPS · ${altitude} m · ${state.speed.toFixed(1)} m/s`;
 }
 
+function updateText(node: Element, text: string): void {
+  if (node.textContent !== text) node.textContent = text;
+}
+
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   className: string,
@@ -223,7 +245,7 @@ export function createHud(
   container: HTMLElement,
   data: WorldData,
   creditsUrl = './credits.json',
-  options: HudOptions = {},
+  options: HudOptions,
 ): Hud {
   container.replaceChildren();
   const slot = (name: string, share?: HudSlot): HTMLDivElement => {
@@ -244,6 +266,10 @@ export function createHud(
   const goalBody = el('div', '', goal);
   const goalLabel = el('div', 'hud-goal-label', goalBody);
   const goalLine = el('div', 'hud-goal-text', goalBody);
+  // The verb icon spot before the goal line; empty for a goal without a verb.
+  const goalVerb = el('span', 'hud-goal-verb', goalLine);
+  goalVerb.hidden = true;
+  let shownVerb: IconName | null = null;
   const goalText = el('span', '', goalLine);
   const goalDistance = el('span', 'hud-goal-distance', goalLine);
   // The next manoeuvre of the route: "Left in 80 m" with a turn icon.
@@ -261,9 +287,9 @@ export function createHud(
 
   const menuButton = el('button', 'hud-panel hud-menu-button', topRight);
   menuButton.type = 'button';
-  menuButton.title = `Menu (${UI_KEYS.menuLabel})`;
-  menuButton.setAttribute('aria-label', 'Menu');
-  menuButton.append(icon('menu', { size: 'l' }));
+  menuButton.title = `SicherPhone (${UI_KEYS.menuLabel})`;
+  menuButton.setAttribute('aria-label', 'Open phone');
+  menuButton.append(icon(MENU_BUTTON_ICON, { size: 'l' }));
   const hints = el('div', 'hud-panel hud-hints', topRight);
 
   const prompt = el('div', 'hud-panel hud-prompt', bottom);
@@ -277,8 +303,14 @@ export function createHud(
   let statsShown = options.stats ?? readStored(STATS_KEY) === '1';
   stats.hidden = !statsShown;
   const blocked = (): boolean => options.menuBlocked?.() === true;
+  let mapPosition = { x: 0, z: 0 };
   const menu = createMenu(container, {
+    progress: options.missionProgress,
+    onOuting: options.onOuting,
+    hasVenue: nr => data.locations.some(place => place.nr === nr),
+    map: createPhoneMap(data, () => mapPosition),
     onGuide: options.onGuide,
+    opensIn: options.opensIn,
     creditsUrl,
     attribution: creditLine(data),
     settings: {
@@ -304,12 +336,13 @@ export function createHud(
   let lastUpdate = -Infinity;
   let shownPrompt = '';
   let shownRiding: boolean | null = null;
+  let shownAntennas: boolean | null = null;
   let quietUntil = 0;
   let clock: HintClock = { mode: 'auto', untilMs: performance.now() + HINTS_SHOW_S * 1000 };
 
-  function drawHints(riding: boolean): void {
+  function drawHints(riding: boolean, antennas: boolean): void {
     hints.replaceChildren(
-      ...keyHints(riding).map((hint) => {
+      ...keyHints(riding, antennas).map((hint) => {
         const item = el('span', 'hud-hint');
         item.append(...keyCaps(hint.keys), hint.label);
         return item;
@@ -333,6 +366,11 @@ export function createHud(
     if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.code === UI_KEYS.menu) {
       if (menu.state.open || !blocked()) menu.dispatch({ type: 'toggle' });
+    } else if (event.code === UI_KEYS.map) {
+      if (!menu.state.open && blocked()) return;
+      event.preventDefault();
+      menu.dispatch(menu.state.open && menu.state.tab === 'map'
+        ? { type: 'close' } : { type: 'show', tab: 'map' });
     } else if (event.code === UI_KEYS.credits) {
       if (menu.state.open || !blocked()) menu.dispatch({ type: 'credits' });
     } else if (menu.state.open) {
@@ -346,6 +384,7 @@ export function createHud(
 
   return {
     update(state: HudState): void {
+      mapPosition = state;
       const text = state.prompt ?? '';
       if (text !== shownPrompt) {
         shownPrompt = text;
@@ -359,10 +398,17 @@ export function createHud(
       // The hints start their time when the HUD first shows (after the intro), and get a
       // second showing whenever the way of moving changes.
       if (container.style.visibility === 'hidden') clock = reshowHints(clock, now, HINTS_SHOW_S);
+      const antennas = state.antennas ?? true;
       if (riding !== shownRiding) {
         if (shownRiding !== null) clock = reshowHints(clock, now);
         shownRiding = riding;
-        drawHints(riding);
+        shownAntennas = antennas;
+        drawHints(riding, antennas);
+      } else if (antennas !== shownAntennas) {
+        // First Light opened: the Tab hint joins the line, shown once more.
+        clock = reshowHints(clock, now);
+        shownAntennas = antennas;
+        drawHints(riding, antennas);
       }
       if (quietUntil > 0 && now >= quietUntil) {
         // The quiet after a handover is over: the first moment the keys matter.
@@ -375,9 +421,14 @@ export function createHud(
       const chip = goalChip(state, nearest);
       goal.hidden = chip === null || now < quietUntil;
       if (chip) {
-        goalLabel.textContent = chip.label;
-        goalText.textContent = chip.text;
-        goalDistance.textContent = chip.distance ?? '';
+        updateText(goalLabel, chip.label);
+        updateText(goalText, chip.text);
+        if (chip.verbIcon !== shownVerb) {
+          shownVerb = chip.verbIcon;
+          goalVerb.replaceChildren(...(shownVerb ? [icon(shownVerb, { size: 's', lead: true })] : []));
+          goalVerb.hidden = shownVerb === null;
+        }
+        updateText(goalDistance, chip.distance ?? '');
         goalNext.hidden = chip.next === null;
         if (chip.next !== null) {
           if (chip.nextKind !== shownNextKind) {
@@ -385,15 +436,15 @@ export function createHud(
             goalNext.replaceChildren(icon(manoeuvreIcon(chip.nextKind), { size: 's', lead: true }),
               el('span', ''));
           }
-          (goalNext.lastElementChild as HTMLElement).textContent = chip.next;
+          updateText(goalNext.lastElementChild!, chip.next);
         }
         const degrees =
           chip.target && state.heading ? needleDeg(state, chip.target, state.heading) : 0;
         needle.style.transform = `rotate(${degrees.toFixed(1)}deg)`;
       }
       speed.hidden = !riding;
-      if (riding) speedValue.textContent = String(Math.round(state.vehicleKmh as number));
-      if (statsShown) statsText.textContent = statsLine(state);
+      if (riding) updateText(speedValue, String(Math.round(state.vehicleKmh as number)));
+      if (statsShown) updateText(statsText, statsLine(state));
     },
     toggleCredits(open?: boolean): void {
       if (open === undefined) menu.dispatch({ type: 'credits' });
@@ -419,6 +470,11 @@ export function createHud(
     openMenu(tab?: MenuTab): boolean {
       if (blocked() && !menu.state.open) return false;
       menu.dispatch({ type: 'show', tab: tab ?? menu.state.tab });
+      return true;
+    },
+    enterInterior(entrance): boolean {
+      if (blocked() || menu.state.open) return false;
+      menu.enterInterior(entrance);
       return true;
     },
     closeMenu(): void {

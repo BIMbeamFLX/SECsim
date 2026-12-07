@@ -17,6 +17,7 @@ import type { Layer, WorldContext } from '../context';
 import { createFootprintIndex } from '../footprints';
 import { worldZones } from '../zones';
 import { geometryFromArrays } from '../mesh/geometry';
+import type { TileRect } from '../mesh/terrain';
 import { MeshBuilder } from './roads/builder';
 import { createDrapeGrid, type DrapeGrid } from './roads/drape';
 import {
@@ -32,6 +33,8 @@ import { buildStairRamp, buildSteps, createStairBlocker } from './roads/steps';
 import { SURFACES, type SurfaceId } from './roads/style';
 import { buildTileSurfaces, type SurfaceArrays, type TileSurfaces } from './roads/surface';
 import { indexTiles, type RoadTile } from './roads/tiles';
+import { BAY_TILE_CELLS } from './terrain/lod';
+import { beachTileKeys, terrainTileStride } from './terrain/sampling';
 import {
   buildWalls,
   createWallBlocker,
@@ -70,6 +73,7 @@ export const MID_ERROR_M = 0.12;
 
 interface TileState {
   tile: RoadTile;
+  shoreRect?: TileRect;
   chunk: Chunk;
   near: Group;
   mid: Group;
@@ -120,22 +124,26 @@ function tileGeometries(surfaces: TileSurfaces): TileGeometries {
     normal: new BufferAttribute(normals, 3, true),
     aRoad: new BufferAttribute(road, 4),
   };
-  const sphere = new Sphere();
-  const make = (indices: Uint32Array): BufferGeometry => {
+  const tileBounds = new Box3();
+  const near: Partial<Record<SurfaceId, BufferGeometry>> = {};
+  for (const surface of present) {
+    const arrays = surfaces[surface] as SurfaceArrays;
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', attributes.position);
     geometry.setAttribute('normal', attributes.normal);
     geometry.setAttribute('aRoad', attributes.aRoad);
-    geometry.setIndex(new BufferAttribute(indices, 1));
-    geometry.boundingSphere = sphere;
-    return geometry;
-  };
-  const near: Partial<Record<SurfaceId, BufferGeometry>> = {};
-  for (const surface of present) near[surface] = make(indexOf[surface] as Uint32Array);
+    geometry.setIndex(new BufferAttribute(indexOf[surface] as Uint32Array, 1));
+    // The shared position buffer also contains streets drawn with the other materials.
+    geometry.boundingBox = new Box3().setFromArray(arrays.positions);
+    geometry.boundingSphere = geometry.boundingBox.getBoundingSphere(new Sphere());
+    tileBounds.union(geometry.boundingBox);
+    near[surface] = geometry;
+  }
   // The mid range draws the base roads with a plain tint: pieces cut along the terrain
   // triangles merge again where they stay within MID_ERROR_M of the cut surface.
-  const mid = baseCount > 0 ? midGeometry(positions, normals, road, midIndices, sphere) : null;
-  new Box3().setFromBufferAttribute(attributes.position).getBoundingSphere(sphere);
+  const mid = baseCount > 0
+    ? midGeometry(positions, normals, road, midIndices, tileBounds.getBoundingSphere(new Sphere()))
+    : null;
   return { near, mid };
 }
 
@@ -152,30 +160,47 @@ export function midGeometry(
   indices: Uint32Array,
   sphere: Sphere,
 ): BufferGeometry {
-  const remap = new Map<string, number>();
+  // The table stores one-based welded indices; zero denotes an unused slot. Keep it
+  // at most half full even when every referenced vertex has different road data.
+  const maxVertices = Math.min(positions.length / 3, indices.length);
+  const table = new Uint32Array(2 ** Math.ceil(Math.log2(Math.max(1, 2 * maxVertices))));
+  const mask = table.length - 1;
   const welded = new Uint32Array(indices.length);
   const from: number[] = [];
   for (let i = 0; i < indices.length; i += 1) {
     const v = indices[i];
-    const key =
-      `${Math.round(positions[v * 3] * 500)},${Math.round(positions[v * 3 + 1] * 500)},` +
-      `${Math.round(positions[v * 3 + 2] * 500)},${road[v * 4]},${road[v * 4 + 1]},` +
-      `${road[v * 4 + 2]},${road[v * 4 + 3]}`;
-    let id = remap.get(key);
-    if (id === undefined) {
-      id = from.length;
-      from.push(v);
-      remap.set(key, id);
+    const p = v * 3, r = v * 4;
+    const x = Math.round(positions[p] * 500);
+    const y = Math.round(positions[p + 1] * 500);
+    const z = Math.round(positions[p + 2] * 500);
+    let hash = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791);
+    hash ^= Math.imul((road[r] << 16) | (road[r + 1] & 0xffff), 16777619);
+    hash ^= (road[r + 2] << 16) | (road[r + 3] & 0xffff);
+    let slot = (hash ^ (hash >>> 16)) & mask;
+    while (table[slot]) {
+      const other = from[table[slot] - 1];
+      const q = other * 3, s = other * 4;
+      if (other === v || (Math.round(positions[q] * 500) === x &&
+          Math.round(positions[q + 1] * 500) === y && Math.round(positions[q + 2] * 500) === z &&
+          road[s] === road[r] && road[s + 1] === road[r + 1] &&
+          road[s + 2] === road[r + 2] && road[s + 3] === road[r + 3])) break;
+      slot = (slot + 1) & mask;
     }
-    welded[i] = id;
+    if (!table[slot]) {
+      from.push(v);
+      table[slot] = from.length;
+    }
+    welded[i] = table[slot] - 1;
   }
   const ownPositions = new Float32Array(from.length * 3);
   const ownNormals = new Int16Array(from.length * 3);
   const ownRoad = new Int16Array(from.length * 4);
   from.forEach((v, id) => {
-    ownPositions.set(positions.subarray(v * 3, v * 3 + 3), id * 3);
-    ownNormals.set(normals.subarray(v * 3, v * 3 + 3), id * 3);
-    ownRoad.set(road.subarray(v * 4, v * 4 + 4), id * 4);
+    for (let axis = 0; axis < 3; axis++) {
+      ownPositions[id * 3 + axis] = positions[v * 3 + axis];
+      ownNormals[id * 3 + axis] = normals[v * 3 + axis];
+    }
+    for (let k = 0; k < 4; k++) ownRoad[id * 4 + k] = road[v * 4 + k];
   });
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(ownPositions, 3));
@@ -207,7 +232,7 @@ interface PlannedNetwork {
 const NETWORKS = new WeakMap<object, PlannedNetwork>();
 
 /** Plan the road network once per world; later calls reuse it. */
-function plannedNetwork(ctx: WorldContext): PlannedNetwork {
+export function plannedNetwork(ctx: WorldContext): PlannedNetwork {
   const cached = NETWORKS.get(ctx.data);
   if (cached) return cached;
   const { oldTown } = worldZones(ctx.data.meta.origin);
@@ -258,7 +283,8 @@ export function createRoadsLayer(): Layer {
   function buildTile(state: TileState, ctx: WorldContext): void {
     if (!drape || !materials) return;
     const { tile } = state;
-    const surfaces = buildTileSurfaces(plans, tile.members, drape, tile.range, ctx.heightAt);
+    const shoreGrid = state.shoreRect ? createDrapeGrid(ctx.grid, 1, state.shoreRect) : undefined;
+    const surfaces = buildTileSurfaces(plans, tile.members, drape, tile.range, ctx.heightAt, shoreGrid);
     const geometries = tileGeometries(surfaces);
     for (const surface of SURFACES) {
       const geometry = geometries.near[surface];
@@ -387,11 +413,30 @@ export function createRoadsLayer(): Layer {
       const tiles = new ChunkGroup({ name: 'roads-tiles', cullMarginM: 4 });
       chunks = tiles;
       root.add(tiles.object);
-      const tileCells = Math.max(1, Math.round(CONFIG.world.chunkSizeM / grid.stepX));
+      const stride = settings.terrainStride;
+      const beaches = beachTileKeys(ctx.grid);
+      const tileCells = stride > 1 ? BAY_TILE_CELLS / stride
+        : Math.max(1, Math.round(CONFIG.world.chunkSizeM / grid.stepX));
       states = indexTiles(plans, grid, tileCells).map((tile) => {
         const near = new Group();
         const mid = new Group();
         const { range } = tile;
+        let shoreRect: TileRect | undefined;
+        if (stride > 1) {
+          const col0 = range.c0 * stride, row0 = range.r0 * stride;
+          const rect = { col0, row0, cols: Math.min(range.c1 * stride, ctx.grid.cols - 1) - col0,
+            rows: Math.min(range.r1 * stride, ctx.grid.rows - 1) - row0 };
+          if (terrainTileStride(ctx.grid, rect, stride, beaches.has(tile.key)) === 1) {
+            shoreRect = rect;
+            for (let row = row0; row <= row0 + rect.rows; row++) {
+              for (let col = col0; col <= col0 + rect.cols; col++) {
+                const y = ctx.grid.heights[row * ctx.grid.cols + col];
+                tile.minY = Math.min(tile.minY, y);
+                tile.maxY = Math.max(tile.maxY, y);
+              }
+            }
+          }
+        }
         const bounds = new Box3(
           new Vector3(grid.xs[range.c0], tile.minY - 3, grid.zs[range.r0]),
           new Vector3(grid.xs[range.c1], tile.maxY + 3, grid.zs[range.r1]),
@@ -404,7 +449,7 @@ export function createRoadsLayer(): Layer {
           ],
           { bounds },
         );
-        return { tile, chunk, near, mid, built: false, lastSeen: 0 };
+        return { tile, shoreRect, chunk, near, mid, built: false, lastSeen: 0 };
       });
 
       const far = FAR_RIBBONS[ctx.quality];

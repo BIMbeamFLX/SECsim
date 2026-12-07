@@ -41,7 +41,7 @@ export function wrapText(text: string, maxChars: number): string[] {
  * Create a text sprite; it is drawn unlit and without tone mapping so it stays legible.
  * Depth-tested: walls and buildings hide name tags and speech bubbles.
  */
-export function createTextSprite(text: string, style: TextStyle): TextSprite {
+export function createTextSprite(text: string, style: TextStyle, portraitUrl?: string): TextSprite {
   const canvas = document.createElement('canvas');
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
@@ -58,26 +58,52 @@ export function createTextSprite(text: string, style: TextStyle): TextSprite {
   const sprite = new Sprite(material);
   sprite.center.set(0.5, 0);
   sprite.renderOrder = 10;
+  let portrait: HTMLImageElement | undefined;
+  let portraitShown = false;
+  let currentText = text;
 
   function setText(next: string): void {
+    currentText = next;
     const lines = wrapText(next, style.maxChars);
     const context = canvas.getContext('2d');
     if (!context) return;
     context.font = FONT;
     const textWidth = Math.max(1, ...lines.map((line) => context.measureText(line).width));
     const lineHeight = FONT_PX * 1.25;
-    canvas.width = Math.ceil(textWidth + PAD_PX * 2);
+    const portraitSize = lineHeight + PAD_PX;
+    const inset = PAD_PX / 2;
+    const textLeft = portraitShown ? portraitSize + 2 * inset : PAD_PX;
+    canvas.width = Math.ceil(textWidth + textLeft + PAD_PX);
     canvas.height = Math.ceil(Math.max(lines.length, 1) * lineHeight + PAD_PX * 2);
     context.font = FONT;
     context.fillStyle = style.background;
     context.beginPath();
     context.roundRect(0, 0, canvas.width, canvas.height, PAD_PX);
     context.fill();
+    if (portraitShown && portrait) {
+      const crop = Math.min(portrait.naturalWidth, portrait.naturalHeight);
+      context.save();
+      context.beginPath();
+      context.roundRect(inset, inset, portraitSize, portraitSize, inset);
+      context.clip();
+      context.drawImage(
+        portrait,
+        (portrait.naturalWidth - crop) / 2,
+        (portrait.naturalHeight - crop) / 2,
+        crop,
+        crop,
+        inset,
+        inset,
+        portraitSize,
+        portraitSize,
+      );
+      context.restore();
+    }
     context.fillStyle = style.color;
     context.textBaseline = 'middle';
     context.textAlign = 'center';
     lines.forEach((line, i) => {
-      context.fillText(line, canvas.width / 2, PAD_PX + lineHeight * (i + 0.5));
+      context.fillText(line, textLeft + textWidth / 2, PAD_PX + lineHeight * (i + 0.5));
     });
     // The GPU texture has a fixed size; drop it so the resized canvas is uploaded afresh.
     texture.dispose();
@@ -86,11 +112,23 @@ export function createTextSprite(text: string, style: TextStyle): TextSprite {
     sprite.scale.set(canvas.width * metresPerPx, canvas.height * metresPerPx, 1);
   }
   setText(text);
+  if (portraitUrl) {
+    portrait = new Image();
+    // Before src: the portrait is drawn into the label's canvas texture; CORS keeps it untainted.
+    portrait.crossOrigin = 'anonymous';
+    portrait.onload = () => {
+      portraitShown = true;
+      setText(currentText);
+    };
+    portrait.src = portraitUrl;
+  }
 
   return {
     sprite,
     setText,
     dispose(): void {
+      if (portrait) portrait.onload = null;
+      portrait = undefined;
       sprite.removeFromParent();
       texture.dispose();
       material.dispose();

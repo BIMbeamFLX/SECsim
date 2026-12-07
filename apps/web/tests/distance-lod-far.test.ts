@@ -429,6 +429,22 @@ describe('straightened far ribbons', () => {
 });
 
 describe('mid-range road surfaces', () => {
+  it('keeps the first position in a weld cell and preserves signed road seams', async () => {
+    await simplifierReady();
+    const positions = new Float32Array([
+      -2, 0, 0, 0, 0, 4, 3, 0, 0, -2.0008, 0, 0, -2.0012, 0, 0, -2, 0, 0,
+    ]);
+    const road = new Int16Array(24);
+    road[5 * 4] = -1;
+    const geometry = midGeometry(positions, new Int16Array(18), road,
+      new Uint32Array([0, 1, 2, 3, 1, 2, 4, 1, 2, 5, 1, 2]), new Sphere());
+    expect(Array.from(geometry.getAttribute('position').array)).toEqual([
+      ...positions.slice(0, 9), ...positions.slice(12),
+    ]);
+    expect(geometry.getAttribute('aRoad').getX(4)).toBe(-1);
+    geometry.dispose();
+  });
+
   it('merges the pieces cut along the terrain where the surface is even', async () => {
     await simplifierReady();
     // A flat ribbon of 20 pieces, each a quad with its own four vertices, as the cutter makes.
@@ -477,18 +493,18 @@ describe('houses of the distant island', () => {
     },
   );
 
-  it('has a far house of walls and one roof plane', () => {
+  it('seats every distant roof face on the wall top and shares its peak', () => {
     expect(createHouseGeometry().getAttribute('position').count).toBe(HOUSE_TRIANGLES * 3);
     const far = createHouseGeometry(true);
     expect(far.getAttribute('position').count).toBe(FAR_HOUSE_TRIANGLES * 3);
     const position = far.getAttribute('position');
     const part = far.getAttribute('aPart');
-    for (let i = 0; i < position.count; i += 1) {
-      // The roof plane sits between wall top and ridge: the material lifts it to half the rise.
-      if (part.getX(i) > 0.5) {
-        expect(position.getY(i)).toBeGreaterThan(1.01);
-        expect(position.getY(i)).toBeLessThan(1.1);
-      }
+    for (let i = 0; i < position.count; i += 3) {
+      if (!part.getX(i)) continue;
+      const corners = [i, i + 1, i + 2];
+      expect(corners.filter(j => position.getY(j) === 1)).toHaveLength(2);
+      const peak = corners.find(j => position.getY(j) > 1)!;
+      expect([position.getX(peak), position.getZ(peak)]).toEqual([0, 0]);
     }
   });
 
@@ -496,6 +512,24 @@ describe('houses of the distant island', () => {
     const cells = splitHousesByCell(houses);
     expect(cells).toHaveLength(3);
     expect(cells.reduce((sum, cell) => sum + cell.length, 0)).toBe(houses.length);
+  });
+
+  it('matches the far roof once both detailed ridge ends meet at its peak', () => {
+    function triangles(far: boolean): string[] {
+      const geometry = createHouseGeometry(far);
+      const position = geometry.getAttribute('position');
+      const result: string[] = [];
+      for (let i = 0; i < position.count; i += 3) {
+        const face = [i, i + 1, i + 2].map(j => {
+          const y = position.getY(j);
+          return [y > 1 ? 0 : position.getX(j), y, position.getZ(j)].join(',');
+        });
+        if (new Set(face).size === 3) result.push(face.sort().join('|'));
+      }
+      geometry.dispose();
+      return result.sort();
+    }
+    expect(triangles(false)).toEqual(triangles(true));
   });
 
   it('gives far cells the far house and near cells the full one, with a band', () => {

@@ -126,24 +126,24 @@ export interface LodTile {
   active: number;
 }
 
-const scaled: number[] = [];
-
 /** Level a tile shows at a distance scale, exactly as ChunkGroup picks it next. */
 export function levelAt(tile: LodTile, scale: number, hysteresis = LOD_HYSTERESIS): number {
-  scaled.length = 0;
-  for (const distance of tile.maxDistances) scaled.push(distance * scale);
-  const level = selectLevel(tile.distance, scaled, tile.active, hysteresis);
+  const level = selectLevel(tile.distance, tile.maxDistances, tile.active, hysteresis, scale);
   return level < 0 ? tile.maxDistances.length - 1 : level;
 }
 
-/** Triangles the tiles draw at a distance scale. */
+/** Triangles drawn at a distance scale; budget probes can stop as soon as they overflow. */
 export function lodTriangles(
   tiles: readonly LodTile[],
   scale: number,
   hysteresis = LOD_HYSTERESIS,
+  stopAbove = Infinity,
 ): number {
   let triangles = 0;
-  for (const tile of tiles) triangles += tile.triangles[levelAt(tile, scale, hysteresis)];
+  for (const tile of tiles) {
+    triangles += tile.triangles[levelAt(tile, scale, hysteresis)];
+    if (triangles > stopAbove) break;
+  }
   return triangles;
 }
 
@@ -160,7 +160,7 @@ export function solveLodScale(
   steps = 14,
   maxScale = 1,
 ): number {
-  const fits = (scale: number): boolean => lodTriangles(tiles, scale, hysteresis) <= budget;
+  const fits = (scale: number): boolean => lodTriangles(tiles, scale, hysteresis, budget) <= budget;
   if (maxScale <= minScale) return maxScale;
   if (fits(maxScale)) return maxScale;
   if (!fits(minScale)) return minScale;

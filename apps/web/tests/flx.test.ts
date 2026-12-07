@@ -255,11 +255,9 @@ describe('FLX600 reactions', () => {
   it('falls back when the reactor is absent, never the same fallback twice in a row', () => {
     const flx = voice();
     flx.debug.eager(true);
-    // Jin is not in the world: the lock-in answer comes from the pool.
+    // Jin is at the cowork for the lock-in, and can deliver the written reaction.
     const shot = flx.moment('lockin-ledger', { channel: 'lockin' });
-    expect(shot?.reaction?.by).not.toBe('Jin');
-    const pool = FLX.reactions.map((item) => item.text);
-    expect(pool).toContain(shot?.reaction?.text);
+    expect(shot?.reaction?.by).toBe('Jin');
     // In the courtyard nobody named stands near: only "FLX, no." from the nearest is possible.
     const lines: string[] = [];
     for (const id of ['tt-win', 'tt-loss'] as const) {

@@ -26,6 +26,7 @@ import type { Building } from '../format';
 import { LANDMARK_KIND } from './landmarks/sites';
 import { loadPropAssets, type PropAsset, type PropName } from './props/library';
 import { createMonteMercado, type MonteMercado } from './props/montemercado';
+import { cityFurnitureClearance, createCityStory } from './props/cityStory';
 import {
   buildPropModels,
   hiddenGeometry,
@@ -247,6 +248,7 @@ export function createPropsLayer(): Layer {
   let lamps: LampHead[] = [];
   /** Cable car, market stalls, basket sledges and parked rideables (props/montemercado.ts). */
   let monte: MonteMercado | null = null;
+  let cityStory: ReturnType<typeof createCityStory> | null = null;
   const glow: IUniform<number> = { value: 0 };
   const frustum = new Frustum();
   const projection = new Matrix4();
@@ -264,7 +266,9 @@ export function createPropsLayer(): Layer {
         },
       );
       const heads: LampHeads = lampHeadsOf(assets);
+      const reserved = cityFurnitureClearance(ctx.data.locations);
       const placement: PropPlacement = placeProps({
+        reserved,
         grid: ctx.grid,
         roads: ctx.data.roads,
         pois: ctx.data.features.pois,
@@ -284,6 +288,7 @@ export function createPropsLayer(): Layer {
         dir: STREET_DIR,
       });
       const street = placeStreetProps({
+        reserved,
         grid: ctx.grid,
         roads: ctx.data.roads,
         pois: ctx.data.features.pois,
@@ -437,6 +442,11 @@ export function createPropsLayer(): Layer {
       root.userData.street = street.counts;
       root.userData.streetProps = [...streetAssets.keys()];
       ctx.scene.add(root);
+      // Story GLBs may finish immediately from cache. Attach after the last awaited prop load.
+      cityStory = createCityStory(ctx);
+      root.add(cityStory.root);
+      posts.colliders.push(...createBoxColliders(rapier, world, cityStory.solids));
+      posts.colliders.push(...createPostColliders(rapier, world, cityStory.steps));
     },
     update(dt: number, ctx: WorldContext): void {
       if (!scatter || !glowPoints) return;
@@ -451,6 +461,7 @@ export function createPropsLayer(): Layer {
         lodScale: 1,
       };
       scatter.update(view);
+      cityStory?.update();
       for (const real of realScatters) real.update(view);
       monte?.update(dt, view, ctx);
 
@@ -481,6 +492,8 @@ export function createPropsLayer(): Layer {
       tableCollider = null;
       monte?.dispose();
       monte = null;
+      cityStory?.dispose();
+      cityStory = null;
       for (const collider of posts?.colliders ?? []) posts?.world.removeCollider(collider, false);
       posts = null;
       scatter?.dispose();

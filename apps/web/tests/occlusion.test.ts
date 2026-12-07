@@ -1,7 +1,9 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import {
+  BackSide,
   BoxGeometry,
   DoubleSide,
+  FrontSide,
   Group,
   InstancedMesh,
   Matrix4,
@@ -15,10 +17,9 @@ import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/config';
 import type { PhysicsWorld } from '../src/physics/world';
 import { createCameraRig, softOccluderRoots } from '../src/player/camera';
-import { createSoftOccluderProbe, nearPlaneFor, segmentNear } from '../src/player/occlusion';
+import { createSoftOccluderProbe, segmentNear } from '../src/player/occlusion';
 import { makeGrid } from './helpers';
 
-const CLIP = { nearM: 0.3, keepM: 1.4, marginM: 0.5 };
 const PROBE = { radiusM: 0.6, maxTriangles: 20000, maxSizeM: 60 };
 const material = new MeshBasicMaterial({ side: DoubleSide });
 
@@ -37,19 +38,6 @@ function root(name: string, ...children: Mesh[]): Group {
   return group;
 }
 
-describe('nearPlaneFor', () => {
-  it('keeps the normal near plane without an occluder', () => {
-    expect(nearPlaneFor(7, null, CLIP)).toBe(0.3);
-  });
-  it('clips up to the occluder plus margin', () => {
-    expect(nearPlaneFor(7, 4, CLIP)).toBeCloseTo(3.5);
-  });
-  it('never cuts into the space in front of the target', () => {
-    expect(nearPlaneFor(7, 0, CLIP)).toBeCloseTo(5.6);
-    expect(nearPlaneFor(1, 0, CLIP)).toBe(0.3);
-  });
-});
-
 describe('segmentNear', () => {
   const origin = new Vector3(0, 0, 0);
   const dir = new Vector3(0, 0, 1);
@@ -64,6 +52,38 @@ describe('createSoftOccluderProbe', () => {
   const target = new Vector3(0, 1.5, 0);
   const camera = new Vector3(0, 3.5, 7);
 
+  it('keeps exact ray hits when filtering detailed instances by triangle bands', () => {
+    const geometry = new BoxGeometry(2, 2, 2, 12, 12, 12).translate(100, 0, 0);
+    const mesh = new InstancedMesh(geometry, material, 1);
+    mesh.setMatrixAt(0, new Matrix4().makeTranslation(-100, 2.5, 3.5));
+    const trees = root('vegetation', mesh);
+    const probe = createSoftOccluderProbe(() => [trees], PROBE);
+    const hit = probe.nearestHit(target, camera);
+    expect(hit).not.toBeNull();
+    mesh.userData.staticCameraBounds = true;
+    expect(probe.nearestHit(target, camera)).toBe(hit);
+    trees.position.x = 10000;
+    mesh.setMatrixAt(0, new Matrix4().makeTranslation(-10100, 2.5, 3.5));
+    trees.updateMatrixWorld(true);
+    expect(probe.nearestHit(target, camera)).toBe(hit);
+  });
+
+  it.each([FrontSide, BackSide, DoubleSide])('respects side %i and the camera endpoint', side => {
+    const geometry = new BoxGeometry(2, 2, 2, 12, 12, 12).toNonIndexed();
+    const mesh = new InstancedMesh(geometry, new MeshBasicMaterial({ side }), 1);
+    mesh.setMatrixAt(0, new Matrix4().makeScale(1, 2, 1.5).setPosition(0, 2, 5));
+    const trees = root('vegetation', mesh);
+    const probe = createSoftOccluderProbe(() => [trees], PROBE);
+    for (const endpoint of [new Vector3(0, 2, 2), new Vector3(0, 2, 8)]) {
+      mesh.userData.staticCameraBounds = false;
+      const reference = probe.nearestHit(target, endpoint);
+      if (endpoint.z === 2) expect(reference).toBeNull();
+      else expect(reference).not.toBeNull();
+      mesh.userData.staticCameraBounds = true;
+      expect(probe.nearestHit(target, endpoint)).toBe(reference);
+    }
+  });
+
   it('finds the entry of a crown between target and camera', () => {
     const crown = root('vegetation', box(2, 0, 2.5, 3.5));
     const probe = createSoftOccluderProbe(() => [crown], PROBE);
@@ -71,6 +91,14 @@ describe('createSoftOccluderProbe', () => {
     expect(hit).not.toBeNull();
     expect(hit ?? 0).toBeGreaterThan(1.5);
     expect(hit ?? 0).toBeLessThan(3.5);
+  });
+
+  it('detects a frond entering diagonally beside the lens', () => {
+    const group = root('vegetation', box(0.16, 0.39, 1.89, 6.5));
+    const probe = createSoftOccluderProbe(() => [group], PROBE);
+    const hit = probe.nearestHit(target, new Vector3(0, 1.5, 7));
+    expect(hit).not.toBeNull();
+    expect(hit!).toBeGreaterThan(6);
   });
 
   it('ignores meshes beside the view and hidden meshes', () => {
@@ -131,7 +159,7 @@ describe('camera rig with soft occluders', () => {
     expect(softOccluderRoots(scene).map((child) => child.name)).toEqual(['vegetation', 'props']);
   });
 
-  it('moves the near plane past foliage behind the player', () => {
+  it('pulls in before foliage while preserving the foreground projection', () => {
     const scene = new Scene();
     const camera = rigWith(scene);
     expect(camera.near).toBe(CONFIG.camera.nearM);
@@ -139,8 +167,41 @@ describe('camera rig with soft occluders', () => {
     scene.add(root('vegetation', box(2, 0, 2.5, 4)));
     const clipped = rigWith(scene);
     const distance = clipped.position.distanceTo(new Vector3(0, CONFIG.camera.targetHeightM, 0));
-    expect(clipped.near).toBeGreaterThan(distance - 4);
-    expect(clipped.near).toBeLessThanOrEqual(distance - CONFIG.camera.softKeepM + 1e-6);
+    expect(clipped.near).toBe(CONFIG.camera.nearM);
+    expect(distance).toBeLessThan(3.5);
+    expect(distance).toBeGreaterThanOrEqual(CONFIG.camera.softKeepM - 1e-6);
+  });
+
+  it('recovers the wide orbit after riding past a tree', () => {
+    const scene = new Scene();
+    const tree = root('vegetation', box(2, 0, 2.5, 4));
+    scene.add(tree);
+    const camera = new PerspectiveCamera(50, 2, CONFIG.camera.nearM, CONFIG.camera.farM);
+    const rig = createCameraRig(camera, physics, grid, exclude, scene);
+    rig.setView({ distance: 30 });
+    rig.update(0, feet);
+    const target = new Vector3(0, CONFIG.camera.targetHeightM, 0);
+    expect(camera.position.distanceTo(target)).toBeLessThan(4);
+    scene.remove(tree);
+    rig.update(0.11, feet);
+    expect(camera.position.distanceTo(target)).toBeGreaterThan(4);
+    expect(camera.position.distanceTo(target)).toBeLessThan(30);
+    for (let i = 0; i < 180; i++) rig.update(1 / 60, feet);
+    expect(camera.position.distanceTo(target)).toBeCloseTo(30);
+    expect(camera.near).toBe(CONFIG.camera.nearM);
+  });
+
+  it('rechecks a clear orbit immediately after turning towards a tree', () => {
+    const scene = new Scene();
+    scene.add(root('vegetation', box(2, 4, CONFIG.camera.targetHeightM, 0)));
+    const camera = new PerspectiveCamera(50, 2, CONFIG.camera.nearM, CONFIG.camera.farM);
+    const rig = createCameraRig(camera, physics, grid, exclude, scene);
+    rig.setView({ pitch: 0, distance: 7 });
+    rig.update(0, feet);
+    expect(camera.position.z).toBeCloseTo(7);
+    rig.applyInput(-Math.PI / (2 * CONFIG.camera.rotateRadPerPx), 0, 0);
+    rig.update(1 / 120, feet);
+    expect(camera.position.x).toBeLessThan(3);
   });
 
   it('leaves the near plane alone for meshes outside the soft roots', () => {

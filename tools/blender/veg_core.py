@@ -398,7 +398,6 @@ def trunk_soup(trunk: Trunk, rect: Rect, lod: int) -> Soup:
     tile_m = math.pi * trunk.radius
     bottom = -0.5
     rows = max(2, math.ceil((trunk.height - bottom) / tile_m / (1 if lod == 0 else 2)))
-    step_tiles = (trunk.height - bottom) / tile_m / rows
     rings = []
     for r in range(rows + 1):
         t = r / rows
@@ -406,9 +405,8 @@ def trunk_soup(trunk: Trunk, rect: Rect, lod: int) -> Soup:
         flare = 1.0 + 0.3 * max(0.0, 1 - (z + 0.5) / 1.4) ** 2 + 0.12 * max(0.0, t - 0.86) / 0.14
         radius = trunk.radius * (1.04 - 0.1 * t) * flare
         centre = np.array([trunk.lean * t * t, 0.0, z])
-        v_tile = r * step_tiles
-        v = v_tile % 2
-        v = v if v <= 1 else 2 - v
+        # Atlas UVs interpolate between rings; put each mirrored turn on a ring.
+        v = r % 2
         ring = []
         for s in range(sides + 1):
             angle = s / sides * 2 * math.pi

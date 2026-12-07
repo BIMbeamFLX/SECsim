@@ -22,6 +22,8 @@ export const AVATAR = {
     error: 0.02,
     minTriangles: 1500,
   },
+  /** Across the harbour a figure under 20 pixels tall keeps its rig, colours and silhouette. */
+  distant: { belowPx: 20, ratio: 0.25, error: 0.05, permissive: true },
   /**
    * What picks the clip for a speed. 'natural': the measured ground speed of the clips, so a
    * 4 m/s "walk" is shown as the jog it is. 'config': walk clip at walkSpeedMps, run clip at

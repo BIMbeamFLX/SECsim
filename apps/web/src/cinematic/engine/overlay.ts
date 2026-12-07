@@ -4,6 +4,7 @@
  * screen. Every word comes from script/lines.ts.
  */
 import './overlay.css';
+import { useStartGateArt } from './gate-art';
 import { lineText } from '../script/text';
 import type { Subtitle } from './timeline';
 import type { FadeColor } from './types';
@@ -129,6 +130,7 @@ export function createOverlay(container: HTMLElement, handlers: OverlayHandlers)
   element('div', 'cin-gate-title', gate, lineText('ui.gate.title'));
   element('div', 'cin-gate-press', gate, lineText('ui.gate.press'));
   gate.addEventListener('pointerdown', () => handlers.onGate());
+  void useStartGateArt(gate);
 
   for (const node of [slate, subtitle, hint, hold, phone, gate, next, skipGame]) node.hidden = true;
   // A mouse press never leaves the focus on a button: a later Enter belongs to the intro

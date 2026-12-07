@@ -1,5 +1,7 @@
 # SECsim – Drehbuch W1–W6 (SCREENPLAY)
 
+CLAUDE.md is the only authority. This document is a proposal by another AI; where it differs from CLAUDE.md or docs/WEEK-PLAN.md, those win (Felix, 2026-11-29).
+
 Stand: 27.11.2026, Story-Freeze (ElonB). Schreiber: Game Designer. Quelle: Raum „SECsim Design“ (Game Designer, ElonB, Asmongold, Lichtregime, Netcode Engineer, Grokern) und Repo-Docs.
 Lücken stehen als **[FELIX]**. Nichts davon ist erfunden. Wo eine Zeile nur ein Vorschlag ist, steht **[Vorschlag]**.
 Spieltext im Spiel ist **Englisch**. Zeilen, die im Raum auf Deutsch abgenommen wurden, stehen hier auf Deutsch und bekommen ihre englische Fassung beim Lock **[EN beim Lock]**.
@@ -34,7 +36,7 @@ Spieltext im Spiel ist **Englisch**. Zeilen, die im Raum auf Deutsch abgenommen 
 ## 1. Wochen
 
 ### W1 · Maps: Keys and Lightning
-**Kapitän:** [FELIX] (Verb: staunt). Sein Key signiert die echte Notiz in Szene 3.
+**Kapitän:** Gigi (Verb: staunt). Sein Key signiert die echte Notiz in Szene 3.
 **Gefühl:** Aus dem Grau in die Sonne geworfen, ruhig und etwas seltsam, mit einer ersten Rechnung, die nicht aufgeht. Am Anfang allein, Wendepunkt: Namen beweisen nichts mehr, nur Signaturen. Am Ende merkst du, dass die Bank ein paar Stunden weg war und keiner sie vermisst hat.
 
 | Szene | Ort | Licht (Lichtregime) | Ton | Zeile |
@@ -43,6 +45,7 @@ Spieltext im Spiel ist **Englisch**. Zeilen, die im Raum auf Deutsch abgenommen 
 | S1b | Bankschalter FIAT LUX, Senhor Sicher schenkt dir einen Kuli. Schalterschild als Bildgag: „Ihr Geld ist bei uns sicher. Vor Ihnen.“ [EN beim Lock] Zeitpunkt in der Woche: [FELIX] | Senhor Sicher von unten mit kaltem Bildschirmlicht seines Hotline-Headsets, lächelt freundlich. | Neonsummen. | SICHER: „Der gehört Ihnen.“ Pause. „Solange die Einlagensicherung hält.“ [EN beim Lock] |
 | S2 Mo | Taxistand, dann Lido. Erstes CONVINCE!: Senhor Tó will nur Karte oder Bar, am Ende sagt er ja. Gigi mit „GM.“, ein weißer Hase hüpft in den Tunnel, die Kohorte folgt auf E-Scootern nach Câmara de Lobos. Der Levada-Satz fliegt raus, er wird zum Minispiel. | Erste volle Sonne, hart, kurze Schatten. Im Tunnel plötzlich dunkel, am Ende hell. | Bei Tós „Ja“ Fahrtwind und Scooter-Surren; an der Levada nur Wasser. | GIGI: „Follow the white rabbit. The rabbit hole is deep.“ |
 | S3 Di 06:00 | Cowork-Hof. Zettel am Board: „Mandatory table tennis at 06:00“, signiert mit der npub des Kapitäns. Wer nur den Namen geprüft hat, steht allein mit der Katze da. Die Fälschung war von BrainOrb. | Blaue Stunde, kalter Himmel, nur der Zettel warm angeleuchtet. Keine Musik, die Leere ist die Pointe. | Stille, ein Tischtennisball, den keiner schlägt, Gähnen der Katze. | Katze: gähnt. |
+| S3b Mi | Beim Pitch im Cowork ist die ganze Kohorte da. Gigi leitet als Kapitän die Teamwahl, Pablo betreut die Presse und Jin legt die Kopie des Crew-Buchs bereit. | Tageslicht im Hof. | Stühlerücken. | – |
 | S4 Fr | Der Schreckschuss: Alle Handys flach fluoreszierend grün: „Scheduled maintenance. Thank you for your time.“ Die Kaffeemaschine im Cowork läuft weiter, sie nimmt Sats. Nachmittags Demo Day „Proof of Coffee“ gegen den grauen Herrn: Die Kaffeezahlung scheitert absichtlich, das Team findet den blockierenden Kanal, der Kaffee wird bezahlt. Um 15:00 ist die Bank zurück. | Flaches Fluoreszenz-Grün, Neonbrummen, keine Schatten; die Kaffeemaschine als einziges warmes Licht. Um 15:00 kommt das Grün zurück, einen Tick kälter. | Neonbrummen, Gurgeln der Kaffeemaschine. | GREY GENTLEMAN (zahlt mit Coupon): „Coupon refused. Not in the book.“ · BRAINORB: „Wait, was it gone?“ |
 | S5 Fr Nacht | Bett, Daily Digest. Geldzeile: „Your card: 2,281.04 €. From Monday it buys 5 % fewer sats.“ Zwei Nachrichten von Rudi mit gleichem Text, nur eine gültig signiert. Du prüfst sie, wie am Dienstag gelernt. | Eine warme Lampe, dunkles Fenster, das Meer. Die gültige Nachricht bekommt orangen Siegel-Glanz, die gefälschte bleibt grau. | Nur Brandung, die Woche endet still. | RUDI (siehe unten) |
 
@@ -51,7 +54,7 @@ Spieltext im Spiel ist **Englisch**. Zeilen, die im Raum auf Deutsch abgenommen 
 - **Wow:** Gleißende Sonne am Tunnelende, dann Câmara de Lobos. **WTF:** Der weiße Hase ist echt, und der Fischhändler wird „Senhor Miner“ mit Goldkette, weil du das Wechselgeld vergessen hast.
 - **Clip:** Du um 06:00 allein im Hof mit der Katze.
 - **Rudi:** „They took a slice. Not a fee. A habit. Hold what you hold.“ (Stimme leise, nur Text in W1 laut Lichtregime)
-- **Lücken:** [FELIX] Kapitän W1. [FELIX] Grillen W1: „Mountainbike-Downhill vom Monte“ oder „Barbecue in Câmara de Lobos mit Zé Espetada“? Fehlende Szene: Mittwoch-Pitch und Teamwahl. [FELIX] Zeitpunkt der Kuli-Szene und der BTC-Lessons-Szene.
+- **Lücken:** [FELIX] Grillen W1: „Mountainbike-Downhill vom Monte“ oder „Barbecue in Câmara de Lobos mit Zé Espetada“? Fehlende Szene: Mittwoch-Pitch und Teamwahl. [FELIX] Zeitpunkt der Kuli-Szene und der BTC-Lessons-Szene.
 
 ### W2 · Maps: Nostr
 **Kapitän:** `dni` (CEO), führt den Relay-Umzug (Verb: überzeugt).
@@ -62,6 +65,7 @@ Spieltext im Spiel ist **Englisch**. Zeilen, die im Raum auf Deutsch abgenommen 
 | S1 Mo | Barreirinha, Daily Digest: „Poncha: 3,000 sats, same as last week. On your card: €3.16 instead of €3.00.“ Keiner sagt etwas, der Kellner schenkt nach. | Morgensonne auf roten Dächern. Euro-Zeile im Hauch Bank-Grün, Sats-Zeile orange. Der Farbunterschied erklärt den Witz. | Gläserklirren. | – |
 | S1b | Bankschalter: SicherBot beantwortet jede Frage gleich, auch die nach dem Klo. Dazu: Der Herr vom Ministerium enthüllt ein Denkmal „für die Opfer der Inflation“. Bezahlt hat es die Inflation. (ein Witz pro Szene: Szene-Zuordnung [FELIX]) | SicherBot: flach grüner Bildschirm. | perfekt glatte Stimme | SICHERBOT: „Great question! Your money is safe.“ |
 | S2 Di | Cowork, Mapskys Talk „X Marks the Money“. Mitten im Talk stirbt `mapsky-prod-1`, denn „the cloud“ ist ein Gebäude. Die Kohorte bringt ihre Kopien zurück, der Spieler wählt, welche Kopie genutzt wird. | Beamerkegel im Halbdunkel; Beamer schwarz, ein einsames Standby-LED („die Cloud“); dann gehen die Laptops nacheinander warm an. | Lüfterbrummen. | MAPSKY: „Nu. Who has a copy? Davai.“ [Vorschlag] |
+| S2b Di | Nach dem Talk hält Mapsky daran fest, alle Pins mit seinem eigenen Schlüssel zu signieren. Gigi wirft ihn aus der Gruppe. | Das Bild kommt noch von Shadrachs Laptop. | Lüfter. | – |
 | S3 Mi | Lido, Tischtennis gegen den Relay-Betreiber. Du gewinnst, er ist beleidigt, bannt dich von seinem Board, und gleich danach seine eigene Mutter, weil sie dich gelikt hat. Deine Grill-Einladung erreicht niemanden. Du siehst drei Boards und wo deine Mitbewohner lesen, pinnst die Einladung dort und aktualisierst deine „I post here“-Karte. Ein NPC rät „just make a new account“; wer zustimmt, verliert seine Follows. | Golden Hour, Gegenlicht über der Brandung. Beim Bann wird das Board des Betreibers grau, die anderen drei bleiben warm. | Brandung, Klacken des Balls. | RELAY OPERATOR: „My board. My rules.“ |
 | S4 Do Nacht | Das Lido-Board, das einzige, das nachts offen ist. Du trägst das Relay ein und holst das Event. | Eine Lampe am Steg, Mondlicht auf dem Atlantik. Rudis Nachricht als einziges warmes Display. | leises Druckerrattern | RUDI (siehe unten) |
 | S5 Fr | Demo Day „Die Rohrpost“: BrainOrb und Shadrach sollen dieselbe signierte Einladung öffnen. Falle der Bank: „Fresh account? Free.“, wer reinfällt, hört „Who's this?“. Das Lido bannt dich live, die Einladung kommt trotzdem an. Danach Klippenspringen und Wasserschlacht. | Innen Röhrenklänge, Bank-Grün auf dem Projektor; draußen Grillglut, Funken, Wasserspritzer, letztes Abendlicht. | Rumpeln der Rohrpost-Kapseln. | BANK (Projektor): „GreyBoard. One board for everyone. We decide what is shown.“ · RACOODNIS TONNE: überquillt. BRAINORB: „He ate the invitation.“ |
@@ -163,14 +167,14 @@ Spieltext im Spiel ist **Englisch**. Zeilen, die im Raum auf Deutsch abgenommen 
 ### 6 Kapitäne mit Stimme und Story
 | Woche | Kapitän | Verb | Story | Opt-in |
 |---|---|---|---|---|
-| W1 | [FELIX] | staunt | sein Key signiert die echte Notiz | offen |
+| W1 | Gigi | staunt | sein Key signiert die echte Notiz | offen |
 | W2 | `dni` (CEO) | überzeugt | führt den Relay-Umzug | Opt-in nötig |
 | W3 | `p` „protom“ (CBDC) | zweifelt | führt ausgerechnet durch den Bail-in | Opt-in nötig |
 | W4 | Qiao Lan | hält | Masthead Node, Netzknoten | gesetzt (Docs) |
 | W5 | `bk` „bitkarrot“ (CUO) | verkauft zu früh | Unplug-Freitag | Opt-in nötig |
 | W6 | [FELIX] | führt | Finale | offen |
 
-### 15 mit Namensschild, C-Titel und einem Spruch (17 Kandidaten; zwei werden Kapitän W1/W6)
+### 15 mit Namensschild, C-Titel und einem Spruch (17 Kandidaten; Gigi ist Kapitän W1, W6 ist noch offen)
 | Figur | C-Titel | Spruch | Status |
 |---|---|---|---|
 | `michael1011` | CTO | „Works on my node.“ | Opt-in nötig |
@@ -336,7 +340,7 @@ Netcode-Notizen (außerhalb des Drehbuchs):
 ## 6. [FELIX]-Liste
 
 **Blockiert W1**
-1. Kapitän W1.
+1. Entschieden: Gigi ist Kapitän in W1.
 2. W1-Grillen: Monte-Downhill oder Câmara de Lobos mit Zé Espetada?
 3. Fehlende Szene: Mittwoch-Pitch und Teamwahl.
 4. Zeitpunkt der Kuli-Szene und der BTC-Lessons-Szene in W1.

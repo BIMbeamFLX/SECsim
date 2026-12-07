@@ -652,8 +652,20 @@ describe('lock-in help from the state', () => {
     expect(pushed.state.bitHelped.key).toBe(false);
     const unstamped = reduce(checkedD(), { type: 'bitblitboi', puzzle: 'key' });
     expect(unstamped.lines[0]).toBe(HELP.key.bitStamp);
+    // The same line follows his own check, so it never says the player checked D.
+    expect(HELP.key.bitStamp.text).not.toMatch(/yourself/);
     expect(unstamped.state.bitHelped.key).toBe(false);
     expect(unstamped.state.clip).toBe('d');
+  });
+
+  it('never credits the player for what BitBlitBoi did himself (newcomer check 2)', () => {
+    const own = [
+      ...PUZZLES.map((p) => HELP[p].bitblitboi.text),
+      HELP.key.bitStamp.text,
+      HELP.key.bitPush.text,
+    ];
+    const credit = /\byou pressed\b|\byours\b|yourself|your box/i;
+    for (const text of own) expect(text).not.toMatch(credit);
   });
 
   it('shows the clanker book whole but alone, and lets the bank brew its own way', () => {
@@ -727,5 +739,26 @@ describe('lock-in session', () => {
     expect(nearAnnexWall(148.5, 736)).toBe(true);
     expect(nearAnnexWall(160, 736)).toBe(false);
     expect(nearAnnexWall(148.5, 750)).toBe(false);
+  });
+});
+
+describe('lock-in calendar (repair round 1)', () => {
+  it('moves the story day to Friday with the clock when the show starts', () => {
+    const source = readFileSync(new URL('../src/lockin/index.ts', import.meta.url), 'utf8');
+    const start = source.slice(source.indexOf('function startShow(): void {'));
+    expect(start.slice(0, 200)).toContain('options.setDay?.(SHOW_DAY);');
+    expect(source).toContain("export const SHOW_DAY = 'friday';");
+    const game = readFileSync(new URL('../src/game.ts', import.meta.url), 'utf8');
+    expect(game).toContain('setDay: (day) => story.setDay(day),');
+  });
+});
+
+describe('lock-in lines on a short window (repair round 1)', () => {
+  it('keeps the newest two room lines under 800 px height, so the wall stays readable', () => {
+    const css = readFileSync(new URL('../src/lockin/lockin.css', import.meta.url), 'utf8');
+    const small = css.slice(css.indexOf('@media (max-height: 800px)'));
+    expect(small.slice(0, 120)).toContain('.li-lines[data-room] > :nth-last-child(n + 3) {');
+    const view = readFileSync(new URL('../src/lockin/view.ts', import.meta.url), 'utf8');
+    expect(view).toContain('<div class="li-lines" data-room="1" ${LIVE}>');
   });
 });

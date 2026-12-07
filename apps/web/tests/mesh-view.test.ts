@@ -60,6 +60,17 @@ describe('mesh view budget', () => {
     expect(view.stats().drawables).toBe(idle);
   });
 
+  it('draws no glow for a node marked glow: false (held gateway, repair round 1)', () => {
+    const glow = scene.getObjectByName('mesh-glow') as InstancedMesh;
+    const tip = { x: 0, y: 13, z: 0 };
+    const held = { tip, baseY: 0, flipped: false, onPerch: true, glow: false } as const;
+    view.setNodes([{ ...held, status: 'gateway' }]);
+    expect(glow.count).toBe(0);
+    view.setNodes([{ tip, baseY: 0, status: 'gateway', flipped: false, onPerch: true }]);
+    expect(glow.count).toBe(2);
+    view.setNodes([]);
+  });
+
   it('never adds more than six draw calls', () => {
     const tip = { x: 0, y: 10, z: 0 };
     view.setNodes([{ tip, baseY: 0, status: 'onAir', flipped: false, onPerch: true }]);

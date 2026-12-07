@@ -4,7 +4,7 @@ import { nearAnnexWall } from '../src/lockin';
 import { createDialog } from '../src/npc/logic';
 import { createNpcSystem } from '../src/npc/system';
 import type { PhysicsWorld } from '../src/physics/world';
-import { talkParam } from '../src/talks';
+import { pitchPlayable, talkParam } from '../src/talks';
 import { ART_IDS, artSvg } from '../src/talks/art';
 import {
   currentLine,
@@ -178,6 +178,12 @@ describe('Mapsky text rules', () => {
     }
   });
 
+  it('never lets the copies save Mapsky: he is thrown out in W2 (CLAUDE.md, Mapsky bullet)', () => {
+    for (const text of strings) expect(text).not.toMatch(/sav(e|es|ed) (him|Mapsky)/i);
+    const last = TALKS.pitch.slides.at(-1)?.beats.at(-1);
+    expect(last && 'text' in last ? last.text : '').toMatch(/^Deck v48 (?!.*saved)/);
+  });
+
   it('writes no accent: no phonetic spellings', () => {
     // Typical accent spellings: dropped articles are fine, letter swaps are not.
     const accent = [/\bzis\b/i, /\bzat\b/i, /\bvery\s+vell\b/i, /\bvat\b/i, /\bvhy\b/i, /\bda\b/i];
@@ -224,7 +230,11 @@ describe('talk engine', () => {
       expect(state.done).toBe('seen');
       expect(lines.length).toBeGreaterThan(20);
     }
-    expect(playThrough('money').lines.at(-2)).toBe('...Shadrach.');
+    expect(playThrough('money').lines.slice(-3)).toEqual([
+      '...Shadrach.',
+      'You can keep the copies. All pins still need my signature.',
+      '(Gigi removes Mapsky from the group. The map stays up on Shadrach’s laptop.)',
+    ]);
   });
 
   it('walks beats, then slides', () => {
@@ -263,6 +273,14 @@ describe('talk engine', () => {
     expect(currentLine(picked)?.speaker).toBe('BrainOrb');
     const after = reduceTalk(picked, { type: 'next' });
     expect(screenOf(after).art).toBe('mesh');
+  });
+
+  it('names no weekday on the pitch card: it plays on Monday (newcomer check 2)', () => {
+    const days = /MONDAY|TUESDAY|WEDNESDAY|THURSDAY|FRIDAY|SATURDAY|SUNDAY/i;
+    expect(TALKS.pitch.card).not.toMatch(days);
+    expect(TALKS.pitch.card).toBe('MAPS · THE PITCH · THE ANNEX');
+    // The W2 talk keeps its day.
+    expect(TALKS.money.card).toBe('MAPS · TUESDAY TALKS · THE ANNEX');
   });
 
   it('lets LGTM answer the pitch card after 20 s', () => {
@@ -375,7 +393,7 @@ describe('Mapsky in the courtyard', () => {
     }
     // Facing -x (0 looks +z), towards the screen at x 147.95.
     expect(Math.sin(MAPSKY_NPC.facing)).toBeCloseTo(-1);
-    expect(MAPSKY_NPC.model).toMatch(/office_suit\.glb$/);
+    expect(MAPSKY_NPC.model).toBe('assets/models/story/mapsky.glb');
     expect(MAPSKY_NPC.tint).toBeUndefined();
   });
 });
@@ -432,5 +450,23 @@ describe('talk overlay helpers', () => {
       expect(markup).not.toMatch(/<image|href=/);
       expect(markup.length).toBeLessThan(4000);
     }
+  });
+});
+
+describe('the Monday pitch', () => {
+  it('sends nobody to a grill or another day: it plays before the first barbecue', () => {
+    const said = JSON.stringify(TALKS.pitch.slides);
+    expect(said).not.toMatch(/grill|Come Monday/i);
+  });
+});
+
+describe('the recorded pitch', () => {
+  it('plays only on the opening slide of the pitch, and never with the sound off', () => {
+    expect(pitchPlayable('pitch', 0, 'talk', false)).toBe(true);
+    // ?audio=0 or the sound-effects switch: no button, no voice at full volume.
+    expect(pitchPlayable('pitch', 0, 'talk', true)).toBe(false);
+    expect(pitchPlayable('pitch', 1, 'talk', false)).toBe(false);
+    expect(pitchPlayable('pitch', 0, 'skipped', false)).toBe(false);
+    expect(pitchPlayable('money', 0, 'talk', false)).toBe(false);
   });
 });

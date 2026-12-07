@@ -241,6 +241,21 @@ describe('airliner', () => {
     expect(box.max.x - box.min.x).toBeLessThan(36);
   });
 
+  it('turns all six rim faces with the wheels and keeps the distant silhouette light', () => {
+    plane.setWheelSpin(.74);
+    const counts = plane.object.levels.map(level => {
+      let count = 0;
+      level.object.traverse(child => {
+        if (child.name !== 'wheel-rim') return;
+        expect(child.parent?.rotation.x).toBeCloseTo(.74);
+        count++;
+      });
+      return count;
+    });
+    expect(counts).toEqual([6, 6, 0]);
+    plane.setWheelSpin(0);
+  });
+
   it('retracts the gear', () => {
     plane.setGear(0);
     const hidden: boolean[] = [];

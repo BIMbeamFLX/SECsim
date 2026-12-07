@@ -19,6 +19,8 @@ import {
   type FigureManifest,
 } from '../src/world/layers/crowd/library';
 import {
+  cellKey,
+  createCrowdQuery,
   densityShare,
   indexPlan,
   pingpong,
@@ -26,6 +28,7 @@ import {
   PLACE_CLEARING_M,
   planCrowd,
   pointOnPath,
+  sampleWalkerTurn,
   type CrowdInput,
 } from '../src/world/layers/crowd/placement';
 import { landmarkSeats } from '../src/world/layers/crowd/seats';
@@ -147,11 +150,23 @@ describe('crowd placement on a synthetic town', () => {
     }
   });
 
+  it('compacts straight samples while keeping corners and changes of direction', () => {
+    const points: [number, number][] = [[-60, 0], [-20, 0], [-20, 30], [-20, 10]];
+    const routes = planCrowd({
+      ...input, locations: [], roads: [road(11, 'pedestrian', 5, points)],
+    }).paths;
+    expect(routes).toHaveLength(1);
+    expect(Array.from(routes[0].points)).toEqual(points.flat());
+    expect(routes[0].length).toBe(90);
+  });
+
   it('keeps walkers and groups clear of the place points', () => {
+    const point = new Float64Array(2);
     for (const path of plan.paths) {
-      for (let i = 0; i < path.points.length; i += 2) {
+      for (let at = 0; at <= path.length; at++) {
+        pointOnPath(path, at, point);
         for (const l of locations) {
-          const d = Math.hypot(path.points[i] - l.x, path.points[i + 1] - l.z);
+          const d = Math.hypot(point[0] - l.x, point[1] - l.z);
           expect(d).toBeGreaterThanOrEqual(PLACE_CLEARING_M - 1e-6);
         }
       }
@@ -189,6 +204,42 @@ describe('crowd placement on a synthetic town', () => {
 });
 
 describe('crowd motion', () => {
+  it('reuses the candidate cells and emits a crossing walker once in traversal order', () => {
+    const west = cellKey(-1, 0), east = cellKey(0, 0);
+    const query = createCrowdQuery({
+      cellM: 64, walkers: new Map([[west, [1, 2]], [east, [2, 3]]]),
+      sitters: new Map([[east, [0]]]), standers: new Map([[west, [1]]]),
+    });
+    const both = query(0, 20, 10);
+    expect(both).toEqual([
+      { walkers: [1, 2], sitters: [], standers: [1] },
+      { walkers: [3], sitters: [0], standers: [] },
+    ]);
+    expect(query(1, 21, 10)).toBe(both);
+    expect(query(12, 21, 10)).toEqual([{ walkers: [2, 3], sitters: [0], standers: [] }]);
+    expect(query(12, 21, 16)).toEqual(both);
+  });
+  it('pivots continuously at both ends and reaches walking speed again', () => {
+    const pose = { s: 0, yaw: 0 };
+    for (const end of [10, 20]) {
+      sampleWalkerTurn(end - 0.5, 10, 1, pose);
+      let last = { ...pose };
+      let rotation = 0;
+      for (let frame = 1; frame <= 60; frame++) {
+        sampleWalkerTurn(end - 0.5 + frame / 60, 10, 1, pose);
+        const step = Math.abs(pose.s - last.s);
+        const angle = Math.atan2(Math.sin(pose.yaw - last.yaw), Math.cos(pose.yaw - last.yaw));
+        expect(Math.abs(angle)).toBeLessThan(0.1);
+        expect(step).toBeLessThanOrEqual(1 / 60 + 1e-9);
+        if (frame === 30) expect(step).toBeLessThan(0.001);
+        if (frame === 60) expect(step).toBeCloseTo(1 / 60, 6);
+        rotation += angle;
+        last = { ...pose };
+      }
+      expect(rotation).toBeCloseTo(Math.PI, 6);
+    }
+  });
+
   it('walks back and forth inside the path', () => {
     expect(pingpong(3, 10)).toBe(3);
     expect(pingpong(13, 10)).toBe(7);
@@ -208,9 +259,11 @@ describe('crowd motion', () => {
       length: 20,
       box: [0, 0, 10, 10] as [number, number, number, number],
     };
-    const out = new Float64Array(4);
+    const out = new Float64Array(5);
     pointOnPath(path, 15, out);
-    expect([...out]).toEqual([10, 5, 0, 1]);
+    expect([...out]).toEqual([10, 5, 0, 1, 1]);
+    pointOnPath(path, 5, out);
+    expect([...out]).toEqual([5, 0, 1, 0, 0]);
   });
 
   it('thins out at night', () => {

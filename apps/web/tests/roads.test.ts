@@ -335,6 +335,18 @@ describe('road plans', () => {
     expect(plans.every((p) => p.prio >= 0 && p.prio <= 7)).toBe(true);
   });
 
+  it('keeps the mapped Bettencourt stripes inside a junction marking gap', () => {
+    for (const id of ['w1429088036', 'ordinary-footway']) {
+      const [main] = planRoads([
+        road('secondary', [[-30, 0], [-4, 0], [0, 0], [30, 0]]),
+        road('footway', [[-4, -4], [-4, 0], [-4, 4]], { id, width_m: 2 }),
+        road('secondary', [[0, 0], [0, 30]], { id: 'side' }),
+      ], () => 1);
+      const feature = segmentFeature(main, pointAt(main.line, main.cum, 26).segment);
+      expect(feature === FEATURE_ZEBRA).toBe(id === 'w1429088036');
+    }
+  });
+
   it('paints a zebra crossing where a footpath meets a road between junctions', () => {
     const plans = planRoads(
       [
@@ -354,6 +366,16 @@ describe('road plans', () => {
     expect(segmentFeature(main, 0)).toBe(2);
     expect(segmentFeature(plans[2], 1)).toBe(FEATURE_WORN);
     expect(segmentFeature(plans[1], 0)).toBe(0);
+    const pavement = buildTileSurfaces(plans, [0, 1, 2], createDrapeGrid(hills, 1),
+      whole(41, 41), hillAt).calcada!;
+    const sides = new Set<number>();
+    for (let i = 0; i < pavement.positions.length / 3; i++) {
+      if ((pavement.road[i * 4 + 3] & 7) !== FEATURE_ZEBRA) continue;
+      expect(Math.abs(pavement.positions[i * 3] + 20)).toBeLessThanOrEqual(1.601);
+      const lateral = pavement.positions[i * 3 + 2];
+      if (Math.abs(lateral) > main.style.widthM / 2) sides.add(Math.sign(lateral));
+    }
+    expect(sides).toEqual(new Set([-1, 1]));
   });
 
   it('is deterministic and skips degenerate ways', () => {
@@ -374,6 +396,17 @@ describe('road plans', () => {
 describe('road surfaces', () => {
   const drape = createDrapeGrid(hills, 1);
   const all = whole(drape.nx, drape.nz);
+
+  it('matches full-resolution paving in a coastal tile of a coarse road grid', () => {
+    const plans = planRoads([road('residential', [[-100, -35], [100, 50]])], hillAt);
+    const coarse = createDrapeGrid(hills, 2);
+    const local = createDrapeGrid(hills, 1, { col0: 10, row0: 10, cols: 20, rows: 20 });
+    const actual = buildTileSurfaces(plans, [0], coarse, { c0: 5, c1: 15, r0: 5, r1: 15 }, hillAt, local);
+    const reference = buildTileSurfaces(plans, [0], drape, { c0: 10, c1: 30, r0: 10, r1: 30 }, hillAt);
+    expect(actual.asphalt!.indices.length).toBeGreaterThan(0);
+    expect(actual.asphalt).toEqual(reference.asphalt);
+    expect(actual.calcada).toEqual(reference.calcada);
+  });
 
   it('lays ribbons into the terrain with a small lift and the full width', () => {
     const plans = planRoads([road('residential', [[-100, -60], [90, 70]], { width_m: 6 })], hillAt);
@@ -589,6 +622,21 @@ describe('bridges and tunnels', () => {
     const kept = new MeshBuilder();
     buildBridge(plans[0], valley, kept, blocked);
     expect(kept.triangleCount).toBeLessThan(free.triangleCount);
+  });
+
+  it('keeps a continuous collision guard behind the open waterfront handrails', () => {
+    const walk = road('pedestrian', [[0, 0], [25, 0]], { bridge: true, channelBridge: true, width_m: 5 });
+    const ground = () => 4;
+    const solid = buildBridgeColliders([walk], ground)[0];
+    for (const id of ['w453765531', 'w448147009', 'w448326456']) {
+      const mapped = { ...walk, id };
+      const collision = buildBridgeColliders([mapped], ground)[0];
+      expect(collision.vertices).toEqual(solid.vertices);
+      expect(collision.indices).toEqual(solid.indices);
+      const visible = new MeshBuilder();
+      buildBridge(planRoads([mapped], ground)[0], ground, visible);
+      expect(visible.triangleCount).toBeGreaterThan(collision.indices.length / 3);
+    }
   });
 
   it('builds arched portals facing out of the hill', () => {

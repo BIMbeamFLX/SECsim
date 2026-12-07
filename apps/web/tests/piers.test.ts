@@ -209,6 +209,19 @@ describe('pier solids', () => {
     }
   });
 
+  it('keeps one top and one inside kerb face along each exposed side of a level deck', () => {
+    const below = () => -4;
+    const deck = buildPierSolid(plans[0], below);
+    const tiles = { concrete: 3, wall: 3, wood: 2, rock: 4 };
+    const mesh = buildPierMeshes([deck], below, tiles).concrete!;
+    expect(deck.boundary.length / 2).toBeGreaterThan(4);
+    expect(mesh.indices.length - deck.topIndices.length).toBe(4 * 2 * 6);
+    const nearBank = (x: number, z: number) =>
+      Math.abs(x - 10) < 0.01 && z >= 0 && z <= 30 ? deck.plan.topY : -4;
+    const withOpening = buildPierMeshes([deck], nearBank, tiles).concrete!;
+    expect(withOpening.indices.length - deck.topIndices.length).toBe(5 * 2 * 6);
+  });
+
   it('builds render meshes per material with valid indices', () => {
     const meshes = buildPierMeshes(solids, groundAt, { concrete: 3, wall: 3, wood: 2, rock: 4 });
     expect(Object.keys(meshes).sort()).toEqual(['concrete', 'rock', 'wall', 'wood']);

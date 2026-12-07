@@ -64,11 +64,21 @@
   font-weight: 600;
 }
 
+/* The body measures its own width: inside the phone's Games tab it is far narrower than the
+   viewport, so a viewport query alone left the steps one word wide beside the stage. */
+.howto-body {
+  container-type: inline-size;
+}
+
 .howto-row {
   display: grid;
   grid-template-columns: 1fr minmax(200px, 250px);
   gap: 16px;
   align-items: start;
+}
+
+.howto-row > * {
+  min-width: 0;
 }
 
 .howto-steps {
@@ -124,6 +134,19 @@
   margin-top: 6px;
   color: var(--ui-dim);
   font-size: var(--ui-fs-s);
+}
+
+/* The loop's stage: the painted still of the game under it (480x224, the loop's 240x112
+   shape, so cover never crops), dimmed so the loop's lines and labels stay on top. */
+.howto-stage {
+  aspect-ratio: 240 / 112;
+  border-radius: calc(var(--ui-radius) - 4px);
+}
+
+.howto-stage.has-art {
+  background:
+    linear-gradient(rgb(8 10 14 / 42%), rgb(8 10 14 / 42%)),
+    var(--howto-art) center / cover no-repeat;
 }
 
 .howto-foot {
@@ -629,7 +652,7 @@
   padding: 0 14px 12px;
 }
 
-@media (width <= 620px) {
+@container (width < 560px) {
   .howto-row {
     grid-template-columns: 1fr;
   }

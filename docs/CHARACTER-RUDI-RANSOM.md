@@ -1,7 +1,12 @@
 # Rudi Ransom — the character card
 
+**Production art.** Felix accepted the character as built, with the visible-face turnaround
+(Felix, 2026-11-29). Use the [approved character sheet](../design/assets/cast/rudi-ransom.png)
+for model work. This art decision supersedes the earlier silhouette direction below. No real
+person is named in this repo; whoever he reminds you of is the joke, and it stays unsaid.
+
 **Status:** name decided by Felix (2026-11-26). Written down here so the name, the spelling and the
-no-likeness rule live in one place instead of only in `CLAUDE.md`.
+naming rule live in one place instead of only in `CLAUDE.md`.
 
 ## The name
 
@@ -19,7 +24,7 @@ no umlaut in a chat handle, and nothing for a font subset to drop. The reason is
 ## What he is
 
 An eccentric antivirus tycoon: hacker, cypherpunk, anti-state, showman, deeply paranoid about
-surveillance. Invented. No real name, likeness or biography, ever; the satire hits the pattern,
+surveillance. Invented. No real name or biography, ever; the satire hits the pattern,
 not a person. He arrives in week 6 with an old submarine that still runs.
 
 ## How he reaches the player before week 6

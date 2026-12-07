@@ -87,6 +87,11 @@ export const CONFIG = {
   shore: {
     /** Ground below this height above sea level counts as water, metres. */
     minLandHeightM: 0.1,
+    /**
+     * Rubble of a breakwater or groyne lower than this above sea level counts as water,
+     * metres: below it the figure would stand waist-deep in the drawn sea.
+     */
+    rubbleMinHeightM: 0.5,
     /** Walkable margin to the edge of the world, metres. */
     worldEdgeMarginM: 4,
   },
@@ -108,19 +113,19 @@ export const CONFIG = {
     clearanceM: 0.35,
     /** Rate at which the camera eases back out after an obstruction, 1/s. */
     easeOutRate: 4,
-    /** Scene roots without colliders the camera clips away instead of pulling in for. */
+    /** Scene roots without colliders that can shorten the camera orbit. */
     softOccluderRoots: ['vegetation', 'harbour', 'props', 'crowd', 'traffic'],
     /** Spread of the occlusion probe rays around the camera position, metres. */
     softProbeRadiusM: 0.6,
-    /** Seconds between two occlusion probes. */
+    /** Seconds before checking foliage again when the orbit barely moves. */
     softProbeIntervalS: 0.1,
     /** Meshes with more triangles are tested by their bounding box only. */
     softMaxTriangles: 20000,
     /** Occluders wider than this are ignored (merged batches, impostors), metres. */
     softMaxSizeM: 80,
-    /** Depth in front of the look-at point the near-plane clip never cuts into, metres. */
+    /** Minimum orbit distance when foliage crowds the player, metres. */
     softKeepM: 1.4,
-    /** Extra depth clipped beyond the point where an occluder starts, metres. */
+    /** Camera clearance before a soft occluder, metres. */
     softMarginM: 0.5,
   },
   render: {
@@ -172,21 +177,21 @@ export const CONFIG = {
     foundationM: 1.5,
   },
   markers: {
-    /** Height of the light pillar; it thins out towards the top, metres. */
-    pillarHeightM: 120,
+    /** Passive entrance marker, in metres. Active objectives supply their own beacon size. */
+    pillarHeightM: 3.5,
     /** Half width of the pillar's bright core up close, metres. */
-    pillarRadiusM: 1.6,
+    pillarRadiusM: 0.36,
     /** The pillar never gets thinner on screen than this; it gets fainter instead, pixels. */
-    pillarMinPx: 5,
+    pillarMinPx: 2,
     labelHeightM: 16,
     /** Pillar is gone while the camera is closer to its axis than this, metres. */
     pillarHideM: 18,
     /** Pillar is at full strength from this camera distance on, metres. */
     pillarShowM: 45,
     /** Pillar starts to fade out beyond this camera distance, metres. */
-    pillarFarM: 600,
+    pillarFarM: 72,
     /** Pillar is gone from this camera distance on, metres. */
-    pillarGoneM: 1500,
+    pillarGoneM: 420,
     /** Radius of the glowing ring on the ground that marks a location up close, metres. */
     ringRadiusM: 2.5,
     /** Width of that ring, metres. */

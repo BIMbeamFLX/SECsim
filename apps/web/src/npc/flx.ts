@@ -7,7 +7,6 @@ import { readStored, type StorageLike, safeStorage, writeStored } from '../colle
 import { createRng, type Rng } from '../util/random';
 import {
   FLX,
-  FLX_ABSENT,
   FLX_CHANNEL_VOICES,
   FLX_COHORT,
   type FlxMomentId,
@@ -131,7 +130,6 @@ export function createFlx(options: FlxOptions = {}): Flx {
   }
 
   function present(name: string, channel: FlxChannel, near: readonly string[]): boolean {
-    if ((FLX_ABSENT as readonly string[]).includes(name)) return false;
     if (channel !== 'world') return true;
     // LGTM is BrainOrb's agent: it speaks where BrainOrb is.
     if (name === 'LGTM') return near.includes('BrainOrb');

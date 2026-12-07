@@ -1,9 +1,11 @@
 /**
- * Soft occluders: foliage, hulls and props that have no physics collider. The camera does not
- * pull in for them; instead its near plane moves forward and clips them away.
+ * Soft occluders: foliage, hulls and props that have no physics collider. The orbit uses their first hit
+ * to keep the camera on the player side of the obstruction.
  */
 import {
-  type Box3,
+  BackSide,
+  Box3,
+  DoubleSide,
   InstancedMesh,
   Matrix4,
   Mesh,
@@ -24,27 +26,6 @@ export interface SoftProbeSettings {
   maxTriangles: number;
   /** Occluders with a larger bounding diameter are ignored (merged batches, impostors), metres. */
   maxSizeM: number;
-}
-
-/** Near-plane limits for clipping soft occluders. */
-export interface NearClipSettings {
-  /** Normal near plane, metres. */
-  nearM: number;
-  /** Space in front of the target the clip never cuts into, metres. */
-  keepM: number;
-  /** Extra depth clipped beyond the occluder's entry point, metres. */
-  marginM: number;
-}
-
-/**
- * Near plane for a camera at distance from its target, given the distance from the target at
- * which the nearest soft occluder starts (null: none). Clips the occluder, keeps the target.
- */
-export function nearPlaneFor(distance: number, hit: number | null, cfg: NearClipSettings): number {
-  if (hit === null) return cfg.nearM;
-  const wanted = distance - hit + cfg.marginM;
-  const limit = Math.max(cfg.nearM, distance - cfg.keepM);
-  return Math.min(Math.max(wanted, cfg.nearM), limit);
 }
 
 /** Whether a segment from origin along unit dir for length passes within reach of a point. */
@@ -69,18 +50,22 @@ export function segmentNear(
 export interface SoftOccluderProbe {
   /**
    * Distance from target towards camera at which the first soft occluder starts, or null.
-   * The rays fan out from target to camera and to four points radiusM around it.
+   * The rays fan out from target to camera and to a ring of points radiusM around it.
    */
   nearestHit(target: Vector3, camera: Vector3): number | null;
 }
 
-/** Ray directions from the target: to the camera and to four points around it. */
+/** Ray directions from the target to the eye and the surrounding clearance ring. */
 const FAN: readonly (readonly [number, number])[] = [
   [0, 0],
   [1, 0],
   [-1, 0],
   [0, 1],
   [0, -1],
+  [Math.SQRT1_2, Math.SQRT1_2],
+  [Math.SQRT1_2, -Math.SQRT1_2],
+  [-Math.SQRT1_2, Math.SQRT1_2],
+  [-Math.SQRT1_2, -Math.SQRT1_2],
 ];
 
 /** Smallest instance scale assumed; larger geometry is skipped without visiting instances. */
@@ -116,6 +101,39 @@ export function createSoftOccluderProbe(
   const hits: Intersection[] = [];
   let reach = 0;
   let best: number | null = null;
+
+  // A tree's overall bounds contain the empty space below its crown. Group whole
+  // triangles by their lowest vertex so long trunk faces remain covered end to end.
+  function buildBands(geometry: BufferGeometry) {
+    const bounds = geometry.boundingBox!;
+    const positions = geometry.getAttribute('position'), index = geometry.index;
+    const scale = 8 / (bounds.max.y - bounds.min.y || 1);
+    const centre = bounds.getCenter(new Vector3());
+    const bands = Array.from({ length: 32 }, () => ({ box: new Box3(), indices: [] as number[] }));
+    const a = new Vector3(), b = new Vector3(), c = new Vector3();
+    const count = index?.count ?? positions.count;
+    for (let i = 0; i + 2 < count; i += 3) {
+      const ia = index ? index.getX(i) : i;
+      const ib = index ? index.getX(i + 1) : i + 1;
+      const ic = index ? index.getX(i + 2) : i + 2;
+      a.fromBufferAttribute(positions, ia);
+      b.fromBufferAttribute(positions, ib);
+      c.fromBufferAttribute(positions, ic);
+      const lowest = Math.min(a.y, b.y, c.y);
+      const band = Math.max(0, Math.min(7, Math.floor((lowest - bounds.min.y) * scale)));
+      // Split the canopy horizontally as well. Faces crossing a quadrant boundary are
+      // still enclosed in full by their bucket's box.
+      const east = a.x + b.x + c.x >= 3 * centre.x;
+      const south = a.z + b.z + c.z >= 3 * centre.z;
+      const bucket = bands[4 * band + Number(east) + 2 * Number(south)];
+      bucket.box.expandByPoint(a).expandByPoint(b).expandByPoint(c);
+      bucket.indices.push(ia, ib, ic);
+    }
+    return bands.filter(band => band.indices.length).map(({ box, indices }) =>
+      ({ box, indices: new Uint32Array(indices) }));
+  }
+  const bandCache = new WeakMap<BufferGeometry, ReturnType<typeof buildBands>>();
+  const a = new Vector3(), b = new Vector3(), c = new Vector3();
 
   function aim(target: Vector3, camera: Vector3): boolean {
     origin.copy(target);
@@ -169,6 +187,34 @@ export function createSoftOccluderProbe(
     probe.geometry = mesh.geometry;
     probe.material = mesh.material;
     probe.matrixWorld.copy(matrix);
+    const geometry = mesh.geometry;
+    if (mesh instanceof InstancedMesh && triangles >= 1000 && mesh.userData.staticCameraBounds &&
+        !Array.isArray(mesh.material) && !geometry.morphAttributes.position &&
+        geometry.drawRange.start === 0 && geometry.drawRange.count >= triangles * 3) {
+      let bands = bandCache.get(geometry);
+      if (!bands) {
+        bands = buildBands(geometry);
+        bandCache.set(geometry, bands);
+      }
+      inverse.copy(matrix).invert();
+      const positions = geometry.getAttribute('position'), side = mesh.material.side;
+      for (const ray of rays) {
+        localRay.set(origin, ray.dir).applyMatrix4(inverse);
+        for (const { box, indices } of bands) {
+          if (!localRay.intersectsBox(box)) continue;
+          for (let i = 0; i < indices.length; i += 3) {
+            a.fromBufferAttribute(positions, indices[i]);
+            b.fromBufferAttribute(positions, indices[i + 1]);
+            c.fromBufferAttribute(positions, indices[i + 2]);
+            if (!localRay.intersectTriangle(side === BackSide ? c : a, b,
+              side === BackSide ? a : c, side !== DoubleSide, point)) continue;
+            const distance = point.applyMatrix4(matrix).distanceTo(origin);
+            if (distance <= ray.length) note(distance);
+          }
+        }
+      }
+      return;
+    }
     for (const ray of rays) {
       raycaster.set(origin, ray.dir);
       raycaster.far = ray.length;
@@ -206,7 +252,7 @@ export function createSoftOccluderProbe(
   }
 
   function visit(object: Object3D): void {
-    if (!(object instanceof Mesh)) return;
+    if (!(object instanceof Mesh) || !object.layers.isEnabled(0)) return;
     const triangles = prepare(object.geometry);
     if (object instanceof InstancedMesh) testInstances(object, triangles);
     else testPlacement(object, object.matrixWorld, triangles);
@@ -401,11 +447,12 @@ export function underRoof(volume: RoofVolume, x: number, z: number, reach: numbe
 
 /** Finds where a ray first enters a roof volume. */
 export interface RoofProbe {
-  /** Distance along the unit direction at which the ray enters a roof, or null. */
+  /** Distance along the unit direction to a roof, allowing for the camera's optional radius. */
   firstHit(
     origin: { x: number; y: number; z: number },
     dir: { x: number; y: number; z: number },
     length: number,
+    radius?: number,
   ): number | null;
   /** Horizontal distance from (x, z) to the nearest facade; exact up to FACADE_SEARCH_M. */
   facadeGap(x: number, z: number): number;
@@ -420,20 +467,28 @@ export function createRoofProbe(volumes: readonly RoofVolume[], cellM = 16, step
   const cells = new Map<number, RoofVolume[]>();
   const key = (cx: number, cz: number): number => (cx + 32768) * 65536 + (cz + 32768);
   // Cells get each building with a margin, so facadeGap sees walls just across a cell edge.
-  const m = FACADE_SEARCH_M;
   const cell = (value: number): number => Math.floor(value / cellM);
-  for (const volume of volumes) {
-    for (let cx = cell(volume.minX - m); cx <= cell(volume.maxX + m); cx++) {
-      for (let cz = cell(volume.minZ - m); cz <= cell(volume.maxZ + m); cz++) {
-        const list = cells.get(key(cx, cz));
-        if (list) list.push(volume);
-        else cells.set(key(cx, cz), [volume]);
+  let margin = FACADE_SEARCH_M;
+  function indexVolumes(): void {
+    cells.clear();
+    for (const volume of volumes) {
+      for (let cx = cell(volume.minX - margin); cx <= cell(volume.maxX + margin); cx++) {
+        for (let cz = cell(volume.minZ - margin); cz <= cell(volume.maxZ + margin); cz++) {
+          const list = cells.get(key(cx, cz));
+          if (list) list.push(volume);
+          else cells.set(key(cx, cz), [volume]);
+        }
       }
     }
   }
-  const reach = ROOF_LIMITS.overhangM;
+  indexVolumes();
   return {
-    firstHit(origin, dir, length): number | null {
+    firstHit(origin, dir, length, radius = 0): number | null {
+      if (radius > margin) {
+        margin = Math.ceil(radius);
+        indexVolumes();
+      }
+      const reach = ROOF_LIMITS.overhangM + radius;
       for (let s = 0; s <= length; s += stepM) {
         const x = origin.x + dir.x * s;
         const y = origin.y + dir.y * s;
@@ -441,8 +496,9 @@ export function createRoofProbe(volumes: readonly RoofVolume[], cellM = 16, step
         const list = cells.get(key(Math.floor(x / cellM), Math.floor(z / cellM)));
         if (!list) continue;
         for (const v of list) {
-          if (y < v.bottomY || y > v.topY) continue;
-          if (x < v.minX || x > v.maxX || z < v.minZ || z > v.maxZ) continue;
+          if (y < v.bottomY - radius || y > v.topY + radius) continue;
+          if (x < v.minX - radius || x > v.maxX + radius ||
+              z < v.minZ - radius || z > v.maxZ + radius) continue;
           if (underRoof(v, x, z, reach)) return s;
         }
       }

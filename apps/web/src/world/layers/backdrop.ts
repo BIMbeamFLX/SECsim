@@ -1,5 +1,5 @@
 import { Group } from 'three';
-import { ASSET_BASE } from '../../assets';
+import { APP_BASE, ASSET_BASE } from '../../assets';
 import type { Layer, WorldContext } from '../context';
 import { worldBaseUrl } from '../load';
 import {
@@ -125,7 +125,7 @@ export function createBackdropLayer(): Layer {
     name: 'backdrop',
     async init(ctx: WorldContext): Promise<void> {
       context = ctx;
-      realBase = worldBaseUrl(window.location.search, ctx.assetBaseUrl);
+      realBase = worldBaseUrl(window.location.search, ctx.assetBaseUrl, APP_BASE);
       root = new Group();
       root.name = 'backdrop';
       const wanted = preferredIsland(window.location.search);

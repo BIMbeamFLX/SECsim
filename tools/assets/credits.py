@@ -12,7 +12,7 @@ from typing import Any
 
 from tools.bake.bake import SOURCES
 
-from . import catalog, fetch, fonts, music, sketchfab
+from . import art2d, catalog, fetch, fonts, music, sketchfab
 
 log = logging.getLogger("assets.credits")
 
@@ -544,7 +544,8 @@ def icon_entries(icons: dict[str, Any]) -> list[dict[str, str]]:
                 f"around them: {', '.join(names)}.{notice}",
             }
         )
-    unknown = sorted({entry["lib"] for entry in drawn} - set(icons["libraries"]))
+    # Own icons ("own") are the project's own drawings under its licence: no library credit.
+    unknown = sorted({entry["lib"] for entry in drawn} - set(icons["libraries"]) - {"own"})
     if unknown:
         raise ValueError(f"icons name unknown libraries: {', '.join(unknown)}")
     return entries
@@ -623,14 +624,67 @@ def font_entries(faces: list[dict[str, Any]]) -> list[dict[str, str]]:
     ]
 
 
+ART_CHANGES = (
+    "{count} pictures, {origin}. PNG masters converted to WebP (alpha kept lossless) by "
+    "tools/assets/art2d.py and loaded from the asset base; the game sets every word itself. "
+    "Pictures: {titles}."
+)
+# What each batch of 2D art shows in the game (credits "used as").
+ART_USED_AS: dict[int, str] = {
+    1: "Backdrops, intro props, lock-in pictures, portraits, week crests and the SicherPhone frame",
+    2: "Lock-in walls, objects, bank props, print icons, stage and audience; SEAL! dice, props "
+    "and cabin views; the CATCH! cup; table tennis paddles; Mapsky's pitch slides; how-to "
+    "backgrounds and the levada terraces",
+    3: "Week 1 world signs and print, room papers and wax seals, intro print, phone map frame, "
+    "logbook header, day cards, taxi pictures, collectibles, the Builder's body, Mapsky's week 2 "
+    "slides, First Light stickers, airport signs and grey office textures",
+    4: "The intro zine, grey office signs and pizza, bedroom print, cabin print and tail mark, "
+    "airport cardboard, phone Demo Day plates, the barbecue invitation, week 2 and 3 room "
+    "papers and bank props, Bench Day props, the GrapheneOS phone, the long stamp and Zé's "
+    "portrait",
+}
+
+
+def art_entries(rows: list[dict[str, Any]]) -> list[dict[str, str]]:
+    """One credit per batch of 2D art (tools/assets/art2d.json), naming every picture."""
+    batches: dict[int, list[dict[str, Any]]] = {}
+    for row in rows:
+        batches.setdefault(int(row["batch"]), []).append(row)
+    out = []
+    for batch, items in sorted(batches.items()):
+        origins = sorted({str(item["origin"]) for item in items})
+        licenses = sorted({str(item["license"]) for item in items})
+        if len(licenses) != 1:
+            raise ValueError(f"2D art batch {batch} mixes licences: {', '.join(licenses)}")
+        if batch not in ART_USED_AS:
+            raise ValueError(f"2D art batch {batch} has no entry in ART_USED_AS")
+        out.append(
+            {
+                "kind": "art",
+                "title": f"2D art, batch {batch}",
+                "author": "ChatGPT, for SECsim",
+                "license": licenses[0][:1].upper() + licenses[0][1:],
+                "source": "",
+                "used_as": ART_USED_AS[batch],
+                "changes": ART_CHANGES.format(
+                    count=len(items),
+                    origin="; ".join(origins),
+                    titles="; ".join(str(item["title"]) for item in items),
+                ),
+            }
+        )
+    return out
+
+
 def build_credits(
     manifest: list[dict[str, Any]],
     records: list[dict[str, Any]],
     icons: dict[str, Any] | None = None,
     tracks: list[dict[str, Any]] | None = None,
     faces: list[dict[str, Any]] | None = None,
+    art: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Assemble the credits document: map data, music, attributed assets, fonts, CC0 assets."""
+    """Assemble the credits document: map data, music, attributed assets, fonts, 2D art, CC0."""
     data = [
         {
             "title": source["name"],
@@ -656,6 +710,7 @@ def build_credits(
             *icon_entries(icons if icons is not None else load_icon_manifest()),
             *font_entries(faces if faces is not None else fonts.load_fonts()),
             *BUNDLED,
+            *art_entries(art if art is not None else art2d.load_art()),
             *DRAWN_AFTER,
             *MANUAL_CC0,
             *cc0_entries(manifest),

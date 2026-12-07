@@ -616,7 +616,7 @@ function bitSolves(s: Draft, puzzle: Puzzle | 'brew', lines: Line[]): void {
     if (puzzle === 'boxes') return;
   }
   if (puzzle === 'key' && s.clip === 'd' && s.receipt?.against === 'captain' && s.receipt.green) {
-    // You checked D yourself: BitBlitBoi adds nothing but the push, the lamp stays yours.
+    // D is checked and clipped, by you or by him before: he only pushes; bitHelped keeps the lamp.
     if (s.stamp === 'you') {
       lines.push(HELP.key.bitPush);
       slot(s, lines);

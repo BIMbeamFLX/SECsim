@@ -4,7 +4,7 @@
  * clothes are MakeHuman CC0 assets, the clips (idle, walk, run, sit, talk) are retargeted from
  * the Quaternius Universal Animation Library (CC0); sources and changes in
  * `public/models/CREDITS.md`, build scripts in `tools/blender/char_*.py`. Every figure is
- * invented and resembles no real person; Pablo is a placeholder host without likeness.
+ * invented. Pablo wears a bespoke café apron in the bundled models/story/pablo.glb.
  */
 
 /** Folder of the cast files below the asset base. */
@@ -37,7 +37,8 @@ function member(
 
 /** Every figure of the cast by id. */
 export const CAST = {
-  pablo: member('cohort-flat', 'pablo', 1.78, 'cohort', 'host placeholder, no likeness'),
+  pablo: {id:'pablo',file:'models/story/pablo.glb',heightM:1.78,role:'cohort',
+    label:'invented cowork host in a café apron, no likeness'} satisfies CastMember,
   office_suit: member('workers-locals', 'office_suit', 1.8, 'office', 'grey suit, glasses'),
   office_shirt: member('workers-locals', 'office_shirt', 1.86, 'office', 'light blue shirt'),
   office_blouse: member('workers-locals', 'office_blouse', 1.62, 'office', 'striped blouse'),

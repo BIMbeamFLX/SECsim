@@ -594,6 +594,254 @@ the faces, tore the hair and let skin poke through the clothes: the tool keeps f
 glasses and hands, cuts skin a garment hides, sinks the scalp under the hair and simplifies skin,
 clothes and hair each on their own. Install with `tools.assets.own`.
 
+### Raster insets, sprites and the pitch recording (2026-11-30)
+
+Committed in `71543d7` and `764b708` (graphics stream). The commits record no source, tool or
+licence; those columns stay open until the author fills them. Not yet in Menu > Credits.
+
+| File below `apps/web/src/` | Shows | Source, tool, licence |
+| --- | --- | --- |
+| `cinematic/art/keyring.webp` | intro prop (SEAL! tray) | open |
+| `cinematic/art/window-speakers.webp` | unused, kept for a later shot: no shot has an approach `window` panel (s12 and s15 have none; s11c is real 3D) | open |
+| `lockin/sprites/{bitblitboi,brainorb,franchovy}.webp` | annex characters of the lock-in | open; roster figures (opt-in by registration) |
+| `talks/wepeace-pitch.ogg` | Mapsky's 30 s pitch, Opus mono 48 kHz | Piper TTS: `ru_RU-denis-medium` (Mapsky; dataset CC0 per its model card) and `en_GB-alan-medium` (Gigi; model card says "See URL", dataset `mimic3-voices` `apope_low`, licence not checked); script not in the repo |
+
+Replaced on 2026-11-30 by the batch-1 2D art below and removed from `src`: `sacred-stone.webp`
+(now `seal-stone-outside` and `seal-stone-face`), `ink-pad.webp` (`seal-ink-pad-purple`),
+`bank-brochure.webp`, `cabin-tray.webp` (and the trolley that reused it: `intro-trolley`),
+`office-clock.webp` and `hour-flower.webp`. In the lock-in, `lockin/sprites/shadrach.webp` (half
+length) gave way to the full-body `lockin-shadrach`; the grey gentleman, the title backplate, the
+result stamp (`ui-stamp`) and five of the six items replace code drawings. The real rule card
+keeps its code glyph: the delivered `lockin-items-card` is a grey bank card. The table tennis
+courtyard (`minigames/pingpong/courtyard.webp`, 1200 px) gave way to the 2560 px
+`minigames-pingpong-courtyard`; the unused `courtyard.svg` went with it. HUD pictures without a
+bundled predecessor: loading backdrop, phone bezel and wallpaper, week crests, logbook stamps,
+the Builder's default portrait, Dona Graça's swap portrait and the sats burst.
+
+### 2D art (`tools/assets/art2d.json`, 2026-11-30)
+
+ChatGPT draws the 2D art as PNG masters into the gitignored `assets-incoming/2d/<order-id>/`
+(orders in `ORDERS.md` there); Claude checks each delivery. Accepted files get one row each:
+published path below `assets/`, order and master file, target size, WebP quality, alpha, the
+sha256 of master and WebP, origin and licence (own art of the project). The command writes WebP
+into the gitignored `apps/web/public/assets/art2d/` (later the asset server). Alpha stays
+lossless, so alpha 255 inside stays 255; the colour is lossy (full screen 82, panels 85, the rest
+88). Masters are only read. Detail gate: a full-screen row (1920 px wide or more) is shrunk to
+half and enlarged back; an RMS difference below 1.5 means the master was resampled up from a
+small render, and the row is rejected unless it names a `detail_waiver`.
+
+```bash
+uv run python -m tools.assets.art2d                    # convert and verify every row
+uv run python -m tools.assets.art2d --check            # only verify the published files
+uv run python -m tools.assets.art2d --pin              # record the sums of a new or changed row
+```
+
+The client asks for a picture by its row id through `apps/web/src/art2d.ts` (`withArt2d`). The
+picture is swapped in only once it has loaded; otherwise the slot keeps its CSS or code drawing,
+never a broken image. Batch 1: 35 files, about 1.2 MB; the portraits ship at 160 px like the crew
+portraits, the rest at the ordered size. `b1-start-gate` and `b1-to-portrait` went back for a
+redo (`VERDICTS-b1.md`). On 2026-12-01 the three full-screen backdrops (`b1-loading`,
+`b1-lockin-title`, `b1-pp-backdrop`) went back as `-v2`: their real detail is about 600 px wide
+inside the 2560 px file (detail 0.54 to 0.58). They stay in the game with a `detail_waiver` until
+the native renders arrive. Menu > Credits lists each batch with all its pictures.
+Those renders came with batch 3 (see below); no row carries a waiver any more.
+
+Batch 2 (2026-12-01): 84 files, about 2.2 MB, in `art2d/lockin/` (walls, stage, audience,
+backs, objects, bank, icons), `art2d/seal/`, `art2d/catch/`, `art2d/minigames/`,
+`art2d/talks/w1/` and `art2d/howto/`. Eight files ship from their accepted `-v2` masters
+(`VERDICTS-b2.md`): the four walls, the audience, BitBlitBoi's back and both cups. Each row
+ships at about twice its shown size, never above the master: the lock-in objects and bank props
+at 0.6 of the master, the walls and the stage at 1600x900 (the lock-in viewBox, quality 78 and
+82), so a wall stays under 200 KB; the audience at 1600x367 (about 96 KB).
+
+In the lock-in (`apps/web/src/lockin/art.ts`, `pictures.ts`) the batch-2 pictures replace the
+code drawings: the four walls and the stage are backplates at the full viewBox; every hotspot
+object stands at its spot in `SPOTS`, over its hotspot box of `b2-guides` (wall things keep the
+box, furniture moves down onto the floor below y 700); the eight print icons fill the print
+symbols; the audience
+picture seats the cohort and the four flatmates sit in its front row as their backs, each over
+one painted person whole (`FRONT_ROW`; BrainOrb on the right aisle seat, so his glass head shows
+the wall). The crew backs fill the 21 seats, the flatmates in row two, only when the audience
+picture is missing. What the game writes (labels,
+digits, names, prints, lamps, LEDs, the screen) stays code on top, and each slot keeps its code
+drawing until its picture loads.
+
+SEAL! (`apps/web/src/cinematic/minigames/seal-view.ts`) shows the six die faces (only once all
+six have loaded), the passenger's hand (mirrored), the forger's pen, the gm napkin on the tray,
+on the route copies and in the result, the bank's napkin and the three cabins behind the route
+panels. The painted aisle shows the bank's trolley itself, so the batch-1 trolley loads only
+when the aisle fails; a grey cut of the aisle over the painted trolley keeps the bank grey.
+CATCH! at the flat door (`apps/web/src/flat/catch.ts`) shows Franchovy's espresso after a
+miss: the key splashing in for 0.6 s, then lying still in the calm cup until the inset closes
+(reduced motion: the calm cup at once). Table tennis
+(`apps/web/src/minigames/pingpong/view.ts`) draws the two painted paddles with their heads as
+wide as the code heads. Words, glyphs, marks, the roll, the flash ring and the table stay code.
+
+Mapsky's pitch (`apps/web/src/talks/art.ts`, `view.ts`) shows its ten painted slide pictures
+at the art column's width, 4:3; the W2 talk reuses the server and mesh pictures, and its other
+slides kept their SVG until batch 3. The words the SVGs drew (+1, TAM, SAM, €, ALL OF IT, the use of funds,
+0, 0) sit in HTML over the picture at measured points (`SLIDE_ART`). The seven how-to cards of
+batch 2 (`apps/web/src/ui/howto.ts`) put their still under the loop, behind a 42 % dark wash;
+mesh (from batch 3) and bench (from batch 4) do the same. The levada (`apps/web/src/minigames/levada.ts`) uses the
+terraces as the backplate in the Games tab and the W1 phone game; the water is code, one shape
+per basin floor (`BASINS`, in picture pixels), a third per measure.
+
+Batch 3 (2026-12-01, `VERDICTS-b3.md`): 84 files, about 1.85 MB, each at its ordered size
+(twice its shown size, never enlarged): `art2d/world/` (week 1 sign and print textures),
+`art2d/rooms/` (Gigi's notice, Rudi's note, the three wax blots, the Builder's body),
+`art2d/intro/fieldguide/` and the seat note and safety card in `art2d/intro/`, `art2d/ui/`
+(map frame, logbook header, day cards, taxi ride, bank seal, collectibles), `art2d/catch/`
+(the fob hand), `art2d/minigames/convince/` and `decline/`, `art2d/talks/w2/`,
+`art2d/mesh/stickers/`, `art2d/howto/firstlight`, `art2d/airport/` and `art2d/office/`. The
+`b3-ze` sheet and A-pose are reference only; the parrot (`b3-ic-parrot`) is an icon, not a
+picture. The five batch-1 redos replace their files: `b1-loading`, `b1-lockin-title`,
+`b1-pp-backdrop` and `b1-start-gate` (now `ui-start-gate`, published for the first time) are
+native 1664x936 renders and ship at that size, at quality 54 to 62 (about 245 KB each, the
+loading screen 281 KB); the trolley (`-v2`) is grey all over.
+
+Batch 4 (2026-12-01, `VERDICTS-b4.md`): 65 files, about 1.65 MB, each at its ordered size
+(twice its shown size, never enlarged): `art2d/zine/` (the orange cover and pages z0 to z6,
+native 1664x936 and 1536x1024 at quality 85 and 88, 502 KB for all eight, under the 1.5 MB
+zine budget), `art2d/office/` (zine prop, sign plates, pizza lid and top), `art2d/bedroom/`
+(posters, calendar, postcards, PACK! tags, the window), `art2d/cabin/` (seat-pocket tops, paper
+hat print, tail mark), `art2d/airport/cardboard/`, `art2d/missions/plates/` (the Demo Day plates
+for weeks 2 to 5; the bank has one picture per stage) and `art2d/missions/bbq-invite`,
+`art2d/rooms/` (reading lists, courier screens, press label), `art2d/world/` (bailout parcel and
+note, ATM slip), `art2d/bench/` (Bench Day scene and props, the three claim pills),
+`art2d/howto/bench`, `art2d/phone/graphene/` (frame and wallpaper), `art2d/ui/stamp-long` and
+`art2d/portraits/ze` (Zé's badge at 160 px, like Dona Graça's). Two rows are sized per slot: the
+bedroom window fills a 512x340 atlas cell, so it ships at 768x510 (75 KB); the pizza top keeps
+1024 px for the s05c close-up at quality 62 (90 KB).
+
+Batch 3 world wiring (A1, A2; `apps/web/src/world/painted.ts` paints a canvas plain at once and
+again with its picture's used area, then the code's words on top). The landmark sign atlas
+(`world/layers/landmarks/signs.ts`) gives every cell its decal's aspect: rooftop plate,
+gate fascia, the seamless talks banner tiled at its own scale, bar band, the poncha board
+(contained, A-frame wood at the sides) and the ping-pong poster (words in its top quarter); the
+rooftop plate now clears the hip roof's ridge. The ship's flag draws the sailcloth under the
+logo. The city story (`world/layers/props/cityArt.ts`, `cityStory.ts`) paints the Zarco
+inscription, the bank fascia (lit and tinted by the week's green, dusty from week 4), the jar
+label and the board headers; picture-only plates cover the ATM screen (FIAT LUX in its header
+band, idle or printing; dark from week 4), SicherBot's CRT (smile in week 2), the memorial's
+plaque and correction (the 3D strike bars stay), the cork faces and the pinned notices (row 0
+on the courtyard and pier boards, row 1 at the Lido). The taxi rank board, the scooter's rear
+plate and the door plaques draw their pictures under TAXI, 21M and the door name. Gigi's
+notices (`interiors/papers.ts`) hang as painted sheets with his cutout in the frame and the
+signer's print in the seal circle; the inspect cards move their words onto the paper; Rudi's
+note gets the orange or grey blot with the seal glyph once its seal is inspected. The purple
+blot waits for the week 2 barbecue invitation (batch 4). Each slot keeps its plain look until
+its picture has loaded, and when it fails.
+
+Batch 3 intro wiring (A3, B3, E1, E2 and the batch-1 redos). The start screen
+(`cinematic/engine/gate-art.ts`) lays `ui-start-gate` under its title and prompt, covered and
+under a dark wash; the black comic splash stays when it fails. The loading screen, the lock-in
+title and the courtyard take their redos at the same paths with no code change; the trolley is
+grey itself. The field guide (`cinematic/scenes/office/pages.ts`) shows the four objects in
+their square cells (VOICE moves onto the switch's painted plate) and the painted hands at their
+aspect around the code card. The safety card puts its pictogram panel in the left 34 % of its
+panel (same aspect); the seat note (inset and 3D note, `arrival/kiosk.ts`) is the painted paper
+under the handwriting. CATCH!'s result inset shows the dry or wet hand (both or neither), CONVINCE!
+lights T, A, X, I in the window of the roof sign shown at 96x32, DECLINE! repeats the seamless
+desk at the strip's height. The airport (`arrival/airport-art.ts`) paints each canvas at its
+picture's pixels and sets the words into the empty fields; the tour band is stretched to the
+bus as ordered, its camera pictogram not. The bank lightbox stays grey (its code look lost the
+orange bar). The grey office (`office/screens.ts` `OFFICE_ART`, `dressing.ts`, `build.ts`,
+`props.ts`) draws the posters and notes into the atlas, the banner (pale words on grey vinyl),
+the steel plaque and the hourglass poster, the whiteboard base under the chart, the five screen
+pictures under their words (monitor planes are 16:10 now) and the city behind the rain. Each
+slot keeps its code look until its picture loads, and when it fails.
+
+Batch 3 UI, cards, icons, talks and characters (B1, B2, C, D and the icon table). The phone map
+(`ui/phone-map.ts`) lies the chart-paper frame over the square canvas and clips the map under
+its edge line (4.6 %); the crew logbook (`quests/logbook-art.ts`) sets its title on the calm
+left third of the header strip (358x100). The day card and the wake card (`flat/sleep.ts`)
+open with the Sunday night and Monday light pictures (420x140 at most, 3:1). The taxi picker
+(`taxi/view.ts`) opens with Senhor Tó's taxi (320x180); CONVINCE! puts the nephew's sticker
+(32 px, tilted) beside the shortcut key; the swap receipt (`wallet/view.ts`) carries the grey
+bank seal (32 px) over its head; the radio and the node (`collectibles/shelf.ts`) show on the
+card (44 px) and the shelf chip (26 px). The W2 talk "X Marks the Money" (`talks/art.ts`)
+shows its ten pictures; AGLOE, the coordinate, 502, 0 and now sit in HTML over them. First
+Light (`mesh/hud.ts`) shows the result's sticker on the survey card (96 px) and the payoff
+stamp (128 px); its how-to card has the dusk still. The Builder's painted body
+(`interiors/cast.ts`) stands in the week 1 rooms at 1.73 m while the model loads, the bundled
+illustration only when the picture fails. Zé's cutout (`npc/cutouts/ze.webp`) is ready under
+the id `ze`, but no code places the barbecue chef yet (`barbecue/` is logic only), so he is not
+in the world.
+
+The icon slots take their glyph from `ui/iconSlots.ts`: the phone button, the goal chip verb
+(a `verb` on each week 1 objective, an icon spot before the goal line), the turn arrows, the
+mouse hints, the toast kinds (`newItem`, `taxiUnlocked`), the wallet strip (grey card, orange
+Bitcoin), the radio chip, the check marks of the avatar grid and the logbook, the menu rows,
+the how-to cards and their controls groups, the step without a key, the bench chip and the taxi
+tags. The parrot marks a cheated week (20 px, in copper, not orange) and leads the Cheats
+section; the emoji is gone. Canvas slots draw registry icons as small SVG images in their own
+colours (`ui/iconCanvas.ts`): the phone map's pin, crosshair and compass rose, the six First
+Light sign glyphs and the ship's wheel on the goal beacon plate; each keeps its code drawing
+until the image decodes.
+
+Batch 4 intro wiring (Z, I and the cabin and office icon picks). The zine pages
+(`cinematic/zine/pages.ts`) sit on one 3:2 sheet (`.zn-sheet`), letterboxed on paper at the gate
+and in the viewer alike, so the painted drawing box (x 154, y 133, 1229x860 of 1536x1024) meets
+the words' box and the z4 balloon tail meets the pumpkin at (473, 594); the painted page brings
+the staple and the z5 ostrich, the code keeps the grain, vignette, thumb, hint, sticker and door
+signs. The office cover (`office/pages.ts`, s09c) covers its panel under the code's grain; it
+stays orange, z0 stays the cream title page. The office print (`office/screens.ts`
+`OFFICE_PRINT_ART`) puts the coffee lines and the Lucide coffee cup on the kitchen plate, the
+floor line between the pillar plate's screws, VOICE on the grey switch plate (no brass now) and
+the bonus line in the lid's empty band; the pizza top crops its 2 % margin and paints at
+1024 px on the high tier (512 medium, 256 low). The printer zine and the cabin lap zine take
+`office-zine-prop` with the title in two lines and the ring. The bedroom atlas
+(`packing/atlas.ts` `BEDROOM_ART`) draws the chart, moon, calendar, postcards and window over
+their cells, then the PACK! words on the painted tags (the long tag cut 1 % at each end for the
+antenna cell). The cabin atlas (`cabin/atlas.ts`) shows the pocket tops with SAFETY and ISLAND
+in their bands and the EXIT, WC, belt and no-smoking glyphs (Phosphor duotone,
+`CABIN_SIGN_ICONS`); the paper hats wear the painted print under the code's toner grain; the fin
+(`assets/airliner.ts`) carries the painted tail mark on the code disc. Shot s22 letters the easel
+sign, the panel inset and the trailer labels on painted cardboard; the purple seal stays code.
+Each slot keeps its code look until its picture loads, and when it fails.
+
+Batch 4 missions, weeks, logbook and cast (D, W, L). The phone Demo Day plates
+(`missions/plateArt.ts`) swap the drawing of the lido, bank (one picture per `data-stage`), pool
+and harbour SVG plates for their pictures, which fill the plate's own 300 or 340 unit viewBox;
+the ball, its return path, the open-corner mark, the cue line, the buoy markers, the hose stream
+and the deck monitor (`data-overlay`) stay as SVG on top, so the games keep their handles. The
+week 2 invitation (`missions/invite.ts`) writes the title in two lines and the name tags between
+the grill doodle and the ring, and stamps the purple wax blot of batch 3 with the player's own
+seal glyph into the ring. Week 3: the phone ATM prints its line on the thermal slip; in the city
+(`world/layers/props/cityArt.ts`) the parcel wrap, the play note (EURO and 50 in its cartouche
+and rosette, the stack below in its grey-beige) and the ATM slip hanging from the slot carry
+their words in grey ink. The lock-in result stamps words over ten letters (GLORIOUS FAILURE) in
+`ui-stamp-long` at the height of the short frame, so only the length grows. Zé's badge is mapped
+to his barbecue lines (`barbecue/barbecue.ts` `BBQ_SPEAKER_ART`); no view shows the barbecue
+yet. The `b4-n-*` room papers are textured planes of `interiors/kit.ts` (`Builder.plane`): the
+two reading lists on the tube-post board (BrainOrb's left, Shadrach's right) at the size of
+their papers, the courier screens lit over the glass at the picture's aspect (2 cm onto the
+bezel, inside the case), and the press label face up on its paper. A room is built with the
+plain boxes at once and again once its pictures are in (`interiors/view.ts`, as the dawn
+notices); the squiggle bars and the screen's stand-in cards then give way.
+Each slot keeps its code look until its picture loads, and when it fails.
+
+Batch 4 Bench Day (B1; `apps/web/src/bench/art.ts`). The set is drawn at twice the 760x300
+scene, so each prop sits at half its pixels: the bench (window strip and table top) is the
+SVG's background, the boards carry the code's chip word and LED on their painted spots, the
+stub antenna stands on the painted socket, the hand reaches in from the left (mirrored for
+board R), smoke puffs replace the grey circles, and the poster and its sticky note take the
+claim and its fine print. Three slots differ: the laptop sits at 0.75, because at 0.5 its lid is
+too thin a strip for the terminal line; the crate's painted note is too small for its words, so
+the code note covers it; the router with the cat reuses `lockin-objects-cat` at 0.4 with the
+code's LEDs on its painted dots, and Racoodni sits on the sill as his cast cutout. Light words
+on the painted wood get a dark rim. The claim stickers' on state is a CSS `border-image`
+9-slice (36 px round ends, 16 px at the 32 px pill height); the white off state stays CSS. The
+bench how-to card takes `howto-bench` under its loop; the chip and card glyph is Lucide
+`circuit-board` (batch 3).
+
+Batch 4 GrapheneOS phone (B2; `apps/web/src/ui/menu.ts` `GRAPHENE_ART`). Once the replacement
+phone has arrived (week 4 Demo Day), the panel asks for its frame and wallpaper. The frame has
+the SicherPhone's geometry, so one 9-slice rule draws both bezels through `--phone-bezel`; its
+screen hole stays transparent over the panel. The wallpaper sits under the six app tiles behind
+a lighter veil than the SicherPhone's, as it is dark already. Narrow screens and the wide room
+visits keep the CSS case, and so does the phone while its pictures load or when they fail.
+
 ## Asset round 1 (2026-11-22)
 
 Six groups of built models in `apps/web/public/assets/models/<group>/<set>/` (git-ignored,
@@ -752,6 +1000,55 @@ No Meshy, no scans, no brands; passers-by are generic figures.
 | monte-mercado/skateboard | Skateboard | https://sketchfab.com/3d-models/skateboard-4bd311032f364db18dafffb866ddb9f3 | CC BY 4.0 | Ren (IrenaSantoso) (Sketchfab) |
 | monte-mercado/sledge | Monte basket sledge (carro de cesto) | `tools/blender/asset_monte_build.py` + https://ambientcg.com/view?id=Wicker008A | MIT (own build) + CC0 1.0 | SEC Simulator (own build); ambientCG |
 | monte-mercado/straw_hat | Straw boater of the sledge drivers | `tools/blender/asset_monte_build.py` | MIT (own build) | SEC Simulator (own build) |
+
+## Story figures from Meshy (2026-12-01)
+
+The nine story figures (Avó, Bowline, Graça, Mapsky, Maxi, Rudi, Senhor Tó, Sicher, Racoodni)
+replace the visual hulls built from the cast sheets (the retired `tools/assets/story_figures.py`;
+its nine GLBs left `apps/web/public/models/story/`, only `pablo.glb` stays) with Meshy models. ChatGPT drew A-pose
+concepts, Claude checked them, Felix approved the Meshy run (2026-12-01). Licence: own asset of
+the project owner (Meshy output on the paid plan); the Meshy terms were not re-read for this round.
+
+`tools/assets/story_meshy.py` builds them from the gitignored Meshy folder
+(`assets-incoming/meshy/story`), recipe and pins in `tools/assets/story_meshy.json`, the files
+pinned again in `own.json` (source `meshy`) and served from `assets/models/story/`:
+
+    uv run python -m tools.assets.story_meshy --src assets-incoming/meshy/story
+    uv run python -m tools.assets.story_meshy --check
+
+- Humans: the Meshy auto-rig (24 joints) with the clips `idle`, `walk`, `run` in one GLB, as the
+  roster. Walk and run are Meshy's, shifted to start at 0 s. Meshy gives no idle: the idle is a
+  4 s breathing loop (keys every 0.25 s) on a standing pose, the rig's rest pose with the arm
+  joints at the mean rotation of the walk cycle, so the arms hang instead of the A-pose. On it
+  the chest pitches 1.5°, the head turns 3° and the arms swing 2° on a sine (`IDLE_SWAY`).
+- Racoodni: static, scaled to 0.47 m from nose to tail tip (z), centred, feet on y = 0, facing +z.
+- Maxi: Meshy printed a swoosh-like brand mark on both sides of his sneakers; the concept has
+  plain ones. `plain_texture` in the manifest names the region (the side panels, in metres of the
+  rest pose); the build repaints those faces in the base colour map as their colour smoothed over
+  the 3D surface plus the fine grain, so the mark goes without a regeneration. Mapsky's sneakers
+  were checked the same way and carry only panel seams.
+- All: normals re-smoothed across Meshy's UV seams (crease 60°; the raw files shade faces as
+  facets), tangents dropped, texture 1024 px WebP (quality 95), simplify ratio 0.75 at error
+  0.0005, meshopt (glTF-Transform 4.5.1).
+
+| Figure | Size | Triangles | File | Clips | Meshy mesh task |
+| --- | --- | --- | --- | --- | --- |
+| `avo` | 1.51 m | 28,236 | 0.71 MB | idle, walk, run | `01a230b2-a018-73c0-9192-410710af7803` |
+| `bowline` | 1.68 m | 29,298 | 0.91 MB | idle, walk, run | `01a230b2-acf5-77bd-9e3c-8c2d2858281f` |
+| `graca` | 1.61 m | 27,988 | 0.69 MB | idle, walk, run | `01a230b2-b6ac-7051-abc7-5df7d31d6e52` |
+| `mapsky` | 1.79 m | 24,474 | 0.71 MB | idle, walk, run | `01a230b2-bff5-74b5-9532-bc9c2ff2e2b6` |
+| `maxi` | 1.74 m | 23,470 | 0.75 MB | idle, walk, run | `01a230b2-c9f8-7666-bb31-a3b16c0e0d04` |
+| `rudi` | 1.78 m | 26,468 | 0.83 MB | idle, walk, run | `01a230b2-d55a-757e-aa07-4eeaa05ddd0d` |
+| `senhor-to` | 1.7 m | 23,375 | 0.66 MB | idle, walk, run | `01a230b2-e04a-732a-9c74-0827066b9bab` |
+| `sicher` | 1.75 m | 23,039 | 0.59 MB | idle, walk, run | `01a230b2-e8e8-7533-aa3e-bc7b3ec97e92` |
+| `racoodni` | 0.47 m long | 30,989 | 1.19 MB | static | `01a230b2-f8ef-72a9-a63b-a31b0c4cd5c7` |
+
+In the game, `apps/web/src/npc/storyFigures.ts` loads them from the asset base
+(`STORY_DIR`, `assets/models/story/`): the humans at their body height through the roster loader,
+standing in idle (nothing walks them yet); Racoodni at the size of its file. Graça in the arrival
+(`cinematic/scenes/arrival.ts`) and Mapsky in the courtyard (`talks/mapsky.data.ts`, NPC system)
+read the same files. If a file is missing, the bundled illustration of the figure stands in
+(Graça is skipped), never an error.
 
 ## Source comparison (2026-11-20)
 

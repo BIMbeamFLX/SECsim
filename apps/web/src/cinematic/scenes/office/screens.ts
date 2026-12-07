@@ -9,12 +9,96 @@ import {
   RepeatWrapping,
   SRGBColorSpace,
 } from 'three';
+import { type Art2dKey, withArt2d } from '../../../art2d';
 import { createRng, fbm2 } from '../../../util/random';
 import { lineCredit, lineText, lineYields } from '../../script/text';
 import { CALENDAR_TIMES } from './layout';
 
 // Generic families only: no brand font is named (fonts README, INTRO.md section 6.5).
 const FONT = 'system-ui, sans-serif';
+
+/** A picture to paint under the words of a canvas, or null for the code drawing. */
+export type Picture = CanvasImageSource | null;
+
+/** The painted office pictures (ORDERS-b3.md E2), all grey: no orange in chapter 1. */
+export const OFFICE_ART = {
+  chrome: 'office-screens-chrome',
+  sheet: 'office-screens-sheet',
+  slides: 'office-screens-slides',
+  it: 'office-screens-it',
+  suspended: 'office-screens-suspended',
+  plaque: 'office-pillar-plaque',
+  poster: 'office-pillar-poster',
+  whiteboard: 'office-whiteboard',
+  city: 'office-city',
+  banked: 'office-posters-banked',
+  pillar: 'office-posters-pillar',
+  idle: 'office-posters-idle',
+  taped: 'office-notes-taped',
+  laminated: 'office-notes-laminated',
+  banner: 'office-banner',
+} as const satisfies Record<string, Art2dKey>;
+
+/**
+ * The batch-4 office print (ORDERS-b4.md I1): the zine on the printer (orange, the one colour
+ * of the act), the blank sign plates and the pizza box lid and top, all grey.
+ */
+export const OFFICE_PRINT_ART = {
+  zine: 'office-zine-prop',
+  kitchen: 'office-signs-kitchen',
+  pillar: 'office-signs-pillar',
+  switch: 'office-signs-switch',
+  lid: 'office-pizza-lid',
+  pizza: 'office-pizza-top',
+} as const satisfies Record<string, Art2dKey>;
+
+/**
+ * The calm field of the painted sign plates (fractions of the plate): the words stay inside the
+ * two screws, the glyph sits above them.
+ */
+export const PLATE_LAYOUT = {
+  wordsW: 0.78,
+  glyph: { y: 0.3, size: 0.3 },
+  wordsTop: 0.56,
+  wordsBottom: 0.86,
+} as const;
+
+/** Width over height of the office screens and their pictures (16:10). */
+export const SCREEN_ASPECT = 1.6;
+
+/**
+ * The screen pictures' layout (1024x640 px, as fractions): title bar, the chrome's scroll bar,
+ * the IT banner's frame, the slide's panel and the padlock of the suspended screen.
+ */
+export const SCREEN_LAYOUT = {
+  titleY: 55.5 / 640,
+  scrollX: 961 / 1024,
+  banner: { x: 80 / 1024, y: 117 / 640, w: 880 / 1024, h: 94 / 640 },
+  slide: { x: 231 / 1024, y: 117 / 640, w: 729 / 1024 },
+  padlockBottom: 384 / 640,
+} as const;
+
+/**
+ * Paint a texture's canvas again with its picture once that has loaded: `make` paints a fresh
+ * canvas with the picture, which replaces the code drawing. Nothing happens when it fails.
+ */
+export function swapInPicture(
+  key: Art2dKey,
+  texture: CanvasTexture,
+  make: (image: CanvasImageSource) => Paint,
+  then?: () => void,
+): void {
+  void withArt2d(key, (_url, image) => {
+    const canvas = texture.image as HTMLCanvasElement;
+    const g = canvas.getContext('2d');
+    if (!g) return;
+    const fresh = make(image);
+    g.clearRect(0, 0, canvas.width, canvas.height);
+    g.drawImage(fresh.canvas, 0, 0, canvas.width, canvas.height);
+    texture.needsUpdate = true;
+    then?.();
+  });
+}
 
 /** A 2D canvas with its context. */
 export interface Paint {
@@ -49,15 +133,23 @@ export function toTexture(
 }
 
 function text(g: CanvasRenderingContext2D, value: string, x: number, y: number, size: number,
-  colour: string, weight = 400, align: CanvasTextAlign = 'left'): void {
+  colour: string, weight = 400, align: CanvasTextAlign = 'left', maxWidth?: number): void {
   g.font = `${weight} ${size}px ${FONT}`;
   g.fillStyle = colour;
   g.textAlign = align;
   g.textBaseline = 'middle';
-  g.fillText(value, x, y);
+  if (maxWidth === undefined) g.fillText(value, x, y);
+  else g.fillText(value, x, y, maxWidth);
 }
 
-function windowChrome(g: CanvasRenderingContext2D, w: number, h: number, title: string): void {
+function windowChrome(g: CanvasRenderingContext2D, w: number, h: number, title: string,
+  image: Picture = null): void {
+  if (image) {
+    // The painted window: its title bar takes the title, its body stays empty for the content.
+    g.drawImage(image, 0, 0, w, h);
+    text(g, title, w * 0.055, h * SCREEN_LAYOUT.titleY, h * 0.042, '#26292c', 600);
+    return;
+  }
   g.fillStyle = '#e9ecef';
   g.fillRect(0, 0, w, h);
   g.fillStyle = '#5b6b7c';
@@ -107,17 +199,19 @@ const CARD_KEYS = [
 ] as const;
 
 /** Player monitor: the calendar of meetings about meetings. */
-export function calendarScreen(width = 640, height = 400): Paint {
+export function calendarScreen(width = 640, height = 400, image: Picture = null): Paint {
   const p = paint(width, height);
   const { g } = p;
-  windowChrome(g, width, height, lineText('office.screen.calendar.title'));
-  const x0 = width * 0.19;
-  const rowH = height * 0.1;
+  windowChrome(g, width, height, lineText('office.screen.calendar.title'), image);
+  // On the painted window the rows fill its body left of the scroll bar, above the lower one.
+  const x0 = width * (image ? 0.06 : 0.19);
+  const rowW = width * (image ? SCREEN_LAYOUT.scrollX - 0.08 : 0.78);
+  const rowH = height * (image ? 0.0875 : 0.1);
   const rows = CALENDAR_TIMES.map((time, i) => [time, lineText(CARD_KEYS[i])] as const);
   rows.forEach(([time, title], i) => {
     const y = height * 0.15 + i * rowH;
     g.fillStyle = i === 3 ? '#c9cfd6' : '#d9dee3';
-    g.fillRect(x0, y, width * 0.78, rowH * 0.84);
+    g.fillRect(x0, y, rowW, rowH * 0.84);
     g.fillStyle = '#6c7a89';
     g.fillRect(x0, y, width * 0.012, rowH * 0.84);
     text(g, time, x0 + width * 0.03, y + rowH * 0.42, rowH * 0.36, '#3b4652', 600);
@@ -127,10 +221,10 @@ export function calendarScreen(width = 640, height = 400): Paint {
 }
 
 /** Player monitor in s09: the auto reply. */
-export function autoReplyScreen(width = 640, height = 400): Paint {
+export function autoReplyScreen(width = 640, height = 400, image: Picture = null): Paint {
   const p = paint(width, height);
   const { g } = p;
-  windowChrome(g, width, height, lineText('office.screen.mail.title'));
+  windowChrome(g, width, height, lineText('office.screen.mail.title'), image);
   g.fillStyle = '#ffffff';
   g.fillRect(width * 0.24, height * 0.24, width * 0.66, height * 0.56);
   g.strokeStyle = '#8795a3';
@@ -149,13 +243,26 @@ export function workScreen(
   seed: string,
   width = 512,
   height = 320,
+  image: Picture = null,
 ): Paint {
   const p = paint(width, height);
   const { g } = p;
   const rng = createRng(seed);
   const deck = lineText('office.screen.deck.title');
   const title = kind === 'sheet' ? lineText('office.screen.sheet.title') : deck;
-  windowChrome(g, width, height, title);
+  windowChrome(g, width, height, title, image);
+  if (image) {
+    // The painted sheet carries its grid and grey bars; the painted slide its bar chart, with
+    // the deck's title and sub line set over the panel's empty top.
+    if (kind === 'slides') {
+      const { slide } = SCREEN_LAYOUT;
+      const cx = width * (slide.x + slide.w / 2);
+      text(g, deck, cx, height * (slide.y + 0.065), height * 0.06, '#22303c', 700, 'center');
+      text(g, lineText('office.screen.deck.sub'), cx, height * (slide.y + 0.13), height * 0.04,
+        '#5b6b7c', 400, 'center');
+    }
+    return p;
+  }
   const x0 = width * 0.18;
   if (kind === 'sheet') {
     const cols = 6;
@@ -234,13 +341,44 @@ export function sign(lines: readonly string[], width = 512, height = 256, plate 
   return p;
 }
 
+/**
+ * A printed sign on its painted grey plate (`b4-of-signs`): the words between the screws, and
+ * an optional glyph (the kitchen's coffee cup) above them. The plate fills the canvas, which has
+ * the picture's aspect.
+ */
+export function plateSign(lines: readonly string[], width: number, height: number,
+  image: CanvasImageSource, ink = '#2a2e33', glyph: CanvasImageSource | null = null): Paint {
+  const p = paint(width, height);
+  const { g } = p;
+  g.drawImage(image, 0, 0, width, height);
+  const L = PLATE_LAYOUT;
+  if (glyph) {
+    const size = height * L.glyph.size;
+    g.drawImage(glyph, (width - size) / 2, height * L.glyph.y - size / 2, size, size);
+  }
+  const top = glyph ? L.wordsTop : 0.5 - (L.wordsBottom - L.wordsTop);
+  const bottom = glyph ? L.wordsBottom : 0.5 + (L.wordsBottom - L.wordsTop);
+  const step = (height * (bottom - top)) / Math.max(lines.length, 1);
+  const size = Math.min(step * 0.62, height * 0.2);
+  lines.forEach((line, i) => {
+    const y = height * top + step * (i + 0.5);
+    text(g, line, width / 2, y, size, ink, i === 0 ? 700 : 500, 'center', width * L.wordsW);
+  });
+  return p;
+}
+
 /** Whiteboard with a growth chart; the arrow goes sideways. progress 0 to 1 draws it. */
-export function drawWhiteboard(p: Paint, progress: number): void {
+export function drawWhiteboard(p: Paint, progress: number, base: Picture = null): void {
   const { g, canvas } = p;
   const w = canvas.width;
   const h = canvas.height;
-  g.fillStyle = '#f7f8f8';
-  g.fillRect(0, 0, w, h);
+  // The painted board (ghost smudges, old grid, magnets) or plain white under the chart.
+  if (base) {
+    g.drawImage(base, 0, 0, w, h);
+  } else {
+    g.fillStyle = '#f7f8f8';
+    g.fillRect(0, 0, w, h);
+  }
   g.strokeStyle = '#2c3440';
   g.lineWidth = w * 0.008;
   g.lineCap = 'round';
@@ -374,9 +512,14 @@ export function fabric(size = 128): Paint {
  * Grey city across the street, seen from the fourth floor: office blocks with window grids
  * under low cloud. Wide plate (2:1) meant to repeat horizontally.
  */
-export function greyCity(width = 2048, height = 1024): Paint {
+export function greyCity(width = 2048, height = 1024, image: Picture = null): Paint {
   const p = paint(width, height);
   const { g } = p;
+  if (image) {
+    // The painted grey city: towers, rain haze and the street below, at the plate's 2 : 1.
+    g.drawImage(image, 0, 0, width, height);
+    return p;
+  }
   const rng = createRng('intro:office:city');
   const sky = g.createLinearGradient(0, 0, 0, height);
   sky.addColorStop(0, '#8d949b');
@@ -428,9 +571,21 @@ export function greyCity(width = 2048, height = 1024): Paint {
 }
 
 /** Player monitor in s07 and s08: the grey IT banner over a dimmed desktop. */
-export function itNoticeScreen(width = 640, height = 400): Paint {
+export function itNoticeScreen(width = 640, height = 400, image: Picture = null): Paint {
   const p = paint(width, height);
   const { g } = p;
+  if (image) {
+    // The painted warning banner frame takes the IT title; two grey rules stand for its text.
+    windowChrome(g, width, height, lineText('office.screen.calendar.title'), image);
+    const { banner } = SCREEN_LAYOUT;
+    text(g, lineText('office.screen.it.title'), width * (banner.x + banner.w / 2),
+      height * (banner.y + banner.h / 2), height * 0.07, '#1d2329', 700, 'center');
+    g.fillStyle = '#9aa0a6';
+    for (let i = 0; i < 2; i += 1) {
+      g.fillRect(width * 0.2, height * (0.42 + i * 0.07), width * (0.6 - i * 0.18), height * 0.03);
+    }
+    return p;
+  }
   windowChrome(g, width, height, lineText('office.screen.calendar.title'));
   g.fillStyle = 'rgba(40,44,48,0.55)';
   g.fillRect(0, height * 0.09, width, height * 0.91);
@@ -449,23 +604,40 @@ export function itNoticeScreen(width = 640, height = 400): Paint {
 }
 
 /** Monitor of the colleague with the scarf after the click: the account is suspended. */
-export function suspendedScreen(width = 512, height = 320): Paint {
+export function suspendedScreen(width = 512, height = 320, image: Picture = null): Paint {
   const p = paint(width, height);
   const { g } = p;
-  g.fillStyle = '#2b2f33';
-  g.fillRect(0, 0, width, height);
+  if (image) g.drawImage(image, 0, 0, width, height);
+  else {
+    g.fillStyle = '#2b2f33';
+    g.fillRect(0, 0, width, height);
+  }
+  // Under the painted padlock, or centred on the plain dark screen.
+  const top = image ? SCREEN_LAYOUT.padlockBottom + 0.1 : 0.42;
+  const step = image ? 0.13 : 0.2;
   const lines = signLines(lineText('office.s05b.monitor'));
   lines.forEach((line, i) => {
-    text(g, line, width / 2, height * (0.42 + i * 0.2), height * (i === 0 ? 0.1 : 0.075),
-      i === 0 ? '#f0f0ee' : '#b8bcc0', i === 0 ? 700 : 400, 'center');
+    const size = image ? (i === 0 ? 0.085 : 0.065) : i === 0 ? 0.1 : 0.075;
+    text(g, line, width / 2, height * (top + i * step), height * size,
+      i === 0 ? '#f0f0ee' : '#d0d3d6', i === 0 ? 700 : 400, 'center');
   });
   return p;
 }
 
 /** Brass plaque of the branch on the second pillar (s02). */
-export function plaque(width = 512, height = 160): Paint {
+export function plaque(width = 512, height = 160, image: Picture = null): Paint {
   const p = paint(width, height);
   const { g } = p;
+  if (image) {
+    // The painted brushed-steel plaque: the branch line engraved dark into its empty field.
+    g.drawImage(image, 0, 0, width, height);
+    const lines = signLines(lineText('office.s02.sign.plaque'));
+    lines.forEach((line, i) => {
+      const y = height * (0.5 + (i - (lines.length - 1) / 2) * 0.3);
+      text(g, line, width / 2, y, height * (i === 0 ? 0.2 : 0.17), '#26292c', 700, 'center');
+    });
+    return p;
+  }
   const metal = g.createLinearGradient(0, 0, 0, height);
   metal.addColorStop(0, '#c9b27a');
   metal.addColorStop(0.5, '#a88f55');
@@ -487,9 +659,15 @@ export function plaque(width = 512, height = 160): Paint {
  * Motivational poster of the bank: an hourglass over its slogan (Mr Fusi's shop sign from Momo
  * once quote slot Q3 is filled), with fine print: the slogan's footnote, or the quote's source.
  */
-export function poster(width = 384, height = 512): Paint {
+export function poster(width = 384, height = 512, image: Picture = null): Paint {
   const p = paint(width, height);
   const { g } = p;
+  if (image) {
+    // The painted hourglass fills the top half; the slogan (or the Momo quote) the plain lower.
+    g.drawImage(image, 0, 0, width, height);
+    posterWords(g, width, height, 0.6);
+    return p;
+  }
   g.fillStyle = '#1e2124';
   g.fillRect(0, 0, width, height);
   g.fillStyle = '#e8e6df';
@@ -516,21 +694,35 @@ export function poster(width = 384, height = 512): Paint {
   g.lineTo(cx, bottom - height * 0.09);
   g.closePath();
   g.fill();
+  posterWords(g, width, height, 0.62);
+  return p;
+}
+
+/** The pillar poster's slogan (or quote) from `top` down and its fine print at the foot. */
+function posterWords(g: CanvasRenderingContext2D, width: number, height: number,
+  top: number): void {
+  const cx = width / 2;
   const lines = wrapSign(lineText('office.s02.poster'), 13);
   lines.forEach((line, i) => {
-    text(g, line, cx, height * (0.62 + i * 0.08), height * 0.06, '#1e2124', 800, 'center');
+    text(g, line, cx, height * (top + i * 0.08), height * 0.06, '#1e2124', 800, 'center');
   });
   const fine =
     lineCredit('office.s02.poster') ??
     (lineYields('office.s02.poster.fine') ? '' : lineText('office.s02.poster.fine'));
   if (fine) text(g, fine, cx, height * 0.88, height * 0.028, '#4a4844', 400, 'center');
-  return p;
 }
 
 /** Small engraved plate under the wall switch: "VOICE". */
-export function switchLabel(width = 256, height = 96): Paint {
+export function switchLabel(width = 256, height = 96, image: Picture = null): Paint {
   const p = paint(width, height);
   const { g } = p;
+  if (image) {
+    // The painted brushed grey plate: the word engraved dark inside its border.
+    g.drawImage(image, 0, 0, width, height);
+    text(g, lineText('office.s05b.switch'), width / 2, height / 2, height * 0.46, '#2b2d30', 800,
+      'center', width * 0.78);
+    return p;
+  }
   g.fillStyle = '#b39a5e';
   g.fillRect(0, 0, width, height);
   g.strokeStyle = '#5a4a28';
@@ -542,9 +734,16 @@ export function switchLabel(width = 256, height = 96): Paint {
 }
 
 /** Lid of the pizza box with the label of the bonus. */
-export function pizzaBox(width = 512, height = 512): Paint {
+export function pizzaBox(width = 512, height = 512, image: Picture = null): Paint {
   const p = paint(width, height);
   const { g } = p;
+  if (image) {
+    // The painted grey lid: its empty label band in the top tenth takes the bonus line.
+    g.drawImage(image, 0, 0, width, height);
+    text(g, lineText('office.s05c.box'), width / 2, height * 0.1, height * 0.06, '#2f3033', 800,
+      'center', width * 0.84);
+    return p;
+  }
   g.fillStyle = '#b9ab92';
   g.fillRect(0, 0, width, height);
   g.strokeStyle = '#7d705a';
@@ -555,10 +754,22 @@ export function pizzaBox(width = 512, height = 512): Paint {
   return p;
 }
 
+/** The calm margin of the painted pizza top on each side (ORDERS-b4.md: 2 %). */
+export const PIZZA_MARGIN = 0.02;
+
 /** Pizza top: dough rim, sauce, cheese and a few toppings (grey in act 1 anyway). */
-export function pizzaTop(size = 512): Paint {
+export function pizzaTop(size = 512, image: Picture = null): Paint {
   const p = paint(size, size);
   const { g } = p;
+  if (image) {
+    // The painted pizza fills its square but for a 2 % margin: crop that margin evenly, so the
+    // disc's rim (UV radius 0.5) meets the dough and not the grey corners.
+    const { width, height } = image as { width: number; height: number };
+    const m = PIZZA_MARGIN;
+    g.drawImage(image, width * m, height * m, width * (1 - 2 * m), height * (1 - 2 * m), 0, 0,
+      size, size);
+    return p;
+  }
   const c = size / 2;
   const rng = createRng('intro:office:pizza');
   g.fillStyle = '#c9a46a';
@@ -590,13 +801,20 @@ export function pizzaTop(size = 512): Paint {
 }
 
 /** Orange zine cover with its title, for the zine that comes out of the printer. */
-export function zineCover(width = 256, height = 360): Paint {
+export function zineCover(width = 256, height = 360, image: Picture = null): Paint {
   const p = paint(width, height);
   const { g } = p;
-  g.fillStyle = '#f7931a';
-  g.fillRect(0, 0, width, height);
-  signLines(lineText('zine.z0.title')).forEach((line, i) => {
-    text(g, line, width / 2, height * (0.18 + i * 0.1), height * 0.07, '#1a1a1a', 800, 'center');
+  if (image) {
+    // The painted cover (paper, staple, a slight curl) under the title and the ring.
+    g.drawImage(image, 0, 0, width, height);
+  } else {
+    g.fillStyle = '#f7931a';
+    g.fillRect(0, 0, width, height);
+  }
+  // Two lines, as on the gate's title page, inside the cover's side margins.
+  wrapSign(lineText('zine.z0.title'), 12).forEach((line, i) => {
+    text(g, line, width / 2, height * (0.18 + i * 0.1), height * 0.07, '#1a1a1a', 800, 'center',
+      width * 0.84);
   });
   g.lineWidth = width * 0.03;
   g.strokeStyle = '#1a1a1a';

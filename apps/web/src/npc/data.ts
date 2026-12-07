@@ -29,12 +29,34 @@ export const NPC = {
 } as const;
 
 /**
- * All NPCs of the world. Gigi's lines are fiction, not quotes, and need his release. Pablo is a
- * placeholder host without likeness (opt-in open). BrainOrb, Franchovy, BitBlitBoi and Shadrach
+ * All NPCs of the world. Gigi's lines are fiction, not quotes, and need his release. Pablo is an
+ * invented host without likeness (opt-in open). BrainOrb, Franchovy, BitBlitBoi and Shadrach
  * are Street of SEC roster characters (opt-in by registration); their lines are fiction in their
  * canon voice.
  */
 export const NPCS: readonly NpcDef[] = [
+  {
+    id: 'jin',
+    name: 'Jin',
+    model: `${ROSTER_DIR}jin.glb`,
+    heightM: 1.76,
+    placeNr: 2,
+    offsetX: -5.1,
+    offsetZ: 1.6,
+    facing: 0.9,
+    lines: ['One fan. Write that down. That is the whole risk register.'],
+  },
+  {
+    id: 'secrab',
+    name: 'SECrab',
+    model: `${ROSTER_DIR}secrab.glb`,
+    heightM: 0.48,
+    placeNr: 2,
+    offsetX: -4.8,
+    offsetZ: 3.5,
+    facing: 1.2,
+    lines: ['Not related to OpenClaw. Please stop asking.'],
+  },
   {
     id: 'gigi',
     name: 'Gigi',

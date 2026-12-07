@@ -56,7 +56,8 @@ sharpening and grade pass without bloom and occlusion; `?post=0` renders directl
 warm-up, `render/anisotropy.ts` raises every mipmapped texture in the scene to the tier's
 anisotropy (capped by the GPU), model textures and backdrop maps included.
 Before the first frame, and after `setQuality`, `render/warmup.ts` links all shader programs
-and uploads the textures while the loading screen shows progress (`ui/progress.ts`). Programs
+and uploads the textures while the loading screen shows progress (`ui/progress.ts`; over the bay
+at dusk, `ui-loading` below the asset base, once it has loaded, plain navy until then). Programs
 start linking in the background (KHR_parallel_shader_compile) right after each layer is built,
 with dark stand-ins for the lights later layers add: street lamps (props) and the landmark
 light (`compileScene`). Ground,
@@ -78,9 +79,10 @@ menu calls it when it opens. Figures
 and scooters hide beyond `AVATAR.cullDistanceM` / `SCOOTER.cullDistanceM`
 (`render/distanceCull.ts`).
 From a shadow distance scale of 4 (overview shots) the shadow map is static: it is redrawn only
-when the camera or the light moved. On low the cascades are redrawn every second frame
-(`ShadowTier.interval`); the old map and its matrices stay in use in between, so shadows hold
-still and only a moving figure casts one that is a frame late.
+when the camera or the light moves. At street level Low refreshes its cascades every second
+frame, Medium every frame, and High at 45 Hz during smooth motion. A teleport, a sharp camera
+turn, a sudden lens change or a switch of key light triggers an immediate High refresh. Between
+updates the renderer uses the previous depth atlas and its matching cascade matrices.
 
 ### Automatic quality (`render/autoQuality.ts`, `render/gpu.ts`)
 
@@ -315,6 +317,9 @@ not flip levels. Every switch has a hysteresis band.
 - sea and harbour: `layers/sea/waves.ts` (`waveHeightAt`, `wavesGlsl`) is for everything that
   floats. Piers are planned in `world/mesh/piers.ts`; the same solids are rendered, collide
   (`physics.pierColliders`) and are walkable over water (`createPierIndex` in the controller).
+  A rubble mound is sea where it lies under the water (below `CONFIG.shore.minLandHeightM`):
+  the shore lock stops a figure and a scooter at its waterline, not at its outline out in the
+  sea.
   Quays (`world/mesh/quay.ts`): a vertical face on the waterline and a flat cap over the
   terrain slope behind it, 2.2 m next to marinas (equal to `quay_top_m` in
   `tools/bake/harbour.py`) and 1.25 m along the town; where the cap would end above lower land,
@@ -428,8 +433,16 @@ reads every model, texture, sky and world file relative to one asset base: `ASSE
 `VITE_ASSET_BASE` at build time (an absolute URL such as `https://cdn.example.org/secsim/`, or a
 path), else the app base (`import.meta.env.BASE_URL`), so a local checkout serves everything
 from `public/` as before. `main.ts` passes it as `assetBaseUrl` to the intro and the game; the
-world loader and the collage prefetch use it too. Code-shipped files (`credits.json`, fonts) stay
-with the app (`appBaseUrl`).
+world loader and the collage prefetch use it too, and so do the UI fonts (`assets/fonts/`,
+`src/fonts.ts`). Code-shipped files stay with the app (`appBaseUrl`, `APP_BASE`): `credits.json`,
+the favicon, `licenses/` and the `?world=fixture` data in `world-fixture/`. Every `models/` file
+loads from the asset base, never from the app base (`tests/asset-bases.test.ts`).
+
+In the browser both bases are resolved once against `document.baseURI`, so every URL built from
+them is absolute. A relative base (`./` or a path) inside a CSS custom property
+(`--art: url(...)`, see `cssUrl` in `src/art2d.ts`) would otherwise resolve against the
+stylesheet in `_app/` and ask for `_app/assets/art2d/...` (404 in a build served from a
+sub-path).
 
 ```bash
 VITE_ASSET_BASE=https://cdn.example.org/secsim/ corepack pnpm build
@@ -437,8 +450,12 @@ VITE_ASSET_BASE=https://cdn.example.org/secsim/ corepack pnpm build
 
 Below the asset base: `assets/` (pipeline output: textures, sky, built models, the cast in
 `assets/models/cast/`, the roster figures and the player figure in `assets/models/roster/`),
-`models/` (the files still in git: Gigi, scooter, intro chair) and `world/`, `world-airport/`,
-`world-collage/`. The server must mirror that layout and send CORS headers
+`models/` (15 files still in git, 12.9 MB: `gigi.glb`, the documented fallback; `scooter.glb`;
+`story/pablo.glb`; and in `world/` the rivers, Santa Luzia, the Zona Velha coast, the forts, the
+carrack and the liner, `basalt-masonry.jpg` and `waterfront-reflections.webp`) and `world/`,
+`world-airport/`, `world-collage/`. Asset audit 2026-12-02 step P5 moves the `models/` files,
+all but `gigi.glb`, into `tools/assets/own.json`. Hashed app chunks are written to `_app/`
+(`build.assetsDir`), apart from the hosted `assets/` tree. The server must mirror that layout and send CORS headers
 (`Access-Control-Allow-Origin`) when it is another origin than the app. The repo keeps only
 manifests and build scripts: `tools/assets/manifest.json` (downloads), `tools/assets/own.json`
 (own builds and roster files, see `docs/ASSETS.md`).
@@ -536,6 +553,13 @@ Shader helpers: `render/noise.glsl.ts` (hash, noise, fbm, triplanar), `render/sh
   `scooter.teleportTo(x, z, heading?)`, `scooter.drive(input | null)`: drive the scooter from a
   script; `scooter.trailer()`, `scooter.toggleTrailer()`: trailer pose, hitch and unhitch.
 - `story.state()`, `story.complete(id)`: objectives, e.g. `complete('play-match')`.
+  `story.ride()` starts the Sunday ride; over a save that is past the ride it starts nothing:
+  use a fresh profile or `quests.newGame()` (it reloads) first.
+- `quests.state()` (finished, heard, cheated, cursor, week, weeksDone, seen), `finishQuest()`,
+  `jumpToWeek(n)` (cheats; the director follows at the next sync), `newGame()`: the quest log.
+  After `newGame()` the game starts on Sunday: with the intro on a plain address, at the flat
+  door (goal: the fob) where the intro is suppressed (`?intro=0`, any dev parameter). A fresh
+  profile on such an address starts on Monday at the cowork instead.
 - `pingpong.state()`, `open()`, `start(difficulty?)`, `autoplay(on?)`, `finish(winner)`,
   `close()`: table tennis at the cowork.
 - `lockin.state()`, `open()`, `close()`, `examine(id)`, `use(item, id)`, `combine(a, b)`,
@@ -599,7 +623,8 @@ and toast and the warnings use the same tokens.
   and hashes in the manifest) writes `ui/icons.data.ts`, `public/favicon.svg` and
   `public/licenses/icons.txt`. The packages are not dependencies: no icon font, no CDN, about
   8 kB in the bundle. The comic drawings of the lock-in (`lockin/art.ts`, item glyphs in
-  `lockin/view.ts`) are scene art and stay their own.
+  `lockin/view.ts`) are scene art and stay their own; its four annex characters are raster
+  sprites (`lockin/sprites/*.webp`, imported by `art.ts`).
 - **How-to cards** (`ui/howto.ts`, texts in `ui/howto.data.ts`, state in `ui/howto-state.ts`,
   pictures in `ui/howto-diagrams.ts`; Felix, 2026-11-26: "We must explain all games first."):
   before the first play of each game one card: goal sentence, three numbered steps with key
@@ -743,9 +768,19 @@ minigames sit in their places; the handover is a cut inside the same look.
   box on the crate.
 - The zine (`zine/`): seven pages drawn as ink SVG with every word live from `lines.ts`, set in
   the drawing's own coordinates (`pages.ts`), and a viewer for later (`viewer.ts`, opened by
-  `__secsim.intro.zine()`). Drawn insets of the comic (`art/insets.ts`): the ship in the
-  magnifier, the brochure and the safety card, the socks, the sign and the
-  seal stone, the phone, the doors that tear the page.
+  `__secsim.intro.zine()`). Insets (`art/insets.ts`): the ship in the magnifier, the brochure
+  and the safety card, the socks, the sign and the seal stone, the phone, the doors that tear
+  the page. Several are raster paintings now (`art/*.webp`: brochure, cabin tray, key ring, ink
+  pad, office clock, hour flower, window speakers, carrack bow); the seal stone
+  (`art/stone.ts`) draws the URL and the stamp face over a photographed stone, and the office
+  pictures are greyed so orange stays the only colour there. Real-3D shots after the office
+  carry no painted inset where the 3D frame already shows the scene (s11c).
+- Grey extras (`extras.ts`, values in `extras.data.ts`; CLAUDE.md "Review answers", Felix
+  2026-11-29): after the office every human figure that does not speak in its scene is drawn
+  in one of three matte greys. `SPEAKER_FIGURES` maps each speaker of `script/lines.ts` to its
+  cast figure; a figure keeps its colour only in scenes where its speaker has a line
+  (`keepsColour`), and `KEEP_COLOUR` lists figures that keep it without a line (Dona Graça at
+  her kiosk). Cut-out cards such as lashes go with the grey (`cutToAtlas`).
 - Sound: one-shots per shot (`sfx`) and beds per set (`ambience`), procedural in
   `engine/audio.ts`, played into the theme's context. The score is the game's theme
   (`score.ts` cues, `engine/score.ts` logic, `docs/INTRO.md` 6.8); only without a playable
@@ -789,9 +824,13 @@ kept in `localStorage` `secsim.story.v1`. The chain (docs/FIRST-HOUR.md): ride t
 move-in (the scooter stays parked), go to the cowork (P: taxi), "Beat Pablo once", Mapsky's
 pitch, the lock-in, free time. Free time has no next and no target, so the chip is never
 empty; an old `done` resumes there, and every objective after the ride resumes. Another
-system ends an objective with `game.story.complete(id)`: a won welcome match ends
-`play-match`; `syncStory` in game.ts (a flow hook) ends `play-match`, `hear-pitch` and
-`lock-in` from the shelf and the talk save, also after a reload. Space skips the rest of a
+system ends an objective with `game.story.complete(id)`: CATCH! ends `catch-key`, and the
+quest log's sync (see Quests) ends `play-match`, `hear-pitch` and `lock-in` from the shelf
+and the talk save, also after a reload. `jump(id)` starts a later objective from outside (the
+quest log is ahead); it refuses unknown ids, before the start, in a beat and backwards. While
+an outing runs the frame is `muted`: the leash line, its camera turn and "back on track"
+stay silent and the beacon and route line hide, but reach and beats go on (an outing at the
+cowork must not block the story there). Space skips the rest of a
 beat (`skipBeat`: actions run, lines are dropped). Guardrails (`GUARD`, `stepGuard`): a
 companion line once the goal is 250 m further than at the start of the objective, the camera
 turns to the goal after 2 s without look input, and beyond 600 m or a scooter stuck 6 s
@@ -805,6 +844,83 @@ backed off until both fit (`SHOT.pair*`). A look comes before a figure's first l
 until its last line is over; `tests/story-camera.test.ts` checks that every speaking figure,
 and the player beside Gigi or Pablo, is in frame. While a beat plays the prompt line shows no
 talk hint (`story.talkHint`) and the talk key does nothing (`canTalk` of the NPC system).
+
+## Quests (`src/quests`)
+
+One progression over the story steps and the six weeks (CLAUDE.md, "Review answers",
+2026-11-29; design: docs/WEEK-PLAN.md, "Quest log model"). `quests.data.ts` lists every quest
+in cursor order: week 1 is the objective chain cut into quests plus its Demo Day (the show of
+the lock-in); weeks 2 to 6 have one quest each, the Demo Day, ended by the week's phone game.
+`log.ts` is the pure log: lists that only grow (`finished`, `heard`, `cheated`, and
+`shortcut` for a step a quest's shortcut did, stored once it has an entry); the current goal
+(the cursor), the week and the weeks done are derived, never stored, and worked out once per
+state object. `store.ts` keeps it under `secsim.quests.v1` with four rules against save loss
+(merge before write, one instance, the old weekly counter mirrored upwards and read back at
+load when an older build counted further, never overwrite what cannot be read);
+`migrate.ts` turns an old save (story id plus weekly counter) into a log once and removes
+nothing. `saves.data.ts` is the registry of every `secsim.*` key, split into progress and
+settings; a test fails when a key is used but not listed.
+
+The director stays the engine of the active step; `index.ts` keeps both in step on the
+0.5 s beat of `syncStory` (`decide` is the pure part): a signal ends the director's active
+objective (collectible owned, talk seen or skipped), the log takes a step once the director
+runs a later objective (never in a beat, so a reload inside a beat replays the step as
+before; the director calls back when an objective starts, `onStart`, so the log takes the
+step in the same tick as the story's own save), the show of the lock-in ends the Demo Day of
+week 1, and a log that is ahead (a cheat, a migrated click-through save) jumps the director
+forward; the jump sets what the skipped steps would have set (flatmates, trailer, day). A
+step the director never ran in this session, a skipped pitch and a match LGTM won are logged
+"heard"; only the last one records the shortcut, so only it shows the LGTM line. The director
+resumes from the later of the log's step and its own `secsim.story.v1`
+(`StoryOptions.resume`, `laterStored`), and the intro's ride starts nothing over a save that
+is past it. `missions/progress.ts` is a getter over the log: `done` is the number of
+finished Demo Days, so `chapter()`, the talk gate, the door filter and the replacement
+phone read the same progress as the story. A phone game ends a week only if that week's
+Demo Day is the current step; the levada game ends none.
+
+The phone's Logbook app (tab id `missions`, `missions/page.ts`) is the crew logbook:
+`logbook.ts` is the pure model (the open main quests of this week, now or later, the current
+one with its step or, on a Demo Day, how to get there; the six weeks, the week 6 title
+reading "???" until five weeks are done; one stamped line per finished quest in the order
+they ended, "Got it" or "Heard", with the parrot on the Demo Day of a cheated week and the
+week's lesson only where it was played), `logbook-view.ts` draws it in that order and
+`logbook.data.ts` holds its texts. A quest is in one list only, and no row is a button.
+Opened during a beat, the page draws the step that beat ends as done (`quests.shown()`
+through `missionProgress.log`); the stored log takes it when the beat has ended. A week ends
+in the world: E at the venue of the current Demo Day (`quests.venueWeek()`) opens that
+week's phone game in the app, and after the story chain the taxi takes the venue point
+itself as its goal (`quests.taxiGoal()`), so a venue off the road is a ride too. Week 1 ends
+at the annex wall with the show. Closing the phone always returns the app to the logbook. In
+a world without the venue's place the current row says so.
+
+The goal chip shows one goal (`goalChip`, pure, behind `quests.chip`): the way to the street
+after a refused taxi call first; the story's routed objective while the story chain runs;
+after the chain the current Demo Day as "W2 · The Lido ban" with the straight distance to
+its place (the lock-in point in week 1), or the line alone where the world has no such
+place; with all six weeks done the story's free-time line. During an outing (muted) the
+chip keeps its text and loses distance and needle. The antenna game's guided run still
+comes before all of it. The Bay channel box under the chip names no second goal: no next
+step while the antenna game is held, and while a quest is current only the hints of a move
+in play (`MeshPorts.next`, `chipNextText`).
+
+"New game" (bottom of the phone's Settings, `cheats-view.ts`) asks once, appends every
+progress value to `secsim.backup.v1` (the newest three backups are kept; only an empty
+storage or a lone empty log has nothing to move), removes the progress keys, writes an empty
+log with a raised start-over number `n` and reloads; settings stay. From the call until the
+reload the log is shut, so the game that still runs cannot write its story back. Another tab
+on the same save sees the higher `n` (storage event, or at its next write), takes the stored
+log, stops writing and reloads instead of merging its old game in. If the backup cannot be
+written nothing changes. There is no restore button.
+
+The Cheats section below it (a closed `<details>`; `cheats.ts` is the pure model,
+`cheats-view.ts` the view) is where the phone's click-through went (CLAUDE.md, "Review
+answers", 2026-11-29): finish the current quest or jump to a week (the open steps are logged
+"heard", a Demo Day ended this way marks its week with the parrot), play any phone game (it
+ends a Demo Day only if that is the current step, as cheated), open the rooms or the scenes
+of a week, start an outing or the card table. The menu hosts them (`CheatsHost`): it shows
+the Logbook app and runs the game or the visit there. Every week 6 item is locked and reads
+"W6 · ???" until five weeks are done; "Jump to week" W6 is the only way in and names no
+title. The map on the phone has no name ("Map"); "wepeace" is only the app of Mapsky's pitch.
 
 ## Navigation (`src/navigation`)
 
@@ -880,13 +996,30 @@ and Gigi in the trailer calls the turns.
   the same queue (`rideVoice`); they wait while a turn is within 160 m or the trailer is
   unhitched. Debug: `__secsim.nav.state()`, `nav.path(step)`,
   `nav.routeLine(on?)`, `nav.rides(n)`.
+### Week gates (`quests/gates.data.ts`, `quests/gates.ts`)
+
+`GATE_WEEK` names the first quest-log week of each side game (CLAUDE.md, "Week gates", Felix
+2026-11-29): "First Light" opens in week 4, Bench Day in week 5. `gameOpen(game, week,
+progress)` is the one test the game and the phone's Games tab ask; a save that already started a
+game keeps it. Testers jump weeks from the Cheats section of the menu (`quests/cheats.ts`).
+
+## Talks (`src/talks`)
+
+Mapsky's slide talks (docs/MAPSKY.md). `mapsky.data.ts` holds the slides, beats, Builder notes
+and cards; `engine.ts` is the pure state (slide, beat, choices, skip card); `index.ts` runs E near
+Mapsky in the courtyard, the save and the quest signal (`pitch` in week 1 on Monday after the
+welcome match, `money` from week 2); `view.ts` draws a 16:9 slide card in the game's HUD style.
+On the pitch's opening slide **R** plays the recorded 30 s pitch (`wepeace-pitch.ogg`, Piper
+voices, see docs/ASSETS.md); it hides the slide's written beats while it plays and stays silent,
+button hidden, under `?audio=0` or with the sound effects off (`TalksOptions.muted`).
+
 ## Taxi (`src/taxi`)
 
 Fast travel between places the player knows (docs/FIRST-HOUR.md 4.5). `data.ts` holds the
 tunables and lines, `logic.ts` the pure parts (destination list: the goal first, known places
 nearest first, home last; the save; the ride as a state machine), `model.ts` the taxi built in
 code (about 300 triangles, vertex colours, one geometry; the parked taxis at the two ranks are
-one InstancedMesh), `view.ts` the picker and the black of the cut. P anywhere or E at a rank
+one InstancedMesh, each tilted to the ground under its wheels), `view.ts` the picker and the black of the cut. P anywhere or E at a rank
 sign (by the flat and the cowork) opens the picker; the taxi pulls up on the nearest taxi road
 within 40 m, the cut lasts 2.6 s (Space skips), the player steps out at the destination's
 arrival point facing it, the clock moves 15 minutes. No ride on the scooter, none before the
@@ -915,9 +1048,13 @@ flat. Places become known within 35 m of their arrival point (`secsim.taxi.v1`).
 
 ## Minigames and collectibles (`src/minigames`, `src/collectibles`)
 
-Table tennis is a stylised canvas overlay over the dimmed world (`minigames/pingpong/view.ts`);
+Table tennis is a stylised canvas overlay over the dimmed world (`minigames/pingpong/view.ts`),
+in front of a painted backdrop of the cowork courtyard (`minigames-pingpong-courtyard`, 2D art
+below the asset base; a CSS wall and floor until it loads);
 rules, ball and Pablo's play are pure and deterministic in `pingpong/logic.ts`. E within
-`TABLE_REACH_M` of the table opens the lobby; while it is open the world input idles. Sounds are
+`TABLE_REACH_M` of the table opens the lobby; while it is open the world input idles. The first
+serve of a match waits for the player's first input (`MatchState.waiting`), so nobody is served
+at while still reading; later serves come by themselves. Sounds are
 procedural WebAudio (`minigames/audio.ts`). A first win adds the Meshtastic radio to the HUD
 shelf (`collectibles/shelf.ts`). Storage: `secsim.collectibles.v1`, `secsim.pingpong.v1`,
 `secsim.sfx.muted.v1`, every access guarded.

@@ -3,6 +3,7 @@
  * forest floor and blossoms in parks. Everything sits on a fixed lattice, so a tuft is always
  * at the same spot no matter from where the player arrives.
  */
+import { channelFootprint } from '../../channel-cut';
 import {
   DynamicDrawUsage,
   Group,
@@ -18,6 +19,7 @@ import { Tile, tileRect } from './atlas';
 import { MeshBuilder, add, cross, mul, rgb, unit, type Rgb, type V3 } from './builder';
 import { Occ, type Occupancy } from './occupancy';
 import { groundClass, type Ground } from './placement';
+import { markChanged } from './scatter';
 
 /** What grows at a lattice point. */
 export type CoverKind = 'grass' | 'fern' | 'flower';
@@ -32,7 +34,9 @@ export function buildTuftGeometry(blades = 12, seed = 'vegetation:tuft'): Buffer
   const rect = tileRect(Tile.Solid, 0.3);
   const u = (rect[0] + rect[2]) / 2;
   const v = (rect[1] + rect[3]) / 2;
-  const wide = blades < 10 ? 2.2 : 1;
+  const distant = blades < 10;
+  // A single triangle needs a broader base to cover the area of a bent blade.
+  const wide = distant ? 3.1 : 1;
   for (let i = 0; i < blades; i += 1) {
     const azimuth = (i / blades) * Math.PI * 2 + rng.range(-0.4, 0.4);
     const out: V3 = [Math.cos(azimuth), 0, Math.sin(azimuth)];
@@ -43,7 +47,6 @@ export function buildTuftGeometry(blades = 12, seed = 'vegetation:tuft'): Buffer
     const start = rng.range(0.0, 0.13);
     const width = rng.range(0.006, 0.011) * wide;
     const foot = mul(out, start);
-    const mid = add(foot, add(mul(out, lean * height * 0.35), [0, height * 0.55, 0]));
     const tip = add(foot, add(mul(out, lean * height), [0, height, 0]));
     const dry = rng.chance(0.18);
     const tone = rng.range(0.82, 1.12);
@@ -52,9 +55,14 @@ export function buildTuftGeometry(blades = 12, seed = 'vegetation:tuft'): Buffer
     const normal = unit(add([0, 1, 0], add(mul(out, 0.28), mul(cross(side, [0, 1, 0]), 0.1))));
     const a = b.vertex(add(foot, mul(side, -width)), normal, u, v, tint(0.55), 0);
     const c = b.vertex(add(foot, mul(side, width)), normal, u, v, tint(0.55), 0);
+    const f = b.vertex(tip, normal, u, v, tint(0.98), 0.05);
+    if (distant) {
+      b.tri(a, c, f);
+      continue;
+    }
+    const mid = add(foot, add(mul(out, lean * height * 0.35), [0, height * 0.55, 0]));
     const d = b.vertex(add(mid, mul(side, width * 0.8)), normal, u, v, tint(0.8), 0.015);
     const e = b.vertex(add(mid, mul(side, -width * 0.8)), normal, u, v, tint(0.8), 0.015);
-    const f = b.vertex(tip, normal, u, v, tint(0.98), 0.05);
     b.quad(a, c, d, e);
     b.tri(e, d, f);
   }
@@ -193,17 +201,31 @@ export function tuftsAround(
   builtUp?: (x: number, z: number) => number,
   verge?: (x: number, z: number) => number,
 ): Tuft[] {
-  const out: Tuft[] = [];
-  const i0 = Math.floor((cx - radius) / spacing);
-  const i1 = Math.ceil((cx + radius) / spacing);
-  const j0 = Math.floor((cz - radius) / spacing);
-  const j1 = Math.ceil((cz + radius) / spacing);
-  for (let j = j0; j <= j1 && out.length < limit; j += 1) {
-    for (let i = i0; i <= i1 && out.length < limit; i += 1) {
+  return createTuftSampler(grid, occupancy, spacing, seed, withFerns, builtUp, verge)(
+    cx, cz, radius, limit,
+  );
+}
+
+/** Cache short rows of the fixed lattice while they overlap the moving field. */
+function createTuftSampler(
+  grid: HeightGrid,
+  occupancy: Occupancy,
+  spacing: number,
+  seed: number,
+  withFerns: boolean,
+  builtUp?: (x: number, z: number) => number,
+  verge?: (x: number, z: number) => number,
+) {
+  const channels = channelFootprint(grid.channelCuts);
+  const spanSize = 32;
+  let previous = new Map<string, Tuft[]>();
+
+  function plantRow(first: number, j: number): Tuft[] {
+    const out: Tuft[] = [];
+    for (let i = first; i < first + spanSize; i += 1) {
       const h = hash2i(i, j, seed);
       const x = (i + (h & 1023) / 1023) * spacing;
       const z = (j + ((h >>> 10) & 1023) / 1023) * spacing;
-      if (Math.hypot(x - cx, z - cz) > radius) continue;
       // Outside the bay grid heights clamp to its edge: tufts there float in the sky as strips.
       if (!isInside(grid, x, z)) continue;
       const cover = landcoverAt(grid, x, z);
@@ -213,6 +235,7 @@ export function tuftsAround(
       if (((h >>> 20) & 1023) / 1023 >= ground.chance) continue;
       const clearance = kind === 'urban' ? URBAN_TUFT_CLEARANCE_M : 0;
       if (occupancy.blocked(x, z, Occ.Road | Occ.Path | Occ.Building, clearance)) continue;
+      if (channels?.contains(x, z)) continue;
       const y = heightAt(grid, x, z);
       if (y < grid.seaLevel + 0.4) continue;
       if (isPavedGround(cover, y - grid.seaLevel, builtUp ? builtUp(x, z) : 0,
@@ -272,8 +295,32 @@ export function tuftsAround(
         });
       }
     }
+    return out;
   }
-  return out;
+
+  return (cx: number, cz: number, radius: number, limit: number): Tuft[] => {
+    const out: Tuft[] = [];
+    const current = new Map<string, Tuft[]>();
+    const spanM = spacing * spanSize;
+    const firstCell = Math.floor((cx - radius) / spacing);
+    const first = Math.floor(firstCell / spanSize);
+    const last = Math.floor((cx + radius) / spanM);
+    const lastRow = Math.ceil((cz + radius) / spacing);
+    for (let j = Math.floor((cz - radius) / spacing); j <= lastRow && out.length < limit; j++) {
+      for (let col = first; col <= last && out.length < limit; col++) {
+        const key = `${j}:${col}`;
+        const row = previous.get(key) ?? plantRow(col * spanSize, j);
+        current.set(key, row);
+        for (const tuft of row) {
+          if (Math.hypot(tuft.x - cx, tuft.z - cz) > radius) continue;
+          out.push(tuft);
+          if (out.length >= limit) break;
+        }
+      }
+    }
+    previous = current;
+    return out;
+  };
 }
 
 /** Meshes the ground cover is drawn with. The field owns none of them. */
@@ -366,7 +413,7 @@ export function createTuftField(
     ),
   );
   const pools = [...grass, flower, ...ferns.flat()];
-  const withFerns = ferns.length > 0;
+  const sample = createTuftSampler(grid, occupancy, spacing, seed, ferns.length > 0, builtUp, verge);
   let lastX = Infinity;
   let lastZ = Infinity;
   const field: TuftField = {
@@ -377,20 +424,7 @@ export function createTuftField(
       lastX = x;
       lastZ = z;
       for (const pool of pools) pool.used = 0;
-      const reach = radius + 3;
-      const tufts = tuftsAround(
-        grid,
-        occupancy,
-        x,
-        z,
-        reach,
-        spacing,
-        seed,
-        capacity,
-        withFerns,
-        builtUp,
-        verge,
-      );
+      const tufts = sample(x, z, radius + 3, capacity);
       for (const tuft of tufts) {
         const distance = Math.hypot(tuft.x - x, tuft.z - z);
         let pool: Pool;
@@ -418,8 +452,9 @@ export function createTuftField(
       for (const pool of pools) {
         pool.mesh.count = pool.used;
         pool.mesh.visible = pool.used > 0;
-        pool.mesh.instanceMatrix.needsUpdate = true;
-        if (pool.mesh.instanceColor) pool.mesh.instanceColor.needsUpdate = true;
+        if (pool.used === 0) continue;
+        markChanged(pool.mesh.instanceMatrix, 0, pool.used - 1);
+        if (pool.mesh.instanceColor) markChanged(pool.mesh.instanceColor, 0, pool.used - 1);
         field.triangles += pool.used * pool.triangles;
       }
     },

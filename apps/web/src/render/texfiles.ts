@@ -119,6 +119,8 @@ export async function fetchTextureManifest(root: string): Promise<TextureManifes
 /** Load and decode an image off the main thread; rejects if it is missing or broken. */
 export async function loadTextureImage(url: string): Promise<HTMLImageElement> {
   const image = new Image();
+  // Before src: WebGL rejects a cross-origin picture (CDN asset base) loaded without CORS.
+  image.crossOrigin = 'anonymous';
   image.decoding = 'async';
   image.src = url;
   await image.decode();

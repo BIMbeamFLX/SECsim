@@ -4,6 +4,7 @@
  * is found.
  */
 import './collectibles.css';
+import { type Art2dKey, withArt2d } from '../art2d';
 import { icon } from '../ui/icons';
 import { type CollectibleDef, collectible } from './data';
 import { type CollectionStore, createCollectionStore } from './store';
@@ -21,6 +22,35 @@ export interface CollectibleShelf {
    */
   setHeld(held: boolean): void;
   dispose(): void;
+}
+
+/**
+ * Painted pictures of the items earned in week 1 (`b3-collect`), by collectible id. An item
+ * without one, or while it loads, or when it fails, shows its stroke icon.
+ */
+export const COLLECT_ART: Readonly<Record<string, Art2dKey>> = {
+  meshtastic: 'ui-collect-radio',
+  'bitcoin-node': 'ui-collect-node',
+};
+
+/** Shown size of a picture in CSS pixels: on the card and on the shelf chip. */
+export const COLLECT_PX = { card: 44, chip: 26 } as const;
+
+/** The mark of an item: its loaded picture at `px`, else its icon. */
+export function collectMark(
+  item: Pick<CollectibleDef, 'id' | 'icon'>,
+  url: string | null,
+  px: number,
+  size: 'l' | 'xl',
+): Element {
+  if (!url) return icon(item.icon, { size });
+  const image = document.createElement('img');
+  image.className = 'cl-art';
+  image.src = url;
+  image.alt = '';
+  image.width = image.height = px;
+  image.draggable = false;
+  return image;
 }
 
 /** Seconds the card of a new item stays open by itself. */
@@ -41,6 +71,8 @@ function element<K extends keyof HTMLElementTagNameMap>(
 export function createCollectibleShelf(
   container: HTMLElement,
   store: CollectionStore = createCollectionStore(),
+  /** The card's "found" line; a quest log can name a handed-out reward neutrally. */
+  foundAt: (item: CollectibleDef) => string = (item) => item.foundAt,
 ): CollectibleShelf {
   const shelf = element('div', 'cl-shelf', container);
   shelf.setAttribute('aria-label', 'Your tech stack');
@@ -51,6 +83,9 @@ export function createCollectibleShelf(
   let held = false;
   /** A new item awarded during the hold; its card pops up when the hold ends. */
   let deferred: string | null = null;
+  /** Item pictures that have loaded, by collectible id. */
+  const pictures = new Map<string, string>();
+  let shownCard: { id: string; fresh: boolean } | null = null;
 
   function fillCard(item: CollectibleDef, fresh: boolean): void {
     card.replaceChildren();
@@ -60,7 +95,9 @@ export function createCollectibleShelf(
       banner.append(icon('spark', { size: 's', lead: true }), 'New special interest unlocked!');
     }
     const head = element('div', 'cl-card-head', card);
-    element('span', 'cl-icon', head).append(icon(item.icon, { size: 'xl' }));
+    element('span', 'cl-icon', head).append(
+      collectMark(item, pictures.get(item.id) ?? null, COLLECT_PX.card, 'xl'),
+    );
     element('strong', 'cl-card-name', head).textContent = item.name;
     element('p', 'cl-card-blurb', card).textContent = item.blurb;
     const link = element('a', 'cl-card-link', card);
@@ -69,7 +106,7 @@ export function createCollectibleShelf(
     link.rel = 'noopener noreferrer';
     link.append(item.linkLabel, icon('link', { size: 's', trail: true }));
     const found = element('p', 'cl-card-found', card);
-    found.append(icon('found', { size: 's', lead: true }), item.foundAt);
+    found.append(icon('found', { size: 's', lead: true }), foundAt(item));
     const close = element('button', 'cl-card-close', card);
     close.type = 'button';
     close.append(icon('close', { size: 's', lead: true }), 'Close');
@@ -81,8 +118,10 @@ export function createCollectibleShelf(
     const item = id ? collectible(id) : null;
     if (!item) {
       card.hidden = true;
+      shownCard = null;
       return;
     }
+    shownCard = { id: item.id, fresh };
     fillCard(item, fresh);
     card.hidden = false;
     if (fresh) closeTimer = window.setTimeout(() => showCard(null), FRESH_CARD_S * 1000);
@@ -101,11 +140,19 @@ export function createCollectibleShelf(
       button.type = 'button';
       button.title = item.name;
       button.setAttribute('aria-label', item.name);
-      button.append(icon(item.icon, { size: 'l' }));
+      button.append(collectMark(item, pictures.get(item.id) ?? null, COLLECT_PX.chip, 'l'));
       button.addEventListener('click', () => showCard(card.hidden ? id : null));
     }
   }
   render();
+  for (const [id, key] of Object.entries(COLLECT_ART)) {
+    void withArt2d(key, (url) => {
+      pictures.set(id, url);
+      render();
+      const item = shownCard && !card.hidden ? collectible(shownCard.id) : null;
+      if (item?.id === id) fillCard(item, shownCard!.fresh);
+    });
+  }
 
   return {
     award(id: string): boolean {

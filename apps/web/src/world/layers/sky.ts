@@ -14,6 +14,7 @@ import { CONFIG, type Quality } from '../../config';
 import { installSceneToneMapping, uninstallSceneToneMapping } from '../../render/post';
 import { createSunShadows, type SunShadows } from '../../render/shadows';
 import type { Layer, WorldContext } from '../context';
+import { worldZones, type ZoneCircle } from '../zones';
 import {
   celestialPole,
   DEFAULT_SKY_DATE,
@@ -63,7 +64,7 @@ const MOON_TINT: Rgb = [0.66, 0.78, 1.0];
 /** Brightness of the stars; the night exposure is high, so they stay small points. */
 const STAR_INTENSITY = 0.5;
 /** Radiance of the warm glow the town's lamps leave low in the night sky. */
-const CITY_GLOW: Rgb = [0.05, 0.034, 0.019];
+const CITY_GLOW: Rgb = [0.16, 0.073, 0.029];
 /** Share of the town light that pavements throw back up: lights the figure from the sides. */
 const TOWN_BOUNCE = 0.35;
 /**
@@ -128,6 +129,7 @@ export function createSkyLayer(date: Partial<SkyDate> = {}): Layer {
   let bounce: AmbientLight | null = null;
   /** Town light from above, a little from below: walls get about two thirds. */
   let townGlow: HemisphereLight | null = null;
+  let centre: ZoneCircle;
   /** Soft light over the player at night that keeps figure and ground readable. */
   let guide: PointLight | null = null;
   let context: WorldContext | null = null;
@@ -153,7 +155,6 @@ export function createSkyLayer(date: Partial<SkyDate> = {}): Layer {
   const keyDirection = new Vector3(0, 1, 0);
   const keyColor = new Color();
   const moonColor = new Color();
-  const moonDirection = new Vector3();
   const lastEnvKey = new Vector3();
   const forward = new Vector3();
   const toCamera = new Vector3();
@@ -220,10 +221,12 @@ export function createSkyLayer(date: Partial<SkyDate> = {}): Layer {
     const deepNight = MathUtils.smoothstep(-sunElevation, 0.06, 0.24);
 
     const moon = moonState(ctx.time.hours, skyDate);
+    const moonDirection = ctx.env.moonDirection;
     moonDirection.set(moon.direction.x, moon.direction.y, moon.direction.z).normalize();
     const moonUp = MathUtils.smoothstep(moonDirection.y, -0.02, 0.12);
     const moonLow = 1 - MathUtils.smoothstep(moonDirection.y, 0.0, 0.3);
-    const moonStrength = MOON_IRRADIANCE * moon.illumination * moonUp;
+    ctx.env.moonVisibility = moon.illumination * moonUp;
+    const moonStrength = MOON_IRRADIANCE * ctx.env.moonVisibility;
     moonColor.setRGB(MOON_TINT[0] + 0.3 * moonLow, MOON_TINT[1], MOON_TINT[2] - 0.3 * moonLow);
 
     let keyIntensity = sunLightIntensity;
@@ -270,7 +273,13 @@ export function createSkyLayer(date: Partial<SkyDate> = {}): Layer {
       (BOUNCE_ALBEDO[1] * (light.key[1] + light.sky[1] + town[1])) / Math.PI,
       (BOUNCE_ALBEDO[2] * (light.key[2] + light.sky[2] + town[2])) / Math.PI,
     );
-    uniforms.cityGlow.setRGB(CITY_GLOW[0] * lamps, CITY_GLOW[1] * lamps, CITY_GLOW[2] * lamps);
+    // Close to the cathedral the glow surrounds the viewer; offshore it sits over the town.
+    const dx = centre.x - ctx.camera.position.x;
+    const dz = centre.z - ctx.camera.position.z;
+    const townDistance = Math.hypot(dx, dz, centre.radius * 0.45);
+    uniforms.cityBearing.set(dx / townDistance, dz / townDistance);
+    const glow = lamps / (1 + townDistance / 5000);
+    uniforms.cityGlow.setRGB(CITY_GLOW[0] * glow, CITY_GLOW[1] * glow, CITY_GLOW[2] * glow);
     uniforms.fillGain.value = SKY_FILL;
     uniforms.fillWhiten.value = SKY_FILL_WHITEN;
     bounce?.color.setRGB(...light.bounce);
@@ -319,7 +328,7 @@ export function createSkyLayer(date: Partial<SkyDate> = {}): Layer {
     );
     const height = ctx.camera.position.y - ground;
     const reach = height > 25 ? viewDistanceToGround(ctx, forward) : 0;
-    shadows.update(keyDirection, keyColor, keyIntensity, height, reach);
+    shadows.update(keyDirection, keyColor, keyIntensity, height, reach, dt);
 
     ctx.sun.position
       .copy(ctx.focus)
@@ -377,6 +386,7 @@ export function createSkyLayer(date: Partial<SkyDate> = {}): Layer {
         envDirty = true;
       });
 
+      centre = worldZones(ctx.data.meta.origin).centre;
       dome = createSkyDome(ctx.quality);
       dome.mesh.scale.setScalar(CONFIG.render.skyDomeScaleM);
       root = new Group();
@@ -423,6 +433,7 @@ export function createSkyLayer(date: Partial<SkyDate> = {}): Layer {
         if (ctx.scene.fog === fog) ctx.scene.fog = null;
         ctx.scene.environment = null;
         ctx.env.envMap = null;
+        ctx.env.moonVisibility = 0;
         ctx.sun.visible = legacySunVisible;
         ctx.renderer.toneMappingExposure = baseExposure;
         if (toneMappingBefore !== null) ctx.renderer.toneMapping = toneMappingBefore;

@@ -1,10 +1,12 @@
 /**
  * CATCH! view, drawn over the world: an orange ring that shrinks around the player's hand (its
- * anchor comes from the arrival set and follows the 3D throw), a round inset with Gigi's
- * espresso after a miss, and in the result shot an inset of the key in the hand: its fob is a
- * pocket watch without hands.
+ * anchor comes from the arrival set and follows the 3D throw), a round inset with the espresso
+ * after a miss, and in the result shot an inset of the key in the hand: the painted open hand
+ * with the flat key on its orange fob (a pocket watch without hands in the code drawing). The
+ * game's own CATCH! at the flat door (flat/catch.ts) shares the cup.
  */
 import './catch.css';
+import { type Art2dKey, art2dUrl, loadArt2d } from '../../art2d';
 import type { SfxName } from '../engine/types';
 import { lineText } from '../script/text';
 import {
@@ -31,7 +33,37 @@ import {
 } from './draw';
 import type { GameView, MinigameDef, MinigameInput, ViewFrame } from './types';
 
-/** Gigi's espresso with the key in it, as SVG. */
+/** The painted espresso (Franchovy's): coffee still, and splashing as the key drops in. */
+export const CUP_ART = {
+  calm: 'catch-cup-calm',
+  splash: 'catch-cup-splash',
+} as const satisfies Record<string, Art2dKey>;
+
+/** Seconds the painted cup splashes after the miss; then the key lies still in the calm cup. */
+export const CUP_SETTLE_S = 0.6;
+
+/** The cup's pictures by state, once both have loaded. */
+export type CupPictures = Readonly<Record<keyof typeof CUP_ART, string>>;
+
+/** Load both cup pictures; null when either fails, so the cup stays one drawing. */
+export async function loadCupArt(): Promise<CupPictures | null> {
+  const [calm, splash] = await Promise.all([loadArt2d(CUP_ART.calm), loadArt2d(CUP_ART.splash)]);
+  if (!calm || !splash) return null;
+  return { calm: art2dUrl(CUP_ART.calm), splash: art2dUrl(CUP_ART.splash) };
+}
+
+/**
+ * The cup `since` seconds after the miss. The painted cup splashes first, then settles into the
+ * calm cup with the key in it, which stays until the inset closes; the code cup grows its splash
+ * in quarters over 0.25 s. Reduced motion shows the settled cup at once.
+ */
+export function cupAt(since: number, pictures: CupPictures | null, reduced: boolean): string {
+  if (!pictures) return cupSvg(reduced ? 0 : Math.round(ramp(0, 0.25, since) * 4) / 4);
+  const url = !reduced && since < CUP_SETTLE_S ? pictures.splash : pictures.calm;
+  return `<img src="${url.replace(/"/g, '&quot;')}" alt="">`;
+}
+
+/** The espresso with the key in it, as SVG (the fallback of the painted cup). */
 function cupSvg(splash: number): string {
   const drops = splash > 0
     ? `<path d="M40 30q-8-${(14 * splash).toFixed(0)}-2-${(22 * splash).toFixed(0)}M60 28q6-` +
@@ -51,6 +83,29 @@ function cupSvg(splash: number): string {
     drops +
     '</svg>'
   );
+}
+
+/** The painted key in the open hand (`b3-mc-fob`): dry after a catch, dripping after a miss. */
+export const FOB_ART = {
+  dry: 'catch-fob-dry',
+  wet: 'catch-fob-wet',
+} as const satisfies Record<string, Art2dKey>;
+
+/** The fob's pictures by state, once both have loaded. */
+export type FobPictures = Readonly<Record<keyof typeof FOB_ART, string>>;
+
+/** Load both fob pictures; null when either fails, so dry and wet stay one kind of drawing. */
+export async function loadFobArt(): Promise<FobPictures | null> {
+  const [dry, wet] = await Promise.all([loadArt2d(FOB_ART.dry), loadArt2d(FOB_ART.wet)]);
+  if (!dry || !wet) return null;
+  return { dry: art2dUrl(FOB_ART.dry), wet: art2dUrl(FOB_ART.wet) };
+}
+
+/** The key in the hand, dry or wet: the painted hand, or the code's watch fob. */
+export function fobArt(wet: boolean, pictures: FobPictures | null): string {
+  if (!pictures) return fobSvg(wet);
+  const url = wet ? pictures.wet : pictures.dry;
+  return `<img src="${url.replace(/"/g, '&quot;')}" alt="">`;
 }
 
 /** Espresso on the key after a miss: drips from the fob and a puddle in the palm. */
@@ -97,12 +152,22 @@ export function createCatchView(
   target(pad, 'catch', send);
   const ring = el('div', 'mc-ring', root);
   const cup = el('div', 'mc-inset mc-cup', root);
-  const cupArt = art('mc-inset-art', cup, cupSvg(0));
+  const cupNode = art('mc-inset-art', cup, cupAt(0, null, true));
+  let cupPictures: CupPictures | null = null;
   const fob = el('div', 'mc-inset mc-fob', root);
-  const fobArt = art('mc-inset-art', fob, fobSvg());
-  let fobWet = false;
+  const fobNode = art('mc-inset-art', fob, fobArt(false, null));
+  let fobPictures: FobPictures | null = null;
+  let fobWet: boolean | null = false;
   const words = wordLayer(root);
-  let splashShown = -1;
+  let cupShown = '';
+  void loadCupArt().then((pictures) => {
+    cupPictures = pictures;
+    cupShown = '';
+  });
+  void loadFobArt().then((pictures) => {
+    fobPictures = pictures;
+    fobWet = null;
+  });
 
   return {
     element(panelId: string): HTMLElement | null {
@@ -125,23 +190,22 @@ export function createCatchView(
         ring.style.height = `${(2 * r).toFixed(1)}px`;
         flag(ring, 'mc-now', inWindow(state));
       }
-      // After a miss: Gigi's espresso with the key in it, until the line has been read.
+      // After a miss: the espresso with the key in it, until the line has been read.
       const missed = play && state.missAt !== null;
       show(cup, missed);
       if (missed) {
-        const since = t - (state.missAt ?? 0);
-        const splash = reducedMotion ? 0 : Math.round(ramp(0, 0.25, since) * 4);
-        if (splash !== splashShown) {
-          splashShown = splash;
-          cupArt.innerHTML = cupSvg(splash / 4);
+        const html = cupAt(t - (state.missAt ?? 0), cupPictures, reducedMotion);
+        if (html !== cupShown) {
+          cupShown = html;
+          cupNode.innerHTML = html;
         }
       }
-      // Result: the key in the hand, the fob a watch without hands; wet after a miss.
+      // Result: the key in the hand on its fob; wet after a miss.
       show(fob, role === 'result');
       const wet = role === 'result' && frame.results.caught === false;
       if (wet !== fobWet) {
         fobWet = wet;
-        fobArt.innerHTML = fobSvg(wet);
+        fobNode.innerHTML = fobArt(wet, fobPictures);
       }
       fob.style.opacity = role === 'result' ? ramp(0.1, 0.5, frame.localS).toFixed(2) : '1';
       const list: Word[] = [];

@@ -64,6 +64,7 @@ uniform vec3 uKeyDir;
 uniform float uEnv;
 uniform vec3 uGround;
 uniform vec3 uCityGlow;
+uniform vec2 uCityBearing;
 #ifdef SEC_ENV
 uniform float uFillGain;
 uniform float uFillWhiten;
@@ -77,7 +78,7 @@ ${NOISE_GLSL}
 
 vec3 secSky(vec3 dir) {
   float elevation = asin(clamp(dir.y, 0.0, 1.0));
-  float v = sqrt(elevation / (0.5 * SEC_PI));
+  float v = sqrt(max(elevation, 0.0) / (0.5 * SEC_PI));
   vec2 flat_ = normalize(dir.xz + vec2(1e-6, 0.0));
   vec2 sun = normalize(uSunDir.xz + vec2(1e-6, 0.0));
   float azimuth = acos(clamp(dot(flat_, sun), -1.0, 1.0)) / SEC_PI;
@@ -89,8 +90,8 @@ vec3 secSky(vec3 dir) {
   float pm = 0.1193662 * ((1.0 - g * g) * (1.0 + c * c))
     / ((2.0 + g * g) * pow(1.0 + g * g - 2.0 * g * c, 1.5)) + ${MULTI_SCATTER.toFixed(4)};
   vec3 night = mix(uNightHorizon, uNightZenith, pow(clamp(dir.y, 0.0, 1.0), 0.45));
-  float inland = 0.65 + 0.35 * clamp(-flat_.y, 0.0, 1.0);
-  night += uCityGlow * inland * exp(-max(dir.y, 0.0) * 7.0);
+  float town = 0.5 + 0.5 * dot(flat_, uCityBearing);
+  night += uCityGlow * town * town * exp(-max(dir.y, 0.0) * 5.0);
   return uSunE * (rayleigh * pr + mie * min(pm, 6.0)) + night;
 }
 
@@ -130,9 +131,14 @@ vec3 secStars(vec3 dir) {
     vec3 hue = mix(vec3(1.0, 0.82, 0.62), vec3(0.72, 0.84, 1.0), tint);
     colour = hue * exp(-dist * dist / (size * size)) * (0.35 + 6.0 * magnitude) * twinkle;
   }
-  float band = exp(-pow(dot(d, normalize(vec3(0.42, 0.25, 0.87))) * 3.2, 2.0));
-  float dust = secFbm3(d * 5.0 + 3.0);
-  colour += vec3(0.55, 0.62, 0.8) * band * dust * dust * 0.09;
+  float latitude = dot(d, normalize(vec3(0.42, 0.25, 0.87)));
+  if (abs(latitude) < 0.46) {
+    float dust = secFbm3(d * 5.0 + 3.0);
+    float envelope = 1.0 - smoothstep(0.04, 0.46, abs(latitude));
+    float spine = latitude + (dust - 0.5) * 0.24;
+    float rift = smoothstep(0.012, 0.08, abs(spine));
+    colour += vec3(0.62, 0.68, 0.8) * envelope * dust * dust * mix(0.035, 0.15, rift);
+  }
   return colour;
 }
 
@@ -169,8 +175,8 @@ vec4 secClouds(vec3 dir, vec3 sky) {
   float distance_ = -b + sqrt(b * b + 2.0 * planet * layer + layer * layer);
   vec2 position = dir.xz * distance_;
   vec2 uv = position / 2600.0 + uCloudOffset;
-  float north = smoothstep(2000.0, -14000.0, position.y);
-  float cover = clamp(uCloudCover * (0.6 + 0.9 * north), 0.0, 1.0);
+  float north = 1.0 - smoothstep(-14000.0, 2000.0, position.y);
+  float cover = clamp(uCloudCover * (0.42 + 0.95 * north), 0.0, 1.0);
   float threshold = mix(0.72, 0.3, cover);
   float density = smoothstep(threshold, threshold + 0.13, secCloudField(uv));
   if (density <= 0.001) return vec4(0.0);
@@ -182,8 +188,9 @@ vec4 secClouds(vec3 dir, vec3 sky) {
   #endif
   float lit = exp(-2.2 * towards) * (0.55 + 0.45 * (1.0 - density));
   float forward = pow(max(dot(dir, uKeyDir), 0.0), 10.0) * (1.0 - density * 0.7);
-  vec3 colour = uCloudLight * (0.4 + 0.8 * lit + 1.6 * forward)
-    + uCloudAmbient * (1.0 - 0.35 * density);
+  // The dense base picks up skylight while the thin sunward edge catches the key.
+  vec3 colour = uCloudLight * (0.23 + 1.02 * lit + 1.8 * forward)
+    + uCloudAmbient * (1.07 - 0.27 * density);
   float haze = 1.0 - exp(-distance_ / 45000.0);
   colour = mix(colour, sky, haze);
   float alpha = density * exp(-distance_ / 120000.0) * smoothstep(0.004, 0.05, dir.y);
@@ -195,7 +202,7 @@ vec4 secCirrus(vec3 dir, vec3 sky) {
   float distance_ = 9000.0 / (dir.y + 0.05);
   vec2 uv = dir.xz * distance_ / 9000.0 + uCloudOffset * 0.35;
   float streaks = secFbm2(vec2(uv.x * 0.5 + uv.y * 0.25, uv.y * 1.6 - uv.x * 0.3));
-  float alpha = smoothstep(0.56, 0.86, streaks) * 0.2 * smoothstep(0.02, 0.2, dir.y);
+  float alpha = smoothstep(0.6, 0.86, streaks) * 0.13 * smoothstep(0.02, 0.2, dir.y);
   alpha *= clamp(0.4 + uCloudCover * 1.5, 0.0, 1.0);
   vec3 colour = uCloudLight * 0.8 + uCloudAmbient * 0.8;
   return vec4(mix(colour, sky, 0.3), alpha);
@@ -235,7 +242,7 @@ void main() {
   if (uHdriGolden.z > 0.0) colour += secHdri(uHdriGoldenMap, dir, uHdriGolden);
   #endif
   if (dir.y < 0.0) {
-    float below = smoothstep(0.0, -0.12, dir.y);
+    float below = smoothstep(0.0, 0.12, -dir.y);
     colour = mix(colour, uGround, below * mix(0.35, 1.0, uEnv));
   }
   gl_FragColor = vec4(colour, 1.0);
@@ -292,6 +299,7 @@ export interface SkyUniforms {
   ground: Color;
   /** Warm glow of the town's lights low in the night sky. */
   cityGlow: Color;
+  cityBearing: Vector2;
   /** Factor on the sky in the environment pass only. */
   fillGain: { value: number };
   /** Pull of the environment sky towards grey, 0..1. */
@@ -337,6 +345,7 @@ export function createSkyDome(quality: Quality): SkyDome {
     keyDir: new Vector3(0, 1, 0),
     ground: new Color(0, 0, 0),
     cityGlow: new Color(0, 0, 0),
+    cityBearing: new Vector2(),
     fillGain: { value: 1 },
     fillWhiten: { value: 0 },
     hdriDayMap: { value: null },
@@ -367,6 +376,7 @@ export function createSkyDome(quality: Quality): SkyDome {
       uEnv: { value: env ? 1 : 0 },
       uGround: { value: values.ground },
       uCityGlow: { value: values.cityGlow },
+      uCityBearing: { value: values.cityBearing },
       uFillGain: values.fillGain,
       uFillWhiten: values.fillWhiten,
       uHdriDayMap: values.hdriDayMap,

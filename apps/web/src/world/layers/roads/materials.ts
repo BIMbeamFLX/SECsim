@@ -5,7 +5,7 @@ import { NOISE_GLSL, TRIPLANAR_GLSL } from '../../../render/noise.glsl';
 import { addWorldVaryings, extendMaterial, insertAfter } from '../../../render/shader';
 import type { TextureRegistry, TextureSet } from '../../../render/textures';
 import { SURFACES, type SurfaceId } from './style';
-import { ALONG_UNITS_PER_M, ROAD_UNITS_PER_M } from './surface';
+import { ALONG_UNITS_PER_M, FEATURE_ZEBRA, ROAD_UNITS_PER_M } from './surface';
 
 /** Texture set per ground surface. */
 export const SURFACE_TEXTURES: Record<SurfaceId, string> = {
@@ -34,7 +34,8 @@ const SURFACE_LOOK: Record<SurfaceId, SurfaceLook> = {
   // Madeira lanes are laid in dark basalt setts: grey, a step below the limestone calçada, not
   // the sandy brown a brightened scan gives (it read as a dirt track between the fans).
   cobble: { tint: [1.12, 1.14, 1.2], contrast: 0.95, grey: 0.82 },
-  asphalt: { tint: [1, 1, 1], contrast: 1, grey: 0 },
+  // Faded charcoal with a little aggregate colour. The raw scan repeats a deep brown crack.
+  asphalt: { tint: [0.53, 0.58, 0.65], contrast: 0.78, grey: 0.34 },
 };
 
 /** Mean colours (linear RGB) used when a texture cannot be read back, e.g. file textures. */
@@ -139,6 +140,7 @@ float secLine(float d, float halfWidth, float aa) {
 const SURFACE_FRAGMENT_COLOUR = /* glsl */ `
 float secPaint = 0.0;
 float secFlat = 0.0;
+float secBasaltInlay = 0.0;
 if (distance(cameraPosition, vSecPos) >= secFarStart) discard;
 {
   vec2 secP = vSecPos.xz;
@@ -170,7 +172,8 @@ if (distance(cameraPosition, vSecPos) >= secFarStart) discard;
     float laneW = 2.0 * secHalf / lanes;
     float k = (secLat + secHalf) / laneW;
     float inLane = (fract(k) - 0.5) * laneW;
-    float wheel = exp(-pow((abs(inLane) - 0.85) / 0.34, 2.0));
+    float wheelOffset = (abs(inLane) - 0.85) / 0.34;
+    float wheel = exp(-wheelOffset * wheelOffset);
     diffuseColor.rgb *= 1.0 - 0.13 * wheel * secNoise2(vec2(secAlong * 0.06, k));
     float dust = smoothstep(secHalf - 0.9, secHalf, abs(secLat));
     dust *= 0.25 + 0.75 * secNoise2(secP * 0.7);
@@ -200,12 +203,34 @@ if (distance(cameraPosition, vSecPos) >= secFarStart) discard;
       }
       paint = max(edge, divider);
     }
-    float worn = mix(0.5, 1.0, secNoise2(secP * 1.7)) * mix(0.75, 1.0, secNoise2(secP * 9.0));
-    secPaint = paint * worn;
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.72, 0.72, 0.68), secPaint);
-    secFlat = secPaint * 0.7;
+    if (paint > 0.0) {
+      float grain = secNoise2(secP * 9.0);
+      float worn = mix(0.5, 1.0, secNoise2(secP * 1.7)) * mix(0.75, 1.0, grain);
+      if (zebra) {
+        // Tyres strip flecks of paint along their two paths. Average the flecks at distance.
+        float detail = 1.0 - smoothstep(0.025, 0.09, max(secAa, secAaAlong));
+        float aggregate = dot(diffuseColor.rgb, SEC_LUMA) / max(dot(secMean[secSurface], SEC_LUMA), 0.001);
+        float loss = mix(0.5, clamp(1.0 - aggregate * 0.6 + grain * 0.35, 0.0, 1.0), detail);
+        worn *= 1.0 - 0.6 * wheel * loss;
+      }
+      secPaint = paint * worn;
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.72, 0.72, 0.68), secPaint);
+      secFlat = secPaint * 0.7;
+    }
   }
-  if (secSurface == ${SURFACES.indexOf('calcada')} && secFeature > 0.5) {
+  if (secSurface == ${SURFACES.indexOf('calcada')} && secFeature == ${FEATURE_ZEBRA}.0) {
+    // A flush stone threshold and a warning strip at either end of the painted crossing.
+    float d = abs(secLat) - secHalf;
+    float pad = smoothstep(0.14 - secAa, 0.14 + secAa, d)
+      * (1.0 - smoothstep(0.74 - secAa, 0.74 + secAa, d));
+    vec2 studs = fract(vec2(secAlong, d) / 0.055) - 0.5;
+    float aa = max(secAa, secAaAlong) / 0.055;
+    float dome = 1.0 - smoothstep(0.22 - aa, 0.22 + aa, length(studs));
+    dome = mix(dome, 0.15, smoothstep(0.18, 0.65, aa));
+    vec3 clay = vec3(0.39, 0.255, 0.135) * (0.92 + 0.12 * secMid + 0.24 * dome);
+    diffuseColor.rgb = mix(diffuseColor.rgb, clay, pad);
+    secFlat = pad;
+  } else if (secSurface == ${SURFACES.indexOf('calcada')} && secFeature > 0.5) {
     float d = abs(secLat) - secHalf;
     float kerb = smoothstep(-secAa, secAa, d) * (1.0 - smoothstep(0.17 - secAa, 0.17 + secAa, d));
     float joint = secLine(fract(secAlong) - 0.5, 0.012, secAaAlong);
@@ -214,6 +239,17 @@ if (distance(cameraPosition, vSecPos) >= secFarStart) discard;
     diffuseColor.rgb = mix(diffuseColor.rgb, stone, kerb);
     diffuseColor.rgb *= 1.0 - 0.55 * secLine(d - 0.185, 0.014, secAa);
     diffuseColor.rgb *= 1.0 - 0.22 * (1.0 - smoothstep(0.17, 0.6, d)) * step(0.17, d);
+    // A basalt wave set into limestone along broad avenue kerbs. Its 4.5 m repeat
+    // divides the road's 99 m UV wrap. Both colours retain the paving's own stone faces.
+    if (secHalf >= 3.15 && d > 0.18 && d < 1.45) {
+      float wave = 0.86 + 0.31 * cos(secAlong * 1.3962634);
+      float aa = secAa + secAaAlong * 0.44;
+      float inlay = secLine(d - wave, 0.18, aa);
+      float border = secLine(d - 0.31, 0.06, secAa);
+      vec3 basalt = diffuseColor.rgb * vec3(0.095, 0.105, 0.125);
+      secBasaltInlay = max(inlay, border);
+      diffuseColor.rgb = mix(diffuseColor.rgb, basalt, secBasaltInlay);
+    }
     secFlat = kerb;
   }
   if (secSurface == ${SURFACES.indexOf('cobble')} && secHalf > 1.3) {
@@ -234,6 +270,8 @@ const SURFACE_FRAGMENT_NORMAL = /* glsl */ `
 
 const SURFACE_FRAGMENT_ROUGHNESS = /* glsl */ `
 roughnessFactor = mix(roughnessFactor, 0.55, secPaint);
+// Split basalt setts scatter the low sun; keep the dark pattern visible against polished stone.
+roughnessFactor = mix(roughnessFactor, max(roughnessFactor, 0.86), secBasaltInlay);
 `;
 
 interface SurfaceOptions {

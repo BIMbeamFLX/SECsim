@@ -1,4 +1,5 @@
-import { CustomToneMapping, ShaderChunk, Vector3 } from 'three';
+import { Color, CustomToneMapping, PerspectiveCamera, Scene, ShaderChunk, Vector3,
+  type WebGLRenderer } from 'three';
 import { describe, expect, it } from 'vitest';
 import {
   bloomThresholdForExposure,
@@ -12,6 +13,7 @@ import {
 } from '../src/render/post';
 import {
   clampLightDirection,
+  createSunShadows,
   MIN_LIGHT_ELEVATION_RAD,
   overviewShadowsStale,
   SHADOW_TIERS,
@@ -19,6 +21,59 @@ import {
 } from '../src/render/shadows';
 
 describe('shadow tiers', () => {
+  it('paces the high atlas at 45 Hz and refreshes camera and daylight cuts immediately', () => {
+    const camera = new PerspectiveCamera(55, 1.6, .1, 3000);
+    const shadows = createSunShadows(new Scene(),
+      { capabilities: { maxTextureSize: 16384 } } as WebGLRenderer, camera, 'high');
+    const sun = new Vector3(0, 1, 0), colour = new Color();
+    const tick = (dt: number, height = 2) => {
+      shadows.light.shadow.needsUpdate = false;
+      camera.updateMatrixWorld();
+      shadows.update(sun, colour, 1, height, height * 5, dt);
+      return shadows.light.shadow.needsUpdate;
+    };
+    try {
+      expect(tick(0)).toBe(true);
+      // The scooter widens its lens continuously as speed builds.
+      expect(Array.from({ length: 120 }, () => {
+        camera.fov += .02;
+        camera.updateProjectionMatrix();
+        return tick(1 / 120);
+      }).filter(Boolean)).toHaveLength(45);
+      expect(tick(.001)).toBe(false);
+      camera.position.x += 4;
+      expect(tick(.001)).toBe(true);
+      camera.rotation.y += .3;
+      expect(tick(.001)).toBe(true);
+      camera.fov = 70;
+      camera.updateProjectionMatrix();
+      expect(tick(.001)).toBe(true);
+      sun.set(1, 1, 0).normalize();
+      expect(tick(.001)).toBe(true);
+      expect(tick(.001, 900)).toBe(true);
+      expect(tick(.001, 900)).toBe(false);
+      expect(tick(.001)).toBe(true);
+      expect(tick(1 / 24)).toBe(true);
+    } finally {
+      shadows.dispose();
+    }
+  });
+  it.each(['low', 'medium'] as const)('keeps the %s street refresh cadence', quality => {
+    const shadows = createSunShadows(new Scene(),
+      { capabilities: { maxTextureSize: 8192 } } as WebGLRenderer, new PerspectiveCamera(), quality);
+    const direction = new Vector3(0, 1, 0), colour = new Color();
+    try {
+      const refresh = Array.from({ length: 4 }, () => {
+        shadows.light.shadow.needsUpdate = false;
+        shadows.update(direction, colour, 1, 2, 0, 1 / 60);
+        return shadows.light.shadow.autoUpdate || shadows.light.shadow.needsUpdate;
+      });
+      expect(refresh).toEqual(quality === 'low'
+        ? [false, true, false, true] : [true, true, true, true]);
+    } finally {
+      shadows.dispose();
+    }
+  });
   it('reach at least 250 m on medium and grow with the tier', () => {
     expect(SHADOW_TIERS.medium.distanceM).toBeGreaterThanOrEqual(250);
     expect(SHADOW_TIERS.low.distanceM).toBeLessThan(SHADOW_TIERS.medium.distanceM);

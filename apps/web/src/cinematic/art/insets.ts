@@ -6,9 +6,19 @@
  * (s23), the note on the scooter seat (s24) and the doors that tear the page (s21). Words come from lines.ts as live DOM text.
  */
 import './insets.css';
+import { type Art2dKey, cssUrl, withArt2d } from '../../art2d';
 import { SENDER_SEED, sealGlyph, sealSvg } from '../engine/glyph';
 import { lineText } from '../script/text';
-import { stoneSvg } from './stone';
+import { loadStoneArt, stoneSvg } from './stone';
+
+/** Painted art of the insets below the asset base (art2d.ts); CSS and code draw until it loads. */
+export const INSET_ART = {
+  brochure: 'intro-bank-brochure',
+  /** The pictogram panel of the safety card (left third of the card, its own aspect). */
+  safety: 'intro-safety-card',
+  /** The folded note from the scooter seat, green stain included (`b3-ar-seat-note`). */
+  seatNote: 'intro-seat-note',
+} as const satisfies Record<string, Art2dKey>;
 
 const INK = '#141414';
 const PAPER = '#efebe3';
@@ -34,48 +44,26 @@ function drawing(className: string, parent: HTMLElement, svg: string): HTMLDivEl
  * the passenger who asks and the neighbour in his paper hat who answers.
  */
 export const WINDOW_HEADS: Readonly<Record<string, readonly [number, number, number]>> = {
-  PASSENGER: [0.36, 0.8, 0.1],
-  NEIGHBOUR: [0.64, 0.78, 0.11],
+  PASSENGER: [0.35, 0.70, 0.1],
+  NEIGHBOUR: [0.68, 0.74, 0.11],
 };
 
 /** Size of the window drawing (viewBox); its heads sit low, the sky above is for balloons. */
 export const WINDOW_ART = { width: 200, height: 260 } as const;
 
 /**
- * A cabin window seen from outside (s12, s15): two faces at the glass, a passenger and the
- * neighbour in his orange hood and paper pirate hat, so the balloons over the plane have
- * speakers. Faces are simple shapes, no likeness of anyone.
+ * Unused, kept for a later shot: no shot has an approach `window` panel today (s12 and s15
+ * have none; s11c is real 3D). A cabin window seen from outside: two faces at the glass, a
+ * passenger and the neighbour in his orange hood and paper pirate hat, so the balloons over the
+ * plane have speakers. Faces are simple shapes, no likeness of anyone.
  */
 export function createWindowSpeakers(): HTMLElement {
   const root = el('ai ai-window');
-  const [px, py] = WINDOW_HEADS.PASSENGER;
-  const [nx, ny] = WINDOW_HEADS.NEIGHBOUR;
-  const { width: w, height: h } = WINDOW_ART;
-  const at = (fx: number, fy: number): string => `${(fx * w).toFixed(0)} ${(fy * h).toFixed(0)}`;
-  drawing(
-    'ai-art',
-    root,
-    `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">` +
-      `<rect width="${w}" height="${h}" fill="#dcdad3"/>` +
-      `<path d="M0 116h200M0 252h200" stroke="${INK}" stroke-width="1.5" opacity=".35"/>` +
-      `<rect x="38" y="124" width="124" height="128" rx="52" fill="#2c3a4a" stroke="${INK}" ` +
-      'stroke-width="7"/>' +
-      // The passenger: a round head, short hair.
-      `<g transform="translate(${at(px, py)})"><path d="M-22 40q0-26 22-26t22 26z" ` +
-      `fill="#6f9fd0" stroke="${INK}" stroke-width="3"/><circle r="17" fill="#e0b48c" ` +
-      `stroke="${INK}" stroke-width="3"/><path d="M-17-4q4-16 17-15t17 15q-9-6-17-6t-17 6z" ` +
-      `fill="#3a2a1e"/><circle cx="-6" cy="2" r="2.2" fill="${INK}"/><circle cx="6" cy="2" ` +
-      `r="2.2" fill="${INK}"/><path d="M-5 10q5 3 10 0" fill="none" stroke="${INK}" ` +
-      'stroke-width="2"/></g>' +
-      // The neighbour: orange hood, purple eyes in the shadow, the paper hat on top.
-      `<g transform="translate(${at(nx, ny)})"><path d="M-26 44q0-30 26-30t26 30z" ` +
-      `fill="${ORANGE}" stroke="${INK}" stroke-width="3"/><path d="M-21 10q0-30 21-30t21 30` +
-      `q0 14-21 14t-21-14z" fill="${ORANGE}" stroke="${INK}" stroke-width="3"/>` +
-      `<ellipse cy="4" rx="13" ry="12" fill="#2a2420"/><circle cx="-5" cy="3" r="2.4" ` +
-      `fill="${PURPLE}"/><circle cx="5" cy="3" r="2.4" fill="${PURPLE}"/>` +
-      `<path d="M-26-16q26-10 52 0l-26-22z" fill="${PAPER}" stroke="${INK}" ` +
-      'stroke-width="2.5"/></g></svg>',
-  );
+  const windowArt = document.createElement('img');
+  windowArt.className = 'ai-art';
+  windowArt.alt = '';
+  windowArt.src = new URL('./window-speakers.webp', import.meta.url).href;
+  root.append(windowArt);
   return root;
 }
 
@@ -98,7 +86,6 @@ export function createBrochure(): HTMLElement {
     'ai-art',
     root,
     '<svg viewBox="0 0 200 120" aria-hidden="true">' +
-      `<rect width="200" height="120" fill="${PAPER}"/>` +
       `<path d="M20 100h160M20 100V24" stroke="${INK}" stroke-width="3"/>` +
       `<path d="M24 92l30-14 22 10 30-26 24 8 40-50" fill="none" stroke="${INK}" ` +
       'stroke-width="5"/>' +
@@ -108,6 +95,12 @@ export function createBrochure(): HTMLElement {
   );
   el('ai-headline', root, lineText('cabin.s11.brochure.2'));
   el('ai-fine', root, lineText('cabin.s11.brochure.fine'));
+  // The painted brochure in its seat pocket (no words in it); the chart and the words move
+  // onto its open pages once it has loaded.
+  void withArt2d(INSET_ART.brochure, (url) => {
+    root.style.backgroundImage = cssUrl(url);
+    root.classList.add('ai-brochure-art');
+  });
   return root;
 }
 
@@ -129,6 +122,15 @@ export function createSafetyCard(): HTMLElement {
   );
   el('ai-rule', root, lineText('cabin.s11.safety'));
   el('ai-seed', root, lineText('cabin.s11.seed'));
+  // The painted pictogram panel replaces the drawing at its own aspect (contained, never
+  // stretched); the rule and the joke words stay text beside it.
+  const art = root.querySelector<HTMLElement>('.ai-art');
+  void withArt2d(INSET_ART.safety, (url) => {
+    if (!art) return;
+    art.innerHTML = '';
+    art.style.background = `${cssUrl(url)} left center / contain no-repeat`;
+    root.classList.add('ai-safety-art');
+  });
   return root;
 }
 
@@ -162,17 +164,28 @@ export function createSocks(reduced: boolean): HTMLElement {
   return root;
 }
 
+/** The painted cardboard of the s22 panel (ORDERS-b4.md `b4-ar-cardboard`), centre empty. */
+export const SIGN_INSET_ART: Art2dKey = 'airport-cardboard-inset';
+
 /** A cardboard sign with a seal (the sign on the easel in s22), in the player's purple. */
 export function createSign(seed: string): HTMLElement {
   const root = el('ai ai-sign');
   drawing('ai-seal', root, sealSvg(sealGlyph(seed), PURPLE));
+  // The painted cardboard under the code's seal once it has loaded; the plain card until then.
+  void withArt2d(SIGN_INSET_ART, (url) => {
+    root.style.setProperty('--ai-sign-art', cssUrl(url));
+    root.classList.add('ai-sign-art');
+  });
   return root;
 }
 
 /** The seal stone with the same pattern on its stamp face (s22), engravings and all. */
 export function createStone(seed: string): HTMLElement {
   const root = el('ai ai-stone');
-  drawing('ai-stone-art', root, stoneSvg(seed));
+  const art = drawing('ai-stone-art', root, stoneSvg(seed));
+  void loadStoneArt().then((loaded) => {
+    art.innerHTML = stoneSvg(seed, 1, loaded);
+  });
   return root;
 }
 
@@ -198,6 +211,11 @@ export function createSeatNote(): HTMLElement {
     el('ai-hand', paper, lineText(key));
   }
   el('ai-stain', paper);
+  // The painted note (folds and its own green stain) replaces the CSS paper once it loads.
+  void withArt2d(INSET_ART.seatNote, (url) => {
+    paper.style.backgroundImage = cssUrl(url);
+    root.classList.add('ai-seatnote-art');
+  });
   return root;
 }
 

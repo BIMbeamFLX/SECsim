@@ -6,7 +6,7 @@
  * per scene, only nu, davai, konechno; no accent spelling. Gigi's lines are fiction and need his
  * release, as all his lines. Weeks 1 and 2 are "Maps": the name is never explained.
  */
-import { CAST } from '../npc/cast';
+import { STORY_DIR } from '../assets';
 import type { NpcDef } from '../npc/logic';
 
 /** The two talks, in the order they are offered. */
@@ -91,16 +91,21 @@ const say = (speaker: string, text: string): LineBeat => ({ speaker, text });
 const stage = (text: string, screen?: Screen): LineBeat =>
   screen ? { speaker: null, text, screen } : { speaker: null, text };
 
-const CARD = 'MAPS · TUESDAY TALKS · THE ANNEX';
+/**
+ * The pitch plays on Monday after the welcome match (quest 'pitch', week 1, day 'monday'), so
+ * its card names no weekday (newcomer check 2). The W2 talk keeps its Tuesday card.
+ */
+const PITCH_CARD = 'MAPS · THE PITCH · THE ANNEX';
+const TALK_CARD = 'MAPS · TUESDAY TALKS · THE ANNEX';
 
-/** W1 Tuesday: the business pitch. */
+/** W1 Monday, after the welcome match: the business pitch. */
 const PITCH: TalkDef = {
   id: 'pitch',
-  title: 'MAPSKY. One map.',
-  card: CARD,
+  title: 'wepeace. One map.',
+  card: PITCH_CARD,
   slides: [
     {
-      screen: { title: 'MAPSKY. One map. For everyone. Forever.', sub: 'Pre-seed. Deck v47.', art: 'title' },
+      screen: { title: 'wepeace. One map. For everyone. Forever.', sub: 'Pre-seed. Deck v47.', art: 'title' },
       beats: [
         say(M, 'Good afternoon. I had 61 slides. I cut it to eight. It hurt.'),
         say(M, 'You are here. Not approximately. 32.648113, -16.908472.'),
@@ -118,7 +123,7 @@ const PITCH: TalkDef = {
       screen: { title: 'THERE ARE 400 MAP APPS.', sub: 'TrailPal · PinPop · RouteRoulette · NapNav', art: 'apps' },
       beats: [
         say(M, 'Every map app shows a different café in the same place. A crime against coffee.'),
-        say(M, 'Problem: too many maps. Solution: one map. I checked the math. The math is very simple.'),
+        say(M, 'World peace needs one map app. I made it. It is called wepeace.'),
         say('Gigi', 'Four hundred and one, after this talk.'),
       ],
     },
@@ -176,12 +181,13 @@ const PITCH: TalkDef = {
         say(M, 'Premium feature: the shortest route. Free users get the scenic route. Always.'),
         say('Franchovy', 'Your map says my kitchen is a car park. Your map has never eaten here.'),
         say(M, 'It was a car park in 2019. I have a source.'),
-        say('Franchovy', 'My source is a grill. Come Monday. Verify it.'),
+        // The pitch plays on Monday before any grill: no day, no barbecue as a false lead.
+        say('Franchovy', 'My source is a kitchen. Come eat. Verify it.'),
       ],
     },
     {
       screen: {
-        title: 'MAPSKY PAY',
+        title: 'wepeace Pay',
         sub: '"Where is your money? We know. You don\'t have to."',
         art: 'pay',
       },
@@ -276,13 +282,13 @@ const PITCH: TalkDef = {
         },
         {
           speaker: M,
-          text: 'This is very nice. Who is the central server now?',
-          screen: { title: 'MAPSKY. One map.', sub: 'Served from the room', art: 'mesh' },
+          text: 'A workaround. Not scalable. Who is the central server now?',
+          screen: { title: 'wepeace. One map.', sub: 'Served from the room', art: 'mesh' },
         },
         say('BrainOrb', 'Nobody. That is the feature you just pitched against.'),
         say(M, 'Understood. One central map, on every device. Still one map. Central in my heart.'),
         say('Gigi', 'Verdict. Funding: zero euros. Coffee: unlimited. Servers: twenty-one.'),
-        say(M, 'Deck v48 tonight. Slide nine: how the room saved Mapsky. Still pre-seed.'),
+        say(M, 'Deck v48 tonight. One bigger server, further from the kettle. Still pre-seed.'),
       ],
       builder: {
         text:
@@ -303,7 +309,7 @@ const PITCH: TalkDef = {
 const MONEY: TalkDef = {
   id: 'money',
   title: 'X MARKS THE MONEY',
-  card: CARD,
+  card: TALK_CARD,
   slides: [
     {
       screen: { title: 'X MARKS THE MONEY', sub: 'Maps and Money', art: 'tablet' },
@@ -478,11 +484,11 @@ const MONEY: TalkDef = {
     {
       screen: { title: 'NOSTR: A MAP OF PEOPLE', sub: 'No centre', art: 'nostr' },
       beats: [
-        say(M, 'I wanted all people on one map. Mapsky People. Central, of course.'),
+        say(M, 'I wanted all people on one map. wepeace People. Central, of course.'),
         say(M, 'Then BrainOrb showed me Nostr. Every person draws their own corner of the map.'),
         say(M, 'Your key is your name. Your follows are your roads. Relays are just places to post.'),
         say(M, 'If one relay bans you, you post elsewhere. The map is still yours.'),
-        say(M, 'So: Mapsky People signs every pin with my key. Then nobody can fake one.'),
+        say(M, 'So: wepeace People signs every pin with my key. Then nobody can fake one.'),
         say('BitBlitBoi', 'Everyone signs their own. Anyone can check a pin without asking you.'),
         say(M, '...That is a bug in my business model.'),
         say('BrainOrb', "It's open. You can't invest. You can just use it."),
@@ -507,7 +513,8 @@ const MONEY: TalkDef = {
         say(M, 'Questions?'),
         say('Gigi', 'Who is hosting the answer?'),
         say(M, '...Shadrach.'),
-        stage('(The room goes to the courtyard. Mapsky stays and reads the ODbL a fifth time.)'),
+        say(M, 'You can keep the copies. All pins still need my signature.'),
+        stage('(Gigi removes Mapsky from the group. The map stays up on Shadrach’s laptop.)'),
       ],
     },
   ],
@@ -690,14 +697,14 @@ export function poolLines(pool: PoolId): string[] {
 /**
  * Mapsky in the cowork courtyard under the pergola, in the aisle east of the long tables, clear
  * of the lamp beam so his T bubble stays readable from the hacker corner,
- * facing the Demo Day screen (coworkTech.ts). The only suit in the bay: a pitch suit at a
- * pirate cohort. No tint (it would multiply the skin too).
+ * facing the Demo Day screen (coworkTech.ts). The Meshy figure (assets/models/story/) wears a
+ * maroon bomber jacket. No tint (it would multiply the skin too).
  */
 export const MAPSKY_NPC: NpcDef = {
   id: 'mapsky',
   name: 'Mapsky',
-  model: CAST.office_suit.file,
-  heightM: CAST.office_suit.heightM,
+  model: `${STORY_DIR}mapsky.glb`,
+  heightM: 1.79,
   x: 161.5,
   z: 739.4,
   facing: -Math.PI / 2,

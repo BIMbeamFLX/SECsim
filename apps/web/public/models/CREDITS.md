@@ -37,12 +37,15 @@ output, pinned by sha256 in `tools/assets/own.json` and installed with
 | `assets/models/roster/franchovy.glb` | Flatmate "Franchovy", Old Town flat | Street-of-SEC roster, game build (sha256 `93db9863…`) | own asset of the project owner | none |
 | `assets/models/roster/bitblitboi.glb` | Flatmate "BitBlitBoi", harbour flat | Street-of-SEC roster, game build (sha256 `f5b7c39d…`) | own asset of the project owner | none |
 | `assets/models/roster/shadrach.glb` | Flatmate "Shadrach", harbour flat | Street-of-SEC roster, game build (sha256 `1122c9e8…`) | own asset of the project owner | none |
+| `assets/models/story/{avo,bowline,graca,mapsky,maxi,rudi,senhor-to,sicher}.glb` | Invented story figures Avó, Bowline, Graça, Mapsky, Maxi, Rudi Ransom, Senhor Tó, Sicher | Meshy image-to-3D and auto-rig from ChatGPT concepts (2026-12-01) | own asset of the project owner | idle added, normals re-smoothed, 1024 px WebP, meshopt; see `docs/ASSETS.md` |
+| `assets/models/story/racoodni.glb` | Invented raccoon "Racoodni" | Meshy image-to-3D from a ChatGPT concept (2026-12-01) | own asset of the project owner | static, scaled to 0.47 m; see `docs/ASSETS.md` |
 
-All figures are the project owner's own assets from the Street-of-SEC avatar pipeline. Gigi,
+The roster figures are the project owner's own assets from the Street-of-SEC avatar pipeline. Gigi,
 BrainOrb, Franchovy, BitBlitBoi and Shadrach are registered there (opt-in). The four flatmate
 files are copied byte for byte from the roster game builds listed in
 `naped_snow/local-models/game-models.json`. The lines the NPCs speak in the game are
-placeholders, not quotes.
+placeholders, not quotes. The story figures are invented characters with no likeness of a real
+person.
 
 Note on `builder.glb`, state 2026-11-21: `tools/blender/char_fix_builder.py` repaired the face
 of the original file (sha256 `28a316a8…`, same bytes as
@@ -61,29 +64,19 @@ recolours it with the hood. The old fabric neck tube goes, the collar and hood r
 Skeleton, clips, eyes and the body texture are unchanged; meshopt by `asset_meshopt.mjs --file`.
 
 Pablo, host of the cohort, has no opt-in yet. His figure is an invented cast figure
-(`assets/models/cast/cohort-flat/pablo.glb`, below) with no likeness of the person. Replace it once he opts in.
-
-## Intro
-
-| File | Source | License | Changes |
-| --- | --- | --- | --- |
-| `cinematic/office-chair.glb` | Meshy community model "Office Chair" by "brute83302" (meshy.ai/de/posts/0197dc7a-02cf-75c8-bff7-76e784fe5561) | CC0 1.0 (shown on the page, Meshy terms of use section 3.3 (a)) | scaled to 1.0 m, decimated to 1781 triangles, 512 px JPEG texture (Blender 5.1) |
-
-The licence was read from the download manifest (`assets-incoming/meshy-community/manifest.json`),
-not checked again on the page.
-
-Since round 20 (2026-11-26) the office builds its chairs in code (`office/chair.ts`); this file is
-no longer loaded by the intro.
+with no likeness of the person. The bundled `models/story/pablo.glb` dresses the CC0 cast source
+with an original apron, scarf, paddle and service towel made by `tools/assets/pablo_host.py`.
+The in-game portrait was rendered from this dressed model.
 
 ## Cast (`assets/models/cast/`)
 
 Rigged figures of the cast register `src/npc/cast.ts`: 24 game joints, clips idle, walk, run,
 sit and talk, one texture atlas as WebP, meshopt. Every figure is invented. None is modelled on
-a real person. Pablo is a placeholder host without likeness.
+a real person. Pablo uses the fictional host design described above.
 
 | File | Figure | Used as |
 | --- | --- | --- |
-| `assets/models/cast/cohort-flat/pablo.glb` | Pablo, host placeholder, no likeness | NPC at the coworking |
+| `assets/models/cast/cohort-flat/pablo.glb` | Pablo, invented cowork host | Rigged source for the bundled cowork host |
 | `assets/models/cast/workers-locals/office_suit.glb` | grey suit, glasses | intro meeting-room manager (s05) |
 | `assets/models/cast/workers-locals/office_shirt.glb` | light blue shirt | intro desk worker, passer-by |
 | `assets/models/cast/workers-locals/office_blouse.glb` | striped blouse | intro desk worker |
@@ -138,3 +131,10 @@ Licence: CC0 1.0 for every part. Sources, state 2026-11-22:
   stripes (Madeiran skirt) and straw painted; body and garment faces under other garments
   removed; accessories modelled in Blender (hoodie hood, cords and pocket, headphones, paint
   splashes, lanyard with a blank badge); one atlas per figure.
+
+## Visiting cruise liner
+
+Innerscene released [Cruise ship](https://www.innerscene.com/tools/library/3d-parts/cruise-ship-d142a65c)
+under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+The Funchal adaptation fits the scheduled harbour berth. Both detail levels share five tiled
+textures for the hull and passenger decks. The original download hash is in the model manifest.

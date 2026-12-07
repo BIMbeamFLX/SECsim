@@ -121,6 +121,7 @@
   border-radius: 50%;
   background: #f7931a;
   color: #141414;
+  --mk-ink: #141414;
   font: 700 calc(var(--dc-u) * 0.8) / 1 var(--ui-font, system-ui, sans-serif);
   transition: transform 0.12s ease-out;
 }
@@ -207,6 +208,7 @@
 .dc-accepted .dc-x {
   background: #b9b6af;
   color: #85827c;
+  --mk-ink: #85827c;
 }
 
 .dc-declined {
@@ -260,6 +262,17 @@
   border-top: 3px solid #141414;
 }
 
+/* The painted desk edge (decline-view.ts): seamless, so it repeats across the screen at the
+   strip's height and its own aspect; its laminate edge and ink line replace the code's. */
+.dc-desk.has-art {
+  background: var(--desk-art) 0 0 / auto 100% repeat-x, #b9b6af;
+  border-top: 0;
+}
+
+.dc-desk.has-art .dc-desk-edge {
+  display: none;
+}
+
 .dc-desk-edge {
   position: absolute;
   left: 0;
@@ -273,7 +286,7 @@
   position: absolute;
   z-index: 3;
   width: 3.4%;
-  aspect-ratio: 40 / 48;
+  aspect-ratio: 128 / 160;
   pointer-events: none;
 }
 
@@ -281,7 +294,9 @@
   display: none;
 }
 
+.dc-flower img,
 .dc-flower svg {
+  object-fit: contain;
   width: 100%;
   height: 100%;
   display: block;

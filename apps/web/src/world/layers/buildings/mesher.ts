@@ -6,6 +6,7 @@ import { passageWall } from '../../waterfront-passages';
  * parapets, towers, balconies, awnings, roof clutter) is decoration without collision.
  */
 import { ShapeUtils, Vector2 } from 'three';
+import { emitBancoDePortugal } from './bancoDePortugal';
 import { mulberry32 } from '../../../util/random';
 import { pointInRing } from '../../footprints';
 import type { Building, Vec2 } from '../../format';
@@ -26,6 +27,7 @@ import {
 import { findSharedWalls, planWall, type WallLayout } from './layout';
 import {
   coverByRects,
+  fitsBoxRoof,
   insetRing,
   MAX_RISE_M,
   orientedBox,
@@ -37,6 +39,7 @@ import {
   type RoofRect,
 } from './roof';
 import {
+  BANCO_DE_PORTUGAL,
   buildingSeed,
   Facade,
   Flag,
@@ -177,7 +180,7 @@ export function planBuilding(
   let insetM = 0;
   if (roofKind === 'hip' || roofKind === 'gable' || roofKind === 'skillion') {
     if (box.halfW * 2 < 2.2) roofKind = 'flat';
-    else if (fill >= 0.8) rects = [box];
+    else if (fill >= 0.8 && fitsBoxRoof(outer, box)) rects = [box];
     else {
       rects = coverByRects(outer, box);
       if (rects.length === 0 && style.facade === Facade.Church) {
@@ -781,6 +784,7 @@ function emitFar(w: Writer, plan: BuildingPlan): void {
 function emitBuilding(w: Writer, plan: BuildingPlan, detail: Detail): void {
   if (detail === 3) {
     emitFar(w, plan);
+    if (plan.building.id === BANCO_DE_PORTUGAL) emitBancoDePortugal(w, plan, detail);
     if (plan.building.id === 'w1571749618') emitSaoTiago(w, plan, detail);
     return;
   }
@@ -820,6 +824,7 @@ function emitBuilding(w: Writer, plan: BuildingPlan, detail: Detail): void {
     }
   }
   if (style.towers > 0) emitTowers(w, plan);
+  if (plan.building.id === BANCO_DE_PORTUGAL) emitBancoDePortugal(w, plan, detail);
   const gabled = plan.rects.length === 1 && plan.rects[0] === plan.box;
   if (style.facade === Facade.Church && detail !== 2 && !gabled) emitPediment(w, plan);
   if (plan.building.id === 'w1571749618') emitSaoTiago(w, plan, detail);

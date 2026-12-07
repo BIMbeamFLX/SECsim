@@ -103,6 +103,7 @@ describe('sizes on screen', () => {
 
   it('reads the drawing buffer and falls back to the reference height', () => {
     expect(drawingHeightPx({ domElement: { height: 1299 } })).toBe(1299);
+    expect(drawingHeightPx({ domElement: { height: 1299 } }, .5)).toBe(650);
     expect(drawingHeightPx({})).toBe(heightPx);
     expect(drawingHeightPx({ domElement: { height: 0 } })).toBe(heightPx);
     const before = currentDrawingHeightPx();
@@ -293,6 +294,20 @@ describe('simplified level of characters', () => {
     const box = new BoxGeometry(1, 1, 1);
     expect(await simplifyGeometry(box, { ratio: 0.25, error: 0.001 })).toBeNull();
     box.dispose();
+  });
+
+  it('can reduce a rigid prop with split vertices while keeping its paint coordinates', async () => {
+    const sphere = new SphereGeometry(1, 48, 32);
+    const prop = sphere.toNonIndexed();
+    const reduced = await simplifyGeometry(prop, { ratio: 0.2, error: 0.008, permissive: true });
+    expect(reduced).not.toBeNull();
+    if (reduced) {
+      expect(triangleCount(reduced)).toBeLessThan(triangleCount(prop) / 2);
+      expect(reduced.getAttribute('uv')).toBe(prop.getAttribute('uv'));
+      reduced.dispose();
+    }
+    prop.dispose();
+    sphere.dispose();
   });
 
   it('picks the level by the height on screen, with a band', () => {

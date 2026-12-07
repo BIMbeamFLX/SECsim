@@ -1,5 +1,6 @@
 import { Group, Scene } from 'three';
 import { describe, expect, it, vi } from 'vitest';
+import { loadAirportPatch } from '../src/cinematic/scenes/approach/airport';
 import type { CinematicContext } from '../src/cinematic/engine/types';
 import type { IslandKind } from '../src/world/layers/backdrop/island';
 import { type IslandControl, registerIslandControl } from '../src/world/layers/backdrop/switch';
@@ -67,6 +68,21 @@ function contextFor(scene: Scene): CinematicContext {
 }
 
 describe('approach set skipped early', () => {
+  it('aborts the airport download at handover and settles waiting scenes', async () => {
+    vi.mocked(loadAirportPatch).mockImplementationOnce(({signal}) => new Promise((_resolve, reject) => {
+      signal!.addEventListener('abort', () => reject(signal!.reason), {once: true});
+    }));
+    const { whenApproachSettled } = await import('../src/cinematic/scenes/approach');
+    const set = createScene();
+    const init = set.init(contextFor(new Scene()));
+    const waiting = whenApproachSettled();
+    const signal = vi.mocked(loadAirportPatch).mock.lastCall![0].signal;
+    set.dispose();
+    expect(signal?.aborted).toBe(true);
+    await init;
+    await expect(waiting).resolves.toBeNull();
+  });
+
   it('leaves the game on the collage when skipped while the real island builds', async () => {
     const scene = new Scene();
     const { control, finishReal, released } = slowControl();

@@ -17,6 +17,16 @@
   color: var(--ui-dim);
 }
 
+/* The two marks (ui/iconSlots.ts): the bank card grey like the euros, the sats orange. */
+.wallet-strip [data-icon] {
+  align-self: center;
+  color: var(--ui-dim);
+}
+
+.wallet-strip [data-icon="sats"] {
+  color: var(--ui-orange);
+}
+
 .wallet-dot {
   color: var(--ui-dim);
 }
@@ -64,6 +74,22 @@
   letter-spacing: 0.08em;
   line-height: 1.6;
   text-transform: uppercase;
+}
+
+/* The speaker tag with Dona Graça's portrait beside it, once it has loaded (view.ts). */
+.wallet-swap-who {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+}
+
+.wallet-swap-portrait {
+  width: 48px;
+  height: 48px;
+  border: 1.5px solid var(--ui-ink);
+  border-radius: 50%;
+  object-fit: cover;
 }
 
 .wallet-swap-title {
@@ -140,6 +166,12 @@
   text-align: center;
 }
 
+/* The bank's seal (ui-bank-seal, 64x64) centred over the head line. */
+.wallet-receipt-seal {
+  display: block;
+  margin: 0 auto 4px;
+}
+
 .wallet-row {
   display: flex;
   justify-content: space-between;
@@ -160,10 +192,21 @@
 }
 
 .wallet-swap-plus {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
   color: var(--ui-orange);
   font-family: var(--ui-font-display);
   font-size: var(--ui-fs-xl);
   font-weight: 800;
+}
+
+/* The sats burst beside the amount; the number stays text. */
+.wallet-swap-burst {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
 }
 
 .wallet-swap-note {
@@ -175,4 +218,24 @@
   margin-top: 10px;
   color: var(--ui-dim);
   font-size: var(--ui-fs-xs);
+}
+
+.wallet-receipt {
+  border-inline: 1px solid #8b8478;
+  background: url('./receipt-engraving.svg') repeat-x left 6px / 72px 12px, #d9d6cf;
+  padding-top: 23px;
+}
+.wallet-row { align-items: baseline; }
+.wallet-amount {
+  padding-left: .7em;
+  border-left: 1px solid #aaa296;
+  font-variant-numeric: tabular-nums;
+}
+.wallet-row.is-total { border-top: 3px double #746f68; }
+@media (prefers-reduced-motion: no-preference) {
+  .wallet-receipt { animation: wallet-print .26s ease-out both; }
+  @keyframes wallet-print {
+    from { clip-path: inset(0 0 85%); }
+    to { clip-path: inset(0); }
+  }
 }

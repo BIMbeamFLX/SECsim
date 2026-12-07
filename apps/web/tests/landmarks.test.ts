@@ -12,6 +12,7 @@ import { gridFromWorld, heightAt, type HeightGrid } from '../src/world/heightfie
 import { buildSite, nearDetail, nightShare } from '../src/world/layers/landmarks';
 import { bayCentres, offsetRing } from '../src/world/layers/landmarks/facade';
 import { MeshBuilder, PARTS, frameOf } from '../src/world/layers/landmarks/geometry';
+import { buildTiagoShore } from '../src/world/layers/landmarks/tiagoShore';
 import { SIGN_UV } from '../src/world/layers/landmarks/signs';
 import {
   activeSites,
@@ -166,6 +167,19 @@ describe('landmark geometry', () => {
     }
   });
 
+  it('faces the terrace chalkboard lettering out toward both street approaches', () => {
+    const { positions, normals } = buildSite(LANDMARK_SITES[1], slope, 'lite').arrays('sign');
+    const centreX = BARREIRINHA.terrace.x0 + 0.2;
+    const centreZ = BARREIRINHA.terrace.z0 + 0.7;
+    const sides = new Set<number>();
+    for (let i = 0; i < positions.length; i += 3) {
+      if (Math.abs(positions[i + 2] - centreZ) > 0.4) continue;
+      expect((positions[i] - centreX) * normals[i]).toBeGreaterThan(0);
+      sides.add(Math.sign(normals[i]));
+    }
+    expect(sides).toEqual(new Set([-1, 1]));
+  });
+
   it('lights windows at night only', () => {
     expect(nightShare(1)).toBe(0);
     expect(nightShare(0)).toBe(1);
@@ -264,4 +278,15 @@ describe.skipIf(!hasWorld)('landmarks in the baked world', () => {
     expect(tri(cowork, nearDetail(q)) + tri(barreirinha, 'far')).toBeLessThan(budget);
     expect(tri(barreirinha, nearDetail(q)) + tri(cowork, 'far')).toBeLessThan(budget);
   });
+});
+
+it('grounds the São Tiago apron below the walkway in one mesh', () => {
+  const shore = buildTiagoShore();
+  shore.geometry.computeBoundingBox();
+  const bounds = shore.geometry.boundingBox!;
+  expect(bounds.min.y).toBeLessThan(0);
+  expect(bounds.max.y).toBeLessThan(2.1);
+  expect(bounds.max.x - bounds.min.x).toBeGreaterThan(60);
+  expect(shore.geometry.groups).toHaveLength(0);
+  expect(shore.geometry.getAttribute('position').count / 3).toBeLessThan(3000);
 });

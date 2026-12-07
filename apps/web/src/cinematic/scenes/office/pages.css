@@ -169,6 +169,19 @@
     #f7931a;
 }
 
+/* The painted cover covers the panel without stretching (1664x936, edges kept calm), under the
+   same toner grain. */
+.op-cover.op-painted {
+  background:
+    radial-gradient(rgb(26 26 26 / 9%) 0.7px, transparent 0.9px) 0 0 / 5px 5px,
+    var(--op-cover-art) center / cover no-repeat,
+    #f7931a;
+}
+
+.op-painted .op-staple {
+  display: none;
+}
+
 .op-staple {
   position: absolute;
   left: 50%;

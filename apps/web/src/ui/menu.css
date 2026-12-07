@@ -262,3 +262,213 @@
 .credits-support {
   font-size: var(--ui-fs-s);
 }
+.levada-body { padding: 0 1rem 0.75rem; }
+.levada-body button { margin: 0.2rem; }
+.levada-beds { display: flex; gap: 0.4rem; margin: 0.6rem 0; align-items: start; }
+.levada-beds > div { flex: 1; text-align: center; }
+.levada-beds > div:nth-child(2) { margin-top: 0.4rem; }
+.levada-beds > div:nth-child(3) { margin-top: 0.8rem; }
+.levada-beds strong {
+  display: grid; place-items: center; height: 2.4rem; color: white;
+  background: linear-gradient(to top, #206c78 var(--fill), #323d38 var(--fill));
+  border: 2px solid #596458; border-radius: 2px 2px 8px 8px;
+}
+/* The painted terraces (Games tab and phone game): the water is code over the basins, grown
+   from each basin's front edge. With the picture the beds shrink to labels with their count. */
+.levada-plate { margin: 0.6rem 0 0.2rem; overflow: hidden; border-radius: 4px; }
+.levada-plate svg { display: block; width: 100%; height: auto; }
+.levada-water [data-water] {
+  fill: #3f93a6; fill-opacity: 0.78; stroke: #2a6f80; stroke-width: 1.5;
+  transform-box: fill-box; transform-origin: center bottom; transition: transform 240ms ease-out;
+}
+.levada.has-plate .levada-beds > div { margin-top: 0; }
+.levada.has-plate .levada-beds strong {
+  display: inline; height: auto; margin-left: 0.35rem; color: #e7ba82;
+  font-variant-numeric: tabular-nums; background: none; border: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .levada-water [data-water] { transition: none; }
+}
+.menu-panel {
+  width: min(410px, 96vw); height: min(730px, 94dvh);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  border: 4px solid #a47b58; border-radius: 30px;
+  box-shadow: inset 0 0 0 2px #16171e, 0 0 0 2px #463729, 0 24px 65px #080912aa;
+}
+.menu-root:not([hidden]) .menu-panel { animation: phone-lift 200ms ease-out; }
+@keyframes phone-lift { from { transform: translateY(36%) rotate(3deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .menu-root:not([hidden]) .menu-panel { animation: none; }
+}
+.menu-head { align-items: center; justify-content: space-between; padding: 20px 20px 12px; border-bottom: 1px solid var(--ui-line); }
+.menu-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 0; border: 0; }
+.menu-tabs[hidden], .menu-foot button[hidden] { display: none; }
+.menu-panel:has(.menu-tabs:not([hidden])) .menu-body {
+  background:
+    linear-gradient(90deg, transparent 12px, #b88d611c 12px 13px, transparent 13px),
+    repeating-linear-gradient(0deg, transparent 0 25px, #d8bf9110 25px 26px),
+    #191c1e;
+}
+.menu-tab {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 7px;
+  min-height: 96px;
+  margin: 0;
+  padding: 9px;
+  border: 1px solid #675647;
+  border-radius: 6px;
+  background: linear-gradient(155deg, #343330, #252627);
+  box-shadow: inset 0 1px #ddc49b20, 0 2px 1px #101110;
+  color: #fff3da;
+  font-weight: 600;
+}
+.phone-app-icon {
+  width: 38px;
+  height: 38px;
+  color: inherit;
+  pointer-events: none;
+}
+.phone-app-icon .app-wash { fill: currentColor; fill-opacity: .12; stroke: currentColor; }
+.phone-app-icon .app-dot { fill: #d1a57d; stroke: none; }
+.phone-app-icon .app-detail { stroke: #d1a57d; stroke-width: 2.8; }
+.menu-tab:is(:hover, :active, :focus-visible) {
+  color: var(--ui-orange);
+  border-color: currentColor;
+}
+.menu-tab:is(:hover, :active, :focus-visible) .app-detail { stroke: currentColor; }
+.menu-tab:is(:hover, :active, :focus-visible) .app-dot { fill: currentColor; }
+.menu-tab:focus-visible { outline: 2px solid var(--ui-orange); outline-offset: 2px; }
+.phone-app-icon .app-knob { fill: #343330; }
+@media (prefers-reduced-motion: no-preference) {
+  .menu-tab:is(:focus-visible, :active, [data-pressed]) .app-trace {
+    stroke-dasharray: 1;
+    animation: app-route-ink 260ms ease-out;
+  }
+  .menu-tab:is(:focus-visible, :active, [data-pressed]) .app-plunger {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: app-button-press 210ms ease-out;
+  }
+  .menu-tab:is(:focus-visible, :active, [data-pressed]) .app-ball { animation: app-paddle-bounce 320ms ease-out; }
+  .menu-tab:is(:focus-visible, :active, [data-pressed]) .app-fader { animation: app-adjust-fader 280ms ease-in-out; }
+  .menu-tab:is(:focus-visible, :active, [data-pressed]) .app-leaf {
+    transform-origin: 20px 20px;
+    animation: app-leaf-through 290ms ease-in-out;
+  }
+}
+@keyframes app-route-ink { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes app-button-press { 40% { transform: scale(.55); } }
+@keyframes app-paddle-bounce { 45% { transform: translate(-4px, -8px); } }
+@keyframes app-adjust-fader { 50% { transform: translateY(-7px); } }
+@keyframes app-leaf-through { 48% { transform: scaleX(.42) skewY(-9deg); } }
+@media (forced-colors: active) {
+  .phone-app-icon .app-dot { fill: currentColor; }
+  .phone-app-icon .app-knob { fill: Canvas; }
+  .phone-app-icon .app-detail { stroke: currentColor; }
+}
+.menu-foot { justify-content: flex-end; }
+.phone-map canvas { display: block; width: 100%; height: auto; border-radius: 10px; }
+/* The painted map frame (ui-map-frame, 716x716, transparent inside) over the square canvas. */
+.phone-map-frame { position: relative; margin-top: 10px; }
+.phone-map-frame.has-frame::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: var(--map-frame) center / 100% 100% no-repeat;
+}
+/* The frame's edge stands 29 px inside its 716 px picture: the map ends under the edge line. */
+.phone-map-frame.has-frame canvas { clip-path: inset(4.6%); border-radius: 0; }
+.phone-map > div { display: flex; gap: 6px; }
+.phone-map select {
+  min-width: 0; max-width: 72%; min-height: var(--ui-touch); padding: 0 6px;
+  border: 1px solid var(--ui-line); border-radius: 6px;
+  background: var(--ui-raised); color: var(--ui-text); font: inherit;
+}
+.menu-panel .menu-groups { grid-template-columns: 1fr; }
+.menu-panel[data-phone="graphene"] {
+  border-color: #66676b;
+  box-shadow: inset 0 0 0 2px #222328, 0 20px 55px #0c0b12a6;
+}
+.menu-panel[data-phone="graphene"] .menu-title { color: var(--ui-text); }
+/*
+ * The phone pictures (menu.ts usePhoneArt): ui-phone-frame and ui-phone-wallpaper for the
+ * SicherPhone, phone-graphene-frame and phone-graphene-wallpaper for the GrapheneOS phone of
+ * week 4. Each phone keeps its CSS case and paper until its own pictures load.
+ * Wallpaper: a chart behind the six app tiles, dimmed so the tiles stay the brightest thing.
+ * The GrapheneOS wallpaper is already dark and calm (faint island contours on slate): a lighter
+ * veil keeps its lines.
+ */
+.menu-panel.phone-wallpaper-art[data-phone="sicher"]:has(.menu-tabs:not([hidden])) .menu-body {
+  background:
+    linear-gradient(rgb(16 18 19 / 60%), rgb(16 18 19 / 74%)),
+    var(--phone-wallpaper) center / cover no-repeat,
+    #191c1e;
+}
+.menu-panel.graphene-wallpaper-art[data-phone="graphene"]:has(.menu-tabs:not([hidden])) .menu-body {
+  background:
+    linear-gradient(rgb(16 18 19 / 22%), rgb(16 18 19 / 40%)),
+    var(--graphene-wallpaper) center / cover no-repeat,
+    #2a2b2f;
+}
+/*
+ * Bezel: a 9-slice of the 820x1460 master drawn at 0.64 around the panel (border-image outset,
+ * so the content keeps its room). Slices 180 160 160 160 hold the round corners and the camera;
+ * the screen cut-out (x 97..722, y 141..1332) lies about 5 px over the panel's edge (10 px at
+ * the top). The panel is 410 px wide here, so only the straight sides stretch, along their
+ * length. Full screen on a narrow screen and the wide room visits keep the CSS border.
+ */
+@media (width > 560px) and (height >= 600px) {
+  .menu-panel.phone-frame-art[data-phone="sicher"]:not(:has(.exp-visit, .interior-stage)),
+  .menu-panel.graphene-frame-art[data-phone="graphene"]:not(:has(.exp-visit, .interior-stage)) {
+    height: min(730px, calc(100dvh - 104px));
+    border-radius: 18px;
+    border-image: var(--phone-bezel) 180 160 160 / 115.2px 102.4px 102.4px / 80.2px 57.4px 76.6px stretch;
+    box-shadow: 0 24px 65px #080912aa;
+  }
+  .menu-panel[data-phone="sicher"] { --phone-bezel: var(--phone-frame); }
+  .menu-panel[data-phone="graphene"] { --phone-bezel: var(--graphene-frame); }
+}
+.menu-panel:has(.exp-visit, .interior-stage) {
+  width: min(1080px, 98vw);
+  height: min(920px, 98dvh);
+  border-width: 2px;
+  border-radius: 12px;
+}
+.menu-panel:has(.exp-visit, .interior-stage) .menu-head { display: none; }
+.menu-panel:has(.exp-visit, .interior-stage) { grid-template-rows: minmax(0, 1fr) auto; }
+.menu-panel .exp-frame, .menu-panel .interior-stage { height: clamp(160px, 58dvh, 660px); }
+@media (height < 450px) {
+  .menu-panel { height: 98dvh; }
+  .menu-head, .menu-foot { padding: 4px 16px; }
+}
+.phone-identity {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 6px;
+  border: 0; border-radius: 6px; background: transparent; color: var(--ui-text);
+  font: inherit; font-size: var(--ui-fs-s); cursor: pointer;
+}
+.phone-identity[hidden] { display: none; }
+.phone-identity img { object-fit: cover; border-radius: 50%; }
+.phone-identity:focus-visible { outline: 2px solid var(--ui-orange); }
+.portrait-page fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.portrait-page legend { margin-bottom: 12px; font-weight: bold; }
+.portrait-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(66px, 1fr)); gap: 8px; }
+.portrait-grid label { position: relative; display: block; aspect-ratio: 1; cursor: pointer; }
+.portrait-grid input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.portrait-grid img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 8px; }
+.portrait-grid input:checked + img { outline: 3px solid var(--ui-orange); outline-offset: -3px; }
+.portrait-grid input:focus-visible + img { outline: 3px dashed white; outline-offset: 1px; }
+.portrait-check { display: none; position: absolute; right: 0; bottom: 0; padding: 1px 5px;
+  background: var(--ui-orange); color: #17181a; border-radius: 6px 0; pointer-events: none; }
+.portrait-grid input:checked ~ .portrait-check { display: block; }
+.portrait-check .ui-icon { display: block; }
+.portrait-initial { display: grid; place-items: center; width: 36px; height: 36px;
+  border-radius: 50%; background: var(--ui-raised); color: var(--ui-orange); font-weight: bold; }
+.phone-identity [hidden] { display: none; }
+@media (width <= 420px) {
+  .menu-head:has(.phone-identity:not([hidden])) { gap: 6px; padding-inline: 12px; }
+  .menu-head:has(.phone-identity:not([hidden])) .menu-sub { font-size: 0; }
+  .menu-head:has(.phone-identity:not([hidden])) .menu-title { font-size: clamp(17px, 5.6vw, 23px); }
+  .menu-body { padding-inline: 16px; }
+  .phone-identity { margin-inline-start: auto; white-space: nowrap; }
+}

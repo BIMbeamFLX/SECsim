@@ -16,6 +16,7 @@ import {
   blurBinomial,
   blurBox,
   buildTerrainMaps,
+  createVergeSampler,
   noLawnShare,
 } from '../src/world/layers/terrain/maps';
 import type { WorldZones } from '../src/world/zones';
@@ -24,6 +25,7 @@ import {
   strideNodes,
   terrainTileError,
   terrainTileRects,
+  tileCrossesHeight,
   type TileArrays,
 } from '../src/world/mesh/terrain';
 import { makeGrid } from './helpers';
@@ -46,6 +48,12 @@ function faceNormal(mesh: TileArrays, triangle: number): [number, number, number
 }
 
 describe('terrain tiles', () => {
+  it('interpolates the paving on either side of a road verge', () => {
+    const grid = makeGrid(2, 2, 8, 8, () => 5);
+    const sample = createVergeSampler({ ...grid, roadmask: new Uint8Array([0, 255, 0, 255]) });
+    expect(sample(0, 0)).toBe(0.5);
+    expect(sample(-2, 0)).toBe(0.25);
+  });
   it('cuts the grid into tiles that cover every cell exactly once', () => {
     const grid = makeGrid(151, 75, 8, 8, bumpy);
     const rects = terrainTileRects(grid, 64);
@@ -59,6 +67,12 @@ describe('terrain tiles', () => {
     // 150 cells: 64 + 86 (remainder 22 merged); 74 cells: one tile.
     expect(rects.map((r) => r.cols)).toEqual([64, 86]);
     expect(rects.map((r) => r.rows)).toEqual([74, 74]);
+  });
+
+  it('detects a narrow shoreline that lies between the coarse samples', () => {
+    const grid = makeGrid(5, 5, 2, 2, (_x, _z, col) => col === 3 ? -1 : 2);
+    expect(tileCrossesHeight(grid, { col0: 2, row0: 0, cols: 2, rows: 4 }, 0.02)).toBe(true);
+    expect(tileCrossesHeight(grid, { col0: 0, row0: 0, cols: 2, rows: 4 }, 0.02)).toBe(false);
   });
 
   it('keeps the end node for every stride', () => {

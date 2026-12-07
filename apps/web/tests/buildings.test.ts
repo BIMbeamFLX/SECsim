@@ -202,6 +202,15 @@ describe('building style', () => {
     expect(litWindowShare(21, 0)).toBeCloseTo(0.42, 5);
     expect(litWindowShare(3, 0)).toBeLessThan(litWindowShare(21, 0));
   });
+
+  it('follows a clipped street corner and a recessed bay on otherwise rectangular roofs', () => {
+    const corner: Vec2[] = [[0, 0], [16, 0], [20, 4], [20, 15], [0, 15]];
+    const bay: Vec2[] = [[0, 0], [8, 0], [8, 3], [12, 3], [12, 0], [20, 0], [20, 15], [0, 15]];
+    const chamfer = plan(house(corner, { roof_shape: 'hipped' }));
+    expect(chamfer.roofKind).toBe('perimeter');
+    const recessed = plan(house(bay, { roof_shape: 'hipped' }));
+    expect(recessed.rects.length).toBeGreaterThan(1);
+  });
 });
 
 describe('building mesh', () => {

@@ -4,13 +4,35 @@
  * parallax: the glass sits behind the wall plane, a room behind the glass.
  */
 
+import { signGlyphs } from './signGlyphs';
+
+const signs = ['CAFÉ', 'PÃO', 'BAR', 'ARTE'];
+const signRows = signs.flatMap(word => Array.from({ length: 9 }, (_, row) => {
+  const bits = Array.from(word, letter => {
+    if (row < 7) return signGlyphs[letter.normalize('NFD')[0]][6 - row];
+    if (letter === 'É') return row === 8 ? '00010' : '00100';
+    if (letter === 'Ã') return row === 8 ? '01001' : '10110';
+    return '00000';
+  }).join('0');
+  return parseInt(Array.from(bits).reverse().join(''), 2);
+}));
+
 /**
  * Wall shading; needs the declarations of material.ts in front of it. With SEC_FACADE_LITE
  * (the low tier) the weathering noise is flat (secWearNoise, secWearFbm), walls read one
- * texture, peeled plaster, fortress rock and the rooms behind the glass are left out: on
+ * texture, interiors use a projected rear wall, peeled plaster and fortress rock are left out: on
  * D3D every branch with a texture read runs for every pixel, so these are compiled away.
  */
 export const FACADE_GLSL = /* glsl */ `
+const int secSignRows[36] = int[36](${signRows.join(', ')});
+float secSignInk(int word, vec2 uv, vec2 footprint) {
+  if (uv.x < 0.0 || uv.x >= 23.0 || uv.y < 0.0 || uv.y >= 9.0) return 0.0;
+  ivec2 cell = ivec2(floor(uv));
+  int row = secSignRows[word * 9 + cell.y];
+  float bit = float((row >> cell.x) & 1);
+  return bit * (1.0 - smoothstep(0.45, 1.75, max(footprint.x, footprint.y)));
+}
+
 /** Offset on a plane depth metres behind the wall as seen through the wall plane. */
 vec2 secInto(float depth) {
   return -secVt.xy / max(secVt.z, 0.2) * depth;
@@ -27,14 +49,20 @@ vec2 secShade(float height) {
 }
 
 /** Colour of the room seen through a window at pc; the room spans lo..hi and is depth deep. */
-vec3 secRoom(vec2 pc, vec2 lo, vec2 hi, float depth, float id) {
+vec3 secRoom(vec2 pc, vec2 lo, vec2 hi, float depth, float id, vec2 footprint) {
   #ifdef SEC_FACADE_LITE
-  // One wall colour per room, darker towards the top: no ray into the room.
-  vec3 flatPaint = mix(vec3(0.8, 0.74, 0.62), vec3(0.62, 0.7, 0.74), secHash12(vec2(id, 3.1)));
-  return flatPaint * mix(0.75, 0.45, clamp((pc.y - lo.y) / max(hi.y - lo.y, 0.1), 0.0, 1.0));
+  float pick = secHash12(vec2(id, 3.1));
+  vec3 paint = mix(vec3(0.8, 0.74, 0.62), vec3(0.62, 0.7, 0.74), pick);
+  vec2 rear = (pc + secInto(depth) - lo) / (hi - lo);
+  vec2 aa = max(footprint / (hi - lo), vec2(0.001));
+  float back = secRect(rear, vec2(0.0), vec2(1.0), aa);
+  float doorX = mix(0.24, 0.76, step(0.5, pick));
+  float leaf = secRect(rear, vec2(doorX - 0.14, 0.0), vec2(doorX + 0.14, 0.75), aa);
+  vec3 side = paint * mix(0.75, 0.45, clamp((pc.y - lo.y) / (hi.y - lo.y), 0.0, 1.0));
+  return mix(side, mix(paint, vec3(0.37, 0.255, 0.17), leaf) * 0.4, back);
   #else
   vec3 d = vec3(-secVt.xy, max(secVt.z, 0.05));
-  vec2 dir = sign(d.xy) * max(abs(d.xy), vec2(1e-4));
+  vec2 dir = mix(vec2(-1.0), vec2(1.0), step(0.0, d.xy)) * max(abs(d.xy), vec2(1e-4));
   vec2 edge = mix(lo, hi, step(0.0, dir));
   vec2 t2 = (edge - pc) / dir;
   float tz = depth / d.z;
@@ -46,10 +74,22 @@ vec3 secRoom(vec2 pc, vec2 lo, vec2 hi, float depth, float id) {
   vec3 col;
   if (t >= tz) {
     vec2 b = (hit.xy - lo) / (hi - lo);
-    float door = step(abs(b.x - 0.25 - 0.5 * pick), 0.13) * step(b.y, 0.74);
-    float frame = step(abs(b.x - 0.72 + 0.4 * pick), 0.1) * step(abs(b.y - 0.55), 0.12);
-    col = mix(paint, vec3(0.3, 0.21, 0.14), door * 0.85);
-    col = mix(col, vec3(0.2, 0.25, 0.3), frame * (1.0 - door));
+    vec2 aa = max(footprint / (hi - lo), vec2(0.001));
+    vec2 door = b - vec2(mix(0.24, 0.76, step(0.5, pick)), 0.0);
+    float casing = secRect(door, vec2(-0.14, -1.0), vec2(0.14, 0.75), aa);
+    float leaf = secRect(door, vec2(-0.126, -1.0), vec2(0.126, 0.735), aa);
+    col = mix(paint, vec3(0.21, 0.135, 0.08), casing);
+    col = mix(col, vec3(0.37, 0.255, 0.17), leaf);
+    // A matted coastal print hangs opposite the door on the rear wall.
+    vec2 art = b - vec2(mix(0.72, 0.28, step(0.5, pick)), 0.55);
+    float frame = secRect(art, vec2(-0.145, -0.115), vec2(0.145, 0.115), aa);
+    float mat = secRect(art, vec2(-0.137, -0.107), vec2(0.137, 0.107), aa);
+    float paper = secRect(art, vec2(-0.117, -0.087), vec2(0.117, 0.087), aa);
+    float ridge = 0.045 - abs(art.x + 0.08) * 0.64;
+    vec3 ink = mix(vec3(0.13, 0.28, 0.27), vec3(0.75, 0.62, 0.45),
+      smoothstep(ridge - aa.y, ridge + aa.y, art.y));
+    ink = mix(vec3(0.19, 0.40, 0.53), ink, smoothstep(-0.038 - aa.y, -0.038 + aa.y, art.y));
+    col = mix(mix(mix(col, vec3(0.21, 0.14, 0.09), frame), vec3(0.83, 0.8, 0.71), mat), ink, paper);
   } else if (t2.x < t2.y) {
     col = paint * 0.8;
   } else {
@@ -84,14 +124,16 @@ void secPlaster(float along, float y, float seed, float age, vec3 tint) {
   vec3 mean = max(textureLod(uWallMap, vec2(0.5), 12.0).rgb, vec3(0.05));
   vec3 rel = clamp(tex / mean, 0.0, 1.6);
   #ifdef SEC_FACADE_LITE
-  secAlbedo = tint * rel * 0.94;
+  // Broad overlapping limewash passes remain visible when normal/ORM maps are disabled.
+  float wash = secNoise2(vec2(along * 0.22 + seed, y * 0.39));
+  secAlbedo = tint * rel * mix(vec3(0.82, 0.80, 0.77), vec3(1.03, 1.025, 1.0), wash);
   secRough = 0.9;
   secMapN = vec3(0.0, 0.0, 1.0);
   #else
   vec3 orm = texture2D(uWallOrm, puv).rgb;
   vec3 col = tint * rel * mix(1.0, orm.r, 0.6);
   float blotch = secWearFbm(vec2(along * 0.31 + seed, y * 0.31));
-  col *= 1.0 - age * 0.08 * smoothstep(0.42, 0.8, blotch);
+  col *= mix(vec3(1.04, 1.03, 1.01), vec3(0.91, 0.89, 0.86), blotch * (0.55 + 0.45 * age));
   col *= 1.0 + 0.05 * (secWearNoise(vec2(along * 0.9 + seed, y * 0.9)) - 0.5);
   float run = 0.65 * secWearNoise(vec2(along * 1.7 + seed, y * 0.11)) +
     0.35 * secWearNoise(vec2(along * 4.3 + seed, y * 0.2));
@@ -282,6 +324,14 @@ void secWall(float along, float y, vec2 fw) {
   bool groundFloor = fi > levels - 1.5;
   bool doorOk = abs(groundMean - floorY) < 0.9;
 
+  // The story door occupies an entire ground-floor opening, including its painted shutters.
+  if (groundFloor && bays >= 1.0 && abs(y - uFlatEntrance.y) < fh + 1.0) {
+    float width = (len - 2.0 * margin) / bays;
+    float offset = (fract((along - margin) / width) - 0.5) * width;
+    vec2 centre = vSecWorldPos.xz - offset * vec2(vSecWorldNormal.z, -vSecWorldNormal.x);
+    if (distance(centre, uFlatEntrance.xz) < min(1.2, width * 0.5)) bays = 0.0;
+  }
+
   if (facade == 0 && inFloors && bays >= 1.0) {
     float bw = (len - 2.0 * margin) / bays;
     float bi = clamp(floor((along - margin) / bw), 0.0, bays - 1.0);
@@ -323,109 +373,163 @@ void secWall(float along, float y, vec2 fw) {
     vec2 fhi = hi + vec2(fr, fr + 0.03);
     float open = secRectP(p, lo, hi, fw, period);
     float frame = secRectP(p, flo, fhi, fw, period);
+    float sillLip = 0.0;
     if (!door && !balcony) {
-      frame = max(frame, secRect(p, vec2(flo.x - 0.07, flo.y - 0.02), vec2(fhi.x + 0.07,
-        flo.y + 0.07), fw) * detail);
+      vec2 sillLo = vec2(flo.x - 0.08, flo.y - 0.055);
+      vec2 sillHi = vec2(fhi.x + 0.08, flo.y + 0.075);
+      sillLip = secRect(p, sillLo, sillHi, fw) * detail;
+      frame = max(frame, sillLip);
+      // A handspan of basalt projects beyond the render. Sun follows actual solar azimuth.
+      ao *= 1.0 - 0.32 * secRect(p, sillLo - vec2(0.0, 0.10), sillHi, fw + 0.06) * detail;
+      if (sunny) sunOcc *= 1.0 - 0.65 * secRect(p + secShade(0.14), sillLo, sillHi, fw + 0.035) *
+        (1.0 - sillLip) * detail;
     }
-    if (shop) {
-      float signBand = secRect(p, vec2(lo.x, hi.y + 0.26), vec2(hi.x, hi.y + 0.7), fw) * detail;
-      vec3 board = wr2 < 0.5 ? mix(accent, vec3(0.06), 0.4) : vec3(0.84, 0.82, 0.76);
-      vec2 lc = vec2((cx - lo.x) * 6.0, 0.0);
-      float letters = step(0.3, secHash12(floor(lc) + wid)) * step(0.16, fract(lc.x)) *
-        step(abs(cy - hi.y - 0.48), 0.09) * step(abs(cx), 0.5 * ww - 0.3);
-      vec3 ink = wr2 < 0.5 ? vec3(0.86, 0.8, 0.6) : mix(accent, vec3(0.05), 0.5);
-      col = mix(col, mix(board, ink, letters), signBand);
+    float signBay = floor((bays - 1.0) * 0.5);
+    if (signBay == doorBay) signBay = mod(signBay + 1.0, bays);
+    if (shop && bi == signBay && cy > hi.y + 0.2 && cy < hi.y + 0.78) {
+      int word = min(3, int(r3 * 4.0));
+      float width = word == 1 || word == 2 ? 17.0 : 23.0;
+      float unit = min(0.043, (ww - 0.18) / (width + 3.0));
+      vec2 centre = vec2(cx, cy - hi.y - 0.49);
+      vec2 extent = unit * vec2(width * 0.5 + 1.6, 6.0);
+      float board = secRect(centre, -extent, extent, fw) * detail;
+      vec3 enamel = word == 0 ? vec3(0.23, 0.045, 0.028) : mix(accent, vec3(0.045), 0.35);
+      vec2 uv = centre / unit + vec2(width * 0.5, 4.5);
+      float ink = secSignInk(word, uv, fw / unit);
+      vec2 rim = extent - vec2(0.024);
+      float edge = 1.0 - secRect(centre, -rim, rim, fw);
+      col = mix(col, mix(enamel, vec3(0.91, 0.80, 0.56), max(ink, 0.65 * edge)), board);
     }
     if (sunny) {
       vec2 ps = p + secShade(0.045);
       sunOcc *= 1.0 - 0.8 * secRect(ps, flo, fhi, fw) * (1.0 - frame) * detail;
     }
     col = mix(col, trimCol, frame);
+    float bevel = secSpan(cy, flo.y + 0.025, flo.y + 0.075, fw.y);
+    col *= 1.0 + sillLip * (0.22 * bevel - 0.10 * (1.0 - bevel));
     float under = secSpan(cx, lo.x, hi.x, fw.x) * step(cy, flo.y);
     under *= exp(-max(flo.y - cy, 0.0) * 1.4);
     col = mix(col, col * vec3(0.4, 0.39, 0.35),
       age * 0.55 * under * secWearNoise(vec2(along * 9.0, seed)) * detail);
 
-    vec2 pg = p + secInto(recess);
-    float inG = secRect(pg, lo, hi, fw);
-    float gl = open * inG;
-    float reveal = open * (1.0 - inG);
-    vec2 q = clamp((pg - lo) / (hi - lo), 0.0, 1.0);
-    vec3 inner = SEC_GLASS;
-    float isGlass = 1.0;
-    float lit = step(wr, uLit * (0.35 + 1.3 * r4 * r4));
-    vec3 warm = mix(vec3(1.0, 0.56, 0.22), vec3(1.0, 0.8, 0.5), wr2);
-    if (wr3 > 0.94) warm = vec3(0.5, 0.68, 1.0);
-    vec3 em = vec3(0.0);
-    vec2 roomLo = vec2(-0.5 * bw, 0.0);
-    vec2 roomHi = vec2(0.5 * bw, fh - 0.28);
-    if (door) {
-      float top = step(0.84, q.y) * step(2.2, wh);
-      vec2 panel = abs(fract(q * vec2(2.0, 3.0 / 0.84)) - 0.5);
-      float inset = smoothstep(0.4, 0.34, max(panel.x, panel.y));
-      float split = secSpan(pg.x, -0.012, 0.012, fw.x);
-      inner = accent * (0.7 + 0.3 * r2) * mix(1.0, 0.7 + 0.3 * inset, detail);
-      inner = mix(inner, accent * 0.3, split * detail);
-      float knob = step(length(vec2(pg.x - 0.07, pg.y - sill - 1.02)), 0.035) * detail;
-      inner = mix(inner, vec3(0.7, 0.55, 0.25), knob);
-      inner = mix(inner, SEC_GLASS, top);
-      isGlass = top;
-      em = warm * top * step(wr, uLit * 1.4) * 0.6;
-    } else if (shop) {
-      float rim = 1.0 - secRect(pg, lo + 0.05, hi - 0.05, fw);
-      float bars = secSpan(abs(fract(pg.x / 1.35 + 0.5) - 0.5) * 1.35, 0.0, 0.025, fw.x);
-      float sash = max(rim, bars) * detail;
-      vec3 room = secRoom(pg, roomLo, roomHi, 5.0, wr * 91.0);
-      float shelf = step(0.55, fract(pg.y * 2.6)) * step(0.3, secHash12(floor(pg * 2.6) + wid));
-      room = mix(room, room * vec3(0.9, 0.6, 0.4), 0.5 * shelf);
-      float shopLit = step(wr, uLit * 2.3);
-      inner = mix(room * 0.24, vec3(0.05), sash);
-      isGlass = 1.0 - sash;
-      em = room * mix(vec3(1.0, 0.9, 0.75), warm, 0.4) * shopLit * 0.36 * (1.0 - sash);
-    } else if (shutters && wr2 < 0.16) {
-      float slat = fract(pg.y * 14.0);
-      inner = accent * mix(0.82, 0.6 + 0.4 * smoothstep(0.0, 0.5, slat), detail);
-      inner = mix(inner, accent * 0.4, secSpan(pg.x, -0.012, 0.012, fw.x) * detail);
-      tilt.y += (slat - 0.5) * 0.7 * detail;
-      isGlass = 0.0;
-    } else {
-      float rows = wh > 1.9 ? 4.0 : 3.0;
-      float paneH = wh / rows;
-      float rim = 1.0 - secRect(pg, lo + 0.055, hi - 0.055, fw);
-      float mull = secSpan(pg.x, -0.028, 0.028, fw.x);
-      float by = abs(fract(q.y * rows) - 0.5) * paneH;
-      float bars = secSpan(by, 0.5 * paneH - 0.014, 0.5 * paneH, fw.y);
-      float sash = clamp(max(rim, max(mull, bars)), 0.0, 1.0) * detail;
-      vec3 sashCol = r4 < 0.72 ? vec3(0.8, 0.79, 0.75) : accent * 0.9;
-      vec2 pc = pg + secInto(0.08 * detail);
-      vec2 qc = (pc - lo) / (hi - lo);
-      float curtain = 0.0;
-      if (wr2 > 0.3 && wr2 < 0.58) {
-        curtain = step(0.5 - (0.12 + 0.3 * wr3), abs(qc.x - 0.5)) * 0.95;
-      } else if (wr2 >= 0.58 && wr2 < 0.8) {
-        curtain = 0.7;
-      } else if (wr2 >= 0.8) {
-        curtain = step(1.0 - (0.25 + 0.6 * wr3), qc.y) * 0.95;
+    if (open > 0.0) {
+      vec2 pg = p + secInto(recess);
+      float inG = secRect(pg, lo, hi, fw);
+      float gl = open * inG;
+      float reveal = open * (1.0 - inG);
+      vec2 q = clamp((pg - lo) / (hi - lo), 0.0, 1.0);
+      vec3 inner = SEC_GLASS;
+      float isGlass = 1.0;
+      float lit = step(wr, uLit * (0.35 + 1.3 * r4 * r4));
+      vec3 warm = mix(vec3(1.0, 0.56, 0.22), vec3(1.0, 0.8, 0.5), wr2);
+      if (wr3 > 0.94) warm = vec3(0.5, 0.68, 1.0);
+      vec3 em = vec3(0.0);
+      vec2 roomLo = vec2(-0.5 * bw, 0.0);
+      vec2 roomHi = vec2(0.5 * bw, fh - 0.28);
+      if (door) {
+        float top = step(0.84, q.y) * step(2.2, wh);
+        vec2 panel = abs(fract(q * vec2(2.0, 3.0 / 0.84)) - 0.5);
+        float inset = smoothstep(0.4, 0.34, max(panel.x, panel.y));
+        float split = secSpan(pg.x, -0.012, 0.012, fw.x);
+        inner = accent * (0.7 + 0.3 * r2) * mix(1.0, 0.7 + 0.3 * inset, detail);
+        inner = mix(inner, accent * 0.3, split * detail);
+        float knob = step(length(vec2(pg.x - 0.07, pg.y - sill - 1.02)), 0.035) * detail;
+        inner = mix(inner, vec3(0.7, 0.55, 0.25), knob);
+        inner = mix(inner, SEC_GLASS, top);
+        isGlass = top;
+        em = warm * top * step(wr, uLit * 1.4) * 0.6;
+      } else if (shop) {
+        float rim = 1.0 - secRect(pg, lo + 0.05, hi - 0.05, fw);
+        float bars = secSpan(abs(fract(pg.x / 1.35 + 0.5) - 0.5) * 1.35, 0.0, 0.025, fw.x);
+        float sash = max(rim, bars) * detail;
+        vec3 room = secRoom(pg, roomLo, roomHi, 5.0, wr * 91.0, fw);
+        // A timber counter behind the glass slides past the mullions as the player walks.
+        vec2 display = pg + secInto(0.32 * detail);
+        float counterY = 1.08;
+        float counter = 1.0 - smoothstep(counterY - fw.y, counterY + fw.y, display.y);
+        float slot = display.x * 3.0 + wr * 5.0;
+        float stock = secHash12(vec2(floor(slot), edgeId));
+        float top = counterY + 0.14 + 0.25 * stock;
+        float shoulder = smoothstep(top - 0.11, top - 0.075, display.y);
+        float width = mix(0.085, 0.032, shoulder);
+        float stockMask = (1.0 - smoothstep(width - fw.x, width + fw.x, abs(fract(slot) - 0.5) / 3.0))
+          * secSpan(display.y, counterY, top, fw.y) * step(0.38, stock);
+        vec3 stockTint = mix(vec3(0.12, 0.28, 0.19), vec3(0.52, 0.22, 0.07), stock);
+        int shopType = min(3, int(r3 * 4.0));
+        if (shopType == 1) {
+          vec2 loaf = vec2((fract(slot * 0.5) - 0.5) * 2.8, (display.y - counterY) * 6.5);
+          stockMask = (1.0 - smoothstep(0.9, 1.1 + px * 6.5, dot(loaf, loaf))) * step(counterY, display.y);
+          stockTint = vec3(0.62, 0.31, 0.10);
+        } else if (shopType == 3) {
+          vec2 art = display - vec2((wr3 - 0.5) * ww, counterY + 0.58);
+          stockMask = secRect(art, vec2(-0.31, -0.24), vec2(0.31, 0.24), fw);
+          stockTint = mix(vec3(0.12), accent, secRect(art, vec2(-0.28, -0.21), vec2(0.28, 0.21), fw));
+        } else {
+          float bx = (fract(slot) - 0.5) / 3.0;
+          float belly = clamp(1.0 - abs(bx) / width, 0.0, 1.0);
+          float label = secSpan(display.y, counterY + 0.05, top - 0.13, fw.y)
+            * secSpan(bx, -0.062, 0.057, fw.x);
+          stockTint *= 0.45 + 0.75 * belly;
+          stockTint = mix(stockTint, vec3(0.78, 0.68, 0.48) * (0.65 + 0.35 * belly), label);
+          stockTint += vec3(0.24) * secSpan(bx, -width * 0.68, -width * 0.50, fw.x);
+        }
+        vec2 lamp = (display - vec2((wr2 - 0.5) * ww, hi.y)) * vec2(1.25, 0.72);
+        room = mix(room, vec3(0.085, 0.046, 0.024), counter * detail);
+        room = mix(room, stockTint * 0.55, stockMask * detail);
+        room *= mix(1.0, 0.38 + 0.78 / (1.0 + dot(lamp, lamp)), detail);
+        float shopLit = step(wr, uLit * 2.3);
+        inner = mix(room * 0.24, vec3(0.05), sash);
+        isGlass = 1.0 - sash;
+        em = room * mix(vec3(1.0, 0.9, 0.75), warm, 0.4) * shopLit * 0.36 * (1.0 - sash);
+      } else if (shutters && wr2 < 0.16) {
+        float slat = fract(pg.y * 14.0);
+        inner = accent * mix(0.82, 0.6 + 0.4 * smoothstep(0.0, 0.5, slat), detail);
+        inner = mix(inner, accent * 0.4, secSpan(pg.x, -0.012, 0.012, fw.x) * detail);
+        tilt.y += (slat - 0.5) * 0.7 * detail * gl;
+        isGlass = 0.0;
+      } else {
+        float rows = wh > 1.9 ? 4.0 : 3.0;
+        float paneH = wh / rows;
+        float rim = 1.0 - secRect(pg, lo + 0.055, hi - 0.055, fw);
+        float mull = secSpan(pg.x, -0.028, 0.028, fw.x);
+        float by = abs(fract(q.y * rows) - 0.5) * paneH;
+        float bars = secSpan(by, 0.5 * paneH - 0.014, 0.5 * paneH, fw.y);
+        float sash = clamp(max(rim, max(mull, bars)), 0.0, 1.0) * detail;
+        vec3 sashCol = r4 < 0.72 ? vec3(0.8, 0.79, 0.75) : accent * 0.9;
+        vec2 pc = pg + secInto(0.08 * detail);
+        vec2 qc = (pc - lo) / (hi - lo);
+        float curtain = 0.0;
+        if (wr2 > 0.3 && wr2 < 0.58) {
+          curtain = step(0.5 - (0.12 + 0.3 * wr3), abs(qc.x - 0.5)) * 0.95;
+        } else if (wr2 >= 0.58 && wr2 < 0.8) {
+          curtain = 0.7;
+        } else if (wr2 >= 0.8) {
+          curtain = step(1.0 - (0.25 + 0.6 * wr3), qc.y) * 0.95;
+        }
+        float folds = 0.82 + 0.18 * sin(qc.x * ww * 55.0 + wr * 20.0);
+        vec3 cloth = mix(vec3(0.86, 0.84, 0.78), vec3(0.8, 0.7, 0.55), step(0.85, wr3)) * folds;
+        vec3 room = secRoom(pg, roomLo, roomHi, 3.4, wr * 77.0, fw);
+        vec3 behind = mix(room * 0.12, cloth * 0.5, curtain);
+        inner = mix(behind, sashCol, sash);
+        isGlass = 1.0 - sash;
+        em = warm * lit * mix(room * 1.1, cloth * 0.75, curtain) * (1.0 - sash * 0.9);
+        vec2 pane = floor(vec2(step(0.0, pg.x), q.y * rows)) + wid;
+        tilt += (secHash22(pane) - 0.5) * 0.05 * detail * gl;
       }
-      float folds = 0.82 + 0.18 * sin(qc.x * ww * 55.0 + wr * 20.0);
-      vec3 cloth = mix(vec3(0.86, 0.84, 0.78), vec3(0.8, 0.7, 0.55), step(0.85, wr3)) * folds;
-      vec3 room = secRoom(pg, roomLo, roomHi, 3.4, wr * 77.0);
-      vec3 behind = mix(room * 0.12, cloth * 0.5, curtain);
-      inner = mix(behind, sashCol, sash);
-      isGlass = 1.0 - sash;
-      em = warm * lit * mix(room * 1.1, cloth * 0.75, curtain) * (1.0 - sash * 0.9);
-      vec2 pane = floor(vec2(step(0.0, pg.x), q.y * rows)) + wid;
-      tilt += (secHash22(pane) - 0.5) * 0.05 * detail;
+      // The lintel and jambs exclude part of the sky from the glass and paint beneath them.
+      float jamb = min(pg.x - lo.x, hi.x - pg.x);
+      float headShade = 1.0 - smoothstep(0.0, 0.27, hi.y - pg.y);
+      float sideShade = 1.0 - smoothstep(0.0, 0.105, jamb);
+      inner *= 1.0 - (0.40 * headShade + 0.18 * sideShade) * detail;
+      col = mix(col, inner, gl);
+      col = mix(col, trimCol * 0.8, reveal);
+      glass = gl * isGlass;
+      smooth_ = max(smooth_ * (1.0 - open), gl);
+      emissive += em * gl;
+      sunOcc = mix(sunOcc, secSunThrough(pg, lo, hi, recess, fw), gl * detail);
+      sunOcc = mix(sunOcc, 0.5, reveal);
+      ao *= 1.0 - 0.35 * reveal;
     }
-    inner *= 1.0 - 0.4 * smoothstep(0.22, 0.0, hi.y - pg.y) * detail;
-    col = mix(col, inner, gl);
-    col = mix(col, trimCol * 0.8, reveal);
-    glass = gl * isGlass;
-    smooth_ = max(smooth_ * (1.0 - open), gl);
-    emissive += em * gl;
-    sunOcc = mix(sunOcc, secSunThrough(pg, lo, hi, recess, fw), gl * detail);
-    sunOcc = mix(sunOcc, 0.5, reveal);
-    ao *= 1.0 - 0.35 * reveal;
 
     if (shutters && !door && !shop && bw > ww + 1.3) {
       float edge = 0.5 * ww + fr;
@@ -494,12 +598,20 @@ void secWall(float along, float y, vec2 fw) {
       float rim = 1.0 - secRect(pg, lo + 0.05, hi - 0.05, fw);
       float bars = secSpan(abs(fract(pg.x / 1.3 + 0.5) - 0.5) * 1.3, 0.0, 0.03, fw.x);
       float sash = max(rim, bars) * detail;
-      vec3 room = secRoom(pg, roomLo, roomHi, 6.0, wr * 91.0);
-      col = mix(col, mix(room * 0.22, metal, sash), gl);
+      vec3 room = secRoom(pg, roomLo, roomHi, 6.0, wr * 91.0, fw);
+      // Recessed shopfront roller shades sit behind the transom, above eye height.
+      float transom = secSpan(pg.y, hi.y - 0.55, hi.y - 0.50, fw.y) * detail;
+      sash = max(sash, transom);
+      float shade = smoothstep(hi.y - 0.35 - 0.4 * wr, hi.y - 0.30 - 0.4 * wr, pg.y);
+      shade *= detail;
+      vec3 fabric = vec3(0.23, 0.21, 0.16);
+      vec3 backing = mix(room * 0.22, fabric, shade);
+      col = mix(col, mix(backing, metal, sash), gl);
       col = mix(col, wall * 0.6, open * (1.0 - inG));
       glass = gl * (1.0 - sash);
       smooth_ = gl;
-      emissive += room * vec3(1.0, 0.9, 0.75) * step(wr, uLit * 2.0) * gl * (1.0 - sash) * 0.4;
+      vec3 glow = mix(room, fabric * 0.45, shade);
+      emissive += glow * vec3(1.0, 0.9, 0.75) * step(wr, uLit * 2.0) * gl * (1.0 - sash) * 0.4;
       sunOcc = mix(sunOcc, secSunThrough(pg, lo, hi, depth, fw), gl * detail);
     } else if (loggia) {
       vec2 lo = vec2(-0.5 * bw + 0.14, 0.02);
@@ -516,11 +628,14 @@ void secWall(float along, float y, vec2 fw) {
       float sash = max(rim, mull) * detail;
       vec2 pc = pg + secInto(0.1 * detail);
       float qx = (pc.x - lo.x) / (hi.x - lo.x);
-      float curtain = wr2 < 0.55 ? step(qx, 0.2 + 0.6 * wr3) * 0.8 : 0.0;
-      if (wr2 > 0.88) curtain = 0.9;
-      float folds = 0.84 + 0.16 * sin(qx * bw * 50.0 + wr * 20.0);
-      vec3 cloth = vec3(0.86, 0.85, 0.8) * folds;
-      vec3 room = secRoom(pg, roomLo, roomHi, 4.0, wr * 77.0);
+      float clothX = wr2 < 0.5 ? qx : 1.0 - qx;
+      float hem = 0.12 + 0.47 * wr3 + 0.045 * q.y * q.y;
+      float edge = max(fw.x / (hi.x - lo.x), 0.005);
+      float curtain = (1.0 - smoothstep(hem - edge, hem + edge, clothX)) * detail;
+      float folds = 0.79 + 0.21 * sin(pc.x * 21.0 + wr * 20.0)
+        * (1.0 - smoothstep(0.04, 0.13, fw.x));
+      vec3 cloth = mix(vec3(0.76, 0.68, 0.51), vec3(0.83, 0.85, 0.80), wr2) * folds;
+      vec3 room = secRoom(pg, roomLo, roomHi, 4.0, wr * 77.0, fw);
       vec3 inner = mix(mix(room * 0.12, cloth * 0.5, curtain), metal, sash);
       vec3 glow = warm * lit * mix(room * 1.1, cloth * 0.7, curtain) * (1.0 - sash);
       col = mix(col, inner, gl);
@@ -531,8 +646,14 @@ void secWall(float along, float y, vec2 fw) {
       sunOcc = mix(sunOcc, 0.45, reveal);
       if (!geo) {
         float guard = secSpan(cy, 0.0, 1.05, fw.y) * open;
-        vec3 guardCol = facade == 2 ? vec3(0.2, 0.3, 0.32) : wall * 0.85;
-        col = mix(col, guardCol, guard * (facade == 2 ? 0.7 : 1.0));
+        // Keep the room and reveal visible through the balcony panel. The exposed edge
+        // catches more green than the face of laminated glass.
+        float joint = secSpan(abs(cx), 0.0, 0.022, fw.x) * detail;
+        vec3 guardCol = facade == 2
+          ? col * vec3(0.72, 0.87, 0.85) + vec3(0.027, 0.054, 0.055)
+            + joint * vec3(0.04, 0.09, 0.075)
+          : wall * 0.85;
+        col = mix(col, guardCol, guard);
         col = mix(col, vec3(0.5), secSpan(cy, 1.0, 1.06, fw.y) * open * detail);
         glow *= 1.0 - guard * 0.5;
         glass = max(glass * (1.0 - guard), facade == 2 ? guard * 0.8 : 0.0);
@@ -557,7 +678,7 @@ void secWall(float along, float y, vec2 fw) {
       ) * detail;
       float blind = step(wr2, 0.6) * step(1.0 - 0.85 * wr3, q.y);
       float slats = 0.85 + 0.15 * step(0.5, fract(pg.y * 18.0));
-      vec3 room = secRoom(pg, roomLo, roomHi, 4.0, wr * 77.0);
+      vec3 room = secRoom(pg, roomLo, roomHi, 4.0, wr * 77.0, fw);
       vec3 inner = mix(room * 0.12, vec3(0.74, 0.73, 0.7) * mix(1.0, slats, detail), blind);
       inner = mix(inner, metal, sash);
       col = mix(col, inner, gl);

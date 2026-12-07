@@ -30,6 +30,10 @@ export interface WorldTime {
 export interface WorldEnv {
   /** Unit vector towards the sun in the local frame; points below the horizon at night. */
   sunDirection: Vector3;
+  /** Unit vector towards the moon, supplied by the sky. */
+  moonDirection: Vector3;
+  /** Illuminated fraction attenuated by the horizon, 0..1. */
+  moonVisibility: number;
   /** 0 at night, 1 in full daylight. */
   daylight: number;
   /** Colour of the direct sun light. */
@@ -53,9 +57,13 @@ export interface Weather {
 
 /** Everything a layer may use. Layers must not keep state outside of what they create. */
 export interface WorldContext {
+  /** Current story chapter, including the free-roam state after the last mission. */
+  chapter?: () => number;
   scene: Scene;
   camera: PerspectiveCamera;
   renderer: WebGLRenderer;
+  /** Scene target scale before the final pass resolves into the canvas. */
+  renderScale?: number;
   physics: PhysicsWorld;
   data: WorldData;
   /** Sampling grid behind heightAt, for the pure helpers in heightfield.ts. */

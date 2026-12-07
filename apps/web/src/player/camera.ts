@@ -2,8 +2,7 @@
  * Third-person orbit camera.
  * Distance range and the idea of pulling in on obstructions follow the Ecctrl camera setup in
  * PalaceOfCulture, apps/web/src/scene/PalaceScene.tsx, commit c79d7ec (values only).
- * Colliders pull the camera in; foliage, hulls and props without colliders are clipped away by
- * moving the near plane forward (see occlusion.ts). Roofs above the wall colliders pull it in
+ * Colliders and foreground foliage, hulls and props pull the camera in (see occlusion.ts). Roofs above the wall colliders pull it in
  * too. The story can borrow the view for a guided shot (setGuide); any look, zoom or move input
  * gives it back at once.
  */
@@ -17,7 +16,6 @@ import { prepareFootprint } from '../world/mesh/buildings';
 import {
   createRoofProbe,
   createSoftOccluderProbe,
-  nearPlaneFor,
   type RoofProbe,
   type RoofVolume,
   roofVolume,
@@ -87,8 +85,8 @@ export const GUIDE = {
   /** Radius around the framed figure the wall test skips (its own collider), metres. */
   figureM: 0.6,
   /**
-   * Turns of the eye about its subject tried, smallest first, when foliage the near plane
-   * cannot cut stands in a shot or a wall would pull it in, radians.
+   * Turns of the eye about its subject tried, smallest first, when foliage or walls
+   * obstruct a guided shot, radians.
    */
   turnsRad: [0.35, -0.35, 0.7, -0.7, 1.05, -1.05],
   /** A turned eye must keep this share of the shot distance clear of walls. */
@@ -96,12 +94,6 @@ export const GUIDE = {
   /** The turn is chosen again once the subject moved this far, metres. */
   rechooseM: 1.5,
 } as const;
-
-/**
- * Near plane while a wall or roof pushes the camera in, metres: awnings, balconies and sills
- * on the facade have no collider and would otherwise fill the view from a few centimetres.
- */
-export const PRESSED_NEAR_M = 1.0;
 
 /** Ground-floor awnings (buildings/extras.ts): heights above the ground and reach, metres. */
 export const FACADE_BAND = { lowM: 1.8, highM: 3.7, reachM: 1.2 } as const;
@@ -174,7 +166,7 @@ export function buildingRoofVolumes(
 
 /**
  * Create the camera rig; exclude is the player's own collider. With a scene, the layers named
- * in CONFIG.camera.softOccluderRoots are clipped away when they come between camera and player.
+ * in CONFIG.camera.softOccluderRoots also shorten the orbit when they block the player.
  * With buildings, their roofs pull the camera in as the wall colliders do.
  */
 export function createCameraRig(
@@ -197,10 +189,11 @@ export function createCameraRig(
         maxSizeM: cfg.softMaxSizeM,
       })
     : null;
-  const clip = { nearM: cfg.nearM, keepM: cfg.softKeepM, marginM: cfg.softMarginM };
   let softHit: number | null = null;
   let sinceProbe = Number.POSITIVE_INFINITY;
-  let near: number = cfg.nearM;
+  const lastProbeTarget = new Vector3();
+  const lastProbeEye = new Vector3();
+  const probeWidthSq = (2 * cfg.softProbeRadiusM) ** 2;
   const roofs: RoofProbe | null = buildings
     ? createRoofProbe(buildingRoofVolumes(buildings, grid))
     : null;
@@ -215,8 +208,6 @@ export function createCameraRig(
   /** Linear blend progress 0..1 of the guided shot; input sets broken until the next null. */
   let guideProgress = 0;
   let guideBroken = false;
-  /** True while a wall or roof holds the orbit camera closer than wanted. */
-  let pressed = false;
   /** Turn of the shot eye about its subject that keeps foliage out (GUIDE.turnsRad). */
   let guideTurn = 0;
   /** Subject the turn was chosen for; NaN until the first shot. */
@@ -226,12 +217,12 @@ export function createCameraRig(
   const ray = new Vector3();
 
   /** Free distance from origin along a unit direction, up to length: walls and roofs. */
-  function freeDistance(origin: Vector3, direction: Vector3, length: number): number {
+  function freeDistance(origin: Vector3, direction: Vector3, length: number, radius = 0): number {
     let free = length;
     const reach = length + cfg.clearanceM;
-    const hit = physics.castRay(origin, direction, reach, exclude);
-    if (hit) free = Math.min(free, hit.distance - cfg.clearanceM);
-    const roof = roofs ? roofs.firstHit(origin, direction, reach) : null;
+    const hit = physics.castRay(origin, direction, reach, exclude, radius);
+    if (hit) free = Math.min(free, hit.distance - Math.max(0, cfg.clearanceM - radius));
+    const roof = roofs ? roofs.firstHit(origin, direction, reach, radius) : null;
     if (roof !== null) free = Math.min(free, roof - cfg.clearanceM);
     return free;
   }
@@ -272,9 +263,8 @@ export function createCameraRig(
     if (skip + freeDistance(turned, ray, length - skip) < length * GUIDE.turnClearShare) {
       return false;
     }
-    // The near plane cuts foliage only up to keepM in front of the subject.
     const hit = probe ? probe.nearestHit(subject, eye) : null;
-    return hit === null || hit >= clip.keepM + clip.marginM;
+    return hit === null;
   }
 
   /** For a new subject, the smallest turn whose view of it is clear (0 if none is). */
@@ -341,31 +331,6 @@ export function createCameraRig(
     camera.updateProjectionMatrix();
   }
 
-  function setNear(value: number): void {
-    if (camera.near === value) return;
-    camera.near = value;
-    camera.updateProjectionMatrix();
-  }
-
-  /** Move the near plane in front of soft occluders; it jumps forward and eases back. */
-  function clipSoftOccluders(dt: number): void {
-    if (!probe) return;
-    sinceProbe += dt;
-    if (sinceProbe >= cfg.softProbeIntervalS) {
-      sinceProbe = 0;
-      softHit = probe.nearestHit(target, camera.position);
-    }
-    const distance = camera.position.distanceTo(target);
-    let wanted = nearPlaneFor(distance, softHit, clip);
-    const limit = nearPlaneFor(distance, 0, clip);
-    if (pressed) wanted = Math.max(wanted, Math.min(PRESSED_NEAR_M, limit));
-    if (wanted >= near) near = wanted;
-    else near += (wanted - near) * (1 - Math.exp(-cfg.easeOutRate * dt));
-    near = Math.min(near, limit);
-    if (near - cfg.nearM < 0.01) near = cfg.nearM;
-    setNear(near);
-  }
-
   const rig: CameraRig = {
     yaw: 0,
     pitch: cfg.pitchInitialRad,
@@ -389,8 +354,6 @@ export function createCameraRig(
     },
     update(dt: number, feet: { x: number; y: number; z: number }): void {
       if (photo) {
-        near = cfg.nearM;
-        if (probe) setNear(near);
         setFov(photo.fov ?? cfg.fovDeg);
         camera.position.set(photo.x, photo.y, photo.z);
         camera.lookAt(photo.lookX, photo.lookY, photo.lookZ);
@@ -407,9 +370,28 @@ export function createCameraRig(
       const cosPitch = Math.cos(pitch);
       offset.set(Math.sin(rig.yaw) * cosPitch, Math.sin(pitch), Math.cos(rig.yaw) * cosPitch);
 
-      let allowed = Math.max(freeDistance(target, offset, wanted), 0.4);
-      pressed = allowed < wanted - 0.25 && guideProgress < 0.5;
+      // The near-plane corners can cross a parallel wall while the centre ray stays clear.
+      const projection = camera.projectionMatrix.elements;
+      const radius = camera.near * Math.hypot(1, 1 / projection[0], 1 / projection[5]);
+      let allowed = Math.max(freeDistance(target, offset, wanted, radius), 0.4);
+      const pressed = allowed < wanted - 0.25 && guideProgress < 0.5;
       if (pressed) allowed = clearOfFacade(allowed);
+      if (probe) {
+        sinceProbe += dt;
+        // A sharp turn or a moving rider can take either end outside the previous probe.
+        spot.copy(target).addScaledVector(offset, allowed);
+        if (sinceProbe >= cfg.softProbeIntervalS ||
+            spot.distanceToSquared(lastProbeEye) > probeWidthSq ||
+            target.distanceToSquared(lastProbeTarget) > probeWidthSq) {
+          sinceProbe = 0;
+          lastProbeEye.copy(spot);
+          lastProbeTarget.copy(target);
+          softHit = probe.nearestHit(target, spot);
+        }
+        if (softHit !== null) {
+          allowed = Math.min(allowed, Math.max(cfg.softKeepM, softHit - cfg.softMarginM));
+        }
+      }
       if (allowed < currentDistance) currentDistance = allowed;
       else {
         currentDistance += (allowed - currentDistance) * (1 - Math.exp(-cfg.easeOutRate * dt));
@@ -423,7 +405,6 @@ export function createCameraRig(
       if (camera.position.y < floor + cfg.clearanceM) camera.position.y = floor + cfg.clearanceM;
       blendGuide(dt, feet);
       camera.lookAt(target);
-      clipSoftOccluders(dt);
     },
     forward(): { x: number; z: number } {
       return { x: -Math.sin(rig.yaw), z: -Math.cos(rig.yaw) };

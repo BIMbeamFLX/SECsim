@@ -45,6 +45,9 @@ uv run python -m tools.assets.sketchfab
 uv run python -m tools.assets --export-only
 uv run python -m tools.assets.credits --check
 
+# 6. 2D art: WebP from the accepted PNG masters in assets-incoming/2d (docs/ASSETS.md)
+uv run python -m tools.assets.art2d
+
 corepack pnpm dev                                          # http://localhost:5183
 ```
 
@@ -98,19 +101,21 @@ corepack pnpm dev                                          # http://localhost:51
 - Client structure: `apps/web/ARCHITECTURE.md`. World data format: `docs/WORLD-FORMAT.md`.
   Assets and licences: `docs/ASSETS.md`; the credits in the game (key C) come from
   `apps/web/public/credits.json`.
-- Assets are not in git: `uv run python -m tools.assets` fetches the downloads,
-  `uv run python -m tools.assets.own --from <folders>` installs the cast and roster figures
-  (`tools/assets/own.json`). `VITE_ASSET_BASE=<url>` builds a client that loads them from an
+- The pipeline assets (`apps/web/public/assets/`, the baked worlds) are not in git. Still in git
+  until asset audit 2026-12-02 steps P5 and P4: 15 files in `apps/web/public/models/` (12.9 MB)
+  and 84 art and audio files in `apps/web/src/` (1.9 MB). `uv run python -m tools.assets` fetches
+  the downloads, `uv run python -m tools.assets.own --from <folders>` installs the cast and roster
+  figures (`tools/assets/own.json`). `VITE_ASSET_BASE=<url>` builds a client that loads them from an
   asset server instead of `public/` (`apps/web/ARCHITECTURE.md`, Asset base).
 
 ## Preview link
 
 The playtest build is self-hosted (Felix, 2026-11-26: on our own box, tried locally first, no
 login). `apps/web/scripts/serve-private.mjs` serves a built `dist/` with the right types for
-`.wasm` and `.glb`, gzip for text, long caching for hashed assets and `noindex`.
+`.wasm` and `.glb`, gzip for text, long caching for the hashed app chunks in `_app/` and `noindex`.
 
 ```bash
-corepack pnpm --filter @secsim/web build           # writes apps/web/dist (about 395 MB)
+corepack pnpm --filter @secsim/web build           # writes apps/web/dist (about 470 MB)
 node apps/web/scripts/serve-private.mjs apps/web/dist 8090
 ```
 

@@ -1,12 +1,14 @@
 import { addCoworkAccess } from './cowork-arrival';
 import { Landcover } from './format';
 import promenadeHeights from './promenade-heights.json';
-import { straightenPromenade } from './promenade';
+import { gradePalaceWalk, straightenPromenade } from './promenade';
 import marinaHeights from './marina-approach-heights.json';
 import avenidaHeights from './avenida-do-mar-heights.json';
+import avenidaSurvey from './avenida-survey.json';
 import fortShoreHeights from './fort-shore-heights.json';
 import beachHeights from './beach-heights.json';
 import { gradeBarreirinhaBaths } from './layers/landmarks/baths';
+import { QUAY } from './mesh/quay';
 import type {
   Building,
   FeatureArea,
@@ -355,10 +357,13 @@ async function fetchBinary(fetchImpl: FetchLike, url: string): Promise<ArrayBuff
   return (await fetchChecked(fetchImpl, url)).arrayBuffer();
 }
 
-/** Base URL of the world directory for a page query; ?world=fixture selects the fixture. */
-export function worldBaseUrl(search: string, appBase: string): string {
+/**
+ * Base URL of the world directory for a page query. The baked world lives below the asset base;
+ * ?world=fixture selects the small fixture in git, which ships with the app.
+ */
+export function worldBaseUrl(search: string, assetBase: string, appBase: string): string {
   const world = new URLSearchParams(search).get('world');
-  return `${appBase}${world === 'fixture' ? 'world-fixture' : 'world'}/`;
+  return world === 'fixture' ? `${appBase}world-fixture/` : `${assetBase}world/`;
 }
 
 /** Load and validate a baked world from baseUrl (must end with a slash). */
@@ -406,6 +411,26 @@ export async function loadWorld(
       else if (landcover[index] === Landcover.Sea) landcover[index] = Landcover.Sand;
       heights[index] = height < 0 ? height : Math.max(0.5, height);
     }
+    // Apply the regional survey to the same nodes used by asphalt, buildings and physics.
+    // The graded harbour quays stay flat: the survey never lifts their paving above the cap.
+    const quayTop = meta.sea_level_m + QUAY.harbourTopM;
+    for (const [index, centimetres, percent] of avenidaSurvey) {
+      const before = heights[index];
+      heights[index] += (centimetres / 100 - before) * (percent / 100);
+      if (Math.abs(before - quayTop) < 0.02) heights[index] = Math.min(heights[index], quayTop);
+    }
+    if (present.has('w490985447')) gradePalaceWalk(meta, heights);
+    // Four samples between Nau Sem Rumo and Bettencourt include the bed in the street grade.
+    // Bring them up to the modelled bank paving before the river mesh cuts its separate channel.
+    for (const [index, grade] of [[278622, 26.7], [279209, 26.5], [279797, 26.2], [280385, 25.9]]) {
+      heights[index] = Math.max(heights[index], grade);
+    }
+    meta.sources.push({
+      name: 'Madeira terrain model (2 m)',
+      attribution: 'Direção Regional do Ordenamento do Território da Madeira',
+      license: 'No conditions apply (regional catalogue)',
+      url: 'https://dados.gov.pt/en/datasets/modelo-digital-do-terreno-mdt-do-arquipelago-da-madeira-5-m',
+    });
   }
   const streetNetwork = validateRoads(roads);
   straightenPromenade(streetNetwork);

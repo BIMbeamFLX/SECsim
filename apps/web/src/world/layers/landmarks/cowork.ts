@@ -9,6 +9,7 @@ import { drape, longTable, plant, stringLights, type GroundAt } from './furnitur
 import { frameBox, frameOf, framePoint, hash01, type MeshBuilder, type V3 } from './geometry';
 import { SIGN_UV } from './signs';
 import { COWORK, rectRing, type Rect } from './sites';
+import { coffeeMachine, ledgerPress } from './coffeeWorkshop';
 
 const HOUSE: Palette = {
   wall: 0xe9b9a0,
@@ -102,6 +103,13 @@ function house(b: MeshBuilder, groundAt: GroundAt, detail: Detail): void {
       ground: 'blank',
       pilasters: false,
     });
+    if (detail !== 'far' && x === gate1) {
+      const y = floor + 1.25;
+      b.decal('sign', [
+        framePoint(frame, 2.2, y, 0.12), framePoint(frame, 5.4, y, 0.12),
+        framePoint(frame, 5.4, y + 1.76, 0.12), framePoint(frame, 2.2, y + 1.76, 0.12),
+      ], SIGN_UV.pingPong, 0xffffff);
+    }
   }
   b.quad('wall', [gate0, gateTop, whole.z0], [gate1, gateTop, whole.z0],
     [gate1, gateTop, whole.z1], [gate0, gateTop, whole.z1], 0xd9cbb6);
@@ -155,7 +163,9 @@ function rooftopSign(b: MeshBuilder, eave: number, detail: Detail): void {
   const z = 749.6;
   const x0 = 155.2;
   const x1 = 163.4;
-  const y0 = eave + 2.3;
+  // The hip roof (pitch 0.55, 13.1 m deep with its overhang) peaks 3.6 m over the eave; the
+  // plate stands just south of the ridge and clears it, so the bay sees all of it.
+  const y0 = eave + 3.75;
   const y1 = y0 + 2.3;
   b.decal('sign', [[x0, y0, z + 0.06], [x1, y0, z + 0.06], [x1, y1, z + 0.06], [x0, y1, z + 0.06]],
     SIGN_UV.sec, 0xffffff);
@@ -231,6 +241,9 @@ function courtyard(b: MeshBuilder, groundAt: GroundAt, detail: Detail): void {
   const { x0, x1, z0, z1 } = COWORK.pergola;
   longTable(b, 152, 160, 734.6, groundAt, detail);
   longTable(b, 152, 160, 738.6, groundAt, detail);
+  const tableTop = (z: number) => Math.max(groundAt(152, z), groundAt(160, z)) + 0.78;
+  coffeeMachine(b, 154.8, tableTop(734.6), 734.6);
+  ledgerPress(b, 155.2, tableTop(738.6), 738.6);
   grill(b, groundAt);
   const plants: [number, number, number, number | null][] = [
     [148.3, 730.6, 1.1, 0xd23c8c],

@@ -4,12 +4,14 @@
  * scooters outside cafes. Pure, no three: the traffic layer draws the result with a Scatter
  * and gives every vehicle one solid box.
  *
- * Vehicles turn about the vertical axis only, so steep slots stay empty (TRAFFIC.maxGrade).
+ * The rendered vehicles follow the ground, while steep slots stay empty (TRAFFIC.maxGrade).
  */
+import { createRoadIndex } from '../../../vehicles/roadIndex';
 import { hashInt } from '../../../util/random';
 import type { FootprintIndex } from '../../footprints';
 import type { FeaturePoi, Road, Vec2, WorldLocation } from '../../format';
 import { heightAt, isInside, isSea, type HeightGrid } from '../../heightfield';
+import { MARK_ZEBRA, planRoads, type RoadPlan } from '../roads/network';
 import { isVehicleRoad } from '../vegetation/occupancy';
 import type { ScatterItems } from '../vegetation/scatter';
 
@@ -70,6 +72,8 @@ export interface TrafficPlacement {
 export interface TrafficInput {
   grid: HeightGrid;
   roads: readonly Road[];
+  /** The renderer's prepared road plans when available. */
+  roadPlans?: readonly RoadPlan[];
   pois: readonly FeaturePoi[];
   locations: readonly WorldLocation[];
   /** Building outlines; no part of a vehicle may stand inside one. */
@@ -100,7 +104,7 @@ export const TRAFFIC = {
   structureClearM: 12,
   /** Free ground round every place point, metres from the vehicle body. */
   placeClearM: 14,
-  /** Steepest grade along a vehicle and across it: vehicles only turn about the vertical. */
+  /** Steepest grade along a vehicle and across it: steeper parking slots stay empty. */
   maxGrade: 0.06,
   maxCrossGrade: 0.08,
   /** A slot whose chord is shorter than this share of the vehicle length is too curved. */
@@ -141,7 +145,6 @@ export const TRAFFIC = {
     searchM: 30,
     min: 2,
     max: 3,
-    spacingM: 0.95,
     maxClusters: 80,
     roadKinds: [
       'residential',
@@ -402,6 +405,21 @@ export function placeTraffic(input: TrafficInput): TrafficPlacement {
   }
   const centre = input.locations.find((l) => l.nr === TRAFFIC.centreLocationNr) ?? { x: 0, z: 0 };
   const taken = new FootprintHash();
+  const plans = input.roadPlans ?? planRoads(input.roads, (x, z) => heightAt(grid, x, z));
+  for (const plan of plans) {
+    for (let i = 0; i < plan.marked.length; i++) {
+      if (plan.marked[i] !== MARK_ZEBRA || plan.hidden[i]) continue;
+      const [ax, az] = plan.line[i];
+      const [bx, bz] = plan.line[i + 1];
+      const length = Math.hypot(bx - ax, bz - az);
+      if (length === 0) continue;
+      taken.add({
+        x: (ax + bx) / 2, z: (az + bz) / 2,
+        dx: (bx - ax) / length, dz: (bz - az) / length,
+        halfL: length / 2, halfW: plan.style.widthM / 2 + plan.style.sidewalkM,
+      });
+    }
+  }
   const candidates: Candidate[] = [];
 
   /** Ground height under a footprint, or null where it may not stand. */
@@ -593,10 +611,11 @@ export function placeTraffic(input: TrafficInput): TrafficPlacement {
     });
   }
 
-  // Scooters: two or three side by side at the kerb, front to the kerb, outside cafe clusters.
+  // Cafe scooters park parallel outside the kerb and clear of intersecting ways.
   const scooterModel = pick('scooter', 17);
   if (scooterModel !== null) {
     const shape = shapes[scooterModel];
+    const streets = createRoadIndex(input.roads);
     const clusters: FeaturePoi[] = [];
     for (const poi of input.pois) {
       if (!SCOOTER_POIS.has(poi.kind)) continue;
@@ -618,9 +637,10 @@ export function placeTraffic(input: TrafficInput): TrafficPlacement {
       const wanted =
         unit(index * 5 + 2) < 0.5 ? TRAFFIC.scooter.min : TRAFFIC.scooter.max;
       const tint = paint(scooterModel, index * 5 + 4);
+      const spacing = shape.lengthM + TRAFFIC.gapM;
       let placed = 0;
       for (let k = 0; k < wanted * 3 && placed < wanted; k += 1) {
-        const step = (k % 2 === 0 ? 1 : -1) * Math.ceil(k / 2) * TRAFFIC.scooter.spacingM;
+        const step = (k % 2 === 0 ? 1 : -1) * Math.ceil(k / 2) * spacing;
         const s = near.s + step;
         if (s < 1 || s > near.line.length - 1) continue;
         const [ax, az] = pointAt(near.line, s - 0.5);
@@ -631,18 +651,18 @@ export function placeTraffic(input: TrafficInput): TrafficPlacement {
         const tz = (bz - az) / length;
         const nx = tz * near.side;
         const nz = -tx * near.side;
-        const offset = Math.max(near.road.width_m / 2 - shape.lengthM / 2 - 0.1, shape.widthM);
+        const offset = near.road.width_m / 2 + shape.widthM / 2 + TRAFFIC.kerbGapM;
         const print = {
           x: (ax + bx) / 2 + nx * offset,
           z: (az + bz) / 2 + nz * offset,
-          dx: nx,
-          dz: nz,
-          halfL: shape.lengthM / 2,
-          halfW: shape.widthM / 2,
+          dx: tx, dz: tz, halfL: shape.lengthM / 2, halfW: shape.widthM / 2,
         };
+        if ([-1, 0, 1].some(end => streets.isRoad(
+          print.x + tx * end * print.halfL, print.z + tz * end * print.halfL, print.halfW,
+        ))) continue;
         // Alternate tints a little: neighbours rarely share a colour.
         const own = placed === 0 ? tint : paint(scooterModel, index * 5 + 6 + placed);
-        if (add(scooterModel, print, [nx, nz], own, 1, rules)) placed += 1;
+        if (add(scooterModel, print, [print.dx, print.dz], own, 1, rules)) placed += 1;
       }
     });
   }

@@ -637,13 +637,18 @@ describe('backdrop houses', () => {
     const position = geometry.getAttribute('position');
     const normal = geometry.getAttribute('normal');
     expect(position.count).toBe(HOUSE_TRIANGLES * 3);
+    const roofCorners = new Set<string>();
     for (let i = 0; i < position.count; i += 1) {
+      if (geometry.getAttribute('aPart').getX(i) && position.getY(i) === 1) {
+        roofCorners.add([position.getX(i), position.getZ(i)].join(','));
+      }
       const outward =
         position.getX(i) * normal.getX(i) +
         (position.getY(i) - 0.5) * normal.getY(i) +
         position.getZ(i) * normal.getZ(i);
       expect(outward).toBeGreaterThan(0);
     }
+    expect(roofCorners).toEqual(new Set(['-0.5,-0.5', '-0.5,0.5', '0.5,-0.5', '0.5,0.5']));
     geometry.dispose();
   });
 });

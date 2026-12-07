@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   controlGroups,
@@ -109,18 +111,39 @@ describe('menu', () => {
   const closed: MenuState = { open: false, tab: 'controls' };
 
   it('has Controls, Games, Settings and Credits', () => {
-    expect(MENU_TABS.map((tab) => tab.id)).toEqual(['controls', 'games', 'settings', 'credits']);
+    expect(MENU_TABS.map((tab) => tab.id)).toEqual(['map', 'missions', 'controls', 'games', 'settings', 'credits']);
     expect(isMenuTab('credits')).toBe(true);
     expect(isMenuTab('cheats')).toBe(false);
   });
 
-  it('opens and closes with Esc and reopens on the last page', () => {
+  it('calls the app of the weeks the Logbook; its id stays', () => {
+    expect(MENU_TABS.find((tab) => tab.id === 'missions')?.label).toBe('Logbook');
+  });
+
+  it('leaves the map on the phone without a name', () => {
+    expect(MENU_TABS.find((tab) => tab.id === 'map')?.label).toBe('Map');
+    const hints = controlGroups().flatMap((group) => group.hints.map((hint) => hint.label));
+    expect(hints).toContain('Open or close the map in the world');
+  });
+
+  it('keeps "wepeace" out of the phone UI: it is the app Mapsky pitches', () => {
+    const named = (dir: string): string[] =>
+      readdirSync(dir, { recursive: true, encoding: 'utf8' })
+        .filter((name) => /\.(ts|css)$/.test(name))
+        .filter((name) => /wepeace/i.test(readFileSync(join(dir, name), 'utf8')));
+    expect(named('src/ui')).toEqual([]);
+    expect(named('src/missions')).toEqual([]);
+    expect(named('src/quests')).toEqual([]);
+    expect(named('src/talks').length).toBeGreaterThan(0);
+  });
+
+  it('takes out the phone on its home screen and closes any app with Esc', () => {
     const open = menuReducer(closed, { type: 'toggle' });
-    expect(open).toEqual({ open: true, tab: 'controls' });
+    expect(open).toEqual({ open: true, tab: 'home' });
     const settings = menuReducer(open, { type: 'show', tab: 'settings' });
     const shut = menuReducer(settings, { type: 'toggle' });
     expect(shut).toEqual({ open: false, tab: 'settings' });
-    expect(menuReducer(shut, { type: 'toggle' })).toEqual({ open: true, tab: 'settings' });
+    expect(menuReducer(shut, { type: 'toggle' })).toEqual({ open: true, tab: 'home' });
     expect(menuReducer(settings, { type: 'close' }).open).toBe(false);
   });
 

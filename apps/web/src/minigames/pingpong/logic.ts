@@ -45,7 +45,7 @@ export const RULES = {
   pointPauseS: 1.3,
   /** Pablo serves after this wait, seconds. */
   pabloServeDelayS: 1.1,
-  /** The player serves by themselves after this wait, seconds. */
+  /** The player serves by themselves after this wait, seconds, once they touched a key. */
   autoServeS: 4,
   /** Default target score; the match must be won by two points. */
   pointsToWin: 7,
@@ -115,6 +115,8 @@ export interface MatchState {
   longestRally: number;
   /** Seconds spent in the current phase. */
   phaseS: number;
+  /** True until the player's first input: the first serve of a match waits for it. */
+  waiting: boolean;
   winner: Side | null;
   lastPoint: { winner: Side; reason: PointReason } | null;
 }
@@ -226,7 +228,7 @@ export function ballHeight(ball: Readonly<BallState>): number {
 /** A simple perfect-ish player for tests and autoplay: follows the ball, hits off-centre. */
 export function botInput(state: Readonly<MatchState>, aim = 0.4): MatchInput {
   const { ball } = state;
-  if (state.phase === 'serve') return { move: 0, targetX: 0, serve: state.server === 'player' };
+  if (state.phase === 'serve') return { move: 0, targetX: 0, serve: true };
   if (ball.vy >= 0) return { move: 0, targetX: 0, serve: false };
   const lineY = -RULES.paddleLineM;
   const t = (lineY - ball.y) / ball.vy;
@@ -254,12 +256,22 @@ export function createMatch(options: MatchOptions): Match {
     rally: 0,
     longestRally: 0,
     phaseS: 0,
+    waiting: true,
     winner: null,
     lastPoint: null,
   };
   /** Pablo's read of the incoming ball: aim error and reaction, drawn once per ball. */
   let pabloError = 0;
   let pabloWaitS = 0;
+  /** Mouse target of the first step; a mouse that rests there is no input yet. */
+  let restTargetX: number | null | undefined;
+
+  /** True if the player touched a key, clicked or moved the mouse in this step. */
+  function touched(input: MatchInput): boolean {
+    if (restTargetX === undefined) restTargetX = input.targetX;
+    const mouseMoved = input.targetX !== null && input.targetX !== restTargetX;
+    return input.serve || input.move !== 0 || mouseMoved;
+  }
 
   function paddleOf(side: Side): PaddleState {
     return side === 'player' ? state.player : state.pablo;
@@ -397,6 +409,12 @@ export function createMatch(options: MatchOptions): Match {
     switch (state.phase) {
       case 'serve': {
         holdBall();
+        if (state.waiting) {
+          if (!touched(input)) break;
+          state.waiting = false;
+          // The serve clocks start at the first input, so nobody is served at while reading.
+          if (!input.serve) state.phaseS = 0;
+        }
         const wait = state.server === 'pablo' ? RULES.pabloServeDelayS : RULES.autoServeS;
         const now = state.server === 'player' && input.serve && state.phaseS > 0.15;
         if (now || state.phaseS >= wait) {

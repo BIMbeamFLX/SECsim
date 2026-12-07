@@ -176,6 +176,7 @@ describe('flight, touchdown and the pickup in the game look', () => {
   });
 
   it('pre-warms the short final behind the crosswind; no office panel is carried on', () => {
+    expect(shot('s14').prewarm).toBe('s15');
     const s16 = shot('s16');
     expect(s16.prewarm).toBe('s17');
     expect(timeline.shots[s16.index + 1].id).toBe('s17');
